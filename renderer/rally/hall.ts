@@ -102,8 +102,17 @@ const RallyHallLib = (function (root: any) {
       const r = resultOf(runId);
       return !!r && Rot.hasResult(r);
     };
+    // (a run without a result, before and now, changes nothing in the results: the crossings of a running car need no new standings)
+    const hadResult = new Set<string>();
     function put(run: SF.RallyRunRecord) {
       runs.set(run.runId, run);
+      if (run.status !== null || hadResult.has(run.runId)) version++;
+      if (run.status !== null) hadResult.add(run.runId);
+      else hadResult.delete(run.runId);
+    }
+    function allNew() {
+      hadResult.clear();
+      for (const r of runs.values()) if (r.status !== null) hadResult.add(r.runId);
       version++;
     }
     function setEvent(e: SF.RallyEvent) {
@@ -519,6 +528,7 @@ const RallyHallLib = (function (root: any) {
       stageCfgs.clear();
       version++;
       for (const r of K.recalculateEvent(old.runs.map(x => x[1]), cfgOf).runs) runs.set(r.runId, r); // prettier-ignore
+      allNew();
       const was = new Map(old.results.map(r => [r.runId, r])),
         now = places(),
         changes = results().flatMap(after => {
@@ -531,7 +541,7 @@ const RallyHallLib = (function (root: any) {
         stageCfgs.clear();
         runs.clear();
         for (const [k, r] of old.runs) runs.set(k, r);
-        version++;
+        allNew();
         return { ...empty(), changes, places: moved };
       }
       for (const d of desks) d.setCfg(cfgOf(d.stage.stage));
@@ -630,7 +640,8 @@ const RallyHallLib = (function (root: any) {
       structuredClone({ v: VERSION, context, event, rulebook, runs: [...runs.values()], audit: audits, seq, nowUs, wallAt0, desks: desks.map(d => d.data), firstCall, toldLate: [...toldLate], freeGroup, realRun: [...realRun] }); // prettier-ignore
 
     // (a hall made with runs: bring them in line)
-    if (!opts.state) for (const r of runs.values()) if (event.stages.some(s => s.stage === r.stage)) K.refresh(r, cfgOf(r.stage));
+    if (!opts.state) for (const r of runs.values()) if (event.stages.some(s => s.stage === r.stage)) put(K.refresh(r, cfgOf(r.stage)));
+    allNew();
 
     return {
       crossing,
@@ -654,6 +665,7 @@ const RallyHallLib = (function (root: any) {
       view,
       detail,
       late,
+      turn,
       order,
       desk: (stage: number, lane?: number) => deskOf(stage, lane) || null,
       event: () => event,
