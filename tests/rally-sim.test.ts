@@ -236,13 +236,10 @@ test('the other ways to run an event: fixed order, free, no groups', () => {
 test('game systems on the clock change the results, never the power', () => {
   const play = (game: object) => evening(5, { event: { overrides: { control: { scrutineering: true }, game } } });
   const off = play({}),
-    on = play({ fuel: { mode: 'clock' }, tyres: { mode: 'clock' }, damage: { mode: 'clock' }, weather: { mode: 'clock' }, service: { mode: 'clock' }, luck: { random: true } }); // prettier-ignore
+    on = play({ fuel: { mode: 'clock' }, tyres: { mode: 'clock' }, damage: { mode: 'clock', sources: { deslot: false, random: false } }, weather: { mode: 'clock' }, service: { mode: 'clock' }, luck: { random: true } }); // prettier-ignore
   const a = off.runEvent(),
     b = on.runEvent();
-  assert.ok(
-    b.results.some((r: Any) => r.marks.effects),
-    'effects are added'
-  );
+  assert.ok(b.results.some((r: Any) => r.effects.some((x: Any) => x.counted && x.us > 0)), 'effects are added'); // prettier-ignore
   assert.deepEqual(b.runs.map((r: Any) => r.attempts.map((x: Any) => x.timing?.measuredUs)), a.runs.map((r: Any) => r.attempts.map((x: Any) => x.timing?.measuredUs)), 'the measured times are the same'); // prettier-ignore
   assert.deepEqual(on.commands, off.commands, 'every command to the boards is the same');
 });
