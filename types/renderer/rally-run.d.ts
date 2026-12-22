@@ -263,4 +263,254 @@ declare namespace SF {
 
   // ---- stage ----
   type RallySurface = 'gravel' | 'tarmac' | 'snow' | 'mixed';
+  type RallyStageType = 'lapLoop' | 'pointToPoint' | 'crossover' | 'longLoop';
+  type RallyLane = 1 | 2;
+  type RallySplitRole = 'split1' | 'split2' | 'split3' | 'split4' | 'split5' | 'split6' | 'split7' | 'split8' | 'split9';
+  /** what a sensor means on its stage */
+  type RallyRole = 'start' | 'finish' | 'lap' | RallySplitRole | 'marshal';
+  interface RallyRoleAt {
+    role: RallyRole;
+    lane?: RallyLane;
+  }
+  interface RallyStage {
+    /** the number in tonight's order, 1…n */
+    stage: number;
+    id: string;
+    name: string;
+    colour?: string;
+    type: RallyStageType;
+    /** lap loop: laps; crossover: double laps */
+    laps: number;
+    /** real metres: per lap, per lane side (crossover), or start → finish */
+    lengthM: number;
+    surface: RallySurface;
+    lanes: 1 | 2;
+    /** split beams */
+    splits: number;
+    /** 32 = 1/32 */
+    scale: number;
+    /** the settings this stage has of its own (nested or by path) */
+    overrides: Record<string, unknown>;
+    lightsBy: 'board' | 'software' | 'none';
+    powerRelay: boolean;
+    marshalButton: boolean;
+    crossoverMode: 'double' | 'parallel';
+    crossoverStartLane: RallyLane;
+    /** timed from a start beam to a finish beam (always for point-to-point; a long loop may) */
+    startFinish: boolean;
+    /** the desk stops the clock here: that is the normal finish */
+    finishByHand: boolean;
+    /** timed with the keyboard: it needs no sensors */
+    keyboard: boolean;
+  }
+  /** the settings in force on a stage and the stage itself: the `cfg` of derive(), official() and the desk */
+  interface RallyStageCfg extends RallyCfg {
+    stage: RallyStage;
+    source?: Record<string, RallyLayer>;
+  }
+  /** the numbers the timing works with (RallyStage.runCfg) */
+  interface RallyRunCfg {
+    kind: 'loop' | 'p2p' | 'crossover';
+    laps: number;
+    splits: number;
+    splitsUsed: boolean;
+    startLane: RallyLane;
+    startType: RallyCfg['run']['startType'];
+    /** the first crossing of a standing car is its departure */
+    behind: boolean;
+    clockFrom: 'green' | 'departure';
+    maxUs: number;
+    atMax: 'maxTime' | 'dnf';
+    blackoutUs: number;
+    minLapUs: number;
+    mergeUs: number;
+    toleranceUs: number;
+    graceUs: number;
+    finishByHand: boolean;
+  }
+
+  // ---- crossings and timing ----
+  type RallyVerdict =
+    | 'departure'
+    | 'start'
+    | 'lap'
+    | 'split'
+    | 'finish'
+    // not counted:
+    | 'debounced'
+    | 'merged'
+    | 'ghost'
+    | 'unknownRole'
+    | 'duplicate'
+    | 'doubleTrigger'
+    | 'beforeStart'
+    | 'afterEnd'
+    | 'overTime'
+    | 'extra'
+    | 'late'
+    | 'marshal';
+  interface RallyCrossing {
+    stage?: number;
+    /** 'next': a key press, for the next timing point the stage expects */
+    role: RallyRole | 'next';
+    lane?: RallyLane;
+    /** µs on the app clock */
+    tUs: number;
+    /** 'board:<id>' | 'ds' | 'trackmate' | 'keyboard' | 'sim' */
+    source: string;
+    /** it arrived after the run was closed, so it can never count */
+    late?: boolean;
+    verdict?: RallyVerdict;
+  }
+  type RallyStartBy = 'green' | 'departure' | 'crossing' | 'power' | 'manual';
+  /** the moments a run is judged from */
+  interface RallyBegin {
+    /** green, or the moment the power came on */
+    goUs?: number | null;
+    /** flying: listening from here */
+    armUs?: number;
+    /** manual: the desk's start */
+    manualUs?: number;
+    /** nothing counts after this (a stop by hand, a breakdown) */
+    endUs?: number;
+  }
+  interface RallyMark {
+    kind: 'lap' | 'split';
+    /** laps: its number (crossover: the half-lap); splits: the lap it is in */
+    lap: number;
+    k?: number;
+    tUs: number | null;
+    lane?: RallyLane;
+    missed?: boolean;
+    /** a split right after the one before it, so its sector is known */
+    inOrder?: boolean;
+  }
+  interface RallyWalk {
+    /** per raw crossing, in the order given */
+    verdicts: RallyVerdict[];
+    startUs: number | null;
+    startBy: RallyStartBy | null;
+    departureUs: number | null;
+    finishUs: number | null;
+    ended: 'finished' | 'overTime' | 'finishMissed' | null;
+    manual: boolean;
+    marks: RallyMark[];
+    flags: string[];
+    expected: RallyRoleAt | null;
+    done: number;
+  }
+  interface RallyLap {
+    n: number;
+    /** null: the beam at its start or end missed the car */
+    us: number | null;
+    cumUs: number | null;
+    /** from the last split beam to the lap line */
+    sectorUs?: number | null;
+    missed?: boolean;
+  }
+  /** a half-lap of a crossover: `lane` = the beam that ended it, `on` = the lane it was driven on */
+  interface RallyHalf {
+    n: number;
+    lap: number;
+    lane: RallyLane;
+    on: RallyLane;
+    us: number | null;
+    cumUs: number | null;
+    missed?: boolean;
+  }
+  interface RallySplit {
+    lap: number;
+    k: number;
+    cumUs: number;
+    sectorUs: number | null;
+  }
+  interface RallyTiming {
+    startUs: number | null;
+    startBy: RallyStartBy | null;
+    departureUs?: number;
+    /** departure − green; negative = before green */
+    reactionUs?: number;
+    laps: RallyLap[];
+    halves: RallyHalf[];
+    splits: RallySplit[];
+    finishUs?: number;
+    measuredUs?: number;
+    /** point-to-point: from the last split to the finish */
+    finishSectorUs?: number;
+    end: 'finished' | 'maxTime' | 'dnf' | 'open';
+    manual: boolean;
+    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish */
+    flags: string[];
+    /** the next timing point */
+    expected: RallyRoleAt | null;
+  }
+  interface RallyPractice {
+    startUs: number | null;
+    laps: RallyLap[];
+    inRun: boolean;
+    done: boolean;
+  }
+
+  // ---- lights ----
+  interface RallySchedule {
+    reds: number;
+    intervalMs: number;
+    delayMs: number;
+  }
+  interface RallyBulbs {
+    reds: number;
+    green: boolean;
+  }
+
+  // ---- runs ----
+  interface RallyNote {
+    kind: 'deslot' | 'carPutBack' | 'barrier' | 'offTrack' | 'marshalSlow' | 'beamMiss' | 'other';
+    text: string;
+    wall: number;
+    by: string;
+    /** the moment in the run (µs from its start), when it was noted while the clock ran */
+    atUs?: number;
+  }
+  type RallyAttemptEnd = 'finished' | 'maxTime' | 'dnf' | 'jump' | 'restarted' | 'void' | 'aborted' | 'open';
+  interface RallyAttempt {
+    /** practice, timed attempts, restarts and re-runs are each one attempt */
+    n: number;
+    kind: 'practice' | 'timed';
+    raw: RallyCrossing[];
+    end: RallyAttemptEnd;
+    notes: RallyNote[];
+    /** when it began (epoch ms) */
+    wall: number;
+    armUs?: number;
+    /** the start of the countdown */
+    countdownUs?: number;
+    schedule?: RallySchedule;
+    greenUs?: number;
+    powerUs?: number;
+    manualUs?: number;
+    /** stopped by hand */
+    stopUs?: number;
+    /** ended without a finish: max time, a breakdown, the marshal, the Director */
+    cut?: { us: number; kind: 'maxTime' | 'dnf'; why: string; by: string; text?: string };
+    /** left before green */
+    jump?: { us: number; ledTo: 'restart' | 'penalty' | 'note' };
+    /** penalties the engine gave (a jump start) */
+    penalties?: RallyPenaltyLine[];
+    flags?: string[];
+    /** the timing as it was last worked out (recalculate does it again) */
+    timing?: RallyTiming;
+    /** what it was before it was voided */
+    was?: RallyAttemptEnd;
+    sim?: true;
+  }
+  interface RallyPenaltyLine {
+    id: string;
+    label: string;
+    /** a bonus is negative */
+    us: number;
+    source: string;
+    reason?: string;
+    /** taken away by the Director: still shown, not counted */
+    removed?: boolean;
+  }
 }
