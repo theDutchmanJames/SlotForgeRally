@@ -866,14 +866,17 @@ const RallyWidgetsLib = (function (root: any) {
         rows = listFor(d, c).filter(r => r.pos !== null && !r.block).slice(0, Number(d.o.rows) || 12), // prettier-ignore
         far = rows.length ? rows[rows.length - 1].gapUs || 0 : 0;
       if (rows.length < 2) return { html: quiet(d, 'No standings yet.', 'Standings line') };
-      let end = -9,
-        up = false;
+      // room for the words, below and above the line, in percent of its length: number and gap, else the number, else only the dot
+      const plates = [-99, -99],
+        gaps = [-99, -99];
       const dots = rows.map((r, i) => {
         const k = car(d, r.entryId),
           at = far ? ((r.gapUs || 0) / far) * 100 : 0;
-        up = at - end < 7 ? !up : false; // (two close together: one above the line, one below)
-        end = at;
-        return `<span class="sl-c${up ? ' up' : ''}${i ? '' : ' p1'}" style="left:${Math.round(at * 10) / 10}%;${cc(d, k.classId)}">${plate(k.no)}<i></i><small>${i ? G(d, r.gapUs) : 'leader'}</small></span>`;
+        const full = [0, 1].find(y => at - gaps[y] >= 7 && at - plates[y] >= 5.5),
+          side = full ?? [0, 1].find(y => at - plates[y] >= 3.6 && at - gaps[y] >= 5.5);
+        if (side !== undefined) plates[side] = at;
+        if (full !== undefined) gaps[full] = at;
+        return `<span class="sl-c${side ? ' up' : ''}${i ? '' : ' p1'}" style="left:${Math.round(at * 10) / 10}%;${cc(d, k.classId)}">${side === undefined ? '' : plate(k.no)}<i></i>${full === undefined ? '' : `<small>${i ? G(d, r.gapUs) : 'leader'}</small>`}</span>`;
       });
       return {
         html: `${head(d, c ? `${esc(c.name)} · gap to the leader` : 'Gap to the leader', afterWords(d))}<div class="sl-l">${dots.join('')}</div>`
