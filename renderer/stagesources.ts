@@ -1,0 +1,433 @@
+// What times each stage: the link between the settings (settings.stageSources, by the id of the stage) and the devices (devices.ts).
+//   the stages    come from one provider (setProvider): the stages of the Database now, tonight's event when Hall Control gives them
+//   check()       what is wrong with a source: a role or an input used twice, a lap counter on a point-to-point stage, a DS asked for lights …
+//   view()        a stage with its device, roles and issues, as the pages and the Status Light show it
+//   assign() …    the changes, as a new settings.stageSources (nothing is saved here)
+//   apply()       the stage as its source makes it (a flying start for a lap counter): the engine must get this one
+//   bindAll()     every stage of an evening bound to its device, with the backup keys: what Hall Control uses
+// Pure: no page.
+const StageSourcesLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
+  const Facts: typeof DeviceFactsLib = node ? require!('./devicefacts.js') : root.DeviceFacts;
+  const Keys: typeof KeyboardDeviceLib = node ? require!('./keyboarddevice.js') : root.KeyboardDevice;
+  const Virtual: typeof VirtualHallLib = node ? require!('./virtualhall.js') : root.VirtualHall;
+  const registry = (): Pick<typeof DevicesLib, 'get' | 'bindStage' | 'onEvent' | 'toHall'> =>
+    node ? require!('./devices.js') : root.Devices;
+  type Settings = SF.Settings;
+  type Map = Record<string, SF.StageSource>;
+  type Find = (id: string) => SF.DeviceInstance | null;
+  const COLOURS = ['#2f9fc5', '#76a747', '#e08a2e', '#9b7be0', '#d65a8a'];
+
+  // ---- the stages ----
+  let provider: SF.StageProvider = { list: () => [] },
+    known: SF.RallyStage[] = [],
+    asked = 0;
+  const setProvider = (p: SF.StageProvider) => void (provider = p);
+  const stages = () => known;
+  async function load(): Promise<SF.RallyStage[]> {
+    const mine = ++asked,
+      list = (await provider.list()).map((s, i) => S.clean(s, i + 1));
+    if (mine === asked) known = list; // (a slower answer from before does not come over a newer one)
+    return known;
+  }
+  // records of the Database as stages, in their order (a record without rally fields is a lap loop)
+  const fromRecords = (list: readonly unknown[]) =>
+    list.map((r, i) => S.clean(r as Partial<SF.RallyStage>, i + 1)).sort((a, b) => a.stage - b.stage);
+  const colourOf = (s: Pick<SF.RallyStage, 'stage' | 'colour'>) =>
+    /^#[0-9a-f]{6}$/i.test(s.colour || '') ? s.colour! : COLOURS[(s.stage - 1) % COLOURS.length];
+  const beams = (s: SF.RallyStage) => Virtual.beams(s);
+
+  // ---- words ----
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  const roleName = (r: SF.RallyRoleAt) => cap(S.roleText(r)) + (r.lane ? ` · lane ${r.lane}` : '');
+  const START = { standing: 'standing start', flying: 'flying start', power: 'start on track power', manual: 'started by hand' };
+  const TYPE = { lapLoop: 'Lap loop', pointToPoint: 'Point-to-point', crossover: 'Two lanes, crossover', longLoop: 'Long loop' };
+  function describe(s: SF.RallyStage, startType: keyof typeof START): string {
+    const laps =
+      s.type === 'crossover'
+        ? `${s.laps} double ${s.laps === 1 ? 'lap' : 'laps'}`
+        : s.startFinish || s.type === 'longLoop'
+          ? ''
+          : `${s.laps} ${s.laps === 1 ? 'lap' : 'laps'}`;
+    const splits = s.splits ? `${s.splits} ${s.splits === 1 ? 'split' : 'splits'}` : '';
+    return [TYPE[s.type], laps, splits, START[startType]].filter(Boolean).join(' · ');
+  }
+  // "1–3", "1, 3 and 4"
+  function numbers(list: readonly number[]): string {
+    const l = [...list].sort((a, b) => a - b);
+    if (l.length > 2 && l[l.length - 1] - l[0] === l.length - 1) return `${l[0]}–${l[l.length - 1]}`;
+    return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : String(l[0] ?? '');
+  }
+
+  // ---- a stage and its source ----
+  const mapOf = (settings: Settings | null | undefined): Map => settings?.stageSources || {};
+  const sourceOf = (s: Pick<SF.RallyStage, 'id'>, settings: Settings | null | undefined): SF.StageSource | null => {
+    const x = mapOf(settings)[s.id];
+    return x && x.device ? x : null; // (without a device it only keeps a key)
+  };
+  const same = (a: SF.RallyRoleAt, b: SF.RallyRoleAt) => a.role === b.role && (a.lane || 0) === (b.lane || 0);
+
+  // The stage as its source makes it. A lap counter needs a flying start, and what gives the lights, the power and the marshal's button is the source.
+  function apply(s: SF.RallyStage, src: SF.StageSource | null, facts?: SF.DeviceFacts | null): SF.RallyStage {
+    if (!src) return s;
+    const out: SF.RallyStage = {
+      ...s,
+      lightsBy: src.outputs?.lights ? 'board' : s.lightsBy === 'board' ? 'software' : s.lightsBy,
+      powerRelay: !!src.outputs?.power,
+      marshalButton: !!src.outputs?.marshal,
+      keyboard: facts ? facts.inputs === 'next' : s.keyboard
+    };
+    if (src.flying) {
+      const { 'run.startType': _path, ...o } = s.overrides,
+        run = o.run && typeof o.run === 'object' ? o.run : {};
+      out.overrides = { ...o, run: { ...run, startType: 'flying' } };
+    }
+    return out;
+  }
+  const startOf = (s: SF.RallyStage) => S.cfgFor(s, provider.rulebook?.()).run.startType;
+
+  // the inputs other stages have already: 'ds|lane:1' → that stage
+  function taken(list: readonly SF.RallyStage[], settings: Settings | null | undefined, but?: string) {
+    const used = new Map<string, SF.RallyStage>();
+    for (const s of list)
+      if (s.id !== but) for (const r of sourceOf(s, settings)?.roles || []) if (r.role !== 'marshal') used.set(r.device + '|' + r.input, s);
+    return used;
+  }
+
+  function check(
+    s: SF.RallyStage,
+    src: SF.StageSource | null,
+    o: { stages?: readonly SF.RallyStage[]; settings?: Settings; get?: Find; startType?: SF.RallyCfg['run']['startType'] } = {}
+  ): SF.StageIssue[] {
+    const get = o.get || registry().get,
+      out: SF.StageIssue[] = [];
+    const say = (level: 'bad' | 'warn', code: SF.StageIssue['code'], text: string, role?: SF.RallyRoleAt) =>
+      out.push({ level, code, text, ...(role ? { role } : {}) });
+    if (!src) return [{ level: 'bad', code: 'noSource', text: 'Nothing times this stage yet' }];
+    const main = get(src.device);
+    if (!main) say('bad', 'unknownDevice', 'The device that timed this stage is not known any more');
+    const f = main?.facts || null,
+      need = beams(s);
+
+    // (the key and the virtual hall are every role by themselves)
+    if (!f || !(f.virtual || f.inputs === 'next')) {
+      const roles = src.roles || [];
+      for (const r of roles) {
+        const d = get(r.device),
+          input = d?.inputs(s).find(i => i.id === r.input);
+        if (!d) {
+          if (r.device !== src.device) say('bad', 'unknownDevice', `The device of the ${S.roleText(r)} is not known any more`, r);
+          continue;
+        }
+        if (!input) say('bad', 'unknownInput', `${d.name} has no ${r.input.replace(':', ' ')} for the ${S.roleText(r)}`, r);
+        if (d.facts.inputs === 'lapLine' && r.role !== 'lap' && !(r.role === 'marshal' && d.facts.marshal))
+          say('bad', 'lapLineOnly', Facts.cannot(d.facts, s) || `${Facts.the(d.facts)} can only be a lap line, not a ${S.roleText(r)}`, r);
+      }
+      roles.forEach((r, i) => {
+        if (roles.findIndex(x => same(x, r)) < i)
+          say('bad', 'roleTwice', `The ${S.roleText(r)}${r.lane ? ` of lane ${r.lane}` : ''} is set twice`, r);
+        if (roles.findIndex(x => x.device === r.device && x.input === r.input) < i)
+          say('bad', 'inputTwice', `One sensor cannot be two things: ${get(r.device)?.name || r.device} ${r.input.replace(':', ' ')}`, r);
+        if (r.role !== 'marshal' && !need.some(n => same(n, r)))
+          say('warn', 'roleUnused', `The ${S.roleText(r)} is not used on this stage`, r);
+      });
+      const used = taken(o.stages || [], o.settings, s.id);
+      for (const r of roles) {
+        const other = r.role !== 'marshal' && used.get(r.device + '|' + r.input);
+        if (other)
+          say(
+            'bad',
+            'inputTwice',
+            `${get(r.device)?.name || r.device} ${r.input.replace(':', ' ')} already times stage ${other.stage} ${other.name}`,
+            r
+          );
+      }
+      const why = f ? Facts.cannot(f, s) : '';
+      if (why && !out.some(x => x.code === 'lapLineOnly')) say('bad', 'lapLineOnly', why);
+      const must = S.missingRoles(s, roles);
+      for (const n of need)
+        if (!roles.some(r => same(r, n))) {
+          const needed = must.some(m => same(m, n));
+          say(needed ? 'bad' : 'warn', 'roleMissing', `${roleName(n)} has no sensor`, n);
+        }
+    }
+
+    if (f) {
+      const start = o.startType || startOf(apply(s, src, f));
+      if (Facts.needsFlying(f, start) && !why(out))
+        say('bad', 'needsFlying', `${Facts.the(f)} cannot run a ${START[start]}: this stage needs a flying start`);
+      if (src.outputs?.lights && !f.lights) say('bad', 'noLights', `${Facts.the(f)} has no start lights`);
+      if (src.outputs?.power && !f.power) say('bad', 'noPower', `${Facts.the(f)} cannot switch the power of a stage`);
+      if (src.outputs?.marshal && !f.marshal) say('bad', 'noMarshal', `${Facts.the(f)} has no marshal button`);
+    }
+    if (o.settings && o.stages) {
+      const key = Keys.keyOf(s, o.settings),
+        twin = key && o.stages.find(x => x.stage < s.stage && x.id !== s.id && Keys.keyOf(x, o.settings) === key);
+      if (twin) say('warn', 'keyTwice', `${key} is also the key of stage ${twin.stage}`);
+    }
+    return out;
+  }
+  // (a stage the device cannot time at all needs no other start)
+  const why = (l: readonly SF.StageIssue[]) => l.some(x => x.code === 'lapLineOnly');
+
+  // the devices of a stage, and whether all of them answer
+  const devicesOf = (src: SF.StageSource) => [...new Set([src.device, ...(src.roles || []).map(r => r.device)])];
+  const answers = (src: SF.StageSource | null, get: Find) =>
+    !!src &&
+    devicesOf(src).every(id => {
+      const d = get(id);
+      return !!d && d.connected && !d.status.silent;
+    });
+
+  function view(
+    s: SF.RallyStage,
+    settings: Settings,
+    list: readonly SF.RallyStage[] = known,
+    get: Find = registry().get
+  ): SF.StageHardware {
+    const src = sourceOf(s, settings),
+      device = src ? get(src.device) : null,
+      stage = apply(s, src, device?.facts),
+      issues = check(s, src, { stages: list, settings, get, startType: startOf(stage) });
+    if (src && !issues.some(i => i.level === 'bad'))
+      for (const id of devicesOf(src)) {
+        const d = get(id)!;
+        if (!d.connected) issues.push({ level: 'bad', code: 'notConnected', text: `${d.name} is not connected` });
+        else if (d.status.silent) issues.push({ level: 'bad', code: 'notConnected', text: `${d.name} sends nothing` });
+        else if (d.status.state !== 'ok') issues.push({ level: 'warn', code: 'device', text: `${d.name}: ${d.status.text.toLowerCase()}` });
+      }
+    if (src && !src.tested && !issues.length) issues.push({ level: 'warn', code: 'notTested', text: 'Its sensors are not tested yet' });
+    const inputs = device ? device.inputs(stage) : [],
+      byKey = device?.facts.inputs === 'next',
+      roles = beams(stage).map(at => {
+        const r = src?.roles.find(x => same(x, at)),
+          own = device?.facts.virtual ? inputs.find(i => i.role && same(i as SF.RallyRoleAt, at)) : byKey ? inputs[0] : undefined,
+          d = r ? get(r.device) : device,
+          input = r ? d?.inputs(stage).find(i => i.id === r.input) : own;
+        return {
+          at,
+          label: roleName(at),
+          input: r?.input || own?.id || '',
+          device: r?.device || src?.device || '',
+          where: input?.label || ''
+        };
+      }),
+      policy = settings.backupKeys || 'fails';
+    return {
+      stage,
+      startType: startOf(stage),
+      source: src,
+      device,
+      roles,
+      issues,
+      level: issues.some(i => i.level === 'bad') ? 'bad' : issues.length ? 'warn' : 'ok',
+      key: Keys.keyOf(s, settings),
+      keyNow: byKey || (policy !== 'never' && !!src && !answers(src, get))
+    };
+  }
+  const views = (settings: Settings, list: readonly SF.RallyStage[] = known, get: Find = registry().get) =>
+    list.map(s => view(s, settings, list, get));
+
+  // the Timing light of the main menu: a line per stage; null when no stage has a source yet (the lap race has the light then)
+  function light(settings: Settings, list: readonly SF.RallyStage[] = known, get: Find = registry().get): SF.RaceCheckItem[] | null {
+    if (!list.some(s => sourceOf(s, settings))) return null;
+    return views(settings, list, get).map(v => {
+      const first = v.issues.find(i => i.level === v.level) || v.issues[0];
+      return {
+        level: v.level,
+        title: `${v.stage.stage} ${v.stage.name} · ${v.level === 'ok' ? 'timed by ' + v.device!.name : first.text}`,
+        sub: v.level === 'ok' ? '' : v.keyNow && v.key && first.code === 'notConnected' ? `${v.key} times it by hand until it is back` : '',
+        ...(v.level === 'ok'
+          ? {}
+          : { fix: first.code === 'notTested' ? { go: 'stagetest', label: 'Test it' } : { go: 'desk', label: 'Timing Desk' } })
+      };
+    });
+  }
+
+  // ---- changes ----
+  // The roles a device would have on a stage: a board by what its pins say they are (one group of pins per stage), a lap counter its first free lanes.
+  function suggest(s: SF.RallyStage, d: SF.DeviceInstance, settings: Settings, list: readonly SF.RallyStage[] = known): SF.StageRole[] {
+    if (d.facts.inputs === 'next' || d.facts.virtual || Facts.cannot(d.facts, s)) return [];
+    const used = taken(list, settings, s.id),
+      free = d.inputs(s).filter(i => i.role === 'marshal' || !used.has(d.id + '|' + i.id)),
+      need = beams(s),
+      give = (r: SF.RallyRoleAt, i: SF.DeviceInput): SF.StageRole => ({
+        role: r.role,
+        ...(r.lane ? { lane: r.lane } : {}),
+        device: d.id,
+        input: i.id
+      });
+    let best: SF.StageRole[] = [];
+    if (d.facts.inputs === 'lapLine') {
+      const lanes = free.filter(i => !i.role);
+      best = need.filter(r => r.role === 'lap').flatMap((r, i) => (lanes[i] ? [give(r, lanes[i])] : []));
+    } else
+      for (const g of new Set(free.map(i => i.group || ''))) {
+        const mine = free.filter(i => (i.group || '') === g),
+          got = need.flatMap(r => {
+            const hit = mine.find(i => i.role === r.role && (!r.lane || i.lane === r.lane));
+            return hit ? [give(r, hit)] : [];
+          }),
+          button = mine.find(i => i.role === 'marshal');
+        if (got.length > best.filter(r => r.role !== 'marshal').length) best = button ? [...got, give({ role: 'marshal' }, button)] : got;
+      }
+    const call = d.facts.inputs === 'lapLine' && best.length ? free.find(i => i.role === 'marshal') : undefined;
+    return call ? [...best, give({ role: 'marshal' }, call)] : best;
+  }
+  // A stage gets a source (null: none any more). An input it takes from another stage is taken away there; a changed source has to be tested again.
+  function assign(
+    settings: Settings,
+    s: SF.RallyStage,
+    next: Partial<SF.StageSource> | null,
+    list: readonly SF.RallyStage[] = known,
+    get: Find = registry().get
+  ): Map {
+    const map: Map = { ...mapOf(settings) },
+      old = map[s.id];
+    if (!next) {
+      if (old?.key) map[s.id] = { device: '', roles: [], key: old.key };
+      else delete map[s.id];
+      return map;
+    }
+    const d = get(next.device || old?.device || ''),
+      f = d?.facts,
+      src: SF.StageSource = {
+        device: next.device || old?.device || '',
+        roles: next.roles || (d && next.device !== old?.device ? suggest(s, d, settings, list) : old?.roles) || []
+      };
+    const outputs = next.outputs || {
+      lights: !!f?.lights && !f.virtual,
+      power: !!f?.power && !f.virtual,
+      marshal: !!f?.marshal && src.roles.some(r => r.role === 'marshal')
+    };
+    if (Object.values(outputs).some(Boolean)) src.outputs = outputs;
+    if (f ? Facts.needsFlying(f, startOf(s)) : next.flying) src.flying = true;
+    const key = next.key ?? old?.key;
+    if (key) src.key = key;
+    map[s.id] = src;
+    const mine = new Set(src.roles.filter(r => r.role !== 'marshal').map(r => r.device + '|' + r.input));
+    for (const x of list) {
+      const other = map[x.id];
+      if (x.id === s.id || !other || !other.roles.some(r => mine.has(r.device + '|' + r.input))) continue;
+      const { tested: _old, ...rest } = other;
+      map[x.id] = { ...rest, roles: other.roles.filter(r => !mine.has(r.device + '|' + r.input)) };
+    }
+    return map;
+  }
+  // a key, the usual one again (''), or a test that passed: the source itself stays as it is
+  function patch(settings: Settings, s: SF.RallyStage, p: { key?: string; tested?: number }): Map {
+    const old = mapOf(settings)[s.id] || { device: '', roles: [] },
+      next = { ...old, ...p };
+    if (p.key === '' || p.key === Keys.usual(s.stage)) delete next.key;
+    return { ...mapOf(settings), [s.id]: next };
+  }
+
+  // ---- an evening ----
+  // Every stage bound to its device. The caller gives its clock and takes crossing(), status() and notice(); it hands on the engine's commands, what the
+  // desks do (for the virtual hall) and a tick at least every 50 ms. The stages it runs must be the applied ones: stages of this object.
+  function bindAll(
+    list: readonly SF.RallyStage[],
+    settings: () => Settings,
+    sink: SF.DeviceSink,
+    o: Omit<SF.DeviceBindOptions, 'cfg' | 'device' | 'outputs'> & { cfgOf?: (stage: number) => SF.RallyStageCfg } = {}
+  ) {
+    const D = registry(),
+      get: Find = D.get,
+      { cfgOf, ...rest } = o,
+      last = new Map<number, number>();
+    const hear: SF.DeviceSink = {
+      ...sink,
+      nowUs: () => sink.nowUs(),
+      notice: n => sink.notice?.(n),
+      status: s => sink.status(s),
+      crossing(c) {
+        last.set(c.stage, c.tUs);
+        sink.crossing(c);
+      }
+    };
+    const made = list.map(s => {
+      const src = sourceOf(s, settings()),
+        stage = apply(s, src, src ? get(src.device)?.facts : null),
+        cfg = cfgOf?.(s.stage);
+      return {
+        stage,
+        src,
+        bound: src
+          ? D.bindStage(stage, src.roles, hear, {
+              ...rest,
+              cfg: cfg || S.cfgFor(stage, provider.rulebook?.()),
+              device: src.device,
+              outputs: src.outputs
+            })
+          : null
+      };
+    });
+    const at = (n: number) => made.find(m => m.stage.stage === n) || null;
+    // the backup keys: a press of a stage's key while its source does not answer (or always)
+    const hall = D.toHall(sink),
+      off = D.onEvent((id, e) => {
+        if (id !== Keys.ID) return;
+        const m = at(Number(e.input.slice(4)));
+        if (!m || m.src?.device === Keys.ID || !Keys.counts(settings(), answers(m.src, get))) return;
+        hear.crossing({ stage: m.stage.stage, role: 'next', tUs: hall(e.at), source: Keys.ID });
+      });
+    return {
+      stages: made.map(m => m.stage),
+      view: (n: number) => {
+        const m = at(n);
+        return m
+          ? view(
+              list.find(s => s.id === m.stage.id)!,
+              settings(),
+              list,
+              get
+            )
+          : null;
+      },
+      facts: (n: number) => get(at(n)?.src?.device || '')?.facts || null,
+      /** µs of the last crossing of a stage, on the clock of the hall */
+      last: (n: number) => last.get(n) ?? null,
+      command: (c: SF.RallyDeskCommand, nowUs: number) => at(c.stage)?.bound?.command(c, nowUs),
+      desk: (d: SF.DeviceDeskHint) => at(d.stage)?.bound?.desk?.(d),
+      tick(nowUs: number) {
+        for (const m of made) m.bound?.tick?.(nowUs);
+      },
+      off() {
+        off();
+        for (const m of made) m.bound?.off();
+      }
+    };
+  }
+
+  const api = {
+    COLOURS,
+    setProvider,
+    provider: () => provider,
+    load,
+    stages,
+    fromRecords,
+    colourOf,
+    beams,
+    roleName,
+    describe,
+    numbers,
+    sourceOf,
+    apply,
+    startOf,
+    taken,
+    check,
+    view,
+    views,
+    light,
+    suggest,
+    assign,
+    patch,
+    bindAll
+  };
+  root.StageSources = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var StageSources: typeof StageSourcesLib;

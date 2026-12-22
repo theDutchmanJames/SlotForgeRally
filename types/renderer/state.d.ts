@@ -147,5 +147,9 @@ declare namespace SF {
     dsSerial?: SerialConfig;
     /** the Garage: the looks of each car, by its id (database/garageactions.ts) */
     garage?: { cars?: Record<string, CarLookRecord> };
+    /** what times each stage, by the id of the stage (stagesources.ts) */
+    stageSources?: Record<string, StageSource>;
+    /** what the app remembers of a timing device, by the id of the instance */
+    devices?: Record<string, DeviceSetting>;
   }
 }
