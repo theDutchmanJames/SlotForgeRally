@@ -35,7 +35,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         fs.writeFileSync(path.join(out, 'final-check-' + width + '.png'), (await win.webContents.capturePage()).toPNG());
       }
       assert.deepEqual(await run('return qaErrors'), []);
-      console.log('REPAIR QA PASSED: real form save/reload, small median thresholds, sector select, ordering arrows, persistent adjustments, 1200/600px, no runtime errors');
+      console.log('REPAIR QA PASSED: sector select, ordering arrows, persistent adjustments, 1200/600px, no runtime errors');
       clearTimeout(timeout); app.quit();
     } catch (e) {
       console.error(e); console.error(await run('return document.body.innerText.slice(-2500)'));

@@ -47,6 +47,9 @@ Kept on purpose:
 To look at:
 
 - **`tools/settings-index/`** still lists the App Settings pages of before 2.4.0, so its output cannot replace `renderer/settingsindex.js`. The Calculations entries were taken from it and put in by hand.
+- **Main bar on a very narrow window** (about 376 px): the Live Race button sticks out 12 px, so the page scrolls sideways (WP7a).
+- **`tools/qa/run-media-reads.cts`** needs the git tag `v2.2.3` of Timing, which this repository does not have; it cannot run here.
+- **`tools/qa/layout-editor-performance.cts`** reads a layout from the real SlotForge Rally profile. Give it a fixture before anyone uses it.
 - **`docs/REMAKE-INVENTORY.md`** is Timing's history and names removed systems.
 - **Pitstop Time Delta** went here and not in WP5, because it needed the Pitstop Time widget.
 - **"Endurance"** remains as the name of a widget theme and of a ready-made tyre wear system.
