@@ -749,6 +749,8 @@ declare namespace SF {
     log: { kind: string; tUs: number; source: string; state: RallyDeskState }[];
   }
   interface RallyPlacing {
+    /** the stage time that counts, with penalties and effects */
+    us: number;
     pos: number;
     classPos: number;
     /** to the fastest other run of the stage */

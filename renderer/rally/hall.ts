@@ -179,7 +179,12 @@ const RallyHallLib = (function (root: any) {
         const rest = St.stageResults(event, results(), cfg, o.stage).filter(
           r => r.entryId !== o.entryId && r.us !== null && r.pos !== null
         );
-        return { pos: row.pos, classPos: row.classPos ?? row.pos, gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null };
+        return {
+          us: row.us!,
+          pos: row.pos,
+          classPos: row.classPos ?? row.pos,
+          gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null
+        };
       }
     };
     // a car on a stage now (a car that waits for its re-run is not)
@@ -230,6 +235,8 @@ const RallyHallLib = (function (root: any) {
       }
       const run = runs.get(K.runIdOf(entryId, stage)),
         rerun = how.rerun === true || !!run?.attempts.some(a => a.end === 'void');
+      // (heavy damage: the game systems gave this stage a result without a run)
+      if (resultOf(K.runIdOf(entryId, stage))?.made) return { error: `${carName(e)} is out of this stage with heavy damage.` };
       if (has(K.runIdOf(entryId, stage)) && !(run?.base && run.counting === null))
         return { error: `${carName(e)} has already run this stage: give a re-run first.` };
       if (context !== 'event') return { ok: true, warnings: [] };
@@ -603,8 +610,11 @@ const RallyHallLib = (function (root: any) {
           const stage = d.stage.stage,
             t = turn(stage),
             l = lateNow.find(x => x.stage === stage);
+          const v = d.view(us);
           return {
-            ...d.view(us),
+            ...v,
+            // (with the effects of the game systems)
+            result: (v.runId && (resultOf(v.runId) as SF.RallyOfficial | null)) || v.result,
             name: d.stage.name,
             group: t.group === '*' ? null : t.group,
             waiting: occ.find(o => o.stage === stage)?.waiting ?? null,

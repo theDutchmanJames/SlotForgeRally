@@ -387,3 +387,15 @@ test('two cars on a parallel two-lane stage, each with its own desk', () => {
   x(2, 15);
   assert.deepEqual(H2.results().map((r: Any) => [r.entryId, r.measuredUs]), [['a', 12000000], ['b', 13000000]]); // prettier-ignore
 });
+
+test('a car with heavy damage is not called until it is repaired', () => {
+  // 3 levels on the gearbox in slot 1: the rest of the loop counts as max time
+  const overrides = { control: { scrutineering: true }, game: { damage: { mode: 'clock', heavy: 'rally2' }, service: { mode: 'clock' } } };
+  const damage = [{ entryId: 'e11', part: 'gearbox', levels: 3, stage: 2, reason: 'rolled', by: 'Director', wall: W.at('19:05') }];
+  const b = bench(e => ({ ...e, overrides, damage }));
+  b.run(2, 'e11', 26.58);
+  assert.equal(b.result('e11@2').status, 'MT');
+  assert.equal(b.result('e11@4').made, true, 'the next stage of the loop has a result without a run');
+  assert.equal(b.cmd(4, 'call', { entryId: 'e11', override: true }, 'Director').error, 'Car 11 is out of this stage with heavy damage.');
+  assert.equal(b.result('e11@1'), undefined, 'after the service it drives again');
+});
