@@ -12,23 +12,22 @@ import type { SqliteStore } from './sqlite-store.ts';
 // - Records are derived from the accepted runs of events, per stage, variant (type, laps, start) and class, and overall; they are worked out again for a
 //   stage whenever one of its results changes. What counts: the measured time as shown, without a jump start penalty; no max time, no simulated run, no
 //   excluded car, no practice session. An equal time does not take a record.
+// - A simulated rally (event.simulated, run.sim) is stored like any other, but is never in records, personal bests or the run history.
 const crypto = require('node:crypto');
 const Read = require('./rally-read');
 const { fail } = Read;
 const engine = (name: string) => require('./renderer/rally/' + name + '.js');
 const FORMAT = 1;
 
+// (the lookup indexes are in sqlite-lookup-indexes.ts, which makes a missing one again)
 const SCHEMA = `
  CREATE TABLE rally_events(id TEXT PRIMARY KEY,context TEXT NOT NULL,name TEXT NOT NULL,date TEXT NOT NULL,state TEXT NOT NULL,
-   championshipId TEXT,round INTEGER,event TEXT NOT NULL,rulebook TEXT NOT NULL,summary TEXT NOT NULL,createdAt REAL NOT NULL,updatedAt REAL NOT NULL);
+   simulated INTEGER NOT NULL,championshipId TEXT,round INTEGER,event TEXT NOT NULL,rulebook TEXT NOT NULL,summary TEXT NOT NULL,createdAt REAL NOT NULL,updatedAt REAL NOT NULL);
  CREATE TABLE rally_runs(id TEXT PRIMARY KEY,eventId TEXT NOT NULL REFERENCES rally_events(id) ON DELETE CASCADE,context TEXT NOT NULL,runId TEXT NOT NULL,
    entryId TEXT NOT NULL,stage INTEGER NOT NULL,no REAL,stageId TEXT NOT NULL,stageName TEXT NOT NULL,variant TEXT NOT NULL,
    driverId TEXT NOT NULL,driverName TEXT NOT NULL,carId TEXT NOT NULL,carName TEXT NOT NULL,classId TEXT NOT NULL,className TEXT NOT NULL,
-   status TEXT,accepted INTEGER NOT NULL,measuredUs INTEGER,stageUs INTEGER,shownUs INTEGER,bestUs INTEGER,wall REAL,acceptedAt REAL,source TEXT,
+   status TEXT,accepted INTEGER NOT NULL,simulated INTEGER NOT NULL DEFAULT 0,measuredUs INTEGER,stageUs INTEGER,shownUs INTEGER,bestUs INTEGER,wall REAL,acceptedAt REAL,source TEXT,
    setupName TEXT NOT NULL,conditions TEXT NOT NULL,result TEXT,json TEXT NOT NULL,UNIQUE(eventId,runId));
- CREATE INDEX rally_run_stage ON rally_runs(stageId,variant,wall);
- CREATE INDEX rally_run_driver ON rally_runs(driverId,carId,stageId);
- CREATE INDEX rally_run_wall ON rally_runs(wall,id);
  CREATE TABLE rally_attempts(run TEXT NOT NULL REFERENCES rally_runs(id) ON DELETE CASCADE,n INTEGER NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,
    rerunOf INTEGER,wall REAL NOT NULL,endWall REAL,json TEXT NOT NULL,PRIMARY KEY(run,n));
  CREATE TABLE rally_crossings(run TEXT NOT NULL,attempt INTEGER NOT NULL,seq INTEGER NOT NULL,role TEXT NOT NULL,lane INTEGER,tUs REAL NOT NULL,
@@ -43,7 +42,6 @@ const SCHEMA = `
    BEGIN SELECT RAISE(ABORT,'A stored audit line cannot be changed'); END;
  CREATE TABLE rally_records(stageId TEXT NOT NULL,variant TEXT NOT NULL,classId TEXT NOT NULL,seq INTEGER NOT NULL,us INTEGER NOT NULL,previousUs INTEGER,
    wall REAL NOT NULL,run TEXT NOT NULL REFERENCES rally_runs(id) ON DELETE CASCADE,PRIMARY KEY(stageId,variant,classId,seq));
- CREATE INDEX rally_record_run ON rally_records(run);
  CREATE TABLE rally_service(eventId TEXT NOT NULL REFERENCES rally_events(id) ON DELETE CASCADE,entryId TEXT NOT NULL,loop INTEGER NOT NULL,
    tyres TEXT,fuelL REAL,repairs TEXT,minutes REAL,lateMin REAL,penaltySec REAL,json TEXT NOT NULL,PRIMARY KEY(eventId,entryId,loop));
  CREATE TABLE rally_checkpoints(eventId TEXT PRIMARY KEY,context TEXT NOT NULL,name TEXT NOT NULL,wall REAL NOT NULL,json TEXT NOT NULL);`;
@@ -296,9 +294,10 @@ function putRun(
     });
   }
   s.checkpoint('rally-crossings-written');
-  // the corrections that are new, with what they changed (from the audit trail, or from the file)
+  // the corrections that are new, with what they changed (from the file, or from the audit trail: sent along or stored before)
+  const lines = corrections.length > (old?.corrections.length || 0) ? [...audit, ...auditOf(s, e.id, run.runId)] : [];
   corrections.slice(old?.corrections.length || 0).forEach((c, i) => {
-    const change = own[c.id] || audit.find(x => x.correctionId === c.id && x.runId === run.runId);
+    const change = own[c.id] || lines.find(x => x.correctionId === c.id && x.runId === run.runId);
     s.statement('INSERT INTO rally_corrections VALUES(?,?,?,?,?,?,?,?,?,?)').run(
       id,
       (old?.corrections.length || 0) + i + 1,
@@ -392,7 +391,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     out = new Set(results.filter(r => r.status === 'EXC').map(r => r.entryId)),
     entries = new Map(event.entries.map(x => [x.entryId, x])),
     changed = new Set<string>(also),
-    keys = 'stageId,variant,no,stageName,driverId,driverName,carId,carName,classId,className,status,measuredUs,stageUs,shownUs,bestUs,wall,result'.split(','); // prettier-ignore
+    keys = 'stageId,variant,no,stageName,driverId,driverName,carId,carName,classId,className,status,simulated,measuredUs,stageUs,shownUs,bestUs,wall,result'.split(','); // prettier-ignore
   const stages = new Map(
     event.stages.map(x => {
       const c = stageCfg(e, x.stage);
@@ -419,6 +418,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
       classId: x.classId,
       className: str(event.classes.find(c => c.id === x.classId)?.name),
       status: r?.status ?? null,
+      simulated: event.simulated || r?.sim ? 1 : 0,
       measuredUs: r?.measuredUs ?? null,
       stageUs: r?.stageUs ?? null,
       shownUs: r?.shownUs ?? null,
@@ -487,7 +487,7 @@ function putEvent(s: WorkingStore, e: StoredEvent) {
   const now = s.clock(),
     { event } = e;
   s.statement(
-    `INSERT INTO rally_events VALUES(?,?,?,?,?,?,?,?,?,'null',?,?) ON CONFLICT(id) DO UPDATE SET context=excluded.context,name=excluded.name,date=excluded.date,
+    `INSERT INTO rally_events VALUES(?,?,?,?,?,?,?,?,?,?,'null',?,?) ON CONFLICT(id) DO UPDATE SET context=excluded.context,simulated=excluded.simulated,name=excluded.name,date=excluded.date,
      state=excluded.state,championshipId=excluded.championshipId,round=excluded.round,event=excluded.event,rulebook=excluded.rulebook,updatedAt=excluded.updatedAt`
   ).run(
     e.id,
@@ -495,6 +495,7 @@ function putEvent(s: WorkingStore, e: StoredEvent) {
     event.name,
     event.date,
     event.state,
+    event.simulated ? 1 : 0,
     event.championship?.id ?? null,
     event.championship?.round ?? null,
     JSON.stringify(event),
@@ -659,6 +660,7 @@ function eventRow(s: Store, r: any): SF.RallyEventRow {
     name: r.name,
     date: r.date,
     state: r.state,
+    simulated: !!r.simulated,
     championship: r.championshipId === null ? null : { id: r.championshipId, round: r.round },
     summary: JSON.parse(r.summary),
     revision: revisionOf(s, 'rally_events', r.id),
@@ -704,7 +706,7 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     limit = o.limit || 50;
   const rows = s
     .statement(
-      `SELECT r.id,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.wall IS NOT NULL${w.sql}${o.after ? ' AND (r.wall,r.id)<(?,?)' : ''}
+      `SELECT r.id,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.wall IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ' AND (r.wall,r.id)<(?,?)' : ''}
        ORDER BY r.wall DESC,r.id DESC LIMIT ?`
     )
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
@@ -722,6 +724,7 @@ function runDetail(s: Store, eventId: string, runId: string): SF.RallyRunDetail 
   const { result, ...rest } = row,
     run = recordOf(s, id, true)!,
     cfg = stageCfg(needEvent(s, eventId), run.stage),
+    audit = auditOf(s, eventId, runId),
     rerunOf = new Map(s.statement('SELECT n,rerunOf FROM rally_attempts WHERE run=?').all(id).map(a => [a.n, a.rerunOf])); // prettier-ignore
   return {
     ...runRow(rest),
@@ -737,13 +740,17 @@ function runDetail(s: Store, eventId: string, runId: string): SF.RallyRunDetail 
     corrections: s
       .statement('SELECT id,kind,by,wall,reason,before,after FROM rally_corrections WHERE run=? ORDER BY seq')
       .all(id)
-      .map(c => ({
-        ...c,
-        before: JSON.parse(c.before ?? 'null'),
-        after: JSON.parse(c.after ?? 'null'),
-        undoneBy: run.corrections.find(x => x.id === c.id)?.undoneBy ?? null
-      })),
-    audit: auditOf(s, eventId, runId)
+      .map(c => {
+        // (what it changed, when the audit trail came in later than the run)
+        const line = c.after === null ? audit.find(a => a.correctionId === c.id) : undefined;
+        return {
+          ...c,
+          before: line ? line.before : JSON.parse(c.before ?? 'null'),
+          after: line ? line.after : JSON.parse(c.after ?? 'null'),
+          undoneBy: run.corrections.find(x => x.id === c.id)?.undoneBy ?? null
+        };
+      }),
+    audit
   };
 }
 function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {

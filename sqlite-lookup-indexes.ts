@@ -8,7 +8,12 @@ const definitions = {
   lap_track: 'ON lap_index(trackId,valid,pit,time)',
   asset_digest: 'ON asset_refs(digest)',
   // (2.4.0 review) lookups of one field over a collection (a session's track); without json, so lap records are not copied
-  field_path: 'ON fields(entity,path)'
+  field_path: 'ON fields(entity,path)',
+  // the rally results (sqlite-rally.ts)
+  rally_run_stage: 'ON rally_runs(stageId,variant,wall)',
+  rally_run_driver: 'ON rally_runs(driverId,carId,stageId)',
+  rally_run_wall: 'ON rally_runs(wall,id)',
+  rally_record_run: 'ON rally_records(run)'
 };
 function ensure(s: SF.SqliteWorkSession) {
   s.transaction(() => {

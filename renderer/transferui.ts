@@ -79,6 +79,9 @@ const trLabel = (e: string, r: SF.RecordBase) =>
   e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r);
 const trKind = (e: string, n: unknown) =>
   ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
+// the rally results in a file (rally-transfer.ts), in words
+const rallyText = (r: { events: number; runs: number }) =>
+  `${r.events} ${r.events === 1 ? 'rally' : 'rallies'} (${r.runs} stage ${r.runs === 1 ? 'run' : 'runs'})`;
 
 const TR_FOLDERS = ['backups', 'export', 'import', 'storage'];
 // ---- words of the backups (pure, for the tests too) ----
@@ -440,7 +443,7 @@ async function renderTransferSettings(box: any) {
             .map(([e, s]) => `${s.count} ${esc(trKind(e, s.count))}`)
             .join(
               ', '
-            )}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
+            )}${pending.rally ? `${Object.keys(pending.summary || {}).length ? ', ' : ''}${rallyText(pending.rally)}` : ''}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
         ${
           items
             ? `<div class="bv-ch tr-imhead"><h4>What is in it</h4><small>${here ? `${here} ${here === 1 ? 'is' : 'are'} already here` : 'all new'}</small><span class="bv-sp"></span>${
@@ -476,7 +479,7 @@ async function renderTransferSettings(box: any) {
                 })()}`
             )
             .join('')}
-          <div class="tr-imsum"><span>Adds <b>${tally.copy || 0}</b> · replaces <b>${tally.replace || 0}</b> · skips <b>${tally.skip || 0}</b></span><span class="bv-sp"></span><span class="muted">A backup is made first</span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply"${(tally.copy || 0) + (tally.replace || 0) ? '' : ' disabled'}>Import ${(tally.copy || 0) + (tally.replace || 0)} ${(tally.copy || 0) + (tally.replace || 0) === 1 ? 'item' : 'items'}</button></div>`
+          <div class="tr-imsum"><span>Adds <b>${tally.copy || 0}</b> · replaces <b>${tally.replace || 0}</b> · skips <b>${tally.skip || 0}</b></span><span class="bv-sp"></span><span class="muted">A backup is made first</span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply"${(tally.copy || 0) + (tally.replace || 0) || pending.rally ? '' : ' disabled'}>Import ${[(tally.copy || 0) + (tally.replace || 0) || !pending.rally ? `${(tally.copy || 0) + (tally.replace || 0)} ${(tally.copy || 0) + (tally.replace || 0) === 1 ? 'item' : 'items'}` : '', pending.rally ? rallyText(pending.rally) : ''].filter(Boolean).join(' and ')}</button></div>`
             : `<div class="tr-imsum"><span>${Object.entries<{ count: number; names: string[] }>(pending.summary || {})
                 .map(
                   ([e, s]) =>
@@ -847,7 +850,9 @@ async function renderTransferSettings(box: any) {
         delete counts._skipped;
         trState.pending = null;
         trState.choices = {};
-        const added = Object.entries(counts).map(([e, n]) => `${n} ${trKind(e, n)}`);
+        const added = Object.entries(counts).map(
+          ([e, n]) => `${n} ${e === 'rally' ? (n === 1 ? 'stage run' : 'stage runs') : trKind(e, n)}`
+        );
         trState.msg =
           (added.length ? 'Added ' + added.join(', ') : 'Nothing added') +
           (replaced ? `, replaced ${replaced}` : '') +

@@ -173,8 +173,8 @@ class WorkingStore extends SqliteStore {
       require('./sqlite-media').upgrade(this);
       require('./sqlite-history-detail').upgrade(this);
       require('./sqlite-car-statistics').upgrade(this);
-      require('./sqlite-lookup-indexes').ensure(this);
       Rally.upgrade(this);
+      require('./sqlite-lookup-indexes').ensure(this);
       this.transaction(() => require('./sqlite-media').prune(this));
     } catch (error) {
       this.close();

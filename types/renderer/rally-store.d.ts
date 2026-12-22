@@ -131,6 +131,8 @@ declare namespace SF {
     name: string;
     date: string;
     state: RallyEventState;
+    /** driven by the hall simulator: never in records, personal bests or the run history */
+    simulated: boolean;
     championship: { id: string; round: number } | null;
     summary: RallyEventSummary;
     revision: number;
@@ -205,7 +207,7 @@ declare namespace SF {
     /** how many runs with a time */
     runs: number;
   }
-  /** a line of the run history */
+  /** a line of the run history (without simulated runs) */
   interface RallyRunRow {
     context: RallyContext;
     eventId: string;
