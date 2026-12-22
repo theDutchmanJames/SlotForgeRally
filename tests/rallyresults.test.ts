@@ -129,13 +129,14 @@ test('game effects: Measured · Effects · Stage time, and Show only as a dashed
     assert.equal(plain(cell('measured')), '52.18');
     assert.equal(plain(cell('all')), '52.18 +1.22 puncture (+0.21) fuel weight 53.40 T F');
     const run = plain(P.effects(b, 'e5', 3));
+    assert.match(run, /Measured 52\.18 \+ Effects 1\.22 = Stage time 53\.40/);
     assert.match(
       run,
       /Measured .* 52\.18 Puncture · chance 5\.9 %, drawn from seed 48213 \+1\.22 Fuel weight show only \(\+0\.21\) Stage time 53\.40/
     );
     assert.match(run, /Stage position 3 on measured time, 9 as it counts \(15 runs on Stage 3\)/);
-    assert.match(plain(P.stage(b, view({ stage: 3 }))), /Bram Mulder Citroën C4 WRC Modern 52\.18 \+1\.22 \+0\.21 53\.40/);
-    assert.match(P.stage(b, view({ stage: 3 })), /class="rq-dash" title="Fuel weight: show only, not counted">\+0\.21/);
+    assert.match(plain(P.stage(b, view({ stage: 3 }))), /Bram Mulder Citroën C4 WRC Modern 52\.18 Puncture \+1\.22 Fuel weight \+0\.21 53\.40/);
+    assert.match(P.stage(b, view({ stage: 3 })), /class="rq-dash" title="Show only, not counted">Fuel weight \+0\.21/);
     assert.ok(rows(P.standings(b, view())).some((r: string) => r.startsWith('5 5 Bram Mulder') && r.includes('2:03.25')), 'only what counts is in the total'); // prettier-ignore
     assert.match(plain(P.matrix(b, view({ cell: 'all' }))), /Tyres on the clock · fuel show only/);
   } finally {

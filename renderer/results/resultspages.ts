@@ -197,7 +197,7 @@ const ResultsPagesLib = (function (root: any) {
       ? `<div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>Car · driver</th><th>Class</th>${Array.from({ length: splits }, (_, k) => `<th class="rq-n">${splitName(k)}</th>`).join('')}${fx ? '<th class="rq-n">Measured</th><th class="rq-n">Effects</th>' : ''}<th class="rq-n">Stage time</th><th class="rq-n">Gap</th><th class="rq-n">In class</th><th>Note</th></tr></thead><tbody>${rows
           .map(r => {
             const e = b.effectsOf(r.result);
-            return `<tr class="rq-row${r.pos !== null && r.pos <= 3 ? ` rq-p${r.pos}` : ''}" ${runCell(r.entryId, v.stage)}><td class="rq-pos">${r.pos ?? '–'}</td><td>${who(b, r.entryId)}</td><td>${cls(b, r.classId)}</td>${r.splits.map(x => `<td class="rq-n${x.best ? ' rq-win' : ' rq-soft'}">${x.us === null ? '—' : b.time(x.us)}</td>`).join('')}${fx ? `<td class="rq-n rq-soft">${b.time(r.measuredUs)}</td><td class="rq-n rq-fxt">${e.counted.map(x => esc(b.gap(x.us))).join(' ') || (e.shown.length ? '' : '–')}${e.shown.map(x => `<span class="rq-dash" title="${esc(x.label)}: show only, not counted">${esc(b.gap(x.us))}</span>`).join('')}</td>` : ''}<td class="rq-n rq-strong${r.pos === 1 && r.status === 'ok' ? ' rq-win' : ''}${r.status !== 'ok' ? ' rq-red' : ''}">${r.us === null ? esc(r.status) : b.time(r.us)}${marks(r)}</td><td class="rq-n rq-dim">${r.us === null || r.us === leader ? '–' : b.gap(r.gapUs)}</td><td class="rq-n">${r.classPos ?? '–'}</td><td>${notes(r)}</td></tr>`;
+            return `<tr class="rq-row${r.pos !== null && r.pos <= 3 ? ` rq-p${r.pos}` : ''}" ${runCell(r.entryId, v.stage)}><td class="rq-pos">${r.pos ?? '–'}</td><td>${who(b, r.entryId)}</td><td>${cls(b, r.classId)}</td>${r.splits.map(x => `<td class="rq-n${x.best ? ' rq-win' : ' rq-soft'}">${x.us === null ? '—' : b.time(x.us)}</td>`).join('')}${fx ? `<td class="rq-n rq-soft">${b.time(r.measuredUs)}</td><td class="rq-n rq-fxt">${e.counted.map(x => `<span class="rq-fxb">${esc(x.label)} ${esc(b.gap(x.us))}</span>`).join('') || (e.shown.length ? '' : '–')}${e.shown.map(x => `<span class="rq-dash" title="Show only, not counted">${esc(x.label)} ${esc(b.gap(x.us))}</span>`).join('')}</td>` : ''}<td class="rq-n rq-strong${r.pos === 1 && r.status === 'ok' ? ' rq-win' : ''}${r.status !== 'ok' ? ' rq-red' : ''}">${r.us === null ? esc(r.status) : b.time(r.us)}${marks(r)}</td><td class="rq-n rq-dim">${r.us === null || r.us === leader ? '–' : b.gap(r.gapUs)}</td><td class="rq-n">${r.classPos ?? '–'}</td><td>${notes(r)}</td></tr>`;
           })
           .join('')}</tbody></table></div>` // prettier-ignore
       : empty('clock', 'No car has run this stage yet', 'The results appear here the moment the first run ends.');
@@ -306,17 +306,56 @@ const ResultsPagesLib = (function (root: any) {
     return `${head(b, 'Championship')}${track}<div class="rq-box"><header><b>Championship · ${esc(table.label)}</b><small>${rules.champ.perClass ? 'Points per class' : 'A driver scores with the best car of the round'}${b.isFinal ? '' : ' · this round is provisional'}</small><span class="rq-r">${c.tables.length > 1 ? seg('champ', c.tables.map((t): [string, string] => [t.id, esc(t.label)]), table.id, 'Which table') : ''}<button type="button" class="btn sm ghost" data-do="champ-csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>${table.id === 'teams' ? 'Team' : 'Driver'}</th>${s.cols.map(col => `<th class="rq-n" title="${esc(col.name)}">R${col.n}${col.n === c.n ? ' · this rally' : ''}</th>`).join('')}<th class="rq-n">Points</th><th class="rq-n">Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${esc(foot)}</footer></div>`; // prettier-ignore
   }
 
+  // how an effect came to its time, from what the engine kept with it
+  function how(b: Book, stageNo: number, x: SF.RallyEffect): string {
+    const d = x.detail as Record<string, any>, // any: each kind of effect keeps other values
+      n = (v: unknown) => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : ''),
+      low = (v: unknown) =>
+        String(v)
+          .replace(/([A-Z])/g, ' $1')
+          .toLowerCase(),
+      surface = b.stageOf(stageNo).surface,
+      pct = typeof d.pct === 'number' ? `+${n(d.pct)} %` : '',
+      lane = typeof d.lap === 'number' ? `lap ${d.lap}${typeof d.lane === 'number' ? `, lane ${d.lane}` : ''}` : '';
+    const own: Record<string, string[]> = {
+      puncture: [lane, typeof d.chance === 'number' ? `chance ${Math.round(d.chance * 1000) / 10} %, drawn from seed ${b.event.seed}` : '', d.wear ? `${Math.round(d.wear)} % worn on ${surface}` : '', d.spare ? 'the spare wheel went on' : pct ? `${pct} on the rest of the stage` : ''],
+      wrongTyre: [`${low(b.cfg.game.tyres.table[d.compound]?.label || d.compound)} on ${surface}${d.weather && d.weather !== 'dry' ? `, ${low(d.weather)}` : ''}`, pct],
+      worn: [`worn ${n(d.wear)} %`, pct],
+      fuelWeight: [n(d.fuelL) && `${n(d.fuelL)} L on board`, pct],
+      carried: ['from an earlier stage', pct && `${pct} a level`],
+      weather: [pct]
+    }; // prettier-ignore
+    const said = own[x.kind] || [
+      d.part ? `${low(d.part)}, level ${n(d.levels)}` : '',
+      pct && d.part ? `${pct} a level on the rest of the stage` : pct
+    ];
+    return [...said, d.showOnly ? 'what the show only systems would add' : ''].filter(Boolean).join(' · ');
+  }
+  // the laps of a run, with where the puncture was
+  function lapsOf(b: Book, stageNo: number, r: SF.RallyResult): string {
+    const laps = r.laps || [],
+      cross = b.stageOf(stageNo).type === 'crossover',
+      hit = (r.effects || []).find(x => x.kind === 'puncture' && typeof x.detail.pointUs === 'number')?.detail.pointUs as
+        number | undefined;
+    if (hit === undefined || laps.length < 2) return '';
+    const at = laps.findIndex(l => l.cumUs !== null && hit < l.cumUs);
+    const lane = (i: number) => ((i % 2 === 0) === (b.stageOf(stageNo).crossoverStartLane !== 2) ? 1 : 2);
+    return `<div class="rq-lp">${laps.map((l, i) => { const from = i ? laps[i - 1].cumUs : 0; return `<div${i === at ? ' class="rq-hit"' : ''}><small>${cross ? `Lap ${Math.floor(i / 2) + 1} · lane ${lane(i)}` : `Lap ${i + 1}`}</small><b>${l.cumUs === null || from === null ? '–' : b.time(l.cumUs - from)}</b>${i === at ? '<em>puncture here</em>' : ''}</div>`; }).join('')}</div>`; // prettier-ignore
+  }
+
   // ---- a run with effects: Measured · Effects · Stage time ----
   function effects(b: Book, entryId: string, stageNo: number): string {
     const r = b.resultOf(entryId, stageNo)!,
       e = b.entry(entryId)!,
       row = b.stageRows(stageNo).find(x => x.entryId === entryId)!,
       fx = b.effectsOf(r),
-      detail = (x: SF.RallyEffect) => [typeof x.detail.lap === 'number' ? `lap ${x.detail.lap}` : '', typeof x.detail.compound === 'string' ? x.detail.compound.replace(/([A-Z])/g, ' $1').toLowerCase() : '', typeof x.detail.chance === 'number' ? `chance ${Math.round(x.detail.chance * 1000) / 10} %, drawn from seed ${b.event.seed}` : ''].filter(Boolean).join(' · '); // prettier-ignore
+      detail = (x: SF.RallyEffect) => how(b, stageNo, x);
     const pens = (r.penalties || []).filter(p => !p.removed);
     // (its place on measured time: how many timed runs of the stage were faster before the effects)
     const faster = b.stageRows(stageNo).filter(x => x.status === 'ok' && x.measuredUs !== null && r.measuredUs !== null && x.measuredUs < r.measuredUs).length; // prettier-ignore
-    return `<div class="rq-rd"><div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b><small>${esc(e.carName || '')}</small></span>${cls(b, e.classId)}</div><dl><dt>Measured (${esc(T.stageText({ ...b.sc.cfgOf(stageNo) }).split(' · ').slice(0, 2).join(', '))})</dt><dd>${b.time(r.measuredUs)}</dd>${fx.counted.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))}</dt><dd class="rq-fxt">${esc(b.gap(x.us))}</dd>`).join('')}${pens.map(p => `<dt>${esc(p.label)}${p.counted === false ? ' <span class="rq-dash">show only</span>' : ''}</dt><dd>${p.counted === false ? `(${esc(b.gap(p.us))})` : esc(b.gap(p.us))}</dd>`).join('')}${fx.shown.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))} <span class="rq-dash">show only</span></dt><dd class="rq-dim">(${esc(b.gap(x.us))})</dd>`).join('')}<dt class="rq-sum">Stage time</dt><dd class="rq-sum">${row.us === null ? esc(row.status) : b.time(row.us)}</dd></dl><p>${r.status === 'ok' ? `Stage position ${faster + 1} on measured time, ${row.pos ?? '–'} as it counts (${T.plural(b.stageRows(stageNo).length, 'run')} on Stage ${stageNo}). ` : ''}The measured time is always kept; effects change the time only, never the track power.</p></div>`; // prettier-ignore
+    const add = fx.counted.reduce((n, x) => n + x.us, 0) + pens.reduce((n, p) => n + (p.counted === false ? 0 : p.us), 0);
+    const sum = r.status === 'ok' && row.us !== null ? `<div class="rq-eq"><div><small>Measured</small><b>${b.time(r.measuredUs)}</b></div><i>+</i><div class="rq-fxt"><small>Effects${pens.length ? ' and penalties' : ''}</small><b>${b.time(add)}</b></div><i>=</i><div class="rq-tot"><small>Stage time</small><b>${b.time(row.us)}</b></div></div>` : ''; // prettier-ignore
+    return `<div class="rq-rd"><div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b><small>${esc(e.carName || '')}</small></span>${cls(b, e.classId)}</div>${sum}${lapsOf(b, stageNo, r)}<dl><dt>Measured (${esc(T.stageText({ ...b.sc.cfgOf(stageNo) }).split(' · ').slice(0, 2).join(', '))})</dt><dd>${b.time(r.measuredUs)}</dd>${fx.counted.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))}</dt><dd class="rq-fxt">${esc(b.gap(x.us))}</dd>`).join('')}${pens.map(p => `<dt>${esc(p.label)}${p.counted === false ? ' <span class="rq-dash">show only</span>' : ''}</dt><dd>${p.counted === false ? `(${esc(b.gap(p.us))})` : esc(b.gap(p.us))}</dd>`).join('')}${fx.shown.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))} <span class="rq-dash">show only</span></dt><dd class="rq-dim">(${esc(b.gap(x.us))})</dd>`).join('')}<dt class="rq-sum">Stage time</dt><dd class="rq-sum">${row.us === null ? esc(row.status) : b.time(row.us)}</dd></dl><p>${r.status === 'ok' ? `Stage position ${faster + 1} on measured time, ${row.pos ?? '–'} as it counts (${T.plural(b.stageRows(stageNo).length, 'run')} on Stage ${stageNo}). ` : ''}The measured time is always kept; effects change the time only, never the track power.</p></div>`; // prettier-ignore
   }
 
   const api = { standings, matrix, stage, check, awards, championship, effects, seg, stamp, plate, cls, who, colour, head, empty, note };
