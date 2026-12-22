@@ -183,6 +183,7 @@ const DevicesLib = (function (root: any) {
     const claim = (port: unknown, id: string) => void (port && ports.set(port, id));
     const release = (port: unknown) => void ports.delete(port);
     const claimedBy = (port: unknown) => ports.get(port) || null;
+    const claims = () => [...ports].map(([port, id]) => ({ port, id }));
     type Usb = { vid?: number; pid?: number } | null | undefined;
     const same = (u: Usb, p: any) => {
       // any: a Web Serial port (not in the DOM types)
@@ -243,6 +244,7 @@ const DevicesLib = (function (root: any) {
       claim,
       release,
       claimedBy,
+      claims,
       portFor,
       autoConnect,
       lapSource

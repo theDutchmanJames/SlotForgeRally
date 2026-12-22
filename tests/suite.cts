@@ -27,6 +27,7 @@ module.exports = [
   ['devices.test.js', 'node-test'],
   ['keyboarddevice.test.js', 'node-test'],
   ['stagesources.test.js', 'node-test'],
+  ['stagehw.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['setup-toggle-save.test.js', 'node-test'],

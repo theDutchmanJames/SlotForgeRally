@@ -121,6 +121,21 @@ test('the keyboard and the virtual hall time every stage as it is', () => {
   assert.equal(Src.apply(QUARRY, { device: 'keyboard', roles: [] }, DF.of('keyboard')).keyboard, true);
 });
 
+test('the stages come from the provider; a slow answer never comes over a newer one', async () => {
+  let slow: (l: Any[]) => void = () => {};
+  Src.setProvider({ list: () => new Promise(r => (slow = r)) });
+  const old = Src.load();
+  Src.setProvider({ list: () => STAGES });
+  await Src.load();
+  slow([]);
+  await old;
+  assert.equal(Src.stages().length, 5);
+  assert.deepEqual(
+    Src.fromRecords([{ id: 't', name: 'Track 1', lanes: 4 }]).map((s: Any) => [s.stage, s.id, s.type, s.lanes]),
+    [[1, 't', 'lapLoop', 1]]
+  );
+});
+
 test('a lap counter makes its stage a flying start, only while it is the source', () => {
   let s = give([[FOREST, 'ds']]);
   assert.equal(s.stageSources!['forest-loop'].flying, true);

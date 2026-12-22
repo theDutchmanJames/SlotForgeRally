@@ -22,11 +22,14 @@ const StageSourcesLib = (function (root: any) {
 
   // ---- the stages ----
   let provider: SF.StageProvider = { list: () => [] },
-    known: SF.RallyStage[] = [];
+    known: SF.RallyStage[] = [],
+    asked = 0;
   const setProvider = (p: SF.StageProvider) => void (provider = p);
   const stages = () => known;
   async function load(): Promise<SF.RallyStage[]> {
-    known = (await provider.list()).map((s, i) => S.clean(s, i + 1));
+    const mine = ++asked,
+      list = (await provider.list()).map((s, i) => S.clean(s, i + 1));
+    if (mine === asked) known = list; // (a slower answer from before does not come over a newer one)
     return known;
   }
   // records of the Database as stages, in their order (a record without rally fields is a lap loop)

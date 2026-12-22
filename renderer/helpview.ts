@@ -77,7 +77,7 @@ const HelpViewLib = (function (root: any) {
     ],
     ['widgets', 'Race screens & widgets', []],
     ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages']],
+    ['hardware', 'Timing hardware', ['stagetiming', 'timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages']],
     ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
     [
       'settings',

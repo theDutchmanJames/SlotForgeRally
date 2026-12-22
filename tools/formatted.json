@@ -326,6 +326,13 @@
     "tests/devices.test.ts",
     "tests/keyboarddevice.test.ts",
     "tests/stagesources.test.ts",
-    "types/renderer/devices.d.ts"
+    "types/renderer/devices.d.ts",
+    "renderer/halldevices.ts",
+    "renderer/portpicker.ts",
+    "renderer/connectcard.ts",
+    "renderer/stagetest.ts",
+    "renderer/stagehw.ts",
+    "renderer/stagehwview.ts",
+    "tests/stagehw.test.ts"
   ]
 }

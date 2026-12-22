@@ -25,7 +25,7 @@ const state: SF.AppState = {
   setupSub: 'setups',
   customSub: 'layouts',
   settingsSub: 'overview',
-  hwSub: 'trackmate',
+  hwSub: 'desk',
   editing: null
 };
 
@@ -403,10 +403,10 @@ function renderCalculationSettings(box: HTMLElement) {
 }
 
 // Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch) and DS Electronics (DS-030 to DS-300 RC timing).
-// At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
-// The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
+// Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The lap race, until it goes, still counts its laps with one
+// interface (Hardware.timingChosen, Devices.lapSource), chosen on the page Lap race.
 async function setTimingHw(id: string): Promise<boolean | void> {
-  // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
+  // saves the choice for the lap race; the devices stay connected (they may time a stage), only the board with the lap race sketch is let go
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
     Dialog.alert('Finish or leave the race before changing its timing hardware.');
@@ -424,16 +424,10 @@ async function setTimingHw(id: string): Promise<boolean | void> {
   }
   if (old !== id) {
     try {
-      if (old === 'trackmate' && typeof hw !== 'undefined' && hw.open && typeof tmClose === 'function') await tmClose();
-    } catch (x) {
-      /* already gone */
-    }
-    try {
       if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
     } catch (x) {
       /* already gone */
     }
-    if (old === 'ds' && typeof dscClose === 'function') await dscClose();
   }
 }
 // Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
@@ -453,8 +447,9 @@ const timingConnectedNow = () => ({
 });
 function unusedTimingConnected(settings = state.settings) {
   const chosen = Hardware.timingChosen(settings),
-    on = timingConnectedNow();
-  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen);
+    on = timingConnectedNow(),
+    stages = Object.values(settings.stageSources || {}); // (a device that times a stage is not idle)
+  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen && !stages.some(s => s.device === id));
 }
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
@@ -481,7 +476,7 @@ async function reconnectTiming(id: string) {
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
       port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
-        return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
+        return x !== cur && !Devices.claimedBy(x) && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
       });
     if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
   } catch (x: unknown) {
@@ -492,6 +487,41 @@ async function reconnectTiming(id: string) {
     why: `${(TIMING_NAMES as Record<string, string>)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
   };
 }
+// a plugged-in device is what the person says it is: remembered and connected. lap: it also counts the laps of the lap race from now on
+async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?: boolean } = {}) {
+  if (raceKept()) {
+    await Dialog.alert('Finish or leave the race before changing its timing hardware.');
+    return { ok: true };
+  }
+  const patch: Partial<SF.Settings> = {
+    [(HwDetect.KEYS as Record<string, string>)[id]]: {
+      vid: offer.info.usbVendorId,
+      pid: offer.info.usbProductId,
+      at: new Date().toISOString()
+    }
+  };
+  // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
+  if (id === 'ds') {
+    const cur = state.settings.dsType || '';
+    patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';
+  }
+  try {
+    state.settings = await api.setSettings(patch);
+    if (o.lap !== false && (await setTimingHw(id)) === false) return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
+  }
+  let ok = false,
+    error = '';
+  try {
+    ok = await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](offer.port);
+  } catch (e) {
+    error = e && (e as Error).message ? (e as Error).message : String(e);
+  }
+  if (!ok) return { ok: false, error };
+  await render();
+  return { ok: true };
+}
 function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;
   // (2.4.0, SlotForgeRestyle.md "Plugged In") the card says why it asks, keeps a failed connect on the card, takes the DS model, and can undo "Not timing hardware"
@@ -500,40 +530,7 @@ function mountHwDetect() {
       const chosen = Hardware.timingChosen(state.settings);
       return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
     },
-    async use(id: string, offer: SF.HwOffer, o: { ds?: string } = {}) {
-      if (raceKept()) {
-        await Dialog.alert('Finish or leave the race before changing its timing hardware.');
-        return { ok: true };
-      }
-      const patch: Partial<SF.Settings> = {
-        [(HwDetect.KEYS as Record<string, string>)[id]]: {
-          vid: offer.info.usbVendorId,
-          pid: offer.info.usbProductId,
-          at: new Date().toISOString()
-        }
-      };
-      // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
-      if (id === 'ds') {
-        const cur = state.settings.dsType || '';
-        patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';
-      }
-      try {
-        state.settings = await api.setSettings(patch);
-        if ((await setTimingHw(id)) === false) return { ok: true };
-      } catch (e) {
-        return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
-      }
-      let ok = false,
-        error = '';
-      try {
-        ok = await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](offer.port);
-      } catch (e) {
-        error = e && (e as Error).message ? (e as Error).message : String(e);
-      }
-      if (!ok) return { ok: false, error };
-      await render();
-      return { ok: true };
-    },
+    use: hwUseOffer,
     confirmIgnore: (offer: SF.HwOffer) =>
       Dialog.confirm(
         `Set ${HwDetect.describe(offer.info).name} aside?
@@ -589,6 +586,7 @@ function startHwDetect() {
         settings: state.settings,
         chosen,
         open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
+        connected: timingConnectedNow(),
         racing: raceKept(),
         faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
       };
@@ -1433,9 +1431,8 @@ function bootFailed(e?: Error) {
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
-  if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
   if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
-  if (typeof dscAutoConnect === 'function') await dscAutoConnect(); // (2.3.0: the remembered DS interface)
+  if (typeof HallDevices !== 'undefined') await Promise.all([Devices.autoConnect(), StageHwView.load()]); // every device of the hall that is remembered and plugged in
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()
   .catch(bootFailed)

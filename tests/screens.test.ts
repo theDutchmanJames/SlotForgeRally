@@ -383,6 +383,41 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'sensortest.js',
   'hwdesk.js',
   'hwdeskview.js',
+  'hwdetect.js',
+  'rally/units.js',
+  'rally/rulebook.js',
+  'rally/rng.js',
+  'rally/stage.js',
+  'rally/crossings.js',
+  'rally/run.js',
+  'rally/lights.js',
+  'rally/corrections.js',
+  'rally/desk.js',
+  'rally/rotation.js',
+  'rally/event.js',
+  'rally/systems/weather.js',
+  'rally/systems/fuel.js',
+  'rally/systems/tyres.js',
+  'rally/systems/damage.js',
+  'rally/systems/service.js',
+  'rally/systems/effects.js',
+  'rally/standings.js',
+  'rally/championship.js',
+  'rally/hall.js',
+  'rally/simboard.js',
+  'rally/sim.js',
+  'devicefacts.js',
+  'devices.js',
+  'keyboarddevice.js',
+  'virtualhall.js',
+  'lapboxes.js',
+  'stagesources.js',
+  'stagetest.js',
+  'stagehw.js',
+  'portpicker.js',
+  'connectcard.js',
+  'halldevices.js',
+  'stagehwview.js',
   'app.js'
 ])) {
   const keepInterval = ctx.setInterval;
@@ -15189,7 +15224,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say('a newer qualifying brings the winner back', E('view').innerHTML.includes('Quinn won the latest qualifying'));
   // ---- App Settings > Timing Hardware ----
-  run("state.tab='settings'; state.settingsSub='hardware'");
+  say('Timing Hardware opens on the Timing Desk (SlotForge Rally)', run('state.hwSub') === 'desk');
+  run("state.tab='settings'; state.settingsSub='hardware'; state.hwSub='trackmate'");
   await run('render()');
   say(
     'Timing Hardware sub-tab: find buttons, speed, connect, send, copy/save/clear and the log',
@@ -15209,8 +15245,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     ].every(i => E('hwbox').innerHTML.includes('id="' + i + '"')) && E('hwbox').innerHTML.includes('No device chosen')
   );
   say(
-    'Timing Hardware has sub-tabs (2.4.0, Timing Desk): Overview, Trackmate, DS Electronics and Forgotten devices, no Other',
-    E('hwtabs').innerHTML.includes('Overview') &&
+    'Timing Hardware has sub-tabs (2.4.0, Timing Desk; SlotForge Rally: the hall first): Timing Desk, Devices, Sensor test, Trackmate, DS Electronics, Keyboard backup, Lap race and Forgotten devices, no Other',
+    ['Timing Desk', 'Devices', 'Sensor test', 'Virtual hall', 'Keyboard backup', 'Lap race', 'Diagnostics'].every(t => E('hwtabs').innerHTML.includes('>' + t + '<')) &&
       E('hwtabs').innerHTML.includes('Trackmate') &&
       E('hwtabs').innerHTML.includes('DS Electronics') &&
       E('hwtabs').innerHTML.includes('Forgotten devices') &&
@@ -15364,14 +15400,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const t = E('hwtabs').innerHTML,
       at = (k: string) => t.indexOf(k);
     say(
-      '1.37.0 (2.4.0, Timing Desk; 1.1.0): the Timing Hardware sub-tabs are Overview, Trackmate, SlotForge Nano, SlotForge Uno, SlotForge Mega, DS Electronics, Forgotten devices (in this order)',
-      at('Overview') > -1 &&
-        at('Overview') < at('>Trackmate<') &&
-        at('>Trackmate<') < at('>SlotForge Nano<') &&
+      '1.37.0 (2.4.0, Timing Desk; 1.1.0; SlotForge Rally: the hall, its devices, then the lap race with its boards): the Timing Hardware sub-tabs in this order',
+      at('>Timing Desk<') > -1 &&
+        at('>Timing Desk<') < at('>Trackmate<') &&
+        at('>Trackmate<') < at('DS Electronics') &&
+        at('DS Electronics') < at('>Lap race<') &&
+        at('>Lap race<') < at('>SlotForge Nano<') &&
         at('>SlotForge Nano<') < at('>SlotForge Uno<') &&
         at('>SlotForge Uno<') < at('>SlotForge Mega<') &&
-        at('>SlotForge Mega<') < at('DS Electronics') &&
-        at('DS Electronics') < at('Forgotten devices') &&
+        at('>SlotForge Mega<') < at('Forgotten devices') &&
         !t.includes('data-id="arduino"')
     );
     run("state.hwSub='nano'; state.settings.mgVirtual=false");
@@ -15558,9 +15595,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('hwbox').onclick(card('nano'));
     await wait(700);
     say(
-      '...changing the choice disconnects the one that was in use (one at a time)',
-      run('hw.open') === false && run('Trackmate.link.connected') === false
+      '...changing the choice leaves the Trackmate connected (SlotForge Rally: several devices at the same time; it may time a stage)',
+      run('state.settings.timingHw') === 'mega' && run('hw.open') === true && run('Trackmate.link.connected') === true
     );
+    await run('tmClose()');
     // ticking the virtual board means the SlotForge board is the one in use
     run('hw.dev = null; hw.kind = hw.kind0');
     setS({ timingHw: 'trackmate', mgVirtual: false });
@@ -15631,8 +15669,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await run('tmAutoConnect()');
       ctx.navigator.serial = keepSerial;
       say(
-        '...the Trackmate does not even look for its port by itself while the SlotForge board is in use, and does when it is the one in use',
-        whileOther === 0 && looked === 1
+        '...the Trackmate connects by itself whichever interface the lap race uses (SlotForge Rally: every known device does)',
+        whileOther === 1 && looked === 2
       );
     }
     setS({ timingHw: null, mgVirtual: null, mgAuto: null, mgBoard: null, tmDevice: null, tmAuto: null });

@@ -123,7 +123,12 @@ const MainBar = (() => {
     } catch {
       full = list;
     }
-    return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips: full });
+    return RaceCheck.build({
+      ...(state.raceCheckInput || {}),
+      raceOn: typeof raceActive === 'function' && raceActive(),
+      chips: full,
+      stages: typeof StageSources !== 'undefined' ? StageSources.light(state.settings) : null
+    });
   }
   function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
@@ -168,6 +173,11 @@ const MainBar = (() => {
       render();
       setTimeout(() => document.getElementById('sensortest')?.click(), 400);
       return;
+    } else if (go === 'desk' || go === 'stagetest') {
+      // (a stage that is not timed, or not tested)
+      state.tab = 'settings';
+      state.settingsSub = 'hardware';
+      state.hwSub = go === 'desk' ? 'desk' : 'test';
     } else {
       state.tab = 'settings';
       state.settingsSub =
