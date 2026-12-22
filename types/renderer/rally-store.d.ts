@@ -1,0 +1,340 @@
+// The shapes of the rally storage (sqlite-rally.ts, rally-read.ts, rally-transfer.ts, rally-ipc.ts) and of the rally part of window.api (preload.js).
+// The engine's own records (SF.RallyEvent, SF.RallyRunRecord, ...) are stored as they are: rally-run.d.ts and rally-event.d.ts.
+declare namespace SF {
+  // ---- what is saved ----
+  type RallyContext = 'event' | 'practice';
+  /** where a time came from: a rally board, a timing box (DS, Trackmate), the keyboard, typed at the desk, a paper time card, the hall simulator */
+  type RallySourceKind = 'board' | 'box' | 'keyboard' | 'typed' | 'paper' | 'sim';
+  /** a run with what the app knows about it besides the engine's record */
+  interface RallyRunInput {
+    run: RallyRunRecord;
+    /** the named setup the car ran with */
+    setupName?: string;
+    /** what the track was like, as the racer or the desk noted it */
+    conditions?: string;
+  }
+  /** a stop at service (WP8): one row per entry per loop */
+  interface RallyServiceRow {
+    entryId: string;
+    loop: number;
+    card: RallyServiceCard;
+    minutes?: number | null;
+    lateMin?: number | null;
+    penaltySec?: number | null;
+  }
+  interface RallyEventSave {
+    /** made once for this save and used again when it is retried */
+    saveKey: string;
+    /** 'practice': a practice session (its event has the stage and the cars in it); its runs never count for records. Default 'event' */
+    context?: RallyContext;
+    event: RallyEvent;
+    /** the rulebook as the event uses it (a full copy); null: the default rulebook */
+    rulebook?: unknown;
+    /** the revision this save is based on (from the last answer or read): another one is refused as a conflict */
+    expectedRevision?: number;
+    /** the audit trail of the hall: the lines that are not stored yet are added */
+    audit?: RallyAuditEntry[];
+    /** runs that change with it (after a recalculation), in the same transaction */
+    runs?: RallyRunInput[];
+    /** the service stops, all of them (WP8); left out: they stay as they are */
+    service?: RallyServiceRow[];
+    /** the state of the hall, in the same transaction */
+    checkpoint?: RallyHallSnapshot;
+  }
+  interface RallyRunSave extends RallyRunInput {
+    /** made once per accepted run and used again when the save is retried */
+    saveKey: string;
+    eventId: string;
+    audit?: RallyAuditEntry[];
+    checkpoint?: RallyHallSnapshot;
+  }
+  interface RallyCorrectionSave {
+    saveKey: string;
+    eventId: string;
+    runId: string;
+    /** the correction a hall made (hall.correct, hall.undo): the last one of the run ... */
+    correction?: RallyCorrection;
+    audit?: RallyAuditEntry[];
+    checkpoint?: RallyHallSnapshot;
+    /** ... or one to make here, for an event no hall has open */
+    input?: RallyCorrectionInput;
+    /** ... or the id of a correction to undo here */
+    undo?: string;
+    /** the reason of the undo */
+    reason?: string;
+    /** with input and undo: who and when */
+    by?: string;
+    wall?: number;
+  }
+  interface RallyRemove {
+    saveKey: string;
+    eventId: string;
+    /** rally:run-remove only */
+    runId?: string;
+  }
+  /** a record this run set (classId '': overall) */
+  interface RallyNewRecord {
+    classId: string;
+    us: number;
+    previousUs: number | null;
+  }
+  interface RallyEventSaved {
+    eventId: string;
+    revision: number;
+    summary: RallyEventSummary;
+  }
+  interface RallyRunSaved {
+    eventId: string;
+    runId: string;
+    revision: number;
+    result: RallyResult | null;
+    records: RallyNewRecord[];
+  }
+  interface RallyRemoved {
+    eventId: string;
+    runId?: string;
+    /** how many runs went */
+    runs: number;
+  }
+  /** the answer of every write: nothing was saved when ok is false */
+  type RallySaved<T> =
+    | ({ ok: true } & T)
+    | {
+        ok: false;
+        error: string;
+        code: RallyErrorCode;
+        /** try the same save (the same saveKey) again: it may be saved after all, and is never saved twice */
+        retry: boolean;
+      };
+  type RallyErrorCode =
+    | 'RALLY_NEEDS_SQLITE'
+    | 'RALLY_INVALID'
+    | 'RALLY_NO_EVENT'
+    | 'RALLY_NO_RUN'
+    | 'RALLY_LOCKED'
+    | 'RALLY_STALE'
+    | 'RALLY_CONFLICT'
+    | 'RALLY_STORAGE';
+
+  // ---- what is read ----
+  interface RallyEventSummary {
+    stages: number;
+    /** entries that are checked in */
+    cars: number;
+    runsDone: number;
+    /** the first of the standings */
+    leader: { entryId: string; no: number; driverId: string; driverName: string; carName: string; classId: string; totalUs: number } | null;
+  }
+  interface RallyEventRow {
+    eventId: string;
+    context: RallyContext;
+    name: string;
+    date: string;
+    state: RallyEventState;
+    /** driven by the hall simulator: never in records, personal bests or the run history */
+    simulated: boolean;
+    championship: { id: string; round: number } | null;
+    summary: RallyEventSummary;
+    revision: number;
+    updatedAt: number;
+  }
+  interface RallyEventRead {
+    eventId: string;
+    context: RallyContext;
+    event: RallyEvent;
+    rulebook: unknown;
+    audit: RallyAuditEntry[];
+    /** the highest audit number: `seq` for a hall that goes on with this event */
+    seq: number;
+    service: RallyServiceRow[];
+    summary: RallyEventSummary;
+    revision: number;
+  }
+  /** what RallyStandings.* and RallyHall.create need: standings(event, runs, cfg), with cfg = RallyRulebook.resolve(rulebook, event.overrides).cfg */
+  interface RallyStandingsInput {
+    event: RallyEvent;
+    rulebook: unknown;
+    /** without their raw crossings (raw: []), unless they were asked for */
+    runs: RallyRunRecord[];
+    revision: number;
+  }
+  interface RallyMatrixInput extends RallyStandingsInput {
+    /** the records of its stages as they stand now */
+    records: RallyRecordRow[];
+  }
+  interface RallyRecordRow {
+    stageId: string;
+    stageName: string;
+    /** what makes times comparable: 'lapLoop/3/standing' (type, laps, start) */
+    variant: string;
+    /** '': overall */
+    classId: string;
+    className: string;
+    us: number;
+    previousUs: number | null;
+    wall: number;
+    eventId: string;
+    eventName: string;
+    /** the event is not final yet: the record can still change */
+    provisional: boolean;
+    runId: string;
+    entryId: string;
+    driverId: string;
+    driverName: string;
+    carId: string;
+    carName: string;
+    /** the class of the car (an overall record has one too) */
+    carClassId: string;
+    /** a hand time */
+    manual: boolean;
+    /** the record now; false: an earlier one */
+    current: boolean;
+  }
+  interface RallyBestRow {
+    context: RallyContext;
+    driverId: string;
+    driverName: string;
+    carId: string;
+    carName: string;
+    stageId: string;
+    stageName: string;
+    variant: string;
+    us: number;
+    wall: number;
+    eventId: string;
+    runId: string;
+    setupName: string;
+    /** how many runs with a time */
+    runs: number;
+  }
+  /** a line of the run history (without simulated runs) */
+  interface RallyRunRow {
+    context: RallyContext;
+    eventId: string;
+    eventName: string;
+    runId: string;
+    entryId: string;
+    no: number | null;
+    stage: number;
+    stageId: string;
+    stageName: string;
+    variant: string;
+    driverId: string;
+    driverName: string;
+    carId: string;
+    carName: string;
+    classId: string;
+    className: string;
+    status: RallyStatus | null;
+    accepted: boolean;
+    measuredUs: number | null;
+    stageUs: number | null;
+    shownUs: number | null;
+    wall: number | null;
+    acceptedAt: number | null;
+    source: RallySourceKind | null;
+    setupName: string;
+    conditions: string;
+  }
+  interface RallyRunDetail extends RallyRunRow {
+    /** the whole record, every raw crossing in it */
+    run: RallyRunRecord;
+    /** the result as the standings have it */
+    result: RallyResult | null;
+    attempts: {
+      n: number;
+      kind: 'practice' | 'timed';
+      end: RallyAttemptEnd;
+      /** the voided attempt this one is the re-run of */
+      rerunOf: number | null;
+      crossings: RallyCrossing[];
+    }[];
+    corrections: {
+      id: string;
+      kind: string;
+      by: string;
+      wall: number;
+      reason: string;
+      undoneBy: string | null;
+      before: unknown;
+      after: unknown;
+    }[];
+    audit: RallyAuditEntry[];
+  }
+  interface RallyRunsRequest {
+    context?: RallyContext;
+    driverId?: string;
+    carId?: string;
+    stageId?: string;
+    /** 1 … 200, default 50 */
+    limit?: number;
+    /** `next` of the page before */
+    after?: { wall: number; id: string };
+  }
+  interface RallyRunsPage {
+    runs: RallyRunRow[];
+    next: { wall: number; id: string } | null;
+  }
+  interface RallyCheckpoint {
+    eventId: string;
+    context: RallyHallSnapshot['context'];
+    name: string;
+    wall: number;
+    snapshot: RallyHallSnapshot;
+  }
+
+  // ---- files ----
+  interface RallyBundleRun extends RallyRunInput {
+    acceptedAt?: number | null;
+    /** before and after of its corrections, by their id */
+    changes?: Record<string, { before: unknown; after: unknown }>;
+  }
+  interface RallyBundleEvent {
+    context: RallyContext;
+    event: RallyEvent;
+    rulebook: unknown;
+    audit?: RallyAuditEntry[];
+    service?: RallyServiceRow[];
+    runs: RallyBundleRun[];
+  }
+  /** the rally results in a backup, an export file or a rescued results file (records are worked out again from the runs) */
+  interface RallyBundle {
+    v: number;
+    events: RallyBundleEvent[];
+    /** backups only */
+    checkpoints?: { wall: number; snapshot: RallyHallSnapshot }[];
+  }
+  interface RallyRescue {
+    context?: RallyContext;
+    event: RallyEvent;
+    rulebook?: unknown;
+    /** the runs that are not saved, or all of hall.runs() */
+    runs: RallyRunInput[];
+    audit?: RallyAuditEntry[];
+  }
+
+  // ---- window.api ----
+  interface RallyApi {
+    /** whether rally results can be saved here; message says what to do when they cannot */
+    rallyStatus(): Promise<{ available: boolean; message: string }>;
+    rallyEventSave(save: RallyEventSave): Promise<RallySaved<RallyEventSaved>>;
+    rallyEventRemove(remove: RallyRemove): Promise<RallySaved<RallyRemoved>>;
+    rallyRunSave(save: RallyRunSave): Promise<RallySaved<RallyRunSaved>>;
+    rallyRunRemove(remove: RallyRemove): Promise<RallySaved<RallyRemoved>>;
+    rallyCorrectionAdd(save: RallyCorrectionSave): Promise<RallySaved<RallyRunSaved>>;
+    rallyCheckpointSave(snapshot: RallyHallSnapshot): Promise<RallySaved<{ eventId: string; wall: number }>>;
+    /** without an event id: the newest one */
+    rallyCheckpointLoad(eventId?: string): Promise<RallyCheckpoint | null>;
+    rallyCheckpointClear(eventId: string): Promise<RallySaved<{ eventId: string }>>;
+    /** a save that failed: the results go to a file that Import reads back */
+    rallyRescue(rescue: RallyRescue): Promise<{ saved: boolean; path?: string; importable?: boolean; error?: string }>;
+    rallyEvents(request?: { context?: RallyContext; championshipId?: string }): Promise<RallyEventRow[]>;
+    rallyEvent(eventId: string): Promise<RallyEventRead | null>;
+    rallyStandingsInput(eventId: string, options?: { raw?: boolean }): Promise<RallyStandingsInput | null>;
+    rallyMatrixInput(eventId: string): Promise<RallyMatrixInput | null>;
+    rallyRecords(request?: { stageId?: string; classId?: string; history?: boolean }): Promise<RallyRecordRow[]>;
+    rallyBests(request?: { context?: RallyContext; driverId?: string; carId?: string; stageId?: string }): Promise<RallyBestRow[]>;
+    rallyRuns(request?: RallyRunsRequest): Promise<RallyRunsPage>;
+    rallyRun(eventId: string, runId: string): Promise<RallyRunDetail | null>;
+  }
+}

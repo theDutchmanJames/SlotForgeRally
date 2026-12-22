@@ -132,6 +132,42 @@ declare namespace SF {
     saveSession(session: any, laps: any): Promise<any>;
     /** asks 'session:remove' */
     removeSession(id: any): Promise<any>;
+    /** asks 'rally:status' */
+    rallyStatus(): Promise<any>;
+    /** asks 'rally:event-save' */
+    rallyEventSave(save: any): Promise<any>;
+    /** asks 'rally:event-remove' */
+    rallyEventRemove(remove: any): Promise<any>;
+    /** asks 'rally:run-save' */
+    rallyRunSave(save: any): Promise<any>;
+    /** asks 'rally:run-remove' */
+    rallyRunRemove(remove: any): Promise<any>;
+    /** asks 'rally:correction-add' */
+    rallyCorrectionAdd(save: any): Promise<any>;
+    /** asks 'rally:checkpoint-save' */
+    rallyCheckpointSave(snapshot: any): Promise<any>;
+    /** asks 'rally:checkpoint-load' */
+    rallyCheckpointLoad(eventId: any): Promise<any>;
+    /** asks 'rally:checkpoint-clear' */
+    rallyCheckpointClear(eventId: any): Promise<any>;
+    /** asks 'rally:rescue' */
+    rallyRescue(rescue: any): Promise<any>;
+    /** asks 'rally:events' */
+    rallyEvents(request: any): Promise<any>;
+    /** asks 'rally:event' */
+    rallyEvent(eventId: any): Promise<any>;
+    /** asks 'rally:standings-input' */
+    rallyStandingsInput(eventId: any, options: any): Promise<any>;
+    /** asks 'rally:matrix-input' */
+    rallyMatrixInput(eventId: any): Promise<any>;
+    /** asks 'rally:records' */
+    rallyRecords(request: any): Promise<any>;
+    /** asks 'rally:bests' */
+    rallyBests(request: any): Promise<any>;
+    /** asks 'rally:runs' */
+    rallyRuns(request: any): Promise<any>;
+    /** asks 'rally:run' */
+    rallyRun(eventId: any, runId: any): Promise<any>;
     /** asks 'transfer:deps' */
     exportDeps?(picks: any): Promise<any>;
     /** asks 'transfer:choices' */

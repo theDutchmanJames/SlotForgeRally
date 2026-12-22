@@ -20,7 +20,7 @@ declare namespace SF {
     | 'liveFullscreen'
     | 'editorRead';
 
-  interface Api extends Omit<ApiGenerated, ApiTyped> {
+  interface Api extends Omit<ApiGenerated, ApiTyped | keyof RallyApi>, RallyApi {
     /** a command for the live race: the computer sends it and gets no answer; a phone's api (renderer/webapi.js) resolves true, or false when it was not sent */
     liveCommand(c: unknown): Promise<boolean> | void;
     /** full screen for the live race: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */

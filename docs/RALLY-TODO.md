@@ -10,3 +10,12 @@
 - **Icon at 16 px** is busy: look at it on a real taskbar.
 - **SlotForgeRestyle.md** and `docs/DESKTOP-RELEASES.md` still describe Timing (WP10).
 - **Fixed here, still in Timing:** the Commentary step of the setup guide had no icon (`STEP_ICON` in `renderer/setupwizard.ts` was empty; now `say`).
+
+## From WP2 (storage part)
+
+- **Checks**: `tests/sqlite-rally.test.ts`; in the real app `node tools/node-ts.cts --electron tools/qa/rally-storage-electron.cts`. The sample rally is made by `node tools/node-ts.cts tools/rally-fixtures.cts` (again after an engine change) and loaded by `tools/qa/fixtures/load-rally.cts`.
+- **WP2b**: the stored event has the ids of the stage (`tracks`), driver, car and class records; a new Events entity must use the same event id as `rally_events`, and its results stay in `rally_events`.
+- **WP2b**: the sample file has the championship, live screens and hardware of DATA, but no table for them yet: the loader leaves them out.
+- **Export screen**: rally events can be exported (`picks.rally = [event ids]`), but the screen has no list to tick them in yet (WP7).
+- **Laps driven and service interval of a car** do not count rally runs yet (WP7).
+- **DATA.md** gives Club Night 2 four stages but has records of that night on all five: the sample has five.

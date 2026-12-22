@@ -718,6 +718,17 @@ function registerResourceAndSessionHandlers() {
   });
   ipcMain.handle('session:remove', (_e: Electron.IpcMainInvokeEvent, id: string) => records.removeSession(id));
 }
+// the rally results (rally-ipc.ts): on the JSON database every channel says that SQLite is needed
+function registerRallyHandlers() {
+  require('./rally-ipc').register({
+    ipcMain,
+    getMain: () => mainWin,
+    getRuntime: () => sqliteRuntime,
+    documents: () => app.getPath('documents'),
+    showFile: (file: string) => require('electron').shell.showItemInFolder(file),
+    appVersion: app.getVersion()
+  });
+}
 // saving results as a web page, CSV or text, and as a PDF
 function registerExportHandlers() {
   // (2.3.0) the results as a web page, a CSV file or a text: asks where, then writes the text as it is. Only these three kinds, and only text.
@@ -931,7 +942,7 @@ function registerBackupHandlers() {
     if (!pendingImport) throw new Error('No file chosen.');
     // (2.4.0) added as copies, or replacing the item that is already here, or skipped
     const p = transfer.plan(pendingImport, pendingImportList || transfer.matches(pendingImport, {}), choices || {});
-    const has = Object.values<unknown>(p.bundle.items || {}).some(l => Array.isArray(l) && l.length);
+    const has = Object.values<unknown>(p.bundle.items || {}).some(l => Array.isArray(l) && l.length) || !!p.bundle.rally; // (rally: events with their runs)
     // (2.4.0 review) an item to replace that is gone since the file was opened stops the import before anything is added
     for (const r of p.replace)
       if (!(await records.get(r.e, r.id))) throw Error('An item to replace is no longer here. Open the file again. Nothing was imported.');
@@ -1746,6 +1757,7 @@ const startupTask = app.whenReady().then(async () => {
     registerPluginHandlers();
     registerDatabaseHandlers();
     registerResourceAndSessionHandlers();
+    registerRallyHandlers();
     registerExportHandlers();
     registerBackupHandlers();
     registerCardHandler();

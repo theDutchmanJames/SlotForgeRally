@@ -50,6 +50,7 @@ function check(db: import('node:sqlite').DatabaseSync) {
   if (version) {
     tables(db, working);
     if (version >= 5) tables(db, finalization);
+    require('./sqlite-rally').check(db, tables);
   }
   return version;
 }

@@ -283,6 +283,7 @@ function removeRecord(
       }
     }
   }
+  require('./sqlite-rally').forget(s, table, recordId);
   s.checkpoint('cascade-written');
   return { recordId, deleted: true };
 }
@@ -335,6 +336,7 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
       }
     }
   }
+  require('./sqlite-rally').mergeDrivers(s, fromId, intoId, s.get('drivers', intoId)?.value?.name);
   s.checkpoint('cascade-written');
   return { merged: true, fromId, intoId, laps };
 }

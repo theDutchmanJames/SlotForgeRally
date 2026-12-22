@@ -20,7 +20,7 @@ ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|custom:(?:add|remove|group))$/;
+  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|correction-add))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -224,6 +224,25 @@ contextBridge.exposeInMainWorld(
     linkedLaps: (entity, id) => call('db:linked', entity, id),
     saveSession: (session, laps) => call('session:save', session, laps),
     removeSession: id => editorSave('remove', 'session:remove', 'sessions', id),
+    // the rally results (types/renderer/rally-store.d.ts): a write answers { ok, ... }, a read needs SQLite storage
+    rallyStatus: () => call('rally:status'),
+    rallyEventSave: save => call('rally:event-save', save),
+    rallyEventRemove: remove => call('rally:event-remove', remove),
+    rallyRunSave: save => call('rally:run-save', save),
+    rallyRunRemove: remove => call('rally:run-remove', remove),
+    rallyCorrectionAdd: save => call('rally:correction-add', save),
+    rallyCheckpointSave: snapshot => call('rally:checkpoint-save', snapshot),
+    rallyCheckpointLoad: eventId => call('rally:checkpoint-load', eventId),
+    rallyCheckpointClear: eventId => call('rally:checkpoint-clear', eventId),
+    rallyRescue: rescue => call('rally:rescue', rescue),
+    rallyEvents: request => call('rally:events', request),
+    rallyEvent: eventId => call('rally:event', eventId),
+    rallyStandingsInput: (eventId, options) => call('rally:standings-input', eventId, options),
+    rallyMatrixInput: eventId => call('rally:matrix-input', eventId),
+    rallyRecords: request => call('rally:records', request),
+    rallyBests: request => call('rally:bests', request),
+    rallyRuns: request => call('rally:runs', request),
+    rallyRun: (eventId, runId) => call('rally:run', eventId, runId),
     exportDeps: picks => call('transfer:deps', picks),
     transferChoices: () => call('transfer:choices'),
     nativeBackup: () => call('backup:native-save'),

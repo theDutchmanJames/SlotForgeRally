@@ -8,6 +8,7 @@ const fs = require('node:fs'),
 const Transfer = require('./transfer'),
   Backup = require('./backup'),
   schema = require('./schema');
+const RallyFiles = require('./rally-transfer');
 const { SqliteStore, hash }: { SqliteStore: typeof SqliteStoreClass; hash: typeof hashOf } = require('./sqlite-store');
 const MAX_TRANSFER = 48 * 1024 * 1024,
   MAX_LEGACY = require('./sqlite-migration').MAX_JSON_BYTES;
@@ -89,6 +90,7 @@ function verify(file: string) {
       }
       assets++;
     }
+    require('./sqlite-rally').verify(store);
     return { records, assets };
   } finally {
     store.close();
@@ -245,11 +247,28 @@ function reader(store: SqliteStoreClass) {
     }
   };
 }
+const together = (a: Record<string, string[]>, b: Record<string, string[]>) =>
+  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, [...new Set([...(a[k] || []), ...(b[k] || [])])]]));
 function collect(store: SqliteStoreClass, picks: unknown, deps = true, info: SF.TransferInfo = {}) {
-  return store.transaction(() => Transfer.collect(reader(store), picks, deps, info));
+  // (picks.rally: rally events, by id, with their runs; with deps their drivers, cars, stages and classes come along)
+  return store.transaction(() => {
+    const { rally: ids, ...items } = (picks || {}) as Record<string, string[]>,
+      rally = RallyFiles.collect(store, ids),
+      bundle = Transfer.collect(reader(store), deps && rally ? together(items, RallyFiles.uses(store, ids)) : items, deps, info);
+    return rally ? { ...bundle, rally } : bundle;
+  });
 }
 function dependencies(store: SqliteStoreClass, picks: unknown) {
-  return store.transaction(() => Transfer.dependencies(reader(store), picks));
+  return store.transaction(() => {
+    const { rally: ids, ...items } = (picks || {}) as Record<string, string[]>,
+      uses: Record<string, string[]> = RallyFiles.uses(store, ids),
+      out = Transfer.dependencies(reader(store), together(items, uses));
+    for (const [entity, list] of Object.entries(uses)) {
+      const more = list.filter(id => !items[entity]?.includes(id)).map(id => ({ id, required: false }));
+      if (more.length) out[entity] = [...more, ...(out[entity] || [])];
+    }
+    return out;
+  });
 }
 function importItems(store: WorkingStore, { bundle }: any) {
   // any: untrusted command (its bundle checked by transfer.ts apply)
@@ -269,9 +288,11 @@ function importItems(store: WorkingStore, { bundle }: any) {
         );
   }
   const lengths = Object.fromEntries(Transfer.ORDER.map((e: string) => [e, data[e].length]));
-  const counts = Transfer.apply({ data, saveNow() {} }, bundle);
+  let ids = {}; // (the new ids of the items, by their ids in the file)
+  const counts = Transfer.apply({ data, saveNow() {}, remapped: (map: object) => (ids = map) }, bundle);
   for (const entity of Transfer.ORDER) for (const row of data[entity].slice(lengths[entity])) store.insert(entity, row);
   if (Object.keys(bundle.customFields || {}).length) store.replace('@meta', 'customFields', data.customFields);
+  if (RallyFiles.has(bundle)) counts.rally = RallyFiles.importInto(store, bundle.rally, ids).runs;
   store.checkpoint('import-written');
   return counts;
 }
@@ -319,7 +340,9 @@ function exportLegacy(store: SqliteStoreClass, file: string, info: SF.TransferIn
           write(']');
         }
       }
-      write('}}');
+      write('}');
+      RallyFiles.writeBackup(store, write, checkpoint);
+      write('}');
     });
     fs.fsyncSync(fd);
   } catch (error) {
@@ -358,6 +381,14 @@ function restoreLegacy(file: string, destination: string) {
   require('./sqlite-migration').migrateCopy({ source: raw, destination: path.join(destination, 'recovery'), keepEmbeddedResume: true });
   const work = path.join(destination, 'restored');
   require('./sqlite-working').forkCopy(path.join(destination, 'recovery'), work);
+  if (RallyFiles.has(bundle)) {
+    const store = new (require('./sqlite-working').WorkingStore)(work);
+    try {
+      RallyFiles.restore(store, bundle.rally);
+    } finally {
+      store.close();
+    }
+  }
   return { destination: work };
 }
 module.exports = {

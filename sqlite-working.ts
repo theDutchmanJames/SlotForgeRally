@@ -16,6 +16,7 @@ const { applyCheckpoint } = require('./resource-checkpoint');
 const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
 const History = require('./sqlite-history');
+const Rally = require('./sqlite-rally');
 const schema = require('./schema');
 
 const WORKING_SCHEMA = `
@@ -172,6 +173,7 @@ class WorkingStore extends SqliteStore {
       require('./sqlite-media').upgrade(this);
       require('./sqlite-history-detail').upgrade(this);
       require('./sqlite-car-statistics').upgrade(this);
+      Rally.upgrade(this);
       require('./sqlite-lookup-indexes').ensure(this);
       this.transaction(() => require('./sqlite-media').prune(this));
     } catch (error) {
@@ -240,6 +242,13 @@ class WorkingStore extends SqliteStore {
   }
   cataloguePicture(entity: string, id: string, revision: string) {
     return Catalogue.picture(this, entity, id, revision);
+  }
+  // the rally results (sqlite-rally.ts; the writes are commands)
+  rallyRead(kind: unknown, args: unknown[]) {
+    return Rally.read(this, kind, args);
+  }
+  rallyCheckpoint(eventId: string | null, snapshot: unknown) {
+    return Rally.checkpointSave(this, eventId, snapshot);
   }
   snapshot(entity: string, id: string, includeMedia = false) {
     return this.transaction(() => ({ record: this.get(entity, id, includeMedia), revision: this.revision(entity, id) }));
@@ -418,7 +427,8 @@ class WorkingStore extends SqliteStore {
       if (input.type === 'editorSave') require('./sqlite-editor-generation').check(this, input.scope);
       const old = this.statement('SELECT fingerprint,result FROM command_receipts WHERE id=?').get(input.id);
       if (old) {
-        if (old.fingerprint !== fingerprint) throw Error('Command identity was already used with different content.');
+        if (old.fingerprint !== fingerprint)
+          throw Object.assign(Error('Command identity was already used with different content.'), { code: 'COMMAND_REUSED' });
         return JSON.parse(old.result);
       }
       this.changed = new Map<string, { entity: string; id: string }>();
@@ -456,6 +466,7 @@ class WorkingStore extends SqliteStore {
           break;
         default:
           if (Object.hasOwn(Records.commands, input.type)) result = Records.commands[input.type](this, input);
+          else if (Object.hasOwn(Rally.commands, input.type)) result = Rally.commands[input.type](this, input);
           else throw Error('Unsupported storage command.');
       }
       Catalogue.sync(this);

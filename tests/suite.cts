@@ -60,6 +60,7 @@ module.exports = [
   ['sqlite-activation.test.js', 'node-test'],
   ['storage-rollout.test.js', 'node-test'],
   ['sqlite-resilience.test.js', 'node-test'],
+  ['sqlite-rally.test.js', 'node-test'],
   ['dsprotocol.test.js', 'node-test'],
   ['dstiming.test.js', 'node-test'],
   ['serlines.test.js', 'node-test'],

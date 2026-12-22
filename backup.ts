@@ -42,6 +42,9 @@ function check(bundle: any) {
     )
   )
     return { ok: false, error: 'The backup file is damaged: the custom fields are not readable.' };
+  const Rally = require('./rally-transfer'),
+    rally = Rally.has(bundle) ? Rally.check(bundle.rally) : null; // (the rally results beside the data)
+  if (rally && !rally.ok) return { ok: false, error: rally.error as string };
   const counts: Record<string, number> = {};
   for (const name of Object.keys(schema)) if (Array.isArray(d[name]) && d[name].length) counts[name] = d[name].length;
   return {
@@ -49,7 +52,8 @@ function check(bundle: any) {
     date: bundle.date || '',
     appVersion: bundle.appVersion || '',
     counts,
-    laps: Array.isArray(d.laps) ? d.laps.length : 0
+    laps: Array.isArray(d.laps) ? d.laps.length : 0,
+    rally: rally ? { events: rally.events as number, runs: rally.runs as number } : undefined
   };
 }
 
