@@ -3,7 +3,12 @@ import type { Database } from './db.ts';
 // Layout editing needs choices, one framing sample and the selected track,
 // never complete photo-heavy car/driver/track collections.
 const C = require('./catalogue-read');
-const KEYS = { layouts: ['name', 'note', 'ratioW', 'ratioH', 'scope', 'ready'], tracks: ['name'], teams: ['name'], imagesets: ['name', 'kind'] };
+const KEYS = {
+  layouts: ['name', 'note', 'ratioW', 'ratioH', 'scope', 'ready'],
+  tracks: ['name'],
+  teams: ['name'],
+  imagesets: ['name', 'kind']
+};
 const PICTURES = { drivers: 'avatar', slotcars: 'picture', teams: 'picture' };
 const TRACK_KEYS = ['name', 'lanes', 'length', 'laneLengths', 'laneModifier', 'targetLap'];
 function read(

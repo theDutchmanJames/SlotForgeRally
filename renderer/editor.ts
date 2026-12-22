@@ -4516,7 +4516,7 @@ function renderEditor() {
     tools
   })}
     <div class="ed-main"><aside class="ed-pal" aria-label="Widgets"><div class="pal-search"><input type="search" id="e-palsearch" placeholder="Find a widget" aria-label="Find a widget"></div><div class="pal-cap">Widgets</div>${palette()}</aside>
-      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, in the pits, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
+      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, on a stage now, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
       <aside class="ed-side" id="side"></aside></div>`;
   const $ = (id: string) => document.getElementById(id);
   // the steps for Undo and Redo: mark() says something changed (a drag or a typed word becomes one step after a quiet moment); step() ends the step now, for a single action

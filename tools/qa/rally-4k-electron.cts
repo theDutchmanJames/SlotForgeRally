@@ -55,7 +55,10 @@ app.whenReady().then(async () => {
     assert.deepEqual(r.size, [3840, 2160]);
     assert.ok(r.js99 < 8, 'the work of a frame stays under half of a 60 Hz frame');
     // The standings may turn to their next page meanwhile: one new widget. Nothing else may be built.
-    assert.ok(r.built <= 1 && r.which.every((w: string) => w.includes('rwk-rastandings')), `a driving clock builds nothing: ${r.which.join(' | ')}`);
+    assert.ok(
+      r.built <= 1 && r.which.every((w: string) => w.includes('rwk-rastandings')),
+      `a driving clock builds nothing: ${r.which.join(' | ')}`
+    );
     console.log('Hall Overview at 3840 x 2160: PASS');
     app.exit(0);
   } catch (e) {

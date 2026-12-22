@@ -208,7 +208,10 @@ const LayoutTry = (() => {
         const b = ev.target.closest && ev.target.closest('[data-lt-pick]');
         if (b && ed.ltSelect) ed.ltSelect(Number(b.dataset.ltPick));
       };
-      side.append(el);
+      // (right under the stage choice, where it can be solved; without one at the end)
+      const choice = side.querySelector('.rl-stage');
+      if (choice) choice.after(el);
+      else side.append(el);
     }
     if (el.innerHTML !== html) el.innerHTML = html;
   }

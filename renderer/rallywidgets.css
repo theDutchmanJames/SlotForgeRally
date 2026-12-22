@@ -2737,6 +2737,14 @@ html .rl-choice > button {
   font-weight: 400;
   line-height: 1.35;
 }
+/* the sample moments: as many lines as the bar needs */
+html .lt-bar .lt-seg {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+html .lt-bar .lt-seg button {
+  white-space: nowrap;
+}
 .rl-choice .lt-seg {
   display: flex;
   flex-wrap: wrap;

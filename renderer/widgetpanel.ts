@@ -843,7 +843,8 @@ const WidgetPanel = (() => {
     ];
 
     // Race states
-    const onStage = typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && some(x => RallyWidgets.isStageWidget(x as { type: string })); // (a rally: Stage Highlights)
+    const onStage =
+      typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && some(x => RallyWidgets.isStageWidget(x as { type: string })); // (a rally: Stage Highlights)
     const flashes = onStage || laned || some(x => x.type === 'leaderboard'),
       byLap = a.lapSource === 'event',
       TARGET: Pair[] = [

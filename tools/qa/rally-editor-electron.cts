@@ -140,6 +140,11 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
           true,
           `the page ${v} fits`
         );
+        assert.equal(
+          await run(`const h=document.querySelector('.rov-over .rov-hero h2');return h.scrollWidth<=h.clientWidth+2;`),
+          true,
+          `the title of ${v} fits`
+        );
         await shot(`9-finished-${v}`);
       }
       await run(`RallyOver.close();`);
