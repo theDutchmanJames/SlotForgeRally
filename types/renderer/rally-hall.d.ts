@@ -73,51 +73,53 @@ declare namespace SF {
     records(event: RallyEvent): Promise<HallRecords>;
   }
 
-  // ---- timing sources (hallsources.ts) ----
-  interface HallSink {
-    crossing(c: RallyCrossing & { stage: number }): void;
-    status(s: RallyStatusEvent & { stage: number }): void;
-    nowUs(): number;
+  // ---- the timing (halltiming.ts) ----
+  interface HallTimingOptions {
+    /** the settings of now (stageSources, backupKeys) */
+    settings: () => Settings;
+    /** the key of a stage is pressed (HallDevices.keyboard.press); without it the press goes straight to the engine */
+    press?: (stage: number) => void;
+    /** for the virtual hall */
+    noise?: Partial<RallySimNoise>;
+    references?: Record<number, RallySimReference>;
   }
-  /** what a source can do on one stage, in words for the desk */
-  interface HallSourceFacts {
+  /** what times a stage, in words for its desk */
+  interface HallSource {
+    /** the instance ('board:A', 'ds'), '' when nothing times the stage */
+    id: string;
+    kind: string;
+    /** 'Hall board' */
+    name: string;
+    /** 'Mega · COM3' */
+    detail: string;
+    state: StageHardware['level'];
+    /** a few letters: '4 ms', 'older sketch', 'lost · F4 times it' */
+    text: string;
+    /** everything that is wrong with it, as the Status Light says it */
+    why: string;
     /** 'lap beam', 'start · split 1 · finish' */
     inputs: string;
     /** 'lights · power', 'no lights/power' */
     outputs: string;
     lights: boolean;
     power: boolean;
+    /** the stage is timed by its key */
+    byHand: boolean;
+    /** the moment of the last crossing (epoch ms) */
+    lastPass: number | null;
+    key: string;
+    /** the key counts now */
+    keyNow: boolean;
   }
-  /** a device that times one or more stages (the registry of WP3 gives these) */
-  interface HallSource {
+  /** a source of tonight with its stages, for the bar */
+  interface HallSourcePill {
     id: string;
-    kind: 'board' | 'ds' | 'trackmate' | 'keyboard' | 'virtual';
-    /** 'Board A' */
+    kind: string;
     name: string;
-    /** 'Mega · COM3' */
     detail: string;
     stages: number[];
-    status(): { state: 'ok' | 'warn' | 'off'; text: string };
-    facts(stage: number): HallSourceFacts;
-    start(sink: HallSink): void;
-    stop(): void;
-    /** an output of the engine for one of its stages */
-    command(c: RallyDeskCommand, nowUs: number): void;
-    /** what the desk of a stage does now (only the virtual hall needs it: it drives the cars) */
-    desk?(d: HallDeskHint): void;
-    /** called at least every 50 ms */
-    tick?(nowUs: number): void;
-    /** the moment of the last crossing (epoch ms) */
-    lastPass?(stage: number): number | null;
-  }
-  interface HallDeskHint {
-    stage: number;
-    state: RallyDeskState;
-    entryId: string | null;
-    attempt: number | null;
-    /** when the run's clock started */
-    startUs: number | null;
-    held: boolean;
+    state: StageHardware['level'];
+    text: string;
   }
 
   // ---- the clock ----
@@ -147,7 +149,7 @@ declare namespace SF {
     rows(stage: number): RallyStageRow[];
     records: HallRecords;
     source(stage: number): HallSource | null;
-    sources: HallSource[];
+    sources: HallSourcePill[];
     /** when the car on the stage was called (µs of the app clock) */
     calledUs(stage: number): number | null;
     message(stage: number): HallMessage | null;
@@ -175,7 +177,7 @@ declare namespace SF {
   type HallKeyHit =
     | { on: 'desk'; cap: HallCapId }
     | { on: 'focus'; stage: number }
-    | { on: 'timing'; stage: number }
+    | { on: 'timing'; stage: number; act?: 'undo' | 'type' }
     | { on: 'nextDesk' }
     | { on: 'pickCar' }
     | { on: 'hall'; what: 'slot' | 'announce' | 'screen' | 'stop' };

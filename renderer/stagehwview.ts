@@ -19,10 +19,21 @@ const StageHwView = (() => {
 
   async function save(patch: Partial<SF.Settings>) {
     state.settings = await api.setSettings(patch);
+    StageSources.provider().changed?.();
     draw();
     if (typeof MainBar !== 'undefined') MainBar.lights();
   }
-  const sourcesNow = (map: Record<string, SF.StageSource>) => save({ stageSources: map });
+  // saves what times the stages, unless a car is on a stage that would get another source (false)
+  async function sourcesNow(map: Record<string, SF.StageSource>): Promise<boolean> {
+    const no = StageSources.refused(settings(), map);
+    if (no.length) {
+      await Dialog.alert(no.map(x => x.why).join('\n'), { title: 'Not while a car is on the stage' });
+      draw();
+      return false;
+    }
+    await save({ stageSources: map });
+    return true;
+  }
 
   // Makes a like b, part by part: what is the same stays the element it was
   function morph(a: Node, b: Node) {
@@ -193,7 +204,7 @@ const StageHwView = (() => {
       if (b.hasAttribute('data-sh-cancel')) return close();
       if (b.hasAttribute('data-sh-none')) {
         close();
-        return sourcesNow(StageSources.assign(settings(), raw, null, stages));
+        return void sourcesNow(StageSources.assign(settings(), raw, null, stages));
       }
       if (b.hasAttribute('data-sh-save')) {
         close();
@@ -211,7 +222,7 @@ const StageHwView = (() => {
   async function useSource(id: string, map: Record<string, SF.StageSource>) {
     const src = map[id],
       dev = Devices.get(src?.device);
-    await sourcesNow(map);
+    if (!(await sourcesNow(map))) return;
     await dev?.prepare?.(src.roles);
     if (dev?.facts.virtual && !dev.connected) await dev.connect?.();
     if (testAt === id) startTest(id);
@@ -389,7 +400,7 @@ const StageHwView = (() => {
       const v = viewOf(x.shFlying)!;
       if (!(await flyingOk(v.stage, v.device!.facts.unit))) return;
       const map = settings().stageSources || {};
-      return sourcesNow({ ...map, [v.stage.id]: { ...map[v.stage.id], flying: true } });
+      return void sourcesNow({ ...map, [v.stage.id]: { ...map[v.stage.id], flying: true } });
     }
     if (x.shBlackout) {
       const [id, input] = x.shBlackout.split('|');
@@ -428,8 +439,7 @@ const StageHwView = (() => {
       let map = settings().stageSources || {};
       for (const s of StageSources.stages())
         if (!map[s.id]?.device) map = StageSources.assign({ ...settings(), stageSources: map }, s, { device: VirtualHall.ID });
-      await sourcesNow(map);
-      HallDevices.virtual.set(true);
+      if (await sourcesNow(map)) HallDevices.virtual.set(true);
       return draw();
     }
     if (b.hasAttribute('data-sh-copylog')) {

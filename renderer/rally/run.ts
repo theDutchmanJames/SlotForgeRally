@@ -22,10 +22,13 @@ const RallyRunLib = (function (root: any) {
       ...(ends.length ? { endUs: Math.min(...ends) } : {})
     };
   };
-  const readRaw = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfg), beginOf(a));
+  // (an attempt keeps the start it was driven with when its stage got another one, with another timing source: hall.setStage)
+  const cfgOf = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyStageCfg =>
+    a.startType ? { ...cfg, run: { ...cfg.run, startType: a.startType } } : cfg;
+  const readRaw = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfgOf(a, cfg)), beginOf(a));
 
   function derive(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyTiming {
-    const rc = S.runCfg(cfg),
+    const rc = S.runCfg(cfgOf(a, cfg)),
       w = readRaw(a, cfg),
       go = rc.startType === 'standing' ? a.greenUs : rc.startType === 'power' ? a.powerUs : undefined,
       // (timed from the departure, but stopped before the car was ever seen: from the green)

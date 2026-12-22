@@ -270,13 +270,11 @@ const StageDeskLib = (function (root: any) {
         html: cls ? `${mono(T.time(cls.us, how))} ${dim(esc(who(cls)))}` : dim('no time in this class yet'),
         right: cp && cls ? delta(cp.deltaUs) : dim(esc(className))
       });
-    const src = sc.source(d.stage),
-      st = src?.status() || { state: 'off' as const, text: 'none' },
-      f = src?.facts(d.stage);
+    const src = sc.source(d.stage);
     out.push({
       label: 'Timing',
-      html: `<span class="rh-src${st.state === 'ok' ? '' : st.state === 'warn' ? ' rh-amber' : ' rh-off'}"><i></i>${esc(src ? `${src.name}${src.kind === 'ds' ? ' · ' + src.detail : ''} · ${f!.inputs} · ${f!.outputs}` : 'No source: type the times')}</span>`,
-      right: dim(esc(st.text))
+      html: `<span class="rh-src${T.levelClass(src?.state)}"${src?.why ? ` title="${esc(src.why)}"` : ''}><i></i>${esc(src ? `${src.name}${src.kind === 'ds' ? ' · ' + src.detail : ''} · ${src.inputs} · ${src.outputs}` : 'No source: type the times')}</span>`,
+      right: dim(esc(src?.text || 'none'))
     });
     const last = w.lastFinisher,
       le = sc.entry(last?.entryId);
@@ -441,9 +439,8 @@ const StageDeskLib = (function (root: any) {
     const shown = rows.filter((r, i) => i < 5 || r.entryId === d.entryId);
     const doneOn = (id: string) => rows.find(r => r.entryId === id);
     const src = sc.source(stage),
-      st = src?.status() || { state: 'off' as const, text: 'none' },
-      f = src?.facts(stage),
-      pass = src?.lastPass?.(stage);
+      pass = src?.lastPass,
+      key = src ? src.key : stage <= 5 ? `F${stage}` : '';
     const start = { standing: `Standing start · ${T.plural(cfg.run.lights.reds, 'red')}, then green`, flying: 'Flying start · first crossing', power: 'Start on power', manual: 'By hand' }[cfg.run.startType]; // prettier-ignore
     return {
       head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(cfg))}${rec ? ` · record ${mono(T.time(rec.us, how))}` : ''}</small></span><span class="rh-r">${w.group ? `<span class="rh-chip">Group ${esc(w.group)} · car ${Math.min(w.of, w.done + 1)} of ${w.of}</span>` : ''}${practice ? `<span class="rh-chip">Practice done · ${mono(practice)}</span>` : ''}</span>`,
@@ -476,7 +473,7 @@ const StageDeskLib = (function (root: any) {
           return `<div class="${now ? 'rh-now' : ''}"${r ? ` data-run="${esc(r.result.runId)}" title="Open this run"` : now ? '' : ` data-call="${esc(id)}" title="Call this car"`}>${r ? T.ico('check', 14) : `<span class="rh-mono">${now ? '▶' : ''}</span>`}${T.plate(x.no, true)}<span>${esc(T.nameOf(x))}</span><em class="${r?.pos === 1 ? 'rh-best' : ''}">${r ? esc(T.resultText(r.result, how)) : now ? (d.state === 'Running' && !cfg.stage.startFinish ? `lap ${Math.min(d.lap, d.laps)}` : esc(T.stateWord(d.state).toLowerCase())) : id === d.next[0] ? 'next' : ''}</em></div>`;
         })
         .join('') || '<p>No group on this stage now.</p>'}</div>`, // prettier-ignore
-      source: `<h4>Timing source</h4><div class="rh-kv"><span>${cfg.stage.startFinish ? 'Beams' : 'Lap line'}</span><span class="rh-src${st.state === 'ok' ? '' : st.state === 'warn' ? ' rh-amber' : ' rh-off'}"><i></i>${esc(src ? `${src.name} · ${src.detail}` : 'none')}${pass ? ` · last pass ${T.hm(pass, true)}` : ''}</span><span>Start</span><span>${esc(start)}</span><span>Lights · power</span><span>${esc(f?.lights || f?.power ? f.outputs : src?.kind === 'ds' ? 'Not on a DS: by hand' : 'By hand')}</span><span>Backup key</span><span>${stage <= 5 ? `<kbd>F${stage}</kbd> = ${esc(keyWord(cfg.stage))}` : 'none'}</span><span>Max time</span><span>${mono(T.time(d.maxTimeUs, how))}${cfg.run.maxWarnBeforeSec ? ` · warning at ${mono(T.time(d.maxTimeUs - cfg.run.maxWarnBeforeSec * 1e6, how))}` : ''}</span></div>`,
+      source: `<h4>Timing source</h4><div class="rh-kv"><span>${cfg.stage.startFinish ? 'Beams' : 'Lap line'}</span><span class="rh-src${T.levelClass(src?.state)}"${src?.why ? ` title="${esc(src.why)}"` : ''}><i></i>${esc(src ? [src.name, src.detail, src.state === 'ok' ? '' : src.text].filter(Boolean).join(' · ') : 'none')}${pass ? ` · last pass ${T.hm(pass, true)}` : ''}</span><span>Start</span><span>${esc(start)}</span><span>Lights · power</span><span>${esc(src && src.outputs !== 'no lights/power' ? src.outputs : src?.kind === 'ds' ? 'Not on a DS: by hand' : 'By hand')}</span><span>Backup key</span><span>${key ? `<kbd>${esc(key)}</kbd> = ${esc(keyWord(cfg.stage))}${src && !src.keyNow ? ', when the source is lost' : ''}` : 'none'}</span><span>Max time</span><span>${mono(T.time(d.maxTimeUs, how))}${cfg.run.maxWarnBeforeSec ? ` · warning at ${mono(T.time(d.maxTimeUs - cfg.run.maxWarnBeforeSec * 1e6, how))}` : ''}</span></div>`,
       notes: notesHtml(d)
     };
   }

@@ -8,11 +8,14 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlit
 let release: (value?: unknown) => void,userData='',started=false,finished=false,directory: unknown,feedback: Electron.BrowserWindow,mainCount=0,verified=false,opened: any,writeFinished=false,renderDelayed=false;const errors: { title?: string; message?: string; writeError?: string }[]=[]; // any: untyped require (what the app's sqlite-runtime opens)
 dialog.showErrorBox=(title: string,message: string)=>{errors.push({title,message});console.error(title,message);};
 const Feedback=fromApp("startup-feedback"),createFeedback=Feedback.create;
-Feedback.create=(options: { BrowserWindow: typeof Electron.BrowserWindow })=>createFeedback({...options,BrowserWindow:class extends options.BrowserWindow{constructor(value: Electron.BrowserWindowConstructorOptions){super(value);feedback=this;}}});
+let splashAt=0;
+// The app opens its data when the startup window is on the screen, or after 5 s without it (startup-feedback.ts: a window that does not paint must not hold up the data).
+const shownInTime=()=>{const late=performance.now()-splashAt;if(feedback?.isVisible())return true;console.log(`The startup window was not painted after ${Math.round(late)} ms (a busy computer)`);return late>=4900;};
+Feedback.create=(options: { BrowserWindow: typeof Electron.BrowserWindow })=>createFeedback({...options,BrowserWindow:class extends options.BrowserWindow{constructor(value: Electron.BrowserWindowConstructorOptions){super(value);feedback=this;splashAt=performance.now();}}});
 const gate=new Promise(resolve=>{release=resolve;});
-runtime.open=async(...args: unknown[])=>{started=true;directory=args[0];assert.ok(feedback?.isVisible(),'feedback is visible before storage opens');await gate;if(mode==='storage-failure')throw Error('QA storage unavailable');const result=await open(...args);opened=result;finished=true;return result;};
+runtime.open=async(...args: unknown[])=>{started=true;directory=args[0];assert.ok(shownInTime(),'feedback is visible before storage opens');await gate;if(mode==='storage-failure')throw Error('QA storage unavailable');const result=await open(...args);opened=result;finished=true;return result;};
 const rollout=fromApp("storage-rollout"),rolloutStartup=rollout.startup;
-rollout.startup=async(...args: unknown[])=>{if(mode.startsWith('large-')){started=true;assert.ok(feedback?.isVisible());await gate;}const result=await rolloutStartup(...args);if(mode==='large-json')finished=true;return result;};
+rollout.startup=async(...args: unknown[])=>{if(mode.startsWith('large-')){started=true;assert.ok(shownInTime());await gate;}const result=await rolloutStartup(...args);if(mode==='large-json')finished=true;return result;};
 if(mode.startsWith('large-')){
  const dir=path.join(profile,'slotforge-rally');fs.mkdirSync(dir,{recursive:true});const db=new(fromApp("db"))(path.join(dir,'slotforge-rally.json'));
  db.data.drivers=Array.from({length:2000},(_,i)=>({id:'qa-driver-'+i,name:'QA Driver '+i}));
@@ -45,6 +48,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
  }
  if(mode==='early-close')win.once('ready-to-show',()=>win.close());
  win.webContents.on('did-finish-load',async()=>{try{
+  if(win.isDestroyed())return; // (early-close: the window went while its page was still loading)
   const url=win.webContents.getURL();
   if(url.endsWith('startup.html')){
    if(mode==='early-close')return;
