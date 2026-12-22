@@ -1,0 +1,383 @@
+// SlotForge Rally engine: the hall (renderer/rally/hall.ts): every stage at once, who may be called, corrections, undo, snapshot. The event is DATA.md's.
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+const H = require('../renderer/rally/hall.js'),
+  RE = require('../renderer/rally/event.js'),
+  W = require('./fixtures/rally/winter-event.ts');
+type Any = any; // the engine's records as the test reads them
+const SEC = 1000000;
+
+function bench(change: (e: Any) => Any = e => e, rulebook: object | null = null) {
+  const start = W.at('19:00');
+  const event = change({
+    ...W.event('now'),
+    state: 'checkin',
+    slot: 0,
+    stages: W.STAGES.map((s: Any) => ({ ...s, lightsBy: s.stage === 4 ? 'none' : 'board' }))
+  });
+  const b: Any = { hall: H.create({ event, rulebook, nowUs: 0 }), now: 0, notices: [], out: [] };
+  const keep = (r: Any) => {
+    b.notices.push(...r.notices);
+    b.out.push(...r.out);
+    return r;
+  };
+  b.ctx = (by = 'Desk') => ({ nowUs: b.now, wall: start + b.now / 1000, by });
+  b.cmd = (stage: number, name: string, args: object = {}, by = 'Desk') => keep(b.hall.command(stage, name, args, b.ctx(by)));
+  b.ok = (stage: number, name: string, args: object = {}, by = 'Desk') => {
+    const r = b.cmd(stage, name, args, by);
+    assert.equal(r.error, undefined, `stage ${stage} ${name}: ${r.error}`);
+    return r;
+  };
+  b.wait = (sec: number) => {
+    b.now += Math.round(sec * SEC);
+    return keep(b.hall.tick(b.now));
+  };
+  b.cross = (stage: number, role: string, tUs: number, more: object = {}) => {
+    b.now = Math.max(b.now, tUs);
+    return keep(b.hall.crossing({ stage, role, tUs, source: 'board:A', ...more }));
+  };
+  b.green = (stage: number) => keep(b.hall.status({ stage, kind: 'green', tUs: b.now, source: 'board:A' }));
+  b.state = (stage: number) => b.hall.desk(stage).data.state;
+  b.result = (id: string) => b.hall.results().find((r: Any) => r.runId === id);
+  // a whole run on stage 1 or 2, accepted
+  b.run = (stage: number, id: string, sec: number, args: object = {}, by = 'Desk') => {
+    b.ok(stage, 'call', { entryId: id, ...args }, by);
+    b.ok(stage, 'arm');
+    if (stage !== 4) {
+      b.ok(stage, 'start');
+      b.now += 5 * SEC;
+      b.green(stage);
+    }
+    const z = b.now;
+    if (stage === 2 || stage === 5) b.cross(stage, 'finish', z + sec * SEC);
+    else if (stage === 1) for (const k of [0, 1, 2, 3]) b.cross(1, 'lap', z + (k ? (k * sec * SEC) / 3 : 200000));
+    else for (const k of [0, 1, 2, 3, 4]) b.cross(4, 'lap', z + 1000 + Math.round((k * sec * SEC) / 4));
+    b.ok(stage, 'accept');
+  };
+  return b;
+}
+
+test('two stages run at the same time without touching each other', () => {
+  const b = bench();
+  // group D on Stage 4 (flying), group C on Stage 2
+  b.ok(4, 'call', { entryId: 'e19' });
+  b.ok(4, 'arm');
+  b.ok(2, 'call', { entryId: 'e11' });
+  b.ok(2, 'arm');
+  b.cross(4, 'lap', 2 * SEC);
+  b.ok(2, 'start');
+  assert.deepEqual([b.state(4), b.state(2)], ['Running', 'Countdown']);
+  b.cross(4, 'lap', 14 * SEC);
+  b.green(2);
+  const before = JSON.stringify(b.hall.desk(4).data);
+  b.cross(2, 'start', 14.2 * SEC);
+  b.cross(2, 'split1', 22 * SEC);
+  assert.equal(JSON.stringify(b.hall.desk(4).data), before, 'a crossing for stage 2 never changes stage 4');
+  b.cross(4, 'lap', 26 * SEC);
+  b.cross(2, 'split2', 32 * SEC);
+  b.cross(4, 'lap', 38 * SEC);
+  const r = b.cross(2, 'finish', 40.58 * SEC);
+  assert.deepEqual([b.state(2), b.state(4)], ['Finished', 'Running']);
+  assert.ok(
+    r.out.every((c: Any) => c.stage === 2),
+    'only stage 2 hears about it'
+  );
+  assert.deepEqual(r.changed, { stages: [2], runs: ['e11@2'] });
+  b.cross(4, 'lap', 50.58 * SEC);
+  assert.deepEqual([b.result('e11@2').measuredUs, b.result('e19@4').measuredUs], [26580000, 48580000]);
+});
+
+test('crossing for a stage with no desk is refused', () => {
+  const b = bench(),
+    before = JSON.stringify(b.hall.snapshot());
+  assert.equal(b.cross(9, 'lap', SEC).error, 'There is no stage 9 in this event.');
+  assert.match(b.hall.status({ stage: 0, kind: 'green', tUs: 1, source: 'x' }).error, /no stage 0/);
+  assert.match(b.cmd(6, 'call', { entryId: 'e1' }).error, /no stage 6/);
+  assert.equal(JSON.stringify(b.hall.snapshot()), before);
+});
+
+test('shared car cannot be on two desks', () => {
+  // cars 14 Mila Bos and 18 Fleur Kok drive one Mini Cooper S
+  const b = bench();
+  b.ok(2, 'call', { entryId: 'e14' });
+  assert.equal(b.cmd(1, 'call', { entryId: 'e18', override: true }, 'Director').error, 'The car is on stage 2 now, as car 14.');
+  assert.equal(b.cmd(1, 'call', { entryId: 'e14', override: true }, 'Director').error, 'Car 14 is on stage 2 now.');
+  assert.equal(b.state(1), 'Idle');
+  b.ok(2, 'skip');
+  b.ok(1, 'call', { entryId: 'e18', override: true }, 'Director');
+});
+
+test('hall stop powers off every stage', () => {
+  const b = bench();
+  b.ok(1, 'call', { entryId: 'e7' });
+  b.ok(1, 'arm');
+  b.ok(1, 'start');
+  b.ok(4, 'call', { entryId: 'e19' });
+  b.ok(4, 'arm');
+  b.cross(4, 'lap', SEC);
+  const r = b.hall.hallStop(b.ctx('Director'));
+  for (const stage of [1, 2, 3, 4, 5]) {
+    const power = r.out.filter((c: Any) => c.cmd === 'power' && c.stage === stage).pop();
+    assert.equal(power?.on, false, 'stage ' + stage);
+  }
+  assert.ok(r.out.some((c: Any) => c.cmd === 'abortCountdown' && c.stage === 1));
+  assert.deepEqual([b.state(1), b.state(4), b.hall.desk(4).data.held], ['Ready', 'Running', true]);
+});
+
+test('tick fires due timers in time order across stages', () => {
+  const b = bench();
+  b.ok(1, 'call', { entryId: 'e7' });
+  b.now = 10 * SEC;
+  b.ok(4, 'call', { entryId: 'e19' });
+  b.ok(4, 'arm');
+  b.cross(4, 'lap', 20 * SEC); // its max time warning is due at 120 s, its max time at 140 s
+  b.now = 30 * SEC;
+  b.ok(2, 'call', { entryId: 'e11' }); // called again at 120 s and 210 s
+  b.notices.length = 0;
+  assert.equal(b.hall.nextDue(), 90 * SEC);
+  b.now = 215 * SEC;
+  const r = b.hall.tick(b.now);
+  assert.deepEqual(
+    r.notices.filter((n: Any) => n.kind !== 'slotLate').map((n: Any) => [n.kind, n.stage]),
+    [['calledAgain', 1], ['calledAgain', 2], ['maxTimeWarning', 4], ['maxTime', 4], ['calledAgain', 1], ['calledAgain', 2]] // prettier-ignore
+  );
+});
+
+test('snapshot and restore mid-run continue identically', () => {
+  const a = bench();
+  a.run(1, 'e7', 42.31);
+  a.ok(1, 'call', { entryId: 'e1' });
+  a.ok(1, 'arm');
+  a.ok(1, 'start');
+  a.ok(4, 'call', { entryId: 'e19' });
+  a.ok(4, 'arm');
+  a.cross(4, 'lap', a.now + SEC);
+  a.cross(4, 'lap', a.now + 12 * SEC);
+  const b: Any = bench();
+  b.hall = H.restore(JSON.stringify(a.hall.snapshot()), a.now);
+  b.now = a.now;
+  assert.deepEqual(b.hall.snapshot(), a.hall.snapshot());
+  const zero = a.now;
+  for (const x of [a, b]) {
+    x.green(1);
+    x.wait(3);
+    x.cross(4, 'lap', zero + 12 * SEC);
+    x.cross(1, 'lap', zero + 100000);
+    for (const k of [1, 2, 3]) x.cross(1, 'lap', zero + k * 14 * SEC);
+    x.cross(4, 'lap', zero + 24 * SEC);
+    x.cross(4, 'lap', zero + 36.5 * SEC);
+    x.ok(1, 'next');
+    x.wait(200);
+  }
+  assert.deepEqual(b.hall.snapshot(), a.hall.snapshot());
+  assert.deepEqual(b.hall.view(b.now), a.hall.view(a.now));
+  assert.equal(a.result('e19@4').status, 'ok');
+});
+
+test('who may be called: check-in, the rotation and the Director', () => {
+  const b = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.no === 3 ? { ...x, checkIn: 'notYet' } : x)) }));
+  assert.equal(b.cmd(1, 'call', { entryId: 'e3' }).error, 'Car 3 is not checked in.');
+  assert.match(b.cmd(1, 'call', { entryId: 'e5' }).error, /Group A is on stage 1 now/);
+  assert.match(b.cmd(1, 'call', { entryId: 'e5', override: true }).error, /Group A/, 'only the Director can');
+  b.ok(1, 'call', { entryId: 'e5', override: true, reason: 'group A is late' }, 'Director');
+  const a = b.hall.audit().find((x: Any) => x.action === 'override');
+  assert.deepEqual([a.by, a.entryId, a.reason], ['Director', 'e5', 'group A is late']);
+  assert.match(b.cmd(3, 'call', { entryId: 'e99' }).error, /not in the event/);
+});
+
+test('scrutineering blocks a call until the Director lets the car start, logged', () => {
+  const b = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.no === 9 ? { ...x, scrut: x.scrut.slice(0, 1) } : x)) }));
+  assert.equal(b.cmd(3, 'call', { entryId: 'e9' }).error, 'Car 9 failed scrutineering.');
+  assert.equal(b.cmd(3, 'call', { entryId: 'e9', override: true }, 'Director').error, 'Give a reason.');
+  b.ok(3, 'call', { entryId: 'e9', override: true, reason: 'narrow wheels fitted' }, 'Director');
+  assert.ok(b.hall.audit().some((a: Any) => a.action === 'letStart' && a.reason === 'narrow wheels fitted'));
+});
+
+test('the first call starts the event; the last result makes it provisional', () => {
+  const two = (e: Any) => ({
+    ...e,
+    stages: e.stages.slice(0, 1),
+    groups: [e.groups[0]],
+    entries: e.entries.filter((x: Any) => [7, 1].includes(x.no)),
+    rotation: { ...e.rotation, slots: 1, stages: [1], groups: ['A'], cells: [{ A: 1 }] }
+  });
+  const b = bench(two);
+  assert.equal(b.hall.event().state, 'checkin');
+  b.run(1, 'e7', 42.31);
+  assert.deepEqual([b.hall.event().state, b.hall.event().slot], ['running', 1]);
+  b.run(1, 'e1', 42.95);
+  assert.equal(b.hall.event().state, 'provisional');
+  assert.ok(b.hall.event().provisionalAt > W.at('19:00'));
+  assert.match(b.hall.publish(b.ctx('Director')).error, /protest time/);
+  b.now += 11 * 60 * SEC;
+  assert.equal(b.hall.publish(b.ctx('Director')).error, undefined);
+  assert.equal(b.hall.event().state, 'final');
+  // locked: no correction and no re-run until it is unlocked
+  assert.match(b.hall.correct('e7@1', { kind: 'penalty', value: { sec: 5 }, reason: 'x' }, b.ctx('Director')).error, /Unlock/);
+  assert.match(b.cmd(1, 'rerun', { entryId: 'e7', reason: 'x' }).error, /Unlock/);
+  assert.equal(b.hall.unlock('', b.ctx('Director')).error, 'Give a reason.');
+  b.hall.unlock('wrong penalty', b.ctx('Director'));
+  assert.ok(b.hall.audit().some((a: Any) => a.action === 'unlock' && a.reason === 'wrong penalty'));
+  assert.equal(b.hall.correct('e7@1', { kind: 'penalty', value: { sec: 5 }, reason: 'x' }, b.ctx('Director')).error, undefined);
+  b.ok(1, 'rerun', { entryId: 'e7', reason: 'beam miss' }, 'Director');
+  assert.equal(b.hall.event().state, 'running', 'a run is missing again');
+});
+
+test('the run order: next, skip, and what is left', () => {
+  const b = bench(e => ({ ...e, runOrders: { '1@1': ['e7', 'e1', 'e4', 'e12', 'e3', 'e2', 'e13'] } }));
+  assert.deepEqual(b.hall.view(0).desks[0].next, ['e7', 'e1']);
+  b.ok(1, 'next');
+  assert.equal(b.hall.desk(1).data.entryId, 'e7');
+  assert.deepEqual(b.hall.view(0).desks[0].next, ['e1', 'e4'], 'the car on the stage is not next');
+  b.ok(1, 'skip');
+  assert.deepEqual(b.hall.view(0).desks[0].next, ['e1', 'e7'], 'it keeps its turn, after the next car');
+  assert.equal(b.cmd(1, 'close').error, '22 cars have no result on this stage yet.');
+});
+
+test('corrections and undo through the hall', () => {
+  // DATA: car 18, the +5 s of a jump start taken away; car 14, a typed time
+  const b = bench();
+  b.run(2, 'e11', 26.58);
+  const p = b.hall.correct(
+    'e11@2',
+    { kind: 'penalty', value: { sec: 5, label: 'Course cutting' }, reason: 'cut the hairpin' },
+    b.ctx('Director')
+  );
+  assert.deepEqual(p.changed, { stages: [2], runs: ['e11@2'] });
+  assert.equal(b.result('e11@2').shownUs, 31580000);
+  b.hall.correct('e11@2', { kind: 'editTime', value: { us: 27000000 }, reason: 'video' }, b.ctx('Director'));
+  b.hall.undoLast(b.ctx('Director'));
+  assert.equal(b.result('e11@2').shownUs, 31580000);
+  b.hall.undoLast(b.ctx('Director'));
+  assert.equal(b.result('e11@2').shownUs, 26580000, 'undo last skips what is already undone');
+  const line = b.hall.audit().find((a: Any) => a.action === 'penalty');
+  assert.ok(line.undoneBy);
+  assert.match(b.hall.undo(line.id, b.ctx()).error, /already undone/);
+  assert.match(b.hall.undo('a999', b.ctx()).error, /no such change/);
+  assert.match(b.hall.correct('e99@2', { kind: 'accept' }, b.ctx()).error, /no such run/);
+});
+
+test('a void from the run detail puts the desk on a re-run', () => {
+  const b = bench();
+  b.run(2, 'e16', 26.7);
+  b.hall.correct('e16@2', { kind: 'void', reason: 'beam miss' }, b.ctx('Director'));
+  assert.deepEqual([b.state(2), b.hall.desk(2).data.entryId], ['Void', 'e16']);
+  // taken back
+  b.hall.undoLast(b.ctx('Director'));
+  assert.deepEqual([b.state(2), b.result('e16@2').shownUs], ['Idle', 26700000]);
+  // with another car on the desk the run is voided and the car comes back in the order
+  b.ok(2, 'call', { entryId: 'e11' });
+  b.hall.correct('e16@2', { kind: 'void', reason: 'beam miss' }, b.ctx('Director'));
+  assert.equal(b.state(2), 'CarCalled');
+  assert.ok(b.hall.view(b.now).desks[1].next.includes('e16'));
+  b.ok(2, 'skip');
+  b.run(2, 'e16', 26.5);
+  assert.deepEqual([b.result('e16@2').marks.R, b.result('e16@2').shownUs], [true, 26500000]);
+});
+
+test('time cards typed in one go', () => {
+  const b = bench();
+  const bad = b.hall.typeTimes([{ entryId: 'e11', stage: 2, us: 26580000 }, { entryId: 'e14', stage: 2, us: 0 }], 'timeCard', 'no board', b.ctx('Director')); // prettier-ignore
+  assert.equal(bad.error, 'Car 14, stage 2: Give a time.');
+  assert.equal(b.result('e11@2'), undefined, 'all or none');
+  b.hall.typeTimes([{ entryId: 'e11', stage: 2, us: 26580000 }, { entryId: 'e14', stage: 2, us: 'MT' }, { entryId: 'e18', stage: 2, us: 'DNS' }], 'timeCard', 'no board', b.ctx('Director')); // prettier-ignore
+  const of = (id: string) => b.result(id);
+  assert.deepEqual([of('e11@2').marks.M, of('e11@2').accepted, of('e14@2').status, of('e14@2').shownUs, of('e18@2').status], [true, true, 'MT', 120000000, 'DNS']); // prettier-ignore
+  assert.equal(b.hall.audit().filter((a: Any) => a.reason === 'no board').length, 3, 'one audit line per run');
+});
+
+test('a late entry gets max time on the stages its group has had, and can still run them', () => {
+  // DATA: car 20 Julia de Graaf, 19:42, group D: Stage 4 was slot 1
+  const b = bench(e => ({ ...e, entries: e.entries.filter((x: Any) => x.no !== 20), slot: 2, state: 'running' }));
+  b.now = 42 * 60 * SEC;
+  const julia = W.entries().find((x: Any) => x.no === 20);
+  const r = b.hall.lateEntry({ ...julia, late: undefined }, b.ctx('Director'));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([b.result('e20@4').status, b.result('e20@4').shownUs, b.result('e20@4').reason], ['MT', 120000000, 'missed']);
+  assert.match(b.cmd(4, 'call', { entryId: 'e20' }).error, /Group C is on stage 4/);
+  b.run(4, 'e20', 50, { override: true }, 'Director');
+  assert.deepEqual([b.result('e20@4').status, b.result('e20@4').shownUs], ['ok', 50000000]);
+  const a = b.hall.audit().find((x: Any) => x.action === 'missedStageRun');
+  assert.deepEqual([a.before.status, a.after.measuredUs], ['MT', 50000000]);
+});
+
+test('a penalty that waits for the next run is put on it', () => {
+  // late out of parc fermé: 2 min × 5 s
+  const b = bench(e => ({ ...e, overrides: { control: { scrutineering: true, parcFerme: true } } }));
+  const cfg = b.hall.cfg();
+  b.hall.change((e: Any) => RE.parcIn(e, 'e11', W.at('19:12'), cfg, { wall: W.at('19:01'), by: 'Desk' }), b.ctx());
+  assert.deepEqual(b.ok(2, 'call', { entryId: 'e11' }).notices[0].warnings, ['Car 11 is in parc fermé.']);
+  b.ok(2, 'skip');
+  b.hall.change((e: Any) => RE.parcOut(e, 'e11', cfg, { wall: W.at('19:12'), by: 'Desk' }), b.ctx());
+  b.run(2, 'e11', 26.58);
+  assert.equal(b.result('e11@2').shownUs, 36580000);
+  assert.deepEqual(b.hall.event().entries.find((x: Any) => x.no === 11).pending, []);
+});
+
+test('the live view: deltas, projected place, who is next', () => {
+  // DATA: Sanne on Snow Pass against Lotte: 23.96 − 23.83 = +0.13, projected P2
+  const b = bench(e => ({ ...e, slot: 4, state: 'running', entries: e.entries }), null);
+  // (groups A–D have their stages behind them)
+  const cards = W.results('now').filter((r: Any) => ![4].includes(r.stage) || !['e7', 'e1', 'e4'].includes(r.entryId));
+  b.hall.typeTimes(cards.map((r: Any) => ({ entryId: r.entryId, stage: r.stage, us: r.status === 'ok' ? r.measuredUs : r.status })), 'timeCard', 'earlier tonight', b.ctx('Director')); // prettier-ignore
+  const fly = (id: string, laps: number[]) => {
+    b.ok(4, 'call', { entryId: id });
+    b.ok(4, 'arm');
+    const z = b.now + SEC;
+    for (const t of [0, ...laps]) b.cross(4, 'lap', z + Math.round(t * SEC));
+    return z;
+  };
+  fly('e7', [12, 23.83, 35.8, 47.66]);
+  assert.deepEqual(b.notices.slice(-2).map((n: Any) => [n.kind, n.pos]), [['finished', 1], ['fastestOnStage', undefined]]); // prettier-ignore
+  b.ok(4, 'accept');
+  fly('e1', [12.2, 24.3, 36.4, 48.4]);
+  b.ok(4, 'accept');
+  const z = fly('e12', [12.1, 23.96]);
+  const d = b.hall.view(z + 34.17 * SEC).desks[3];
+  assert.deepEqual([d.state, d.lap, d.laps, d.clockUs, d.group], ['Running', 3, 4, 34170000, 'A']);
+  assert.deepEqual([d.live.leader.entryId, d.live.deltaUs ?? d.live.leader.deltaUs], ['e7', 130000]);
+  assert.deepEqual([d.live.projectedUs, d.live.projectedPos, d.live.projectedClassPos], [47790000, 2, 2]);
+  assert.deepEqual(d.next, ['e4', 'e3']);
+});
+
+test('recalculate with other rules: a preview changes nothing, saving is one audit line', () => {
+  const b = bench();
+  b.run(2, 'e11', 26.58);
+  b.run(2, 'e16', 26.7);
+  const before = JSON.stringify(b.hall.snapshot());
+  const rules = { run: { maxTimeSec: 26.6 } };
+  const p = b.hall.recalculate({ rulebook: rules }, b.ctx('Director'), true);
+  assert.deepEqual(p.changes.map((c: Any) => [c.runId, c.before.status, c.after.status]), [['e16@2', 'ok', 'MT']]); // prettier-ignore
+  assert.equal(JSON.stringify(b.hall.snapshot()), before);
+  const n = b.hall.audit().length;
+  b.hall.recalculate({ rulebook: rules }, b.ctx('Director'));
+  assert.deepEqual([b.result('e16@2').status, b.result('e16@2').shownUs, b.hall.audit().length - n], ['MT', 26600000, 1]);
+  assert.deepEqual(b.hall.audit().pop().after.runs, ['e16@2']);
+  b.hall.recalculate({ rulebook: null }, b.ctx('Director'));
+  assert.equal(b.result('e16@2').shownUs, 26700000, 'and back');
+});
+
+test('a group that starts late is told once', () => {
+  const b = bench(e => ({ ...e, slot: 1, state: 'running' }));
+  b.wait(60);
+  assert.equal(b.notices.filter((n: Any) => n.kind === 'slotLate').length, 0);
+  b.wait(61);
+  b.wait(5);
+  const told = b.notices.filter((n: Any) => n.kind === 'slotLate');
+  assert.equal(told.filter((n: Any) => n.stage === 1).length, 1);
+  assert.ok(b.hall.view(b.now).desks[0].late.amber);
+});
+
+test('two cars on a parallel two-lane stage, each with its own desk', () => {
+  const H2: Any = H.create({ context: 'practice', event: { entries: [{ entryId: 'a', no: 1, driverId: 'a', carId: 'a', classId: 'x' }, { entryId: 'b', no: 2, driverId: 'b', carId: 'b', classId: 'x' }] as Any }, stages: [{ stage: 1, type: 'crossover', laps: 1, lengthM: 10, crossoverMode: 'parallel', lightsBy: 'none', overrides: { run: { startType: 'flying' } } }], nowUs: 0 }); // prettier-ignore
+  const ctx = { nowUs: 0, wall: 0, by: 'Desk' };
+  assert.match(H2.command(1, 'call', { entryId: 'a' }, ctx).error, /Which lane/);
+  for (const [entryId, lane] of [['a', 1], ['b', 2]] as [string, number][]) for (const c of ['call', 'arm']) assert.equal(H2.command(1, c, { entryId, lane }, ctx).error, undefined); // prettier-ignore
+  const x = (lane: number, sec: number) => H2.crossing({ stage: 1, role: 'lap', lane, tUs: sec * SEC, source: 'board:A' });
+  x(1, 1);
+  x(2, 2);
+  x(1, 13);
+  assert.deepEqual([H2.desk(1, 1).data.state, H2.desk(1, 2).data.state], ['Finished', 'Running']);
+  x(2, 15);
+  assert.deepEqual(H2.results().map((r: Any) => [r.entryId, r.measuredUs]), [['a', 12000000], ['b', 13000000]]); // prettier-ignore
+});

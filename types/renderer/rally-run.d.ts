@@ -802,4 +802,60 @@ declare namespace SF {
     /** the commands that are possible now */
     commands: RallyCommandName[];
   }
+
+  // ---- hall ----
+  interface RallyLeader {
+    entryId: string;
+    us: number;
+    /** every point both have passed: 'L1S1', 'L1', … 'F' */
+    points: { key: string; cumUs: number; deltaUs: number }[];
+    /** at the last of them (+ = slower) */
+    deltaUs: number | null;
+  }
+  interface RallyHallDeskView extends RallyDeskView {
+    name: string;
+    group: string | null;
+    /** the group that is due here but has to wait */
+    waiting: string | null;
+    late: { min: number; amber: boolean; projectedEndWall: number } | null;
+    /** the cars of the group in their order, also the ones that have run */
+    order: string[];
+    next: string[];
+    /** the car on the stage against the best run so far */
+    live: {
+      leader: RallyLeader | null;
+      classLeader: RallyLeader | null;
+      projectedUs: number | null;
+      projectedPos: number | null;
+      projectedClassPos: number | null;
+      pos: number | null;
+      classPos: number | null;
+    } | null;
+  }
+  interface RallyHallView {
+    nowUs: number;
+    wall: number;
+    state: RallyEventState;
+    slot: number;
+    clock: RallySlotClock | null;
+    runsDone: number;
+    runsLeft: number;
+    desks: RallyHallDeskView[];
+  }
+  interface RallyHallSnapshot {
+    v: number;
+    context: 'event' | 'practice' | 'test';
+    event: RallyEvent;
+    rulebook: unknown;
+    runs: RallyRunRecord[];
+    audit: RallyAuditEntry[];
+    seq: number;
+    nowUs: number;
+    wallAt0: number;
+    desks: RallyDeskData[];
+    firstCall: Record<string, number>;
+    toldLate: string[];
+    freeGroup: Record<number, string>;
+    realRun: string[];
+  }
 }

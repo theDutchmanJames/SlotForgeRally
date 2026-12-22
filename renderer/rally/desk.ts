@@ -379,6 +379,7 @@ const RallyDeskLib = (function (root: any) {
       // (software lights: a green that is due by the time of the crossing comes first)
       if (d.state === 'Countdown') lightStep(c.tUs);
       const a = attempt();
+      if (a && c.source === 'sim') a.sim = true;
       switch (d.state) {
         case 'Practice': {
           a!.raw.push(c);
