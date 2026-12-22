@@ -913,20 +913,6 @@ const Help = (() => {
           body: `<ul>          <li><b>My own rules</b> (under Race states) apply a colour to text, border, both, accent or background when a value matches. The first enabled matching rule wins: put critical fuel below 10% above the warning below 20%. Missing values do not match. A rule overrides ongoing state styling; Lap Highlights still pulse above it. Preview colour shows the selected effect without changing race data. Removing a rule restores the saved appearance.</li></ul>`
         },
         {
-          id: 'layouteditor',
-          title: 'Placing widgets',
-          note: 'Snapping, the pink lines and Tidy to grid in the Layout Editor',
-          body: `
-        <ul>
-          <li>A widget you drag <b>snaps</b> to the grid (5 units), to the edges of other widgets and to your guidelines. The magnet is small: it pulls from 3 units away. A <b>pink line</b> shows where an edge lines up exactly.</li>
-          <li>Hold <b>Ctrl</b> (Cmd on a Mac) while you drag or resize to snap to the grid only, without the magnets. Untick <b>Snap to grid, widgets and guidelines</b> to move freely.</li>
-          <li><b>Arrange</b> (side panel): type the exact place and size under <b>Position and size</b>. <b>Tidy to grid</b> moves every edge of the selected widgets to the nearest grid line, so widgets that touch keep touching. With nothing selected the button is <b>Tidy all widgets to the grid</b>. Undo puts them back.</li>
-          <li>Select several widgets with Shift-click or a rectangle, or all with Ctrl+A. <b>Duplicate</b> makes copies for the next lane.</li>
-          <li><b>Try it</b> (above the canvas, or on a layout's card) plays a sample race: the lights, laps, a yellow or red flag, a pit stop, the finish, with 2 to 8 cars, at 1× or 4×. Lanes the race does not have fade. Nothing is saved.</li>
-          <li>A custom text with a word it does not know (<b>{lapsleft}</b> on a lane) is ringed in amber; the side panel says which word to use. The chip beside <b>Saved</b> lists the race setups that use the layout, and <b>Delete</b> asks what they use instead.</li>
-        </ul>`
-        },
-        {
           id: 'rallylayouts',
           title: 'Rally layouts and stages',
           note: 'Ready-made layouts, which stage a widget shows, and the sample rally',
@@ -950,6 +936,20 @@ const Help = (() => {
           <li>When the results are final, the Hall Control window shows the winner and one page at a time: the result, the classes, the stage wins, the rally story and the awards. <b>Back to Hall Control</b> or Esc puts it away.</li>
           <li>Choose the look and the pages under <b>Customization, Rally Results Screen</b>. The same place switches the <b>Provisional or Final</b> stamp off for every screen.</li>
           <li>The <b>Results Wall</b> widget shows these pages in turns on a hall screen. It can also show the matrix and where the groups go next.</li>
+        </ul>`
+        },
+        {
+          id: 'layouteditor',
+          title: 'Placing widgets',
+          note: 'Snapping, the pink lines and Tidy to grid in the Layout Editor',
+          body: `
+        <ul>
+          <li>A widget you drag <b>snaps</b> to the grid (5 units), to the edges of other widgets and to your guidelines. The magnet is small: it pulls from 3 units away. A <b>pink line</b> shows where an edge lines up exactly.</li>
+          <li>Hold <b>Ctrl</b> (Cmd on a Mac) while you drag or resize to snap to the grid only, without the magnets. Untick <b>Snap to grid, widgets and guidelines</b> to move freely.</li>
+          <li><b>Arrange</b> (side panel): type the exact place and size under <b>Position and size</b>. <b>Tidy to grid</b> moves every edge of the selected widgets to the nearest grid line, so widgets that touch keep touching. With nothing selected the button is <b>Tidy all widgets to the grid</b>. Undo puts them back.</li>
+          <li>Select several widgets with Shift-click or a rectangle, or all with Ctrl+A. <b>Duplicate</b> makes copies for the next lane.</li>
+          <li><b>Try it</b> (above the canvas, or on a layout's card) plays a sample race: the lights, laps, a yellow or red flag, a pit stop, the finish, with 2 to 8 cars, at 1× or 4×. Lanes the race does not have fade. Nothing is saved.</li>
+          <li>A custom text with a word it does not know (<b>{lapsleft}</b> on a lane) is ringed in amber; the side panel says which word to use. The chip beside <b>Saved</b> lists the race setups that use the layout, and <b>Delete</b> asks what they use instead.</li>
         </ul>`
         },
         {
@@ -999,8 +999,8 @@ const Help = (() => {
           note: 'The voice, presets, several stages, driver names and a sample rally',
           body: `<ul>
           <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
-          <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows the calls that change before you apply it; your own sentences and recordings stay.</li>
-          <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences; the computer voice always plays on the speaker Windows uses.</li>
+          <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows what changes first; your own sentences and recordings stay.</li>
+          <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences, not for the computer voice.</li>
           <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
           <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
           <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>

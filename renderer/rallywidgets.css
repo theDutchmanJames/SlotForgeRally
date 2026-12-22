@@ -2703,6 +2703,10 @@
   color: var(--w-warn);
 }
 /* the Layout Editor (rallyeditor.ts): the stage choice, the sub-folders of the widget list, the marks on the canvas */
+.lcard .ltag {
+  display: inline-block;
+  white-space: nowrap;
+}
 .rl-stage {
   display: grid;
   gap: 6px;

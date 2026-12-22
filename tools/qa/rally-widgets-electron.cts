@@ -26,7 +26,7 @@ const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   from = scripts.indexOf('bop.js'),
   to = scripts.indexOf('canvas.js');
 const ENGINE = ['units', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
-const NEW = ['rallyframe.js', 'stagebinding.js', 'rallysample.js', 'rallywidgets.js', 'layouts/rally.js'];
+const NEW = ['rallyframe.js', 'stagebinding.js', 'rallysample.js', 'rallyover.js', 'rallywidgets.js', 'rallyvalues.js', 'rallyadapt.js', 'layouts/rally.js'];
 const css = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
 const page = path.join(data, 'page.html');
 fs.writeFileSync(
@@ -97,6 +97,7 @@ const SHEETS: Record<string, Case[]> = {
     ['rahardware', 420, 150, { name: 'one stage', stage: 5, opt: { show: 'one' } }],
     ...looks('rahardware', 900, 330)
   ],
+  added: [...every('rastagecard', 360, 210), ['raline', 960, 130, {}], ['raline', 960, 130, { name: 'final', at: 'final', theme: 'grandprix' }], ['rabattle', 480, 170, {}], ['rabattle', 480, 170, { theme: 'heritage' }], ['raoverview', 400, 200, {}], ['racontrol', 480, 70, {}], ['racontrol', 480, 70, { at: 'maxTime' }], ['rawall', 960, 540, { name: 'between groups' }], ['rawall', 960, 540, { name: 'final', at: 'final' }]], // prettier-ignore
   practice: [['rapbests', 640, 80, { at: 'split', stage: 2 }], ['raruns', 420, 270, { at: 'split', stage: 2 }], ['raghost', 900, 90, { at: 'split', stage: 2 }], ['rasplitbar', 900, 100, { at: 'split', stage: 2, opt: { against: 'pb' } }]] // prettier-ignore
 };
 /** layout → [moment, the stage of the screen, the mockup's picture, texts that must be there] */

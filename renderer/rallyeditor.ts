@@ -108,6 +108,8 @@ const RallyEditorLib = (function (root: any) {
     sel.forEach(w => (w.opt = B.set(w, set).opt));
     return true;
   }
+  /** what Duplicate does with these widgets, after the word on the button */
+  const dupWords = (sel: Any[]) => (sel.some(w => onStage(w) && B.of(w).from === 'fixed') ? ' for next stage' : '');
   /** copies of widgets, moved on to the next stage (those with a fixed stage); the words to say about it */
   function nextStage(copies: Any[], stages = 20): string {
     let n = 0;
@@ -272,7 +274,7 @@ const RallyEditorLib = (function (root: any) {
     }, 100);
   }
 
-  const api = { isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, sketch, palette, stagePanel, click, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
+  const api = { isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, sketch, palette, stagePanel, click, dupWords, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
   root.RallyEditor = api;
   if (node) module!.exports = api;
   return api;

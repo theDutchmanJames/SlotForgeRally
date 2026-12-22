@@ -99,7 +99,7 @@ test('the editor: the booth first, Driver names in the rail, the presets under t
     view = code('renderer/audioboothview.js');
   assert(has(st, "let audioView = { tab: 'mix',"), 'the editor opens on the voice and the presets');
   assert(has(st, "railItem('data-audio-tab=\"names\"', 'driver', 'Driver names'"));
-  assert(has(st, 'AudioBooth.presetCardsHtml(AudioBooth.presets(d, Sound.profile, Announcer.CALLS.map(c => c.id)))'));
+  assert(has(st, 'AudioBooth.presetCardsHtml(AudioBooth.presets(d, Sound.profile, audioCalls().map(c => c.id)))'));
   assert(has(an, "if (n && n.file) return '⟦' + id + '⟧';"), 'the race says a name as the set says it');
   assert(has(ed, "return typeof audioKeepPlace === 'function' ? audioKeepPlace(() => drawAudioSetEditor(box)) : drawAudioSetEditor(box);"));
   assert(has(view, 'const recorder = new MediaRecorder(stream),'), 'a name is recorded with the microphone');

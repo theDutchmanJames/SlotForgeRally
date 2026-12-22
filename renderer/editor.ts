@@ -1448,7 +1448,7 @@ async function renderLayoutList(box: any) {
     // any: a layout record as read (getRecord) or a built-in layout, its widgets and proportions read with a fallback
     const ws = (l && l.widgets) || [];
     if (!el || !ws.length) return;
-    const W = Math.max(1, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
+    const W = Math.max(rally ? 1000 : 1, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
       H = Math.max(
         1,
         ...ws.map((w: SF.Widget) => (Number(w.y) || 0) + (Number(w.h) || 0)),
@@ -2380,7 +2380,7 @@ function sideHtml() {
           group('frame', row ? 'Colour' : 'Background and border', frameBox) +
           group('opts', d0.optsLabel || d0.label + ' settings', opts)
     }
-    <div class="row"><button class="btn" id="s-dup">Duplicate${rally ? (sel.some((w: SF.Widget) => RallyWidgets.isStageWidget(w) && StageBinding.of(w as { opt?: Record<string, unknown> }).from === 'fixed') ? ' for next stage' : '') : allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
+    <div class="row"><button class="btn" id="s-dup">Duplicate${rally ? RallyEditor.dupWords(sel) : allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
 // drawing the editor: decorations, rows, geometry, the canvas and the side panel
