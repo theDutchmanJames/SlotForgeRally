@@ -319,6 +319,8 @@ declare namespace SF {
   /** the update check as main reports it (update-check: status, check, download ...; update-ui.ts state): this copy, the newest release with its
    * file and notes, a download that runs, and the switch of the check at start */
   interface UpdateState {
+    /** false: the app has no release location, so there is nothing to check */
+    available?: boolean;
     current: string;
     kind: string;
     kindLabel?: string;

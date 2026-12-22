@@ -307,6 +307,7 @@ class UpdateCheck {
     const kind = kindOf(this.edition); // (the kind of copy, or null on another platform: used as a key, where null finds nothing)
     return {
       enabled,
+      available: !!this.repo, // (false: the app has no release location, so there is nothing to check)
       automatic: this.automatic && !!this.repo,
       current: this.current,
       kind,

@@ -2,6 +2,7 @@
 // Every test file of `npm test`, and how it runs: 'plain' = node <file> (the file asserts and prints its own result),
 // 'node-test' = node --test <file> (node:test). tools/run-tests.cts runs them; a new test file is added here.
 module.exports = [
+  ['identity.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['setup-toggle-save.test.js', 'node-test'],

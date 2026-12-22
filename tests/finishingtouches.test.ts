@@ -8,17 +8,22 @@ const test = require('node:test'),
 const R = path.join(__dirname, '..', 'renderer');
 const read = (f: string) => fs.readFileSync(path.join(R, f), 'utf8');
 
-test('the startup window: the checkered strip, five start lights instead of the bar, the font of the app allowed, the lights held when motion is reduced', () => {
+test('the startup window: the checkered strip, the five start lights as a standing start (reds one by one, then green) instead of the bar, the font of the app allowed, the reds held when motion is reduced', () => {
   const html = read('startup.html'),
     css = read('startup.css');
   assert.match(html, /font-src 'self'/);
-  assert.equal((html.match(/<div class="lights" aria-hidden="true">((?:<i><\/i>){5})<\/div>/) || [])[1]?.length, 35, 'five lights');
+  assert.ok(
+    html.includes(
+      '<div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>'
+    ),
+    'the five start lights'
+  );
+  assert.ok(html.includes('<h1>Starting SlotForge Rally…</h1>') && html.includes('assets/brand/rally-wordmark-dark.svg'));
   assert.ok(html.includes('<div class="check" aria-hidden="true"></div>'));
   assert.ok(!html.includes('class="progress"'));
-  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.lights i\{animation:none\}/);
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.lights i:nth-child\(n\)\{animation:none;background:#ff3b3f/);
   assert.match(css, /BarlowCondensed-BoldItalic\.ttf/);
 });
-
 
 test('Results and Records: a note in the record tables wraps; an empty page is a card; the race folders with the Lane Desk off', () => {
   const css = read('styles.css'),
