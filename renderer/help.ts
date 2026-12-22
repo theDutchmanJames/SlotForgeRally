@@ -1,6 +1,8 @@
 // Help article content. HelpView supplies navigation, search and learning examples.
 // Stable article ids keep all existing subjects addressable.
 const Help = (() => {
+  // the articles of the Rally board and its wiring, with drawings (rallywiring.ts)
+  const WIRING = (typeof module !== 'undefined' ? (require!('./rallywiring.js') as typeof RallyWiringLib) : RallyWiring).ARTICLES;
   // Help follows the same visual language as Race Setup and the Audio editor.
   // Mixed-topic folders intentionally stay neutral rather than pretending to be one system.
   const SYSTEM_TONE = {
@@ -93,7 +95,7 @@ const Help = (() => {
         <ul>
           <li>Pick a <b>race setup</b>, then choose a <b>driver</b> and a <b>car</b> for every lane. A lane has the colour of its layout.</li>
           <li>The start lights under the lanes light up as lanes get ready. A row says what it needs; the rest is above the button, so you know why <b>Start race</b> is greyed out.</li>
-          <li>The band at the top: the date, the track, and lights for the <b>Trackmate</b> or <b>SlotForge Nano</b>, the network and the <b>audio set</b>.</li>
+          <li>The band at the top: the date, the track, and lights for the <b>timing hardware</b>, the network and the <b>audio set</b>.</li>
           <li>The cards: the <b>record to beat</b> on this track, the <b>last race</b>, <b>At a glance</b>, <b>Recent races</b> (click one to open its results), <b>Fastest laps this week</b>, <b>Records on all tracks</b>, <b>Top drivers</b>, <b>Personal bests</b>, <b>Rules of this race</b> and <b>Shortcuts</b>, <b>Car Mileage</b> (laps and distance per slot car) and <b>Service Due</b> (click a car to open it), <b>Lane balance</b>, <b>Grid form</b>, <b>Head to head</b>, <b>Championship</b>, <b>Heat standings</b>, <b>Milestones</b>. Most come from saved races. <b>Weather</b>, <b>Tyres Available</b> and <b>Notes</b> are for show: you type them in <b>Customize</b>, as <b>Countdown</b>.</li>
           <li><b>Customize</b>, in the band, sets up the cards like the Leaderboard page: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
           <li>When a race was stopped by a crash or a power cut, a note at the top offers <b>Resume the race</b> (it comes back paused, press Space to go on; a heat race keeps its finished heats), <b>Save what was recorded</b> or <b>Delete it</b>.</li>
@@ -761,10 +763,10 @@ const Help = (() => {
         {
           id: 'sectortimes',
           title: 'Sector times and Timing Colours',
-          note: 'Sector widgets from the sector sensors of a SlotForge board',
+          note: 'The sector widgets of the lap race',
           body: `
         <ul>
-          <li>A <b>SlotForge Nano, Uno or Mega</b> with sector sensors (Timing Hardware: the sector parts of the wiring) splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
+          <li>Timing with sector sensors splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
           <li><b>All-in-One</b>: <b>Sector Bar</b> (a lane: the three sectors of the lap being driven, with the sector in progress outlined and a bar against the driver's best of it; the last lap and its gap to the best), <b>Best Sectors</b> (a lane: the best of each sector, the ideal lap they add up to and how much is still to find) and <b>Sector Tower</b> (every car in race order with the sectors of its lap).</li>
           <li>The <b>Sectors</b> folder: <b>Sector 1, 2, 3</b> (the latest time of that sector), <b>Best Sector 1, 2, 3</b>, each on its own.</li>
           <li>The colours, as on a Grand Prix timing screen: <b>purple</b> the fastest of all in that sector, <b>green</b> the driver's own best, <b>yellow</b> slower. Too slow, invalid and removed laps never set a best. <b>Race states → Lap time colours</b> (the whole layout: <b>Widget appearance</b> in the top bar, <b>Timing Colours</b>): the theme's own shades, or your own four. The Driver Dashboard's last-laps bars and the Lap Times List's coloured lap use them too.</li>
@@ -1137,47 +1139,24 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Timing hardware',
-          note: 'Trackmate, SlotForge boards, DS Electronics and hardware status',
+          note: 'What counts the laps of the lap race: Trackmate, DS Electronics or the keys',
           body: `
         <ul>
-          <li>App Settings, <b>Timing Hardware</b>, <b>Lap race</b> says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
+          <li>App Settings, <b>Timing Hardware</b>, <b>Lap race</b> says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway.</li>
           <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
           <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li><b>SlotForge Nano</b>, <b>Uno</b> and <b>Mega</b> are boards you build yourself (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
+          <li>A <b>Rally board</b> times stages, not the lap race (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
           <li>The Monitor shows what the box sends.</li>
           <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
         </ul>`
         },
-        {
-          id: 'arduino',
-          title: 'SlotForge Nano and Uno',
-          note: 'An Arduino Nano or Uno wired as in the setup guide',
-          body: `
-        <ul>
-          <li>An Arduino Nano V3 or Uno R3 wired as in the guide's chapter <b>The Arduino Uno R3 or Nano V3 instead of the Mega</b>: the parts and the sketch of the SlotForge Mega, on fewer pins. Choose <b>SlotForge Nano</b> or <b>SlotForge Uno</b>, <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Nano or Arduino Uno), then <b>Find the Nano</b> or <b>Find the Uno</b>.</li>
-          <li><b>Start from the guide</b>: 1 or 2 lanes is the guide's layout A (sectors and the start light bridge share D4-D7: one or the other); 3 to 8 lanes is layout B (track call, yellow flag and flag lights).</li>
-          <li>The rest works as on the SlotForge Mega (next folder): Find a wire, Test, Save, and what the board does in a race.</li>
-        </ul>`
-        },
-        {
-          id: 'slotforgemega',
-          title: 'The SlotForge Mega',
-          note: 'An Arduino Mega wired as in the setup guide',
-          body: `
-        <ul>
-          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with the SlotForge sketch (the same as SlotForge Nano and Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
-          <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: SlotForge Rally asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
-          <li>A call cuts the track at once; then, as on a Trackmate, a lane call is a yellow flag and the central call follows <b>Track Call</b>, with the power as <b>Track power during Yellow / Red</b> says. The yellow button shows yellow until released. Flags raised in SlotForge Rally switch the same relays and lights.</li>
-          <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without SlotForge Rally, the Mega stops the track.</li>
-          <li><b>Pit stops on the sensor</b> (sketch 1.2.0 and later), as on a Trackmate: a car that stands on its finish-line beam for the pit hold time is in the pits. The stop ends when the beam is clear: stop with the car's body in the beam. An older sketch: use the Pit buttons.</li>
-        </ul>`
-        },
+        ...WIRING,
         {
           id: 'interfacepages',
-          title: 'Arduino and DS interface pages',
+          title: 'DS interface page',
           note: 'Side rails, settings folders and capture logs',
           body: `<ul>
-          <li>The side rail opens the matching folder. Open folders stay open while connection or pin information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
+          <li>The side rail opens the matching folder. Open folders stay open while connection information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
           <li>DS Electronics supports the <b>DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes)</b>. The DS-0045 is capture-only. A lost connection comes back by itself. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
           <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in SlotForge Rally; DS stop/pause/abort signals pause the race for review. SlotForge Rally sends no DS power commands. Physical hardware verification is outstanding.</li>
         </ul>`

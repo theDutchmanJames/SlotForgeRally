@@ -406,7 +406,7 @@ const HomeStatsLib = (function (root: any) {
   }
 
   // ---- the chips of the welcome band ----
-  // ctx: { hardware ('none', 'trackmate', 'mega', ...: the timing hardware that was chosen; missing = trackmate), trackmate (connected), mega (connected), mgBoard, virtual (the virtual SlotForge board is in use), (the old SlotForge box, 'arduino', is retired) ano),
+  // ctx: { hardware ('none', 'trackmate', 'ds': the timing hardware that was chosen; missing = trackmate), trackmate (connected),
   //   netOn, netError, hasSetup, audioName (the audio set of the selected setup, '' = none), drivers, cars, tracks (how many) }
   // -> [{ key, text, state }]  state: 'on' (green light), 'off' (dim light), 'warn' (red light), '' (no light)
   // The first chip is the timing hardware that was chosen (one at a time): green when it is connected, red when it is chosen and not connected, dim when none is chosen.
@@ -414,21 +414,8 @@ const HomeStatsLib = (function (root: any) {
   function timing(ctx: SF.HomeChipsContext) {
     const hw = ctx.hardware || 'trackmate';
     if (hw === 'none') return { key: 'tm', text: 'No timing hardware chosen', state: 'off' };
-    const name =
-        hw === 'ds'
-          ? 'DS Electronics'
-          : hw === 'mega'
-            ? (ctx.virtual ? 'Virtual ' : '') +
-              'SlotForge ' +
-              (({ nano: 'Nano', uno: 'Uno' } as Record<string, string>)[ctx.mgBoard || ''] || 'Mega')
-            : 'Trackmate',
-      on =
-        hw === 'ds'
-          ? !!ctx.ds
-          : hw === 'mega'
-            ? // (2026-12: the callers that predate the SlotForge Mega do not pass it: its link is read here then)
-              !!(ctx.mega ?? root.SlotMega?.link?.connected)
-            : !!ctx.trackmate;
+    const name = hw === 'ds' ? 'DS Electronics' : 'Trackmate',
+      on = hw === 'ds' ? !!ctx.ds : !!ctx.trackmate;
     return { key: 'tm', text: name + (on ? ' connected' : ' not connected'), state: on ? 'on' : 'warn' };
   }
   function chips(ctx: SF.HomeChipsContext) {

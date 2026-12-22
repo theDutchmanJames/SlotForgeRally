@@ -79,7 +79,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await shot('desk-empty');
 
       // ---- the hall of DATA.md ----
-      await run(`${fake}; window.Fake=FakeBoards.create([FakeBoards.HALL,FakeBoards.B],DeviceFacts.of('board')); Devices.register(Fake.kind);
+      await run(`${fake}; window.Fake=FakeBoards.create([FakeBoards.HALL,FakeBoards.B],DeviceFacts.of('board')); Devices.unregister('board'); Devices.register(Fake.kind);
         window.LIVE=${JSON.stringify(LIVE)}; StageSources.setProvider({list:()=>${JSON.stringify(stages)},title:()=>'Winter Stages – Club Night 3 · after stage 3 of 5'}); await StageHwView.load();`);
       await page('desk');
       assert.match(await text(), /0 of 5 stages timed/i);

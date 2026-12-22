@@ -262,7 +262,7 @@ test('auto-connect: every known device, one after the other; one that fails does
 });
 
 test('the lap race keeps the interface that was chosen for it, or takes what times its track as a stage', () => {
-  assert.equal(D.lapSource({ timingHw: 'mega' }, 't1'), 'mega');
+  assert.equal(D.lapSource({ timingHw: 'ds' }, 't1'), 'ds');
   assert.equal(D.lapSource({}, 't1'), 'trackmate', 'as before anything was chosen');
   const sources = { t1: { device: 'ds', roles: [] }, t2: { device: 'virtual', roles: [] } };
   assert.equal(D.lapSource({ stageSources: sources }, 't1'), 'ds');

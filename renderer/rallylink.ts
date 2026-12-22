@@ -756,6 +756,7 @@ const RallyLinkLib = (function (root: any) {
       guard = false,
       openedAt = 0,
       heardAt = 0,
+      listening = false,
       held: string[] = [],
       asked: number[] = [], // (when '?' went out and no HELLO came yet)
       ticksSinceHello = 0,
@@ -801,6 +802,10 @@ const RallyLinkLib = (function (root: any) {
       // on for an AVR board: opening the port resets it, and a byte that arrives while its bootloader listens keeps it there
       setGuard(on: boolean) {
         guard = on;
+      },
+      // on for a port that may be another device's: nothing is sent until a Rally board is heard (it ticks by itself, four times a second)
+      setListening(on: boolean) {
+        listening = on;
       },
       setConnected(on: boolean) {
         if (on === L.connected) return;
@@ -851,6 +856,7 @@ const RallyLinkLib = (function (root: any) {
 
     // ---- sending ----
     const quiet = () => {
+      if (listening) return true;
       if (!guard) return false;
       const t = clockNow();
       return heardAt ? t - heardAt > QUIET_MS && t - heardAt < GUARD_MS : t - openedAt < OPEN_MS;
@@ -1099,6 +1105,7 @@ const RallyLinkLib = (function (root: any) {
       for (const text of read(bytes)) {
         log(text, false);
         const m = parseLine(text);
+        if (m && (m.type === 'tick' || m.type === 'hello')) listening = false;
         if (m) one(m, text, arrival);
       }
       if (held.length) flushHeld();

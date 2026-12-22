@@ -77,15 +77,10 @@ declare namespace SF {
   }
   /** what the chips of the Home welcome band are worked out from (homestats.ts timing and chips; landing.ts) */
   interface HomeChipsContext {
-    /** the timing hardware that was chosen: 'none', 'trackmate', 'mega', 'ds', 'plugin' or 'parallel' */
+    /** the timing hardware that was chosen: 'none', 'trackmate' or 'ds' */
     hardware?: string;
     /** (false or null: no plugin, or one that has not said its name) */
     pluginName?: string | false | null;
-    virtual?: boolean;
-    board?: string; // the board of the SlotForge sketch: 'nano' or 'uno' (Hardware.boxBoard)
-    /** (2026-12) the SlotForge Mega is connected */
-    mega?: boolean;
-    mgBoard?: string; // (1.1.0) the board of the guide's sketch: 'mega', 'nano' or 'uno' (Hardware.megaBoard)
     ds?: unknown;
     plugin?: unknown;
     trackmate?: unknown;
@@ -370,16 +365,8 @@ declare namespace SF {
     connect?(hw: string, port: unknown, info: UsbInfo): Promise<unknown>;
     changed?(offers: HwDetectOffer[]): void;
   }
-  /** what the cards on Home are told (app.ts mountHwDetect: context) */
-  interface HwDetectHomeContext {
-    chosen?: string;
-    chosenOn?: boolean;
-    names?: Record<string, string>;
-    lastUsed?(hw: string | null | undefined): string;
-  }
   /** what the app gives hwdetect.ts mountHome: what the buttons of a card do (app.ts mountHwDetect) */
   interface HwDetectHome {
-    context?(): HwDetectHomeContext;
     use(hw: string, offer: HwDetectOffer, o: { ds?: string }): Promise<{ ok?: boolean; error?: string } | undefined>;
     ignore(offer: HwDetectOffer): Promise<unknown>;
     unignore?(offer: HwDetectOffer): Promise<unknown>;

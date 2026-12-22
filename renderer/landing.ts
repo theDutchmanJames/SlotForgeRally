@@ -84,17 +84,10 @@ async function timingReady(lanes: number) {
       );
     return ok;
   }
-  const on =
-    hw === 'trackmate'
-      ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
-      : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
+  const on = hw === 'trackmate' && typeof Trackmate !== 'undefined' && !!Trackmate.link.connected;
   if (on || unused) return true; // (with unused hardware connected the person was just asked, and chose to start anyway)
-  const name =
-    hw === 'trackmate'
-      ? 'The Trackmate Interface'
-      : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
   return Dialog.confirm(
-    `${name} is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,
+    `The Trackmate Interface is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }
   );
 }

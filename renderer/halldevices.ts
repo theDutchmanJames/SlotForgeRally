@@ -1,5 +1,5 @@
-// The timing devices this app has, registered once when the window starts: the Trackmate and the DS boxes (their connections are kept by hardwareui.ts and
-// dsui.ts), the virtual hall and the keyboard. The Rally board registers itself in the same way (Devices.register). Until an event is open the stages are
+// The timing devices this app has, registered once when the window starts: the Rally boards (rallyboard.ts), the Trackmate and the DS boxes (their connections are kept by hardwareui.ts and
+// dsui.ts), the virtual hall and the keyboard. Until an event is open the stages are
 // the ones of the Database.
 const HallDevices = (() => {
   const settings = (): SF.Settings => (typeof state !== 'undefined' && state.settings) || {};
@@ -17,6 +17,11 @@ const HallDevices = (() => {
   const keyboard = KeyboardDevice.create({ settings }),
     virtual = VirtualHall.create({ wanted: () => Object.values(settings().stageSources || {}).some(s => s.device === VirtualHall.ID) });
 
+  // (first: at the start they only listen, so the port of a board is never taken for a box on the same USB chip)
+  const boards = RallyBoard.create({ settings, save, stages: () => StageSources.stages() });
+  boards.kind.renderPage = (box, id) => RallyBoardPage.show(box, id);
+  boards.onMessage((id, m) => RallyBoardPage.onMessage(id, m));
+  Devices.register(boards.kind);
   Devices.register(
     LapBoxes.trackmate({
       link: Trackmate.link,
@@ -71,5 +76,5 @@ const HallDevices = (() => {
   StageSources.setProvider({
     list: async () => (typeof api !== 'undefined' && api.list ? StageSources.fromRecords((await api.list('tracks')) || []) : [])
   });
-  return { keyboard, virtual, portOf };
+  return { boards, keyboard, virtual, portOf };
 })();

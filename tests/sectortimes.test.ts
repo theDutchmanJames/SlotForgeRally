@@ -1,5 +1,5 @@
 'use strict';
-// (2026-12) Sector times from the sector sensors of a SlotForge Nano, Uno or Mega (renderer/sectors.ts), the sector cards (allinone.ts)
+// (2026-12) Sector times from sector sensors (renderer/sectors.ts), the sector cards (allinone.ts)
 // and Timing Colours (frame.ts): hits become sector times at the finish line, hits of another lap are never counted, the bests and colours
 // follow the laps that count, and a widget's own colours reach its style.
 const test = require('node:test'),
@@ -189,63 +189,4 @@ test('Timing Colours: theme colours add nothing; My colours put the four colours
   assert.match(F.timingColours({}, { widgetAppearance: { tcSource: 'custom', tcPbColor: '#00ff00' } }), /--tc-pb:#00ff00/);
   // setting them keeps a widget's original frame (as Lap Highlights do)
   assert.equal(F.timingColours({ appearance: { tcSource: 'theme' } }, {}), '');
-});
-
-test('the whole way: the virtual SlotForge Mega with sector sensors, its link, the race glue and the engine give sector times', () => {
-  const M = require('../renderer/megalink.js'),
-    Sim = require('../renderer/megasim.js'),
-    Race = require('../renderer/megarace.js');
-  let now = 0;
-  const layout = M.layout(2, { sectors: true }),
-    sim = Sim.createSim({ now: () => now, cars: [], layout }),
-    L = M.createLink({ now: () => now });
-  sim.onData((b: Uint8Array) => L.feed(b));
-  L.setSender((b: Uint8Array) => sim.write(b));
-  L.setConnected(true);
-  sim.running = true;
-  sim.start();
-  const R = E.createRace({ type: 'practice', entries: [{ lane: 0, driverId: 'd', carId: 'c', driverName: 'A', carName: 'Car' }] });
-  R.start(0);
-  // as race.ts: crossCar keeps the lap's start and gives the lap its sectors; onSector hands each hit to the sector times
-  Race.bind({
-    link: L,
-    cars: () => R.cars,
-    crossCar: (i: number, at: number) => {
-      const c = R.cars[i],
-        before = c.laps.length,
-        start = c.last;
-      R.cross(i, at);
-      S.lap(c, before, start);
-    },
-    actions: { red() {}, yellow() {}, call() {} },
-    phase: () => 'running',
-    lights: () => 0,
-    flag: () => '',
-    setup: { startPower: 'off' },
-    onSector: (i: number, s: number, at: number) => S.hit(R.cars[i], s, at),
-    keepalive: false
-  });
-  const pin = (role: string) => Object.keys(layout).find(p => layout[p].role === role && layout[p].arg === 1)!;
-  const beam = (role: string, t: number) => {
-    now = t;
-    sim.tick();
-    sim.press(pin(role), 0);
-    sim.press(pin(role), 1);
-  };
-  for (const [role, t] of [
-    ['finish', 1000],
-    ['sector1', 2400],
-    ['sector2', 3900],
-    ['finish', 5200]
-  ] as const)
-    beam(role, t);
-  const c = R.cars[0];
-  assert.ok(c.laps.length >= 1, 'the finish line counted a lap');
-  const s = c.sectors[c.laps.length - 1];
-  assert.ok(s && s.every((x: number | null) => typeof x === 'number' && x > 0), 'all three sectors: ' + JSON.stringify(s));
-  assert.equal(
-    s.reduce((n: number, x: number) => n + x, 0),
-    c.laps[c.laps.length - 1],
-    'the three sectors add up to the lap'
-  );
 });

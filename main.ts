@@ -1536,8 +1536,10 @@ function startUpdateCheck() {
           return {
             inUse: s.timingHw || 'trackmate (default)',
             dsModel: s.dsType || '',
-            slotforgeVirtual: !!s.mgVirtual,
-            slotforgeBoard: s.mgBoard || 'mega'
+            stages: s.stageSources || {},
+            boards: Object.values(s.devices || {})
+              .filter((d: any) => d && d.uid)
+              .map((d: any) => ({ board: d.board, sketch: d.fw, ppm: d.ppm })) // any: a saved device
           };
         }),
         network: await net,
