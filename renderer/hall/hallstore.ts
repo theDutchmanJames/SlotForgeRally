@@ -1,6 +1,6 @@
 // The storage of Hall Control (SlotForge Rally): the one file that talks to the app's rally storage. Hall Control saves an accepted run, the event and
 // every line of the audit trail through a HallStore, and keeps a checkpoint of the whole hall in it. Three of them: `app` on the calls of the preload
-// script (CALLS: the only place their names are written), `local` in the database of this window while those calls are not there, `memory` for the tests.
+// script (CALLS: the only place their names are written), `local` in the database of this window when that storage is not there (the JSON database), `memory` for the tests.
 const HallStoreLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const S: typeof RallyStageLib = typeof module !== 'undefined' ? require!('../rally/stage.js') : root.RallyStage;
@@ -8,11 +8,16 @@ const HallStoreLib = (function (root: any) {
   const CALLS = {
     saveEvent: 'rallyEventSave',
     saveRun: 'rallyRunSave',
+    saveCorrection: 'rallyCorrectionAdd',
     saveCheckpoint: 'rallyCheckpointSave',
     loadCheckpoint: 'rallyCheckpointLoad',
     clearCheckpoint: 'rallyCheckpointClear',
     rescue: 'rallyRescue',
-    records: 'rallyRecords'
+    records: 'rallyRecords',
+    events: 'rallyEvents',
+    event: 'rallyEvent',
+    runs: 'rallyStandingsInput',
+    status: 'rallyStatus'
   } as const;
 
   type Api = Record<string, ((...args: any[]) => Promise<any>) | undefined>; // any: the calls of the preload script, by name
@@ -27,6 +32,19 @@ const HallStoreLib = (function (root: any) {
       kind: 'app',
       saveEvent: save => write('saveEvent', save),
       saveRun: save => write('saveRun', save),
+      saveCorrection: save => write('saveCorrection', save),
+      async events() {
+        const rows: SF.RallyEventRow[] = await api[CALLS.events]!({ context: 'event' });
+        return rows
+          .filter(r => r.state !== 'final')
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .map(r => ({ eventId: r.eventId, name: r.name, date: r.date, state: r.state, runsDone: r.summary?.runsDone || 0 }));
+      },
+      async loadEvent(eventId) {
+        const e: SF.RallyEventRead | null = await api[CALLS.event]!(eventId),
+          x: SF.RallyStandingsInput | null = e && (await api[CALLS.runs]!(eventId, { raw: true }));
+        return e && x ? opened(e.event, e.rulebook, x.runs, e.audit, e.seq) : null;
+      },
       saveCheckpoint: snapshot => write('saveCheckpoint', snapshot),
       loadCheckpoint: async () => (await api[CALLS.loadCheckpoint]!()) || null,
       clearCheckpoint: eventId => write('clearCheckpoint', eventId),
@@ -38,6 +56,8 @@ const HallStoreLib = (function (root: any) {
       records: async event => recordsOf(event, await api[CALLS.records]!({}))
     };
   }
+  // a hall that was not running: every desk is free
+  const opened = (event: SF.RallyEvent, rulebook: unknown, runs: SF.RallyRunRecord[], audit: SF.RallyAuditEntry[], seq: number): SF.RallyHallSnapshot => ({ v: 1, context: 'event', event, rulebook, runs, audit, seq, nowUs: 0, wallAt0: 0, desks: [], firstCall: {}, toldLate: [], freeGroup: {}, realRun: [] }); // prettier-ignore
   // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start)
   function recordsOf(event: SF.RallyEvent, rows: readonly any[]): SF.HallRecords {
     // any: SF.RallyRecordRow of the storage
@@ -51,9 +71,11 @@ const HallStoreLib = (function (root: any) {
     return out;
   }
 
+  const seqOf = (audit: readonly SF.RallyAuditEntry[]) => Math.max(0, ...audit.map(a => Number(a.id.slice(1)) || 0));
+
   // in memory; `fail` makes a save fail (tests), `records` are the ones it gives
   function memory(more: { records?: SF.HallRecords; fail?: (what: 'event' | 'run' | 'checkpoint') => boolean | 'refused' } = {}) {
-    const kept = { events: {} as Record<string, SF.HallEventSave>, runs: {} as Record<string, SF.RallyRunRecord>, audit: {} as Record<string, SF.RallyAuditEntry> }, // prettier-ignore
+    const kept = { events: {} as Record<string, SF.HallEventSave>, runs: {} as Record<string, SF.RallyRunRecord>, audit: {} as Record<string, SF.RallyAuditEntry>, corrected: [] as string[] }, // prettier-ignore
       rescued: Parameters<SF.HallStore['rescue']>[0][] = [];
     let check: string | null = null;
     const may = (what: 'event' | 'run' | 'checkpoint') => {
@@ -75,6 +97,21 @@ const HallStoreLib = (function (root: any) {
         if (!kept.events[save.eventId]) throw Object.assign(new Error('This event is not saved yet.'), { retry: false });
         kept.runs[save.run.runId] = structuredClone(save.run);
         lines(save.audit);
+      },
+      async saveCorrection(save) {
+        may('run');
+        const run = kept.runs[save.runId];
+        if (!run || save.correction.id !== `${save.runId}#${run.corrections.length + 1}`) throw Object.assign(new Error('Its corrections do not follow each other.'), { retry: false }); // prettier-ignore
+        run.corrections.push(structuredClone(save.correction));
+        const undone = run.corrections.find(c => c.id === save.correction.undoes);
+        if (undone) undone.undoneBy = save.correction.id;
+        kept.corrected.push(save.runId);
+        lines(save.audit);
+      },
+      events: async () => Object.values(kept.events).filter(x => x.event?.state !== 'final').map(x => ({ eventId: x.event.id, name: x.event.name, date: x.event.date, state: x.event.state, runsDone: Object.keys(kept.runs).length })), // prettier-ignore
+      async loadEvent(id) {
+        const x = kept.events[id];
+        return x ? structuredClone(opened(x.event, x.rulebook, Object.values(kept.runs), Object.values(kept.audit), seqOf(Object.values(kept.audit)))) : null; // prettier-ignore
       },
       async saveCheckpoint(snapshot) {
         may('checkpoint');
@@ -144,6 +181,22 @@ const HallStoreLib = (function (root: any) {
         await b.put(`run:${save.eventId}|${save.run.runId}`, save.run);
         await lines(save.eventId, save.audit);
       },
+      async saveCorrection(save) {
+        const key = `run:${save.eventId}|${save.runId}`,
+          run: SF.RallyRunRecord = await b.get(key),
+          undone = run.corrections.find(c => c.id === save.correction.undoes);
+        if (!run.corrections.some(c => c.id === save.correction.id)) run.corrections.push(save.correction);
+        if (undone) undone.undoneBy = save.correction.id;
+        await b.put(key, run);
+        await lines(save.eventId, save.audit);
+      },
+      events: async () => (await b.all('event:')).map(x => x.event as SF.RallyEvent).filter(e => e.state !== 'final').map(e => ({ eventId: e.id, name: e.name, date: e.date, state: e.state, runsDone: 0 })), // prettier-ignore
+      async loadEvent(id) {
+        const x = await b.get('event:' + id),
+          audit = await b.all(`audit:${id}|`);
+        audit.sort((p, q) => Number(p.id.slice(1)) - Number(q.id.slice(1)));
+        return x ? opened(x.event, x.rulebook, await b.all(`run:${id}|`), audit, seqOf(audit)) : null;
+      },
       saveCheckpoint: snapshot => b.put('checkpoint', { eventId: snapshot.event.id, wall: Date.now(), snapshot }),
       loadCheckpoint: async () => (await b.get('checkpoint')) || null,
       clearCheckpoint: () => b.remove('checkpoint'),
@@ -154,13 +207,19 @@ const HallStoreLib = (function (root: any) {
       records: async () => ({})
     };
   }
-  // the store of this app: the rally storage when it is there
-  function pick(api: Api | null | undefined, idb?: IDBFactory | null): SF.HallStore {
-    if (canApp(api)) return app(api!);
-    return idb ? local(box(idb)) : memory();
+  // The store of this app: the rally storage. `why`: what to do when it is not there (the old JSON database); the results are in this window's own
+  // database then.
+  async function choose(api: Api | null | undefined, idb?: IDBFactory | null): Promise<{ store: SF.HallStore; why: string }> {
+    let why = '';
+    if (canApp(api)) {
+      const s: { available: boolean; message: string } = await api![CALLS.status]!();
+      if (s.available) return { store: app(api!), why };
+      why = s.message;
+    }
+    return { store: idb ? local(box(idb)) : memory(), why };
   }
 
-  const api = { CALLS, app, canApp, recordsOf, memory, box, local, pick };
+  const api = { CALLS, app, canApp, recordsOf, memory, box, local, choose };
   root.HallStore = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

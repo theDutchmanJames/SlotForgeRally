@@ -36,13 +36,34 @@ declare namespace SF {
     run: RallyRunRecord;
     audit: RallyAuditEntry[];
   }
+  /** a correction on a run that is saved already and only has this one more */
+  interface HallCorrectionSave {
+    saveKey: string;
+    eventId: string;
+    runId: string;
+    correction: RallyCorrection;
+    audit: RallyAuditEntry[];
+  }
+  /** an event of the storage that can be opened */
+  interface HallEventRow {
+    eventId: string;
+    name: string;
+    date: string;
+    state: RallyEventState;
+    runsDone: number;
+  }
   /** A save that did not work throws; with `retry: false` on the error, trying it again makes no sense. */
   interface HallStore {
     kind: 'app' | 'local' | 'memory';
     /** the event comes before its runs */
     saveEvent(save: HallEventSave): Promise<void>;
-    /** an accepted run, and again after every correction */
+    /** an accepted run, and again when an attempt of it changed */
     saveRun(save: HallRunSave): Promise<void>;
+    saveCorrection(save: HallCorrectionSave): Promise<void>;
+    /** the events that are not final, the newest first */
+    events(): Promise<HallEventRow[]>;
+    /** a stored event as a hall can be opened from it; null: it is not there */
+    loadEvent(eventId: string): Promise<RallyHallSnapshot | null>;
     saveCheckpoint(snapshot: RallyHallSnapshot): Promise<void>;
     /** the newest one */
     loadCheckpoint(): Promise<HallCheckpoint | null>;

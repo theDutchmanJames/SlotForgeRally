@@ -47,6 +47,9 @@ const HallRunLib = (function (root: any) {
     };
   }
 
+  // what tells a run apart from how it was saved: its attempts, and how many corrections it has
+  const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
+
   // the words of a notice for the desk it is about (null: nothing to say)
   function words(n: SF.RallyNotice, no: (id: string | undefined) => string): [string, SF.HallMessage['tone']] | null {
     switch (n.kind) {
@@ -107,7 +110,8 @@ const HallRunLib = (function (root: any) {
     const called = new Map<number, number>(),
       says = new Map<number, SF.HallMessage>(),
       listeners = new Set<(n: SF.RallyNotice[]) => void>(),
-      savedRuns = new Set(hall.runs().filter(r => r.accepted || r.corrections.length).map(r => r.runId)), // prettier-ignore
+      // the runs the storage has, each with how it was saved last
+      savedRuns = new Map(hall.runs().filter(r => r.accepted || r.corrections.length).map(r => [r.runId, shapeOf(r)])), // prettier-ignore
       hinted = new Map<number, string>();
     const ctx = (who = by): SF.RallyCtx => ({ nowUs: time.nowUs(), wall: time.wall(), by: who });
     const entry = (id: string | null | undefined) => (id ? hall.event().entries.find(e => e.entryId === id) || null : null);
@@ -115,7 +119,10 @@ const HallRunLib = (function (root: any) {
     // ---- saving ----
     // One save after the other, the event before its runs. A save that fails stays at the head and is tried again; the results are put in a file at the
     // first failure. One that is refused for good (retry: false) is left out, or nothing after it would be saved.
-    type Job = { what: 'event'; save: SF.HallEventSave } | { what: 'run'; save: SF.HallRunSave };
+    type Job =
+      | { what: 'event'; save: SF.HallEventSave }
+      | { what: 'run'; save: SF.HallRunSave }
+      | { what: 'correction'; save: SF.HallCorrectionSave };
     const jobs: Job[] = [],
       refused: Job[] = [];
     let working: Promise<void> | null = null,
@@ -126,7 +133,11 @@ const HallRunLib = (function (root: any) {
     async function rescue() {
       const lost = [...refused, ...jobs],
         runs = new Map<string, SF.RallyRunRecord>();
-      for (const j of lost) if (j.what === 'run') runs.set(j.save.run.runId, j.save.run);
+      for (const j of lost) {
+        const id = j.what === 'run' ? j.save.run.runId : j.what === 'correction' ? j.save.runId : '',
+          run = hall.runs().find(r => r.runId === id);
+        if (run) runs.set(id, run);
+      }
       try {
         await store.rescue({
           event: hall.event(),
@@ -142,12 +153,21 @@ const HallRunLib = (function (root: any) {
       while (jobs.length) {
         const j = jobs[0];
         try {
-          await (j.what === 'event' ? store.saveEvent(j.save) : store.saveRun(j.save));
+          await (j.what === 'event' ? store.saveEvent(j.save) : j.what === 'run' ? store.saveRun(j.save) : store.saveCorrection(j.save));
           jobs.shift();
           if (failing) touch();
           failing = false;
         } catch (e) {
-          const first = !failing;
+          const first = !failing,
+            whole = j.what === 'correction' && hall.runs().find(r => r.runId === j.save.runId);
+          // (a correction the storage cannot place, because it has another state of this run: the whole run is sent instead)
+          if (whole && (e as { retry?: boolean })?.retry === false) {
+            jobs[0] = {
+              what: 'run',
+              save: { saveKey: newKey(), eventId: j.save.eventId, run: structuredClone(whole), audit: j.save.audit }
+            };
+            continue;
+          }
           lastError = (e as Error)?.message || String(e);
           touch();
           if ((e as { retry?: boolean })?.retry === false) {
@@ -178,14 +198,21 @@ const HallRunLib = (function (root: any) {
           .map(id => all.get(id))
           .filter((r): r is SF.RallyRunRecord => !!r && (r.accepted || r.corrections.length > 0 || savedRuns.has(r.runId))),
         lines = structuredClone(hall.audit().slice(savedAudit)),
-        // (a line goes with the save of its run; the others go with the event)
-        mine = (id: string) => lines.filter(l => l.runId === id),
+        // (a line goes with the save of its run, and so does an older one it undid; the others go with the event)
+        mine = (id: string) => { const own = lines.filter(l => l.runId === id); return [...structuredClone(hall.audit().filter(a => a.undoneBy && own.some(l => l.id === a.undoneBy) && !own.some(l => l.id === a.id))), ...own]; }, // prettier-ignore
         rest = lines.filter(l => !runs.some(r => r.runId === l.runId));
       if (!runs.length && !lines.length && hall.event() === lastEvent) return;
       if (hall.event() !== lastEvent || rest.length) saveEvent(rest);
       for (const r of runs) {
-        savedRuns.add(r.runId);
-        jobs.push({ what: 'run', save: { saveKey: newKey(), eventId: hall.event().id, run: structuredClone(r), audit: mine(r.runId) } });
+        const was = savedRuns.get(r.runId),
+          now = shapeOf(r),
+          base = { saveKey: newKey(), eventId: hall.event().id, audit: mine(r.runId) };
+        // (one correction more and nothing else: only that one is saved)
+        if (was && was.attempts === now.attempts && now.corrections === was.corrections + 1)
+          jobs.push({ what: 'correction', save: { ...base, runId: r.runId, correction: structuredClone(r.corrections[r.corrections.length - 1]) } }); // prettier-ignore
+        else if (!was || was.attempts !== now.attempts || was.corrections !== now.corrections || base.audit.length)
+          jobs.push({ what: 'run', save: { ...base, run: structuredClone(r) } });
+        savedRuns.set(r.runId, now);
       }
       savedAudit = hall.audit().length;
       lastEvent = hall.event();
@@ -330,7 +357,10 @@ const HallRunLib = (function (root: any) {
 
     // changed: runs that are not in the storage yet as they are now (after a resume); 'all': every run of the hall (an event that was made elsewhere)
     function start(changed: readonly string[] | 'all' = []) {
-      if (changed === 'all') savedAudit = 0;
+      if (changed === 'all') {
+        savedAudit = 0;
+        savedRuns.clear();
+      } else for (const id of changed) savedRuns.delete(id);
       saveEvent([]);
       persist(changed === 'all' ? hall.runs().map(r => r.runId) : changed);
       work();

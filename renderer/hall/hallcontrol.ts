@@ -30,6 +30,8 @@ const HallControlLib = (function (root: any) {
     frameId = 0,
     bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
     menu: HTMLElement | null = null,
+    noStorage = '', // what to do when the rally storage is not there
+    stored: SF.HallEventRow[] = [],
     screens: () => string[] = () => [];
   const keep = (key: string, value?: string): string | null => {
     try {
@@ -39,8 +41,8 @@ const HallControlLib = (function (root: any) {
       return null;
     }
   };
-  const theStore = () =>
-    (store ??= HallStore.pick(typeof api !== 'undefined' ? (api as any) : null, typeof indexedDB !== 'undefined' ? indexedDB : null)); // prettier-ignore -- any: the preload calls, looked up by name
+  // (boot() looks for the rally storage of the app; before that, and in a check, there is only memory)
+  const theStore = () => (store ??= HallStore.memory());
   const active = () => !!session;
   const shown = () => !!page && page.isConnected;
 
@@ -64,8 +66,8 @@ const HallControlLib = (function (root: any) {
     if (session) throw new Error('A rally is already open in Hall Control.');
     if (o.store) store = o.store;
     const wall = Date.now(),
-      clock = o.clock || HallRun.clock({ wall, us: o.snapshot ? Math.max(o.snapshot.nowUs, (wall - o.snapshot.wallAt0) * 1000) : wall * 1000 }),
-      hall = o.snapshot ? RallyHall.restore(o.snapshot, clock.nowUs()) : RallyHall.create({ event: o.event!, rulebook: o.rulebook, runs: o.runs, nowUs: clock.nowUs(), wall: clock.wall() }); // prettier-ignore
+      clock = o.clock || HallRun.clock({ wall, us: o.snapshot?.wallAt0 ? Math.max(o.snapshot.nowUs, (wall - o.snapshot.wallAt0) * 1000) : 1e6 }),
+      hall = o.snapshot ? RallyHall.restore(o.snapshot.wallAt0 ? o.snapshot : { ...o.snapshot, wallAt0: clock.wall() - clock.nowUs() / 1000 }, clock.nowUs()) : RallyHall.create({ event: o.event!, rulebook: o.rulebook, runs: o.runs, nowUs: clock.nowUs(), wall: clock.wall() }); // prettier-ignore
     return begin(hall, clock, o, changed, savedAudit);
   }
   function begin(hall: Session['hall'], clock: SF.HallClock, o: OpenOptions, changed: readonly string[], savedAudit?: number): Session {
@@ -82,6 +84,12 @@ const HallControlLib = (function (root: any) {
     scene = null;
     loop();
     return session;
+  }
+  // an event of the storage, as far as it has been run
+  async function openStored(eventId: string): Promise<void> {
+    const snapshot = await theStore().loadEvent(eventId);
+    if (!snapshot) throw new Error('This rally is not in the storage any more.');
+    await open({ snapshot });
   }
   // the hall that was open when the app stopped
   async function resume(): Promise<void> {
@@ -111,6 +119,12 @@ const HallControlLib = (function (root: any) {
     monitor = keep(SIZE_KEY) || 'hide';
     voice = keep(VOICE_KEY) !== 'off';
     try {
+      const found = await HallStore.choose(
+        typeof api !== 'undefined' ? (api as any) : null,
+        typeof indexedDB !== 'undefined' ? indexedDB : null
+      ); // any: the preload calls, looked up by name
+      store = found.store;
+      noStorage = found.why;
       const c = await theStore().loadCheckpoint();
       if (c && c.snapshot?.event?.state !== 'final') pending = c;
     } catch (e) {
@@ -644,16 +658,25 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- Home, until the Start the rally card is there (WP7) ----
-  function homeCard(view: HTMLElement | null) {
+  async function homeCard(view: HTMLElement | null) {
     if (!view || typeof view.insertAdjacentHTML !== 'function' || view.querySelector?.('#rh-home')) return;
-    const c = pending,
-      e = session ? session.hall.event() : c?.snapshot.event,
-      n = c ? c.snapshot.runs.filter(r => r.status !== null).length : 0;
-    const text = session ? `<b>${esc(e!.name)}</b><small>Hall Control is running.</small>` : c ? `<b>${esc(e!.name)}</b><small>This rally was still open when the app stopped (${T.hm(c.wall)}, ${T.plural(n, 'run')} saved).</small>` : '<b>Demo rally</b><small>22 cars, 5 stages and 4 groups on the virtual hall: try Hall Control without hardware.</small>'; // prettier-ignore
-    view.insertAdjacentHTML('afterbegin', `<section class="rh rh-home" id="rh-home">${T.ico('flag', 22)}<div>${text}</div><span class="rh-r">${!session && c ? '<button type="button" class="btn" data-rh="drop">Close it</button>' : ''}<button type="button" class="btn ghost" data-rh="${session ? 'open' : c ? 'resume' : 'demo'}">${session ? 'Open Hall Control' : c ? 'Resume the rally' : 'Open the demo rally'}</button></span></section>`); // prettier-ignore
+    const c = session ? null : pending,
+      row = (icon: string, title: string, sub: string, buttons: string) => `<section class="rh rh-home">${T.ico(icon, 22)}<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><span class="rh-r">${buttons}</span></section>`, // prettier-ignore
+      button = (what: string, text: string, id = '') => `<button type="button" class="btn${what === 'drop' ? '' : ' ghost'}" data-rh="${what}"${id ? ` data-id="${esc(id)}"` : ''}>${text}</button>`; // prettier-ignore
+    stored = session || c ? [] : await theStore().events().catch(e => (console.error('Hall Control could not read the rallies:', e), [])); // prettier-ignore
+    // (another page was opened, or Home was drawn again, in the meantime)
+    if (state.tab !== 'home' || view.querySelector('#rh-home')) return;
+    const rows = session
+      ? row('flag', session.hall.event().name, 'Hall Control is running.', button('open', 'Open Hall Control'))
+      : c
+        ? row('flag', c.snapshot.event.name, `This rally was still open when the app stopped (${T.hm(c.wall)}, ${T.plural(c.snapshot.runs.filter(r => r.status !== null).length, 'run')} with a result).`, button('drop', 'Close it') + button('resume', 'Resume the rally')) // prettier-ignore
+        : stored.slice(0, 3).map(r => row('flag', r.name, [T.day(r.date, true), r.runsDone ? T.plural(r.runsDone, 'run') + ' done' : 'not started yet'].join(' · '), button('stored', 'Open Hall Control', r.eventId))).join('') + // prettier-ignore
+          row('flag', 'Demo rally', '22 cars, 5 stages and 4 groups on the virtual hall: try Hall Control without hardware.', button('demo', 'Open the demo rally')); // prettier-ignore
+    view.insertAdjacentHTML('afterbegin', `<div id="rh-home">${rows}${noStorage ? `<p class="muted">${esc(noStorage)}</p>` : ''}</div>`);
     const card = view.querySelector('#rh-home') as HTMLElement;
     card.onclick = async (ev: MouseEvent) => {
-      const what = (ev.target as HTMLElement).closest('[data-rh]')?.getAttribute('data-rh');
+      const b = (ev.target as HTMLElement).closest('[data-rh]'),
+        what = b?.getAttribute('data-rh');
       if (!what) return;
       ev.stopPropagation();
       if (what === 'drop') {
@@ -663,15 +686,21 @@ const HallControlLib = (function (root: any) {
         card.remove();
         return;
       }
-      if (what === 'resume') await resume();
-      if (what === 'demo') await open({ event: HallDemo.event(Date.now()) });
+      try {
+        if (what === 'resume') await resume();
+        if (what === 'demo') await open({ event: HallDemo.event(Date.now()) });
+        if (what === 'stored') await openStored(b!.getAttribute('data-id')!);
+      } catch (e) {
+        await Dialog.alert('This rally could not be opened: ' + (e as Error).message);
+        return;
+      }
       state.tab = 'hall';
       render();
     };
   }
 
   const pub = {
-    open, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
+    open, openStored, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
     session: () => session,
     store: theStore,
     scene: () => scene,

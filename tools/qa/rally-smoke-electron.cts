@@ -1,7 +1,8 @@
 'use strict';
 // "Saves a rally": the real app on a temporary profile opens the demo rally from Home, runs one car on each of the five stages with the virtual hall (one
 // of them with its backup key and a typed time), accepts, corrects a time with a reason, and is killed while a car is running. A second start offers the
-// rally on Home, goes on with it, and every run, the correction and the standings are there. When the app has the rally storage they are read from SQLite.
+// rally on Home, goes on with it, and every run, the correction and the standings are there, read from SQLite. A third start opens the sample night (22
+// cars, 74 runs, stopped at 20:42:56) from its stored hall, corrects a time and undoes it.
 // Run with: npm run test:rally-smoke:electron
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -13,8 +14,11 @@ if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process');
   fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
   const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'rally-smoke-'));
-  for (const phase of ['first', 'second']) {
-    const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 180000, env: { ...process.env, SF_SMOKE: phase, SF_SMOKE_DATA: data } }); // prettier-ignore
+  const sample = fs.mkdtempSync(path.join(repo, '.tmp-test', 'rally-smoke-')),
+    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(sample, 'slotforge-rally')], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
+  for (const phase of ['first', 'second', 'sample']) {
+    const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 180000, env: { ...process.env, SF_SMOKE: phase, SF_SMOKE_DATA: phase === 'sample' ? sample : data } }); // prettier-ignore
     // (the first start ends by being killed; it left what the second one has to find)
     if (phase === 'first' ? !fs.existsSync(path.join(data, 'killed')) : r.status !== 0) {
       console.error(`The ${phase} start failed (${r.status ?? 'too slow'}).`);
@@ -84,6 +88,21 @@ if (!process.versions.electron) {
           console.log(`FIRST START: 6 runs, one correction (${s.from}); the app is killed while car ${r.car} runs`);
           fs.writeFileSync(path.join(data, 'killed'), '');
           process.kill(process.pid, 'SIGKILL');
+        } else if (process.env.SF_SMOKE === 'sample') {
+          await home('resume');
+          const r = await run(`const s=HallControl.session(),sc=s.scene(4),find=()=>s.hall.runs().find(r=>r.runId==='e3@1');
+            const o=s.take(s.hall.correct('e3@1',{kind:'editTime',value:{us:41900000},reason:'stopwatch'},s.ctx()));await s.saved();
+            const u=s.take(s.hall.undo(s.hall.audit().at(-1).id,s.ctx(),'typing error'));await s.saved();
+            const id=s.hall.event().id,x=await api.rallyStandingsInput(id,{raw:true}),e=await api.rallyEvent(id),a=find();
+            return {errors:[o.error,u.error,s.saveError()].filter(Boolean),unsaved:s.unsaved(),done:sc.view.runsDone,leader:sc.standings.rows[0].no,records:s.scene(4).records,
+              same:JSON.stringify(x.runs.find(r=>r.runId==='e3@1').corrections)===JSON.stringify(a.corrections),audit:e.audit.slice(-2).map(l=>l.action+(l.undoneBy?' undone':'')),stage2:s.hall.desk(4).data.state};`); // prettier-ignore
+          assert.deepEqual(r.errors, []);
+          assert.deepEqual([r.unsaved, r.done, r.leader, r.same, r.stage2], [0, 74, 3, true, 'Void']);
+          assert.deepEqual(r.audit, ['editTime undone', 'undo']);
+          assert.equal(r.records[4]?.find((x: { classId: string | null }) => x.classId === null)?.us, 47050000, 'the record of stage 4');
+          assert.deepEqual(errors, []);
+          console.log('SAMPLE NIGHT: 74 runs, records, a correction and its undo are stored (sqlite)');
+          app.exit(0);
         } else {
           const want = JSON.parse(fs.readFileSync(note, 'utf8'));
           await home('resume');
