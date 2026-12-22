@@ -234,7 +234,6 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     'Trackmate Interface',
     'Arduino',
     'DS Electronics',
-    'oXigen Digital',
     'Race Setups',
     'Rotation Setups',
     'Fuel Systems',

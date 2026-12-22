@@ -9,10 +9,8 @@ const pages = [
   ['calculations', {}],
   ['network', { connectionsTab: 'race' }],
   ['hardware', { hwSub: 'trackmate' }],
-  ['hardware', { hwSub: 'arduino' }],
-  ['hardware', { hwSub: 'parallel' }],
+  ['hardware', { hwSub: 'mega' }],
   ['hardware', { hwSub: 'ds' }],
-  ['hardware', { hwSub: 'plugin' }],
   ['transfer', {}],
   ['plugins', {}]
 ];

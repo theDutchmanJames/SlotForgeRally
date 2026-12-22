@@ -1,5 +1,5 @@
 // The types of set m3 of docs/typescript-plan.md, phase 8 (the main process's storage: the JSON database, the SQLite store and its client, the
-// history, the backups, the parallel port and the smaller main-process files beside them):
+// history, the backups and the smaller main-process files beside them):
 // the shapes those files make and pass around that the shared types and the other sets' files (m1, m2) do not already name.
 declare namespace SF {
   // ---- db.ts: the JSON database ----
@@ -220,24 +220,6 @@ declare namespace SF {
   }
   /** how a stored record is kept (sqlite-store.ts encode): a field of JSON at a path, or an object of named parts */
   type SqliteRecordShape = ['field', string] | ['object', [string, SqliteRecordShape][]];
-  // ---- parallelport.ts: the parallel port's native helper ----
-  /** a reading of the port the helper sent (parallelport.ts packet: a 'sample', after its checks) */
-  interface ParallelSample {
-    type: string;
-    seq: number;
-    at: number;
-    status: number;
-    control: number;
-    gap: number;
-  }
-  /** someone waiting for an answer of the helper (parallelport.ts waiting) */
-  interface ParallelWaiter {
-    type: string;
-    id?: number;
-    resolve(value: unknown): void;
-    reject(reason: unknown): void;
-    timer: any; // any: a timer, or null until it is set; given to clearTimeout (whose Node type takes no null)
-  }
   // ---- storage-lifecycle.ts: the settings and the race save, through either storage ----
   /** what the JSON lifecycle backend uses of the Database (db.ts) */
   interface LifecycleDatabase {

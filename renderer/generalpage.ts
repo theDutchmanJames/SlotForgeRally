@@ -460,7 +460,7 @@ const SettingsRail = (() => {
     typeof Icons !== 'undefined' ? Icons.svg(Icons.has && !Icons.has(n) ? 'settings' : n, { size: 16, stroke: 1.8 }) : '';
   // (2.4.0) a section whose icon is a sign (the hardware pages: ⌁ ◉ ⇄ …) gets the line picture that means the same, like every other rail
   const GLYPH = {
-    '⌁': 'parallel',
+    '⌁': 'lines',
     '◉': 'gauge',
     '⇄': 'move',
     '≋': 'lines',
@@ -526,22 +526,6 @@ const SettingsRail = (() => {
   const sectionsOf = (canvas: Element) => {
     const sheet = sheetSections(canvas);
     if (sheet.length) return sheet;
-    // (2.4.0: the Parallel Port page has a side list of its own inside the page, .pp-nav buttons that open [data-section]: it joins the Double Rail too)
-    const pp = [...canvas.querySelectorAll('.pp-rail .pp-nav[data-go]')];
-    if (pp.length)
-      return pp.map(b => {
-        let c = b.previousElementSibling;
-        while (c && !c.classList.contains('pp-railcap') && c.classList.contains('pp-nav')) c = c.previousElementSibling;
-        return {
-          id: b.dataset.go,
-          title: txt(b.querySelector('b')),
-          sub: txt(b.querySelector('small')),
-          ready: !!b.querySelector('.pp-dot.pp-ok'),
-          cap: c && c.classList.contains('pp-railcap') ? txt(c) : '',
-          el: canvas.querySelector('.pp-section[data-section="' + CSS.escape(b.dataset.go || '') + '"]'),
-          icon: (b.querySelector('svg') || {}).outerHTML || ''
-        };
-      });
     return [];
   };
   const sheetSections = (canvas: Element) =>
@@ -641,7 +625,6 @@ const SettingsRail = (() => {
               n => !n.matches('.sr-tabsource,#hwuse,#hwnote,#hwhero,#hwdiag,.hd-box,.sr-sectabs')
             );
         parts.forEach(p => {
-          if (p.closest && p.closest('.pp-frame')) return; // (the Parallel Port page keeps its own controls)
           if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
           if (SettingsSheet.fresh(p)) SettingsSheet.convert(p);
           SettingsSheet.folds(p);

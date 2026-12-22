@@ -61,8 +61,7 @@ test('the build: app/ holds what the installer packs (package.json build.files),
     'preload.js',
     'update-check.cjs',
     'renderer/index.html',
-    'renderer/startup.html',
-    'native/parallel/SlotForgeParallel.exe'
+    'renderer/startup.html'
   ])
     assert.ok(files.has(f), f);
   if (fs.existsSync(path.join(root, 'node_modules', 'flag-icons')))
