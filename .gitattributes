@@ -13,3 +13,4 @@ docs/trackmate-logs/** -text
 
 # Tooling and tests remain in source; local review material does not.
 /docs/ui-reference export-ignore
+docs/RALLY-TODO.md merge=union
