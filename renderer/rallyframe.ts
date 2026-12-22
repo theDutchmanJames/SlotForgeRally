@@ -587,6 +587,7 @@ const RallyFrameLib = (function (root: any) {
           date: event.date,
           state: event.state,
           stamp: St.stampOf(event, hall.results(), cfg, view.wall),
+          ...(typeof state !== 'undefined' && state.settings?.rallyStamp === 'off' ? { hideStamp: true } : {}), // (a setting of the main window, where the frame is made)
           after: compared.after,
           of: compared.of,
           runs: view.runsDone,

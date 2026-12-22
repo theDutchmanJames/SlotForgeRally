@@ -843,7 +843,8 @@ const WidgetPanel = (() => {
     ];
 
     // Race states
-    const flashes = laned || some(x => x.type === 'leaderboard'),
+    const onStage = typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && some(x => RallyWidgets.isStageWidget(x as { type: string })); // (a rally: Stage Highlights)
+    const flashes = onStage || laned || some(x => x.type === 'leaderboard'),
       byLap = a.lapSource === 'event',
       TARGET: Pair[] = [
         ['background', 'Background'],
@@ -853,33 +854,42 @@ const WidgetPanel = (() => {
       states: Sub[] = [];
     if (flashes)
       states.push({
-        name: 'Flash at every lap',
+        name: onStage ? 'Stage highlights' : 'Flash at every lap',
         main:
-          c.ap('lapEnabled', 'Flash when a lap is driven') +
+          c.ap('lapEnabled', onStage ? 'Flash at a split, a finish and max time' : 'Flash when a lap is driven') +
           (a.lapEnabled
             ? c.ap('lapAppearance', 'What flashes', [
                 ['both', 'Widget and border'],
                 ['surface', 'Widget'],
                 ['glow', 'Border']
               ]) +
-              c.ap('lapSource', 'Colour', [
-                ['event', 'By the lap time'],
-                ['lane', 'Lane colour']
-              ]) +
+              (onStage
+                ? ''
+                : c.ap('lapSource', 'Colour', [
+                    ['event', 'By the lap time'],
+                    ['lane', 'Lane colour']
+                  ])) +
               '<div class="lap-settings-preview"><b>8.402</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls"><button type="button" class="btn" data-lap-preview="lap">Lap</button><button type="button" class="btn" data-lap-preview="pb">Personal best</button><button type="button" class="btn" data-lap-preview="record">Record</button></div>'
             : ''),
         more: a.lapEnabled
           ? c.ap('lapIntensity', 'Brightness') +
             c.ap('lapDuration', 'Length') +
-            (byLap ? c.ap('lapColor', 'Ordinary lap') : c.ap('lapKeepRecords', 'Best laps and records in their own colour')) +
-            (byLap || a.lapKeepRecords ? c.ap('lapPbColor', 'Personal best') + c.ap('lapRecordColor', 'Track record') : '')
+            (byLap
+              ? c.ap('lapColor', onStage ? 'Split or finish' : 'Ordinary lap')
+              : c.ap('lapKeepRecords', 'Best laps and records in their own colour')) +
+            (byLap || a.lapKeepRecords
+              ? c.ap('lapPbColor', 'Personal best') + c.ap('lapRecordColor', onStage ? 'Stage best or record' : 'Track record')
+              : '') +
+            (onStage
+              ? c.ap('lapClassColor', 'Class best') + c.ap('lapLeaderColor', 'New leader of the rally') + c.ap('lapMaxColor', 'Max time')
+              : '')
           : '',
         state: say(x => A(x).lapEnabled, a.lapEnabled ? 'On' : 'Off'),
         keys: [
           'opt.pbColor',
           'opt.recordColor',
           ...ap('lapEnabled', 'lapAppearance', 'lapSource', 'lapKeepRecords', 'lapIntensity', 'lapDuration'),
-          ...ap('lapColor', 'lapPbColor', 'lapRecordColor')
+          ...ap('lapColor', 'lapPbColor', 'lapRecordColor', 'lapClassColor', 'lapLeaderColor', 'lapMaxColor')
         ],
         find: 'lap highlights enable lap highlights intensity duration colour source event colours'
       });

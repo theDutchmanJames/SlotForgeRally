@@ -266,6 +266,8 @@ declare namespace SF {
       date: string;
       state: RallyEventState;
       stamp: 'provisional' | 'final';
+      /** the stamp is switched off (Customization, Rally Results Screen) */
+      hideStamp?: boolean;
       after: number;
       of: number;
       runs: number;
@@ -494,5 +496,21 @@ declare namespace SF {
     row?: boolean;
     unit?: string;
     sample: unknown;
+  }
+  /** an Audio Set in a rally (renderer/rallycalls.ts) */
+  interface RallyCallSettings {
+    /** whether a call says its stage: auto = when more than one stage is at work */
+    prefix: 'auto' | 'always' | 'never';
+    /** calls wait while the lights of a stage count down */
+    quiet: boolean;
+    /** the audio output of a stage, by its number */
+    speakers: Record<string, string>;
+  }
+  /** the results screens (renderer/rallyover.ts) */
+  interface RallyOverSettings {
+    views: string[];
+    /** how long a hall screen shows each page */
+    sec: number;
+    look: string;
   }
 }

@@ -927,6 +927,32 @@ const Help = (() => {
         </ul>`
         },
         {
+          id: 'rallylayouts',
+          title: 'Rally layouts and stages',
+          note: 'Ready-made layouts, which stage a widget shows, and the sample rally',
+          body: `
+        <ul>
+          <li>Nine <b>ready-made layouts</b> are in the list the first time you open it. Change them as you like: they are never overwritten. One you deleted comes back with <b>Put back the ready-made layouts</b>.</li>
+          <li>The <b>Rally</b> folder is the first in the widget list. A widget about one stage asks <b>Which stage</b>: <b>a fixed stage</b>, <b>this screen's stage</b> (set per screen in Live Screens) or <b>follow the active stage</b>, which jumps to the stage where something just happened.</li>
+          <li><b>Duplicate for next stage</b> copies the selected widgets and moves a fixed stage on by one: one tile becomes a row of tiles. <b>Guidelines</b> divide the page for 1, 2, 4, 5, 6 or 8 stages.</li>
+          <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty, and the side panel says why.</li>
+          <li><b>Try it</b> plays a sample rally at ten moments: a car to the line, the countdown, running, a split, the finish, max time, a DNF, between cars, a group change and the rally finished. Nothing is saved.</li>
+          <li>The other folders hold single values of the car on a stage: names, the car, lap times, splits, places, gaps and deltas. <b>Any Value of the Rally</b> shows every value of the list, also in a leaderboard row.</li>
+          <li><b>Stage highlights</b> (under Stage states) flash a widget at a split, a finish, a class best, a stage best, a new leader and max time, each in its own colour.</li>
+        </ul>`
+        },
+        {
+          id: 'rallyfinished',
+          title: 'Rally results screens',
+          note: 'The winner, the classes and the rally story after the rally',
+          body: `
+        <ul>
+          <li>When the results are final, the Hall Control window shows the winner and one page at a time: the result, the classes, the stage wins, the rally story and the awards. <b>Back to Hall Control</b> or Esc puts it away.</li>
+          <li>Choose the look and the pages under <b>Customization, Rally Results Screen</b>. The same place switches the <b>Provisional or Final</b> stamp off for every screen.</li>
+          <li>The <b>Results Wall</b> widget shows these pages in turns on a hall screen. It can also show the matrix and where the groups go next.</li>
+        </ul>`
+        },
+        {
           id: 'arranging',
           title: 'Arranging several widgets',
           note: 'Align, spread out, one size, mirror and resize in the Layout Editor',
@@ -970,11 +996,13 @@ const Help = (() => {
         {
           id: 'audiobooth',
           title: 'Commentary Booth',
-          note: 'The voice, presets, driver names and a sample race',
+          note: 'The voice, presets, several stages, driver names and a sample rally',
           body: `<ul>
           <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
-          <li><b>How much it says</b>: Essential, Club and Broadcast as cards, with how many calls each has on and which one your set is closest to. Choosing one shows the calls that change before you apply it; your own sentences and recordings stay.</li>
-          <li><b>Play a sample race</b> plays your set from the start to the winner in about a minute, and shows what was said.</li>
+          <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows the calls that change before you apply it; your own sentences and recordings stay.</li>
+          <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences; the computer voice always plays on the speaker Windows uses.</li>
+          <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
+          <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
           <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
           <li>The editor keeps its place when you change something.</li>
           <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>

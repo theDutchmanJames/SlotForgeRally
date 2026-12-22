@@ -40,6 +40,7 @@ function fitEach(ed: SF.LayoutEditing, list: HTMLElement[]) {
     const cell = ed.draft.kind === 'row' ? { rowCell: true } : {}, // (a cell of a row design: plain text, as in the race)
       preview =
         typeof WidgetPreview !== 'undefined' ? WidgetPreview.content({ ...w, ...cell, previewContext: editorPreviewContext(ed) }) : null;
+    if (w.type === 'lanecolor' && preview && typeof RallyEditor !== 'undefined') el.style.background = preview.bg || ''; // (the stage's or the class's colour)
     WidgetView.fit({ el, val, w, layout: ed.draft }, preview || {}, { cell: ed.draft.kind === 'row' });
   }
 }
@@ -515,12 +516,25 @@ const CUSTOM_TABS = [
   ['images', 'Picture sets', 'paint'],
   ['pluginpages', 'Plugin Pages & Tools', 'cog', 'Add-ons']
 ];
+// (a rally: one page for the screens after it; the Results Wall is a widget. Once, when the page is first drawn: rallyover.ts loads after this file)
+function rallyTabs() {
+  const i = CUSTOM_TABS.findIndex(t => t[0] === 'results');
+  if (typeof RallyOver === 'undefined' || i < 0) return;
+  CUSTOM_TABS.splice(i, 1);
+  const set = (id: string, label: string, group: string) => {
+    const t = CUSTOM_TABS.find(x => x[0] === id)!;
+    t[1] = label;
+    t[3] = group;
+  };
+  set('layouts', 'Layout Editor', 'Screens');
+  set('resultscreen', 'Rally Results Screen', 'After the rally');
+}
 // (2.4.0) the note under the title of a Customization page, as on the Race Setup pages (Page Note): what it is, a few more words, and where you use it
 const CUSTOM_NOTES = {
   layouts: [
-    'A layout is a timing page you design once and use in any race setup.',
-    'Place the widgets you want on it: the leaderboard, lap times, lights, charts, pictures and more.',
-    'Choose a layout in a race setup.'
+    'A layout is what a screen shows: widgets placed on a page.',
+    'Start from a ready-made rally layout, or duplicate one and make it your own. A one-stage layout follows the stage of the screen it is on.',
+    'Pick a layout per screen in Live Screens.'
   ],
   rows: [
     'A row design is one line of the leaderboard: place the driver widgets in it once and every driver gets that row.',
@@ -538,9 +552,9 @@ const CUSTOM_NOTES = {
     'Saved widgets appear under My widgets in the Layout Editor (and the Leaderboard Editor, for per-lane widgets).'
   ],
   resultscreen: [
-    'The screen the race page shows when a race ends: the winner, the classification, the photo finish and the race story.',
-    'Choose its look: the standard follows the theme of the layout the race used; or pick one look for every race. The second screen shows the same.',
-    'Used for every finished race and the break between two heats.'
+    'The screens after a rally: the winner, the classes, the stage wins, the rally story and the awards.',
+    'Choose the look and the pages. The Hall Control window shows them when the results are final.',
+    'On a hall screen the Results Wall widget shows the same pages in turns.'
   ],
   results: [
     'The Results Wall shows by itself when a race or heat ends: the Victory Spotlight in gold, silver and bronze, then the other drivers.',
@@ -548,7 +562,7 @@ const CUSTOM_NOTES = {
     'Used for every finished race and heat.'
   ],
   audio: [
-    'An audio set holds everything the race says: the voice and, for each call (start, new leader, fastest lap, flags…), one or more sentences.',
+    'An audio set holds everything the hall says: the voice and, for each call (car to the line, new leader, fastest lap, flags…), one or more sentences.',
     'A race setup with "No audio" stays silent. Sound is played on the computer that runs the race.',
     'Choose one in a race setup.'
   ],
@@ -578,6 +592,7 @@ async function renderCustom() {
     return renderEditor();
   }
   // (2.4.0) the sections are a side list, grouped by when you use them (the design in docs/ui-reference/redesign-2026-11), and the page has the name of its section
+  rallyTabs();
   const sub = CUSTOM_TABS.some(t => t[0] === state.customSub) ? state.customSub : 'layouts';
   view.innerHTML = `<div class="setupshell custshell"><nav class="custrail" aria-label="Customization sections"><div class="ssrailtitle">Customization</div><div class="sub" id="customtabs" role="tablist"></div></nav><div class="custpage"><h2 id="customtitle">${esc(CUSTOM_TABS.find(t => t[0] === sub)![1])}</h2><div class="sn" id="setupnote"></div><div id="setupbox"></div></div></div>`;
   customNote(document.getElementById('setupnote'), sub);
@@ -725,6 +740,13 @@ function resultsSample() {
   });
 }
 async function renderResultsScreen(box: HTMLElement) {
+  if (typeof RallyOver !== 'undefined')
+    return RallyOver.settingsPage(
+      box,
+      state.settings as Record<string, unknown>,
+      async patch => (state.settings = await api.setSettings(patch)),
+      RallySample.frame('final').frame
+    );
   const cur = typeof state.settings.resultsLook === 'string' ? state.settings.resultsLook : 'follow',
     shown = RaceOver.lookOf(cur, ''),
     colours = ['#e5484d', '#3b82f6', '#f5b700', '#3ecf8e', '#a855f7', '#f97316'];
@@ -1436,7 +1458,7 @@ async function renderLayoutList(box: any) {
       .slice(0, 120)
       .map(
         (w: SF.Widget) =>
-          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"></rect>`
+          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"${rally ? rally.sketch(w) : ''}></rect>`
       )
       .join('')}</svg>`;
   };
@@ -2164,7 +2186,7 @@ function sideHtml() {
       panelFolder('title', 'Text', s.text) +
       panelFolder('frame', 'Look', s.look) +
       panelFolder('effects', 'Effects', s.effects) +
-      panelFolder('status', 'Race states', s.states) +
+      panelFolder('status', rally ? 'Stage states' : 'Race states', s.states) +
       panelFolder('advanced', 'Saved styles', s.styles)
     );
   };
@@ -3144,7 +3166,7 @@ function edPalette({
     };
 
   // lane colours: a text and background colour per lane, inherited by that lane's widgets unless they have their own
-  if (!row)
+  if (!row && $('e-lanecolors'))
     $('e-lanecolors').onclick = () => {
       const row = (i: number) => {
         const c = (d.laneColors || [])[i] || {};
@@ -4474,7 +4496,7 @@ function renderEditor() {
       'Look',
       row
         ? `<button class="pb-tool" type="button" id="e-rowcolors">${pbIcon('paint')}<span>Colours</span></button>${toggle('e-header', S!.header, 'alignleft', 'Header row', 'A header row above the drivers')}`
-        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button><button class="pb-tool" type="button" id="e-lanecolors">${pbIcon('lines')}<span>Lane colours</span></button>`
+        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button>${typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d) ? '' : `<button class="pb-tool" type="button" id="e-lanecolors">${pbIcon('lines')}<span>Lane colours</span></button>`}`
     ) +
     `<details class="pb-pop" id="e-pagesettings"${ed.pbOpen ? ' open' : ''}><summary class="pb-tool">${pbIcon('sliders')}<span>${row ? 'Row settings' : 'Page settings'}</span></summary><div class="pb-popbody"><span class="pb-eye">${row ? 'Row settings' : 'Page settings'}</span>${pageSettings}</div></details>`;
   view.innerHTML = `${pitBoard({

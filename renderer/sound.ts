@@ -116,6 +116,7 @@ const SoundLib = (function (root: any) {
       }
     });
     if (d.calls.penaltyconsequence.on) d.calls.penalty.on = false;
+    if (root.RallyCalls?.registered()) root.RallyCalls.applyPreset(d.calls, name); // (a rally: its own presets)
     return d;
   }
   const diagnostics: { call: string; why: string }[] = [];
@@ -669,6 +670,7 @@ const SoundLib = (function (root: any) {
     const age = num(set.queueAge, 12, 0, 120),
       important =
         URGENT.includes(callId) ||
+        !!root.RallyCalls?.IMPORTANT.has(callId) ||
         [
           'resultsfinal',
           'disqualified',

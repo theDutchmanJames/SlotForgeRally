@@ -59,6 +59,15 @@ const RallyEditorLib = (function (root: any) {
   const sorted = (list: Any[]) =>
     [...list].sort((a, b) => (a.ready ? L.IDS.indexOf(a.ready) : 99) - (b.ready ? L.IDS.indexOf(b.ready) : 99));
 
+  /** the colour of a widget's box in the sketch of a card: its stage's */
+  const COLOURS = Sample.frame('now').frame.stages.map(s => String(s.colour));
+  const sketch = (w: Any) => {
+    if (!onStage(w)) return '';
+    const b = B.of(w),
+      c = COLOURS[(b.from === 'fixed' ? b.stage - 1 : 0) % COLOURS.length];
+    return ` style="fill:${c};fill-opacity:.45;stroke:${c}"`;
+  };
+
   // ---- the widget list ----
   const SUB = ['Stage', 'Standings', 'Event', 'Groups', 'Results', 'Director', 'Practice'];
   function palette(row: boolean, folder: (name: string, buttons: string) => string): string {
@@ -206,7 +215,10 @@ const RallyEditorLib = (function (root: any) {
       T = root.Timing,
       changed: HTMLElement[] = [];
     if (!S) return 0;
-    const context = root.WidgetPreview.state({ type: 'textrace', previewContext: { ...(root.editorPreviewContext?.(ed) || {}), rallyState: S } });
+    const context = root.WidgetPreview.state({
+      type: 'textrace',
+      previewContext: { ...(root.editorPreviewContext?.(ed) || {}), rallyState: S }
+    });
     root.document.querySelectorAll('#canvas .lw[data-i]').forEach((el: Any) => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val');
@@ -260,7 +272,7 @@ const RallyEditorLib = (function (root: any) {
     }, 100);
   }
 
-  const api = { isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, palette, stagePanel, click, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
+  const api = { isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, sketch, palette, stagePanel, click, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
   root.RallyEditor = api;
   if (node) module!.exports = api;
   return api;

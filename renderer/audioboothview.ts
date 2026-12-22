@@ -21,12 +21,20 @@ function audioBoothWire(
 }
 // the speakers of this computer (their names are shown once the app may use a microphone or has played sound; else "Speaker 1, 2…")
 async function audioBoothSpeakers(box: HTMLElement, d: SF.AudioSet) {
-  const sel = box.querySelector('[data-ab-sink]');
+  const sel = box.querySelector('[data-ab-sink]'),
+    rallyBox = box.querySelector('[data-ab-rally]');
+  if (rallyBox && typeof RallyCalls !== 'undefined') rallyBox.innerHTML = RallyCalls.settingsHtml(d, []);
   if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
   try {
     const outs = (await navigator.mediaDevices.enumerateDevices()).filter(
       x => x.kind === 'audiooutput' && x.deviceId && x.deviceId !== 'default'
     );
+    const rally = box.querySelector('[data-ab-rally]');
+    if (rally && typeof RallyCalls !== 'undefined')
+      rally.innerHTML = RallyCalls.settingsHtml(
+        d,
+        outs.map((x, i) => ({ id: x.deviceId, label: x.label || 'Speaker ' + (i + 1) }))
+      );
     sel.innerHTML =
       '<option value="">The speaker Windows uses</option>' +
       outs
@@ -109,6 +117,10 @@ function audioBoothChange(ev: Event): any {
   const b = audBooth,
     t = ev.target as HTMLInputElement;
   if (!b) return;
+  if (typeof RallyCalls !== 'undefined' && RallyCalls.change(b.d, t)) {
+    b.step();
+    return;
+  }
   if (t.dataset && t.dataset.abSink !== undefined) {
     b.d.sink = t.value;
     Sound.sink(t.value);
@@ -186,7 +198,7 @@ function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {
     timer = 0;
   const draw = () => {
     el.hidden = false;
-    el.innerHTML = `<div class="ab-h"><h3>Sample race${stopped ? '' : ' · playing'}</h3><span>${esc(drivers.map(x => x.name).join(', ') || 'Alex, Sam, Kim and Jo')} · your voice and sounds</span></div><div class="ab-prog"><i style="width:${Math.round((100 * i) / steps.length)}%"></i></div>${AudioBooth.sampleHtml(
+    el.innerHTML = `<div class="ab-h"><h3>${typeof RallyCalls !== 'undefined' ? 'Sample rally' : 'Sample race'}${stopped ? '' : ' · playing'}</h3><span>${esc(drivers.map(x => x.name).join(', ') || 'Alex, Sam, Kim and Jo')} · your voice and sounds</span></div><div class="ab-prog"><i style="width:${Math.round((100 * i) / steps.length)}%"></i></div>${AudioBooth.sampleHtml(
       steps,
       0,
       said,

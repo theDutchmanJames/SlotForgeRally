@@ -1,0 +1,498 @@
+/* Rally finished and the pages between groups (rallyover.ts), after results.html section 7. --ro: a 1412th of the width of the box. */
+.rov {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  --rb: var(--bg);
+  --rp: var(--panel);
+  --ri: var(--ink);
+  --rm: var(--muted);
+  --rl: var(--line);
+  --rw: #a44bf5;
+  --rwt: #c79bff;
+  --rgt: #3ecf8e;
+  --rg: #d6a400;
+  color: var(--ri);
+  background: var(--rb);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+html[data-theme='light'] .rov {
+  --rwt: #7a2fd0;
+  --rgt: #12794c;
+}
+.rov-in {
+  --ro: min(calc(100cqw / 1412), calc(100cqh / 794));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-size: calc(16 * var(--ro));
+}
+.rov h2,
+.rov h3,
+.rov h4,
+.rov b,
+.rov strong,
+.rov .rov-tabs button {
+  margin: 0;
+  font-family: 'SF Barlow Condensed', 'Bahnschrift', sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.rov-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+  flex: none;
+  height: 11.6em;
+  padding: 0 1.9em;
+  position: relative;
+  border-bottom: 1px solid var(--rl);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--cc) 48%, var(--rb)), var(--rb) 78%);
+}
+.rov-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.5em;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ri) 55%, transparent) 0 0.4em, transparent 0.4em 0.8em);
+}
+.rov-hero > div:first-child {
+  min-width: 0;
+}
+.rov-k {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ri) 78%, transparent);
+}
+.rov .rov-hero h2 {
+  font-size: 5.6em;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.rov-hero h2 em {
+  color: var(--rm);
+}
+.rov-chips {
+  display: flex;
+  gap: 0.7em;
+}
+.rov-chip {
+  display: grid;
+  padding: 0.6em 1.4em 0.5em 1.1em;
+  border-left: 0.3em solid var(--rm);
+  border-radius: 0.6em;
+  background: color-mix(in srgb, var(--rb) 82%, transparent);
+}
+.rov-chip small {
+  font-size: 0.9em;
+  color: var(--rm);
+}
+.rov .rov-chip b {
+  font-size: 2.5em;
+  line-height: 1.1;
+  font-style: normal;
+}
+.rov-chip.win {
+  border-color: var(--rw);
+}
+.rov .rov-chip.win b,
+.rov .win b {
+  color: var(--rwt);
+}
+.rov-chip.ok {
+  border-color: #2fb67c;
+}
+.rov .rov-chip.ok b {
+  color: var(--rgt);
+}
+.rov-chip.prov {
+  border-color: #f2b705;
+}
+.rov-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.9em 1.4em;
+}
+.rov .rov-page > h3 {
+  flex: none;
+  margin-bottom: 0.35em;
+  font-size: 1.7em;
+}
+.rov-page > h3 small {
+  margin-left: 0.6em;
+  font:
+    400 0.66em 'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-transform: none;
+  color: var(--rm);
+}
+.rov-none {
+  color: var(--rm);
+  font-size: 1.3em;
+}
+.rov-list {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 0.4em;
+}
+.rov-row {
+  display: grid;
+  grid-template-columns: 4.4em 0.65em minmax(0, 1fr) repeat(3, minmax(9em, auto));
+  align-items: center;
+  gap: 1em;
+  max-height: 5.4em;
+  border-radius: 0.5em;
+  background: var(--rp);
+  overflow: hidden;
+  padding-right: 1.2em;
+}
+.rov-row > i {
+  height: 72%;
+  border-radius: 0.2em;
+}
+.rov .rov-p {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 2.5em;
+  background: color-mix(in srgb, var(--ri) 10%, transparent);
+}
+.rov-row > .rov-p {
+  width: 1.76em;
+}
+.rov .p1 > .rov-p {
+  background: var(--rg);
+  color: #0b0e12;
+}
+.rov .p2 > .rov-p {
+  background: #c3cad4;
+  color: #0b0e12;
+}
+.rov .p3 > .rov-p {
+  background: #c17a3c;
+  color: #0b0e12;
+}
+.rov-n {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rov-n > b {
+  font-size: 2.5em;
+  line-height: 1.1;
+}
+.rov-n > small {
+  margin-left: 0.7em;
+  font-size: 0.95em;
+  color: var(--rm);
+}
+.rov-v {
+  display: grid;
+  justify-items: end;
+}
+.rov-v.wide {
+  grid-column: 4 / -1;
+}
+.rov .rov-v b {
+  font-size: 2em;
+  line-height: 1.05;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.rov-v small {
+  font-size: 0.8em;
+  color: var(--rm);
+}
+.rov-classes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.1em;
+}
+.rov-classes section {
+  display: grid;
+  grid-template-rows: auto repeat(3, minmax(0, 1fr));
+  border-top: 0.5em solid var(--cc);
+  border-radius: 0.8em;
+  background: var(--rp);
+  overflow: hidden;
+}
+.rov .rov-classes h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.25em 0.5em 0.1em;
+  font-size: 2.4em;
+}
+.rov-classes h4 small {
+  font:
+    400 0.4em 'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-transform: none;
+  color: var(--rm);
+}
+.rov-cr {
+  display: grid;
+  grid-template-columns: 3.9em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8em;
+  padding-right: 1.1em;
+  border-top: 1px solid var(--rl);
+}
+.rov-cr .rov-n > b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rov-cr .rov-n > small {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rov .rov-cr > strong {
+  font-size: 2.1em;
+  font-style: normal;
+}
+.rov .rov-cr:not(.p1) > strong {
+  color: var(--rm);
+}
+.rov-story {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.4em;
+}
+.rov-story figure {
+  margin: 0;
+  min-height: 0;
+  padding: 0.6em;
+  border-radius: 0.8em;
+  background: var(--rp);
+}
+.rov-story svg {
+  width: 100%;
+  height: 100%;
+}
+.rov-story text {
+  font:
+    500 18px 'SF Roboto Mono',
+    Consolas,
+    monospace;
+  fill: var(--rm);
+}
+.rov-story text.rov-end {
+  font:
+    italic 700 23px 'SF Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  fill: var(--ri);
+}
+.rov-grid {
+  stroke: var(--rl);
+}
+.rov-story dl {
+  display: grid;
+  gap: 0.5em;
+  margin: 0;
+}
+.rov-story dl > div {
+  padding: 0.6em 1em;
+  border-radius: 0.6em;
+  background: var(--rp);
+}
+.rov-story dt {
+  color: var(--rm);
+}
+.rov-story dd {
+  margin: 0;
+}
+.rov .rov-story dd b {
+  display: block;
+  font-size: 2.2em;
+  line-height: 1.1;
+}
+.rov-mx {
+  flex: 1;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1.05em;
+}
+.rov-mx th {
+  text-align: right;
+  font-weight: 600;
+  color: var(--rm);
+  border-bottom: 0.2em solid var(--lc, var(--rl));
+  padding: 0.2em 0.5em;
+}
+.rov-mx td {
+  padding: 0.1em 0.5em;
+  border-bottom: 1px solid var(--rl);
+  text-align: right;
+  font-family: 'SF Roboto Mono', Consolas, monospace;
+  white-space: nowrap;
+}
+.rov .rov-mx td b {
+  font-family: inherit;
+  font-style: normal;
+}
+.rov-mx td:nth-child(2) {
+  text-align: left;
+  font-family: inherit;
+}
+.rov-mx td.win {
+  color: var(--rwt);
+}
+.rov-mx td.mt {
+  color: #ff8a3d;
+}
+.rov-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.7em 1.3em;
+  border-top: 1px solid var(--rl);
+  background: color-mix(in srgb, var(--rb) 70%, #000);
+}
+html[data-theme='light'] .rov-bar {
+  background: color-mix(in srgb, var(--rp) 92%, #000);
+}
+.rov-saved {
+  margin-left: 0.6em;
+  font-size: 0.9em;
+  color: var(--rgt);
+}
+.rov-tabs {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--rl);
+  border-radius: 0.6em;
+  overflow: hidden;
+}
+html .rov .rov-tabs button {
+  margin: 0;
+  padding: 0.35em 0.9em;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ri) 12%, var(--rb));
+  box-shadow: none;
+  color: var(--rm);
+  font-size: max(13px, 1.15em);
+  cursor: pointer;
+}
+html .rov .rov-tabs button[aria-pressed='true'] {
+  background: var(--ri);
+  color: var(--rb);
+}
+/* the looks of the widget themes */
+.rov-grandprix {
+  --rb: #14161c;
+  --rp: #1c1f27;
+  --ri: #fff;
+  --rm: #a8a8b3;
+  --rl: rgb(255 255 255 / 8%);
+}
+.rov-endurance {
+  --rb: #0c0f0d;
+  --rp: #161b18;
+  --ri: #f4f1e4;
+  --rm: #a9a893;
+  --rl: rgb(244 241 228 / 14%);
+}
+.rov-heritage {
+  --rb: #efe6d2;
+  --rp: #fbf6ea;
+  --ri: #22302a;
+  --rm: #6b6a57;
+  --rl: rgb(34 48 42 / 22%);
+}
+.rov-nightrace {
+  --rb: #0a0b1a;
+  --rp: #15183a;
+  --ri: #eef2ff;
+  --rm: #9aa3d6;
+  --rl: rgb(120 140 255 / 24%);
+}
+.rov-stageboard {
+  --rb: #fffdf5;
+  --rp: #f3efe0;
+  --ri: #15181c;
+  --rm: #5d6068;
+  --rl: rgb(21 24 28 / 20%);
+}
+html .rov.rov-grandprix,
+html .rov.rov-endurance,
+html .rov.rov-nightrace {
+  --rwt: #c79bff;
+  --rgt: #3ecf8e;
+  color-scheme: dark;
+}
+html .rov.rov-heritage,
+html .rov.rov-stageboard {
+  --rwt: #7a2fd0;
+  --rgt: #12794c;
+  color-scheme: light;
+}
+.rov-over {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.rov-set {
+  display: grid;
+  gap: 16px;
+}
+.rov-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  align-items: flex-start;
+}
+.rov-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rov-form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.rov-prev {
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rov-over .rov-hero h2 {
+    animation: rov-in 0.45s ease-out;
+  }
+  @keyframes rov-in {
+    from {
+      opacity: 0;
+      transform: translateX(-2%);
+    }
+  }
+}
+html.rov-on {
+  overflow: hidden;
+}

@@ -264,6 +264,7 @@ const RallyAdaptLib = (function (root: any) {
       case 'racechart': {
         const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
           d = (S.chartDesigns || []).find((x: SF.ChartDesign) => x.id === w.opt?.chartDesign);
+        if (d?.style === 'track') return { html: '<div class="race-chart-empty">This chart needs the laps of a lap race. Choose another style in the Chart Editor.</div>' }; // prettier-ignore
         return C.content(w, chartState(S, d?.metric));
       }
       case 'leaderboard': {
@@ -411,11 +412,18 @@ const RallyAdaptLib = (function (root: any) {
       D.FIELDS.splice(0, D.FIELDS.length, ...mine, ...D.FIELDS.filter((o: string[]) => !mine.some(m => m[0] === o[0])).map((o: string[]) => [o[0], o[1] + ' (lap race)', o[2]])); // prettier-ignore
     }
     const names: Record<string, string> = { out: 'Max time, DNF or out of the rally', pit: 'On stage now', pen: 'Has a time penalty', leader: 'Leader of the rally' }; // prettier-ignore
+    // (the folders of the values, the rally's first)
+    const G = root.WidgetCompose?.GROUPS;
+    if (G) {
+      const old = { ...G };
+      for (const k of Object.keys(G)) delete G[k];
+      Object.assign(G, V.GROUPS, old);
+    }
     root.Rows?.STATES.forEach((s: string[]) => (s[1] = names[s[0]] || s[1]));
     const C = root.ChartWidgets;
     if (C) {
       const metric: Record<string, string> = { lap: 'Stage time', best: 'Best stage time so far', average: 'Average stage time', median: 'Median stage time' }, // prettier-ignore
-        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position after Each Stage', heat: 'Stage Heatmap' }; // prettier-ignore
+        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position after Each Stage', heat: 'Stage Heatmap', track: 'Live Track (lap race)' }; // prettier-ignore
       C.METRICS.forEach((m: string[]) => (m[1] = metric[m[0]] || m[1]));
       C.METRICS.push(['gap', 'Gap to the stage best'], ['total', 'Gap to the leader after each stage']);
       C.STYLES.forEach((s: string[]) => (s[1] = style[s[0]] || s[1]));

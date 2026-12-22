@@ -2743,6 +2743,9 @@ html .rl-choice > button {
   width: fit-content;
   margin: 0 10px 9px;
 }
+html .rl-choice .lt-seg button {
+  padding: 5px 7.5px;
+}
 .ed-pal .rl-sub {
   margin: 8px 0 2px 14px;
 }
@@ -2751,4 +2754,22 @@ html .rl-choice > button {
 }
 .row > .lt-seg small {
   color: var(--muted);
+}
+/* the Commentary Booth: several stages (rallycalls.ts) */
+.rl-calls {
+  display: grid;
+  gap: 12px;
+}
+.rl-spks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.rl-calls label:not(.inline) {
+  display: grid;
+  gap: 4px;
+  max-width: 420px;
+}
+.lw.rally-widget > .lw-val > .rw.rw-wall {
+  padding: 0;
 }
