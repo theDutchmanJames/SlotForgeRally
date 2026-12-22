@@ -360,6 +360,11 @@
     "tests/runreview.test.ts",
     "tests/stagedesk.test.ts",
     "tools/qa/hall-control-electron.cts",
-    "tools/qa/rally-smoke-electron.cts"
+    "tools/qa/rally-smoke-electron.cts",
+    "renderer/rallyframe.ts",
+    "renderer/stagebinding.ts",
+    "renderer/rallysample.ts",
+    "renderer/rallywidgets.ts",
+    "renderer/layouts/rally.ts"
   ]
 }

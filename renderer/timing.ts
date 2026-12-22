@@ -1071,8 +1071,9 @@ const TimingLib = (function (root: any) {
   }
   const designValueFrames = new WeakMap();
   function content(w: SF.TimingWidget, S: SF.TimingFrame) {
-    let out = widgetContent(w, S);
     const d = Wd.def(w.type);
+    if (d?.layout === 'rally') return root.RallyWidgets.content(w, S); // (rallywidgets.ts: drawn from the rally frame, S.rally)
+    let out = widgetContent(w, S);
     const card = cardContent(w, S, out);
     // (a card shows its state in its own cells: the widget keeps its own colour)
     if (card !== null) out = { html: card, ...(out.button ? { button: true, disabled: out.disabled } : {}) };

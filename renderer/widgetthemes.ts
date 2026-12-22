@@ -11,6 +11,7 @@ const WidgetThemesLib = (function (root: any) {
     ['endurance', 'Endurance'],
     ['nightrace', 'Night Race'],
     ['heritage', 'Heritage'],
+    ['stageboard', 'Stage Board'],
     ['grandprix', 'Grand Prix TV']
   ];
   const KEYS = new Set(THEMES.map(t => t[0]).filter(Boolean));
@@ -108,6 +109,16 @@ const WidgetThemesLib = (function (root: any) {
         row: { panel: '#f7f0de', ink: '#1d2a44', muted: '#6d6250', line: '#d8ccb0' },
         lap: { ink: '#6d6250' },
         gap: { ink: '#c8322b' }
+      }
+    },
+    // Stage Board: the time card and the board at the start of a stage (white card, black type, the rally red); the Rally widgets: rallywidgets.css
+    stageboard: {
+      page: '#d9d6cc',
+      parts: {
+        base: { panel: '#fdfcf7', ink: '#15181d', muted: '#5d636d', line: '#15181d', accent: '#e5484d' },
+        info: { panel: '#e5484d', ink: '#ffffff', muted: '#ffffff', line: '#15181d' },
+        label: { panel: '#d9d6cc', ink: '#15181d', muted: '#5d636d', line: '#d9d6cc' },
+        gap: { ink: '#c9252b' }
       }
     },
     // (2026-12) Grand Prix TV: dark glass panels as on a Grand Prix broadcast, white header plates, the red only as an edge

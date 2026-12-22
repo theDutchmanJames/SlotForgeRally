@@ -1,0 +1,685 @@
+// The rally frame (SlotForge Rally): everything the screens show of a rally at one moment, as plain data (types/renderer/rally-frame.d.ts). It is read
+// from the hall engine and what stands beside it (records, championship, hardware) and drawn by the rally widgets on the main window, the live windows
+// and the LAN pages.
+//
+// create(source).frame(nowUs) gives the frame. What did not change stays the same object and keeps its rev, so asking often costs little; diff() makes a
+// small patch of two frames and apply() puts it on a copy elsewhere. While a car drives nothing changes: a screen works the running time out from
+// startUs with clockUs(), leftUs() and lights(). The green light is never sent ahead of time: the frame says when the countdown began, not when it ends.
+const RallyFrameLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
+  const R: typeof RallyRunLib = node ? require!('./rally/run.js') : root.RallyRun;
+  const Ev: typeof RallyEventLib = node ? require!('./rally/event.js') : root.RallyEvent;
+  const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
+  const St: typeof RallyStandingsLib = node ? require!('./rally/standings.js') : root.RallyStandings;
+  const Ch: typeof RallyChampLib = node ? require!('./rally/championship.js') : root.RallyChamp;
+  type Frame = SF.RallyFrame;
+  type Stage = SF.RallyFrameStage;
+  const COLOURS = ['#2f9fc5', '#76a747', '#e08a2e', '#9b7be0', '#d65a8a', '#3fb0a8', '#c9a227', '#5b8def'];
+  const FEED_MAX = 40;
+  const HEX = /^#[0-9a-f]{3,8}$/i;
+  const colourOf = (c: unknown, i: number) => (typeof c === 'string' && HEX.test(c) ? c : COLOURS[i % COLOURS.length]);
+
+  // ---- the same value again keeps its object ----
+  function same(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+    const x = a as Record<string, unknown>,
+      y = b as Record<string, unknown>,
+      keys = Object.keys(x);
+    return keys.length === Object.keys(y).length && keys.every(k => k in y && same(x[k], y[k]));
+  }
+  const keep = <T>(old: T | undefined, now: T): T => (old !== undefined && same(old, now) ? old : now);
+
+  // ---- the timing points of a stage ----
+  interface Point {
+    key: string;
+    label: string;
+    kind: 'split' | 'lap' | 'finish';
+    lap: number;
+    k: number;
+  }
+  function pointsOf(cfg: SF.RallyStageCfg): Point[] {
+    const rc = S.runCfg(cfg),
+      out: Point[] = [];
+    if (rc.kind === 'p2p') {
+      if (rc.splitsUsed) for (let k = 1; k <= rc.splits; k++) out.push({ key: `L1S${k}`, label: `Split ${k}`, kind: 'split', lap: 1, k });
+      return [...out, { key: 'F', label: 'Finish', kind: 'finish', lap: 1, k: 0 }];
+    }
+    // (many laps with beams on the way as well: the laps are enough)
+    const beams = rc.kind === 'loop' && rc.splitsUsed && rc.laps * (rc.splits + 1) <= 12 ? rc.splits : 0;
+    for (let lap = 1; lap <= rc.laps; lap++) {
+      for (let k = 1; k <= beams; k++) out.push({ key: `L${lap}S${k}`, label: `L${lap} S${k}`, kind: 'split', lap, k });
+      const last = lap === rc.laps;
+      out.push({ key: last ? 'F' : `L${lap}`, label: `L${lap}`, kind: last ? 'finish' : 'lap', lap, k: 0 });
+    }
+    return out;
+  }
+  // the time of a result at a point (its own list of splits and lap lines)
+  function atPoint(r: SF.RallyResult, p: Point, rc: SF.RallyRunCfg): number | null {
+    if (p.kind === 'split') return r.splits?.[(p.lap - 1) * rc.splits + p.k - 1] ?? null;
+    return r.laps?.[rc.kind === 'crossover' ? p.lap * 2 - 1 : p.lap - 1]?.cumUs ?? null;
+  }
+
+  // ---- what changed on a stage, and when ----
+  const KIND: Record<SF.RallyDeskState, SF.RallyFrameChange> = {
+    Idle: 'idle',
+    CarCalled: 'call',
+    Practice: 'practice',
+    Ready: 'ready',
+    Countdown: 'countdown',
+    JumpStart: 'jump',
+    Running: 'start',
+    Finished: 'finish',
+    MaxTime: 'maxTime',
+    DNF: 'dnf',
+    Void: 'void',
+    Closed: 'closed'
+  };
+
+  function create(src: SF.RallyFrameSource) {
+    const hall = src.hall;
+    let last: Frame | null = null,
+      rev = 0;
+    // the part that only the event, the results, the records and the championship change
+    type Wide = Pick<Frame, 'timing' | 'classes' | 'cars' | 'rotation' | 'standings' | 'cells' | 'awards' | 'champ' | 'feed'> & {
+      key: unknown[];
+      stageRows: Map<number, SF.RallyStageRow[]>;
+      open: Map<number, number>;
+      place: Map<string, SF.RallyStandingRow>;
+      points: Map<number, Point[]>;
+    };
+    let wide: Wide | null = null;
+    const accepted = new Map<string, number | null>(), // when a run was accepted, by run and attempt
+      changes = new Map<number, { sig: string; n: number; kind: SF.RallyFrameChange; us: number }>();
+
+    // ---- the hall as a whole ----
+    function wideOf(): Wide {
+      const event = hall.event(),
+        cfg = hall.cfg(),
+        rs = hall.results(),
+        audit = hall.audit(),
+        champ = src.championship?.() ?? null,
+        pics = src.pictures?.() ?? null;
+      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics];
+      if (wide && key.every((k, i) => k === wide!.key[i])) return wide;
+      const stageRows = new Map(event.stages.map(s => [s.stage, St.stageResults(event, rs, cfg, s.stage)])),
+        open = new Map<number, number>();
+      for (const o of Ev.openRuns(event, rs)) open.set(o.stage, (open.get(o.stage) || 0) + 1);
+      const table = St.standings(event, rs, cfg),
+        place = new Map(table.rows.map(r => [r.entryId, r]));
+      const row = (r: SF.RallyStandingRow): SF.RallyFrameRow => ({
+        entryId: r.entryId,
+        label: r.label,
+        pos: r.pos,
+        block: r.block,
+        status: r.status,
+        totalUs: r.totalUs,
+        soFarUs: r.soFarUs,
+        gapUs: r.gapUs,
+        frontUs: r.gapFrontUs,
+        progress: r.progress,
+        done: r.done,
+        classPos: r.classPos,
+        tie: r.tie ? r.tie.decidedBy : null
+      });
+      const lists = (ids: string[], f: (id: string) => SF.RallyFilter) =>
+        Object.fromEntries(ids.map(id => [id, St.standings(event, rs, cfg, { filter: f(id) }).rows.map(row)]));
+      const cars: Record<string, SF.RallyFrameCar> = {};
+      for (const e of event.entries)
+        cars[e.entryId] = {
+          no: e.no,
+          name: e.driverName || e.driverId,
+          car: e.carName || '',
+          classId: e.classId,
+          group: e.groupId,
+          junior: e.tags.includes('junior'),
+          rtr: e.rtr,
+          second: event.entries.some(x => x.driverId === e.driverId && x.no < e.no),
+          ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {})
+        };
+      const cells = Object.fromEntries(
+        event.entries.map(e => [
+          e.entryId,
+          event.stages.map((s): SF.RallyFrameCell => {
+            const r = stageRows.get(s.stage)!.find(x => x.entryId === e.entryId);
+            return {
+              us: r?.us ?? null,
+              status: r?.status ?? null,
+              pos: r?.pos ?? null,
+              win: r?.pos === 1 && r.status === 'ok',
+              classWin: r?.classPos === 1 && r.status === 'ok',
+              M: !!r?.marks.M,
+              R: !!r?.marks.R,
+              penaltyUs: (r?.result.penalties || []).reduce((n, p) => n + (p.removed || p.counted === false ? 0 : p.us), 0)
+            };
+          })
+        ])
+      );
+      wide = {
+        key,
+        stageRows,
+        open,
+        place,
+        points: new Map(event.stages.map(s => [s.stage, pointsOf(hall.cfgOf(s.stage))])),
+        timing: { dp: cfg.timing.dp, display: cfg.timing.display, longTimes: cfg.timing.longTimes },
+        classes: event.classes.map((c, i) => ({
+          id: c.id,
+          name: c.name,
+          colour: colourOf(c.colour, i + 5),
+          cars: event.entries.filter(e => e.classId === c.id && e.checkIn !== 'notYet').length
+        })),
+        cars,
+        cells,
+        standings: {
+          overall: table.rows.map(row),
+          blocks: table.blocks,
+          classes: lists(event.classes.map(c => c.id), classId => ({ classId })), // prettier-ignore
+          groups: lists(event.groups.map(g => g.id), groupId => ({ groupId })) // prettier-ignore
+        },
+        rotation: rotationOf(event, cfg),
+        awards: awardsOf(event, rs, cfg),
+        champ: champOf(event, rs, cfg, champ),
+        feed: feedOf(rs, audit, stageRows)
+      };
+      return wide;
+    }
+
+    function rotationOf(event: SF.RallyEvent, cfg: SF.RallyCfg): Frame['rotation'] {
+      const rot = event.rotation;
+      if (!rot || cfg.groups.mode === 'none' || cfg.groups.mode === 'free') return null;
+      const slot = event.slot,
+        over = event.state === 'final' || event.state === 'provisional';
+      return {
+        groups: event.groups.map(g => ({
+          id: g.id,
+          drivers: g.driverIds.map(d => event.entries.find(e => e.driverId === d)?.driverName || d),
+          cars: event.entries.filter(e => e.groupId === g.id).length,
+          cells: rot.cells.map((c, i) => ({
+            slot: i + 1,
+            stage: c[g.id] ?? null,
+            state: over || i + 1 < slot ? 'done' : i + 1 === slot ? 'now' : i === slot ? 'next' : 'later',
+            startWall: Rot.slotTimes(event, i + 1, cfg).startWall
+          }))
+        }))
+      };
+    }
+
+    // (while the groups have run other stages the engine names no winner outside the first block: the screens show who leads now)
+    function awardsOf(event: SF.RallyEvent, rs: SF.RallyResult[], cfg: SF.RallyCfg): Frame['awards'] {
+      return St.awards(event, rs, cfg).map(a => {
+        const rule = cfg.awards.find(x => x.id === a.id)!;
+        let winners = a.winners.map(w => ({ entryId: w.entryId, us: w.us, count: w.count, stage: w.stage })),
+          second = a.second ? { entryId: a.second.entryId, gapUs: a.second.gapUs } : null;
+        if (!winners.length && a.rule === 'lowestTotal') {
+          const f = rule.filter,
+            rows = St.standings(event, rs, cfg, { filter: { classId: f.classId, tag: f.tag, rtr: f.rtr } }).rows.filter(
+              r => r.pos !== null
+            ),
+            top = rows[0],
+            next = rows.find(r => r.block === top?.block && r.pos! > top.pos!);
+          if (top) winners = rows.filter(r => r.block === top.block && r.pos === top.pos).map(r => ({ entryId: r.entryId, us: r.totalUs, count: null, stage: null })); // prettier-ignore
+          if (next?.gapUs) second = { entryId: next.entryId, gapUs: next.gapUs };
+        }
+        const done = winners[0] ? wideDone(rs, winners[0].entryId) : 0;
+        return { id: a.id, label: a.label, rule: a.rule, winners, second, done };
+      });
+    }
+    const wideDone = (rs: SF.RallyResult[], id: string) => rs.filter(r => r.entryId === id && Rot.hasResult(r)).length;
+
+    function champOf(
+      event: SF.RallyEvent,
+      rs: SF.RallyResult[],
+      cfg: SF.RallyCfg,
+      c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
+    ): Frame['champ'] {
+      if (!c || !event.championship || (event.simulated && !c.champ.simulated)) return null; // (a simulated rally never counts for a real one)
+      const n = event.championship.round,
+        rules = c.cfg || cfg,
+        before = c.rounds.filter(r => r.n !== n);
+      // (as it would stand if this result were final)
+      const now = [...before, { ...Ch.round(event, rs, rules, c.champ), n, provisional: false }];
+      const nameOf = (id: string) => c.names?.[id] || event.entries.find(e => e.driverId === id)?.driverName || id;
+      const list = (opts: { classId?: string }): SF.RallyFrameChampRow[] => {
+        const old = before.length ? Ch.standings(c.champ, before, rules, opts).rows : [];
+        return Ch.standings(c.champ, now, rules, opts).rows.map(r => {
+          const was = old.find(x => x.id === r.id);
+          return {
+            id: r.id,
+            name: nameOf(r.id),
+            pos: r.pos,
+            move: was ? was.pos - r.pos : null,
+            add: r.cells.find(x => x.n === n)?.pts ?? 0,
+            total: r.total,
+            gap: r.gap
+          };
+        });
+      };
+      return {
+        name: c.champ.name,
+        round: n,
+        rounds: c.champ.rounds.length,
+        bestN: rules.champ.bestN,
+        bonus: rules.powerStage.on ? rules.powerStage.points : [],
+        drivers: rules.champ.perClass ? [] : list({}),
+        classes: rules.champ.perClass ? Object.fromEntries(event.classes.map(x => [x.id, list({ classId: x.id })])) : {}
+      };
+    }
+
+    function feedOf(rs: SF.RallyResult[], audit: SF.RallyAuditEntry[], rows: Map<number, SF.RallyStageRow[]>): SF.RallyFrameFeed[] {
+      const out: SF.RallyFrameFeed[] = [];
+      for (const r of rs) {
+        if (!Rot.hasResult(r) || r.wall === undefined) continue;
+        const row = rows.get(r.stage)?.find(x => x.entryId === r.entryId),
+          at = { id: 'r' + r.runId, wall: r.wall, stage: r.stage, entryId: r.entryId };
+        if (r.status === 'ok')
+          out.push({ ...at, kind: r.marks?.M ? 'manual' : 'finish', us: row?.us ?? null, text: r.marks?.M ? 'stopwatch time' : '', ...(row?.pos === 1 ? { stageBest: true } : {}) }); // prettier-ignore
+        else if (r.status === 'MT') out.push({ ...at, kind: 'maxTime', us: row?.us ?? null, text: REASON[r.reason || ''] || '' });
+        else out.push({ ...at, kind: r.status === 'DNS' ? 'dns' : 'dnf', us: null, text: REASON[r.reason || ''] || '' });
+      }
+      for (const a of audit) {
+        if (a.undoneBy || a.action === 'undo' || !a.runId) continue;
+        const at = { id: a.id, wall: a.wall, stage: a.stage ?? null, entryId: a.entryId ?? null, us: null };
+        if (a.action === 'void') out.push({ ...at, kind: 'rerun', text: a.reason });
+        else if (a.action === 'penalty' || a.action === 'removePenalty') {
+          const run = hall.runs().find(r => r.runId === a.runId),
+            c = run?.corrections.find(x => x.id === a.correctionId),
+            p = rs.find(r => r.runId === a.runId)?.penalties?.find(x => x.id === (a.action === 'penalty' ? c?.id : c?.value)),
+            words = p ? `${p.label.toLowerCase()} +${Math.round(p.us / 10000) / 100} s` : 'penalty';
+          out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed' }); // prettier-ignore
+        } else if (a.action === 'editTime') out.push({ ...at, kind: 'edit', text: 'time changed' });
+      }
+      return out.sort((a, b) => b.wall - a.wall || (a.id < b.id ? 1 : -1)).slice(0, FEED_MAX);
+    }
+
+    // ---- one result, with every place it gives ----
+    function resultOf(entryId: string, stage: number, w: Wide, base: number, first: boolean, nowUs: number): SF.RallyFrameResult | null {
+      const rows = w.stageRows.get(stage) || [],
+        row = rows.find(r => r.entryId === entryId);
+      if (!row) return null;
+      const r = row.result as SF.RallyResult & { attempt?: number | null },
+        event = hall.event(),
+        info = event.stages.find(s => s.stage === stage)!,
+        rec = hall.runs().find(x => x.runId === r.runId),
+        a = rec?.attempts.find(x => x.n === rec.counting),
+        others = rows.filter(x => x.entryId !== entryId && x.status === 'ok' && x.us !== null),
+        best = others[0],
+        ofClass = others.find(x => x.classId === row.classId),
+        place = w.place.get(entryId),
+        ok = row.status === 'ok' && row.us !== null;
+      const records = recordsOf(info.id),
+        pb = src.pbs?.()[`${event.entries.find(e => e.entryId === entryId)?.driverId}|${info.id}`];
+      const endUs = r.wall === undefined ? null : Math.round((r.wall - base) * 1000),
+        key = `${r.runId}|${rec?.counting ?? 0}`;
+      if (r.accepted === false) accepted.delete(key);
+      else if (!accepted.has(key)) accepted.set(key, first ? endUs : nowUs);
+      return {
+        entryId,
+        status: row.status,
+        us: row.us,
+        measuredUs: r.measuredUs,
+        penalties: (r.penalties || []).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })),
+        effects: (r.effects || []).filter(e => e.counted).map(e => ({ label: e.label, us: e.us })),
+        pos: row.pos,
+        classPos: row.classPos,
+        of: rows.length,
+        gapUs: row.us !== null && best ? row.us - best.us! : null,
+        gapTo: best?.entryId ?? null,
+        classGapUs: row.us !== null && ofClass ? row.us - ofClass.us! : null,
+        overall: place?.label ?? '',
+        overallGapUs: place?.gapUs ?? null,
+        M: row.marks.M,
+        R: row.marks.R,
+        edited: row.marks.edited,
+        stageBest: ok && row.pos === 1,
+        classBest: ok && row.classPos === 1,
+        record: ok && !!records.overall && row.us! < records.overall.us,
+        classRecord: ok && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
+        pb: pb === undefined ? null : ok && row.us! < pb,
+        reason: r.reason ?? null,
+        stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,
+        accepted: r.accepted !== false,
+        endUs,
+        acceptedUs: accepted.get(key) ?? null
+      };
+    }
+    function recordsOf(stageId: string) {
+      const list = (src.records?.() || []).filter(r => r.stageId === stageId),
+        plain = ({ us, name, car, classId, date }: SF.RallyRecordIn): SF.RallyFrameRecord => ({ us, name, car, classId, ...(date ? { date } : {}) }); // prettier-ignore
+      const best = (xs: typeof list) => xs.reduce<SF.RallyRecordIn | null>((a, r) => (!a || r.us < a.us ? r : a), null),
+        all = best(list);
+      const classes: Record<string, SF.RallyFrameRecord> = {};
+      for (const id of new Set(list.map(r => r.classId))) classes[id] = plain(best(list.filter(r => r.classId === id))!);
+      return { overall: all ? plain(all) : null, classes };
+    }
+
+    // ---- the run on a stage now ----
+    function runOf(d: SF.RallyHallDeskView, w: Wide, result: SF.RallyFrameResult | null): SF.RallyFrameRun | null {
+      if (!d.entryId) return null;
+      const t = d.timing,
+        p = d.practice,
+        plan = w.points.get(d.stage)!,
+        running = d.state === 'Running',
+        ended = !running && !!result && ['Finished', 'MaxTime', 'DNF'].includes(d.state);
+      const cum = new Map(t ? R.points(t).map(x => [x.key, x.cumUs]) : []),
+        gaps = new Map(d.live?.leader?.points.map(x => [x.key, x.deltaUs]) || []),
+        classGaps = new Map(d.live?.classLeader?.points.map(x => [x.key, x.deltaUs]) || []);
+      // (a stage without splits, its times typed: the finish is still there)
+      if (ended && result!.status === 'ok' && !cum.has('F') && result!.measuredUs !== null) cum.set('F', result!.measuredUs);
+      if (ended && result!.status === 'ok' && result!.gapUs !== null && !gaps.has('F')) gaps.set('F', result!.gapUs);
+      let before: Point | null = null,
+        open = running;
+      const points = plan.map((x): SF.RallyFramePoint => {
+        const us = cum.get(x.key) ?? null,
+          line = x.kind !== 'split' && plan.length > 1 && plan.some(y => y.kind === 'lap'),
+          prev = line ? before : null,
+          from = line ? (prev ? (cum.get(prev.key) ?? null) : 0) : null,
+          gap = gaps.get(x.key) ?? null,
+          prevGap = prev ? (gaps.get(prev.key) ?? null) : 0;
+        const state = us !== null ? 'done' : open ? 'run' : 'todo';
+        if (us === null) open = false;
+        if (line) before = x;
+        return {
+          key: x.key,
+          label: x.label,
+          kind: x.kind,
+          us,
+          lapUs: line && us !== null && from !== null ? us - from : null,
+          gapUs: gap,
+          lapGapUs: line && gap !== null && prevGap !== null ? gap - prevGap : null,
+          classGapUs: classGaps.get(x.key) ?? null,
+          state
+        };
+      });
+      const live = d.live,
+        passed = live?.leader?.points[live.leader.points.length - 1];
+      const lapLine = [...points].reverse().find(x => x.kind === 'lap' && x.us !== null);
+      return {
+        entryId: d.entryId,
+        attempt: d.attempt,
+        jumps: d.jumps,
+        clock:
+          ended && result!.measuredUs !== null
+            ? { mode: 'hold', startUs: null, us: result!.us ?? result!.measuredUs }
+            : ended && result!.stoppedUs !== null
+              ? { mode: 'hold', startUs: null, us: result!.stoppedUs }
+              : running && t?.startUs != null
+                ? { mode: 'run', startUs: t.startUs, us: null }
+                : p?.inRun && p.startUs !== null
+                  ? { mode: 'run', startUs: p.startUs, us: null }
+                  : { mode: 'zero', startUs: null, us: null },
+        lap: Math.min(d.lap, Math.max(1, d.laps)),
+        laps: d.laps,
+        lapStartUs: running && t?.startUs != null ? t.startUs + (lapLine?.us ?? 0) : null,
+        points: d.state === 'Practice' ? [] : points,
+        projected:
+          running && live?.projectedPos != null && live.projectedUs !== null && live.leader && passed
+            ? {
+                pos: live.projectedPos,
+                classPos: live.projectedClassPos,
+                us: live.projectedUs,
+                gapUs: live.leader.deltaUs!,
+                classGapUs: live.classLeader?.deltaUs ?? null,
+                at: plan.find(x => x.key === passed.key)?.label || passed.key,
+                leader: live.leader.entryId
+              }
+            : null,
+        result
+      };
+    }
+
+    // the moment a stage came into the state it is in, for the first frame (later ones see the change happen)
+    function sinceUs(d: SF.RallyHallDeskView, lastEnd: number | null): number {
+      const run = d.runId ? hall.runs().find(r => r.runId === d.runId) : null,
+        a = run?.attempts.find(x => x.n === d.attempt),
+        t = d.timing;
+      if (d.state === 'Running' && t?.startUs != null) return t.startUs + (R.points(t).pop()?.cumUs ?? 0);
+      if (a?.jump && d.state === 'JumpStart') return a.jump.us;
+      if (a?.countdownUs !== undefined && d.state === 'Countdown') return a.countdownUs;
+      if (a?.armUs !== undefined && (d.state === 'Practice' || d.state === 'Ready')) return a.armUs;
+      return lastEnd ?? 0;
+    }
+
+    function stageOf(d: SF.RallyHallDeskView, i: number, w: Wide, view: SF.RallyHallView, first: boolean): Stage {
+      const event = hall.event(),
+        cfg = hall.cfg(),
+        c = hall.cfgOf(d.stage),
+        s = c.stage,
+        rc = S.runCfg(c),
+        rows = w.stageRows.get(d.stage)!,
+        plan = w.points.get(d.stage)!.filter(p => p.kind !== 'finish'),
+        base = view.wall - view.nowUs / 1000,
+        n = event.stages.findIndex(x => x.stage === d.stage);
+      const result = (id: string) => resultOf(id, d.stage, w, base, first, view.nowUs);
+      const newest = rows
+        .filter(r => r.result.wall !== undefined && r.result.reason !== 'missed')
+        .reduce<SF.RallyStageRow | null>((a, r) => (!a || r.result.wall! >= a.result.wall! ? r : a), null);
+      const lastRun = newest ? result(newest.entryId) : null,
+        run = runOf(d, w, d.entryId ? result(d.entryId) : null);
+      // the places at every point: each one's own order
+      const at = plan.map(p => rows.map(r => atPoint(r.result, p, rc)));
+      const placeAt = (k: number, us: number | null) => (us === null ? null : 1 + at[k].filter(x => x !== null && x < us).length);
+      const bestOf = (list: SF.RallyStageRow[]) => {
+        const b = list.find(r => r.status === 'ok' && r.us !== null);
+        return b ? { us: b.us!, entryId: b.entryId } : null;
+      };
+      const passed = run ? run.points.filter(p => p.state === 'done').length : 0,
+        sig = [d.state, d.entryId, d.attempt, passed, run?.lap, run?.result?.us].join('|'),
+        was = changes.get(i);
+      let ch = was;
+      if (!was || was.sig !== sig) {
+        const kind = d.state === 'Running' && passed ? 'split' : KIND[d.state];
+        ch = { sig, n: (was?.n ?? 0) + 1, kind, us: was ? view.nowUs : sinceUs(d, lastRun?.endUs ?? null) };
+        changes.set(i, ch);
+      }
+      const records = recordsOf(s.id);
+      let nextGroup: Stage['nextGroup'] = null;
+      if (!d.group && event.rotation && event.state !== 'final' && !['none', 'free'].includes(cfg.groups.mode))
+        for (let k = Math.max(1, event.slot); k <= event.rotation.slots && !nextGroup; k++) {
+          const g = event.rotation.groups.find(x => Rot.cellOf(event.rotation!, k, x) === d.stage);
+          if (g && (k > event.slot || event.slot === 0))
+            nextGroup = {
+              group: g,
+              slot: k,
+              startWall: event.startWall === null ? null : Rot.slotTimes(event, k, cfg).startWall,
+              first: Rot.orderOf(event, g, d.stage, k, cfg).slice(0, 2)
+            };
+        }
+      const attempt = d.state === 'Countdown' && d.runId ? hall.runs().find(r => r.runId === d.runId)?.attempts.find(a => a.n === d.attempt) : null; // prettier-ignore
+      return {
+        stage: d.stage,
+        id: s.id,
+        name: s.name,
+        colour: colourOf(s.colour, n),
+        type: s.type,
+        laps: rc.laps,
+        splits: rc.splitsUsed ? rc.splits : 0,
+        lengthM: s.lengthM,
+        surface: s.surface,
+        startType: rc.startType,
+        maxUs: rc.maxUs,
+        state: d.state,
+        held: d.held,
+        run,
+        lights: {
+          how: rc.startType,
+          reds: attempt?.schedule?.reds ?? c.run.lights.reds,
+          startUs: attempt?.countdownUs ?? null,
+          intervalUs: (attempt?.schedule?.intervalMs ?? c.run.lights.intervalMs) * 1000,
+          green: d.lights.green || (d.state === 'Running' && !passed && run?.clock.startUs != null && rc.startType === 'standing' && view.nowUs - run.clock.startUs < 3000000), // prettier-ignore
+          jump: d.state === 'JumpStart'
+        },
+        change: { n: ch!.n, kind: ch!.kind, us: ch!.us },
+        last: lastRun,
+        group: d.group,
+        waiting: d.waiting,
+        lateMin: d.late?.amber ? d.late.min : null,
+        order: d.order,
+        next: d.next,
+        nextGroup,
+        runs: rows.length,
+        of: rows.length + (w.open.get(d.stage) || 0),
+        best: bestOf(rows),
+        classBest: Object.fromEntries(event.classes.map(x => [x.id, bestOf(rows.filter(r => r.classId === x.id))])),
+        rows: rows.map((r, j) => ({
+          entryId: r.entryId,
+          pos: r.pos,
+          classPos: r.classPos,
+          status: r.status,
+          us: r.us,
+          gapUs: r.gapUs,
+          at: at.map((col, k) => ({ us: col[j], pos: placeAt(k, col[j]) })),
+          M: r.marks.M,
+          R: r.marks.R
+        })),
+        record: records.overall,
+        classRecords: records.classes,
+        device: src.devices?.()[d.stage] ?? null,
+        power: d.power,
+        commands: d.commands
+      };
+    }
+
+    function slotOf(event: SF.RallyEvent, cfg: SF.RallyCfg): Frame['slot'] {
+      const rot = event.rotation;
+      if (!rot || event.startWall === null || cfg.groups.mode === 'none' || cfg.groups.mode === 'free') return null;
+      const n = Math.max(1, event.slot),
+        t = Rot.slotTimes(event, n, cfg),
+        more = n < rot.slots;
+      return {
+        n,
+        of: rot.slots,
+        startWall: t.startWall,
+        endWall: t.endWall,
+        nextWall: more ? Rot.slotTimes(event, n + 1, cfg).startWall : null,
+        minutes: cfg.groups.slotMin,
+        moves: more
+          ? rot.groups.flatMap(g => {
+              const stage = Rot.cellOf(rot, n + 1, g);
+              return stage === null ? [] : [{ group: g, stage }];
+            })
+          : []
+      };
+    }
+
+    // The frame now. Nothing changed: the same object as before, only its `at` moves on.
+    function frame(nowUs: number): Frame {
+      const view = hall.view(nowUs),
+        event = hall.event(),
+        cfg = hall.cfg(),
+        w = wideOf(),
+        first = !last,
+        old = last;
+      const compared = St.compared(event, hall.results(), cfg);
+      const next: Omit<Frame, 'rev' | 'at'> = {
+        v: 1,
+        timing: keep(old?.timing, w.timing),
+        event: keep(old?.event, {
+          id: event.id,
+          name: event.name,
+          date: event.date,
+          state: event.state,
+          stamp: St.stampOf(event, hall.results(), cfg, view.wall),
+          after: compared.after,
+          of: compared.of,
+          runs: view.runsDone,
+          runsOf: view.runsDone + view.runsLeft,
+          endWall: event.rotation && event.startWall !== null ? Rot.slotTimes(event, event.rotation.slots, cfg).endWall : null,
+          powerStage: cfg.powerStage.on ? event.powerStage : null,
+          practiceLaps: cfg.run.practice.mode === 'laps' ? cfg.run.practice.laps : 0,
+          simulated: !!event.simulated
+        }),
+        classes: keep(old?.classes, w.classes),
+        cars: keep(old?.cars, w.cars),
+        stages: view.desks.map((d, i) => {
+          const s = stageOf(d, i, w, view, first),
+            o = old?.stages[i];
+          if (!o) return s;
+          for (const k of Object.keys(s) as (keyof Stage)[]) if (same(o[k], s[k])) (s as unknown as Record<string, unknown>)[k] = o[k];
+          return (Object.keys(s) as (keyof Stage)[]).every(k => s[k] === o[k]) ? o : s;
+        }),
+        slot: keep(old?.slot, slotOf(event, cfg)),
+        rotation: keep(old?.rotation, w.rotation),
+        standings: keep(old?.standings, w.standings),
+        cells: keep(old?.cells, w.cells),
+        awards: keep(old?.awards, w.awards),
+        champ: keep(old?.champ, w.champ),
+        feed: keep(old?.feed, w.feed),
+        practice: keep(old?.practice, src.practice?.() ?? null)
+      };
+      const at = { us: nowUs, wall: view.wall };
+      if (old) {
+        if (next.stages.length === old.stages.length && next.stages.every((s, i) => s === old.stages[i])) next.stages = old.stages;
+        if (SECTIONS.every(k => next[k] === old[k]) && next.stages === old.stages) {
+          old.at = at;
+          return old;
+        }
+      }
+      last = { ...next, rev: ++rev, at };
+      return last;
+    }
+    return { frame };
+  }
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice'] as const; // prettier-ignore
+  const REASON: Record<string, string> = {
+    breakdown: 'breakdown',
+    maxTime: '',
+    marshal: 'stopped by the marshal',
+    missed: 'missed the stage',
+    dnf: 'did not finish'
+  };
+
+  // ---- patches ----
+  function diff(from: Frame, to: Frame): SF.RallyFramePatch | null {
+    if (from.rev === to.rev) return null;
+    const p: SF.RallyFramePatch = { from: from.rev, rev: to.rev, at: to.at, set: {} };
+    for (const k of SECTIONS) if (from[k] !== to[k]) (p.set as Record<string, unknown>)[k] = to[k];
+    to.stages.forEach((s, i) => {
+      const o = from.stages[i];
+      if (s === o) return;
+      const d: Record<string, unknown> = {};
+      for (const k of Object.keys(s) as (keyof Stage)[]) if (!o || s[k] !== o[k]) d[k] = s[k];
+      (p.stages ??= {})[i] = d;
+    });
+    return p;
+  }
+  // the frame with a patch put on it; null when the patch is for another frame (then the whole frame is needed)
+  function apply(f: Frame, p: SF.RallyFramePatch): Frame | null {
+    if (f.rev !== p.from) return null;
+    const stages = p.stages ? f.stages.slice() : f.stages;
+    for (const [i, d] of Object.entries(p.stages || {})) stages[Number(i)] = { ...stages[Number(i)], ...d };
+    return { ...f, ...p.set, stages, rev: p.rev, at: p.at };
+  }
+
+  // ---- the clocks a screen runs itself ----
+  // the app clock of the hall on this screen: call the result with the screen's own clock (ms), the one that read `localMs` when the frame came
+  const clock = (f: Frame, localMs: number) => (ms: number) => f.at.us + Math.round((ms - localMs) * 1000);
+  const wallAt = (f: Frame, nowUs: number) => f.at.wall + (nowUs - f.at.us) / 1000;
+  const stageAt = (f: Frame, stage: number | null) => (stage === null ? null : f.stages.find(s => s.stage === stage) || null);
+  // the time on the clock: running, held, or 0; never over the max time
+  function clockUs(s: Stage, nowUs: number): number {
+    const c = s.run?.clock;
+    if (!c || c.mode === 'zero') return 0;
+    return c.mode === 'hold' ? c.us || 0 : Math.max(0, Math.min(nowUs - c.startUs!, s.state === 'Running' ? s.maxUs : Infinity));
+  }
+  // what is left until the max time; null when no timed run is on
+  function leftUs(s: Stage, nowUs: number): number | null {
+    if (s.state === 'Running') return Math.max(0, s.maxUs - clockUs(s, nowUs));
+    if (s.state === 'Finished' && s.run?.result?.measuredUs != null) return Math.max(0, s.maxUs - s.run.result.measuredUs);
+    return s.state === 'MaxTime' ? 0 : null;
+  }
+  function lights(s: Stage, nowUs: number): { lit: number; colour: 'red' | 'green' | 'amber' } {
+    const l = s.lights;
+    if (l.jump) return { lit: 5, colour: 'amber' };
+    if (l.green) return { lit: 5, colour: 'green' };
+    if (l.startUs === null || nowUs < l.startUs) return { lit: 0, colour: 'red' };
+    return { lit: Math.min(l.reds, Math.floor((nowUs - l.startUs) / l.intervalUs) + 1), colour: 'red' };
+  }
+
+  const api = { create, diff, apply, clock, wallAt, stageAt, clockUs, leftUs, lights, same, pointsOf, COLOURS };
+  root.RallyFrame = api;
+  if (node) module!.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var RallyFrame: typeof RallyFrameLib;
