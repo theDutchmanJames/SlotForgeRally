@@ -15,7 +15,7 @@ function bench(change: (e: Any) => Any = e => e, rulebook: object | null = null)
     slot: 0,
     stages: W.STAGES.map((s: Any) => ({ ...s, lightsBy: s.stage === 4 ? 'none' : 'board' }))
   });
-  const b: Any = { hall: H.create({ event, rulebook, nowUs: 0 }), now: 0, notices: [], out: [] };
+  const b: Any = { hall: H.create({ event, rulebook, nowUs: 0, wall: start }), now: 0, notices: [], out: [] };
   const keep = (r: Any) => {
     b.notices.push(...r.notices);
     b.out.push(...r.out);
@@ -290,11 +290,17 @@ test('a late entry gets max time on the stages its group has had, and can still 
   // DATA: car 20 Julia de Graaf, 19:42, group D: Stage 4 was slot 1
   const b = bench(e => ({ ...e, entries: e.entries.filter((x: Any) => x.no !== 20), slot: 2, state: 'running' }));
   b.now = 42 * 60 * SEC;
+  b.hall.typeTimes(
+    ['e15', 'e17', 'e19'].map(entryId => ({ entryId, stage: 4, us: 48000000 })),
+    'timeCard',
+    'slot 1',
+    b.ctx('Director')
+  );
   const julia = W.entries().find((x: Any) => x.no === 20);
   const r = b.hall.lateEntry({ ...julia, late: undefined }, b.ctx('Director'));
   assert.equal(r.error, undefined);
   assert.deepEqual([b.result('e20@4').status, b.result('e20@4').shownUs, b.result('e20@4').reason], ['MT', 120000000, 'missed']);
-  assert.match(b.cmd(4, 'call', { entryId: 'e20' }).error, /Group C is on stage 4/);
+  assert.match(b.cmd(4, 'call', { entryId: 'e20' }).error, /not on stage 4/);
   b.run(4, 'e20', 50, { override: true }, 'Director');
   assert.deepEqual([b.result('e20@4').status, b.result('e20@4').shownUs], ['ok', 50000000]);
   const a = b.hall.audit().find((x: Any) => x.action === 'missedStageRun');
