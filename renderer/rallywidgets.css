@@ -2557,3 +2557,231 @@
   letter-spacing: 0.06em;
   gap: 0.35em;
 }
+/* Standings Line, Battle, Event Overview, Rally Control Messages */
+.rw .rw-sl-l {
+  position: relative;
+  flex: 1;
+  min-height: 5em;
+  margin: 0 2.6em;
+}
+.rw .rw-sl-l::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 1px) -1em auto;
+  height: 2px;
+  background: var(--w-line);
+}
+.rw .rw-sl-c {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  transform: translateX(-50%);
+}
+.rw .rw-sl-c.rw-up {
+  top: auto;
+  bottom: 50%;
+  flex-direction: column-reverse;
+}
+.rw .rw-sl-c > i {
+  order: -1;
+  width: 0.6em;
+  height: 0.6em;
+  margin-top: -0.3em;
+  border-radius: 50%;
+  background: var(--cc);
+}
+.rw .rw-sl-c.rw-up > i {
+  margin: 0 0 -0.3em;
+}
+.rw .rw-sl-c > small {
+  font: 500 0.8em/1 var(--w-num);
+  color: var(--w-mut);
+  white-space: nowrap;
+}
+.rw .rw-sl-c.rw-p1 > small {
+  color: var(--w-gold);
+}
+.rw .rw-bt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.8em;
+  align-items: center;
+}
+.rw .rw-bt-s {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  min-width: 0;
+}
+.rw .rw-bt-s.rw-end {
+  align-items: flex-end;
+}
+.rw .rw-bt-t {
+  font: 500 1.3em/1.1 var(--w-num);
+}
+.rw .rw-bt-m {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rw .rw-bt-g {
+  font: 600 1.9em/1.1 var(--w-num);
+  color: var(--w-good);
+}
+.rw .rw-bt-r {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.6em;
+  margin-top: auto;
+}
+.rw .rw-bt-c {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+}
+.rw .rw-bt-c > small {
+  font: 500 0.85em/1 var(--w-num);
+  color: var(--w-mut);
+}
+.rw .rw-bt-b {
+  position: relative;
+  width: 100%;
+  height: 0.45em;
+  border-radius: 0.2em;
+  background:
+    linear-gradient(var(--w-line), var(--w-line)) center / 1px 100% no-repeat,
+    var(--w-cell);
+}
+.rw .rw-bt-b > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--w-good);
+}
+.rw .rw-bt-b > i.rw-l {
+  right: 50%;
+}
+.rw .rw-bt-b > i.rw-r {
+  left: 50%;
+}
+.rw .rw-ov {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5em;
+}
+.rw .rw-ov-f {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35em 0.5em;
+  border-radius: var(--w-rad);
+  background: var(--w-cell);
+  color: var(--w-cink);
+}
+.rw .rw-ov-f > small {
+  font-size: 0.75em;
+  opacity: 0.75;
+}
+.rw .rw-ov-f > b {
+  font: 600 1.25em/1.2 var(--w-num);
+}
+.rw .rw-ov-c {
+  display: grid;
+  gap: 0.3em;
+}
+.rwk-racontrol {
+  justify-content: center;
+}
+.rwk-racontrol.rw-rc-bad .rw-wn {
+  color: var(--w-red);
+}
+.rwk-racontrol.rw-rc-warn .rw-wn {
+  color: var(--w-warn);
+}
+/* the Layout Editor (rallyeditor.ts): the stage choice, the sub-folders of the widget list, the marks on the canvas */
+.lcard .ltag {
+  display: inline-block;
+  white-space: nowrap;
+}
+.rl-stage {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.rl-choice {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.rl-choice.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+}
+html .rl-choice > button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.rl-choice small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+/* the sample moments: as many lines as the bar needs */
+html .lt-bar .lt-seg {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+html .lt-bar .lt-seg button {
+  white-space: nowrap;
+}
+.rl-choice .lt-seg {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  margin: 0 10px 9px;
+}
+html .rl-choice .lt-seg button {
+  padding: 5px 7.5px;
+}
+.ed-pal .rl-sub {
+  margin: 8px 0 2px 14px;
+}
+.lw-lane.rl-badge {
+  z-index: 3;
+}
+.row > .lt-seg small {
+  color: var(--muted);
+}
+/* the Commentary Booth: several stages (rallycalls.ts) */
+.rl-calls {
+  display: grid;
+  gap: 12px;
+}
+.rl-spks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.rl-calls label:not(.inline) {
+  display: grid;
+  gap: 4px;
+  max-width: 420px;
+}
+.lw.rally-widget > .lw-val > .rw.rw-wall {
+  padding: 0;
+}

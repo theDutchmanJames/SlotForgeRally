@@ -300,8 +300,10 @@ const RallyRotationLib = (function (root: any) {
     const own = x.ran >= 2 && x.firstCallWall !== null && x.lastDoneWall ? (x.lastDoneWall - x.firstCallWall) / x.ran : null;
     const projectedEndWall = Math.max(x.nowWall, x.startWall) + Math.max(0, x.cars - x.ran) * (own ?? g.perCarSec * 1000);
     const overrunMs = projectedEndWall - x.endWall;
+    // The pace alone is a guess: at the start of a slot a group is only late by how late it came; what its cars still need counts from half-way the slot.
+    const sure = x.nowWall >= (x.startWall + x.endWall) / 2;
     // (a group that is done is not late any more)
-    const lateMs = x.ran >= x.cars && x.cars > 0 ? 0 : Math.max(0, startDelayMs, overrunMs);
+    const lateMs = x.ran >= x.cars && x.cars > 0 ? 0 : Math.max(0, startDelayMs, sure ? overrunMs : 0);
     return {
       startDelayMs,
       projectedEndWall,

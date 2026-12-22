@@ -117,19 +117,34 @@ const WidgetComposeLib = (function (root: any) {
                 : /^(damage|repair|failure)/.test(k)
                   ? 'Other systems'
                   : 'Position & timing';
+  const legacy = (key: string, label: string) => ({
+    key,
+    label,
+    group: group(key),
+    type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
+    unit: (NUMERIC as Record<string, string>)[key] || ''
+  });
   function catalog(scope = 'lane') {
     const W = widgets(),
-      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS];
+      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS].filter(
+        (r, i, all) => !root.RallyAdapt?.spec(r[0]) || all.findIndex(x => x[0] === r[0]) === i
+      );
     return [
-      ...rows.map(([key, label]) => ({
-        key,
-        label,
-        group: group(key),
-        type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-        unit: (NUMERIC as Record<string, string>)[key] || ''
-      })),
+      ...rows.map(([key, label]) => {
+        const v = root.RallyAdapt?.spec(key); // (a value of the rally: rallyvalues.ts)
+        return v
+          ? {
+              key,
+              label,
+              group: v.group,
+              type: v.kind === 'yes' ? 'boolean' : v.kind === 'text' ? 'text' : 'number',
+              unit: v.unit || '',
+              sample: v.sample
+            }
+          : legacy(key, label);
+      }),
       ...(scope === 'lane'
-        ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
+        ? EXTRA.filter(x => !root.RallyAdapt?.spec(x[0])).map(([key, label, group, type, unit, sample]) => ({
             key,
             label,
             group,
@@ -288,8 +303,16 @@ const WidgetComposeLib = (function (root: any) {
     key: string,
     v: string | number | null | undefined,
     n: { decimals?: number | null; unit?: boolean } = {},
-    meta: ReturnType<typeof catalog> | null | undefined
+    meta: ReturnType<typeof catalog> | null | undefined,
+    timing?: unknown
   ) {
+    // (a value of the rally is written as its rulebook says)
+    if (timing && v != null && root.RallyAdapt?.spec(key)) {
+      const unit = root.RallyAdapt.spec(key).unit;
+      return (
+        root.RallyValues.text({ timing }, key, v, n.decimals ?? undefined) + (n.unit === false || !unit || unit === 's' ? '' : ' ' + unit)
+      );
+    }
     if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '—';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v !== 'number') return String(v);
@@ -302,7 +325,7 @@ const WidgetComposeLib = (function (root: any) {
     // any: the readings of a lane (numbers, text or yes and no), shown as they are
     const doc = clean(raw),
       meta = catalog(o.scope),
-      fmt = (k: string, n: SF.ComposeBlock) => format(k, values[k], n, meta);
+      fmt = (k: string, n: SF.ComposeBlock) => format(k, values[k], n, meta, values.timing);
     function draw(n: SF.ComposeBlock) {
       const rule = matched(n, values);
       if (rule?.action === 'hide' && !o.edit) return '';
@@ -424,8 +447,17 @@ const WidgetComposeLib = (function (root: any) {
       unit: false
     });
     const full = { x: 0, y: 0, w: 100, h: 100 };
-    const children =
-      kind === 'blank'
+    // (a rally: a card of the stage, a time card, a tile of the hall, a row of the matrix, a step of the podium)
+    const RALLY: Record<string, [string, string, number, number, number, number, string?][]> = {
+      stagecard: [['stagename', 'STAGE', 4, 3, 62, 22], ['state', '', 70, 3, 26, 14, 'support'], ['name', '', 4, 30, 66, 18], ['class', '', 74, 32, 22, 14, 'support'], ['time', 'TIME', 4, 52, 54, 44], ['position', 'PLACE', 62, 52, 16, 44], ['delta', 'DELTA', 80, 52, 18, 44]], // prettier-ignore
+      timecard: [['name', '', 4, 3, 62, 20], ['carno', 'CAR', 74, 3, 22, 24], ['stage1', 'STAGE 1', 2, 34, 18, 28], ['stage2', 'STAGE 2', 22, 34, 18, 28], ['stage3', 'STAGE 3', 42, 34, 18, 28], ['stage4', 'STAGE 4', 62, 34, 18, 28], ['stage5', 'STAGE 5', 82, 34, 16, 28], ['total', 'TOTAL', 4, 66, 50, 30], ['overall', 'PLACE', 62, 66, 34, 30]], // prettier-ignore
+      stagetile: [['stage', 'STAGE', 3, 4, 20, 34], ['name', '', 26, 4, 72, 26], ['car', '', 26, 32, 72, 14, 'support'], ['time', '', 3, 50, 60, 46], ['nextname', 'NEXT', 66, 56, 32, 38]], // prettier-ignore
+      matrixrow: [['overall', '', 1, 10, 6, 80], ['name', '', 8, 10, 25, 80], ['stage1', '', 34, 10, 11, 80], ['stage2', '', 46, 10, 11, 80], ['stage3', '', 58, 10, 11, 80], ['stage4', '', 70, 10, 11, 80], ['total', '', 83, 10, 16, 80]], // prettier-ignore
+      podiumstep: [['overallclass', '', 30, 2, 40, 40], ['name', '', 5, 45, 90, 22], ['car', '', 5, 68, 90, 12, 'support'], ['total', '', 15, 82, 70, 16]] // prettier-ignore
+    };
+    const children = RALLY[kind]
+      ? RALLY[kind].map(([key, label, x, y, w, h, role], i) => value(key + i, key, label, { x, y, w, h }, role))
+      : kind === 'blank'
         ? []
         : kind === 'timing'
           ? [

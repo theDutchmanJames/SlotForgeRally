@@ -94,6 +94,17 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Two devices on the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
 - **Settings Hub** (Overview tiles per stage, the group names): WP7f.
 
+## From WP5b (Layout Editor, Timing's displays, results screens, commentary)
+
+- **Live screens and the ready-made layouts:** the club's copy of a ready-made layout has an id of its own and the field `ready` (`rally-hall-overview` ...). `liveshow.ts` looks a layout up by id: let it ask `RallyEditor.byId(list, id)`, so a changed copy is the one that shows.
+- **Hall Control's race screen and its buttons** come with the live screens (WP6), not from here.
+- **Names, avatars, teams, flags and make logos** in a widget need `people` in the source of the frame (`RallyFrame.create({ people })`): the host that opens an event has to fill it from the Database.
+- **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
+- **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
+- **Game-system widgets** are out of the widget list until WP8 gives them rally data (`palette: false` in `rallyadapt.ts`).
+- **Plugin widgets** show a dash in a rally: the plugin interface still sends lap-race values.
+- **Ambient sounds** still start at events of a lap race only.
+- **Out with the lap race (WP10):** the "(lap race)" values in the text variables and colour rules, the hidden calls (`lap: true`), `lapCards` in `editor.ts`, `resultsview.ts`, the lap part of `raceover.ts`.
 ## From WP7d (Results)
 
 - **Open Results from a page** with `RallyResults.open({ eventId, page, stage })`; without an event it is the hall that is open, or the list of all rallies. Checks:

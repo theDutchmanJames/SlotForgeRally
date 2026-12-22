@@ -199,6 +199,14 @@ const WidgetPreviewLib = (function (root: any) {
     if (w.type === 'nextheat') S.phase = 'between';
     // Optional transient state belongs to the preview host, never to saved options.
     const flag = w.previewState;
+    // A rally: the sample rally (RallySample), at the moment and stage the editor asks for. Only an old lap-race layout (rally: null) keeps the race.
+    if (root.RallyAdapt?.registered() && assets.rallyState !== null)
+      return {
+        ...S,
+        ...(assets.rallyState || root.RallyWidgets.sampleState()),
+        commands: true,
+        layout
+      };
     return flag
       ? {
           ...S,

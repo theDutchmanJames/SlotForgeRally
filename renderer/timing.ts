@@ -83,7 +83,7 @@ const TimingLib = (function (root: any) {
     return byKind[kind];
   }
   function contentKey(w: SF.TimingWidget, S: SF.TimingFrame) {
-    if (Wd.def(w.type)?.updates !== 'identity' || Object.keys(w.opt || {}).length) return null;
+    if ((S as { rally?: unknown }).rally || Wd.def(w.type)?.updates !== 'identity' || Object.keys(w.opt || {}).length) return null;
     const c = S.carByLane(w.lane);
     if (c?.virtual || c?.virtualRival) return null;
     const field = ({ name: 'driverName', nickname: 'nickname', callsign: 'callsign', carname: 'carName' } as Record<string, string>)[
@@ -1007,10 +1007,11 @@ const TimingLib = (function (root: any) {
       return null;
     });
   }
+  const rally = () => (typeof module !== 'undefined' ? require!('./rallyadapt.js') : root.RallyAdapt);
   const designValueFrames = new WeakMap();
   function content(w: SF.TimingWidget, S: SF.TimingFrame) {
     const d = Wd.def(w.type);
-    if (d?.layout === 'rally') return root.RallyWidgets.content(w, S); // (rallywidgets.ts: drawn from the rally frame, S.rally)
+    if ((S as { rally?: unknown }).rally || d?.layout === 'rally') return rally().content(w, S); // (rallyadapt.ts: a rally, S.rally: every widget reads the rally frame)
     let out = widgetContent(w, S);
     const card = cardContent(w, S, out);
     // (a card shows its state in its own cells: the widget keeps its own colour)
@@ -1785,6 +1786,7 @@ const TimingLib = (function (root: any) {
 
   // Typed data for compositions: calculations remain owned by the race engine.
   function composeValues(S: SF.TimingFrame, c: SF.TimingCar | null, t: number): Record<string, any> {
+    if ((S as { rally?: unknown }).rally) return rally().values({ type: c ? 'textlane' : 'textrace' }, S);
     // any: the readings (numbers, text, yes and no); widgetstudio.ts hands them to widgetcompose.ts format, whose type has no yes and no
     const C = typeof module !== 'undefined' ? require!('./widgetcompose.js') : root.WidgetCompose,
       e = S.eng;

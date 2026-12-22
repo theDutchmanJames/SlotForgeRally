@@ -78,6 +78,7 @@ const HallControlLib = (function (root: any) {
     session = HallRun.create({ hall, clock, store: theStore(), timing, by, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
     if (o.voice !== undefined) voice = o.voice;
     session.onNotices(heard);
+    commentary();
     session.start(o.saveAll ? 'all' : changed);
     hardware();
     void StageHwView.load();
@@ -86,6 +87,7 @@ const HallControlLib = (function (root: any) {
     focus = o.focus && event.stages.some(s => s.stage === o.focus) ? o.focus : event.stages[0]?.stage || 1;
     drawn = -1;
     scene = null;
+    finalSeen = null;
     loop();
     return session;
   }
@@ -151,6 +153,7 @@ const HallControlLib = (function (root: any) {
     cancelAnimationFrame(frameId);
     race?.dispose();
     race = null;
+    calls = null;
     session = null;
     wasDevices = '';
     if (ownVirtual) HallDevices.virtual.set(false);
@@ -181,20 +184,28 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- the voice ----
-  function speak(text: string) {
-    if (!voice || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en';
-    speechSynthesis.speak(u);
+  // The commentary (rallycalls.ts): the Audio Set chosen for the hall says the notices, each stage in its turn. One frame serves it.
+  let calls: ReturnType<typeof RallyCalls.create> | null = null;
+  function commentary() {
+    const s = session!,
+      frames = RallyFrame.create({ hall: s.hall });
+    calls = RallyCalls.create({ frame: () => (session ? frames.frame(s.clock.nowUs()) : null), on: () => voice });
+    calls.look();
+    const id = typeof state !== 'undefined' ? state.settings?.hallAudioSet : null;
+    if (id && typeof api !== 'undefined')
+      Promise.resolve(api.getRecord!('audiosets', String(id)))
+        .then(r => r && session === s && calls?.use(Sound.normalize(r)))
+        .catch(e => console.error('The Audio Set of the hall:', e));
   }
+  const speak = (text: string) => calls?.free(text);
   const callText = (stage: number, id: string | null | undefined) => {
     const e = session!.hall.event().entries.find(x => x.entryId === id),
       s = session!.hall.event().stages.find(x => x.stage === stage);
     return e ? `Car ${e.no}, ${T.nameOf(e)}, to the line of stage ${stage}, ${s?.name}.` : '';
   };
   function heard(list: SF.RallyNotice[]) {
+    calls?.hear(list);
     for (const n of list) {
-      if (n.kind === 'called' || n.kind === 'calledAgain') speak(callText(n.stage, n.entryId));
       // (a change on a stage that is not shown big flashes its tile)
       if (zoom && n.stage !== zoom && page) flash(n.stage);
     }
@@ -327,11 +338,9 @@ const HallControlLib = (function (root: any) {
     if (!session) return;
     const o = session.take(hall.nextSlot(session.ctx()));
     if (o.error) return fail(focus, o.error);
-    const sc = session.scene(focus);
-    speak(`Slot ${sc.view.slot}. ${sc.where.filter(w => w.group).map(w => `Group ${w.group} to stage ${w.stage}, ${D.stageOf(sc, w.stage).name}`).join('. ')}.`); // prettier-ignore
   }
   function announce() {
-    if (session) speak(HallRun.standingsText(session.scene(focus)));
+    if (session) calls?.say('rstandings', { standings: HallRun.standingsText(session.scene(focus)) });
   }
   async function fullScreen() {
     if (!page) return;
@@ -535,6 +544,8 @@ const HallControlLib = (function (root: any) {
     scene = s.scene(focus);
     drawn = s.version();
     drawnUs = now;
+    calls?.look();
+    finished(s);
     if (!shown()) return;
     const sc = scene;
     if (!desks.length || desks[0].big !== !!zoom || (zoom && desks[0].stage !== zoom)) build();
@@ -572,6 +583,30 @@ const HallControlLib = (function (root: any) {
     }
     if (changed) bars.live = ([...page!.querySelectorAll('.rh-hb [data-live]')] as HTMLElement[]).map(x => [x, x.dataset.live!]); // prettier-ignore
     for (const d of desks) d.draw(sc, now);
+  }
+  // the results are final: the podium screens over this window, once (rallyover.ts)
+  let finalSeen: boolean | null = null;
+  function finished(s: Session) {
+    const final = s.hall.event().state === 'final',
+      news = final && finalSeen === false;
+    finalSeen = final;
+    if (!news || !page || typeof RallyOver === 'undefined') return;
+    const frames = RallyFrame.create({ hall: s.hall }),
+      saved = new Date(s.clock.wall()).toISOString().slice(11, 16);
+    RallyOver.show({
+      frame: () => frames.frame(s.clock.nowUs()),
+      settings: typeof state !== 'undefined' ? state.settings?.rallyOver : null,
+      saved: `Final · ${saved}`,
+      actions: [
+        ['close', 'Close the event', 'primary'],
+        ['back', 'Back to Hall Control', '']
+      ],
+      act: k => {
+        if (k !== 'close') return;
+        RallyOver.close();
+        leave().catch(e => console.error('Closing the event:', e));
+      }
+    });
   }
   function loop() {
     frameId = requestAnimationFrame(loop);

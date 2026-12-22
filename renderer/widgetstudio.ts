@@ -400,7 +400,31 @@ const WidgetStudio = (() => {
         ) +
         pbGroup(
           'Start from',
-          `<span class="pb-select">${choice('id="wc-template"', [['', 'Choose a template…'], ['lane', 'Driver Card'], ['timing', 'Timing Bar'], ['strategy', 'Pit & Strategy'], ['race', 'Race Overview'], ['blank', 'Blank'], ...components.map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])], '')}</span>`
+          `<span class="pb-select">${choice(
+            'id="wc-template"',
+            [
+              ['', 'Choose a template…'],
+              ...(typeof RallyAdapt !== 'undefined'
+                ? [
+                    ['stagecard', 'Stage Card'],
+                    ['timecard', 'Time Card'],
+                    ['stagetile', 'On Stage Now tile'],
+                    ['matrixrow', 'Matrix row'],
+                    ['podiumstep', 'Podium step']
+                  ]
+                : [
+                    ['lane', 'Driver Card'],
+                    ['timing', 'Timing Bar'],
+                    ['strategy', 'Pit & Strategy'],
+                    ['race', 'Race Overview']
+                  ]),
+              ['blank', 'Blank'],
+              ...components
+                .filter((x: { palette?: boolean }) => x.palette !== false)
+                .map((x: { type: string; label: string }) => ['standard:' + x.type, 'Standard · ' + x.label])
+            ],
+            ''
+          )}</span>`
         )
     })}
     <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg((BLOCK_ICONS as Record<string, string>)[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
@@ -601,7 +625,12 @@ const WidgetStudio = (() => {
       const search = ui.search.toLowerCase();
       $('wc-values').innerHTML = Object.entries(C.GROUPS)
         .map(([g, color]) => {
-          const rows = meta.filter(v => v.group === g && (!search || (v.key + ' ' + v.label).toLowerCase().includes(search)));
+          const rows = meta.filter(
+            v =>
+              v.group === g &&
+              (typeof RallyAdapt === 'undefined' || !!RallyAdapt.spec(v.key)) &&
+              (!search || (v.key + ' ' + v.label).toLowerCase().includes(search))
+          );
           return rows.length
             ? `<details class="wc-variable-group" style="--wc-tint:${color}"${search ? ' open' : ''}><summary>${g} <small>${rows.length}</small></summary>${rows.map(v => `<button data-insert="${v.key}" title="${E(v.label)} · ${v.type}${v.unit ? ' · ' + v.unit : ''}"><strong>${E(v.label)}</strong><small>${E(C.format(v.key, values()[v.key], {}, meta))} · ${v.type}</small></button>`).join('')}</details>`
             : '';

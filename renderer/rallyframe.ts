@@ -101,8 +101,9 @@ const RallyFrameLib = (function (root: any) {
         rs = hall.results(),
         audit = hall.audit(),
         champ = src.championship?.() ?? null,
-        pics = src.pictures?.() ?? null;
-      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics];
+        pics = src.pictures?.() ?? null,
+        people = src.people?.() ?? null;
+      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics, people];
       if (wide && key.every((k, i) => k === wide!.key[i])) return wide;
       const stageRows = new Map(event.stages.map(s => [s.stage, St.stageResults(event, rs, cfg, s.stage)])),
         open = new Map<number, number>();
@@ -137,7 +138,8 @@ const RallyFrameLib = (function (root: any) {
           junior: e.tags.includes('junior'),
           rtr: e.rtr,
           second: event.entries.some(x => x.driverId === e.driverId && x.no < e.no),
-          ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {})
+          ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {}),
+          ...people?.[e.entryId]
         };
       const cells = Object.fromEntries(
         event.entries.map(e => [
@@ -309,7 +311,7 @@ const RallyFrameLib = (function (root: any) {
         place = w.place.get(entryId),
         ok = row.status === 'ok' && row.us !== null;
       const records = recordsOf(info.id),
-        pb = src.pbs?.()[`${event.entries.find(e => e.entryId === entryId)?.driverId}|${info.id}`];
+        pb = pbOf(entryId, info.id);
       const endUs = r.wall === undefined ? null : Math.round((r.wall - base) * 1000),
         key = `${r.runId}|${rec?.counting ?? 0}`;
       if (r.accepted === false) accepted.delete(key);
@@ -337,6 +339,7 @@ const RallyFrameLib = (function (root: any) {
         record: ok && !!records.overall && row.us! < records.overall.us,
         classRecord: ok && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
         pb: pb === undefined ? null : ok && row.us! < pb,
+        pbUs: pb ?? null,
         reason: r.reason ?? null,
         stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,
         accepted: r.accepted !== false,
@@ -344,6 +347,7 @@ const RallyFrameLib = (function (root: any) {
         acceptedUs: accepted.get(key) ?? null
       };
     }
+    const pbOf = (entryId: string, stageId: string) => src.pbs?.()[`${hall.event().entries.find(e => e.entryId === entryId)?.driverId}|${stageId}`]; // prettier-ignore
     function recordsOf(stageId: string) {
       const list = (src.records?.() || []).filter(r => r.stageId === stageId),
         plain = ({ us, name, car, classId, date }: SF.RallyRecordIn): SF.RallyFrameRecord => ({ us, name, car, classId, ...(date ? { date } : {}) }); // prettier-ignore
@@ -411,6 +415,7 @@ const RallyFrameLib = (function (root: any) {
                   : { mode: 'zero', startUs: null, us: null },
         lap: Math.min(d.lap, Math.max(1, d.laps)),
         laps: d.laps,
+        pbUs: result?.pbUs ?? pbOf(d.entryId, hall.event().stages.find(s => s.stage === d.stage)?.id ?? '') ?? null,
         lapStartUs: running && t?.startUs != null ? t.startUs + (lapLine?.us ?? 0) : null,
         points: d.state === 'Practice' ? [] : points,
         projected:
@@ -496,6 +501,7 @@ const RallyFrameLib = (function (root: any) {
         laps: rc.laps,
         splits: rc.splitsUsed ? rc.splits : 0,
         lengthM: s.lengthM,
+        scale: s.scale,
         surface: s.surface,
         startType: rc.startType,
         maxUs: rc.maxUs,
@@ -581,6 +587,7 @@ const RallyFrameLib = (function (root: any) {
           date: event.date,
           state: event.state,
           stamp: St.stampOf(event, hall.results(), cfg, view.wall),
+          ...(typeof state !== 'undefined' && state.settings?.rallyStamp === 'off' ? { hideStamp: true } : {}), // (a setting of the main window, where the frame is made)
           after: compared.after,
           of: compared.of,
           runs: view.runsDone,
