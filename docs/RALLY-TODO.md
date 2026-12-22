@@ -28,3 +28,33 @@
 - **A marshal press in practice** stays a stop until the power is given back (`restorePower(stage)`): the desk page needs a button for it. The same after the safe state.
 - **`run.marshalButton = ignore`**: the board cuts first and gets its power back a few ms later. `SO <s> mb rep` on the board avoids that: the board page should offer it.
 - **WP9 is left:** the pages, `renderer/index.html`, the device registry, the port and its guard, taking the old Mega sketch out.
+## From WP1 (race systems out)
+
+Kept on purpose:
+
+- **Held pit stop** (`renderer/pithold.ts` with `raceConfig`, `renderer/pitsensors.ts`, the pit code in `renderer/engine.ts`): no screen and no command reaches it any more; it goes in WP10. A normal pit stop starts after a fixed 2 seconds on the sensor (an old `pitHold` in a setup is still read).
+- **Shootout timer** for the group rotation (WP4): read it with `git show 7c3ac78:renderer/heats/shootout.ts`.
+- **`renderer/profiles.ts`** is the base only: `register(kind, ...)`. No kind is registered until the rulebooks (WP2).
+- **`renderer/levers.ts` and `renderer/estimates.ts`** hold what the kept systems used from the removed files: adding up the fuel effects, and the median or average for gaps and Fuel Range.
+- **Qualifying in championships**: the pole bonus, the "best qualifying" tie and the kind of a saved session stay in `championship.ts`, `champpoints.ts`, `championshipwords.ts` and `championshipui.ts`. No race setup can make one. WP7 replaces pole.
+- **Old fuel rules** with a target lap keep their fast and slow lap calculation (`legacyPace` in `renderer/engine/basics.ts`).
+- **Yellow target** (`yellowConfig`, the calls `yellowtarget` and `yellowfast`): the engine can do it, nothing sets it.
+- **`token` column** in the SQLite history tables: always 0; it goes with the data model (WP2).
+- **`sqlite-migration.ts`** stays, although the spec lists it: a new database and a restored JSON backup are made through it. There was no `migrate.ts`.
+- **`storage-activation.ts` `request()`** converts a JSON profile, but nothing in the app calls it: tests and QA scripts make their SQLite profiles with it. A profile that holds only a JSON database opens as JSON, without a question.
+- **`laneAllowed`** in `renderer/dstiming.ts` has no caller now.
+
+To look at:
+
+- **`tools/settings-index/`** still lists the App Settings pages of before 2.4.0, so its output cannot replace `renderer/settingsindex.js`. The Calculations entries were taken from it and put in by hand.
+- **`docs/REMAKE-INVENTORY.md`** is Timing's history and names removed systems.
+- **Pitstop Time Delta** went here and not in WP5, because it needed the Pitstop Time widget.
+- **"Endurance"** remains as the name of a widget theme and of a ready-made tyre wear system.
+
+Leftover search (only the kept items above, and tests with old setups, should answer):
+
+```
+git grep -nE "safetycar|pushsave|\bbop\b|tokensystem|swapSeats|shootout|resourcesystem|enduranceBy|swapMode|setSystem|disabledSystems|serviceStop|pitwidgets|racesystems|parallelport|serlines|plugintiming|distanceMode|laneDistances|heatSeeding|qualifying"
+```
+
+Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserve needsattention aiopit aiostrategy safetycartarget stinttime tokenclock enduroclock stints currentdriver nextdriver swaptimer swapsignal`; icons `safetycar pushsave tokens resources`; help topics `resources resourcerecovery servicestop swapseats endurance bop safetycar pushsave tokens`; CSS colours `--c-sc --c-ps --c-bop --c-tok --c-resource`; setup fields `safetyCar pushSave bop bopSystem tokenSystem resourceSystem disabledSystems distanceMode laneDistances pitHold serviceStop heatSeeding`.
