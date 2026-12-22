@@ -144,7 +144,7 @@ const LiveShowLib = (function (root: any) {
           .catch(e => console.error('Home could not be shown here:', e));
         return;
       }
-      boxed('ls-name', `<span class="ls-name-mark"><img src="assets/brand/rally-icon.png" alt=""><img class="ls-name-word" src="assets/brand/rally-wordmark-dark.svg" alt="SlotForge Rally"></span><small>${esc(what === 'gone' ? 'This layout was removed. Choose another one in Live Screens.' : 'The rally starts soon')}</small>`); // prettier-ignore
+      boxed('ls-name', `<span class="ls-name-mark"><img src="assets/brand/rally-icon.png" alt=""><img class="ls-name-word" src="assets/brand/rally-wordmark-dark.svg" alt="SlotForge Rally"></span><small>${esc(what === 'gone' ? 'This layout was removed. Choose another one in Live Screens.' : 'Every stage counts')}</small>`); // prettier-ignore
     }
     function build(v: SF.LiveScreenView) {
       if (v.what === 'idle') return idle(v.layout);

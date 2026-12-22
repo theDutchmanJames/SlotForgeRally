@@ -27,6 +27,7 @@ body.ls-still,body.ls-still *{cursor:none!important}
 .ls-qr b{font:600 4.4vh 'SF Roboto Mono',Consolas,monospace}.ls-qr p{margin:0;font-size:2.4vh;color:#aeb9c9}
 
 /* ---- pieces of the page and the phones ---- */
+.lp button,.lp-sheet button,.ls-dlg button{font-family:"Segoe UI",system-ui,sans-serif}
 .ls-pill{display:inline-flex;align-items:center;gap:6px;flex:none;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;background:var(--bg)}
 .ls-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .ls-pill.ok{border-color:color-mix(in srgb,#3ecf8e 45%,var(--line));background:color-mix(in srgb,#3ecf8e 13%,var(--panel));color:var(--ok)}

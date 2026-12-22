@@ -13237,12 +13237,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('state.tab') === 'database' && run('state.sub') === 'results' && run('state.resultsSub') === 'racing'
     );
     await home();
+    ctx.LiveScreens = { hide() {}, render: async (el: { innerHTML: string }) => void (el.innerHTML = 'LIVE SCREENS PAGE') }; // (the page itself: tests/livewindows.test.ts and the Electron run)
     await click({ go: 'live' });
     say(
       '...Live Screens is its own page (and opens no window); a shortcut that does not exist does nothing',
-      opened.length === nOpen && run('state.tab') === 'live' && (await click({ go: 'bogus' }), run('state.tab') === 'live')
+      opened.length === nOpen &&
+        run('state.tab') === 'live' &&
+        E('view').innerHTML === 'LIVE SCREENS PAGE' &&
+        (await home(), await click({ go: 'bogus' }), run('state.tab') === 'home')
     );
     await home();
+    delete ctx.LiveScreens;
     // a grid that is damaged still gives a Home with Start a race
     run(
       "state.settings.homeGrid = { cols: 'x', rows: 9, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { card: 'zzz' } }, { c: 1, r: 1, w: 1, h: 1, opt: { card: 'rules' } }] }"
@@ -15436,7 +15441,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const appSrc = require('fs').readFileSync(require('path').join(__dirname, '../renderer/app.js'), 'utf8');
     say(
       '1.38.1: the start of the window is guarded: a failure goes to bootFailed before releasing startup feedback',
-      /\}\)\(\)\.catch\(bootFailed\)\.finally\(\(\)=>\{if\(api\.startupReady&&location\.hash!=='#live'\)api\.startupReady\(\);\}\);$/.test(
+      /\}\)\(\)\.catch\(bootFailed\)\.finally\(\(\)=>\{if\(api\.startupReady&&!\/\^#\(live\|rally\)\/\.test\(location\.hash\)\)api\.startupReady\(\);\}\);$/.test(
         require('./source.cjs').flat(appSrc)
       ) && /function bootFailed\(e\)/.test(appSrc)
     );
