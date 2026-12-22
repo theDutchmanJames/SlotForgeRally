@@ -61,7 +61,7 @@ test('wrong tyre +0.40 and +1.91', () => {
   assert.equal(s5.effects[0].us, 402400);
   // the same through the event: car 7 on a new gravel soft set, light snow on stage 4, stage 5 damp
   const ev = { ...F.event(), weather: { 4: 'lightSnow', 5: 'damp' }, service: { 'e7@1': { tyres: 'gravelSoft', fuelL: 0, repair: [] } } };
-  const c = cfg({}, { service: { mode: 'show' }, weather: { mode: 'show', from: 'hand' } }),
+  const c = cfg({}, { service: { mode: 'clock' }, weather: { mode: 'clock', from: 'hand' } }),
     rs: Result[] = S.results(ev, F.results(), c);
   const add = (id: string) => rs.find(r => r.runId === id)!.shownUs - rs.find(r => r.runId === id)!.measuredUs;
   assert.deepEqual([add('e7@4'), add('e7@5')], [F.us(1.91), F.us(0.4)]);
@@ -84,7 +84,8 @@ test('wear and cliff', () => {
   );
 });
 
-// car 5 Bram Mulder on Stage 3: measured 52.184, half-laps at 12.960, 26.070, 39.090; the set has 48 % wear; the draws of the worked example
+// car 5 Bram Mulder on Stage 3: measured 52.184, half-laps at 12.960, 26.070, 39.090; the set has 48 % wear. The draws of the worked example (0.0412 and
+// 0.4807) are put in by hand: the event's own seed 48213 does not give them (it draws 0.753 for the car, 0.602 for its class: no puncture).
 const example = () => {
   const ev = { ...F.event('now'), service: { 'e5@0': { tyres: 'any', fuelL: 0, repair: [], wear: 48 } } },
     runs: Result[] = F.results('now'),

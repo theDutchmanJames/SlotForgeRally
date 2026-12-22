@@ -97,6 +97,40 @@ test('effects never send power commands', () => {
   }
 });
 
+test('a Show only system never changes an official time, for every mix of systems', () => {
+  // every mix of off, show and clock with at least one of both: the same official results as with the shown systems off
+  const official = (modes: string[]) => {
+    const c = all('clock');
+    SYSTEMS.forEach((s, i) => (c.game[s].mode = modes[i]));
+    return (S.results(F.event(), noted(), c) as (Result & { shownUs: number; reason?: string })[]).map(r => [r.runId, r.status, r.reason, r.measuredUs, r.stageUs, r.shownUs]); // prettier-ignore
+  };
+  const without = new Map<string, unknown>();
+  let mixes = 0;
+  for (let n = 0; n < 3 ** SYSTEMS.length; n++) {
+    const modes = SYSTEMS.map((_, i) => ['off', 'show', 'clock'][Math.floor(n / 3 ** i) % 3]);
+    if (!modes.includes('show') || !modes.includes('clock')) continue;
+    const quiet = modes.map(m => (m === 'show' ? 'off' : m)),
+      key = quiet.join();
+    if (!without.has(key)) without.set(key, official(quiet));
+    assert.deepEqual(official(modes), without.get(key), SYSTEMS.map((s, i) => s + ' ' + modes[i]).join(', '));
+    mixes++;
+  }
+  assert.equal(mixes, 243 - 32 - 32 + 1);
+});
+
+test('weather on Show only: the tyres count as dry, the difference is only shown', () => {
+  const ev = { ...F.event(), weather: { 5: 'damp' }, service: { 'e7@0': { tyres: 'gravelSoft', fuelL: 0, repair: [] } } };
+  const c = (mode: string) => F.cfg({ game: { tyres: { mode: 'clock' }, weather: { mode, from: 'hand' } } });
+  const run = (mode: string): Result => S.results(ev, F.results(), c(mode)).find((r: Result) => r.runId === 'e7@5');
+  const shown = run('show');
+  assert.equal(shown.stageUs, run('off').stageUs);
+  // 20.12 on gravel soft: dry tarmac +3 % = 0.6036 counts; damp would be +2 %: 0.2012 less, only shown
+  const wrong = shown.effects.filter(e => e.kind === 'wrongTyre') as (Result['effects'][number] & { detail: Record<string, unknown> })[];
+  assert.deepEqual(wrong.map(e => [e.us, e.counted]), [[603600, true], [-201200, false]]); // prettier-ignore
+  assert.deepEqual([wrong[1].detail.showOnly, wrong[1].detail.because], [true, ['weather']]);
+  assert.equal(run('clock').effects.find(e => e.kind === 'wrongTyre')!.us, 402400);
+});
+
 test('recalculate clock → show → clock gives the original result', () => {
   const ev = F.event(),
     first = Fx.recalculateEffects(ev, noted(), all('clock'));
