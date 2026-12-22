@@ -14,6 +14,10 @@ class JsonBulkStorage {
   constructor(db: JsonDatabase) {
     this.db = db;
   }
+  // rally results are only kept in SQLite: a file with them is refused here, never taken in without them
+  noRally(bundle: unknown) {
+    if (require('./rally-transfer').has(bundle)) throw Error(require('./rally-read').NEEDS_SQLITE + ' Nothing was changed.');
+  }
   assertExportTarget(file: string) {
     const normalized = (x: string) => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
     if ([this.db.file, this.db.settingsPath, this.db.resumeFile()].some(x => normalized(x) === normalized(file)))
@@ -29,6 +33,7 @@ class JsonBulkStorage {
     return Transfer.dependencies(this.db.data, picks);
   }
   async importItems(bundle: unknown) {
+    this.noRally(bundle);
     await this.db.fileIdle();
     return Transfer.apply(this.db, bundle);
   }
@@ -61,6 +66,7 @@ class JsonBulkStorage {
     // any: parsed JSON, checked by Backup.check
     const c = Backup.check(bundle);
     if (!c.ok) throw Error(c.error);
+    this.noRally(bundle);
     await this.db.sw.whenIdle();
     this.db.replaceAll(bundle.data);
   } // (2.2.5: no settings write on its way, so the restore writes the settings at once or fails as a whole)

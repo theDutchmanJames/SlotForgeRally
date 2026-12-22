@@ -388,13 +388,21 @@ function check(bundle: any) {
       return { ok: false, error: 'The file is damaged (sessions without results).' };
     if (list.length) summary[e] = { count: list.length, names: list.slice(0, 12).map(r => titleOf(e, r)) };
   }
+  // rally events with their runs stand beside the items (rally-transfer.ts)
+  const Rally = require('./rally-transfer');
+  if (Rally.has(bundle)) {
+    const rally = Rally.check(bundle.rally);
+    return rally.ok
+      ? { ok: true, summary, rally: { events: rally.events, runs: rally.runs, names: rally.names } }
+      : { ok: false, error: rally.error };
+  }
   return Object.keys(summary).length ? { ok: true, summary } : { ok: false, error: 'The file has nothing to import.' };
 }
 
 // Adds everything in the bundle to the database as new copies (new ids; links between the copies are kept; a clash of names gets "(imported)").
 // All or nothing: a damaged file that fails halfway leaves the database as it was.
 function apply(
-  db: { data: SF.DatabaseFile; touch?: (row: unknown) => void; saveNow?: () => void; save?: () => void }, // (db.ts's Database, or sqlite-bulk.ts's stand-in: its data and saveNow)
+  db: { data: SF.DatabaseFile; touch?: (row: unknown) => void; saveNow?: () => void; save?: () => void; remapped?: (map: object) => void }, // (db.ts's Database, or sqlite-bulk.ts's stand-in: its data and saveNow)
   bundle: any // any: imported file, checked by check()
 ) {
   const c = check(bundle);
@@ -529,6 +537,7 @@ function apply(
     throw x;
   } // (1.61.2: written at once even when the database writes its changes in the background: all or nothing)
   if (counts.laps === undefined) delete counts.laps;
+  db.remapped?.(map); // (the rally events of the file follow: sqlite-bulk.ts)
   return counts;
 }
 

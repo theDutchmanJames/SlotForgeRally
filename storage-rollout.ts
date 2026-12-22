@@ -10,7 +10,7 @@ const PROMPT = {
   title: 'Upgrade database storage',
   message: 'Switch your existing database to SQLite?',
   detail:
-    'SQLite saves individual records instead of rewriting the whole collection. SlotForge Rally will convert and verify a separate copy before opening it. Your original JSON database and settings stay untouched during conversion. Allow space for the original files, recovery copy and SQLite database; a large collection may take several minutes.\n\nAfter switching, new changes are saved only to SQLite. Export a current backup before returning to an older version. You can also convert later under App Settings → General → Database storage.',
+    'SQLite saves individual records instead of rewriting the whole collection. SlotForge Rally will convert and verify a separate copy before opening it. Your original JSON database and settings stay untouched during conversion. Allow space for the original files, recovery copy and SQLite database; a large collection may take several minutes.\n\nRally results (events, stage runs, records) are only saved in SQLite: with the JSON database no rally can be saved.\n\nAfter switching, new changes are saved only to SQLite. Export a current backup before returning to an older version. You can also convert later under App Settings → General → Database storage.',
   buttons: ['Convert and continue', 'Remind me in a week', 'Keep using JSON'],
   defaultId: 1,
   cancelId: 1,

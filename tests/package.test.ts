@@ -34,6 +34,7 @@ const mainText = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
   asks.push(...[...pre.matchAll(/editorSave\(\s*'[^']+',\s*'([^']+)'/g)].map(m=>m[1]));
   handles.push(...[...fs.readFileSync(path.join(root,'packipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'packs:'+m[1]));
   handles.push(...[...fs.readFileSync(path.join(root,'pluginipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'plugins:'+m[1]));
+  handles.push(...[...fs.readFileSync(path.join(root,'rally-ipc.js'),'utf8').matchAll(/(?:^|\n)\s*handle\(\s*'([^']+)'/g)].map(m=>'rally:'+m[1]));
   ok('every call of the preload script has a registered main-process handler (' + asks.length + ' channels), and none is left without a caller', asks.length > 20 && asks.every(c => handles.includes(c)) && handles.every(c => asks.includes(c)) && new Set(asks).size === asks.length);
   ok('the extra fields can be listed, added, deleted and moved to another group from a screen', ['custom:list', 'custom:add', 'custom:remove', 'custom:group'].every(c => asks.includes(c) && handles.includes(c)) && /setCustomFieldGroup: \(entity, id, group\) => editorSave\('setCustomFieldGroup',\s*'custom:group', entity, id, group\)/.test(pre) && mainText.includes("ipcMain.handle('custom:group', (_e, entity, id, group) => records.setCustomFieldGroup(entity, id, group))")); }
 ok('the data folder is fixed (the same for npm start, the installed app and the portable program) and only one copy can run', /setPath\('userData'/.test(mainText) && /requestSingleInstanceLock/.test(mainText));

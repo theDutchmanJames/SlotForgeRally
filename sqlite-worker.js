@@ -70,7 +70,9 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'homeSessions',
           'raceInputs',
           'raceSeason',
-          'raceCharts'
+          'raceCharts',
+          'rallyRead',
+          'rallyCheckpoint'
         ].includes(operation);
       if (!reads.has(operation) && !working) throw Error('Unsupported SQLite worker operation.');
       if (!store) throw Error('No SQLite copy is open.');
