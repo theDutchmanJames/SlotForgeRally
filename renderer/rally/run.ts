@@ -1,0 +1,177 @@
+// Rally run (SlotForge Rally): the timing of one attempt, always worked out from its raw crossings and the stage's settings, so it can be done again
+// after a setting changed. derive() gives the start, laps, splits, finish and measured time; practice() the practice laps; points() and deltas() compare
+// a run with the leader's at every split and lap line. Pure: no page, no clock.
+//
+// measuredUs: finish − start; max time: exactly the max time; not finished: none. A finish at exactly the max time is a finish.
+// A crossover's laps are its double laps; its half-laps are in `halves` (lane = the beam that ended it, on = the lane it was driven on) and are split 1 of
+// their double lap. A half-lap whose beam missed the car has no time.
+const RallyRunLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const S: typeof RallyStageLib = node ? require!('./stage.js') : root.RallyStage;
+  const C: typeof RallyCrossingsLib = node ? require!('./crossings.js') : root.RallyCrossings;
+
+  const beginOf = (a: SF.RallyAttempt): SF.RallyBegin => {
+    // after a stop by hand or a breakdown nothing counts any more (after max time a finish that was in time still can)
+    const cut = a.cut && a.cut.why !== 'maxTime' ? a.cut.us : undefined,
+      ends = [a.stopUs, cut].filter((v): v is number => v !== undefined);
+    return {
+      goUs: a.greenUs ?? a.powerUs,
+      armUs: a.armUs,
+      manualUs: a.manualUs,
+      ...(ends.length ? { endUs: Math.min(...ends) } : {})
+    };
+  };
+  const walk = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfg), beginOf(a));
+
+  function derive(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyTiming {
+    const rc = S.runCfg(cfg),
+      w = walk(a, cfg),
+      startUs = w.startUs,
+      flags = [...w.flags, ...(a.flags || [])];
+    let finishUs = w.finishUs,
+      manual = w.manual;
+    if (finishUs === null && a.stopUs !== undefined && startUs !== null && a.stopUs >= startUs) {
+      finishUs = a.stopUs;
+      if (!rc.finishByHand) manual = true;
+    }
+    // laps and splits
+    const laps: SF.RallyLap[] = [],
+      halves: SF.RallyHalf[] = [],
+      splits: SF.RallySplit[] = [];
+    let line: number | null = 0, // the previous lap line, µs from the start (null: its beam missed the car)
+      halfLine: number | null = 0,
+      point: number | null = 0; // the previous split or lap line
+    if (startUs !== null)
+      for (const m of w.marks) {
+        const cum = m.tUs === null ? null : m.tUs - startUs;
+        if (m.kind === 'split') {
+          splits.push({ lap: m.lap, k: m.k!, cumUs: cum!, sectorUs: m.inOrder && point !== null ? cum! - point : null });
+          point = cum;
+        } else if (rc.kind === 'crossover') {
+          const lap = Math.ceil(m.lap / 2),
+            first = m.lap % 2 === 1,
+            us = cum !== null && halfLine !== null ? cum - halfLine : null,
+            on: SF.RallyLane = first ? rc.startLane : rc.startLane === 1 ? 2 : 1;
+          halves.push({ n: m.lap, lap, lane: m.lane!, on, us, cumUs: cum, ...(m.missed ? { missed: true } : {}) });
+          if (first) {
+            if (cum !== null) splits.push({ lap, k: 1, cumUs: cum, sectorUs: us });
+          } else {
+            const both = halves[halves.length - 2];
+            laps.push({
+              n: lap,
+              us: cum !== null && line !== null ? cum - line : null,
+              cumUs: cum,
+              ...(m.missed || both.missed ? { missed: true } : {})
+            });
+            line = cum;
+          }
+          halfLine = cum;
+        } else {
+          laps.push({ n: m.lap, us: line === null ? null : cum! - line, cumUs: cum, sectorUs: point === null ? null : cum! - point });
+          line = point = cum;
+        }
+      }
+    // how it ended
+    let end: SF.RallyTiming['end'] = 'open';
+    if (finishUs !== null && startUs !== null && finishUs - startUs <= rc.maxUs) end = 'finished';
+    else {
+      if (a.cut) end = a.cut.kind;
+      else if (w.ended === 'overTime' || (finishUs !== null && startUs !== null)) end = rc.atMax;
+      finishUs = null;
+    }
+    const measuredUs = end === 'finished' ? finishUs! - startUs! : end === 'maxTime' ? rc.maxUs : null;
+    return {
+      startUs,
+      startBy: w.startBy,
+      ...(w.departureUs !== null ? { departureUs: w.departureUs } : {}),
+      ...(w.departureUs !== null && a.greenUs !== undefined ? { reactionUs: w.departureUs - a.greenUs } : {}),
+      laps,
+      halves,
+      splits,
+      ...(finishUs !== null ? { finishUs } : {}),
+      ...(measuredUs !== null ? { measuredUs } : {}),
+      ...(end === 'finished' && rc.kind === 'p2p' && point !== null && (!rc.splitsUsed || splits.length === rc.splits)
+        ? { finishSectorUs: measuredUs! - point }
+        : {}),
+      end,
+      manual: manual && end === 'finished',
+      flags: [...new Set(flags)],
+      expected: end === 'open' ? w.expected : null
+    };
+  }
+  // the raw crossings with what became of each (for the run detail and the stage test)
+  const verdicts = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyCrossing[] => {
+    const w = walk(a, cfg);
+    return a.raw.map((c, i) => ({ ...c, verdict: w.verdicts[i] }));
+  };
+
+  // practice: laps from the first crossing on (point-to-point: each start → finish is one), as many as the rulebook says, with no max time
+  function practice(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyPractice {
+    const rc = S.runCfg(cfg),
+      want = cfg.run.practice.mode === 'laps' ? cfg.run.practice.laps : 0,
+      free: SF.RallyRunCfg = { ...rc, startType: 'flying', behind: false, maxUs: Infinity, laps: want || 9999 },
+      laps: SF.RallyLap[] = [];
+    let startUs: number | null = null,
+      inRun = false;
+    if (rc.kind !== 'p2p') {
+      const w = C.walk(a.raw, free, { armUs: a.armUs }),
+        step = rc.kind === 'crossover' ? 2 : 1;
+      startUs = w.startUs;
+      inRun = startUs !== null;
+      let prev: number | null = startUs;
+      for (const m of w.marks)
+        if (m.kind === 'lap' && m.lap % step === 0) {
+          laps.push({
+            n: m.lap / step,
+            us: m.tUs !== null && prev !== null ? m.tUs - prev : null,
+            cumUs: m.tUs === null ? null : m.tUs - startUs!
+          });
+          prev = m.tUs;
+        }
+    } else {
+      // one run after the other: what follows a finish is the next run
+      let rest = [...a.raw].sort((x, y) => x.tUs - y.tUs),
+        from = a.armUs;
+      for (;;) {
+        const w = C.walk(rest, { ...free, laps: 1 }, { armUs: from });
+        inRun = w.startUs !== null && w.finishUs === null;
+        if (startUs === null || inRun) startUs = w.startUs ?? startUs;
+        if (w.finishUs === null) break;
+        laps.push({ n: laps.length + 1, us: w.finishUs - w.startUs!, cumUs: null });
+        from = w.finishUs + 1;
+        rest = rest.filter(c => c.tUs >= from!);
+      }
+    }
+    return { startUs, laps, inRun, done: want > 0 && laps.length >= want };
+  }
+
+  // every point a run passed with its time from the start, in the order of the stage: 'L1S1', 'L1', … and 'F' for the finish
+  function points(t: SF.RallyTiming): { key: string; cumUs: number }[] {
+    const out = [
+      ...t.splits.map(s => ({ key: `L${s.lap}S${s.k}`, cumUs: s.cumUs })),
+      ...t.laps.filter(l => l.cumUs !== null).map(l => ({ key: `L${l.n}`, cumUs: l.cumUs! }))
+    ].sort((a, b) => a.cumUs - b.cumUs);
+    return t.end === 'finished' && t.measuredUs !== undefined
+      ? [...out.filter(p => p.cumUs !== t.measuredUs), { key: 'F', cumUs: t.measuredUs }]
+      : out;
+  }
+  // the difference with another run at every point both have a time for (+ = slower)
+  function deltas(t: SF.RallyTiming, leader: SF.RallyTiming): { key: string; cumUs: number; deltaUs: number }[] {
+    const with_ = new Map(points(leader).map(p => [p.key, p.cumUs]));
+    return points(t)
+      .filter(p => with_.has(p.key))
+      .map(p => ({ ...p, deltaUs: p.cumUs - with_.get(p.key)! }));
+  }
+  // where a running car would finish, going by the leader's time and the last delta
+  function projected(t: SF.RallyTiming, leader: SF.RallyTiming, leaderStageUs: number): number | null {
+    const d = deltas(t, leader);
+    return d.length ? leaderStageUs + d[d.length - 1].deltaUs : null;
+  }
+
+  const api = { derive, verdicts, practice, points, deltas, projected, walk };
+  root.RallyRun = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var RallyRun: typeof RallyRunLib;
