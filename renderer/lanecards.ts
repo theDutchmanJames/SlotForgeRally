@@ -1,12 +1,12 @@
 // The lane cards (1.72.0): the Race Director of the Race tab and of the Race Director page (phone, tablet, second computer) as one card for each lane, so that two to four lanes fit on a screen without scrolling.
-// A card holds the pads of the lane (penalty points, race time, laps, damage points, championship points) as [−] number [+], the named penalties, the damage incidents, a failure, the Balance of Power and the tyre of the car.
+// A card holds the pads of the lane (penalty points, race time, laps, damage points, championship points) as [−] number [+], the named penalties, the damage incidents, a failure and the tyre of the car.
 // Above the cards: Undo and the last thing that was done, and the weather. Next to them (2 lanes) or in a drawer (3 lanes or more): the log. On a narrow screen (a phone) only the lane that is picked is shown, with a strip of lanes above it.
-// Nothing here has rules of its own: what a button may do comes from the same views as the old folders (Damage.view, Failures.view, Bop.view, Wx.view, the penalty rules of the cars) and what it does goes through the same commands (o.send).
-// The old folders (Adjust, Penalties, Balance of Power, Damage, Car Failures) are still there: App Settings > Race Director > "Race Director view" switches between the two (the setting directorView: 'cards' or 'folders').
+// Nothing here has rules of its own: what a button may do comes from the same views as the old folders (Damage.view, Failures.view, Wx.view, the penalty rules of the cars) and what it does goes through the same commands (o.send).
+// The old folders (Adjust, Penalties, Damage, Car Failures) are still there: App Settings > Race Director > "Race Director view" switches between the two (the setting directorView: 'cards' or 'folders').
 //
 // o: { eng (the engine, or a function that gives the current one), lanes: [lane numbers (0...)], phase() (running, paused, ...), now() (the clock of the screen, as performance.now()), settings() (the pad values: the race setup's own, else the app's),
-//      penalty() (is there a penalty system), penaltyTypes() ([{ name, cost }]: the named penalties), champ() (are there championship points), tyre (false: no tyre button, e.g. a Time Token Session),
-//      send: { pad(group, lane, amount), assign(lane, typeIndex), damage(lane, points), failure(lane, k) (k -1: at random), failureClear(lane), bop(lane, how), weather(state) },
+//      penalty() (is there a penalty system), penaltyTypes() ([{ name, cost }]: the named penalties), champ() (are there championship points), tyre (false: no tyre button),
+//      send: { pad(group, lane, amount), assign(lane, typeIndex), damage(lane, points), failure(lane, k) (k -1: at random), failureClear(lane), weather(state) },
 //      refresh() (draw the page again; default: update), raceKey() (changes with the race or the heat: the picked lane and Undo start again), memory ({ hist, pick, pop, log, key }: kept by a page that builds the cards again),
 //      openTyre(lane) (default: open the Tyre Change folder), bind (default true: take the clicks) }
 // Built once; update() only changes what changed, so a button never moves under a finger (and what you type in "other" stays).
@@ -58,7 +58,6 @@ const LaneCards = (() => {
       champ = !!(o.champ && o.champ());
     const dv = Damage.view(eng, lanes, t, phase),
       fv = Failures.view(eng, lanes, t, phase),
-      bv = Bop.view(eng, lanes, phase),
       wv = Wx.view(eng, phase, t, lanes),
       tv = Wx.tyreView(eng, phase, lanes);
     const wear = eng.tyrewear && typeof TyreWear !== 'undefined' ? TyreWear.view(eng, lanes, t) : null;
@@ -77,8 +76,7 @@ const LaneCards = (() => {
       const c = eng.cars.find((x: SF.Car) => x.lane === lane);
       if (!c) return { lane, show: false };
       const drow = dv.on ? dv.rows.find(r => r.lane === lane) || null : null,
-        frow = fv.on ? fv.rows.find(r => r.lane === lane) || null : null,
-        brow = bv.on ? bv.rows.find(r => r.lane === lane && r.show) || null : null;
+        frow = fv.on ? fv.rows.find(r => r.lane === lane) || null : null;
       const trow = tv.rows.find((r: { lane: number }) => r.lane === lane) || null,
         wrow = wear ? wear.rows.find((r: { lane: number }) => r.lane === lane) || null : null;
       const pads: Record<string, SF.LaneCardPad> = {};
@@ -129,19 +127,6 @@ const LaneCards = (() => {
             : null,
         dmg: drow ? { give: racing && !!drow.give, take: !!drow.take, note: drow.note || '', chip: drow.chip } : null,
         fail: frow ? { give: racing && !!frow.give, clear: racing && !!frow.clear, chip: frow.chip, note: frow.note || '' } : null,
-        bop: brow
-          ? {
-              now: brow.now,
-              kind: brow.kind,
-              held: !!brow.held,
-              to: brow.to || '',
-              hinder: brow.hinder,
-              help: brow.help,
-              off: brow.off,
-              auto: brow.auto,
-              accept: brow.accept
-            }
-          : null,
         tyre: trow ? { code: trow.code, name: trow.tyre, color: trow.color, pct: wrow ? `${wrow.shown}%` : '' } : null
       };
     });
@@ -151,9 +136,8 @@ const LaneCards = (() => {
       steps,
       incidents,
       failures: fv.on ? fv.failures : [],
-      usable: !!(groups.length || bv.on || fv.on || wv.on),
+      usable: !!(groups.length || fv.on || wv.on),
       wx: { on: wv.on, info: wv.info || '', buttons: wv.buttons || [] },
-      bopInfo: bv.on ? bv.info : '',
       rows,
       log: PenaltyPanel.logHtml(eng)
     };
@@ -381,25 +365,11 @@ const LaneCards = (() => {
         cd.pops.pen = { el: cd.penPop, opener: cd.penB };
         cd.pops.dmg = { el: cd.dmgPop, opener: cd.dmgB };
         cd.pops.fail = { el: cd.failPop, opener: cd.failB };
-        // Balance of Power: Hinder, Off, Auto (or Accept), Help
-        cd.bopSub = h('span', 'lc-bopsub muted');
-        cd.bopBtns = {};
-        const seg = h('div', 'lc-seg', { role: 'group', 'aria-label': 'Balance of Power' });
-        ['hinder', 'off', 'auto', 'accept', 'help'].forEach(k => {
-          const b = btn('lc-segb', k[0].toUpperCase() + k.slice(1), { 'data-lc-bop': k, 'aria-pressed': 'false' });
-          cd.bopBtns[k] = b;
-          seg.appendChild(b);
-        });
-        cd.bop = h('div', 'lc-bop', { hidden: true }, [
-          h('div', 'lc-padl', null, [h('span', null, { text: 'BALANCE OF POWER ' }), cd.bopSub]),
-          seg
-        ]);
         cd.el = h('section', 'lc-card', { 'data-lc-lane': lane, 'data-kind': 'ok', 'data-sel': 'false', hidden: true }, [
           h('header', 'lc-head', null, [h('span', 'lc-num', { text: String(lane + 1) }), cd.who, cd.car, cd.tyre]),
           cd.chips,
           cd.pads,
-          cd.acts,
-          cd.bop
+          cd.acts
         ]);
         ui.cardsBox.appendChild(cd.el);
         cards.push(cd);
@@ -565,7 +535,7 @@ const LaneCards = (() => {
         flag(cd.el, 'data-sel', r.lane === mem.pick);
         flag(sp.sb, 'aria-pressed', r.lane === mem.pick);
         flag(sp.dot, 'data-kind', r.kind);
-        // the tyre (every race except a Time Token Session)
+        // the tyre
         cd.tyre.hidden = o.tyre === false || !r.tyre;
         if (r.tyre) {
           set(cd.ring, r.tyre.code === 'INT' ? 'I' : r.tyre.code);
@@ -634,19 +604,6 @@ const LaneCards = (() => {
         }
         cd.acts.hidden =
           cd.adjB.hidden && cd.penB.hidden && cd.dmgB.hidden && cd.failB.hidden && cd.failClr.hidden && cd.retB.hidden && cd.unretB.hidden;
-        // Balance of Power
-        cd.bop.hidden = !r.bop;
-        if (r.bop) {
-          set(cd.bopSub, [r.bop.now, r.bop.held ? 'held' : '', r.bop.to ? `→ ${r.bop.to}` : ''].filter(Boolean).join(' · '));
-          ['hinder', 'off', 'auto', 'accept', 'help'].forEach(k => {
-            const x = r.bop[k],
-              b = cd.bopBtns[k];
-            b.hidden = x.show === false;
-            b.disabled = !!x.disabled;
-            set(b, x.text);
-            flag(b, 'aria-pressed', !!x.on);
-          });
-        }
       });
       // the log
       if (v.log !== logKey) {
@@ -804,11 +761,6 @@ const LaneCards = (() => {
       }
       if ((b = t.closest('[data-lc-failclear]'))) {
         if (!b.disabled && send.failureClear) send.failureClear(laneOf(b));
-        unfocus(b);
-        return refresh();
-      }
-      if ((b = t.closest('[data-lc-bop]'))) {
-        if (!b.disabled && send.bop) send.bop(laneOf(b), b.dataset.lcBop);
         unfocus(b);
         return refresh();
       }

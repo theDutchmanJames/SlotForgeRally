@@ -126,40 +126,37 @@ test('a failed crossing callback pauses the race and reports the error',()=>{
  link.feed(packet({marker:true}));assert.equal(phase,'paused');assert.equal(faults.length,1);assert.deepEqual(errors,['failed processing']);b.off();
 });
 
-const E=require('../renderer/engine'),Tw=require('../renderer/tyrewear'),Ps=require('../renderer/pushsave'),W=require('../renderer/weather'),Dm=require('../renderer/damage'),Sc=require('../renderer/safetycar'),Res=require('../renderer/resources');
+const E=require('../renderer/engine'),Tw=require('../renderer/tyrewear'),W=require('../renderer/weather'),Dm=require('../renderer/damage');
 const systemConfig=()=>({type:'race',laps:100,minLap:800,maxLap:30000,entries:[{lane:0,driverId:'d1',carId:'c1',tyre:'M'},{lane:1,driverId:'d2',carId:'c2',tyre:'M'}],
  fuel:{on:true,tank:100,perLap:2,rate:20,pitHold:1000},
- pushsave:Ps.clean({mode:'median',benchmark:'track',trackTarget:10,from:1}),
  tyrewear:Tw.clean({tempOn:'on',changeSeconds:2,tyres:{M:{wear:2}}}),
  weather:W.clean({startMode:'manual'}),
  damage:Dm.clean({levels:[{name:'Dent',from:1,seconds:2,action:'repair'}]}),
  penalty:E.penaltyConfig({everyPoints:5,everySeconds:2}),
- safetycar:Sc.clean({target:15,points:2}),bop:{mode:'manual'},
- resources:Res.prepare({id:'ds-stock',...Res.clean({owner:'car',tyres:{M:3,H:3,W:3},repairsOn:true,repairs:2})},{runId:'ds-test'})});
-for(const model of ['ds200','ds300'])test(model+' matches the normal race engine with all resource/pace/weather/pit systems enabled',()=>{
+ yellow:{target:15000,points:2}});
+for(const model of ['ds200','ds300'])test(model+' matches the normal race engine with all fuel/tyre/weather/damage/pit systems enabled',()=>{
  const cfg=systemConfig(),h=harness(structuredClone(cfg),model),normal=createRace(structuredClone(cfg));h.start();normal.start(0);
  h.send(100,{marker:true});normal.cross(0,100,{startOnly:true});
  let n=1;const cross=(t: number,ms: number)=>{h.send(t,{n:++n,ticks:ms*10});normal.cross(0,t);};
  cross(10100,10000);cross(19600,9500);cross(30600,11000);
  assert(h.r.cars[0].fuel<100);assert(h.r.cars[0].twLife<100);assert(h.r.cars[0].twTemp>0);
- for(const r of [h.r,normal]){r.bopSet(0,-20,31000);r.wxSet('wet',31000,'director');r.setFlag('yellow',30600);r.addDamage(0,1,32000);}
+ for(const r of [h.r,normal]){r.wxSet('wet',31000,'director');r.setFlag('yellow',30600);r.addDamage(0,1,32000);}
  cross(40600,10000);assert(h.r.cars[0].yellowFast.length>0);
  for(const r of [h.r,normal]){r.block(0,45000);r.tick(55000);r.unblock(0,55000);r.setFlag('green',55000);}
  // Manual pit entry moved the engine baseline. The next DS interval includes
  // that entry and must be discarded in favour of Timing's current baseline.
  h.send(60600,{n:++n,ticks:200000});normal.cross(0,60600);
- assert.equal(h.r.cars[0].dmg,0);assert(h.r.resources.events.length>2);
- assert.deepEqual(h.r.cars,normal.cars);assert.deepEqual(h.r.resources,normal.resources);assert.deepEqual(h.r.events,normal.events);assert.equal(h.faults.length,0);
+ assert.equal(h.r.cars[0].dmg,0);
+ assert.deepEqual(h.r.cars,normal.cars);assert.deepEqual(h.r.events,normal.events);assert.equal(h.faults.length,0);
 });
-test('DS measured pace, rather than serial arrival jitter, drives Push & Save and tyre wear',()=>{
+test('DS measured pace, rather than serial arrival jitter, is the lap of the race, and fuel and tyres are used by the lap',()=>{
  const cfg=systemConfig();cfg.tyrewear=Tw.clean({tempOn:'off',effect:'off',tyres:{M:{wear:2}}});cfg.weather=null;const h=harness(cfg);h.start();h.send(100,{marker:true});
  h.send(12000,{n:2,ticks:100000}); // 11.9s on the host, 10s measured by DS.
- const effect=Ps.lapEffect(h.r.pushSave,{lapMs:10000,ref:10000,lapNo:1});
- assert.equal(h.r.cars[0].laps[0],10000);assert(Math.abs(h.r.cars[0].fuel-(100-2*effect.fuel))<1e-6,JSON.stringify({fuel:h.r.cars[0].fuel,ps:h.r.cars[0].psNow,effect,config:h.r.pushSave}));
- assert(Math.abs(h.r.cars[0].twLife-(100-2*effect.tyres))<1e-6);assert.equal(h.r.cars[0].total,12000);
+ assert.equal(h.r.cars[0].laps[0],10000);assert(Math.abs(h.r.cars[0].fuel-98)<1e-6);
+ assert(Math.abs(h.r.cars[0].twLife-98)<1e-6);assert.equal(h.r.cars[0].total,12000);
 });
-test('practice, qualifying, timed/endurance and lap races accept DS input through normal scoring',()=>{
- for(const type of ['practice','qualifying','timed','race']){
+test('practice, timed and lap races accept DS input through normal scoring',()=>{
+ for(const type of ['practice','timed','race']){
   const h=harness({type,duration:60,laps:3});h.start();h.send(100,{marker:true});h.send(5100,{n:2});h.send(10100,{n:3});h.send(15100,{n:4});
   assert.equal(h.r.cars[0].laps.length,3);assert.equal(h.r.cars[0].best,5000);
   assert.equal(h.r.cars[0].done,type==='race');assert.equal(h.faults.length,0);
@@ -167,12 +164,12 @@ test('practice, qualifying, timed/endurance and lap races accept DS input throug
 });
 
 
-test('a fresh Time Token stint does not inherit the previous stint counter',()=>{
+test('a car whose lap list was replaced does not inherit the counter of before',()=>{
  const h=harness({type:'practice'});h.start();h.send(100,{marker:true});h.send(5100,{n:2});
- h.r.restartCar(0,10000);h.send(10100,{n:10,marker:true});h.send(15100,{n:11});
+ Object.assign(h.r.cars[0],{laps:[],last:10000,started:false});h.send(10100,{n:10,marker:true});h.send(15100,{n:11});
  assert.equal(h.r.status,'running');assert.deepEqual(h.r.cars[0].laps,[5000]);assert.equal(h.faults.length,0);
 });
-test('unpaid Time Token lanes cannot raise packet faults and can start cleanly when paid',()=>{
+test('lanes that are not allowed cannot raise packet faults and can start cleanly when they are',()=>{
  let allowed=false,at=0;const faults=[],link=DS.createLink({now:()=>at}),r=createRace({type:'practice',entries:[{lane:0}]});link.setConnected(true,'ds300');r.start(0);
  const b=DS.bind({link,engine:()=>r,phase:()=>r.status,lanes:1,laneAllowed:()=>allowed,crossCar:(i: number,t: number,_held: boolean,o: unknown)=>r.cross(i,t,o),onFault:(m: string)=>faults.push(m)});
  link.feed(packet({n:1}));link.feed(packet({n:1,ticks:60000}));assert.equal(faults.length,0);assert.equal(r.cars[0].laps.length,0);
@@ -194,12 +191,12 @@ test('DS laps feed class and heat scoring without changing measured times',()=>{
  const heat=E.createHeatRace({participants:entries,schedule:[entries.map((e,p)=>({p,lane:e.lane}))],lanes:2,resultBy:'points',points:[10,8],multiclass});heat.record(h.r);
  assert.deepEqual(heat.overall().map((x: DsTestOverallRow)=>x.scorePoints),[10,8]);
 });
-test('DS laps continue after an endurance driver swap and frozen plugin rules use measured time',()=>{
- const En=require('../renderer/endurance'),Rules=require('../renderer/ruleplugin');
+test('frozen plugin rules use the measured time',()=>{
+ const Rules=require('../renderer/ruleplugin');
  const rulePlugin=Rules.snapshot({api:1,id:'test.rules',name:'Test',version:'1.0.0',digest:'a'.repeat(64),settings:{},plan:{lapTimeMs:{op:'if',args:[{op:'lt',args:[{var:'lapMs'},6000]},1000,0]}}});
- const h=harness({type:'timed',duration:600,endurance:En.clean({sessionType:'endurance',swapMode:'free',swapConfirm:'button'}),rulePlugin,entries:[{lane:0,driverId:'a',teamId:'t',roster:[{id:'a',name:'Alex'},{id:'b',name:'Bea'}]}]});h.start();h.send(100,{marker:true});h.send(5500,{n:2,ticks:50000});
+ const h=harness({type:'timed',duration:600,rulePlugin,entries:[{lane:0,driverId:'a',teamId:'t',roster:[{id:'a',name:'Alex'},{id:'b',name:'Bea'}]}]});h.start();h.send(100,{marker:true});h.send(5500,{n:2,ticks:50000});
  assert.equal(h.r.pluginTimeOf(h.r.cars[0]),1000);assert.equal(h.r.cars[0].best,5000);
- assert.equal(h.r.swap(0,5600).to,'b');h.send(10700,{n:3,ticks:50000});assert.equal(h.r.cars[0].driverId,'b');assert.deepEqual(h.r.cars[0].laps,[5000,5000]);assert.equal(h.faults.length,0);
+ h.send(10700,{n:3,ticks:50000});assert.deepEqual(h.r.cars[0].laps,[5000,5000]);assert.equal(h.faults.length,0);
 });
 
 // (2.7.1) the DS-030, DS-200b and DS-300 RC race too

@@ -18,9 +18,6 @@ test('pending red interruption survives recovery, lap removal and repeated flags
  const r=race();r.cross(0,10000);r.setFlag('red',14000);const b=race();assert.equal(b.restore(r.snapshot(14000)),true);b.resume(114000);b.cross(0,116000);assert.equal(b.cars[0].invalid[0],1);b.removeLap(0,0,true);assert.equal(b.cars[0].redLaps[0],0);assert.equal(b.setInvalid(0,0,false),false);
  const a=race();a.cross(0,10000);a.setFlag('red',11000);a.setFlag('red',12000);a.setFlag('red',13000);a.setFlag('red',14000);a.cross(0,15000);assert.deepEqual(a.cars[0].redLaps,[1]);
 });
-test('Time Token lane restart clears a previous driver’s pending interruption',()=>{
- const r=race();r.setFlag('red',1000);r.setFlag('red',2000);r.restartCar(0,2100,{driverName:'New'});r.cross(0,3000);r.cross(0,13000);assert.deepEqual(r.cars[0].invalid,[]);
-});
 const setups=[{id:'p',sessionType:'practice'},{id:'q',sessionType:'qualifying'},{id:'r',sessionType:'race'}];
 const champ=()=>C.clean({id:'c',name:'Club',rounds:[{id:'round',sessions:[{id:'p1',setup:'p'},{id:'q1',setup:'q'},{id:'r1',setup:'r'}]}]},true);
 test('practice and qualifying skip independently and preserve actual driven counts',()=>{

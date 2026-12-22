@@ -12,12 +12,6 @@ declare namespace SF {
   }
   /** the saved systems of Calculations' topics, by kind (calculationsui.ts render: api.list of each kind) */
   type CalcRefs = Record<string, RecordBase[]>;
-  /** the example of the pace topic (calculationsui.ts EXAMPLE): an input writes its text back, so the lap and the target can be text */
-  type CalcExample = {
-    laps: string;
-    lap: number | string;
-    target: number | string;
-  };
   /** a control of the Estimate preferences form (calculationsui.ts extraControls): a number written into it is made text by the page */
   interface CalcFormControl extends HTMLElement {
     get value(): string;
@@ -26,27 +20,6 @@ declare namespace SF {
   /** the Estimate preferences form (calculationsui.ts extraControls, wireTools): its inputs and selects, by name */
   interface CalcExtraForm extends HTMLFormElement {
     readonly elements: HTMLFormControlsCollection & Record<string, CalcFormControl>;
-  }
-  /** a race or a driver to pick from in Calculations' lap source (calculationsui.ts loadRaces, loadLaps) */
-  interface CalcPick {
-    id: string;
-    name: string;
-  }
-  /** a saved race in api.historyPage's list as Calculations reads it (a saved session always has its date) */
-  type CalcHistoryRace = Session & { date: string };
-  /** a lap of a saved race (api.historySession): a saved lap always has its number */
-  type CalcRaceLap = Lap & { lapNumber: number };
-  /** where the example laps of the pace topic come from (calculationsui.ts lapSource): typed, or the laps of a driver in a saved race; left:
-   * whether each earlier lap is left out of the benchmark */
-  interface CalcLapSource {
-    kind: string;
-    race: string;
-    driver: string;
-    races: CalcPick[] | null;
-    laps: CalcRaceLap[] | null;
-    left: boolean[];
-    revision?: unknown;
-    drivers?: CalcPick[];
   }
   /** a saved kind of record as schema.ts describes it, as Calculations reads it (state.schema[e]): its name and its fields */
   interface CalcSchemaEntry {
@@ -127,16 +100,6 @@ declare namespace SF {
     note: string;
     tyres: Record<string, TyreWearCurve>;
   }
-  /** the pace factor of a race configuration from before Push and Save took it over, kept for a frozen race (tyrewear.ts paceReference,
-   * paceMultiplier: the benchmark and policy are passed on to pushsave.ts) */
-  interface TyreWearLegacyPace {
-    on?: boolean;
-    benchmark?: unknown;
-    trackTarget?: unknown;
-    pacePolicy?: unknown;
-    strength?: string;
-    response?: Record<string, unknown>;
-  }
   /** a car's row of the tyre view, for the Tyre Change folder, the widgets and the grids (tyrewear.ts view, from the engine's twOf) */
   interface TyreWearViewRow {
     /** with custom tyres: the icon of the tyre, and every tyre of the system */
@@ -171,19 +134,6 @@ declare namespace SF {
     teamName: string;
     teamDrivers: string[];
     mand: ReturnType<Race['mandOf']>;
-  }
-
-  // ---- the Pace meter widget (pacewidgets.ts) ----
-  /** what the Pace meter draws of a car (engine.ts psInfo, whose ref is the benchmark lap in ms; or the made-up one of pacewidgets.ts sampleInfo) */
-  interface PaceMeterInfo {
-    kind: string;
-    /** the pace over the benchmark (%); none while the lap wears as usual */
-    p?: number | null;
-    why: string;
-    tyres: number;
-    fuel: number;
-    ref: number;
-    src?: unknown;
   }
 }
 
@@ -254,8 +204,6 @@ declare namespace SF {
     past?: TimingPriorEntry[] | null;
     /** the championship points: of the heats that are done (done: per driver or team), and per place now (list) */
     champ?: { on: boolean; list: number[]; done: Map<string | undefined, number> } | null;
-    /** a Time Token Session: the token clocks of the lanes (tokens.ts view) */
-    tokens?: TimingTokenClocks | null;
     layout?: Partial<WidgetLayout> | null;
     rowDesigns?: RowDesign[];
     chartDesigns?: ChartDesign[];
@@ -291,18 +239,15 @@ declare namespace SF {
     endAt: number;
     type: string;
     cfg: Race['cfg'];
-    rndSoon?: boolean;
     fuel: FuelSettings;
     penalty: PenaltySettings;
     yellow: YellowSettings;
-    safetyCar: SafetyCarSettings | null;
-    endurance: EnduranceSettings | null;
     damage: DamageSettings | null;
     failures: FailureSettings | null;
     /** a Distance Race: the distance and the length of every lane (distance.ts config; null: a race of laps or time) */
     distance?: { distance: number; lanes: { lane: number; length: number }[] } | null;
     tyrewear: TyreWearSettings | null;
-    pushSave: PushSaveSettings | null;
+    weather: Race['weather'];
     pitControl?: PitControlSettings | null;
     elapsed(t: number): number;
     lapElapsed(i: number, t: number): number;
@@ -314,11 +259,8 @@ declare namespace SF {
     limitOf?(c: Car): number;
     lapsOf?(c: Car): number;
     spentOf?(c: Car, t: number, penalties: boolean): number;
-    enLook?(i: number, t: number): TimingSwapLook | null;
     damageOf?(i: number, t: number): DamageView | null;
     failureOf?(i: number, t: number): (FailureView & { lapsLeft: number | null }) | null;
-    systemEnabled?(key: string): boolean;
-    psInfo(c: Car): PushSaveInfo | null;
   }
   /** the race setup as the widgets read it (a preview has only some of its fields, its session type always; solo and ofType: a Solo race, a race of another kind) */
   type TimingSetup = Partial<RaceSetup> & { sessionType: string; solo?: boolean; ofType?: string };
@@ -391,26 +333,6 @@ declare namespace SF {
     time: number;
     name?: string;
   }
-  /** the token clocks of a Time Token Session (tokens.ts view) */
-  interface TimingTokenClocks {
-    stateOf(lane: number, T: number): string;
-    left(lane: number, T: number): number;
-    warnColor: string;
-    outColor: string;
-  }
-  /** what timing.ts reads of a car's swaps in an Endurance Race (engine.ts enLook, on endurance.ts look) */
-  interface TimingSwapLook {
-    /** ok, soon, due or overdue */
-    state: string;
-    left: number | null;
-    /** seconds overdue */
-    over: number;
-    stintMs: number;
-    standLeft: number | null;
-    /** who is at the wheel, and who is next */
-    driver: string;
-    next: string;
-  }
   /** the laps of a car that count for its average and median, worked out once per paint (timing.ts lapStats) */
   interface TimingLapStats {
     laps: readonly number[];
@@ -481,7 +403,7 @@ declare namespace SF {
 }
 
 // The types of part d of set r8 of docs/typescript-plan.md, phase 8 (the Performance figures, the announcer, the packs,
-// the rule plugins, the widget settings, the database views, the seat swap, the DS simulator and protocol, the Trackmate monitor, BoP and the
+// the rule plugins, the widget settings, the database views, the DS simulator and protocol, the Trackmate monitor, BoP and the
 // smaller screens beside them): what those files make and pass around that the shared types do not already name.
 declare namespace SF {
   // ---- perf.ts: the Performance line and report ----
@@ -877,27 +799,10 @@ declare namespace SF {
     note?: string;
   }
 }
-// Swap Seats (heats/swapseats.ts)
+// The rows of a heat (engine/heats.ts)
 declare namespace SF {
-  /** the car of a lane as a saved Swap Seats race keeps it (heats/swapseats.ts keep; session.laneCars) */
-  interface SwapSeatsLaneCar {
-    lane: number;
-    carId: string;
-    carName: string;
-  }
-  /** how a lane car did over all heats of a saved race (heats/swapseats.ts cars) */
-  interface SwapSeatsCarRow extends SwapSeatsLaneCar {
-    laps: number;
-    best: number | null;
-    by: string;
-    drivers: number;
-  }
-  interface Session {
-    /** the cars of the lanes of a Swap Seats race (race.ts; heats/swapseats.ts keep) */
-    laneCars?: SwapSeatsLaneCar[];
-  }
   interface HeatResultRow {
-    /** the lane car of the row, its best lap and its time with penalties (engine/heats.ts; heats/swapseats.ts) */
+    /** the lane car of the row, its best lap and its time with penalties (engine/heats.ts) */
     carId?: string;
     best?: number;
     spentPen?: number;
@@ -985,15 +890,6 @@ declare namespace SF {
     log: TmMonitorLine[];
   }
 }
-// Balance of Power (bop.ts)
-declare namespace SF {
-  /** a stretch of a race in which a car had BoP: its percentage, the first and the last lap it applied to (null: it still applies) (bop.ts periodsOf) */
-  interface BopPeriod {
-    pct: number;
-    from: number;
-    to: number | null;
-  }
-}
 // The plugin pages (pluginpages.ts)
 declare namespace SF {
   interface PluginDisplayView {
@@ -1004,8 +900,7 @@ declare namespace SF {
   type PluginDisplaySetting = NonNullable<PluginDisplayView['settings']>[number];
 }
 
-// Types of set r8 (part e): the audio set editor's studio (audiostudio.ts), Layout Try in the Layout Editor (layouttry.ts) and the Resource
-// Systems' editor and race panel (resourceui.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
+// Types of set r8 (part e): the audio set editor's studio (audiostudio.ts), Layout Try in the Layout Editor (layouttry.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
 declare namespace SF {
   // ---- the audio set editor (audiostudio.ts) ----
   /** (merged) a sentence of an audio set also keeps the name of its recording (audioedit.ts writes it with the file) */
@@ -1083,29 +978,5 @@ declare namespace SF {
     instead: string;
     setups: RaceSetup[];
     used: LayoutTrySetupUse[];
-  }
-
-  // ---- the Resource Systems (resourceui.ts) ----
-  /** the Resource System being edited (resourceui.ts resourceEditor): its id once saved, the form's draft (its fields are read and written by
-   * the name in the form's data-resource), whether it changed or is saving, and the open section of the rail */
-  interface ResourceEditorState {
-    id?: string;
-    draft: ResourceSettings & { [field: string]: unknown };
-    dirty: boolean;
-    saving?: boolean;
-    rail?: string;
-  }
-  /** a change of an account as the ledger keeps it (resource-checkpoint.ts: the race's event with its run, when it was recorded, and the
-   * owner's name and Resource System) */
-  interface ResourceLedgerEntry extends ResourceEvent {
-    runId: string;
-    date: string;
-    ownerName: string;
-    profileId: string;
-  }
-  /** (merged) what resources.ts attach adds to a race that has resources: the balance of a car's owner, and the director's adjustment */
-  interface RaceScreenEngine {
-    resourceBalance?(c: Car): Record<string, number>;
-    resourceAdjust?(i: number, kind: string, n: number, reason: string, t?: number): boolean;
   }
 }

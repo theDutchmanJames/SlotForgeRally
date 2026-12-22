@@ -135,8 +135,6 @@ declare namespace SF {
     importCancel(): Promise<any>;
     /** asks 'storage:status' */
     storageStatus?(): Promise<any>;
-    /** asks 'storage:activate' */
-    activateSqlite(): Promise<any>;
     /** asks 'backup:save' */
     backupSave(): Promise<any>;
     /** asks 'backup:open' */
@@ -185,10 +183,6 @@ declare namespace SF {
     setSettings(patch: any): Promise<any>;
     /** asks 'perf:stats' */
     perfStats(): Promise<any>;
-    /** asks 'resources:begin' */
-    resourceBegin(id: any, context: any): Promise<any>;
-    /** asks 'resources:ledger' */
-    resourceLedger(): Promise<any>;
     /** asks 'resume:get' */
     getResume?(): Promise<any>;
     /** asks 'resume:save' */

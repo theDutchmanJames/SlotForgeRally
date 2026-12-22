@@ -92,18 +92,15 @@ const AUDIO_CAT_ICONS = {
   'Progress & milestones': 'timing',
   'Laps & records': 'star',
   'Fuel Systems': 'fuel',
-  'Pits & Service Stop': 'garage',
+  'Pit stops': 'garage',
   'Tyre Wear Systems': 'tyre',
   'Penalty Systems': 'penalty',
-  'Flags & Safety Car': 'safetycar',
+  Flags: 'flag',
   'Timing hardware': 'bolt',
   'Results & championship': 'championship',
   'Weather Systems': 'weather',
-  'Time Tokens': 'tokens',
   'Damage & failures': 'damage',
-  'Endurance & driver swaps': 'users',
-  'Race control': 'director',
-  'Resource Systems': 'resources'
+  'Race control': 'director'
 };
 function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
   if (box.nodeType !== 1) return;
@@ -540,7 +537,7 @@ function audioSelect(box: HTMLElement, d: SF.AudioStudioDraft) {
 function audioTrigger(c: { id: string }, d: SF.AudioStudioDraft) {
   const field = (key: string, label: string, note = '') => {
     const [v, lo, hi] = (AudioCalls.SETTINGS as Record<string, number[]>)[key];
-    return `<label>${label}<input type="number" data-audio-setting="${key}" min="${lo}" max="${hi}" step="${['fuelRange', 'paceHysteresis'].includes(key) ? 0.1 : 1}" value="${esc(d[key] ?? v)}">${note ? '<small>' + note + '</small>' : ''}</label>`;
+    return `<label>${label}<input type="number" data-audio-setting="${key}" min="${lo}" max="${hi}" step="${key === 'fuelRange' ? 0.1 : 1}" value="${esc(d[key] ?? v)}">${note ? '<small>' + note + '</small>' : ''}</label>`;
   };
   let html = '';
   if (c.id === 'fuellow')
@@ -553,14 +550,6 @@ function audioTrigger(c: { id: string }, d: SF.AudioStudioDraft) {
       field('fuelSamples', 'Recent clean laps to average', 'At least 3 clean samples are needed before estimating range.');
   if (c.id === 'battle')
     html = `<label>Gap below (seconds)<input type="number" data-audio-setting="closeGap" min="0.1" max="30" step="0.1" value="${esc(d.closeGap ?? 1)}"><small>Shared with Closing in.</small></label>`;
-  if (['pushstate', 'savestate', 'normalstate'].includes(c.id))
-    html =
-      field('paceLaps', 'Consecutive laps in the new state') +
-      field(
-        'paceHysteresis',
-        'Normal pace band (±%)',
-        'Small changes inside this band are Normal; consecutive laps and repeat limits prevent chatter.'
-      );
   if (['laptime', 'racesummary', 'mandatorydue'].includes(c.id))
     html =
       field('summaryEvery', 'Every N completed laps') +
@@ -568,10 +557,5 @@ function audioTrigger(c: { id: string }, d: SF.AudioStudioDraft) {
         ? `<label>Automatic summary<select data-audio-setting="summaryMode"><option value="laps"${d.summaryMode !== 'time' ? ' selected' : ''}>Every N laps</option><option value="time"${d.summaryMode === 'time' ? ' selected' : ''}>Every N seconds</option></select></label>` +
           field('summarySeconds', 'Seconds between summaries')
         : '');
-  if (c.id === 'servicecountdown')
-    html = `<label>Announce at remaining seconds<input data-audio-setting="serviceCountdown" value="${esc(d.serviceCountdown ?? '10,5')}"><small>Comma-separated, e.g. 10, 5. Includes additive penalty time.</small></label>`;
-  if (c.id === 'serviceready')
-    html =
-      '<p>Timer mode: announced when the timer releases the car. Driver mode: announced when the car has been returned to the sensor and can drive off. Pit-exit holds suppress readiness. This confirms permission to leave, not completion of every service job. Manual mode waits for the Race Director.</p>';
   return html ? '<div class="audio-fields">' + html + '</div>' : '';
 }

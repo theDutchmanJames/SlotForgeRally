@@ -11,12 +11,6 @@ const StrategyWidgetsLib = (function (root: any) {
   const detail = { key: 'details', label: 'Show supporting detail', type: 'checkbox', default: true };
   const DEFINITIONS = [
     [
-      'servicestop',
-      'Service Stop',
-      'Pit Stops',
-      [{ ...detail }, { key: 'progress', label: 'Show stop progress', type: 'checkbox', default: true }]
-    ],
-    [
       'fuelrange',
       'Fuel Range',
       'Slotcar',
@@ -32,10 +26,7 @@ const StrategyWidgetsLib = (function (root: any) {
         }
       ]
     ],
-    ['gapnext', 'Gap to Next Driver', 'Position and Progress', [{ ...detail }]],
-    ['penaltyserve', 'Penalty to Serve', 'Pit Stops', []],
-    ['safetycartarget', 'Safety Car Target', 'Race', [{ ...detail }]],
-    ['stinttime', 'Stint Time', 'Team and Swaps', [{ ...detail }]]
+    ['gapnext', 'Gap to Next Driver', 'Position and Progress', [{ ...detail }]]
   ];
   const TYPES = new Set(DEFINITIONS.map(d => d[0]));
   const model = (value: string, note = '', tone = '', progress: number | null = null, bare = false) => ({
@@ -58,33 +49,11 @@ const StrategyWidgetsLib = (function (root: any) {
       i = e.cars.indexOf(c),
       t = timeAt(e, S.now),
       terminal = out(c);
-    if (terminal && type !== 'stinttime') return terminal;
-    if (type === 'servicestop') {
-      const ph = e.pitControl;
-      if (!ph || !['auto', 'manual', 'driver'].includes(ph.mode)) return unavailable('Service Stop off');
-      if (c.done || e.status === 'finished') return model('FINISHED', 'Stop timing has ended');
-      const h = e.pitHoldOf(i, t);
-      if (!h || !c.pitHold) return c.blockAt != null ? model('—', 'Waiting for pit entry') : alone('—', 'Not in pits');
-      const total = ph.seconds * 1000 + (c.pitHold.extraMs || 0);
-      const progress = total > 0 ? Math.max(0, Math.min(1, 1 - h.remaining / total)) : 0;
-      const extra = c.pitHold.extraMs > 0 ? ` · +${c.pitHold.extraMs / 1000} s penalty` : '';
-      if (e.status !== 'running') return model('PAUSED', `${clock(h.remaining)} remaining`, 'warn', progress);
-      if (h.randomHold) return model('HOLD', 'Pit exit held by Random Flag', 'warn', progress);
-      if (h.mode === 'driver')
-        return model(
-          h.covered === null ? 'HOLD' : h.returned ? 'GO' : h.covered === false ? 'RETURN' : 'SERVICE',
-          h.text + extra,
-          h.returned ? 'good' : 'warn',
-          progress
-        );
-      if (!h.ready) return model(clock(h.remaining), h.text + extra, 'warn', progress);
-      if (h.mode === 'manual') return model('READY', h.text, 'warn', 1);
-      return model('GO', 'Timer complete', 'good', 1);
-    }
+    if (terminal) return terminal;
     if (type === 'fuelrange') {
       if (!e.fuel || !e.fuel.on) return unavailable('Fuel system off');
-      const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
-      const policy = Ps?.estimatePolicy(e.cfg?.calculations?.estimates || {});
+      const Est = typeof module !== 'undefined' ? require!('./estimates.js') : root.Estimates;
+      const policy = Est?.policy(e.cfg?.calculations?.estimates || {});
       const count = Math.max(3, Math.min(20, Math.round(policy?.fuelWindow || Number(opt.sampleLaps) || 5)));
       const samples = (c.fuelSamples || [])
         .filter(
@@ -103,10 +72,9 @@ const StrategyWidgetsLib = (function (root: any) {
       const remaining = e.fuelOf(i, t),
         used =
           policy?.fuelMethod === 'median'
-            ? Ps.benchmark(
+            ? Est.pace(
                 'median',
                 samples.map((x: { used: number; lap: number }) => x.used),
-                0,
                 { minimum: 3 }
               )
             : samples.reduce((n: number, x: { used: number; lap: number }) => n + x.used, 0) / samples.length;
@@ -125,6 +93,7 @@ const StrategyWidgetsLib = (function (root: any) {
       const ahead = rows[row.pos - 2];
       return model('+' + E.fmtTime(gap.ahead), `To ${ahead.car.driverName || 'driver'} · P${ahead.pos}`);
     }
+    // the penalty a car still has to serve: the Penalty value of the Lane Card, the Timing Bar and the Driver Dashboard
     if (type === 'penaltyserve') {
       const queue = c.pending || [],
         ms = pendingMs(c);
@@ -143,27 +112,6 @@ const StrategyWidgetsLib = (function (root: any) {
       // (how many there are stands before the time when there is more than one: no line of its own)
       return alone((queue.length > 1 ? queue.length + ' × ' : '') + (ms ? clock(left) : 'PIT'), note, 'warn');
     }
-    if (type === 'safetycartarget') {
-      if (!e.safetyCar) return unavailable('Safety Car system off');
-      if (!e.scOut() || e.status === 'finished') return unavailable('Safety Car not deployed');
-      const target = e.yellow && e.yellow.target;
-      if (!(target > 0)) return unavailable('No target lap time');
-      // Only a whole lap driven under the current yellow flag is judged by the engine.
-      const n = c.laps.length,
-        dt = n ? c.laps[n - 1] : null,
-        fullyYellow = n > 0 && e.yellowAt != null && c.last - dt! >= e.yellowAt;
-      if (!fullyYellow) return model(E.fmtTime(target) + ' s', 'Minimum lap time · awaiting full yellow lap', 'warn');
-      const delta = dt! - target;
-      return model(
-        E.fmtTime(target) + ' s',
-        `Last lap ${delta < 0 ? '−' : '+'}${(Math.abs(delta) / 1000).toFixed(3)} s · ${delta < 0 ? 'too fast' : 'on target'}`,
-        delta < 0 ? 'bad' : 'good'
-      );
-    }
-    if (type === 'stinttime') {
-      const look = c.en && e.endurance && e.enLook(i, t);
-      return look ? model(clock(look.stintMs), `Current driver · ${c.driverName || '—'}`) : unavailable('No driver rotation in this race');
-    }
     return unavailable('');
   }
   function html(m: ReturnType<typeof model>, opt: SF.WidgetOptions = {}) {
@@ -176,12 +124,8 @@ const StrategyWidgetsLib = (function (root: any) {
     return `<span class="strategy-widget strategy-${tone || 'plain'}"><strong class="strategy-value">${esc(m.value)}</strong>${note}${bar}</span>`;
   }
   const SAMPLES = {
-    servicestop: model('00:15.0', 'Service in progress · +5 s penalty', 'warn', 0.57),
     fuelrange: model('≈ 18.4 laps', ''),
-    gapnext: model('+0.825', 'To Bjornie · P2'),
-    penaltyserve: model('00:05.0', '', 'warn'),
-    safetycartarget: model('12.000 s', 'Last lap −0.250 s · too fast', 'bad'),
-    stinttime: model('04:32.1', 'Current driver · James')
+    gapnext: model('+0.825', 'To Bjornie · P2')
   };
   const api = {
     TYPES,

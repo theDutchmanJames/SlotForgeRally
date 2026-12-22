@@ -2,7 +2,7 @@
 // (the page is in championshipui.js, the card on Home is in landing.js). The record is
 //   { name, rounds: [{ id, name, track, date, sessions: [{ id, setup, share }] }], roster: [{ driver, team, from }], guestRule, + the rules of the points (1.56.0, see POINTS below) }
 // - a round has a name (empty: "Round 3"), a track (empty: the track of the race setup of the session), a date as typed, and the sessions in the order they are driven;
-// - a session is driven with one of your race setups (setup = its id). Its kind (Practice, Qualifying or Race) comes from that race setup, and for a race the share says how
+// - a session is driven with one of your race setups (setup = its id). Its kind (Practice or Race; Qualifying only in old championships) comes from that race setup, and for a race the share says how
 //   much of the points it counts for: 100 (a full race), 50 (a sprint) or 0 (none). The points are worked out in champpoints.js; this file keeps the rules they follow;
 // - the roster is the drivers of the championship: the team they drive for in it, and the round they join in (1 = from the start);
 // - guestRule: a driver who is not in the roster is a guest (no points, the drivers behind him move up);
@@ -80,15 +80,15 @@ const ChampLib = (function (root: any) {
   let counter = 0;
   const newId = (p: string) => p + Date.now().toString(36) + (++counter).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 
-  // The kind of a session from its race setup: a race, a timed race, heats and an Endurance Race are races; a Time Token Session (or anything else) is none of them.
+  // The kind of a session from its race setup: a race, a timed race and heats are races; a Solo session (or anything else) is none of them.
   function kindOf(setup: any) {
     // any: a race setup, or a record of what was driven (ofType), read with a fallback
     const t = setup && (setup.ofType || setup.sessionType);
     return t === 'practice'
       ? 'practice'
-      : t === 'qualifying' || t === 'shootout'
-        ? 'qualifying' // (2.7.1: a Qualy Shootout is a qualifying in rounds, and is saved as one)
-        : ['race', 'timed', 'heats', 'endurance'].includes(t)
+      : t === 'qualifying'
+        ? 'qualifying' // (no race setup is one any more; a saved session can be)
+        : ['race', 'timed', 'heats'].includes(t)
           ? 'race'
           : '';
   }
@@ -633,10 +633,7 @@ const ChampLib = (function (root: any) {
       who = `Round ${ri + 1}, session ${si + 1}`;
     if (!s.setup) out.push(`${who} has no race setup. Choose one in Race Setup > Championships.`);
     else if (!setup) out.push(`${who}: its race setup was deleted. Choose another in Race Setup > Championships.`);
-    else if (!kindOf(setup))
-      out.push(
-        `${who}: "${setup.name || '(unnamed)'}" is ${setup.sessionType === 'solo' ? 'a Solo session' : 'a Time Token Session'}, which can not be part of a championship.`
-      );
+    else if (!kindOf(setup)) out.push(`${who}: "${setup.name || '(unnamed)'}" is a Solo session, which can not be part of a championship.`);
     else if (!trackFor(r, setup, ctx.tracks)) out.push(`${who} has no track. Choose a track for the round, or in the race setup.`);
     return out;
   }

@@ -40,7 +40,7 @@ const AdjustPanel = (() => {
     function draw() {
       const s = S(),
         lay = AdjustPad.layoutOf(s);
-      box.innerHTML = `${o.title ? `<div class="bophead"><strong>${esc(o.title)}</strong><span class="muted">Penalty points, damage points, time, laps and championship points for one lane</span></div>` : ''}
+      box.innerHTML = `${o.title ? `<div class="lanehead"><strong>${esc(o.title)}</strong><span class="muted">Penalty points, damage points, time, laps and championship points for one lane</span></div>` : ''}
         <div class="adj-lanes" role="group" aria-label="Choose a lane">${lanes.map((l: number) => `<button type="button" class="btn adj-lane" data-adj-lane="${l}" aria-pressed="false"><strong>Lane ${l + 1}</strong><small></small></button>`).join('')}</div>
         <p class="adj-who" id="${pre}-who" aria-live="polite"></p>
         <div class="adj-pads" id="${pre}-pads">${AdjustPad.padsHtml(s, {})}</div>

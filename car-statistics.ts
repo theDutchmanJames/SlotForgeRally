@@ -26,7 +26,7 @@ function contribution(
     if (len > 0) target.distance = (target.distance || 0) + len;
   }
   for (const { lap: l, ordinal } of entries) {
-    if (!l || l.carId !== car.id || l.token) continue;
+    if (!l || l.carId !== car.id) continue;
     const date = dateOf(l.sessionId),
       at = Date.parse(l.date || date),
       track: Partial<SF.Track> = trackOf(l.trackId) || {},

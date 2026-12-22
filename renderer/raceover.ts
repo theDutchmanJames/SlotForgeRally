@@ -47,7 +47,7 @@ const RaceOverLib = (function (root: any) {
       out: x.dq ? 'Disqualified' : x.retired ? 'Retired' : ''
     }));
     // (a penalty or a correction counts in the result: the gap is the one of the classified times, not of the times on the track)
-    if (!['practice', 'qualifying'].includes(String(session.sessionType)) && !heatsOf(session) && session.resultBy !== 'points')
+    if (String(session.sessionType) !== 'practice' && !heatsOf(session) && session.resultBy !== 'points')
       (session.standings || []).forEach((x, i, all) => {
         const lead = all[0],
           own = (y: SF.Standing) => Number(y.penalty) || Number(y.adjMs) || 0;
@@ -167,9 +167,7 @@ const RaceOverLib = (function (root: any) {
   const leadText = (x: any, o: ROOptions): string =>
     // any: a row of figures
     KIND_WORD[kindOf(o)]
-      ? kindOf(o) === 'qualifying'
-        ? 'Pole'
-        : 'Fastest'
+      ? 'Fastest'
       : x.byPoints
         ? `${num(x.points)} pts`
         : o.lead === 'laps' || !Number.isFinite(x.total) || !x.total
@@ -252,7 +250,7 @@ const RaceOverLib = (function (root: any) {
   function raceChips(f: ReturnType<typeof figures>, o: ROOptions = {}, room = 3): string {
     const second = f.rows[1],
       by = second && second.gap && !second.out ? bare(second.gap.replace(/^[+−]/, '')) : '',
-      word = { qualifying: 'Pole by', practice: 'Faster by' }[kindOf(o)] || 'Won by',
+      word = kindOf(o) === 'practice' ? 'Faster by' : 'Won by',
       list = [
         by ? chip(word, esc(by)) : '',
         f.record && room < 3 ? '' : f.fastest ? chip(`Fastest lap · ${f.fastest.name}`, esc(s3(f.fastest.time)), 'fl') : '',
@@ -262,9 +260,7 @@ const RaceOverLib = (function (root: any) {
   }
   // the actions after a race: the ones you need at once, and the others (under More)
   const mainActions = (o: ROOptions, first: string): string =>
-    first +
-    (o.again ? btn('again', o.shootout ? 'Run the shootout again' : o.event ? 'Run the event again' : 'Race again') : '') +
-    btn('print', 'Print the race report');
+    first + (o.again ? btn('again', o.event ? 'Run the event again' : 'Race again') : '') + btn('print', 'Print the race report');
   const moreActions = (o: ROOptions): string =>
     btn('results', 'Open in Results') +
     btn('share', 'Save a result card (PNG)') +
@@ -409,9 +405,9 @@ const RaceOverLib = (function (root: any) {
 
   // ---- the screens ----
   // Race over (a race, or the event of heats when o.event): o = { session, f (figures), kicker, champ: { view, awarded, next, name }, again, announce, saved, laneColor }
-  // what the session was: a practice and a qualifying are not won (the first is the fastest, or on pole)
+  // what the session was: a practice is not won (the first is the fastest)
   const kindOf = (o: ROOptions): string => String(o.kind || ''); // (o.kind: the setup's session type)
-  const KIND_WORD: Record<string, string> = { qualifying: 'takes pole', practice: 'is fastest' };
+  const KIND_WORD: Record<string, string> = { practice: 'is fastest' };
   function overHtml(o: ROOptions): string {
     const f = o.f,
       w = f.winner,
@@ -427,8 +423,8 @@ const RaceOverLib = (function (root: any) {
         : '') + esc(o.kicker || '');
     const top = hero({
       kicker,
-      big: w.name, // (2.7.1: a Qualy Shootout is an event of rounds that ends in a pole)
-      more: (o.event && !o.shootout ? 'wins the event' : KIND_WORD[kindOf(o)] || 'wins') + (leads ? ' & leads' : ''),
+      big: w.name,
+      more: (o.event ? 'wins the event' : KIND_WORD[kindOf(o)] || 'wins') + (leads ? ' & leads' : ''),
       chips: champChip + (o.eventChips ? o.eventChips.slice(0, champChip ? 2 : 3).join('') : raceChips(f, o, champChip ? 2 : 3)),
       picture: pictureOf(w, w.lane),
       color: colorOf(o, w.lane),
@@ -437,10 +433,10 @@ const RaceOverLib = (function (root: any) {
     const views: View[] = [];
     const add = (id: string, name: string, html: string) => html && views.push({ id, name, html });
     if (o.event) {
-      add('result', o.shootout ? 'The rounds' : 'Standings', o.standings ? listHtml(o.standings) : '');
+      add('result', 'Standings', o.standings ? listHtml(o.standings) : '');
       if (ch) add('title', 'Title fight', champCard(ch.view, ch) + (o.tv ? '' : nextRound(ch.next, ch.name)));
       if (o.last) add('last', o.last.name, heatResult(o.last, o));
-      add('heats', o.shootout ? 'Every round' : 'The heats', (o.track || []).length ? heatTrack(o.track, !!o.shootout) : '');
+      add('heats', 'The heats', (o.track || []).length ? heatTrack(o.track) : '');
     } else {
       add('result', 'Result', tower(f.rows, { ...o, fastest: f.fastest, title: ch ? 'This race' : 'Classification' }));
       if (ch) add('title', 'Title fight', champCard(ch.view, ch) + (o.tv ? '' : nextRound(ch.next, ch.name)));
@@ -462,13 +458,12 @@ const RaceOverLib = (function (root: any) {
     return `<div class="ro-screen${lookCls(o)}">${hero({ kicker: esc(o.kicker || ''), big: 'Race over', sub: 'No laps were counted.', look: o.look })}<div class="ro-views"></div>${bar}</div>`;
   }
   // the heats as a strip: done (with the winner), next, later
-  // fastest (2.7.1): a Qualy Shootout, whose rounds are not won: the fastest of each round
-  function heatTrack(list: SF.HeatBoardEntry[], fastest?: boolean): string {
+  function heatTrack(list: SF.HeatBoardEntry[]): string {
     return listHtml(
-      `<ul class="ro-trk" aria-label="${fastest ? 'The rounds' : 'The heats'}" style="--n:${list.length}">${list
+      `<ul class="ro-trk" aria-label="The heats" style="--n:${list.length}">${list
         .map(
           h =>
-            `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? (fastest ? ((h.rows || []).some((y: { best?: number | null }) => Number(y.best) > 0) ? 'fastest: ' + esc(h.winner.name) : 'no lap') : esc(h.winner.name) + ' won') : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
+            `<li class="${h.state === 'done' ? 'done' : h.state === 'next' || h.state === 'current' ? 'next' : 'later'}"${h.state === 'next' ? ' aria-current="step"' : ''}><b>${esc(h.name)}</b><span>${h.state === 'done' && h.winner ? esc(h.winner.name) + ' won' : h.again ? 'run again' : h.state === 'next' ? 'next' : '&nbsp;'}${h.state === 'done' && h.reruns ? ` <i class="ro-tag">${h.reruns === 1 ? 'Run twice' : 'Run ' + (h.reruns + 1) + ' times'}</i>` : ''}${h.state === 'done' && h.changes ? ` <i class="ro-tag">${h.changes} ${h.changes === 1 ? 'change' : 'changes'}</i>` : ''}</span></li>`
         )
         .join('')}</ul>`
     );
@@ -480,7 +475,7 @@ const RaceOverLib = (function (root: any) {
   // rows: [{ pos, name, lane, heats: [pts|null per heat], final, add, move, total }]; o.byPoints, o.heatNames, o.showAdd, o.showMove
   function heatStandings(rows: any[], o: ROOptions = {}) {
     // any: the standings rows race.ts builds (roHeatRows; read by name)
-    if (o.byBest) return bestStandings(rows, o);
+
     const names = o.heatNames || [],
       tops = names.map((_: string, k: number) =>
         rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && r.heats[k] > m ? r.heats[k] : m), -Infinity)
@@ -506,46 +501,16 @@ const RaceOverLib = (function (root: any) {
       .join('');
     return `<table class="ro-st" style="--n:${Math.min(rows.length, o.limit || rows.length)};--hn:${names.length};--len:${longest(rows.map(r => r.name))};--nw:${1864 - 260 - names.length * Math.max(62, 150 - names.length * 8) - (o.showMove ? 130 : 0) - (o.finals ? 130 : 0) - (o.showAdd ? 190 : 0)}"><thead>${head}</thead><tbody>${body}</tbody></table>`;
   }
-  // (2.7.1) a Qualy Shootout: the best lap of every round (the fastest of the round lit) and the fastest of all, with the gap to pole
-  function bestStandings(rows: any[], o: ROOptions = {}) {
-    // any: the standings rows race.ts builds (roHeatRows; read by name)
-    const names = o.heatNames || [],
-      tops = names.map((_: string, k: number) =>
-        rows.reduce((m, r) => (Number.isFinite(r.heats[k]) && (m === null || r.heats[k] < m) ? r.heats[k] : m), null as number | null)
-      ),
-      pole = rows.find(r => Number.isFinite(r.total));
-    const head = `<tr><th colspan="2"><h3>${esc(o.title || 'The rounds')}</h3></th>${o.showMove ? '<th class="c">Move</th>' : ''}${names.map((n: string) => `<th class="c h">${esc(shortHeat(n, names.length))}</th>`).join('')}<th class="r">Best lap</th><th class="r">Gap</th></tr>`;
-    const body = rows
-      .slice(0, o.limit || rows.length)
-      .map(r => {
-        const c = colorOf(o, r.lane),
-          mv = !o.showMove
-            ? ''
-            : `<td class="c">${r.move > 0 ? `<span class="ro-mv up">▲ ${r.move}</span>` : r.move < 0 ? `<span class="ro-mv dn">▼ ${-r.move}</span>` : '<span class="ro-mv eq">–</span>'}</td>`,
-          gap = pole && r !== pole && Number.isFinite(r.total) ? '+' + ((r.total - pole.total) / 1000).toFixed(3) : '';
-        return `<tr><td><span class="ro-pos sm p${esc(r.pos)}">${esc(r.pos)}</span></td><td${c ? ` style="--c:${esc(c)}"` : ''}><span class="ro-dot"></span><b>${esc(r.name)}</b></td>${mv}${names
-          .map((_: string, k: number) => {
-            const v = r.heats[k];
-            return `<td class="h${!Number.isFinite(v) ? ' no' : v === tops[k] ? ' top' : ''}">${Number.isFinite(v) ? esc(t(v)) : '–'}</td>`;
-          })
-          .join('')}<td class="r"><b>${Number.isFinite(r.total) ? esc(t(r.total)) : '–'}</b></td><td class="r">${esc(gap)}</td></tr>`;
-      })
-      .join('');
-    return `<table class="ro-st ro-bestst" style="--n:${Math.min(rows.length, o.limit || rows.length)};--hn:${names.length};--len:${longest(rows.map(r => r.name))};--nw:${1864 - 560 - names.length * 170 - (o.showMove ? 130 : 0)}"><thead>${head}</thead><tbody>${body}</tbody></table>`;
-  }
   // the result of one heat (or a final): as the classification, with the points it gave
   function heatResult(h: any, o: ROOptions = {}): string {
     // any: a heat as the result board wants it (its lanes may be null)
     const rows = h.rows || [];
     if (!rows.length) return '';
-    // (a round of a Qualy Shootout is ranked by its best laps: the gap and the best lap, as a practice)
-    const round = !!(o.rounds || o.shootout);
     return tower(rows, {
       laneColor: o.laneColor,
       look: o.look,
-      kind: round ? 'practice' : '',
       lead: 'laps',
-      points: !!o.byPoints && !round,
+      points: !!o.byPoints,
       fastest: h.fastest,
       title: h.name
     });
@@ -602,7 +567,7 @@ const RaceOverLib = (function (root: any) {
       won = o.last && o.last.rows && o.last.rows[0];
     const chips =
       count +
-      (won && !o.rounds ? chip(`${o.last.name} won by`, esc(won.name), 'rec') : '') +
+      (won ? chip(`${o.last.name} won by`, esc(won.name), 'rec') : '') +
       (o.last && o.last.fastest ? chip(`Fastest lap · ${o.last.fastest.name}`, esc(s3(o.last.fastest.time)), 'fl') : '');
     const top = hero({
       kicker: esc(o.kicker || ''),
@@ -624,15 +589,15 @@ const RaceOverLib = (function (root: any) {
     if (o.aside) add('last', 'Set aside', asideHtml(o.aside));
     else if (o.last) add('last', o.last.name, heatResult(o.last, o));
     if (o.top) add('standings', 'Standings', listHtml(o.standings));
-    add('heats', o.rounds ? 'Every round' : 'The heats', (o.track || []).length ? heatTrack(o.track, !!o.rounds) : '');
+    add('heats', 'The heats', (o.track || []).length ? heatTrack(o.track) : '');
     if (!o.tv && o.last) add('checked', 'Changes', checkedHtml(o.last.checked));
     const main =
         (o.startable
           ? `<button type="button" class="btn primary ro-start" data-ro="start" title="Space starts it too">Start ${esc(start)}</button>`
           : '') +
         btn('screen', 'Show the race screen') +
-        btn('heatprint', o.rounds ? 'Print the rounds' : 'Print the heat list'),
-      more = `<button type="button" class="btn ro-quietdanger" data-ro="endevent">${o.rounds ? 'End the shootout…' : 'End the event…'}</button>`;
+        btn('heatprint', 'Print the heat list'),
+      more = `<button type="button" class="btn ro-quietdanger" data-ro="endevent">End the event…</button>`;
     return `<div class="ro-screen brk${lookCls(o)}">${top}${viewsHtml(views, o.view)}${o.tv ? tvFoot(o.foot) : barHtml(main, more, o.saved, views, o.view)}</div>`;
   }
 

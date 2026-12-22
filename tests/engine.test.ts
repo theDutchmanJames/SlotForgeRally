@@ -194,11 +194,9 @@ R = createRace({ type: 'practice', entries: E(2) }); R.start(0);
 lap(R, 0, [5000, 10000]); lap(R, 1, [4500, 11000]);
 ok('practice ranks by best lap', R.standings()[0].index === 1 && R.standings()[1].gap === '+0.500');
 R.stop(12000); ok('practice only ends when stopped', R.status === 'finished' && R.endedBy === 'Stopped');
-R = createRace({ type: 'qualifying', duration: 0.05, entries: E(1) }); R.start(0); R.cross(0, 2000); R.tick(3100); R.cross(0, 5000);
-ok('qualifying ends when all cars have crossed after time up', R.status === 'finished');
 
-// 1.2.0: the same best lap in practice or qualifying: the car that set it first ranks higher (not the lower lane)
-for (const type of ['qualifying', 'practice']) {
+// 1.2.0: the same best lap in practice: the car that set it first ranks higher (not the lower lane)
+for (const type of ['practice']) {
   const q = () => createRace({ type, duration: 10, entries: E(3) }), order = (Q: SF.Race) => Q.standings().map((x) => x.index).join();
   let Q = q(); Q.start(0); lap(Q, 1, [5000]); lap(Q, 0, [6000, 11000]); // lane 2 drives 5.000 at 5.000 s, lane 1 drives 5.000 at 11.000 s
   ok(type + ': the same best lap (5.000): the car that set it first is ahead, though it is the higher lane', order(Q) === '1,0,2' && Q.standings()[1].gap === '+0.000');
@@ -310,8 +308,7 @@ ok('pit stops are timed even with fuel off (for drive-through penalties later)',
   R.removeLap(0, 2, true);
   ok('removing the pit lap itself takes the mark away', R.cars[0].pitLaps.length === 0);
   { const r = createRace({ type: 'race', laps: 50, minLap: 100, entries: E(1) }); r.start(0); r.block(0, 1000); r.tick(3500); r.unblock(0, 4000); r.cross(0, 5000);
-    const had = r.cars[0].pitLaps.length; r.restartCar(0, 6000);
-    ok('a new stint on the lane (time tokens) starts without marks (and the stop was marked before, even with fuel off)', had === 1 && r.cars[0].pitLaps.length === 0); }
+    ok('...the stop is marked even with fuel off', r.cars[0].pitLaps.length === 1); }
 }
 // ---- the yellow flag target lap time (0.99.0) ----
 {
@@ -370,9 +367,6 @@ ok('pit stops are timed even with fuel off (for drive-through penalties later)',
   ok('the laps that are too fast are marked: laps 2, 3 and 4 (lap 1 began at the start, before the yellow flag at 1.000, so it is free)', r.cars[0].yellowFast.join() === '1,2,3');
   r.removeLap(0, 1, true);
   ok('taking a lap out of the race moves the marks (the mark of the lap that went is gone, the later ones move up)', r.cars[0].yellowFast.join() === '1,2' && r.cars[0].laps.length === 3);
-  // the new stint on a lane starts clean
-  r = mk(); r.setFlag('yellow', 1000); lap(r, 0, [2000, 4000]); r.restartCar(0, 5000);
-  ok('a new stint on a lane (time tokens) starts without marks', r.cars[0].yellowFast.length === 0);
   // the race ends: the yellow period is over
   r = mk(); r.setFlag('yellow', 1000); r.stop(2000);
   ok('the end of the race clears the flag and the yellow period', r.flag === '' && r.yellowAt === null);
@@ -402,8 +396,8 @@ console.log(fails ? fails + ' FAILED' : 'ALL ENGINE TESTS PASSED');
   lap(p, 0, [5000, 9000]); lap(p, 1, [5200, 10000]); lap(p, 2, [6000]);
   const gp = p.gapInfo();
   ok('practice compares best laps (4000 against 4800 and 6000), and nobody is a lap down', gp[0].lead === null && gp[1].lead === 800 && gp[1].ahead === 800 && gp[2].lead === 2000 && gp[2].ahead === 1200 && gp.every((x: NonNullable<GapInfo>) => x.down === 0));
-  const q = createRace({ type: 'qualifying', duration: 5, minLap: 1000, entries: E(2) }); q.start(0); lap(q, 0, [5000]);
-  ok('a car without a best lap has no gap in qualifying', q.gapInfo()[1] === null || q.gapInfo()[1].lead === null);
+  const q = createRace({ type: 'practice', minLap: 1000, entries: E(2) }); q.start(0); lap(q, 0, [5000]);
+  ok('a car without a best lap has no gap in a practice', q.gapInfo()[1] === null || q.gapInfo()[1].lead === null);
 }
 // ================= heat-based races =================
 {

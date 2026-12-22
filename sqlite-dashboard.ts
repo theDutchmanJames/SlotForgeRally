@@ -26,12 +26,10 @@ function source(s: WorkingStore) {
       for (const { id } of s.statement('SELECT id FROM history_sessions ORDER BY ordinal').iterate())
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
     },
-    *navigationSessions(o: { trackId: string; champId: string }) {
+    *navigationSessions(o: { champId: string }) {
       for (const { id } of s
-        .statement(
-          "SELECT id FROM history_sessions WHERE (json_extract(summary,'$.sessionType')='qualifying' AND json_extract(summary,'$.trackId')=?) OR (?<>'' AND json_extract(summary,'$.champ.id')=?) ORDER BY ordinal"
-        )
-        .iterate(o.trackId, o.champId, o.champId))
+        .statement("SELECT id FROM history_sessions WHERE ?<>'' AND json_extract(summary,'$.champ.id')=? ORDER BY ordinal")
+        .iterate(o.champId, o.champId))
         yield C.readFields(s, 'sessions', id, D.SESSION); // (audit 2026-11: one query per session, not one per field)
     },
     navigationSession: (id: string) => {

@@ -19,16 +19,16 @@ const spots = (g: { boards: DriverGridTestBoard[] }) => g.boards.map((b) => `${b
 const drawn = (L: { cells: DriverGridTestDrawn[] }) => L.cells.map((x) => `${x.key}@${x.c}.${x.r}:${x.w}x${x.h}${x.quiet ? 'q' : ''}`).join(' ');
 
 // ---- the cells ----
-ok('there are 30 cells (1.54.0: Pace, Wear now; 1.40.0: Tyre life, Tyre laps left), each with a key of its own, a name and a group that exists', D.CELLS.length === 30 && new Set(D.CELLS.map((c: DriverGridTestCellDef) => c.key)).size === 30 && D.CELLS.every((c: DriverGridTestCellDef) => c.label && D.GROUPS.includes(c.group)));
-ok('the groups are Race, Swaps, Car, Track and Other, and none is empty', same(D.GROUPS, ['Race', 'Swaps', 'Car', 'Track', 'Other']) && D.GROUPS.every((g: string) => D.CELLS.some((c: DriverGridTestCellDef) => c.group === g)));
+ok('there are 22 cells, each with a key of its own, a name and a group that exists', D.CELLS.length === 22 && new Set(D.CELLS.map((c: DriverGridTestCellDef) => c.key)).size === 22 && D.CELLS.every((c: DriverGridTestCellDef) => c.label && D.GROUPS.includes(c.group)));
+ok('the groups are Race, Car, Track and Other, and none is empty', same(D.GROUPS, ['Race', 'Car', 'Track', 'Other']) && D.GROUPS.every((g: string) => D.CELLS.some((c: DriverGridTestCellDef) => c.group === g)));
 ok('every cell is made by a widget that exists, or on the page itself (the last lap), and a cell that needs something says what in words', D.CELLS.every((c: DriverGridTestCellDef) => (c.own === 'last' ? c.key === 'last' : !!Wd.def(c.type)) && (!c.needs || (typeof D.NEEDS[c.needs] === 'string' && D.NEEDS[c.needs].length > 10))));
 ok('...and every need that is explained is a need of some cell', Object.keys(D.NEEDS).every(k => D.CELLS.some((c: DriverGridTestCellDef) => c.needs === k)));
-ok('the numbers of before are all there: position, lap, lap time, best, average and median lap, gap, record lap, speed, fuel, pitstop, penalty and points, and the list of laps',
-  ['position', 'lap', 'laptime', 'bestlap', 'avglap', 'medlap', 'gap', 'recordlap', 'speed', 'fuel', 'pitstop', 'penalty', 'champpoints', 'laplist'].every(k => D.cellOf(k)));
-ok('...and the new ones: laps to go, the swap signal and timer, the current and next driver, tyres, damage, the flag and the start lights', ['lapstogo', 'swapsignal', 'swaptimer', 'currentdriver', 'nextdriver', 'tyre', 'damage', 'flag', 'lights'].every(k => D.cellOf(k)));
-ok('...the distance cells of Distance Racing too (they show when the lane has a length)', D.cellOf('distance').needs === 'driven' && D.cellOf('distleft').needs === 'togo');
+ok('the numbers of before are all there: position, lap, lap time, best, average and median lap, gap, record lap, speed, fuel, penalty and points, and the list of laps',
+  ['position', 'lap', 'laptime', 'bestlap', 'avglap', 'medlap', 'gap', 'recordlap', 'speed', 'fuel', 'penalty', 'champpoints', 'laplist'].every(k => D.cellOf(k)));
+ok('...and the new ones: laps to go, tyres, damage, the flag and the start lights', ['lapstogo', 'tyre', 'damage', 'flag', 'lights'].every(k => D.cellOf(k)));
+ok('...the distance to go of Distance Racing too (it shows when the lane has a length)', D.cellOf('distleft').needs === 'togo');
 ok('the lap list is a list of the Last lap widget with its own settings; the last lap is made on the page', D.cellOf('laplist').list === true && D.cellOf('laplist').type === 'lastlap' && D.cellOf('laplist').opt.lapsPerColumn === 8 && D.cellOf('last').own === 'last');
-ok('laps to go is just the number and the swap timer just the clock (the label above says the rest)', D.cellOf('lapstogo').opt.show === 'number' && D.cellOf('swaptimer').opt.show === 'clock');
+ok('laps to go is just the number (the label above says the rest)', D.cellOf('lapstogo').opt.show === 'number');
 ok('a cell that is not there is null, and a name like toString is not a cell', D.cellOf('nope') === null && D.cellOf('toString') === null && D.cellOf('') === null && D.cellOf(undefined) === null);
 
 // ---- the size, and the other grids ----
@@ -38,12 +38,12 @@ ok('make gives the same rules for another size, and does not change the grid of 
 
 // ---- the grid until one is saved ----
 const def = D.DEFAULT();
-ok('the default is 4 columns by 8 rows with 12 cells, every one of them kept by the rules (none dropped or cut)', def.cols === 4 && def.rows === 8 && def.boards.length === 12 && same(D.clean(def), def));
-ok('...a swap signal across the top, with no label', spots(def).startsWith('1.1:4x1=swapsignal') && def.boards[0].opt.label === false && def.boards.slice(1).every((b: DriverGridTestBoard) => b.opt.label === true));
-ok('...the position big (2 by 2) beside the last lap and the best lap, the gap and laps to go, the swap timer, fuel and damage, the tyres and the flag, and the lap list across the bottom',
-  spots(def) === '1.1:4x1=swapsignal 1.2:2x2=position 3.2:2x1=last 3.3:2x1=bestlap 1.4:2x1=gap 3.4:2x1=lapstogo 1.5:2x1=swaptimer 3.5:1x1=fuel 4.5:1x1=damage 1.6:2x1=tyre 3.6:2x1=flag 1.7:4x2=laplist');
+ok('the default is 4 columns by 8 rows with 10 cells, every one of them kept by the rules (none dropped or cut)', def.cols === 4 && def.rows === 8 && def.boards.length === 10 && same(D.clean(def), def));
+ok('...every cell with its label', def.boards.every((b: DriverGridTestBoard) => b.opt.label === true));
+ok('...the position big (2 by 2) beside the last lap and the best lap, the gap and laps to go, the tyres, fuel and damage, the flag, and the lap list across the bottom',
+  spots(def) === '1.1:2x2=position 3.1:2x1=last 3.2:2x1=bestlap 1.3:2x1=gap 3.3:2x1=lapstogo 1.4:2x1=tyre 3.4:1x1=fuel 4.4:1x1=damage 1.5:4x1=flag 1.6:4x3=laplist');
 ok('no saved grid: the default; a saved grid wins; a copy each time (changing one does not change the next)', same(D.gridOf({}), def) && same(D.gridOf(null), def) && same(D.gridOf({ driverGrid: { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, 'fuel')] } }), { cols: 2, rows: 1, boards: [board(1, 1, 1, 1, 'fuel')] })
-  && (() => { const a = D.gridOf({}); a.boards[0].opt.cell = 'fuel'; return D.gridOf({}).boards[0].opt.cell === 'swapsignal'; })());
+  && (() => { const a = D.gridOf({}); a.boards[0].opt.cell = 'fuel'; return D.gridOf({}).boards[0].opt.cell === 'position'; })());
 ok('a saved grid with no cells is kept as it is (you may take every cell away), but something that is not a grid is not used', same(D.gridOf({ driverGrid: { cols: 3, rows: 2, boards: [] } }), { cols: 3, rows: 2, boards: [] })
   && same(D.gridOf({ driverGrid: 5 }), def) && same(D.gridOf({ driverGrid: {} }), def) && same(D.gridOf({ driverGrid: { cols: 2, rows: 2 } }), def) && same(D.gridOf({ driverGrid: null }), def) && same(D.gridOf({ driverGrid: 'x' }), def));
 
@@ -72,22 +72,22 @@ ok('the size, the place and the cells in words and in order (what the page draws
 
 // ---- what a race has ----
 ok('a cell with no need always shows; a cell with a need shows when the race has it; an unknown cell never', D.applies('position', {}) && D.applies('position', null) && !D.applies('fuel', {}) && !D.applies('fuel', null) && D.applies('fuel', { fuel: true })
-  && !D.applies('fuel', { tyres: true }) && !D.applies('nope', { fuel: true }) && D.applies('swapsignal', { swaps: true }) && D.applies('nextdriver', { swaps: true }) && D.applies('currentdriver', { x: 1 }));
+  && !D.applies('fuel', { tyres: true }) && !D.applies('nope', { fuel: true }) && D.applies('lapstogo', { laps: true }) && D.applies('flag', { x: 1 }));
 
 // ---- what to draw ----
 const all = () => true;
-ok('everything shows: all rows and all cells, where the grid has them', drawn(D.layout(def, all)) === 'swapsignal@1.1:4x1 position@1.2:2x2 last@3.2:2x1 bestlap@3.3:2x1 gap@1.4:2x1 lapstogo@3.4:2x1 swaptimer@1.5:2x1 fuel@3.5:1x1 damage@4.5:1x1 tyre@1.6:2x1 flag@3.6:2x1 laplist@1.7:4x2' && D.layout(def, all).rows === 8 && D.layout(def, all).cols === 4);
-ok('...the cells say what they are: their number, their label, and where they sit in the grid they came from', (() => { const L = D.layout(def, all); return L.cells[0].key === 'swapsignal' && L.cells[0].label === false && L.cells[1].label === true && L.cells.every((x: DriverGridTestDrawn, i: number) => x.index === i && x.quiet === false); })());
+ok('everything shows: all rows and all cells, where the grid has them', drawn(D.layout(def, all)) === 'position@1.1:2x2 last@3.1:2x1 bestlap@3.2:2x1 gap@1.3:2x1 lapstogo@3.3:2x1 tyre@1.4:2x1 fuel@3.4:1x1 damage@4.4:1x1 flag@1.5:4x1 laplist@1.6:4x3' && D.layout(def, all).rows === 8 && D.layout(def, all).cols === 4);
+ok('...the cells say what they are: their number, their label, and where they sit in the grid they came from', (() => { const L = D.layout(def, all); return L.cells[0].key === 'position' && L.cells[0].label === true && L.cells.every((x: DriverGridTestDrawn, i: number) => x.index === i && x.quiet === false); })());
 { const facts = {}, L = D.layout(def, (k: string) => D.applies(k, facts));
-  ok('a race with nothing special (no swaps, fuel, damage, tyres...): the swap signal row and the row of the swap timer, fuel and damage are not drawn, the rows after them move up',
-    drawn(L) === 'position@1.1:2x2 last@3.1:2x1 bestlap@3.2:2x1 gap@1.3:2x1 lapstogo@3.3:2x1q tyre@1.4:2x1q flag@3.4:2x1 laplist@1.5:4x2' && L.rows === 6);
-  ok('...a cell that has nothing to show stays blank (quiet) in a row that is drawn: the place stays, the next cells do not move', L.cells.filter((x: DriverGridTestDrawn) => x.quiet).map((x: DriverGridTestDrawn) => x.key).join() === 'lapstogo,tyre'); }
-{ const L = D.layout(def, (k: string) => D.applies(k, { laps: true, swaps: true, fuel: true, damage: true, tyres: true }));
-  ok('a race with swaps, fuel, damage, tyres and laps: every row is drawn, no cell is blank', L.rows === 8 && L.cells.length === 12 && L.cells.every((x: DriverGridTestDrawn) => !x.quiet)); }
-{ const L = D.layout(def, (k: string) => D.applies(k, { swaps: true }));
-  ok('swaps only: the swap rows are drawn (all 8 rows have something), with fuel and damage blank beside the swap timer, and the flag still with the tyres blank', L.rows === 8 && drawn(L).startsWith('swapsignal@1.1:4x1 ') && drawn(L).includes('swaptimer@1.5:2x1 fuel@3.5:1x1q damage@4.5:1x1q') && drawn(L).includes('tyre@1.6:2x1q flag@3.6:2x1')); }
-{ const g = D.clean({ cols: 2, rows: 4, boards: [board(1, 1, 1, 3, 'swapsignal'), board(2, 1, 1, 1, 'position'), board(2, 3, 1, 1, 'gap'), board(1, 4, 2, 1, 'fuel')] }), L = D.layout(g, (k: string) => k === 'position' || k === 'gap');
-  ok('a tall cell that shows nothing, with a row inside it that nothing else needs: the row is left out and the cell is as tall as the rows of it that are drawn', drawn(L) === 'swapsignal@1.1:1x2q position@2.1:1x1 gap@2.2:1x1' && L.rows === 2); }
+  ok('a race with nothing special (no fuel, damage, tyres...): the row of the tyres, fuel and damage is not drawn, the rows after it move up',
+    drawn(L) === 'position@1.1:2x2 last@3.1:2x1 bestlap@3.2:2x1 gap@1.3:2x1 lapstogo@3.3:2x1q flag@1.4:4x1 laplist@1.5:4x3' && L.rows === 7);
+  ok('...a cell that has nothing to show stays blank (quiet) in a row that is drawn: the place stays, the next cells do not move', L.cells.filter((x: DriverGridTestDrawn) => x.quiet).map((x: DriverGridTestDrawn) => x.key).join() === 'lapstogo'); }
+{ const L = D.layout(def, (k: string) => D.applies(k, { laps: true, fuel: true, damage: true, tyres: true }));
+  ok('a race with fuel, damage, tyres and laps: every row is drawn, no cell is blank', L.rows === 8 && L.cells.length === 10 && L.cells.every((x: DriverGridTestDrawn) => !x.quiet)); }
+{ const L = D.layout(def, (k: string) => D.applies(k, { fuel: true }));
+  ok('fuel only: the row of the fuel is drawn, with the tyres and the damage blank beside it', L.rows === 8 && drawn(L).includes('tyre@1.4:2x1q fuel@3.4:1x1 damage@4.4:1x1q flag@1.5:4x1')); }
+{ const g = D.clean({ cols: 2, rows: 4, boards: [board(1, 1, 1, 3, 'damage'), board(2, 1, 1, 1, 'position'), board(2, 3, 1, 1, 'gap'), board(1, 4, 2, 1, 'fuel')] }), L = D.layout(g, (k: string) => k === 'position' || k === 'gap');
+  ok('a tall cell that shows nothing, with a row inside it that nothing else needs: the row is left out and the cell is as tall as the rows of it that are drawn', drawn(L) === 'damage@1.1:1x2q position@2.1:1x1 gap@2.2:1x1' && L.rows === 2); }
 { const g = D.clean({ cols: 2, rows: 3, boards: [board(1, 1, 1, 3, 'position'), board(2, 2, 1, 1, 'fuel')] }), L = D.layout(g, (k: string) => k === 'position');
   ok('a tall cell that shows keeps all its rows, and a blank cell inside them is drawn blank', drawn(L) === 'position@1.1:1x3 fuel@2.2:1x1q' && L.rows === 3); }
 ok('nothing to show anywhere: no rows and no cells (the page says so); an empty grid the same', same(D.layout(def, () => false), { cols: 4, rows: 0, cells: [] }) && same(D.layout(D.clean({ cols: 2, rows: 2, boards: [] }), all), { cols: 2, rows: 0, cells: [] }));

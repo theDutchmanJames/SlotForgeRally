@@ -5,24 +5,9 @@ import type { WorkingStore } from './sqlite-working.ts';
 // first value before the command, not an intermediate value.
 const commands = new WeakMap();
 const keys = {
-  detail: [
-    'sessionId',
-    'token',
-    'heat',
-    'lapNumber',
-    'trackId',
-    'driverId',
-    'carId',
-    'teamId',
-    'time',
-    'lane',
-    'invalid',
-    'tooSlow',
-    'late',
-    'pit'
-  ],
-  car: ['sessionId', 'token', 'trackId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'pit', 'date'],
-  home: ['sessionId', 'token', 'trackId', 'driverId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'date']
+  detail: ['sessionId', 'heat', 'lapNumber', 'trackId', 'driverId', 'carId', 'teamId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'pit'],
+  car: ['sessionId', 'trackId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'pit', 'date'],
+  home: ['sessionId', 'trackId', 'driverId', 'carId', 'time', 'lane', 'invalid', 'tooSlow', 'late', 'date']
 };
 function signatures(value: Record<string, unknown> | null) {
   return Object.fromEntries(

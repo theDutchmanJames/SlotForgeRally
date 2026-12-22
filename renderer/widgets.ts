@@ -19,12 +19,11 @@ const WidgetsLib = (function (root: any) {
   const Bo = typeof module !== 'undefined' ? require!('./boardorder.js') : root.BoardOrder; // the order of a leaderboard (Order by)
   const Ww = typeof module !== 'undefined' ? require!('./weatherwidgets.js') : root.WxW; // Weather widget options
   const Tyw = typeof module !== 'undefined' ? require!('./tyrewidgets.js') : root.TyreWidgets; // Tyre Wear widget options
-  const Pw = typeof module !== 'undefined' ? require!('./pacewidgets.js') : root.PaceW; // Push & Save widget options
   const Re = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // the one way a time is written
   const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance; // Distance Racing: the distance widgets (the options, the words)
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
   const Stw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
-  const Pcw = typeof module !== 'undefined' ? require!('./pitwidgets.js') : root.PitWidgets;
+  const Evw = typeof module !== 'undefined' ? require!('./eventwidgets.js') : root.EventWidgets;
   const T = (type: string, label: string, group: string, o: any) => ({
     // any: a kind's own fields (its option list is a loose literal)
     type,
@@ -137,7 +136,6 @@ const WidgetsLib = (function (root: any) {
     ['gap', 'Gap to leader'],
     ['fuel', 'Fuel left (litres)'],
     ['fuelpct', 'Fuel left (%)'],
-    ['bop', 'Balance of Power (\u221220% hindered, +10% helped, a dash when it is off)'],
     ['penpoints', 'Penalty points'],
     ['pentime', 'Penalty time'],
     ['champ', 'Championship points'],
@@ -153,10 +151,7 @@ const WidgetsLib = (function (root: any) {
     ['failures', 'Failures the car has had (Car Failures)'],
     ['distance', 'Distance driven (84 m), or the lane has no length: a dash'],
     ['distleft', 'Distance to go to the finish (19 m; a dash in a race with no laps or distance)'],
-    ['lapstogo', 'Laps to go (a dash in a race with no laps or distance)'],
-    ['nextdriver', 'Next driver of the team (Endurance Race)'],
-    ['swap', 'Time to the next driver swap (Endurance Race)'],
-    ['stint', 'How long the driver has been at the wheel (Endurance Race)']
+    ['lapstogo', 'Laps to go (a dash in a race with no laps or distance)']
   ];
   const TEXT_RACE_VARS = [
     ['clock', 'Race clock (counting up)'],
@@ -478,31 +473,19 @@ const WidgetsLib = (function (root: any) {
     last: ['LAST LAP', 'One to go'],
     paused: ['PAUSED', 'Power off'],
     yellow: ['YELLOW', 'No overtaking'],
-    sc: ['SAFETY CAR', 'Hold position'],
     red: ['RED FLAG', 'Race stopped'],
     fin: ['FINISH', '']
   };
-  function themeFlagHtml(style: string, st: string, sc = false, last = false) {
+  function themeFlagHtml(style: string, st: string, last = false) {
     if (style === 'flood') {
-      const key =
-        st === 'between' || st === 'finished'
-          ? 'fin'
-          : st === 'yellow' && sc
-            ? 'sc'
-            : st === 'running' && last
-              ? 'last'
-              : FLOOD_WORDS[st]
-                ? st
-                : 'ready';
+      const key = st === 'between' || st === 'finished' ? 'fin' : st === 'running' && last ? 'last' : FLOOD_WORDS[st] ? st : 'ready';
       const [word, call] = FLOOD_WORDS[key];
       return `<span class="fl3 fl3-nr" data-st="${key}"><b>${esc(word)}</b>${call ? `<small>${esc(call)}</small>` : ''}</span>`;
     }
-    const [word0, call0] = FLAG_WORDS[st] || FLAG_WORDS.ready,
+    const [word, call] = FLAG_WORDS[st] || FLAG_WORDS.ready,
       fin = st === 'between' || st === 'finished',
-      word = st === 'yellow' && sc ? (style === 'chip' ? 'SC' : style === 'band' ? 'FULL COURSE YELLOW' : 'YELLOW') : word0,
-      call = st === 'yellow' && sc ? (style === 'band' ? 'Safety car · no overtaking' : 'Safety car') : call0,
       [bg, ink] = FLAG_TINT[st] || FLAG_TINT.ready;
-    const stKey = fin ? 'fin' : st === 'yellow' && sc ? 'sc' : st;
+    const stKey = fin ? 'fin' : st;
     if (style === 'chip')
       return `<span class="fl3 fl3-chip" data-st="${esc(stKey)}"><b style="background:${fin ? '#fff' : bg};color:${fin ? '#15151e' : ink}">${fin ? '<i class="fl3-chq"></i>' : esc(word)}</b><span>${esc(call.toUpperCase())}</span></span>`;
     const pole = `<path d="M5 3v19h2v-7c3-1 5 1 8 1s4-1 4-1V5s-1 1-4 1-5-2-8-1V3z"/>`;
@@ -992,10 +975,6 @@ const WidgetsLib = (function (root: any) {
       step: 0.1
     }
   ];
-  // (2026-12) the Endurance Clock: the hour of the race (HOUR 3 OF 6; a race under an hour: its minutes), the time left and a bar from day into
-  // night; the Stint Timeline: the stints of every team that swaps drivers (Endurance Race), the one at the wheel now and who is next
-  const ENDURO_OPTIONS = [{ key: 'daynight', label: 'Bar from day into night', type: 'checkbox', default: true }];
-  const STINTS_OPTIONS = [{ key: 'next', label: 'Show who is next', type: 'checkbox', default: true }];
   // (2026-12) Driver Name: the name, or a three-letter code as on a timing tower (the callsign, else the first three letters of the name)
   const NAME_OPTIONS = [{ key: 'code', label: 'Show as a three-letter code (SVE)', type: 'checkbox', default: false }];
   // (2026-12) Position: an arrow with the places gained or lost over the car's last lap
@@ -1115,14 +1094,7 @@ const WidgetsLib = (function (root: any) {
     { key: 'colLast', classic: true, label: 'Last lap', type: 'checkbox', default: false },
     { key: 'colCurrent', classic: true, label: 'Current lap time', type: 'checkbox', default: false },
     { key: 'colFuel', classic: true, label: 'Fuel left', type: 'checkbox', default: false },
-    { key: 'colTyres', classic: true, label: 'Tyre life (a race with a Tyre Wear System)', type: 'checkbox', default: false },
-    {
-      key: 'colPace',
-      classic: true,
-      label: 'Pace: PUSH, NORMAL or SAVE (a race with a Push and Save System)',
-      type: 'checkbox',
-      default: false
-    }
+    { key: 'colTyres', classic: true, label: 'Tyre life (a race with a Tyre Wear System)', type: 'checkbox', default: false }
   ];
   const optOf = (o: SF.WidgetOptions | null | undefined, key: string) => {
     const d = LEADER_OPTIONS.find(x => x.key === key);
@@ -1145,7 +1117,6 @@ const WidgetsLib = (function (root: any) {
       ['Current', 'current', on('colCurrent')],
       ['Fuel', 'fuel', on('colFuel')],
       ['Tyres', 'tyres', on('colTyres')],
-      ['Pace', 'pace', on('colPace')],
       ['Gap', 'gap', on('colGap')]
     ].filter(c => c[2]) as [string, string, unknown][];
   };
@@ -1162,9 +1133,7 @@ const WidgetsLib = (function (root: any) {
         : ''
       : k === 'tyres'
         ? r.tyres || '–'
-        : k === 'pace'
-          ? r.pace || '–'
-          : esc(r[k]); // (tyres and pace: the cells that tyrewidgets.js and pacewidgets.js made, already safe)
+        : esc(r[k]); // (tyres: the cell that tyrewidgets.js made, already safe)
   function leaderHtml(rows: SF.LeaderboardRow[], opt: SF.WidgetOptions) {
     const cols = leaderColumns(opt),
       cell = leaderCell;
@@ -1469,57 +1438,6 @@ const WidgetsLib = (function (root: any) {
   // The Avatar widget: the driver's picture, or when the driver has none the avatar of the lane (the standard ones, or a picture set of the kind Avatars)
   // Team Name and Team Picture (1.8.0): the team of the lane (a team chosen on Home), or one team from Database > Teams that the widget always shows
   const TEAM_OPTION = { key: 'team', label: 'Team to show', type: 'team', default: '' };
-  // Endurance Race: the driver at the wheel, the driver who is next, and the time to the swap
-  const DRIVER_SHOW = {
-    key: 'show',
-    label: 'Show',
-    type: 'select',
-    default: 'name',
-    choices: [
-      ['name', 'The name'],
-      ['nickname', 'The nickname'],
-      ['callsign', 'The callsign']
-    ]
-  };
-  const CURDRIVER_OPTIONS = [
-    DRIVER_SHOW,
-    { key: 'stint', label: 'Add how long he has been at the wheel', type: 'checkbox', default: false }
-  ];
-  const NEXTDRIVER_OPTIONS = [DRIVER_SHOW, { key: 'prefix', label: 'Put "Next:" in front', type: 'checkbox', default: false }];
-  const SWAPTIMER_OPTIONS = [
-    {
-      key: 'show',
-      label: 'Show',
-      type: 'select',
-      default: 'words',
-      choices: [
-        ['words', 'Words ("Swap in 12:30", or "Swap in 12 m" when the swaps are counted in distance)'],
-        ['clock', 'Only the time or distance (12:30, 12 m)']
-      ]
-    },
-    { key: 'soonColor', label: 'Colour when the swap is near (the warning of the race setup)', type: 'color', default: '#ffb000' },
-    { key: 'dueColor', label: 'Colour when the swap is due', type: 'color', default: '#e03131' }
-  ];
-  // 1.35.1: the Swap Signal: big, flashing, and there until the swap is made. Who comes out and who steps in is under the word.
-  const SWAPSIGNAL_OPTIONS = [
-    {
-      key: 'when',
-      label: 'Show it',
-      type: 'select',
-      default: 'due',
-      choices: [
-        ['due', 'When the swap is due (it stays until the swap is made)'],
-        ['soon', 'Also in the warning before the swap (in the warning colour)']
-      ]
-    },
-    { key: 'text', label: 'The word', type: 'text', default: 'SWAP' },
-    { key: 'names', label: 'Show who comes out and who steps in ("Alex \u2192 Sam")', type: 'checkbox', default: true },
-    { ...DRIVER_SHOW, label: 'Show the drivers by' },
-    { key: 'flash', label: 'Flash while the swap is due', type: 'checkbox', default: true },
-    { key: 'soonColor', label: 'Colour of the warning', type: 'color', default: '#ffb000' },
-    { key: 'dueColor', label: 'Colour when the swap is due', type: 'color', default: '#e03131' },
-    { key: 'offColor', label: 'Colour of the dark flash', type: 'color', default: '#6b1414' }
-  ];
   // Damage System: the damage of the car and the repair it needs (see damage.js)
   const DAMAGE_OPTIONS = [
     {
@@ -1999,7 +1917,6 @@ const WidgetsLib = (function (root: any) {
     }
   ];
 
-  // Token Clock (Time Token Sessions): the paid time that is left on a lane
   // Race Laps: the laps of the race as a whole (the leader's lap, not the lap of one driver), counting up (7/20) or down (13 laps left)
   const RACELAPS_OPTIONS = [
     {
@@ -2023,22 +1940,6 @@ const WidgetsLib = (function (root: any) {
   ];
   const lapCountOf = (o: SF.WidgetOptions | null | undefined) => (o && o.lapCount === 'down' ? 'down' : 'up'),
     lapTotalOn = (o: SF.WidgetOptions | null | undefined) => !(o && o.lapTotal === false);
-  // Balance of Power: shows whether the car is hindered or helped (Race Setup > Balance of Power)
-  const BOP_OPTIONS = [
-    { key: 'showPercent', label: 'Show the percentage', type: 'checkbox', default: true },
-    { key: 'showOff', label: 'Show "BoP off" when it is not applied (turn off to show nothing)', type: 'checkbox', default: true },
-    { key: 'hinderColor', label: 'Colour when the car is hindered', type: 'color', default: '#ff8c00' },
-    { key: 'helpColor', label: 'Colour when the car is helped', type: 'color', default: '#3ddc84' }
-  ];
-  const TOKENCLOCK_OPTIONS = [
-    {
-      key: 'warnColour',
-      label: 'Turn amber when the time is almost up (the colour and the number of seconds are set in Race Setup > Time Tokens)',
-      type: 'checkbox',
-      default: true
-    }
-  ];
-
   const runtimeSample = (type: string) => (lane: number | null, widget: Partial<SF.Widget>) => {
     const preview = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
     return preview.content({ ...widget, type, lane: lane || 0 }).html;
@@ -2047,11 +1948,9 @@ const WidgetsLib = (function (root: any) {
     // ---- Race ----
     T('clock', 'Race Clock', 'Race', { title: 'Race clock', w: 200, options: CLOCK_OPTIONS }),
     T('racelaps', 'Race Lap Counter', 'Race', { title: 'Race laps', w: 140, options: RACELAPS_OPTIONS }),
-    T('tokenclock', 'Token Clock', 'Race', { title: 'Token clock', perLane: true, w: 200, options: TOKENCLOCK_OPTIONS }),
     T('lights', 'Start Lights', 'Race', { title: 'Start lights', w: 180, options: LIGHTS_OPTIONS }),
     T('flag', 'Race Flag', 'Race', { title: 'Race flag', w: 180, optsLabel: 'Flag style', options: FLAG_OPTIONS }),
     T('info', 'Race Info', 'Race', { title: 'Race info', w: 300 }),
-    T('enduroclock', 'Endurance Clock', 'Race', { title: 'Race clock', w: 460, h: 200, options: ENDURO_OPTIONS }),
     T('rcbanner', 'Race Control Banner', 'Race', { title: 'Race control', w: 620, h: 70, options: RCB_OPTIONS }),
     T('fastlap', 'Fastest Lap Banner', 'Race', { title: 'Fastest lap', w: 340, h: 90, options: FLB_OPTIONS }),
     T('leaderboard', 'Leaderboard', 'Race', { w: 420, h: 220, textSize: 18, options: LEADER_OPTIONS }),
@@ -2098,33 +1997,15 @@ const WidgetsLib = (function (root: any) {
     T('repairtimer', 'Repair Timer', 'Slotcar', { title: 'Repair timer', perLane: true, w: 260, options: REPAIRTIMER_OPTIONS }),
     T('carfailure', 'Car Failure', 'Slotcar', { title: 'Car failure', perLane: true, w: 300, options: CARFAILURE_OPTIONS }),
     T('penalty', 'Penalty Points', 'Slotcar', { title: 'Penalty', perLane: true, w: 150, options: PENALTY_OPTIONS }),
-    T('bop', 'Balance of Power', 'Slotcar', { title: 'Balance of Power', perLane: true, w: 170, options: BOP_OPTIONS }),
     T('speed', 'Slotcar Speed', 'Slotcar', { title: 'Speed', perLane: true, w: 190, options: SPEED_OPTIONS }),
-    // ---- Team and Swaps ----
-    T('teamname', 'Team Name', 'Team and Swaps', { title: 'Team', perLane: true, w: 220, options: [TEAM_OPTION] }),
-    T('teampicture', 'Team Picture', 'Team and Swaps', { title: 'Team picture', perLane: true, w: 100, h: 100, options: TEAMPIC_OPTIONS }),
-    T('stints', 'Stint Timeline', 'Team and Swaps', { title: 'Stints', w: 900, h: 220, textSize: 18, options: STINTS_OPTIONS }),
-    T('currentdriver', 'Current Driver', 'Team and Swaps', { title: 'Current driver', perLane: true, w: 260, options: CURDRIVER_OPTIONS }),
-    T('nextdriver', 'Next Driver', 'Team and Swaps', { title: 'Next driver', perLane: true, w: 260, options: NEXTDRIVER_OPTIONS }),
-    T('swaptimer', 'Driver Swap Timer', 'Team and Swaps', { title: 'Swap timer', perLane: true, w: 230, options: SWAPTIMER_OPTIONS }),
-    T('swapsignal', 'Driver Swap Signal', 'Team and Swaps', {
-      title: 'Swap signal',
-      perLane: true,
-      w: 260,
-      h: 110,
-      options: SWAPSIGNAL_OPTIONS
-    }),
+    // ---- Team ----
+    T('teamname', 'Team Name', 'Team', { title: 'Team', perLane: true, w: 220, options: [TEAM_OPTION] }),
+    T('teampicture', 'Team Picture', 'Team', { title: 'Team picture', perLane: true, w: 100, h: 100, options: TEAMPIC_OPTIONS }),
     // ---- Position and Progress ----
     T('position', 'Position in Race', 'Position and Progress', { title: 'Position', perLane: true, w: 70, options: POSITION_OPTIONS }),
     T('gap', 'Gap to Leader', 'Position and Progress', { title: 'Gap to leader', perLane: true, w: 130, options: GAP_OPTIONS }), // (2026-12: or the interval to the car ahead)
     T('lap', 'Lap Number', 'Position and Progress', { title: 'Lap', perLane: true, w: 100 }),
     T('lapstogo', 'Laps To Go', 'Position and Progress', { title: 'Laps to go', perLane: true, w: 170, options: Ds.LAPSTOGO_OPTIONS }),
-    T('distance', 'Distance Driven', 'Position and Progress', {
-      title: 'Distance driven',
-      perLane: true,
-      w: 200,
-      options: Ds.DISTANCE_OPTIONS
-    }),
     T('distleft', 'Distance To Go', 'Position and Progress', {
       title: 'Distance to go',
       perLane: true,
@@ -2146,7 +2027,6 @@ const WidgetsLib = (function (root: any) {
     T('bestlap', 'Best Lap (this session)', 'Lap Times and Records', { title: 'Best lap', perLane: true }),
     T('avglap', 'Average Lap', 'Lap Times and Records', { title: 'Average lap', perLane: true }),
     T('medlap', 'Median Lap', 'Lap Times and Records', { title: 'Median lap', perLane: true }),
-    T('pitstop', 'Pitstop Time', 'Lap Times and Records', { title: 'Pitstop time', perLane: true, w: 150 }),
     T('recordlap', 'Personal Best Lap', 'Lap Times and Records', { title: 'Record lap time', perLane: true }),
     T('sessionrecord', 'Session Record Lap', 'Lap Times and Records', { title: 'Session record lap', w: 220, options: RECORD_OPTIONS }),
     T('trackrecord', 'Track Record', 'Lap Times and Records', { title: 'Track record (ever set)', w: 220, options: RECORD_OPTIONS }),
@@ -2175,7 +2055,6 @@ const WidgetsLib = (function (root: any) {
       textSize: 20,
       options: Tyw.SETS_OPTIONS
     }), // (1.41.0: the sets that are left of every tyre, see tyrewidgets.js)
-    T('pace', 'Push & Save', 'Push & Save', { title: 'Pace', perLane: true, w: 170, h: 100, textSize: 22, options: Pw.OPTIONS }), // (1.54.0: how hard the car is driven and what it does to the tyres and the fuel, see pacewidgets.js)
     // ---- Weather ----
     T('wxforecast', 'Weather Forecast', 'Weather', { title: 'Weather', w: 240, h: 80, options: Ww.FORECAST_OPTIONS }),
     T('wxconditions', 'Track Conditions', 'Weather', { title: 'Track conditions', w: 500, h: 60, textSize: 20, options: Ww.COND_OPTIONS }),
@@ -2239,12 +2118,9 @@ const WidgetsLib = (function (root: any) {
     )
   );
   REGISTRY.splice(
-    REGISTRY.map(x => x.group).lastIndexOf('Pit Stops') + 1,
+    REGISTRY.map(x => x.group).lastIndexOf('Race') + 1,
     0,
-    ...[
-      ['needsattention', 'Needs Attention'],
-      ['recentevents', 'Recent Events']
-    ].map(([type, label]) => T(type, label, 'Pit Stops', { w: 460, h: 360, textSize: 22, options: Pcw.options(type), layoutOnly: true }))
+    T('recentevents', 'Recent Events', 'Race', { w: 460, h: 360, textSize: 22, options: Evw.options(), layoutOnly: true })
   );
   REGISTRY.splice(
     REGISTRY.findIndex(d => d.group === 'Custom'),
@@ -2530,10 +2406,10 @@ const WidgetsLib = (function (root: any) {
   const LAYOUT_GROUPS = {
     list: ['lastlap'],
     stock: ['tyresets'],
-    gauge: ['tyrelife', 'pace', 'fuel'],
+    gauge: ['tyrelife', 'fuel'],
     rows: ['leaderboard'],
     weather: ['tyre', 'wxforecast', 'wxconditions'],
-    delta: ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dpitstop', 'dsessionrecord', 'dtrackrecord'],
+    delta: ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'],
     media: [
       'lights',
       'flag',
@@ -2549,7 +2425,7 @@ const WidgetsLib = (function (root: any) {
     ],
     chart: ['racechart'],
     flow: ['heatlist', 'nextheat', 'sessionrecord', 'trackrecord', 'classname'],
-    pitcontrol: ['needsattention', 'recentevents']
+    events: ['recentevents']
   };
   for (const d of REGISTRY) {
     d.layout =
@@ -2643,7 +2519,7 @@ const WidgetsLib = (function (root: any) {
   const alignOf = (v: string | undefined, standard: string) => (ALIGNS.some(a => a[0] === v) ? v : standard);
   const titleAlignOf = (w: SF.Widget) => alignOf(w && w.titleAlign, 'left'),
     valueAlignOf = (w: SF.Widget) =>
-      w && w.type === 'leaderboard' ? 'center' : alignOf(w && w.valueAlign, Pcw.TYPES.has(w?.type) ? 'left' : 'center');
+      w && w.type === 'leaderboard' ? 'center' : alignOf(w && w.valueAlign, Evw.TYPES.has(w?.type) ? 'left' : 'center');
   const alignClassOf = (w: SF.Widget) =>
     (titleAlignOf(w) === 'left' ? '' : titleAlignOf(w) === 'center' ? ' ta-c' : ' ta-r') +
     (valueAlignOf(w) === 'center' ? '' : valueAlignOf(w) === 'left' ? ' va-l' : ' va-r');
@@ -2798,41 +2674,6 @@ const WidgetsLib = (function (root: any) {
     return L;
   }
 
-  // The built-in layout for a Time Token Session: a header, then one row per lane (up to eight): lane, driver, Token Clock, last lap, best lap; and the controls.
-  function tokenLayout() {
-    const L: SF.WidgetLayout = {
-      id: 'default-tokens',
-      name: 'Default token layout',
-      ratioW: 16,
-      ratioH: 9,
-      widgets: [],
-      guides: { v: [], h: [] },
-      laneColors: []
-    };
-    const add = (type: string, x: number, y: number, w: number, h: number, lane?: number, opt?: SF.WidgetOptions) => {
-      const g = newWidget(type, lane, x, y);
-      g.w = w;
-      g.h = h;
-      if (opt) g.opt = opt;
-      L.widgets.push(g);
-    };
-    add('info', 10, 10, 330, 60);
-    add('flag', 350, 10, 200, 60);
-    for (let lane = 0; lane < LANES; lane++) {
-      const y = 80 + lane * 52,
-        h = 46;
-      add('textlane', 10, y, 110, h, lane, { text: 'Lane {lane}' });
-      add('name', 125, y, 250, h, lane);
-      add('tokenclock', 380, y, 200, h, lane);
-      add('lastlap', 585, y, 190, h, lane);
-      add('bestlap', 780, y, 210, h, lane);
-    }
-    add('start', 10, 500, 150, 52);
-    add('pause', 170, 500, 170, 52);
-    add('stop', 350, 500, 120, 52);
-    return L;
-  }
-
   const picSites = { av: SITE_AV, img: SITE_IMG, flag: SITE_FLAG, fuel: SITE_FUEL, lights: SITE_LIGHTS }; // (where the text of the pictures is kept: for the tests)
   const api = {
     layoutOfWidget,
@@ -2856,7 +2697,6 @@ const WidgetsLib = (function (root: any) {
     TOTALTIME_OPTIONS,
     ttScope,
     ttPenalties,
-    tokenLayout,
     laneLayout,
     trackLanes,
     cssVal,

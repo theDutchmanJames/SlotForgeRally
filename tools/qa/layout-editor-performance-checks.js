@@ -4,7 +4,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),settle=async()=>{for(let i=0;i<4;i++
 const geometry=w=>({x:w.x,y:w.y,w:w.w,h:w.h}),near=(a,b)=>Object.keys(b).every(k=>Math.abs(a[k]-b[k])<.001);
 const base={name:'Performance QA',ratioW:16,ratioH:9,widgetFonts:{value:'highvis',support:'inter',title:'condensed'},guides:{v:[500],h:[]},widgets:[
  {...Widgets.newWidget('laptime',0,50,40),w:250,h:140},
- {...Widgets.newWidget('pace',1,350,40),w:250,h:140,opt:{look:'gauge'}},
+ {...Widgets.newWidget('fuel',1,350,40),w:250,h:140,opt:{mode:'both'}},
  {...Widgets.newWidget('lastlap',0,50,240),w:250,h:240,opt:{columns:2,lapsPerColumn:7}},
  {...Widgets.newWidget('tyrelife',1,350,240),w:250,h:240}
 ]};

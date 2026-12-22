@@ -2,7 +2,7 @@
 
 The fourth plugin milestone adds **bounded race rules**, selected under **Race Setup → Rules and Systems → Plugin race rules**. A setup chooses one rule plugin, so competing rule writers cannot silently override one another. None preserves the existing engine behaviour.
 
-Install, configure and start the plugin in App Settings → Plugins before opening a new race. Its standard plugin settings are used for that new race. The ready screen identifies the frozen rule set. Rule plugins are not supported in Time Token Sessions; a setup that selects one is rejected rather than ignoring it.
+Install, configure and start the plugin in App Settings → Plugins before opening a new race. Its standard plugin settings are used for that new race. The ready screen identifies the frozen rule set.
 
 ## Execution model
 
@@ -36,10 +36,10 @@ Omitted fields default to `1`, `1`, `0`, `0` respectively. Unknown fields/operat
 
 ## Order and effects
 
-1. Existing formation-lap, minimum-lap and Service Stop sensor gates run first.
-2. Fuel and tyre multiplier expressions receive the same snapshot from before the accepted crossing. Built-in Fuel, Balance of Power, Weather, Push & Save and tyre-temperature calculations still run in their normal order. The plugin multiplies the resulting consumption by a factor clamped to **0–10**. An absent or disabled system stays absent/disabled. Existing out-of-fuel and worn-tyre retirement/no-lap rules still apply.
+1. Existing formation-lap, minimum-lap and pit sensor gates run first.
+2. Fuel and tyre multiplier expressions receive the same snapshot from before the accepted crossing. Built-in Fuel, Weather and tyre-temperature calculations still run in their normal order. The plugin multiplies the resulting consumption by a factor clamped to **0–10**. An absent or disabled system stays absent/disabled. Existing out-of-fuel and worn-tyre retirement/no-lap rules still apply.
 3. A counted crossing stores its raw duration unchanged. A valid lap may add **0–3,600,000 ms** of rule time, rounded to integer milliseconds. Pit laps, resumed/red-interrupted laps and laps above the track maximum do not receive this consequence. Every counted lap stores its factors and consequence in `car.pluginLaps`.
-4. Rule time is added to effective race time alongside native penalties and director adjustments. Best laps, personal bests and track records use raw eligible times. Practice and qualifying still rank by best legal lap.
+4. Rule time is added to effective race time alongside native penalties and director adjustments. Best laps, personal bests and track records use raw eligible times. Practice still ranks by best legal lap.
 5. The `points` expression is an additive competition bonus, rounded to two decimals and clamped to **−10,000…10,000**. It does not change the penalty-point counter. It contributes to points-based heat/class scoring and championship awards; the ordinary classification and existing tie rules remain authoritative. It has no standalone race-points winner mode. Disqualified, retired, virtual and no-lap entrants receive no bonus. For class results, `position` means overall position, not class position.
 
 Heat summaries retain the bonus, respecting counted/best/dropped/average heats and final selection when contributing the bonus to a championship. Championship guest eligibility, sprint scaling and team allocation apply normally. This is a bonus to each separate competition's points calculation, not a replacement for its points table.

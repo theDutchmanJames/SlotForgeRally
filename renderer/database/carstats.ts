@@ -17,12 +17,12 @@ const CAR_STATS = [
   {
     key: '_sessions',
     label: 'Sessions Driven',
-    hint: 'The sessions this car has laps in: races, qualifyings and practices. Time Token Sessions are counted apart and not here.'
+    hint: 'The sessions this car has laps in: races and practices.'
   },
   {
     key: '_wins',
     label: 'Wins',
-    hint: 'The races this car won: first place, not retired or disqualified. A practice or a qualifying has no winner.'
+    hint: 'The races this car won: first place, not retired or disqualified. A practice has no winner.'
   },
   {
     key: '_deslots',

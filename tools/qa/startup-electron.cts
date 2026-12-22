@@ -18,7 +18,7 @@ if(mode.startsWith('large-')){
  db.data.drivers=Array.from({length:2000},(_,i)=>({id:'qa-driver-'+i,name:'QA Driver '+i}));
  db.data.sessions=[{id:'qa-session',name:'QA history',sessionType:'race',date:'2026-11-01T12:00:00Z',standings:[]}];
  db.data.laps=Array.from({length:20000},(_,i)=>({id:'qa-lap-'+i,sessionId:'qa-session',driverId:'qa-driver-0',time:5000+i%100,date:'2026-11-01T12:00:00Z'}));db.save();
- dialog.showMessageBox=async()=>({response:mode==='large-json'?2:0});
+ if(mode==='large-sqlite')fromApp("storage-activation").request(dir);
 }
 // Delay the first renderer read; this used to expose an unfinished main window.
 const handle=ipcMain.handle.bind(ipcMain);

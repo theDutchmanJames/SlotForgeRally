@@ -41,17 +41,6 @@ const ok = (name: string, cond: unknown) => { console.log((cond ? 'ok   ' : 'FAI
   ok('the warning for uneven heats explains the time result', /adds the heat times up, and a driver with more heats that count ranks above those with fewer/.test(src));
 }
 
-// 3. a new token stint is a fresh car
-{
-  const R = E.createRace({ type: 'timed', duration: 60, entries: [{ lane: 0, driverName: 'A', driverId: 'a', tyre: 'M' }] });
-  R.start(0); R.cross(0, 1000); R.cross(0, 2000);
-  Object.assign(R.cars[0], { twLife: 40, twStops: 2, twTemp: 90, twTempAt: 1, swapLost: 500, swapLaps: [1], dmg: 7, dmgTotal: 7, dmgLvl: 1, dmgOut: 'retire', msDone: true, msDq: true });
-  const same = R.cars[0]; R.restartCar(0, 3000, { driverName: 'B', driverId: 'b' });
-  const c = R.cars[0];
-  ok('restartCar keeps the car object and takes the new driver', c === same && c.driverName === 'B' && c.laps.length === 0 && c.started === false && c.last === 3000);
-  ok('tyre wear, temperature, swaps, damage and the mandatory stops start again', c.twLife === 100 && c.twStops === 0 && c.twTemp === undefined && c.swapLost === 0 && c.swapLaps.length === 0 && c.dmg === 0 && c.dmgTotal === 0 && c.dmgLvl === -1 && c.dmgOut === '' && !c.msDone && !c.msDq && c.tyre === 'M');
-}
-
 // 4. a failure whose level is gone keeps the rules it was saved with
 {
   const LV = [{ name: 'Light', urgent: false, within: 0, action: 'repair' }, { name: 'Critical', urgent: true, within: 1, action: 'retire' }];

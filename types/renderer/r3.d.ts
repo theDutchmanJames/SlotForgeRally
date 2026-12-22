@@ -1,5 +1,5 @@
 // The types of set r3 (docs/typescript-plan.md, phase 8, typed by hand): Home (landing.ts), the Record Book, the results and the sheets of the
-// Database, the statistics, Virtual Rivals, Endurance, Time Tokens, the leaderboard rows, the widgets' views and compositions, the parallel port and
+// Database, the statistics, Virtual Rivals, the leaderboard rows, the widgets' views and compositions, the parallel port and
 // timing plugins, the dialogs and the smaller renderer files of the set. Fields the global records lack (Slotcar, MultiClassSystem) are added by
 // interface merging.
 declare namespace SF {
@@ -268,55 +268,6 @@ declare namespace SF {
   interface SheetWireContext extends SheetContext {
     values(): SheetValues;
   }
-  /** the boxes over a list of numbers in a race setup (database/sheets.ts listBoxes): how many, their labels and colours, or + and − to add one */
-  type SheetListBoxes = {
-    label(i: number): string;
-    color?(i: number): string;
-    unit?: string;
-  } & ({ grow: true; count?: undefined } | { grow?: false; count(): number });
-
-  // (SF.EnduranceCar, types/shared/race.d.ts, has these loosely: tot and due as unknown, a stint without by. Interface merging cannot narrow a
-  // field it already has, so the precise forms endurance.ts makes and reads are named here on top of it.)
-  /** a stint of an Endurance Race (endurance.ts): the driver, where it began (ms0: race clock, l0: laps, m0: metres) and ended; by: what ended it */
-  type EnduranceStint = EnduranceCar['stints'][number] & { by?: string };
-  /** the Endurance state of a car as endurance.ts keeps it (newCar; the engine's c.en): each driver's totals, and the swap that is due */
-  interface EnduranceState extends EnduranceCar {
-    stints: EnduranceStint[];
-    tot: Record<string, { ms: number; laps: number; m: number }>;
-    due: { ms: number; laps: number; why: string } | null;
-  }
-  /** a swap as the engine asks for it (endurance.ts swap): the moment, who steps in (else the one picked or in turn), and how it was confirmed */
-  interface EnduranceSwapInput {
-    el: number;
-    laps: number;
-    m?: number;
-    to?: string;
-    by?: string;
-    roster?: RosterDriver[];
-    busy?: Set<string> | string[] | null;
-    rnd?: (() => number) | null;
-  }
-  /** a row of the swap panel (endurance.ts view): a car that swaps, its stint and its choices */
-  interface EnduranceViewRow {
-    lane: number;
-    team: string;
-    driver: string;
-    next: string;
-    nextName: string;
-    picked: boolean;
-    chosen: boolean;
-    stint: string;
-    kind: string;
-    chip: string;
-    why: string;
-    standing: number | null;
-    swaps: number;
-    lost: boolean;
-    choices: { id: string; name: string; ok: boolean; why: string }[];
-    totals: { id: string; name: string; text: string; now: boolean }[];
-    button: { show: boolean; disabled: boolean; text: string };
-  }
-
   /** a row design of a leaderboard (rows.ts): a layout of the per-driver widgets, with its rows' gap, header and colours (a state's colours by name: outBg, pitText ...) */
   type RowsDesign = WidgetLayout & {
     gap?: Num;
@@ -375,77 +326,6 @@ declare namespace SF {
     chartTrackFrame?: unknown;
   }
 
-  /** who drives on a lane of a Time Token Session (tokens.ts assign, setWho) */
-  interface TokenWho {
-    driverId: string;
-    driverName: string;
-    carId?: string;
-    carName?: string;
-  }
-  /** a lap of a stint (tokens.ts lap): its time, driven after the time was up (late), too slow (bad), and the Race Director's corrections */
-  interface TokenLap {
-    t: number;
-    late: boolean;
-    bad: boolean;
-    invalid?: boolean;
-    removed?: boolean;
-  }
-  /** a change to a lane's time that Undo can take back (tokens.ts): time added, taken off (was: the end before), or ended now */
-  type TokenOp =
-    | { k: 'add'; ms: number; was?: undefined; zero?: undefined }
-    | { k: 'sub'; ms: number; was: number; zero: boolean }
-    | { k: 'end'; was: number; ms?: undefined; zero?: undefined };
-  /** a paid period of one driver on one lane (tokens.ts begin): endT is the race-clock time it runs out */
-  interface TokenStint {
-    id: number;
-    who: TokenWho;
-    startAt: string;
-    endT: number;
-    bought: number;
-    carried: number;
-    ops: TokenOp[];
-    laps: TokenLap[];
-  }
-  /** a lane of a Time Token Session (tokens.ts create) */
-  interface TokenLane {
-    who: TokenWho | null;
-    stint: TokenStint | null;
-  }
-  /** a stint that is over and waits to be saved (tokens.ts close) */
-  interface TokenClosedStint {
-    id: number;
-    lane: number;
-    who: TokenWho;
-    startAt: string;
-    bought: number;
-    carried: number;
-    left: number;
-    closedBy: string;
-    laps: TokenLap[];
-    best: number | null;
-  }
-  /** a correction of a lap (tokens.ts fixLaps): invalid or valid again, or taken out of the records or of the stint */
-  interface TokenLapFix {
-    invalid?: boolean;
-    remove?: string;
-  }
-  /** what the screens need to draw the token clocks (tokens.ts snapshot; it travels with the live data) */
-  interface TokenSnapshot {
-    warnMs: number;
-    warnColor: string;
-    outColor: string;
-    ends: (number | null)[];
-    lastOp: (string | null)[];
-    lates: number[][];
-  }
-  /** the settings of a Time Token Session (tokens.ts create) */
-  interface TokenConfig {
-    lanes?: unknown;
-    warnSeconds?: number;
-    warnColor?: string;
-    outColor?: string;
-    increments?: unknown;
-  }
 
   /** a block of a Widget Builder composition (widgetcompose.ts clean): a value, text, icon, picture, bar, ring, gauge, standard widget, or a group of blocks */
   interface ComposeBlock {
@@ -557,7 +437,7 @@ declare namespace SF {
     raceOn?: boolean;
     stale?: boolean;
     entries?: number;
-    /** how the entries are worded: 'teams', 'seats', 'heats', 'solo' or '' (lanes) */
+    /** how the entries are worded: 'teams', 'heats', 'solo' or '' (lanes) */
     kind?: string;
     lanes?: number;
     names?: string;

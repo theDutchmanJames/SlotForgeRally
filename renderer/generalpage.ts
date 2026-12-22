@@ -345,9 +345,7 @@ const GeneralPage = (() => {
     if (body) {
       const fmt = txt(body.querySelector('.row strong')),
         code = body.querySelector('code'),
-        paras = [...body.querySelectorAll(':scope > p')].filter(
-          p => !p.querySelector('code') && p.id !== 'storagemsg' && !p.closest('.gs-stats')
-        ),
+        paras = [...body.querySelectorAll(':scope > p')].filter(p => !p.querySelector('code') && !p.closest('.gs-stats')),
         about = paras.find(p => !p.classList.contains('muted')),
         stats = body.querySelector('.gs-stats'),
         note = paras.find(p => p.classList.contains('muted'));
@@ -365,7 +363,7 @@ const GeneralPage = (() => {
       };
       if (code) code.classList.add('ss-path');
       group(wrap, 'Where it is saved', '', [
-        R('Format', '', [pill, body.querySelector('#sqliteactivate')].filter(Boolean), { hint: about ? [about] : [] }),
+        R('Format', '', [pill], { hint: about ? [about] : [] }),
         code ? R('File', '', [code, copy]) : null
       ]);
       if (stats) {
@@ -376,8 +374,6 @@ const GeneralPage = (() => {
         note.classList.add('ss-foot');
         wrap.append(note);
       }
-      const msg = body.querySelector('#storagemsg');
-      if (msg) wrap.append(msg);
     }
     return wrap;
   }

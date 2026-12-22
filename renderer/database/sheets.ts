@@ -216,7 +216,7 @@ const DbSheet = (() => {
   // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
   function recordOf(e: string, id: string, sessions: unknown) {
     const out = { races: 0, wins: 0, best: 0, bestTrack: '', laps: 0, first: '', records: 0, holder: '' };
-    const RACES = new Set(['race', 'heats', 'endurance', 'tokens']),
+    const RACES = new Set(['race', 'heats']),
       key = e === 'teams' ? 'teamId' : 'driverId',
       trackBest = new Map();
     for (const s of Array.isArray(sessions) ? sessions : []) {
@@ -626,63 +626,6 @@ const DbSheet = (() => {
     });
   }
 
-  // ---- lane boxes for a list of numbers in a race setup (Distance of every lane, the swap distances) ----
-  // key: the field; o: { count(): how many boxes, label(i), color(i) or none, grow (+ and − to add or take away a box) }
-  function listBoxes(dlg: HTMLElement, key: string, o: SF.SheetListBoxes) {
-    const inp = dlg.querySelector('#f-' + key),
-      f = dlg.querySelector(`.field[data-key="${key}"]`);
-    if (!inp || !f || !domOk(inp)) return () => {};
-    inp.classList.add('ts-hidden');
-    const box = document.createElement('div');
-    box.className = 'ts-boxes';
-    inp.after(box);
-    let extra = 0;
-    const draw = () => {
-      if (box.contains(document.activeElement)) return;
-      const vals = String(inp.value || '')
-          .split(',')
-          .map(x => x.trim()),
-        n = Math.max(o.grow ? 1 : 0, o.grow ? Math.max(vals.filter(Boolean).length, 1) + extra : o.count());
-      box.innerHTML =
-        Array.from(
-          { length: n },
-          (_, i) =>
-            `<label class="ts-box"${o.color ? ` style="--c:${o.color(i)}"` : ''}><small>${h(o.label(i))}</small><span class="bs-unit"><input type="number" step="any" min="0" data-ts-box="${i}" value="${h(vals[i] || '')}" aria-label="${h(o.label(i))}"><i>${h(o.unit || '')}</i></span></label>`
-        ).join('') +
-        (o.grow
-          ? `<button type="button" class="btn small" data-ts-boxadd>+</button><button type="button" class="btn small" data-ts-boxdrop${n <= 1 ? ' disabled' : ''}>−</button>`
-          : '');
-    };
-    box.addEventListener('input', (ev: Event) => {
-      const t = ev.target as HTMLInputElement;
-      if (!t.dataset || t.dataset.tsBox === undefined) return;
-      ev.stopPropagation();
-      const vals = [...box.querySelectorAll('[data-ts-box]')].map(x => x.value);
-      inp.value = joinList(vals);
-      inp.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    box.addEventListener('focusout', () => setTimeout(draw, 0));
-    box.addEventListener('click', (ev: MouseEvent) => {
-      const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-boxadd],[data-ts-boxdrop]');
-      if (!b) return;
-      if (b.dataset.tsBoxadd !== undefined) extra++;
-      else {
-        const vals = String(inp.value || '')
-          .split(',')
-          .map(x => x.trim());
-        if (extra > 0) extra--;
-        else {
-          vals.pop();
-          inp.value = joinList(vals);
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-      draw();
-    });
-    draw();
-    return draw;
-  }
-
   return {
     ENTITIES,
     laneRows,
@@ -703,7 +646,6 @@ const DbSheet = (() => {
     deleteDriverHtml,
     nameMatches,
     askDeleteDriver,
-    listBoxes,
     wire
   };
 })();

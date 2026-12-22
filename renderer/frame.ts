@@ -378,11 +378,8 @@ const FrameLib = (function (root: any) {
         longText: 'wrap',
         textSource: w.textColor ? 'custom' : 'auto'
       };
-    if (['pace', 'tyrelife'].includes(w.type) && Number(w.h) > 0)
-      out.iconSize = Math.max(
-        16,
-        Math.min(400, Math.round((w.h * (Number(w.opt?.[w.type === 'pace' ? 'gaugeScale' : 'pictureScale']) || 55)) / 100))
-      );
+    if (w.type === 'tyrelife' && Number(w.h) > 0)
+      out.iconSize = Math.max(16, Math.min(400, Math.round((w.h * (Number(w.opt?.pictureScale) || 55)) / 100)));
     for (const [k, choices] of Object.entries({
       mode: ['auto', 'manual'],
       longText: ['wrap', 'fit', 'ellipsis'],
@@ -868,9 +865,6 @@ const FrameLib = (function (root: any) {
     'leaderboard',
     'heatlist',
     'nextheat',
-    'needsattention',
-    'recentevents',
-    'stints',
     'lastlap',
     'racechart',
     'aiosectortower',
@@ -878,8 +872,6 @@ const FrameLib = (function (root: any) {
     'aiolane',
     'aiotiming',
     'aiodriver',
-    'aiopit',
-    'aiostrategy',
     'aiosectors',
     'aiobestsectors'
   ]);
@@ -977,10 +969,10 @@ const FrameLib = (function (root: any) {
       stock = kind === 'stock' && v.querySelector(':scope > .twav'),
       strategy = kind === 'strategy' && v.querySelector(':scope > .strategy-widget'),
       composition = kind === 'composition' && v.querySelector(':scope > .wc-root');
-    const pitcontrol = kind === 'pitcontrol',
+    const events = kind === 'events',
       gauge = kind === 'gauge',
       aio = kind === 'aio',
-      richText = kind === 'text' || kind === 'flow' || pitcontrol;
+      richText = kind === 'text' || kind === 'flow' || events;
     const rows = kind === 'rows',
       handled = simple || richText || list || stock || strategy || composition || gauge || aio || rows;
     if (!handled) return false;
@@ -1050,7 +1042,7 @@ const FrameLib = (function (root: any) {
       v.style.whiteSpace = !rowHeader && !phrase && (simple || richText) && t.longText === 'wrap' && !numeric ? 'normal' : 'nowrap';
       v.style.overflowWrap = 'normal';
       let initial = t.mode === 'manual' ? (rowSize ?? t.valueSize * scale) : Math.min(512, Math.max(v.clientWidth, v.clientHeight));
-      if (pitcontrol && t.mode !== 'manual') initial = Math.min(initial, 24);
+      if (events && t.mode !== 'manual') initial = Math.min(initial, 24);
       // Fit the whole grid uniformly, including lap numbers and column gaps.
       if (list) {
         if (t.mode === 'manual') initial = Math.max(valueMin, rowSize ?? t.valueSize * scale) / 0.8;
@@ -1090,7 +1082,7 @@ const FrameLib = (function (root: any) {
         ? valueMin / 0.8
         : strategy
           ? Math.max(valueMin, supportMin / 0.48)
-          : pitcontrol
+          : events
             ? Math.max(valueMin, supportMin)
             : valueMin;
       const computed = root.getComputedStyle(v),
@@ -1116,7 +1108,7 @@ const FrameLib = (function (root: any) {
         computed.letterSpacing,
         fontEpoch,
         v.querySelector(':scope > .plugin-view')?.innerHTML,
-        pitcontrol ? [...v.querySelectorAll('.pcw-row')].filter(n => !n.hidden).length : null
+        events ? [...v.querySelectorAll('.pcw-row')].filter(n => !n.hidden).length : null
       ]);
       const cached = fitCache.get(v);
       if (simple && t.longText === 'ellipsis' && !numeric) {
@@ -1146,7 +1138,7 @@ const FrameLib = (function (root: any) {
             v.style.fontSize = initial + 'px';
             ok = fits();
           }
-        } else if (pitcontrol) {
+        } else if (events) {
           // Include row padding/backgrounds; glyphs fitting alone can still clip the last card.
           const fits = () =>
             textFits(v) && v.querySelector('.pcw').getBoundingClientRect().bottom <= v.getBoundingClientRect().bottom + 0.75;
@@ -1175,7 +1167,7 @@ const FrameLib = (function (root: any) {
       if (simple) centreInk(v, computed);
     } else {
       if (gauge && t.mode === 'auto') {
-        const hasPicture = !!v.querySelector('.twbox2,.psbox-gauge');
+        const hasPicture = !!v.querySelector('.twbox2');
         const compactFuel = fuelGauge?.classList.contains('fg-compact') && !fuelGauge.classList.contains('fg-vertical');
         const placement = fuelGauge?.dataset.fuelPlacement;
         v.style.fontSize =
@@ -1189,7 +1181,7 @@ const FrameLib = (function (root: any) {
           ) + 'px';
       }
       const selector =
-        '.twlf,.twgr,.twnm,.twpct,.twtemp,.twvalue,.twn>small,.twbar-details,.ftxt,.fnum,.fg-value,.fg-detail,.fg-warning,.tg-name,.pspill>span,.pssmall,.psp,.psbox>small,.psw>b,.psw>small';
+        '.twlf,.twgr,.twnm,.twpct,.twtemp,.twvalue,.twn>small,.twbar-details,.ftxt,.fnum,.fg-value,.fg-detail,.fg-warning,.tg-name';
       const targets = [...v.querySelectorAll(selector)].filter(n => !n.hidden && root.getComputedStyle(n).display !== 'none');
       targets.forEach(n => {
         n.style.removeProperty('font-size');
@@ -1215,15 +1207,15 @@ const FrameLib = (function (root: any) {
       };
       const mediaFloor = Math.min(40, v.clientHeight * 0.25);
       if (gauge) {
-        const media = v.querySelector('.twbox2,.psbox-gauge');
+        const media = v.querySelector('.twbox2');
         if (media) {
-          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw,.psgauge')).length;
+          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw')).length;
           media.style.gridTemplateRows = `minmax(${mediaFloor}px,1fr)${' auto'.repeat(rows)}`;
           media.style.height = '100%';
         }
       }
       for (const n of targets) {
-        const primary = n.matches('.psp,.twpct,.twvalue,.psw>b,.fnum,.fg-value'),
+        const primary = n.matches('.twpct,.twvalue,.fnum,.fg-value'),
           min = primary ? valueMin : supportMin;
         const max = Math.max(min, parseFloat(root.getComputedStyle(n).fontSize) || min);
         // A local box constrains each label, then the final check covers siblings.
@@ -1236,21 +1228,21 @@ const FrameLib = (function (root: any) {
           100,
           (p: number) =>
             targets.forEach((n, i) => {
-              const min = n.matches('.psp,.twpct,.twvalue,.psw>b,.fnum,.fg-value') ? valueMin : supportMin;
+              const min = n.matches('.twpct,.twvalue,.fnum,.fg-value') ? valueMin : supportMin;
               n.style.fontSize = Math.max(min, (sizes[i] * p) / 100) + 'px';
             }),
           layoutFits
         );
       }
       if (gauge) {
-        const media = v.querySelector('.twbox2,.psbox-gauge');
+        const media = v.querySelector('.twbox2');
         if (media) {
-          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw,.psgauge')),
+          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw')),
             gap = parseFloat(root.getComputedStyle(media).rowGap) || 0;
           const room = Math.max(0, v.clientHeight - rows.reduce((n, x) => n + x.getBoundingClientRect().height, 0) - gap * rows.length);
           const preferred = Object.hasOwn(w.typography || {}, 'iconSize')
             ? t.iconSize * scale
-            : (v.clientHeight * (Number(w.opt?.[w.type === 'pace' ? 'gaugeScale' : 'pictureScale']) || 55)) / 100;
+            : (v.clientHeight * (Number(w.opt?.pictureScale) || 55)) / 100;
           media.style.gridTemplateRows = `minmax(0, ${Math.max(Math.min(mediaFloor, preferred), Math.min(room, preferred))}px)${' auto'.repeat(rows.length)}`;
         }
       }

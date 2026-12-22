@@ -108,7 +108,7 @@ const RotLib = (function (root: any) {
     const sched = Heats.plan({
       count: rec.participants,
       lanes: rec.lanes,
-      setup: { heatPlan: plan, heats: o.heats, heatsEach: o.each, heatEven: o.even ? 'yes' : 'no', heatSeeding: 'random' },
+      setup: { heatPlan: plan, heats: o.heats, heatsEach: o.each, heatEven: o.even ? 'yes' : 'no' },
       seed: seed || Heats.newSeed()
     });
     if (!sched.length) return { error: 'No heats could be made.' };

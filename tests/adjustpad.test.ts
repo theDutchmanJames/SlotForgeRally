@@ -479,10 +479,10 @@ ok(
 {
   const flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
   ok(
-    'the race window does the pad commands (and only during the race, not for a Time Token Session)',
+    'the race window does the pad commands (and only during the race)',
     flatRace.includes('pad(group,lane,amount){') &&
       flatRace.includes("cmd.type==='pad')actions.pad(cmd.group,Number(cmd.lane),Number(cmd.amount))") &&
-      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(tokens\|\|!\['running','paused'\]/.test(flatRace)
+      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(!\['running','paused'\]/.test(flatRace)
   );
 }
 ok(

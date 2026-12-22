@@ -347,9 +347,9 @@ declare namespace SF {
     appName?: string;
     keeps?: string;
   }
-  /** a line of the Needs Attention or Recent Events widget (pitwidgets.ts attention, recent): the lane (-1: the race), who, what kind, its words; an alert
-   * has its priority, an event its race time and its place in the list */
-  interface PitWidgetRow {
+  /** a line of the Recent Events widget (eventwidgets.ts recent): the lane (-1: the race), who, what kind, its words,
+   * its race time and its place in the list */
+  interface EventWidgetRow {
     lane: number;
     name: string;
     category: string;

@@ -88,8 +88,7 @@ const RaceReportLib = (function (root: any) {
     if (!i) return '';
     const a = rows[0],
       b = rows[i];
-    if ((['practice', 'qualifying'] as (string | undefined)[]).includes(session.sessionType))
-      return Number(a.best) > 0 && Number(b.best) > 0 ? `+${s3(b.best - a.best)} s` : '';
+    if (session.sessionType === 'practice') return Number(a.best) > 0 && Number(b.best) > 0 ? `+${s3(b.best - a.best)} s` : '';
     if (session.resultBy === 'points' && Number.isFinite(a.points) && Number.isFinite(b.points))
       return `−${Math.round((a.points - b.points) * 100) / 100} pts`;
     if (Number.isFinite(a.laps) && Number.isFinite(b.laps) && a.laps !== b.laps) {
@@ -371,7 +370,7 @@ const RaceReportLib = (function (root: any) {
     return `<p class="rp-none">${list.length} laps: the ten fastest and the ten slowest clean laps.</p><div class="ls-grid" style="grid-template-rows:repeat(10,auto);grid-template-columns:repeat(2,minmax(0,1fr))">${[...by.slice(0, 10), ...by.slice(-10)].map(cell).join('')}</div>`;
   }
 
-  const lapRace = (session: SF.Session) => !(['practice', 'qualifying'] as (string | undefined)[]).includes(session.sessionType);
+  const lapRace = (session: SF.Session) => session.sessionType !== 'practice';
   // ---- the parts of the pages ----
   const disc = (lane: number, big?: boolean) =>
     lane ? `<span class="ln${big ? ' ln-big' : ''}" style="--c:${laneColor(lane)}">${lane}</span>` : '';

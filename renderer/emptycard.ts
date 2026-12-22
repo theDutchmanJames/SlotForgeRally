@@ -134,54 +134,6 @@ const EmptyCardLib = (function (root: any) {
         }
       ]
     },
-    safetycarsystems: {
-      tone: 'ss-sc',
-      icon: 'safetycar',
-      one: 'safety car system',
-      lead: 'Make one, then choose it in a race setup. The safety car comes out with the yellow flag, a yellow Track Call included.',
-      adds: [
-        'A target lap time while it is out, with penalty points for going faster',
-        'Less service work in the pits while it is out',
-        'Safety cars at random moments of the race, if you want them'
-      ],
-      picture: { kind: 'chips', rows: [[1, 'Behind the safety car'], [2, 'Behind the safety car'], [3, 'Too fast: 1 point', 'amber'], [4, 'In the pits']] },
-      caption: 'The race screen shows the safety car and the target pace.',
-      starts: [
-        {
-          name: 'Standard',
-          say: 'A target lap of 15 seconds and half the pit work while it is out.',
-          values: { name: 'Safety car', targetOn: 'on', target: 15, pitOn: 'on', pitPercent: 50 }
-        },
-        {
-          name: 'Random',
-          say: 'One to three safety cars at random moments, as well as with the yellow flag.',
-          values: { name: 'Random safety cars', rndOn: 'on', rndMode: 'range', rndMin: 1, rndMax: 3 }
-        },
-        {
-          name: 'Pace only',
-          say: 'Only the target pace. The pits work as usual.',
-          values: { name: 'Safety car (pace only)', targetOn: 'on', target: 15, pitOn: 'off' }
-        }
-      ]
-    },
-    pushsavesystems: {
-      tone: 'ss-ps',
-      icon: 'pushsave',
-      one: 'push and save system',
-      lead: 'Make one, then choose it in a race setup. Every lap is compared with the driver’s own pace: pushing uses more fuel and tyres, saving uses less.',
-      adds: [
-        'Every lap marked Push, Normal or Save against the driver’s benchmark',
-        'More or less fuel used for the pace (with a Fuel system)',
-        'More or less tyre wear for the pace (with a Tyre wear system)'
-      ],
-      picture: { kind: 'chips', rows: [[1, 'Push', 'red'], [2, 'Normal'], [3, 'Save', 'amber'], [4, 'Normal']] },
-      caption: 'The race screen shows the pace of every lap.',
-      starts: [
-        { name: 'Fuel and tyres', say: 'The pace changes both the fuel use and the tyre wear.', values: { name: 'Push and save', tyres: 'on', fuel: 'on' } },
-        { name: 'Fuel only', say: 'The pace changes the fuel use; the tyres wear as usual.', values: { name: 'Push and save (fuel)', tyres: 'off', fuel: 'on' } },
-        { name: 'Tyres only', say: 'The pace changes the tyre wear; the fuel is used as usual.', values: { name: 'Push and save (tyres)', tyres: 'on', fuel: 'off' } }
-      ]
-    },
     weathersystems: {
       tone: 'ss-wx',
       icon: 'weather',
@@ -210,13 +162,6 @@ const EmptyCardLib = (function (root: any) {
       one: 'multi-class system',
       lead: 'Make one, then choose it in a race setup. The cars race together on the track and are ranked within their class too.',
       adds: ['A Race Class for every slotcar, set in the Database', 'A class order and class winners in the results', 'Class leaders on the race screen and in the voice']
-    },
-    resource: {
-      tone: 'ss-resource',
-      icon: 'resources',
-      one: 'resource system',
-      lead: 'Make one, then choose it in a race setup. It gives every driver, slotcar or team a supply box for the race.',
-      adds: ['Supplies such as tyre sets, repair credits and replacement parts', 'One supply box for every driver, slotcar or team']
     },
     virtualrival: {
       tone: 'ss-vr',

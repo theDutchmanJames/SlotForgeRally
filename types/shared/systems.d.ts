@@ -58,25 +58,6 @@ declare namespace SF {
     points: number;
     [field: string]: unknown;
   }
-  /** Balance of Power (bop.ts clean) */
-  interface BopSettings {
-    mode: string;
-    who: string;
-    grade: string;
-    percent: number;
-    scale: string;
-    full: number;
-    measure: string;
-    window: number;
-    minLaps: number;
-    apply: number;
-    remove: number;
-    lanes: boolean;
-    use: boolean;
-    rate: boolean;
-    tank: boolean;
-    laneFactors?: number[];
-  }
   /** the Damage System (damage.ts clean) */
   interface DamageSettings {
     on: boolean;
@@ -141,7 +122,6 @@ declare namespace SF {
     /** the length of every lane (m) */
     laneLen: number[];
     practice: boolean;
-    qualifying: boolean;
     /** per tyre code: its wear and grip curve */
     tyres: Record<string, { wear: number; bonus: number; cliff: number; hind: number; name?: string; icon?: string; cls?: string }>;
     /** per weather state, per tyre class */
@@ -168,88 +148,11 @@ declare namespace SF {
     ambient: Record<string, number>;
     tyres: Record<string, { start: number; low: number; high: number; warm: number; cool: number; coldWear: number; hotWear: number }>;
   }
-  /** Push and Save (pushsave.ts clean) */
-  interface PushSaveSettings {
-    mode: string;
-    pacePolicy?: { window: number; minimum: number };
-    /** how the pace is measured */
-    benchmark: string;
-    trackTarget: number;
-    normal: number;
-    pushAt: number;
-    saveAt: number;
-    from: number;
-    slow: number;
-    yellowSave: boolean;
-    tyres: { on: boolean; extra: number; save: number };
-    fuel: { on: boolean; extra: number; save: number };
-  }
-  /** the Safety Car (safetycar.ts clean) */
-  interface SafetyCarSettings {
-    target: number;
-    points: number;
-    pit: number;
-    rnd?: {
-      chance: number;
-      mode?: string;
-      min: number;
-      max: number;
-      more: number;
-      lenMin: number;
-      lenMax: number;
-      end?: string;
-      from: number;
-      to: number;
-      gap: number;
-      free: number;
-      warn: number;
-      pitExit?: boolean;
-      note?: string;
-    };
-  }
-  /** Endurance (endurance.ts clean) */
-  interface EnduranceSettings {
-    on: boolean;
-    unit: string;
-    mode: string;
-    every: number;
-    /** the moments a swap is due */
-    moments: number[];
-    stintMin: number;
-    stintMax: number;
-    totalMin: number;
-    totalMax: number;
-    warn: number;
-    where?: string;
-    disp?: string;
-    confirm: string;
-    seconds: number;
-    next: string;
-    grace: number;
-    penalty: number;
-    repeat: number;
-    late: string;
-    early: string;
-    minPenalty: number;
-  }
   /** Pit control (pithold.ts clean) */
   interface PitControlSettings {
     mode: string;
     seconds: number;
     work: string;
-  }
-  /** Resources (resources.ts clean) */
-  interface ResourceSettings {
-    id?: string;
-    name: string;
-    owner: string;
-    scope: string;
-    tyresOn: boolean;
-    tyres: { [code: string]: number };
-    repairsOn: boolean;
-    repairs: number;
-    componentsOn: boolean;
-    components: number;
   }
   /** a Distance Race: per lane, its length and the laps it drives (engine.ts DS) */
   interface DistanceSettings {

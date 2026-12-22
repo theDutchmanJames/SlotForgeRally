@@ -52,7 +52,6 @@ for(const entity of P.ENTITIES.filter((e: string)=>require('../schema')[e].field
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }
 invalid((p)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
-invalid((p)=>p.items.fuelrules=[{id:'fuel',name:'Personal track',paceTrack:'some-track'}]);
 const backup=P.Store;const recovery=new backup(path.join(tmp,'recover.json'),'1.99.2');recovery.install(pack);recovery.enable('club.test',false);
 fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: string)=>n.startsWith('recover.json.before-recovery-')));
 console.log('CONTENT PACKS PASSED: dependencies, editable copies, styles, versioning, rollback, removal, media/code rejection, compatibility, atomic failures and corruption isolation.');

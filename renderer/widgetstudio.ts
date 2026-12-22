@@ -463,7 +463,7 @@ const WidgetStudio = (() => {
       ],
       ui.grid ?? 2
     )}<button class="btn" data-free-action="group"${freeSelection.nodes.length < 2 ? ' disabled' : ''}>Group selection</button><button class="btn" data-free-action="ungroup"${!freeChild || n.kind !== 'free' ? ' disabled' : ''}>Ungroup</button><span>${freeSelection.nodes.length} selected</span></div><div class="wc-preview-scroll"><div id="wc-preview" class="lw live"></div></div><p class="muted">Drag to move · handles to resize · Shift-click to select several · Alt disables snapping or selects inside a group · arrows nudge 1 px, Shift + arrows 10 px. Appearance is inherited from the placed widget.</p><p id="wc-rule-result" class="wc-feedback"></p><p id="wc-fit-warning" class="wc-feedback"></p><details class="wc-folder"><summary>Preview values · change a value to test rules</summary><div class="wc-demo-values">${meta
-      .filter(v => ['name', 'car', 'position', 'fuelpct', 'tyrelife', 'pace', 'service', 'inpit', 'flag', 'laptime'].includes(v.key))
+      .filter(v => ['name', 'car', 'position', 'fuelpct', 'tyrelife', 'inpit', 'flag', 'laptime'].includes(v.key))
       .map(v =>
         control(
           E(v.label),

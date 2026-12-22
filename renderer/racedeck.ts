@@ -1,21 +1,17 @@
 // The Lane Desk (2.4.0, SlotForgeRestyle.md "Lane Desk"): everything under the widgets of the race screen as one desk.
-// One card per lane holds what is for that car: its Lap / Pit / Call buttons, its tyres, fuel, pace and weather, and the Race Director's
+// One card per lane holds what is for that car: its Lap / Pit / Call buttons, its tyres, fuel and weather, and the Race Director's
 // pads and menus (the lane card of LaneCards). A race column holds what is for the whole race: the Race Director's last action and Undo,
-// the weather and its forecast, the mandatory tyre rule, the racing systems and the log. The wide tables (Tyres, Weather, Push and Save,
-// Pit stops, Endurance, Resources) are tabs under the desk.
+// the weather and its forecast, the mandatory tyre rule, the racing systems and the log. The wide tables (Tyres, Weather)
+// are tabs under the desk.
 // Nothing is built twice: the existing panels are moved into place and keep their own handlers and updates. The Race Director box
 // (#lcpanel, with its clicks delegated on it) is moved as a whole; CSS (display: contents) lets its parts sit in the desk's grid.
-// Only on the race screen with the lane cards on (App Settings > Race Director); the folders setting, time tokens and the Race Director
-// page of other devices keep their folders.
+// Only on the race screen with the lane cards on (App Settings > Race Director); the folders setting and the Race Director page of other
+// devices keep their folders.
 const RaceDeckLib = (function (root: any) {
   // any: the page's window (or Node's globalThis), read for the sibling modules by name
   const TABS = [
     ['tyre', 'Tyres'],
-    ['weather', 'Weather'],
-    ['pushsave', 'Push and Save'],
-    ['pitstops', 'Pit stops'],
-    ['endurance', 'Endurance'],
-    ['resources', 'Resources']
+    ['weather', 'Weather']
   ];
   let lastTab = ''; // (the tab that was open stays open for the next race of this app session)
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, text?: string) => {
@@ -231,12 +227,6 @@ const RaceDeckLib = (function (root: any) {
         f.fuText = el('span', 'rd-num');
         f.fu.v.append(f.fbar, f.fuText);
       }
-      if (e.pushSave) {
-        f.ps = row('pace', 'Pace');
-        f.pill = el('span', 'pspill');
-        f.psText = el('span', 'rd-sub');
-        f.ps.v.append(f.pill, f.psText);
-      }
       if (e.weather) {
         f.wx = row('wx', 'Weather');
         f.wxText = el('span', 'rd-sub');
@@ -344,17 +334,6 @@ const RaceDeckLib = (function (root: any) {
         f.fbarIn.style.width = p + '%';
         f.fbar.classList.toggle('lo', p < 20);
         set(f.fuText, c.outOfFuel ? 'Empty' : `${p}%${laps !== null ? ' · ' + lapsText(laps) : ''}`);
-      }
-      if (f.ps) {
-        const on = !e.systemEnabled || e.systemEnabled('pushsave');
-        show(f.ps.r, on);
-        if (on) {
-          const r = PushSavePanel.rowTexts(e, c, e.pushSave);
-          set(f.pill, r.pill);
-          const cls = 'pspill psk-' + r.kind;
-          if (f.pill.className !== cls) f.pill.className = cls;
-          set(f.psText, r.pct);
-        }
       }
       if (f.wx) {
         const w = (Wx.view(e, o.phase(), t, [lane]).rows || [])[0],

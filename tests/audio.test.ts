@@ -204,8 +204,6 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   ok('...a number as big as the race (or bigger) is left out', got2.join() === '2 minutes');
   const e3 = timed(); e3.start(0); e3.cross(0, 5000); e3.pause(100000); const a3 = A.create({ minutesToGo: [5] });
   ok('...a paused race does not use up its time (the clock stands still)', a3.observe(e3, { phase: 'paused', now: 500000 }).filter((e: SF.ObservedCall) => e.call === 'timetogo').length === 0);
-  const q = createRace({ type: 'qualifying', duration: 5, minLap: 1000, entries: one }), aq = A.create({ minutesToGo: [1] }); q.start(0); q.cross(0, 5000); aq.observe(q, { phase: 'running', now: 5000 });
-  ok('...a qualifying has it too', aq.observe(q, { phase: 'running', now: 240000 }).filter((e: SF.ObservedCall) => e.call === 'timetogo').length === 1);
   const r = mk2(), ar = A.create({ lapLimit: 10, minutesToGo: [1] }); r.start(0); r.cross(0, 5000);
   ok('...a race by laps has none (it is about laps)', ar.observe(r, { phase: 'running', now: 999999 }).filter((e: SF.ObservedCall) => e.call === 'timetogo').length === 0);
   const rd = mk2({ duration: 10 }), ard = A.create({ lapLimit: 10, minutesToGo: [1, 5] }); rd.start(0); rd.cross(0, 5000);
@@ -412,7 +410,6 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
     [['finished', (c: SF.Car) => { c.done = true; }], ['retired', (c: SF.Car) => { c.retired = true; }], ['disqualified', (c: SF.Car) => { c.dq = true; }], ['out of fuel', (c: SF.Car) => { c.outOfFuel = true; }]].forEach(([why, f]) => {
       [e, a] = mks(); (f as (c: SF.Car) => void)(e.cars[1]); ev = run(e, a, 25000); ok(`...nor a car that is ${why}`, of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Alex').length === 1);
     });
-    [e, a] = mks(); ev = run(e, a, 25000, { idle: (c: SF.Car) => c.driverName === 'Sam' }); ok('...nor a lane without paid time (a Time Token Session)', of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Sam').length === 0 && of(ev, 'nolap').filter((x: SF.ObservedCall) => x.vars.driver === 'Alex').length === 1);
     [e, a] = mks(); ev = a.observe(e, { phase: 'paused', now: 25000 }); ok('...nothing while the race is paused', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 0 }); ev = run(e, a, 99000); ok('...0 seconds means never', of(ev, 'nolap').length === 0);
     [e, a] = mks({ noLapSeconds: 9999 }); ev = run(e, a, 590000); ok('...at most 600 seconds', of(ev, 'nolap').length === 0 && of(run(e, a, 600000), 'nolap').length === 2);
@@ -445,9 +442,9 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   }
   // the lists of the calls
   { const n = A.CALLS.filter((c: SF.AnnouncerTestCall)=>!c.added).length, groups = [...new Set(A.CALLS.filter((c: SF.AnnouncerTestCall)=>!c.added).map((c: SF.AnnouncerTestCall) => c.group))];
-    ok('92 calls in 17 folders (1.59.0: the call Yellow flag soon in the Flags folder; 1.44.0: the Car Failures folder after Damage; 1.42.0: the Tyre wear folder after Weather; 1.10.0: the Damage folder after Endurance; 1.3.0: Balance of Power after Pit and fuel; 1.4.0: Weather after Balance of Power; 1.5.0: the conditions call; 1.7.0: the line-up; 1.9.0: the Endurance folder after Balance of Power), the Safety folder after the flags', n === 92 && groups.join() === 'Start,Positions,Race progress,Gaps and battles,Laps and records,Pit and fuel,Balance of Power,Endurance,Damage,Car Failures,Weather,Tyre wear,Penalties,Flags,Safety,Finish,Time tokens');
-    const set = Sound.defaultSet('x'), fresh = ['firstlap', 'nearrecord', 'fuelhalf', 'refuelled', 'penaltyserved', 'penaltyforgiven', 'penaltytime', 'lanecall', 'nolap', 'trackmatelost', 'trackmateback', 'tokenadded', 'tokenfree'];
-    ok('the 13 new calls exist, have sentences, and are off in a new audio set', fresh.every(id => A.CALLS.some((c: SF.AnnouncerTestCall) => c.id === id) && set.calls[id].on === false && set.calls[id].lines.length > 0));
+    ok('80 calls in 14 folders, the Safety folder after the flags', n === 80 && groups.join() === 'Start,Positions,Race progress,Gaps and battles,Laps and records,Pit and fuel,Damage,Car Failures,Weather,Tyre wear,Penalties,Flags,Safety,Finish');
+    const set = Sound.defaultSet('x'), fresh = ['firstlap', 'nearrecord', 'fuelhalf', 'refuelled', 'penaltyserved', 'penaltyforgiven', 'penaltytime', 'lanecall', 'nolap', 'trackmatelost', 'trackmateback'];
+    ok('the 11 new calls exist, have sentences, and are off in a new audio set', fresh.every(id => A.CALLS.some((c: SF.AnnouncerTestCall) => c.id === id) && set.calls[id].on === false && set.calls[id].lines.length > 0));
     const old = { calls: { winner: { on: true, lines: [{ text: 'x', file: '' }] } } };
     ok('...a set from before stays quiet for them', fresh.every(id => Sound.choose(old, id, {}, () => 0) === null));
     ok('...a set that has one on says it, with the words filled in', Sound.say && Sound.choose({ calls: { nolap: { on: true, lines: [{ text: 'No lap from {driver} for {seconds} seconds', file: '' }] } } }, 'nolap', { driver: 'Sam', seconds: 20 }, () => 0).text === 'No lap from Sam for 20 seconds');
@@ -494,7 +491,7 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   }
   ok('which conditions a call can have: the driver and position in calls about a driver, the lap time where a time is said, the gap in calls about a driver, nothing for the flags', (() => {
     const c = (id: string) => A.conditionsOf(A.CALLS.find((x: SF.AnnouncerTestCall) => x.id === id));
-    return JSON.stringify(c('fastestlap')) === '{"driver":true,"top":true,"time":true,"gap":true}' && JSON.stringify(c('newleader')) === '{"driver":true,"top":true,"time":false,"gap":true}' && JSON.stringify(c('yellowflag')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(c('tokenwarning')) === '{"driver":true,"top":false,"time":false,"gap":false}' && JSON.stringify(c('finished')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(A.conditionsOf(undefined)) === '{"driver":false,"top":false,"time":false,"gap":false}';
+    return JSON.stringify(c('fastestlap')) === '{"driver":true,"top":true,"time":true,"gap":true}' && JSON.stringify(c('newleader')) === '{"driver":true,"top":true,"time":false,"gap":true}' && JSON.stringify(c('yellowflag')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(c('finished')) === '{"driver":false,"top":false,"time":false,"gap":false}' && JSON.stringify(A.conditionsOf(undefined)) === '{"driver":false,"top":false,"time":false,"gap":false}';
   })());
   // from the race to the sentence
   { const set = { calls: { fastestlap: { on: true, lines: [L('{driver} sets the fastest lap'), L('Quick lap, {driver}!', { time: 5.5 })] }, newleader: { on: true, lines: [L('{driver} leads'), L('The champion leads again', { driver: 'a', top: 1 })] } } };
@@ -568,58 +565,7 @@ const mk2 = (o: Record<string, unknown> = {}, ents: SF.RaceEntry[] = one) => cre
   ok('what happened in the review after the race is not called out later (only while racing)', of(ev, 'yellowfast').length === 0);
   // a set from before has neither call: the ready-made sentences are used (the race has a target, so the calls are meant)
   ok('a set from before this version says the new calls with the ready-made sentences', Sound.choose({ calls: { winner: { on: true, lines: [{ text: 'x', file: '' }] } } }, 'yellowtarget', { target: '15 seconds' }, () => 0).text === 'Target lap time is 15 seconds' && /too fast under yellow/.test(Sound.choose({ calls: {} }, 'yellowfast', { driver: 'Sam' }, () => 0).text));
-  // 1.59.0: the warning before a random yellow flag
-  { const Sc = require('../renderer/safetycar.js'), mkr = () => { const e = mk2({ laps: 50, safetycar: Sc.clean({ rndOn: 'on', rndMode: 'exact', rndMin: 1, rndWarn: 10 }), rnd: () => 0 }, two), a = A.create({ lapLimit: 50 }); e.start(0); run(e, a, 0); return [e, a]; };
-    ok('the call Yellow flag soon is in the Flags folder, on in a new set, with two sentences and no words in them', call('yellowsoon') && call('yellowsoon').group === 'Flags' && Sound.defaultSet('x').calls.yellowsoon.on === true && call('yellowsoon').lines.length >= 2 && call('yellowsoon').vars.length === 0 && /Safety car system/.test(call('yellowsoon').label));
-    let [e, a] = mkr(), ev = run(e, a, 500);
-    ok('nothing is said while no random flag is about to come', ev.length === 0 && e.rndSoon === false);
-    e.rndSoon = true; ev = run(e, a, 1000);
-    ok('when the warning comes on, the call is said once', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowsoon');
-    ev = run(e, a, 1500); const again = run(e, a, 2000);
-    ok('...not again while it lasts', ev.length === 0 && again.length === 0);
-    e.rndSoon = false; run(e, a, 2500); e.rndSoon = true; ev = run(e, a, 3000);
-    ok('...but again for the next flag (when the warning has gone out and comes on again)', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowsoon');
-    e.rndSoon = false; e.setFlag('yellow', 3500); ev = run(e, a, 3500);
-    ok('...and when the flag comes up, only the yellow flag is called (the warning is over)', ev.map((x: SF.ObservedCall) => x.call).join() === 'yellowflag,yellowtarget');
-    [e, a] = mkr(); e.rndSoon = true; ev = a.observe(e, { phase: 'paused', now: 1000 }); const back = run(e, a, 1500);
-    ok('a warning that comes on while the race is paused is not said when it goes on (the flag is as near as it was; no sound in a pause)', ev.length === 0 && back.length === 0);
-    [e, a] = mkr(); e.rndSoon = true; ev = a.observe(e, { phase: 'ready', now: 0 });
-    ok('...nor before the start', ev.length === 0);
-    ok('a set from before this version says it with the ready-made sentences', /yellow flag/i.test(Sound.choose({ calls: {} }, 'yellowsoon', {}, () => 0).text)); }
   ok('the target call is not an urgent one: it waits for the yellow flag call to finish, and does not cut it off', (() => { const src = require('fs').readFileSync(require('path').join(__dirname, '../renderer/sound.js'), 'utf8'); return !/URGENT = \[[^\]]*yellowtarget/.test(src) && !/URGENT = \[[^\]]*yellowfast/.test(src) && /URGENT = \[[^\]]*'yellowflag'/.test(src); })());
-}
-
-// 1.9.0: the calls of an Endurance Race
-{
-  const En = require('../renderer/endurance.js'), MIN = 60000, roster = [{ id: 'a', name: 'Alex', nickname: 'Speedy', callsign: 'ALX' }, { id: 'b', name: 'Bea', nickname: 'B', callsign: 'BEE' }];
-  const mkE = (over: Record<string, unknown> = {}) => createRace({ type: 'timed', duration: 120, minLap: 800, penalty: penaltyConfig({ everyPoints: 5, everySeconds: 5 }), endurance: En.clean({ sessionType: 'endurance', swapUnit: 'minutes', swapEvery: 30, swapWarn: 2, swapGrace: 30, swapConfirm: 'button', ...over }),
-    entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', nickname: 'Speedy', callsign: 'ALX', teamId: 'T1', teamName: 'Red Bulls', roster }] });
-  const obs = (eng: SF.Race, an: SF.AnnouncerTestHandle, t: number) => { eng.tick(t); return an.observe(eng, { phase: 'running', now: t }); };
-  const eng = mkE(), an = A.create({ driverBy: 'name' }); eng.start(0); obs(eng, an, 0);
-  ok('nothing is said about the swaps before the warning', names(obs(eng, an, 27 * MIN)) === '');
-  let out = obs(eng, an, 28 * MIN + 100);
-  ok('the warning comes at the time of the race setup: "swap soon" with the team, the driver who is next and how long is left', names(out) === 'swapsoon' && out[0].vars.team === 'Red Bulls' && out[0].vars.nextdriver === 'Bea' && out[0].vars.swapin === '2 minutes' && out[0].vars.driver === 'Alex');
-  out = obs(eng, an, 30 * MIN + 100);
-  ok('when the swap is due: "swap due", with the team and the driver who is next ("{team} needs to swap positions! Box Box!")', names(out) === 'swapdue' && out[0].vars.team === 'Red Bulls' && out[0].vars.nextdriver === 'Bea' && A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdue').lines[0] === '{team} needs to swap positions! Box Box!');
-  eng.swap(0, 30 * MIN + 20000);
-  out = obs(eng, an, 30 * MIN + 20100);
-  ok('when the swap is made: "swap done" says who came in and who took over (the driver of the call is the one who left)', names(out) === 'swapdone' && out[0].vars.driver === 'Alex' && out[0].vars.nextdriver === 'Bea' && out[0].vars.team === 'Red Bulls');
-  ok('...the sentences of the calls name the driver who left and the one who stepped in', A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdone').lines.some((l: string) => l.includes('{driver}') && l.includes('{nextdriver}')) && A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === 'swapdone').vars.join() === 'driver,nextdriver');
-  // a late swap, without and with a penalty
-  const e2 = mkE(), a2 = A.create({}); e2.start(0); obs(e2, a2, 0); obs(e2, a2, 30 * MIN + 100);
-  out = obs(e2, a2, 30 * MIN + 31000);
-  ok('a swap that is not made in the grace time: "swap late" (no penalty in the race setup)', names(out) === 'swaplate' && out[0].vars.team === 'Red Bulls');
-  const e3 = mkE({ swapPenalty: 2 }), a3 = A.create({}); e3.start(0); obs(e3, a3, 0); obs(e3, a3, 30 * MIN + 100);
-  out = obs(e3, a3, 30 * MIN + 31000);
-  ok('...with penalty points the call is "swap penalty" instead, with the points', names(out) === 'swappenalty' && out[0].vars.points === 2 && out[0].vars.team === 'Red Bulls');
-  ok('...and the points are not said a second time by the call of any other penalty', namesAll(out).split(',').filter((x: string) => x === 'penalty').length === 0 && e3.cars[0].points === 2);
-  // the calls are in their own folder, and only the warning is off in a new audio set
-  const swapCalls = A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Endurance');
-  const set = Sound.defaultSet('x');
-  ok('the five calls are in the folder Endurance; in a new audio set only the warning is off', swapCalls.map((c: SF.AnnouncerTestCall) => c.id).join() === 'swapsoon,swapdue,swapdone,swaplate,swappenalty' && swapCalls.every((c: SF.AnnouncerTestCall) => set.calls[c.id] && set.calls[c.id].lines.length > 0) && set.calls.swapsoon.on === false && ['swapdue', 'swapdone', 'swaplate', 'swappenalty'].every(id => set.calls[id].on === true));
-  // a race without swaps never says them, and a team race that does not swap neither
-  const plain = mk({ laps: 50 }), ap = A.create({}); plain.start(0); ap.observe(plain, { phase: 'running' });
-  ok('a race without Endurance rules says nothing about swaps', !namesAll(ap.observe(plain, { phase: 'running', now: 99 * MIN })).includes('swap'));
 }
 
 // 1.10.0: the calls of the Damage System

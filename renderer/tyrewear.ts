@@ -8,7 +8,7 @@
 //   cliff  the life (%) at which the bonus is gone and the tyre starts to hinder the car,
 //   hind   the % it hinders the car when it is worn out (0% life).
 // The grip curve is a straight line from +bonus at 100% life to 0 at the cliff, and from 0 at the cliff to -hind at 0% life. It works through the fuel levers (the fuel used in a lap, the refuelling
-// speed, the size of the tank), the ones that Balance of Power and the weather use too, so it needs a Fuel system. A rule for 0% life works without fuel. Measured lap times are never changed.
+// speed, the size of the tank), the ones that the weather uses too, so it needs a Fuel system. A rule for 0% life works without fuel. Measured lap times are never changed.
 // Release 2 (1.41.0): the sets. A system can say how many sets of each tyre a car (or a team) has: a stop takes one set out of the box, a set that was taken off is not used again, and a tyre with no sets left
 // can not be fitted or queued. The Race Director queues a tyre for the next stop; the weather's Intermediate or Wet tyres come before a queued tyre. Without a limit a stop gives a fresh set of the same tyre, as in 1.40.0.
 // Mandatory stops (1.52.0): a system can ask for a number of stops for tyres and/or two different dry tyres in a race. A car is judged when it finishes (or when the race ends), and a rule that was not kept costs
@@ -30,7 +30,7 @@ const TyreWearLib = (function (root: any) {
       ['hind', 'Hindrance at 0% (%)']
     ];
     const LIMITS = { wear: [0, 100], bonus: [0, 90], cliff: [0, 99], hind: [0, 90] };
-    const MAXP = 90; // the most a car can be hindered (the same limit as Balance of Power)
+    const MAXP = 90; // the most a car can be hindered
     const FT = 0.3048;
 
     // my defaults (a Hard tyre lasts long and gives nothing, a Supersoft is fast and gone in 14 laps)
@@ -122,7 +122,6 @@ const TyreWearLib = (function (root: any) {
       setsMode: 'car',
       unit: 'lap',
       practice: 'off',
-      qualifying: 'off',
       effect: 'on',
       eUse: 'on',
       eRate: 'on',
@@ -221,7 +220,6 @@ const TyreWearLib = (function (root: any) {
           Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0
         ),
         practice: rec.practice === 'on',
-        qualifying: rec.qualifying === 'on',
         tyres: cleanTyres(rec.tyres),
         mult: cleanMult(rec.mult),
         temperature: rec.tempOn === 'on' ? Temperature.clean(rec.temperature, CODES) : null,
@@ -236,9 +234,6 @@ const TyreWearLib = (function (root: any) {
         zeroPoints: Math.round(num(rec.zeroPoints, DEFAULTS.zeroPoints, 0, 100)),
         changeMs: Math.round(num(rec.changeSeconds, DEFAULTS.changeSeconds, 0, 600) * 1000),
         stop: rec.stop === 'add' ? 'add' : 'overlap',
-        // New races use Push & Save as the only pace-wear source. Frozen legacy
-        // race configurations retain their original factors when recovered by the engine.
-        pace: { on: false, response: { combine: 'pushsave' } },
         warn: Math.round(num(rec.warn, DEFAULTS.warn, 0, 100)),
         crit: Math.round(num(rec.crit, DEFAULTS.crit, 0, 100)),
         calls: cleanCalls(rec),
@@ -389,41 +384,6 @@ const TyreWearLib = (function (root: any) {
     function lifeForWear(unit: string, _disp: string, wear: number) {
       const w = Number(wear);
       return w > 0 ? (unit === 'distance' ? 10000 : 100) / w : Infinity;
-    }
-    const median = (values: unknown) => {
-      const a = (Array.isArray(values) ? values : [])
-        .map(Number)
-        .filter(n => Number.isFinite(n) && n > 0)
-        .sort((x, y) => x - y);
-      if (!a.length) return 0;
-      const mid = Math.floor(a.length / 2);
-      return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
-    };
-    // Legacy frozen-race support only; new race configurations disable this factor.
-    // Faster laps (smaller times) wear more. The pace history deliberately excludes the
-    // current lap, so the lap cannot move the benchmark before its own wear is judged.
-    function paceReference(cfg: { pace?: SF.TyreWearLegacyPace } | null | undefined, history: unknown) {
-      const p = (cfg && cfg.pace) || {},
-        Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave;
-      return Ps.benchmark(p.benchmark, history, p.trackTarget, p.pacePolicy);
-    }
-    function paceMultiplier(cfg: { pace?: SF.TyreWearLegacyPace } | null | undefined, history: unknown, lapMs: number) {
-      const reference = paceReference(cfg, history);
-      if (!cfg || !cfg.pace || !cfg.pace.on || !Number.isFinite(Number(lapMs)) || Number(lapMs) <= 0 || !(reference > 0))
-        return { multiplier: 1, median: reference || median(history), ready: false };
-      const Ps = typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave,
-        response = Ps.responsePolicy(cfg.pace.response || {});
-      const med = reference,
-        strength = response.custom ? response.strength : cfg.pace.strength === 'gentle' ? 0.5 : cfg.pace.strength === 'strong' ? 1.5 : 1;
-      const raw = med > 0 ? med / Number(lapMs) : 1;
-      return {
-        multiplier: Math.max(
-          response.custom ? response.minimum : 0.5,
-          Math.min(response.custom ? response.maximum : 1.5, 1 + (raw - 1) * strength)
-        ),
-        median: med,
-        ready: med > 0
-      };
     }
 
     // what a new set lasts, in words (the "Lasts about" column of the form): "50 laps", or "333 m" ("1094 ft") when the system counts per distance (the wear is then per 100 m / 100 ft: 100 / wear of them)
@@ -669,9 +629,6 @@ const TyreWearLib = (function (root: any) {
       lasts,
       wearForLife,
       lifeForWear,
-      median,
-      paceReference,
-      paceMultiplier,
       effectText,
       shownLife,
       leftText,

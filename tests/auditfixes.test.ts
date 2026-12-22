@@ -89,7 +89,7 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   assert(has(code('renderer/setupwords.js'), "solo: 'Solo', race: 'Race' }[p.kind]"), 'the note on the side list');
   assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
   assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
-  assert(has(code('renderer/championship.js'), "'a Solo session' : 'a Time Token Session'"));
+  assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
   assert(
     has(code('renderer/race.js'), 'solo && eng.cars.find(c => c.driverId === x.driverId && eng.lapsOf(c) === x.laps && c.best === x.best)'),
     'Race over: the lane of each Solo row'
@@ -107,7 +107,7 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
   assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
 });
 
-test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept, tokens saved in turn', () => {
+test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept ', () => {
   const eng = code('renderer/engine.js');
   assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
   assert(has(eng, 'if (MAND && judged) msJudge(c, i, t);') && has(eng, 'if (P.dqUnserved && judged)'));
@@ -118,14 +118,11 @@ test('the race: judged when stopped after the end, abort start, review kept, the
   assert(
     has(
       race,
-      "if (live.phase === 'paused' && eng.flag === 'red' && setup.restartAfterRed !== 'resume' && !tokens) return restartCountdown();"
+      "if (live.phase === 'paused' && eng.flag === 'red' && setup.restartAfterRed !== 'resume') return restartCountdown();"
     )
   );
   assert(has(race, '...(live.stopping ? { stopping: true } : {})') && has(race, 'if (hs.stopping === true) live.stopping = true;'));
-  assert(has(race, "live.phase = heats && heat.idx > 0 ? 'between' : 'ready'; // (audit 2026-11: heat 2"));
-  assert(has(race, 'if (c && c.carId === carId) c.tyre = code;'), 'Swap Seats tyre');
   assert(has(race, 'Stop the event now?'));
-  assert(has(race, 'live.tkWrites = (live.tkWrites || Promise.resolve())'), 'token clocks saved one after another');
   assert(has(race, 'The race could not be saved for recovery'));
   assert(has(race, "if (lapsOnly && box.dataset.hover === '1') {"), 'Review laps waits for the pointer');
 });
@@ -158,26 +155,13 @@ test('hardware: power off when the device comes back in a fault, at the finish a
   );
 });
 
-test('Home and Race Setup: hidden values not used, lane cars kept, wording, plan lanes, two teams, a deleted rotation, used by, a stale check', () => {
-  const SS = require('../renderer/heats/swapseats.js');
-  assert.equal(SS.on({ sessionType: 'heats', heatCars: 'lanes' }), true);
-  assert.equal(
-    SS.on({ sessionType: 'heats', ofType: 'endurance', heatCars: 'lanes' }),
-    false,
-    'an Endurance Race of heats is no Swap Seats race'
-  );
-  assert.deepEqual(SS.problems(['a', '', '', 'd'], new Set([0, 3])), [], 'lanes no heat uses need no car');
-  assert.equal(SS.problems(['a', '', '', ''], new Set([0, 3])).length, 1);
-  const So = require('../renderer/engine/solo.js');
-  assert.equal(So.withoutSystems({ sessionType: 'tokens', fuelRules: 'f' }).fuelRules, '');
+test('Home and Race Setup: hidden values not used, wording, plan lanes, two teams, a deleted rotation, used by, a stale check', () => {
   const MC = require('../renderer/multiclass.js');
   const p = { classes: [{ id: 'g' }], heats: 'separate' };
   assert.deepEqual(MC.validate(p, [], { sessionType: 'race', finals: 'a' }), [], 'a plain race with a hidden finals value is not blocked');
   const L = code('renderer/landing.js');
-  assert(has(L, 'next = SwapSeats.laneIds(nowCars, lanes);'), 'lane cars from the settings as they are now');
-  assert(has(L, 'a driver in two teams is allowed'), 'a shared team driver is handled by the swaps, not refused');
   assert(has(L, 'The rotation setup of this race setup was deleted'));
-  assert(has(L, "kind: heats ? (byTeam ? 'teams' : seats ? 'seats' : 'heats') : solo ? 'solo' : '',"));
+  assert(has(L, "kind: heats ? (byTeam ? 'teams' : 'heats') : solo ? 'solo' : '',"));
   const RC = require('../renderer/racecheck.js');
   const titles = (o: unknown) => RC.build(o).sections.find((x: { key: string }) => x.key === 'race').items.map((x: { title: string }) => x.title);
   assert(titles({ hasSetup: true, entries: 8, lanes: 4, kind: 'heats' }).includes('8 participants with a car'));

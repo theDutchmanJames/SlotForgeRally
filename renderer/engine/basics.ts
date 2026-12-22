@@ -22,33 +22,21 @@ const RaceEngineBasicsLib = (function (root: any) {
   // Fuel and pit settings from a race setup (missing or empty values get their defaults).
   const num = (v: unknown, d: number): number =>
     v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? d : Math.max(0, Number(v));
-  // rule: the fuel rule chosen in the setup (none = no fuel); track supplies the optional
-  // shared Fuel reference lap. Without a rule the old inline setup fields still work.
-  function fuelConfig(setup: any, rule?: any, track?: Partial<SF.Track> | null) {
+  // rule: the fuel rule chosen in the setup (none = no fuel). Without a rule the old inline setup fields still work.
+  function fuelConfig(setup: any, rule?: any) {
     // any: a race setup as saved; any: its fuel rule as saved (both read by name, defaults for what is missing)
     const pitHold = num(setup.pitHold, 2) * 1000;
     if (rule) {
       // targetLap/maxExtra/maxSaving belonged to Fuel Systems before 1.87. Keep a saved
-      // old rule behaving exactly as it did, but do not apply that retired calculation to a
-      // new Track or Manual reference. Push & Save owns new pace-related fuel changes.
-      const legacyPace = rule.legacyPace === true || (rule.paceSource === undefined && num(rule.targetLap, 0) > 0);
-      const paceSource = rule.paceSource === 'track' || rule.paceSource === 'manual' ? rule.paceSource : 'constant';
-      const target = legacyPace
-        ? num(rule.targetLap, num(rule.paceManual, 0))
-        : paceSource === 'track'
-          ? num(track && track.targetLap, 0)
-          : paceSource === 'manual'
-            ? num(rule.paceManual, 0)
-            : 0;
+      // old rule behaving exactly as it did.
+      const legacyPace = rule.legacyPace === true || num(rule.targetLap, 0) > 0;
       return {
         on: true,
         tank: num(rule.tank, 120),
         perLap: num(rule.perLap, 2),
         rate: num(rule.rate, 10),
-        paceSource,
-        paceTarget: target * 1000,
         legacyPace,
-        target: legacyPace ? target * 1000 : 0,
+        target: legacyPace ? num(rule.targetLap, 0) * 1000 : 0,
         extra: legacyPace ? num(rule.maxExtra, 25) / 100 : 0,
         saving: legacyPace ? Math.min(1, num(rule.maxSaving, 30) / 100) : 0,
         empty: ['retire', 'stop', 'warn'].includes(rule.empty) ? rule.empty : 'retire',
@@ -61,8 +49,6 @@ const RaceEngineBasicsLib = (function (root: any) {
       tank: num(setup.fuelTank, 120),
       perLap: num(setup.fuelPerLap, 1),
       rate: num(setup.fuelRate, 10),
-      paceSource: 'constant',
-      paceTarget: 0,
       legacyPace: false,
       target: 0,
       extra: 0,
@@ -78,8 +64,7 @@ const RaceEngineBasicsLib = (function (root: any) {
       target = Math.round(num(s.yellowTarget, 0) * 1000);
     return { target, points: target > 0 ? Math.floor(num(s.yellowPoints, 1)) : 0 };
   }
-  // Retained only for a Fuel System saved before 1.87. New systems use a fixed amount;
-  // Push & Save applies its own multiplier when it is enabled.
+  // Retained only for a Fuel System saved before 1.87. New systems use a fixed amount.
   const fuelUse = (F: SF.FuelSettings, lapMs: number) => {
     if (!F.target || !(lapMs > 0)) return F.perLap;
     const factor = Math.min(1 + (F.extra || 0), Math.max(1 - (F.saving || 0), F.target / lapMs));
@@ -217,7 +202,7 @@ const RaceEngineBasicsLib = (function (root: any) {
     };
   };
 
-  // cfg: { type: practice|qualifying|race|timed, laps, duration (minutes), endRule: all|leader, minLap, fuel: fuelConfig(...), entries: [...] }
+  // cfg: { type: practice|race|timed, laps, duration (minutes), endRule: all|leader, minLap, fuel: fuelConfig(...), entries: [...] }
   const api = {
     fmtTime,
     num,

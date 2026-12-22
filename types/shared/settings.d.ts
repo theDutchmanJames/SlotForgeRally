@@ -34,24 +34,12 @@ declare namespace SF {
     // (assignments: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** per race setup: the heats edited by hand (landing.ts), kept while the plan they were made from (key) is the same */
     heatEdits?: Record<string, HeatEditSetting>;
+    /** the race estimates of App Settings › Calculations; read only through estimates.ts policy, which checks it */
+    raceEstimates?: unknown;
     /** per race setup: the seed its heats are drawn with (heats.ts newSeed) */
     heatSeeds?: Record<string, number>;
-    /** per track: the qualifying session whose winner the Race Director cleared (landing.ts) */
-    qualCleared?: Record<string, string>;
     /** Solo: the lane per race setup */
     soloLane?: Record<string, number>;
-    /** per race setup: the car of each lane of a shared-seat race (swapseats.ts laneIds; "" for none) */
-    laneCars?: Record<string, string[]>;
-    /** per race setup: a Time Token Session that was not ended (race.ts), carried on when it is opened again */
-    tokenSessions?: Record<string, TokenSessionSetting>;
-    tokenWarnSeconds?: number;
-    tokenWarnColor?: string;
-    tokenOutColor?: string;
-    // Balance of Power on the adjust pad
-    bopLanes?: boolean;
-    bopMode?: string;
-    bopPercent?: number;
-    bopTank?: boolean;
     padLayout?: string;
     padChamp?: number[];
     padDamage?: number[];
@@ -101,8 +89,6 @@ declare namespace SF {
     setupHidden?: string[];
     /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
     raceMonitor?: string;
-    /** the race estimates of App Settings › Calculations; read only through pushsave.ts estimatePolicy, which checks it */
-    raceEstimates?: unknown;
     perfLine?: boolean;
     pdfMode?: string;
     /** the pages a results PDF has (database/results.ts) */
@@ -120,17 +106,6 @@ declare namespace SF {
   interface HeatEditSetting {
     key: string;
     schedule: HeatSlot[][];
-  }
-  /** a Time Token Session that was not ended (race.ts: settings.tokenSessions; sqlite-finalization.ts drops the stints already saved) */
-  interface TokenSessionSetting {
-    storageRunId: string;
-    setupId: string;
-    trackId: string;
-    savedAt: string;
-    /** the session's lanes and stints (tokens.ts serialise) */
-    data: unknown;
-    /** the session had ended and its stints waited for the review */
-    review: boolean;
   }
   /** the first-start guide on its way (setupwizard.ts keep): read field by field by setupwizard.ts progressOf */
   interface SetupGuideSetting {

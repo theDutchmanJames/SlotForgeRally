@@ -13,7 +13,6 @@ db.data.imagesets=['fuel','flags','lights','avatars','tyres','weather','conditio
 db.data.audiosets=[{id:'au-0',name:'Club commentary',voice:'',calls:{prerace:{on:true,lines:[{text:'Welcome to the club',file:sound,mode:'both'}]},finished:{on:false,lines:[{text:'Finished'}]}}},{id:'au-1',name:'Quiet practice',voice:'Test voice',calls:{prerace:{on:false,lines:[{text:'Practice'}]}}}];
 db.data.drivers=Array.from({length:203},(_,i)=>({id:'driver-'+i,name:'Driver '+i,avatar:picture}));db.saveNow();const original=fs.readFileSync(db.file),untouched=structuredClone({images:db.data.imagesets.slice(1),audio:db.data.audiosets[1]});
 if(backend==='sqlite'){const generation=require('node:crypto').randomUUID(),copy=path.join(profile,'sqlite',generation);fs.mkdirSync(path.dirname(copy),{recursive:true});require('../../sqlite-migration').migrateCopy({source:db.file,destination:copy});require('../../sqlite-working').forkCopy(copy,path.join(copy,'working'));fs.writeFileSync(path.join(profile,'storage-backend.json'),JSON.stringify({format:'slotforge-storage-selection',version:1,backend:'sqlite',generation}));}
-fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
 let guard=false,delayRead=false;const fullReads: {entity: string; id: string}[]=[];
 for(const Repository of [require('../../data-repository'),require('../../compatibility-read').SqliteCompatibilityReads]){
  const list=Repository.prototype.list,get=Repository.prototype.get;

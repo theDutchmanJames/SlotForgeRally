@@ -18,8 +18,7 @@ const FormUILib = (function (root: any) {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10 > 3 ? 0 : n % 10]}`; // 1st, 2nd, 3rd, 4th ... 11th, 12th, 21st
-  const MAX_BOXES = 12;
-  const maxOf = (f?: { boxWord?: string } | null) => (f && f.boxWord === 'round' ? 10 : MAX_BOXES); // (a Qualy Shootout has up to 10 rounds) // the boxes of a list of numbers: how many positions a person can add (a list that has more is shown whole)
+  const MAX_BOXES = 12; // the boxes of a list of numbers: how many positions a person can add (a list that has more is shown whole)
 
   // the setting itself, hidden: the form reads it as it reads any select
   const hiddenSelect = (f: SF.FormUISetting, v: string) =>
@@ -83,12 +82,12 @@ const FormUILib = (function (root: any) {
       : String(text === undefined || text === null ? '' : text)
           .split(/[\s;,]+/)
           .filter(Boolean);
-  // word (2.7.1): 'round' for the minutes of the rounds of a Qualy Shootout ("Round 1"), otherwise the points of the places ("1st")
-  const boxRows = (id: string, list: string[], word?: string) =>
+  // a box for the points of each place ("1st")
+  const boxRows = (id: string, list: string[]) =>
     list
       .map(
         (x: string, i: number) =>
-          `<label class="fu-box"><small>${word === 'round' ? `Round ${i + 1}` : nth(i + 1)}</small><input type="number" step="any" min="0" data-pbf="${esc(id)}" data-pb="${i}" value="${esc(x)}" aria-label="${word === 'round' ? `Minutes of round ${i + 1}` : `Points for ${nth(i + 1)} place`}"></label>`
+          `<label class="fu-box"><small>${nth(i + 1)}</small><input type="number" step="any" min="0" data-pbf="${esc(id)}" data-pb="${i}" value="${esc(x)}" aria-label="Points for ${nth(i + 1)} place"></label>`
       )
       .join('');
   // a list of numbers in boxes: the list is kept in the hidden text field, as it always was ("10, 8, 6, 5")
@@ -97,17 +96,15 @@ const FormUILib = (function (root: any) {
     return wrap(
       f,
       'fu-boxfield full',
-      `${question(f, ctx.label)}<div class="fu-boxes" role="group" aria-labelledby="ql-${esc(f.id)}"><span class="fu-boxlist" id="pb-${esc(f.id)}"${f.boxWord ? ` data-pbword="${esc(f.boxWord)}"` : ''}>${boxRows(f.id, list, f.boxWord)}</span>` +
-        `<button type="button" class="btn small" id="pb-add-${esc(f.id)}" data-pbadd="${esc(f.id)}" aria-label="${f.boxWord === 'round' ? 'Add a round' : 'Add a place'}"${list.length >= maxOf(f) ? ' disabled' : ''}>+</button>` +
-        `<button type="button" class="btn small" id="pb-drop-${esc(f.id)}" data-pbdrop="${esc(f.id)}" aria-label="${f.boxWord === 'round' ? 'Take the last round away' : 'Take the last place away'}"${list.length <= 1 ? ' disabled' : ''}>&minus;</button></div>` +
+      `${question(f, ctx.label)}<div class="fu-boxes" role="group" aria-labelledby="ql-${esc(f.id)}"><span class="fu-boxlist" id="pb-${esc(f.id)}">${boxRows(f.id, list)}</span>` +
+        `<button type="button" class="btn small" id="pb-add-${esc(f.id)}" data-pbadd="${esc(f.id)}" aria-label="Add a place"${list.length >= MAX_BOXES ? ' disabled' : ''}>+</button>` +
+        `<button type="button" class="btn small" id="pb-drop-${esc(f.id)}" data-pbdrop="${esc(f.id)}" aria-label="Take the last place away"${list.length <= 1 ? ' disabled' : ''}>&minus;</button></div>` +
         `<input id="f-${esc(f.id)}" type="text" hidden tabindex="-1" aria-hidden="true" value="${esc(v)}">${hint(f, ctx.hint)}`
     );
   }
-  // the picker of a race setup: what kind of session, one race or heats, and do the teams swap drivers. p: { kinds, formats, swaps: [title, line] } (setupwords.js); now: the answers now
-  // (2.4.0, Setup Sheet) six kinds: Heats and Endurance are kinds of their own (a race in heats, a race with driver swaps); the switch for a team
-  // that swaps drivers is only there for heats. What is stored stays the same (sessionType, enduranceBy).
-  const cardOf = (now: SF.SetupParts) =>
-    now.kind !== 'race' ? now.kind : now.swaps && now.format !== 'heats' ? 'endurance' : now.format === 'heats' ? 'heats' : 'race';
+  // the picker of a race setup: what kind of session, one race or heats. p: { kinds, formats } (setupwords.js); now: the answers now
+  // (2.4.0, Setup Sheet) Heats is a kind of its own (a race in heats). What is stored stays the same (sessionType).
+  const cardOf = (now: SF.SetupParts) => (now.kind !== 'race' ? now.kind : now.format === 'heats' ? 'heats' : 'race');
   function kind(f: SF.FormUISetting, v: string, ctx: SF.FormUIContext & Required<Pick<SF.FormUIContext, 'picker' | 'parts'>>) {
     const p = ctx.picker,
       now = ctx.parts,
@@ -118,9 +115,7 @@ const FormUILib = (function (root: any) {
     return wrap(
       f,
       'fu-kindfield full',
-      `${question(f, ctx.label)}<div class="fu-cards fu-c${p.kinds.length > 4 ? 3 : 4}" role="group" aria-labelledby="ql-${esc(f.id)}" data-ctl="kind">${p.kinds.map((k: string[]) => card('data-kind', k[0], k[1], k[2], at === k[0])).join('')}</div>${hint(f, ctx.hint)}` +
-        `<div class="fu-race" id="fu-race"${at === 'heats' ? '' : ' hidden'}>` +
-        `<button type="button" role="switch" class="fu-sw${now.swaps ? ' on' : ''}" aria-checked="${now.swaps}" aria-labelledby="ql-swaps" aria-describedby="hn-swaps" data-swaps="1"><span class="fu-tg" aria-hidden="true"></span><span class="fu-swt"><b id="ql-swaps">${esc(p.swaps[0])}</b><span class="muted hint" id="hn-swaps">${esc(p.swaps[1])}</span></span></button></div>${hiddenSelect(f, v)}`
+      `${question(f, ctx.label)}<div class="fu-cards fu-c${p.kinds.length > 4 ? 3 : 4}" role="group" aria-labelledby="ql-${esc(f.id)}" data-ctl="kind">${p.kinds.map((k: string[]) => card('data-kind', k[0], k[1], k[2], at === k[0])).join('')}</div>${hint(f, ctx.hint)}${hiddenSelect(f, v)}`
     );
   }
 
@@ -180,21 +175,17 @@ const FormUILib = (function (root: any) {
       if (w !== undefined) el.textContent = w;
     });
   }
-  // the picker: now = { kind, format, swaps }
-  function syncKind(rootEl: ParentNode | null | undefined, byId: (id: string) => HTMLElement | null, now: SF.SetupParts) {
+  // the picker: now = { kind, format }
+  function syncKind(rootEl: ParentNode | null | undefined, now: SF.SetupParts) {
     if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
     Array.from<HTMLElement>(rootEl.querySelectorAll('[data-kind]')).forEach(b => setOn(b, (b.dataset || {}).kind === cardOf(now)));
     Array.from<HTMLElement>(rootEl.querySelectorAll('[data-format]')).forEach(b => setOn(b, (b.dataset || {}).format === now.format));
-    Array.from(rootEl.querySelectorAll('[data-swaps]')).forEach(b => setOn(b, !!now.swaps, 'aria-checked'));
-    const race = byId('fu-race');
-    if (race) race.hidden = cardOf(now) !== 'heats';
   }
   // the boxes of a list: the numbers of a list as text, the list as text again, the boxes drawn again after a place is added or taken away
   const joinList = (list: string[]) => list.join(', ');
-  // word 'round': a new round takes the length of the one before it; a new place one point less than the one before it
-  const addPlace = (list: string[], word?: string) => {
+  // a new place gets one point less than the one before it
+  const addPlace = (list: string[]) => {
     const last = Number(String(list[list.length - 1] === undefined ? '' : list[list.length - 1]).replace(',', '.'));
-    if (word === 'round') return [...list, String(Number.isFinite(last) && last > 0 ? last : 5)];
     return [...list, String(Number.isFinite(last) && last > 0 ? Math.max(0, last - 1) : 0)];
   };
   const dropPlace = (list: string[]) => (list.length > 1 ? list.slice(0, -1) : list);
@@ -213,8 +204,7 @@ const FormUILib = (function (root: any) {
     addPlace,
     dropPlace,
     nth,
-    MAX_BOXES,
-    maxOf
+    MAX_BOXES
   };
   root.FormUI = api;
   if (typeof module !== 'undefined') module.exports = api;

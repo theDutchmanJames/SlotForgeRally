@@ -29,10 +29,7 @@ ok(
     rules[0].tank === 80 &&
     rules[0].perLap === 3 &&
     rules[0].empty === 'stop' &&
-    rules[0].rate === 5 &&
-    rules[0].paceSource === 'constant' &&
-    rules[0].paceTrack === '' &&
-    rules[0].paceManual === ''
+    rules[0].rate === 5
 );
 ok(
   'the old inline fuel settings are gone, other setups get no rule',
@@ -52,10 +49,8 @@ ok('opening the file again does not make another rule', db.list('fuelrules').len
   );
   const legacyRule = new Database(legacyFile).list('fuelrules')[0];
   ok(
-    'an existing Fuel System with retired fast/slow settings is migrated as a visible legacy rule without changing its calculations',
-    legacyRule.paceSource === 'manual' &&
-      legacyRule.paceManual === 8 &&
-      legacyRule.legacyPace === true &&
+    'an existing Fuel System with retired fast/slow settings keeps them, and the race still works them out as before',
+    require('../renderer/engine.js').fuelConfig({}, legacyRule).legacyPace === true &&
       legacyRule.maxExtra === 20 &&
       legacyRule.maxSaving === 25
   );

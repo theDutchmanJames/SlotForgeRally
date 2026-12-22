@@ -10,8 +10,8 @@ const mk = (mode = 'manual', extra: Record<string, unknown> = {}) => { const r =
 const pit = (r: SF.Race, on: boolean | null | undefined = true) => { if (on !== null) r.pitSensor(0, on, 10000); r.block(0, 10000); r.tick(12000); };
 const due = 42000;
 
-test('legacy setups and token sessions keep Follow sensor; invalid settings are bounded', () => {
-  assert.deepEqual(P.raceConfig({}), {}); assert.deepEqual(P.raceConfig({ sessionType: 'tokens', serviceStop: 'on', pitHoldMode: 'auto' }), {});
+test('legacy setups keep Follow sensor; invalid settings are bounded', () => {
+  assert.deepEqual(P.raceConfig({}), {});
   assert.equal(P.clean({ seconds: -1 }).seconds, 30); assert.equal(P.clean({ seconds: 1e9 }).seconds, 86400);
   assert.equal(P.raceConfig({ serviceStop: 'on', pitHoldMode: 'driver' }).pitControl.mode, 'driver');
   const r = mk('follow'); pit(r); assert.equal(r.unblock(0, 13000), true); assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].pitHold, undefined);
@@ -86,10 +86,10 @@ test('early release is logged, keeps incomplete work and applies early-departure
 test('race stop closes one pit, clears latch and prevents subsequent release or extra laps', () => {
   const r = mk(); pit(r); r.stop(17000); assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].pitHold, null); assert.equal(r.pitRelease(0, 50000), false); assert.equal(r.cross(0, 50000), false);
 });
-test('Service Stop is opt-in and independent of race systems, including practice and qualifying', () => {
+test('Service Stop is opt-in and independent of race systems, including practice', () => {
   const s = { sessionType: 'race', serviceStop: 'off', pitHoldSeconds: 17, pitHoldMode: 'manual', pitServiceWork: 'add' };
   assert.deepEqual(P.raceConfig(s), {}); s.serviceStop = 'on'; assert.equal(P.raceConfig(s).pitControl.seconds, 17); s.serviceStop = 'off'; assert.equal(s.pitHoldSeconds, 17);
-  for (const type of ['race', 'timed', 'practice', 'qualifying']) {
+  for (const type of ['race', 'timed', 'practice']) {
     const r = mk('manual', { type, fuel: { pitHold: 2000 } }); pit(r); r.pitSensor(0, false, 13000); r.tick(due); assert.ok(r.cars[0].pitHold); assert.equal(r.pitRelease(0, due), true);
     assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].lastPit.refuelled, 0);
   }
@@ -142,11 +142,4 @@ test('zero-rate fuel cannot instantly complete sequential work, including JSON r
 test('stopping between ticks cannot extend a timed stop or complete later work', () => {
  const r=mk('auto',{tyrewear:T.clean({changeSeconds:90,effect:'off'})});pit(r);r.stop(150000);assert.equal(r.cars[0].lastPit.duration,32000);assert.equal(r.cars[0].twStops,0);
 });
-test('early driver departure never spends unfinished tyre or repair resources', () => {
- const Res=require('../renderer/resources'),resources=Res.prepare({id:'pit-stock',...Res.clean({owner:'car',tyres:{M:3},repairsOn:true,repairs:3})},{runId:'pit-test'});
- const r=mk('driver',{entries:[{lane:0,carId:'car',tyre:'M'}],resources,tyrewear:T.clean({changeSeconds:20,effect:'off'}),damage:D.clean({levels:[{name:'Repair',from:1,seconds:20,action:'repair'}]})});
- r.addDamage(0,1,9000);pit(r);const stock=JSON.stringify(r.resourceBalance(r.cars[0]));r.pitSensor(0,false,14000);r.pitSensor(0,true,15000);r.pitSensor(0,false,16000);
- assert.equal(JSON.stringify(r.resourceBalance(r.cars[0])),stock);assert.equal(r.cars[0].dmg,1);assert.equal(r.cars[0].twStops,0);
-});
-
 console.log(`PIT HOLD TESTS PASSED (${groups} groups)`);

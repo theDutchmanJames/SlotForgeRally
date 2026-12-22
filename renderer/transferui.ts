@@ -33,13 +33,10 @@ const TR_GROUPS: [string, string[]][] = [
       'penaltysystems',
       'damagesystems',
       'tyrewearsystems',
-      'safetycarsystems',
-      'pushsavesystems',
       'weathersystems',
       'raceclasses',
       'multiclasssystems',
       'virtualrivalsystems',
-      'resourcesystems',
       'rotationsetups'
     ]
   ],
@@ -49,7 +46,6 @@ const TR_GROUPS: [string, string[]][] = [
   ['Races', ['sessions']]
 ];
 const ORDER_DEPS = [
-  'resourcesystems',
   'tracks',
   'slotcars',
   'drivers',
@@ -63,8 +59,6 @@ const ORDER_DEPS = [
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
   'raceclasses',
   'multiclasssystems',
   'virtualrivalsystems',
@@ -430,7 +424,7 @@ async function renderTransferSettings(box: any) {
   const here = items ? items.filter((m: SF.TransferImportItem) => m.match).length : 0;
   const racesHere = items ? items.filter((m: SF.TransferImportItem) => m.e === 'sessions' && m.match && m.how === 'id').length : 0;
   const allNow = items && here ? [...new Set(items.filter((m: SF.TransferImportItem) => m.match && m.e !== 'sessions').map(choiceOf))] : [];
-  const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Stage.</span>'}</div>
+  const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Rally.</span>'}</div>
     ${
       pending
         ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Rally ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${Object.entries<{
@@ -518,7 +512,6 @@ async function renderTransferSettings(box: any) {
       : '');
   if (typeof AppSettingsPage !== 'undefined') AppSettingsPage.enhance(box, 'transfer');
   if (stor && typeof GeneralPage !== 'undefined') GeneralPage.storageOn(box.querySelector('[data-storage-body]'));
-  if (stor && typeof settingsStorageBind === 'function') settingsStorageBind();
   if (typeof TransferViews !== 'undefined') TransferViews.attach(box, 'items');
   folderWire(box);
   const $ = (id: string) => document.getElementById(id),

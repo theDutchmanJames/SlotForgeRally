@@ -15,7 +15,7 @@ const SeasonLib = (function (root: any) {
   const r3 = (v: number) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null);
   const rounded = (v: number) => Math.round(v * 100) / 100;
 
-  // The championship of a race, when its board can count over the rounds: the race is a race of a round of a championship that exists, and it gives points (a practice, a qualifying or a race of no points does not).
+  // The championship of a race, when its board can count over the rounds: the race is a race of a round of a championship that exists, and it gives points (a practice or a race of no points does not).
   // raw: the record from the database; tag: the tag of the race (the champ of the race). { c, tag } or null.
   function of(raw: SF.RecordBase | null | undefined, tag: SF.ChampTag | null | undefined) {
     if (!raw || typeof raw !== 'object' || !tag || typeof tag !== 'object' || tag.kind !== 'race' || tag.id !== raw.id) return null;
