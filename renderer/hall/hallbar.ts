@@ -19,10 +19,13 @@ const HallBarLib = (function (root: any) {
       no = (d: SF.RallyHallDeskView) => sc.entry(d.entryId)?.no,
       busy = ds.filter(d => isRunning(d.state)).length,
       late = (d: SF.RallyHallDeskView) => (d.late?.amber ? ` (group ${d.group} ${d.late.min} min late)` : '');
-    const loud = ds.flatMap(d => {
+    // ('Stage 4 running · Stage 5 lights'; stages that do the same are named together)
+    const by = new Map<string, number[]>();
+    for (const d of ds) {
       const what = { Running: d.held ? 'stopped by the marshal' : 'running', Countdown: 'lights', JumpStart: 'jump start', Finished: 'finished', MaxTime: 'max time', DNF: 'DNF' }[d.state as string]; // prettier-ignore
-      return what ? [`Stage ${d.stage} ${what}`] : [];
-    });
+      if (what) by.set(what, [...(by.get(what) || []), d.stage]);
+    }
+    const loud = [...by].map(([what, list]) => `${list.length > 1 ? 'Stages' : 'Stage'} ${list.join(', ')} ${what}`);
     const quiet = [
       ...ds.filter(d => d.state === 'Practice').map(d => `car ${no(d)} in practice on Stage ${d.stage}`),
       ...ds.filter(d => d.state === 'Ready').map(d => `car ${no(d)} ready on Stage ${d.stage}`),

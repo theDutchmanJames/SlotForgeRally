@@ -8,7 +8,7 @@ html body.app-shell .rh kbd{min-width:20px;height:20px;padding:0 5px;background:
 :where(.rh button:not(.btn)){margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
 :where(.rh button:not(.btn)):disabled{cursor:not-allowed;opacity:.5}
 .rh button:focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
-.rh p{margin:0}
+:where(.rh) p{margin:0}
 .rh [hidden]{display:none!important}
 .rh-end{margin-left:auto}
 .rh .rh-n{font-family:'SF Roboto Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
