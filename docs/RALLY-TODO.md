@@ -9,3 +9,4 @@
 - **Update check**: off through `RELEASES_PUBLISHED` in `main.ts`. Turn it on when there is a release location.
 - **Icon at 16 px** is busy: look at it on a real taskbar.
 - **SlotForgeRestyle.md** and `docs/DESKTOP-RELEASES.md` still describe Timing (WP10).
+- **Fixed here, still in Timing:** the Commentary step of the setup guide had no icon (`STEP_ICON` in `renderer/setupwizard.ts` was empty; now `say`).

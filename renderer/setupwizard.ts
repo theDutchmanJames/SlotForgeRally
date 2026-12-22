@@ -150,7 +150,7 @@ const SetupWizardLib = (function (root: any) {
     const laneTile = (i: number) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
     const ico = (id: string, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
     const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
-    const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', '', 'flag'];
+    const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', 'say', 'flag'];
     let body = '';
     if (step === 'welcome')
       body = `<div class="wz-welcome"><div><h2>Let’s set up your first race</h2><p class="wz-lead">A few short steps: your track, the drivers and cars, the timing hardware, a check of every lane sensor, and a ${TEST_LAPS}-lap test race. It takes about five minutes.</p>
