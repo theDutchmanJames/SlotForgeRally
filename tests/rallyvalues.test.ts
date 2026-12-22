@@ -34,7 +34,7 @@ test('a running stage: car 12 on Snow Pass', () => {
   assert.deepEqual(pick(v, 'time', 'timeleft', 'lap', 'laps', 'lapstogo', 'laptime', 'lastlap', 'bestlap', 'split1', 'split2', 'split3'), [34.17, 85.83, 3, 4, 2, 10.21, 11.86, 11.86, 12.1, 23.96, null]); // prettier-ignore
   assert.deepEqual(pick(v, 'position', 'classposition', 'delta', 'overall', 'total', 'gap', 'stagebest', 'stagebestby', 'record', 'turn'), [2, 2, 0.13, '4', 122.64, '+2.85', 47.66, 'Lotte Visser', 47.05, '4 of 7']); // prettier-ignore
   assert.deepEqual(pick(v, 'running', 'maxed', 'nextno', 'nextname', 'nextname2'), [true, false, 3, 'Pieter Jansen', 'Jeroen Bakker']);
-  assert.equal(v.distleft, 17.8, 'two laps of 8.9 m');
+  assert.equal(v.distancetogo, 17.8, 'two laps of 8.9 m');
 });
 
 test('a finished run, a max time, a free stage, and no stage at all', () => {
@@ -45,7 +45,7 @@ test('a finished run, a max time, a free stage, and no stage at all', () => {
   assert.deepEqual(pick(read(3, 'maxTime'), 'maxed', 'time', 'state'), [true, 120, 'Max time']);
   assert.deepEqual(pick(read(2), 'state', 'name', 'time', 'nextname'), ['Free this slot', null, null, 'Ruben Meijer']);
   const e = read(null);
-  assert.deepEqual(pick(e, 'stage', 'name', 'event', 'date', 'clock', 'runs', 'runsof', 'runsleft', 'onstage', 'results', 'leader', 'slot', 'slotleft', 'nextslot'), [null, null, 'Winter Stages – Club Night 3', '22 Dec 2026', '20:42', 74, 110, 36, 2, 'provisional', 'Pieter Jansen', 4, 724, '21:00']); // prettier-ignore
+  assert.deepEqual(pick(e, 'stage', 'name', 'event', 'date', 'timeofday', 'runs', 'runsof', 'runsleft', 'onstage', 'results', 'leader', 'slot', 'slotleft', 'nextslot'), [null, null, 'Winter Stages – Club Night 3', '22 Dec 2026', '20:42', 74, 110, 36, 2, 'provisional', 'Pieter Jansen', 4, 724, '21:00']); // prettier-ignore
   assert.equal(e.nextgroups, 'A → 5 · B → 4 · C → 3 · D → 2');
   assert.match(e.classleaders, /Modern Pieter Jansen/);
 });

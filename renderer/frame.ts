@@ -234,6 +234,9 @@ const FrameLib = (function (root: any) {
       'lapColor',
       'lapPbColor',
       'lapRecordColor',
+      'lapClassColor',
+      'lapLeaderColor',
+      'lapMaxColor',
       ...TIMING_KEYS
     ])
       if (hex(a[k])) (out as Record<string, unknown>)[k] = hex(a[k]);
@@ -291,6 +294,10 @@ const FrameLib = (function (root: any) {
       lapColor: '#ffffff',
       lapPbColor: '#38d27a',
       lapRecordColor: '#b575ff',
+      // (a rally: Stage Highlights)
+      lapClassColor: '#5fd0c5',
+      lapLeaderColor: '#f5c542',
+      lapMaxColor: '#ff4d4d',
       ...TIMING_DEFAULTS,
       ...gradientDefaults(l?.widgetAppearance),
       ...cleanAppearance(l?.widgetAppearance),

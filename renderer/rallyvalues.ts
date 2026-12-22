@@ -45,7 +45,7 @@ const RallyValuesLib = (function (root: any) {
     v('lap', 'Lap the car is on', 'Run', 'number', 3),
     v('laps', 'Laps of the run', 'Run', 'number', 4),
     v('lapstogo', 'Laps to go', 'Run', 'number', 2),
-    v('distleft', 'Distance to go (m)', 'Run', 'number', 14.2, { unit: 'm' }),
+    v('distancetogo', 'Distance to go (m)', 'Run', 'number', 14.2, { unit: 'm' }),
     v('laptime', 'Current lap', 'Run', 'time', 10.21, { unit: 's' }),
     v('lastlap', 'Last lap', 'Run', 'time', 11.86, { unit: 's' }),
     v('bestlap', 'Best lap of the run', 'Run', 'time', 11.86, { unit: 's' }),
@@ -98,7 +98,7 @@ const RallyValuesLib = (function (root: any) {
     // ---- the event ----
     v('event', 'Event name', 'Event', 'text', 'Winter Stages – Club Night 3', event),
     v('date', 'Date', 'Event', 'text', '22 Dec 2026', event),
-    v('clock', 'Time of day', 'Event', 'text', '20:42', event),
+    v('timeofday', 'Time of day', 'Event', 'text', '20:42', event),
     v('stages', 'Number of stages', 'Event', 'number', 5, event),
     v('after', 'Stages every group has done', 'Event', 'number', 3, event),
     v('runs', 'Runs done', 'Event', 'number', 74, event),
@@ -181,7 +181,7 @@ const RallyValuesLib = (function (root: any) {
     Object.assign(out, {
       event: e.name,
       date: day(e.date),
-      clock: hhmm(f, wall),
+      timeofday: hhmm(f, wall),
       stages: f.stages.length,
       after: e.after,
       runs: e.runs,
@@ -208,7 +208,8 @@ const RallyValuesLib = (function (root: any) {
       done = r?.points.filter(p => p.state === 'done') || [],
       last = done[done.length - 1],
       laps = (r?.points || []).flatMap(p => (p.lapUs === null ? [] : [p.lapUs])),
-      pbUs = f.practice?.pbPoints.find(p => p.key === last?.key)?.us,
+      // (only home practice knows the personal best at every split)
+      pbUs = f.practice?.pbUs != null && f.practice.pbUs === r?.pbUs ? f.practice.pbPoints.find(p => p.key === last?.key)?.us : undefined, // prettier-ignore
       us = r && r.clock.mode !== 'zero' ? F.clockUs(s, nowUs) : null,
       loop = s.type !== 'pointToPoint' && s.laps > 1,
       left = r && loop && s.state === 'Running' ? r.laps - r.lap + 1 : null,
@@ -230,7 +231,7 @@ const RallyValuesLib = (function (root: any) {
       lap: r && loop ? r.lap : null,
       laps: loop ? s.laps : null,
       lapstogo: left,
-      distleft: r && s.state === 'Running' && s.lengthM ? Math.round((metres(s) * (loop ? left! : 1 - done.length / Math.max(1, r.points.length))) / (loop ? s.laps : 1) * 10) / 10 : null, // prettier-ignore
+      distancetogo: r && s.state === 'Running' && s.lengthM ? Math.round((metres(s) * (loop ? left! : 1 - done.length / Math.max(1, r.points.length))) / (loop ? s.laps : 1) * 10) / 10 : null, // prettier-ignore
       laptime: loop && s.state === 'Running' && r?.lapStartUs != null ? sec(Math.max(0, nowUs - r.lapStartUs)) : null,
       lastlap: loop ? sec(laps[laps.length - 1]) : null,
       bestlap: loop && laps.length ? sec(Math.min(...laps)) : null,
@@ -242,7 +243,7 @@ const RallyValuesLib = (function (root: any) {
       lastsplit: last ? sec(last.us) : null,
       delta: res ? sec(res.gapUs) : r?.projected ? sec(r.projected.gapUs) : null,
       deltaclass: res ? sec(res.classGapUs) : r?.projected ? sec(r.projected.classGapUs) : null,
-      deltapb: last?.us != null && pbUs !== undefined ? sec(last.us - pbUs) : null,
+      deltapb: res?.us != null && r?.pbUs != null ? sec(res.us - r.pbUs) : last?.us != null && pbUs !== undefined ? sec(last.us - pbUs) : null, // prettier-ignore
       deltarecord: res?.us != null && s.record ? sec(res.us - s.record.us) : null,
       position: res?.pos ?? r?.projected?.pos ?? null,
       classposition: res?.classPos ?? r?.projected?.classPos ?? null,
@@ -252,7 +253,7 @@ const RallyValuesLib = (function (root: any) {
       record: sec(s.record?.us),
       recordby: s.record?.name ?? null,
       classrecord: c ? sec(s.classRecords[c.classId]?.us) : null,
-      pb: sec(f.practice?.pbUs ?? res?.pbUs),
+      pb: sec(r?.pbUs),
       running: s.state === 'Running',
       maxed: s.state === 'MaxTime',
       dnf: s.state === 'DNF',
@@ -273,6 +274,7 @@ const RallyValuesLib = (function (root: any) {
   // for is null, so a rule can ask whether it is there.
   function read(f: Frame, s: Stage | null, nowUs: number, entryId?: string | null): Values {
     const out: Values = Object.fromEntries(CATALOG.map(x => [x.key, null]));
+    Object.defineProperty(out, 'timing', { value: f.timing }); // (how the times are written: text() asks for it)
     eventValues(f, nowUs, out);
     if (s) stageValues(f, s, nowUs, out);
     if (entryId) {
@@ -349,7 +351,7 @@ const RallyValuesLib = (function (root: any) {
 
   // ---- charts ----
   // The state chartwidgets.ts draws from: a "lap" is a stage, in the order of the event. metric: the stage times, the gap to the stage best, or the gap to
-  // the leader after each stage. Practice draws the runs of the session.
+  // the leader after each stage.
   function chart(
     f: Frame,
     metric: string,

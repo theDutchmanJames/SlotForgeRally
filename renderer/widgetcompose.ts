@@ -117,17 +117,32 @@ const WidgetComposeLib = (function (root: any) {
                 : /^(damage|repair|failure)/.test(k)
                   ? 'Other systems'
                   : 'Position & timing';
+  const legacy = (key: string, label: string) => ({
+    key,
+    label,
+    group: group(key),
+    type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
+    unit: (NUMERIC as Record<string, string>)[key] || ''
+  });
   function catalog(scope = 'lane') {
     const W = widgets(),
-      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS];
+      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS].filter(
+        (r, i, all) => !root.RallyAdapt?.spec(r[0]) || all.findIndex(x => x[0] === r[0]) === i
+      );
     return [
-      ...rows.map(([key, label]) => ({
-        key,
-        label,
-        group: group(key),
-        type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-        unit: (NUMERIC as Record<string, string>)[key] || ''
-      })),
+      ...rows.map(([key, label]) => {
+        const v = root.RallyAdapt?.spec(key); // (a value of the rally: rallyvalues.ts)
+        return v
+          ? {
+              key,
+              label,
+              group: v.group,
+              type: v.kind === 'yes' ? 'boolean' : v.kind === 'text' ? 'text' : 'number',
+              unit: v.unit || '',
+              sample: v.sample
+            }
+          : legacy(key, label);
+      }),
       ...(scope === 'lane'
         ? EXTRA.map(([key, label, group, type, unit, sample]) => ({
             key,
@@ -288,8 +303,16 @@ const WidgetComposeLib = (function (root: any) {
     key: string,
     v: string | number | null | undefined,
     n: { decimals?: number | null; unit?: boolean } = {},
-    meta: ReturnType<typeof catalog> | null | undefined
+    meta: ReturnType<typeof catalog> | null | undefined,
+    timing?: unknown
   ) {
+    // (a value of the rally is written as its rulebook says)
+    if (timing && v != null && root.RallyAdapt?.spec(key)) {
+      const unit = root.RallyAdapt.spec(key).unit;
+      return (
+        root.RallyValues.text({ timing }, key, v, n.decimals ?? undefined) + (n.unit === false || !unit || unit === 's' ? '' : ' ' + unit)
+      );
+    }
     if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '—';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (typeof v !== 'number') return String(v);
@@ -302,7 +325,7 @@ const WidgetComposeLib = (function (root: any) {
     // any: the readings of a lane (numbers, text or yes and no), shown as they are
     const doc = clean(raw),
       meta = catalog(o.scope),
-      fmt = (k: string, n: SF.ComposeBlock) => format(k, values[k], n, meta);
+      fmt = (k: string, n: SF.ComposeBlock) => format(k, values[k], n, meta, values.timing);
     function draw(n: SF.ComposeBlock) {
       const rule = matched(n, values);
       if (rule?.action === 'hide' && !o.edit) return '';

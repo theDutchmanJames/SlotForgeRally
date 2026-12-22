@@ -97,6 +97,8 @@ declare namespace SF {
     laps: number;
     /** when this lap began (app clock) */
     lapStartUs: number | null;
+    /** the driver's personal best on this stage before this run */
+    pbUs: number | null;
     points: RallyFramePoint[];
     /** where the run would end, from the last point passed */
     projected: {

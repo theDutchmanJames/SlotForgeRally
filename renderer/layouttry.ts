@@ -3,7 +3,10 @@
 // race setups that use the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
 const LayoutTry = (() => {
   const esc = (s: unknown) =>
-    String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
+    );
   const ico = (n: string, size = 14) => (typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '');
   const MOMENTS = [
     ['lights', 'Lights'],
@@ -20,7 +23,9 @@ const LayoutTry = (() => {
     return Math.max(2, Math.min(8, per.length ? Math.max(...per.map((w: SF.Widget) => (Number(w.lane) || 0) + 1)) : 4));
   };
   // ---- the sample race ----
+  const inRally = (ed: SF.LayoutEditing | null) => !!ed && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(ed.draft); // (a rally layout plays the sample rally: rallyeditor.ts)
   function start(ed: SF.LayoutEditing, o: Partial<SF.LayoutTryPlay> = {}) {
+    if (inRally(ed)) return RallyEditor.start(ed);
     ed.play = { t: 0, moment: 'lights', lanes: lanesOf(ed.draft), speed: 1, running: true, ...(ed.play || {}), ...o };
     if (o.fresh) Object.assign(ed.play, { t: 0, moment: 'lights', running: true });
     compute(ed);
@@ -118,6 +123,7 @@ const LayoutTry = (() => {
   }
   // the bar and its timer; refresh() draws the canvas again
   function mount({ ed, refresh, select }: { ed: SF.LayoutEditing; refresh: () => void; select: (i: number) => void }) {
+    if (inRally(ed)) return RallyEditor.mount({ ed, refresh, select });
     ed.ltSelect = select; // (a widget named in a warning: a click selects it)
     const bar = document.getElementById('e-try');
     if (!bar) return;
@@ -191,7 +197,7 @@ const LayoutTry = (() => {
   function refreshWarn(ed: SF.LayoutEditing, side: HTMLElement | null) {
     if (!side) return;
     let el = side.querySelector('#lt-warn');
-    const html = warnHtml(ed);
+    const html = warnHtml(ed) + (inRally(ed) ? RallyEditor.warnHtml(ed.draft, ed.sel || []) : '');
     if (!html) return el && el.remove();
     if (!el) {
       el = document.createElement('div');
@@ -228,7 +234,7 @@ const LayoutTry = (() => {
   }
   // the chip in the editor: the race setups, each opens its form
   async function chip(ed: SF.LayoutEditing, host: HTMLElement | null) {
-    if (!host || !ed.id) return;
+    if (!host || !ed.id || inRally(ed)) return; // (a rally layout is picked per screen in Live Screens)
     const list = LayoutCheck.usedBy(await setups(), ed.id);
     if (state.editing !== ed) return;
     host.querySelector('.lt-used')?.remove();
@@ -239,7 +245,8 @@ const LayoutTry = (() => {
         list.length
           ? list
               .map(
-                u => `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></button>`
+                u =>
+                  `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></button>`
               )
               .join('')
           : '<p>No race setup uses this layout. Choose it in a race setup, under Timing Page/Race Screen.</p>'

@@ -166,7 +166,7 @@ const ChartWidgetsLib = (function (root: any) {
           }
           const value = X.styles.includes(d.style)
             ? seconds
-            : d.metric === 'lap'
+            : ['lap', 'gap', 'total'].includes(d.metric)
               ? seconds
               : d.metric === 'best'
                 ? best
@@ -199,6 +199,7 @@ const ChartWidgetsLib = (function (root: any) {
     return {
       ...extra,
       d,
+      rally: !!(S as { rallyChart?: boolean }).rallyChart,
       series,
       from: from + 1,
       last,
@@ -328,7 +329,9 @@ const ChartWidgetsLib = (function (root: any) {
         }
         parts.push('</g>');
       });
-      parts.push(text(left + plotW / 2, svgH - 3, 'Lap time (seconds) · shorter is faster', 'middle', 'chart-axis'));
+      parts.push(
+        text(left + plotW / 2, svgH - 3, (m.rally ? 'Stage time' : 'Lap time') + ' (seconds) · shorter is faster', 'middle', 'chart-axis')
+      );
     } else {
       const precision = hi - lo < 0.1 ? 3 : hi - lo < 1 ? 2 : 1;
       for (let i = 0; i <= 4; i++) {
@@ -340,7 +343,7 @@ const ChartWidgetsLib = (function (root: any) {
       }
       const ticks = [...new Set([m.from, Math.round((m.from + m.last) / 2), m.last])];
       ticks.forEach(n => parts.push(text(x(n), top + plotH + 18, String(n))));
-      parts.push(text(left + plotW / 2, svgH - 3, 'Completed lap', 'middle', 'chart-axis'));
+      parts.push(text(left + plotW / 2, svgH - 3, m.rally ? 'Stage' : 'Completed lap', 'middle', 'chart-axis'));
       if (isDelta && lo <= 0 && hi >= 0) parts.push(line(left, y(0), w - right, y(0), 'chart-reference'));
       else if (d.reference !== 'none')
         series.forEach((s: SF.ChartWidgetSeries, i: number) => {

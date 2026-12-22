@@ -380,6 +380,8 @@ declare namespace SF {
   /** a chart as chartwidgets.ts model makes it (D: its cleaned design): the lines, the laps shown (from, last), and how many laps were left out */
   interface ChartWidgetModel<D> {
     d: D;
+    /** the "laps" are the stages of a rally */
+    rally?: boolean;
     series: ChartWidgetSeries[];
     from: number;
     last: number;
