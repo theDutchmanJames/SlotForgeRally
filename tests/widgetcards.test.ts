@@ -83,12 +83,10 @@ test("the user's own title is the label of the first cell; without one the label
   assert.match(draw(S, 'racelaps').html, /Race laps/, 'a title does not stay for the next widget');
 });
 
-test('race info, the endurance clock and the race control banner', () => {
+test('race info and the race control banner', () => {
   const e = race();
   assert.match(draw(state(e, { heat }), 'info').html, />Heat<\/small><b>2<i>\/ 3<\/i>.*>Laps to go<\/small><b>15</);
   assert.match(draw(state(e, { heat: { ...heat, breakLeft: 95 }, phase: 'between' }), 'info').html, />Next heat in<\/small><b>1:35</);
-  assert.match(draw(state(e), 'enduroclock').html, />Lap<\/small><b>6<i>\/ 20<.*aio-dn/);
-  assert.doesNotMatch(draw(state(e), 'enduroclock', { daynight: false }).html, /aio-dn/);
   assert.match(draw(state(e), 'rcbanner').html, /GREEN FLAG.*Lap 6 \/ 20/);
   assert.equal(draw(state(e), 'rcbanner', { quiet: true }).html, '');
   assert.match(C.banner('chequer', 'CHEQUERED FLAG', 'Bo wins'), /aio-chq/);

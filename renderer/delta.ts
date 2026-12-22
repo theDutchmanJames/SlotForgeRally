@@ -55,11 +55,7 @@ const DeltaLib = (function (root: any) {
       return g.length ? medianOf(c, 'average', g) : null;
     },
     bestlap: (c: SF.Car) => fin(c.best),
-    recordlap: (c: SF.Car, S: SF.DeltaRace) => fin(S.personalBest(c.driverId)),
-    pitstop: (c: SF.Car, S: SF.DeltaRace, t: number) => {
-      const p = S.eng.pitTime(S.eng.cars.indexOf(c), t);
-      return p ? fin(p.ms) : null;
-    }
+    recordlap: (c: SF.Car, S: SF.DeltaRace) => fin(S.personalBest(c.driverId))
   };
   const recordTime = (which: string, S: SF.DeltaRace) => {
     const r = which === 'session' ? S.sessionRecord && S.sessionRecord() : S.trackRecord && S.trackRecord();
@@ -152,16 +148,6 @@ const DeltaLib = (function (root: any) {
         self: "This lane's last lap against its own personal best"
       }
     },
-    dpitstop: {
-      base: 'pitstop',
-      label: 'Pitstop Time Delta',
-      title: 'Pitstop delta',
-      stat: 'pitstop',
-      ownWords: 'its own pit stop',
-      measures: ['static'],
-      targets: ['lane', 'leader', 'fastest'],
-      words: { static: "This lane's pit stop time against theirs" }
-    },
     dsessionrecord: {
       base: 'sessionrecord',
       label: 'Session Record Delta',
@@ -249,7 +235,7 @@ const DeltaLib = (function (root: any) {
         }
       }
       if (!other) return { why: 'ref' };
-      who = k.stat === 'pitstop' ? 'the fastest pit stop' : 'the fastest';
+      who = 'the fastest';
     }
     if (other === car) return { why: 'self' };
     const r = (STAT as Record<string, SF.DeltaStat>)[k.stat!](other, S, t);
@@ -583,10 +569,7 @@ const DeltaLib = (function (root: any) {
         default: 'lane',
         rerender: true,
         show: (o: SF.DeltaOptions) => !ownMode(o),
-        choices: k.targets.map((m: string) => [
-          m,
-          m === 'fastest' && k.stat === 'pitstop' ? 'The fastest pit stop' : (TARGET_WORDS as Record<string, string>)[m]
-        ])
+        choices: k.targets.map((m: string) => [m, (TARGET_WORDS as Record<string, string>)[m]])
       });
       out.push({
         key: 'targetLane',

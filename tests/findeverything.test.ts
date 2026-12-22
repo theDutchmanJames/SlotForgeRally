@@ -188,7 +188,7 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()) });'));
   assert(has(mb, "if (ev.key === 'Tab') {"));
   assert(has(mb, "if (a.id === 'races') {"));
-  assert(has(mb, "return to({ focusSession: x.id, resultsSub: x.tokens ? 'tokens' : 'racing', tab: 'database', sub: 'results' });"));
+  assert(has(mb, "return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });"));
   assert(has(mb, "if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });"));
   assert(has(mb, "const r = await api.backupMake({ kind: 'hand', note: 'Made from Find' });"));
   assert(has(mb, 'Help.view().select(x.id);'));

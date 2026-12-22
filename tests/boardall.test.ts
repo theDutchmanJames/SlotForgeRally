@@ -133,10 +133,6 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const m = mkS(b, { heat: { ...info, ovBy: 'distance', order: [[1, 60], [0, 41.5], [2, 0]] } }), Om = T.overallState(m);
   ok('heats counted by distance: the gap is a distance in the unit of the app (18.5 m behind is +19 m)', Om.standings()[1].gap === '+19 m');
   ok('...in feet (+61 ft)', T.overallState(mkS(b, { distUnit: 'ft', heat: { ...info, ovBy: 'distance', order: [[1, 60], [0, 41.5]] } })).standings()[1].gap === '+61 ft');
-  const dm = mkS(b, { track: { id: 't', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 10' }, heat: { ...info, ovBy: 'laps', order: [[1, 4], [0, 2], [2, 1]] }, prior: mem.map(x => ({ ...x, dist: x.laps * 10 })) });
-  ok('Distance Driven adds up the metres of the heats that are done and the heat that runs (lanes of 10 m): Sam 20 m before + 20 m now = 40 m, Kim 0 + 20 m = 20 m, Alex (not on track) 20 m', (() => { const dist = (k: string, S: unknown) => T.content({ type: 'distance', lane: T.overallState(S).standings().find((x: SF.RaceStanding) => x.car.driverName === k).car.lane, opt: { update: 'exact' } }, T.overallState(S)).html; return dist('Sam', dm) === '40 m' && dist('Kim', dm) === '20 m' && dist('Alex', dm) === '20 m'; })());
-  const dn = mkS(b, { track: { id: 't', lanes: 2, length: 10, laneModifier: 'measured', laneLengths: '10, 10' }, heat: { ...info, ovBy: 'laps', order: [[1, 4], [0, 2], [2, 1]] }, prior: mem }), On = T.overallState(dn);
-  ok('...a heat without metres: the total cannot be added up, so the cell is a dash (not a wrong sum)', T.content({ type: 'distance', lane: On.standings()[0].car.lane, opt: { update: 'exact' } }, On).html === '\u2013');
 }
 
 // ---- another screen: the same board from what the live link carries ----
@@ -206,15 +202,10 @@ ok('the order everybody stands in: Sam 4 laps, Kim 3 (2 in the heats before and 
   const fq = (() => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', fuel: E.fuelConfig({ pitHold: 0 }, { tank: 10, perLap: 3, rate: 5, empty: 'retire' }), entries: H.entries().map((e) => ({ ...e })) }); q.start(100000); finish(q, [[0, 4000]]); return q; })();
   const tf = table(mkS(fq), { colFuel: true, colCurrent: true, colLast: true });
   ok('the classic table with fuel, current lap and last lap: the car on track has them, a driver who is not on track has dashes', /Sam 4 5\.500 8\.000 – – /.test(tf) && /Kim 3 4\.000 4\.000 [\d.]+ [\d.]+ L/.test(tf));
-  // Distance: the metres of the heats before, added to the metres of the car on track
-  const dprior = (f: (x: ReturnType<typeof priorOf>[number]) => object) => priorOf(H).map((x) => (x.p === 1 ? f(x) : x));
-  ok('Distance of a driver who is not on track: a dash when he has not raced, a dash when his heats had no metres, the total when they had', show(mkS(q3, { prior: priorOf(H).filter((x) => x.p !== 1) }), 'distance', 'Sam') === '–' && show(mkS(q3), 'distance', 'Sam') === '–' && /^25(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })) }), 'distance', 'Sam')));
   // 1.68.0: what the rounds of a championship left behind (past) is added to what the heats left behind
-  const pastS = { p: 1, laps: 5, best: 5000, valid: [5000, 5100], t0: 10500, t1: 10100, dist: 40 }, { dist: _d, ...pastNoDist } = pastS, noBefore = heatInfo({ before: H.spentBy().filter((x: number[]) => x[0] !== 1) });
+  const pastS = { p: 1, laps: 5, best: 5000, valid: [5000, 5100], t0: 10500, t1: 10100, dist: 40 }, noBefore = heatInfo({ before: H.spentBy().filter((x: number[]) => x[0] !== 1) });
   ok('Total time of a driver who is not on track: the heats before and the rounds (26.500 + 10.500 with the penalties and the extra time of the rounds, 26.500 + 10.100 without), the heats alone when he took part in no round', show(mkS(q3, { past: [pastS] }), 'totaltime', 'Sam') === '37.000' && show(mkS(q3, { past: [pastS] }), 'totaltime', 'Sam', { penalties: 'without' }) === '36.600' && show(mkS(q3, { past: [] }), 'totaltime', 'Sam') === '26.500');
   ok('...a driver who raced in no heat yet but in the rounds has the time of the rounds, one who raced in neither has a dash', show(mkS(q3, { past: [pastS], heat: noBefore }), 'totaltime', 'Sam') === '10.500' && show(mkS(q3, { heat: noBefore }), 'totaltime', 'Sam') === '–');
-  ok('Distance of a driver who is not on track adds up the heats and the rounds (25 m + 40 m), the rounds alone when he raced in no heat; a dash when the heats or the rounds have no metres', /^65(\.0+)? m$/.test(show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })), past: [pastS] }), 'distance', 'Sam')) && /^40(\.0+)? m$/.test(show(mkS(q3, { prior: priorOf(H).filter((x) => x.p !== 1), past: [pastS] }), 'distance', 'Sam'))
-    && show(mkS(q3, { prior: dprior((x) => ({ ...x, dist: 25 })), past: [pastNoDist] }), 'distance', 'Sam') === '–' && show(mkS(q3, { prior: dprior((x) => ({ ...x })), past: [pastS] }), 'distance', 'Sam') === '–');
   // the Tyre life column of the classic table: the car on track has its tyres, a driver who is not on track has a dash
   const TW = require('../renderer/tyrewear.js');
   const qt = (() => { const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', tyrewear: TW.clean({}), entries: H.entries().map((e) => ({ ...e, tyre: 'S' })) }); q.start(100000); finish(q, [[0, 4000]]); return q; })();

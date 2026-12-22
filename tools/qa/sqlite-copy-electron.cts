@@ -52,13 +52,8 @@ app.whenReady().then(async () => {
     assert.equal(references.items[0].name,'Updated runtime');
     assert.equal((await reopened.referenceDetails('drivers',['d'],references.revision))[0].name,'Updated runtime');
     const workingRepo=new Repository(reopened);
-    const profile=await workingRepo.add('resourcesystems',{name:'Packaged supplies',owner:'car',scope:'event',tyres:{M:3}},{commandId:'packaged-resources'});
-    const ResourceStore=require(path.join(root,'resource-store')),Backend=require(path.join(root,'resource-backends')).SqliteResources;
-    const resources=new ResourceStore(null,{backend:new Backend(workingRepo)});
-    const resource=await resources.begin(profile.recordId,{runId:'packaged-run'});
-    await resources.save({v:1,race:{resources:resource},eng:{v:1}});
-    assert.equal((await resources.read()).checkpoint.race.resources.runId,'packaged-run');
-    await resources.clear();assert.equal((await resources.read()).checkpoint,null);
+    await workingRepo.add('tyrewearsystems',{name:'Packaged tyres'},{commandId:'packaged-tyres'});
+    assert((await workingRepo.list('tyrewearsystems')).some((x: { name: string })=>x.name==='Packaged tyres'));
     const Life=require(path.join(root,'storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
     await lifecycle.updateSettings({theme:'light',packagedLifecycle:true});
     await lifecycle.saveResume({v:1,race:{name:'Packaged ordinary race'},eng:{v:1,laps:[10,11]}});

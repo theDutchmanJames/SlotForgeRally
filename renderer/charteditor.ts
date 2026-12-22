@@ -181,7 +181,7 @@ function renderChartForm(box: HTMLElement) {
         ['track', 'Track target lap time'],
         ['median', 'Each driver’s median in shown history']
       ]
-    )}${toggle('labels', 'Show lap times in cells')}<p class="muted">Blue is faster; amber is slower. Missing or excluded laps keep their column. Narrow widgets show fewer recent columns.</p></div><div id="chart-position-options"><p class="muted">Recorded crossing order on the common race clock, with first place at the top. This is lap-count progress, not final classification: penalties, review changes, sectors and comparison-only rivals are excluded. For practice and qualifying, use Lap Trend to compare performance.</p></div>`,
+    )}${toggle('labels', 'Show lap times in cells')}<p class="muted">Blue is faster; amber is slower. Missing or excluded laps keep their column. Narrow widgets show fewer recent columns.</p></div><div id="chart-position-options"><p class="muted">Recorded crossing order on the common race clock, with first place at the top. This is lap-count progress, not final classification: penalties, review changes, sectors and comparison-only rivals are excluded. For a practice, use Lap Trend to compare performance.</p></div>`,
     true
   )}${folder(
     'History',

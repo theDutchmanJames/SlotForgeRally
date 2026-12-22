@@ -81,7 +81,7 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   });
   const systems = v.groups.find((g: { id: string; ids: string[] }) => g.id === 'systems');
   assert.equal(systems.ids[0], 'fuel');
-  assert(systems.ids.indexOf('championships') < systems.ids.indexOf('servicestop'), 'a page article before the ones that go deeper');
+  assert(systems.ids.indexOf('championships') < systems.ids.indexOf('customtyres'), 'a page article before the ones that go deeper');
   assert(v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
   v.select('fuel');
   const h = v.html();

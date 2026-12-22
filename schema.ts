@@ -2,24 +2,17 @@
 // forms, lists and the database file pick it up automatically (old data stays valid).
 // A field with unit: 'm' or 'mm' holds a length (kept in metres or millimetres). When the distance unit is feet and miles (1.27.0) it is typed in feet or inches; labelFt and hintFt are its words then.
 // type: text | longtext | number | date | choice | country | image | tracklength (metres, with a calculator) | gallery (extra pictures)
-// the kinds of session that are raced (a Time Token Session has no start lights, laps, fuel or penalties)
-const RACING = [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'] }];
-// a heat-based race: a Heat-based race, or an Endurance Race that is heat-based (extra: the other conditions that must match)
-const HEATED = (extra: object = {}) => [
-  { sessionType: ['heats'], ...extra },
-  { sessionType: ['endurance'], enduranceBy: ['heats'], ...extra }
-];
-// a race that is limited by a distance (1.35.0): a race, heats or an Endurance Race (one long race, or heat-based) set to Distance (extra: the other conditions that must match)
+// the kinds of session that are raced
+const RACING = [{ sessionType: ['practice', 'race', 'heats'] }];
+// a heat-based race (extra: the other conditions that must match)
+const HEATED = (extra: object = {}) => [{ sessionType: ['heats'], ...extra }];
+// a race that is limited by a distance (1.35.0): a race or heats set to Distance (extra: the other conditions that must match)
 const DIST = (extra: object = {}) => [
   { sessionType: ['race'], raceBy: ['distance'], ...extra },
-  { sessionType: ['heats'], heatBy: ['distance'], ...extra },
-  { sessionType: ['endurance'], enduranceBy: ['distance'], ...extra },
-  { sessionType: ['endurance'], enduranceBy: ['heats'], heatBy: ['distance'], ...extra }
+  { sessionType: ['heats'], heatBy: ['distance'], ...extra }
 ];
 const Wx = require('./renderer/weather.js'); // the tyres, the standard settings and the hindrance table of a weather system (one place for them)
 const Tw = require('./renderer/tyrewear.js'); // the standard numbers of a tyre wear system (one place for them)
-const Sc = require('./renderer/safetycar.js'); // the standard numbers of a safety car system (one place for them)
-const Ps = require('./renderer/pushsave.js'); // the standard numbers and the ready-made systems of a push and save system (one place for them)
 // the 12 numbers of the hindrance table of a weather system: the weather state by the kind of tyre
 const WX_TABLE: object[] = [];
 Wx.STATES.forEach(([state, stateName]: string[]) =>
@@ -222,7 +215,7 @@ module.exports = {
         suffix: 'seconds',
         min: 0,
         optional: true,
-        hint: 'A typical clean lap on this track. Used by the Track target calculation in App Settings, by setup previews, and by Fuel Systems for legacy Push & Save. It never rejects, slows or otherwise changes a measured lap. Leave empty when this track has no reference yet.'
+        hint: 'A typical clean lap on this track. Used by the Track target calculation in App Settings and by setup previews. It never rejects, slows or otherwise changes a measured lap. Leave empty when this track has no reference yet.'
       },
       {
         key: 'minLap',
@@ -607,7 +600,6 @@ module.exports = {
     groups: [
       { id: 'session', title: 'Session', note: 'Name, kind of session and track', open: true, bare: true },
       { id: 'length', title: 'Length', note: 'When the race is over, and who wins', open: true },
-      { id: 'rounds', title: 'Rounds', note: 'How many rounds, how long each is, and who drives which lane', open: true },
       { id: 'heats', title: 'Heats', note: 'Who races, how the heats are planned and when they start', open: true },
       { id: 'scoring', title: 'Points and finals', note: 'How the heats are added up, and the finals after them', open: true },
       { id: 'lights', title: 'Start lights', note: 'All five on, then out after a random wait between these two times', open: true },
@@ -618,24 +610,11 @@ module.exports = {
         open: true
       },
       { id: 'call', title: 'Track Call', note: 'What happens when a driver presses the call button, and the track power then', open: true },
-      {
-        id: 'endurance',
-        title: 'Driver swaps',
-        note: 'When a team swaps drivers in the pits, who steps in, and what a swap that is not made costs'
-      },
-      { id: 'service', title: 'Pits and service', note: 'When a car is in the pits, and an optional timed stop for working on it' },
-      { id: 'rules', title: 'Race systems', note: 'A system for each part, and whether it is on at the start' },
+      { id: 'rules', title: 'Race systems', note: 'A system for each part of the rules' },
       { id: 'screens', title: 'Screen and sound', note: 'Timing Page layouts and the Audio Set' },
-      { id: 'trackmate', title: 'Timing hardware', note: 'Track power at the start; Track Call is set in Start and flags' },
-      {
-        id: 'box',
-        retired: true, // (1.1.0: the old SlotForge Nano / Uno sketch is retired: not drawn in the form; the saved values stay)
-        title: 'SlotForge Nano / Uno',
-        note: 'Pit stops, lane power, beeps and lane lights, when an Arduino running the SlotForge sketch is connected'
-      }
+      { id: 'trackmate', title: 'Timing hardware', note: 'Track power at the start; Track Call is set in Start and flags' }
     ],
-    // The form of a race setup has a rail (1.71.0, renderer/railform.js): the sections that the person sees, in this order. A section is made of one or more of the groups above (Advanced holds four: the
-    // timing hardware and the SlotForge box). ask: what the section answers, shown while it is open; icon: the picture on its row; open: open when the form opens;
+    // The form of a race setup has a rail (1.71.0, renderer/railform.js): the sections that the person sees, in this order. A section is made of one or more of the groups above. ask: what the section answers, shown while it is open; icon: the picture on its row; open: open when the form opens;
     // optional: it is listed under "Only if you need it". Nothing here changes where a setting is stored: a setting still says which group it is in.
     rail: [
       {
@@ -645,14 +624,6 @@ module.exports = {
         icon: 'racesetups',
         open: true,
         groups: ['session', 'length']
-      },
-      {
-        id: 'rounds',
-        title: 'Rounds',
-        ask: 'How many rounds, how long is each, and who drives which lane?',
-        icon: 'layers',
-        open: true,
-        groups: ['rounds']
       },
       {
         id: 'heats',
@@ -670,86 +641,26 @@ module.exports = {
         open: true,
         groups: ['lights', 'start', 'call']
       },
-      { id: 'endurance', title: 'Driver swaps', ask: 'When do the drivers of a team swap?', icon: 'rotation', groups: ['endurance'] },
       {
         id: 'rules',
         title: 'Race systems',
-        ask: 'Which systems does this race use, and are they on at the start?',
+        ask: 'Which systems does this race use?',
         icon: 'shield',
         groups: ['rules']
       },
       { id: 'screens', title: 'Screen and sound', ask: 'What do the race screens show and say?', icon: 'screen', groups: ['screens'] },
-      {
-        id: 'service',
-        title: 'Pits and service',
-        ask: 'When is a car in the pits, and can it be worked on?',
-        icon: 'sliders',
-        optional: true,
-        groups: ['service']
-      },
       {
         id: 'advanced',
         title: 'Timing hardware',
         ask: 'Track power at the start.',
         icon: 'sliders',
         optional: true,
-        groups: ['trackmate'] // (1.1.0: the 'box' group, the old SlotForge Nano / Uno sketch, is retired: its settings are kept but not shown)
+        groups: ['trackmate']
       }
     ],
     // showIf: the field is shown when ANY listed condition matches (each condition: all its keys match).
     fields: [
       { key: 'name', group: 'session', label: 'Name', type: 'text', placeholder: 'Name this race setup' },
-      // (2.7.1) Qualy Shootout: qualifying in rounds (renderer/heats/shootout.ts)
-      {
-        key: 'shootRounds',
-        group: 'rounds',
-        label: 'Minutes of each round',
-        ui: 'boxes',
-        boxWord: 'round',
-        type: 'numberlist',
-        default: '5, 5, 3',
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: "One box for each round, the first round first: 5, 5, 3 is three rounds, the last one of three minutes. Use + and - to add or take away a round (up to 10). Each round is a timed qualifying: a car finishes the lap it is on when the time is up. Each driver's fastest lap of all rounds counts."
-      },
-      {
-        key: 'shootLanes',
-        group: 'rounds',
-        label: 'Lanes',
-        ui: 'seg',
-        type: 'select',
-        default: 'rotate',
-        options: [
-          ['keep', 'Every driver keeps a lane'],
-          ['rotate', 'Lanes rotate every round']
-        ],
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'Rotate: every round the drivers move one lane on, so on 2 lanes every driver drives each lane equally often with 2, 4 or 6 rounds. With more drivers than lanes, every round runs in groups (6 drivers on 2 lanes: 3 groups a round).'
-      },
-      {
-        key: 'shootBreak',
-        group: 'rounds',
-        label: 'Break between rounds (seconds)',
-        type: 'number',
-        default: 120,
-        min: 0,
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'After a round the race screen shows the next round, its lanes and the times so far, and counts down. 0 is no break timer: the next round waits until you press Start. Start (or Space) always starts the next round at once.'
-      },
-      {
-        key: 'shootBreakAuto',
-        group: 'rounds',
-        label: 'The start lights begin by themselves when the break is over',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'no',
-        options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
-        ],
-        showIf: [{ sessionType: ['shootout'] }],
-        hint: 'Off: you press Start for the next round. Only used when there is a break (above).'
-      },
       {
         key: 'sessionType',
         group: 'session',
@@ -760,15 +671,11 @@ module.exports = {
         default: 'race',
         options: [
           ['practice', 'Free practice'],
-          ['qualifying', 'Qualifying'],
-          ['shootout', 'Qualy Shootout'],
           ['race', 'Race'],
           ['heats', 'Heat-based race'],
-          ['endurance', 'Endurance Race'],
-          ['tokens', 'Time Token Session'],
           ['solo', 'Solo']
         ],
-        hint: 'Each kind shows only its own settings. Heats and Endurance are races too: in heats, or with teams that swap drivers.'
+        hint: 'Each kind shows only its own settings. Heats are races too, raced in heats.'
       },
       {
         key: 'track',
@@ -778,17 +685,6 @@ module.exports = {
         ref: 'tracks',
         featured: true,
         hint: 'Its lanes are the lanes of the race.'
-      },
-      {
-        key: 'tokenSystem',
-        group: 'session',
-        label: 'Time Token profile',
-        type: 'ref',
-        ref: 'tokensystems',
-        blank: 'Club default',
-        tone: 'tokens',
-        showIf: [{ sessionType: ['tokens'] }],
-        hint: 'The time buttons, the warning and the colours of the token clocks. Make profiles under Race Setup > Time Tokens; the Club default is used when none is chosen.'
       },
       {
         key: 'soloSwitch',
@@ -827,24 +723,6 @@ module.exports = {
         ],
         showIf: [{ sessionType: ['heats'], rotation: [''] }],
         hint: 'Teams are made under Database > Teams. On Home you choose a team and a car for every team, and the drivers of a team take turns, one driver in every heat. With a rotation setup the rotation says whether the participants are drivers or teams.'
-      },
-      {
-        key: 'heatCars',
-        group: 'heats',
-        label: 'The cars',
-        ui: 'cards',
-        type: 'select',
-        default: 'driver',
-        options: [
-          ['driver', 'Every driver brings a car', 'Each driver races their own car, on every lane.'],
-          [
-            'lanes',
-            'Swap Seats',
-            'Each lane has its own car, and it stays there. The drivers move from lane to lane, so they drive every car.'
-          ]
-        ],
-        showIf: [{ sessionType: ['heats'] }],
-        hint: 'Swap Seats: you choose the car of every lane on Home, and the drivers have no car of their own. With "Every lane once" every driver drives every car once. Not with a Multi-Class System or virtual rivals.'
       },
       {
         key: 'teamDriver',
@@ -912,22 +790,6 @@ module.exports = {
         hint: 'Off: the fewest heats that make every pair meet. A round robin often gives some drivers one heat more than others, and the overall result adds the heats up. On adds a few heats until everyone has raced as many as the busiest driver.'
       },
       {
-        key: 'heatSeeding',
-        group: 'heats',
-        label: 'Who races together',
-        ui: 'seg',
-        full: true,
-        type: 'select',
-        default: 'random',
-        options: [
-          ['random', 'Shuffled'],
-          ['mixed', 'Mixed fast and slow'],
-          ['speed', 'Fastest together, best heat last']
-        ],
-        showIf: HEATED({ rotation: [''], heatPlan: ['manual', 'perdriver'] }),
-        hint: 'Mixed fast and slow and Fastest together use the latest qualifying on this track (Home tells you when there is none: then the drivers are shuffled). Drivers who did not take part come last. Round robin and lane rotation always shuffle.'
-      },
-      {
         key: 'breakSeconds',
         group: 'heats',
         label: 'Break between heats (seconds)',
@@ -968,23 +830,6 @@ module.exports = {
         hint: 'Time: every car finishes on its next crossing of the line after the time is up (that lap still counts), and the most laps wins (with equal laps, the lowest total time). Distance needs the lane lengths of the track (Database > Tracks): a car in a shorter lane drives more laps.'
       },
       {
-        key: 'enduranceBy',
-        group: 'length',
-        label: 'The race is over after',
-        ui: 'seg',
-        offer: ['laps', 'time', 'distance'],
-        type: 'select',
-        default: 'time',
-        options: [
-          ['time', 'Time'],
-          ['laps', 'Laps'],
-          ['distance', 'Distance'],
-          ['heats', 'Heats (the Format Heats)']
-        ],
-        showIf: [{ sessionType: ['endurance'], enduranceBy: ['time', 'laps', 'distance', ''] }],
-        hint: 'In a race with driver swaps the participants are teams. The drivers of a team swap in the pits and drive the same car. The team races from start to finish and swaps as often as the rules under Driver swaps say. (A race in heats with swaps is the Format Heats.)'
-      },
-      {
         key: 'heatBy',
         group: 'length',
         label: 'Each heat is over after',
@@ -1005,11 +850,7 @@ module.exports = {
         label: 'Number of laps',
         type: 'number',
         default: 10,
-        showIf: [
-          { sessionType: ['race'], raceBy: ['laps', ''] },
-          { sessionType: ['endurance'], enduranceBy: ['laps'] },
-          ...HEATED({ heatBy: ['laps'] })
-        ]
+        showIf: [{ sessionType: ['race'], raceBy: ['laps', ''] }, ...HEATED({ heatBy: ['laps'] })]
       },
       {
         key: 'distance',
@@ -1022,32 +863,6 @@ module.exports = {
         min: 1,
         showIf: DIST(),
         hint: 'What every car drives (in a heat race: every heat). The laps follow from the length of the lane: a lane of 10 m drives 10 laps for 100 m. The race ends for a car at the line it crosses after it has driven the distance.'
-      },
-      {
-        key: 'distanceMode',
-        group: 'length',
-        label: 'The lanes drive',
-        type: 'select',
-        default: 'same',
-        showIf: DIST(),
-        options: [
-          ['same', 'The same distance (a shorter lane drives more laps)'],
-          ['laps', 'The same number of laps (from the distance and the track length)'],
-          ['manual', 'A distance I set for each lane']
-        ],
-        hint: 'The same distance: the fairest, because the lanes of a track are never exactly as long. The same number of laps: every lane drives the laps that the distance takes on a lane of the track length, so a longer lane drives a little further. A distance for each lane: you type them below.'
-      },
-      {
-        key: 'laneDistances',
-        group: 'length',
-        label: 'Distance of every lane (metres), lane 1 first',
-        labelFt: 'Distance of every lane (feet), lane 1 first',
-        unit: 'm',
-        type: 'numberlist',
-        default: '',
-        optional: true,
-        showIf: DIST({ distanceMode: ['manual'] }),
-        hint: 'For instance 100, 105, 110. A lane without a distance here drives the distance of the race above.'
       },
       {
         key: 'distanceRound',
@@ -1078,12 +893,7 @@ module.exports = {
         label: 'Duration (minutes)',
         type: 'number',
         default: 5,
-        showIf: [
-          { sessionType: ['qualifying'] },
-          { sessionType: ['race'], raceBy: ['time'] },
-          { sessionType: ['endurance'], enduranceBy: ['time'] },
-          ...HEATED({ heatBy: ['time'] })
-        ]
+        showIf: [{ sessionType: ['race'], raceBy: ['time'] }, ...HEATED({ heatBy: ['time'] })]
       },
       {
         key: 'compareBy',
@@ -1096,11 +906,7 @@ module.exports = {
           ['laps', 'Laps'],
           ['distance', 'Distance']
         ],
-        showIf: [
-          { sessionType: ['race'], raceBy: ['time'] },
-          { sessionType: ['endurance'], enduranceBy: ['time'] },
-          ...HEATED({ heatBy: ['time'] })
-        ],
+        showIf: [{ sessionType: ['race'], raceBy: ['time'] }, ...HEATED({ heatBy: ['time'] })],
         hint: 'Laps: the car with the most laps wins. Distance: the car that drove the furthest wins (laps times the length of the lane, so every lane needs a length in the Database), which is fair when the lanes differ. With the same laps or distance, the shortest time wins.'
       },
       {
@@ -1115,11 +921,7 @@ module.exports = {
           ['all', 'When every car has finished'],
           ['leader', 'When the leader has finished']
         ],
-        showIf: [
-          { sessionType: ['race'], raceBy: ['laps', 'distance', ''] },
-          { sessionType: ['endurance'], enduranceBy: ['laps', 'distance'] },
-          ...HEATED({ heatBy: ['laps', 'distance'] })
-        ]
+        showIf: [{ sessionType: ['race'], raceBy: ['laps', 'distance', ''] }, ...HEATED({ heatBy: ['laps', 'distance'] })]
       },
       {
         key: 'resultBy',
@@ -1313,302 +1115,6 @@ module.exports = {
         hint: 'Every final drives this distance, in the way the lanes drive it in a heat. 0 is the same distance as a heat.'
       },
       {
-        key: 'swapUnit',
-        group: 'endurance',
-        label: 'The swaps are counted in',
-        ui: 'seg',
-        type: 'select',
-        default: 'minutes',
-        options: [
-          ['minutes', 'Minutes'],
-          ['laps', 'Laps'],
-          ['distance', 'Distance']
-        ],
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'Every length below (the swap interval, the moments, the shortest and longest stint, the least and most a driver drives, the warning) is in minutes, in laps or in distance, as chosen here. A distance is worked out from the laps a car has driven and the length of its lane (the lane lengths are in the Database, under Tracks).'
-      },
-      {
-        key: 'swapWhere',
-        group: 'endurance',
-        label: 'A swap by distance is due',
-        type: 'select',
-        default: 'line',
-        options: [
-          ['line', 'At the line: when the car crosses the line having driven the distance'],
-          ['anywhere', 'Anywhere on the track: at the distance itself (estimated between two crossings of the line)']
-        ],
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'At the line: the distance is counted from the laps (exact), and the swap is due when the car crosses the line after the distance. Anywhere: the swap signal comes at the distance itself, wherever the car is; the car is placed between two crossings from the time since the last one and the average of its last laps.'
-      },
-      {
-        key: 'swapMode',
-        group: 'endurance',
-        label: 'A swap is needed',
-        type: 'select',
-        default: 'every',
-        options: [
-          ['every', 'Every so often (for instance every 30 minutes)'],
-          ['moments', 'At fixed moments of the race (for instance after 30 minutes and after 2 hours)'],
-          ['free', 'When the team chooses, within the shortest and longest stint']
-        ],
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'Every so often: a swap is due when a driver has been at the wheel that long. Fixed moments: a swap is due at each moment in the list. Free: the team swaps when it wants to, as long as the shortest stint is over; a swap is due only when the longest stint (or the most a driver may drive) is reached.'
-      },
-      {
-        key: 'swapEvery',
-        group: 'endurance',
-        label: 'A swap is needed every (minutes or laps)',
-        type: 'number',
-        default: 30,
-        min: 1,
-        showIf: [{ sessionType: ['endurance'], swapMode: ['every'], swapUnit: ['minutes', 'laps', ''] }]
-      },
-      {
-        key: 'swapEveryDist',
-        group: 'endurance',
-        label: 'A swap is needed every (metres)',
-        labelFt: 'A swap is needed every (feet)',
-        unit: 'm',
-        type: 'number',
-        default: 50,
-        min: 0.1,
-        showIf: [{ sessionType: ['endurance'], swapMode: ['every'], swapUnit: ['distance'] }]
-      },
-      {
-        key: 'swapMoments',
-        group: 'endurance',
-        label: 'A swap is needed at these moments of the race',
-        type: 'text',
-        default: '30, 1:00:00, 2:00:00',
-        showIf: [{ sessionType: ['endurance'], swapMode: ['moments'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'Separated by commas. In minutes a number is minutes (30), m:ss is minutes and seconds, h:mm:ss is hours, minutes and seconds (2:00:00 is 2 hours). In laps only whole lap numbers count (a swap is due after that lap).'
-      },
-      {
-        key: 'swapMomentsDist',
-        group: 'endurance',
-        label: 'A swap is needed at these distances of the race (metres)',
-        labelFt: 'A swap is needed at these distances of the race (feet)',
-        unit: 'm',
-        type: 'numberlist',
-        default: '100, 200',
-        showIf: [{ sessionType: ['endurance'], swapMode: ['moments'], swapUnit: ['distance'] }],
-        hint: 'Separated by commas, for instance 100, 200, 300: the distance the car has driven since the start of the race.'
-      },
-      {
-        key: 'stintMin',
-        group: 'endurance',
-        label: 'Shortest time at the wheel (minutes or laps, 0 = no limit)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'A swap before the shortest stint is over is a swap that is too early: it is allowed or it costs points, as set below.'
-      },
-      {
-        key: 'stintMinDist',
-        group: 'endurance',
-        label: 'Shortest distance at the wheel (metres, 0 = no limit)',
-        labelFt: 'Shortest distance at the wheel (feet, 0 = no limit)',
-        unit: 'm',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'A swap before the shortest stint is over is a swap that is too early: it is allowed or it costs points, as set below.'
-      },
-      {
-        key: 'stintMax',
-        group: 'endurance',
-        label: 'Longest time at the wheel (minutes or laps, 0 = no limit)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'When a driver has been at the wheel this long, a swap is due, whatever else is set.'
-      },
-      {
-        key: 'stintMaxDist',
-        group: 'endurance',
-        label: 'Longest distance at the wheel (metres, 0 = no limit)',
-        labelFt: 'Longest distance at the wheel (feet, 0 = no limit)',
-        unit: 'm',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'When a driver has been at the wheel this long, a swap is due, whatever else is set.'
-      },
-      {
-        key: 'totalMin',
-        group: 'endurance',
-        label: 'Least a driver has to drive in the whole race (minutes or laps, 0 = no limit)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'A fairness rule: the swap screen tells you which drivers have not driven enough yet, and the results say who drove too little.'
-      },
-      {
-        key: 'totalMinDist',
-        group: 'endurance',
-        label: 'Least a driver has to drive in the whole race (metres, 0 = no limit)',
-        labelFt: 'Least a driver has to drive in the whole race (feet, 0 = no limit)',
-        unit: 'm',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'A fairness rule: the swap screen tells you which drivers have not driven enough yet, and the results say who drove too little.'
-      },
-      {
-        key: 'totalMax',
-        group: 'endurance',
-        label: 'Most a driver may drive in the whole race (minutes or laps, 0 = no limit)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'When a driver has driven this much in total, a swap is due, and that driver is not chosen again.'
-      },
-      {
-        key: 'totalMaxDist',
-        group: 'endurance',
-        label: 'Most a driver may drive in the whole race (metres, 0 = no limit)',
-        labelFt: 'Most a driver may drive in the whole race (feet, 0 = no limit)',
-        unit: 'm',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'When a driver has driven this much in total, a swap is due, and that driver is not chosen again.'
-      },
-      {
-        key: 'swapWarn',
-        group: 'endurance',
-        label: 'Warn this long before a swap is due (minutes or laps, 0 = no warning)',
-        type: 'number',
-        default: 1,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['minutes', 'laps', ''] }],
-        hint: 'The Swap Timer widget turns amber, and the audio call "swap soon" is said (it is off in the audio set until you switch it on).'
-      },
-      {
-        key: 'swapWarnDist',
-        group: 'endurance',
-        label: 'Warn this far before a swap is due (metres, 0 = no warning)',
-        labelFt: 'Warn this far before a swap is due (feet, 0 = no warning)',
-        unit: 'm',
-        type: 'number',
-        default: 10,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapUnit: ['distance'] }],
-        hint: 'The Swap Timer widget turns amber, the Swap Signal widget shows the warning, and the audio call "swap soon" is said (it is off in the audio set until you switch it on).'
-      },
-      {
-        key: 'swapConfirm',
-        group: 'endurance',
-        label: 'The swap is made when',
-        type: 'select',
-        default: 'both',
-        options: [
-          ['both', 'The car stops on the pit sensor, or the Swap done button is pressed'],
-          ['sensor', 'The car stops on the pit sensor'],
-          ['button', 'The Swap done button is pressed (Race Director, or a phone)']
-        ],
-        showIf: [{ sessionType: ['endurance'] }]
-      },
-      {
-        key: 'swapSeconds',
-        group: 'endurance',
-        label: 'The car has to stand on the pit sensor this long to swap (seconds)',
-        type: 'number',
-        default: 10,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'], swapConfirm: ['both', 'sensor'] }],
-        hint: 'Like a Stop-and-Go: once the swap is due, the car has to stay on the pit sensor this long. A car that drives on in time does not swap.'
-      },
-      {
-        key: 'swapNext',
-        group: 'endurance',
-        label: 'The driver who steps in is',
-        type: 'select',
-        default: 'order',
-        options: [
-          ['order', 'The next one in the order of the team'],
-          ['chosen', 'Chosen at every swap (the next one in the order is suggested)'],
-          ['random', 'Picked by lot (a driver who is not at the wheel of another car)']
-        ],
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'A driver who is at the wheel of another car in the same race is never chosen. The swap screen shows who has driven the longest, so a team can swap fairly.'
-      },
-      {
-        key: 'swapGrace',
-        group: 'endurance',
-        label: 'Seconds to make the swap once it is due',
-        type: 'number',
-        default: 30,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'When the swap is not made within this time, the team is late: the penalty and the lap counting below apply.'
-      },
-      {
-        key: 'swapLate',
-        group: 'endurance',
-        label: 'While a swap is not made',
-        type: 'select',
-        default: 'count',
-        options: [
-          ['count', 'The laps keep counting'],
-          ['stop', 'The laps stop counting (they count again once the swap is made)']
-        ],
-        showIf: [{ sessionType: ['endurance'] }]
-      },
-      {
-        key: 'swapPenalty',
-        group: 'endurance',
-        label: 'Penalty points for a swap that is not made in time (0 = none)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        step: 1,
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'Given when the grace time is over. It needs a penalty system (under Rules and systems); without one nothing is added, but the team is still called out.'
-      },
-      {
-        key: 'swapRepeat',
-        group: 'endurance',
-        label: 'Give the penalty again every (seconds, 0 = once)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'A team that keeps driving gets the penalty again after this many seconds, for as long as the swap is not made.'
-      },
-      {
-        key: 'swapEarly',
-        group: 'endurance',
-        label: 'A swap before the shortest stint is over',
-        type: 'select',
-        default: 'allow',
-        options: [
-          ['allow', 'Is allowed'],
-          ['penalty', 'Costs the penalty points of a swap that is not made']
-        ],
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'Only when a shortest stint is set above. A swap before it is over is logged as too early. It needs a penalty system (under Rules and systems).'
-      },
-      {
-        key: 'minPenalty',
-        group: 'endurance',
-        label: 'Penalty points for every driver who drove less than the least (0 = none)',
-        type: 'number',
-        default: 0,
-        min: 0,
-        step: 1,
-        showIf: [{ sessionType: ['endurance'] }],
-        hint: 'Given to the team when the race is over, for each driver who did not drive the least set above (a driver who did not drive at all too). A race that is stopped early gives none. It needs a penalty system.'
-      },
-      {
         key: 'lightsMin',
         group: 'lights',
         label: 'Out after at least (seconds)',
@@ -1660,16 +1166,6 @@ module.exports = {
           ['count', 'First Trigger counts as a lap']
         ],
         showIf: RACING
-      },
-      {
-        key: 'pitHold',
-        group: 'service',
-        label: 'Sensor must be blocked for this long to start a pit stop (seconds)',
-        type: 'number',
-        default: 2,
-        min: 0,
-        showIf: RACING,
-        hint: 'This prevents a passing car from being mistaken for a pit stop. It applies whether Service Stop is on or off.'
       },
       {
         key: 'trackCallAction',
@@ -1751,19 +1247,8 @@ module.exports = {
         ref: 'damagesystems',
         blank: 'No damage',
         tone: 'damage',
-        showIf: [{ sessionType: ['race', 'heats', 'endurance'] }],
-        hint: 'Damage points, and the stop in the pits that repairs them. Make damage systems under Race Setup > Damage Systems. Only for races (a number of laps or a duration), not for practice or qualifying. Penalty points for a late or an early stop need a Penalty system above.'
-      },
-      {
-        key: 'safetyCar',
-        group: 'rules',
-        label: 'Safety Car System',
-        type: 'ref',
-        ref: 'safetycarsystems',
-        blank: 'No safety car',
-        tone: 'safetycar',
-        showIf: RACING,
-        hint: 'The Safety Car is out while the yellow flag is up. It replaces the Yellow flag settings with its target pace, penalty points and pit-work reduction.'
+        showIf: [{ sessionType: ['race', 'heats'] }],
+        hint: 'Damage points, and the stop in the pits that repairs them. Make damage systems under Race Setup > Damage Systems. Only for races (a number of laps or a duration), not for practice. Penalty points for a late or an early stop need a Penalty system above.'
       },
       {
         key: 'tyreWear',
@@ -1784,18 +1269,8 @@ module.exports = {
         ref: 'weathersystems',
         blank: 'No weather',
         tone: 'weather',
-        showIf: [{ sessionType: ['race', 'heats', 'endurance'] }],
-        hint: 'A spell of rain with a forecast, and tyres to change in the pits. Make weather systems under Race Setup > Weather Systems. Only for races (a number of laps or a duration), not for practice or qualifying. Hindering the cars needs a Fuel system above; the tyres and the penalty points do not.'
-      },
-      {
-        key: 'resourceSystem',
-        group: 'rules',
-        label: 'Resource System',
-        type: 'ref',
-        ref: 'resourcesystems',
-        blank: 'Off — use existing system limits',
-        showIf: RACING,
-        hint: 'Allocate tyre sets, repair credits and replacement components to a driver, slotcar or team. Balances last for a race, event or championship.'
+        showIf: [{ sessionType: ['race', 'heats'] }],
+        hint: 'A spell of rain with a forecast, and tyres to change in the pits. Make weather systems under Race Setup > Weather Systems. Only for races (a number of laps or a duration), not for practice. Hindering the cars needs a Fuel system above; the tyres and the penalty points do not.'
       },
       {
         key: 'multiClass',
@@ -1808,53 +1283,6 @@ module.exports = {
         hint: 'Separate class positions and points alongside the overall race. Assign each entry on Home. Locked while racing.'
       },
       {
-        key: 'pushSave',
-        group: 'rules',
-        label: 'Push & Save System',
-        type: 'ref',
-        ref: 'pushsavesystems',
-        blank: 'No push and save',
-        tone: 'pushsave',
-        showIf: RACING,
-        hint: 'How hard a driver drives changes how fast tyres and fuel are used: faster than their selected benchmark costs more, slower saves. It works independently for tyres and fuel. Make Push & Save Systems under Race Setup > Push and Save Systems.'
-      },
-      {
-        key: 'bop',
-        group: 'rules',
-        label: 'Balance of Power',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'off',
-        tone: 'bop',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        showIf: [{ sessionType: ['race', 'heats', 'endurance'] }],
-        hint: 'On: hinder the fastest car and help the slowest. Works through the Fuel System.'
-      },
-      {
-        key: 'bopSystem',
-        group: 'rules',
-        label: 'Balance of Power profile',
-        type: 'ref',
-        ref: 'bopsystems',
-        blank: 'Club default',
-        tone: 'bop',
-        showIf: [{ sessionType: ['race', 'heats', 'endurance'], bop: ['on'] }],
-        hint: 'Who decides, how much and what changes. Make profiles under Race Setup > Balance of Power; the Club default is used when none is chosen.'
-      },
-      {
-        key: 'disabledSystems',
-        group: 'rules',
-        label: 'Turn selected systems on or off',
-        type: 'text',
-        default: '',
-        showIf: RACING,
-        hint: 'A system keeps its settings when turned off. These are the defaults for a new race; the Race Director can change them during the race.'
-      },
-      {
         key: 'rulePlugin',
         group: 'rules',
         showIf: RACING,
@@ -1862,60 +1290,7 @@ module.exports = {
         type: 'select',
         default: '',
         options: [['', 'None — built-in race rules']],
-        hint: 'Optional installed rule plugin. Configure and start it in App Settings → Plugins. Its fuel and tyre multipliers, lap-time consequences and competition-point bonus are frozen before racing. These rules cannot be switched during a race. Time Token Sessions do not support rule plugins.'
-      },
-      {
-        key: 'serviceStop',
-        group: 'service',
-        label: 'Service Stop',
-        type: 'select',
-        ui: 'switch',
-        on: 'on',
-        default: 'off',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        showIf: RACING,
-        hint: 'Off: follow the sensor and the normal pit rules. On: keep the stop active while the car is removed. Works without fuel, tyres, damage or any other race system. Lap and pit triggers for that lane are ignored until release; raw hardware monitoring stays active.'
-      },
-      {
-        key: 'pitHoldMode',
-        group: 'service',
-        label: 'End pit stop',
-        type: 'select',
-        default: 'auto',
-        options: [
-          ['auto', 'Timer ends pit stop'],
-          ['manual', 'Race Director ends pit stop'],
-          ['driver', 'Driver ends pit stop — return car, then drive off']
-        ],
-        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }]
-      },
-      {
-        key: 'pitServiceWork',
-        group: 'service',
-        label: 'Fuel, tyres and repairs',
-        type: 'select',
-        default: 'systems',
-        options: [
-          ['systems', 'Use each system’s setting'],
-          ['overlap', 'At the same time — longest timer wins'],
-          ['add', 'One after another — add the timers']
-        ],
-        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
-        hint: 'Work keeps its actual duration; the timer never speeds it up or slows it down. Fuel is retained as refuelled. Unfinished tyre changes and repairs leave the car unchanged. With no systems enabled, the timer simply gives you time to work on the real car. Penalties always add time after service. Driver swaps keep their own rules.'
-      },
-      {
-        key: 'pitHoldSeconds',
-        group: 'service',
-        label: 'Fixed service time (seconds)',
-        type: 'number',
-        default: 30,
-        min: 1,
-        max: 86400,
-        showIf: [{ sessionType: ['practice', 'qualifying', 'shootout', 'race', 'heats', 'endurance'], serviceStop: ['on'] }],
-        hint: 'Starts once pit entry is confirmed. Pausing the race pauses this timer. Timer mode ends at the deadline, even with the sensor covered. The Race Director can release at any time. Driver mode ignores this timer: remove the car, return it to the sensor, then drive off. Initial removal does not end the stop. Recorded pit duration also includes pit-entry confirmation time.'
+        hint: 'Optional installed rule plugin. Configure and start it in App Settings → Plugins. Its fuel and tyre multipliers, lap-time consequences and competition-point bonus are frozen before racing. These rules cannot be switched during a race.'
       },
       { key: 'layout', group: 'screens', label: 'Timing Page/Race Screen — Main', type: 'ref', ref: 'layouts', blank: 'Default layout' },
       {
@@ -1949,68 +1324,11 @@ module.exports = {
         type: 'trackcallsummary',
         transient: true,
         hint: 'Set its behaviour in Race Settings. The same setting is used by Trackmate, Parallel Port and the SlotForge boards.'
-      },
-      // (retired in 1.1.0 with the old SlotForge Nano / Uno sketch: the 'box' group is not in the form; these keys stay so saved setups keep their values)
-      {
-        key: 'boxPit',
-        group: 'box',
-        label: 'A pit stop starts when',
-        type: 'select',
-        default: 'both',
-        options: [
-          ['both', 'The pit sensor sees the car, or the Pit button is pressed'],
-          ['sensor', 'The pit sensor sees the car (the button does nothing)'],
-          ['button', 'The Pit button is pressed (the sensor does nothing)']
-        ],
-        hint: 'The pit sensor of a lane is set up on the Arduino page (Timing Hardware).',
-        showIf: RACING
-      },
-      {
-        key: 'boxLanePower',
-        group: 'box',
-        label: 'Lane power',
-        type: 'select',
-        default: 'retired',
-        options: [
-          ['retired', 'The power of a lane is cut when its car retires or is disqualified'],
-          ['off', 'Never: the lanes keep their power']
-        ],
-        hint: 'Needs the lane power relays on the board (SlotForge Nano / Uno page).',
-        showIf: RACING
-      },
-      {
-        key: 'boxBeeps',
-        group: 'box',
-        label: 'The board beeps the countdown and GO',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'yes',
-        options: [
-          ['yes', 'Yes'],
-          ['no', 'No']
-        ],
-        hint: 'A short beep for every light and a long one at GO. Off: silent.',
-        showIf: RACING
-      },
-      {
-        key: 'boxLaneLights',
-        group: 'box',
-        label: 'The status pixel of each lane shows the lane colour',
-        ui: 'switch',
-        on: 'yes',
-        type: 'select',
-        default: 'no',
-        options: [
-          ['no', 'No'],
-          ['yes', 'Yes']
-        ],
-        hint: 'Needs "A status pixel per lane" on the Arduino page.',
-        showIf: RACING
       }
+      // (retired in 1.1.0 with the old SlotForge Nano / Uno sketch: the 'box' group is not in the form; these keys stay so saved setups keep their values)
     ]
   },
-  // Fuel rules: tank, a fixed use per lap, refuelling, and an optional pace reference for Push & Save. Chosen per race setup.
+  // Fuel rules: tank, a fixed use per lap, refuelling. Chosen per race setup.
   fuelrules: {
     label: 'Fuel system',
     plural: 'Fuel systems',
@@ -2022,11 +1340,9 @@ module.exports = {
     // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
     groups: [
       { id: 'basics', title: 'Basics', note: 'Name, tank size, fuel used per lap and refuelling speed', open: true },
-      { id: 'pace', title: 'Pace reference', note: 'An optional Track or Manual reference for Push & Save', open: true },
       { id: 'empty', title: 'Empty tank', note: 'What happens when the fuel runs out', open: true }
     ],
     // The form of a fuel system has a rail, as the forms of the other systems do. The three metric inputs sit together on one row.
-    // 2.4.0 (System Sheet): Tank and pit first; the old pace reference is only for legacy Push & Save, so it is under Only if you need it.
     rail: [
       {
         id: 'basics',
@@ -2038,17 +1354,7 @@ module.exports = {
         cols: 3,
         groups: ['basics']
       },
-      { id: 'empty', title: 'Empty tank', ask: 'What happens when the fuel runs out', icon: 'alert', open: true, groups: ['empty'] },
-      {
-        id: 'pace',
-        title: 'Pace reference',
-        ask: 'A track or a lap time for a legacy Push & Save system',
-        icon: 'gauge',
-        open: true,
-        live: true,
-        optional: true,
-        groups: ['pace']
-      }
+      { id: 'empty', title: 'Empty tank', ask: 'What happens when the fuel runs out', icon: 'alert', open: true, groups: ['empty'] }
     ],
     used: { entity: 'racesetups', key: 'fuelRules' },
     fields: [
@@ -2082,46 +1388,9 @@ module.exports = {
         suffix: 'litres per second',
         default: 10,
         icon: 'gauge',
-        hint: 'From empty, a full tank takes tank capacity divided by this speed. Balance of Power, weather and tyre effects can alter an individual stop.'
+        hint: 'From empty, a full tank takes tank capacity divided by this speed. Weather and tyre effects can alter an individual stop.'
       },
       { key: 'fuelMath', group: 'basics', label: 'Fuel maths', type: 'fuelmath', transient: true, full: true },
-      {
-        key: 'paceSource',
-        group: 'pace',
-        label: 'Legacy Push & Save reference',
-        ui: 'cards',
-        type: 'select',
-        default: 'constant',
-        icons: { constant: 'drop', track: 'racesetups', manual: 'clock' },
-        options: [
-          ['constant', 'No custom reference', 'Legacy Push & Save uses the driver’s record or best race lap.'],
-          ['track', 'Track target time', 'Use the fuel reference time saved on a Track.'],
-          ['manual', 'Manual target time', 'Enter a reference time just for this Fuel System.']
-        ],
-        hint: 'Base fuel use is fixed per lap; enabled racing effects can change it. Current Push & Save uses the benchmark chosen in App Settings > Calculations. This reference applies only to legacy Push & Save systems.'
-      },
-      {
-        key: 'paceTrack',
-        group: 'pace',
-        label: 'Track',
-        type: 'ref',
-        ref: 'tracks',
-        blank: 'Choose a track…',
-        preview: 'fueltrack',
-        full: true,
-        showIf: [{ paceSource: ['track'] }],
-        hint: 'Its Fuel reference lap time is used only by legacy Push & Save. Changing that Track later changes this reference for future races. Current Push & Save uses App Settings > Calculations.'
-      },
-      {
-        key: 'paceManual',
-        group: 'pace',
-        label: 'Manual reference lap time',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        showIf: [{ paceSource: ['manual'] }],
-        hint: 'Used only by the legacy Push & Save model. The App Settings benchmark model ignores this reference.'
-      },
       {
         key: 'empty',
         group: 'empty',
@@ -2321,7 +1590,7 @@ module.exports = {
           ['overlap', 'At the same time', 'The longest job counts: a repair of 15 seconds and refuelling for 8 seconds is 15 seconds.'],
           ['add', 'One after the other', 'The repair starts when the other work in the stop is done.']
         ],
-        hint: 'Repairs can overlap refuelling or follow it. Tyre changes have their own duration and order in Tyre Wear. An enabled fixed Service Stop fits ordinary work into its timer; penalty time is additional.'
+        hint: 'Repairs can overlap refuelling or follow it. Tyre changes have their own duration and order in Tyre Wear.'
       },
       {
         key: 'deslotPoints',
@@ -2461,7 +1730,7 @@ module.exports = {
         note: 'Where the life of the tyres turns amber and red on the widgets, and when the audio set speaks'
       }
     ],
-    // The form of a tyre wear system has a rail (1.75.0), as the forms of the other systems do; see penaltysystems.rail. The old group Where it applies (practice and qualifying) is part of Basics now.
+    // The form of a tyre wear system has a rail (1.75.0), as the forms of the other systems do; see penaltysystems.rail.
     // cols: 3 puts three settings on a row (the three switches of What worn tyres do, the two places of Basics).
     // 2.4.0 (System Sheet): six sections on one page, regrouped: Wear holds Basics and The tyres; Pit stops and sets holds the pit stop, the sets and the mandatory stops.
     rail: [
@@ -2549,21 +1818,6 @@ module.exports = {
           ['on', 'Tyre wear']
         ]
       },
-      {
-        key: 'qualifying',
-        group: 'basics',
-        label: 'Tyres also wear in qualifying',
-        ask: 'Tyres also wear in qualifying',
-        ui: 'switch',
-        on: 'on',
-        third: true,
-        type: 'select',
-        default: Tw.DEFAULTS.qualifying,
-        options: [
-          ['off', 'No tyre wear'],
-          ['on', 'Tyre wear']
-        ]
-      },
       { key: 'tyres', group: 'tyres', label: 'Tyres', type: 'tyretable' },
       {
         key: 'tempOn',
@@ -2578,7 +1832,7 @@ module.exports = {
           ['off', 'Off'],
           ['on', 'On']
         ],
-        hint: 'Optional gameplay model. Cold and hot tyres add wear once, alongside Push & Save and weather effects. Measured lap times and hardware outputs are unchanged.'
+        hint: 'Optional gameplay model. Cold and hot tyres add wear once, alongside weather effects. Measured lap times and hardware outputs are unchanged.'
       },
       {
         key: 'temperature',
@@ -2601,7 +1855,7 @@ module.exports = {
           ['on', 'Yes (needs a Fuel system)'],
           ['off', 'No']
         ],
-        hint: 'Needs a Fuel system in the race setup. The grip curve of every tyre (in The tyres) decides how much. It works like Balance of Power: a hindered car uses more fuel a lap and refuels slower, and together with Balance of Power and the weather the percentages are added (never more than 90%). Lap times and records are never changed.'
+        hint: 'Needs a Fuel system in the race setup. The grip curve of every tyre (in The tyres) decides how much. A hindered car uses more fuel a lap and refuels slower, and together with the weather the percentages are added (never more than 90%). Lap times and records are never changed.'
       },
       {
         key: 'eUse',
@@ -2691,7 +1945,7 @@ module.exports = {
       {
         key: 'stop',
         group: 'pit',
-        label: 'Together with the other work in the stop (refuelling, repair, driver swap)',
+        label: 'Together with the other work in the stop (refuelling, repair)',
         ui: 'cards',
         type: 'select',
         default: Tw.DEFAULTS.stop,
@@ -2712,7 +1966,7 @@ module.exports = {
         min: 0,
         max: 20,
         default: Tw.DEFAULTS.mandStops,
-        hint: 'A stop counts when tyres were fitted in it (a car that leaves before the tyre change is done, or finds no set left, has not made one). Judged when a car finishes, or when the race ends; a race that is stopped by the Race Director is not judged. A car that retires or is disqualified is not judged. Every heat of a heat race is judged on its own. Only in a race, a timed race, heats and an Endurance Race, never in practice or qualifying.'
+        hint: 'A stop counts when tyres were fitted in it (a car that leaves before the tyre change is done, or finds no set left, has not made one). Judged when a car finishes, or when the race ends; a race that is stopped by the Race Director is not judged. A car that retires or is disqualified is not judged. Every heat of a heat race is judged on its own. Only in a race and in heats, never in a practice.'
       },
       {
         key: 'mandTwo',
@@ -2838,630 +2092,6 @@ module.exports = {
         min: 1,
         max: 99,
         default: Tw.DEFAULTS.call3
-      }
-    ]
-  },
-  // Safety car systems (1.53.0): a few settings bundled in one record, chosen per race setup (Rules and systems). The Safety Car is out while the yellow flag is up (see safetycar.js).
-  safetycarsystems: {
-    label: 'Safety car system',
-    plural: 'Safety car systems',
-    title: ['name'],
-    extra: false,
-    linked: false,
-    list: ['name', 'target', 'pitPercent'],
-    card: ['target', 'pitPercent'],
-    // 1.76.0: Basics, Lap times and Pit stops are one group, Behind the Safety Car (the board has them in one card); the random flags are three groups in one section (bare: the group has no heading of its own)
-    groups: [
-      {
-        id: 'behind',
-        title: 'Target pace',
-        note: 'How slowly the cars must drive while the Safety Car is out (it follows the yellow flag and Track Call)',
-        open: true
-      },
-      { id: 'scpoints', title: 'Penalty points', note: 'For a lap faster than the target', open: true },
-      { id: 'scpit', title: 'Pit work', note: 'Shorter work in the pits behind the Safety Car', open: true },
-      {
-        id: 'random',
-        title: 'Random Flags',
-        note: 'Safety Car periods at random moments, as if another car on track caused them',
-        open: false,
-        bare: true
-      },
-      { id: 'when', title: 'When', note: 'Between which moments in the race a flag can come, and how far apart', bare: false },
-      { id: 'ends', title: 'How long', note: 'How a flag ends, how long it lasts and a warning before it comes', bare: true }
-    ],
-    // The form of a safety car system has a rail (1.76.0), as the forms of the other systems do; see penaltysystems.rail. cols: 3 puts three settings on a row.
-    // 2.4.0 (System Sheet): the old Behind the Safety Car is three sections: the target pace, its penalty points and the pit work.
-    rail: [
-      {
-        id: 'behind',
-        title: 'Target pace',
-        ask: 'How slowly the cars drive behind the Safety Car',
-        icon: 'safetycar',
-        open: true,
-        live: true,
-        cols: 3,
-        groups: ['behind']
-      },
-      {
-        id: 'scpoints',
-        title: 'Penalty points',
-        ask: 'What a lap faster than the target costs',
-        icon: 'penalty',
-        open: true,
-        groups: ['scpoints']
-      },
-      { id: 'scpit', title: 'Pit work', ask: 'How much shorter the work in the pits is', icon: 'garage', open: true, groups: ['scpit'] },
-      {
-        id: 'flags',
-        title: 'Random flags',
-        ask: 'Safety Car periods at random moments',
-        icon: 'dice',
-        optional: true,
-        cols: 3,
-        groups: ['random', 'when', 'ends']
-      }
-    ],
-    used: { entity: 'racesetups', key: 'safetyCar' },
-    fields: [
-      { key: 'name', group: 'behind', label: 'Name', type: 'text', placeholder: 'Name this safety car system' },
-      {
-        key: 'safetyTrack',
-        group: 'behind',
-        label: 'Reference Track',
-        type: 'ref',
-        ref: 'tracks',
-        blank: 'No reference track',
-        preview: 'safetytrack',
-        tone: 'safetycar',
-        hint: 'For setup only: its saved Fuel reference lap is shown beside your Safety Car target. It never changes a race by itself.'
-      },
-      {
-        key: 'targetOn',
-        group: 'behind',
-        label: 'Enforce Safety Car target pace',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        tone: 'safetycar',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        hint: 'Applies whenever the yellow flag is up: from the Yellow button, Track Call, a marshal call or a Random Flag.'
-      },
-      {
-        key: 'target',
-        group: 'behind',
-        label: 'Target lap time',
-        formLabel: 'Target lap time · A full lap behind the Safety Car takes at least this long',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        max: 3600,
-        default: Sc.DEFAULTS.target,
-        tone: 'safetycar',
-        showIf: [{ targetOn: ['on'] }],
-        hint: 'A full lap behind the Safety Car must take at least this long. A too fast lap partly before the Safety Car came out does not count. Use the reference Track above as a guide; 0 means no limit.'
-      },
-      {
-        key: 'pointsOn',
-        group: 'scpoints',
-        label: 'Penalty points for failing target lap time',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        tone: 'safetycar',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        showIf: [{ targetOn: ['on'] }],
-        hint: 'Off: a fast Safety Car lap is still called out and marked, but no penalty points are given.'
-      },
-      {
-        key: 'points',
-        group: 'scpoints',
-        label: 'Points for each failed target lap',
-        formLabel: 'Points · For every lap faster than the target',
-        type: 'number',
-        suffix: 'points',
-        min: 0,
-        max: 100,
-        default: Sc.DEFAULTS.points,
-        tone: 'safetycar',
-        showIf: [{ targetOn: ['on'], pointsOn: ['on'] }],
-        hint: 'Given for every full Safety Car lap that is faster than the target. It needs a penalty system in the Race Setup.'
-      },
-      {
-        key: 'pitOn',
-        group: 'scpit',
-        label: 'Reduce service work in the pits',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'on',
-        tone: 'safetycar',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        hint: 'Applies to refuelling, repairs and tyre changes when the car enters the pits while the Safety Car is out.'
-      },
-      {
-        key: 'pitPercent',
-        group: 'scpit',
-        label: 'Service work reduction',
-        formLabel: 'Shorter by · How much less work a stop has',
-        type: 'number',
-        suffix: 'percent',
-        min: 0,
-        max: Sc.MAX_PIT,
-        default: Sc.DEFAULTS.pitPercent,
-        tone: 'safetycar',
-        showIf: [{ pitOn: ['on'] }],
-        hint: '50% makes a 10 second tyre change take 5 seconds. Fixed when a car comes in: Driver swaps, served penalties and pit-entry timing are not shortened.'
-      },
-      {
-        key: 'rndOn',
-        group: 'random',
-        label: 'Random Flags',
-        ask: 'Random Flags',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: Sc.RND_DEFAULTS.on,
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        hint: 'On: the yellow flag, with the Safety Car rules above, comes at random moments as if another car caused it. The Race Director can still lift a flag early.'
-      },
-      {
-        key: 'rndPitExit',
-        group: 'random',
-        label: 'Hold cars at pit exit during a Random Flag',
-        ui: 'switch',
-        on: 'on',
-        type: 'select',
-        default: 'off',
-        options: [
-          ['off', 'Off'],
-          ['on', 'On']
-        ],
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'Cars already in the pits, and cars that enter while that Random Flag is active, wait until it ends. This is enforced when the Race Setup has Service Stop on; otherwise it is shown as a Race Director instruction.'
-      },
-      {
-        key: 'rndNote',
-        group: 'random',
-        label: 'Race Director instruction',
-        type: 'text',
-        maxLength: 180,
-        placeholder: 'For example: pit lane closed — hold at exit',
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'A short custom rule shown in the event log whenever a Random Flag begins. It informs the Race Director; it does not invent an untested automatic rule.'
-      },
-      {
-        key: 'rndLine',
-        group: 'random',
-        label: 'Where in the race a flag can come',
-        type: 'sctimeline',
-        hint: 'It follows the numbers below',
-        showIf: [{ rndOn: ['on'] }]
-      }, // (the bar: drawn by the form, not a setting)
-      {
-        key: 'rndMode',
-        group: 'random',
-        label: 'How many flags',
-        ui: 'cards',
-        type: 'select',
-        default: Sc.RND_DEFAULTS.mode,
-        options: Sc.RND_MODES,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'Exactly N, a number from N to M (any number in between is as likely), or at least N: after the N each further flag has the chance below, one after the other. More than 20 in a race is never drawn.'
-      },
-      {
-        key: 'rndMin',
-        group: 'random',
-        label: 'Number of flags (N)',
-        type: 'number',
-        min: 0,
-        max: Sc.MAX_FLAGS,
-        default: Sc.RND_DEFAULTS.min,
-        showIf: [{ rndOn: ['on'] }],
-        hint: '0 to 20. When the flags do not fit in the race (see the earliest and latest moment and the time between), there are fewer.'
-      },
-      {
-        key: 'rndMax',
-        group: 'random',
-        label: 'Up to (M)',
-        type: 'number',
-        min: 0,
-        max: Sc.MAX_FLAGS,
-        default: Sc.RND_DEFAULTS.max,
-        showIf: [{ rndOn: ['on'], rndMode: ['range'] }],
-        hint: 'Never less than N.'
-      },
-      {
-        key: 'rndMore',
-        group: 'random',
-        label: 'Chance of one more flag',
-        type: 'number',
-        suffix: 'percent',
-        min: 0,
-        max: 100,
-        default: Sc.RND_DEFAULTS.more,
-        showIf: [{ rndOn: ['on'], rndMode: ['atleast'] }],
-        hint: 'After the N flags: 30 means that three races in ten get an extra flag, and then three in ten of those get one more, and so on. 0 = exactly N.'
-      },
-      {
-        key: 'rndChance',
-        group: 'random',
-        label: 'Chance that a race has random flags',
-        formLabel: 'Chance · That a race has random flags at all',
-        type: 'number',
-        suffix: 'percent',
-        min: 0,
-        max: 100,
-        default: Sc.RND_DEFAULTS.chance,
-        showIf: [{ rndOn: ['on'] }],
-        hint: '100 = every race has them. 60 = six races in ten do; the other four are drawn without any (with a heat race, every heat is drawn for itself).'
-      },
-      {
-        key: 'rndFrom',
-        group: 'when',
-        label: 'Earliest moment',
-        type: 'number',
-        suffix: '% of the race',
-        min: 0,
-        max: 100,
-        default: Sc.RND_DEFAULTS.from,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'No flag before this part of the race has been driven (the laps of the leader, or the time on the clock). In a race by laps never in the first lap or the last. If the two moments are typed the other way round, they swap.'
-      },
-      {
-        key: 'rndTo',
-        group: 'when',
-        label: 'Latest moment',
-        type: 'number',
-        suffix: '% of the race',
-        min: 0,
-        max: 100,
-        default: Sc.RND_DEFAULTS.to,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'No flag comes up after this part of the race (one that has come up may last longer).'
-      },
-      {
-        key: 'rndGap',
-        group: 'when',
-        label: 'At least this long between two flags',
-        formLabel: 'Between two flags · At least this long',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        max: 600,
-        default: Sc.RND_DEFAULTS.gap,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'From the end of one flag to the start of the next. A flag that is due while another flag is up (one a marshal or the Race Director raised, or a red flag) waits for it to end and for this time to pass.'
-      },
-      {
-        key: 'rndFree',
-        group: 'when',
-        label: 'Free practice: spread the flags over',
-        type: 'number',
-        suffix: 'minutes',
-        min: 1,
-        max: 240,
-        default: Sc.RND_DEFAULTS.free,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'A free practice has no end, so there is no part of it to take a percentage of. The flags are drawn in this many minutes from the start; the earliest and latest moment count in them too.'
-      },
-      {
-        key: 'rndEnd',
-        group: 'ends',
-        label: 'How a flag ends',
-        ui: 'seg',
-        full: true,
-        type: 'select',
-        default: Sc.RND_DEFAULTS.end,
-        options: Sc.RND_ENDS,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'By itself: the flag comes down when its time is up (and the Race Director can lift it earlier). Only when the Race Director lifts it: it stays up until he presses the yellow flag button, like a flag he raised himself.'
-      },
-      {
-        key: 'rndLenMode',
-        group: 'ends',
-        label: 'How long a flag lasts',
-        ui: 'seg',
-        full: true,
-        type: 'select',
-        default: Sc.RND_DEFAULTS.lenMode,
-        options: Sc.RND_LENGTHS,
-        showIf: [{ rndOn: ['on'], rndEnd: ['timer'] }],
-        hint: 'Every flag lasts the same time, or a time between two limits that is drawn for each flag when the race starts.'
-      },
-      {
-        key: 'rndLen',
-        group: 'ends',
-        label: 'Seconds',
-        type: 'number',
-        suffix: 'seconds',
-        min: 5,
-        max: 600,
-        default: Sc.RND_DEFAULTS.len,
-        showIf: [{ rndOn: ['on'], rndEnd: ['timer'] }],
-        hint: '5 to 600. With two times, the shortest.'
-      },
-      {
-        key: 'rndLenMax',
-        group: 'ends',
-        label: 'Up to',
-        type: 'number',
-        suffix: 'seconds',
-        min: 5,
-        max: 600,
-        default: Sc.RND_DEFAULTS.lenMax,
-        showIf: [{ rndOn: ['on'], rndEnd: ['timer'], rndLenMode: ['range'] }],
-        hint: 'Every flag gets a time between the two, drawn when the race starts.'
-      },
-      {
-        key: 'rndWarn',
-        group: 'ends',
-        label: 'Warn before a flag comes (0 = no warning)',
-        formLabel: 'Warning · Seconds before a flag comes (0 is none)',
-        type: 'number',
-        suffix: 'seconds',
-        min: 0,
-        max: 60,
-        default: Sc.RND_DEFAULTS.warn,
-        showIf: [{ rndOn: ['on'] }],
-        hint: 'A heads-up: the Race Flag widget flashes the yellow flag, and the call "Yellow flag soon" is said (Audio Settings). In a race by laps it needs a lap of the leader to know how long a lap takes. 0 = the flag just comes.'
-      }
-    ]
-  },
-  // Push and save systems: faster and slower laps change tyre wear and/or fuel use. New systems use each driver's median green lap; older records keep their original reference rules.
-  pushsavesystems: {
-    label: 'Push and save system',
-    plural: 'Push and save systems',
-    title: ['name'],
-    extra: false,
-    linked: false,
-    list: ['name', 'pushAt', 'saveAt'],
-    card: ['pushAt', 'saveAt'],
-    groups: [
-      { id: 'basics', title: 'Basics', note: 'Name, a ready-made system, and whether pace changes tyres, fuel or both', open: true },
-      {
-        id: 'pace',
-        title: 'Pace',
-        note: 'App Settings selects the pace benchmark; use a Track here only to preview the times',
-        open: true
-      },
-      { id: 'wear', title: 'Wear', note: 'How much more or less the tyres and fuel are used up at full push and full save', open: true },
-      { id: 'laps', title: 'Which laps count', note: 'The start of the race, very slow laps and the yellow flag' }
-    ],
-    // The form of a push and save system has a rail (1.76.0), as the forms of the other systems do; see penaltysystems.rail. cols: 3 puts three settings on a row (a switch and its two numbers in Wear).
-    // 2.4.0 (System Sheet): reworded.
-    rail: [
-      {
-        id: 'basics',
-        title: 'What it changes',
-        ask: 'Tyres, fuel or both, and a ready-made start',
-        icon: 'sliders',
-        open: true,
-        groups: ['basics']
-      },
-      {
-        id: 'pace',
-        title: 'Push and save',
-        ask: 'Where full push and full save begin around the benchmark',
-        icon: 'pushsave',
-        open: true,
-        live: true,
-        groups: ['pace']
-      },
-      {
-        id: 'wear',
-        title: 'How much',
-        ask: 'How much more or less tyres and fuel are used',
-        icon: 'tyre',
-        open: true,
-        cols: 3,
-        groups: ['wear']
-      },
-      {
-        id: 'laps',
-        title: 'Which laps count',
-        ask: 'The start of the race, very slow laps and the yellow flag',
-        icon: 'flag',
-        optional: true,
-        groups: ['laps']
-      }
-    ],
-    used: { entity: 'racesetups', key: 'pushSave' },
-    fields: [
-      { key: 'name', group: 'basics', label: 'Name', type: 'text', placeholder: 'Name this push and save system' },
-      { key: 'presets', group: 'basics', label: 'Start from', type: 'pspresets' },
-      {
-        key: 'tyres',
-        group: 'basics',
-        label: 'Pace changes tyre wear',
-        ask: 'On tyres',
-        ui: 'switch',
-        on: 'on',
-        third: true,
-        type: 'select',
-        default: Ps.DEFAULTS.tyres,
-        options: [
-          ['on', 'On'],
-          ['off', 'Off: tyres wear as usual']
-        ]
-      },
-      {
-        key: 'fuel',
-        group: 'basics',
-        label: 'Pace changes fuel use',
-        ask: 'On fuel',
-        ui: 'switch',
-        on: 'on',
-        third: true,
-        type: 'select',
-        default: Ps.DEFAULTS.fuel,
-        options: [
-          ['on', 'On'],
-          ['off', 'Off: fuel is used as usual']
-        ]
-      },
-      {
-        key: 'mode',
-        group: 'pace',
-        label: 'Pace benchmark',
-        ui: 'cards',
-        type: 'select',
-        default: Ps.DEFAULTS.mode,
-        options: [
-          [
-            'median',
-            'App Settings pace benchmark',
-            'Recommended. Uses the method, history and sample requirement in App Settings > Calculations.'
-          ],
-          ['legacy', 'Best-lap reference', 'Compatibility mode for an earlier Push & Save system.']
-        ]
-      },
-      {
-        key: 'previewTrack',
-        group: 'pace',
-        label: 'Preview Track',
-        type: 'ref',
-        ref: 'tracks',
-        blank: 'No preview track',
-        tone: 'pushsave',
-        showIf: [{ mode: ['median'] }],
-        hint: 'For setting up the pace bar only. Its Target Lap Time is shown as the example benchmark in the middle; it never changes the race.'
-      },
-      {
-        key: 'paceLine',
-        group: 'pace',
-        label: 'Pace curve',
-        type: 'pstimeline',
-        hint: 'Drag the limits around the benchmark, or use the precise values below.'
-      }, // (the bar: drawn by the form, not a setting)
-      {
-        key: 'pushAt',
-        group: 'pace',
-        label: 'Full push: faster than the benchmark by',
-        type: 'number',
-        suffix: '%',
-        min: 0.1,
-        max: 50,
-        default: Ps.DEFAULTS.pushAt,
-        showIf: [{ mode: ['median'] }],
-        hint: 'At the benchmark, use and wear are normal. Moving this much faster reaches the full Push value; in between, the effect is smooth.'
-      },
-      {
-        key: 'saveAt',
-        group: 'pace',
-        label: 'Full save: slower than the benchmark by',
-        type: 'number',
-        suffix: '%',
-        min: 0.1,
-        max: 100,
-        default: Ps.DEFAULTS.saveAt,
-        showIf: [{ mode: ['median'] }, { mode: ['legacy'] }],
-        hint: 'At this much slower than the benchmark, the full Save value applies. Slower laps stay at that value.'
-      },
-      {
-        key: 'normal',
-        group: 'pace',
-        label: 'Normal pace: the best lap plus',
-        type: 'number',
-        suffix: '%',
-        min: 0,
-        max: 50,
-        default: Ps.DEFAULTS.normal,
-        showIf: [{ mode: ['legacy'] }],
-        hint: "A lap this much slower than the driver's best lap is a normal race lap: the usual wear. Faster is pushing, slower is saving. Driving at the best lap itself (flat out) wears the most. 3 means a driver with a best lap of 10.000 is at normal pace on 10.300."
-      },
-      {
-        key: 'tyreExtra',
-        group: 'wear',
-        label: 'Tyres: wear when flat out is more by',
-        type: 'number',
-        suffix: '%',
-        min: 0,
-        max: 500,
-        default: Ps.DEFAULTS.tyreExtra,
-        hint: 'At the Full Push threshold, tyre wear increases by this percentage. In the legacy model, full push means the reference lap. 40 makes 4.5% a lap 6.3% a lap. It needs a Tyre wear system in the race setup.'
-      },
-      {
-        key: 'tyreSave',
-        group: 'wear',
-        label: 'Tyres: wear at the most saving pace is less by',
-        type: 'number',
-        suffix: '%',
-        min: 0,
-        max: 90,
-        default: Ps.DEFAULTS.tyreSave,
-        hint: 'A lap at the most saving pace (or slower) wears the tyres this many percent less.'
-      },
-      {
-        key: 'fuelExtra',
-        group: 'wear',
-        label: 'Fuel: use when flat out is more by',
-        type: 'number',
-        suffix: '%',
-        min: 0,
-        max: 500,
-        default: Ps.DEFAULTS.fuelExtra,
-        hint: 'At the Full Push threshold, fuel use increases by this percentage. In the legacy model, full push means the reference lap. It needs a Fuel System in the Race Setup; Push & Save owns all pace-related fuel variation.'
-      },
-      {
-        key: 'fuelSave',
-        group: 'wear',
-        label: 'Fuel: use at the most saving pace is less by',
-        type: 'number',
-        suffix: '%',
-        min: 0,
-        max: 90,
-        default: Ps.DEFAULTS.fuelSave,
-        hint: 'A lap at the most saving pace (or slower) uses this many percent less.'
-      },
-      {
-        key: 'from',
-        group: 'laps',
-        label: 'The effect starts at lap',
-        type: 'number',
-        suffix: 'lap',
-        min: 1,
-        max: 100,
-        default: Ps.DEFAULTS.from,
-        hint: 'Laps before this number use normal fuel and wear. The chosen benchmark must also have enough eligible earlier laps; Track target needs no history.'
-      },
-      {
-        key: 'slow',
-        group: 'laps',
-        label: 'A lap slower than this is not pace',
-        type: 'number',
-        suffix: '% of the reference lap',
-        min: 101,
-        max: 1000,
-        default: Ps.DEFAULTS.slow,
-        hint: "A lap like a deslot, a long stop or a car that was picked up takes much longer than a driver's pace: it wears as usual. 150 means slower than 1.5 times the selected reference lap."
-      },
-      {
-        key: 'yellowSave',
-        group: 'laps',
-        label: 'Laps under the yellow flag or the Safety Car',
-        ui: 'cards',
-        type: 'select',
-        default: Ps.DEFAULTS.yellowSave,
-        options: [
-          ['on', 'Count as saving', 'A slow lap there is saving.'],
-          ['off', 'Normal use and wear (legacy: normal pace rules)']
-        ],
-        hint: 'In the App Settings benchmark model, a full yellow lap uses the maximum configured savings when enabled, after the starting-lap limit. Off means normal use and wear. Yellow laps never teach the normal benchmark. Legacy systems keep their pace-based yellow behaviour.'
       }
     ]
   },
@@ -3760,7 +2390,7 @@ module.exports = {
           ['on', 'Yes: they use more fuel and refuel slower (needs a Fuel system)'],
           ['off', 'No']
         ],
-        hint: 'This changes fuel strategy, not measured lap times: cars can use more fuel, refuel slower and have a smaller tank. It works like Balance of Power: percentages are added per enabled effect (never more than 90%). It stops when the car has the right tyres. Cars that are hindered are shown on the Director page.'
+        hint: 'This changes fuel strategy, not measured lap times: cars can use more fuel, refuel slower and have a smaller tank. Percentages are added per enabled effect (never more than 90%). It stops when the car has the right tyres. Cars that are hindered are shown on the Director page.'
       },
       {
         key: 'hUse',
@@ -3841,11 +2471,6 @@ module.exports = {
       }
     ]
   },
-  // (2.4.0) Balance of Power and Time Token profiles: named settings a race setup chooses (the club default stays in the settings). A profile holds the same
-  // keys as the settings (bopMode, bopPercent…, tokenIncrements…), so Bop.settingsOf and Tokens.settingsOf read either. Edited in Race Setup > Balance of Power / Time Tokens.
-  bopsystems: { label: 'Balance of Power profile', plural: 'Balance of Power profiles', title: ['name'], internal: true, fields: [] },
-  tokensystems: { label: 'Time Token profile', plural: 'Time Token profiles', title: ['name'], internal: true, fields: [] },
-  resourcesystems: { label: 'Resource System', plural: 'Resource Systems', title: ['name'], internal: true, fields: [] },
   multiclasssystems: { label: 'Multi-Class System', plural: 'Multi-Class Systems', title: ['name'], internal: true, fields: [] },
   virtualrivalsystems: { label: 'Virtual Rival System', plural: 'Virtual Rival Systems', title: ['name'], internal: true, fields: [] },
   // Picture sets for the Fuel and Race flag widgets, made in Customization > Image Settings and chosen in the widget.

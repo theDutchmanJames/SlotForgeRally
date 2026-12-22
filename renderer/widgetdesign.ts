@@ -33,13 +33,9 @@ const WidgetDesignLib = (function (root: any) {
     'position',
     'fuel',
     'tyrelife',
-    'pace',
-    'pitstop',
     'speed',
-    'distance',
     'distleft',
     'clock',
-    'tokenclock',
     'champpoints',
     'classpoints',
     'classposition',
@@ -48,9 +44,7 @@ const WidgetDesignLib = (function (root: any) {
     'aiolane',
     'aiotiming',
     'aiodriver',
-    'aiopit',
     'aiorace',
-    'aiostrategy',
     'aiohead',
     'aiosectors',
     'aiobestsectors',
@@ -470,7 +464,7 @@ const WidgetDesignLib = (function (root: any) {
           ) +
           field('Fractional digit size (%)', `<input type="number" min="50" max="100" data-wd-format="fraction" value="${f.fraction}">`) +
           field('Show + for positive values', `<input type="checkbox" data-wd-format="sign" ${f.sign ? 'checked' : ''}>`) +
-          (['clock', 'totaltime', 'pitstop', 'tokenclock'].includes(w.type)
+          (['clock', 'totaltime'].includes(w.type)
             ? field('Leading minutes (00:00)', `<input type="checkbox" data-wd-format="clock" ${f.clock ? 'checked' : ''}>`)
             : '') +
           '<p class="muted hint">Presentation only. Stored timing precision stays unchanged. Applies to numeric values, not driver names or chart axes. Digital, Pit Wall and LED board clocks keep their own display.</p><button class="btn" data-wd-action="format-reset">Original formatting</button>'
@@ -505,17 +499,10 @@ const WidgetDesignLib = (function (root: any) {
                       ? select(
                           `data-wd-rule="${i}" data-key="value"`,
                           rule.value,
-                          [
-                            'Racing',
-                            'Yellow flag',
-                            'Safety Car',
-                            'Red flag',
-                            'Finished',
-                            'Ready',
-                            'Paused',
-                            'Countdown',
-                            'Heat finished'
-                          ].map(v => [v, v])
+                          ['Racing', 'Yellow flag', 'Red flag', 'Finished', 'Ready', 'Paused', 'Countdown', 'Heat finished'].map(v => [
+                            v,
+                            v
+                          ])
                         )
                       : `<input data-wd-rule="${i}" data-key="value" type="number" step="any" value="${esc(rule.value)}">`
               )}${field('Apply colour to', select(`data-wd-rule="${i}" data-key="target"`, rule.target, TARGETS))}${field('Colour', `<input type="color" data-wd-rule="${i}" data-key="color" value="${rule.color}">`)}<div class="row"><button class="btn" data-wd-action="rule-up" data-index="${i}" ${!i ? 'disabled' : ''}>Move up</button><button class="btn" data-wd-action="rule-down" data-index="${i}" ${i === r.length - 1 ? 'disabled' : ''}>Move down</button><button class="btn" data-wd-action="rule-preview" data-index="${i}">Preview colour</button><button class="btn" data-wd-action="rule-delete" data-index="${i}">Remove</button></div></fieldset>`

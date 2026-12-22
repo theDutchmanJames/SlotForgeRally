@@ -20,18 +20,18 @@ ok('a new record starts as the Standard system, and is a copy (changing it leave
 // ---- cleaning a record ----
 { const C = T.clean({});
   ok('nothing in the record: the standard settings (per lap, grip through the fuel levers use and rate, 2 penalty points at 0%, 4 seconds to change, at the same time, warn 25, critical 10)',
-    C.on && C.unit === 'lap' && C.effect === true && same(C.levers, { use: true, rate: true, tank: false }) && C.zero === 'points' && C.zeroPoints === 2 && C.changeMs === 4000 && C.stop === 'overlap' && C.warn === 25 && C.crit === 10 && C.practice === false && C.qualifying === false);
+    C.on && C.unit === 'lap' && C.effect === true && same(C.levers, { use: true, rate: true, tank: false }) && C.zero === 'points' && C.zeroPoints === 2 && C.changeMs === 4000 && C.stop === 'overlap' && C.warn === 25 && C.crit === 10 && C.practice === false);
   ok('...and the tyres and the weather table of the Standard system', same(C.tyres, T.DEFAULT_TYRES) && same(C.mult, T.MULT));
   ok('no record, or not an object: null', T.clean(null) === null && T.clean(undefined) === null && T.clean('x') === null && T.clean(5) === null); }
-{ const C = T.clean({ unit: 'distance', practice: 'on', qualifying: 'on', effect: 'off', eUse: 'off', eRate: 'off', eTank: 'on', zero: 'retire', zeroPoints: '3', changeSeconds: '2,5', stop: 'add', warn: '30', crit: 12.4,
+{ const C = T.clean({ unit: 'distance', practice: 'on', effect: 'off', eUse: 'off', eRate: 'off', eTank: 'on', zero: 'retire', zeroPoints: '3', changeSeconds: '2,5', stop: 'add', warn: '30', crit: 12.4,
     tyres: { S: { wear: '6,5', bonus: 99, cliff: -4, hind: 'x' }, M: null }, mult: { wet: { dry: 4, inter: -1, wet: 'a' } } });
-  ok('every setting is read: distance, practice and qualifying on, no effect, tank only, retire, 3 points, 2.5 seconds, one after the other, 30 and 12', C.unit === 'distance' && C.practice && C.qualifying && C.effect === false && same(C.levers, { use: false, rate: false, tank: true })
+  ok('every setting is read: distance, practice on, no effect, tank only, retire, 3 points, 2.5 seconds, one after the other, 30 and 12', C.unit === 'distance' && C.practice && C.effect === false && same(C.levers, { use: false, rate: false, tank: true })
     && C.zero === 'retire' && C.zeroPoints === 3 && C.changeMs === 2500 && C.stop === 'add' && C.warn === 30 && C.crit === 12);
   ok('a number is limited (a bonus to 90, a cliff from 0), a comma is a decimal comma, nonsense is the default', C.tyres.S.wear === 6.5 && C.tyres.S.bonus === 90 && C.tyres.S.cliff === 0 && C.tyres.S.hind === 30 && same(C.tyres.M, T.DEFAULT_TYRES.M));
   ok('...in the weather table too (no negative, the default for nonsense)', C.mult.wet.dry === 4 && C.mult.wet.inter === 0 && C.mult.wet.wet === 0.5 && C.mult.dry.dry === 1);
   ok('nonsense for the choices gives the defaults', (() => { const D = T.clean({ unit: 'x', zero: 'x', stop: 'x', effect: 'x', eUse: 'x', eRate: 'x', eTank: 'x', practice: 'x' }); return D.unit === 'lap' && D.zero === 'points' && D.stop === 'overlap' && D.effect === true && D.levers.use && D.levers.rate && !D.levers.tank && !D.practice; })()); }
 ok('the lane lengths and the unit are kept (a length that is not a number is 0)', (() => { const C = T.clean({}, { laneLen: [15.4, 'x', -2, 16], disp: 'ft' }); return same(C.laneLen, [15.4, 0, 0, 16]) && C.disp === 'ft' && T.clean({}, { disp: 'x' }).disp === 'm' && same(T.clean({}).laneLen, []); })());
-ok('new races ignore obsolete pace settings without mutating the saved record', (()=>{const r={paceWear:'on',paceStrength:'strong'},cfg=T.clean(r);return !cfg.pace.on && cfg.pace.response.combine==='pushsave' && r.paceWear==='on';})());
+ok('obsolete pace settings are ignored, and the saved record is not changed', (()=>{const r={paceWear:'on',paceStrength:'strong'},cfg=T.clean(r);return same(cfg, T.clean({})) && r.paceWear==='on';})());
 
 // ---- the wear of a lap ----
 { const C = T.clean({});
@@ -45,13 +45,9 @@ ok('new races ignore obsolete pace settings without mutating the saved record', 
   const F = T.clean({ unit: 'distance' }, { disp: 'ft' });
   ok('in feet the wear is per 100 ft (30.48 m)', near(T.unitM(F), 30.48) && near(T.wearPerLap(F, 'S', 'dry', 30.48), 4.5) && near(T.unitM(D), 100)); }
 
-// ---- target lifetime and pace-sensitive wear ----
-// Frozen legacy race configurations still support their original pace model.
-{ const C = {pace:{on:true,strength:'normal'}};
-  ok('a target life gives the intuitive stored wear in both units: 1,000 laps is 0.1%, 50 laps is 2%, and distance uses 100 metres (or feet)', near(T.wearForLife('lap', 'm', 1000), 0.1) && near(T.wearForLife('lap', 'm', 50), 2) && near(T.wearForLife('distance', 'm', 1000), 10) && near(T.lifeForWear('lap', 'm', 2), 50) && near(T.lifeForWear('distance', 'ft', 10), 1000) && T.wearForLife('lap', 'm', 0) === 0);
-  const base = [10000, 10000, 10000], fast = T.paceMultiplier(C, base, 9000), slow = T.paceMultiplier(C, base, 11000);
-  ok('each driver’s median is the benchmark: faster laps wear more, slower laps wear less, and fewer than three valid laps stay at normal wear', fast.ready && fast.median === 10000 && near(fast.multiplier, 10 / 9) && slow.ready && near(slow.multiplier, 10 / 11) && T.paceMultiplier(C, [10000, 10000], 9000).multiplier === 1);
-  ok('the strength changes the response but the safety cap prevents an exceptional lap from consuming more than 1.5 times normal wear', near(T.paceMultiplier({pace:{on:true,strength:'gentle'}}, base, 9000).multiplier, 1 + (10 / 9 - 1) * 0.5) && T.paceMultiplier({pace:{on:true,strength:'strong'}}, base, 1000).multiplier === 1.5 && T.paceMultiplier(C, base, 100000).multiplier === 0.5); }
+// ---- target lifetime ----
+{  ok('a target life gives the intuitive stored wear in both units: 1,000 laps is 0.1%, 50 laps is 2%, and distance uses 100 metres (or feet)', near(T.wearForLife('lap', 'm', 1000), 0.1) && near(T.wearForLife('lap', 'm', 50), 2) && near(T.wearForLife('distance', 'm', 1000), 10) && near(T.lifeForWear('lap', 'm', 2), 50) && near(T.lifeForWear('distance', 'ft', 10), 1000) && T.wearForLife('lap', 'm', 0) === 0);
+}
 
 // ---- the grip curve ----
 { const C = T.clean({}), S = 'S';

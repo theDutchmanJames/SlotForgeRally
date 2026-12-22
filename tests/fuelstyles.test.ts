@@ -52,7 +52,7 @@ test('live and shared displays use adjusted tank size, preserve options, and nev
  const w=layout.widgets[0],html=T.content(w,S).html;assert.equal(T.content(w,v.shared(0)).html,html);assert.match(html,/fg-vertical/);assert.match(html,/LOW FUEL/);
  assert.equal(JSON.stringify(eng.snapshot(0)),before);
  eng.tankOf=()=>80;assert.match(T.content(w,S).html,/--amount:25%/);
- eng.setSystem('fuel',false,0);assert.equal(T.content(w,S).html,'–');
+  eng.fuel=null;assert.equal(T.content(w,S).html,'–');
 });
 console.log(`FUEL STYLES PASSED: ${groups} groups`);
 test("2026-12: a bar with no style of its own takes its widget theme's bar, drawn on the widget itself; Classic and a style of its own keep theirs",()=>{

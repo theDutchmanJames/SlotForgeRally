@@ -10,16 +10,11 @@ const SystemSheet = (() => {
     pen: 'penalties',
     dmg: 'damage',
     tyre: 'tyrewear',
-    sc: 'safetycar',
-    ps: 'pushsave',
     wx: 'weather',
     fuel: 'fuel',
-    bop: 'bop',
     ch: 'championships',
     mc: 'multiclass',
-    resource: 'resources',
     rot: 'rotation',
-    tok: 'tokens',
     vr: 'virtualrivals'
   };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html?: string) => {
@@ -212,7 +207,7 @@ const SystemSheet = (() => {
       box.querySelectorAll(':scope > p').forEach((p: HTMLElement) => p.classList.add('sy-boxwords'));
     });
   }
-  // a grid of tiles that each hold one number (Resource: the sets of every tyre): rows of a sheet, the tyre's colour as a dot, the number as the stepper
+  // a grid of tiles that each hold one number: rows of a sheet, the tyre's colour as a dot, the number as the stepper
   function tiles(d: HTMLElement) {
     d.querySelectorAll('[class*="grid"]:not(.fgrid):not(.sy-sheet)').forEach((g: HTMLElement) => {
       const kids = [...g.children];
@@ -316,7 +311,7 @@ const SystemSheet = (() => {
     requestAnimationFrame(mark);
   }
 
-  // ---- an editor that opens from a list on a page (Virtual Rival, Multi-Class, Resource, Championship, Rotation): a window over the page ----
+  // ---- an editor that opens from a list on a page (Virtual Rival, Multi-Class, Championship, Rotation): a window over the page ----
   // (it stays where the page draws it, so its code is unchanged; Back closes it, and so does Escape)
   const backOf = (form: HTMLElement) => form.querySelector('.rsfoot [id$="-back"]');
   function pop(form: HTMLElement) {
@@ -325,7 +320,7 @@ const SystemSheet = (() => {
     const prev = form.previousElementSibling;
     if (!prev || !prev.classList.contains('sy-backdrop')) form.before(el('div', 'sy-backdrop'));
   }
-  // ---- an editor that is the whole page (Balance of Power, Time Tokens): a card on the page with what is set now, and the editor as a window ----
+  // ---- an editor that is the whole page (of a profile: profiles.ts): a card on the page with what is set now, and the editor as a window ----
   // (their settings are saved as you change them, so Done only closes the window; the window stays open when the editor draws itself again)
   let openKind = '';
   function launcher(form: HTMLElement) {

@@ -1,6 +1,6 @@
 // Set x5 (phase 8, tests typed by hand): the types that several of its test files share. A type one test needs is local to that test.
 declare namespace SF {
-  // The stand-in for the app window that tests/startcard.test.ts and tests/pushsavescreen.test.ts both build (a fake document and the fake
+  // The stand-in for the app window that tests/startcard.test.ts builds (a fake document and the fake
   // app interface; the live link between windows is SF.ScreenTestSent, types/tools/x3.d.ts).
 
   /** the fake document of the screen tests: the page scripts run against it */

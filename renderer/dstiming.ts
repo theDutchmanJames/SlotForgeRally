@@ -128,7 +128,7 @@ const DsTimingLib = (function (root: any) {
         return;
       }
       const previous = seen.get(e.lane);
-      // restartCar replaces the lap list while retaining the car object.
+      // (a lap list that was replaced: the sensor starts again)
       if (previous && (previous.car !== c || previous.laps !== c.laps)) seen.delete(e.lane);
       const old = seen.get(e.lane),
         marker = e.kind === 'first-crossing-marker';

@@ -66,11 +66,9 @@ const RaceCheckLib = (function (root: any) {
               ? 'Driver and car ready'
               : o.kind === 'teams'
                 ? `${plural(o.entries, 'team', 'teams')} with a car`
-                : o.kind === 'seats'
-                  ? `${plural(o.entries, 'participant', 'participants')}, a car on every lane`
-                  : o.kind === 'heats'
-                    ? `${plural(o.entries, 'participant', 'participants')} with a car`
-                    : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
+                : o.kind === 'heats'
+                  ? `${plural(o.entries, 'participant', 'participants')} with a car`
+                  : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
           sub: o.names || ''
         });
       if (o.trackName && !issues.some((t: string) => /track|lanes/i.test(t)))

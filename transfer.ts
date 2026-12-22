@@ -10,7 +10,6 @@ const FORMAT = 'slotforge-rally-export',
   FILE_VERSION = 1;
 // the order rows are added in on import (what is used comes before what uses it)
 const ORDER = [
-  'resourcesystems',
   'raceclasses',
   'tracks',
   'slotcars',
@@ -22,11 +21,7 @@ const ORDER = [
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
   'weathersystems',
-  'bopsystems',
-  'tokensystems',
   'rotationsetups',
   'imagesets',
   'audiosets',
@@ -47,7 +42,7 @@ const groupOf = (e: string, g?: unknown) =>
 // Every link from one row to another: { entity: what it points to, get(), set(id) }
 function refsOf(entity: string, row: any) {
   // any: a row of any kind, read and changed by a computed name (dynamic key)
-  const out = [],
+  const out: any[] = [], // any: a link of a row, with its get and set
     field = (key: string, target: string) => {
       if (row[key] !== undefined && row[key] !== '' && row[key] !== null)
         out.push({
@@ -105,20 +100,16 @@ function refsOf(entity: string, row: any) {
     });
   };
   if (entity === 'multiclasssystems') classRefs(row);
-  if (entity === 'racesetups') {
-    field('multiClass', 'multiclasssystems');
-    field('resourceSystem', 'resourcesystems');
-  }
+  if (entity === 'racesetups') field('multiClass', 'multiclasssystems');
   if (entity === 'sessions') {
     classRefs(row.multiclass);
     // Overall identity links are registered below. Register every field once:
     // importing twice would try to remap an already imported id and clear it.
     (row.standings || []).forEach((r: any) => {
-      // any: a row of a session's standings, as stored (its drivers and stints are not in SF.Standing)
+      // any: a row of a session's standings, as stored (its drivers are not in SF.Standing)
       field2(r, 'raceClass', 'raceclasses');
       field2(r, 'bestBy', 'drivers');
       (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
     });
     for (const r of [...(row.classStandings || []), ...(row.heatResults || []).flatMap((h: SF.HeatResult) => h.rows || [])]) {
       field2(r, 'raceClass', 'raceclasses');
@@ -127,23 +118,9 @@ function refsOf(entity: string, row: any) {
       field2(r, 'teamId', 'teams');
       field2(r, 'bestBy', 'drivers');
       (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
     }
   }
   if (entity === 'virtualrivalsystems') field('trackId', 'tracks');
-  // (2.4.0 review) the track links of a fuel rule, a safety car system and a push and save system go along too; a fuel rule whose pace track
-  // did not come along uses a constant amount, as when its track is removed
-  if (entity === 'fuelrules' && row.paceTrack)
-    out.push({
-      entity: 'tracks',
-      get: () => row.paceTrack,
-      set: (v: string) => {
-        row.paceTrack = v;
-        if (!v) row.paceSource = 'constant';
-      }
-    });
-  if (entity === 'safetycarsystems') field('safetyTrack', 'tracks');
-  if (entity === 'pushsavesystems') field('previewTrack', 'tracks');
   if (entity === 'drivers') field('virtualRivalSystem', 'virtualrivalsystems');
   if (entity === 'racesetups') {
     field('track', 'tracks');
@@ -153,10 +130,6 @@ function refsOf(entity: string, row: any) {
     field('damageSystem', 'damagesystems');
     field('fuelRules', 'fuelrules');
     field('tyreWear', 'tyrewearsystems');
-    field('safetyCar', 'safetycarsystems');
-    field('pushSave', 'pushsavesystems');
-    field('bopSystem', 'bopsystems');
-    field('tokenSystem', 'tokensystems');
     field('weather', 'weathersystems');
     field('rotation', 'rotationsetups');
     field('audioSet', 'audiosets');
@@ -313,10 +286,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
       delete out.paddockJournal;
       delete out.paddockDelivery;
       delete out.trackDesign;
-      if (e === 'sessions') {
-        delete out.resourceRunId;
-        delete out.saveKey;
-      }
+      if (e === 'sessions') delete out.saveKey;
       return out;
     });
     const used = new Set<string>();
@@ -465,10 +435,7 @@ function apply(
         delete row.paddock;
         delete row.paddockJournal;
         delete row.paddockDelivery;
-        if (e === 'sessions') {
-          delete row.resourceRunId;
-          delete row.saveKey;
-        }
+        if (e === 'sessions') delete row.saveKey;
         delete row.trackDesign; // (a Circuit design of a track exported by SlotForge Timing: not used here)
         const oldId = row.id;
         row.id = map[e][oldId] && !d[e].some((x: { id: string }) => x.id === map[e][oldId]) ? map[e][oldId] : crypto.randomUUID();

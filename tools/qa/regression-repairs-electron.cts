@@ -15,15 +15,6 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     try {
       await wait(600); win.setMinimumSize(0, 0); win.setContentSize(1200, 1000); win.showInactive();
       await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));
-        openForm('pushsavesystems',null);
-        for(const [k,v] of Object.entries({name:'Small median thresholds',mode:'median',pushAt:0.1,saveAt:2.3})){
-          const el=document.getElementById('f-'+k);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
-        }`);
-      await wait(200);
-      fs.writeFileSync(path.join(out, 'median-thresholds-1200.png'), (await win.webContents.capturePage()).toPNG());
-      await run(`document.getElementById('frm').requestSubmit();`); await wait(300);
-      await run(`const r=(await api.list('pushsavesystems')).find(x=>x.name==='Small median thresholds');
-        if(!r||r.pushAt!==0.1||r.saveAt!==2.3||PushSave.clean(r).saveAt!==2.3)throw Error('Threshold form roundtrip failed');
         window.qaRace=RaceEngine.createRace({type:'race',laps:10,endRule:'all',sectors:{count:3,names:['Start straight','Hairpin','Back straight']},entries:[{lane:0,driverName:'James',carName:'NSR Mosler MT900R'},{lane:1,driverName:'Bjornie',carName:'NSR Corvette C.08R'}]});
         qaRace.start(0); for(const t of [0,10000,20000]){qaRace.cross(0,t);qaRace.cross(1,t+100);}qaRace.stop(25000);
         qaRace.setSector(0,2);qaRace.setSector(1,2);qaRace.adjust(0,{ms:5000});Review.reset();

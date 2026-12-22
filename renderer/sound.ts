@@ -51,7 +51,6 @@ const SoundLib = (function (root: any) {
       ambDuckLevel: 35,
       ambMax: 6,
       ...A.catalogue.cleanSettings({}),
-      serviceCountdown: '10,5',
       summaryMode: 'laps',
       calls
     };
@@ -101,7 +100,6 @@ const SoundLib = (function (root: any) {
         'disqualified',
         'hardwarelost',
         'hardwareback',
-        'serviceready',
         'resultsfinal',
         'finalwinner'
       ]);
@@ -673,8 +671,6 @@ const SoundLib = (function (root: any) {
         URGENT.includes(callId) ||
         [
           'resultsfinal',
-          'serviceready',
-          'serviceearly',
           'disqualified',
           'penaltyconsequence',
           'penaltyupgrade',

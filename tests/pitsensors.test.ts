@@ -25,7 +25,7 @@ const test = async (name: string, fn: () => void | Promise<void>) => { await fn(
     feed(100, 'A'); assert.equal(r.cars[0].laps.length, 1); feed(800);
     assert.equal(r.cars[0].pits.length, 1); assert.equal(r.cars[0].lastPit.duration, 2128); assert.equal(r.events.find((e: SF.RaceEvent)=>e.type==='pitrelease').early,true); assert.equal(link.hits, 2); sensor.off();
   });
-  await test('authenticated release commands validate lane bounds and require director password', async () => {
+  await test('release commands need the director password and are no command of SlotForge Rally (the held stop has no screen)', async () => {
     const { createServer } = require('../server'), http = require('http'), path = require('path'), commands = [];
     const srv = createServer({ root: path.join(__dirname, '../renderer'), appRoot: path.join(__dirname, '..'), schema: {}, getSettings: () => ({ netPassword: 'pit-test' }), list: () => [], customFields: () => [], getLive: () => ({}), onCommand: (c: unknown) => commands.push(c), failDelay: 1 });
     const port = await srv.listen(0, '127.0.0.1');
@@ -33,8 +33,8 @@ const test = async (name: string, fn: () => void | Promise<void>) => { await fn(
     try {
       assert.equal((await post('/api/command', { cmd: { type: 'pitrelease', lane: 0 } })).status, 401);
       const token = (await post('/api/auth', { password: 'pit-test' })).body.token;
-      for (const type of ['pitrelease', 'pitreleaseearly']) { assert.equal((await post('/api/command', { token, cmd: { type, lane: 0 } })).status, 200); for (const lane of [-1, 16, 0.5, '0', null]) assert.equal((await post('/api/command', { token, cmd: { type, lane } })).status, 400); }
-      assert.equal(commands.length, 2);
+      for (const type of ['pitrelease', 'pitreleaseearly']) assert.equal((await post('/api/command', { token, cmd: { type, lane: 0 } })).status, 400);
+      assert.equal(commands.length, 0);
     } finally { await srv.close(); }
   });
   console.log(`PIT SENSOR TESTS PASSED (${groups} groups)`);

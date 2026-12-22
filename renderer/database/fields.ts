@@ -15,14 +15,11 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
   const id = 'f-' + f.id;
   if (BAR_TYPES.includes(f.type) || f.type === 'wxhinder' || f.type === 'wxcond') {
     // visual/transient fields
-    const body =
-      f.type === 'pstimeline'
-        ? `<div id="ps-curve-box">${psCurve((extra && extra.value) || (() => ''))}</div>`
-        : BAR_TYPES.includes(f.type)
-          ? '<div id="rs-strip"></div>'
-          : f.type === 'wxhinder'
-            ? `<div id="wx-hinder-map">${wxHinderMap((extra && extra.value) || (() => ''), extra && extra.wxhFocus)}</div>`
-            : wxCondTable((extra && extra.value) || (() => ''), (extra && extra.words) || { temp: '°C', speed: 'km/h' });
+    const body = BAR_TYPES.includes(f.type)
+      ? '<div id="rs-strip"></div>'
+      : f.type === 'wxhinder'
+        ? `<div id="wx-hinder-map">${wxHinderMap((extra && extra.value) || (() => ''), extra && extra.wxhFocus)}</div>`
+        : wxCondTable((extra && extra.value) || (() => ''), (extra && extra.words) || { temp: '°C', speed: 'km/h' });
     return `<div class="field full fu wxfield" data-key="${f.id}"><span class="fu-q">${esc(ffl(f))}${BAR_TYPES.includes(f.type) && fh(f) ? `<small class="muted">${esc(fh(f))}</small>` : ''}</span>${body}</div>`;
   }
   const lab = `<label for="${id}">${f.icon ? `<span class="field-label-icon" aria-hidden="true">${Icons.svg(f.icon, { size: 16, stroke: 1.8 })}</span>` : ''}${esc(ffl(f))}${f.optional && f.optionalMark !== false ? ' <span class="muted">(optional)</span>' : ''}</label>`;
@@ -61,9 +58,7 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
           `<div class="row class-create"><input id="${id}-new" maxlength="60" placeholder="New class, e.g. GT3 or Prototype" aria-label="New Race Class name"><button type="button" class="btn" data-class-create="${f.id}">Create class</button></div>`
         : f.featured
           ? `<div class="rs-track-pick">${pick}<div class="rs-track-preview" id="${id}-preview"></div></div>`
-          : f.preview === 'fueltrack' || f.preview === 'safetytrack'
-            ? `<div class="fuel-track-pick">${pick}<div class="fuel-track-preview" id="${id}-preview"></div></div>`
-            : pick;
+          : pick;
       break;
     }
     case 'fuelmath':
@@ -106,9 +101,6 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
     case 'tyresets':
       inp = twSets((extra && extra.tws) || {}, extra && extra.twt);
       break; // (1.41.0)
-    case 'pspresets':
-      inp = psPresets((extra && extra.psKey) || '');
-      break; // (1.54.0)
     case 'carstat':
       inp = `<input id="${id}" type="text" value="${esc(v ?? '')}" disabled>`;
       break; // (1.30.0: a figure worked out for the form, such as the Mileage of a slotcar; the screen fills it in)

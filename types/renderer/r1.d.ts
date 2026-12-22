@@ -23,17 +23,6 @@ declare namespace SF {
     resume?: boolean;
   }
 
-  /** the Random Flags of a race as the engine keeps them (engine.ts RN) */
-  interface RandomFlagState {
-    plan: { at: number; len: number }[] | null;
-    unit: string;
-    i: number;
-    /** the flag that is up now because of the plan */
-    up: { yEl: number; liftAt: number | null; n: number; note?: string } | null;
-    lastEnd: number;
-    soon: boolean;
-    warnedFor: number;
-  }
 
   /** what fitting tyres in a stop did (engine.ts twFit) */
   interface TyreFit {
@@ -49,7 +38,7 @@ declare namespace SF {
    * (they are not in the sets whose review this fixed; use VirtualRivalEntry there when they are next typed, and delete this) */
   type RivalEntry = VirtualRivalEntry;
 
-  /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, Virtual Rivals and Resources add) */
+  /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, and Virtual Rivals add) */
   interface RaceScreenEngine extends Race {
     /** Virtual Rivals: the rivals' cars (virtualrival.ts attach) */
     rivals?: Car[];
@@ -57,13 +46,11 @@ declare namespace SF {
     classStandings?(): RaceClassStanding[];
     /** the standings as the screens show them (multiclass.ts, virtualrival.ts) */
     displayStandings(): RaceStanding[];
-    /** Resources: why the race could not start (resources.ts) */
-    resourceError?: string;
     // (what these engine.ts methods give, as the race page reads it)
     factorsOf(i: number): { use: number; rate: number; tank: number };
     tankOf(i: number): number;
     pluginTimeOf(c: Car): number;
-    pitHoldOf(i: number, t: number): { canRelease: boolean; text: string; [field: string]: unknown } | null; // (pithold.ts view, and randomHold: PitHold is not visible in the types project, where this file is checked too)
+    pitHoldOf(i: number, t: number): { canRelease: boolean; text: string; [field: string]: unknown } | null; // (pithold.ts view: PitHold is not visible in the types project, where this file is checked too)
   }
   /** a place in the standings of a class while the race runs (multiclass.ts classStandings: a live row, with the car); a result saves these as
    * SF.ClassStanding rows (types/shared/results.d.ts) */
@@ -78,9 +65,6 @@ declare namespace SF {
     count: number;
     sizes: number[];
     need: number[];
-    mode: string;
-    /** per participant: its rank (lower is better), or nothing when unknown */
-    ranks?: number[] | null;
     rnd: () => number;
   }
   /** a driver of a heat in the heat list (heats.ts listOf) */
@@ -157,28 +141,7 @@ declare namespace SF {
     dropped: unknown[];
     [field: string]: unknown;
   }
-  /** (merged into SF.RaceEvent, types/shared/race.d.ts) */
-  interface RaceEvent {
-    /** a 'systemtoggle' event (engine.ts R.setSystem): the system, switched on or off */
-    system?: string;
-    enabled?: boolean;
-  }
 
-  /** an Endurance stint as the result saves it (race.ts raceSavedRows stintsOf) */
-  interface SavedStint {
-    driverId: string;
-    driverName: string;
-    laps: number;
-    ms: number;
-    /** the race clock (ms) at its start and end */
-    from: number;
-    to: number;
-    by: string;
-    meters?: number;
-    /** a heat race: the heat, and the final it was */
-    heat?: number;
-    final?: string;
-  }
 
   /** who of each team drives in a heat (heats.ts driversForHeat): the rosters and what was driven before */
   interface HeatDriverPick {
@@ -230,21 +193,18 @@ declare namespace SF {
     sentence?: string[];
     min?: number | string;
     label?: string;
-    /** (2.7.1) a list in boxes: 'round' for the minutes of the rounds of a Qualy Shootout */
-    boxWord?: string;
   }
-  /** the three answers of a race setup's picker (setupwords.ts parts) */
+  /** the two answers of a race setup's picker (setupwords.ts parts) */
   interface SetupParts {
     kind: string;
     format: string;
-    swaps: boolean;
   }
   /** what formui.ts field is told besides the setting: its words, and for the picker and a sentence what they need */
   interface FormUIContext {
     label?: string;
     hint?: string;
     icon?: (name: string) => string;
-    picker?: { kinds: string[][]; icons?: Record<string, string>; swaps: string[] };
+    picker?: { kinds: string[][]; icons?: Record<string, string> };
     parts?: SetupParts;
     partner?: { f: FormUISetting; v?: number };
     unitWord?: string;

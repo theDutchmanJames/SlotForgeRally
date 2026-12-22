@@ -102,7 +102,7 @@ const WidgetViewLib = (function (root: any) {
     list: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'list' }),
     stock: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'stock' }),
     strategy: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'strategy' }),
-    pitcontrol: (n: SF.WidgetViewNode) => get('PitWidgets').fit(n),
+    events: (n: SF.WidgetViewNode) => get('EventWidgets').fit(n),
     gauge: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'gauge' }),
     aio: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'aio' }),
     composition: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'composition' }),
@@ -205,8 +205,7 @@ const WidgetViewLib = (function (root: any) {
   // composition. These attributes retain its identity through HTML generation.
   function attributes(w: SF.WidgetViewNode['w']) {
     const opt = {};
-    for (const key of ['style', 'look', 'gaugeScale', 'pictureScale'])
-      if (w.opt?.[key] !== undefined) (opt as Record<string, unknown>)[key] = w.opt[key];
+    for (const key of ['style', 'look', 'pictureScale']) if (w.opt?.[key] !== undefined) (opt as Record<string, unknown>)[key] = w.opt[key];
     return `data-wv-type="${esc(w.type)}" data-wv-fit="${esc(JSON.stringify({ opt, composition: !!w.opt?.composition, typography: w.typography }))}"`;
   }
   // (audit 2026-11, speed) many cells at once: every size is cleared, then all are measured, then each is fitted, so the page is laid out once

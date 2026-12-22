@@ -3,7 +3,6 @@
 const AnnouncerLib = (function (root: typeof globalThis) {
   const AC = typeof module !== 'undefined' ? require!('./audiocalls.js') : root.AudioCalls;
   const WxT = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx; // the names of the tyres
-  const EnT = typeof module !== 'undefined' ? require!('./endurance.js') : root.Endurance; // the Endurance Race (words for the swaps)
   // The calls of the first audio version. vars: the placeholders a line of that call can use. lines: the default sentences.
   const CALLS = [
     {
@@ -50,7 +49,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'timetogo',
       group: 'Race progress',
-      label: 'Minutes to go in a timed race or a qualifying (you choose how many)',
+      label: 'Minutes to go in a timed race (you choose how many)',
       vars: ['driver', 'left'],
       lines: ['{left} to go, {driver} leads', '{left} left']
     },
@@ -217,60 +216,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       label: 'A car has refuelled (said when the pit stop is over)',
       vars: ['driver', 'refuelled', 'fuel', 'pit'],
       lines: ['{driver} has refuelled, {refuelled} litres', '{driver} takes on {refuelled} litres']
-    },
-    {
-      id: 'bopon',
-      group: 'Balance of Power',
-      label: 'Balance of Power is applied to a car (hindered or helped)',
-      vars: ['driver', 'bop', 'effect'],
-      lines: ['Balance of Power for {driver}', '{driver} has Balance of Power']
-    },
-    {
-      id: 'bopoff',
-      group: 'Balance of Power',
-      label: 'Balance of Power is taken off a car',
-      vars: ['driver'],
-      lines: ['Balance of Power for {driver} removed!', '{driver}, Balance of Power removed']
-    },
-    {
-      id: 'swapsoon',
-      group: 'Endurance',
-      defaultOn: false,
-      label: 'A driver swap is coming up (said at the warning of the race setup)',
-      vars: ['driver', 'nextdriver', 'swapin'],
-      lines: ['{team}, a driver swap is coming up', '{team}, get ready to swap with {nextdriver}']
-    },
-    {
-      id: 'swapdue',
-      group: 'Endurance',
-      label: 'A team has to swap drivers (the swap is due)',
-      vars: ['driver', 'nextdriver'],
-      lines: ['{team} needs to swap positions! Box Box!', 'Box box, {team}! Time to change drivers', '{team}, swap drivers now']
-    },
-    {
-      id: 'swapdone',
-      group: 'Endurance',
-      label: 'A swap is made: the driver who came in ({driver}) and the driver who took over ({nextdriver})',
-      vars: ['driver', 'nextdriver'],
-      lines: [
-        '{driver} has come in, {nextdriver} takes over for {team}',
-        '{nextdriver} steps in for {driver}',
-        'New driver for {team}: {nextdriver} replaces {driver}'
-      ]
-    },
-    {
-      id: 'swaplate',
-      group: 'Endurance',
-      label: 'A team has not swapped within the grace time',
-      vars: ['driver', 'nextdriver'],
-      lines: ['{team} has not swapped yet! Come in now', '{team}, you must swap drivers']
-    },
-    {
-      id: 'swappenalty',
-      group: 'Endurance',
-      label: 'A team gets penalty points for not swapping (said instead of the call above)',
-      vars: ['driver', 'nextdriver', 'points'],
-      lines: ['Penalty for {team}, the swap was not made', '{team} is penalised for not swapping']
     },
     {
       id: 'damagehit',
@@ -527,13 +472,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     },
     { id: 'yellowflag', group: 'Flags', label: 'Yellow flag', vars: [], lines: ['Yellow flag, take care', 'Yellow flag'] },
     {
-      id: 'yellowsoon',
-      group: 'Flags',
-      label: 'A random yellow flag is about to come (the warning set in the Safety car system, Random flags)',
-      vars: [],
-      lines: ['Yellow flag soon', 'Careful, a yellow flag is coming']
-    },
-    {
       id: 'yellowtarget',
       group: 'Flags',
       label: 'The yellow flag target lap time (said after the yellow flag call, when the race has a target)',
@@ -607,36 +545,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       label: 'The winner',
       vars: ['driver', 'name', 'nickname', 'callsign', 'laps'],
       lines: ['{driver} leads the provisional results', 'Provisional first place for {driver}']
-    },
-    {
-      id: 'tokenwarning',
-      group: 'Time tokens',
-      label: "A lane's paid time is almost up (a Time Token Session)",
-      vars: ['driver', 'lane', 'seconds'],
-      lines: ['Lane {lane}, your time is almost up', '{driver}, your time is almost up']
-    },
-    {
-      id: 'tokenout',
-      group: 'Time tokens',
-      label: "A lane's paid time is up (a Time Token Session)",
-      vars: ['driver', 'lane'],
-      lines: ['Time is up on lane {lane}', '{driver}, your time is up. Please stop driving']
-    },
-    {
-      id: 'tokenadded',
-      group: 'Time tokens',
-      defaultOn: false,
-      label: 'Time is added to a lane (a Time Token Session)',
-      vars: ['driver', 'lane', 'added', 'seconds'],
-      lines: ['{added} added to lane {lane}', 'Lane {lane} has {added} more']
-    },
-    {
-      id: 'tokenfree',
-      group: 'Time tokens',
-      defaultOn: false,
-      label: 'A lane is freed (a Time Token Session)',
-      vars: ['driver', 'lane'],
-      lines: ['Lane {lane} is free', 'Lane {lane} is free for the next driver']
     }
   ];
   // Ambient Race Sounds (1.48.0): sounds the user brings, played on a channel of their own at the same time as the spoken calls (sound.js). They are not calls: they say nothing, have no sentences,
@@ -646,7 +554,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
   // cool: the sound is the kind that comes often, so it can have "not again within".
   // loop: the sound plays again and again from its start moment (on) until its stop moment (stop), with a fade in and a fade out (opts: fade). A moment can be a call (see CALLS), lapdone, or the state the weather
   // is said to be in: weatherconditions:dry, :cloudy, :wet or :clearing.
-  // tokens: the sound is for a Time Token Session, which has no positions or gaps (so the Only if box has no "top" and no "gap").
   const AMBIENT_GROUP = 'Ambient Race Sounds';
   const AMBIENT = [
     {
@@ -681,13 +588,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       section: 'Pit lane',
       label: 'New tyres have been fitted, during a stop (the last wheel nut)',
       on: ['tyrenew', 'tyrechange'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambservice',
-      section: 'Pit lane',
-      label: 'Service Stop ready to leave (departure tone)',
-      on: ['serviceready'],
       vars: ['driver']
     },
     {
@@ -802,36 +702,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       vars: ['driver']
     },
     {
-      id: 'ambswapdue',
-      section: 'Driver swaps and time tokens',
-      label: 'A driver swap is due (a bell)',
-      on: ['swapdue'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambswapdone',
-      section: 'Driver swaps and time tokens',
-      label: 'A driver swap is done (a short horn)',
-      on: ['swapdone'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambtokenwarn',
-      section: 'Driver swaps and time tokens',
-      label: 'The time of a lane is almost up (a buzzer)',
-      on: ['tokenwarning'],
-      vars: ['driver', 'lane'],
-      tokens: true
-    },
-    {
-      id: 'ambtokenout',
-      section: 'Driver swaps and time tokens',
-      label: 'The time of a lane is up (a long buzzer)',
-      on: ['tokenout'],
-      vars: ['driver', 'lane'],
-      tokens: true
-    },
-    {
       id: 'ambparaddock',
       section: 'Background sounds',
       label:
@@ -889,7 +759,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     percent: 'The race distance reached, in percent (in the tyre wear calls: the life the tyres have left, in percent)',
     left: 'What is left of the race: laps or minutes (in the tyre wear call: what is left of the tyres, as laps (14 laps) or as distance (205 metres) in a Distance Race)',
     lane: 'The number of the lane',
-    seconds: 'The seconds of paid time that are left (in the time-added call: the seconds that were added; in the no-lap call: how long)',
+    seconds: 'How long a car has not completed a lap, in seconds',
     fuel: 'Litres of fuel left (empty when the race has no fuel)',
     points: "The driver's penalty points (in the penalty call: the points just given)",
     penalty: 'The name of the special penalty',
@@ -899,9 +769,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     heats: 'The number of heats of the race (empty in a final)',
     final: 'The letter of the final, A or B (empty when it is not a final)',
     lineup: 'The drivers of the next heat or final with their lanes (Alex in lane 1, Sam in lane 2 and Kim in lane 3)',
-    nextdriver:
-      'The driver who steps in at the next swap, as the set says (name, nickname or callsign; in the swap call: the driver who took over, and the driver is then the one who came in)',
-    swapin: 'How long before the swap the warning is said, as spoken (1 minute, 2 laps)',
     car: "The driver's slot car",
     best: "The driver's best lap of this race, as spoken",
     track: 'The name of the track',
@@ -913,8 +780,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     pit: 'How long the pit stop took, as spoken (7.4 seconds)',
     refuelled: 'Litres of fuel put in during the pit stop',
     added: 'The time that was added, as spoken (5 minutes, 30 seconds)',
-    bop: 'The Balance of Power percentage the car got, as a number (20)',
-    effect: 'What Balance of Power does to the car: hindered or helped',
     tyre: 'The tyres of the car, as a word (Wet, Soft, Intermediate...)',
     sets: 'How many sets of that tyre the car has left (empty when the race has no limit on the sets)',
     weather: 'The weather now: dry, cloudy, wet or clearing',
@@ -929,8 +794,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     winddir: 'Where the wind comes from, as spoken (south west)'
   };
   const SAMPLE = {
-    nextdriver: 'Sam',
-    swapin: '1 minute',
     target: '15 seconds',
     team: 'Red Racers',
     driver: 'Alex',
@@ -965,8 +828,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     pit: '7.4 seconds',
     refuelled: '8',
     added: '5 minutes',
-    bop: '20',
-    effect: 'hindered',
     tyre: 'Wet',
     sets: '1',
     weather: 'wet',
@@ -1016,11 +877,10 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     return t === 1 ? '1 second' : Number.isInteger(t) ? `${t} seconds` : `${t.toFixed(1)} seconds`;
   }
   // which conditions the sentences of a call can have: the driver the call is about, his position, the lap time (calls that say a time), the gap to the car in front
-  const conditionsOf = (call: { vars?: string[]; group?: string; tokens?: boolean } | null | undefined) => {
+  const conditionsOf = (call: { vars?: string[] } | null | undefined) => {
     const v = (call && call.vars) || [],
-      driver = v.includes('driver'),
-      tokens = !!call && (call.group === 'Time tokens' || call.tokens === true); // (a Time Token Session has no positions or gaps)
-    return { driver, top: driver && !tokens, time: v.includes('time'), gap: driver && !tokens };
+      driver = v.includes('driver');
+    return { driver, top: driver, time: v.includes('time'), gap: driver };
   };
   const lapsText = (n: number) => `${n} lap${n === 1 ? '' : 's'}`;
   // what is left of the tyres as it is spoken: "14 laps", or in a Distance Race "205 metres" ("205 feet" when the app counts in feet); nothing when it is not known
@@ -1188,16 +1048,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       };
     };
 
-    // a driver of the roster of a team (Endurance Race), spoken as the set says
-    const rosterWho = (c: SF.Car, id: string) => {
-      const r = (c.roster || []).find(x => x.id === id);
-      if (!r) return { name: '', nickname: '', callsign: '', spoken: '' };
-      const name = r.name || '',
-        nick = r.nickname || name,
-        call = r.callsign || name;
-      return { name, nickname: nick, callsign: call, spoken: by === 'nickname' ? nick : by === 'callsign' ? call : name };
-    };
-
     // eng: the race engine; ctx: { phase: 'ready' | 'countdown' | 'running' | 'paused' | 'review' | 'finished'..., lights }
     function observe(
       eng: any, // any: the race (SF.Race), read through what the race type lacks or gives as unknown (systemOn, displayStandings, rivals, tankOf)
@@ -1283,12 +1133,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
           ev('greenflag', {}); /* (not at the finish, and not with the lights out of a restart: those say it already) */
         S.flag = flag;
       }
-      // a random yellow flag is about to come (1.59.0, the warning of the Safety car system): said once when the warning starts, only while the race runs
-      {
-        const soon = !!eng.rndSoon;
-        if (soon && !S.soon && phase === 'running') ev('yellowsoon', {});
-        S.soon = soon;
-      }
       // things the engine logged: pits, fuel, penalties (only while racing; later review changes are not announced)
       if (S.ev < 0) S.ev = eng.events.length;
       const live = phase === 'running' || phase === 'paused';
@@ -1317,9 +1161,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
         else if (e.type === 'forgiven') ev('penaltyforgiven', { ...who(c), penalty: pen });
         else if (e.type === 'timeadded') ev('penaltytime', { ...who(c), added: speakSpan(e.ms) });
         else if (e.type === 'outoffuel') ev('outoffuel', who(c));
-        else if (e.type === 'bopon' || (e.type === 'bopchange' && e.was * e.pct < 0))
-          ev('bopon', { ...who(c), bop: Math.abs(e.pct), effect: e.pct < 0 ? 'hindered' : 'helped' }); // (a car that goes from hindered to helped, or the other way, is told again; a change of the percentage alone is not said)
-        else if (e.type === 'bopoff') ev('bopoff', who(c));
         else if (e.type === 'tyres' && !eng.events.some((x: SF.RaceEvent) => x.type === 'tyrefresh' && x.car === e.car && x.t === e.t))
           ev('tyrechange', { ...who(c), tyre: WxT.tyreName(e.tyre), weather: e.state });
         else if (e.type === 'tyrelevel')
@@ -1342,7 +1183,6 @@ const AnnouncerLib = (function (root: typeof globalThis) {
           e.delta > 0 &&
           !AC.on(o, 'penaltyconsequence') &&
           e.why !== 'tyres' &&
-          e.why !== 'swaplate' &&
           e.why !== 'damage' &&
           e.why !== 'damagelate' &&
           e.why !== 'failure' &&
@@ -1356,30 +1196,10 @@ const AnnouncerLib = (function (root: typeof globalThis) {
             penaltytime: AC.span(e.ms || 0),
             penaltylaps: e.laps || 0,
             reason: e.why || 'Race Director'
-          }); // (penalty points for the tyres, for a swap that is not made and for the damage rules are said by their own calls)
+          }); // (penalty points for the tyres and for the damage rules are said by their own calls)
         else if (e.type === 'assigned' && !(e.automatic && AC.on(o, 'penaltyconsequence')))
           ev('specialpenalty', { ...who(c), penalty: pen });
         else if (e.type === 'disqualified') ev('disqualified', who(c));
-        else if (e.type === 'swapsoon')
-          ev('swapsoon', {
-            ...who(c),
-            nextdriver: rosterWho(c, e.next).spoken,
-            swapin: eng.endurance ? EnT.spokenSpan(eng.endurance, eng.endurance.warn) : ''
-          });
-        else if (e.type === 'swapdue') ev('swapdue', { ...who(c), nextdriver: rosterWho(c, e.next).spoken });
-        else if (e.type === 'swapdone') {
-          const from = rosterWho(c, e.from),
-            to = rosterWho(c, e.to);
-          ev('swapdone', {
-            ...who(c),
-            driver: from.spoken,
-            name: from.name,
-            nickname: from.nickname,
-            callsign: from.callsign,
-            nextdriver: to.spoken
-          });
-        } else if (e.type === 'swaplate')
-          ev(e.points > 0 ? 'swappenalty' : 'swaplate', { ...who(c), nextdriver: rosterWho(c, e.next).spoken, points: e.points });
         else if (e.type === 'damage' && e.delta > 0) ev('damagehit', { ...who(c), damage: e.points, level: e.name || '' });
         else if (e.type === 'damagelevel') {
           const v = {
@@ -1409,11 +1229,11 @@ const AnnouncerLib = (function (root: typeof globalThis) {
         else if (e.type === 'failurerepaired') ev('failurerepaired', { ...who(c), failure: e.name || '', repair: speakGap(e.ms) });
         else if (e.type === 'failureout') ev(e.how === 'dq' ? 'failuredq' : 'failureout', { ...who(c), failure: e.name || '' });
       }
-      if (live && eng.fuel && eng.fuel.on && eng.fuel.tank > 0 && (!eng.systemOn || eng.systemOn('fuel')))
+      if (live && eng.fuel && eng.fuel.on && eng.fuel.tank > 0)
         cars.forEach((c: SF.Car, i: number) => {
           // low on fuel: once, until the tank is filled up again
           if (c.done || c.outOfFuel) return;
-          const tank = eng.tankOf ? eng.tankOf(i) : eng.fuel.tank; // (the tank of this car: it can be smaller or bigger with Balance of Power)
+          const tank = eng.tankOf ? eng.tankOf(i) : eng.fuel.tank; // (the tank of this car: a plugin can make it smaller or bigger)
           if (S.half[i] === undefined)
             S.half[i] = c.fuel <= tank * 0.5; // (a car that starts with half a tank or less is not told so)
           else if (c.fuel > tank * 0.5) S.half[i] = false;
@@ -1615,7 +1435,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
             ev('lapstogo', { ...who(lead.car), left: lapsText(hit[0]), laps: togoLim });
           }
         }
-        if (lead && minutesToGo.length && ctx.now !== undefined && (eng.type === 'timed' || eng.type === 'qualifying') && total > 0) {
+        if (lead && minutesToGo.length && ctx.now !== undefined && eng.type === 'timed' && total > 0) {
           const spent = eng.elapsed(ctx.now),
             hit = minutesToGo.filter(
               m => m * 60000 < total && !S.minDone.includes(m) && spent > 0 && total - spent > 0 && total - spent <= m * 60000

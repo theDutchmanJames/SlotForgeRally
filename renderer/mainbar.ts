@@ -395,16 +395,11 @@ const MainBar = (() => {
       fuel: 'fuelrules',
       penalties: 'penaltysystems',
       damage: 'damagesystems',
-      safetycar: 'safetycarsystems',
       tyrewear: 'tyrewearsystems',
       weather: 'weathersystems',
-      pushsave: 'pushsavesystems',
       rotation: 'rotationsetups',
-      bop: 'bopsystems',
-      tokens: 'tokensystems',
       virtualrivals: 'virtualrivalsystems',
-      multiclass: 'multiclasssystems',
-      resources: 'resourcesystems'
+      multiclass: 'multiclasssystems'
     };
     const FORM = new Set([
       'drivers',
@@ -415,10 +410,8 @@ const MainBar = (() => {
       'fuelrules',
       'penaltysystems',
       'damagesystems',
-      'safetycarsystems',
       'tyrewearsystems',
-      'weathersystems',
-      'pushsavesystems'
+      'weathersystems'
     ]);
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
     let gen = 0;
@@ -667,7 +660,7 @@ const MainBar = (() => {
       }
       if (x.kind === 'race') {
         if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });
-        return to({ focusSession: x.id, resultsSub: x.tokens ? 'tokens' : 'racing', tab: 'database', sub: 'results' });
+        return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });
       }
       if (a.id === 'book') return to({ tab: 'database', sub: 'results', resultsSub: 'racing' });
       if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id, champId: null, champTag: null });

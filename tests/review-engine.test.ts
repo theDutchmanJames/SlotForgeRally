@@ -1,13 +1,12 @@
 'use strict';
 // 2.4.0 review: the race engine and the saved results. A retired car stays behind in a correction, a lap given counts towards the finish, the "leader
-// finishes" rule waits for a car that can still pass, a retired or disqualified car does not cancel the random yellow flags, and a car reinstated after
+// finishes" rule waits for a car that can still pass, and a car reinstated after
 // damage or a failure disqualified it is no longer "out".
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const E = require('../renderer/engine.js');
 const RB = require('../renderer/recordbook.js');
 const Dm = require('../renderer/damage.js');
-const Sc = require('../renderer/safetycar.js');
 const ent = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
 
 test('a correction keeps a retired car behind every car still running, whatever its laps', () => {
@@ -61,44 +60,6 @@ test('"the leader finishes" waits while a car still racing can pass a leader pen
   plain.cross(1, 1100);
   plain.cross(0, 2000);
   assert.equal(plain.status, 'finished', 'without penalties the race ends when the leader finishes, as before');
-});
-
-test('a disqualified car does not cancel the planned random yellow flags', () => {
-  const sc = Sc.clean({
-    targetOn: 'off',
-    rndOn: 'on',
-    rndChance: 100,
-    rndMode: 'range',
-    rndMin: 3,
-    rndMax: 3,
-    rndLen: 5,
-    rndFrom: 10,
-    rndTo: 90,
-    rndGap: 0
-  });
-  const P = E.penaltyConfig({ dqOn: 'on', dqPoints: 1 });
-  let seed = 1;
-  const r = E.createRace({
-    type: 'timed',
-    duration: 10,
-    entries: ent(2),
-    safetycar: sc,
-    penalty: P,
-    rnd: () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  });
-  r.start(0);
-  r.addPoints(0, 1, 1000);
-  assert.equal(r.cars[0].dq, true);
-  let flags = 0;
-  for (let t = 2000; t < 600000; t += 1000) {
-    r.tick(t);
-    if (r.flag === 'yellow') {
-      flags++;
-      r.setFlag('yellow', t);
-    }
-    if (t % 10000 === 0) r.cross(1, t);
-  }
-  assert.equal(flags, 3);
 });
 
 test('a car reinstated after damage disqualified it is no longer out', () => {

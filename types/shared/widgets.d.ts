@@ -420,12 +420,8 @@ declare namespace SF {
     showpits?: boolean;
     /** checkbox */
     showRef?: boolean;
-    /** checkbox, 2 kinds */
-    showresources?: boolean;
     /** checkbox */
     showRing?: boolean;
-    /** checkbox */
-    showsystems?: boolean;
     /** checkbox */
     showTeam?: boolean;
     /** checkbox */
@@ -450,8 +446,6 @@ declare namespace SF {
     source?: string;
     /** color, 2 kinds */
     standColor?: string;
-    /** checkbox */
-    stint?: boolean;
     /** select, 10 kinds */
     style?: string;
     /** select, 6 kinds */

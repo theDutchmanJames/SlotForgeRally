@@ -39,7 +39,6 @@ const HelpViewLib = (function (root: any) {
         'heatplan',
         'rotation',
         'teams',
-        'endurance',
         'heatresults',
         'heatfinals',
         'totaltime'
@@ -54,21 +53,14 @@ const HelpViewLib = (function (root: any) {
         'tyretemperature',
         'customtyres',
         'weather',
-        'pushsave',
-        'safetycar',
         'damage',
         'carfailures',
         'penaltytiers',
-        'bop',
-        'servicestop',
-        'resources',
-        'resourcerecovery',
         'multiclass',
         'classlabels',
         'classpoints',
         'virtualrivals',
         'rivalracing',
-        'tokens',
         'championships',
         'championshippoints',
         'systemforms',
@@ -115,17 +107,12 @@ const HelpViewLib = (function (root: any) {
     ['setup/fuel', 'fuel', 'Open Fuel Systems'],
     ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],
     ['setup/damage', 'damage', 'Open Damage Systems'],
-    ['setup/safetycar', 'safetycar', 'Open Safety Car Systems'],
     ['setup/tyrewear', 'tyrewear', 'Open Tyre Wear Systems'],
     ['setup/weather', 'weather', 'Open Weather Systems'],
-    ['setup/pushsave', 'pushsave', 'Open Push & Save Systems'],
     ['setup/rotation', 'rotation', 'Open Rotation Setups'],
     ['setup/championships', 'championships', 'Open Championships'],
-    ['setup/bop', 'bop', 'Open Balance of Power'],
-    ['setup/tokens', 'tokens', 'Open Time Tokens'],
     ['setup/virtualrivals', 'virtualrivals', 'Open Virtual Rival Systems'],
     ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
-    ['setup/resources', 'resources', 'Open Resource Systems'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
     ['custom/rows', 'custom', 'Open the Leaderboard Editor'],
     ['custom/charts', 'charteditor', 'Open the Chart Editor'],
@@ -190,19 +177,19 @@ const HelpViewLib = (function (root: any) {
   ROUTE_LABEL.pluginrules = 'Open Race Setups';
   // the groups on the Help home: an icon, a colour and what is in it
   const GROUP_LOOK: Record<string, string[]> = {
-    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, endurance, teams'],
-    systems: ['fuel', 'green', 'Fuel, tyres, weather, damage, penalties, safety car, classes, championships'],
+    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, teams'],
+    systems: ['fuel', 'green', 'Fuel, tyres, weather, damage, penalties, classes, championships'],
     widgets: ['screen', 'yellow', 'Layouts, leaderboard rows, charts, widgets and their looks'],
     audio: ['say', 'purple', 'Calls, the commentary booth, sounds, themes and pictures'],
-    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards, timing plugins'],
+    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards'],
     results: ['star', 'orange', 'The record book, starting a race, the race screen, the Race Director'],
     settings: ['database', 'teal', 'Drivers, cars, tracks, backups, import and export'],
     network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
   };
   const RELATED = {
-    fuel: ['servicestop', 'pushsave', 'calculations'],
+    fuel: ['calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
-    tyrewear: ['customtyres', 'tyretemperature', 'servicestop'],
+    tyrewear: ['customtyres', 'tyretemperature'],
     hardware: ['arduino', 'slotforgemega'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
@@ -309,7 +296,7 @@ const HelpViewLib = (function (root: any) {
           )
           .join(
             ''
-          )}</div><div class="help-fuel-result" aria-live="polite">${fuelResult()}</div><p class="help-note">Learning example only. Race settings are not changed. Push &amp; Save and other active modifiers can change actual consumption.</p></div>${state.drawer && state.page === 'fuel' ? '' : `<div class="help-actions">${route('fuel', 'Open Fuel Systems')}</div>`}${more(t, 'How the settings work together')}`;
+          )}</div><div class="help-fuel-result" aria-live="polite">${fuelResult()}</div><p class="help-note">Learning example only. Race settings are not changed. Active modifiers can change actual consumption.</p></div>${state.drawer && state.page === 'fuel' ? '' : `<div class="help-actions">${route('fuel', 'Open Fuel Systems')}</div>`}${more(t, 'How the settings work together')}`;
       if (id === 'laphighlights')
         content = `<div class="help-plain"><b>In plain words</b><p>A short inward glow shows that a lap registered. Green celebrates a personal best; purple celebrates a track record. You can change these colours.</p></div><h4>See the difference</h4><div class="help-example"><div class="help-lap-demo"><small>LAP TIME · LANE 1</small><strong>8.402</strong></div><div class="help-actions">${[
           ['lap', 'Lap recorded'],

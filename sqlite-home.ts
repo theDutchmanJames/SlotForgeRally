@@ -13,7 +13,7 @@ function lap(s: WorkingStore, id: string, row: { ordinal: number; json: string }
   if (!row) return;
   const l = JSON.parse(row.json),
     time = Number(l.time);
-  if (l.token || l.invalid || l.tooSlow || l.late || !Number.isFinite(time) || time <= 0) return;
+  if (l.invalid || l.tooSlow || l.late || !Number.isFinite(time) || time <= 0) return;
   const n = Math.round(Number(l.lane)),
     lane = n >= 1 ? Math.min(n, Number.MAX_SAFE_INTEGER) : 0;
   s.statement('INSERT INTO home_laps VALUES(?,?,?,?,?,?,?,?,?,?)').run(

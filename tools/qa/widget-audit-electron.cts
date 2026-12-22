@@ -36,9 +36,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       fs.writeFileSync(path.join(out,'stripes-repaired.json'),JSON.stringify(result,null,2));
       fs.writeFileSync(path.join(out,'stripes-repaired.png'),(await win.webContents.capturePage()).toPNG());
       const rows = await win.webContents.executeJavaScript(`(async()=>{
-        document.body.innerHTML='<main style="padding:20px"><h2>Existing Balance of Power header</h2><div id="bop-probe"></div><h2>Leaderboard row stripes</h2><div id="rows-probe" style="width:1000px;container-type:inline-size"></div><h2>Classic leaderboard stripes</h2><div id="classic-probe" style="width:1000px;container-type:inline-size"></div></main>';
-        await renderBopSettings(document.getElementById('bop-probe'));
-        document.querySelector('#bop-probe .rsbody').remove();document.querySelector('#bop-probe .rsfoot').remove();
+        document.body.innerHTML='<main style="padding:20px"><h2>Leaderboard row stripes</h2><div id="rows-probe" style="width:1000px;container-type:inline-size"></div><h2>Classic leaderboard stripes</h2><div id="classic-probe" style="width:1000px;container-type:inline-size"></div></main>';
         const layout={laneColorStyle:'side',laneColors:[{bg:'#2fafd7',text:'#fff'},{bg:'#e5484d',text:'#fff'}]};
         document.getElementById('rows-probe').innerHTML=Rows.sampleHtml({...Rows.defaultDesign(),states:false},2,[],{laneColorStyle:'side',layout});
         document.getElementById('classic-probe').innerHTML=Widgets.sampleOf(Widgets.def('leaderboard'),0,{...Widgets.newWidget('leaderboard',null),laneColorStyle:'side',previewLayout:layout});
@@ -47,16 +45,18 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       if(!rows.length||rows.some((r: { afterLeft: string })=>parseFloat(r.afterLeft)<=0))throw Error('Leaderboard stripe missing');
       await wait(200);fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.json'),JSON.stringify(rows,null,2));
       fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.png'),(await win.webContents.capturePage()).toPNG());
-      await win.webContents.executeJavaScript(`(async()=>{
-        const cfg=PushSave.clean(PushSave.defaults());
-        document.body.innerHTML='<main style="padding:24px"><h2>Production Push &amp; Save gauge — median benchmark</h2><p>Three current-model pace states. The needle should agree with the label.</p><div style="display:flex;gap:22px">'+[-3,0,2].map(p=>{
-          const e=PushSave.lapEffect(cfg,{lapMs:10000*(1+p/100),ref:10000,lapNo:5});
-          const info={kind:e.kind,p:e.p,why:e.why,tyres:e.tyres,fuel:e.fuel,ref:10000,src:'median'};
-          return '<div class="lw" style="position:relative;width:350px;height:280px;font-size:26px;border-radius:14px;background:var(--panel)"><span class="lw-val">'+PaceW.rowHtml(info,cfg,{look:'gauge'}).html+'</span></div>';
-        }).join('')+'</div></main>';
+      // The palette of the Layout Editor offers every widget that is there, and none of the removed race systems (SlotForge Rally, WP1).
+      const palette = await win.webContents.executeJavaScript(`(async()=>{
+        const removed=['bop','pace','pitstop','dpitstop','distance','servicestop','penaltyserve','needsattention','aiopit','aiostrategy','safetycartarget','stinttime','tokenclock','enduroclock','stints','currentdriver','nextdriver','swaptimer','swapsignal'];
+        document.body.innerHTML='<main id="palette-probe"></main>';
+        const groups=new Map();for(const d of Widgets.REGISTRY.filter(x=>!x.hidden)){if(!groups.has(d.group))groups.set(d.group,[]);groups.get(d.group).push(d.type);}
+        const left=removed.filter(t=>Widgets.def(t)),blank=Widgets.REGISTRY.filter(d=>{const w=Widgets.newWidget(d.type,d.perLane?0:null,0,0);return typeof Widgets.sampleOf(d,0,w)!=='string';}).map(d=>d.type);
+        return {groups:Object.fromEntries(groups),left,blank};
       })()`);
-      await wait(200);fs.writeFileSync(path.join(out,'median-gauge-repaired.png'),(await win.webContents.capturePage()).toPNG());
-      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('REPAIRED STRIPES AND GAUGE CAPTURED');app.quit();
+      if(palette.left.length)throw Error('Removed widgets are still in the palette: '+palette.left.join());
+      if(palette.blank.length)throw Error('Widgets without a sample: '+palette.blank.join());
+      fs.writeFileSync(path.join(out,'palette.json'),JSON.stringify(palette.groups,null,2));
+      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('STRIPES CAPTURED, NO REMOVED WIDGET IN THE PALETTE');app.quit();
     } catch(e) { console.error(e); app.exit(1); }
   });
 });

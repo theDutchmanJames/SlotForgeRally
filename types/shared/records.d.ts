@@ -140,28 +140,16 @@ declare namespace SF {
   interface RaceSetup extends RecordBase {
     /** Name */
     name?: string;
-    /** Minutes of each round */
-    shootRounds?: string;
-    /** Lanes */
-    shootLanes?: "keep" | "rotate";
-    /** Break between rounds (seconds) */
-    shootBreak?: Num;
-    /** The start lights begin by themselves when the break is over */
-    shootBreakAuto?: "no" | "yes";
     /** Session type */
-    sessionType?: "practice" | "qualifying" | "shootout" | "race" | "heats" | "endurance" | "tokens" | "solo" | "timed";
+    sessionType?: "practice" | "race" | "heats" | "solo" | "timed";
     /** Track */
     track?: string;
-    /** Time Token profile */
-    tokenSystem?: string;
     /** Which lane the car is on */
     soloSwitch?: "button" | "auto";
     /** Rotation setup */
     rotation?: string;
     /** The heats are raced by */
     participants?: "drivers" | "teams";
-    /** The cars */
-    heatCars?: "driver" | "lanes";
     /** Which driver of a team drives a heat */
     teamDriver?: "order" | "random" | "chosen";
     /** How the heats are planned */
@@ -172,26 +160,18 @@ declare namespace SF {
     heatsEach?: Num;
     /** Give everyone the same number of heats */
     heatEven?: "no" | "yes" | true | false;
-    /** Who races together */
-    heatSeeding?: "random" | "mixed" | "speed";
     /** Break between heats (seconds) */
     breakSeconds?: Num;
     /** The start lights begin by themselves when the break is over */
     breakAuto?: "no" | "yes" | true | false;
     /** The race is over after */
     raceBy?: "laps" | "time" | "distance";
-    /** The race is over after */
-    enduranceBy?: "time" | "laps" | "distance" | "heats";
     /** Each heat is over after */
     heatBy?: "laps" | "time" | "distance";
     /** Number of laps */
     laps?: Num;
     /** Distance of the race (metres) */
     distance?: Num;
-    /** The lanes drive */
-    distanceMode?: "same" | "laps" | "manual";
-    /** Distance of every lane (metres), lane 1 first */
-    laneDistances?: string;
     /** A distance that is not a whole number of laps */
     distanceRound?: "up" | "nearest";
     /** The race may take at most (minutes, 0 = no limit) */
@@ -230,58 +210,6 @@ declare namespace SF {
     finalDuration?: Num;
     /** Distance of a final (metres, 0 = the same as a heat) */
     finalDistance?: Num;
-    /** The swaps are counted in */
-    swapUnit?: "minutes" | "laps" | "distance";
-    /** A swap by distance is due */
-    swapWhere?: "line" | "anywhere";
-    /** A swap is needed */
-    swapMode?: "every" | "moments" | "free";
-    /** A swap is needed every (minutes or laps) */
-    swapEvery?: Num;
-    /** A swap is needed every (metres) */
-    swapEveryDist?: Num;
-    /** A swap is needed at these moments of the race */
-    swapMoments?: string;
-    /** A swap is needed at these distances of the race (metres) */
-    swapMomentsDist?: string;
-    /** Shortest time at the wheel (minutes or laps, 0 = no limit) */
-    stintMin?: Num;
-    /** Shortest distance at the wheel (metres, 0 = no limit) */
-    stintMinDist?: Num;
-    /** Longest time at the wheel (minutes or laps, 0 = no limit) */
-    stintMax?: Num;
-    /** Longest distance at the wheel (metres, 0 = no limit) */
-    stintMaxDist?: Num;
-    /** Least a driver has to drive in the whole race (minutes or laps, 0 = no limit) */
-    totalMin?: Num;
-    /** Least a driver has to drive in the whole race (metres, 0 = no limit) */
-    totalMinDist?: Num;
-    /** Most a driver may drive in the whole race (minutes or laps, 0 = no limit) */
-    totalMax?: Num;
-    /** Most a driver may drive in the whole race (metres, 0 = no limit) */
-    totalMaxDist?: Num;
-    /** Warn this long before a swap is due (minutes or laps, 0 = no warning) */
-    swapWarn?: Num;
-    /** Warn this far before a swap is due (metres, 0 = no warning) */
-    swapWarnDist?: Num;
-    /** The swap is made when */
-    swapConfirm?: "both" | "sensor" | "button";
-    /** The car has to stand on the pit sensor this long to swap (seconds) */
-    swapSeconds?: Num;
-    /** The driver who steps in is */
-    swapNext?: "order" | "chosen" | "random";
-    /** Seconds to make the swap once it is due */
-    swapGrace?: Num;
-    /** While a swap is not made */
-    swapLate?: "count" | "stop";
-    /** Penalty points for a swap that is not made in time (0 = none) */
-    swapPenalty?: Num;
-    /** Give the penalty again every (seconds, 0 = once) */
-    swapRepeat?: Num;
-    /** A swap before the shortest stint is over */
-    swapEarly?: "allow" | "penalty";
-    /** Penalty points for every driver who drove less than the least (0 = none) */
-    minPenalty?: Num;
     /** Out after at least (seconds) */
     lightsMin?: Num;
     /** Out after at most (seconds) */
@@ -292,8 +220,6 @@ declare namespace SF {
     restartAfterRed?: "resume" | "countdown";
     /** The first lap */
     firstLap?: "skip" | "count";
-    /** Sensor must be blocked for this long to start a pit stop (seconds) */
-    pitHold?: Num;
     /** When a driver presses the call button */
     trackCallAction?: "yellowred" | "yellow" | "red" | "power" | "none";
     /** Track power during Yellow */
@@ -308,34 +234,14 @@ declare namespace SF {
     penaltySystem?: string;
     /** Damage System */
     damageSystem?: string;
-    /** Safety Car System */
-    safetyCar?: string;
     /** Tyre Wear System */
     tyreWear?: string;
     /** Weather System */
     weather?: string;
-    /** Resource System */
-    resourceSystem?: string;
     /** Multi-Class System */
     multiClass?: string;
-    /** Push & Save System */
-    pushSave?: string;
-    /** Balance of Power */
-    bop?: "off" | "on";
-    /** Balance of Power profile */
-    bopSystem?: string;
-    /** Turn selected systems on or off */
-    disabledSystems?: string;
     /** Plugin race rules */
     rulePlugin?: "";
-    /** Service Stop */
-    serviceStop?: "off" | "on";
-    /** End pit stop */
-    pitHoldMode?: "auto" | "manual" | "driver";
-    /** Fuel, tyres and repairs */
-    pitServiceWork?: "systems" | "overlap" | "add";
-    /** Fixed service time (seconds) */
-    pitHoldSeconds?: Num;
     /** Timing Page/Race Screen — Main */
     layout?: string;
     /** Timing Page/Race Screen — Second Display */
@@ -346,14 +252,6 @@ declare namespace SF {
     startPower?: "on" | "off";
     /** Track Call Button */
     trackCallSummary?: unknown;
-    /** A pit stop starts when */
-    boxPit?: "both" | "sensor" | "button";
-    /** Lane power */
-    boxLanePower?: "retired" | "off";
-    /** The board beeps the countdown and GO */
-    boxBeeps?: "yes" | "no";
-    /** The status pixel of each lane shows the lane colour */
-    boxLaneLights?: "no" | "yes";
   }
 
   /** Fuel system (fuelrules) */
@@ -368,12 +266,6 @@ declare namespace SF {
     rate?: Num;
     /** Fuel maths */
     fuelMath?: unknown;
-    /** Legacy Push & Save reference */
-    paceSource?: "constant" | "track" | "manual";
-    /** Track */
-    paceTrack?: string;
-    /** Manual reference lap time */
-    paceManual?: Num;
     /** When the fuel runs out */
     empty?: "retire" | "stop" | "warn";
   }
@@ -434,8 +326,6 @@ declare namespace SF {
     unit?: "lap" | "distance";
     /** Tyres also wear in practice */
     practice?: "off" | "on";
-    /** Tyres also wear in qualifying */
-    qualifying?: "off" | "on";
     /** Tyres */
     tyres?: unknown;
     /** Simulate tyre temperature */
@@ -456,7 +346,7 @@ declare namespace SF {
     zeroPoints?: Num;
     /** Changing tyres takes */
     changeSeconds?: Num;
-    /** Together with the other work in the stop (refuelling, repair, driver swap) */
+    /** Together with the other work in the stop (refuelling, repair) */
     stop?: "overlap" | "add";
     /** Wear in the weather */
     mult?: unknown;
@@ -484,100 +374,6 @@ declare namespace SF {
     call2?: Num;
     /** Third audio call */
     call3?: Num;
-  }
-
-  /** Safety car system (safetycarsystems) */
-  interface SafetyCarSystem extends RecordBase {
-    /** Name */
-    name?: string;
-    /** Reference Track */
-    safetyTrack?: string;
-    /** Enforce Safety Car target pace */
-    targetOn?: "off" | "on";
-    /** Target lap time */
-    target?: Num;
-    /** Penalty points for failing target lap time */
-    pointsOn?: "off" | "on";
-    /** Points for each failed target lap */
-    points?: Num;
-    /** Reduce service work in the pits */
-    pitOn?: "off" | "on";
-    /** Service work reduction */
-    pitPercent?: Num;
-    /** Random Flags */
-    rndOn?: "off" | "on";
-    /** Hold cars at pit exit during a Random Flag */
-    rndPitExit?: "off" | "on";
-    /** Race Director instruction */
-    rndNote?: string;
-    /** Where in the race a flag can come */
-    rndLine?: unknown;
-    /** How many flags */
-    rndMode?: "exact" | "range" | "atleast";
-    /** Number of flags (N) */
-    rndMin?: Num;
-    /** Up to (M) */
-    rndMax?: Num;
-    /** Chance of one more flag */
-    rndMore?: Num;
-    /** Chance that a race has random flags */
-    rndChance?: Num;
-    /** Earliest moment */
-    rndFrom?: Num;
-    /** Latest moment */
-    rndTo?: Num;
-    /** At least this long between two flags */
-    rndGap?: Num;
-    /** Free practice: spread the flags over */
-    rndFree?: Num;
-    /** How a flag ends */
-    rndEnd?: "timer" | "director";
-    /** How long a flag lasts */
-    rndLenMode?: "fixed" | "range";
-    /** Seconds */
-    rndLen?: Num;
-    /** Up to */
-    rndLenMax?: Num;
-    /** Warn before a flag comes (0 = no warning) */
-    rndWarn?: Num;
-  }
-
-  /** Push and save system (pushsavesystems) */
-  interface PushSaveSystem extends RecordBase {
-    /** Name */
-    name?: string;
-    /** Start from */
-    presets?: unknown;
-    /** Pace changes tyre wear */
-    tyres?: "on" | "off";
-    /** Pace changes fuel use */
-    fuel?: "on" | "off";
-    /** Pace benchmark */
-    mode?: "median" | "legacy";
-    /** Preview Track */
-    previewTrack?: string;
-    /** Pace curve */
-    paceLine?: unknown;
-    /** Full push: faster than the benchmark by */
-    pushAt?: Num;
-    /** Full save: slower than the benchmark by */
-    saveAt?: Num;
-    /** Normal pace: the best lap plus */
-    normal?: Num;
-    /** Tyres: wear when flat out is more by */
-    tyreExtra?: Num;
-    /** Tyres: wear at the most saving pace is less by */
-    tyreSave?: Num;
-    /** Fuel: use when flat out is more by */
-    fuelExtra?: Num;
-    /** Fuel: use at the most saving pace is less by */
-    fuelSave?: Num;
-    /** The effect starts at lap */
-    from?: Num;
-    /** A lap slower than this is not pace */
-    slow?: Num;
-    /** Laps under the yellow flag or the Safety Car */
-    yellowSave?: "on" | "off";
   }
 
   /** Weather system (weathersystems) */
@@ -710,24 +506,6 @@ declare namespace SF {
     icon?: "car" | "driver" | "layers" | "none" | "racesetups";
   }
 
-  /** Balance of Power profile (bopsystems) */
-  interface BopSystem extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Time Token profile (tokensystems) */
-  interface TokenSystem extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
-  /** Resource System (resourcesystems) */
-  interface ResourceSystem extends RecordBase {
-    /** Name */
-    name?: string;
-  }
-
   /** Multi-Class System (multiclasssystems) */
   interface MultiClassSystem extends RecordBase {
     /** Name */
@@ -801,14 +579,9 @@ declare namespace SF {
     penaltysystems: PenaltySystem;
     damagesystems: DamageSystem;
     tyrewearsystems: TyreWearSystem;
-    safetycarsystems: SafetyCarSystem;
-    pushsavesystems: PushSaveSystem;
     weathersystems: WeatherSystem;
     layouts: Layout;
     raceclasses: RaceClass;
-    bopsystems: BopSystem;
-    tokensystems: TokenSystem;
-    resourcesystems: ResourceSystem;
     multiclasssystems: MultiClassSystem;
     virtualrivalsystems: VirtualRivalSystem;
     audiosets: AudioSet;

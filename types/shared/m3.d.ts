@@ -258,14 +258,6 @@ declare namespace SF {
     failed?(): boolean;
     diagnostics(): unknown;
   }
-  /** the recovery of a resource race (resource-store.ts ResourceStore), as the storage lifecycle uses it */
-  interface LifecycleResources {
-    read(): Promise<{ checkpoint?: unknown } | null>;
-    save(snapshot: unknown): Promise<unknown>;
-    clear(): Promise<unknown>;
-    pending?: number;
-    idle(): Promise<unknown>;
-  }
   /** a plugin of the plugin store, as the display host lists its displays (plugindisplayhost.ts catalog, resolve) */
   interface DisplayHostPlugin {
     current: {

@@ -19,16 +19,14 @@ assert(folders.every((x: HelpCurTestFolder) => plain(x.body).length < 1400), 'ev
 assert(words('results').includes('red flag') && words('results').includes('Track Record'), 'records explain invalid and red-flag laps');
 assert(words('charteditor').includes('Charts → Race Chart') && words('charteditor').includes('Layout Editor') && words('charteditor').includes('Delta Trend'), 'Chart Editor explains the separate editor and widget workflow');
 assert(words('chartoptions').includes('red-flag') && words('chartoptions').includes('second display') && words('chartoptions').includes('display-only'), 'chart Help explains eligibility, shared designs and display-only behavior');
-assert(/median/i.test(words('calculations')) && /track target/i.test(words('calculations')) && /weighted/i.test(words('calculations')) && /trimmed/i.test(words('calculations')), 'Calculations explains the selectable benchmarks, including new average methods');
-assert(words('servicestop').includes('Penalty time always adds afterward') && words('servicestop').includes('Release car'), 'Service Stop explains its timer and release flow');
+assert(/median/i.test(words('calculations')) && /average/i.test(words('calculations')) && /Fuel Range/.test(words('calculations')), 'Calculations explains the estimates');
 // (2.4.0, Setup Sheet: The race, Start and flags, Race systems, Screen and sound; the summary is This race in one line)
 assert(words('setups').includes('Start and flags') && words('setups').includes('start lights') && words('setups').includes('Screen and sound') && words('setups').includes('Race systems'), 'Race Setup Help follows the current page structure');
-assert(words('setupwords').includes('This race in one line') && words('setupwords').includes('Pits and service') && words('setupwords').includes('Used by'), 'the setup rail and its summary are explained');
+assert(words('setupwords').includes('This race in one line') && words('setupwords').includes('Race systems') && words('setupwords').includes('Used by'), 'the setup rail and its summary are explained');
 assert(words('start').includes('After a red flag') && words('start').includes('The first lap'), 'starting Help uses the current controls');
 assert(words('screen').includes("Director's Final Check") && words('screen').includes('Victory Spotlight'), 'the finished-race flow is explained');
-assert(words('fuel').includes('empty-to-full') && words('fuel').includes('Push & Save'), 'Fuel Help explains the revised pace hand-off');
-assert(words('tyrewear').includes('Push & Save') && words('tyrewear').includes('no longer adds a second pace multiplier') && words('tyrewear').includes('Lasts about'), 'Tyre Wear Help explains pace-based wear and the simpler tyre editor');
-assert(words('pushsave').includes('Full push') && words('pushsave').includes('Full save') && words('pushsave').includes('Which Laps Count'), 'Push & Save Help explains the interactive pace curve');
+assert(words('fuel').includes('empty-to-full') && words('fuel').includes('fixed fuel per lap'), 'Fuel Help explains the fixed use per lap');
+assert(words('tyrewear').includes('Lasts about'), 'Tyre Wear Help explains the simpler tyre editor');
 assert(words('custom').includes('Victory Spotlight') && words('custom').includes('Championship points'), 'Customization explains Race Results configuration');
 
 const all = plain(Help.WELCOME+folders.map((f: HelpCurTestFolder)=>f.body).join(''));

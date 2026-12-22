@@ -1,5 +1,5 @@
 // 1.35.0: Distance Racing: a race driven for a distance. The sums (distance.js), the race engine (a lane drives the laps its length makes up), the widgets and the setup fields.
-const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), En = require('../renderer/endurance.js'), Ht = require('../renderer/heats.js'), Hs = require('../renderer/homestats.js');
+const Ds = require('../renderer/distance.js'), E = require('../renderer/engine.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), Ht = require('../renderer/heats.js'), Hs = require('../renderer/homestats.js');
 const schema = require('../schema.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 /** a lane of a race by distance (distance.ts config lanes): the distance it is asked for, the laps that make it up, its length and what it drives */
@@ -12,13 +12,9 @@ interface DistanceLane {
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 // ---- which races are limited by a distance ----
-ok('a race, heats and an Endurance Race are limited by a distance when they say so (a setup as saved)', Ds.isOn({ sessionType: 'race', raceBy: 'distance' }) && Ds.isOn({ sessionType: 'heats', heatBy: 'distance' })
-  && Ds.isOn({ sessionType: 'endurance', enduranceBy: 'distance' }) && Ds.isOn({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'distance' }));
+ok('a race and heats are limited by a distance when they say so (a setup as saved)', Ds.isOn({ sessionType: 'race', raceBy: 'distance' }) && Ds.isOn({ sessionType: 'heats', heatBy: 'distance' }));
 ok('...and are not when they count laps or time (a leftover "distance" of another kind of session means nothing)', !Ds.isOn({ sessionType: 'race' }) && !Ds.isOn({ sessionType: 'race', raceBy: 'laps' }) && !Ds.isOn({ sessionType: 'timed', raceBy: 'distance' })
-  && !Ds.isOn({ sessionType: 'heats', heatBy: 'laps' }) && !Ds.isOn({ sessionType: 'endurance', enduranceBy: 'time', heatBy: 'distance' }) && !Ds.isOn({ sessionType: 'endurance', enduranceBy: 'laps', raceBy: 'distance' }) && !Ds.isOn(null) && !Ds.isOn(undefined));
-ok('the setup the race screen works with: an Endurance Race by distance is a race by distance, and any other Endurance Race is not (a stale raceBy does not make it one)', Ds.isOn(En.effective({ sessionType: 'endurance', enduranceBy: 'distance' }))
-  && En.effective({ sessionType: 'endurance', enduranceBy: 'distance' }).sessionType === 'race' && !Ds.isOn(En.effective({ sessionType: 'endurance', enduranceBy: 'laps', raceBy: 'distance' })) && !Ds.isOn(En.effective({ sessionType: 'endurance', enduranceBy: 'time', raceBy: 'distance' }))
-  && Ds.isOn(En.effective({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'distance' })));
+  && !Ds.isOn({ sessionType: 'heats', heatBy: 'laps' }) && !Ds.isOn(null) && !Ds.isOn(undefined));
 
 // ---- laps for a distance ----
 ok('laps for a distance: at least the distance (100 m on 10 m is 10 laps, on 10.5 m it is 10 laps = 105 m, on 9.9 m it is 11 laps)', Ds.lapsFor(100, 10) === 10 && Ds.lapsFor(100, 10.5) === 10 && Ds.lapsFor(100, 9.9) === 11 && Ds.lapsFor(100, 10, 'up') === 10);
@@ -29,7 +25,7 @@ ok('...no laps without a distance or a length', Ds.lapsFor(0, 10) === 0 && Ds.la
 // ---- the distance of every lane ----
 const measured = { length: 10.5, lanes: 3, laneModifier: 'measured', laneLengths: '10, 10.25, 10.5' };
 const same = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100 }, measured, 3);
-ok('the same distance: every lane is asked for it, and drives the laps its length makes up (10, 10 and 10 laps for 100 m)', same.mode === 'same' && same.lanes.length === 3 && same.lanes.every((l: DistanceLane) => l.asked === 100) && same.lanes.map((l: DistanceLane) => l.laps).join() === '10,10,10'
+ok('the same distance: every lane is asked for it, and drives the laps its length makes up (10, 10 and 10 laps for 100 m)', same.lanes.length === 3 && same.lanes.every((l: DistanceLane) => l.asked === 100) && same.lanes.map((l: DistanceLane) => l.laps).join() === '10,10,10'
   && same.lanes.map((l: DistanceLane) => l.length).join() === '10,10.25,10.5' && near(same.lanes[1].distance, 102.5) && near(same.lanes[2].distance, 105) && same.max === 0 && same.round === 'up' && same.distance === 100);
 const longer = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 130 }, measured, 3);
 ok('...a shorter lane can drive more laps than a longer one (130 m on lanes of 10, 10.25 and 10.5 m: 13, 13 and 13 laps; 120 m: 12, 12 and 12; 125 m: 13, 13 and 12)', longer.lanes.map((l: DistanceLane) => l.laps).join() === '13,13,13' && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 120 }, measured, 3).lanes.map((l: DistanceLane) => l.laps).join() === '12,12,12'
@@ -38,25 +34,18 @@ const wide = { length: 20, lanes: 2, laneModifier: 'measured', laneLengths: '19,
 ok('...lanes of 19 m and 20 m drive 6 laps (114 m) and 5 laps (100 m) for 100 m', Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100 }, wide, 2).lanes.map((l: DistanceLane) => l.laps).join() === '6,5');
 const bigger = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100 }, { length: 12, lanes: 2, laneModifier: 'measured', laneLengths: '11, 12' }, 2);
 ok('...the lanes of 11 m and 12 m drive 10 and 9 laps for 100 m (110 m and 108 m)', bigger.lanes.map((l: DistanceLane) => l.laps).join() === '10,9' && near(bigger.lanes[0].distance, 110) && near(bigger.lanes[1].distance, 108));
-const laps = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'laps' }, { length: 12, lanes: 2, laneModifier: 'measured', laneLengths: '11, 12' }, 2);
-ok('the same number of laps: the laps the distance takes on the track length (9 laps of 12 m), the same in every lane, so the lanes drive 99 m and 108 m', laps.mode === 'laps' && laps.lanes.map((l: DistanceLane) => l.laps).join() === '9,9' && near(laps.lanes[0].distance, 99) && near(laps.lanes[1].distance, 108) && near(laps.lanes[0].asked, 99));
-ok('...the track length is the outside lane (the one that was entered); a track without one uses its longest lane', Ds.reference({ length: 12, lanes: 2 }, 2) === 12 && Ds.reference({ lanes: 2, laneModifier: 'measured', laneLengths: '11, 12.5' }, 2) === 12.5 && Ds.reference({ lanes: 2 }, 2) === 0 && Ds.reference(null, 2) === 0);
-const man = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'manual', laneDistances: '90, 120' }, { length: 10, lanes: 3, laneModifier: 'none' }, 3);
-ok('a distance for each lane: lane 1 drives 90 m, lane 2 120 m, and a lane without one drives the distance of the race', man.mode === 'manual' && man.lanes.map((l: DistanceLane) => l.laps).join() === '9,12,10' && man.lanes.map((l: DistanceLane) => l.asked).join() === '90,120,100');
-ok('...a distance list as numbers, and an empty or a nonsense place falls back to the race distance', Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 50, distanceMode: 'manual', laneDistances: [30, null, 'x'] }, { length: 10, lanes: 3, laneModifier: 'none' }, 3).lanes.map((l: DistanceLane) => l.laps).join() === '3,5,5'
-  && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 50, distanceMode: 'manual', laneDistances: '' }, { length: 10, lanes: 2, laneModifier: 'none' }, 2).lanes.map((l: DistanceLane) => l.laps).join() === '5,5');
 ok('the nearest lap: 105 m on 10 m lanes is 11 laps up and 11 nearest (10.5 goes up), 104 m is 11 and 10; the lanes then drive a little less or more than asked', Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 104, distanceRound: 'nearest' }, { length: 10, lanes: 1, laneModifier: 'none' }, 1).lanes[0].laps === 10
   && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 104 }, { length: 10, lanes: 1, laneModifier: 'none' }, 1).lanes[0].laps === 11 && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 104, distanceRound: 'nearest' }, { length: 10, lanes: 1, laneModifier: 'none' }, 1).round === 'nearest'
   && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 104, distanceRound: 'rubbish' }, { length: 10, lanes: 1, laneModifier: 'none' }, 1).round === 'up');
 ok('a lane with no length cannot be worked out: no laps (the race has no limit for it), and the other lanes are fine', (() => { const c = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100 }, { lanes: 2, laneModifier: 'measured', laneLengths: ', 10' }, 2); return c.lanes[0].laps === 0 && c.lanes[0].length === 0 && c.lanes[0].distance === 0 && c.lanes[1].laps === 10; })());
 ok('the longest time: minutes as asked, 0 without one; nothing for a race that is not by distance', Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMax: 12 }, measured, 3).max === 12 && same.max === 0 && Ds.config({ sessionType: 'race', laps: 10 }, measured, 3) === null);
-ok('...a heat race and an Endurance Race are worked out in the same way', Ds.config({ sessionType: 'heats', heatBy: 'distance', distance: 100 }, measured, 3).lanes.length === 3 && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, ofType: 'endurance' }, measured, 3).lanes[0].laps === 10);
-ok('laps of a lane: from the config, the nearest lane for a number that is too big, 0 without a config', Ds.lapsOfLane(man, 0) === 9 && Ds.lapsOfLane(man, 1) === 12 && Ds.lapsOfLane(man, 9) === 10 && Ds.lapsOfLane(null, 0) === 0 && Ds.lapsOfLane({}, 0) === 0);
+ok('...a heat race is worked out in the same way', Ds.config({ sessionType: 'heats', heatBy: 'distance', distance: 100 }, measured, 3).lanes.length === 3);
+ok('laps of a lane: from the config, the nearest lane for a number that is too big, 0 without a config', Ds.lapsOfLane(bigger, 0) === 10 && Ds.lapsOfLane(bigger, 1) === 9 && Ds.lapsOfLane(bigger, 9) === 9 && Ds.lapsOfLane(null, 0) === 0 && Ds.lapsOfLane({}, 0) === 0);
 
 // ---- what stops a distance race ----
 const dist = { sessionType: 'race', raceBy: 'distance', distance: 100 };
 ok('no problem for a track with lane lengths, nor for a race that is not by distance', Ds.problem(dist, measured, 3) === '' && Ds.problem({ sessionType: 'race', laps: 10 }, { lanes: 2 }, 2) === '' && Ds.problem(dist, null, 2) === '');
-ok('a track without a length: the laps cannot be worked out (the same distance, the same laps)', /no length/.test(Ds.problem(dist, { lanes: 2 }, 2)) && /Database/.test(Ds.problem(dist, { lanes: 2 }, 2)) && /no length/.test(Ds.problem({ ...dist, distanceMode: 'laps' }, { lanes: 2 }, 2)));
+ok('a track without a length: the laps cannot be worked out ', /no length/.test(Ds.problem(dist, { lanes: 2 }, 2)) && /Database/.test(Ds.problem(dist, { lanes: 2 }, 2)));
 ok('...a lane without a length is named (lane 1, or lanes 1 and 3)', /^Lane 1 has no length/.test(Ds.problem(dist, { lanes: 2, laneModifier: 'measured', laneLengths: ', 10' }, 2)) && /^Lanes 1, 3 have no length/.test(Ds.problem(dist, { lanes: 3, laneModifier: 'measured', laneLengths: ', 10,' }, 3)));
 ok('...no distance: the setup has none', /no distance/.test(Ds.problem({ ...dist, distance: 0 }, measured, 3)) && /no distance/.test(Ds.problem({ ...dist, distance: '' }, measured, 3)) && /no distance/.test(Ds.problem({ sessionType: 'race', raceBy: 'distance' }, null, 3)));
 
@@ -74,7 +63,7 @@ ok('...a lane with no length has no distance at all, but still the laps left', (
 // ---- written ----
 ok('a distance as it is shown: 84 m, one or two decimals, kilometres from 1000 m; feet and miles; a dash for nothing', Ds.text(84.3, 'm') === '84 m' && Ds.text(84.3, 'm', 1) === '84.3 m' && Ds.text(84.27, 'm', 2) === '84.27 m' && Ds.text(1234, 'm') === '1.23 km' && Ds.text(999.4, 'm') === '999 m'
   && Ds.text(30.48, 'ft') === '100 ft' && Ds.text(30.48, 'ft', 1) === '100.0 ft' && Ds.text(1609.344, 'ft') === '1.00 mi' && Ds.text(NaN, 'm') === '–' && Ds.text(undefined, 'm') === '–' && Ds.text(5, 'x') === '5 m' && Ds.text(5, 'm', 9) === '5.00 m');
-ok('the length of a race in words, with what is special about it', Ds.lengthText({ distance: 100 }, 'm') === '100 m' && Ds.lengthText({ distance: 100, distanceMode: 'laps' }, 'm') === '100 m, the same laps in every lane' && Ds.lengthText({ distance: 100, distanceMode: 'manual' }, 'm') === '100 m (a distance for each lane)' && Ds.lengthText({ distance: 100 }, 'ft') === '328 ft');
+ok('the length of a race in words', Ds.lengthText({ distance: 100 }, 'm') === '100 m' && Ds.lengthText({ distance: 100 }, 'ft') === '328 ft');
 ok('the unit of a widget: its own choice, else the setting of App Settings (feet only when it says so)', Ds.unitOf({ unit: 'ft' }, 'm') === 'ft' && Ds.unitOf({ unit: 'm' }, 'ft') === 'm' && Ds.unitOf({ unit: 'setting' }, 'ft') === 'ft' && Ds.unitOf({}, 'ft') === 'ft' && Ds.unitOf({}, 'm') === 'm' && Ds.unitOf(undefined, undefined) === 'm');
 ok('smooth is the default; exact only when the widget says so', Ds.smoothOn({}) && Ds.smoothOn(undefined) && Ds.smoothOn({ update: 'smooth' }) && !Ds.smoothOn({ update: 'exact' }));
 
@@ -86,7 +75,7 @@ const mk = (setup: object, over: object = {}, entries: SF.RaceEntry[] = people) 
 const drive = (e: SF.Race, ms: number[], upTo: number) => { for (let n = 1; n <= upTo; n++) ms.forEach((m: number, i: number) => { if (!e.cars[i].done) e.cross(i, Math.round(n * m)); }); };
 {
   const e = mk({ distance: 52 }); // lanes of 10, 10.25 and 10.5 m: 6, 6 and 5 laps
-  ok('the laps every lane has to drive come from its length (52 m: 6 laps on 10 m, 6 laps on 10.25 m, 5 laps on 10.5 m)', e.limitOf(e.cars[0]) === 6 && e.limitOf(e.cars[1]) === 6 && e.limitOf(e.cars[2]) === 5 && e.lapLimit === 6 && !!e.distance && e.distance.mode === 'same');
+  ok('the laps every lane has to drive come from its length (52 m: 6 laps on 10 m, 6 laps on 10.25 m, 5 laps on 10.5 m)', e.limitOf(e.cars[0]) === 6 && e.limitOf(e.cars[1]) === 6 && e.limitOf(e.cars[2]) === 5 && e.lapLimit === 6 && !!e.distance);
   drive(e, [5000, 5200, 5500], 6);
   ok('a car finishes when it has driven its own laps (lane 3 after 5 laps, the others after 6)', e.cars[2].laps.length === 5 && e.cars[0].laps.length === 6 && e.cars[1].laps.length === 6 && e.cars.every((c: SF.Car) => c.done));
   ok('...the race is over when every car has finished, and the places go by who crossed first (lane 3 with 5 laps at 27.5 s, lane 1 at 30 s, lane 2 at 31.2 s)', e.status === 'finished' && e.endedBy === 'Every car finished' && e.cars[2].place === 1 && e.cars[0].place === 2 && e.cars[1].place === 3);
@@ -173,16 +162,12 @@ const mkS = (eng: SF.Race, now: number, over: object = {}) => { const st = eng.s
 const W = (eng: SF.Race, now: number, type: string, lane: number, opt?: object, over?: object) => Tm.content({ type, lane, opt: opt || {} }, mkS(eng, now, over));
 {
   const e = mk({ distance: 52 }); e.cross(0, 5000); e.cross(0, 10000); e.cross(0, 15000);
-  ok('Distance Driven: the laps times the lane (3 laps of 10 m = 30 m) between the crossings estimated from the lap time (2.5 s into the lap: 35 m), or exact', W(e, 15000, 'distance', 0, { update: 'exact' }).html === '30 m' && W(e, 17500, 'distance', 0, { update: 'exact' }).html === '30 m' && W(e, 17500, 'distance', 0, {}).html === '35 m' && W(e, 17500, 'distance', 0, { update: 'smooth' }).html === '35 m');
-  ok('...with decimals when the widget says so', W(e, 17000, 'distance', 0, { decimals: '1' }).html === '34.0 m' && W(e, 17000, 'distance', 0, { decimals: '2' }).html === '34.00 m');
-  ok('...with the distance of the race (the laps to drive times the lane: 6 laps of 10 m = 60 m), or as a percentage of it', W(e, 17500, 'distance', 0, { show: 'both' }).html === '35 m of 60 m' && W(e, 17500, 'distance', 0, { show: 'percent' }).html === '58%' && W(e, 15000, 'distance', 0, { show: 'percent' }).html === '50%');
-  ok('...in feet when the widget says so, or when App Settings do and the widget follows them', W(e, 15000, 'distance', 0, { unit: 'ft' }).html === '98 ft' && W(e, 15000, 'distance', 0, {}, { distUnit: 'ft' }).html === '98 ft' && W(e, 15000, 'distance', 0, { unit: 'm' }, { distUnit: 'ft' }).html === '30 m' && W(e, 15000, 'distance', 0, { unit: 'setting' }, { distUnit: 'ft' }).html === '98 ft');
-  ok('...a lane with no car shows nothing, in all three widgets', W(e, 15000, 'distance', 5).html === '' && W(e, 15000, 'distleft', 5).html === '' && W(e, 15000, 'lapstogo', 5).html === '');
+  ok('...a lane with no car shows nothing, in both widgets', W(e, 15000, 'distleft', 5).html === '' && W(e, 15000, 'lapstogo', 5).html === '');
   ok('Distance To Go: what is left to the finish line (60 m - 30 m = 30 m; 25 m 2.5 s later), with "to go" when asked', W(e, 15000, 'distleft', 0, { update: 'exact' }).html === '30 m' && W(e, 17500, 'distleft', 0, {}).html === '25 m' && W(e, 15000, 'distleft', 0, { words: true }).html === '30 m to go' && W(e, 15000, 'distleft', 0, { words: false }).html === '30 m');
   ok('...in feet, with a decimal', W(e, 15000, 'distleft', 0, { unit: 'ft' }).html === '98 ft' && W(e, 15000, 'distleft', 0, { decimals: '1' }).html === '30.0 m');
   ok('Laps To Go: the laps left (3 of 6), in words or as a number; "Last lap" with one lap left; "Finished" when none is', W(e, 15000, 'lapstogo', 0, {}).html === '3 laps to go' && W(e, 15000, 'lapstogo', 0, { show: 'number' }).html === '3'
     && (() => { e.cross(0, 20000); e.cross(0, 25000); return W(e, 25000, 'lapstogo', 0, {}).html === 'Last lap' && W(e, 25000, 'lapstogo', 0, { lastLap: false }).html === '1 lap to go' && W(e, 25000, 'lapstogo', 0, { show: 'number' }).html === '1'; })()
-    && (() => { e.cross(0, 30000); return W(e, 30000, 'lapstogo', 0, {}).html === 'Finished' && W(e, 30000, 'lapstogo', 0, { show: 'number' }).html === '0' && W(e, 30000, 'distleft', 0, {}).html === '0 m' && W(e, 33000, 'distance', 0, {}).html === '60 m' && W(e, 33000, 'distance', 0, { show: 'percent' }).html === '100%'; })());
+    && (() => { e.cross(0, 30000); return W(e, 30000, 'lapstogo', 0, {}).html === 'Finished' && W(e, 30000, 'lapstogo', 0, { show: 'number' }).html === '0' && W(e, 30000, 'distleft', 0, {}).html === '0 m'; })());
   ok('...every lane has its own laps (lane 3 drives 5)', W(e, 15000, 'lapstogo', 2, { show: 'number' }).html === '5' && W(e, 15000, 'lapstogo', 1, { show: 'number' }).html === '6');
 }
 {
@@ -198,60 +183,47 @@ const W = (eng: SF.Race, now: number, type: string, lane: number, opt?: object, 
   // a race by laps and a timed race: Distance Driven works with the track, Distance To Go only when there are laps to drive
   const lapsRace = E.createRace({ type: 'race', laps: 6, endRule: 'all', entries: people }); lapsRace.start(0); lapsRace.cross(0, 5000); lapsRace.cross(0, 10000);
   const S = (over?: object) => ({ ...mkS(lapsRace, 12500, { setup: { sessionType: 'race', laps: 6 } }), ...over });
-  ok('in a race by laps the distance works from the laps and the lane length: 2 laps of 10 m, 2.5 s into the third lap = 25 m, 35 m to go of 60 m', Tm.content({ type: 'distance', lane: 0, opt: {} }, S()).html === '25 m' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, S()).html === '35 m' && Tm.content({ type: 'lapstogo', lane: 0, opt: {} }, S()).html === '4 laps to go');
+  ok('in a race by laps the distance works from the laps and the lane length: 2 laps of 10 m, 2.5 s into the third lap = 25 m, 35 m to go of 60 m', Tm.content({ type: 'textlane', lane: 0, opt: { text: '{distance}' } }, S()).html === '25 m' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, S()).html === '35 m' && Tm.content({ type: 'lapstogo', lane: 0, opt: {} }, S()).html === '4 laps to go');
   const timed = E.createRace({ type: 'timed', duration: 5, entries: people }); timed.start(0); timed.cross(0, 5000);
   const S2 = { ...mkS(timed, 5000, { setup: { sessionType: 'timed', duration: 5 } }) };
-  ok('in a timed race there is a distance driven, and nothing to go (a dash)', Tm.content({ type: 'distance', lane: 0, opt: {} }, S2).html === '10 m' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, S2).html === '–' && Tm.content({ type: 'lapstogo', lane: 0, opt: {} }, S2).html === '–'
-    && Tm.content({ type: 'distance', lane: 0, opt: { show: 'percent' } }, S2).html === '–');
+  ok('in a timed race there is a distance driven, and nothing to go (a dash)', Tm.content({ type: 'textlane', lane: 0, opt: { text: '{distance}' } }, S2).html === '10 m' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, S2).html === '–' && Tm.content({ type: 'lapstogo', lane: 0, opt: {} }, S2).html === '–'
+   );
   const noLen = { ...mkS(timed, 5000, { setup: { sessionType: 'timed', duration: 5 }, track: { lanes: 3 } }) };
-  ok('a track without lane lengths shows a dash', Tm.content({ type: 'distance', lane: 0, opt: {} }, noLen).html === '–' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, noLen).html === '–');
+  ok('a track without lane lengths shows a dash', Tm.content({ type: 'textlane', lane: 0, opt: { text: '{distance}' } }, noLen).html === '–' && Tm.content({ type: 'distleft', lane: 0, opt: {} }, noLen).html === '–');
   const tv = Tm.content({ type: 'textlane', lane: 0, opt: { text: '{distance}|{distleft}|{lapstogo}' } }, noLen).html;
   ok('...and so do the text variables (a dash for the distance, the laps to go too when there is no limit)', tv === '–|–|–');
 }
-ok('the three widgets are in the folder Position and Progress, one per lane, with settings and a sample for the layout editor', ['distance', 'distleft', 'lapstogo'].every(k => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === k); return d && d.group === 'Position and Progress' && d.perLane && d.options.length && typeof d.sample === 'function'; }));
-ok('...their settings: what to show, smooth or exact, decimals and the unit; "to go"; words or number and "Last lap"', Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'distance').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'show,update,decimals,unit' && Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'distleft').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'update,decimals,unit,words'
+ok('the two widgets are in the folder Position and Progress, one per lane, with settings and a sample for the layout editor', ['distleft', 'lapstogo'].every(k => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === k); return d && d.group === 'Position and Progress' && d.perLane && d.options.length && typeof d.sample === 'function'; }));
+ok('...their settings: smooth or exact, decimals and the unit; "to go"; words or number and "Last lap"', Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'distleft').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'update,decimals,unit,words'
   && Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'lapstogo').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'show,lastLap');
-ok('preview distance and units come from the production race', (() => { const s=(t: string,opt: object)=>Wd.sampleOf(Wd.def(t),0,{opt}); return s('distance',{})==='120 m' && s('distance',{show:'both'})==='120 m of 1.30 km' && s('distance',{show:'percent'})==='9%' && s('distance',{decimals:'1'})==='119.8 m' && s('distleft',{words:true})==='1.18 km to go' && s('lapstogo',{})==='60 laps to go' && s('lapstogo',{show:'number'})==='60' && s('distance',{unit:'ft'})==='393 ft'; })());
+ok('preview distance and units come from the production race', (() => { const s=(t: string,opt: object)=>Wd.sampleOf(Wd.def(t),0,{opt}); return s('distleft',{words:true})==='1.18 km to go' && s('lapstogo',{})==='60 laps to go' && s('lapstogo',{show:'number'})==='60' && s('distleft',{unit:'ft'})==='3872 ft'; })());
 
 // ---- the setup fields ----
 const raceSchema = schema.racesetups, field = (k: string) => raceSchema.fields.find((f: SF.SchemaFieldDef) => f.key === k);
 const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
 const fieldKeys = (vals: Record<string, string>) => raceSchema.fields.filter((f: SF.SchemaFieldDef) => shown(f, vals)).map((f: SF.SchemaFieldDef) => f.key);
-ok('the race setup has the fields for a distance, in the Length group (2.4.0: the distance of a final is in Points and finals), all lengths in metres (typed in feet when App Settings say feet)', ['raceBy', 'distance', 'distanceMode', 'laneDistances', 'distanceRound', 'distanceMax'].every(k => field(k) && field(k).group === 'length') && field('finalDistance') && field('finalDistance').group === 'scoring'
-  && field('distance').unit === 'm' && field('distance').labelFt && field('laneDistances').unit === 'm' && field('laneDistances').type === 'numberlist' && field('finalDistance').unit === 'm');
+ok('the race setup has the fields for a distance, in the Length group (2.4.0: the distance of a final is in Points and finals), all lengths in metres (typed in feet when App Settings say feet)', ['raceBy', 'distance', 'distanceRound', 'distanceMax'].every(k => field(k) && field(k).group === 'length') && field('finalDistance') && field('finalDistance').group === 'scoring'
+  && field('distance').unit === 'm' && field('distance').labelFt && field('finalDistance').unit === 'm');
 ok('a race: "limited by" is asked; with laps the laps are shown, with a distance the distance fields are', fieldKeys({ sessionType: 'race' }).includes('raceBy') && fieldKeys({ sessionType: 'race', raceBy: 'laps' }).includes('laps') && !fieldKeys({ sessionType: 'race', raceBy: 'laps' }).includes('distance')
-  && fieldKeys({ sessionType: 'race' }).includes('laps') && !fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes('laps') && ['distance', 'distanceMode', 'distanceRound', 'distanceMax', 'endRule'].every(k => fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes(k)));
-ok('...the distance of every lane only when the lanes get one each; the distances of a final only for heats with finals', !fieldKeys({ sessionType: 'race', raceBy: 'distance', distanceMode: 'same' }).includes('laneDistances') && fieldKeys({ sessionType: 'race', raceBy: 'distance', distanceMode: 'manual' }).includes('laneDistances')
-  && !fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes('finalDistance') && fieldKeys({ sessionType: 'heats', heatBy: 'distance', finals: 'a' }).includes('finalDistance') && !fieldKeys({ sessionType: 'heats', heatBy: 'distance', finals: 'none' }).includes('finalDistance')
+  && fieldKeys({ sessionType: 'race' }).includes('laps') && !fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes('laps') && ['distance', 'distanceRound', 'distanceMax', 'endRule'].every(k => fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes(k)));
+ok('...the distance of a final only for heats with finals', !fieldKeys({ sessionType: 'race', raceBy: 'distance' }).includes('finalDistance') && fieldKeys({ sessionType: 'heats', heatBy: 'distance', finals: 'a' }).includes('finalDistance') && !fieldKeys({ sessionType: 'heats', heatBy: 'distance', finals: 'none' }).includes('finalDistance')
   && !fieldKeys({ sessionType: 'heats', heatBy: 'laps', finals: 'a' }).includes('finalDistance'));
 ok('heats: the distance choice, with no laps and no duration; the other kinds of session have no distance', fieldKeys({ sessionType: 'heats', heatBy: 'distance' }).includes('distance') && !fieldKeys({ sessionType: 'heats', heatBy: 'distance' }).includes('laps') && !fieldKeys({ sessionType: 'heats', heatBy: 'distance' }).includes('duration')
-  && field('heatBy').options.some((o: string[]) => o[0] === 'distance') && ['timed', 'qualifying', 'practice', 'tokens'].every(t => !fieldKeys({ sessionType: t, raceBy: 'distance', heatBy: 'distance' }).includes('distance')));
-ok('an Endurance Race: one long race of a set distance, or heat-based with heats by distance; its swap rules stay', field('enduranceBy').options.some((o: string[]) => o[0] === 'distance') && fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('distance') && !fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('laps')
-  && !fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('duration') && fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance', swapMode: 'every' }).includes('swapEvery') && fieldKeys({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'distance' }).includes('distance')
-  && !fieldKeys({ sessionType: 'endurance', enduranceBy: 'time' }).includes('distance') && fieldKeys({ sessionType: 'endurance', enduranceBy: 'laps' }).includes('laps') && fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('endRule'));
-ok('the default distance is 100 m; the kinds of lane distance and rounding', field('distance').default === 100 && field('distanceMode').options.map((o: string[]) => o[0]).join() === 'same,laps,manual' && field('distanceRound').options.map((o: string[]) => o[0]).join() === 'up,nearest' && field('distanceMax').default === 0 && field('raceBy').default === 'laps');
+  && field('heatBy').options.some((o: string[]) => o[0] === 'distance') && ['timed', 'qualifying', 'practice'].every(t => !fieldKeys({ sessionType: t, raceBy: 'distance', heatBy: 'distance' }).includes('distance')));
+ok('the default distance is 100 m; the kinds of rounding', field('distance').default === 100 && field('distanceRound').options.map((o: string[]) => o[0]).join() === 'up,nearest' && field('distanceMax').default === 0 && field('raceBy').default === 'laps');
 ok('the session type is called a race (1.62.0: limited by laps, a distance or a time), and the hint says what Distance does', field('sessionType').options.find((o: string[]) => o[0] === 'race')[1] === 'Race' && /distance/i.test(field('raceBy').hint));
 
 // ---- the words on Home and in the lists ----
 ok('the heat plan says the distance of a heat (and of a final), in metres or feet', (() => { const st = { heats: 2, count: 4, lanes: 2, equal: true, maxHeats: 1, minHeats: 1 }; const line = (unit: string) => Ht.summary({ stats: st, setup: { heatBy: 'distance', distance: 100 }, names: [], unit })[0];
   return line('m') === '2 heats, each 100 m.' && line('ft') === '2 heats, each 328 ft.' && Ht.optionsOf({ heatBy: 'distance', distance: 100 }).by === 'distance' && Ht.optionsOf({ heatBy: 'distance', distance: 100 }).distance === 100; })());
 ok('...the rules on Home say the length of the race', (() => { const r = (s: object) => (Hs.rules(s, { typeLabel: 'Race', distUnit: 'm' }).find((x: string[]) => x[0] === 'Length') || [])[1];
-  return r({ sessionType: 'race', raceBy: 'distance', distance: 100 }) === '100 m' && r({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'laps' }) === '100 m, the same laps in every lane' && r({ sessionType: 'race', laps: 12 }) === '12 laps'
-    && r({ sessionType: 'heats', heatBy: 'distance', distance: 60, heats: 2 }) === '2 heats of 60 m' && r({ sessionType: 'endurance', enduranceBy: 'distance', distance: 500 }) === '500 m'; })());
+  return r({ sessionType: 'race', raceBy: 'distance', distance: 100 }) === '100 m' && r({ sessionType: 'race', laps: 12 }) === '12 laps'
+    && r({ sessionType: 'heats', heatBy: 'distance', distance: 60, heats: 2 }) === '2 heats of 60 m'; })());
 ok('...in feet when the unit says feet', (Hs.rules({ sessionType: 'race', raceBy: 'distance', distance: 100 }, { typeLabel: 'Race', distUnit: 'ft' }).find((x: string[]) => x[0] === 'Length') || [])[1] === '328 ft');
 
 // ---- found by changing the code on purpose (mutation check): the corners ----
 const An = require('../renderer/announcer.js');
-ok('heats with a time or with nothing said are not limited by a distance (only heats by distance are)', !Ds.isOn({ sessionType: 'heats', heatBy: 'time', distance: 100 }) && !Ds.isOn({ sessionType: 'heats', distance: 100 }) && !Ds.isOn({ sessionType: 'endurance', enduranceBy: 'heats', heatBy: 'time' }));
-{
-  const odd = { length: 12, lanes: 2, laneModifier: 'measured', laneLengths: '11, 13' };
-  ok('the track length is the length of the track when it is given, not the longest lane (12 m with lanes of 11 m and 13 m)', Ds.reference(odd, 2) === 12 && Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'laps' }, odd, 2).lanes.map((l: DistanceLane) => l.laps).join() === '9,9');
-}
-{
-  const c = Ds.config({ sessionType: 'race', raceBy: 'distance', distance: 100, distanceMode: 'laps' }, { lanes: 2, laneModifier: 'measured', laneLengths: ', 10' }, 2);
-  ok('the same number of laps with a lane that has no length: that lane has no laps or distance of its own (the other lane has 10 laps)', c.lanes[0].length === 0 && c.lanes[0].laps === 0 && c.lanes[0].distance === 0 && c.lanes[0].asked === 0 && c.lanes[1].laps === 10 && c.lanes[1].distance === 100);
-}
-ok('the same number of laps is no problem on a track with a length, and is one without', Ds.problem({ ...dist, distanceMode: 'laps' }, measured, 3) === '' && /no length/.test(Ds.problem({ ...dist, distanceMode: 'laps' }, { lanes: 2 }, 2)));
+ok('heats with a time or with nothing said are not limited by a distance (only heats by distance are)', !Ds.isOn({ sessionType: 'heats', heatBy: 'time', distance: 100 }) && !Ds.isOn({ sessionType: 'heats', distance: 100 }));
 ok('the laps left are never below 0, and the laps to drive are whole laps', Ds.look(10, 12, 10, null).lapsLeft === 0 && Ds.look(10, 12, 10, null).left === 0 && Ds.look(10, 1, 2.7, null).lapsTarget === 2 && Ds.look(10, 1, 2.7, null).target === 20);
 ok('1000 m is a kilometre and 999 m is not', Ds.text(1000, 'm') === '1.00 km' && Ds.text(999, 'm') === '999 m' && Ds.text(999.4, 'm') === '999 m');
 ok('the lap time to expect looks at the last three laps (not two)', near(Ds.expectedLap([6000, 5000, 5300, 4900]), 5066.6666667) && near(Ds.expectedLap([6000, 5300]), 5650));
@@ -264,12 +236,12 @@ ok('the lap time to expect looks at the last three laps (not two)', near(Ds.expe
 }
 {
   // a car that is disqualified does not count as having driven its distance
-  const e = mk({ distance: 150, distanceMode: 'manual', laneDistances: '50' }, {}, [people[0], people[2]]); // lane 1: 5 laps (50 m), lane 3: 15 laps (150 m)
+  const e = mk({ distance: 50 }, {}, [people[0], people[2]]); // lane 1: 5 laps (50 m), lane 3: 5 laps (52.5 m)
   for (let n = 1; n <= 5; n++) e.cross(0, n * 5000);
-  for (let n = 1; n <= 12; n++) e.cross(1, n * 5000 + 100);
+  for (let n = 1; n <= 4; n++) e.cross(1, n * 5000 + 100);
   const before = e.standings().map((r: SF.RaceStanding) => r.car.driverName).join();
   e.cars[0].dq = true;
-  ok('a car that has driven its distance ranks first; when it is disqualified the car with more distance driven goes ahead of it (Kim 126 m, Alex 50 m)', before === 'Alex,Kim' && e.standings().map((r: SF.RaceStanding) => r.car.driverName).join() === 'Kim,Alex');
+  ok('a car that has driven its distance ranks first; when it is disqualified the other car goes ahead of it (Kim 42 m, Alex 50 m)', before === 'Alex,Kim' && e.standings().map((r: SF.RaceStanding) => r.car.driverName).join() === 'Kim,Alex');
 }
 {
   // the cars that have reached their distance rank by their time including the penalties and the review
@@ -302,7 +274,7 @@ ok('the lap time to expect looks at the last three laps (not two)', near(Ds.expe
 {
   // a race laps count with swaps: the laps taken away
   const e = mk({ distance: 52 }); [5000, 10000, 15000].forEach(t => e.cross(0, t));
-  ok('Laps To Go counts the laps that count (a refused swap takes a lap away: 3 laps driven, 1 taken away, 4 to go)', W(e, 15000, 'lapstogo', 0, { show: 'number' }).html === '3' && (e.cars[0].swapLost = 1, W(e, 15000, 'lapstogo', 0, { show: 'number' }).html === '4'));
+  ok('Laps To Go counts the laps that count (the Race Director takes a lap away: 3 laps driven, 1 taken away, 4 to go)', W(e, 15000, 'lapstogo', 0, { show: 'number' }).html === '3' && (e.adjust(0, { laps: -1 }), W(e, 15000, 'lapstogo', 0, { show: 'number' }).html === '4'));
 }
 {
   // Race Laps follows the car that leads, whichever lane it is in (lane 3 has 5 laps, the others 6)
@@ -319,7 +291,7 @@ ok('the lap time to expect looks at the last three laps (not two)', near(Ds.expe
   for (let n = 1; n <= 4; n++) e2.cross(0, n * 5000);
   ok('...and not for a car that has more laps to drive (Alex on lane 1 has driven 4 of 6)', !a2.observe(e2, { phase: 'running', now: 20000 }).some((x: SF.ObservedCall) => x.call === 'lastlap'));
 }
-ok('the choice of how a race is limited is only asked for a race (not for heats, where heats have their own choice)', !fieldKeys({ sessionType: 'heats' }).includes('raceBy') && !fieldKeys({ sessionType: 'endurance', enduranceBy: 'distance' }).includes('raceBy') && fieldKeys({ sessionType: 'race' }).includes('raceBy'));
+ok('the choice of how a race is limited is only asked for a race (not for heats, where heats have their own choice)', !fieldKeys({ sessionType: 'heats' }).includes('raceBy') && fieldKeys({ sessionType: 'race' }).includes('raceBy'));
 ok('the plan of the heats says the distance of a final when it has its own, and nothing when it is as long as a heat', (() => {
   const st = { heats: 2, count: 4, lanes: 2, equal: true, maxHeats: 1, minHeats: 1 }, text = (f: number) => Ht.summary({ stats: st, setup: { heatBy: 'distance', distance: 100, finals: 'a', finalDistance: f, heatPlan: 'manual' }, names: [], unit: 'm' }).join('|');
   return text(150).includes('A final is 150 m long.') && !text(0).includes('A final is'); })());

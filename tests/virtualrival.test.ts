@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const V=require('../renderer/virtualrival'),E=require('../renderer/engine'),Live=require('../renderer/liveshare'),Tw=require('../renderer/tyrewear'),Wx=require('../renderer/weather'),Dm=require('../renderer/damage'),Sc=require('../renderer/safetycar'),Ps=require('../renderer/pushsave');
+const V=require('../renderer/virtualrival'),E=require('../renderer/engine'),Live=require('../renderer/liveshare'),Tw=require('../renderer/tyrewear'),Wx=require('../renderer/weather'),Dm=require('../renderer/damage');
 /** A lap of the replay of a recording (VirtualRival.sequence). */
 interface VRTestSeqLap { time: number }
 /** A row of the classification that includes the virtual rivals (engine.ts displayStandings). */
@@ -42,9 +42,9 @@ test('timed and distance replay finishes use the correct clock and source lane l
  r=mk({distance:{distance:40,lanes:[{lane:0,length:20,laps:2}],max:0}});r.tick(17100);assert.equal(r.rivals[0].laps.length,2);assert(r.rivals[0].done);
 });
 test('physical race systems produce identical state with and without a rival',()=>{
- const extra={fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},penalty:E.penaltyConfig({everyPoints:1,everySeconds:2}),tyrewear:Tw.clean({setsMode:'none'}),weather:Wx.clean({startMode:'director'},1),damage:Dm.clean({deslotMs:20000}),pushsave:Ps.clean({mode:'median'}),safetycar:Sc.clean({target:10000}),bop:{on:true}};
+ const extra={fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},penalty:E.penaltyConfig({everyPoints:1,everySeconds:2}),tyrewear:Tw.clean({setsMode:'none'}),weather:Wx.clean({startMode:'director'},1),damage:Dm.clean({deslotMs:20000})};
  const a=E.createRace(cfg(extra)),b=E.createRace(cfg({...extra,virtualRivals:[]}));
- for(const r of [a,b]){r.start(100);r.cross(0,10100);r.setSystem('fuel',false,11100);r.cross(0,20100);r.setSystem('fuel',true,21100);r.addPoints(0,1,22100);r.block(0,25100,true);r.tick(28100);r.unblock(0,29100);r.setFlag('red',30100);r.setFlag('red',40100);r.cross(0,50100);}
+ for(const r of [a,b]){r.start(100);r.cross(0,10100);r.cross(0,20100);r.addPoints(0,1,22100);r.block(0,25100,true);r.tick(28100);r.unblock(0,29100);r.setFlag('red',30100);r.setFlag('red',40100);r.cross(0,50100);}
  assert.deepEqual(a.cars,b.cars);assert.deepEqual(a.events,b.events);assert(a.rivals[0].laps.length>0);assert.equal(a.rivals[0].points,0);assert.equal(a.rivals[0].carId,'');
 });
 test('snapshot and remote viewer reconstruct replay from frozen settings, without drift or duplicates',()=>{
@@ -53,7 +53,7 @@ test('snapshot and remote viewer reconstruct replay from frozen settings, withou
 });
 test('leaderboards, reusable row widgets and results render rivals without hardware lookups',()=>{
  const r=mk({virtualRivals:[entry(profile({mode:'competitor'})),{...entry(),driverId:'comparison'}]});r.cross(0,10100);const S=Live.makeShared(context(r,10100));assert.equal(S.standings().length,3);assert(S.carByLane(-1).virtualRival);
- for(const type of ['name','avatar','carname','position','laptime','gap','bestlap','avglap','medlap','fuel','pace','tyrelife','totaltime','textlane','aiolane','aiotiming','aiodriver'])assert.equal(typeof Timing.content({type,lane:-1,opt:{}},S).html,'string',type);
+ for(const type of ['name','avatar','carname','position','laptime','gap','bestlap','avglap','medlap','fuel','tyrelife','totaltime','textlane','aiolane','aiotiming','aiodriver'])assert.equal(typeof Timing.content({type,lane:-1,opt:{}},S).html,'string',type);
  assert(Timing.content({type:'aiolane',lane:-1,opt:{}},S).html.includes('Virtual rival'));
  const composition={root:{kind:'column',children:[{kind:'value',key:'laps'},{kind:'component',component:'aiotiming'}]}};
  assert(Timing.content({type:'textlane',lane:-1,opt:{composition}},S).html.includes('1'));

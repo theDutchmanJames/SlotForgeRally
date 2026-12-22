@@ -8,7 +8,6 @@ const LAP = [
   'sessionId',
   'driverId',
   'virtualRival',
-  'token',
   'heat',
   'lapNumber',
   'time',
@@ -28,7 +27,7 @@ function jsonSources(db: SF.JsonDatabaseHandle, revision: string) {
   let cached = sourceIds.get(db);
   if (!cached || cached.revision !== revision || cached.laps !== db.data.laps) {
     const ids = new Set<string | undefined>();
-    for (const l of db.data.laps) if (!l.virtualRival && !l.token) ids.add(l.sessionId);
+    for (const l of db.data.laps) if (!l.virtualRival) ids.add(l.sessionId);
     cached = { revision, laps: db.data.laps, ids };
     sourceIds.set(db, cached);
   }
@@ -148,11 +147,11 @@ function sqlite(store: SF.SqliteWorkSession, kind: string, entity: string, value
         if (typeof champ === 'string') ids.add(champ);
       }
       if (kind === 'rival-sources') {
-        // EXISTS stops at the first physical, non-token lap. The lap_session index
+        // EXISTS stops at the first physical lap. The lap_session index
         // avoids reconstructing the full lap history just to offer recordings.
         rows = store
           .statement(
-            `SELECT h.id,h.ordinal FROM history_sessions h WHERE h.ordinal>? AND EXISTS(SELECT 1 FROM lap_index l JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]' WHERE l.sessionId=h.id AND COALESCE(json_extract(f.json,'$.virtualRival'),0) IN (0,'') AND COALESCE(json_extract(f.json,'$.token'),0) IN (0,'')) ORDER BY h.ordinal LIMIT ?`
+            `SELECT h.id,h.ordinal FROM history_sessions h WHERE h.ordinal>? AND EXISTS(SELECT 1 FROM lap_index l JOIN fields f ON f.entity='laps' AND f.id=l.id AND f.path='[]' WHERE l.sessionId=h.id AND COALESCE(json_extract(f.json,'$.virtualRival'),0) IN (0,'')) ORDER BY h.ordinal LIMIT ?`
           )
           .all(after, o.limit + 1);
       } else

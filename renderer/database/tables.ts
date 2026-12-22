@@ -163,37 +163,8 @@ const twTable = (
     return `<button type="button" class="btn${on ? ' on' : ''}" aria-pressed="${on}" data-twpreset="${k}" title="${esc(TyreWear.PRESETS[k].note)}">${esc(TyreWear.PRESETS[k].name)}</button>`;
   }
 ).join('')}</span></div>
-  <p class="muted">Set the life you want at normal pace, before weather, temperature and Push &amp; Save modifiers. Standard is in between, Sprint wears quickly (short races, many stops), and Endurance wears slowly.</p>
+  <p class="muted">Set the life you want at normal pace, before weather and temperature modifiers. Standard is in between, Sprint wears quickly (short races, many stops), and Endurance wears slowly.</p>
   <div class="twtable" id="tw-table">${twHead(unit)}${twRows(tyres, unit, sel)}</div><p><button type="button" class="btn" data-twadd="1"${Object.keys(tyres).filter(k => k.startsWith('C_')).length >= 32 ? ' disabled' : ''}>Add custom tyre</button></p>${twProfile(tyres, unit, sel)}`;
-// the ready-made push and save systems (field type 'pspresets', 1.54.0): a button for each that fills in the four wear numbers
-const psNote = (k: string) => {
-  const n = (PushSave.PRESETS as Record<string, { name: string; note: string }>)[k].note;
-  return /[.!?]$/.test(n) ? n : n + '.';
-};
-const psPresets = (key: string) =>
-  `<div class="fu-cards" role="group" aria-label="Ready-made systems">${PushSave.PRESET_KEYS.map(k => {
-    const on = key === k;
-    return `<button type="button" class="fu-card${on ? ' on' : ''}" aria-pressed="${on}" data-pspreset="${k}"><span class="fu-ct"><b>${esc((PushSave.PRESETS as Record<string, { name: string; note: string }>)[k].name)}</b></span><span class="fu-cd">${esc(psNote(k))}</span><span class="fu-ck" aria-hidden="true">${Icons.svg('check', { size: 18, stroke: 1.8 })}</span></button>`;
-  }).join('')}</div>`; // (1.76.0: cards, as in the design; the one whose four numbers the form holds is marked)
-// Native range controls keep the Pace markers genuinely draggable (mouse, touch and keyboard).
-const psCurveNumber = (v: string | number | null | undefined, d: number) => {
-  const n = Number(String(v === undefined || v === null ? '' : v).replace(',', '.'));
-  return Number.isFinite(n) ? Math.max(0.1, Math.min(100, n)) : d;
-};
-const psCurveData = (get: SF.FormGet) => {
-  const push = Math.min(50, psCurveNumber(get('pushAt'), PushSave.DEFAULTS.pushAt)),
-    save = psCurveNumber(get('saveAt'), PushSave.DEFAULTS.saveAt),
-    tr = (state.refs.tracks || []).find((x: SF.Track) => x.id === get('previewTrack')),
-    target = Number(tr && tr.targetLap) > 0 ? Number(tr!.targetLap) * 1000 : 0;
-  const time = (pct: number) => (target ? `${((target * (1 + pct / 100)) / 1000).toFixed(3)} s` : `${pct < 0 ? '' : '+'}${pct}%`);
-  return { push, save, target, time };
-};
-const psCurve = (get: SF.FormGet) => {
-  if (get('mode') === 'legacy')
-    return '<div class="pscurve legacy"><b>Best-lap reference</b><span class="muted">This saved system keeps its earlier pace model. Choose the driver pace benchmark model to use App Settings > Calculations.</span></div>';
-  const { push, save, target, time } = psCurveData(get);
-  return `<div class="pscurve" id="ps-curve"><div class="pscurve-labels"><span>Faster</span><strong>${esc(time(-push))}</strong><b>${esc(target ? time(0) : 'Driver benchmark')}</b><strong>${esc(time(save))}</strong><span>Slower</span></div><div class="pscurve-track"><i class="pscurve-fast"></i><i class="pscurve-mid"></i><i class="pscurve-save"></i><input type="range" min="0.1" max="50" step="0.1" value="${push}" data-pscurve="pushAt" aria-label="Full push: percent faster than the benchmark"><input type="range" min="0.1" max="100" step="0.1" value="${save}" data-pscurve="saveAt" aria-label="Full save: percent slower than the benchmark"></div><p><b>Full push</b> at ${esc(time(-push))} · the App Settings <b>benchmark</b> is normal use and wear · <b>full save</b> at ${esc(time(save))}. Drag either marker or type the exact value below.</p></div>`;
-};
 // the weather table of a tyre wear system (field type 'wxmult'): how much more or less every kind of tyre wears in every weather
 const twWeatherGraph = (mult: Record<string, Record<string, unknown>> | null | undefined) => {
   const n = (state: string, kind: string) => {
@@ -256,7 +227,7 @@ const calcHtml = (
 
 // The weather system (1.74.0): the bar of the weather over the race (field type 'wxtimeline': the sentence code draws the bar into rs-strip), the table of how much the wrong tyres hinder a car (type 'wxhinder', 12 numbers)
 // and the table of the conditions on the track (type 'wxcond', 16 numbers). The numbers are ordinary settings (ui 'cell', ids f-<setting>) that the table draws, so the form reads and saves them as before.
-const BAR_TYPES = ['wxtimeline', 'pstimeline', 'sctimeline']; // (a bar that the form draws from the numbers: the weather over the race, the pace of a lap, the part of the race where a flag can come; none of them is a setting)
+const BAR_TYPES = ['wxtimeline']; // (a bar that the form draws from the numbers: the weather over the race; it is not a setting)
 const wxTyreName = (c: string) => (c === 'dry' ? 'Dry tyres' : c === 'inter' ? 'Intermediate' : 'Wet');
 // Weather has four discrete states, so a heat map says more than a pretend line
 // chart: every cell is both the editable rule and a proportional visual bar.
@@ -289,7 +260,7 @@ const wxHinderPreview = (get: SF.FormGet, focus: { state: string; cls: string } 
   if (get('hTank') === 'on') effects.push(`<span><b>${pct}%</b> smaller tank <small>×${factor(1 - pct / 100)}</small></span>`);
   return `<div class="wxhpreview-head"><span class="wxhstate wx-${state}">${esc(Wx.stateName(state))}</span><b>${esc(wxTyreName(cls))}</b><strong>${pct}% fuel handicap</strong></div>
     <div class="wxhpreview-effects">${effects.length ? effects.join('') : '<span>No fuel effect is enabled.</span>'}</div>
-    <p>It changes fuel strategy, never the measured lap time. Weather, Balance of Power and Tyre Wear add per enabled effect, up to 90%.</p>`;
+    <p>It changes fuel strategy, never the measured lap time. Weather and Tyre Wear add per enabled effect, up to 90%.</p>`;
 };
 const wxHinderMap = (get: SF.FormGet, focus: { state: string; cls: string } | null | undefined) => {
   const preset = wxHinderPresetOf(get);

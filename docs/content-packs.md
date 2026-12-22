@@ -28,7 +28,7 @@ Supported content:
 - Race Screen layouts, leaderboard row designs, chart designs and Widget Builder designs.
 - Image sets containing embedded PNG, JPEG, WebP or GIF images.
 - Audio sets with speech text and embedded MP3, WAV, OGG, WebM or MP4 audio.
-- Fuel, Penalty, Damage, Tyre Wear, Safety Car, Push & Save and Weather System presets.
+- Fuel, Penalty, Damage, Tyre Wear and Weather System presets.
 - App colour palettes: background, panels, text, quiet text, lines and accent.
 
 Only distribute media and content you have permission to share. The pack's licence field describes its sharing terms; it does not grant rights to other people's material.

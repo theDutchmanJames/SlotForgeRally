@@ -41,12 +41,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     d.racesetups.forEach((r: SF.RaceSetup) => {
       if (r.track === id) r.track = '';
     });
-    d.fuelrules.forEach((f: SF.FuelRule) => {
-      if (f.paceTrack === id) {
-        f.paceTrack = '';
-        f.paceSource = 'constant';
-      }
-    });
     d.virtualrivalsystems.forEach((v: { trackId?: string }) => {
       if (v.trackId === id) v.trackId = '';
     }); // (the replay keeps its laps; the editor asks for a recording with a track again)

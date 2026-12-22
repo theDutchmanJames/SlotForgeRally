@@ -656,24 +656,8 @@ async function settingsStorageHtml() {
     : '';
   return {
     backend: storage.backend,
-    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Any pre-conversion JSON files are retained, but no longer receive updates. Make a backup before moving to an older build.</p>' : '<p>SQLite saves individual records without rewriting the whole collection. SlotForge Rally will restart, convert and verify a separate copy, then switch storage. Your original files are kept. Allow enough disk space for the original files, recovery copy and SQLite database.</p><button class="btn" id="sqliteactivate">Convert to SQLite and restart…</button>'}${storageUsage}<p id="storagemsg" role="status"></p>`
+    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Make a backup before moving to an older build.</p>' : ''}${storageUsage}`
   };
-}
-function settingsStorageBind() {
-  const $ = (id: string) => document.getElementById(id);
-  if ($('sqliteactivate'))
-    $('sqliteactivate').onclick = async () => {
-      const button = $('sqliteactivate');
-      button.disabled = true;
-      try {
-        const result = await api.activateSqlite();
-        $('storagemsg').textContent = result.restarting ? 'Restarting to convert a verified copy…' : 'Conversion cancelled.';
-      } catch (e: unknown) {
-        $('storagemsg').textContent = (e as Error).message;
-      } finally {
-        button.disabled = false;
-      }
-    };
 }
 // only: the topics of General that this page shows (2.4.0, Settings Hub: Display and units, Home and club, Performance, Updates and help)
 async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
@@ -710,7 +694,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the Live Race pages and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
     <div class="field" style="max-width:480px"><label for="speedunit">Speed unit in the tables (Results and Records, the PDF of a session)</label>
       <select id="speedunit">${Speed.UNITS.map(([k, t]) => `<option value="${k}"${k === su ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">The average speed and the scale speed of the laps, sessions, stints and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
+      <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
     <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the race report, the heat list, the standings, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
       <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF of a race can change it too.</span></div>

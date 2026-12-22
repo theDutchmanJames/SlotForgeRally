@@ -140,10 +140,9 @@ const WB_VAR_GROUPS = [
   ['Driver', ['name', 'nickname', 'callsign', 'team', 'car', 'lane', 'driver', 'drivers']],
   ['Position', ['position', 'gap', 'champ', 'leader', 'interval', 'classpos']],
   ['Laps & times', ['lap', 'laps', 'laptime', 'last', 'best', 'avg', 'median', 'record', 'speed', 'speedreal', 'fastest', 'trackrecord']],
-  ['Fuel & tyres', ['fuel', 'fuelpct', 'tyre', 'pits', 'pit', 'bop']],
+  ['Fuel & tyres', ['fuel', 'fuelpct', 'tyre', 'pits', 'pit']],
   ['Penalties & damage', ['penpoints', 'pentime', 'damage', 'damagelevel', 'repairs', 'failure', 'failures']],
   ['Distance', ['distance', 'distleft', 'lapstogo']],
-  ['Endurance', ['nextdriver', 'swap', 'stint']],
   ['Race', ['timeleft', 'elapsed', 'flag', 'weather', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
 ];
 const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];

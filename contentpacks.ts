@@ -18,11 +18,7 @@ const ENTITIES = [
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
-  'weathersystems',
-  'bopsystems',
-  'tokensystems'
+  'weathersystems'
 ];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);

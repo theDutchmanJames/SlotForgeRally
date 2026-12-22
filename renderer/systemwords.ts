@@ -1,11 +1,11 @@
-// The words of the system forms with a rail (1.73.0): a Penalty system and a Damage system, and (1.74.0) a Weather system, and (1.75.0) a Tyre wear system, and (1.76.0) a Safety car system, a Push and save system and a Fuel system. The form of a system has a header (the picture of the system, its name, a few pills and "Ready to use"),
+// The words of the system forms with a rail (1.73.0): a Penalty system and a Damage system, and (1.74.0) a Weather system, and (1.75.0) a Tyre wear system, and (1.76.0) a Fuel system. The form of a system has a header (the picture of the system, its name, a few pills and "Ready to use"),
 // a sentence "In plain words" that reads the whole system back, and a rail with a short note and a dot for every section; this file works out those words from the values of the form and nothing
 // else (no screen, no storage), so they can be tested on their own. It is the same idea as setupwords.js for a race setup, and the numbers come from the rules of the race itself: the time of a
 // penalty from engine.js (penaltyConfig, penaltyMs) and the levels of damage from damage.js (clean), so the words say what the race will do, also for a setting that is empty or wrong.
 //   v: the values of the form, by setting (every value may be text), and the lists as the form holds them while they are edited:
 //      penaltysystems: types (the special penalties)   damagesystems: levels, incidents, failures (the rows of the three tables)   weathersystems: no lists (its tables are plain numbers: the 12 of the hindrance table and the 16 conditions)
 //      tyrewearsystems: tyres, mult, sets (the three tables as the form holds them while they are edited) and disp ('m' or 'ft': the distance unit of the app)
-//      safetycarsystems, pushsavesystems, fuelrules (1.76.0): no lists, only the settings of the form
+//      fuelrules (1.76.0): no lists, only the settings of the form
 //   ctx: { lists: { types, levels, incidents, failures: the rows a new system starts with } } (only to see what has been changed from the standard)
 //   describe -> { pills: [{ text, tone: 'hi' | '' }], say: [{ t, b }], ready: { ok, text }, notes: { section: { tone, parts } }, strip }
 //   rail     -> { section: { rail (the short note), row (the line of a section that is closed), state: 'ok' | 'todo' | 'plain' } }
@@ -793,14 +793,7 @@ const SystemWordsLib = (function (root: any) {
       shown = named.length ? named : allowed.slice(0, 3);
     const lasts = (c: string) => (C.tyres[c].wear > 0 ? TW.lastsText(C.unit, disp, C.tyres[c].wear) : ''); // ('' = this tyre does not wear)
     const calls = C.calls,
-      where =
-        C.practice && C.qualifying
-          ? 'races, practice and qualifying'
-          : C.practice
-            ? 'races and practice'
-            : C.qualifying
-              ? 'races and qualifying'
-              : 'races only';
+      where = C.practice ? 'races and practice' : 'races only';
     return { TW, X, C, disp, dist, allowed, shown, nameOf, lasts, calls, where, per: dist ? `per 100 ${disp}` : 'per lap' };
   }
   // bold words in a list: a, b and c
@@ -849,11 +842,7 @@ const SystemWordsLib = (function (root: any) {
       });
       say.push(T('.'));
     }
-    say.push(
-      T(' Pace-related tyre savings and extra wear are controlled by '),
-      B('Push & Save'),
-      T('. Weather and temperature apply separately.')
-    );
+    say.push(T(' Weather and temperature apply separately.'));
     // what worn tyres do: the fuel levers, and what happens at 0%
     const lv = [C.levers.use && 'the fuel use', C.levers.rate && 'the refuelling speed', C.levers.tank && 'the size of the tank'].filter(
       Boolean
@@ -913,11 +902,7 @@ const SystemWordsLib = (function (root: any) {
     const notes: Record<string, SF.SystemWordsNote> = {
       basics: {
         tone: 'info',
-        parts: [
-          T(
-            'A race, a timed race, heats and an Endurance Race always have tyre wear when the race setup has this system. A Time Token Session never does.'
-          )
-        ]
+        parts: [T('A race and heats always have tyre wear when the race setup has this system.')]
       }
     };
     if (C.crit > C.warn)
@@ -950,7 +935,7 @@ const SystemWordsLib = (function (root: any) {
       });
     // Basics
     out.basics = entry(
-      `${o.dist ? 'Per distance' : 'Per lap'} · ${C.practice || C.qualifying ? (C.practice && C.qualifying ? 'race, practice, qualifying' : C.practice ? 'race and practice' : 'race and qualifying') : 'race only'}`,
+      `${o.dist ? 'Per distance' : 'Per lap'} · ${C.practice ? 'race and practice' : 'race only'}`,
       `wear is counted ${o.per}, in ${o.where}`,
       named ? 'ok' : 'todo'
     );
@@ -1043,407 +1028,19 @@ const SystemWordsLib = (function (root: any) {
     return out;
   }
 
-  // ---------------------------------------------------------------- Safety car system (1.76.0)
-  // The numbers are the ones the race uses (safetycar.js, clean), so the words say what the race will do, also for a box that is empty or wrong.
-  const scar = () => (typeof module !== 'undefined' ? require!('./safetycar.js') : root.SafetyCar);
-  const flagsNone = (rn: NonNullable<SF.SafetyCarSettings['rnd']>) =>
-    rn.mode === 'range' ? rn.max === 0 : rn.min === 0 && !(rn.mode === 'atleast' && rn.more > 0); // (the chance is there, but no flag is drawn)
-  const FLAG_COUNT = (rn: NonNullable<SF.SafetyCarSettings['rnd']>) =>
-    rn.mode === 'range'
-      ? [B(`${rn.min} to ${rn.max} flags`)]
-      : rn.mode === 'atleast' && rn.more > 0
-        ? [B(`at least ${plural(rn.min, 'flag', 'flags')}`)]
-        : [T('exactly '), B(plural(rn.min, 'flag', 'flags'))]; // (no flag at all is told before this, by flagsNone)
-  // the bar "Where in the race a flag can come": a part without flags, the part with them, a part without flags (the ticks are left out where they would run into each other)
-  function stripSafetyCar(rn: SF.SafetyCarSettings['rnd']) {
-    if (!rn) return null;
-    const a = round(rn.from),
-      b = round(rn.to);
-    if (rn.chance <= 0 || flagsNone(rn)) return { parts: [], ticks: [], text: 'No race gets a flag', message: 'No race gets a flag.' }; // (on, but the chance or the number is 0)
-    if (!(b > a))
-      return {
-        parts: [],
-        ticks: [],
-        text: `A flag can only come at ${a}% of the race`,
-        message: `A flag can only come at ${a}% of the race.`
-      };
-    const parts = [];
-    if (a > 0) parts.push({ name: 'No flags', left: 0, width: a, kind: 'none', step: 1, of: 2 });
-    parts.push({ name: 'Random flags can come here', left: a, width: round(b - a), kind: 'flags', step: 2, of: 2 });
-    if (b < 100) parts.push({ name: 'No flags', left: b, width: round(100 - b), kind: 'none', step: 1, of: 2 });
-    const want = [0, 100, a, b].filter((x, i, l) => l.indexOf(x) === i),
-      keep: number[] = [];
-    want.forEach(at => {
-      if (keep.every(k => Math.abs(k - at) >= 8)) keep.push(at);
-    }); // (a number that would run into another one is left out)
-    return {
-      parts,
-      ticks: [0, a, b, 100]
-        .filter((x, i, l) => l.indexOf(x) === i)
-        .map(at => ({ at, label: `${at}%`, show: keep.includes(at), end: at === 100 })),
-      text: `Random flags can come between ${a}% and ${b}% of the race`
-    };
-  }
-  function describeSafetyCar(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const SC = scar(),
-      C: SF.SafetyCarSettings = SC.clean(v),
-      rn = C.rnd,
-      track = ctx && ctx.track;
-    const pills = [
-      { text: C.target > 0 ? `Laps slower than ${SC.secText(C.target)}` : 'No limit on lap times', tone: 'hi' },
-      { text: C.pit > 0 ? `Pit work ${C.pit}% shorter` : 'Pit work as usual', tone: '' }
-    ];
-    if (rn) pills.push({ text: 'Random flags on', tone: '' });
-    const say = [T('The Safety Car is out while the yellow flag is up, including a yellow Track Call.')];
-    if (C.target > 0)
-      say.push(
-        T(' Cars must drive laps '),
-        B(`slower than ${secs(C.target / 1000)}`),
-        T(C.points > 0 ? ', and a lap that is too fast gives ' : ', and a lap that is too fast is '),
-        B(C.points > 0 ? ppts(C.points) : 'only called out'),
-        T('.')
-      );
-    else say.push(T(' There is '), B('no limit'), T(' on the lap time.'));
-    say.push(T(' The work in a pit stop takes '), B(C.pit > 0 ? `${C.pit}% less time` : 'as long as usual'), T('.'));
-    if (track && text(track.name).trim())
-      say.push(
-        T(' The reference Track is '),
-        B(text(track.name).trim()),
-        T(Number(track.targetLap) > 0 ? ` (${secs(Number(track.targetLap))})` : ', which has no reference lap time yet'),
-        T('.')
-      );
-    if (rn && (rn.chance <= 0 || flagsNone(rn)))
-      say.push(
-        T(' Random yellow flags are '),
-        B('on'),
-        T(rn.chance <= 0 ? ', but the chance is ' : ', but the number of flags is '),
-        B(rn.chance <= 0 ? '0%' : '0'),
-        T(', so no race gets any.')
-      );
-    else if (rn) {
-      const most = rn.mode === 'range' ? rn.max : rn.min,
-        several = most > 1 || (rn.mode === 'atleast' && rn.more > 0);
-      say.push(T(' Random yellow flags are '), B('on'), T(rn.chance < 100 ? ': ' : ': every race gets '));
-      if (rn.chance < 100) say.push(B(`${round(rn.chance)}%`), T(' of the races get '));
-      say.push(...FLAG_COUNT(rn));
-      if (rn.from === rn.to) say.push(T(', at '), B(pctN(rn.from)), T(' of the race'));
-      else say.push(T(', somewhere between '), B(pctN(rn.from)), T(' and '), B(pctN(rn.to)), T(' of the race'));
-      if (several && rn.gap > 0) say.push(T(' and at least '), B(secs(rn.gap / 1000)), T(' apart'));
-      say.push(T('.'));
-      if (rn.mode === 'atleast' && rn.more > 0)
-        say.push(T(' After that each further flag has a '), B(`${round(rn.more)}% chance`), T(', one after the other.'));
-      if (rn.end === 'director') say.push(T(' A flag stays up '), B('until the Race Director lifts it'), T('.'));
-      else
-        say.push(
-          T(' Each flag lasts '),
-          B(rn.lenMax > rn.lenMin ? `between ${round(rn.lenMin / 1000)} and ${secs(rn.lenMax / 1000)}` : secs(rn.lenMin / 1000)),
-          T(' and '),
-          B('ends by itself'),
-          T('.')
-        );
-      if (rn.warn > 0) say.push(T(' A warning comes '), B(secs(rn.warn / 1000)), T(' before a flag.'));
-      if (rn.pitExit) say.push(T(' Cars in the pits are '), B('held at pit exit'), T(' until that Random Flag ends.'));
-      if (rn.note) say.push(T(' The Race Director instruction is '), B(rn.note), T('.'));
-    }
-    const parts = [T('The Safety Car is out while the yellow flag is up. Work in the pits goes faster behind it.')];
-    if (C.target <= 0) parts.push(T(' With no limit on the lap time no lap is too fast, so no penalty points are given.'));
-    else if (C.points > 0) parts.push(T(' Penalty points need a penalty system in the race setup.'));
-    return {
-      pills,
-      say,
-      ready: text(v.name).trim() ? READY.ok : READY.name,
-      notes: { behind: { tone: 'info', parts } },
-      strip: stripSafetyCar(rn)
-    };
-  }
-  const pctN = (n: number) => `${round(n)}%`;
-
-  function railSafetyCar(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const SC = scar(),
-      C: SF.SafetyCarSettings = SC.clean(v),
-      rn = C.rnd,
-      out: Record<string, ReturnType<typeof entry>> = {},
-      named = text(v.name).trim() !== '',
-      track = ctx && ctx.track;
-    const d = ctx.defaults || {},
-      d0 = SC.DEFAULTS;
-    // a setting that is typed and is not the standard one (an empty box counts as the standard, as the race does)
-    const changed = (keys: string[]) =>
-      keys.some((k: string) => {
-        const a = text(v[k]).trim(),
-          b = text(d[k] !== undefined ? d[k] : d0[k]).trim();
-        return a !== '' && num(a, a) !== num(b, b);
-      });
-    out.behind = entry(
-      C.target > 0 ? `Slower than ${SC.secText(C.target)}${C.points > 0 ? ` · ${pts(C.points)}` : ''}` : 'No lap limit',
-      `${C.target > 0 ? `laps slower than ${SC.secText(C.target)}${C.points > 0 ? ` (${ppts(C.points)} for a faster lap)` : ''}` : 'no limit on the lap time'}, ${C.pit > 0 ? `pit work ${C.pit}% shorter` : 'pit work as usual'}${track && text(track.name).trim() ? `; reference ${text(track.name).trim()}` : ''}`,
-      !named ? 'todo' : changed(['target', 'points', 'pitPercent']) ? 'ok' : 'plain'
-    );
-    // (2.4.0) the penalty points and the pit work are sections of their own
-    out.scpoints = entry(
-      C.target > 0 && C.points > 0 ? `${pts(C.points)} a faster lap` : 'None',
-      C.target > 0 && C.points > 0 ? `${ppts(C.points)} for every lap faster than the target` : 'no penalty points for a fast lap',
-      changed(['points']) ? 'ok' : 'plain'
-    );
-    out.scpit = entry(
-      C.pit > 0 ? `${C.pit}% shorter` : 'As usual',
-      C.pit > 0 ? `the work in the pits is ${C.pit}% shorter behind the Safety Car` : 'the work in the pits takes as long as usual',
-      changed(['pitPercent']) ? 'ok' : 'plain'
-    );
-    if (!rn) out.flags = entry('Off', 'random yellow flags are off', 'plain');
-    else if (rn.chance <= 0 || flagsNone(rn))
-      out.flags = entry(
-        'On · no flag will come',
-        `random yellow flags are on, but ${rn.chance <= 0 ? 'the chance is 0%' : 'the number of flags is 0'}, so no race gets any`,
-        'ok'
-      );
-    else {
-      const count =
-        rn.mode === 'range'
-          ? `${rn.min} to ${rn.max} flags`
-          : rn.mode === 'atleast' && rn.more > 0
-            ? `At least ${rn.min}`
-            : plural(rn.min, 'flag', 'flags');
-      const len =
-        rn.end === 'director'
-          ? 'until the Race Director lifts them'
-          : rn.lenMax > rn.lenMin
-            ? `${SC.secText(rn.lenMin)} to ${SC.secText(rn.lenMax)} each`
-            : `${SC.secText(rn.lenMin)} each`;
-      out.flags = entry(
-        `${count} · ${rn.from === rn.to ? `at ${pctN(rn.from)}` : `${pctN(rn.from)} to ${pctN(rn.to)}`}`,
-        `random yellow flags: ${count.charAt(0).toLowerCase() + count.slice(1)}${rn.chance < 100 ? ` (${round(rn.chance)}% chance in a race)` : ''}, ${len}, ${rn.from === rn.to ? `at ${pctN(rn.from)}` : `between ${pctN(rn.from)} and ${pctN(rn.to)}`} of the race${rn.pitExit ? '; hold at pit exit' : ''}${rn.note ? `; Director: ${rn.note}` : ''}`,
-        'ok'
-      );
-    }
-    return out;
-  }
-
-  // ---------------------------------------------------------------- Push and save system (1.76.0)
-  // The numbers are the ones the race uses (pushsave.js, clean). A saving pace that is not more than the normal pace is refused by the form when it is saved (the race would make it 1 more).
-  const psv = () => (typeof module !== 'undefined' ? require!('./pushsave.js') : root.PushSave);
-  const sign = (n: number | string) => `${round(n)}%`;
-  function pushSaveOf(v: SF.SystemFormValues) {
-    const PS = psv(),
-      C: SF.PushSaveSettings = PS.clean(v),
-      a = text(v.normal).trim(),
-      b = text(v.saveAt).trim();
-    const bad = a !== '' && b !== '' && Number.isFinite(num(a, NaN)) && Number.isFinite(num(b, NaN)) && num(b, NaN) <= num(a, NaN); // (what the form refuses when it is saved)
-    return { PS, C, bad, key: PS.presetOf(v) };
-  }
-  // the bar "The pace of a lap": from the best lap (flat out) to the normal pace (the usual wear), to the most saving pace and beyond (the wear stays as low as it gets)
-  function stripPushSave(C: SF.PushSaveSettings) {
-    const max = Math.max(C.saveAt * 1.35, C.saveAt + 2),
-      at = (n: number) => round((n / max) * 100),
-      a = at(C.normal),
-      b = at(C.saveAt);
-    const parts = [];
-    if (a > 0) parts.push({ name: 'Pushing', left: 0, width: a, kind: 'push', step: 1, of: 4 });
-    parts.push(
-      { name: 'Saving more and more', left: a, width: round(b - a), kind: 'save', step: 2, of: 4 },
-      { name: 'Most saving', left: b, width: round(100 - b), kind: 'most', step: 3, of: 4 }
-    ); // (of is the number of coloured parts plus 1, as in the bar of the damage levels: the colour of the last part is the strongest, never more)
-    return {
-      parts,
-      ticks: [
-        { at: 0, label: 'Flat out · the best lap', show: true },
-        { at: a, label: `Normal · +${sign(C.normal)}`, show: a >= 24 && a <= 60 },
-        { at: b, label: `Most saving · +${sign(C.saveAt)}`, show: b >= 30 && (!(a >= 24 && a <= 60) || b - a >= 30) }
-      ],
-      text: `Flat out is the best lap, normal pace is the best lap plus ${sign(C.normal)} and the most saving pace is the best lap plus ${sign(C.saveAt)}`
-    };
-  }
-  function describePushSave(v: SF.SystemFormValues) {
-    const { PS: _PS, C, bad } = pushSaveOf(v),
-      t = C.tyres,
-      f = C.fuel;
-    if (C.mode === 'median') {
-      const pills = [
-        { text: 'Driver pace benchmark', tone: 'hi' },
-        { text: `Full push: ${sign(C.pushAt)} faster`, tone: '' },
-        { text: `Full save: ${sign(C.saveAt)} slower`, tone: '' }
-      ];
-      const say = [
-        T('The '),
-        B('driver pace benchmark'),
-        T(' selected in App Settings > Calculations is normal use. A faster lap uses more and a slower lap uses less, smoothly up to '),
-        B(`${sign(C.pushAt)} faster`),
-        T(' for full push and '),
-        B(`${sign(C.saveAt)} slower`),
-        T(' for full save.')
-      ];
-      if (t.on)
-        say.push(
-          T(' Full push wears tyres '),
-          B(`${sign(t.extra)} more`),
-          T(' and full save wears them '),
-          B(`${sign(t.save)} less`),
-          T('.')
-        );
-      if (f.on)
-        say.push(T(' Full push uses '), B(`${sign(f.extra)} more fuel`), T(' and full save uses '), B(`${sign(f.save)} less`), T('.'));
-      if (!t.on && !f.on) say.push(T(' Both tyre and fuel effects are '), B('off'), T('.'));
-      say.push(
-        T(
-          ' Pit laps, red-flag interruptions and very slow laps have no pace effect. Yellow laps never teach the benchmark; a full-yellow lap '
-        ),
-        B(C.yellowSave ? 'uses full saving' : 'uses normal amounts'),
-        T(` from lap ${C.from}.`)
-      );
-      const strip = {
-        parts: [
-          { name: 'Full push', left: 0, width: 42, kind: 'push', step: 1, of: 3 },
-          { name: 'Benchmark', left: 42, width: 16, kind: 'normal', step: 2, of: 3 },
-          { name: 'Full save', left: 58, width: 42, kind: 'save', step: 3, of: 3 }
-        ],
-        ticks: [
-          { at: 42, label: `Push · ${sign(C.pushAt)} faster`, show: true },
-          { at: 50, label: 'Benchmark · normal use', show: true },
-          { at: 58, label: `Save · ${sign(C.saveAt)} slower`, show: true }
-        ],
-        text: `The selected pace benchmark is normal. Full push is ${sign(C.pushAt)} faster and full save is ${sign(C.saveAt)} slower.`
-      };
-      return { pills, say, ready: !text(v.name).trim() ? READY.name : READY.ok, notes: {}, strip };
-    }
-    const pills = [
-      { text: `Normal: best lap + ${sign(C.normal)}`, tone: 'hi' },
-      { text: `Most saving: best lap + ${sign(C.saveAt)}`, tone: '' },
-      { text: t.on && f.on ? 'Tyres and fuel' : t.on ? 'Tyres only' : f.on ? 'Fuel only' : 'No wear changed', tone: '' }
-    ];
-    const say = [
-      T('A car at its best lap is flat out, '),
-      B(sign(C.normal)),
-      T(' over it is '),
-      B('normal pace'),
-      T(' and '),
-      B(sign(C.saveAt)),
-      T(' over it is the '),
-      B('most saving pace'),
-      T('.')
-    ];
-    if (t.on && f.on)
-      say.push(
-        T(' Flat out wears the tyres '),
-        B(`${sign(t.extra)} more`),
-        T(' and uses '),
-        B(`${sign(f.extra)} more fuel`),
-        T('. The most saving pace wears them '),
-        B(`${sign(t.save)} less`),
-        T(' and uses '),
-        B(`${sign(f.save)} less`),
-        T('.')
-      );
-    else if (t.on)
-      say.push(
-        T(' Flat out wears the tyres '),
-        B(`${sign(t.extra)} more`),
-        T(' and the most saving pace '),
-        B(`${sign(t.save)} less`),
-        T('. The fuel is used '),
-        B('as usual'),
-        T('.')
-      );
-    else if (f.on)
-      say.push(
-        T(' Flat out uses '),
-        B(`${sign(f.extra)} more fuel`),
-        T(' and the most saving pace '),
-        B(`${sign(f.save)} less`),
-        T('. The tyres wear '),
-        B('as usual'),
-        T('.')
-      );
-    else say.push(T(' The pace changes '), B('nothing'), T(': the tyres wear and the fuel is used as usual.'));
-    say.push(
-      T(' The effect starts at lap '),
-      B(String(C.from)),
-      T(', and a lap under the yellow flag or the Safety Car '),
-      B(C.yellowSave ? 'counts as saving' : 'counts like any other lap'),
-      T('. A lap slower than '),
-      B(sign(C.slow)),
-      T(' of the best lap is no pace and wears as usual.')
-    );
-    const notes: Record<string, SF.SystemWordsNote> = {};
-    if (bad)
-      notes.pace = {
-        tone: 'warn',
-        parts: [
-          T('The most saving pace, '),
-          B(sign(num(v.saveAt, 0))),
-          T(', has to be more than the normal pace, '),
-          B(sign(C.normal)),
-          T(', or the system cannot be saved.')
-        ]
-      };
-    return { pills, say, ready: !text(v.name).trim() ? READY.name : bad ? READY.pace : READY.ok, notes, strip: stripPushSave(C) };
-  }
-  function railPushSave(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const { PS, C, bad, key } = pushSaveOf(v),
-      out: Record<string, ReturnType<typeof entry>> = {},
-      t = C.tyres,
-      f = C.fuel,
-      named = text(v.name).trim() !== '';
-    const d = ctx.defaults || {},
-      d0 = PS.DEFAULTS;
-    const changed = (keys: string[]) =>
-      keys.some((k: string) => {
-        const a = text(v[k]).trim(),
-          b = text(d[k] !== undefined ? d[k] : d0[k]).trim();
-        return a !== '' && num(a, a) !== num(b, b);
-      });
-    out.basics = entry(
-      key ? PS.PRESETS[key].name : 'Own numbers',
-      key ? `the ${PS.PRESETS[key].name} numbers for the wear` : 'your own numbers for the wear',
-      !named ? 'todo' : key === 'standard' ? 'plain' : 'ok'
-    );
-    out.pace =
-      C.mode === 'median'
-        ? entry(
-            `Benchmark · push ${sign(C.pushAt)} · save ${sign(C.saveAt)}`,
-            `App Settings chooses the driver pace benchmark; faster laps push and slower laps save`,
-            changed(['mode', 'pushAt', 'saveAt']) ? 'ok' : 'plain'
-          )
-        : entry(
-            `Normal +${sign(C.normal)} · saving +${sign(C.saveAt)}`,
-            `normal pace is the best lap plus ${sign(C.normal)}, the most saving pace the best lap plus ${sign(C.saveAt)}`,
-            bad ? 'todo' : changed(['normal', 'saveAt']) ? 'ok' : 'plain'
-          );
-    const side = (name: string, s: { on: boolean; extra: number; save: number }) =>
-      s.on ? `${name} +${sign(s.extra)} / −${sign(s.save)}` : `${name} off`;
-    out.wear = entry(
-      `${side('Tyres', t)} · ${side('fuel', f)}`,
-      `${t.on ? `flat out wears the tyres ${sign(t.extra)} more, the most saving pace ${sign(t.save)} less` : 'the tyres wear as usual'}; ${f.on ? `the fuel use is ${sign(f.extra)} more and ${sign(f.save)} less` : 'the fuel is used as usual'}`,
-      changed(['tyres', 'tyreExtra', 'tyreSave', 'fuel', 'fuelExtra', 'fuelSave']) ? 'ok' : 'plain'
-    );
-    out.laps = entry(
-      `From lap ${C.from} · yellow is ${C.yellowSave ? 'saving' : 'a normal lap'}`,
-      `the effect starts at lap ${C.from}; a lap slower than ${sign(C.slow)} of ${C.mode === 'median' ? 'the selected benchmark' : 'the best lap'} is no pace; a lap under the yellow flag or the Safety Car ${C.yellowSave ? 'counts as saving' : C.mode === 'median' ? 'uses normal amounts' : 'counts like any other lap'}`,
-      changed(['from', 'slow', 'yellowSave']) ? 'ok' : 'plain'
-    );
-    return out;
-  }
-
   // ---------------------------------------------------------------- Fuel system
   // The numbers are the ones the race uses (engine.js, fuelConfig), so the words say what the race will do, also for a box that is empty or wrong.
   const litres = (n: number) => plural(round(n), 'litre', 'litres');
   const EMPTY_SHORT = { retire: 'Retires', stop: 'Laps stop', warn: 'Carries on' };
-  function fuelOf(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const F: SF.FuelSettings = eng().fuelConfig({}, v, ctx && ctx.track),
+  function fuelOf(v: SF.SystemFormValues) {
+    const F: SF.FuelSettings = eng().fuelConfig({}, v),
       laps = F.perLap > 0 ? F.tank / F.perLap : null,
       fill = F.rate > 0 ? F.tank / F.rate : null;
-    return { F, laps, fill, track: ctx && ctx.track };
+    return { F, laps, fill };
   }
   const rounded = (n: number) => (Number.isInteger(n) ? String(n) : String(round(n * 10) / 10));
-  const paceName = (F: SF.FuelSettings, track: SF.Track | null | undefined) =>
-    F.paceSource === 'track'
-      ? track && text(track.name).trim()
-        ? text(track.name).trim()
-        : 'the selected track'
-      : F.paceSource === 'manual'
-        ? 'the manual target'
-        : '';
-  function describeFuel(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const { F, laps, fill, track } = fuelOf(v, ctx);
+  function describeFuel(v: SF.SystemFormValues) {
+    const { F, laps, fill } = fuelOf(v);
     const pills = [
       { text: `${round(F.tank)} litre tank`, tone: 'hi' },
       { text: F.perLap > 0 ? `${litres(F.perLap)} a lap` : 'No fuel used', tone: '' },
@@ -1472,20 +1069,7 @@ const SystemWordsLib = (function (root: any) {
       );
     else say.push(T(' The pump does '), B('not run'), T(' (the speed is 0), so a stop adds no fuel.'));
     if (F.legacyPace) say.push(T(' This existing Fuel System keeps its earlier '), B('fast and slow lap fuel behaviour'), T('.'));
-    else if (F.paceSource === 'constant')
-      say.push(
-        T(' Fuel use stays the same every lap. '),
-        B("Legacy Push & Save falls back to each driver's best lap"),
-        T(' when it is on.')
-      );
-    else if (F.paceTarget > 0)
-      say.push(T(' Legacy Push & Save uses '), B(`${paceName(F, track)} at ${secs(F.paceTarget / 1000)}`), T(' as its pace reference.'));
-    else
-      say.push(
-        T(' The selected '),
-        B(paceName(F, track)),
-        T(" has no reference time yet, so legacy Push & Save falls back to each driver's best lap.")
-      );
+    else say.push(T(' Fuel use stays the same every lap.'));
     const notes: Record<string, SF.SystemWordsNote> = {};
     if (F.perLap <= 0) notes.basics = { tone: 'info', parts: [T('A lap uses no fuel, so the tank never runs empty.')] };
     else if (laps! < 1)
@@ -1501,27 +1085,12 @@ const SystemWordsLib = (function (root: any) {
           T(fill === null ? '; the pump is off.' : `; empty to full is about ${rounded(fill)} ${fill === 1 ? 'second' : 'seconds'}.`)
         ]
       };
-    if (F.legacyPace) notes.pace = { tone: 'info', parts: [T('This saved Fuel System keeps its original pace-based fuel behaviour.')] };
-    else if (F.paceSource === 'track' && F.paceTarget <= 0)
-      notes.pace = { tone: 'warn', parts: [T('Set a Fuel reference lap time on the selected Track.')] };
-    else if (F.paceSource === 'manual' && F.paceTarget <= 0)
-      notes.pace = { tone: 'warn', parts: [T('Enter a manual reference lap time.')] };
-    else
-      notes.pace = {
-        tone: F.paceSource === 'constant' ? 'plain' : 'good',
-        parts: [
-          T(
-            F.paceSource === 'constant'
-              ? "Fuel use is fixed per lap; legacy Push & Save uses each driver's best lap."
-              : `Legacy Push & Save uses ${paceName(F, track)} at ${secs(F.paceTarget / 1000)}.`
-          )
-        ]
-      };
+    if (F.legacyPace) notes.basics.parts.push(T(' This saved Fuel System keeps its original pace-based fuel behaviour.'));
     return { pills, say, ready: text(v.name).trim() ? READY.ok : READY.name, notes, strip: null };
   }
-  const FUEL_STANDARD = { tank: 120, perLap: 2, rate: 10, paceSource: 'constant', paceTrack: '', paceManual: '', empty: 'retire' };
+  const FUEL_STANDARD = { tank: 120, perLap: 2, rate: 10, empty: 'retire' };
   function railFuel(v: SF.SystemFormValues, ctx: SF.SystemWordsContext) {
-    const { F, track } = fuelOf(v, ctx),
+    const { F } = fuelOf(v),
       out: Record<string, ReturnType<typeof entry>> = {},
       named = text(v.name).trim() !== '';
     const d: Record<string, unknown> = { ...FUEL_STANDARD, ...(ctx.defaults || {}) }; // (the standard fuel system, when the form does not say)
@@ -1536,28 +1105,6 @@ const SystemWordsLib = (function (root: any) {
       `a tank of ${litres(F.tank)}, ${litres(F.perLap)} a lap and refuelling at ${litres(F.rate)} a second`,
       named ? 'ok' : 'todo'
     );
-    const pace = F.legacyPace
-      ? `Legacy pace · ${secs(F.paceTarget / 1000)}`
-      : F.paceSource === 'track'
-        ? F.paceTarget > 0
-          ? `${track && text(track.name).trim() ? text(track.name).trim() : 'Track'} · ${secs(F.paceTarget / 1000)}`
-          : 'Track needs a reference'
-        : F.paceSource === 'manual'
-          ? F.paceTarget > 0
-            ? `Manual · ${secs(F.paceTarget / 1000)}`
-            : 'Manual time needed'
-          : 'Same every lap';
-    out.pace = entry(
-      pace,
-      F.legacyPace
-        ? 'this existing Fuel System keeps its original pace-based fuel behaviour'
-        : F.paceSource === 'constant'
-          ? "fuel use stays the same each lap; legacy Push & Save uses each driver's best lap"
-          : F.paceTarget > 0
-            ? `Legacy Push & Save uses ${paceName(F, track)} at ${secs(F.paceTarget / 1000)}`
-            : `set a reference lap time on ${paceName(F, track)}`,
-      F.legacyPace ? 'ok' : F.paceSource === 'constant' ? 'plain' : F.paceTarget > 0 ? 'ok' : 'todo'
-    );
     out.empty = entry(
       (EMPTY_SHORT as Record<string, string>)[F.empty],
       `when the fuel runs out ${F.empty === 'retire' ? 'the car retires' : F.empty === 'stop' ? 'laps stop counting until it has refuelled' : 'the car carries on'}`,
@@ -1571,8 +1118,6 @@ const SystemWordsLib = (function (root: any) {
     damagesystems: [describeDamage, railDamage],
     weathersystems: [describeWeather, railWeather],
     tyrewearsystems: [describeTyreWear, railTyreWear],
-    safetycarsystems: [describeSafetyCar, railSafetyCar],
-    pushsavesystems: [describePushSave, railPushSave],
     fuelrules: [describeFuel, railFuel]
   };
   const has = (entity: string) => Object.prototype.hasOwnProperty.call(ENTITIES, entity);

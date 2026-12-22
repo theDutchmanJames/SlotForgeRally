@@ -15,7 +15,7 @@ const StatsLib = (function (root: any) {
   const Wx = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx; // the names and the colours of the tyres (the tyre stints)
 
   // ---- the columns ----
-  // key, label, and whether it is shown until the person turns it off (on). Sessions: the table of a finished race, practice, qualifying or heat race.
+  // key, label, and whether it is shown until the person turns it off (on). Sessions: the table of a finished race, practice or heat race.
   const SESSION_COLUMNS = [
     { key: 'pos', label: 'Pos', on: true },
     { key: 'driver', label: 'Driver', on: true },
@@ -38,23 +38,6 @@ const StatsLib = (function (root: any) {
     { key: 'penalty', label: 'Penalty points', on: true, note: 'only with a penalty system' },
     { key: 'tyres', label: 'Tyres', on: true, note: 'only when the race had tyre wear: the tyre at the flag' }
   ];
-  // A stint of a Time Token Session (one driver, one lane, one paid time)
-  const STINT_COLUMNS = [
-    { key: 'driver', label: 'Driver', on: true },
-    { key: 'car', label: 'Car', on: true },
-    { key: 'lane', label: 'Lane', on: true },
-    { key: 'bought', label: 'Time bought', on: true },
-    { key: 'laps', label: 'Laps', on: true },
-    { key: 'late', label: 'Late laps', on: true },
-    { key: 'best', label: 'Best lap', on: true },
-    { key: 'total', label: 'Total time', on: true },
-    { key: 'avg', label: 'Average lap', on: true },
-    { key: 'median', label: 'Median lap', on: false },
-    { key: 'spread', label: 'Consistency', on: false },
-    { key: 'speed', label: 'Average speed', on: true },
-    { key: 'scalespeed', label: 'Average scale speed', on: false },
-    { key: 'distance', label: 'Distance', on: false }
-  ];
   // The track records and personal bests
   const RECORD_COLUMNS = [
     { key: 'track', label: 'Track', on: true },
@@ -71,13 +54,13 @@ const StatsLib = (function (root: any) {
   // the columns that are worked out from the laps and the saved figures (the rest the screen already had)
   const FIGURE_KEYS = ['avg', 'median', 'spread', 'speed', 'scalespeed', 'distance', 'pits', 'pittime', 'penalty', 'tyres'];
 
-  // A session that was raced in heats: a heat-based race, or an Endurance Race that was raced heat by heat (1.9.0; its heats are saved the same way)
+  // A session that was raced in heats: a heat-based race
   const heated = (session: { sessionType?: string; heatResults?: unknown } | null | undefined) =>
-    !!session && (session.sessionType === 'heats' || (session.sessionType === 'endurance' && Array.isArray(session.heatResults)));
+    !!session && session.sessionType === 'heats';
 
   // ---- the winner ----
-  // Who gets the trophy: the first of a race, a timed race or a heat race (practice and qualifying have fastest laps, not winners; a car that was disqualified or out is not a winner).
-  const WINNER_TYPES: (string | undefined)[] = ['race', 'timed', 'heats', 'endurance'];
+  // Who gets the trophy: the first of a race, a timed race or a heat race (a practice has fastest laps, not winners; a car that was disqualified or out is not a winner).
+  const WINNER_TYPES: (string | undefined)[] = ['race', 'timed', 'heats'];
   const isWinner = (session: { sessionType?: string } | null | undefined, row: SF.Standing | null | undefined) =>
     !!session &&
     !!row &&
@@ -102,8 +85,6 @@ const StatsLib = (function (root: any) {
   // ---- what the Race Director adjusted ----
   // In the review of a race the Race Director can add or take off race time, laps and championship points of a driver. A result row (or a car of the engine) has them as adjMs, adjLaps and adjPoints.
   // The text for it: "−1 lap, +5 s, +3 pts" (laps, then time, then points; what is zero is left out; nothing adjusted gives '').
-  // What Balance of Power did to a car in a race (a result row has it as bopNote, such as "hindered 20% (from the start to lap 12)"): the text to show with the name, or ''
-  const bopText = (x: SF.Standing | null | undefined) => (x && x.bopNote ? 'Balance of Power: ' + x.bopNote : '');
   // What the tyres did to a car in a race with a weather system (a result row has it as tyreNote, such as "Wet tyres after lap 9, 2 penalty points for the tyres after lap 11")
   const tyreText = (x: SF.Standing | null | undefined) => (x && x.tyreNote ? 'Tyres: ' + x.tyreNote : '');
   // everything that was done to a car on top of the race, to show with its name
@@ -128,8 +109,7 @@ const StatsLib = (function (root: any) {
               ? 'retired by a failure'
               : 'retired, out of fuel'
           : '';
-  const notesText = (x: SF.Standing | null | undefined) =>
-    [bopText(x), tyreText(x), damageText(x), failureText(x)].filter(Boolean).join('; ');
+  const notesText = (x: SF.Standing | null | undefined) => [tyreText(x), damageText(x), failureText(x)].filter(Boolean).join('; ');
   // 1.66.0: the sector a car that did not finish was last seen in (the Race Director gave it in the review): "sector 3", or "sector 3 (Hairpin)" when the sector has a name; '' for a car that has none
   const sectorText = (x: SF.Standing | null | undefined) =>
     x && Number(x.sector) >= 1 ? `sector ${x.sector}${x.sectorName ? ` (${x.sectorName})` : ''}` : '';
@@ -358,8 +338,8 @@ const StatsLib = (function (root: any) {
     );
   }
 
-  // the drivers who drove for a team that raced as a team: "Anna (7 laps), Ben (5 laps)" (nothing for a row that is a driver)
-  // (an Endurance Race adds the time at the wheel: "Anna (7 laps, 12:30)")
+  // the drivers who drove for a team that raced as a team: "Anna (7 laps), Ben (5 laps)" (nothing for a row that is a driver; a time at the wheel
+  // or a distance that a row has is added: "Anna (7 laps, 12:30)")
   const clockOf = (ms: number) => {
     const s = Math.max(0, Math.round(ms / 1000)),
       h = Math.floor(s / 3600),
@@ -378,45 +358,6 @@ const StatsLib = (function (root: any) {
           )
           .join(', ')
       : '';
-  // what an Endurance Race adds to a team's row: the swaps, the laps lost to swaps that were not made, and the drivers who drove less than the least they had to
-  function enduranceText(
-    x: { asTeam?: boolean; swaps?: number; swapLost?: number; short?: unknown } | null | undefined,
-    distUnit?: string
-  ) {
-    if (!x || !x.asTeam) return '';
-    const out = [];
-    if (Number(x.swaps) > 0) out.push(`${x.swaps} ${Number(x.swaps) === 1 ? 'swap' : 'swaps'}`);
-    if (Number(x.swapLost) > 0) out.push(`${lapsText(x.swapLost)} not counted for swaps that were not made`);
-    if (Array.isArray(x.short) && x.short.length)
-      out.push(
-        'drove too little: ' +
-          x.short
-            .map(
-              (d: { driverName?: string; laps: number; ms: number; meters: number }) =>
-                `${d.driverName || '?'} (${lapsText(d.laps)}, ${clockOf(d.ms)}${d.meters > 0 ? ', ' + Sp.distText(d.meters, distUnit) : ''})`
-            )
-            .join(', ')
-      );
-    return out.join('; ');
-  }
-  // the stints of an Endurance Race, per team: [{ team, stints: [{ n, text }] }] (a heat race adds the heat; the time is the race clock)
-  function stintLines(session: SF.Session | null | undefined, distUnit?: string) {
-    return ((session && session.standings) || [])
-      .filter((x: SF.Standing) => x.asTeam && Array.isArray(x.stints) && x.stints.length)
-      .map((x: any) => ({
-        // any: a row of a team: its stints are read as they are
-        team: x.teamName || x.driverName || '',
-        stints: x.stints.map(
-          (
-            q: { heat?: number; final?: number; driverName?: string; from?: number; to?: number; laps: number; ms: number; meters: number },
-            n: number
-          ) => ({
-            n: n + 1,
-            text: `${q.heat ? (q.final ? 'Final ' + q.final : 'Heat ' + q.heat) + ', ' : ''}${q.driverName || '?'}${q.from !== undefined && q.to !== undefined ? ', ' + clockOf(q.from) + ' to ' + clockOf(q.to) : ''}, ${lapsText(q.laps)} (${clockOf(q.ms)}${q.meters > 0 ? ', ' + Sp.distText(q.meters, distUnit) : ''})`
-          })
-        )
-      }));
-  }
 
   // ---- the tyre stints (1.42.0) ----
   // A result row of a race with Tyre Wear has tyres: { unit: 'lap' | 'distance', warn, crit, stints: [{ tyre, laps, m, life, worn, heat?, final? }], stops, ms, worn, last }. One row of the list per car (a heat race: one strip per heat),
@@ -584,12 +525,9 @@ const StatsLib = (function (root: any) {
     compareText,
     heated,
     clockOf,
-    enduranceText,
-    stintLines,
     driversText,
     ownLaps,
     SESSION_COLUMNS,
-    STINT_COLUMNS,
     RECORD_COLUMNS,
     FIGURE_KEYS,
     WINNER_TYPES,
@@ -597,7 +535,6 @@ const StatsLib = (function (root: any) {
     isHeatWinner,
     heatTimeText,
     adjustedText,
-    bopText,
     tyreText,
     damageText,
     outText,

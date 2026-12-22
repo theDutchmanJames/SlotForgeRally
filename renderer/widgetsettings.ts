@@ -176,7 +176,7 @@ const WidgetSettings = (() => {
     const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
       t = Frame.typography(w);
     const composite = /^aio/.test(w.type),
-      picture = composite || ['pace', 'tyrelife', 'avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
+      picture = composite || ['tyrelife', 'avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
       special = ['racechart', 'leaderboard'].includes(w.type);
     const { ap, ty } = tools(w, layout, selection, a, t);
     const colours = (key: string, label: string) =>
@@ -220,7 +220,7 @@ const WidgetSettings = (() => {
             : ty('mode', 'Text sizing', ['auto', 'manual']) +
               (t.mode === 'manual'
                 ? ty('valueSize', 'Primary value size') +
-                  (composite || ['pace', 'tyrelife'].includes(w.type) ? ty('supportSize', 'Supporting text size') : '') +
+                  (composite || w.type === 'tyrelife' ? ty('supportSize', 'Supporting text size') : '') +
                   (composite ? ty('labelSize', 'Label size') : '')
                 : '') +
               (t.mode === 'manual' ? ty('shrink', 'Shrink to fit') : '') +
@@ -463,12 +463,12 @@ const WidgetSettings = (() => {
     (
       'style lightStyle flagStyle barStyle look tyreLook wxLook imageSet flagMirror imageMirror avatarMirror carMirror dir thick segments valuePlacement direction arrow ' +
       'badgeBold badgeItalic lapColours columnDivider rowGap columnGap latestLap flagColour warnColour arrangement iconLayout layout tone fit glow dim ' +
-      'design fill daynight flash'
+      'design fill'
     ).split(' ')
   );
   // what a saved style leaves to the widget: the size of the picture, and the choice of a picture set or a row design (a link to something else of this
   // computer: it would point at nothing after an import)
-  const NOT_IN_STYLE = new Set(['gaugeScale', 'pictureScale', 'imageSet', 'design']);
+  const NOT_IN_STYLE = new Set(['pictureScale', 'imageSet', 'design']);
   const plain = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
   // what a layout gives a widget that has no setting of its own
   const layoutLook = (l: any) => ({

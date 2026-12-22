@@ -142,7 +142,7 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
   assert(has(mgr, 'manager.act = gxAct;'));
 });
 
-test('the sheets: rails in the schema, the controls over the fields, More, lane boxes in a race setup', () => {
+test('the sheets: rails in the schema, the controls over the fields, More', () => {
   assert.deepEqual(
     schema.tracks.rail.map((x: { id: string }) => x.id),
     ['basics', 'length', 'sectors', 'laps', 'extras']
@@ -166,8 +166,6 @@ test('the sheets: rails in the schema, the controls over the fields, More, lane 
   assert.equal(S.joinList(['15.4', '', '16', '', '']), '15.4, , 16');
   const db = code('renderer/database.js');
   assert(has(db, 'sheetUpdate = DbSheet.wire(dlg, e, {'));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'laneDistances', {"));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'swapMomentsDist', { grow: true,"));
   assert(has(code('renderer/systemsheet.js'), '.rsform:not(.sy):not(.ts-sheet)'));
   assert(has(code('renderer/index.html'), '<script src="database/sheets.js"></script>'));
 });

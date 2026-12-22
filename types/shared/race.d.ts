@@ -23,15 +23,8 @@ declare namespace SF {
     removed: number[];
     yellowFast: number[];
     pitLaps: number[];
-    swapLaps: number[];
     redLaps?: number[];
     resumedLaps?: number[];
-    /** Push and Save: per lap, what the car did (null: nothing) */
-    ps: (PushSaveLap | null)[];
-    psNow: PushSaveNow | null;
-    /** lap times that count for the Push and Save pace */
-    psPace: number[];
-    psRec?: unknown;
     /** the fuel a lap used (the last 20 laps) */
     fuelSamples: { lap: number; used: number }[];
     servedNow: boolean;
@@ -51,9 +44,6 @@ declare namespace SF {
     sectorRun?: { start: number; at: (number | null)[] } | null;
     fuel: number;
     outOfFuel: boolean;
-    bop: number;
-    bopHold: boolean;
-    bopTo: number | null;
     /** the tyre the car came with, and the one it has on */
     tyreOwn: string;
     tyre: string;
@@ -64,9 +54,6 @@ declare namespace SF {
     tw: number;
     twStops: number;
     twDoneAt: number | null;
-    /** lap times that count for the tyre pace */
-    twPace: number[];
-    twPaceNow: unknown;
     twNext?: string;
     twSets?: Record<string, number>;
     twCalled?: unknown[];
@@ -87,9 +74,7 @@ declare namespace SF {
     pitRearm?: boolean;
     pitFuelLevel?: number;
     outlap: boolean;
-    rndPitExit: boolean;
     started: boolean;
-    swapLost: number;
     dmg: number;
     dmgTotal: number;
     dmgLvl: number;
@@ -106,31 +91,17 @@ declare namespace SF {
     failOut?: string;
     failWas?: Record<string, unknown> | null;
     flPlan?: { k: number; at: number }[] | null;
-    /** Endurance: the stints of a car with a roster (null: one driver) */
-    en: EnduranceCar | null;
-    enSwapAt?: number | null;
-    enSwapDoneAt?: number;
-    /** Resources: per job, the stop (blockAt) it was blocked in */
-    resourceBlocks?: Record<string, number | null>;
-    resourceBlocked?: string;
-    resourceStarted?: boolean;
     resumed?: boolean;
     redInterrupted?: boolean;
     pausedLap?: boolean;
     /** a rule plugin's lap: its time and how it scaled fuel and tyre use */
     pluginLaps?: { timeMs: number; fuelMultiplier?: number; tyreMultiplier?: number }[];
-    /** per lap: it counts for the Push and Save pace (ps), the tyre pace (tw) */
-    paceEligibility?: { ps: boolean; tw: boolean }[];
     dqWasRetired?: boolean;
     dqWasDone?: boolean;
     dnfUndone?: number | true | null;
     msUsed?: string[];
     msDone?: boolean;
     msDq?: boolean;
-    /** the Safety Car factor on the refuelling speed */
-    scf?: number;
-    /** Resources: the account the tyres were taken from */
-    resourceTyreAccount?: string;
     /** (a car also keeps what its entry brought: engine.ts copies the entry's fields onto it) */
     [extra: string]: unknown;
   }
@@ -159,8 +130,6 @@ declare namespace SF {
     teamDrivers?: string[];
     participant?: number;
     raceClass?: string;
-    /** Endurance: the drivers who share the car */
-    roster?: RosterDriver[];
     tyre?: string;
     failureFactor?: number | string;
     damageFactor?: number | string;
@@ -248,30 +217,6 @@ declare namespace SF {
     lap: number;
     due: number | null;
   }
-  /** Endurance: a car's stints (endurance.ts: newCar) */
-  interface EnduranceCar {
-    d: string;
-    stints: { d: string; ms0: number; l0: number; m0: number; ms1?: number; l1?: number; m1?: number }[];
-    tot: Record<string, unknown>;
-    mi: number;
-    due: unknown;
-    pen: number;
-    nextId: string;
-    picked: boolean;
-    swaps: number;
-    lost: boolean;
-    warned: boolean;
-  }
-  /** Push and Save: what a car does now (engine.ts: psNow) */
-  interface PushSaveNow {
-    p: number;
-    k: string;
-    t: number;
-    f: number;
-    w: string;
-  }
-  type PushSaveLap = PushSaveNow;
-
   /** something that happened in a race (engine.ts: log): the type says what; the other fields depend on it */
   interface RaceEvent {
     type: string;
@@ -332,9 +277,6 @@ declare namespace SF {
     seconds?: number;
     sets?: number;
     state?: string;
-    stintLaps?: number;
-    stintM?: number;
-    stintMs?: number;
     stop?: boolean;
     stops?: number;
     target?: number;
@@ -377,42 +319,26 @@ declare namespace SF {
     wxState: string;
     wxStage: number;
     wxPlan: WeatherPlan | null;
-    rndSoon: boolean;
-    bopSpread: number;
-    bopActive: boolean;
     temperatureRecovered: boolean;
     twTeams: Record<string, Record<string, number>>;
-    /** set once the Race Director switches a system off */
-    systemState?: SystemState;
     // the systems' settings: each the cleaned record of its system, or null when the race has none
     fuel: FuelSettings;
     penalty: PenaltySettings;
     yellow: YellowSettings;
-    /** (null: the race has none, or the Race Director switched it off) */
-    bop: BopSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    damage: DamageSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    failures: FailureSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    weather: WeatherSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    tyrewear: TyreWearSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    pushSave: PushSaveSettings | null;
-    /** (null: the race has none, or the Race Director switched it off) */
-    safetyCar: SafetyCarSettings | null;
-    /** the Random Flags settings of the Safety Car (null: this race has none) */
-    randomFlags: NonNullable<SafetyCarSettings['rnd']> | null;
     /** (null: the race has none) */
-    endurance: EnduranceSettings | null;
+    damage: DamageSettings | null;
+    /** (null: the race has none) */
+    failures: FailureSettings | null;
+    /** (null: the race has none) */
+    weather: WeatherSettings | null;
+    /** (null: the race has none) */
+    tyrewear: TyreWearSettings | null;
     /** (missing: the race has none) */
     pitControl?: PitControlSettings | null;
     /** (null: the race has none) */
     distance: DistanceSettings | null;
     /** a timed race whose cars are compared by the distance they drove (distance.ts compare; null: by laps) */
     compare: { by: 'distance'; lanes: { lane: number; length: number }[] } | null;
-    resources?: { profile: ResourceSettings; [field: string]: unknown };
     /** the laps of a car that count */
     goodLaps(c: Car): number[];
     /** a car's time penalty from its penalty points (ms) */
@@ -465,9 +391,7 @@ declare namespace SF {
     setDnf(i: number, on: boolean): boolean;
     retire(i: number, t: number): boolean;
     unretire(i: number, t: number): boolean;
-    restartCar(i: number, t: number, who?: unknown): boolean;
     setFlag(kind: string, t: number): void;
-    scOut(): boolean;
     call(i: number, t: number): unknown;
     resolveCall(id: number, how: string, t: number, o?: unknown): boolean;
     logEvent(type: string, i: number, t: number, data?: Record<string, unknown>): RaceEvent;
@@ -481,23 +405,13 @@ declare namespace SF {
     pitSensor(i: number, on: boolean | null, t: number): boolean;
     pitRelease(i: number, t: number, early?: boolean, by?: string): boolean;
     pitHoldOf(i: number, t: number): unknown;
-    pitExitHeld(): boolean;
-    sharedPitExitHeld?: boolean;
     fuelOf(i: number, t: number): unknown;
     tankOf(i: number): unknown;
     // the systems
-    systemsOf(): { [key: string]: { available: boolean; enabled: boolean; effective: boolean } };
-    systemEnabled(key: string): boolean;
-    setSystem(key: string, enabled: boolean, t: number): boolean;
-    syncSystems(state: unknown): void;
     factorsOf(i: number): unknown;
-    bopSet(i: number, pct: number | string, t: number, by?: string): boolean;
-    bopPress(i: number, how: string, t: number): unknown;
-    bopNoteOf(i: number): unknown;
     wxSet(state: string, t: number, by?: string): boolean;
     wxOf(i: number): { tyre: string; own: string; need: unknown; hinder: number } | null;
     weatherNote(): unknown;
-    rndInfo(): { unit: unknown; plan: unknown; next: unknown; up: unknown } | null;
     setTyre(i: number, code: string, t?: number): boolean;
     twOf(i: number, t: number): TyreView | null;
     twQueue(i: number, code: string, t: number): boolean;
@@ -505,8 +419,6 @@ declare namespace SF {
     tyreNoteOf(i: number): string;
     temperatureOf(i: number, t: number): unknown;
     mandOf(i: number): { stops: number; need: number; two: boolean; dry: number; wet: boolean; stopsOk: boolean; tyresOk: boolean; ok: boolean; judged: boolean; rule: unknown } | null;
-    psRef(c: Car): { ms: number; src: string };
-    psInfo(c: Car): PushSaveInfo | null;
     addDamage(i: number, n: number, t: number, why?: string): boolean;
     damageOf(i: number, t: number): DamageView | null;
     damageNoteOf(i: number): unknown;
@@ -515,15 +427,6 @@ declare namespace SF {
     giveFailure(i: number, k: number, t: number): boolean;
     clearFailure(i: number, t: number): boolean;
     failureNoteOf(i: number): unknown;
-    swap(i: number, t: number, to?: string): unknown;
-    swapNext(i: number, id: string): unknown;
-    enLook(i: number, t: number): unknown;
-    enOdo(c: Car, t: number): number;
-    // (Resources: set by resources.ts when the race uses them)
-    resourceCost?(c: Car, job: string, at: number): boolean;
-    resourceHeat?: unknown;
-    resourceStart?(): boolean;
-    resourceCorrectTyre?(c: Car, from: string, to: string, at: number): boolean;
     // saving and restoring
     snapshot(t: number): unknown;
     restore(snap: unknown): boolean;
@@ -545,12 +448,6 @@ declare namespace SF {
     unit: string;
     director: boolean;
     stages: { state: string; at: number }[];
-  }
-  /** the systems the Race Director switched off, and where each was when it went off (engine.ts systemMark) */
-  interface SystemState {
-    disabled: string[];
-    marks: Record<string, { elapsed: number; leader: number; random: number; laps: number[] }>;
-    weatherPlan?: WeatherPlan | null;
   }
   /** a place in the standings (engine.ts R.standings) */
   interface RaceStanding {
@@ -601,7 +498,6 @@ declare namespace SF {
     level: number;
     effect: number | null;
     left: unknown;
-    pace: Record<string, unknown> | null;
     stops: number;
     setsMode?: unknown;
     setsStart?: { [code: string]: unknown };
@@ -622,22 +518,6 @@ declare namespace SF {
     ms: number;
     worn: number;
     last: string;
-  }
-  /** R.psInfo: what Push and Save says about a car */
-  interface PushSaveInfo {
-    kind: string;
-    p: number | null;
-    why: string;
-    tyres: number;
-    fuel: number;
-    ref: unknown;
-    src: unknown;
-    tyreUsual: unknown;
-    tyreNow: number;
-    fuelUsual: number;
-    fuelNow: number;
-    tyreLaps: number | null;
-    fuelLaps: number | null;
   }
 
   /** a place in a heat: a participant (p) in a lane, as heats.ts and rotation.ts read it. It covers both a schedule's place ({ p, lane }, both
@@ -668,7 +548,6 @@ declare namespace SF {
     section?: string;
     vars?: string[];
     lines?: string[];
-    tokens?: boolean;
     defaultOn?: boolean;
     added?: boolean;
   }

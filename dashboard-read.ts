@@ -18,7 +18,7 @@ const CARDS = [
   'milestones',
   'heats'
 ]; // (2.4.0: Lane balance, Grid form, Head to head, Milestones, Heat standings)
-const SESSION = ['id', 'date', 'setupName', 'trackName', 'trackId', 'sessionType', 'resultBy', 'champ', 'shootout', 'standings']; // (2.7.1: shootout, a Qualy Shootout)
+const SESSION = ['id', 'date', 'setupName', 'trackName', 'trackId', 'sessionType', 'resultBy', 'champ', 'standings'];
 const STANDING = [
   'pos',
   'driverId',
@@ -32,8 +32,7 @@ const STANDING = [
   'best',
   'points',
   'dq',
-  'retired',
-  'rounds' // (2.7.1: the best lap and lane of every round of a Qualy Shootout, for the lane choice of pole on Home)
+  'retired'
 ];
 const pick = H.pick;
 function session(row: SF.Session) {
@@ -135,7 +134,7 @@ function home(source: any, value: unknown) {
     if (b.key === 'glance') {
       const top = Home.winners(c)[0];
       data.glance = {
-        races: sessions.filter(s => s.sessionType !== 'tokens' && Stats.WINNER_TYPES.includes(s.sessionType)).length,
+        races: sessions.filter(s => Stats.WINNER_TYPES.includes(s.sessionType)).length,
         laps: valid,
         distance: distances.size ? [...trackOrder.keys()].reduce((sum, id) => sum + (distances.get(id) || 0), 0) : null,
         wins: top ? { name: top.name, count: top.count } : null
@@ -196,8 +195,8 @@ function summarize(
   };
   for (const l of source.laps()) {
     ordinal++;
-    if (!l.token && !trackOrder.has(l.trackId)) trackOrder.set(l.trackId, trackOrder.size);
-    if (l.token || !Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
+    if (!trackOrder.has(l.trackId)) trackOrder.set(l.trackId, trackOrder.size);
+    if (!Number.isFinite(Number(l.time)) || !(Number(l.time) > 0)) continue;
     if (!l.noTrackRecord && (needed.has('records') || (needed.has('record') && l.trackId === o.trackId))) best(rec, l.trackId, l);
     if (!l.noPersonalBest && l.trackId === o.trackId && (needed.has('record') || needed.has('bests'))) best(personal, l.driverId, l);
     if (l.invalid || l.tooSlow || l.late) continue;
@@ -231,34 +230,25 @@ function summarize(
   const compact = [...new Set<SF.Lap>([...rec.values(), ...personal.values()])].sort((a, b) => order.get(a) - order.get(b));
   return { rec, personal, weekly, mile, distances, trackOrder, lastLap, valid, compact, lanes: [...laneBest.values()] };
 }
-function navigation(source: any, o: { trackId?: unknown; champId?: unknown } | null | undefined) {
+function navigation(source: any, o: { champId?: unknown } | null | undefined) {
   // any: a store of races and laps (jsonSource below, or the SQLite one; its rows are read by field)
-  if (!o || typeof o.trackId !== 'string' || typeof o.champId !== 'string') throw Error('Invalid Home sessions request.');
+  if (!o || typeof o.champId !== 'string') throw Error('Invalid Home sessions request.');
   const out = [];
-  let latest = null,
-    latestWithRows = null;
   for (const s of source.navigationSessions ? source.navigationSessions(o) : source.sessions()) {
     if (o.champId && s.champ?.id === o.champId) {
       out.push(source.navigationSession ? source.navigationSession(s.id) : H.sessionValue(s));
-      continue;
-    }
-    if (s.sessionType === 'qualifying' && s.trackId === o.trackId) {
-      if (!latest || String(s.date || '') >= String(latest.date || '')) latest = s;
-      if (s.standings?.length && (!latestWithRows || String(s.date || '') >= String(latestWithRows.date || ''))) latestWithRows = s;
     }
   }
-  for (const s of [latest, latestWithRows]) if (s && !out.some(x => x.id === s.id)) out.push(session(s));
   return out;
 }
-function records(laps: SF.Lap[], trackId: string, token: boolean) {
+function records(laps: SF.Lap[], trackId: string) {
   const personal = new Map<string, number>(),
     pace = new Map<string, number>();
   let track = Infinity,
     driverId = '';
   for (const l of laps) {
     if (l.trackId !== trackId) continue;
-    if (!l.token && !l.noPersonalBest && l.driverId && l.time > 0) pace.set(l.driverId, Math.min(pace.get(l.driverId) ?? Infinity, l.time));
-    if (!!l.token !== token) continue;
+    if (!l.noPersonalBest && l.driverId && l.time > 0) pace.set(l.driverId, Math.min(pace.get(l.driverId) ?? Infinity, l.time));
     if (!l.noTrackRecord && l.time < track) {
       track = l.time;
       driverId = l.driverId || '';

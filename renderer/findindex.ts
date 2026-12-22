@@ -32,12 +32,9 @@ const FindIndexLib = (function (root: any) {
   };
   const SESSION_KIND = {
     practice: 'Free practice',
-    qualifying: 'Qualifying',
     race: 'Race',
     timed: 'Timed race',
-    heats: 'Heat-based race',
-    endurance: 'Endurance race',
-    tokens: 'Time Tokens'
+    heats: 'Heat-based race'
   };
 
   // the filter chips, in their order; the kinds that are not a chip of their own count under All only
@@ -308,7 +305,7 @@ const FindIndexLib = (function (root: any) {
         ]
           .filter(Boolean)
           .join(' · '),
-        w: s.sessionType === 'tokens' ? 'Time Tokens' : 'Race',
+        w: 'Race',
         date: s.date,
         words: [
           dayText(s.date, true),
@@ -325,7 +322,6 @@ const FindIndexLib = (function (root: any) {
           s.champ && s.champ.id
         ].filter(Boolean),
         setupId: setup ? setup.id : '',
-        tokens: s.sessionType === 'tokens',
         facts: [
           ['Winner', f.winner ? f.winner.driverName || f.winner.teamName || '–' : '–'],
           ['Best lap', f.best ? lap(f.best.best) : '–', 'p'],
@@ -611,7 +607,7 @@ const FindIndexLib = (function (root: any) {
         return [{ id: 'edit', label: 'Edit the team', icon: 'users' }];
       case 'race':
         return [
-          { id: 'open', label: it.tokens ? 'Open in Token Records' : 'Open in Results', icon: 'flag' },
+          { id: 'open', label: 'Open in Results', icon: 'flag' },
           ...(it.setupId ? [{ id: 'again', label: 'Race it again: Home', icon: 'lights' }] : [])
         ];
       case 'setup':
