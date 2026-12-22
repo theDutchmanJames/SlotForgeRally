@@ -196,7 +196,7 @@ ${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.remo
     else if (d.mode === 'penalty')
       body =
         (pens.length ? row('Now', `<span class="rh-chips">${pens.map(p => `<button type="button" class="rh-chip${d.remove === p.id ? ' rh-on' : ''}" data-remove="${esc(p.id)}">Remove ${esc(p.label.toLowerCase())} ${mono(T.gap(p.us, how))}</button>`).join('')}</span>`) : '') + // prettier-ignore
-        row('Steps', `<span class="rh-chips">${steps().map(s => `<button type="button" class="rh-chip${!d.remove && d.penalty === s ? ' rh-on' : ''}" data-pen="${s}">${mono('+' + s)} s</button>`).join('')}</span>`) + // prettier-ignore
+        row('Steps', `<span class="rh-chips">${steps().map(s => `<button type="button" class="rh-chip${!d.remove && d.penalty === s ? ' rh-on' : ''}" data-pen="${s}" aria-pressed="${!d.remove && d.penalty === s}">${mono('+' + s)} s</button>`).join('')}</span>`) + // prettier-ignore
         row('Penalty', `<span class="rh-tin"><span class="rh-step"><button type="button" data-step="-1" aria-label="Less">−</button><b>${d.remove ? '0.00' : d.penalty.toFixed(2)}</b><button type="button" data-step="1" aria-label="More">+</button></span><span class="muted">s${d.penalty < 0 && !d.remove ? ' · a bonus' : d.remove ? ' · was ' + esc(T.gap(pens.find(p => p.id === d.remove)?.us, how)) : ''}</span></span>`); // prettier-ignore
     else if (d.mode === 'void')
       body = `<div class="rh-flag"><span class="rh-fb">${T.ico('rotation', 20) || '↻'}</span><div><b>Car ${e.no} runs Stage ${x.run.stage} again.</b><p class="muted">The old run stops counting but stays in the audit trail. The desk goes to <i>Void · re-run</i> and calls car ${e.no} when you are ready.</p></div></div>`;

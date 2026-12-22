@@ -150,7 +150,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run(`state.tab='hall'; await render(); RunReview.open(HallControl.session(),'e14@2');`);
       await wait(400);
       await click('dialog.rh-dlg [data-mode="penalty"]');
-      assert.deepEqual(await run(`return [...document.querySelectorAll('dialog.rh-dlg [data-pen]')].map(b=>b.innerText.trim())`), ['+3 s', '+7 s', '+15 s']);
+      assert.deepEqual(await run(`return [...document.querySelectorAll('dialog.rh-dlg [data-pen]')].map(b=>b.textContent.trim())`), ['+3 s', '+7 s', '+15 s']);
       await click('dialog.rh-dlg [data-pen="7"]');
       assert.equal(await run(`return document.querySelector('dialog.rh-dlg [data-pen="7"]').getAttribute('aria-pressed')`), 'true');
       await shot('penalty-steps');
