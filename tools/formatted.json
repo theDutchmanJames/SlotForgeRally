@@ -336,6 +336,27 @@
     "renderer/rally/sim.ts",
     "renderer/rally/simboard.ts",
     "renderer/rally/stage.ts",
-    "renderer/rally/units.ts"
+    "renderer/rally/units.ts",
+    "renderer/hall/audittrail.ts",
+    "renderer/hall/hallbar.ts",
+    "renderer/hall/hallcontrol.ts",
+    "renderer/hall/halldemo.ts",
+    "renderer/hall/hallkeys.ts",
+    "renderer/hall/hallpads.ts",
+    "renderer/hall/hallrun.ts",
+    "renderer/hall/hallsources.ts",
+    "renderer/hall/hallstore.ts",
+    "renderer/hall/hallstrip.ts",
+    "renderer/hall/halltext.ts",
+    "renderer/hall/rotationstrip.ts",
+    "renderer/hall/runreview.ts",
+    "renderer/hall/stagedesk.ts",
+    "tests/hallkeys.test.ts",
+    "tests/hallrun.test.ts",
+    "tests/hallstrip.test.ts",
+    "tests/runreview.test.ts",
+    "tests/stagedesk.test.ts",
+    "tools/qa/hall-control-electron.cts",
+    "tools/qa/rally-smoke-electron.cts"
   ]
 }

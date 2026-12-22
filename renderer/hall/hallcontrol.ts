@@ -1,0 +1,686 @@
+// Hall Control (SlotForge Rally): the screen the organiser runs a rally night from. It opens an event (or the hall that was open when the app stopped),
+// shows the bar, the rotation, a Stage Desk per stage or one stage in focus, and turns keys and buttons into commands of the running hall (hallrun.ts).
+// The hall goes on while another page is shown; the red tab and the race strip lead back. Only text that changed is written: a change redraws the parts
+// that are different, a frame only the running clocks.
+const HallControlLib = (function (root: any) {
+  // any: the page's window, which the module hangs its global on
+  type Session = ReturnType<typeof HallRun.create>;
+  type Desk = ReturnType<typeof StageDesk.create>;
+  const T = HallText,
+    D = StageDesk;
+  const { esc } = T;
+  const SIZE_KEY = 'sf-hall-monitor',
+    VOICE_KEY = 'sf-hall-voice',
+    SECOND_US = 1e6;
+  const by = 'Director';
+
+  let session: Session | null = null,
+    pending: SF.HallCheckpoint | null = null, // the hall that was open when the app stopped
+    store: SF.HallStore | null = null,
+    focus = 1,
+    /** the stage that is shown big, or null: all of them */
+    zoom: number | null = null,
+    monitor = 'hide',
+    voice = true,
+    page: HTMLElement | null = null,
+    desks: Desk[] = [],
+    scene: SF.HallScene | null = null,
+    drawn = -1,
+    drawnUs = 0,
+    frameId = 0,
+    bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
+    menu: HTMLElement | null = null,
+    screens: () => string[] = () => [];
+  const keep = (key: string, value?: string): string | null => {
+    try {
+      if (value !== undefined) localStorage.setItem(key, value);
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  const theStore = () =>
+    (store ??= HallStore.pick(typeof api !== 'undefined' ? (api as any) : null, typeof localStorage !== 'undefined' ? localStorage : null)); // prettier-ignore -- any: the preload calls, looked up by name
+  const active = () => !!session;
+  const shown = () => !!page && page.isConnected;
+
+  // ---- opening and closing ----
+  interface OpenOptions {
+    event?: SF.RallyEvent;
+    rulebook?: unknown;
+    runs?: SF.RallyRunRecord[];
+    /** a hall as it was (a checkpoint, or the frozen scene of a check) */
+    snapshot?: SF.RallyHallSnapshot;
+    clock?: SF.HallClock;
+    sources?: SF.HallSource[];
+    records?: SF.HallRecords;
+    store?: SF.HallStore;
+    /** save every run of the hall, not only the new ones */
+    saveAll?: boolean;
+    focus?: number;
+    voice?: boolean;
+  }
+  async function open(o: OpenOptions, changed: readonly string[] = [], savedAudit?: number): Promise<Session> {
+    if (session) throw new Error('A rally is already open in Hall Control.');
+    if (o.store) store = o.store;
+    const wall = Date.now(),
+      clock = o.clock || HallRun.clock({ wall, us: o.snapshot ? Math.max(o.snapshot.nowUs, (wall - o.snapshot.wallAt0) * 1000) : wall * 1000 }),
+      hall = o.snapshot ? RallyHall.restore(o.snapshot, clock.nowUs()) : RallyHall.create({ event: o.event!, rulebook: o.rulebook, runs: o.runs, nowUs: clock.nowUs(), wall: clock.wall() }); // prettier-ignore
+    return begin(hall, clock, o, changed, savedAudit);
+  }
+  function begin(hall: Session['hall'], clock: SF.HallClock, o: OpenOptions, changed: readonly string[], savedAudit?: number): Session {
+    const event = hall.event(),
+      sources = o.sources || (event.simulated ? [HallSources.virtual({ event, cfgOf: hall.cfgOf })] : [HallSources.keyboard(event.stages.map(s => s.stage))]); // prettier-ignore
+    session = HallRun.create({ hall, clock, store: theStore(), sources, by, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
+    if (o.voice !== undefined) voice = o.voice;
+    session.onNotices(heard);
+    session.start(o.saveAll ? 'all' : changed);
+    pending = null;
+    zoom = null;
+    focus = o.focus && event.stages.some(s => s.stage === o.focus) ? o.focus : event.stages[0]?.stage || 1;
+    drawn = -1;
+    scene = null;
+    loop();
+    return session;
+  }
+  // the hall that was open when the app stopped
+  async function resume(): Promise<void> {
+    const c = pending || (await theStore().loadCheckpoint());
+    if (!c || session) return;
+    const wall = Date.now(),
+      clock = HallRun.clock({ wall, us: Math.max(c.snapshot.nowUs, (wall - c.snapshot.wallAt0) * 1000) }),
+      r = HallRun.resume(c, clock.nowUs(), wall),
+      s = begin(r.hall, clock, {}, r.cars.filter(x => x.was === 'running').map(x => `${x.entryId}@${x.stage}`), r.savedAudit); // prettier-ignore
+    for (const x of r.cars) {
+      const no = s.hall.event().entries.find(e => e.entryId === x.entryId)?.no;
+      s.say(x.stage, x.was === 'running' ? `The app stopped while car ${no} was running: call it again, or type its stopwatch time.` : `The app stopped: car ${no} is called again.`, 'warn', 120 * SECOND_US); // prettier-ignore
+    }
+  }
+  async function close(): Promise<void> {
+    if (!session) return;
+    const s = session;
+    await s.stop(true);
+    cancelAnimationFrame(frameId);
+    session = null;
+    scene = null;
+    page = null;
+    desks = [];
+  }
+  // at the start of the app: is there a hall to go on with?
+  async function boot(): Promise<void> {
+    monitor = keep(SIZE_KEY) || 'hide';
+    voice = keep(VOICE_KEY) !== 'off';
+    try {
+      const c = await theStore().loadCheckpoint();
+      if (c && c.snapshot?.event?.state !== 'final') pending = c;
+    } catch (e) {
+      console.error('Hall Control could not read the hall that was open:', e);
+    }
+  }
+
+  // ---- the voice ----
+  function speak(text: string) {
+    if (!voice || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en';
+    speechSynthesis.speak(u);
+  }
+  const callText = (stage: number, id: string | null | undefined) => {
+    const e = session!.hall.event().entries.find(x => x.entryId === id),
+      s = session!.hall.event().stages.find(x => x.stage === stage);
+    return e ? `Car ${e.no}, ${T.nameOf(e)}, to the line of stage ${stage}, ${s?.name}.` : '';
+  };
+  function heard(list: SF.RallyNotice[]) {
+    for (const n of list) {
+      if (n.kind === 'called' || n.kind === 'calledAgain') speak(callText(n.stage, n.entryId));
+      // (a change on a stage that is not shown big flashes its tile)
+      if (zoom && n.stage !== zoom && page) flash(n.stage);
+    }
+  }
+  function flash(stage: number) {
+    const b = page!.querySelector(`.rh-gsel [data-zoom="${stage}"]`);
+    b?.classList.remove('rh-flash');
+    requestAnimationFrame(() => b?.classList.add('rh-flash'));
+  }
+
+  // ---- what the keys and the buttons do ----
+  function fail(stage: number, text: string) {
+    session!.say(stage, text, 'bad');
+  }
+  async function call(stage: number, entryId: string) {
+    const o = session!.command(stage, 'call', { entryId });
+    if (!o.error) return;
+    // (the rotation or scrutineering is in the way: the Director may let it happen, and says so)
+    const sc = session!.scene(focus),
+      group = sc.entry(entryId)?.groupId,
+      home = sc.where.find(w => w.group && w.group === group && w.stage !== stage && w.done < w.of);
+    // (the rotation takes a group to have left a stage as soon as one of its cars has a result on a later one)
+    const warn = home ? `\n\nGroup ${group} still has cars to run on stage ${home.stage}. When stage ${stage} comes later in its plan, the group counts as gone from stage ${home.stage} after this run.` : ''; // prettier-ignore
+    const ok = await Dialog.confirm(o.error + warn + '\n\nThe Director can call the car anyway. That is written in the audit trail.', { title: 'Call it anyway?', ok: 'Call the car', cancel: 'Leave it' }); // prettier-ignore
+    if (!ok || !session) return;
+    const again = session.command(stage, 'call', { entryId, override: true, reason: o.error });
+    if (again.error) fail(stage, again.error);
+  }
+  async function pickCar(stage: number) {
+    const d = session!.hall.desk(stage)?.data;
+    if (!d || !['Idle', 'CarCalled'].includes(d.state)) return fail(stage, 'Another car can be called when this one is done.');
+    const id = await HallPads.callCar(session!.scene(focus), stage);
+    if (!id || !session) return;
+    if (session.hall.desk(stage)?.data.state === 'CarCalled') session.command(stage, 'skip');
+    await call(stage, id);
+  }
+  async function typed(stage: number) {
+    const d = session!.hall.desk(stage)!.data,
+      // (the car on the desk; in practice and on a free stage the time is for another car: a time card)
+      own = ['CarCalled', 'Ready', 'Running', 'Void'].includes(d.state) ? d.entryId : null,
+      r = await HallPads.typeTime(session!.scene(focus), stage, own);
+    if (!r) {
+      if (!own && session && !HallPads.openCars(session.scene(focus), stage).length) fail(stage, 'Every car has a result on this stage.');
+      return;
+    }
+    if (!session) return;
+    let o: SF.RallyDeskOutput;
+    if (typeof r.us === 'number' && own) o = session.command(stage, 'typeTime', { us: r.us, from: r.from, reason: r.reason });
+    else if (own && ['Running', 'Ready'].includes(session.hall.desk(stage)!.data.state)) {
+      // (a car on its way: the desk ends the run)
+      const running = session.hall.desk(stage)!.data.state === 'Running';
+      o = r.us === 'DNF' && running ? session.command(stage, 'dnf', { reason: r.reason }) : session.command(stage, 'breakdown', { reason: r.reason }); // prettier-ignore
+    } else {
+      o = session.take(session.hall.typeTimes([{ entryId: r.entryId, stage, us: r.us }], r.from, r.reason, session.ctx()));
+      if (!o.error && own && session.hall.desk(stage)!.data.state === 'CarCalled') session.command(stage, 'skip');
+    }
+    if (o.error) fail(stage, o.error);
+  }
+  async function timeCards(stage: number) {
+    const r = await HallPads.timeCards(session!.scene(focus), stage);
+    if (!r || !session) return;
+    const o = session.take(session.hall.typeTimes(r.list, 'timeCard', r.reason, session.ctx()));
+    if (o.error) fail(stage, o.error);
+    else session.say(stage, `${T.plural(r.list.length, 'time card')} saved.`);
+  }
+  async function cap(stage: number, id: SF.HallCapId) {
+    if (!session) return;
+    const c = D.caps(session.scene(focus), stage).find(x => x.id === id);
+    if (!c?.does) return;
+    if ('commands' in c.does) {
+      const d = session.hall.desk(stage)!.data,
+        first = c.does.commands[0];
+      if (first === 'next' && d.state === 'Idle') {
+        const next = session.scene(focus).view.desks.find(x => x.stage === stage)?.next[0];
+        if (next) return call(stage, next);
+      }
+      if (first === 'call' && d.entryId) return call(stage, d.entryId);
+      const o = session.commands(stage, c.does.commands);
+      if (o.error) fail(stage, o.error);
+      return;
+    }
+    switch (c.does.pad) {
+      case 'call':
+        return pickCar(stage);
+      case 'callAgain':
+        return speak(callText(stage, session.hall.desk(stage)!.data.entryId));
+      case 'review':
+        return review(session.scene(focus).view.desks.find(x => x.stage === stage)!.runId!);
+      case 'type':
+        return typed(stage);
+      case 'note': {
+        const n = await HallPads.note(session.scene(focus), stage);
+        if (n && session) addNote(stage, n.kind, n.text);
+        return;
+      }
+      case 'rerun': {
+        const r = await HallPads.rerun(session.scene(focus), stage);
+        if (!r || !session) return;
+        const o = session.command(stage, r.how, { reason: r.reason });
+        if (o.error) fail(stage, o.error);
+      }
+    }
+  }
+  function addNote(stage: number, kind: SF.RallyNote['kind'], text: string) {
+    const o = session!.command(stage, 'note', { kind, text });
+    if (o.error) fail(stage, o.error);
+    else session!.say(stage, 'Note saved with this run.');
+  }
+  function review(
+    runId: string,
+    mode?: Parameters<typeof RunReview.open>[2] extends infer M | undefined ? (M extends { mode?: infer X } ? X : never) : never
+  ) {
+    // prettier-ignore
+    if (session) RunReview.open(session, runId, { ...(mode ? { mode } : {}), onAudit: () => void auditTrail() });
+  }
+  async function hallStop() {
+    if (!session) return;
+    const ok = await Dialog.confirm('Every stage loses its power and every countdown is aborted. A car that is running keeps its clock: continue it, or give it a re-run.', { title: 'Stop the whole hall?', ok: 'Stop the hall', cancel: 'Keep running', danger: true }); // prettier-ignore
+    if (ok && session) session.take(session.hall.hallStop(session.ctx()));
+  }
+  async function nextSlot() {
+    if (!session) return;
+    const hall = session.hall,
+      e = hall.event(),
+      go = RallyRotation.canAdvance(e, e.slot || 1, hall.results(), hall.cfg());
+    if (!e.rotation) return fail(focus, 'This rally has no rotation.');
+    if (go.last) return fail(focus, 'This is the last slot.');
+    const left = go.busy.map(b => `Group ${b.group} still has cars to run on stage ${b.stage}.`).join('\n');
+    if (left && !(await Dialog.confirm(`${left}\n\nA group stays on its stage until its cars are done; the next group waits for it.`, { title: `Start slot ${e.slot + 1}?`, ok: `Start slot ${e.slot + 1}`, cancel: 'Not yet' }))) return; // prettier-ignore
+    if (!session) return;
+    const o = session.take(hall.nextSlot(session.ctx()));
+    if (o.error) return fail(focus, o.error);
+    const sc = session.scene(focus);
+    speak(`Slot ${sc.view.slot}. ${sc.where.filter(w => w.group).map(w => `Group ${w.group} to stage ${w.stage}, ${D.stageOf(sc, w.stage).name}`).join('. ')}.`); // prettier-ignore
+  }
+  function announce() {
+    if (session) speak(HallRun.standingsText(session.scene(focus)));
+  }
+  async function fullScreen() {
+    if (!page) return;
+    if (document.fullscreenElement) return void document.exitFullscreen();
+    if (monitor === 'hide') setMonitor('l');
+    await (page.querySelector('[data-monitor]') as HTMLElement)?.requestFullscreen?.().catch(e => console.error('Full screen:', e));
+  }
+  async function auditTrail(all = false) {
+    if (!session) return;
+    const sc = session.scene(focus),
+      list = session.hall.audit(),
+      last = AuditTrail.lines(list).find(a => a.correctionId && !a.undoneBy && a.action !== 'undo');
+    const foot = `<button type="button" class="btn sm ghost" data-undo${last ? '' : ' disabled'}>${T.ico('undo')}Undo last</button><button type="button" class="btn sm ghost" data-print>${T.ico('pdf')}Print</button><button type="button" class="btn sm ghost" data-all>${all ? 'Only the changes' : 'Everything'}</button>`; // prettier-ignore
+    await HallPads.show(
+      'Audit trail',
+      `Every change tonight · who, when, why · ${sc.event.name}`,
+      AuditTrail.table(list, sc, all),
+      foot,
+      (b, box) => {
+        if ('undo' in b.dataset) undoLast().then(done => void (done && (box.close(), auditTrail(all))));
+        else if ('all' in b.dataset) (box.close(), auditTrail(!all));
+        else if ('print' in b.dataset) print();
+        else if (b.dataset.run) (box.close(), review(b.dataset.run));
+      }
+    );
+  }
+  async function print() {
+    if (!session || typeof api === 'undefined' || !api.exportPdf) return;
+    try {
+      const r = await api.exportPdf(AuditTrail.paper(session.hall.audit(), session.scene(focus)), 'Audit trail.pdf');
+      if (r?.path) await Dialog.alert('Saved to ' + r.path);
+    } catch (e) {
+      await Dialog.alert('Could not make the PDF: ' + (e as Error).message);
+    }
+  }
+  async function undoLast(): Promise<boolean> {
+    if (!session) return false;
+    const sc = session.scene(focus),
+      last = AuditTrail.lines(session.hall.audit()).find(a => a.correctionId && !a.undoneBy && a.action !== 'undo');
+    if (!last) return false;
+    const ok = await Dialog.confirm(`${AuditTrail.words(last, sc)}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
+    if (!ok || !session) return false;
+    const o = session.take(session.hall.undo(last.id, session.ctx()));
+    if (o.error) await Dialog.alert(o.error);
+    return !o.error;
+  }
+  async function closeStage(stage: number) {
+    const s = session!,
+      d = s.hall.desk(stage)!.data;
+    if (d.state === 'Closed') return void s.command(stage, 'reopen');
+    let o = s.command(stage, 'close');
+    if (
+      o.error &&
+      d.state === 'Idle' &&
+      (await Dialog.confirm(`${o.error}\n\nClose the stage anyway?`, {
+        title: `Close stage ${stage}?`,
+        ok: 'Close it',
+        cancel: 'Keep it open'
+      }))
+    )
+      // prettier-ignore
+      o = s.command(stage, 'close', { force: true, reason: 'Closed by the Director' });
+    else if (o.error && d.state === 'Idle') return;
+    if (o.error) fail(stage, o.error);
+  }
+  async function leave() {
+    if (!session) return;
+    const left = session.scene(focus).view.runsLeft,
+      ok = await Dialog.confirm(left ? `${T.plural(left, 'run')} still to drive. The results so far are saved, but Hall Control forgets where every stage was.` : 'Every run has a result, and all of it is saved.', { title: 'Close this rally?', ok: 'Close the rally', cancel: 'Stay', danger: left > 0 }); // prettier-ignore
+    if (!ok || !session) return;
+    if (session.unsaved()) {
+      await session.retry();
+      if (session.unsaved() && !(await Dialog.confirm(`${session.saveError()}\n\nWhat could not be saved was put in a file in the rescued results folder.`, { title: 'Not everything is saved', ok: 'Close anyway', cancel: 'Stay', danger: true }))) return; // prettier-ignore
+    }
+    await close();
+    state.tab = 'home';
+    render();
+  }
+
+  // ---- Tools ----
+  function tools(button: HTMLElement) {
+    if (menu) return closeMenu();
+    const s = session!,
+      closed = s.hall.desk(focus)?.data.state === 'Closed',
+      item = (id: string, text: string, sub = '') => `<button type="button" role="menuitem" data-tool="${id}"><b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`; // prettier-ignore
+    menu = document.createElement('div');
+    menu.className = 'rh rh-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('audit', 'Audit trail…', 'every change, who and why')}${item('rotation', 'The whole rotation…')}${item('voice', voice ? 'Voice calls: on' : 'Voice calls: off', 'calls cars and groups aloud')}${item('leave', 'Close this rally…', 'when the night is over')}`;
+    document.body.appendChild(menu);
+    const r = button.getBoundingClientRect();
+    menu.style.top = Math.round(r.bottom + 6) + 'px';
+    menu.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px';
+    (menu.querySelector('button') as HTMLElement).focus();
+    menu.onclick = (ev: MouseEvent) => {
+      const id = (ev.target as HTMLElement).closest('[data-tool]')?.getAttribute('data-tool');
+      if (!id) return;
+      closeMenu();
+      if (id === 'pick') pickCar(focus);
+      else if (id === 'cards') timeCards(focus);
+      else if (id === 'close') closeStage(focus);
+      else if (id === 'audit') auditTrail();
+      else if (id === 'rotation') HallPads.show('Group rotation', s.hall.event().name, RotationStrip.table(s.scene(focus)));
+      else if (id === 'voice') keep(VOICE_KEY, (voice = !voice) ? 'on' : 'off');
+      else if (id === 'leave') leave();
+    };
+  }
+  function closeMenu() {
+    menu?.remove();
+    menu = null;
+  }
+
+  // ---- the page ----
+  const HINTS = [
+    ['Focus', '<kbd>Ctrl 1</kbd>…<kbd>Ctrl 5</kbd> or click'],
+    ['Focused desk', '<kbd>C</kbd> call <kbd>P</kbd> practice <kbd>Space</kbd> start <kbd>Esc</kbd> stop <kbd>B</kbd> max time <kbd>Enter</kbd> accept <kbd>R</kbd> re-run <kbd>N</kbd> next <kbd>M</kbd> note <kbd>T</kbd> time'], // prettier-ignore
+    ['Timing backup', '<kbd>F1</kbd>…<kbd>F5</kbd> one per stage'],
+    ['Hall', '<kbd>G</kbd> next slot <kbd>Ctrl Esc</kbd> hall stop'],
+    ['Help', '<kbd>Shift F1</kbd>']
+  ];
+  const at = (sel: string) => page!.querySelector(sel) as HTMLElement | null;
+  function build() {
+    const sc = scene!;
+    page!.className = `rh rh-hall-page${zoom ? ' rh-zoom' : ''}`;
+    if (zoom) {
+      page!.innerHTML = `<div class="rh-hb"><div class="rh-hb-flag" data-bar="stripe"></div></div><div class="rh-fbar"><span class="rh-gsel" role="group" aria-label="Which stage"><button type="button" data-zoom="0">All stages</button>${sc.event.stages.map(s => `<button type="button" data-zoom="${s.stage}" title="Stage ${s.stage} ${esc(s.name)}"${s.stage === zoom ? ' aria-current="true"' : ''}>${T.tile(s)}${s.stage === zoom ? esc(s.name) : ''}<i></i></button>`).join('')}</span><span class="muted">Other stages keep running; a change there flashes their tile.</span><span class="rh-end" data-bar="source"></span></div><div data-desk="${zoom}"></div>`;
+      desks = [D.create(at('[data-desk]')!, zoom, true)];
+    } else {
+      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Race screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the race screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${HINTS.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
+      desks = ([...page!.querySelectorAll('[data-desk]')] as HTMLElement[]).map(el => D.create(el, Number(el.dataset.desk)));
+      setMonitor(monitor, false);
+    }
+    bars = { row: new Map(([...page!.querySelectorAll('[data-bar="row"]')] as HTMLElement[]).map(el => [Number(el.dataset.stage), el])), live: [] }; // prettier-ignore
+  }
+  function setMonitor(size: string, save = true) {
+    monitor = ['s', 'm', 'l'].includes(size) ? size : 'hide';
+    if (save) keep(SIZE_KEY, monitor);
+    const box = at('[data-monitor]');
+    if (!box) return;
+    box.hidden = monitor === 'hide';
+    box.dataset.monitor = monitor;
+    page!.querySelectorAll('[data-size]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.size === monitor)));
+    drawn = -1;
+  }
+  // the race screen until the rally layouts are there: a tile per stage, readable from far
+  function monitorHtml(sc: SF.HallScene): string {
+    return sc.view.desks
+      .map(d => {
+        const e = sc.entry(d.entryId),
+          b = D.band(d, sc);
+        return `<div class="${T.stateClass(d.state)}" style="--sc:${T.colourOf(D.stageOf(sc, d.stage))}">${T.tile(D.stageOf(sc, d.stage))}<b>${esc(d.name)}</b><span>${e ? `${T.plate(e.no)} ${esc(T.nameOf(e))}` : '&nbsp;'}</span><strong>${d.state === 'Running' ? T.live(`clock-${d.stage}`) : d.state === 'Countdown' ? T.lamps(sc.cfgOf(d.stage).run.lights.reds, d.lights.reds) : ['Finished', 'MaxTime', 'DNF'].includes(d.state) ? esc(T.resultText(d.result, sc.cfg.timing)) : '–'}</strong><small>${esc(b.title)}</small></div>`;
+      })
+      .join('');
+  }
+  // the card in the last place: standings, progress, the latest results, the screens
+  function cardHtml(sc: SF.HallScene): string {
+    const how = sc.cfg.timing,
+      st = sc.standings,
+      top = st.rows.filter(r => r.pos !== null && !r.block).slice(0, 6),
+      of = sc.event.entries.filter(e => e.checkIn === 'in').length,
+      latest = sc.results.filter(r => r.status !== null && r.wall !== undefined && r.reason !== 'missed').sort((a, b) => b.wall! - a.wall!).slice(0, 4), // prettier-ignore
+      list = screens();
+    return `<div class="rh-hall-h"><b>Standings</b><span class="muted">after stage ${st.after} of ${st.of}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span></div>
+<div class="rh-stand">${top.length ? top.map((r, i) => `<button type="button" class="rh-str" data-car="${esc(r.entryId)}" title="Open the runs of this car"><span class="rh-pos${r.pos! <= 3 ? ` rh-p${r.pos}` : ''}">${r.pos}</span>${T.plate(r.no, true)}<span class="rh-nn">${esc(T.nameOf(sc.entry(r.entryId)))}</span>${T.badge(sc.event, r.classId, true)}<span class="rh-tt">${esc(i ? T.gap(r.gapUs, how) : RallyUnits.fmtTotal(r.totalUs, how))}</span></button>`).join('') : '<p class="muted">The first places come when every group has done a stage.</p>'}</div>
+<div class="rh-prog"><div class="rh-l"><span>Event progress</span><span><b>${sc.view.runsDone}</b> / ${sc.view.runsDone + sc.view.runsLeft} runs</span></div><div class="rh-pbar">${sc.event.stages.map(s => `<i style="--sc:${T.colourOf(s)};--p:${of ? Math.round((100 * sc.rows(s.stage).length) / of) : 0}%" title="Stage ${s.stage} · ${sc.rows(s.stage).length}/${of}"></i>`).join('')}</div></div>
+<div class="rh-feed">${latest.map(r => { const e = sc.entry(r.entryId), row = sc.rows(r.stage).find(x => x.entryId === r.entryId); return e ? `<button type="button" data-run="${esc(r.runId)}" title="Open this run"><em>${T.hm(r.wall)}</em>${T.tile(D.stageOf(sc, r.stage), 'sm')}<span><b>${e.no}</b> ${esc(T.nameOf(e))} ${T.mono(T.resultText(r, how))}${row?.pos ? ` · P${row.pos} on stage` : ''}</span></button>` : ''; }).join('') || '<p class="muted">No results yet.</p>'}</div>${list.length ? `<div class="rh-scr">${list.map(t => `<span><i></i>${esc(t)}</span>`).join('')}</div>` : ''}`; // prettier-ignore
+  }
+
+  function draw(now: number) {
+    const s = session!;
+    scene = s.scene(focus);
+    drawn = s.version();
+    drawnUs = now;
+    if (!shown()) return;
+    const sc = scene;
+    if (!desks.length || desks[0].big !== !!zoom || (zoom && desks[0].stage !== zoom)) build();
+    T.patch(at('[data-bar="stripe"]'), HallBar.stripe(sc));
+    let changed = false;
+    if (zoom) {
+      const src = sc.source(zoom),
+        st = src?.status();
+      T.patch(at('[data-bar="source"]'), src ? `<span class="rh-pill${st!.state === 'ok' ? '' : st!.state === 'warn' ? ' rh-amber' : ' rh-off'}"><i></i><b>${esc(src.name)}</b> ${esc(src.detail)} · ${esc(src.facts(zoom).inputs)}</span>` : ''); // prettier-ignore
+      for (const d of sc.view.desks) {
+        const b = page!.querySelector(`.rh-gsel [data-zoom="${d.stage}"] i`);
+        if (b && b.className !== T.stateClass(d.state)) b.className = T.stateClass(d.state);
+      }
+    } else {
+      T.patch(at('[data-bar="state"]'), HallBar.state(sc));
+      changed = T.patch(at('[data-bar="clock"]'), HallBar.clock(sc)) || changed;
+      T.patch(at('[data-bar="pills"]'), HallBar.pills(sc));
+      for (const d of sc.view.desks) {
+        const el = bars.row.get(d.stage)!,
+          cls = HallBar.rowClass(sc, d);
+        if (el.className !== cls) el.className = cls;
+        changed = T.patch(el, HallBar.row(sc, d)) || changed;
+      }
+      const rot = at('[data-rotation]')!;
+      rot.hidden = !RotationStrip.shown(sc);
+      if (!rot.hidden) {
+        T.patch(at('[data-rot="head"]'), RotationStrip.head(sc));
+        rot.querySelectorAll('[data-rot="cell"]').forEach((el: HTMLElement) => {
+          const n = Number(el.dataset.stage),
+            cls = RotationStrip.cellClass(sc, n);
+          if (el.className !== cls) el.className = cls;
+          T.patch(el, RotationStrip.cell(sc, n));
+        });
+      }
+      T.patch(at('[data-card]'), cardHtml(sc));
+      if (monitor !== 'hide') changed = T.patch(at('[data-monitor]'), monitorHtml(sc)) || changed;
+    }
+    if (changed) bars.live = ([...page!.querySelectorAll('.rh-hb [data-live],[data-monitor] [data-live]')] as HTMLElement[]).map(x => [x, x.dataset.live!]); // prettier-ignore
+    for (const d of desks) d.draw(sc, now);
+  }
+  function loop() {
+    frameId = requestAnimationFrame(loop);
+    if (!session) return cancelAnimationFrame(frameId);
+    const now = session.clock.nowUs();
+    // (a change, or a new second: minutes late, the clock of the slot)
+    if (session.version() !== drawn || now - drawnUs >= SECOND_US || !scene) {
+      draw(now);
+      if (typeof MainBar !== 'undefined') MainBar.strip();
+    }
+    const sc = scene!;
+    if (shown()) {
+      for (const d of desks) d.frame(sc, now);
+      if (bars.live.length) {
+        const v = HallBar.liveValues(sc, now);
+        for (const [el, name] of bars.live) T.text(el, v[name] ?? '');
+      }
+    }
+    stripFrame(sc, now);
+  }
+
+  // ---- the race strip (mainbar.ts strip() calls this while a rally is open) ----
+  let stripLive: [Element, string][] = [],
+    stripEl: HTMLElement | null = null;
+  function strip(el: HTMLElement) {
+    if (!session) return;
+    if (!scene) scene = session.scene(focus);
+    if (T.patch(el, HallStrip.html(scene, state.tab === 'hall')) || stripEl !== el) {
+      stripEl = el;
+      stripLive = ([...el.querySelectorAll('[data-live]')] as HTMLElement[]).map(x => [x, x.dataset.live!]);
+      stripFrame(scene, session.clock.nowUs());
+    }
+  }
+  function stripFrame(sc: SF.HallScene, now: number) {
+    if (!stripLive.length || !stripEl || stripEl.hidden) return;
+    const v = HallBar.liveValues(sc, now);
+    for (const [el, name] of stripLive) T.text(el, v[name] ?? '');
+  }
+
+  function setFocus(stage: number) {
+    if (!session || !session.hall.desk(stage)) return;
+    focus = stage;
+    if (zoom) zoom = stage;
+    drawn = -1;
+  }
+  function setZoom(stage: number | null) {
+    zoom = stage;
+    if (stage) focus = stage;
+    desks = [];
+    drawn = -1;
+    if (page) page.scrollIntoView?.({ block: 'start' });
+  }
+
+  // draws the page in `view` (app.ts render, tab 'hall')
+  function renderPage(view: HTMLElement) {
+    if (!session) {
+      view.innerHTML = '<section class="card"><h3>No rally is open</h3><p>Start a rally from Home.</p></section>';
+      return;
+    }
+    document.body.classList.add('rh-on');
+    page = document.createElement('div');
+    page.addEventListener('click', click);
+    page.addEventListener('dblclick', (ev: MouseEvent) => {
+      const el = (ev.target as HTMLElement).closest('[data-desk]') as HTMLElement | null;
+      if (el && !zoom && !(ev.target as HTMLElement).closest('button')) setZoom(Number(el.dataset.desk));
+    });
+    page.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key === 'Enter' && (ev.target as HTMLElement).matches('[data-note]'))
+        (page!.querySelector('[data-note-add]') as HTMLElement).click();
+    });
+    desks = [];
+    view.replaceChildren(page);
+    draw(session.clock.nowUs());
+    if (typeof MainBar !== 'undefined') MainBar.strip(); // (Back to the stages is dimmed here)
+  }
+  // another page is shown: the hall goes on
+  function hide() {
+    if (!page) return;
+    document.body.classList.remove('rh-on');
+    closeMenu();
+    page = null;
+    desks = [];
+    if (typeof MainBar !== 'undefined') MainBar.strip();
+  }
+
+  function click(ev: MouseEvent) {
+    const t = ev.target as HTMLElement,
+      b = t.closest('button') as HTMLButtonElement | null,
+      deskEl = t.closest('[data-desk]') as HTMLElement | null,
+      stage = deskEl ? Number(deskEl.dataset.desk) : focus;
+    if (deskEl && stage !== focus) setFocus(stage);
+    const run = (t.closest('[data-run]') as HTMLElement | null)?.dataset.run,
+      callId = (t.closest('[data-call]') as HTMLElement | null)?.dataset.call;
+    if (run) return review(run);
+    if (callId) return void (session?.hall.desk(stage)?.data.state === 'Idle' ? call(stage, callId) : fail(stage, 'Another car can be called when this one is done.')); // prettier-ignore
+    if (!b) return;
+    const v = b.dataset;
+    // (a pressed button lets go of the keyboard: Space and Enter belong to the desk)
+    if (ev.detail) b.blur();
+    if (v.cap) cap(stage, v.cap as SF.HallCapId);
+    else if (v.hall === 'slot') nextSlot();
+    else if (v.hall === 'announce') announce();
+    else if (v.hall === 'screen') fullScreen();
+    else if (v.hall === 'stop') hallStop();
+    else if (v.hall === 'tools') tools(b);
+    else if (v.hall === 'retry') session?.retry();
+    else if (v.size) setMonitor(v.size);
+    else if (v.zoom !== undefined) setZoom(Number(v.zoom) || null);
+    else if (v.car) {
+      const last = scene!.results.filter(r => r.entryId === v.car && r.status !== null).sort((x, y) => (y.wall ?? 0) - (x.wall ?? 0))[0];
+      if (last) review(last.runId);
+    } else if (v.noteKind || 'noteAdd' in v) {
+      const f = page!.querySelector('[data-note]') as HTMLInputElement,
+        text = f.value.trim();
+      if (!v.noteKind && !text) return f.focus();
+      f.value = '';
+      f.blur();
+      addNote(stage, (v.noteKind as SF.RallyNote['kind']) || 'other', text);
+    }
+  }
+
+  // ---- keys ----
+  function keydown(ev: KeyboardEvent) {
+    if (!session || !shown() || (typeof state !== 'undefined' && state.tab !== 'hall')) return;
+    const el = document.activeElement as HTMLElement | null,
+      typing = !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable),
+      modal = !!document.querySelector('dialog[open]') || !!menu;
+    if (menu && ev.key === 'Escape') {
+      closeMenu();
+      ev.preventDefault();
+      return;
+    }
+    const hit = HallKeys.read(ev, session.hall.event().stages.length, typing || modal);
+    if (!hit) return;
+    // (somebody goes through the buttons with Shift+Tab: Enter and Space press the one that has the focus)
+    const onButton = !!el && el.tagName === 'BUTTON' && el.matches(':focus-visible');
+    if (onButton && (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Tab')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (hit.on === 'timing') {
+      const o = session.key(hit.stage);
+      if (o.error) fail(hit.stage, o.error);
+      return;
+    }
+    if (hit.on === 'focus') return setFocus(hit.stage);
+    if (hit.on === 'nextDesk') {
+      const list = session.hall.event().stages.map(s => s.stage);
+      return setFocus(list[(list.indexOf(focus) + 1) % list.length]);
+    }
+    if (hit.on === 'pickCar') return void pickCar(focus);
+    if (hit.on === 'desk') return void cap(focus, hit.cap);
+    if (modal && hit.what === 'stop' && document.querySelector('dialog.appdlg[open]')) return;
+    ({ slot: nextSlot, announce, screen: fullScreen, stop: hallStop })[hit.what]();
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('keydown', keydown, true);
+    document.addEventListener('click', (ev: MouseEvent) => {
+      if (menu && !(ev.target as HTMLElement).closest?.('.rh-menu,[data-hall="tools"]')) closeMenu();
+    });
+  }
+
+  // ---- Home, until the Start the rally card is there (WP7) ----
+  function homeCard(view: HTMLElement | null) {
+    if (!view || typeof view.insertAdjacentHTML !== 'function' || view.querySelector?.('#rh-home')) return;
+    const c = pending,
+      e = session ? session.hall.event() : c?.snapshot.event,
+      n = c ? c.snapshot.runs.filter(r => r.status !== null).length : 0;
+    const text = session ? `<b>${esc(e!.name)}</b><small>Hall Control is running.</small>` : c ? `<b>${esc(e!.name)}</b><small>This rally was still open when the app stopped (${T.hm(c.wall)}, ${T.plural(n, 'run')} saved).</small>` : '<b>Demo rally</b><small>22 cars, 5 stages and 4 groups on the virtual hall: try Hall Control without hardware.</small>'; // prettier-ignore
+    view.insertAdjacentHTML('afterbegin', `<section class="rh rh-home" id="rh-home">${T.ico('flag', 22)}<div>${text}</div><span class="rh-r">${!session && c ? '<button type="button" class="btn" data-rh="drop">Close it</button>' : ''}<button type="button" class="btn ghost" data-rh="${session ? 'open' : c ? 'resume' : 'demo'}">${session ? 'Open Hall Control' : c ? 'Resume the rally' : 'Open the demo rally'}</button></span></section>`); // prettier-ignore
+    const card = view.querySelector('#rh-home') as HTMLElement;
+    card.onclick = async (ev: MouseEvent) => {
+      const what = (ev.target as HTMLElement).closest('[data-rh]')?.getAttribute('data-rh');
+      if (!what) return;
+      ev.stopPropagation();
+      if (what === 'drop') {
+        if (!c || !(await Dialog.confirm('The results that were accepted stay saved. Where every stage was is forgotten.', { title: 'Close this rally?', ok: 'Close it', cancel: 'Keep it', danger: true }))) return; // prettier-ignore
+        await theStore().clearCheckpoint(c.eventId);
+        pending = null;
+        card.remove();
+        return;
+      }
+      if (what === 'resume') await resume();
+      if (what === 'demo') await open({ event: HallDemo.event(Date.now()) });
+      state.tab = 'hall';
+      render();
+    };
+  }
+
+  const pub = {
+    open, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
+    session: () => session,
+    scene: () => scene,
+    /** the live screens that are open, by name (WP6) */
+    setScreens(f: () => string[]) {
+      screens = f;
+      drawn = -1;
+    }
+  }; // prettier-ignore
+  root.HallControl = pub;
+  return pub;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var HallControl: typeof HallControlLib;

@@ -22,7 +22,8 @@ const HallTextLib = (function (root: any) {
   // a moment for people: 20:43 or 20:42:22
   function hm(wall: number | null | undefined, sec = false): string {
     if (wall === null || wall === undefined || !Number.isFinite(wall)) return '–';
-    const d = new Date(wall);
+    // (with seconds: the nearest one)
+    const d = new Date(sec ? Math.round(wall / 1000) * 1000 : wall);
     return `${two(d.getHours())}:${two(d.getMinutes())}${sec ? ':' + two(d.getSeconds()) : ''}`;
   }
   // a stretch of time: 0:48, 12:04, 1:02:30 (never below zero)

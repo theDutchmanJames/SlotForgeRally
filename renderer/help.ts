@@ -181,7 +181,7 @@ const Help = (() => {
           <li>The best match comes first, with what belongs to it: the races on a track, the team and races of a driver. The chips show one kind (Drivers, Races, Help…).</li>
           <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its races</b>, <b>Race with it: Home</b>, <b>The standings</b>).</li>
           <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the race, Back up now, Add a driver…). Type <b>&gt;</b> to see only the things to do.</li>
-          <li>Help for the page you are on: the <b>?</b> beside its title, or <b>F1</b>, opens its article beside the page.</li>
+          <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
         </ul>`
         },
         {

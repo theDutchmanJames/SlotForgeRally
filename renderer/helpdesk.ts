@@ -1,4 +1,4 @@
-// (2.4.0, SlotForgeRestyle.md "Help Desk") Help where you are: a "?" beside the title of every page and F1 open the article of that page in a drawer on
+// (2.4.0, SlotForgeRestyle.md "Help Desk") Help where you are: a "?" beside the title of every page and Shift+F1 open the article of that page in a drawer on
 // the right (the page stays as it is), with its own search, Before / Next, Open in Help. A short note at the top of a page gets "Read more in Help".
 // Help (help.js, helpview.js) keeps the articles; this file keeps what you read lately, the figures of your first race, and the drawer.
 const HelpDesk = (() => {
@@ -155,7 +155,7 @@ const HelpDesk = (() => {
       title.dataset.hlpTopic = id;
       title.insertAdjacentHTML(
         'beforeend',
-        `<button type="button" class="hlp-q" data-hlp-open="${id}" title="Help for this page (F1)" aria-label="Help for this page"><b aria-hidden="true">?</b><span>Help</span><kbd>F1</kbd></button>`
+        `<button type="button" class="hlp-q" data-hlp-open="${id}" title="Help for this page (Shift+F1)" aria-label="Help for this page"><b aria-hidden="true">?</b><span>Help</span><kbd>Shift F1</kbd></button>`
       );
     }
     const use = document.querySelector('#view .sn-use');
@@ -200,7 +200,8 @@ const HelpDesk = (() => {
       t.setAttribute('aria-expanded', String(open));
     });
     document.addEventListener('click', (ev: MouseEvent) => {
-      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-hlp-open]') : null;
+      const b =
+        (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-hlp-open]') : null;
       if (!b) return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -208,7 +209,7 @@ const HelpDesk = (() => {
       open(b.dataset.hlpOpen);
     });
     document.addEventListener('keydown', ev => {
-      if (ev.key !== 'F1') return;
+      if (ev.key !== 'F1' || !ev.shiftKey) return; // (F1 to F5 are the backup timing keys of Hall Control)
       if (document.body.classList.contains('lv-window')) return; // (the second screen and the phones have no Help)
       ev.preventDefault();
       if (isOpen() && view && view.state.topic === topicNow()) return close();

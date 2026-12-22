@@ -17,25 +17,38 @@ declare namespace SF {
   // ---- storage (hallstore.ts) ----
   /** a hall that was open when the app stopped */
   interface HallCheckpoint {
-    snapshot: RallyHallSnapshot;
+    eventId: string;
     /** when it was written (epoch ms) */
     wall: number;
-    records?: HallRecords;
-    /** it ran on the virtual hall */
-    virtual?: boolean;
+    snapshot: RallyHallSnapshot;
   }
+  interface HallEventSave {
+    /** made once for this save, and used again when it is tried again */
+    saveKey: string;
+    event: RallyEvent;
+    rulebook: unknown;
+    audit: RallyAuditEntry[];
+  }
+  interface HallRunSave {
+    saveKey: string;
+    eventId: string;
+    /** the whole record: its attempts, raw crossings and corrections */
+    run: RallyRunRecord;
+    audit: RallyAuditEntry[];
+  }
+  /** A save that did not work throws; with `retry: false` on the error, trying it again makes no sense. */
   interface HallStore {
     kind: 'app' | 'local' | 'memory';
-    /** an accepted run (or a corrected one): the same run again replaces it */
-    saveRun(eventId: string, run: RallyRunRecord, result: RallyResult | null): Promise<void>;
-    saveEvent(event: RallyEvent): Promise<void>;
-    /** a line of the audit trail (its id is unique in the event) */
-    addCorrection(eventId: string, line: RallyAuditEntry): Promise<void>;
-    saveCheckpoint(c: HallCheckpoint): Promise<void>;
+    /** the event comes before its runs */
+    saveEvent(save: HallEventSave): Promise<void>;
+    /** an accepted run, and again after every correction */
+    saveRun(save: HallRunSave): Promise<void>;
+    saveCheckpoint(snapshot: RallyHallSnapshot): Promise<void>;
+    /** the newest one */
     loadCheckpoint(): Promise<HallCheckpoint | null>;
-    clearCheckpoint(): Promise<void>;
-    /** a save that failed: keep it somewhere it can be put back from */
-    rescue(what: { eventId: string; runs: RallyRunRecord[]; audit: RallyAuditEntry[]; why: string }): Promise<void>;
+    clearCheckpoint(eventId: string): Promise<void>;
+    /** results that could not be saved go to a file that can be imported; gives its path */
+    rescue(what: { event: RallyEvent; rulebook: unknown; runs: RallyRunRecord[]; audit: RallyAuditEntry[] }): Promise<string>;
     records(event: RallyEvent): Promise<HallRecords>;
   }
 

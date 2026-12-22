@@ -3,67 +3,82 @@
 // script (CALLS: the only place their names are written), `local` in the storage of this window while those calls are not there, `memory` for the tests.
 const HallStoreLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
-  // the functions of `api` (preload.js) for IPC rally:run-save, rally:event-save, rally:correction-add, rally:checkpoint-*, rally:rescue, rally:records
+  const S: typeof RallyStageLib = typeof module !== 'undefined' ? require!('../rally/stage.js') : root.RallyStage;
+  // the functions of `api` (preload.js: IPC rally:event-save, rally:run-save, …)
   const CALLS = {
-    saveRun: 'rallyRunSave',
     saveEvent: 'rallyEventSave',
-    addCorrection: 'rallyCorrectionAdd',
+    saveRun: 'rallyRunSave',
     saveCheckpoint: 'rallyCheckpointSave',
     loadCheckpoint: 'rallyCheckpointLoad',
     clearCheckpoint: 'rallyCheckpointClear',
     rescue: 'rallyRescue',
     records: 'rallyRecords'
   } as const;
-  const NEEDED = ['saveRun', 'saveEvent', 'addCorrection', 'saveCheckpoint', 'loadCheckpoint', 'clearCheckpoint'] as const;
 
   type Api = Record<string, ((...args: any[]) => Promise<any>) | undefined>; // any: the calls of the preload script, by name
-  const canApp = (api: Api | null | undefined) => !!api && NEEDED.every(k => typeof api[CALLS[k]] === 'function');
+  const canApp = (api: Api | null | undefined) => !!api && Object.values(CALLS).every(name => typeof api[name] === 'function');
   function app(api: Api): SF.HallStore {
-    const call = (k: keyof typeof CALLS, ...args: unknown[]) => {
-      const f = api[CALLS[k]];
-      if (!f) throw new Error(`The storage has no ${CALLS[k]}.`);
-      return f(...args);
-    };
+    // (a write answers { ok, ... } and never throws)
+    async function write(k: keyof typeof CALLS, value: unknown) {
+      const r = await api[CALLS[k]]!(value);
+      if (!r?.ok) throw Object.assign(new Error(r?.error || 'It was not saved.'), { code: r?.code, retry: r?.retry !== false });
+    }
     return {
       kind: 'app',
-      saveRun: async (eventId, run, result) => void (await call('saveRun', { eventId, key: `${eventId}|${run.runId}`, run, result })),
-      saveEvent: async event => void (await call('saveEvent', event)),
-      addCorrection: async (eventId, line) => void (await call('addCorrection', { eventId, line })),
-      saveCheckpoint: async c => void (await call('saveCheckpoint', c)),
-      loadCheckpoint: async () => (await call('loadCheckpoint')) || null,
-      clearCheckpoint: async () => void (await call('clearCheckpoint')),
-      rescue: async what => void (await call('rescue', what)),
-      records: async event => (api[CALLS.records] ? (await call('records', event.id)) || {} : {})
+      saveEvent: save => write('saveEvent', save),
+      saveRun: save => write('saveRun', save),
+      saveCheckpoint: snapshot => write('saveCheckpoint', snapshot),
+      loadCheckpoint: async () => (await api[CALLS.loadCheckpoint]!()) || null,
+      clearCheckpoint: eventId => write('clearCheckpoint', eventId),
+      async rescue(what) {
+        const r = await api[CALLS.rescue]!({ ...what, runs: what.runs.map(run => ({ run })) });
+        if (!r?.saved) throw new Error(r?.error || 'The results could not be put in a file.');
+        return r.path || '';
+      },
+      records: async event => recordsOf(event, await api[CALLS.records]!({}))
     };
   }
+  // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start)
+  function recordsOf(event: SF.RallyEvent, rows: readonly any[]): SF.HallRecords {
+    // any: SF.RallyRecordRow of the storage
+    const out: SF.HallRecords = {};
+    for (const s of event.stages) {
+      const c = S.cfgFor(s, null, event.overrides),
+        variant = `${c.stage.type}/${c.stage.laps}/${c.run.startType}`,
+        list = rows.filter(r => r.stageId === s.id && r.variant === variant && r.current !== false);
+      if (list.length) out[s.stage] = list.map(r => ({ us: r.us, classId: r.classId || null, name: r.driverName, car: r.carName, no: event.entries.find(e => e.driverId === r.driverId && e.carId === r.carId)?.no, date: new Date(r.wall).toLocaleDateString('sv-SE') })); // prettier-ignore
+    }
+    return out;
+  }
 
-  type Kept = { events: Record<string, SF.RallyEvent>; runs: Record<string, SF.RallyRunRecord>; audit: Record<string, SF.RallyAuditEntry> };
-  const empty = (): Kept => ({ events: {}, runs: {}, audit: {} });
   // in memory; `fail` makes a save fail (tests), `records` are the ones it gives
-  function memory(more: { records?: SF.HallRecords; fail?: (what: string) => boolean } = {}) {
-    const kept = empty(),
-      rescued: unknown[] = [];
+  function memory(more: { records?: SF.HallRecords; fail?: (what: 'event' | 'run' | 'checkpoint') => boolean | 'refused' } = {}) {
+    const kept = { events: {} as Record<string, SF.HallEventSave>, runs: {} as Record<string, SF.RallyRunRecord>, audit: {} as Record<string, SF.RallyAuditEntry> }, // prettier-ignore
+      rescued: Parameters<SF.HallStore['rescue']>[0][] = [];
     let check: string | null = null;
-    const may = (what: string) => {
-      if (more.fail?.(what)) throw new Error('The disk is full.');
+    const may = (what: 'event' | 'run' | 'checkpoint') => {
+      const no = more.fail?.(what);
+      if (no) throw Object.assign(new Error('The disk is full.'), { retry: no !== 'refused' });
+    };
+    const lines = (list: readonly SF.RallyAuditEntry[]) => {
+      for (const a of list) kept.audit[a.id] = structuredClone(a);
     };
     const store: SF.HallStore = {
       kind: 'memory',
-      async saveRun(eventId, run) {
-        may('run');
-        kept.runs[`${eventId}|${run.runId}`] = structuredClone(run);
-      },
-      async saveEvent(event) {
+      async saveEvent(save) {
         may('event');
-        kept.events[event.id] = structuredClone(event);
+        kept.events[save.event.id] = structuredClone(save);
+        lines(save.audit);
       },
-      async addCorrection(eventId, line) {
-        may('correction');
-        kept.audit[`${eventId}|${line.id}`] = structuredClone(line);
+      async saveRun(save) {
+        may('run');
+        if (!kept.events[save.eventId]) throw Object.assign(new Error('This event is not saved yet.'), { retry: false });
+        kept.runs[save.run.runId] = structuredClone(save.run);
+        lines(save.audit);
       },
-      async saveCheckpoint(c) {
+      async saveCheckpoint(snapshot) {
         may('checkpoint');
-        check = JSON.stringify(c);
+        check = JSON.stringify({ eventId: snapshot.event.id, wall: snapshot.wallAt0 + snapshot.nowUs / 1000, snapshot });
       },
       loadCheckpoint: async () => (check ? JSON.parse(check) : null),
       async clearCheckpoint() {
@@ -71,6 +86,7 @@ const HallStoreLib = (function (root: any) {
       },
       async rescue(what) {
         rescued.push(structuredClone(what));
+        return 'rescued.json';
       },
       records: async () => more.records || {}
     };
@@ -81,22 +97,30 @@ const HallStoreLib = (function (root: any) {
   function local(box: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): SF.HallStore {
     const KEY = 'sf-hall:',
       put = (key: string, v: unknown) => box.setItem(KEY + key, JSON.stringify(v)),
-      get = (key: string) => {
+      lines = (eventId: string, list: readonly SF.RallyAuditEntry[]) => list.forEach(a => put(`audit:${eventId}|${a.id}`, a));
+    return {
+      kind: 'local',
+      async saveEvent(save) {
+        put(`event:${save.event.id}`, { event: save.event, rulebook: save.rulebook });
+        lines(save.event.id, save.audit);
+      },
+      async saveRun(save) {
+        put(`run:${save.eventId}|${save.run.runId}`, save.run);
+        lines(save.eventId, save.audit);
+      },
+      saveCheckpoint: async snapshot => put('checkpoint', { eventId: snapshot.event.id, wall: Date.now(), snapshot }),
+      async loadCheckpoint() {
         try {
-          return JSON.parse(box.getItem(KEY + key) || 'null');
+          return JSON.parse(box.getItem(KEY + 'checkpoint') || 'null');
         } catch {
           return null;
         }
-      };
-    return {
-      kind: 'local',
-      saveRun: async (eventId, run) => put(`run:${eventId}|${run.runId}`, run),
-      saveEvent: async event => put(`event:${event.id}`, event),
-      addCorrection: async (eventId, line) => put(`audit:${eventId}|${line.id}`, line),
-      saveCheckpoint: async c => put('checkpoint', c),
-      loadCheckpoint: async () => get('checkpoint'),
+      },
       clearCheckpoint: async () => box.removeItem(KEY + 'checkpoint'),
-      rescue: async what => put('rescued', what),
+      async rescue(what) {
+        put('rescued', what);
+        return '';
+      },
       records: async () => ({})
     };
   }
@@ -106,7 +130,7 @@ const HallStoreLib = (function (root: any) {
     return box ? local(box) : memory();
   }
 
-  const api = { CALLS, app, canApp, memory, local, pick };
+  const api = { CALLS, app, canApp, recordsOf, memory, local, pick };
   root.HallStore = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

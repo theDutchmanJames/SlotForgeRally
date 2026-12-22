@@ -1,0 +1,221 @@
+'use strict';
+// Hall Control in the real app, on a temporary profile: the scene of 20:43 beside the approved preview (screenshots at 1600 and 900 px, dark and light),
+// the windows, the keys, a correction with its reason, five running clocks, a whole slot on the virtual hall, and a hall that goes on after a crash.
+// Run with: npm run test:hall:electron [shots]
+const { app } = require('electron'),
+  fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const Scene = require('./fixtures/hall-scene.cts');
+const repo = path.resolve(__dirname, '../..'),
+  out = path.resolve(repo, '../outputs/rally-qa/WP4'),
+  only = process.argv.includes('shots');
+fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'hall-'));
+app.setPath('appData', data);
+process.env.LOCALAPPDATA = path.join(data, 'local');
+app.disableHardwareAcceleration();
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const timer = setTimeout(() => (console.error('Hall Control check: too slow'), app.exit(2)), 240000);
+let done = false;
+
+app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+  const errors: string[] = [];
+  win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+    if (e.level === 'error') errors.push(String(e.message));
+  });
+  win.webContents.on('did-finish-load', async () => {
+    if (done || !win.webContents.getURL().endsWith('index.html')) return;
+    done = true;
+    const run = (code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+    const shot = async (name: string) => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG());
+    const key = (k: string, more = '') => run(`document.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(k)},bubbles:true,cancelable:true${more}}));await new Promise(r=>setTimeout(r,120));`); // prettier-ignore
+    const stateOf = (stage: number) => run(`return HallControl.session().hall.desk(${stage}).data.state;`);
+    try {
+      // (the times of the sample event are UTC)
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+      await wait(1200);
+      win.setMinimumSize(0, 0);
+      await run(Scene.openScene(Scene.at2043()));
+      await wait(500);
+
+      // ---- the pictures ----
+      for (const width of [1600, 900])
+        for (const theme of ['dark', 'light']) {
+          win.setContentSize(width, 1000);
+          await run(`state.settings.theme='${theme}';applyTheme();HallControl.setZoom(null);HallControl.setFocus(3);`);
+          await wait(500);
+          const h = Math.min(3600, await run(`return document.documentElement.scrollHeight;`));
+          win.setContentSize(width, h);
+          await wait(400);
+          assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), `Hall Control is wider than ${width} px`);
+          await shot(`1-hall-${width}-${theme}`);
+          await run('HallControl.setZoom(4);');
+          await wait(300);
+          assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), `The big desk is wider than ${width} px`);
+          await shot(`3-focus-${width}-${theme}`);
+        }
+      win.setContentSize(1600, 1000);
+      await run('HallControl.setZoom(null);HallControl.setFocus(3);');
+      await wait(400);
+      const text = await run(`return document.body.innerText.replace(/\\s+/g,' ');`);
+      for (const t of ['1:59.79', '+0.71', '74 / 110 runs', '34.17', '12:04', '49.12', '+0.13'])
+        assert.ok(text.includes(t), `${t} is on the screen`);
+      assert.equal(await run(`return [...document.querySelectorAll('.rh-sk .primary')].length;`), 1, 'one red action');
+      // every run state (section 2 of the preview), and the run of section 4 as it was before its time was typed
+      const audit = await run(`return HallControl.session().hall.audit().find(a=>a.runId==='e14@2'&&a.action==='typeTime').id;`);
+      await run(`const s=HallControl.session();s.take(s.hall.undo('${audit}',s.ctx(),'for the picture'));`);
+      for (const width of [1600, 900])
+        for (const theme of ['dark', 'light']) {
+          win.setContentSize(width, width === 900 ? 1500 : 1000);
+          await run(`state.settings.theme='${theme}';applyTheme();const box=RunReview.open(HallControl.session(),'e14@2');
+            const t=box.querySelector('[data-field=time]');t.value='27.10';t.dispatchEvent(new Event('input',{bubbles:true}));
+            box.querySelector('[data-reason="Beam missed the car"]').click();`);
+          await wait(500);
+          await shot(`4-review-${width}-${theme}`);
+          if (theme === 'dark') {
+            await run(`document.querySelector('dialog.rh-dlg [data-mode=penalty]').click();`);
+            await wait(250);
+            await shot(`4-penalty-${width}`);
+            await run(`document.querySelector('dialog.rh-dlg [data-mode=void]').click();`);
+            await wait(250);
+            await shot(`4-void-${width}`);
+          }
+          await run(`document.querySelector('dialog.rh-dlg').close();HallPads.typeTime(HallControl.session().scene(1),2,null);`);
+          await wait(250);
+          await shot(`5-type-${width}-${theme}`);
+          await run(`document.querySelector('dialog.rh-dlg').close();HallPads.show('Audit trail','Every change tonight · who, when, why',AuditTrail.table(HallControl.session().hall.audit(),HallControl.session().scene(1)));`); // prettier-ignore
+          await wait(250);
+          await shot(`4-audit-${width}-${theme}`);
+          await run(`document.querySelector('dialog.rh-dlg').close();`);
+        }
+      if (only) {
+        assert.deepEqual(errors, []);
+        console.log('SHOTS: ' + out);
+        clearTimeout(timer);
+        return app.exit(0);
+      }
+
+      // ---- the keys, on a hall that stands still ----
+      win.setContentSize(1600, 1000);
+      await run(`HallControl.setFocus(3);window.focus();`);
+      await key('5', ',ctrlKey:true,code:"Digit5"');
+      assert.equal(await run(`return HallControl.scene().focus;`), 5, 'Ctrl+5');
+      await key('Escape');
+      assert.equal(await stateOf(5), 'Ready', 'Esc aborts the countdown');
+      await key('Tab');
+      assert.equal(await run(`return HallControl.scene().focus;`), 1, 'Tab goes to the next desk');
+      await run('qaClock.advance(1400);');
+      await key('F4');
+      await run('qaClock.advance(13000);');
+      await key('t');
+      assert.ok(await run(`return !!document.querySelector('dialog.rh-pad[open]');`), 'T opens the time pad');
+      await key('F4');
+      assert.equal(await stateOf(4), 'Finished', 'F4 is a crossing of stage 4 whatever has the focus, also from a window');
+      await key('c');
+      assert.equal(await stateOf(1), 'Practice', 'letters do nothing on the desks while a window is open');
+      await run(`document.querySelector('dialog.rh-pad').close();`);
+      await key('F1', ',shiftKey:true');
+      assert.ok(await run('return HelpDesk.isOpen();'), 'Shift+F1 is Help');
+      await run('HelpDesk.close();');
+      await key('4', ',ctrlKey:true,code:"Digit4"');
+      await key('Enter');
+      assert.equal(await stateOf(4), 'Idle', 'Enter accepts');
+      // a correction with its reason, through the window
+      await run(`RunReview.open(HallControl.session(),'e12@4');`);
+      await run(`document.querySelector('dialog.rh-ww [data-save]').click();`);
+      assert.match(await run(`return document.querySelector('dialog.rh-ww [data-at=error]').textContent;`), /Type the new time/);
+      await run(`const t=document.querySelector('[data-field=time]');t.value='48.21';t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('dialog.rh-ww [data-save]').click();`); // prettier-ignore
+      assert.match(await run(`return document.querySelector('dialog.rh-ww [data-at=error]').textContent;`), /Give a reason/);
+      await run(`document.querySelector('dialog.rh-ww [data-reason]').click();document.querySelector('dialog.rh-ww [data-save]').click();await new Promise(r=>setTimeout(r,200));`); // prettier-ignore
+      assert.equal(await run(`return document.querySelector('dialog.rh-ww')===null&&HallControl.session().hall.results().find(r=>r.runId==='e12@4').shownUs;`), 48210000); // prettier-ignore
+      assert.equal(await run(`return Object.values(qaStore.kept.audit).filter(a=>a.action==='editTime').length;`), 1, 'it is in the audit trail that is saved'); // prettier-ignore
+      // hall stop asks first
+      await key('Escape', ',ctrlKey:true');
+      assert.match(await run(`return document.querySelector('dialog.appdlg').textContent;`), /Stop the whole hall/);
+      await run(`document.querySelector('dialog.appdlg .btn.danger').click();await new Promise(r=>setTimeout(r,200));`);
+      assert.equal(await run(`return HallControl.session().hall.audit().some(a=>a.action==='hallStop');`), true);
+      // another page: the red tab with its ring and the strip lead back
+      await run(`state.tab='home';await render();await new Promise(r=>setTimeout(r,900));`);
+      for (const [width, theme] of [
+        [1600, 'dark'],
+        [900, 'dark'],
+        [1600, 'light']
+      ] as const) {
+        // prettier-ignore
+        win.setContentSize(width, 1000);
+        await run(`state.settings.theme='${theme}';applyTheme();`);
+        await wait(500);
+        await shot(`6-home-strip-${width}-${theme}`);
+      }
+      assert.ok(await run(`return !document.querySelector('#hall-strip').hidden&&!document.querySelector('#hall-strip [data-hall-back]').disabled;`)); // prettier-ignore
+      await run(`document.querySelector('#hall-strip [data-hall-back]').click();await new Promise(r=>setTimeout(r,400));`);
+      assert.equal(await run(`return state.tab+document.querySelectorAll('.rh-sd').length;`), 'hall5');
+      await run(`await HallControl.close();state.tab='home';await render();`);
+      console.log('KEYS PASS');
+
+      // ---- five running clocks: no long task, no page rebuilt ----
+      win.setContentSize(1600, 1000);
+      const demo = `const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});window.qaStore=HallStore.memory();
+        const event=HallDemo.event(wall);event.startWall=wall-60000;
+        const hall=RallyHall.create({event,nowUs:0,wall});
+        await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:qaStore,voice:false,sources:[HallSources.virtual({event,cfgOf:hall.cfgOf,noise:{beamMiss:0}})]});
+        state.tab='hall';await render();`;
+      await run(`${demo}
+        const s=HallControl.session();
+        s.command(5,'call',{entryId:'e13',override:true,reason:'QA'});
+        for(const n of [1,2,3,4]) s.command(n,'next');
+        for(const n of [1,2,3,4,5]) s.command(n,'arm');
+        for(const n of [1,2,3,5]) s.command(n,'start');`);
+      await wait(8500);
+      const perf = await run(`const running=HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;
+        const long=[],texts=new Set();let frames=0,built=0,on=true;
+        const po=new PerformanceObserver(l=>l.getEntries().forEach(e=>long.push(Math.round(e.duration))));po.observe({entryTypes:['longtask']});
+        const mo=new MutationObserver(l=>l.forEach(m=>{if([...m.addedNodes].some(n=>n.nodeType===1))built++}));mo.observe(document.querySelector('.rh-desks'),{childList:true,subtree:true});
+        const f=()=>{frames++;texts.add(document.querySelector('[data-desk="1"] [data-live=clock]')?.textContent);if(on)requestAnimationFrame(f)};requestAnimationFrame(f);
+        await new Promise(r=>setTimeout(r,3000));on=false;po.disconnect();mo.disconnect();
+        return {running,long,frames,built,texts:texts.size};`);
+      console.log('PERF', JSON.stringify(perf));
+      assert.equal(perf.running, 5, 'five stages run at once');
+      assert.deepEqual(perf.long, [], 'no long task over 50 ms');
+      assert.ok(perf.frames > 120 && perf.texts > perf.frames * 0.8, 'the clock moves with every frame');
+      assert.ok(perf.built < 60, 'the desks are not built again while the clocks run');
+      await shot('7-five-running-1600-dark');
+
+      // ---- a whole slot, played with the keys (a minute in a second) ----
+      // (a hall of its own: a car that ran on its group's last stage counts as the group having moved on)
+      await run(`await HallControl.close();${demo}qaClock.rate(60);`);
+      const slot = await run(`const press=(k,more={})=>document.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...more}));
+        const KEY={Space:' ',Esc:'Escape'},done=()=>HallControl.session().scene(1).where.every(w=>!w.group)&&HallControl.session().scene(1).view.desks.every(d=>d.state==='Idle');
+        let pressed=0;const states=new Set(),t0=Date.now();
+        while(!done()&&Date.now()-t0<90000){
+          for(const n of [1,2,3,4,5]){
+            const sc=HallControl.session().scene(n),d=sc.view.desks[n-1],act=StageDesk.caps(sc,n).find(c=>c.act);states.add(d.state);
+            if(!act)continue;
+            press(String(n),{ctrlKey:true,code:'Digit'+n});press(KEY[act.key]||act.key.toLowerCase());pressed++;
+            const dlg=document.querySelector('dialog.appdlg');if(dlg)return {error:dlg.textContent};
+          }
+          await new Promise(r=>setTimeout(r,40));
+        }
+        const s=HallControl.session(),r=s.hall.results().filter(x=>x.status!==null);
+        press('g');await new Promise(r=>setTimeout(r,200));await s.saved();
+        return {pressed,states:[...states],runs:r.length,accepted:r.every(x=>x.accepted),slot:s.hall.event().slot,saved:Object.keys(qaStore.kept.runs).length,unsaved:s.unsaved(),sec:Math.round((Date.now()-t0)/1000)};`); // prettier-ignore
+      console.log('SLOT', JSON.stringify(slot));
+      assert.equal(slot.runs, 22, 'every car of the slot');
+      assert.deepEqual([slot.accepted, slot.slot, slot.saved, slot.unsaved], [true, 2, slot.runs, 0]);
+      await wait(400);
+      await shot('8-slot-2-1600-dark');
+      await run(`await HallControl.close();`);
+      assert.deepEqual(errors, [], 'no errors on the console');
+      console.log('HALL CONTROL PASS: ' + out);
+      clearTimeout(timer);
+      app.exit(0);
+    } catch (error) {
+      console.error(error, errors);
+      app.exit(1);
+    }
+  });
+});
+require(path.join(repo, 'main'));

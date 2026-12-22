@@ -152,15 +152,17 @@ function sideGroups(el: HTMLElement | null, groups: Record<string, string>) {
 function renderTabs(el: HTMLElement, items: string[][], current: string, onPick: (id: string) => void, icons: Record<string, string> = {}) {
   el.innerHTML = items
     .map(([id, label, look]) =>
-      look === 'racing'
-        ? `<button class="tab racetab" role="tab" aria-selected="${id === current}" data-id="${id}" title="${esc(raceTabTitle())}"><span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
-        : look === 'onair'
-          ? `<button class="tab onair" role="tab" aria-selected="${id === current}" data-id="${id}" title="Opens the Live Race on a second screen"><span class="led red" aria-hidden="true"></span>${esc(label)}</button>`
-          : look === 'offair'
-            ? `<button class="tab onair off" role="tab" aria-selected="${id === current}" data-id="${id}" title="No race is running. Opens the Live Race on a second screen anyway."><span class="led" aria-hidden="true"></span>${esc(label)}</button>`
-            : Icons.has(icons[id])
-              ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
-              : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
+      look === 'hall'
+        ? `<button class="tab halltab hasico" role="tab" aria-selected="${id === current}" data-id="${id}" title="The rally that is running">${Icons.svg('flag', { size: 18, cls: 'tabico' })}<span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
+        : look === 'racing'
+          ? `<button class="tab racetab" role="tab" aria-selected="${id === current}" data-id="${id}" title="${esc(raceTabTitle())}"><span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
+          : look === 'onair'
+            ? `<button class="tab onair" role="tab" aria-selected="${id === current}" data-id="${id}" title="Opens the Live Race on a second screen"><span class="led red" aria-hidden="true"></span>${esc(label)}</button>`
+            : look === 'offair'
+              ? `<button class="tab onair off" role="tab" aria-selected="${id === current}" data-id="${id}" title="No race is running. Opens the Live Race on a second screen anyway."><span class="led" aria-hidden="true"></span>${esc(label)}</button>`
+              : Icons.has(icons[id])
+                ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
+                : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
     )
     .join('');
   el.onclick = e => {
@@ -186,10 +188,13 @@ const RACE_WORDS = {
 const raceTabTitle = () =>
   `The race is ${(RACE_WORDS as Record<string, string>)[typeof live !== 'undefined' && live ? live.phase : ''] || 'on'}. Click to go back to it.`;
 // The Live Race tab has two looks (1.10.1): lit (red light) while a race is on, switched off (grey, the light out) when no race is running. It opens the Live Race pages in both cases.
-const tabsNow = () =>
-  raceKept()
+const hallOpen = () => typeof HallControl !== 'undefined' && HallControl.active(); // (a rally is running: the red Hall Control tab, hall/hallcontrol.ts)
+const tabsNow = () => [
+  ...(hallOpen() ? [['hall', 'Hall Control', 'hall']] : []),
+  ...(raceKept()
     ? [...TABS.slice(0, -1), ['race', 'Race', 'racing'], TABS[TABS.length - 1]]
-    : TABS.map(t => (t[2] === 'onair' ? [t[0], t[1], 'offair'] : t));
+    : TABS.map(t => (t[2] === 'onair' ? [t[0], t[1], 'offair'] : t)))
+];
 function showRace(on: boolean) {
   // on: the Race tab is shown; otherwise the race (if there is one) is parked out of sight
   const h = document.getElementById('racehost');
@@ -1349,6 +1354,8 @@ async function render() {
     if (h) h.innerHTML = '';
   }
   showRace(state.tab === 'race');
+  if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
+  if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
   const pick = async (id: string) => {
     if (id === 'live') {
       if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed');
@@ -1373,7 +1380,9 @@ async function render() {
     if (state.tab === 'home') {
       if (typeof resetHome === 'function') resetHome();
       await renderHome();
+      if (typeof HallControl !== 'undefined') HallControl.homeCard(view);
     } // (the laps for the cards on Home are fetched again every time Home is shown)
+    else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
@@ -1445,6 +1454,7 @@ function bootFailed(e?: Error) {
   if (typeof ptInit === 'function') ptInit();
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
   applyUiScale();
+  if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a
   // large history the statistics took minutes, and the opening gave up after 3 minutes ("The first screen is taking too long to open").
   const firstScreen = render();

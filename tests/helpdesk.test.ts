@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: Help reworked (renderer/helpdesk.js, helpview.js, help.js, SlotForgeRestyle.md "Help Desk"): every page has its article (the "?" beside the
-// title and F1 open it in a drawer), every article of a page opens it, the Help home (the first race ticked from your data, read lately, a tile per
+// title and Shift+F1 open it in a drawer), every article of a page opens it, the Help home (the first race ticked from your data, read lately, a tile per
 // group), the article of a page first in its group with a count, Before / Next, the search marks the words and lists the settings too.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -115,7 +115,7 @@ test('the drawer: the page you are on, no page buttons over a form', () => {
   h = v.html();
   assert(!h.includes('data-help-route') && !h.includes('data-help-full'), 'over a form the page stays');
   const desk = code('renderer/helpdesk.js');
-  assert(has(desk, "if (ev.key !== 'F1') return;"));
+  assert(has(desk, "if (ev.key !== 'F1' || !ev.shiftKey) return;"));
   assert(has(desk, 'if (modal) box.showModal();'));
   assert(has(desk, 'if (view.state.locked) return; // (over a form: the page stays)'));
   assert(has(desk, '<button type="button" class="hlp-q" data-hlp-open="${id}"'));

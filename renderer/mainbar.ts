@@ -10,11 +10,7 @@ const MainBar = (() => {
   const ico = (n: string | undefined, size = 16) =>
     typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '';
   // the groups, in the order of the tabs: Home (and a race that is kept) on its own, then the club, then the rest
-  const GROUPS = [
-    ['race', 'home'],
-    ['database', 'setup'],
-    ['custom', 'settings', 'rules']
-  ];
+  const GROUPS = [['hall'], ['race', 'home'], ['database', 'setup'], ['custom', 'settings', 'rules']];
 
   // ---- the bar ----
   function decorate(nav: any) {
@@ -232,9 +228,31 @@ const MainBar = (() => {
   }
 
   // ---- the race strip ----
+  // while a rally is open (hall/hallcontrol.ts): its stages, on every page
+  function hallStrip(header: Element | null) {
+    let el = document.getElementById('hall-strip');
+    const on = typeof HallControl !== 'undefined' && HallControl.active();
+    if (el) el.hidden = !on;
+    if (!on || !header) return;
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'hall-strip';
+      el.className = 'rh rh-strip';
+      el.setAttribute('aria-label', 'The rally that is running');
+      header.after(el);
+      el.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
+        if (ev.target.closest('[data-hall-back]') && (await leave())) {
+          state.tab = 'hall';
+          render();
+        }
+      };
+    }
+    HallControl.strip(el);
+  }
   function strip() {
     let el = document.getElementById('mb-strip');
     const header = document.querySelector('.app-shell > header');
+    hallStrip(header);
     const kept = typeof raceKept === 'function' && raceKept() && typeof state !== 'undefined' && state.tab !== 'race';
     const s = kept && typeof live !== 'undefined' && live && live.strip;
     if (!s) {

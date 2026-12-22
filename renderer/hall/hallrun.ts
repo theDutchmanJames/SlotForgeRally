@@ -13,6 +13,7 @@ const HallRunLib = (function (root: any) {
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
     CHECK_MS = 400, // a checkpoint this long after a change
+    RETRY_MS = 5000,
     CHECK_EVERY_US = 10e6, // and this often while a stage is busy
     SAY_US = 8e6;
 
@@ -86,8 +87,6 @@ const HallRunLib = (function (root: any) {
     sources?: readonly SF.HallSource[];
     records?: SF.HallRecords;
     photos?: Record<string, string>;
-    /** runs on the virtual hall */
-    virtual?: boolean;
     by?: string;
     /** lines of the audit trail that are saved already */
     savedAudit?: number;
@@ -97,7 +96,7 @@ const HallRunLib = (function (root: any) {
       sources = Src.create(opts.sources || []),
       stages = () => hall.event().stages.map(s => s.stage);
     let records = opts.records || {},
-      version = 1,
+      version = 1, // goes up with everything the screen should draw again
       timer: any = null, // any: an interval's id (Node and the page have different ones)
       checkTimer: any = null, // any: as timer
       closed = false,
@@ -108,71 +107,109 @@ const HallRunLib = (function (root: any) {
     const called = new Map<number, number>(),
       says = new Map<number, SF.HallMessage>(),
       listeners = new Set<(n: SF.RallyNotice[]) => void>(),
-      savedRuns = new Set<string>(),
+      savedRuns = new Set(hall.runs().filter(r => r.accepted || r.corrections.length).map(r => r.runId)), // prettier-ignore
       hinted = new Map<number, string>();
     const ctx = (who = by): SF.RallyCtx => ({ nowUs: time.nowUs(), wall: time.wall(), by: who });
     const entry = (id: string | null | undefined) => (id ? hall.event().entries.find(e => e.entryId === id) || null : null);
 
     // ---- saving ----
-    let queue: Promise<void> = Promise.resolve();
-    const failed = { runs: new Map<string, SF.RallyRunRecord>(), audit: new Map<string, SF.RallyAuditEntry>(), event: false };
-    const unsaved = () => failed.runs.size + failed.audit.size + (failed.event ? 1 : 0);
-    function work(job: () => Promise<void>) {
-      queue = queue.then(job).catch(e => console.error('Hall Control could not save:', e));
-      return queue;
-    }
-    async function write(runs: SF.RallyRunRecord[], audit: SF.RallyAuditEntry[], event: SF.RallyEvent | null) {
-      const id = hall.event().id,
-        lost = unsaved();
-      let why = '';
-      const attempt = async (job: () => Promise<void>, ok: () => void, bad: () => void) => {
-        try {
-          await job();
-          ok();
-        } catch (e) {
-          why = (e as Error)?.message || String(e);
-          bad();
-        }
-      };
-      for (const run of runs) {
-        const result = hall.results().find(r => r.runId === run.runId) || null;
-        await attempt(() => store.saveRun(id, run, result), () => failed.runs.delete(run.runId), () => failed.runs.set(run.runId, run)); // prettier-ignore
+    // One save after the other, the event before its runs. A save that fails stays at the head and is tried again; the results are put in a file at the
+    // first failure. One that is refused for good (retry: false) is left out, or nothing after it would be saved.
+    type Job = { what: 'event'; save: SF.HallEventSave } | { what: 'run'; save: SF.HallRunSave };
+    const jobs: Job[] = [],
+      refused: Job[] = [];
+    let working: Promise<void> | null = null,
+      failing = false,
+      retryTimer: any = null; // any: as timer
+    const newKey = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+    const unsaved = () => (failing ? jobs.length : 0) + refused.length;
+    async function rescue() {
+      const lost = [...refused, ...jobs],
+        runs = new Map<string, SF.RallyRunRecord>();
+      for (const j of lost) if (j.what === 'run') runs.set(j.save.run.runId, j.save.run);
+      try {
+        await store.rescue({
+          event: hall.event(),
+          rulebook: hall.snapshot().rulebook,
+          runs: [...runs.values()],
+          audit: lost.flatMap(j => j.save.audit)
+        });
+      } catch (e) {
+        console.error('Hall Control could not put the results in a file:', e);
       }
-      for (const a of audit) await attempt(() => store.addCorrection(id, a), () => failed.audit.delete(a.id), () => failed.audit.set(a.id, a)); // prettier-ignore
-      if (event) await attempt(() => store.saveEvent(event), () => (failed.event = false), () => (failed.event = true)); // prettier-ignore
-      // (what could not be saved is put aside once, and tried again with the next save)
-      if (why && unsaved() > lost)
-        await store.rescue({ eventId: id, runs: [...failed.runs.values()], audit: [...failed.audit.values()], why }).catch(e => console.error('Hall Control could not put the results aside:', e)); // prettier-ignore
-      if (why) lastError = why;
-      if (unsaved() !== lost) touch();
     }
-    const retry = () => work(() => write([...failed.runs.values()], [...failed.audit.values()], failed.event ? hall.event() : null));
+    async function drain() {
+      while (jobs.length) {
+        const j = jobs[0];
+        try {
+          await (j.what === 'event' ? store.saveEvent(j.save) : store.saveRun(j.save));
+          jobs.shift();
+          if (failing) touch();
+          failing = false;
+        } catch (e) {
+          const first = !failing;
+          lastError = (e as Error)?.message || String(e);
+          touch();
+          if ((e as { retry?: boolean })?.retry === false) {
+            refused.push(jobs.shift()!);
+            await rescue();
+            continue;
+          }
+          failing = true;
+          if (first) await rescue();
+          clearTimeout(retryTimer);
+          if (!closed) retryTimer = setTimeout(work, RETRY_MS);
+          return;
+        }
+      }
+    }
+    function work(): Promise<void> {
+      working ??= drain().finally(() => (working = null));
+      return working;
+    }
+    const retry = () => {
+      jobs.unshift(...refused.splice(0));
+      return work();
+    };
+    const saveEvent = (audit: SF.RallyAuditEntry[]) => void jobs.push({ what: 'event', save: { saveKey: newKey(), event: structuredClone(hall.event()), rulebook: hall.snapshot().rulebook, audit } }); // prettier-ignore
     function persist(changedRuns: readonly string[]) {
       const all = new Map(hall.runs().map(r => [r.runId, r])),
-        runs = [...new Set([...changedRuns, ...failed.runs.keys()])]
+        runs = [...new Set(changedRuns)]
           .map(id => all.get(id))
-          .filter((r): r is SF.RallyRunRecord => !!r && (savedRuns.has(r.runId) || (r.status !== null && (r.accepted || r.corrections.length > 0)))); // prettier-ignore
-      const lines = hall.audit().slice(savedAudit),
-        event = hall.event() !== lastEvent ? hall.event() : null;
-      if (!runs.length && !lines.length && !event) return;
+          .filter((r): r is SF.RallyRunRecord => !!r && (r.accepted || r.corrections.length > 0 || savedRuns.has(r.runId))),
+        lines = structuredClone(hall.audit().slice(savedAudit)),
+        // (a line goes with the save of its run; the others go with the event)
+        mine = (id: string) => lines.filter(l => l.runId === id),
+        rest = lines.filter(l => !runs.some(r => r.runId === l.runId));
+      if (!runs.length && !lines.length && hall.event() === lastEvent) return;
+      if (hall.event() !== lastEvent || rest.length) saveEvent(rest);
+      for (const r of runs) {
+        savedRuns.add(r.runId);
+        jobs.push({ what: 'run', save: { saveKey: newKey(), eventId: hall.event().id, run: structuredClone(r), audit: mine(r.runId) } });
+      }
       savedAudit = hall.audit().length;
       lastEvent = hall.event();
-      for (const r of runs) savedRuns.add(r.runId);
-      const copies = structuredClone(runs),
-        audit = structuredClone([...failed.audit.values(), ...lines.filter(l => !failed.audit.has(l.id))]);
-      work(() => write(copies, audit, event || (failed.event ? hall.event() : null)));
+      work();
     }
-    const checkpoint = () => {
+    async function checkpoint(): Promise<void> {
       clearTimeout(checkTimer);
       checkTimer = null;
       checkedUs = time.nowUs();
-      if (closed) return Promise.resolve();
-      const c: SF.HallCheckpoint = { snapshot: hall.snapshot(), wall: time.wall(), records, ...(opts.virtual ? { virtual: true } : {}) };
-      return work(() => store.saveCheckpoint(c));
-    };
+      if (closed) return;
+      try {
+        await store.saveCheckpoint(hall.snapshot());
+      } catch (e) {
+        lastError = (e as Error)?.message || String(e);
+        console.error('Hall Control could not keep its state:', e);
+      }
+    }
     const checkpointSoon = () => {
       if (!checkTimer && !closed) checkTimer = setTimeout(checkpoint, CHECK_MS);
     };
+    // when everything that is waiting is saved (or has failed)
+    async function saved() {
+      while (working) await working;
+    }
 
     // ---- what the engine answered ----
     function touch() {
@@ -291,7 +328,12 @@ const HallRunLib = (function (root: any) {
       };
     }
 
-    function start() {
+    // changed: runs that are not in the storage yet as they are now (after a resume); 'all': every run of the hall (an event that was made elsewhere)
+    function start(changed: readonly string[] | 'all' = []) {
+      if (changed === 'all') savedAudit = 0;
+      saveEvent([]);
+      persist(changed === 'all' ? hall.runs().map(r => r.runId) : changed);
+      work();
       sources.start(sink);
       for (const s of stages()) hint(s);
       if (!timer) timer = setInterval(tick, TICK_MS);
@@ -305,14 +347,15 @@ const HallRunLib = (function (root: any) {
         .catch(e => console.error('Hall Control could not read the records:', e));
     }
     async function stop(forget = false) {
-      if (forget) closed = true;
-      else await checkpoint();
+      if (!forget) await checkpoint();
+      closed = true;
       clearInterval(timer);
       clearTimeout(checkTimer);
+      clearTimeout(retryTimer);
       timer = checkTimer = null;
       sources.stop();
-      await queue;
-      if (forget) await store.clearCheckpoint();
+      await saved();
+      if (forget) await store.clearCheckpoint(hall.event().id);
     }
 
     // what is typed on the result of a run: how the places would change (nothing is changed)
@@ -345,7 +388,7 @@ const HallRunLib = (function (root: any) {
       hall,
       clock: time,
       sources,
-      virtual: !!opts.virtual,
+      virtual: !!hall.event().simulated,
       ctx,
       command,
       commands,
@@ -359,7 +402,7 @@ const HallRunLib = (function (root: any) {
       retry,
       unsaved,
       saveError: () => lastError,
-      saved: () => queue,
+      saved,
       version: () => version,
       onNotices(f: (n: SF.RallyNotice[]) => void) {
         listeners.add(f);

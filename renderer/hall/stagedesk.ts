@@ -21,7 +21,9 @@ const StageDeskLib = (function (root: any) {
 
   // ---- the moving values ----
   const clockUs = (d: Desk, nowUs: number): number | null =>
-    d.state === 'Running' && d.timing?.startUs !== null && d.timing?.startUs !== undefined ? Math.max(0, nowUs - d.timing.startUs) : d.clockUs;
+    d.state === 'Running' && d.timing?.startUs !== null && d.timing?.startUs !== undefined
+      ? Math.max(0, nowUs - d.timing.startUs)
+      : d.clockUs;
   const lastLine = (d: Desk) => d.timing?.laps.filter(l => l.cumUs !== null).pop()?.cumUs ?? 0;
   const lastPoint = (d: Desk) => Math.max(lastLine(d), ...(d.timing?.splits.map(s => s.cumUs) || []), ...(d.timing?.halves.map(h => h.cumUs ?? 0) || [])); // prettier-ignore
   function liveValues(d: Desk, sc: Scene, nowUs: number): Record<string, string> {
@@ -136,7 +138,9 @@ const StageDeskLib = (function (root: any) {
       case 'JumpStart':
         return {
           title: 'Jump start',
-          sub: esc(`The car left before green${cfg.run.jump.mode === 'restartThenPenalty' ? ` · next time +${cfg.run.jump.penaltySec} s` : ''}`),
+          sub: esc(
+            `The car left before green${cfg.run.jump.mode === 'restartThenPenalty' ? ` · next time +${cfg.run.jump.penaltySec} s` : ''}`
+          ),
           side: side('Restart', `${d.jumps} of ${cfg.run.jump.restarts}`)
         };
       case 'Running': {
@@ -146,7 +150,8 @@ const StageDeskLib = (function (root: any) {
           pos = d.live?.projectedPos,
           lap = d.timing?.laps.filter(l => l.us !== null).pop(),
           began = d.timing?.startUs ? sc.view.wall - (sc.view.nowUs - d.timing.startUs) / 1000 : null;
-        if (d.held) return { title: 'Stopped by the marshal', sub: 'The power is off, the clock goes on', side: side('Continue', 'or re-run') };
+        if (d.held)
+          return { title: 'Stopped by the marshal', sub: 'The power is off, the clock goes on', side: side('Continue', 'or re-run') };
         const start = flying(sc, st) ? `Flying start at ${T.hm(began, true)}` : `Green at ${T.hm(began, true)}`;
         return {
           title: `Running · ${s.startFinish ? to : `lap ${Math.min(d.lap, d.laps)} of ${d.laps}`}`,
@@ -165,14 +170,20 @@ const StageDeskLib = (function (root: any) {
       case 'MaxTime':
         return {
           title: 'Max time',
-          sub: esc(`${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`),
+          sub: esc(
+            `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
+          ),
           side: ''
         };
       case 'DNF':
         return { title: 'DNF', sub: esc((d.result?.reason ? WHY[d.result.reason] || d.result.reason : 'Did not finish').replace(/^./, c => c.toUpperCase())), side: '' }; // prettier-ignore
       case 'Void': {
         const why = voidReason(d, sc);
-        return { title: 'Void · re-run', sub: esc(`${why ? why + ' · ' : ''}old run kept in the audit trail`), side: side('Call it', 'again') };
+        return {
+          title: 'Void · re-run',
+          sub: esc(`${why ? why + ' · ' : ''}old run kept in the audit trail`),
+          side: side('Call it', 'again')
+        };
       }
       default:
         return { title: 'Stage closed', sub: 'Power off · reopen from Tools', side: `${w.done || ''}` };
@@ -241,7 +252,9 @@ const StageDeskLib = (function (root: any) {
       cp = point(d.live?.classLeader);
     out.push({
       label: 'Leader',
-      html: lead ? `${mono(T.time(lead.us, how))} ${dim(esc(who(lead) + (lp ? ` · ${pointWord(lp.key, sc, d.stage)}` : '')))}` : dim('no time yet'),
+      html: lead
+        ? `${mono(T.time(lead.us, how))} ${dim(esc(who(lead) + (lp ? ` · ${pointWord(lp.key, sc, d.stage)}` : '')))}`
+        : dim('no time yet'),
       right: lp ? delta(lp.deltaUs) : rec ? dim(`rec ${mono(T.time(rec.us, how))}`) : ''
     });
     const className = T.className(sc.event, e?.classId);
@@ -292,7 +305,11 @@ const StageDeskLib = (function (root: any) {
         return { text: '–', cls: 'rh-dim', small: `${d.group ? 'Waiting' : 'Free'} · ${n} of ${of} run` };
       }
       case 'Running':
-        return { text: live('clock'), cls: '', small: s.startFinish ? 'Running' : `Running · lap ${Math.min(d.lap, d.laps)}: ${live('lap')}` };
+        return {
+          text: live('clock'),
+          cls: '',
+          small: s.startFinish ? 'Running' : `Running · lap ${Math.min(d.lap, d.laps)}: ${live('lap')}`
+        };
       case 'Finished':
       case 'MaxTime': {
         const o = d.result,
@@ -329,7 +346,7 @@ const StageDeskLib = (function (root: any) {
 
   // ---- the ten key caps ----
   function capClass(c: SF.HallCap, focus: boolean): string {
-    return ['btn', c.id === 'stop' ? 'rh-stp' : '', c.id === 'max' ? 'rh-mxt' : '', c.act ? 'rh-act' : '', c.act && focus ? 'rh-primary' : ''].filter(Boolean).join(' '); // prettier-ignore
+    return ['btn', c.id === 'stop' ? 'rh-stp' : '', c.id === 'max' ? 'rh-mxt' : '', c.act ? 'rh-act' : '', c.act && focus ? 'primary' : ''].filter(Boolean).join(' '); // prettier-ignore
   }
   const capsHtml = (list: readonly SF.HallCap[], focus: boolean, big = false) =>
     `<div class="rh-sk${big ? ' rh-big' : ''}">${list
@@ -393,7 +410,7 @@ const StageDeskLib = (function (root: any) {
       m = sc.message(stage),
       standing = sc.standings.rows.find(r => r.entryId === d.entryId),
       of = sc.event.entries.filter(x => x.checkIn === 'in').length,
-      run = d.runId ? sc.results.find(r => r.runId === d.runId) : null;
+      run = d.runId ? sc.results.find(r => r.runId === d.runId && r.status !== null) : null;
     const others = rows.filter(r => r.entryId !== d.entryId && r.status === 'ok'),
       lead = others[0],
       cls = others.find(r => r.classId === e?.classId),
@@ -407,7 +424,12 @@ const StageDeskLib = (function (root: any) {
       posNow = d.live?.pos ?? d.live?.projectedPos,
       posClass = d.live?.classPos ?? d.live?.projectedClassPos;
     const deltas = [
-      deltaTile(same ? 'To the stage and class leader' : 'To the stage leader', lead, d.live?.leader, same ? ` · ${T.className(sc.event, e?.classId)}` : ''),
+      deltaTile(
+        same ? 'To the stage and class leader' : 'To the stage leader',
+        lead,
+        d.live?.leader,
+        same ? ` · ${T.className(sc.event, e?.classId)}` : ''
+      ),
       same || !e ? '' : deltaTile('To the class leader', cls, d.live?.classLeader, ` · ${T.className(sc.event, e.classId)}`),
       `<div><small>Stage record</small><b>${rec ? esc(T.time(rec.us, how)) : '–'}</b><span>${rec ? esc([rec.name, rec.car, T.day(rec.date, true)].filter(Boolean).join(' · ')) : 'none yet'}</span></div>`,
       `<div><small>${d.live?.pos ? 'Position on the stage' : 'Provisional position'}</small><b>${posNow ? `P${posNow} <span class="rh-unit">stage</span>` : '–'}</b><span>${esc([posClass ? `P${posClass} in class` : '', standing?.label ? `overall ${/^\d/.test(standing.label) ? 'P' : ''}${standing.label} after stage ${sc.standings.after}` : ''].filter(Boolean).join(' · ')) || 'nothing to compare yet'}</span></div>`
@@ -460,7 +482,10 @@ const StageDeskLib = (function (root: any) {
   }
   // the laps of the practice this car has had here
   function practiceText(d: Desk, sc: Scene): string {
-    const a = sc.run(d.runId)?.attempts.filter(x => x.kind === 'practice').pop();
+    const a = sc
+      .run(d.runId)
+      ?.attempts.filter(x => x.kind === 'practice')
+      .pop();
     return a ? R.practice(a, sc.cfgOf(d.stage)).laps.map(l => T.time(l.us, sc.cfg.timing)).join(' / ') : ''; // prettier-ignore
   }
   // what a press of the backup key stands for
