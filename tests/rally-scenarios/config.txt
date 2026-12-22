@@ -1,0 +1,331 @@
+:: p2p
+>> IN 1 start $B1
+>> IN 1 split1 $B2
+>> IN 1 finish $B3
+>> IN 1 marshal $M1
+>> OUT 1 red1 $R1
+>> OUT 1 red2 $R2
+>> OUT 1 red3 $R3
+>> OUT 1 red4 $R4
+>> OUT 1 red5 $R5
+>> OUT 1 green $G
+>> OUT 1 amber $Y
+>> OUT 1 power $P
+>> OUT 1 beep $Z
+
+:: twin
+>> IN 2 lap1 $B4
+>> IN 2 lap2 $B5
+>> IN 2 marshal $M2
+>> OUT 2 red1 $R1b
+>> OUT 2 power $P2
+
+== a new board: the hello block, the caps, no identity, an empty store
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
+< CAPS f=seq,start,cut,held,xb,finder,test,chain,name
+< I config empty
+< I ready
+> ?
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
+< CAPS f=seq,start,cut,held,xb,finder,test,chain,name
+< I config empty
+< I ready
+> !
+< K 0
+
+== identity: a letter, a uid once, a name; FORGET keeps them, FORGET ALL does not
+<...
+> ID
+< ID - -
+> id a 7f3a12c4
+< ID A 7F3A12C4
+> ID B
+< ID B 7F3A12C4
+> ID B 11111111
+< E refused: the board has a uid
+> ID AA
+< E bad value: AA
+> ID C 123
+< E bad value: 123
+> NAME Hall  board
+< NAME Hall  board
+> NAME 123456789012345678901
+< E name too long
+> FORGET
+< I forgotten (not saved)
+reboot
+< HELLO SFRALLY 1.0.0 1 $BRD id=B uid=7F3A12C4
+< CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
+< CAPS f=seq,start,cut,held,xb,finder,test,chain,name
+< NAME Hall  board
+< I config empty
+< I ready
+> NAME
+< NAME
+> FORGET ALL
+< ID - -
+< I forgotten (not saved)
+reboot
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+<...
+
+== functions: every answer, the settings that stay, the hello block of a board with roles
+<...
+> IN 1 start $B1
+< IN 1 start $B1 0 20 b
+> IN 1 start $B1 1 50 c
+< IN 1 start $B1 1 50 c
+> IN 1 start -
+< IN 1 start - 1 50 c
+> IN 1 start $B1 0
+< IN 1 start $B1 0 50 c
+> in 1 START $B1 0 20 b
+< IN 1 start $B1 0 20 b
+> IN 1 marshal $M1 0 500 c
+< IN 1 marshal $M1 0 0 b
+> OUT 1 power $P
+< OUT 1 power $P 0
+< Q 1 0 0 i -
+> OUT 1 red1 $R1 1
+< OUT 1 red1 $R1 1
+out R1 1
+out P 0
+> OUT 1 red1 $R1 0
+< OUT 1 red1 $R1 0
+out R1 0
+> SO 1 mb rep
+< SO 1 mb rep
+> O glitch 500
+< O glitch 500
+> DUMP
+< IN 1 start $B1 0 20 b
+< IN 1 marshal $M1 0 0 b
+< OUT 1 red1 $R1 0
+< OUT 1 power $P 0
+< SO 1 mb rep
+< O glitch 500
+< O debounce 20
+< O held 250
+< O safe 2000
+< O sr $SR
+< ID - -
+< D. 11
+> LOAD
+< I config empty
+> DUMP
+< O glitch 300
+< O debounce 20
+< O held 250
+< O safe 2000
+< O sr $SR
+< ID - -
+< D. 6
+
+== save, load and a restart; LOAD drops what was not saved
+<...
+use p2p
+> SO 1 mb rep
+< SO 1 mb rep
+> SAVE
+< I saved
+> OUT 1 beep -
+< OUT 1 beep - 0
+> O held 300
+< O held 300
+> LOAD
+< I loaded
+> O held 250
+< O held 250
+reboot
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< CAPS st=$N sp=4 res=$RES q=32 ev=$EV store=$ST
+< CAPS f=seq,start,cut,held,xb,finder,test,chain,name
+< Q 1 0 0 i -
+< I ready
+> DUMP
+< IN 1 start $B1 0 20 b
+< IN 1 split1 $B2 0 20 b
+< IN 1 finish $B3 0 20 b
+< IN 1 marshal $M1 0 0 b
+< OUT 1 red1 $R1 0
+< OUT 1 red2 $R2 0
+< OUT 1 red3 $R3 0
+< OUT 1 red4 $R4 0
+< OUT 1 red5 $R5 0
+< OUT 1 green $G 0
+< OUT 1 amber $Y 0
+< OUT 1 power $P 0
+< OUT 1 beep $Z 0
+< SO 1 mb rep
+< O glitch 300
+< O debounce 20
+< O held 250
+< O safe 2000
+< O sr $SR
+< ID - -
+< D. 20
+
+== refused pins on every board
+<...
+> IN 1 start D0
+< E bad pin D0
+> IN 1 start Q3
+< E Q3 is a chain output
+> IN 1 start $B1
+< IN 1 start $B1 0 20 b
+> IN 2 lap1 $B1
+< E $B1 in use: 1 start
+> IN 1 split1 $B5
+< IN 1 split1 $B5 0 20 b
+> OUT 2 green $B5
+< E $B5 in use: 1 split1
+> IN 1 lap3 $B2
+< E bad role: lap3
+> IN 9 lap1 $B2
+< E bad stage: 9
+> IN 1 lap1 $B2 2
+< E bad value: 2
+> IN 1 lap1 $B2 0 60001
+< E bad value: 60001
+> IN 1 lap1 $B2 0 20 x
+< E bad value: x
+> IN 1
+< E bad command: IN
+> SO 1 mb stop
+< E bad value: stop
+> SO 1 xx cut
+< E unknown key: xx
+> O speed 3
+< E unknown key: speed
+> O held 49
+< E bad value: 49
+> O safe 500
+< E bad value: 500
+> O safe 0
+< O safe 0
+> HOLA
+< E unknown: HOLA
+
+== refused pins: a Mega | mega
+<...
+> OUT 1 red1 D13
+< E D13 can't be an output
+> IN 1 start D13
+< IN 1 start D13 0 20 b
+> OUT 1 red1 Q0
+< E Q0 is not on the chain (O sr)
+> OUT 1 red1 D44
+< OUT 1 red1 D44 0
+> O sr 1
+< E D44 in use: free it first
+> OUT 1 red1 D22
+< OUT 1 red1 D22 0
+> O sr 1
+< O sr 1
+> OUT 1 red2 D44
+< E D44 drives the chain
+> OUT 1 red1 Q7
+< OUT 1 red1 Q7 0
+> OUT 1 red2 Q8
+< E Q8 is not on the chain (O sr)
+> O sr 0
+< E Q7 in use: free it first
+> IN 5 lap1 A9
+< E bad stage: 5
+> OUT 4 power D43
+< OUT 4 power D43 0
+< Q 4 0 0 i -
+> OUT 4 beep D43
+< E D43 in use: 4 power
+
+== refused pins: an Uno | uno
+<...
+> IN 1 start D11
+< E D11 drives the chain
+> IN 1 start D10
+< E D10 drives the chain
+> OUT 1 red1 Q16
+< E Q16 is not on the chain (O sr)
+> O sr 3
+< O sr 3
+> OUT 1 red1 Q23
+< OUT 1 red1 Q23 0
+> IN 3 lap1 D2
+< E bad stage: 3
+> IN 1 start A6
+< E bad pin A6
+> OUT 1 red2 D9
+< OUT 1 red2 D9 0
+
+== refused pins: an ESP32 | esp32
+<...
+> OUT 1 power IO14
+< E IO14 blips at boot: not for power
+> OUT 1 power GPIO5
+< E IO5 blips at boot: not for power
+> OUT 1 red1 IO14
+< OUT 1 red1 IO14 0
+> OUT 1 red2 IO12
+< OUT 1 red2 IO12 0
+> OUT 1 red3 IO34
+< E IO34 can't be an output
+> IN 1 start IO2
+< E IO2 can't be an input
+> IN 1 start IO6
+< E bad pin IO6
+> IN 1 start d13
+< IN 1 start IO13 0 20 b
+> O sr 1
+< E IO12 in use: free it first
+
+== an over-long line is refused whole; 62 characters are fine
+<...
+> O glitch 300                                                 
+< O glitch 300
+> 12345678901234567890123456789012345678901234567890123456789012
+< E unknown: 123456789012345678901234567890123456789012345678901
+> 123456789012345678901234567890123456789012345678901234567890123
+< E line too long
+> 1 2 3 4 5 6 7 8 9 10 11 12 13
+< E too many fields
+
+== the configuration is safe while a stage is armed
+<...
+use p2p
+> ARM 1
+< Q 1 0 0 a -
+> OUT 2 red1 $R1b
+< E refused: stage 1 armed
+> IN 1 start -
+< E refused: stage 1 armed
+> SO 1 mb rep
+< E refused: stage 1 armed
+> SAVE
+< E refused: stage 1 armed
+> LOAD
+< E refused: stage 1 armed
+> FORGET
+< E refused: stage 1 armed
+> ID A
+< E refused: stage 1 armed
+> NAME x
+< E refused: stage 1 armed
+> O sr 4
+< E refused: stage 1 armed
+> O glitch 400
+< O glitch 400
+pin B1 0
++1ms
+< X 1 1 start 0
+< RB 2 1 0
+< Q 1 0 0 r -
+> SAVE
+< E refused: stage 1 running
+> CLR 1
+< Q 1 0 0 i -
+> O glitch 300
+< O glitch 300
+> SAVE
+< I saved

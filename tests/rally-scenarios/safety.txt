@@ -1,0 +1,192 @@
+== never safe before the first keep-alive; then 2 s after the last one
+<...
+use p2p
+use twin
++5s
+> P 1 1
+< Q 1 1 0 i -
+> !
+< K 0
++1500ms
+> !
+< K 0
++1999999us
+out P 1
++1us
+< S 1
+< Q 1 0 S i s
+< Q 2 0 S i s
+out P 0
+out R4 1
+> P 1 1
+< E refused: safe state
+> L 1 0
+< E refused: safe state
+> ARM 1
+< E refused: safe state
+> TEST 1 power 500
+< E refused: safe state
+> CLR 1
+> !
+< S 0
+< K 0
+out P 0
+out R4 1
+> P 1 1
+< Q 1 1 0 i -
+out R4 0
+> L 2 0
+< Q 2 0 0 i s
+
+== a run keeps its time in the safe state; its max-time timer is off
+<...
+use p2p
+> ARM 1 max=3000 cut=1
+< Q 1 0 0 a -
+> !
+< K 0
+pin B1 0
++1ms
+< X 1 1 start 0
+< RB 2 1 0
+< Q 1 0 0 r -
+pin B1 1
++1999ms
+< S 1
+< Q 1 0 S r s
++3s
+pin B3 0
++1ms
+< X 3 1 finish 5000000
+< FIN 4 1 5000000
+< Q 1 0 S f s
+pin B3 1
+> !
+< S 0
+< K 4
+
+== the safe state stops a countdown and every test
+<...
+use p2p
+use twin
+> !
+< K 0
+> ARM 1 go=1
+< Q 1 0 0 a -
++500ms
+> START 1 R 1000 0
+< CD 1 1 500000 5500000
+< Q 1 0 1 c -
+> TEST 2 power 5000
+< Q 2 1 0 i t
++1s
+< Q 1 0 2 c -
++500ms
+< S 1
+< Q 1 0 S x s
+< Q 2 0 S i s
++10s
+
+== O safe 0: never
+<...
+use p2p
+> O safe 0
+< O safe 0
+> !
+< K 0
++60s
+out P 0
+
+== tests: a lamp, every lamp, the power, a countdown, a free pin; none on an armed stage
+<...
+use p2p
+> TEST 1 red3 100
+< Q 1 0 T i t
+out R3 1
+out R2 0
++100ms
+< Q 1 0 0 i -
+out R3 0
+> TEST 1 LIGHTS 1
+< Q 1 0 T i t
+out Y 1
+out P 0
++20ms
+< Q 1 0 0 i -
+> TEST 1 power 50
+< Q 1 1 0 i t
+out P 1
+> TEST OFF
+< Q 1 0 0 i -
+> TEST PIN $P 50
+< Q 1 1 0 i t
++50ms
+< Q 1 0 0 i -
+> TEST 1 CD R 200
+< Q 1 0 T i t
+out R1 1
++800ms
+out R5 1
++200ms
+out G 1
+out P 0
++999ms
++1ms
+< Q 1 0 0 i -
+> TEST PIN $X1 50
+out X1 1
++50ms
+> TEST PIN $B1 50
+< E $B1 is an input
+> TEST 1 foo 50
+< E bad role: foo
+> TEST 1 red1 5000
+< Q 1 0 T i t
+> ARM 1
+< Q 1 0 0 a -
+out R1 0
+> TEST 1 red1 50
+< E refused: stage 1 armed
+> TEST PIN $P 50
+< E refused: stage 1 armed
+> TEST 1 CD R 1000
+< E refused: stage 1 armed
+
+== at most four tests at once
+<...
+use p2p
+> TEST 1 red1 1000
+< Q 1 0 T i t
+> TEST 1 red2 1000
+> TEST 1 red3 1000
+> TEST 1 red4 1000
+> TEST 1 red5 1000
+< E too many tests at once
+> TEST 1 red4 500
++1s
+< Q 1 0 0 i -
+
+== finder mode: fitted and free pins, and it ends by itself
+<...
+use p2p
+> F 2
+< E bad command: F
+> F 1
++10ms
+pin B1 0
++2ms
+< X 1 1 start 10000
+< F $B1 0 *
+pin B1 1
++2ms
+< F $B1 1 *
+pin B6 0
++2ms
+< F $B6 0 *
+pin B6 1
++2ms
+< F $B6 1 *
++599982ms
+< I finder off
+pin B6 0
++10ms

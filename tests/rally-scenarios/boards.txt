@@ -1,0 +1,30 @@
+# the pins the scenarios use: name, Mega, Uno, ESP32
+# beams (fast pins), marshal buttons
+B1  A8   D2  IO34
+B2  A9   D3  IO35
+B3  A10  D4  IO32
+B4  A11  D5  IO33
+B5  A12  D6  IO25
+B6  A13  D7  IO26
+M1  D2   A0  IO27
+M2  D3   A1  IO36
+# stage 1: five reds, green, amber, power, beeper; stage 2: a red and power
+R1  D22  Q0  IO16
+R2  D23  Q1  IO17
+R3  D24  Q2  IO18
+R4  D25  Q3  IO19
+R5  D26  Q4  IO21
+G   D27  Q5  IO22
+Y   D28  Q6  IO5
+P   D40  Q7  IO23
+Z   D29  Q8  IO4
+R1b D30  Q9  IO14
+P2  D41  Q10 IO13
+# a pin nobody uses
+X1  D9   D9  IO15
+SR  0    2   0
+N   4    2   3
+BRD mega uno esp32
+RES 4    4   1
+EV  64   24  512
+ST  eeprom eeprom nvs
