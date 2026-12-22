@@ -351,6 +351,10 @@ declare namespace SF {
     open?: boolean;
     racing?: boolean;
     faulted?: boolean;
+    /** which devices are connected now, by kind (missing: only `chosen` with `open`) */
+    connected?: Record<string, boolean>;
+    /** this very port is a connected device already */
+    inUse?: boolean;
   }
   /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect, the DS model */
   interface HwDetectOffer extends HwOffer {

@@ -26,6 +26,8 @@ const RallyHallLib = (function (root: any) {
   type Output = SF.RallyDeskOutput;
   type Desk = ReturnType<typeof D.create>;
   const VERSION = 1;
+  // a car is on the stage, or about to be: its settings stay as they are
+  const ON_IT: SF.RallyDeskState[] = ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'];
   // what a final (locked) event still allows on a desk
   const WHEN_FINAL: SF.RallyCommandName[] = ['close', 'reopen'];
 
@@ -523,6 +525,32 @@ const RallyHallLib = (function (root: any) {
     }
     const unlock = (reason: string, ctx: Ctx) => change(e => Ev.unlock(e, ctx, reason), ctx);
 
+    // Another timing source for a stage (why: for the audit trail; '' writes no line): the stage as that source makes it (its lights, power and start). Only while no car is on it. What was driven there
+    // keeps the start it had, so nothing is worked out again.
+    function setStage(stage: number, to: Partial<SF.RallyEventStage>, ctx: Ctx, why = ''): Output {
+      const own = desks.filter(d => d.stage.stage === stage),
+        old = event.stages.find(s => s.stage === stage);
+      if (!old) return empty(NO_STAGE(stage));
+      if (event.state === 'final') return empty(K.LOCKED);
+      if (own.some(d => ON_IT.includes(d.data.state))) return empty(`A car is on stage ${stage}: wait until it is done.`);
+      see(ctx.nowUs, ctx.wall);
+      const start = cfgOf(stage).run.startType;
+      event = { ...event, stages: event.stages.map(s => (s === old ? { ...s, ...to, stage, id: s.id } : s)) };
+      stageCfgs.delete(stage);
+      const c = cfgOf(stage),
+        kept: string[] = [];
+      if (c.run.startType !== start)
+        for (const r of runs.values()) {
+          if (r.stage !== stage) continue;
+          for (const a of r.attempts) a.startType ??= start;
+          if (r.attempts.length) kept.push(r.runId);
+        }
+      for (const d of own) desks[desks.indexOf(d)] = D.create({ stage: c.stage, cfg: c, host, context, ...(d.data.lane ? { lane: d.data.lane } : {}), data: d.snapshot() }); // prettier-ignore
+      version++;
+      if (why) log({ wall: ctx.wall, by: ctx.by, action: 'stageSource', stage, before: null, after: { startType: c.run.startType, lightsBy: c.stage.lightsBy }, reason: why }); // prettier-ignore
+      return settle({ ...empty(), changed: { stages: [stage], runs: kept } });
+    }
+
     // ---- other rules ----
     const places = () => Object.fromEntries(St.standings(event, results(), cfg).rows.map(r => [r.entryId, r.label]));
     // Works everything out again with other rules. preview: only what would change; else the new rules are taken over, as one audit line.
@@ -682,6 +710,9 @@ const RallyHallLib = (function (root: any) {
       publish,
       unlock,
       recalculate,
+      setStage,
+      /** the car on a stage, or null when its settings may change */
+      onStage: (stage: number) => desks.find(d => d.stage.stage === stage && ON_IT.includes(d.data.state))?.data.entryId ?? null,
       view,
       detail,
       late,
@@ -690,6 +721,7 @@ const RallyHallLib = (function (root: any) {
       desk: (stage: number, lane?: number) => deskOf(stage, lane) || null,
       event: () => event,
       cfg: () => cfg,
+      rulebook: () => rulebook,
       cfgOf,
       runs: () => [...runs.values()],
       results,

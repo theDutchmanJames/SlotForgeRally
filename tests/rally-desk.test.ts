@@ -769,6 +769,36 @@ test('hall stop: no power, a countdown is called off, a running car is held', ()
   assert.equal(c.desk.data.power, true);
 });
 
+test('undoKey: the last press of the key does not count any more, a crossing of a sensor stays', () => {
+  const b = REACH.Running();
+  assert.match(b.cmd('undoKey').error, /no key press/);
+  // (the three points of the climb by the key; the last press was too early)
+  b.key(8);
+  b.key(17);
+  b.key(20);
+  assert.equal(b.state(), 'Finished');
+  assert.ok(b.desk.view(b.now).commands.includes('undoKey'));
+  b.ok('undoKey');
+  assert.equal(b.state(), 'Running');
+  b.key(26);
+  assert.equal(b.state(), 'Finished');
+  const id = b.desk.data.entryId;
+  assert.equal(b.result(id).measuredUs, 26 * SEC);
+  assert.deepEqual(b.desk.crossings().map((c: Any) => c.verdict), ['split', 'split', 'undone', 'finish']); // prettier-ignore
+  // the press that started a flying start: the car is waited for again
+  const f = bench(SNOW);
+  f.ok('call', { entryId: 'e12' });
+  f.ok('arm');
+  f.zero = f.now;
+  f.key(3);
+  assert.equal(f.state(), 'Running');
+  f.ok('undoKey');
+  assert.equal(f.state(), 'Ready');
+  f.cross('lap', 5);
+  assert.equal(f.state(), 'Running');
+  assert.match(f.cmd('undoKey').error, /no key press/, 'a sensor saw the car after it');
+});
+
 test('the view says what can be done now', () => {
   assert.deepEqual(REACH.Idle().desk.view(0).commands, ['call', 'rerun', 'next', 'close']);
   assert.deepEqual(REACH.Finished().desk.view(0).commands, ['accept', 'rerun', 'next', 'note', 'typeTime']);

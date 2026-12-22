@@ -209,6 +209,9 @@ function raceSavedRows({ r }: any) {
   };
   return { bestByOf, lapRows };
 }
+// the interface that counts the laps of this race: the one chosen for the lap race, else what times its track as a stage (devices.ts, until the lap race goes)
+const lapHardware = () =>
+  typeof Devices !== 'undefined' ? Devices.lapSource(state.settings, state.race?.track?.id) : Hardware.timingChosen(state.settings);
 // the actions for the tests, the timing hardware in use, the track power and Track Call
 function raceHardwareSetup({ actions, annBase, finalize, lanes, reviewCommand, setup, timingFault, ui }: any) {
   // any: renderRace's locals, passed in by name
@@ -218,7 +221,7 @@ function raceHardwareSetup({ actions, annBase, finalize, lanes, reviewCommand, s
   live.reviewCommand = reviewCommand; // (for the automated tests)
   // ---- the Trackmate: sensor hits count laps, the Trackcall button flags the race ----
   // One timing hardware at a time: the one chosen in App Settings, Timing Hardware. Only it counts laps and is told about the lights and the power; the status line names it, red when it is not connected.
-  const hwUse = Hardware.timingChosen(state.settings);
+  const hwUse = lapHardware();
   const tmWord = () =>
     HomeStats.timing({
       hardware: hwUse,
@@ -1558,7 +1561,7 @@ async function renderRace() {
           .sort((a: { lane: number }, b: { lane: number }) => a.lane - b.lane)
       : [];
   const audioHardware = () => {
-    const id = Hardware.timingChosen(state.settings),
+    const id = lapHardware(),
       link = id === 'ds' ? DsTiming.link : id === 'trackmate' ? Trackmate.link : null;
     return link
       ? {
@@ -1585,7 +1588,7 @@ async function renderRace() {
           hardware: audioHardware(),
           lineup: heats && live.phase === 'between' ? lineupNow() : undefined,
           trackmate:
-            typeof Trackmate !== 'undefined' && Trackmate.link && Hardware.timingChosen(state.settings) === 'trackmate'
+            typeof Trackmate !== 'undefined' && Trackmate.link && lapHardware() === 'trackmate'
               ? !!Trackmate.link.connected
               : undefined /* (only when the Trackmate is the timing hardware: the box has no such call) */
         })
@@ -4015,7 +4018,7 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
     }
   };
   function timingReady() {
-    const hardware = Hardware.timingChosen(state.settings);
+    const hardware = lapHardware();
     if (hardware === 'ds') {
       const ok = !!live.ds && live.ds.ready();
       if (!ok) ui('msg').textContent = 'Reconnect the same DS box, with enough lanes for the race, before resuming manually.';

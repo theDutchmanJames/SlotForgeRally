@@ -1,6 +1,8 @@
 // App Settings › Timing Hardware as a Timing Desk (2.4.0, SlotForgeRestyle.md "Timing Desk"): the overview with the big card and the live lanes, the interfaces
 // as cards with Connect & use, every interface page under the same big card with its sections as tabs (SettingsRail, secTabs), Diagnostics behind a switch,
 // finding the lane order, and the Forgotten devices. The words and the cards are made by renderer/hwdesk.js.
+// (SlotForge Rally) The pages of the hall come first: the Timing Desk with a card per stage, Devices, the sensor test, the backup keys (stagehwview.ts). What is
+// left of the desk of Timing is the page Lap race: which one interface counts the laps of the lap race, until that race goes.
 // Uses the page's globals (state, api, render, setTimingHw, timingConnectedNow, the connect and close functions of every interface page).
 
 // ---- the crossings since the app started, from the interface that counts the laps (every lane: hits, last crossing, last lap) ----
@@ -140,6 +142,38 @@ function deskStanding() {
   }
   return { chosen, connected, remembered };
 }
+// the big card of a DS or Trackmate: how it stands, its port, which lane times which stage, and whether it also counts the laps of the lap race
+function lapBoxHero(d: SF.DeviceInstance, counting: boolean) {
+  const on = d.connected,
+    lanes = StageSources.views(state.settings || {}).flatMap(v =>
+      v.roles.filter(r => r.device === d.id).map(r => `${r.where.split(' · ')[0]} → stage ${v.stage.stage}`)
+    );
+  return HwDesk.heroHtml({
+    id: d.id,
+    slim: true,
+    kicker: d.id === 'ds' ? 'DS Electronics' : 'Lap counter',
+    name: d.name,
+    tone: on ? (d.status.state === 'ok' ? 'use' : 'warn') : 'off',
+    state: d.status.text,
+    facts: [
+      ...(on && d.detail ? [[d.detail, '']] : []),
+      ...lanes.map(t => [t, '']),
+      ...(counting ? [['', on ? 'Counts the laps of the lap race' : 'Counts the laps of the lap race once it is connected']] : [])
+    ],
+    note: deskNote,
+    actions: [
+      ...(on
+        ? [{ id: 'test', label: 'Test the sensors', icon: 'check' }]
+        : [
+            { id: d.status.text === 'Not set up' ? 'add' : 'connect', label: 'Connect', primary: true, icon: 'bolt' },
+            { id: 'connection', label: 'Choose the port' }
+          ]),
+      ...(on && d.id === 'trackmate' ? [{ id: 'order', label: 'Find the lane order', icon: 'swap' }] : []),
+      ...(counting ? [] : [{ id: 'use', label: 'Use for the lap race' }]),
+      ...(on ? [{ id: 'disconnect', label: 'Disconnect' }] : [])
+    ]
+  });
+}
 // the big card of an interface page, or of the overview
 function deskHero(id: string) {
   const ctx = deskStanding(),
@@ -158,6 +192,8 @@ function deskHero(id: string) {
         { id: 'virtual', label: 'Try a virtual one' }
       ]
     });
+  const box = id === 'overview' ? null : Devices.get(id);
+  if (box) return lapBoxHero(box, ctx.chosen === id);
   const shown = id === 'overview' ? HwDesk.deviceOf(ctx.chosen) : d;
   if (!shown) return '';
   const st = HwDesk.standing(shown.id, ctx),
@@ -195,17 +231,67 @@ function deskHero(id: string) {
     actions
   });
 }
+// the pages of Timing hardware, in the order of the side list: the hall, every device by its name, and what is only needed now and then
+type DeskTab = { id: string; label: string; cap: string; icon: string; hall?: boolean; rare?: boolean };
+function deskTabs(): DeskTab[] {
+  const icon = (n: string) => StageHw.ic(n, 's'),
+    MORE = 'Only if you need it';
+  return [
+    { id: 'desk', label: 'Timing Desk', cap: 'The hall', icon: icon('timer'), hall: true },
+    { id: 'devices', label: 'Devices', cap: 'The hall', icon: icon('usb'), hall: true },
+    { id: 'test', label: 'Sensor test', cap: 'The hall', icon: icon('check'), hall: true },
+    ...Devices.all()
+      .filter(d => d.id !== KeyboardDevice.ID && d.id !== VirtualHall.ID)
+      .sort((a, b) => Number(StageHw.iconOf(b) === 'board') - Number(StageHw.iconOf(a) === 'board')) // (the boards first)
+      .map(d => ({ id: d.id, label: d.name, cap: 'Devices', icon: icon(StageHw.iconOf(d)), hall: true })),
+    { id: 'virtual', label: 'Virtual hall', cap: 'Devices', icon: icon('virtual'), hall: true },
+    { id: 'keys', label: 'Keyboard backup', cap: 'Devices', icon: icon('keyboard'), hall: true },
+    { id: 'overview', label: 'Lap race', cap: MORE, icon: icon('timer') },
+    // (the boards with the sketch of the lap race, until the Rally board is here: reached from the page Lap race)
+    ...HwDesk.DEVICES.filter(d => HwDesk.hwOf(d.id) === 'mega').map(d => ({ id: d.id, label: d.name, cap: MORE, icon: icon('board'), rare: true })), // prettier-ignore
+    { id: 'forgotten', label: 'Forgotten devices', cap: MORE, icon: icon('lock') },
+    { id: 'diag', label: 'Diagnostics', cap: MORE, icon: icon('wrench'), hall: true }
+  ];
+}
+// what stands under every page of the hall in the side list, and its light
+function deskRail(tabs: DeskTab[]) {
+  document.querySelectorAll?.('#hwtabs .tab').forEach(b => {
+    const s = b.querySelector('.hwt-state'),
+      t = tabs.find(x => x.id === b.dataset.id);
+    if (!s || !t || !t.hall) return;
+    const r = StageHwView.railOf(t.id),
+      words = `<i aria-hidden="true"></i>${esc(r.sub)}`,
+      tone = r.tone === 'ok' ? 'on' : r.tone;
+    if (s.innerHTML !== words) s.innerHTML = words;
+    if (s.dataset.state !== tone) s.dataset.state = tone;
+  });
+}
+// the side list of a page of the hall follows what happens: other devices, a connection, a stage that is timed now
+function deskFollow(box: HTMLElement, el: HTMLElement, was: DeskTab[]) {
+  const names = (t: DeskTab[]) => t.map(x => x.id + x.label).join('|');
+  deskTimer = setInterval(() => {
+    if (!el.isConnected) return clearInterval(deskTimer);
+    const now = deskTabs();
+    if (names(now) !== names(was)) {
+      clearInterval(deskTimer);
+      return void renderHardwareArea(box);
+    }
+    deskRail(now);
+  }, 700);
+  if (deskTimer && deskTimer.unref) deskTimer.unref();
+}
 function renderTimingDesk(box: HTMLElement) {
   clearInterval(deskTimer);
   HwLive.start();
   HwLive.watch();
-  const ids = ['overview', ...HwDesk.DEVICES.map(d => d.id), 'forgotten'];
-  if (!ids.includes(state.hwSub)) state.hwSub = 'overview';
+  void StageHwView.load(); // (the stages as they are in the Database now: the page follows when they changed)
+  const tabs = deskTabs();
+  if (!tabs.some(t => t.id === state.hwSub)) state.hwSub = 'desk';
   const ctx = deskStanding();
   box.innerHTML = `<div class="sub" id="hwtabs" role="tablist"></div><div id="hwhero"></div><div id="hwbox" class="hd-box"></div><div id="hwdiag"></div>`;
   renderTabs(
     document.getElementById('hwtabs'),
-    [['overview', 'Overview'], ...HwDesk.DEVICES.map(d => [d.id, d.name]), ['forgotten', 'Forgotten devices']],
+    tabs.map(t => [t.id, t.label]),
     state.hwSub,
     (id: string) => {
       deskNote = '';
@@ -216,18 +302,24 @@ function renderTimingDesk(box: HTMLElement) {
   // every tab says how it stands
   document.querySelectorAll?.('#hwtabs .tab').forEach(b => {
     const id = b.dataset.id,
-      st =
-        id === 'overview'
-          ? ctx.chosen === 'none'
-            ? ['warn', 'Nothing counts laps yet']
-            : [
-                (ctx.connected as Record<string, boolean>)[ctx.chosen] ? 'use' : 'warn',
-                `${(HwDesk.deviceOf(ctx.chosen) || {}).name} counts the laps`
-              ]
-          : id === 'forgotten'
-            ? ['off', `${(state.settings.hwIgnored || []).length} set aside`]
-            : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
+      tab = tabs.find(t => t.id === id);
+    if (!tab) return;
+    Object.assign(b.dataset, { cap: tab.cap, icon: tab.icon, ...(tab.rare ? { rare: '1' } : {}) });
+    const hall = tab.hall ? StageHwView.railOf(id) : null;
+    const st = hall
+      ? [hall.tone === 'ok' ? 'use' : hall.tone, hall.sub]
+      : id === 'overview'
+        ? ctx.chosen === 'none'
+          ? ['warn', 'Nothing counts laps yet']
+          : [
+              (ctx.connected as Record<string, boolean>)[ctx.chosen] ? 'use' : 'warn',
+              `${(HwDesk.deviceOf(ctx.chosen) || {}).name} counts the laps`
+            ]
+        : id === 'forgotten'
+          ? ['off', `${(state.settings.hwIgnored || []).length} set aside`]
+          : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
     b.classList.toggle('inuse', id === ctx.chosen);
+    if (id === 'overview' && StageSources.light(state.settings)) st[0] = ''; // (the stages have the light)
     b.insertAdjacentHTML?.(
       'beforeend',
       `<span class="hwt-state" data-state="${st[0] === 'use' ? 'on' : st[0]}"><i aria-hidden="true"></i>${esc(st[1])}</span>`
@@ -236,6 +328,15 @@ function renderTimingDesk(box: HTMLElement) {
   const hero = document.getElementById('hwhero'),
     body = document.getElementById('hwbox'),
     diag = document.getElementById('hwdiag');
+  StageHwView.stop();
+  const board = StageHwView.PAGES.includes(state.hwSub) ? null : Devices.get(state.hwSub);
+  if (StageHwView.PAGES.includes(state.hwSub) || (board && !HwDesk.deviceOf(state.hwSub))) {
+    // (a board has the page its kind gives; without one it is on the list of devices)
+    const own = board && Devices.kind(board.kind)?.renderPage;
+    if (own) own(body, state.hwSub);
+    else StageHwView.show(body, board ? 'devices' : state.hwSub);
+    return deskFollow(box, hero, tabs);
+  }
   if (state.hwSub !== 'forgotten') hero.innerHTML = deskHero(state.hwSub);
   hero.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => deskAct(ev.target.closest('[data-hd-act]'), box);
   // the live lanes of what counts the laps: on the overview, and on its own page
@@ -262,6 +363,15 @@ function renderTimingDesk(box: HTMLElement) {
       return renderHardwareArea(box);
     }
     drawLanes();
+    // (the big card of a DS or Trackmate names the stages it times)
+    if (Devices.get(state.hwSub)) {
+      deskRail(tabs);
+      const card = deskHero(state.hwSub);
+      if (hero.dataset.card !== card) {
+        hero.dataset.card = card;
+        hero.innerHTML = card;
+      }
+    }
   }, 500);
   if (deskTimer && deskTimer.unref) deskTimer.unref();
   drawLanes();
@@ -327,6 +437,7 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
     id = HwDesk.deviceOf(state.hwSub) ? state.hwSub : ctx.chosen,
     act = b.dataset.hdAct;
   if (act === 'use') return deskUse(id, box);
+  if (act === 'add') return StageHwView.addDialog(id);
   if (act === 'none') {
     if ((await setTimingHw('none')) === false) return;
     return renderHardwareArea(box);
@@ -340,11 +451,19 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
         : 'Plug it in, then press Find the Trackmate under Connection (or open the page of your interface).';
     return renderHardwareArea(box);
   }
+  if (act === 'test' && state.hwSub !== 'overview') {
+    // (the stage it times has its own test; without one, Lane Check of the lap race)
+    const v = StageSources.views(state.settings).find(x => x.roles.some(r => r.device === id));
+    if (v) {
+      StageHwView.startTest(v.stage.id);
+      return StageHwView.open('test');
+    }
+  }
   if (act === 'test')
     return SensorTest.openDialog({
       lanes: deskLanes().lanes,
-      hw: HwDesk.hwOf(ctx.chosen),
-      name: (HwDesk.deviceOf(ctx.chosen) || {}).name,
+      hw: HwDesk.hwOf(id),
+      name: (HwDesk.deviceOf(id) || {}).name,
       settings: state.settings
     });
   // (audit 2026-11) while a race is open the timing hardware is not disconnected or remapped from here (it would end the race, or count laps for the wrong car)

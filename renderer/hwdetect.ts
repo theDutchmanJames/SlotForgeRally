@@ -1,6 +1,6 @@
 // Timing hardware found by itself (2.3.0). When a USB serial device is plugged in (or is already there when the app starts):
-//  - the device remembered for the timing hardware in use connects by itself (also after the cable was pulled out and put back);
-//  - a device remembered for another interface: Home offers to use that one for races;
+//  - a device the app knows connects by itself, beside the ones that are connected already (also after the cable was pulled out and put back);
+//  - a board with the sketch of the lap race that is not the one in use: Home offers to use it for races;
 //  - a device the app has not seen: Home asks what it is (a SlotForge board, Trackmate or DS Electronics), or it can be ignored for good.
 // Only USB devices can be told apart (a COM port of the computer itself has no USB numbers), and the app never writes to a device it was not told about.
 // Pure part: describe() and decide(), tested without a screen. The rest listens to navigator.serial and keeps the offers for Home.
@@ -9,7 +9,7 @@ const HwDetectLib = (function (root: any) {
   const esc = (s: unknown) =>
     String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
   const hex4 = (n: unknown) => Number(n).toString(16).padStart(4, '0').toUpperCase();
-  const VENDORS = {
+  const VENDORS: Record<number, (string | null)[]> = {
     0x2341: ['Arduino board', 'mega', 'Probably an Arduino Mega, Nano or Uno with the SlotForge sketch.'],
     0x2a03: ['Arduino board', 'mega', 'Probably an Arduino Mega, Nano or Uno with the SlotForge sketch.'],
     0x1a86: ['CH340 USB serial', null, 'Many Arduino Nano and Uno boards use this chip.'],
@@ -18,17 +18,17 @@ const HwDetectLib = (function (root: any) {
     0x10c4: ['Silicon Labs USB serial', null, '']
   };
   // (1.1.0: the old SlotForge Nano / Uno sketch is retired; SlotForge Mega, Nano and Uno are one interface, timingHw 'mega')
-  const NAMES = {
+  const NAMES: Record<string, string> = {
     trackmate: 'Trackmate Interface',
     mega: 'SlotForge Mega, Nano or Uno',
     ds: 'DS Electronics'
   };
-  const SHORT = {
+  const SHORT: Record<string, string> = {
     trackmate: 'Trackmate',
     mega: 'SlotForge board (Mega, Nano or Uno)',
     ds: 'DS Electronics lap counter'
   }; // (the answers to "what is it?")
-  const KEYS = { trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' }; // (1.1.0: a device remembered for the retired SlotForge Nano / Uno sketch, abDevice, is not offered)
+  const KEYS: Record<string, string> = { trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' }; // (1.1.0: a device remembered for the retired SlotForge Nano / Uno sketch, abDevice, is not offered)
   const idOf = (info: SF.UsbInfo | null | undefined) =>
     info && info.usbVendorId !== undefined ? hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) : '';
   function describe(info: SF.UsbInfo | null | undefined) {
@@ -46,13 +46,26 @@ const HwDetectLib = (function (root: any) {
   // -> { action: 'connect' | 'switch' | 'ask' | 'none', hw }
   function decide(settings: SF.Settings, info: SF.UsbInfo | null | undefined, ctx: SF.HwDetectContext = {}) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
-    const known = rememberedFor(settings, info, ctx.chosen);
+    if (ctx.inUse) return { action: 'none' };
+    // the devices this can be; a DS and a Trackmate on the same USB chip look the same
+    const could = Object.keys(NAMES).filter(
+        k => knows[k]?.(info) || (KEYS[k] && same((settings as Record<string, { vid?: number; pid?: number }>)[KEYS[k]], info))
+      ),
+      open = (id: string) => (ctx.connected ? !!ctx.connected[id] : id === ctx.chosen && !!ctx.open),
+      left = could.filter(id => !open(id));
+    if (could.length > 1 && left.length > 1) return ctx.racing ? { action: 'none' } : { action: 'ask', hw: null };
+    const known = left.length ? left[0] : rememberedFor(settings, info, ctx.chosen);
     // (2.4.0 review) "connect automatically" switched off on its page: the device is left alone
     const auto = ({ trackmate: settings.tmAuto, mega: settings.mgAuto } as Record<string, unknown>)[known as string] !== false;
     // (audit 2026-11) ctx.faulted: the race lost exactly this device: plugging it back in connects it again (the restart stays manual)
+    // (a board with the sketch of the lap race only works for that race: it waits until it is the one in use)
+    if (known && known !== 'mega')
+      return !left.length || (ctx.racing && !(ctx.faulted && known === ctx.chosen)) || !auto
+        ? { action: 'none' }
+        : { action: 'connect', hw: known };
     if (known && known === ctx.chosen)
       return ctx.open || (ctx.racing && !ctx.faulted) || !auto ? { action: 'none' } : { action: 'connect', hw: known };
-    if (known) return ctx.open || ctx.racing ? { action: 'none' } : { action: 'switch', hw: known }; // (the hardware in use works: two devices plugged in is no question)
+    if (known) return ctx.open || ctx.racing ? { action: 'none' } : { action: 'switch', hw: known };
     if ((settings.hwIgnored || []).includes(idOf(info))) return { action: 'none' };
     return { action: 'ask', hw: describe(info).likely };
   }
@@ -71,7 +84,7 @@ const HwDetectLib = (function (root: any) {
   };
   async function consider(port: SF.SerialPortLike | null | undefined) {
     const info = port && port.getInfo ? port.getInfo() : {},
-      c: SF.HwDetectContext = ctxOf(),
+      c: SF.HwDetectContext = { ...ctxOf(), inUse: !!root.Devices?.claimedBy?.(port) },
       d = decide(c.settings || {}, info, c);
     const key = idOf(info);
     if (d.action === 'none' || !key) return d;
@@ -115,12 +128,24 @@ const HwDetectLib = (function (root: any) {
   // ---- Home: one card per offer (2.4.0, SlotForgeRestyle.md "Plugged In") ----
   // offers: { key, port, info, action ('ask' | 'switch' | 'failed' | 'aside'), hw, error, ds (the DS model chosen on the card) }
   // ctx: { chosen (the timing hardware in use), chosenOn, lastUsed(hw) -> 'd Mon' | '' }
-  const SUB = {
+  const SUB: Record<string, string> = {
     trackmate: 'The Trackmate interface (USB)',
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide',
     ds: 'A DS lap counter on a serial cable'
   };
-  const CARD_NAME = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics' };
+  const CARD_NAME: Record<string, string> = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics' };
+  // a kind of device that registers itself (devices.ts): its name, the setting that remembers it, and its USB chips
+  const knows: Record<string, (info: SF.UsbInfo) => boolean> = {};
+  function addKind(k: Pick<SF.DeviceKind, 'id' | 'name' | 'short' | 'what' | 'key' | 'usb' | 'knows'>) {
+    if (!k.key && !k.usb) return; // (not a device on a cable)
+    if (k.key) KEYS[k.id] = k.key;
+    if (k.knows) knows[k.id] = k.knows;
+    NAMES[k.id] ||= k.name;
+    SHORT[k.id] ||= k.short || k.name;
+    SUB[k.id] ||= k.what || '';
+    CARD_NAME[k.id] ||= k.name;
+    for (const u of k.usb || []) if (u.likely || !VENDORS[u.vid]) VENDORS[u.vid] = [u.name || k.name, u.likely ? k.id : null, u.hint || ''];
+  }
   const nameOfHw = (id: string | null | undefined) =>
     (CARD_NAME as Record<string, string>)[id as string] || (NAMES as Record<string, string>)[id as string] || id;
   // why the card asks, in words: { kicker, chips }
@@ -237,7 +262,24 @@ const HwDetectLib = (function (root: any) {
     };
   }
 
-  const api = { describe, decide, rememberedFor, idOf, start, consider, offers, homeHtml, mountHome, reason, failText, KEYS, NAMES };
+  const api = {
+    describe,
+    decide,
+    rememberedFor,
+    idOf,
+    start,
+    consider,
+    drop,
+    offers,
+    homeHtml,
+    mountHome,
+    reason,
+    failText,
+    addKind,
+    KEYS,
+    NAMES,
+    SHORT
+  };
   root.HwDetect = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

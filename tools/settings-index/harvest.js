@@ -8,6 +8,7 @@ const pages = [
   ['director', {}],
   ['calculations', {}],
   ['network', { connectionsTab: 'race' }],
+  ['hardware', { hwSub: 'keys' }],
   ['hardware', { hwSub: 'trackmate' }],
   ['hardware', { hwSub: 'mega' }],
   ['hardware', { hwSub: 'ds' }],
