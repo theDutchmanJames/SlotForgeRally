@@ -13,16 +13,15 @@ test('how an interface stands, and its card', () => {
   assert.deepEqual(D.standing('trackmate', { ...ctx, connected: {} }), { tone: 'warn', text: 'In use · not connected' });
   assert.deepEqual(D.standing('nano', ctx), { tone: 'ready', text: 'Ready · remembered device' });
   assert.deepEqual(D.standing('ds', { ...ctx, connected: { ds: true } }), { tone: 'ready', text: 'Connected · not counting laps' });
-  assert.deepEqual(D.standing('parallel', ctx), { tone: 'off', text: 'Not set up' });
+  assert.deepEqual(D.standing('ds', ctx), { tone: 'off', text: 'Not set up' });
   const tm = D.cardHtml(D.deviceOf('trackmate'), D.standing('trackmate', ctx));
   assert.match(tm, /class="hd-card use"/);
   assert.doesNotMatch(tm, /data-hd-use/, 'the one in use has no Connect & use');
   const ard = D.cardHtml(D.deviceOf('nano'), D.standing('nano', ctx), { primary: true });
   assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="nano">Connect &amp; use<\/button>/);
-  assert.match(D.soonCard(), /oXigen Digital.*Coming later/s);
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
-    ['trackmate', 'nano', 'uno', 'mega', 'parallel', 'ds', 'serlines', 'plugin'],
+    ['trackmate', 'nano', 'uno', 'mega', 'ds'],
     'no Other page, no oXigen page, no page of the retired SlotForge box'
   );
   // (1.1.0) SlotForge Nano, Uno and Mega: one interface (timingHw 'mega'), three entries; mgBoard says which

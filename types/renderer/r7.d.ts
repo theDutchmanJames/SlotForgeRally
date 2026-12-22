@@ -95,7 +95,6 @@ declare namespace SF {
     /** (2026-12) Serial Port Sensors connected */
     serlines?: unknown;
     plugin?: unknown;
-    parallel?: unknown;
     trackmate?: unknown;
     /** the timing hardware that is connected but does not count laps */
     unused?: string[];

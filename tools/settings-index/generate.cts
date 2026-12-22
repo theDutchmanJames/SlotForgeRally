@@ -22,9 +22,7 @@ const SUBS = {
   nano: 'SlotForge Nano',
   uno: 'SlotForge Uno',
   mega: 'SlotForge Mega',
-  parallel: 'Parallel Port',
-  ds: 'DS Electronics',
-  plugin: 'Plugin interface'
+  ds: 'DS Electronics'
 };
 const entries: SF.SettingsIndexEntry[] = [];
 const seen = new Set();

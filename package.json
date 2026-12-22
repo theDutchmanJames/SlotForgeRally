@@ -49,7 +49,6 @@
     "test": "node tools/run-tests.cts",
     "lint": "eslint --quiet .",
     "format": "node tools/format.cts",
-    "parallel:build": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-parallel.ps1",
     "test:results": "node tools/node-ts.cts tests/resultsview.test.js",
     "test:racesetuprewrite": "node tools/node-ts.cts tests/racesetuprewrite.test.js",
     "test:fuel-rewrite": "node tools/node-ts.cts tests/fuelrewrite.test.js",
@@ -96,8 +95,7 @@
       "build/icon.png",
       "vendor/**",
       "renderer/**",
-      "node_modules/flag-icons/**",
-      "native/parallel/**"
+      "node_modules/flag-icons/**"
     ],
     "directories": {
       "app": "app",
@@ -151,10 +149,7 @@
       "category": "public.app-category.utilities",
       "icon": "build/icon.png",
       "artifactName": "SlotForgeRally-${version}-mac-${arch}.${ext}"
-    },
-    "asarUnpack": [
-      "native/parallel/*.exe"
-    ]
+    }
   },
   "devDependencies": {
     "@types/node": "24.19.4",

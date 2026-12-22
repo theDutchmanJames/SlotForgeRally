@@ -139,7 +139,6 @@ function raceLetGoAndBase() {
     clearTimeout(live.callTimer);
     Sound.stop();
     if (live.offTm) live.offTm();
-    if (live.offSl) live.offSl();
     if (live.pitSensors) live.pitSensors.off();
     if (live.megaWait) {
       live.megaWait();
@@ -152,14 +151,6 @@ function raceLetGoAndBase() {
     if (live.ds) {
       live.ds.off();
       live.ds = null;
-    }
-    if (live.parallel) {
-      live.parallel.off();
-      live.parallel = null;
-    }
-    if (live.plugin) {
-      live.plugin.off();
-      live.plugin = null;
     }
     if (live.offTmStatus) live.offTmStatus();
     if (live.offCmd) live.offCmd();
@@ -317,9 +308,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       hardware: hwUse,
       ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
       trackmate: Trackmate.link.connected,
-      plugin: typeof pt !== 'undefined' && pt.link.connected,
-      pluginName: typeof pt !== 'undefined' && pt.identity?.name,
-      parallel: typeof ParallelPort !== 'undefined' && ParallelPort.link.connected,
       mega: typeof SlotMega !== 'undefined' && SlotMega.link.connected,
       virtual: state.settings.mgVirtual === true,
       mgBoard: Hardware.megaBoard(state.settings)
@@ -343,10 +331,8 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
   drawTm();
   // (audit 2.2.5) The Trackmate or the SlotForge board that times this race goes away mid-race: as with the other interfaces, a red flag, the power off and a manual restart
   const mgLinkOn = () => typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
-  const slLinkOn = () => typeof SerialLines !== 'undefined' && !!SerialLines.link.connected;
   let tmWas = Trackmate.link.connected,
-    mgWas = mgLinkOn(),
-    slWas = slLinkOn();
+    mgWas = mgLinkOn();
   const linkLost = () => {
     const tm = Trackmate.link.connected,
       busy = ['countdown', 'running', 'paused'].includes(live.phase);
@@ -356,17 +342,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
       back =
         (hwUse === 'trackmate' && !tmWas && tm && live.linkFault === 'trackmate') ||
         (hwUse === 'mega' && !mgWas && mgOn && live.linkFault === 'mega');
-    // (2026-12) Serial Port Sensors: its port went away (it cannot switch the track off: the race stops for a manual restart)
-    const slOn = slLinkOn(),
-      slLost = hwUse === 'serlines' && slWas && !slOn && busy;
-    slWas = slOn;
-    if (slLost) {
-      live.linkFault = 'serlines';
-      timingFault(
-        'Serial Port Sensors',
-        'Disconnected. SlotForge Rally reconnects by itself when the port is back; check the track, then restart manually.'
-      );
-    }
     tmWas = tm;
     mgWas = mgOn; // (first: switching the power off tells the status listeners again)
     // (audit 2026-11) back during a fault: the power goes off at once (a reconnect sends no power command, and the relay may still be on); the race stays
@@ -418,7 +393,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
         drawTm();
         linkLost();
       }),
-      offP = typeof ParallelPort !== 'undefined' ? ParallelPort.link.onStatus(drawTm) : null,
       offM =
         typeof SlotMega !== 'undefined'
           ? SlotMega.link.onStatus(() => {
@@ -426,20 +400,9 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
               linkLost();
             })
           : null;
-    const offPt = typeof pt !== 'undefined' ? pt.link.onStatus(drawTm) : null;
-    const offSlS =
-      typeof SerialLines !== 'undefined'
-        ? SerialLines.link.onStatus(() => {
-            drawTm();
-            linkLost();
-          })
-        : null;
     live.offTmStatus = () => {
-      if (offSlS) offSlS();
       if (offDs) offDs();
-      if (offPt) offPt();
       offT();
-      if (offP) offP();
       if (offM) offM();
     };
   }
@@ -452,8 +415,6 @@ function raceHardwareSetup({ actions, annBase, finalize, finalizeTokens, lanes, 
           ui('msg').textContent = `The Trackmate did not take the power ${on ? 'on' : 'off'} command. Check the track power by hand.`;
       });
     if (live.mega) live.mega.power(on && (!live.hardwareRecoverPower || live.phase === 'running')); // (2.10.3: after a fault, not before the restart)
-    if (live.parallel) live.parallel.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
-    if (live.plugin) live.plugin.power(on && (!live.hardwareRecoverPower || live.phase === 'running'));
   };
   // Race Settings keeps the Track Call action and flag power separately. Older
   // imports can still carry the combined Trackmate value, so translate it here
@@ -647,14 +608,6 @@ function raceShowAndLeave({ syncPerfLine, update }: any) {
       live.ds.off();
       live.ds = null;
     }
-    if (live.parallel) {
-      live.parallel.off();
-      live.parallel = null;
-    }
-    if (live.plugin) {
-      live.plugin.off();
-      live.plugin = null;
-    }
     live.offPitSensors();
     clearTimeout(live.shareTimer);
     live.shareTimer = null;
@@ -747,10 +700,6 @@ async function renderRace() {
   ); // (2.4.0: the Balance of Power and Time Token profiles)
   if (!current()) return;
   const find = (list: any, id: unknown) => list.find((x: SF.RecordBase) => x.id === id); // any: a list of records of any kind
-  const timingPlugin =
-    r.resume?.race?.timingPlugin ||
-    (r.setup?.sessionType === 'tokens' ? state.settings.tokenSessions?.[r.setup.id]?.timingPlugin : null) ||
-    (Hardware.timingChosen(state.settings) === 'plugin' && typeof pt !== 'undefined' ? TimingPlugin.provenance(pt.identity) : null);
   const speed = state.speed || 1; // only changed by automated tests
   // (2.5.2: a Solo session is a Free practice with solo: true; audit 2026-11: a Time Token Session, like Solo, uses no race system left from another kind)
   // (2.7.1) a Qualy Shootout is raced as heats: every round a heat for every group of drivers (heats/shootout.ts)
@@ -1873,28 +1822,13 @@ async function renderRace() {
       : [];
   const audioHardware = () => {
     const id = Hardware.timingChosen(state.settings),
-      link =
-        id === 'ds'
-          ? DsTiming.link
-          : id === 'plugin'
-            ? typeof pt !== 'undefined'
-              ? pt.link
-              : null
-            : id === 'parallel'
-              ? typeof ParallelPort !== 'undefined'
-                ? ParallelPort.link
-                : null
-              : id === 'trackmate'
-                ? Trackmate.link
-                : null;
+      link = id === 'ds' ? DsTiming.link : id === 'trackmate' ? Trackmate.link : null;
     return link
       ? {
           id,
           name: (
             {
               ds: 'DS Electronics',
-              plugin: 'Plugin interface',
-              parallel: 'Parallel Port',
               trackmate: 'Trackmate'
             } as Record<string, string>
           )[id],
@@ -2186,16 +2120,6 @@ async function renderRace() {
       const on = !(eng.flag === 'yellow' && trackCall.yellow === 'off');
       live.pwWant = on;
       power(on);
-    }
-    for (const binding of [live.parallel, live.plugin]) {
-      if (!binding) continue;
-      if (live.hardwareRecoverPower && live.phase === 'running' && binding.ready()) {
-        live.hardwareRecoverPower = false;
-        const on = !(eng.flag === 'yellow' && trackCall.yellow === 'off');
-        live.pwWant = on;
-        binding.power(on);
-      }
-      binding.sync();
     }
     drawHeatList();
     ph('heat list');
@@ -2807,7 +2731,7 @@ async function renderRace() {
     live.rvChanges = Array.isArray(live.rvRestore) ? live.rvRestore : []; // (a race that came back in its review keeps the changes made before)
     live.rvRestore = null;
     live.phase = 'review';
-    power(false); // (audit 2026-11: the track power is off after the finish with every interface, as Parallel and Plugin already did)
+    power(false); // (audit 2026-11: the track power is off after the finish with every interface)
     ui('msg').textContent = 'The race is over. Check the final results, then press Finalize.';
     update();
     if (state.autoFinalize) finalize(); // only the automated tests skip the review
@@ -3334,18 +3258,13 @@ async function renderRace() {
   // (2.5.2) Reconnect: the race lost the Trackmate or the Arduino Nano, and it is not back
   function fixPill() {
     const id = live && live.linkFault;
-    if (!['trackmate', 'mega', 'serlines'].includes(id)) return null;
-    const on =
-      id === 'trackmate'
-        ? Trackmate.link.connected
-        : id === 'serlines'
-          ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
-          : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
+    if (!['trackmate', 'mega'].includes(id)) return null;
+    const on = id === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
     return on ? null : { busy: !!live.reconnecting };
   }
   async function reconnectNow() {
     const id = live.linkFault;
-    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'mega', 'serlines'].includes(id)) return;
+    if (live.reconnecting || typeof reconnectTiming !== 'function' || !['trackmate', 'mega'].includes(id)) return;
     live.reconnecting = true;
     live.rc.quick = '';
     rcDraw();
@@ -3356,13 +3275,8 @@ async function renderRace() {
       r = { ok: false, why: String((x && (x as Error).message) || x) };
     }
     live.reconnecting = false;
-    const name =
-      id === 'trackmate' ? 'The Trackmate' : id === 'serlines' ? 'Serial Port Sensors' : 'The ' + Hardware.megaName(state.settings);
-    ui('msg').textContent = r.ok
-      ? id === 'serlines'
-        ? `${name} is back. Check the track, then restart.`
-        : `${name} is back. The track power stays off: restart when the track is ready.`
-      : r.why;
+    const name = id === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings);
+    ui('msg').textContent = r.ok ? `${name} is back. The track power stays off: restart when the track is ready.` : r.why;
     live.rc.quick = '';
     update();
   }
@@ -4350,7 +4264,6 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
         })
         .filter(Boolean);
     }
-    if (timingPlugin) session.timingPlugin = timingPlugin;
     if (!heats) {
       session.rulesSnapshot = eng.rulesSnapshot();
       if (eng.rivals?.length) {
@@ -4721,10 +4634,6 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       return false;
     }
     const hardware = Hardware.timingChosen(state.settings);
-    if (timingPlugin && (hardware !== 'plugin' || JSON.stringify(timingPlugin) !== JSON.stringify(TimingPlugin.provenance(pt.identity)))) {
-      ui('msg').textContent = 'Reconnect the same timing plugin version, settings and lane configuration saved with this race.';
-      return false;
-    }
     if (hardware === 'ds') {
       const ok = !!live.ds && live.ds.ready();
       if (!ok) ui('msg').textContent = 'Reconnect the same DS box, with enough lanes for the race, before resuming manually.';
@@ -4735,13 +4644,11 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       const back =
         hardware === 'trackmate'
           ? Trackmate.link.connected && !(live.tmSilent && live.tmSilent())
-          : hardware === 'serlines'
-            ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
-            : hardware === 'mega' &&
-              typeof SlotMega !== 'undefined' &&
-              SlotMega.link.connected &&
-              !SlotMega.link.safe &&
-              !(live.tmSilent && live.tmSilent());
+          : hardware === 'mega' &&
+            typeof SlotMega !== 'undefined' &&
+            SlotMega.link.connected &&
+            !SlotMega.link.safe &&
+            !(live.tmSilent && live.tmSilent());
       if (!back && live.tmSilent && live.tmSilent()) {
         // (connected, but it sends nothing: a hung board or USB adapter)
         ui('msg').textContent =
@@ -4751,43 +4658,24 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       }
       if (!back) {
         ui('msg').textContent =
-          (hardware === 'trackmate'
-            ? 'Trackmate'
-            : hardware === 'mega'
-              ? Hardware.megaName(state.settings)
-              : hardware === 'serlines'
-                ? 'Serial Port Sensors'
-                : 'The timing hardware') + ' is not connected. Reconnect it in App Settings, then restart manually.';
+          (hardware === 'trackmate' ? 'Trackmate' : hardware === 'mega' ? Hardware.megaName(state.settings) : 'The timing hardware') +
+          ' is not connected. Reconnect it in App Settings, then restart manually.';
         return false;
       }
     }
-    if ((hardware === 'trackmate' || hardware === 'mega' || hardware === 'serlines') && !live.linkFault) {
+    if ((hardware === 'trackmate' || hardware === 'mega') && !live.linkFault) {
       // (audit 2026-11) the next heat or a restart with the timing hardware unplugged: said once, a second Start races on with the keys
-      const on =
-        hardware === 'trackmate'
-          ? Trackmate.link.connected
-          : hardware === 'serlines'
-            ? typeof SerialLines !== 'undefined' && SerialLines.link.connected
-            : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
+      const on = hardware === 'trackmate' ? Trackmate.link.connected : typeof SlotMega !== 'undefined' && SlotMega.link.connected;
       if (on) live.hwKeysOk = false;
       else if (!live.hwKeysOk) {
         live.hwKeysOk = true;
         ui('msg').textContent =
-          (hardware === 'trackmate'
-            ? 'The Trackmate'
-            : hardware === 'serlines'
-              ? 'Serial Port Sensors'
-              : 'The ' + Hardware.megaName(state.settings)) +
+          (hardware === 'trackmate' ? 'The Trackmate' : 'The ' + Hardware.megaName(state.settings)) +
           ' is not connected, so no lap counts by itself. Connect it, or press Start again to race with the keys.';
         return false;
       }
     }
-    if (!['parallel', 'plugin'].includes(hardware)) return true;
-    const link = hardware === 'plugin' ? pt.link : ParallelPort.link;
-    if (live[hardware] && live[hardware].ready() && link.connected) return true;
-    ui('msg').textContent =
-      (hardware === 'plugin' ? 'Plugin interface' : 'Parallel Port') + ' is not ready. Reconnect in App Settings, then restart manually.';
-    return false;
+    return true;
   }
   // DS Electronics cannot switch the track off, so cars may keep driving while Timing is paused. The box counts those crossings; the race does not.
   // Say how many, per lane, instead of letting the two counts drift apart without a word. (Cleared when the race resumes.)
@@ -4842,7 +4730,6 @@ Import it later in App Settings, Import and Export. ${live.rescue ? 'Retry savin
       if (eng.flag !== 'red') eng.setFlag('red', now());
       syncPhase();
     }
-    if (live.parallel) live.parallel.power(false);
     live.pwWant = false; // (the power is off now: when the race is restarted, the flag rules switch it on again)
     if (live.plugin) live.plugin.power(false);
     if (live.mega) live.mega.power(false);
@@ -5181,13 +5068,7 @@ Undo puts it back while the race runs.`,
       t = now();
     if (mode === 'power') {
       if (hwUse === 'mega' && live.mega && live.mega.powerWanted) return power(!live.mega.powerWanted()); // (2.10.3) the SlotForge board's central call
-      const l =
-        hwUse === 'plugin' && typeof pt !== 'undefined'
-          ? pt.link
-          : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
-            ? ParallelPort.link
-            : Trackmate.link;
-      return power(!!l && l.power === false);
+      return power(Trackmate.link.power === false);
     } // switches the relay of the timing hardware in use, in any phase of the race screen
     if (!['running', 'paused'].includes(live.phase) || mode === 'none') return;
     if (mode === 'yellow') return actions.yellow();
@@ -5219,15 +5100,11 @@ Undo puts it back while the race runs.`,
   live.trackcall = trackcall;
   if (eng.cfg.pitControl && typeof PitSensors !== 'undefined') {
     const link =
-      hwUse === 'plugin' && typeof pt !== 'undefined'
-        ? pt.link
-        : hwUse === 'trackmate'
-          ? Trackmate.link
-          : hwUse === 'parallel' && typeof ParallelPort !== 'undefined'
-            ? ParallelPort.link
-            : hwUse === 'mega' && typeof SlotMega !== 'undefined'
-              ? SlotMega.link // (2.10.3: a car standing on the finish-line beam, with sketch 1.2.0)
-              : null;
+      hwUse === 'trackmate'
+        ? Trackmate.link
+        : hwUse === 'mega' && typeof SlotMega !== 'undefined'
+          ? SlotMega.link // (2.10.3: a car standing on the finish-line beam, with sketch 1.2.0)
+          : null;
     if (link)
       live.pitSensors = PitSensors.bind({
         eng: () => eng,
@@ -5260,15 +5137,6 @@ Undo puts it back while the race runs.`,
             if (Number.isInteger(e.lane)) actions.call(e.lane);
             else trackcall();
           } // a call button of one lane, or the one Trackcall button
-        });
-  // ---- (2026-12) Serial Port Sensors: a counted pin change is a crossing of its lane (serlines.ts); no pits, no power, no lights ----
-  live.offSl =
-    hwUse !== 'serlines' || typeof SerialLines === 'undefined'
-      ? null
-      : SerialLines.link.on((e: SF.SerialLinesEvent) => {
-          if (e.type !== 'hit') return;
-          const i = eng.cars.findIndex((c: SF.Car) => c.lane === e.lane && !c.virtualRival);
-          if (i >= 0) crossCar(i, e.at);
         });
   // ---- the SlotForge box (Arduino): laps, pit sensors, buttons and the speed trap come in; the start lights, the power and the buzzer follow the race ----
   if (hwUse === 'ds')
@@ -5353,80 +5221,6 @@ Undo puts it back while the race runs.`,
         bindMega();
       });
     }
-  }
-  if (hwUse === 'parallel' && typeof ParallelRace !== 'undefined' && api.parallelRace) {
-    live.hardwareRecoverPower = !!r.resume || !!(tokens && state.settings.tokenSessions?.[setup.id]?.data);
-    live.parallel = ParallelRace.bind({
-      link: ParallelPort.link,
-      setup,
-      lanes,
-      pitMs,
-      tokens: !!tokens,
-      cars: () => eng.cars,
-      crossCar,
-      holdCar,
-      unblockCar,
-      trackcall,
-      blockCar: (i: number, at: number) => {
-        if (live.phase === 'running') {
-          eng.block(i, Math.min(at, now()), true);
-          if (eng.status === 'finished') engineFinished();
-          else update();
-        }
-      },
-      phase: () => live.phase,
-      lights: () => live.lights,
-      flag: () => eng.flag,
-      enabled: () => Hardware.timingChosen(state.settings) === 'parallel',
-      laneAllowed: (lane: number) => !tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT())),
-      powerAllowed: () => !live.hardwareRecoverPower,
-      resetInputsOnRun: true,
-      acquire: (previousLease: unknown) => api.parallelRace(true, lanes, previousLease),
-      release: (lease: unknown) => api.parallelRace(false, lanes, lease),
-      outputs: (value: unknown, lease: unknown) => api.parallelOutputs(value, lease),
-      onDisconnected: () => timingFault('Parallel Port', 'Disconnected. Reconnect, then restart manually.'),
-      onError: (x: Error) => timingFault('Parallel Port', x.message)
-    });
-  }
-  if (hwUse === 'plugin' && typeof pt !== 'undefined' && api.pluginTimingRace) {
-    live.hardwareRecoverPower = !!r.resume || !!(tokens && state.settings.tokenSessions?.[setup.id]?.data);
-    live.plugin = ParallelRace.bind({
-      link: pt.link,
-      setup,
-      lanes,
-      pitMs,
-      tokens: !!tokens,
-      cars: () => eng.cars,
-      crossCar,
-      holdCar,
-      unblockCar,
-      trackcall,
-      blockCar: (i: number, at: number) => {
-        if (live.phase === 'running') {
-          eng.block(i, Math.min(at, now()), true);
-          if (eng.status === 'finished') engineFinished();
-          else update();
-        }
-      },
-      phase: () => live.phase,
-      lights: () => live.lights,
-      flag: () => eng.flag,
-      enabled: () => Hardware.timingChosen(state.settings) === 'plugin',
-      laneAllowed: (lane: number) =>
-        !eng.cars.find((c: SF.Car) => c.lane === lane)?.virtualRival &&
-        (!tokens || !['idle', 'out'].includes(tokens.stateOf(lane, raceT()))),
-      powerAllowed: () => !live.hardwareRecoverPower,
-      resetInputsOnRun: true,
-      acquire: (previousLease: unknown) => {
-        if (timingPlugin && JSON.stringify(timingPlugin) !== JSON.stringify(TimingPlugin.provenance(pt.identity)))
-          return Promise.reject(Error('Reconnect the timing plugin version and settings saved with this race.'));
-        return api.pluginTimingRace(true, lanes, previousLease);
-      },
-      release: (lease: unknown) => api.pluginTimingRace(false, lanes, lease),
-      outputs: (value: unknown, lease: unknown) => api.pluginTimingOutputs(value, lease),
-      onDisconnected: () => timingFault('Plugin interface', 'Disconnected. Reconnect, then restart manually.'),
-      onError: (x: Error) => timingFault('Plugin interface', x.message)
-    });
   }
   Review.bind(ui('review'), reviewCommand, () => update());
   Review.bind(ui('lapreview'), reviewCommand, () => update());
@@ -5596,7 +5390,6 @@ Undo puts it back while the race runs.`,
           trackName: where.name,
           date,
           endedBy: (STINT_END as Record<string, string>)[st.closedBy] || '',
-          ...(timingPlugin ? { timingPlugin } : {}),
           rulesSnapshot: eng.rulesSnapshot(),
           token: { stint: st.id, lane: st.lane + 1, bought: st.bought, carried: st.carried, left: st.left },
           standings: [
@@ -5655,7 +5448,6 @@ Undo puts it back while the race runs.`,
         setupId: setup.id,
         trackId: r.track.id,
         savedAt: new Date().toISOString(),
-        ...(timingPlugin ? { timingPlugin } : {}),
         data: tokens.serialise(T),
         review: live.phase === 'review'
       }; // (review: the session had ended and its stints waited for the review)
@@ -6167,7 +5959,6 @@ Undo puts it back while the race runs.`,
           race: {
             storageRunId,
             ...(rulePlan ? { rulePlugin: rulePlan } : {}),
-            ...(timingPlugin ? { timingPlugin } : {}),
             resources: resourceState,
             multiclass: mc,
             virtualRivals: rivalEntries,

@@ -65,19 +65,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
  c.WidgetPreview.state=()=>({preview:false,phase:'paused'});callbacks!.paint();assert(button.disabled,'Race lock still applies after a tool finishes');
 });
 
-test('missing timing sequence faults the connection while retaining race ownership',async()=>{
- const {TimingHost}=require('../plugintiming'),C=require('../renderer/timingplugin'),pack=P.validate(require('../tools/fixtures/timing-plugin.cjs').make()),descriptor=pack.manifest.timing;
- const events: { type: string }[]=[],calls: string[]=[],config=C.config({id:pack.manifest.id});let now=10000;
- const runtime={store:{state:{plugins:[{current:{manifest:pack.manifest,digest:'abc',settings:{}}}]}},state:()=>({state:'running'}),hardware:async(_id: string,op: string)=>{calls.push(op);return op==='clock'?{now}:['arm','connect'].includes(op)?{at:now,inputs:C.channels(descriptor).map((x: Record<string, unknown>)=>({...x,on:false}))}:{ack:true};}};
- const host=new TimingHost(runtime,{clock:()=>now,selected:()=>true,emit:(e: { type: string })=>events.push(e)});
- try{await host.connect(config);const {lease}=await host.race(true,2);now++;
-  host.receive(pack.manifest.id,{type:'timing-input',connection:host.connection,generation:host.generation,sequence:2,kind:'lap',channel:0,on:true,at:now});
-  assert.equal(host.connected,false);assert.match(host.error,/sequence/i);assert.equal(host.reservation.lease,lease);assert(!events.some(e=>e.type==='sample'));await host.tail;assert(calls.includes('disconnect'));
-  const hardware=runtime.hardware;runtime.hardware=async(id,op)=>{
-   if(op==='connect')for(const sequence of [1,2])host.receive(id,{type:'timing-input',connection:host.connection,generation:host.generation,sequence,kind:'lap',channel:0,on:sequence===1,at:now});
-   return hardware(id,op);
-  };
-  await host.connect(config);assert(host.connected);assert.equal(host.sequence,2,'Snapshot covers buffered input messages');now++;
-  host.receive(pack.manifest.id,{type:'timing-input',connection:host.connection,generation:host.generation,sequence:3,kind:'lap',channel:0,on:true,at:now});assert.equal(events.at(-1)!.type,'sample');
- }finally{await host.shutdown();}
+test('a timing plugin is refused with a clear message: Rally times with its own interfaces only',()=>{
+ const pack=require('../tools/fixtures/display-plugin.cjs').make();pack.manifest.timing={api:1,label:'Sensors',channels:2,inputs:['lap'],outputs:[],simulation:true};
+ assert.throws(()=>P.validate(pack),/does not support timing plugins/);
 });

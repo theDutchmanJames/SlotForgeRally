@@ -117,7 +117,7 @@ const eng = () => run<SF.Race>('live.engine()');
   say('...and when the board goes away the status line says so, in red', String(E('tmstatus').textContent).includes('SlotForge Nano not connected') && marks[marks.length - 1] === 'hwwarn:true', String(E('tmstatus').textContent) + ' ' + marks.join());
   run('live.leave && live.leave()'); await wait(20);
 
-  // ---- 2.2.5: losing the timing hardware mid-race is a timing fault, as it is for DS, Parallel Port and plugins ----
+  // ---- 2.2.5: losing the timing hardware mid-race is a timing fault, as it is for DS ----
   E('tmstatus').classList = { add() {}, remove() {}, toggle() {} };
   run('SlotMega.link.setConnected(true)');
   await openRace(setup, store.tracks[0], rows(1, 2)); sentNow();

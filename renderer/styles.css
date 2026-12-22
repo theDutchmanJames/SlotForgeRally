@@ -4868,27 +4868,11 @@ html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype])>.ss-t{fle
 html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype])>.ss-ctl{flex:none;margin:0}
 @media (max-width:1100px){html .ss-sheet:has(input[name=dstype]){grid-template-columns:repeat(3,minmax(0,1fr))}html .ss-sheet:has(input[name=dstype])>.ss-row:has(input[name=dstype]):nth-child(3n+2){border-left:0}}
 /* the Parallel Port page in the Double Rail: its sections are in the side list, so its own list and its title card step aside */
-html .sr-canvas .parallel-setup .pp-rail,html .sr-canvas .parallel-setup .pp-header{display:none}
-html .sr-canvas .parallel-setup .pp-body{display:block}
-html .sr-canvas .parallel-setup .pp-frame{border:0;background:none;box-shadow:none;padding:0}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section{border:0;border-radius:0;background:none;overflow:visible}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section>summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 0 18px;border:0!important;background:none}
-html #settingsbox .sr-canvas .parallel-setup details.pp-section>summary>:is(svg,i,.pp-chevron){display:none}
-html #settingsbox .sr-canvas .parallel-setup .pp-summary-title{font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}
-html #settingsbox .sr-canvas .parallel-setup .pp-summary-note{margin:0;font-size:13px;color:var(--muted)}
-html #settingsbox .sr-canvas .parallel-setup .pp-main{padding:0}
-html #settingsbox .sr-canvas .parallel-setup .pp-content{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-html .parallel-setup .pp-seg{display:inline-flex;gap:2px;padding:3px;border:0;border-radius:9px;background:rgba(0,0,0,.25)}
-html .parallel-setup .pp-seg>button{min-height:30px;padding:0 13px;border:0!important;border-radius:7px;background:transparent;box-shadow:none!important;color:var(--muted);font-weight:600}
-html .parallel-setup .pp-seg>button:hover{color:var(--ink)}
-html .parallel-setup .pp-seg>button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink)}
-html .parallel-setup .pp-seg>button{background:transparent!important;color:var(--muted)!important}
-html .parallel-setup .pp-seg>button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 13%,var(--panel))!important;color:var(--ink)!important}
 html dialog.appdlg.st-dialog{width:min(760px,94vw)}
 /* 2.4.0 light themes (Light, Ocean, a light Custom theme): the dark tracks behind groups and switches, and the unlit lights, follow the page */
 :root{--sf-track:rgba(0,0,0,.22);--sf-lightoff:#1b1f25;--sf-lightoff-ring:color-mix(in srgb,var(--panel) 70%,#000);--sf-lightoff-in:inset 0 2px 4px rgba(0,0,0,.6)}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]){--sf-track:color-mix(in srgb,var(--ink) 7%,transparent);--sf-lightoff:#d5d9df;--sf-lightoff-ring:color-mix(in srgb,var(--ink) 8%,var(--panel));--sf-lightoff-in:inset 0 2px 4px rgba(0,0,0,.18)}
-html body.app-shell>header>#tabs .mb-grp,html body.app-shell>header>#tabs .mb-lights,html .parallel-setup .pp-seg,.lv-airphase,.mb-strip .mb-sphase{background:var(--sf-track)}
+html body.app-shell>header>#tabs .mb-grp,html body.app-shell>header>#tabs .mb-lights,.lv-airphase,.mb-strip .mb-sphase{background:var(--sf-track)}
 html #view .wz-step>i{background:var(--sf-lightoff);box-shadow:var(--sf-lightoff-in),0 0 0 3px var(--sf-lightoff-ring)}
 html #view .wz-steps::before{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .st-light{background:var(--sf-lightoff);box-shadow:var(--sf-lightoff-in),0 0 0 4px var(--sf-lightoff-ring)}
@@ -6848,9 +6832,9 @@ html .sr-sectab{height:32px;padding:0 14px;border:0;border-radius:8px;background
 html .sr-sectab.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
 html .sr-sectab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 html .sr-tabgap{width:1px;margin:6px 4px;background:var(--line)}
-html .gs-dual #hwbox .tm-header,html .gs-dual #hwbox .pp-header,html .gs-dual #hwbox .tm-rail,html .gs-dual #hwbox .pp-rail{display:none}
-html .gs-dual #hwbox .tm-body,html .gs-dual #hwbox .pp-body{display:block}
-html .gs-dual #hwbox .tm-frame,html .gs-dual #hwbox .pp-frame{border:0;background:transparent;padding:0}
+html .gs-dual #hwbox .tm-header,html .gs-dual #hwbox .tm-rail{display:none}
+html .gs-dual #hwbox .tm-body{display:block}
+html .gs-dual #hwbox .tm-frame{border:0;background:transparent;padding:0}
 html .hd-fold{display:flex;align-items:center;gap:10px;margin:16px 0 0;padding:12px 16px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:12px;color:var(--muted);font-size:13px;cursor:pointer}
 html .hd-fold b{color:var(--ink)}html .hd-fold input{margin-left:auto}
 html .hd-forgot{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}

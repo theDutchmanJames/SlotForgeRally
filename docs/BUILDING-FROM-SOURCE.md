@@ -234,7 +234,6 @@ Additional focused checks are listed in `package.json`. Electron checks use isol
 | Folder | Contents |
 | --- | --- |
 | `renderer/` | App screens, race systems, widgets and display code. |
-| `native/` | Windows interface helpers and their source. |
 | `firmware/` | SlotForge Arduino firmware. |
 | `tests/` | Automated model and integration tests. |
 | `tools/` | Build helpers and Electron verification scripts. |

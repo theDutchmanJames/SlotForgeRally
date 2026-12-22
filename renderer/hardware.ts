@@ -235,10 +235,7 @@ const HardwareLib = (function (root: any) {
     ['none', 'None (keys or simulated cars)'],
     ['trackmate', 'Trackmate Interface'],
     ['mega', 'SlotForge Mega, Nano or Uno'],
-    ['parallel', 'Parallel Port'],
-    ['ds', 'DS Electronics (DS-030 to DS-300 RC)'],
-    ['serlines', 'Serial Port Sensors (Scalextric RMS style)'],
-    ['plugin', 'Plugin interface']
+    ['ds', 'DS Electronics (DS-030 to DS-300 RC)']
   ];
   // (1.1.0) SlotForge Mega, Nano and Uno: the guide's boards, one interface (timingHw 'mega', the SlotForge sketch), three names. mgBoard says which board it is.
   const megaBoard = (s: SF.Settings | null | undefined): 'mega' | 'nano' | 'uno' =>
@@ -247,7 +244,7 @@ const HardwareLib = (function (root: any) {
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
-    if (s.timingHw === 'phidget' || s.timingHw === 'arduino') return 'none'; // (the old SlotForge Nano / Uno sketch is retired: SlotForge Nano / Uno now run the guide's sketch)
+    if (['phidget', 'arduino', 'parallel', 'serlines', 'plugin'].includes(s.timingHw as string)) return 'none'; // (the old SlotForge Nano / Uno sketch is retired: SlotForge Nano / Uno now run the guide's sketch)
     if (TIMING.some(t => t[0] === s.timingHw)) return s.timingHw as string;
     return s.mgVirtual === true || (s.mgDevice && !s.tmDevice) ? 'mega' : 'trackmate';
   };

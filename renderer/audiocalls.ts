@@ -335,7 +335,7 @@ const AudioCallsLib = (function (root: any) {
     championshippoints: ['Championship points after this round', 43],
     championshipposition: ['Position in the championship', 'first'],
     heatpoints: ['Points awarded for the finalised heat', 10],
-    interface: ['Selected timing interface', 'Parallel Port'],
+    interface: ['Selected timing interface', 'Trackmate Interface'],
     system: ['Race System changed', 'Fuel System'],
     enabled: ['Whether the system was enabled or disabled', 'off']
   };
