@@ -61,7 +61,7 @@ const StageHwView = (() => {
     inside(el, t);
   }
 
-  const nowOf = () => ({ now: performance.now(), wall: wall(), last: Devices.last, live: StageSources.provider().live, advanced: !!settings().hwAdvanced }); // prettier-ignore
+  const nowOf = () => ({ now: performance.now(), wall: wall(), last: Devices.last, live: StageSources.provider().live, advanced: !!settings().hwAdvanced, dp: Speed.timesOf(settings()).dp }); // prettier-ignore
   const offersNow = () =>
     (typeof HwDetect === 'undefined' ? [] : HwDetect.offers)
       .filter(o => o.action === 'ask' || o.action === 'failed')

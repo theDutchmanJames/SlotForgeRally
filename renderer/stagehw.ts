@@ -65,6 +65,8 @@ const StageHwLib = (function (root: any) {
     last(device: string, input: string): SF.DeviceEvent | null;
     live?(stage: number): SF.StageLive | null;
     advanced?: boolean;
+    /** the decimals of a time of day (App Settings › Display and units) */
+    dp?: number;
   };
   // the last crossing of a stage: which role, and when
   function lastOf(v: View, o: Now) {
@@ -176,7 +178,7 @@ const StageHwLib = (function (root: any) {
               : `${ic('alert', 's')}<b>A device that is not known any more</b>`
           }</button>`;
     const lastText = last
-      ? `Last ${num(clock(last.at + o.wall))} · ${esc(last.label.toLowerCase())}${live?.last ? ` · ${num(live.last)}` : ''}`
+      ? `Last ${num(clock(last.at + o.wall, o.dp))} · ${esc(last.label.toLowerCase())}${live?.last ? ` · ${num(live.last)}` : ''}`
       : live?.last
         ? num(live.last)
         : 'No crossing yet';

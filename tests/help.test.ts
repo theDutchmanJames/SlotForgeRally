@@ -906,7 +906,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     '1.72.0: ...the lane cards are the Race Director (the standard), and the Lane cards help says the folders come back: Adjust, Penalties, Damage and Car Failures',
-    f('lanecards').includes('Race Director view') &&
+    f('lanecards').includes('Rally Director, Lap race') &&
       ['Adjust', 'Penalties', 'Damage', 'Car Failures'].every(x => f('lanecards').includes(x))
   );
   say(
@@ -943,7 +943,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       'penalty points, damage points, time, laps, championship points',
       'during the race',
       'Undo',
-      'App Settings, Race Director'
+      'App Settings, Rally Director'
     ].every(t => f('director').includes(t))
   );
   say(
@@ -1085,7 +1085,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const dr = plain(folders.find((x: HelpTestFolder) => x.id === 'director').body); // 1.20.0
   say(
     'Race Director help places pad configuration in App Settings',
-    dr.includes('Values and layout: App Settings, Race Director') && !dr.includes('A race setup can have pad values of its own')
+    dr.includes('Values and layout: App Settings, Rally Director') && !dr.includes('A race setup can have pad values of its own')
   );
   say(
     'the current Race Setup has no retired Adjust Pads group',

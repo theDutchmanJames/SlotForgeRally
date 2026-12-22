@@ -10,7 +10,7 @@ const PAGES = [
   ['general', 'General'],
   ['theme', 'App Theme'],
   ['director', 'Race Director'],
-  ['calculations', 'Calculations'],
+  ['scoring', 'Scoring explained'],
   ['network', 'Connections'],
   ['hardware', 'Timing Hardware'],
   ['transfer', 'Import and Export'],

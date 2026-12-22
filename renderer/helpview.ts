@@ -83,7 +83,7 @@ const HelpViewLib = (function (root: any) {
         'settingsnavigation',
         'find',
         'copyandorder',
-        'calculations',
+        'scoring',
         'performance',
         'contentpacks',
         'transfer'
@@ -127,9 +127,9 @@ const HelpViewLib = (function (root: any) {
     ['settings/theme', 'look', 'Open App Theme'],
     ['settings/home', 'look', 'Open Home and club'],
     ['settings/hardware', 'hardware', 'Open Timing Hardware'],
-    ['settings/director', 'director', 'Open Race Director'],
-    ['settings/sharing', 'network', 'Open Share the race'],
-    ['settings/calculations', 'calculations', 'Open Calculations'],
+    ['settings/director', 'director', 'Open Rally Director'],
+    ['settings/sharing', 'network', 'Open Share the rally'],
+    ['settings/scoring', 'scoring', 'Open Scoring explained'],
     ['settings/transfer', 'transfer', 'Open Backups and storage'],
     ['settings/packs', 'contentpacks', 'Open Content Packs'],
     ['settings/plugins', 'pluginrules', 'Open Plugins'],
@@ -187,7 +187,6 @@ const HelpViewLib = (function (root: any) {
     network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
   };
   const RELATED = {
-    fuel: ['calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
     tyrewear: ['customtyres', 'tyretemperature'],
     hardware: ['arduino', 'slotforgemega'],

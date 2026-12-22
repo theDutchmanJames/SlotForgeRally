@@ -1,34 +1,6 @@
-// Types of set r8 (docs/typescript-plan.md, phase 8), written from the code that makes each value: the Calculations page (calculationsui.ts),
-// the championship screens, Tyre Wear and the weather and pace widgets, the widget timing figures, the General page, the chart widgets and the
+// Types of set r8 (docs/typescript-plan.md, phase 8), written from the code that makes each value: the championship screens, Tyre Wear and the weather and pace widgets, the widget timing figures, the General page, the chart widgets and the
 // live grids, the Performance figures, the announcer and the smaller screens beside them, and the audio studio, Layout Try
 // and the Resource Systems' screens. Each part below starts with a note naming the files it serves.
-
-// Types of set r8 (part a): App Settings > Calculations, the Engineer's Bench (calculationsui.ts). docs/typescript-plan.md, phase 8: written
-// from the code that makes each value.
-declare namespace SF {
-  /** the box Calculations is drawn in (app.ts renderCalculationSettings): it remembers whether the rules of the topic have unsaved changes */
-  interface CalcPageBox extends HTMLElement {
-    _cbDirty?: boolean;
-  }
-  /** the saved systems of Calculations' topics, by kind (calculationsui.ts render: api.list of each kind) */
-  type CalcRefs = Record<string, RecordBase[]>;
-  /** a control of the Estimate preferences form (calculationsui.ts extraControls): a number written into it is made text by the page */
-  interface CalcFormControl extends HTMLElement {
-    get value(): string;
-    set value(v: string | number);
-  }
-  /** the Estimate preferences form (calculationsui.ts extraControls, wireTools): its inputs and selects, by name */
-  interface CalcExtraForm extends HTMLFormElement {
-    readonly elements: HTMLFormControlsCollection & Record<string, CalcFormControl>;
-  }
-  /** a saved kind of record as schema.ts describes it, as Calculations reads it (state.schema[e]): its name and its fields */
-  interface CalcSchemaEntry {
-    label: string;
-    fields: DbField[];
-  }
-  /** an input or a select of a rules form, with the value it had when the form was last saved (calculationsui.ts benchWire) */
-  type CalcFieldSnap = [HTMLInputElement | HTMLSelectElement, string];
-}
 
 // Types of set r8 (part b): the championship editor and standings screen (championshipui.ts), the Tyre Wear rules (tyrewear.ts), the weather
 // widgets (weatherwidgets.ts) and the Pace meter widget (pacewidgets.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.

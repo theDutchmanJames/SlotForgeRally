@@ -1,0 +1,53 @@
+/* App Settings › Scoring explained (scoringui.ts): Try it beside the rules, then how each number is worked out */
+html .sx{display:grid;gap:16px;color:var(--ink)}
+html .sr-canvas>.sx{max-width:1240px}
+html .sx-hd{position:static;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;height:auto;margin:0;padding:0;border:0;background:none;box-shadow:none}
+html .sx-hd h2{margin:0;font:italic 700 28px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.01em}
+html .sx-hd p{margin:6px 0 0;max-width:72ch;font-size:13.5px;color:var(--muted)}
+html .sx-hd .btn{flex:none}
+html .sx-two{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+html .sx-two>.sx-try:only-child{grid-column:1/-1}
+html .sx-try,html .sx-rules,html .sx-how{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+html .sx-try{border-style:dashed;border-color:color-mix(in srgb,var(--ink) 26%,var(--line))}
+html .sx-h{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 16px;border-bottom:1px solid var(--line)}
+html .sx-h h3{margin:0;font:italic 700 19px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .sx-tag{padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--muted)}
+html .sx-h .btn{margin-left:auto}
+html .sx-from{margin-left:auto;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .sx-b{display:grid;gap:14px;padding:14px 16px 16px}
+html .sx-choices{display:flex;flex-wrap:wrap;gap:10px 18px}
+html .sx-fields{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}
+html .sx-f{display:grid;gap:5px;min-width:0;margin:0;font-size:12.5px;font-weight:400;color:var(--muted)}
+html .sx-f>span:first-child{color:var(--muted)}
+html .sx-f.pick{flex:1 1 260px}
+html .sx-f.tick{display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:9px}
+html .sx-f.tick>span:first-child{color:var(--ink)}
+html .sx-in{position:relative;display:block}
+html .sx-in i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:var(--muted);pointer-events:none}
+html .sx-f input[type=text],html .sx-f select{width:100%;min-width:0;height:34px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px}
+html .sx-f input[type=text]{padding-right:26px;font-family:'SF Roboto Mono',Consolas,monospace}
+html .sx-f input[aria-invalid=true]{border-color:var(--st-bad,#e5484d);box-shadow:0 0 0 1px var(--st-bad,#e5484d)}
+html .sx-tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .sx-tw table{width:100%;border-collapse:collapse;font-size:13px}
+html .sx-tw th{padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:none;font:600 10.5px 'Segoe UI',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-align:left;white-space:nowrap;color:var(--muted)}
+html .sx-tw td{padding:9px 12px;border:0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:none;white-space:nowrap}
+html .sx-tw tbody tr:first-child td{border-top:0}
+html .sx-tw .n{font-family:'SF Roboto Mono',Consolas,monospace}
+html .sx-tw .first td{font-weight:600;background:color-mix(in srgb,#d4a72c 9%,transparent)}
+html .sx-tw s{color:var(--muted)}
+html .sx-rules dl{margin:0;padding:4px 16px}
+html .sx-rules dl>div{display:grid;gap:2px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+html .sx-rules dl>div:first-child{border-top:0}
+html .sx-rules dt{font-size:12px;color:var(--muted)}
+html .sx-rules dd{margin:0;font-size:13.5px;overflow-wrap:anywhere}
+html .sx-rules em{display:block;margin-top:2px;font-style:normal;font-size:12px;color:color-mix(in srgb,#f2b705 62%,var(--ink))}
+html .sx-if{display:grid;gap:10px;padding:12px 16px 16px;border-top:1px dashed color-mix(in srgb,var(--ink) 26%,var(--line))}
+html .sx-if h4{margin:0;font-size:13px}
+html .sx-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:14px 16px 16px}
+html .sx-cards article{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .sx-cards h4{margin:0;font-size:14px}
+html .sx-cards code{padding:8px 10px;border-radius:7px;background:color-mix(in srgb,var(--ink) 7%,var(--bg));font:500 12px/1.5 'SF Roboto Mono',Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+html .sx-cards p{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+html .sx-cards .sx-live{margin-top:auto;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-family:'SF Roboto Mono',Consolas,monospace;font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:1250px){html .sx-two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){html .sx-fields{grid-template-columns:repeat(2,minmax(0,1fr))}html .sx-hd{flex-direction:column;align-items:flex-start}}
