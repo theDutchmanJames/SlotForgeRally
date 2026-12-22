@@ -197,7 +197,12 @@ test('how late a group is, also with an app clock that counts from 1970', () => 
   const start = W.at('19:00'),
     b = bench(),
     late = (us: number) => {
-      const hall = H.create({ event: b.hall.event(), rulebook: null, nowUs: us, wall: start });
+      const hall = H.create({
+        event: { ...b.hall.event(), state: 'running', slot: 1, startWall: start },
+        rulebook: null,
+        nowUs: us,
+        wall: start
+      });
       return hall.late(start + 40 * 60000).filter((l: Any) => l.lateMin > 0).length;
     };
   assert.ok(late(0) > 0);
