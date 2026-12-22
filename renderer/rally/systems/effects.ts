@@ -7,7 +7,9 @@
 //   damage of its notes.
 // - Heavy damage (level 3): the car does not finish the stage it happened on; with rally2 the rest of the loop is max time too. The effects of such a run
 //   stay listed but do not count.
-// - The weather a car meets is that of its group's slot; the tyres look at it whenever the weather system is not off.
+// - The weather a car meets is that of its group's slot.
+// - A system that is only shown never changes an official time, also not through another system (G1): what counts is worked out as if every Show only
+//   system were off (no weather for the tyres, no service in between …). What it would have made of an On the clock effect is listed beside it, not counted.
 // - The first set of tyres is one of the sets of the event. Without a start card it is the best compound for the first loop, dry, and the fuel is the
 //   advisor's. Without service the whole event is one loop.
 const RallyEffectsLib = (function (root: any) {
@@ -55,8 +57,8 @@ const RallyEffectsLib = (function (root: any) {
     return event.stages.map((s, i) => ({ stage: s.stage, slot: i + 1 }));
   }
 
-  // Everything the game systems do in this event. opts.draw: other random numbers (tests).
-  function compute(event: Ev, results: readonly Result[], cfg: Cfg, opts: { draw?: SF.RallyDraw } = {}): SF.RallyGameState {
+  // One walk of every car through the event, each system that is on feeding the others.
+  function walk(event: Ev, results: readonly Result[], cfg: Cfg, opts: { draw?: SF.RallyDraw }): SF.RallyGameState {
     const out: SF.RallyGameState = { runs: {}, cars: {} };
     if (!isOn(cfg)) return out;
     const g = cfg.game,
@@ -229,6 +231,52 @@ const RallyEffectsLib = (function (root: any) {
       out.cars[entry.entryId] = { loops, stops, now };
     }
     return out;
+  }
+
+  // Everything the game systems do in this event. opts.draw: other random numbers (tests). The state of the cars, the service stops and the weather are
+  // those with every system that is on; the counted effects, the counted penalties and the changed results are those of the On the clock systems alone.
+  function compute(event: Ev, results: readonly Result[], cfg: Cfg, opts: { draw?: SF.RallyDraw } = {}): SF.RallyGameState {
+    const full = walk(event, results, cfg, opts),
+      shown = SYSTEMS.filter(s => cfg.game[s].mode === 'show');
+    if (!shown.length || !SYSTEMS.some(s => cfg.game[s].mode === 'clock')) return full;
+    const game = { ...cfg.game };
+    for (const s of shown) Object.assign(game, { [s]: { ...game[s], mode: 'off' } });
+    const clock = walk(event, results, { ...cfg, game }, opts);
+    for (const id of new Set([...Object.keys(full.runs), ...Object.keys(clock.runs)])) {
+      const a = full.runs[id],
+        c = clock.runs[id];
+      if (!a || !c) continue; // (both walks list the same runs, but for the ones a car is out for)
+      full.runs[id] = merge(a, c, shown);
+    }
+    for (const id of Object.keys(clock.runs)) if (!full.runs[id]) full.runs[id] = clock.runs[id];
+    for (const id of Object.keys(full.runs)) if (!clock.runs[id]) delete full.runs[id].status;
+    return full;
+  }
+  // one run: a = with every system that is on, c = with the On the clock systems alone
+  function merge(a: SF.RallyRunEffects, c: SF.RallyRunEffects, shown: readonly System[]): SF.RallyRunEffects {
+    const effects = [...c.effects, ...a.effects.filter(e => !e.counted)];
+    // (a car that is out in one of the two has no effects to compare)
+    if (!a.status && !c.status) {
+      const key = (e: SF.RallyEffect) => e.system + '|' + e.kind,
+        counted = a.effects.filter(e => e.counted),
+        sum = (list: readonly SF.RallyEffect[], k: string) => list.filter(e => key(e) === k).reduce((n, e) => n + e.us, 0);
+      for (const k of new Set([...counted, ...c.effects].map(key))) {
+        const countedUs = sum(c.effects, k),
+          us = sum(counted, k) - countedUs;
+        if (!us) continue;
+        const e = counted.find(x => key(x) === k) || c.effects.find(x => key(x) === k)!;
+        effects.push({ ...e, us, counted: false, detail: { ...e.detail, showOnly: true, countedUs, because: [...shown] } });
+      }
+    }
+    const { status: _, ...rest } = a,
+      own = new Set(c.penalties.map(p => p.id));
+    return {
+      ...rest,
+      effects,
+      penalties: [...c.penalties, ...a.penalties.filter(p => !own.has(p.id)).map(p => ({ ...p, counted: false }))],
+      ...(c.status ? { status: c.status } : {}),
+      warnings: [...new Set([...a.warnings, ...c.warnings])]
+    };
   }
 
   // where on the stage a moment of the run was: the lap, and on a crossover the lane it was driven on

@@ -7,7 +7,7 @@ const Fuel = require('../renderer/rally/systems/fuel.js'),
   F = require('./fixtures/rally/winter-event.ts');
 
 const cfg = (fuel: Record<string, unknown> = {}, service: Record<string, unknown> = {}) =>
-  F.cfg({ game: { fuel: { mode: 'show', ...fuel }, service: { mode: 'show', ...service } } });
+  F.cfg({ game: { fuel: { mode: 'show', ...fuel }, service: { mode: 'clock', ...service } } });
 const stage = (n: number) => F.STAGES[n - 1];
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 

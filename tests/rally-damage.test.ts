@@ -86,7 +86,7 @@ test('gearbox level 2 +0.81', () => {
   // car 5 leaves the gearbox as it is at service and drives Harbour Sprint in 20.28
   const ev = hit(F.event(), 5, 'gearbox', 2, 2, F.us(27.15));
   ev.service['e5@1'] = { tyres: 'keep', fuelL: 0, repair: [] };
-  const c = cfg({}, { service: { mode: 'show' } }),
+  const c = cfg({}, { service: { mode: 'clock' } }),
     rs: Result[] = S.results(ev, F.results(), c);
   assert.equal(runOf(rs, 'e5@2').shownUs, F.us(27.15), 'it happened at the finish');
   assert.deepEqual([runOf(rs, 'e5@5').effects[0].us, runOf(rs, 'e5@5').shownUs], [811200, F.us(21.09)]);
@@ -103,7 +103,7 @@ test('heavy damage retire vs rally2', () => {
       const rs: Result[] = S.results(ev, F.results(), c);
       return F.ROTATION.B.map((s: number) => [runOf(rs, 'e8@' + s).status, runOf(rs, 'e8@' + s).reason]);
     };
-  const loops = { service: { mode: 'show' } };
+  const loops = { service: { mode: 'clock' } };
   assert.deepEqual(say(cfg({ heavy: 'rally2' }, loops)), [
     ['ok', undefined],
     ['MT', 'heavyDamage'],

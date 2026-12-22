@@ -221,6 +221,7 @@ declare namespace SF {
     label: string;
     us: number;
     counted: boolean;
+    /** the inputs. showOnly: the difference a Show only system (because) would make to a counted effect; its us can be negative */
     detail: Record<string, unknown>;
   }
   /** the official result of one run, as standings.ts reads it */

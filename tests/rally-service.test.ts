@@ -6,14 +6,14 @@ const V = require('../renderer/rally/systems/service.js'),
   S = require('../renderer/rally/standings.js'),
   F = require('./fixtures/rally/winter-event.ts');
 
-// every system on; only service on the clock. No own costs of the others, so the penalty is what is seen
+// every system on the clock (a Show only system would not feed the service), without costs of their own, so the penalty is what is seen
 const cfg = (service: Record<string, unknown> = {}, more: Record<string, unknown> = {}) =>
   F.cfg({
     game: {
       service: { mode: 'clock', ...service },
-      fuel: { mode: 'show' },
-      tyres: { mode: 'show' },
-      damage: { mode: 'show', sources: { deslot: false } },
+      fuel: { mode: 'clock', weightPctPer10L: 0 },
+      tyres: { mode: 'clock', wornPctPer10: 0, table: { gravelSoft: { gravel: 0, tarmac: 0, snow: 0, wet: 0 } } },
+      damage: { mode: 'clock', pctPerLevel: 0, sources: { deslot: false } },
       ...more
     }
   });
