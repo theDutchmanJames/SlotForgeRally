@@ -60,6 +60,13 @@ declare namespace SF {
     padSeconds?: number[];
     // the timing hardware
     timingHw?: string;
+    // (devices, stageSources: typed with the renderer, types/renderer/state.d.ts)
+    /** when the backup key of a stage counts: only while its source does not answer (the usual choice), always, or never */
+    backupKeys?: 'fails' | 'always' | 'never';
+    /** the F keys time also while a text field has the focus (not set: they do) */
+    keysInFields?: boolean;
+    /** the Timing Desk shows the timing details of every sensor */
+    hwAdvanced?: boolean;
     tmAuto?: boolean;
     tmDeb?: number;
     tmLanes?: number;

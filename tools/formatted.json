@@ -316,6 +316,16 @@
     "renderer/rally/sim.ts",
     "renderer/rally/simboard.ts",
     "renderer/rally/stage.ts",
-    "renderer/rally/units.ts"
+    "renderer/rally/units.ts",
+    "renderer/devices.ts",
+    "renderer/devicefacts.ts",
+    "renderer/keyboarddevice.ts",
+    "renderer/virtualhall.ts",
+    "renderer/lapboxes.ts",
+    "renderer/stagesources.ts",
+    "tests/devices.test.ts",
+    "tests/keyboarddevice.test.ts",
+    "tests/stagesources.test.ts",
+    "types/renderer/devices.d.ts"
   ]
 }

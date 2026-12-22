@@ -186,8 +186,19 @@ test('a plugged-in USB device: the remembered one connects, another remembered o
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', open: false }), { action: 'connect', hw: 'trackmate' });
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', open: true }), { action: 'none' }, 'already connected');
   assert.deepEqual(HD.decide(S, ftdi, { chosen: 'trackmate', racing: true }), { action: 'none' }, 'never in the middle of a race');
-  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', open: false }), { action: 'switch', hw: 'trackmate' });
-  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', open: true }), { action: 'none' }, 'the hardware in use works: no question');
+  // (SlotForge Rally: several devices at the same time, so a known one connects beside the others)
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', open: false }), { action: 'connect', hw: 'trackmate' });
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', open: true }), { action: 'connect', hw: 'trackmate' }, 'also while the DS is connected');
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', connected: { trackmate: true } }), { action: 'none' }, 'it is connected itself');
+  assert.deepEqual(HD.decide(S, ftdi, { chosen: 'ds', racing: true }), { action: 'none' }, 'nothing new in the middle of a race');
+  assert.deepEqual(HD.decide(S, ftdi, { inUse: true }), { action: 'none' }, 'nor a port that is in use');
+  const twins = { ...S, dsDevice: S.tmDevice };
+  assert.deepEqual(HD.decide(twins, ftdi, {}), { action: 'ask', hw: null }, 'a DS and a Trackmate on the same USB chip: a person says which');
+  assert.deepEqual(HD.decide(twins, ftdi, { connected: { ds: true } }), { action: 'connect', hw: 'trackmate' }, '...until one of them is there');
+  // a board with the sketch of the lap race is still the one in use, or it is offered
+  const M = { mgDevice: S.tmDevice };
+  assert.deepEqual(HD.decide(M, ftdi, { chosen: 'ds', open: false }), { action: 'switch', hw: 'mega' });
+  assert.deepEqual(HD.decide(M, ftdi, { chosen: 'ds', open: true }), { action: 'none' }, 'the hardware in use works: no question');
   assert.deepEqual(HD.decide(S, ch340, { chosen: 'ds' }), { action: 'ask', hw: null });
   assert.deepEqual(
     HD.decide(S, { usbVendorId: 0x2341, usbProductId: 0x43 }, { chosen: 'ds' }),
