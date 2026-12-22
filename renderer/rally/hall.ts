@@ -475,6 +475,32 @@ const RallyHallLib = (function (root: any) {
       }
       return settle({ ...empty(), changed: { stages: [...new Set(list.map(x => x.stage))], runs: done.map(x => x.r.runId) } });
     }
+    // A penalty that waits for a next run when there is none: the Director drops it, or it goes to a run the car has (`stage`, or else its last one)
+    function settlePending(entryId: string, id: string, how: { apply: boolean; stage?: number; reason: string }, ctx: Ctx): Output {
+      const d = Ev.dropPending(event, entryId, id, ctx, how.reason);
+      if ('error' in d) return empty(d.error);
+      see(ctx.nowUs, ctx.wall);
+      if (!how.apply) {
+        setEvent(d.event);
+        log(d.audit);
+        return settle({ ...empty(), changed: { stages: [], runs: [] } });
+      }
+      // (a penalty is seconds on a time: a run without one cannot take it)
+      const timed = results().filter(
+          r => r.entryId === entryId && ['ok', 'MT'].includes(r.status!) && (!how.stage || r.stage === how.stage)
+        ),
+        last = timed.reduce<SF.RallyResult | null>((a, r) => (!a || (r.wall ?? 0) >= (a.wall ?? 0) ? r : a), null);
+      if (!last) return empty(`${carName(entry(entryId)!)} has no run with a time to put it on.`);
+      const run = host.run(entryId, last.stage),
+        p = d.penalty,
+        value = { sec: p.sec, label: p.label, source: p.source },
+        r = K.apply(run, { kind: 'penalty', value, reason: how.reason, wholeRun: true }, ctx, env(last.stage));
+      if ('error' in r) return empty(r.error);
+      setEvent(d.event);
+      put(r.run);
+      log(r.audit);
+      return changedRun(last.runId, last.stage);
+    }
     // a car that never starts this stage
     const markDns = (entryId: string, stage: number, ctx: Ctx, reason = 'Did not start') =>
       correct(K.runIdOf(entryId, stage), { kind: 'setStatus', value: 'DNS', reason, accepts: true }, ctx);
@@ -699,6 +725,7 @@ const RallyHallLib = (function (root: any) {
       undo,
       undoLast,
       typeTimes,
+      settlePending,
       markDns,
       tick,
       nextDue,
