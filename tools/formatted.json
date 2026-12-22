@@ -154,7 +154,7 @@
     "tests/widgetworkshop.test.ts",
     "tests/widgetthemes.test.ts",
     "renderer/scoring.ts",
-    "tests/scoring.test.ts",
+    "tests/scoringexplained.test.ts",
     "renderer/profiles.ts",
     "tests/profiles.test.ts",
     "renderer/report.ts",

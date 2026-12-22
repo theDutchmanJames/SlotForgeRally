@@ -114,7 +114,7 @@ const hidden = (pg: AdjTestPage) => pg.pads.map(p => p.hidden).join();
     say('a race setup without lists of its own: the app-wide values of the settings', has('points', 5) && !has('points', 7) && has('laps', 1));
     const before = h(); pnl.update();
     say('nothing is drawn again while the values stay the same', h() === before);
-    say('the line under the pads says the values are set in App Settings and per race setup', h().includes('set in App Settings, Race Director, and per race setup'));
+    say('the line under the pads says the values are set in App Settings and per race setup', h().includes('set in App Settings, Rally Director, and per race setup'));
   }
 
   console.log(fails ? fails + ' ADJUST PANEL TESTS FAILED' : 'ALL ADJUST PANEL TESTS PASSED'); process.exit(fails ? 1 : 0);

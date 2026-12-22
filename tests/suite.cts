@@ -255,7 +255,7 @@ module.exports = [
   ['hwdesk.test.js', 'node-test'],
   ['audiobooth.test.js', 'node-test'],
   ['widgetworkshop.test.js', 'node-test'],
-  ['scoring.test.js', 'node-test'],
+  ['scoringexplained.test.js', 'node-test'],
   ['lanecheck.test.js', 'node-test'],
   ['setupguide.test.js', 'node-test'],
   ['pluggedin.test.js', 'node-test'],
