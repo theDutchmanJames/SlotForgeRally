@@ -687,6 +687,16 @@ test('the laps of rallies and practice count on the car: its counters, its milea
   assert.deepEqual(counters(), [0, 0]);
 });
 
+test('the scope of a layout (the whole hall, or one stage) stays with it: saved, exported and imported', async (t: Ctx) => {
+  const a = await open(t),
+    b = await open(t),
+    id = a.store.command({ id: 'l', type: 'addRecord', entity: 'layouts', item: { name: 'Hall', scope: 'hall', widgets: [] } }).recordId;
+  assert.equal(a.store.get('layouts', id).value.scope, 'hall');
+  b.store.command({ id: 'i', type: 'importItems', bundle: JSON.parse(JSON.stringify(Bulk.collect(a.store, { layouts: [id] }, false))) });
+  const there = b.store.statement("SELECT id FROM records WHERE entity='layouts'").all();
+  assert.deepEqual(there.map((r: Any) => b.store.get('layouts', r.id).value).filter((l: Any) => l.name === 'Hall').map((l: Any) => l.scope), ['hall']); // prettier-ignore
+});
+
 test('service stops are kept with the event (WP8)', async (t: Ctx) => {
   const b = await open(t),
     stop = { entryId: 'e7', loop: 1, card: { tyres: 'soft', fuelL: 20, repair: ['body'] }, minutes: 9, lateMin: 0, penaltySec: 0 };

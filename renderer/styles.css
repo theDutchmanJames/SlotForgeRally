@@ -7791,7 +7791,7 @@ html .gx-body>h3 .cm-badge{height:.95em}
 .rf-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rf-row input,.rf-row select,.rf-table input,.rf-table select{width:auto}
 .rf-table :is(th,td){padding:6px}
-.rf .rf-table.fields td select{width:8.2em;min-width:0;max-width:none}
+.rf .rf-table.fields td select{width:8.4em;min-width:0;max-width:none;padding:0 4px 0 6px}
 .rf .rf-table.fields td input[type=number]{width:4.2em;min-width:0}
 .rf .rf-table.fields td select[data-rv$=".groupId"]{width:4em}
 .rf input[type=number]{width:7em}
