@@ -1,0 +1,198 @@
+== the glitch filter: 299 us is a spike, 300 us a pass, with the time of its edge
+<...
+use p2p
++1ms
+pin B2 0
++299us
+pin B2 1
++5ms
+pin B2 0
++300us
+< X 1 1 split1 6299
+pin B2 1
++30ms
+# a beam that comes back for a moment while the car is still there is one pass
+pin B2 0
++400us
+< X 2 1 split1 36599
+pin B2 1
++100us
+pin B2 0
++100ms
+pin B2 1
++1ms
+
+== glitch 0: at once
+<...
+use p2p
+> O glitch 0
+< O glitch 0
++1ms
+pin B1 0
+< X 1 1 start 1000
+pin B1 1
++1ms
+
+== blackout: the first double pulse is told, the next ones are not; a pass counts again after it
+<...
+use p2p
++1ms
+pin B1 0
++2ms
+< X 1 1 start 1000
+pin B1 1
++12ms
+pin B1 0
++1ms
+< XB 2 1 start 15000
+pin B1 1
++1ms
+pin B1 0
++1ms
+pin B1 1
++2999us
+# 20 ms after the pass, less 1 us
+pin B1 0
++1ms
+pin B1 1
++29001us
+pin B1 0
++1ms
+< X 3 1 start 51000
+pin B1 1
++19ms
+pin B1 0
++1ms
+< X 4 1 start 71000
+pin B1 1
++1ms
+
+== a beam that counts on release
+<...
+use p2p
+> IN 1 finish $B3 0 20 c
+< IN 1 finish $B3 0 20 c
++1ms
+pin B3 0
++5ms
+pin B3 1
++1ms
+< X 1 1 finish 6000
+
+== an active HIGH beam
+<...
+> IN 1 start $B1 1
+< IN 1 start $B1 1 20 b
+# (the test board holds every pin HIGH: blocked until it goes LOW)
+pin B1 0
++30ms
+pin B1 1
++1ms
+< X 1 1 start 30000
+
+== a car standing on a beam
+<...
+use p2p
++1ms
+pin B1 0
++249ms
+< X 1 1 start 1000
++999us
++1us
+< H 2 1 start 1 1000
++2s
+pin B1 1
++1ms
+< H 3 1 start 0 2251000
+> ?
+<...
+pin B1 0
++10ms
+< X 4 1 start 2252000
+> ?
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< CAPS * * * * * *
+< CAPS *
+< Q 1 0 0 i -
+< H 0 1 start 1 2262000
+< I config empty
+< I ready
++1s
+pin B1 1
++1ms
+< H 5 1 start 0 3262000
+
+== the marshal button is debounced; rep only reports
+<...
+use p2p
+> SO 1 mb rep
+< SO 1 mb rep
+> P 1 1
+< Q 1 1 0 i -
++1ms
+pin M1 0
++5ms
+pin M1 1
++5ms
+pin M1 0
++20ms
+< M 1 1 1 11000
+pin M1 1
++20ms
+< M 2 1 0 31000
+out P 1
+
+== mb cut: power off, reds on, latched until P 1
+<...
+use p2p
+use twin
+> P 1 1
+< Q 1 1 0 i -
+> P 2 1
+< Q 2 1 0 i -
++1ms
+pin M1 0
++20ms
+< M 1 1 1 1000
+< Q 1 0 S i m
+out P 0
+out R5 1
+out P2 1
+> ARM 1
+< E refused: marshal stop
+> TEST 1 power 100
+< E refused: marshal stop
+pin M1 1
++20ms
+< M 2 1 0 21000
+> P 1 1
+< Q 1 1 0 i -
+out P 1
+out R5 0
+
+== a button or a beam that is held at the start is a state, not a press
+<...
+use p2p
+> SAVE
+< I saved
+pin M1 0
++20ms
+< M 1 1 1 0
+< Q 1 0 S i m
+pin B1 0
++1ms
+< X 2 1 start 20000
+reboot
+<...
++10ms
+> ?
+< HELLO SFRALLY 1.0.0 1 $BRD id=- uid=-
+< CAPS * * * * * *
+< CAPS *
+< Q 1 0 0 i -
+< H 0 1 start 1 10000
+< M 0 1 1 10000
+< I ready
+pin B1 1
++1ms
+< H 1 1 start 0 10000

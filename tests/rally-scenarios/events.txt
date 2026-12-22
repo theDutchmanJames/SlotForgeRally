@@ -1,0 +1,116 @@
+:: pulse
+pin B1 0
++10ms
+<...
+pin B1 1
++40ms
+
+:: pulses
+use pulse
+use pulse
+use pulse
+use pulse
+use pulse
+
+== RE sends events again, with their own numbers and times
+<...
+use p2p
+> RE 1
+< I re 0
+use pulse
+use pulse
+use pulse
+> RE 2
+< X 2 1 start 50000
+< X 3 1 start 100000
+< I re 3
+> RE 4
+< I re 3
+> RE 0
+< E bad value: 0
+> !
+< K 3
+
+== RE of every kind of event
+<...
+use p2p
+>> ARM 1 go=1 max=500 cut=1 fin=f
+>> START 1 N 200 500 pw=n
++500ms
+<...
+pin B1 0
++300ms
+<...
+pin M1 0
++100ms
+<...
+pin B1 1
++100ms
+<...
+> RE 1
+< CD 1 1 0 500000
+< GO 2 1 500000~
+< X 3 1 start 500000~
+< RB 4 1 500000~
+< H 5 1 start 1 500000~
+< M 6 1 1 800000~
+< H 7 1 start 0 900000~
+< MT 8 1 1000000~
+< I re 8
+
+== events that left the ring of an Uno are gone | uno
+<...
+use p2p
+use pulses
+use pulses
+use pulses
+use pulses
+use pulses
+use pulses
+> RE 6
+< E gone 6
+< X 7 1 start 300000
+<...
+> RE 7
+< X 7 1 start 300000
+< X 8 1 start 350000
+<...
+> !
+< K 30
+
+== past the 71.6 minutes of an AVR's micros(): the times go on, old events keep theirs
+<...
+use p2p
+> O safe 0
+< O safe 0
+use pulse
+> ARM 1 go=1
+< Q 1 0 0 a -
+> START 1 N 200 1000 j=-
+< CD 2 1 50000 1050000
+< Q 1 0 0 c -
++2s
+< GO 3 1 1050000~
+< Q 1 1 0 r -
+> STOP 1
+< Q 1 1 0 f -
++4292917200us
+pin B1 0
++200us
++200us
+< X 4 1 start 4294967200~
+pin B1 1
++40ms
+> RE 1
+< X 1 1 start 0
+< CD 2 1 50000 1050000
+< GO 3 1 1050000~
+< X 4 1 start 4294967200~
+< I re 4
+> ARM 1 go=1 max=1000 cut=1
+< Q 1 1 0 a -
+> START 1 N 200 0
+< CD 5 1 * *
+<...
+> !
+< K 6
