@@ -22,12 +22,14 @@ const RallyRunLib = (function (root: any) {
       ...(ends.length ? { endUs: Math.min(...ends) } : {})
     };
   };
-  const walk = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfg), beginOf(a));
+  const readRaw = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg) => C.walk(a.raw, S.runCfg(cfg), beginOf(a));
 
   function derive(a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyTiming {
     const rc = S.runCfg(cfg),
-      w = walk(a, cfg),
-      startUs = w.startUs,
+      w = readRaw(a, cfg),
+      go = rc.startType === 'standing' ? a.greenUs : rc.startType === 'power' ? a.powerUs : undefined,
+      // (timed from the departure, but stopped before the car was ever seen: from the green)
+      startUs = w.startUs ?? (a.stopUs !== undefined ? (go ?? null) : null),
       flags = [...w.flags, ...(a.flags || [])];
     let finishUs = w.finishUs,
       manual = w.manual;
@@ -83,7 +85,7 @@ const RallyRunLib = (function (root: any) {
     const measuredUs = end === 'finished' ? finishUs! - startUs! : end === 'maxTime' ? rc.maxUs : null;
     return {
       startUs,
-      startBy: w.startBy,
+      startBy: w.startBy ?? (startUs === null ? null : 'green'),
       ...(w.departureUs !== null ? { departureUs: w.departureUs } : {}),
       ...(w.departureUs !== null && a.greenUs !== undefined ? { reactionUs: w.departureUs - a.greenUs } : {}),
       laps,
@@ -102,7 +104,7 @@ const RallyRunLib = (function (root: any) {
   }
   // the raw crossings with what became of each (for the run detail and the stage test)
   const verdicts = (a: SF.RallyAttempt, cfg: SF.RallyStageCfg): SF.RallyCrossing[] => {
-    const w = walk(a, cfg);
+    const w = readRaw(a, cfg);
     return a.raw.map((c, i) => ({ ...c, verdict: w.verdicts[i] }));
   };
 
@@ -169,7 +171,7 @@ const RallyRunLib = (function (root: any) {
     return d.length ? leaderStageUs + d[d.length - 1].deltaUs : null;
   }
 
-  const api = { derive, verdicts, practice, points, deltas, projected, walk };
+  const api = { derive, verdicts, practice, points, deltas, projected };
   root.RallyRun = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

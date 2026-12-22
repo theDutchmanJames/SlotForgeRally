@@ -479,8 +479,9 @@ declare namespace SF {
     raw: RallyCrossing[];
     end: RallyAttemptEnd;
     notes: RallyNote[];
-    /** when it began (epoch ms) */
+    /** when it began, and when it ended (epoch ms) */
     wall: number;
+    endWall?: number;
     armUs?: number;
     /** the start of the countdown */
     countdownUs?: number;
@@ -488,6 +489,8 @@ declare namespace SF {
     greenUs?: number;
     powerUs?: number;
     manualUs?: number;
+    /** the board said the power came on */
+    powerSeen?: boolean;
     /** stopped by hand */
     stopUs?: number;
     /** ended without a finish: max time, a breakdown, the marshal, the Director */
@@ -512,5 +515,291 @@ declare namespace SF {
     reason?: string;
     /** taken away by the Director: still shown, not counted */
     removed?: boolean;
+  }
+
+  /** one car on one stage: every attempt, what was corrected, and which attempt counts */
+  interface RallyRunRecord {
+    /** `${entryId}@${stage}` */
+    runId: string;
+    entryId: string;
+    stage: number;
+    attempts: RallyAttempt[];
+    /** the number of the attempt that counts */
+    counting: number | null;
+    corrections: RallyCorrection[];
+    accepted: boolean;
+    status: RallyStatus | null;
+    /** the result when no attempt counts: a missed stage, a no-show */
+    base?: { status: RallyStatus; reason: string; wall?: number };
+    sim?: true;
+  }
+  type RallyCorrectionKind =
+    'accept' | 'editTime' | 'typeTime' | 'penalty' | 'bonus' | 'removePenalty' | 'setStatus' | 'void' | 'restore' | 'recalculate';
+  interface RallyCorrectionInput {
+    kind: RallyCorrectionKind;
+    /** editTime { us } · typeTime { us, from } · penalty and bonus { sec or us, label } · removePenalty: the penalty's id · setStatus: MT, DNF, DNS, EXC, ok · restore: the attempt's number */
+    value?: unknown;
+    reason?: string;
+    /** a penalty that stays with the run, whatever attempt counts */
+    wholeRun?: boolean;
+    /** the run counts as accepted with this (a time card) */
+    accepts?: boolean;
+  }
+  interface RallyCorrection {
+    id: string;
+    kind: RallyCorrectionKind | 'undo';
+    value: unknown;
+    reason: string;
+    by: string;
+    wall: number;
+    /** the attempt it belongs to; 0 = made without an attempt; null = the whole run */
+    attempt: number | null;
+    undoes?: string;
+    undoneBy?: string;
+    accepts?: true;
+    /** restore: how many attempts there were then, and how a restarted attempt counts */
+    attempts?: number;
+    restarted?: RallyAttemptEnd;
+    redone?: Record<'before' | 'after', { timing: RallyTiming; end: RallyAttemptEnd }>;
+  }
+  /** the official result of a run: what standings, the matrix and exports read */
+  interface RallyOfficial extends RallyResult {
+    stageUs: number | null;
+    shownUs: number | null;
+    penalties: RallyPenaltyLine[];
+    effects: RallyEffect[];
+    marks: { M: boolean; R: boolean; edited: boolean; effects: boolean };
+    accepted: boolean;
+    flags: string[];
+    attempt: number | null;
+  }
+  /** an audit line of the hall; it has its own id there */
+  interface RallyAuditLine extends RallyEventAudit {
+    correctionId?: string;
+  }
+  interface RallyAuditEntry extends RallyAuditLine {
+    id: string;
+    undoneBy?: string;
+  }
+
+  // ---- desk ----
+  type RallyDeskState =
+    | 'Idle'
+    | 'CarCalled'
+    | 'Practice'
+    | 'Ready'
+    | 'Countdown'
+    | 'JumpStart'
+    | 'Running'
+    | 'Finished'
+    | 'MaxTime'
+    | 'DNF'
+    | 'Void'
+    | 'Closed';
+  type RallyCommandName =
+    | 'call'
+    | 'skip'
+    | 'practice'
+    | 'endPractice'
+    | 'arm'
+    | 'start'
+    | 'abort'
+    | 'restartJump'
+    | 'stop'
+    | 'breakdown'
+    | 'dnf'
+    | 'restart'
+    | 'continueRun'
+    | 'accept'
+    | 'rerun'
+    | 'next'
+    | 'note'
+    | 'typeTime'
+    | 'lateToLine'
+    | 'close'
+    | 'reopen';
+  /** who gives a command, and when: on the app clock (µs) and for people (epoch ms) */
+  interface RallyCtx {
+    nowUs: number;
+    wall: number;
+    /** 'Director', 'Desk', 'Phone', 'Sim' or a user's name */
+    by: string;
+  }
+  interface RallyCommandArgs {
+    /** call, and rerun from an idle desk */
+    entryId?: string;
+    /** the Director lets it happen anyway (logged) */
+    override?: boolean;
+    reason?: string;
+    /** note */
+    kind?: RallyNote['kind'];
+    text?: string;
+    /** typeTime */
+    us?: number;
+    from?: 'stopwatch' | 'lapCounter' | 'video' | 'timeCard' | 'noHardware';
+    /** close with runs missing */
+    force?: boolean;
+    /** which car's desk on a parallel two-lane stage */
+    lane?: RallyLane;
+  }
+  interface RallyStatusEvent {
+    stage?: number;
+    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff';
+    lane?: RallyLane;
+    tUs: number;
+    source: string;
+  }
+  /** what the board, the relay and the lights are asked to do */
+  type RallyDeskCommandBody =
+    | { cmd: 'power'; on: boolean }
+    | { cmd: 'arm'; startType: RallyCfg['run']['startType']; maxCutUs: number | null }
+    | { cmd: 'countdown'; schedule: RallySchedule; onJump: 'abort' | 'continue'; maxCutUs: number | null }
+    | { cmd: 'lights'; reds: number; green: boolean; blink: boolean }
+    | { cmd: 'abortCountdown' }
+    | { cmd: 'disarm' }
+    | { cmd: 'marshalAck' };
+  type RallyDeskCommand = RallyDeskCommandBody & { stage: number; lane?: RallyLane };
+  /** something for the voice and the screens */
+  interface RallyNotice {
+    kind:
+      | 'called'
+      | 'calledAgain'
+      | 'practiceDone'
+      | 'green'
+      | 'jumpStart'
+      | 'maxTimeWarning'
+      | 'finished'
+      | 'fastestOnStage'
+      | 'fastestInClass'
+      | 'maxTime'
+      | 'rerunGiven'
+      | 'slotLate'
+      | 'slotStarted'
+      | 'noGreen'
+      | 'beamHeld'
+      | 'beamMiss'
+      | 'marshalStop';
+    stage: number;
+    lane?: RallyLane;
+    entryId?: string;
+    us?: number;
+    pos?: number;
+    classPos?: number;
+    gapUs?: number;
+    nth?: number;
+    ledTo?: 'restart' | 'penalty' | 'note';
+    lateOffer?: boolean;
+    why?: string;
+    by?: string;
+    status?: RallyStatus;
+    warnings?: string[];
+    group?: string;
+    slot?: number;
+    lateMin?: number;
+  }
+  interface RallyDeskOutput {
+    out: RallyDeskCommand[];
+    notices: RallyNotice[];
+    changed: { stages: number[]; runs: string[] };
+    error?: string;
+  }
+  interface RallyDeskTimer {
+    name:
+      | 'callRepeat'
+      | 'practiceEnd'
+      | 'lights'
+      | 'noGreen'
+      | 'maxWarn'
+      | 'maxTime'
+      | 'lateGrace'
+      | 'maxTimeEcho'
+      | 'autoAccept'
+      | 'lightsOff';
+    us: number;
+  }
+  /** everything a desk remembers (plain data, for the snapshot) */
+  interface RallyDeskData {
+    stage: number;
+    lane?: RallyLane;
+    state: RallyDeskState;
+    entryId: string | null;
+    attempt: number | null;
+    /** the marshal stopped the car: no power, the clock goes on */
+    held: boolean;
+    power: boolean | null;
+    nowUs: number;
+    /** the wall clock at 0 µs of the app clock */
+    wallAt0: number;
+    /** how often the call was repeated */
+    calls: number;
+    lateOffer: boolean;
+    nextCallUs: number | null;
+    practiceEndUs: number | null;
+    /** the next change of the software lights */
+    lightAt: number | null;
+    lightsOffUs: number | null;
+    noGreenUs: number | null;
+    warned: boolean;
+    graceUs: number | null;
+    echoUs: number | null;
+    acceptUs: number | null;
+    /** crossings that belong to no run */
+    stray: RallyCrossing[];
+    /** board events that changed nothing */
+    log: { kind: string; tUs: number; source: string; state: RallyDeskState }[];
+  }
+  interface RallyPlacing {
+    pos: number;
+    classPos: number;
+    /** to the fastest other run of the stage */
+    gapUs: number | null;
+  }
+  /** what a desk needs from the hall */
+  interface RallyDeskHost {
+    /** the record of a car on a stage (made when there is none) */
+    run(entryId: string, stage: number): RallyRunRecord;
+    put(run: RallyRunRecord): void;
+    audit(line: RallyAuditLine): void;
+    /** the start lights' draw, 0…1 */
+    draw(stage: number, subject: string): number;
+    mayCall(
+      stage: number,
+      entryId: string,
+      how: { override?: boolean; reason?: string; rerun?: boolean },
+      ctx: RallyCtx
+    ): { ok: true; warnings: string[] } | { error: string };
+    called(stage: number, entryId: string, ctx: RallyCtx): void;
+    next(stage: number): string | null;
+    skip(stage: number, entryId: string): void;
+    /** the cars of this stage without a result */
+    missing(stage: number): string[];
+    placing(result: RallyOfficial): RallyPlacing | null;
+  }
+  interface RallyDeskView {
+    stage: number;
+    lane?: RallyLane;
+    state: RallyDeskState;
+    held: boolean;
+    entryId: string | null;
+    runId: string | null;
+    attempt: number | null;
+    jumps: number;
+    /** the time to show: running, or the result */
+    clockUs: number | null;
+    /** the lap the car is on, of laps */
+    lap: number;
+    laps: number;
+    timing: RallyTiming | null;
+    practice: RallyPractice | null;
+    result: RallyOfficial | null;
+    lights: RallyBulbs;
+    power: boolean | null;
+    maxTimeUs: number;
+    leftUs: number | null;
+    lateOffer: boolean;
+    calls: number;
+    expected: RallyRoleAt | null;
+    /** the commands that are possible now */
+    commands: RallyCommandName[];
   }
 }

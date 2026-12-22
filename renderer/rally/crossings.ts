@@ -80,8 +80,8 @@ const RallyCrossingsLib = (function (root: any) {
       if (rc.kind === 'crossover' && !lane) lane = departed ? expectedLane() : rc.startLane;
       const id = role + '|' + (lane ?? ''),
         before = last.get(id);
-      // 1 a second pulse of the same sensor
-      if (before !== undefined && t - before < rc.blackoutUs) return 'debounced';
+      // 1 a second pulse of the same sensor (a key press right after the sensor is not a pulse: it is merged)
+      if (before !== undefined && t - before < rc.blackoutUs && !(key && before === lastHardware)) return 'debounced';
       // 2 a key press for a crossing the sensor saw as well
       if (key) {
         if (lastHardware !== null && t - lastHardware <= rc.mergeUs) return 'merged';
