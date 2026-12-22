@@ -66,13 +66,6 @@ declare namespace SF {
     tmLaneMap?: number[];
     tmNC?: boolean;
     tmRelayNC?: boolean;
-    mgBoard?: 'mega' | 'nano' | 'uno'; // the board of the SlotForge (guide) sketch: SlotForge Mega, Nano or Uno (Hardware.megaName)
-    /** (2026-12) the SlotForge Mega (megaui.ts): connect by itself, the virtual Mega, the remembered board, and the guide choice on its page */
-    mgAuto?: boolean;
-    mgVirtual?: boolean;
-    mgDevice?: { vid: number; pid?: number };
-    mgLanes?: number;
-    mgParts?: { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
     dsType?: string;
     /** the DS interface that was connected last (dsui.ts), so it connects by itself */
     dsDevice?: { vid: number; pid?: number };

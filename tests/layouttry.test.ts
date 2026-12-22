@@ -107,7 +107,7 @@ test('the editor, the list and the libraries', () => {
   assert(has(ed, "play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null"));
   assert(has(ed, "(tried && LayoutTry.off(state.editing, w) ? ' lt-off' : '') +"));
   assert(has(ed, '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'));
-  assert(has(ed, '<button class="btn" data-try="${esc(l.id)}" title="Open it and play a sample race">Try it</button>'));
+  assert(has(ed, '<button class="btn" data-try="${esc(l.id)}" title="Open it and play a sample">Try it</button>'));
   assert(has(ed, 'if ((await LayoutTry.remove(l, layouts)) && box.isConnected !== false && !state.editing) renderLayoutList(box);'));
   assert(has(lt, "const r = await api.backupMake({ kind: 'safety', note: `Before deleting the layout ${l.name}` })"));
   assert(has(lt, "for (const p of plan) await api.update('racesetups', p.id, p.patch);"));

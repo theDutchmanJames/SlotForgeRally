@@ -9,7 +9,10 @@ const wbKinds = [
   ['imagerace', 'Image, race']
 ];
 const wbIsImage = (t: unknown) => t === 'imagelane' || t === 'imagerace';
-const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
+const wbVars = (t: string) =>
+  (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS).filter(
+    (v: string[]) => typeof RallyAdapt === 'undefined' || RallyAdapt.spec(v[0]) // (a rally: its own values; those of a lap race still work in an old widget)
+  );
 const wbNew = () => ({
   name: '',
   type: 'textlane',
@@ -145,7 +148,8 @@ const WB_VAR_GROUPS = [
   ['Distance', ['distance', 'distleft', 'lapstogo']],
   ['Race', ['timeleft', 'elapsed', 'flag', 'weather', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
 ];
-const wbGroupOf = (key: string) => (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
+const wbGroupOf = (key: string) =>
+  (typeof RallyAdapt !== 'undefined' && RallyAdapt.spec(key)?.group) || (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
 // Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace, the fuel going down); returns how to put it back
 function wbPlayRace(st: any, k: number) {
   // any: the sample race of the preview (Widgets' sample state, untyped)
@@ -242,7 +246,11 @@ function renderWidgetBuilderEditor(box: any) {
     `<select ${attr} aria-label="Variable">${vars.map(v => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>{${v[0]}} ${esc(v[1])}</option>`).join('')}</select>`;
   const pic = (src: string | undefined, attr: string, none: string) =>
     `${src ? `<img class="optimg" src="${esc(src)}" alt=""> ` : `<span class="muted">${none} </span>`}<input type="file" accept="image/*" ${attr}>${src ? ` <button class="btn" type="button" data-clr="${attr.replace(/^data-pic=/, '').replace(/"/g, '')}">Remove</button>` : ''}`;
-  const groups = [...WB_VAR_GROUPS.map(g => g[0]), 'More'].filter(g => vars.some(v => wbGroupOf(v[0]) === g));
+  const groups = [
+    ...(typeof RallyValues !== 'undefined' ? Object.keys(RallyValues.GROUPS) : []),
+    ...WB_VAR_GROUPS.map(g => g[0]),
+    'More'
+  ].filter(g => vars.some(v => wbGroupOf(v[0]) === g));
   if (wbVarCat !== 'all' && !groups.includes(wbVarCat)) wbVarCat = 'all';
   const textBody = `<section class="wb-fold"><header><strong>Text</strong><span>What should it say?</span></header><div class="wb-foldbody"><input id="wb-text" class="wb-textline" type="text" maxlength="200" value="${esc(d.text)}" aria-label="Text"><p class="wb-hint">Click a variable to put it where the cursor is. Type normal words around it.</p>
     <div class="wbvars"><nav class="wbv-cats" aria-label="Subjects"><input type="search" class="wbv-find" placeholder="Find a variable" aria-label="Find a variable"><button type="button" class="wbv-cat${wbVarCat === 'all' ? ' on' : ''}" data-wbcat="all">All</button>${groups

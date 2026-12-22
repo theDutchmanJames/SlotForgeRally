@@ -1,0 +1,134 @@
+/* The page of a Rally board (renderer/rallyboardui.ts, rallyboardpage.ts; docs/previews/hardware.html §4–8). It sits in .sh.rbd and uses the parts of
+   stagehw.css: heads, pills, number tiles, sheets, notes and windows. */
+html .rbd code{padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,var(--bg));font:500 12.5px var(--mono);color:var(--ink)}
+html .rbd-gh{display:flex;align-items:center;gap:10px}html .rbd-gh .r{margin-left:auto;letter-spacing:0;text-transform:none;font-weight:400}
+html .rbd-part{display:grid;gap:14px;min-width:0}
+html .rbd-part>p,html .rbd .wb>p{font-size:13.5px}
+
+/* the big card and the tabs */
+html .rbd-hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+html .rbd-hero.ok{box-shadow:inset 3px 0 0 #3ecf8e}html .rbd-hero.warn{box-shadow:inset 3px 0 0 #f2b705;border-color:color-mix(in srgb,#f2b705 40%,var(--line))}
+html .rbd-pic{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:12px;background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+html .rbd-id{flex:1 1 320px;min-width:0}
+html .rbd-id .k{font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+html .rbd-id h2{margin:2px 0 8px;font:italic 700 28px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .rbd-id .facts{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}html .rbd-id .facts b{color:var(--ink);font-weight:600}
+html .rbd-hero .acts{display:flex;gap:8px;flex-wrap:wrap}
+html .rbd-tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line)}
+html .rbd-tabs button{position:relative;flex:none;padding:9px 14px;border:0;border-bottom:2px solid transparent;background:none;font:400 13.5px "Segoe UI",system-ui,sans-serif;color:var(--muted);cursor:pointer}
+html .rbd-tabs button:hover{color:var(--ink)}
+html .rbd-tabs button[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--ink);font-weight:600}
+html .rbd-tabs button i{display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;background:#f2b705;vertical-align:1px}
+
+/* the kinds of board, the layouts */
+html .rbd-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+html .rbd-bt{position:relative;display:grid;gap:3px;align-content:start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);opacity:.62}
+html .rbd-bt b{font:var(--cond);text-transform:uppercase}html .rbd-bt em{font:500 11.5px var(--mono);color:var(--muted)}html .rbd-bt small{font-size:12px;line-height:1.35;color:var(--muted)}
+html .rbd-bt.on{opacity:1;border-color:color-mix(in srgb,var(--accent) 65%,var(--line));background:color-mix(in srgb,var(--ink) 7%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+html .rbd-bt.on::after{content:'';position:absolute;top:13px;right:13px;width:10px;height:5px;border-left:2px solid var(--accent-text,var(--accent));border-bottom:2px solid var(--accent-text,var(--accent));transform:rotate(-45deg)}
+html .rbd-layouts{display:flex;flex-wrap:wrap;gap:6px}
+html .rbd-layouts button{height:30px;padding:0 13px;border:1px dashed color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:999px;background:none;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--ink);cursor:pointer}
+html .rbd-layouts button:hover{border-color:var(--ink)}
+html .rbd-layouts button[aria-pressed="true"]{border-style:solid;border-color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+
+/* find a beam, the table of the pins, the drawing */
+html .rbd-find{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;font-size:13px}
+html .rbd-find .beam{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:600 13px "Segoe UI",system-ui,sans-serif;color:var(--ink);cursor:pointer}
+html .rbd-find .beam i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+html .rbd-find .beam:disabled{opacity:.5;cursor:default}
+html .rbd-find .beam[aria-pressed="true"]{border-color:color-mix(in srgb,#3ecf8e 55%,var(--line));background:color-mix(in srgb,#3ecf8e 9%,var(--panel));color:var(--ok)}
+html .rbd-find .beam[aria-pressed="true"] i{background:#3ecf8e;box-shadow:0 0 8px #3ecf8e;animation:sh-live 1.2s infinite}
+html .rbd-find .hit{flex:1 1 260px;color:var(--muted)}html .rbd-find .hit b{color:var(--ink);font-weight:600}html .rbd-find .hit .ok{color:var(--ok)}
+html .rbd-find .in{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted)}html .rbd-find .in input{width:190px;height:32px}
+html .rbd-pm{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+html table.rbd-pins{width:100%;border:1px solid var(--line);border-spacing:0;border-collapse:separate;border-radius:10px;background:var(--panel);font-size:13px;overflow:hidden}
+html .rbd-pins th{padding:8px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 45%,var(--panel));font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-align:left;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+html .rbd-pins td{padding:5px 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,var(--panel));vertical-align:middle}
+html .rbd-pins tr:last-child td{border-bottom:0}
+html .rbd-pins tr.g td{padding:9px 12px 6px;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 8%,var(--panel))}
+html .rbd-pins tr.g b{margin-left:7px;font:italic 700 15px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .rbd-pins tr.g small{margin-left:8px;font-size:12px;color:var(--muted)}
+html .rbd-pins tr.g.free td{--c:var(--muted);background:color-mix(in srgb,var(--bg) 25%,var(--panel))}html .rbd-pins tr.g.free b{margin-left:0}
+html .rbd-pins tr[data-rb-row]{cursor:pointer}html .rbd-pins tr[data-rb-row]:hover td{background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+html .rbd-pins tr[data-rb-row]:focus-visible{outline:3px solid #4c9aff;outline-offset:-3px}
+html .rbd-pins td.p{width:112px;font:500 13px var(--mono)}
+html .rbd-pins td.p i{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:color-mix(in srgb,var(--ink) 22%,var(--panel))}
+html .rbd-pins td.p i.out{border-radius:2px}html .rbd-pins td.p i.on{background:#3ecf8e;box-shadow:0 0 6px #3ecf8e}
+html .rbd-pins td small{font-size:12px;color:var(--muted)}html .rbd-pins td.k{white-space:nowrap}html .rbd-pins :is(td,th).a{text-align:right}
+html .rbd-fast,html .rbd-slow{font-size:11px;font-weight:600;color:var(--ok)}html .rbd-slow{color:var(--warn)}
+html .rbd-opt{font-size:12px;color:var(--muted);white-space:nowrap}
+html .rbd-rc{display:inline-flex;align-items:center;gap:7px;padding:2px 9px 2px 4px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));border-radius:7px;background:color-mix(in srgb,var(--c) 9%,var(--panel))}
+html .rbd-pins tr.hitrow td{background:color-mix(in srgb,#3ecf8e 12%,var(--panel))}html .rbd-pins tr.hitrow td.p{border-radius:6px;box-shadow:inset 0 0 0 2px #3ecf8e}
+html .rbd-pins tr.chg td.p::after{content:'changed';display:inline-block;margin-left:8px;padding:0 5px;border:1px solid color-mix(in srgb,#f2b705 55%,var(--line));border-radius:4px;font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
+html .rbd-pins tr.gap td{background:color-mix(in srgb,#f2b705 9%,var(--panel))}html .rbd-pins tr.gap b{color:var(--warn);font-weight:600}
+html .rbd-free{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:4px 0}html .rbd-free details{flex:1 1 100%}html .rbd-free summary{font-size:12.5px;color:var(--muted);cursor:pointer}
+html .rbd-freepin{height:26px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:500 12px var(--mono);color:var(--ink);cursor:pointer}html .rbd-freepin:hover{border-color:var(--ink)}
+/* (an Uno or Nano with its chips is wide: the drawing goes above the table) */
+html .rbd-pm:has(>.nano,>.uno){grid-template-columns:minmax(0,1fr)}html .rbd-pm>:is(.nano,.uno){position:static;order:-1}html .rbd-fig:is(.nano,.uno) .rbd-draw{max-width:680px;margin:0 auto}
+html .rbd-fig{position:sticky;top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+html .rbd-draw{display:block;width:100%;height:auto}html .rbd-draw [data-rb-pin]{cursor:pointer}html .rbd-draw [data-rb-pin]:hover{stroke:var(--ink)}
+html .rbd-fig p{margin-top:8px;font-size:12px;color:var(--muted)}
+html .rbd-fig .lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:var(--muted)}html .rbd-fig .lg span{display:inline-flex;align-items:center;gap:5px}
+html .rbd-fig .lg i{width:9px;height:9px;border-radius:2px;background:var(--c)}html .rbd-fig .lg i.o{border:2px solid var(--c);background:none}
+
+/* the window of a pin, the choice of stages */
+html .rbd-lab{display:grid;gap:6px;font-size:12.5px;color:var(--muted)}
+html .rbd-pick,html .rbd-roles{display:flex;flex-wrap:wrap;gap:5px}
+html :is(.rbd-pick,.rbd-roles) button{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:none;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--ink);cursor:pointer}
+html .rbd-pick button{padding-left:5px}html .rbd-pick.big button{min-height:40px;padding-right:14px;font-size:13.5px}html .rbd-pick small{color:var(--muted)}
+html .rbd-pick button[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--panel));box-shadow:inset 0 0 0 1px var(--c)}
+html .rbd-roles button[aria-pressed="true"]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 13%,var(--panel));font-weight:600}
+html .rbd-roles button.taken{color:var(--muted);text-decoration:line-through}html .rbd-roles button:disabled{opacity:.4;cursor:not-allowed}
+html .rbd-step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+html .rbd-step b{min-width:52px;text-align:center;font-size:13px}html .rbd-step button{width:30px;height:28px;padding:0;border:0;background:none;font-size:16px;color:var(--ink);cursor:pointer}
+html .sh-row.rbd-sub{padding-left:34px}
+
+/* find the sensors */
+html .rbd-found{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+html .rbd-found li{display:grid;grid-template-columns:22px 20px 84px 16px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:13px}
+html .rbd-found :is(.nn,.t){font:500 12px var(--mono);color:var(--muted)}html .rbd-found .pin{font:500 13px var(--mono)}html .rbd-found .ar{color:var(--muted)}html .rbd-found b{font-weight:600}
+html .rbd-found li>i{width:18px;height:18px;border-radius:50%;background:#1b1f25;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+html:is([data-theme="light"],[data-theme="ocean"]) .rbd-found li>i{background:#d4d8de;box-shadow:inset 0 1px 3px rgba(0,0,0,.25)}
+html .rbd .rbd-found li:is(.ok,.now)>i{background:radial-gradient(circle at 40% 35%,#9ff2c8,#3ecf8e 55%,#1f8a58)}
+html .rbd-found li.now{background:color-mix(in srgb,#3ecf8e 10%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,#3ecf8e 50%,transparent)}html .rbd-found li.now>i{animation:sh-live 1.2s infinite}
+html .rbd-found li.wait{opacity:.6}
+
+/* the outputs */
+html .rbd-otest{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+html .rbd-ot{display:grid;gap:10px;align-content:start;padding:12px 14px;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:12px;background:var(--panel)}
+html .rbd-ot>header{display:flex;align-items:center;gap:8px;position:static;height:auto;padding:0;border:0;background:none;box-shadow:none}
+html .rbd-ot>header b{font:italic 700 17px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}html .rbd-ot>header small{margin-left:auto;font-size:11.5px;color:var(--muted)}
+html .rbd-or{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;font-size:12.5px}html .rbd-or>span:first-child{width:92px;color:var(--muted)}html .rbd-or small{font-size:12px;color:var(--muted)}
+html .rbd-or .r{display:flex;gap:6px;margin-left:auto}
+html .rbd .sh-gan.big b{width:13px;height:13px}html .sh-gan b.t{background:radial-gradient(circle at 40% 35%,#fff2c4,#f2b705 60%,#8a6400)}
+html .rbd-onoff{display:inline-flex;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+html .rbd-onoff button{padding:5px 12px;border:0;background:none;font:400 12px "Segoe UI",system-ui,sans-serif;color:var(--muted);cursor:pointer}html .rbd-onoff button:disabled{cursor:default}
+html .rbd-onoff .off[aria-pressed="true"]{background:color-mix(in srgb,#e5484d 22%,var(--panel));color:var(--ink);font-weight:600}
+html .rbd-onoff .on[aria-pressed="true"]{background:color-mix(in srgb,#3ecf8e 24%,var(--panel));color:var(--ink);font-weight:600}
+html .rbd-live{font-size:12.5px;color:var(--warn)}
+
+/* the sketch, the new board, diagnostics, the save bar */
+html .rbd-ver{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}html .rbd-ver>div{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .rbd-ver small{display:block;font-size:11px;color:var(--muted)}html .rbd-ver b{display:block;font:600 18px/1.3 var(--mono)}html .rbd-ver .w b{color:var(--warn)}
+html .rbd-sk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+html .rbd-card{display:grid;gap:12px;align-content:start;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}html .rbd-card h4{font:var(--cond);text-transform:uppercase}
+html .rbd-zip{display:grid;gap:5px;justify-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:12.5px}html .rbd-zip div{display:flex;gap:10px;width:100%}html .rbd-zip span{margin-left:auto;color:var(--muted)}html .rbd .rbd-zip code{margin-left:16px;overflow-wrap:anywhere}
+html .rbd-steps{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:s}
+html .rbd-steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;font-size:13px;counter-increment:s}
+html .rbd-steps li::before{content:counter(s);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font:600 12px var(--mono)}
+html .rbd-steps small{display:block;color:var(--muted)}html .rbd-steps b{font-weight:600}
+html .rbd-names{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}html .rbd-names label{display:grid;gap:4px;margin:0;font-size:12.5px;color:var(--muted)}
+html .rbd-log{max-height:460px;margin:0;padding:10px 12px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:12px;line-height:1.55;white-space:pre-wrap;color:var(--ink)}html .rbd-log .o{color:var(--blue)}
+html .rbd-save{position:sticky;bottom:10px;z-index:3;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid color-mix(in srgb,#f2b705 50%,var(--line));border-radius:12px;background:color-mix(in srgb,#f2b705 7%,var(--panel));box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px}
+html .rbd-save>.sh-ic{color:var(--warn)}html .rbd-save>span{flex:1 1 300px}html .rbd-save .w{color:var(--warn)}html .rbd-save .r{display:flex;gap:8px;margin-left:auto}
+html .rbd-save.said{box-shadow:none}html .rbd-save.said.ok{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line));background:color-mix(in srgb,#3ecf8e 7%,var(--panel))}html .rbd-save.said.ok>.sh-ic{color:var(--ok)}
+iframe.rbd-print{position:fixed;right:0;bottom:0;width:0;height:0;border:0}
+@container (max-width:1000px){
+  html .rbd-pm{grid-template-columns:minmax(0,1fr)}html .rbd-fig{position:static;order:-1;max-width:420px}html .rbd-fig:is(.nano,.uno){max-width:none}
+  html .rbd-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:760px){
+  html .rbd-sk{grid-template-columns:minmax(0,1fr)}html .rbd-pins :is(td,th):is(.a,.k){display:none}html .rbd-ver b{font-size:15px}
+}
+/* the drawings of the boards in Help */
+html .help-board{max-width:520px;margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}html .help-board small{display:block;margin-top:6px;color:var(--muted)}

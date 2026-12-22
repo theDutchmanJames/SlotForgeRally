@@ -6714,7 +6714,6 @@ html .wz-dim{opacity:.45}
 html #hm-detect .dx{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;margin:0 0 12px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:radial-gradient(130% 140% at 0% 0%,color-mix(in srgb,var(--c) 11%,var(--panel)),var(--panel) 62%);box-shadow:inset 3px 0 0 var(--c)}
 html #hm-detect .dx.dx-ask{--c:#3b82f6}
 html #hm-detect .dx.dx-fail{--c:#e5484d}
-html #hm-detect .dx.dx-switch{--c:#f2b705}
 html #hm-detect .dx-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c);font:700 13px 'SF Roboto Mono',Consolas,monospace}
 html #hm-detect .dx-k{font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 html #hm-detect .dx h3{margin:3px 0 8px;font:800 italic 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}

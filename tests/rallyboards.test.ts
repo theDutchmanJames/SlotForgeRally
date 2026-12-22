@@ -84,8 +84,10 @@ test('a standing start on Stage 2: green, the passes, power off at the finish, a
   assert.deepEqual(Object.keys(go).sort(), ['kind', 'source', 'stage', 'tUs']);
   assert.ok(Number.isInteger(go.tUs));
   near(go.tUs, 50000 + 4700000, 2500);
+  // (beside the shape of the engine a crossing says which pin of the board saw it, for the binding of the stage)
+  assert(h.crossings.every(c => /^[A-Z0-9]+$/.test(c.input)));
   assert.deepEqual(
-    h.crossings.map(c => ({ ...c, tUs: c.tUs - go.tUs })),
+    h.crossings.map(({ input, ...c }) => ({ ...c, tUs: c.tUs - go.tUs })),
     [
       { stage: 2, role: 'start', tUs: 214000, source: 'board:A' },
       { stage: 2, role: 'split1', tUs: 8420000, source: 'board:A' },
@@ -112,7 +114,7 @@ test('two stages on two boards at once; the lanes of a crossover', () => {
   h.units[0].sim.marshal(1, true);
   h.run(30);
   assert.deepEqual(
-    h.crossings.map(({ tUs, ...c }) => c),
+    h.crossings.map(({ tUs, input, ...c }) => c),
     [
       { stage: 3, role: 'lap', lane: 1, source: 'board:A' },
       { stage: 5, role: 'start', source: 'board:B' },

@@ -19,7 +19,7 @@ const AllInOneLib = (function (root: any) {
     ['aiorace', 'Race Overview', 620, 185, ['tags', 'track', 'weather', 'leader', 'fastest', 'progress']],
     // (2026-12) two drivers and the gap between them: who is closing, a tug-of-war bar in their lane colours
     ['aiohead', 'Head to Head', 620, 130, ['avatar', 'trend', 'catch']],
-    // (2026-12) sector times, from the sector sensors of a SlotForge Nano, Uno or Mega: the lap being driven, a lane's best sectors, every car
+    // (2026-12) sector times, from the sector sensors: the lap being driven, a lane's best sectors, every car
     ['aiosectors', 'Sector Bar', 440, 170, ['sectorlast']],
     ['aiobestsectors', 'Best Sectors', 420, 230, []],
     ['aiosectortower', 'Sector Tower', 560, 400, ['sectorlap']]
@@ -866,7 +866,7 @@ const AllInOneLib = (function (root: any) {
         out.note = {
           html: '',
           cls: 'aio-note-cell',
-          own: '<p class="aio-sec-none">Sector times need sector sensors on a SlotForge Nano, Uno or Mega.</p>'
+          own: '<p class="aio-sec-none">Nothing times sectors in the lap race.</p>'
         };
     }
     return out;
@@ -887,7 +887,7 @@ const AllInOneLib = (function (root: any) {
       return `<div class="aio-box aio-${o.arrangement}" data-aio="aiohead" style="--aio-at:${Math.max(10, Math.min(90, Number(m.at) || 50))}%${colour(a.colour) ? `;--aio-l1:${a.colour}` : ''}${colour(b.colour) ? `;--aio-l2:${b.colour}` : ''}"><div class="aio-content"><div class="aio-heading"><span class="aio-label">${esc(m.label)}</span>${lap ? `<span class="aio-pill">${lap}</span>` : ''}</div>${side(a, 0)}<div class="aio-mid"><div class="aio-fact aio-primary aio-gap"><small>Gap</small><b>${esc(m.gap)}</b></div>${o.trend && m.trend ? `<span class="aio-trend${m.closing ? ' aio-closing' : ''}">${esc(m.trend)}</span>` : ''}${o.catch && m.catchIn ? `<span class="aio-catch">Catch in ${esc(m.catchIn)} ${m.catchIn === 1 ? 'lap' : 'laps'}</span>` : ''}</div>${side(b, 1)}<div class="aio-rope" aria-hidden="true"></div></div></div>`;
     }
     // (2026-12) the sector cards. No sector sensors yet: a line says what they need.
-    const noSensors = '<p class="aio-note aio-sec-none">Sector times need sector sensors on a SlotForge Nano, Uno or Mega.</p>';
+    const noSensors = '<p class="aio-note aio-sec-none">Nothing times sectors in the lap race.</p>';
     if (type === 'aiosectortower') {
       const colour = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '');
       const rows = (m.rows || [])

@@ -237,7 +237,7 @@ const SettingsOverview = (() => {
               .sort((a, b) => Number(a.id === KeyboardDevice.ID) - Number(b.id === KeyboardDevice.ID))
               .map(d => (d.id === KeyboardDevice.ID ? 'keys' : d.name))
           : [],
-      hw: { id, name: hwName, device: !!(S.tmDevice || S.mgDevice || S.dsPort) },
+      hw: { id, name: hwName, device: !!(S.tmDevice || S.dsDevice || Object.keys(S.devices || {}).length) },
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
       storage: store ? (store.backend === 'sqlite' ? 'SQLite' : 'JSON') : '',

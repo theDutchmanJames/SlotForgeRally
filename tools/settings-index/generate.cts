@@ -27,9 +27,6 @@ const SUBS = {
   forgotten: 'Forgotten devices',
   diag: 'Diagnostics',
   trackmate: 'Trackmate Interface',
-  nano: 'SlotForge Nano',
-  uno: 'SlotForge Uno',
-  mega: 'SlotForge Mega',
   ds: 'DS Electronics'
 };
 const entries: SF.SettingsIndexEntry[] = [];

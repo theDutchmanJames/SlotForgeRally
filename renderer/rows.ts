@@ -50,6 +50,7 @@ const RowsLib = (function (root: any) {
 
   // A new design starts with these cells: position, flag, name, laps, best lap, gap.
   function defaultDesign() {
+    if (root.RallyAdapt?.registered()) return root.RallyAdapt.rowDesign();
     const D: SF.RowsDesign = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
     const add = (type: string, x: number, w: number) => {
       const g: SF.Widget = Wd.newWidget(type, 0, x, 5);
@@ -302,20 +303,28 @@ const RowsLib = (function (root: any) {
     const T = typeof module !== 'undefined' ? require!('./timing.js') : root.Timing,
       s = settings(d),
       L = layoutOf(d, o);
+    const board = S0.rally
+      ? (typeof module !== 'undefined' ? require!('./rallyadapt.js') : root.RallyAdapt).rows(S0, {
+          classView: d.classView,
+          classId: d.classId,
+          ...o,
+          ...(o?.classView ? {} : { classView: d.classView })
+        })
+      : null; // (a rally: its entries)
     const S = o && o.countOver === 'all' && T.overallState ? T.overallState(S0) || S0 : S0; // (1.67.0: "Count over: All heats so far" lists every participant of a heat race, from the heats that are done and the one that is racing)
     const MC = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass,
       mode = o?.classView || d.classView || S.eng?.multiclass?.display || 'overall',
       id = o?.classId || d.classId || '';
-    const list = range(MC ? MC.view(T.ordered(S.standings() || [], o, S), mode, id) : T.ordered(S.standings() || [], o, S), o).slice(
-      0,
-      max || 99
-    ); // (a board that is ordered by a value: that order, then the places from .. to)
+    const list = range(
+      board ? board : MC ? MC.view(T.ordered(S.standings() || [], o, S), mode, id) : T.ordered(S.standings() || [], o, S),
+      o
+    ).slice(0, max || 99); // (a board that is ordered by a value: that order, then the places from .. to)
     const th = themeOf(d, o, S.layout);
     const rows = list
       .map((x: any, i: number) => {
         // any: a row of the standings (or of a class view): its car is read as it is
         const car = x.car,
-          st = s.states ? stateOf(car, x.pos) : '';
+          st = !s.states ? '' : board ? x.state : stateOf(car, x.pos);
         const tl = car.virtual ? car.real?.lane : car.lane;
         const base = th.theme
           ? { color: '', bg: '' } // (a themed row: the cells have the theme's surfaces; a state shows as the theme's touch or a fade)
@@ -333,6 +342,7 @@ const RowsLib = (function (root: any) {
                       ...w,
                       rowCell: true, // (plain text, not a card: widgetcards.ts)
                       lane: car.lane,
+                      ...(board ? { entryId: x.entryId } : {}),
                       ...(o?.laneColorStyle && o.laneColorStyle !== 'full' && !w.laneColorStyle ? { laneColorStyle: o.laneColorStyle } : {})
                     },
                     S

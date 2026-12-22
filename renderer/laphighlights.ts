@@ -11,7 +11,10 @@ const LapHighlightsLib = (function (root: any) {
     'lapDuration',
     'lapColor',
     'lapPbColor',
-    'lapRecordColor'
+    'lapRecordColor',
+    'lapClassColor',
+    'lapLeaderColor',
+    'lapMaxColor'
   ];
   function settings(w: Partial<SF.Widget> = {}, layout: Partial<SF.WidgetLayout> = {}) {
     const a = F().appearance(w, layout),
@@ -116,7 +119,13 @@ const LapHighlightsLib = (function (root: any) {
     stop(el);
     if (!a.lapEnabled || el?.nodeType !== 1 || !el.animate || age < 0 || age >= a.lapDuration) return;
     const lane = F().laneColour(w, layout),
-      eventColour = kind === 'record' ? a.lapRecordColor : kind === 'pb' ? a.lapPbColor : a.lapColor;
+      eventColour =
+        (
+          { record: a.lapRecordColor, pb: a.lapPbColor, class: a.lapClassColor, leader: a.lapLeaderColor, max: a.lapMaxColor } as Record<
+            string,
+            string
+          >
+        )[kind] || a.lapColor;
     const colour = a.lapSource === 'lane' && lane && !(a.lapKeepRecords && kind) ? lane : eventColour;
     const m = layersOf(el, a),
       animations: Animation[] = [];
@@ -150,6 +159,7 @@ const LapHighlightsLib = (function (root: any) {
   }
   function update(n: any, S: any) {
     // any: a mounted widget node (WidgetView.mount) that keeps its lap state; any: the live race state (its cars are filtered with Boolean, which TypeScript cannot follow)
+    if (S.rally) return root.RallyAdapt?.highlight(n, S, api);
     const rows = n.w.type === 'leaderboard',
       bound = Number.isInteger(n.w.lane) && n.w.lane >= 0;
     if (!rows && !bound) return;

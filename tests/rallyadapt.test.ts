@@ -1,0 +1,174 @@
+// SlotForge Rally: Timing's own widgets, texts, canvas widgets, colour rules, rows and charts in a rally (renderer/rallyadapt.ts), at 20:43 of DATA.md,
+// and Stage Highlights. The lap race is not touched: without a rally in the state everything draws as before (the tests of Timing check that).
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+const W = require('../renderer/widgets.js'),
+  P = require('../renderer/widgetpreview.js'),
+  D = require('../renderer/widgetdesign.js'),
+  Rows = require('../renderer/rows.js'),
+  Charts = require('../renderer/chartwidgets.js'),
+  C = require('../renderer/widgetcompose.js'),
+  RW = require('../renderer/rallywidgets.js'),
+  A = require('../renderer/rallyadapt.js'),
+  T = require('../renderer/timing.js'),
+  LC = require('../renderer/layoutcheck.js'),
+  B = require('../renderer/stagebinding.js');
+type Any = any; // widgets, states and what is drawn, as the test reads them
+Object.assign(globalThis, { ChartWidgets: Charts }); // (a page has it there)
+RW.register(W);
+A.register(W);
+const S = (moment = 'now', stage: number | null = 4, more = {}): Any => ({ ...RW.sampleState(moment, stage), eng: {}, layout: { widgets: [], laneColors: [] }, ...more }); // prettier-ignore
+const draw = (type: string, opt = {}, s = S()): Any => T.content({ type, opt }, s);
+const words = (type: string, opt = {}, s = S()): string => draw(type, opt, s).html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); // prettier-ignore
+
+test('the lists: what only means something in a lap race is out of the palette, and still there for an old layout', () => {
+  for (const t of ['aiolane', 'racelaps', 'lights', 'rcbanner', 'fuel', 'tyre', 'dlaplap', 'start', 'yellow', 'heatlist', 'gapline']) assert.equal(W.def(t).palette, false, t); // prettier-ignore
+  const shown = W.REGISTRY.filter((d: Any) => d.palette !== false);
+  assert.ok(
+    shown.every((d: Any) => A.FOLDERS.includes(d.group)),
+    'every widget is in a folder that is shown'
+  );
+  assert.equal(W.def('laptime').label, 'Current Lap');
+  assert.ok(!shown.some((d: Any) => /race|lane|heat/i.test(d.label)), 'no words of the lap race: ' + shown.filter((d: Any) => /race|lane|heat/i.test(d.label)).map((d: Any) => d.label)); // prettier-ignore
+  assert.ok(RW.isStageWidget({ type: 'laptime' }) && !RW.isStageWidget({ type: 'leaderboard' }));
+});
+
+test('the widgets of the car on a stage', () => {
+  assert.deepEqual(['name', 'carname', 'classname', 'laptime', 'bestlap', 'lap', 'lapstogo', 'totaltime', 'gap', 'position', 'champpoints', 'recordlap'].map(t => words(t)), ['Sanne de Vries', 'Peugeot 205 T16', '80s &amp; 90s', '10.21', '11.86', '3/4', '2', '2:02.64', '+2.85', '2', '43', words('recordlap')]); // prettier-ignore
+  assert.equal(words('clock'), '34.17');
+  assert.equal(words('clock', { what: 'left' }), '85.83');
+  assert.equal(words('clock', { what: 'day' }), '20:42');
+  assert.equal(words('clock', { what: 'slot' }), '12:04');
+  assert.match(draw('clock', { style: 'digital' }).html, /rc-digit/);
+  assert.equal(words('trackrecord'), '47.05 Sanne de Vries');
+  assert.equal(words('trackrecord', { showName: false }), '47.05');
+  assert.equal(draw('lanecolor').bg, '#9b7be0');
+  assert.equal(draw('lanecolor', { of: 'class' }).bg, '#3fb0a8');
+  assert.equal(words('gap', { to: 'front' }), '+0.93');
+  assert.equal(words('position', { of: 'overall' }), '4');
+});
+
+test('the stage of a widget: fixed, of the screen, none', () => {
+  assert.equal(words('name', { stageFrom: 'fixed', stageNo: 3 }), 'Daan Vos');
+  assert.equal(words('name', {}, S('now', 5)), 'Bram Mulder');
+  assert.equal(words('name', {}, S('now', null)), '');
+  assert.equal(words('laptime', {}, S('now', null)), '–');
+});
+
+test('Timing Colours: purple the best of the event, green the best of the class, yellow slower; gold for the first place', () => {
+  assert.match(draw('sector1').color, /yellow/);
+  assert.match(draw('sector1', {}, S('finish', 2)).color, /green/);
+  assert.equal(draw('position', { of: 'overall' }, S('now', 4)).color, undefined);
+  assert.equal(T.content({ type: 'position', entryId: 'e3' }, S()).color, '#f5c542');
+  assert.match(draw('dsessionrecord').html, /\+0\.130/);
+  assert.match(draw('dsessionrecord').html, /dlt-slow/);
+});
+
+test('the state of a stage as a flag, lights or words', () => {
+  assert.equal(draw('flag', { flagStyle: 'text' }, S('maxTime', 3)).html, 'Max time');
+  assert.equal(draw('flag', { flagStyle: 'text' }, S('maxTime', 3)).bg, '#d62828');
+  assert.match(draw('flag').html, /<svg/);
+});
+
+test('texts, and names from the database that could add HTML', () => {
+  assert.equal(words('textlane', { text: '{carno} {name}: {time}, P{position}' }), '12 Sanne de Vries: 34.17, P2');
+  assert.equal(words('textrace', { text: '{runs} of {runsof}, {slotleft}' }), '74 of 110, 12:04');
+  const s = S();
+  s.rally = structuredClone(s.rally);
+  s.rally.cars.e12.name = '<img src=x onerror=alert(1)>';
+  s.rally.stages[3].name = '<b>x</b>';
+  for (const t of [...Object.keys(A.KINDS), A.VALUE]) for (const o of [{}, { text: '{name} {stagename}' }, { value: 'name' }, { value: 'stagename' }]) assert.ok(!/<img src=x|<b>x/.test(draw(t, o, s).html), t); // prettier-ignore
+  // the check of unknown words knows the list
+  assert.deepEqual(LC.unknownWords({ type: 'textlane', opt: { text: '{carno} {deltaclass} {event}' } }), []);
+  assert.equal(LC.unknownWords({ type: 'textlane', opt: { text: '{carnoo}' } })[0].suggest, 'carno');
+});
+
+test('a canvas widget: the values in their folders, written by the rulebook', () => {
+  const list = C.catalog('lane');
+  assert.equal(
+    new Set(list.filter((x: Any) => A.spec(x.key)).map((x: Any) => x.key)).size,
+    list.filter((x: Any) => A.spec(x.key)).length,
+    'once each'
+  );
+  assert.deepEqual([list[0].key, list[0].group], ['stage', 'Stage']);
+  assert.equal(list.find((x: Any) => x.key === 'maxed').type, 'boolean');
+  const composition = { version: 1, root: { kind: 'column', children: [{ kind: 'value', key: 'time' }, { kind: 'value', key: 'total' }, { kind: 'text', text: 'P{position}' }, { kind: 'component', component: 'name' }] } }; // prettier-ignore
+  const html = draw('textlane', { composition }).html;
+  for (const w of ['34.17', '2:02.64', 'P2', 'Sanne de Vries']) assert.ok(html.includes(w), w);
+});
+
+test('colour rules on rally values, also on a Rally widget', () => {
+  const rule = (field: string, op: string, value: string) => [{ field, op, value, target: 'text', color: '#ff0000' }];
+  const hit = (type: string, r: Any, s = S()) => !!T.content({ type, opt: {}, designRules: r }, s).designRule;
+  assert.ok(hit('laptime', rule('position', 'lte', '2')));
+  assert.ok(!hit('laptime', rule('position', 'lt', '2')));
+  assert.ok(hit('raclock', rule('timeleft', 'lt', '90')));
+  assert.ok(hit('raclock', rule('maxed', 'eq', 'true'), S('maxTime', 3)));
+  assert.ok(hit('textrace', rule('results', 'eq', 'provisional')));
+  assert.equal(D.FIELDS[0][0], 'stage');
+});
+
+test('leaderboard rows: the entries, a class, an order, the states, cells of any value', () => {
+  const design = { ...Rows.defaultDesign(), widgets: ['carno', 'name', 'stage4'].map((value, i) => ({ ...W.newWidget(A.VALUE, 0, i * 300, 0), w: 280, h: 50, opt: { value } })) }; // prettier-ignore
+  const cells = (o = {}) => [...Rows.html(design, S(), 99, o).matchAll(/<div class="rrow rrow-(\w+)[\s\S]*?(?=<div class="rrow |$)/g)].map(m => [m[1], ...[...m[0].matchAll(/class="lw-val"[^>]*>([\s\S]*?)<\/span>/g)].map(x => x[1].replace(/<[^>]*>/g, ''))]); // prettier-ignore
+  const all = cells();
+  assert.equal(all.length, 22);
+  assert.deepEqual(all[0], ['leader', '3', 'Pieter Jansen', '–']);
+  assert.equal(all.find((r: Any) => r[1] === '12')![0], 'pit', 'on stage now');
+  assert.equal(all.find((r: Any) => r[1] === '9')![0], 'out', 'a max time');
+  assert.equal(cells({ orderBy: 'stage4' })[0][1], '7');
+  assert.equal(cells({ classId: 'classic' })[0][2], 'Jeroen Bakker');
+  assert.equal(cells({ from: 3, to: 5 }).length, 3);
+  assert.equal((Rows.html(design, S(), 99, { classView: 'grouped' }).match(/mc-group-heading/g) || []).length, 3);
+  assert.ok(
+    Rows.defaultDesign().widgets.some((w: Any) => w.type === A.VALUE),
+    'a new design is one for a rally'
+  );
+});
+
+test('charts of the stages', () => {
+  const designs = [['a', 'trend', 'lap'], ['b', 'position', 'lap'], ['c', 'trend', 'total']].map(([id, style, metric]) => ({ id, name: id, style, metric, history: 'all' })); // prettier-ignore
+  for (const d of designs) {
+    const html = T.content({ type: 'racechart', opt: { chartDesign: d.id }, chartSize: { width: 500, height: 300 } }, S('final', 4, { chartDesigns: designs })).html; // prettier-ignore
+    assert.match(html, /<svg/, d.style);
+    assert.match(html, /Pieter Jansen/);
+    assert.ok(!/[Cc]ompleted lap/.test(html), 'no laps in the words');
+  }
+  assert.ok(Charts.METRICS.some((m: Any) => m[0] === 'gap'));
+});
+
+test('the previews of the tools show the sample rally', () => {
+  assert.equal(W.sampleOf(W.def('name'), 0, { opt: { stageFrom: 'fixed', stageNo: 4 } }), 'Sanne de Vries');
+  assert.match(W.sampleOf(W.def('raclock'), 0, { opt: {} }), /34\.17/);
+  assert.match(W.sampleOf(W.def('raresult'), 0, { opt: {} }), /rwk-raresult/, 'the Run Result stands there to be placed');
+  assert.equal(P.state({ previewContext: { rallyState: null } }).rally, undefined, 'an old lap-race layout keeps the race');
+});
+
+test('Stage Highlights: a pulse for news on the stage of the widget, in the colour of what happened', () => {
+  const s = S('now', 4),
+    pulses: string[] = [],
+    H = { pulse: (_el: Any, _w: Any, _l: Any, kind: string) => pulses.push(kind) };
+  const n: Any = { w: { type: 'raclock', opt: {} }, el: { isConnected: true }, layout: {} };
+  const step = (stage: number, change: Any, more = {}) => {
+    s.rally = structuredClone(s.rally);
+    Object.assign(s.rally.stages[stage - 1], more, { change: { ...s.rally.stages[stage - 1].change, ...change } });
+    A.highlight(n, s, H);
+  };
+  A.highlight(n, s, H);
+  A.highlight(n, s, H);
+  assert.deepEqual(pulses, [], 'opening a page is no news');
+  step(3, { n: 900, kind: 'maxTime', us: s.nowUs });
+  assert.deepEqual(pulses, [], 'another stage');
+  step(4, { n: 901, kind: 'split', us: s.nowUs });
+  step(4, { n: 902, kind: 'maxTime', us: s.nowUs });
+  assert.equal(pulses.length, 2);
+  assert.equal(pulses[1], 'max');
+  const f = S('finish', 2).rally,
+    e = A.event(f, f.stages[1]);
+  assert.equal(e.kind, 'class');
+  // a follower that moves to another stage does not flash for that alone
+  const w: Any = { ...n, w: { type: 'raclock', opt: { stageFrom: 'follow' } }, rallySeen: undefined };
+  A.highlight(w, { ...s, rallyScreen: { ...B.screen(null) } }, H);
+  assert.equal(pulses.length, 2);
+});
+export type {};
