@@ -24,6 +24,7 @@ module.exports = [
   ['rally-corrections.test.js', 'node-test'],
   ['rally-hall.test.js', 'node-test'],
   ['rallyframe.test.js', 'node-test'],
+  ['rallyvalues.test.js', 'node-test'],
   ['stagebinding.test.js', 'node-test'],
   ['rallywidgets.test.js', 'node-test'],
   ['rallylayouts.test.js', 'node-test'],

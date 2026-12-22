@@ -14,6 +14,16 @@ declare namespace SF {
     second: boolean;
     /** a picture for the podium (a data or file URL), when the app gave one */
     picture?: string;
+    /** from the Database, when the app gave them (source.people) */
+    nickname?: string;
+    callsign?: string;
+    team?: string;
+    make?: string;
+    /** pictures: the driver, the flag (a country code), the make logo, the team */
+    avatar?: string;
+    flag?: string;
+    makeLogo?: string;
+    teamPicture?: string;
   }
   interface RallyFrameClass {
     id: string;
@@ -66,6 +76,8 @@ declare namespace SF {
     classRecord: boolean;
     /** null: no personal best is known */
     pb: boolean | null;
+    /** the personal best before this run */
+    pbUs?: number | null;
     /** a max time or DNF: why ('breakdown', 'maxTime', 'marshal', 'missed' …), and how far the clock was */
     reason: string | null;
     stoppedUs: number | null;
@@ -154,6 +166,8 @@ declare namespace SF {
     laps: number;
     splits: number;
     lengthM: number;
+    /** 32 = 1/32 */
+    scale: number;
     surface: RallySurface;
     startType: RallyCfg['run']['startType'];
     maxUs: number;
@@ -362,6 +376,8 @@ declare namespace SF {
     championship?: () => { champ: RallyChampionship; rounds: readonly RallyRound[]; cfg?: RallyCfg; names?: Record<string, string> } | null;
     devices?: () => Record<number, RallyFrameDevice>;
     pictures?: () => Record<string, string>;
+    /** what the Database knows of a driver and a car, by entry */
+    people?: () => Record<string, RallyFramePerson>;
     practice?: () => RallyFramePractice | null;
   }
 }
@@ -457,5 +473,24 @@ declare namespace SF {
   interface WidgetLayout {
     /** a rally layout: for the whole hall, or for one stage */
     scope?: 'stage' | 'hall';
+  }
+}
+
+// ---- the values of a rally (renderer/rallyvalues.ts) ----
+declare namespace SF {
+  type RallyFramePerson = Partial<
+    Pick<RallyFrameCar, 'nickname' | 'callsign' | 'team' | 'make' | 'avatar' | 'flag' | 'makeLogo' | 'teamPicture'>
+  >;
+  interface RallyValueSpec {
+    key: string;
+    label: string;
+    group: string;
+    kind: 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'place' | 'yes';
+    /** stage: of a stage and the car on it; event: of the whole event */
+    scope: 'stage' | 'event';
+    /** a car has it without a stage: it can be a cell of a leaderboard row */
+    row?: boolean;
+    unit?: string;
+    sample: unknown;
   }
 }

@@ -101,8 +101,9 @@ const RallyFrameLib = (function (root: any) {
         rs = hall.results(),
         audit = hall.audit(),
         champ = src.championship?.() ?? null,
-        pics = src.pictures?.() ?? null;
-      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics];
+        pics = src.pictures?.() ?? null,
+        people = src.people?.() ?? null;
+      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics, people];
       if (wide && key.every((k, i) => k === wide!.key[i])) return wide;
       const stageRows = new Map(event.stages.map(s => [s.stage, St.stageResults(event, rs, cfg, s.stage)])),
         open = new Map<number, number>();
@@ -137,7 +138,8 @@ const RallyFrameLib = (function (root: any) {
           junior: e.tags.includes('junior'),
           rtr: e.rtr,
           second: event.entries.some(x => x.driverId === e.driverId && x.no < e.no),
-          ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {})
+          ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {}),
+          ...people?.[e.entryId]
         };
       const cells = Object.fromEntries(
         event.entries.map(e => [
@@ -337,6 +339,7 @@ const RallyFrameLib = (function (root: any) {
         record: ok && !!records.overall && row.us! < records.overall.us,
         classRecord: ok && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
         pb: pb === undefined ? null : ok && row.us! < pb,
+        pbUs: pb ?? null,
         reason: r.reason ?? null,
         stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,
         accepted: r.accepted !== false,
@@ -496,6 +499,7 @@ const RallyFrameLib = (function (root: any) {
         laps: rc.laps,
         splits: rc.splitsUsed ? rc.splits : 0,
         lengthM: s.lengthM,
+        scale: s.scale,
         surface: s.surface,
         startType: rc.startType,
         maxUs: rc.maxUs,

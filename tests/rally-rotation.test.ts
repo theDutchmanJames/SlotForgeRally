@@ -287,6 +287,14 @@ test('projected over-run from the cars left', () => {
   const l = R.lateState({ ...groupD, firstCallWall: F.at('20:30'), cars: 7, ran: 2 }, cfg());
   assert.equal(l.projectedEndWall, F.at('20:59:11'));
   assert.equal(l.lateMs, (4 * 60 + 11) * 1000);
+  // the same pace early in the slot is only a guess: the group came on time, so it is not late yet
+  const early = R.lateState({ ...groupD, firstCallWall: F.at('20:30'), nowWall: F.at('20:36'), cars: 8, ran: 0 }, cfg());
+  assert.deepEqual([early.overrunMs > 0, early.lateMs, early.amber], [true, 0, false]);
+  assert.equal(
+    R.lateState({ ...groupD, firstCallWall: F.at('20:33'), nowWall: F.at('20:36'), cars: 8, ran: 0 }, cfg()).lateMin,
+    3,
+    'what it came late counts at once'
+  );
   // from two cars on their own pace counts: 2 cars in 8 minutes = 4 minutes a car
   const own = R.lateState({ ...groupD, firstCallWall: F.at('20:30'), lastDoneWall: F.at('20:38'), cars: 5, ran: 2 }, cfg());
   assert.equal(own.projectedEndWall, F.at('20:54:56'));
