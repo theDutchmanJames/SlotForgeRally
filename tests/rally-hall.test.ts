@@ -344,6 +344,45 @@ test('a penalty that waits for the next run is put on it', () => {
   assert.deepEqual(b.hall.event().entries.find((x: Any) => x.no === 11).pending, []);
 });
 
+test('a penalty that waits after the last run: the Director puts it on a run or drops it', () => {
+  const setup = () => {
+    const b = bench(e => ({ ...e, overrides: { control: { scrutineering: true, parcFerme: true } } })),
+      cfg = b.hall.cfg();
+    b.run(2, 'e11', 26.58);
+    b.hall.change((e: Any) => RE.parcIn(e, 'e11', W.at('19:12'), cfg, { wall: W.at('19:01'), by: 'Desk' }), b.ctx());
+    b.hall.change((e: Any) => RE.parcOut(e, 'e11', cfg, { wall: W.at('19:12'), by: 'Desk' }), b.ctx());
+    return b;
+  };
+  const waiting = (b: Any) => b.hall.event().entries.find((x: Any) => x.no === 11).pending;
+  const line = (b: Any) => b.hall.finalCheck(W.at('21:40')).find((x: Any) => x.id === 'penalties');
+  const b = setup(),
+    [p] = waiting(b);
+  assert.deepEqual([p.sec, line(b).level], [10, 'block']);
+  // without a reason nothing happens
+  assert.match(b.hall.settlePending('e11', p.id, { apply: false, reason: ' ' }, b.ctx()).error, /Give a reason/);
+  assert.match(b.hall.settlePending('e11', 'nothing', { apply: false, reason: 'x' }, b.ctx()).error, /no such penalty/);
+  assert.equal(waiting(b).length, 1);
+  const done = b.hall.settlePending('e11', p.id, { apply: true, reason: 'last run was over' }, b.ctx());
+  assert.deepEqual([done.error, done.changed.runs], [undefined, ['e11@2']]);
+  assert.equal(b.result('e11@2').shownUs, 36580000);
+  assert.deepEqual([waiting(b), line(b).level], [[], 'ok']);
+  const a = b.hall.audit().pop();
+  assert.deepEqual([a.action, a.runId, a.reason], ['penalty', 'e11@2', 'last run was over']);
+  // dropped: the time stays, the audit trail says what it was
+  const c = setup();
+  assert.equal(c.hall.settlePending('e11', p.id, { apply: false, reason: 'the hall clock was wrong' }, c.ctx()).error, undefined);
+  assert.equal(c.result('e11@2').shownUs, 26580000);
+  const d = c.hall.audit().pop();
+  assert.deepEqual(
+    [d.action, d.entryId, d.before.sec, d.reason, line(c).level],
+    ['dropPenalty', 'e11', 10, 'the hall clock was wrong', 'ok']
+  );
+  // a car without a time cannot take it, and it keeps waiting
+  const n = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.no === 11 ? { ...x, pending: [p] } : x)) }));
+  assert.match(n.hall.settlePending('e11', p.id, { apply: true, reason: 'x' }, n.ctx()).error, /no run with a time/);
+  assert.equal(waiting(n).length, 1);
+});
+
 test('the live view: deltas, projected place, who is next', () => {
   // DATA: Sanne on Snow Pass against Lotte: 23.96 − 23.83 = +0.13, projected P2
   const b = bench(e => ({ ...e, slot: 4, state: 'running', entries: e.entries }), null);
