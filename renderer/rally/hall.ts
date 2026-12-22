@@ -61,6 +61,8 @@ const RallyHallLib = (function (root: any) {
     let seq = opts.state?.seq ?? 0,
       nowUs = opts.nowUs,
       wallAt0 = opts.state?.wallAt0 ?? (opts.wall === undefined ? 0 : opts.wall - opts.nowUs / 1000);
+    // is the time of day known? (wallAt0 itself can be 0: an app clock that counts from 1970)
+    let walled = opts.state ? opts.state.wallAt0 !== 0 : opts.wall !== undefined;
     const firstCall: Record<string, number> = { ...opts.state?.firstCall }, // the first call of a group on a stage in a slot
       toldLate = new Set<string>(opts.state?.toldLate || []),
       freeGroup: Record<number, string> = { ...opts.state?.freeGroup },
@@ -94,7 +96,12 @@ const RallyHallLib = (function (root: any) {
     // ---- results ----
     let known: { version: number; list: SF.RallyResult[] } | null = null;
     function results(): SF.RallyResult[] {
-      if (known?.version !== version) known = { version, list: St.results(event, [...runs.values()], cfg) };
+      if (known?.version !== version) {
+        // (a car the Director sent ahead of its group does not move the group on: Rot.stagesLeft)
+        const ahead = new Set(audits.filter(a => a.action === 'override').map(a => a.runId));
+        const list = St.results(event, [...runs.values()], cfg);
+        known = { version, list: ahead.size ? list.map(r => (ahead.has(r.runId) ? { ...r, ahead: true as const } : r)) : list };
+      }
       return known.list;
     }
     const resultOf = (runId: string) => results().find(r => r.runId === runId) || null;
@@ -277,7 +284,10 @@ const RallyHallLib = (function (root: any) {
     // ---- after every change ----
     function see(us: number, wall?: number) {
       if (us > nowUs) nowUs = us;
-      if (wall !== undefined) wallAt0 = wall - us / 1000;
+      if (wall !== undefined) {
+        wallAt0 = wall - us / 1000;
+        walled = true;
+      }
     }
     // the event follows its runs: provisional when every run has a result, a missed stage that was run after all, the next slot
     function settle(o: Output): Output {
@@ -363,7 +373,7 @@ const RallyHallLib = (function (root: any) {
 
     // how late each group is on its stage (only with a planned rotation that has started)
     function late(nowWall: number): (SF.RallyLateState & { key: string; stage: number; group: string; slot: number })[] {
-      if (context !== 'event' || event.state !== 'running' || !event.rotation || event.startWall === null || !wallAt0 || !['golf', 'fixed'].includes(cfg.groups.mode)) return []; // prettier-ignore
+      if (context !== 'event' || event.state !== 'running' || !event.rotation || event.startWall === null || !walled || !['golf', 'fixed'].includes(cfg.groups.mode)) return []; // prettier-ignore
       return Rot.occupancy(event, event.slot || 1, results()).flatMap(o => {
         if (!o.group || !o.fromSlot) return [];
         const g = event.groups.find(x => x.id === o.group)!,

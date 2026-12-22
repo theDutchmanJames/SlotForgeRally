@@ -9,7 +9,7 @@ const RallyRotationLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const Rng: typeof RallyRng = typeof module !== 'undefined' ? require!('./rng.js') : root.RallyRng;
   type Cfg = Pick<SF.RallyCfg, 'groups'>;
-  type Results = readonly Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall'>[];
+  type Results = readonly Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall' | 'ahead'>[];
   const MIN = 60000;
 
   // ---- groups ----
@@ -320,11 +320,12 @@ const RallyRotationLib = (function (root: any) {
   /** per group: the stages it has left, in the order of the plan */
   function stagesLeft(event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation'>, results: Results): Record<string, number[]> {
     const done = doneSet(results),
+      own = doneSet(results.filter(r => !r.ahead)), // (without the cars the Director sent ahead of their group)
       out: Record<string, number[]> = {};
     for (const g of event.groups) {
       const cars = carsOfGroup(g, event.entries);
       const row = (event.rotation?.cells || []).map(c => c[g.id] ?? null);
-      const any = row.map(st => st !== null && cars.some(e => done.has(ranKey(e.entryId, st))));
+      const any = row.map(st => st !== null && cars.some(e => own.has(ranKey(e.entryId, st))));
       out[g.id] = row.filter((st, i): st is number => {
         if (st === null) return false;
         return cars.every(e => done.has(ranKey(e.entryId, st))) || any.slice(i + 1).some(Boolean);

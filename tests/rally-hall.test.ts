@@ -185,6 +185,25 @@ test('who may be called: check-in, the rotation and the Director', () => {
   assert.match(b.cmd(3, 'call', { entryId: 'e99' }).error, /not in the event/);
 });
 
+test('a car the Director sends ahead does not move its whole group on', () => {
+  const b = bench();
+  b.run(2, 'e7', 26, { override: true, reason: 'has to leave early' }, 'Director');
+  assert.equal(b.result('e7@2').ahead, true);
+  b.ok(1, 'call', { entryId: 'e1' });
+  assert.equal(b.state(1), 'CarCalled', 'group A is still on stage 1');
+});
+
+test('how late a group is, also with an app clock that counts from 1970', () => {
+  const start = W.at('19:00'),
+    b = bench(),
+    late = (us: number) => {
+      const hall = H.create({ event: b.hall.event(), rulebook: null, nowUs: us, wall: start });
+      return hall.late(start + 40 * 60000).filter((l: Any) => l.lateMin > 0).length;
+    };
+  assert.ok(late(0) > 0);
+  assert.equal(late(start * 1000), late(0));
+});
+
 test('scrutineering blocks a call until the Director lets the car start, logged', () => {
   const b = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.no === 9 ? { ...x, scrut: x.scrut.slice(0, 1) } : x)) }));
   assert.equal(b.cmd(3, 'call', { entryId: 'e9' }).error, 'Car 9 failed scrutineering.');

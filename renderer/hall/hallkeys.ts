@@ -116,7 +116,7 @@ const HallKeysLib = (function (root: any) {
     const key = String(e.key).toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey;
     if (e.repeat || e.altKey) return null;
-    // (Windows keeps Ctrl+Esc for its Start menu, so Shift+Esc stops the hall too)
+    // (Shift+Esc on every key cap: Windows keeps Ctrl+Esc for its Start menu; where the app does get Ctrl+Esc it works too)
     if (key === 'escape' && (ctrl || e.shiftKey)) return { on: 'hall', what: 'stop' };
     const f = /^f([1-9])$/.exec(key);
     if (f) return !ctrl && !e.shiftKey && Number(f[1]) <= Math.min(5, stages) ? { on: 'timing', stage: Number(f[1]) } : null;

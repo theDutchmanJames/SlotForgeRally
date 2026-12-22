@@ -151,7 +151,7 @@ const HallBarLib = (function (root: any) {
     ['slot', 'Next slot', 'G', 'call groups on'],
     ['announce', 'Announce', 'A', 'standings'],
     ['screen', 'Run screen', 'F11', 'full screen'],
-    ['stop', 'Hall stop', 'Ctrl Esc', 'all power off']
+    ['stop', 'Hall stop', 'Shift Esc', 'all power off']
   ];
   const buttons = () => BUTTONS.map(([id, label, key, sub]) => `<button type="button" class="btn${id === 'stop' ? ' rh-stop' : ''}" data-hall="${id}"${id === 'stop' ? ' title="Every stage off, every countdown aborted (Ctrl+Esc, or Shift+Esc)"' : ''}><span>${label}</span><small><kbd>${key}</kbd>${sub}</small></button>`).join(''); // prettier-ignore
 

@@ -401,7 +401,7 @@ const HallControlLib = (function (root: any) {
     ['Focus', '<kbd>Ctrl 1</kbd>…<kbd>Ctrl 5</kbd> or click'],
     ['Focused desk', '<kbd>C</kbd> call <kbd>P</kbd> practice <kbd>Space</kbd> start <kbd>Esc</kbd> stop <kbd>B</kbd> max time <kbd>Enter</kbd> accept <kbd>R</kbd> re-run <kbd>N</kbd> next <kbd>M</kbd> note <kbd>T</kbd> time'], // prettier-ignore
     ['Timing backup', '<kbd>F1</kbd>…<kbd>F5</kbd> one per stage'],
-    ['Hall', '<kbd>G</kbd> next slot <kbd>Ctrl Esc</kbd> hall stop'],
+    ['Hall', '<kbd>G</kbd> next slot <kbd>Shift Esc</kbd> hall stop'],
     ['Help', '<kbd>Shift F1</kbd>']
   ];
   const at = (sel: string) => page!.querySelector(sel) as HTMLElement | null;

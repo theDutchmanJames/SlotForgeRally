@@ -250,6 +250,8 @@ declare namespace SF {
     before?: { status: RallyStatus | null; measuredUs: number | null; reason?: string };
     /** no run at all: a stage the car was out for (heavy damage) */
     made?: boolean;
+    /** the Director called the car although its group was not due there: the group itself has not moved on */
+    ahead?: true;
   }
 
   /** one line of the Director's final check */
