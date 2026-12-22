@@ -234,7 +234,7 @@ const RallyFrameLib = (function (root: any) {
       cfg: SF.RallyCfg,
       c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
     ): Frame['champ'] {
-      if (!c || !event.championship) return null;
+      if (!c || !event.championship || (event.simulated && !c.champ.simulated)) return null; // (a simulated rally never counts for a real one)
       const n = event.championship.round,
         rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);

@@ -191,7 +191,15 @@ const RallySampleLib = (function (root: any) {
       ...(flying ? { armUs: z - 5 * SEC } : { greenUs: z }),
       ...(stopped === null ? {} : { cut: { us: z + stopped, kind: 'maxTime' as const, why: 'breakdown', by: 'Desk' } })
     };
-    const accept: SF.RallyCorrection = { id: `${base.runId}/ok`, kind: 'accept', value: null, reason: '', by: 'Desk', wall: end, attempt: 1 };
+    const accept: SF.RallyCorrection = {
+      id: `${base.runId}/ok`,
+      kind: 'accept',
+      value: null,
+      reason: '',
+      by: 'Desk',
+      wall: end,
+      attempt: 1
+    };
     return { ...base, attempts: [attempt], corrections: [accept], counting: 1 };
   }
 
@@ -379,6 +387,7 @@ const RallySampleLib = (function (root: any) {
       id: 'winter-2026',
       name: 'Winter Series 2026–27',
       rulebookId: 'default',
+      simulated: true as const,
       rounds: [
         { n: 1, name: 'Club Night 1', date: '2026-10-27' },
         { n: 2, name: 'Club Night 2', date: '2026-11-24' },
