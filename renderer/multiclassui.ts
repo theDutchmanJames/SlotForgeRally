@@ -16,7 +16,8 @@ async function renderMultiClass(box: HTMLElement) {
     );
     const count = (rows: SF.RecordBase[]) => rows.filter(r => r.raceClass === id).length;
     const linked = systems.filter(
-      (p: SF.MultiClassSystem) =>
+      (p: any) =>
+        // any: one of the lists of every kind, read as a Multi-Class system
         (p.classes || []).some((c: { id: string }) => c.id === id) ||
         (p.driverClasses || []).some((a: { classId: string }) => a.classId === id)
     );
@@ -37,7 +38,8 @@ async function renderMultiClass(box: HTMLElement) {
     box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="mc-new"${profiles.length ? '' : ' hidden'}>＋ New multi-class system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
-            .map((p: SF.MultiClassSystem) =>
+            .map((p: any) =>
+              // any: one of the lists of every kind, read as a Multi-Class system
               sysCardHtml({
                 look: 'mc',
                 icon: 'layers',
@@ -135,7 +137,7 @@ async function renderMultiClass(box: HTMLElement) {
         (d.assignment !== 'roster'
           ? `<div class="mc-info">This existing system uses ${esc(d.assignment)} defaults. Its behavior is preserved until you switch. <button type="button" class="btn" id="mc-use-roster">Use driver assignments and matching cars</button></div>`
           : '') +
-        `<div class="mc-info">The class of every entry is chosen on Home, in its lane, for each race (and kept with the race setup). Here you can give drivers the class they start in; Home's <b>Copy these classes to the Multi-Class System</b> fills it from a race. On Home, a driver can only choose slotcars carrying the label of their class.</div><div id="mc-drivers"></div><div class="mc-info"><p>For teams or endurance swaps, assign every driver sharing the car to the same class. Assignments lock for the event and survive lane rotations and driver swaps.</p></div>`
+        `<div class="mc-info">The class of every entry is chosen on Home, in its lane, for each race (and kept with the race setup). Here you can give drivers the class they start in; Home's <b>Copy these classes to the Multi-Class System</b> fills it from a race. On Home, a driver can only choose slotcars carrying the label of their class.</div><div id="mc-drivers"></div><div class="mc-info"><p>For teams, assign every driver sharing the car to the same class. Assignments lock for the event and survive lane rotations and driver swaps.</p></div>`
     },
     {
       id: 'heats',

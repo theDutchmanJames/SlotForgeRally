@@ -58,20 +58,18 @@ const LiveHostLib = (function (root: any) {
     const s = session;
     return Object.fromEntries(
       s.hall.event().stages.flatMap(({ stage }) => {
-        const src = s.sources.of(stage);
+        const src = s.timing?.of(stage);
         if (!src) return [];
-        const facts = src.facts(stage),
-          st = src.status(),
-          ok = st.state !== 'off';
+        const ok = src.state !== 'bad';
         const device: SF.RallyFrameDevice = {
           source: src.name,
           ...(src.detail ? { port: src.detail } : {}),
           connected: ok,
-          sensors: facts.inputs.split(' · ').map(label => ({ role: label, label, ok })),
-          power: facts.power ? (s.hall.desk(stage)?.data.power ? 'on' : 'off') : 'none',
-          lights: facts.lights ? 'ready' : 'none',
+          sensors: src.inputs.split(' · ').map(label => ({ role: label, label, ok })),
+          power: src.power ? (s.hall.desk(stage)?.data.power ? 'on' : 'off') : 'none',
+          lights: src.lights ? 'ready' : 'none',
           marshal: 'none',
-          ...(st.state === 'ok' ? {} : { note: st.text })
+          ...(src.state === 'ok' ? {} : { note: src.why || src.text })
         };
         return [[stage, device]];
       })

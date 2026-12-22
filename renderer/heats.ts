@@ -35,7 +35,6 @@ const HeatsLib = (function (root: any) {
       heats: whole(s.heats, 3, 1, 200),
       each: whole(s.heatsEach, 3, 1, 50), // (perdriver: the number of heats of every driver)
       even: s.heatEven === 'yes' || s.heatEven === true, // (roundrobin: the same number of heats for everyone)
-      seeding: s.heatSeeding === 'mixed' || s.heatSeeding === 'speed' ? s.heatSeeding : 'random',
       by: s.heatBy === 'time' ? 'time' : s.heatBy === 'distance' ? 'distance' : 'laps',
       laps: whole(s.laps, 10, 1, 10000),
       distance: Math.max(0, Number(s.distance) || 0),
@@ -61,20 +60,12 @@ const HeatsLib = (function (root: any) {
 
   // Fills the heats one after the other. sizes: the number of cars of every heat; need[p]: how many heats participant p has to race.
   // Every heat takes the participants who still have to race the most heats (so everybody ends on exactly their number), and from those
-  //   mode "random": the ones who have met the others in this heat the least (so the opponents change);
-  //   mode "speed": the best ones (by ranks, lower is better), so the best race together;
-  //   mode "mixed": the best, then the worst, then the second best... so every heat has fast and slow drivers.
+  // the ones who have met the others in this heat the least (so the opponents change).
   // Gives the groups (arrays of participants), or null when it did not work out (the caller tries again with another shuffle).
-  function groupsByNeed({ count, sizes, need, mode, ranks, rnd }: SF.HeatGroupArgs) {
+  function groupsByNeed({ count, sizes, need, rnd }: SF.HeatGroupArgs) {
     const left = need.slice(),
       met = Array.from({ length: count }, () => Array(count).fill(0));
-    const base = shuffle([...Array(count).keys()], rnd),
-      at = Array(count);
-    base.forEach((p, n) => {
-      at[p] = n;
-    });
-    const rank = (p: number) => (ranks && Number.isFinite(ranks[p]) ? ranks[p] : Infinity);
-    const byRank = (a: number, b: number) => rank(a) - rank(b) || at[a] - at[b]; // (those without a rank come last, in the shuffled order)
+    const base = shuffle([...Array(count).keys()], rnd);
     const groups = [];
     for (const size of sizes) {
       const g: any[] = []; // any: participant numbers (the picks, which TypeScript cannot see are always set)
@@ -83,19 +74,13 @@ const HeatsLib = (function (root: any) {
         if (!pool.length) return null;
         const most = Math.max(...pool.map(p => left[p])),
           top = pool.filter(p => left[p] === most);
-        let pick;
-        if (mode === 'speed') pick = top.sort(byRank)[0];
-        else if (mode === 'mixed') {
-          const sorted = top.sort(byRank);
-          pick = g.length % 2 === 0 ? sorted[0] : sorted[sorted.length - 1];
-        } else {
-          let bs = null;
-          for (const p of top) {
-            const sc = g.reduce((a, m) => a + met[p][m], 0);
-            if (bs === null || sc < bs) {
-              bs = sc;
-              pick = p;
-            }
+        let pick,
+          bs = null;
+        for (const p of top) {
+          const sc = g.reduce((a, m) => a + met[p][m], 0);
+          if (bs === null || sc < bs) {
+            bs = sc;
+            pick = p;
           }
         }
         g.push(pick);
@@ -120,43 +105,15 @@ const HeatsLib = (function (root: any) {
   };
 
   // Everyone races the same number of heats (the number the participants need is the same for all), in heats of the size of the track.
-  function groupsPerDriver({
-    count,
-    lanes,
-    each,
-    mode,
-    ranks,
-    rnd
-  }: {
-    count: number;
-    lanes: number;
-    each: number;
-    mode: string;
-    ranks?: number[] | null;
-    rnd: () => number;
-  }) {
+  function groupsPerDriver({ count, lanes, each, rnd }: { count: number; lanes: number; each: number; rnd: () => number }) {
     const k = Math.min(lanes, count),
       slots = count * each,
       heats = Math.ceil(slots / k),
       sizes = evenSizes(slots, heats);
-    return tryGroups({ count, sizes, need: Array(count).fill(each), mode, ranks, rnd });
+    return tryGroups({ count, sizes, need: Array(count).fill(each), rnd });
   }
   // A number of heats that you choose, every heat full: the drivers who race one heat more than the others are chosen at random.
-  function groupsManual({
-    count,
-    lanes,
-    heats,
-    mode,
-    ranks,
-    rnd
-  }: {
-    count: number;
-    lanes: number;
-    heats: number;
-    mode: string;
-    ranks?: number[] | null;
-    rnd: () => number;
-  }) {
+  function groupsManual({ count, lanes, heats, rnd }: { count: number; lanes: number; heats: number; rnd: () => number }) {
     const k = Math.min(lanes, count),
       slots = heats * k,
       per = Math.floor(slots / count),
@@ -166,7 +123,7 @@ const HeatsLib = (function (root: any) {
     order.slice(0, extra).forEach(p => {
       need[p]++;
     });
-    return tryGroups({ count, sizes: Array(heats).fill(k), need, mode, ranks, rnd });
+    return tryGroups({ count, sizes: Array(heats).fill(k), need, rnd });
   }
   // Round robin leaves some drivers with one heat more than others: more heats are added, until everybody has raced as many as the busiest driver.
   function evenOut(groups: number[][], count: number, lanes: number, rnd: () => number) {
@@ -302,31 +259,27 @@ const HeatsLib = (function (root: any) {
   // (This gives the groups; assignLanes then gives every driver every lane once.)
   function rotation({ count, lanes, rnd }: { count: number; lanes: number; rnd: () => number }) {
     return count >= lanes
-      ? tryGroups({ count, sizes: Array(count).fill(lanes), need: Array(count).fill(lanes), mode: 'random', ranks: null, rnd })
+      ? tryGroups({ count, sizes: Array(count).fill(lanes), need: Array(count).fill(lanes), rnd })
       : Array.from({ length: lanes }, () => shuffle([...Array(count).keys()], rnd));
   }
 
   // The schedule of a setup for this many participants and lanes: one array per heat, each with { p: participant number, lane } entries.
-  // ranks[p]: how well participant p did in the latest qualifying (0 is best, null or missing when unknown); it is used when the setup asks for seeding.
   function plan({
     count,
     lanes,
     setup,
-    seed,
-    ranks
+    seed
   }: {
     count: number | string;
     lanes: number | string;
     setup?: Partial<SF.RaceSetup> | null;
     seed?: number | string;
-    ranks?: number[] | null;
   }) {
     count = whole(count, 0, 0, 1000);
     lanes = whole(lanes, 1, 1, 64);
     if (!count) return [];
     const o = optionsOf(setup),
-      rnd = makeRng(seed),
-      mode = o.seeding;
+      rnd = makeRng(seed);
     let groups = null;
     if (o.plan === 'rotation') groups = rotation({ count, lanes, rnd });
     else if (o.plan === 'roundrobin') {
@@ -334,11 +287,8 @@ const HeatsLib = (function (root: any) {
       if (o.even) groups = evenOut(groups, count, lanes, rnd);
     } else
       groups =
-        o.plan === 'perdriver'
-          ? groupsPerDriver({ count, lanes, each: o.each, mode, ranks, rnd })
-          : groupsManual({ count, lanes, heats: o.heats, mode, ranks, rnd });
+        o.plan === 'perdriver' ? groupsPerDriver({ count, lanes, each: o.each, rnd }) : groupsManual({ count, lanes, heats: o.heats, rnd });
     if (!groups) return E.buildSchedule({ count, lanes, plan: 'manual', heats: o.heats, rnd }); // (cannot happen with sensible numbers: the plan of the engine is the safety net)
-    if (mode === 'speed' && (o.plan === 'manual' || o.plan === 'perdriver')) groups.reverse(); // the heat of the best drivers comes last
     return assignLanes(groups, lanes, rnd);
   }
 
@@ -357,24 +307,22 @@ const HeatsLib = (function (root: any) {
   }
 
   // A key for a plan: the same key means the same plan. A plan that was changed by hand is only kept for the key it was changed under, so it goes away when the
-  // number of participants or the lanes change, when the heat settings change, when the plan is shuffled again or when the qualifying that it was seeded by changes.
+  // number of participants or the lanes change, when the heat settings change or when the plan is shuffled again.
   function planKey({
     count,
     lanes,
     setup,
     seed,
-    ranks,
     extra
   }: {
     count: unknown;
     lanes: unknown;
     setup: Partial<SF.RaceSetup> | null | undefined;
     seed: unknown;
-    ranks: unknown;
     extra?: unknown;
   }) {
     const o = optionsOf(setup);
-    return JSON.stringify([count, lanes, o.plan, o.heats, o.each, o.even, o.seeding, seed, ranks || null, ...(extra ? [extra] : [])]); // (extra: what else the plan is made from, such as a rotation setup)
+    return JSON.stringify([count, lanes, o.plan, o.heats, o.each, o.even, seed, ...(extra ? [extra] : [])]); // (extra: what else the plan is made from, such as a rotation setup)
   }
 
   // Swaps two places of a plan: a and b are { heat, lane } (both counted from 0). A place can be empty: then the driver of the other place moves there.
@@ -555,7 +503,6 @@ const HeatsLib = (function (root: any) {
       ? 'What a driver scores in a final is added to the heat result.'
       : 'The finals decide the final places.';
   // The name of a race: "Heat 2", or "Final A" (a saved heat result that has a final field is a final).
-  // (2.7.1) a round of a Qualy Shootout keeps its name ("Round 2", "Round 2, group 1")
   const raceName = (h: { final?: unknown; heat?: unknown; name?: unknown } | null | undefined) =>
     h && typeof h.name === 'string' && h.name ? h.name : h && h.final ? `Final ${h.final}` : `Heat ${h ? h.heat : ''}`;
   // Does every driver count the same number of heats? (the average always does; so does "best N" when nobody has fewer than N heats; dropping the worst heat takes one away from everyone with two or more)

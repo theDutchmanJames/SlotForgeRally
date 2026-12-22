@@ -37,7 +37,7 @@ const MainBar = (() => {
     }
     const right = document.createElement('span');
     right.className = 'mb-right';
-    right.innerHTML = `<span class="mb-lights" id="mb-lights" role="status"></span><button type="button" class="mb-find" id="mb-find" title="Find a page, a setting, a driver, a car or a track (Ctrl K)">${ico('search')}<span>Find</span><kbd>Ctrl K</kbd></button>`;
+    right.innerHTML = `<span class="mb-lights" id="mb-lights" role="status"></span><button type="button" class="mb-find" id="mb-find" title="Find a page, a setting, a driver, a car or a stage (Ctrl K)">${ico('search')}<span>Find</span><kbd>Ctrl K</kbd></button>`;
     right.append(liveButton());
     nav.replaceChildren(...grps, right);
     // (every tab says its name when the bar is so narrow that only the pictures show)
@@ -148,7 +148,8 @@ const MainBar = (() => {
       ...(state.raceCheckInput || {}),
       screens: screensNow(),
       raceOn: typeof raceActive === 'function' && raceActive(),
-      chips: full
+      chips: full,
+      stages: typeof StageSources !== 'undefined' ? StageSources.light(state.settings) : null
     });
   }
   // the live screens for the Sharing light: how many are on, and what is wrong with one
@@ -213,6 +214,11 @@ const MainBar = (() => {
       render();
       setTimeout(() => document.getElementById('sensortest')?.click(), 400);
       return;
+    } else if (go === 'desk' || go === 'stagetest') {
+      // (a stage that is not timed, or not tested)
+      state.tab = 'settings';
+      state.settingsSub = 'hardware';
+      state.hwSub = go === 'desk' ? 'desk' : 'test';
     } else {
       state.tab = 'settings';
       state.settingsSub =
@@ -420,8 +426,9 @@ const MainBar = (() => {
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
         { id: 'add:drivers', t: 'Add a driver', w: 'Database', icon: 'plus', words: ['new driver'] },
         { id: 'add:slotcars', t: 'Add a slotcar', w: 'Database', icon: 'plus', words: ['new car'] },
-        { id: 'add:tracks', t: 'Add a track', w: 'Database', icon: 'plus', words: ['new track'] },
+        { id: 'add:tracks', t: 'Add a stage', w: 'Database', icon: 'plus', words: ['new stage', 'track'] },
         { id: 'add:teams', t: 'Add a team', w: 'Database', icon: 'plus', words: ['new team'] },
+        { id: 'add:events', t: 'Add a rally', w: 'Race Setup', icon: 'plus', words: ['new rally', 'event'] },
         { id: 'add:racesetups', t: 'Add a race setup', w: 'Race Setup', icon: 'plus', words: ['new race setup'] },
         { id: 'help', t: 'Open Help', w: 'Help', icon: 'info', words: ['guides', 'manual'] },
         { id: 'guide', t: 'Run the setup guide again', w: 'Home', icon: 'arrow', words: ['first race', 'start here'] }
@@ -447,19 +454,17 @@ const MainBar = (() => {
       return false;
     };
     const SYSTEMS = {
+      rallies: 'events',
+      rulebooks: 'rulebooks',
+      classes: 'raceclasses',
       fuel: 'fuelrules',
       penalties: 'penaltysystems',
       damage: 'damagesystems',
-      safetycar: 'safetycarsystems',
       tyrewear: 'tyrewearsystems',
       weather: 'weathersystems',
-      pushsave: 'pushsavesystems',
       rotation: 'rotationsetups',
-      bop: 'bopsystems',
-      tokens: 'tokensystems',
       virtualrivals: 'virtualrivalsystems',
-      multiclass: 'multiclasssystems',
-      resources: 'resourcesystems'
+      multiclass: 'multiclasssystems'
     };
     const FORM = new Set([
       'drivers',
@@ -467,13 +472,14 @@ const MainBar = (() => {
       'tracks',
       'teams',
       'racesetups',
+      'events',
+      'rulebooks',
+      'raceclasses',
       'fuelrules',
       'penaltysystems',
       'damagesystems',
-      'safetycarsystems',
       'tyrewearsystems',
-      'weathersystems',
-      'pushsavesystems'
+      'weathersystems'
     ]);
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
     let gen = 0;
@@ -642,7 +648,7 @@ const MainBar = (() => {
     const rowsHtml = () => {
       let g = '';
       if (!res.list.length)
-        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a track, a race, a setting or a Help topic.'}</li>`;
+        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a stage, a rally, a race, a setting or a Help topic.'}</li>`;
       return res.list
         .map((x: any, i) => {
           // any: an item of Find (findindex.ts)
@@ -722,7 +728,7 @@ const MainBar = (() => {
       }
       if (x.kind === 'race') {
         if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });
-        return to({ focusSession: x.id, resultsSub: x.tokens ? 'tokens' : 'racing', tab: 'database', sub: 'results' });
+        return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });
       }
       if (a.id === 'book') return to({ tab: 'database', sub: 'results', resultsSub: 'racing' });
       if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id, champId: null, champTag: null });
@@ -814,7 +820,7 @@ const MainBar = (() => {
       if (!box) {
         box = document.createElement('div');
         box.className = 'mb-find-box';
-        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a driver, a car, a track, a race, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
+        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a driver, a car, a stage, a rally, a race, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
         document.body.append(box);
         const inp = box.querySelector('input');
         inp.oninput = () => {

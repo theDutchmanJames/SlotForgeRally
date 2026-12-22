@@ -26,7 +26,7 @@ function contribution(
     if (len > 0) target.distance = (target.distance || 0) + len;
   }
   for (const { lap: l, ordinal } of entries) {
-    if (!l || l.carId !== car.id || l.token) continue;
+    if (!l || l.carId !== car.id) continue;
     const date = dateOf(l.sessionId),
       at = Date.parse(l.date || date),
       track: Partial<SF.Track> = trackOf(l.trackId) || {},
@@ -86,6 +86,21 @@ function merge(parts: SF.CarContribution[]) {
   out.tracks = [...tracks.values()].sort((a, b) => a.first - b.first);
   return out;
 }
+// the laps and metres of rallies and practice (sqlite-rally.ts carDriven) on top of what the lap races say; every event is a session
+function withRally(
+  value: SF.CarContribution,
+  r: { laps: number; distanceM: number; lapsSince: number; distanceSince: number; last: number | null; events: number } | null | undefined
+): SF.CarContribution {
+  if (!r || !r.laps) return value;
+  const add = (a: { laps: number; distance: number | null }, laps: number, m: number) => ({ laps: a.laps + laps, distance: m > 0 ? (a.distance || 0) + m : a.distance }); // prettier-ignore
+  return {
+    ...value,
+    mileage: add(value.mileage, r.laps, r.distanceM),
+    since: add(value.since, r.lapsSince, r.distanceSince),
+    last: r.last === null ? value.last : Math.max(value.last ?? r.last, r.last),
+    sessionCount: (value.sessionCount ?? value.sessions.length) + r.events
+  };
+}
 function details(value: SF.CarContribution, nameOf: (trackId: string | undefined) => string | undefined, wins: number) {
   const rows = value.tracks
     .map((r: SF.CarTrackPart) => ({
@@ -126,5 +141,5 @@ const encode = (value: unknown) =>
   JSON.stringify(value, (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? { nonfinite: String(v) } : v));
 const decode = (value: string) =>
   JSON.parse(value, (_k, v) => (v && typeof v === 'object' && Object.keys(v).length === 1 && v.nonfinite ? Number(v.nonfinite) : v));
-module.exports = { empty, contribution, merge, details, encode, decode };
+module.exports = { empty, contribution, merge, withRally, details, encode, decode };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

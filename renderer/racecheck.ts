@@ -66,11 +66,9 @@ const RaceCheckLib = (function (root: any) {
               ? 'Driver and car ready'
               : o.kind === 'teams'
                 ? `${plural(o.entries, 'team', 'teams')} with a car`
-                : o.kind === 'seats'
-                  ? `${plural(o.entries, 'participant', 'participants')}, a car on every lane`
-                  : o.kind === 'heats'
-                    ? `${plural(o.entries, 'participant', 'participants')} with a car`
-                    : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
+                : o.kind === 'heats'
+                  ? `${plural(o.entries, 'participant', 'participants')} with a car`
+                  : `Drivers and cars on ${o.entries === o.lanes ? 'all ' : ''}${plural(o.entries, 'lane', 'lanes')}`,
           sub: o.names || ''
         });
       if (o.trackName && !issues.some((t: string) => /track|lanes/i.test(t)))
@@ -101,9 +99,12 @@ const RaceCheckLib = (function (root: any) {
     // (what must be fixed first, then what is good to know, then what is ready)
     race.sort((a, b) => (RANK as Record<string, number>)[b.level] - (RANK as Record<string, number>)[a.level]);
     // ---- the timing hardware ----
-    const tm = chip('tm'),
-      timing = [];
-    if (tm) {
+    // (a line per stage once the stages have their sources; until then the one interface of the lap race)
+    const stages = !o.raceOn && o.stages ? o.stages : null,
+      tm = chip('tm'),
+      timing: SF.RaceCheckItem[] = stages ? [...stages] : [];
+    if (stages) timing.sort((a, b) => (RANK as Record<string, number>)[b.level] - (RANK as Record<string, number>)[a.level]);
+    else if (tm) {
       const lvl = tm.state === 'on' || tm.state === 'ok' ? 'ok' : tm.state === 'warn' || tm.state === 'bad' ? 'bad' : 'bad';
       timing.push({
         level: lvl,
@@ -121,7 +122,7 @@ const RaceCheckLib = (function (root: any) {
       });
     }
     const unused = chip('unused');
-    if (unused)
+    if (unused && !stages)
       timing.push({
         level: 'warn',
         title: unused.text,
@@ -161,7 +162,13 @@ const RaceCheckLib = (function (root: any) {
           : o.hasSetup
             ? 'Ready to start'
             : '';
-    sections[1].note = timing[0] && timing[0].level === 'ok' ? 'Counting laps' : timing.length ? 'Not counting laps' : '';
+    sections[1].note = stages
+      ? `${stages.filter(x => x.level !== 'bad').length} of ${plural(stages.length, 'stage', 'stages')} timed`
+      : timing[0] && timing[0].level === 'ok'
+        ? 'Counting laps'
+        : timing.length
+          ? 'Not counting laps'
+          : '';
     sections[2].note = sections[2].level === 'ok' ? 'Shared' : '';
     // (sharing that is off is grey, not red: it is a choice)
     return {

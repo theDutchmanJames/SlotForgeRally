@@ -99,6 +99,8 @@ function updateRecord(s: WorkingStore, { entity: table, recordId, patch, expecte
   // any: command payload (checked here)
   entity(table);
   s.expect(table, recordId, expectedRevision);
+  if (table === 'rulebooks' && recordId === 'default')
+    throw Error('The Default rulebook is built in and cannot be changed. Copy it first.');
   if (!object(patch)) throw Error('Invalid record patch.');
   patch = { ...patch };
   delete patch.id;
@@ -119,8 +121,6 @@ function setSettings(s: WorkingStore, { patch, expectedRevision }: any) {
   // any: command payload (checked here)
   expectMeta(s, 'settings', expectedRevision);
   if (!object(patch)) throw Error('Invalid settings patch.');
-  if (Object.hasOwn(patch, 'tokenSessions'))
-    patch = { ...patch, tokenSessions: require('./sqlite-finalization').tokenSettings(s, patch.tokenSessions) };
   ensureMeta(s, 'settings');
   for (const [key, value] of Object.entries(patch)) setPath(s, '@meta', 'settings', [key], value);
   return { revision: s.revision('@meta', 'settings') };
@@ -237,6 +237,7 @@ function removeRecord(
   entity(table, true);
   if (table === 'sessions') return s.deleteSession({ sessionId: recordId, expectedRevision });
   s.expect(table, recordId, expectedRevision);
+  if (table === 'rulebooks' && recordId === 'default') throw Error('The Default rulebook is built in and cannot be deleted.');
   const deps = new Set<string>(Cascades.dependencies(table));
   const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table, as record-cascades reads them
     before = new Map<string, SF.RecordBase[]>();

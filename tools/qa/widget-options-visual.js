@@ -1,13 +1,12 @@
-// Exercise all Tyre/Push & Save looks and wrapped text at actual screen sizes.
+// Exercise all Tyre looks and wrapped text at actual screen sizes.
 const cases=[
  ['tyrelife',{look:'wear',showTemperature:true,showName:true}],
  ['tyrelife',{look:'ring',showTemperature:true}],
  ['tyrelife',{look:'bar',showName:true,showGrip:true,showTemperature:true}],
  ['tyrelife',{look:'bar',dir:'vertical',showName:true,showGrip:true}],
  ['tyrelife',{look:'number',showTemperature:true,showName:true}],
- ['pace',{look:'gauge',showRef:true}],['pace',{look:'wear'}],['pace',{look:'bar',showRef:true}],
  ['fuel',{mode:'number'}],['fuel',{mode:'both',dir:'vertical'}],
- ['swapsignal',{text:'CHANGE DRIVERS',names:true}],['textlane',{text:'{name} · {best}'}]
+ ['textlane',{text:'{name} · {best}'}]
 ];
 document.body.innerHTML='<main id="audit" style="padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px"></main>';
 await document.fonts.ready;
@@ -28,6 +27,6 @@ for(const [index,[type,opt]] of cases.entries()){
  }
  host.style.width='100%';host.style.height='';WidgetView.fit(el,WidgetPreview.content(w)||{});for(const n of el.val.querySelectorAll('.ftxt'))if(!Frame.textFits(n))failures.push(type+' final bar clipping');
  const bar=el.val.querySelector('.tt-widgetbar .fbar'),details=el.val.querySelector('.twbar-details');if(bar&&details&&bar.getBoundingClientRect().bottom>details.getBoundingClientRect().top)failures.push(type+' bar overlaps supporting text');
- const pic=el.val.querySelector('.twpic,.twringw,.psgauge');if(pic&&pic.getBoundingClientRect().height<24)failures.push(type+' icon too small');
+ const pic=el.val.querySelector('.twpic,.twringw');if(pic&&pic.getBoundingClientRect().height<24)failures.push(type+' icon too small');
 }
 return {results,failures};

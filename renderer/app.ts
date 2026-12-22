@@ -24,7 +24,7 @@ const state: SF.AppState = {
   setupSub: 'setups',
   customSub: 'layouts',
   settingsSub: 'overview',
-  hwSub: 'trackmate',
+  hwSub: 'desk',
   editing: null
 };
 
@@ -401,10 +401,10 @@ function renderCalculationSettings(box: HTMLElement) {
 }
 
 // Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch) and DS Electronics (DS-030 to DS-300 RC timing).
-// At the top the person chooses the timing hardware IN USE, one at a time (Hardware.timingChosen): only that one connects by itself at the start, counts laps in a race and is shown on Home and on the race screen.
-// The other pages stay usable for setting up and testing; a page that is not the one in use says so and has a "Use this one" button.
+// Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The lap race, until it goes, still counts its laps with one
+// interface (Hardware.timingChosen, Devices.lapSource), chosen on the page Lap race.
 async function setTimingHw(id: string): Promise<boolean | void> {
-  // saves the choice and lets go of the hardware that was in use; connecting the new one and drawing the page is up to the caller
+  // saves the choice for the lap race; the devices stay connected (they may time a stage), only the board with the lap race sketch is let go
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
     Dialog.alert('Finish or leave the race before changing its timing hardware.');
@@ -422,16 +422,10 @@ async function setTimingHw(id: string): Promise<boolean | void> {
   }
   if (old !== id) {
     try {
-      if (old === 'trackmate' && typeof hw !== 'undefined' && hw.open && typeof tmClose === 'function') await tmClose();
-    } catch (x) {
-      /* already gone */
-    }
-    try {
       if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
     } catch (x) {
       /* already gone */
     }
-    if (old === 'ds' && typeof dscClose === 'function') await dscClose();
   }
 }
 // Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
@@ -451,8 +445,9 @@ const timingConnectedNow = () => ({
 });
 function unusedTimingConnected(settings = state.settings) {
   const chosen = Hardware.timingChosen(settings),
-    on = timingConnectedNow();
-  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen);
+    on = timingConnectedNow(),
+    stages = Object.values(settings.stageSources || {}); // (a device that times a stage is not idle)
+  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen && !stages.some(s => s.device === id));
 }
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
@@ -460,6 +455,11 @@ const hwPortUse = {
   mega: (p: unknown) => mgUsePort(p),
   ds: (p: unknown) => dscUsePort(p)
 };
+// a port as a device of a kind: the three above, or any kind that registered itself (devices.ts)
+const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
+  (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id]?.(port) ??
+  Devices.kind(id)?.usePort?.(port) ??
+  Promise.resolve(false);
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
 async function reconnectTiming(id: string) {
@@ -479,7 +479,7 @@ async function reconnectTiming(id: string) {
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
       port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
-        return x !== cur && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
+        return x !== cur && !Devices.claimedBy(x) && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
       });
     if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
   } catch (x: unknown) {
@@ -490,6 +490,39 @@ async function reconnectTiming(id: string) {
     why: `${(TIMING_NAMES as Record<string, string>)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
   };
 }
+// a plugged-in device is what the person says it is: remembered and connected. lap: it also counts the laps of the lap race from now on
+async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?: boolean } = {}) {
+  if (raceKept()) {
+    await Dialog.alert('Finish or leave the race before changing its timing hardware.');
+    return { ok: true };
+  }
+  const key = HwDetect.KEYS[id],
+    patch: Partial<SF.Settings> = key
+      ? { [key]: { vid: offer.info.usbVendorId, pid: offer.info.usbProductId, at: new Date().toISOString() } }
+      : {}; // (a kind that remembers its devices itself)
+  // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
+  if (id === 'ds') {
+    const cur = state.settings.dsType || '';
+    patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';
+  }
+  try {
+    state.settings = await api.setSettings(patch);
+    // (only an interface of the lap race can count its laps)
+    if (o.lap !== false && Hardware.TIMING.some(t => t[0] === id) && (await setTimingHw(id)) === false) return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
+  }
+  let ok = false,
+    error = '';
+  try {
+    ok = await hwUsePort(id, offer.port);
+  } catch (e) {
+    error = e && (e as Error).message ? (e as Error).message : String(e);
+  }
+  if (!ok) return { ok: false, error };
+  await render();
+  return { ok: true };
+}
 function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;
   // (2.4.0, SlotForgeRestyle.md "Plugged In") the card says why it asks, keeps a failed connect on the card, takes the DS model, and can undo "Not timing hardware"
@@ -498,40 +531,7 @@ function mountHwDetect() {
       const chosen = Hardware.timingChosen(state.settings);
       return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
     },
-    async use(id: string, offer: SF.HwOffer, o: { ds?: string } = {}) {
-      if (raceKept()) {
-        await Dialog.alert('Finish or leave the race before changing its timing hardware.');
-        return { ok: true };
-      }
-      const patch: Partial<SF.Settings> = {
-        [(HwDetect.KEYS as Record<string, string>)[id]]: {
-          vid: offer.info.usbVendorId,
-          pid: offer.info.usbProductId,
-          at: new Date().toISOString()
-        }
-      };
-      // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
-      if (id === 'ds') {
-        const cur = state.settings.dsType || '';
-        patch.dsType = ['ds030', 'ds200b', 'ds300rc'].includes(cur) ? cur : o.ds === 'ds200' ? 'ds200' : 'ds300';
-      }
-      try {
-        state.settings = await api.setSettings(patch);
-        if ((await setTimingHw(id)) === false) return { ok: true };
-      } catch (e) {
-        return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
-      }
-      let ok = false,
-        error = '';
-      try {
-        ok = await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](offer.port);
-      } catch (e) {
-        error = e && (e as Error).message ? (e as Error).message : String(e);
-      }
-      if (!ok) return { ok: false, error };
-      await render();
-      return { ok: true };
-    },
+    use: hwUseOffer,
     confirmIgnore: (offer: SF.HwOffer) =>
       Dialog.confirm(
         `Set ${HwDetect.describe(offer.info).name} aside?
@@ -587,15 +587,13 @@ function startHwDetect() {
         settings: state.settings,
         chosen,
         open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
+        connected: timingConnectedNow(),
         racing: raceKept(),
         faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
       };
     },
     connect: async (id: string, port: unknown) => {
-      if (
-        (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id] &&
-        (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))
-      ) {
+      if (await hwUsePort(id, port)) {
         hwNoteUsed(id).catch(() => {});
         if (['home', 'settings'].includes(state.tab) && !state.editing) render();
       }
@@ -649,24 +647,8 @@ async function settingsStorageHtml() {
     : '';
   return {
     backend: storage.backend,
-    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Any pre-conversion JSON files are retained, but no longer receive updates. Make a backup before moving to an older build.</p>' : '<p>SQLite saves individual records without rewriting the whole collection. SlotForge Rally will restart, convert and verify a separate copy, then switch storage. Your original files are kept. Allow enough disk space for the original files, recovery copy and SQLite database.</p><button class="btn" id="sqliteactivate">Convert to SQLite and restart…</button>'}${storageUsage}<p id="storagemsg" role="status"></p>`
+    html: `<div class="row"><strong>${storage.backend === 'sqlite' ? 'SQLite database' : 'JSON database'}</strong></div><p>Saved in: <code>${esc(path)}</code></p>${storage.backend === 'sqlite' ? '<p>Changes are saved by the SQLite worker. Make a backup before moving to an older build.</p>' : ''}${storageUsage}`
   };
-}
-function settingsStorageBind() {
-  const $ = (id: string) => document.getElementById(id);
-  if ($('sqliteactivate'))
-    $('sqliteactivate').onclick = async () => {
-      const button = $('sqliteactivate');
-      button.disabled = true;
-      try {
-        const result = await api.activateSqlite();
-        $('storagemsg').textContent = result.restarting ? 'Restarting to convert a verified copy…' : 'Conversion cancelled.';
-      } catch (e: unknown) {
-        $('storagemsg').textContent = (e as Error).message;
-      } finally {
-        button.disabled = false;
-      }
-    };
 }
 // only: the topics of General that this page shows (2.4.0, Settings Hub: Display and units, Home and club, Performance, Updates and help)
 async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
@@ -703,7 +685,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the Live Race pages and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
     <div class="field" style="max-width:480px"><label for="speedunit">Speed unit in the tables (Results and Records, the PDF of a session)</label>
       <select id="speedunit">${Speed.UNITS.map(([k, t]) => `<option value="${k}"${k === su ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">The average speed and the scale speed of the laps, sessions, stints and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
+      <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
     <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the race report, the heat list, the standings, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
       <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF of a race can change it too.</span></div>
@@ -1335,6 +1317,7 @@ async function render() {
   if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
   if (typeof LiveScreens !== 'undefined') LiveScreens.hide();
+  if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
   const pick = async (id: string) => {
     if (typeof editorDirty === 'function' && editorDirty()) {
       const ed = state.editing,
@@ -1348,7 +1331,7 @@ async function render() {
     state.tab = id;
     render();
   };
-  renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS);
+  renderTabs(tabsEl, tabsNow(), state.tab === 'results' ? RallyResults.tab() : state.tab, pick, TAB_ICONS); // (Results is a page under Hall Control, not a tab)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
     if (state.tab === 'home') {
@@ -1358,6 +1341,7 @@ async function render() {
     } // (the laps for the cards on Home are fetched again every time Home is shown)
     else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'live') await LiveScreens.render(view);
+    else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
@@ -1441,9 +1425,8 @@ function bootFailed(e?: Error) {
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
-  if (api.onHwChoose && typeof tmAutoConnect === 'function') tmAutoConnect(); // the remembered Trackmate, if it is plugged in
   if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
-  if (typeof dscAutoConnect === 'function') await dscAutoConnect(); // (2.3.0: the remembered DS interface)
+  if (typeof HallDevices !== 'undefined') await Promise.all([Devices.autoConnect(), StageHwView.load()]); // every device of the hall that is remembered and plugged in
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()
   .catch(bootFailed)

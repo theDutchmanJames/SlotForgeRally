@@ -10,7 +10,7 @@ declare namespace SF {
     [extra: string]: unknown;
   }
 
-  /** Track (tracks) */
+  /** Stage (tracks) */
   interface Track extends RecordBase {
     /** Name */
     name?: string;
@@ -18,9 +18,37 @@ declare namespace SF {
     lanes?: Num;
     /** Scale */
     scale?: string;
-    /** Track Surface */
-    surface?: string;
-    /** Track length (metres) */
+    /** Surface */
+    surface?: "gravel" | "tarmac" | "snow" | "mixed";
+    /** Colour */
+    colour?: string;
+    /** Kind of stage */
+    type?: "lapLoop" | "pointToPoint" | "crossover" | "longLoop";
+    /** Laps in a run */
+    laps?: Num;
+    /** How the two lanes are used */
+    crossoverMode?: "double" | "parallel";
+    /** The car starts on */
+    crossoverStartLane?: "1" | "2";
+    /** It has a start and a finish beam */
+    startFinish?: "" | "yes";
+    /** How a run ends */
+    finishBy?: "beam" | "hand";
+    /** Split beams */
+    splits?: Num;
+    /** Names of the splits */
+    splitNames?: string[];
+    /** Sensors this stage needs */
+    roles?: unknown;
+    /** Start lights on the board */
+    lights?: "" | "yes";
+    /** The board switches the track power */
+    powerRelay?: "" | "yes";
+    /** Marshal button */
+    marshalButton?: "" | "yes";
+    /** Rules of this stage */
+    overrides?: unknown;
+    /** Length (metres) */
     length?: Num;
     /** Lane length modifier */
     laneModifier?: "none" | "bends" | "measured";
@@ -52,7 +80,7 @@ declare namespace SF {
 
   /** Slot car (slotcars) */
   interface Slotcar extends RecordBase {
-    /** Race Class */
+    /** Class */
     raceClass?: string;
     /** Brand */
     brand?: string;
@@ -68,6 +96,16 @@ declare namespace SF {
     availability?: "" | "Kept for one driver" | "Out for repair";
     /** Scale */
     scale?: string;
+    /** First rallied (year) */
+    firstRallied?: Num;
+    /** Rear axle width (mm) */
+    rearAxleMm?: Num;
+    /** Ready-to-run car */
+    rtr?: "" | "yes";
+    /** Inline motor */
+    motorInline?: "" | "yes";
+    /** Setups */
+    setups?: { id: string; name: string; tyres?: string; gearing?: string; notes?: string }[];
     /** Motor */
     motor?: string;
     /** Tyres */
@@ -120,6 +158,10 @@ declare namespace SF {
     dateOfBirth?: string;
     /** Country flag */
     flag?: string;
+    /** Junior */
+    junior?: "" | "yes";
+    /** Notes */
+    notes?: string;
     /** Avatar */
     avatar?: string;
   }
@@ -140,28 +182,16 @@ declare namespace SF {
   interface RaceSetup extends RecordBase {
     /** Name */
     name?: string;
-    /** Minutes of each round */
-    shootRounds?: string;
-    /** Lanes */
-    shootLanes?: "keep" | "rotate";
-    /** Break between rounds (seconds) */
-    shootBreak?: Num;
-    /** The start lights begin by themselves when the break is over */
-    shootBreakAuto?: "no" | "yes";
     /** Session type */
-    sessionType?: "practice" | "qualifying" | "shootout" | "race" | "heats" | "endurance" | "tokens" | "solo" | "timed";
+    sessionType?: "practice" | "race" | "heats" | "solo" | "timed";
     /** Track */
     track?: string;
-    /** Time Token profile */
-    tokenSystem?: string;
     /** Which lane the car is on */
     soloSwitch?: "button" | "auto";
     /** Rotation setup */
     rotation?: string;
     /** The heats are raced by */
     participants?: "drivers" | "teams";
-    /** The cars */
-    heatCars?: "driver" | "lanes";
     /** Which driver of a team drives a heat */
     teamDriver?: "order" | "random" | "chosen";
     /** How the heats are planned */
@@ -172,26 +202,18 @@ declare namespace SF {
     heatsEach?: Num;
     /** Give everyone the same number of heats */
     heatEven?: "no" | "yes" | true | false;
-    /** Who races together */
-    heatSeeding?: "random" | "mixed" | "speed";
     /** Break between heats (seconds) */
     breakSeconds?: Num;
     /** The start lights begin by themselves when the break is over */
     breakAuto?: "no" | "yes" | true | false;
     /** The race is over after */
     raceBy?: "laps" | "time" | "distance";
-    /** The race is over after */
-    enduranceBy?: "time" | "laps" | "distance" | "heats";
     /** Each heat is over after */
     heatBy?: "laps" | "time" | "distance";
     /** Number of laps */
     laps?: Num;
     /** Distance of the race (metres) */
     distance?: Num;
-    /** The lanes drive */
-    distanceMode?: "same" | "laps" | "manual";
-    /** Distance of every lane (metres), lane 1 first */
-    laneDistances?: string;
     /** A distance that is not a whole number of laps */
     distanceRound?: "up" | "nearest";
     /** The race may take at most (minutes, 0 = no limit) */
@@ -230,58 +252,6 @@ declare namespace SF {
     finalDuration?: Num;
     /** Distance of a final (metres, 0 = the same as a heat) */
     finalDistance?: Num;
-    /** The swaps are counted in */
-    swapUnit?: "minutes" | "laps" | "distance";
-    /** A swap by distance is due */
-    swapWhere?: "line" | "anywhere";
-    /** A swap is needed */
-    swapMode?: "every" | "moments" | "free";
-    /** A swap is needed every (minutes or laps) */
-    swapEvery?: Num;
-    /** A swap is needed every (metres) */
-    swapEveryDist?: Num;
-    /** A swap is needed at these moments of the race */
-    swapMoments?: string;
-    /** A swap is needed at these distances of the race (metres) */
-    swapMomentsDist?: string;
-    /** Shortest time at the wheel (minutes or laps, 0 = no limit) */
-    stintMin?: Num;
-    /** Shortest distance at the wheel (metres, 0 = no limit) */
-    stintMinDist?: Num;
-    /** Longest time at the wheel (minutes or laps, 0 = no limit) */
-    stintMax?: Num;
-    /** Longest distance at the wheel (metres, 0 = no limit) */
-    stintMaxDist?: Num;
-    /** Least a driver has to drive in the whole race (minutes or laps, 0 = no limit) */
-    totalMin?: Num;
-    /** Least a driver has to drive in the whole race (metres, 0 = no limit) */
-    totalMinDist?: Num;
-    /** Most a driver may drive in the whole race (minutes or laps, 0 = no limit) */
-    totalMax?: Num;
-    /** Most a driver may drive in the whole race (metres, 0 = no limit) */
-    totalMaxDist?: Num;
-    /** Warn this long before a swap is due (minutes or laps, 0 = no warning) */
-    swapWarn?: Num;
-    /** Warn this far before a swap is due (metres, 0 = no warning) */
-    swapWarnDist?: Num;
-    /** The swap is made when */
-    swapConfirm?: "both" | "sensor" | "button";
-    /** The car has to stand on the pit sensor this long to swap (seconds) */
-    swapSeconds?: Num;
-    /** The driver who steps in is */
-    swapNext?: "order" | "chosen" | "random";
-    /** Seconds to make the swap once it is due */
-    swapGrace?: Num;
-    /** While a swap is not made */
-    swapLate?: "count" | "stop";
-    /** Penalty points for a swap that is not made in time (0 = none) */
-    swapPenalty?: Num;
-    /** Give the penalty again every (seconds, 0 = once) */
-    swapRepeat?: Num;
-    /** A swap before the shortest stint is over */
-    swapEarly?: "allow" | "penalty";
-    /** Penalty points for every driver who drove less than the least (0 = none) */
-    minPenalty?: Num;
     /** Out after at least (seconds) */
     lightsMin?: Num;
     /** Out after at most (seconds) */
@@ -292,8 +262,6 @@ declare namespace SF {
     restartAfterRed?: "resume" | "countdown";
     /** The first lap */
     firstLap?: "skip" | "count";
-    /** Sensor must be blocked for this long to start a pit stop (seconds) */
-    pitHold?: Num;
     /** When a driver presses the call button */
     trackCallAction?: "yellowred" | "yellow" | "red" | "power" | "none";
     /** Track power during Yellow */
@@ -308,34 +276,14 @@ declare namespace SF {
     penaltySystem?: string;
     /** Damage System */
     damageSystem?: string;
-    /** Safety Car System */
-    safetyCar?: string;
     /** Tyre Wear System */
     tyreWear?: string;
     /** Weather System */
     weather?: string;
-    /** Resource System */
-    resourceSystem?: string;
     /** Multi-Class System */
     multiClass?: string;
-    /** Push & Save System */
-    pushSave?: string;
-    /** Balance of Power */
-    bop?: "off" | "on";
-    /** Balance of Power profile */
-    bopSystem?: string;
-    /** Turn selected systems on or off */
-    disabledSystems?: string;
     /** Plugin race rules */
     rulePlugin?: "";
-    /** Service Stop */
-    serviceStop?: "off" | "on";
-    /** End pit stop */
-    pitHoldMode?: "auto" | "manual" | "driver";
-    /** Fuel, tyres and repairs */
-    pitServiceWork?: "systems" | "overlap" | "add";
-    /** Fixed service time (seconds) */
-    pitHoldSeconds?: Num;
     /** Timing Page/Race Screen — Main */
     layout?: string;
     /** Timing Page/Race Screen — Second Display */
@@ -346,14 +294,6 @@ declare namespace SF {
     startPower?: "on" | "off";
     /** Track Call Button */
     trackCallSummary?: unknown;
-    /** A pit stop starts when */
-    boxPit?: "both" | "sensor" | "button";
-    /** Lane power */
-    boxLanePower?: "retired" | "off";
-    /** The board beeps the countdown and GO */
-    boxBeeps?: "yes" | "no";
-    /** The status pixel of each lane shows the lane colour */
-    boxLaneLights?: "no" | "yes";
   }
 
   /** Fuel system (fuelrules) */
@@ -368,12 +308,6 @@ declare namespace SF {
     rate?: Num;
     /** Fuel maths */
     fuelMath?: unknown;
-    /** Legacy Push & Save reference */
-    paceSource?: "constant" | "track" | "manual";
-    /** Track */
-    paceTrack?: string;
-    /** Manual reference lap time */
-    paceManual?: Num;
     /** When the fuel runs out */
     empty?: "retire" | "stop" | "warn";
   }
@@ -434,8 +368,6 @@ declare namespace SF {
     unit?: "lap" | "distance";
     /** Tyres also wear in practice */
     practice?: "off" | "on";
-    /** Tyres also wear in qualifying */
-    qualifying?: "off" | "on";
     /** Tyres */
     tyres?: unknown;
     /** Simulate tyre temperature */
@@ -456,7 +388,7 @@ declare namespace SF {
     zeroPoints?: Num;
     /** Changing tyres takes */
     changeSeconds?: Num;
-    /** Together with the other work in the stop (refuelling, repair, driver swap) */
+    /** Together with the other work in the stop (refuelling, repair) */
     stop?: "overlap" | "add";
     /** Wear in the weather */
     mult?: unknown;
@@ -484,100 +416,6 @@ declare namespace SF {
     call2?: Num;
     /** Third audio call */
     call3?: Num;
-  }
-
-  /** Safety car system (safetycarsystems) */
-  interface SafetyCarSystem extends RecordBase {
-    /** Name */
-    name?: string;
-    /** Reference Track */
-    safetyTrack?: string;
-    /** Enforce Safety Car target pace */
-    targetOn?: "off" | "on";
-    /** Target lap time */
-    target?: Num;
-    /** Penalty points for failing target lap time */
-    pointsOn?: "off" | "on";
-    /** Points for each failed target lap */
-    points?: Num;
-    /** Reduce service work in the pits */
-    pitOn?: "off" | "on";
-    /** Service work reduction */
-    pitPercent?: Num;
-    /** Random Flags */
-    rndOn?: "off" | "on";
-    /** Hold cars at pit exit during a Random Flag */
-    rndPitExit?: "off" | "on";
-    /** Race Director instruction */
-    rndNote?: string;
-    /** Where in the race a flag can come */
-    rndLine?: unknown;
-    /** How many flags */
-    rndMode?: "exact" | "range" | "atleast";
-    /** Number of flags (N) */
-    rndMin?: Num;
-    /** Up to (M) */
-    rndMax?: Num;
-    /** Chance of one more flag */
-    rndMore?: Num;
-    /** Chance that a race has random flags */
-    rndChance?: Num;
-    /** Earliest moment */
-    rndFrom?: Num;
-    /** Latest moment */
-    rndTo?: Num;
-    /** At least this long between two flags */
-    rndGap?: Num;
-    /** Free practice: spread the flags over */
-    rndFree?: Num;
-    /** How a flag ends */
-    rndEnd?: "timer" | "director";
-    /** How long a flag lasts */
-    rndLenMode?: "fixed" | "range";
-    /** Seconds */
-    rndLen?: Num;
-    /** Up to */
-    rndLenMax?: Num;
-    /** Warn before a flag comes (0 = no warning) */
-    rndWarn?: Num;
-  }
-
-  /** Push and save system (pushsavesystems) */
-  interface PushSaveSystem extends RecordBase {
-    /** Name */
-    name?: string;
-    /** Start from */
-    presets?: unknown;
-    /** Pace changes tyre wear */
-    tyres?: "on" | "off";
-    /** Pace changes fuel use */
-    fuel?: "on" | "off";
-    /** Pace benchmark */
-    mode?: "median" | "legacy";
-    /** Preview Track */
-    previewTrack?: string;
-    /** Pace curve */
-    paceLine?: unknown;
-    /** Full push: faster than the benchmark by */
-    pushAt?: Num;
-    /** Full save: slower than the benchmark by */
-    saveAt?: Num;
-    /** Normal pace: the best lap plus */
-    normal?: Num;
-    /** Tyres: wear when flat out is more by */
-    tyreExtra?: Num;
-    /** Tyres: wear at the most saving pace is less by */
-    tyreSave?: Num;
-    /** Fuel: use when flat out is more by */
-    fuelExtra?: Num;
-    /** Fuel: use at the most saving pace is less by */
-    fuelSave?: Num;
-    /** The effect starts at lap */
-    from?: Num;
-    /** A lap slower than this is not pace */
-    slow?: Num;
-    /** Laps under the yellow flag or the Safety Car */
-    yellowSave?: "on" | "off";
   }
 
   /** Weather system (weathersystems) */
@@ -700,32 +538,376 @@ declare namespace SF {
     name?: string;
   }
 
-  /** Racing class (raceclasses) */
+  /** Class (raceclasses) */
   interface RaceClass extends RecordBase {
     /** Class name */
     name?: string;
+    /** First rallied in or after */
+    yearFrom?: Num;
+    /** First rallied in or before */
+    yearTo?: Num;
+    /** Widest rear axle (mm) */
+    rearAxleMax?: Num;
+    /** Notes */
+    notes?: string;
     /** Class colour */
     color?: string;
     /** Class icon */
     icon?: "car" | "driver" | "layers" | "none" | "racesetups";
   }
 
-  /** Balance of Power profile (bopsystems) */
-  interface BopSystem extends RecordBase {
+  /** Rulebook (rulebooks) */
+  interface RulebookRecord extends RecordBase {
     /** Name */
     name?: string;
+    /** Note */
+    note?: string;
+    /** Start type */
+    "run.startType"?: unknown;
+    /** Red lights */
+    "run.lights.reds"?: unknown;
+    /** Time between red lights */
+    "run.lights.intervalMs"?: unknown;
+    /** Random wait before green */
+    "run.lights.randomDelayMs"?: unknown;
+    /** Standing car on a lap loop */
+    "run.standingLine"?: unknown;
+    /** Standing start clock */
+    "run.standingClockFrom"?: unknown;
+    /** Jump start */
+    "run.jump.mode"?: unknown;
+    /** Restarts before the penalty */
+    "run.jump.restarts"?: unknown;
+    /** Jump start penalty */
+    "run.jump.penaltySec"?: unknown;
+    /** Jump start tolerance */
+    "run.jump.toleranceMs"?: unknown;
+    /** Practice before the run */
+    "run.practice.mode"?: unknown;
+    /** Practice laps */
+    "run.practice.laps"?: unknown;
+    /** Practice time */
+    "run.practice.timeSec"?: unknown;
+    /** Max time per stage */
+    "run.maxTimeSec"?: unknown;
+    /** Warning before max time */
+    "run.maxWarnBeforeSec"?: unknown;
+    /** A run over max time counts as */
+    "run.atMaxTime"?: unknown;
+    /** A breakdown counts as */
+    "run.breakdown"?: unknown;
+    /** Restarts allowed */
+    "run.restartsAllowed"?: unknown;
+    /** Track power on */
+    "run.power.mode"?: unknown;
+    /** Track power off */
+    "run.power.cutAt"?: unknown;
+    /** Cut the power on a jump start */
+    "run.power.cutOnJump"?: unknown;
+    /** The board cuts the power at max time itself */
+    "run.power.boardMaxCut"?: unknown;
+    /** Marshal button */
+    "run.marshalButton"?: unknown;
+    /** A missed stage counts as */
+    "run.missedStage"?: unknown;
+    /** Flying start distance */
+    "run.flyingStartMaxCm"?: unknown;
+    /** Repeat the call after */
+    "run.callRepeatSec"?: unknown;
+    /** Accept a run by itself after */
+    "run.autoAcceptSec"?: unknown;
+    /** Times show to */
+    "timing.dp"?: unknown;
+    /** Decimals not shown are */
+    "timing.display"?: unknown;
+    /** Totals add up */
+    "timing.totals"?: unknown;
+    /** Long totals show as */
+    "timing.longTimes"?: unknown;
+    /** Splits shown */
+    "timing.splits"?: unknown;
+    /** Ignore a second pulse within */
+    "timing.blackoutMs"?: unknown;
+    /** Shortest possible lap */
+    "timing.minLapSec"?: unknown;
+    /** A key press and a sensor are one within */
+    "timing.keyboardMergeMs"?: unknown;
+    /** Wait for a late finish signal */
+    "timing.lateCrossingGraceMs"?: unknown;
+    /** Practice records */
+    "timing.practiceRecords"?: unknown;
+    /** Rotation */
+    "groups.mode"?: unknown;
+    /** Drivers per group */
+    "groups.size"?: unknown;
+    /** Groups are made */
+    "groups.make"?: unknown;
+    /** Time per slot */
+    "groups.slotMin"?: unknown;
+    /** Changeover */
+    "groups.changeoverMin"?: unknown;
+    /** Run order */
+    "groups.runOrder"?: unknown;
+    /** Drivers who share a car stay in one group */
+    "groups.keepSharedTogether"?: unknown;
+    /** The next slot starts by itself */
+    "groups.autoAdvance"?: unknown;
+    /** Planned time per car */
+    "groups.perCarSec"?: unknown;
+    /** Warn when a group is late by */
+    "groups.lateWarnMin"?: unknown;
+    /** Ties are decided by */
+    "results.tieBreaks"?: unknown;
+    /** The result is final after */
+    "results.finalAfter"?: unknown;
+    /** Gaps to */
+    "results.gapsTo"?: unknown;
+    /** While groups ran different stages */
+    "results.whileRunning"?: unknown;
+    /** A stage not started counts as */
+    "results.dnsCounts"?: unknown;
+    /** A stage not finished counts as */
+    "results.dnfCounts"?: unknown;
+    /** Protest time */
+    "results.protestMin"?: unknown;
+    /** Classes */
+    "entries.classes"?: unknown;
+    /** Cars per driver per class */
+    "entries.perClassPerDriver"?: unknown;
+    /** Cars per driver */
+    "entries.perDriver"?: unknown;
+    /** Most cars in the event */
+    "entries.maxEntries"?: unknown;
+    /** Most cars in a class */
+    "entries.maxPerClass"?: unknown;
+    /** Over the limit */
+    "entries.overLimit"?: unknown;
+    /** A car outside its class */
+    "entries.outsideClass"?: unknown;
+    /** Shared cars */
+    "entries.sharedCars"?: unknown;
+    /** Car numbers */
+    "entries.carNumbers"?: unknown;
+    /** A junior is */
+    "entries.juniorBy"?: unknown;
+    /** Junior up to */
+    "entries.juniorMaxAge"?: unknown;
+    /** Late to the line */
+    "penalties.lateToLineSec"?: unknown;
+    /** Wrong configuration */
+    "penalties.wrongConfig"?: unknown;
+    /** Wrong configuration penalty */
+    "penalties.wrongConfigSec"?: unknown;
+    /** Own penalties and bonuses */
+    "penalties.own"?: unknown;
+    /** Side awards */
+    awards?: unknown;
+    /** Power stage */
+    "powerStage.on"?: unknown;
+    /** Power stage points */
+    "powerStage.points"?: unknown;
+    /** Power stage points per class */
+    "powerStage.perClass"?: unknown;
+    /** Points per place */
+    "champ.points"?: unknown;
+    /** Points per class */
+    "champ.perClass"?: unknown;
+    /** Best rounds that count */
+    "champ.bestN"?: unknown;
+    /** Championship ties */
+    "champ.tieBreaks"?: unknown;
+    /** Not classified */
+    "champ.nonClassified"?: unknown;
+    /** Stages needed for points */
+    "champ.minStages"?: unknown;
+    /** Guests */
+    "champ.guests"?: unknown;
+    /** Junior table */
+    "champ.junior"?: unknown;
+    /** Team table */
+    "champ.teams.on"?: unknown;
+    /** Drivers that score for a team */
+    "champ.teams.best"?: unknown;
+    /** The last round always counts */
+    "champ.drop.cannotDropLast"?: unknown;
+    /** An exclusion cannot be dropped */
+    "champ.drop.dsqCannotDrop"?: unknown;
+    /** Scrutineering */
+    "control.scrutineering"?: unknown;
+    /** Checklist */
+    "control.checklist"?: unknown;
+    /** A car that failed is */
+    "control.failedCar"?: unknown;
+    /** Parc fermé */
+    "control.parcFerme"?: unknown;
+    /** Late out of parc fermé */
+    "control.lateOutSecPerMin"?: unknown;
+    /** Out of parc fermé before the turn */
+    "control.outBeforeTurnMin"?: unknown;
+    /** Service park and loops */
+    "game.service.mode"?: unknown;
+    /** Loops */
+    "game.service.loops"?: unknown;
+    /** Service time */
+    "game.service.budgetMin"?: unknown;
+    /** Late from service */
+    "game.service.lateSecPerMin"?: unknown;
+    /** Nobody chooses */
+    "game.service.nobodyChooses"?: unknown;
+    /** New tyres */
+    "game.service.minutes.tyres"?: unknown;
+    /** Refuel */
+    "game.service.minutes.fuel"?: unknown;
+    /** Body, per level */
+    "game.service.minutes.body"?: unknown;
+    /** Suspension, per level */
+    "game.service.minutes.suspension"?: unknown;
+    /** Gearbox, per level */
+    "game.service.minutes.gearbox"?: unknown;
+    /** Engine, per level */
+    "game.service.minutes.engine"?: unknown;
+    /** Cooling, per level */
+    "game.service.minutes.cooling"?: unknown;
+    /** Fuel load */
+    "game.fuel.mode"?: unknown;
+    /** Weight of 10 litres */
+    "game.fuel.weightPctPer10L"?: unknown;
+    /** Fuel use per scale km */
+    "game.fuel.useLPerScaleKm"?: unknown;
+    /** Reserve */
+    "game.fuel.reserveL"?: unknown;
+    /** A car that runs dry */
+    "game.fuel.dry"?: unknown;
+    /** Running dry penalty */
+    "game.fuel.dryPenaltySec"?: unknown;
+    /** Tyres */
+    "game.tyres.mode"?: unknown;
+    /** Compounds and surfaces */
+    "game.tyres.table"?: unknown;
+    /** Wear by */
+    "game.tyres.wearBy"?: unknown;
+    /** Wear per stage */
+    "game.tyres.wearPctPerStage"?: unknown;
+    /** Wear per 10 m */
+    "game.tyres.wearPctPer10m"?: unknown;
+    /** Worn tyres are slower from */
+    "game.tyres.cliffPct"?: unknown;
+    /** Slower per 10 % wear */
+    "game.tyres.wornPctPer10"?: unknown;
+    /** Puncture chance */
+    "game.tyres.punctureBasePct"?: unknown;
+    /** Puncture factor on gravel */
+    "game.tyres.surfaceFactor.gravel"?: unknown;
+    /** Puncture factor on mixed */
+    "game.tyres.surfaceFactor.mixed"?: unknown;
+    /** Puncture factor on snow */
+    "game.tyres.surfaceFactor.snow"?: unknown;
+    /** Puncture factor on tarmac */
+    "game.tyres.surfaceFactor.tarmac"?: unknown;
+    /** Slower after a puncture */
+    "game.tyres.punctureLossPct"?: unknown;
+    /** Spare wheel carried */
+    "game.tyres.spare.carry"?: unknown;
+    /** Weight of the spare wheel */
+    "game.tyres.spare.weightPct"?: unknown;
+    /** Fitting the spare wheel */
+    "game.tyres.spare.fitSec"?: unknown;
+    /** Tyre sets per event */
+    "game.tyres.setsPerEvent"?: unknown;
+    /** Damage and failures */
+    "game.damage.mode"?: unknown;
+    /** Damage from marshal notes */
+    "game.damage.sources.marshal"?: unknown;
+    /** Damage from the Director */
+    "game.damage.sources.director"?: unknown;
+    /** Damage from a slow lap (deslot) */
+    "game.damage.sources.deslot"?: unknown;
+    /** Random failures */
+    "game.damage.sources.random"?: unknown;
+    /** Slower per damage level */
+    "game.damage.pctPerLevel"?: unknown;
+    /** A deslot is a lap over */
+    "game.damage.deslotPct"?: unknown;
+    /** Heavy damage */
+    "game.damage.heavy"?: unknown;
+    /** Engine failures per scale km */
+    "game.damage.failPerScaleKm.engine"?: unknown;
+    /** Gearbox failures per scale km */
+    "game.damage.failPerScaleKm.gearbox"?: unknown;
+    /** Cooling failures per scale km */
+    "game.damage.failPerScaleKm.cooling"?: unknown;
+    /** Suspension failures per scale km */
+    "game.damage.failPerScaleKm.suspension"?: unknown;
+    /** Weather */
+    "game.weather.mode"?: unknown;
+    /** Weather from */
+    "game.weather.from"?: unknown;
+    /** Forecast */
+    "game.weather.forecast"?: unknown;
+    /** The forecast is right */
+    "game.weather.forecastHitPct"?: unknown;
+    /** The weather changes */
+    "game.weather.changePct"?: unknown;
+    /** Start weather: dry, damp, wet, heavy rain */
+    "game.weather.startRain"?: unknown;
+    /** Start weather on snow: dry, light snow, snow */
+    "game.weather.startSnow"?: unknown;
+    /** Fog */
+    "game.weather.fogPct"?: unknown;
+    /** Slower in dry */
+    "game.weather.timePct.dry"?: unknown;
+    /** Slower in damp */
+    "game.weather.timePct.damp"?: unknown;
+    /** Slower in wet */
+    "game.weather.timePct.wet"?: unknown;
+    /** Slower in heavy rain */
+    "game.weather.timePct.heavyRain"?: unknown;
+    /** Slower in fog */
+    "game.weather.timePct.fog"?: unknown;
+    /** Slower in light snow */
+    "game.weather.timePct.lightSnow"?: unknown;
+    /** Slower in snow */
+    "game.weather.timePct.snow"?: unknown;
+    /** Random events */
+    "game.luck.random"?: unknown;
+    /** Seed */
+    "game.luck.seed"?: unknown;
+    /** Fixed seed */
+    "game.luck.fixedSeed"?: unknown;
+    /** Equal luck within a class */
+    "game.luck.equalDraw"?: unknown;
   }
 
-  /** Time Token profile (tokensystems) */
-  interface TokenSystem extends RecordBase {
+  /** Rally (events) */
+  interface EventRecord extends RecordBase {
     /** Name */
     name?: string;
-  }
-
-  /** Resource System (resourcesystems) */
-  interface ResourceSystem extends RecordBase {
-    /** Name */
-    name?: string;
+    /** Date */
+    date?: string;
+    /** Place */
+    venue?: string;
+    /** Rulebook */
+    rulebookId?: string;
+    /** Start of the first slot */
+    startWall?: unknown;
+    /** State */
+    state?: unknown;
+    /** Stages, in order */
+    stages?: { id: string }[];
+    /** Classes */
+    classes?: { id: string }[];
+    /** Power stage */
+    powerStage?: unknown;
+    /** Entries */
+    entries?: unknown;
+    /** Groups and rotation */
+    rotation?: unknown;
+    /** Rules of this rally */
+    overrides?: unknown;
+    /** Picture */
+    picture?: string;
+    /** Notes */
+    notes?: string;
   }
 
   /** Multi-Class System (multiclasssystems) */
@@ -801,14 +983,11 @@ declare namespace SF {
     penaltysystems: PenaltySystem;
     damagesystems: DamageSystem;
     tyrewearsystems: TyreWearSystem;
-    safetycarsystems: SafetyCarSystem;
-    pushsavesystems: PushSaveSystem;
     weathersystems: WeatherSystem;
     layouts: Layout;
     raceclasses: RaceClass;
-    bopsystems: BopSystem;
-    tokensystems: TokenSystem;
-    resourcesystems: ResourceSystem;
+    rulebooks: RulebookRecord;
+    events: EventRecord;
     multiclasssystems: MultiClassSystem;
     virtualrivalsystems: VirtualRivalSystem;
     audiosets: AudioSet;

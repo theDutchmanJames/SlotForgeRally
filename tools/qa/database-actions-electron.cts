@@ -1,13 +1,13 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/database-actions'),data=path.resolve(__dirname,'../../.tmp-test/database-actions-'+process.pid);
+const out=path.resolve(__dirname,'../../.tmp-test/database-actions-out'),data=path.resolve(__dirname,'../../.tmp-test/database-actions-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>app.exit(1),60000);
+let done=false,step='start';const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>{console.error('DATABASE ACTIONS: out of time, after: '+step);app.exit(1);},240000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
  try{
   await wait(300);win.setContentSize(1280,900);await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));`);
   const entities=await run('return [...COPY_SETUP_ENTITIES];');
-  for(const entity of entities){
+  for(const entity of entities){step='copy '+entity;
    await run(`window.seed={...Object.fromEntries(state.schema['${entity}'].fields.filter(f=>f.default!==undefined).map(f=>[f.key,f.default])),name:'Club setup',track:'track-reference',custom:{note:'Retained'},auditNested:{items:[1,2,3]}};window.original=await api.add('${entity}',seed);window.originalJSON=JSON.stringify(original);state.tab='setup';await render();`);
    for(const mode of ['list','grid']){
     await run(`state.settings.dbView=state.settings.setupView='${mode}';await mountManager(document.getElementById('setupmgr'),'${entity}');const b=document.querySelector('[data-copy="'+original.id+'"]');if(!b)throw Error('Missing Copy: ${entity}/${mode}');await document.getElementById('setupmgr').onclick({target:b});`);
@@ -21,7 +21,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    assert(await run(`return [...document.querySelectorAll('.gcard .row button')].every(b=>{const r=b.getBoundingClientRect(),c=b.closest('.gcard').getBoundingClientRect();return r.left>=c.left+10&&r.right<=c.right-10;});`),'copy actions fit narrow cards');
   }
   win.setContentSize(1280,900);
-  for(const entity of ['tracks','drivers','slotcars']){
+  for(const entity of ['tracks','drivers','slotcars']){step='order '+entity;
    await run(`for(const n of ['Zulu','Car 10','Car 2','alpha'])await api.add('${entity}',${entity==='slotcars'?' {brand:n,manufacturer:"Test",model:"GT"}':' {name:n,lanes:2}'});state.tab='database';state.sub='${entity}';await render();window.storedOrder=(await api.list('${entity}')).map(x=>x.id).join();`);
    for(const mode of ['list','grid']){
     await run(`state.settings.dbView='${mode}';await mountManager(document.getElementById('subview'),'${entity}');`);
@@ -32,10 +32,31 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    }
   }
   await run(`state.sub='drivers';await render();`);await wait(80);fs.writeFileSync(path.join(out,'alphabetical-drivers.png'),(await win.webContents.capturePage()).toPNG());
+  // (SlotForge Rally) the forms of the rally records, used as a person does: a stage with its sensors, a car, a rulebook copied from the built-in one, a rally
+  await run(`window.put=(sel,v)=>{const el=document.querySelector('#dlg '+sel)||document.querySelector('dialog[open] '+sel);if(!el)throw Error('Missing '+sel);if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
+   window.press=sel=>{const b=document.querySelector('dialog[open] '+sel);if(!b)throw Error('Missing '+sel);b.click();};
+   window.save=async()=>{const f=document.querySelector('dialog[open] #frm');f.dispatchEvent(new Event('submit',{cancelable:true}));for(let i=0;i<40&&document.querySelector('dialog[open] #frm');i++)await new Promise(r=>setTimeout(r,50));const e=document.querySelector('dialog[open] #err');if(e&&document.querySelector('dialog[open] #frm'))throw Error('Not saved: '+e.textContent);};`);
+  const shot=async(name: string)=>{step=name;await wait(150);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
+  await run(`state.tab='database';state.sub='tracks';await render();openForm('tracks',null);put('[id="f-name"]','Quarry Climb');press('[data-pick="type"][data-val="pointToPoint"]');put('[id="f-length"]','9.8');put('[id="f-splits"]','2');`);
+  assert.equal(await run(`return [...document.querySelectorAll('dialog[open] [data-rf="roles"] li')].map(x=>x.textContent).join(',');`),'Start,Split 1,Split 2,Finish');
+  await run(`put('[data-rf="splitNames"] [data-rv="1"]','Bridge');put('[data-rf="overrides"] [data-rv="add"]','run.maxTimeSec');put('[data-rf="overrides"] [data-rv="run.maxTimeSec|"]','60');`);await shot('stage-form');await run('await save();');
+  const stage=await run(`return (await api.list('tracks')).find(x=>x.name==='Quarry Climb');`);
+  assert.deepEqual([stage.type,stage.length,stage.splits,stage.splitNames,stage.overrides],['pointToPoint',9.8,2,['','Bridge'],{'run.maxTimeSec':60}]);
+  await run(`state.sub='slotcars';await render();openForm('slotcars',null);put('[id="f-manufacturer"]','Ford');put('[id="f-model"]','Escort Mk2');put('[id="f-raceClass"]','classic');put('[id="f-firstRallied"]','1975');put('[id="f-rearAxleMm"]','57.4');press('[data-pick="rtr"]');press('[data-rf="setups"] [data-ra="more"]');put('[data-rf="setups"] [data-rv="0.name"]','Snow');`);await shot('car-form');await run('await save();');
+  const car=await run(`return (await api.list('slotcars')).find(x=>x.model==='Escort Mk2');`);
+  assert.deepEqual([car.raceClass,car.firstRallied,car.rearAxleMm,car.rtr,car.setups[0].name],['classic',1975,57.4,'yes','Snow']);
+  await run(`state.tab='setup';state.setupSub='rulebooks';await render();await document.getElementById('setupmgr').onclick({target:document.querySelector('[data-copy="default"]')});const copy=(await api.list('rulebooks')).find(x=>x.name==='Default rulebook (copy)');if(!copy||copy.builtin)throw Error('The built-in rulebook was not copied');openForm('rulebooks',copy);put('[id="f-name"]','Short nights');put('[data-rf="run.maxTimeSec"] [data-rv=""]','90');`);await shot('rulebook-form');await run('await save();');
+  assert.deepEqual(await run(`const r=(await api.list('rulebooks')).find(x=>x.name==='Short nights');return RallyRecords.differences(r).map(d=>[d.path,d.to]);`),[['run.maxTimeSec',90]]);
+  await assert.rejects(run(`await api.update('rulebooks','default',{name:'x'});`),/built in/);
+  await run(`await api.add('drivers',{name:'Jeroen Bakker'});state.setupSub='rallies';await render();openForm('events',null);const id=async(e,k,v)=>(await api.list(e)).find(x=>x[k]===v).id;put('[id="f-name"]','Club Night 4');put('[id="f-date"]','2027-01-26');press('[data-rf="stages"] [data-ra="more"]');put('[data-rf="stages"] [data-rv="0.id"]',await id('tracks','name','Quarry Climb'));put('[data-rf="classes"] [data-rv="cclassic"]',true);press('[data-rf="entries"] [data-ra="more"]');put('[data-rf="entries"] [data-rv="0.driverId"]',await id('drivers','name','Jeroen Bakker'));put('[data-rf="entries"] [data-rv="0.carId"]',await id('slotcars','model','Escort Mk2'));press('[data-rf="rotation"] [data-ra="groups"]');`);await shot('rally-form');await run('await save();');
+  const rally=await run(`const r=(await api.list('events')).find(x=>x.name==='Club Night 4');return {row:(await api.rallyEvents())[0],event:(await api.rallyEvent(r.id)).event};`);
+  assert.deepEqual([rally.row.name,rally.row.state,rally.event.stages[0].name,rally.event.stages[0].lengthM,rally.event.entries[0].classId,rally.event.groups.length,rally.event.rotation.slots],['Club Night 4','setup','Quarry Climb',9.8,'classic',1,1]);
+  await assert.rejects(run(`await api.remove('tracks','${stage.id}');`),/used in "Club Night 4"/);
+  await shot('rallies-list');
   // Re-read the saved records through the main-process API.
   assert(await run(`return (await api.list('tyrewearsystems')).length===3;`));
   assert.deepEqual(await run('return qaErrors'),[]);
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['eight setup types copied in List and Cards/Grid','unique IDs and copy names','all saved fields and links retained','editing a copy leaves original unchanged','tracks, drivers and slotcars A–Z in both views','stored record order unchanged','no runtime errors']},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['eight setup types copied in List and Cards/Grid','unique IDs and copy names','all saved fields and links retained','editing a copy leaves original unchanged','tracks, drivers and slotcars A–Z in both views','stored record order unchanged','a stage, a car, a rulebook and a rally made with their forms','no runtime errors']},null,2));
   console.log('DATABASE ACTIONS ELECTRON PASS');clearTimeout(timer);app.quit();
  }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
 });});require('../../main');

@@ -13,7 +13,9 @@ const { createServer } = require('../server.js'),
   Pages = require('../renderer/livephones.js'),
   H = require('../renderer/rally/hall.js'),
   Run = require('../renderer/hall/hallrun.js'),
-  Src = require('../renderer/hall/hallsources.js'),
+  Tm = require('../renderer/hall/halltiming.js'),
+  Src = require('../renderer/stagesources.js'),
+  Virtual = require('../renderer/virtualhall.js'),
   Store = require('../renderer/hall/hallstore.js'),
   Demo = require('../renderer/hall/halldemo.js');
 type Any = any; // wire data
@@ -166,18 +168,22 @@ test('a device in words, never in its own', () => {
 });
 
 // ---- what a phone's command does in the hall ----
+const virtual = Virtual.create();
+require('../renderer/devices.js').register(virtual.kind);
+virtual.set(true);
+let open: Any = null;
+after(() => open?.stop());
 function hall() {
   const T0 = Date.UTC(2026, 11, 22, 19, 0);
   let steady = 0;
   const clock = Run.clock({ wall: T0, us: 0, steady: () => steady }),
-    h = H.create({ event: Demo.event(T0), nowUs: 0, wall: T0 }),
-    s = Run.create({
-      hall: h,
-      clock,
-      store: Store.memory(),
-      sources: [Src.virtual({ event: h.event(), cfgOf: h.cfgOf, noise: { beamMiss: 0 } })]
-    });
-  s.sources.start({ crossing: (c: Any) => s.take(h.crossing(c)), status: (x: Any) => s.take(h.status(x)), nowUs: clock.nowUs });
+    event = Demo.event(T0),
+    h = H.create({ event, nowUs: 0, wall: T0 });
+  Src.setProvider({ list: () => event.stages.map(Tm.own), fallback: Tm.fallback(event), mayChange: () => '', changed: () => {} });
+  open?.timing.stop(); // (the virtual hall belongs to one hall at a time)
+  const s = Run.create({ hall: h, clock, store: Store.memory(), timing: { settings: () => ({}), noise: { beamMiss: 0 } } });
+  s.start();
+  open = s;
   return { s, h, go: (ms: number) => { for (let t = 0; t < ms; t += 20) { steady += 20; s.tick(); } } }; // prettier-ignore
 }
 test('a phone runs a stage; the audit trail says it was the phone', () => {

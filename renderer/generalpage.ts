@@ -345,9 +345,7 @@ const GeneralPage = (() => {
     if (body) {
       const fmt = txt(body.querySelector('.row strong')),
         code = body.querySelector('code'),
-        paras = [...body.querySelectorAll(':scope > p')].filter(
-          p => !p.querySelector('code') && p.id !== 'storagemsg' && !p.closest('.gs-stats')
-        ),
+        paras = [...body.querySelectorAll(':scope > p')].filter(p => !p.querySelector('code') && !p.closest('.gs-stats')),
         about = paras.find(p => !p.classList.contains('muted')),
         stats = body.querySelector('.gs-stats'),
         note = paras.find(p => p.classList.contains('muted'));
@@ -365,7 +363,7 @@ const GeneralPage = (() => {
       };
       if (code) code.classList.add('ss-path');
       group(wrap, 'Where it is saved', '', [
-        R('Format', '', [pill, body.querySelector('#sqliteactivate')].filter(Boolean), { hint: about ? [about] : [] }),
+        R('Format', '', [pill], { hint: about ? [about] : [] }),
         code ? R('File', '', [code, copy]) : null
       ]);
       if (stats) {
@@ -376,8 +374,6 @@ const GeneralPage = (() => {
         note.classList.add('ss-foot');
         wrap.append(note);
       }
-      const msg = body.querySelector('#storagemsg');
-      if (msg) wrap.append(msg);
     }
     return wrap;
   }
@@ -440,7 +436,7 @@ const SettingsRail = (() => {
     network: { lead: 'Phones, tablets and other computers on your network.', tabs: '.connections-tabs > .tab', tabsLabel: 'Connections' },
     // (2.4.0, "Timing Desk") the interfaces in the rail; the sections of an interface as tabs under its big card; Diagnostics only when it is switched on
     hardware: {
-      lead: 'What counts the laps.',
+      lead: 'What times the stages: boards, boxes and keys.',
       tabs: '#hwtabs > .tab',
       tabsLabel: 'Timing hardware',
       secTabs: '#hwhero',
@@ -513,6 +509,11 @@ const SettingsRail = (() => {
             el,
             label,
             sub: small ? txt(small) : '',
+            // (Timing Hardware: its group in the list, its picture, its light, and a page that is only listed while it is open)
+            cap: el.dataset.cap || '',
+            icon: el.dataset.icon || '',
+            tone: el.dataset.cap ? small?.dataset.state || '' : '',
+            rare: el.dataset.rare === '1',
             on:
               el.getAttribute('aria-selected') === 'true' ||
               el.getAttribute('aria-pressed') === 'true' ||
@@ -625,7 +626,7 @@ const SettingsRail = (() => {
               n => !n.matches('.sr-tabsource,#hwuse,#hwnote,#hwhero,#hwdiag,.hd-box,.sr-sectabs')
             );
         parts.forEach(p => {
-          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
+          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .sh, :scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
           if (SettingsSheet.fresh(p)) SettingsSheet.convert(p);
           SettingsSheet.folds(p);
           // the short words that open a section become its Page Note: the section's picture and those words
@@ -661,7 +662,7 @@ const SettingsRail = (() => {
       const nextSig = JSON.stringify([
         key,
         title,
-        tabs.map(t => [t.label, t.sub, t.on]),
+        tabs.map(t => [t.label, t.sub, t.on, t.tone]),
         secs.map(s => [s.id, s.title, s.sub, s.ready, s.cap]),
         cur
       ]);
@@ -671,11 +672,12 @@ const SettingsRail = (() => {
         rail.innerHTML =
           `<div class="gs-railtitle">${esc(title)}</div>${cfg.lead ? `<p class="sr-lead">${esc(cfg.lead)}</p>` : ''}` +
           (tabs.length
-            ? `<span class="sr-cap">${esc(cfg.tabsLabel || 'Pages')}</span>${tabs
-                .map(
-                  (t, i) =>
-                    `<button type="button" class="gs-ri sr-tab" data-sr-tab="${i}" aria-pressed="${t.on}"><span><b>${esc(t.label)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span></button>`
-                )
+            ? `${tabs[0].cap ? '' : `<span class="sr-cap">${esc(cfg.tabsLabel || 'Pages')}</span>`}${tabs
+                .map((t, i) => {
+                  if (t.rare && !t.on) return '';
+                  const cap = t.cap && t.cap !== tabs[i - 1]?.cap ? `<span class="sr-cap">${esc(t.cap)}</span>` : '';
+                  return `${cap}<button type="button" class="gs-ri sr-tab${t.icon ? ' pic' : ''}" data-sr-tab="${i}" aria-pressed="${t.on}">${t.icon}<span><b>${esc(t.label)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>${t.tone && t.tone !== 'off' ? `<em class="sr-dot ${esc(t.tone)}" aria-hidden="true"></em>` : ''}</button>`;
+                })
                 .join('')}`
             : '') +
           (!cfg.secTabs && (secs.length > 1 || (secs.length && !tabs.length))

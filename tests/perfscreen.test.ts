@@ -250,14 +250,12 @@ ctx.addEventListener = () => {};
 ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
-  'bop.js',
+  'levers.js',
   'weather.js',
   'tyretemperature.js',
   'tyrewear.js',
-  'safetycar.js',
-  'pushsave.js',
+  'estimates.js',
   'racelimit.js',
-  'endurance.js',
   'failures.js',
   'damage.js',
   'multiclass.js',
@@ -268,7 +266,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'championship.js',
   'champpoints.js',
   'season.js',
-  'tokens.js',
   'speed.js',
   'distance.js',
   'stats.js',
@@ -286,10 +283,9 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'picmemo.js',
   'weatherwidgets.js',
   'tyrewidgets.js',
-  'pacewidgets.js',
   'boardorder.js',
   'strategywidgets.js',
-  'pitwidgets.js',
+  'eventwidgets.js',
   'allinone.js',
   'chartextras.js',
   'chartwidgets.js',
@@ -336,12 +332,9 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'editordata.js',
   'editor.js',
   'charteditor.js',
-  'tokenui.js',
-  'bopui.js',
   'damageui.js',
   'weatherui.js',
   'tyreui.js',
-  'pushsaveui.js',
   'virtualrivalui.js',
   'rotationui.js',
   'championshipui.js',
@@ -375,7 +368,6 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
   await wait(50);
   run('state.autoFinalize = true');
   const P = () => vm.runInContext('PerfUI', ctx);
-  store.safetycarsystems = [];
   store.penaltysystems = [{ id: 'p1', name: 'Points', timeRule: 'every', everyPoints: 5, everySeconds: 5 }];
   const setup = {
     id: 's-pf',

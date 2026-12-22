@@ -191,7 +191,6 @@ const VirtualRivalLib = (function (root: any) {
       adjMs: 0,
       adjLaps: 0,
       adjPoints: 0,
-      swapLost: 0,
       repairs: [],
       pending: [],
       served: [],
@@ -240,12 +239,7 @@ const VirtualRivalLib = (function (root: any) {
         ? Math.max(1, cfg.distance.round === 'nearest' ? Math.round(laps + 1e-6) : Math.ceil(laps - 1e-6))
         : 0;
     };
-    const timed =
-      cfg.type === 'timed' || cfg.type === 'qualifying'
-        ? Number(cfg.duration) * 60000
-        : cfg.distance
-          ? Number(cfg.distance.max) * 60000
-          : 0;
+    const timed = cfg.type === 'timed' ? Number(cfg.duration) * 60000 : cfg.distance ? Number(cfg.distance.max) * 60000 : 0;
     // Only elapsed race time is authoritative. The profile is frozen in cfg;
     // restore and remote viewers can reconstruct exactly without wall-clock drift.
     R.syncRivals = (elapsed: number, allowFinish = false) => {
@@ -310,7 +304,7 @@ const VirtualRivalLib = (function (root: any) {
   function classify(R: any, physical: SF.RivalStandingRow[]) {
     // any: a race of the engine with its rivals (attach adds them to it)
     if (!R.rivals?.length) return physical;
-    const best = R.type === 'practice' || R.type === 'qualifying',
+    const best = R.type === 'practice',
       all = physical.concat(R.rivals.map((car: SF.RivalStandingCar, i: number) => ({ car, index: -1 - i, pos: 0, gap: '' }))),
       comp = all.filter((x: SF.RivalStandingRow) => !x.car.comparisonOnly);
     const laps = (c: SF.RivalStandingCar) => R.lapsOf(c),

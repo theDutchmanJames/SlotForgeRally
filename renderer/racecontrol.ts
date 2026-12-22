@@ -59,12 +59,8 @@ const RaceControlLib = (function (root: any) {
       return {
         key: 'between',
         kicker: 'Break',
-        title: o.rounds ? 'Between rounds' : 'Between heats',
-        sub: o.picking
-          ? 'Choose the lanes of the final first.'
-          : o.rounds
-            ? 'Start the next round when the drivers are ready.'
-            : 'Start the next heat when the drivers are ready.'
+        title: 'Between heats',
+        sub: o.picking ? 'Choose the lanes of the final first.' : 'Start the next heat when the drivers are ready.'
       };
     return { key: 'done', kicker: 'Race over', title: 'Chequered flag', sub: '' };
   }

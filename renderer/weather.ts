@@ -1,7 +1,7 @@
 // Weather: a race can have a spell of rain, and a car has to be on the right tyres for it.
 // The track goes through four weather states: Dry, Cloudy (the warning before the rain), Wet and Clearing (the rain has stopped, the track is drying), then Dry again.
 // A car is on its own tyres (the compound of its Slotcar) or on Wet or Intermediate tyres; it changes them in a pit stop, to what the weather is then.
-// The wrong tyres can cost penalty points and slow a car down (more fuel per lap, slower refuelling, a smaller tank: the levers Balance of Power uses).
+// The wrong tyres can cost penalty points and slow a car down (more fuel per lap, slower refuelling, a smaller tank: levers.ts).
 // Pure: no screen, no clock. The engine (engine.js) runs it; the settings page (the forms), the controls (weatherui.js) and the widgets show it.
 const WxLib = (function (root: any) {
   // any: the page's window or Node's globalThis: the module is set on it by name
@@ -48,7 +48,7 @@ const WxLib = (function (root: any) {
       });
     const CLASSES = ['dry', 'inter', 'wet'];
     const DEFAULT_TYRE = 'M';
-    const MAXP = 90; // the most a car can be hindered (the same limit as Balance of Power)
+    const MAXP = 90; // the most a car can be hindered (the same limit as tyre wear)
 
     const tyreOf = (code?: string | null) => TYRES.find(t => t.code === String(code || '').toUpperCase()) || null;
     const cleanTyre = (code?: string) => {

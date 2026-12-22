@@ -1,68 +1,69 @@
 'use strict';
-// 2.4.0: Balance of Power and Time Tokens as named profiles (renderer/profiles.js, SlotForgeRestyle.md "Profile Cards"): the Club default (the settings) and
-// profiles a race setup chooses (bopSystem, tokenSystem); "Used by"; Delete blocked while used; the race uses the profile of its setup; the profiles travel
-// with backups and Import and Export.
+// Settings as named profiles (renderer/profiles.js, SlotForgeRestyle.md "Profile Cards"): the Club default (the settings) and the profiles a race setup
+// chooses; "Used by"; a copy holds only its own keys. No kind uses it yet (SlotForge Rally: the rulebooks come on it), so the test registers one.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const P = require('../renderer/profiles.js');
-const Bop = require('../renderer/bop.js');
-const { code, has } = require('./source.cjs');
-const schema = (m => m.schema || m)(require('../schema.js'));
 
-test('a profile holds the same keys as the settings, so the same readers read both', () => {
-  const profile = { name: 'Endurance', bopMode: 'auto', bopPercent: 12, unrelated: 1 };
-  assert.deepEqual(P.copyOf('bop', profile), { bopMode: 'auto', bopPercent: 12 });
-  const s = Bop.settingsOf(profile);
-  assert.equal(s.mode, 'auto');
-  assert.equal(s.percent, 12);
-  assert.deepEqual(P.copyOf('tokens', { tokenWarnSeconds: 30, bopMode: 'auto' }), { tokenWarnSeconds: 30 });
-  assert(
-    P.BOP_KEYS.every((k: string) => Object.values(Bop.KEYS).includes(k)),
-    'every key of the Balance of Power settings'
-  );
+P.register('test', {
+  entity: 'racesetups',
+  field: 'testProfile',
+  keys: ['testMode', 'testPercent', 'testList'],
+  title: 'Test',
+  one: 'Test profile',
+  icon: 'cog',
+  tone: '#123456',
+  uses: (s: SF.RaceSetup) => s.sessionType !== 'practice'
+});
+P.register('plain', {
+  entity: 'racesetups',
+  field: 'plainProfile',
+  keys: [],
+  title: 'Plain',
+  one: 'Plain profile',
+  icon: 'cog',
+  tone: '#123456'
+});
+
+test('a kind is added with register, under its own name', () => {
+  assert.deepEqual(Object.keys(P.KINDS), ['test', 'plain']);
+  assert.equal(P.KINDS.test.one, 'Test profile');
+});
+
+test('a profile holds the same keys as the settings, and a copy takes only those and shares nothing with its source', () => {
+  const profile = { name: 'Club night', testMode: 'auto', testPercent: 12, testList: [1, 2], unrelated: 1 };
+  const copy = P.copyOf('test', profile);
+  assert.deepEqual(copy, { testMode: 'auto', testPercent: 12, testList: [1, 2] });
+  copy.testList.push(3);
+  assert.deepEqual(profile.testList, [1, 2]);
+  assert.deepEqual(P.copyOf('test', null), {});
 });
 
 test('used by: the setups that choose a profile; the Club default for the rest (and for a profile that is gone)', () => {
   const setups = [
-    { name: 'Club night', bop: 'on', sessionType: 'race' },
-    { name: 'Endurance 6h', bop: 'on', sessionType: 'endurance', bopSystem: 'p1' },
-    { name: 'Old link', bop: 'on', sessionType: 'race', bopSystem: 'gone' },
-    { name: 'Off', bop: 'off', sessionType: 'race', bopSystem: 'p1' },
-    { name: 'Practice', bop: 'on', sessionType: 'practice' },
-    { name: 'Token night', sessionType: 'tokens', tokenSystem: 't1' }
+    { name: 'Club night', sessionType: 'race' },
+    { name: 'Heats night', sessionType: 'heats', testProfile: 'p1' },
+    { name: 'Old link', sessionType: 'race', testProfile: 'gone' },
+    { name: 'Practice', sessionType: 'practice', testProfile: 'p1' },
+    { sessionType: 'race', testProfile: 'p1' }
   ];
-  assert.deepEqual(P.usedBy('bop', setups, 'p1', ['p1']), ['Endurance 6h']);
-  assert.deepEqual(P.usedBy('bop', setups, '', ['p1']), ['Club night', 'Old link']);
-  assert.deepEqual(P.usedBy('tokens', setups, 't1', ['t1']), ['Token night']);
-  assert.deepEqual(P.usedBy('tokens', setups, '', ['t1']), []);
+  assert.deepEqual(P.usedBy('test', setups, 'p1', ['p1']), ['Heats night', 'Race setup']);
+  assert.deepEqual(P.usedBy('test', setups, '', ['p1']), ['Club night', 'Old link']);
+  assert.equal(P.usedBy('plain', setups, '', []).length, 5, 'a kind that does not say which setups use it: all of them');
+  assert.deepEqual(P.usedBy('test', null, 'p1', ['p1']), []);
 });
 
 test('a profile name', () => {
   assert.equal(P.nameError('', []), 'Give the profile a name.');
   assert.equal(P.nameError('club default', []), 'That name is kept for the Club default.');
   assert.equal(P.nameError('Endurance', ['endurance']), 'Another profile has that name.');
+  assert.equal(P.nameError('x'.repeat(61), []), 'Use 60 letters or fewer.');
   assert.equal(P.nameError('Kids night', ['Endurance']), '');
 });
 
-test('the schema: two profile kinds, and a race setup chooses one', () => {
-  assert(schema.bopsystems && schema.tokensystems);
-  const f = (k: string) => schema.racesetups.fields.find((x: SF.SchemaFieldDef) => x.key === k);
-  assert.equal(f('bopSystem').ref, 'bopsystems');
-  assert.equal(f('bopSystem').blank, 'Club default');
-  assert.deepEqual(f('bopSystem').showIf, [{ sessionType: ['race', 'heats', 'endurance'], bop: ['on'] }]);
-  assert.equal(f('tokenSystem').ref, 'tokensystems');
-  assert.deepEqual(f('tokenSystem').showIf, [{ sessionType: ['tokens'] }]);
-});
-
-test('the race uses the profile of its setup; the profiles travel with Import and Export, content packs and the race read', () => {
-  const race = code('renderer/race.js');
-  assert(has(race, 'bopSource: (setup.bopSystem && find(bopProfiles || [], setup.bopSystem)) || null,'));
-  assert(has(race, 'bopSource || state.settings,'));
-  assert(has(race, 'Tokens.settingsOf(tokenSource || state.settings)'));
-  assert(has(code('transfer.js'), "field('bopSystem', 'bopsystems');"));
-  assert(has(code('transfer.js'), "field('tokenSystem', 'tokensystems');"));
-  assert(has(code('race-read.js'), "bopsystems: 'bopSystem',"));
-  assert(code('contentpacks.js').includes("'bopsystems'") && code('server.js').includes("'tokensystems'"));
-  assert(has(code('renderer/bopui.js'), "await Profiles.save('bop', patch);"));
-  assert(has(code('renderer/tokenui.js'), "await Profiles.save('tokens', patch);"));
+test('the line above the editor says what is edited', () => {
+  assert.equal(P.eyebrow('test', 'Test'), 'Club default · Test');
+  P.editing.test = { id: 'p1', name: 'Club night' };
+  assert.equal(P.eyebrow('test', 'Test'), 'Test profile · Club night');
+  P.editing.test = null;
 });

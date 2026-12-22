@@ -7,12 +7,8 @@ const SetupWordsLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const KINDS = [
     ['practice', 'Free practice'],
-    ['qualifying', 'Qualifying'],
-    ['shootout', 'Qualy Shootout'],
     ['race', 'Race'],
     ['heats', 'Heat-based race'],
-    ['endurance', 'Endurance Race'],
-    ['tokens', 'Time Token Session'],
     ['solo', 'Solo']
   ];
   const num = (v?: string | number | null) => {
@@ -30,13 +26,11 @@ const SetupWordsLib = (function (root: any) {
   const inOr = (v: any, list: string[], d: string) => (list.includes(v) ? v : d); // any: a setting's value, kept when it is one of the list
   const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-  // the name of the kind of session for the eyebrow of a card and the first pill: a heat-based race and an Endurance Race are races
+  // the name of the kind of session for the eyebrow of a card and the first pill: a heat-based race is a race
   function kindOf(s: any) {
     // any: the setup or the values of its form (every value may be text), read by name
     const t = s && s.sessionType;
     if (t === 'practice') return 'Free practice';
-    if (t === 'qualifying') return 'Qualifying';
-    if (t === 'tokens') return 'Time tokens';
     if (t === 'solo') return 'Solo';
     return 'Race';
   }
@@ -55,13 +49,9 @@ const SetupWordsLib = (function (root: any) {
     const l = pos(s[f.laps]);
     return l === null ? '' : plural(l, 'lap', 'laps');
   }
-  // what limits a heat of this setup ('laps', 'time' or 'distance'), and what limits a one-race session (a Race: raceBy, an Endurance Race: enduranceBy)
+  // what limits a heat of this setup ('laps', 'time' or 'distance'), and what limits a one-race session (raceBy)
   const heatLimitBy = (s: any) => inOr(s.heatBy, ['laps', 'time', 'distance'], 'laps'); // any: the setup or the values of its form (every value may be text), read by name
-  const raceLimitBy = (s: any) =>
-    // any: the setup or the values of its form (every value may be text), read by name
-    s.sessionType === 'endurance'
-      ? inOr(s.enduranceBy, ['time', 'laps', 'distance', 'heats'], 'time')
-      : inOr(s.raceBy, ['laps', 'time', 'distance'], 'laps');
+  const raceLimitBy = (s: any) => inOr(s.raceBy, ['laps', 'time', 'distance'], 'laps'); // any: the setup or the values of its form (every value may be text), read by name
 
   // the points of a heat for the card and the sentence: '10, 8, 6' (the first four at most)
   const pointsText = (s: any) =>
@@ -83,20 +73,9 @@ const SetupWordsLib = (function (root: any) {
         say: 'When the time is up, every car finishes on its next crossing of the line (that lap counts).'
       };
     if (by === 'distance') {
-      const m = inOr(s.distanceMode, ['same', 'laps', 'manual'], 'same'),
-        mx = pos(s.distanceMax);
-      const how =
-        m === 'laps'
-          ? 'Every lane drives the same number of laps.'
-          : m === 'manual'
-            ? 'Every lane drives the distance you set for it.'
-            : 'Every car drives the same distance, so a car in a shorter lane drives more laps.';
-      const cardHow =
-        m === 'laps'
-          ? 'Every lane drives the same number of laps.'
-          : m === 'manual'
-            ? 'Every lane drives its own distance.'
-            : 'Every car drives the same distance.';
+      const mx = pos(s.distanceMax),
+        how = 'Every car drives the same distance, so a car in a shorter lane drives more laps.',
+        cardHow = 'Every car drives the same distance.';
       return {
         card: '. ' + cardHow + (leader ? ' It ends when the leader has finished.' : ''),
         say:
@@ -163,15 +142,6 @@ const SetupWordsLib = (function (root: any) {
       ? `There are ${plural(n, 'heat', 'heats')} and the ${many} are spread over them.`
       : `The ${many} are spread over a number of heats you choose.`;
   }
-  const seedText = (s: any, nn: string[]) =>
-    // any: the setup or the values of its form (every value may be text), read by name
-    s.rotation || !['manual', 'perdriver'].includes(inOr(s.heatPlan, ['manual', 'perdriver', 'roundrobin', 'rotation'], 'manual'))
-      ? ''
-      : s.heatSeeding === 'mixed'
-        ? `${cap((nn || ['driver', 'drivers'])[1])} are mixed fast and slow by the latest qualifying.`
-        : s.heatSeeding === 'speed'
-          ? `The fastest ${(nn || ['driver', 'drivers'])[1]} race together, the best heat last.`
-          : `The ${(nn || ['driver', 'drivers'])[1]} are shuffled.`;
   const countText = (s: any, nn: string[]) => {
     // any: the setup or the values of its form (every value may be text), read by name
     const c = inOr(s.countBy, ['total', 'average', 'best'], 'total'),
@@ -184,22 +154,6 @@ const SetupWordsLib = (function (root: any) {
           : 'All heats are added up.') + (s.dropWorst === 'yes' ? ` The worst heat of every ${nn ? nn[0] : 'driver'} is dropped.` : '')
     );
   };
-  // how the drivers of a team swap in the pits (an Endurance Race)
-  function swapText(s: any, ctx: { dist: (n: number) => string }) {
-    // any: the setup or the values of its form (every value may be text), read by name
-    const u = inOr(s.swapUnit, ['minutes', 'laps', 'distance'], 'minutes'),
-      m = inOr(s.swapMode, ['every', 'moments', 'free'], 'every');
-    if (m === 'moments') return 'The drivers of a team swap in the pits at fixed moments of the race.';
-    if (m === 'free') return 'The drivers of a team swap in the pits when the team chooses.';
-    if (u === 'distance') {
-      const d = pos(s.swapEveryDist);
-      return d ? `The drivers of a team swap in the pits every ${ctx.dist(d)}.` : 'The drivers of a team swap in the pits every so often.';
-    }
-    const n = pos(s.swapEvery);
-    return n
-      ? `The drivers of a team swap in the pits every ${u === 'laps' ? plural(n, 'lap', 'laps') : plural(n, 'minute', 'minutes')}.`
-      : 'The drivers of a team swap in the pits every so often.';
-  }
 
   // The words for a setup. s: the setup (or the values of the form); ctx: { track: { name, lanes } | null, rotation: the name of the chosen rotation setup, dist: n => text of a distance }.
   // -> { kind, format, limit, place, pills: [{ text, tone }], cardPills: [{ text, tone }], say: [{ t, b }], ends, wins, ready: { ok, text } }
@@ -223,13 +177,11 @@ const SetupWordsLib = (function (root: any) {
       add = (x: string, b?: boolean) => {
         if (x) say.push({ t: x, b: !!b });
       };
-    const heated = t === 'heats' || (t === 'endurance' && raceLimitBy(s) === 'heats');
-    const swaps = t === 'endurance';
+    const heated = t === 'heats';
     const by = heated ? heatLimitBy(s) : raceLimitBy(s);
-    const limit = t === 'practice' || t === 'tokens' || t === 'solo' ? '' : t === 'qualifying' ? lim('time', s, c) : lim(by, s, c);
+    const limit = t === 'practice' || t === 'solo' ? '' : lim(by, s, c);
     // the pills: kind, format, limit, track, lanes
-    const format =
-      t === 'race' ? 'One race' : t === 'heats' ? 'Heats' : t === 'endurance' ? (heated ? 'Heats with driver swaps' : 'Driver swaps') : '';
+    const format = t === 'race' ? 'One race' : t === 'heats' ? 'Heats' : '';
     let limitPill = limit;
     if (heated && limit) {
       const n =
@@ -260,14 +212,7 @@ const SetupWordsLib = (function (root: any) {
     let ends = '',
       wins = '';
 
-    if (t === 'tokens') {
-      add('A ');
-      add('time token session', true);
-      onPlace();
-      add('. It is not a race: each lane is switched on with paid time and turns red when the time is up.');
-      ends = 'Runs until you stop it.';
-      wins = 'No winner: this is not a race.';
-    } else if (t === 'solo') {
+    if (t === 'solo') {
       add('A ');
       add('solo session', true);
       onPlace();
@@ -286,44 +231,30 @@ const SetupWordsLib = (function (root: any) {
       add('. Everyone drives and the cars are ranked by their fastest lap. It runs until you stop it.');
       ends = 'Runs until you stop it.';
       wins = 'Ranked by the fastest lap.';
-    } else if (t === 'qualifying') {
-      add('A ');
-      add('qualifying', true);
-      add(' session');
-      if (limit) {
-        add(' of ');
-        add(limit, true);
-      }
-      onPlace();
-      add('. The cars are ranked by their fastest lap.');
-      ends = limit ? `After ${limit}.` : 'After a time you set.';
-      wins = 'Ranked by the fastest lap.';
     } else if (!heated) {
-      // one race (a race, or an Endurance Race of a time, laps or distance)
+      // one race
       const e = endsOne(by, s),
         ln = pos(s.laps),
         lapsText = by === 'laps' ? (ln === 1 ? 'the lap' : ln ? `the ${ln} laps` : 'the laps') : '';
-      add(swaps ? 'An ' : 'A ');
-      add(swaps ? 'endurance race' : 'race', true);
+      add('A ');
+      add('race', true);
       if (limit) {
         add(' of ');
         add(limit, true);
       }
       onPlace();
       add('. ');
-      if (swaps) add(swapText(s, c) + ' ');
       add(e.say + ' ' + winsOne(by, s, lapsText));
       wins = winsOne(by, s, lapsText);
       ends = limit ? `After ${limit}${e.card}` : e.card.replace(/^[.,] ?/, '').replace(/^./, x => x.toUpperCase());
     } else {
-      // heats (a heat-based race, or an Endurance Race of heats)
-      const nn = swaps || s.participants === 'teams' ? ['team', 'teams'] : ['driver', 'drivers'],
+      // heats
+      const nn = s.participants === 'teams' ? ['team', 'teams'] : ['driver', 'drivers'],
         w = winsHeats(s, by, nn),
         plan = planText(s, nn),
-        seed = seedText(s, nn),
         br = pos(s.breakSeconds);
       add('A ');
-      add(swaps ? 'race in heats with driver swaps' : 'race in heats', true);
+      add('race in heats', true);
       onPlace();
       add('. ');
       if (s.rotation) {
@@ -332,9 +263,6 @@ const SetupWordsLib = (function (root: any) {
         add('. ');
       } else if (plan) add(plan + ' ');
       if (!s.rotation && t === 'heats' && s.participants === 'teams') add('The teams race, and the drivers of a team take turns. ');
-      if (t === 'heats' && s.heatCars === 'lanes') add('Swap Seats: every lane has its own car, and the drivers move from car to car. ');
-      if (seed) add(seed + ' ');
-      if (swaps) add(swapText(s, c) + ' ');
       add('Each heat is over after ');
       add(limit || (by === 'laps' ? 'a number of laps' : by === 'time' ? 'a time' : 'a distance'), !!limit);
       add('. ');
@@ -369,43 +297,31 @@ const SetupWordsLib = (function (root: any) {
   }
   const plain = (parts: { t: string }[]) => parts.map((p: { t: string }) => p.t).join('');
 
-  // ---- the picker (1.70.0): three questions instead of the Session type dropdown ----
-  // The dropdown answered three questions at once: what kind of session it is, one race or heats, and do the teams swap drivers. The form now asks them one by one. Nothing new is stored:
-  // the answers are read from, and written as, the same two settings as before, so every setup opens as it was.
-  //   Kind: Free practice (practice), Qualifying (qualifying), Time tokens (tokens), or Race (race, heats or endurance)
-  //   Format (a Race only): One race, or Heats        Swaps (a Race only): off, or the drivers of a team swap in the pits
-  //   One race, no swaps: sessionType race      Heats, no swaps: sessionType heats
-  //   One race with swaps: sessionType endurance, enduranceBy time, laps or distance      Heats with swaps: sessionType endurance, enduranceBy heats
+  // ---- the picker (1.70.0): cards instead of the Session type dropdown ----
+  // The dropdown answered two questions at once: what kind of session it is, and one race or heats. The form asks for the kind with a card. Nothing new is stored:
+  // the answers are read from, and written as, the same setting as before, so every setup opens as it was.
+  //   Kind: Free practice (practice), Solo (solo), or Race (race or heats)      Format (a Race only): One race (race), or Heats (heats)
   const PICKER = {
     kinds: [
       ['practice', 'Free practice', 'Everyone drives. Ranked by fastest lap.'],
-      ['qualifying', 'Qualifying', 'Ranked by fastest lap. The result can seed the heats.'],
-      ['shootout', 'Qualy Shootout', 'Qualifying in rounds. The fastest lap of all rounds counts.'],
       ['race', 'Race', 'Laps and time decide the winner.'],
       ['heats', 'Heats', 'Turns on every lane, the heats added up.'],
-      ['endurance', 'Endurance', 'Teams swap drivers in the pits.'],
-      ['tokens', 'Time tokens', 'Not a race. You sell track time per lane.'],
       ['solo', 'Solo', 'Just you and one car, on any lane you like.']
     ],
     formats: [
       ['one', 'One race', 'All cars start together and there is one result.'],
       ['heats', 'Heats', 'A series of races. Drivers take turns and the heats are added up.']
     ],
-    swaps: ['Teams swap drivers in the pits', 'Heats for teams: the drivers of a team take turns in the same car.'],
     icons: {
       practice: 'car',
-      qualifying: 'timing',
-      shootout: 'layers',
       race: 'racesetups',
       heats: 'layers',
-      endurance: 'rotation',
-      tokens: 'tokens',
       solo: 'driver',
       one: 'arrow'
     }
   };
   const UNITS = ['laps', 'time', 'distance'];
-  // the three answers of a setup (or of the values of the form): { kind, format, swaps }; format is '' and swaps false for a kind that is not a race
+  // the two answers of a setup (or of the values of the form): { kind, format }; format is '' for a kind that is not a race
   function parts(s: any) {
     // any: the setup or the values of its form (every value may be text), read by name
     s = s || {};
@@ -414,50 +330,39 @@ const SetupWordsLib = (function (root: any) {
       KINDS.map(k => k[0]),
       'race'
     );
-    if (t === 'practice' || t === 'qualifying' || t === 'shootout' || t === 'tokens' || t === 'solo')
-      return { kind: t, format: '', swaps: false };
-    return {
-      kind: 'race',
-      format: t === 'heats' || (t === 'endurance' && s.enduranceBy === 'heats') ? 'heats' : 'one',
-      swaps: t === 'endurance'
-    };
+    if (t === 'practice' || t === 'solo') return { kind: t, format: '' };
+    return { kind: 'race', format: t === 'heats' ? 'heats' : 'one' };
   }
-  // the setting that says what a race, or a heat, is over after: a race raceBy, a race with swaps enduranceBy, heats (with or without swaps) heatBy
-  const limitKey = (p: { format: string; swaps: boolean }) => (p.format === 'heats' ? 'heatBy' : p.swaps ? 'enduranceBy' : 'raceBy');
-  // What to store when an answer changes: the settings that change, as { sessionType, enduranceBy?, raceBy?, heatBy? }. s: the values now. change: { kind } or { format } or { swaps }.
-  // memory: what the race was before another kind was chosen ({ format, swaps }), so Race comes back as it was. "Over after" (laps, time or distance) goes along with the answer: it is the
-  // same question for a race, a race with swaps and a heat, but each has its own setting, so the one that is used from now on gets the answer of the one that was used.
+  // the setting that says what a race, or a heat, is over after: a race raceBy, heats heatBy
+  const limitKey = (p: { format: string }) => (p.format === 'heats' ? 'heatBy' : 'raceBy');
+  // What to store when an answer changes: the settings that change, as { sessionType, raceBy?, heatBy? }. s: the values now. change: { kind } or { format }.
+  // memory: what the race was before another kind was chosen ({ format }), so Race comes back as it was. "Over after" (laps, time or distance) goes along with the answer: it is the
+  // same question for a race and a heat, but each has its own setting, so the one that is used from now on gets the answer of the one that was used.
   function pick(
     s: any, // any: the setup or the values of its form (every value may be text), read by name
-    change: { kind?: string; format?: string; swaps?: boolean } | null | undefined,
-    memory: { format?: string; swaps?: boolean } | null | undefined
+    change: { kind?: string; format?: string } | null | undefined,
+    memory: { format?: string } | null | undefined
   ) {
     s = s || {};
     change = change || {};
     const now = parts(s);
-    // (2.4.0) the six cards: Race is one race, Heats a race in heats (a team that swaps keeps its switch), Endurance a race with driver swaps
-    if (change.kind === 'race' && now.kind === 'race' && change.format === undefined && change.swaps === undefined)
-      change = { kind: 'race', format: 'one', swaps: false };
-    else if (change.kind === 'heats')
-      change = { kind: 'race', format: 'heats', swaps: now.kind === 'race' && now.format === 'heats' && now.swaps };
-    else if (change.kind === 'endurance') change = { kind: 'race', format: 'one', swaps: true };
-    else if (change.kind === 'race' && now.kind !== 'race') change = { kind: 'race', format: 'one', swaps: false };
+    // (2.4.0) the cards: Race is one race, Heats a race in heats
+    if (change.kind === 'race' && now.kind === 'race' && change.format === undefined) change = { kind: 'race', format: 'one' };
+    else if (change.kind === 'heats') change = { kind: 'race', format: 'heats' };
+    else if (change.kind === 'race' && now.kind !== 'race') change = { kind: 'race', format: 'one' };
     let p = { ...now, ...change };
     if (change.kind === 'race' && now.kind !== 'race' && change.format === undefined) {
       const m = memory || {};
-      p = { kind: 'race', format: m.format === 'heats' ? 'heats' : 'one', swaps: !!m.swaps };
+      p = { kind: 'race', format: m.format === 'heats' ? 'heats' : 'one' };
     }
     if (p.kind !== 'race') return { sessionType: p.kind };
-    const out: Record<string, string> = { sessionType: p.swaps ? 'endurance' : p.format === 'heats' ? 'heats' : 'race' };
-    if (p.swaps && p.format === 'heats') out.enduranceBy = 'heats';
+    const out: Record<string, string> = { sessionType: p.format === 'heats' ? 'heats' : 'race' };
     if (now.kind === 'race') {
       const from = limitKey(now),
         to = limitKey(p),
         unit = s[from];
       if (from !== to && UNITS.includes(unit)) out[to] = unit;
     }
-    if (p.swaps && p.format === 'one' && !UNITS.includes(out.enduranceBy !== undefined ? out.enduranceBy : s.enduranceBy))
-      out.enduranceBy = 'time'; // (it must not stay "heats": that would make it heats again)
     return out;
   }
 
@@ -467,20 +372,15 @@ const SetupWordsLib = (function (root: any) {
   // an open ring = nothing changed from the standard. This file works out the notes and the dots from the values of the form and nothing else, so they can be tested on their own.
   //   s: the values of the form, by setting (every value may be text)
   //   ctx: { track, rotation, dist (see describe), defaults: { setting: its standard value }, shown: setting => is it shown now? (a setting that is hidden counts for nothing) }
-  //   -> { id: { rail, row, state: 'ok' | 'todo' | 'plain' } } for the sections session, heats, length, endurance, rules, service, screens and advanced
+  //   -> { id: { rail, row, state: 'ok' | 'todo' | 'plain' } } for the sections session, heats, length, rules, screens and advanced
   const SYSTEMS = [
     ['fuelRules', 'Fuel', 'fuel system', 'fuel'],
     ['penaltySystem', 'Penalty', 'penalty system', 'penalty'],
     ['damageSystem', 'Damage', 'damage system', 'damage'],
-    ['safetyCar', 'Safety car', 'safety car system', 'safetycar'],
     ['tyreWear', 'Tyre wear', 'tyre wear system', 'tyrewear'],
-    ['weather', 'Weather', 'weather system', 'weather'],
-    ['pushSave', 'Push & Save', 'push and save system', 'pushsave']
+    ['weather', 'Weather', 'weather system', 'weather']
   ];
-  const ADVANCED: [string, string, string, string[]][] = [
-    ['trackmate', 'Timing hardware', 'timing hardware', ['startPower']],
-    ['box', 'SlotForge Nano / Uno', 'SlotForge Nano / Uno', ['boxPit', 'boxLanePower', 'boxBeeps', 'boxLaneLights']]
-  ];
+  const ADVANCED: [string, string, string, string[]][] = [['trackmate', 'Timing hardware', 'timing hardware', ['startPower']]];
   const text = (v?: string | number | null) => (v === undefined || v === null ? '' : String(v));
   const cleanParts = (list: string[]) => list.filter(Boolean);
   function rail(s: any, ctx: SF.SetupWordsContext | null | undefined) {
@@ -497,23 +397,14 @@ const SetupWordsLib = (function (root: any) {
     // changed from the standard: shown, typed, and not the standard value (an empty field uses the standard, so it is not a change)
     const changed = (keys: string[]) =>
       keys.filter((k: string) => shown(k) && text(s[k]).trim() !== '' && text(s[k]).trim() !== text(defs[k]).trim());
-    const t = inOr(
-        s.sessionType,
-        KINDS.map(k => k[0]),
-        'race'
-      ),
-      p = parts(s);
-    const heated = p.kind === 'race' && p.format === 'heats',
-      swaps = p.swaps;
+    const p = parts(s);
+    const heated = p.kind === 'race' && p.format === 'heats';
     const out: any = {}; // any: the notes per section (database.ts reads them by name)
     const make = (rail: string[], row: string[], state: string) => ({ rail: rail.join(' · '), row: cap(row.join(', ')), state });
-    // Session: the kind, the format and the swaps (a race), and the track
+    // Session: the kind, the format (a race), and the track
     const kindName = (
       {
         practice: 'Free practice',
-        qualifying: 'Qualifying',
-        shootout: 'Qualy Shootout',
-        tokens: 'Time tokens',
         solo: 'Solo',
         race: 'Race'
       } as Record<string, string>
@@ -521,9 +412,9 @@ const SetupWordsLib = (function (root: any) {
     const tn = c.track && text(c.track.name).trim(),
       named = text(s.name).trim() !== '';
     out.session = make(
-      p.kind === 'race' ? ['Race', heated ? 'heats' : 'one race', ...(swaps ? ['driver swaps'] : [])] : [kindName],
+      p.kind === 'race' ? ['Race', heated ? 'heats' : 'one race'] : [kindName],
       p.kind === 'race'
-        ? ['Race', heated ? 'heats' : 'one race', swaps ? 'driver swaps' : 'no driver swaps', tn ? `on ${tn}` : 'no track chosen']
+        ? ['Race', heated ? 'heats' : 'one race', tn ? `on ${tn}` : 'no track chosen']
         : [kindName, tn ? `on ${tn}` : 'no track chosen'],
       named && tn ? 'ok' : 'todo'
     );
@@ -560,58 +451,18 @@ const SetupWordsLib = (function (root: any) {
               : n
                 ? plural(n, 'heat', 'heats')
                 : 'a number of heats';
-      const seeded = own && (plan === 'manual' || plan === 'perdriver'),
-        sd = inOr(s.heatSeeding, ['random', 'mixed', 'speed'], 'random');
-      const seedRail = seeded
-          ? ({ random: 'shuffled', mixed: 'mixed by qualifying', speed: 'fastest together' } as Record<string, string>)[sd]
-          : '',
-        seedRow = seeded
-          ? ({ random: 'shuffled', mixed: 'mixed fast and slow', speed: 'fastest together, best heat last' } as Record<string, string>)[sd]
-          : '';
-      const seats = s.sessionType === 'heats' && s.heatCars === 'lanes'; // (Swap Seats: the cars stay on their lane)
       out.heats = heated
         ? make(
-            cleanParts([planRail, seats ? 'Swap Seats' : '', seedRail]),
-            cleanParts([
-              planRow,
-              seats ? 'Swap Seats, the cars stay on their lane' : '',
-              seedRow,
-              br ? `a break of ${plural(br, 'second', 'seconds')}` : ''
-            ]),
+            [planRail],
+            cleanParts([planRow, br ? `a break of ${plural(br, 'second', 'seconds')}` : '']),
             own && ((plan === 'manual' && !n) || (plan === 'perdriver' && !e)) ? 'todo' : 'ok'
           )
         : make([], [], 'plain');
     }
-    // (2.7.1) Rounds (a Qualy Shootout): how many, how long, and the lanes
-    {
-      const mins = text(s.shootRounds === undefined || s.shootRounds === null ? '5, 5, 3' : s.shootRounds)
-          .split(/[\s;,]+/)
-          .map(x => Number(x.replace(',', '.')))
-          .filter(x => Number.isFinite(x) && x > 0),
-        total = Math.round(mins.reduce((t, m) => t + m, 0) * 10) / 10,
-        rot = s.shootLanes !== 'keep',
-        br = pos(s.shootBreak);
-      out.rounds =
-        p.kind === 'shootout'
-          ? make(
-              mins.length
-                ? [plural(mins.length, 'round', 'rounds'), `${total} min`, rot ? 'lanes rotate' : 'lanes kept']
-                : ['Set the rounds'],
-              mins.length
-                ? cleanParts([
-                    `${plural(mins.length, 'round', 'rounds')} of ${mins.join(', ')} minutes`,
-                    rot ? 'the lanes rotate every round' : 'every driver keeps a lane',
-                    br ? `a break of ${plural(br, 'second', 'seconds')}` : ''
-                  ])
-                : ['no rounds set yet'],
-              mins.length ? 'ok' : 'todo'
-            )
-          : make([], [], 'plain');
-    }
-    // Race Settings: how long it lasts, who wins, and the start / pit / Track Call rules.
+    // Race Settings: how long it lasts, who wins, and the start / Track Call rules.
     {
       const by = heated ? heatLimitBy(s) : raceLimitBy(s),
-        limit = p.kind === 'qualifying' ? lim('time', s, c) : p.kind === 'race' ? lim(by, s, c) : '';
+        limit = p.kind === 'race' ? lim(by, s, c) : '';
       if (p.kind === 'race' && !heated) {
         const win =
           by === 'time'
@@ -655,53 +506,11 @@ const SetupWordsLib = (function (root: any) {
           cleanParts([limit ? `${limit} per heat` : 'no heat limit set yet', res.toLowerCase(), count, drop]),
           limit ? 'ok' : 'todo'
         );
-      } else if (p.kind === 'shootout') {
-        // (2.7.1) the length is in Rounds: here only what counts
-        out.length = make(['Fastest lap of all rounds'], ['ranked by the fastest lap of all rounds'], 'ok');
-      } else if (p.kind === 'qualifying')
-        out.length = make(
-          [limit || 'Set the time', 'fastest lap'],
-          [limit || 'no time set yet', 'ranked by the fastest lap'],
-          limit ? 'ok' : 'todo'
-        );
-      else out.length = make(['No limit'], ['no limit, runs until you stop it'], 'plain');
+      } else out.length = make(['No limit'], ['no limit, runs until you stop it'], 'plain');
     }
-    // Driver swaps (an Endurance Race): when the drivers of a team swap
+    // Rules and systems: the penalty system and the classes
     {
-      const u = inOr(s.swapUnit, ['minutes', 'laps', 'distance'], 'minutes'),
-        m = inOr(s.swapMode, ['every', 'moments', 'free'], 'every');
-      let w,
-        ok = true;
-      if (m === 'moments') w = 'at fixed moments';
-      else if (m === 'free') w = 'when the team chooses';
-      else if (u === 'distance') {
-        const d = pos(s.swapEveryDist);
-        ok = !!d;
-        w = d ? `every ${c.dist(d)}` : 'every so often';
-      } else {
-        const n = pos(s.swapEvery);
-        ok = !!n;
-        w = n ? `every ${u === 'laps' ? plural(n, 'lap', 'laps') : plural(n, 'minute', 'minutes')}` : 'every so often';
-      }
-      out.endurance = swaps ? make([`Swap ${w}`], [`teams swap ${w}`], ok ? 'ok' : 'todo') : make([], [], 'plain');
-    }
-    // Rules and systems: selected systems stay visible when their saved default is Off.
-    {
-      const off = new Set(
-        String(s.disabledSystems || '')
-          .split(',')
-          .map(x => x.trim())
-      );
-      const on = SYSTEMS.filter(x => shown(x[0]) && text(s[x[0]]) !== '').map(x => [
-        off.has(x[3]) ? `${x[1]} off` : x[1],
-        off.has(x[3]) ? `${x[2]} off by default` : x[2]
-      ]);
-      if (shown('resourceSystem') && text(s.resourceSystem)) on.push(['Resources', 'resource allocation']);
-      if (shown('bop') && s.bop === 'on')
-        on.push([
-          off.has('bop') ? 'Balance of Power off' : 'Balance of Power',
-          off.has('bop') ? 'Balance of Power off by default' : 'Balance of Power'
-        ]);
+      const on = SYSTEMS.filter(x => shown(x[0]) && text(s[x[0]]) !== '').map(x => [x[1], x[2]]);
       out.rules = on.length
         ? make(
             on.map(x => x[0]),
@@ -710,17 +519,6 @@ const SetupWordsLib = (function (root: any) {
           )
         : make(['No systems'], ['no systems chosen'], 'plain');
     }
-    out.service =
-      s.serviceStop === 'on' && t !== 'tokens'
-        ? make(
-            [
-              `${pos(s.pitHoldSeconds) || 30} s`,
-              s.pitHoldMode === 'manual' ? 'director release' : s.pitHoldMode === 'driver' ? 'driver release' : 'timer release'
-            ],
-            ['fixed service stop, penalties add time'],
-            'ok'
-          )
-        : make(['Off', 'follow sensor'], ['service stop off; normal pit rules'], changed(['pitHold']).length ? 'ok' : 'plain');
     // Screens and sound: the layouts and the audio set that are chosen
     {
       const on = [
@@ -736,7 +534,7 @@ const SetupWordsLib = (function (root: any) {
           )
         : make(['Default layout', 'no audio'], ['default layout', 'no audio'], 'plain');
     }
-    // Advanced: yellow flag, the Adjust pads, Trackmate and the SlotForge box (only the ones that have something to show now)
+    // Advanced: yellow flag, the Adjust pads and Trackmate (only the ones that have something to show now)
     {
       const here = ADVANCED.filter(a => a[3].some(shown)),
         did = here.filter(a => changed(a[3]).length);
@@ -781,14 +579,11 @@ const SetupWordsLib = (function (root: any) {
         'trackCallRedPower',
         'trackcallWindow'
       ]);
-      out.start =
-        t === 'tokens'
-          ? make([], [], 'plain')
-          : make(
-              cleanParts([span ? `Lights ${span} s` : '', `Track Call ${call}`]),
-              cleanParts([span ? `lights out after ${span} seconds` : '', `Track Call: ${call}`]),
-              did.length ? 'ok' : 'plain'
-            );
+      out.start = make(
+        cleanParts([span ? `Lights ${span} s` : '', `Track Call ${call}`]),
+        cleanParts([span ? `lights out after ${span} seconds` : '', `Track Call: ${call}`]),
+        did.length ? 'ok' : 'plain'
+      );
     }
     return out;
   }
@@ -799,18 +594,7 @@ const SetupWordsLib = (function (root: any) {
     // any: the setup or the values of its form (every value may be text), read by name
     s = s || {};
     const t = s.sessionType;
-    const unit =
-      t === 'race'
-        ? s.raceBy || 'laps'
-        : t === 'qualifying'
-          ? 'time'
-          : t === 'heats'
-            ? s.heatBy || 'laps'
-            : t === 'endurance'
-              ? s.enduranceBy === 'heats'
-                ? s.heatBy || 'laps'
-                : s.enduranceBy || 'time'
-              : '';
+    const unit = t === 'race' ? s.raceBy || 'laps' : t === 'heats' ? s.heatBy || 'laps' : '';
     const field = ({ laps: 'laps', time: 'duration', distance: 'distance' } as Record<string, string>)[unit];
     if (!field) return '';
     return Number(s[field]) > 0

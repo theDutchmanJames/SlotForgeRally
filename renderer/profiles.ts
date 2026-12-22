@@ -1,8 +1,8 @@
-// (2.4.0, SlotForgeRestyle.md "Profile Cards") Balance of Power and Time Tokens as named profiles, as the other race systems are: Race Setup > Balance of Power and
-// Race Setup > Time Tokens list the Club default (the settings of before, used by a setup that chooses no profile) and the profiles as cards, with which race
-// setups use them; a race setup chooses one (bopSystem, tokenSystem). A profile record holds the same keys as the settings (bopMode…, tokenIncrements…), so
-// Bop.settingsOf and Tokens.settingsOf read either, and the editors of before (bopui.js, tokenui.js) edit whichever profile is open.
-// Pure part (tested without a screen): KINDS, usedBy, copyOf, nameError. The page uses the app's globals.
+// (2.4.0, SlotForgeRestyle.md "Profile Cards") Settings as named profiles: a page lists the Club default (the settings, used by a race setup that chooses no
+// profile) and the profiles as cards, with which race setups use them; a race setup chooses one. A profile record holds the same keys as the settings, so
+// one reader reads both, and the editor of the settings edits whichever profile is open.
+// The base of the rulebooks and their sections (SlotForge Rally, WP2): a kind of profile is added with register(); nothing uses one yet.
+// Pure part (tested without a screen): KINDS, register, usedBy, copyOf, nameError. The page uses the app's globals.
 const ProfilesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const esc = (s: unknown) =>
@@ -10,54 +10,16 @@ const ProfilesLib = (function (root: any) {
       /[&<>"']/g,
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
-  const BOP_KEYS = [
-    'bopMode',
-    'bopWho',
-    'bopGrade',
-    'bopPercent',
-    'bopScale',
-    'bopFull',
-    'bopMeasure',
-    'bopWindow',
-    'bopMinLaps',
-    'bopApply',
-    'bopRemove',
-    'bopLanes',
-    'bopUse',
-    'bopRate',
-    'bopTank'
-  ];
-  const TOKEN_KEYS = ['tokenIncrements', 'tokenDecrements', 'tokenWarnSeconds', 'tokenWarnColor', 'tokenOutColor'];
-  const KINDS = {
-    bop: {
-      entity: 'bopsystems',
-      field: 'bopSystem',
-      keys: BOP_KEYS,
-      title: 'Balance of Power',
-      one: 'Balance of Power profile',
-      icon: 'balance',
-      tone: '#a855f7'
-    },
-    tokens: {
-      entity: 'tokensystems',
-      field: 'tokenSystem',
-      keys: TOKEN_KEYS,
-      title: 'Time Tokens',
-      one: 'Time Token profile',
-      icon: 'tokens',
-      tone: '#14b8a6'
-    }
+  const KINDS: Record<string, SF.ProfileKind> = {};
+  const register = (kind: string, K: SF.ProfileKind) => {
+    KINDS[kind] = K;
   };
-  // the race setups that use a profile (id '' = the Club default): Balance of Power only counts when the setup has it on; Time Tokens only in a Time Token Session
+  // the race setups that use a profile (id '' = the Club default)
   function usedBy(kind: string, setups: SF.RaceSetup[] | null | undefined, id: string | null | undefined, ids: unknown[] = []) {
-    const K = (KINDS as Record<string, SF.ProfileKind>)[kind],
+    const K = KINDS[kind],
       known = new Set<unknown>(ids);
     return (setups || [])
-      .filter((s: SF.RaceSetup) =>
-        kind === 'bop'
-          ? s && s.bop === 'on' && ['race', 'heats', 'endurance'].includes(s.sessionType || 'race')
-          : s && s.sessionType === 'tokens'
-      )
+      .filter((s: SF.RaceSetup) => !!s && (!K.uses || K.uses(s)))
       .filter((s: SF.RaceSetup) => {
         const own = s[K.field] && known.has(s[K.field]) ? s[K.field] : ''; // (a profile that is gone: the Club default)
         return own === (id || '');
@@ -67,7 +29,7 @@ const ProfilesLib = (function (root: any) {
   // the settings of a profile (or of the settings): only its own keys
   function copyOf(kind: string, from: Record<string, unknown> | null | undefined) {
     const out = {};
-    for (const k of (KINDS as Record<string, SF.ProfileKind>)[kind].keys)
+    for (const k of KINDS[kind].keys)
       if (from && from[k] !== undefined) (out as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(from[k]));
     return out;
   }
@@ -89,7 +51,7 @@ const ProfilesLib = (function (root: any) {
   }
 
   // ---- which profile the editor of a kind is editing: null = the Club default (the settings) ----
-  const editing: Record<string, SF.RecordBase | null | undefined> = { bop: null, tokens: null };
+  const editing: Record<string, SF.RecordBase | null | undefined> = {};
   const source = (kind: string) => editing[kind] || (typeof state !== 'undefined' ? state.settings : {});
   async function save(kind: string, patch: Partial<SF.Settings>) {
     const rec = editing[kind];
@@ -97,52 +59,30 @@ const ProfilesLib = (function (root: any) {
       state.settings = await api.setSettings(patch);
       return state.settings;
     }
-    await api.update((KINDS as Record<string, SF.ProfileKind>)[kind].entity, rec.id, patch);
+    await api.update(KINDS[kind].entity, rec.id, patch);
     Object.assign(rec, patch);
     return rec;
   }
   const eyebrow = (kind: string, fallback: string) =>
-    editing[kind]
-      ? `${(KINDS as Record<string, SF.ProfileKind>)[kind].one} · ${editing[kind].name || 'Profile'}`
-      : `Club default · ${fallback}`;
+    editing[kind] ? `${KINDS[kind].one} · ${editing[kind].name || 'Profile'}` : `Club default · ${fallback}`;
 
   // ---- the page: the Club default and the profiles as cards ----
   async function render(kind: string, box: HTMLElement, note = '') {
-    const K = (KINDS as Record<string, SF.ProfileKind>)[kind];
+    const K = KINDS[kind];
     const [list, setups] = await Promise.all([api.list(K.entity).catch(() => []), api.list('racesetups').catch(() => [])]);
     if (box.isConnected === false) return;
     const ids = list.map(r => r.id);
-    const describe = (src: SF.RecordBase | SF.Settings) =>
-      kind === 'bop'
-        ? Object.values(BopSettings.describe(Bop.settingsOf(src)).rail || {})
-        : Object.values(TokenSettings.describe(Tokens.settingsOf(src)).rail || {});
-    const titles =
-      kind === 'bop'
-        ? ['Who decides', 'How much', 'What changes', 'Suggest and Automatic']
-        : ['Time to add', 'Time to take off', 'Warning and colours'];
-    const pills = (src: SF.RecordBase | SF.Settings) => {
-      if (kind === 'bop') {
-        const s = Bop.settingsOf(src);
-        return [
-          { manual: 'Manual', suggest: 'Suggest', auto: 'Automatic' }[s.mode] || s.mode,
-          s.percent + '%',
-          { both: 'Both', hinder: 'Hinder only', help: 'Help only' }[s.who] || s.who
-        ];
-      }
-      return TokenSettings.describe(Tokens.settingsOf(src)).pills || [];
-    };
     const ico = (n: string) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(n) ? Icons.svg(n, { size: 20, stroke: 1.8 }) : '');
     const card = (rec: SF.RecordBase | null, src: SF.RecordBase | SF.Settings) => {
       const used = usedBy(kind, setups, rec ? rec.id : '', ids),
-        rows = describe(src);
+        rows = K.rows ? K.rows(src) : [];
       return `<article class="pf-card${rec ? '' : ' pf-def'}" data-pf="${rec ? esc(rec.id) : ''}" style="--pf:${K.tone}"><div class="pf-top"><span class="pf-ic">${ico(K.icon)}</span><div><span class="pf-k">${esc(K.title)}</span><h3>${esc(rec ? rec.name || 'Profile' : 'Club default')}</h3></div>${
         rec ? '' : '<span class="pf-badge" title="Used by a race setup that chooses no profile">Club default</span>'
-      }</div><div class="pf-chips">${pills(src)
+      }</div><div class="pf-chips">${(K.chips ? K.chips(src) : [])
         .filter(Boolean)
         .map(p => `<span>${esc(p)}</span>`)
         .join('')}</div><div class="pf-rows">${rows
-        .slice(0, titles.length)
-        .map((r, i) => `<div><b>${esc(titles[i] || '')}</b><span>${esc((r && (r.rail || r.row)) || '')}</span></div>`)
+        .map(([title, text]) => `<div><b>${esc(title)}</b><span>${esc(text)}</span></div>`)
         .join('')}</div><div class="pf-used">${
         used.length
           ? `Used by ${used
@@ -158,11 +98,7 @@ const ProfilesLib = (function (root: any) {
           : ''
       }</div></article>`;
     };
-    const explainer =
-      kind === 'bop'
-        ? 'A race setup with Balance of Power on chooses one; the Club default is used when it chooses none.'
-        : 'A Time Token Session chooses one; the Club default is used when it chooses none.';
-    box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New profile</button><span>${esc(explainer)}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
+    box.innerHTML = `<div class="pf"><div class="pf-bar"><button type="button" class="btn primary" data-pf-new>＋ New profile</button><span>${esc(K.explainer || 'A race setup chooses one; the Club default is used when it chooses none.')}</span></div>${note ? `<p class="pf-note" role="status">${esc(note)}</p>` : ''}<div class="pf-grid">${card(null, state.settings)}${list
       .map(r => card(r, r))
       .join('')}</div><div class="pf-ed" hidden></div></div>`;
     box.onclick = async (ev): Promise<any> => {
@@ -182,10 +118,10 @@ const ProfilesLib = (function (root: any) {
         if (name === null) return;
         const made = await api.add(K.entity, {
           name,
-          ...copyOf(kind, from || (kind === 'bop' ? Bop.standardSettings() : TokenSettings.settings(Tokens.settingsOf({}))))
+          ...copyOf(kind, from || (K.standard ? K.standard() : {}))
         });
         editing[kind] = made;
-        await render(kind, box, `${name} is made. A race setup chooses it under ${kind === 'bop' ? 'Rules and Systems' : 'its session'}.`);
+        await render(kind, box, `${name} is made. Choose it in a race setup.`);
         return open(kind, box);
       }
       if (b.hasAttribute('data-pf-rename') && rec) {
@@ -216,12 +152,12 @@ const ProfilesLib = (function (root: any) {
   }
   // the editor of before, for the profile that is open, as its window; when it is closed the cards are drawn again
   async function open(kind: string, box: HTMLElement) {
+    const K = KINDS[kind];
     const host = box.querySelector('.pf-ed');
     if (!host) return;
     host.hidden = false;
     host.innerHTML = '';
-    if (kind === 'bop') await renderBopSettings(host);
-    else await renderTokenSettings(host);
+    if (K.edit) await K.edit(host);
     let tries = 0;
     const pop = () => {
       const go = host.querySelector('.sy-lopen');
@@ -275,7 +211,7 @@ const ProfilesLib = (function (root: any) {
     });
   }
 
-  const api_ = { KINDS, BOP_KEYS, TOKEN_KEYS, usedBy, copyOf, nameError, editing, source, save, eyebrow, render, open };
+  const api_ = { KINDS, register, usedBy, copyOf, nameError, editing, source, save, eyebrow, render, open };
   root.Profiles = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

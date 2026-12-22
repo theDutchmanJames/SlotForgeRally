@@ -29,14 +29,14 @@ test('championship screens discard superseded selections and detached editor rea
  vm.runInContext('chEd={id:"other"}',context);pending[3].resolve({sessions:[]});await editor;
  assert.equal(context.box.innerHTML,'latest selection');assert.equal(vm.runInContext('chEd.lists',context),undefined);
 });
-test('source choices preserve physical/token eligibility and original session order without lap payloads',async (t: import('node:test').TestContext)=>{
- const {db,repo,store}=fixture(t),ids=new Set(db.data.laps.filter((l: SF.Lap)=>!l.virtualRival&&!l.token).map((l: SF.Lap)=>l.sessionId));
+test('source choices preserve physical eligibility and original session order without lap payloads',async (t: import('node:test').TestContext)=>{
+ const {db,repo,store}=fixture(t),ids=new Set(db.data.laps.filter((l: SF.Lap)=>!l.virtualRival).map((l: SF.Lap)=>l.sessionId));
  const expected=db.data.sessions.filter((s: SF.Session)=>ids.has(s.id)).map((s: SF.Session)=>require('../history-read').pick(s,H.RIVAL));
- for(const source of [repo,store]){const p=await read(source,'rival-sources');assert.deepEqual(p.items,expected);assert(!JSON.stringify(p).includes('base64'));assert(!p.items.some((s: SF.Session)=>s.id==='virtual-only'||s.id==='token-only'||s.id==='empty'));}
+ for(const source of [repo,store]){const p=await read(source,'rival-sources');assert.deepEqual(p.items,expected);assert(!JSON.stringify(p).includes('base64'));assert(!p.items.some((s: SF.Session)=>s.id==='virtual-only'||s.id==='empty'));}
 });
 test('selected recordings page all laps without changing order, replay, heat identity or lane lengths',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t);
- for(const source of [repo,store]){const p=await read(source,'rival-laps',{id:'recording'});assert.equal(p.items.length,1201);assert.deepEqual(p.items,db.data.laps.filter((l: SF.Lap)=>l.sessionId==='recording').map((l: SF.Lap)=>require('../history-read').pick(l,H.LAP)));
+ for(const source of [repo,store]){const p=await read(source,'rival-laps',{id:'recording'});assert.equal(p.items.length,1200);assert.deepEqual(p.items,db.data.laps.filter((l: SF.Lap)=>l.sessionId==='recording').map((l: SF.Lap)=>require('../history-read').pick(l,H.LAP)));
   for(const driver of ['d','b'])for(const heat of ['0','1','']){const before=V.capture(db.data.sessions[1],db.data.laps,driver,heat),after=V.capture(p.session,p.items,driver,heat);assert.deepEqual(after,before);for(const speed of [80,100,120])for(const includePits of [true,false])assert.deepEqual(V.sequence({...after,speed,includePits}),V.sequence({...before,speed,includePits}));}
   assert.deepEqual(p.track.laneLengths,[20,22]);assert.equal((await read(source,'rival-laps',{id:'deleted'})).session,null);
  }

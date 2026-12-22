@@ -87,7 +87,7 @@ test('B1, C1: greyed-out drivers and cars, a deleted layout or system in the rac
   const html = ctx.o('slotcars', [{ id: 'a', name: 'Audi' }, { id: 'b', name: 'BMW' }], 'a', '(choose)', new Map([['b', 'on lane 2']]));
   assert(/value="b" disabled>BMW · on lane 2</.test(html), html);
   assert(/value="a" selected>Audi</.test(html), 'the row\'s own choice stays');
-  assert(has(L, "if (display || (key === 'driverId' && withTeam) || (key === 'carId' && seats)) return null;"), 'team races and Swap Seats keep their rules, the second screen draws no lists');
+  assert(has(L, "if (display || (key === 'driverId' && byTeam)) return null;"), 'team races keep their rules, the second screen draws no lists');
   assert(!has(L, 'drawlanes') && !has(L, 'clearlanes') && !has(L, 'hs-tools'), 'Draw lanes and Clear all are gone again (they broke up the Start a race card)');
   const RC = require('../renderer/racecheck.js');
   const items = RC.build({ hasSetup: true, entries: 2, lanes: 2, missing: ['Its Fuel system was deleted: the race runs without it.'] }).sections.find((x: { key: string }) => x.key === 'race').items;
@@ -174,7 +174,7 @@ test('Race over: the Photo finish shows where every car was when the winner cros
   assert(RO.photoFinish(f, { photo: { lens: [10.1, 11.4, 12.7, 13.9] } }).includes('lanes 10.1 m to 13.9 m'), 'lanes of different lengths: the shortest and the longest');
   const none = RO.photoFinish(f, { photo: { lens: [], unit: 'm' } });
   assert(none.includes('<b>Bjorn &lt;b&gt;</b><small>+0.385 s</small></span>') && !/<em>[\d.]+ m</.test(none) && none.includes('Sven beat Bjorn &lt;b&gt; by 0.385 s.'), 'a track without a length: the time only');
-  assert.equal(RO.photoFinish(f, {}), '', 'a race by points, Time Tokens or Solo: no Photo finish (race.js passes no photo)');
+  assert.equal(RO.photoFinish(f, {}), '', 'a race by points or Solo: no Photo finish (race.js passes no photo)');
   assert(RO.photoFinish({ rows: [f.rows[0], row(2, 'Lee', 1, 5, 9000, 1500, { gap: '+1 lap' })] }, { photo: { lens: [12] } }).includes('No other car was within a lap of Sven at the line.'));
   const tie = RO.photoFinish({ rows: [f.rows[0], row(2, 'Bjorn', 1, 6, 6206, 1026)] }, { photo: { lens: [12] } });
   assert(tie.includes('<small>Dead heat</small>') && tie.includes('Sven and Bjorn crossed the line together.'), 'a tie');
@@ -184,6 +184,6 @@ test('Race over: the Photo finish shows where every car was when the winner cros
   assert(RO.photoFinish({ rows: [f.rows[0], row(2, 'Ann', 1, 6, 7250, 1000)] }, { photo: { lens: [12] } }).includes('<em>a lap back</em>'), 'just over a lap: a lap back, not 1.0 laps back');
   assert(has(code('renderer/race.js'), '!Distance.isOn(setup) && !Distance.compareOn(setup)'), 'a race by distance: the lanes drive different laps, no photo');
   const race = code('renderer/race.js');
-  assert(has(race, "!heats && !tokens && !solo && ['race', 'timed', 'endurance'].includes(setup.sessionType) && setup.resultBy !== 'points'"));
+  assert(has(race, "!heats && !solo && ['race', 'timed'].includes(setup.sessionType) && setup.resultBy !== 'points'"));
   assert(has(code('renderer/raceover.js'), "add('photo', 'Photo finish', photoFinish(f, o));"), 'a screen of its own, also on the second screen');
 });

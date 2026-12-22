@@ -20,5 +20,5 @@ for(const entity of ['tracks','drivers']){
 const cars=[{brand:'NSR',manufacturer:'Porsche',model:'997'},{brand:'AvantSlot',manufacturer:'BMW',model:'M3'},{brand:'NSR',manufacturer:'Audi',model:'R8'}];
 assert.deepEqual(plain(context.order('slotcars',cars)),[cars[1],cars[2],cars[0]],'cars sort by their displayed brand/manufacturer/model');
 const results=[{name:'Zulu'},{name:'Alpha'}];assert.equal(context.order('sessions',results),results,'race results keep their original order');
-assert.equal(context.entities.length,8);assert(context.entities.every((e: string)=>schema[e]&&schema[e].linked===false));
+assert.equal(context.entities.length,7);assert(context.entities.every((e: string)=>schema[e]&&schema[e].linked===false));
 console.log('Database copy isolation, unique names, links and alphabetical view ordering passed.');

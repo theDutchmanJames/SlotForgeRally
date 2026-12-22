@@ -102,7 +102,7 @@ const GarageLib = (function (root: any) {
     });
     return best + 1;
   }
-  const RACES = new Set(['race', 'heats', 'endurance', 'tokens']);
+  const RACES = new Set(['race', 'heats']);
   // the figures of every driver, car and track from the saved sessions: races, wins, the best lap, when last raced; a track's record and who holds it
   function statsOf(sessions: unknown) {
     const drivers = new Map(),
@@ -459,14 +459,14 @@ const GarageLib = (function (root: any) {
     ],
     tracks: [
       'track',
-      'No tracks yet',
-      'Add the track you race on: its lanes and its length. Records and races are kept per track.',
+      'No stages yet',
+      'Add the stages of your hall: what a car drives there, and how long it is. Records are kept per stage.',
       'Add a track'
     ],
     teams: [
       'team',
       'No teams yet',
-      "A team is two or more drivers who share a car in an endurance race or a heat race with driver swaps. Their laps and results add up under the team's name.",
+      "A team is two or more drivers who take turns in a heat race. Their laps and results add up under the team's name.",
       'Add a team'
     ]
   };

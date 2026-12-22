@@ -23,14 +23,7 @@ const LapHighlightsLib = (function (root: any) {
     return a;
   }
   function eligible(c: SF.Car, index: number) {
-    return (
-      Number.isFinite(c.laps[index]) &&
-      !c.bad?.[index] &&
-      !c.invalid?.includes(index) &&
-      !c.removed?.includes(index) &&
-      !c.swapLaps?.includes(index) &&
-      !c.dq
-    );
+    return Number.isFinite(c.laps[index]) && !c.bad?.[index] && !c.invalid?.includes(index) && !c.removed?.includes(index) && !c.dq;
   }
   // Called after an accepted physical crossing, including a combined pit sensor.
   function record(

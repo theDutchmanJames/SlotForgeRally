@@ -67,6 +67,7 @@ const RallyCrossingsLib = (function (root: any) {
     function judge(c: Crossing, at: number): SF.RallyVerdict {
       const t = c.tUs,
         key = isKey(c);
+      if (c.undone) return 'undone';
       if (c.late) return 'late';
       if (c.role === 'marshal') return 'marshal';
       let role: string = c.role,

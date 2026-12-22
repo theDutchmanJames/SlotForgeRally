@@ -426,6 +426,9 @@ class Database {
       d[name] = d[name] || [];
       d.customFields[name] = d.customFields[name] || [];
     }
+    // (SlotForge Rally) the built-in rulebook is in the list of rulebooks; what it says is always the engine's own (renderer/rallyrecords.ts)
+    if (!d.rulebooks.some((r: SF.RecordBase) => r.id === 'default'))
+      d.rulebooks.unshift(require('./renderer/rallyrecords.js').DEFAULT_RECORD());
     // older race setups had their fuel settings inside the setup: turn them into a fuel rule
     for (const r of d.racesetups) {
       if (r.fuel === 'on' && !r.fuelRules) {
@@ -435,9 +438,6 @@ class Database {
           name: `${r.name || 'Race setup'} fuel`,
           tank: r.fuelTank ?? 120,
           perLap: r.fuelPerLap ?? 1,
-          paceSource: 'constant',
-          paceTrack: '',
-          paceManual: '',
           empty: r.fuelEmpty || 'retire',
           rate: r.fuelRate ?? 10
         };
@@ -450,8 +450,7 @@ class Database {
       if (r.trackCallAction === undefined) Object.assign(r, legacyTrackCall(r.trackcall));
       if (r.trackCallYellowPower === undefined) r.trackCallYellowPower = 'on';
       if (r.trackCallRedPower === undefined) r.trackCallRedPower = 'on';
-      // These two per-setup overrides were deliberately retired. Safety Car now
-      // owns Yellow behaviour, and Adjust pads use the App Settings values.
+      // These per-setup overrides were deliberately retired: Adjust pads use the App Settings values.
       ['trackcall', 'lightsAfter', 'yellowTarget', 'yellowPoints', 'padPoints', 'padDamage', 'padSeconds', 'padLaps', 'padChamp'].forEach(
         k => {
           delete r[k];
@@ -460,19 +459,6 @@ class Database {
       ['fuel', 'fuelTank', 'fuelPerLap', 'fuelEmpty', 'fuelRate'].forEach(k => {
         delete r[k];
       });
-    }
-    // Fuel Systems before 1.87 calculated a different consumption for faster and slower
-    // laps. Preserve that established race behaviour while exposing the old target as the
-    // new Manual reference. New Fuel Systems use a fixed amount; Push & Save owns all new
-    // pace-related fuel variation.
-    for (const f of d.fuelrules) {
-      if (f.paceSource === undefined) {
-        const target = Number(f.targetLap);
-        f.paceSource = Number.isFinite(target) && target > 0 ? 'manual' : 'constant';
-        f.paceTrack = '';
-        f.paceManual = Number.isFinite(target) && target > 0 ? target : '';
-        if (Number.isFinite(target) && target > 0) f.legacyPace = true;
-      }
     }
     // new in 1.30.0: the laps since the last service. A car from before that has had no service yet, so every lap it has driven counts.
     for (const c of d.slotcars) if (!Number.isFinite(c.lapsSinceService)) c.lapsSinceService = CarStats.sinceOf(c);
@@ -788,6 +774,7 @@ class Database {
     this.check(entity);
     const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     if (!row) throw new Error('Not found');
+    if (entity === 'rulebooks' && row.builtin) throw new Error('The Default rulebook is built in and cannot be changed. Copy it first.');
     const keys = Object.keys(patch).filter(k => k !== 'id'),
       before = Object.fromEntries(keys.map(k => [k, Object.hasOwn(row, k) ? { v: row[k] } : null]));
     Object.assign(row, patch, { id });

@@ -24,7 +24,7 @@ ipcRenderer.on('screens:set', (_e, s) => listeners.screen.forEach(f => f(s)));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|storage:activate|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|correction-add))$/;
+  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|correction-add))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -244,7 +244,6 @@ contextBridge.exposeInMainWorld(
     importApply: choices => call('transfer:apply', choices),
     importCancel: () => call('transfer:cancel'),
     storageStatus: () => call('storage:status'),
-    activateSqlite: () => call('storage:activate'),
     backupSave: () => call('backup:save'),
     backupOpen: () => call('backup:open'),
     backupRestore: () => call('backup:restore'),
@@ -277,8 +276,6 @@ contextBridge.exposeInMainWorld(
     setSettings: patch => call('settings:set', patch),
     // a race that is running is kept in a file, so that a crash or a power cut does not lose it (1.9.0)
     perfStats: () => call('perf:stats'), // how the computer and the app are doing (App Settings > General > Performance)
-    resourceBegin: (id, context) => call('resources:begin', id, context),
-    resourceLedger: () => call('resources:ledger'),
     getResume: () => call('resume:get'),
     saveResume: snap => call('resume:save', snap),
     clearResume: () => call('resume:clear'),

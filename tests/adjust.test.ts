@@ -54,9 +54,9 @@ ok('laps are whole numbers: 1.6 laps is 2', (() => { const q = race(); q.adjust(
 { const q = createRace({ type: 'race', laps: 3, endRule: 'leader', entries: entries(2) }); q.start(0); q.cross(0, 4000); q.cross(1, 6000); q.cross(0, 8000); q.cross(1, 11000); q.cross(0, 12000);
   ok('(a race that ended when the leader finished: the car with fewer laps is second, as before)', order(q) === '01');
   q.adjust(0, { laps: -2 }); ok('...an adjustment of laps puts the leader (1 lap now) behind the car with 2 laps, finished or not', order(q) === '10'); }
-{ const p = createRace({ type: 'qualifying', duration: 1, entries: entries(2) }); p.start(0); p.cross(0, 5000); p.cross(0, 9000); p.cross(1, 6000); p.cross(1, 11000);
+{ const p = createRace({ type: 'practice', entries: entries(2) }); p.start(0); p.cross(0, 5000); p.cross(0, 9000); p.cross(1, 6000); p.cross(1, 11000);
   const before = order(p); p.adjust(0, { laps: -1, ms: 99000 });
-  ok('qualifying and practice are about the best lap: an adjustment does not change their order', before === '01' && order(p) === before); }
+  ok('a practice is about the best lap: an adjustment does not change their order', before === '01' && order(p) === before); }
 
 // ---- points, reset, wrong input ----
 r = race();
@@ -121,7 +121,7 @@ r = rev();
 let h = Review.html(r, {});
 ok('the review has an Adjust button for every driver of a race', (h.match(/data-rv="adjopen"/g) || []).length === 2 && />Adjust<\/button>/.test(h) && !h.includes('data-rva'));
 ok('...and no Points column without championship points', !h.includes('<th>Points</th>'));
-for (const type of ['practice', 'qualifying']) { const q = createRace({ type, duration: 1, entries: entries(2) }); q.start(0); q.cross(0, 5000); ok('no Adjust in ' + type + ' (it is about the best lap)', !Review.html(q, { champ }).includes('adjopen')); }
+for (const type of ['practice']) { const q = createRace({ type, duration: 1, entries: entries(2) }); q.start(0); q.cross(0, 5000); ok('no Adjust in ' + type + ' (it is about the best lap)', !Review.html(q, { champ }).includes('adjopen')); }
 { const q = createRace({ type: 'timed', duration: 1, entries: entries(2) }); q.start(0); q.cross(0, 5000); ok('a timed race can be adjusted', Review.html(q, {}).includes('adjopen')); }
 Review.ui.adjust.add(1); h = Review.html(r, {});
 const panel = h.split('Adjust the result of B')[1] || '';

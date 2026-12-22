@@ -38,13 +38,11 @@
     const s = settings(cfg, code);
     return approach(n(value, s.start, -20, 180), ambient(cfg, weather), (s.cool * Math.max(0, seconds)) / 60);
   }
-  function lap(cfg: SF.TyreTemperatureSettings | null | undefined, code: string, value: number, kind = 'normal', weather = 'dry') {
+  function lap(cfg: SF.TyreTemperatureSettings | null | undefined, code: string, value: number, weather = 'dry') {
     const s = settings(cfg, code),
-      mid = (s.low + s.high) / 2,
-      span = s.high - s.low;
-    const intensity = typeof kind === 'number' ? n(kind, 0, -1, 1) : kind === 'push' ? 1 : kind === 'save' ? -1 : 0;
-    // At full Push the equilibrium is above the working range; at Save below it.
-    const target = Math.max(-20, Math.min(180, mid + intensity * 0.75 * span + (ambient(cfg, weather) - ambient(cfg, 'dry')) * 0.5));
+      mid = (s.low + s.high) / 2;
+    // the middle of the working range, moved by the weather
+    const target = Math.max(-20, Math.min(180, mid + (ambient(cfg, weather) - ambient(cfg, 'dry')) * 0.5));
     return approach(n(value, s.start, -20, 180), target, s.warm);
   }
   function view(cfg: SF.TyreTemperatureSettings | null | undefined, code: string, value: number) {
@@ -66,15 +64,7 @@
       high: s.high
     };
   }
-  function intensity(cfg: SF.PushSaveSettings | null | undefined, pace: SF.PushSaveNow | null | undefined) {
-    if (!cfg || !pace || pace.w || !Number.isFinite(pace.p)) return 0;
-    const p = pace.p;
-    if (cfg.mode === 'median') return p < 0 ? Math.min(1, -p / Math.max(0.1, cfg.pushAt)) : -Math.min(1, p / Math.max(0.1, cfg.saveAt));
-    return p <= cfg.normal
-      ? Math.min(1, (cfg.normal - p) / Math.max(0.1, cfg.normal))
-      : -Math.min(1, (p - cfg.normal) / Math.max(0.1, cfg.saveAt - cfg.normal));
-  }
-  const api = { DEFAULT, AMBIENT, compound, clean, settings, ambient, cool, lap, view, intensity };
+  const api = { DEFAULT, AMBIENT, compound, clean, settings, ambient, cool, lap, view };
   if (typeof module !== 'undefined') module.exports = api;
   else root.TyreTemperature = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

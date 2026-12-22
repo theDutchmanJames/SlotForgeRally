@@ -66,30 +66,28 @@ function openForm(e: string, item?: any, preset?: any) {
     f.custom
       ? customStart[f.id]
       : item
-        ? e === 'pushsavesystems' && f.key === 'mode' && item.mode === undefined
-          ? 'legacy'
-          : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallAction'
-            ? legacyTrackCall[0]
-            : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallYellowPower'
-              ? legacyTrackCall[1]
-              : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallRedPower'
-                ? legacyTrackCall[2]
-                : e === 'slotcars' && f.key === 'lapsSinceService'
-                  ? CarStats.sinceOf(item)
-                  : e === 'slotcars' && f.key === 'lapsDriven'
-                    ? CarStats.lapsDriven(item)
-                    : e === 'slotcars' && f.key === 'servicesDone'
-                      ? CarStats.servicesOf(item)
-                      : e === 'tracks' && f.key === 'laneModifier'
-                        ? Speed.modifier(item)
-                        : e === 'tracks' && f.key === 'netTurns' && item.netTurns === undefined
-                          ? f.default
-                          : e === 'damagesystems' &&
-                              f.type === 'number' &&
-                              (item[f.key] === undefined || item[f.key] === '') &&
-                              typeof Damage !== 'undefined'
-                            ? (((Damage.clean({}) || {}) as Record<string, unknown>)[f.key] ?? item[f.key]) // (2.4.0: a value never saved shows what the race uses, as the rail says)
-                            : item[f.key]
+        ? e === 'racesetups' && legacyTrackCall && f.key === 'trackCallAction'
+          ? legacyTrackCall[0]
+          : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallYellowPower'
+            ? legacyTrackCall[1]
+            : e === 'racesetups' && legacyTrackCall && f.key === 'trackCallRedPower'
+              ? legacyTrackCall[2]
+              : e === 'slotcars' && f.key === 'lapsSinceService'
+                ? CarStats.sinceOf(item)
+                : e === 'slotcars' && f.key === 'lapsDriven'
+                  ? CarStats.lapsDriven(item)
+                  : e === 'slotcars' && f.key === 'servicesDone'
+                    ? CarStats.servicesOf(item)
+                    : e === 'tracks' && f.key === 'laneModifier'
+                      ? Speed.modifier(item)
+                      : e === 'tracks' && f.key === 'netTurns' && item.netTurns === undefined
+                        ? f.default
+                        : e === 'damagesystems' &&
+                            f.type === 'number' &&
+                            (item[f.key] === undefined || item[f.key] === '') &&
+                            typeof Damage !== 'undefined'
+                          ? (((Damage.clean({}) || {}) as Record<string, unknown>)[f.key] ?? item[f.key]) // (2.4.0: a value never saved shows what the race uses, as the rail says)
+                          : item[f.key]
         : preset && !f.custom && preset[f.key] !== undefined
           ? preset[f.key]
           : f.default;
@@ -154,12 +152,10 @@ function openForm(e: string, item?: any, preset?: any) {
   const startParts =
     e === 'racesetups' && fieldOf('sessionType')
       ? SetupWords.parts({
-          sessionType: val(fieldOf('sessionType')),
-          enduranceBy: fieldOf('enduranceBy') ? val(fieldOf('enduranceBy')) : ''
+          sessionType: val(fieldOf('sessionType'))
         })
       : null;
-  let raceMemory =
-    startParts && startParts.kind === 'race' ? { format: startParts.format, swaps: startParts.swaps } : { format: 'one', swaps: false }; // (what the race was before another kind was chosen, so Race comes back as it was)
+  let raceMemory = startParts && startParts.kind === 'race' ? { format: startParts.format } : { format: 'one' }; // (what the race was before another kind was chosen, so Race comes back as it was)
   const places: Record<string, string[]> = {}; // the numbers of a list that is shown in boxes, by setting
   fields
     .filter(f => f.ui === 'boxes')
@@ -185,32 +181,63 @@ function openForm(e: string, item?: any, preset?: any) {
     const x: unknown = g ? val(g) : '';
     return x === undefined || x === null ? '' : x;
   };
-  const psNow = (get: (k: string) => unknown) =>
-    PushSave.presetOf(Object.fromEntries(['tyreExtra', 'tyreSave', 'fuelExtra', 'fuelSave'].map(k => [k, get(k)]))); // (a push and save system: the ready-made system whose four wear numbers the form holds, '' = its own numbers)
+  // (the fields of a rally record, such as the rules of a rulebook or the entries of a rally: rallyforms.ts keeps their values)
+  let formDrawn = false;
+  const rally =
+    typeof RallyForms !== 'undefined' && fields.some(f => RallyForms.has(f.type))
+      ? RallyForms.open({
+          fields: fields as SF.RallyFormField[],
+          value: f => val(f as SF.DbFormField),
+          other: k => (formDrawn && byId('f-' + k) ? byId('f-' + k).value : valueOf(k)),
+          refs: state.refs as Partial<SF.RallyFormRefs>,
+          item
+        })
+      : null;
+  const redrawRally = (ids: string[]) => {
+    for (const f of rally ? rally.fields : [])
+      if (ids.includes(f.id || f.key)) {
+        const el = dlg.querySelector(`.rf[data-rf="${f.id}"]`);
+        if (el) el.outerHTML = rally!.html(f);
+      }
+  };
+  // a click or a change in one of them; true: it was one of ours
+  const rallyAct = (t: HTMLElement | null | undefined, how: 'click' | 'change') => {
+    const el = rally && t && typeof t.closest === 'function' ? t.closest<HTMLElement>(how === 'click' ? '[data-ra]' : '[data-rv]') : null,
+      own = !!el && (how === 'click' ? el.dataset?.ra : el.dataset?.rv) !== undefined,
+      boxEl = own ? el!.closest<HTMLElement>('[data-rf]') : null;
+    if (!rally || !el || !boxEl) return false;
+    const c = el as HTMLInputElement,
+      again = rally.act(boxEl.dataset.rf!, how === 'click' ? el.dataset.ra! : el.dataset.rv!, how === 'click' ? null : c.type === 'checkbox' ? c.checked : c.value); // prettier-ignore
+    if (!again) return false;
+    const at = el.dataset.rv;
+    redrawRally(again);
+    sayDraw(); // (the header, the sentence and the side list follow)
+    // (the control that was used was drawn again: the keyboard keeps its place)
+    if (at !== undefined && again.includes(boxEl.dataset.rf!)) dlg.querySelector(`.rf[data-rf="${boxEl.dataset.rf}"] [data-rv="${CSS.escape(at)}"]`)?.focus(); // prettier-ignore
+    return true;
+  };
   const one = (f: SF.DbFormField) =>
-    (e === 'racesetups' && f.key === 'disabledSystems'
-      ? `<div class="field full" data-key="disabledSystems"><label>${esc(f.label)}</label><input type="hidden" id="f-disabledSystems" value="${esc(val(f) || '')}"><div id="f-system-switches"></div><small class="muted">${esc(f.hint)}</small></div>`
-      : fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
-          psKey: e === 'pushsavesystems' ? psNow(valueOf) : '',
-          pieces,
-          types,
-          prules,
-          members,
-          dlevels,
-          dincs,
-          cfails,
-          tt,
-          twt,
-          twm,
-          tws,
-          twsel,
-          twunit: (item && item.unit) || TyreWear.DEFAULTS.unit,
-          wxhFocus,
-          parts: startParts,
-          words: startWords,
-          value: valueOf,
-          partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
-        })) + frameBlock(f);
+    fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
+      rally,
+      pieces,
+      types,
+      prules,
+      members,
+      dlevels,
+      dincs,
+      cfails,
+      tt,
+      twt,
+      twm,
+      tws,
+      twsel,
+      twunit: (item && item.unit) || TyreWear.DEFAULTS.unit,
+      wxhFocus,
+      parts: startParts,
+      words: startWords,
+      value: valueOf,
+      partner: f.with && fieldOf(f.with) ? { f: fieldOf(f.with), v: val(fieldOf(f.with)) } : null
+    }) + frameBlock(f);
   // a schema with groups: the fields in collapsible sections with a coloured header, in the order of the groups (fields without a group of their own, such as your own fields, go last)
   const live = fields; // (a retired group's fields are already out of the form, above)
   const defs: Omit<SF.DbFormGroup, 'fields'>[] | null =
@@ -266,7 +293,6 @@ function openForm(e: string, item?: any, preset?: any) {
     members: () => members
   };
   let sheetUpdate: ReturnType<typeof DbSheet.wire> | null = null;
-  const rsBoxes: ReturnType<typeof DbSheet.listBoxes>[] = []; // (a race setup: the lane boxes over Distance of every lane and the swap distances)
   const tileName = (v: SF.SystemFormValues) =>
     e === 'racesetups'
       ? (SETUP_KIND_ICON as Record<string, string>)[v.sessionType as string] || 'racesetups'
@@ -278,9 +304,14 @@ function openForm(e: string, item?: any, preset?: any) {
       ? {}
       : {
           navLabel: `The sections of this ${s.label.toLowerCase()}`,
-          caption: e === 'slotcars' ? 'This car' : sheet ? `This ${s.label.toLowerCase()}` : 'This system',
+          caption: e === 'slotcars' ? 'This car' : sheet || rally ? `This ${s.label.toLowerCase()}` : 'This system',
           save: `Save ${s.label.toLowerCase()}`,
-          usedNone: e === 'tracks' ? 'No race setup races on it yet.' : 'Not used yet. Choose it under Rules and systems in a race setup.',
+          usedNone:
+            e === 'tracks'
+              ? 'No race setup races on it yet.'
+              : e === 'rulebooks'
+                ? 'No rally uses it yet. Choose it in a rally.'
+                : 'Not used yet. Choose it under Rules and systems in a race setup.',
           usedIcon: 'racesetups',
           ...(sheet ? { more: DbSheet.moreHtml(e, item) } : {})
         };
@@ -342,6 +373,7 @@ function openForm(e: string, item?: any, preset?: any) {
     }
     <p class="error" id="err" role="alert"></p>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="cancel">Cancel</button></div></form>`;
+  formDrawn = true;
   const getValue = (k: string) => byId('f-' + k)?.value;
   const markWxHinderProfile = () => {
     if (e !== 'weathersystems') return;
@@ -357,40 +389,6 @@ function openForm(e: string, item?: any, preset?: any) {
     const box = byId('wx-hinder-preview');
     if (box) box.innerHTML = wxHinderPreview(getValue, wxhFocus);
     markWxHinderProfile();
-  };
-  const drawSystemSwitches = () => {
-    if (e !== 'racesetups' || typeof RaceSystems === 'undefined') return;
-    const el = byId('f-system-switches');
-    if (!el) return;
-    const draft = { disabledSystems: getValue('disabledSystems') };
-    RaceSystems.ITEMS.forEach(x => {
-      (draft as Record<string, unknown>)[x.setup] = getValue(x.setup);
-    });
-    el.innerHTML = RaceSystems.setupHtml(draft);
-    // (2.4.0, Setup Sheet) one row per system: its switch "On at the start" goes next to the system that is chosen, so one row says both (the row of
-    // switches under them is then empty and hidden; Balance of Power is a switch itself)
-    if (!el.querySelectorAll || typeof el.appendChild !== 'function' || !dlg.querySelector) return;
-    [...el.querySelectorAll('[data-system-key]')].forEach(b => {
-      const item = RaceSystems.ITEMS.find(x => x.key === b.dataset.systemKey),
-        row = item ? dlg.querySelector(`.field[data-key="${item.setup}"]`) : null;
-      // (a system that is hidden on this computer, or not chosen, has nothing to switch: its switch goes)
-      if (!row || row.hidden || (row.closest && row.closest('[hidden]'))) {
-        if (b.disabled) b.remove();
-        return;
-      }
-      let slot = row.querySelector('.rs-onstart');
-      if (!slot) {
-        slot = document.createElement('span');
-        slot.className = 'rs-onstart';
-        (row.querySelector('.ss-ctl') || row).appendChild(slot);
-      }
-      slot.hidden = !getValue(item!.setup) || (item!.key === 'bop' && getValue('bop') !== 'on');
-      slot.innerHTML = '<span>On at the start</span>';
-      slot.appendChild(b);
-    });
-    const left = el.querySelectorAll('[data-system-key]').length;
-    const host = dlg.querySelector('.field[data-key="disabledSystems"]');
-    if (host) host.hidden = !left;
   };
   const drawTrackPreview = () => {
     if (e !== 'racesetups') return;
@@ -455,43 +453,11 @@ function openForm(e: string, item?: any, preset?: any) {
       row.appendChild(q);
     });
   };
-  // Fuel Systems can borrow the deliberately entered reference lap from a Track. Keep the
-  // selected Track and its current value visible together so a missing reference is obvious.
-  const drawFuelTrackPreview = () => {
-    if (e !== 'fuelrules') return;
-    const box = byId('f-paceTrack-preview');
-    if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === getValue('paceTrack'));
-    if (!track) {
-      box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>Choose a track</b><small>Its Fuel reference lap time will appear here.</small></p>`;
-      return;
-    }
-    const target = Number(track.targetLap);
-    const lap = Number.isFinite(target) && target > 0 ? `${target} seconds` : 'No Fuel reference lap time yet';
-    box.innerHTML = `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span><p><b>${esc(track.name || 'Unnamed track')}</b><small${target > 0 ? '' : ' class="warn"'}>${esc(lap)}</small></p>`;
-  };
-  // Safety Car Systems may show a Track as a visual reference only. The explicit
-  // button copies its saved target into the draft; merely selecting a Track never
-  // changes a race rule.
-  const drawSafetyTrackPreview = () => {
-    if (e !== 'safetycarsystems') return;
-    const box = byId('f-safetyTrack-preview');
-    if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === getValue('safetyTrack'));
-    if (!track) {
-      box.innerHTML = `<span>${Icons.svg('safetycar', { size: 18, stroke: 1.8 })}</span><p><b>Choose a reference Track</b><small>Its saved Fuel reference lap will appear here.</small></p>`;
-      return;
-    }
-    const target = Number(track.targetLap),
-      has = Number.isFinite(target) && target > 0;
-    box.innerHTML = `<span>${Icons.svg('safetycar', { size: 18, stroke: 1.8 })}</span><p><b>${esc(track.name || 'Unnamed track')}</b><small${has ? '' : ' class="warn"'}>${esc(has ? `Reference lap: ${target} seconds` : 'No Fuel reference lap time yet')}</small></p>${has ? `<button type="button" class="btn" data-sctarget="${target}">Use ${esc(String(target))} s</button>` : ''}`;
-  };
   const drawFuelMath = (v: SF.SystemFormValues) => {
     if (e !== 'fuelrules') return;
     const box = byId('fuel-math');
     if (!box) return;
-    const track = (state.refs.tracks || []).find(x => x.id === v.paceTrack) || null;
-    const F = RaceEngine.fuelConfig({}, v, track),
+    const F = RaceEngine.fuelConfig({}, v),
       laps = F.perLap > 0 ? F.tank / F.perLap : null,
       fill = F.rate > 0 ? F.tank / F.rate : null;
     const text = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''));
@@ -500,17 +466,7 @@ function openForm(e: string, item?: any, preset?: any) {
       note = byId('fuel-math-note');
     if (lapEl) lapEl.textContent = laps === null ? 'No fuel used' : `${text(laps)} ${laps === 1 ? 'lap' : 'laps'}`;
     if (fillEl) fillEl.textContent = fill === null ? 'Does not refuel' : `${text(fill)} ${fill === 1 ? 'second' : 'seconds'}`;
-    if (note)
-      note.textContent =
-        F.paceSource === 'track'
-          ? F.paceTarget > 0
-            ? `Legacy Push & Save reference: ${text(F.paceTarget / 1000)} seconds from ${track && track.name ? track.name : 'this track'}.`
-            : 'Set a Fuel reference lap time on this Track to complete the reference.'
-          : F.paceSource === 'manual'
-            ? F.paceTarget > 0
-              ? `Legacy Push & Save reference: manual ${text(F.paceTarget / 1000)} seconds.`
-              : 'Enter a manual reference time to complete the reference.'
-            : "Base fuel use is fixed per lap. Legacy Push & Save uses each driver's best lap; current Push & Save uses App Settings > Calculations. Enabled racing effects can still change consumption.";
+    if (note) note.textContent = 'Fuel use is fixed per lap. Enabled racing effects can still change consumption.';
   };
   const drawTrackCallSummary = () => {
     if (e !== 'racesetups') return;
@@ -529,16 +485,6 @@ function openForm(e: string, item?: any, preset?: any) {
         ? `Yellow power ${getValue('trackCallYellowPower') === 'off' ? 'off' : 'on'} · Red power ${getValue('trackCallRedPower') === 'off' ? 'off' : 'on'}`
         : '';
     box.innerHTML = `<b>${esc((words as Record<string, string>)[action] || words.yellowred)}</b>${power ? `<small>${esc(power)}</small>` : ''}`;
-  };
-  // the ready-made push and save system whose four wear numbers the form holds is marked (1.76.0)
-  const markPs = () => {
-    if (e !== 'pushsavesystems') return;
-    const k = psNow(getValue);
-    dlg.querySelectorAll('[data-pspreset]').forEach((b: HTMLElement) => {
-      const on = (b.dataset || {}).pspreset === k;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
   };
   // Race Setups (1.69.0): the pills and the sentence "In plain words" at the top of the form follow what is typed (the words are made in setupwords.js)
   const formValues = () => {
@@ -610,11 +556,13 @@ function openForm(e: string, item?: any, preset?: any) {
           })
         : sheet
           ? DbSheet.rail(e, v, sheetCtx)
-          : SystemWords.rail(e, v, {
-              ...rctx,
-              defaults: defaultsOf,
-              lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
-            });
+          : rally
+            ? rally.words(e, v).rail
+            : SystemWords.rail(e, v, {
+                ...rctx,
+                defaults: defaultsOf,
+                lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
+              });
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
       visible[x.id] = x.groups.some(g => g.fields.some(f => isShown(f, getValue)));
@@ -631,15 +579,11 @@ function openForm(e: string, item?: any, preset?: any) {
   };
   // the header (the picture of the kind, the pills, Ready to race), the sentence "In plain words" and the rail follow what is typed and chosen
   const sayDraw = () => {
-    drawSystemSwitches();
     drawTrackPreview();
     drawQuickPicks();
     drawTrackCallSummary();
-    drawFuelTrackPreview();
-    drawSafetyTrackPreview();
     const box = byId('rssay');
     if (!box) return;
-    markPs();
     const v = formValues();
     if (e === 'racesetups') {
       const form = byId('frm');
@@ -652,11 +596,7 @@ function openForm(e: string, item?: any, preset?: any) {
             rotation: ((state.refs.rotationsetups || []).find(r => r.id === v.rotation) || {}).name || '',
             dist: (n: number) => Distance.text(n, dUnit())
           }
-        : e === 'fuelrules'
-          ? { track: (state.refs.tracks || []).find(t => t.id === v.paceTrack) || null }
-          : e === 'safetycarsystems'
-            ? { track: (state.refs.tracks || []).find(t => t.id === v.safetyTrack) || null }
-            : {};
+        : {};
     const d =
       e === 'racesetups'
         ? SetupWords.describe(v, rctx)
@@ -664,7 +604,9 @@ function openForm(e: string, item?: any, preset?: any) {
           ? carSheet(v)
           : sheet
             ? DbSheet.describe(e, v, sheetCtx)
-            : SystemWords.describe(e, v, rctx);
+            : rally
+              ? rally.words(e, v)
+              : SystemWords.describe(e, v, rctx);
     const pills = byId('rspills'),
       ready = byId('rsready'),
       tile = byId('rstile');
@@ -699,7 +641,6 @@ function openForm(e: string, item?: any, preset?: any) {
     if (tile) tile.classList.toggle('rscar', e === 'slotcars');
     if (tile) tile.classList.toggle('ts-tile', sheet);
     if (sheetUpdate) sheetUpdate(); // (the lanes, the lane strip, the sector boxes, the callsign follow the form)
-    if (rsBoxes.length) rsBoxes.forEach(x => x());
     const bar = byId('rs-strip');
     if (bar) bar.innerHTML = RailForm.strip(d.strip); // (the bar of the levels of a damage system)
     // (2.4.0, SlotForgeRestyle.md "Setup Sheet") a race setup in one line, with chips: ready or not, Track Call, the systems, the screens and the sound
@@ -730,8 +671,7 @@ function openForm(e: string, item?: any, preset?: any) {
     fields.forEach(f => {
       if (f.ui === 'switch' || f.ui === 'seg' || f.ui === 'cards') FormUI.sync(dlg, f, getValue(f.key));
     });
-    if (fields.some(f => f.ui === 'kind'))
-      FormUI.syncKind(dlg, byId, SetupWords.parts({ sessionType: getValue('sessionType'), enduranceBy: getValue('enduranceBy') }));
+    if (fields.some(f => f.ui === 'kind')) FormUI.syncKind(dlg, SetupWords.parts({ sessionType: getValue('sessionType') }));
   };
   // a button was pressed: the setting takes its value, and everything that follows from it (what is shown, the words, the buttons) is drawn again
   const setValues = (out: Record<string, unknown>) => {
@@ -825,22 +765,6 @@ function openForm(e: string, item?: any, preset?: any) {
         if (manager && manager.e === e && typeof manager.act === 'function') return manager.act(act, item, item);
       }
     });
-  if (e === 'racesetups' && typeof DbSheet !== 'undefined') {
-    const lanesNow = () => {
-      const t = (state.refs.tracks || []).find(x => x.id === getValue('track'));
-      return Math.max(1, Math.min(8, Number(t && t.lanes) || 4));
-    };
-    const u = dUnit() === 'ft' ? 'ft' : 'm';
-    rsBoxes.push(
-      DbSheet.listBoxes(dlg, 'laneDistances', {
-        count: lanesNow,
-        label: (i: number) => `Lane ${i + 1}`,
-        color: (i: number) => (typeof Garage !== 'undefined' && Garage.LANES && Garage.LANES[i]) || '#888',
-        unit: u
-      }),
-      DbSheet.listBoxes(dlg, 'swapMomentsDist', { grow: true, label: (i: number) => `Swap ${i + 1}`, unit: u })
-    );
-  }
   drawGallery();
   refreshShown();
   if (sheet) sheetStart = sheetNow(); // (2.4.0 review)
@@ -931,10 +855,6 @@ function openForm(e: string, item?: any, preset?: any) {
       if (head && typeof head.focus === 'function') head.focus({ preventScroll: true });
       return;
     }
-    if (d.systemKey && typeof RaceSystems !== 'undefined') {
-      setValues({ disabledSystems: RaceSystems.toggle(getValue('disabledSystems'), d.systemKey, d.systemOn === '1') });
-      return;
-    }
     // (2.4.0, Setup Sheet) a track card, and the quick picks of the length (laps, minutes)
     if (d.trackpick !== undefined) {
       setValues({ track: d.trackpick });
@@ -948,30 +868,22 @@ function openForm(e: string, item?: any, preset?: any) {
       setValues({ [d.pick]: d.on !== undefined ? (getValue(d.pick) === d.on ? d.off : d.on) : d.val });
       return;
     } // (a button of a segmented choice or of cards, or a switch: 1.70.0)
-    if (d.kind !== undefined || d.format !== undefined || d.swaps !== undefined) {
-      // the picker of a race setup: another kind, format or swaps
+    if (d.kind !== undefined || d.format !== undefined) {
+      // the picker of a race setup: another kind or format
       const now = SetupWords.parts(formValues());
-      if (now.kind === 'race') raceMemory = { format: now.format, swaps: now.swaps };
-      setValues(
-        SetupWords.pick(
-          formValues(),
-          d.kind !== undefined ? { kind: d.kind } : d.format !== undefined ? { format: d.format } : { swaps: !now.swaps },
-          raceMemory
-        )
-      );
+      if (now.kind === 'race') raceMemory = { format: now.format };
+      setValues(SetupWords.pick(formValues(), d.kind !== undefined ? { kind: d.kind } : { format: d.format }, raceMemory));
       return;
     }
     if (d.pbadd !== undefined || d.pbdrop !== undefined) {
       // the points of a list in boxes: one place more, or one less
       const id = d.pbadd !== undefined ? d.pbadd : d.pbdrop,
-        list = places[id],
-        word = byId('pb-' + id)?.dataset.pbword || undefined, // (2.7.1: 'round', the rounds of a Qualy Shootout)
-        max = FormUI.maxOf({ boxWord: word });
+        list = places[id];
       if (!list) return;
-      places[id] = d.pbadd !== undefined ? (list.length >= max ? list : FormUI.addPlace(list, word)) : FormUI.dropPlace(list);
-      byId('pb-' + id).innerHTML = FormUI.boxRows(id, places[id], word);
+      places[id] = d.pbadd !== undefined ? (list.length >= FormUI.MAX_BOXES ? list : FormUI.addPlace(list)) : FormUI.dropPlace(list);
+      byId('pb-' + id).innerHTML = FormUI.boxRows(id, places[id]);
       byId('f-' + id).value = FormUI.joinList(places[id]);
-      byId('pb-add-' + id).disabled = places[id].length >= max;
+      byId('pb-add-' + id).disabled = places[id].length >= FormUI.MAX_BOXES;
       byId('pb-drop-' + id).disabled = places[id].length <= 1;
       refreshShown();
       return;
@@ -1010,15 +922,6 @@ function openForm(e: string, item?: any, preset?: any) {
       if (sheet) sayDraw(); // (2.4.0: the Team Sheet counts the drivers in its header and rail)
       return;
     }
-    if (d.pspreset) {
-      const pr = (PushSave.PRESETS as Record<string, { values: Record<string, number> }>)[d.pspreset];
-      if (pr)
-        Object.keys(pr.values).forEach(k => {
-          const el = byId('f-' + k);
-          if (el) el.value = pr.values[k];
-        });
-      return;
-    } // (1.54.0: a ready-made push and save system changes the four wear numbers)
     if (d.wxhprofile) {
       // a profile is only a quick way to fill the twelve ordinary, independently saved weather values
       const profile = Wx.HINDER_PRESETS && Wx.HINDER_PRESETS[d.wxhprofile];
@@ -1031,16 +934,6 @@ function openForm(e: string, item?: any, preset?: any) {
       );
       const map = byId('wx-hinder-map');
       if (map) map.innerHTML = wxHinderMap(getValue, wxhFocus);
-      return;
-    }
-    if (d.sctarget !== undefined) {
-      const el = byId('f-target');
-      if (el) {
-        el.value = d.sctarget;
-        const on = byId('f-targetOn');
-        if (on) on.value = 'on';
-        refreshShown();
-      }
       return;
     }
     if (d.ttReset) {
@@ -1242,6 +1135,7 @@ function openForm(e: string, item?: any, preset?: any) {
   };
   let classSaving = false;
   dlg.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
+    if (rallyAct(ev.target, 'click')) return;
     const button = ev.target.closest('[data-class-create]');
     if (button?.dataset?.classCreate) {
       if (classSaving) return;
@@ -1298,25 +1192,6 @@ function openForm(e: string, item?: any, preset?: any) {
   const onInput = (ev: { target: SF.DataInput }) => {
     const t = ev.target;
     if (e === 'racesetups') sayDraw(); // (the sentence follows every key that is typed)
-    if (e === 'pushsavesystems' && t && t.dataset && t.dataset.pscurve) {
-      const field = byId('f-' + t.dataset.pscurve);
-      if (field) field.value = t.value;
-      // Keep the active range node connected so pointer capture survives a drag.
-      const curve = byId('ps-curve'),
-        { push, save, time } = psCurveData(getValue);
-      if (curve) {
-        const labels = curve.querySelectorAll('.pscurve-labels strong');
-        labels[0].textContent = time(-push);
-        labels[1].textContent = time(save);
-        curve.querySelector('p').innerHTML =
-          `<b>Full push</b> at ${esc(time(-push))} · the App Settings <b>benchmark</b> is normal use and wear · <b>full save</b> at ${esc(time(save))}. Drag either marker or type the exact value below.`;
-      }
-      return;
-    }
-    if (e === 'pushsavesystems' && ['f-pushAt', 'f-saveAt'].includes(t?.id)) {
-      const curve = byId('ps-curve-box');
-      if (curve) curve.innerHTML = psCurve(getValue);
-    }
     if (t && t.dataset && t.dataset.pbf !== undefined) {
       // a box of a list of numbers: the list is kept as text, as it always was ("10, 8, 6")
       const id = t.dataset.pbf,
@@ -1453,7 +1328,9 @@ function openForm(e: string, item?: any, preset?: any) {
   }; // (and a system's words follow every key that is typed, also in a table: the row is changed first)
   dlg.onchange = async (ev: { target: SF.DataInput }) => {
     const t = ev.target;
+    if (rallyAct(t as unknown as HTMLElement, 'change')) return;
     refreshShown();
+    if (rally) redrawRally(rally.fields.filter(f => ['rallyroles', 'rallysplits', 'rallyplan'].includes(f.type)).map(f => f.id || f.key)); // (they follow the other fields)
     if (t?.dataset?.twmeta) {
       onInput(ev);
       if (t.dataset.twkey !== 'name' && twt[t.dataset.twmeta]?.name.trim()) {
@@ -1462,10 +1339,6 @@ function openForm(e: string, item?: any, preset?: any) {
       }
       sayDraw();
       return;
-    }
-    if (e === 'pushsavesystems' && ['f-mode', 'f-previewTrack', 'f-pushAt', 'f-saveAt'].includes(t.id || '')) {
-      const curve = byId('ps-curve-box');
-      if (curve) curve.innerHTML = psCurve(getValue);
     }
     if (t && t.id === 'f-unit' && byId('tw-box')) {
       byId('tw-box').innerHTML = twTable(twt, t.value, twsel);
@@ -1550,6 +1423,10 @@ function openForm(e: string, item?: any, preset?: any) {
         f.type === 'wxcond'
       )
         continue; // (worked out or drawn for the form, not kept)
+      if (rally && RallyForms.has(f.type)) {
+        built[f.key] = rally.value(f as SF.RallyFormField);
+        continue;
+      }
       if (f.type === 'gallery') {
         built[f.key] = [...gal];
         continue;
@@ -1718,17 +1595,6 @@ function openForm(e: string, item?: any, preset?: any) {
         return;
       }
     }
-    if (
-      e === 'pushsavesystems' &&
-      built.mode !== 'median' &&
-      built.normal !== '' &&
-      built.saveAt !== '' &&
-      Number(built.saveAt) <= Number(built.normal)
-    ) {
-      // the most saving pace must be slower than normal pace (1.54.0)
-      byId('err').textContent = 'The most saving pace must be more than the normal pace (the saving needs some room to grow in).';
-      return;
-    }
     if (e === 'tyrewearsystems' && Number(built.crit) > Number(built.warn)) {
       // the red level must be at or below the amber level
       byId('err').textContent = 'The critical (red) level must be at or below the warning (amber) level.';
@@ -1738,6 +1604,14 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('err').textContent =
         'Please fill in ' + s.title.map((k: string) => s.fields.find((f: SF.DbField) => f.key === k).label).join(' or ') + '.';
       return;
+    }
+    if (rally) {
+      const done = rally.finish(built);
+      if ('error' in done) {
+        byId('err').textContent = done.error;
+        return;
+      }
+      Object.assign(built, done.patch);
     }
     saving = true; // (a second click while the first is being written would add the row twice)
     try {

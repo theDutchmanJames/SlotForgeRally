@@ -4,8 +4,7 @@ const out=path.resolve(__dirname,'../../../outputs/ds-timing/ui');fs.mkdirSync(o
 const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);
-const db=new(require('../../db'))(path.join(profile,'slotforge-rally.json'));db.saveNow();fs.writeFileSync(path.join(profile,'storage-conversion-prompt.json'),JSON.stringify({version:1,choice:'keep'}));
-let done=false;const timer=setTimeout(()=>app.exit(2),100000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+const db=new(require('../../db'))(path.join(profile,'slotforge-rally.json'));db.saveNow();let done=false;const timer=setTimeout(()=>app.exit(2),100000),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 const trace=(s: string)=>fs.appendFileSync(path.join(out,'steps.log'),s+'\n');
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
@@ -39,20 +38,28 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    await run('live.actions.pause();');await until("live.phase==='running'");await run('await dscClose();');await until("live.phase==='paused'");
    assert.equal(await run('return dsWritten'),0);
    await run(`live.leave();clearInterval(live.timers);live.alive=false;live.phase='finished';state.race=null;state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';await render();`);trace(model+' complete');
-   // Exercise the actual Time Token controls and their DS lane filtering.
-   await run("dsc.dev.readable=new ReadableStream({start(c){window.dsController=c;}});await document.querySelector('#ds-conn').onclick();state.race={setup:{id:'ds-token-'+dscType(),name:'DS token check',sessionType:'tokens',layout:'',minLap:0.01},track:{id:'ds-token-fixture',name:'Disposable token test',lanes:2},rows:[{},{}]};state.tab='race';await render();live.actions.start();");
-   await until("live.phase==='running'");await run('sendDs(1,1);sendDs(1,1,true);');await wait(40);
-   assert.equal(await run('return live.phase'),'running');assert.equal(await run('return live.engine().cars[0].laps.length'),0);
-   await run('live.tokenOps.add(0,5);sendDs(1,3,true);');await wait(600);await run('sendDs(1,4);');await wait(40);
-   assert.deepEqual(await run('return live.engine().cars[0].laps'),[512.3]);
-   await run('live.tokenOps.end(0);live.tokenOps.clear(0);live.tokenOps.add(0,5);sendDs(1,7,true);');await wait(600);await run('sendDs(1,8);');await wait(40);
-   assert.equal(await run('return live.phase'),'running');assert.deepEqual(await run('return live.engine().cars[0].laps'),[512.3]);
-   await run("await dscClose();await live.flushTokens();live.leave();clearInterval(live.timers);live.alive=false;live.phase='finished';state.race=null;state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';await render();");trace(model+' token stints verified');
 
   }
+  // (SlotForge Rally) the DS-200 times stage 4 while the virtual hall times stage 2 (and has stages 1, 3 and 5), through the real hall of the engine
+  const stages=require('../../tests/fixtures/rally/winter-event.ts');
+  await run(`state.settings=await api.setSettings({dsType:'ds200'});state.hwSub='ds';await render();dsc.dev={open:async()=>{},setSignals:async()=>{},getSignals:async()=>({}),close:async()=>{},readable:new ReadableStream({start(c){window.dsController=c;}})};await dscOpen();
+   StageSources.setProvider({list:()=>${JSON.stringify(stages.STAGES)}});await StageHwView.load();const st=StageSources.stages();let S=state.settings;
+   for(const s of st)S={...S,stageSources:StageSources.assign(S,s,{device:s.stage===4?'ds':'virtual'},st)};state.settings=await api.setSettings({stageSources:S.stageSources});HallDevices.virtual.set(true);
+   const list=StageSources.views(state.settings).map(v=>v.stage),t0=performance.now(),us=()=>Math.round((performance.now()-t0)*1000);
+   window.hall=RallyHall.create({event:{...${JSON.stringify(stages.event('now'))},stages:list,state:'running'},rulebook:{groups:{mode:'free'},run:{practice:{mode:'none'},lights:{reds:1,randomDelayMs:[0,0]}},timing:{minLapSec:0,blackoutMs:100}},nowUs:0,wall:Date.now()});
+   const take=o=>o.out.forEach(c=>night.command(c,us()));
+   window.night=StageSources.bindAll(st,()=>state.settings,{nowUs:us,crossing:c=>take(hall.crossing(c)),status:s=>take(hall.status(s))},{seed:3,references:{2:{finishSec:2,splitsSec:[0.6,1.3]}},cfgOf:n=>hall.cfgOf(n)});
+   window.go=(n,c,a={})=>{const r=hall.command(n,c,a,{nowUs:us(),wall:Date.now(),by:'Director'});if(r.error)throw Error(c+' '+n+': '+r.error);take(r);};
+   window.beat=setInterval(()=>{for(const n of [2,4]){const d=hall.desk(n).data,r=hall.runs().find(x=>x.stage===n&&x.entryId===d.entryId);night.desk({stage:n,state:d.state,entryId:d.entryId,attempt:d.attempt,startUs:r?.attempts.at(-1)?.timing?.startUs??null,held:d.held});}take(hall.tick(us()));night.tick(us());},20);
+   go(4,'call',{entryId:'e12',override:true});go(2,'call',{entryId:'e7',override:true});go(4,'arm');go(2,'arm');go(2,'start');sendDs(1,1,true);`);
+  for(let n=2;n<=5;n++){await wait(400);await run(`sendDs(1,${n});`);}
+  await until("hall.desk(4).data.state==='Finished'&&hall.desk(2).data.state==='Finished'");
+  const night=await run("return {ds:hall.runs().find(r=>r.stage===4).attempts[0].timing,sim:hall.runs().find(r=>r.stage===2).attempts[0].timing,power:night.facts(4)};");
+  assert.equal(night.ds.measuredUs,4*512300,'four laps as the DS measured them');assert.equal(night.sim.splits.length,2);assert.equal(night.power.lights,false);
+  await run("clearInterval(beat);night.off();HallDevices.virtual.set(false);await dscClose();");trace('DS on stage 4 beside the virtual hall');
   await run("state.settings.dsType='ds0045';renderDsSettings(document.querySelector('#hwbox'));");assert(await run("return document.querySelector('#hwbox').textContent.includes('Capture only')"));
   assert.deepEqual(await run('return dsErrors'),[]);trace('PASS');
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300','ds200b','ds300rc','ds030'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','unpaid token lanes ignored','fresh token stints reset counters','pause without automatic resume','disconnect pauses','no protocol writes','other models capture-only','no renderer errors']},null,2));
+  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,models:['ds200','ds300','ds200b','ds300rc','ds030'],checks:['9 themes','600px layout','real renderer serial input','measured duration','duplicate suppression','pause without automatic resume','disconnect pauses','no protocol writes','other models capture-only','no renderer errors','DS on stage 4 beside the virtual hall']},null,2));
   clearTimeout(timer);require('./qa-completion.cts').complete();app.exit(0);
  }catch(e: unknown){fs.writeFileSync(path.join(out,'failure.txt'),(e as Error).stack);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());clearTimeout(timer);app.exit(1);}
 });});require('../../main');

@@ -28,21 +28,21 @@ test('the lane strip: every lane worked out from the bends, the difference to th
       [0, 22.62, 'worked out'],
       [1, 23.24, 'worked out'],
       [2, 23.87, 'worked out'],
-      [3, 24.5, 'the track length']
+      [3, 24.5, 'the stage length']
     ]
   );
   assert.equal(Math.round((top - low) * 100) / 100, 1.88);
   assert.equal(S.laneSay(oval), 'Lane 1 is 1.88 m shorter than lane 4: over a 20-lap race a car in lane 1 drives 37.70 m less.');
   assert.equal(S.laneSay({ ...oval, laneModifier: 'none' }), 'Every lane is 24.50 m.');
-  assert.equal(S.laneSay({ lanes: 2 }), 'Give the track a length to get speeds and distances.');
+  assert.equal(S.laneSay({ lanes: 2 }), 'Give the stage a length to get speeds and distances.');
   const measured = S.laneRows({ ...oval, laneModifier: 'measured', laneLengths: '22.4, , 23.9' });
   assert.deepEqual(
     measured.rows.map((r: { len: number; from: string }) => [r.len, r.from]),
     [
       [22.4, 'measured'],
-      [24.5, 'the track length'],
+      [24.5, 'the stage length'],
       [23.9, 'measured'],
-      [24.5, 'the track length']
+      [24.5, 'the stage length']
     ]
   );
   const html = S.stripHtml({ ...oval, laneModifier: 'measured' }, {}, ['22.4', '23.1']);
@@ -142,10 +142,10 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
   assert(has(mgr, 'manager.act = gxAct;'));
 });
 
-test('the sheets: rails in the schema, the controls over the fields, More, lane boxes in a race setup', () => {
+test('the sheets: rails in the schema, the controls over the fields, More', () => {
   assert.deepEqual(
     schema.tracks.rail.map((x: { id: string }) => x.id),
-    ['basics', 'length', 'sectors', 'laps', 'extras']
+    ['basics', 'run', 'sensors', 'rules', 'length', 'sectors', 'laps', 'extras']
   );
   assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(
@@ -166,8 +166,6 @@ test('the sheets: rails in the schema, the controls over the fields, More, lane 
   assert.equal(S.joinList(['15.4', '', '16', '', '']), '15.4, , 16');
   const db = code('renderer/database.js');
   assert(has(db, 'sheetUpdate = DbSheet.wire(dlg, e, {'));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'laneDistances', {"));
-  assert(has(db, "DbSheet.listBoxes(dlg, 'swapMomentsDist', { grow: true,"));
   assert(has(code('renderer/systemsheet.js'), '.rsform:not(.sy):not(.ts-sheet)'));
   assert(has(code('renderer/index.html'), '<script src="database/sheets.js"></script>'));
 });

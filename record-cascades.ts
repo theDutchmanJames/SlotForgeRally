@@ -3,12 +3,14 @@
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems'],
-    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems'],
-    slotcars: ['sessions'],
+    tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems', 'events'],
+    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems', 'events'],
+    slotcars: ['sessions', 'events'],
+    rulebooks: ['events', 'championships'],
+    events: ['championships'],
     laps: ['sessions'],
     teams: ['championships'],
-    raceclasses: ['multiclasssystems']
+    raceclasses: ['multiclasssystems', 'events', 'rulebooks']
   };
   return [
     ...new Set<string>([
@@ -21,6 +23,15 @@ function dependencies(entity: string) {
   ];
 }
 function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeLapsWhere: (pred: (l: SF.Lap) => boolean) => void) {
+  // (a rally that still has to be driven, a championship, a rulebook: what they use is not taken away from under them)
+  const used = require('./renderer/rallyrecords.js').inUse(d, entity, id);
+  if (used) throw Error(used);
+  if (entity === 'events')
+    (d.championships || []).forEach((c: { rounds?: { event?: string }[] }) =>
+      (c.rounds || []).forEach(r => {
+        if (r.event === id) r.event = '';
+      })
+    );
   if (entity === 'raceclasses') {
     // Remove current catalogue links, never frozen race/heat/championship history.
     for (const table of ['slotcars', 'drivers', 'teams'])
@@ -40,12 +51,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     d.sessions = d.sessions.filter((s: SF.Session) => s.trackId !== id);
     d.racesetups.forEach((r: SF.RaceSetup) => {
       if (r.track === id) r.track = '';
-    });
-    d.fuelrules.forEach((f: SF.FuelRule) => {
-      if (f.paceTrack === id) {
-        f.paceTrack = '';
-        f.paceSource = 'constant';
-      }
     });
     d.virtualrivalsystems.forEach((v: { trackId?: string }) => {
       if (v.trackId === id) v.trackId = '';
@@ -156,6 +161,14 @@ function merge(
     p.driverClasses.forEach(a => {
       if (a.driverId === fromId) a.driverId = intoId;
     });
+  });
+  (d.events || []).forEach((e: any) => {
+    // any: an events record (the event of the engine)
+    if (!JSON.stringify([e.entries, e.groups]).includes(JSON.stringify(fromId))) return;
+    e.entries = (e.entries || []).map((x: SF.RecordBase) =>
+      x.driverId === fromId ? { ...x, driverId: intoId, ...(name !== undefined ? { driverName: name } : {}) } : x
+    );
+    e.groups = (e.groups || []).map((g: { driverIds: string[] }) => ({ ...g, driverIds: [...new Set(g.driverIds.map(x => (x === fromId ? intoId : x)))] })); // prettier-ignore
   });
   for (const [table, definition] of Object.entries<any>(schema))
     // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)

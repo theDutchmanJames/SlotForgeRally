@@ -54,11 +54,6 @@ declare namespace SF {
 }
 // The figures of the Home tab (homestats.ts)
 declare namespace SF {
-  /** (merged into SF.LapFields, types/shared/results.d.ts) */
-  interface LapFields {
-    /** a lap of a Time Token Session: it is in the other pool, never counted with the racing laps (homestats.ts racing) */
-    token?: unknown;
-  }
   /** what a Home card gives homestats.ts (landing.ts, homecards.ts): the saved sessions and laps, the names, and what the card asks about */
   interface HomeStatsContext {
     laps?: LapFields[] | null;
@@ -92,8 +87,6 @@ declare namespace SF {
     mega?: boolean;
     mgBoard?: string; // (1.1.0) the board of the guide's sketch: 'mega', 'nano' or 'uno' (Hardware.megaBoard)
     ds?: unknown;
-    /** (2026-12) Serial Port Sensors connected */
-    serlines?: unknown;
     plugin?: unknown;
     trackmate?: unknown;
     /** the timing hardware that is connected but does not count laps */
@@ -114,11 +107,9 @@ declare namespace SF {
     carId?: string;
     driverId?: string;
   }
-  /** what kind of grid the start lights count (homestats.ts rowReady): by team, an Endurance Race with one driver, a Time Token Session, or a check of its own */
+  /** what kind of grid the start lights count (homestats.ts rowReady): by team, or a check of its own */
   interface HomeLightsMode {
     byTeam?: unknown;
-    enduSingle?: unknown;
-    tokens?: unknown;
     ready?(r: HomeGridRow): boolean | null;
   }
   /** a round number a driver or a car is close to (homestats.ts milestones) */
@@ -360,6 +351,10 @@ declare namespace SF {
     open?: boolean;
     racing?: boolean;
     faulted?: boolean;
+    /** which devices are connected now, by kind (missing: only `chosen` with `open`) */
+    connected?: Record<string, boolean>;
+    /** this very port is a connected device already */
+    inUse?: boolean;
   }
   /** a device Home offers a card for (hwdetect.ts consider and mountHome): what to do with it, the hardware it is (likely), a failed connect, the DS model */
   interface HwDetectOffer extends HwOffer {
@@ -433,7 +428,6 @@ declare namespace SF {
       failureClear?(lane: number | null): unknown;
       retire?(lane: number | null): unknown;
       unretire?(lane: number | null): unknown;
-      bop?(lane: number | null, how: string): unknown;
       weather?(state: string): unknown;
     };
     refresh?(): void;
@@ -561,11 +555,6 @@ declare namespace SF {
 }
 // The race shared with other windows (liveshare.ts, liveview.ts)
 declare namespace SF {
-  /** (merged into SF.Car, types/shared/race.d.ts) */
-  interface Car {
-    /** a viewer's copy of a car: the pace reference the race window worked out (engine psRef, sent by liveshare.ts carCore) */
-    paceReference?: { ms: number; src: string; [field: string]: unknown };
-  }
   /** the best laps the race started from: per driver, of the track and who holds it (race.ts base; liveshare.ts sends it with the static part) */
   interface LiveBase {
     personal: Map<string, number>;
@@ -602,7 +591,6 @@ declare namespace SF {
     bestBy: Map<string, number>;
     /** (a viewer's per-driver bests are null until its first static part came) */
     base: Omit<LiveBase, 'personal'> & { personal: Map<string, number> | null };
-    tokens?: unknown;
   }
   /** what the race page gives liveshare.ts packStatic, once per heat: the heavy part of the race (race.ts shareStatic) */
   interface LiveStaticInput {
@@ -619,7 +607,6 @@ declare namespace SF {
     teams?: unknown[];
     clubLogo?: string;
     distUnit?: string;
-    tokenUi?: unknown;
     roster?: unknown;
     prior?: unknown;
     past?: unknown;
@@ -646,7 +633,6 @@ declare namespace SF {
     after?: { key?: string; [field: string]: unknown } | null;
     follow?: unknown;
     review?: unknown;
-    tokens?: { ends: unknown[]; [field: string]: unknown } | null;
     flash: Map<Car, LapFlash>;
   }
   /** the box of a Live Race page that shows the results (liveview.ts drawResults): the table it was last given is kept on it */

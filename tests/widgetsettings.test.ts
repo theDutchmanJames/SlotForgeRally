@@ -121,8 +121,8 @@ console.log('WIDGET SETTINGS PASSED: legacy, directions, sanitization, inheritan
   assert.deepEqual(bad.from,{theme:'classic',laneColorStyle:'full',transparency:0,radius:'',appearance:{},fonts:{}});
   const into=make('fuel',0);D.applyStyle(into,{id:'x',style:bad},false,L());assert.deepEqual(into.opt,{},'a choice the widget does not have is left out');
   // a picture set, a row design and the size of the picture stay the widget's own; an older shared glow strength goes along
-  const P1=make('pace',0,{opt:{look:'gauge',gaugeScale:80},glow:{text:true,strength:95}}),P2=make('pace',1,{opt:{gaugeScale:30}}),ps=D.saveStyle(L(),P1,'P');
-  D.applyStyle(P2,ps,false,L());assert.deepEqual([P2.opt.look,P2.opt.gaugeScale,P2.glow.strength],['gauge',30,95]);
+  const P1=make('tyrelife',0,{opt:{look:'ring',pictureScale:80},glow:{text:true,strength:95}}),P2=make('tyrelife',1,{opt:{pictureScale:30}}),ps=D.saveStyle(L(),P1,'P');
+  D.applyStyle(P2,ps,false,L());assert.deepEqual([P2.opt.look,P2.opt.pictureScale,P2.glow.strength],['ring',30,95]);
   const b1=make('leaderboard',null,{opt:{design:'D1'}}),b2=make('leaderboard',null,{opt:{design:'D2'}}),bs=D.saveStyle(L(),b1,'B');
   D.applyStyle(b2,bs,false,L());assert.equal(b2.opt.design,'D2');assert.ok(!JSON.stringify(bs).includes('D1'));
 }

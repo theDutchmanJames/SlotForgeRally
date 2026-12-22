@@ -18,6 +18,14 @@ const PAGES = [
 ];
 const SUBS = {
   race: 'Race Sharing',
+  desk: 'Timing Desk',
+  devices: 'Devices',
+  test: 'Sensor test',
+  virtual: 'Virtual hall',
+  keys: 'Keyboard backup',
+  overview: 'Lap race',
+  forgotten: 'Forgotten devices',
+  diag: 'Diagnostics',
   trackmate: 'Trackmate Interface',
   nano: 'SlotForge Nano',
   uno: 'SlotForge Uno',

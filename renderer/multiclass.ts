@@ -230,7 +230,7 @@ const MultiClassLib = (function (root: any) {
         laps: R.lapsOf(x.car),
         time: R.timeOf(x.car),
         best: x.car.best,
-        bestMode: R.type === 'practice' || R.type === 'qualifying'
+        bestMode: R.type === 'practice'
       }));
       if (R.distance || R.compare)
         rows.forEach((x: SF.RaceClassStanding) => {

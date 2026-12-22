@@ -83,16 +83,17 @@ test('every word of the settings search is still on its page (a renamed setting 
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
   const composed = new Set([
-    'Save Push & Save calculation',
-    'Edit all push and save system rules',
-    'Create push and save system',
+    'Edit all fuel system rules',
+    'Create fuel system',
     'Edit all tyre wear system rules',
-    'Create tyre wear system'
+    'Create tyre wear system',
+    'Edit all weather system rules',
+    'Create weather system'
   ]); // (put together from the name of the system while the page runs)
   const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
     (e: SF.SettingsIndexEntry) => e.t
   );
-  assert.deepEqual(missing, []);
+  assert.deepEqual(missing, [], missing.join(' | '));
 });
 
 // ---- pairing a phone by QR code ----
@@ -179,18 +180,14 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
     'fuelRules',
     'penaltySystem',
     'damageSystem',
-    'safetyCar',
     'tyreWear',
     'weather',
-    'pushSave',
-    'bop',
-    'multiClass',
-    'resourceSystem'
+    'multiClass'
   ])
     assert(src.includes(`: '${k}'`), k);
   const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
-    if (/System|Rules|safetyCar|tyreWear|weather|pushSave|bop|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
+    if (/System|Rules|tyreWear|weather|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
 });
 

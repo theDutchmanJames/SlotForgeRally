@@ -20,7 +20,6 @@ const MIME = {
 };
 // what other devices may read from the database: no settings (they hold the password), nothing is ever written
 const READABLE = [
-  'resourcesystems',
   'drivers',
   'teams',
   'slotcars',
@@ -36,10 +35,6 @@ const READABLE = [
   'fuelrules',
   'weathersystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
-  'bopsystems',
-  'tokensystems',
   'raceclasses',
   'multiclasssystems',
   'virtualrivalsystems'
@@ -58,54 +53,25 @@ const COMMANDS = [
   'review',
   'call',
   'callresolve',
-  'addtime',
-  'reducetime',
-  'undotime',
-  'endtime',
-  'cleartime',
-  'setdriver',
-  'bop',
   'weather',
   'tyre',
   'tyrenext',
-  'swap',
-  'swapnext',
   'damage',
   'failure',
   'failureclear',
-  'pad',
-  'pitrelease',
-  'pitreleaseearly',
-  'system'
+  'pad'
 ];
 // The plain buttons of the Race Director page that carry something: a lane is a whole number from 0 to 15, a penalty a number of points, a call has an id and is answered with one word.
 const LANE = (l: any) => Number.isInteger(l) && l >= 0 && l <= 15; // any: wire data (a lane, checked here)
 function plainCommand(c: any) {
   // any: wire data (a Race Director command, checked here)
-  if (c.type === 'system') return require('./renderer/racesystems').KEYS.includes(c.key) && typeof c.enabled === 'boolean';
   if (c.type === 'penalty')
     return LANE(c.lane) && (c.n === undefined || (typeof c.n === 'number' && Number.isFinite(c.n) && Math.abs(c.n) <= 1000));
   if (c.type === 'assign') return LANE(c.lane) && Number.isInteger(c.typeIndex) && c.typeIndex >= 0 && c.typeIndex < 100;
-  if (c.type === 'call' || c.type === 'pitrelease' || c.type === 'pitreleaseearly' || c.type === 'retire' || c.type === 'unretire')
-    return LANE(c.lane);
+  if (c.type === 'call' || c.type === 'retire' || c.type === 'unretire') return LANE(c.lane);
   if (c.type === 'callresolve') return Number.isInteger(c.id) && c.id >= 0 && typeof c.how === 'string' && c.how.length <= 30;
   return true;
 }
-// The commands of the Tokens page (Time Token Sessions) are checked here before they go to the race window: a lane is a whole number from 0 to 15,
-// the minutes to add are a number above 0 and at most 1440 (a day), a driver is the id of a driver (or '' for a Guest).
-const TOKEN_COMMANDS = ['addtime', 'reducetime', 'undotime', 'endtime', 'cleartime', 'setdriver'];
-function tokenCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (!TOKEN_COMMANDS.includes(c.type)) return true;
-  if (!Number.isInteger(c.lane) || c.lane < 0 || c.lane > 15) return false;
-  if (c.type === 'addtime' || c.type === 'reducetime')
-    return typeof c.minutes === 'number' && Number.isFinite(c.minutes) && c.minutes > 0 && c.minutes <= 1440;
-  if (c.type === 'setdriver') return typeof c.driverId === 'string' && c.driverId.length <= 80;
-  return true;
-}
-
-// The command of Balance of Power: a lane is a whole number from 0 to 15, and what is pressed one of the five buttons of the lane controls.
-const BOP_HOW = ['hinder', 'help', 'off', 'auto', 'accept'];
 const WX_STATES = ['dry', 'cloudy', 'wet', 'clearing'];
 // the Race Director sets the weather: one of the four states
 function weatherCommand(c: any) {
@@ -140,15 +106,6 @@ function tyreNextCommand(c: any) {
     (c.tyre === '' || TYRE_CODES.includes(c.tyre) || /^C_[A-F0-9]{16,32}$/.test(c.tyre))
   );
 }
-// The commands of an Endurance Race: a lane is a whole number from 0 to 15; the driver who steps in (swap) is the id of a driver, or left out; swapnext needs the id of the driver who is next.
-function swapCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'swap' && c.type !== 'swapnext') return true;
-  if (!Number.isInteger(c.lane) || c.lane < 0 || c.lane > 15) return false;
-  const id = c.type === 'swap' ? c.to : c.id;
-  if (c.type === 'swap' && (id === undefined || id === null || id === '')) return true;
-  return typeof id === 'string' && id.length > 0 && id.length <= 80;
-}
 // The command of the Damage System: a lane is a whole number from 0 to 15, and the damage points are a whole number from -20 to 20, not 0 (negative: taken back).
 function damageCommand(c: any) {
   // any: wire data (a Race Director command, checked here)
@@ -180,13 +137,8 @@ function padCommand(c: any) {
     (c.group !== 'damage' || (Number.isInteger(c.amount) && Math.abs(c.amount) <= 20))
   );
 }
-function bopCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'bop') return true;
-  return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && typeof c.how === 'string' && BOP_HOW.includes(c.how);
-}
-// The corrections of the review (renderer/review.js apply, and the stints of a Time Token Session): only the known ones, each with only its own fields, all of the right kind.
-// A car, a lap, a penalty (k) and a stint (sid) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
+// The corrections of the review (renderer/review.js apply): only the known ones, each with only its own fields, all of the right kind.
+// A car, a lap and a penalty (k) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 const KEY = (k: unknown) =>
   typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
@@ -213,9 +165,7 @@ const REVIEW_OPS = {
   removelap: { car: IDX, lap: IDX, recalc: BOOL },
   // any: wire data (checked here)
   sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
-  sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 },
-  tkinvalid: { sid: IDX, lap: IDX, on: BOOL },
-  tkremove: { sid: IDX, lap: IDX, recalc: BOOL }
+  sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 }
 };
 // the fields every command may carry; whatever else a browser sends is not passed on to the race
 const FIELDS = {
@@ -225,29 +175,16 @@ const FIELDS = {
   assign: ['lane', 'typeIndex'],
   call: ['lane'],
   callresolve: ['id', 'how'],
-  addtime: ['lane', 'minutes'],
-  reducetime: ['lane', 'minutes'],
-  undotime: ['lane'],
-  endtime: ['lane'],
-  cleartime: ['lane'],
-  setdriver: ['lane', 'driverId'],
-  bop: ['lane', 'how'],
   weather: ['state'],
   tyre: ['lane', 'tyre', 'save'],
   tyrenext: ['lane', 'tyre'],
-  swap: ['lane', 'to'],
-  swapnext: ['lane', 'id'],
   damage: ['lane', 'n'],
   failure: ['lane', 'k'],
   failureclear: ['lane'],
-  pad: ['group', 'lane', 'amount'],
-  pitrelease: ['lane'],
-  pitreleaseearly: ['lane'],
-  system: ['key', 'enabled']
+  pad: ['group', 'lane', 'amount']
 };
-// (follow-up audit) more that a phone never needs: the Time Token balances, hardware and plugin set-up, the edits of a heat plan
+// (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
 const PRIVATE_KEYS = [
-  'tokenSessions',
   'hwDiagnostics',
   'dsSerial',
   'heatEdits',
@@ -257,7 +194,9 @@ const PRIVATE_KEYS = [
   'abDevice',
   'dsDevice',
   'mgDevice',
-  'liveScreens' // (Rally: the monitors of this computer; a browser screen asks for its own at /api/screen)
+  'liveScreens', // (Rally: the monitors of this computer; a browser screen asks for its own at /api/screen)
+  'devices',
+  'stageSources'
 ];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null
@@ -280,7 +219,6 @@ function cleanCommand(c: any) {
     if (c.op === 'adjust' && out.ms === undefined && out.laps === undefined && out.points === undefined) return null;
     return out;
   }
-  if (c.type === 'system' && !KEY(c.key)) return null;
   for (const f of (FIELDS as Record<string, string[]>)[c.type] || []) if (own(c, f) && c[f] !== undefined) out[f] = c[f];
   if (c.type === 'stop' && (c.how === 'heat' || c.how === 'event')) out.how = c.how; // (2.5.2: End this heat or End the event)
   if (c.type === 'pause' && (c.want === 'pause' || c.want === 'resume')) out.want = c.want; // (audit 2026-11: what the button meant, so a second tap does not undo it)
@@ -618,12 +556,9 @@ function createServer(o: SF.NetServerOptions) {
         if (
           !cmd ||
           !plainCommand(cmd) ||
-          !tokenCommand(cmd) ||
-          !bopCommand(cmd) ||
           !weatherCommand(cmd) ||
           !tyreCommand(cmd) ||
           !tyreNextCommand(cmd) ||
-          !swapCommand(cmd) ||
           !damageCommand(cmd) ||
           !failureCommand(cmd) ||
           !padCommand(cmd)
@@ -728,12 +663,9 @@ module.exports = {
   localHost,
   publicList,
   cleanCommand,
-  tokenCommand,
-  bopCommand,
   weatherCommand,
   tyreCommand,
   tyreNextCommand,
-  swapCommand,
   damageCommand,
   failureCommand,
   padCommand

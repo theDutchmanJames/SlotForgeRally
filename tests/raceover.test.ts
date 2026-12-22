@@ -171,10 +171,8 @@ test('a race of a championship: the title fight as big as the race, the points a
   const level = RO.champCard(tie, { awarded: true });
   assert.match(level, /Level/);
   assert(!level.includes('−0'));
-  // a qualifying and a practice are not won
-  assert.match(RO.overHtml({ f, kicker: '', kind: 'qualifying' }), />Anna <em>takes pole</);
+  // a practice is not won
   assert.match(RO.overHtml({ f, kicker: '', kind: 'practice' }), />Anna <em>is fastest</);
-  assert.match(RO.overHtml({ f, kicker: '', kind: 'qualifying' }), /class="ro-screen ro-kind-qualifying"/);
   assert.match(RO.overHtml({ f, kicker: '', kind: 'race' }), />Anna <em>wins</);
 });
 
@@ -357,7 +355,7 @@ test('2026-12: every theme of the results screen sets the colours the screen rea
     assert.ok(src.includes(cls), `${cls} is a part of the screen`);
 });
 
-test('2026-12: the gaps of the result count penalties; a round of a shootout, a retired car, an event for a championship', () => {
+test('2026-12: the gaps of the result count penalties; a retired car, an event for a championship', () => {
   const { session, laps } = race();
   const row = (k: number) => session.standings[k] as any; // any: a penalty is put on a row
   const clean = RO.figures(session, laps, {}).rows[1].gap;
@@ -370,11 +368,7 @@ test('2026-12: the gaps of the result count penalties; a round of a shootout, a 
   // a car that is out says how far it came
   const out = { ...session, standings: [row(0), { ...row(1), retired: true, laps: 6 }] };
   assert.match(RO.overHtml({ f: RO.figures(out, laps, {}) }), /<small>NSR Mosler · 6 laps<\/small><\/span><span class="ro-gap out" role="cell">Retired</);
-  // a round of a Qualy Shootout is ranked by its best laps
   const last = { name: 'Round 1', rows: [{ pos: 1, name: 'Anna', lane: 0, laps: 8, best: 4850 }, { pos: 2, name: 'Bjorn', lane: 1, laps: 11, best: 4950, gap: '+0.100 s' }], fastest: { time: 4850, name: 'Anna' } };
-  const round = RO.breakHtml({ rounds: true, next: { name: 'Round 2', drivers: [] }, track: [], standings: '', last });
-  assert.match(round, /<span>Gap<\/span><span>Best lap<\/span>/);
-  assert.match(round, /lead" role="cell">Fastest<[\s\S]*fl" role="cell"><i>4\.850</);
   // in a break: who won the heat and who drove its fastest lap
   const brk = RO.breakHtml({ next: { name: 'Heat 2', drivers: [] }, track: [], standings: '', last: { ...last, name: 'Heat 1' } });
   assert.match(brk, /Heat 1 won by<\/small><b>Anna<[\s\S]*Fastest lap · Anna<\/small><b>4\.850</);

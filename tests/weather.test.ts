@@ -1,12 +1,12 @@
 // 1.4.0: Weather. The pure part (weather.js): settings, the forecast, the tyres, the hindrance table, the words, what the Race Director's controls show;
 // and what the engine does with it: the four states, the tyre change in a pit stop, the penalty points, the hindrance (on top of Balance of Power), the race log.
-const W = require('../renderer/weather.js'), E = require('../renderer/engine.js'), B = require('../renderer/bop.js');
+const W = require('../renderer/weather.js'), E = require('../renderer/engine.js'), Lv = require('../renderer/levers.js');
 let fails = 0;
 const ok = (name: string, cond: unknown) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** A stage of a forecast (Weather.plan). */
 type WxTestStage = SF.WeatherPlan['stages'][number];
 /** What the test's race builder (race below) is told besides the weather settings. */
-interface WxTestRaceOptions { type?: string; cars?: number; noFuel?: boolean; fuel?: Partial<SF.FuelSettings>; noPenalty?: boolean; seed?: number; bop?: Partial<SF.BopSettings>; cfg?: Record<string, unknown> }
+interface WxTestRaceOptions { type?: string; cars?: number; noFuel?: boolean; fuel?: Partial<SF.FuelSettings>; noPenalty?: boolean; seed?: number; cfg?: Record<string, unknown> }
 /** The race engine, with the fuel of a car read as the number it is (engine.ts fuelOf). */
 interface WxTestRace extends SF.Race { fuelOf(i: number, t: number): number }
 /** A row of the result of a heat, with what the tyres did to the car (engine.ts createHeatRace record). */
@@ -105,7 +105,7 @@ const TYRES = ['S', 'M', 'H', 'W'];
 const entries = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: 'D' + i, carName: 'car' + i, tyre: TYRES[i] }));
 const pen = { on: true, mode: 'every', every: 5, seconds: 5, steps: [], dq: 0, types: [], fuelPoints: 0 };
 const race = (rec: Record<string, unknown> | null, o: WxTestRaceOptions = {}) => { const r = E.createRace({ type: o.type || 'race', laps: 60, duration: 30, endRule: 'all', entries: entries(o.cars || 2), fuel: o.noFuel ? undefined : fuel(o.fuel), penalty: o.noPenalty ? undefined : pen,
-  weather: rec === null ? undefined : W.clean(rec, o.seed || 1), bop: o.bop, ...(o.cfg || {}) }); r.start(0); return r; };
+  weather: rec === null ? undefined : W.clean(rec, o.seed || 1), ...(o.cfg || {}) }); r.start(0); return r; };
 const clocks = new WeakMap(), clock = (r: SF.Race) => { if (!clocks.has(r)) { const t = r.cars.map(() => 0); clocks.set(r, (i: number, ms: number) => { t[i] += ms; return r.cross(i, t[i]); }); } return clocks.get(r); };
 const drive = (r: SF.Race, laps: number, ms = 10000) => { const go = clock(r); for (let n = 0; n < laps; n++) r.cars.forEach((_: SF.Car, i: number) => go(i, ms)); };
 
@@ -119,7 +119,7 @@ const evs = (r: SF.Race, ...types: string[]) => r.events.filter(e => types.inclu
   drive(r, 5); pit(r, 0, 60000);
   ok('...a pit stop changes no tyres and nothing is logged; the note is empty', r.cars[0].tyre === 'S' && evs(r, 'weather', 'tyres', 'tyredue').length === 0 && r.weatherNote() === '' && r.tyreNoteOf(0) === '' && same(r.wxOf(0), { tyre: 'S', own: 'S', need: '', hinder: 0 }) && r.wxOf(9) === null);
   ok('a car has its own tyre: the compound of the Slotcar, a Medium when it has none or something else', (() => { const q = E.createRace({ type: 'race', laps: 5, entries: [{ lane: 0, tyre: 'SS' }, { lane: 1 }, { lane: 2, tyre: 'x' }, { lane: 3, tyre: 'int' }] }); return same(q.cars.map((c: SF.Car) => [c.tyreOwn, c.tyre]), [['SS', 'SS'], ['M', 'M'], ['M', 'M'], ['INT', 'INT']]); })());
-  ok('the weather is for a race and a timed race, not for practice or qualifying', ['practice', 'qualifying'].every(type => E.createRace({ type, duration: 10, entries: entries(2), weather: W.clean({}) }).weather === null) && ['race', 'timed'].every(type => E.createRace({ type, laps: 5, duration: 10, entries: entries(2), weather: W.clean({}) }).weather !== null)); }
+  ok('the weather is for a race and a timed race, not for practice', ['practice'].every(type => E.createRace({ type, duration: 10, entries: entries(2), weather: W.clean({}) }).weather === null) && ['race', 'timed'].every(type => E.createRace({ type, laps: 5, duration: 10, entries: entries(2), weather: W.clean({}) }).weather !== null)); }
 
 // the forecast, by laps
 { const r = race(REC), go = clock(r), seen = [];
@@ -259,18 +259,6 @@ const lit = (r: WxTestRace, i: number) => Math.round(r.fuelOf(i, 1e9) * 1e6) / 1
   at(r, 0, 10000); at(r, 1, 10000);
   ok('a car whose own tyre is Wet is not hindered in the rain and not asked to change; on the dry track the table says 20% (it is still the tyre of the car: it has nothing to change)', r.cars[0].wx === 0 && r.cars[0].wxDue === null && r.cars[1].wxDue && r.cars[1].wx === -25 && (r.wxSet('dry', 15000, 'director'), r.cars[0].wx === -20 && r.cars[0].wxDue === null && r.cars[1].wx === 0 && r.cars[1].wxDue === null)); }
 
-// stacked on Balance of Power
-{ const r = race(RAIN, { bop: { mode: 'manual' } }); r.bopSet(0, -10, 0); at(r, 0, 10000); at(r, 0, 20000);
-  ok('Balance of Power and the weather add up: 10% hindered by Balance of Power and 25% by the weather is 35% more fuel per lap (2.7 litres)', r.cars[0].bop === -10 && r.cars[0].wx === -25 && lit(r, 0) === 100 - 2.2 - 2.7);
-  r.bopSet(0, 15, 25000);
-  ok('...a helped car is helped by what it is hindered (+15 and -25: 10% more)', lit(r, 0) === 95.1 && (at(r, 0, 30000), Math.abs(lit(r, 0) - (95.1 - 2.2)) < 1e-6)); }
-{ const r = race(RAIN, { bop: { mode: 'manual' } }); r.bopSet(0, -80, 0); at(r, 0, 10000); at(r, 0, 20000);
-  ok('...and together never more than the limit of 90% (80 + 25 is 90: 1.9 times the fuel)', Math.abs(lit(r, 0) - (100 - 3.6 - 3.8)) < 1e-6); }
-{ const r = race(RAIN, { bop: { mode: 'manual' } }); r.bopSet(0, -10, 0); at(r, 0, 10000); pit(r, 0, 11000); r.unblock(0, 14000); const f0 = lit(r, 0);
-  at(r, 0, 20000);
-  ok('after the stop the weather does nothing any more, and Balance of Power goes on as it was (only its 10%)', r.cars[0].tyre === 'W' && r.cars[0].wx === 0 && r.cars[0].bop === -10 && f0 === 100 && Math.abs(f0 - lit(r, 0) - 2.2) < 1e-6); }
-{ const r = race(RAIN, { bop: { mode: 'manual', use: false, rate: true } }); r.bopSet(0, -10, 0); at(r, 0, 10000); at(r, 0, 20000);
-  ok('each lever has its own mix (Balance of Power with the fuel use off: only the weather\'s 25% counts for the use)', lit(r, 0) === 98 - 2.5); }
 { const r = race(RAIN); const k = r.wxOf(0); at(r, 0, 10000); at(r, 1, 10000);
   ok('the screens ask the engine: the tyre, the tyre of the car itself, what it should do, how many percent', same(k, { tyre: 'S', own: 'S', need: '', hinder: 0 }) && same(r.wxOf(0), { tyre: 'S', own: 'S', need: 'wet', hinder: 25 }) && same(r.wxOf(1), { tyre: 'M', own: 'M', need: 'wet', hinder: 25 })); }
 
@@ -464,8 +452,8 @@ function st2(p: SF.WeatherPlan) { return p.stages.map(s => s.state + '@' + s.at)
   ok('a number of the table is kept from 0 to 90, even when a table is made by hand (95 is 90, -5 and nonsense are 0)', W.hinderOf(cfg, 'wet', 'S') === 90 && W.hinderOf(cfg, 'wet', 'INT') === 0 && W.hinderOf(cfg, 'wet', 'W') === 0 && W.hinderOf(cfg, 'dry', 'S') === 0 && W.hinderOf({ hinder: true, table: { wet: { dry: 60 } } }, 'wet', 'S') === 60); }
 { const v = W.view({ weather: W.clean({ startMode: 'director' }), cars: [], status: 'running', wxState: 'dry' }, 'running', 0);
   ok('an engine that does not have the forecast (a screen that only follows the race) still knows from the settings that the Race Director decides: the buttons can be pressed', v.mode === 'director' && v.info.includes('The Race Director decides') && v.buttons.every((b: WxTestButton) => !b.disabled)); }
-ok('the mix of the levers: use and refuelling are on unless a lever says false, the tank only when it says true; each part is kept within 90 before they are added up', near(B.mix([[10, {}]]).use, 0.9) && near(B.mix([[10, {}]]).rate, 1.1) && B.mix([[10, {}]]).tank === 1 && near(B.mix([[10, { tank: true }]]).tank, 1.1)
-  && near(B.mix([[95, { use: true }], [-10, { use: true }]]).use, 0.2) && near(B.mix([[-95, { rate: true }], [10, { rate: true }]]).rate, 1 - 0.8));
+ok('the mix of the levers: use and refuelling are on unless a lever says false, the tank only when it says true; each part is kept within 90 before they are added up', near(Lv.mix([[10, {}]]).use, 0.9) && near(Lv.mix([[10, {}]]).rate, 1.1) && Lv.mix([[10, {}]]).tank === 1 && near(Lv.mix([[10, { tank: true }]]).tank, 1.1)
+  && near(Lv.mix([[95, { use: true }], [-10, { use: true }]]).use, 0.2) && near(Lv.mix([[-95, { rate: true }], [10, { rate: true }]]).rate, 1 - 0.8));
 { const r = E.createRace({ type: 'race', laps: 60, endRule: 'all', entries: entries(2), fuel: fuel(), weather: W.clean({ startMode: 'director' }, 1) });
   ok('the Race Director can set the weather before the start: it is logged at time 0 of the race, whatever the clock says', r.status === 'ready' && r.wxSet('cloudy', 5000, 'director') && same(evs(r, 'weather').map((e: SF.RaceEvent) => [e.state, e.at, e.by]), [['cloudy', 0, 'director']])); }
 { const r = race({ startMode: 'director', hTank: 'on' }); at(r, 0, 10000); pit(r, 0, 11000); const f0 = r.cars[0].fuel; r.wxSet('wet', 14000, 'director');

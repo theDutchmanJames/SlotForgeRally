@@ -19,7 +19,7 @@ const DamagePanel = (() => {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       inc = Array.isArray(o.incidents) ? o.incidents : [];
     box.hidden = false;
-    box.innerHTML = `<div class="bophead"><strong>Damage</strong><span class="muted" data-dm="info"></span></div>
+    box.innerHTML = `<div class="lanehead"><strong>Damage</strong><span class="muted" data-dm="info"></span></div>
       <div class="wrap"><table class="fields dmtable"><thead><tr><th>Lane</th><th>Car</th><th>Points</th><th>Damage</th><th>What it asks</th><th>Give damage</th></tr></thead><tbody>${o.lanes
         .map(
           (l: number) => `<tr data-lane="${l}">
@@ -97,7 +97,7 @@ const FailurePanel = (() => {
     const getE = () => (typeof o.eng === 'function' ? o.eng() : o.eng),
       list = Array.isArray(o.failures) ? o.failures : [];
     box.hidden = false;
-    box.innerHTML = `<div class="bophead"><strong>Car Failures</strong><span class="muted" data-fl="info"></span></div>
+    box.innerHTML = `<div class="lanehead"><strong>Car Failures</strong><span class="muted" data-fl="info"></span></div>
       <div class="wrap"><table class="fields dmtable"><thead><tr><th>Lane</th><th>Car</th><th>Failure</th><th>What it asks</th><th>Give a failure</th><th>Clear</th></tr></thead><tbody>${o.lanes
         .map(
           (l: number) => `<tr data-lane="${l}">

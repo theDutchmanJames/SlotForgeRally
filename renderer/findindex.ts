@@ -32,12 +32,9 @@ const FindIndexLib = (function (root: any) {
   };
   const SESSION_KIND = {
     practice: 'Free practice',
-    qualifying: 'Qualifying',
     race: 'Race',
     timed: 'Timed race',
-    heats: 'Heat-based race',
-    endurance: 'Endurance race',
-    tokens: 'Time Tokens'
+    heats: 'Heat-based race'
   };
 
   // the filter chips, in their order; the kinds that are not a chip of their own count under All only
@@ -45,12 +42,12 @@ const FindIndexLib = (function (root: any) {
     ['all', 'All'],
     ['driver', 'Drivers'],
     ['car', 'Cars'],
-    ['track', 'Tracks'],
+    ['track', 'Stages'],
     ['team', 'Teams'],
     ['race', 'Races'],
     ['setup', 'Race setups'],
     ['champ', 'Championships'],
-    ['system', 'Race systems'],
+    ['system', 'Rallies, rules and systems'],
     ['custom', 'Customization'],
     ['setting', 'Settings'],
     ['help', 'Help'],
@@ -61,12 +58,12 @@ const FindIndexLib = (function (root: any) {
     ['do', 'Do'],
     ['driver', 'Drivers'],
     ['car', 'Cars'],
-    ['track', 'Tracks'],
+    ['track', 'Stages'],
     ['team', 'Teams'],
     ['race', 'Races'],
     ['setup', 'Race setups'],
     ['champ', 'Championships'],
-    ['system', 'Race systems'],
+    ['system', 'Rallies, rules and systems'],
     ['custom', 'Customization'],
     ['page', 'Pages'],
     ['setting', 'Settings'],
@@ -234,7 +231,7 @@ const FindIndexLib = (function (root: any) {
         sub: [plural(Number(t.lanes) || 0, 'lane'), len, s.best ? `best ${lap(s.best.best)} ${s.best.driverName || ''}`.trim() : '']
           .filter(Boolean)
           .join(' · '),
-        w: 'Track',
+        w: 'Stage',
         rec: t,
         facts: [
           ['Lanes', Number(t.lanes) || '–'],
@@ -242,7 +239,7 @@ const FindIndexLib = (function (root: any) {
           ['Best lap', s.best ? lap(s.best.best) : '–', 'p'],
           ['By', s.best ? s.best.driverName || '–' : '–']
         ],
-        kicker: ['Track', s.races ? 'raced on ' + plural(s.races, 'time') : 'not raced on yet'].join(' · ')
+        kicker: ['Stage', s.races ? 'raced on ' + plural(s.races, 'time') : 'not raced on yet'].join(' · ')
       });
     });
     list('teams').forEach(t => {
@@ -308,7 +305,7 @@ const FindIndexLib = (function (root: any) {
         ]
           .filter(Boolean)
           .join(' · '),
-        w: s.sessionType === 'tokens' ? 'Time Tokens' : 'Race',
+        w: 'Race',
         date: s.date,
         words: [
           dayText(s.date, true),
@@ -325,7 +322,6 @@ const FindIndexLib = (function (root: any) {
           s.champ && s.champ.id
         ].filter(Boolean),
         setupId: setup ? setup.id : '',
-        tokens: s.sessionType === 'tokens',
         facts: [
           ['Winner', f.winner ? f.winner.driverName || f.winner.teamName || '–' : '–'],
           ['Best lap', f.best ? lap(f.best.best) : '–', 'p'],
@@ -374,7 +370,7 @@ const FindIndexLib = (function (root: any) {
               e: g.e,
               sub0: g.sub,
               t: r.name,
-              sub: g.label,
+              sub: [g.label, (r as { date?: string }).date].filter(Boolean).join(' · '),
               w: 'Race Setup',
               kicker: g.label,
               page: { tab: 'setup', setupSub: g.sub }
@@ -606,12 +602,12 @@ const FindIndexLib = (function (root: any) {
       case 'car':
         return [{ id: 'edit', label: 'Edit the car', icon: 'car' }, races, { id: 'book', label: 'The record book', icon: 'star' }];
       case 'track':
-        return [{ id: 'edit', label: 'Edit the track', icon: 'pin' }, races, { id: 'book', label: 'The record book', icon: 'star' }];
+        return [{ id: 'edit', label: 'Edit the stage', icon: 'pin' }, races, { id: 'book', label: 'The record book', icon: 'star' }];
       case 'team':
         return [{ id: 'edit', label: 'Edit the team', icon: 'users' }];
       case 'race':
         return [
-          { id: 'open', label: it.tokens ? 'Open in Token Records' : 'Open in Results', icon: 'flag' },
+          { id: 'open', label: 'Open in Results', icon: 'flag' },
           ...(it.setupId ? [{ id: 'again', label: 'Race it again: Home', icon: 'lights' }] : [])
         ];
       case 'setup':

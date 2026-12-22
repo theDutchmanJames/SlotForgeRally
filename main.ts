@@ -1,6 +1,5 @@
 import type { TransferModule } from './transfer.ts';
 import type { createServer as createNetServer } from './server.ts';
-import type { ResourceStore } from './resource-store.ts';
 import type { register as registerPlugins } from './pluginipc.ts';
 import type { create as createStartupFeedback } from './startup-feedback.ts';
 import type { createCollector, createWatcher } from './perfstats.ts';
@@ -76,7 +75,6 @@ let db: JsonDatabase | undefined, // (the JSON database; none on SQLite)
   bulkStorage: any, // any: one of the bulk storages used by method name (bulk-storage.ts JsonBulkStorage or SqliteBulkStorage), which share no class or interface
   lifecycle: StorageLifecycle,
   mainWin: Electron.BrowserWindow | undefined,
-  resourceStore: ResourceStore,
   pluginHost: ReturnType<typeof registerPlugins>;
 let startupClosing = false,
   startupFeedback: ReturnType<typeof createStartupFeedback> | null = null;
@@ -609,8 +607,7 @@ function registerLiveScreenHandlers() {
 // (locals that several steps share)
 let watch: ReturnType<typeof createWatcher>,
   backgroundOn: (s: SF.Settings | null | undefined) => boolean,
-  mainOwner: (e: Electron.IpcMainInvokeEvent) => void,
-  resourceOwner: (e: Electron.IpcMainInvokeEvent) => void;
+  raceOwner: (e: Electron.IpcMainInvokeEvent) => void;
 // the core modules
 function loadCore() {
   // Load application modules only after the small startup window is visible.
@@ -641,14 +638,9 @@ async function openStorage() {
     await lifecycle.initialize();
     db!.bg = backgroundOn(lifecycle.settings());
     bulkStorage = new (require('./bulk-storage').JsonBulkStorage)(db);
-    records = new (require('./data-repository'))(db, { getResourceStore: () => resourceStore });
+    records = new (require('./data-repository'))(db);
   }
   ipcMain.handle('schema', () => schema);
-  // (a request that changes the storage itself comes from the main window only)
-  mainOwner = (e: Electron.IpcMainInvokeEvent) => {
-    if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== mainWin.webContents.mainFrame)
-      throw Error('Use the main window.');
-  };
 }
 // content packs and plugins
 function registerPluginHandlers() {
@@ -691,32 +683,6 @@ function registerDatabaseHandlers() {
           .catch(() => null)
       : null
   }));
-  ipcMain.handle('storage:activate', async (e: Electron.IpcMainInvokeEvent) => {
-    mainOwner(e);
-    const idle = () => {
-      if (sqliteRuntime || (live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)))
-        throw Error('Finish the race before changing storage.');
-    };
-    idle();
-    const answer = await dialog.showMessageBox(mainWin, {
-      type: 'question',
-      title: 'Switch to SQLite',
-      message: 'Convert a verified copy and restart SlotForge Rally?',
-      detail:
-        'Your JSON database and recovery files will be kept. After conversion, new changes go to SQLite only. Older builds will not see them; export a current backup before downgrading. Conversion may take time and needs space for both copies.',
-      buttons: ['Cancel', 'Convert and restart'],
-      defaultId: 0,
-      cancelId: 0
-    });
-    if (answer.response !== 1) return { restarting: false };
-    idle();
-    await lifecycle.idle();
-    idle();
-    require('./storage-activation').request(app.getPath('userData'));
-    app.relaunch();
-    app.quit();
-    return { restarting: true };
-  });
   ipcMain.handle('db:list', async (_e: Electron.IpcMainInvokeEvent, entity: string) => {
     const rows = await records.list(entity);
     watch.sent(entity, rows);
@@ -784,22 +750,12 @@ function registerDatabaseHandlers() {
   );
   ipcMain.handle('db:linked', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.linkedLaps(entity, id));
 }
-// resource events, and saving or removing a session
-function registerResourceAndSessionHandlers() {
-  if (!sqliteRuntime) resourceStore = new (require('./resource-store'))(db);
-  lifecycle.resources = resourceStore;
-  resourceOwner = (e: Electron.IpcMainInvokeEvent) => {
+// the race save point and saving or removing a session
+function registerSessionHandlers() {
+  raceOwner = (e: Electron.IpcMainInvokeEvent) => {
     if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
-      throw Error('Resource controls belong to the main app window.');
+      throw Error('Race controls belong to the main app window.');
   };
-  ipcMain.handle('resources:begin', (e: Electron.IpcMainInvokeEvent, id: unknown, context: unknown) => {
-    resourceOwner(e);
-    return resourceStore.begin(id as string, context); // (the page's profile id: another finds no profile)
-  });
-  ipcMain.handle('resources:ledger', (e: Electron.IpcMainInvokeEvent) => {
-    resourceOwner(e);
-    return resourceStore.read();
-  });
   ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
     return records.saveSession(session, laps);
   });
@@ -904,7 +860,7 @@ function cardAssets(html: string) {
 function registerCardHandler() {
   ipcMain.handle('png:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
     const tmp = path.join(app.getPath('temp'), `slotforge-card-${require('node:crypto').randomUUID()}.html`);
-    fs.writeFileSync(tmp, cardAssets(String(html)));
+    fs.writeFileSync(tmp, cardAssets(pdfAssets(String(html)))); // (a rally card asks for the fonts of the report)
     const cardWin = new BrowserWindow({
       show: false,
       width: 1080,
@@ -1060,7 +1016,6 @@ function registerBackupHandlers() {
       filters: [{ name: 'SlotForge Rally backup', extensions: ['json'] }]
     });
     if (canceled || !filePath) return { saved: false };
-    await resourceStore.idle();
     await lifecycle.idle();
     // (audit 2026-11) the dialog asked about replacing a file that is there: it is moved aside, the backup written, and only then removed (the SQLite export never
     // writes over a file; a backup that fails puts the old file back)
@@ -1110,9 +1065,6 @@ function registerBackupHandlers() {
   });
   bulkAccess.handle('backup:restore', async () => {
     if (sqliteTestProfile) throw Error('Restore into a separate working copy with the SQLite tools for a test profile.');
-    await resourceStore.idle();
-    if ((await resourceStore.read()).checkpoint)
-      throw Error('Finish or discard the unfinished resource event before restoring a database backup.');
     if (!pendingRestore) throw new Error('No backup file chosen.');
     if (sqliteRuntime) {
       await lifecycle.idle();
@@ -1172,7 +1124,6 @@ function registerBackupHandlers() {
           ? 'an import or restore is running'
           : '',
     make: async (target: unknown) => {
-      await resourceStore.idle();
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version });
     },
@@ -1323,13 +1274,8 @@ function registerBackupHandlers() {
     if (answer.response !== 1) return { canceled: true };
     await lifecycle.idle();
     idle();
-    await resourceStore.idle();
-    if ((await resourceStore.read()).checkpoint) throw Error('Finish or discard the unfinished resource event before restoring.');
     await require('./storage-activation').requestNativeRestore(app.getPath('userData'), choice.filePaths[0], {
       beforePublish: async () => {
-        idle();
-        if ((await resourceStore.read()).checkpoint)
-          throw Error('An unfinished resource event appeared. Finish or discard it before restoring.');
         idle();
       }
     });
@@ -1409,14 +1355,14 @@ function registerResumeAndLiveHandlers() {
     return awakeId !== null;
   });
   ipcMain.handle('resume:save', (e: Electron.IpcMainInvokeEvent, snap: unknown) => {
-    resourceOwner(e);
+    raceOwner(e);
     return lifecycle.saveResume(snap);
   });
   // (2.5.2) the results could not be saved: they go to a file instead, an export file that Import reads back (the race with its laps, and what it
   // uses when the database can still tell). In Documents\SlotForge Rally rescued results; the folder is shown. -> { saved, path, error }
   ipcMain.handle('results:rescue', async (e: Electron.IpcMainInvokeEvent, session: any, laps: unknown, name: unknown) => {
     // any: untrusted IPC payload
-    resourceOwner(e);
+    raceOwner(e);
     if (!session || typeof session !== 'object' || !Array.isArray(session.standings))
       return { saved: false, error: 'There is no result to save.' };
     const s = JSON.parse(JSON.stringify(session)),
@@ -1480,7 +1426,7 @@ function registerResumeAndLiveHandlers() {
     }
   });
   ipcMain.handle('resume:clear', (e: Electron.IpcMainInvokeEvent) => {
-    resourceOwner(e);
+    raceOwner(e);
     return lifecycle.clearResume();
   });
   ipcMain.on(
@@ -1726,16 +1672,12 @@ const startupTask = app.whenReady().then(async () => {
     try {
       if (profileError) throw profileError;
       const profile = app.getPath('userData');
-      const selection = sqliteTestProfile
-        ? null
-        : await require('./storage-rollout').startup(profile, {
-            ask: (options: Electron.MessageBoxOptions) => dialog.showMessageBox(options)
-          });
+      const selection = sqliteTestProfile ? null : await require('./storage-rollout').startup(profile);
       if (sqliteTestProfile || selection) {
         sqliteRuntime = (await require('./sqlite-runtime').open(sqliteTestProfile || selection.directory, {
           profileRoot: profile
         })) as SqliteRuntime;
-        ({ records, bulk: bulkStorage, lifecycle, resources: resourceStore } = sqliteRuntime);
+        ({ records, bulk: bulkStorage, lifecycle } = sqliteRuntime);
       } else db = new Database(path.join(profile, 'slotforge-rally.json'));
     } catch (x: unknown) {
       // (a database that cannot be read or kept is not started with an empty one: the next save would destroy it)
@@ -1743,10 +1685,10 @@ const startupTask = app.whenReady().then(async () => {
       if (!testProfileArgs.length && activation.canCancel(app.getPath('userData'))) {
         const answer = await dialog.showMessageBox({
           type: 'error',
-          title: 'Storage conversion could not finish',
+          title: 'The restore could not finish',
           message: String((x as Error | null | undefined)?.message || x),
           detail:
-            'Your previously selected database and recovery copies are retained. Close to retry on the next launch, or cancel the pending conversion/restore and reopen the previous database.',
+            'Your previously selected database and recovery copies are retained. Close to retry on the next launch, or cancel the pending restore and reopen the previous database.',
           buttons: ['Close', 'Cancel pending change and reopen'],
           defaultId: 0,
           cancelId: 0
@@ -1766,7 +1708,7 @@ const startupTask = app.whenReady().then(async () => {
     await openStorage();
     registerPluginHandlers();
     registerDatabaseHandlers();
-    registerResourceAndSessionHandlers();
+    registerSessionHandlers();
     registerRallyHandlers();
     registerExportHandlers();
     registerBackupHandlers();
@@ -1807,14 +1749,12 @@ const shutdown = new Shutdown({
   async drain() {
     await startupTask; // Preparation may still be constructing the storage worker.
     net.server?.quiesce();
-    await pluginSafety;
     await appWork.idle();
     backupRunner?.stop();
     await backupRunner?.idle(); // (2.4.0 review) a backup that is being made finishes before the storage closes
     await netChain;
     await net.server?.close();
     await pluginHost?.shutdown();
-    await resourceStore?.idle();
     const storage = lifecycle || sqliteRuntime?.lifecycle;
     if (storage) await storage.shutdown();
     else await db?.writesIdle();
@@ -1822,8 +1762,7 @@ const shutdown = new Shutdown({
     startupFeedback = null;
   }
 });
-let quitWaiting = false,
-  pluginSafety = Promise.resolve();
+let quitWaiting = false;
 let backupRunner: { stop(): void; idle(): Promise<unknown> } | null = null; // (2.4.0 review) the automatic backups: closing waits for a backup that is being made
 app.on('before-quit', (e: Electron.Event) => {
   if (shutdown.ready || !gotLock) return;
@@ -1832,11 +1771,8 @@ app.on('before-quit', (e: Electron.Event) => {
   if (updateTimer) clearTimeout(updateTimer);
   updateCheck?.stop(); // (a check or a download in progress is abandoned)
   appWork.stop();
-  // Hardware safety is immediate, independent of potentially slow storage.
   if (quitWaiting) return;
   quitWaiting = true;
-  pluginSafety = Promise.resolve().then(() => pluginHost?.timing?.reset());
-  pluginSafety.catch(() => {}); // Report any failure through the shutdown coordinator.
   shutdown.run().then(
     () => {
       quitWaiting = false;

@@ -12,8 +12,8 @@ test('R1: a race that is stopped while the pre-race call is said does not start 
   assert(has(c, 'function endCall() { live.callRun = -1; live.calling = false; clearTimeout(live.callTimer); }'));
   assert(has(c, 'async function finishAll() { if (mc && heats) live.classResultRows'), 'finishAll is still there');
   assert(has(c, "if (live.calling || live.phase === 'between') Sound.stop();"));
-  assert(has(c, "endCall(); live.phase = 'finished';"), 'finishAll, discardAll and endTokens end the call');
-  assert.equal((c.match(/endCall\(\);/g) || []).length >= 3, true);
+  assert(has(c, "endCall(); live.phase = 'finished';"), 'finishAll and discardAll end the call');
+  assert.equal((c.match(/endCall\(\);/g) || []).length >= 2, true);
 });
 
 test('R2: the race keys wait while a dialog is open', () => {
@@ -24,18 +24,10 @@ test('R2: the race keys wait while a dialog is open', () => {
   assert.equal((c.match(/if \(dialogOpen\(ev\)\) return;/g) || []).length, 2, 'the race keys and the full screen key');
 });
 
-test('R3: nothing starts a token session while the question about the earlier one is open', () => {
-  const c = race();
-  assert(has(c, 'live.restoring = true;'));
-  assert(has(c, 'live.restoring = false; if (carryOn)'));
-  assert(has(c, 'start() { if (live.restoring) return;'));
-  assert(has(c, "if (live.restoring) return answer(false, 'The race is being brought back. Try again in a moment.');")); // (2.5.2: the phone is told why)
-});
-
 test('R4: Run again takes the laps of the run that was set aside out of the bests', () => {
   const c = race(),
     rerun = c.slice(c.indexOf('function rerunHeat()'), c.indexOf('async function discardAll()'));
-  assert(has(rerun, "live.phase = 'between'; eng = mk(seated(heat.entries())); recomputeBests();"));
+  assert(has(rerun, "live.phase = 'between'; eng = mk(heat.entries()); recomputeBests();"));
 });
 
 test('R5: the notes of the title fight are text, never markup', () => {

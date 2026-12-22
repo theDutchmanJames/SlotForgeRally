@@ -10,8 +10,8 @@ const FORMAT = 'slotforge-rally-export',
   FILE_VERSION = 1;
 // the order rows are added in on import (what is used comes before what uses it)
 const ORDER = [
-  'resourcesystems',
   'raceclasses',
+  'rulebooks',
   'tracks',
   'slotcars',
   'virtualrivalsystems',
@@ -22,11 +22,7 @@ const ORDER = [
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
   'weathersystems',
-  'bopsystems',
-  'tokensystems',
   'rotationsetups',
   'imagesets',
   'audiosets',
@@ -35,11 +31,16 @@ const ORDER = [
   'customwidgets',
   'layouts',
   'racesetups',
+  'events',
   'championships',
   'sessions',
   'laps'
 ];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
+// (SlotForge Rally) what every new database has with the same identity: the built-in rulebook and the three classes; they are never added a second time
+const inEvery = (e: string, id: string) =>
+  (e === 'rulebooks' && id === 'default') ||
+  (e === 'raceclasses' && require('./renderer/rallyrecords.js').defaultClasses().some((c: { id: string }) => c.id === id)); // prettier-ignore
 // the group of a form that an extra field is shown in: a group of that form in this version, otherwise '' (More)
 const groupOf = (e: string, g?: unknown) =>
   typeof g === 'string' && (schema[e].groups || []).some((x: { id: string }) => x.id === g) ? g : '';
@@ -47,7 +48,7 @@ const groupOf = (e: string, g?: unknown) =>
 // Every link from one row to another: { entity: what it points to, get(), set(id) }
 function refsOf(entity: string, row: any) {
   // any: a row of any kind, read and changed by a computed name (dynamic key)
-  const out = [],
+  const out: any[] = [], // any: a link of a row, with its get and set
     field = (key: string, target: string) => {
       if (row[key] !== undefined && row[key] !== '' && row[key] !== null)
         out.push({
@@ -105,20 +106,16 @@ function refsOf(entity: string, row: any) {
     });
   };
   if (entity === 'multiclasssystems') classRefs(row);
-  if (entity === 'racesetups') {
-    field('multiClass', 'multiclasssystems');
-    field('resourceSystem', 'resourcesystems');
-  }
+  if (entity === 'racesetups') field('multiClass', 'multiclasssystems');
   if (entity === 'sessions') {
     classRefs(row.multiclass);
     // Overall identity links are registered below. Register every field once:
     // importing twice would try to remap an already imported id and clear it.
     (row.standings || []).forEach((r: any) => {
-      // any: a row of a session's standings, as stored (its drivers and stints are not in SF.Standing)
+      // any: a row of a session's standings, as stored (its drivers are not in SF.Standing)
       field2(r, 'raceClass', 'raceclasses');
       field2(r, 'bestBy', 'drivers');
       (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
     });
     for (const r of [...(row.classStandings || []), ...(row.heatResults || []).flatMap((h: SF.HeatResult) => h.rows || [])]) {
       field2(r, 'raceClass', 'raceclasses');
@@ -127,23 +124,9 @@ function refsOf(entity: string, row: any) {
       field2(r, 'teamId', 'teams');
       field2(r, 'bestBy', 'drivers');
       (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-      (r.stints || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
     }
   }
   if (entity === 'virtualrivalsystems') field('trackId', 'tracks');
-  // (2.4.0 review) the track links of a fuel rule, a safety car system and a push and save system go along too; a fuel rule whose pace track
-  // did not come along uses a constant amount, as when its track is removed
-  if (entity === 'fuelrules' && row.paceTrack)
-    out.push({
-      entity: 'tracks',
-      get: () => row.paceTrack,
-      set: (v: string) => {
-        row.paceTrack = v;
-        if (!v) row.paceSource = 'constant';
-      }
-    });
-  if (entity === 'safetycarsystems') field('safetyTrack', 'tracks');
-  if (entity === 'pushsavesystems') field('previewTrack', 'tracks');
   if (entity === 'drivers') field('virtualRivalSystem', 'virtualrivalsystems');
   if (entity === 'racesetups') {
     field('track', 'tracks');
@@ -153,10 +136,6 @@ function refsOf(entity: string, row: any) {
     field('damageSystem', 'damagesystems');
     field('fuelRules', 'fuelrules');
     field('tyreWear', 'tyrewearsystems');
-    field('safetyCar', 'safetycarsystems');
-    field('pushSave', 'pushsavesystems');
-    field('bopSystem', 'bopsystems');
-    field('tokenSystem', 'tokensystems');
     field('weather', 'weathersystems');
     field('rotation', 'rotationsetups');
     field('audioSet', 'audiosets');
@@ -176,10 +155,34 @@ function refsOf(entity: string, row: any) {
           });
       })
     ); // ("only for this driver" in a sentence; a driver that did not come along stays a name nobody has, so the sentence is not said for everybody)
+  // (SlotForge Rally) an event has the names of everything it uses: a link to something that did not come along stays as it is
+  if (entity === 'events') {
+    const kept = (o: any, key: string, target: string) => {
+      // any: a part of an event, read and changed by a computed name (dynamic key)
+      if (o && typeof o[key] === 'string' && o[key]) out.push({ entity: target, get: () => o[key], set: (v: string) => void (v && (o[key] = v)) }); // prettier-ignore
+    };
+    kept(row, 'rulebookId', 'rulebooks');
+    // (soft: the link follows, but a rally does not bring its championship and every other round along)
+    if (row.championship && row.championship.id) out.push({ entity: 'championships', soft: true, get: () => row.championship.id, set: (v: string) => void (v && (row.championship.id = v)) }); // prettier-ignore
+    (row.stages || []).forEach((x: unknown) => kept(x, 'id', 'tracks'));
+    (row.classes || []).forEach((x: unknown) => kept(x, 'id', 'raceclasses'));
+    (row.entries || []).forEach((x: unknown) => {
+      kept(x, 'driverId', 'drivers');
+      kept(x, 'carId', 'slotcars');
+      kept(x, 'classId', 'raceclasses');
+    });
+    (row.groups || []).forEach((g: { driverIds?: string[] }) => (g.driverIds || []).forEach((_, i, l) => kept(l, String(i), 'drivers')));
+  }
+  if (entity === 'rulebooks')
+    (row['entries.classes'] || []).forEach((c: { id?: string }) => {
+      if (c && c.id) out.push({ entity: 'raceclasses', get: () => c.id, set: (v: string) => void (v && (c.id = v)) }); // prettier-ignore
+    });
   if (entity === 'championships') {
+    field('rulebook', 'rulebooks');
     // (rounds: the track, sessions: the race setup, roster: the driver and the team. What did not come along is empty: see apply)
     (row.rounds || []).forEach((r: { sessions?: unknown[] }) => {
       field2(r, 'track', 'tracks');
+      field2(r, 'event', 'events');
       (r.sessions || []).forEach((x: unknown) => field2(x, 'setup', 'racesetups'));
     });
     (row.roster || []).forEach((x: unknown) => {
@@ -269,6 +272,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     queue: [string, any, boolean][] = []; // any: a row of any kind, as stored
   const take = (entity: string, row: any, deps: boolean) => {
     // any: a row of any kind, as stored
+    if (row.builtin) return; // (the built-in rulebook is in every database)
     const s = have[entity] || (have[entity] = new Map<string, any>()); // any: a row of any kind, as stored
     if (s.has(row.id)) return;
     s.set(row.id, row);
@@ -298,6 +302,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
       for (const s of tyres(row.tyreCompound)) take('tyrewearsystems', s, true);
     }
     refsOf(entity, row).forEach(r => {
+      if (r.soft) return;
       const t = find(r.entity, r.get());
       if (t) take(r.entity, t, true);
     });
@@ -313,10 +318,7 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
       delete out.paddockJournal;
       delete out.paddockDelivery;
       delete out.trackDesign;
-      if (e === 'sessions') {
-        delete out.resourceRunId;
-        delete out.saveKey;
-      }
+      if (e === 'sessions') delete out.saveKey;
       return out;
     });
     const used = new Set<string>();
@@ -419,6 +421,13 @@ function apply(
     const keep = bundle.keep && bundle.keep[e];
     if (keep && typeof keep === 'object') Object.keys(keep).forEach(k => typeof keep[k] === 'string' && keep[k] && (map[e][k] = keep[k]));
   });
+  // (SlotForge Rally) the built-in rulebook is mine; a championship and its rallies name each other, so the championships get their ids first
+  map.rulebooks.default = 'default';
+  for (const c of Array.isArray(bundle.items.championships) ? bundle.items.championships : [])
+    if (map.championships[c.id] === undefined) map.championships[c.id] = crypto.randomUUID();
+  // a rally keeps its identity: one that is here already is not added again (its results are: rally-transfer.ts)
+  for (const x of (bundle.rally && bundle.rally.events) || []) map.events[x.event.id] = x.event.id;
+  const here = typeof d.hasId === 'function' ? d.hasId : (e: string, id: string) => d[e].some((x: { id: string }) => x.id === id);
   const hadFields = Object.entries<SF.DbCustomField[]>(d.customFields).map(([e, list]): [string, number] => [e, list.length]);
   const rollback = () => {
     ORDER.forEach(e => {
@@ -461,19 +470,30 @@ function apply(
           continue;
         }
         if (e === 'laps' && rescuedHere.has(src.sessionId)) continue;
+        if (src.builtin) continue;
+        if (inEvery(e, src.id) && here(e, src.id)) {
+          map[e][src.id] = src.id;
+          continue;
+        }
+        if (e === 'events') {
+          map.events[src.id] = src.id;
+          if (here('events', src.id)) continue;
+        }
         const row = clone(src);
         delete row.paddock;
         delete row.paddockJournal;
         delete row.paddockDelivery;
-        if (e === 'sessions') {
-          delete row.resourceRunId;
-          delete row.saveKey;
-        }
+        if (e === 'sessions') delete row.saveKey;
         delete row.trackDesign; // (a Circuit design of a track exported by SlotForge Timing: not used here)
         const oldId = row.id;
-        row.id = map[e][oldId] && !d[e].some((x: { id: string }) => x.id === map[e][oldId]) ? map[e][oldId] : crypto.randomUUID();
+        row.id =
+          map[e][oldId] && !here(e, map[e][oldId]) && !d[e].some((x: { id: string }) => x.id === map[e][oldId])
+            ? map[e][oldId]
+            : crypto.randomUUID();
         map[e][oldId] = row.id;
         refsOf(e, row).forEach(r => r.set(map[r.entity] && map[r.entity][r.get()] !== undefined ? map[r.entity][r.get()] : ''));
+        // (the numbers per class of a rulebook go along with the class)
+        if (e === 'rulebooks' || e === 'events') require('./rally-transfer').remapRules(row, map.raceclasses);
         if (e === 'racesetups') {
           RaceLimit.upgrade(row);
           RaceLimit.upgradeScoring(row);
@@ -494,7 +514,7 @@ function apply(
         } else row.custom = {};
         // a clash of titles (the whole title: a car is brand + make + model) is marked on the last part that has text
         const parts =
-            e === 'sessions' || e === 'laps'
+            e === 'sessions' || e === 'laps' || e === 'events'
               ? []
               : (schema[e].title || []).filter((k: string) => typeof row[k] === 'string' && row[k] !== ''),
           title = parts.length ? titleOf(e, row) : '';
@@ -582,6 +602,15 @@ function plan(
   let skipped = 0;
   for (const m of list) {
     const how = (choices && choices[m.e + ':' + m.id]) || 'copy';
+    // (SlotForge Rally) a rally is itself in every database: the one that is here stays, and takes in the runs it does not have yet
+    if (m.e === 'events' || (inEvery(m.e, m.id) && m.how === 'id')) {
+      (keep[m.e] = keep[m.e] || {})[m.id] = m.id;
+      if (m.match && m.how === 'id') {
+        (drop[m.e] = drop[m.e] || new Set<unknown>()).add(m.id);
+        skipped++;
+      }
+      continue;
+    }
     ((keep[m.e] = keep[m.e] || {}), (drop[m.e] = drop[m.e] || new Set<unknown>()));
     if (how === 'skip') {
       drop[m.e].add(m.id);

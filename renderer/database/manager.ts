@@ -75,9 +75,13 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     if (f.type === 'ref' || f.type === 'members')
       state.refs[f.ref] = typeof referenceList === 'function' && s.imageFrom !== f.key ? await referenceList(f.ref) : await api.list(f.ref);
   if (e === 'slotcars') state.refs.tyrewearsystems = await api.list('tyrewearsystems');
+  // (the form of a rally chooses from all of these; a rulebook names classes)
+  if (e === 'events')
+    for (const x of ['tracks', 'raceclasses', 'drivers', 'slotcars', 'championships'] as const) state.refs[x] = typeof referenceList === 'function' ? await referenceList(x) : await api.list(x); // prettier-ignore
+  if (e === 'rulebooks') state.refs.raceclasses = await api.list('raceclasses');
   if (e === 'racesetups') state.refs.championships = await api.list('championships'); // (1.71.0: the box Used by in the form of a race setup names the championships that use it)
   if (s.used) state.refs[s.used.entity] = await api.list(s.used.entity); // (1.73.0: the box Used by in the form of a system names the race setups that choose it)
-  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, BoP, tokens, resources): the delete question names
+  // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, penalty systems): the delete question names
   // the setups too
   const setupKeys =
     e === 'racesetups' || s.used
@@ -95,8 +99,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => []))) : null;
   if (run !== subRun) return;
   let detailRequest = 0,
-    pagingBusy = false,
-    systemSaveBusy = false;
+    pagingBusy = false;
   const fullItem = async (id: string) => {
     const request = ++detailRequest,
       item = paged ? await api.getRecord!(e, id) : storedItems.find((c: SF.RecordBase) => c.id === id);
@@ -217,7 +220,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             ? `<div class="gd muted">+${i[s.gallery]._catalogueGallery || i[s.gallery].length} more pictures</div>`
             : '');
         return `<article class="gcard${canView ? ' clickable' : ''}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="gimg">${img?._cataloguePicture ? catalogueImage(img, '', frame) : img ? `<img src="${esc(img)}" alt="" style="transform:${Widgets.frameTransform(frame)}">` : noPicture(e, t)}</div>
-      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}${typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.setupHtml(i, { compact: true, id: i.id }) : ''}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></article>`;
+      <div class="gbody"><h3>${esc(t)}</h3>${rowMark(e, i)}${details}</div><div class="row gfoot"><button class="btn" data-edit="${esc(i.id)}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button>${copyButton(i)}<button class="btn danger icon" data-del="${esc(i.id)}" aria-label="Delete ${esc(t)}" title="Delete"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div></article>`;
       })
       .join('')}</div>`;
   const tableHtml = (items: any, cols: { label: string; get(i: SF.RecordBase): string }[]) =>
@@ -249,24 +252,24 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     dist: (n: number) => Distance.text(n, dUnit())
   });
   const rsCard = (i: any) => {
-    // any: a race setup, read by its fields' keys too (RaceSystems, SetupWords)
+    // any: a race setup, read by its fields' keys too (SetupWords)
     const d = SetupWords.describe(i, rsCtx(i)),
       t = titleOf(e, i);
-    const linked =
-      typeof RaceSystems !== 'undefined' && i.sessionType !== 'tokens' ? RaceSystems.ITEMS.filter(x => RaceSystems.configured(i, x)) : [];
-    const off = typeof RaceSystems !== 'undefined' ? RaceSystems.clean(i.disabledSystems) : [];
-    const enabled = linked.filter(x => !off.includes(x.key)).length;
+    const linked = SETUP_SYSTEMS.filter(x => (x[0] === 'fuelRules' ? !!i.fuelRules || i.fuel === 'on' : !!i[x[0]]));
     return `<article class="rscard"><div class="rsidentity" data-kind="${esc(i.sessionType)}"><div class="rshead"><span class="rstile">${Icons.svg((SETUP_KIND_ICON as Record<string, string>)[i.sessionType] || 'racesetups', { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(d.kind)}</div><div class="rsname">${esc(t)}</div></div>
       <span class="rsready${d.ready.ok ? '' : ' off'}" title="${esc(d.ready.text)}">${d.ready.ok ? 'Ready' : 'Not ready'}</span></div>
       <div class="rspills">${d.cardPills.map(p => `<span class="rspill${p.tone ? ' ' + p.tone : ''}">${esc(p.text)}</span>`).join('')}</div>
       <div class="rsfacts"><div class="rslv"><span class="k">Ends</span><span>${esc(d.ends)}</span></div><div class="rslv"><span class="k">Wins</span><span>${esc(d.wins)}</span></div></div></div>
-      <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? `${enabled} on${linked.length > enabled ? ` · ${linked.length - enabled} off` : ''}` : 'None linked'}</span></div>${linked.length ? RaceSystems.setupHtml(i, { compact: true, overview: true, id: i.id }) : `<p class="rslinked-empty">${i.sessionType === 'tokens' ? 'This session uses Time Tokens instead of Race Systems.' : 'A simple session without extra systems.'}</p>`}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      <section class="rslinked" aria-label="Systems for ${esc(t)}"><div class="rslinked-head"><strong>Race Systems</strong><span>${linked.length ? linked.length + ' linked' : 'None linked'}</span></div>${linked.length ? `<div class="rs-systems">${linked.map(([, name, icon, tone]) => `<span class="rs-system rs-system-${tone}" title="${esc(name)}"><i aria-hidden="true">${Icons.svg(icon, { size: 18 })}</i>${esc(name)}</span>`).join('')}</div>` : '<p class="rslinked-empty">A simple session without extra systems.</p>'}</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit setup</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   // (2.4.0) a race system as a card in the grid of the race setups: what it is, its key settings, and which race setups use it
   const sysLook = e !== 'racesetups' && typeof SETUP_LOOK !== 'undefined' ? (SETUP_LOOK as Record<string, string[]>)[e] : null;
   const sysCard = (i: any) => {
     // any: dynamic key (a record of any kind, read by its schema's keys)
     const t = titleOf(e, i),
+      usedDef = s.used && state.schema[s.used.entity],
+      usedOne = String(usedDef?.label || 'Race setup'),
+      usedMany = String(usedDef?.plural || 'Race setups'),
       used = s.used ? (state.refs[s.used.entity] || []).filter((r: any) => r && r[s.used.key] === i.id) : []; // any: dynamic key (a record of any kind, read by its schema's keys)
     const facts = (s.card || [])
       .map((k: string) => {
@@ -280,14 +283,18 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       .join('');
     return `<article class="rscard syscard ss-${sysLook![1]}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(sysLook![0], { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(s.label)}</div><div class="rsname">${esc(t)}</div></div>${rowMark(e, i)}</div>
       <div class="rsfacts sysfacts">${facts || '<p class="muted">The standard settings.</p>'}</div></div>
-      <section class="rslinked" aria-label="Race setups that use ${esc(t)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + (used.length === 1 ? ' race setup' : ' race setups') : 'Not used yet'}</span></div>${
-        used.length
-          ? `<div class="rspills">${used
-              .slice(0, 3)
-              .map((r: SF.RecordBase) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
-              .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
-          : '<p class="rslinked-empty">Choose it under Rules and systems in a race setup.</p>'
-      }</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      ${
+        !s.used
+          ? ''
+          : `<section class="rslinked" aria-label="${esc(usedMany)} that use ${esc(t)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? `${used.length} ${(used.length === 1 ? usedOne : usedMany).toLowerCase()}` : 'Not used yet'}</span></div>${
+              used.length
+                ? `<div class="rspills">${used
+                    .slice(0, 3)
+                    .map((r: SF.RecordBase) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
+                    .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
+                : `<p class="rslinked-empty">${s.used.entity === 'events' ? 'Choose it in a rally.' : 'Choose it under Rules and systems in a race setup.'}</p>`
+            }</section>`
+      }<div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   const rsFilter =
     e !== 'racesetups'
@@ -386,7 +393,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       label: s.label.toLowerCase(),
       plural: s.plural.toLowerCase(),
       placeholder: (
-        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a track', teams: 'Find a team' } as Record<
+        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
           string,
           string
         >
@@ -663,30 +670,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         pagingBusy = false;
       }
     }
-    if (e === 'racesetups' && b.dataset.systemSetup && typeof RaceSystems !== 'undefined') {
-      if (systemSaveBusy || b.disabled) return;
-      const row = items.find((x: SF.RecordBase) => x.id === b.dataset.systemSetup);
-      if (!row) return;
-      systemSaveBusy = true;
-      const switches = [...box.querySelectorAll('[data-system-setup]')].filter(button => !button.disabled);
-      switches.forEach(button => {
-        button.disabled = true;
-      });
-      try {
-        const disabledSystems = RaceSystems.toggle(row.disabledSystems, b.dataset.systemKey, b.dataset.systemOn === '1');
-        await api.update(e, row.id, { disabledSystems });
-        row.disabledSystems = disabledSystems;
-        if (run === subRun && manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
-      } catch (err: unknown) {
-        Dialog.alert('Could not change race system: ' + (err as Error).message);
-      } finally {
-        systemSaveBusy = false;
-        switches.forEach(button => {
-          button.disabled = false;
-        });
-      }
-      return;
-    }
     if (b.dataset.rsf) {
       setupFilter = b.dataset.rsf;
       return mountManager(box, e);
@@ -717,7 +700,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       b.disabled = true;
       try {
         const latest = await api.list(e),
-          source = latest.find(x => x.id === b.dataset.copy);
+          found = latest.find(x => x.id === b.dataset.copy),
+          source = found && found.builtin ? { ...found, builtin: undefined, ...RallyRecords.rulebookRecord(RallyRecords.rulebookOf(found), String(found.name || 'Rulebook')) } : found; // prettier-ignore
         if (!source) throw new Error('This setup no longer exists. Reopen the list and try again.');
         await api.add(e, setupCopyData(source, latest));
         if (manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
@@ -730,14 +714,19 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     }
     const it = items.find((i: SF.RecordBase) => i.id === (b.dataset.edit || b.dataset.del));
     if (b.dataset.edit) {
+      if (it.builtin)
+        return void Dialog.alert('The Default rulebook is built in and cannot be changed. Make a copy of it and change that one.');
       const full = await fullItem(it.id);
       if (full) openForm(e, full);
     } else if (b.dataset.del) {
+      if (it.builtin) return void Dialog.alert('The Default rulebook is built in and cannot be deleted.');
       const n = s.linked === false ? 0 : await api.linkedLaps(e, it.id);
       const extra =
-        s.linked === false
-          ? ''
-          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+        e === 'events'
+          ? '\n\nThis also deletes its results: every stage run, its corrections and the records they hold.'
+          : s.linked === false
+            ? ''
+            : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
       if (
         !(await Dialog.confirm(`Delete "${titleOf(e, it)}"?${extra}${usedText([it])}\n\nThis can't be undone.`, {
           ok: 'Delete',
@@ -745,7 +734,11 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         }))
       )
         return;
-      await api.remove(e, it.id);
+      try {
+        await api.remove(e, it.id);
+      } catch (err: unknown) {
+        return void Dialog.alert(`Could not delete "${titleOf(e, it)}": ${(err as Error).message}`); // (it is still used)
+      }
       if (manager?.box === box && manager.e === e && box.isConnected !== false) mountManager(box, e); // (the list may have been left while the question was open)
     }
   };

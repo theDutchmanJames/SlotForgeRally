@@ -5,7 +5,7 @@
 const SUBS = [
   ['slotcars', 'Slotcars'],
   ['drivers', 'Drivers'],
-  ['tracks', 'Tracks'],
+  ['tracks', 'Stages'],
   ['teams', 'Teams'],
   ['results', 'Results and Records'],
   ['statistics', 'Statistics']
@@ -22,14 +22,13 @@ let subRun = 0; // numbers the drawings of the lists and of the results: an answ
 // Copy saved configurations, never results or live state. Other system editors
 // own their copy action because they also rebuild round IDs or clean their drafts.
 const COPY_SETUP_ENTITIES = new Set([
+  'rulebooks',
   'racesetups',
   'fuelrules',
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'weathersystems',
-  'safetycarsystems',
-  'pushsavesystems'
+  'weathersystems'
 ]);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const databaseOrdered = <T>(entity: string, items: T[]) =>
@@ -195,6 +194,7 @@ function cell(f: SF.DbField, v: any) {
     const r = (state.refs[f.ref!] || []).find(x => x.id === v);
     return r ? esc(titleOf(f.ref!, r)) : '<span class="muted">(deleted)</span>';
   }
+  if (f.type === 'rallystate') return esc((typeof RallyForms !== 'undefined' && RallyForms.STATES[v]) || v);
   if (f.type === 'members')
     return Array.isArray(v) && v.length
       ? v
@@ -284,7 +284,6 @@ const limitText = (i: SF.RaceSetup) => {
             ? ''
             : laps(i.laps);
     case 'timed':
-    case 'qualifying':
       return i.duration === '' || i.duration === undefined ? '' : mins(i.duration);
     case 'heats':
       return i.heatBy === 'time'
@@ -292,24 +291,6 @@ const limitText = (i: SF.RaceSetup) => {
         : i.heatBy === 'distance'
           ? `${dist()} per heat`
           : `${laps(i.laps)} per heat`;
-    case 'endurance':
-      return i.enduranceBy === 'heats'
-        ? i.heatBy === 'time'
-          ? `${mins(i.duration)} per heat`
-          : i.heatBy === 'distance'
-            ? `${dist()} per heat`
-            : `${laps(i.laps)} per heat`
-        : i.enduranceBy === 'laps'
-          ? i.laps === '' || i.laps === undefined
-            ? ''
-            : laps(i.laps)
-          : i.enduranceBy === 'distance'
-            ? dist()
-            : i.duration === '' || i.duration === undefined
-              ? ''
-              : mins(i.duration);
-    case 'tokens':
-      return 'Paid time per lane';
     default:
       return 'No limit';
   }

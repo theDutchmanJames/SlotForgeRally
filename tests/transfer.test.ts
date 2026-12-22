@@ -85,16 +85,6 @@ const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new 
   const wrong = JSON.parse(JSON.stringify(file)); wrong.customFields.slotcars[0].group = 'length';
   const o4 = tmp(); T.apply(o4, wrong);
   ok('the group has to be a group of that kind of item (a track group does not work for slot cars)', o4.data.customFields.slotcars.find((x: SF.DbCustomField) => x.label === 'Chassis').group === ''); }
-{ // a Time Token stint of a Guest (no driver, no car) travels like any other session
-  const g = tmp(), tr = g.add('tracks', { name: 'Club', lanes: 2 }), day = '2026-10-02';
-  const gs = g.saveSession({ setupName: 'Club night', sessionType: 'tokens', trackId: tr.id, date: day, token: { stint: 1, lane: 1, bought: 600000, carried: 0, left: 1000 }, standings: [{ pos: 1, driverId: '', carId: '', driverName: 'Guest', carName: '', laps: 1, lateLaps: 1, best: 4000, lane: 1 }] },
-    [{ driverId: '', carId: '', trackId: tr.id, token: true, stint: 1, lane: 1, lapNumber: 1, time: 4000, date: day }, { driverId: '', carId: '', trackId: tr.id, token: true, stint: 1, lane: 1, lapNumber: 2, time: 3900, date: day, late: true, invalid: true, noTrackRecord: true, noPersonalBest: true }]);
-  const f = T.collect(g.data, { sessions: [gs] }, false);
-  ok('a Guest stint exports with its track and laps, and asks for no driver or car', f.items.sessions.length === 1 && f.items.laps.length === 2 && f.items.tracks.length === 1 && !f.items.drivers && !f.items.slotcars && T.check(f).ok);
-  const h = tmp(); T.apply(h, JSON.parse(JSON.stringify(f)));
-  const hs = h.data.sessions[0], hl = h.data.laps.slice().sort((x: SF.Lap & { lapNumber: number }, y: SF.Lap & { lapNumber: number }) => x.lapNumber - y.lapNumber);
-  ok('...it arrives as a token stint with its time bought, and its laps stay token laps of a Guest', h.data.sessions.length === 1 && hs.sessionType === 'tokens' && hs.token.bought === 600000 && hs.standings[0].driverName === 'Guest' && hl.length === 2 && hl.every((l: SF.Lap) => l.token === true && l.driverId === '' && l.sessionId === hs.id && l.trackId === h.data.tracks[0].id));
-  ok('...the late lap is still late and out of the records', hl[1].late === true && hl[1].invalid === true && hl[1].noTrackRecord === true && hl[0].late === undefined); }
 // ---------- 0.89.0: a sentence that is only for one driver ----------
 { const x = tmp(), kim = x.add('drivers', { name: 'Kim', custom: {} }), lee = x.add('drivers', { name: 'Lee', custom: {} });
   const voice = x.add('audiosets', { name: 'Conditions', calls: { newleader: { on: true, cooldown: 20, coolFor: 'driver', lines: [{ text: '{driver} leads', file: '' }, { text: 'Kim is back in front!', file: '', only: { driver: kim.id, top: 2 } }] }, winner: { on: true, lines: [{ text: 'Lee wins', file: '', only: { driver: lee.id } }, { text: 'Anyone wins', file: '' }] } } });

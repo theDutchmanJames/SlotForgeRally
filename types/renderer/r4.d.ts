@@ -26,7 +26,6 @@ declare namespace SF {
     pluginPoints?: number;
     bestBy?: string;
     drivers?: { driverId?: string; driverName?: string; laps?: Num; ms?: number }[];
-    stints?: { driverId?: string }[];
   }
   /** a saved session as the championship points read it */
   interface ChampSavedSession extends Session {
@@ -348,7 +347,6 @@ declare namespace SF {
     lapLimit?: number;
     ambient?: string[];
     calls?: Record<string, { on?: boolean }>;
-    serviceCountdown?: string;
     summaryMode?: string;
     [setting: string]: unknown;
   }
@@ -367,17 +365,16 @@ declare namespace SF {
 }
 // The end-of-race review (review.ts)
 declare namespace SF {
-  /** what is unfolded on the review screen (review.ts ui): cars and stints by number, the lap asked to be deleted, the filter and the picked laps */
+  /** what is unfolded on the review screen (review.ts ui): cars by number, the lap asked to be deleted, the filter and the picked laps */
   interface ReviewUi {
     open: Set<number>;
-    openStints: Set<number>;
     adjust: Set<number>;
     del: string | null;
     filter: string;
     checked: Set<number>;
     focus: number | null;
   }
-  /** what the screens pass to the review's pages and charts (review.ts html, finishHtml, lapDeskHtml, lapsHtml, stintsHtml, lapChart) */
+  /** what the screens pass to the review's pages and charts (review.ts html, finishHtml, lapDeskHtml, lapChart) */
   interface ReviewOptions {
     /** the championship points of the places, when the race gives them */
     champ?: { on?: boolean; list?: number[] } | null;
@@ -389,12 +386,9 @@ declare namespace SF {
     local?: boolean;
     canRerun?: boolean;
     failed?: string;
-    /** whether a lap of a car was driven after its paid time (a Time Token Session) */
-    late?: (car: number, lap: number) => boolean;
     mid?: boolean;
     // a lap chart
     med?: number | null;
-    sc?: boolean;
     cls?: string;
     label?: string;
     h?: number;
@@ -471,7 +465,7 @@ declare namespace SF {
     track: Track | null;
   }
 }
-// The profiles of Balance of Power and Time Tokens (profiles.ts)
+// Settings as named profiles (profiles.ts)
 declare namespace SF {
   /** a kind of profile: its records, the field of a race setup that chooses one, the settings it holds, and its look (profiles.ts KINDS) */
   interface ProfileKind {
@@ -482,6 +476,17 @@ declare namespace SF {
     one: string;
     icon: string;
     tone: string;
+    /** whether a race setup uses this kind at all (missing: always) */
+    uses?(setup: RaceSetup): boolean;
+    /** what a card says of a profile: short chips, and rows of [title, text] */
+    chips?(source: RecordBase | Settings): string[];
+    rows?(source: RecordBase | Settings): [string, string][];
+    /** the line at the top of the page (missing: the usual words) */
+    explainer?: string;
+    /** the settings a new profile starts with */
+    standard?(): Record<string, unknown>;
+    /** draws the editor of the settings, for the profile that is open */
+    edit?(host: HTMLElement): Promise<unknown> | unknown;
   }
 }
 // What a plugin may show (plugindisplay.ts): its descriptor and its views, as they come out of the checks
@@ -539,47 +544,6 @@ declare namespace SF {
     [field: string]: unknown;
   }
 }
-// The Resource Systems' accounts (resources.ts)
-declare namespace SF {
-  /** the resources of a race or an event: the Resource System, its accounts per owner, and what was spent or granted (resources.ts prepare) */
-  interface ResourceState {
-    v: number;
-    runId: string;
-    profile: ResourceSettings & { id: string };
-    champId: string;
-    eventName: string;
-    champName: string;
-    createdAt: string;
-    accounts: Record<string, ResourceAccount>;
-    events: ResourceEvent[];
-    revision: number;
-    /** (the race keeps it as R.resources, a record of its own) */
-    [field: string]: unknown;
-  }
-  /** the stock of one owner (a driver, a car or a team) in one scope (resources.ts account) */
-  interface ResourceAccount {
-    key: string;
-    profileId: string;
-    scope: string;
-    scopeId: string;
-    scopeName: string;
-    createdAt: string;
-    owner: string;
-    ownerId: string;
-    name: string;
-    initial: Record<string, number>;
-    balance: Record<string, number>;
-  }
-  /** a change of an account: what was spent (negative) or granted, and why (resources.ts spend, adjust) */
-  interface ResourceEvent {
-    id: string;
-    account: string;
-    delta: Record<string, number>;
-    reason: string;
-    at: number;
-    heat: number;
-  }
-}
 // Dragging in the Rotation Editor (rotationdrag.ts)
 declare namespace SF {
   /** what a drag picks up: a participant (chip), a place with a participant, or a heat by its grip (rotationdrag.ts sourceOf) */
@@ -628,8 +592,6 @@ declare namespace SF {
     calls?: { lane: number; name?: string; at?: string }[];
     lapLine?: string;
     picking?: boolean;
-    /** (2.7.1) a Qualy Shootout: the break is between rounds */
-    rounds?: boolean;
     /** (2.10.3) the race wants the track power on (Track power during Red: on), so a red flag does not say it is off */
     powerOn?: boolean;
   }

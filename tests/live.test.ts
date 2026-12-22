@@ -53,11 +53,6 @@ interface LiveStateCar {
   bad: number[];
   [field: string]: unknown;
 }
-/** endurance.ts Endurance as the test calls it: the settings of an endurance race, and the look at a car's swaps. */
-interface LiveTestEndurance {
-  clean(setup: object): SF.EnduranceSettings;
-  look(en: SF.EnduranceSettings, carEn: unknown, now: number, lap: number): { state: string };
-}
 /** engine.ts RaceEngine as the test calls it on its own. */
 interface LiveTestEngine {
   createRace(cfg: object): SF.Race;
@@ -206,7 +201,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'resultsview.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'levers.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'estimates.js', 'racelimit.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'boardorder.js', 'strategywidgets.js', 'eventwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'resultsview.js', 'adjustpad.js', 'adjustui.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','weatherui.js', 'tyreui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say: (m: string, c: unknown, ...note: unknown[]) => void = (m, c) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -746,7 +741,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   run('state.rand = null');
 
   // ---------- batch E: fuel and pit stops on the live page ----------
-  store.layouts = [{ id: 'F1', name: 'F', ratioW: 16, ratioH: 9, widgets: [WB('fuel', 0, { opt: { mode: 'number' } }), WB('pitstop', 0), WB('name', 0)] }];
+  store.layouts = [{ id: 'F1', name: 'F', ratioW: 16, ratioH: 9, widgets: [WB('fuel', 0, { opt: { mode: 'number' } }), WB('name', 0)] }];
   store.laps = [];
   const fuelSetup = (o?: object) => ({ name: 'F', sessionType: 'practice', layout: 'F1', lightsMin: 0, lightsMax: 0, fuel: 'on', fuelTank: 3, fuelPerLap: 1, fuelRate: 100, fuelEmpty: 'retire', pitHold: 0.05, ...o });
   const eng0 = () => run<SF.Race>('live.engine()');
@@ -767,7 +762,6 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   say('after the hold time the stop starts and the tank fills up', eng0().cars[0].pit !== null && nodeL('fuel').val.innerHTML.includes('3 L'));
   run<LiveTestScreen>('live').key({ key: '!', code: 'Digit1', shiftKey: true, target: { matches: () => false }, preventDefault() {} });
   say('pressing again drives off: the stop is recorded with its time', eng0().cars[0].blockAt === null && eng0().cars[0].pits.length === 1 && eng0().cars[0].pits[0].duration >= 150 && eng0().cars[0].pits[0].refuelled > 1.9);
-  say('the pitstop widget shows the time of the stop', /^\d+\.\d{3}$/.test(nodeL('pitstop').val.innerHTML));
   await wait(60); key('1'); await wait(60); key('1'); await wait(60); key('1'); await wait(60); key('1');
   say('running dry retires the car (when set to retire)', eng0().cars[0].retired && eng0().cars[0].done && eng0().cars[0].laps.length === 6);
   key('s'); await until(() => phase() !== 'running' && phase() !== 'paused'); // (Stop asks first, in the app's own dialog: the race ends a moment later)
@@ -968,16 +962,7 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
       say('a new entry in the race log is a change by itself (no lap, nothing else): it is sent at once, and only that entry', m && m.events.tail.length === 1 && m.events.from === 0 && m.cars.every((c: LiveWireCar) => c.laps.tail.length === 0) && m.seq === 2);
       const m2 = wire(S.pack(cx(r, 40300), 40300)); r.events.push({ type: 'callend', car: 0, t: 40400 } as SF.RaceEvent); const m3 = wire(S.pack(cx(r, 40500), 40500)); // (a deliberately partial event, as above)
       say('...and the next entry is sent as an addition to the log, not the whole log again', m2 === null && m3.events.from === 1 && m3.events.tail.length === 1 && m3.events.tail[0].type === 'callend'); }
-    { // 1.9.0: an Endurance Race sends the state of the swaps and who is at the wheel for a car that swaps, and nothing extra for a car that does not
-      const roster = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Bea' }], EN = run<LiveTestEndurance>('Endurance').clean({ sessionType: 'endurance', swapUnit: 'laps', swapEvery: 2 });
-      const r = RE.createRace({ type: 'race', laps: 20, endurance: EN, minLap: 800, entries: [{ lane: 0, driverId: 'a', driverName: 'Alex', carId: 'c0', teamId: 'T', teamName: 'Red', roster }, { lane: 1, driverId: 'z', driverName: 'Zed', carId: 'c1' }] });
-      r.start(0); r.cross(0, 5000); r.cross(0, 10000); r.cross(1, 5500); r.tick(10100); r.swap(0, 10200);
-      const S = LS.sender(), m = wire(S.pack(cx(r, 10300), 10300)), a = LS.applyDynamic(null, m);
-      say('a car that swaps is sent with its swap state and the driver now at the wheel; a car that does not swap has neither', a.ok && a.state.cars[0].en && a.state.cars[0].en.swaps === 1 && a.state.cars[0].driverId === 'b' && a.state.cars[0].driverName === 'Bea' && a.state.cars[1].en === undefined && !('swapLost' in a.state.cars[1]));
-      r.cross(0, 15000); r.tick(15100);
-      const m2 = wire(S.pack(cx(r, 15200), 15200)), a2 = LS.applyDynamic(a.state, m2);
-      say('...a change in the swap state of one car is a change by itself, and the viewer has the same state as the race', m2 && a2.ok && JSON.stringify(a2.state.cars[0].en) === JSON.stringify(r.cars[0].en) && a2.state.cars[0].laps.length === r.cars[0].laps.length);
-      say('...the viewer works out the same look at the swaps as the race (the same rules, from the same state)', run<LiveTestEndurance>('Endurance').look(EN, a2.state.cars[0].en, 15200, 3).state === run<LiveTestEndurance>('Endurance').look(EN, r.cars[0].en, 15200, 3).state);
+    { // a race does not send swap keys (Endurance is gone)
       const plain = wire(LS.sender().pack(cx(mkRace(3), 40000), 40000));
       say('a race without swaps does not send the swap keys at all', plain.cars.every((c: LiveWireCar) => !('en' in c) && !('swapLaps' in c))); }
     { // a message that is missed
@@ -1118,14 +1103,14 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     await fresh();
     say('Driver stats: with no grid saved the default is drawn: the position, last lap, best lap, gap, laps to go, flag and the lap list; the cells a plain race has nothing for are not there',
       cellsIn(dh()).join() === 'position,last,bestlap,gap,lapstogo,flag,laplist' && !/data-cell="(swapsignal|swaptimer|fuel|damage)"/.test(dh()));
-    say('...the rows nothing is left in are not drawn: the position starts in the first row and the lap list in the fifth; the tyres (the race has no weather) are blank, the flag stays where it was',
-      dh().includes('data-cell="position" style="grid-column:1 / span 2;grid-row:1 / span 2') && dh().includes('data-cell="laplist" style="grid-column:1 / span 4;grid-row:5 / span 2') && nQuiet(dh()) === 1 && dh().includes('data-cell="flag" style="grid-column:3 / span 2;grid-row:4 / span 1'));
+    say('...the rows nothing is left in are not drawn: the position starts in the first row and the lap list in the fifth, right after the flag (the row of the tyres, fuel and damage has nothing)',
+      dh().includes('data-cell="position" style="grid-column:1 / span 2;grid-row:1 / span 2') && dh().includes('data-cell="laplist" style="grid-column:1 / span 4;grid-row:5 / span 3') && nQuiet(dh()) === 0 && dh().includes('data-cell="flag" style="grid-column:1 / span 4;grid-row:4 / span 1'));
     say('...every cell has its label above the number, the lap list its list', dh().includes('<span class="muted">Position</span><strong>') && dh().includes('<span class="muted">Last lap</span>') && dh().includes('<span class="muted">Laps to go</span><strong>') && /<span class="muted">Lap list<\/span><div class="lv-laps">/.test(dh()) && dh().includes('Alex'));
     say('...the last lap and the best lap are the times of the car; laps to go is just the number', (() => { const m = /data-cell="last"[^>]*><span[^>]*>Last lap<\/span><strong>([^<]*)</.exec(dh()), b = /data-cell="bestlap"[^>]*><span[^>]*>Best lap<\/span><strong>([^<]*)</.exec(dh()), l = /data-cell="lapstogo"[^>]*><span[^>]*>Laps to go<\/span><strong>([^<]*)</.exec(dh());
       return m && b && l && /^\d+\.\d{3}$/.test(m[1]) && /^\d+\.\d{3}$/.test(b[1]) && /^\d+$/.test(l[1]); })());
-    say('...Customize is a list of its own above the stats, closed to begin with; it says this layout is the default for all devices, and has the grid of 4 columns by 8 rows, a button for each of the 32 squares and for each of the 12 cells',
-      body().innerHTML.includes('<details class="lv-opts" id="lv-dgtool"><summary>Customize</summary>') && panel().includes('This layout is the default for all devices') && panel().includes('4 columns × 8 rows') && cnt(panel(), /data-dggrid=/g) === 32 && cnt(panel(), /data-dgsel=/g) === 12);
-    say('...the cell that is picked first (the swap signal) says when it shows, and the cells are big, small or neither by the room they have', panel().includes('<p class="muted">Shows in a race with driver swaps (Endurance Race).</p>') && dh().includes('lv-dg lv-stat big" data-cell="position"') && dh().includes('lv-dg lv-stat" data-cell="last"') && dh().includes('lv-dg lv-stat big list" data-cell="laplist"'));
+    say('...Customize is a list of its own above the stats, closed to begin with; it says this layout is the default for all devices, and has the grid of 4 columns by 8 rows, a button for each of the 32 squares and for each of the 10 cells',
+      body().innerHTML.includes('<details class="lv-opts" id="lv-dgtool"><summary>Customize</summary>') && panel().includes('This layout is the default for all devices') && panel().includes('4 columns × 8 rows') && cnt(panel(), /data-dggrid=/g) === 32 && cnt(panel(), /data-dgsel=/g) === 10);
+    say('...the cell that is picked first (the position) needs nothing, so it says nothing about when it shows, and the cells are big, small or neither by the room they have', panel().includes('<legend>Position (column 1, row 1)</legend>') && !panel().includes('<p class="muted">Shows in') && dh().includes('lv-dg lv-stat big" data-cell="position"') && dh().includes('lv-dg lv-stat" data-cell="last"') && dh().includes('lv-dg lv-stat big list" data-cell="laplist"'));
     say('...the button to go back to the standard layout is there and cannot be used while nothing of your own is saved; lanes are remembered', panel().includes('data-dgreset="1" disabled>Use the standard layout again') && /data-dgremember="1" checked/.test(panel()));
 
     // the lane
@@ -1144,34 +1129,34 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
 
     // Customize: the grid
     await fresh();
-    await dclk({ dggrid: '2,3' }); await settle();
+    await dclk({ dggrid: '2,2' }); await settle();
     say('a square of the picker makes a smaller grid: the cells that no longer fit are gone, the others are cut back, and it is saved as the grid of this device (a computer: of all)',
-      saved().cols === 2 && saved().rows === 3 && saved().boards.map((b: { c: number; r: number; w: number; h: number; opt: { cell: string } }) => `${b.c}.${b.r}:${b.w}x${b.h}=${b.opt.cell}`).join() === '1.1:2x1=swapsignal,1.2:2x2=position' && panel().includes('2 columns × 3 rows') && cellsIn(dh()).join() === 'position');
-    say('...the page draws it (the swap signal row is blank, so it is not drawn), the list stays on the page and the reset button can be used now', dh().includes('data-cell="position" style="grid-column:1 / span 2;grid-row:1 / span 2') && body().innerHTML.includes('id="lv-dgtool"') && /data-dgreset="1">Use the standard layout again/.test(panel()));
-    await dclk({ dgsel: '1,2' });
-    say('a cell of the map is picked: its settings are below, with its number, how many columns and rows it covers and its label', panel().includes('<legend>Position (column 1, row 2)</legend>') && panel().includes('<option value="position" selected>Position</option>') && /data-dgspan="w">.*<option value="2" selected>2<\/option>/.test(panel()) && /data-dglabel="1" checked/.test(panel()) && panel().includes('aria-pressed="true"') );
+      saved().cols === 2 && saved().rows === 2 && saved().boards.map((b: { c: number; r: number; w: number; h: number; opt: { cell: string } }) => `${b.c}.${b.r}:${b.w}x${b.h}=${b.opt.cell}`).join() === '1.1:2x2=position' && panel().includes('2 columns × 2 rows') && cellsIn(dh()).join() === 'position');
+    say('...the page draws it, the list stays on the page and the reset button can be used now', dh().includes('data-cell="position" style="grid-column:1 / span 2;grid-row:1 / span 2') && body().innerHTML.includes('id="lv-dgtool"') && /data-dgreset="1">Use the standard layout again/.test(panel()));
+    await dclk({ dgsel: '1,1' });
+    say('a cell of the map is picked: its settings are below, with its number, how many columns and rows it covers and its label', panel().includes('<legend>Position (column 1, row 1)</legend>') && panel().includes('<option value="position" selected>Position</option>') && /data-dgspan="w">.*<option value="2" selected>2<\/option>/.test(panel()) && /data-dglabel="1" checked/.test(panel()) && panel().includes('aria-pressed="true"') );
     await dchg({ dgshow: '1' }, { value: 'avglap' }); await settle();
-    say('another number for the cell', saved().boards[1].opt.cell === 'avglap' && cellsIn(dh()).join() === 'avglap' && dh().includes('Average lap') && panel().includes('<legend>Average lap (column 1, row 2)</legend>'));
+    say('another number for the cell', saved().boards[0].opt.cell === 'avglap' && cellsIn(dh()).join() === 'avglap' && dh().includes('Average lap') && panel().includes('<legend>Average lap (column 1, row 1)</legend>'));
     await dchg({ dgspan: 'w' }, { value: '1' }); await settle();
-    say('...fewer columns for it (and the same rows)', saved().boards[1].w === 1 && saved().boards[1].h === 2 && dh().includes('data-cell="avglap" style="grid-column:1 / span 1;grid-row:1 / span 2'));
+    say('...fewer columns for it (and the same rows)', saved().boards[0].w === 1 && saved().boards[0].h === 2 && dh().includes('data-cell="avglap" style="grid-column:1 / span 1;grid-row:1 / span 2'));
     await dchg({ dgspan: 'h' }, { value: '1' }); await settle();
-    say('...fewer rows (and the same columns), and a cell of one cell is small', saved().boards[1].w === 1 && saved().boards[1].h === 1 && dh().includes('lv-dg lv-stat small" data-cell="avglap" style="grid-column:1 / span 1;grid-row:1 / span 1'));
+    say('...fewer rows (and the same columns), and a cell of one cell is small', saved().boards[0].w === 1 && saved().boards[0].h === 1 && dh().includes('lv-dg lv-stat small" data-cell="avglap" style="grid-column:1 / span 1;grid-row:1 / span 1'));
     await dchg({ dglabel: '1' }, { checked: false }); await settle();
-    say('...without its label', saved().boards[1].opt.label === false && !dh().includes('Average lap') && !/data-dglabel="1" checked/.test(panel()));
+    say('...without its label', saved().boards[0].opt.label === false && !dh().includes('Average lap') && !/data-dglabel="1" checked/.test(panel()));
     await dclk({ dgsel: '2,2' });
     say('an empty cell asks what it shows, and has no more settings', panel().includes('<legend>Empty cell (column 2, row 2)</legend>') && panel().includes('Pick what this cell shows') && !panel().includes('data-dgspan') && !panel().includes('data-dglabel'));
     await dchg({ dgshow: '1' }, { value: 'gap' }); await settle();
-    say('...and a number for it makes a cell there', saved().boards.length === 3 && saved().boards[2].c === 2 && saved().boards[2].r === 2 && saved().boards[2].opt.cell === 'gap' && saved().boards[2].opt.label === true && cellsIn(dh()).join() === 'avglap,gap');
+    say('...and a number for it makes a cell there', saved().boards.length === 2 && saved().boards[1].c === 2 && saved().boards[1].r === 2 && saved().boards[1].opt.cell === 'gap' && saved().boards[1].opt.label === true && cellsIn(dh()).join() === 'avglap,gap');
     await dchg({ dgshow: '1' }, { value: '' }); await settle();
-    say('...(empty) takes the cell away again', saved().boards.length === 2 && cellsIn(dh()).join() === 'avglap' && panel().includes('<legend>Empty cell (column 2, row 2)</legend>'));
+    say('...(empty) takes the cell away again', saved().boards.length === 1 && cellsIn(dh()).join() === 'avglap' && panel().includes('<legend>Empty cell (column 2, row 2)</legend>'));
     const was = JSON.stringify(saved()); await dchg({ dgshow: '1' }, { value: '' }); await settle();
     say('...and (empty) for a cell that is empty changes nothing', JSON.stringify(saved()) === was);
-    await dchg({ dgshow: '1' }, { value: 'swapsignal' }); await dclk({ dgsel: '1,2' }); await settle();
-    say('the list of numbers has every cell, in groups', ['Race', 'Swaps', 'Car', 'Track', 'Other'].every(g => panel().includes(`<optgroup label="${g}">`)) && cnt(panel(), /<option value="[a-z]+"/g) >= 26 && panel().includes('<option value="swapsignal">Swap signal</option>') && panel().includes('<option value="lights">Start lights</option>'));
+    await dchg({ dgshow: '1' }, { value: 'bestlap' }); await dclk({ dgsel: '1,1' }); await settle();
+    say('the list of numbers has every cell, in groups (none of the removed race systems)', ['Race', 'Car', 'Track', 'Other'].every(g => panel().includes(`<optgroup label="${g}">`)) && !panel().includes('<optgroup label="Swaps">') && cnt(panel(), /<option value="[a-z]+"/g) >= 19 && !panel().includes('<option value="swapsignal"') && panel().includes('<option value="fuel"') && panel().includes('<option value="lights">Start lights</option>'));
     await dchg({ dgshow: '1' }, { value: 'nope' }); await settle();
-    say('a number that is not one is no change', saved().boards[1].opt.cell === 'avglap');
-    await dclk({ dgsel: '1,2' }); run<LiveTestFn>('LiveView.go')('rules'); run<LiveTestFn>('LiveView.go')('driver'); await settle();
-    say('leaving the page and coming back closes Customize and picks the first cell again', body().innerHTML.includes('id="lv-dgtool"><summary>') && panel().includes('<legend>Swap signal (column 1, row 1)</legend>'));
+    say('a number that is not one is no change', saved().boards[0].opt.cell === 'avglap');
+    await dclk({ dgsel: '1,1' }); run<LiveTestFn>('LiveView.go')('rules'); run<LiveTestFn>('LiveView.go')('driver'); await settle();
+    say('leaving the page and coming back closes Customize and picks the first cell again', body().innerHTML.includes('id="lv-dgtool"><summary>') && panel().includes('(column 1, row 1)</legend>'));
     await dclk({ dgreset: '1' }); await settle();
     say('the reset button goes back to the standard layout: the saved grid is dropped, and the page and the list show the default again', run('state.settings.driverGrid') === null && cellsIn(dh()).join() === 'position,last,bestlap,gap,lapstogo,flag,laplist' && panel().includes('4 columns × 8 rows') && panel().includes('data-dgreset="1" disabled'));
 
@@ -1185,8 +1170,8 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     run('state.settings.driverGrid = { cols: 2, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { cell: "fuel", label: true } }, { c: 2, r: 1, w: 1, h: 1, opt: { cell: "position", label: true } }, { c: 1, r: 2, w: 1, h: 1, opt: { cell: "nope" } }] }'); await fresh_();
     say('a cell that does not exist is left out, a cell the race has nothing for is blank in a row that is drawn', cellsIn(dh()).join() === 'position' && nQuiet(dh()) === 1);
 
-    run('state.settings.driverGrid = { cols: 4, rows: 3, boards: [' + [['position', 1, 1, 1, 3], ...['fuel', 'penalty', 'champpoints', 'damage', 'tyre', 'swapsignal', 'swaptimer', 'nextdriver', 'distance'].map((k, i) => [k, 2 + i % 3, 1 + Math.floor(i / 3), 1, 1])].map(([k, c, r, w, h]) => `{ c: ${c}, r: ${r}, w: ${w}, h: ${h}, opt: { cell: '${k}', label: true } }`).join(',') + '] }'); await fresh_();
-    say('in a plain race (no fuel, penalties, championship, damage, weather, swaps or lane lengths) nine cells have nothing to show and are blank, the position is the only one that shows', cellsIn(dh()).join() === 'position' && nQuiet(dh()) === 9);
+    run('state.settings.driverGrid = { cols: 4, rows: 3, boards: [' + [['position', 1, 1, 1, 3], ...['fuel', 'penalty', 'champpoints', 'damage', 'tyre', 'distleft'].map((k, i) => [k, 2 + i % 3, 1 + Math.floor(i / 3), 1, 1])].map(([k, c, r, w, h]) => `{ c: ${c}, r: ${r}, w: ${w}, h: ${h}, opt: { cell: '${k}', label: true } }`).join(',') + '] }'); await fresh_();
+    say('in a plain race (no fuel, penalties, championship, damage, weather or lane lengths) six cells have nothing to show and are blank, the position is the only one that shows', cellsIn(dh()).join() === 'position' && nQuiet(dh()) === 6);
 
     // another device
     api.web = true; let ownNow = {}; api.ownSettings = () => ownNow;
@@ -1224,18 +1209,18 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     let err = null; try { await run<LiveTestFn>('LiveView.mount')(document.createElement('div'), {}); } catch (x) { err = x; }
     say('the Live Race pages open even when the race data cannot be fetched', !err && body().innerHTML.includes('lv-tiles')); api.liveGet = realGet;
   }
-  { // the eight tiles draw the pictures of icons.js, the same ones the tabs use, at the size they always had
-    const ids = ['timing', 'board', 'results', 'driver', 'database', 'rules', 'director', 'tokens'];
+  { // the seven tiles draw the pictures of icons.js, the same ones the tabs use, at the size they always had (the Tokens tile went with the Time Token Sessions)
+    const ids = ['timing', 'board', 'results', 'driver', 'database', 'rules', 'director'];
     await run<LiveTestFn>('LiveView.mount')(host, {}); const tiles = body().innerHTML;
-    const badge = '<span class="lv-badge">Control</span>', control = (id: string) => id === 'director' || id === 'tokens';
+    const badge = '<span class="lv-badge">Control</span>', control = (id: string) => id === 'director';
     const hasTileIcon = (id: string) => id === 'results'
       ? tiles.includes('<button class="lv-tile" data-go="results"><svg class="trophy" viewBox="0 0 24 24" width="40" height="40"')
       : tiles.includes(`<button class="lv-tile${control(id) ? ' special' : ''}" data-go="${id}">${control(id) ? badge : ''}<svg class="lv-ico" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${run(`Icons.PATHS.${id}`)}</svg><strong>`);
-    say('the Live Race page has eight tiles, each with its own picture (40 pixels; the Results tile uses its gold trophy) in front of the title', (tiles.match(/<button class="lv-tile( special)?"/g) || []).length === 8 && ids.every(hasTileIcon));
-    say('the Race Director and Tokens tiles are the special ones: a Control badge and the class special, and no other tile has either', (tiles.match(/lv-tile special/g) || []).length === 2 && (tiles.match(/class="lv-badge"/g) || []).length === 2 && ['director', 'tokens'].every(id => tiles.includes(`<button class="lv-tile special" data-go="${id}">${badge}`)) && ['timing', 'board', 'driver', 'database', 'rules'].every(id => tiles.includes(`<button class="lv-tile" data-go="${id}">`)));
+    say('the Live Race page has seven tiles, each with its own picture (40 pixels; the Results tile uses its gold trophy) in front of the title', (tiles.match(/<button class="lv-tile( special)?"/g) || []).length === 7 && ids.every(hasTileIcon) && !tiles.includes('data-go="tokens"'));
+    say('the Race Director tile is the special one: a Control badge and the class special, and no other tile has either', (tiles.match(/lv-tile special/g) || []).length === 1 && (tiles.match(/class="lv-badge"/g) || []).length === 1 && ['director'].every(id => tiles.includes(`<button class="lv-tile special" data-go="${id}">${badge}`)) && ['timing', 'board', 'driver', 'database', 'rules'].every(id => tiles.includes(`<button class="lv-tile" data-go="${id}">`)));
     { const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
       say('...the style sheet tints the special tile and header with the theme accent (so it follows every theme), and draws the badge in the accent colours', /\.lv-tile\.special\{[^}]*border-left:4px solid var\(--accent\)[^}]*color-mix\(in srgb,var\(--accent\)/.test(css) && /\.lv-head\.special\{[^}]*border-left:4px solid var\(--accent\)[^}]*color-mix/.test(css) && /\.lv-badge\{[^}]*background:var\(--accent-fill,var\(--accent\)\);color:var\(--on-accent\)/.test(css)); }
-    for (const id of ['director', 'tokens']) { run<LiveTestFn>('LiveView.go')(id); say(`...the ${id} page has a tinted header with the Control badge and a way back`, host.innerHTML.includes('class="lv-head special"') && host.innerHTML.includes(badge) && host.innerHTML.includes('id="lv-back"')); }
+    for (const id of ['director']) { run<LiveTestFn>('LiveView.go')(id); say(`...the ${id} page has a tinted header with the Control badge and a way back`, host.innerHTML.includes('class="lv-head special"') && host.innerHTML.includes(badge) && host.innerHTML.includes('id="lv-back"')); }
     for (const id of ['timing', 'board', 'results', 'driver', 'rules']) { run<LiveTestFn>('LiveView.go')(id); say(`...and the ${id} page keeps the plain header`, host.innerHTML.includes('class="lv-head"') && !host.innerHTML.includes('lv-badge')); }
     run<LiveTestFn>('LiveView.go')('board');
     // the shared race of this test may still be racing, be in its review (over, not saved yet) or have finished by now (it depends on how fast
@@ -1919,35 +1904,21 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
   // ---------- 0.99.0: the yellow flag target lap time, on the race screen ----------
   {
     const mkSet = (calls: Record<string, string>) => ({ id: 'AUY', name: 'Yellow', rate: 1, pitch: 1, volume: 1, driverBy: 'name', calls: Object.fromEntries(Object.entries(calls).map(([id, t]) => [id, { on: true, lines: [{ text: t, file: '' }] }])) });
-    const marks = () => spoken.filter(t => t.startsWith('MARK')), keepSets = store.audiosets, keepPS = store.penaltysystems, keepSC = store.safetycarsystems, E2 = () => run<SF.Race>('live.engine()');
-    store.safetycarsystems = [{ id: 'sc-yellow', name: 'Target pace', target: 15, points: 1, pitPercent: 0 }];
+    const marks = () => spoken.filter(t => t.startsWith('MARK')), keepSets = store.audiosets, keepPS = store.penaltysystems, E2 = () => run<SF.Race>('live.engine()');
     store.penaltysystems = [{ id: 'py', name: 'Y', timeRule: 'every', everyPoints: 5, everySeconds: 5, dqPoints: 12 }];
     store.audiosets = [mkSet({ yellowflag: 'MARK flag', yellowtarget: 'MARK target {target}', yellowfast: 'MARK fast {driver} {time} {target}', penalty: 'MARK pen {driver} {points}' })];
     ctx.Sound.stop(); run('state.rand = () => 0'); spoken.length = 0;
-    await openRace({ name: 'YT', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AUY', penaltySystem: 'py', safetyCar: 'sc-yellow' }, store.tracks[0], rows(1, 2));
-    key(' '); await until(() => phase() === 'running', 3000); await wait(60);
-    say('the race inherits the selected Safety Car target: 15 seconds and 1 point, in milliseconds', E2().yellow.target === 15000 && E2().yellow.points === 1 && E2().cfg.safetycar.target === 15000);
-    key('y'); await wait(150);
-    say('the yellow flag says the flag and then the target, as the audio set has them', marks().join() === 'MARK flag,MARK target 15 seconds', marks().join());
-    spoken.length = 0; key('1'); await wait(150);
-    say('a lap that began before the yellow flag is not called out', marks().length === 0 && E2().cars[0].points === 0, marks().join());
-    await wait(60); key('1'); await wait(200);
-    say('the next lap, a full lap under yellow and much faster than 15 seconds, is called out with the driver, the time and the target, and the penalty point after it', marks().length === 2 && /^MARK fast Alex \d+\.\d\d 15 seconds$/.test(marks()[0]) && marks()[1] === 'MARK pen Alex 1', marks().join(' | '));
-    say('...the driver has the point, and the lap is marked in the race', E2().cars[0].points === 1 && E2().cars[0].yellowFast.join() === '1' && E2().cars[1].points === 0);
-    E('lapsbtn').onclick({}); E('lapreview').onclick({ target: { closest: () => ({ dataset: { rv: 'laps', car: '0' } }) } });
-    say('the lap review shows the mark on that lap, and only on that lap', E('lapreview').innerHTML.split('class="rx-row').slice(1).filter((x: string) => x.includes('rx-tag-flag">Faster than the Safety Car')).length === 1);
-    key('s'); await wait(60); ctx.Sound.stop(); spoken.length = 0;
     // a race without a target: only the yellow flag call
     await openRace({ name: 'YT0', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AUY', penaltySystem: 'py' }, store.tracks[0], rows(1, 2));
     key(' '); await until(() => phase() === 'running', 3000); await wait(60); key('y'); await wait(60); key('1'); await wait(60); key('1'); await wait(200);
     say('a race without a target: the yellow flag call only, and fast laps are not judged', marks().join() === 'MARK flag' && E2().cars[0].points === 0 && E2().yellow.target === 0, marks().join());
     key('s'); await wait(60); ctx.Sound.stop(); spoken.length = 0;
-    // a target, but no penalty system: called out, no point
-    await openRace({ name: 'YT1', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AUY', safetyCar: 'sc-yellow' }, store.tracks[0], rows(1, 2));
+    // a setup that still names a Safety Car system (from before the clean-up) gives no target either
+    await openRace({ name: 'YT1', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0, audioSet: 'AUY', penaltySystem: 'py', safetyCar: 'sc-yellow' }, store.tracks[0], rows(1, 2));
     key(' '); await until(() => phase() === 'running', 3000); await wait(60); key('y'); await wait(60); key('1'); await wait(60); key('1'); await wait(200);
-    say('a target without a penalty system: the lap is called out, and no point is given or called', marks().filter(t => t.startsWith('MARK fast')).length === 1 && marks().every(t => !t.startsWith('MARK pen')) && E2().cars[0].points === 0 && E2().cars[0].yellowFast.length === 1, marks().join(' | '));
+    say('an old setup that names a Safety Car system: the yellow flag call only, no target', marks().join() === 'MARK flag' && E2().cars[0].points === 0 && E2().yellow.target === 0, marks().join(' | '));
     key('s'); await wait(60); ctx.Sound.stop(); spoken.length = 0;
-    store.audiosets = keepSets; store.penaltysystems = keepPS; store.safetycarsystems = keepSC; run('state.rand = null');
+    store.audiosets = keepSets; store.penaltysystems = keepPS; run('state.rand = null');
   }
 
   // ---------- 1.1.0: the race keeps running while another tab is shown ----------

@@ -32,7 +32,7 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B' }
   ];
-  const standings = [{ driverId: 't', drivers: [{ driverId: 'a' }], stints: [{ driverId: 'a' }], bestBy: 'a' }];
+  const standings = [{ driverId: 't', drivers: [{ driverId: 'a' }], bestBy: 'a' }];
   d.sessions = [
     {
       id: 's',
@@ -43,11 +43,12 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
     }
   ];
   RC.merge(d, 'a', 'b', () => {});
-  const s: { standings: { stints: { driverId: string }[] }[]; heatResults: { rows: { driverId: string }[] }[] } = d.sessions[0];
+  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[]; heatResults: { rows: { driverId: string }[] }[] } = d.sessions[0];
   assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
-  assert.equal(s.standings[0].stints[0].driverId, 'b');
+  assert.equal(s.standings[0].drivers[0].driverId, 'b');
+  assert.equal(s.standings[0].bestBy, 'b');
   assert.equal(s.heatResults[0].rows[0].driverId, 'b');
-  assert.equal(standings[0].stints[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
+  assert.equal(standings[0].drivers[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
 });
 
 test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: import('node:test').TestContext) => {
@@ -84,25 +85,6 @@ test('F4: driver progress works for a driver with very many laps on one track', 
   const r = P.progress(laps);
   assert.equal(r.tracks[0].best, 5000);
   assert.equal(r.tracks[0].months[0].best, 5000);
-});
-
-test('F5: the track of a fuel rule, a safety car system and a push and save system goes along with an export', () => {
-  const T = require('../transfer');
-  const data = {
-    tracks: [{ id: 't1', name: 'Home' }],
-    fuelrules: [{ id: 'f1', name: 'F', paceSource: 'track', paceTrack: 't1' }],
-    safetycarsystems: [{ id: 's1', name: 'SC', safetyTrack: 't1' }],
-    pushsavesystems: [{ id: 'p1', name: 'PS', previewTrack: 't1' }],
-    customFields: {}
-  };
-  const b = T.collect(data, { fuelrules: ['f1'], safetycarsystems: ['s1'], pushsavesystems: ['p1'] }, true);
-  assert.deepEqual(
-    b.items.tracks.map((x: { id: string }) => x.id),
-    ['t1']
-  );
-  const row = { id: 'f', paceSource: 'track', paceTrack: 'gone' };
-  T.refsOf('fuelrules', row).forEach((r: { set(v: string): void }) => r.set(''));
-  assert.equal(row.paceSource, 'constant', 'a fuel rule whose track did not come along uses a constant amount');
 });
 
 test('F6: a replaced team or championship keeps no empty drivers', () => {

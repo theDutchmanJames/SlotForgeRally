@@ -348,6 +348,7 @@ declare namespace SF {
     | 'overTime'
     | 'extra'
     | 'late'
+    | 'undone'
     | 'marshal';
   interface RallyCrossing {
     stage?: number;
@@ -360,6 +361,8 @@ declare namespace SF {
     source: string;
     /** it arrived after the run was closed, so it can never count */
     late?: boolean;
+    /** a key press that was taken back (undoKey): it never counts */
+    undone?: true;
     verdict?: RallyVerdict;
   }
   type RallyStartBy = 'green' | 'departure' | 'crossing' | 'power' | 'manual';
@@ -500,6 +503,8 @@ declare namespace SF {
     /** penalties the engine gave (a jump start) */
     penalties?: RallyPenaltyLine[];
     flags?: string[];
+    /** the start it was driven with, when its stage has another one since (hall.setStage) */
+    startType?: RallyCfg['run']['startType'];
     /** the timing as it was last worked out (recalculate does it again) */
     timing?: RallyTiming;
     /** what it was before it was voided */
@@ -616,6 +621,7 @@ declare namespace SF {
     | 'note'
     | 'typeTime'
     | 'lateToLine'
+    | 'undoKey'
     | 'close'
     | 'reopen';
   /** who gives a command, and when: on the app clock (µs) and for people (epoch ms) */

@@ -43,7 +43,6 @@ const championship=Champ.clean({id:'cup',name:'Cup',rounds:[{name:'Round 1',trac
 const tag=Champ.tagOf(championship,0,0,{setups:[{id:'race',sessionType:'race'}],tracks:[{id:'track'}]});
 const championshipResult=CP.sessionResult(championship,{champ:tag,standings:preview.rows.map((x: { participant: number })=>({...x,driverId:cfg.entries[x.participant].driverId}))});assert(championshipResult.ok);assert.equal(championshipResult.rows[0].pts,27);
 const noFuel=E.createRace({...cfg,fuel:{on:false},tyrewear:null,rulePlugin:rules});noFuel.start(0);noFuel.cross(0,9000);assert.equal(noFuel.cars[0].fuel,0,'Plugin does not activate a disabled fuel system');
-const disabled=E.createRace({...cfg,systemsDisabled:['fuel','tyrewear'],rulePlugin:rules});disabled.start(0);const oldFuel=disabled.cars[0].fuel;disabled.cross(0,9000);assert.equal(disabled.cars[0].fuel,oldFuel);assert.equal(disabled.cars[0].twLife,100);
 const DB=require('../db'),Transfer=require('../transfer');// macOS exposes its temporary directory through /var -> /private/var.
 // Use the physical fixture path without weakening plugin symlink protection.
 const root=require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-')));const db=new DB(path.join(root,'source.json')),dest=new DB(path.join(root,'dest.json'));

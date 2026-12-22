@@ -10,6 +10,8 @@ const { spawn } = require('node:child_process'),
   os = require('node:os'),
   path = require('node:path');
 const root = path.resolve(__dirname, '..'),
+  // the temporary files of the tests: a folder of this run only, emptied when it ends (the tests leave thousands of folders behind)
+  TMP = require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-rally-tests-')),
   suite: [file: string, mode: string][] = require(path.join(root, 'tests', 'suite.cts')); // (TypeScript since phase 5: Node strips its types itself)
 const SERIAL = new Set(['carfailuresscreen.test.js', 'resumeasync.test.js', 'picmemo.test.js']); // (these two measure real time: on a busy processor they miss their window)
 const TIMEOUT_MS = 10 * 60 * 1000;
@@ -64,7 +66,7 @@ function run([file, mode]: [string, string]) {
       .join(' ');
     const child = spawn(process.execPath, argv, {
       cwd: root,
-      env: { ...process.env, NODE_OPTIONS, FORCE_COLOR: '0', NO_COLOR: '1' },
+      env: { ...process.env, NODE_OPTIONS, TEMP: TMP, TMP, TMPDIR: TMP, FORCE_COLOR: '0', NO_COLOR: '1' },
       windowsHide: true
     });
     let out = '';
@@ -103,6 +105,13 @@ async function pool(items: [string, string][], jobs: number, onDone: (r: SF.Test
   );
   return results;
 }
+process.on('exit', () => {
+  try {
+    fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    /* a file still in use: the folder stays */
+  }
+});
 (async () => {
   const t0 = Date.now(),
     times = readTimes(),

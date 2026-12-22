@@ -108,7 +108,7 @@ const DamageLib = (function (root: any) {
   }
 
   // The moment (race clock) a repair is done. The car stands on the sensor from blockAt. With "at the same time" the seconds count from there, with "one after the other" from the moment the other work
-  // in the stop (the refuelling, a driver swap) is done, which the engine works out (otherDoneAt).
+  // in the stop (the refuelling) is done, which the engine works out (otherDoneAt).
   const doneAt = (
     cfg: SF.DamageSettings,
     level: { ms?: number } | null | undefined,

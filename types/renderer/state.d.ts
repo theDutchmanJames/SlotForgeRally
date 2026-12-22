@@ -121,12 +121,8 @@ declare namespace SF {
     rows: RaceEntry[];
     /** the Multi-Class profile the race runs with (null: none) */
     multiclass?: MultiClassProfile | null;
-    /** the Resources of the race (race.ts prepares them when it starts; null: none) */
-    resources?: ResourceState | null;
     /** the Virtual Rivals on the grid (virtualrival.ts gridEntries) */
     virtualRivals?: VirtualRivalEntry[];
-    /** the car of each lane of a shared-seat race (swapseats.ts laneIds; "" for none) */
-    laneCars?: string[];
     soloLane?: number;
     byTeam?: boolean;
     schedule?: HeatSlot[][];
@@ -151,5 +147,9 @@ declare namespace SF {
     dsSerial?: SerialConfig;
     /** the Garage: the looks of each car, by its id (database/garageactions.ts) */
     garage?: { cars?: Record<string, CarLookRecord> };
+    /** what times each stage, by the id of the stage (stagesources.ts) */
+    stageSources?: Record<string, StageSource>;
+    /** what the app remembers of a timing device, by the id of the instance */
+    devices?: Record<string, DeviceSetting>;
   }
 }

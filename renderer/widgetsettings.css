@@ -11,10 +11,8 @@
 .lw.ws-spacing.aio-widget .aio-content{padding:0}
 .lw.ws-type[data-ws-icon] .aio-avatar{width:var(--ws-icon);height:var(--ws-icon)}
 .lw.ws-type[data-ws-icon] .twbox2{grid-template-rows:minmax(0,var(--ws-icon)) auto}
-.lw.ws-type[data-ws-icon] .psbox-gauge{grid-template-rows:minmax(0,var(--ws-icon)) auto auto}
-.lw.ws-type[data-ws-icon] .psgauge{max-height:var(--ws-icon);width:auto;max-width:100%}
-.lw.ws-type[data-ws-sizing=manual] :is(.twlf,.twgr,.twnm,.twtemp,.twn>small,.twbar-details,.psw>small,.pssmall,.psbox>small){font-size:var(--ws-support)}
-.lw.ws-type[data-ws-sizing=manual] :is(.psp,.twpct,.twvalue,.psw>b,.fnum){font-size:var(--ws-value)}
+.lw.ws-type[data-ws-sizing=manual] :is(.twlf,.twgr,.twnm,.twtemp,.twn>small,.twbar-details){font-size:var(--ws-support)}
+.lw.ws-type[data-ws-sizing=manual] :is(.twpct,.twvalue,.fnum){font-size:var(--ws-value)}
 .lw.ws-type[data-ws-sizing=manual] .fg-value{font-size:var(--ws-value)}
 .lw.ws-type[data-ws-sizing=manual] :is(.fg-detail,.fg-warning,.tg-name){font-size:var(--ws-support)}
 .lw.ws-type[data-ws-icon] .tyre-gauge .tg-head :is(svg,img){width:var(--ws-icon);height:var(--ws-icon);max-width:100%;object-fit:contain}
@@ -51,7 +49,7 @@
 @media(pointer:coarse){.ws-section>.ws-group-reset{min-height:44px}:is(#side,.ws-defaults) .sidegroup>summary{min-height:44px}}
 /* Only text is recoloured: tyre icons, gauges, badges and chart series retain
    their own meaning. Removing the attribute restores inline/theme colours. */
-.lw[data-ws-state-text]>:is(.lw-val,.lw-title,.lw-lane),.lw[data-ws-state-text] .lw-val :is(.twn,.twpct,.twlf,.twgr,.psp,.pssmall,.rc-pw-whole strong,.rc-pw-fraction strong){color:var(--ws-state-ink)!important}
+.lw[data-ws-state-text]>:is(.lw-val,.lw-title,.lw-lane),.lw[data-ws-state-text] .lw-val :is(.twn,.twpct,.twlf,.twgr,.rc-pw-whole strong,.rc-pw-fraction strong){color:var(--ws-state-ink)!important}
 
 .lw.widget-error>.lw-val{visibility:hidden}
 .lw.widget-error::before{content:attr(data-widget-error);position:absolute;inset:24px 4px 4px;z-index:9;background:var(--panel);color:var(--ink);font:12px/1.4 sans-serif;text-align:center;align-content:center;border-radius:4px}

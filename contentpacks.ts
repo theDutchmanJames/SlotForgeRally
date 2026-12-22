@@ -8,6 +8,9 @@ const FORMAT = 'slotforge-content-pack',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
 const ENTITIES = [
+  'rulebooks',
+  'raceclasses',
+  'tracks',
   'layouts',
   'rowdesigns',
   'chartdesigns',
@@ -18,11 +21,7 @@ const ENTITIES = [
   'penaltysystems',
   'damagesystems',
   'tyrewearsystems',
-  'safetycarsystems',
-  'pushsavesystems',
-  'weathersystems',
-  'bopsystems',
-  'tokensystems'
+  'weathersystems'
 ];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);

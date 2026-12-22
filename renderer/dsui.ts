@@ -146,6 +146,7 @@ async function dscReleasePort(dev: any) {
   try {
     await dev.close();
     dsc.needsClose = null;
+    if (typeof Devices !== 'undefined') Devices.release(dev);
     return true;
   } catch (x: unknown) {
     dscMsg('Could not close the port: ' + (x as Error).message + '. Use Retry disconnect before reconnecting.');
@@ -179,6 +180,7 @@ async function dscOpenNow() {
     await dev.open({ baudRate: c.baud, dataBits: c.data, stopBits: c.stop, parity: c.parity, flowControl: 'none' });
     opened = true;
     dsc.open = true;
+    if (typeof Devices !== 'undefined') Devices.claim(dev, 'ds');
     dsc.gen++;
     DsTiming.link.setConnected(true, type);
     dsc.capture = { type, info, cfg: { ...c } };
@@ -264,7 +266,7 @@ function dscRetryStart() {
 async function dscRetryNow() {
   const r = dscRetry;
   if (!r) return false;
-  if (dsc.open || (typeof state !== 'undefined' && Hardware.timingChosen(state.settings) !== 'ds')) {
+  if (dsc.open) {
     dscRetryStop();
     return false;
   }
@@ -273,7 +275,7 @@ async function dscRetryNow() {
   r.tries++;
   let port: any = null; // any: a Web Serial port
   try {
-    const ports = await navigator.serial.getPorts();
+    const ports = (await navigator.serial.getPorts()).filter((p: unknown) => typeof Devices === 'undefined' || !Devices.claimedBy(p));
     const same = (p: any) => {
       // any: a Web Serial port
       const i = p.getInfo ? p.getInfo() : {};
@@ -341,17 +343,12 @@ async function dscUseVirtual() {
   dsc.info = { portName: 'Virtual DS box (' + lanes + ' imaginary cars)', virtual: true };
   return dscOpen();
 }
-// at start: the remembered DS interface, when DS Electronics is the timing hardware in use and it is plugged in. Never asks anything.
+// at start: the remembered DS interface, when it is plugged in. Never asks anything.
 async function dscAutoConnect() {
   try {
     const d = state.settings.dsDevice;
-    if (!d || dsc.open || Hardware.timingChosen(state.settings) !== 'ds' || typeof navigator === 'undefined' || !navigator.serial)
-      return false;
-    const port = (await navigator.serial.getPorts()).find((p: any) => {
-      // any: a Web Serial port
-      const i = p.getInfo ? p.getInfo() : {};
-      return i.usbVendorId === d.vid && i.usbProductId === d.pid;
-    });
+    if (!d || dsc.open || typeof navigator === 'undefined' || !navigator.serial) return false;
+    const port = Devices.portFor('ds', await navigator.serial.getPorts(), state.settings);
     return port ? await dscUsePort(port) : false;
   } catch (x) {
     return false;
@@ -453,6 +450,7 @@ function renderDsSettings(box: HTMLElement) {
         open: true,
         body: connectionBody
       },
+      { id: 'stages', title: 'Lanes and stages', icon: '⚑', note: 'What every lane times', body: StageHwView.lanesHtml('ds') },
       {
         id: 'serial',
         title: 'Serial settings',
@@ -462,7 +460,7 @@ function renderDsSettings(box: HTMLElement) {
       },
       {
         id: 'racing',
-        title: 'Race timing',
+        title: 'Lap race',
         icon: '⚑',
         note: 'DS-030: 4 lanes · DS-200 / 200b: 2 · DS-300 / 300 RC: up to 8',
         open: true,
@@ -484,6 +482,7 @@ function renderDsSettings(box: HTMLElement) {
     footer: '<p class="muted">The model and the serial settings are saved automatically. Save log exports the capture to a text file.</p>'
   });
   HardwarePage.bind(box, 'ds');
+  StageHwView.bindLanes(document.getElementById('sh-lanes'), 'ds');
   dscShow();
   dscStats();
   dscMsg(dsc.message);

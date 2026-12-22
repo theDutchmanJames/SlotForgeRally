@@ -16,14 +16,9 @@ const SoloLib = (function (root: any) {
     fuelRules: '',
     penaltySystem: '',
     damageSystem: '',
-    safetyCar: '',
     tyreWear: '',
     weather: '',
-    pushSave: '',
-    resourceSystem: '',
     multiClass: '',
-    bop: '',
-    bopSystem: '',
     rotation: '',
     fuel: '' // (follow-up audit: the fuel switch of before the fuel systems)
   };
@@ -99,8 +94,7 @@ const SoloLib = (function (root: any) {
     );
   }
 
-  const withoutSystems = <S extends object | null | undefined>(setup: S) => (setup ? { ...setup, ...NO_SYSTEMS } : setup); // (audit 2026-11: a Time Token Session asks for no race systems either)
-  const api = { on, effective, withoutSystems, auto, rows, laneOf, next, layout, table, tableHtml };
+  const api = { on, effective, auto, rows, laneOf, next, layout, table, tableHtml };
   root.Solo = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

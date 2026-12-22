@@ -21,9 +21,11 @@ async function renderChampionships(box: SF.ChampBox) {
   box.champListRequest = request;
   const list = (await api.list('championships')).map(r => ({ raw: r, c: Champ.clean(r, true) }));
   const L = await champLists(opening ? (opening.id ? [opening.id] : []) : list.map(r => r.raw.id));
+  // (SlotForge Rally) a round can be a rally: the rallies and the rulebooks to choose from
+  const [rallies, rulebooks] = await Promise.all((['events', 'rulebooks'] as const).map(e => Promise.resolve(api.list(e)).then(l => (Array.isArray(l) ? l : []) as SF.RecordBase[], () => [] as SF.RecordBase[]))); // prettier-ignore
   if (box.champListRequest !== request || chEd !== opening || box.isConnected === false) return;
   if (chEd) {
-    chEd.lists = L;
+    chEd.lists = Object.assign(L, { rallies, rulebooks });
     return renderChampionshipEditor(box);
   }
   const row = ({ raw, c }: { raw: SF.Championship; c: SF.SavedChamp }) => {
@@ -101,7 +103,7 @@ const CH_SECTIONS = [
     id: 'bonus',
     dom: 'ch-bonusbox',
     title: 'Bonus points',
-    ask: 'Extra points for the fastest lap, the pole and the start',
+    ask: 'Extra points for the fastest lap and the start',
     icon: 'bolt',
     optional: true
   },
@@ -182,7 +184,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
         )
         .join('') +
       (s.setup && !ok.some((x: SF.RaceSetup) => x.id === s.setup)
-        ? `<option value="${esc(s.setup)}" selected>${cur ? esc((cur.name || '(unnamed)') + ' (a Time Token Session: not allowed)') : '(this race setup was deleted)'}</option>`
+        ? `<option value="${esc(s.setup)}" selected>${cur ? esc((cur.name || '(unnamed)') + ' (a Solo session: not allowed)') : '(this race setup was deleted)'}</option>`
         : '')
     );
   };
@@ -215,8 +217,9 @@ function renderChampionshipEditor(box: SF.ChampBox) {
         <div class="field"><label for="ch-rn-${i}">Round name</label><input type="text" id="ch-rn-${i}" data-rf="${i}:name" value="${esc(r.name)}" maxlength="${Champ.LIMITS.roundName}" placeholder="Round ${i + 1}"></div>
         <div class="field"><label for="ch-rt-${i}">Track</label><select id="ch-rt-${i}" data-rf="${i}:track"><option value="">(the track of the race setup)</option>${L.tracks.map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === r.track ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select></div>
         <div class="field"><label for="ch-rd-${i}">Date (optional)</label><input type="date" id="ch-rd-${i}" data-rf="${i}:date" value="${esc(Champ.dateOf(r.date))}">${r.date && !Champ.dateOf(r.date) ? `<span class="hint chdatewas">Written before as “${esc(r.date)}”: choose the date.</span>` : ''}</div></div>
+        ${L.rallies.length || r.event ? `<div class="field"><label for="ch-re-${i}">Rally</label><select id="ch-re-${i}" data-rf="${i}:event"><option value="">(none: a round of lap races)</option>${L.rallies.map(x => `<option value="${esc(x.id)}"${x.id === r.event ? ' selected' : ''}>${esc(String(x.name || '(unnamed)'))}</option>`).join('')}${r.event && !L.rallies.some(x => x.id === r.event) ? `<option value="${esc(r.event)}" selected>(deleted rally)</option>` : ''}</select></div>` : ''}
         <h4>Sessions of this round, in the order you drive them</h4>
-        ${r.sessions.length ? `<div class="chses chh" aria-hidden="true"><span></span><span>Race setup</span><span>Kind</span><span>Points</span><span></span></div>${r.sessions.map((s: SF.ChampSession, k: number) => sessionHtml(r, i, s, k)).join('')}` : '<p class="muted">No sessions yet. Add a practice, a qualifying or a race.</p>'}
+        ${r.sessions.length ? `<div class="chses chh" aria-hidden="true"><span></span><span>Race setup</span><span>Kind</span><span>Points</span><span></span></div>${r.sessions.map((s: SF.ChampSession, k: number) => sessionHtml(r, i, s, k)).join('')}` : '<p class="muted">No sessions yet. Add a practice or a race.</p>'}
         <div class="row"><button type="button" class="btn" data-sadd="${i}"${r.sessions.length >= Champ.LIMITS.sessions ? ' disabled' : ''}>${I('plus')} Add a session</button>
           <button type="button" class="btn" data-rup="${i}"${i === 0 ? ' disabled' : ''}>${I('up')} Move this round up</button><button type="button" class="btn" data-rdown="${i}"${i === d.rounds.length - 1 ? ' disabled' : ''}>${I('down')} Move this round down</button>
           <span class="chgrow"></span><button type="button" class="btn danger" data-rdel="${i}">${I('trash')} Delete this round</button></div></div></details>`
@@ -225,9 +228,13 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   const roundsHtml = () => {
     const p = prog(),
       looks = ChampWords.looks(d, wctx());
-    return d.rounds.length
-      ? d.rounds.map((r: SF.ChampRound, i: number) => roundHtml(r, i, p, looks)).join('')
-      : '<p class="muted">No rounds yet. Add the first round.</p>';
+    const book = L.rallies.length || d.rulebook ? `<div class="field"><label for="ch-book">Rulebook for the points of its rallies</label><select id="ch-book" data-rallybook="1">${(L.rulebooks.length ? L.rulebooks : [{ id: 'default', name: 'Default rulebook' }]).map(x => `<option value="${x.id === 'default' ? '' : esc(x.id)}"${x.id === (d.rulebook || 'default') ? ' selected' : ''}>${esc(String(x.name || '(unnamed)'))}</option>`).join('')}</select></div>` : ''; // prettier-ignore
+    return (
+      book +
+      (d.rounds.length
+        ? d.rounds.map((r: SF.ChampRound, i: number) => roundHtml(r, i, p, looks)).join('')
+        : '<p class="muted">No rounds yet. Add the first round.</p>')
+    );
   };
   const remarksHtml = () =>
     ChampWords.remarks(d, wctx())
@@ -307,7 +314,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
     return `<div class="chfill"><span>Fill the dates: from</span><input type="date" id="ch-fillfrom" value="${esc(first)}" aria-label="The date of the first round"><span>every</span><select id="ch-fillevery" aria-label="How often"><option value="week">week</option><option value="2weeks" selected>2 weeks</option><option value="month">month</option></select><button type="button" class="btn sm" id="ch-fill"${missing ? '' : ' disabled'}>Fill ${missing ? missing + ' ' + (missing === 1 ? 'round' : 'rounds') : 'the rounds'} without a date</button><span class="chgrow"></span><button type="button" class="btn sm" id="ch-ics"${d.rounds.some((r: SF.ChampRound) => Champ.dateOf(r.date)) ? '' : ' disabled'}>Save the calendar (.ics)…</button></div>`;
   };
   const roundsBody =
-    () => `<div class="fgrid"><div class="field full">${note('info', 'Every session uses one of your race setups, so a championship can mix a short sprint with a long final. <b>The kind comes from the race setup</b>: Race, Qualifying or Practice. A round with no track of its own uses the track of the race setup. A round that is driven keeps its results: changing its sessions afterwards does not change races that were saved. A Time Token Session can not be part of a championship.')}
+    () => `<div class="fgrid"><div class="field full">${note('info', 'Every session uses one of your race setups, so a championship can mix a short sprint with a long final. <b>The kind comes from the race setup</b>: Race, Heats or Practice. A round with no track of its own uses the track of the race setup. A round that is driven keeps its results: changing its sessions afterwards does not change races that were saved. A Solo session can not be part of a championship.')}
       <div class="row"><button type="button" class="btn" id="ch-addround"${d.rounds.length >= Champ.LIMITS.rounds ? ' disabled' : ''} title="A new round starts with the sessions of the round before it">${I('plus')} Add a round</button>
         <button type="button" class="btn" id="ch-copyfirst"${d.rounds.length < 2 ? ' disabled' : ''} title="Gives every other round the sessions of round 1">${I('layers')} Copy the sessions of round 1 to all rounds</button><span class="muted hint">A new round starts with the sessions of the round before it.</span></div>
       <div id="ch-remarks" class="chremarks">${remarksHtml()}</div>
@@ -338,9 +345,8 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   const bonusBody =
     () => `<div class="fgrid"><div class="field"><label for="ch-p-bonusFast">Fastest lap of the race (points)</label>${numIn('bonusFast', 'ch-p-bonusFast')}</div>
       <div class="field"><label for="ch-p-bonusFastTop">Only when the driver finishes in the first (places)</label>${numIn('bonusFastTop', 'ch-p-bonusFastTop')}</div>
-      <div class="field"><label for="ch-p-bonusPole">Pole position, fastest in qualifying (points)</label>${numIn('bonusPole', 'ch-p-bonusPole')}</div>
       <div class="field"><label for="ch-p-bonusStart">Starting the race (points for every driver)</label>${numIn('bonusStart', 'ch-p-bonusStart')}</div>
-      <div class="field full"><span class="muted hint">Bonus points are added to the points of the race. The fastest lap is the best lap of a car that finished; the pole bonus goes to the driver who was fastest in the qualifying of the same round, if he starts the race.</span></div></div>`;
+      <div class="field full"><span class="muted hint">Bonus points are added to the points of the race. The fastest lap is the best lap of a car that finished.</span></div></div>`;
   const dropsBody =
     () => `<div class="fgrid"><div class="field"><label for="ch-p-drops">The worst round results that do not count (per driver and per team)</label>${numIn('drops', 'ch-p-drops')}</div>
       <div class="field">${note('good', `<b id="ch-dropsaid">${esc(ChampWords.dropSaid(d, wctx()))}</b> A dropped result is crossed out in the standings.`)}</div>
@@ -355,7 +361,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   )}</div>
       <div class="field chbottom"><label for="ch-p-teamBest">How many drivers of a team count</label><input type="number" step="1" min="1" max="${Champ.LIMITS.teamBest}" id="ch-p-teamBest" data-pf="rule:teamBest" value="${d.teamBest}"${d.teamMode === 'best' ? '' : ' disabled'}></div>
       <div class="field chbottom"><label for="ch-p-teamMin">A driver needs at least this share of the laps of his team (percent, 0 = no minimum)</label><input type="number" step="1" min="0" max="${Champ.LIMITS.teamMin}" id="ch-p-teamMin" data-pf="rule:teamMin" value="${d.teamMin}"${d.teamRace === 'team' ? ' disabled' : ''}></div>
-      <div class="field full">${question('ch-q-teamRace', 'A race of teams gives the drivers who drove for a team', 'An Endurance Race, or a heat race for teams')}${cards(
+      <div class="field full">${question('ch-q-teamRace', 'A race of teams gives the drivers who drove for a team', 'A heat race for teams')}${cards(
         'teamRace',
         [
           ['every', 'The points of the team', 'Every driver who drove gets them.'],
@@ -365,8 +371,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
       )}</div>
       <div class="field full">${question('ch-q-tie', 'A tie in the standings is decided by')}${cards('tie', [
         ['wins', 'Most wins', 'Then most 2nd places, and so on.'],
-        ['last', 'The best result of the last round', ''],
-        ['qual', 'The best qualifying results', 'Most poles, then most 2nd places, and so on.']
+        ['last', 'The best result of the last round', '']
       ])}</div>
       <div class="field full">${question('ch-q-sprintRound', 'A race at 50% (a sprint) gives half of the points, rounded')}<div class="fu-seg" role="group" aria-labelledby="ch-q-sprintRound">${[
         ['nearest', 'To the nearest'],
@@ -380,7 +385,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
         )
         .join('')}</div>
         <span class="muted hint" id="ch-sprinthint">${esc((CH_SPRINT_HINT as Record<string, string>)[d.sprintRound] || '')}</span></div>
-      <div class="field full"><span class="muted hint">A team that races as a team always gets the points of its place once, in the Teams standings. Fastest lap: the team and the driver who set the lap. Pole: the team of the pole sitter, and him if he drove. Starting the race: the team and every driver who drove. When two drivers or teams are still level, the order of the roster decides.</span></div></div>`;
+      <div class="field full"><span class="muted hint">A team that races as a team always gets the points of its place once, in the Teams standings. Fastest lap: the team and the driver who set the lap. Starting the race: the team and every driver who drove. When two drivers or teams are still level, the order of the roster decides.</span></div></div>`;
   const BODY = { rounds: roundsBody, points: pointsBody, roster: rosterBody, bonus: bonusBody, drops: dropsBody, teams: teamsBody };
   const sayHtml = (parts: { t: string; b?: boolean }[]) =>
     `<span class="rsic rssayic">${Icons.svg('say', { size: 20, stroke: 1.7 })}</span><div class="rssaytext"><span class="rseye">In plain words</span><p>${parts.map(p => (p.b ? `<b>${esc(p.t)}</b>` : esc(p.t))).join('')}</p></div>`;
@@ -760,9 +765,15 @@ function renderChampionshipEditor(box: SF.ChampBox) {
       pointsChanged();
       return;
     }
+    if (ds.rallybook !== undefined) {
+      const { rulebook: _was, ...rest } = d;
+      apply({ rec: { ...rest, ...(t.value ? { rulebook: t.value } : {}) } });
+      return;
+    }
     if (ds.rf !== undefined) {
       const [i, key] = String(ds.rf).split(':');
-      if (key === 'track') apply(Champ.setRound(d, Number(i), { track: t.value }));
+      if (key === 'event') apply(Champ.setRound(d, Number(i), { event: t.value }));
+      else if (key === 'track') apply(Champ.setRound(d, Number(i), { track: t.value }));
       else step();
       return;
     }

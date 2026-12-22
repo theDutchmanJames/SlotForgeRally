@@ -87,6 +87,14 @@ test('F1 to F5 are the timing keys of their own stage, also in a field; Shift+F1
   assert.equal(K.read(key('F4'), 3), null, 'no fourth stage');
   assert.equal(K.read(key('F2', { repeat: true }), 5), null, 'a key that is held down is one crossing');
 });
+test('a stage can have another key; with Ctrl a time is typed, with Ctrl and Shift the last press is taken back', () => {
+  const own = { stages: [{ stage: 1, id: 'a' }, { stage: 2, id: 'b' }], settings: { stageSources: { b: { device: '', roles: [], key: 'K' } } } }; // prettier-ignore
+  assert.deepEqual(K.read(key('k'), 2, false, own), { on: 'timing', stage: 2 });
+  assert.equal(K.read(key('F2'), 2, false, own), null);
+  assert.equal(K.read(key('k'), 2, true, own), null, 'a letter in a field is a letter');
+  assert.deepEqual(K.read(key('F1', { ctrlKey: true }), 2, false, own), { on: 'timing', stage: 1, act: 'type' });
+  assert.deepEqual(K.read(key('F1', { ctrlKey: true, shiftKey: true }), 2, false, own), { on: 'timing', stage: 1, act: 'undo' });
+});
 test('while something is typed only the timing keys and the hall stop count', () => {
   for (const k of ['c', ' ', 'Enter', 'Escape', 'g', 'Tab']) assert.equal(K.read(key(k), 5, true), null, k);
   assert.deepEqual(K.read(key('Escape', { ctrlKey: true }), 5, true), { on: 'hall', what: 'stop' });

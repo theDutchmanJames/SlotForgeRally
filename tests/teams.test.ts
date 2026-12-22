@@ -90,7 +90,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 
 // ---- a rotation whose participants are teams ----
 { const Rot = require('../renderer/rotation.js');
-  const rec = Rot.clean({ name: 'Endurance', participants: 4, lanes: 2, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 1 }] }, { places: [{ p: 2, lane: 0 }, { p: 3, lane: 1 }] }] });
+  const rec = Rot.clean({ name: 'Team night', participants: 4, lanes: 2, heats: [{ places: [{ p: 0, lane: 0 }, { p: 1, lane: 1 }] }, { places: [{ p: 2, lane: 0 }, { p: 3, lane: 1 }] }] });
   ok('a rotation has drivers as its participants unless it says teams; the record stays as it was', !('participantsAre' in rec) && !Rot.isTeams(rec) && Rot.nameOf(rec, 0) === 'Participant 1' && Rot.shortOf(rec, 0) === 'P1' && Rot.describe(rec) === '4 participants, 2 lanes, 2 heats');
   let res = Rot.setParticipantsAre(rec, 'teams');
   ok('"Participants are Teams" changes the words (Team 1, T1, 4 teams) and nothing else', res.rec.participantsAre === 'teams' && Rot.isTeams(res.rec) && Rot.nameOf(res.rec, 0) === 'Team 1' && Rot.shortOf(res.rec, 3) === 'T4' && Rot.describe(res.rec) === '4 teams, 2 lanes, 2 heats' && JSON.stringify(res.rec.heats) === JSON.stringify(rec.heats));
@@ -118,7 +118,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   ok('...even on a lane where no car races (the widget needs no car)', C('teamname', 5, { team: 'T9' }, { teams }).html === 'Gold Gang' && C('teampicture', 5, { team: 'T9' }, { teams }).html.includes('GOLD') && C('teamname', 5, {}, { teams }).html === '');
   ok('...a team without a picture shows no picture, a team that is gone shows nothing', C('teampicture', 0, { team: 'T8' }, { teams }).html === '' && C('teamname', 0, { team: 'T8' }, { teams }).html === 'No Picture' && C('teamname', 0, { team: 'gone' }, { teams }).html === '' && C('teamname', 0, { team: 'T9' }, {}).html === '');
   const d = (k: string) => Wd.def(k);
-  ok('both are Team and Swaps widgets, one per lane, and each has the choice of the team (the picture also has its frame)', d('teamname').group === 'Team and Swaps' && d('teampicture').group === 'Team and Swaps' && d('teamname').perLane && d('teampicture').perLane && d('teamname').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team' && d('teampicture').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team,frame' && d('teamname').options[0].type === 'team' && d('teampicture').options[1].from === 'team');
+  ok('both are Team widgets, one per lane, and each has the choice of the team (the picture also has its frame)', d('teamname').group === 'Team' && d('teampicture').group === 'Team' && d('teamname').perLane && d('teampicture').perLane && d('teamname').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team' && d('teampicture').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team,frame' && d('teamname').options[0].type === 'team' && d('teampicture').options[1].from === 'team');
   ok('the preview shows the team name, and an unset team picture stays empty like live timing', Wd.sampleOf(d('teamname'), 0, { opt: {} }) !== undefined && Wd.sampleOf(d('teampicture'), 1, { opt: {} }) === '');
   ok('a custom text can use {team}: it is listed with the other variables, and filled in (and written safely)', Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'team') && C('textlane', 0, { text: 'Go {team}!' }).html === 'Go Red &lt;Bulls&gt;!' && C('textlane', 1, { text: 'Go {team}!' }).html === 'Go !');
   const ch = { on: true, list: [10, 8], done: new Map([['d1', 4], ['T1', 20]]) };
@@ -127,7 +127,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 
 // ---- the Team column and the drivers who drove, in the results and the PDF ----
 { const St = require('../renderer/stats.js'), Rp = require('../renderer/report.js');
-  const session = { id: 's1', setupName: 'Endurance', sessionType: 'heats', trackId: 't1', trackName: 'Living room', date: '2026-10-16T10:00:00.000Z', resultBy: 'laps', endedBy: '',
+  const session = { id: 's1', setupName: 'Team night', sessionType: 'heats', trackId: 't1', trackName: 'Living room', date: '2026-10-16T10:00:00.000Z', resultBy: 'laps', endedBy: '',
     standings: [{ pos: 1, asTeam: true, driverId: '', driverName: 'Red Bulls', teamId: 'T1', teamName: 'Red Bulls', carId: 'c1', carName: 'Car1', laps: 11, points: 0, best: 4800, total: null, drivers: [{ driverId: 'd1', driverName: 'Alex', laps: 6 }, { driverId: 'd2', driverName: 'Sam', laps: 5 }] },
       { pos: 2, driverId: 'd3', driverName: 'Kim', teamId: 'T2', teamName: 'Blue Moons', carId: 'c2', carName: 'Car2', laps: 9, points: 0, best: 5000, total: null }],
     heatResults: [{ heat: 1, rows: [{ participant: 0, pos: 1, laps: 6, driverName: 'Red Bulls (Alex)', by: 'Alex', teamId: 'T1', points: 0, best: 4800 }] }] };

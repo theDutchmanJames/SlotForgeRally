@@ -1,4 +1,4 @@
-// 1.72.0: the lane cards in place: the Race tab and the Race Director page with a card for each lane instead of the folders Adjust, Penalties, Balance of Power, Damage and Car Failures,
+// 1.72.0: the lane cards in place: the Race tab and the Race Director page with a card for each lane instead of the folders Adjust, Penalties, Damage and Car Failures,
 // against a stand-in for the app window (the cards are built from a small page, tests/minidom.js, so the buttons can be found and pressed; the race is a real engine in the race window).
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..') + '/';
@@ -51,7 +51,7 @@ const appConsole = { ...console, expected: false, seen: 0, error: (...a: unknown
 for (const k of Object.keys(api)) { const f = api[k]; if (typeof f === 'function') api[k] = (...x: unknown[]) => { x.forEach(v => { if (typeof v !== 'function') structuredClone(v); }); return f(...x); }; }
 const ctx = vm.createContext({ document, api, console: appConsole, Intl, URL, Image: function () {}, confirm: () => true, alert() {}, setTimeout, clearTimeout, setInterval, clearInterval, performance });
 ctx.__ready = true; ctx.window = ctx; ctx.addEventListener = () => {}; ctx.removeEventListener = () => {};
-for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'bop.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'safetycar.js', 'pushsave.js', 'racelimit.js', 'endurance.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'tokens.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'pacewidgets.js', 'boardorder.js', 'strategywidgets.js', 'pitwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'lanecards.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','tokenui.js', 'bopui.js', 'enduranceui.js', 'damageui.js', 'weatherui.js', 'tyreui.js', 'pushsaveui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
+for (const f of require('./renderer-scripts.cjs').expand(['listnum.js', 'levers.js', 'weather.js', 'tyretemperature.js', 'tyrewear.js', 'estimates.js', 'racelimit.js', 'failures.js', 'damage.js', 'multiclass.js', 'virtualrival.js', 'engine.js', 'heats.js', 'rotation.js', 'championship.js', 'champpoints.js', 'season.js', 'speed.js', 'distance.js','stats.js','homestats.js','carstats.js','viewset.js','picture.js','uiscale.js','depth.js','theme.js','banner.js', 'icons.js', 'delta.js','avatars.js', 'picmemo.js', 'weatherwidgets.js', 'tyrewidgets.js', 'boardorder.js', 'strategywidgets.js', 'eventwidgets.js', 'allinone.js', 'chartextras.js', 'chartwidgets.js', 'widgets.js', 'frame.js', 'laphighlights.js', 'widgetview.js', 'backdrop.js','audiocalls.js','announcer.js','sound.js', 'timing.js', 'rows.js', 'richtext.js', 'racereport.js', 'report.js', 'canvas.js', 'liveshare.js','widgetpreview.js', 'review.js', 'adjustpad.js', 'adjustui.js', 'lanecards.js', 'dirfolder.js', 'penaltyui.js', 'rotationwords.js', 'championshipwords.js', 'rotationdrag.js','padui.js','livegrid.js', 'homegrid.js', 'drivergrid.js', 'homecards.js', 'liveview.js', 'setupwords.js', 'systemwords.js', 'formui.js', 'railform.js', 'temperatureeditor.js', 'database.js', 'landing.js', 'race.js', 'undo.js', 'editordata.js', 'editor.js', 'charteditor.js','damageui.js', 'weatherui.js', 'tyreui.js', 'virtualrivalui.js', 'rotationui.js', 'championshipui.js', 'audiostudio.js','audioedit.js','widgetbuilder.js','transferui.js','themeui.js','hardware.js','trackmate.js','hardwareui.js', 'dsui.js', 'app.js'])) vm.runInContext(fs.readFileSync(R + 'renderer/' + f, 'utf8'), ctx, { filename: f });
 const run = <T = unknown>(s: string): T => vm.runInContext(s, ctx), E = (id: string) => document.getElementById(id);
 const say = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -80,7 +80,7 @@ const fresh = () => { dom.created.length = 0; };
   store.penaltysystems = [{ id: 'p1', name: 'Standard', everyPoints: 5, everySeconds: 5, types: [{ name: 'Drivethrough', kind: 'drivethrough', cost: 2 }] }];
   store.weathersystems = [{ id: 'w1', name: 'Showers', unit: 'laps', startMode: 'point', startAt: 2, rainMode: 'fixed', rainFor: 3, cloudyFor: 1, clearingFor: 1, react: 2, wetPoints: 2, dryPoints: 2 },
     { id: 'w2', name: 'By hand', unit: 'laps', startMode: 'director', rainMode: 'fixed', rainFor: 3, cloudyFor: 1, clearingFor: 1, react: 2, wetPoints: 2, dryPoints: 2 }];
-  const full = (over?: Record<string, unknown>) => ({ id: 'lc1', name: 'Everything', sessionType: 'race', laps: 6, endRule: 'all', layout: '', fuelRules: 'f1', bop: 'on', penaltySystem: 'p1', damageSystem: 'dm1', weather: 'w2', pitHold: 0.1, ...over });
+  const full = (over?: Record<string, unknown>) => ({ id: 'lc1', name: 'Everything', sessionType: 'race', laps: 6, endRule: 'all', layout: '', fuelRules: 'f1', penaltySystem: 'p1', damageSystem: 'dm1', weather: 'w2', ...over });
   const track = store.tracks[0];
   api.getSettings = async () => JSON.parse(JSON.stringify({ theme: 'dark', rules: 'Be kind. No bumping.', ...vm.runInContext('state.settings', ctx) })); // (the page reads the settings when it opens: here they are the ones this test has set, as in the app, which keeps them)
   const finish = async () => { run('state.race = null; live = null'); saved.length = 0; };
@@ -88,9 +88,9 @@ const fresh = () => { dom.created.length = 0; };
   // ---------- a race with everything: the cards take the place of five folders ----------
   fresh(); await openRace(full(), track, rows(1, 2));
   let f = folders(), html = E('racehost').innerHTML;
-  say('the Race tab has: Track actions, Race Director (the cards), Weather and Tyre Change; the folders Adjust, Penalties, Balance of Power and Damage are gone', f.map(x => x.id).join() === 'track,director,weather,tyre' && !/data-dirf="(adjust|penalties|bop|damage|failures)"/.test(html));
+  say('the Race tab has: Track actions, Race Director (the cards), Weather and Tyre Change; the folders Adjust, Penalties and Damage are gone', f.map(x => x.id).join() === 'track,director,weather,tyre' && !/data-dirf="(adjust|penalties|damage|failures)"/.test(html));
   say('...the Race Director folder is plain (no colour), has its own id, and is open', f[1].tone === 'plain' && f[1].dom === 'fd-director' && f[1].open === true && html.includes('id="lcpanel"'));
-  say('the cards are built (a card for each lane), and the panels of the old folders are not', !!cards() && !!cardOf(0) && !!cardOf(1) && !run('live.penPanel') && !run('live.adjPanel') && !run('live.bopPanel') && !run('live.dmPanel') && !run('live.flPanel'));
+  say('the cards are built (a card for each lane), and the panels of the old folders are not', !!cards() && !!cardOf(0) && !!cardOf(1) && !run('live.penPanel') && !run('live.adjPanel') && !run('live.dmPanel') && !run('live.flPanel'));
   say('the weather folder keeps the tyres of the cars but not the row of state buttons (the cards have them)', !/data-wx="(dry|cloudy|wet|clearing)"/.test(E('wxpanel').innerHTML) && dom.created.filter((e: SF.MiniDomEl) => e.attrs['data-lc-wx']).length > 1);
   say('before the start the cards are there and nothing on them works', E('fd-director').hidden === false && [0, 1].every(l => plus(l, 'points').disabled && plus(l, 'time').disabled && plus(l, 'laps').disabled && plus(l, 'damage').disabled) && cards().view().racing === false);
   key(' '); await until(() => phase() === 'running', 5000); await wait(200);
@@ -116,9 +116,6 @@ const fresh = () => { dom.created.length = 0; };
   say('it is given: the Drivethrough waits to be served, the 2 points are paid, the card says so', car(0).pending.length === 1 && car(0).pending[0].name === 'Drivethrough' && car(0).points === 0 && cardOf(0).querySelector('.lc-chips').children.some((c: SF.MiniDomEl) => c.textContent.includes('Drivethrough to serve')));
   press(cardOf(1).querySelector('[data-lc-open="dmg"]')); press(popOf(1, 'dmg').querySelectorAll('[data-lc-inc]')[1]); await wait(60);
   say('Damage ▾ > Hard crash gives 4 damage points to lane 2', car(1).dmg === 4 && value(1, 'damage').textContent === '4');
-  const bopB = (l: number, k: string) => cardOf(l).querySelector(`[data-lc-bop="${k}"]`);
-  press(bopB(1, 'hinder')); await wait(60);
-  say('Hinder on lane 2: the car is hindered (Balance of Power), and its button is pressed', car(1).bop < 0 && bopB(1, 'hinder').getAttribute('aria-pressed') === 'true' && car(0).bop === 0);
   const wxb = dom.created.filter((e: SF.MiniDomEl) => e.attrs['data-lc-wx']); const target = wxb.find((b: SF.MiniDomEl) => b.attrs['aria-pressed'] === 'false' && !b.disabled);
   press(target); await wait(60);
   say('a weather button sets the weather (the Race Director chooses it in this weather system)', eng().weather !== null && run<(...a: unknown[]) => LaneCardsWxView>('Wx.view')(eng(), 'running', nowMs(), [0, 1]).buttons.find((b) => b.state === target.attrs['data-lc-wx'])!.on === true);
@@ -137,8 +134,8 @@ const fresh = () => { dom.created.length = 0; };
   run("state.settings.directorView = 'folders'");
   fresh(); await openRace(full({ id: 'lc2' }), track, rows(1, 2));
   f = folders(); html = E('racehost').innerHTML;
-  say('App Settings > Race Director view: "folders" gives the old folders back (Track actions, Adjust, Penalties, Balance of Power, Damage, Weather, Tyre Change)', f.map(x => x.id).join() === 'track,adjust,penalties,bop,damage,weather,tyre' && !html.includes('id="lcpanel"') && !run('live.lcPanel'));
-  say('...with their panels, and the weather has its state buttons again', !!run('live.adjPanel') && !!run('live.penPanel') && !!run('live.bopPanel') && !!run('live.dmPanel') && /data-wx="(dry|cloudy|wet|clearing)"/.test(E('wxpanel').innerHTML));
+  say('App Settings > Race Director view: "folders" gives the old folders back (Track actions, Adjust, Penalties, Damage, Weather, Tyre Change)', f.map(x => x.id).join() === 'track,adjust,penalties,damage,weather,tyre' && !html.includes('id="lcpanel"') && !run('live.lcPanel'));
+  say('...with their panels, and the weather has its state buttons again', !!run('live.adjPanel') && !!run('live.penPanel') && !!run('live.dmPanel') && /data-wx="(dry|cloudy|wet|clearing)"/.test(E('wxpanel').innerHTML));
   await finish();
   run("state.settings.directorView = 'cards'");
   fresh(); await openRace(full({ id: 'lc2b' }), track, rows(1, 2));
@@ -146,14 +143,11 @@ const fresh = () => { dom.created.length = 0; };
   await finish(); run('delete state.settings.directorView');
 
   // ---------- the races that need less ----------
-  fresh(); await openRace(full({ id: 'lc3', sessionType: 'practice', duration: 5, fuelRules: '', bop: '', penaltySystem: '', damageSystem: '', weather: '' }), track, rows(1, 2));
+  fresh(); await openRace(full({ id: 'lc3', sessionType: 'practice', duration: 5, fuelRules: '', penaltySystem: '', damageSystem: '', weather: '' }), track, rows(1, 2));
   say('a practice without systems has the Track actions, the Race Director folder (hidden: nothing to adjust) and Tyre Change', folders().map(x => x.id).join() === 'track,director,tyre' && E('fd-director').hidden === true && cards().usable() === false);
   await finish();
-  fresh(); await openRace(full({ id: 'lc3b', penaltySystem: '', damageSystem: '', bop: '', weather: '' }), track, rows(1, 2));
+  fresh(); await openRace(full({ id: 'lc3b', penaltySystem: '', damageSystem: '', weather: '' }), track, rows(1, 2));
   say('a race without systems still has time and laps to adjust: the cards have those two pads only, folded behind Adjust (2026-12) until a lane was corrected', E('fd-director').hidden === false && cards().view().groups.join() === 'time,laps' && padOf(0, 'points').hidden === true && padOf(0, 'damage').hidden === true && padOf(0, 'time').hidden === true && !!E('racehost').querySelector('[data-lc-adjust]'));
-  await finish();
-  fresh(); await openRace({ id: 'lc4', name: 'Tokens', sessionType: 'tokens', layout: '' }, store.tracks[1], rows(1, 2));
-  say('a Time Token Session has no lane cards: Time tokens (2.4.0: first) and Track actions', folders().map(x => x.id + ':' + x.tone).join() === 'tokens:teal,track:green' && !E('racehost').innerHTML.includes('id="lcpanel"') && !run('live.lcPanel'));
   await finish();
 
   // ---------- four lanes ----------
@@ -177,7 +171,7 @@ const fresh = () => { dom.created.length = 0; };
   fresh(); await openRace(full({ id: 'lc7' }), track, rows(1, 2)); key(' '); await until(() => phase() === 'running', 5000); await wait(1300);
   fresh(); await run<(...a: unknown[]) => unknown>('LiveView.mount')(document.createElement('div'), {}); await wait(50); run<(...a: unknown[]) => unknown>('LiveView.go')('director'); await wait(120);
   const body = E('lv-body'), page = body.innerHTML;
-  say('the Race Director page has one folder with the cards instead of Adjust, Penalties, Balance of Power, Damage and Car Failures', page.includes('id="dir-cards"') && !/data-dirf="(adjust|penalties|bop|damage|failures)"/.test(page) && ['dir-adj', 'dir-bop', 'dir-dm', 'dir-fl'].every(id => !page.includes(`id="${id}"`)) && !!cardOf(0) && !!cardOf(1));
+  say('the Race Director page has one folder with the cards instead of Adjust, Penalties, Damage and Car Failures', page.includes('id="dir-cards"') && !/data-dirf="(adjust|penalties|damage|failures)"/.test(page) && ['dir-adj', 'dir-dm', 'dir-fl'].every(id => !page.includes(`id="${id}"`)) && !!cardOf(0) && !!cardOf(1));
   say('the weather folder of the page has the lanes and tyres but not the state buttons (the cards have them)', E('dir-wx').innerHTML.includes('data-lane=') && !/data-wx="(dry|cloudy|wet|clearing)"/.test(E('dir-wx').innerHTML));
   const clicksBefore = dom.count('click'), keysBefore = dom.count('keydown');
   const before = cmds.length, pclick = (el: unknown) => body.onclick({ target: el });
@@ -190,8 +184,6 @@ const fresh = () => { dom.created.length = 0; };
   say('time on the page: 5 s for lane 1', same_(cmds.at(-1), { type: 'pad', group: 'time', lane: 0, amount: 5 }) && car(0).adjMs === 5000);
   pclick(cardOf(0).querySelector('[data-lc-open="dmg"]')); pclick(popOf(0, 'dmg').querySelectorAll('[data-lc-inc]')[0]); await wait(80);
   say('an incident from the page is the damage command, with its points', same_(cmds.at(-1), { type: 'damage', lane: 0, n: 2 }) && car(0).dmg === 2);
-  pclick(cardOf(1).querySelector('[data-lc-bop="hinder"]')); await wait(80);
-  say('Balance of Power from the page is the bop command', same_(cmds.at(-1), { type: 'bop', lane: 1, how: 'hinder' }) && car(1).bop < 0);
   pclick(cardOf(1).querySelector('[data-lc-open="pen"]')); const pp = popOf(1, 'pen').querySelectorAll('[data-lc-pen]');
   say('the penalties of the system are on the page, and a car with too few points cannot buy one (lane 2 has 1 point, Drivethrough costs 2)', pp.length === 1 && pp[0].disabled === true && popOf(1, 'pen').hidden === false);
   pclick(plus(1, 'points')); await repaint();
@@ -207,11 +199,11 @@ const fresh = () => { dom.created.length = 0; };
   say('when the page is closed the cards let go of the clicks and the keys of the document', dom.count('click') === clicksBefore - 1 && dom.count('keydown') === keysBefore - 1);
   key('s'); await until(() => phase() === 'finished', 5000); await wait(100); await finish();
 
-  // a Time Token Session on the page, and the setting "folders"
+  // the setting "folders" on the page
   fresh(); run("state.settings.directorView = 'folders'");
   await openRace(full({ id: 'lc8' }), track, rows(1, 2)); key(' '); await until(() => phase() === 'running', 5000); await wait(1300);
   await run<(...a: unknown[]) => unknown>('LiveView.mount')(document.createElement('div'), {}); await wait(50); run<(...a: unknown[]) => unknown>('LiveView.go')('director'); await wait(120);
-  say('with the setting on "folders" the Race Director page has the old folders (Adjust, Penalties, Balance of Power, Damage) and no cards', /data-dirf="adjust"/.test(E('lv-body').innerHTML) && /data-dirf="penalties"/.test(E('lv-body').innerHTML) && /data-dirf="bop"/.test(E('lv-body').innerHTML) && /data-dirf="damage"/.test(E('lv-body').innerHTML) && !E('lv-body').innerHTML.includes('id="dir-cards"'));
+  say('with the setting on "folders" the Race Director page has the old folders (Adjust, Penalties, Damage) and no cards', /data-dirf="adjust"/.test(E('lv-body').innerHTML) && /data-dirf="penalties"/.test(E('lv-body').innerHTML) && /data-dirf="damage"/.test(E('lv-body').innerHTML) && !E('lv-body').innerHTML.includes('id="dir-cards"'));
   run<() => unknown>('LiveView.unmount')(); key('s'); await until(() => phase() === 'finished', 5000); await wait(100); await finish(); run('delete state.settings.directorView');
 
   reachedEnd = true;

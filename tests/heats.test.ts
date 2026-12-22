@@ -17,7 +17,7 @@ interface HeatPlanDriverStats { heats: number; lanes: number[]; meets: number }
 
 // ---- the heat settings of a setup ----
 { const o = H.optionsOf;
-  ok('a setup with nothing set gets the standards: I choose, 3 heats, 10 laps', JSON.stringify(o({})) === JSON.stringify({ plan: 'manual', heats: 3, each: 3, even: false, seeding: 'random', by: 'laps', laps: 10, distance: 0, minutes: 0 }) && o(undefined).plan === 'manual' && o(null).heats === 3);
+  ok('a setup with nothing set gets the standards: I choose, 3 heats, 10 laps', JSON.stringify(o({})) === JSON.stringify({ plan: 'manual', heats: 3, each: 3, even: false, by: 'laps', laps: 10, distance: 0, minutes: 0 }) && o(undefined).plan === 'manual' && o(null).heats === 3);
   ok('round robin, a time limit and numbers are taken over (a number that is no number, or too small, is mended)', o({ heatPlan: 'roundrobin', heatBy: 'time', duration: 4, heats: '5', laps: 7 }).plan === 'roundrobin' && o({ heatBy: 'time', duration: '4.5' }).minutes === 4.5 && o({ heats: '5' }).heats === 5 && o({ heats: 0 }).heats === 1 && o({ heats: 'x' }).heats === 3 && o({ laps: -3 }).laps === 1 && o({ heatPlan: 'weird' }).plan === 'manual' && o({ heats: 2.9 }).heats === 2);
 }
 
@@ -119,24 +119,6 @@ const every = (fn: (c: number, l: number, seed: number) => boolean) => sizes.eve
   ok('colouring: for 200 random graphs, no driver and no heat has a colour twice, with as many colours as the busiest has edges', good);
 }
 
-// ---- who races together: seeding by a qualifying ----
-{ const ranks8 = [3, 6, 0, 7, 1, 5, 2, 4]; // participant 2 was fastest, then 4, then 6, 0, ...
-  const fast4 = new Set([2, 4, 6, 0]);
-  const sp = H.plan({ count: 8, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 2, heatSeeding: 'speed' }), seed: 3, ranks: ranks8 });
-  ok('"by qualifying": the four fastest drivers race together, and their heat is the last one', sp.length === 2 && sp[1].every((e: SF.HeatSlot) => fast4.has(e.p)) && sp[0].every((e: SF.HeatSlot) => !fast4.has(e.p)));
-  const mx = H.plan({ count: 8, lanes: 2, setup: setupOf({ heatPlan: 'manual', heats: 4, heatSeeding: 'mixed' }), seed: 3, ranks: ranks8 });
-  ok('"mixed": every heat has one of the four fastest and one of the four slowest', mx.length === 4 && mx.every((h: SF.HeatSlot[]) => h.filter((e: SF.HeatSlot) => fast4.has(e.p)).length === 1));
-  const same = JSON.stringify(H.plan({ count: 8, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 2, heatSeeding: 'speed' }), seed: 3, ranks: ranks8 })) === JSON.stringify(sp);
-  ok('the same seed and qualifying give the same plan', same);
-  const none = H.plan({ count: 8, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 2, heatSeeding: 'speed' }), seed: 3 }), shuffled = H.plan({ count: 8, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 2 }), seed: 3 });
-  ok('without a qualifying (no ranks) the drivers are shuffled, and the heats are still full', none.length === 2 && none.every((h: SF.HeatSlot[]) => h.length === 4) && valid(none, 8, 4) && shuffled.length === 2);
-  const part = H.plan({ count: 6, lanes: 3, setup: setupOf({ heatPlan: 'manual', heats: 2, heatSeeding: 'speed' }), seed: 4, ranks: [0, null, 1, null, 2, undefined] });
-  ok('drivers who were not in the qualifying (no rank) are placed last: the three who were race together in the last heat', part[1].map((e: SF.HeatSlot) => e.p).sort().join() === '0,2,4' && part[0].map((e: SF.HeatSlot) => e.p).sort().join() === '1,3,5');
-  ok('with the same number of heats for everyone, "by qualifying" keeps the best drivers together heat after heat', (pd => pd.every((h: SF.HeatSlot[]) => { const rs = h.map((e: SF.HeatSlot) => ranks8[e.p]); return Math.max(...rs) - Math.min(...rs) <= 5; }) && H.stats(pd, 8, 4).per.every((x: HeatPlanDriverStats) => x.heats === 2))(H.plan({ count: 8, lanes: 4, setup: setupOf({ heatPlan: 'perdriver', heatsEach: 2, heatSeeding: 'speed' }), seed: 3, ranks: ranks8 })));
-  ok('round robin and lane rotation ignore the seeding (they choose the heats to make everyone meet)', JSON.stringify(H.plan({ count: 6, lanes: 3, setup: setupOf({ heatPlan: 'rotation', heatSeeding: 'speed' }), seed: 3, ranks: [0, 1, 2, 3, 4, 5] })) === JSON.stringify(H.plan({ count: 6, lanes: 3, setup: setupOf({ heatPlan: 'rotation' }), seed: 3 })));
-  ok('the seeding of a setup: shuffled unless it says mixed or speed', H.optionsOf({ heatSeeding: 'mixed' }).seeding === 'mixed' && H.optionsOf({ heatSeeding: 'speed' }).seeding === 'speed' && H.optionsOf({ heatSeeding: 'x' }).seeding === 'random' && H.optionsOf({}).seeding === 'random');
-}
-
 // ---- the new lines above the preview ----
 { const names = ['A', 'B', 'C', 'D'], sc = H.plan({ count: 4, lanes: 4, setup: setupOf({ heatPlan: 'rotation' }), seed: 1 });
   ok('lane rotation: the preview says every driver races once in every lane', H.summary({ stats: H.stats(sc, 4, 4), setup: setupOf({ heatPlan: 'rotation' }), names }).includes('Every driver races once in every lane.'));
@@ -211,11 +193,11 @@ const every = (fn: (c: number, l: number, seed: number) => boolean) => sizes.eve
   for (let h1 = 0; h1 < many.length; h1++) for (let l1 = 0; l1 < 4; l1++) for (let h2 = 0; h2 < many.length; h2++) for (let l2 = 0; l2 < 4; l2++) { const x = H.swap(many, { heat: h1, lane: l1 }, { heat: h2, lane: l2 }, 9, 4); tries++; if (x.schedule) { good++; if (!H.fits(x.schedule, 9, 4) || H.stats(x.schedule, 9, 4).per.map((q: HeatPlanDriverStats) => q.heats).join() !== H.stats(many, 9, 4).per.map((q: HeatPlanDriverStats) => q.heats).join()) bad++; } }
   ok(`every swap that is allowed keeps the plan valid and every driver's number of heats (${good} of ${tries} swaps in a rotation of 9 drivers are allowed)`, good > 0 && bad === 0);
 }
-{ const k = (over = {}) => H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 3 }), seed: 9, ranks: null, ...over });
-  ok('the key of a plan: the same for the same plan', k() === k() && k({ ranks: null }) === k({ ranks: undefined }));
-  ok('...another for another number of drivers, lanes, seed or qualifying', k() !== k({ count: 7 }) && k() !== k({ lanes: 3 }) && k() !== k({ seed: 10 }) && k() !== k({ ranks: [0, 1, 2, 3, 4, 5] }) && k({ ranks: [0, 1, 2, 3, 4, 5] }) !== k({ ranks: [1, 0, 2, 3, 4, 5] }));
-  ok('...another for other heat settings (plan, heats, heats for every driver, equal heats, seeding)', k() !== k({ setup: setupOf({ heatPlan: 'rotation' }) }) && k() !== k({ setup: setupOf({ heatPlan: 'manual', heats: 4 }) }) && H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'perdriver', heatsEach: 2 }), seed: 9 }) !== H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'perdriver', heatsEach: 3 }), seed: 9 })
-    && H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'roundrobin', heatEven: 'no' }), seed: 9 }) !== H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'roundrobin', heatEven: 'yes' }), seed: 9 }) && k() !== k({ setup: setupOf({ heatPlan: 'manual', heats: 3, heatSeeding: 'speed' }) }));
+{ const k = (over = {}) => H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'manual', heats: 3 }), seed: 9, ...over });
+  ok('the key of a plan: the same for the same plan', k() === k());
+  ok('...another for another number of drivers, lanes or seed', k() !== k({ count: 7 }) && k() !== k({ lanes: 3 }) && k() !== k({ seed: 10 }));
+  ok('...another for other heat settings (plan, heats, heats for every driver, equal heats)', k() !== k({ setup: setupOf({ heatPlan: 'rotation' }) }) && k() !== k({ setup: setupOf({ heatPlan: 'manual', heats: 4 }) }) && H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'perdriver', heatsEach: 2 }), seed: 9 }) !== H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'perdriver', heatsEach: 3 }), seed: 9 })
+    && H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'roundrobin', heatEven: 'no' }), seed: 9 }) !== H.planKey({ count: 6, lanes: 4, setup: setupOf({ heatPlan: 'roundrobin', heatEven: 'yes' }), seed: 9 }));
   ok('...but not for the length of a heat, the points, the way of counting or the break (a changed plan stays)', k() === k({ setup: setupOf({ heatPlan: 'manual', heats: 3, laps: 12, heatBy: 'time', duration: 4, resultBy: 'points', countBy: 'average', dropWorst: 'yes', fastestBonus: 2, tieBreak: 'wins', breakSeconds: 60, breakAuto: 'yes' }) }));
 }
 

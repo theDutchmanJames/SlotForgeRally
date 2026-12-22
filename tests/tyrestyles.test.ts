@@ -22,5 +22,5 @@ for(const [segments,count] of [[-5,8],[99,20]])assert.equal((Ty.rowHtml(Ty.sampl
 const layout={widgets:[{...W.newWidget('tyrelife',0,0,0),opt:{look:'bar',barStyle:'digital'}}]},ctx={raceId:'tyre-style',eng,now:0,phase:'running',setup:{sessionType:'race'},layout,track:{},lanes:1,base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map(),bestAll:Infinity};
 const before=JSON.stringify(eng.snapshot(0)),viewer=Share.viewer();viewer.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));viewer.feedDynamic(JSON.parse(JSON.stringify(Share.packDynamic(ctx))),0);
 assert.equal(T.content(layout.widgets[0],Share.makeShared(ctx)).html,T.content(layout.widgets[0],viewer.shared(0)).html);assert.equal(JSON.stringify(eng.snapshot(0)),before);
-eng.setSystem('tyrewear',false,0);assert.equal(T.content(layout.widgets[0],Share.makeShared(ctx)).html,'–');
-console.log('TYRE STYLES PASSED: nine icons, three styles, both directions, toggles, images, warnings, escaping and live/shared race state');
+eng.tyrewear=null;assert.equal(T.content(layout.widgets[0],Share.makeShared(ctx)).html,'–');
+console.log('TYRE STYLES PASSED: nine icons, three styles, both directions, images, warnings, escaping and live/shared race state');

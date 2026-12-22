@@ -41,7 +41,7 @@ const DbSheet = (() => {
     const rows = Array.from({ length: n }, (_, i) => {
       const len = SP ? SP.laneLength({ ...v, lanes: n }, i) : null;
       const from =
-        mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the track length') : mod === 'bends' ? 'worked out' : 'the track length';
+        mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the stage length') : mod === 'bends' ? 'worked out' : 'the stage length';
       return { lane: i, len: len > 0 ? len : null, from } as any; // (diff and bar are added below) // any: a lane row: diff and bar are added below, and its length (or null) is compared as it is
     });
     const top = rows.reduce((m, r) => (r.len > m ? r.len : m), 0),
@@ -49,14 +49,14 @@ const DbSheet = (() => {
     rows.forEach(r => {
       r.diff = r.len > 0 && top > 0 ? r.len - top : 0;
       r.bar = !(r.len > 0) ? 0 : top === low ? 100 : Math.round(55 + (45 * (r.len - low)) / (top - low));
-      if (mod === 'bends' && r.len === top && r.len > 0) r.from = 'the track length';
+      if (mod === 'bends' && r.len === top && r.len > 0) r.from = 'the stage length';
     });
     return { rows, mod, top, low };
   }
   // the lane strip in one sentence: how much shorter the shortest lane is, and what that is over a race of 20 laps
   function laneSay(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const { rows, top, low } = laneRows(v);
-    if (!(top > 0)) return 'Give the track a length to get speeds and distances.';
+    if (!(top > 0)) return 'Give the stage a length to get speeds and distances.';
     if (rows.length < 2 || top - low < 0.005) return `Every lane is ${lenText(top, ctx)}.`;
     const short = rows.find(r => r.len === low),
       long = rows.find(r => r.len === top);
@@ -81,7 +81,7 @@ const DbSheet = (() => {
       .map(text => ({ text, tone: '' }));
     return {
       pills,
-      say: [{ t: named ? laneSay(v, ctx) : 'Give the track a name, so it can be chosen in a race setup.' }],
+      say: [{ t: named ? laneSay(v, ctx) : 'Give the stage a name, so it can be chosen in a rally.' }],
       ready: !named
         ? { ok: false, text: 'Give it a name' }
         : top > 0
@@ -103,6 +103,18 @@ const DbSheet = (() => {
     ].filter(Boolean);
     return {
       basics: entry(`${plural(n, 'lane', 'lanes')}${v.scale ? ' · ' + v.scale : ''}`, '', String(v.name || '').trim() ? 'ok' : 'todo'),
+      run: entry(
+        ({ pointToPoint: 'Point-to-point', crossover: `${num(v.laps) || 2} double laps`, longLoop: 'Long loop' } as Record<string, string>)[
+          String(v.type || '')
+        ] || plural(num(v.laps) || 3, 'lap', 'laps'),
+        '',
+        'ok'
+      ),
+      sensors: entry(
+        v.type !== 'crossover' && num(v.splits) > 0 ? plural(num(v.splits), 'split beam', 'split beams') : 'No splits',
+        '',
+        num(v.splits) > 0 ? 'ok' : 'plain'
+      ),
       length: entry(
         !(top > 0) ? 'Not set' : top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : `${lenText(top, ctx)} every lane`,
         '',
@@ -216,7 +228,7 @@ const DbSheet = (() => {
   // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
   function recordOf(e: string, id: string, sessions: unknown) {
     const out = { races: 0, wins: 0, best: 0, bestTrack: '', laps: 0, first: '', records: 0, holder: '' };
-    const RACES = new Set(['race', 'heats', 'endurance', 'tokens']),
+    const RACES = new Set(['race', 'heats']),
       key = e === 'teams' ? 'teamId' : 'driverId',
       trackBest = new Map();
     for (const s of Array.isArray(sessions) ? sessions : []) {
@@ -318,7 +330,7 @@ const DbSheet = (() => {
     '#3ecf8e'
   ];
   function sectorsHtml(n: number, names: string[]) {
-    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the track a name.</p>';
+    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the stage a name.</p>';
     return `<div class="ts-secbar">${Array.from({ length: n }, (_, i) => `<i style="--c:${SECTOR_COLORS[i]}"></i>`).join('')}</div><div class="ts-secs">${Array.from(
       { length: n },
       (_, i) =>
@@ -551,7 +563,7 @@ const DbSheet = (() => {
           const note = dlg.querySelector('.ts-footnote');
           if (note && e === 'drivers' && r.races)
             note.textContent = `In ${plural(r.races, 'saved race', 'saved races')}: Retire keeps them, Delete takes ${ctx.item!.name || 'the driver'} out of them`;
-          if (note && e === 'tracks' && r.races) note.textContent = `${plural(r.races, 'race', 'races')} recorded on this track`;
+          if (note && e === 'tracks' && r.races) note.textContent = `${plural(r.races, 'race', 'races')} recorded on this stage`;
         })
         .catch(() => sec && sec.remove());
     }
@@ -626,63 +638,6 @@ const DbSheet = (() => {
     });
   }
 
-  // ---- lane boxes for a list of numbers in a race setup (Distance of every lane, the swap distances) ----
-  // key: the field; o: { count(): how many boxes, label(i), color(i) or none, grow (+ and − to add or take away a box) }
-  function listBoxes(dlg: HTMLElement, key: string, o: SF.SheetListBoxes) {
-    const inp = dlg.querySelector('#f-' + key),
-      f = dlg.querySelector(`.field[data-key="${key}"]`);
-    if (!inp || !f || !domOk(inp)) return () => {};
-    inp.classList.add('ts-hidden');
-    const box = document.createElement('div');
-    box.className = 'ts-boxes';
-    inp.after(box);
-    let extra = 0;
-    const draw = () => {
-      if (box.contains(document.activeElement)) return;
-      const vals = String(inp.value || '')
-          .split(',')
-          .map(x => x.trim()),
-        n = Math.max(o.grow ? 1 : 0, o.grow ? Math.max(vals.filter(Boolean).length, 1) + extra : o.count());
-      box.innerHTML =
-        Array.from(
-          { length: n },
-          (_, i) =>
-            `<label class="ts-box"${o.color ? ` style="--c:${o.color(i)}"` : ''}><small>${h(o.label(i))}</small><span class="bs-unit"><input type="number" step="any" min="0" data-ts-box="${i}" value="${h(vals[i] || '')}" aria-label="${h(o.label(i))}"><i>${h(o.unit || '')}</i></span></label>`
-        ).join('') +
-        (o.grow
-          ? `<button type="button" class="btn small" data-ts-boxadd>+</button><button type="button" class="btn small" data-ts-boxdrop${n <= 1 ? ' disabled' : ''}>−</button>`
-          : '');
-    };
-    box.addEventListener('input', (ev: Event) => {
-      const t = ev.target as HTMLInputElement;
-      if (!t.dataset || t.dataset.tsBox === undefined) return;
-      ev.stopPropagation();
-      const vals = [...box.querySelectorAll('[data-ts-box]')].map(x => x.value);
-      inp.value = joinList(vals);
-      inp.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    box.addEventListener('focusout', () => setTimeout(draw, 0));
-    box.addEventListener('click', (ev: MouseEvent) => {
-      const b = (ev.target as Element).closest && (ev.target as Element).closest('[data-ts-boxadd],[data-ts-boxdrop]');
-      if (!b) return;
-      if (b.dataset.tsBoxadd !== undefined) extra++;
-      else {
-        const vals = String(inp.value || '')
-          .split(',')
-          .map(x => x.trim());
-        if (extra > 0) extra--;
-        else {
-          vals.pop();
-          inp.value = joinList(vals);
-          inp.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-      draw();
-    });
-    draw();
-    return draw;
-  }
-
   return {
     ENTITIES,
     laneRows,
@@ -703,7 +658,6 @@ const DbSheet = (() => {
     deleteDriverHtml,
     nameMatches,
     askDeleteDriver,
-    listBoxes,
     wire
   };
 })();

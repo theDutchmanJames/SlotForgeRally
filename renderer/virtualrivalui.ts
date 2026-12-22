@@ -109,7 +109,7 @@ async function renderVirtualRivals(box: any) {
     `<label class="field">${esc(label)}<select data-vr="${key}">${opts(items, d[key])}</select></label>`;
   const check = (key: string, label: string) =>
     `<label class="inline"><input type="checkbox" data-vr="${key}"${d[key] ? ' checked' : ''}> ${esc(label)}</label>`;
-  const sourceIds = new Set(laps.filter(l => !l.virtualRival && !l.token).map(l => l.sessionId));
+  const sourceIds = new Set(laps.filter(l => !l.virtualRival).map(l => l.sessionId));
   const sources = api.editorRead ? sessions : sessions.filter(s => sourceIds.has(s.id));
   const sourceBody = `<div class="fgrid"><label class="field full">Saved session<select id="vr-source"><option value="">Choose a recording…</option>${opts(
     sources.map(s => [s.id, (s.setupName || 'Session') + ' · ' + (s.date || '').slice(0, 10)]),
@@ -130,7 +130,7 @@ async function renderVirtualRivals(box: any) {
       ask: 'Which part of the recording should be replayed?',
       icon: 'timing',
       open: true,
-      body: `<div class="fgrid">${input('from', 'From recorded lap', 'number', 'min="1" step="1"')}${input('to', 'Through recorded lap', 'number', 'min="1" step="1"')}</div>${check('includePits', 'Include recorded pit laps')}<p class="muted">Invalid and red-flag-interrupted laps are excluded. Retained pit time is replayed once; new fuel, tyre, damage and Service Stop rules do not add work to the rival.</p><div class="vr-info"><b>Selected lap sequence</b><svg id="vr-chart" role="img" aria-label="Replay lap times"></svg><p id="vr-chart-detail" class="muted">Recorded times (dashed) and replay times (solid).</p><div class="vr-metrics" id="vr-metrics"></div></div>`
+      body: `<div class="fgrid">${input('from', 'From recorded lap', 'number', 'min="1" step="1"')}${input('to', 'Through recorded lap', 'number', 'min="1" step="1"')}</div>${check('includePits', 'Include recorded pit laps')}<p class="muted">Invalid and red-flag-interrupted laps are excluded. Retained pit time is replayed once; new fuel, tyre and damage rules do not add work to the rival.</p><div class="vr-info"><b>Selected lap sequence</b><svg id="vr-chart" role="img" aria-label="Replay lap times"></svg><p id="vr-chart-detail" class="muted">Recorded times (dashed) and replay times (solid).</p><div class="vr-metrics" id="vr-metrics"></div></div>`
     },
     {
       id: 'playback',
@@ -184,7 +184,7 @@ async function renderVirtualRivals(box: any) {
   });
   const sourceOptions = () => {
     const s = sessions.find(x => x.id === q('#vr-source').value),
-      mine = laps.filter(l => l.sessionId === s?.id && !l.virtualRival && !l.token),
+      mine = laps.filter(l => l.sessionId === s?.id && !l.virtualRival),
       ids = [...new Set(mine.map(l => l.driverId).filter(Boolean))];
     q('#vr-person').innerHTML =
       '<option value="">Choose a driver…</option>' +

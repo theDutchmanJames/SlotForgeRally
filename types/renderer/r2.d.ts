@@ -173,6 +173,10 @@ declare namespace SF {
     track: string;
     date: string;
     sessions: ChampSession[];
+    /** the rally that is this round (an events record) */
+    event?: string;
+    /** the points of a round that was not driven in this app */
+    scores?: { driver: string; points: number }[];
   }
   /** a driver of a championship's roster: the team, and the round the driver joins in (championship.ts clean) */
   interface ChampRosterEntry {
@@ -203,6 +207,8 @@ declare namespace SF {
     bonusPole: number;
     bonusStart: number;
     drops: number;
+    /** the rulebook with the points of its rallies ('' or not set: the Default rulebook) */
+    rulebook?: string;
     teamMode: string;
     teamBest: number;
     tie: string;
@@ -521,17 +527,6 @@ declare namespace SF {
   /** a layout whose saved widget styles widgetdesign.ts reads and writes: widgetStyles is a list of { id, name, style } there (checked by
    * cleanStyles), not the record WidgetLayout names */
   type StyledLayout = Omit<WidgetLayout, 'widgetStyles'> & { widgetStyles?: unknown };
-  /** what Push and Save knows of a lap (pushsave.ts lapEffect: the lap and reference times in ms, the lap's number from 1, and what
-   * happened in it) */
-  interface PushSaveLapFacts {
-    lapMs: number;
-    ref: number;
-    lapNo: number;
-    pit?: boolean;
-    resumed?: boolean;
-    red?: boolean;
-    yellow?: boolean;
-  }
   /** a cell of the Driver stats grid (drivergrid.ts, on the rules of livegrid.ts): where it starts (column, row), its span, and what it shows */
   type DriverGridBoard = GridBoard<{ cell: string; label?: boolean }>;
   /** the grid of the Driver stats page (drivergrid.ts clean; the setting driverGrid) */

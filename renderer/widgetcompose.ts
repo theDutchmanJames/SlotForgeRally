@@ -57,7 +57,6 @@ const WidgetComposeLib = (function (root: any) {
     'Race progress': '#b4bdc9',
     Fuel: '#50be7b',
     Tyres: '#b896ec',
-    'Push & Save': '#d46c9c',
     'Pits & penalties': '#e1b65d',
     Weather: '#77b5df',
     'Other systems': '#de966f'
@@ -65,12 +64,6 @@ const WidgetComposeLib = (function (root: any) {
   const EXTRA = [
     ['tyrelife', 'Tyre life remaining', 'Tyres', 'number', '%', 68],
     ['tyrelaps', 'Estimated tyre laps remaining', 'Tyres', 'number', 'laps', 23],
-    ['pace', 'Push & Save state', 'Push & Save', 'text', '', 'Normal'],
-    ['pacedelta', 'Pace difference', 'Push & Save', 'number', '%', 0.4],
-    ['fuelmult', 'Fuel consumption multiplier', 'Push & Save', 'number', '×', 1.22],
-    ['tyremult', 'Tyre wear multiplier', 'Push & Save', 'number', '×', 1.35],
-    ['service', 'Service stop status', 'Pits & penalties', 'text', '', 'Not in pits'],
-    ['serviceprogress', 'Service stop progress', 'Pits & penalties', 'number', '%', 40],
     ['inpit', 'In pits', 'Pits & penalties', 'boolean', '', false],
     ['driverstatus', 'Driver status', 'Driver & car', 'text', '', 'On track'],
     ['gaplaps', 'Gap to leader (estimated laps)', 'Position & timing', 'text', '', '+0.2 laps'],
@@ -121,7 +114,7 @@ const WidgetComposeLib = (function (root: any) {
               ? 'Weather'
               : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
                 ? 'Race progress'
-                : /^(damage|repair|failure|nextdriver|swap|stint|bop)/.test(k)
+                : /^(damage|repair|failure)/.test(k)
                   ? 'Other systems'
                   : 'Position & timing';
   function catalog(scope = 'lane') {
@@ -392,8 +385,7 @@ const WidgetComposeLib = (function (root: any) {
         b('row', {
           children: [b('bar', { key: 'fuelpct', label: 'Fuel' }), b('ring', { key: 'tyrelife', label: 'Tyre life' })]
         }),
-        b('component', { component: 'pace', height: 150 }),
-        val('service', 'Service stop', 'support')
+        val('laps', 'Laps', 'support')
       ];
     else if (kind === 'race')
       children = [
@@ -452,7 +444,7 @@ const WidgetComposeLib = (function (root: any) {
                   value('name', 'name', '', { x: 5, y: 2, w: 90, h: 20 }),
                   value('fuel', 'fuelpct', 'FUEL %', { x: 3, y: 28, w: 29, h: 65 }),
                   value('tyres', 'tyrelife', 'TYRES %', { x: 35, y: 28, w: 29, h: 65 }),
-                  value('pace', 'pace', 'PUSH & SAVE', { x: 67, y: 28, w: 30, h: 65 })
+                  value('laps', 'laps', 'LAPS', { x: 67, y: 28, w: 30, h: 65 })
                 ]
               : [
                   value('name', 'name', '', { x: 5, y: 4, w: 65, h: 26 }),

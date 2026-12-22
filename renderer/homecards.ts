@@ -63,7 +63,6 @@ const HomeCardsLib = (function (root: any) {
     pen: '<path d="M12 3 2.5 20h19zM12 9v5M12 17h.01"/>',
     dmg: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
     wx: '<path d="M7 16a4.5 4.5 0 1 1 1-8.9A6 6 0 0 1 19 9a3.5 3.5 0 0 1-1 6.9z"/>',
-    bop: '<path d="M12 4v16M5 20h14M6 8h12M6 8l-3 6h6zM18 8l-3 6h6z"/>',
     tyre: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
     sc: '<path d="M3 15l2-5h14l2 5v3H3zM7 18v2M17 18v2M9 6h6"/>',
     ps: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-6"/>',
@@ -282,10 +281,7 @@ const HomeCardsLib = (function (root: any) {
     Damage: ['dmg', '#ff7a3d'],
     Fuel: ['fuel', '#3ecf8e'],
     Weather: ['wx', '#3b82f6'],
-    'Balance of Power': ['bop', '#22c5d6'],
-    'Tyre wear': ['tyre', '#a46bff'],
-    'Safety car': ['sc', '#ff7a3d'],
-    'Push and save': ['ps', '#a3e635']
+    'Tyre wear': ['tyre', '#a46bff']
   };
   const rules = (d: SF.HomeCardWith<'rules'>) =>
     card(

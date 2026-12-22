@@ -95,7 +95,6 @@ function unsavedDrafts() {
   add(typeof chartEd !== 'undefined' ? chartEd : null, 'Chart');
   add(typeof rotEd !== 'undefined' ? rotEd : null, 'Rotation setup');
   add(typeof chEd !== 'undefined' ? chEd : null, 'Championship');
-  add(typeof resourceEditor !== 'undefined' ? resourceEditor : null, 'Resource System');
   add(typeof multiEditor !== 'undefined' ? multiEditor : null, 'Multi-Class System');
   add(typeof rivalEditor !== 'undefined' ? rivalEditor : null, 'Virtual Rival System');
   return out;
@@ -228,20 +227,26 @@ const undoButtons = (p: string) =>
 
 // The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
 // the order they are chosen in a setup. Extras hold the standalone tools.
-// Every sub-tab has the colour of its folder on the race screen: Penalty yellow, Damage red, Tyre Wear purple, Weather blue, Balance of Power white, Time Tokens teal;
+// Every sub-tab has the colour of its folder on the race screen: Penalty yellow, Damage red, Tyre Wear purple, Weather blue;
 // Rotation (brown) and Fuel (green) have no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
 const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
 const SETUP_GROUPS: [string, string[][]][] = [
+  [
+    'Rally',
+    [
+      ['rallies', 'Rallies', 'flag', 'ral'],
+      ['rulebooks', 'Rulebooks', 'rules', 'rul'],
+      ['classes', 'Classes', 'shield', 'cls']
+    ]
+  ],
   [
     'Systems',
     [
       ['fuel', 'Fuel Systems', 'fuel', 'fuel'],
       ['penalties', 'Penalty Systems', 'penalty', 'pen'],
       ['damage', 'Damage Systems', 'damage', 'dmg'],
-      ['safetycar', 'Safety Car Systems', 'safetycar', 'sc'],
       ['tyrewear', 'Tyre Wear Systems', 'tyre', 'tyre'],
-      ['weather', 'Weather Systems', 'weather', 'wx'],
-      ['pushsave', 'Push & Save Systems', 'pushsave', 'ps']
+      ['weather', 'Weather Systems', 'weather', 'wx']
     ]
   ],
   [
@@ -254,11 +259,8 @@ const SETUP_GROUPS: [string, string[][]][] = [
   [
     'Extras',
     [
-      ['bop', 'Balance of Power', 'balance', 'bop'],
-      ['tokens', 'Time Tokens', 'tokens', 'tok'],
       ['virtualrivals', 'Virtual Rival Systems', 'timing', 'vr'],
-      ['multiclass', 'Multi-Class Systems', 'layers', 'mc'],
-      ['resources', 'Resource Systems', 'resources', 'resource']
+      ['multiclass', 'Multi-Class Systems', 'layers', 'mc']
     ]
   ]
 ];
@@ -268,15 +270,11 @@ const SETUP_FIELD = {
   fuel: 'fuelRules',
   penalties: 'penaltySystem',
   damage: 'damageSystem',
-  safetycar: 'safetyCar',
   tyrewear: 'tyreWear',
   weather: 'weather',
-  pushsave: 'pushSave',
-  bop: 'bop',
-  multiclass: 'multiClass',
-  resources: 'resourceSystem'
+  multiclass: 'multiClass'
 };
-const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
+const SETUP_BASIC = ['rallies', 'rulebooks', 'classes', 'fuel', 'penalties', 'damage', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
@@ -345,6 +343,21 @@ const setupTabsHtml = (current: string, used = new Set()) => {
 };
 // (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
 const SETUP_NOTES = {
+  rallies: [
+    'A rally is an event: its stages in order, the entries with their classes, the groups and the rotation.',
+    'Until it starts it follows the stages, drivers, cars and rulebook of your database. From the start on it keeps its own copy.',
+    'Open it in Hall Control to run it.'
+  ],
+  rulebooks: [
+    'A rulebook holds every rule of a rally: starts, max time, groups, ties, points and more.',
+    'The Default rulebook is built in. Copy it to make your own; a rally or a stage can still differ from it.',
+    'Choose one in a rally.'
+  ],
+  classes: [
+    'A class says which cars run against each other: by the year the real car first rallied and its widest rear axle.',
+    '',
+    'Choose the classes in a rally, and the class of a car in Database.'
+  ],
   racesetups: [
     'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
     'It can use the race systems in the list on the left: fuel, penalties, weather and more.',
@@ -365,19 +378,9 @@ const SETUP_NOTES = {
     'New tyres help the car, worn out tyres hinder it, and a pit stop gives a fresh set.',
     'Choose one in a race setup (Rules and Systems).'
   ],
-  safetycar: [
-    'A safety car system is the Safety Car that comes out with the yellow flag, including a yellow Track Call.',
-    'It says how slowly the cars must drive and how much shorter the work in a pit stop is. The folder Random Flags can also put the yellow flag up at random moments.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  pushsave: [
-    'A Push & Save System compares each lap with the driver’s pace benchmark (median by default).',
-    'Faster laps use more tyres and fuel, slower laps save. Choose tyres, fuel or both. App Settings › Calculations selects the benchmark; older systems can keep their best-lap reference.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
   fuel: [
     'A Fuel System sets the tank, the fixed fuel used per lap, the refuel speed and what happens when it runs out.',
-    'It can also give Push & Save a pace reference (Track or Manual).',
+    '',
     'Choose one in a race setup (Rules and Systems) to race with fuel.'
   ],
   weather: [
@@ -392,18 +395,8 @@ const SETUP_NOTES = {
   ],
   championships: [
     'A championship is a series of rounds, with a roster of drivers.',
-    'Every round has its sessions (practice, qualifying, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
+    'Every round has its sessions (practice, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
     'On the Home tab the next session is waiting: one click loads it.'
-  ],
-  bop: [
-    'Balance of Power evens out a race: a car that is too fast is hindered and a car that is too slow is helped.',
-    'It works through its fuel use, refuelling speed and tank.',
-    'Make profiles for different nights; a race setup with Balance of Power on chooses one.'
-  ],
-  tokens: [
-    'The Time Token System sells track time: a lane is switched on with paid time and turns red when the time is up.',
-    '',
-    'Make profiles for different events; a Time Token Session chooses one.'
   ],
   virtualrivals: [
     'A Virtual Rival replays a saved lap sequence as an opponent in a lane.',
@@ -414,11 +407,6 @@ const SETUP_NOTES = {
     'Multi-Class: race together, compete within your class.',
     'Overall and class points are separate. Label your cars in Database › Slotcars › Race Class, then choose those classes here and assign the drivers.',
     'Choose one in a race setup (Rules and Systems). On Home, choose cars of the matching classes.'
-  ],
-  resources: [
-    'A Resource System is a shared supply box for each driver, slotcar or team: tyre sets, repair credits and replacement components.',
-    'Balances follow the owner, not the lane.',
-    'Choose one in a race setup (Rules and Systems).'
   ]
 };
 function setupNote(box: HTMLElement | null, sub: string) {
@@ -428,7 +416,7 @@ function setupNote(box: HTMLElement | null, sub: string) {
   box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
 }
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
-// (Virtual Rival, Multi-Class, Resource Systems). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
+// (Virtual Rival, Multi-Class). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
 const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: SF.SystemCardSpec) => {
   const f = facts.filter((x: unknown[]) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
@@ -492,11 +480,6 @@ async function renderSetup() {
       draftUndoEnd(chEd);
       chEd = null;
     }
-    if (typeof resourceEditor !== 'undefined' && resourceEditor && id !== 'resources') {
-      const ed = resourceEditor;
-      if (!(await discard(ed, 'Discard unsaved Resource System changes?')) || resourceEditor !== ed) return;
-      resourceEditor = null;
-    }
     if (typeof multiEditor !== 'undefined' && multiEditor && id !== 'multiclass') {
       const ed = multiEditor;
       if (!(await discard(ed, 'Discard unsaved Multi-Class changes?')) || multiEditor !== ed) return;
@@ -513,25 +496,24 @@ async function renderSetup() {
   };
   const sub = state.setupSub,
     entity =
-      sub === 'penalties'
-        ? 'penaltysystems'
-        : sub === 'damage'
-          ? 'damagesystems'
-          : sub === 'tyrewear'
-            ? 'tyrewearsystems'
-            : sub === 'safetycar'
-              ? 'safetycarsystems'
-              : sub === 'pushsave'
-                ? 'pushsavesystems'
-                : sub === 'fuel'
-                  ? 'fuelrules'
-                  : sub === 'weather'
-                    ? 'weathersystems'
-                    : 'racesetups';
+      sub === 'rallies'
+        ? 'events'
+        : sub === 'rulebooks'
+          ? 'rulebooks'
+          : sub === 'classes'
+            ? 'raceclasses'
+            : sub === 'penalties'
+              ? 'penaltysystems'
+              : sub === 'damage'
+                ? 'damagesystems'
+                : sub === 'tyrewear'
+                  ? 'tyrewearsystems'
+                  : sub === 'fuel'
+                    ? 'fuelrules'
+                    : sub === 'weather'
+                      ? 'weathersystems'
+                      : 'racesetups';
   setupNote(document.getElementById('setupnote'), sub);
-  if (sub === 'resources') {
-    return renderResources(document.getElementById('setupmgr'));
-  }
   if (sub === 'multiclass') {
     return renderMultiClass(document.getElementById('setupmgr'));
   }
@@ -545,18 +527,6 @@ async function renderSetup() {
   if (sub === 'championships') {
     manager = null;
     return renderChampionships(document.getElementById('setupmgr'));
-  }
-  if (sub === 'bop') {
-    manager = null;
-    return typeof Profiles !== 'undefined'
-      ? Profiles.render('bop', document.getElementById('setupmgr'))
-      : renderBopSettings(document.getElementById('setupmgr')); // (2.4.0: profiles)
-  }
-  if (sub === 'tokens') {
-    manager = null;
-    return typeof Profiles !== 'undefined'
-      ? Profiles.render('tokens', document.getElementById('setupmgr'))
-      : renderTokenSettings(document.getElementById('setupmgr'));
   }
   await mountManager(document.getElementById('setupmgr'), entity);
 }
@@ -1455,15 +1425,6 @@ async function renderLayoutList(box: any) {
       '<button class="btn" id="copydef">Copy to edit</button>',
       true
     ) +
-    card(
-      'builtin:token',
-      'Default token layout',
-      'Used by a Time Token Session when its race setup has none',
-      '16:9',
-      Widgets.tokenLayout().widgets.length,
-      '<button class="btn" id="copytok">Copy to edit</button>',
-      true
-    ) +
     '</div>';
   // the sketches: the widgets of each layout as boxes on its page
   const sketch = (el: HTMLElement | null, l: any) => {
@@ -1488,7 +1449,6 @@ async function renderLayoutList(box: any) {
     sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
     sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
     sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
-    sketch(box.querySelector('[data-sketch="builtin:token"]'), Widgets.tokenLayout());
     if (api.getRecord)
       layouts.forEach((l: SF.LayoutListItem) =>
         Promise.resolve(api.getRecord!('layouts', l.id))
@@ -1520,13 +1480,6 @@ async function renderLayoutList(box: any) {
     const b = (ev.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [] }, null);
-    if (b.id === 'copytok') {
-      const d = Widgets.tokenLayout();
-      return open(
-        { name: 'My token layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
-        null
-      );
-    }
     if (b.dataset.copylanes) {
       const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
       return open(
@@ -1599,7 +1552,7 @@ async function renderLayoutList(box: any) {
     } else if (
       b.dataset.del &&
       (await Dialog.confirm(
-        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout (the default token layout for a Time Token Session).\n\nThis can't be undone.`,
+        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout.\n\nThis can't be undone.`,
         { ok: 'Delete', danger: true }
       ))
     ) {
@@ -2165,13 +2118,11 @@ function sideHtml() {
     if (clockStyleBox) items.unshift({ key: 'style', type: 'select', label: 'Clock style', html: clockStyleBox });
     if (lightStyleBox) items.unshift({ key: 'lightStyle', type: 'select', label: 'Light style', html: lightStyleBox });
     const icon =
-      (['pace', 'tyrelife'].includes(d0.type) && !Object.hasOwn(w0.typography || {}, 'iconSize')) || row
+      (d0.type === 'tyrelife' && !Object.hasOwn(w0.typography || {}, 'iconSize')) || row
         ? ''
         : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
     // (the size set with the older setting wins over the widget's own slider, which then does nothing)
-    const shown = Object.hasOwn(w0.typography || {}, 'iconSize')
-      ? items.filter(i => !['pictureScale', 'gaugeScale'].includes(i.key))
-      : items;
+    const shown = Object.hasOwn(w0.typography || {}, 'iconSize') ? items.filter(i => !['pictureScale'].includes(i.key)) : items;
     const parts = WidgetPanel.content(d0.type, shown, (w0.opt || {}) as Record<string, unknown>, { '@iconSize': icon });
     return panelFolder('opts', 'Content', { ...parts, state: parts.subs.length ? `${parts.subs.length} subjects` : '' });
   };
@@ -4349,15 +4300,13 @@ function renderEditor() {
     'Race',
     'Driver',
     'Slotcar',
-    'Team and Swaps',
+    'Team',
     'Position and Progress',
     'Multi-Class',
     'Lap Times and Records',
     'Sectors',
-    'Pit Stops',
     'Delta Timers',
     'Tyres',
-    'Push & Save',
     'Weather',
     'Charts',
     'Plugins',

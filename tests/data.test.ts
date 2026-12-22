@@ -213,8 +213,7 @@ test('driver progress from JSON storage reads the laps of that driver only', () 
       sessions: [{ id: 's', date: '2026-11-01T19:00:00Z' }],
       laps: [
         { driverId: 'a', trackId: 't1', sessionId: 's', time: 5000 },
-        { driverId: 'b', trackId: 't1', sessionId: 's', time: 4000 },
-        { driverId: 'a', trackId: 't1', sessionId: 's', time: 5100, token: true }
+        { driverId: 'b', trackId: 't1', sessionId: 's', time: 4000 }
       ]
     }
   };

@@ -9,12 +9,13 @@ const hue = (t: string) => {
 // The picture of a card that has none. On the Race Setup pages it is the icon of the system or setup, in the colour of its sub-tab (1.47.1: the same icon and colour as its button
 // in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
+  events: ['flag', 'ral'],
+  rulebooks: ['rules', 'rul'],
+  raceclasses: ['shield', 'cls'],
   racesetups: ['racesetups', 'race'],
   penaltysystems: ['penalty', 'pen'],
   damagesystems: ['damage', 'dmg'],
   tyrewearsystems: ['tyre', 'tyre'],
-  safetycarsystems: ['safetycar', 'sc'],
-  pushsavesystems: ['pushsave', 'ps'],
   weathersystems: ['weather', 'wx'],
   fuelrules: ['fuel', 'fuel']
 };
@@ -39,34 +40,34 @@ const columnCell = (
 // ---- folders: the pages that list things in folders (Results and Records) look like the groups of the forms ----
 // A folder is open unless the person closed it; that is remembered while the app runs (key: page + folder), also when the page is drawn again.
 // Race Setups (1.69.0): the kind that the page shows ('all' or a session type), the picture of each kind on a card, and the kinds of the row above the cards
+// the race systems a race setup can choose: the setting, the name, the icon and the colour (the overview card)
+const SETUP_SYSTEMS = [
+  ['fuelRules', 'Fuel', 'fuel', 'fuel'],
+  ['penaltySystem', 'Penalties', 'penalty', 'penalty'],
+  ['damageSystem', 'Damage & failures', 'damage', 'damage'],
+  ['tyreWear', 'Tyre Wear', 'tyre', 'tyrewear'],
+  ['weather', 'Weather', 'weather', 'weather'],
+  ['multiClass', 'Multi-Class', 'users', 'multiclass']
+];
 let setupFilter = 'all';
 const SETUP_FILTERS = [
   ['all', 'All'],
   ['practice', 'Practice'],
-  ['qualifying', 'Qualifying'],
   ['race', 'Race'],
   ['heats', 'Heats'],
-  ['endurance', 'Endurance'],
-  ['tokens', 'Time tokens'],
   ['solo', 'Solo']
 ];
 // the kinds of the row "Start from a kind": the short names of the kinds, with the session type each one starts
 const SETUP_START = [
   ['practice', 'Free practice'],
-  ['qualifying', 'Qualifying'],
   ['race', 'Race'],
   ['heats', 'Heats'],
-  ['endurance', 'Endurance'],
-  ['tokens', 'Time tokens'],
   ['solo', 'Solo']
 ];
 const SETUP_KIND_ICON = {
   practice: 'car',
-  qualifying: 'timing',
   race: 'racesetups',
   heats: 'layers',
-  endurance: 'rotation',
-  tokens: 'tokens',
   solo: 'driver'
 };
 const folderClosed = new Set();

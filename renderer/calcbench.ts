@@ -6,13 +6,8 @@ const CalcBenchLib = (function (root: any) {
   'use strict';
   // each topic as a question, with one line on what it covers
   const HEAD = {
-    pace: [
-      'How fast is normal?',
-      'Each lap is compared with the driver’s own benchmark. Faster pushes (more wear and fuel), slower saves.'
-    ],
     fuel: ['Where does the fuel go?', 'What a lap uses, how fast a car refuels and how the tyres wear, with every effect that adds to it.'],
-    effects: ['What changes the race?', 'Balance of Power, weather, damage and the Safety Car: what each one adds or takes away.'],
-    resources: ['What is left in the box?', 'Tyre sets, repair credits and components: what a stop uses and what remains.'],
+    effects: ['What changes the race?', 'Weather and damage: what each one adds or takes away.'],
     pits: ['How long is a stop?', 'The order of the work in a pit stop, when the car is released, and what penalties add.'],
     estimates: ['How far can it go?', 'Fuel range, tyre life, gaps and distance: the estimates the race screen shows.'],
     results: ['Who scores what?', 'Which laps count, how races are classified and how heats and championships give points.']
@@ -69,37 +64,6 @@ const CalcBenchLib = (function (root: any) {
       .slice(0, 8);
   }
 
-  // the earlier laps as bars, with the benchmark line and the new lap: { bars: [{ s, pct, out }], ref: { s, pct }, lap: { s, pct }, min, max }
-  function lapBars(laps: number[], refSec: number, lapSec: number, left = []) {
-    const all = [...laps, lapSec, refSec].filter(n => Number.isFinite(n) && n > 0);
-    if (!all.length) return null;
-    const lo = Math.min(...all),
-      hi = Math.max(...all),
-      span = Math.max(0.001, hi - lo);
-    const min = lo - span * 0.6,
-      max = hi + span * 0.15;
-    const pct = (s: number) => Math.round(((s - min) / (max - min)) * 1000) / 10;
-    return {
-      bars: laps.map((s: number, i: number) => ({ s, pct: pct(s), out: !!left[i] })),
-      ref: refSec > 0 ? { s: refSec, pct: pct(refSec) } : null,
-      lap: lapSec > 0 ? { s: lapSec, pct: pct(lapSec) } : null,
-      min,
-      max
-    };
-  }
-  // the words of a lap against its benchmark, from the pace difference and the multipliers of Push & Save
-  function verdict(pace: number | null | undefined, effect: { tyres: number; full?: boolean | null } | null | undefined) {
-    if (pace === null || pace === undefined || !Number.isFinite(pace)) return { head: 'No benchmark yet', state: 'normal' };
-    const fast = pace < 0,
-      size = `${Math.abs(pace).toFixed(1)}% ${fast ? 'faster' : pace > 0 ? 'slower' : ''}`.trim();
-    const t = effect && Number.isFinite(effect.tyres) ? effect.tyres : 1;
-    const state = t > 1.0001 ? 'push' : t < 0.9999 ? 'save' : 'normal';
-    const full = effect && effect.full;
-    const word = state === 'push' ? (full ? 'full push' : 'pushing') : state === 'save' ? (full ? 'full save' : 'saving') : 'normal';
-    return { head: pace === 0 ? `At the benchmark · ${word}` : `${size} · ${word}`, state };
-  }
-  const pctOf = (m: number) => `${m >= 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 1000) / 10}%`;
-
   // the formula sheet: every topic and its formulas as one page to print or save (a complete HTML document)
   function sheetHtml(topics: SF.CalcTopic[] | null | undefined, o: { title?: string; sub?: string } = {}) {
     const e = (s: string | null | undefined) =>
@@ -128,7 +92,7 @@ pre{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#f1f3f6;font:13
 </style></head><body><h1>${e(o.title || 'Race calculations')}</h1><p class="sub">${e(o.sub || 'How SlotForge Rally works out pace, fuel, tyres, pit stops, estimates and scores.')}</p>${body}</body></html>`;
   }
 
-  const api = { HEAD, head, usedBy, usedText, index, find, lapBars, verdict, pctOf, sheetHtml };
+  const api = { HEAD, head, usedBy, usedText, index, find, sheetHtml };
   root.CalcBench = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

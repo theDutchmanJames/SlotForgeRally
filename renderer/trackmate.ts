@@ -118,7 +118,7 @@ const TrackmateLib = (function (root: any) {
             firstAt[i] = toPc(hwMs);
             sensor(i, true, firstAt[i]);
             L.hits++;
-            emit({ type: 'hit', lane: i, at: firstAt[i] });
+            emit({ type: 'hit', lane: i, at: firstAt[i], hw: hwMs }); // (hw: the box's own clock, for the stages: devices.ts)
           } else if (!held[i] && hwMs - firstHit[i] >= L.holdMs) {
             held[i] = true;
             emit({ type: 'block', lane: i, at: firstAt[i] });

@@ -22,9 +22,9 @@ test('F1: a saved style does not pin a picture size or sizes the widget never se
   const l: { widgets: unknown[]; widgetStyles?: unknown } = { widgets: [] };
   const s = WD.saveStyle(l, { type: 'bestlap', w: 150, h: 60, textSize: '', opt: {} }, 'x');
   assert.equal(s.style.typography, undefined, 'no sizes in the style');
-  const pace: ReviewWidgetsTestWidget = { type: 'pace', w: 300, h: 300, opt: { gaugeScale: 55 } };
+  const pace: ReviewWidgetsTestWidget = { type: 'tyrewear', w: 300, h: 300, opt: { bar: 'gauge' } }, before = Frame.typography(pace).iconSize;
   WD.applyStyle(pace, WD.cleanStyles(l.widgetStyles)[0]);
-  assert.equal(Frame.typography(pace).iconSize, 165, 'the gauge keeps the size of its own widget');
+  assert.equal(Frame.typography(pace).iconSize, before, 'the picture keeps the size of its own widget');
   assert(!Object.hasOwn(pace.typography || {}, 'iconSize'));
   // a style saved before the fix (with a computed iconSize) does not pin it either; a size the widget set itself stays
   const old = { id: 'o', name: 'old', style: { typography: { mode: 'auto', iconSize: 44 } } };
