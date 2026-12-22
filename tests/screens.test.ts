@@ -15075,7 +15075,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('net-info').innerHTML.includes('http://192.168.1.2:8787/') &&
       E('net-info').innerHTML.includes('theqr') &&
       E('net-info').innerHTML.includes('no password') === false &&
-      E('net-info').innerHTML.includes('Race Director page is closed')
+      E('net-info').innerHTML.includes('Director page is closed')
   );
   say('each address has a Save QR code as PDF button', E('net-info').innerHTML.includes('data-qrpdf="0"'));
   await E('net-info').onclick({ target: { closest: () => ({ dataset: { qrpdf: '0' } }) } });

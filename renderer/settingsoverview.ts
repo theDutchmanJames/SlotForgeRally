@@ -71,11 +71,15 @@ const SettingsOverview = (() => {
       open = views.filter(v => v.level !== 'ok'),
       word = (v: SF.StageHardware) => {
         const i = v.issues.find(x => x.level === v.level)!;
-        return i.code === 'device' || i.code === 'notConnected' ? i.text : `Stage ${v.stage.stage}: ${i.text[0].toLowerCase() + i.text.slice(1)}`;
+        return i.code === 'device' || i.code === 'notConnected'
+          ? i.text
+          : `Stage ${v.stage.stage}: ${i.text[0].toLowerCase() + i.text.slice(1)}`;
       };
     return {
       ready: n > 0 && timed === n,
-      line: !n ? 'no stages yet' : `${timed} of ${n} ${n === 1 ? 'stage' : 'stages'} timed${tested ? `, sensors tested ${clock(tested)}` : ''}`,
+      line: !n
+        ? 'no stages yet'
+        : `${timed} of ${n} ${n === 1 ? 'stage' : 'stages'} timed${tested ? `, sensors tested ${clock(tested)}` : ''}`,
       look: [...new Set(open.map(word))]
     };
   }
@@ -83,11 +87,15 @@ const SettingsOverview = (() => {
   // what every tile says. S: the settings; x (all may be missing): { stages: the views of the stages, devices: the names of what is connected,
   // hw: { name, id, device } (the lap race's interface), backups: (api.backupList), plugins, packs, version, lib: { uiScale, times, speed, dist } (the
   // words of the levels) } -> { page: { line, tone: 'ok' | 'warn' | '', note } }
-  function tiles(S: SF.Settings | null | undefined, x: any = {}) { // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
+  function tiles(S: SF.Settings | null | undefined, x: any = {}) {
+    // any: the facts gather() collects, read with a fallback of {} (every one may be missing: a test gives a few)
     S = S || {};
     const t: Record<string, SF.SettingsTile> = {};
     const L = x.lib || {};
-    t.display = { line: [L.times, L.dist, L.speed, L.uiScale === '100%' ? '' : L.uiScale].filter(Boolean).join(' · ') || 'times, units and size', tone: 'ok' };
+    t.display = {
+      line: [L.times, L.dist, L.speed, L.uiScale === '100%' ? '' : L.uiScale].filter(Boolean).join(' · ') || 'times, units and size',
+      tone: 'ok'
+    };
     t.theme = { line: cap(String(S.theme || 'dark').replace(/-/g, ' ')) + (S.accent ? ' · own accent' : ''), tone: 'ok' };
     t.home = {
       line: [S.appName ? 'own name' : 'the standard name', S.homeHeader ? 'header picture' : '', S.clubLogo ? 'club logo' : '']
@@ -108,7 +116,7 @@ const SettingsOverview = (() => {
       t.hardware =
         !hw.id || hw.id === 'none'
           ? { line: 'No stages yet', tone: 'warn', note: 'No stage to time yet' }
-          : { line: hw.name + (hw.device ? ' · remembered' : ''), tone: 'ok' };
+          : { line: hw.name + (hw.device ? ' · remembered' : ''), ...(hw.device ? { tone: 'ok' } : {}) };
     t.director = S.netPassword ? { line: 'Password set', tone: 'ok' } : { line: 'This computer only' };
     t.sharing = S.netOn ? { line: `On · port ${S.netPort || 8787}`, tone: 'ok' } : { line: 'Off: no phone follows the rally' };
     t.scoring = { line: 'Totals · max time · ties', tone: 'ok' };
@@ -181,7 +189,16 @@ const SettingsOverview = (() => {
           : ''
       }</div>${
         views.length
-          ? `<div class="so-ready">${views.map(v => `<button type="button" data-so-desk style="--c:${h(colour(v))}"><b><span class="sh-stn sm" style="--c:${h(colour(v))}">${v.stage.stage}</span>${h(v.stage.name)}</b>${stageLines(v).map(l => `<span class="${l.tone}"><i></i>${h(l.text)}</span>`).join('')}</button>`).join('')}</div>`
+          ? `<div class="so-ready">${views
+              .map(
+                v =>
+                  `<button type="button" data-so-desk style="--c:${h(colour(v))}"><b><span class="sh-stn sm" style="--c:${h(colour(v))}">${v.stage.stage}</span>${h(v.stage.name)}</b>${stageLines(
+                    v
+                  )
+                    .map(l => `<span class="${l.tone}"><i></i>${h(l.text)}</span>`)
+                    .join('')}</button>`
+              )
+              .join('')}</div>`
           : ''
       }
       ${GROUPS.map(
@@ -213,7 +230,13 @@ const SettingsOverview = (() => {
     const packs = await safe(() => (api.packsList ? api.packsList() : null));
     return {
       stages: stageViews(S),
-      devices: typeof Devices !== 'undefined' ? Devices.all().filter(d => d.connected).sort((a, b) => Number(a.id === KeyboardDevice.ID) - Number(b.id === KeyboardDevice.ID)).map(d => (d.id === KeyboardDevice.ID ? 'keys' : d.name)) : [],
+      devices:
+        typeof Devices !== 'undefined'
+          ? Devices.all()
+              .filter(d => d.connected)
+              .sort((a, b) => Number(a.id === KeyboardDevice.ID) - Number(b.id === KeyboardDevice.ID))
+              .map(d => (d.id === KeyboardDevice.ID ? 'keys' : d.name))
+          : [],
       hw: { id, name: hwName, device: !!(S.tmDevice || S.mgDevice || S.dsPort) },
       backups: await safe(() => (api.backupList ? api.backupList() : null)),
       when: typeof bvWhen === 'function' ? bvWhen : null,
@@ -236,14 +259,22 @@ const SettingsOverview = (() => {
     box.innerHTML = html(tiles(S, { stages: views }), views);
     const ticket = ((render as typeof render & { n?: number }).n = ((render as typeof render & { n?: number }).n || 0) + 1); // (a count kept on the function: the last drawing wins)
     box.onclick = (ev: MouseEvent) => {
-      const b = (ev.target as HTMLElement) && (ev.target as HTMLElement).closest ? (ev.target as HTMLElement).closest('[data-so-go],[data-so-desk]') : null;
+      const b =
+        (ev.target as HTMLElement) && (ev.target as HTMLElement).closest
+          ? (ev.target as HTMLElement).closest('[data-so-go],[data-so-desk]')
+          : null;
       if (!b) return;
       state.settingsSub = b.dataset.soGo || 'hardware';
       if (!b.dataset.soGo) state.hwSub = 'desk';
       renderSettings();
     };
     const x = await gather();
-    if (ticket !== (render as typeof render & { n?: number }).n || (typeof state !== 'undefined' && state.settingsSub !== 'overview') || box.isConnected === false) return;
+    if (
+      ticket !== (render as typeof render & { n?: number }).n ||
+      (typeof state !== 'undefined' && state.settingsSub !== 'overview') ||
+      box.isConnected === false
+    )
+      return;
     box.innerHTML = html(tiles(S, x), x.stages);
   }
   return { tiles, stageLines, hall, band, html, render, GROUPS, NAME };

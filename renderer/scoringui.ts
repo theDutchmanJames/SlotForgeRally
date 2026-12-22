@@ -66,7 +66,7 @@ const ScoringPage = (() => {
       w = Scoring.work(at, r.cfg, { values: typed[at], changed: changed[at], settings: settings() }),
       out = box.querySelector('.sx-out'),
       dl = box.querySelector('.sx-rules dl');
-    const num = (s: string) => (/\d/.test(s) || s === '–' ? ' class="n"' : '');
+    const num = (s: string) => (/^[#+−–\d]/.test(s) ? ' class="n"' : '');
     out.innerHTML = `<div class="sx-tw"><table><thead><tr>${w.table.head.map(x => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${w.table.rows
       .map(
         x =>

@@ -36,7 +36,11 @@ test('the Overview: every page with how it stands, and the band on top', () => {
   assert.equal(t.packs.line, '2 packs installed');
   assert.equal(t.plugins.line, 'None installed');
   assert.equal(t.updates.line, 'Version 2.4.0');
-  assert.deepEqual(SO.band(t), { ready: false, line: 'make your stages and choose what times them', look: ['The backups are on the same drive'] });
+  assert.deepEqual(SO.band(t), {
+    ready: false,
+    line: 'make your stages and choose what times them',
+    look: ['The backups are on the same drive']
+  });
   const none = SO.tiles({}, { hw: { id: 'none' } });
   assert.equal(none.hardware.tone, 'warn');
   assert.equal(SO.band(none).ready, false);
@@ -63,12 +67,7 @@ test('the side list by task, and the old pages open where they are now', () => {
     )
   );
   assert(has(app, "if (sub === 'general') return 'display';"));
-  assert(
-    has(
-      app,
-      "if (sub === 'network' || sub === 'connections') return 'sharing';"
-    )
-  );
+  assert(has(app, "if (sub === 'network' || sub === 'connections') return 'sharing';"));
   assert(has(app, 'state.settingsSub = settingsRoute(state.settingsSub);'), 'every way in goes through the route');
   assert(
     has(app, 'return settingsGo({ ...e, s: GENERAL_TOPIC_PAGE[topic.dataset.gtopic] });'),
@@ -111,7 +110,12 @@ test('the Overview: a card per stage, as the Timing Desk sees it, and the band o
   const view = (stage: number, more: object = {}) => ({
     stage: { stage, id: 's' + stage, name: 'Stage ' + stage, type: 'pointToPoint', colour: '#2f9fc5' },
     startType: 'standing',
-    source: { device: 'b', roles: [], outputs: { lights: true, power: true, marshal: true }, tested: new Date(2026, 11, 22, 18, 30 + stage).getTime() },
+    source: {
+      device: 'b',
+      roles: [],
+      outputs: { lights: true, power: true, marshal: true },
+      tested: new Date(2026, 11, 22, 18, 30 + stage).getTime()
+    },
     device: { id: 'b', name: 'Hall board', facts: { inputs: 'pins' } },
     roles: [{}, {}, {}, {}],
     issues: [],
@@ -123,13 +127,26 @@ test('the Overview: a card per stage, as the Timing Desk sees it, and the band o
   const lines = (v: object) => SO.stageLines(v).map((l: { text: string; tone: string }) => l.tone + ' ' + l.text);
   assert.deepEqual(lines(view(2)), ['ok Hall board · 4 sensors', 'ok Lights, power, marshal', 'ok Tested 18:32']);
   const old = view(3, { level: 'warn', issues: [{ level: 'warn', code: 'device', text: 'Board B: older sketch' }] }),
-    none = view(4, { source: null, device: null, level: 'bad', issues: [{ level: 'bad', code: 'noSource', text: 'Nothing times this stage yet' }] }),
+    none = view(4, {
+      source: null,
+      device: null,
+      level: 'bad',
+      issues: [{ level: 'bad', code: 'noSource', text: 'Nothing times this stage yet' }]
+    }),
     keys = view(5, { device: { id: 'keyboard', name: 'Keyboard', facts: { inputs: 'next' } }, source: { device: 'keyboard', roles: [] } });
   assert.deepEqual(lines(old), ['ok Hall board · 4 sensors', 'warn Board B: older sketch', 'ok Tested 18:33']);
   assert.deepEqual(lines(none), ['bad Nothing times this stage yet']);
   assert.deepEqual(lines(keys), ['ok Keyboard · Key F5', 'ok Lights on the screen, no power']);
-  assert.deepEqual(SO.hall([view(1), old, keys]), { ready: true, line: '3 of 3 stages timed, sensors tested 18:33', look: ['Board B: older sketch'] });
-  assert(SO.html(SO.tiles({}, { stages: [view(1), keys], devices: ['Hall board'] }), [view(1), keys]).includes('<b>Ready for the rally night</b>'));
+  assert.deepEqual(SO.hall([view(1), old, keys]), {
+    ready: true,
+    line: '3 of 3 stages timed, sensors tested 18:33',
+    look: ['Board B: older sketch']
+  });
+  assert(
+    SO.html(SO.tiles({}, { stages: [view(1), keys], devices: ['Hall board'] }), [view(1), keys]).includes(
+      '<b>Ready for the rally night</b>'
+    )
+  );
   const all = [view(1), old, none],
     t = SO.tiles({}, { stages: all, devices: ['Hall board', 'keys'] });
   assert.deepEqual(t.hardware, { line: 'Hall board · keys', tone: 'warn', note: 'Board B: older sketch (+1)' });

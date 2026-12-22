@@ -1061,9 +1061,9 @@ function netAccessHtml() {
     ${netAccessBody()}</section>`;
 }
 function netAccessBody() {
-  return `<div class="settings-network-fields"><div class="field"><label for="net-pass">Password for the Director</label><input id="net-pass" type="text" maxlength="40" value="${esc(state.settings.netPassword || '')}" placeholder="none: the Race Director stays on this computer"></div></div><p class="muted">Leave this empty to keep Race Director controls on this computer. Other devices can still watch when sharing is enabled.</p>
-    <div class="row"><button type="button" class="btn" id="net-pairbtn">Pair a phone…</button><span class="muted">A QR code that logs one phone or tablet in to the Race Director, without typing the password.</span></div><div id="net-pair"></div>
-    <p class="muted net-warn">The connection is not encrypted (http), as with most club timing programs: use it on your own club or home wifi, not on a public network. Anyone on the same wifi can watch the race, and could see the password while it is typed; pairing by QR code keeps the password off the phone.</p>`;
+  return `<div class="settings-network-fields"><div class="field"><label for="net-pass">Password for the Director</label><input id="net-pass" type="text" maxlength="40" value="${esc(state.settings.netPassword || '')}" placeholder="none: the Director stays on this computer"></div></div><p class="muted">Leave this empty to keep the Director's controls on this computer. Other devices can still watch when sharing is enabled.</p>
+    <div class="row"><button type="button" class="btn" id="net-pairbtn">Pair a phone…</button><span class="muted">A QR code that logs one phone or tablet in to the Director page, without typing the password.</span></div><div id="net-pair"></div>
+    <p class="muted net-warn">The connection is not encrypted (http), as with most club timing programs: use it on your own club or home wifi, not on a public network. Anyone on the same wifi can follow the rally, and could see the password while it is typed; pairing by QR code keeps the password off the phone.</p>`;
 }
 // part: 'sharing' (Share the race: sharing and the devices), 'phones' (only the bindings of Phones and tablets, drawn by the Race Director page), or all
 async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, part = 'all') {
@@ -1097,7 +1097,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
         ? ''
         : `<p>Open one of these addresses on the other device, or scan its QR code:</p>
       <div class="netlist">${st.urls.length ? st.urls.map((u: { svg: string; url: string }, i: number) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
-      ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Race Director page is closed to other devices.</p>'}
+      ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Director page is closed to other devices.</p>'}
       <p id="net-msg" class="muted" role="status"></p>
       <p class="muted">The first time, Windows may ask whether the app can use the network: allow it on private networks.</p>`;
   };
@@ -1153,7 +1153,7 @@ function bindNetAccess(after?: () => Promise<unknown>) {
         el.innerHTML = `<p class="error" role="alert">${esc(p.error)}</p>`;
         return;
       }
-      el.innerHTML = `<div class="card net-paircard"><strong>Scan this with the phone's camera</strong><p class="muted">It opens the Race Director, logged in. One phone, once; it stays logged in for 12 hours. <span id="net-pairleft"></span></p>
+      el.innerHTML = `<div class="card net-paircard"><strong>Scan this with the phone's camera</strong><p class="muted">It opens the Director page, logged in. One phone, once; it stays logged in for 12 hours. <span id="net-pairleft"></span></p>
         <div class="netlist">${p.urls.length ? p.urls.map((u: { svg: string; url: string }) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url.replace(/#pair=.*/, ''))}</code></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
         <div class="row"><button type="button" class="btn" id="net-pairdone">Done</button><button type="button" class="btn" id="net-pairnew">Another phone</button></div></div>`;
       const left = () => {

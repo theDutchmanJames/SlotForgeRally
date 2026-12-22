@@ -141,9 +141,19 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
 
       // ---- the penalty steps, in Run review ----
       await page('director');
+      await run(`[...document.querySelectorAll('[data-sr-sec]')].find(b=>/Penalty steps/.test(b.textContent)).click();`);
+      await wait(300);
+      assert.ok(await run(`return !!document.getElementById('pad-time').offsetParent`), 'Penalty steps opens');
       await shot('director');
       await type('#pad-time', '3, 7, 15', 400);
       assert.deepEqual(await run('return state.settings.padSeconds'), [3, 7, 15]);
+      await run(`state.tab='hall'; await render(); RunReview.open(HallControl.session(),'e14@2');`);
+      await wait(400);
+      await click('dialog.rh-dlg [data-mode="penalty"]');
+      assert.deepEqual(await run(`return [...document.querySelectorAll('dialog.rh-dlg [data-pen]')].map(b=>b.innerText.trim())`), ['+3 s', '+7 s', '+15 s']);
+      await click('dialog.rh-dlg [data-pen="7"]');
+      assert.equal(await run(`return document.querySelector('dialog.rh-dlg [data-pen="7"]').getAttribute('aria-pressed')`), 'true');
+      await shot('penalty-steps');
       await page('sharing');
       await shot('sharing');
       assert.deepEqual(errors, [], 'no errors on the console');
