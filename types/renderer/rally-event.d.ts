@@ -256,6 +256,116 @@ declare namespace SF {
     runIds: string[];
   }
 
+  // ---- standings (standings.ts) ----
+  interface RallyFilter {
+    classId?: string;
+    groupId?: string;
+    tag?: string;
+    rtr?: boolean;
+  }
+  /** equal totals: who with, and the rule that decided it ('shared': nothing did) */
+  interface RallyTie {
+    with: string[];
+    decidedBy: RallyTieBreak;
+  }
+  interface RallyStandingRow {
+    entryId: string;
+    no: number;
+    driverId: string;
+    classId: string;
+    groupId: string | null;
+    /** the place in its block (in the filtered list when there is a filter); null: no place */
+    pos: number | null;
+    /** '1', 'C1'; 'NC', 'EXC', 'WD', 'DNS' for a car without a place, '' when it still has to run a compared stage */
+    label: string;
+    /** the block's letter; '' for the block that is ranked first */
+    block: string;
+    /** its place without the filter */
+    overallPos: number | null;
+    classPos: number | null;
+    status: 'ok' | 'open' | 'NC' | 'EXC' | 'WD' | 'DNS';
+    /** the total of the compared stages (as shown, or stored) */
+    totalUs: number;
+    /** every stage it has run */
+    soFarUs: number;
+    gapUs: number | null;
+    gapFrontUs: number | null;
+    classGapUs: number | null;
+    /** '3/5': shown instead of a gap in the other blocks */
+    progress: string | null;
+    done: number;
+    /** compared stages without a result */
+    missing: number[];
+    tie: RallyTie | null;
+    /** runs the desk has not accepted yet */
+    unaccepted: number;
+  }
+  interface RallyBlock {
+    id: string;
+    groups: string[];
+    stages: number[];
+    cars: number;
+  }
+  interface RallyStandings {
+    stamp: 'provisional' | 'final';
+    /** how many slots every group has completed ("after stage 3 of 5"); without a rotation: how many stages */
+    after: number;
+    of: number;
+    blocks: RallyBlock[];
+    rows: RallyStandingRow[];
+  }
+  interface RallyStageRow {
+    entryId: string;
+    no: number;
+    classId: string;
+    pos: number | null;
+    classPos: number | null;
+    status: RallyStatus;
+    /** the counted stage time (penalties and counted effects in it); null: none */
+    us: number | null;
+    measuredUs: number | null;
+    gapUs: number | null;
+    classGapUs: number | null;
+    splits: { us: number | null; best: boolean }[];
+    marks: { M: boolean; R: boolean; MT: boolean; edited: boolean; effects: boolean };
+    accepted: boolean;
+    result: RallyResult;
+  }
+  interface RallyMatrixCell {
+    stage: number;
+    us: number | null;
+    shown: string;
+    pos: number | null;
+    classPos: number | null;
+    status: RallyStatus | null;
+    marks: RallyStageRow['marks'];
+    stageWin: boolean;
+    classStageWin: boolean;
+    /** a tie in the standings was decided by this time */
+    tieDecided: boolean;
+    /** the desk's state when the car is on this stage now */
+    live?: string;
+  }
+  interface RallyMatrix {
+    columns: { stage: number; best: number | null; bestEntry: string | null; runs: number }[];
+    rows: (RallyStandingRow & { cells: RallyMatrixCell[] })[];
+    standings: RallyStandings;
+  }
+  interface RallyBest {
+    us: number;
+    entryIds: string[];
+  }
+  interface RallyAwardResult {
+    id: string;
+    label: string;
+    rule: RallyAward['rule'];
+    /** how many cars were in it */
+    cars: number;
+    winners: { entryId: string; us: number | null; count: number | null; stage: number | null; pos: number | null }[];
+    /** lowestTotal and fastestStage: the next one, and how far behind */
+    second: { entryId: string; us: number; gapUs: number } | null;
+  }
+
   // ---- championship (championship.ts) ----
   interface RallyRosterEntry {
     driverId: string;
@@ -265,6 +375,74 @@ declare namespace SF {
     from: number;
     teamId?: string;
     junior?: boolean;
+  }
+  interface RallyChampionship {
+    id: string;
+    name: string;
+    rulebookId: string;
+    rounds: { n: number; eventId?: string; name: string; date: string }[];
+    /** empty: everybody scores */
+    roster: RallyRosterEntry[];
+    teams?: { id: string; name: string }[];
+  }
+  /** what a driver got in one round (a line per class with points per class) */
+  interface RallyRoundScore {
+    driverId: string;
+    /** the best car, the one that scored */
+    entryId: string | null;
+    classId: string | null;
+    /** the driver place (second cars taken out); null: not classified */
+    place: number | null;
+    pts: number;
+    /** the power stage bonus */
+    ps: number;
+    /** excluded: the round may not be dropped */
+    excluded?: boolean;
+    junior?: boolean;
+  }
+  interface RallyRound {
+    n: number;
+    provisional: boolean;
+    scores: RallyRoundScore[];
+  }
+  interface RallySeasonCell {
+    n: number;
+    /** open: the round is still to come; na: the driver was not in it */
+    state: 'open' | 'na' | 'score';
+    /** place points and power stage bonus together */
+    pts: number;
+    ps: number;
+    place: number | null;
+    dropped: boolean;
+    /** the round is not final: shown, not counted yet */
+    provisional: boolean;
+    excluded: boolean;
+  }
+  interface RallySeasonRow {
+    /** the driver, or the team in the team table */
+    id: string;
+    pos: number;
+    cells: RallySeasonCell[];
+    total: number;
+    /** points behind the leader */
+    gap: number;
+    wins: number;
+    seconds: number;
+    /** equal points: who with, and what decided it */
+    tie: { with: string[]; decidedBy: 'mostWins' | 'mostSeconds' | 'bestLast' | 'shared' } | null;
+    guest: boolean;
+  }
+  interface RallySeason {
+    cols: { n: number; name: string; date: string; state: 'open' | 'provisional' | 'final' }[];
+    rows: RallySeasonRow[];
+  }
+
+  /** a run record of the hall (rally-run.d.ts), as far as the results need to know it */
+  interface RallyRunLike {
+    runId: string;
+    entryId: string;
+    stage: number;
+    attempts: unknown[];
   }
 
   // ---- game systems (systems/*.ts) ----

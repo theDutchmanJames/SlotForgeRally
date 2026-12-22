@@ -6,6 +6,8 @@ module.exports = [
   ['rally-rng.test.js', 'node-test'],
   ['rally-rotation.test.js', 'node-test'],
   ['rally-event.test.js', 'node-test'],
+  ['rally-standings.test.js', 'node-test'],
+  ['rally-championship.test.js', 'node-test'],
   ['rally-units.test.js', 'node-test'],
   ['rally-rulebook.test.js', 'node-test'],
   ['rally-stage.test.js', 'node-test'],
