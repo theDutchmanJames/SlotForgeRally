@@ -1,0 +1,777 @@
+// SlotForge Rally engine: one stage's desk (renderer/rally/desk.ts): the states, the commands, jump starts, max time, the marshal, manual times.
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+const D = require('../renderer/rally/desk.js'),
+  S = require('../renderer/rally/stage.js'),
+  K = require('../renderer/rally/corrections.js'),
+  L = require('../renderer/rally/lights.js');
+type Any = any; // the engine's records as the test reads them
+const SEC = 1000000;
+const LOOP = { stage: 1, name: 'Forest Loop', type: 'lapLoop', laps: 3, lengthM: 13.4, lightsBy: 'board' },
+  CLIMB = { stage: 2, name: 'Quarry Climb', type: 'pointToPoint', splits: 2, lengthM: 9.8, lightsBy: 'board' },
+  SNOW = {
+    stage: 4,
+    name: 'Snow Pass',
+    type: 'lapLoop',
+    laps: 4,
+    lengthM: 8.9,
+    lightsBy: 'none',
+    overrides: { run: { startType: 'flying' } }
+  };
+
+// a desk with a clock of its own, so a test reads like an evening
+function bench(stage: Any = CLIMB, rules: object = {}, opts: { order?: string[]; host?: object } = {}) {
+  const cfg = S.cfgFor(stage, rules),
+    host = { ...D.soloHost({ seed: 48213, order: opts.order }), ...(opts.host || {}) },
+    desk = D.create({ stage: cfg.stage, cfg, host });
+  const b: Any = { desk, cfg, host, now: 10 * SEC, out: [], notices: [], zero: 0 };
+  const keep = (r: Any) => {
+    b.out.push(...r.out);
+    b.notices.push(...r.notices);
+    b.last = r;
+    return r;
+  };
+  b.ctx = (by = 'Desk') => ({ nowUs: b.now, wall: 1000000 + b.now / 1000, by });
+  b.cmd = (name: string, args: object = {}, by = 'Desk') => keep(desk.command(name, args, b.ctx(by)));
+  b.ok = (name: string, args: object = {}, by = 'Desk') => {
+    const r = b.cmd(name, args, by);
+    assert.equal(r.error, undefined, `${name}: ${r.error}`);
+    return r;
+  };
+  b.tick = (us: number) => {
+    b.now = us;
+    return keep(desk.tick(us));
+  };
+  b.wait = (sec: number) => b.tick(b.now + Math.round(sec * SEC));
+  // a crossing sec seconds after the last green (zero)
+  b.cross = (role: string, sec: number, more: object = {}) => {
+    const tUs = b.zero + Math.round(sec * SEC);
+    b.now = Math.max(b.now, tUs);
+    return keep(desk.crossing({ role, tUs, source: 'board:A', ...more }));
+  };
+  b.key = (sec: number) => b.cross('next', sec, { source: 'keyboard' });
+  b.green = (sec = 5) => {
+    b.now += Math.round(sec * SEC);
+    b.zero = b.now;
+    return keep(desk.status({ kind: 'green', tUs: b.now, source: 'board:A' }));
+  };
+  b.run = (id = 'e7') => host.run(id, stage.stage);
+  b.result = (id = 'e7') => K.official(b.run(id), cfg);
+  b.state = () => desk.data.state;
+  b.kinds = () => b.notices.map((n: Any) => n.kind);
+  b.power = () => b.out.filter((c: Any) => c.cmd === 'power').map((c: Any) => c.on);
+  b.sent = (cmd: string) => b.out.filter((c: Any) => c.cmd === cmd);
+  // called, no practice, lights, green
+  b.go = (id = 'e7') => {
+    b.ok('call', { entryId: id });
+    b.ok('arm');
+    if (cfg.run.startType !== 'flying') b.ok('start');
+    if (cfg.run.startType === 'standing') b.green();
+    return b;
+  };
+  return b;
+}
+const NO_PRACTICE = { run: { practice: { mode: 'none' } } };
+// what every state looks like
+const REACH: Record<string, (rules?: object) => Any> = {
+  Idle: r => bench(CLIMB, r),
+  CarCalled: r => {
+    const b = bench(CLIMB, r);
+    b.ok('call', { entryId: 'e7' });
+    return b;
+  },
+  Practice: r => {
+    const b = REACH.CarCalled(r);
+    b.ok('practice');
+    return b;
+  },
+  Ready: r => {
+    const b = REACH.CarCalled(r);
+    b.ok('arm');
+    return b;
+  },
+  Countdown: r => {
+    const b = REACH.Ready(r);
+    b.ok('start');
+    return b;
+  },
+  JumpStart: r => {
+    const b = REACH.Countdown(r);
+    b.cross('start', (b.now + SEC) / SEC);
+    return b;
+  },
+  Running: r => {
+    const b = REACH.Countdown(r);
+    b.green();
+    return b;
+  },
+  Finished: r => {
+    const b = REACH.Running(r);
+    b.cross('start', 0.2);
+    b.cross('finish', 26.31);
+    return b;
+  },
+  MaxTime: r => {
+    const b = REACH.Running(r);
+    b.wait(121);
+    return b;
+  },
+  DNF: r => {
+    const b = REACH.Running(r);
+    b.ok('dnf', { reason: 'broken axle' }, 'Director');
+    return b;
+  },
+  Void: r => {
+    const b = REACH.Finished(r);
+    b.ok('rerun', { reason: 'beam miss' });
+    return b;
+  },
+  Closed: r => {
+    const b = bench(CLIMB, r);
+    b.ok('close');
+    return b;
+  }
+};
+
+test('every command refused in every state it is not allowed in', () => {
+  // (ENGINE-SPEC §3.3, by hand: not read from the engine)
+  const MAY: Record<string, string[]> = {
+    call: ['Idle', 'Void'],
+    skip: ['CarCalled'],
+    practice: ['CarCalled'],
+    endPractice: ['Practice'],
+    arm: ['CarCalled', 'Practice'],
+    start: ['Ready'],
+    abort: ['Countdown', 'Ready'],
+    restartJump: ['JumpStart'],
+    stop: ['Running'],
+    breakdown: ['Running', 'Ready', 'Countdown'],
+    dnf: ['Running'],
+    restart: ['Running', 'MaxTime', 'DNF'],
+    continueRun: ['Running'],
+    accept: ['Finished', 'MaxTime', 'DNF'],
+    rerun: ['Finished', 'MaxTime', 'DNF', 'Running', 'Idle'],
+    next: ['Idle', 'Finished'],
+    typeTime: ['CarCalled', 'Ready', 'Running', 'Finished', 'MaxTime', 'Void'],
+    close: ['Idle'],
+    reopen: ['Closed']
+  };
+  let refused = 0;
+  for (const [state, reach] of Object.entries(REACH)) {
+    assert.equal(reach().state(), state);
+    for (const [name, from] of Object.entries(MAY)) {
+      if (from.includes(state)) continue;
+      const b = reach(),
+        before = JSON.stringify([b.desk.snapshot(), [...b.host.records]]);
+      const r = b.desk.command(name, { entryId: 'e7', reason: 'x', us: 27100000 }, { ...b.ctx('Director'), nowUs: b.now + SEC });
+      assert.equal(r.error, `Not possible while ${state}`, `${name} in ${state}`);
+      assert.deepEqual([r.out, r.notices, r.changed.runs], [[], [], []]);
+      assert.equal(JSON.stringify([b.desk.snapshot(), [...b.host.records]]), before, `${name} in ${state} changes nothing`);
+      refused++;
+    }
+  }
+  assert.ok(refused > 170);
+  assert.equal(REACH.Running().cmd('continueRun').error, 'Not possible while Running', 'only after a marshal stop');
+  assert.equal(REACH.Idle().cmd('dance').error, 'This command is not known.');
+});
+
+test('happy path standing start: call → practice 2 laps → ready → countdown → running → finished → accept', () => {
+  const b = bench(LOOP);
+  b.ok('call', { entryId: 'e7' });
+  assert.equal(b.state(), 'CarCalled');
+  b.ok('practice');
+  assert.equal(b.state(), 'Practice');
+  b.zero = b.now;
+  for (const t of [1, 15.2, 29.4]) b.cross('lap', t);
+  assert.equal(b.state(), 'Ready');
+  b.wait(3);
+  b.ok('start');
+  assert.equal(b.state(), 'Countdown');
+  const [cd] = b.sent('countdown');
+  assert.deepEqual([cd.stage, cd.schedule.reds, cd.onJump, cd.maxCutUs], [1, 5, 'abort', 120 * SEC]);
+  b.green();
+  assert.equal(b.state(), 'Running');
+  for (const t of [0.21, 14.2, 28.1]) b.cross('lap', t);
+  assert.equal(b.desk.view(b.now + 2 * SEC).lap, 3);
+  assert.equal(b.desk.view(b.now + 2 * SEC).clockUs, 30.1 * SEC);
+  b.cross('lap', 42.31);
+  assert.equal(b.state(), 'Finished');
+  assert.equal(b.result().accepted, false);
+  b.ok('accept');
+  assert.equal(b.state(), 'Idle');
+  const o = b.result();
+  assert.deepEqual([o.status, o.measuredUs, o.shownUs, o.accepted, o.marks.M], ['ok', 42310000, 42310000, true, false]);
+  assert.deepEqual(b.kinds(), ['called', 'practiceDone', 'green', 'finished']);
+  const r = b.run();
+  assert.deepEqual(r.attempts.map((a: Any) => [a.kind, a.end]), [['practice', 'finished'], ['timed', 'finished']]); // prettier-ignore
+  assert.equal(b.host.audits.pop().action, 'accept');
+});
+
+test('practice ends by itself after N laps', () => {
+  const b = bench(LOOP, { run: { practice: { laps: 1 } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('practice');
+  b.zero = b.now;
+  b.cross('lap', 1);
+  assert.equal(b.state(), 'Practice');
+  b.cross('lap', 14);
+  assert.equal(b.state(), 'Ready');
+  // point-to-point: start → finish is one
+  const c = bench(CLIMB);
+  c.ok('call', { entryId: 'e7' });
+  c.ok('practice');
+  c.zero = c.now;
+  for (const [role, t] of [['start', 1], ['finish', 27], ['start', 40]] as [string, number][]) c.cross(role, t); // prettier-ignore
+  assert.equal(c.state(), 'Practice');
+  c.cross('finish', 66);
+  assert.equal(c.state(), 'Ready');
+  assert.equal(c.result().status, null, 'practice never counts');
+});
+
+test('time-limited practice ends on time', () => {
+  const b = bench(LOOP, { run: { practice: { mode: 'time', timeSec: 60 } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('practice');
+  b.wait(59.9);
+  assert.equal(b.state(), 'Practice');
+  b.wait(0.1);
+  assert.equal(b.state(), 'Ready');
+  assert.equal(bench(LOOP, NO_PRACTICE).cmd('practice').error, 'Not possible while Idle');
+  const none = bench(LOOP, NO_PRACTICE);
+  none.ok('call', { entryId: 'e7' });
+  assert.match(none.cmd('practice').error, /no practice/);
+});
+
+// a jump: the start beam a second before green
+const jump = (b: Any) => b.cross('start', (b.now + SEC) / SEC);
+const relight = (b: Any) => {
+  b.zero = 0;
+  jump(b);
+};
+
+test('jump start: first jump restarts, second gives +5 s', () => {
+  // DATA: car 18 Fleur Kok on Stage 5
+  const b = bench(CLIMB);
+  b.ok('call', { entryId: 'e18' });
+  b.ok('arm');
+  b.ok('start');
+  relight(b);
+  assert.equal(b.state(), 'JumpStart');
+  assert.equal(b.power().pop(), false, 'the power is cut');
+  b.ok('restartJump');
+  assert.equal(b.state(), 'Countdown');
+  relight(b);
+  assert.equal(b.state(), 'Countdown', 'it runs on');
+  b.green(6);
+  b.cross('finish', 21.66);
+  assert.equal(b.state(), 'Finished');
+  const o = b.result('e18');
+  assert.deepEqual([o.measuredUs, o.shownUs], [21660000, 26660000]);
+  assert.deepEqual(o.penalties.map((p: Any) => [p.us, p.source]), [[5000000, 'jump']]); // prettier-ignore
+  assert.deepEqual(b.run('e18').attempts.map((a: Any) => a.end), ['jump', 'finished']); // prettier-ignore
+  assert.equal(b.desk.view(b.now).jumps, 2);
+});
+
+test('jump start restart mode always restarts', () => {
+  const b = bench(CLIMB, { run: { jump: { mode: 'restart' } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  for (let i = 0; i < 4; i++) {
+    relight(b);
+    assert.equal(b.state(), 'JumpStart');
+    b.ok('restartJump');
+  }
+  assert.ok(b.sent('countdown').every((c: Any) => c.onJump === 'abort'));
+});
+
+test('penalty mode continues with +5 s', () => {
+  const b = bench(CLIMB, { run: { jump: { mode: 'penalty' } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  b.desk.status({ kind: 'jump', tUs: b.now + 2 * SEC, source: 'board:A' });
+  // the board says it and the beam shows it: one jump
+  relight(b);
+  b.green(6);
+  b.cross('finish', 26);
+  assert.deepEqual([b.result().shownUs, b.result().penalties.length], [31000000, 1]);
+});
+
+test('ignore mode only notes it', () => {
+  const b = bench(CLIMB, { run: { jump: { mode: 'ignore' } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  relight(b);
+  b.green(6);
+  b.cross('finish', 26);
+  assert.deepEqual([b.result().shownUs, b.result().penalties], [26000000, []]);
+  assert.equal(b.run().attempts[0].jump.ledTo, 'note');
+  assert.ok(b.kinds().includes('jumpStart'));
+});
+
+test('jump sends onJump abort, then continue, to the board', () => {
+  const b = REACH.JumpStart();
+  b.ok('restartJump');
+  assert.deepEqual(b.sent('countdown').map((c: Any) => c.onJump), ['abort', 'continue']); // prettier-ignore
+});
+
+test('a jump that arrives after the green is still a jump; inside the tolerance it is not', () => {
+  const b = REACH.Running();
+  b.cross('start', -0.05);
+  assert.equal(b.state(), 'JumpStart');
+  const c = REACH.Running({ run: { jump: { toleranceMs: 50 } } });
+  c.cross('start', -0.05);
+  assert.equal(c.state(), 'Running');
+});
+
+test('missing board green raises noGreen', () => {
+  const b = REACH.Countdown();
+  const a = b.run().attempts[0],
+    end = a.countdownUs + L.greenUs(a.schedule);
+  b.tick(end + 1.9 * SEC);
+  assert.ok(!b.kinds().includes('noGreen'));
+  b.tick(end + 2 * SEC);
+  assert.equal(b.kinds().filter((k: string) => k === 'noGreen').length, 1);
+  assert.equal(b.state(), 'Countdown', 'the engine gives no green of its own');
+  b.ok('abort');
+  assert.equal(b.state(), 'Ready');
+  assert.equal(b.sent('abortCountdown').length, 1);
+  assert.equal(b.run().attempts[0].end, 'aborted');
+  assert.equal(b.result().status, null);
+});
+
+test('software lights: the engine lights the reds and gives green', () => {
+  const b = bench({ ...LOOP, lightsBy: 'software' }, { run: { lights: { randomDelayMs: [700, 700] } } });
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  const t0 = b.now;
+  for (let i = 0; i < 100; i++) b.wait(0.05);
+  assert.equal(b.state(), 'Running');
+  assert.deepEqual(b.sent('lights').map((c: Any) => [c.reds, c.green]), [[1, false], [2, false], [3, false], [4, false], [5, false], [0, true]]); // prettier-ignore
+  assert.equal(b.run().attempts[0].greenUs, t0 + 4700000, 'the scheduled µs, not the tick');
+  b.wait(2);
+  assert.deepEqual([b.sent('lights').pop().reds, b.sent('lights').pop().green], [0, false]);
+  assert.equal(b.sent('countdown').length, 0);
+  // a crossing that comes before the tick of the green is no jump
+  const c = bench({ ...LOOP, lightsBy: 'software' }, { run: { lights: { randomDelayMs: [700, 700] } } });
+  c.ok('call', { entryId: 'e7' });
+  c.ok('arm');
+  c.ok('start');
+  c.zero = c.now + 4700000;
+  c.cross('lap', 0.2);
+  assert.equal(c.state(), 'Running');
+  assert.equal(c.desk.view(c.now).timing.reactionUs, 200000);
+});
+
+test('max time exactly at the limit is a finish of 120.00', () => {
+  const b = REACH.Running();
+  b.cross('finish', 120);
+  assert.equal(b.state(), 'Finished');
+  assert.deepEqual([b.result().status, b.result().shownUs], ['ok', 120000000]);
+});
+
+test('max time one µs over is MT', () => {
+  const b = REACH.Running();
+  b.cross('finish', 120.000001);
+  assert.equal(b.state(), 'MaxTime');
+  assert.deepEqual([b.result().status, b.result().shownUs], ['MT', 120000000]);
+  const c = REACH.Running();
+  c.wait(100);
+  assert.ok(c.kinds().includes('maxTimeWarning'));
+  c.wait(20);
+  assert.equal(c.state(), 'Running', 'at the limit it may still finish');
+  c.tick(c.now + 1);
+  assert.equal(c.state(), 'MaxTime');
+  assert.equal(c.power().pop(), false);
+});
+
+test('late finish crossing inside the grace turns MT back into finished', () => {
+  const b = REACH.Running();
+  b.wait(120.05);
+  assert.equal(b.state(), 'MaxTime');
+  b.wait(0.3);
+  b.cross('finish', 119.98);
+  assert.equal(b.state(), 'Finished');
+  assert.deepEqual([b.result().status, b.result().measuredUs], ['ok', 119980000]);
+  assert.ok(b.result().flags.includes('lateFinish'));
+  const a = b.host.audits.pop();
+  assert.deepEqual([a.action, a.by, a.before.status, a.after.status], ['lateFinish', 'System', 'MT', 'ok']);
+});
+
+test('late finish crossing after the grace stays MT', () => {
+  const b = REACH.Running();
+  b.wait(120.05);
+  b.wait(0.6);
+  b.cross('finish', 119.98);
+  assert.equal(b.state(), 'MaxTime');
+  assert.equal(b.result().status, 'MT');
+  assert.equal(b.desk.crossings().pop().verdict, 'late', 'kept raw');
+});
+
+test('board maxCut and engine timer: the first wins, the second is logged', () => {
+  const b = REACH.Running();
+  b.now = b.zero + 120 * SEC;
+  b.desk.status({ kind: 'maxCut', tUs: b.now - 100, source: 'board:A' });
+  assert.equal(b.state(), 'MaxTime');
+  assert.equal(b.run().attempts[0].cut.by, 'board');
+  b.wait(0.1);
+  assert.deepEqual(b.desk.data.log.map((l: Any) => l.source), ['timer']); // prettier-ignore
+  assert.equal(b.result().measuredUs, 120000000);
+  const c = REACH.Running();
+  c.wait(120.01);
+  assert.equal(c.run().attempts[0].cut.by, 'timer');
+  c.desk.status({ kind: 'maxCut', tUs: c.now, source: 'board:A' });
+  assert.deepEqual(c.desk.data.log.map((l: Any) => [l.kind, l.state]), [['maxCut', 'MaxTime']]); // prettier-ignore
+  assert.equal(c.run().attempts[0].cut.by, 'timer');
+});
+
+test('maxCut after a finish is ignored', () => {
+  const b = REACH.Finished();
+  b.desk.status({ kind: 'maxCut', tUs: b.zero + 120 * SEC, source: 'board:A' });
+  assert.equal(b.state(), 'Finished');
+  assert.equal(b.result().status, 'ok');
+  assert.equal(b.desk.data.log.length, 1);
+});
+
+test('atMaxTime dnf gives DNF', () => {
+  const b = REACH.Running({ run: { atMaxTime: 'dnf' } });
+  b.wait(121);
+  assert.equal(b.state(), 'DNF');
+  assert.deepEqual([b.result().status, b.result().shownUs], ['DNF', null]);
+});
+
+test('breakdown gives max time', () => {
+  // DATA: car 9 Eva de Boer on Stage 3
+  const b = bench({ stage: 3, type: 'crossover', laps: 2, lightsBy: 'board' }).go('e9');
+  b.wait(40);
+  b.ok('breakdown', { reason: 'broken guide' });
+  assert.equal(b.state(), 'MaxTime');
+  const o = b.result('e9');
+  assert.deepEqual([o.status, o.shownUs, o.reason], ['MT', 120000000, 'breakdown']);
+  b.cross('lap', 50, { lane: 2 });
+  assert.equal(b.state(), 'MaxTime', 'what comes after it does not count');
+  // also from the line, before the start
+  const c = REACH.Ready();
+  c.ok('breakdown');
+  assert.equal(c.result().status, 'MT');
+  const e = REACH.Countdown();
+  e.ok('breakdown');
+  assert.equal(e.sent('abortCountdown').length, 1);
+});
+
+test('breakdown with the dnf rule', () => {
+  const b = REACH.Running({ run: { breakdown: 'dnf' } });
+  b.ok('breakdown');
+  assert.equal(b.state(), 'DNF');
+  assert.equal(b.result().status, 'DNF');
+});
+
+test('the Director can stop a run as DNF, with a reason', () => {
+  assert.match(REACH.Running().cmd('dnf', { reason: 'x' }).error, /Director/);
+  assert.match(REACH.Running().cmd('dnf', {}, 'Director').error, /reason/);
+  assert.equal(REACH.DNF().result().status, 'DNF');
+});
+
+test('restart refused at 0 allowed, allowed at 1 with a reason, old attempt kept', () => {
+  const b = REACH.Running();
+  assert.match(b.cmd('restart', { reason: 'marshal in the way' }).error, /no restarts/);
+  const c = REACH.MaxTime({ run: { restartsAllowed: 1 } });
+  assert.equal(c.cmd('restart').error, 'Give a reason.');
+  c.ok('restart', { reason: 'marshal in the way' }, 'Director');
+  assert.equal(c.state(), 'Ready');
+  assert.deepEqual([c.run().attempts[0].end, c.result().status], ['restarted', null]);
+  const a = c.host.audits.pop();
+  assert.deepEqual([a.action, a.by, a.reason], ['restart', 'Director', 'marshal in the way']);
+  c.ok('start');
+  c.green();
+  assert.match(c.cmd('restart', { reason: 'again' }).error, /has had its restart/);
+  c.cross('finish', 26);
+  assert.deepEqual([c.result().measuredUs, c.run().attempts.length], [26000000, 2]);
+});
+
+test('marshal stop: power off; continue keeps the clock; rerun voids; breakdown gives MT', () => {
+  const held = () => {
+    const b = REACH.Running();
+    b.cross('start', 0.2);
+    b.cross('marshal', 10);
+    return b;
+  };
+  const b = held();
+  assert.deepEqual([b.state(), b.desk.data.held, b.power().pop()], ['Running', true, false]);
+  assert.equal(b.sent('marshalAck').length, 1);
+  assert.ok(b.kinds().includes('marshalStop'));
+  b.wait(8);
+  b.ok('continueRun');
+  assert.deepEqual([b.desk.data.held, b.power().pop()], [false, true]);
+  b.cross('finish', 40);
+  assert.equal(b.result().measuredUs, 40000000, 'the clock never stopped');
+  const c = held();
+  c.ok('rerun', { reason: 'car hit by another' }, 'Director');
+  assert.deepEqual([c.state(), c.run().attempts[0].end, c.result().status], ['Void', 'void', null]);
+  const e = held();
+  e.ok('breakdown');
+  assert.equal(e.result().status, 'MT');
+  const m = REACH.Running({ run: { marshalButton: 'maxTime' } });
+  m.cross('marshal', 10);
+  assert.deepEqual([m.state(), m.result().reason], ['MaxTime', 'marshal']);
+  const i = REACH.Running({ run: { marshalButton: 'ignore' } });
+  i.cross('marshal', 10);
+  assert.deepEqual([i.state(), i.desk.data.held, i.sent('marshalAck').length], ['Running', false, 1]);
+});
+
+test('power commands per power.mode and cutAt', () => {
+  // the power as it was at: called, ready, countdown, running, finished, accepted
+  const seen = (power: object, stage: Any = CLIMB) => {
+    const b = bench(stage, { run: { power, practice: { mode: 'none' } } }),
+      p: (boolean | null)[] = [],
+      look = () => p.push(b.desk.data.power);
+    b.ok('call', { entryId: 'e7' });
+    look();
+    b.ok('arm');
+    look();
+    if (stage === CLIMB) b.ok('start');
+    else b.zero = b.now + SEC;
+    look();
+    if (stage === CLIMB) b.green();
+    else b.cross('lap', 0);
+    look();
+    if (stage === CLIMB) b.cross('finish', 26);
+    else for (const t of [12, 24, 36, 48]) b.cross('lap', t);
+    look();
+    b.ok('accept');
+    look();
+    return p.map(x => (x ? 1 : 0)).join('');
+  };
+  assert.equal(seen({ mode: 'countdown' }), '001100');
+  assert.equal(seen({ mode: 'green' }), '000100');
+  assert.equal(seen({ mode: 'always' }), '111101');
+  assert.equal(seen({ mode: 'countdown', cutAt: 'maxOnly' }), '001110');
+  assert.equal(seen({ mode: 'countdown' }, SNOW), '011100', 'a flying start needs power before it');
+  const j = REACH.JumpStart({ run: { power: { cutOnJump: false } } });
+  assert.equal(j.desk.data.power, true);
+  const off = REACH.Ready({ run: { power: { boardMaxCut: false } } });
+  assert.equal(off.sent('arm')[0].maxCutUs, null);
+});
+
+test('flying start: armed, the first crossing starts the clock', () => {
+  const b = bench(SNOW);
+  b.ok('call', { entryId: 'e12' });
+  b.ok('arm');
+  assert.match(b.cmd('start').error, /first crossing/);
+  b.zero = b.now + 2 * SEC;
+  b.cross('lap', 0);
+  assert.equal(b.state(), 'Running');
+  for (const t of [12.1, 23.96, 36.1, 48.21]) b.cross('lap', t);
+  assert.deepEqual([b.state(), b.result('e12').measuredUs], ['Finished', 48210000]);
+  // called off before the car came round: no attempt
+  const c = bench(SNOW);
+  c.ok('call', { entryId: 'e12' });
+  c.ok('arm');
+  c.ok('abort');
+  assert.deepEqual([c.state(), c.run('e12').attempts.length, c.desk.data.power], ['CarCalled', 0, false]);
+});
+
+test('start on track power: from the board, else from the command', () => {
+  const rules = { run: { startType: 'power' } };
+  const b = bench(CLIMB, rules).go();
+  assert.equal(b.state(), 'Running');
+  const t = b.now;
+  b.desk.status({ kind: 'powerOn', tUs: t + 3000, source: 'board:A' });
+  b.zero = t;
+  b.cross('finish', 26);
+  assert.equal(b.result().measuredUs, 25997000);
+  const c = bench(CLIMB, rules).go();
+  c.zero = c.now;
+  c.cross('finish', 26);
+  assert.equal(c.result().measuredUs, 26000000);
+});
+
+test('beam held warning in Ready', () => {
+  const b = REACH.Ready();
+  b.cross('start', b.now / SEC + 1);
+  assert.deepEqual([b.state(), b.kinds().pop()], ['Ready', 'beamHeld']);
+  assert.equal(b.run().attempts.length, 0);
+});
+
+test('stray crossings while idle stay out of runs', () => {
+  for (const s of ['Idle', 'CarCalled', 'Closed', 'Void']) {
+    const b = REACH[s](),
+      runs = JSON.stringify([...b.host.records]);
+    b.cross('finish', b.now / SEC + 1);
+    assert.equal(b.state(), s);
+    assert.equal(b.desk.data.stray.length, 1);
+    assert.equal(JSON.stringify([...b.host.records]), runs);
+  }
+});
+
+test('typed time marks M', () => {
+  // DATA: car 14 Mila Bos on Stage 2: split 2 missed the car and the board never closed the run
+  const b = bench(CLIMB).go('e14');
+  b.cross('start', 0.2);
+  b.cross('split1', 8.8);
+  b.wait(40);
+  assert.equal(b.cmd('typeTime', { us: 27100000, from: 'stopwatch' }).error, 'Give a reason.');
+  assert.equal(b.cmd('typeTime', { reason: 'x' }).error, 'Give a time.');
+  b.ok('typeTime', { us: 27100000, from: 'stopwatch', reason: 'split 2 beam missed; stopwatch' }, 'Director');
+  assert.equal(b.state(), 'Finished');
+  const o = b.result('e14');
+  assert.deepEqual([o.status, o.shownUs, o.marks.M], ['ok', 27100000, true]);
+  const a = b.host.audits.pop();
+  assert.deepEqual(
+    [a.action, a.before.stageShown, a.after.stageShown, a.reason],
+    ['typeTime', null, '27.10', 'split 2 beam missed; stopwatch']
+  );
+  b.cross('finish', 60);
+  assert.equal(b.state(), 'Finished', 'a crossing after it changes nothing');
+  assert.equal(b.result('e14').shownUs, 27100000);
+  // from a car that was only called, after max time, and over the max time
+  const c = REACH.CarCalled();
+  c.ok('typeTime', { us: 26000000, from: 'timeCard', reason: 'no hardware' });
+  assert.equal(c.result().shownUs, 26000000);
+  const m = REACH.MaxTime();
+  m.ok('typeTime', { us: 99000000, from: 'video', reason: 'finish beam' });
+  assert.deepEqual([m.state(), m.result().status, m.result().shownUs], ['Finished', 'ok', 99000000]);
+  const over = REACH.CarCalled();
+  over.ok('typeTime', { us: 130000000, from: 'stopwatch', reason: 'x' });
+  assert.deepEqual([over.state(), over.result().status], ['MaxTime', 'MT']);
+});
+
+test('keyboard finish marks M, keyboard split does not', () => {
+  const b = REACH.Running();
+  b.cross('start', 0.2);
+  b.key(8.4);
+  b.cross('split2', 17.9);
+  b.cross('finish', 26.3);
+  assert.deepEqual([b.result().marks.M, b.result().splits], [false, [8400000, 17900000]]);
+  const c = REACH.Running();
+  for (const t of [8.4, 17.9, 26.3]) c.key(t);
+  assert.deepEqual([c.state(), c.result().marks.M, c.result().shownUs], ['Finished', true, 26300000]);
+  // the sensor's crossing comes in a little later: it wins, and the mark goes
+  c.cross('finish', 26.31);
+  assert.deepEqual([c.state(), c.result().marks.M, c.result().shownUs], ['Finished', false, 26310000]);
+});
+
+test('manual stop is the finish, marked M', () => {
+  const b = REACH.Running();
+  b.wait(27);
+  b.ok('stop');
+  assert.deepEqual([b.state(), b.result().marks.M, b.result().measuredUs], ['Finished', true, 27000000]);
+});
+
+test('call repeated after 90 s; late to the line offered after two repeats', () => {
+  const b = REACH.CarCalled();
+  assert.match(b.cmd('lateToLine').error, /often enough/);
+  b.wait(89);
+  assert.deepEqual(b.kinds(), ['called']);
+  b.wait(1);
+  assert.deepEqual([b.kinds(), b.desk.data.lateOffer], [['called', 'calledAgain'], false]);
+  b.wait(90);
+  assert.equal(b.desk.data.lateOffer, true);
+  b.ok('lateToLine');
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('finish', 26);
+  assert.equal(b.result().shownUs, 36000000);
+  const quiet = REACH.CarCalled({ run: { callRepeatSec: 0 } });
+  quiet.wait(900);
+  assert.deepEqual(quiet.kinds(), ['called']);
+});
+
+test('autoAccept accepts after N seconds', () => {
+  const b = REACH.Finished({ run: { autoAcceptSec: 10 } });
+  b.wait(9.9);
+  assert.equal(b.state(), 'Finished');
+  b.wait(0.1);
+  assert.deepEqual([b.state(), b.result().accepted, b.host.audits.pop().by], ['Idle', true, 'System']);
+});
+
+test("skip keeps the car's turn", () => {
+  const b = bench(CLIMB, {}, { order: ['e7', 'e1', 'e4'] });
+  b.run('e7'); // (the solo host learns the stage)
+  b.ok('next');
+  assert.equal(b.desk.data.entryId, 'e7');
+  b.ok('skip');
+  assert.equal(b.state(), 'Idle');
+  b.ok('next');
+  assert.equal(b.desk.data.entryId, 'e1');
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('finish', 26);
+  b.ok('next');
+  assert.deepEqual([b.state(), b.desk.data.entryId, b.result('e1').accepted], ['CarCalled', 'e7', true], 'next accepts first');
+});
+
+test('close refused while runs are missing; reopen logged', () => {
+  const b = bench(CLIMB, {}, { host: { missing: () => ['e1', 'e2'] } });
+  assert.equal(b.cmd('close').error, '2 cars have no result on this stage yet.');
+  assert.equal(b.state(), 'Idle');
+  b.ok('close', { force: true, reason: 'late' }, 'Director');
+  assert.equal(b.state(), 'Closed');
+  assert.equal(b.power().pop(), false);
+  assert.deepEqual(b.host.audits.pop().after, { missing: ['e1', 'e2'] });
+  b.ok('reopen', { reason: 'one more run' });
+  assert.deepEqual([b.state(), b.host.audits.pop().action], ['Idle', 'reopen']);
+  bench(CLIMB).ok('close');
+});
+
+test('marshal notes on the run, with their moment', () => {
+  const b = REACH.Running();
+  b.wait(12);
+  b.ok('note', { kind: 'offTrack', text: 'hairpin' }, 'Marshal');
+  assert.deepEqual(b.result().status, null);
+  b.cross('finish', 26);
+  b.ok('note', { kind: 'other', text: 'loose braid' });
+  assert.deepEqual(b.result().notes.map((n: Any) => [n.kind, n.by, n.atUs]), [['offTrack', 'Marshal', 12000000], ['other', 'Desk', undefined]]); // prettier-ignore
+  assert.match(b.cmd('note', { kind: 'gossip' }).error, /not known/);
+});
+
+test('a re-run from the finished desk and from an idle one', () => {
+  const b = REACH.Void();
+  assert.match(b.cmd('call', { entryId: 'e1' }).error, /re-run of another car/);
+  b.ok('call');
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('finish', 25);
+  b.ok('accept');
+  assert.deepEqual([b.result().marks.R, b.result().shownUs, b.run().attempts[0].end], [true, 25000000, 'void']);
+  assert.equal(b.cmd('rerun', { reason: 'x' }).error, 'Which car?');
+  b.ok('rerun', { entryId: 'e7', reason: 'power relay' }, 'Director');
+  assert.deepEqual([b.state(), b.desk.data.entryId, b.result().status], ['Void', 'e7', null]);
+});
+
+test('a late crossing that undoes the finish puts the car back on its run', () => {
+  // two laps from the keyboard and one stray pulse: the ghost filter needs the crossing that came in last
+  const b = bench(LOOP).go();
+  for (const t of [0.2, 14, 28]) b.cross('lap', t);
+  b.key(29.5); // (a key press too early: lap 3 is not over; ghost)
+  assert.equal(b.state(), 'Running');
+  b.key(40);
+  assert.equal(b.state(), 'Finished');
+  b.cross('lap', 40.6); // the sensor saw it later
+  assert.deepEqual([b.state(), b.result().measuredUs, b.result().marks.M], ['Finished', 40600000, false]);
+});
+
+test('hall stop: no power, a countdown is called off, a running car is held', () => {
+  const b = REACH.Countdown();
+  const r = b.desk.hallStop(b.ctx('Director'));
+  assert.equal(b.state(), 'Ready');
+  assert.ok(r.out.some((c: Any) => c.cmd === 'abortCountdown') && r.out.some((c: Any) => c.cmd === 'power' && !c.on));
+  const c = REACH.Running();
+  c.desk.hallStop(c.ctx('Director'));
+  assert.deepEqual([c.state(), c.desk.data.held, c.desk.data.power], ['Running', true, false]);
+  c.ok('continueRun');
+  assert.equal(c.desk.data.power, true);
+});
+
+test('the view says what can be done now', () => {
+  assert.deepEqual(REACH.Idle().desk.view(0).commands, ['call', 'rerun', 'next', 'close']);
+  assert.deepEqual(REACH.Finished().desk.view(0).commands, ['accept', 'rerun', 'next', 'note', 'typeTime']);
+  const v = REACH.Countdown();
+  assert.equal(v.desk.view(v.now + 1.5 * SEC).lights.reds, 2);
+});
