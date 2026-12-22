@@ -189,6 +189,11 @@ test('the fields of a rulebook: every rule has a control, and gives back what th
   assert.deepEqual(warnings, []);
   assert.deepEqual([rulebook.champ.points[0], rulebook.game.tyres.table.gravelSoft.wet, rulebook.penalties.own[0].sec], [30, 7, 10]);
   assert.match(f.html({ key: 'run.maxTimeSec', type: 'rallyrule' }), /Default: 120/);
+  // the form says what differs, in all and per part
+  const said = f.words('rulebooks', { name: 'N' });
+  assert.match(said.say.map((x: Any) => x.t).join(''), /^The Default rulebook with \d+ other rules: /);
+  assert.deepEqual([said.ready.ok, said.rail.timing.rail, said.rail.powerStage.rail], [true, '1 rule changed', 'As the Default']); // prettier-ignore
+  assert.equal(form('rulebooks').words('rulebooks', { name: '' }).ready.text, 'Give it a name');
   // an empty number is the default again, a word that is typed changes nothing else
   set('run.maxTimeSec', '', '');
   assert.equal(value('run.maxTimeSec'), 120);
@@ -246,6 +251,9 @@ test('the form of a rally makes an event the hall can run: stages, classes, entr
   const entries = f.value({ key: 'entries' });
   assert.deepEqual(entries.map((e: Any) => [e.no, e.carName, e.classId, e.tags, e.rtr]), W.entries().map((e: Any) => [e.no, e.carName, e.classId, e.tags, e.rtr])); // prettier-ignore
   act('rotation', 'groups');
+  const said = f.words('events', { name: 'Club Night 4', date: '2027-01-26' });
+  assert.deepEqual([said.say.map((x: Any) => x.t).join(''), said.ready.ok, said.rail.plan.rail], ['22 entries on 5 stages, in 4 groups.', true, '4 groups']); // prettier-ignore
+  assert.equal(form('events').words('events', { name: 'New' }).ready.text, 'Add the stages');
   const done = f.finish(build(f, { name: 'Club Night 4', date: '2027-01-26', rulebookId: 'winter-series' }));
   assert.equal(done.error, undefined);
   const { event, rulebook } = R.eventOf({ id: 'n4', ...done.patch }, refs());

@@ -211,6 +211,7 @@ function openForm(e: string, item?: any, preset?: any) {
     if (!again) return false;
     const at = el.dataset.rv;
     redrawRally(again);
+    sayDraw(); // (the header, the sentence and the side list follow)
     // (the control that was used was drawn again: the keyboard keeps its place)
     if (at !== undefined && again.includes(boxEl.dataset.rf!)) dlg.querySelector(`.rf[data-rf="${boxEl.dataset.rf}"] [data-rv="${CSS.escape(at)}"]`)?.focus(); // prettier-ignore
     return true;
@@ -303,9 +304,14 @@ function openForm(e: string, item?: any, preset?: any) {
       ? {}
       : {
           navLabel: `The sections of this ${s.label.toLowerCase()}`,
-          caption: e === 'slotcars' ? 'This car' : sheet ? `This ${s.label.toLowerCase()}` : 'This system',
+          caption: e === 'slotcars' ? 'This car' : sheet || rally ? `This ${s.label.toLowerCase()}` : 'This system',
           save: `Save ${s.label.toLowerCase()}`,
-          usedNone: e === 'tracks' ? 'No race setup races on it yet.' : 'Not used yet. Choose it under Rules and systems in a race setup.',
+          usedNone:
+            e === 'tracks'
+              ? 'No race setup races on it yet.'
+              : e === 'rulebooks'
+                ? 'No rally uses it yet. Choose it in a rally.'
+                : 'Not used yet. Choose it under Rules and systems in a race setup.',
           usedIcon: 'racesetups',
           ...(sheet ? { more: DbSheet.moreHtml(e, item) } : {})
         };
@@ -550,11 +556,13 @@ function openForm(e: string, item?: any, preset?: any) {
           })
         : sheet
           ? DbSheet.rail(e, v, sheetCtx)
-          : SystemWords.rail(e, v, {
-              ...rctx,
-              defaults: defaultsOf,
-              lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
-            });
+          : rally
+            ? rally.words(e, v).rail
+            : SystemWords.rail(e, v, {
+                ...rctx,
+                defaults: defaultsOf,
+                lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
+              });
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
       visible[x.id] = x.groups.some(g => g.fields.some(f => isShown(f, getValue)));
@@ -596,7 +604,9 @@ function openForm(e: string, item?: any, preset?: any) {
           ? carSheet(v)
           : sheet
             ? DbSheet.describe(e, v, sheetCtx)
-            : SystemWords.describe(e, v, rctx);
+            : rally
+              ? rally.words(e, v)
+              : SystemWords.describe(e, v, rctx);
     const pills = byId('rspills'),
       ready = byId('rsready'),
       tile = byId('rstile');

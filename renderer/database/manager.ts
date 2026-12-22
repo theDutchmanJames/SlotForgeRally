@@ -267,6 +267,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const sysCard = (i: any) => {
     // any: dynamic key (a record of any kind, read by its schema's keys)
     const t = titleOf(e, i),
+      usedDef = s.used && state.schema[s.used.entity],
+      usedOne = String(usedDef?.label || 'Race setup'),
+      usedMany = String(usedDef?.plural || 'Race setups'),
       used = s.used ? (state.refs[s.used.entity] || []).filter((r: any) => r && r[s.used.key] === i.id) : []; // any: dynamic key (a record of any kind, read by its schema's keys)
     const facts = (s.card || [])
       .map((k: string) => {
@@ -280,14 +283,18 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       .join('');
     return `<article class="rscard syscard ss-${sysLook![1]}"${canView ? ` data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"` : ''}><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(sysLook![0], { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(s.label)}</div><div class="rsname">${esc(t)}</div></div>${rowMark(e, i)}</div>
       <div class="rsfacts sysfacts">${facts || '<p class="muted">The standard settings.</p>'}</div></div>
-      <section class="rslinked" aria-label="Race setups that use ${esc(t)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + (used.length === 1 ? ' race setup' : ' race setups') : 'Not used yet'}</span></div>${
-        used.length
-          ? `<div class="rspills">${used
-              .slice(0, 3)
-              .map((r: SF.RecordBase) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
-              .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
-          : '<p class="rslinked-empty">Choose it under Rules and systems in a race setup.</p>'
-      }</section><div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
+      ${
+        !s.used
+          ? ''
+          : `<section class="rslinked" aria-label="${esc(usedMany)} that use ${esc(t)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? `${used.length} ${(used.length === 1 ? usedOne : usedMany).toLowerCase()}` : 'Not used yet'}</span></div>${
+              used.length
+                ? `<div class="rspills">${used
+                    .slice(0, 3)
+                    .map((r: SF.RecordBase) => `<span class="rspill">${esc(String(r.name || '').trim() || '(unnamed)')}</span>`)
+                    .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
+                : `<p class="rslinked-empty">${s.used.entity === 'events' ? 'Choose it in a rally.' : 'Choose it under Rules and systems in a race setup.'}</p>`
+            }</section>`
+      }<div class="row rsactions"><button class="btn" data-edit="${esc(i.id)}">Edit</button>${copyButton(i)}<button class="btn danger" data-del="${esc(i.id)}">Delete</button></div></article>`;
   };
   const rsFilter =
     e !== 'racesetups'

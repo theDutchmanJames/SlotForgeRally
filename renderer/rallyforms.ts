@@ -262,6 +262,44 @@ const RallyFormsLib = (function (root: any) {
       if (!gs.length) return `<p class="muted">No groups yet. Choose a group for every entry above, or let them be made.</p>${make}`;
       return `<ul class="rf-roles">${gs.map(g => `<li><b>${esc(g.id)}</b> ${esc(g.driverIds.map(who).join(', '))}</li>`).join('')}</ul>${rot ? `<div class="wrap"><table class="fields rf-table"><tr><th>Group</th>${rot.cells.map((_, i) => `<th>Slot ${i + 1}</th>`).join('')}</tr>${gs.map(g => `<tr><td>${esc(g.id)}</td>${rot.cells.map(c => `<td>${c[g.id] ? `${c[g.id]} ${esc(e.stages[c[g.id]! - 1]?.name || '')}` : 'rest'}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}${make}`; // prettier-ignore
     }
+    // ---- the header, the sentence and the side list of the form ----
+    const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+    function words(e: string, v: Any) {
+      const named = !!String(v.name || '').trim(),
+        ready = named ? { ok: true, text: 'Ready to use' } : { ok: false, text: 'Give it a name' },
+        rail: Record<string, { rail: string; row: string; state: string }> = {},
+        note = (id: string, t: string, set: boolean) => void (rail[id] = { rail: t, row: t, state: set ? 'ok' : 'plain' });
+      if (e === 'rulebooks') {
+        const diff = Rec.differences({ id: 'x', ...draft() }),
+          say = diff.length ? [{ t: 'The Default rulebook with ' }, { t: many(diff.length, 'other rule'), b: true }, { t: `: ${diff.slice(0, 4).map(d => Rules.field(d.path)!.label.toLowerCase()).join(', ')}${diff.length > 4 ? ' and more' : ''}.` }] : [{ t: 'The same rules as the Default rulebook.' }]; // prettier-ignore
+        for (const g of Rules.GROUPS) {
+          const n = diff.filter(d => Rules.field(d.path)!.group === g.id).length;
+          note(g.id, n ? many(n, 'rule') + ' changed' : 'As the Default', n > 0);
+        }
+        return { pills: [{ text: diff.length ? many(diff.length, 'difference') : 'As the Default', tone: '' }], say, ready, notes: {}, strip: null, rail }; // prettier-ignore
+      }
+      const d = draft() as Any,
+        n = { stages: list(d.stages).length, classes: list(d.classes).length, entries: list(d.entries).length, rules: Object.keys(d.overrides || {}).length }, // prettier-ignore
+        groups = (started ? list((o.item as Any).groups).map((g: Any) => g.id) : list(d.entries).map((x: Any) => x.groupId)).filter(
+          Boolean
+        ),
+        g = new Set(groups).size,
+        full = n.stages > 0 && n.entries > 0;
+      note('basics', String(v.date || 'No date yet'), !!v.date);
+      note('stages', `${many(n.stages, 'stage')}, ${many(n.classes, 'class', 'classes')}`, n.stages > 0);
+      note('entries', n.entries ? many(n.entries, 'entry', 'entries') : 'No entries yet', n.entries > 0);
+      note('plan', g ? many(g, 'group') : 'No groups yet', g > 0);
+      note('rules', n.rules ? many(n.rules, 'rule') + ' of its own' : 'As the rulebook', n.rules > 0);
+      return {
+        pills: [{ text: STATES[(o.item as Any)?.state] || STATES.setup, tone: '' }],
+        say: full ? [{ t: many(n.entries, 'entry', 'entries'), b: true }, { t: ' on ' }, { t: many(n.stages, 'stage'), b: true }, { t: g ? `, in ${many(g, 'group')}.` : '. The groups are not made yet.' }] : [{ t: `Add ${n.stages ? '' : 'the stages'}${n.stages || n.entries ? '' : ' and '}${n.entries ? '' : 'the entries'}.` }], // prettier-ignore
+        ready: named && !full ? { ok: false, text: n.stages ? 'Add the entries' : 'Add the stages' } : ready,
+        notes: {},
+        strip: null,
+        rail
+      };
+    }
+
     const html = (f: SF.RallyFormField) => `<div class="rf" data-rf="${esc(f.id ?? f.key)}">${body(f)}</div>`;
 
     // ---- changes ----
@@ -419,7 +457,7 @@ const RallyFormsLib = (function (root: any) {
       const { id: _id, ...rest } = Rec.eventDraft({ ...draft(), ...built, id: o.item?.id || 'new' }, refs);
       return { patch: Object.fromEntries(Rec.EVENT_KEYS.filter(k => k !== 'id' && rest[k] !== undefined).map(k => [k, rest[k]])) };
     }
-    return { html, act, value, finish, fields: mine };
+    return { html, act, value, finish, words, fields: mine };
   }
 
   const api = { KINDS, has, STATES, ruleHtml, ruleSet, open };
