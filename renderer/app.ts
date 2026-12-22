@@ -1341,6 +1341,7 @@ async function render() {
   showRace(state.tab === 'race');
   if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
+  if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
   const pick = async (id: string) => {
     if (id === 'live') {
       if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed');
@@ -1359,7 +1360,7 @@ async function render() {
     state.tab = id;
     render();
   };
-  renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS);
+  renderTabs(tabsEl, tabsNow(), state.tab === 'results' ? RallyResults.tab() : state.tab, pick, TAB_ICONS); // (Results is a page under Hall Control, not a tab)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
     if (state.tab === 'home') {
@@ -1368,6 +1369,7 @@ async function render() {
       if (typeof HallControl !== 'undefined') HallControl.homeCard(view);
     } // (the laps for the cards on Home are fetched again every time Home is shown)
     else if (state.tab === 'hall') HallControl.render(view);
+    else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();

@@ -372,7 +372,7 @@ const HallControlLib = (function (root: any) {
     menu = document.createElement('div');
     menu.className = 'rh rh-menu';
     menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('audit', 'Audit trail…', 'every change, who and why')}${item('rotation', 'The whole rotation…')}${item('voice', voice ? 'Voice calls: on' : 'Voice calls: off', 'calls cars and groups aloud')}${item('leave', 'Close this rally…', 'when the night is over')}`;
+    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('results', 'Results…', 'standings, matrix, awards, export')}${item('check', 'Final check…', 'make the results final')}${item('audit', 'Audit trail…', 'every change, who and why')}${item('rotation', 'The whole rotation…')}${item('voice', voice ? 'Voice calls: on' : 'Voice calls: off', 'calls cars and groups aloud')}${item('leave', 'Close this rally…', 'when the night is over')}`;
     document.body.appendChild(menu);
     const r = button.getBoundingClientRect();
     menu.style.top = Math.round(r.bottom + 6) + 'px';
@@ -385,6 +385,7 @@ const HallControlLib = (function (root: any) {
       if (id === 'pick') pickCar(focus);
       else if (id === 'cards') timeCards(focus);
       else if (id === 'close') closeStage(focus);
+      else if (id === 'results' || id === 'check') RallyResults.open({ page: id === 'check' ? 'check' : 'standings' });
       else if (id === 'audit') auditTrail();
       else if (id === 'rotation') HallPads.show('Group rotation', s.hall.event().name, RotationStrip.table(s.scene(focus)));
       else if (id === 'voice') keep(VOICE_KEY, (voice = !voice) ? 'on' : 'off');
@@ -446,7 +447,7 @@ const HallControlLib = (function (root: any) {
       of = sc.event.entries.filter(e => e.checkIn === 'in').length,
       latest = sc.results.filter(r => r.status !== null && r.wall !== undefined && r.reason !== 'missed').sort((a, b) => b.wall! - a.wall!).slice(0, 4), // prettier-ignore
       list = screens();
-    return `<div class="rh-hall-h"><b>Standings</b><span class="muted">after stage ${st.after} of ${st.of}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span></div>
+    return `<div class="rh-hall-h"><b>Standings</b><span class="muted">after stage ${st.after} of ${st.of}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span><button type="button" class="btn sm ghost rh-end" data-results>Results</button></div>
 <div class="rh-stand">${top.length ? top.map((r, i) => `<button type="button" class="rh-str" data-car="${esc(r.entryId)}" title="Open the runs of this car"><span class="rh-pos${r.pos! <= 3 ? ` rh-p${r.pos}` : ''}">${r.pos}</span>${T.plate(r.no, true)}<span class="rh-nn">${esc(T.nameOf(sc.entry(r.entryId)))}</span>${T.badge(sc.event, r.classId, true)}<span class="rh-tt">${esc(i ? T.gap(r.gapUs, how) : RallyUnits.fmtTotal(r.totalUs, how))}</span></button>`).join('') : '<p class="muted">The first places come when every group has done a stage.</p>'}</div>
 <div class="rh-prog"><div class="rh-l"><span>Event progress</span><span><b>${sc.view.runsDone}</b> / ${sc.view.runsDone + sc.view.runsLeft} runs</span></div><div class="rh-pbar">${sc.event.stages.map(s => `<i style="--sc:${T.colourOf(s)};--p:${of ? Math.round((100 * sc.rows(s.stage).length) / of) : 0}%" title="Stage ${s.stage} · ${sc.rows(s.stage).length}/${of}"></i>`).join('')}</div></div>
 <div class="rh-feed">${latest.map(r => { const e = sc.entry(r.entryId), row = sc.rows(r.stage).find(x => x.entryId === r.entryId); return e ? `<button type="button" data-run="${esc(r.runId)}" title="Open this run"><em>${T.hm(r.wall)}</em>${T.tile(D.stageOf(sc, r.stage), 'sm')}<span><b>${e.no}</b> ${esc(T.nameOf(e))} ${T.mono(T.resultText(r, how))}${row?.pos ? ` · P${row.pos} on stage` : ''}</span></button>` : ''; }).join('') || '<p class="muted">No results yet.</p>'}</div>${list.length ? `<div class="rh-scr">${list.map(t => `<span><i></i>${esc(t)}</span>`).join('')}</div>` : ''}`; // prettier-ignore
@@ -596,6 +597,7 @@ const HallControlLib = (function (root: any) {
     // (a pressed button lets go of the keyboard: Space and Enter belong to the desk)
     if (ev.detail) b.blur();
     if (v.cap) cap(stage, v.cap as SF.HallCapId);
+    else if ('results' in v) RallyResults.open();
     else if (v.hall === 'slot') nextSlot();
     else if (v.hall === 'announce') announce();
     else if (v.hall === 'screen') fullScreen();
@@ -670,7 +672,8 @@ const HallControlLib = (function (root: any) {
       ? row('flag', session.hall.event().name, 'Hall Control is running.', button('open', 'Open Hall Control'))
       : c
         ? row('flag', c.snapshot.event.name, `This rally was still open when the app stopped (${T.hm(c.wall)}, ${T.plural(c.snapshot.runs.filter(r => r.status !== null).length, 'run')} with a result).`, button('drop', 'Close it') + button('resume', 'Resume the rally')) // prettier-ignore
-        : stored.slice(0, 3).map(r => row('flag', r.name, [T.day(r.date, true), r.runsDone ? T.plural(r.runsDone, 'run') + ' done' : 'not started yet'].join(' · '), button('stored', 'Open Hall Control', r.eventId))).join('') + // prettier-ignore
+        : stored.slice(0, 3).map(r => row('flag', r.name, [T.day(r.date, true), r.runsDone ? T.plural(r.runsDone, 'run') + ' done' : 'not started yet'].join(' · '), button('results', 'Results', r.eventId) + button('stored', 'Open Hall Control', r.eventId))).join('') + // prettier-ignore
+          row('flag', 'Results', 'Every rally that has been run: standings, stage matrix, final check, reports.', button('results', 'All rallies')) + // prettier-ignore
           row('flag', 'Demo rally', '22 cars, 5 stages and 4 groups on the virtual hall: try Hall Control without hardware.', button('demo', 'Open the demo rally')); // prettier-ignore
     view.insertAdjacentHTML('afterbegin', `<div id="rh-home">${rows}${noStorage ? `<p class="muted">${esc(noStorage)}</p>` : ''}</div>`);
     const card = view.querySelector('#rh-home') as HTMLElement;
@@ -679,6 +682,7 @@ const HallControlLib = (function (root: any) {
         what = b?.getAttribute('data-rh');
       if (!what) return;
       ev.stopPropagation();
+      if (what === 'results') return void RallyResults.open({ eventId: b!.getAttribute('data-id') });
       if (what === 'drop') {
         if (!c || !(await Dialog.confirm('The results that were accepted stay saved. Where every stage was is forgotten.', { title: 'Close this rally?', ok: 'Close it', cancel: 'Keep it', danger: true }))) return; // prettier-ignore
         await theStore().clearCheckpoint(c.eventId);
