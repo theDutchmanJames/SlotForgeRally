@@ -8,7 +8,7 @@
 const RallyRotationLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const Rng: typeof RallyRng = typeof module !== 'undefined' ? require!('./rng.js') : root.RallyRng;
-  type Cfg = { groups: SF.RallyGroupsCfg };
+  type Cfg = Pick<SF.RallyCfg, 'groups'>;
   type Results = readonly Pick<SF.RallyResult, 'entryId' | 'stage' | 'status' | 'wall'>[];
   const MIN = 60000;
 

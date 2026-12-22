@@ -7,7 +7,6 @@ declare namespace SF {
   // ---- the event (event.ts) ----
   type RallyEventState = 'setup' | 'checkin' | 'running' | 'provisional' | 'final';
   type RallyCheckIn = 'notYet' | 'in' | 'dns' | 'wd';
-  type RallySurface = 'gravel' | 'tarmac' | 'snow' | 'mixed';
   /** who does something, and when (the engine reads no clock) */
   interface RallyWho {
     wall: number;
@@ -22,18 +21,6 @@ declare namespace SF {
     before: unknown;
     after: unknown;
     reason: string;
-  }
-  interface RallyClassRule {
-    field: string;
-    op: '<' | '<=' | '>' | '>=' | '=' | 'between';
-    /** a number (or text for '='); between: [from, to], both included */
-    value: number | string | [number, number];
-  }
-  interface RallyClass {
-    id: string;
-    name: string;
-    colour?: string;
-    rules: RallyClassRule[];
   }
   /** a car as the rules look at it: `firstRallied`, `rearAxleMm` and own fields */
   interface RallyCar {
@@ -145,18 +132,6 @@ declare namespace SF {
   interface RallyBreak {
     afterSlot: number;
     min: number;
-  }
-  interface RallyGroupsCfg {
-    mode: 'golf' | 'fixed' | 'free' | 'none';
-    size: number;
-    make: 'balanced' | 'random' | 'byClass' | 'byHand';
-    slotMin: number;
-    changeoverMin: number;
-    runOrder: 'turns' | 'entry' | 'carNumber' | 'class' | 'reverseStandings' | 'random';
-    keepSharedTogether: boolean;
-    autoAdvance: boolean;
-    perCarSec: number;
-    lateWarnMin: number;
   }
   /** a driver as the groups maker sees one */
   interface RallyGroupDriver {
@@ -270,6 +245,26 @@ declare namespace SF {
     notes?: { kind: string; text?: string; atUs?: number }[];
     wall?: number;
     sim?: boolean;
+  }
+
+  /** one line of the Director's final check */
+  interface RallyCheckLine {
+    id: string;
+    level: 'block' | 'look' | 'ok';
+    text: string;
+    count: number;
+    runIds: string[];
+  }
+
+  // ---- championship (championship.ts) ----
+  interface RallyRosterEntry {
+    driverId: string;
+    no?: number;
+    classId?: string;
+    /** the round the driver joined */
+    from: number;
+    teamId?: string;
+    junior?: boolean;
   }
 
   // ---- game systems (systems/*.ts) ----

@@ -99,20 +99,20 @@ const cars = () =>
   Object.fromEntries(CARS.map(([no, , name, , , firstRallied, rearAxleMm]) => [no, { carId: carId(no), name, firstRallied, rearAxleMm }]));
 const carId = (no: number) => (no === 18 ? 'car14' : 'car' + no);
 
-const PASSED = ['class', 'axle', 'magnets', 'motor', 'figures'];
+const PASSED = ['class', 'rearAxle', 'magnets', 'motor', 'figures'];
 /** car 9's two checks: 18:38 failed (58.4 mm), 18:52 passed (57.9 mm), the other four items kept */
 const SCRUT_9 = [
   {
     wall: at('18:38'),
     by: 'Kees Dekker',
-    items: PASSED.map(x => (x === 'axle' ? { id: x, value: 58.4, pass: false } : { id: x, pass: true })),
+    items: PASSED.map(x => (x === 'rearAxle' ? { id: x, value: 58.4, pass: false } : { id: x, pass: true })),
     result: 'failed',
     note: 'Wide rear wheels fitted. Swap to the narrow set and come back.'
   },
   {
     wall: at('18:52'),
     by: 'Kees Dekker',
-    items: PASSED.map(x => (x === 'axle' ? { id: x, value: 57.9, pass: true } : { id: x, pass: true, kept: true })),
+    items: PASSED.map(x => (x === 'rearAxle' ? { id: x, value: 57.9, pass: true } : { id: x, pass: true, kept: true })),
     result: 'passed',
     note: ''
   }
@@ -139,7 +139,7 @@ const entries = () =>
               {
                 wall: at(no === 20 ? '19:45' : '18:35'),
                 by: 'Kees Dekker',
-                items: PASSED.map(x => (x === 'axle' ? { id: x, value: axle, pass: true } : { id: x, pass: true })),
+                items: PASSED.map(x => (x === 'rearAxle' ? { id: x, value: axle, pass: true } : { id: x, pass: true })),
                 result: 'passed',
                 note: ''
               }
