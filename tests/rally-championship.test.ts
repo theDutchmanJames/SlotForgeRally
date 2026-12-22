@@ -265,4 +265,13 @@ test('not classified, too few stages, withdrawn: no points', () => {
   const wd = of(r3(cfg(), F.results(), ev), 'Pieter Jansen');
   assert.deepEqual([wd.entryId, wd.place], ['e4', 11]);
 });
+test('a simulated rally never counts for a real championship, only for a simulated one', () => {
+  const roster = F.SEASON.map(([d]: [string]) => ({ driverId: F.driverId(d), from: 1 })),
+    sim: Record<string, unknown> = r3(cfg(), F.results(), { ...finalEvent(), simulated: true });
+  assert.equal(sim.simulated, true);
+  const total = (extra: Record<string, unknown>) =>
+    C.standings({ ...champ({ roster }), ...extra }, [sim], cfg()).rows.reduce((n: number, r: { total: number }) => n + r.total, 0);
+  assert.equal(total({}), 0);
+  assert.ok(total({ simulated: true }) > 0);
+});
 export type {};

@@ -94,10 +94,13 @@ const RallyChampLib = (function (root: any) {
       if (cfg.powerStage.perClass) bonus = new Map(event.classes.flatMap(x => [...bonusOf(rows.filter(r => r.classId === x.id))]));
       scores = scoresOf(rows, bonus, null);
     }
-    return { n, provisional: event.state !== 'final', scores };
+    return { n, provisional: event.state !== 'final', ...(event.simulated ? { simulated: true as const } : {}), scores };
   }
 
   // ---- the season (§8.2) ----
+  // a rally run by the hall simulator never counts for a real championship (only for a simulated one: the demo rally)
+  const real = (champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[]) =>
+    champ.simulated ? rounds : rounds.filter(r => !r.simulated);
   // the lowest scores that do not count, the earlier round first when they are equal
   function drop(cells: Cell[], c: Cfg['champ'], lastRound: number): void {
     const scored = cells.filter(x => x.state === 'score' && !x.provisional),
@@ -211,10 +214,11 @@ const RallyChampLib = (function (root: any) {
   // The drivers' standings. opts.classId: one class (points per class); opts.junior: only the juniors, on the same scores.
   function standings(
     champ: SF.RallyChampionship,
-    rounds: readonly SF.RallyRound[],
+    all: readonly SF.RallyRound[],
     cfg: Cfg,
     opts: { classId?: string; junior?: boolean } = {}
   ): SF.RallySeason {
+    const rounds = real(champ, all);
     const mine = (r: SF.RallyRound) => r.scores.filter(s => !opts.classId || s.classId === opts.classId);
     const known = new Map(champ.roster.map(r => [r.driverId, r]));
     const junior = (id: string) => !!known.get(id)?.junior || rounds.some(r => r.scores.some(s => s.driverId === id && s.junior));
@@ -237,7 +241,8 @@ const RallyChampLib = (function (root: any) {
   }
 
   // The teams (champ.teams): per round the scores of the team's best drivers added.
-  function teams(champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[], cfg: Cfg): SF.RallySeason {
+  function teams(champ: SF.RallyChampionship, all: readonly SF.RallyRound[], cfg: Cfg): SF.RallySeason {
+    const rounds = real(champ, all);
     const ids = [...new Set([...(champ.teams || []).map(t => t.id), ...champ.roster.flatMap(r => r.teamId || [])])];
     const points = (id: string, r: SF.RallyRound): Omit<NonNullable<Got>, 'place'> | null => {
       // (with points per class a driver can have more than one score in a round: they are added first)
