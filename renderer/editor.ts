@@ -233,6 +233,14 @@ const undoButtons = (p: string) =>
 const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
 const SETUP_GROUPS: [string, string[][]][] = [
   [
+    'Rally',
+    [
+      ['rallies', 'Rallies', 'flag', 'ral'],
+      ['rulebooks', 'Rulebooks', 'rules', 'rul'],
+      ['classes', 'Classes', 'shield', 'cls']
+    ]
+  ],
+  [
     'Systems',
     [
       ['fuel', 'Fuel Systems', 'fuel', 'fuel'],
@@ -267,7 +275,7 @@ const SETUP_FIELD = {
   weather: 'weather',
   multiclass: 'multiClass'
 };
-const SETUP_BASIC = ['fuel', 'penalties', 'damage', 'rotation', 'championships'];
+const SETUP_BASIC = ['rallies', 'rulebooks', 'classes', 'fuel', 'penalties', 'damage', 'rotation', 'championships'];
 const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
   const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
   return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
@@ -336,6 +344,21 @@ const setupTabsHtml = (current: string, used = new Set()) => {
 };
 // (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
 const SETUP_NOTES = {
+  rallies: [
+    'A rally is an event: its stages in order, the entries with their classes, the groups and the rotation.',
+    'Until it starts it follows the stages, drivers, cars and rulebook of your database. From the start on it keeps its own copy.',
+    'Open it in Hall Control to run it.'
+  ],
+  rulebooks: [
+    'A rulebook holds every rule of a rally: starts, max time, groups, ties, points and more.',
+    'The Default rulebook is built in. Copy it to make your own; a rally or a stage can still differ from it.',
+    'Choose one in a rally.'
+  ],
+  classes: [
+    'A class says which cars run against each other: by the year the real car first rallied and its widest rear axle.',
+    '',
+    'Choose the classes in a rally, and the class of a car in Database.'
+  ],
   racesetups: [
     'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
     'It can use the race systems in the list on the left: fuel, penalties, weather and more.',
@@ -474,17 +497,23 @@ async function renderSetup() {
   };
   const sub = state.setupSub,
     entity =
-      sub === 'penalties'
-        ? 'penaltysystems'
-        : sub === 'damage'
-          ? 'damagesystems'
-          : sub === 'tyrewear'
-            ? 'tyrewearsystems'
-            : sub === 'fuel'
-              ? 'fuelrules'
-              : sub === 'weather'
-                ? 'weathersystems'
-                : 'racesetups';
+      sub === 'rallies'
+        ? 'events'
+        : sub === 'rulebooks'
+          ? 'rulebooks'
+          : sub === 'classes'
+            ? 'raceclasses'
+            : sub === 'penalties'
+              ? 'penaltysystems'
+              : sub === 'damage'
+                ? 'damagesystems'
+                : sub === 'tyrewear'
+                  ? 'tyrewearsystems'
+                  : sub === 'fuel'
+                    ? 'fuelrules'
+                    : sub === 'weather'
+                      ? 'weathersystems'
+                      : 'racesetups';
   setupNote(document.getElementById('setupnote'), sub);
   if (sub === 'multiclass') {
     return renderMultiClass(document.getElementById('setupmgr'));

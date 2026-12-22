@@ -236,6 +236,7 @@ for (const k of Object.keys(api)) {
     };
 }
 const ctx = vm.createContext({
+  structuredClone,
   document,
   api,
   console: appConsole,
@@ -261,6 +262,14 @@ ctx.removeEventListener = (t: string, f: FakeListener) => {
 const errors = [];
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
+  'rally/units.js',
+  'rally/rulebook.js',
+  'rally/rng.js',
+  'rally/stage.js',
+  'rally/rotation.js',
+  'rally/event.js',
+  'rallyrecords.js',
+  'rallyforms.js',
   'levers.js',
   'weather.js',
   'tyretemperature.js',
@@ -377,17 +386,11 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'hwdesk.js',
   'hwdeskview.js',
   'hwdetect.js',
-  'rally/units.js',
-  'rally/rulebook.js',
-  'rally/rng.js',
-  'rally/stage.js',
   'rally/crossings.js',
   'rally/run.js',
   'rally/lights.js',
   'rally/corrections.js',
   'rally/desk.js',
-  'rally/rotation.js',
-  'rally/event.js',
   'rally/systems/weather.js',
   'rally/systems/fuel.js',
   'rally/systems/tyres.js',
@@ -637,7 +640,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let f = E('dlg').innerHTML,
       at = (k: string) => f.indexOf('data-key="' + k + '"');
     say(
-      'the Statistics folder of a slot car has, in this order: Service Interval, Laps Driven, Laps Since Last Interval, Last Serviced, Services Done, Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever and Best Lap per Track',
+      'the Statistics folder of a slot car has, in this order: Service Interval, Laps Driven, Laps Since Last Interval, Last Serviced, Services Done, Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever and Best Lap per Stage',
       [
         'serviceInterval',
         'lapsDriven',
@@ -681,7 +684,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'Wins',
         'Deslots',
         'Fastest Lap Ever',
-        'Best Lap per Track'
+        'Best Lap per Stage'
       ].every(l =>
         f.includes(
           '<label for="f-' +
@@ -698,7 +701,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
               Wins: '_wins',
               Deslots: '_deslots',
               'Fastest Lap Ever': '_fastest',
-              'Best Lap per Track': '_byTrack'
+              'Best Lap per Stage': '_byTrack'
             }[l] +
             '">' +
             l
@@ -810,8 +813,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say('Fastest Lap Ever is the best lap and its track', el('f-_fastest').value === '1.400 on Short');
       const tb = el('f-_byTrack').innerHTML;
       say(
-        'Best Lap per Track is a table with the laps, the best lap and the average of every track (Short 2, 1.400, 1.700; Oval 1, 3.000, 3.000), the track with the most laps first',
-        tb.includes('<th>Track</th><th>Laps</th><th>Best</th><th>Average</th>') &&
+        'Best Lap per Stage is a table with the laps, the best lap and the average of every track (Short 2, 1.400, 1.700; Oval 1, 3.000, 3.000), the track with the most laps first',
+        tb.includes('<th>Stage</th><th>Laps</th><th>Best</th><th>Average</th>') &&
           tb.includes('<td>Short</td><td>2</td><td>1.400</td><td>1.700</td>') &&
           tb.includes('<td>Oval</td><td>1</td><td>3.000</td><td>3.000</td>') &&
           tb.indexOf('Short') < tb.indexOf('Oval') &&
@@ -5317,11 +5320,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 50));
   say('the saved widget is in the list', E('setupbox').innerHTML.includes('Trophy') && E('setupbox').innerHTML.includes('1 rule(s)'));
   store.tracks = [{ id: 't1', name: 'Living room', lanes: 2 }];
-  run("state.tab='settings'; state.settingsSub='transfer'; trState.exKind='Tracks'");
+  run("state.tab='settings'; state.settingsSub='transfer'; trState.exKind='Stages'");
   await run('render()');
   say(
     'App Settings has an Import and Export tab with the kinds as chips (2.4.0, Backup Vault), an export button and an import button',
-    ['Backups and storage', 'Race setups', 'Layouts and widgets', 'Races', 'data-tr-kind="Tracks"', 'id="tr-export"', 'id="tr-open"'].every(
+    ['Backups and storage', 'Race setups', 'Layouts and widgets', 'Races', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(
       t => (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)
     ) &&
       E('settingsbox').innerHTML.includes('Living room') &&
@@ -5335,12 +5338,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       /Export 1 item(?: and what they use)?…/.test(E('settingsbox').innerHTML) &&
       E('settingsbox').innerHTML.includes('Living room.json')
   );
-  run("trState.exKind='Tracks'");
+  run("trState.exKind='Stages'");
   await run("renderTransferSettings(document.getElementById('settingsbox'))");
   await new Promise(r => setTimeout(r, 30));
   say(
     'the kind that is chosen stays when the page is drawn again, and it says how many are ticked',
-    /class="tr-k on" data-tr-kind="Tracks"[^>]*>Tracks <b>1<\/b><i>1 ticked<\/i>/.test(E('settingsbox').innerHTML)
+    /class="tr-k on" data-tr-kind="Stages"[^>]*>Stages <b>1<\/b><i>1 ticked<\/i>/.test(E('settingsbox').innerHTML)
   );
   depsResult = { layouts: [{ id: 'l9', required: false }], tracks: [{ id: 't1', required: true }] };
   store.layouts = [{ id: 'l9', name: 'Used layout', widgets: [] }];
@@ -5372,7 +5375,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'a chosen file is described before anything is added',
     E('settingsbox').innerHTML.includes('my.json') &&
-      E('settingsbox').innerHTML.includes('2 tracks') &&
+      E('settingsbox').innerHTML.includes('2 stages') &&
       E('settingsbox').innerHTML.includes('1 layout') &&
       E('settingsbox').innerHTML.includes('id="tr-apply"')
   );
@@ -5380,7 +5383,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await new Promise(r => setTimeout(r, 30));
   say(
     'adding applies the import and says what was added',
-    xfer.some(x => x[0] === 'apply') && E('settingsbox').innerHTML.includes('Added 1 layout, 2 tracks')
+    xfer.some(x => x[0] === 'apply') && E('settingsbox').innerHTML.includes('Added 1 layout, 2 stages')
   );
   importResult = { ok: false, error: 'This is not an export file from this app.' };
   await E('tr-open').onclick();
@@ -5430,7 +5433,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'a chosen backup is described and a warning says everything is replaced',
     E('settingsbox').innerHTML.includes('b.json') &&
-      E('settingsbox').innerHTML.includes('2 tracks') &&
+      E('settingsbox').innerHTML.includes('2 stages') &&
       E('settingsbox').innerHTML.includes('30 laps') &&
       E('settingsbox').innerHTML.includes('replaces everything') &&
       E('settingsbox').innerHTML.includes('id="bk-apply"')
@@ -5678,7 +5681,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('dlg').innerHTML = '';
     await E('subview').onclick(click({ button: { dataset: { edit: 't1' } } }));
     await wait();
-    say('the Edit button of a row still opens the form, not the card', dh().includes('Edit track') && !dh().includes('vcard'));
+    say('the Edit button of a row still opens the form, not the card', dh().includes('Edit stage') && !dh().includes('vcard'));
     E('dlg').innerHTML = '';
     let focused = null as { preventScroll?: boolean } | null;
     E('vcclose').focus = (o?: { preventScroll?: boolean }) => {
@@ -5702,11 +5705,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...with every field that is filled in, with its label',
       dh().includes('<dt>Number of lanes</dt><dd>2</dd>') &&
         dh().includes('<dt>Scale</dt><dd>1:32</dd>') &&
-        dh().includes('<dt>Track length (metres)</dt><dd>12 m</dd>')
+        dh().includes('<dt>Length (metres)</dt><dd>12 m</dd>')
     );
     say(
       '...a name is the title already, so it is not repeated; fields without a value are left out',
-      !dh().includes('<dt>Name</dt>') && !dh().includes('<dt>Track Surface</dt>') && !dh().includes('<dt>Minimum lap time')
+      !dh().includes('<dt>Name</dt>') && !dh().includes('<dt>Surface</dt>') && !dh().includes('<dt>Minimum lap time')
     );
     say('...a field that the form would hide (it depends on another choice) is left out', !dh().includes('The track length is that of'));
     say(
@@ -5732,7 +5735,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await wait();
     say(
       'Edit opens the form of this track',
-      dh().includes('Edit track') && dh().includes('<form') && !dh().includes('vcard') && E('dlg').onclick !== undefined
+      dh().includes('Edit stage') && dh().includes('<form') && !dh().includes('vcard') && E('dlg').onclick !== undefined
     );
     say('...in the dialog that is open already (showModal on an open dialog is an error)', shown === 0);
     E('dlg').open = false;
@@ -5911,7 +5914,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await E('subview').onclick(row('c2'));
       await wait();
       say(
-        '...the figures from the laps come first (2.4.0: as tiles), in this order: Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever; then Services Done, Next Service and Best Lap per Track (the table is a wide row)',
+        '...the figures from the laps come first (2.4.0: as tiles), in this order: Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever; then Services Done, Next Service and Best Lap per Stage (the table is a wide row)',
         [
           '<dt>Mileage',
           '<dt>Mileage Since Last Service',
@@ -5922,9 +5925,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           '<dt>Fastest Lap Ever',
           '<dt>Services Done',
           '<dt>Next Service',
-          '<dt>Best Lap per Track'
+          '<dt>Best Lap per Stage'
         ].every((k, i, a) => dh().indexOf(k) > 0 && (!i || dh().indexOf(k) > dh().indexOf(a[i - 1]))) &&
-          /<div class="wide"><dt>Best Lap per Track<\/dt>/.test(dh())
+          /<div class="wide"><dt>Best Lap per Stage<\/dt>/.test(dh())
       );
       say(
         '...with the figures of its laps (no date on them, so all 2 laps count since the service and the car has not been driven on a day; 0.010 is the best lap; the table has the track without a name)',
@@ -7117,34 +7120,35 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const f = E('dlg').innerHTML,
       ps = parts(f);
     say(
-      'the Track form has its fields in groups, in this order: basics, length and lanes, sectors, lap time limits, picture and notes',
-      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,length,sectors,laps,extras' && sch.groups.length === 5
+      'the Stage form has its fields in groups, in this order: basics, the run, sensors, rules, length and lanes, sectors, lap time limits, picture and notes',
+      ps.map(x => /data-fg="(\w+)"/.exec(x)![1]).join() === 'basics,run,sensors,rules,length,sectors,laps,extras' && sch.groups.length === 8
     );
     say(
       'the fields are grouped as designed: Basics (name, lanes, scale, surface), Length and lanes (the length and everything about the lane lengths), Lap time limits, Picture and notes',
       sch.fields.map(f => f.group + ':' + f.key).join() ===
-        'basics:name,basics:lanes,basics:scale,basics:surface,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
+        'basics:name,basics:lanes,basics:scale,basics:surface,basics:colour,run:type,run:laps,run:crossoverMode,run:crossoverStartLane,run:startFinish,run:finishBy,sensors:splits,sensors:splitNames,sensors:roles,sensors:lights,sensors:powerRelay,sensors:marshalButton,rules:overrides,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
     );
     say(
-      'every field is in its own group, once, and nowhere else (the 17 fields of a track; 2.4.0: the name is in the header of the sheet)',
-      sch.fields.length === 18 &&
+      'every field is in its own group, once, and nowhere else (the 32 fields of a stage; 2.4.0: the name is in the header of the sheet)',
+      sch.fields.length === 32 &&
         sch.fields.every(k => {
           if (k.key === 'name')
             return (f.match(/id="f-name"/g) || []).length === 1 && f.indexOf('id="f-name"') < f.indexOf('class="rsbody"');
           return (
             ps.filter(x => x.includes('data-key="' + k.key + '"')).length === 1 &&
             /data-fg="(\w+)"/.exec(ps.find(x => x.includes('data-key="' + k.key + '"'))!)![1] === k.group &&
-            (f.match(new RegExp('id="f-' + k.key + '"', 'g')) || []).length === 1
+            // (the fields of rallyforms.ts keep their value themselves: data-rf)
+            (f.match(new RegExp((/^rally/.test(k.type || '') ? 'data-rf="' : 'id="f-') + k.key + '"', 'g')) || []).length === 1
           );
         })
     );
     say(
-      'each section has its title and the question it answers (2.4.0, Track Sheet: The track, Lane lengths, Sectors, Lap timing, Picture and notes)',
+      'each section has its title and the question it answers (2.4.0, Track Sheet: The stage, The run, Sensors and outputs, Rules, Lane lengths, Sectors, Lap timing, Picture and notes)',
       sch.rail!.every(r => f.includes('<strong>' + run<FormEsc>('esc')(r.title) + '</strong>') && f.includes(run<FormEsc>('esc')(r.ask))) &&
-        sch.rail!.map(r => r.title).join('|') === 'The track|Lane lengths|Sectors|Lap timing|Picture and notes' &&
-        sch.groups.map(g => g.title).join('|') === 'Basics|Length and lanes|Sectors|Lap timing|Picture and notes'
+        sch.rail!.map(r => r.title).join('|') === 'The stage|The run|Sensors and outputs|Rules of this stage|Lane lengths|Sectors (lap race)|Lap timing (lap race)|Picture and notes' &&
+        sch.groups.map(g => g.title).join('|') === 'Basics|The run|Sensors and outputs|Rules of this stage|Length and lanes|Sectors|Lap timing|Picture and notes'
     );
-    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '11111');
+    say('a sheet shows every section, one under the other (2.4.0, as the Build Sheet of a car)', openState(f) === '11111111');
     say(
       'the buttons of the form are outside the sections, and there is no Open all / Close all',
       f.indexOf('type="submit"') > f.lastIndexOf('</details>') && !f.includes('data-fgall') && f.includes('class="rsrail"')
@@ -7210,7 +7214,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     mine[3].open = true;
     mine[3].ontoggle!();
     openForm_();
-    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '11111');
+    say('a sheet opens with every section open, every time', openState(E('dlg').innerHTML) === '11111111');
     run("openForm('racesetups', null)");
     say(
       '...but it is not the memory of the Race Setup form',
@@ -7258,7 +7262,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           ['name', 'nickname', 'callsign', 'color', 'retired', 'driverType', 'raceClass']
         ],
         ['virtualrival', 'Virtual Rival', 'The recorded sequence loaded when this virtual driver is selected', 1, ['virtualRivalSystem']],
-        ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag']],
+        ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag', 'junior', 'notes']],
         ['avatar', 'Avatar', 'The picture on driver cards and timing screens', 1, ['avatar']]
       ], // (2.4.0, Driver Sheet: a sheet shows every section)
       slotcars: [
@@ -7268,6 +7272,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           'Brand, manufacturer, model and scale',
           1,
           ['raceClass', 'brand', 'manufacturer', 'model', 'number', 'colour', 'availability', 'scale']
+        ],
+        [
+          'rally',
+          'Rally',
+          'First year, rear axle, ready-to-run and the setups',
+          1,
+          ['firstRallied', 'rearAxleMm', 'rtr', 'motorInline', 'setups']
         ],
         [
           'technical',
@@ -7544,9 +7555,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       openF('slotcars', null);
       say(
         'what is open in one kind of form is not copied to another (opening the Avatar group does not change the slot car form)',
-        openState(E('dlg').innerHTML) === '1100' &&
+        openState(E('dlg').innerHTML) === '11100' &&
           run('Array.from(formOpen.drivers).join()') === 'basics,personal,avatar,virtualrival' &&
-          run('Array.from(formOpen.slotcars).join()') === 'basics,technical'
+          run('Array.from(formOpen.slotcars).join()') === 'basics,rally,technical'
       );
     }
     // the driver form: the avatar (a picture with its frame) sits in its group
@@ -7595,9 +7606,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the driver and slot car tables list every field in the order of the form (as before the groups)',
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
-        'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,avatar' &&
+        'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,junior,notes,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
-          'raceClass,brand,manufacturer,model,number,colour,availability,scale,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
+          'raceClass,brand,manufacturer,model,number,colour,availability,scale,firstRallied,rearAxleMm,rtr,motorInline,setups,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
     // Points now use a consequence table; named penalties remain separately editable.
     openF('penaltysystems', null);
@@ -9367,8 +9378,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the Extra fields dialog asks for the group of a new field: the groups of the form in the order of the form, then More',
       nw &&
-        nw.map(o => o.t).join() === 'Basics,Technical details,Pictures,Statistics,More' &&
-        nw.map(o => o.v).join() === 'basics,technical,pictures,stats,' &&
+        nw.map(o => o.t).join() === 'Basics,Rally,Technical details,Pictures,Statistics,More' &&
+        nw.map(o => o.v).join() === 'basics,rally,technical,pictures,stats,' &&
         dlgHtml.includes('for="xg">Group in the form')
     );
     say(
@@ -9391,7 +9402,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           .join() === '' &&
         own('x1')!
           .map(o => o.t)
-          .join() === 'Basics,Technical details,Pictures,Statistics,More'
+          .join() === 'Basics,Rally,Technical details,Pictures,Statistics,More'
     );
     say(
       '...a field without a group, and a field whose group is not on the form (any more), show More',
@@ -9420,8 +9431,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...the others are in More: with no group, with no group any more, and a field that is in More',
       ['x2', 'x3', 'x4'].every(k => more.includes('data-key="' + k + '"') && !tech.includes('data-key="' + k + '"')) &&
-        parts(f).length === 5 &&
-        parts(f)[4].startsWith(' data-fg="_more"')
+        parts(f).length === 6 &&
+        parts(f)[5].startsWith(' data-fg="_more"')
     );
     say(
       '...and no other group has an extra field',
@@ -9507,7 +9518,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and tracks theirs',
       options(E('dlg').innerHTML, '<select id="xg"')!
         .map(o => o.t)
-        .join() === 'Basics,Length and lanes,Sectors,Lap timing,Picture and notes,More'
+        .join() === 'Basics,The run,Sensors and outputs,Rules of this stage,Length and lanes,Sectors,Lap timing,Picture and notes,More'
     );
 
     // changing the group of a field that is there
@@ -10528,7 +10539,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       '...the list shows every field to start, as it always did',
       th(h).join() ===
-        'Name,Number of lanes,Scale,Track Surface,Track length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Fuel reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
+        'Name,Number of lanes,Scale,Surface,Colour,' +
+        run<SF.SchemaFieldDef[]>('state.schema.tracks.fields').filter(k => ['run', 'sensors', 'rules'].includes(k.group || '')).map(k => k.label).join() +
+        ',Length (metres),Lane length modifier,The track length is that of,Distance between the lanes (millimetres, centre to centre),Full turns the track makes (left bends minus right bends),Length of every lane (metres), lane 1 first,Number of sectors,Names of the sectors (optional),Fuel reference lap time,Minimum lap time (seconds),Maximum lap time (seconds),Deslot time (seconds),Picture,Notes,'
     );
     const click = (el: SF.ScreenTestElement, attrs: Record<string, string>) => el.onclick({ target: { closest: (sel: string) => (sel === 'button' ? { dataset: attrs } : null) } });
     await click(sv, { viewbar: 'mgr:tracks' });
@@ -10536,7 +10549,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the button opens a bar with a check box for every column of the list, all checked',
       h.includes('class="viewbar"') &&
-        h.includes('<legend>Columns in the track list</legend>') &&
+        h.includes('<legend>Columns in the stage list</legend>') &&
         h.includes('data-vs="tracks/list" data-key="surface" checked') &&
         h.includes('data-vs="tracks/list" data-key="notes" checked') &&
         h.includes('turn columns'.replace('turn', 'Turn'))
@@ -10563,24 +10576,24 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     h = sv.innerHTML;
     say(
-      'the Grid view has View settings of its own: the rows of the cards are lanes, scale and surface to start',
+      'the Grid view has View settings of its own: the rows of the cards are type, laps, surface and scale to start',
       h.includes('class="cards"') &&
-        h.includes('<legend>Rows on the track cards</legend>') &&
-        h.includes('data-vs="tracks/grid" data-key="lanes" checked') &&
+        h.includes('<legend>Rows on the stage cards</legend>') &&
+        h.includes('data-vs="tracks/grid" data-key="type" checked') &&
         h.includes('data-vs="tracks/grid" data-key="surface" checked') &&
         h.includes('data-vs="tracks/grid" data-key="length">') &&
         !h.includes('data-key="name"') &&
         !h.includes('data-key="picture"') &&
-        h.includes('Number of lanes') &&
+        h.includes('Laps in a run') &&
         h.includes('Wood') &&
-        !h.includes('<span class="muted">Track length')
+        !h.includes('<span class="muted">Length')
     );
     await tick('tracks/grid', 'length', true);
     await tick('tracks/grid', 'scale', false);
     h = sv.innerHTML;
     say(
       '...rows can be turned on and off',
-      h.includes('<span class="muted">Track length (metres)</span> 12 m') &&
+      h.includes('<span class="muted">Length (metres)</span> 12 m') &&
         !h.includes('<span class="muted">Scale</span>') &&
         h.includes('Wood') &&
         JSON.stringify(run('state.settings.viewSettings.tracks.grid')) === '{"length":true,"scale":false}'
@@ -10589,7 +10602,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and the List choices are not touched',
       JSON.stringify(run('state.settings.viewSettings.tracks.list')) === '{"laneModifier":false,"picture":false,"laneSpacing":false}'
     );
-    await tick('tracks/grid', 'lanes', false);
+    await tick('tracks/grid', 'type', false);
+    await tick('tracks/grid', 'laps', false);
     await tick('tracks/grid', 'surface', false);
     await tick('tracks/grid', 'length', false);
     say(
@@ -13532,7 +13546,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       fld('length').unit === 'm' &&
         fld('laneLengths').unit === 'm' &&
         fld('laneSpacing').unit === 'mm' &&
-        fld('length').labelFt === 'Track length (feet)' &&
+        fld('length').labelFt === 'Length (feet)' &&
         fld('laneLengths').labelFt === 'Length of every lane (feet), lane 1 first' &&
         /inches, centre to centre/.test(fld('laneSpacing').labelFt) &&
         /50\.5, 51\.8, 53\.1/.test(fld('laneLengths').hintFt) &&
@@ -13544,7 +13558,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const fm = E('dlg').innerHTML;
     say(
       'in metres the form is as it was: metres in the labels, the saved numbers, nothing to convert back',
-      fm.includes('Track length (metres)') &&
+      fm.includes('Length (metres)') &&
         fm.includes('value="12.35"') &&
         fm.includes('value="11.55, 12.08,12.5"') &&
         fm.includes('value="100"') &&
@@ -13561,8 +13575,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const ff = E('dlg').innerHTML;
     say(
       'with feet and miles the form asks for feet: the labels say feet and inches, and the numbers shown are the saved metres in feet (12.35 m is 40.52 ft, 100 mm is 3.94 in)',
-      ff.includes('Track length (feet)') &&
-        !ff.includes('Track length (metres)') &&
+      ff.includes('Length (feet)') &&
+        !ff.includes('Length (metres)') &&
         ff.includes('Length of every lane (feet), lane 1 first') &&
         ff.includes('Distance between the lanes (inches, centre to centre)') &&
         !ff.includes('millimetres, centre') &&

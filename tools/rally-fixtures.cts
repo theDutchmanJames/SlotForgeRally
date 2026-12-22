@@ -14,7 +14,8 @@ const W = require('../tests/fixtures/rally/winter-event.ts'),
   F = require('../tests/fixtures/rally/winter-runs.ts'),
   Sim = require('../renderer/rally/sim.js'),
   Hall = require('../renderer/rally/hall.js'),
-  Rules = require('../renderer/rally/rulebook.js');
+  Rules = require('../renderer/rally/rulebook.js'),
+  Records = require('../renderer/rallyrecords.js');
 type Any = any; // the engine's records
 
 // ---- a real evening of what the simulator played ----
@@ -115,40 +116,59 @@ function earlier(night: (typeof EARLIER)[number]) {
 function catalogue() {
   const cars = W.CARS.filter((c: Any) => c[0] !== 18); // (cars 14 and 18 are one car)
   return {
-    raceclasses: W.CLASSES.map((c: Any) => ({ id: c.id, name: c.name, color: c.colour, icon: 'car' })),
-    tracks: W.STAGES.map((s: Any) => ({ id: s.id, name: s.name, lanes: s.lanes, scale: '1:32', surface: s.surface })),
-    slotcars: cars.map(([no, , name, classId]: [number, string, string, string]) => ({
+    raceclasses: W.CLASSES.map((c: Any) => ({ ...Records.classRecord(c), notes: '' })),
+    rulebooks: [{ id: 'winter-series', ...Records.rulebookRecord(Rules.resolve({ powerStage: { on: true } }).cfg, 'Winter Series'), note: 'The Default rulebook with a power stage.' }], // prettier-ignore
+    tracks: STAGES.map((s: Any) => ({ id: s.id, name: s.name, colour: s.colour, type: s.type, laps: s.laps ?? 1, length: s.lengthM, lanes: s.lanes, scale: '1:32', surface: s.surface, splits: s.splits ?? 0, splitNames: [], startFinish: '', finishBy: 'beam', crossoverMode: 'double', crossoverStartLane: '1', lights: s.lightsBy === 'board' ? 'yes' : '', powerRelay: s.powerRelay ? 'yes' : '', marshalButton: s.marshalButton ? 'yes' : '', overrides: Records.flat(s.overrides) })), // prettier-ignore
+    slotcars: cars.map(([no, , name, classId, , firstRallied, rearAxleMm]: [number, string, string, string, string, number, number]) => ({
       id: 'car' + no,
       manufacturer: name.split(' ')[0],
       model: name.split(' ').slice(1).join(' '),
       scale: '1:32',
-      raceClass: classId
+      raceClass: classId,
+      firstRallied,
+      rearAxleMm,
+      rtr: W.entries().find((e: Any) => e.no === no).rtr ? 'yes' : '',
+      motorInline: 'yes',
+      setups: []
     })),
-    drivers: [...new Set<string>(W.CARS.map((c: Any) => c[1]))].map(name => ({ id: W.driverId(name), name }))
+    drivers: [...new Set<string>(W.CARS.map((c: Any) => c[1]))].map(name => ({
+      id: W.driverId(name),
+      name,
+      junior: W.entries().some((e: Any) => e.driverName === name && e.tags.includes('junior')) ? 'yes' : ''
+    })),
+    championships: [championship()]
   };
 }
-/** DATA §6 and §1: the series after round 3 (the points of rounds 1 and 2 with their bonuses) */
-const championship = () => ({
-  id: 'winter-2026',
-  name: 'Winter Series 2026–27',
-  rulebookId: 'default',
-  overrides: { powerStage: { on: true, points: [3, 2, 1] }, champ: { bestN: 4 } },
-  rounds: W.ROUNDS.map((r: Any) => (r.n < 3 ? { ...r, eventId: 'winter-' + r.n } : r)),
-  roster: W.SEASON.map(([name]: [string]) => ({ driverId: W.driverId(name), from: 1 })),
-  season: W.SEASON.map(([name, car, r1, r2, r3, points, gap]: Any[]) => ({ driverId: W.driverId(name), car, rounds: [r1, r2, r3], points, gap })) // prettier-ignore
-});
+/** DATA §6 and §1: the series; the points of rounds 1 and 2 (with their bonuses) are given, round 3 follows from its event */
+function championship() {
+  return {
+    id: 'winter-2026',
+    name: 'Winter Series 2026–27',
+    rulebook: 'winter-series',
+    rounds: W.ROUNDS.map((r: Any) => ({
+      id: 'r' + r.n,
+      name: r.name,
+      date: r.date,
+      track: '',
+      sessions: [],
+      ...(r.n <= 3 ? { event: 'winter-' + r.n } : {}),
+      ...(r.n < 3 ? { scores: W.SEASON.map((x: Any[]) => ({ driver: W.driverId(x[0]), points: x[1 + r.n] })) } : {})
+    })),
+    roster: W.SEASON.map(([name]: [string]) => ({ driver: W.driverId(name), team: '', from: 1 }))
+  };
+}
+/** DATA §6: the table after round 3 */
+const season = W.SEASON.map(([name, car, r1, r2, r3, points, gap]: Any[]) => ({ driverId: W.driverId(name), car, rounds: [r1, r2, r3], points, gap })); // prettier-ignore
 /** DATA §1 */
 const earlierNights = [
   { eventId: 'winter-2', date: '2026-11-24', cars: 19, stages: 4, winningTotalUs: 161080000 },
   { eventId: 'winter-1', date: '2026-10-27', cars: 17, stages: 3, winningTotalUs: 118330000 }
 ];
-/** DATA §8 */
-const liveScreens = [
-  { name: 'Main window', where: 'the laptop', shows: 'Hall Control' },
-  { name: 'Screen 2', where: 'TV', shows: 'Hall Overview' },
-  { name: 'Screen 3', where: 'small monitor at Stage 1', shows: 'Stage-side clock', stage: 1 },
-  { name: 'LAN', where: 'view-only browser page', phones: 7 }
-];
+/** DATA §8, as settings.liveScreens has it (branch rally-live: SF.LiveScreenStore) */
+const screen = (no: number, name: string, layout: string, stage: number | null = null) => ({ id: 'screen' + no, no, kind: 'window', name, on: true, monitor: null, full: true, auto: true, layout, stage, playlist: false, items: [], finish: true, finishSec: 12, hold: true, between: 'clock', zoom: 100, idle: 'home', pointer: false, awake: true }); // prettier-ignore
+const liveScreens = {
+  sets: [{ eventId: 'winter-3', paused: false, screens: [screen(2, '', 'rally-hall-overview'), screen(3, '', 'rally-stage-side', 1)] }]
+};
 /** DATA §9: pin → [stage, role] */
 const hardware = {
   devices: [
@@ -169,6 +189,22 @@ const hardware = {
   }
 };
 
+// what times each stage, as settings.stageSources and settings.devices have it (branch rally-devices: SF.StageSource, SF.DeviceSetting)
+const at = (device: string, input: string, role: string, lane?: number) => ({ device, input, role, ...(lane ? { lane } : {}) });
+const all = { lights: true, power: true, marshal: true };
+const settings = {
+  stageSources: {
+    'forest-loop': { device: 'board:A', roles: [at('board:A', 'A8', 'lap')], outputs: all },
+    'quarry-climb': { device: 'board:A', roles: [at('board:A', 'A9', 'start'), at('board:A', 'A10', 'split1'), at('board:A', 'A11', 'split2'), at('board:A', 'A12', 'finish')], outputs: all }, // prettier-ignore
+    'twin-ridge': { device: 'board:A', roles: [at('board:A', 'A13', 'lap', 1), at('board:A', 'A14', 'lap', 2)], outputs: all },
+    'snow-pass': { device: 'ds', roles: [at('ds', 'lane:1', 'lap')], flying: true },
+    'harbour-sprint': { device: 'board:B', roles: [at('board:B', 'GPIO34', 'start'), at('board:B', 'GPIO35', 'split1'), at('board:B', 'GPIO32', 'finish')], outputs: all } // prettier-ignore
+  },
+  devices: { 'board:A': { name: 'Hall board' }, 'board:B': { name: 'Board B' }, ds: { name: 'DS-200' } },
+  liveScreens,
+  racingAs: 'lotte-visser'
+};
+
 function make(when: 'now' | 'final') {
   const tonight = evening(when),
     wall = when === 'now' ? F.NOW : W.at('21:41');
@@ -183,9 +219,9 @@ function make(when: 'now' | 'final') {
       events: [...EARLIER.map(earlier), tonight.event],
       ...(when === 'now' ? { checkpoints: [{ wall, snapshot: tonight.snapshot }] } : {})
     },
-    championship: championship(),
+    settings,
+    season,
     earlierNights,
-    liveScreens,
     hardware
   };
 }

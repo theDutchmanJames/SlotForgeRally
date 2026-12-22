@@ -515,11 +515,11 @@ test('export and import: an event goes to another database with what it uses, it
   const a = await open(t),
     b = await open(t);
   a.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('now') });
-  const file = Bulk.collect(a.store, { rally: ['winter-3'] }, true, { date: 'fixed' });
-  assert.deepEqual(Object.fromEntries(Object.entries(file.items).map(([k, v]) => [k, (v as Any[]).length])), { raceclasses: 3, tracks: 5, slotcars: 21, drivers: 16 }); // prettier-ignore
-  const uses = Bulk.dependencies(a.store, { rally: ['winter-3'], drivers: ['eva-de-boer'] });
+  const file = Bulk.collect(a.store, { events: ['winter-3'] }, true, { date: 'fixed' });
+  assert.deepEqual(Object.fromEntries(Object.entries(file.items).map(([k, v]) => [k, (v as Any[]).length])), { raceclasses: 3, tracks: 5, slotcars: 21, drivers: 16, events: 1 }); // prettier-ignore
+  const uses = Bulk.dependencies(a.store, { events: ['winter-3'], drivers: ['eva-de-boer'] });
   assert.deepEqual([uses.drivers.length, uses.tracks.length], [15, 5]);
-  assert.equal(Bulk.collect(a.store, { rally: ['winter-3'] }, false).items.drivers, undefined);
+  assert.equal(Bulk.collect(a.store, { events: ['winter-3'] }, false).items.drivers, undefined);
   assert.equal(Bulk.collect(a.store, { drivers: ['eva-de-boer'] }).rally, undefined);
   const c = Transfer.check(file);
   assert.deepEqual([c.ok, c.rally.events, c.rally.names], [true, 1, ['Winter Stages – Club Night 3']]);
@@ -597,6 +597,104 @@ test('a driver merged or removed: event results stay, practice goes with its dri
   b.store.command({ id: 'stage', type: 'removeRecord', entity: 'tracks', recordId: 'quarry-climb', expectedRevision: b.store.revision('tracks', 'quarry-climb') }); // prettier-ignore
   assert.equal(b.read('events', { context: 'practice' }).length, 0, 'a session without runs goes too');
   assert.equal(b.read('run', 'winter-3', 'e3@2').stageName, 'Quarry Climb');
+});
+
+test('a rally is one record: the form and the hall write the same one, and its results follow it', async (t: Ctx) => {
+  const b = await open(t),
+    command = (type: string, body: Any) => b.store.command({ id: 'c' + ++b.n, type, ...body });
+  b.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('now') });
+  const record = () => b.store.get('events', 'winter-3').value;
+  assert.deepEqual(b.read('event', 'winter-3').event, tonight(Load.fixture('now')).event);
+  // the hall saves: the same record, and what only the form knows stays
+  const update = (patch: Any) => command('updateRecord', { entity: 'events', recordId: 'winter-3', patch, expectedRevision: b.store.revision('events', 'winter-3') }); // prettier-ignore
+  update({ venue: 'Slot hall', notes: 'Bring tape' });
+  const e = b.read('event', 'winter-3');
+  b.send('rallyEventSave', { event: { ...e.event, slot: 5 }, rulebook: e.rulebook, expectedRevision: e.revision });
+  assert.deepEqual([record().slot, record().venue, record().notes], [5, 'Slot hall', 'Bring tape']);
+  assert.throws(
+    () => b.send('rallyEventSave', { event: e.event, rulebook: e.rulebook, expectedRevision: e.revision }),
+    code('RALLY_CONFLICT')
+  );
+  // the form cannot change a rally that has started, only its name and date; nothing is lost when it tries
+  update({ name: 'Club Night 3' });
+  assert.equal(b.read('events')[0].name, 'Club Night 3');
+  assert.throws(() => update({ entries: record().entries.slice(1) }), code('RALLY_LOCKED'));
+  assert.equal(record().entries.length, 22);
+  // one that is new in the form is in the list of rallies at once, and follows the database until it starts
+  const id = command('addRecord', { entity: 'events', item: { name: 'Next', date: '2027-01-26', state: 'setup', rulebookId: 'winter-series', stages: [{ id: 'quarry-climb' }], entries: [], classes: [] } }).recordId; // prettier-ignore
+  assert.deepEqual(b.read('events').map((x: Any) => [x.name, x.state, x.summary.stages])[0], ['Next', 'setup', 1]); // prettier-ignore
+  command('updateRecord', { entity: 'tracks', recordId: 'quarry-climb', patch: { name: 'Quarry II' }, expectedRevision: b.store.revision('tracks', 'quarry-climb') }); // prettier-ignore
+  assert.equal(b.read('event', id).event.stages[0].name, 'Quarry II');
+  assert.equal(b.read('event', id).rulebook.powerStage.on, true);
+  assert.equal(b.read('event', 'winter-3').event.stages[1].name, 'Quarry Climb');
+  // what it uses stays; when the rally goes, everything of it goes, and the championship has an open round
+  const remove = (entity: string, recordId: string) => command('removeRecord', { entity, recordId, expectedRevision: b.store.revision(entity, recordId) }); // prettier-ignore
+  assert.throws(() => remove('tracks', 'quarry-climb'), /used in/);
+  assert.throws(() => remove('rulebooks', 'winter-series'), /used in "Next"/);
+  assert.throws(() => remove('rulebooks', 'default'), /built in/);
+  assert.throws(() => command('updateRecord', { entity: 'rulebooks', recordId: 'default', patch: { name: 'x' }, expectedRevision: 0 }), /built in/); // prettier-ignore
+  remove('events', 'winter-3');
+  assert.deepEqual([b.read('event', 'winter-3'), b.store.statement("SELECT count(*) n FROM rally_runs WHERE eventId='winter-3'").get().n], [null, 0]); // prettier-ignore
+  assert.deepEqual(b.store.get('championships', 'winter-2026').value.rounds.map((r: Any) => r.event ?? ''), ['winter-1', 'winter-2', '', '', '']); // prettier-ignore
+  // a practice session is no event of the club
+  b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
+  assert.equal(b.store.get('events', 'home-1'), null);
+});
+
+test('the laps of rallies and practice count on the car: its counters, its mileage and its service', async (t: Ctx) => {
+  const b = await open(t),
+    car = () => b.store.get('slotcars', 'car1').value,
+    counters = () => [car().lapsDriven ?? 0, car().lapsSinceService ?? 0];
+  b.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('now') });
+  const start = counters(),
+    m0 = b.store.carStatistics('car1').mileage;
+  assert.deepEqual(start, [0, 0], 'a car that comes in with a file has the counters of the file');
+  assert.ok(m0.laps > 0 && m0.distance > 0, 'its mileage follows from the runs');
+  b.send('rallyEventSave', { event: night('n1') });
+  const run = runOf('e1', 2, 26, DAY);
+  b.send('rallyRunSave', { eventId: 'n1', run });
+  b.send('rallyRunSave', { eventId: 'n1', run });
+  assert.deepEqual(counters(), [1, 1], 'from start to finish is one lap, and it counts once');
+  const m1 = b.store.carStatistics('car1');
+  assert.equal(Math.round((m1.mileage.distance - m0.distance) * 100) / 100, 9.8, 'the length of the stage');
+  assert.equal(m1.lastDriven, new Date(DAY + 60000).toISOString());
+  // practice counts too: two laps of 13.4 m; a simulated rally never
+  const practice = { ...K.newRun('e1', 1), attempts: [{ n: 1, kind: 'practice', wall: DAY, endWall: DAY + 1, end: 'finished', notes: [], armUs: 0, raw: [1, 15, 29].map(s => ({ role: 'lap', tUs: s * 1e6, source: 'board:A' })) }] }; // prettier-ignore
+  b.send('rallyRunSave', { eventId: 'n1', run: practice });
+  assert.deepEqual(counters(), [3, 3]);
+  b.send('rallyEventSave', { event: night('demo', { simulated: true }) });
+  b.send('rallyRunSave', { eventId: 'demo', run: { ...run, sim: true } });
+  assert.deepEqual(counters(), [3, 3]);
+  // after a service only what is driven later
+  b.store.command({ id: 'service', type: 'updateRecord', entity: 'slotcars', recordId: 'car1', patch: { serviceDate: new Date(DAY + 120000).toISOString(), lapsSinceService: 0 }, expectedRevision: b.store.revision('slotcars', 'car1') }); // prettier-ignore
+  b.send('rallyEventSave', { event: night('n2') });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e1', 2, 27, DAY + 300000) });
+  assert.deepEqual(counters(), [4, 1]);
+  assert.equal(b.store.carStatistics('car1').mileageSince.laps, 1);
+  // a run or a rally that goes takes its laps off again; a backup that is put back does not count them twice
+  b.send('rallyRunRemove', { eventId: 'n2', runId: 'e1@2' });
+  assert.deepEqual(counters(), [3, 0]);
+  const file = path.join(b.dir, 'laps.json');
+  Bulk.exportLegacy(b.store, file);
+  const s = new WorkingStore(Bulk.restoreLegacy(file, path.join(b.dir, 'laps')).destination);
+  try {
+    assert.equal(s.get('slotcars', 'car1').value.lapsDriven, 3);
+    assert.deepEqual(s.carStatistics('car1'), b.store.carStatistics('car1'));
+  } finally {
+    s.close();
+  }
+  b.send('rallyEventRemove', { eventId: 'n1' });
+  assert.deepEqual(counters(), [0, 0]);
+});
+
+test('the scope of a layout (the whole hall, or one stage) stays with it: saved, exported and imported', async (t: Ctx) => {
+  const a = await open(t),
+    b = await open(t),
+    id = a.store.command({ id: 'l', type: 'addRecord', entity: 'layouts', item: { name: 'Hall', scope: 'hall', widgets: [] } }).recordId;
+  assert.equal(a.store.get('layouts', id).value.scope, 'hall');
+  b.store.command({ id: 'i', type: 'importItems', bundle: JSON.parse(JSON.stringify(Bulk.collect(a.store, { layouts: [id] }, false))) });
+  const there = b.store.statement("SELECT id FROM records WHERE entity='layouts'").all();
+  assert.deepEqual(there.map((r: Any) => b.store.get('layouts', r.id).value).filter((l: Any) => l.name === 'Hall').map((l: Any) => l.scope), ['hall']); // prettier-ignore
 });
 
 test('service stops are kept with the event (WP8)', async (t: Ctx) => {

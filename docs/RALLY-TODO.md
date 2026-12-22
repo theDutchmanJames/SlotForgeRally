@@ -14,11 +14,18 @@
 ## From WP2 (storage part)
 
 - **Checks**: `tests/sqlite-rally.test.ts`; in the real app `node tools/node-ts.cts --electron tools/qa/rally-storage-electron.cts`. The sample rally is made by `node tools/node-ts.cts tools/rally-fixtures.cts` (again after an engine change) and loaded by `tools/qa/fixtures/load-rally.cts`.
-- **WP2b**: the stored event has the ids of the stage (`tracks`), driver, car and class records; a new Events entity must use the same event id as `rally_events`, and its results stay in `rally_events`.
-- **WP2b**: the sample file has the championship, live screens and hardware of DATA, but no table for them yet: the loader leaves them out.
-- **Export screen**: rally events can be exported (`picks.rally = [event ids]`), but the screen has no list to tick them in yet (WP7).
-- **Laps driven and service interval of a car** do not count rally runs yet (WP7).
 - **DATA.md** gives Club Night 2 four stages but has records of that night on all five: the sample has five.
+
+## From WP2b (records and forms)
+
+- **One truth for an event.** The event is the record of entity `events`. `rally_events` has the same id and keeps only what follows from it (name, date, state, summary, championship round, a lock); it holds an event of its own only for a practice session. Hall Control and the form write the same record (`sqlite-rally.ts` follow).
+- **Before the start an event follows the database** (stage, car and driver names, rulebook). From the start on it keeps its own copy with the rulebook, and the form changes only name, date, place, notes and picture (`RALLY_LOCKED`).
+- **Records and engine**: every page goes through `renderer/rallyrecords.ts`. Rule values are flat in a rulebook record (`'run.maxTimeSec': 120`); the built-in Default always comes from the engine.
+- **The forms of `renderer/rallyforms.ts` are plain** (WP7b, WP7c make the approved pages). They give the same values, so the pages can replace them one by one.
+- **`settings.stageSources` and `settings.devices`** have their types on branch rally-devices, `liveScreens` on rally-live; here only the sample data has them. After the merge: check the sample against those types.
+- **`hallKeys`** has a type but nothing reads it yet (Hall Control).
+- **A championship round is a rally** (`rounds[].event`) or given points (`rounds[].scores`), beside the sessions of the lap race. The season page still works out lap race points only; the rally season is `RallyChampionship.standings` with `RallyRecords.champOf` and `givenRounds` (WP7).
+- **Some words still say "track"** in the lap race screens (Home, race setup form, results). They go with those screens.
 ## From the Rally board (firmware, link, virtual board)
 
 - **Nothing ran on a real board yet.** To measure: edge times, the go against `CD`, the clock rate, power-up without a relay blip (chain OE and LATCH resistors), a stage of 120 s.

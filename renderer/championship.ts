@@ -155,7 +155,10 @@ const ChampLib = (function (root: any) {
     name: str(r && r.name, LIMITS.roundName),
     track: id(r && r.track),
     date: keepDate(r && r.date),
-    sessions: (r && Array.isArray(r.sessions) ? r.sessions : []).slice(0, LIMITS.sessions).map(cleanSession)
+    sessions: (r && Array.isArray(r.sessions) ? r.sessions : []).slice(0, LIMITS.sessions).map(cleanSession),
+    // (SlotForge Rally) the rally that is this round, or the points of a round that was not driven in this app
+    ...(r && id(r.event) ? { event: id(r.event) } : {}),
+    ...(r && Array.isArray(r.scores) && r.scores.length ? { scores: r.scores.slice(0, 500).map((s: any) => ({ driver: id(s && s.driver), points: num(s && s.points, 0, -LIMITS.points, LIMITS.points) })).filter((s: { driver: string }) => s.driver) } : {}) // prettier-ignore
   });
   // Any record (from the file, a mistake, an import) made into one that holds together: limits kept, every id there and unique, a driver once in the roster.
   // (keepId: a championship that was cleaned keeps its id, or its lack of one; a record read from the database has its id)
@@ -217,6 +220,7 @@ const ChampLib = (function (root: any) {
       .filter((a: SF.ChampAdjustment) => a.driver && taken.has(a.driver) && a.points && a.reason.trim())
       .slice(-LIMITS.adjustments);
     if (adj.length) out.adjustments = adj;
+    if (id(r.rulebook)) out.rulebook = id(r.rulebook); // (SlotForge Rally: the rulebook with the points of its rallies)
     if (keepId && typeof r.id === 'string') out.id = r.id;
     return out;
   }
@@ -257,13 +261,17 @@ const ChampLib = (function (root: any) {
     [out.rounds[i], out.rounds[j]] = [out.rounds[j], out.rounds[i]];
     return { rec: out };
   }
-  function setRound(c: SF.ChampRecord, i: number, patch: { name?: string; track?: string; date?: string }) {
+  function setRound(c: SF.ChampRecord, i: number, patch: { name?: string; track?: string; date?: string; event?: string }) {
     if (!c.rounds[i]) return { error: 'There is no such round.' };
     const out = clone(c),
       r = out.rounds[i];
     if (patch.name !== undefined) r.name = str(patch.name, LIMITS.roundName);
     if (patch.track !== undefined) r.track = id(patch.track);
     if (patch.date !== undefined) r.date = keepDate(patch.date);
+    if (patch.event !== undefined) {
+      if (id(patch.event)) r.event = id(patch.event);
+      else delete r.event;
+    }
     return { rec: out };
   }
   // (2.4.0) the rounds without a date get one: one step (a week, two weeks, a month) after the round before it; a round with no dated round before

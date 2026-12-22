@@ -426,6 +426,9 @@ class Database {
       d[name] = d[name] || [];
       d.customFields[name] = d.customFields[name] || [];
     }
+    // (SlotForge Rally) the built-in rulebook is in the list of rulebooks; what it says is always the engine's own (renderer/rallyrecords.ts)
+    if (!d.rulebooks.some((r: SF.RecordBase) => r.id === 'default'))
+      d.rulebooks.unshift(require('./renderer/rallyrecords.js').DEFAULT_RECORD());
     // older race setups had their fuel settings inside the setup: turn them into a fuel rule
     for (const r of d.racesetups) {
       if (r.fuel === 'on' && !r.fuelRules) {
@@ -771,6 +774,7 @@ class Database {
     this.check(entity);
     const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     if (!row) throw new Error('Not found');
+    if (entity === 'rulebooks' && row.builtin) throw new Error('The Default rulebook is built in and cannot be changed. Copy it first.');
     const keys = Object.keys(patch).filter(k => k !== 'id'),
       before = Object.fromEntries(keys.map(k => [k, Object.hasOwn(row, k) ? { v: row[k] } : null]));
     Object.assign(row, patch, { id });

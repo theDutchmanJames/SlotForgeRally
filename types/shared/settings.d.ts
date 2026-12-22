@@ -104,6 +104,11 @@ declare namespace SF {
     // (garage: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     tyreStints?: boolean;
     tyreWornRed?: boolean;
+    // the rally (stageSources and devices: with the timing devices; liveScreens: with the live screens)
+    /** the driver this computer practises for (the racer's side) */
+    racingAs?: string;
+    /** other keys for the key caps of Hall Control: cap → key; what is not here is the usual one */
+    hallKeys?: Record<string, string>;
     // saving
     autoBackup?: AutoBackupSetting;
     backgroundSave?: boolean;

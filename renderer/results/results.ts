@@ -381,6 +381,16 @@ const RallyResultsLib = (function (root: any) {
       )
     );
   }
+  // a penalty that still waits for a next run: on the last run of the car, or dropped, both with a reason
+  async function pending(id: string, apply: boolean) {
+    if (!session || locked()) return;
+    const [entryId, penalty] = id.split('|'),
+      e = session.hall.event().entries.find(x => x.entryId === entryId),
+      p = e?.pending?.find(x => x.id === penalty);
+    if (!e || !p) return;
+    const reason = await askReason({ title: apply ? 'Put it on the last run?' : 'Drop this penalty?', text: `Car ${e.no}: ${p.label}, +${p.sec} s. ${apply ? 'It is added to the last run of the car that has a time.' : 'The car does not get it.'} The reason goes into the audit trail.`, ok: apply ? 'Put it on' : 'Drop it' }); // prettier-ignore
+    if (reason && session) await change(session.take(session.hall.settlePending(entryId, penalty, { apply, reason }, session.ctx())));
+  }
   async function audit(all = false): Promise<void> {
     if (!session) return;
     const s = session,
@@ -487,6 +497,7 @@ const RallyResultsLib = (function (root: any) {
       return void redraw();
     }
     if (v.protest) return void protest(v.protest);
+    if (v.pending) return void pending(v.pending, v.how === 'apply');
     if (v.run) return run(v.run);
     if (v.car) {
       const last = session!.hall.results().filter(r => r.entryId === v.car && r.status !== null).sort((a, b) => (b.wall ?? 0) - (a.wall ?? 0))[0]; // prettier-ignore

@@ -459,8 +459,8 @@ const GarageLib = (function (root: any) {
     ],
     tracks: [
       'track',
-      'No tracks yet',
-      'Add the track you race on: its lanes and its length. Records and races are kept per track.',
+      'No stages yet',
+      'Add the stages of your hall: what a car drives there, and how long it is. Records are kept per stage.',
       'Add a track'
     ],
     teams: [

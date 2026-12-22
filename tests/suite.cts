@@ -75,6 +75,7 @@ module.exports = [
   ['storage-rollout.test.js', 'node-test'],
   ['sqlite-resilience.test.js', 'node-test'],
   ['sqlite-rally.test.js', 'node-test'],
+  ['rallyschema.test.js', 'node-test'],
   ['dsprotocol.test.js', 'node-test'],
   ['dstiming.test.js', 'node-test'],
   ['dscapture.test.js', 'node-test'],

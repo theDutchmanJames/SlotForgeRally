@@ -78,7 +78,7 @@ function restore(s: WorkingStore, rally: unknown) {
     const was = s.changed;
     s.changed = new Map<string, { entity: string; id: string }>(); // (no command runs here, and the storage notes what it touches)
     try {
-      Rally.addEvents(s, (rally as SF.RallyBundle).events);
+      Rally.addEvents(s, (rally as SF.RallyBundle).events, () => false); // (the counters of the cars are in the backup themselves)
       for (const x of (rally as SF.RallyBundle).checkpoints || []) Rally.putCheckpoint(s, x.snapshot, x.wall);
     } finally {
       s.changed = was;
@@ -95,26 +95,6 @@ function collect(s: SqliteStore, ids: unknown): SF.RallyBundle | undefined {
     .map(e => ({ ...e, runs: [...Rally.fileRuns(s, e.event.id)] }));
   return events.length ? { v: Read.FORMAT, events } : undefined;
 }
-/** the drivers, cars, stages and classes that picked events name and that are in the database: { entity: [ids] } */
-function uses(s: SqliteStore, ids: unknown): Record<string, string[]> {
-  const out: Record<string, Set<string>> = {};
-  const add = (entity: string, id: unknown) => {
-    if (typeof id === 'string' && s.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(entity, id)) (out[entity] ||= new Set()).add(id); // prettier-ignore
-  };
-  if (Array.isArray(ids) && Rally.has(s))
-    for (const id of ids) {
-      const e: SF.RallyEvent | undefined = typeof id === 'string' ? Rally.fileEvent(s, id)?.event : undefined;
-      if (!e) continue;
-      e.stages.forEach(x => add('tracks', x.id));
-      e.classes.forEach(x => add('raceclasses', x.id));
-      e.entries.forEach(x => {
-        add('drivers', x.driverId);
-        add('slotcars', x.carId);
-      });
-    }
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));
-}
-
 // The items of an import get new ids (transfer.ts apply): the events follow. What did not come along keeps its id: the event has the names of everything,
 // and in the database it came from the links still hold.
 function remap(x: SF.RallyBundleEvent, map: Record<string, Record<string, string>>): SF.RallyBundleEvent {
@@ -129,24 +109,36 @@ function remap(x: SF.RallyBundleEvent, map: Record<string, Record<string, string
     e.classId = classOf(e.classId);
   }
   for (const g of event.groups) g.driverIds = g.driverIds.map(d => to('drivers', d));
-  // (a rulebook names classes as ids and as the keys of its numbers per class)
-  const inRules = (v: any): any =>
-    // any: a rulebook or a part of one
-    Array.isArray(v)
-      ? v.map(inRules)
-      : Read.isObj(v)
-        ? Object.fromEntries(Object.entries(v).map(([k, y]) => [classOf(k), (k === 'id' || k === 'classId') && typeof y === 'string' ? classOf(y) : inRules(y)])) // prettier-ignore
-        : v;
-  event.overrides = inRules(event.overrides);
-  return { ...x, event, rulebook: inRules(x.rulebook) };
+  const out = { ...x, event };
+  remapRules(event, map.raceclasses || {});
+  if (out.rulebook) out.rulebook = rules(out.rulebook, map.raceclasses || {});
+  return out;
+}
+// A rulebook names classes as ids and as the keys of its numbers per class.
+function rules(v: any, map: Record<string, string>): any {
+  // any: a rulebook or a part of one
+  const to = (id: string) => (Object.hasOwn(map, id) || typeof map[id] === 'string' ? map[id] : id);
+  if (Array.isArray(v)) return v.map(x => rules(x, map));
+  if (!Read.isObj(v)) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, y]) => [to(k), (k === 'id' || k === 'classId') && typeof y === 'string' ? to(y) : rules(y, map)])); // prettier-ignore
+}
+/** the rules in a record that is imported (a rulebook, or an event with its own rules and the rulebook it was driven with) */
+function remapRules(row: any, map: Record<string, string>) {
+  // any: a rulebooks or events record
+  if (Array.isArray(row.stages)) {
+    for (const k of ['overrides', 'rulebook']) if (row[k]) row[k] = rules(row[k], map);
+    return;
+  }
+  for (const k of Object.keys(row)) if (k.includes('.') || k === 'awards') row[k] = rules(row[k], map);
 }
 /** adds the events of an import, with the ids the other items of the file got (inside the command of the import) */
-function importInto(s: WorkingStore, rally: unknown, map: Record<string, Record<string, string>>) {
+function importInto(s: WorkingStore, rally: unknown, map: Record<string, Record<string, string>>, counts: (carId: string) => boolean) {
   const c = check(rally);
   if (!c.ok) throw Error('Nothing was imported: ' + c.error);
   return Rally.addEvents(
     s,
-    (rally as SF.RallyBundle).events.map(x => remap({ ...x, context: Read.context(x.context) }, map))
+    (rally as SF.RallyBundle).events.map(x => remap({ ...x, context: Read.context(x.context) }, map)),
+    counts
   );
 }
 
@@ -179,5 +171,5 @@ function rescue(
   };
 }
 
-module.exports = { has, check, writeBackup, restore, collect, uses, importInto, rescue };
+module.exports = { has, check, writeBackup, restore, collect, remapRules, importInto, rescue };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

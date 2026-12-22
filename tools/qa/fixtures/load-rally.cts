@@ -1,6 +1,7 @@
 'use strict';
 // Puts the sample rally (tests/fixtures/rally/winter-stages*.json, made by tools/rally-fixtures.cts) in a new, temporary profile: the stages, classes,
-// drivers and cars, the event with its runs, the two club nights before, and (state 'now') the hall as it stands at 20:42:56.
+// drivers and cars, an own rulebook, the championship, the event with its runs, the two club nights before, what times each stage and the live screens (as
+// settings), and (state 'now') the hall as it stands at 20:42:56.
 //   node tools/node-ts.cts tools/qa/fixtures/load-rally.cts <new profile folder> [now|final]
 //   const { load } = require('./fixtures/load-rally.cts'); await load(folder, 'now');
 // The folder is the userData folder of the app (with app.setPath('appData', dir) that is dir/slotforge-rally). It must be new or empty: this never opens a
@@ -25,12 +26,14 @@ function assertTemporary(profile: string) {
 }
 /** an export file with the sample in it that keeps its ids */
 function bundle(state: State = 'now') {
+  // (the three classes are in every new database)
   const f = fixture(state),
+    { raceclasses: _classes, ...rest } = f.catalogue,
     keep = Object.fromEntries(Object.entries<{ id: string }[]>(f.catalogue).map(([entity, rows]) => [entity, Object.fromEntries(rows.map(r => [r.id, r.id]))])); // prettier-ignore
   return {
     format: require(path.join(app, 'transfer.js')).FORMAT,
     fileVersion: 1,
-    items: f.catalogue,
+    items: rest,
     customFields: {},
     keep,
     rally: { v: f.rally.v, events: f.rally.events }
@@ -47,6 +50,7 @@ async function load(folder: string, state: State = 'now') {
   try {
     const counts = await runtime.bulk.importItems(bundle(state)),
       f = fixture(state);
+    await runtime.lifecycle.updateSettings(f.settings);
     for (const c of f.rally.checkpoints || []) await runtime.client.request('rallyCheckpoint', null, c.snapshot);
     return { profile, directory, eventId: f.eventId, wall: f.wall, counts };
   } finally {

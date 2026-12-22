@@ -69,7 +69,7 @@ test('every kind of thing is found, each with a line of facts', () => {
   );
   const t = items.find((x: FindHit) => x.key === 'track:t');
   assert.equal(t.sub, '4 lanes · 22.6–24.5 m · best 5.000 Anna');
-  assert.equal(t.kicker, 'Track · raced on 1 time');
+  assert.equal(t.kicker, 'Stage · raced on 1 time');
   assert.equal(items.find((x: FindHit) => x.key === 'track:t2').sub, '2 lanes · 15 m · best 6.000 Bjorn', 'one length: the track length');
   assert.equal(items.find((x: FindHit) => x.key === 'driver:a').sub, 'Team QA Racing · 1 race · best 5.000');
   const race = items.find((x: FindHit) => x.key === 'race:s1');
