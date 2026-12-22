@@ -46,6 +46,8 @@ const RallyHallLib = (function (root: any) {
     stages?: readonly (Partial<SF.RallyStage> | Record<string, unknown>)[];
     runs?: readonly SF.RallyRunRecord[];
     nowUs: number;
+    /** the wall clock now (epoch ms); without it the hall learns it from the first command */
+    wall?: number;
     /** 'practice': no groups and no rotation, results for the history only; 'test': nothing is kept */
     context?: 'event' | 'practice' | 'test';
     state?: SF.RallyHallSnapshot;
@@ -58,7 +60,7 @@ const RallyHallLib = (function (root: any) {
       audits: SF.RallyAuditEntry[] = structuredClone(opts.state?.audit || []);
     let seq = opts.state?.seq ?? 0,
       nowUs = opts.nowUs,
-      wallAt0 = opts.state?.wallAt0 ?? 0;
+      wallAt0 = opts.state?.wallAt0 ?? (opts.wall === undefined ? 0 : opts.wall - opts.nowUs / 1000);
     const firstCall: Record<string, number> = { ...opts.state?.firstCall }, // the first call of a group on a stage in a slot
       toldLate = new Set<string>(opts.state?.toldLate || []),
       freeGroup: Record<number, string> = { ...opts.state?.freeGroup },
@@ -345,7 +347,7 @@ const RallyHallLib = (function (root: any) {
 
     // how late each group is on its stage (only with a planned rotation that has started)
     function late(nowWall: number): (SF.RallyLateState & { key: string; stage: number; group: string; slot: number })[] {
-      if (context !== 'event' || event.state !== 'running' || !event.rotation || event.startWall === null || !['golf', 'fixed'].includes(cfg.groups.mode)) return []; // prettier-ignore
+      if (context !== 'event' || event.state !== 'running' || !event.rotation || event.startWall === null || !wallAt0 || !['golf', 'fixed'].includes(cfg.groups.mode)) return []; // prettier-ignore
       return Rot.occupancy(event, event.slot || 1, results()).flatMap(o => {
         if (!o.group || !o.fromSlot) return [];
         const g = event.groups.find(x => x.id === o.group)!,
@@ -607,9 +609,7 @@ const RallyHallLib = (function (root: any) {
       };
     }
     // every crossing of a run with what became of it (the run detail)
-    function detail(
-      runId: string
-    ): {
+    function detail(runId: string): {
       run: SF.RallyRunRecord;
       result: SF.RallyResult | null;
       attempts: { n: number; end: string; crossings: SF.RallyCrossing[] }[];
