@@ -84,11 +84,7 @@ exports.deactivate = async context => {
 
 The frozen context exposes `id`, `version`, a settings snapshot, `dataDir`, `log(text)`, `status(text)` and `storage.get(key)` / `storage.set(key, value)`. Storage keys are lowercase identifiers up to 40 characters; values are JSON of at most 64 KB each. Missing keys return `null`. Store files in `dataDir`, not the installed package: modifying package files prevents future activation. The storage helper is a convenience, not an access restriction on trusted Node.js code.
 
-Keep background work asynchronous. The supervisor checks heartbeats and bounds incoming log/message traffic (120 messages or 64 KB per second for ordinary plugins; timing drivers allow 512 messages or 128 KB per second); it is not a CPU, memory or disk quota. Plugins that intentionally bypass supervision are outside this trust model.
-
-## Timing drivers
-
-An optional `manifest.timing` contribution registers a driver under Timing Hardware → Plugin Interface. See [Timing API 1](PLUGIN-TIMING.md) for sensor levels, timestamps, output leases and a separately installed simulator. General commands are unavailable while that plugin owns a timing connection. Plugin mutations are locked while a timing race is reserved, including its ready screen.
+Keep background work asynchronous. The supervisor checks heartbeats and bounds incoming log/message traffic (120 messages or 64 KB per second); it is not a CPU, memory or disk quota. Plugins that intentionally bypass supervision are outside this trust model.
 
 ## Widgets, pages and tools
 

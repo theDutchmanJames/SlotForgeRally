@@ -30,24 +30,19 @@ const SetupWizardLib = (function (root: any) {
   const USE_PORT = {
     trackmate: (p: unknown) => tmUsePort(p),
     mega: (p: unknown) => mgUsePort(p),
-    ds: (p: unknown) => dscUsePort(p),
-    serlines: (p: unknown) => slcUsePort(p)
+    ds: (p: unknown) => dscUsePort(p)
   };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
     trackmate: 'A Trackmate interface on a USB port.',
     mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide, running the SlotForge sketch (lap sensors, calls, flags, lights and track power).',
-    parallel: 'Sensors wired to a parallel port (LPT).',
-    ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.',
-    serlines: 'Lap sensors on the pins of a serial port, as PC Lap Counter’s Scalextric RMS (CTS, DSR, DCD, RI).',
-    plugin: 'Another interface, through a timing plugin.'
+    ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.'
   };
   const VIRTUAL = {
     trackmate: () => tmUseVirtual(),
     mega: () => mgUseVirtual(),
-    ds: () => dscUseVirtual(),
-    serlines: () => slcUseVirtual()
+    ds: () => dscUseVirtual()
   }; // (the virtual box of each, for this app session)
 
   // settings; counts: { setups } -> show the guide on Home?
@@ -149,7 +144,7 @@ const SetupWizardLib = (function (root: any) {
     const hue = (i: number) => (typeof HomeStats !== 'undefined' && HomeStats.laneColor ? HomeStats.laneColor(null, i) : '') || '#98a0ab';
     const laneTile = (i: number) => `<i class="wz-lane" style="--c:${esc(hue(i))}" aria-hidden="true">${i + 1}</i>`;
     const ico = (id: string, size = 18) => (typeof Icons !== 'undefined' && Icons.has && Icons.has(id) ? Icons.svg(id, { size }) : '');
-    const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', parallel: 'parallel', ds: 'gauge', plugin: 'layers' };
+    const HW_ICON = { none: 'car', trackmate: 'timing', mega: 'bolt', ds: 'gauge' };
     const STEP_ICON = ['', 'pin', 'users', 'car', 'bolt', 'check', 'say', 'flag'];
     let body = '';
     if (step === 'welcome')
@@ -219,17 +214,11 @@ const SetupWizardLib = (function (root: any) {
                   'Choose its port: Windows lists it as a COM port.',
                   'The guide sees it connect and goes on to the lanes.'
                 ]
-              : chosen === 'serlines'
-                ? [
-                    'Connect the detector to a serial port, or through a USB-to-serial adapter.',
-                    'Choose its port: Windows lists it as a COM port. Lane 1 is on CTS, lane 2 on DSR (as in PC Lap Counter).',
-                    'The guide sees it connect and goes on to the lanes.'
-                  ]
-                : [
-                    'Its pins, pit inputs and relays are set on its own page.',
-                    'The pill at the bottom of that page brings you back here.',
-                    'Then the guide goes on to the lanes.'
-                  ];
+              : [
+                  'Its pins, pit inputs and relays are set on its own page.',
+                  'The pill at the bottom of that page brings you back here.',
+                  'Then the guide goes on to the lanes.'
+                ];
       body =
         chosen === 'none' || showHwCards
           ? `<h2>Timing hardware</h2><p class="muted">What counts the laps? Choose one; you can change it at any time in App Settings, Timing Hardware.</p>${cards}

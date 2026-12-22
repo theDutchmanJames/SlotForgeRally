@@ -56,9 +56,9 @@ test('ready announcements allow departure without claiming unfinished work is co
 
 test('hardware connection calls are edges, named per interface, with no invented initial reconnect',()=>{
  const r=race(),w=watch(r,opts('hardwarelost','hardwareback')),hw=(id: string,connected: boolean)=>({hardware:{id,name:id,connected}});
- assert.equal(has(w(1,'running',hw('parallel',true)),'hardwareback').length,0);
- assert.equal(has(w(2,'running',hw('parallel',false)),'hardwarelost').length,1);assert.equal(has(w(3,'running',hw('parallel',false)),'hardwarelost').length,0);
- assert.equal(has(w(4,'running',hw('parallel',true)),'hardwareback')[0].vars.interface,'parallel');
+ assert.equal(has(w(1,'running',hw('trackmate',true)),'hardwareback').length,0);
+ assert.equal(has(w(2,'running',hw('trackmate',false)),'hardwarelost').length,1);assert.equal(has(w(3,'running',hw('trackmate',false)),'hardwarelost').length,0);
+ assert.equal(has(w(4,'running',hw('trackmate',true)),'hardwareback')[0].vars.interface,'trackmate');
 });
 test('Safety Car pit exit calls also work for sensor-following stops without Service Stop',()=>{
  const r=race({fuel:{on:false,pitHold:1000}}),w=watch(r,opts('pitheld','pitclear'));r.block(0,10000);r.tick(11000);w(11000);

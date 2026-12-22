@@ -79,17 +79,9 @@ declare namespace SF {
     // (dsSerial: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** whether the DS clock counts on while the race is paused (dsui.ts) */
     dsPause?: 'count' | 'stop';
-    /** (2026-12) Serial Port Sensors (serlinesui.ts): the remembered USB serial adapter, connect it by itself when the app starts (default on) */
-    slDevice?: { vid: number; pid?: number };
-    slAuto?: boolean;
-    /** the pins' lanes, which change counts, DTR and RTS (serlines.ts config) */
-    slConfig?: { lanes?: number[]; edge?: 'any' | 'on' | 'off'; dtr?: boolean; rts?: boolean };
-    // (parallelPort: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** the USB devices the user said are not timing hardware (app.ts, hwdetect.ts idOf) */
     hwIgnored?: string[];
     hwDiagnostics?: boolean;
-    /** the timing plugin chosen and its settings (timingpluginui.ts); main checks it (plugintiming.ts validate) and the page reads it through timingplugin.ts config */
-    pluginTiming?: unknown;
     // the network and the phones
     netOn?: boolean;
     netPort?: number;
@@ -135,8 +127,6 @@ declare namespace SF {
     setupId: string;
     trackId: string;
     savedAt: string;
-    /** the timing plugin it was timed with, if one */
-    timingPlugin?: unknown;
     /** the session's lanes and stints (tokens.ts serialise) */
     data: unknown;
     /** the session had ended and its stints waited for the review */

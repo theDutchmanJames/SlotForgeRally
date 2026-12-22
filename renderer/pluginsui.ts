@@ -6,25 +6,22 @@ const PluginsPage = (() => {
     renderTicket = 0;
   const h = (x: unknown) => esc(String(x ?? ''));
   const destinations = {
-    timing: { tab: 'settings', settingsSub: 'hardware', hwSub: 'plugin' },
     widgets: { tab: 'custom', customSub: 'layouts' },
     pages: { tab: 'custom', customSub: 'pluginpages' },
     rules: { tab: 'setup', setupSub: 'setups' }
   };
   const shortcut = (where: string, label: string) => `<button class="btn" data-plugin-go="${where}">${label}</button>`;
-  function features(m: { timing?: unknown; rules?: unknown; display?: { widgets?: unknown[]; pages?: unknown[]; tools?: unknown[] } }) {
+  function features(m: { rules?: unknown; display?: { widgets?: unknown[]; pages?: unknown[]; tools?: unknown[] } }) {
     const buttons = [];
-    if (m.timing) buttons.push(shortcut('timing', 'Open Timing Setup'));
     if (m.display?.widgets?.length) buttons.push(shortcut('widgets', 'Open Layout Editor'));
     if (m.display?.pages?.length || m.display?.tools?.length) buttons.push(shortcut('pages', 'Open Pages &amp; Tools'));
     if (m.rules) buttons.push(shortcut('rules', 'Open Race Setups'));
     return buttons.length
-      ? `<div class="plugin-feature-links"><span>Use this plugin</span><div class="plugin-actions">${buttons.join('')}</div><small>Opens the relevant page. Your active timing interface and race setup stay as they are.</small></div>`
+      ? `<div class="plugin-feature-links"><span>Use this plugin</span><div class="plugin-actions">${buttons.join('')}</div><small>Opens the relevant page. Your race setup stays as it is.</small></div>`
       : '';
   }
   const capabilities =
     () => `<p>Plugins add features without rebuilding SlotForge. What you can use depends on the plugin you install. Review its settings and start it before using its features.</p><div class="plugin-capabilities">
-  <article class="plugin-capability" data-capability="timing"><h4>Timing interfaces</h4><p>Connect additional timing hardware for lap sensors, pit sensors, track calls and supported power or light outputs.</p><p class="muted">Choose the driver and configure its lanes in App Settings → Timing Hardware → Plugin Interface. Connect it when you are ready.</p>${shortcut('timing', 'Open Timing Setup')}</article>
   <article class="plugin-capability" data-capability="widgets"><h4>Race screen widgets</h4><p>Add a plugin’s displays to your race layouts. Use the usual widget colours, fonts, borders and sizing controls.</p><p class="muted">In Customization → Layout Editor, add a widget from the Plugins folder, then choose its plugin and settings.</p>${shortcut('widgets', 'Open Layout Editor')}</article>
   <article class="plugin-capability" data-capability="pages"><h4>Pages &amp; tools</h4><p>Use extra information screens, calculators and utilities. Pages update automatically; tools run when you press Run tool.</p><p class="muted">Find them in Customization → Plugin Pages &amp; Tools. Tools are unavailable during racing or results review.</p>${shortcut('pages', 'Open Pages &amp; Tools')}</article>
   <article class="plugin-capability" data-capability="rules"><h4>Race rules</h4><p>Modify fuel use and tyre wear, add time consequences or award competition-point bonuses.</p><p class="muted">Edit a Race Setup → Rules and Systems → Plugin race rules. Rules are fixed before the race and kept with recovery data and results. Time Token Sessions do not support rule plugins.</p>${shortcut('rules', 'Open Race Setups')}</article>

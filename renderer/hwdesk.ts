@@ -25,20 +25,8 @@ const HwDeskLib = (function (root: any) {
         '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 8h.01M9 8h.01M12 8h.01M15 8h.01M18 8h.01M6 16h.01M9 16h.01M12 16h.01M15 16h.01M18 16h.01M8 11h8v2H8z"/>',
         d
       ),
-    parallel: (d: number) =>
-      ic(
-        '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11h.01M10 11h.01M13 11h.01M16 11h.01M8.5 14h.01M11.5 14h.01M14.5 14h.01"/>',
-        d
-      ),
     ds: (d: number) => ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h10M15 9h2"/>', d),
-    // (2026-12) Serial Port Sensors: a 9-pin serial plug
-    serlines: (d: number) =>
-      ic(
-        '<path d="M3 7h18l-2 10H5z"/><path d="M7 10.5h.01M9.5 10.5h.01M12 10.5h.01M14.5 10.5h.01M17 10.5h.01M8.25 13.5h.01M10.75 13.5h.01M13.25 13.5h.01M15.75 13.5h.01"/>',
-        d
-      ),
     plugin: (d: number) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
-    oxigen: (d: number) => ic('<path d="M2 12h3l2-6 4 12 3-9 2 3h6"/>', d),
     none: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
     check: (d: number) => ic('<path d="m5 12 5 5 9-10"/>', d),
     bolt: (d: number) => ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', d),
@@ -52,11 +40,7 @@ const HwDeskLib = (function (root: any) {
     { id: 'nano', name: 'SlotForge Nano', sub: 'Arduino Nano · the setup guide · up to 8 lanes', map: '', diag: [] },
     { id: 'uno', name: 'SlotForge Uno', sub: 'Arduino Uno · the setup guide · up to 8 lanes', map: '', diag: [] },
     { id: 'mega', name: 'SlotForge Mega', sub: 'Arduino Mega · the setup guide · up to 16 lanes', map: '', diag: [] },
-    { id: 'parallel', name: 'Parallel port', sub: 'LPT · 4 to 6 lanes', map: '', diag: [] },
-    { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] },
-    // (2026-12) lap detectors on a serial port's input pins (serlinesui.ts)
-    { id: 'serlines', name: 'Serial Port Sensors', sub: 'CTS · DSR · DCD · RI · up to 4 lanes', map: '', diag: ['monitor'] },
-    { id: 'plugin', name: 'Plugin', sub: 'From an installed plugin', map: '', diag: [] }
+    { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] }
   ];
   const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;
   // the desk entry of the timing hardware in use (the SlotForge sketch on a Nano is the Nano entry), and the interface of a desk entry
@@ -64,7 +48,7 @@ const HwDeskLib = (function (root: any) {
     chosen === 'mega' && s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : chosen;
   const hwOf = (id: string) => (id === 'uno' || id === 'nano' ? 'mega' : id);
   // how an interface stands: { tone: 'use' | 'warn' | 'ready' | 'off', text }
-  // ctx: { chosen, connected: { id: bool }, remembered: { id: text }, plugins (a plugin with timing is installed) }
+  // ctx: { chosen, connected: { id: bool }, remembered: { id: text } }
   function standing(
     id: string,
     ctx: {
@@ -72,7 +56,6 @@ const HwDeskLib = (function (root: any) {
       chosen?: string;
       remembered?: Record<string, string>;
       port?: Record<string, string>;
-      plugins?: boolean;
     } = {}
   ) {
     const on = !!(ctx.connected && ctx.connected[id]),
@@ -83,7 +66,6 @@ const HwDeskLib = (function (root: any) {
         ? { tone: 'use', text: 'In use · connected' + (ctx.port && ctx.port[id] ? ' on ' + ctx.port[id] : '') }
         : { tone: 'warn', text: 'In use · not connected' };
     if (on) return { tone: 'ready', text: 'Connected · not counting laps' };
-    if (id === 'plugin' && ctx.plugins === false) return { tone: 'off', text: 'No plugin with timing' };
     if (kept) return { tone: 'ready', text: 'Ready · ' + kept };
     return { tone: 'off', text: 'Not set up' };
   }
@@ -97,8 +79,6 @@ const HwDeskLib = (function (root: any) {
         : `<button type="button" class="btn sm${o.primary ? ' primary' : ''}" data-hd-use="${esc(d.id)}">${inUse ? 'Connect' : 'Connect &amp; use'}</button>`
     }</div></article>`;
   }
-  const soonCard = () =>
-    `<article class="hd-card soon" aria-disabled="true"><span class="ico">${ICON.oxigen(24)}</span><div><b>oXigen Digital</b><small>Digital racing</small><div class="st"><i class="hd-dot off" aria-hidden="true"></i>Coming later</div></div><div class="ft"><span class="muted">Not yet supported</span></div></article>`;
   // the big card on top: what counts the laps (or nothing), how it stands, a few facts, and its buttons
   // o: { id ('none' or an interface), name, kicker, tone, state, facts: [[value, word]], actions: [{ id, label, primary, icon }] }
   function heroHtml(o: SF.HwHero) {
@@ -205,7 +185,6 @@ const HwDeskLib = (function (root: any) {
     hwOf,
     standing,
     cardHtml,
-    soonCard,
     heroHtml,
     laneCardsHtml,
     orderStart,

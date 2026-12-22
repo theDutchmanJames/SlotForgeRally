@@ -1258,13 +1258,13 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Timing hardware',
-          note: 'Trackmate, SlotForge boards, Parallel Port and hardware status',
+          note: 'Trackmate, SlotForge boards, DS Electronics and hardware status',
           body: `
         <ul>
-          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b>, <b>Parallel Port</b>, <b>DS Electronics</b>, <b>Serial Port Sensors</b> or a <b>Plugin interface</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
+          <li>App Settings, <b>Timing Hardware</b>: the Overview says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one connects by itself, counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
           <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
           <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li><b>SlotForge Nano</b>, <b>Uno</b> and <b>Mega</b> are boards you build yourself (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only. <b>oXigen Digital</b> is a card on the Overview: it is not supported yet.</li>
+          <li><b>SlotForge Nano</b>, <b>Uno</b> and <b>Mega</b> are boards you build yourself (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
           <li>The Monitor shows what the box sends.</li>
           <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
         </ul>`
@@ -1314,47 +1314,6 @@ const Help = (() => {
           <li><b>Check saved capture</b> checks a SlotForge log’s hex data and byte counts offline. It does not validate the protocol or replay race events. PC Lap Counter files use a different format.</li>
           <li>Dots in the text column are normal for binary bytes. A connected port is not proof of DS synchronization. Logs identify the connected model and settings and report omitted lines. If closing the port fails, use <b>Retry disconnect</b> before connecting again.</li>
         </ul>`
-        },
-        {
-          id: 'parallel',
-          title: 'Parallel Port',
-          note: 'Windows LPT sensors, pits, track call, relays and lights',
-          body: `
-        <ul>
-          <li>App Settings, Timing Hardware, <b>Parallel Port</b>. Choose the port address, lane pins and active signal. <b>Save settings</b>, then <b>Connect</b>. The timing hardware in use decides which interface counts race laps.</li>
-          <li>Windows needs a native LPT port or compatible expansion card and an already installed, running InpOut driver. A USB printer cable does not provide these pins. SlotForge never installs or starts a driver.</li>
-          <li>Check every lane in <b>Live monitor</b>. Calibrate with the sensors clear. Pins 10, 11, 12, 13 and 15 are inputs. Extra control-pin inputs need compatible hardware and a sensor check.</li>
-          <li>Optional sections set shared or separate pit sensors, track call, outputs and filters. Shared pits use the race setup's pit hold time; minimum lap time also stays in the race setup.</li>
-          <li>Output tests need deliberate enabling and last up to 1.5 seconds. Settings and tests are locked while a race is open. Disconnect pauses racing. Reconnect with saved settings, then resume manually; power stays off until resume. Output shutdown is best effort.</li>
-          <li>The monitor shows measured polling gaps. <b>Save log</b> exports diagnostics. Physical hardware validation is still pending.</li>
-        </ul>`
-        },
-        {
-          id: 'serlines',
-          title: 'Serial Port Sensors',
-          note: 'Scalextric RMS style lap detectors on a serial port’s pins',
-          body: `
-        <ul>
-          <li>For lap detectors that switch the input pins of a serial port: the Scalextric RMS setup of PC Lap Counter (lane 1 on CTS, lane 2 on DSR, 9600 baud). DCD and RI can take lanes 3 and 4. Use the port directly or through a USB-to-serial adapter.</li>
-          <li>App Settings, Timing Hardware, <b>Serial Port Sensors</b>. <b>Find the serial port</b>, then <b>Connect &amp; use</b>. Close PC Lap Counter and other timing programs first: only one program can use a COM port.</li>
-          <li><b>Lane sensors</b>: the light of a pin turns green while a car is on its sensor. Pass a car on each lane to see which pin it is, and give that pin its lane. <b>A lap counts when a pin</b> changes either way (as PC Lap Counter: the first change of a pass counts, the other is ignored), switches on or switches off.</li>
-          <li>DTR and RTS are off, as in PC Lap Counter. Switch them on only if your detector takes its power from them.</li>
-          <li>SlotForge Rally reads the pins over and over, many times a second (a serial port sends no signal when a pin changes). The detector cannot switch the track off; a lost connection stops the race, and SlotForge Rally reconnects by itself when the port is back.</li>
-          <li><b>Use the virtual sensors</b> to try it without a detector. Physical hardware validation is still pending.</li>
-        </ul>`
-        },
-        {
-          id: 'timingplugins',
-          title: 'Timing plugins',
-          note: 'Connect a separately installed timing driver',
-          body: `<ul>
-        <li>Install a <b>.slotforge-plugin</b> in <b>App Settings → Plugins</b>. Review it and start it only if you trust its author. Third-party code has your operating-system access.</li>
-        <li>In <b>Timing Hardware</b>, choose <b>Plugin interface</b> as the hardware in use. Open <b>Plugin Interface</b>, select the installed driver, map its channels to your lanes, then <b>Save settings</b> and <b>Connect</b>. Connection is explicit.</li>
-        <li>Channels start at 0. Check covered and clear states in <b>Diagnostics</b>. Lap timing, minimum laps, shared/separate pit sensors, Service Stop and track calls use the existing Race Setup rules.</li>
-        <li>Driver settings are generated from the plugin. Disconnect and stop the plugin before editing them. Save, start it again in Plugins, then reconnect.</li>
-        <li>Disconnection pauses racing under red. Reconnect the same version, settings and lane assignments; restart manually. Output writes require acknowledgement and are renewed while connected. Physical outputs still need a device failsafe.</li>
-        <li><b>Simulation</b> is labelled clearly. Its test buttons affect a running race. Software tests do not establish real-device compatibility or timing accuracy.</li>
-      </ul>`
         },
         {
           id: 'contentpacks',

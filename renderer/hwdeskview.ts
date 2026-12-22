@@ -64,13 +64,9 @@ function deskLanes() {
   const own =
     chosen === 'trackmate'
       ? Number(s.tmLanes)
-      : chosen === 'parallel'
-        ? Number((s.parallelPort || {}).lanes)
-        : chosen === 'serlines' && typeof SerialLines !== 'undefined'
-          ? SerialLines.lanesCovered(SerialLines.config(s.slConfig))
-          : chosen === 'mega' && typeof SlotMega !== 'undefined'
-            ? SlotMega.lanesOf(SlotMega.link.layout) || Number(s.mgLanes) // (2026-12: the lanes of the Mega's layout, else of its guide choice)
-            : 0;
+      : chosen === 'mega' && typeof SlotMega !== 'undefined'
+        ? SlotMega.lanesOf(SlotMega.link.layout) || Number(s.mgLanes) // (2026-12: the lanes of the Mega's layout, else of its guide choice)
+        : 0;
   return { lanes: own > 0 ? Math.min(8, own) : 4, from: '' };
 }
 // the sensor of every lane (for the live cards): the lane map of the interface, inverted
@@ -91,16 +87,10 @@ const DESK_CONNECT = {
     typeof mg !== 'undefined' && mg.dev && !mg.open && typeof mgOpen === 'function'
       ? mgOpen()
       : typeof mgAutoConnect === 'function' && mgAutoConnect(true),
-  parallel: () => typeof ppAutoConnect === 'function' && ppAutoConnect(true),
   ds: () =>
     typeof dsc !== 'undefined' && dsc.dev && !dsc.open && typeof dscOpen === 'function'
       ? dscOpen()
-      : typeof dscAutoConnect === 'function' && dscAutoConnect(),
-  serlines: () =>
-    typeof slc !== 'undefined' && slc.dev && !slc.open && typeof slcOpen === 'function'
-      ? slcOpen()
-      : typeof slcAutoConnect === 'function' && slcAutoConnect(),
-  plugin: () => typeof ptConnect === 'function' && ptConnect()
+      : typeof dscAutoConnect === 'function' && dscAutoConnect()
 };
 // (1.1.0) SlotForge Nano and Uno: the same interface as SlotForge Mega (the guide's sketch)
 (DESK_CONNECT as Record<string, () => unknown>).nano = DESK_CONNECT.mega;
@@ -108,10 +98,7 @@ const DESK_CONNECT = {
 const DESK_CLOSE = {
   trackmate: () => typeof tmClose === 'function' && tmClose(),
   mega: () => typeof mgClose === 'function' && mgClose(),
-  parallel: () => typeof ppClose === 'function' && ppClose(),
-  ds: () => typeof dscClose === 'function' && dscClose(),
-  serlines: () => typeof slcClose === 'function' && slcClose(),
-  plugin: () => typeof ptClose === 'function' && ptClose()
+  ds: () => typeof dscClose === 'function' && dscClose()
 };
 (DESK_CLOSE as Record<string, () => unknown>).nano = DESK_CLOSE.mega;
 (DESK_CLOSE as Record<string, () => unknown>).uno = DESK_CLOSE.mega;
@@ -144,7 +131,7 @@ function deskStanding() {
     chosen = HwDesk.deskId(Hardware.timingChosen(s), s),
     connected = deskConnected();
   const remembered: Record<string, string> = {};
-  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice', mega: 'mgDevice', serlines: 'slDevice' }))
+  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice', mega: 'mgDevice' }))
     if (s[k]) remembered[id] = 'remembered device';
   if (s.mgVirtual) remembered.mega = 'virtual board';
   if (Hardware.megaBoard(s) !== 'mega' && remembered.mega) {
@@ -209,8 +196,6 @@ function deskHero(id: string) {
   });
 }
 function renderTimingDesk(box: HTMLElement) {
-  if (typeof ptPageDispose === 'function') ptPageDispose();
-  if (typeof ppPageDispose === 'function') ppPageDispose();
   clearInterval(deskTimer);
   HwLive.start();
   HwLive.watch();
@@ -289,7 +274,7 @@ function renderTimingDesk(box: HTMLElement) {
               ? false
               : d.id !== ctx.chosen && !!ctx.remembered[d.id] && !(ctx.connected as Record<string, boolean>)[ctx.chosen]
         })
-    ).join('')}${HwDesk.soonCard()}</div>`;
+    ).join('')}</div>`;
     drawLanes();
     body.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
       const open = ev.target.closest('[data-hd-open]'),
@@ -323,9 +308,7 @@ function renderTimingDesk(box: HTMLElement) {
           ? 'making a capture for the developers, checking a saved capture, the raw data'
           : dev!.id === 'trackmate'
             ? 'the raw serial data, a HID finder and sending bytes by hand'
-            : dev!.id === 'serlines'
-              ? 'the Live monitor: every pin change, with its time'
-              : 'the raw data and the saved logs'
+            : 'the raw data and the saved logs'
       }. For finding faults with the interface.</span><input type="checkbox" role="switch" data-hd-diag${state.settings.hwDiagnostics ? ' checked' : ''}></label>`
     : '';
   diag.onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
@@ -334,10 +317,7 @@ function renderTimingDesk(box: HTMLElement) {
     renderHardwareArea(box);
   };
   if (state.hwSub === 'mega' || state.hwSub === 'nano' || state.hwSub === 'uno') return renderMegaSettings(body);
-  if (state.hwSub === 'plugin') return renderPluginTimingSettings(body);
-  if (state.hwSub === 'parallel') return renderParallelSettings(body);
   if (state.hwSub === 'ds') return renderDsSettings(body);
-  if (state.hwSub === 'serlines') return renderSerLinesSettings(body);
   renderHardwareSettings(body);
 }
 async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<any> {

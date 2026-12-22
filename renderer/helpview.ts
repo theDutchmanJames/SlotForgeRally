@@ -77,7 +77,7 @@ const HelpViewLib = (function (root: any) {
     ],
     ['widgets', 'Race screens & widgets', []],
     ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages', 'parallel', 'timingplugins']],
+    ['hardware', 'Timing hardware', ['timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages']],
     ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
     [
       'settings',
@@ -194,7 +194,7 @@ const HelpViewLib = (function (root: any) {
     systems: ['fuel', 'green', 'Fuel, tyres, weather, damage, penalties, safety car, classes, championships'],
     widgets: ['screen', 'yellow', 'Layouts, leaderboard rows, charts, widgets and their looks'],
     audio: ['say', 'purple', 'Calls, the commentary booth, sounds, themes and pictures'],
-    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, DS, Arduino, the parallel port'],
+    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards, timing plugins'],
     results: ['star', 'orange', 'The record book, starting a race, the race screen, the Race Director'],
     settings: ['database', 'teal', 'Drivers, cars, tracks, backups, import and export'],
     network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
@@ -203,7 +203,7 @@ const HelpViewLib = (function (root: any) {
     fuel: ['servicestop', 'pushsave', 'calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
     tyrewear: ['customtyres', 'tyretemperature', 'servicestop'],
-    hardware: ['parallel', 'arduino', 'slotforgemega'],
+    hardware: ['arduino', 'slotforgemega'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
   function fuelExample(tank: string | number, burn: string | number, rate: string | number) {

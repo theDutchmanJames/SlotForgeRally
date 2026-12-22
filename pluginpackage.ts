@@ -47,6 +47,7 @@ function relative(file: string) {
 }
 function manifest(raw: any) {
   // any: imported file (a plugin package, checked here)
+  ok(raw?.timing === undefined, 'SlotForge Rally does not support timing plugins.');
   keys(
     raw,
     [
@@ -63,7 +64,6 @@ function manifest(raw: any) {
       'architectures',
       'commands',
       'settings',
-      'timing',
       'display',
       'rules'
     ],
@@ -152,7 +152,6 @@ function manifest(raw: any) {
     architectures,
     commands: cleanCommands,
     settings: cleanSettings,
-    ...(raw.timing === undefined ? {} : { timing: require('./renderer/timingplugin').descriptor(raw.timing) }),
     ...(raw.display === undefined ? {} : { display: require('./renderer/plugindisplay').descriptor(raw.display) }),
     ...(raw.rules === undefined ? {} : { rules: require('./renderer/ruleplugin').descriptor(raw.rules) })
   };

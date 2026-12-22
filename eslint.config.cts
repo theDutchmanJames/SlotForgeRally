@@ -152,7 +152,6 @@ module.exports = [
       'tools/**/*.cjs',
       'integration/**/*.cjs',
       'integration/**/*.js',
-      'native/**/*.js',
       'build/**/*.js'
     ],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser } },

@@ -23,7 +23,6 @@ let homeLaps: Promise<SF.Lap[]> | null = null,
   homeOffTm: (() => void) | null = null,
   homeOffAb: (() => void) | null = null,
   homeOffPp: (() => void) | null = null,
-  homeOffPt: (() => void) | null = null,
   homeOffDs: (() => void) | null = null,
   homeDraw = 0; // (homeDraw numbers the drawings of Home: the one that is slow does not paint over another tab, or over a newer Home)
 // 1.26.0: a line of text or a number in Customize is saved when you leave the field. Home is drawn again a moment later (HOME_SOFT_MS), so that a click or a Tab that comes next
@@ -78,50 +77,15 @@ async function timingReady(lanes: number) {
       );
     return ok;
   }
-  if (hw === 'plugin') {
-    const ok = typeof pt !== 'undefined' && pt.link.connected && lanes <= pt.link.config.lanes;
-    if (!ok)
-      await Dialog.alert('Connect a timing plugin covering all race lanes in App Settings first, or choose None.', {
-        title: 'Plugin interface not connected'
-      });
-    return ok;
-  }
-  if (
-    hw === 'parallel' &&
-    typeof ParallelPort !== 'undefined' &&
-    ParallelPort.link.connected &&
-    Number(lanes) > ParallelPort.link.config.lanes
-  )
-    return Dialog.confirm(
-      `Parallel Port is configured for ${ParallelPort.link.config.lanes} lanes, but this race uses ${lanes}.\n\nStart anyway: the other lanes count with the keys or simulated cars.\nDo not start: adjust the lane sensors in App Settings, Timing Hardware.`,
-      { title: 'Not enough lane sensors', ok: 'Start anyway', cancel: 'Do not start' }
-    );
-  // (2026-12) Serial Port Sensors: every race lane needs a pin
-  if (hw === 'serlines' && typeof SerialLines !== 'undefined' && SerialLines.link.connected) {
-    const covered = SerialLines.lanesCovered(SerialLines.config(state.settings.slConfig));
-    if (Number(lanes) > covered)
-      return Dialog.confirm(
-        `Serial Port Sensors has a pin for ${covered === 1 ? 'lane 1' : covered ? 'lanes 1 to ' + covered : 'no lane'}, but this race uses ${lanes} lanes.\n\nStart anyway: the other lanes count with the keys or simulated cars.\nDo not start: give every lane a pin in App Settings, Timing Hardware.`,
-        { title: 'Not enough lane sensors', ok: 'Start anyway', cancel: 'Do not start' }
-      );
-  }
   const on =
-    hw === 'serlines'
-      ? typeof SerialLines !== 'undefined' && !!SerialLines.link.connected
-      : hw === 'parallel'
-        ? typeof ParallelPort !== 'undefined' && !!ParallelPort.link.connected
-        : hw === 'trackmate'
-          ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
-          : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
+    hw === 'trackmate'
+      ? typeof Trackmate !== 'undefined' && !!Trackmate.link.connected
+      : hw === 'mega' && typeof SlotMega !== 'undefined' && !!SlotMega.link.connected;
   if (on || unused) return true; // (with unused hardware connected the person was just asked, and chose to start anyway)
   const name =
-    hw === 'serlines'
-      ? 'Serial Port Sensors'
-      : hw === 'parallel'
-        ? 'The Parallel Port'
-        : hw === 'trackmate'
-          ? 'The Trackmate Interface'
-          : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
+    hw === 'trackmate'
+      ? 'The Trackmate Interface'
+      : (state.settings.mgVirtual === true ? 'The virtual ' : 'The ') + Hardware.megaName(state.settings);
   return Dialog.confirm(
     `${name} is the timing hardware you chose, and it is not connected.\n\nStart anyway: laps can still be counted with the keys or simulated cars.\nDo not start: connect it first (App Settings, Timing Hardware).`,
     { title: 'Timing hardware not connected', ok: 'Start anyway', cancel: 'Do not start' }
@@ -1778,7 +1742,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
     if ((b.id === 'resumego' || b.id === 'resumesave') && resume && resume.race) {
       // the race that was interrupted comes back (paused), or is closed and checked for saving
       if (typeof raceActive === 'function' && raceActive()) return;
-      // (audit 2026-11: the lanes of the race that was interrupted, so DS and plugin timing can be checked; without them Resume always said 'not connected')
+      // (audit 2026-11: the lanes of the race that was interrupted, so DS timing can be checked; without them Resume always said 'not connected')
       if (
         b.id === 'resumego' &&
         !(await timingReady(Math.floor(Number(resume.race.track && resume.race.track.lanes)) || (resume.race.rows || []).length))
@@ -1937,32 +1901,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
         }
       });
       homeOffDs = off;
-    }
-    if (homeOffPt) {
-      homeOffPt();
-      homeOffPt = null;
-    }
-    if (typeof pt !== 'undefined') {
-      const off = pt.link.onStatus(() => {
-        if (run !== homeRun || !setChips({ netError })) {
-          off();
-          if (homeOffPt === off) homeOffPt = null;
-        }
-      });
-      homeOffPt = off;
-    }
-    if (homeOffPp) {
-      homeOffPp();
-      homeOffPp = null;
-    }
-    if (typeof ParallelPort !== 'undefined') {
-      const off = ParallelPort.link.onStatus(() => {
-        if (run !== homeRun || !setChips({ netError })) {
-          off();
-          if (homeOffPp === off) homeOffPp = null;
-        }
-      });
-      homeOffPp = off;
     }
   } // (!display: the status chips follow the hardware on the race computer only)
   // ---- the other cards of the grid (1.25.0). The cards that need races come when the laps are in; Rules of this race needs the names of the rule sets of the setup. ----
