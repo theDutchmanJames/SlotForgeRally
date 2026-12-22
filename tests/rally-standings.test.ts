@@ -548,4 +548,26 @@ test('free running and no groups compare the stages everybody has completed', ()
   // nothing has been run: no places
   assert.ok(S.standings(F.event('now'), [], cfg).rows.every((r: Row) => r.pos === null && r.status === 'open'));
 });
+test("the hall's run records give the same table as their official results", () => {
+  const K = require('../renderer/rally/corrections.js'),
+    Stage = require('../renderer/rally/stage.js');
+  const ev = F.event(),
+    who = { wall: F.at('21:00'), by: 'Desk' };
+  const records = F.results().map((r: Result & { reason?: string }) => {
+    const run = K.newRun(r.entryId, r.stage);
+    if (r.status === 'MT') return { ...run, base: { status: 'MT', reason: r.reason }, status: 'MT' };
+    const env = { cfg: Stage.cfgFor(ev.stages[r.stage - 1], cfg) };
+    return K.apply(run, { kind: 'typeTime', value: { us: r.measuredUs, from: 'timeCard' }, reason: 'time card', accepts: true }, who, env)
+      .run;
+  });
+  const rows: Row[] = S.standings(ev, records, cfg).rows;
+  assert.deepEqual(
+    rows.map(r => [r.pos, r.no, total(r.totalUs)]),
+    F.FINAL.map((x: [number, number, number[], string]) => [x[0], x[1], x[3]])
+  );
+  assert.ok(S.stageResults(ev, records, cfg, 1).every((r: { marks: { M: boolean } }) => r.marks.M));
+  // the results are worked out once and can be handed on
+  const once = S.results(ev, records, cfg);
+  assert.equal(S.results(ev, once, cfg), once);
+});
 export type {};
