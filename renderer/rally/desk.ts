@@ -298,10 +298,11 @@ const RallyDeskLib = (function (root: any) {
     }
     function tellFinish() {
       const o = K.official(run(), cfg),
-        p = host.placing(o);
-      tell('finished', { us: o.stageUs ?? undefined, ...(p ? { pos: p.pos, classPos: p.classPos, gapUs: p.gapUs ?? undefined } : {}) });
-      if (p && p.pos === 1) tell('fastestOnStage', { us: o.stageUs ?? undefined });
-      else if (p && p.classPos === 1) tell('fastestInClass', { us: o.stageUs ?? undefined });
+        p = host.placing(o),
+        us = p?.us ?? o.stageUs ?? undefined;
+      tell('finished', { us, ...(p ? { pos: p.pos, classPos: p.classPos, gapUs: p.gapUs ?? undefined } : {}) });
+      if (p && p.pos === 1) tell('fastestOnStage', { us });
+      else if (p && p.classPos === 1) tell('fastestInClass', { us });
     }
     // over the max time: by the timer, the board's cut, or a crossing that was too late
     function timeUp(a: SF.RallyAttempt, us: number, by: string) {

@@ -102,8 +102,17 @@ const RallyHallLib = (function (root: any) {
       const r = resultOf(runId);
       return !!r && Rot.hasResult(r);
     };
+    // (a run without a result, before and now, changes nothing in the results: the crossings of a running car need no new standings)
+    const hadResult = new Set<string>();
     function put(run: SF.RallyRunRecord) {
       runs.set(run.runId, run);
+      if (run.status !== null || hadResult.has(run.runId)) version++;
+      if (run.status !== null) hadResult.add(run.runId);
+      else hadResult.delete(run.runId);
+    }
+    function allNew() {
+      hadResult.clear();
+      for (const r of runs.values()) if (r.status !== null) hadResult.add(r.runId);
       version++;
     }
     function setEvent(e: SF.RallyEvent) {
@@ -170,7 +179,12 @@ const RallyHallLib = (function (root: any) {
         const rest = St.stageResults(event, results(), cfg, o.stage).filter(
           r => r.entryId !== o.entryId && r.us !== null && r.pos !== null
         );
-        return { pos: row.pos, classPos: row.classPos ?? row.pos, gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null };
+        return {
+          us: row.us!,
+          pos: row.pos,
+          classPos: row.classPos ?? row.pos,
+          gapUs: rest.length ? row.us! - Math.min(...rest.map(r => r.us!)) : null
+        };
       }
     };
     // a car on a stage now (a car that waits for its re-run is not)
@@ -221,6 +235,8 @@ const RallyHallLib = (function (root: any) {
       }
       const run = runs.get(K.runIdOf(entryId, stage)),
         rerun = how.rerun === true || !!run?.attempts.some(a => a.end === 'void');
+      // (heavy damage: the game systems gave this stage a result without a run)
+      if (resultOf(K.runIdOf(entryId, stage))?.made) return { error: `${carName(e)} is out of this stage with heavy damage.` };
       if (has(K.runIdOf(entryId, stage)) && !(run?.base && run.counting === null))
         return { error: `${carName(e)} has already run this stage: give a re-run first.` };
       if (context !== 'event') return { ok: true, warnings: [] };
@@ -519,6 +535,7 @@ const RallyHallLib = (function (root: any) {
       stageCfgs.clear();
       version++;
       for (const r of K.recalculateEvent(old.runs.map(x => x[1]), cfgOf).runs) runs.set(r.runId, r); // prettier-ignore
+      allNew();
       const was = new Map(old.results.map(r => [r.runId, r])),
         now = places(),
         changes = results().flatMap(after => {
@@ -531,7 +548,7 @@ const RallyHallLib = (function (root: any) {
         stageCfgs.clear();
         runs.clear();
         for (const [k, r] of old.runs) runs.set(k, r);
-        version++;
+        allNew();
         return { ...empty(), changes, places: moved };
       }
       for (const d of desks) d.setCfg(cfgOf(d.stage.stage));
@@ -593,8 +610,11 @@ const RallyHallLib = (function (root: any) {
           const stage = d.stage.stage,
             t = turn(stage),
             l = lateNow.find(x => x.stage === stage);
+          const v = d.view(us);
           return {
-            ...d.view(us),
+            ...v,
+            // (with the effects of the game systems)
+            result: (v.runId && (resultOf(v.runId) as SF.RallyOfficial | null)) || v.result,
             name: d.stage.name,
             group: t.group === '*' ? null : t.group,
             waiting: occ.find(o => o.stage === stage)?.waiting ?? null,
@@ -630,7 +650,8 @@ const RallyHallLib = (function (root: any) {
       structuredClone({ v: VERSION, context, event, rulebook, runs: [...runs.values()], audit: audits, seq, nowUs, wallAt0, desks: desks.map(d => d.data), firstCall, toldLate: [...toldLate], freeGroup, realRun: [...realRun] }); // prettier-ignore
 
     // (a hall made with runs: bring them in line)
-    if (!opts.state) for (const r of runs.values()) if (event.stages.some(s => s.stage === r.stage)) K.refresh(r, cfgOf(r.stage));
+    if (!opts.state) for (const r of runs.values()) if (event.stages.some(s => s.stage === r.stage)) put(K.refresh(r, cfgOf(r.stage)));
+    allNew();
 
     return {
       crossing,
@@ -654,6 +675,7 @@ const RallyHallLib = (function (root: any) {
       view,
       detail,
       late,
+      turn,
       order,
       desk: (stage: number, lane?: number) => deskOf(stage, lane) || null,
       event: () => event,
