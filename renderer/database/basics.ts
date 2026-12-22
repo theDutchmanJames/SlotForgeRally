@@ -5,7 +5,7 @@
 const SUBS = [
   ['slotcars', 'Slotcars'],
   ['drivers', 'Drivers'],
-  ['tracks', 'Tracks'],
+  ['tracks', 'Stages'],
   ['teams', 'Teams'],
   ['results', 'Results and Records'],
   ['statistics', 'Statistics']
@@ -21,7 +21,15 @@ let subRun = 0; // numbers the drawings of the lists and of the results: an answ
 
 // Copy saved configurations, never results or live state. Other system editors
 // own their copy action because they also rebuild round IDs or clean their drafts.
-const COPY_SETUP_ENTITIES = new Set(['racesetups', 'fuelrules', 'penaltysystems', 'damagesystems', 'tyrewearsystems', 'weathersystems']);
+const COPY_SETUP_ENTITIES = new Set([
+  'rulebooks',
+  'racesetups',
+  'fuelrules',
+  'penaltysystems',
+  'damagesystems',
+  'tyrewearsystems',
+  'weathersystems'
+]);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const databaseOrdered = <T>(entity: string, items: T[]) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
@@ -186,6 +194,7 @@ function cell(f: SF.DbField, v: any) {
     const r = (state.refs[f.ref!] || []).find(x => x.id === v);
     return r ? esc(titleOf(f.ref!, r)) : '<span class="muted">(deleted)</span>';
   }
+  if (f.type === 'rallystate') return esc((typeof RallyForms !== 'undefined' && RallyForms.STATES[v]) || v);
   if (f.type === 'members')
     return Array.isArray(v) && v.length
       ? v

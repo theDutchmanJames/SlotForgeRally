@@ -53,10 +53,10 @@ const RallyStandingsLib = (function (root: any) {
     return list;
   }
   // a run record of the hall as an official result (corrections.ts)
+  let kept: { C: typeof RallyCorrections; Stage: typeof RallyStage } | null = null; // (asked for once: this runs for every run)
   function officialOf(event: Ev, run: SF.RallyRunLike, cfg: Cfg, cfgs: Map<number, unknown>): Result {
     const node = typeof module !== 'undefined',
-      C = node ? require!('./corrections.js') : root.RallyCorrections,
-      Stage: typeof RallyStage = node ? require!('./stage.js') : root.RallyStage,
+      { C, Stage } = (kept ??= { C: node ? require!('./corrections.js') : root.RallyCorrections, Stage: node ? require!('./stage.js') : root.RallyStage }), // prettier-ignore
       s = event.stages.find(x => x.stage === run.stage);
     // (the settings of the stage, and the stage itself: what the timing is worked out with)
     if (!cfgs.has(run.stage)) cfgs.set(run.stage, Stage.cfgFor(s || { stage: run.stage }, cfg));

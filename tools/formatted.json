@@ -349,6 +349,11 @@
     "renderer/stagebinding.ts",
     "renderer/rallysample.ts",
     "renderer/rallywidgets.ts",
-    "renderer/layouts/rally.ts"
+    "renderer/layouts/rally.ts",
+    "rally-schema.ts",
+    "renderer/rallyrecords.ts",
+    "renderer/rallyforms.ts",
+    "types/renderer/rally-records.d.ts",
+    "tests/rallyschema.test.ts"
   ]
 }

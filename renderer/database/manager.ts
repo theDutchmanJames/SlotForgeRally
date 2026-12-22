@@ -75,6 +75,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     if (f.type === 'ref' || f.type === 'members')
       state.refs[f.ref] = typeof referenceList === 'function' && s.imageFrom !== f.key ? await referenceList(f.ref) : await api.list(f.ref);
   if (e === 'slotcars') state.refs.tyrewearsystems = await api.list('tyrewearsystems');
+  // (the form of a rally chooses from all of these; a rulebook names classes)
+  if (e === 'events')
+    for (const x of ['tracks', 'raceclasses', 'drivers', 'slotcars', 'championships'] as const) state.refs[x] = typeof referenceList === 'function' ? await referenceList(x) : await api.list(x); // prettier-ignore
+  if (e === 'rulebooks') state.refs.raceclasses = await api.list('raceclasses');
   if (e === 'racesetups') state.refs.championships = await api.list('championships'); // (1.71.0: the box Used by in the form of a race setup names the championships that use it)
   if (s.used) state.refs[s.used.entity] = await api.list(s.used.entity); // (1.73.0: the box Used by in the form of a system names the race setups that choose it)
   // (audit 2026-11) every other kind a race setup links to (layouts, audio sets, rotation setups, Multi-Class, penalty systems): the delete question names
@@ -382,7 +386,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       label: s.label.toLowerCase(),
       plural: s.plural.toLowerCase(),
       placeholder: (
-        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a track', teams: 'Find a team' } as Record<
+        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
           string,
           string
         >
@@ -689,7 +693,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       b.disabled = true;
       try {
         const latest = await api.list(e),
-          source = latest.find(x => x.id === b.dataset.copy);
+          found = latest.find(x => x.id === b.dataset.copy),
+          source = found && found.builtin ? { ...found, builtin: undefined, ...RallyRecords.rulebookRecord(RallyRecords.rulebookOf(found), String(found.name || 'Rulebook')) } : found; // prettier-ignore
         if (!source) throw new Error('This setup no longer exists. Reopen the list and try again.');
         await api.add(e, setupCopyData(source, latest));
         if (manager?.box === box && manager.e === e && box.isConnected !== false) await mountManager(box, e);
@@ -702,14 +707,19 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     }
     const it = items.find((i: SF.RecordBase) => i.id === (b.dataset.edit || b.dataset.del));
     if (b.dataset.edit) {
+      if (it.builtin)
+        return void Dialog.alert('The Default rulebook is built in and cannot be changed. Make a copy of it and change that one.');
       const full = await fullItem(it.id);
       if (full) openForm(e, full);
     } else if (b.dataset.del) {
+      if (it.builtin) return void Dialog.alert('The Default rulebook is built in and cannot be deleted.');
       const n = s.linked === false ? 0 : await api.linkedLaps(e, it.id);
       const extra =
-        s.linked === false
-          ? ''
-          : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+        e === 'events'
+          ? '\n\nThis also deletes its results: every stage run, its corrections and the records they hold.'
+          : s.linked === false
+            ? ''
+            : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
       if (
         !(await Dialog.confirm(`Delete "${titleOf(e, it)}"?${extra}${usedText([it])}\n\nThis can't be undone.`, {
           ok: 'Delete',
@@ -717,7 +727,11 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         }))
       )
         return;
-      await api.remove(e, it.id);
+      try {
+        await api.remove(e, it.id);
+      } catch (err: unknown) {
+        return void Dialog.alert(`Could not delete "${titleOf(e, it)}": ${(err as Error).message}`); // (it is still used)
+      }
       if (manager?.box === box && manager.e === e && box.isConnected !== false) mountManager(box, e); // (the list may have been left while the question was open)
     }
   };

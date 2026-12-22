@@ -28,21 +28,21 @@ test('the lane strip: every lane worked out from the bends, the difference to th
       [0, 22.62, 'worked out'],
       [1, 23.24, 'worked out'],
       [2, 23.87, 'worked out'],
-      [3, 24.5, 'the track length']
+      [3, 24.5, 'the stage length']
     ]
   );
   assert.equal(Math.round((top - low) * 100) / 100, 1.88);
   assert.equal(S.laneSay(oval), 'Lane 1 is 1.88 m shorter than lane 4: over a 20-lap race a car in lane 1 drives 37.70 m less.');
   assert.equal(S.laneSay({ ...oval, laneModifier: 'none' }), 'Every lane is 24.50 m.');
-  assert.equal(S.laneSay({ lanes: 2 }), 'Give the track a length to get speeds and distances.');
+  assert.equal(S.laneSay({ lanes: 2 }), 'Give the stage a length to get speeds and distances.');
   const measured = S.laneRows({ ...oval, laneModifier: 'measured', laneLengths: '22.4, , 23.9' });
   assert.deepEqual(
     measured.rows.map((r: { len: number; from: string }) => [r.len, r.from]),
     [
       [22.4, 'measured'],
-      [24.5, 'the track length'],
+      [24.5, 'the stage length'],
       [23.9, 'measured'],
-      [24.5, 'the track length']
+      [24.5, 'the stage length']
     ]
   );
   const html = S.stripHtml({ ...oval, laneModifier: 'measured' }, {}, ['22.4', '23.1']);
@@ -145,7 +145,7 @@ test('Delete a driver: what goes, Retire and Merge first, Delete only with the n
 test('the sheets: rails in the schema, the controls over the fields, More', () => {
   assert.deepEqual(
     schema.tracks.rail.map((x: { id: string }) => x.id),
-    ['basics', 'length', 'sectors', 'laps', 'extras']
+    ['basics', 'run', 'sensors', 'rules', 'length', 'sectors', 'laps', 'extras']
   );
   assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(

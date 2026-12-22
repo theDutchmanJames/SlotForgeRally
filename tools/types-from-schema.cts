@@ -23,6 +23,8 @@ const NAMES = {
   weathersystems: 'WeatherSystem',
   layouts: 'Layout',
   raceclasses: 'RaceClass',
+  rulebooks: 'RulebookRecord',
+  events: 'EventRecord',
   multiclasssystems: 'MultiClassSystem',
   virtualrivalsystems: 'VirtualRivalSystem',
   audiosets: 'AudioSet',
@@ -74,6 +76,13 @@ function typeOf(f: SF.SchemaFieldDef, where = '') {
       return 'string[]';
     case 'gallery':
       return 'unknown[]';
+    case 'rallysplits':
+      return 'string[]';
+    case 'rallysetups':
+      return '{ id: string; name: string; tyres?: string; gearing?: string; notes?: string }[]';
+    case 'rallyclasses':
+    case 'rallystages':
+      return '{ id: string }[]';
     default:
       return 'unknown'; // (the editors of their own: fuel maths, penalty rules, weather timelines, ...)
   }

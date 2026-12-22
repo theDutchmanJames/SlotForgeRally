@@ -21,8 +21,10 @@ const trState: SF.TransferState = {
   sums: {}
 }; // skip: "entity:id" of things the ticked items use that the user does not want in the file; uses: "entity:id" -> what an item uses (words)
 const TR_GROUPS: [string, string[]][] = [
+  ['Rallies', ['events']],
+  ['Rulebooks and classes', ['rulebooks', 'raceclasses']],
+  ['Stages', ['tracks']],
   ['Race setups', ['racesetups']],
-  ['Tracks', ['tracks']],
   ['Drivers', ['drivers']],
   ['Slot cars', ['slotcars']],
   ['Teams', ['teams']],
@@ -34,7 +36,6 @@ const TR_GROUPS: [string, string[]][] = [
       'damagesystems',
       'tyrewearsystems',
       'weathersystems',
-      'raceclasses',
       'multiclasssystems',
       'virtualrivalsystems',
       'rotationsetups'
@@ -46,6 +47,8 @@ const TR_GROUPS: [string, string[]][] = [
   ['Races', ['sessions']]
 ];
 const ORDER_DEPS = [
+  'events',
+  'rulebooks',
   'tracks',
   'slotcars',
   'drivers',

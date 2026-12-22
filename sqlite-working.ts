@@ -437,6 +437,7 @@ class WorkingStore extends SqliteStore {
           else if (Object.hasOwn(Rally.commands, input.type)) result = Rally.commands[input.type](this, input);
           else throw Error('Unsupported storage command.');
       }
+      Rally.follow(this, input.type);
       Catalogue.sync(this);
       History.sync(this);
       require('./sqlite-history-detail').sync(this);
