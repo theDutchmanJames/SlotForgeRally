@@ -106,6 +106,7 @@ const AudioBoothLib = (function (root: any) {
     const d = drivers.slice(0, 4),
       nm = (i: number) => (d[i] ? spoken(o.names, d[i].id, d[i].name) : ['Alex', 'Sam', 'Kim', 'Jo'][i]);
     const track = o.track || 'Club Oval';
+    if (root.RallyCalls?.registered()) return root.RallyCalls.sample(nm);
     return [
       { at: 0, id: 'prerace', title: 'Before the start', vars: { track } },
       { at: 4, id: 'countdown5', title: 'Start lights', vars: {} },

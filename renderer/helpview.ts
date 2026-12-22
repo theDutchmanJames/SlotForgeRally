@@ -69,7 +69,21 @@ const HelpViewLib = (function (root: any) {
     ],
     ['widgets', 'Race screens & widgets', []],
     ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['stagetiming', 'timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages']],
+    [
+      'hardware',
+      'Timing hardware',
+      [
+        'stagetiming',
+        'timingdesk',
+        'rallyboard',
+        'rallywiremega',
+        'rallywirenano',
+        'rallywireesp',
+        'rallysafety',
+        'hardware',
+        'interfacepages'
+      ]
+    ],
     ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
     [
       'settings',
@@ -193,7 +207,9 @@ const HelpViewLib = (function (root: any) {
     fuel: ['calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
     tyrewear: ['customtyres', 'tyretemperature'],
-    hardware: ['arduino', 'slotforgemega'],
+    hardware: ['stagetiming', 'rallyboard'],
+    rallyboard: ['rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety'],
+    stagetiming: ['rallyboard'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
   function fuelExample(tank: string | number, burn: string | number, rate: string | number) {

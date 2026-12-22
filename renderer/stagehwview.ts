@@ -77,7 +77,7 @@ const StageHwView = (() => {
       case 'devices':
         return StageHw.devicesHtml(Devices.all(), v, S, offersNow());
       case 'test':
-        return StageHw.testHtml(v, testAt, tally, { devices: StageHw.sources(v.filter(x => x.device?.connected)).map(x => x.name).join(' · ') }); // prettier-ignore
+        return StageHw.testHtml(v, testAt, tally, { say: outSay, devices: StageHw.sources(v.filter(x => x.device?.connected)).map(x => x.name).join(' · ') }); // prettier-ignore
       case 'keys':
         return StageHw.keysHtml(v, S, askKey);
       case 'virtual':
@@ -135,8 +135,10 @@ const StageHwView = (() => {
     if (typeof MainBar !== 'undefined' && document.getElementById?.('mb-lights')) MainBar.lights();
     if (box) draw();
   });
+  let outSay = ''; // why an output test did not start
   function startTest(id: string) {
     testAt = id;
+    outSay = '';
     const v = viewOf(id);
     tally = v && v.source ? StageTest.create(v.roles.map(r => r.at)) : null;
   }
@@ -372,6 +374,10 @@ const StageHwView = (() => {
       askKey = askKey === x.shKey ? '' : x.shKey;
       return draw();
     }
+    if (x.shBack) {
+      const v = viewOf(x.shBack);
+      return v?.device && void powerBack(v.device.id, v.stage.stage, v.stage.name);
+    }
     if (x.shSource) return sourceDialog(x.shSource);
     if (b.hasAttribute('data-sh-add')) return addDialog(x.shAdd);
     if (x.shTryvirtual) {
@@ -416,6 +422,19 @@ const StageHwView = (() => {
     }
     if (b.hasAttribute('data-sh-tagain')) {
       startTest(testAt);
+      return draw();
+    }
+    if (x.shOut) {
+      const v = viewOf(testAt),
+        what = x.shOut as SF.DeviceOutputTest;
+      if (!v?.device?.testOutput) return;
+      if (what !== 'off' && StageSources.provider().live?.(v.stage.stage)?.running)
+        outSay = `${v.stage.name} is in use: its outputs are left alone.`;
+      else {
+        if (what === 'power' && !(await Dialog.confirm(`Put power on ${v.stage.name} for 5 seconds?\n\nIs the stage clear?`, { title: 'Test the power relay', ok: 'Power on', cancel: 'Cancel' }))) return; // prettier-ignore
+        const r = v.device.testOutput(v.stage.id, what);
+        outSay = r.ok ? '' : r.text;
+      }
       return draw();
     }
     if (b.hasAttribute('data-sh-walk')) {
@@ -569,5 +588,15 @@ const StageHwView = (() => {
     }
     if (typeof MainBar !== 'undefined' && document.getElementById?.('mb-lights')) MainBar.lights();
   }
-  return { PAGES, show, stop, railOf, lanesHtml, bindLanes, load, open, startTest, addDialog };
+  // the power of a stage again, after its board cut it: a person says so
+  async function powerBack(id: string, stage: number, name: string): Promise<boolean> {
+    const d = Devices.get(id),
+      why = d?.powerHeld?.(stage);
+    if (!d?.powerBack || !why) return false;
+    if (!(await Dialog.confirm(`${why}.\n\nPut the power of ${name} back on? Is the stage clear?`, { title: 'Power back on', ok: 'Power on', cancel: 'Leave it off' }))) return false; // prettier-ignore
+    const r = d.powerBack(stage);
+    if (!r.ok) await Dialog.alert(r.text, { title: 'The power stays off' });
+    return r.ok;
+  }
+  return { PAGES, show, stop, railOf, lanesHtml, bindLanes, load, open, startTest, addDialog, powerBack, put };
 })();

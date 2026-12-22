@@ -16,15 +16,6 @@ const HwDeskLib = (function (root: any) {
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     trackmate: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
-    nano: (d: number) =>
-      ic('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', d),
-    uno: (d: number) =>
-      ic('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', d),
-    mega: (d: number) =>
-      ic(
-        '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 8h.01M9 8h.01M12 8h.01M15 8h.01M18 8h.01M6 16h.01M9 16h.01M12 16h.01M15 16h.01M18 16h.01M8 11h8v2H8z"/>',
-        d
-      ),
     ds: (d: number) => ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h10M15 9h2"/>', d),
     plugin: (d: number) => ic('<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>', d),
     none: (d: number) => ic('<path d="M12 3v14M8 7l4-4 4 4M8 13h8M7 17h10v4H7z"/>', d),
@@ -35,18 +26,9 @@ const HwDeskLib = (function (root: any) {
   // the interfaces: id, name, what it is, whether its lanes can be put in order here (a sensor-to-lane map), its developer sections (Diagnostics)
   const DEVICES = [
     { id: 'trackmate', name: 'Trackmate', sub: 'USB serial · up to 8 lanes', map: 'tmLaneMap', diag: ['advanced'] },
-    // (1.1.0) SlotForge Nano, Uno and Mega: the guide's boards, one interface (timingHw 'mega', the SlotForge sketch and page), three entries; mgBoard says
-    // which (deskId, hwOf). (The old SlotForge Nano / Uno sketch, timingHw 'arduino', is retired.)
-    { id: 'nano', name: 'SlotForge Nano', sub: 'Arduino Nano · the setup guide · up to 8 lanes', map: '', diag: [] },
-    { id: 'uno', name: 'SlotForge Uno', sub: 'Arduino Uno · the setup guide · up to 8 lanes', map: '', diag: [] },
-    { id: 'mega', name: 'SlotForge Mega', sub: 'Arduino Mega · the setup guide · up to 16 lanes', map: '', diag: [] },
     { id: 'ds', name: 'DS Electronics', sub: 'DS-030 to DS-300 RC', map: '', diag: ['guide', 'monitor', 'check'] }
   ];
   const deviceOf = (id: string) => DEVICES.find(d => d.id === id) || null;
-  // the desk entry of the timing hardware in use (the SlotForge sketch on a Nano is the Nano entry), and the interface of a desk entry
-  const deskId = (chosen: string, s?: SF.Settings | null) =>
-    chosen === 'mega' && s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : chosen;
-  const hwOf = (id: string) => (id === 'uno' || id === 'nano' ? 'mega' : id);
   // how an interface stands: { tone: 'use' | 'warn' | 'ready' | 'off', text }
   // ctx: { chosen, connected: { id: bool }, remembered: { id: text } }
   function standing(
@@ -181,8 +163,6 @@ const HwDeskLib = (function (root: any) {
     DEVICES,
     ICON,
     deviceOf,
-    deskId,
-    hwOf,
     standing,
     cardHtml,
     heroHtml,

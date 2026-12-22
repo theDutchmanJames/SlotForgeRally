@@ -8,34 +8,23 @@ const D = require('../renderer/hwdesk.js');
 const { code, has } = require('./source.cjs');
 
 test('how an interface stands, and its card', () => {
-  const ctx = { chosen: 'trackmate', connected: { trackmate: true, nano: false }, remembered: { nano: 'remembered device' } };
+  const ctx = { chosen: 'trackmate', connected: { trackmate: true, ds: false }, remembered: { ds: 'remembered device' } };
   assert.deepEqual(D.standing('trackmate', ctx), { tone: 'use', text: 'In use · connected' });
   assert.deepEqual(D.standing('trackmate', { ...ctx, connected: {} }), { tone: 'warn', text: 'In use · not connected' });
-  assert.deepEqual(D.standing('nano', ctx), { tone: 'ready', text: 'Ready · remembered device' });
+  assert.deepEqual(D.standing('ds', ctx), { tone: 'ready', text: 'Ready · remembered device' });
   assert.deepEqual(D.standing('ds', { ...ctx, connected: { ds: true } }), { tone: 'ready', text: 'Connected · not counting laps' });
-  assert.deepEqual(D.standing('ds', ctx), { tone: 'off', text: 'Not set up' });
+  assert.deepEqual(D.standing('ds', { ...ctx, remembered: {} }), { tone: 'off', text: 'Not set up' });
   const tm = D.cardHtml(D.deviceOf('trackmate'), D.standing('trackmate', ctx));
   assert.match(tm, /class="hd-card use"/);
   assert.doesNotMatch(tm, /data-hd-use/, 'the one in use has no Connect & use');
-  const ard = D.cardHtml(D.deviceOf('nano'), D.standing('nano', ctx), { primary: true });
-  assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="nano">Connect &amp; use<\/button>/);
+  const ard = D.cardHtml(D.deviceOf('ds'), D.standing('ds', ctx), { primary: true });
+  assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="ds">Connect &amp; use<\/button>/);
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
-    ['trackmate', 'nano', 'uno', 'mega', 'ds'],
-    'no Other page, no oXigen page, no page of the retired SlotForge box'
+    ['trackmate', 'ds'],
+    'no Other page, no oXigen page, no page of a sketch for the lap race'
   );
-  // (1.1.0) SlotForge Nano, Uno and Mega: one interface (timingHw 'mega'), three entries; mgBoard says which
-  assert.equal(D.deviceOf('arduino'), null);
-  assert.deepEqual(
-    ['nano', 'uno', 'mega'].map(id => D.deviceOf(id).name),
-    ['SlotForge Nano', 'SlotForge Uno', 'SlotForge Mega']
-  );
-  assert.equal(D.deskId('mega', { mgBoard: 'nano' }), 'nano');
-  assert.equal(D.deskId('mega', { mgBoard: 'uno' }), 'uno');
-  assert.equal(D.deskId('mega', {}), 'mega');
-  assert.equal(D.deskId('mega'), 'mega');
-  assert.equal(D.deskId('trackmate', { mgBoard: 'nano' }), 'trackmate');
-  assert.deepEqual(['nano', 'uno', 'mega', 'trackmate', 'ds'].map(D.hwOf), ['mega', 'mega', 'mega', 'trackmate', 'ds']);
+  for (const id of ['arduino', 'nano', 'uno', 'mega']) assert.equal(D.deviceOf(id), null);
   assert.deepEqual(D.deviceOf('ds').diag, ['guide', 'monitor', 'check'], 'the DS capture tools are Diagnostics');
 });
 
@@ -93,7 +82,7 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
   assert(has(app, 'return renderTimingDesk(box);'));
   assert(!app.includes("['other', 'Other']") && !app.includes('id="hw-use"'), 'no dropdown, no Other page');
   assert(
-    has(view, 'if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
+    has(view, 'if ((await setTimingHw(id)) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
     'Connect & use: in use, then connect'
   );
   assert(

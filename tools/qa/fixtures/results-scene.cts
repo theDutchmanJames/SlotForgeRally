@@ -4,6 +4,7 @@
 // the game systems on.
 const Loader = require('./load-rally.cts'),
   Hall = require('./hall-scene.cts'),
+  Records = require('../../../renderer/rallyrecords.js'),
   W = require('../../../tests/fixtures/rally/winter-event.ts');
 type Any = any; // the engine's records, as JSON
 
@@ -14,18 +15,16 @@ const AWARDS = [
   { id: 'stageWins', label: 'Most stage wins', on: true, filter: {}, rule: 'mostStageWins' },
   { id: 'gravelClassic', label: 'Fastest Classic on gravel', on: true, filter: { classId: 'classic', surface: 'gravel' }, rule: 'fastestStage' }
 ];
-/** the championship, with rounds 1 and 2 as plain scores (DATA §6) */
+/** the championship, with rounds 1 and 2 as given points (DATA §6); overrides: what its rulebook differs in */
 function championship() {
-  const c = Loader.fixture('final').championship,
-    rounds = [0, 1].map(i => ({
-      n: i + 1,
-      provisional: false,
-      scores: c.season
-        .map((s: Any) => ({ driverId: s.driverId, entryId: null, classId: null, pts: s.rounds[i], ps: 0 }))
-        .sort((a: Any, b: Any) => b.pts - a.pts)
-        .map((s: Any, k: number) => ({ ...s, place: k + 1 }))
+  const { catalogue } = Loader.fixture('final'),
+    record = catalogue.championships[0],
+    book = catalogue.rulebooks.find((r: Any) => r.id === record.rulebook),
+    rounds = Records.givenRounds(record).map((r: Any) => ({
+      ...r,
+      scores: [...r.scores].sort((a: Any, b: Any) => b.pts - a.pts).map((s: Any, k: number) => ({ ...s, place: k + 1 }))
     }));
-  return { champ: { id: c.id, name: c.name, rulebookId: c.rulebookId, rounds: c.rounds, roster: c.roster }, rounds, overrides: c.overrides };
+  return { champ: Records.champOf(record), rounds, overrides: Records.flat(book) };
 }
 /** the night after its last run; final: as it was published. more: settings of this event only */
 function night(state: 'provisional' | 'final' = 'provisional', more: Record<string, unknown> = {}) {

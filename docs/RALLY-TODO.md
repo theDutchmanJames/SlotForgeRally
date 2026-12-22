@@ -71,7 +71,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 ## From WP3 (devices and what times each stage)
 
 - **Stages come from one provider** (`StageSources.setProvider`, `renderer/halldevices.ts`): the Database's tracks as lap loops until the stage entity is there (WP2b), then tonight's event (WP4).
-- **The Rally board (WP9)** registers with `Devices.register(kind)` as `tests/fixtures/rally/fakeboard.ts` does; its page comes through `renderPage`. Then `mega`, `nano` and `uno` go from `hwdesk.ts`, `hwdetect.ts` and the page Lap race.
 - **The lap race** still has its one interface: page Lap race, `Hardware.timingChosen`, `Devices.lapSource` and the old Lane Check (`sensortest.ts`) go with it (WP10).
 - **Undo a key press** is Ctrl+Shift with the key, not Shift as in the mockup: Shift+F1 is Help. `KeyboardDevice.read` says it; Hall Control has to do it, like Ctrl for typing a time.
 - **Paper time cards** (print, type in) need an event: they come with Hall Control and the event pages.
@@ -79,6 +78,26 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Two devices on the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
 - **Settings Hub** (Overview tiles per stage, the group names): WP7f.
 
+## From WP5b (Layout Editor, Timing's displays, results screens, commentary)
+
+- **Live screens and the ready-made layouts:** the club's copy of a ready-made layout has an id of its own and the field `ready` (`rally-hall-overview` ...). `liveshow.ts` looks a layout up by id: let it ask `RallyEditor.byId(list, id)`, so a changed copy is the one that shows.
+- **Hall Control's race screen and its buttons** come with the live screens (WP6), not from here.
+- **Names, avatars, teams, flags and make logos** in a widget need `people` in the source of the frame (`RallyFrame.create({ people })`): the host that opens an event has to fill it from the Database.
+- **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
+- **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
+- **Game-system widgets** are out of the widget list until WP8 gives them rally data (`palette: false` in `rallyadapt.ts`).
+- **Plugin widgets** show a dash in a rally: the plugin interface still sends lap-race values.
+- **Ambient sounds** still start at events of a lap race only.
+- **Out with the lap race (WP10):** the "(lap race)" values in the text variables and colour rules, the hidden calls (`lap: true`), `lapCards` in `editor.ts`, `resultsview.ts`, the lap part of `raceover.ts`.
+## From WP9 (the Rally board)
+
+- **Never on real hardware yet**: everything ran on virtual boards. Before a rally night: the checks of `firmware/SlotForgeRally/README.md`, a relay test with the track supply off, the unplug test (power off, reds on within 2 s), and the signal generator timing test (PROTOCOL-DRAFT §9).
+- **The lap race** times with a Trackmate, a DS or the keys only. An old choice of a SlotForge board (`timingHw: 'mega'`) reads as none. Sector times have no source now; their widgets stay until WP5/WP10 decide.
+- **"After the cut"** of the mockup is not a choice on the board's page: the engine gives the power back, from the rulebook.
+- **The setup guide** (steps 5 and 6 of the mockup) comes with WP7g; the old one only lost its board.
+- **A known board** is found by its USB numbers and then by its own number: ports with the same chip are opened and listened to for 4 s at the start. Nothing is written to them before a Rally board is heard. Opening a port restarts an Arduino that hangs on it, whatever its sketch.
+- **An Uno or Nano** is at 92 % / 96 % of its flash: a new function of the sketch needs room first.
+- **`SlotForgeRestyle.md`** still describes the SlotForge Mega, Nano and Uno pages (WP10).
 ## From WP7d (Results)
 
 - **Open Results from a page** with `RallyResults.open({ eventId, page, stage })`; without an event it is the hall that is open, or the list of all rallies. Checks:

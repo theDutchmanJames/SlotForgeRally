@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..');
 const Help = require(path.join(root, 'renderer/help.js'));
 /** A folder of the Help (Help.folders). */
 interface HelpCurTestFolder { id: string; title: string; note: string; body: string }
-const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const plain = (html: string) => html.replace(/<svg[^]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const source = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 const folders = Help.folders(), folder = (id: string) => folders.find((x: HelpCurTestFolder) => x.id === id);
 const words = (id: string) => plain(folder(id).body);

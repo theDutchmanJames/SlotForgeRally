@@ -141,6 +141,19 @@ declare namespace SF {
     tick?(nowUs: number): void;
   }
   /** one device: a board, a box, the keyboard */
+  type DeviceOutputTest = 'countdown' | 'lights' | 'power' | 'off';
+  /** the outputs and the marshal button of a stage (DeviceInstance.outputState) */
+  interface DeviceOutputs {
+    /** undefined: the stage has none here */
+    lights?: string;
+    power?: boolean;
+    /** the last press (ms, performance.now), or null */
+    marshal?: number | null;
+    /** a test runs now */
+    testing: boolean;
+    /** why it cannot be tested now ('' = it can) */
+    busy: string;
+  }
   interface DeviceInstance {
     /** 'ds', 'board:A': also the source of its crossings unless `source` says otherwise */
     id: string;
@@ -164,6 +177,12 @@ declare namespace SF {
     prepare?(roles: readonly StageRole[]): Promise<unknown> | unknown;
     /** a bind of its own (a board, the virtual hall); without one the registry passes its events on (Devices.bindInputs) */
     bindStage?(stage: RallyStage, roles: readonly StageRole[], sink: DeviceSink, o: DeviceBindOptions): DeviceBinding;
+    /** the power of a stage was cut by the device itself and waits for a person: why ('' = it was not), and giving it back */
+    powerHeld?(stage: number): string;
+    powerBack?(stage: number): { ok: boolean; text: string };
+    /** the outputs of a stage (its id) as they are now, and a test of one: null when the device has none for it */
+    outputState?(stage: string): DeviceOutputs | null;
+    testOutput?(stage: string, what: DeviceOutputTest): { ok: boolean; text: string };
     /** a virtual car goes round this stage now, for the sensor test */
     walk?(stage: RallyStage): void;
     /** the shortest time between two pulses of an input that counts (ms), and setting it */

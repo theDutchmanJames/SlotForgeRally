@@ -27,7 +27,8 @@ const VirtualHallLib = (function (root: any) {
     stage: SF.RallyStage,
     sink: SF.DeviceSink,
     o: SF.DeviceBindOptions,
-    ctx: { on: () => boolean; seen: (r: SF.RallyRoleAt) => void }
+    // (beam: the cars drive over the beams of another virtual device, which gives the crossings itself)
+    ctx: { on: () => boolean; seen: (r: SF.RallyRoleAt) => void; beam?: (r: SF.RallyRoleAt) => void }
   ): SF.DeviceBinding {
     const cfg = o.cfg || S.cfgFor(stage),
       s = cfg.stage,
@@ -54,6 +55,7 @@ const VirtualHallLib = (function (root: any) {
       at(atUs, () => {
         if (!ctx.on() || !now || now.held || now.entryId !== d.entryId || !during.includes(now.state)) return;
         if (now.attempt !== d.attempt && d.state !== 'Ready') return;
+        if (ctx.beam) return ctx.beam(b);
         reply(board.beam({ stage: n, role: b.role, tUs: atUs, ...(b.lane ? { lane: b.lane } : {}) }, `${d.entryId}|${n}|${count++}`));
       });
     }
@@ -103,7 +105,7 @@ const VirtualHallLib = (function (root: any) {
         now = null;
         queue.length = 0;
       },
-      command: (c, nowUs) => reply(board.command(c, nowUs)),
+      command: (c, nowUs) => (ctx.beam ? undefined : reply(board.command(c, nowUs))),
       desk(d) {
         const was = now;
         now = d;
@@ -184,7 +186,7 @@ const VirtualHallLib = (function (root: any) {
     return { kind, isOn: () => on, set };
   }
 
-  const api = { ID, beams, inputOf, create };
+  const api = { ID, beams, inputOf, bind, create };
   root.VirtualHall = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

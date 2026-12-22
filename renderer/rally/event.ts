@@ -480,6 +480,19 @@ const RallyEventLib = (function (root: any) {
     if (!e?.pending?.length) return { event, penalties: [] };
     return { event: put(event, { ...e, pending: [] }), penalties: e.pending };
   }
+  // One waiting penalty that the car's next run will not take, because there is none: the Director drops it, or gives it to a run it has (hall.settlePending)
+  function dropPending(event: Ev, entryId: string, id: string, who: Who, reason: string): (Done & { penalty: SF.RallyPending }) | Fail {
+    const c = change(event, entryId);
+    if ('error' in c) return c;
+    const penalty = c.entry.pending?.find(p => p.id === id);
+    if (!penalty) return { error: `${nameOf(c.entry)} has no such penalty waiting.` };
+    if (!given(reason)) return { error: 'Give a reason.' };
+    return {
+      event: put(event, { ...c.entry, pending: c.entry.pending!.filter(p => p !== penalty) }),
+      penalty,
+      audit: audit(who, 'dropPenalty', { entryId, before: { label: penalty.label, sec: penalty.sec }, reason })
+    };
+  }
 
   // ---- the state of the event (§6.13) ----
   // the first call starts the event
@@ -563,6 +576,7 @@ const RallyEventLib = (function (root: any) {
     parcOut,
     addPending,
     takePending,
+    dropPending,
     start,
     openRuns,
     settle,

@@ -45,7 +45,8 @@ const RallyBoardsLib = (function (root: any) {
     const laps = s.type === 'crossover' ? 2 * (s.laps || 1) : s.type === 'longLoop' ? 1 : s.laps || 1,
       n = p2p ? 1 : laps + ((beg === 'g' || s.startType === 'power') && s.standingLine !== 'past' ? 1 : 0);
     // the board can only cut a run it sees begin: not one that the engine's own lights start, nor one that starts with a power that is on already
-    const blind = (standing && s.boardLights === false) || (beg === 'p' && s.power === 'always');
+    // (nor one whose sensors have other roles in the app than on the board)
+    const blind = s.mapped || (standing && s.boardLights === false) || (beg === 'p' && s.power === 'always');
     const maxMs = blind || s.boardCut === false ? 0 : Math.min(3600000, Math.ceil((maxCutUs || 0) / 1000 / (o.factor || 1)));
     return {
       beg,
@@ -68,7 +69,7 @@ const RallyBoardsLib = (function (root: any) {
       reds: Math.min(5, reds),
       stepMs: intervalMs,
       holdMs: Math.min(10000, delayMs + Math.max(0, reds - 5) * intervalMs),
-      jump: s.jumpToleranceMs ? '-' : c.onJump === 'abort' ? 'a' : 'r',
+      jump: s.jumpToleranceMs || s.mapped ? '-' : c.onJump === 'abort' ? 'a' : 'r',
       // (a beam that counts when it clears: the car stands on it)
       jumpEdge: start && start.edge === 'c' ? 'c' : 'b',
       power: s.power === 'always' ? '-' : s.power === 'green' ? 'g' : 'n'
@@ -222,7 +223,9 @@ const RallyBoardsLib = (function (root: any) {
       const source = sourceName(u),
         t = tUs(pcTime(u, e));
       const status = (kind: SF.RallyBoardStatus['kind']) => sayStatus({ stage, kind, tUs: t, source });
-      const cross = (c: Pick<SF.RallyBoardCrossing, 'role' | 'lane'>) => sayCrossing({ stage, ...c, tUs: t, source });
+      const pin = 'role' in e ? slotLayout(u, e.slot)?.inputs[e.role]?.pin : slotLayout(u, e.slot)?.inputs.marshal?.pin;
+      const cross = (c: Pick<SF.RallyBoardCrossing, 'role' | 'lane'>) =>
+        sayCrossing({ stage, ...c, tUs: t, source, ...(pin ? { input: pin } : {}) });
       const setup = setups.get(stage),
         lay = slotLayout(u, e.slot);
       switch (e.type) {
@@ -656,6 +659,7 @@ const RallyBoardsLib = (function (root: any) {
       sameLetters,
       linkOf: (uid: string) => (unitOf(uid) || { link: null }).link,
       known: () => [...known.values()],
+      remember: (k: SF.RallyBoardKnown) => void known.set(k.uid, { ...known.get(k.uid), ...k }),
       forget: (uid: string) => {
         known.delete(uid);
         for (const s of feeds(uid)) sources.delete(s);
@@ -670,6 +674,7 @@ const RallyBoardsLib = (function (root: any) {
       command,
       sync,
       restorePower,
+      wantsPower: (stage: number) => !!wanted.get(String(stage)),
       listen(l: Listener) {
         listeners.add(l);
         return () => void listeners.delete(l);

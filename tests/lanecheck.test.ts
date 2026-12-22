@@ -91,8 +91,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
       emit: (e: unknown) => subs.forEach(f => f(e))
     };
   };
-  const tm = link(),
-    mg = link();
+  const tm = link();
   const g = {
     Trackmate: {
       link: tm,
@@ -100,8 +99,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
         Array.isArray(m) ? m.concat(Array.from({ length: n }, (_, i) => i).slice(m.length)) : Array.from({ length: n }, (_, i) => i),
       swapLane: () => []
     },
-    tmPower: async () => true,
-    SlotMega: { link: mg }
+    tmPower: async () => true
   };
   const t = ST.source('trackmate', { tmLaneMap: [1, 0] }, g);
   assert.equal(t.map.key, 'tmLaneMap');
@@ -114,15 +112,7 @@ test('the source says what the hardware has: pit sensors, the call button, power
   tm.emit({ type: 'block', lane: 0, at: 2 });
   tm.emit({ type: 'call', at: 3 });
   assert.deepEqual(got, [['hit', 1, 0], ['pit', 1], ['call']], 'the Trackmate: its sensor, mapped to the lane');
-  const m = ST.source('mega', {}, g);
-  assert(m.calls && !m.pits && !m.power && !m.map, 'the SlotForge board: the finish line and the call button');
-  const megaGot: (string | number)[][] = [];
-  m.listen((lane: number, _at: number, _ms: number | undefined, sensor: number) => megaGot.push(['hit', lane, sensor]));
-  m.calls(() => megaGot.push(['call']));
-  mg.emit({ type: 'hit', lane: 1, sector: 0, at: 1 });
-  mg.emit({ type: 'hit', lane: 1, sector: 1, at: 2 }); // (a sector beam is not the line)
-  mg.emit({ type: 'call', at: 3 });
-  assert.deepEqual(megaGot, [['hit', 1, 1], ['call']], 'the SlotForge board: its finish-line beams and its call button');
+  assert.equal(ST.source('mega', {}, g), null, 'a board does not time the lap race');
   assert.equal(ST.source('arduino', {}, g), null, 'the retired SlotForge box: nothing to test');
   const ds = ST.source('ds', {}, { DsTiming: { link: link() } });
   assert(!ds.pits && !ds.calls && !ds.power && !ds.map, 'DS: the lanes only');
