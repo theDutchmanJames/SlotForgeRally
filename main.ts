@@ -590,6 +590,7 @@ function registerLiveScreenHandlers() {
   ipcMain.on(
     'rally:live',
     safe('rally:live', (e: Electron.IpcMainEvent, m: SF.RallyMessage) => {
+      if (!mainWin || mainWin.isDestroyed()) return; // (its last message while the app closes)
       own(e);
       rallyHub.push(m);
     })

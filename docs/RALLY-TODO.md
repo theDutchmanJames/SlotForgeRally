@@ -40,3 +40,5 @@
 - **The switches of the phone pages** hide a page (and the server refuses commands when Director is off); the frame a phone gets holds the whole rally all the same.
 - **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
 - **Home for the audience** on a live screen is still Timing's Home (WP7a).
+- **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
+- **Load**: with the computer at 100 % one or two tasks of 80 to 135 ms showed up in the main window in some looks of 4 s, none in others; measure again on a quiet computer.

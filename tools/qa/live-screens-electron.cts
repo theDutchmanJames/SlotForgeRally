@@ -294,10 +294,14 @@ async function go(win: Electron.BrowserWindow) {
   // ---- the lap race keeps its second screen until its engine goes; a phone reaches its pages too ----
   await run('await api.liveOpen();');
   const lap = () => BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow) => w.webContents.getURL().endsWith('#live'));
-  await until('the second screen of a lap race', async () => lap() && js(lap()!, `return typeof LiveView!=='undefined'&&!!document.querySelector('#lv-body')?.childElementCount;`)); // prettier-ignore
+  // (a profile without a track shows the setup guide there, as Home does)
+  await until('the second screen of a lap race', async () => lap() && js(lap()!, `return typeof LiveView!=='undefined'&&document.body.classList.contains('lv-window')&&!!document.querySelector('#lv-body > *,.wz-card');`)); // prettier-ignore
   lap()!.close();
   const old = new BrowserWindow({ show: false, width: 800, height: 700, webPreferences: { offscreen: true, sandbox: true } });
   await old.loadURL(`http://127.0.0.1:${PORT}/#live`);
+  // (its Home stays empty in a browser: the server gives no browser the heat plans it asks for; the button brings the pages)
+  await until('the lap race in a browser', () => js(old, `return !!document.querySelector('#lv-pages');`));
+  await js(old, `document.querySelector('#lv-pages').click();`);
   await until('its pages in a browser', () => js(old, `return !!document.querySelector('.lv-tiles');`));
   old.destroy();
 
