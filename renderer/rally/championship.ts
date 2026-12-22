@@ -1,0 +1,295 @@
+// Championships of rallies (ENGINE-SPEC §8): the points of a round (driver places with the best car, power stage bonus) and the season standings (best N
+// rounds, drop rules, ties, juniors, teams). Pure: worked out from the rounds each time it is asked for; nothing is stored.
+// round(event, runs, cfg) gives what every driver scored; standings(championship, rounds, cfg) adds the rounds up. A round of before can be given as
+// plain scores.
+// Choices where the spec is silent:
+// - The power stage bonus looks at the car that scored the place (the driver's best car). A driver who is not classified can still earn it; an excluded
+//   or withdrawn one cannot.
+// - A round a driver was not in is 'na' and does not count as a result, so it is not one of the dropped ones.
+// - Teams: the same best N rounds and drop rules as the drivers. A team's place in a round (for wins and seconds) is by its points of that round.
+// - "Best last result" between more than two drivers: the one who beats most of the others goes first.
+const RallyChampLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const St: typeof RallyStandings = typeof module !== 'undefined' ? require!('./standings.js') : root.RallyStandings;
+  type Cfg = SF.RallyCfg;
+  type Score = SF.RallyRoundScore;
+  type Cell = SF.RallySeasonCell;
+  type Row = SF.RallySeasonRow;
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
+  // a driver of the championship in this round (an empty roster: everybody is)
+  const isGuest = (champ: Pick<SF.RallyChampionship, 'roster'> | null, driverId: string, n: number) =>
+    !!champ?.roster.length && !champ.roster.some(r => r.driverId === driverId && r.from <= n);
+
+  // ---- one round (§8.1) ----
+  function round(
+    event: SF.RallyEvent,
+    runs: readonly (SF.RallyResult | SF.RallyRunLike)[],
+    cfg: Cfg,
+    champ: Pick<SF.RallyChampionship, 'roster'> | null = null
+  ): SF.RallyRound {
+    const n = event.championship?.round ?? 0,
+      c = cfg.champ,
+      rs = St.results(event, runs, cfg),
+      by = new Map(event.entries.map(e => [e.entryId, e]));
+    const noGuests = c.guests === 'noPoints';
+    // the best car of each driver, in the order of the standings (per class: of each driver in the class)
+    const best = (classId: string | null) => {
+      const seen = new Set<string>();
+      return St.standings(event, rs, cfg, classId === null ? {} : { filter: { classId } }).rows.filter(r => {
+        if (seen.has(r.driverId) || (noGuests && isGuest(champ, r.driverId, n))) return false;
+        seen.add(r.driverId);
+        return true;
+      });
+    };
+    const psStage = event.powerStage ?? event.stages[event.stages.length - 1]?.stage;
+    const psOn = cfg.powerStage.on && psStage !== undefined;
+    const enough = (id: string) =>
+      rs.filter(r => r.entryId === id && (r.status === 'ok' || (r.status === 'MT' && r.reason !== 'missed'))).length >= c.minStages;
+    // the bonus of the fastest drivers on the power stage: equal times share the higher one, the next is skipped
+    const bonusOf = (rows: readonly SF.RallyStandingRow[]) => {
+      const out = new Map<string, number>();
+      if (!psOn) return out;
+      const time = new Map(
+        St.stageResults(event, rs, cfg, psStage)
+          .filter(r => r.status === 'ok' && r.us !== null)
+          .map(r => [r.entryId, r.us!])
+      );
+      const list = rows
+        .filter(r => time.has(r.entryId) && r.status !== 'WD' && r.status !== 'EXC' && enough(r.entryId))
+        .sort((a, b) => time.get(a.entryId)! - time.get(b.entryId)!);
+      St.places(list, (a, b) => time.get(a.entryId) === time.get(b.entryId)).forEach((p, i) => {
+        const pts = cfg.powerStage.points[p - 1] || 0;
+        if (pts) out.set(list[i].entryId, pts);
+      });
+      return out;
+    };
+    const scoresOf = (rows: readonly SF.RallyStandingRow[], bonus: Map<string, number>, classId: string | null): Score[] => {
+      const placed = rows.filter(r => r.status === 'ok' && r.pos !== null),
+        places = St.places(placed, (a, b) => a.pos === b.pos);
+      return rows.map(r => {
+        const at = placed.indexOf(r),
+          place = at < 0 ? null : places[at];
+        return {
+          driverId: r.driverId,
+          entryId: r.entryId,
+          classId: classId ?? r.classId,
+          place,
+          pts: place !== null && enough(r.entryId) ? c.points[place - 1] || 0 : 0,
+          ps: bonus.get(r.entryId) || 0,
+          ...(r.status === 'EXC' ? { excluded: true } : {}),
+          ...(by.get(r.entryId)?.tags.includes('junior') ? { junior: true } : {})
+        };
+      });
+    };
+    let scores: Score[];
+    if (c.perClass) {
+      const classes = event.classes.map(x => ({ id: x.id, rows: best(x.id) }));
+      // (one bonus for the whole field: it goes to the car that drove it, in its own class)
+      const whole = cfg.powerStage.perClass ? null : bonusOf(best(null));
+      scores = classes.flatMap(x => scoresOf(x.rows, whole ?? bonusOf(x.rows), x.id));
+    } else {
+      const rows = best(null);
+      let bonus = bonusOf(rows);
+      if (cfg.powerStage.perClass) bonus = new Map(event.classes.flatMap(x => [...bonusOf(rows.filter(r => r.classId === x.id))]));
+      scores = scoresOf(rows, bonus, null);
+    }
+    return { n, provisional: event.state !== 'final', scores };
+  }
+
+  // ---- the season (§8.2) ----
+  // the lowest scores that do not count, the earlier round first when they are equal
+  function drop(cells: Cell[], c: Cfg['champ'], lastRound: number): void {
+    const scored = cells.filter(x => x.state === 'score' && !x.provisional),
+      many = c.bestN > 0 ? scored.length - c.bestN : 0;
+    if (many <= 0) return;
+    scored
+      .filter(x => !(c.drop.dsqCannotDrop && x.excluded) && !(c.drop.cannotDropLast && x.n === lastRound))
+      .sort((a, b) => a.pts - b.pts || a.n - b.n)
+      .slice(0, many)
+      .forEach(x => {
+        x.dropped = true;
+      });
+  }
+  const counts = (x: Cell) => x.state === 'score' && !x.dropped && !x.provisional;
+
+  // who was better in the latest round both drove (< 0: a)
+  function lastBoth(a: Row, b: Row): number {
+    for (let i = a.cells.length - 1; i >= 0; i--) {
+      const x = a.cells[i],
+        y = b.cells[i];
+      if (x.state !== 'score' || y.state !== 'score' || x.provisional) continue;
+      return (x.place ?? Infinity) === (y.place ?? Infinity) ? 0 : (x.place ?? Infinity) - (y.place ?? Infinity);
+    }
+    return 0;
+  }
+  // the places of the season: points, then the tie rules one by one; what is still equal shares the place
+  function rank(rows: Row[], ties: Cfg['champ']['tieBreaks']): Row[] {
+    const settle = (group: Row[], rule: number): Row[][] => {
+      const item = ties[rule];
+      if (group.length < 2 || !item || item === 'shared') {
+        if (group.length > 1) group.forEach(r => (r.tie!.decidedBy = 'shared'));
+        return [group];
+      }
+      const key = (r: Row) =>
+        item === 'mostWins'
+          ? -r.wins
+          : item === 'mostSeconds'
+            ? -r.seconds
+            : -group.filter(x => x !== r && lastBoth(r, x) < 0).length + group.filter(x => x !== r && lastBoth(r, x) > 0).length;
+      const keys = new Map(group.map(r => [r, key(r)])),
+        parts = [...new Set(keys.values())].sort((a, b) => a - b).map(k => group.filter(r => keys.get(r) === k));
+      return parts.flatMap(p => {
+        if (parts.length > 1) p.forEach(r => (r.tie!.decidedBy = item));
+        return settle(p, rule + 1);
+      });
+    };
+    const totals = [...new Set(rows.map(r => r.total))].sort((a, b) => b - a),
+      out: Row[] = [];
+    for (const t of totals) {
+      const group = rows.filter(r => r.total === t);
+      if (group.length > 1) group.forEach(r => (r.tie = { with: group.filter(x => x !== r).map(x => x.id), decidedBy: 'shared' }));
+      for (const part of settle(group, 0)) {
+        const pos = out.length + 1;
+        part.forEach(r => out.push(Object.assign(r, { pos, gap: round2(totals[0] - t) })));
+      }
+    }
+    return out;
+  }
+
+  type Got = Pick<Score, 'pts' | 'ps' | 'place' | 'excluded'> | null;
+  // the table of a season: `got` says what an entrant (a driver or a team) scored in a round, null when it was not in it
+  function table(
+    champ: SF.RallyChampionship,
+    rounds: readonly SF.RallyRound[],
+    cfg: Cfg,
+    ids: string[],
+    got: (id: string, r: SF.RallyRound) => Got,
+    guest: (id: string) => boolean
+  ): SF.RallySeason {
+    const plan = champ.rounds.slice().sort((a, b) => a.n - b.n),
+      last = plan[plan.length - 1]?.n ?? 0;
+    const rows = ids.map((id): Row => {
+      const cells = plan.map(({ n }): Cell => {
+        const r = rounds.find(x => x.n === n),
+          s = r ? got(id, r) : null;
+        const state = !r ? 'open' : s ? 'score' : 'na';
+        return {
+          n,
+          state,
+          pts: s ? round2(s.pts + s.ps) : 0,
+          ps: s?.ps ?? 0,
+          place: s?.place ?? null,
+          dropped: false,
+          provisional: !!r?.provisional,
+          excluded: !!s?.excluded
+        };
+      });
+      drop(cells, cfg.champ, last);
+      const on = cells.filter(counts);
+      return {
+        id,
+        pos: 0,
+        cells,
+        total: round2(on.reduce((a, x) => a + x.pts, 0)),
+        gap: 0,
+        wins: on.filter(x => x.place === 1).length,
+        seconds: on.filter(x => x.place === 2).length,
+        tie: null,
+        guest: guest(id)
+      };
+    });
+    return {
+      cols: plan.map(p => {
+        const r = rounds.find(x => x.n === p.n);
+        return { n: p.n, name: p.name, date: p.date, state: !r ? 'open' : r.provisional ? 'provisional' : 'final' };
+      }),
+      rows: rank(rows, cfg.champ.tieBreaks)
+    };
+  }
+
+  // The drivers' standings. opts.classId: one class (points per class); opts.junior: only the juniors, on the same scores.
+  function standings(
+    champ: SF.RallyChampionship,
+    rounds: readonly SF.RallyRound[],
+    cfg: Cfg,
+    opts: { classId?: string; junior?: boolean } = {}
+  ): SF.RallySeason {
+    const mine = (r: SF.RallyRound) => r.scores.filter(s => !opts.classId || s.classId === opts.classId);
+    const known = new Map(champ.roster.map(r => [r.driverId, r]));
+    const junior = (id: string) => !!known.get(id)?.junior || rounds.some(r => r.scores.some(s => s.driverId === id && s.junior));
+    const roster = champ.roster.filter(r => !opts.classId || !r.classId || r.classId === opts.classId).map(r => r.driverId);
+    const guest = (id: string) => !!champ.roster.length && !known.has(id);
+    const ids = [...new Set([...roster, ...rounds.flatMap(r => mine(r).map(s => s.driverId))])].filter(
+      id => (!opts.junior || junior(id)) && !(guest(id) && cfg.champ.guests === 'noPoints')
+    );
+    return table(
+      champ,
+      rounds,
+      cfg,
+      ids,
+      (id, r) => {
+        if (cfg.champ.guests === 'noPoints' && isGuest(champ, id, r.n)) return null;
+        return mine(r).find(s => s.driverId === id) || null;
+      },
+      guest
+    );
+  }
+
+  // The teams (champ.teams): per round the scores of the team's best drivers added.
+  function teams(champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[], cfg: Cfg): SF.RallySeason {
+    const ids = [...new Set([...(champ.teams || []).map(t => t.id), ...champ.roster.flatMap(r => r.teamId || [])])];
+    const points = (id: string, r: SF.RallyRound): Omit<NonNullable<Got>, 'place'> | null => {
+      // (with points per class a driver can have more than one score in a round: they are added first)
+      const by = new Map<string, { pts: number; ps: number }>();
+      for (const s of r.scores) {
+        if (!champ.roster.some(x => x.driverId === s.driverId && x.teamId === id && x.from <= r.n)) continue;
+        const d = by.get(s.driverId) || { pts: 0, ps: 0 };
+        by.set(s.driverId, { pts: d.pts + s.pts, ps: d.ps + s.ps });
+      }
+      const best = [...by.values()].sort((a, b) => b.pts + b.ps - (a.pts + a.ps)).slice(0, cfg.champ.teams.best);
+      return best.length ? { pts: best.reduce((a, x) => a + x.pts, 0), ps: best.reduce((a, x) => a + x.ps, 0) } : null;
+    };
+    return table(
+      champ,
+      rounds,
+      cfg,
+      ids,
+      (id, r) => {
+        const own = points(id, r);
+        if (!own) return null;
+        const sum = own.pts + own.ps,
+          better = ids.filter(x => {
+            const o = points(x, r);
+            return o && o.pts + o.ps > sum;
+          }).length;
+        return { ...own, place: better + 1 };
+      },
+      () => false
+    );
+  }
+
+  // every table the rulebook asks for
+  function tables(champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[], cfg: Cfg, classIds: string[] = []) {
+    return {
+      drivers: cfg.champ.perClass ? null : standings(champ, rounds, cfg),
+      classes: cfg.champ.perClass
+        ? Object.fromEntries(
+            (classIds.length ? classIds : cfg.entries.classes.map(c => c.id)).map(id => [
+              id,
+              standings(champ, rounds, cfg, { classId: id })
+            ])
+          )
+        : null,
+      // (with points per class there is no one list the juniors could be taken from)
+      juniors: cfg.champ.junior && !cfg.champ.perClass ? standings(champ, rounds, cfg, { junior: true }) : null,
+      teams: cfg.champ.teams.on ? teams(champ, rounds, cfg) : null
+    };
+  }
+
+  const api = { isGuest, round, drop, standings, teams, tables };
+  root.RallyChamp = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var RallyChamp: typeof RallyChampLib;
