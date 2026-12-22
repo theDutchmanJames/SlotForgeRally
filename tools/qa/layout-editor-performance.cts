@@ -3,7 +3,9 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path');
 const out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)||path.join(__dirname,'../../../outputs/layout-editor-performance'));
 fs.mkdirSync(out,{recursive:true});
-const userRoot=path.join(app.getPath('appData'),'slotforge-rally');
+// a copy of a database made for this check, never the person's own profile: SF_PERF_PROFILE=<folder with slotforge-rally.json and .settings.json>
+const userRoot=process.env.SF_PERF_PROFILE||'';
+if(!userRoot||path.resolve(userRoot).toLowerCase().startsWith(path.resolve(app.getPath('appData')).toLowerCase()+path.sep))throw Error('Set SF_PERF_PROFILE to a copy of a profile, outside the application data folder.');
 const db=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-rally.json'),'utf8'));
 const settings=JSON.parse(fs.readFileSync(path.join(userRoot,'slotforge-rally.settings.json'),'utf8'));
 const layout=db.layouts.find((x: {name: string})=>x.name==='JamesUI v2');
