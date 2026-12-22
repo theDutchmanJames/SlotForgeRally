@@ -16,7 +16,8 @@ async function renderMultiClass(box: HTMLElement) {
     );
     const count = (rows: SF.RecordBase[]) => rows.filter(r => r.raceClass === id).length;
     const linked = systems.filter(
-      (p: SF.MultiClassSystem) =>
+      (p: any) =>
+        // any: one of the lists of every kind, read as a Multi-Class system
         (p.classes || []).some((c: { id: string }) => c.id === id) ||
         (p.driverClasses || []).some((a: { classId: string }) => a.classId === id)
     );
@@ -37,7 +38,8 @@ async function renderMultiClass(box: HTMLElement) {
     box.innerHTML = `<div class="row"><button type="button" class="btn primary" id="mc-new"${profiles.length ? '' : ' hidden'}>＋ New multi-class system</button></div>${
       profiles.length
         ? `<div class="rscards syscards">${profiles
-            .map((p: SF.MultiClassSystem) =>
+            .map((p: any) =>
+              // any: one of the lists of every kind, read as a Multi-Class system
               sysCardHtml({
                 look: 'mc',
                 icon: 'layers',

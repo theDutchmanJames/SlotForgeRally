@@ -118,8 +118,10 @@ function read(s: WorkingStore, id: unknown) {
     if (!s.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(id)) return null;
     const row = s.statement('SELECT summary FROM car_stat_totals WHERE carId=?').get(id);
     const wins = s.statement('SELECT count(*) n FROM history_wins WHERE carId=?').get(id).n;
+    const at = Date.parse(s.field('slotcars', id, ['serviceDate']).value),
+      rally = require('./sqlite-rally').carDriven(s, id, Number.isFinite(at) ? at : null);
     return S.details(
-      row ? S.decode(row.summary) : S.empty(),
+      S.withRally(row ? S.decode(row.summary) : S.empty(), rally),
       (tid: unknown) => (typeof tid === 'string' ? C.read(s, 'tracks', tid, ['name']) : ''),
       wins
     );

@@ -52,8 +52,8 @@ app.whenReady().then(async () => {
     assert.equal(references.items[0].name,'Updated runtime');
     assert.equal((await reopened.referenceDetails('drivers',['d'],references.revision))[0].name,'Updated runtime');
     const workingRepo=new Repository(reopened);
-    await workingRepo.add('tyrewearsystems',{name:'Packaged tyres'},{commandId:'packaged-tyres'});
-    assert((await workingRepo.list('tyrewearsystems')).some((x: { name: string })=>x.name==='Packaged tyres'));
+    const tyres=await workingRepo.add('tyrewearsystems',{name:'Packaged tyres'},{commandId:'packaged-tyres'});
+    assert.equal((await reopened.get('tyrewearsystems',tyres.recordId)).value.name,'Packaged tyres');
     const Life=require(path.join(root,'storage-lifecycle')),lifecycle=await new Life.StorageLifecycle(new Life.SqliteLifecycleBackend(reopened)).initialize();
     await lifecycle.updateSettings({theme:'light',packagedLifecycle:true});
     await lifecycle.saveResume({v:1,race:{name:'Packaged ordinary race'},eng:{v:1,laps:[10,11]}});

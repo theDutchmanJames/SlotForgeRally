@@ -173,6 +173,10 @@ declare namespace SF {
     track: string;
     date: string;
     sessions: ChampSession[];
+    /** the rally that is this round (an events record) */
+    event?: string;
+    /** the points of a round that was not driven in this app */
+    scores?: { driver: string; points: number }[];
   }
   /** a driver of a championship's roster: the team, and the round the driver joins in (championship.ts clean) */
   interface ChampRosterEntry {
@@ -203,6 +207,8 @@ declare namespace SF {
     bonusPole: number;
     bonusStart: number;
     drops: number;
+    /** the rulebook with the points of its rallies ('' or not set: the Default rulebook) */
+    rulebook?: string;
     teamMode: string;
     teamBest: number;
     tie: string;

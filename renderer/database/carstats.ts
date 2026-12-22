@@ -6,7 +6,7 @@ const CAR_STATS = [
   {
     key: '_mileage',
     label: 'Mileage',
-    hint: 'The distance this car has driven, worked out as the Car Mileage card on Home does: every lap that counts, times the length of its lane. Laps on a track without a length are left out.'
+    hint: 'The distance this car has driven, worked out as the Car Mileage card on Home does: every lap that counts, times the length of its lane. The laps of rallies and practice count too, with the length of the stage. Laps on a stage without a length are left out.'
   },
   {
     key: '_mileageSince',
@@ -27,22 +27,22 @@ const CAR_STATS = [
   {
     key: '_deslots',
     label: 'Deslots',
-    hint: 'The laps slower than the deslot time of their track (Tracks, Lap time limits), laps with a pit stop left out. A track without a deslot time has none.'
+    hint: 'The laps slower than the deslot time of their stage in lap races, laps with a pit stop left out. A stage without a deslot time has none.'
   },
   {
     key: '_fastest',
     label: 'Fastest Lap Ever',
-    hint: 'The fastest valid lap of this car on any track, and the track. A lap that is invalid, too slow, late or with a pit stop does not count.'
+    hint: 'The fastest valid lap of this car on any stage, and the stage. A lap that is invalid, too slow, late or with a pit stop does not count.'
   }
 ].map(f => ({ ...f, id: f.key, group: 'stats', type: 'carstat', custom: false }));
 const CAR_TRACKS = {
   key: '_byTrack',
   id: '_byTrack',
   group: 'stats',
-  label: 'Best Lap per Track',
+  label: 'Best Lap per Stage',
   type: 'cartracks',
   custom: false,
-  hint: 'The valid laps of this car on each track: how many, the best lap and the average.'
+  hint: 'The valid laps of this car on each stage: how many, the best lap and the average.'
 };
 // what the statistics say, in words: [id of the field] = text; the table of the tracks; and the loader (the laps, the sessions and the tracks of the database)
 const carStatTexts = (d: ReturnType<typeof CarStats.details>) => ({
@@ -57,7 +57,7 @@ const carStatTexts = (d: ReturnType<typeof CarStats.details>) => ({
 const carTracksHtml = (d: ReturnType<typeof CarStats.details>) =>
   !d.tracks.length
     ? '<span class="muted">No valid laps yet.</span>'
-    : `<table class="fields svc-tracks"><thead><tr><th>Track</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>${d.tracks.map((t: ReturnType<typeof CarStats.details>['tracks'][number]) => `<tr><td>${esc(t.name || '–')}</td><td>${t.laps}</td><td>${esc(Stats.fmtMs(t.best))}</td><td>${esc(Stats.fmtMs(t.avg))}</td></tr>`).join('')}</tbody></table>`;
+    : `<table class="fields svc-tracks"><thead><tr><th>Stage</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>${d.tracks.map((t: ReturnType<typeof CarStats.details>['tracks'][number]) => `<tr><td>${esc(t.name || '–')}</td><td>${t.laps}</td><td>${esc(Stats.fmtMs(t.best))}</td><td>${esc(Stats.fmtMs(t.avg))}</td></tr>`).join('')}</tbody></table>`;
 const loadCarStats = (item: NonNullable<Parameters<typeof CarStats.details>[0]>) =>
   api.carStatistics
     ? api.carStatistics(item.id)

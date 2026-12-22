@@ -1,0 +1,346 @@
+// From records of the database to records of the rally engine, and back (SlotForge Rally): the one place that knows both. A stage is a `tracks` record, a
+// class a `raceclasses` record, a rulebook a `rulebooks` record with a value per rule path, an event an `events` record (the engine's event itself, plus
+// what only the database keeps: venue, notes, picture). Hall Control, every page and the storage (sqlite-rally.ts) use it. Pure: no page, no storage.
+//
+// - An event that has not started follows the database: its stages, names, classes' limits and rulebook are read from their records each time. From the
+//   start on it is the event as it was driven: eventOf() then gives what is stored, whatever happens to a stage or a driver later.
+// - What an event sets for one stage only is `own` of that stage in the event; it goes over what the stage says itself.
+const RallyRecordsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const Rules: typeof RallyRulebookLib = node ? require!('./rally/rulebook.js') : root.RallyRulebook;
+  const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
+  const Ev: typeof RallyEventLib = node ? require!('./rally/event.js') : root.RallyEvent;
+  const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
+  type Rec = Record<string, any>; // any: a record of the database, read by its fields
+  /** the records an event needs, by kind; what is left out is not looked up */
+  type Lists = Partial<Record<'tracks' | 'raceclasses' | 'drivers' | 'slotcars' | 'rulebooks' | 'championships', readonly Rec[]>>;
+
+  const DEFAULT_ID = 'default';
+  const isObj = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const num = (v: unknown): number | null => {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+  const yes = (v: unknown) => v === 'yes' || v === true;
+  const copy = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  const find = (list: readonly Rec[] | undefined, id: unknown) => (id ? (list || []).find(r => r.id === id) : undefined);
+
+  // ---- rulebooks: a record has a value per path ('run.maxTimeSec': 120), a full copy ----
+  // settings as { path: value }, from nested or flat ones
+  function flat(raw: unknown): Rec {
+    const out: Rec = {};
+    if (!isObj(raw)) return out;
+    for (const f of Rules.SCHEMA) {
+      const v = Object.hasOwn(raw, f.path) ? raw[f.path] : Rules.get(raw, f.path);
+      if (v !== undefined) out[f.path] = copy(v);
+    }
+    return out;
+  }
+  const isDefault = (r: Rec | null | undefined) => !r || r.builtin === true || r.id === DEFAULT_ID;
+  // (the built-in rulebook is never read from its record: the engine has it)
+  function rulebookOf(r: Rec | null | undefined): SF.RallyRulebookData {
+    if (isDefault(r)) return copy(Rules.DEFAULT) as SF.RallyRulebookData;
+    return { ...Rules.clean(flat(r)).rulebook, id: text(r!.id) || 'rulebook', name: text(r!.name) || 'Rulebook', ...(text(r!.note) ? { note: text(r!.note) } : {}) }; // prettier-ignore
+  }
+  // the record of a rulebook of the engine (a copy, an import): every rule in it
+  const rulebookRecord = (r: Partial<SF.RallyRulebookData> | null | undefined, name?: string): Rec => ({
+    name: name || text(r?.name) || 'Rulebook',
+    note: text(r?.note),
+    ...flat(Rules.clean(r || {}).rulebook)
+  });
+  const DEFAULT_RECORD = () => ({ id: DEFAULT_ID, custom: {}, name: String(Rules.DEFAULT.name || 'Default rulebook'), builtin: true });
+  const differences = (r: Rec | null | undefined) => (isDefault(r) ? [] : Rules.diff(rulebookOf(r)));
+
+  // ---- stages ----
+  const scaleOf = (v: unknown): number | undefined => {
+    if (/^h0$|^ho$/i.test(text(v))) return 87;
+    const m = /^\s*1\s*[:/]\s*(\d+(?:\.\d+)?)/.exec(String(v ?? ''));
+    return m ? Number(m[1]) : (num(v) ?? undefined);
+  };
+  // n: its number tonight. What times it (settings.stageSources) is laid over this by StageSources.apply.
+  function stageOf(r: Rec, n = 1): SF.RallyStage {
+    return S.clean(
+      {
+        stage: n,
+        id: r.id,
+        name: text(r.name) || undefined,
+        ...(text(r.colour) ? { colour: r.colour } : {}),
+        type: r.type || 'lapLoop',
+        laps: num(r.laps) ?? undefined,
+        lengthM: num(r.length) ?? undefined,
+        surface: text(r.surface).toLowerCase(),
+        splits: num(r.splits) ?? 0,
+        scale: scaleOf(r.scale),
+        overrides: flat(r.overrides),
+        lightsBy: yes(r.lights) ? 'board' : 'software',
+        powerRelay: yes(r.powerRelay),
+        marshalButton: yes(r.marshalButton),
+        crossoverMode: r.crossoverMode || 'double',
+        crossoverStartLane: num(r.crossoverStartLane) ?? 1,
+        startFinish: yes(r.startFinish),
+        finishByHand: r.finishBy === 'hand'
+      },
+      n
+    );
+  }
+  const splitNames = (r: Rec): string[] => {
+    const n = stageOf(r).splits,
+      names = Array.isArray(r.splitNames) ? r.splitNames : [];
+    return Array.from({ length: n }, (_, i) => text(names[i]) || `Split ${i + 1}`);
+  };
+
+  // ---- classes, drivers, cars ----
+  function classOf(r: Rec): SF.RallyClass {
+    const from = num(r.yearFrom),
+      to = num(r.yearTo),
+      axle = num(r.rearAxleMax),
+      rules: SF.RallyClassRule[] = [];
+    if (from !== null && to !== null) rules.push({ field: 'firstRallied', op: 'between', value: [from, to] });
+    else if (to !== null) rules.push({ field: 'firstRallied', op: '<', value: to + 1 });
+    else if (from !== null) rules.push({ field: 'firstRallied', op: '>=', value: from });
+    if (axle !== null) rules.push({ field: 'rearAxleMm', op: '<=', value: axle });
+    return { id: String(r.id), name: text(r.name) || 'Class', ...(text(r.color) ? { colour: r.color } : {}), rules };
+  }
+  // the record of a class of the engine: what the form can hold (years and rear axle)
+  function classRecord(c: SF.RallyClass): Rec {
+    const out: Rec = { id: c.id, name: c.name, ...(c.colour ? { color: c.colour } : {}), icon: 'car', yearFrom: '', yearTo: '', rearAxleMax: '' }; // prettier-ignore
+    for (const r of c.rules) {
+      if (r.field === 'firstRallied') {
+        if (Array.isArray(r.value)) [out.yearFrom, out.yearTo] = r.value;
+        else if (r.op === '>=' || r.op === '>') out.yearFrom = Number(r.value) + (r.op === '>' ? 1 : 0);
+        else if (r.op === '<' || r.op === '<=') out.yearTo = Number(r.value) - (r.op === '<' ? 1 : 0);
+      } else if (r.field === 'rearAxleMm' && (r.op === '<=' || r.op === '<')) out.rearAxleMax = r.value;
+    }
+    return out;
+  }
+  // (the three classes of the default rulebook, for a new database)
+  const defaultClasses = () => (Rules.DEFAULT as unknown as SF.RallyCfg).entries.classes.map(c => ({ custom: {}, ...classRecord(c) }));
+  const driverName = (r: Rec | undefined) => (r ? text(r.name) || text(r.nickname) || 'Driver' : '');
+  const carName = (r: Rec | undefined) => (r ? [r.brand, r.manufacturer, r.model].map(text).filter(Boolean).join(' ') || 'Car' : '');
+  /** a car as the class rules look at it: its own fields go along by their id */
+  function carOf(r: Rec): SF.RallyCar {
+    const year = num(r.firstRallied),
+      axle = num(r.rearAxleMm);
+    return {
+      ...(isObj(r.custom) ? copy(r.custom) : {}),
+      carId: String(r.id),
+      name: carName(r),
+      ...(year !== null ? { firstRallied: year } : {}),
+      ...(axle !== null ? { rearAxleMm: axle } : {}),
+      rtr: yes(r.rtr),
+      motorInline: yes(r.motorInline),
+      ...(text(r.raceClass) ? { classId: r.raceClass } : {})
+    };
+  }
+  const setupsOf = (r: Rec): SF.CarSetup[] =>
+    (Array.isArray(r.setups) ? r.setups : []).filter(x => isObj(x) && text(x.name)).map(x => ({ id: String(x.id || x.name), name: text(x.name), tyres: text(x.tyres), gearing: text(x.gearing), notes: text(x.notes) })); // prettier-ignore
+  // whether a driver is a junior on a day: ticked, or young enough when the rulebook goes by age
+  function isJunior(r: Rec, cfg: Pick<SF.RallyCfg, 'entries'>, date = ''): boolean {
+    if (cfg.entries.juniorBy !== 'age') return yes(r.junior);
+    const born = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(r.dateOfBirth)),
+      day = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+    if (!born || !day) return yes(r.junior);
+    const had = day.slice(2).join('') >= born.slice(2).join('') ? 0 : 1;
+    return Number(day[1]) - Number(born[1]) - had <= cfg.entries.juniorMaxAge;
+  }
+  /** a new entry of an event: the number, the car's class, junior and ready-to-run from the records */
+  function entryOf(
+    o: { driver: Rec; car: Rec; no: number; entryId: string; classId?: string; groupId?: string | null; checkIn?: SF.RallyCheckIn },
+    cfg: Pick<SF.RallyCfg, 'entries'>,
+    date = ''
+  ): SF.RallyEntry {
+    return {
+      entryId: o.entryId,
+      no: o.no,
+      driverId: String(o.driver.id),
+      driverName: driverName(o.driver),
+      carId: String(o.car.id),
+      carName: carName(o.car),
+      classId: o.classId || text(o.car.raceClass),
+      groupId: o.groupId ?? null,
+      tags: isJunior(o.driver, cfg, date) ? ['junior'] : [],
+      rtr: yes(o.car.rtr),
+      checkIn: o.checkIn || 'notYet',
+      scrut: [],
+      parc: []
+    };
+  }
+
+  // ---- events ----
+  // what of an event record is the engine's (the rest, such as venue and notes, is only the database's)
+  const EVENT_KEYS = [...Object.keys(Ev.create({})), 'simulated'];
+  const enginePart = (r: Rec): Partial<SF.RallyEvent> => Object.fromEntries(EVENT_KEYS.filter(k => r[k] !== undefined).map(k => [k, copy(r[k])])); // prettier-ignore
+  const hasStarted = (r: Rec | null | undefined) => !!r && ['running', 'provisional', 'final'].includes(String(r.state || 'setup'));
+  function rulebookFor(r: Rec, lists: Lists = {}): SF.RallyRulebookData | null {
+    const own = find(lists.rulebooks, r.rulebookId);
+    if (hasStarted(r) || !own) {
+      if (isObj(r.rulebook)) return copy(r.rulebook) as SF.RallyRulebookData;
+      if (hasStarted(r)) return null;
+    }
+    return own && !isDefault(own) ? rulebookOf(own) : null;
+  }
+  // a stage of the event with what the event sets for it itself
+  function eventStage(rec: Rec, x: Rec, n: number): SF.RallyEventStage {
+    const s = stageOf(rec, n),
+      own = flat(x.own);
+    return { ...s, overrides: { ...s.overrides, ...own }, ...(Object.keys(own).length ? { own } : {}), ...(num(x.slotMin) ? { slotMin: num(x.slotMin)! } : {}) } as SF.RallyEventStage; // prettier-ignore
+  }
+  /**
+   * The event of the engine and its rulebook (null: the default one). With `lists` an event that has not started takes its stages, names, classes, rulebook
+   * and championship from the records; what is not in the lists stays as the event has it.
+   */
+  function eventOf(r: Rec, lists: Lists = {}): { event: SF.RallyEvent; rulebook: SF.RallyRulebookData | null } {
+    const event = Ev.create({ ...enginePart(r), id: String(r.id) }),
+      rulebook = rulebookFor(r, lists);
+    if (hasStarted(r)) return { event, rulebook };
+    event.stages = event.stages.map((x, i) => {
+      const rec = find(lists.tracks, x.id);
+      return rec ? eventStage(rec, x, i + 1) : { ...x, stage: i + 1 };
+    });
+    event.classes = event.classes.map(c => {
+      const rec = find(lists.raceclasses, c.id);
+      return rec ? classOf(rec) : c;
+    });
+    for (const e of event.entries) {
+      const d = find(lists.drivers, e.driverId),
+        c = find(lists.slotcars, e.carId);
+      if (d) e.driverName = driverName(d);
+      if (c) e.carName = carName(c);
+    }
+    if (lists.championships) {
+      const at = lists.championships.flatMap(c => champOf(c).rounds.filter(x => x.eventId === r.id).map(x => ({ id: String(c.id), round: x.n })))[0]; // prettier-ignore
+      if (at) event.championship = at;
+      else if (event.championship && find(lists.championships, event.championship.id)) event.championship = null;
+    }
+    return { event, rulebook };
+  }
+  /** the record of an event of the engine: laid over the record there is (its venue, notes and extra fields stay) */
+  function eventRecord(event: SF.RallyEvent, rulebook: unknown, old?: Rec | null): Rec {
+    const kept = Object.fromEntries(Object.entries(old || {}).filter(([k]) => !EVENT_KEYS.includes(k)));
+    // (from the start on it keeps the rules it was driven with, also the built-in ones: a later version may have others)
+    const { builtin: _builtin, ...builtIn } = Rules.DEFAULT;
+    return { custom: {}, ...kept, ...copy(event), rulebook: copy(rulebook ?? (hasStarted(event) ? builtIn : null)) };
+  }
+  // the groups that the entries name (a group is of drivers), in the order of their letters
+  function groupsOf(entries: readonly SF.RallyEntry[]): SF.RallyGroup[] {
+    const ids = [...new Set(entries.map(e => e.groupId).filter((g): g is string => !!g))].sort((a, b) => a.length - b.length || (a < b ? -1 : 1)); // prettier-ignore
+    return ids.map(id => ({ id, driverIds: [...new Set(entries.filter(e => e.groupId === id).map(e => e.driverId))] }));
+  }
+  /**
+   * What the form of an event gives, made whole: classes as the engine has them, one group per driver, and a rotation that fits its groups and stages (one
+   * that no longer does is planned again). An event that has started is left as it is.
+   */
+  function eventDraft(r: Rec, lists: Lists = {}): Rec {
+    if (hasStarted(r)) return r;
+    const { event, rulebook } = eventOf(r, lists),
+      cfg = Rules.resolve(rulebook, event.overrides).cfg,
+      group = new Map<string, string | null>();
+    for (const e of event.entries) {
+      if (!group.has(e.driverId) || (e.groupId && !group.get(e.driverId))) group.set(e.driverId, e.groupId);
+    }
+    for (const e of event.entries) e.groupId = group.get(e.driverId) ?? null;
+    event.groups = groupsOf(event.entries);
+    const stages = event.stages.map(s => s.stage),
+      ids = event.groups.map(g => g.id),
+      fits = (rot: SF.RallyRotation) => String([...rot.stages].sort((a, b) => a - b)) === String(stages) && String([...rot.groups].sort()) === String([...ids].sort()); // prettier-ignore
+    if (!ids.length || !stages.length || !['golf', 'fixed'].includes(cfg.groups.mode)) event.rotation = null;
+    else if (!event.rotation || !fits(event.rotation)) event.rotation = Rot.planRotation(ids, stages, cfg, event.seed);
+    if (!event.stages.some(s => s.stage === event.powerStage)) event.powerStage = null;
+    return { ...r, ...event };
+  }
+
+  // ---- championships: the rounds are events ----
+  function champOf(r: Rec): SF.RallyChampionship {
+    const roster = (Array.isArray(r.roster) ? r.roster : []).filter(x => isObj(x) && text(x.driver)),
+      teams = [...new Set(roster.map(x => text(x.team)).filter(Boolean))];
+    return {
+      id: String(r.id),
+      name: text(r.name) || 'Championship',
+      rulebookId: text(r.rulebook) || DEFAULT_ID,
+      rounds: (Array.isArray(r.rounds) ? r.rounds : []).filter(isObj).map((x, i) => ({
+        n: i + 1,
+        ...(text(x.event) ? { eventId: text(x.event) } : {}),
+        name: text(x.name) || `Round ${i + 1}`,
+        date: text(x.date)
+      })),
+      roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}) })), // prettier-ignore
+      ...(teams.length ? { teams: teams.map(id => ({ id, name: id })) } : {})
+    };
+  }
+
+  /** the points of rounds that are given and not driven in this app: { driver, points } per round of the record */
+  const givenRounds = (r: Rec): SF.RallyRound[] =>
+    (Array.isArray(r.rounds) ? r.rounds : []).flatMap((x: Rec, i: number) =>
+      isObj(x) && Array.isArray(x.scores) && x.scores.length
+        ? [{ n: i + 1, provisional: false, scores: x.scores.filter(isObj).map((s: Rec) => ({ driverId: text(s.driver), entryId: null, classId: null, place: null, pts: num(s.points) ?? 0, ps: 0 })) }] // prettier-ignore
+        : []
+    );
+
+  // ---- what still uses a record (null: nothing): it is not deleted then ----
+  const NOUN: Record<string, string> = { tracks: 'stage', drivers: 'driver', slotcars: 'car', raceclasses: 'class', rulebooks: 'rulebook' };
+  const names = (l: string[]) => l.slice(0, 3).map(n => `"${n}"`).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : ''); // prettier-ignore
+  function inUse(d: Partial<Record<string, readonly Rec[]>>, entity: string, id: string): string | null {
+    const what = NOUN[entity];
+    if (!what) return null;
+    if (entity === 'rulebooks' && (id === DEFAULT_ID || find(d.rulebooks, id)?.builtin)) return 'The Default rulebook is built in and cannot be deleted.'; // prettier-ignore
+    const uses = (e: Rec) =>
+      entity === 'tracks'
+        ? (e.stages || []).some((x: Rec) => x.id === id)
+        : entity === 'raceclasses'
+          ? (e.classes || []).some((x: Rec) => x.id === id) || (e.entries || []).some((x: Rec) => x.classId === id)
+          : entity === 'rulebooks'
+            ? e.rulebookId === id
+            : (e.entries || []).some((x: Rec) => x[entity === 'drivers' ? 'driverId' : 'carId'] === id);
+    // (a rally that is final keeps its own copy of everything)
+    const events = (d.events || []).filter(e => e.state !== 'final' && uses(e)).map(e => text(e.name) || 'a rally');
+    if (events.length) return `This ${what} is used in ${names(events)}. Take it out there first, or finish the rally.`;
+    if (entity === 'rulebooks') {
+      const champs = (d.championships || []).filter(c => c.rulebook === id).map(c => text(c.name) || 'a championship');
+      if (champs.length) return `This rulebook is used in ${names(champs)}. Choose another one there first.`;
+    }
+    if (entity === 'raceclasses') {
+      const books = (d.rulebooks || []).filter(r => !isDefault(r) && rulebookOf(r).entries.classes.some(c => c.id === id)).map(r => text(r.name)); // prettier-ignore
+      if (books.length) return `This class is used in the rulebook ${names(books)}. Take it out there first.`;
+    }
+    return null;
+  }
+
+  const api = {
+    DEFAULT_ID,
+    DEFAULT_RECORD,
+    EVENT_KEYS,
+    flat,
+    isDefault,
+    rulebookOf,
+    rulebookRecord,
+    rulebookFor,
+    differences,
+    scaleOf,
+    stageOf,
+    splitNames,
+    classOf,
+    classRecord,
+    defaultClasses,
+    driverName,
+    carName,
+    carOf,
+    setupsOf,
+    isJunior,
+    entryOf,
+    hasStarted,
+    enginePart,
+    eventOf,
+    eventRecord,
+    eventDraft,
+    groupsOf,
+    champOf,
+    givenRounds,
+    inUse
+  };
+  root.RallyRecords = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var RallyRecords: typeof RallyRecordsLib;

@@ -21,9 +21,11 @@ async function renderChampionships(box: SF.ChampBox) {
   box.champListRequest = request;
   const list = (await api.list('championships')).map(r => ({ raw: r, c: Champ.clean(r, true) }));
   const L = await champLists(opening ? (opening.id ? [opening.id] : []) : list.map(r => r.raw.id));
+  // (SlotForge Rally) a round can be a rally: the rallies and the rulebooks to choose from
+  const [rallies, rulebooks] = await Promise.all((['events', 'rulebooks'] as const).map(e => Promise.resolve(api.list(e)).then(l => (Array.isArray(l) ? l : []) as SF.RecordBase[], () => [] as SF.RecordBase[]))); // prettier-ignore
   if (box.champListRequest !== request || chEd !== opening || box.isConnected === false) return;
   if (chEd) {
-    chEd.lists = L;
+    chEd.lists = Object.assign(L, { rallies, rulebooks });
     return renderChampionshipEditor(box);
   }
   const row = ({ raw, c }: { raw: SF.Championship; c: SF.SavedChamp }) => {
@@ -215,6 +217,7 @@ function renderChampionshipEditor(box: SF.ChampBox) {
         <div class="field"><label for="ch-rn-${i}">Round name</label><input type="text" id="ch-rn-${i}" data-rf="${i}:name" value="${esc(r.name)}" maxlength="${Champ.LIMITS.roundName}" placeholder="Round ${i + 1}"></div>
         <div class="field"><label for="ch-rt-${i}">Track</label><select id="ch-rt-${i}" data-rf="${i}:track"><option value="">(the track of the race setup)</option>${L.tracks.map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === r.track ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select></div>
         <div class="field"><label for="ch-rd-${i}">Date (optional)</label><input type="date" id="ch-rd-${i}" data-rf="${i}:date" value="${esc(Champ.dateOf(r.date))}">${r.date && !Champ.dateOf(r.date) ? `<span class="hint chdatewas">Written before as “${esc(r.date)}”: choose the date.</span>` : ''}</div></div>
+        ${L.rallies.length || r.event ? `<div class="field"><label for="ch-re-${i}">Rally</label><select id="ch-re-${i}" data-rf="${i}:event"><option value="">(none: a round of lap races)</option>${L.rallies.map(x => `<option value="${esc(x.id)}"${x.id === r.event ? ' selected' : ''}>${esc(String(x.name || '(unnamed)'))}</option>`).join('')}${r.event && !L.rallies.some(x => x.id === r.event) ? `<option value="${esc(r.event)}" selected>(deleted rally)</option>` : ''}</select></div>` : ''}
         <h4>Sessions of this round, in the order you drive them</h4>
         ${r.sessions.length ? `<div class="chses chh" aria-hidden="true"><span></span><span>Race setup</span><span>Kind</span><span>Points</span><span></span></div>${r.sessions.map((s: SF.ChampSession, k: number) => sessionHtml(r, i, s, k)).join('')}` : '<p class="muted">No sessions yet. Add a practice or a race.</p>'}
         <div class="row"><button type="button" class="btn" data-sadd="${i}"${r.sessions.length >= Champ.LIMITS.sessions ? ' disabled' : ''}>${I('plus')} Add a session</button>
@@ -225,9 +228,13 @@ function renderChampionshipEditor(box: SF.ChampBox) {
   const roundsHtml = () => {
     const p = prog(),
       looks = ChampWords.looks(d, wctx());
-    return d.rounds.length
-      ? d.rounds.map((r: SF.ChampRound, i: number) => roundHtml(r, i, p, looks)).join('')
-      : '<p class="muted">No rounds yet. Add the first round.</p>';
+    const book = L.rallies.length || d.rulebook ? `<div class="field"><label for="ch-book">Rulebook for the points of its rallies</label><select id="ch-book" data-rallybook="1">${(L.rulebooks.length ? L.rulebooks : [{ id: 'default', name: 'Default rulebook' }]).map(x => `<option value="${x.id === 'default' ? '' : esc(x.id)}"${x.id === (d.rulebook || 'default') ? ' selected' : ''}>${esc(String(x.name || '(unnamed)'))}</option>`).join('')}</select></div>` : ''; // prettier-ignore
+    return (
+      book +
+      (d.rounds.length
+        ? d.rounds.map((r: SF.ChampRound, i: number) => roundHtml(r, i, p, looks)).join('')
+        : '<p class="muted">No rounds yet. Add the first round.</p>')
+    );
   };
   const remarksHtml = () =>
     ChampWords.remarks(d, wctx())
@@ -758,9 +765,15 @@ function renderChampionshipEditor(box: SF.ChampBox) {
       pointsChanged();
       return;
     }
+    if (ds.rallybook !== undefined) {
+      const { rulebook: _was, ...rest } = d;
+      apply({ rec: { ...rest, ...(t.value ? { rulebook: t.value } : {}) } });
+      return;
+    }
     if (ds.rf !== undefined) {
       const [i, key] = String(ds.rf).split(':');
-      if (key === 'track') apply(Champ.setRound(d, Number(i), { track: t.value }));
+      if (key === 'event') apply(Champ.setRound(d, Number(i), { event: t.value }));
+      else if (key === 'track') apply(Champ.setRound(d, Number(i), { track: t.value }));
       else step();
       return;
     }
