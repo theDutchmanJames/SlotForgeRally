@@ -247,28 +247,19 @@ function reader(store: SqliteStoreClass) {
     }
   };
 }
-const together = (a: Record<string, string[]>, b: Record<string, string[]>) =>
-  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, [...new Set([...(a[k] || []), ...(b[k] || [])])]]));
 function collect(store: SqliteStoreClass, picks: unknown, deps = true, info: SF.TransferInfo = {}) {
-  // (picks.rally: rally events, by id, with their runs; with deps their drivers, cars, stages and classes come along)
   return store.transaction(() => {
-    const { rally: ids, ...items } = (picks || {}) as Record<string, string[]>,
-      rally = RallyFiles.collect(store, ids),
-      bundle = Transfer.collect(reader(store), deps && rally ? together(items, RallyFiles.uses(store, ids)) : items, deps, info);
+    const bundle = Transfer.collect(reader(store), picks, deps, info),
+      // (a rally takes its results along, as a race takes its laps)
+      rally = RallyFiles.collect(
+        store,
+        (bundle.items.events || []).map((e: { id: string }) => e.id)
+      );
     return rally ? { ...bundle, rally } : bundle;
   });
 }
 function dependencies(store: SqliteStoreClass, picks: unknown) {
-  return store.transaction(() => {
-    const { rally: ids, ...items } = (picks || {}) as Record<string, string[]>,
-      uses: Record<string, string[]> = RallyFiles.uses(store, ids),
-      out = Transfer.dependencies(reader(store), together(items, uses));
-    for (const [entity, list] of Object.entries(uses)) {
-      const more = list.filter(id => !items[entity]?.includes(id)).map(id => ({ id, required: false }));
-      if (more.length) out[entity] = [...more, ...(out[entity] || [])];
-    }
-    return out;
-  });
+  return store.transaction(() => Transfer.dependencies(reader(store), picks));
 }
 function importItems(store: WorkingStore, { bundle }: any) {
   // any: untrusted command (its bundle checked by transfer.ts apply)
@@ -276,6 +267,7 @@ function importItems(store: WorkingStore, { bundle }: any) {
   const data: Record<string, any> = {
     // any: rows of any kind by kind, the custom fields and savedKey (a stand-in for db.ts's data, for transfer.ts apply)
     customFields: store.get('@meta', 'customFields', true)?.value || {},
+    hasId: (e: string, id: string) => !!store.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
     savedKey: (k: string) => !!require('./sqlite-finalization').saved(store, k) // (2.5.2: a rescued race that was saved here after all)
   };
   for (const entity of Transfer.ORDER) {
@@ -292,7 +284,11 @@ function importItems(store: WorkingStore, { bundle }: any) {
   const counts = Transfer.apply({ data, saveNow() {}, remapped: (map: object) => (ids = map) }, bundle);
   for (const entity of Transfer.ORDER) for (const row of data[entity].slice(lengths[entity])) store.insert(entity, row);
   if (Object.keys(bundle.customFields || {}).length) store.replace('@meta', 'customFields', data.customFields);
-  if (RallyFiles.has(bundle)) counts.rally = RallyFiles.importInto(store, bundle.rally, ids).runs;
+  if (RallyFiles.has(bundle)) {
+    // (a car that comes in with the file, or replaces mine, brings its own lap counters)
+    const own = new Set([...data.slotcars.slice(lengths.slotcars).map((c: { id: string }) => c.id), ...(Array.isArray(bundle.replaced) ? bundle.replaced : []).filter((x: unknown) => String(x).startsWith('slotcars:')).map((x: string) => x.slice(9))]); // prettier-ignore
+    counts.rally = RallyFiles.importInto(store, bundle.rally, ids, (id: string) => !own.has(id)).runs;
+  }
   store.checkpoint('import-written');
   return counts;
 }

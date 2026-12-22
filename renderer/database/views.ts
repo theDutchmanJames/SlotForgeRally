@@ -9,6 +9,9 @@ const hue = (t: string) => {
 // The picture of a card that has none. On the Race Setup pages it is the icon of the system or setup, in the colour of its sub-tab (1.47.1: the same icon and colour as its button
 // in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
+  events: ['flag', 'ral'],
+  rulebooks: ['rules', 'rul'],
+  raceclasses: ['shield', 'cls'],
   racesetups: ['racesetups', 'race'],
   penaltysystems: ['penalty', 'pen'],
   damagesystems: ['damage', 'dmg'],

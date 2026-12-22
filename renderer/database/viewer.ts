@@ -59,7 +59,7 @@ function openView(e: string, item: any) {
     if (!mine.length) return '';
     return `<section class="vcsec vcsec-${k}">${title ? `<h4 class="vcsechead">${esc(title)}</h4>` : ''}${k === 'service' ? meter : ''}<dl class="vcfields${k === 'stats' ? ' vcstats' : ''}">${mine.map(rowHtml).join('')}</dl></section>`;
   }).join('');
-  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Track' } as Record<string, string>)[e] || '';
+  const kind = ({ slotcars: 'Slotcar', drivers: 'Driver', tracks: 'Stage' } as Record<string, string>)[e] || '';
   // (2.4.0, "Garage") without a photo: the car drawn in its livery, the driver's helmet, the track with its lanes
   const noPictureDrawn = (e: string, i: any, t: string) =>
     // any: the record (see openView), handed to the Garage drawings

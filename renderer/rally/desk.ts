@@ -47,6 +47,7 @@ const RallyDeskLib = (function (root: any) {
     note: ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running', 'Finished', 'MaxTime', 'DNF'],
     typeTime: ['CarCalled', 'Ready', 'Running', 'Finished', 'MaxTime', 'Void'],
     lateToLine: ['CarCalled', 'Practice', 'Ready'],
+    undoKey: ['Practice', 'Running', 'Finished'],
     close: ['Idle'],
     reopen: ['Closed']
   };
@@ -732,6 +733,26 @@ const RallyDeskLib = (function (root: any) {
         d.lateOffer = false;
         return null;
       },
+      // the last press of the backup key was wrong: it stays with the crossings, but never counts
+      undoKey(_, ctx) {
+        const c = lastKey(),
+          a = attempt();
+        if (!c || !a) return 'There is no key press to take back.';
+        if (d.state === 'Finished' && run().corrections.length) return 'This run has been corrected: correct its time instead.';
+        c.undone = true;
+        if (d.state === 'Practice') save();
+        else {
+          judge();
+          // (it was the start of the clock)
+          if (d.state === 'Running' && a.timing!.startUs === null) {
+            d.warned = false;
+            go('Ready');
+          }
+          save();
+        }
+        audit('undoKey', ctx.by, ctx.nowUs, { before: { role: c.role } });
+        return null;
+      },
       close(x, ctx) {
         const left = host.missing(no);
         if (left.length && !x.force) return `${left.length === 1 ? '1 car has' : left.length + ' cars have'} no result on this stage yet.`;
@@ -747,6 +768,13 @@ const RallyDeskLib = (function (root: any) {
         audit('reopen', ctx.by, ctx.nowUs, { reason: x.reason || '' });
       }
     };
+    // the last press of the backup key in this attempt, unless a sensor saw the car after it
+    function lastKey(): SF.RallyCrossing | null {
+      const last = attempt()
+        ?.raw.filter(c => c.role !== 'marshal' && !c.undone)
+        .pop();
+      return last && last.source === 'keyboard' ? last : null;
+    }
     function clockOf(ctx: Ctx) {
       see(ctx.nowUs);
       d.wallAt0 = ctx.wall - ctx.nowUs / 1000;
@@ -902,6 +930,7 @@ const RallyDeskLib = (function (root: any) {
       if (c === 'continueRun') return d.held;
       if (c === 'rerun') return d.state !== 'Running' || d.held;
       if (c === 'lateToLine') return d.lateOffer;
+      if (c === 'undoKey') return !!lastKey();
       if (c === 'restart') return run().attempts.filter(a => a.end === 'restarted').length < cfg.run.restartsAllowed;
       return true;
     }

@@ -12,6 +12,7 @@ const DIST = (extra: object = {}) => [
   { sessionType: ['heats'], heatBy: ['distance'], ...extra }
 ];
 const Wx = require('./renderer/weather.js'); // the tyres, the standard settings and the hindrance table of a weather system (one place for them)
+const Rally = require('./rally-schema'); // the rally fields and the kinds of record that are new in SlotForge Rally
 const Tw = require('./renderer/tyrewear.js'); // the standard numbers of a tyre wear system (one place for them)
 // the 12 numbers of the hindrance table of a weather system: the weather state by the kind of tyre
 const WX_TABLE: object[] = [];
@@ -60,23 +61,33 @@ Wx.STATES.forEach(([state, stateName]: string[]) =>
   )
 );
 module.exports = {
+  // the stages of the hall (the lap race still calls them tracks inside)
   tracks: {
-    label: 'Track',
-    plural: 'Tracks',
+    label: 'Stage',
+    plural: 'Stages',
     title: ['name'],
     image: 'picture',
-    card: ['lanes', 'scale', 'surface', 'targetLap'],
+    card: ['type', 'laps', 'surface', 'scale'],
     // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
     groups: [
       { id: 'basics', title: 'Basics', note: 'Name, number of lanes, scale and surface', open: true },
-      { id: 'length', title: 'Length and lanes', note: 'How long the track is, and how the lanes differ in length', open: true },
-      { id: 'sectors', title: 'Sectors', note: 'Parts of the track, to say where a car that did not finish was last seen' },
-      { id: 'laps', title: 'Lap timing', note: 'A fuel reference lap time, faulty triggers and very slow laps' },
+      ...Rally.STAGE_GROUPS,
+      { id: 'length', title: 'Length and lanes', note: 'How long the stage is, and how the lanes differ in length', open: true },
+      { id: 'sectors', title: 'Sectors', note: 'Only for the lap race: parts of the stage, to say where a car was last seen' },
+      { id: 'laps', title: 'Lap timing', note: 'Only for the lap race: a reference lap, faulty triggers and very slow laps' },
       { id: 'extras', title: 'Picture and notes', note: 'A picture for the lists and cards, and your own notes' }
     ],
     // (2.4.0, SlotForgeRestyle.md "Track Sheet") the form as a sheet with a rail: the track, every lane's length, the sectors, lap timing
     rail: [
-      { id: 'basics', title: 'The track', open: true, ask: 'How many lanes, and what it is built from.', icon: 'pin', groups: ['basics'] },
+      {
+        id: 'basics',
+        title: 'The stage',
+        open: true,
+        ask: 'Its name and colour, how many lanes, and its surface.',
+        icon: 'pin',
+        groups: ['basics']
+      },
+      ...Rally.STAGE_RAIL,
       {
         id: 'length',
         title: 'Lane lengths',
@@ -87,13 +98,14 @@ module.exports = {
       },
       {
         id: 'sectors',
-        title: 'Sectors',
+        title: 'Sectors (lap race)',
         open: true,
-        ask: 'Where was a car last seen when the race ended? Name the parts of the track in driving order.',
+        optional: true,
+        ask: 'Where was a car last seen when the race ended? Name the parts of the stage in driving order.',
         icon: 'flag',
         groups: ['sectors']
       },
-      { id: 'laps', title: 'Lap timing', open: true, ask: 'What counts as a lap on this track.', icon: 'timing', groups: ['laps'] },
+      { id: 'laps', title: 'Lap timing (lap race)', open: true, optional: true, ask: 'What counts as a lap in a lap race here.', icon: 'timing', groups: ['laps'] }, // prettier-ignore
       {
         id: 'extras',
         title: 'Picture and notes',
@@ -108,17 +120,39 @@ module.exports = {
       { key: 'name', group: 'basics', label: 'Name', type: 'text' },
       { key: 'lanes', group: 'basics', label: 'Number of lanes', type: 'number', min: 1, step: 1 },
       { key: 'scale', group: 'basics', label: 'Scale', type: 'choice', options: ['1:24', '1:32', '1:43', 'HO'], allowOther: true },
-      { key: 'surface', group: 'basics', label: 'Track Surface', type: 'text' },
+      {
+        key: 'surface',
+        group: 'basics',
+        label: 'Surface',
+        type: 'select',
+        ui: 'seg',
+        default: 'tarmac',
+        options: [
+          ['gravel', 'Gravel'],
+          ['tarmac', 'Tarmac'],
+          ['snow', 'Snow'],
+          ['mixed', 'Mixed']
+        ]
+      },
+      {
+        key: 'colour',
+        group: 'basics',
+        label: 'Colour',
+        type: 'color',
+        optional: true,
+        hint: 'The colour that marks this stage on every screen. Empty: the colour of its number in the rally.'
+      },
+      ...Rally.STAGE_FIELDS,
       {
         key: 'length',
         group: 'length',
-        label: 'Track length (metres)',
-        labelFt: 'Track length (feet)',
+        label: 'Length (metres)',
+        labelFt: 'Length (feet)',
         unit: 'm',
         type: 'tracklength',
         optional: true,
         optionalMark: false, // (2.4.0: the sheet says "Missing" when it is empty; "(optional)" beside it said the opposite)
-        hint: 'The length of every lane; with the Lane length modifier below, of the outside lane.'
+        hint: 'A loop: one lap. A crossover: one lane. From start to finish: the whole stage. With the Lane length modifier below it is that of the outside lane.'
       },
       {
         key: 'laneModifier',
@@ -266,6 +300,7 @@ module.exports = {
         icon: 'car',
         groups: ['basics']
       },
+      Rally.CAR_RAIL,
       {
         id: 'technical',
         title: 'Motor and gearing',
@@ -291,6 +326,7 @@ module.exports = {
     ],
     groups: [
       { id: 'basics', title: 'Basics', note: 'Brand, manufacturer, model and scale', open: true },
+      Rally.CAR_GROUP,
       { id: 'technical', title: 'Technical details', note: 'Motor, tyres, gearing and weight', open: true },
       { id: 'pictures', title: 'Pictures', note: 'The main picture, and more pictures of the chassis and parts' },
       {
@@ -303,7 +339,7 @@ module.exports = {
       {
         key: 'raceClass',
         group: 'basics',
-        label: 'Race Class',
+        label: 'Class',
         type: 'ref',
         ref: 'raceclasses',
         createClass: true,
@@ -335,6 +371,7 @@ module.exports = {
         ]
       },
       { key: 'scale', group: 'basics', label: 'Scale', type: 'choice', options: ['1:24', '1:32', '1:43', 'HO'], allowOther: true },
+      ...Rally.CAR_FIELDS,
       { key: 'motor', group: 'technical', label: 'Motor', type: 'text' },
       { key: 'tyres', group: 'technical', label: 'Tyres', type: 'text' },
       {
@@ -531,6 +568,7 @@ module.exports = {
       },
       { key: 'dateOfBirth', group: 'personal', label: 'Date of birth', type: 'date' },
       { key: 'flag', group: 'personal', label: 'Country flag', type: 'country' },
+      ...Rally.DRIVER_FIELDS,
       { key: 'avatar', group: 'avatar', label: 'Avatar', type: 'image' }
     ]
   },
@@ -2450,11 +2488,14 @@ module.exports = {
   // Timing page layouts, built in the layout editor (Customization > Layout Editor).
   layouts: { label: 'Layout', plural: 'Layouts', title: ['name'], internal: true, fields: [] },
   raceclasses: {
-    label: 'Racing class',
-    plural: 'Racing classes',
+    label: 'Class',
+    plural: 'Classes',
     title: ['name'],
+    linked: false,
+    list: ['name', 'yearFrom', 'yearTo', 'rearAxleMax'],
     fields: [
       { key: 'name', label: 'Class name', type: 'text' },
+      ...Rally.CLASS_FIELDS,
       { key: 'color', label: 'Class colour', type: 'color', default: '#63b9db' },
       {
         key: 'icon',
@@ -2471,6 +2512,9 @@ module.exports = {
       }
     ]
   },
+  rulebooks: Rally.rulebooks,
+  // (one record with the event in rally_events: sqlite-rally.ts)
+  events: Rally.events,
   multiclasssystems: { label: 'Multi-Class System', plural: 'Multi-Class Systems', title: ['name'], internal: true, fields: [] },
   virtualrivalsystems: { label: 'Virtual Rival System', plural: 'Virtual Rival Systems', title: ['name'], internal: true, fields: [] },
   // Picture sets for the Fuel and Race flag widgets, made in Customization > Image Settings and chosen in the widget.

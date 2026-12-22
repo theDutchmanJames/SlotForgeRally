@@ -6,12 +6,20 @@ const { test } = require('node:test'),
 const Scene = require('../tools/qa/fixtures/hall-scene.cts'),
   H = require('../renderer/rally/hall.js'),
   Run = require('../renderer/hall/hallrun.js'),
-  Src = require('../renderer/hall/hallsources.js'),
   Store = require('../renderer/hall/hallstore.js'),
   Desk = require('../renderer/hall/stagedesk.js'),
   Bar = require('../renderer/hall/hallbar.js'),
   Rot = require('../renderer/hall/rotationstrip.js'),
-  S = require('../renderer/rally/stage.js');
+  Modules = {
+    Devices: require('../renderer/devices.js'),
+    DeviceFacts: require('../renderer/devicefacts.js'),
+    DsTiming: require('../renderer/dstiming.js'),
+    Hardware: require('../renderer/hardware.js'),
+    LapBoxes: require('../renderer/lapboxes.js'),
+    RallyStage: require('../renderer/rally/stage.js'),
+    StageSources: require('../renderer/stagesources.js'),
+    FakeBoards: require('./fixtures/rally/fakeboard.ts')
+  };
 type Any = any; // the engine's records
 
 const at2043 = Scene.at2043();
@@ -20,8 +28,8 @@ function session() {
   const x = structuredClone(at2043),
     clock = Run.clock({ wall: x.wall, us: x.snapshot.nowUs, steady: () => steady }),
     hall = H.restore(x.snapshot, clock.nowUs()),
-    sources = x.boards.map((b: Any) => ({ ...b, status: () => ({ state: b.state, text: b.text }), facts: (n: number) => ({ inputs: Src.inputsOf(S.clean(hall.event().stages[n - 1])), outputs: b.outputs, lights: true, power: true }), start() {}, stop() {}, command() {} })), // prettier-ignore
-    s = Run.create({ hall, clock, store: Store.memory(), sources, records: x.records });
+    { stageSources } = Scene.devices(Modules, x.snapshot.event.stages),
+    s = Run.create({ hall, clock, store: Store.memory(), timing: { settings: () => ({ stageSources }) }, records: x.records });
   return { s, go: (ms: number) => ((steady += ms), s.tick()) };
 }
 const plain = (html: string) => html.replace(/<br>|<\/(?:small|b|span|div|i|em|td|button)>/g, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' '); // prettier-ignore

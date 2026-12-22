@@ -181,8 +181,44 @@ function openForm(e: string, item?: any, preset?: any) {
     const x: unknown = g ? val(g) : '';
     return x === undefined || x === null ? '' : x;
   };
+  // (the fields of a rally record, such as the rules of a rulebook or the entries of a rally: rallyforms.ts keeps their values)
+  let formDrawn = false;
+  const rally =
+    typeof RallyForms !== 'undefined' && fields.some(f => RallyForms.has(f.type))
+      ? RallyForms.open({
+          fields: fields as SF.RallyFormField[],
+          value: f => val(f as SF.DbFormField),
+          other: k => (formDrawn && byId('f-' + k) ? byId('f-' + k).value : valueOf(k)),
+          refs: state.refs as Partial<SF.RallyFormRefs>,
+          item
+        })
+      : null;
+  const redrawRally = (ids: string[]) => {
+    for (const f of rally ? rally.fields : [])
+      if (ids.includes(f.id || f.key)) {
+        const el = dlg.querySelector(`.rf[data-rf="${f.id}"]`);
+        if (el) el.outerHTML = rally!.html(f);
+      }
+  };
+  // a click or a change in one of them; true: it was one of ours
+  const rallyAct = (t: HTMLElement | null | undefined, how: 'click' | 'change') => {
+    const el = rally && t && typeof t.closest === 'function' ? t.closest<HTMLElement>(how === 'click' ? '[data-ra]' : '[data-rv]') : null,
+      own = !!el && (how === 'click' ? el.dataset?.ra : el.dataset?.rv) !== undefined,
+      boxEl = own ? el!.closest<HTMLElement>('[data-rf]') : null;
+    if (!rally || !el || !boxEl) return false;
+    const c = el as HTMLInputElement,
+      again = rally.act(boxEl.dataset.rf!, how === 'click' ? el.dataset.ra! : el.dataset.rv!, how === 'click' ? null : c.type === 'checkbox' ? c.checked : c.value); // prettier-ignore
+    if (!again) return false;
+    const at = el.dataset.rv;
+    redrawRally(again);
+    sayDraw(); // (the header, the sentence and the side list follow)
+    // (the control that was used was drawn again: the keyboard keeps its place)
+    if (at !== undefined && again.includes(boxEl.dataset.rf!)) dlg.querySelector(`.rf[data-rf="${boxEl.dataset.rf}"] [data-rv="${CSS.escape(at)}"]`)?.focus(); // prettier-ignore
+    return true;
+  };
   const one = (f: SF.DbFormField) =>
     fieldHtml(f, f.ui === 'boxes' ? FormUI.joinList(places[f.id]) : val(f), {
+      rally,
       pieces,
       types,
       prules,
@@ -268,9 +304,14 @@ function openForm(e: string, item?: any, preset?: any) {
       ? {}
       : {
           navLabel: `The sections of this ${s.label.toLowerCase()}`,
-          caption: e === 'slotcars' ? 'This car' : sheet ? `This ${s.label.toLowerCase()}` : 'This system',
+          caption: e === 'slotcars' ? 'This car' : sheet || rally ? `This ${s.label.toLowerCase()}` : 'This system',
           save: `Save ${s.label.toLowerCase()}`,
-          usedNone: e === 'tracks' ? 'No race setup races on it yet.' : 'Not used yet. Choose it under Rules and systems in a race setup.',
+          usedNone:
+            e === 'tracks'
+              ? 'No race setup races on it yet.'
+              : e === 'rulebooks'
+                ? 'No rally uses it yet. Choose it in a rally.'
+                : 'Not used yet. Choose it under Rules and systems in a race setup.',
           usedIcon: 'racesetups',
           ...(sheet ? { more: DbSheet.moreHtml(e, item) } : {})
         };
@@ -332,6 +373,7 @@ function openForm(e: string, item?: any, preset?: any) {
     }
     <p class="error" id="err" role="alert"></p>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="cancel">Cancel</button></div></form>`;
+  formDrawn = true;
   const getValue = (k: string) => byId('f-' + k)?.value;
   const markWxHinderProfile = () => {
     if (e !== 'weathersystems') return;
@@ -514,11 +556,13 @@ function openForm(e: string, item?: any, preset?: any) {
           })
         : sheet
           ? DbSheet.rail(e, v, sheetCtx)
-          : SystemWords.rail(e, v, {
-              ...rctx,
-              defaults: defaultsOf,
-              lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
-            });
+          : rally
+            ? rally.words(e, v).rail
+            : SystemWords.rail(e, v, {
+                ...rctx,
+                defaults: defaultsOf,
+                lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
+              });
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
       visible[x.id] = x.groups.some(g => g.fields.some(f => isShown(f, getValue)));
@@ -560,7 +604,9 @@ function openForm(e: string, item?: any, preset?: any) {
           ? carSheet(v)
           : sheet
             ? DbSheet.describe(e, v, sheetCtx)
-            : SystemWords.describe(e, v, rctx);
+            : rally
+              ? rally.words(e, v)
+              : SystemWords.describe(e, v, rctx);
     const pills = byId('rspills'),
       ready = byId('rsready'),
       tile = byId('rstile');
@@ -1089,6 +1135,7 @@ function openForm(e: string, item?: any, preset?: any) {
   };
   let classSaving = false;
   dlg.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
+    if (rallyAct(ev.target, 'click')) return;
     const button = ev.target.closest('[data-class-create]');
     if (button?.dataset?.classCreate) {
       if (classSaving) return;
@@ -1281,7 +1328,9 @@ function openForm(e: string, item?: any, preset?: any) {
   }; // (and a system's words follow every key that is typed, also in a table: the row is changed first)
   dlg.onchange = async (ev: { target: SF.DataInput }) => {
     const t = ev.target;
+    if (rallyAct(t as unknown as HTMLElement, 'change')) return;
     refreshShown();
+    if (rally) redrawRally(rally.fields.filter(f => ['rallyroles', 'rallysplits', 'rallyplan'].includes(f.type)).map(f => f.id || f.key)); // (they follow the other fields)
     if (t?.dataset?.twmeta) {
       onInput(ev);
       if (t.dataset.twkey !== 'name' && twt[t.dataset.twmeta]?.name.trim()) {
@@ -1374,6 +1423,10 @@ function openForm(e: string, item?: any, preset?: any) {
         f.type === 'wxcond'
       )
         continue; // (worked out or drawn for the form, not kept)
+      if (rally && RallyForms.has(f.type)) {
+        built[f.key] = rally.value(f as SF.RallyFormField);
+        continue;
+      }
       if (f.type === 'gallery') {
         built[f.key] = [...gal];
         continue;
@@ -1551,6 +1604,14 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('err').textContent =
         'Please fill in ' + s.title.map((k: string) => s.fields.find((f: SF.DbField) => f.key === k).label).join(' or ') + '.';
       return;
+    }
+    if (rally) {
+      const done = rally.finish(built);
+      if ('error' in done) {
+        byId('err').textContent = done.error;
+        return;
+      }
+      Object.assign(built, done.patch);
     }
     saving = true; // (a second click while the first is being written would add the row twice)
     try {

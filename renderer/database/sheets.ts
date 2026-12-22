@@ -41,7 +41,7 @@ const DbSheet = (() => {
     const rows = Array.from({ length: n }, (_, i) => {
       const len = SP ? SP.laneLength({ ...v, lanes: n }, i) : null;
       const from =
-        mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the track length') : mod === 'bends' ? 'worked out' : 'the track length';
+        mod === 'measured' ? (own[i] > 0 ? 'measured' : 'the stage length') : mod === 'bends' ? 'worked out' : 'the stage length';
       return { lane: i, len: len > 0 ? len : null, from } as any; // (diff and bar are added below) // any: a lane row: diff and bar are added below, and its length (or null) is compared as it is
     });
     const top = rows.reduce((m, r) => (r.len > m ? r.len : m), 0),
@@ -49,14 +49,14 @@ const DbSheet = (() => {
     rows.forEach(r => {
       r.diff = r.len > 0 && top > 0 ? r.len - top : 0;
       r.bar = !(r.len > 0) ? 0 : top === low ? 100 : Math.round(55 + (45 * (r.len - low)) / (top - low));
-      if (mod === 'bends' && r.len === top && r.len > 0) r.from = 'the track length';
+      if (mod === 'bends' && r.len === top && r.len > 0) r.from = 'the stage length';
     });
     return { rows, mod, top, low };
   }
   // the lane strip in one sentence: how much shorter the shortest lane is, and what that is over a race of 20 laps
   function laneSay(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const { rows, top, low } = laneRows(v);
-    if (!(top > 0)) return 'Give the track a length to get speeds and distances.';
+    if (!(top > 0)) return 'Give the stage a length to get speeds and distances.';
     if (rows.length < 2 || top - low < 0.005) return `Every lane is ${lenText(top, ctx)}.`;
     const short = rows.find(r => r.len === low),
       long = rows.find(r => r.len === top);
@@ -81,7 +81,7 @@ const DbSheet = (() => {
       .map(text => ({ text, tone: '' }));
     return {
       pills,
-      say: [{ t: named ? laneSay(v, ctx) : 'Give the track a name, so it can be chosen in a race setup.' }],
+      say: [{ t: named ? laneSay(v, ctx) : 'Give the stage a name, so it can be chosen in a rally.' }],
       ready: !named
         ? { ok: false, text: 'Give it a name' }
         : top > 0
@@ -103,6 +103,18 @@ const DbSheet = (() => {
     ].filter(Boolean);
     return {
       basics: entry(`${plural(n, 'lane', 'lanes')}${v.scale ? ' · ' + v.scale : ''}`, '', String(v.name || '').trim() ? 'ok' : 'todo'),
+      run: entry(
+        ({ pointToPoint: 'Point-to-point', crossover: `${num(v.laps) || 2} double laps`, longLoop: 'Long loop' } as Record<string, string>)[
+          String(v.type || '')
+        ] || plural(num(v.laps) || 3, 'lap', 'laps'),
+        '',
+        'ok'
+      ),
+      sensors: entry(
+        v.type !== 'crossover' && num(v.splits) > 0 ? plural(num(v.splits), 'split beam', 'split beams') : 'No splits',
+        '',
+        num(v.splits) > 0 ? 'ok' : 'plain'
+      ),
       length: entry(
         !(top > 0) ? 'Not set' : top - low > 0.005 ? `${lenText(low, ctx)} – ${lenText(top, ctx)}` : `${lenText(top, ctx)} every lane`,
         '',
@@ -318,7 +330,7 @@ const DbSheet = (() => {
     '#3ecf8e'
   ];
   function sectorsHtml(n: number, names: string[]) {
-    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the track a name.</p>';
+    if (!(n > 1)) return '<p class="muted ts-say">Two or more sectors give every part of the stage a name.</p>';
     return `<div class="ts-secbar">${Array.from({ length: n }, (_, i) => `<i style="--c:${SECTOR_COLORS[i]}"></i>`).join('')}</div><div class="ts-secs">${Array.from(
       { length: n },
       (_, i) =>
@@ -551,7 +563,7 @@ const DbSheet = (() => {
           const note = dlg.querySelector('.ts-footnote');
           if (note && e === 'drivers' && r.races)
             note.textContent = `In ${plural(r.races, 'saved race', 'saved races')}: Retire keeps them, Delete takes ${ctx.item!.name || 'the driver'} out of them`;
-          if (note && e === 'tracks' && r.races) note.textContent = `${plural(r.races, 'race', 'races')} recorded on this track`;
+          if (note && e === 'tracks' && r.races) note.textContent = `${plural(r.races, 'race', 'races')} recorded on this stage`;
         })
         .catch(() => sec && sec.remove());
     }

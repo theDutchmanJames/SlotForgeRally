@@ -73,8 +73,10 @@ const HallDevices = (() => {
   Devices.register(virtual.kind);
   Devices.register(keyboard.kind);
 
-  StageSources.setProvider({
+  // the stages of the Database: until an event is open, and again when it is closed
+  const database: SF.StageProvider = {
     list: async () => (typeof api !== 'undefined' && api.list ? StageSources.fromRecords((await api.list('tracks')) || []) : [])
-  });
-  return { boards, keyboard, virtual, portOf };
+  };
+  StageSources.setProvider(database);
+  return { boards, keyboard, virtual, database, portOf };
 })();

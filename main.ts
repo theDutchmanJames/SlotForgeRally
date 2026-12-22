@@ -748,7 +748,7 @@ function cardAssets(html: string) {
 function registerCardHandler() {
   ipcMain.handle('png:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
     const tmp = path.join(app.getPath('temp'), `slotforge-card-${require('node:crypto').randomUUID()}.html`);
-    fs.writeFileSync(tmp, cardAssets(String(html)));
+    fs.writeFileSync(tmp, cardAssets(pdfAssets(String(html)))); // (a rally card asks for the fonts of the report)
     const cardWin = new BrowserWindow({
       show: false,
       width: 1080,

@@ -587,6 +587,24 @@ const Help = (() => {
           body: `<ul><li>Use <b>Add custom tyre</b> to choose a name, a standard icon and colour, and a Dry, Intermediate or Wet category. Set its life, weather wear and available sets. Custom choices belong to this Tyre Wear System; select the same system in the Race Setup. Choose them as a car's starting tyre or queue them in Race Director → Tyre Change. A queued rain tyre is fitted when the weather calls for its category; otherwise it waits.</li><li>Renaming a tyre keeps its identity. Deleting it affects future races: a car whose saved compound is unavailable starts on Medium. Current races and newly saved results keep their starting definitions.</li></ul>`
         },
         {
+          id: 'rallies',
+          title: 'Rallies',
+          note: 'Stages, entries, groups and the rotation',
+          body: `<ul><li>Make one in <b>Race Setup, Rallies</b>: its date and rulebook, the <b>stages</b> in the order of the rally, the <b>classes</b>, and an <b>entry</b> for every driver with a car. The class, junior and ready-to-run come from the car and the driver; you can change them.</li><li>Choose a <b>group</b> for the drivers, or press <b>Make the groups</b>: drivers who share a car stay together. The <b>rotation</b> says which group is on which stage in every slot.</li><li>Until the rally starts it follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy and is changed in Hall Control; here only its name, date, place and notes can still be changed.</li><li>What a rally uses cannot be deleted before the rally is final. Deleting a rally also deletes its results and the records they hold.</li></ul>`
+        },
+        {
+          id: 'rulebooks',
+          title: 'Rulebooks',
+          note: 'Every rule of a rally in one place',
+          body: `<ul><li>The <b>Default rulebook</b> is built in and cannot be changed. Press <b>Copy</b> in <b>Race Setup, Rulebooks</b> to make your own. A rule that differs shows its default beside it.</li><li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally</b>. A stage can have rules of its own too, such as a shorter max time or a flying start (<b>Database, Stages</b>).</li><li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li></ul>`
+        },
+        {
+          id: 'rallyclasses',
+          title: 'Classes',
+          note: 'Which cars compete with each other',
+          body: `<ul><li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. Leave a limit empty when it does not matter. A new database has three classes: Classic, 80s &amp; 90s and Modern.</li><li>Fill in the year and the rear axle of a car in <b>Database, Slotcars</b>, under Rally, and choose its class. An entry outside the limits of its class is shown in the form of the rally.</li><li>Records are kept per stage and class, and overall.</li></ul>`
+        },
+        {
           id: 'championships',
           title: 'Championships',
           note: 'Rounds, sessions and a roster of drivers',

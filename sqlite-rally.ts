@@ -4,6 +4,10 @@ import type { SqliteStore } from './sqlite-store.ts';
 // The rally results in SQLite: events, runs with their attempts and every raw crossing, corrections, the audit trail, records, service stops and the state
 // of a running hall (UI-SPEC WP2). They have tables of their own beside the records of the database (sqlite-store.ts).
 //
+// - The event itself is one record of the database (entity `events`, sqlite-store.ts): the form of a rally, the lists, backups and exports read and write
+//   that one, and so does this file. rally_events only says what follows from it (state, summary) and is kept in step by follow(). A practice session is no
+//   event of the club: its event is in rally_events itself.
+// - Until it starts an event follows the records it uses (renderer/rallyrecords.ts eventOf); once it has started the form cannot change it any more.
 // - What a run is, is the engine's business (renderer/rally/): its record is stored in parts and put together again exactly as it was. The official result,
 //   the summary of an event and the records are worked out here with the engine, never taken from the page.
 // - Every write is a storage command (sqlite-working.ts): one transaction, and a retry with the same save key gives the first answer again.
@@ -12,21 +16,27 @@ import type { SqliteStore } from './sqlite-store.ts';
 // - Records are derived from the accepted runs of events, per stage, variant (type, laps, start) and class, and overall; they are worked out again for a
 //   stage whenever one of its results changes. What counts: the measured time as shown, without a jump start penalty; no max time, no simulated run, no
 //   excluded car, no practice session. An equal time does not take a record.
+// - The laps a car drives in a rally or at practice count on its lap counters, and their distance on its mileage (sqlite-car-statistics.ts).
 // - A simulated rally (event.simulated, run.sim) is stored like any other, but is never in records, personal bests or the run history.
 const crypto = require('node:crypto');
 const Read = require('./rally-read');
 const { fail } = Read;
-const engine = (name: string) => require('./renderer/rally/' + name + '.js');
+const Records = (): any => require('./renderer/rallyrecords.js'); // any: a module of the page, without its types here
+const parts = new Map<string, any>(); // any: the modules of the engine, without their types here (kept: they are asked for with every run)
+const engine = (name: string) => {
+  if (!parts.has(name)) parts.set(name, require('./renderer/rally/' + name + '.js'));
+  return parts.get(name);
+};
 const FORMAT = 1;
 
 // (the lookup indexes are in sqlite-lookup-indexes.ts, which makes a missing one again)
 const SCHEMA = `
  CREATE TABLE rally_events(id TEXT PRIMARY KEY,context TEXT NOT NULL,name TEXT NOT NULL,date TEXT NOT NULL,state TEXT NOT NULL,
-   simulated INTEGER NOT NULL,championshipId TEXT,round INTEGER,event TEXT NOT NULL,rulebook TEXT NOT NULL,summary TEXT NOT NULL,createdAt REAL NOT NULL,updatedAt REAL NOT NULL);
+   simulated INTEGER NOT NULL,championshipId TEXT,round INTEGER,event TEXT,rulebook TEXT,lock TEXT,summary TEXT NOT NULL,createdAt REAL NOT NULL,updatedAt REAL NOT NULL);
  CREATE TABLE rally_runs(id TEXT PRIMARY KEY,eventId TEXT NOT NULL REFERENCES rally_events(id) ON DELETE CASCADE,context TEXT NOT NULL,runId TEXT NOT NULL,
    entryId TEXT NOT NULL,stage INTEGER NOT NULL,no REAL,stageId TEXT NOT NULL,stageName TEXT NOT NULL,variant TEXT NOT NULL,
    driverId TEXT NOT NULL,driverName TEXT NOT NULL,carId TEXT NOT NULL,carName TEXT NOT NULL,classId TEXT NOT NULL,className TEXT NOT NULL,
-   status TEXT,accepted INTEGER NOT NULL,simulated INTEGER NOT NULL DEFAULT 0,measuredUs INTEGER,stageUs INTEGER,shownUs INTEGER,bestUs INTEGER,wall REAL,acceptedAt REAL,source TEXT,
+   status TEXT,accepted INTEGER NOT NULL,simulated INTEGER NOT NULL DEFAULT 0,measuredUs INTEGER,stageUs INTEGER,shownUs INTEGER,bestUs INTEGER,laps INTEGER NOT NULL DEFAULT 0,distanceM REAL NOT NULL DEFAULT 0,wall REAL,acceptedAt REAL,source TEXT,
    setupName TEXT NOT NULL,conditions TEXT NOT NULL,result TEXT,json TEXT NOT NULL,UNIQUE(eventId,runId));
  CREATE TABLE rally_attempts(run TEXT NOT NULL REFERENCES rally_runs(id) ON DELETE CASCADE,n INTEGER NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,
    rerunOf INTEGER,wall REAL NOT NULL,endWall REAL,json TEXT NOT NULL,PRIMARY KEY(run,n));
@@ -74,9 +84,16 @@ function check(
 }
 function upgrade(s: WorkingStore) {
   s.transaction(() => {
-    if (has(s)) return;
-    s.db!.exec(SCHEMA);
-    s.statement("INSERT INTO info VALUES('rallyFormat',?)").run(String(FORMAT));
+    if (!has(s)) {
+      s.db!.exec(SCHEMA);
+      s.statement("INSERT INTO info VALUES('rallyFormat',?)").run(String(FORMAT));
+    }
+    // (the built-in rulebook is in the list of every database: db.ts ensure)
+    if (!s.statement("SELECT 1 FROM records WHERE entity='rulebooks' AND id='default'").get()) {
+      s.root('rulebooks');
+      s.putRecord('rulebooks', 'default', s.nextOrdinal('rulebooks'), Records().DEFAULT_RECORD());
+    }
+    for (const { id } of s.statement("SELECT id FROM records WHERE entity='events' AND id NOT IN (SELECT id FROM rally_events)").all()) adopt(s, id); // prettier-ignore
   });
 }
 
@@ -107,9 +124,29 @@ interface StoredEvent {
   event: SF.RallyEvent;
   rulebook: unknown;
 }
+// the records an event that has not started takes its stages, names, classes and rulebook from
+function listsFor(s: Store, record: any): Record<string, unknown[]> {
+  // any: an events record
+  const some = (entity: string, ids: unknown[]) =>
+    [...new Set(ids)].map(id => (typeof id === 'string' && id ? s.get(entity, id)?.value : null)).filter(Boolean);
+  const entries = Array.isArray(record.entries) ? record.entries : [],
+    all = s.statement("SELECT id FROM records WHERE entity='championships'").all().map(r => r.id); // prettier-ignore
+  return {
+    tracks: some('tracks', (record.stages || []).map((x: { id: string }) => x.id)), // prettier-ignore
+    raceclasses: some('raceclasses', (record.classes || []).map((x: { id: string }) => x.id)), // prettier-ignore
+    drivers: some('drivers', entries.map((x: { driverId: string }) => x.driverId)), // prettier-ignore
+    slotcars: some('slotcars', entries.map((x: { carId: string }) => x.carId)), // prettier-ignore
+    rulebooks: some('rulebooks', [record.rulebookId]),
+    championships: some('championships', all)
+  };
+}
 function eventOf(s: Store, id: string): StoredEvent | null {
   const r = s.statement('SELECT id,context,event,rulebook FROM rally_events WHERE id=?').get(id);
-  return r ? { id: r.id, context: r.context, event: JSON.parse(r.event), rulebook: JSON.parse(r.rulebook) } : null;
+  if (!r) return null;
+  if (r.context === 'practice') return { id: r.id, context: r.context, event: JSON.parse(r.event), rulebook: JSON.parse(r.rulebook) };
+  const record = s.get('events', id)?.value;
+  if (!record) throw Error('The record of a rally is missing: ' + id);
+  return { id: r.id, context: r.context, ...Records().eventOf(record, Records().hasStarted(record) ? {} : listsFor(s, record)) };
 }
 function needEvent(s: Store, id: string): StoredEvent {
   const e = eventOf(s, id);
@@ -381,8 +418,9 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     St = engine('standings'),
     q: (us: number, show: SF.RallyShow) => number = engine('units').q;
   let results: SF.RallyResult[], leader: SF.RallyStandingRow | undefined;
+  const runs = new Map(runsOf(s, eventId).map(r => [r.runId, r]));
   try {
-    results = St.results(event, runsOf(s, eventId), cfg);
+    results = St.results(event, [...runs.values()], cfg);
     leader = St.standings(event, results, cfg).rows.find((r: SF.RallyStandingRow) => r.pos === 1);
   } catch (error: unknown) {
     throw Read.invalid('the engine cannot work out the results (' + (error as Error).message + ')');
@@ -391,11 +429,11 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     out = new Set(results.filter(r => r.status === 'EXC').map(r => r.entryId)),
     entries = new Map(event.entries.map(x => [x.entryId, x])),
     changed = new Set<string>(also),
-    keys = 'stageId,variant,no,stageName,driverId,driverName,carId,carName,classId,className,status,simulated,measuredUs,stageUs,shownUs,bestUs,wall,result'.split(','); // prettier-ignore
+    keys = 'stageId,variant,no,stageName,driverId,driverName,carId,carName,classId,className,status,simulated,measuredUs,stageUs,shownUs,bestUs,laps,distanceM,wall,result'.split(','); // prettier-ignore
   const stages = new Map(
     event.stages.map(x => {
       const c = stageCfg(e, x.stage);
-      return [x.stage, { id: x.id, name: x.name, variant: variantOf(c) }];
+      return [x.stage, { id: x.id, name: x.name, variant: variantOf(c), cfg: c }];
     })
   );
   const rows = s.statement(`SELECT id,runId,entryId,stage,accepted,${keys.join(',')} FROM rally_runs WHERE eventId=?`).all(eventId);
@@ -406,6 +444,8 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     if (!x || !stage) throw Read.invalid(`run ${old.runId} is stored, but its car or its stage is no longer in the event`);
     const timed =
       !!r && r.status === 'ok' && !!old.accepted && r.measuredUs !== null && r.measuredUs > 0 && !jumped(r) && !r.sim && !event.simulated;
+    const simulated = !!(event.simulated || r?.sim || runs.get(old.runId)?.sim),
+      driven = simulated ? { laps: 0, distanceM: 0 } : drivenIn(s, old.id, runs.get(old.runId)!, stage.cfg);
     const next: Record<string, Cell> = {
       stageId: stage.id,
       variant: stage.variant,
@@ -418,15 +458,18 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
       classId: x.classId,
       className: str(event.classes.find(c => c.id === x.classId)?.name),
       status: r?.status ?? null,
-      simulated: event.simulated || r?.sim ? 1 : 0,
+      simulated: simulated ? 1 : 0,
       measuredUs: r?.measuredUs ?? null,
       stageUs: r?.stageUs ?? null,
       shownUs: r?.shownUs ?? null,
       bestUs: timed && !out.has(x.entryId) ? q(r.measuredUs!, cfg.timing) : null,
+      ...driven,
       wall: r?.wall ?? null,
       result: r ? JSON.stringify(r) : null
     };
     if (keys.every(k => old[k] === next[k])) continue;
+    countLaps(s, old.carId, -old.laps, old.wall);
+    countLaps(s, x.carId, driven.laps, r?.wall ?? null);
     s.statement(`UPDATE rally_runs SET ${keys.map(k => k + '=?').join(',')} WHERE id=?`).run(...keys.map(k => next[k]), old.id);
     if (e.context === 'event') for (const v of [old, next]) if (v.bestUs !== null) changed.add(JSON.stringify([v.stageId, v.variant]));
   }
@@ -453,6 +496,45 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
   s.statement('UPDATE rally_events SET summary=? WHERE id=?').run(JSON.stringify(summary), eventId);
   s.checkpoint('rally-records-written');
   return summary;
+}
+// The laps a car has driven in a run, and how far: every attempt, also practice, a voided run and one that did not finish. A run from start to finish is
+// one lap. (what the crossings of practice say is worked out once per attempt, when it is stored)
+function drivenIn(s: Store, id: string, run: SF.RallyRunRecord, cfg: SF.RallyStageCfg): { laps: number; distanceM: number } {
+  const R = engine('run'),
+    st = cfg.stage,
+    lapM = st.lengthM * (st.type === 'crossover' && st.crossoverMode === 'double' ? 2 : 1);
+  let laps = 0;
+  for (const a of run.attempts) {
+    if (a.kind === 'practice') laps += R.practice({ ...a, raw: crossingsOf(s, id, a.n) }, cfg).laps.length;
+    else {
+      const timing: SF.RallyTiming = a.timing || R.derive({ ...a, raw: crossingsOf(s, id, a.n) }, cfg);
+      laps += st.startFinish ? (timing.finishUs !== undefined ? 1 : 0) : timing.laps.length;
+    }
+  }
+  return { laps, distanceM: Math.round(laps * lapM * 1000) / 1000 };
+}
+// Laps on the counters of a car: its laps driven, and the laps since its last service when they came after it. (a restore puts back the counters
+// themselves, and a car that comes in with an import has its own: `counted` leaves those alone)
+let counted: (carId: string) => boolean = () => true;
+function countLaps(s: WorkingStore, carId: string, laps: number, wall: number | null) {
+  if (!laps || !carId || !counted(carId) || !s.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(carId)) return;
+  const CarStats = require('./renderer/carstats.js'),
+    car = Object.fromEntries(['lapsDriven', 'lapsSinceService', 'serviceDate'].map(k => [k, s.field('slotcars', carId, [k]).value])),
+    more = (v: unknown) => Math.max(0, (Number(v) || 0) + laps);
+  if (CarStats.afterService(car, { carId, ...(wall ? { date: new Date(wall).toISOString() } : {}) }, undefined))
+    s.scalar('slotcars', carId, ['lapsSinceService'], more(CarStats.sinceOf(car)));
+  s.scalar('slotcars', carId, ['lapsDriven'], more(car.lapsDriven));
+}
+/** what a car drove in rallies and at practice, for its statistics; since: its last service (epoch ms) */
+function carDriven(s: Store, carId: string, since: number | null) {
+  if (!has(s)) return null;
+  return s
+    .statement(
+      `SELECT count(*) runs,count(DISTINCT eventId) events,coalesce(sum(laps),0) laps,coalesce(sum(distanceM),0) distanceM,max(wall) last,
+       coalesce(sum(CASE WHEN wall>=? THEN laps END),0) lapsSince,coalesce(sum(CASE WHEN wall>=? THEN distanceM END),0) distanceSince
+       FROM rally_runs WHERE carId=? AND laps>0`
+    )
+    .get(since ?? -1, since ?? -1, carId);
 }
 // the records of one stage (key: [stage id, variant]) from the first run to the last
 function deriveRecords(s: WorkingStore, key: string) {
@@ -483,12 +565,18 @@ function putCheckpoint(s: WorkingStore, snap: SF.RallyHallSnapshot, wall = s.clo
   s.statement('INSERT OR REPLACE INTO rally_checkpoints VALUES(?,?,?,?,?)').run(snap.event.id, snap.context, snap.event.name, wall, JSON.stringify(snap)); // prettier-ignore
   return { eventId: snap.event.id, wall };
 }
-function putEvent(s: WorkingStore, e: StoredEvent) {
+const lockOf = (event: SF.RallyEvent) => {
+  const { name: _name, date: _date, ...rest } = event;
+  return crypto.createHash('sha256').update(sorted(rest)).digest('hex');
+};
+// what follows from the event, beside its record (a practice session: with the event itself)
+function noteEvent(s: WorkingStore, e: StoredEvent) {
   const now = s.clock(),
-    { event } = e;
+    { event } = e,
+    own = e.context === 'practice';
   s.statement(
-    `INSERT INTO rally_events VALUES(?,?,?,?,?,?,?,?,?,?,'null',?,?) ON CONFLICT(id) DO UPDATE SET context=excluded.context,simulated=excluded.simulated,name=excluded.name,date=excluded.date,
-     state=excluded.state,championshipId=excluded.championshipId,round=excluded.round,event=excluded.event,rulebook=excluded.rulebook,updatedAt=excluded.updatedAt`
+    `INSERT INTO rally_events VALUES(?,?,?,?,?,?,?,?,?,?,?,'null',?,?) ON CONFLICT(id) DO UPDATE SET context=excluded.context,simulated=excluded.simulated,name=excluded.name,date=excluded.date,
+     state=excluded.state,championshipId=excluded.championshipId,round=excluded.round,event=excluded.event,rulebook=excluded.rulebook,lock=excluded.lock,updatedAt=excluded.updatedAt`
   ).run(
     e.id,
     e.context,
@@ -498,13 +586,71 @@ function putEvent(s: WorkingStore, e: StoredEvent) {
     event.simulated ? 1 : 0,
     event.championship?.id ?? null,
     event.championship?.round ?? null,
-    JSON.stringify(event),
-    JSON.stringify(e.rulebook ?? null),
+    own ? JSON.stringify(event) : null,
+    own ? JSON.stringify(e.rulebook ?? null) : null,
+    own ? null : lockOf(event),
     now,
     now
   );
-  s.touch('rally_events', e.id);
 }
+const entityOf = (context: string) => (context === 'practice' ? 'rally_events' : 'events');
+function putEvent(s: WorkingStore, e: StoredEvent) {
+  if (e.context === 'practice') s.touch('rally_events', e.id);
+  else {
+    // (only the parts that changed are written: a picture is not read or copied)
+    const old = s.get('events', e.id)?.value,
+      next = Records().eventRecord(e.event, e.rulebook, old);
+    if (!old) s.insert('events', next);
+    else
+      for (const k of new Set([...Object.keys(old), ...Object.keys(next)]))
+        if (!same(old[k], next[k])) require('./sqlite-records').setPath(s, 'events', e.id, [k], next[k], next[k] === undefined);
+    s.touch('events', e.id);
+  }
+  noteEvent(s, e);
+}
+const storedOf = (s: Store, record: any): StoredEvent => ({
+  id: record.id,
+  context: 'event',
+  ...Records().eventOf(record, Records().hasStarted(record) ? {} : listsFor(s, record))
+}); // prettier-ignore -- any: an events record
+// an events record that nothing is noted of yet (a restore, a database of before the rally tables)
+function adopt(s: WorkingStore, id: string): StoredEvent | null {
+  const record = s.get('events', id)?.value;
+  if (!record) return null;
+  const e = storedOf(s, record);
+  noteEvent(s, e);
+  s.statement('UPDATE rally_events SET summary=? WHERE id=?').run(JSON.stringify(emptySummary(e.event)), id);
+  return e;
+}
+/**
+ * After any other command: an events record that was added, changed or removed (its form, an import, a driver that was merged). An event that has started is
+ * only changed by the hall, but for its name, date, place and notes; one that is gone takes its results along.
+ */
+function follow(s: WorkingStore, type: string) {
+  if (type.startsWith('rally')) return;
+  for (const { entity, id } of [...s.changed.values()]) {
+    if (entity !== 'events') continue;
+    const row = s.statement('SELECT context,state,lock,(SELECT count(*) FROM rally_runs WHERE eventId=e.id) runs FROM rally_events e WHERE id=?').get(id), // prettier-ignore
+      record = s.get('events', id)?.value;
+    if (!record) {
+      if (row) removeEvent(s, id);
+      continue;
+    }
+    if (row?.context === 'practice') throw Read.invalid('this id belongs to a practice session');
+    Read.id(id, 'the id of the event');
+    const R = Records(),
+      e = storedOf(s, record);
+    if (row && type !== 'mergeDrivers' && type !== 'importItems' && R.hasStarted({ state: row.state }) && row.lock !== lockOf(e.event))
+      throw fail(
+        'RALLY_LOCKED',
+        'This rally has started: it is changed in Hall Control. Its name, date, place and notes can be changed here.'
+      );
+    noteEvent(s, e);
+    if (row?.runs) derive(s, id);
+    else s.statement('UPDATE rally_events SET summary=? WHERE id=?').run(JSON.stringify(emptySummary(e.event)), id);
+  }
+}
+const emptySummary = (event: SF.RallyEvent): SF.RallyEventSummary => ({ stages: event.stages.length, cars: event.entries.filter(x => x.checkIn === 'in').length, runsDone: 0, leader: null }); // prettier-ignore
 function putService(s: WorkingStore, eventId: string, rows: readonly SF.RallyServiceRow[]) {
   s.statement('DELETE FROM rally_service WHERE eventId=?').run(eventId);
   for (const r of rows)
@@ -531,9 +677,10 @@ function eventSave(s: WorkingStore, { save }: { save: unknown }): SF.RallyEventS
   const o: SF.RallyEventSave = Read.eventSave(save),
     id = o.event.id,
     old = eventOf(s, id);
-  if (o.expectedRevision !== undefined && s.revision('rally_events', id) !== o.expectedRevision)
+  if (o.expectedRevision !== undefined && s.revision(entityOf(o.context!), id) !== o.expectedRevision)
     throw fail('RALLY_CONFLICT', 'The event was changed meanwhile. Nothing was saved. Read the event again first.');
   if (old && old.context !== o.context) throw Read.invalid('this id belongs to another kind of session');
+  if (!old && o.context === 'practice' && s.get('events', id)) throw Read.invalid('this id belongs to an event');
   const e: StoredEvent = { id, context: o.context!, event: o.event, rulebook: o.rulebook ?? null };
   putEvent(s, e);
   s.checkpoint('rally-event-written');
@@ -542,7 +689,7 @@ function eventSave(s: WorkingStore, { save }: { save: unknown }): SF.RallyEventS
   if (o.service) putService(s, id, o.service);
   if (o.checkpoint) putCheckpoint(s, o.checkpoint);
   const summary = derive(s, id);
-  return { eventId: id, revision: s.revision('rally_events', id), summary };
+  return { eventId: id, revision: s.revision(entityOf(e.context), id), summary };
 }
 function answer(s: WorkingStore, e: StoredEvent, runId: string): SF.RallyRunSaved {
   const id = rowId(e.id, runId);
@@ -609,11 +756,16 @@ function correctionAdd(s: WorkingStore, { save }: { save: unknown }): SF.RallyRu
 }
 function removeEvent(s: WorkingStore, id: string) {
   const keys = recordKeys(s, 'eventId=?', id),
-    runs = s.statement('SELECT id FROM rally_runs WHERE eventId=?').all(id);
-  for (const r of runs) s.touch('rally_runs', r.id);
+    runs = s.statement('SELECT id,carId,laps,wall FROM rally_runs WHERE eventId=?').all(id);
+  for (const r of runs) {
+    s.touch('rally_runs', r.id);
+    countLaps(s, r.carId, -r.laps, r.wall);
+  }
+  const practice = s.statement('SELECT context FROM rally_events WHERE id=?').get(id)?.context === 'practice';
   s.statement('DELETE FROM rally_checkpoints WHERE eventId=?').run(id);
   s.statement('DELETE FROM rally_events WHERE id=?').run(id); // (its runs, crossings, corrections, audit trail and service stops go with it)
-  s.touch('rally_events', id);
+  if (practice) s.touch('rally_events', id);
+  else if (s.get('events', id)) s.erase('events', id);
   s.checkpoint('rally-event-removed');
   for (const key of keys) deriveRecords(s, key);
   return runs.length;
@@ -630,11 +782,16 @@ function runRemove(s: WorkingStore, { remove }: { remove: unknown }): SF.RallyRe
   if (e.event.state === 'final' && e.context === 'event') throw fail('RALLY_LOCKED', engine('corrections').LOCKED);
   if (!s.statement('SELECT 1 FROM rally_runs WHERE id=?').get(id)) throw fail('RALLY_NO_RUN', 'This run is not saved here.');
   const keys = recordKeys(s, 'id=?', id);
-  s.statement('DELETE FROM rally_runs WHERE id=?').run(id);
+  dropRun(s, id);
   s.touch('rally_runs', id);
   s.checkpoint('rally-run-removed');
   derive(s, eventId, keys);
   return { eventId, runId, runs: 1 };
+}
+function dropRun(s: WorkingStore, id: string) {
+  const r = s.statement('SELECT carId,laps,wall FROM rally_runs WHERE id=?').get(id);
+  countLaps(s, r.carId, -r.laps, r.wall);
+  s.statement('DELETE FROM rally_runs WHERE id=?').run(id);
 }
 const commands = { rallyEventSave: eventSave, rallyRunSave: runSave, rallyCorrectionAdd: correctionAdd, rallyEventRemove: eventRemove, rallyRunRemove: runRemove }; // prettier-ignore
 /** The state of a running hall, outside the commands: it is written every few seconds, and a receipt for each would only fill the database. null: clear it. */
@@ -663,7 +820,7 @@ function eventRow(s: Store, r: any): SF.RallyEventRow {
     simulated: !!r.simulated,
     championship: r.championshipId === null ? null : { id: r.championshipId, round: r.round },
     summary: JSON.parse(r.summary),
-    revision: revisionOf(s, 'rally_events', r.id),
+    revision: revisionOf(s, entityOf(r.context), r.id),
     updatedAt: r.updatedAt
   };
 }
@@ -673,9 +830,9 @@ function where(pairs: [string, unknown][]): { sql: string; args: Cell[] } {
   const on = pairs.filter(([, v]) => v !== undefined);
   return { sql: on.map(([k]) => ` AND ${k}=?`).join(''), args: on.map(([, v]) => v as Cell) };
 }
-function records(s: Store, o: { stageId?: string; classId?: string; history?: boolean; eventId?: string }): SF.RallyRecordRow[] {
+function records(s: Store, o: { stageId?: string; classId?: string; history?: boolean; stages?: string[] }): SF.RallyRecordRow[] {
   const w = where([['c.stageId', o.stageId], ['c.classId', o.classId]]); // prettier-ignore
-  const inEvent = o.eventId === undefined ? '' : ' AND EXISTS(SELECT 1 FROM json_each((SELECT event FROM rally_events WHERE id=?),\'$.stages\') j WHERE json_extract(j.value,\'$.id\')=c.stageId)'; // prettier-ignore
+  const inEvent = o.stages === undefined ? '' : ' AND EXISTS(SELECT 1 FROM json_each(?) j WHERE j.value=c.stageId)'; // prettier-ignore
   return s
     .statement(
       `SELECT c.stageId,r.stageName,c.variant,c.classId,CASE WHEN c.classId='' THEN '' ELSE r.className END className,c.us,c.previousUs,c.wall,r.eventId,
@@ -685,7 +842,7 @@ function records(s: Store, o: { stageId?: string; classId?: string; history?: bo
        FROM rally_records c JOIN rally_runs r ON r.id=c.run JOIN rally_events e ON e.id=r.eventId WHERE 1=1${w.sql}${inEvent}
        ORDER BY c.stageId,c.variant,c.classId,c.seq DESC`
     )
-    .all(...w.args, ...(o.eventId === undefined ? [] : [o.eventId]))
+    .all(...w.args, ...(o.stages === undefined ? [] : [JSON.stringify(o.stages)]))
     .filter((r: { current: number }) => o.history || r.current)
     .map((r: any) => ({ ...r, provisional: !!r.provisional, manual: !!r.manual, current: !!r.current })); // any: a row of SQLite with the columns above
 }
@@ -761,7 +918,7 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
         event: e!.event,
         rulebook: e!.rulebook,
         runs: runsOf(s, e!.id, raw || 'needed'),
-        revision: s.revision('rally_events', e!.id)
+        revision: s.revision(entityOf(e!.context), e!.id)
       });
     switch (q.kind) {
       case 'events': {
@@ -784,13 +941,13 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
           seq: auditSeq(audit),
           service: serviceOf(s, e.id),
           summary: JSON.parse(row.summary),
-          revision: s.revision('rally_events', e.id)
+          revision: s.revision(entityOf(e.context), e.id)
         };
       }
       case 'standingsInput':
         return e && input(q.o.raw === true);
       case 'matrixInput':
-        return e && { ...input(false), records: records(s, { eventId: e.id }) };
+        return e && { ...input(false), records: records(s, { stages: e.event.stages.map(x => x.id) }) };
       case 'records':
         return records(s, q.o);
       case 'bests':
@@ -816,7 +973,7 @@ function forget(s: WorkingStore, table: string, id: string) {
   if (!column) return;
   const events = new Set<string>();
   for (const r of s.statement(`SELECT id,eventId FROM rally_runs WHERE context='practice' AND ${column}=?`).all(id)) {
-    s.statement('DELETE FROM rally_runs WHERE id=?').run(r.id);
+    dropRun(s, r.id);
     s.touch('rally_runs', r.id);
     events.add(r.eventId);
   }
@@ -886,11 +1043,24 @@ const checkpointsOf = (s: Store): { wall: number; snapshot: SF.RallyHallSnapshot
     .all()
     .map(r => ({ wall: r.wall, snapshot: JSON.parse(r.json) }));
 // Adds the events of a file that was checked, inside a transaction. An event that is here already stays as it is; only its runs that are missing here, or
-// further on in the file, are taken over.
-function addEvents(s: WorkingStore, all: readonly SF.RallyBundleEvent[]): { events: number; runs: number; kept: number } {
+// further on in the file, are taken over. counts: the cars whose lap counters these runs add to.
+function addEvents(
+  s: WorkingStore,
+  all: readonly SF.RallyBundleEvent[],
+  counts: (carId: string) => boolean = () => true
+): { events: number; runs: number; kept: number } {
+  const was = counted;
+  counted = counts;
+  try {
+    return addAll(s, all);
+  } finally {
+    counted = was;
+  }
+}
+function addAll(s: WorkingStore, all: readonly SF.RallyBundleEvent[]) {
   const n = { events: 0, runs: 0, kept: 0 };
   for (const x of all) {
-    let e = eventOf(s, x.event.id);
+    let e = eventOf(s, x.event.id) || (x.context === 'event' ? adopt(s, x.event.id) : null);
     if (!e) {
       e = { id: x.event.id, context: x.context, event: x.event, rulebook: x.rulebook ?? null };
       putEvent(s, e);
@@ -949,6 +1119,8 @@ module.exports = {
   checkpointSave,
   putCheckpoint,
   read,
+  follow,
+  carDriven,
   forget,
   mergeDrivers,
   eventIds,

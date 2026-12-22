@@ -51,6 +51,9 @@ declare namespace SF {
   }
   /** the lists the championship editor reads (championshipui.ts champLists): the race setups, tracks, drivers, teams and saved sessions */
   interface ChampEditorLists {
+    /** the rallies a round can be, and the rulebooks for their points */
+    rallies: RecordBase[];
+    rulebooks: RecordBase[];
     setups: RaceSetup[];
     tracks: Track[];
     drivers: Driver[];

@@ -8,6 +8,9 @@ const FORMAT = 'slotforge-content-pack',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
 const ENTITIES = [
+  'rulebooks',
+  'raceclasses',
+  'tracks',
   'layouts',
   'rowdesigns',
   'chartdesigns',
