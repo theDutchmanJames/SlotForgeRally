@@ -263,7 +263,7 @@ const RallyWidgetsLib = (function (root: any) {
     crossover: 'Crossover',
     longLoop: 'Long loop'
   };
-  const typeWord = (s: Stage) => (s.type === 'pointToPoint' && s.splits < 2 ? 'Point to point' : TYPE[s.type]);
+  const typeWord = (s: Stage) => (s.type === 'pointToPoint' && s.splits < 2 ? 'Sprint' : TYPE[s.type]);
   const distWord = (s: Stage) =>
     s.type === 'pointToPoint' || s.type === 'longLoop'
       ? s.splits
@@ -704,7 +704,7 @@ const RallyWidgetsLib = (function (root: any) {
           stage: s
         };
       const cells: [string, string, boolean?][] = lap
-        ? [['Type', typeWord(s), true], ['Laps', String(s.laps)], [s.type === 'crossover' ? 'Lanes' : 'Lane', s.type === 'crossover' ? `2 × ${s.lengthM} m` : `${s.lengthM} m`, s.type === 'crossover'], ['Start', s.startType === 'flying' ? 'Flying' : 'Standing', true]] // prettier-ignore
+        ? [['Type', typeWord(s), true], ['Laps', String(s.laps)], [s.type === 'crossover' ? 'Lanes' : 'Lane', s.type === 'crossover' ? `2×${s.lengthM} m` : `${s.lengthM} m`, s.type === 'crossover'], ['Start', s.startType === 'flying' ? 'Flying' : 'Standing', true]] // prettier-ignore
         : [['Type', typeWord(s), true], ['Length', `${s.lengthM} m`], ['Splits', String(s.splits)], ['Max', `${Math.round(s.maxUs / 1000000)} s`]]; // prettier-ignore
       const order = Object.entries(s.classRecords).sort((a, b) => a[1].us - b[1].us),
         recs = d.o.records === 'none' || !s.record ? '' : d.o.records === 'one' ? `<div class="row"><span class="wsub">Stage record</span><span class="fig gold end">${T(d, s.record.us)}</span></div><span class="wsub">${esc(s.record.name)} · ${esc(s.record.car)}</span>` : `<div class="si-rec">${order.map(([id, r], i) => `${cl(d, id)}<span class="wsub">${i ? 'Class record' : 'Stage record'} · ${esc(r.name)}</span><span class="fig${i ? '' : ' gold'}">${T(d, r.us)}</span>`).join('')}</div>`; // prettier-ignore
