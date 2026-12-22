@@ -4,21 +4,8 @@ const { test } = require('node:test'),
 const R = require('../renderer/rally/rotation.js'),
   F = require('./fixtures/rally/winter-event.ts');
 
-const cfg = (groups: Record<string, unknown> = {}) => ({
-  groups: {
-    mode: 'golf',
-    size: 4,
-    make: 'balanced',
-    slotMin: 25,
-    changeoverMin: 5,
-    runOrder: 'turns',
-    keepSharedTogether: true,
-    autoAdvance: false,
-    perCarSec: 195,
-    lateWarnMin: 2,
-    ...groups
-  }
-});
+// the default rulebook, with other settings for groups and rotation
+const cfg = (groups: Record<string, unknown> = {}) => F.cfg({ groups });
 interface Driver {
   driverId: string;
   carIds: string[];

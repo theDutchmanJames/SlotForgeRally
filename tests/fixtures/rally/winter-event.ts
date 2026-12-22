@@ -3,6 +3,10 @@
 // stage time, the corrections, the standings at 20:43 and the final, and the championship. Every value is the one of DATA.md; what DATA.md does not
 // give (when a car of an earlier slot finished, the build year and axle width of most cars) is filled in and marked "made up".
 // Every function gives a fresh copy, so a test can change what it gets.
+const Rules = require('../../../renderer/rally/rulebook.js');
+/** the settings of the event: the default rulebook, scrutineering on for this event, and what a test wants different (nested or by path) */
+const cfg = (more: Record<string, unknown> = {}, more2: Record<string, unknown> = {}) =>
+  Rules.resolve({ ...Rules.resolve(null, more).cfg }, { control: { scrutineering: true }, ...more2 }).cfg;
 const DAY = Date.UTC(2026, 11, 22);
 /** a moment of the night: at('20:42:56') (epoch ms) */
 const at = (hms: string) => {
@@ -394,6 +398,7 @@ const ROUNDS = [
 ];
 
 module.exports = {
+  cfg,
   at,
   us,
   id,
