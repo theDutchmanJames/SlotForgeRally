@@ -425,3 +425,37 @@ declare namespace SF {
     | 'provisional'
     | 'final';
 }
+// ---- the rally widgets (renderer/rallywidgets.ts) ----
+declare namespace SF {
+  /** a screen that shows rally widgets: its stage, its followers, and the class picked on it */
+  interface RallyScreen extends StageScreen {
+    classId: string | null;
+  }
+  /** the state the rally widgets are drawn from (beside Timing's own frame) */
+  interface RallyShared {
+    rally: RallyFrame;
+    /** the app clock of the hall now; without it the moment of the frame */
+    nowUs: number;
+    rallyScreen: RallyScreen;
+    layout: WidgetLayout;
+    /** the run and hall buttons work here (the main window, the password Director page) */
+    commands: boolean;
+  }
+  interface RallyContent {
+    html: string;
+    frame?: RallyFrame;
+    /** patches the running times in the drawn widget */
+    tick?: (el: HTMLElement, S?: Partial<RallyShared>) => void;
+  }
+  interface WidgetKind {
+    /** a Rally widget: its sub-folder in the palette, and whether it is about one stage */
+    folder?: string;
+    scope?: 'stage' | 'hall';
+    /** it draws its own title */
+    ownTitle?: boolean;
+  }
+  interface WidgetLayout {
+    /** a rally layout: for the whole hall, or for one stage */
+    scope?: 'stage' | 'hall';
+  }
+}

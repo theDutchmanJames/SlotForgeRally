@@ -367,7 +367,7 @@ const RallyFrameLib = (function (root: any) {
         classGaps = new Map(d.live?.classLeader?.points.map(x => [x.key, x.deltaUs]) || []);
       // (a stage without splits, its times typed: the finish is still there)
       if (ended && result!.status === 'ok' && !cum.has('F') && result!.measuredUs !== null) cum.set('F', result!.measuredUs);
-      if (ended && result!.gapUs !== null && !gaps.has('F')) gaps.set('F', result!.gapUs);
+      if (ended && result!.status === 'ok' && result!.gapUs !== null && !gaps.has('F')) gaps.set('F', result!.gapUs);
       let before: Point | null = null,
         open = running;
       const points = plan.map((x): SF.RallyFramePoint => {

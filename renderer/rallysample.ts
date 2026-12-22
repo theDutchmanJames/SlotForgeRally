@@ -433,6 +433,7 @@ const RallySampleLib = (function (root: any) {
     records: () => records,
     championship: () => championship,
     devices: () => devices,
+    practice: () => practice,
     ...more
   });
 

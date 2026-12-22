@@ -1,0 +1,1475 @@
+// The Rally widgets of a screen (SlotForge Rally, approved mockups widgets.html and layouts.html): stage clocks, start lights, splits, the stage matrix,
+// standings, the group rotation, podiums … Each is drawn from the rally frame (rallyframe.ts) as plain HTML in em, and fit() gives it the largest letter
+// that fits its widget. content() is the static part: it stays the same text until something in the rally changes. What moves in between (a running time,
+// the max-time ring, the slot countdown) carries data-lv and is patched in place by tick(), so nothing is built again while a car drives.
+//
+// register(Widgets) adds the kinds to Timing's widget list. Every name of a person, car, class or stage is escaped (esc) before it is put in the page.
+// Class names in the page start with rw- (rallywidgets.css); in the code below they are written without it (px() adds it).
+const RallyWidgetsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis; the other modules are read from it by name
+  const node = typeof module !== 'undefined';
+  const F: typeof RallyFrameLib = node ? require!('./rallyframe.js') : root.RallyFrame;
+  const B: typeof StageBindingLib = node ? require!('./stagebinding.js') : root.StageBinding;
+  const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
+  const Wd = () => (node ? require!('./widgets.js') : root.Widgets); // (when it is needed: widgets.ts may be loaded later)
+  const Themes = () => root.WidgetThemes || (node ? require!('./widgetthemes.js') : null);
+  const Sample = () => (node ? require!('./rallysample.js') : root.RallySample);
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+  const hex = (v: unknown, dflt = '#8a93a0') => (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : dflt);
+  const px = (html: string) =>
+    html.replace(
+      / class="([^"]*)"/g,
+      (_m, c: string) =>
+        ` class="${c
+          .split(' ')
+          .filter(Boolean)
+          .map(x => 'rw-' + x)
+          .join(' ')}"`
+    );
+  // (a drawing of Timing's own keeps its class names)
+  const foreign = (html: string) => String(html || '').replaceAll(' class="', '\tclass="');
+  const ordinal = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+  type Frame = SF.RallyFrame;
+  type Stage = SF.RallyFrameStage;
+  type Result = SF.RallyFrameResult;
+  interface Kind {
+    type: string;
+    label: string;
+    title: string;
+    folder: string;
+    /** 'stage': it has the stage choice · 'hall': the whole event */
+    scope: 'stage' | 'hall';
+    w: number;
+    h: number;
+    /** how wide it wants to be, in em */
+    em: number;
+    options: SF.WidgetOptionSpec[];
+  }
+  /** what a drawing gets */
+  interface Draw {
+    f: Frame;
+    now: number;
+    wall: number;
+    o: Record<string, any>; // any: the widget's options, each read as its own kind
+    s: Stage;
+    theme: string;
+    /** the title of the widget's own, '' for the standard words, null when it is switched off */
+    title: string | null;
+    classId: string | null;
+    commands: boolean;
+  }
+  interface Drawn {
+    html: string;
+    cls?: string;
+    stage?: Stage | null;
+    /** data attributes of the box */
+    attr?: string;
+  }
+
+  // ---- the settings ----
+  const sel = (key: string, label: string, choices: [string, string][], dflt = choices[0][0], hint = ''): SF.WidgetOptionSpec =>
+    ({ key, label, type: 'select', choices, default: dflt, ...(hint ? { hint } : {}) }) as SF.WidgetOptionSpec;
+  const chk = (key: string, label: string, dflt: boolean): SF.WidgetOptionSpec =>
+    ({ key, label, type: 'checkbox', default: dflt }) as SF.WidgetOptionSpec;
+  const num = (key: string, label: string, min: number, max: number, dflt: number): SF.WidgetOptionSpec =>
+    ({ key, label, type: 'number', min, max, step: 1, default: dflt }) as SF.WidgetOptionSpec;
+  const txt = (key: string, label: string, hint = ''): SF.WidgetOptionSpec =>
+    ({ key, label, type: 'text', default: '', hint }) as SF.WidgetOptionSpec;
+  const STAMP = chk('stamp', 'Provisional / Final stamp', true),
+    CLASS = txt('cls', 'Class', 'The name of a class; empty shows every car, or the class chosen on this screen.'),
+    BLOCKS = chk('blocks', 'Groups that ran other stages (3/5)', true),
+    PAGE = num('pageSec', 'Seconds per page', 4, 120, 12);
+  const DP = sel('dp', 'Decimals', [['', 'As the rulebook'], ['1', '1'], ['2', '2'], ['3', '3']]); // prettier-ignore
+
+  const K = (type: string, label: string, title: string, folder: string, scope: Kind['scope'], w: number, h: number, em: number, options: SF.WidgetOptionSpec[] = []): Kind =>
+    ({ type, label, title, folder, scope, w, h, em, options: scope === 'stage' ? [...B.OPTIONS, ...options] : options }); // prettier-ignore
+  const KINDS: Kind[] = [
+    // ---- on the stage now ----
+    K('raclock', 'Stage Clock', 'Stage clock', 'Stage', 'stage', 320, 110, 25, [
+      sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day']]), // prettier-ignore
+      sel('style', 'Clock style', [['plain', 'Digital'], ['led', 'LED board']]), // prettier-ignore
+      sel('ledRun', 'LED board while running', [['green', 'Green'], ['red', 'Red (green at the finish)'], ['yellow', 'Yellow (green at the finish)']]), // prettier-ignore
+      DP,
+      chk('ring', 'Max-time ring', true),
+      chk('after', 'Place and gap after the finish', true)
+    ]),
+    K('ramaxtime', 'Max-time Countdown', 'To max time', 'Stage', 'stage', 230, 100, 16, [
+      num('amber', 'Amber in the last (seconds)', 0, 60, 20),
+      num('red', 'Red in the last (seconds)', 0, 60, 10)
+    ]),
+    K('ralights', 'Stage Start Lights', 'Start lights', 'Stage', 'stage', 300, 100, 20, [
+      sel('lightStyle', 'Light style', [
+        ['theme', "The widget theme's own"],
+        ['classic', 'Original'],
+        ['gantry', 'Gantry'],
+        ['led', 'LED cluster'],
+        ['bar', 'Light bar'],
+        ['neon', 'Neon rings'],
+        ['bulbs', 'Classic bulbs'],
+        ['tower', 'Tower'],
+        ['ledbeam', 'LED beam (Endurance)'],
+        ['scoreboard', 'Scoring board (Endurance)'],
+        ['enamel', 'Enamel board (Heritage)'],
+        ['neongate', 'Neon gate (Night Race)']
+      ]),
+      chk('caption', 'Stage and count above the lights', true)
+    ]),
+    K('ratime', 'Running Stage Time', 'Stage time', 'Stage', 'stage', 230, 100, 17, [
+      chk('laps', 'Current and last lap under it', true),
+      DP
+    ]),
+    K('rasplitboard', 'Split Board', 'Split board', 'Stage', 'stage', 480, 220, 38, [num('rows', 'Rows', 3, 22, 5)]),
+    K('rasplitbar', 'Split Bar', 'Split bar', 'Stage', 'stage', 420, 90, 24, [
+      sel('against', 'Compare with', [['stage', 'The best on the stage'], ['class', 'The best in class'], ['pb', 'The personal best (practice)']]), // prettier-ignore
+      num('cols', 'Columns (0 = one per split)', 0, 9, 0),
+      chk('foot', 'Stage best and record under it', false)
+    ]),
+    K('raprov', 'Provisional Position', 'Position', 'Stage', 'stage', 300, 110, 23, [
+      sel('look', 'Look', [['card', 'Card'], ['big', 'Big, with stage leader and record']]), // prettier-ignore
+      STAMP
+    ]),
+    K('rastageinfo', 'Stage Info', 'Stage info', 'Stage', 'stage', 300, 210, 24, [
+      sel('look', 'Look', [['card', 'Card'], ['line', 'One line']]), // prettier-ignore
+      chk('map', 'Drawing of the stage', true),
+      sel('records', 'Records', [['classes', 'Per class'], ['one', 'The stage record'], ['none', 'None']]) // prettier-ignore
+    ]),
+    K('raresult', 'Run Result', 'Run result', 'Stage', 'stage', 520, 110, 40, [
+      num('sec', 'Show for (seconds)', 2, 60, 8),
+      sel('when', 'Comes up', [['accepted', 'When the run is accepted'], ['finish', 'At the finish'], ['always', 'Always (the last run)']]), // prettier-ignore
+      STAMP
+    ]),
+    K('racar', 'Car on Stage', 'On stage', 'Stage', 'stage', 480, 70, 30, [chk('state', 'Run state', false)]),
+    K('rastate', 'Stage Status', 'Run state', 'Stage', 'stage', 400, 70, 27, [STAMP]),
+    K('ranext', 'Next Car', 'Next', 'Stage', 'stage', 400, 80, 26, [
+      sel('look', 'Look', [['card', 'Card'], ['line', 'One line']]) // prettier-ignore
+    ]),
+    K('rabuttons', 'Run Buttons', 'Run buttons', 'Stage', 'stage', 450, 90, 32, []),
+    // ---- standings ----
+    K('rastandings', 'Rally Standings', 'Rally standings', 'Standings', 'hall', 460, 280, 30, [num('rows', 'Rows', 3, 40, 12), num('from', 'From row', 1, 99, 1), CLASS, BLOCKS, PAGE, STAMP]), // prettier-ignore
+    K('raclasses', 'Class Standings', 'Class standings', 'Standings', 'hall', 480, 220, 40, [
+      sel('look', 'Look', [['side', 'Side by side'], ['cycle', 'One class after the other']]), // prettier-ignore
+      num('rows', 'Rows', 2, 20, 5),
+      num('cycleSec', 'Seconds per class', 3, 60, 10),
+      BLOCKS
+    ]),
+    K('raleaders', 'Class Leaders', 'Class leaders', 'Standings', 'hall', 240, 280, 22, [chk('bests', 'Stage bests under it', true)]),
+    K('ramatrix', 'Stage Matrix', 'Stage matrix', 'Standings', 'hall', 960, 460, 58, [
+      num('rows', 'Rows on a page', 3, 40, 12),
+      PAGE,
+      CLASS,
+      BLOCKS,
+      chk('cars', 'Car and class under the driver', true),
+      chk('legend', 'Legend', true),
+      STAMP
+    ]),
+    K('rastageresults', 'Stage Results', 'Stage results', 'Standings', 'stage', 960, 120, 62, [num('rows', 'Cars', 2, 12, 6)]),
+    // ---- the event ----
+    K('raonstage', 'On Stage Now', 'On stage now', 'Event', 'stage', 960, 170, 50, [
+      sel('show', 'Shows', [['all', 'Every stage'], ['one', 'One stage (a tile)']]), // prettier-ignore
+      sel('look', 'Look of every stage', [['tiles', 'Tiles'], ['strip', 'Compact strip, surnames only']]) // prettier-ignore
+    ]),
+    K('rabanner', 'Rally Banner', 'Rally', 'Event', 'hall', 400, 60, 34, []),
+    K('raprogress', 'Event Progress', 'Event progress', 'Event', 'stage', 280, 110, 21, [
+      sel('what', 'Shows', [['night', 'Runs done, per stage'], ['car', 'The stages of the car on the stage'], ['words', 'Words only']]) // prettier-ignore
+    ]),
+    K('rafeed', 'Hall Feed', 'Hall feed', 'Event', 'hall', 240, 280, 24, [
+      sel('look', 'Look', [['list', 'List'], ['line', 'One line, with the stages now']]), // prettier-ignore
+      num('rows', 'Lines', 1, 30, 7)
+    ]),
+    K('rastagebest', 'Stage Best Banner', 'Stage best', 'Event', 'hall', 340, 60, 27, []),
+    K('rarow', 'Stage Row', 'Stage', 'Event', 'stage', 600, 56, 44, []),
+    K('rahallbuttons', 'Hall Buttons', 'Hall', 'Event', 'hall', 600, 150, 40, []),
+    K('rastamp', 'Provisional / Final', 'Result', 'Event', 'hall', 300, 60, 24, [
+      sel('beside', 'Beside the stamp', [['none', 'Nothing'], ['classes', 'Buttons to pick a class'], ['words', 'What the result is']]) // prettier-ignore
+    ]),
+    // ---- groups ----
+    K('rarotation', 'Group Rotation', 'Group rotation', 'Groups', 'hall', 480, 220, 31, [
+      sel('look', 'Look', [['slots', 'Groups × slots'], ['stages', 'Groups × stages']]), // prettier-ignore
+      num('callSec', 'The call fills it before a change (seconds, 0 = never)', 0, 300, 60)
+    ]),
+    K('raslot', 'Slot Countdown', 'Group rotation', 'Groups', 'hall', 300, 60, 22, []),
+    K('rarunorder', 'Run Order', 'Run order', 'Groups', 'stage', 240, 180, 21, [num('rows', 'Cars', 2, 12, 4)]),
+    // ---- results ----
+    K('ratimecard', 'Time Card', 'Time card', 'Results', 'stage', 380, 260, 30, [num('carNo', 'Car number (0 = the car on the stage)', 0, 999, 0), STAMP]), // prettier-ignore
+    K('rapodium', 'Class Podium', 'Podium', 'Results', 'hall', 380, 220, 23, [
+      sel('what', 'Shows', [['overall', 'The first three overall'], ['class', 'The first three of a class'], ['winners', 'The winner of every class']]), // prettier-ignore
+      chk('surnames', 'Surnames only', false),
+      CLASS,
+      STAMP
+    ]),
+    K('raawards', 'Side Awards', 'Side awards', 'Results', 'hall', 380, 180, 29, [
+      num('award', 'One award only (0 = all)', 0, 20, 0),
+      STAMP
+    ]),
+    K('rachamp', 'Championship After This Round', 'Championship', 'Results', 'hall', 380, 220, 25, [
+      num('rows', 'Rows', 3, 40, 5),
+      CLASS,
+      STAMP
+    ]),
+    // ---- the Director ----
+    K('rahardware', 'Stage Hardware', 'Stage hardware', 'Director', 'stage', 520, 200, 41, [
+      sel('show', 'Shows', [['all', 'Every stage'], ['one', 'One stage, its beams live']]) // prettier-ignore
+    ]),
+    // ---- home practice ----
+    K('rapbests', 'Practice Bests', 'Practice', 'Practice', 'stage', 450, 70, 28, []),
+    K('raruns', 'Last Runs', 'Last runs', 'Practice', 'stage', 350, 230, 20, [num('rows', 'Runs', 3, 20, 5)]),
+    K('raghost', 'Personal Best Ghost', 'Ghost of my PB', 'Practice', 'stage', 960, 90, 44, [])
+  ];
+  const BY = new Map(KINDS.map(k => [k.type, k]));
+  const TYPES = new Set(KINDS.map(k => k.type));
+  // whether a widget shows a stage of its choice (some have a look for one stage and one for the whole hall)
+  function isStageWidget(w: { type: string; opt?: Record<string, unknown> }): boolean {
+    const o = w.opt || {};
+    if (w.type === 'raonstage' || w.type === 'rahardware') return o.show === 'one';
+    if (w.type === 'raprogress') return o.what === 'car';
+    if (w.type === 'ratimecard') return !Number(o.carNo);
+    return BY.get(w.type)?.scope === 'stage';
+  }
+
+  // ---- words and numbers ----
+  const minus = (s: string) => s.replace('-', '\u2212');
+  const T = (d: Draw, us: number | null | undefined, dp?: number) => minus(U.fmtStage(us, { ...d.f.timing, ...(dp ? { dp } : {}) }));
+  const total = (d: Draw, us: number | null | undefined) => minus(U.fmtTotal(us, d.f.timing));
+  const G = (d: Draw, us: number | null | undefined) => minus(U.fmtGap(us, d.f.timing));
+  const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall).toISOString().slice(11, 16)); // (the hall's wall clock is kept as if it were UTC)
+  const mmss = (ms: number) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
+  const DAYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dateText = (s: string) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s);
+    return m ? `${Number(m[3])} ${DAYS[Number(m[2]) - 1]} ${m[1]}` : s;
+  };
+  const surname = (n: string) => {
+    const p = n.trim().split(/\s+/);
+    return p.length > 1 ? p.slice(1).join(' ') : n;
+  };
+  const NONE: SF.RallyFrameCar = { no: 0, name: '–', car: '', classId: '', group: null, junior: false, rtr: false, second: false };
+  const car = (d: { f: Frame }, id: string | null | undefined) => (id && d.f.cars[id]) || NONE;
+  const classOf = (d: { f: Frame }, id: string) => d.f.classes.find(c => c.id === id);
+  const cc = (d: { f: Frame }, id: string) => `--cc:${hex(classOf(d, id)?.colour)}`;
+  const chip = (s: Stage, style = '') => `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}</span>`;
+  const plate = (n: number, style = '') => `<span class="plt"${style ? ` style="${style}"` : ''}>${n || '–'}</span>`;
+  const cl = (d: { f: Frame }, id: string) => `<span class="cl" style="${cc(d, id)}">${esc(classOf(d, id)?.name || '')}</span>`;
+  const stamp = (d: Draw, style = '') =>
+    `<span class="stamp${d.f.event.stamp === 'final' ? ' final' : ''}"${style ? ` style="${style}"` : ''}>${d.f.event.stamp === 'final' ? 'Final' : 'Provisional'}</span>`;
+  const stampIf = (d: Draw, style = '') => (d.o.stamp === false ? '' : stamp(d, style));
+  const TYPE: Record<string, string> = {
+    lapLoop: 'Lap loop',
+    pointToPoint: 'Hillclimb',
+    crossover: 'Crossover',
+    longLoop: 'Long loop'
+  };
+  const typeWord = (s: Stage) => (s.type === 'pointToPoint' && s.splits < 2 ? 'Point to point' : TYPE[s.type]);
+  const distWord = (s: Stage) =>
+    s.type === 'pointToPoint' || s.type === 'longLoop'
+      ? s.splits
+        ? `${s.splits} split${s.splits > 1 ? 's' : ''}`
+        : ''
+      : s.type === 'crossover'
+        ? `${s.laps} double laps`
+        : `${s.laps} laps`;
+  const REASON: Record<string, string> = {
+    breakdown: 'Breakdown',
+    marshal: 'Stopped by the marshal',
+    dnf: 'Did not finish',
+    missed: 'Missed the stage'
+  };
+
+  // the run states: the word, and the colour of its light
+  const STATE: Record<SF.RallyDeskState, [string, string]> = {
+    Idle: ['idle', 'Idle'],
+    CarCalled: ['call', 'Car called'],
+    Practice: ['prac', 'Practice'],
+    Ready: ['call', 'Ready'],
+    Countdown: ['count', 'Countdown'],
+    JumpStart: ['jump', 'Jump start'],
+    Running: ['run', 'Running'],
+    Finished: ['fin', 'Finished'],
+    MaxTime: ['max', 'Max time'],
+    DNF: ['dnf', 'DNF'],
+    Void: ['void', 'Re-run'],
+    Closed: ['idle', 'Stage closed']
+  };
+  const stateKey = (s: Stage) => STATE[s.state][0];
+  const stateWord = (s: Stage) => (s.held ? 'Held' : s.state === 'Idle' && s.nextGroup ? 'Free this slot' : STATE[s.state][1]);
+  const pill = (s: Stage, style = '') => `<span class="wstate rs-${stateKey(s)}"${style ? ` style="${style}"` : ''}>${stateWord(s)}</span>`;
+  const isLap = (s: Stage) => s.type !== 'pointToPoint' && s.laps > 1;
+  const lapWords = (r: SF.RallyFrameRun, of = ' of ') => `Lap ${r.lap}${of}${r.laps}`;
+  const practiceWords = (d: Draw, s: Stage) =>
+    d.f.event.practiceLaps ? `lap ${s.run?.lap || 1} of ${d.f.event.practiceLaps}` : 'on the stage';
+  const passedWords = (s: Stage) => {
+    const r = s.run!,
+      last = r.points.filter(p => p.state === 'done').pop();
+    return isLap(s) ? lapWords(r) : last ? `${last.label} passed` : 'On the way';
+  };
+  const carHead = (d: Draw, s: Stage) => (s.run ? `Car ${car(d, s.run.entryId).no} · ${esc(car(d, s.run.entryId).name)}` : '');
+  const lamps = (d: Draw, s: Stage, style = '') => {
+    const l = F.lights(s, d.now),
+      c = l.colour === 'red' ? 'r' : l.colour === 'green' ? 'g' : 'a';
+    return `<span class="l5"${style ? ` style="${style}"` : ''}>${[0, 1, 2, 3, 4].map(i => `<i${i < l.lit ? ` class="${c}"` : ''}></i>`).join('')}</span>`;
+  };
+  // the head line: the widget's own title in place of the standard words; without a title only what stands at the right
+  const head = (d: Draw, words: string, right = '', s?: Stage | null) => {
+    const left = d.title === null ? '' : (s ? chip(s) : '') + (d.title ? esc(d.title) : words);
+    return left || right ? `<div class="wh"><span class="t">${left}</span>${right ? `<span class="r">${right}</span>` : ''}</div>` : '';
+  };
+  const quiet = (d: Draw, words: string, title = '') => `${head(d, title)}<div class="quiet">${esc(words)}</div>`;
+
+  // ---- what moves by itself ----
+  // each: its text (or the style it sets) at a moment; the element that shows it carries data-lv="<name> <stage>"
+  const LIVE: Record<string, (f: Frame, s: Stage | null, now: number, arg: string) => string> = {
+    clock: (f, s, now, dp) => minus(U.fmtStage(F.clockUs(s!, now), { ...f.timing, ...(dp ? { dp: Number(dp) } : {}) })),
+    left: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
+    left1: (_f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { dp: 1 }),
+    leftm: (f, s, now) => U.fmtTotal(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
+    lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
+    slot: (f, _s, now) => mmss((f.slot?.endWall ?? 0) - F.wallAt(f, now)),
+    next: (f, _s, now) => mmss((f.slot?.nextWall ?? 0) - F.wallAt(f, now)),
+    day: (f, _s, now) => new Date(F.wallAt(f, now)).toISOString().slice(11, 19)
+  };
+  const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));
+  // how far a running car is, by the best time of the stage (its record while there is none)
+  const wayShare = (s: Stage, now: number) => Math.min(1, F.clockUs(s, now) / (s.best?.us || s.record?.us || s.maxUs));
+  const pct = (n: number) => Math.round(n * 1000) / 10 + '%';
+  const SHAPE: Record<string, (el: HTMLElement, f: Frame, s: Stage, now: number, arg: string) => void> = {
+    ring: (el, _f, s, now) => {
+      const share = leftShare(s, now),
+        sec = (share * s.maxUs) / 1000000;
+      el.style.strokeDasharray = `${Math.round(share * 1005) / 10} 100.5`;
+      const z = sec <= 10 ? 'o' : sec <= 20 ? 'a' : '';
+      if (el.dataset.z !== z) el.dataset.z = z;
+    },
+    leftbar: (el, _f, s, now) => void (el.style.width = pct(leftShare(s, now))),
+    way: (el, _f, s, now) => void (el.style.width = pct(wayShare(s, now))),
+    zone: (el, _f, s, now, arg) => {
+      const [amber, red] = arg.split(':').map(Number),
+        sec = (F.leftUs(s, now) ?? s.maxUs) / 1000000,
+        z = s.state !== 'Running' ? '' : sec <= red ? 'r' : sec <= amber ? 'a' : '';
+      if (el.dataset.zone !== z) el.dataset.zone = z;
+    }
+  };
+  const lv = (d: Draw, name: string, s: Stage | null = null, arg: string | number = '') =>
+    `<span data-lv="${name} ${s ? s.stage : 0} ${arg}">${LIVE[name](d.f, s, d.now, String(arg))}</span>`;
+  const shape = (name: string, s: Stage, arg = '') => `data-lv="${name} ${s.stage} ${arg}"`;
+  const clock = (d: Draw, s: Stage, dp = '') => (s.run?.clock.mode === 'run' ? lv(d, 'clock', s, dp) : T(d, F.clockUs(s, d.now), Number(dp) || undefined)); // prettier-ignore
+
+  const live = new WeakMap<Element, { html: string; nodes: { el: HTMLElement; name: string; stage: number; arg: string }[] }>();
+  /** patches what moves in a drawn widget: its running times, bars and rings (nothing else is touched) */
+  function tick(host: HTMLElement | null | undefined, S: Partial<SF.RallyShared>, html = '') {
+    const f = S?.rally;
+    if (!host?.querySelectorAll || !f) return;
+    let had = live.get(host);
+    if (!had || had.html !== html || had.nodes.some(n => !n.el.isConnected)) {
+      const nodes = [...host.querySelectorAll('[data-lv]')].map(el => {
+        const [name, stage, arg] = ((el as HTMLElement).dataset.lv || '').split(' ');
+        return { el: el as HTMLElement, name, stage: Number(stage), arg: arg || '' };
+      });
+      live.set(host, (had = { html, nodes }));
+    }
+    const now = S.nowUs ?? f.at.us;
+    for (const n of had.nodes) {
+      const s = F.stageAt(f, n.stage);
+      if (n.stage && !s) continue;
+      if (SHAPE[n.name]) SHAPE[n.name](n.el, f, s!, now, n.arg);
+      else if (LIVE[n.name]) {
+        const t = LIVE[n.name](f, s, now, n.arg);
+        if (n.el.textContent !== t) n.el.textContent = t;
+      }
+    }
+  }
+
+  // ---- the lists ----
+  // the class a widget is about: its own setting, else the one picked on this screen
+  function classFor(d: Draw): SF.RallyFrameClass | null {
+    const want = String(d.o.cls || '').trim().toLowerCase(); // prettier-ignore
+    if (want) return d.f.classes.find(c => c.id.toLowerCase() === want || c.name.toLowerCase() === want) || null;
+    return d.classId ? classOf(d, d.classId) || null : null;
+  }
+  const listFor = (d: Draw, c: SF.RallyFrameClass | null) => {
+    const rows = (c ? d.f.standings.classes[c.id] : d.f.standings.overall) || [];
+    return d.o.blocks === false ? rows.filter(r => !r.block) : rows;
+  };
+  const gapOf = (d: Draw, r: SF.RallyFrameRow) => (r.progress ? r.progress : r.pos === null ? '' : r.pos === 1 ? '–' : G(d, r.gapUs));
+  const pageOf = (d: Draw, n: number, per: number) => {
+    const pages = Math.max(1, Math.ceil(n / Math.max(1, per)));
+    return { pages, page: pages > 1 ? Math.floor(d.now / 1000000 / Math.max(1, Number(d.o.pageSec) || 12)) % pages : 0 };
+  };
+  const afterWords = (d: Draw) =>
+    d.f.event.state === 'final' || (d.f.event.runs === d.f.event.runsOf && d.f.event.runs)
+      ? d.f.event.state === 'final'
+        ? 'Rally finished'
+        : 'All stages run'
+      : d.f.event.after
+        ? `After stage ${d.f.event.after} of ${d.f.event.of}`
+        : d.f.event.state === 'running'
+          ? 'Under way'
+          : 'Not started';
+  const runningWords = (d: Draw) => {
+    const n = d.f.stages.filter(s => ['Running', 'Countdown', 'JumpStart'].includes(s.state));
+    return n.length ? `${n.length} stage${n.length > 1 ? 's' : ''} running` : '';
+  };
+
+  // the car drawn for a podium when there is no picture of it
+  const CAR = (no: number, colour: string) =>
+    `<svg class="car" viewBox="0 0 120 44" aria-hidden="true"><path d="M8 32 18 18h30l12-8h34l14 14 6 8z" fill="${hex(colour)}"/><rect x="40" y="12" width="40" height="10" rx="2" fill="#0b0e12" opacity=".6"/><circle cx="28" cy="34" r="7" fill="#111"/><circle cx="92" cy="34" r="7" fill="#111"/><text x="60" y="31" text-anchor="middle" font-family="SF Roboto Mono,monospace" font-size="9" font-weight="700" fill="#fff">${no}</text></svg>`;
+  const carPic = (d: Draw, id: string) => {
+    const c = car(d, id);
+    return c.picture && /^(data:image\/|file:|https?:|blob:|[\w./-]+$)/.test(c.picture)
+      ? `<img class="car" src="${esc(c.picture)}" alt="">`
+      : CAR(c.no, classOf(d, c.classId)?.colour || '');
+  };
+  const ICON: Record<string, string> = {
+    junior: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    rtr: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+    cup: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'
+  };
+  const icon = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ICON.cup}</svg>`; // prettier-ignore
+
+  // a drawing of the stage: its kind, the beams on it (the real shape is not known)
+  function map(s: Stage): string {
+    const c = hex(s.colour),
+      word = (x: number, y: number, t: string) => `<text x="${x}" y="${y}" text-anchor="middle">${t}</text>`,
+      road = (p: string) =>
+        `<path d="${p}" fill="none" stroke="currentColor" opacity=".2" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    let g = '';
+    if (s.type === 'pointToPoint') {
+      const at: [number, number][] = [[52, 42], [80, 22], [115, 43], [150, 40], [175, 26]], // prettier-ignore
+        n = s.splits,
+        spots = n <= 1 ? [[115, 43]] : n === 2 ? [at[1], at[3]] : at.slice(0, Math.min(5, n));
+      g = road('M10 60 C40 60 50 20 80 22 S120 55 150 40 S190 10 210 12') + '<circle cx="10" cy="60" r="4" fill="#2bd94a"/>' + word(17, 49, 'START') + '<rect x="206" y="6" width="8" height="12" fill="currentColor"/>' + word(198, 31, 'FINISH'); // prettier-ignore
+      if (n) g += spots.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.5" fill="currentColor"/>` + word(x, y > 30 ? y + 15 : y - 8, 'S' + (i + 1))).join(''); // prettier-ignore
+    } else if (s.type === 'crossover')
+      g = road('M50 14 H88 C108 14 112 56 132 56 H170 A21 21 0 0 0 170 14 H132 C112 14 108 56 88 56 H50 A21 21 0 0 1 50 14') + '<path d="M64 6v16M64 48v16" stroke="currentColor" stroke-width="3"/>' + word(64, 38, 'LINE'); // prettier-ignore
+    else
+      g = road('M60 14 H150 C185 14 190 32 168 38 S176 58 140 57 H62 C25 57 25 14 60 14') + '<path d="M100 6v16" stroke="currentColor" stroke-width="3"/>' + word(100, 34, 'LAP LINE'); // prettier-ignore
+    return `<div class="si-map"><svg viewBox="0 0 220 70" aria-hidden="true"><g font-family="SF Inter,sans-serif" font-size="8" font-weight="700" fill="currentColor">${g}</g></svg></div>`;
+  }
+
+  // ---- the parts that more than one widget has ----
+  const led = (d: Draw, s: Stage, body: string) => {
+    const c = s.state === 'Practice' ? 'y' : s.state === 'MaxTime' || s.state === 'DNF' ? 'o' : s.state === 'Finished' ? 'g' : s.state === 'Running' ? ({ red: '', yellow: 'y' } as Record<string, string>)[String(d.o.ledRun)] ?? 'g' : 'w'; // prettier-ignore
+    return `<div class="ledb grow ${c}"><span class="t">${body}</span></div>`;
+  };
+  const gapColour = (us: number | null) => (us === null ? 'mut' : us > 0 ? 'bad' : 'good');
+  const resultBadge = (d: Draw, r: Result) =>
+    r.stageBest
+      ? '<span class="badge best">P1 · stage best</span>'
+      : r.pos
+        ? `<span class="badge ${r.classBest ? 'best' : 'ghost'}">P${r.pos} · ${G(d, r.gapUs)}</span>`
+        : '';
+  function resultWords(d: Draw, r: Result): string {
+    const c = classOf(d, car(d, r.entryId).classId)?.name || '';
+    return [r.classPos ? `${ordinal(r.classPos)} in ${esc(c)}` : '', r.M ? 'typed in' : '', r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`).join(' · '), d.f.event.stamp].filter(Boolean).join(' · '); // prettier-ignore
+  }
+  const stopWords = (d: Draw, r: Result | null | undefined) =>
+    r ? `${REASON[r.reason || ''] || 'Over the max time'}${r.stoppedUs !== null ? ' at ' + T(d, r.stoppedUs) : ''}` : '';
+  // the words under a stage's clock, for every state
+  function under(d: Draw, s: Stage): string {
+    const r = s.run,
+      rec = s.record ? ` · record ${T(d, s.record.us)}` : '',
+      res = r?.result;
+    if (s.held) return 'The marshal stopped the car · power off';
+    switch (s.state) {
+      case 'CarCalled':
+        return d.f.event.practiceLaps ? `Practice next · ${d.f.event.practiceLaps} laps${rec}` : `To the line, please${rec}`;
+      case 'Practice':
+        return `Practice · ${practiceWords(d, s)}${rec}`;
+      case 'Ready':
+        return s.startType === 'flying' ? 'The clock starts at the first crossing' : 'At the line · the lights come next';
+      case 'Countdown':
+        return 'Countdown · starts on green';
+      case 'JumpStart':
+        return 'Left before green · again from the start';
+      case 'Running':
+        return `${passedWords(s)}${r?.projected ? ` · <span class="${gapColour(r.projected.gapUs)}">${G(d, r.projected.gapUs)}</span> to the stage leader` : ''}`;
+      case 'Finished':
+        return `Finished${res ? ' · ' + resultWords(d, res) : ''}`;
+      case 'MaxTime':
+        return stopWords(d, res) + ' · power cut';
+      case 'DNF':
+        return stopWords(d, res) || 'Did not finish';
+      case 'Void':
+        return `Waits for car ${car(d, r?.entryId).no} to run again`;
+      case 'Closed':
+        return 'No more runs on this stage';
+      default:
+        return s.nextGroup ? `Group ${esc(s.nextGroup.group)} next · ${clockOf(s.nextGroup.startWall)}` : `No car on the stage${rec}`;
+    }
+  }
+  const nextWords = (d: Draw, s: Stage) => {
+    if (s.next.length) return `Next ${car(d, s.next[0]).no} ${esc(car(d, s.next[0]).name)}`;
+    const g = s.nextGroup;
+    return g ? `Group ${esc(g.group)} at ${clockOf(g.startWall)}${g.first[0] ? ` · ${car(d, g.first[0]).no} ${esc(car(d, g.first[0]).name)}` : ''}` : 'Last car of the group'; // prettier-ignore
+  };
+  const pointCells = (d: Draw, s: Stage, against: string) => {
+    const pr = d.f.practice;
+    return (s.run?.points || []).map((p, i) => {
+      const pbUs = pr?.pbPoints.find(x => x.key === p.key)?.us,
+        gap = against === 'pb' ? (p.us !== null && pbUs !== undefined ? p.us - pbUs : null) : against === 'class' ? p.classGapUs : p.kind === 'split' || !isLap(s) ? p.gapUs : p.lapGapUs, // prettier-ignore
+        last = i === s.run!.points.length - 1,
+        mark = last && p.state === 'done' && s.run!.result ? (s.run!.result.stageBest ? 'Stage best' : s.run!.result.classBest ? 'Class best' : '') : ''; // prettier-ignore
+      const value =
+        p.state === 'done'
+          ? T(d, isLap(s) && p.kind !== 'split' ? p.lapUs : p.us)
+          : p.state === 'run'
+            ? isLap(s)
+              ? lv(d, 'lap', s)
+              : '…'
+            : '–';
+      return { p, gap, mark, value };
+    });
+  };
+
+  // ---- the drawings ----
+  const DRAW: Record<string, (d: Draw) => Drawn> = {
+    raclock(d) {
+      const { s, o } = d,
+        idle = s.state === 'Idle' || s.state === 'Closed',
+        dim =
+          idle ||
+          ['CarCalled', 'Ready', 'Countdown', 'JumpStart', 'Void'].includes(s.state) ||
+          (s.state === 'Practice' && s.run?.clock.mode !== 'run'),
+        ended = s.state === 'MaxTime' || s.state === 'DNF';
+      const lapNow = s.state === 'Running' && isLap(s);
+      const value =
+        o.what === 'day' ? lv(d, 'day') : idle ? '–' : o.what === 'left' ? (s.state === 'Running' ? lv(d, 'left', s) : T(d, F.leftUs(s, d.now) ?? s.maxUs)) : o.what === 'lap' ? (lapNow ? lv(d, 'lap', s) : '–') : clock(d, s, String(o.dp || '')); // prettier-ignore
+      if (o.style === 'led') {
+        const right = s.state === 'Running' ? `max in ${lv(d, 'leftm', s)}` : s.state === 'Finished' ? `max time ${T(d, s.maxUs)} · not reached` : stateWord(s); // prettier-ignore
+        const words = s.state === 'Running' ? `${esc(s.name)} · ${passedWords(s).toLowerCase()}` : `${esc(s.name)}`;
+        return { html: head(d, words, right, s) + led(d, s, value), cls: 'fill dark', stage: s };
+      }
+      let side = '';
+      if (s.state === 'Countdown' || s.state === 'JumpStart') side = lamps(d, s, 'font-size:1.6em');
+      else if (s.state === 'Running' && o.ring !== false)
+        side = `<span class="mring"><svg viewBox="0 0 40 40"><circle class="b" cx="20" cy="20" r="16"/><circle class="f" cx="20" cy="20" r="16" ${shape('ring', s)}/></svg><i>${lv(d, 'left1', s)}<small>MAX</small></i></span>`;
+      else if (s.state === 'Finished' && s.run?.result && o.after !== false) side = resultBadge(d, s.run.result);
+      else if (ended) side = `<span class="badge ${s.state === 'DNF' ? 'bad' : 'max'}">${stateWord(s)}</span>`;
+      else if (s.state === 'Void') side = '<span class="badge warn">Re-run</span>';
+      else if (o.what !== 'day') side = `<span class="wsub sc-w">${stateWord(s)}</span>`;
+      return {
+        html: `${head(d, esc(s.name), carHead(d, s), s)}<div class="sc-t"><span class="sc-v${dim && o.what !== 'day' ? ' dim' : ''}${ended ? ' mx' : ''}">${value}</span>${side}</div><span class="wsub">${under(d, s)}</span>`,
+        cls: 'top',
+        stage: s
+      };
+    },
+
+    ramaxtime(d) {
+      const s = d.s,
+        who = s.run ? `car ${car(d, s.run.entryId).no}` : '';
+      if (s.state === 'MaxTime' || s.state === 'DNF')
+        return {
+          html: `${head(d, `${esc(s.name)}${who ? ' · ' + who : ''}`, '', s)}<span class="mt-v">${s.state === 'DNF' ? 'DNF' : 'Max time'}</span><span class="wsub">${s.state === 'DNF' ? stopWords(d, s.run?.result) : `Recorded as ${T(d, s.run?.result?.us ?? s.maxUs)}`}</span>`,
+          cls: 'mt x stripe',
+          stage: s
+        };
+      const on = s.state === 'Running',
+        left = F.leftUs(s, d.now);
+      return {
+        html: `${head(d, 'To max time', who, s)}<span class="mt-v${left === null ? ' dim' : ''}">${on ? lv(d, 'left', s) : T(d, left ?? s.maxUs)}</span><div class="mt-bar"><i ${shape('leftbar', s)} style="width:${pct(leftShare(s, d.now))}"></i></div>`,
+        cls: 'mt stripe',
+        stage: s,
+        attr: shape('zone', s, `${Number(d.o.amber)}:${Number(d.o.red)}`)
+      };
+    },
+
+    ralights(d) {
+      const s = d.s,
+        W = Wd(),
+        l = F.lights(s, d.now),
+        theme = { end: 'endurance', night: 'nightrace', her: 'heritage', gp: 'grandprix' }[d.theme] || '',
+        style = W.lightStyleIn ? W.lightStyleIn({ lightStyle: d.o.lightStyle }, theme) : d.o.lightStyle === 'theme' ? 'classic' : d.o.lightStyle, // prettier-ignore
+        none = s.lights.how !== 'standing',
+        colour = l.colour === 'green' ? '#2bd94a' : l.colour === 'amber' ? '#ffb000' : '#ff2d2d';
+      const no = car(d, s.run?.entryId).no;
+      const words = s.lights.jump ? `Jump start · car ${no}` : none ? esc(s.name) : `${esc(s.name)} · ${l.colour === 'green' ? 'go' : l.lit ? `${l.lit} of 5` : 'waiting'}`; // prettier-ignore
+      const cap = d.o.caption === false ? '' : `<div class="cap">${chip(s, 'font-size:1.6em')}<span class="t">${style === 'tower' && !s.lights.jump ? (l.lit ? `${l.lit} of 5` : 'waiting') : words}</span></div>`; // prettier-ignore
+      const HOW: Record<string, string> = { flying: 'Flying start · the clock starts at the first crossing', manual: 'Started by hand · no lights', power: 'Starts when the power comes on · no lights' }; // prettier-ignore
+      return {
+        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, null, colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
+        cls: `sl fill${style === 'tower' ? ' tall' : ''}`,
+        stage: s
+      };
+    },
+
+    ratime(d) {
+      const s = d.s,
+        r = s.run,
+        res = r?.result,
+        laps = r?.points.filter(p => p.lapUs !== null) || [];
+      const sub = s.state === 'Running' && isLap(s) && d.o.laps !== false ? `This lap ${lv(d, 'lap', s)}${laps.length ? ` · last lap ${T(d, laps[laps.length - 1].lapUs)}` : ''}` : s.state === 'Finished' && r ? (res?.M ? 'Typed in from the stopwatch · marked manual' : `Car ${car(d, r.entryId).no} · ${esc(car(d, r.entryId).name)} · held`) : under(d, s); // prettier-ignore
+      const right =
+        s.state === 'Running' && r && isLap(s)
+          ? `lap ${r.lap} / ${r.laps}`
+          : res?.M
+            ? `car ${car(d, r!.entryId).no} (M)`
+            : stateWord(s).toLowerCase();
+      const cls =
+        s.state === 'Finished' ? ' done' : s.state === 'MaxTime' || s.state === 'DNF' ? ' mx' : r?.clock.mode === 'run' ? '' : ' dim';
+      return { html: `${head(d, 'Stage time', right, s)}<span class="hero${cls}">${clock(d, s, String(d.o.dp || ''))}</span><span class="wsub">${sub}</span>`, cls: 'stripe', stage: s }; // prettier-ignore
+    },
+
+    rasplitboard(d) {
+      const s = d.s,
+        now = s.run?.entryId || s.last?.entryId,
+        n = Math.max(3, Number(d.o.rows) || 5);
+      let rows = s.rows.slice(0, n);
+      const mine = s.rows.findIndex(r => r.entryId === now);
+      if (mine >= n) rows = [...s.rows.slice(0, n - 1), s.rows[mine]];
+      const cols = isLap(s) ? s.laps - 1 : s.splits,
+        labels = Array.from({ length: s.rows[0]?.at.length ?? cols }, (_, i) => (isLap(s) ? `L${i + 1}` : `Split ${i + 1}`));
+      if (!rows.length) return { html: quiet(d, 'No run on this stage yet.', `${esc(s.name)} · split board`), stage: s };
+      const cell = (us: number | null, pos: number | null, me: boolean) => `<td${pos === 1 ? ' class="best"' : ''}>${us === null ? '–' : T(d, us)}${me && pos && pos > 1 ? `<small>P${pos}</small>` : ''}</td>`; // prettier-ignore
+      return {
+        html: `${head(d, `${esc(s.name)} · split board`, `ranked at the finish · ${s.runs} of ${s.of}`, s)}<table class="spb"><thead><tr><th>#</th><th>No</th><th>Driver</th>${labels.map(l => `<th>${l}</th>`).join('')}<th>Finish</th><th>Gap</th></tr></thead><tbody>${rows
+          .map(r => {
+            const me = r.entryId === now;
+            return `<tr class="${r.pos === 1 ? 'p1' : ''}${me ? ' now' : ''}"><td class="pos">${r.pos ?? '–'}</td><td>${plate(car(d, r.entryId).no)}</td><td class="nm">${esc(car(d, r.entryId).name)}</td>${r.at.map(a => cell(a.us, a.pos, me)).join('')}<td class="${r.pos === 1 ? 'best' : r.status === 'MT' ? 'mt' : ''}">${r.us === null ? r.status : T(d, r.us)}${r.M ? ' M' : ''}${me && r.pos && r.pos > 1 ? `<small>P${r.pos}</small>` : ''}</td><td class="mut">${r.pos === 1 || r.gapUs === null ? '–' : G(d, r.gapUs)}</td></tr>`;
+          })
+          .join('')}</tbody></table>`,
+        stage: s
+      };
+    },
+
+    rasplitbar(d) {
+      const s = d.s,
+        r = s.run,
+        cells = pointCells(d, s, d.o.against),
+        plan = cells.length ? cells : [],
+        n = Number(d.o.cols) || Math.max(1, plan.length);
+      const right = r ? `car ${car(d, r.entryId).no}${s.state === 'Running' && isLap(s) ? ` · lap ${r.lap}` : ''}` : '';
+      const foot = d.o.foot === true ? `<span class="wsub foot">${[s.best ? `Stage best ${T(d, s.best.us)} · ${esc(car(d, s.best.entryId).name)}` : '', s.record ? `record ${T(d, s.record.us)} · ${esc(s.record.name)}` : ''].filter(Boolean).join(' · ')}</span>` : ''; // prettier-ignore
+      if (!plan.length) return { html: `${head(d, isLap(s) ? "Laps" : "Split bar", d.title === null ? "" : right, s)}<div class="quiet">${s.state === 'Practice' ? `Practice · ${practiceWords(d, s)}` : 'Fills in when a car runs'}</div>${foot}`, cls: 'stripe', stage: s }; // prettier-ignore
+      return {
+        html: `${head(d, isLap(s) ? 'Laps' : 'Split bar', d.title === null ? '' : right, s)}<div class="cells grow" style="--n:${n}">${plan
+          .map(
+            ({ p, gap, mark, value }) =>
+              `<div class="cell${p.state === 'run' ? ' run' : p.state === 'todo' ? ' empty' : ''}"><small>${p.label}</small><b>${value}</b>${gap !== null || mark ? `<span class="row">${gap !== null ? `<em class="${gapColour(gap)}">${G(d, gap)}</em>` : ''}${mark ? `<em class="pb">${mark}</em>` : ''}</span>` : ''}</div>`
+          ) // prettier-ignore
+          .join('')}</div>${foot}`,
+        cls: 'stripe',
+        stage: s
+      };
+    },
+
+    raprov(d) {
+      const s = d.s,
+        p = s.state === 'Running' ? s.run?.projected : null,
+        r = s.state === 'Running' || s.state === 'Countdown' || s.state === 'Ready' ? null : s.run?.result || (s.run ? null : s.last);
+      const who = s.run?.entryId || r?.entryId,
+        c = car(d, who),
+        cn = esc(classOf(d, c.classId)?.name || '');
+      if (d.o.look === 'big') {
+        const pos = r ? r.pos : p?.pos,
+          classPos = r ? r.classPos : p?.classPos,
+          gap = r ? r.gapUs : p ? p.gapUs : null,
+          lead = r ? r.gapTo : p?.leader;
+        return {
+          html: `${head(d, r ? 'Position after this run' : 'Projected position')}<div class="prov-big"><small>On the stage</small>${pos ? 'P' + pos : '–'}</div>${classPos ? `<div class="prov-l"><b>P${classPos}</b><span>in ${cn}</span><em${r?.classBest ? ' class="best"' : ''}>${r?.classBest ? 'class best' : ''}</em>${r && r.overall ? `<b>${/^\d/.test(r.overall) ? 'P' : ''}${esc(r.overall)}</b><span>overall</span><em>${r.overall === '1' ? 'leads' : G(d, r.overallGapUs)}</em>` : ''}</div>` : `<div class="quiet">${stateWord(s)}</div>`}<div class="cells foot" style="--n:2"><div class="cell"><small>To stage leader</small><b>${gap === null ? '–' : G(d, gap)}</b><em>${lead ? `${esc(car(d, lead).name)} ${T(d, s.rows.find(x => x.entryId === lead)?.us)}` : '&nbsp;'}</em></div><div class="cell"><small>Stage record</small><b>${T(d, s.record?.us)}</b><em>${r && r.us !== null && s.record ? G(d, r.us - s.record.us) : '&nbsp;'}</em></div></div>`,
+          stage: s
+        };
+      }
+      if (p)
+        return {
+          html: `${head(d, `Projected · at ${isLap(s) ? p.at.replace(/^L/, 'lap ') : p.at.toLowerCase()}`, `car ${c.no}`, s)}<div class="pp-g"><div class="cell"><small>On stage</small><b>P${p.pos}</b></div><div class="cell"><small>vs leader</small><b class="${gapColour(p.gapUs)}">${G(d, p.gapUs)}</b></div><div class="cell"><small>vs class</small><b class="${gapColour(p.classGapUs)}">${p.classGapUs === null ? '–' : G(d, p.classGapUs)}</b></div></div><span class="wsub">${p.pos === 1 ? 'Ahead of' : 'Behind'} ${car(d, p.leader).no} ${esc(car(d, p.leader).name)} (${T(d, s.rows.find(x => x.entryId === p.leader)?.us)}) at ${isLap(s) ? p.at.replace(/^L/, 'lap ') : p.at.toLowerCase()}</span>`,
+          cls: 'stripe',
+          stage: s
+        };
+      if (!r) return { html: `${head(d, `${esc(s.name)} · position`, s.run ? `car ${c.no}` : '', s)}<div class="quiet">${stateWord(s)}${s.state === 'Running' ? ' · projected from the first split' : ''}</div>`, cls: 'stripe', stage: s }; // prettier-ignore
+      if (d.theme === 'gp')
+        return {
+          html: `${head(d, `${r.pos ? 'P' + r.pos : stateWord(s)} · ${esc(s.name)}`, `car ${c.no}`)}<div class="pp-g"><div class="cell"><small>Stage</small><b>${r.pos ? 'P' + r.pos : '–'}</b></div><div class="cell"><small>Class</small><b>${r.classPos ? 'P' + r.classPos : '–'}</b></div><div class="cell"><small>Gap</small><b>${G(d, r.gapUs)}</b></div></div><span class="wsub">${esc(c.name)} · ${esc(c.car)} · ${cn}</span>`,
+          cls: 'stripe',
+          stage: s
+        };
+      const other = r.gapTo && r.gapUs !== null ? ` · <b class="${r.stageBest || r.classBest ? 'best' : ''}">${G(d, r.gapUs)}</b> to ${esc(car(d, r.gapTo).name.split(' ')[0])}` : ''; // prettier-ignore
+      return {
+        html: `${head(d, `${esc(s.name)} · result`, stampIf(d, 'font-size:1.1em'), s)}<div class="row base"><span class="pp-big">${r.pos ? 'P' + r.pos : esc(r.status)}</span><span class="wsub">${r.pos ? 'overall on the stage' : 'no place on the stage'}${other}</span></div><div class="row">${r.classPos ? `<span class="badge ${r.classPos === 1 ? 'good' : 'ghost'}">P${r.classPos} in ${cn}</span>` : ''}<span class="wsub">${r.overall ? `Rally ${/^\d/.test(r.overall) ? 'P' : ''}${esc(r.overall)}${r.overallGapUs ? ' · ' + G(d, r.overallGapUs) : ''}` : `car ${c.no} · ${esc(c.name)}`}</span></div>`,
+        cls: 'stripe',
+        stage: s
+      };
+    },
+
+    rastageinfo(d) {
+      const s = d.s,
+        n = d.f.stages.length,
+        lap = s.type !== 'pointToPoint';
+      if (d.o.look === 'line')
+        return {
+          html: `<div class="row full">${chip(s, 'font-size:2.3em')}<span class="mw"><span class="wn big">${esc(s.name)}</span><span class="wsub">${[typeWord(s), distWord(s), esc(s.surface), s.lengthM ? `${s.lengthM} m` : '', s.startType === 'flying' ? 'flying start' : '', d.f.practice && d.f.event.state !== 'running' ? 'practice' : '', s.record ? `record ${T(d, s.record.us)}` : ''].filter(Boolean).join(' · ')}</span></span></div>`,
+          cls: 'top mid',
+          stage: s
+        };
+      const cells: [string, string, boolean?][] = lap
+        ? [['Type', typeWord(s), true], ['Laps', String(s.laps)], [s.type === 'crossover' ? 'Lanes' : 'Lane', s.type === 'crossover' ? `2 × ${s.lengthM} m` : `${s.lengthM} m`, s.type === 'crossover'], ['Start', s.startType === 'flying' ? 'Flying' : 'Standing', true]] // prettier-ignore
+        : [['Type', typeWord(s), true], ['Length', `${s.lengthM} m`], ['Splits', String(s.splits)], ['Max', `${Math.round(s.maxUs / 1000000)} s`]]; // prettier-ignore
+      const order = Object.entries(s.classRecords).sort((a, b) => a[1].us - b[1].us),
+        recs = d.o.records === 'none' || !s.record ? '' : d.o.records === 'one' ? `<div class="row"><span class="wsub">Stage record</span><span class="fig gold end">${T(d, s.record.us)}</span></div><span class="wsub">${esc(s.record.name)} · ${esc(s.record.car)}</span>` : `<div class="si-rec">${order.map(([id, r], i) => `${cl(d, id)}<span class="wsub">${i ? 'Class record' : 'Stage record'} · ${esc(r.name)}</span><span class="fig${i ? '' : ' gold'}">${T(d, r.us)}</span>`).join('')}</div>`; // prettier-ignore
+      return {
+        html: `${head(d, `Stage ${s.stage} of ${n}`, esc(s.surface), s)}<span class="wn big">${esc(s.name)}</span>${d.o.map === false ? '' : map(s)}<div class="si-g">${cells.map(([k, v, small]) => `<div class="cell"><small>${k}</small><b${small ? ' class="word"' : ''}>${v}</b></div>`).join('')}</div>${recs}${s.startType === 'flying' ? `<span class="wsub">${s.device ? `Timed by the ${esc(s.device.source)}${s.device.note ? ' ' + esc(s.device.note) : ''} · ` : ''}no start lights</span>` : ''}`,
+        cls: 'top',
+        stage: s
+      };
+    },
+
+    raresult(d) {
+      const s = d.s,
+        r = resultNow(d);
+      if (!r) return { html: '' };
+      const c = car(d, r.entryId),
+        mt = r.status !== 'ok',
+        parts = isLap(s) ? [] : (s.rows.find(x => x.entryId === r.entryId)?.at || []).filter(a => a.us !== null).map(a => T(d, a.us));
+      const extra = [...r.effects.map(e => `${esc(e.label)} ${G(d, e.us)}`), ...r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`)]; // prettier-ignore
+      const sub = mt ? `${r.status === 'MT' ? 'Max time' : esc(r.status)}${REASON[r.reason || ''] ? ' · ' + REASON[r.reason!].toLowerCase() : ''}` : extra.length ? `${T(d, r.measuredUs)} measured · ${extra.join(' · ')}` : [esc(s.name), r.record ? 'stage record' : r.stageBest ? (d.f.event.stamp === 'final' ? 'stage win' : 'stage best') : r.pb ? 'personal best' : '', ...(r.stageBest ? [] : parts)].filter(Boolean).join(' · '); // prettier-ignore
+      const right = mt ? `${r.pos === r.of ? 'last on the stage' : ''}${r.overall ? `${r.pos === r.of ? ' · ' : ''}${/^\d/.test(r.overall) ? 'P' : ''}${esc(r.overall)} overall` : ''}` : `${G(d, r.gapUs)}${r.stageBest && r.gapTo ? ` to ${esc(car(d, r.gapTo).name.split(' ')[0])}` : r.classPos ? ` · P${r.classPos} in class` : ''}`; // prettier-ignore
+      return {
+        html: `<span class="rr-l${mt ? ' mt' : ''}">${s.stage}</span><div class="rr-m"><div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div><div class="rr-t"><span class="fig${mt ? ' mx' : r.stageBest ? ' best' : ''}">${r.us === null ? esc(r.status) : T(d, r.us)}</span><span class="wsub">${sub}</span></div></div><div class="rr-r">${stampIf(d)}<span class="fig">${r.pos ? 'P' + r.pos : '–'}</span><span class="wsub">${right}</span></div>`,
+        cls: `rr${mt ? ' rr-mt' : ''}`,
+        stage: s
+      };
+    },
+
+    racar(d) {
+      const s = d.s,
+        id = s.run?.entryId;
+      if (!id) return { html: `<div class="row full"><span class="wn big mut">${s.state === 'Closed' ? 'Stage closed' : 'No car'}</span><span class="wsub end">${nextWords(d, s)}</span></div>`, cls: 'stripe mid', stage: s }; // prettier-ignore
+      const c = car(d, id);
+      return {
+        html:
+          d.o.state === true
+            ? `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span><span class="end">${pill(s)}</span></div>`
+            : `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span><span class="end stack">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span></span></div>`,
+        cls: 'stripe mid',
+        stage: s
+      };
+    },
+
+    rastate(d) {
+      const s = d.s,
+        r = s.state === 'Finished' ? s.run?.result : null,
+        turn = s.run ? s.order.indexOf(s.run.entryId) + 1 : 0;
+      return {
+        html: `${head(d, 'Run state', [s.group ? `Group ${esc(s.group)}` : '', turn ? `run ${turn} of ${s.order.length}` : ''].filter(Boolean).join(' · '))}<div class="row wrap">${pill(s, 'font-size:.95em')}${r?.record ? '<span class="badge gold">Stage record</span>' : ''}${r?.stageBest ? '<span class="badge best">Stage best</span>' : r?.classBest ? '<span class="badge best">Fastest in class</span>' : ''}${s.lateMin ? `<span class="badge warn">${s.lateMin} min late</span>` : ''}${r && d.o.stamp !== false ? `<span class="badge ${d.f.event.stamp === 'final' ? 'fin' : 'prov'}">${d.f.event.stamp}</span>` : ''}</div>`,
+        stage: s
+      };
+    },
+
+    ranext(d) {
+      const s = d.s,
+        list = s.next.length ? s.next : s.nextGroup?.first || [],
+        a = list[0],
+        c = car(d, a),
+        rest = list[1] ? `then ${car(d, list[1]).no} ${esc(car(d, list[1]).name)}` : '',
+        when = !s.next.length && s.nextGroup ? `group ${esc(s.nextGroup.group)} at ${clockOf(s.nextGroup.startWall)}` : s.group ? `group ${esc(s.group)}` : ''; // prettier-ignore
+      if (d.o.look === 'line')
+        return { html: `<div class="row full"><span class="wh"><span class="t">${esc(d.title) || `Next on stage ${s.stage}`}</span></span>${a ? `${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span>` : '<span class="wsub">The group is done</span>'}<span class="wsub end">${rest || when}</span></div>`, cls: 'mid', stage: s }; // prettier-ignore
+      return {
+        html: `${head(d, `Next car${when ? ' · ' + when : ''}`)}${a ? `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div>` : '<div class="quiet">The group is done</div>'}${list[1] ? `<div class="row">${plate(car(d, list[1]).no)}<span class="wsub">${esc(car(d, list[1]).name)}, after that</span></div>` : ''}`,
+        stage: s
+      };
+    },
+
+    rabuttons(d) {
+      const s = d.s,
+        can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
+        some = !!s.run?.result || !!s.last;
+      const go = can('start', 'restartJump', 'continueRun', 'arm', 'practice'),
+        GO: Record<string, string> = { arm: 'To the line', practice: 'Practice', restartJump: 'Start again', continueRun: 'Power on' };
+      const list: [string, string | undefined, string?][] = [
+        [s.state === 'CarCalled' ? 'Skip car' : 'Call car', s.state === 'CarCalled' ? can('skip') : can('call')],
+        [GO[go || ''] || 'Start', go, 'go'],
+        ['Stop', can('stop', 'abort')],
+        ['Max time', can('breakdown'), 'stop'],
+        ['DNF', can('dnf')],
+        ['Re-run', can('rerun')],
+        [s.state === 'Finished' ? 'Accept, next' : 'Next car', can('next', 'accept')],
+        ['Penalty', some ? 'penalty' : undefined],
+        ['Edit time', some ? 'editTime' : undefined],
+        ['Power off', 'powerOff']
+      ];
+      return { html: `${head(d, `Run buttons · stage ${s.stage} · key F${s.stage}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
+    },
+
+    rastandings(d) {
+      const c = classFor(d),
+        all = listFor(d, c).slice(Math.max(0, (Number(d.o.from) || 1) - 1)),
+        per = Number(d.o.rows) || 12,
+        { page, pages } = pageOf(d, all.length, per),
+        rows = all.slice(page * per, (page + 1) * per);
+      if (!rows.length) return { html: quiet(d, 'No results yet.', 'Rally standings') };
+      return {
+        html: `${head(d, `Rally standings · ${c ? esc(c.name) : 'overall'}`, `${pages > 1 ? `${page + 1} / ${pages} ` : ''}${d.o.stamp === false ? '' : `<span class="badge ${d.f.event.stamp === 'final' ? 'fin' : 'prov'}">${d.f.event.stamp}</span>`}`)}<div class="st">${rows
+          .map(
+            r =>
+              `<div class="st-r${r.pos === 1 && !r.block ? ' p1' : ''}${r.block ? ' part' : ''}"><span class="st-p">${esc(r.label) || '–'}</span>${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span><i class="dotc" style="${cc(d, car(d, r.entryId).classId)}"></i><span class="st-t">${total(d, r.totalUs)}</span><span class="st-g">${gapOf(d, r)}</span></div>`
+          ) // prettier-ignore
+          .join('')}</div>`
+      };
+    },
+
+    raclasses(d) {
+      const n = Number(d.o.rows) || 5,
+        list = d.f.classes.filter(c => c.cars),
+        rows = (c: SF.RallyFrameClass) =>
+          listFor(d, c)
+            .slice(0, n)
+            .map(
+              r =>
+                `<div class="csr${r.pos === 1 && !r.block ? ' p1' : ''}"><span class="ps">${esc(r.label) || '–'}</span>${plate(car(d, r.entryId).no)}<span class="nm">${esc(car(d, r.entryId).name)}</span><span class="fig">${r.pos === 1 && !r.block ? total(d, r.totalUs) : gapOf(d, r)}</span></div>`
+            ) // prettier-ignore
+            .join('');
+      if (!list.length) return { html: quiet(d, 'This rally has no classes.', 'Class standings') };
+      if (d.o.look === 'cycle') {
+        const i = cycleOf(d, list.length),
+          c = list[i];
+        return { html: `${head(d, esc(c.name), `${i + 1} of ${list.length}`)}<div class="csc" style="${cc(d, c.id)}">${rows(c)}</div>` };
+      }
+      return {
+        html: `${head(d, 'Class standings', afterWords(d).toLowerCase())}<div class="cs grow" style="--n:${list.length}">${list.map(c => `<div class="csc" style="${cc(d, c.id)}"><div class="csh"><span>${esc(c.name)}</span><small>${c.cars} cars</small></div>${rows(c)}</div>`).join('')}</div>`
+      };
+    },
+
+    raleaders(d) {
+      const lead = d.f.classes
+        .map(c => ({ c, rows: d.f.standings.classes[c.id] || [] }))
+        .filter(x => x.rows[0]?.pos)
+        .sort((a, b) => (a.rows[0].block ? 1 : 0) - (b.rows[0].block ? 1 : 0) || a.rows[0].totalUs - b.rows[0].totalUs);
+      const bests = d.f.stages.filter(s => s.best);
+      if (!lead.length) return { html: quiet(d, 'No results yet.', 'Class leaders') };
+      return {
+        html: `${head(d, 'Class leaders')}<div class="ldl">${lead.map(({ c, rows: [a, b] }) => `<div class="ld" style="${cc(d, c.id)}">${plate(car(d, a.entryId).no)}<span class="mw"><span class="st-n">${esc(car(d, a.entryId).name)}</span><span class="wsub">${esc(c.name)} leader · ${esc(car(d, a.entryId).car)}</span></span><span class="ldr"><span class="st-t">${total(d, a.totalUs)}</span><span class="st-g">${b && b.gapUs !== null ? `2nd ${b.progress && b.block !== a.block ? b.progress : G(d, b.gapUs)}` : ''}</span></span></div>`).join('')}</div>${d.o.bests === false || !bests.length ? '' : `<div class="wh sub"><span class="t">Stage bests so far</span></div><div class="lines">${bests.map(s => `<div class="row">${chip(s)}${plate(car(d, s.best!.entryId).no)}<span class="st-n">${esc(car(d, s.best!.entryId).name)}</span><span class="fig best end">${T(d, s.best!.us)}</span></div>`).join('')}</div>`}`
+      };
+    },
+
+    ramatrix(d) {
+      const c = classFor(d),
+        all = listFor(d, c),
+        per = Number(d.o.rows) || 12,
+        { page, pages } = pageOf(d, all.length, per),
+        rows = all.slice(page * per, (page + 1) * per),
+        cars = d.o.cars !== false && !c;
+      if (!rows.length) return { html: quiet(d, 'No results yet.', 'Stage matrix') };
+      const live = (s: Stage) => (s.state === 'Running' ? `${lv(d, 'clock', s)} ▸` : { Countdown: 'lights ▸', JumpStart: 'jump start', Practice: 'practice', CarCalled: 'called', Ready: 'ready', Void: 're-run' }[s.state as string] || '…'); // prettier-ignore
+      const cell = (r: SF.RallyFrameRow, i: number) => {
+        const s = d.f.stages[i],
+          x = d.f.cells[r.entryId]?.[i];
+        if (s.run?.entryId === r.entryId && !x?.status) return `<td class="run" style="--lc:${hex(s.colour)}">${live(s)}</td>`;
+        if (!x?.status) return '<td></td>';
+        const best = c ? x.classWin : x.win,
+          cls = best ? 'sw1' : x.status === 'MT' ? 'mt' : !c && x.classWin ? 'cw' : '';
+        return `<td class="${cls}"${cls === 'cw' ? ` style="${cc(d, car(d, r.entryId).classId)}"` : ''}>${x.us === null ? esc(x.status) : T(d, x.us)}${x.status === 'MT' ? ' MT' : x.M ? '<sup>M</sup>' : x.R ? '<sup>R</sup>' : ''}</td>`;
+      };
+      const first = d.f.standings.blocks[0],
+        note = d.f.standings.blocks.length > 1 ? `Place and total over stages ${first.stages.join(', ')} for groups ${first.groups.map(esc).join(' and ')}; the other groups follow in their own blocks` : '', // prettier-ignore
+        legend = d.o.legend === false ? '' : `<div class="mxf"><span><i class="sw1"></i>${c ? 'Class stage best' : 'Stage best'}</span>${c ? '' : '<span><i class="cw"></i>Class best</span>'}<span><i class="mt"></i>MT = max time</span><span><i class="run"></i>On the stage now</span>${note ? `<span>${note}</span>` : ''}</div>`; // prettier-ignore
+      return {
+        html: `${head(d, `Stage matrix · ${c ? esc(c.name) : 'overall'}`, `${pages > 1 ? `page ${page + 1} of ${pages}` : ''}${stampIf(d, 'font-size:1.1em')}`)}<table class="mxw"><thead><tr><th>#</th><th>No</th><th>Driver${cars ? ' · car' : ''}</th>${d.f.stages.map(s => `<th class="sc">${chip(s)}</th>`).join('')}<th>Total</th><th>Gap</th></tr></thead><tbody>${rows
+          .map(r => {
+            const k = car(d, r.entryId);
+            return `<tr class="${r.pos === 1 && !r.block ? 'p1' : ''}"><td class="ps">${esc(r.label) || '–'}</td><td>${plate(k.no)}</td><td class="nm">${esc(k.name)}${cars ? `<small>${esc(k.car)} · ${cl(d, k.classId)}</small>` : ''}</td>${d.f.stages.map((_, i) => cell(r, i)).join('')}<td class="tot">${total(d, r.totalUs)}</td><td class="gp">${gapOf(d, r)}</td></tr>`;
+          })
+          .join('')}</tbody></table>${legend}`
+      };
+    },
+
+    rastageresults(d) {
+      const s = d.s,
+        n = Number(d.o.rows) || 6,
+        ran = s.order.filter(id => s.rows.some(r => r.entryId === id)).length;
+      if (!s.rows.length) return { html: quiet(d, 'No run on this stage yet.', `Stage ${s.stage} results`), stage: s };
+      return {
+        html: `${head(d, `Stage ${s.stage} results so far`, `${s.runs} of ${s.of} runs${s.group ? ` · group ${esc(s.group)} ${ran} of ${s.order.length} done` : ''}`)}<div class="cells" style="--n:${n}">${s.rows.slice(0, n).map((r, i) => `<div class="cell${i ? '' : ' best'}"><small>P${r.pos ?? '–'} · ${esc(car(d, r.entryId).name)}</small><b>${r.us === null ? r.status : T(d, r.us)}${r.M ? ' M' : ''}</b><em class="mut">car ${car(d, r.entryId).no}</em></div>`).join('')}</div>`, // prettier-ignore
+        stage: s
+      };
+    },
+
+    raonstage(d) {
+      if (d.o.show === 'one') return tile(d, d.s);
+      const slot = d.f.slot;
+      if (d.o.look === 'strip')
+        return {
+          html: `${head(d, 'On stage now', esc(d.f.event.name))}<div class="osn" style="--n:${d.f.stages.length}">${d.f.stages
+            .map(s => {
+              const w = s.state === 'Running' && s.run ? (isLap(s) ? `lap ${s.run.lap}` : 'running') : ({ Practice: 'practice', Countdown: 'lights', CarCalled: 'called', Idle: s.nextGroup ? 'free' : 'idle' } as Record<string, string>)[s.state] || stateWord(s).toLowerCase(); // prettier-ignore
+              return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst"><i></i>S${s.stage} · ${w}</span><span class="nmr">${s.run ? `${plate(car(d, s.run.entryId).no)}<span class="wn">${esc(surname(car(d, s.run.entryId).name))}</span>` : '<span class="wn mut">–</span>'}</span><span class="tm${s.run?.clock.mode === 'zero' || !s.run ? ' mut' : ''}">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.run && s.run.clock.mode !== 'zero' ? clock(d, s) : '–'}</span></div>`;
+            })
+            .join('')}</div>`,
+          cls: 'strip'
+        };
+      return {
+        html: `${head(d, 'On stage now', slot ? `slot ${slot.n} of ${slot.of} · ${lv(d, 'slot')} left` : '')}<div class="osn grow" style="--n:${d.f.stages.length > 5 ? Math.ceil(d.f.stages.length / 2) : d.f.stages.length}">${d.f.stages
+          .map(s => {
+            const r = s.run,
+              c = car(d, r?.entryId),
+              w = s.state === 'Running' && isLap(s) ? lapWords(r!, ' / ') : s.state === 'Practice' && d.f.event.practiceLaps ? `Practice · ${r!.lap} / ${d.f.event.practiceLaps}` : s.state === 'Idle' && s.nextGroup ? 'Idle · free' : stateWord(s); // prettier-ignore
+            const time = s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : !r ? '–' : `${clock(d, s)}${r.projected ? ` <span class="gapn ${gapColour(r.projected.gapUs)}">${G(d, r.projected.gapUs)}</span>` : s.state === 'Finished' && r.result?.pos ? ` <span class="gapn">P${r.result.pos}</span>` : ''}`; // prettier-ignore
+            return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst">${chip(s, 'font-size:1.6em')}<i></i>${w}</span><span class="nmr">${r ? `${plate(c.no)}<span class="wn">${esc(c.name)}</span>` : `<span class="wn mut">${s.state === 'Closed' ? 'Closed' : 'No group'}</span>`}</span>${r ? cl(d, c.classId) : '<span class="cl none">–</span>'}<span class="tm${!r || r.clock.mode === 'zero' ? ' mut' : ''}${s.state === 'MaxTime' ? ' mx' : ''}">${time}</span><span class="nx">${nextWords(d, s)}</span></div>`;
+          })
+          .join('')}</div>`
+      };
+    },
+
+    rabanner(d) {
+      const e = d.f.event,
+        win = d.f.standings.overall,
+        won = e.state === 'final' && win[1]?.gapUs ? `${esc(car(d, win[0].entryId).name)} wins by ${T(d, win[1].gapUs)}` : '';
+      return {
+        html: `${head(d, `${esc(e.name)}${won ? ' · rally finished' : ''}`, won ? '' : dateText(e.date))}<div class="row base"><span class="wn big">${won || afterWords(d)}</span>${won ? '' : `<span class="wsub">${[`${e.runs} of ${e.runsOf} runs`, runningWords(d)].filter(Boolean).join(' · ')}</span>`}</div>`
+      };
+    },
+
+    raprogress(d) {
+      const e = d.f.event,
+        slot = d.f.slot;
+      if (d.o.what === 'words')
+        return { html: `${head(d, esc(e.name))}<span class="wn big">${afterWords(d)}</span><span class="wsub">${[runningWords(d) ? `Stages ${d.f.stages.filter(s => ['Running', 'Countdown', 'JumpStart'].includes(s.state)).map(s => s.stage).join(' and ')} running` : '', `results ${e.stamp}`].filter(Boolean).join(' · ')}</span>`, cls: 'centre' }; // prettier-ignore
+      if (d.o.what === 'car') {
+        const id = d.s.run?.entryId || d.s.last?.entryId;
+        if (!id) return { html: quiet(d, 'No car on this stage yet.', 'Event progress'), stage: d.s };
+        const c = car(d, id),
+          cells = d.f.cells[id] || [],
+          plan = d.f.rotation?.groups.find(g => g.id === c.group)?.cells || [],
+          order = plan.length ? plan.filter(x => x.stage !== null).map(x => d.f.stages.find(s => s.stage === x.stage)!) : d.f.stages,
+          done = cells.filter(x => x.status).length,
+          next = plan.find(x => x.state === 'next' || x.state === 'later');
+        return {
+          html: `${head(d, `Car ${c.no} · ${esc(c.name)}`, `stage ${Math.min(done + (d.s.run?.entryId === id && !cells[d.f.stages.indexOf(d.s)]?.status ? 1 : 0), d.f.stages.length)} of ${d.f.stages.length}`)}<div class="ep-dots">${order.map(s => `<span class="${s.run?.entryId === id ? 'cur' : cells[d.f.stages.indexOf(s)]?.status ? 'd' : ''}" style="--lc:${hex(s.colour)}">${s.stage}</span>`).join('')}</div><span class="wsub">${[d.s.run?.entryId === id ? `${esc(d.s.name)} now` : '', next ? `${esc(d.f.stages.find(s => s.stage === next.stage)?.name)} in slot ${next.slot}` : ''].filter(Boolean).join(' · ') || afterWords(d)}</span>`,
+          stage: null
+        };
+      }
+      const n = d.f.stages.length;
+      return {
+        html: `${head(d, 'Event progress', slot ? `slot ${slot.n} of ${slot.of}` : '')}<div class="ep-v"><b>${e.runs}</b><span>of ${e.runsOf} runs${e.endWall ? ` · ends ${clockOf(e.endWall)}` : ''}</span></div><div class="ep-b" style="--n:${n}">${d.f.stages.map(s => `<i style="--lc:${hex(s.colour)};--p:${s.of ? pct(s.runs / s.of) : '0%'}"></i>`).join('')}</div><div class="ep-l" style="--n:${n}">${d.f.stages.map(s => `<span>${s.runs}/${s.of}</span>`).join('')}</div>`
+      };
+    },
+
+    rafeed(d) {
+      const n = Number(d.o.rows) || 7,
+        stage = (x: SF.RallyFrameFeed) => d.f.stages.find(s => s.stage === x.stage),
+        value = (x: SF.RallyFrameFeed) => x.kind === 'finish' || x.kind === 'manual' ? (x.stageBest ? `<span class="fig best">${T(d, x.us)}</span>` : `<span class="fig">${T(d, x.us)}${x.kind === 'manual' ? ' M' : ''}</span>`) : x.kind === 'rerun' ? '<span class="badge warn">Re-run</span>' : x.kind === 'maxTime' ? '<span class="badge max">Max time</span>' : x.kind === 'dnf' || x.kind === 'dns' ? `<span class="badge bad">${x.kind}</span>` : '<span class="badge ghost">Director</span>', // prettier-ignore
+        who = (x: SF.RallyFrameFeed) =>
+          `<b>Car ${car(d, x.entryId).no}</b> ${esc(car(d, x.entryId).name)}${x.text ? ' · ' + esc(x.text) : ''}`;
+      if (d.o.look === 'line') {
+        const on = d.f.stages.filter(s => ['Running', 'Countdown', 'JumpStart'].includes(s.state) && s.run);
+        return {
+          html: `<div class="row full line"><span class="wh"><span class="t">${esc(d.title) || 'Hall feed'}</span></span>${on.map(s => `<span>${chip(s)} <b>Car ${car(d, s.run!.entryId).no}</b> ${esc(car(d, s.run!.entryId).name)} · ${s.state === 'Running' ? passedWords(s).toLowerCase() : stateWord(s).toLowerCase()}</span>`).join('')}${d.f.feed.slice(0, Math.max(1, n - on.length)).map(x => `<span>${stage(x) ? chip(stage(x)!) : ''} ${who(x)} ${x.stageBest ? `<span class="badge best">Stage best ${T(d, x.us)}</span>` : value(x)}</span>`).join('')}</div>`, // prettier-ignore
+          cls: 'mid clip'
+        };
+      }
+      if (!d.f.feed.length) return { html: quiet(d, 'Every finish and every decision shows here.', 'Hall feed') };
+      return {
+        html: `${head(d, 'Hall feed', 'all stages')}<div>${d.f.feed
+          .slice(0, n)
+          .map(
+            (x, i) =>
+              `<div class="fd-r${i ? '' : ' new'}"><small>${clockOf(x.wall)}</small>${stage(x) ? chip(stage(x)!) : '<span></span>'}<span class="cut">${who(x)}</span>${value(x)}</div>`
+          )
+          .join('')}</div>`
+      };
+    },
+
+    rastagebest(d) {
+      // the newest stage best that is still one
+      const x = d.f.feed.find(y => y.stageBest),
+        s = x && d.f.stages.find(y => y.stage === x.stage);
+      if (!x || !s) return { html: quiet(d, 'No stage best yet.', 'Stage best') };
+      const c = car(d, x.entryId);
+      return { html: `<span class="sb-l">Stage<br>best</span><span class="mw grow"><span class="wh">${chip(s)}<span class="t">${esc(s.name)} · stage best tonight</span></span><span class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></span></span><span class="fig best sb-t">${T(d, x.us)}</span>`, cls: 'sb' }; // prettier-ignore
+    },
+
+    rarow(d) {
+      const s = d.s,
+        r = s.run,
+        g = s.nextGroup,
+        can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
+        go = can('start', 'restartJump', 'continueRun', 'arm');
+      return {
+        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && d.f.event.practiceLaps ? `${r!.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
+        cls: 'slim mid stripe',
+        stage: s
+      };
+    },
+
+    rahallbuttons(d) {
+      const keys = d.f.stages.length;
+      return { html: `${head(d, 'Hall · all stages')}<div class="ctl" style="--n:3">${button(d, ['Hall stop · all power off', 'hallStop', 'halt'], 0)}${button(d, ['Call next group', d.f.slot?.nextWall ? 'nextSlot' : undefined], 0)}${button(d, ['Announce', 'announce'], 0)}</div><span class="wsub foot">Keys: F1–F${keys} are the backup keys of the stages while Hall Control is open</span>` }; // prettier-ignore
+    },
+
+    rastamp(d) {
+      const beside = d.o.beside === 'classes' ? `<span class="wsub">Class</span>${[null, ...d.f.classes].map(c => `<button type="button" class="badge ${(c?.id ?? null) === d.classId ? 'ink' : 'ghost'}" data-rally-class="${esc(c?.id ?? '')}">${c ? esc(c.name) : 'All'}</button>`).join('')}` : d.o.beside === 'words' ? `<span class="wsub">${d.f.event.stamp === 'final' ? "After the Director's final check" : "Until the Director's final check"}</span>` : ''; // prettier-ignore
+      return {
+        html: `<div class="row full${beside ? '' : ' mids'}">${beside}<span class="${beside ? 'end' : ''}">${stamp(d, 'font-size:1.15em')}</span></div>`,
+        cls: 'mid'
+      };
+    },
+
+    rarotation(d) {
+      const r = d.f.rotation,
+        slot = d.f.slot;
+      if (!r || !slot) return { html: quiet(d, 'This rally has no group rotation.', 'Group rotation') };
+      const at = (n: number | null) => d.f.stages.find(s => s.stage === n) || null;
+      const call = callNow(d);
+      if (call) {
+        const s = at(call.stage)!,
+          g = r.groups.find(x => x.id === call.group)!;
+        return {
+          html: `${head(d, 'Group change')}<span class="wn huge">Group ${esc(call.group)} to stage ${call.stage}</span><div class="row">${chip(s, 'font-size:1.6em')}<span class="wsub">${esc(s.name)} · ${g.drivers.map(esc).join(', ')}</span></div><div class="rot-call"><span class="wsub">Slot ${slot.n + 1} starts in</span><span class="fig">${lv(d, 'next')}</span></div>`,
+          cls: 'midv'
+        };
+      }
+      const foot = slot.nextWall ? `<div class="rot-call foot"><span class="wsub">Next slot · ${clockOf(slot.nextWall)}</span><b>${slot.moves.map(m => `${esc(m.group)} → ${m.stage}`).join(' · ')}</b><span class="fig">${lv(d, 'slot')}</span></div>` : ''; // prettier-ignore
+      if (d.o.look === 'stages')
+        return {
+          html: `${head(d, `Group rotation · ${slot.minutes} min per stage`, `slot ${slot.n} of ${slot.of} · ${clockOf(slot.startWall)}–${clockOf(slot.endWall)}`)}<div class="rot by" style="--n:${d.f.stages.length}"><span></span>${d.f.stages.map(s => `<span class="h">${chip(s)}<span class="cut">${esc(s.name)}</span></span>`).join('')}${r.groups
+            .map(
+              g =>
+                `<span class="g"><span>Group ${esc(g.id)}</span><small>${g.drivers.map(n => esc(n.split(' ')[0])).join(', ')}</small></span>${d.f.stages
+                  .map(s => {
+                    const c = g.cells.find(x => x.stage === s.stage),
+                      late = c?.state === 'now' && s.group === g.id && s.lateMin;
+                    return `<span class="c ${c ? CELL[c.state] : ''}${late ? ' late' : ''}" style="--lc:${hex(s.colour)}">${!c ? '–' : c.state === 'done' ? 'done' : c.state === 'now' ? `NOW${late ? ` · late ${s.lateMin} min` : ''}` : clockOf(c.startWall)}</span>`;
+                  })
+                  .join('')}`
+            ) // prettier-ignore
+            .join('')}</div>`
+        };
+      return {
+        html: `${head(d, 'Group rotation', `${slot.minutes} min per stage`)}<div class="rot" style="--n:${slot.of}"><span></span>${Array.from({ length: slot.of }, (_, i) => `<span class="h${i + 1 === slot.n ? ' now' : ''}">Slot ${i + 1}${i + 1 === slot.n ? ' · now' : ''}</span>`).join('')}${r.groups
+          .map(
+            g =>
+              `<span class="g">${esc(g.id)}</span>${g.cells
+                .map(c => {
+                  const s = at(c.stage);
+                  return `<span class="c ${CELL[c.state]}" style="--lc:${hex(s?.colour)}">${s ? chip(s) : 'rest'}${s && c.state === 'now' ? `<span class="cut">${esc(s.name)}</span>` : ''}</span>`;
+                })
+                .join('')}`
+          ) // prettier-ignore
+          .join('')}</div>${foot}`
+      };
+    },
+
+    raslot(d) {
+      const s = d.f.slot;
+      if (!s) return { html: quiet(d, 'This rally has no slots.', 'Slot') };
+      const over = d.wall >= s.endWall;
+      return { html: `${head(d, `Group rotation · slot ${s.n} of ${s.of}`)}<div class="row base"><span class="fig slotv">${over && s.nextWall ? lv(d, 'next') : lv(d, 'slot')}</span><span class="wsub">${over && s.nextWall ? `until slot ${s.n + 1}` : `left${s.nextWall ? ` · next slot ${clockOf(s.nextWall)}` : ' · the last slot'}`}</span></div>` }; // prettier-ignore
+    },
+
+    rarunorder(d) {
+      const s = d.s,
+        g = s.group || s.nextGroup?.group,
+        order = s.group ? s.order : s.nextGroup?.first || [],
+        n = Number(d.o.rows) || 4,
+        now = s.run?.entryId ?? null,
+        ran = (id: string) => s.rows.find(r => r.entryId === id),
+        open = order.findIndex(id => !ran(id) || id === now),
+        from = Math.max(0, Math.min(open < 0 ? order.length : open, order.length - n)),
+        done = order.slice(0, from).map(id => car(d, id).no);
+      if (!g) return { html: quiet(d, 'No group on this stage.', 'Run order'), cls: 'top', stage: s };
+      const what = (id: string) => (id === now ? { Running: 'on stage', CarCalled: 'called', Practice: 'practice', Countdown: 'countdown' }[s.state as string] || stateWord(s).toLowerCase() : ran(id) ? T(d, ran(id)!.us) : id === s.next[0] ? 'next' : ''); // prettier-ignore
+      return {
+        html: `${head(d, `Group ${esc(g)} · run order`, chip(s))}<div class="lines">${order
+          .slice(from, from + n)
+          .map(
+            (id, i) =>
+              `<div class="row"><span class="fig mut turn">${from + i + 1}</span>${plate(car(d, id).no)}<span class="st-n">${esc(car(d, id).name)}</span><span class="wsub end">${what(id)}</span></div>`
+          )
+          .join(
+            ''
+          )}</div><span class="wsub foot">${[done.length ? `done: ${done.join(' · ')}` : '', s.lateMin ? `${s.lateMin} min late` : '', !s.group && s.nextGroup ? `from ${clockOf(s.nextGroup.startWall)}` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>`,
+        cls: 'top',
+        stage: s
+      };
+    },
+
+    ratimecard(d) {
+      const no = Number(d.o.carNo) || 0,
+        id = no ? Object.keys(d.f.cars).find(k => d.f.cars[k].no === no) : d.s?.run?.entryId || d.s?.last?.entryId;
+      if (!id) return { html: quiet(d, no ? `There is no car ${no} in this rally.` : 'No car on this stage yet.', 'Time card') };
+      const c = car(d, id),
+        row = d.f.standings.overall.find(r => r.entryId === id),
+        plan = d.f.rotation?.groups.find(g => g.id === c.group)?.cells || [];
+      let sum = 0;
+      const lines = d.f.stages.map((s, i) => {
+        const x = d.f.cells[id]?.[i],
+          what = s.run?.entryId === id ? stateWord(s).toLowerCase() : plan.find(p => p.stage === s.stage),
+          slot = typeof what === 'object' ? (s.order.includes(id) ? `turn ${s.order.indexOf(id) + 1}` : `slot ${what.slot}`) : what || '';
+        if (!x?.status) return `<tr><td>${chip(s)}${esc(s.name)}</td><td class="pend">${slot}</td><td></td><td></td><td></td></tr>`;
+        sum += x.us || 0;
+        return `<tr><td>${chip(s)}${esc(s.name)}</td><td class="${x.win ? 'best' : x.status === 'MT' ? 'mt' : ''}">${x.us === null ? esc(x.status) : T(d, x.us)}${x.status === 'MT' ? ' MT' : x.M ? ' M' : x.R ? ' R' : ''}</td><td class="pend">${x.penaltyUs ? G(d, x.penaltyUs) : '–'}</td><td${x.win ? ' class="best"' : ''}>${x.pos ?? '–'}</td><td>${total(d, sum)}</td></tr>`;
+      });
+      return {
+        html: `<div class="tc-h">${plate(c.no)}<span class="mw"><span class="wn">${esc(c.name)}</span><span class="wsub">${esc(c.car)} · ${cl(d, c.classId)}${c.group ? ` · Group ${esc(c.group)}` : ''}${c.second ? ' · second car' : ''}</span></span><span class="end">${stampIf(d)}</span></div><table class="tcr"><thead><tr><th>Stage</th><th>Time</th><th>Pen.</th><th>Pos</th><th>Total</th></tr></thead><tbody>${lines.join('')}<tr class="tot"><td>Rally</td><td colspan="3" class="pend say">${row?.pos ? `${/^\d/.test(row.label) ? 'P' : ''}${esc(row.label)} overall${row.classPos && !row.block ? ` · P${row.classPos} in class` : ''}` : ''} · ${row?.done ?? 0} of ${d.f.stages.length} stages</td><td>${total(d, sum)}</td></tr></tbody></table>`,
+        cls: 'tc'
+      };
+    },
+
+    rapodium(d) {
+      const c = classFor(d),
+        foot = d.o.stamp === false ? '' : `<div class="row mids">${stamp(d)}</div>`;
+      if (d.o.what === 'winners') {
+        const list = d.f.classes.map(x => ({ x, r: (d.f.standings.classes[x.id] || []).find(r => r.pos === 1) })).filter(y => y.r);
+        if (!list.length) return { html: quiet(d, 'No results yet.', 'Class winners') };
+        return { html: `${head(d, d.f.event.stamp === 'final' ? 'Class winners' : 'Class leaders', d.f.event.stamp)}<div class="podc" style="--n:${list.length}">${list.map(({ x, r }) => `<div class="pc1" style="${cc(d, x.id)}">${cl(d, x.id)}${plate(car(d, r!.entryId).no)}<span class="nm">${esc(car(d, r!.entryId).name)}</span><span class="wsub">${esc(car(d, r!.entryId).car)}</span></div>`).join('')}</div>${foot}` }; // prettier-ignore
+      }
+      const cls = d.o.what === 'class' ? c || d.f.classes[0] : null,
+        rows = ((cls ? d.f.standings.classes[cls.id] : d.f.standings.overall) || []).filter(r => r.pos !== null).slice(0, 3);
+      if (!rows.length) return { html: quiet(d, 'No results yet.', 'Podium') };
+      const step = (r: SF.RallyFrameRow | undefined, i: number) => (r ? `<div class="pd p${i + 1}">${carPic(d, r.entryId)}<span class="nm">${esc(d.o.surnames === true ? surname(car(d, r.entryId).name) : car(d, r.entryId).name)}</span><span class="fig">${i ? (r.block !== rows[0].block ? r.progress : G(d, r.gapUs)) : total(d, r.totalUs)}</span><span class="blk">${r.pos}</span></div>` : '<div class="pd"></div>'); // prettier-ignore
+      return {
+        html: `${head(d, cls ? esc(cls.name) : 'Overall podium', stampIf(d, 'font-size:1.1em'))}<div class="pod grow">${[step(rows[1], 1), step(rows[0], 0), step(rows[2], 2)].join('')}</div>`
+      };
+    },
+
+    raawards(d) {
+      const n = Number(d.o.award) || 0,
+        list = d.f.awards.filter(a => a.winners.length),
+        one = n ? d.f.awards[n - 1] : null;
+      if (n && !one?.winners.length) return { html: quiet(d, one ? 'Nobody leads this award yet.' : `This rally has no award ${n}.`, one ? esc(one.label) : 'Side awards') }; // prettier-ignore
+      if (!list.length) return { html: quiet(d, 'No side awards yet.', 'Side awards') };
+      const value = (a: (typeof list)[number]) => {
+        const w = a.winners[0];
+        return w.count !== null ? String(w.count) : w.stage !== null ? T(d, w.us) : total(d, w.us);
+      };
+      if (one) {
+        const c = car(d, one.winners[0].entryId);
+        return { html: `${head(d, esc(one.label))}<div class="row aw1">${plate(c.no, 'font-size:1.4em')}<span class="mw"><span class="wn big">${esc(c.name)}</span><span class="wsub">${esc(c.car)} · ${esc(classOf(d, c.classId)?.name)}</span></span><span class="fig end aw-v">${value(one)}</span></div><span class="wsub">${[one.second ? `2 ${esc(car(d, one.second.entryId).name)} ${G(d, one.second.gapUs)}` : '', `${one.done} stages run`].filter(Boolean).join(' · ')}</span>`, cls: 'midv' }; // prettier-ignore
+      }
+      return {
+        html: `${head(d, 'Side awards', d.o.stamp === false ? '' : d.f.event.stamp)}<div class="aw">${list
+          .map(a => {
+            const names = a.winners.map(w => esc(car(d, w.entryId).name)).join(' · '),
+              c = car(d, a.winners[0].entryId),
+              st = d.f.stages.find(s => s.stage === a.winners[0].stage);
+            return `<div class="awr"><span class="ic">${icon(/junior/i.test(a.label) ? 'junior' : /ready/i.test(a.label) ? 'rtr' : 'cup')}</span><span class="mw"><small>${esc(a.label)}</small><span class="nm">${names}</span> <span class="sub">${a.winners.length > 1 ? `${a.winners[0].count ?? ''} each` : `${c.no} · ${esc(c.car)}${st ? ' · ' + esc(st.name) : a.second && !st ? ` · ahead of ${esc(car(d, a.second.entryId).name)} by ${T(d, a.second.gapUs)}` : ''}`}</span></span><span class="fig">${value(a)}</span></div>`;
+          })
+          .join('')}</div>`
+      };
+    },
+
+    rachamp(d) {
+      const c = d.f.champ,
+        k = classFor(d);
+      if (!c) return { html: quiet(d, 'This rally is not a round of a championship.', 'Championship') };
+      const own = k && c.classes[k.id] ? c.classes[k.id] : null,
+        rows = (own || (c.drivers.length ? c.drivers : Object.values(c.classes)[0] || [])).slice(0, Number(d.o.rows) || 5);
+      return {
+        html: `${head(d, `${esc(c.name)}${own ? ` · ${esc(k!.name)}` : ''}`, `round ${c.round} of ${c.rounds}${c.bestN ? ` · best ${c.bestN} of ${c.rounds}` : ''}`)}<div>${rows
+          .map(
+            r =>
+              `<div class="chr${r.pos === 1 ? ' p1' : ''}"><span class="ps">${r.pos}</span><span class="mv ${r.move === null || !r.move ? 'eq' : r.move > 0 ? 'up' : 'dn'}">${r.move === null ? 'new' : !r.move ? '=' : (r.move > 0 ? '▲' : '▼') + Math.abs(r.move)}</span><span class="nm">${esc(r.name)}</span><span class="td">+${r.add}</span><span class="pt">${r.total}</span></div>`
+          ) // prettier-ignore
+          .join(
+            ''
+          )}</div><div class="row foot">${stampIf(d)}<span class="wsub">${[c.bonus.length ? `power stage bonus ${c.bonus.join('/')}` : '', d.f.event.powerStage && c.bonus.length ? `on stage ${d.f.event.powerStage}` : ''].filter(Boolean).join(' ')}</span></div>`
+      };
+    },
+
+    rahardware(d) {
+      const dot = (cls: string, word: string) => `<span class="dot ${cls}">${word}</span>`,
+        litOf = (s: Stage) => F.lights(s, d.now);
+      if (d.o.show === 'one') {
+        const s = d.s,
+          v = s.device;
+        if (!v)
+          return {
+            html: `${head(d, `${esc(s.name)} · hardware`, '', s)}<div class="quiet">No device is set for this stage.</div>`,
+            cls: 'top',
+            stage: s
+          };
+        return { html: `${head(d, `${esc(s.name)} · hardware`, '', s)}<div class="cells" style="--n:${Math.max(2, v.sensors.length)}">${v.sensors.map(x => `<div class="cell"><small>${esc(x.label)}</small><b class="word ${!x.ok || !v.connected ? 'bad' : x.blocked ? 'warnc' : 'good'}">● ${!v.connected || !x.ok ? 'no signal' : x.blocked ? 'blocked' : 'clear'}</b></div>`).join('')}</div><div class="row">${dot(v.connected ? '' : 'rd', [v.source, v.board, v.port].filter(Boolean).map(esc).join(' · '))}<span class="wsub end">${v.aliveSec !== undefined ? `keep-alive ${v.aliveSec} s` : ''}</span></div>`, cls: 'top', stage: s }; // prettier-ignore
+      }
+      const src = new Set(d.f.stages.filter(s => s.device).map(s => s.device!.source + s.device!.port)),
+        lost = d.f.stages.filter(s => s.device && !s.device.connected).length;
+      return {
+        html: `${head(d, 'Stage hardware', `${src.size} source${src.size === 1 ? '' : 's'} · ${lost ? `${lost} not connected` : 'all connected'}`)}<div class="hw"><div class="hwr h"><span></span><span>Timed by</span><span>Sensors</span><span>Power</span><span>Lights</span><span>Marshal</span></div>${d.f.stages
+          .map(s => {
+            const v = s.device;
+            if (!v)
+              return `<div class="hwr">${chip(s)}<span class="src">Keyboard<small>key F${s.stage}</small></span>${dot('na', '–').repeat(4)}</div>`;
+            const good = v.sensors.filter(x => x.ok).length,
+              on = s.power ?? v.power === 'on',
+              l = litOf(s);
+            return `<div class="hwr">${chip(s)}<span class="src">${[v.source, v.board].filter(Boolean).map(esc).join(' · ')}<small>${[v.port, v.ms != null ? `${v.ms} ms` : v.note].filter(Boolean).map(esc).join(' · ')}</small></span>${dot(!v.connected ? 'rd' : good < v.sensors.length ? 'am' : '', `${good} / ${v.sensors.length}`)}${v.power === 'hand' ? dot('na', 'by hand') : v.power === 'none' ? dot('na', 'none') : dot(on ? '' : 'off', on ? 'On' : 'Off')}${v.lights === 'none' ? dot('na', 'none') : l.lit ? dot(l.colour === 'green' ? '' : l.colour === 'amber' ? 'am' : 'rd', l.colour === 'green' ? 'Green' : l.colour === 'amber' ? 'Jump' : `${l.lit} of 5`) : dot('off', 'Off')}${v.marshal === 'none' ? dot('na', 'none') : dot(v.marshal === 'pressed' ? 'am' : '', v.marshal === 'pressed' ? 'Pressed' : 'Ready')}</div>`;
+          })
+          .join('')}</div>`
+      };
+    },
+
+    rapbests(d) {
+      const p = d.f.practice,
+        s = d.s;
+      return { html: `<div class="cells grow" style="--n:3"><div class="cell best"><small>My PB</small><b>${T(d, p?.pbUs)}</b></div><div class="cell"><small>Stage record</small><b>${T(d, s.record?.us)}</b></div><div class="cell"><small>Today best</small><b>${T(d, p?.todayUs)}</b></div></div>`, cls: 'fill', stage: s }; // prettier-ignore
+    },
+    raruns(d) {
+      const p = d.f.practice,
+        runs = (p?.runs || []).slice(-(Number(d.o.rows) || 5)).reverse();
+      if (!runs.length) return { html: quiet(d, 'Your runs show here.', 'Last runs'), stage: d.s };
+      return { html: `${head(d, 'Last runs', p!.pbUs !== null ? 'gap to my PB' : '')}<div class="lines">${runs.map(r => `<div class="row"><span class="wsub">Run ${r.n}</span><span class="fig end">${r.us === null ? 'DNF' : T(d, r.us)}</span><span class="fig wsub gapw">${r.us !== null && p!.pbUs !== null ? G(d, r.us - p!.pbUs) : ''}</span></div>`).join('')}</div>`, stage: d.s }; // prettier-ignore
+    },
+    raghost(d) {
+      const s = d.s,
+        p = d.f.practice,
+        at = pointCells(d, s, 'pb')
+          .filter(x => x.gap !== null)
+          .pop();
+      if (!p?.pbUs) return { html: quiet(d, 'Drive a run first: your best one becomes the ghost.', 'Ghost of my PB'), stage: s };
+      return { html: `${head(d, 'Ghost of my PB', T(d, p.pbUs), s)}<div class="osn-bar"><i ${shape('way', s)} style="width:${pct(wayShare(s, d.now))}"></i></div><span class="wsub">${at ? `${T(d, Math.abs(at.gap!))} ${at.gap! < 0 ? 'ahead of' : 'behind'} the PB ghost at ${at.p.label.toLowerCase()}` : 'The ghost starts with you'}</span>`, stage: s }; // prettier-ignore
+    }
+  };
+  const CELL: Record<string, string> = { done: 'done', now: 'now', next: 'nxt', later: '' };
+
+  // a tile of On Stage Now on its own
+  function tile(d: Draw, s: Stage): Drawn {
+    const r = s.run,
+      c = car(d, r?.entryId),
+      right = pill(s),
+      foot = r || s.next.length ? `<div class="osn-foot">${s.next[0] ? `Next ${plate(car(d, s.next[0]).no)}<b>${esc(car(d, s.next[0]).name)}</b>` : 'Last car of the group'}<span class="end">${s.group ? `Group ${esc(s.group)}${s.lateMin ? ' · late' : ''}` : ''}</span></div>` : `<div class="osn-foot">${s.nextGroup ? `Group ${esc(s.nextGroup.group)} next · ${clockOf(s.nextGroup.startWall)}` : 'No car'}</div>`; // prettier-ignore
+    let mid = '';
+    if (!r)
+      mid = `<div class="osn-say mut">–</div><span class="wsub">${s.record ? `Record ${T(d, s.record.us)} · ` : ''}${esc(s.surface)}</span>`;
+    else {
+      const who = `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></div><div class="row">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${c.junior ? ' · junior' : ''}</span></div>`;
+      const time = `<div class="row base osn-t"><span class="osn-clock${s.state === 'MaxTime' || s.state === 'DNF' ? ' mx' : ''}">${clock(d, s)}</span><span class="wsub end">${s.state === 'Running' ? passedWords(s) : s.state === 'Finished' && r.result?.pos ? `P${r.result.pos} · ${G(d, r.result.gapUs)}` : r.result?.stoppedUs != null ? 'at ' + T(d, r.result.stoppedUs) : ''}</span></div>`;
+      if (s.state === 'Running') mid = `${who}${time}<div class="osn-bar"><i ${shape('way', s)} style="width:${pct(wayShare(s, d.now))}"></i></div>`;
+      else if (['Finished', 'MaxTime', 'DNF'].includes(s.state)) mid = who + time;
+      else if (s.state === 'Countdown' || s.state === 'JumpStart') mid = `${who}<div class="row osn-t">${lamps(d, s, 'font-size:1.9em')}<span class="wsub end">${s.lights.jump ? 'jump start' : 'standing start'}</span></div>`;
+      else mid = `${who}<div class="osn-say rs-${stateKey(s)}">${s.state === 'Practice' ? `Practice · ${practiceWords(d, s)}` : s.state === 'CarCalled' ? `Car ${c.no} to the line` : s.state === 'Void' ? `Car ${c.no} runs again` : 'Ready to start'}</div>`; // prettier-ignore
+    }
+    return { html: `${head(d, `<span class="cut">${esc(s.name)}</span>`, right, s)}${mid}${foot}`, cls: 'top one', stage: s };
+  }
+
+  // a run or hall button: [words, command, look]; the page that shows it listens with commandOf()
+  function button(d: Draw, [words, cmd, look]: [string, string | undefined, string?], stage: number): string {
+    const off = !cmd || !d.commands;
+    return `<button type="button" class="${look || ''}"${off ? ' disabled' : ''} data-rally-cmd="${cmd || ''}" data-rally-stage="${stage}">${words}</button>`;
+  }
+  /** the command of a click in a widget (null: it was no button): { stage: 0 for the hall, command } */
+  function commandOf(target: Element | null | undefined): { stage: number; command: string } | null {
+    const b = target?.closest?.('[data-rally-cmd]') as HTMLButtonElement | null;
+    return b && !b.disabled && b.dataset.rallyCmd ? { stage: Number(b.dataset.rallyStage) || 0, command: b.dataset.rallyCmd } : null;
+  }
+  /** a click on a class button: the class for every widget of this screen that has none of its own; true when it was one */
+  function pickClass(target: Element | null | undefined, screen: SF.RallyScreen): boolean {
+    const b = target?.closest?.('[data-rally-class]') as HTMLElement | null;
+    if (b) screen.classId = b.dataset.rallyClass || null;
+    return !!b;
+  }
+
+  // ---- what depends on the moment ----
+  function resultNow(d: Draw): Result | null {
+    const r = d.s.last;
+    if (!r) return null;
+    if (d.o.when === 'always') return r;
+    const from = d.o.when === 'finish' ? r.endUs : r.accepted ? r.acceptedUs : null;
+    return from !== null && d.now >= from && d.now < from + (Number(d.o.sec) || 8) * 1000000 ? r : null;
+  }
+  const cycleOf = (d: Draw, n: number) => Math.floor(d.now / 1000000 / Math.max(1, Number(d.o.cycleSec) || 10)) % Math.max(1, n);
+  function callNow(d: Draw): { group: string; stage: number } | null {
+    const s = d.f.slot,
+      sec = Number(d.o.callSec) || 0;
+    if (!s?.nextWall || !s.moves.length || !sec) return null;
+    const left = s.nextWall - d.wall;
+    return left > 0 && left <= sec * 1000 ? s.moves[Math.floor((s.nextWall - left) / 6000) % s.moves.length] : null;
+  }
+  // the few things a drawing takes from the clock itself: while this text is the same, so is the drawing
+  function when(type: string, d: Draw): string {
+    const lit = (list: (Stage | null)[]) => list.map(s => (s ? Object.values(F.lights(s, d.now)).join('') : '')).join();
+    switch (type) {
+      case 'raonstage':
+        return lit(d.o.show === 'one' ? [d.s] : d.f.stages);
+      case 'rahardware':
+        return lit(d.f.stages);
+      case 'raclock':
+      case 'ralights':
+      case 'rarow':
+        return lit([d.s]);
+      case 'raresult':
+        return resultNow(d) ? '1' : '0';
+      case 'raclasses':
+        return d.o.look === 'cycle' ? String(cycleOf(d, d.f.classes.filter(c => c.cars).length)) : '';
+      case 'ramatrix':
+      case 'rastandings':
+        return String(pageOf(d, listFor(d, classFor(d)).slice(type === 'rastandings' ? Math.max(0, (Number(d.o.from) || 1) - 1) : 0).length, Number(d.o.rows) || 12).page); // prettier-ignore
+      case 'rarotation':
+        return JSON.stringify(callNow(d));
+      case 'raslot':
+        return String(d.wall >= (d.f.slot?.endWall ?? 0));
+      default:
+        return '';
+    }
+  }
+
+  // ---- the content of a widget ----
+  const THEME: Record<string, string> = { endurance: 'end', nightrace: 'night', heritage: 'her', grandprix: 'gp', stageboard: 'brd' };
+  const memo = new WeakMap<object, { key: string; out: SF.RallyContent; S: Partial<SF.RallyShared> }>();
+  const screens = new WeakMap<object, SF.RallyScreen>();
+  const screenOf = (S: Partial<SF.RallyShared>): SF.RallyScreen => {
+    if (S.rallyScreen) return S.rallyScreen;
+    const key = S.layout || root;
+    if (!screens.has(key)) screens.set(key, { ...B.screen(null), classId: null });
+    return screens.get(key)!;
+  };
+  // { html, tick }: html stays the same text while only the clocks move; tick(el) patches those (WidgetView.updateComponents calls it)
+  function content(w: any, S: Partial<SF.RallyShared>): SF.RallyContent {
+    // any: a widget of a layout (its options are read by key)
+    const kind = BY.get(w.type),
+      f = S?.rally;
+    if (!kind || !f) return { html: '' };
+    const o: Record<string, unknown> = {};
+    for (const x of kind.options) o[x.key] = w.opt?.[x.key] === undefined || w.opt[x.key] === '' ? x.default : w.opt[x.key];
+    const now = S.nowUs ?? f.at.us,
+      screen = screenOf(S),
+      choice = isStageWidget(w) ? B.resolve(B.of(w), f.stages, screen, now) : { stage: null },
+      theme = THEME[Themes()?.of(w, S.layout) || ''] || '',
+      own = String(w.title || '').trim();
+    const d: Draw = { f, now, wall: F.wallAt(f, now), o, s: F.stageAt(f, choice.stage)!, theme, title: w.showTitle === false ? null : own, classId: screen.classId ?? null, commands: S.commands === true }; // prettier-ignore
+    const none = choice.stage === null && isStageWidget(w);
+    const key = [f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
+    const had = memo.get(w);
+    if (had?.key === key && had.out.frame === f) {
+      had.S = S;
+      return had.out;
+    }
+    const r: Drawn = none ? { html: quiet(d, choice.why || 'No stage', esc(kind.title)) } : DRAW[w.type](d),
+      cls = ['rw', theme ? `rw-t rw-wt-${theme}` : '', `rwk-${w.type}`, ...(r.cls || '').split(' ').filter(Boolean).map(c => 'rw-' + c), none ? 'rw-none' : ''].filter(Boolean).join(' '); // prettier-ignore
+    const html = r.html
+      ? `<div class="${cls}"${r.stage ? ` style="--lc:${hex(r.stage.colour)}"` : ''}${r.attr ? ' ' + r.attr : ''}>${px(r.html)}</div>`
+      : '';
+    // (tick() without a state takes the one content() was last asked with: the canvas asks, then patches)
+    const kept = { key, S, out: { html, frame: f, tick: (el, at) => tick(el, at || kept.S, html) } as SF.RallyContent };
+    memo.set(w, kept);
+    return kept.out;
+  }
+
+  // ---- the size ----
+  // The largest letter at which the drawing fits its widget (Timing's rule, Frame.fitSize): never wider than its natural width, nothing cut off; a long
+  // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
+  // the look or the length of a text changed: other digits have the same width.
+  const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  const MIN = 5;
+  function fit(host: HTMLElement | null | undefined, w: any): boolean {
+    // any: a widget of a layout, as Frame.fit takes it
+    const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null;
+    if (!host || !box) return true;
+    const el = host.closest('.lw') as HTMLElement | null,
+      cw = host.clientWidth,
+      ch = host.clientHeight,
+      kind = BY.get(w?.type);
+    if (!cw || !ch || !kind) return true;
+    const t = root.Frame?.typography?.(w) || { mode: 'auto', minSize: MIN, shrink: true },
+      page = el && w.w ? el.getBoundingClientRect().width / w.w : 1,
+      own = t.mode === 'manual' ? t.valueSize * page : Number(w.textSize) > 0 ? Number(w.textSize) * page : 0,
+      // (one widget with two looks: a tile is narrower than the whole hall)
+      em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,
+      max = own || Math.min(cw / em, ch / 3.2);
+    const key = [cw, ch, Math.round(max * 10), box.className, el?.className, box.textContent!.replace(/\d/g, '0'), box.querySelectorAll('*').length, root.Frame?.fontEpoch?.()].join('|'); // prettier-ignore
+    const had = sized.get(host),
+      set = (n: number) => (box.style.fontSize = n + 'px');
+    if (had?.key === key) {
+      set(had.size);
+      return had.ok;
+    }
+    const inside = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+    const names = () =>
+      [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(n => n.scrollWidth <= n.clientWidth + 1);
+    // the largest size up to `top` that passes
+    const search = (top: number, low: number, ok: () => boolean) => {
+      set(top);
+      if (ok()) return top;
+      let lo = low,
+        hi = top;
+      set(lo);
+      if (!ok()) return 0;
+      for (let i = 0; i < 10 && hi - lo > 0.15; i++) {
+        const mid = (lo + hi) / 2;
+        set(mid);
+        if (ok()) lo = mid;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const size = search(Math.max(MIN, max), MIN, inside) || MIN,
+      whole = own && t.shrink === false ? 0 : search(size, size * 0.72, () => inside() && names());
+    const last = Math.floor((whole || size) * 20) / 20;
+    set(last);
+    const ok = inside();
+    sized.set(host, { key, size: last, ok });
+    return ok;
+  }
+  const NARROW: Record<string, number> = {
+    'raonstage:one': 15,
+    'raonstage:strip': 44,
+    'rahardware:one': 26,
+    'rarotation:stages': 62,
+    'rastageinfo:line': 28,
+    'ranext:line': 48,
+    'raclasses:cycle': 22,
+    'rafeed:line': 62,
+    'raprov:big': 21,
+    'raprogress:words': 22,
+    'rapodium:winners': 26,
+    'ralights:tower': 9
+  };
+
+  // ---- the registration ----
+  let done = false;
+  /** adds the Rally widgets to Timing's list (Widgets), as the first group of the Layout Editor; calling it again does nothing */
+  function register(W: { REGISTRY: SF.WidgetKind[] }): SF.WidgetKind[] {
+    if (!W?.REGISTRY || W.REGISTRY.some(d => d.type === KINDS[0].type)) return [];
+    const defs = KINDS.map((k): SF.WidgetKind & Record<string, unknown> => ({
+      type: k.type,
+      label: k.label,
+      title: k.title,
+      group: 'Rally',
+      folder: k.folder,
+      scope: k.scope,
+      perLane: false,
+      layoutOnly: true,
+      ownTitle: true,
+      button: false,
+      layout: 'rally',
+      updates: 'frame',
+      w: k.w,
+      h: k.h,
+      textSize: 14,
+      options: k.options,
+      sample: (_lane, w) => sample({ ...w, type: k.type })
+    }));
+    W.REGISTRY.unshift(...defs);
+    done = true;
+    return defs;
+  }
+  /** a widget drawn from the sample rally, for the palette, the Widget Builder and Try It */
+  function sampleState(moment: SF.RallySampleMoment = 'now', stage: number | null = 4): Partial<SF.RallyShared> {
+    const s = Sample().frame(moment);
+    return { rally: s.frame, nowUs: s.nowUs, rallyScreen: { ...B.screen(stage), classId: null } };
+  }
+  const sample = (w: Partial<SF.Widget> & { type: string }, moment?: SF.RallySampleMoment, stage?: number) =>
+    content({ ...w, opt: { ...(w.type === 'raresult' ? { when: 'always' } : {}), ...w.opt } }, sampleState(moment, stage)).html;
+
+  const api = {
+    KINDS,
+    TYPES,
+    isStageWidget,
+    content,
+    tick,
+    fit,
+    register,
+    registered: () => done,
+    commandOf,
+    pickClass,
+    sample,
+    sampleState,
+    esc,
+    THEME
+  };
+  root.RallyWidgets = api;
+  if (node) module!.exports = api;
+  else if (root.Widgets) register(root.Widgets); // (a page that loads this file after widgets.js has the Rally widgets)
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var RallyWidgets: typeof RallyWidgetsLib;

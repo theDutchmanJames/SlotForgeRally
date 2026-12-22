@@ -229,13 +229,13 @@ test('the reference run at its finish: P2, +0.48, first in class, held', () => {
 });
 
 test('every moment of the sample has its state', () => {
-  const at = (m: string, stage: number) => Sample.frame(m as SF.RallySampleMoment).frame.stages[stage - 1];
+  const at = (m: string, stage: number) => Sample.frame(m as Any).frame.stages[stage - 1];
   assert.deepEqual(
     [at('called', 4), at('ready', 3), at('jump', 5), at('split', 2), at('maxTime', 3), at('dnf', 4), at('void', 4), at('closed', 2)].map(s => s.state), // prettier-ignore
     ['CarCalled', 'Ready', 'JumpStart', 'Running', 'MaxTime', 'DNF', 'Void', 'Closed']
   );
   const mt = at('maxTime', 3).run!.result!;
   assert.deepEqual([mt.status, mt.us, mt.reason, mt.stoppedUs], ['MT', 120000000, 'breakdown', 62400000]);
-  assert.ok(Object.keys(Sample.MOMENTS).every(m => Sample.frame(m as SF.RallySampleMoment).frame.event.runs > 0));
+  assert.ok(Object.keys(Sample.MOMENTS).every(m => Sample.frame(m as Any).frame.event.runs > 0));
 });
 export type {};

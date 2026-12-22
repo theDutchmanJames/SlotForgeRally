@@ -336,6 +336,11 @@
     "renderer/rally/sim.ts",
     "renderer/rally/simboard.ts",
     "renderer/rally/stage.ts",
-    "renderer/rally/units.ts"
+    "renderer/rally/units.ts",
+    "renderer/rallyframe.ts",
+    "renderer/stagebinding.ts",
+    "renderer/rallysample.ts",
+    "renderer/rallywidgets.ts",
+    "renderer/layouts/rally.ts"
   ]
 }

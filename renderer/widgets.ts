@@ -2648,7 +2648,7 @@ const WidgetsLib = (function (root: any) {
     (titleAlignOf(w) === 'left' ? '' : titleAlignOf(w) === 'center' ? ' ta-c' : ' ta-r') +
     (valueAlignOf(w) === 'center' ? '' : valueAlignOf(w) === 'left' ? ' va-l' : ' va-r');
   const titleOf = (w: SF.Widget) => (w.title && w.title.trim()) || def(w.type).title || def(w.type).label;
-  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).button;
+  const showTitleOf = (w: SF.Widget) => w.showTitle !== false && !def(w.type).button && !def(w.type).ownTitle;
   // dir: 'vertical' | 'horizontal' | 'both'; count lanes give count - 1 evenly spaced lines
   function guidesFor(count: number, dir: string, W: number, H: number) {
     const at = (len: number, i: number) => Math.round(((len * i) / count) * 100) / 100,

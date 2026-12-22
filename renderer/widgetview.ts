@@ -30,7 +30,8 @@ const WidgetViewLib = (function (root: any) {
       W.alignClassOf(w) +
       W.clockClassOf(w, l ? get('WidgetThemes')?.of(w, l) || '' : '') +
       (d?.layout === 'chart' ? ' chart-widget' : '') +
-      (d?.layout === 'aio' ? ' aio-widget' : '')
+      (d?.layout === 'aio' ? ' aio-widget' : '') +
+      (d?.layout === 'rally' ? ' rally-widget' : '')
     );
   }
   // (2026-12) the widget's own Timing Colours, as CSS variables (frame.ts)
@@ -129,6 +130,11 @@ const WidgetViewLib = (function (root: any) {
       }
     },
     // Media and SVG charts already size their own content with CSS/viewBox.
+    rally: (n: SF.WidgetViewNode) => {
+      const ok = get('RallyWidgets').fit(n.val, n.w);
+      n.el?.classList?.toggle?.('wf-crowded', !ok);
+      return ok;
+    },
     media: () => {},
     chart: () => {},
     flow: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' })
@@ -147,7 +153,11 @@ const WidgetViewLib = (function (root: any) {
     }
     if (out.chartTrack) get('ChartWidgets')?.updateTrack(cell, out, descriptor!.state);
   }
-  function updateComponents(n: Pick<SF.WidgetViewNode, 'val'>, out: { components?: SF.WidgetComponentDescriptor[] } = {}) {
+  function updateComponents(
+    n: Pick<SF.WidgetViewNode, 'val'>,
+    out: { components?: SF.WidgetComponentDescriptor[]; tick?: (el: HTMLElement) => void } = {}
+  ) {
+    out.tick?.(n.val); // (a Rally widget: its running times, patched in place)
     if (!out.components?.length) return;
     const descriptors = new Map<string, SF.WidgetComponentDescriptor>(
       out.components.map((d): [string, SF.WidgetComponentDescriptor] => [d.id, d])
