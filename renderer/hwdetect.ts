@@ -48,7 +48,9 @@ const HwDetectLib = (function (root: any) {
     if (!info || info.usbVendorId === undefined || info.virtual) return { action: 'none' };
     if (ctx.inUse) return { action: 'none' };
     // the devices this can be; a DS and a Trackmate on the same USB chip look the same
-    const could = Object.keys(KEYS).filter(k => same((settings as Record<string, { vid?: number; pid?: number }>)[KEYS[k]], info)),
+    const could = Object.keys(NAMES).filter(
+        k => knows[k]?.(info) || (KEYS[k] && same((settings as Record<string, { vid?: number; pid?: number }>)[KEYS[k]], info))
+      ),
       open = (id: string) => (ctx.connected ? !!ctx.connected[id] : id === ctx.chosen && !!ctx.open),
       left = could.filter(id => !open(id));
     if (could.length > 1 && left.length > 1) return ctx.racing ? { action: 'none' } : { action: 'ask', hw: null };
@@ -133,9 +135,11 @@ const HwDetectLib = (function (root: any) {
   };
   const CARD_NAME: Record<string, string> = { trackmate: 'Trackmate', mega: 'SlotForge board', ds: 'DS Electronics' };
   // a kind of device that registers itself (devices.ts): its name, the setting that remembers it, and its USB chips
-  function addKind(k: Pick<SF.DeviceKind, 'id' | 'name' | 'short' | 'what' | 'key' | 'usb'>) {
-    if (!k.key) return; // (not a device on a cable)
-    KEYS[k.id] = k.key;
+  const knows: Record<string, (info: SF.UsbInfo) => boolean> = {};
+  function addKind(k: Pick<SF.DeviceKind, 'id' | 'name' | 'short' | 'what' | 'key' | 'usb' | 'knows'>) {
+    if (!k.key && !k.usb) return; // (not a device on a cable)
+    if (k.key) KEYS[k.id] = k.key;
+    if (k.knows) knows[k.id] = k.knows;
     NAMES[k.id] ||= k.name;
     SHORT[k.id] ||= k.short || k.name;
     SUB[k.id] ||= k.what || '';

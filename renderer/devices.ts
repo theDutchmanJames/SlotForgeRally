@@ -70,8 +70,23 @@ const DevicesLib = (function (root: any) {
     // moments are not touched; it is measured again when the clock of the hall was moved or runs at another speed (tests, QA).
     function toHall(sink: Pick<SF.DeviceSink, 'nowUs'>) {
       let off: number | null = null;
+      const apart = () => {
+        // (the reading that took the least time: the computer may do something else in between)
+        let best = 0,
+          took = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const a = steady(),
+            us = sink.nowUs(),
+            b = steady();
+          if (b - a < took) {
+            took = b - a;
+            best = us - Math.round((a + b) * 500);
+          }
+        }
+        return best;
+      };
       return (at: number) => {
-        const now = sink.nowUs() - Math.round(steady() * 1000);
+        const now = apart();
         if (off === null || Math.abs(now - off) > 2000) off = now;
         return Math.round(at * 1000) + off;
       };
@@ -200,7 +215,7 @@ const DevicesLib = (function (root: any) {
       if (!mine) return null;
       const twin = kinds().some(k => {
         const u = usb(k);
-        return k.id !== id && u && u.vid === mine.vid && u.pid === mine.pid && ![...ports.values()].includes(k.id);
+        return k.id !== id && u && u.vid === mine.vid && u.pid === mine.pid && ![...ports.values()].some(v => v.split(':')[0] === k.id);
       });
       return twin ? null : found.find(p => same(mine, p) && !ports.has(p)) || null;
     }
@@ -214,7 +229,7 @@ const DevicesLib = (function (root: any) {
         }
     }
 
-    // ---- the lap race of SlotForge Timing, until it goes (WP10) ----
+    // ---- the lap race, until it goes (WP10) ----
     // the one interface that counts its laps: the choice that was made for it, else what times the track as a stage
     function lapSource(settings: SF.Settings | null | undefined, trackId?: string | null): string {
       const H: typeof HardwareLib = root.Hardware || require!('./hardware.js'),

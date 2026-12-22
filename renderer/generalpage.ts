@@ -630,7 +630,7 @@ const SettingsRail = (() => {
               n => !n.matches('.sr-tabsource,#hwuse,#hwnote,#hwhero,#hwdiag,.hd-box,.sr-sectabs')
             );
         parts.forEach(p => {
-          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .bv, :scope > .tmx, :scope > .sh'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
+          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .sh, :scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
           if (SettingsSheet.fresh(p)) SettingsSheet.convert(p);
           SettingsSheet.folds(p);
           // the short words that open a section become its Page Note: the section's picture and those words

@@ -283,6 +283,10 @@ test('a kind that registers is known to the plug-in detection, with its USB chip
   const info = { usbVendorId: 0x303a, usbProductId: 0x1001 };
   assert.deepEqual(Detect.decide({}, info, {}), { action: 'ask', hw: 'testboard' });
   assert.deepEqual(Detect.decide({ testDevice: { vid: 0x303a, pid: 0x1001 } }, info, {}), { action: 'connect', hw: 'testboard' });
+  // a kind with several devices knows its own ones: each of them connects, also beside one that is connected
+  R.register({ ...b.kind, id: 'manyboards', name: 'Many', usb: [{ vid: 0x10c4 }], knows: (i: Any) => i.usbProductId === 0xea60 });
+  assert.deepEqual(Detect.decide({}, { usbVendorId: 0x10c4, usbProductId: 0xea60 }, { connected: { trackmate: true } }), { action: 'connect', hw: 'manyboards' }); // prettier-ignore
+  assert.deepEqual(Detect.decide({}, { usbVendorId: 0x10c4, usbProductId: 1 }, {}), { action: 'ask', hw: null });
 });
 
 test('the virtual hall drives a stage as its desk lets it, and only while it is on', () => {

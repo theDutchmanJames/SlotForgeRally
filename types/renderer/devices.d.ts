@@ -187,9 +187,11 @@ declare namespace SF {
     onEvent(cb: (id: string, e: DeviceEvent) => void): () => void;
     /** instances, connections or health changed */
     onChange(cb: () => void): () => void;
+    /** a plugged-in port with these USB numbers is one of its devices (a kind with several devices; without it `key` decides) */
+    knows?(info: UsbInfo): boolean;
     /** connects every device of this kind that is remembered and plugged in; never asks anything */
     autoConnect?(): Promise<unknown> | unknown;
-    /** connects a port as a new or known device of this kind */
+    /** connects a port as a new or known device of this kind; it claims the port (Devices.claim) while it has it open */
     usePort?(port: unknown, o?: { name?: string; model?: string }): Promise<boolean>;
     useVirtual?(): Promise<unknown> | unknown;
     /** what to look at when a port does not answer */

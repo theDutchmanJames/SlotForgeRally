@@ -457,6 +457,11 @@ const hwPortUse = {
   mega: (p: unknown) => mgUsePort(p),
   ds: (p: unknown) => dscUsePort(p)
 };
+// a port as a device of a kind: the three above, or any kind that registered itself (devices.ts)
+const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
+  (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id]?.(port) ??
+  Devices.kind(id)?.usePort?.(port) ??
+  Promise.resolve(false);
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
 async function reconnectTiming(id: string) {
@@ -493,13 +498,10 @@ async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?:
     await Dialog.alert('Finish or leave the race before changing its timing hardware.');
     return { ok: true };
   }
-  const patch: Partial<SF.Settings> = {
-    [(HwDetect.KEYS as Record<string, string>)[id]]: {
-      vid: offer.info.usbVendorId,
-      pid: offer.info.usbProductId,
-      at: new Date().toISOString()
-    }
-  };
+  const key = HwDetect.KEYS[id],
+    patch: Partial<SF.Settings> = key
+      ? { [key]: { vid: offer.info.usbVendorId, pid: offer.info.usbProductId, at: new Date().toISOString() } }
+      : {}; // (a kind that remembers its devices itself)
   // (the model, chosen on the card; 2.7.1: a DS-030, DS-200b or DS-300 RC that was chosen before is kept, as the card offers only the DS-200 and DS-300)
   if (id === 'ds') {
     const cur = state.settings.dsType || '';
@@ -507,14 +509,15 @@ async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?:
   }
   try {
     state.settings = await api.setSettings(patch);
-    if (o.lap !== false && (await setTimingHw(id)) === false) return { ok: true };
+    // (only an interface of the lap race can count its laps)
+    if (o.lap !== false && Hardware.TIMING.some(t => t[0] === id) && (await setTimingHw(id)) === false) return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
   }
   let ok = false,
     error = '';
   try {
-    ok = await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](offer.port);
+    ok = await hwUsePort(id, offer.port);
   } catch (e) {
     error = e && (e as Error).message ? (e as Error).message : String(e);
   }
@@ -592,10 +595,7 @@ function startHwDetect() {
       };
     },
     connect: async (id: string, port: unknown) => {
-      if (
-        (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id] &&
-        (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))
-      ) {
+      if (await hwUsePort(id, port)) {
         hwNoteUsed(id).catch(() => {});
         if (['home', 'settings'].includes(state.tab) && !state.editing) render();
       }
