@@ -59,6 +59,7 @@ test('the protest time and an open protest block', () => {
     early = session({ ...x, wall: Scene.at('21:31') });
   assert.equal(row(book(early), 'protests').level, 'block');
   assert.match(row(book(early), 'protests').text, /open for 4 more minutes/);
+  assert.equal(row(book(early), 'protests').title, 'The protest time is not over');
   assert.match(publishButton(P.check(book(early))), /disabled/);
   const s = session(x);
   s.take(s.hall.change((e: Any) => ({ event: { ...e, protests: [{ id: 'p1', text: 'Car 5 cut the track', open: true }] } }), s.ctx()));
