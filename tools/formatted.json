@@ -365,6 +365,17 @@
     "renderer/stagebinding.ts",
     "renderer/rallysample.ts",
     "renderer/rallywidgets.ts",
-    "renderer/layouts/rally.ts"
+    "renderer/layouts/rally.ts",
+    "renderer/results/resultsbook.ts",
+    "renderer/results/resultspages.ts",
+    "renderer/results/resultsreport.ts",
+    "renderer/results/resultsshare.ts",
+    "renderer/results/results.ts",
+    "tests/resultsscene.ts",
+    "tests/rallyresults.test.ts",
+    "tests/finalcheck.test.ts",
+    "tests/rallyexport.test.ts",
+    "tools/qa/fixtures/results-scene.cts",
+    "tools/qa/results-electron.cts"
   ]
 }

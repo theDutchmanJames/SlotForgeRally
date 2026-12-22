@@ -45,7 +45,8 @@ const ResultsBookLib = (function (root: any) {
 
   // ---- words ----
   const plural = T.plural;
-  const list = (a: readonly (string | number)[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0] ?? ''}`);
+  const list = (a: readonly (string | number)[]) =>
+    a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0] ?? ''}`;
   const TIE: Record<SF.RallyTieBreak, string> = {
     stage1: 'first stage time',
     lastStage: 'last stage time',
@@ -126,7 +127,9 @@ const ResultsBookLib = (function (root: any) {
       results.filter(r => r.entryId === entryId).reduce((n, r) => n + (r.penalties || []).filter(p => !p.removed && p.counted !== false).reduce((a, p) => a + U.q(p.us, how), 0), 0); // prettier-ignore
 
     // ---- effects of the game systems ----
-    const systems = (['tyres', 'fuel', 'damage', 'weather', 'service'] as const).filter(s => cfg.game[s]?.mode && cfg.game[s].mode !== 'off');
+    const systems = (['tyres', 'fuel', 'damage', 'weather', 'service'] as const).filter(
+      s => cfg.game[s]?.mode && cfg.game[s].mode !== 'off'
+    );
     // what a cell shows of them: the counted ones, and the ones on Show only (never added)
     const effectsOf = (r: SF.RallyResult | null) => ({
       counted: (r?.effects || []).filter(e => e.counted),
@@ -166,7 +169,8 @@ const ResultsBookLib = (function (root: any) {
       runIds: string[];
     }
     const car = (r: { entryId: string; stage: number }) => `car ${entry(r.entryId)?.no ?? '?'} on Stage ${r.stage}`;
-    const few = (a: string[], most = 6) => (a.length > most ? `${a.slice(0, most).join(' · ')} and ${a.length - most} more` : a.join(' · '));
+    const few = (a: string[], most = 6) =>
+      a.length > most ? `${a.slice(0, most).join(' · ')} and ${a.length - most} more` : a.join(' · ');
     function checkRows(): CheckRow[] {
       const line = Object.fromEntries(check().map(l => [l.id, l])),
         has = results.filter(Rot.hasResult),
@@ -175,7 +179,7 @@ const ResultsBookLib = (function (root: any) {
         rows: CheckRow[] = [];
       const { noResult, unaccepted, protests, penalties, protestWindow, scrutineering, manual, changes, ties, maxTimes } = line;
       rows.push({ id: 'noResult', level: noResult.level, title: noResult.count ? 'Runs without a time' : 'Every run has a time', text: noResult.count ? `${sc.view.runsDone} of ${sc.view.runsDone + sc.view.runsLeft} runs · still to drive: ${few(of(noResult.runIds).map(car), 4)}` : noResult.text, count: noResult.count || '', go: 'matrix', runIds: noResult.runIds }); // prettier-ignore
-      rows.push({ id: 'unaccepted', level: unaccepted.level, title: unaccepted.count ? 'Runs not accepted yet' : 'Every run is accepted', text: unaccepted.count ? few(of(unaccepted.runIds).map(car)) : unaccepted.text, count: unaccepted.count || '', runIds: unaccepted.runIds }); // prettier-ignore
+      rows.push({ id: 'unaccepted', level: unaccepted.level, title: unaccepted.count ? 'Runs not accepted yet' : 'Every run is accepted', text: unaccepted.count ? few(of(unaccepted.runIds).map(car)) : `All ${has.length} results were accepted at the desks.`, count: unaccepted.count || '', runIds: unaccepted.runIds }); // prettier-ignore
       rows.push({ id: 'protests', level: worst(protests, penalties, protestWindow), title: protests.count || penalties.count ? 'Open penalties or protests' : 'No open penalties or protests', text: [protests.count ? protests.text : '', penalties.count ? penalties.text : '', cfg.results.protestMin ? (protestWindow.count ? protestWindow.text : `Protest time ${cfg.results.protestMin} min · closed ${T.hm(protestEnd())}`) : 'No protest time in this rulebook'].filter(Boolean).join(' '), count: protests.count + penalties.count, runIds: protests.runIds }); // prettier-ignore
       const dns = has.filter(r => r.status === 'DNS').length,
         mt = has.filter(r => r.status === 'MT');
@@ -257,7 +261,9 @@ const ResultsBookLib = (function (root: any) {
           who = `${a.winners.length > 1 ? 'Shared: ' : ''}${plural(first.count || 0, 'stage win')}${a.winners.length > 1 ? ' each' : ''}`;
           fact = a.winners.map(w => (stageWins().find(x => x.entryId === w.entryId)?.stages || []).map(s => 'S' + s).join(' ')).join(' · ');
         } else if (first) {
-          who = [`Car ${e?.no}`, e?.carName, first.pos && a.rule !== 'fastestStage' ? `P${first.pos} overall` : ''].filter(Boolean).join(' · ');
+          who = [`Car ${e?.no}`, e?.carName, first.pos && a.rule !== 'fastestStage' ? `P${first.pos} overall` : '']
+            .filter(Boolean)
+            .join(' · ');
           fact =
             a.rule === 'fastestStage'
               ? `${time(first.us)} on Stage ${first.stage} ${stageOf(first.stage!).name}`
@@ -301,7 +307,8 @@ const ResultsBookLib = (function (root: any) {
     const published = () => src.audit.filter(a => a.action === 'publish').pop() || null;
     const unlocks = () => src.audit.filter(a => a.action === 'unlock');
     // a name for a file: 'Winter Stages – Club Night 3 – results (provisional)'
-    const fileName = (what: string) => `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
+    const fileName = (what: string) =>
+      `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
     return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, partial, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }

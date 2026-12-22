@@ -53,8 +53,8 @@ tr.blk td{background:#f1f2f4;color:#59616c;font:600 6.8pt "Segoe UI",sans-serif;
 .bc h3{margin:0;font:italic 700 12pt/1.05 ${HEAD};text-transform:uppercase}
 .bc .hd{display:flex;gap:2.4mm;align-items:center;padding-bottom:2mm;border-bottom:.35mm solid #1d2229}
 .bc .hd small{display:block;color:#59616c;font-size:7.4pt}
-.bc table{margin-top:1.4mm}.bc td{height:9.4mm;border:.2mm solid #8c939c}.bc th{border:0;font-size:5.8pt;padding:.6mm 1mm}
-.bc td.l{border-left:0;font-size:7.6pt;white-space:normal;line-height:1.15}.bc td.l small{color:#59616c;display:block;font-size:6.4pt}
+.bc table{margin-top:1.4mm}.bc td{height:13.5mm;border:.2mm solid #8c939c}.bc th{border:0;font-size:5.8pt;padding:.6mm 1mm}
+.bc td.l{width:31mm;border-left:0;font-size:7.6pt;white-space:normal;line-height:1.15}.bc td.l small{color:#59616c;display:block;font-size:6.4pt}
 .bc .sg{margin-top:auto;padding-top:2.4mm;display:grid;grid-template-columns:1.2fr 1fr;gap:4mm;font-size:7pt;color:#59616c}.bc .sg span{border-top:.2mm solid #8c939c;padding-top:.8mm;margin-top:6mm}
 .sheet td{height:9mm}.sheet td.x{border:.2mm solid #8c939c}
 .mono td.w{background:#e6e6e6;color:#000}.mono .k{background:#fff;border:.3mm solid #444}.mono .st,.mono .st.pr{border-color:#1d2229;color:#1d2229!important}.mono td.mt{color:#000;font-style:italic}.mono td.cw{box-shadow:inset 0 -.5mm 0 #888}.mono svg path[fill="#e5484d"]{fill:#1d2229}`;
@@ -76,10 +76,11 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   const stamp = (b: Book) => `<span class="st${b.isFinal ? '' : ' pr'}">${b.isFinal ? 'Final' : 'Provisional'}</span>`;
   const gap = (b: Book, r: Row) => (r.pos === null ? '–' : r.progress !== null ? r.progress : r.pos === 1 ? '–' : b.gap(r.gapUs));
   const marks = (c: Pick<SF.RallyMatrixCell, 'marks' | 'status'>) => (Sh.markWords(c) ? ' ' + Sh.markWords(c).replaceAll('+', ' ') : '');
-  function head(b: Book, right = ''): string {
+  function head(b: Book, right = '', stamped = true): string {
     const c = b.champ(),
-      night = b.event.startWall !== null && b.event.provisionalAt !== null ? `${T.hm(b.event.startWall)}–${T.hm(b.event.provisionalAt)}` : '';
-    return `<div class="ah"><div>${Sh.WORDMARK}<b>${esc(b.event.name)}</b><span>${[esc(T.day(b.event.date, true)), night, T.plural(b.event.stages.length, 'stage'), T.plural(b.cars, 'car'), T.plural(b.drivers, 'driver')].filter(Boolean).join(' · ')}</span></div><div>${right || (c ? `<span>Round ${c.n} of ${c.champ.rounds.length} · ${esc(c.champ.name)}</span>` : '')}<br>${stamp(b)}</div></div>`; // prettier-ignore
+      night =
+        b.event.startWall !== null && b.event.provisionalAt !== null ? `${T.hm(b.event.startWall)}–${T.hm(b.event.provisionalAt)}` : '';
+    return `<div class="ah"><div>${Sh.WORDMARK}<b>${esc(b.event.name)}</b><span>${[esc(T.day(b.event.date, true)), night, T.plural(b.event.stages.length, 'stage'), T.plural(b.cars, 'car'), T.plural(b.drivers, 'driver')].filter(Boolean).join(' · ')}</span></div><div>${right || (c ? `<span>Round ${c.n} of ${c.champ.rounds.length} · ${esc(c.champ.name)}</span>` : '')}${stamped ? `<br>${stamp(b)}` : ''}</div></div>`; // prettier-ignore
   }
   const blk = (b: Book, st: SF.RallyStandings, rows: readonly Row[], i: number, cols: number) => {
     const r = rows[i],
@@ -99,7 +100,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
     const c = b.champ(),
       champ = c?.tables[0],
       aw = b.awardCards().filter(a => a.names),
-      records = b.isFinal ? (b.newRecords || []) : [];
+      records = b.isFinal ? b.newRecords || [] : [];
     const winners = b.event.classes.map(k => ({ k, r: b.standings({ classId: k.id }).rows.find(r => r.pos === 1 && !r.block) })).filter(x => x.r); // prettier-ignore
     const small = [
       winners.length ? `<div><h2>Class winners</h2><table>${winners.map(({ k, r }) => `<tr><td class="l">${dot(b, k.id)}${esc(k.name)}</td><td class="l">${esc(b.name(r!.entryId))}</td><td>${b.total(r!.totalUs)}</td></tr>`).join('')}</table></div>` : '', // prettier-ignore
@@ -184,7 +185,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
     const list = e ? planOf(b, e) : b.event.stages.map(s => s.stage),
       splits = Math.min(3, Math.max(0, ...b.event.stages.map(s => (b.sc.cfgOf(s.stage).stage.startFinish ? b.sc.cfgOf(s.stage).stage.splits : 0)))); // prettier-ignore
     const line = '<span style="display:inline-block;min-width:38mm;border-bottom:.2mm solid #8c939c">&nbsp;</span>';
-    return `<article class="bc"><div class="hd"><span class="plate">${e ? esc(e.no) : '&nbsp;'}</span><div style="min-width:0"><h3>${e ? esc(T.nameOf(e)) : line}</h3><small>${e ? esc([e.carName, b.classOf(e.classId)?.name, e.groupId ? `Group ${e.groupId}` : ''].filter(Boolean).join(' · ')) : 'Car, class and group'}</small></div></div><table><thead><tr><th class="l">Stage</th>${Array.from({ length: splits }, (_, i) => `<th>Split ${i + 1}</th>`).join('')}<th>Stage time</th><th>Pen.</th><th>Marshal</th></tr></thead><tbody>${list.map(s => `<tr><td class="l"><b>${s}</b> ${esc(b.stageOf(s).name)}<small>${esc(T.stageText(b.sc.cfgOf(s)).split(' · ').slice(1, 3).join(' · '))}</small></td>${Array.from({ length: splits }, (_, i) => `<td${b.sc.cfgOf(s).stage.startFinish && i < b.sc.cfgOf(s).stage.splits ? '' : ' style="background:#eceef0"'}></td>`).join('')}<td style="width:21mm"></td><td style="width:9mm"></td><td style="width:14mm"></td></tr>`).join('')}</tbody></table><div class="sg"><span>Signature of the driver</span><span>Total</span></div><div style="margin-top:1.6mm;font-size:6.6pt;color:#59616c">${esc(b.event.name)} · ${esc(T.day(b.event.date, true))} · max time ${b.time(b.cfg.run.maxTimeSec * 1e6)}</div></article>`; // prettier-ignore
+    return `<article class="bc"><div class="hd"><span class="plate">${e ? esc(e.no) : '&nbsp;'}</span><div style="min-width:0"><h3>${e ? esc(T.nameOf(e)) : line}</h3><small>${e ? esc([e.carName, b.classOf(e.classId)?.name, e.groupId ? `Group ${e.groupId}` : ''].filter(Boolean).join(' · ')) : 'Car, class and group'}</small></div></div><table><thead><tr><th class="l">Stage</th>${Array.from({ length: splits }, (_, i) => `<th>Split ${i + 1}</th>`).join('')}<th>Stage time</th><th>Pen.</th><th>Marshal</th></tr></thead><tbody>${list.map(s => `<tr><td class="l"><b>${s}</b> ${esc(b.stageOf(s).name)}<small>${esc(T.stageText(b.sc.cfgOf(s)).split(' · ').slice(1, 3).join(' · '))}</small></td>${Array.from({ length: splits }, (_, i) => `<td${b.sc.cfgOf(s).stage.startFinish && i < b.sc.cfgOf(s).stage.splits ? '' : ' style="background:#eceef0"'}></td>`).join('')}<td style="width:18mm"></td><td style="width:8mm"></td><td style="width:12mm"></td></tr>`).join('')}</tbody></table><div class="sg"><span>Signature of the driver</span><span>Total</span></div><div style="margin-top:1.6mm;font-size:6.6pt;color:#59616c">${esc(b.event.name)} · ${esc(T.day(b.event.date, true))} · max time ${b.time(b.cfg.run.maxTimeSec * 1e6)}</div></article>`; // prettier-ignore
   }
   // a sheet per group and stage for the marshal: the cars in their run order
   function sheets(b: Book, groupIds: readonly string[]): string {
@@ -196,7 +197,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
         const order = Rot.orderOf(b.event, g, s, i + 1, b.cfg),
           c = b.sc.cfgOf(s),
           splits = c.stage.startFinish ? Math.min(4, c.stage.splits) : 0;
-        out.push(`<section${out.length ? '' : ' class="first"'}>${head(b, `<span>Slot ${i + 1} · Group ${esc(g)}</span>`)}<h2>Stage ${s} · ${esc(b.stageOf(s).name)}<small>${esc(T.stageText(c))} · max time ${b.time(c.run.maxTimeSec * 1e6)}</small></h2><table class="sheet"><thead><tr><th class="l">Turn</th><th class="l">Car · driver</th>${Array.from({ length: splits }, (_, k) => `<th>Split ${k + 1}</th>`).join('')}<th>Stage time</th><th>Penalty</th><th class="l">Notes of the marshal</th></tr></thead><tbody>${order.map((id, k) => `<tr><td class="l">${k + 1}</td><td class="l">${car(b, id, true)}</td>${'<td class="x" style="width:18mm"></td>'.repeat(splits)}<td class="x" style="width:26mm"></td><td class="x" style="width:16mm"></td><td class="x" style="width:44mm"></td></tr>`).join('')}</tbody></table><div class="nt" style="margin-top:14mm;width:70mm">Signature of the marshal</div></section>`); // prettier-ignore
+        out.push(`<section${out.length ? '' : ' class="first"'}>${head(b, `<span>Slot ${i + 1} · Group ${esc(g)}</span>`, false)}<h2>Stage ${s} · ${esc(b.stageOf(s).name)}<small>${esc(T.stageText(c))} · max time ${b.time(c.run.maxTimeSec * 1e6)}</small></h2><table class="sheet"><thead><tr><th class="l">Turn</th><th class="l">Car · driver</th>${Array.from({ length: splits }, (_, k) => `<th>Split ${k + 1}</th>`).join('')}<th>Stage time</th><th>Penalty</th><th class="l">Notes of the marshal</th></tr></thead><tbody>${order.map((id, k) => `<tr><td class="l">${k + 1}</td><td class="l">${car(b, id, true)}</td>${'<td class="x" style="width:18mm"></td>'.repeat(splits)}<td class="x" style="width:26mm"></td><td class="x" style="width:16mm"></td><td class="x" style="width:44mm"></td></tr>`).join('')}</tbody></table><div class="nt" style="margin-top:14mm;width:70mm">Signature of the marshal</div></section>`); // prettier-ignore
       }
     return out.join('');
   }

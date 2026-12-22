@@ -18,7 +18,14 @@ function session(x: Any, store: Any = Store.memory()) {
 function book(s: Any, more: Any = {}) {
   const c = Scene.championship(),
     cfg = Rules.resolve({ ...s.hall.cfg() }, c.overrides).cfg;
-  return Book.make({ sc: s.scene(), audit: s.hall.audit(), runs: s.hall.runs(), wall: s.clock.wall(), championship: { ...c, cfg }, ...more });
+  return Book.make({
+    sc: s.scene(),
+    audit: s.hall.audit(),
+    runs: s.hall.runs(),
+    wall: s.clock.wall(),
+    championship: { ...c, cfg },
+    ...more
+  });
 }
 const plain = (html: string) =>
   html

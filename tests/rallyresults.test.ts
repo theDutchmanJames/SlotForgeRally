@@ -54,9 +54,12 @@ test('the stage matrix at 20:43: every cell, the bests, what runs now', () => {
     const row = list.find((r: string) => r.startsWith(`${label} ${no} `))!;
     for (const r of RESULTS.filter((x: Any) => x.entryId === 'e' + no)) assert.ok(row.includes(time(r.shownUs / 1e6)), `car ${no} stage ${r.stage}`); // prettier-ignore
   }
-  assert.match(list[0], /Pieter 41\.86 · 19 runs .*Pieter 25\.83 · 18 runs .*Lotte 51\.88 · 15 runs .*Lotte 47\.66 · 11 runs .*Sem 20\.52 · 11 runs/);
-  assert.match(html, /<td class="rr-c rr-w"[^>]*>41\.86/, 'a stage win is purple');
-  assert.match(html, /<td class="rr-c rr-cw"[^>]*>42\.31/, 'a class stage win has the line');
+  assert.match(
+    list[0],
+    /Pieter 41\.86 · 19 runs .*Pieter 25\.83 · 18 runs .*Lotte 51\.88 · 15 runs .*Lotte 47\.66 · 11 runs .*Sem 20\.52 · 11 runs/
+  );
+  assert.match(html, /<td class="rq-c rq-w"[^>]*>41\.86/, 'a stage win is purple');
+  assert.match(html, /<td class="rq-c rq-cw"[^>]*>42\.31/, 'a class stage win has the line');
   const by = (no: number) => list.find((r: string) => new RegExp(`^\\S+ ${no} `).test(r));
   assert.match(by(9), /120\.00 MT 15/);
   assert.match(by(14), /practice 27\.10 M 12/);
@@ -65,7 +68,7 @@ test('the stage matrix at 20:43: every cell, the bests, what runs now', () => {
   assert.match(by(15), /called/);
   assert.match(html, /data-live="clock-4"><\/span> · lap 3\/4/);
   // nobody has game systems here, so nothing of them shows
-  assert.doesNotMatch(html, /Measured|rr-fx/);
+  assert.doesNotMatch(html, /Measured|rq-fx/);
 });
 test('stage results: Quarry Climb with its splits, the typed time says why', () => {
   const text = plain(P.stage(now, view()));
@@ -87,7 +90,7 @@ test('the final result of DATA §6, with the tie', () => {
   });
   assert.match(list[7], /tie · S1/);
   assert.match(list[8], /tie · S1/);
-  assert.match(P.matrix(end, view()), /rr-td"[^>]*this time decided the tie/);
+  assert.match(P.matrix(end, view()), /rq-td"[^>]*this time decided the tie/);
   assert.match(plain(P.standings(end, view())), /^Standings Final After all 5 stages · 110 of 110 runs/);
   assert.deepEqual(end.stageWins().map((w: Any) => [w.entryId, w.stages]), [['e3', [1, 2]], ['e7', [3, 4]], ['e1', [5]]]); // prettier-ignore
 });
@@ -105,8 +108,8 @@ test('the championship after round 3 (DATA §6): counted as it stands, amber whi
   assert.match(text, /16 18 Fleur Kok 0 1 2 · · 3 −67/);
   assert.match(text, /Round 3 of 5 · best 4 of 5 count · power stage bonus 3 \/ 2 \/ 1/);
   assert.match(text, /Club Night 4 26 Jan 2027/);
-  assert.doesNotMatch(html, /rr-prov/);
-  assert.match(P.championship(book(session(Scene.night())), view()), /rr-prov/);
+  assert.doesNotMatch(html, /rq-prov/);
+  assert.match(P.championship(book(session(Scene.night())), view()), /rq-prov/);
   assert.match(plain(P.championship(Book.make({ ...end, championship: null }), view())), /round 3 of a championship/);
 });
 test('game effects: Measured · Effects · Stage time, and Show only as a dashed badge that is never added', () => {
@@ -122,14 +125,17 @@ test('game effects: Measured · Effects · Stage time, and Show only as a dashed
     const b = book(session(x));
     const cell = (mode: string) => /<td [^>]*data-run="e5@3"[^>]*>(.*?)<\/td>/.exec(P.matrix(b, view({ cell: mode })))![1];
     assert.equal(plain(cell('stage')), '53.40 T F 9');
-    assert.match(cell('stage'), /rr-show" title="Show only, not counted: Fuel weight \+0\.21"/);
+    assert.match(cell('stage'), /rq-show" title="Show only, not counted: Fuel weight \+0\.21"/);
     assert.equal(plain(cell('measured')), '52.18');
     assert.equal(plain(cell('all')), '52.18 +1.22 puncture (+0.21) fuel weight 53.40 T F');
     const run = plain(P.effects(b, 'e5', 3));
-    assert.match(run, /Measured .* 52\.18 Puncture · chance 5\.9 %, drawn from seed 48213 \+1\.22 Fuel weight show only \(\+0\.21\) Stage time 53\.40/);
+    assert.match(
+      run,
+      /Measured .* 52\.18 Puncture · chance 5\.9 %, drawn from seed 48213 \+1\.22 Fuel weight show only \(\+0\.21\) Stage time 53\.40/
+    );
     assert.match(run, /Stage position 3 on measured time, 9 as it counts \(15 runs on Stage 3\)/);
     assert.match(plain(P.stage(b, view({ stage: 3 }))), /Bram Mulder Citroën C4 WRC Modern 52\.18 \+1\.22 \+0\.21 53\.40/);
-    assert.match(P.stage(b, view({ stage: 3 })), /class="rr-dash" title="Fuel weight: show only, not counted">\+0\.21/);
+    assert.match(P.stage(b, view({ stage: 3 })), /class="rq-dash" title="Fuel weight: show only, not counted">\+0\.21/);
     assert.ok(rows(P.standings(b, view())).some((r: string) => r.startsWith('5 5 Bram Mulder') && r.includes('2:03.25')), 'only what counts is in the total'); // prettier-ignore
     assert.match(plain(P.matrix(b, view({ cell: 'all' }))), /Tyres on the clock · fuel show only/);
   } finally {
@@ -140,9 +146,9 @@ test('names are escaped on every page', () => {
   const bad = '<img src=x onerror=alert(1)>"\'&',
     x = Scene.night('provisional', { awards: Scene.AWARDS });
   x.snapshot.event.name = bad;
-  for (const e of x.snapshot.event.entries) (e.driverName = bad), (e.carName = bad);
+  for (const e of x.snapshot.event.entries) ((e.driverName = bad), (e.carName = bad));
   for (const st of x.snapshot.event.stages) st.name = bad;
-  for (const c of x.snapshot.event.classes) (c.name = bad), (c.colour = 'red;"><script>');
+  for (const c of x.snapshot.event.classes) ((c.name = bad), (c.colour = 'red;"><script>'));
   const b = book(session(x));
   const html = [...['overall', 'class', 'group'].map(by => P.standings(b, view({ by, find: '"><b>' }))), P.standings(b, view()), P.standings(b, view({ by: 'group' })), P.matrix(b, view()), P.stage(b, view()), P.awards(b), P.check(b), P.championship(b, view())].join(''); // prettier-ignore
   assert.doesNotMatch(html, /<img|<script|<b>"/);
@@ -164,7 +170,10 @@ test('a stored rally opens without a hall, is corrected through the same storage
   assert.equal(kept.kept.runs['e3@1'].corrections.pop().reason, 'cut the track');
   assert.ok(Object.values(kept.kept.audit).some((a: Any) => a.action === 'penalty' && a.runId === 'e3@1'));
   assert.equal(book(s).standings().rows[0].entryId, 'e7');
-  assert.match(rows(P.standings(book(s), view())).find((r: string) => / 3 Pieter Jansen Subaru/.test(r)), /\+5\.00 3:13\.12/);
+  assert.match(
+    rows(P.standings(book(s), view())).find((r: string) => / 3 Pieter Jansen Subaru/.test(r)),
+    /\+5\.00 3:13\.12/
+  );
   await new Promise(r => setTimeout(r, 450));
   await s.stop();
   assert.equal(checks, 0);

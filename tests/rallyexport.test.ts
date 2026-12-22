@@ -20,7 +20,7 @@ function parse(text: string, sep: string): string[][] {
     const c = text[i];
     if (quoted) {
       if (c !== '"') cell += c;
-      else if (text[i + 1] === '"') (cell += '"'), i++;
+      else if (text[i + 1] === '"') ((cell += '"'), i++);
       else quoted = false;
     } else if (c === '"') quoted = true;
     else if (c === sep || c === '\r') {
@@ -94,7 +94,10 @@ test('forum text: a table in columns; a name cannot close the block', () => {
 test('the picture: a class result with the name of the event and Final', () => {
   const html = Sh.cardPage(end, 'class:80s90s'),
     text = plain(html);
-  assert.match(text, /Winter Stages – Club Night 3 · Final Class result 80s & 90s 1 Lotte Visser Lancia 037 · car 7 3:08\.28 2 Sanne de Vries .* \+3\.01 3 Sem Willems .* \+3\.54/);
+  assert.match(
+    text,
+    /Winter Stages – Club Night 3 · Final Class result 80s & 90s 1 Lotte Visser Lancia 037 · car 7 3:08\.28 2 Sanne de Vries .* \+3\.01 3 Sem Willems .* \+3\.54/
+  );
   assert.match(html, /\/\*SF-PDF-FONTS\*\//, 'main.ts puts the fonts in');
   assert.match(plain(Sh.card(now, 'overall')), /Provisional Rally result Overall 1 Pieter Jansen .* 1:59\.79 .* and 14 more cars/);
 });
@@ -117,12 +120,18 @@ test('nothing typed can become part of the page of the PDF or the picture', () =
   const bad = '</style><script>alert(1)</script><img src=x>"\\',
     x = Scene.night('provisional', { awards: Scene.AWARDS });
   x.snapshot.event.name = bad;
-  for (const e of x.snapshot.event.entries) (e.driverName = bad), (e.carName = bad);
+  for (const e of x.snapshot.event.entries) ((e.driverName = bad), (e.carName = bad));
   for (const s of x.snapshot.event.stages) s.name = bad;
   for (const c of x.snapshot.event.classes) c.name = bad;
   for (const a of x.snapshot.audit) a.reason = a.by = bad;
   const b = book(session(x));
-  for (const html of [R.report(b), ...['filled', 'blank', 'nameless', 'sheets'].map(k => R.cards(b, k)), Sh.cardPage(b, 'overall'), Sh.cardPage(b, 'stages'), Sh.cardPage(b, 'car:e7')]) {
+  for (const html of [
+    R.report(b),
+    ...['filled', 'blank', 'nameless', 'sheets'].map(k => R.cards(b, k)),
+    Sh.cardPage(b, 'overall'),
+    Sh.cardPage(b, 'stages'),
+    Sh.cardPage(b, 'car:e7')
+  ]) {
     // prettier-ignore
     assert.doesNotMatch(html, /<script|<img/);
     assert.equal(html.match(/<\/style>/g).length, 1);
@@ -132,7 +141,11 @@ test('time cards: a card per car in the order of its group, a sheet per group an
   const blank = R.cards(end, 'blank');
   assert.equal(blank.match(/<article class="bc">/g).length, 22);
   const c = blank.split('<article').find((x: string) => /Kees Dekker/.test(x))!;
-  assert.deepEqual([...c.matchAll(/<b>(\d)<\/b>/g)].map(m => m[1]), ['2', '4', '5', '1', '3'], 'group C starts on stage 2');
+  assert.deepEqual(
+    [...c.matchAll(/<b>(\d)<\/b>/g)].map(m => m[1]),
+    ['2', '4', '5', '1', '3'],
+    'group C starts on stage 2'
+  );
   assert.doesNotMatch(plain(c), /43\.80|3:12\.78/, 'no time is filled in');
   assert.equal(R.cards(end, 'blank', 'C').match(/<article/g).length, 4);
   assert.equal(R.cards(end, 'nameless').match(/<article/g).length, 4);
@@ -142,6 +155,9 @@ test('time cards: a card per car in the order of its group, a sheet per group an
   assert.match(four, /Slot 4 · Group A .*Stage 4 · Snow Pass/);
   assert.match(four, /1 7 Lotte Visser .* 2 1 Jeroen Bakker .* 3 4 Pieter Jansen .* 4 12 Sanne de Vries/, 'in the run order of DATA §3');
   const lotte = plain(R.cards(end, 'filled').split('<div class="tc">').find((x: string) => /Lotte Visser/.test(x))!); // prettier-ignore
-  assert.match(lotte, /3:08\.28 P2 overall · P1 in class Stage .* S1 Forest Loop 42\.31 2 1 .* S2 Quarry Climb 8\.42 17\.95 26\.31 3 1 \+0\.48/);
+  assert.match(
+    lotte,
+    /3:08\.28 P2 overall · P1 in class Stage .* S1 Forest Loop 42\.31 2 1 .* S2 Quarry Climb 8\.42 17\.95 26\.31 3 1 \+0\.48/
+  );
 });
 export type {};

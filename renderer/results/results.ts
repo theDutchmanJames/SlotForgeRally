@@ -126,13 +126,13 @@ const RallyResultsLib = (function (root: any) {
   async function renderPage(el: HTMLElement) {
     const mine = ++seq;
     stop();
-    document.body.classList.add('rr-on');
+    document.body.classList.add('rq-on');
     const there = await ready();
     if (mine !== seq || state.tab !== 'results') return;
     if (!there) page = 'rallies';
     box = document.createElement('div');
-    box.className = 'rh rr';
-    box.innerHTML = '<nav class="rr-rail" data-at="rail" aria-label="Results"></nav><main class="rr-main" data-at="main"></main>';
+    box.className = 'rh rq';
+    box.innerHTML = '<nav class="rq-rail" data-at="rail" aria-label="Results"></nav><main class="rq-main" data-at="main"></main>';
     box.addEventListener('click', click);
     box.addEventListener('input', input);
     box.addEventListener('keydown', (ev: KeyboardEvent) => {
@@ -159,7 +159,7 @@ const RallyResultsLib = (function (root: any) {
       e = session?.hall.event(),
       h = hall();
     if (session && !e!.stages.some(s => s.stage === view.stage)) view.stage = e!.stages[0].stage;
-    T.patch(at('rail'), `<h2>${h && !own ? 'Hall Control' : 'Results'}</h2><div class="rr-rl">Rallies</div>${h ? `<button type="button" data-do="stages">${T.ico('flag')}The stages</button>` : ''}<button type="button" data-page="rallies"${page === 'rallies' ? ' aria-current="page"' : ''}>${T.ico('stairs')}All rallies</button>${session ? `<div class="rr-rl">${esc(e!.name)}</div>${PAGES.map(([id, t, icon]) => `<button type="button" data-page="${id}"${page === id ? ' aria-current="page"' : ''}>${T.ico(icon)}${t}</button>`).join('')}` : ''}`); // prettier-ignore
+    T.patch(at('rail'), `<h2>${h && !own ? 'Hall Control' : 'Results'}</h2><div class="rq-rl">Rallies</div>${h ? `<button type="button" data-do="stages">${T.ico('flag')}The stages</button>` : ''}<button type="button" data-page="rallies"${page === 'rallies' ? ' aria-current="page"' : ''}>${T.ico('stairs')}All rallies</button>${session ? `<div class="rq-rl">${esc(e!.name)}</div>${PAGES.map(([id, t, icon]) => `<button type="button" data-page="${id}"${page === id ? ' aria-current="page"' : ''}>${T.ico(icon)}${t}</button>`).join('')}` : ''}`); // prettier-ignore
     let html = '';
     if (page === 'rallies') html = await rallies();
     else if (session) {
@@ -211,7 +211,7 @@ const RallyResultsLib = (function (root: any) {
     if (!box && !own) return;
     seq++;
     stop();
-    document.body.classList.remove('rr-on');
+    document.body.classList.remove('rq-on');
     box = null;
     drop();
   }
@@ -229,9 +229,9 @@ const RallyResultsLib = (function (root: any) {
     }
     const h = hall()?.hall.event().id;
     const list = rows.length
-      ? `<div class="rr-box"><div class="rr-scroll"><table class="rr-t"><thead><tr><th>Date</th><th>Rally</th><th class="rr-n">Runs</th><th>First</th><th>Result</th><th></th></tr></thead><tbody>${rows.map(r => `<tr class="rr-row"><td>${esc(T.day(r.date, true))}</td><td><b>${esc(r.name)}</b>${r.simulated ? ' <span class="rr-tag">virtual hall</span>' : ''}<small class="rr-hint" style="display:block">${esc(r.cars)}</small></td><td class="rr-n">${r.runs}</td><td>${esc(r.leader) || '–'}</td><td>${r.state === 'final' ? '<span class="rr-stamp rr-final">Final</span>' : r.id === h ? '<span class="rr-stamp">Running now</span>' : '<span class="rr-stamp">Provisional</span>'}</td><td class="rr-n"><button type="button" class="btn sm" data-event="${esc(r.id)}">Open the results</button></td></tr>`).join('')}</tbody></table></div></div>` // prettier-ignore
-      : `<div class="rr-box">${P.empty('flag', problem ? 'The rallies could not be read' : 'No rally has been run yet', problem || 'Every rally you run in Hall Control is kept here with its results.')}</div>`;
-    return `<div class="rr-head"><h1>All rallies</h1><span class="rr-sub">${T.plural(rows.length, 'rally', 'rallies')} stored</span></div>${list}`;
+      ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Date</th><th>Rally</th><th class="rq-n">Runs</th><th>First</th><th>Result</th><th></th></tr></thead><tbody>${rows.map(r => `<tr class="rq-row"><td>${esc(T.day(r.date, true))}</td><td><b>${esc(r.name)}</b>${r.simulated ? ' <span class="rq-tag">virtual hall</span>' : ''}<small class="rq-hint" style="display:block">${esc(r.cars)}</small></td><td class="rq-n">${r.runs}</td><td>${esc(r.leader) || '–'}</td><td>${r.state === 'final' ? '<span class="rq-stamp rq-final">Final</span>' : r.id === h ? '<span class="rq-stamp">Running now</span>' : '<span class="rq-stamp">Provisional</span>'}</td><td class="rq-n"><button type="button" class="btn sm" data-event="${esc(r.id)}">Open the results</button></td></tr>`).join('')}</tbody></table></div></div>` // prettier-ignore
+      : `<div class="rq-box">${P.empty('flag', problem ? 'The rallies could not be read' : 'No rally has been run yet', problem || 'Every rally you run in Hall Control is kept here with its results.')}</div>`;
+    return `<div class="rq-head"><h1>All rallies</h1><span class="rq-sub">${T.plural(rows.length, 'rally', 'rallies')} stored</span></div>${list}`;
   }
 
   // ---- export ----
@@ -247,16 +247,21 @@ const RallyResultsLib = (function (root: any) {
       groups: [string, string][] = [['', 'All groups'], ...b.event.groups.map((g): [string, string] => [g.id, 'Group ' + g.id])],
       style = csvStyle();
     const kinds: [string, string][] = [['blank', 'Blank, a card per car'], ['sheets', 'Blank, a sheet per group and stage'], ['nameless', 'Blank, without a name'], ['filled', 'With the times so far']]; // prettier-ignore
-    return `${P.head(b, 'Export')}<p class="rr-hint rr-said${said.bad ? ' rr-red' : ''}" role="status">${esc(said.text) || `Every export says ${b.isFinal ? 'Final' : 'Provisional'} and carries the name of the event.`}</p><div class="rr-ex"><div><div class="rr-a4" data-shadow="report" role="img" aria-label="Page one of the rally report"></div><div class="rr-btns rr-mid"><button type="button" class="btn primary" data-do="pdf">${T.ico('pdf')}Save the PDF report</button>${P.seg('mono', [['', 'Colour'], ['1', 'Monochrome']], out.mono ? '1' : '', 'Ink')}</div><p class="rr-hint rr-center">Page one. After it: the class results, the stage matrix, a page per stage, side awards and championship, the final check with the audit trail, and a time card per driver.</p></div>
-<div class="rr-stack"><div class="rr-box"><header><b>CSV</b><small>For a spreadsheet or the club website</small><span class="rr-r"><button type="button" class="btn sm" data-do="csv">${T.ico('down')}Save CSV</button></span></header><div class="rr-pad"><div class="rr-btns">${P.seg('csv', [['matrix', 'Stage matrix'], ['runs', 'Every run'], ...(b.champ() ? [['champ', 'Championship'] as [string, string]] : [])], out.csv, 'What to save')}${P.seg('style', [['comma', '41.86, …'], ['semicolon', '41,86; …']], style, 'How your spreadsheet writes numbers')}</div><pre class="rr-pre" tabindex="0">${esc(lines.slice(0, 8).join('\n'))}${lines.length > 8 ? `\n…  (${T.plural(lines.length - 1, 'row')})` : ''}</pre></div></div>
-<div class="rr-box"><header><b>Forum and social</b><small>An image sized for posting, and a plain-text table</small></header><div class="rr-share"><div class="rr-card" data-shadow="card" role="img" aria-label="The picture to share"></div><div class="rr-stack">${P.seg('subject', subjects, out.subject, 'What to share')}<label class="rr-inline">Time card of ${pick('subject', [['', 'choose a car'], ...cars], out.subject.startsWith('car:') ? out.subject : '', 'Time card of a car')}</label><pre class="rr-pre" tabindex="0">${esc(Sh.text(b, out.subject))}</pre><div class="rr-btns"><button type="button" class="btn sm" data-do="png">${T.ico('screen')}Save image (1080 × 1350)</button><button type="button" class="btn sm" data-do="bb">${T.ico('say')}Copy as forum table</button><button type="button" class="btn sm ghost" data-do="text">${T.ico('text')}Copy as plain text</button></div></div></div></div>
-<div class="rr-box"><header><b>Time cards</b><small>Paper for the marshals, and a card for every driver to take home</small></header><div class="rr-pad rr-btns">${pick('cards', kinds, out.cards, 'Which cards')}${b.event.groups.length && out.cards !== 'nameless' ? pick('group', groups, out.group, 'Which group') : ''}<button type="button" class="btn sm" data-do="cards">${T.ico('pdf')}Save as PDF to print</button></div><footer>Times from paper are typed in Hall Control: Tools › Paper time cards. They are marked (M).</footer></div></div></div>`; // prettier-ignore
+    return `${P.head(b, 'Export')}<p class="rq-hint rq-said${said.bad ? ' rq-red' : ''}" role="status">${esc(said.text) || `Every export says ${b.isFinal ? 'Final' : 'Provisional'} and carries the name of the event.`}</p><div class="rq-ex"><div><div class="rq-a4" data-shadow="report" role="img" aria-label="Page one of the rally report"></div><div class="rq-btns rq-mid"><button type="button" class="btn primary" data-do="pdf">${T.ico('pdf')}Save the PDF report</button>${P.seg('mono', [['', 'Colour'], ['1', 'Monochrome']], out.mono ? '1' : '', 'Ink')}</div><p class="rq-hint rq-center">Page one. After it: the class results, the stage matrix, a page per stage, side awards and championship, the final check with the audit trail, and a time card per driver.</p></div>
+<div class="rq-stack"><div class="rq-box"><header><b>CSV</b><small>For a spreadsheet or the club website</small><span class="rq-r"><button type="button" class="btn sm" data-do="csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-pad"><div class="rq-btns">${P.seg('csv', [['matrix', 'Stage matrix'], ['runs', 'Every run'], ...(b.champ() ? [['champ', 'Championship'] as [string, string]] : [])], out.csv, 'What to save')}${P.seg('style', [['comma', 'Point: 41.86'], ['semicolon', 'Comma: 41,86']], style, 'How your spreadsheet writes numbers')}</div><pre class="rq-pre" tabindex="0">${esc(lines.slice(0, 8).join('\n'))}${lines.length > 8 ? `\n…  (${T.plural(lines.length - 1, 'row')})` : ''}</pre></div></div>
+<div class="rq-box"><header><b>Forum and social</b><small>An image sized for posting, and a plain-text table</small></header><div class="rq-share"><div class="rq-card" data-shadow="card" role="img" aria-label="The picture to share"></div><div class="rq-stack">${P.seg('subject', subjects, out.subject, 'What to share')}<label class="rq-inline">Time card of ${pick('subject', [['', 'choose a car'], ...cars], out.subject.startsWith('car:') ? out.subject : '', 'Time card of a car')}</label><pre class="rq-pre" tabindex="0">${esc(Sh.text(b, out.subject))}</pre><div class="rq-btns"><button type="button" class="btn sm" data-do="png">${T.ico('screen')}Save image (1080 × 1350)</button><button type="button" class="btn sm" data-do="bb">${T.ico('say')}Copy as forum table</button><button type="button" class="btn sm ghost" data-do="text">${T.ico('text')}Copy as plain text</button></div></div></div></div>
+<div class="rq-box"><header><b>Time cards</b><small>Paper for the marshals, and a card for every driver to take home</small></header><div class="rq-pad rq-btns">${pick('cards', kinds, out.cards, 'Which cards')}${b.event.groups.length && out.cards !== 'nameless' ? pick('group', groups, out.group, 'Which group') : ''}<button type="button" class="btn sm" data-do="cards">${T.ico('pdf')}Save as PDF to print</button></div><footer>Times from paper are typed in Hall Control: Tools › Paper time cards. They are marked (M).</footer></div></div></div>`; // prettier-ignore
   }
   // page one of the report and the picture, as they will be saved: drawn from the same HTML in a shadow root, at the size of the page
   function pictures() {
     const b = book();
     for (const [name, css, html, width] of [
-      ['report', R.CSS + `.pg{width:${A4_PX}px;min-height:${(A4_PX * 297) / 210}px;padding:45px}`, `<div class="pg${out.mono ? ' mono' : ''}">${R.first(b)}</div>`, A4_PX],
+      [
+        'report',
+        R.CSS + `.pg{box-sizing:border-box;width:${A4_PX}px;min-height:${(A4_PX * 297) / 210}px;padding:45px}`,
+        `<div class="pg${out.mono ? ' mono' : ''}">${R.first(b)}</div>`,
+        A4_PX
+      ],
       ['card', Sh.CARD_CSS, Sh.card(b, out.subject), 1080]
     ] as [string, string, string, number][]) {
       // prettier-ignore
@@ -275,10 +280,12 @@ const RallyResultsLib = (function (root: any) {
   }
   // one export: what it did is said on the page (or in a window on another page)
   async function save(what: string, job: () => Promise<{ saved: boolean; path?: string } | undefined>) {
+    say(`${what} is being made…`);
+    if (page === 'export') await draw();
     try {
       const r = await job();
       if (r?.saved) say(`${what} saved: ${r.path}`);
-      else if (r) say('');
+      else say('');
     } catch (e) {
       say(`${what} could not be made: ${(e as Error).message}`, true);
     }
@@ -300,7 +307,7 @@ const RallyResultsLib = (function (root: any) {
   function askReason(o: { title: string; text: string; ok: string; label?: string }): Promise<string | null> {
     return new Promise(done => {
       const d = document.createElement('dialog');
-      d.className = 'rh rh-dlg rh-pad rr-ask';
+      d.className = 'rh rh-dlg rh-pad rq-ask';
       d.innerHTML = `<form method="dialog"><div class="rh-pad-h"><b>${esc(o.title)}</b></div><div class="rh-pad-b"><p>${esc(o.text)}</p><label>${esc(o.label || 'Reason')}<textarea class="rh-reason" maxlength="300" required></textarea></label></div><p class="rh-err" role="alert"></p><div class="rh-pad-f"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">${esc(o.ok)}</button></div></form>`; // prettier-ignore
       let answer: string | null = null;
       const field = d.querySelector('textarea') as HTMLTextAreaElement;
@@ -381,11 +388,18 @@ const RallyResultsLib = (function (root: any) {
       last = AuditTrail.lines(list).find(a => a.correctionId && !a.undoneBy && a.action !== 'undo'),
       may = last && s.hall.event().state !== 'final' && !readOnly,
       foot = `${may ? `<button type="button" class="btn sm ghost" data-undo>${T.ico('undo')}Undo last</button>` : ''}<button type="button" class="btn sm ghost" data-print>${T.ico('pdf')}Print</button><button type="button" class="btn sm ghost" data-all>${all ? 'Only the changes' : 'Everything'}</button>`; // prettier-ignore
-    await HallPads.show('Audit trail', `Every change · who, when, why · ${s.hall.event().name}`, AuditTrail.table(list, s.scene(), all), foot, (b, d) => { // prettier-ignore
-      if ('all' in b.dataset) (d.close(), void audit(!all));
+    await HallPads.show(
+      'Audit trail',
+      `Every change · who, when, why · ${s.hall.event().name}`,
+      AuditTrail.table(list, s.scene(), all),
+      foot,
+      (b, d) => {
+        // prettier-ignore
+        if ('all' in b.dataset) (d.close(), void audit(!all));
       else if ('print' in b.dataset) void save('The audit trail', () => app().exportPdf(AuditTrail.paper(list, s.scene()), book().fileName('audit trail') + '.pdf')); // prettier-ignore
       else if ('undo' in b.dataset) (d.close(), void undo(last!));
-    });
+      }
+    );
   }
   async function undo(a: SF.RallyAuditEntry) {
     const ok = await Dialog.confirm(`${AuditTrail.words(a, session!.scene())}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
@@ -401,11 +415,18 @@ const RallyResultsLib = (function (root: any) {
       e = b.entry(entryId);
     if (!straight && b.resultOf(entryId, stage)?.effects?.length) {
       const foot = `<button type="button" class="btn sm" data-recalc>Recalculate the event…</button><button type="button" class="btn sm ghost" data-edit>Correct this run…</button>`;
-      return void HallPads.show(`Run detail · car ${e?.no} · ${b.stageOf(stage).name}`, `Stage ${stage} · ${b.event.name} · ${b.isFinal ? 'final' : 'provisional'}`, P.effects(b, entryId, stage), foot, (x, d) => { // prettier-ignore
-        d.close();
-        if ('edit' in x.dataset) run(runId, true);
-        else if ('recalc' in x.dataset) void recalculate();
-      });
+      return void HallPads.show(
+        `Run detail · car ${e?.no} · ${b.stageOf(stage).name}`,
+        `Stage ${stage} · ${b.event.name} · ${b.isFinal ? 'final' : 'provisional'}`,
+        P.effects(b, entryId, stage),
+        foot,
+        (x, d) => {
+          // prettier-ignore
+          d.close();
+          if ('edit' in x.dataset) run(runId, true);
+          else if ('recalc' in x.dataset) void recalculate();
+        }
+      );
     }
     if (!locked()) RunReview.open(session, runId, { onAudit: () => void audit() });
   }
@@ -447,7 +468,7 @@ const RallyResultsLib = (function (root: any) {
       };
     if (v.page) return go(v.page as Page);
     if (v.event) return void open({ eventId: v.event });
-    if (v.stagePage) return (view = { ...view, stage: Number(v.stagePage) }), go('stage');
+    if (v.stagePage) return ((view = { ...view, stage: Number(v.stagePage) }), go('stage'));
     if (v.by) return set({ by: v.by as View['by'] });
     if (v.only !== undefined) return set({ only: v.only });
     if (v.cell) return set({ cell: v.cell as View['cell'] });
@@ -484,7 +505,7 @@ const RallyResultsLib = (function (root: any) {
       case 'audit':
         return void audit();
       case 'ties':
-        return void document.getElementById('rr-ties')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return void document.getElementById('rq-ties')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       case 'retry':
         return void session!.retry().then(draw);
       case 'pdf':

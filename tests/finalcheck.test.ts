@@ -21,7 +21,10 @@ test('after the last run: what the Director reads, in the numbers of DATA §6', 
   assert.equal(row(b, 'scrutineering').text, '22 of 22 cars passed scrutineering. Car 9 failed at 18:38 and passed its re-check at 18:52.');
   assert.deepEqual(['noResult', 'unaccepted', 'protests', 'scrutineering', 'maxTimes', 'manual', 'changes', 'ties'].map(id => row(b, id).level), ['ok', 'ok', 'ok', 'ok', 'look', 'look', 'look', 'look']); // prettier-ignore
   // the tie, and how it was decided
-  assert.match(text, /A tie, decided Equal totals of 3:12\.78 · rulebook: first stage time decides 16 Noor Peters Modern Total 3:12\.78 Stage 1 43\.66 P8 · class P4 = 0\.14 on S1 11 Kees Dekker Modern Total 3:12\.78 Stage 1 43\.80 P9 · class P5/);
+  assert.match(
+    text,
+    /A tie, decided Equal totals of 3:12\.78 · rulebook: first stage time decides 16 Noor Peters Modern Total 3:12\.78 Stage 1 43\.66 P8 · class P4 = 0\.14 on S1 11 Kees Dekker Modern Total 3:12\.78 Stage 1 43\.80 P9 · class P5/
+  );
   assert.match(text, /Stage wins: Pieter Jansen 2 · Lotte Visser 2 · Jeroen Bakker 1/);
   assert.doesNotMatch(publishButton(P.check(b)), /disabled/);
   assert.equal(P.check(b).match(/btn primary/g).length, 1, 'one red button');
