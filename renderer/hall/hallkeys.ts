@@ -3,6 +3,9 @@
 // desk has focus. Pure: no page. A cap that cannot be used now is dimmed, never hidden.
 const HallKeysLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  // (loads after the hall)
+  const Keys = (): typeof KeyboardDeviceLib => (node ? require!('../keyboarddevice.js') : root.KeyboardDevice);
   type View = Pick<SF.RallyHallDeskView, 'state' | 'held' | 'attempt' | 'commands' | 'next' | 'group' | 'expected'>;
   const CAPS: [SF.HallCapId, string, string][] = [
     ['call', 'C', 'Call car'],
@@ -112,14 +115,21 @@ const HallKeysLib = (function (root: any) {
   };
   // Where a key goes, or null when Hall Control does nothing with it. `stages`: how many desks there are. `busy`: a field or a window has the keys, so
   // only the backup timing keys and the hall stop count.
-  function read(e: Ev, stages: number, busy = false): SF.HallKeyHit | null {
+  // The keys of the stages are the ones of the settings (keyboarddevice.ts); without the stages themselves F1 to F5.
+  function read(
+    e: Ev,
+    stages: number,
+    busy = false,
+    own?: { stages: readonly Pick<SF.RallyStage, 'stage' | 'id'>[]; settings: SF.Settings }
+  ): SF.HallKeyHit | null {
     const key = String(e.key).toLowerCase(),
       ctrl = e.ctrlKey || e.metaKey;
     if (e.repeat || e.altKey) return null;
     // (Shift+Esc on every key cap: Windows keeps Ctrl+Esc for its Start menu; where the app does get Ctrl+Esc it works too)
     if (key === 'escape' && (ctrl || e.shiftKey)) return { on: 'hall', what: 'stop' };
-    const f = /^f([1-9])$/.exec(key);
-    if (f) return !ctrl && !e.shiftKey && Number(f[1]) <= Math.min(5, stages) ? { on: 'timing', stage: Number(f[1]) } : null;
+    const t = Keys().read(e, own?.stages || Array.from({ length: stages }, (_, i) => ({ stage: i + 1, id: '' })), own?.settings, busy);
+    if (t) return { on: 'timing', stage: t.stage, ...(t.act === 'press' ? {} : { act: t.act }) };
+    if (/^f[1-9]$/.test(key)) return null;
     if (busy) return null;
     if (ctrl) {
       const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || '')?.[1] ?? (/^[1-9]$/.test(key) ? key : '');

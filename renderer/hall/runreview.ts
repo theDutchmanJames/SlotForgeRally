@@ -136,7 +136,8 @@ const RunReviewLib = (function (root: any) {
     afterEnd: 'after the end, ignored',
     overTime: 'after the max time',
     extra: 'extra, ignored',
-    late: 'too late, ignored'
+    late: 'too late, ignored',
+    undone: 'taken back, ignored'
   };
   function crossings(x: Detail, how: SF.RallyCfg['timing']): string {
     const a = attemptOf(x),
@@ -230,10 +231,9 @@ ${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.remo
       cell = sc.event.rotation?.cells.findIndex(c => c[e.groupId || ''] === x.run.stage) ?? -1,
       src = sc.source(x.run.stage),
       a = attemptOf(x),
-      when = x.result?.wall ?? a?.endWall ?? a?.wall,
-      f = src?.facts(x.run.stage);
+      when = x.result?.wall ?? a?.endWall ?? a?.wall;
     const mine = sc.results.filter(r => r.entryId === e.entryId && r.status !== null).sort((p, q) => p.stage - q.stage);
-    return `${T.tile(s, 'lg')}<div><div class="rh-eye">${esc([`Run detail · Stage ${s.stage} ${s.name}`, when ? `run at ${T.hm(when)}` : 'not run yet', e.groupId ? `Group ${e.groupId}` : '', cell >= 0 ? `slot ${cell + 1}` : ''].filter(Boolean).join(' · '))}</div><h3>Correct this run</h3><p>${esc(`Car ${e.no} ${T.nameOf(e)} · ${[T.className(sc.event, e.classId) && e.carName ? `${e.carName} · ${T.className(sc.event, e.classId)}` : e.carName, e.tags.includes('junior') ? 'junior' : ''].filter(Boolean).join(' · ')}${src ? ` · timed by ${src.name}, ${f!.inputs}` : ''}`)}</p></div><div class="rh-x">${mine.length > 1 ? `<span class="rh-other" aria-label="The other stages of this car">${mine.map(r => `<button type="button" data-open="${esc(r.runId)}" title="Stage ${r.stage}: ${esc(T.resultText(r, sc.cfg.timing))}"${r.runId === x.run.runId ? ' aria-current="true"' : ''}>${T.tile(D.stageOf(sc, r.stage), 'sm')}</button>`).join('')}</span>` : ''}<button type="button" class="btn icon ghost" data-close title="Close" aria-label="Close">${T.ico('x')}</button></div>`;
+    return `${T.tile(s, 'lg')}<div><div class="rh-eye">${esc([`Run detail · Stage ${s.stage} ${s.name}`, when ? `run at ${T.hm(when)}` : 'not run yet', e.groupId ? `Group ${e.groupId}` : '', cell >= 0 ? `slot ${cell + 1}` : ''].filter(Boolean).join(' · '))}</div><h3>Correct this run</h3><p>${esc(`Car ${e.no} ${T.nameOf(e)} · ${[T.className(sc.event, e.classId) && e.carName ? `${e.carName} · ${T.className(sc.event, e.classId)}` : e.carName, e.tags.includes('junior') ? 'junior' : ''].filter(Boolean).join(' · ')}${src ? ` · timed by ${src.name}, ${src.inputs}` : ''}`)}</p></div><div class="rh-x">${mine.length > 1 ? `<span class="rh-other" aria-label="The other stages of this car">${mine.map(r => `<button type="button" data-open="${esc(r.runId)}" title="Stage ${r.stage}: ${esc(T.resultText(r, sc.cfg.timing))}"${r.runId === x.run.runId ? ' aria-current="true"' : ''}>${T.tile(D.stageOf(sc, r.stage), 'sm')}</button>`).join('')}</span>` : ''}<button type="button" class="btn icon ghost" data-close title="Close" aria-label="Close">${T.ico('x')}</button></div>`;
   }
 
   // ---- the window ----

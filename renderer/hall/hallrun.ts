@@ -8,7 +8,7 @@ const HallRunLib = (function (root: any) {
   const H: typeof RallyHallLib = node ? require!('../rally/hall.js') : root.RallyHall;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const St: typeof RallyStandingsLib = node ? require!('../rally/standings.js') : root.RallyStandings;
-  const Src: typeof HallSourcesLib = node ? require!('./hallsources.js') : root.HallSources;
+  const Tm: typeof HallTimingLib = node ? require!('./halltiming.js') : root.HallTiming;
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
@@ -48,7 +48,7 @@ const HallRunLib = (function (root: any) {
   }
 
   // what tells a run apart from how it was saved: its attempts, and how many corrections it has
-  const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
+  const shapeOf = (r: SF.RallyRunRecord) => ({ attempts: r.attempts.map(a => [a.n, a.kind, a.end, a.raw.length, a.raw.filter(c => c.undone).length, a.startType ?? '', a.notes.length, a.stopUs ?? '', a.timing?.measuredUs ?? '', (a.penalties || []).length].join()).join(';'), corrections: r.corrections.length }); // prettier-ignore
 
   // the words of a notice for the desk it is about (null: nothing to say)
   function words(n: SF.RallyNotice, no: (id: string | undefined) => string): [string, SF.HallMessage['tone']] | null {
@@ -87,7 +87,8 @@ const HallRunLib = (function (root: any) {
     hall: Hall;
     clock: SF.HallClock;
     store: SF.HallStore;
-    sources?: readonly SF.HallSource[];
+    /** the devices that time the stages; without it only typed times and the keys */
+    timing?: SF.HallTimingOptions;
     records?: SF.HallRecords;
     photos?: Record<string, string>;
     by?: string;
@@ -96,7 +97,7 @@ const HallRunLib = (function (root: any) {
   }) {
     const { hall, clock: time, store } = opts,
       by = opts.by || 'Director',
-      sources = Src.create(opts.sources || []),
+      timing = opts.timing ? Tm.create({ ...opts.timing, event: hall.event, cfgOf: hall.cfgOf, wallAt: us => time.wall() - (time.nowUs() - us) / 1000, lastUs }) : null, // prettier-ignore
       stages = () => hall.event().stages.map(s => s.stage);
     let records = opts.records || {},
       version = 1, // goes up with everything the screen should draw again
@@ -246,11 +247,20 @@ const HallRunLib = (function (root: any) {
       says.set(stage, { text, tone, untilUs: time.nowUs() + us });
       touch();
     }
+    // the attempt on a desk, and when its car was seen last
+    function attemptOn(stage: number): SF.RallyAttempt | null {
+      const d = hall.desk(stage)?.data;
+      return (d?.entryId && hall.runs().find(r => r.entryId === d.entryId && r.stage === stage)?.attempts.find(x => x.n === d.attempt)) || null; // prettier-ignore
+    }
+    function lastUs(stage: number): number | null {
+      const seen = attemptOn(stage)?.raw.filter(c => c.role !== 'marshal') || [];
+      return seen.length ? seen[seen.length - 1].tUs : null;
+    }
     function hint(stage: number) {
       const d = hall.desk(stage)?.data;
       if (!d) return;
-      const a = d.entryId ? hall.runs().find(r => r.entryId === d.entryId && r.stage === stage)?.attempts.find(x => x.n === d.attempt) : null, // prettier-ignore
-        h: SF.HallDeskHint = {
+      const a = attemptOn(stage),
+        h: SF.DeviceDeskHint = {
           stage,
           state: d.state,
           entryId: d.entryId,
@@ -261,11 +271,11 @@ const HallRunLib = (function (root: any) {
         key = JSON.stringify(h);
       if (hinted.get(stage) === key) return;
       hinted.set(stage, key);
-      sources.desk(h);
+      timing?.desk(h);
     }
     function take(o: SF.RallyDeskOutput): SF.RallyDeskOutput {
       const now = time.nowUs();
-      for (const c of o.out) sources.command(c, now);
+      for (const c of o.out) timing?.command(c, now);
       for (const n of o.notices) {
         if (n.kind === 'called') called.set(n.stage, now);
         const w = words(n, id => `Car ${entry(id)?.no ?? '?'}`);
@@ -278,14 +288,67 @@ const HallRunLib = (function (root: any) {
         checkpointSoon();
       }
       if (o.notices.length) for (const f of listeners) f(o.notices);
+      if (waiting.size && o.changed.stages.some(s => waiting.has(s))) rewire();
       return o;
     }
 
+    // ---- what times the stages ----
+    const waiting = new Set<number>(); // the stages that get their new source when their car is done
+    // '' or why the source of a stage cannot change now
+    function mayChange(stage: number): string {
+      const id = hall.onStage(stage);
+      return id ? `Car ${entry(id)?.no ?? '?'} is on stage ${stage}. Change what times it when that car is done.` : '';
+    }
+    // The stages that got another source are made ready for it and bound to it. One with a car on it keeps the source it has until that car is done.
+    function rewire() {
+      if (!timing) return;
+      for (const n of stages()) {
+        if (!timing.moved(n)) {
+          waiting.delete(n);
+          continue;
+        }
+        if (hall.onStage(n)) {
+          if (!waiting.has(n)) say(n, 'This stage gets its new timing source when this car is done.', 'warn');
+          waiting.add(n);
+          continue;
+        }
+        waiting.delete(n);
+        const name = timing.of(n)!.name,
+          to = Tm.fit(
+            hall.event().stages.find(s => s.stage === n)!,
+            opts.timing!.settings()
+          );
+        // (first what the old source still has to hear: no power from a stage it does not time any more)
+        timing.command({ cmd: 'power', stage: n, on: false }, time.nowUs());
+        const o = hall.setStage(n, to || {}, ctx(), `Timed by ${name}`);
+        if (o.error) {
+          say(n, o.error, 'bad');
+          continue;
+        }
+        timing.rewire(n);
+        ready(n);
+        hinted.delete(n);
+        take(o);
+        say(n, `Timed by ${name} from now on.`);
+      }
+    }
+    // the power as the desk has it, for a device that has just come (back)
+    function ready(stage: number) {
+      const on = hall.desk(stage)?.data.power;
+      if (on !== null && on !== undefined) timing?.command({ cmd: 'power', stage, on }, time.nowUs());
+    }
+    function told(n: SF.DeviceNotice) {
+      if (n.kind === 'back') ready(n.stage);
+      const s = n.kind === 'lost' ? timing?.of(n.stage) : null;
+      say(n.stage, s?.keyNow && s.key ? `${n.text} ${s.key} times this stage until it is back.` : n.text, ({ lost: 'bad', missed: 'warn' } as const)[n.kind as 'lost'] || 'info', n.kind === 'lost' ? 20e6 : SAY_US); // prettier-ignore
+    }
+
     // ---- going in ----
-    const sink: SF.HallSink = {
+    const sink: SF.DeviceSink = {
       crossing: c => void take(hall.crossing(c)),
       status: s => void take(hall.status(s)),
-      nowUs: time.nowUs
+      nowUs: time.nowUs,
+      notice: told
     };
     function command(stage: number, name: SF.RallyCommandName, args: SF.RallyCommandArgs = {}, who = by) {
       return take(hall.command(stage, name, args, ctx(who)));
@@ -299,11 +362,22 @@ const HallRunLib = (function (root: any) {
       }
       return o;
     }
-    // the backup key of a stage: the next timing point it waits for
-    const key = (stage: number) => take(hall.crossing({ stage, role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
+    // the backup key of a stage: the next timing point it waits for, when it counts now
+    function key(stage: number) {
+      const why = timing?.whyNoKey(stage);
+      if (why) say(stage, why);
+      else if (opts.timing?.press) opts.timing.press(stage);
+      else take(hall.crossing({ stage, role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
+    }
+    // the last press of it was wrong
+    function undoKey(stage: number) {
+      const o = command(stage, 'undoKey');
+      say(stage, o.error || 'The last press of the key does not count any more.', o.error ? 'warn' : 'info');
+      return o;
+    }
     function tick() {
       const now = time.nowUs();
-      sources.tick(now);
+      timing?.tick(now);
       take(hall.tick(now));
       for (const [s, m] of says)
         if (m.untilUs <= now) {
@@ -329,7 +403,8 @@ const HallRunLib = (function (root: any) {
         cfg = hall.cfg(),
         results = hall.results(),
         view = hall.view(now),
-        rows = new Map<number, SF.RallyStageRow[]>();
+        rows = new Map<number, SF.RallyStageRow[]>(),
+        timed = new Map<number, SF.HallSource | null>();
       return {
         event,
         cfg,
@@ -343,8 +418,8 @@ const HallRunLib = (function (root: any) {
           return rows.get(stage)!;
         },
         records,
-        source: sources.of,
-        sources: sources.list,
+        source: stage => timing?.of(stage, timed) || null,
+        sources: timing?.list(timed) || [],
         calledUs,
         message: stage => says.get(stage) || null,
         entry,
@@ -361,10 +436,18 @@ const HallRunLib = (function (root: any) {
         savedAudit = 0;
         savedRuns.clear();
       } else for (const id of changed) savedRuns.delete(id);
+      // (the stages as what times them now makes them; one with a car on it stays as it was)
+      const kept: string[] = [];
+      if (opts.timing)
+        for (const s of hall.event().stages) {
+          const to = Tm.fit(s, opts.timing.settings());
+          if (to) kept.push(...hall.setStage(s.stage, to, ctx()).changed.runs);
+        }
+      lastEvent = hall.event();
       saveEvent([]);
-      persist(changed === 'all' ? hall.runs().map(r => r.runId) : changed);
+      persist(changed === 'all' ? hall.runs().map(r => r.runId) : [...changed, ...kept]);
       work();
-      sources.start(sink);
+      timing?.start(sink);
       for (const s of stages()) hint(s);
       if (!timer) timer = setInterval(tick, TICK_MS);
       store
@@ -383,7 +466,7 @@ const HallRunLib = (function (root: any) {
       clearTimeout(checkTimer);
       clearTimeout(retryTimer);
       timer = checkTimer = null;
-      sources.stop();
+      timing?.stop();
       await saved();
       if (forget) await store.clearCheckpoint(hall.event().id);
     }
@@ -417,12 +500,17 @@ const HallRunLib = (function (root: any) {
     return {
       hall,
       clock: time,
-      sources,
+      timing,
+      mayChange,
+      rewire,
+      /** something about the devices changed: the screens are drawn again */
+      touch,
       virtual: !!hall.event().simulated,
       ctx,
       command,
       commands,
       key,
+      undoKey,
       take,
       tick,
       scene,

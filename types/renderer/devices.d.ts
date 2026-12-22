@@ -258,6 +258,14 @@ declare namespace SF {
     /** the event and how far it is: 'Winter Stages – Club Night 3 · after stage 3 of 5' */
     title?(): string;
     rulebook?(): unknown;
+    /** the rules of the event itself */
+    overrides?(): Record<string, unknown> | undefined;
     live?(stage: number): StageLive | null;
+    /** what times a stage nobody gave a source (the demo rally: the virtual hall) */
+    fallback?(stage: Pick<RallyStage, 'id'>): StageSource | null;
+    /** '' or why a stage cannot get another source now */
+    mayChange?(stage: number): string;
+    /** the settings of the hardware were changed (settings.stageSources, the backup keys) */
+    changed?(): void;
   }
 }

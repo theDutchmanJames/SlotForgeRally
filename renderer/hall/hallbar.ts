@@ -7,6 +7,7 @@ const HallBarLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
+  const S: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   type Scene = SF.HallScene;
   const { esc, live } = T;
   const isRunning = (s: SF.RallyDeskState) => s === 'Running' || s === 'Countdown';
@@ -141,10 +142,7 @@ const HallBarLib = (function (root: any) {
   }
   const pills = (sc: Scene) =>
     sc.sources
-      .map(x => {
-        const st = x.status();
-        return `<span class="rh-pill${st.state === 'ok' ? '' : st.state === 'warn' ? ' rh-amber' : ' rh-off'}" title="${esc(st.text)}"><i></i><b>${esc(x.name)}</b> ${esc(x.detail)} · ${esc(stagesText(x.stages))}</span>`;
-      })
+      .map(x => `<span class="rh-pill${T.levelClass(x.state)}" title="${esc(x.text)}"><i></i><b>${esc(x.name)}</b> ${esc([x.detail, stagesText(x.stages)].filter(Boolean).join(' · '))}</span>`) // prettier-ignore
       .join('') +
     (sc.unsaved ? `<button type="button" class="btn sm danger" data-hall="retry">${T.plural(sc.unsaved, 'save')} failed · try again</button>` : ''); // prettier-ignore
   const BUTTONS = [
@@ -157,13 +155,41 @@ const HallBarLib = (function (root: any) {
 
   const frame = (sc: Scene) =>
     `<div class="rh-hb-flag" data-bar="stripe"></div><div class="rh-hb-in"><div class="rh-hb-state" data-bar="state"></div><div class="rh-hb-rows">${sc.view.desks.map(d => `<div data-bar="row" data-stage="${d.stage}"></div>`).join('')}</div><div class="rh-hb-clock" data-bar="clock"></div><div class="rh-hb-ctl">${buttons()}<div class="rh-hb-pills"><span data-bar="pills"></span><button type="button" class="btn ghost" data-hall="tools" aria-haspopup="menu">${T.ico('sliders')}Tools</button></div></div></div>`;
+  // a stage in a few words for its card on the Timing Desk
+  const TONES = { Practice: 'prac', CarCalled: 'blue', Ready: 'blue', Countdown: 'bad', JumpStart: 'warn', Running: 'ok', MaxTime: 'warn', DNF: 'warn', Void: 'warn' } as Partial<Record<SF.RallyDeskState, SF.StageLive['tone']>>; // prettier-ignore
+  function stageLive(sc: Scene, stage: number, nowUs: number): SF.StageLive | null {
+    const d = sc.view.desks.find(x => x.stage === stage);
+    if (!d) return null;
+    const e = sc.entry(d.entryId),
+      cfg = sc.cfgOf(stage),
+      clock = D.liveValues(d, sc, nowUs).clock,
+      before = sc.where.find(w => w.stage === stage)?.lastFinisher,
+      busy = d.state === 'Running' || d.state === 'Practice',
+      first = S.roles(cfg.stage).needed[0];
+    return {
+      text: d.held ? 'Stopped by the marshal' : T.stateWord(d.state),
+      tone: d.held ? 'bad' : TONES[d.state] || 'off',
+      ...(busy ? { running: true } : {}),
+      ...(busy && clock ? { clock } : {}),
+      ...(e ? { note: [`car ${e.no} ${T.nameOf(e)}`, busy && !cfg.stage.startFinish ? `${d.state === 'Practice' ? 'practice ' : ''}lap ${Math.min(d.lap, d.laps)} of ${d.laps}` : ''].filter(Boolean).join(' · ') } : {}), // prettier-ignore
+      ...(d.expected
+        ? { armed: [d.expected] }
+        : ['CarCalled', 'Ready', 'Countdown', 'Practice'].includes(d.state)
+          ? { armed: [first] }
+          : {}),
+      ...(d.state === 'Countdown' ? { reds: d.lights.reds } : {}),
+      ...(d.lights.green ? { green: true } : {}),
+      ...(d.power === null ? {} : { power: d.power }),
+      ...(before ? { last: `previous car ${T.time(before.result.shownUs ?? before.result.measuredUs, sc.cfg.timing)}` } : {})
+    };
+  }
   // the whole bar as text, with its moving values (tests)
   function html(sc: Scene): string {
     const rows = sc.view.desks.map(d => `<div class="${rowClass(sc, d)}">${row(sc, d)}</div>`).join('');
     return T.fill(`${stripe(sc)}${state(sc)}${rows}${clock(sc)}${buttons()}${pills(sc)}`, liveValues(sc, sc.view.nowUs));
   }
 
-  const api = { stripe, words, about, state, row, rowClass, clock, liveValues, stagesText, pills, frame, html };
+  const api = { stripe, words, about, state, row, rowClass, clock, liveValues, stagesText, stageLive, pills, frame, html };
   root.HallBar = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -65,8 +65,21 @@ const StageSourcesLib = (function (root: any) {
   const mapOf = (settings: Settings | null | undefined): Map => settings?.stageSources || {};
   const sourceOf = (s: Pick<SF.RallyStage, 'id'>, settings: Settings | null | undefined): SF.StageSource | null => {
     const x = mapOf(settings)[s.id];
-    return x && x.device ? x : null; // (without a device it only keeps a key)
+    return x && x.device ? x : provider.fallback?.(s) || null; // (without a device it only keeps a key)
   };
+  // the same way of timing a stage (its key and its last test aside)
+  const wayOf = (x: SF.StageSource | null) =>
+    x && JSON.stringify([x.device, x.roles.map(r => [r.role, r.lane || 0, r.device, r.input].join()).sort(), !!x.outputs?.lights, !!x.outputs?.power, !!x.outputs?.marshal, !!x.flying]); // prettier-ignore
+  const sameSource = (a: SF.StageSource | null, b: SF.StageSource | null) => wayOf(a) === wayOf(b);
+  // The stages of a change that may not get another source now, each with why (tonight's event: a car is on the stage). Empty: the change can be made.
+  function refused(settings: Settings, next: Map, list: readonly SF.RallyStage[] = known): { stage: SF.RallyStage; why: string }[] {
+    return list.flatMap(s => {
+      const why = sameSource(sourceOf(s, settings), sourceOf(s, { ...settings, stageSources: next }))
+        ? ''
+        : provider.mayChange?.(s.stage) || '';
+      return why ? [{ stage: s, why }] : [];
+    });
+  }
   const same = (a: SF.RallyRoleAt, b: SF.RallyRoleAt) => a.role === b.role && (a.lane || 0) === (b.lane || 0);
 
   // The stage as its source makes it. A lap counter needs a flying start, and what gives the lights, the power and the marshal's button is the source.
@@ -86,7 +99,20 @@ const StageSourcesLib = (function (root: any) {
     }
     return out;
   }
-  const startOf = (s: SF.RallyStage) => S.cfgFor(s, provider.rulebook?.()).run.startType;
+  // (the desks ask it with every change: the settings of a stage are worked out once)
+  const worked = new Map<string, SF.RallyStageCfg>();
+  let rules: unknown = null;
+  function cfgFor(s: SF.RallyStage): SF.RallyStageCfg {
+    const book = provider.rulebook?.(),
+      over = provider.overrides?.();
+    if (book !== rules || worked.size > 100) worked.clear();
+    rules = book;
+    const key = JSON.stringify([s, over]);
+    let c = worked.get(key);
+    if (!c) worked.set(key, (c = S.cfgFor(s, book, over)));
+    return c;
+  }
+  const startOf = (s: SF.RallyStage) => cfgFor(s).run.startType;
 
   // the inputs other stages have already: 'ds|lane:1' → that stage
   function taken(list: readonly SF.RallyStage[], settings: Settings | null | undefined, but?: string) {
@@ -198,7 +224,9 @@ const StageSourcesLib = (function (root: any) {
         else if (d.status.silent) issues.push({ level: 'bad', code: 'notConnected', text: `${d.name} sends nothing` });
         else if (d.status.state !== 'ok') issues.push({ level: 'warn', code: 'device', text: `${d.name}: ${d.status.text.toLowerCase()}` });
       }
-    if (src && !src.tested && !issues.length) issues.push({ level: 'warn', code: 'notTested', text: 'Its sensors are not tested yet' });
+    // (a key and an imaginary car need no test)
+    if (src && !src.tested && !issues.length && device?.facts.inputs !== 'next' && !device?.facts.virtual)
+      issues.push({ level: 'warn', code: 'notTested', text: 'Its sensors are not tested yet' });
     const inputs = device ? device.inputs(stage) : [],
       byKey = device?.facts.inputs === 'next',
       roles = beams(stage).map(at => {
@@ -325,8 +353,13 @@ const StageSourcesLib = (function (root: any) {
   }
 
   // ---- an evening ----
+  // The stage as an evening runs it: as its source makes it. One that nothing times is timed by hand, with the lights on the screen.
+  function forHall(s: SF.RallyStage, settings: Settings, get: Find = registry().get): SF.RallyStage {
+    const src = sourceOf(s, settings);
+    return apply(s, src || { device: Keys.ID, roles: [] }, src ? get(src.device)?.facts : Facts.of(Keys.ID));
+  }
   // Every stage bound to its device. The caller gives its clock and takes crossing(), status() and notice(); it hands on the engine's commands, what the
-  // desks do (for the virtual hall) and a tick at least every 50 ms. The stages it runs must be the applied ones: stages of this object.
+  // desks do (for the virtual hall) and a tick at least every 50 ms. The stages it runs must be the ones of forHall(): stages of this object.
   function bindAll(
     list: readonly SF.RallyStage[],
     settings: () => Settings,
@@ -343,52 +376,67 @@ const StageSourcesLib = (function (root: any) {
       notice: n => sink.notice?.(n),
       status: s => sink.status(s),
       crossing(c) {
-        last.set(c.stage, c.tUs);
+        if (c.role !== 'marshal') last.set(c.stage, c.tUs);
         sink.crossing(c);
       }
     };
-    const made = list.map(s => {
+    const wire = (s: SF.RallyStage) => {
       const src = sourceOf(s, settings()),
-        stage = apply(s, src, src ? get(src.device)?.facts : null),
-        cfg = cfgOf?.(s.stage);
+        stage = forHall(s, settings(), get);
       return {
         stage,
         src,
         bound: src
           ? D.bindStage(stage, src.roles, hear, {
               ...rest,
-              cfg: cfg || S.cfgFor(stage, provider.rulebook?.()),
+              cfg: cfgOf?.(s.stage) || cfgFor(stage),
               device: src.device,
               outputs: src.outputs
             })
           : null
       };
-    });
+    };
+    const made = list.map(wire);
     const at = (n: number) => made.find(m => m.stage.stage === n) || null;
+    const byKey = (src: SF.StageSource | null) => !!src && get(src.device)?.facts.inputs === 'next';
     // the backup keys: a press of a stage's key while its source does not answer (or always)
     const hall = D.toHall(sink),
       off = D.onEvent((id, e) => {
         if (id !== Keys.ID) return;
         const m = at(Number(e.input.slice(4)));
-        if (!m || m.src?.device === Keys.ID || !Keys.counts(settings(), answers(m.src, get))) return;
+        if (!m || byKey(m.src) || !Keys.counts(settings(), answers(m.src, get))) return;
         hear.crossing({ stage: m.stage.stage, role: 'next', tUs: hall(e.at), source: Keys.ID });
       });
     return {
       stages: made.map(m => m.stage),
       view: (n: number) => {
-        const m = at(n);
-        return m
-          ? view(
-              list.find(s => s.id === m.stage.id)!,
-              settings(),
-              list,
-              get
-            )
-          : null;
+        const s = list.find(x => x.stage === n);
+        return s ? view(s, settings(), list, get) : null;
       },
       facts: (n: number) => get(at(n)?.src?.device || '')?.facts || null,
       /** µs of the last crossing of a stage, on the clock of the hall */
       last: (n: number) => last.get(n) ?? null,
+      /** whether the key of a stage counts now: '' or why not */
+      whyNoKey(n: number): string {
+        const src = at(n)?.src || null;
+        if (byKey(src) || Keys.counts(settings(), answers(src, get))) return '';
+        return settings().backupKeys === 'never'
+          ? 'The backup keys are off (App Settings › Timing hardware › Keyboard).'
+          : `${get(src!.device)?.name || 'Its source'} times this stage: the key only counts while it does not answer.`;
+      },
+      /** a stage whose source is not the one it was bound to any more */
+      moved: (n: number) => {
+        const s = list.find(x => x.stage === n);
+        return !!s && !sameSource(at(n)?.src || null, sourceOf(s, settings()));
+      },
+      /** binds a stage again, to the source it has now */
+      rewire(n: number) {
+        const i = made.findIndex(m => m.stage.stage === n);
+        if (i < 0) return;
+        made[i].bound?.off();
+        made[i] = wire(list.find(s => s.stage === n)!);
+        last.delete(n);
+      },
       command: (c: SF.RallyDeskCommand, nowUs: number) => at(c.stage)?.bound?.command(c, nowUs),
       desk: (d: SF.DeviceDeskHint) => at(d.stage)?.bound?.desk?.(d),
       tick(nowUs: number) {
@@ -415,6 +463,8 @@ const StageSourcesLib = (function (root: any) {
     numbers,
     sourceOf,
     apply,
+    forHall,
+    refused,
     startOf,
     taken,
     check,

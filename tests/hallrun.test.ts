@@ -1,36 +1,68 @@
 // Hall Control: the running hall (renderer/hall/hallrun.ts) with its storage and sources: saving, failing and trying again, the checkpoint after a crash,
 // the virtual hall and the backup keys, and the calls of the app's storage (hallstore.ts).
 process.env.TZ = 'UTC';
-const { test } = require('node:test'),
+const { test, after } = require('node:test'),
   assert = require('node:assert/strict');
 const Scene = require('../tools/qa/fixtures/hall-scene.cts'),
   H = require('../renderer/rally/hall.js'),
   Run = require('../renderer/hall/hallrun.js'),
-  Src = require('../renderer/hall/hallsources.js'),
+  Tm = require('../renderer/hall/halltiming.js'),
+  Bar = require('../renderer/hall/hallbar.js'),
+  Src = require('../renderer/stagesources.js'),
+  D = require('../renderer/devices.js'),
+  DF = require('../renderer/devicefacts.js'),
+  Keys = require('../renderer/keyboarddevice.js'),
+  Virtual = require('../renderer/virtualhall.js'),
+  LapBoxes = require('../renderer/lapboxes.js'),
+  Ds = require('../renderer/dstiming.js'),
+  DsSim = require('../renderer/dssim.js'),
+  Hardware = require('../renderer/hardware.js'),
+  Fake = require('./fixtures/rally/fakeboard.ts'),
   Store = require('../renderer/hall/hallstore.js'),
   Demo = require('../renderer/hall/halldemo.js');
 type Any = any; // the engine's records
 
 const T0 = Date.UTC(2026, 11, 22, 19, 0);
-// a hall on a clock that is moved by hand
-function demo(more: Any = {}) {
+// the devices of the evening: two boards, a DS-200, the virtual hall and the keyboard
+let settings: Any = {};
+const boards = Fake.create([Fake.HALL, Fake.B], DF.of('board')),
+  ds = Ds.createLink({ now: () => performance.now() }),
+  virtual = Virtual.create(),
+  keys = Keys.create({ settings: () => settings });
+D.register(boards.kind);
+D.register(LapBoxes.ds({ link: ds, settings: () => ({ dsType: 'ds200' }), lanes: Ds.lanes, typeName: Hardware.dsTypeName }));
+D.register(virtual.kind);
+D.register(keys.kind);
+ds.setConnected(true, 'ds200');
+virtual.set(true);
+const open: Any[] = [];
+after(() => Promise.all(open.map(s => s.stop())));
+// a hall on a clock that is moved by hand; who: what times stage 1, 2, …
+function demo(who: string[] = [], more: Any = {}) {
+  open.at(-1)?.timing.stop(); // (the devices belong to one hall at a time)
   let steady = 0;
   const clock = Run.clock({ wall: T0, us: 0, steady: () => steady }),
-    hall = H.create({ event: { ...Demo.event(T0), ...more.event }, nowUs: 0, wall: T0 }),
-    store = more.store || Store.memory(),
-    sources = more.sources ? more.sources(hall) : [Src.virtual({ event: hall.event(), cfgOf: hall.cfgOf, noise: { beamMiss: 0 } })],
-    s = Run.create({ hall, clock, store, sources });
-  sourcesOn(s);
-  return { s, hall, store, go: (ms: number) => { for (let t = 0; t < ms; t += 20) { steady += 20; s.tick(); } } }; // prettier-ignore
+    event = { ...Demo.event(T0), ...more.event },
+    hall = H.create({ event, nowUs: 0, wall: T0 }),
+    store = more.store || Store.memory();
+  settings = {};
+  Src.setProvider({ list: () => event.stages.map(Tm.own), fallback: Tm.fallback(event), mayChange: (n: number) => s.mayChange(n), changed: () => s.rewire() }); // prettier-ignore
+  who.forEach((device, i) => device && give(event, i + 1, device));
+  const s: Any = Run.create({ hall, clock, store, timing: { settings: () => settings, press: keys.press, noise: { beamMiss: 0 } } });
+  s.start();
+  open.push(s);
+  return { s, hall, store, event, go: (ms: number) => { for (let t = 0; t < ms; t += 20) { steady += 20; s.tick(); } } }; // prettier-ignore
 }
-// (as start() does, without its timer)
-function sourcesOn(s: Any) {
-  s.sources.start({ crossing: (c: Any) => s.take(s.hall.crossing(c)), status: (x: Any) => s.take(s.hall.status(x)), nowUs: s.clock.nowUs });
+function give(event: Any, stage: number, device: string) {
+  const list = event.stages.map(Tm.own);
+  settings = { ...settings, stageSources: Src.assign(settings, list[stage - 1], { device }, list) };
+  settings = { ...settings, stageSources: Src.patch(settings, list[stage - 1], { tested: 1 }) };
 }
 const stateOf = (hall: Any, n: number) => hall.desk(n).data.state;
 
 test('the virtual hall drives every kind of stage from the call to the result', async () => {
   const { s, hall, store, go } = demo();
+  assert.deepEqual(s.scene(1).sources.map((p: Any) => [p.name, p.stages]), [['Virtual hall', [1, 2, 3, 4, 5]]]); // prettier-ignore
   store.kept.events[hall.event().id] = { event: hall.event() };
   for (const n of [1, 2, 3, 4]) assert.equal(s.commands(n, ['next', 'practice']).error, undefined);
   go(70000); // (two practice runs of the hill take about a minute)
@@ -47,8 +79,9 @@ test('the virtual hall drives every kind of stage from the call to the result', 
     'marked as simulated'
   );
 });
-test('a stage timed by the keyboard: its key is every beam', () => {
-  const { s, hall, go } = demo({ sources: () => [Src.keyboard([1, 2, 3, 4, 5])], event: { stages: Demo.event(T0).stages.map((x: Any) => ({ ...x, lightsBy: 'software' })) } }); // prettier-ignore
+test('a stage timed by the keyboard: its key is every beam, and a press can be taken back', () => {
+  const { s, hall, go } = demo(['', 'keyboard']);
+  assert.equal(hall.cfgOf(2).stage.lightsBy, 'software');
   s.commands(2, ['next', 'arm', 'start']);
   go(8000);
   assert.equal(stateOf(hall, 2), 'Running', 'the lights on the screen give the green');
@@ -58,6 +91,103 @@ test('a stage timed by the keyboard: its key is every beam', () => {
   }
   assert.equal(stateOf(hall, 2), 'Finished');
   assert.equal(hall.results().find((r: Any) => r.stage === 2).marks.M, true, 'a manual time');
+  s.undoKey(2);
+  assert.equal(stateOf(hall, 2), 'Running', 'that was not the finish');
+  go(1000);
+  s.key(2);
+  assert.equal(stateOf(hall, 2), 'Finished');
+  assert.equal(hall.runs().find((r: Any) => r.stage === 2).attempts.at(-1).raw.filter((c: Any) => c.undone).length, 1, 'it is still in the list'); // prettier-ignore
+});
+
+test('a night with a board on stages 1 to 3, a DS on 4, the key on 5: starts, lights, power and the words on the screens', () => {
+  boards.commands.length = 0;
+  const { s, hall, go } = demo(['board:A', 'board:A', 'board:A', 'ds', 'keyboard'], { event: { simulated: false } }),
+    sc = s.scene(1),
+    of = (n: number) => sc.source(n);
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => hall.cfgOf(n).run.startType), ['standing', 'standing', 'standing', 'flying', 'standing']); // prettier-ignore
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => hall.cfgOf(n).stage.lightsBy), ['board', 'board', 'board', 'none', 'software']); // prettier-ignore
+  assert.deepEqual([of(2).name, of(2).inputs, of(2).outputs, of(2).text], ['Hall board', 'start · split 1 · split 2 · finish', 'lights · power', '4 ms']); // prettier-ignore
+  assert.deepEqual([of(4).inputs, of(4).outputs], ['lap line', 'no lights/power']);
+  assert.deepEqual([of(5).inputs, of(5).outputs, of(5).keyNow], ['F5 is every beam', 'lights on the screen', true]);
+  assert.deepEqual(sc.sources.map((p: Any) => [p.name, p.stages, p.state]), [['Hall board', [1, 2, 3], 'ok'], ['DS-200', [4], 'ok'], ['Keyboard', [5], 'ok']]); // prettier-ignore
+  assert.deepEqual(Src.light(settings, s.timing.stages).map((x: Any) => x.level), ['ok', 'ok', 'ok', 'ok', 'ok'], 'the Status Light says the same'); // prettier-ignore
+  assert.match(Bar.pills(sc), /Hall board<\/b> Mega · COM3 · S1–3/);
+  // the lights and the power of stage 2 are the board's; stage 5 has its lights on the screen
+  s.commands(2, ['next', 'arm', 'start']);
+  s.command(5, 'call', { entryId: 'e13', override: true, reason: 'free stage' });
+  s.commands(5, ['arm', 'start']);
+  const sent = (n: number) => boards.commands.filter((x: Any) => x.c.stage === n).map((x: Any) => x.c.cmd);
+  assert.ok(sent(2).includes('power') && sent(2).includes('countdown'), sent(2).join());
+  assert.deepEqual(sent(5), []);
+  boards.status('A', 2, 'green', performance.now());
+  go(8000);
+  assert.deepEqual([stateOf(hall, 2), stateOf(hall, 5)], ['Running', 'Running']);
+  // the box times a flying start with its own laps
+  s.commands(4, ['next', 'arm']);
+  go(1000);
+  ds.feed(DsSim.frame({ model: 'ds200', seq: 1, lane: 1, counter: 0, marker: true }));
+  assert.equal(stateOf(hall, 4), 'Running', 'the first crossing starts the clock');
+  assert.equal(Bar.stageLive(s.scene(1), 4, s.clock.nowUs()).text, 'Running');
+});
+
+test('a device that is lost and comes back during a run: the desk says it, the key counts only in between', () => {
+  boards.commands.length = 0;
+  const { s, hall, go } = demo(['board:A', 'board:A']);
+  s.commands(2, ['next', 'arm', 'start']);
+  boards.status('A', 2, 'green', performance.now());
+  assert.equal(stateOf(hall, 2), 'Running');
+  const raw = () =>
+    hall
+      .runs()
+      .find((r: Any) => r.stage === 2)
+      .attempts.at(-1).raw;
+  go(3000);
+  s.key(2);
+  assert.equal(raw().length, 0, 'the board answers: the key does nothing');
+  assert.match(s.scene(2).message(2).text, /Hall board times this stage: the key only counts while it does not answer/);
+  boards.set('A', false);
+  assert.match(s.scene(2).message(2).text, /Hall board does not answer.*F2 times this stage until it is back/);
+  const lost = s.scene(2).source(2);
+  assert.deepEqual([lost.state, lost.text, lost.keyNow], ['bad', 'lost · F2 times it', true]);
+  assert.equal(s.scene(2).sources[0].state, 'bad');
+  assert.equal(Src.light(settings, s.timing.stages)[1].level, 'bad');
+  go(1000);
+  s.key(2);
+  assert.equal(raw().length, 1);
+  boards.commands.length = 0;
+  boards.set('A', true);
+  assert.match(s.scene(2).message(2).text, /is back/);
+  assert.deepEqual(boards.commands.filter((x: Any) => x.c.stage === 2).map((x: Any) => [x.c.cmd, x.c.on]), [['power', true]], 'it hears that the power is on'); // prettier-ignore
+  assert.equal(s.scene(2).source(2).state, 'ok');
+});
+
+test('another source for a stage during the event: only when no car is on it', () => {
+  const { s, hall, event, go } = demo(['board:A', 'board:A']);
+  s.commands(1, ['next', 'arm', 'start']);
+  boards.status('A', 1, 'green', performance.now());
+  // the Timing Desk asks first
+  const list = event.stages.map(Tm.own),
+    next = Src.assign(settings, list[0], { device: 'ds' }, list);
+  assert.match(Src.refused(settings, next, list)[0].why, /^Car \d+ is on stage 1\. Change what times it when that car is done\.$/);
+  assert.deepEqual(Src.refused(settings, Src.assign(settings, list[1], { device: 'ds' }, list), list), [], 'stage 2 is free');
+  // and a change that came in anyway waits for the car
+  settings = { ...settings, stageSources: next };
+  s.rewire();
+  assert.equal(hall.cfgOf(1).run.startType, 'standing');
+  go(5000);
+  s.command(1, 'stop');
+  s.command(1, 'accept');
+  const before = hall.results().find((r: Any) => r.stage === 1).measuredUs;
+  assert.equal(hall.cfgOf(1).run.startType, 'flying', 'a DS: from now on a flying start');
+  assert.equal(s.scene(1).source(1).kind, 'ds');
+  assert.equal(hall.audit().find((a: Any) => a.action === 'stageSource').reason, 'Timed by DS-200');
+  // the run that was driven with the lights keeps its time, also when everything is worked out again
+  hall.recalculate({ overrides: {} }, s.ctx());
+  assert.equal(hall.results().find((r: Any) => r.stage === 1).measuredUs, before);
+  // and back: the stage is what it was
+  settings = { ...settings, stageSources: Src.assign(settings, list[0], { device: 'board:A' }, list) };
+  s.rewire();
+  assert.deepEqual([hall.cfgOf(1).run.startType, hall.cfgOf(1).stage.lightsBy], ['standing', 'board']);
 });
 
 const scene = Scene.at2043();
