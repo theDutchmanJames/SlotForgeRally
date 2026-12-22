@@ -331,8 +331,8 @@ again as if they came in commands.
 ## 11. Changes against the draft (2026-12-22)
 
 1. **`ARM go=1`** is new. Without it a car that crosses the start beam while it is put on the line would begin the run before the countdown.
-2. **Style `G` and `START r=`** are new. The engine lights 0–10 reds and waits 0.5–2 s after the last one; `R` waits at least a full step. The board has five reds, so of
-   more than five the app sends five.
+2. **Style `G` and `START r=`** are new. The engine lights 0–10 reds and waits 0.5–2 s after the last one; `R` waits at least a full step. The board has five reds: with
+   more, the app sends five and a longer wait, so the green comes at the engine's moment.
 3. **`K <seq>`** names the last event, so a lost last line before a silence is noticed within half a second.
 4. **`H` and `M` in the hello block** have number 0 (a state). A pressed button is told too.
 5. **`E gone`** is followed by the events that are left. `I re <last>` always ends the answer.

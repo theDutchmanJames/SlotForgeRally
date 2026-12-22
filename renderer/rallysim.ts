@@ -1,3 +1,4 @@
+// (its global is RallyBoardSim: RallySim is the hall simulator of the engine, renderer/rally/sim.ts)
 // The virtual SlotForge Rally board: the protocol of docs/slotforge-rally/PROTOCOL.md and the board's own reactions, a port of the sketch's logic
 // (firmware/SlotForgeRally/rally_core.h, function by function under the same names). tests/rally-scenarios/*.txt are run by both, so the two cannot drift
 // apart. It speaks bytes like a serial port, so the link (rallylink.ts) is used unchanged; asPort() is a Web Serial-like port for the app's serial code.
@@ -5,7 +6,7 @@
 // Pure apart from asPort(): the page or a test drives it with tick() and write(bytes); what the board "sends" comes out of onData(f). Unlike a real board it
 // has no loop latency: every step happens at its exact time, and GO is the scheduled go. setPin(), beam() and marshal() are the world outside;
 // drive() sends a car over a stage. o.features makes it an older sketch (CAPS without 'cut', 'start' ...), o.ppm a clock that runs too fast.
-const RallySimLib = (function (root: any) {
+const RallyBoardSimLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const K: typeof RallyLinkLib = typeof module !== 'undefined' ? require!('./rallylink.js') : root.RallyLink;
   type InRole = SF.RallyBoardInRole;
@@ -1227,8 +1228,8 @@ const RallySimLib = (function (root: any) {
     return sim;
   }
   const api = { createSim };
-  root.RallySim = api;
+  root.RallyBoardSim = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
 })(typeof window !== 'undefined' ? window : globalThis);
-declare var RallySim: typeof RallySimLib;
+declare var RallyBoardSim: typeof RallyBoardSimLib;

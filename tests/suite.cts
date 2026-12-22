@@ -258,6 +258,7 @@ module.exports = [
   ['rallysim.test.js', 'node-test'],
   ['rallyboards.test.js', 'node-test'],
   ['rallysketch.test.js', 'node-test'],
+  ['rally-board-hall.test.js', 'node-test'],
   ['hwdesk.test.js', 'node-test'],
   ['audiobooth.test.js', 'node-test'],
   ['widgetworkshop.test.js', 'node-test'],

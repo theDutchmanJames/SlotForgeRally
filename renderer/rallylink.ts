@@ -761,6 +761,8 @@ const RallyLinkLib = (function (root: any) {
       ticksSinceHello = 0,
       lastSeq = 0,
       seqKnown = false,
+      lastTick = 0, // (the board's clock at its last tick)
+      unsure: { lost: number[]; wait: any[] } | null = null, // the port was closed and open again: is it the same boot? any: parsed messages
       gap: { at: number; tries: number; to: number; got: Map<number, any> } | null = null, // any: parsed event messages
       pingAt = 0;
     const L = {
@@ -787,6 +789,8 @@ const RallyLinkLib = (function (root: any) {
       sketch: () => sketchState(L.version, L.features, L.otherSketch, o.expects || VERSION),
       toPc: (boardUs: number) => clock.toPc(boardUs),
       lastSeq: () => lastSeq,
+      // every event so far is in, and in order
+      settled: () => L.connected && !unsure && !gap && clock.known(),
       on(f: (e: SF.RallyBoardMessage) => void) {
         subs.add(f);
         return () => void subs.delete(f);
@@ -808,6 +812,9 @@ const RallyLinkLib = (function (root: any) {
         asked = [];
         read = lineReader();
         if (!on) {
+          // (the numbers stay: a board that did not restart, an ESP32, sends what was missed. Its first tick tells)
+          if (seqKnown) unsure = { lost: unsure ? unsure.lost : busySlots(), wait: [] };
+          gap = null;
           L.ready = false;
           L.version = null;
           L.otherSketch = null;
@@ -817,7 +824,6 @@ const RallyLinkLib = (function (root: any) {
           open.forEach(j => j && j.done({ ok: false, text: 'disconnected' }));
           dump = null;
           clock.reset();
-          // (the numbers stay: a board that did not restart, an ESP32, sends what was missed)
         } else L.send(C.hello());
       },
       send,
@@ -988,14 +994,14 @@ const RallyLinkLib = (function (root: any) {
     }
 
     // ---- receiving ----
+    const busySlots = () => L.slots.filter(s => s && ['armed', 'countdown', 'running'].includes(s.state)).map(s => s!.slot);
     // the board started again: a new clock, new numbers, an empty history, and its runs are gone
-    function restarted() {
-      const lost = L.slots.filter(s => s && ['armed', 'countdown', 'running'].includes(s.state)).map(s => s!.slot);
+    function restarted(lost = busySlots(), keepSlots = false) {
       L.boot++;
       lastSeq = 0;
       seqKnown = true;
       gap = null;
-      L.slots = [];
+      if (!keepSlots) L.slots = []; // (the hello block after a new connection has told them already)
       L.held.clear();
       L.safe = false;
       emit({ type: 'restart', boot: L.boot, lost });
@@ -1099,10 +1105,25 @@ const RallyLinkLib = (function (root: any) {
     }
     function one(m: any, text: string, arrival: number) {
       // any: as above
+      if (unsure && (m.seq !== undefined || m.type === 'ack')) {
+        if (m.type === 'ack') pingAt = 0;
+        unsure.wait.push([m, text]);
+        return;
+      }
       if (dump && ['in', 'out', 'slotOption', 'option', 'id'].includes(m.type)) dump.lines++;
       switch (m.type) {
         case 'tick':
           ticksSinceHello++;
+          if (unsure) {
+            const u = unsure;
+            unsure = null;
+            clock.tick(m.us, arrival);
+            if (m.us < lastTick) restarted(u.lost, true);
+            lastTick = m.us;
+            for (const [w, t] of u.wait) one(w, t, arrival);
+            return;
+          }
+          lastTick = m.us;
           if (clock.tick(m.us, arrival)) restarted();
           return;
         case 'hello': {

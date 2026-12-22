@@ -282,6 +282,7 @@
     "storage-space.ts",
     "tests/format.test.ts",
     "tests/lint.test.ts",
+    "tests/rally-board-hall.test.ts",
     "tests/rallyboards.test.ts",
     "tests/rallylink.test.ts",
     "tests/rallysim.test.ts",

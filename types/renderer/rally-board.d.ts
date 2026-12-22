@@ -158,7 +158,19 @@ declare namespace SF {
   }
   /** what the hall may want to show: not a time */
   interface RallyBoardHint {
-    kind: 'double' | 'held' | 'clear' | 'safe' | 'restart' | 'runLost' | 'checkRun' | 'marshalUp' | 'refused' | 'silent' | 'back';
+    kind:
+      | 'double'
+      | 'held'
+      | 'clear'
+      | 'safe'
+      | 'restart'
+      | 'runLost'
+      | 'checkRun'
+      | 'marshalStop'
+      | 'marshalUp'
+      | 'refused'
+      | 'silent'
+      | 'back';
     uid: string | null;
     stage?: number;
     role?: RallyBoardInRole;
@@ -178,8 +190,12 @@ declare namespace SF {
     powerOffAtFinish?: boolean;
     /** when the countdown switches the power on */
     power?: 'always' | 'countdown' | 'green';
-    /** the car stands on the beam: a jump is the beam clearing */
-    onTheBeam?: boolean;
+    /** false: the engine lights the lamps itself (software lights), the board only shows them */
+    boardLights?: boolean;
+    /** leaving this long before the go is no jump: the board cannot know that, so the engine judges */
+    jumpToleranceMs?: number;
+    /** two cars at once, one per lane: more than one slot can run, so the board only times and switches */
+    parallel?: boolean;
   }
   /** which board slot times a stage */
   interface RallyBoardSource {
@@ -212,19 +228,6 @@ declare namespace SF {
     degraded: string[];
     health: { silentMs: number | null; replyMs: number | null; errors: number; ppm: number | null; ppmSure: boolean };
   }
-  /** the engine's commands per stage (ENGINE-SPEC §3.14) */
-  type RallyBoardCommand =
-    | { cmd: 'power'; stage: number; on: boolean }
-    | { cmd: 'arm'; stage: number; maxCutUs: number }
-    | {
-        cmd: 'countdown';
-        stage: number;
-        schedule: { reds: number; intervalMs: number; delayMs: number };
-        onJump: 'abort' | 'continue';
-        maxCutUs: number;
-      }
-    | { cmd: 'lights'; stage: number; reds?: number; green?: boolean }
-    | { cmd: 'abortCountdown' | 'disarm' | 'marshalAck' | 'finished'; stage: number };
 }
 /** the sketch as the app carries it (renderer/rallysketch.js, made by tools/pack-rally-sketch.ts) */
 declare var RallySketch: {

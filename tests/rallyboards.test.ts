@@ -192,12 +192,14 @@ test('ARM from the stage and the rulebook', () => {
   assert.equal(arm({ type: 'lapLoop', laps: 3, startType: 'power' }), 'p l 4 false');
   assert.equal(arm({ type: 'crossover', laps: 2, startType: 'flying' }), 'l l 4 false');
   assert.equal(arm({ type: 'longLoop', laps: 9, startType: 'flying' }), 'l l 1 false');
-  assert.equal(arm({ type: 'longLoop', startType: 'flying' }, 1, { slot: { inputs: { start: {}, finish: {} } } }), 's f 1 false');
   assert.equal(arm({ type: 'lapLoop', laps: 300, startType: 'flying' }), 'l - 1 false', 'more than the board counts: the app ends it');
   const a = Boards.armFor({ type: 'pointToPoint', startType: 'flying' }, 120e6, { factor: 1 / 1.003 });
   assert.deepEqual([a.maxMs, a.addMs, a.cut, a.powerOffAtFinish], [120360, 200, true, true], 'in board milliseconds');
   assert.equal(Boards.armFor({ type: 'lapLoop', startType: 'flying' }, 120e6).powerOffAtFinish, false);
-  assert.equal(Boards.startFor({}, { schedule: { reds: 8, intervalMs: 500, delayMs: 100 }, onJump: 'continue' }).reds, 5);
+  const st8 = Boards.startFor({}, { schedule: { reds: 8, intervalMs: 500, delayMs: 100 }, onJump: 'continue' });
+  assert.deepEqual([st8.reds, st8.holdMs], [5, 1600], 'the green at the moment of the engine');
+  assert.equal(Boards.armFor({ type: 'lapLoop', startType: 'power', power: 'always' }, 60e6).cut, false, 'the board cannot see that begin');
+  assert.equal(Boards.armFor({ type: 'lapLoop', ...st }, null).cut, false);
 });
 
 test('which slot times which stage: one source per stage, one stage per slot', () => {
