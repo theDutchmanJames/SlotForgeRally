@@ -349,6 +349,23 @@
     "renderer/stagebinding.ts",
     "renderer/rallysample.ts",
     "renderer/rallywidgets.ts",
-    "renderer/layouts/rally.ts"
+    "renderer/layouts/rally.ts",
+    "renderer/devices.ts",
+    "renderer/devicefacts.ts",
+    "renderer/keyboarddevice.ts",
+    "renderer/virtualhall.ts",
+    "renderer/lapboxes.ts",
+    "renderer/stagesources.ts",
+    "tests/devices.test.ts",
+    "tests/keyboarddevice.test.ts",
+    "tests/stagesources.test.ts",
+    "types/renderer/devices.d.ts",
+    "renderer/halldevices.ts",
+    "renderer/portpicker.ts",
+    "renderer/connectcard.ts",
+    "renderer/stagetest.ts",
+    "renderer/stagehw.ts",
+    "renderer/stagehwview.ts",
+    "tests/stagehw.test.ts"
   ]
 }

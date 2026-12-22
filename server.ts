@@ -184,7 +184,19 @@ const FIELDS = {
   pad: ['group', 'lane', 'amount']
 };
 // (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
-const PRIVATE_KEYS = ['hwDiagnostics', 'dsSerial', 'heatEdits', 'assignments', 'hwIgnored', 'tmDevice', 'abDevice', 'dsDevice', 'mgDevice'];
+const PRIVATE_KEYS = [
+  'hwDiagnostics',
+  'dsSerial',
+  'heatEdits',
+  'assignments',
+  'hwIgnored',
+  'tmDevice',
+  'abDevice',
+  'dsDevice',
+  'mgDevice',
+  'devices',
+  'stageSources'
+];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
 // a clean copy of a command that may go to the race, or null
 function cleanCommand(c: any) {

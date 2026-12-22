@@ -82,7 +82,7 @@ const HwDeskLib = (function (root: any) {
   // the big card on top: what counts the laps (or nothing), how it stands, a few facts, and its buttons
   // o: { id ('none' or an interface), name, kicker, tone, state, facts: [[value, word]], actions: [{ id, label, primary, icon }] }
   function heroHtml(o: SF.HwHero) {
-    return `<section class="hd-hero ${o.tone === 'use' ? 'ok' : o.tone === 'warn' || o.tone === 'none' ? 'warn' : ''}" aria-label="${esc(o.name)}"><span class="hd-dev">${((ICON as Record<string, (d: number) => string>)[o.id] || ICON.none)(46)}</span><div class="hd-id"><span class="hd-k">${esc(o.kicker)}</span><h1>${esc(o.name)}</h1><span class="hd-state ${o.tone === 'use' ? 'ok' : o.tone === 'ready' ? 'ready' : o.tone === 'off' ? 'off' : 'warn'}" role="status"><i aria-hidden="true"></i>${esc(o.state)}</span>${
+    return `<section class="hd-hero${o.slim ? ' slim' : ''} ${o.tone === 'use' ? 'ok' : o.tone === 'warn' || o.tone === 'none' ? 'warn' : ''}" aria-label="${esc(o.name)}"><span class="hd-dev">${((ICON as Record<string, (d: number) => string>)[o.id] || ICON.none)(46)}</span><div class="hd-id"><span class="hd-k">${esc(o.kicker)}</span><h1>${esc(o.name)}</h1><span class="hd-state ${o.tone === 'use' ? 'ok' : o.tone === 'ready' ? 'ready' : o.tone === 'off' ? 'off' : 'warn'}" role="status"><i aria-hidden="true"></i>${esc(o.state)}</span>${
       o.facts && o.facts.length
         ? `<div class="hd-facts">${o.facts.map(([v, w]: (string | number | undefined)[]) => `<span>${v !== '' && v !== undefined ? `<b>${esc(v)}</b>` : ''}${esc(w)}</span>`).join('')}</div>`
         : ''

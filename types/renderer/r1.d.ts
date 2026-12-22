@@ -282,6 +282,8 @@ declare namespace SF {
   /** the big band of the Timing hardware desk (hwdesk.ts heroHtml): the device, its state, its facts and its buttons */
   interface HwHero {
     id: string;
+    /** the lower card of a device page */
+    slim?: boolean;
     name?: string;
     kicker?: string;
     state?: string;

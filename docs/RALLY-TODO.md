@@ -58,3 +58,13 @@ git grep -nE "safetycar|pushsave|\bbop\b|tokensystem|swapSeats|shootout|resource
 ```
 
 Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserve needsattention aiopit aiostrategy safetycartarget stinttime tokenclock enduroclock stints currentdriver nextdriver swaptimer swapsignal`; icons `safetycar pushsave tokens resources`; help topics `resources resourcerecovery servicestop swapseats endurance bop safetycar pushsave tokens`; CSS colours `--c-sc --c-ps --c-bop --c-tok --c-resource`; setup fields `safetyCar pushSave bop bopSystem tokenSystem resourceSystem disabledSystems distanceMode laneDistances pitHold serviceStop heatSeeding`.
+## From WP3 (devices and what times each stage)
+
+- **Stages come from one provider** (`StageSources.setProvider`, `renderer/halldevices.ts`): the Database's tracks as lap loops until the stage entity is there (WP2b), then tonight's event (WP4).
+- **The Rally board (WP9)** registers with `Devices.register(kind)` as `tests/fixtures/rally/fakeboard.ts` does; its page comes through `renderPage`. Then `mega`, `nano` and `uno` go from `hwdesk.ts`, `hwdetect.ts` and the page Lap race.
+- **The lap race** still has its one interface: page Lap race, `Hardware.timingChosen`, `Devices.lapSource` and the old Lane Check (`sensortest.ts`) go with it (WP10).
+- **Undo a key press** is Ctrl+Shift with the key, not Shift as in the mockup: Shift+F1 is Help. `KeyboardDevice.read` says it; Hall Control has to do it, like Ctrl for typing a time.
+- **Paper time cards** (print, type in) need an event: they come with Hall Control and the event pages.
+- **Port names**: Web Serial does not say which COM port a remembered device is on, so after a start a device shows its USB numbers until its port is picked again.
+- **Two devices on the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
+- **Settings Hub** (Overview tiles per stage, the group names): WP7f.

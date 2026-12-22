@@ -447,6 +447,8 @@ declare namespace SF {
     audioName?: string;
     netAddress?: string;
     chips?: RaceCheckChip[];
+    /** the stages with what times them (stagesources.ts light); null or missing: no stage has a source, the lap race has the Timing light */
+    stages?: RaceCheckItem[] | null;
   }
   /** a status chip (homestats.ts chips): the timing hardware, the network, the backup, what is in the database */
   interface RaceCheckChip {
