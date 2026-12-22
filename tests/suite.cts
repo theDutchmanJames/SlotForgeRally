@@ -3,6 +3,7 @@
 // 'node-test' = node --test <file> (node:test). tools/run-tests.cts runs them; a new test file is added here.
 module.exports = [
   ['identity.test.js', 'node-test'],
+  ['rally-rng.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['setup-toggle-save.test.js', 'node-test'],
