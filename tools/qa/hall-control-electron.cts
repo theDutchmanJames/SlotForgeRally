@@ -64,7 +64,19 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       for (const t of ['1:59.79', '+0.71', '74 / 110 runs', '34.17', '12:04', '49.12', '+0.13'])
         assert.ok(text.includes(t), `${t} is on the screen`);
       assert.equal(await run(`return [...document.querySelectorAll('.rh-sk .primary')].length;`), 1, 'one red action');
+      await run(`state.settings.theme='dark';applyTheme();`);
       // every run state (section 2 of the preview), and the run of section 4 as it was before its time was typed
+      for (const width of [1600, 900]) {
+        win.setContentSize(width, width === 900 ? 3300 : 2300);
+        await run(`const make=f=>{const x=structuredClone(qaScene),c=HallRun.clock({wall:x.wall,us:x.snapshot.nowUs,rate:0}),s=HallRun.create({hall:RallyHall.restore(x.snapshot,x.snapshot.nowUs),clock:c,store:HallStore.memory(),sources:HallControl.session().sources.list,records:x.records});f(s,c);return s.scene(0)};
+          const st=(n,kind,s)=>s.take(s.hall.status({stage:n,kind,tUs:s.clock.nowUs(),source:'board:B'}));
+          const list=[[2,()=>{}],[3,()=>{}],[1,()=>{}],[5,s=>s.command(5,'abort')],[5,()=>{}],[5,s=>st(5,'jump',s)],[4,()=>{}],[4,(s,c)=>{for(const ms of [1930,12110]){c.advance(ms);s.take(s.hall.crossing({stage:4,role:'lap',tUs:c.nowUs(),source:'ds'}))}}],[4,s=>s.command(4,'breakdown')],[4,s=>s.command(4,'dnf',{reason:'Off at the hairpin'})],[4,s=>{s.command(4,'stop');s.command(4,'rerun',{reason:'beam miss'})}],[2,s=>s.command(2,'close',{force:true,reason:'QA'})]];
+          let box=document.getElementById('qa-states');if(!box){box=document.createElement('div');box.id='qa-states';box.className='rh rh-hall-page';document.querySelector('#view').prepend(box);}
+          box.innerHTML='<div class="rh-hall-body"><div class="rh-desks">'+list.map(([n,f])=>StageDesk.html(n,make(f))).join('')+'</div></div>';window.scrollTo(0,0);`); // prettier-ignore
+        await wait(400);
+        await shot(`2-states-${width}-dark`);
+      }
+      await run(`document.getElementById('qa-states').remove();`);
       const audit = await run(`return HallControl.session().hall.audit().find(a=>a.runId==='e14@2'&&a.action==='typeTime').id;`);
       await run(`const s=HallControl.session();s.take(s.hall.undo('${audit}',s.ctx(),'for the picture'));`);
       for (const width of [1600, 900])
@@ -98,6 +110,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         return app.exit(0);
       }
 
+      await run(`state.settings.theme='dark';applyTheme();`);
       // ---- the keys, on a hall that stands still ----
       win.setContentSize(1600, 1000);
       await run(`HallControl.setFocus(3);window.focus();`);
@@ -156,6 +169,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run(`await HallControl.close();state.tab='home';await render();`);
       console.log('KEYS PASS');
 
+      await run(`state.settings.theme='dark';applyTheme();`);
       // ---- five running clocks: no long task, no page rebuilt ----
       win.setContentSize(1600, 1000);
       const demo = `const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});window.qaStore=HallStore.memory();

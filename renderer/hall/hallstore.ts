@@ -1,6 +1,6 @@
 // The storage of Hall Control (SlotForge Rally): the one file that talks to the app's rally storage. Hall Control saves an accepted run, the event and
 // every line of the audit trail through a HallStore, and keeps a checkpoint of the whole hall in it. Three of them: `app` on the calls of the preload
-// script (CALLS: the only place their names are written), `local` in the storage of this window while those calls are not there, `memory` for the tests.
+// script (CALLS: the only place their names are written), `local` in the database of this window while those calls are not there, `memory` for the tests.
 const HallStoreLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const S: typeof RallyStageLib = typeof module !== 'undefined' ? require!('../rally/stage.js') : root.RallyStage;
@@ -93,44 +93,74 @@ const HallStoreLib = (function (root: any) {
     return { ...store, kept, rescued };
   }
 
-  // In the storage of this window: one key per record, so a save stays small.
-  function local(box: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): SF.HallStore {
-    const KEY = 'sf-hall:',
-      put = (key: string, v: unknown) => box.setItem(KEY + key, JSON.stringify(v)),
-      lines = (eventId: string, list: readonly SF.RallyAuditEntry[]) => list.forEach(a => put(`audit:${eventId}|${a.id}`, a));
+  // In the database of this window (IndexedDB: what is written there survives a crash of the app), one key per record.
+  type Box = {
+    get(key: string): Promise<any>;
+    put(key: string, v: unknown): Promise<void>;
+    remove(key: string): Promise<void>;
+    all(prefix: string): Promise<any[]>;
+  }; // prettier-ignore -- any: the records as they were put in
+  function box(idb: IDBFactory): Box {
+    let db: Promise<IDBDatabase> | null = null;
+    const ask = <V>(r: IDBRequest<V>) =>
+      new Promise<V>((ok, no) => {
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => no(r.error);
+      });
+    const open = () =>
+      (db ??= (() => {
+        const r = idb.open('sf-hall', 1);
+        r.onupgradeneeded = () => void r.result.createObjectStore('kept');
+        return ask(r);
+      })());
+    const table = async (mode: IDBTransactionMode) => (await open()).transaction('kept', mode).objectStore('kept');
+    const write = async (job: (t: IDBObjectStore) => void) => {
+      const t = await table('readwrite');
+      job(t);
+      await new Promise<void>((ok, no) => {
+        t.transaction.oncomplete = () => ok();
+        t.transaction.onerror = t.transaction.onabort = () => no(t.transaction.error);
+      });
+    };
+    return {
+      get: async key => ask((await table('readonly')).get(key)),
+      put: (key, v) => write(t => t.put(v, key)),
+      remove: key => write(t => t.delete(key)),
+      all: async prefix => ask((await table('readonly')).getAll(IDBKeyRange.bound(prefix, prefix + '\uffff')))
+    };
+  }
+  function local(b: Box): SF.HallStore & { all: Box['all'] } {
+    const lines = async (eventId: string, list: readonly SF.RallyAuditEntry[]) => {
+      for (const a of list) await b.put(`audit:${eventId}|${a.id}`, a);
+    };
     return {
       kind: 'local',
+      all: b.all,
       async saveEvent(save) {
-        put(`event:${save.event.id}`, { event: save.event, rulebook: save.rulebook });
-        lines(save.event.id, save.audit);
+        await b.put(`event:${save.event.id}`, { event: save.event, rulebook: save.rulebook });
+        await lines(save.event.id, save.audit);
       },
       async saveRun(save) {
-        put(`run:${save.eventId}|${save.run.runId}`, save.run);
-        lines(save.eventId, save.audit);
+        await b.put(`run:${save.eventId}|${save.run.runId}`, save.run);
+        await lines(save.eventId, save.audit);
       },
-      saveCheckpoint: async snapshot => put('checkpoint', { eventId: snapshot.event.id, wall: Date.now(), snapshot }),
-      async loadCheckpoint() {
-        try {
-          return JSON.parse(box.getItem(KEY + 'checkpoint') || 'null');
-        } catch {
-          return null;
-        }
-      },
-      clearCheckpoint: async () => box.removeItem(KEY + 'checkpoint'),
+      saveCheckpoint: snapshot => b.put('checkpoint', { eventId: snapshot.event.id, wall: Date.now(), snapshot }),
+      loadCheckpoint: async () => (await b.get('checkpoint')) || null,
+      clearCheckpoint: () => b.remove('checkpoint'),
       async rescue(what) {
-        put('rescued', what);
+        await b.put('rescued', what);
         return '';
       },
       records: async () => ({})
     };
   }
   // the store of this app: the rally storage when it is there
-  function pick(api: Api | null | undefined, box?: Storage | null): SF.HallStore {
+  function pick(api: Api | null | undefined, idb?: IDBFactory | null): SF.HallStore {
     if (canApp(api)) return app(api!);
-    return box ? local(box) : memory();
+    return idb ? local(box(idb)) : memory();
   }
 
-  const api = { CALLS, app, canApp, recordsOf, memory, local, pick };
+  const api = { CALLS, app, canApp, recordsOf, memory, box, local, pick };
   root.HallStore = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

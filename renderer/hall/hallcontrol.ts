@@ -40,7 +40,7 @@ const HallControlLib = (function (root: any) {
     }
   };
   const theStore = () =>
-    (store ??= HallStore.pick(typeof api !== 'undefined' ? (api as any) : null, typeof localStorage !== 'undefined' ? localStorage : null)); // prettier-ignore -- any: the preload calls, looked up by name
+    (store ??= HallStore.pick(typeof api !== 'undefined' ? (api as any) : null, typeof indexedDB !== 'undefined' ? indexedDB : null)); // prettier-ignore -- any: the preload calls, looked up by name
   const active = () => !!session;
   const shown = () => !!page && page.isConnected;
 
@@ -673,6 +673,7 @@ const HallControlLib = (function (root: any) {
   const pub = {
     open, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
     session: () => session,
+    store: theStore,
     scene: () => scene,
     /** the live screens that are open, by name (WP6) */
     setScreens(f: () => string[]) {

@@ -493,3 +493,6 @@ html body.app-shell>header>#tabs .mb-grp>.tab.halltab .tabico{color:inherit}
 .tab.halltab .led{width:8px;height:8px;background:#e5484d;border:0;box-shadow:0 0 8px rgba(229,72,77,.8);animation:rh-pulse 1.6s ease-in-out infinite}
 .tab.halltab[aria-selected="true"] .led{display:none}
 @media (prefers-reduced-motion:reduce){.tab.halltab .led,.rh-gsel button.rh-flash{animation:none}}
+/* (the pulsing dot of the tab stands in its corner, so it takes no room when the names go under the pictures) */
+html body.app-shell>header>#tabs .mb-grp>.tab.halltab{position:relative}
+.tab.halltab .led{position:absolute;top:4px;right:4px;margin:0}
