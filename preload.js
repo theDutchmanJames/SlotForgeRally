@@ -230,6 +230,7 @@ contextBridge.exposeInMainWorld(
     rallyRecords: request => call('rally:records', request),
     rallyBests: request => call('rally:bests', request),
     rallyRuns: request => call('rally:runs', request),
+    rallyHome: request => call('rally:home', request),
     rallyRun: (eventId, runId) => call('rally:run', eventId, runId),
     exportDeps: picks => call('transfer:deps', picks),
     transferChoices: () => call('transfer:choices'),

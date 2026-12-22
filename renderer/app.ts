@@ -1345,11 +1345,7 @@ async function render() {
   renderTabs(tabsEl, tabsNow(), state.tab === 'results' ? RallyResults.tab() : state.tab, pick, TAB_ICONS); // (Results is a page under Hall Control, not a tab)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
-    if (state.tab === 'home') {
-      if (typeof resetHome === 'function') resetHome();
-      await renderHome();
-      if (typeof HallControl !== 'undefined') HallControl.homeCard(view);
-    } // (the laps for the cards on Home are fetched again every time Home is shown)
+    if (state.tab === 'home') await HomePage.render(view);
     else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'race') await renderRace();

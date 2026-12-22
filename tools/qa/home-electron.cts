@@ -1,0 +1,214 @@
+'use strict';
+// Home in the real app, on a temporary profile with the sample night in SQLite (tools/qa/fixtures/load-rally.cts): the three states of Start the rally
+// (running at 20:43, not started, no rally) and practice beside the approved preview at 1600, 900 and 376 px, dark and light; the lights and their checks;
+// Customize; a rally that was open when the app stopped; the question about a stage without timing; a rally started and driven on; the next round of the
+// championship; the demo rally made and deleted.
+// Run with: npm run test:home:electron
+const fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const repo = path.resolve(__dirname, '../..'),
+  out = path.resolve(repo, '../outputs/rally-qa/WP7a');
+type Any = any; // what the page answers
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'home-')),
+    node = path.join(repo, 'tools', 'node-ts.cts'),
+    made = spawnSync(process.execPath, [node, path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'now'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
+  const r = spawnSync(process.execPath, [node, '--electron', __filename, ...process.argv.slice(2)], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  if (r.status !== 0) {
+    console.error(`Home failed (${r.status ?? 'too slow'}).`);
+    process.exit(1);
+  }
+  console.log('HOME PASS: ' + out);
+} else {
+  const { app } = require('electron'),
+    Scene = require('./fixtures/hall-scene.cts');
+  fs.mkdirSync(out, { recursive: true });
+  app.setPath('appData', process.env.SF_QA_DATA!);
+  process.env.LOCALAPPDATA = path.join(process.env.SF_QA_DATA!, 'local');
+  app.disableHardwareAcceleration();
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const timer = setTimeout(() => (console.error('Home check: too slow'), app.exit(2)), 560000);
+  let done = false;
+  app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+    const errors: string[] = [];
+    win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+      if (e.level === 'error') errors.push(String(e.message));
+    });
+    win.webContents.on('did-finish-load', async () => {
+      if (done || !win.webContents.getURL().endsWith('index.html')) return;
+      done = true;
+      const run = (code: string): Promise<Any> => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+      async function until(f: () => Promise<Any>, what: string, ms = 30000) {
+        const t0 = Date.now();
+        while (!(await f())) {
+          if (Date.now() - t0 > ms) throw Error('Too slow, or not there: ' + what);
+          await wait(150);
+        }
+      }
+      const there = (sel: string) => until(() => run(`return !!document.querySelector(${JSON.stringify(sel)});`), sel);
+      const click = async (sel: string) => {
+        await there(sel);
+        await run(`document.querySelector(${JSON.stringify(sel)}).click();await new Promise(r=>setTimeout(r,400));`);
+      };
+      const text = (sel = '#view') => run(`return document.querySelector(${JSON.stringify(sel)}).innerText.replace(/\\s+/g,' ');`) as Promise<string>; // prettier-ignore
+      const has = async (sel: string, ...list: string[]) => {
+        for (const x of list)
+          await until(async () => (await text(sel)).toLowerCase().includes(x.toLowerCase()), `${x} in ${sel}`).catch(async e => {
+            throw Error(`${e.message}\n${await text(sel)}`);
+          });
+      };
+      const home = async () => {
+        await run(`state.tab='home';await render();`);
+        await there('#rm-start');
+        await wait(300);
+      };
+      async function shots(name: string, widths = [1600, 900]) {
+        if (!process.argv.includes('shots')) return;
+        for (const width of widths)
+          for (const theme of width < 800 ? ['dark'] : ['dark', 'light']) {
+            win.setContentSize(width, 1000);
+            await run(`state.settings.theme='${theme}';applyTheme();window.scrollTo(0,0);`);
+            await wait(350);
+            const h = Math.min(5200, await run(`return document.documentElement.scrollHeight;`));
+            win.setContentSize(width, h);
+            await wait(450);
+            fs.writeFileSync(path.join(out, `${name}-${width}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+            const wide = await run(`return [...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&e.offsetParent&&!e.closest('.rm-scroll,.hm-hero,#tabs svg')).slice(0,5).map(e=>e.className+' '+e.textContent.slice(0,30));`); // prettier-ignore
+            assert.ok(
+              await run('return document.documentElement.scrollWidth<=innerWidth+1;'),
+              `${name} is wider than ${width} px: ${wide}`
+            );
+            assert.ok((await run(`return [...document.querySelectorAll('.rm .btn.primary,.rm-gobtn')].filter(b=>b.offsetParent).length;`)) <= 1, `${name}: one red button`); // prettier-ignore
+          }
+        win.setContentSize(1600, 1000);
+        await run(`state.settings.theme='dark';applyTheme();`);
+      }
+      try {
+        win.webContents.debugger.attach('1.3');
+        await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' }); // (the times of the sample are UTC)
+        await wait(1200);
+        win.setMinimumSize(0, 0);
+        win.setContentSize(1600, 1000);
+
+        // ---- the app stopped in the middle of the night: resume, or close it ----
+        await home();
+        await has('#rm-start', 'Winter Stages', 'still open when the app stopped', 'Resume the rally');
+        await shots('5-resume', [1600]);
+
+        // ---- 1. a rally is running (20:43, the clock stands still) ----
+        const wall = Scene.at2043().wall;
+        await run(`${Scene.openScene(Scene.at2043())}`);
+        await home();
+        await has('#rm-start', "Tonight's rally", 'after stage 3 of 5', '16 drivers', '22 cars', 'Time slot 4 of 5', '20:30', '20:55', '12:04', 'Sanne de Vries', '34.17', 'Group C', 'Open Hall Control', 'Max time 120 s'); // prettier-ignore
+        await has('#homegrid', '1:59.79', '+0.71', '41.52', '12:04');
+        await shots('1-running', [1600, 900, 376]);
+        // the lights: what they say, and the checks under them
+        await run(`MainBar.openStatus();await new Promise(r=>setTimeout(r,300));`);
+        await has('#mb-status', 'Timing', 'Next', 'Network');
+        await shots('6-checks', [1600]);
+        await run(`MainBar.openStatus();`);
+        // Customize: another card in a cell, kept in the settings
+        await click('#hmcustom');
+        await shots('7-customize', [1600]);
+        await run(
+          `const s=document.querySelector('[data-hcell="1"]');s.value='h2h';s.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,600));`
+        );
+        await has('#homegrid', 'Head to head');
+        assert.ok(await run(`return (await api.getSettings()).homeGrid.boards.some(b=>b.opt.card==='h2h');`));
+        // every card at once
+        await run(`state.settings=await api.setSettings({homeGrid:{cols:4,rows:4,boards:['form','h2h','champ','top','milestones','service','mileage','recent','records','fastest','glance','last','countdown','shortcuts','bests','record'].map((card,i)=>({c:i%4+1,r:Math.floor(i/4)+1,w:1,h:1,opt:{card}}))}});`); // prettier-ignore
+        await home();
+        await shots('8-all-cards', [1600]);
+        await run(`state.settings=await api.setSettings({homeGrid:null});`);
+        // the clocks run without the page being built again
+        await home();
+        const perf = await run(`let added=0;const m=new MutationObserver(l=>l.forEach(x=>added+=x.addedNodes.length));m.observe(document.querySelector('.rm'),{childList:true,subtree:true});const c=()=>document.querySelector('.rm [data-live^=clock]').textContent,a=c(),t=[];let n=0;const t0=performance.now();while(performance.now()-t0<1500){const b=performance.now();qaClock.advance(16);await new Promise(requestAnimationFrame);t.push(performance.now()-b);n++;}m.disconnect();return {a,b:c(),added,n};`); // prettier-ignore
+        assert.notEqual(perf.a, perf.b, 'the clock of stage 4 runs on Home');
+        console.log('PERF Home, 1.5 s of clocks:', JSON.stringify(perf));
+        await run(`await HallControl.close();`);
+
+        // ---- 1b. not started yet (the app is opened again: the hall of the picture had its own store) ----
+        win.webContents.reload();
+        await new Promise<void>(r => win.webContents.once('did-finish-load', () => r()));
+        await wait(1500);
+        await run(`const e=await api.list('events'),old=e.find(x=>x.id==='winter-3'),{id,...r}=old;window.qaWall=${wall}+864e5*20;Date.now=()=>qaWall;
+          const ev={...r,name:'Winter Stages – Club Night 4',date:'2027-01-11',startWall:Date.UTC(2027,0,11,19),state:'setup',slot:0,championship:null,entries:r.entries.map(x=>({...x,checkIn:'in'}))};
+          window.qaPlanned=await api.add('events',ev);localStorage.setItem('sf-home-rally',qaPlanned.id);await HallControl.dropCheckpoint();`); // prettier-ignore
+        await home();
+        await has('#rm-start', 'Club Night 4', 'Not started', 'Start the rally', 'Group A starts here');
+        await shots('2-planned', [1600, 900]);
+
+        // ---- 3. practice ----
+        await click('[data-hmode="practice"]');
+        await has('#rm-start', 'Practice run', 'Warm-up laps', 'Start practice run');
+        await shots('3-practice', [1600, 900]);
+        await click('[data-hstep="warmup"][data-by="1"]');
+        await click('[data-hmode="night"]');
+
+        // ---- a stage without timing: the question, then the rally runs and is driven on ----
+        await has('#rm-start', 'Start the rally');
+        await click('[data-hdo="start"]');
+        await there('dialog.appdlg[open]');
+        await has('dialog.appdlg[open]', 'have no timing', 'Start anyway', 'Type the time in by hand', 'Look at the timing first');
+        await shots('9-not-timed', [1600]);
+        await run(
+          `document.querySelector('dialog.appdlg[open] [data-value="hand"]').click();await new Promise(r=>setTimeout(r,200));[...document.querySelectorAll('dialog.appdlg[open] button')].find(b=>b.textContent==='Start by hand').click();`
+        );
+        await until(() => run(`return state.tab==='hall'&&HallControl.active();`), 'Hall Control opens');
+        assert.equal(await run(`return HallControl.session().scene(1).source(1).name;`), 'Keyboard', 'the stage has the keyboard');
+        await home();
+        await has('#rm-start', 'Running', 'Open Hall Control');
+        assert.equal(await run(`return MainBar.lights&&document.querySelector('.mb-st>em').textContent;`), 'Running');
+        await run(`await HallControl.close();`);
+
+        // ---- 2. no rally at all; the next round of the championship from its card ----
+        await run(
+          `await api.rallyEventRemove({saveKey:'qa-planned',eventId:qaPlanned.id});await api.rallyEventRemove({saveKey:'qa-winter3',eventId:'winter-3'});await HallControl.dropCheckpoint();localStorage.clear();`
+        );
+        await home();
+        await has('#rm-start', 'No rally yet', 'New rally', 'Copy the last rally', 'Demo rally', 'Next championship round');
+        await has('#homegrid', 'Last rally', 'Countdown', 'At a glance');
+        await shots('4-none', [1600, 900]);
+        await click('[data-ready="club"]');
+        await until(() => run(`return state.tab==='database'&&state.sub==='events'&&!!document.querySelector('#view form,dialog[open] form');`), 'the form of a new rally'); // prettier-ignore
+        await run(`if(typeof closeForm==='function')closeForm();`);
+        await home();
+        const before = (await run(`return (await api.list('events')).length;`)) as number;
+        await click('[data-ready="round"]');
+        await until(async () => (await run(`return (await api.list('events')).length;`)) === before + 1, 'the rally of the round');
+        assert.ok(await run(`const e=(await api.list('events')).at(-1);return e.entries.length>0&&(await api.list('championships')).some(c=>c.rounds.some(r=>r.event===e.id));`), 'the round names its rally'); // prettier-ignore
+        await run(
+          `const e=(await api.list('events')).at(-1);await api.rallyEventRemove({saveKey:'qa-round',eventId:e.id});localStorage.clear();if(typeof closeForm==='function')closeForm();`
+        );
+
+        // ---- the demo rally: made, and deleted with one click ----
+        await home();
+        await click('[data-ready="demo"]');
+        await until(() => run(`return state.tab==='hall'&&HallControl.active();`), 'the demo opens in Hall Control');
+        const demo = await run(`return HallControl.session().scene(1).event.id;`);
+        await wait(1500);
+        await run(`await HallControl.close();`);
+        await home();
+        await has('.rm', 'The demo rally', 'never count');
+        await click('[data-hdo="nodemo"]');
+        await has('#rm-start', 'No rally yet');
+        assert.ok(!(await run(`return (await api.rallyEvents({})).some(e=>e.eventId===${JSON.stringify(demo)});`)), 'the demo is gone');
+
+        assert.deepEqual(errors, []);
+        clearTimeout(timer);
+        app.exit(0);
+      } catch (e) {
+        console.error(e, errors);
+        fs.writeFileSync(path.join(out, 'failed.png'), (await win.webContents.capturePage()).toPNG());
+        app.exit(1);
+      }
+    });
+  });
+  require('../../main.js');
+}
+export type {};

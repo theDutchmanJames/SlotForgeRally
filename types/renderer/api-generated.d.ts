@@ -151,6 +151,8 @@ declare namespace SF {
     rallyBests(request: any): Promise<any>;
     /** asks 'rally:runs' */
     rallyRuns(request: any): Promise<any>;
+    /** asks 'rally:home' */
+    rallyHome(request: any): Promise<any>;
     /** asks 'rally:run' */
     rallyRun(eventId: any, runId: any): Promise<any>;
     /** asks 'transfer:deps' */

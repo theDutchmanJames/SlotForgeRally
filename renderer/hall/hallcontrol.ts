@@ -31,7 +31,6 @@ const HallControlLib = (function (root: any) {
     bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
     menu: HTMLElement | null = null,
     noStorage = '', // what to do when the rally storage is not there
-    stored: SF.HallEventRow[] = [],
     screens: () => string[] = () => [];
   const keep = (key: string, value?: string): string | null => {
     try {
@@ -708,55 +707,25 @@ const HallControlLib = (function (root: any) {
     });
   }
 
-  // ---- Home, until the Start the rally card is there (WP7) ----
-  async function homeCard(view: HTMLElement | null) {
-    if (!view || typeof view.insertAdjacentHTML !== 'function' || view.querySelector?.('#rh-home')) return;
-    const c = session ? null : pending,
-      row = (icon: string, title: string, sub: string, buttons: string) => `<section class="rh rh-home">${T.ico(icon, 22)}<div><b>${esc(title)}</b><small>${esc(sub)}</small></div><span class="rh-r">${buttons}</span></section>`, // prettier-ignore
-      button = (what: string, text: string, id = '') => `<button type="button" class="btn${what === 'drop' ? '' : ' ghost'}" data-rh="${what}"${id ? ` data-id="${esc(id)}"` : ''}>${text}</button>`; // prettier-ignore
-    stored = session || c ? [] : await theStore().events().catch(e => (console.error('Hall Control could not read the rallies:', e), [])); // prettier-ignore
-    // (another page was opened, or Home was drawn again, in the meantime)
-    if (state.tab !== 'home' || view.querySelector('#rh-home')) return;
-    const rows = session
-      ? row('flag', session.hall.event().name, 'Hall Control is running.', button('open', 'Open Hall Control'))
-      : c
-        ? row('flag', c.snapshot.event.name, `This rally was still open when the app stopped (${T.hm(c.wall)}, ${T.plural(c.snapshot.runs.filter(r => r.status !== null).length, 'run')} with a result).`, button('drop', 'Close it') + button('resume', 'Resume the rally')) // prettier-ignore
-        : stored.slice(0, 3).map(r => row('flag', r.name, [T.day(r.date, true), r.runsDone ? T.plural(r.runsDone, 'run') + ' done' : 'not started yet'].join(' · '), button('results', 'Results', r.eventId) + button('stored', 'Open Hall Control', r.eventId))).join('') + // prettier-ignore
-          row('flag', 'Results', 'Every rally that has been run: standings, stage matrix, final check, reports.', button('results', 'All rallies')) + // prettier-ignore
-          row('flag', 'Demo rally', '22 cars, 5 stages and 4 groups on the virtual hall: try Hall Control without hardware.', button('demo', 'Open the demo rally')); // prettier-ignore
-    view.insertAdjacentHTML('afterbegin', `<div id="rh-home">${rows}${noStorage ? `<p class="muted">${esc(noStorage)}</p>` : ''}</div>`);
-    const card = view.querySelector('#rh-home') as HTMLElement;
-    card.onclick = async (ev: MouseEvent) => {
-      const b = (ev.target as HTMLElement).closest('[data-rh]'),
-        what = b?.getAttribute('data-rh');
-      if (!what) return;
-      ev.stopPropagation();
-      if (what === 'results') return void RallyResults.open({ eventId: b!.getAttribute('data-id') });
-      if (what === 'drop') {
-        if (!c || !(await Dialog.confirm('The results that were accepted stay saved. Where every stage was is forgotten.', { title: 'Close this rally?', ok: 'Close it', cancel: 'Keep it', danger: true }))) return; // prettier-ignore
-        await theStore().clearCheckpoint(c.eventId);
-        pending = null;
-        card.remove();
-        return;
-      }
-      try {
-        if (what === 'resume') await resume();
-        if (what === 'demo') await open({ event: HallDemo.event(Date.now()) });
-        if (what === 'stored') await openStored(b!.getAttribute('data-id')!);
-      } catch (e) {
-        await Dialog.alert('This rally could not be opened: ' + (e as Error).message);
-        return;
-      }
-      state.tab = 'hall';
-      render();
-    };
+  // ---- for Home ----
+  /** the hall that was open when the app stopped is closed: its accepted results stay saved */
+  async function dropCheckpoint(): Promise<void> {
+    if (!pending) return;
+    await theStore().clearCheckpoint(pending.eventId);
+    pending = null;
   }
 
   const pub = {
-    open, openStored, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
+    open, openStored, resume, close, boot, active, strip, hide, dropCheckpoint, render: renderPage, setFocus, setZoom, cap,
     session: () => session,
+    /** the hall that was open when the app stopped, until it is resumed or closed */
+    pending: () => (session ? null : pending),
+    /** why rallies cannot be saved in the database of the app ('' : they can) */
+    noStorage: () => noStorage,
+    rotation: () => session && HallPads.show('Group rotation', session.hall.event().name, RotationStrip.table(session.scene(focus))),
     store: theStore,
     scene: () => scene,
+    screens: () => screens(),
     /** the live screens that are open, by name (WP6) */
     setScreens(f: () => string[]) {
       screens = f;

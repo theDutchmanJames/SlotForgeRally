@@ -1,0 +1,307 @@
+/* Home of SlotForge Rally (homepage.ts): the title card, Start the rally, the cards. Every size follows the width of the page (container rm), not of the
+   window. The stage colours come in as --c. */
+.rm{container:rm/inline-size;--gold-c:#d4a400;--best:#b57aff;--ok:#3ecf8e;--warn:#f2b705;--red:#ff6b6b;--hc-box:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .rm{--gold-c:#a8790c;--best:#8b3fe0;--ok:#1e8a4c;--warn:#8f5f00;--red:#c22f35}
+.rm svg{flex:none}
+.rm :where(h3,h4,h5,p){margin:0}
+.rm :where(button:not(.btn)){font:inherit;color:inherit;cursor:pointer}
+.rm .hm-hero{margin-bottom:16px}
+.rm .hm-hero>.hm-band{min-height:290px}
+.rm-art{width:100%;height:100%;color:var(--ink);opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 30%,#000 75%);mask-image:linear-gradient(90deg,transparent 30%,#000 75%)}
+.rm .hm-hero:has(+[hidden]+#hm-detect[hidden])>.hm-band{padding-bottom:96px}
+.rm .hm-hero:has(+[hidden]+#hm-detect[hidden])>.homehead.withlogo>.hlogo>img{height:calc(100% - 62px)}
+.rm .hm-hero+[hidden]+#hm-detect[hidden]+.rm-start{margin-top:-78px}
+@container rm (max-width:900px){.rm .hm-hero>.hm-band{min-height:230px;padding:30px 22px 34px}.rm .hm-hero>.hm-band h2{padding-right:0}.rm .hm-hero:has(+[hidden]+#hm-detect[hidden])>.hm-band{padding-bottom:90px}.rm-art{opacity:.3}}
+.rm-eye{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.rm-num{font-family:'SF Roboto Mono',Consolas,monospace;font-weight:500}
+.rm-hint{font-size:12px;color:var(--muted)}
+.rm-none{color:var(--muted);font-size:13px;line-height:1.5}
+/* ===== the card ===== */
+.rm-start{position:relative;z-index:3;margin:0 14px 16px;display:flex;flex-direction:column;gap:14px;padding:16px 18px 18px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;background:var(--panel);container:hms/inline-size}
+.rm-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rm-tile{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent-text);flex:none}
+.rm-ht{display:grid;gap:3px;min-width:0;flex:1 1 200px}
+.rm-title{display:flex;align-items:center;gap:8px;justify-self:start;max-width:100%;padding:0;border:0;background:none;text-align:left}
+.rm-ht h3{font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-title:hover svg{color:var(--ink)}
+.rm-dot{width:8px;height:8px;border-radius:50%;background:#3ecf8e;box-shadow:0 0 8px rgba(62,207,142,.8);animation:rh-pulse 1.6s ease-in-out infinite}
+.rm-dot.amber{background:#f2b705;box-shadow:none}.rm-dot.off{background:#7b8390;box-shadow:none;animation:none}
+.rm-notice{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid color-mix(in srgb,#f2b705 50%,var(--line));border-radius:10px;background:color-mix(in srgb,#f2b705 8%,var(--panel));font-size:13px;line-height:1.5}
+.rm-notice>span{flex:1;min-width:0}.rm-notice.off{border-color:var(--line);background:var(--panel)}
+.rm-under{display:grid;gap:10px;margin:0 14px}.rm-under:not(:empty){margin-bottom:16px}
+.rm-rs{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid color-mix(in srgb,var(--rs) 55%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--rs) 14%,var(--panel));font:700 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.rm-rs i{width:7px;height:7px;border-radius:50%;background:var(--rs)}.rm-rs.beat i{animation:rh-pulse 1.6s ease-in-out infinite}
+.rm-lights{display:inline-flex;gap:5px;padding:5px 7px;border-radius:7px;background:#0d1115}
+.rm-lights b.g{background:radial-gradient(circle at 40% 35%,#c8ffe2,#2fd07f 55%,#12683c);box-shadow:0 0 8px rgba(47,208,127,.75)}
+.rm-clock.dim{color:color-mix(in srgb,var(--muted) 70%,transparent)}.rm-clock.best,.rm-best{color:var(--best)}
+.rm-slot .live .hot,.rm .hot{color:var(--red)}
+.rm-slot .ln{font-size:12.5px;color:var(--muted)}.rm-slot .ln b{color:var(--ink);font-weight:600}.rm-slot .ln b.rm-best{color:var(--best)}
+.rm-slot .car>span:nth-child(2):not(.rh-cls){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rm-slot .por img,.rm-mini img{width:100%;height:100%;object-fit:cover}
+.rm-mini{flex:none;--c:#8a93a0}
+.rm-mode button,.rm-minisel button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted)}
+.rm-mode button{padding:5px 12px;border-radius:7px;font-size:12.5px}.rm-minisel button{padding:3px 9px;border-radius:6px;font-size:11.5px}
+.rm-mode button.on,.rm-minisel button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+/* the slots: 5 stages in rows of 3, a last row that is not full shares its width */
+.rm-stages{display:flex;flex-wrap:wrap;gap:10px}
+.rm-stages>.rm-slot{flex:1 1 calc((100% - 20px)/3);min-width:calc((100% - 20px)/3)}
+@container hms (max-width:1080px){.rm-stages>.rm-slot{flex-basis:calc((100% - 10px)/2);min-width:calc((100% - 10px)/2)}}
+@container hms (max-width:720px){.rm-stages>.rm-slot{flex-basis:100%;min-width:100%}}
+.rm-lights b{width:11px;height:11px;border-radius:50%;background:#262c34;box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+.rm-lights b.r{background:radial-gradient(circle at 40% 35%,#ffb3b5,#ff3b3f 55%,#a3242a);box-shadow:0 0 8px rgba(255,59,63,.75)}
+.rm-title svg{color:var(--muted);width:16px;height:16px}
+.rm-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.rm-chip{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12.5px;font-weight:600;white-space:nowrap}
+.rm-chip small{font-weight:400;color:var(--muted);font-size:12px}
+.rm-chip svg{width:14px;height:14px;color:var(--muted)}
+.rm-chip.live{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line))}
+.rm-head .r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rm-mode{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.rm-mode svg{width:14px;height:14px}
+/* the rotation line: which time slot, the next change */
+.rm-rot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:9px 14px;border-radius:10px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:13px}
+.rm-rot b{font-weight:600}
+.rm-rot .rm-fill{position:relative;height:8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 9%,var(--panel));overflow:hidden}
+.rm-rot .rm-fill>span{position:absolute;inset:0 auto 0 0;border-radius:999px;background:color-mix(in srgb,var(--ink) 40%,var(--panel))}
+.rm-rot .rm-fill>i{position:absolute;top:0;bottom:0;width:2px;background:var(--panel)}
+.rm-rot .t{font:500 13px 'SF Roboto Mono',Consolas,monospace;white-space:nowrap}
+.rm-rot .t small{font:400 12px "Segoe UI",system-ui,sans-serif;color:var(--muted)}
+
+.rm-slot{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:2px;align-content:start;min-height:206px;padding:14px 16px 12px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--line));border-top:3px solid var(--c);border-radius:12px;overflow:hidden;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 9%,var(--bg)),var(--bg) 70%)}
+.rm-slot>.rh-st-tile{grid-row:1 / span 2;width:38px;height:38px;font-size:23px;border-radius:10px}
+.rm-slot .rm-eye{font-size:10.5px;color:color-mix(in srgb,var(--c) 70%,var(--ink));padding-right:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-slot .meta{font-size:12px;color:var(--muted);padding-right:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-slot .now{grid-column:1 / -1;margin-top:10px;padding-right:96px;display:grid;gap:3px;min-width:0}
+.rm-slot .nm{font:italic 700 26px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-slot .car{display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:0;white-space:nowrap}
+.rm-slot .live{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:7px}
+.rm-clock{font:600 28px/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:-.01em}
+.rm-clock small{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted);margin-left:6px;letter-spacing:0}
+.rm-slot .live .vs{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
+.rm-slot .next{grid-column:1 / -1;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:10px;padding:7px 10px 7px 8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font-size:12.5px;position:relative;z-index:2}
+.rm-slot .next .lab{font:700 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rm-slot .next .who{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-slot .next .who b{font-weight:600}
+.rm-slot .next .grp{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.rm-mini{display:grid;place-items:end center;width:26px;height:26px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--c) 22%,var(--panel));color:color-mix(in srgb,var(--c) 80%,var(--ink))}
+.rm-mini svg{width:24px;height:24px}
+.rm-slot .acts{grid-column:1 / -1;display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;position:relative;z-index:2}
+.rm-slot .por{position:absolute;top:0;right:0;width:124px;height:196px;display:flex;align-items:flex-end;justify-content:center;color:color-mix(in srgb,var(--c) 62%,var(--panel));-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 42%);mask-image:linear-gradient(90deg,transparent 0,#000 42%);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 12%,transparent),transparent)}
+.rm-slot .por svg{width:112px;height:132px}
+.rm-slot .state{position:absolute;top:12px;right:12px;z-index:3}
+.rm-slot.open{border-style:dashed;border-top-style:solid;background:var(--bg)}
+.rm-slot.open .por{opacity:.35}
+.rm-slot.open .nm{color:var(--muted)}
+.rm-slot.need{border-color:color-mix(in srgb,#f2b705 60%,var(--line));border-top-color:var(--c)}
+.rm-hfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.rm-check{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;white-space:nowrap}
+.rm-check i{width:9px;height:9px;border-radius:50%;background:#3ecf8e;box-shadow:0 0 8px rgba(62,207,142,.6)}
+.rm-check em{font-style:normal;color:var(--warn)}
+.rm-check svg{width:14px;height:14px;color:var(--muted)}
+.rm-rule{font-size:12.5px;color:var(--muted)}
+.rm-rule b{color:var(--ink);font-weight:600}
+.rm-hfoot .sp{flex:1}
+.rm-gobtn{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 26px 0 20px;border:0;border-radius:10px;background:var(--accent-fill,var(--accent));color:#fff;font:italic 700 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.03em;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 38%,transparent);white-space:nowrap}
+.rm-gobtn svg{width:18px;height:18px}
+.rm-gobtn svg.fill{fill:#fff;stroke:none;width:15px;height:15px}
+@container hms (max-width:700px){.rm-rule{display:none}.rm-gobtn{flex:1;justify-content:center}}
+/* practice: one stage, one car (Timing's Solo) */
+.rm-prac{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+@container hms (max-width:860px){.rm-prac{grid-template-columns:minmax(0,1fr)}}
+.rm-prac .rm-slot .nm{font-size:30px}
+.rm-pick{display:grid;gap:8px;align-content:start;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.rm-pick .rm-row{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px;font-size:13px}
+.rm-pick .rm-row>span:first-child:not(.rm-stpick){color:var(--muted)}
+.rm-stpick{display:flex;flex-wrap:wrap;gap:5px}
+.rm-step{display:inline-flex;align-items:center;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--panel);overflow:hidden}
+.rm-step button{width:28px;height:100%;border:0;background:none;color:var(--muted);font-size:16px}
+.rm-tgl{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.rm-tgl i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--line)}
+.rm-tgl i::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.rm-tgl.on i{background:var(--accent-fill,var(--accent))}.rm-tgl.on i::after{left:16px}
+/* ===== No rally yet: Empty Card in the start card's place ===== */
+.rm-ec{display:grid;grid-template-columns:minmax(0,1fr) 380px;padding:0;gap:0;overflow:hidden}
+.rm-ec-l{display:grid;gap:12px;align-content:start;padding:20px 22px 20px}
+.rm-ec-hd{display:flex;align-items:center;gap:14px}
+.rm-ec-hd h3{font:italic 700 28px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-ec-hd p{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+.rm-adds{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13.5px}
+.rm-adds li{display:flex;gap:9px;align-items:flex-start}
+.rm-adds li svg{width:16px;height:16px;color:var(--accent-text);margin-top:2px}
+.rm-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rm-starts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rm-ready{display:grid;gap:3px;padding:11px 13px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));background:var(--bg);font-size:12.5px;color:var(--muted)}
+.rm-ready b{font-size:13.5px;color:var(--ink)}
+.rm-ready em{font-style:normal;font-weight:600;color:var(--accent-text);margin-top:3px}
+.rm-ec-r{display:grid;align-content:center;gap:12px;padding:22px;border-left:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.rm-minirot{display:grid;grid-template-columns:48px repeat(5,minmax(0,1fr));gap:4px;font:600 10.5px "Segoe UI",system-ui,sans-serif;color:var(--muted)}
+.rm-minirot>span{display:grid;place-items:center;height:24px;border-radius:5px}
+.rm-minirot .h{background:color-mix(in srgb,var(--c) 70%,var(--panel));color:#0e1216;font:italic 700 13px 'SF Barlow Condensed',sans-serif}
+.rm-minirot .g{justify-content:start;color:var(--ink)}
+.rm-minirot .c{background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+.rm-minirot .c.on{background:color-mix(in srgb,var(--c) 30%,var(--panel));color:var(--ink)}
+@container rm (max-width:1000px){.rm-ec{grid-template-columns:minmax(0,1fr)}.rm-ec-r{border-left:0;border-top:1px solid var(--line)}.rm-starts{grid-template-columns:minmax(0,1fr)}}
+/* ===== Home Cards ===== */
+.rm-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;margin:0 14px}
+.rm-cell{display:grid;min-width:0}
+@container rm (max-width:1240px){.rm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-cell{grid-area:auto!important}.rm-cell[data-card="standings"],.rm-cell[data-card="rules"]{grid-column:1/-1!important}}
+@container rm (max-width:760px){.rm-grid{grid-template-columns:minmax(0,1fr);margin:0}}
+.rm-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;min-width:0;--hc-box:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.rm-card>header{display:flex;align-items:center;gap:10px;padding:12px 16px 10px}
+.rm-card>header h4{font:italic 700 18px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;white-space:nowrap}
+.rm-card>header .tag{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-card>header svg{color:var(--muted)}
+.rm-card .bd{padding:2px 16px 14px;display:grid;gap:10px;flex:1;align-content:start}
+.rm-foot{padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+.rm-foot b{color:var(--ink);font-weight:600}
+.rm-minisel{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-left:auto}
+.rm-clean{list-style:none;margin:0;padding:0}
+/* standings: Race Sheet */
+.rm-sd{width:100%;border-collapse:collapse;font-size:13px}
+.rm-sd th{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 8px 7px;white-space:nowrap}
+.rm-sd th.l,.rm-sd td.l{text-align:left}
+.rm-sd td{padding:6px 8px;border-top:1px solid var(--line);text-align:right;font:500 13px 'SF Roboto Mono',Consolas,monospace;white-space:nowrap}
+.rm-sd td.l{font:400 13px "Segoe UI",system-ui,sans-serif}
+.rm-sd td.who{font-weight:600}
+.rm-sd td .cm{color:var(--muted);font-weight:400}
+.rm-sd .pos{font:italic 700 17px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-align:center;width:28px}
+.rm-sd tr.p1 .pos{color:var(--gold-c)}
+.rm-sd .rm-best{color:var(--best);font-weight:700}
+.rm-sd .tot{font-weight:700}
+.rm-sd .rm-mx{color:var(--red)}
+.rm-sd .rm-mx small{font:700 9px "Segoe UI",sans-serif;letter-spacing:.08em;margin-left:4px;padding:0 4px;border-radius:3px;border:1px solid color-mix(in srgb,var(--red) 50%,var(--line))}
+.rm-sd .gap{color:var(--muted)}
+.rm-sd tr.far td{border-top:1px dashed var(--line)}
+.rm-sd tr.far .pos{color:var(--muted)}
+@container rm (max-width:1000px){.rm-sd .opt{display:none}}
+/* next rotation: a call board */
+.rm-rotc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--hc-box)}
+.rm-rotc .big{grid-row:1 / span 2;font:600 34px/1 'SF Roboto Mono',Consolas,monospace;letter-spacing:-.02em}
+.rm-rotc>small{font-size:12px;color:var(--muted)}
+.rm-rotc b{font-weight:600;font-size:13.5px}
+.rm-mv{display:grid;gap:5px}
+.rm-mv li{display:grid;grid-template-columns:62px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 10px;border-radius:8px;background:var(--hc-box);font-size:12.5px}
+.rm-mv li>b{font:italic 700 15px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-mv .to{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+.rm-mv .to svg{width:13px;height:13px;color:var(--muted)}
+.rm-mv .dn{font:500 11.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
+/* record to beat: a gold plate */
+.rm-card.rec{border-top:3px solid var(--gold-c)}
+.rm-rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:end;padding:12px 14px;border-radius:10px;background:linear-gradient(100deg,color-mix(in srgb,var(--gold-c) 20%,var(--panel)),var(--panel) 80%);border:1px solid color-mix(in srgb,var(--gold-c) 35%,var(--line))}
+.rm-rec .big{font:600 38px/1 'SF Roboto Mono',Consolas,monospace;color:color-mix(in srgb,var(--gold-c) 75%,var(--ink));letter-spacing:-.02em}
+.rm-rec .who{display:block;font-size:12px;color:var(--muted)}
+.rm-rec .who b{color:var(--ink);font-weight:600}
+.rm-rec .side{text-align:right;display:grid;gap:3px;justify-items:end;font-size:12px;color:var(--muted)}
+.rm-vs{display:grid;gap:5px}
+.rm-vs li{display:grid;grid-template-columns:4px auto minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:5px 10px 5px 0;border-radius:8px;background:var(--hc-box);font-size:12.5px}
+.rm-vs li>i{align-self:stretch;border-radius:4px 0 0 4px;background:var(--c)}
+.rm-vs .t{font:500 13px 'SF Roboto Mono',Consolas,monospace}
+.rm-vs .d{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted);min-width:56px;text-align:right}
+.rm-vs .who{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.rm-vs .who b{color:var(--ink);font-weight:600}
+/* stage overview: bars */
+.rm-so{display:grid;gap:7px}
+.rm-so li{display:grid;grid-template-columns:22px minmax(0,1fr) 64px 58px;align-items:center;gap:10px;font-size:12px}
+.rm-so .rm-fill{position:relative;height:20px;border-radius:6px;background:var(--hc-box);overflow:hidden}
+.rm-so .rm-fill>span{position:absolute;inset:0 auto 0 0;border-radius:6px;background:color-mix(in srgb,var(--c) 55%,var(--panel))}
+.rm-so .rm-fill>b{position:absolute;left:8px;top:50%;transform:translateY(-50%);font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
+.rm-so .rm-fill>em{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted)}
+.rm-so .rm-avg{font:500 12px 'SF Roboto Mono',Consolas,monospace;text-align:right;color:var(--muted)}
+.rm-so .mxr{text-align:right;color:var(--muted)}
+.rm-so .mxr.hot{color:var(--red);font-weight:600}
+.rm-so .hd{font:600 9.5px "Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+/* PBs next up: timing tower */
+.rm-tw{display:grid;gap:5px}
+.rm-tw li{display:flex;align-items:center;gap:9px;padding:5px 10px 5px 6px;border-radius:8px;background:var(--hc-box);font-size:12.5px}
+.rm-tw .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-tw .who b{font-weight:600}
+.rm-tw .who small{color:var(--muted)}
+.rm-tw .t{font:500 13px 'SF Roboto Mono',Consolas,monospace}
+.rm-tw .d{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted);text-align:right;min-width:52px;white-space:nowrap}
+/* notes: race control board with tape */
+.rm-card.notes .bd{position:relative;padding-top:12px}
+.rm-card.notes .bd::before{content:'';position:absolute;top:-4px;left:50%;width:74px;height:16px;margin-left:-37px;background:color-mix(in srgb,#f2d36b 55%,transparent);transform:rotate(-2deg);border-radius:2px}
+.rm-nl{counter-reset:n;display:grid;gap:7px}
+.rm-nl li{counter-increment:n;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:13px;line-height:1.45}
+.rm-nl li::before{content:counter(n);display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--hc-box);font:600 11px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
+/* rules of this rally: race brief tiles */
+.rm-brief{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:7px}
+.rm-brief>div{display:grid;gap:2px;padding:8px 10px;border-radius:9px;background:var(--hc-box);border-left:3px solid var(--bc,var(--line))}
+.rm-brief small{font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rm-brief b{font-size:13px;font-weight:600}
+.rm-brief>div.off{opacity:.45}
+/* last rally: result board */
+.rm-resw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:linear-gradient(100deg,color-mix(in srgb,var(--gold-c) 22%,var(--panel)) 0,var(--panel) 75%);border:1px solid color-mix(in srgb,var(--gold-c) 35%,var(--line))}
+.rm-resw svg{width:26px;height:26px;color:var(--gold-c)}
+.rm-resw b{display:block;font:italic 700 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-resw small{font-size:12px;color:var(--muted)}
+.rm-resw .t{text-align:right;font:500 15px 'SF Roboto Mono',Consolas,monospace}
+.rm-resw .t small{display:block;font:400 11px "Segoe UI",system-ui,sans-serif}
+.rm-awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rm-awards div{padding:8px 10px;border-radius:9px;background:var(--hc-box);display:grid;gap:3px;min-width:0}
+.rm-awards small{font:700 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rm-awards span{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-awards b{font:500 14px 'SF Roboto Mono',Consolas,monospace}
+/* countdown / at a glance */
+.rm-cdn{display:flex;gap:8px;align-items:flex-end}
+.rm-cdn>div{display:grid;justify-items:center;gap:3px}
+.rm-cdn b{display:grid;place-items:center;min-width:54px;height:56px;padding:0 6px;border-radius:9px;background:#0f1216;color:#f3f3f3;font:600 30px 'SF Roboto Mono',Consolas,monospace}
+.rm-cdn small{font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rm-now{font:italic 700 34px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-odo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rm-odo>*{display:grid;gap:4px;padding:9px 11px;border:0;border-radius:9px;background:var(--hc-box);text-align:left;min-width:0}
+.rm-odo small{font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-odo b{font:600 22px 'SF Roboto Mono',Consolas,monospace}
+.rm-odo span{font-size:11.5px;color:var(--muted)}
+.rm-wk{display:flex;align-items:flex-end;gap:3px;height:40px}
+.rm-wk i{flex:1;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--ink) 22%,var(--panel))}
+.rm-wk i.on{background:color-mix(in srgb,var(--ink) 55%,var(--panel))}
+/* ===== the other cards ===== */
+.rm-scroll{overflow-x:auto}
+.rm-sd td.who{max-width:0;width:40%;overflow:hidden;text-overflow:ellipsis}.rm-sd td.who .rh-plate{margin-right:7px}
+.rm-sd .rm-sec td{text-align:left;font:600 11.5px "Segoe UI",system-ui,sans-serif;color:var(--muted);padding-top:10px}
+.rm-sd .rm-open{color:var(--muted)}
+.rm-minisel+.tag{margin-left:0!important}
+.rm-resw{width:100%;text-align:left}
+.rm-resw:hover,.rm-odo button:hover{border-color:var(--gold-c);background-color:color-mix(in srgb,var(--ink) 7%,var(--panel))}
+.rm-list{display:grid;gap:3px}.rm-list button,.rm-bars button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;border:0;border-radius:8px;background:var(--hc-box);font-size:12.5px;text-align:left}
+.rm-list button:hover,.rm-bars button:hover{background:color-mix(in srgb,var(--ink) 9%,var(--panel))}
+.rm-list .dt{width:52px;color:var(--muted)}.rm-list .who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rm-list small{color:var(--muted)}
+.rm-vs.rm-all li{grid-template-columns:4px minmax(0,1fr) auto auto}.rm-vs.rm-all small{display:block;font-size:11.5px}
+.rm-bars{display:grid;gap:5px}.rm-bars li{display:flex;align-items:center;gap:10px;font-size:12.5px}
+.rm-bars .who{flex:1;min-width:0;display:grid;gap:4px}.rm-bars .rm-fill{height:6px;border-radius:3px;background:var(--hc-box);overflow:hidden}
+.rm-bars .rm-fill>span{display:block;height:100%;border-radius:3px;background:color-mix(in srgb,var(--ink) 45%,var(--panel))}.rm-bars .rm-fill.hot>span{background:var(--red)}
+.rm-bars .t{font:500 12px 'SF Roboto Mono',Consolas,monospace;white-space:nowrap}
+.rm-tw .pos,.rm-bars .pos{width:20px;text-align:center;font:italic 700 16px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}.rm .pos.p1{color:var(--gold-c)}
+.rm-form .pl{display:flex;gap:4px}.rm-form .pl i{display:grid;place-items:center;min-width:22px;height:22px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font:normal 600 11.5px 'SF Roboto Mono',Consolas,monospace}
+.rm-form .pl .p1{background:color-mix(in srgb,var(--gold-c) 40%,var(--panel))}
+.rm-h2h{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;font-size:13px}.rm-h2h>span{display:flex;align-items:center;gap:8px;min-width:0}.rm-h2h>span:last-child{flex-direction:row-reverse;text-align:right}.rm-h2h strong{font-size:24px}
+.rm-duel{display:grid;gap:4px}.rm-duel li{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;align-items:center;gap:8px;padding:4px 10px;border-radius:8px;background:var(--hc-box);font-size:12.5px}
+.rm-duel li>span:nth-child(2){display:flex;align-items:center;justify-content:center;gap:7px}.rm-duel .t{font:500 13px 'SF Roboto Mono',Consolas,monospace}.rm-duel .t:last-child{text-align:right}.rm-duel .win{color:var(--best);font-weight:700}
+.rm-card.notes.big .rm-nl li{font-size:17px}
+.rm-go{display:flex;flex-wrap:wrap;gap:6px}
+.rm-h5{font:600 12px "Segoe UI",system-ui,sans-serif;color:var(--muted)}
+/* ===== buttons of the card, practice ===== */
+.rm-check{background:none}.rm-check:hover{border-color:var(--ink)}.rm-check.warn i{background:#f2b705;box-shadow:0 0 8px rgba(242,183,5,.6)}.rm-check.bad i{background:#e5484d;box-shadow:0 0 8px rgba(229,72,77,.6)}.rm-check.off i{background:#5b6270;box-shadow:none}
+.rm button.rm-gobtn{color:#fff;font:italic 700 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}.rm-gobtn:hover{filter:brightness(1.08)}
+.rm-ready{text-align:left}.rm-ready:hover{border-color:var(--ink)}
+.rm-prac .rm-slot{min-height:226px}
+.rm-stpick button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 4px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--muted);background:var(--panel)}
+.rm-stpick button.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);color:var(--ink);font-weight:600;background:color-mix(in srgb,var(--c) 10%,var(--panel))}
+.rm-step output{min-width:44px;text-align:center;font:500 13px 'SF Roboto Mono',Consolas,monospace;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:28px;padding:0 6px}
+.rm-tgl{justify-self:start;padding:0;border:0;background:none}
+.rm-menu{max-height:min(520px,80vh)}.rm-menu input{margin:4px 6px 6px}.rm-menul{overflow:auto;display:grid;max-height:min(420px,64vh)}
+.rh.rm-menu button[hidden]{display:none}.rh.rm-menu button[aria-current]{box-shadow:inset 3px 0 0 var(--accent)}
+.rm-ec-hd .r{margin-left:auto}
+@container rm (max-width:760px){.rm-start,.rm-under{margin-left:0;margin-right:0}.rm-start:not(.rm-ec){padding:14px 12px}.rm-head .r{margin-left:0}.rm-hfoot .sp{display:none}.rm-ec-hd{flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.rm-dot,.rm-rs.beat i{animation:none}}
+/* the lists of a narrow card: the names give way, never the times */
+.rm-tw .t,.rm-tw .d{flex:none}.rm-list button{min-width:0}.rm-list button>:not(.who){flex:none}
+@container hms (max-width:720px){.rm-rot{grid-template-columns:minmax(0,1fr) auto}.rm-rot .rm-fill{order:3;grid-column:1/-1}}
+.hm-customize input[type=datetime-local]{width:100%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;color-scheme:dark}
+html:is([data-theme="light"],[data-theme="ocean"]) .hm-customize input[type=datetime-local]{color-scheme:light}
+.rm button.rm-link{padding:0;border:0;border-bottom:1px dotted;background:none;color:var(--accent-text,var(--accent))}
+.rm-starts:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@container rm (max-width:1300px){.rm-starts:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container rm (max-width:640px){.rm-starts:has(>:nth-child(4)){grid-template-columns:minmax(0,1fr)}}
+.rm-tw,.rm-vs,.rm-bars,.rm-list{grid-template-columns:minmax(0,1fr)}

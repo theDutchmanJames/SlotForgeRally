@@ -100,6 +100,8 @@ const MainBar = (() => {
   // what the lights know: Home's last look at the next race (state.raceCheckInput, written by landing.js), the hardware and the sharing now
   let statusOpen = false;
   function statusNow(list: SF.StatusChip[]) {
+    const rally = typeof HomePage !== 'undefined' ? HomePage.status() : null;
+    if (rally) return RaceCheck.build({ rally });
     let full = [];
     try {
       full = HomeStats.chips({
@@ -159,6 +161,7 @@ const MainBar = (() => {
   function statusGo(go: string) {
     toggleStatus(false);
     if (typeof state === 'undefined' || typeof render !== 'function') return;
+    if (typeof HomePage !== 'undefined' && HomePage.statusGo(go)) return;
     if (go === 'home') state.tab = 'home';
     else if (go === 'race') state.tab = 'race';
     else if (go === 'setup') {
@@ -212,8 +215,8 @@ const MainBar = (() => {
     if (!force && key === fitKey) return;
     fitKey = key;
     const over = () => header.scrollWidth > header.clientWidth + 1 || nav.scrollWidth > nav.clientWidth + 1;
-    for (let i = 1; i <= 7; i++) header.classList.remove('mb-t' + i);
-    for (let i = 1; i <= 7 && over(); i++) header.classList.add('mb-t' + i);
+    for (let i = 1; i <= 8; i++) header.classList.remove('mb-t' + i);
+    for (let i = 1; i <= 8 && over(); i++) header.classList.add('mb-t' + i);
   }
   if (typeof addEventListener === 'function') addEventListener('resize', () => fit(true));
 

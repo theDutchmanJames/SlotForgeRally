@@ -153,6 +153,7 @@ module.exports = [
   ['homegrid.test.js', 'plain'],
   ['startcard.test.js', 'plain'],
   ['homecards.test.js', 'plain'],
+  ['rallyhome.test.js', 'node-test'],
   ['boardorder.test.js', 'plain'],
   ['viewset.test.js', 'plain'],
   ['picture.test.js', 'plain'],
