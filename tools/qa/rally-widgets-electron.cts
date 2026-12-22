@@ -23,10 +23,19 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 // the page: the app's own styles and widget scripts, the rally engine, and the new files
 const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]),
-  from = scripts.indexOf('bop.js'),
+  from = scripts.indexOf('weather.js'),
   to = scripts.indexOf('canvas.js');
 const ENGINE = ['units', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
-const NEW = ['rallyframe.js', 'stagebinding.js', 'rallysample.js', 'rallyover.js', 'rallywidgets.js', 'rallyvalues.js', 'rallyadapt.js', 'layouts/rally.js'];
+const NEW = [
+  'rallyframe.js',
+  'stagebinding.js',
+  'rallysample.js',
+  'rallyover.js',
+  'rallywidgets.js',
+  'rallyvalues.js',
+  'rallyadapt.js',
+  'layouts/rally.js'
+];
 const css = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
 const page = path.join(data, 'page.html');
 fs.writeFileSync(

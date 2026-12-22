@@ -149,7 +149,7 @@ const RallyOverLib = (function (root: any) {
       stamp = o.stamp !== false && !f.event.hideStamp;
     // the title takes the room beside the figures: a letter of this type is 0.38 of its size wide
     const letters = said.replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, 'x').length,
-      size = Math.max(2.4, Math.min(5.6, (a && stamp && !final ? 50 : 56) / (letters * 0.38)));
+      size = Math.max(2.4, Math.min(5.6, (a && stamp && !final ? 50 : 55) / (letters * 0.38)));
     const hero = `<header class="rov-hero" style="--cc:${hex(a && classOf(f, a.entryId)?.colour)}"><div><span class="rov-k">${esc(f.event.name)} · ${done ? 'rally finished' : `after stage ${f.event.after}`} · ${f.stages.length} stages · ${Object.keys(f.cars).length} cars</span><h2 style="font-size:${size.toFixed(2)}em">${said}</h2></div><div class="rov-chips">${a ? chip('Stage wins', String(n), 'win') + chip('Total', total(f, a.totalUs)) : ''}${stamp ? chip('Results', final ? 'Final' : 'Provisional', final ? 'ok' : 'prov') : ''}</div></header>`; // prettier-ignore
     const bar = o.actions ? `<footer class="rov-bar">${o.actions.map(([k, t, look]) => `<button type="button" class="btn ${look || ''}" data-rov="${esc(k)}">${esc(t)}</button>`).join('')}${o.saved ? `<span class="rov-saved">${esc(o.saved)}</span>` : ''}<span class="rov-tabs" role="group" aria-label="What is shown">${(o.views || ids).map(v => `<button type="button" data-rov-view="${v}" aria-pressed="${v === view}">${nameOf(v)}</button>`).join('')}</span></footer>` : ''; // prettier-ignore
     return `<div class="rov rov-${LOOKS.includes(o.look || '') ? o.look : 'classic'}"><div class="rov-in">${hero}<main class="rov-page rov-v-${view}">${PAGE[view](f, o.rows || 6)}</main>${bar}</div></div>`;
