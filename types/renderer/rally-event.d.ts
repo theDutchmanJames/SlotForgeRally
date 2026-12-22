@@ -382,6 +382,8 @@ declare namespace SF {
     junior?: boolean;
   }
   interface RallyChampionship {
+    /** the championship of the demo rally: simulated rounds count */
+    simulated?: boolean;
     id: string;
     name: string;
     rulebookId: string;
@@ -408,6 +410,8 @@ declare namespace SF {
   interface RallyRound {
     n: number;
     provisional: boolean;
+    /** driven by the hall simulator: counts only for a simulated championship */
+    simulated?: true;
     scores: RallyRoundScore[];
   }
   interface RallySeasonCell {

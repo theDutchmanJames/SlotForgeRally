@@ -268,3 +268,23 @@ test('a missed stage counts by its base result until a real run takes its place'
   K.refresh(run, CFG);
   assert.deepEqual([K.official(run, CFG).shownUs, run.accepted], [21000000, false]);
 });
+
+test('undo last skips entries already undone', () => {
+  const H = require('../renderer/rally/hall.js'),
+    W = require('./fixtures/rally/winter-event.ts');
+  const hall = H.create({ event: { ...W.event('now'), state: 'running' }, nowUs: 0, wall: 1 }),
+    ctx = { nowUs: 1, wall: 2, by: 'Director' },
+    shown = () => hall.results().find((r: Any) => r.runId === 'e11@2').shownUs;
+  hall.typeTimes([{ entryId: 'e11', stage: 2, us: 26580000 }], 'timeCard', 'no board', ctx);
+  for (const sec of [1, 2, 4]) hall.correct('e11@2', { kind: 'penalty', value: { sec, label: 'P' + sec }, reason: 'x' }, ctx);
+  assert.equal(shown(), 33580000);
+  // the middle one by hand, then the newest that is left, twice
+  hall.undo(hall.audit().filter((a: Any) => a.action === 'penalty')[1].id, ctx);
+  assert.equal(shown(), 31580000);
+  hall.undoLast(ctx);
+  assert.equal(shown(), 27580000);
+  hall.undoLast(ctx);
+  assert.equal(shown(), 26580000);
+  assert.equal(hall.audit().filter((a: Any) => a.action === 'undo').length, 3);
+  assert.equal(hall.audit().length, 7, 'nothing is deleted');
+});

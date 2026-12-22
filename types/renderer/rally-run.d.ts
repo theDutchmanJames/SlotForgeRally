@@ -749,6 +749,8 @@ declare namespace SF {
     log: { kind: string; tUs: number; source: string; state: RallyDeskState }[];
   }
   interface RallyPlacing {
+    /** the stage time that counts, with penalties and effects */
+    us: number;
     pos: number;
     classPos: number;
     /** to the fastest other run of the stage */
@@ -857,5 +859,101 @@ declare namespace SF {
     toldLate: string[];
     freeGroup: Record<number, string>;
     realRun: string[];
+  }
+
+  // ---- simulator ----
+  interface RallySimNoise {
+    /** how much later than the car the timestamp is */
+    jitterUs: [number, number];
+    /** chance of a second pulse, 5–60 ms after a crossing */
+    doublePulse: number;
+    /** chance that a beam misses the car */
+    beamMiss: number;
+    /** how long a message is on its way */
+    latencyMs: [number, number];
+  }
+  /** a message of a board that is in at atUs */
+  interface RallySimSignal {
+    atUs: number;
+    stage: number;
+    crossing?: RallyCrossing & { stage: number };
+    status?: RallyStatusEvent & { stage: number };
+  }
+  interface RallySimAlarm {
+    atUs: number;
+    stage: number;
+    kind: 'green' | 'maxCut';
+    token: number;
+  }
+  interface RallySimReply {
+    signals: RallySimSignal[];
+    alarms: RallySimAlarm[];
+  }
+  interface RallySimCar {
+    entryId: string;
+    /** a factor on the reference time of a stage */
+    pace: number;
+    /** σ of every lap or sector, % */
+    consistency: number;
+    deslot: { chancePerLap: number; lossSec: [number, number] };
+    /** chance per run */
+    breakdown: number;
+    /** chance per standing start */
+    jump: number;
+    /** the departure after green, seconds */
+    reaction: [number, number];
+    /** drives the practice laps */
+    practice: boolean;
+  }
+  /** the reference car: a lap (per lane on a crossover), or the splits and the finish */
+  interface RallySimReference {
+    lapSec?: number;
+    splitsSec?: number[];
+    finishSec?: number;
+  }
+  interface RallySimBeam {
+    role: RallyRole;
+    lane?: RallyLane;
+    /** seconds from the start */
+    sec: number;
+  }
+  /** one run as it really went (the replay) */
+  interface RallySimPlan {
+    /** every beam after the start (or departure) */
+    beams: RallySimBeam[];
+    departSec?: number;
+    practice?: boolean;
+    /** leaves this long before green */
+    jumpSec?: number;
+    breakdownSec?: number;
+    /** the time is typed in */
+    type?: { sec: number; reason: string; from?: RallyCommandArgs['from']; by?: string; wall?: number };
+    /** the desk does not accept it: the Director does something with it */
+    hold?: boolean;
+    /** not before these moments (epoch ms): the call, the line, the first practice crossing, the lights (or the flying start) */
+    at?: { call?: number; line?: number; practice?: number; start?: number };
+  }
+  interface RallySimScript {
+    wall: number;
+    by?: string;
+    name?: string;
+    do: (hall: any, ctx: RallyCtx) => RallyDeskOutput | void; // any: the hall (RallyHall.create)
+  }
+  interface RallySimPolicy {
+    /** seconds the operator takes: to call the next car, … */
+    callSec: number;
+    /** … before the car is at the line, … */
+    lineSec: number;
+    /** … to start the lights, … */
+    armSec: number;
+    /** … to accept, to restart after a jump, and to press breakdown */
+    acceptSec: number;
+    jumpSec: number;
+    breakdownSec: number;
+    /** a finish the beam did not see: type the stopwatch time, or give a re-run */
+    beamMiss: 'type' | 'rerun';
+    missSec: number;
+    /** 'plan': the Director starts each slot on time; 'auto': the rulebook's autoAdvance does */
+    slots: 'plan' | 'auto';
   }
 }
