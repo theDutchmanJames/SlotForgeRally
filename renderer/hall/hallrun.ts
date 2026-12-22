@@ -1,0 +1,415 @@
+// The running hall (SlotForge Rally): one open event with its engine hall, clock, timing sources and storage, without any page. The screen, the race
+// strip and later the live screens look at it through scene(); the keys and buttons go in through command(). It keeps running while another page is
+// shown. What the engine asks for goes to the sources, accepted runs and every line of the audit trail go to the storage, and the whole hall is
+// checkpointed so a crash costs at most the runs that were on the way.
+const HallRunLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const H: typeof RallyHallLib = node ? require!('../rally/hall.js') : root.RallyHall;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
+  const St: typeof RallyStandingsLib = node ? require!('../rally/standings.js') : root.RallyStandings;
+  const Src: typeof HallSourcesLib = node ? require!('./hallsources.js') : root.HallSources;
+  const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
+  type Hall = ReturnType<typeof H.create>;
+  const TICK_MS = 20,
+    CHECK_MS = 400, // a checkpoint this long after a change
+    CHECK_EVERY_US = 10e6, // and this often while a stage is busy
+    SAY_US = 8e6;
+
+  // The clock of the app: µs from the moment the hall opened (or from 0 µs of the hall it goes on with) and the wall clock beside it. It follows the
+  // computer's steady clock, so setting the time of the computer does not move a run. rate 0 freezes it, 60 plays a minute in a second (tests, QA).
+  function clock(opts: { wall: number; us?: number; rate?: number; steady?: () => number }): SF.HallClock {
+    const steady = opts.steady || (() => performance.now());
+    let us0 = opts.us ?? 0,
+      at0 = steady(),
+      rate = opts.rate ?? 1;
+    const wall0 = opts.wall - us0 / 1000;
+    const nowUs = () => Math.round(us0 + (steady() - at0) * 1000 * rate);
+    const settle = () => {
+      us0 = nowUs();
+      at0 = steady();
+    };
+    return {
+      nowUs,
+      wall: () => Math.round(wall0 + nowUs() / 1000),
+      rate(r) {
+        if (r !== undefined) {
+          settle();
+          rate = Math.max(0, r);
+        }
+        return rate;
+      },
+      advance(ms) {
+        settle();
+        us0 += ms * 1000;
+      }
+    };
+  }
+
+  // the words of a notice for the desk it is about (null: nothing to say)
+  function words(n: SF.RallyNotice, no: (id: string | undefined) => string): [string, SF.HallMessage['tone']] | null {
+    switch (n.kind) {
+      case 'beamHeld':
+        return ['Car on the start beam: move it back behind the beam before the start.', 'warn'];
+      case 'noGreen':
+        return ['No green from the board: abort, and start the countdown again.', 'bad'];
+      case 'beamMiss':
+        return ['A beam missed the car: check the laps before you accept.', 'warn'];
+      case 'marshalStop':
+        return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
+      case 'maxTimeWarning':
+        return [`${Math.round((n.us || 0) / 1e6)} seconds to the max time.`, 'warn'];
+      case 'jumpStart':
+        return [
+          n.ledTo === 'restart'
+            ? 'Jump start: the car starts again.'
+            : n.ledTo === 'penalty'
+              ? 'Jump start again: the run goes on, with a penalty.'
+              : 'Jump start, noted only.',
+          'warn'
+        ];
+      case 'calledAgain':
+        return n.lateOffer ? [`${no(n.entryId)} has been called ${(n.nth || 1) + 1} times.`, 'warn'] : null;
+      case 'called':
+        return n.warnings?.length ? [n.warnings.join(' '), 'warn'] : null;
+      case 'practiceDone':
+        return ['Practice done: the timed run is next.', 'info'];
+      default:
+        return null;
+    }
+  }
+
+  function create(opts: {
+    hall: Hall;
+    clock: SF.HallClock;
+    store: SF.HallStore;
+    sources?: readonly SF.HallSource[];
+    records?: SF.HallRecords;
+    photos?: Record<string, string>;
+    /** runs on the virtual hall */
+    virtual?: boolean;
+    by?: string;
+    /** lines of the audit trail that are saved already */
+    savedAudit?: number;
+  }) {
+    const { hall, clock: time, store } = opts,
+      by = opts.by || 'Director',
+      sources = Src.create(opts.sources || []),
+      stages = () => hall.event().stages.map(s => s.stage);
+    let records = opts.records || {},
+      version = 1,
+      timer: any = null, // any: an interval's id (Node and the page have different ones)
+      checkTimer: any = null, // any: as timer
+      closed = false,
+      lastEvent = hall.event(),
+      savedAudit = opts.savedAudit ?? hall.audit().length,
+      checkedUs = time.nowUs(),
+      lastError = '';
+    const called = new Map<number, number>(),
+      says = new Map<number, SF.HallMessage>(),
+      listeners = new Set<(n: SF.RallyNotice[]) => void>(),
+      savedRuns = new Set<string>(),
+      hinted = new Map<number, string>();
+    const ctx = (who = by): SF.RallyCtx => ({ nowUs: time.nowUs(), wall: time.wall(), by: who });
+    const entry = (id: string | null | undefined) => (id ? hall.event().entries.find(e => e.entryId === id) || null : null);
+
+    // ---- saving ----
+    let queue: Promise<void> = Promise.resolve();
+    const failed = { runs: new Map<string, SF.RallyRunRecord>(), audit: new Map<string, SF.RallyAuditEntry>(), event: false };
+    const unsaved = () => failed.runs.size + failed.audit.size + (failed.event ? 1 : 0);
+    function work(job: () => Promise<void>) {
+      queue = queue.then(job).catch(e => console.error('Hall Control could not save:', e));
+      return queue;
+    }
+    async function write(runs: SF.RallyRunRecord[], audit: SF.RallyAuditEntry[], event: SF.RallyEvent | null) {
+      const id = hall.event().id,
+        lost = unsaved();
+      let why = '';
+      const attempt = async (job: () => Promise<void>, ok: () => void, bad: () => void) => {
+        try {
+          await job();
+          ok();
+        } catch (e) {
+          why = (e as Error)?.message || String(e);
+          bad();
+        }
+      };
+      for (const run of runs) {
+        const result = hall.results().find(r => r.runId === run.runId) || null;
+        await attempt(() => store.saveRun(id, run, result), () => failed.runs.delete(run.runId), () => failed.runs.set(run.runId, run)); // prettier-ignore
+      }
+      for (const a of audit) await attempt(() => store.addCorrection(id, a), () => failed.audit.delete(a.id), () => failed.audit.set(a.id, a)); // prettier-ignore
+      if (event) await attempt(() => store.saveEvent(event), () => (failed.event = false), () => (failed.event = true)); // prettier-ignore
+      // (what could not be saved is put aside once, and tried again with the next save)
+      if (why && unsaved() > lost)
+        await store.rescue({ eventId: id, runs: [...failed.runs.values()], audit: [...failed.audit.values()], why }).catch(e => console.error('Hall Control could not put the results aside:', e)); // prettier-ignore
+      if (why) lastError = why;
+      if (unsaved() !== lost) touch();
+    }
+    const retry = () => work(() => write([...failed.runs.values()], [...failed.audit.values()], failed.event ? hall.event() : null));
+    function persist(changedRuns: readonly string[]) {
+      const all = new Map(hall.runs().map(r => [r.runId, r])),
+        runs = [...new Set([...changedRuns, ...failed.runs.keys()])]
+          .map(id => all.get(id))
+          .filter((r): r is SF.RallyRunRecord => !!r && (savedRuns.has(r.runId) || (r.status !== null && (r.accepted || r.corrections.length > 0)))); // prettier-ignore
+      const lines = hall.audit().slice(savedAudit),
+        event = hall.event() !== lastEvent ? hall.event() : null;
+      if (!runs.length && !lines.length && !event) return;
+      savedAudit = hall.audit().length;
+      lastEvent = hall.event();
+      for (const r of runs) savedRuns.add(r.runId);
+      const copies = structuredClone(runs),
+        audit = structuredClone([...failed.audit.values(), ...lines.filter(l => !failed.audit.has(l.id))]);
+      work(() => write(copies, audit, event || (failed.event ? hall.event() : null)));
+    }
+    const checkpoint = () => {
+      clearTimeout(checkTimer);
+      checkTimer = null;
+      checkedUs = time.nowUs();
+      if (closed) return Promise.resolve();
+      const c: SF.HallCheckpoint = { snapshot: hall.snapshot(), wall: time.wall(), records, ...(opts.virtual ? { virtual: true } : {}) };
+      return work(() => store.saveCheckpoint(c));
+    };
+    const checkpointSoon = () => {
+      if (!checkTimer && !closed) checkTimer = setTimeout(checkpoint, CHECK_MS);
+    };
+
+    // ---- what the engine answered ----
+    function touch() {
+      version++;
+    }
+    function say(stage: number, text: string, tone: SF.HallMessage['tone'] = 'info', us = SAY_US) {
+      says.set(stage, { text, tone, untilUs: time.nowUs() + us });
+      touch();
+    }
+    function hint(stage: number) {
+      const d = hall.desk(stage)?.data;
+      if (!d) return;
+      const a = d.entryId ? hall.runs().find(r => r.entryId === d.entryId && r.stage === stage)?.attempts.find(x => x.n === d.attempt) : null, // prettier-ignore
+        h: SF.HallDeskHint = {
+          stage,
+          state: d.state,
+          entryId: d.entryId,
+          attempt: d.attempt,
+          held: d.held,
+          startUs: a?.timing?.startUs ?? a?.greenUs ?? a?.powerUs ?? a?.manualUs ?? null
+        },
+        key = JSON.stringify(h);
+      if (hinted.get(stage) === key) return;
+      hinted.set(stage, key);
+      sources.desk(h);
+    }
+    function take(o: SF.RallyDeskOutput): SF.RallyDeskOutput {
+      const now = time.nowUs();
+      for (const c of o.out) sources.command(c, now);
+      for (const n of o.notices) {
+        if (n.kind === 'called') called.set(n.stage, now);
+        const w = words(n, id => `Car ${entry(id)?.no ?? '?'}`);
+        if (w) say(n.stage, w[0], w[1]);
+      }
+      for (const s of o.changed.stages) hint(s);
+      if (o.changed.stages.length || o.changed.runs.length || o.notices.length || hall.event() !== lastEvent) {
+        touch();
+        persist(o.changed.runs);
+        checkpointSoon();
+      }
+      if (o.notices.length) for (const f of listeners) f(o.notices);
+      return o;
+    }
+
+    // ---- going in ----
+    const sink: SF.HallSink = {
+      crossing: c => void take(hall.crossing(c)),
+      status: s => void take(hall.status(s)),
+      nowUs: time.nowUs
+    };
+    function command(stage: number, name: SF.RallyCommandName, args: SF.RallyCommandArgs = {}, who = by) {
+      return take(hall.command(stage, name, args, ctx(who)));
+    }
+    // several commands of one key, until one is refused
+    function commands(stage: number, names: readonly SF.RallyCommandName[], args: SF.RallyCommandArgs = {}): SF.RallyDeskOutput {
+      let o: SF.RallyDeskOutput = { out: [], notices: [], changed: { stages: [], runs: [] } };
+      for (const n of names) {
+        o = command(stage, n, args);
+        if (o.error) break;
+      }
+      return o;
+    }
+    // the backup key of a stage: the next timing point it waits for
+    const key = (stage: number) => take(hall.crossing({ stage, role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
+    function tick() {
+      const now = time.nowUs();
+      sources.tick(now);
+      take(hall.tick(now));
+      for (const [s, m] of says)
+        if (m.untilUs <= now) {
+          says.delete(s);
+          touch();
+        }
+      if (now - checkedUs > CHECK_EVERY_US && stages().some(s => !['Idle', 'Closed'].includes(hall.desk(s)?.data.state || 'Idle')))
+        checkpoint();
+    }
+
+    // ---- going out ----
+    function calledUs(stage: number): number | null {
+      const had = called.get(stage);
+      if (had !== undefined) return had;
+      const d = hall.desk(stage)?.data,
+        every = hall.cfgOf(stage).run.callRepeatSec * 1e6;
+      return d?.nextCallUs && every ? d.nextCallUs - every * (d.calls + 1) : null;
+    }
+    // everything the screen draws from, at this moment
+    function scene(focus = 1): SF.HallScene {
+      const now = time.nowUs(),
+        event = hall.event(),
+        cfg = hall.cfg(),
+        results = hall.results(),
+        view = hall.view(now),
+        rows = new Map<number, SF.RallyStageRow[]>();
+      return {
+        event,
+        cfg,
+        cfgOf: hall.cfgOf,
+        view,
+        results,
+        standings: St.standings(event, results, cfg, { nowWall: time.wall() }),
+        where: Rot.whereNow(event, time.wall(), { results, desks: view.desks }, cfg),
+        rows(stage) {
+          if (!rows.has(stage)) rows.set(stage, St.stageResults(event, results, cfg, stage));
+          return rows.get(stage)!;
+        },
+        records,
+        source: sources.of,
+        sources: sources.list,
+        calledUs,
+        message: stage => says.get(stage) || null,
+        entry,
+        run: id => (id ? hall.runs().find(r => r.runId === id) || null : null),
+        photo: id => opts.photos?.[id] || '',
+        focus,
+        unsaved: unsaved()
+      };
+    }
+
+    function start() {
+      sources.start(sink);
+      for (const s of stages()) hint(s);
+      if (!timer) timer = setInterval(tick, TICK_MS);
+      store
+        .records(hall.event())
+        .then(r => {
+          if (!Object.keys(r).length) return;
+          records = r;
+          touch();
+        })
+        .catch(e => console.error('Hall Control could not read the records:', e));
+    }
+    async function stop(forget = false) {
+      if (forget) closed = true;
+      else await checkpoint();
+      clearInterval(timer);
+      clearTimeout(checkTimer);
+      timer = checkTimer = null;
+      sources.stop();
+      await queue;
+      if (forget) await store.clearCheckpoint();
+    }
+
+    // what is typed on the result of a run: how the places would change (nothing is changed)
+    function preview(runId: string, c: SF.RallyCorrectionInput) {
+      const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections,
+        at = runId.lastIndexOf('@'),
+        stage = Number(runId.slice(at + 1)),
+        event = hall.event(),
+        cfg = hall.cfg(),
+        old = hall.runs().find(r => r.runId === runId) || K.newRun(runId.slice(0, at), stage),
+        r = K.apply(old, c, ctx(), { cfg: hall.cfgOf(stage), locked: event.state === 'final' });
+      if ('error' in r) return { error: r.error };
+      const runs = [...hall.runs().filter(x => x.runId !== runId), r.run],
+        after = St.results(event, runs, cfg),
+        places = (list: SF.RallyResult[]) => new Map(St.standings(event, list, cfg).rows.map(x => [x.entryId, x])),
+        was = places(hall.results()),
+        now = places(after);
+      return {
+        before: hall.results().find(x => x.runId === runId) || null,
+        after: after.find(x => x.runId === runId) || null,
+        rows: St.stageResults(event, after, cfg, stage),
+        moved: [...now.values()]
+          .filter(x => was.get(x.entryId)?.label !== x.label)
+          .map(x => ({ entryId: x.entryId, before: was.get(x.entryId)?.label || '–', after: x.label || '–' })),
+        standing: now.get(old.entryId) || null
+      };
+    }
+
+    return {
+      hall,
+      clock: time,
+      sources,
+      virtual: !!opts.virtual,
+      ctx,
+      command,
+      commands,
+      key,
+      take,
+      tick,
+      scene,
+      preview,
+      say,
+      checkpoint,
+      retry,
+      unsaved,
+      saveError: () => lastError,
+      saved: () => queue,
+      version: () => version,
+      onNotices(f: (n: SF.RallyNotice[]) => void) {
+        listeners.add(f);
+        return () => void listeners.delete(f);
+      },
+      start,
+      stop
+    };
+  }
+
+  // A hall from its checkpoint, after a crash or a restart. Nobody timed the cars while the app was closed: a countdown, a practice or an armed car goes
+  // back to "called", and a car that was running gets a re-run (its time can still be typed from a stopwatch).
+  const STOPPED = 'the app stopped during the run';
+  function resume(c: SF.HallCheckpoint, nowUs: number, wall: number) {
+    const hall = H.restore(c.snapshot, nowUs),
+      ctx: SF.RallyCtx = { nowUs: Math.max(nowUs, c.snapshot.nowUs), wall, by: 'System' },
+      savedAudit = c.snapshot.audit.length,
+      cars: { stage: number; entryId: string; was: 'running' | 'waiting' }[] = [];
+    if (hall.event().state === 'final') return { hall, savedAudit, cars };
+    const busy = hall.event().stages.map(s => hall.desk(s.stage)!.data);
+    if (busy.some(d => !['Idle', 'CarCalled', 'Finished', 'MaxTime', 'DNF', 'Void', 'Closed'].includes(d.state))) hall.hallStop(ctx);
+    for (const d of busy) {
+      const entryId = d.entryId;
+      if (!entryId) continue;
+      // (the calls that were due while the app was closed are not made up for)
+      if (d.nextCallUs !== null && d.nextCallUs < ctx.nowUs) d.nextCallUs = ctx.nowUs + hall.cfgOf(d.stage).run.callRepeatSec * 1e6;
+      if (d.state === 'Running') {
+        hall.command(d.stage, 'rerun', { reason: STOPPED }, ctx);
+        cars.push({ stage: d.stage, entryId, was: 'running' });
+      } else if (['Practice', 'Ready'].includes(d.state)) {
+        if (d.state === 'Practice') hall.command(d.stage, 'endPractice', {}, ctx);
+        if (d.state === 'Ready') hall.command(d.stage, 'abort', {}, ctx);
+        cars.push({ stage: d.stage, entryId, was: 'waiting' });
+      }
+    }
+    return { hall, savedAudit, cars };
+  }
+
+  // the announcement of the standings, as it is said
+  function standingsText(s: SF.HallScene, n = 3): string {
+    const top = s.standings.rows.filter(r => r.pos !== null && !r.block).slice(0, n);
+    if (!top.length) return 'No standings yet.';
+    return `Standings after stage ${s.standings.after} of ${s.standings.of}. ${top
+      .map((r, i) => `${i ? '' : 'Leader, '}car ${r.no}, ${T.nameOf(s.entry(r.entryId))}${i ? `, ${T.gap(r.gapUs, s.cfg.timing).replace('+', '')} behind` : ''}`)
+      .join('. ')}.`; // prettier-ignore
+  }
+
+  const api = { clock, create, resume, standingsText, words, STOPPED };
+  root.HallRun = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var HallRun: typeof HallRunLib;
