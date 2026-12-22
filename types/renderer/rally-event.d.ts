@@ -245,6 +245,10 @@ declare namespace SF {
     notes?: { kind: string; text?: string; atUs?: number }[];
     wall?: number;
     sim?: boolean;
+    /** the result before the game systems changed its status (effects.ts puts it back when they are worked out again) */
+    before?: { status: RallyStatus | null; measuredUs: number | null; reason?: string };
+    /** no run at all: a stage the car was out for (heavy damage) */
+    made?: boolean;
   }
 
   /** one line of the Director's final check */
@@ -447,16 +451,29 @@ declare namespace SF {
 
   // ---- game systems (systems/*.ts) ----
   type RallyWeatherState = 'dry' | 'damp' | 'wet' | 'heavyRain' | 'lightSnow' | 'snow' | 'fog';
+  /** the weather on a stage in a slot; fog comes on top of the rest */
+  interface RallyWeather {
+    state: Exclude<RallyWeatherState, 'fog'>;
+    fog: boolean;
+  }
   type RallyPart = 'body' | 'suspension' | 'gearbox' | 'engine' | 'cooling';
+  /** damage per part, level 0–3 */
+  type RallyDamageLevels = Record<RallyPart, number>;
+  /** the choices at service; the card "entryId@0" is what the car starts with */
   interface RallyServiceCard {
-    /** 'keep' or the compound of a new set */
+    /** 'keep', or the compound of a new set */
     tyres: string;
+    /** what is in the tank when the car leaves service (litres); 0: no refuelling */
     fuelL: number;
     repair: RallyPart[];
+    /** a spare wheel goes along (default: the rulebook's tyres.spare.carry) */
+    spare?: boolean;
+    /** the start card: a set that has been used already (% wear) */
+    wear?: number;
     by?: string;
     wall?: number;
+    /** made by the rulebook, because nobody chose */
     auto?: boolean;
-    spare?: boolean;
   }
   interface RallyDamageOrder {
     entryId: string;
@@ -468,5 +485,53 @@ declare namespace SF {
     reason: string;
     by: string;
     wall: number;
+  }
+  interface RallyTyreSet {
+    compound: string;
+    /** % */
+    wear: number;
+  }
+  /** a car as the game systems see it, at one moment of the event */
+  interface RallyCarState {
+    tyres: RallyTyreSet;
+    setsUsed: number;
+    /** a spare wheel is on board */
+    spare: boolean;
+    fuelL: number;
+    damage: RallyDamageLevels;
+    /** out: until the next service (rally2) or for good (retire) */
+    out: null | 'loop' | 'event';
+  }
+  interface RallyServiceStop {
+    /** after this loop (1…) */
+    afterLoop: number;
+    /** the stages of the next loop */
+    stages: number[];
+    card: RallyServiceCard;
+    minutes: number;
+    lateMin: number;
+    penaltySec: number;
+    /** no set left, so the old one stayed on */
+    refused?: 'noSets';
+    before: RallyCarState;
+    after: RallyCarState;
+  }
+  /** what the game systems do to one run */
+  interface RallyRunEffects {
+    effects: RallyEffect[];
+    penalties: RallyResultPenalty[];
+    /** the result becomes this (ran dry, heavy damage) */
+    status?: { status: 'MT' | 'DNF' | 'DNS'; reason: string };
+    /** warnings of systems that are only shown: 'dry', 'heavyDamage' */
+    warnings: string[];
+    weather: RallyWeather | null;
+    before: RallyCarState;
+    after: RallyCarState;
+  }
+  interface RallyGameState {
+    /** by run id */
+    runs: Record<string, RallyRunEffects>;
+    /** by entry id: its stages in loops, the stops at service and how the car is now */
+    cars: Record<string, { loops: number[][]; stops: RallyServiceStop[]; now: RallyCarState }>;
   }
 }

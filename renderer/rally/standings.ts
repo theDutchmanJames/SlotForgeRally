@@ -32,20 +32,35 @@ const RallyStandingsLib = (function (root: any) {
     const stageUs = parts.reduce((a, b) => a + b, 0);
     return { stageUs, shownUs: timing.totals === 'stored' ? U.q(stageUs, timing) : parts.reduce((a, b) => a + U.q(b, timing), 0) };
   }
-  // The official results of the runs, one per entry per stage, their stage times worked out with these settings; a no-show gets DNS everywhere.
-  function results(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg): Result[] {
-    const list = runs.map(r => {
-      const x: Result = 'attempts' in r ? officialOf(event, r, cfg) : r;
+  // the results with their stage times worked out with these settings
+  const timed = (list: readonly Result[], cfg: Cfg): Result[] =>
+    list.map(x => {
       const t = stageTime(x, cfg.timing);
       return t ? { ...x, ...t } : x;
     });
+  // The official results of the runs, one per entry per stage: the runs, the game systems on top (systems/effects.ts), a no-show DNS everywhere. A list
+  // this function gave is known, so handing it on to another function here costs nothing.
+  const known = new WeakMap<object, { event: Ev; cfg: Cfg }>();
+  function results(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg): Result[] {
+    const k = known.get(runs);
+    if (k && k.event === event && k.cfg === cfg) return runs as Result[];
+    const Game: typeof RallyEffects = typeof module !== 'undefined' ? require!('./systems/effects.js') : root.RallyEffects;
+    const cfgs = new Map<number, unknown>(); // (the settings per stage, worked out once)
+    let list = runs.map((r): Result => ('attempts' in r ? officialOf(event, r, cfg, cfgs) : r));
     for (const e of event.entries) if (e.checkIn === 'dns') list.push(...Event.dnsResults(event, e.entryId, list));
+    list = timed(Game.apply(event, list, cfg), cfg);
+    known.set(list, { event, cfg });
     return list;
   }
   // a run record of the hall as an official result (corrections.ts)
-  function officialOf(event: Ev, run: SF.RallyRunLike, cfg: Cfg): Result {
-    const C = typeof module !== 'undefined' ? require!('./corrections.js') : root.RallyCorrections;
-    return C.official(run, Event.stageCfg(event, cfg, run.stage));
+  function officialOf(event: Ev, run: SF.RallyRunLike, cfg: Cfg, cfgs: Map<number, unknown>): Result {
+    const node = typeof module !== 'undefined',
+      C = node ? require!('./corrections.js') : root.RallyCorrections,
+      Stage: typeof RallyStage = node ? require!('./stage.js') : root.RallyStage,
+      s = event.stages.find(x => x.stage === run.stage);
+    // (the settings of the stage, and the stage itself: what the timing is worked out with)
+    if (!cfgs.has(run.stage)) cfgs.set(run.stage, Stage.cfgFor(s || { stage: run.stage }, cfg));
+    return C.official(run, cfgs.get(run.stage));
   }
 
   const value = (r: Result, cfg: Cfg) => (cfg.timing.totals === 'stored' ? r.stageUs : r.shownUs) ?? null;
@@ -97,13 +112,13 @@ const RallyStandingsLib = (function (root: any) {
         return { r, e: by.get(r.entryId)!, status, us: timed ? counted(event, r, cfg).us : null, timed };
       })
       .sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || (a.us ?? 0) - (b.us ?? 0) || a.e.no - b.e.no);
-    const timed = list.filter(x => x.timed);
-    const placed = (xs: typeof timed) => {
+    const ran = list.filter(x => x.timed);
+    const placed = (xs: typeof ran) => {
       const p = places(xs, (a, b) => a.us === b.us && a.status === b.status);
       return new Map(xs.map((x, i) => [x.r.entryId, { pos: p[i], gapUs: x.us! - xs[0].us! }]));
     };
-    const all = placed(timed),
-      cls = new Map([...new Set(timed.map(x => x.e.classId))].flatMap(c => [...placed(timed.filter(x => x.e.classId === c))]));
+    const all = placed(ran),
+      cls = new Map([...new Set(ran.map(x => x.e.classId))].flatMap(c => [...placed(ran.filter(x => x.e.classId === c))]));
     const nSplits = Math.max(0, ...list.map(x => x.r.splits?.length || 0));
     const bestSplit = Array.from({ length: nSplits }, (_, k) =>
       Math.min(...list.filter(x => x.status === 'ok' && x.r.splits?.[k]).map(x => x.r.splits![k]!))
@@ -583,6 +598,7 @@ const RallyStandingsLib = (function (root: any) {
 
   const api = {
     stageTime,
+    timed,
     results,
     counted,
     places,
