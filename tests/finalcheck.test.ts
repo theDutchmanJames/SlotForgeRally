@@ -4,7 +4,8 @@ process.env.TZ = 'UTC';
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const { Scene, session, book, plain } = require('./resultsscene.ts'),
-  P = require('../renderer/results/resultspages.js');
+  P = require('../renderer/results/resultspages.js'),
+  Audit = require('../renderer/hall/audittrail.js');
 type Any = any; // the engine's records
 const row = (b: Any, id: string) => b.checkRows().find((r: Any) => r.id === id);
 const publishButton = (html: string) => /<button[^>]*data-do="publish"[^>]*>/.exec(html)?.[0] || '';
@@ -43,6 +44,33 @@ test('the changes of the Director with the place before and after', () => {
   const c = book(s).changes().pop();
   assert.deepEqual([c.kind, c.before, c.now], ['Penalty', '1', '11']);
   assert.match(plain(P.check(book(s))), /P1 → P11/);
+});
+test('a penalty that still waits for a run blocks, until the Director puts it on the last run or drops it', () => {
+  const night = () => {
+    const s = session(Scene.night());
+    s.take(s.hall.change((e: Any) => ({ event: { ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e8' ? { ...x, pending: [{ id: 'parc-e8-1', source: 'parcFerme', label: 'Late out of parc fermé (2 min)', sec: 10 }] } : x)) } }), s.ctx())); // prettier-ignore
+    return s;
+  };
+  const s = night(),
+    before = book(s).resultOf('e8', 5);
+  assert.equal(row(book(s), 'protests').level, 'block');
+  assert.match(publishButton(P.check(book(s))), /disabled/);
+  assert.match(
+    plain(P.check(book(s))),
+    /Car 8 Tom Hendriks: Late out of parc fermé \(2 min\), \+10 s\. It waits for a next run\. Put it on the last run… Drop it…/
+  );
+  assert.equal(P.check(book(s), { readOnly: 'x' }).includes('data-pending'), false);
+  s.take(s.hall.settlePending('e8', 'parc-e8-1', { apply: false, reason: 'the clock was wrong' }, s.ctx()));
+  assert.doesNotMatch(publishButton(P.check(book(s))), /disabled/);
+  assert.deepEqual(book(s).resultOf('e8', 5), before);
+  assert.match(
+    plain(Audit.table(s.hall.audit(), s.scene())),
+    /Dropped Car 8 · Late out of parc fermé \(2 min\) \+10 s dropped · the clock was wrong/
+  );
+  const t = night();
+  t.take(t.hall.settlePending('e8', 'parc-e8-1', { apply: true, reason: 'late after the last run' }, t.ctx()));
+  assert.equal(book(t).changes().pop().kind, 'Penalty');
+  assert.doesNotMatch(publishButton(P.check(book(t))), /disabled/);
 });
 test('a rally that is still running cannot be published', () => {
   const s = session(Scene.now()),

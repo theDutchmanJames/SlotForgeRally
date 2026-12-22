@@ -243,7 +243,8 @@ const ResultsPagesLib = (function (root: any) {
       last = b.published(),
       end = b.protestEnd(),
       ready = b.event.state === 'provisional' && !stop.length && !more.unsaved,
-      open = b.event.protests.filter(p => p.open);
+      open = b.event.protests.filter(p => p.open),
+      waits = b.event.entries.filter(e => e.checkIn === 'in').flatMap(e => (e.pending || []).map(p => ({ e, p })));
     const intro = b.isFinal
       ? 'The event is locked. A time can only change after "Unlock", and that is written in the audit trail. Live screens and exports say Final.'
       : 'Final locks the event: times can then only change with "Unlock", which is logged. Live screens and exports switch from Provisional to Final.';
@@ -256,6 +257,8 @@ const ResultsPagesLib = (function (root: any) {
       })
       .join(''); // prettier-ignore
     const protests = open.length ? `<section class="rq-protests">${open.map(p => `<div><span>${esc(p.text)}</span>${more.readOnly ? '' : `<button type="button" class="btn sm" data-protest="${esc(p.id)}">Settled…</button>`}</div>`).join('')}</section>` : ''; // prettier-ignore
+    // (a penalty that waited for a next run: after the last run the Director decides)
+    const pending = waits.length ? `<section class="rq-protests">${waits.map(({ e, p }) => `<div><span>Car ${esc(e.no)} ${esc(T.nameOf(e))}: ${esc(p.label)}, +${esc(p.sec)} s. It waits for a next run.</span>${more.readOnly || b.isFinal ? '' : `<button type="button" class="btn sm" data-pending="${esc(e.entryId)}|${esc(p.id)}" data-how="apply">Put it on the last run…</button> <button type="button" class="btn sm ghost" data-pending="${esc(e.entryId)}|${esc(p.id)}" data-how="drop">Drop it…</button>`}</div>`).join('')}</section>` : ''; // prettier-ignore
     const status = more.unsaved
       ? `${T.plural(more.unsaved, 'save')} did not work: the results are not stored yet.`
       : b.isFinal
@@ -266,7 +269,7 @@ const ResultsPagesLib = (function (root: any) {
     const buttons = b.isFinal
       ? `<button type="button" class="btn ghost" data-page="export">${T.ico('down')}Export…</button>${more.readOnly ? '' : `<button type="button" class="btn" data-do="unlock">${T.ico('lock')}Unlock…</button>`}`
       : `<button type="button" class="btn ghost" data-do="pdf">${T.ico('pdf')}Save a provisional PDF</button><button type="button" class="btn" data-page="standings">Keep provisional</button>${more.unsaved ? '<button type="button" class="btn" data-do="retry">Try to save again</button>' : ''}<button type="button" class="btn primary" data-do="publish"${ready && !more.readOnly ? '' : ' disabled'}>${T.ico('lock')}Publish as final</button>`; // prettier-ignore
-    return `${head(b, 'Final check')}<div class="rq-two"><div class="rq-fc"><header><div class="rq-eye">Director's final check · ${esc(b.event.name)}</div><h2>${b.isFinal ? 'The results are final' : 'Make the results final'}</h2><p>${esc(intro)}</p>${more.readOnly ? `<p class="rq-warn">${esc(more.readOnly)}</p>` : ''}</header><div>${lines}</div>${protests}${changes(b)}${ties(b)}<div class="rq-foot"><span class="rq-hint">${esc(status)}</span><div class="rq-r">${buttons}</div></div></div><div>${top(b)}</div></div>`; // prettier-ignore
+    return `${head(b, 'Final check')}<div class="rq-two"><div class="rq-fc"><header><div class="rq-eye">Director's final check · ${esc(b.event.name)}</div><h2>${b.isFinal ? 'The results are final' : 'Make the results final'}</h2><p>${esc(intro)}</p>${more.readOnly ? `<p class="rq-warn">${esc(more.readOnly)}</p>` : ''}</header><div>${lines}</div>${pending}${protests}${changes(b)}${ties(b)}<div class="rq-foot"><span class="rq-hint">${esc(status)}</span><div class="rq-r">${buttons}</div></div></div><div>${top(b)}</div></div>`; // prettier-ignore
   }
 
   // ---- 5 side awards, championship ----

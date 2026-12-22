@@ -10,7 +10,7 @@ const AuditTrailLib = (function (root: any) {
   type Small = { stageShown?: string | null; penalties?: string[]; status?: string | null; [x: string]: unknown };
 
   // what the Director or the desk changed on a result (the rest of the trail is the hall's own log)
-  const CHANGES = ['typeTime', 'editTime', 'penalty', 'bonus', 'removePenalty', 'setStatus', 'void', 'restore', 'recalculate', 'undo', 'restart', 'dnf']; // prettier-ignore
+  const CHANGES = ['typeTime', 'editTime', 'penalty', 'bonus', 'removePenalty', 'setStatus', 'void', 'restore', 'recalculate', 'undo', 'restart', 'dnf', 'dropPenalty']; // prettier-ignore
   const isChange = (a: Line) => CHANGES.includes(a.action);
   const TAGS: Record<string, [string, string]> = {
     typeTime: ['mn', 'Typed'],
@@ -27,7 +27,8 @@ const AuditTrailLib = (function (root: any) {
     restart: ['vd', 'Restart'],
     marshalStop: ['pn', 'Marshal'],
     hallStop: ['pn', 'Hall stop'],
-    override: ['ed', 'Override']
+    override: ['ed', 'Override'],
+    dropPenalty: ['vd', 'Dropped']
   };
   // 'missedStageRun' → 'Missed stage run'
   const plain = (action: string) => action.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`).replace(/^./, c => c.toUpperCase()); // prettier-ignore
@@ -59,6 +60,7 @@ const AuditTrailLib = (function (root: any) {
       removePenalty: `${penaltyOf(before, after).replace(/^([+-][\d.:]+) (.*)$/, (_, s: string, l: string) => `${l.toLowerCase()} ${seconds(s)} s`)} removed`,
       penalty: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       bonus: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
+      dropPenalty: `${before.label || 'Penalty'} +${before.sec ?? 0} s dropped`,
       void: from ? `${from} voided` : 'run voided'
     };
     const rerun = a.action === 'void' && now?.marks?.R && now.status ? `re-run ${T.resultText(now, sc.cfg.timing)} (R)` : '';
