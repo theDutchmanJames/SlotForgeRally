@@ -95,6 +95,10 @@ const StageHwLib = (function (root: any) {
     const f = v.device?.facts,
       on = f?.virtual ? { lights: true, power: true, marshal: false } : v.source?.outputs || {};
     if (!f) return '';
+    // (the board cut it by itself, and a person has to give it back)
+    const held = v.device?.powerHeld?.(v.stage.stage);
+    if (held)
+      return `<div class="sh-out"><span class="sh-o">${ic('power', 's')}Power <b>off</b></span><span class="sh-o na">${esc(held)}</span>${btn(`data-sh-back="${esc(v.stage.id)}"`, 'Power back on')}</div>`;
     const na = (icon: string, t: string) => `<span class="sh-o na">${ic(icon, 's')}${t}</span>`,
       yes = (icon: string, t: string, w: string) => `<span class="sh-o">${ic(icon, 's')}${t} <b>${w}</b></span>`;
     return `<div class="sh-out">${
@@ -287,7 +291,7 @@ const StageHwLib = (function (root: any) {
     views: readonly View[],
     at: string,
     T: ReturnType<typeof Test.create> | null,
-    o: { devices: string; day?: (ms: number) => string } = { devices: '' }
+    o: { devices: string; day?: (ms: number) => string; say?: string } = { devices: '' }
   ) {
     const top = head('Sensor test', 'Walk a car through a stage: every sensor lights up in turn.');
     if (!views.length) return top + emptyHtml();
@@ -343,10 +347,15 @@ const StageHwLib = (function (root: any) {
         body += `<div class="sh-amb">${ic('alert')}<span><b>${esc(r.label)} sent two pulses for one car.</b> The guide flag and the back of the car may both have broken the beam. ${can ? `Raise the blackout of ${num(r.where)} from ${num((d.blackout?.(r.input) || 0) + ' ms')} to ${num('50 ms')}.` : 'SlotForge Rally counts them as one; look at the sensor if it keeps doing this.'}</span><div class="r">${can ? btn(`data-sh-blackout="${esc(d.id)}|${esc(r.input)}"`, 'Raise to 50 ms') : ''}${btn('data-sh-tagain', can ? 'Not now' : 'Test it again', { cls: 'sm ghost' })}</div></div>`;
       }
     }
+    const outs = v.device?.connected ? v.device.outputState?.(s.id) : null,
+      list = Test.outputs(outs),
+      outHtml = list.length
+        ? `<div class="sh-outs"><h5>Its outputs</h5>${outs!.busy ? `<p>${esc(outs!.busy)}: its outputs are left alone.</p>` : ''}${list.map(x => `<div class="sh-ot"><span class="sh-o ${x.on ? 'on' : ''}">${ic(x.id === 'lights' ? 'bulb' : x.id === 'power' ? 'power' : 'hand', 's')}<b>${x.label}</b></span><small>${esc(x.text)}</small><span class="r">${x.tests.map(([id, t]) => btn(`data-sh-out="${id}"`, t)).join('')}</span></div>`).join('')}${o.say ? `<p class="w">${esc(o.say)}</p>` : ''}</div>`
+        : '';
     const reed = v.device && !v.device.facts.byHand && !v.device.facts.virtual ? REED : '',
       walk = v.device?.walk && v.device.connected ? btn('data-sh-walk', 'Send a virtual car', { cls: '', icon: 'car' }) : '',
       last = i === views.length - 1;
-    return `${top}<section class="sh-win"><header><div><span class="eye">Sensor test · hardware</span><h3>Test the sensors</h3></div>${o.devices ? pill('ok', o.devices) : ''}</header><div class="wb"><div class="sh-stp">${strip}</div>${body}${reed}</div><footer><span class="hint">${num(`${done} of ${plural(views.length, 'stage', 'stages')} tested.`)}${v.source?.outputs?.power ? ' Stage power stays off during the test.' : ''}</span><span class="sp"></span>${walk}${btn('data-sh-tagain', 'Start this stage again', { cls: '', off: !T })}${last ? btn('data-sh-page="desk"', 'Done', { cls: 'primary' }) : btn(`data-sh-tstage="${esc(views[i + 1].stage.id)}"`, 'Next stage', { cls: 'primary' })}</footer></section>`;
+    return `${top}<section class="sh-win"><header><div><span class="eye">Sensor test · hardware</span><h3>Test the sensors</h3></div>${o.devices ? pill('ok', o.devices) : ''}</header><div class="wb"><div class="sh-stp">${strip}</div>${body}${outHtml}${reed}</div><footer><span class="hint">${num(`${done} of ${plural(views.length, 'stage', 'stages')} tested.`)}${v.source?.outputs?.power ? ' Stage power stays off while you test the sensors.' : ''}</span><span class="sp"></span>${walk}${btn('data-sh-tagain', 'Start this stage again', { cls: '', off: !T })}${last ? btn('data-sh-page="desk"', 'Done', { cls: 'primary' }) : btn(`data-sh-tstage="${esc(views[i + 1].stage.id)}"`, 'Next stage', { cls: 'primary' })}</footer></section>`;
   }
   const REED = `<div class="sh-reed"><svg viewBox="0 0 52 40" aria-hidden="true"><rect x="6" y="14" width="40" height="12" rx="6"/><path d="M2 20h8M42 20h8M18 20h6M28 20h6"/><path d="M10 6l32 28" stroke-width="3"/></svg><div><b>Reed switches will not work here.</b><p>Rally cars carry no magnets, so a reed switch never closes. Use IR beams across the slot, or dead strips (the braid shorts a gap in the rail).</p></div></div>`;
 

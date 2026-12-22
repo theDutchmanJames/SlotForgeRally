@@ -193,7 +193,6 @@ const PRIVATE_KEYS = [
   'tmDevice',
   'abDevice',
   'dsDevice',
-  'mgDevice',
   'devices',
   'stageSources'
 ];

@@ -150,15 +150,8 @@ const SensorTestLib = (function (root: any) {
 
   // ---- where the crossings come from: { listen(cb(lane, at, measuredMs)) -> off, connected() } or null (no timing hardware: the keys) ----
   function source(hw: string | undefined, settings: SF.Settings = {}, g = root): SF.SensorSource | null {
-    const on = (link: any, type: string, f: (e: any) => unknown) => link.on((e: any) => (e && e.type === type ? f(e) : undefined)); // any: a timing interface's link (trackmate.ts, megalink.ts ...); any: wire data (an event of the link); any: the same
+    const on = (link: any, type: string, f: (e: any) => unknown) => link.on((e: any) => (e && e.type === type ? f(e) : undefined)); // any: a timing interface's link (trackmate.ts ...); any: wire data (an event of the link); any: the same
     const status = (link: any) => (cb: () => void) => (link && typeof link.onStatus === 'function' ? link.onStatus(cb) : () => {}); // any: a timing interface's link
-    const hits = (link: any, extra: Partial<SF.SensorSource> = {}) => ({
-      // any: a timing interface's link
-      connected: () => !!(link && link.connected),
-      listen: (cb: SF.SensorCrossing) => link.on((e: any) => (e && e.type === 'hit' ? cb(e.lane, e.at, undefined, e.lane) : undefined)), // any: wire data (an event of the link)
-      status: status(link),
-      ...extra
-    });
     if (hw === 'trackmate' && g.Trackmate) {
       const L = g.Trackmate.link,
         map = () => g.Trackmate.laneMap(settings.tmLaneMap);
@@ -172,14 +165,6 @@ const SensorTestLib = (function (root: any) {
         power: typeof g.tmPower === 'function' ? { get: () => L.power, set: (v: boolean) => g.tmPower(v) } : null,
         map: { key: 'tmLaneMap', of: () => map() }
       };
-    }
-    // (2026-12) the SlotForge Mega: the finish-line beams are the crossings (a sector beam is not a lap); its calls are calls
-    if (hw === 'mega' && g.SlotMega) {
-      const L = g.SlotMega.link;
-      return hits(L, {
-        listen: (cb: SF.SensorCrossing) => on(L, 'hit', (e: any) => (e.sector === 0 ? cb(e.lane, e.at, undefined, e.lane) : undefined)), // any: wire data (an event of the link)
-        calls: (cb: (at: number) => void) => on(L, 'call', (e: any) => cb(e.at)) // any: wire data (an event of the link)
-      });
     }
     if (hw === 'ds' && g.DsTiming)
       return {
@@ -414,7 +399,7 @@ const SensorTestLib = (function (root: any) {
       if (typeof state !== 'undefined' && typeof render === 'function') {
         state.tab = 'settings';
         state.settingsSub = 'hardware';
-        state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(o.hw!, state.settings) : o.hw!; // (SlotForge Uno is its own entry)
+        state.hwSub = o.hw!;
         render();
       }
     };

@@ -65,8 +65,6 @@ const MainBar = (() => {
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
         ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        virtual: state.settings.mgVirtual === true,
-        mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn
       }).filter(c => ['tm', 'net'].includes(c.key));
     } catch {
@@ -107,8 +105,6 @@ const MainBar = (() => {
         hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
         ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
         trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        virtual: state.settings.mgVirtual === true,
-        mgBoard: Hardware.megaBoard(state.settings),
         netOn: !!state.settings.netOn,
         backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
         unused:
@@ -181,7 +177,7 @@ const MainBar = (() => {
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
       if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
         const first = unusedTimingConnected(state.settings)[0];
-        if (first) state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(first, state.settings) : first; // (SlotForge Uno is its own entry)
+        if (first) state.hwSub = first;
       }
     }
     render();

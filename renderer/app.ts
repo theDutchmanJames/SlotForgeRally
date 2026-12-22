@@ -407,11 +407,11 @@ function renderCalculationSettings(box: HTMLElement) {
   return CalculationPage.render(box);
 }
 
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch) and DS Electronics (DS-030 to DS-300 RC timing).
+// Timing Hardware has a page per kind of hardware: the Rally boards, the Trackmate Interface and DS Electronics (DS-030 to DS-300 RC timing).
 // Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The lap race, until it goes, still counts its laps with one
 // interface (Hardware.timingChosen, Devices.lapSource), chosen on the page Lap race.
 async function setTimingHw(id: string): Promise<boolean | void> {
-  // saves the choice for the lap race; the devices stay connected (they may time a stage), only the board with the lap race sketch is let go
+  // saves the choice for the lap race; the devices stay connected (they may time a stage)
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
     Dialog.alert('Finish or leave the race before changing its timing hardware.');
@@ -427,27 +427,16 @@ async function setTimingHw(id: string): Promise<boolean | void> {
       n.innerHTML = '';
     }
   }
-  if (old !== id) {
-    try {
-      if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
-    } catch (x) {
-      /* already gone */
-    }
-  }
 }
 // Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
 // (Connecting an interface on its own page does not make it the one in use; that was easy to miss and cost whole races.)
 const TIMING_NAMES = {
   ds: 'DS Electronics',
   trackmate: 'Trackmate Interface',
-  get mega() {
-    return typeof Hardware !== 'undefined' ? Hardware.megaName(state.settings) : 'SlotForge Mega';
-  },
   none: 'None (keys or simulated cars)'
 };
 const timingConnectedNow = () => ({
   trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link?.connected,
-  mega: typeof SlotMega !== 'undefined' && !!SlotMega.link?.connected,
   ds: typeof DsTiming !== 'undefined' && !!DsTiming.link?.connected
 });
 function unusedTimingConnected(settings = state.settings) {
@@ -459,10 +448,9 @@ function unusedTimingConnected(settings = state.settings) {
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
   trackmate: (p: unknown) => tmUsePort(p),
-  mega: (p: unknown) => mgUsePort(p),
   ds: (p: unknown) => dscUsePort(p)
 };
-// a port as a device of a kind: the three above, or any kind that registered itself (devices.ts)
+// a port as a device of a kind: the two above, or any kind that registered itself (devices.ts)
 const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
   (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id]?.(port) ??
   Devices.kind(id)?.usePort?.(port) ??
@@ -470,7 +458,7 @@ const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
 async function reconnectTiming(id: string) {
-  if ((id === 'trackmate' && hw.open) || (id === 'mega' && mg.open)) return { ok: true };
+  if (id === 'trackmate' && hw.open) return { ok: true };
   if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
     return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
   const serial = typeof navigator !== 'undefined' && navigator.serial;
@@ -480,9 +468,9 @@ async function reconnectTiming(id: string) {
   } catch (x) {
     /* none */
   }
-  const cur = id === 'trackmate' ? hw.dev : id === 'mega' ? mg.dev : null;
+  const cur = id === 'trackmate' ? hw.dev : null;
   try {
-    if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : await mgOpen())) return { ok: true };
+    if (cur && ports.includes(cur) && (await tmOpen(true))) return { ok: true };
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
       port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
@@ -534,10 +522,6 @@ function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;
   // (2.4.0, SlotForgeRestyle.md "Plugged In") the card says why it asks, keeps a failed connect on the card, takes the DS model, and can undo "Not timing hardware"
   HwDetect.mountHome(document.getElementById('hm-detect'), {
-    context: () => {
-      const chosen = Hardware.timingChosen(state.settings);
-      return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
-    },
     use: hwUseOffer,
     confirmIgnore: (offer: SF.HwOffer) =>
       Dialog.confirm(
@@ -559,7 +543,7 @@ SlotForge Rally will not ask about it again. You can bring it back under App Set
     open(id: string) {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
-      state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(id, state.settings) : id; // (SlotForge Nano and Uno are entries of their own)
+      state.hwSub = id === 'board' ? 'devices' : id;
       render();
     },
     forgotten() {
@@ -569,12 +553,6 @@ SlotForge Rally will not ask about it again. You can bring it back under App Set
       render();
     }
   });
-}
-// (2.4.0) when a remembered device was last connected, as "12 Nov" ('' when not known)
-function hwLastUsed(id: string) {
-  const d = (HwDetect.KEYS as Record<string, string>)[id] && state.settings[(HwDetect.KEYS as Record<string, string>)[id]];
-  const t: any = d && d.at ? new Date(d.at) : null; // any: a Date, or null; isNaN reads the date as its number
-  return t && !isNaN(t) ? t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 }
 // (2.4.0) a remembered device that connects: the day is noted (once a day at most)
 async function hwNoteUsed(id: string) {
@@ -1427,7 +1405,6 @@ function bootFailed(e?: Error) {
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
-  if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
   if (typeof HallDevices !== 'undefined') await Promise.all([Devices.autoConnect(), StageHwView.load()]); // every device of the hall that is remembered and plugged in
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()

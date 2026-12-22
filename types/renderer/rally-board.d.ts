@@ -149,6 +149,8 @@ declare namespace SF {
     lane?: 1 | 2;
     tUs: number;
     source: string;
+    /** the pin it came from */
+    input?: string;
   }
   interface RallyBoardStatus {
     stage: number;
@@ -194,6 +196,8 @@ declare namespace SF {
     boardLights?: boolean;
     /** leaving this long before the go is no jump: the board cannot know that, so the engine judges */
     jumpToleranceMs?: number;
+    /** the app gives its sensors other roles than the board does: the engine judges everything */
+    mapped?: boolean;
     /** two cars at once, one per lane: more than one slot can run, so the board only times and switches */
     parallel?: boolean;
   }

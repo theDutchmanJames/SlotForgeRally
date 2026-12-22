@@ -21,13 +21,12 @@
     { t: 'Timing Desk', k: 'page', s: 'hardware', hw: 'desk' },
     { t: 'Devices', k: 'page', s: 'hardware', hw: 'devices' },
     { t: 'Sensor test', k: 'page', s: 'hardware', hw: 'test' },
+    { t: 'Rally board', k: 'page', s: 'hardware', hw: 'devices' },
+    { t: 'Download the sketch', k: 'page', s: 'hardware', hw: 'devices' },
     { t: 'Virtual hall', k: 'page', s: 'hardware', hw: 'virtual' },
     { t: 'Keyboard backup', k: 'page', s: 'hardware', hw: 'keys' },
     { t: 'Lap race', k: 'page', s: 'hardware', hw: 'overview' },
     { t: 'Diagnostics', k: 'page', s: 'hardware', hw: 'diag' },
-    { t: 'SlotForge Nano', k: 'page', s: 'hardware', hw: 'nano' },
-    { t: 'SlotForge Uno', k: 'page', s: 'hardware', hw: 'uno' },
-    { t: 'SlotForge Mega', k: 'page', s: 'hardware', hw: 'mega' },
     { t: 'DS Electronics', k: 'page', s: 'hardware', hw: 'ds' },
     { t: 'Display', k: 's', s: 'display' },
     { t: 'Name and welcome', k: 's', s: 'home' },
@@ -144,7 +143,6 @@
     { t: 'RTS on', k: 's', s: 'hardware', hw: 'trackmate' },
     { t: 'Send bytes (hex, e.g. 01 02 FF)', k: 's', s: 'hardware', hw: 'trackmate' },
     { t: 'Hide the steady 200 ms ticks', k: 's', s: 'hardware', hw: 'trackmate' },
-    { t: 'Arduino', k: 'a', s: 'hardware', hw: 'trackmate' },
     { t: 'Find the Trackmate (COM port)', k: 'a', s: 'hardware', hw: 'trackmate' },
     { t: 'Use the virtual Trackmate', k: 'a', s: 'hardware', hw: 'trackmate' },
     { t: 'Send setup now', k: 'a', s: 'hardware', hw: 'trackmate' },
@@ -224,9 +222,6 @@
     forgotten: 'Forgotten devices',
     diag: 'Diagnostics',
     trackmate: 'Trackmate Interface',
-    nano: 'SlotForge Nano',
-    uno: 'SlotForge Uno',
-    mega: 'SlotForge Mega',
     ds: 'DS Electronics'
   });
   const norm = (/** @type {any} */ t) =>
