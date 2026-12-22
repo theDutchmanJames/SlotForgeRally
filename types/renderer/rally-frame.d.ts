@@ -1,0 +1,427 @@
+// The rally frame (renderer/rallyframe.ts): what every screen (the main window, the live windows, the LAN pages) shows of a rally at one moment.
+// Plain data: it goes through JSON unchanged. Times that end in Us are whole µs; a moment on the hall's app clock is Us too (`at` ties it to the wall
+// clock). A screen runs its clocks itself from startUs, so nothing is sent while a car drives.
+declare namespace SF {
+  interface RallyFrameCar {
+    no: number;
+    name: string;
+    car: string;
+    classId: string;
+    group: string | null;
+    junior: boolean;
+    rtr: boolean;
+    /** the driver's other car has a lower number */
+    second: boolean;
+    /** a picture for the podium (a data or file URL), when the app gave one */
+    picture?: string;
+  }
+  interface RallyFrameClass {
+    id: string;
+    name: string;
+    colour: string;
+    cars: number;
+  }
+  /** a timing point of a run: a split beam, a lap line or the finish */
+  interface RallyFramePoint {
+    /** 'L1S1', 'L2' … and 'F' */
+    key: string;
+    label: string;
+    kind: 'split' | 'lap' | 'finish';
+    /** from the start; null: not passed yet, or its beam missed the car */
+    us: number | null;
+    /** the lap itself (lap stages) */
+    lapUs: number | null;
+    /** to the best other run at this point */
+    gapUs: number | null;
+    /** lap stages: the lap against the same lap of the best run */
+    lapGapUs: number | null;
+    classGapUs: number | null;
+    state: 'done' | 'run' | 'todo';
+  }
+  interface RallyFrameResult {
+    entryId: string;
+    status: RallyStatus;
+    /** the stage time that counts (penalties and counted effects in it) */
+    us: number | null;
+    measuredUs: number | null;
+    penalties: { label: string; us: number; removed: boolean }[];
+    effects: { label: string; us: number }[];
+    pos: number | null;
+    classPos: number | null;
+    /** cars with a result on this stage */
+    of: number;
+    /** to the best other car (minus: this one is the best), and which car that is */
+    gapUs: number | null;
+    gapTo: string | null;
+    classGapUs: number | null;
+    /** in the rally: '2', 'C1', and the gap to the leader */
+    overall: string;
+    overallGapUs: number | null;
+    M: boolean;
+    R: boolean;
+    edited: boolean;
+    stageBest: boolean;
+    classBest: boolean;
+    record: boolean;
+    classRecord: boolean;
+    /** null: no personal best is known */
+    pb: boolean | null;
+    /** a max time or DNF: why ('breakdown', 'maxTime', 'marshal', 'missed' …), and how far the clock was */
+    reason: string | null;
+    stoppedUs: number | null;
+    accepted: boolean;
+    /** when the run ended, and when it was accepted (app clock) */
+    endUs: number | null;
+    acceptedUs: number | null;
+  }
+  interface RallyFrameRun {
+    entryId: string;
+    attempt: number | null;
+    jumps: number;
+    /** zero: not started · run: from startUs · hold: us */
+    clock: { mode: 'zero' | 'run' | 'hold'; startUs: number | null; us: number | null };
+    /** the lap the car is on (practice: the practice lap) */
+    lap: number;
+    laps: number;
+    /** when this lap began (app clock) */
+    lapStartUs: number | null;
+    points: RallyFramePoint[];
+    /** where the run would end, from the last point passed */
+    projected: {
+      pos: number;
+      classPos: number | null;
+      us: number;
+      gapUs: number;
+      classGapUs: number | null;
+      /** the point it is judged at */
+      at: string;
+      leader: string;
+    } | null;
+    result: RallyFrameResult | null;
+  }
+  interface RallyFrameRecord {
+    us: number;
+    name: string;
+    car: string;
+    classId: string;
+    date?: string;
+  }
+  interface RallyFrameLights {
+    /** lights: a countdown; the other starts have none */
+    how: RallyCfg['run']['startType'];
+    reds: number;
+    /** the countdown that runs: the screen lights the reds itself; the green comes with a new frame, never before */
+    startUs: number | null;
+    intervalUs: number;
+    green: boolean;
+    jump: boolean;
+  }
+  /** a car's result on a stage in the stage's own list */
+  interface RallyFrameStageRow {
+    entryId: string;
+    pos: number | null;
+    classPos: number | null;
+    status: RallyStatus;
+    us: number | null;
+    gapUs: number | null;
+    /** per point before the finish: the time from the start and the place there */
+    at: { us: number | null; pos: number | null }[];
+    M: boolean;
+    R: boolean;
+  }
+  /** the state of a stage's hardware, as the device registry gives it */
+  interface RallyFrameDevice {
+    source: string;
+    board?: string;
+    port?: string;
+    /** the round trip, ms */
+    ms?: number | null;
+    connected: boolean;
+    sensors: { role: string; label: string; ok: boolean; blocked?: boolean }[];
+    power: 'on' | 'off' | 'hand' | 'none';
+    lights: 'ready' | 'none';
+    marshal: 'ready' | 'pressed' | 'none';
+    /** seconds since the last sign of life */
+    aliveSec?: number;
+    note?: string;
+  }
+  interface RallyFrameStage {
+    stage: number;
+    id: string;
+    name: string;
+    colour: string;
+    type: RallyStageType;
+    laps: number;
+    splits: number;
+    lengthM: number;
+    surface: RallySurface;
+    startType: RallyCfg['run']['startType'];
+    maxUs: number;
+    state: RallyDeskState;
+    held: boolean;
+    run: RallyFrameRun | null;
+    lights: RallyFrameLights;
+    /** the last thing that happened here, for the screens that follow the active stage */
+    change: { n: number; kind: RallyFrameChange; us: number };
+    /** the last result on this stage, for the Run Result overlay */
+    last: RallyFrameResult | null;
+    group: string | null;
+    waiting: string | null;
+    lateMin: number | null;
+    /** the run order of the group that is here (also the cars that have run), and the next two */
+    order: string[];
+    next: string[];
+    /** a free stage: who comes next, and when */
+    nextGroup: { group: string; slot: number; startWall: number | null; first: string[] } | null;
+    runs: number;
+    of: number;
+    best: { us: number; entryId: string } | null;
+    classBest: Record<string, { us: number; entryId: string } | null>;
+    rows: RallyFrameStageRow[];
+    record: RallyFrameRecord | null;
+    classRecords: Record<string, RallyFrameRecord>;
+    device: RallyFrameDevice | null;
+    power: boolean | null;
+    commands: RallyCommandName[];
+  }
+  type RallyFrameChange =
+    | 'none'
+    | 'call'
+    | 'practice'
+    | 'ready'
+    | 'countdown'
+    | 'jump'
+    | 'start'
+    | 'split'
+    | 'finish'
+    | 'maxTime'
+    | 'dnf'
+    | 'void'
+    | 'closed'
+    | 'idle';
+  interface RallyFrameRow {
+    entryId: string;
+    /** '1', 'C1', 'NC', '' */
+    label: string;
+    pos: number | null;
+    block: string;
+    status: RallyStandingRow['status'];
+    totalUs: number;
+    soFarUs: number;
+    gapUs: number | null;
+    frontUs: number | null;
+    /** '3/5' instead of a gap */
+    progress: string | null;
+    done: number;
+    classPos: number | null;
+    /** decided by a tie-break */
+    tie: string | null;
+  }
+  interface RallyFrameCell {
+    us: number | null;
+    status: RallyStatus | null;
+    pos: number | null;
+    win: boolean;
+    classWin: boolean;
+    M: boolean;
+    R: boolean;
+    penaltyUs: number;
+  }
+  interface RallyFrameChampRow {
+    id: string;
+    name: string;
+    pos: number;
+    /** places gained (minus: lost) with this round; null: not in it before */
+    move: number | null;
+    add: number;
+    total: number;
+    gap: number;
+  }
+  interface RallyFrame {
+    v: 1;
+    /** goes up with every change; a patch fits one rev */
+    rev: number;
+    /** the app clock and the wall clock at the same moment */
+    at: { us: number; wall: number };
+    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds' };
+    event: {
+      id: string;
+      name: string;
+      date: string;
+      state: RallyEventState;
+      stamp: 'provisional' | 'final';
+      after: number;
+      of: number;
+      runs: number;
+      runsOf: number;
+      /** the planned end of the last slot */
+      endWall: number | null;
+      powerStage: number | null;
+      practiceLaps: number;
+      simulated: boolean;
+    };
+    classes: RallyFrameClass[];
+    cars: Record<string, RallyFrameCar>;
+    stages: RallyFrameStage[];
+    slot: {
+      n: number;
+      of: number;
+      startWall: number;
+      endWall: number;
+      nextWall: number | null;
+      minutes: number;
+      /** where the groups go next */
+      moves: { group: string; stage: number }[];
+    } | null;
+    rotation: {
+      groups: {
+        id: string;
+        drivers: string[];
+        cars: number;
+        cells: { slot: number; stage: number | null; state: 'done' | 'now' | 'next' | 'later'; startWall: number }[];
+      }[];
+    } | null;
+    standings: {
+      overall: RallyFrameRow[];
+      blocks: RallyBlock[];
+      classes: Record<string, RallyFrameRow[]>;
+      groups: Record<string, RallyFrameRow[]>;
+    };
+    /** the stage matrix: per car one cell per stage, in the order of `stages` */
+    cells: Record<string, RallyFrameCell[]>;
+    awards: {
+      id: string;
+      label: string;
+      rule: RallyAward['rule'];
+      winners: { entryId: string; us: number | null; count: number | null; stage: number | null }[];
+      second: { entryId: string; gapUs: number } | null;
+      /** the stages the winner has run */
+      done: number;
+    }[];
+    champ: {
+      name: string;
+      round: number;
+      rounds: number;
+      bestN: number;
+      /** the power stage bonus, [] when it is off */
+      bonus: number[];
+      drivers: RallyFrameChampRow[];
+      classes: Record<string, RallyFrameChampRow[]>;
+    } | null;
+    /** newest first */
+    feed: RallyFrameFeed[];
+    /** home practice: the runs of this session and the driver's personal best */
+    practice: RallyFramePractice | null;
+  }
+  interface RallyFrameFeed {
+    id: string;
+    wall: number;
+    stage: number | null;
+    entryId: string | null;
+    kind: 'finish' | 'maxTime' | 'dnf' | 'dns' | 'rerun' | 'penalty' | 'penaltyOff' | 'manual' | 'edit' | 'director';
+    us: number | null;
+    text: string;
+    stageBest?: boolean;
+  }
+  interface RallyFramePractice {
+    runs: { n: number; us: number | null }[];
+    pbUs: number | null;
+    /** the personal best at every point */
+    pbPoints: { key: string; us: number }[];
+    todayUs: number | null;
+  }
+  /** what changed between two frames */
+  interface RallyFramePatch {
+    from: number;
+    rev: number;
+    at: RallyFrame['at'];
+    set: Partial<Omit<RallyFrame, 'v' | 'rev' | 'at' | 'stages'>>;
+    /** by the place of the stage in the list: only its fields that changed */
+    stages?: Record<number, Partial<RallyFrameStage>>;
+  }
+  /** the hall as the frame reads it (RallyHall.create gives one) */
+  interface RallyFrameHall {
+    event(): RallyEvent;
+    cfg(): RallyCfg;
+    cfgOf(stage: number): RallyStageCfg;
+    results(): RallyResult[];
+    runs(): RallyRunRecord[];
+    audit(): RallyAuditEntry[];
+    view(us: number): RallyHallView;
+  }
+  /** a record of the Record Book: of a stage (by its id), per class */
+  interface RallyRecordIn extends RallyFrameRecord {
+    stageId: string;
+  }
+  interface RallyFrameSource {
+    hall: RallyFrameHall;
+    /** each of these gives the same object as long as nothing in it changed */
+    records?: () => readonly RallyRecordIn[];
+    /** personal bests, µs, by `${driverId}|${stageId}` */
+    pbs?: () => Record<string, number>;
+    championship?: () => { champ: RallyChampionship; rounds: readonly RallyRound[]; cfg?: RallyCfg; names?: Record<string, string> } | null;
+    devices?: () => Record<number, RallyFrameDevice>;
+    pictures?: () => Record<string, string>;
+    practice?: () => RallyFramePractice | null;
+  }
+}
+// ---- which stage a widget shows (renderer/stagebinding.ts) ----
+declare namespace SF {
+  interface StageBinding {
+    from: 'screen' | 'fixed' | 'follow';
+    /** the fixed stage */
+    stage: number;
+    /** follow: how long a stage is held, seconds */
+    hold: number;
+  }
+  /** what a follower remembers */
+  interface StageFollow {
+    stage: number;
+    sinceUs: number;
+    /** the change of this stage it shows */
+    n: number;
+    /** the change of every stage when it came here */
+    seen: Record<number, number>;
+  }
+  /** a screen: the stage it stands at, and its followers (by hold time, so all widgets that hold as long jump together) */
+  interface StageScreen {
+    stage: number | null;
+    follow: Record<number, StageFollow>;
+  }
+  interface StageChoice {
+    stage: number | null;
+    /** no stage: the words for the widget */
+    why?: string;
+  }
+}
+// ---- the sample rally (renderer/rallysample.ts) ----
+declare namespace SF {
+  interface RallySampleDesk {
+    stage: number;
+    /** the car's number (not for Idle and Closed) */
+    no?: number;
+    state: RallyDeskState;
+    /** the time on the clock (MaxTime: when it broke down) */
+    sec?: number;
+    accepted?: boolean;
+  }
+  type RallySampleMoment =
+    | 'now'
+    | 'called'
+    | 'practice'
+    | 'ready'
+    | 'countdown'
+    | 'jump'
+    | 'split'
+    | 'finish'
+    | 'warning'
+    | 'lastSeconds'
+    | 'maxTime'
+    | 'dnf'
+    | 'void'
+    | 'closed'
+    | 'idle'
+    | 'change'
+    | 'provisional'
+    | 'final';
+}
