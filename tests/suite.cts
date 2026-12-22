@@ -4,6 +4,7 @@
 module.exports = [
   ['identity.test.js', 'node-test'],
   ['rally-rng.test.js', 'node-test'],
+  ['rally-rotation.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['setup-toggle-save.test.js', 'node-test'],
