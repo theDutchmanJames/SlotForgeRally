@@ -18,6 +18,9 @@ declare namespace SF {
     | 'setSettings'
     | 'liveCommand'
     | 'liveFullscreen'
+    | 'screensApply'
+    | 'screensNetwork'
+    | 'rallyLive'
     | 'editorRead';
 
   interface Api extends Omit<ApiGenerated, ApiTyped | keyof RallyApi>, RallyApi {
@@ -25,6 +28,10 @@ declare namespace SF {
     liveCommand(c: unknown): Promise<boolean> | void;
     /** full screen for the live race: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */
     liveFullscreen(on?: boolean): Promise<boolean>;
+    // (the main window only: a phone's api has none of these)
+    screensApply?(set: { screens: LiveScreen[]; paused: boolean }): Promise<LiveScreensState>;
+    screensNetwork?(): Promise<any>; // any: wire data (main.ts netStatus with the devices that follow)
+    rallyLive?(m: RallyMessage): void;
     /** a page of a list for an editor ('track', 'sample', ...); value is what that kind needs, if anything (db:editor-read) */
     editorRead?(kind: string, entity: string, value?: unknown): Promise<any>; // any: wire data (a page of a list, a record or a sample, by kind)
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */
@@ -43,6 +50,15 @@ declare namespace SF {
     pairing?(): Promise<boolean>;
     pairError?(): string;
     directorLogin?(password: string): Promise<void>;
+    /** the rally pages: which are switched on, and whether the playlists stand still (null before the timing computer answered) */
+    rallyInfo?(): { pages: LivePages | null; paused: boolean };
+    onRallyInfo?(f: () => void): () => boolean;
+    /** tells the timing computer which page this device is on; a browser screen also what it shows */
+    rallyHere?(view: LiveViewer['view'], of?: string, shown?: LiveShown): void;
+    /** the settings of a browser screen */
+    screenOf?(id: string): Promise<any>; // any: wire data (server.ts /api/screen)
+    /** a command of a Director page of the rally, and the answer of the timing computer */
+    rallyCommand?(c: RallyPhoneCommand): Promise<LiveAnswer>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
     list<E extends Entity>(entity: E): Promise<Records[E][]>;
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */

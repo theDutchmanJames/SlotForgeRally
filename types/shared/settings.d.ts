@@ -86,6 +86,10 @@ declare namespace SF {
     netOn?: boolean;
     netPort?: number;
     netPassword?: string;
+    /** the live screens of a rally, a set per event (read only through screenset.ts cleanStore) */
+    liveScreens?: unknown;
+    /** which pages phones may open (screenset.ts pages) */
+    livePages?: Partial<Record<string, boolean>>;
     // views and screens
     dbView?: string;
     directorView?: string;

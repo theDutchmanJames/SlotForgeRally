@@ -19,7 +19,7 @@ const HomeGridLib = (function (root: any) {
     ['8', '8'],
     ['10', '10']
   ];
-  // Where a shortcut goes: a tab, and maybe a page inside it. 'live' opens the Live Race window.
+  // Where a shortcut goes: a tab, and maybe a page inside it. 'live' is the Live Screens page.
   const SHORTCUTS = [
     { key: 'results', label: 'Results and Records', on: true, to: { tab: 'database', sub: 'results' } },
     { key: 'drivers', label: 'Drivers', on: true, to: { tab: 'database', sub: 'drivers' } },
@@ -30,7 +30,7 @@ const HomeGridLib = (function (root: any) {
     { key: 'custom', label: 'Customization', on: false, to: { tab: 'custom' } },
     { key: 'settings', label: 'App Settings', on: false, to: { tab: 'settings' } },
     { key: 'rules', label: 'Racing Rules', on: false, to: { tab: 'rules' } },
-    { key: 'live', label: 'Live Race', on: false, to: null }, // (Live Race opens its own window)
+    { key: 'live', label: 'Live Screens', on: false, to: { tab: 'live' } },
     { key: 'help', label: 'Help', on: true, to: { tab: 'settings', settingsSub: 'help' } }
   ];
   const CARDS: SF.HomeCard[] = [

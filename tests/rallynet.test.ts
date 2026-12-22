@@ -1,0 +1,261 @@
+// The rally pages on the network: the server (server.ts with rally-net.ts) lets a phone read and nothing else, a Director command needs the login and is
+// checked field by field; what a phone's command does in the running hall (hall/hallphone.ts); and the pages themselves (livephones.ts).
+process.env.TZ = 'UTC';
+const { test, after } = require('node:test'),
+  assert = require('node:assert/strict'),
+  http = require('node:http'),
+  path = require('node:path');
+const { createServer } = require('../server.js'),
+  N = require('../rally-net.js'),
+  S = require('../renderer/screenset.js'),
+  Sample = require('../renderer/rallysample.js'),
+  Phone = require('../renderer/hall/hallphone.js'),
+  Pages = require('../renderer/livephones.js'),
+  H = require('../renderer/rally/hall.js'),
+  Run = require('../renderer/hall/hallrun.js'),
+  Src = require('../renderer/hall/hallsources.js'),
+  Store = require('../renderer/hall/hallstore.js'),
+  Demo = require('../renderer/hall/halldemo.js');
+type Any = any; // wire data
+const root = path.join(__dirname, '..');
+
+const now = Sample.frame('now'),
+  whole = { t: 'all', sid: 's', rate: 1, frame: now.frame },
+  got = { commands: [] as Any[], shown: [] as Any[] },
+  settings: Any = { netPassword: 'let me in', theme: 'dark', liveScreens: { sets: [] }, rules: 'Be kind.', livePages: {} },
+  screens = [S.make({ others: [], kind: 'browser', layout: 'rally-stage-side', stage: 2, monitor: { id: 9, no: 2, name: 'TV', w: 1, h: 1 } }), S.make({ others: [], kind: 'window' })]; // prettier-ignore
+const server = createServer({
+  root: path.join(root, 'renderer'),
+  appRoot: root,
+  schema: {},
+  getSettings: () => settings,
+  list: () => [],
+  customFields: () => [],
+  getLive: () => ({}),
+  onCommand: () => {},
+  failDelay: 1,
+  rally: {
+    whole: () => whole,
+    screen: (id: string) => screens.find(s => s.id === id) || null,
+    paused: () => false,
+    pages: () => S.pages(settings.livePages),
+    onCommand: async (c: Any) => (got.commands.push(c), { ok: true }),
+    onShown: (id: string, v: Any) => got.shown.push([id, v])
+  }
+});
+let port = 0;
+const ready = server.listen(0, '127.0.0.1').then((p: number) => (port = p));
+after(() => server.close());
+const get = async (url: string) => (await ready, fetch(`http://127.0.0.1:${port}${url}`));
+const post = async (url: string, body: unknown, headers: Record<string, string> = { 'Content-Type': 'application/json' }) => (await ready, fetch(`http://127.0.0.1:${port}${url}`, { method: 'POST', headers, body: JSON.stringify(body) })); // prettier-ignore
+const json = (r: Response): Promise<Any> => r.json() as Promise<Any>;
+// a phone that listens: { events, close }
+async function follow(agent = '') {
+  await ready;
+  const events: [string, Any][] = [];
+  const req = http.get({ host: '127.0.0.1', port, path: '/events?rally=1', headers: { 'User-Agent': agent } }, (res: Any) => {
+    let text = '';
+    res.on('data', (d: Buffer) => {
+      text += d;
+      for (let i; (i = text.indexOf('\n\n')) >= 0; text = text.slice(i + 2)) {
+        const m = /^event: (\w+)\ndata: (.*)$/s.exec(text.slice(0, i));
+        if (m) events.push([m[1], JSON.parse(m[2])]);
+      }
+    });
+  });
+  req.on('error', () => {});
+  while (events.length < 2) await new Promise(r => setTimeout(r, 5));
+  return { events, id: events[0][1].id as string, close: () => req.destroy() };
+}
+const CMD = { stage: 3, commands: ['skip'], args: {}, seen: 'e15' };
+
+test('a phone gets the whole rally at once, and then what is sent', async () => {
+  const p = await follow('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Version/18.1 Mobile/15E148 Safari/604.1');
+  assert.deepEqual(p.events.map(e => e[0]), ['hello', 'rally']); // prettier-ignore
+  assert.equal(p.events[1][1].frame.event.name, now.frame.event.name);
+  server.broadcast('rally', { t: 'none' });
+  while (p.events.length < 3) await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(p.events[2], ['rally', { t: 'none' }]);
+  // who follows: a word for the device, and the page it says it is on
+  assert.equal((await json(await post('/api/here', { id: p.id, view: 'mycar', of: '7' }))).ok, true);
+  assert.deepEqual(server.viewers().map((v: Any) => [v.device, v.view, v.of]), [['iPhone · Safari', 'mycar', '7']]); // prettier-ignore
+  for (const bad of [{ id: p.id, view: '<b>' }, { id: p.id, view: 'mycar', of: '<img>' }, { id: 'x', view: 'mycar' }, null]) assert.equal((await json(await post('/api/here', bad))).ok, false); // prettier-ignore
+  p.close();
+  while (server.viewers().length) await new Promise(r => setTimeout(r, 5));
+});
+test('an old follower without the rally pages hears nothing of them at the start', async () => {
+  await ready;
+  const first: string = await new Promise(resolve => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/events' }, (res: Any) => res.once('data', (d: Buffer) => (resolve(String(d)), req.destroy()))); // prettier-ignore
+    req.on('error', () => {});
+  });
+  assert.equal(first, 'retry: 2000\n\n');
+});
+test('My car needs no login; the settings a phone gets hold no password and no monitors', async () => {
+  const r = await json(await get('/api/rally')),
+    s = await json(await get('/api/settings'));
+  assert.deepEqual([r.pages.mycar, r.pages.rules, r.message.t], [true, false, 'all']);
+  assert.deepEqual([s.netPassword, s.liveScreens, s.rules], [undefined, undefined, undefined], 'the rules go with their page');
+  settings.livePages = { rules: true };
+  assert.equal((await json(await get('/api/settings'))).rules, 'Be kind.');
+  settings.livePages = {};
+});
+test('a browser screen: its own settings, only while it is one', async () => {
+  const s = await json(await get('/api/screen/' + screens[0].id));
+  assert.deepEqual([s.screen.layout, s.screen.stage, s.screen.monitor], ['rally-stage-side', 2, null]);
+  for (const id of [screens[1].id, 'nobody', '..%2fx']) assert.equal((await get('/api/screen/' + id)).status, 404);
+  const p = await follow('Tizen');
+  await post('/api/here', { id: p.id, view: 'screen', of: screens[0].id, shown: { what: 'layout' } });
+  assert.deepEqual(got.shown, [[screens[0].id, { what: 'layout' }]]);
+  await post('/api/here', { id: p.id, view: 'screen', of: screens[1].id, shown: { what: 'layout' } });
+  assert.equal(got.shown.length, 1, 'a window is not a browser screen');
+  await post('/api/here', { id: p.id, view: 'screen', of: screens[0].id });
+  p.close();
+  while (got.shown.length < 2) await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(got.shown[1], [screens[0].id, null], 'it went away');
+});
+test('nothing changes the rally without the login, whatever is sent', async () => {
+  for (const b of [{ cmd: CMD }, { token: '', cmd: CMD }, { token: 'a'.repeat(48), cmd: CMD }, { token: ['x'], cmd: CMD }, null, []]) assert.equal((await post('/api/rally', b)).status, 401); // prettier-ignore
+  assert.equal((await post('/api/rally', { cmd: CMD }, { 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await post('/api/rally', { cmd: CMD }, { 'Content-Type': 'application/json', Origin: 'http://evil.example' })).status, 403);
+  for (const method of ['GET', 'PUT', 'DELETE']) assert.notEqual((await fetch(`http://127.0.0.1:${port}/api/rally`, { method })).status === 200 && method !== 'GET', true); // prettier-ignore
+  assert.deepEqual(got.commands, []);
+});
+test('with the login: only commands that are known, each with its own fields; and not while the Director pages are off', async () => {
+  const { token } = await json(await post('/api/auth', { password: 'let me in' }));
+  assert.equal(server.directors(), 1);
+  assert.equal((await post('/api/rally', { token, cmd: { ...CMD, evil: 1, args: { x: 2 } } })).status, 200);
+  assert.deepEqual(got.commands, [CMD]);
+  assert.equal((await post('/api/rally', { token, cmd: { ...CMD, commands: ['hallStop'] } })).status, 400);
+  settings.livePages = { director: false };
+  assert.equal((await post('/api/rally', { token, cmd: CMD })).status, 403);
+  settings.livePages = {};
+  settings.netPassword = 'another';
+  assert.equal((await post('/api/rally', { token, cmd: CMD })).status, 401, 'a changed password logs out');
+  assert.equal(server.directors(), 0);
+  settings.netPassword = 'let me in';
+  assert.equal(got.commands.length, 1);
+});
+test('the fields of a command', () => {
+  const c = (more: Any) => N.cleanRallyCommand({ stage: 1, commands: ['start'], args: {}, ...more }),
+    a = (command: string, args: Any) => c({ commands: [command], args });
+  assert.deepEqual(c({}), { stage: 1, commands: ['start'], args: {} });
+  assert.deepEqual(c({ commands: ['accept', 'next'] })?.commands, ['accept', 'next']);
+  const bad = [
+    c({ stage: 0 }), c({ stage: 1.5 }), c({ stage: '1' }), c({ commands: [] }), c({ commands: 'start' }), c({ commands: ['start', 'next'] }), c({ commands: ['next', 'accept'] }),
+    c({ commands: ['constructor'] }), c({ commands: [['start']] }), c({ seen: 5 }), c({ seen: '<x>' }),
+    a('call', {}), a('call', { entryId: '<b>' }), a('call', { entryId: 'e1', override: true }), a('start', { override: true, reason: 'x' }), a('call', { entryId: 'e1', override: 1, reason: 'x' }),
+    a('rerun', {}), a('rerun', { reason: '   ' }), a('rerun', { reason: 'x'.repeat(301) }), a('typeTime', { us: 27100000, from: 'guess', reason: 'x' }), a('typeTime', { us: -1, from: 'stopwatch', reason: 'x' }),
+    a('typeTime', { us: 1e12, from: 'stopwatch', reason: 'x' }), a('editTime', { us: 5, reason: 'x' }), a('penalty', { entryId: 'e1', sec: Infinity, reason: 'x' }), a('penalty', { entryId: 'e1', sec: 601, reason: 'x' }),
+    a('note', { kind: 'x' }), a('note', { kind: 'other' }), N.cleanRallyCommand(null), N.cleanRallyCommand([])
+  ]; // prettier-ignore
+  assert.deepEqual(
+    bad.map((x, i) => (x === null ? '' : i)).filter(x => x !== ''),
+    []
+  );
+  assert.deepEqual(a('penalty', { entryId: 'e1', sec: 5, reason: 'Cut the track', us: 3 })?.args, {
+    entryId: 'e1',
+    reason: 'Cut the track',
+    sec: 5
+  });
+  assert.deepEqual(a('call', { entryId: 'e1', override: true, reason: 'late' })?.args, { entryId: 'e1', override: true, reason: 'late' });
+});
+test('a device in words, never in its own', () => {
+  assert.equal(N.deviceOf('Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36'), 'Android · Chrome');
+  assert.equal(N.deviceOf('<script>'), 'Device · browser');
+});
+
+// ---- what a phone's command does in the hall ----
+function hall() {
+  const T0 = Date.UTC(2026, 11, 22, 19, 0);
+  let steady = 0;
+  const clock = Run.clock({ wall: T0, us: 0, steady: () => steady }),
+    h = H.create({ event: Demo.event(T0), nowUs: 0, wall: T0 }),
+    s = Run.create({
+      hall: h,
+      clock,
+      store: Store.memory(),
+      sources: [Src.virtual({ event: h.event(), cfgOf: h.cfgOf, noise: { beamMiss: 0 } })]
+    });
+  s.sources.start({ crossing: (c: Any) => s.take(h.crossing(c)), status: (x: Any) => s.take(h.status(x)), nowUs: clock.nowUs });
+  return { s, h, go: (ms: number) => { for (let t = 0; t < ms; t += 20) { steady += 20; s.tick(); } } }; // prettier-ignore
+}
+test('a phone runs a stage; the audit trail says it was the phone', () => {
+  const { s, h, go } = hall(),
+    first = h.order(1)[0],
+    say: number[] = [],
+    run = (commands: string[], args: Any = {}, seen?: string) => Phone.run(s, { stage: 1, commands, args, ...(seen === undefined ? {} : { seen }) }, (n: number) => say.push(n)); // prettier-ignore
+  assert.deepEqual(run(['call'], { entryId: first }, ''), { ok: true });
+  assert.match(run(['skip'], {}, 'e99').error, /moved on/);
+  assert.equal(h.desk(1).data.entryId, first, 'the car that is there now is not skipped');
+  assert.deepEqual([run(['callAgain'], {}, first), say], [{ ok: true }, [1]]);
+  assert.deepEqual(run(['arm'], {}, first), { ok: true });
+  assert.deepEqual(run(['start'], {}, first), { ok: true });
+  go(70000);
+  assert.equal(h.desk(1).data.state, 'Finished');
+  assert.deepEqual(run(['penalty'], { entryId: first, sec: 5, reason: 'Cut the track' }), { ok: true });
+  const r = h.results().find((x: Any) => x.runId === first + '@1');
+  assert.equal(r.penalties[0].us, 5e6);
+  assert.ok(h.audit().some((a: Any) => a.action === 'penalty' && a.by === 'Director (phone)'));
+  assert.deepEqual(run(['editTime'], { entryId: first, us: 42e6, reason: 'Typing error' }), { ok: true });
+  assert.deepEqual(run(['accept', 'next'], {}, first), { ok: true });
+  assert.notEqual(h.desk(1).data.entryId, first);
+});
+test('a refused call says why, and the phone may ask for it anyway; without a hall nothing happens', () => {
+  const { s, h } = hall(),
+    other = h.event().entries.find((e: Any) => e.groupId !== h.turn(1).group),
+    call = (args: Any) => Phone.run(s, { stage: 1, commands: ['call'], args: { entryId: other.entryId, ...args }, seen: '' }),
+    r = call({});
+  assert.deepEqual([r.ok, r.anyway, typeof r.error], [false, true, 'string']);
+  assert.equal(call({ override: true, reason: r.error }).anyway, undefined, 'it is asked once');
+  assert.equal(Phone.run(null, CMD).ok, false);
+  assert.match(Phone.run(s, { stage: 9, commands: ['next'], args: {} }).error, /no stage 9/);
+});
+
+// ---- the pages ----
+const view = (more: Any = {}, f = now) => ({ f: f.frame, now: f.nowUs, me: 'e7', tab: 'all', pages: S.pages(null), buzz: true, ...more });
+const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+test('My car at 20:43: the news, the places and the time card of car 7', () => {
+  const me = Object.keys(now.frame.cars).find(id => now.frame.cars[id].no === 7),
+    t = textOf(Pages.DRAW.mycar(view({ me })));
+  for (const x of ['Just finished', 'Snow Pass 47.66', 'P1 on the stage, the best time tonight', 'Stage 5 Harbour Sprint with group A in slot 5, from 21:00', '42.31', '26.31', '51.88', '2:48.16', '4 of 5', 'by 2.14', '+0.71', 'ranked on 3 stages: 2:00.50']) assert.ok(t.includes(x), x + ' in: ' + t); // prettier-ignore
+  assert.equal((t.match(/P1\b/g) || []).length >= 3, true);
+});
+test('the news of the car that is called, next, or driving', () => {
+  const id = (no: number) => Object.keys(now.frame.cars).find(x => now.frame.cars[x].no === no)!,
+    k = (no: number) => Pages.news(now.frame, id(no), now.nowUs).k;
+  assert.deepEqual([k(15), k(3), k(2), k(12), k(14), k(5)], ['To the line', 'Get ready', 'Almost', 'On the stage now', 'Practice', 'Countdown']); // prettier-ignore
+});
+test('who is next, with my own turn; standings with the group blocks', () => {
+  const me = Object.keys(now.frame.cars).find(id => now.frame.cars[id].no === 7),
+    t = textOf(Pages.DRAW.next(view({ me })));
+  assert.match(t, /Snow Pass Running Now 12 Sanne de Vries .* Next 3 Pieter Jansen Then 2 Jeroen Bakker/);
+  assert.match(t, /21:00 7 Lotte Visser · group A you/);
+  assert.match(t, /Quarry Climb Free 21:00 Group D/);
+  const s = textOf(Pages.DRAW.standings(view({ me })));
+  assert.match(s, /1 3 Pieter Jansen Modern 3\/5 run 1:59\.79/);
+  assert.ok(s.includes('C1') && s.includes('3/5'));
+});
+test('every page escapes what people typed', () => {
+  const evil = '<img src=x onerror=alert(1)>',
+    f = structuredClone(now.frame);
+  f.event.name = evil;
+  for (const c of Object.values(f.cars) as Any[]) Object.assign(c, { name: evil + ' ' + evil, car: evil, group: evil });
+  for (const c of f.classes) Object.assign(c, { name: evil, colour: '"onload=1' });
+  for (const s of f.stages) Object.assign(s, { name: evil, colour: '"><u>', group: s.group && evil });
+  for (const g of f.rotation.groups) g.id = evil;
+  for (const a of f.awards) a.label = evil;
+  for (const event of ['running', 'final'])
+    for (const [name, draw] of Object.entries(Pages.DRAW) as [string, Any][])
+      for (const me of [null, 'e7']) {
+        f.event.state = event;
+        const html = draw({ ...view({ me: me && Object.keys(f.cars)[6] }), f });
+        assert.ok(!/<img|"onload|"><u>/.test(html), name);
+      }
+});
+test('the Director pad has the ten buttons of the desk; the login is closed without a password', () => {
+  const html = Pages.DRAW.director(view({ tab: '4' }));
+  assert.equal((html.match(/data-cap=/g) || []).length, 10);
+  assert.equal((html.match(/class="act"/g) || []).length <= 1, true);
+  assert.ok(Pages.login(true).includes('type="password"') && !Pages.login(false).includes('type="password"'));
+});

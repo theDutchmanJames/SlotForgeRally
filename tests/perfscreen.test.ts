@@ -1199,15 +1199,15 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
     await until(() => phase() === 'finished' || phase() === 'review', 3000);
   }
 
-  // the tab and the Live Race tab are noted, and the line of the report that says so
+  // the tabs and the Live Screens button are noted, and the line of the report that says so
   {
     const app = fs.readFileSync(R + 'renderer/app.js', 'utf8'),
       race = fs.readFileSync(R + 'renderer/race.js', 'utf8').replace(/\r\n/g, '\n');
     say(
-      'app.js notes the Live Race tab before it opens the window, and every other tab that is chosen',
+      'the Live Screens button is noted before its page opens, and every tab that is chosen',
       require('./source.cjs').has(
-        app,
-        "if (id === 'live') { if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed'); api.liveOpen(); return; }"
+        fs.readFileSync(R + 'renderer/mainbar.js', 'utf8'),
+        "if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Screens opened'); state.tab = 'live'; render();"
       ) && app.includes('PerfUI.mark(`Tab: ${id}`)')
     );
     say(

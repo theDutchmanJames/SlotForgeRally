@@ -1611,10 +1611,6 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       // a shortcut
       const s = HG.SHORTCUTS.find(x => x.key === b.dataset.go);
       if (!s) return;
-      if (s.key === 'live') {
-        api.liveOpen();
-        return;
-      }
       if (s.key === 'results') state.resultsSub = 'racing';
       Object.assign(state, s.to);
       render();

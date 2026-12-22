@@ -97,14 +97,14 @@ const HelpViewLib = (function (root: any) {
         'transfer'
       ]
     ],
-    ['network', 'Screens & network', ['live', 'driverstats', 'network']]
+    ['network', 'Screens & network', ['livescreens', 'live', 'driverstats', 'network']]
   ];
   // (2.4.0, SlotForgeRestyle.md "Help Desk") every page of the app and its article: the "?" beside the page title and Shift+F1 open it, and the article has
   // "Open <page>". [page key, article, the words of the button]; the first page of an article is the one it opens.
   const PAGE_LIST = [
     ['home', 'home', 'Open Home'],
     ['rules', 'racingrules', 'Open Racing Rules'],
-    ['live', 'live', 'Open the Live Race'],
+    ['live', 'livescreens', 'Open Live Screens'],
     ['database/slotcars', 'garage', 'Open Slotcars'],
     ['database/drivers', 'garage', 'Open Drivers'],
     ['database/tracks', 'database', 'Open Tracks'],

@@ -103,8 +103,8 @@ ok('...a grid that is saved is the grid that comes back', same(G.gridOf({ homeGr
 const sc = (opt: Record<string, unknown> = {}) => ({ opt: { card: 'shortcuts', ...opt } });
 ok('the pages of a Shortcuts card: Results, Drivers, Slotcars, Tracks, Race Setup and Help to begin with, in the order of the list', G.shortcutsOf(sc()).map((s: HomeGridTestShortcut) => s.key).join() === 'results,drivers,slotcars,tracks,setup,help');
 ok('...every tick adds or takes away a page, and the order stays that of the list', G.shortcutsOf(sc({ go_rules: true, go_results: false, go_live: true })).map((s: HomeGridTestShortcut) => s.key).join() === 'drivers,slotcars,tracks,setup,rules,live,help' && G.shortcutsOf(sc(Object.fromEntries(G.SHORTCUTS.map((s: HomeGridTestShortcut) => ['go_' + s.key, false])))).length === 0);
-ok('...every page says where it goes: a tab, and maybe a page of that tab; Live Race opens its own window', G.SHORTCUTS.every((s: HomeGridTestShortcut) => s.key === 'live' ? s.to === null : s.to && typeof s.to.tab === 'string') && G.SHORTCUTS.find((s: HomeGridTestShortcut) => s.key === 'help').to.settingsSub === 'help' && G.SHORTCUTS.find((s: HomeGridTestShortcut) => s.key === 'results').to.sub === 'results');
-const TABS_OF_APP = ['home', 'database', 'setup', 'custom', 'settings', 'rules'], SUBS_OF_DATABASE = ['tracks', 'drivers', 'teams', 'slotcars', 'results'];
+ok('...every page says where it goes: a tab, and maybe a page of that tab', G.SHORTCUTS.every((s: HomeGridTestShortcut) => s.to && typeof s.to.tab === 'string') && G.SHORTCUTS.find((s: HomeGridTestShortcut) => s.key === 'help').to.settingsSub === 'help' && G.SHORTCUTS.find((s: HomeGridTestShortcut) => s.key === 'results').to.sub === 'results');
+const TABS_OF_APP = ['home', 'database', 'setup', 'custom', 'settings', 'rules', 'live'], SUBS_OF_DATABASE = ['tracks', 'drivers', 'teams', 'slotcars', 'results'];
 ok('...and the places exist: the tabs of the app and the pages of the Database', G.SHORTCUTS.filter((s: HomeGridTestShortcut) => s.to).every((s: HomeGridTestShortcut & { to: HomeGridTestPlace }) => TABS_OF_APP.includes(s.to.tab) && (s.to.tab !== 'database' || SUBS_OF_DATABASE.includes(s.to.sub!))));
 
 // ---- the stylesheet and the page ----
@@ -116,7 +116,7 @@ ok('...and the places exist: the tabs of the app and the pages of the Database',
   ok('1.26.1: the heading of a card contains its floated tag, so a title that wraps in a 1x1 cell cannot push the tag over the first row (the first time would sit left of the others)', /\.hm-tag\{float:right/.test(css) && /\.hm-grid \.card>h3\{display:flow-root\}/.test(css));
   ok('1.28.0: the words of a Notes card keep their lines (pre-wrap) and wrap long words, the large size is bigger, and the text box of Customize takes the whole row', /\.hm-ntext\{white-space:pre-wrap;overflow-wrap:anywhere/.test(css) && /\.hm-n-large \.hm-ntext\{font-size:21px/.test(css) && /\.hm-wide\{grid-column:1\/-1\}/.test(css));
   ok('the page loads the grid rules and the cards before Home, after the grid rules of the Leaderboard', html.indexOf('livegrid.js') < html.indexOf('homegrid.js') && html.indexOf('homegrid.js') < html.indexOf('homecards.js') && html.indexOf('homecards.js') < html.indexOf('landing.js'));
-  ok('the tabs the shortcuts name are the tabs of the app', TABS_OF_APP.every(t => app.includes(`['${t}',`))); }
+  ok('the tabs the shortcuts name are the tabs of the app', TABS_OF_APP.every(t => app.includes(`['${t}',`) || (t === 'live' && app.includes("state.tab === 'live'")))); }
 
 // ---- 1.26.0: the Weather card and the Tyres Available card (for show: set by hand under Customize) ----
 const W = require('../renderer/weather.js');

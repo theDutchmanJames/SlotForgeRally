@@ -8,7 +8,9 @@ const listeners = {
   resync: new Set(),
   closed: new Set(),
   home: new Set(),
-  settings: new Set()
+  settings: new Set(),
+  rally: new Set(), // the rally on the live screens (rallyshare.ts)
+  screen: new Set() // the settings of this live screen changed
 };
 ipcRenderer.on('live:command', (_e, c) => listeners.command.forEach(f => f(c)));
 ipcRenderer.on('live:static', (_e, s) => listeners.static.forEach(f => f(s)));
@@ -17,6 +19,8 @@ ipcRenderer.on('live:resync', () => listeners.resync.forEach(f => f()));
 ipcRenderer.on('live:closed', () => listeners.closed.forEach(f => f()));
 ipcRenderer.on('home:changed', () => listeners.home.forEach(f => f()));
 ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
+ipcRenderer.on('rally:live', (_e, m) => listeners.rally.forEach(f => f(m)));
+ipcRenderer.on('screens:set', (_e, s) => listeners.screen.forEach(f => f(s)));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
@@ -314,6 +318,51 @@ contextBridge.exposeInMainWorld(
     },
     liveFullscreen: on => call('live:fullscreen', on),
     windowFullscreen: on => call('win:fullscreen', on),
+    // the live screens (livewindows.ts): the Live Screens page of the main window
+    screensApply: set => call('screens:apply', set),
+    screensRefresh: () => call('screens:refresh'),
+    screensIdentify: id => call('screens:identify', id),
+    screensQr: id => call('screens:qr', id), // (the QR code of the network pages, large on that screen for half a minute)
+    screensFocus: id => call('screens:focus', id),
+    screensNetwork: () => call('screens:network'),
+    onScreens: f => {
+      ipcRenderer.removeAllListeners('screens:state');
+      ipcRenderer.removeAllListeners('screens:closed');
+      ipcRenderer.removeAllListeners('screens:network');
+      ipcRenderer.on('screens:state', (_e, state) => f({ state }));
+      ipcRenderer.on('screens:closed', (_e, id) => f({ closed: id }));
+      ipcRenderer.on('screens:network', () => f({ network: true }));
+    },
+    // (a live window: its own settings, and what it shows now)
+    screenMine: () => call('screens:mine'),
+    screenShown: shown => ipcRenderer.send('screens:shown', shown),
+    onScreenSet: f => {
+      listeners.screen.add(f);
+      return () => listeners.screen.delete(f);
+    },
+    // the rally on the live screens: the main window sends it (rallyshare.ts), the others read it; and the commands of the Director pages on a phone
+    rallyLive: m => ipcRenderer.send('rally:live', m),
+    rallyLiveGet: () => call('rally:live-get'),
+    onRallyLive: f => {
+      listeners.rally.add(f);
+      return () => listeners.rally.delete(f);
+    },
+    onRallyAgain: f => {
+      ipcRenderer.removeAllListeners('rally:live-again');
+      ipcRenderer.on('rally:live-again', () => f());
+    },
+    onRallyPhone: f => {
+      ipcRenderer.removeAllListeners('rally:phone');
+      ipcRenderer.on('rally:phone', async (_e, id, command) => {
+        let answer;
+        try {
+          answer = await f(command);
+        } catch (/** @type {any} */ error) {
+          answer = { ok: false, error: String(error?.message || error) };
+        }
+        ipcRenderer.send('rally:phone-answer', id, answer);
+      });
+    },
     liveOpen: () => call('live:open'),
     netStatus: () => call('net:status'),
     netPair: () => call('net:pair'),

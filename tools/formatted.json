@@ -365,6 +365,20 @@
     "renderer/stagebinding.ts",
     "renderer/rallysample.ts",
     "renderer/rallywidgets.ts",
-    "renderer/layouts/rally.ts"
+    "renderer/layouts/rally.ts",
+    "livewindows.ts",
+    "rally-net.ts",
+    "renderer/screenset.ts",
+    "renderer/liveplayer.ts",
+    "renderer/rallyshare.ts",
+    "renderer/liveshow.ts",
+    "renderer/livehost.ts",
+    "renderer/livescreens.ts",
+    "renderer/livephones.ts",
+    "renderer/hall/hallphone.ts",
+    "types/renderer/rally-live.d.ts",
+    "tests/livewindows.test.ts",
+    "tests/rallynet.test.ts",
+    "tools/qa/live-screens-electron.cts"
   ]
 }

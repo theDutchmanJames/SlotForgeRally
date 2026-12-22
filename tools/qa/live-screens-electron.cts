@@ -1,0 +1,346 @@
+'use strict';
+// The live screens in the real app, on a temporary profile, at 20:43 of the sample night: the Live Screens page and the network page beside the approved
+// mockup (1600 and 900 px, dark and light), three live windows with their own layout and stage, the phone pages over HTTP at 375 px, a playlist, a finish
+// that jumps in, a monitor that goes and comes back, the Director's password, and the load of five running stages with three windows and seven phones.
+// The monitors are made up (three, as in the mockup), full screen is only noted, every window stays off the desktop, and the server is on 127.0.0.1 only.
+// Run with: npm run test:live-screens:electron [shots]
+const { app, BrowserWindow, screen } = require('electron'),
+  fs = require('node:fs'),
+  os = require('node:os'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const Scene = require('./fixtures/hall-scene.cts');
+const repo = path.resolve(__dirname, '../..'),
+  built = path.join(repo, 'app'),
+  out = path.resolve(repo, '../outputs/rally-qa/WP6'),
+  only = process.argv.includes('shots'),
+  PORT = 18787;
+fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'live-'));
+app.setPath('appData', data);
+process.env.LOCALAPPDATA = path.join(data, 'local');
+app.disableHardwareAcceleration();
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const timer = setTimeout(() => (console.error('Live screens check: too slow'), app.exit(2)), 1500000);
+
+// ---- the monitors of the sample night, the network address, and a server that only this computer reaches ----
+const display = (id: number, label: string, x: number, w: number, h: number, internal = false) => ({ id, label, internal, scaleFactor: 1, bounds: { x, y: 0, width: w, height: h }, workArea: { x, y: 0, width: w, height: h } }); // prettier-ignore
+const LAPTOP = display(1, 'Laptop', 0, 1920, 1080, true),
+  TV = display(2, 'Samsung TV', 1920, 3840, 2160),
+  DELL = display(3, 'Dell 24″', 5760, 1920, 1080);
+let monitors = [LAPTOP, TV, DELL];
+os.networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
+const net = require(path.join(built, 'server.js')),
+  create = net.createServer;
+net.createServer = (o: object) => {
+  const s = create(o),
+    listen = s.listen;
+  s.listen = (port: number) => listen(port, '127.0.0.1');
+  return s;
+};
+app.whenReady().then(() => {
+  screen.getAllDisplays = () => monitors as any; // any: made-up monitors, with the fields the app reads
+  screen.getPrimaryDisplay = () => LAPTOP as any; // any: as above
+  screen.getDisplayMatching = () => LAPTOP as any; // any: as above
+});
+const plug = (list: typeof monitors) => {
+  monitors = list;
+  (screen as unknown as NodeJS.EventEmitter).emit(list.length < 3 ? 'display-removed' : 'display-added', {}, {});
+};
+
+const errors: string[] = [],
+  live = new Map<string, Electron.BrowserWindow>(), // the live windows by the id of their screen
+  labels: string[] = [];
+let main: Electron.BrowserWindow | null = null;
+app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+  let full = false;
+  win.setFullScreen = (on: boolean) => void (full = on);
+  win.isFullScreen = () => full;
+  win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+    if (e.level === 'error') errors.push(`${win.webContents.getURL().split('#')[1] || 'main'}: ${e.message}`);
+  });
+  win.webContents.on('did-finish-load', () => {
+    const url = win.webContents.getURL(),
+      id = /#live=(\w+)$/.exec(url)?.[1];
+    if (id && url.startsWith('file:')) live.set(id, win);
+    if (url.startsWith('data:')) labels.push(decodeURIComponent(url));
+    if (!main && url.endsWith('index.html')) {
+      main = win;
+      go(win).then(
+        () => (clearTimeout(timer), app.exit(0)),
+        error => (console.error(error, errors.slice(0, 8)), app.exit(1))
+      );
+    }
+  });
+});
+
+const js = (win: Electron.BrowserWindow, code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+const shot = async (win: Electron.BrowserWindow, name: string) => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); // prettier-ignore
+async function until(what: string, f: () => Promise<unknown> | unknown, ms = 180000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await f()) return;
+    await wait(60);
+  }
+  throw new Error('Timed out: ' + what);
+}
+const utc = async (win: Electron.BrowserWindow) => {
+  win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+};
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', // prettier-ignore
+  ANDROID = 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+  FIREFOX = 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0';
+async function phone(agent: string, hash = '', car = '7', width = 375, height = 812): Promise<Electron.BrowserWindow> {
+  const win = new BrowserWindow({ show: false, width, height, useContentSize: true, webPreferences: { offscreen: true, contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'phone' + Math.random(), backgroundThrottling: false } }); // prettier-ignore
+  win.webContents.setUserAgent(agent);
+  await win.loadURL(`http://127.0.0.1:${PORT}/${hash}`);
+  await until('the rally on a phone', () => js(win, `return !!document.querySelector('.lp-air,.lp-bar,.ls-page .canvas');`));
+  if (car) await js(win, `localStorage.setItem('sf-rally-car','${car}');`);
+  return win;
+}
+
+async function go(win: Electron.BrowserWindow) {
+  const run = (code: string) => js(win, code);
+  await utc(win);
+  await wait(1200);
+  win.setMinimumSize(0, 0);
+  win.setContentSize(1600, 1000);
+  const problems: string[] = [];
+  const wide = async (w: Electron.BrowserWindow, name: string) => {
+    if (!(await js(w, 'return document.documentElement.scrollWidth<=innerWidth+1;'))) problems.push(`${name} is wider than its window`);
+  };
+  const whole = async (width: number) => {
+    win.setContentSize(width, 1000);
+    await wait(300);
+    win.setContentSize(width, Math.min(4000, await run('return document.documentElement.scrollHeight;')));
+    await wait(500);
+  };
+
+  // ---- a new event has no screens ----
+  await run(Scene.openScene(Scene.at2043()));
+  await run(`document.querySelector('#mb-live').click();await new Promise(r=>setTimeout(r,900));`);
+  assert.equal(await run('return state.tab;'), 'live', 'the button opens the page');
+  await whole(1600);
+  await shot(win, '2-empty-1600-dark');
+  assert.equal(
+    await run(`return [...document.querySelectorAll('.lsm .btn.primary')].filter(b=>b.offsetParent).length;`),
+    1,
+    'one red button'
+  );
+
+  // ---- the sample night: Screen 2 on the TV with a playlist, Screen 3 beside Stage 1, sharing on ----
+  await run(`state.settings=await api.setSettings({netPassword:'2580',netPort:${PORT},netOn:true,rules:'<h2>House rules</h2><p>Leave room for the next driver.</p>'});await LiveHost.readNetwork();
+    await LiveHost.change(x=>{const m=n=>ScreenSet.monitorOf(LiveHost.state().displays.find(d=>d.no===n));
+      x.screens.push(ScreenSet.make({others:[],monitor:m(2),playlist:true,items:[['rally-hall-overview',40],['rally-standings',20],['rally-matrix',20],['rally-rotation',15]].map(([layout,sec])=>({layout,sec}))}));
+      x.screens.push(ScreenSet.make({others:x.screens,monitor:m(3),layout:'rally-stage-side',stage:1,stageLayout:true}));});`);
+  const ids: string[] = await run('return LiveHost.set().screens.map(s=>s.id);');
+  await until('two live windows', () => ids.every(id => live.has(id)));
+  const [tv, side] = ids.map(id => live.get(id)!);
+  tv.setContentSize(1920, 1080);
+  side.setContentSize(1600, 900);
+  for (const w of [tv, side]) await until('a live window that draws', () => js(w, `return !!document.querySelector('.canvas .rw');`));
+  await until('what they show', () => run(`return LiveHost.state().screens.every(s=>s.state==='showing'&&s.shown);`));
+  assert.deepEqual([tv.isFullScreen(), side.isFullScreen()], [true, true], 'full screen on their monitors');
+  await wait(1200);
+  const textOf = (w: Electron.BrowserWindow) => js(w, `return document.body.innerText.replace(/\\s+/g,' ');`);
+  for (const t of ['34.17', '12:04', '1:59.79', '+0.71', '74 of 110', '47.66']) assert.ok((await textOf(tv)).includes(t), `${t} on the TV`);
+  for (const t of ['MILA BOS', 'NOOR PETERS', 'FOREST LOOP'])
+    assert.ok((await textOf(side)).toUpperCase().includes(t), `${t} beside Stage 1`);
+  await shot(tv, '4-screen-2-hall-overview');
+  await shot(side, '4-screen-3-stage-side');
+
+  // ---- seven phones ----
+  const phones: Electron.BrowserWindow[] = [];
+  for (const [agent, page, car] of [
+    [IPHONE, 'mycar', '7'],
+    [ANDROID, 'mycar', '12'],
+    [ANDROID, 'standings', '7'],
+    [IPHONE, 'mycar', '1'],
+    [FIREFOX, 'matrix', '7'],
+    [IPHONE, 'mycar', '16'],
+    [ANDROID, 'standings', '7']
+  ]) {
+    const p = await phone(agent, '', car);
+    await js(p, `document.querySelector('[data-go=${page}]').click();`);
+    phones.push(p);
+  }
+  await until('seven phones in the list', () => run('return LiveHost.counts().phones===7;'));
+  const p7 = phones[0];
+  for (const [page, texts] of Object.entries({
+    desk: ['ON AIR', 'WINTER STAGES', 'MY CAR · 7', 'HALL OVERVIEW', 'DIRECTOR'],
+    mycar: ['47.66', '42.31', '26.31', '51.88', '2:48.16', '+0.71', '21:00', 'P2'],
+    standings: ['1:59.79', '2:00.50', '+0.71', '3/5'],
+    matrix: ['41.86', '25.83', '51.88', '47.66'],
+    next: ['34.17', 'SNOW PASS', 'HARBOUR SPRINT', 'you', '4 min late', '12:04'],
+    stage: ['34.17'],
+    hall: ['34.17', '1:59.79'],
+    results: ['41.86'],
+    director: ['DIRECTOR']
+  })) {
+    await js(p7, `document.querySelector('.lp-bar [data-go]')?.click();document.querySelector('.lp-tile[data-go="${page}"]')?.click();`);
+    await wait(350);
+    const text = await textOf(p7);
+    for (const t of texts) if (!text.toUpperCase().includes(t.toUpperCase())) problems.push(`phone ${page}: "${t}" is not there`);
+    await wide(p7, 'phone ' + page);
+    for (const theme of ['dark', 'light']) {
+      await js(p7, `document.documentElement.dataset.theme='${theme}';`);
+      const h = await js(p7, 'return document.documentElement.scrollHeight;');
+      p7.setContentSize(375, Math.min(2600, Math.max(812, h)));
+      await wait(350);
+      await shot(p7, `5-phone-${page}-${theme}`);
+      p7.setContentSize(375, 812);
+    }
+    await js(p7, `document.documentElement.dataset.theme='dark';`);
+  }
+  await js(p7, `document.querySelector('.lp-bar [data-go]')?.click();document.querySelector('.lp-tile[data-go=mycar]').click();`);
+
+  // ---- the page ----
+  await run(`document.querySelector('[data-adv="1"]').click();`);
+  const cards = await textOf(win);
+  for (const t of ['3 + 7', '7 following', '192.168.1.20:18787', 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
+    if (!cards.toUpperCase().includes(t.toUpperCase())) problems.push(`the page: "${t}" is not there`); // prettier-ignore
+  for (const width of [1600, 900])
+    for (const theme of ['dark', 'light']) {
+      await run(`state.settings.theme='${theme}';applyTheme();document.querySelector('[data-card="${ids[0]}"] [data-do=choose]').click();`);
+      await whole(width);
+      await wide(win, `the page at ${width}`);
+      await shot(win, `1-manager-${width}-${theme}`);
+      await run(`document.querySelector('[data-card="${ids[1]}"] [data-do=choose]').click();`);
+      await whole(width);
+      await shot(win, `2-stage-side-${width}-${theme}`);
+      await run(`document.querySelector('.lsm [data-do=network]').click();`);
+      await whole(width);
+      await wide(win, `the network page at ${width}`);
+      await shot(win, `3-network-${width}-${theme}`);
+      await run(`document.querySelector('.lsm [data-do=screens]').click();`);
+    }
+  await run(`state.settings.theme='dark';applyTheme();`);
+  win.setContentSize(1600, 1000);
+
+  // ---- Hall Control's race screen, and the audience layouts of a playlist ----
+  await run(`state.tab='hall';await render();document.querySelector('[data-size=l]').click();await new Promise(r=>setTimeout(r,900));`);
+  assert.ok(
+    await run(`return document.querySelector('[data-monitor] .canvas').innerText.includes('34.17');`),
+    'the race screen draws the Hall Control layout'
+  );
+  await whole(1600);
+  await shot(win, '4-hall-control-race-screen');
+  await run(
+    `document.querySelector('[data-size=hide]').click();document.querySelector('#mb-live').click();await new Promise(r=>setTimeout(r,700));`
+  );
+  win.setContentSize(1600, 1000);
+
+  // ---- a monitor goes, and comes back ----
+  plug([LAPTOP, TV]);
+  await until('the screen waits', () => run(`return LiveHost.state().screens[1].state==='waiting'&&LiveHost.troubles().length===1;`));
+  assert.ok(side.isDestroyed(), 'its window closed instead of covering the laptop');
+  await until('the Sharing light', () => run(`return !!document.querySelector('#mb-st i.warn:nth-of-type(3)');`));
+  await run(`await LiveHost.change(x=>{x.screens.push(ScreenSet.make({others:x.screens,kind:'browser',layout:'rally-stage-side'}))});`);
+  await wait(700);
+  await shot(win, '2-notices-1600-dark');
+  assert.match(await textOf(win), /Display 3 is not found/);
+  assert.match(await textOf(win), /Screen 4 has no stage/);
+  live.delete(ids[1]);
+  plug([LAPTOP, TV, DELL]);
+  await until('it opens again by itself', () => live.has(ids[1]));
+  await run(`await api.screensIdentify(null);`);
+  await until('a number on every monitor', () => labels.length === 3);
+  assert.ok(labels.some(t => t.includes('<b>2</b>') && t.includes('Samsung TV')));
+  await run(`document.querySelector('.lsm [data-do=add]').click();`);
+  await wait(300);
+  await shot(win, '2-add-1600-dark');
+  await run(`document.querySelector('.ls-dlg [data-kind=""]').click();`);
+
+  // ---- a browser screen: its own address, no stage until one is picked ----
+  const bid = await run(`return LiveHost.set().screens[2].id;`);
+  await run(`await LiveHost.change(x=>{x.screens[2].stage=4});`);
+  const tvPage = await phone(
+    'Mozilla/5.0 (SMART-TV; Linux; Tizen 8.0) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+    '#live=' + bid,
+    '',
+    1280,
+    720
+  );
+  await until('the browser screen is showing', () => run(`return LiveHost.state().screens[2].state==='showing';`));
+  assert.ok((await textOf(tvPage)).includes('34.17'));
+  await shot(tvPage, '4-browser-screen');
+  const again: any = await fetch(`http://127.0.0.1:${PORT}/api/settings`).then(r => r.json()); // any: what a phone gets
+  assert.deepEqual([again.netPassword, again.liveScreens], [undefined, undefined], 'no password and no monitors go to a phone');
+
+  // ---- the Director's password ----
+  const post = (url: string, body: unknown) => fetch(`http://127.0.0.1:${PORT}${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); // prettier-ignore
+  const cmd = { stage: 3, commands: ['skip'], args: {}, seen: 'e15' };
+  assert.equal((await post('/api/rally', { cmd })).status, 401, 'no command without the login');
+  assert.equal((await post('/api/rally', { token: 'x', cmd })).status, 401);
+  await js(
+    p7,
+    `document.querySelector('.lp-bar [data-go]').click();document.querySelector('.lp-tile[data-go=director]').click();await new Promise(r=>setTimeout(r,400));
+    for(const k of ['2','5','8','0','go'])document.querySelector('[data-key="'+k+'"]').click();`
+  );
+  await until('logged in', () => js(p7, `return !!document.querySelector('.lp-caps');`));
+  await js(p7, `document.querySelector('.lp-stages [data-tab="3"]').click();await new Promise(r=>setTimeout(r,300));`);
+  p7.setContentSize(375, 900);
+  await wait(300);
+  await shot(p7, '5-phone-pad-dark');
+  await js(p7, `document.querySelector('[data-cap=practice]').click();`);
+  await until('the desk did it', () => run(`return HallControl.session().hall.desk(3).data.state==='Practice';`));
+  await until('and the phone sees it', () => js(p7, `return document.querySelector('.lp-next .ls-pill').textContent==='Practice';`));
+  await run(`await LiveHost.readNetwork();`);
+  assert.equal(await run('return LiveHost.network().directors;'), 1);
+
+  if (problems.length) throw new Error(problems.join('\n'));
+  assert.deepEqual(errors, []);
+  console.log('PAGES PASS');
+  if (only) return;
+
+  // ---- five running stages on the virtual hall, three windows, seven phones ----
+  await run(`await HallControl.close();
+    const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;
+    const hall=RallyHall.create({event,nowUs:0,wall});
+    await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:HallStore.memory(),voice:false,sources:[HallSources.virtual({event,cfgOf:hall.cfgOf,noise:{beamMiss:0}})]});
+    state.tab='hall';await render();`);
+  await until('the new event has no screens of its own', () =>
+    run(`return LiveHost.set().eventId.startsWith('demo-')&&LiveHost.set().screens.length===0;`)
+  );
+  live.clear();
+  await run(`await LiveHost.change(x=>{const m=n=>ScreenSet.monitorOf(LiveHost.state().displays.find(d=>d.no===n));
+    x.screens.push(ScreenSet.make({others:[],monitor:m(2),finishSec:4,playlist:true,items:[{layout:'rally-hall-overview',sec:6},{layout:'rally-matrix',sec:5}]}));
+    x.screens.push(ScreenSet.make({others:x.screens,monitor:m(3),layout:'rally-stage-side',stage:4,stageLayout:true,finishSec:3}));
+    x.screens.push(ScreenSet.make({others:x.screens,monitor:m(3),layout:'rally-stage-run',stage:2,stageLayout:true}));});`);
+  await until(
+    'three windows',
+    () => live.size === 3 && [...live.values()].every(w => js(w, `return !!document.querySelector('.canvas .rw')`))
+  );
+  await run(`const s=HallControl.session();s.command(5,'call',{entryId:'e13',override:true,reason:'QA'});
+    for(const n of [1,2,3,4]) s.command(n,'next');for(const n of [1,2,3,4,5]) s.command(n,'arm');for(const n of [1,2,3,5]) s.command(n,'start');`);
+  await wait(8500);
+  const watch = `const long=[];let frames=0,on=true;const po=new PerformanceObserver(l=>l.getEntries().forEach(e=>long.push(Math.round(e.duration))));po.observe({entryTypes:['longtask']});
+    const f=()=>{frames++;if(on)requestAnimationFrame(f)};requestAnimationFrame(f);await new Promise(r=>setTimeout(r,4000));on=false;po.disconnect();`;
+  const [perf, ...screens] = await Promise.all([run(`${watch}return {running:HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length,long,frames,phones:LiveHost.counts().phones,screens:LiveHost.counts().screens};`), ...[...live.values()].map(w => js(w, `${watch}return {long,frames};`))]); // prettier-ignore
+  console.log('PERF', JSON.stringify({ perf, screens }));
+  assert.ok(perf.running >= 4, 'the stages run');
+  assert.deepEqual([perf.phones, perf.screens], [7, 4], 'everything follows');
+  assert.deepEqual(perf.long, [], 'no long task over 50 ms in the main window');
+  // the clock of a screen beside the clock of the hall
+  const [a, b, c] = await Promise.all([run(`return HallControl.session().clock.nowUs();`), js([...live.values()][0], 'return performance.now();'), js(p7, 'return performance.now();')]); // prettier-ignore
+  void [a, b, c];
+
+  // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
+  const lid: string[] = await run('return LiveHost.set().screens.map(s=>s.id);'),
+    seen: string[] = [];
+  await until('a finish and the next layout', async () => {
+    const v = await run(`return LiveHost.state().screens.map(s=>s.shown&&[s.shown.what,s.shown.layout,s.shown.stage]);`);
+    for (const x of v) if (x && !seen.includes(x.join())) seen.push(x.join());
+    return seen.some(x => x.startsWith('finish,')) && seen.some(x => x.includes('rally-matrix')) && seen.some(x => x === 'between,stage-results,4'); // prettier-ignore
+  }, 180000); // prettier-ignore
+  console.log('SHOWN', seen.join(' | '));
+  for (const [i, name] of ['hall', 'stage-4', 'stage-2'].entries()) await shot(live.get(lid[i])!, `6-${name}`);
+  assert.deepEqual(errors, [], 'no errors on any screen');
+  await run('await HallControl.close();');
+  await until('the screens say so when the rally closes', () => run(`return LiveHost.state().screens.every(s=>s.shown?.what==='idle');`));
+  await shot(live.get(lid[0])!, '6-idle');
+  console.log('LIVE SCREENS PASS: ' + out);
+}
+require(path.join(built, 'main.js'));

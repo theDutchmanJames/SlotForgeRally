@@ -233,7 +233,8 @@ const RallyWidgetsLib = (function (root: any) {
   const T = (d: Draw, us: number | null | undefined, dp?: number) => minus(U.fmtStage(us, { ...d.f.timing, ...(dp ? { dp } : {}) }));
   const total = (d: Draw, us: number | null | undefined) => minus(U.fmtTotal(us, d.f.timing));
   const G = (d: Draw, us: number | null | undefined) => minus(U.fmtGap(us, d.f.timing));
-  const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall).toISOString().slice(11, 16)); // (the hall's wall clock is kept as if it were UTC)
+  let zoneMin = 0; // (the hall's own time, minutes from UTC: content() sets it for the frame it draws)
+  const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall + zoneMin * 60000).toISOString().slice(11, 16));
   const mmss = (ms: number) => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -329,7 +330,7 @@ const RallyWidgetsLib = (function (root: any) {
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
     slot: (f, _s, now) => mmss((f.slot?.endWall ?? 0) - F.wallAt(f, now)),
     next: (f, _s, now) => mmss((f.slot?.nextWall ?? 0) - F.wallAt(f, now)),
-    day: (f, _s, now) => new Date(F.wallAt(f, now)).toISOString().slice(11, 19)
+    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19)
   };
   const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));
   // how far a running car is, by the best time of the stage (its record while there is none)
@@ -1319,6 +1320,7 @@ const RallyWidgetsLib = (function (root: any) {
     const kind = BY.get(w.type),
       f = S?.rally;
     if (!kind || !f) return { html: '' };
+    zoneMin = f.timing.zoneMin || 0;
     const o: Record<string, unknown> = {};
     for (const x of kind.options) o[x.key] = w.opt?.[x.key] === undefined || w.opt[x.key] === '' ? x.default : w.opt[x.key];
     const now = S.nowUs ?? f.at.us,
@@ -1361,7 +1363,7 @@ const RallyWidgetsLib = (function (root: any) {
       kind = BY.get(w?.type);
     if (!cw || !ch || !kind) return true;
     const t = root.Frame?.typography?.(w) || { mode: 'auto', minSize: MIN, shrink: true },
-      page = el && w.w ? el.getBoundingClientRect().width / w.w : 1,
+      page = el && w.w ? el.offsetWidth / w.w : 1, // (not the size on the screen: a live screen's picture in the manager is scaled down)
       own = t.mode === 'manual' ? t.valueSize * page : Number(w.textSize) > 0 ? Number(w.textSize) * page : 0,
       // (one widget with two looks: a tile is narrower than the whole hall)
       em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,

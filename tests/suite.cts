@@ -338,6 +338,8 @@ module.exports = [
   ['historyspeed.test.js', 'node-test'],
   ['backupspeed.test.js', 'node-test'],
   ['sqlitejson.test.js', 'node-test'],
+  ['livewindows.test.js', 'node-test'],
+  ['rallynet.test.js', 'node-test'],
   ['swapseats.test.js', 'node-test'],
   ['secondhome.test.js', 'node-test'],
   ['solo.test.js', 'node-test'],

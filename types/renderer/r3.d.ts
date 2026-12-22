@@ -566,6 +566,8 @@ declare namespace SF {
     layoutName?: string;
     audioName?: string;
     netAddress?: string;
+    /** the live screens (livehost.ts): how many are on beside the main window, and what is wrong with one */
+    screens?: { on: number; troubles: { title: string; sub: string }[] };
     chips?: RaceCheckChip[];
   }
   /** a status chip (homestats.ts chips): the timing hardware, the network, the backup, what is in the database */

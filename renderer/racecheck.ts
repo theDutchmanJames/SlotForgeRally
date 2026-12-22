@@ -132,6 +132,10 @@ const RaceCheckLib = (function (root: any) {
     const sharing = [],
       net = chip('net'),
       bk = chip('backup');
+    // (a live screen that cannot be shown, or that stands at no stage)
+    for (const t of o.screens?.troubles || []) sharing.push({ level: 'warn', ...t, fix: { go: 'live', label: 'Open Live Screens' } });
+    if (o.screens?.on)
+      sharing.push({ level: 'ok', title: plural(o.screens.on, 'live screen is on', 'live screens are on'), sub: '', fix: { go: 'live', label: 'Live Screens' } }); // prettier-ignore
     if (net)
       sharing.push({
         level: net.state === 'on' ? 'ok' : net.state === 'warn' ? 'warn' : 'off',

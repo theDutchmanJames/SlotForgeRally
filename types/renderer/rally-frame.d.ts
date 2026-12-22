@@ -243,7 +243,7 @@ declare namespace SF {
     rev: number;
     /** the app clock and the wall clock at the same moment */
     at: { us: number; wall: number };
-    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds' };
+    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
     event: {
       id: string;
       name: string;
@@ -363,6 +363,8 @@ declare namespace SF {
     devices?: () => Record<number, RallyFrameDevice>;
     pictures?: () => Record<string, string>;
     practice?: () => RallyFramePractice | null;
+    /** minutes from UTC to the hall's own time */
+    zoneMin?: number;
   }
 }
 // ---- which stage a widget shows (renderer/stagebinding.ts) ----

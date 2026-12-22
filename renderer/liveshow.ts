@@ -1,0 +1,351 @@
+// Draws a live screen (SlotForge Rally): the layout it shows now, the result of a finish that jumps in, the results between two cars, or what it shows
+// while no rally is open. The live window, a browser screen, the pictures in the Live Screens page, Hall Control's race screen and the phones use it. What
+// to show when comes from liveplayer.ts; the widgets draw themselves from the rally frame, with the clock of this screen.
+const LiveShowLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  type Source = { frame(): SF.RallyFrame | null; nowUs(): number };
+  type Row = [string, number, number, number, number, Record<string, unknown>?];
+  const esc = (v: unknown) =>
+    String(v ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]); // prettier-ignore
+
+  // ---- the layouts ----
+  // the two pages a screen shows by itself: the result of a run, and the results of its stage between two cars
+  function page(id: string, name: string, rows: Row[]): SF.WidgetLayout {
+    return { id, name, scope: 'stage', ratioW: 16, ratioH: 9, guides: { v: [], h: [] }, laneColors: [], widgets: rows.map(([type, x, y, w, h, opt = {}], i) => ({ id: `${id}-${i}`, type, lane: null, x: x * 10, y: Math.round(y * 56.25) / 10, w: w * 10, h: Math.round(h * 56.25) / 10, textSize: '', textColor: '', bgColor: '', title: '', showTitle: true, titleSize: '', titleBold: false, valueBold: true, valueItalic: false, opt })) } as unknown as SF.WidgetLayout; // prettier-ignore
+  }
+  const OWN: Record<string, () => SF.WidgetLayout> = {
+    finish: () =>
+      page('finish', 'Run Result', [
+        ['rastageinfo', 1.5, 2, 60, 13, { look: 'line' }],
+        ['rastate', 63, 2, 35.5, 13],
+        ['raresult', 1.5, 17, 97, 27, { when: 'always' }],
+        ['rasplitbar', 1.5, 46, 97, 17],
+        ['rastageresults', 1.5, 65, 97, 21],
+        ['ranext', 1.5, 88, 97, 10, { look: 'line' }]
+      ]),
+    'stage-results': () =>
+      page('stage-results', 'Stage results', [
+        ['rastageinfo', 1.5, 2, 60, 13, { look: 'line' }],
+        ['rastate', 63, 2, 35.5, 13],
+        ['rasplitboard', 1.5, 17, 97, 69, { rows: 12 }],
+        ['ranext', 1.5, 88, 97, 10, { look: 'line' }]
+      ])
+  };
+  const cache = new Map<string, SF.WidgetLayout>();
+  let stored: SF.WidgetLayout[] = [];
+  const isRally = (l: SF.WidgetLayout) => l.widgets?.some(w => RallyWidgets.TYPES.has(w.type));
+  /** reads the club's own layouts (Customization); they are used when they hold rally widgets */
+  async function load(): Promise<void> {
+    try {
+      stored = ((await api.list('layouts')) as unknown as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
+    } catch (e) {
+      console.error('The layouts could not be read:', e);
+    }
+    for (const l of stored) cache.delete(String(l.id));
+  }
+  function layout(id: string): SF.WidgetLayout | null {
+    const had = cache.get(id);
+    if (had) return had;
+    const l = OWN[id]?.() || stored.find(x => x.id === id) || RallyLayouts.get(id);
+    if (l) cache.set(id, l);
+    return l || null;
+  }
+  const NOTE: Record<string, string> = {
+    'rally-stage-run': 'One stage: the car, the clock, laps or splits and the results.',
+    'rally-hall-control': 'Whole hall: a row per stage, standings and the feed.',
+    'rally-hall-overview': 'Whole hall: every stage on one screen.',
+    'rally-stage-side': "One stage: its widgets follow this screen's stage.",
+    'rally-standings': 'Whole hall: the standings, overall and per class.',
+    'rally-matrix': 'Whole hall: every car on every stage.',
+    'rally-rotation': 'Whole hall: which group goes where, and the run orders.',
+    'rally-podium': 'Whole hall: the first three overall and per class.',
+    'rally-practice': 'One stage: home practice against your personal best.',
+    home: 'The Home page of this computer, without its buttons.'
+  };
+  /** the layouts to choose from: the ready-made ones, the club's own, and Home */
+  function choices(): { id: string; name: string; own: boolean }[] {
+    return [
+      ...RallyLayouts.make().map(l => ({ id: String(l.id), name: l.name || '', own: false })),
+      ...stored.filter(l => !RallyLayouts.IDS.includes(String(l.id))).map(l => ({ id: String(l.id), name: l.name || 'Layout', own: true })),
+      { id: ScreenSet.HOME, name: 'Home for the audience', own: false }
+    ];
+  }
+  const nameOf = (id: string): string => (id === ScreenSet.HOME ? 'Home for the audience' : layout(id)?.name || 'A layout that is gone');
+  function needsStage(id: string): boolean {
+    const l = id === ScreenSet.HOME ? null : layout(id);
+    return !!l && StageBinding.needsStage(l as any, RallyWidgets.isStageWidget as any); // any: the binding takes the few fields it reads
+  }
+  const noteOf = (id: string) => NOTE[id] || (needsStage(id) ? "One stage: its widgets follow this screen's stage." : 'Whole hall.');
+
+  // ---- one screen in an element ----
+  interface Options {
+    screen: SF.LiveScreen;
+    source: Source;
+    paused?: boolean;
+    /** draws at this width and is scaled to its box (the pictures in the manager) */
+    base?: number;
+    /** draws at most this often (ms between); 0: every frame */
+    every?: number;
+    /** the buttons in the layout work */
+    onCommand?: (stage: number, command: string) => void;
+    onView?: (v: SF.LiveScreenView) => void;
+    /** shows what another window says it shows, instead of playing by itself (null: it plays by itself) */
+    mirror?: () => SF.LiveScreenView | null;
+    /** Home can be drawn here (a window of the app) */
+    home?: boolean;
+  }
+  const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
+  function create(host: HTMLElement, o: Options) {
+    let screen = o.screen,
+      paused = !!o.paused,
+      player = LivePlayer.create(screen, needsStage),
+      view: SF.LiveScreenView | null = null,
+      nodes: any = null, // any: the mounted widgets of LiveCanvas.build (an array that also keeps update and dispose)
+      canvas: HTMLElement | null = null,
+      drawn: { layout: string; stage: number | null } | null = null,
+      rallyScreen: SF.RallyScreen = { ...StageBinding.screen(null), classId: null },
+      last = -Infinity,
+      frameId = 0,
+      timer: ReturnType<typeof setInterval> | null = null,
+      done = false;
+    host.classList.add('ls-show');
+    // (a picture stays where it is while its box changes width)
+    const sizer = o.base && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => scale()) : null;
+    sizer?.observe(host);
+    function scale() {
+      const inner = host.firstElementChild as HTMLElement | null;
+      if (o.base && inner && host.clientWidth) inner.style.transform = `scale(${host.clientWidth / o.base})`;
+    }
+    function clear() {
+      if (nodes) LiveCanvas.dispose(nodes);
+      nodes = canvas = null;
+      host.replaceChildren();
+    }
+    const boxed = (cls: string, html = '') => {
+      const el = document.createElement('div');
+      el.className = cls;
+      if (html) el.innerHTML = html;
+      if (o.base) Object.assign(el.style, { width: o.base + 'px', height: (o.base * 9) / 16 + 'px', transformOrigin: '0 0' });
+      host.replaceChildren(el);
+      scale();
+      return el;
+    };
+    function idle(what: string) {
+      clear();
+      if (what === 'black') return void boxed('ls-black');
+      if (what === 'home' && o.home && typeof renderHome === 'function') {
+        const el = boxed('ls-home');
+        // (the settings of the main window first: the next rally, the cards)
+        Promise.resolve(api.getSettings())
+          .then(s => {
+            state.settings = s;
+            return el.isConnected ? renderHome({ into: el }) : undefined;
+          })
+          .catch(e => console.error('Home could not be shown here:', e));
+        return;
+      }
+      boxed('ls-name', `<span class="ls-name-mark"><img src="assets/brand/rally-icon.png" alt=""><img class="ls-name-word" src="assets/brand/rally-wordmark-dark.svg" alt="SlotForge Rally"></span><small>${esc(what === 'gone' ? 'This layout was removed. Choose another one in Live Screens.' : 'The rally starts soon')}</small>`); // prettier-ignore
+    }
+    function build(v: SF.LiveScreenView) {
+      if (v.what === 'idle') return idle(v.layout);
+      if (v.layout === ScreenSet.HOME) return idle('home');
+      const l = layout(v.layout);
+      if (!l) return idle('gone');
+      clear();
+      const box = boxed('ls-page');
+      canvas = document.createElement('div');
+      canvas.className = 'canvas live';
+      box.appendChild(canvas);
+      rallyScreen = { ...StageBinding.screen(v.stage), classId: rallyScreen.classId };
+      nodes = LiveCanvas.build(canvas, l, 8, { maxH: 0 });
+      const part = screen.zoom / 100;
+      canvas.style.width = o.base ? '100%' : `calc(min(100cqw, 100cqh * ${l.ratioW! / l.ratioH!}) * ${part})`;
+    }
+    function paint(force = false) {
+      if (done) return;
+      const now = performance.now();
+      if (!force && o.every && now - last < o.every) return;
+      last = now;
+      const f = o.source.frame(),
+        own = o.mirror?.() || null,
+        v = own || player.step(now, f, paused);
+      if (v !== view && !(own && view && same(own, view))) {
+        view = v;
+        // (the time it ends is not a new page)
+        if (!drawn || drawn.layout !== v.layout || drawn.stage !== v.stage || v.what === 'idle') build(v);
+        drawn = { layout: v.layout, stage: v.stage };
+        o.onView?.(v);
+      }
+      if (nodes && f) {
+        const l = layout(view!.layout)!;
+        nodes.update({ eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand } as any); // any: the state of Timing's canvas, of which rally widgets read their own part
+      }
+    }
+    const loop = () => {
+      if (done) return;
+      frameId = requestAnimationFrame(loop);
+      paint();
+    };
+    if (o.every && o.every >= 200) timer = setInterval(paint, o.every);
+    else loop();
+    paint(true);
+    host.addEventListener('click', click);
+    function click(ev: MouseEvent) {
+      const c = o.onCommand && RallyWidgets.commandOf(ev.target as Element);
+      if (c) o.onCommand!(c.stage, c.command);
+      else if (RallyWidgets.pickClass(ev.target as Element, rallyScreen)) paint(true);
+    }
+    return {
+      view: () => view,
+      paint: () => paint(true),
+      set(next: SF.LiveScreen, pause = false) {
+        paused = pause;
+        if (JSON.stringify(next) === JSON.stringify(screen)) return;
+        screen = next;
+        player = LivePlayer.create(screen, needsStage);
+        drawn = null;
+        paint(true);
+      },
+      /** a layout was changed in the Layout Editor */
+      again() {
+        drawn = null;
+        view = null;
+        paint(true);
+      },
+      dispose() {
+        done = true;
+        cancelAnimationFrame(frameId);
+        if (timer) clearInterval(timer);
+        sizer?.disconnect();
+        host.removeEventListener('click', click);
+        clear();
+      }
+    };
+  }
+
+  // ---- the rally as it comes in from the main window ----
+  const STALE_MS = 14000;
+  function follow() {
+    const r = RallyShare.receiver(),
+      listeners = new Set<() => void>();
+    let asked = false,
+      heardMs = performance.now();
+    // (nothing came for a while: the clocks stop where they are, instead of running on without the hall)
+    const clockMs = () => Math.min(performance.now(), heardMs + STALE_MS);
+    function take(m: SF.RallyMessage | null | undefined) {
+      heardMs = performance.now();
+      const did = r.feed(m, heardMs);
+      if (did === 'miss') ask();
+      if (did === 'new') listeners.forEach(f => f());
+    }
+    async function ask() {
+      if (asked) return;
+      asked = true;
+      try {
+        const m = await api.rallyLiveGet();
+        asked = false;
+        take(m);
+      } catch {
+        // (no answer: the next message asks again)
+        setTimeout(() => (asked = false), 1000);
+      }
+    }
+    const off = api.onRallyLive(take);
+    ask();
+    return {
+      frame: r.frame,
+      nowUs: () => r.nowUs(clockMs()),
+      stale: () => performance.now() - heardMs > STALE_MS,
+      onChange(f: () => void) {
+        listeners.add(f);
+        return () => void listeners.delete(f);
+      },
+      stop: off as () => void
+    };
+  }
+
+  // ---- a whole window, or a browser that is a screen: index.html#live=<id> ----
+  async function mountWindow(view: HTMLElement, id: string) {
+    const web = !!api.web,
+      read = async (): Promise<{ screen: SF.LiveScreen; paused: boolean } | null> => (web ? await api.screenOf!(id).catch(() => null) : await api.screenMine()); // prettier-ignore
+    document.body.classList.add('lv-window', 'ls-window');
+    (document.querySelector('header') as HTMLElement).hidden = true;
+    const [mine] = await Promise.all([read(), load()]);
+    if (!mine?.screen) {
+      view.innerHTML = '<section class="card ls-none"><h3>This screen is not on</h3><p class="muted">Switch it on in Live Screens on the timing computer. This page opens by itself then.</p></section>'; // prettier-ignore
+      return void setTimeout(() => location.reload(), 5000);
+    }
+    const feed = follow(),
+      host = document.createElement('div');
+    let { screen, paused } = mine;
+    host.className = 'ls-host';
+    view.replaceChildren(host);
+    const title = () =>
+      (document.title = `${ScreenSet.label(screen, nameOf)} – ${(state.settings.appName || '').trim() || 'SlotForge Rally'}`);
+    title();
+    const shown = (v: SF.LiveScreenView): SF.LiveShown => ({ what: v.what, layout: v.layout, stage: v.stage, index: v.index, leftMs: v.until === null ? null : Math.max(0, Math.round(v.until - performance.now())) }); // prettier-ignore
+    const told = (v: SF.LiveScreenView) => (web ? api.rallyHere!('screen', id, shown(v)) : api.screenShown(shown(v)));
+    const show = create(host, { screen, paused, source: feed, home: !web, onView: told });
+    const set = (m: { screen: SF.LiveScreen; paused: boolean; qr?: { url: string; svg: string } } | null) => {
+      if (!m?.screen || m.screen.id !== screen.id) return;
+      if (m.qr) return showQr(m.qr);
+      ({ screen, paused } = m);
+      title();
+      pointer();
+      show.set(screen, paused);
+    };
+    // (Show the QR code on this screen: for half a minute, over what it shows)
+    function showQr(q: { url: string; svg: string }) {
+      view.querySelector('.ls-qr')?.remove();
+      const el = document.createElement('div');
+      el.className = 'ls-qr';
+      el.innerHTML = `<h2>Follow the rally on your phone</h2><div class="ls-qr-code">${q.svg}</div><b>${esc(q.url.replace(/^http:\/\/|\/$/g, ''))}</b><p>Same Wi-Fi as the timing computer. My car: your times, your place and when you are next.</p>`; // prettier-ignore
+      view.appendChild(el);
+      setTimeout(() => el.remove(), 30000);
+    }
+    if (web) {
+      const again = () => read().then(m => (m ? set(m) : location.reload()));
+      api.onRallyInfo!(again);
+    } else {
+      api.onScreenSet(set);
+      api.onHomeChanged(() => load().then(() => show.view()?.what === 'idle' && show.again()));
+      api.onSettingsChanged(async () => {
+        state.settings = await api.getSettings();
+        applyTheme();
+        await load();
+        show.again();
+      });
+    }
+    // the pointer hides after a moment; Esc goes back to a window, F11 or a double click is full screen
+    let hide: ReturnType<typeof setTimeout> | null = null;
+    function pointer() {
+      document.body.classList.remove('ls-still');
+      if (hide) clearTimeout(hide);
+      if (!screen.pointer) hide = setTimeout(() => document.body.classList.add('ls-still'), 2500);
+    }
+    pointer();
+    document.addEventListener('pointermove', pointer);
+    document.addEventListener('dblclick', () => void api.liveFullscreen());
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') api.liveFullscreen(false);
+      else if (ev.key === 'F11') api.liveFullscreen();
+      else return;
+      ev.preventDefault();
+    });
+    const lost = document.createElement('p');
+    lost.className = 'ls-lost';
+    lost.textContent = 'No connection with the timing computer';
+    lost.hidden = true;
+    view.appendChild(lost);
+    setInterval(() => {
+      const off = !!feed.frame() && feed.stale();
+      if (lost.hidden === off) lost.hidden = !off;
+    }, 1000);
+  }
+
+  const pub = { create, follow, mountWindow, load, layout, choices, nameOf, noteOf, needsStage };
+  root.LiveShow = pub;
+  if (typeof module !== 'undefined') module.exports = pub;
+  return pub;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var LiveShow: typeof LiveShowLib;

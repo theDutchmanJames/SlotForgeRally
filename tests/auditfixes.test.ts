@@ -104,7 +104,7 @@ test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
     'the second screen leaves Home when the race data arrives later'
   );
   assert(has(lv, 'api.onSettingsChanged(() => {'), 'and follows the theme');
-  assert(has(code('main.js'), "liveWin.webContents.send('settings:changed');"));
+  assert(has(code('main.js'), "liveWindows.send('settings:changed', undefined, _e.sender);"));
 });
 
 test('the race: judged when stopped after the end, abort start, review kept, the break waits, restart lights, stopping kept, tokens saved in turn', () => {

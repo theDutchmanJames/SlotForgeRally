@@ -28,3 +28,15 @@
 - **A marshal press in practice** stays a stop until the power is given back (`restorePower(stage)`): the desk page needs a button for it. The same after the safe state.
 - **`run.marshalButton = ignore`**: the board cuts first and gets its power back a few ms later. `SO <s> mb rep` on the board avoids that: the board page should offer it.
 - **WP9 is left:** the pages, `renderer/index.html`, the device registry, the port and its guard, taking the old Mega sketch out.
+
+## From WP6 (live screens, network pages)
+
+- **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
+- **To try by hand**: three real monitors (plug one out and in, a restart in between), two phones, a smart TV as a browser screen.
+- **The screens of an event** are in the settings (`liveScreens`, a set per event, the newest 30), not in the event record: they are about this computer's monitors. An export or backup of an event does not carry them.
+- **A rulebook has no set of screens yet** (WP7c): the page offers a standard set (hall TV + one clock per stage) and the screens of the last event.
+- **Stage-side Clock in practice** shows the practice clock; the mockup has the words "Practice · lap 1 of 2" and the stage results at the right (WP5b, the layout).
+- **Championship, pictures and personal bests** are not in the frame of the running hall yet: `livehost.ts` gives `RallyFrame.create` records and devices only.
+- **The switches of the phone pages** hide a page (and the server refuses commands when Director is off); the frame a phone gets holds the whole rally all the same.
+- **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
+- **Home for the audience** on a live screen is still Timing's Home (WP7a).

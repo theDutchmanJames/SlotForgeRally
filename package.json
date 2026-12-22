@@ -85,6 +85,7 @@
     "test:plugins:rules": "node tools/node-ts.cts tests/pluginrules.test.js",
     "test:hall:electron": "node tools/node-ts.cts --electron tools/qa/hall-control-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",
+    "test:live-screens:electron": "node tools/node-ts.cts --electron tools/qa/live-screens-electron.cts",
     "test:shots:electron": "node tools/node-ts.cts --electron tools/qa/mockup-shots-electron.cts",
     "test:plugins:rules:electron": "node tools/node-ts.cts --electron tools/qa/plugin-rules-electron.cts"
   },

@@ -1202,16 +1202,29 @@ const Help = (() => {
       'Connecting and sharing',
       [
         {
+          id: 'livescreens',
+          title: 'Live Screens',
+          note: 'TVs, stage-side clocks and phones',
+          body: `
+        <ul>
+          <li><b>LIVE SCREENS</b> in the top bar shows how many screens and phones follow (<i>3 + 7</i>: three screens, seven phones) and opens the Live Screens page. A live screen is a window on a monitor or TV, or a page in a browser on the network. Screens only show, they never change the rally.</li>
+          <li><b>Add a screen</b>, pick its <b>Monitor</b> and its <b>Layout</b>. <b>Identify all</b> puts a big number on every monitor for three seconds. A layout for one stage (Stage-side Clock) also needs its <b>Stage</b>.</li>
+          <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and then goes back. <b>Between cars</b> says what a stage-side screen shows while no car is there.</li>
+          <li>The screens are kept with the event and open with it. When a monitor goes missing the screen waits, the <b>Sharing</b> light turns amber, and the screen opens again by itself when the monitor is back.</li>
+          <li><b>Full screen</b>: Esc on that screen goes back to a window, F11 or a double click fills it again.</li>
+          <li>What a screen shows is made in <b>Customization › Layouts</b>.</li>
+        </ul>`
+        },
+        {
           id: 'live',
           title: 'Live Race',
           note: 'Follow the race on another screen',
           body: `
         <ul>
-          <li>The Live Race tab follows the race that is running, with a tile per page: <b>Race timing</b>, <b>Leaderboard</b>, <b>Race results</b>, <b>Driver stats</b>, <b>Database</b> (read only), <b>Racing rules</b>, and the control pages <b>Race Director</b> and <b>Tokens</b>.</li>
-          <li><b>Open on a second screen</b> puts the pages in a window for a TV: <b>Home</b> until a race starts. <b>Full screen</b> fills it.</li>
+          <li>These pages follow a lap race that is running, with a tile per page: <b>Race timing</b>, <b>Leaderboard</b>, <b>Race results</b>, <b>Driver stats</b>, <b>Database</b> (read only), <b>Racing rules</b>, and the control pages <b>Race Director</b> and <b>Tokens</b>.</li>
+          <li><b>Open on a second screen</b> (also on Live Screens while a lap race is on) puts the pages in a window for a TV: <b>Home</b> until a race starts. <b>Full screen</b> fills it.</li>
           <li>The <b>Race timing</b> page shows only the widget layout. Move the mouse or touch the screen to bring back the bar.</li>
           <li>The <b>Leaderboard</b> page is a grid: under <b>Customize</b> pick the number of columns and rows with the little squares, and choose a leaderboard for every cell (a row design or the classic table). A board can cover more cells and show only some places (5 to 8). <b>Order by</b> sorts a board by a value (best lap for a fastest laps board, laps, points, penalties), best or worst first. <b>Count over</b> set to <i>All heats and rounds so far</i> lets a heat race or championship board show all drivers in the overall order, with time, laps, best and average lap, points added up.</li>
-          <li>The <b>Live Race</b> button in the top bar has its red light on while a race is on, and is greyed out with the light off when no race is running. It opens the pages either way.</li>
           <li>Only the Race Director and Tokens pages change anything, so they look different. On the Race Director page the Calls come first, then the lane cards (see Lane cards), Weather, Tyre Change and Endurance (brown) in an Endurance Race.</li>
         </ul>`
         },
@@ -1235,9 +1248,9 @@ const Help = (() => {
           note: 'Watch and control from the wifi',
           body: `
         <ul>
-          <li>In <b>App Settings → Share the race</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
-          <li>The browser shows the Live Race pages. It can only watch, apart from the Race Director and Tokens pages.</li>
-          <li>Those two need the <b>password</b> you type in the same place. With no password they stay closed to other devices.</li>
+          <li>On <b>Live Screens</b>, under Phones on the network, switch on <b>Share on my network</b> (also in <b>App Settings → Share the race</b>). An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
+          <li>The phone opens the rally pages: <b>My car</b> (pick your car once: your times, your place, and a buzz when you are called; no login), Hall overview, Standings, Stage matrix, Who's next, A stage and Results. They only show. Each page has its own switch.</li>
+          <li><b>Director</b> is a pad per stage: call, start, stop, max time, accept, re-run, a typed time, a penalty. It needs the <b>Director password</b>; with no password it stays closed. <b>Pair a phone</b> logs one phone in with a QR code. What a phone did is signed in the audit trail.</li>
           <li>The first time, Windows may ask whether the app may use the network: allow it on private networks. On a Mac the question is whether the app may accept incoming network connections: choose Allow.</li>
         </ul>`
         },

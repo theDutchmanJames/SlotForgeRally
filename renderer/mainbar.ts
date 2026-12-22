@@ -1,5 +1,5 @@
 // (2.4.0) Pit Wall: the main menu as one slim bar. The tabs that app.js draws (renderTabs) are put into three groups, with on the right the status lights
-// (the timing hardware, the network), Find (Ctrl K) and Live Race as an ON AIR button. While a race runs and another page is shown,
+// (the timing hardware, the network), Find (Ctrl K) and LIVE SCREENS as an ON AIR button. While a race runs and another page is shown,
 // a race strip under the bar says the lap, the clock and the leader, with Back to the race. The tabs stay the buttons they were: a click does what it did.
 const MainBar = (() => {
   const esc = (s: string | null | undefined) =>
@@ -28,7 +28,7 @@ const MainBar = (() => {
         .forEach(b => g.append(b));
       return g;
     }).filter(g => g.childElementCount);
-    const rest = tabs.filter(b => !GROUPS.flat().includes(b.dataset.id) && b.dataset.id !== 'live');
+    const rest = tabs.filter(b => !GROUPS.flat().includes(b.dataset.id));
     if (rest.length) {
       const g = document.createElement('span');
       g.className = 'mb-grp';
@@ -38,8 +38,7 @@ const MainBar = (() => {
     const right = document.createElement('span');
     right.className = 'mb-right';
     right.innerHTML = `<span class="mb-lights" id="mb-lights" role="status"></span><button type="button" class="mb-find" id="mb-find" title="Find a page, a setting, a driver, a car or a track (Ctrl K)">${ico('search')}<span>Find</span><kbd>Ctrl K</kbd></button>`;
-    const live = byId('live');
-    if (live) right.append(live);
+    right.append(liveButton());
     nav.replaceChildren(...grps, right);
     // (every tab says its name when the bar is so narrow that only the pictures show)
     nav.querySelectorAll('button.tab').forEach((b: any) => {
@@ -55,6 +54,32 @@ const MainBar = (() => {
     fit(true);
   }
 
+  // ---- LIVE SCREENS (livehost.ts): how many screens show the rally, and how many phones follow; lit while the rally is on them ----
+  function liveButton(): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'mb-live';
+    b.onclick = async (ev: MouseEvent) => {
+      ev.stopPropagation();
+      if (!(await leave())) return;
+      if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Screens opened');
+      state.tab = 'live';
+      render();
+    };
+    liveCount(b);
+    return b;
+  }
+  function liveCount(b: HTMLElement | null = document.getElementById('mb-live')) {
+    if (!b) return;
+    const n = typeof LiveHost !== 'undefined' ? LiveHost.counts() : { screens: 1, phones: 0, text: '1', air: false },
+      cls = `tab onair${n.air ? '' : ' off'}`,
+      html = `<span class="led${n.air ? ' red' : ''}" aria-hidden="true"></span>Live Screens<em>${esc(n.text)}</em>`;
+    if (b.className !== cls) b.className = cls;
+    if (b.innerHTML !== html) b.innerHTML = html;
+    b.title = `Live Screens: ${n.screens} ${n.screens === 1 ? 'screen' : 'screens'}, ${n.phones} ${n.phones === 1 ? 'phone follows' : 'phones follow'}`;
+    if (typeof state !== 'undefined' && state.tab === 'live') b.setAttribute?.('aria-current', 'page');
+    else b.removeAttribute?.('aria-current');
+  }
   // ---- the status lights: the timing hardware, the network ----
   function lights() {
     const el = document.getElementById('mb-lights');
@@ -119,7 +144,30 @@ const MainBar = (() => {
     } catch {
       full = list;
     }
-    return RaceCheck.build({ ...(state.raceCheckInput || {}), raceOn: typeof raceActive === 'function' && raceActive(), chips: full });
+    return RaceCheck.build({
+      ...(state.raceCheckInput || {}),
+      screens: screensNow(),
+      raceOn: typeof raceActive === 'function' && raceActive(),
+      chips: full
+    });
+  }
+  // the live screens for the Sharing light: how many are on, and what is wrong with one
+  function screensNow(): SF.RaceCheckInput['screens'] {
+    if (typeof LiveHost === 'undefined') return undefined;
+    const set = LiveHost.set().screens;
+    return {
+      on: LiveHost.counts().screens - 1,
+      troubles: LiveHost.troubles().map(t => {
+        const s = set.find(x => x.id === t.id)!,
+          name = `Screen ${s.no}`;
+        return t.what === 'monitor'
+          ? {
+              title: `${name} cannot be shown`,
+              sub: `Display ${s.monitor?.no ?? ''} is not found; it opens again when the monitor is back`
+            }
+          : { title: `${name} has no stage`, sub: 'Its layout follows the stage of the screen' };
+      })
+    };
   }
   function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
@@ -156,6 +204,7 @@ const MainBar = (() => {
     if (typeof state === 'undefined' || typeof render !== 'function') return;
     if (go === 'home') state.tab = 'home';
     else if (go === 'race') state.tab = 'race';
+    else if (go === 'live') state.tab = 'live';
     else if (go === 'setup') {
       state.tab = 'setup';
       state.setupSub = 'racesetups';
@@ -361,7 +410,13 @@ const MainBar = (() => {
       return [
         { id: 'start', t: 'Start the race', w: 'Home', icon: 'lights', sub: setup ? setup.name : '' },
         { id: 'sensors', t: 'Test the sensors', w: 'Home', icon: 'check', sub: 'Lane Check' },
-        { id: 'live', t: 'Open the Live Race on a second screen', w: 'Live Race', icon: 'screen' },
+        {
+          id: 'live',
+          t: 'Open Live Screens',
+          w: 'Live Screens',
+          icon: 'screen',
+          words: ['monitor', 'tv', 'phone', 'second screen', 'qr code']
+        },
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
         { id: 'add:drivers', t: 'Add a driver', w: 'Database', icon: 'plus', words: ['new driver'] },
         { id: 'add:slotcars', t: 'Add a slotcar', w: 'Database', icon: 'plus', words: ['new car'] },
@@ -707,7 +762,11 @@ const MainBar = (() => {
       return render();
     };
     const doIt = async (id: string) => {
-      if (id === 'live') return api.liveOpen && api.liveOpen();
+      if (id === 'live') {
+        if (!(await leave())) return;
+        state.tab = 'live';
+        return render();
+      }
       if (id === 'sensors') return homeThen('#sensortest');
       if (id === 'start') return homeThen('#start');
       if (id === 'help') {
@@ -861,8 +920,9 @@ const MainBar = (() => {
   setInterval(() => {
     if (liveOnly()) return;
     lights();
+    liveCount();
     strip();
     fit();
   }, 500);
-  return { decorate, lights, strip, fit, Find, leave, openStatus: () => toggleStatus(true) };
+  return { decorate, lights, liveCount, strip, fit, Find, leave, openStatus: () => toggleStatus(true) };
 })();

@@ -163,7 +163,7 @@ const RallyFrameLib = (function (root: any) {
         open,
         place,
         points: new Map(event.stages.map(s => [s.stage, pointsOf(hall.cfgOf(s.stage))])),
-        timing: { dp: cfg.timing.dp, display: cfg.timing.display, longTimes: cfg.timing.longTimes },
+        timing: { dp: cfg.timing.dp, display: cfg.timing.display, longTimes: cfg.timing.longTimes, ...(src.zoneMin ? { zoneMin: src.zoneMin } : {}) }, // prettier-ignore
         classes: event.classes.map((c, i) => ({
           id: c.id,
           name: c.name,

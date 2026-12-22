@@ -4,6 +4,7 @@ import type { ResourceStore } from './resource-store.ts';
 import type { register as registerPlugins } from './pluginipc.ts';
 import type { create as createStartupFeedback } from './startup-feedback.ts';
 import type { createCollector, createWatcher } from './perfstats.ts';
+import type { createLiveWindows, createRallyHub, createAsker } from './livewindows.ts';
 import type { BackupModule } from './backup.ts';
 import type { QrModule } from './qr.ts';
 import type { SqliteRuntime } from './sqlite-runtime.ts';
@@ -325,7 +326,7 @@ async function createWindow() {
       cb(id || '');
     }
   });
-  win.on('closed', () => app.quit()); // closing the main window also closes the Live Race window
+  win.on('closed', () => app.quit()); // closing the main window also closes the live screens
   const screenReady = require('./startup-screen').waitForScreen({ win, ipcMain, app });
   try {
     await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, 'renderer', 'index.html'))]);
@@ -350,10 +351,12 @@ async function openingFailed(error: any) {
   // The same shutdown coordinator drains accepted work after bootstrap settles.
 }
 
-// The Live Race pages in their own window, on a second screen when there is one.
-// The race window pushes snapshots here; they are kept (so a window opened late catches up) and passed on.
-let liveWin: Electron.BrowserWindow | null = null;
-let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when the Live Race window opens and how long that took)
+// The live screens (livewindows.ts): any number of windows, each a screen of the rally on its own monitor, and the rally as they and the network get it.
+// (the lap race sends its snapshots here too; they are kept, so a window opened late catches up, and passed on.)
+let liveWindows: ReturnType<typeof createLiveWindows>,
+  rallyHub: ReturnType<typeof createRallyHub>,
+  rallyAsker: ReturnType<typeof createAsker>;
+let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when a live screen opens and how long that took)
 const live: SF.LiveRelay = { stat: null, dyn: null };
 function relay(channel: string, payload: unknown, from: Electron.WebContents | null) {
   BrowserWindow.getAllWindows().forEach((w: Electron.BrowserWindow) => {
@@ -406,6 +409,15 @@ async function applyNetNow() {
     customFields: (e: string) => records.customFields(e),
     getLive: () => ({ stat: live.stat, dyn: live.dyn }),
     onCommand: (c: unknown) => relay('live:command', c, null),
+    rally: {
+      whole: () => rallyHub.whole(),
+      screen: (id: string) => liveWindows.screen(id),
+      paused: () => livePaused,
+      pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
+      onCommand: (c: SF.RallyPhoneCommand) => rallyAsker.ask(c),
+      onViewers: () => tellMain('screens:network'),
+      onShown: (id: string, shown: SF.LiveShown | null) => void liveWindows.setShown(id, shown)
+    },
     tokens: netTokens
   });
   try {
@@ -454,43 +466,142 @@ function netPairing() {
     })
   };
 }
-function openLiveWindow() {
-  if (liveWin && !liveWin.isDestroyed()) {
-    liveWin.focus();
-    return false;
-  }
-  const opened = Date.now();
-  const displays = screen.getAllDisplays(),
-    primary = screen.getPrimaryDisplay();
-  const other = displays.find((d: Electron.Display) => d.id !== primary.id);
-  const b = (other || primary).workArea;
-  liveWin = new BrowserWindow({
-    icon: path.join(__dirname, 'build', 'icon.png'),
-    x: b.x + 40,
-    y: b.y + 40,
-    width: Math.min(1200, b.width - 80),
-    height: Math.min(800, b.height - 80),
-    minWidth: 600,
-    minHeight: 400,
-    title: 'Live Race',
-    autoHideMenuBar: true,
-    // (2.4.0) backgroundThrottling off: the second screen keeps its clock and timers at full speed when Windows thinks it is covered or it has no focus
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      backgroundThrottling: false
-    }
-  }) as Electron.BrowserWindow;
-  guardWindow(liveWin);
-  if (other) liveWin.maximize(); // press F11 for full screen
-  liveWin.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash: 'live' });
-  liveWin.on('closed', () => {
-    liveWin = null;
-    if (perfCollector) perfCollector.mark('Live Race window closed');
+// (one message to the main window, when it is there)
+function tellMain(channel: string, ...payload: unknown[]): boolean {
+  if (!mainWin || mainWin.isDestroyed()) return false;
+  mainWin.webContents.send(channel, ...payload);
+  return true;
+}
+let livePaused = false; // (Pause all playlists)
+function createLiveScreens() {
+  const L = require('./livewindows'),
+    icon = path.join(__dirname, 'build', 'icon.png');
+  let awakeId: number | null = null;
+  liveWindows = L.createLiveWindows({
+    screen,
+    mainWindow: () => mainWin,
+    makeWindow(o: Electron.BrowserWindowConstructorOptions) {
+      const w = new BrowserWindow({
+        ...o,
+        icon,
+        show: false,
+        minWidth: 480,
+        minHeight: 270,
+        backgroundColor: '#0b0e12',
+        autoHideMenuBar: true,
+        // (2.4.0) backgroundThrottling off: a live screen keeps its clock and timers at full speed when Windows thinks it is covered or it has no focus
+        webPreferences: {
+          preload: path.join(__dirname, 'preload.js'),
+          contextIsolation: true,
+          nodeIntegration: false,
+          backgroundThrottling: false
+        }
+      });
+      guardWindow(w);
+      return w;
+    },
+    load: (w: Electron.BrowserWindow, hash: string) => void w.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash }),
+    makeLabel(o: Electron.Rectangle, html: string) {
+      const w = new BrowserWindow({ ...o, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } }); // prettier-ignore
+      w.setAlwaysOnTop(true, 'screen-saver');
+      w.once('ready-to-show', () => !w.isDestroyed() && w.showInactive());
+      w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+      return w;
+    },
+    changed: (state: SF.LiveScreensState) => tellMain('screens:state', state),
+    closedByHand: (id: string) => !startupClosing && tellMain('screens:closed', id), // (not when the app closes them)
+    awake(on: boolean) {
+      const { powerSaveBlocker } = require('electron');
+      if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-display-sleep');
+      else if (!on && awakeId !== null) {
+        powerSaveBlocker.stop(awakeId);
+        awakeId = null;
+      }
+    },
+    mark: (text: string) => perfCollector?.mark(text)
   });
-  if (perfCollector) perfCollector.mark(`Live Race window opened (${Date.now() - opened} ms in the core)`);
-  return !!other;
+  rallyHub = L.createRallyHub({
+    pass(m: SF.RallyMessage) {
+      liveWindows.send('rally:live', m);
+      net.server?.broadcast('rally', m);
+    },
+    askAgain: () => void tellMain('rally:live-again')
+  });
+  rallyAsker = L.createAsker((id: number, c: SF.RallyPhoneCommand) => !!rallyHub.eventId() && tellMain('rally:phone', id, c));
+}
+// the live screens and the rally on them: the Live Screens page of the main window, and what a live window may ask
+function registerLiveScreenHandlers() {
+  const own = (e: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent) => {
+    if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || (e.senderFrame && e.senderFrame !== mainWin.webContents.mainFrame))
+      throw Error('Live screens are managed from the main app window.'); // prettier-ignore
+  };
+  ipcMain.handle('screens:apply', (e: Electron.IpcMainInvokeEvent, set: any) => {
+    // any: untrusted IPC payload (livewindows.ts cleans the screens)
+    own(e);
+    livePaused = set?.paused === true;
+    const state = liveWindows.apply(set?.screens);
+    for (const s of liveWindows.screens()) liveWindows.send('screens:set', { screen: s, paused: livePaused });
+    net.server?.broadcast('screens', { paused: livePaused });
+    return state;
+  });
+  ipcMain.handle('screens:refresh', (e: Electron.IpcMainInvokeEvent) => {
+    own(e);
+    return liveWindows.refresh();
+  });
+  ipcMain.handle('screens:identify', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
+    own(e);
+    return liveWindows.identify(typeof id === 'string' ? id : null);
+  });
+  // the QR code of the network pages, large on one of the screens
+  ipcMain.handle('screens:qr', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
+    own(e);
+    const qr = netStatus().urls[0],
+      s = liveWindows.screen(String(id));
+    if (!qr || !s) return false;
+    liveWindows.send('screens:set', { screen: s, paused: livePaused, qr });
+    return true;
+  });
+  ipcMain.handle('screens:focus', (e: Electron.IpcMainInvokeEvent, id: unknown) => {
+    own(e);
+    return liveWindows.focus(String(id));
+  });
+  ipcMain.handle('screens:network', (e: Electron.IpcMainInvokeEvent) => {
+    own(e);
+    return { ...netStatus(), viewers: net.server?.viewers() ?? [], directors: net.server?.directors() ?? 0 };
+  });
+  // (what a live window asks: its own settings, the rally, full screen, and it says what it shows)
+  ipcMain.handle('screens:mine', (e: Electron.IpcMainInvokeEvent) => {
+    const id = liveWindows.idOf(e.sender);
+    return id ? { screen: liveWindows.screen(id), paused: livePaused } : null;
+  });
+  ipcMain.on(
+    'screens:shown',
+    safe('screens:shown', (e: Electron.IpcMainEvent, shown: unknown) => {
+      const id = liveWindows.idOf(e.sender);
+      if (id && shown) liveWindows.setShown(id, shown);
+    })
+  );
+  ipcMain.handle('live:fullscreen', (e: Electron.IpcMainInvokeEvent, on: unknown) => liveWindows.fullscreen(e.sender, on));
+  ipcMain.handle('live:open', (e: Electron.IpcMainInvokeEvent) => {
+    own(e);
+    return { second: liveWindows.openRace() };
+  });
+  // the rally: the main window sends it, the others read it
+  ipcMain.on(
+    'rally:live',
+    safe('rally:live', (e: Electron.IpcMainEvent, m: SF.RallyMessage) => {
+      own(e);
+      rallyHub.push(m);
+    })
+  );
+  ipcMain.handle('rally:live-get', () => rallyHub.whole());
+  ipcMain.on(
+    'rally:phone-answer',
+    safe('rally:phone-answer', (e: Electron.IpcMainEvent, id: unknown, answer: unknown) => {
+      own(e);
+      rallyAsker.answer(id, answer);
+    })
+  );
 }
 
 // ---- the steps of the start of the app (called in this order by startupTask below) ----
@@ -1253,7 +1364,7 @@ function registerCustomAndPerfHandlers() {
               visible: w.isVisible(),
               minimized: w.isMinimized(),
               focused: w.isFocused(),
-              live: w === liveWin
+              live: liveWindows.isLive(w)
             };
           } catch {
             return null;
@@ -1413,7 +1524,7 @@ function registerResumeAndLiveHandlers() {
     'home:changed',
     safe('home:changed', (e: Electron.IpcMainEvent) => {
       if (!mainWin || e.sender !== mainWin.webContents) return;
-      if (liveWin && !liveWin.isDestroyed()) liveWin.webContents.send('home:changed');
+      liveWindows.send('home:changed');
     })
   );
   // The window that asks (the main window with the race screen, for the fullscreen widget view) goes full screen or back; the answer is how it is now and how it was
@@ -1424,12 +1535,6 @@ function registerResumeAndLiveHandlers() {
     w.setFullScreen(on === undefined ? !was : !!on);
     return { on: w.isFullScreen(), was };
   });
-  ipcMain.handle('live:fullscreen', (_e: Electron.IpcMainInvokeEvent, on: unknown) => {
-    if (!liveWin || liveWin.isDestroyed()) return false;
-    liveWin.setFullScreen(on === undefined ? !liveWin.isFullScreen() : !!on);
-    return liveWin.isFullScreen();
-  });
-  ipcMain.handle('live:open', () => ({ second: openLiveWindow() }));
 }
 // changing settings, and the local network
 function registerSettingsAndNetHandlers() {
@@ -1450,8 +1555,9 @@ function registerSettingsAndNetHandlers() {
     const s = await lifecycle.updateSettings(patch);
     if (db) db.bg = backgroundOn(s);
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
-    if (liveWin && !liveWin.isDestroyed() && _e.sender !== liveWin.webContents) liveWin.webContents.send('settings:changed');
+    liveWindows.send('settings:changed', undefined, _e.sender);
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();
+    if (patch && 'livePages' in patch) net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
     return s;
   });
   ipcMain.handle('net:status', () => netStatus());
@@ -1665,7 +1771,9 @@ const startupTask = app.whenReady().then(async () => {
     registerBackupHandlers();
     registerCardHandler();
     registerCustomAndPerfHandlers();
+    createLiveScreens();
     registerResumeAndLiveHandlers();
+    registerLiveScreenHandlers();
     registerSettingsAndNetHandlers();
     startUpdateCheck();
     await applyNet();

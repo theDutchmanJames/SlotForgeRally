@@ -261,6 +261,31 @@ declare namespace SF {
     liveFullscreen(on: any): Promise<any>;
     /** asks 'win:fullscreen' */
     windowFullscreen?(on: any): Promise<any>;
+    /** asks 'screens:apply' */
+    screensApply?(set: any): Promise<any>;
+    /** asks 'screens:refresh' */
+    screensRefresh(): Promise<any>;
+    /** asks 'screens:identify' */
+    screensIdentify(id: any): Promise<any>;
+    /** asks 'screens:qr' */
+    screensQr(id: any): Promise<any>;
+    /** asks 'screens:focus' */
+    screensFocus(id: any): Promise<any>;
+    /** asks 'screens:network' */
+    screensNetwork?(): Promise<any>;
+    onScreens(f: any): any;
+    /** asks 'screens:mine' */
+    screenMine(): Promise<any>;
+    /** sends 'screens:shown' */
+    screenShown(shown: any): void;
+    onScreenSet(f: any): any;
+    /** sends 'rally:live' */
+    rallyLive?(m: any): void;
+    /** asks 'rally:live-get' */
+    rallyLiveGet(): Promise<any>;
+    onRallyLive(f: any): any;
+    onRallyAgain(f: any): any;
+    onRallyPhone(f: any): any;
     /** asks 'live:open' */
     liveOpen(): Promise<any>;
     /** asks 'net:status' */
