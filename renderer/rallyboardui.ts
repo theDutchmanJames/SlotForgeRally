@@ -46,6 +46,8 @@ const RallyBoardUiLib = (function (root: any) {
     /** the stages of the app, which slot each has here, and what times the ones that are not here */
     stages: readonly SF.RallyStage[];
     places: Record<number, string>;
+    /** two cars at once with a slot for each lane: whose slot */
+    lanes?: Record<number, number>;
     elsewhere: Record<string, string>;
     sketch: SF.RallyBoardSketchState;
     /** ms of the day */
@@ -93,7 +95,8 @@ const RallyBoardUiLib = (function (root: any) {
     const s = stageOn(v, slot);
     return `<span class="sh-stn ${size}" style="--c:${colour(v, slot)}">${s ? s.stage : '–'}</span>`;
   };
-  const nameOn = (v: Pick<View, 'places' | 'stages'>, slot: number) => stageOn(v, slot)?.name || `Slot ${slot} · no stage yet`;
+  const nameOn = (v: Pick<View, 'places' | 'stages' | 'lanes'>, slot: number) =>
+    stageOn(v, slot) ? stageOn(v, slot)!.name + (v.lanes?.[slot] ? ` · lane ${v.lanes[slot]}` : '') : `Slot ${slot} · no stage yet`;
   const usedSlots = (l: Layout) => l.slots.flatMap((s, i) => (Object.keys(s.inputs).length + Object.keys(s.outputs).length ? [i + 1] : []));
 
   // ---- the big card ----
@@ -179,6 +182,8 @@ const RallyBoardUiLib = (function (root: any) {
   function missing(v: View, n: number): SF.RallyRoleAt[] {
     const st = stageOn(v, n);
     if (!st) return [];
+    if (v.lanes?.[n]) return [];
+    if (st.type === 'crossover' && st.crossoverMode === 'parallel' && P.oneLane(v.layout, n)) return [{ role: 'lap', lane: 2 }];
     const have = P.inputs(v.layout).filter(i => i.group === String(n));
     return Src.beams(st).filter(b => !have.some(i => i.role === b.role && (i.lane || 0) === (b.lane || 0)));
   }

@@ -7,6 +7,8 @@ declare namespace SF {
     /** decimals shown: 1, 2 or 3 */
     dp?: number;
     display?: 'round' | 'truncate';
+    /** a stage time of this many minutes or more is written as a clock time (default 10) */
+    clockFromMin?: number;
   }
 
   // ---- rulebook ----
@@ -135,6 +137,7 @@ declare namespace SF {
       display: 'round' | 'truncate';
       totals: 'asShown' | 'stored';
       longTimes: 'clock' | 'seconds';
+      clockFromMin: number;
       splits: 'beamsAndLaps' | 'lapsOnly' | 'none';
       blackoutMs: number;
       minLapSec: number;
@@ -153,6 +156,8 @@ declare namespace SF {
       autoAdvance: boolean;
       perCarSec: number;
       lateWarnMin: number;
+      /** who marshals: the driver of the group who just ran, a group without a stage in this slot, or nobody is named */
+      marshals: 'ownGroup' | 'freeGroup' | 'none';
     };
     results: {
       tieBreaks: RallyTieBreak[];
@@ -184,6 +189,8 @@ declare namespace SF {
       lateToLineSec: number;
       wrongConfig: 'seconds' | 'maxTime' | 'exclusion';
       wrongConfigSec: number;
+      /** standard: max time on every stage since the last check that passed, the seconds once */
+      wrongConfigFor: 'standard' | 'every' | 'last';
       own: RallyOwnPenalty[];
       /** the rules of a plugin, as it gave them when it was switched on (rally/ruling.ts); null: none */
       plugin: RallyRuleSnapshot | null;
@@ -222,6 +229,7 @@ declare namespace SF {
         budgetMin: number;
         lateSecPerMin: number;
         nobodyChooses: 'auto' | 'inTime' | 'skip';
+        keepTyresPct: number;
         minutes: { tyres: number; fuel: number; body: number; suspension: number; gearbox: number; engine: number; cooling: number };
       };
       fuel: {
@@ -583,6 +591,8 @@ declare namespace SF {
     accepts?: boolean;
     /** removePenalty of a plugin's line: what it says, for the audit trail (the hall fills it in) */
     label?: string;
+    /** one decision that changes several runs: the same mark on each of them, so that they are undone together */
+    together?: string;
   }
   interface RallyCorrection {
     id: string;
@@ -595,6 +605,8 @@ declare namespace SF {
     attempt: number | null;
     undoes?: string;
     undoneBy?: string;
+    /** one decision on several runs: undone together */
+    together?: string;
     accepts?: true;
     label?: string;
     /** restore: how many attempts there were then, and how a restarted attempt counts */
@@ -685,7 +697,7 @@ declare namespace SF {
   }
   interface RallyStatusEvent {
     stage?: number;
-    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff';
+    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
     lane?: RallyLane;
     tUs: number;
     source: string;

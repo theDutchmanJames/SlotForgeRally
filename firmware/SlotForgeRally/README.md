@@ -2,7 +2,7 @@
 
 The sketch for the **SlotForge Rally board**: the beams, the start lights, the power relays and the marshal buttons of slot car rally stages, driven by
 SlotForge Rally over USB (115200 baud). One sketch for an **Arduino Mega 2560** (4 stages), **Uno R3** and **Nano V3** (2 stages) and a classic **ESP32**
-(DevKit / WROOM-32, 3 stages).
+(DevKit / WROOM-32, 3 stages). A two-lane stage with a car on each lane counts as two stages here: each lane has its own beam, lights and relay.
 
 The board times every car itself, for all its stages at once (pin interrupts: 4 µs steps on an AVR, 1 µs on an ESP32). It runs the start countdown, sees a
 car that leaves early, cuts a stage's power at its max time and when its marshal presses the button, and switches every relay off when the app goes quiet.

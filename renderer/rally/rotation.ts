@@ -537,6 +537,49 @@ const RallyRotationLib = (function (root: any) {
     });
   }
 
+  // Who marshals (groups.marshals). ownGroup: the driver who ran last before this car, and for the first car of the group its last one, so that everybody
+  // does it once; never the driver of the car itself, nor somebody whose car is on another stage. freeGroup: the drivers of the groups that have no stage in
+  // this slot, one per stage in the order of the stages; a stage that is left over takes its own group.
+  function marshalFor(
+    event: SF.RallyEvent,
+    stage: number,
+    slot: number,
+    order: readonly string[],
+    car: string | null | undefined,
+    cfg: Cfg,
+    busy: readonly string[] = []
+  ): string | null {
+    const how = cfg.groups.marshals ?? 'ownGroup',
+      at = car ? order.indexOf(car) : -1,
+      entry = (id: string) => event.entries.find(e => e.entryId === id);
+    if (how === 'none' || at < 0) return null;
+    if (how === 'freeGroup' && event.rotation) {
+      const rot = event.rotation,
+        free = event.groups.filter(g => cellOf(rot, slot, g.id) === null).flatMap(g => carsOfGroup(g, event.entries)),
+        one = free.filter((e, i) => free.findIndex(x => x.driverId === e.driverId) === i)[event.stages.findIndex(s => s.stage === stage)];
+      if (one) return one.entryId;
+    }
+    const no = [entry(car!)?.driverId, ...busy.map(id => entry(id)?.driverId)];
+    for (let k = 1; k < order.length; k++) {
+      const id = order[(at - k + order.length) % order.length];
+      if (!no.includes(entry(id)?.driverId)) return id;
+    }
+    return null;
+  }
+  // now: for the car on the stage, or the one that comes when nobody is there. next: for the car after that
+  function marshals(
+    event: SF.RallyEvent,
+    stage: number,
+    slot: number,
+    x: { order: readonly string[]; onStage: string | null; next: readonly string[]; busy?: readonly string[]; free?: boolean },
+    cfg: Cfg
+  ): SF.RallyMarshals {
+    const cars = [...(x.onStage ? [x.onStage] : []), ...x.next.filter(c => c !== x.onStage)],
+      of = (car: string | undefined) => marshalFor(event, stage, slot, x.order, car, cfg, x.busy);
+    // (a free stage: its group is still to come)
+    return x.free ? { now: null, next: of(cars[0]) } : { now: of(cars[0]), next: of(cars[1]) };
+  }
+
   // Who is where now, per stage (the rotation strip of Hall Control). live.desks: the desks as the hall shows them; live.results: the official results.
   function whereNow(
     event: SF.RallyEvent,
@@ -576,7 +619,9 @@ const RallyRotationLib = (function (root: any) {
           }
         }
       }
-      const ran = order.filter(c => done.has(ranKey(c, stage))).length;
+      const ran = order.filter(c => done.has(ranKey(c, stage))).length,
+        next2 = order.filter(c => c !== onStage && !done.has(ranKey(c, stage))).slice(0, 2),
+        busy = (live.desks || []).filter(d => d.stage !== stage && d.entryId).map(d => d.entryId!);
       return {
         stage,
         state: desk?.state ?? 'Idle',
@@ -584,11 +629,12 @@ const RallyRotationLib = (function (root: any) {
         late: o.late,
         waiting: o.waiting,
         onStage,
-        next2: order.filter(c => c !== onStage && !done.has(ranKey(c, stage))).slice(0, 2),
+        next2,
         nextGroup,
         lastFinisher: last ? { entryId: last.entryId, result: last } : null,
         done: nextGroup ? 0 : ran,
-        of: nextGroup ? 0 : order.length
+        of: nextGroup ? 0 : order.length,
+        marshal: marshals(event, stage, nextGroup?.slot ?? slot, { order, onStage, next: next2, busy, free: !!nextGroup }, cfg)
       };
     });
   }
@@ -624,6 +670,8 @@ const RallyRotationLib = (function (root: any) {
     orderKey,
     everyone,
     orderOf,
+    marshalFor,
+    marshals,
     whereNow
   };
   root.RallyRotation = api;

@@ -144,7 +144,9 @@ declare namespace SF {
     event: RallyEvent;
     cfg: RallyCfg;
     cfgOf(stage: number): RallyStageCfg;
+    /** one desk per stage; two cars at once: the lane that is chosen (lanes() has both) */
     view: RallyHallView;
+    lanes?(stage: number): RallyHallDeskView[];
     results: RallyResult[];
     standings: RallyStandings;
     where: RallyWhereNow[];
@@ -176,6 +178,16 @@ declare namespace SF {
     act: boolean;
     does: HallDo | null;
   }
+  /** a pad of the Director page on a phone */
+  type DirectorPad = HallCapId | 'dnf' | 'correct';
+  type HallReasonGroup = 'time' | 'type' | 'cards' | 'penalty' | 'void' | 'max' | 'dnf' | 'more';
+  /** a word for a marshal note; a word of the club has the kind 'other' */
+  interface HallNoteWord {
+    kind: RallyNote['kind'];
+    label: string;
+  }
+  /** what a key can be chosen for: the caps, and the two buttons of the hall */
+  type HallKeyId = HallCapId | 'slot' | 'announce';
   type HallKeyHit =
     | { on: 'desk'; cap: HallCapId }
     | { on: 'focus'; stage: number }

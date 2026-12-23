@@ -202,3 +202,14 @@ test('a card is kept until the car is called; from the phone it is the same card
   assert.match(V.setCard(F.event('now'), 'e7', 1, { ...card, repair: ['wings'] }, phone).error, /not complete/);
 });
 export type {};
+
+test('the wear under which the automatic service keeps the tyres is a rule: 50 % unless the rulebook says otherwise', () => {
+  const kept = (wear: number, keep?: number) => {
+    const c = cfg();
+    if (keep !== undefined) c.game.service.keepTyresPct = keep;
+    const x = car();
+    return V.autoCard({ ...x, tyres: { ...x.tyres, wear } }, loop2, '80s90s', c).tyres === 'keep';
+  };
+  assert.deepEqual([kept(49), kept(50)], [true, false]);
+  assert.deepEqual([kept(29, 30), kept(30, 30), kept(1, 0), kept(99, 100)], [true, false, false, true]);
+});

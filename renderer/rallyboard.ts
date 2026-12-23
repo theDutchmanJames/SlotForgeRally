@@ -413,32 +413,42 @@ const RallyBoardLib = (function (root: any) {
     // ---- a stage on its slot ----
     const binds = new Map<
       number,
-      { id: string; slot: () => number | null; stage: SF.RallyStage; roles: readonly SF.StageRole[]; cfg: SF.RallyStageCfg; outputs: SF.StageSource['outputs'] }
+      { id: string; slot: () => { slot: number; lane2?: number } | null; stage: SF.RallyStage; roles: readonly SF.StageRole[]; cfg: SF.RallyStageCfg; outputs: SF.StageSource['outputs'] }
     >(); // prettier-ignore
     // tells the boards which slot times this stage, when the board and its pins are known
     function place(stage: number): boolean {
       const b = binds.get(stage),
         uid = b && uidOf(b.id),
-        slot = b && b.slot(),
+        at = b && b.slot(),
         lay = b && layoutOf(b.id);
-      if (!b || !uid || !slot || !lay) return false;
-      const own = lay.slots[slot - 1],
+      if (!b || !uid || !at || !lay) return false;
+      const { slot, lane2 } = at,
+        own = lay.slots[slot - 1],
         k = saved(b.id),
         s = Boards.setupOf(b.cfg),
-        fitted = Pins.outputsOf(lay, slot),
+        // (a relay on one lane only cannot switch the stage)
+        relays = Pins.outputsOf(lay, slot).power && (!lane2 || Pins.outputsOf(lay, lane2).power),
         mine = Pins.inputs(lay);
-      const relay = fitted.power && b.outputs?.power !== false;
+      const relay = relays && b.outputs?.power !== false;
       B.setStage(stage, {
         ...s,
         ...(relay ? {} : { power: 'always' as const, powerOffAtFinish: false }),
         boardCut: s.boardCut !== false && k.cut !== false && relay,
         ...(k.marginMs === undefined ? {} : { cutMarginMs: k.marginMs }),
         // (a sensor with another role in the app than on the board, or from another device: only the engine knows the run)
-        mapped: b.roles.some(r => r.role !== 'marshal' && !mine.some(i => i.id === r.input && i.role === r.role && (i.lane || 0) === (r.lane || 0) && i.group === String(slot))) // prettier-ignore
+        mapped: lane2 ? false : b.roles.some(r => r.role !== 'marshal' && !mine.some(i => i.id === r.input && i.role === r.role && (i.lane || 0) === (r.lane || 0) && i.group === String(slot))) // prettier-ignore
       });
       const src = B.sourceOf(stage);
-      if (!src || src.uid !== uid || src.slot !== slot) B.setSource(stage, { uid, slot });
+      if (!src || src.uid !== uid || src.slot !== slot || src.lane2 !== lane2) B.setSource(stage, { uid, ...at });
       return !!own;
+    }
+    const twoCars = (s: SF.RallyStage) => s.type === 'crossover' && s.crossoverMode === 'parallel';
+    // the slot of a stage on a board; two cars at once: of each lane, when each has its own
+    function slotsFor(id: string, stage: SF.RallyStage | undefined, roles: readonly SF.StageRole[], lay = layoutOf(id)) {
+      if (!lay) return null;
+      if (stage && twoCars(stage)) return Pins.slotsOf(lay, roles, id);
+      const slot = Pins.slotOf(lay, roles, id);
+      return slot ? { slot } : null;
     }
     function bind(
       id: string,
@@ -457,14 +467,14 @@ const RallyBoardLib = (function (root: any) {
         roles,
         cfg,
         outputs: opts.outputs,
-        slot: () => (layoutOf(id) ? Pins.slotOf(layoutOf(id)!, roles, id) : null)
+        slot: () => slotsFor(id, stage, roles)
       });
       const note = (kind: SF.DeviceNotice['kind'], text: string) => sink.notice?.({ stage: n, device: id, kind, text });
       const mine = {
         id,
         hint(h: SF.RallyBoardHint) {
           if (h.stage !== undefined && h.stage !== n) return;
-          if (h.kind === 'runLost' || h.kind === 'checkRun') note('missed', h.text + '.');
+          if (h.kind === 'runLost' || h.kind === 'checkRun' || h.kind === 'countdownLost') note('missed', h.text + '.');
           else if (h.kind === 'safe') note('info', h.text + '.');
           else if (h.kind === 'refused') note('info', `${nameOf(id)}: ${h.text}.`);
           changed();
@@ -483,7 +493,7 @@ const RallyBoardLib = (function (root: any) {
         onStatus(s) {
           if (s.stage !== n) return;
           if (s.kind === 'powerOn') held.delete(n);
-          sink.status({ stage: n, kind: s.kind, tUs: hall(s.tUs / 1000), source: id });
+          sink.status({ stage: n, kind: s.kind, ...(s.lane ? { lane: s.lane } : {}), tUs: hall(s.tUs / 1000), source: id });
         },
         onHint: h => h.uid === uidOf(id) && mine.hint(h)
       });
@@ -503,6 +513,12 @@ const RallyBoardLib = (function (root: any) {
           B.setSource(n, null);
         },
         command(c) {
+          // (one track as two stages, on the same pins: while the other one has a run on the board, this one leaves it alone)
+          const twin = [...binds].some(([m, x]) => {
+            const s = m !== n && x.stage.id === stage.id && x.id === id ? B.sourceOf(m) : null;
+            return !!s && ['armed', 'countdown', 'running'].includes(unitOf(id)?.link.slots[s.slot - 1]?.state || '');
+          });
+          if (twin && c.cmd !== 'arm' && c.cmd !== 'countdown') return;
           if (!B.sourceOf(n) && !place(n)) {
             if (c.cmd === 'countdown') note('info', `${nameOf(id)} is not connected: the start lights stay dark.`);
             return;
@@ -533,35 +549,44 @@ const RallyBoardLib = (function (root: any) {
     }
 
     // ---- the outputs of a stage, for its test ----
-    const placeOf = (id: string, stage: string) => {
+    // (two cars at once: of both lanes together)
+    const placeOf = (id: string, stage: string): number[] => {
       const src = (o.settings().stageSources || {})[stage],
-        lay = layoutOf(id);
-      return (src?.device === id && lay && Pins.slotOf(lay, src.roles, id)) || null;
+        at = src?.device === id ? slotsFor(id, stageList().find(s => s.id === stage), src.roles) : null; // prettier-ignore
+      return at ? [at.slot, ...(at.lane2 ? [at.lane2] : [])] : [];
     };
     function outputState(id: string, stage: string): SF.DeviceOutputs | null {
-      const slot = placeOf(id, stage),
+      const slots = placeOf(id, stage),
         u = unitOf(id);
-      if (!slot || !u) return null;
-      const has = Pins.outputsOf(layoutOf(id)!, slot),
-        q = u.link.slots[slot - 1];
-      if (!has.lights && !has.power && !has.marshal) return null;
+      if (!slots.length || !u) return null;
+      const has = slots.map(n => Pins.outputsOf(layoutOf(id)!, n)),
+        q = slots.map(n => u.link.slots[n - 1]),
+        lights = has.every(x => x.lights),
+        power = has.every(x => x.power),
+        marshal = has.some(x => x.marshal),
+        states = q.map(x => (x && ['armed', 'countdown', 'running'].includes(x.state) ? x.state : ''));
+      if (!lights && !power && !marshal) return null;
+      const at = slots.map(n => pressed.get(id)?.[n]).filter(x => x !== undefined);
       return {
-        ...(has.lights ? { lights: q?.lights || '0' } : {}),
-        ...(has.power ? { power: !!q?.power } : {}),
-        ...(has.marshal ? { marshal: pressed.get(id)?.[slot] ?? null } : {}),
-        testing: q?.cause === 'test',
-        busy: !q || !['armed', 'countdown', 'running'].includes(q.state) ? '' : q.state === 'armed' ? 'Ready to start' : 'Running'
+        ...(lights ? { lights: q.map(x => x?.lights || '0').find(x => x !== '0') || '0' } : {}),
+        ...(power ? { power: q.every(x => !!x?.power) } : {}),
+        ...(marshal ? { marshal: at.length ? Math.max(...at) : null } : {}),
+        testing: q.some(x => x?.cause === 'test'),
+        busy: states.some(x => x && x !== 'armed') ? 'Running' : states.includes('armed') ? 'Ready to start' : ''
       };
     }
     function testOutput(id: string, stage: string, what: SF.DeviceOutputTest): { ok: boolean; text: string } {
-      const slot = placeOf(id, stage),
+      const slots = placeOf(id, stage),
         u = unitOf(id),
         now_ = outputState(id, stage);
-      if (!slot || !u || !now_) return { ok: false, text: 'The board is not connected.' };
+      if (!slots.length || !u || !now_) return { ok: false, text: 'The board is not connected.' };
       if (what !== 'off' && now_.busy) return { ok: false, text: `${now_.busy}: its outputs are left alone.` };
       const C = K.C,
-        r = u.link.send(what === 'countdown' ? C.testCountdown(slot, 'G', 1000) : what === 'lights' ? C.testLights(slot, 3000) : what === 'power' ? C.testOutput(slot, 'power', 5000) : C.testOff()); // prettier-ignore
-      return r === 'sent' ? { ok: true, text: '' } : { ok: false, text: 'The board does not answer now. Try again in a moment.' };
+        line = (slot: number) => (what === 'countdown' ? C.testCountdown(slot, 'G', 1000) : what === 'lights' ? C.testLights(slot, 3000) : C.testOutput(slot, 'power', 5000)), // prettier-ignore
+        said = (what === 'off' ? [C.testOff()] : slots.map(line)).map(l => u.link.send(l));
+      return said.every(r => r === 'sent')
+        ? { ok: true, text: '' }
+        : { ok: false, text: 'The board does not answer now. Try again in a moment.' };
     }
 
     // ---- virtual boards ----
@@ -587,22 +612,27 @@ const RallyBoardLib = (function (root: any) {
     async function useVirtual() {
       for (const v of VIRTUAL) await virtualOne('', v);
     }
-    const slotFor = (stage: number) => binds.get(stage)?.slot() ?? null;
+    const slotFor = (stage: number, lane?: number) => {
+      const at = binds.get(stage)?.slot();
+      return (lane === 2 && at?.lane2) || at?.slot || null;
+    };
     // a virtual car breaks a beam of a stage
-    function beam(id: string, stage: number, r: SF.RallyRoleAt, slot = slotFor(stage), ms = 0) {
+    function beam(id: string, stage: number, r: SF.RallyRoleAt, slot = slotFor(stage, r.lane), ms = 0) {
       const lay = layoutOf(id),
         role = Pins.boardRole(r),
-        at = role === 'lap1' && slot && lay && !lay.slots[slot - 1].inputs.lap1 ? 'lap2' : role;
+        has = slot && lay ? lay.slots[slot - 1].inputs : {},
+        // (a slot with one lap line: it is the lap line of its lane)
+        at = role === 'lap1' && !has.lap1 ? 'lap2' : role === 'lap2' && !has.lap2 ? 'lap1' : role;
       if (slot && at) unitOf(id)?.sim?.drive(slot, [{ role: at, ms }]);
     }
     function walk(id: string, stage: SF.RallyStage) {
       const src = (o.settings().stageSources || {})[stage.id],
         lay = layoutOf(id),
-        slot = src && lay && Pins.slotOf(lay, src.roles, id);
-      if (!slot) return;
+        at = src && slotsFor(id, stage, src.roles, lay);
+      if (!at) return;
       const way = Virtual.beams(stage);
       if (!stage.startFinish) way.push(way[0]);
-      way.forEach((r, i) => beam(id, stage.stage, r, slot, 400 + i * 900));
+      way.forEach((r, i) => beam(id, stage.stage, r, (r.lane === 2 && at.lane2) || at.slot, 400 + i * 900));
     }
 
     // ---- the pins: a draft of the app until it is saved ----
@@ -615,13 +645,37 @@ const RallyBoardLib = (function (root: any) {
         lay = layoutOf(id);
       if (lay)
         for (const [stage, src] of Object.entries(o.settings().stageSources || {})) {
-          const slot = src.roles && Pins.slotOf(lay, src.roles, id);
-          if (slot && src.device === id) out[slot] = stage;
+          const at =
+            src.roles && src.device === id
+              ? slotsFor(
+                  id,
+                  stageList().find(s => s.id === stage),
+                  src.roles,
+                  lay
+                )
+              : null;
+          if (at) out[at.slot] = stage;
+          if (at?.lane2) out[at.lane2] = stage;
         }
       return { ...out, ...drafts.get(id)?.places };
     }
     const stageOn = (id: string, slot: number) => stageList().find(s => s.id === places(id)[slot]) || null;
-    const slotName = (id: string, slot: number) => stageOn(id, slot)?.name || `Slot ${slot}`;
+    // two cars at once with a slot for each lane: whose slot this is (as saved; a new pair: the first slot is lane 1)
+    function laneAt(id: string, slot: number, lay = draftOf(id)): SF.RallyLane | null {
+      const p = places(id),
+        s = stageOn(id, slot),
+        two = s && twoCars(s) ? Object.keys(p).map(Number).filter(n => p[n] === s.id && Pins.oneLane(lay, n)) : []; // prettier-ignore
+      if (two.length !== 2 || !two.includes(slot)) return null;
+      const src = o.settings().stageSources?.[s!.id],
+        was = src?.device === id && layoutOf(id) ? Pins.slotsOf(layoutOf(id)!, src.roles, id) : null,
+        first = was?.lane2 && two.includes(was.slot) && two.includes(was.lane2) ? was.slot : Math.min(...two);
+      return slot === first ? 1 : 2;
+    }
+    const slotName = (id: string, slot: number) => {
+      const s = stageOn(id, slot),
+        lane = s && laneAt(id, slot);
+      return s ? s.name + (lane ? ` lane ${lane}` : '') : `Slot ${slot}`;
+    };
     function changesOf(id: string): string[] {
       const d = drafts.get(id);
       if (!d) return [];
@@ -647,8 +701,11 @@ const RallyBoardLib = (function (root: any) {
       const d = drafts.get(id),
         next = { layout: K.cleanLayout(layout, boardOf(id)), places: { ...d?.places } };
       if (place_) {
-        // (a stage is on one slot)
-        for (const [slot, s] of Object.entries(places(id))) if (s === place_.stage && place_.stage) next.places[Number(slot)] = '';
+        // (a stage is on one slot; two cars at once: on two, when each has a lap line of one lane)
+        const st = stageList().find(s => s.id === place_.stage),
+          had = Object.keys(places(id)).map(Number).filter(n => place_.stage && n !== place_.slot && places(id)[n] === place_.stage), // prettier-ignore
+          pair = st && twoCars(st) && Pins.oneLane(layout, place_.slot) ? had.find(n => Pins.oneLane(layout, n)) : undefined;
+        for (const n of had) if (n !== pair) next.places[n] = '';
         next.places[place_.slot] = place_.stage;
       }
       drafts.set(id, next);
@@ -672,7 +729,8 @@ const RallyBoardLib = (function (root: any) {
       if (!u || !u.link.version) return { ok: false, text: `${nameOf(id)} is not connected. The changes stay here until it is back.` };
       const b = busy(id);
       if (b) return { ok: false, text: `${b}. The board takes its new pins when no stage on it is armed or running.` };
-      const at = places(id);
+      const at = places(id),
+        lanes = new Map(Object.keys(at).map(n => [Number(n), laneAt(id, Number(n), d.layout)]));
       const r = await u.link.saveLayout(d.layout);
       if (!r.ok) {
         const e = r.errors[0];
@@ -695,8 +753,9 @@ const RallyBoardLib = (function (root: any) {
         }
       }
       for (const [slot, stage] of Object.entries(at)) {
-        if (!stage) continue;
-        const next = Pins.sourceFor(lay, Number(slot), id),
+        if (!stage || lanes.get(Number(slot)) === 2) continue;
+        const lane2 = lanes.get(Number(slot)) && Object.keys(at).find(n => at[Number(n)] === stage && lanes.get(Number(n)) === 2);
+        const next = lane2 ? Pins.sourceForLanes(lay, Number(slot), Number(lane2), id) : Pins.sourceFor(lay, Number(slot), id),
           old = map[stage],
           { tested, flying: _f, ...rest } = old || { tested: undefined, flying: undefined },
           sameRoles = old?.device === id && JSON.stringify([...old.roles].sort(order)) === JSON.stringify([...next.roles].sort(order));
@@ -842,6 +901,7 @@ const RallyBoardLib = (function (root: any) {
       draftOf,
       places,
       stageOn,
+      laneAt,
       slotName,
       changesOf,
       edit,

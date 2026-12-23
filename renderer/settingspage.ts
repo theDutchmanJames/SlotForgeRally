@@ -61,11 +61,15 @@ const AppSettingsPage = (() => {
     director: {
       title: 'Rally Director',
       icon: 'rules',
-      pills: ['Penalty steps', 'Phones with a password'],
-      description: 'The steps of a time penalty in Run review, and the Director on a phone or tablet.',
+      pills: ['Penalty steps', 'Reasons and notes', 'Keys', 'Phones with a password'],
+      description: 'The steps, reasons, notes and keys of Hall Control, and the Director on a phone or tablet.',
       help: 'The rules themselves, such as what a jump start costs, are in the rulebook of the rally.',
       sections: [
         ['values', 'Penalty steps', 'Seconds in Run review', 'settings'],
+        ['reasons', 'Reasons', 'What is offered with a correction', 'say'],
+        ['notes', 'Marshal notes', 'The words of a note', 'note'],
+        ['keys', 'Keys of Hall Control', 'One key for each button of a desk', 'sliders'],
+        ['pads', 'Director page', 'The buttons on a phone', 'director'],
         ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'] // (2.4.0, Settings Hub: was Director access under Connections)
       ]
     },

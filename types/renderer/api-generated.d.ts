@@ -74,6 +74,8 @@ declare namespace SF {
     dbPath(): Promise<any>;
     /** asks 'voices:report' */
     voiceReport(): Promise<any>;
+    /** asks 'voices:file' */
+    voiceFile(q: any): Promise<any>;
     /** asks 'db:list' */
     list(entity: any): Promise<any>;
     /** asks 'db:get' */

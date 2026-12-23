@@ -431,7 +431,7 @@ const GeneralPage = (() => {
 const SettingsRail = (() => {
   const PAGES = {
     theme: { lead: 'The colours of the app, the live screens and the phones.' },
-    director: { lead: 'The steps of a penalty, and the Director on a phone.' },
+    director: { lead: 'The steps, reasons, notes and keys of Hall Control, and the Director on a phone.' },
     // (2.4.0, Settings Hub) the pages that were tabs or views of another page
     sharing: { lead: 'Phones, tablets and other computers that follow the rally.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
     packs: { lead: 'Named collections of layouts, widgets and more, with versions.' },

@@ -114,6 +114,8 @@ declare namespace SF {
   /** what the desk of a stage does now: only a device that drives cars itself (the virtual hall) wants to know */
   interface DeviceDeskHint {
     stage: number;
+    /** two cars at once: whose desk */
+    lane?: RallyLane;
     state: RallyDeskState;
     entryId: string | null;
     attempt: number | null;

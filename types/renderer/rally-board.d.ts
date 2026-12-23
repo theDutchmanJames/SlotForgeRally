@@ -154,7 +154,9 @@ declare namespace SF {
   }
   interface RallyBoardStatus {
     stage: number;
-    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff';
+    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
+    /** two cars at once: whose */
+    lane?: RallyLane;
     tUs: number;
     source: string;
   }
@@ -168,6 +170,7 @@ declare namespace SF {
       | 'restart'
       | 'runLost'
       | 'checkRun'
+      | 'countdownLost'
       | 'marshalStop'
       | 'marshalUp'
       | 'refused'
@@ -198,13 +201,15 @@ declare namespace SF {
     jumpToleranceMs?: number;
     /** the app gives its sensors other roles than the board does: the engine judges everything */
     mapped?: boolean;
-    /** two cars at once, one per lane: more than one slot can run, so the board only times and switches */
+    /** two cars at once, one per lane. With a slot for each lane the board does all of it per lane; with one slot it only times and switches */
     parallel?: boolean;
   }
   /** which board slot times a stage */
   interface RallyBoardSource {
     uid: string;
     slot: number;
+    /** two cars at once: the slot of lane 2, so that each lane has its own lights, power and max time (slot: lane 1) */
+    lane2?: number;
   }
   /** what the app keeps of a board it has met, by uid */
   interface RallyBoardKnown {

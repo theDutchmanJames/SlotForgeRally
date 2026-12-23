@@ -81,4 +81,18 @@ test('the audit trail of tonight, newest first (DATA §4)', () => {
   assert.equal(Audit.tag(Audit.lines(s.hall.audit())[0])[1], 'Undo');
   assert.match(Audit.table(s.hall.audit(), s.scene()), /rh-undone/);
 });
+test('Run review offers the rules of the rulebook, and says what they move', () => {
+  const s = open(),
+    x = s.hall.detail('e3@1'),
+    sc = s.scene(),
+    d = { ...Review.fresh(), mode: 'penalty', rule: 'wrongConfig', reason: 'Wrong configuration' };
+  assert.match(Review.fields(x, sc, d), /data-rule="wrongConfig" aria-pressed="true">Wrong configuration · exclusion/);
+  const c = Review.correctionOf(d, true, sc.cfg);
+  assert.deepEqual(c, { kind: 'setStatus', value: 'EXC', reason: 'Wrong configuration' });
+  assert.equal(Review.correctionOf({ ...d, reason: '' }, true, sc.cfg).wants, 'reason');
+  assert.equal(s.preview('e3@1', c).after.status, 'EXC');
+  const own = { penalties: { ...sc.cfg.penalties, own: [{ label: 'Cut "it"', sec: 5 }] } };
+  assert.deepEqual(Review.correctionOf({ ...d, rule: 'own:Cut "it"' }, true, own).value, { sec: 5, label: 'Cut "it"', source: 'own' });
+  assert.match(Review.fields(x, { ...sc, cfg: { ...sc.cfg, ...own } }, d), /data-rule="own:Cut &quot;it&quot;"/);
+});
 export type {};

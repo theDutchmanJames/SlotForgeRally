@@ -61,3 +61,17 @@ test('scale km', () => {
   assert.equal(Math.round(U.scaleKmh(35.6, 32, s(48.21))), 85);
   assert.equal(U.scaleKmh(35.6, 32, 0), null);
 });
+
+test('from which time a stage time is written as a clock is a rule: ten minutes unless the rulebook says otherwise', () => {
+  const R = require('../renderer/rally/rulebook.js');
+  assert.equal(R.DEFAULT.timing.clockFromMin, 10);
+  const at = (min: number) => U.fmtStage(119790000, { dp: 2, clockFromMin: min });
+  assert.deepEqual([at(10), at(2), at(1)], ['119.79', '119.79', '1:59.79']);
+  assert.equal(U.fmtStage(59990000, { clockFromMin: 1 }), '59.99');
+  const { timing } = R.resolve({ timing: { clockFromMin: 1 } }, {}).cfg;
+  assert.deepEqual(
+    [U.fmtStage(119790000, timing), U.fmtTotal(119790000, timing)],
+    ['1:59.79', '1:59.79'],
+    'a stage time and a total alike'
+  );
+});

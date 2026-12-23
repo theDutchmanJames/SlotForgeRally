@@ -1,8 +1,8 @@
 // The commentary of a rally (SlotForge Rally): which calls there are, and when each is said. The words, the voice, the recordings and the queue are those of
 // an Audio Set (sound.ts, announcer.ts): the rally calls are put first in its list. A commentator hears the notices of the hall (hear) and looks at the
 // rally frame (look) for what no notice says: a split, a new leader, a closed stage, the final results. With several stages at work a call says its stage,
-// waits its turn, and is held while the lights of any stage count down. Each stage can have a speaker of its own for sounds and recordings; the computer
-// voice always comes from the speaker Windows uses.
+// waits its turn, and is held while the lights of any stage count down. Each stage can have a speaker of its own, for sounds, recordings and the
+// computer voice (voicefile.ts).
 const RallyCallsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
@@ -168,8 +168,10 @@ const RallyCallsLib = (function (root: any) {
       held: Item[] = [];
     const by = () => String(set.driverBy || 'name');
     const dp = () => Number((set as { spokenDecimals?: number }).spokenDecimals) || 2;
-    const busy = (f: Frame) => f.stages.filter(s => !['Idle', 'Closed'].includes(s.state)).length;
-    const counting = (f: Frame) => f.stages.some(s => s.state === 'Countdown');
+    // (two cars on one stage: each lane by itself)
+    const desksOf = (f: Frame) => f.stages.flatMap(s => s.lanes || [s]);
+    const busy = (f: Frame) => desksOf(f).filter(s => !['Idle', 'Closed'].includes(s.state)).length;
+    const counting = (f: Frame) => desksOf(f).some(s => s.state === 'Countdown');
     // a call of a stage says which one, unless its sentence does already
     function withStage(id: string, f: Frame, stage: number): SF.AudioSet {
       const say = stage > 0 && (cfg.prefix === 'always' || (cfg.prefix === 'auto' && busy(f) > 1)),
@@ -240,7 +242,7 @@ const RallyCallsLib = (function (root: any) {
       for (const [id, c] of Object.entries(b.cars)) {
         const p = a.cars[id];
         if (!p) continue;
-        const now = f.stages.find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
+        const now = desksOf(f).find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
           say = (call: string, stage: number, more: Vars = {}) => tell(call, { ...stageVars(f.stages.find(s => s.stage === stage)), ...carVars(f, id, by()), ...more }, stage, f); // prettier-ignore
         if (c.puncture && c.puncture.stage !== p.puncture?.stage) say('rpuncture', c.puncture.stage);
         if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) say('rdry', c.fuel.used?.stage ?? now);
@@ -283,8 +285,8 @@ const RallyCallsLib = (function (root: any) {
       }
       // (the first look, or another event: nothing is news)
       if (!old || old === f || old.event.id !== f.event.id) return;
-      for (const s of f.stages) {
-        const b = old.stages.find(x => x.stage === s.stage);
+      for (const s of desksOf(f)) {
+        const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane);
         if (!b || b.change.n === s.change.n) continue;
         const v = { ...stageVars(s), ...carVars(f, s.run?.entryId, by()) };
         if (s.change.kind === 'closed') tell('rclosed', stageVars(s), s.stage, f);
@@ -416,7 +418,7 @@ const RallyCallsLib = (function (root: any) {
     return `<div class="ab-h"><h3>Several stages</h3><span>So five stages never talk over each other</span></div>
       <div class="rl-calls"><label>Say the stage<select data-rally-prefix>${opt('auto', 'When more than one stage is at work', r.prefix === 'auto')}${opt('always', 'Always', r.prefix === 'always')}${opt('never', 'Never', r.prefix === 'never')}</select></label>
       <label class="inline"><input type="checkbox" data-rally-quiet${r.quiet ? ' checked' : ''}> Silent while the start lights of any stage count down (calls wait)</label>
-      <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Sounds and recorded sentences of a stage play on its own speaker. The computer voice always plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
+      <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Everything that is said about a stage plays on its own speaker: sounds, recorded sentences and the computer voice. When Windows cannot make a sound of a voice, that voice plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
   }
   /** a change in those settings; true when it was one */
   function change(set: any, t: any): boolean {

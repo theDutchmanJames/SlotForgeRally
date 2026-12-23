@@ -355,3 +355,46 @@ test('whereNow matches DATA §4', () => {
   assert.equal(F.results('now').length, 74);
 });
 export type {};
+
+// ---- who marshals (ev18) ----
+// (one group of three cars with three drivers; a second car of the first driver at the end)
+const small = (more: object = {}) => {
+  const entry = (n: number, driverId: string, groupId = 'A') => ({ entryId: 'x' + n, no: n, driverId, carId: 'c' + n, classId: 'k', groupId, checkIn: 'in' }); // prettier-ignore
+  return {
+    ...F.event(),
+    stages: [1, 2, 3].map(stage => ({ stage })),
+    groups: [{ id: 'A', driverIds: ['a', 'b', 'c'] }, { id: 'B', driverIds: ['d', 'e'] }], // prettier-ignore
+    entries: [entry(1, 'a'), entry(2, 'b'), entry(3, 'c'), entry(4, 'a'), entry(5, 'd', 'B'), entry(6, 'e', 'B')],
+    rotation: { slots: 2, groups: ['A', 'B'], cells: [{ A: 1, B: null }, { A: null, B: 1 }] }, // prettier-ignore
+    ...more
+  };
+};
+const order = ['x1', 'x2', 'x3', 'x4'];
+test('who marshals: the driver of the group who just ran; the last one for the first car', () => {
+  const m = (car: string, busy: string[] = []) => R.marshalFor(small(), 1, 1, order, car, cfg(), busy);
+  assert.deepEqual([m('x2'), m('x3'), m('x4')], ['x1', 'x2', 'x3']);
+  assert.equal(m('x1'), 'x3', 'car 4 has the same driver as car 1, so the one before it');
+  assert.equal(m('x3', ['x2']), 'x1', 'a driver whose car is on another stage cannot do it');
+  assert.equal(R.marshalFor(small(), 1, 1, ['x1', 'x4'], 'x1', cfg()), null, 'one driver alone: nobody of the group');
+  assert.deepEqual(R.marshals(small(), 1, 1, { order, onStage: 'x2', next: ['x3', 'x4'] }, cfg()), { now: 'x1', next: 'x2' });
+  assert.deepEqual(R.marshals(small(), 1, 1, { order, onStage: null, next: ['x3', 'x4'] }, cfg()), { now: 'x2', next: 'x3' });
+  assert.deepEqual(R.marshals(small(), 1, 1, { order, onStage: null, next: ['x1'], free: true }, cfg()), { now: null, next: 'x3' });
+});
+test('who marshals: a group without a stage, one driver per stage; a stage that is left over takes its own group', () => {
+  const c = cfg({ marshals: 'freeGroup' }),
+    m = (stage: number) => R.marshalFor(small(), stage, 1, order, 'x2', c);
+  assert.deepEqual([m(1), m(2), m(3)], ['x5', 'x6', 'x1']);
+});
+test('who marshals: a club that does it another way names nobody', () => {
+  assert.equal(R.marshalFor(small(), 1, 1, order, 'x2', cfg({ marshals: 'none' })), null);
+});
+test('who marshals on the sample night: on every stage, never the driver of the car there', () => {
+  const ev = F.event('now'),
+    w = R.whereNow(ev, F.at('20:42:56'), { results: F.results('now'), desks: F.desks() }, cfg()),
+    driver = (id: string) => ev.entries.find((e: Entry) => e.entryId === id)?.driverId;
+  assert.deepEqual([w[1].marshal.now, typeof w[1].marshal.next], [null, 'string'], 'a free stage: who does it when the group comes');
+  for (const x of w.filter((y: { group: string | null }) => y.group)) {
+    assert.ok(x.marshal.now, 'stage ' + x.stage);
+    assert.notEqual(driver(x.marshal.now), driver(x.onStage || x.next2[0]));
+  }
+});

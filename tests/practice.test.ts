@@ -304,3 +304,22 @@ test('the virtual hall: a made-up car drives, and nothing is kept', async (t: An
   await settle();
   assert.deepEqual([sent.length, done.length, done[0].sim], [0, 1, true]);
 });
+
+test('My pages write the total of a rally as its rulebook says: 1:59.79, or 119.79', () => {
+  const Pages = require('../renderer/practice/mypages.js'),
+    event = (longTimes: string) => ({ eventId: longTimes, name: 'Rally', date: '2026-12-01', state: 'final', entryId: 'e', carId: 'c', classId: '', className: '', pos: 1, classPos: 1, totalUs: 119790000, gapUs: 0, stages: [], others: [], timing: { dp: 2, longTimes } }), // prettier-ignore
+    page = (how: string) =>
+      Pages.stats({
+        driver: { name: 'A' },
+        face: '',
+        cars: 1,
+        today: '2026-12-23',
+        tab: 'events',
+        events: [event(how)],
+        rival: '',
+        span: 'all',
+        carName: () => 'Car'
+      });
+  assert.match(page('clock'), />1:59\.79</);
+  assert.match(page('seconds'), />119\.79</);
+});

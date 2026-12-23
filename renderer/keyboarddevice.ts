@@ -10,8 +10,11 @@ const KeyboardDeviceLib = (function (root: any) {
   type Settings = SF.Settings | null | undefined;
   type Stage = Pick<SF.RallyStage, 'stage' | 'id'>;
 
-  // the keys Hall Control uses itself, Help (F1 with Shift stays Help everywhere), full screen, and keys that do something on a page
-  const TAKEN = ['C', 'P', 'B', 'R', 'N', 'M', 'T', 'G', 'A', 'F11', 'F12'];
+  // the keys Hall Control uses itself (hallkeys.ts: a club can choose them), and full screen. (F1 with Shift stays Help everywhere)
+  const taken = (settings: Settings): string[] => {
+    const K: typeof HallKeysLib = node ? require!('./hall/hallkeys.js') : root.HallKeys;
+    return [...Object.values(K.keysOf(settings)), 'F11', 'F12'];
+  };
   const usual = (stage: number) => (stage >= 1 && stage <= 5 ? 'F' + stage : '');
   const keyOf = (s: Stage, settings: Settings): string => settings?.stageSources?.[s.id]?.key || usual(s.stage);
   // the name of a pressed key as it is kept: 'F3', 'K', '7'; '' for one that cannot be a timing key
@@ -25,7 +28,7 @@ const KeyboardDeviceLib = (function (root: any) {
   // whether a key can be the key of a stage: '' or why not
   function whyNot(key: string, s: Stage, stages: readonly (Stage & { name: string })[], settings: Settings): string {
     if (!key) return 'Choose a function key, a letter or a digit.';
-    if (TAKEN.includes(key)) return `${key} already does something else in the app. Choose another key.`;
+    if (taken(settings).includes(key)) return `${key} already does something else in the app. Choose another key.`;
     const other = stages.find(x => x.id !== s.id && keyOf(x, settings) === key);
     return other ? `${key} is the key of stage ${other.stage} ${other.name}.` : '';
   }
@@ -99,7 +102,7 @@ const KeyboardDeviceLib = (function (root: any) {
     return { kind, press };
   }
 
-  const api = { ID, TAKEN, usual, keyOf, nameOf, whyNot, range, read, counts, create };
+  const api = { ID, taken, usual, keyOf, nameOf, whyNot, range, read, counts, create };
   root.KeyboardDevice = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

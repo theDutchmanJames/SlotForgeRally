@@ -473,6 +473,8 @@ const EventUILib = (function (root: any) {
       case 'car': {
         const r = await F.car({ event: event(), cfg: cfg(), entry: entry(id), car: lists.slotcars.find(r => r.id === entry(id).carId) });
         if (r) await D.change((e, who) => RallyEvent.scrutinise(e, id, r, cfg(), who));
+        const wrong = r && (await HallPads.wrongConfig(D.session(), id)); // (it drove since it last passed: the rulebook's rule for a wrong configuration)
+        if (wrong) await D.done(s => s.hall.wrongConfig(id, wrong, s.ctx()));
         break;
       }
       case 'let-start': {

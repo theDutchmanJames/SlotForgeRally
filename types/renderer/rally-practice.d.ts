@@ -133,6 +133,8 @@ declare namespace SF {
     classPos: number | null;
     label: string;
     totalUs: number;
+    /** how its rulebook writes times */
+    timing?: RallyShow & { longTimes?: 'clock' | 'seconds' };
     gapUs: number | null;
     after: number;
     of: number;

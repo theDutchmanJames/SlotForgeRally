@@ -37,7 +37,9 @@ interface Open {
   /** this file closes it: not by hand */
   going: boolean;
 }
-const IDENTIFY_MS = 3000,
+// a screen whose page is not there after this time gets a new window; the second one gets longer, and the third is left alone (a very slow computer)
+const LOAD_MS = [20000, 40000],
+  IDENTIFY_MS = 3000,
   SETTLE_MS = 400;
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]); // prettier-ignore
@@ -55,6 +57,7 @@ function createLiveWindows(env: Env) {
     settling = false,
     isAwake = false,
     labels: Win[] = [];
+  const again = new Map<string, number>(); // (how often a screen got a new window because its page did not come)
 
   // ---- the monitors ----
   const alive = (w: Win | null | undefined): w is Win => !!w && !w.isDestroyed();
@@ -166,6 +169,25 @@ function createLiveWindows(env: Env) {
       env.closedByHand(s.id);
       tell();
     });
+    // a page that never arrives, or that stops, would leave a black TV while the Live Screens page says that it is showing: a new window instead
+    const renew = (why: string) => {
+      const n = again.get(s.id) || 0,
+        own = screens.find(x => x.id === s.id);
+      if (open.get(s.id) !== o || !alive(win) || n >= LOAD_MS.length) return;
+      again.set(s.id, n + 1);
+      console.error(`Live screen ${s.no}: ${why}. It gets a new window.`);
+      shut(s.id);
+      if (own?.on) place();
+      tell();
+    };
+    let there = false;
+    win.webContents.once('did-finish-load', () => {
+      there = true;
+      later(() => open.get(s.id) === o && again.delete(s.id), LOAD_MS[0]); // (it stays: the count starts again)
+    });
+    win.webContents.on('render-process-gone', () => later(() => renew('its page stopped'), SETTLE_MS));
+    const wait = LOAD_MS[again.get(s.id) || 0];
+    if (wait) later(() => !there && renew('its page did not open'), wait);
     env.load(win, 'live=' + s.id);
     env.mark?.(`Live screen opened (${now() - at} ms in the core)`);
   }

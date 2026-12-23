@@ -38,7 +38,7 @@ const MyStatsLib = (function (root: any) {
       });
       if (list.length) others.set(e.driverId, { driverId: e.driverId, driverName: e.driverName || '', stages: list });
     }
-    return { eventId: event.id, name: event.name, date: event.date || '', state: event.state, entryId: entry.entryId, carId: entry.carId || '', classId: entry.classId || '', className: cls?.name || '', pos: row.overallPos, classPos: row.classPos, label: row.label, totalUs: row.totalUs, gapUs: row.gapUs, after: stages.length, of: event.stages.length, stages, others: [...others.values()] }; // prettier-ignore
+    return { eventId: event.id, name: event.name, timing: { dp: cfg.timing.dp, display: cfg.timing.display, longTimes: cfg.timing.longTimes }, date: event.date || '', state: event.state, entryId: entry.entryId, carId: entry.carId || '', classId: entry.classId || '', className: cls?.name || '', pos: row.overallPos, classPos: row.classPos, label: row.label, totalUs: row.totalUs, gapUs: row.gapUs, after: stages.length, of: event.stages.length, stages, others: [...others.values()] }; // prettier-ignore
   }
   const oldFirst = (a: E, b: E) => a.date.localeCompare(b.date) || a.eventId.localeCompare(b.eventId);
   const isOver = (e: E) => e.state === 'final' || e.state === 'provisional';

@@ -296,7 +296,7 @@ if (!process.versions.electron) {
         const before = await run(`return (await api.list('drivers')).length;`);
         await choose(
           'other.csv',
-          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS WRC,31\r\nNora Vlek,Ford Focus RS WRC,31\r\nKees Dekker,Ford Focus RS WRC,11',
+          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS Rally,31\r\nNora Vlek,Ford Focus RS Rally,31\r\nKees Dekker,Ford Focus RS Rally,11',
           '[data-do="import-entries"]'
         );
         await has('Choose the columns of the driver and the car');

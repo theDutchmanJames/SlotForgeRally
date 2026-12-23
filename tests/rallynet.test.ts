@@ -124,6 +124,7 @@ test('nothing changes the rally without the login, whatever is sent', async () =
   assert.equal((await post('/api/rally', { cmd: CMD }, { 'Content-Type': 'text/plain' })).status, 415);
   assert.equal((await post('/api/rally', { cmd: CMD }, { 'Content-Type': 'application/json', Origin: 'http://evil.example' })).status, 403);
   for (const method of ['GET', 'PUT', 'DELETE']) assert.notEqual((await fetch(`http://127.0.0.1:${port}/api/rally`, { method })).status === 200 && method !== 'GET', true); // prettier-ignore
+  assert.notEqual((await post('/api/rally', { cmd: { stage: 1, commands: ['rulePenalty'], args: { entryId: 'e1', rule: 'wrongConfig', reason: 'x' } } })).status, 200, 'a rule of the rulebook'); // prettier-ignore
   assert.deepEqual(got.commands, []);
 });
 test('with the login: only commands that are known, each with its own fields; and not while the Director pages are off', async () => {
@@ -311,6 +312,9 @@ test('the fields of a command', () => {
     reason: 'Cut the track',
     sec: 5
   });
+  // (a rule of the rulebook by its name; the seconds of a phone are not taken)
+  assert.deepEqual(a('rulePenalty', { entryId: 'e1', rule: 'own:Cut the track', reason: 'x', sec: 500 })?.args, { entryId: 'e1', reason: 'x', rule: 'own:Cut the track' }); // prettier-ignore
+  for (const args of [{}, { entryId: 'e1' }, { entryId: 'e1', reason: 'x' }, { reason: 'x', rule: 'wrongConfig' }, { entryId: 'e1', rule: 'wrongConfig' }, { entryId: 'e1', reason: 'x', rule: 'setStatus' }, { entryId: 'e1', reason: 'x', rule: 'own:' }, { entryId: 'e1', reason: 'x', rule: 'own:a\nb' }, { entryId: 'e1', reason: 'x', rule: ['own:a'] }]) assert.equal(a('rulePenalty', args), null, JSON.stringify(args)); // prettier-ignore
   assert.deepEqual(a('call', { entryId: 'e1', override: true, reason: 'late' })?.args, { entryId: 'e1', override: true, reason: 'late' });
 });
 test('a device in words, never in its own', () => {
@@ -355,6 +359,10 @@ test('a phone runs a stage; the audit trail says it was the phone', () => {
   const r = h.results().find((x: Any) => x.runId === first + '@1');
   assert.equal(r.penalties[0].us, 5e6);
   assert.ok(h.audit().some((a: Any) => a.action === 'penalty' && a.by === 'Director (phone)'));
+  assert.match(run(['rulePenalty'], { entryId: first, rule: 'own:Not there', reason: 'x' }).error, /any more/);
+  assert.deepEqual(run(['rulePenalty'], { entryId: first, rule: 'wrongConfig', reason: 'magnet' }), { ok: true });
+  assert.equal(h.results().find((x: Any) => x.runId === first + '@1').status, 'EXC');
+  assert.equal(h.undoLast(s.ctx('Director')).error, undefined);
   assert.deepEqual(run(['editTime'], { entryId: first, us: 42e6, reason: 'Typing error' }), { ok: true });
   assert.deepEqual(run(['accept', 'next'], {}, first), { ok: true });
   assert.notEqual(h.desk(1).data.entryId, first);

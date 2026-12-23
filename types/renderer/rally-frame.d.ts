@@ -170,6 +170,9 @@ declare namespace SF {
   }
   interface RallyFrameStage {
     stage: number;
+    /** two cars at once: the lane this is about, and (on the stage itself) both lanes */
+    lane?: RallyLane;
+    lanes?: RallyFrameStage[];
     id: string;
     name: string;
     colour: string;
@@ -200,6 +203,8 @@ declare namespace SF {
     next: string[];
     /** a free stage: who comes next, and when */
     nextGroup: { group: string; slot: number; startWall: number | null; first: string[] } | null;
+    /** who marshals this stage: for the car that is there or comes now, and for the car after it; null: the rulebook names nobody (groups.marshals) */
+    marshal?: RallyMarshals | null;
     runs: number;
     of: number;
     best: { us: number; entryId: string } | null;
@@ -272,7 +277,7 @@ declare namespace SF {
     rev: number;
     /** the app clock and the wall clock at the same moment */
     at: { us: number; wall: number };
-    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
+    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; clockFromMin?: number; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
     event: {
       id: string;
       name: string;
@@ -353,8 +358,24 @@ declare namespace SF {
     effects: Record<string, RallyPhoneRun[]> | null;
     /** the service cards from phones that wait for the desk, the oldest first; null: none. Only for a Director page that is logged in */
     asks: RallyFrameAsk[] | null;
+    /** only for a Director page that is logged in */
+    desk?: RallyFrameDesk | null;
     /** the views of the plugin widgets on the live screens, by the key of their request (plugindisplay.ts); null: there are none */
     plugins: Record<string, RallyPluginView> | null;
+  }
+  /** what the Director page of a phone needs from the rulebook and the settings of the timing computer */
+  interface RallyFrameDesk {
+    rules: RallyDeskRule[];
+    pads: DirectorPad[];
+    /** the seconds on the buttons of a penalty */
+    steps: number[];
+    reasons: Record<'time' | 'penalty' | 'void' | 'dnf', string[]>;
+    notes: HallNoteWord[];
+  }
+  /** a rule of the rulebook that the Director can put on a run: 'wrongConfig', or 'own:' and the name */
+  interface RallyDeskRule {
+    id: string;
+    text: string;
   }
   interface RallyFrameFeed {
     id: string;
@@ -412,6 +433,8 @@ declare namespace SF {
     phone?: () => RallyFramePhone | null;
     effects?: () => Record<string, RallyPhoneRun[]> | null;
     asks?: () => RallyFrameAsk[] | null;
+    /** the choices of App Settings for the Director page (hallchoices.ts); without it that page has the usual ones */
+    desk?: () => Omit<RallyFrameDesk, 'rules'>;
     plugins?: () => Record<string, RallyPluginView> | null;
     /** minutes from UTC to the hall's own time */
     zoneMin?: number;
