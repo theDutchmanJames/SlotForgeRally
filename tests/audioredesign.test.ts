@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const E=require('../renderer/engine'),A=require('../renderer/announcer'),C=A.catalogue,S=require('../renderer/sound'),Tw=require('../renderer/tyrewear');
+const E=require('../renderer/engine'),A={ ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create },C=A.catalogue,RCalls=require('../renderer/racecalls.js'),S=require('../renderer/sound'),Tw=require('../renderer/tyrewear');
 let count=0;function test(name: string,fn: () => void){S.stop();S.resetCool();fn();count++;console.log('ok '+name);}
 const entries=[{lane:0,driverId:'a',driverName:'Alex',nickname:'Ace',tyre:'S'},{lane:1,driverId:'b',driverName:'Sam',tyre:'M'}];
 const race=(cfg={})=>{const r=E.createRace({type:'race',laps:100,entries,...cfg});r.start(0);r.cars.forEach((c: SF.Car)=>c.started=true);return r;};
@@ -60,14 +60,14 @@ test('low-fuel warning uses configurable levels and resets only above the reset 
 test('fuel estimates use clean samples and actual remaining fuel, never made-up zeroes',()=>{
  const r=race({fuel:{on:true,tank:100,perLap:2}}),c=r.cars[0];
  for(let n=1;n<=5;n++)r.cross(0,n*10000);
- let v=C.driverValues(r,c,{}, {now:50000});assert.equal(v.fuelpercent,90);assert.equal(v.fuellaps,45);
- r.setInvalid(0,0,true);r.setInvalid(0,1,true);r.setInvalid(0,2,true);v=C.driverValues(r,c,{}, {now:50000});assert.equal(v.fuellaps,'');
+ let v=RCalls.driverValues(r,c,{}, {now:50000});assert.equal(v.fuelpercent,90);assert.equal(v.fuellaps,45);
+ r.setInvalid(0,0,true);r.setInvalid(0,1,true);r.setInvalid(0,2,true);v=RCalls.driverValues(r,c,{}, {now:50000});assert.equal(v.fuellaps,'');
 });
 test('final results and championship calls use saved classification and awarded scoring',()=>{
- const es=C.resultCalls({standings:[{pos:1,driverName:'Sam',driverId:'b',laps:10,best:10000},{pos:2,driverName:'Alex'}]});assert.equal(es[1].vars.driver,'Sam');
- assert.equal(C.champCalls({state:'race',awarded:false}).length,0);
+ const es=RCalls.resultCalls({standings:[{pos:1,driverName:'Sam',driverId:'b',laps:10,best:10000},{pos:2,driverName:'Alex'}]});assert.equal(es[1].vars.driver,'Sam');
+ assert.equal(RCalls.champCalls({state:'race',awarded:false}).length,0);
  const view={state:'race',awarded:true,round:2,decided:1,total:2,rows:[{driverId:'a',name:'Alex',round:25,total:43,pos:1}],before:{drivers:[{id:'b',pos:1}]},after:{drivers:[{id:'a',name:'Alex',total:43,pos:1}]}};
- let out=C.champCalls(view);assert.equal(has(out,'roundpoints')[0].vars.championshippoints,43);assert.equal(has(out,'champleader').length,1);assert.equal(has(out,'champwinner').length,0);view.decided=2;assert.equal(has(C.champCalls(view),'champwinner').length,1);
+ let out=RCalls.champCalls(view);assert.equal(has(out,'roundpoints')[0].vars.championshippoints,43);assert.equal(has(out,'champleader').length,1);assert.equal(has(out,'champwinner').length,0);view.decided=2;assert.equal(has(RCalls.champCalls(view),'champwinner').length,1);
 });
 test('sound then speech completes in order; expired commentary cannot displace a call that waits',()=>{
  const d=S.defaultSet(),played: string[]=[],pending: (() => void)[]=[];let clock=0;S.state.now=()=>clock;S.state.backend={stop(){},file(_u: string,_o: unknown,done: () => void){played.push('file');pending.push(done);},speak(t: string,_o: unknown,done: () => void){played.push(t);pending.push(done);}};

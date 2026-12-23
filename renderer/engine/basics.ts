@@ -1,23 +1,11 @@
-// Race engine basics: time formatting, the fuel, yellow-flag and penalty settings of a race, and which laps count.
+// Race engine basics: the fuel, yellow-flag and penalty settings of a race (how a time is written and which laps count: renderer/lapfacts.js).
 // Plain functions without race state; renderer/engine.js (the race) and renderer/engine/heats.js use them.
 // (TypeScript, phase 2) the race, its cars, the setup and the systems are typed in a later step, when the files that use the engine are converted:
 // until then they are untyped (the race object R is any)
 const RaceEngineBasicsLib = (function (root: any) {
   // any: the page's global object (window), given RaceEngineBasics below
   const MIN_LAP = 800; // crossings closer together than this are treated as double triggers
-  function fmtTime(ms: SF.Num): string {
-    if (ms === null || ms === undefined || ms === '' || !Number.isFinite(Number(ms))) return '–';
-    ms = Number(ms);
-    const neg = ms < 0;
-    if (neg) ms = -ms;
-    let m = Math.floor(ms / 60000),
-      t = ((ms % 60000) / 1000).toFixed(3);
-    if (Number(t) >= 60) {
-      m += 1;
-      t = '0.000';
-    } // (59.9996 seconds is 1:00.000, not 60.000)
-    return (neg && (m || Number(t)) ? '-' : '') + (m ? m + ':' + t.padStart(6, '0') : t); // (-0.4 ms rounds to 0.000, without a minus)
-  }
+  const { fmtTime, goodLaps, averageLaps }: typeof LapFacts = typeof module !== 'undefined' ? require!('../lapfacts.js') : root.LapFacts;
 
   // Fuel and pit settings from a race setup (missing or empty values get their defaults).
   const num = (v: unknown, d: number): number =>
@@ -156,14 +144,6 @@ const RaceEngineBasicsLib = (function (root: any) {
     return Math.floor(points / P.every) * P.seconds * 1000;
   };
 
-  // lap times without the ones over the track's maximum lap time
-  const goodLaps = (c: SF.Car) => c.laps.filter((_: number, n: number) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
-  // the laps the live average and median are made of: as in the saved result, without the laps with a stop in the pits and the laps that were taken out of the records
-  const averageLaps = (c: SF.Car) =>
-    c.laps.filter(
-      (_: number, n: number) =>
-        !(c.bad || [])[n] && !(c.invalid || []).includes(n) && !(c.pitLaps || []).includes(n) && !(c.removed || []).includes(n)
-    );
   // 1.67.0: what a leaderboard that counts over all heats remembers of a participant after a heat: the lap times that count (the average and the median are made of them, in ms rounded to 3 decimals),
   // the metres (m: of this heat, or not a number when the heat does not know them; dn counts the heats that did, n all heats, so the total is only told when every heat knew its metres)
   // 1.68.0: a short text that changes whenever something that is in the result of a race changes (laps, a finish, penalties, corrections, sectors, the other damage that puts a car out): a leaderboard that counts over the rounds makes its order again only then

@@ -6,8 +6,6 @@ const HomeCatalogueLib = (function (root: any) {
   const Grid: typeof HomeGridLib = node ? require!('../homegrid.js') : root.HomeGrid;
   type Option = SF.HomeCardOption;
 
-  // (Notes and Countdown are the user's own words: the same cards as before)
-  const same = (key: string): SF.HomeCard => structuredClone(Grid.CARDS.find(c => c.key === key)!);
   const COUNTS = ['3', '5', '8', '10'].map(n => [n, n]);
   const count = (label: string, def: string): Option => ({ key: 'count', label, type: 'select', choices: COUNTS, default: def });
   const pick = (key: string, label: string, choices: [string, string][], def = choices[0][0]): Option => ({ key, label, type: 'select', choices, default: def }); // prettier-ignore
@@ -30,18 +28,30 @@ const HomeCatalogueLib = (function (root: any) {
     { key: 'help', label: 'Help', on: true, to: { tab: 'settings', settingsSub: 'help' } }
   ];
 
-  const notes = same('notes'),
-    countdown = same('countdown');
-  notes.options.find(o => o.key === 'text')!.placeholder = 'Doors open 18:30, first car 19:00.';
-  notes.note = 'Your own words: the plan of the night, who marshals, what to watch on a stage. Every line is a note of its own';
-  countdown.label = 'Countdown';
-  countdown.note = 'The days, hours and minutes to the next rally night: the next rally with a start time, or the moment you type here';
-  countdown.options.find(o => o.key === 'title')!.default = '';
-  countdown.options.find(o => o.key === 'title')!.placeholder = 'The name of the next rally';
-  countdown.options.find(o => o.key === 'done')!.default = 'Rally night!';
-  countdown.options.find(o => o.key === 'done')!.placeholder = 'Rally night!';
-  countdown.options.find(o => o.key === 'where')!.placeholder = 'Clubhouse hall, doors open 18:30';
-  countdown.options.find(o => o.key === 'when')!.label = 'When (empty: the next rally)';
+  // (Notes and Countdown are the user's own words)
+  const text = (key: string, label: string, max: number, def: string, placeholder: string): Option => ({ key, label, type: 'text', max, default: def, placeholder }); // prettier-ignore
+  const notes = card(
+    'notes',
+    'Notes',
+    'Your own words: the plan of the night, who marshals, what to watch on a stage. Every line is a note of its own',
+    [
+      text('title', 'Title of the card', 40, 'Notes', 'Notes'),
+      { key: 'text', label: 'Your notes (a new line stays a new line)', type: 'longtext', max: 600, rows: 6, default: '', placeholder: 'Doors open 18:30, first car 19:00.' }, // prettier-ignore
+      pick('size', 'Size of the text', [['normal', 'Normal'], ['large', 'Large']]), // prettier-ignore
+      yesNo('showTitle', 'Show the title', true)
+    ]
+  );
+  const countdown = card(
+    'countdown',
+    'Countdown',
+    'The days, hours and minutes to the next rally night: the next rally with a start time, or the moment you type here',
+    [
+      text('title', 'What is coming', 40, '', 'The name of the next rally'),
+      { ...text('when', 'When (empty: the next rally)', 16, '', '2026-11-22T19:30'), input: 'datetime-local' },
+      text('where', 'Where (or empty)', 60, '', 'Clubhouse hall, doors open 18:30'),
+      text('done', 'At zero it says', 40, 'Rally night!', 'Rally night!')
+    ]
+  );
 
   const CARDS: SF.HomeCard[] = [
     {

@@ -13,7 +13,7 @@ for(const dir of ['vertical','horizontal']){
 }
 check(Tw.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='imageSet').show({look:'ring'})&&!Tw.OPTIONS.find((o: SF.WidgetOptionSpec)=>o.key==='imageSet').show({look:'wear'}),'Picture set belongs to the ring look');
 for(const type of P.TYPES){
- const def=W.def(type); P.context('race');
+ const def=W.def(type); require('../renderer/lapsample').context('race');
  for(const lane of [0,1,2])for(const option of def.options||[]){
   const values=option.choices?option.choices.map((c: string[])=>c[0]):option.type==='checkbox'?[false,true]:option.type==='color'?['#123456']:option.type==='text'?['Custom <safe>']:[];
   for(const value of values){

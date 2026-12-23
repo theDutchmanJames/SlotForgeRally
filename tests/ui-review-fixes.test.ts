@@ -86,14 +86,16 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
     return { log, prevented };
   };
   const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-  let t = make({ answer: [] }); await wait(30); assert.ok(t.prevented && t.log.quits === 1 && t.log.dialogs === 0, 'nothing unsaved: quits without asking');
-  t = make({ answer: ['Layout editor'], response: 0 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 1, 'unsaved + Quit without saving: quits');
+  // (a busy computer may need longer than the guard itself: wait for the quit, then a little more, so that a second one would be seen)
+  const quits = async (x: { log: { quits: number } }) => { for (const t0 = Date.now(); !x.log.quits && Date.now() - t0 < 5000; ) await wait(5); await wait(30); };
+  let t = make({ answer: [] }); await quits(t); assert.ok(t.prevented && t.log.quits === 1 && t.log.dialogs === 0, 'nothing unsaved: quits without asking');
+  t = make({ answer: ['Layout editor'], response: 0 }); await quits(t); assert.ok(t.log.dialogs === 1 && t.log.quits === 1, 'unsaved + Quit without saving: quits');
   t = make({ answer: ['Layout editor'], response: 1 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'unsaved + Cancel: stays open');
-  t = make({ answer: ['Chart'], quitWaiting: true }); await wait(30); assert.ok(t.log.dialogs === 0 && t.log.quits === 1, 'a quit already on its way is not asked about');
+  t = make({ answer: ['Chart'], quitWaiting: true }); await quits(t); assert.ok(t.log.dialogs === 0 && t.log.quits === 1, 'a quit already on its way is not asked about');
   // a rally that is open: a car on a stage is asked about, and the hall writes down what it has before the app quits
   t = make({ answer: [], rally: { car: true }, response: 1 }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.flushed === 0 && t.log.quits === 0, 'a car on a stage + Keep it open: stays open');
-  t = make({ answer: [], rally: { car: true } }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.flushed === 1 && t.log.quits === 1, 'a car on a stage + Close the app: written down, then quits');
-  t = make({ answer: [], rally: { car: false } }); await wait(40); assert.ok(t.log.dialogs === 0 && t.log.flushed === 1 && t.log.quits === 1, 'no car on a stage: not asked, written down all the same');
+  t = make({ answer: [], rally: { car: true } }); await quits(t); assert.ok(t.log.dialogs === 1 && t.log.flushed === 1 && t.log.quits === 1, 'a car on a stage + Close the app: written down, then quits');
+  t = make({ answer: [], rally: { car: false } }); await quits(t); assert.ok(t.log.dialogs === 0 && t.log.flushed === 1 && t.log.quits === 1, 'no car on a stage: not asked, written down all the same');
   t = make({ answer: [], rally: { car: false, left: 'Disk full' }, response: 1 }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'a result that could not be saved is asked about');
   const start = Date.now(); t = make({ answer: null }); await wait(2100); assert.ok(t.log.quits === 1 && t.log.dialogs === 0 && Date.now() - start >= 2000, 'a page that does not answer does not block quitting');
   groups++;

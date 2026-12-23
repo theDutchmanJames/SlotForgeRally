@@ -26,8 +26,7 @@ function fieldHtml(f: SF.DbFormField, v: any, extra: any) {
   const lab = `<label for="${id}">${f.icon ? `<span class="field-label-icon" aria-hidden="true">${Icons.svg(f.icon, { size: 16, stroke: 1.8 })}</span>` : ''}${esc(ffl(f))}${f.optional && f.optionalMark !== false ? ' <span class="muted">(optional)</span>' : ''}</label>`;
   let inp;
   if (rally) {
-    const small = f.type === 'rallyrule' || f.type === 'rallystart' || f.type === 'rallystate' || f.type === 'rallypower';
-    return `<div class="field rffield${small ? '' : ' full'}" data-key="${esc(f.id)}"><span class="fu-q">${esc(ffl(f))}</span>${rally.html(f)}${fh(f) ? `<span class="muted hint">${esc(fh(f))}</span>` : ''}</div>`;
+    return `<div class="field rffield full" data-key="${esc(f.id)}"><span class="fu-q">${esc(ffl(f))}</span>${rally.html(f)}${fh(f) ? `<span class="muted hint">${esc(fh(f))}</span>` : ''}</div>`;
   }
   switch (f.type) {
     case 'longtext':

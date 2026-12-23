@@ -222,7 +222,7 @@ ok('...the rules on Home say the length of the race', (() => { const r = (s: obj
 ok('...in feet when the unit says feet', (Hs.rules({ sessionType: 'race', raceBy: 'distance', distance: 100 }, { typeLabel: 'Race', distUnit: 'ft' }).find((x: string[]) => x[0] === 'Length') || [])[1] === '328 ft');
 
 // ---- found by changing the code on purpose (mutation check): the corners ----
-const An = require('../renderer/announcer.js');
+const An = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 ok('heats with a time or with nothing said are not limited by a distance (only heats by distance are)', !Ds.isOn({ sessionType: 'heats', heatBy: 'time', distance: 100 }) && !Ds.isOn({ sessionType: 'heats', distance: 100 }));
 ok('the laps left are never below 0, and the laps to drive are whole laps', Ds.look(10, 12, 10, null).lapsLeft === 0 && Ds.look(10, 12, 10, null).left === 0 && Ds.look(10, 1, 2.7, null).lapsTarget === 2 && Ds.look(10, 1, 2.7, null).target === 20);
 ok('1000 m is a kilometre and 999 m is not', Ds.text(1000, 'm') === '1.00 km' && Ds.text(999, 'm') === '999 m' && Ds.text(999.4, 'm') === '999 m');

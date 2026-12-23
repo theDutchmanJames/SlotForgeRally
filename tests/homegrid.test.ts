@@ -1,7 +1,7 @@
 // 1.25.0: the cards of Home in a grid. The pure rules (homegrid.js): the list of cards and their options, a grid that always holds together (every card at most once,
 // 2.4.0: Start a race is not in it, it runs across the top of Home), the changes Customize makes, and the grid Home has until one is saved.
 const fs = require('fs');
-const G = require('../renderer/homegrid.js');
+const G = require('../renderer/homecards.js').Grid; // (the rules of homegrid.js for the cards of the lap race)
 require('../renderer/livegrid.js');
 let fails = 0;
 /** A board of the Home grid (HomeGrid: the grid's boards): its cell, its span and the card with its options. */

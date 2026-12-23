@@ -19,7 +19,7 @@ const WidgetsLib = (function (root: any) {
   const Bo = typeof module !== 'undefined' ? require!('./boardorder.js') : root.BoardOrder; // the order of a leaderboard (Order by)
   const Ww = typeof module !== 'undefined' ? require!('./weatherwidgets.js') : root.WxW; // Weather widget options
   const Tyw = typeof module !== 'undefined' ? require!('./tyrewidgets.js') : root.TyreWidgets; // Tyre Wear widget options
-  const Re = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine; // the one way a time is written
+  const LF: typeof LapFacts = typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts; // the one way a time is written
   const Ds = typeof module !== 'undefined' ? require!('./distance.js') : root.Distance; // Distance Racing: the distance widgets (the options, the words)
   const Aio = typeof module !== 'undefined' ? require!('./allinone.js') : root.AllInOne;
   const Stw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
@@ -1185,7 +1185,7 @@ const WidgetsLib = (function (root: any) {
     const d = HEATLIST_OPTIONS.find(x => x.key === k);
     return o && o[k] !== undefined ? o[k] : d!.default;
   };
-  const timeText = (ms: number) => Re.fmtTime(ms);
+  const timeText = (ms: number) => LF.fmtTime(ms);
   const hlFigure = (r: SF.HeatLiteRow, by: string) =>
     by === 'points'
       ? String(r.points || 0)
@@ -1332,7 +1332,7 @@ const WidgetsLib = (function (root: any) {
   // v: { heat, all } in milliseconds (a missing or not finite one is a dash)
   function totalTimeHtml(v: { heat: number; all: number }, opt: SF.WidgetOptions) {
     const sc = ttScope(opt),
-      text = (x: number) => Re.fmtTime(x); // (a time that is not a number is a dash)
+      text = (x: number) => LF.fmtTime(x); // (a time that is not a number is a dash)
     return sc === 'all'
       ? text(v && v.all)
       : sc === 'both'

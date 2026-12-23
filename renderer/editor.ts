@@ -697,7 +697,10 @@ function rvPreview(box: HTMLElement, o: ReturnType<typeof ResultsView.clean>, de
   const stage = box.querySelector?.('#rv-stage');
   if (!stage || typeof WidgetPreview === 'undefined' || typeof ResultsView === 'undefined') return;
   try {
-    const S = WidgetPreview.state({ type: 'leaderboard' }, { layout: {}, imageSets: [], chartDesigns: [] }),
+    const S = WidgetPreview.state(
+        { type: 'leaderboard', previewContext: { rallyState: null } },
+        { layout: {}, imageSets: [], chartDesigns: [] }
+      ),
       eng = S.eng,
       cut = (list: unknown[] | null | undefined) => (list || []).slice(0, rvPreviewCount),
       sample = Object.create(eng);

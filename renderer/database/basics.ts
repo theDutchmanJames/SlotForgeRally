@@ -312,7 +312,8 @@ function attachFrames(
 const limitText = (i: SF.RaceSetup) => {
   const laps = (n: unknown) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
     mins = (n: unknown) => `${n} min`,
-    dist = () => (i.distance === '' || i.distance === undefined ? '' : Distance.text(Number(i.distance), Speed.distUnitOf(state.settings))); // (1.35.0: a distance, in metres or feet)
+    dist = () =>
+      i.distance === '' || i.distance === undefined ? '' : LapFacts.distanceText(Number(i.distance), Speed.distUnitOf(state.settings)); // (1.35.0: a distance, in metres or feet)
   switch (i.sessionType) {
     case 'race':
       return i.raceBy === 'time'

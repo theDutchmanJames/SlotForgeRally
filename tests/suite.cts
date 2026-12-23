@@ -216,6 +216,7 @@ module.exports = [
   ['richtext.test.js', 'plain'],
   ['report.test.js', 'plain'],
   ['screens.test.js', 'plain'],
+  ['screens-lap.test.js', 'plain'],
   ['server.test.js', 'plain'],
   ['securityaudit.test.js', 'plain'],
   ['engineaudit.test.js', 'plain'],

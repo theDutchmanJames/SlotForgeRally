@@ -183,7 +183,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const x: unknown = g ? val(g) : '';
     return x === undefined || x === null ? '' : x;
   };
-  // (the fields of a rally record, such as the rules of a rulebook or the entries of a rally: rallyforms.ts keeps their values)
+  // (the fields of a rally record, such as the rules a stage has of its own or the setups of a car: rallyforms.ts keeps their values)
   let formDrawn = false;
   const rally =
     typeof RallyForms !== 'undefined' && fields.some(f => RallyForms.has(f.type))
@@ -306,14 +306,9 @@ function openForm(e: string, item?: any, preset?: any) {
       ? {}
       : {
           navLabel: `The sections of this ${s.label.toLowerCase()}`,
-          caption: e === 'slotcars' ? 'This car' : sheet || rally ? `This ${s.label.toLowerCase()}` : 'This system',
+          caption: e === 'slotcars' ? 'This car' : sheet ? `This ${s.label.toLowerCase()}` : 'This system',
           save: `Save ${s.label.toLowerCase()}`,
-          usedNone:
-            e === 'tracks'
-              ? 'No race setup races on it yet.'
-              : e === 'rulebooks'
-                ? 'No rally uses it yet. Choose it in a rally.'
-                : 'Not used yet. Choose it under Rules and systems in a race setup.',
+          usedNone: e === 'tracks' ? 'No race setup races on it yet.' : 'Not used yet. Choose it under Rules and systems in a race setup.',
           usedIcon: 'racesetups',
           ...(sheet ? { more: DbSheet.moreHtml(e, item) } : {})
         };
@@ -406,7 +401,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const pic = track.picture
       ? `<img src="${esc(track.picture)}" alt="">`
       : `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span>`;
-    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed track')}</b><small>${esc(lanes)}${track.length ? ` · ${esc(Distance.text(track.length, dUnit()))}` : ''}</small></p>`;
+    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed track')}</b><small>${esc(lanes)}${track.length ? ` · ${esc(LapFacts.distanceText(track.length, dUnit()))}` : ''}</small></p>`;
     drawTrackCards();
   };
   // (2.4.0, Setup Sheet) the tracks as cards under the choice: the picture (or a drawn oval with its lanes), the name, the lanes and the length; the
@@ -430,7 +425,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const html = (state.refs.tracks || [])
       .map(t => {
         const n = Number(t.lanes) > 0 ? Number(t.lanes) : 0;
-        return `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : oval(n)}<span><b>${esc(t.name || 'Unnamed track')}</b><small>${n ? `${n} ${n === 1 ? 'lane' : 'lanes'}` : 'lanes not set'}${t.length ? ' · ' + esc(Distance.text(t.length, dUnit())) : ''}</small></span></button>`;
+        return `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : oval(n)}<span><b>${esc(t.name || 'Unnamed track')}</b><small>${n ? `${n} ${n === 1 ? 'lane' : 'lanes'}` : 'lanes not set'}${t.length ? ' · ' + esc(LapFacts.distanceText(t.length, dUnit())) : ''}</small></span></button>`;
       })
       .join('');
     if (grid.innerHTML !== html) grid.innerHTML = html;
@@ -558,13 +553,11 @@ function openForm(e: string, item?: any, preset?: any) {
           })
         : sheet
           ? DbSheet.rail(e, v, sheetCtx)
-          : rally
-            ? rally.words(e, v).rail
-            : SystemWords.rail(e, v, {
-                ...rctx,
-                defaults: defaultsOf,
-                lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
-              });
+          : SystemWords.rail(e, v, {
+              ...rctx,
+              defaults: defaultsOf,
+              lists: { types: PT_DEFAULTS, rules: [], levels: dmDef.levels, incidents: dmDef.incidents, failures: dmDef.failures }
+            });
     const visible: Record<string, boolean> = {};
     sections.forEach(x => {
       visible[x.id] = x.groups.some(g => g.fields.some(f => isShown(f, getValue)));
@@ -596,7 +589,7 @@ function openForm(e: string, item?: any, preset?: any) {
         ? {
             track: (state.refs.tracks || []).find(t => t.id === v.track) || null,
             rotation: ((state.refs.rotationsetups || []).find(r => r.id === v.rotation) || {}).name || '',
-            dist: (n: number) => Distance.text(n, dUnit())
+            dist: (n: number) => LapFacts.distanceText(n, dUnit())
           }
         : {};
     const d =
@@ -606,9 +599,7 @@ function openForm(e: string, item?: any, preset?: any) {
           ? carSheet(v)
           : sheet
             ? DbSheet.describe(e, v, sheetCtx)
-            : rally
-              ? rally.words(e, v)
-              : SystemWords.describe(e, v, rctx);
+            : SystemWords.describe(e, v, rctx);
     const pills = byId('rspills'),
       ready = byId('rsready'),
       tile = byId('rstile');
@@ -794,7 +785,7 @@ function openForm(e: string, item?: any, preset?: any) {
         byId('f-' + f.key).value = (t as Record<string, string>)[f.key];
       });
       target.innerHTML = carTracksHtml(d);
-      if (serviceReset) byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
+      if (serviceReset) byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
     }; // (after Reset the distance since the service starts again at 0)
     if (!item) fill(CarStats.details({}, [], [], []));
     else {
@@ -896,7 +887,7 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('f-lapsSinceService').value = 0;
       byId('f-serviceDate').value = plainDate(serviceReset);
       byId('f-servicesDone').value = CarStats.servicesOf(item) + 1;
-      byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
+      byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
       syncService();
       return;
     }
@@ -1332,7 +1323,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const t = ev.target;
     if (rallyAct(t as unknown as HTMLElement, 'change')) return;
     refreshShown();
-    if (rally) redrawRally(rally.fields.filter(f => ['rallyroles', 'rallysplits', 'rallyplan'].includes(f.type)).map(f => f.id || f.key)); // (they follow the other fields)
+    if (rally) redrawRally(rally.fields.filter(f => ['rallyroles', 'rallysplits'].includes(f.type)).map(f => f.id || f.key)); // (they follow the other fields)
     if (t?.dataset?.twmeta) {
       onInput(ev);
       if (t.dataset.twkey !== 'name' && twt[t.dataset.twmeta]?.name.trim()) {
@@ -1606,14 +1597,6 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('err').textContent =
         'Please fill in ' + s.title.map((k: string) => s.fields.find((f: SF.DbField) => f.key === k).label).join(' or ') + '.';
       return;
-    }
-    if (rally) {
-      const done = rally.finish(built);
-      if ('error' in done) {
-        byId('err').textContent = done.error;
-        return;
-      }
-      Object.assign(built, done.patch);
     }
     saving = true; // (a second click while the first is being written would add the row twice)
     try {
