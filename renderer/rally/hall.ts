@@ -341,6 +341,11 @@ const RallyHallLib = (function (root: any) {
       const d = deskOf(s.stage, s.lane);
       if (!d) return empty(noDesk(s.stage));
       if (quiet(s.stage, d)) return empty();
+      // (the start lights on the board are gone: nobody pressed Abort, but the green will not come)
+      if (s.kind === 'countdownLost')
+        return d.data.state === 'Countdown'
+          ? command(s.stage, 'abort', s.lane ? { lane: s.lane } : {}, { nowUs: s.tUs, wall: wallAt(s.tUs), by: 'Board' })
+          : empty();
       see(s.tUs);
       return settle(join(empty(), d.status(s)));
     }

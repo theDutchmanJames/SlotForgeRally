@@ -23,7 +23,8 @@ const RallyBoardsLib = (function (root: any) {
   // USB chips on Arduinos, their copies and ESP32 boards: a new port with one of these may be a Rally board
   const USB_VENDORS: Record<number, string> = { 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x1a86: 'CH340', 0x10c4: 'CP210x', 0x0403: 'FTDI' };
   const CUT_MARGIN_MS = 200,
-    SILENT_MS = 1500;
+    SILENT_MS = 1500,
+    GO_LATE_MS = 2500; // (a green this much later than planned does not come any more)
 
   // the next free letter for a new board
   const nextLetter = (used: Iterable<string | null>) => {
@@ -124,6 +125,7 @@ const RallyBoardsLib = (function (root: any) {
       byPower: boolean; // armed to begin with the power: its RB is the time
       cutOn: boolean;
       phase: 'idle' | 'armed' | 'countdown' | 'running'; // as far as the app has told the board and heard from it
+      goBy: number; // when the green of the countdown must have been heard (now(); Infinity: no countdown on the board)
       jumpStops: boolean; // the board ends the countdown on a jump by itself
       stopped: boolean; // a marshal stop holds the slot until P 1 or CLR
       lit: boolean; // lamps of the last run may still burn
@@ -160,6 +162,7 @@ const RallyBoardsLib = (function (root: any) {
       byPower: false,
       cutOn: false,
       phase: 'idle',
+      goBy: Infinity,
       jumpStops: false,
       stopped: false,
       lit: false,
@@ -296,6 +299,20 @@ const RallyBoardsLib = (function (root: any) {
         // (countdown: the engine started it itself)
       }
     }
+    // the board has no countdown any more, or never had it (its safe state, a restart, a START it refused or did not hear): the desk goes back to ready
+    // instead of waiting for a green that does not come
+    function countdownLost(u: Unit, only?: number) {
+      u.slots.forEach((x, i) => {
+        if (x.phase !== 'countdown' || (only !== undefined && only !== i)) return;
+        x.phase = 'idle';
+        x.goBy = Infinity;
+        const stage = stageOf(uidOf(u), i + 1);
+        if (stage === null) return;
+        const lane = laneOf(stage, i + 1);
+        hint('countdownLost', u, `Stage ${stage}: the start lights on the board stopped. Start again`, { stage });
+        sayStatus({ stage, kind: 'countdownLost', ...(lane ? { lane } : {}), tUs: tUs(now()), source: sourceName(u) });
+      });
+    }
     function onMessage(u: Unit, m: SF.RallyBoardMessage) {
       if ('seq' in m) return onEvent(u, m);
       const uid = uidOf(u);
@@ -319,6 +336,7 @@ const RallyBoardsLib = (function (root: any) {
           if (m.layout.slots.some(s => Object.keys(s.inputs).length + Object.keys(s.outputs).length)) keep(u, { layout: m.layout });
           return;
         case 'restart':
+          countdownLost(u);
           u.slots.forEach(s => Object.assign(s, freshSlot()));
           hint('restart', u, `${label(u)} restarted`);
           for (const slot of m.lost) {
@@ -341,11 +359,19 @@ const RallyBoardsLib = (function (root: any) {
         }
         case 'safe':
           hint('safe', u, m.on ? `${label(u)} is in its safe state: power off, reds on` : `${label(u)} is back from its safe state`);
+          if (!m.on) return;
+          for (const [i, x] of u.slots.entries()) {
+            const stage = x.phase === 'running' ? stageOf(uid, i + 1) : null;
+            if (stage !== null)
+              hint('checkRun', u, `Stage ${stage}: the board switched the power off during the run, check this run`, { stage });
+          }
+          countdownLost(u);
           return;
         case 'gone':
         case 'error':
           if (m.type === 'error' && !/^edges lost/.test(m.text)) {
             hint('refused', u, m.text);
+            if (/^refused: safe/.test(m.text)) countdownLost(u);
             return;
           }
           for (const stage of feeds(uid)) {
@@ -464,6 +490,7 @@ const RallyBoardsLib = (function (root: any) {
           }
           const st = startFor(setup, c, slotLayout(u, slot));
           x.phase = 'countdown';
+          x.goBy = now() + c.schedule.reds * c.schedule.intervalMs + c.schedule.delayMs + GO_LATE_MS;
           x.lit = true;
           x.jumpStops = st.jump === 'a';
           if (st.power !== '-') relay(st.power === 'n');
@@ -657,6 +684,8 @@ const RallyBoardsLib = (function (root: any) {
           hint(silent ? 'silent' : 'back', u, silent ? `${label(u)} does not answer` : `${label(u)} answers again`);
         }
         u.slots.forEach(appSteps);
+        // (heard the board since, and no green: a page that stood still for a while first gets to read what is waiting)
+        u.slots.forEach((x, i) => x.phase === 'countdown' && t > x.goBy && L.lastDataAt > x.goBy && countdownLost(u, i));
         // (back on the line: a power that the engine switched off in the meantime)
         if (u.check && L.settled()) {
           u.check = false;

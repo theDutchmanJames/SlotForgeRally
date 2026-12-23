@@ -154,7 +154,7 @@ declare namespace SF {
   }
   interface RallyBoardStatus {
     stage: number;
-    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff';
+    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
     /** two cars at once: whose */
     lane?: RallyLane;
     tUs: number;
@@ -170,6 +170,7 @@ declare namespace SF {
       | 'restart'
       | 'runLost'
       | 'checkRun'
+      | 'countdownLost'
       | 'marshalStop'
       | 'marshalUp'
       | 'refused'

@@ -679,7 +679,7 @@ declare namespace SF {
   }
   interface RallyStatusEvent {
     stage?: number;
-    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff';
+    kind: 'green' | 'jump' | 'maxCut' | 'powerOn' | 'powerOff' | 'countdownLost';
     lane?: RallyLane;
     tUs: number;
     source: string;

@@ -14,6 +14,9 @@ const PAGE = `window.Night={
   focus(n){Night.press(String(n),{ctrlKey:true,code:'Digit'+n});},
   key(n,k){Night.focus(n);Night.press(k);},
   slotDone(){const sc=Night.s().scene(1);return sc.view.desks.every(d=>d.state==='Idle'||d.state==='Closed')&&sc.where.every(w=>!w.group);},
+  // what the board of stage 1 said last
+  board(){const L=typeof HallDevices==='undefined'?null:HallDevices.boards?.ids?.().map(i=>HallDevices.boards.link(i)).find(l=>l?.connected);
+    return L?' | '+L.lastLines.slice(-30).map(l=>(l.out?'> ':'< ')+l.text).join(' | '):'';},
   presses:{},
   f5(stage){
     const s=Night.s(),d=s.hall.desk(stage).data;
@@ -27,7 +30,7 @@ const PAGE = `window.Night={
     Night.s().clock.rate(rate);
     try{
       while(!end()){
-        if(Date.now()-t0>ms)throw Error('Too slow: '+only.map(Night.state));
+        if(Date.now()-t0>ms)throw Error('Too slow: '+only.map(Night.state)+Night.board());
         const dlg=document.querySelector('dialog[open]');if(dlg)throw Error('A window nobody asked for: '+dlg.innerText);
         if(only.includes(hand))Night.f5(hand);
         if(Date.now()-last>40){

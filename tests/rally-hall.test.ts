@@ -586,3 +586,29 @@ test('one track as two stages: a car on one keeps the other free, and an idle tw
   b.ok(1, 'dnf', { reason: 'stopped' }, 'Director');
   assert.equal(b.cmd(2, 'arm').error, undefined, 'the track is free again');
 });
+
+test('the start lights on the board are gone: the desk is ready again, and a car that runs already is left alone', () => {
+  const b = bench(),
+    lost = () => b.hall.status({ stage: 1, kind: 'countdownLost', tUs: b.now, source: 'board:A' });
+  b.ok(
+    1,
+    'call',
+    { entryId: b.hall.view(b.now).desks.find((d: Any) => d.stage === 1).order[0], override: true, reason: 'test' },
+    'Director'
+  );
+  b.ok(1, 'arm');
+  b.ok(1, 'start');
+  assert.equal(b.state(1), 'Countdown');
+  const r = lost();
+  assert.equal(b.state(1), 'Ready');
+  assert.ok(
+    r.out.some((c: Any) => c.cmd === 'abortCountdown'),
+    'the board is told as well'
+  );
+  b.ok(1, 'start');
+  b.wait(5);
+  b.green(1);
+  assert.equal(b.state(1), 'Running');
+  lost();
+  assert.equal(b.state(1), 'Running');
+});

@@ -371,3 +371,60 @@ test('two cars at once on one group of pins: the board says what is missing, and
 test('PINS.txt names the lane of each group of pins', () => {
   assert.match(lanes().B.pinsFor('00C0FFEE'), /Slot 1: Stage 4 lane 1[^]*Slot 2: Stage 4 lane 2/);
 });
+
+test('a countdown the board no longer has is told: its safe state, a START it refused, a restart; a green that is only late is not', () => {
+  const go = { cmd: 'countdown', stage: 2, schedule: { reds: 5, intervalMs: 1000, delayMs: 700 }, onJump: 'abort', maxCutUs: 120e6 },
+    ready = () => {
+      const h = hall([A()], { sources: DATA });
+      h.B.setStage(2, { type: 'pointToPoint', startType: 'standing', clockFrom: 'green', power: 'countdown' });
+      h.run(3000);
+      return h;
+    },
+    kinds = (h: ReturnType<typeof hall>) =>
+      h.status.filter(s => s.stage === 2 && s.kind !== 'powerOn' && s.kind !== 'powerOff').map(s => s.kind);
+  // the page stands still, so the board hears nothing for longer than its safe time
+  const still = (h: ReturnType<typeof hall>, ms: number) => {
+    const { keepalive } = h.units[0].link;
+    h.units[0].link.keepalive = () => {};
+    h.run(ms);
+    h.units[0].link.keepalive = keepalive;
+  };
+  const safe = ready();
+  safe.B.command(go);
+  safe.run(1500);
+  still(safe, 3000);
+  safe.run(9000);
+  assert.deepEqual(kinds(safe), ['countdownLost']);
+  assert.equal(safe.hints.filter(x => x.kind === 'countdownLost').length, 1, 'once');
+  // and it starts again
+  safe.B.command({ cmd: 'abortCountdown', stage: 2 });
+  safe.B.command(go);
+  safe.run(6500);
+  assert.deepEqual(kinds(safe), ['countdownLost', 'green']);
+
+  const refused = ready();
+  still(refused, 2600);
+  refused.B.command(go);
+  refused.run(50);
+  assert.deepEqual(kinds(refused), ['countdownLost']);
+
+  const restart = ready();
+  restart.B.command(go);
+  restart.run(1500);
+  restart.units[0].sim.start();
+  restart.run(9000);
+  assert.deepEqual(kinds(restart), ['countdownLost']);
+
+  // the page hears the green almost four seconds late, together with the lines before it
+  const late = ready();
+  late.B.command(go);
+  late.run(5000);
+  const { feed } = late.units[0].link,
+    kept: Uint8Array[] = [];
+  late.units[0].link.feed = (b: Uint8Array) => kept.push(b);
+  late.run(4400);
+  late.units[0].link.feed = feed;
+  kept.forEach(b => feed(b));
+  late.run(3000);
+  assert.deepEqual(kinds(late), ['green']);
+});
