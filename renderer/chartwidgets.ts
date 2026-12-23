@@ -452,7 +452,7 @@ const ChartWidgetsLib = (function (root: any) {
         old.snapshot.every(
           (p: { laps: number[]; bad: boolean[] }, i: number) =>
             p.laps.length === cars[i].laps.length &&
-            p.laps.every((v: number, n: number) => v === cars[i].laps[n]) &&
+            p.laps.every((v: number, n: number) => Object.is(v, cars[i].laps[n])) && // (NaN: a stage without a time, in a rally)
             p.bad.length === (cars[i].bad || []).length &&
             p.bad.every((v: boolean, n: number) => v === (cars[i].bad || [])[n])
         );

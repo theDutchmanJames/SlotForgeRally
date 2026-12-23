@@ -153,6 +153,7 @@ const LapHighlightsLib = (function (root: any) {
   function dispose(n: any) {
     // any: a mounted widget node (WidgetView.mount) that keeps its lap state
     for (const el of n.lapTargets || []) cancel(el);
+    if (n.el) cancel(n.el); // (its layers were made with the widget: a stage without news never became a target)
     n.lapTargets?.clear();
     n.lapSeen?.clear();
     n.lapActive?.clear();

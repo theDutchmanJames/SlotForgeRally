@@ -142,6 +142,8 @@ module.exports = [
   ['widgetborrow.test.js', 'node-test'],
   ['racesetuprewrite.test.js', 'plain'],
   ['chartwidgets.test.js', 'plain'],
+  ['charteditor.test.js', 'node-test'],
+  ['mic-permission.test.js', 'node-test'],
   ['strategywidgets.test.js', 'plain'],
   ['resultsview.test.js', 'plain'],
   ['help-current.test.js', 'plain'],
@@ -365,4 +367,5 @@ module.exports = [
   ['rallylibrary.test.js', 'node-test'],
   ['rallyguard.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
+  ['electronchecks.test.js', 'node-test'],
 ];

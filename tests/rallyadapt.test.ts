@@ -137,6 +137,47 @@ test('charts of the stages', () => {
   assert.ok(Charts.METRICS.some((m: Any) => m[0] === 'gap'));
 });
 
+test('a Delta Trend shows the gap to the best time of each stage, not "no reference"; a time of its own stays', () => {
+  const draw = (d: Any) => T.content({ type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width: 500, height: 300 } }, S('final', 4, { chartDesigns: [{ id: 'x', name: 'x', history: 'all', ...d }] })).html; // prettier-ignore
+  const gap = draw({ style: 'trend', metric: 'gap', reference: 'none' });
+  assert.match(gap, /<svg/);
+  for (const reference of [undefined, 'track', 'record', 'personal']) assert.equal(draw({ style: 'delta', metric: 'lap', reference }), gap);
+  assert.match(draw({ style: 'delta', metric: 'lap', reference: 'manual', manual: 30 }), /<svg/);
+});
+
+test('the positions after each stage wait for cars with a time on every stage, and say so in the words of a rally', () => {
+  const w = { type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width: 500, height: 300 } },
+    draw = (moment: string) =>
+      T.content(w, S(moment, 4, { chartDesigns: [{ id: 'x', name: 'x', style: 'position', history: 'all' }] })).html;
+  assert.match(draw('final'), /<svg/);
+  assert.match(draw('now'), /This chart starts when the cars have a time on every stage/);
+});
+
+test('a chart of a rally with stages that have no time yet is not built again while nothing changes', () => {
+  const designs = [{ id: 'x', name: 'x', style: 'heat', history: 'all' }],
+    s = S('now', 4, { chartDesigns: designs }),
+    w = { type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width: 500, height: 300 } },
+    real = performance.now;
+  let at = 1000,
+    reads = 0;
+  try {
+    performance.now = () => at;
+    const html = T.content(w, s).html,
+      eng = (A.chartState(s, 'lap') as Any).eng;
+    assert.ok(eng.cars.some((c: Any) => c.laps.some(Number.isNaN)));
+    // (a chart that is built again asks for the names again)
+    for (const c of eng.cars) {
+      const name = c.driverName;
+      Object.defineProperty(c, 'driverName', { get: () => (reads++, name) });
+    }
+    at += 300;
+    assert.equal(T.content(w, s).html, html);
+    assert.equal(reads, eng.cars.length, 'read once, to compare');
+  } finally {
+    performance.now = real;
+  }
+});
+
 test('the previews of the tools show the sample rally', () => {
   assert.equal(W.sampleOf(W.def('name'), 0, { opt: { stageFrom: 'fixed', stageNo: 4 } }), 'Sanne de Vries');
   assert.match(W.sampleOf(W.def('raclock'), 0, { opt: {} }), /34\.17/);

@@ -266,6 +266,8 @@ const RallyAdaptLib = (function (root: any) {
         const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
           d = (S.chartDesigns || []).find((x: SF.ChartDesign) => x.id === w.opt?.chartDesign);
         if (d?.style === 'track') return { html: '<div class="race-chart-empty">This chart needs the laps of a lap race. Choose another style in the Chart Editor.</div>' }; // prettier-ignore
+        if (d?.style === 'delta' && d.reference !== 'manual')
+          return C.content(w, { ...chartState(S, 'gap'), chartDesigns: [toStageBest(d)] });
         return C.content(w, chartState(S, d?.metric));
       }
       case 'leaderboard': {
@@ -282,6 +284,14 @@ const RallyAdaptLib = (function (root: any) {
   }
   const DEFAULT = { stage: '{carno} {name}  {time}', event: '{event}' };
   const escaped = (f: SF.RallyFrame, v: any) => Object.fromEntries(Object.entries(V.texts(f, v)).map(([k, x]) => [k, RW().esc(x)])); // any: the values of a widget
+  // A Delta Trend compares with one lap time for the whole race; the stages of a rally each have their own best time, so it shows the gap to the stage best.
+  // (kept per design, so the chart is not built again on every tick)
+  const deltas = new WeakMap<SF.ChartDesign, SF.ChartDesign>();
+  function toStageBest(d: SF.ChartDesign): SF.ChartDesign {
+    let x = deltas.get(d);
+    if (!x) deltas.set(d, (x = { ...d, style: 'trend', metric: 'gap', reference: 'none' }));
+    return x;
+  }
   // the state a chart draws from; kept while the frame is the same, so the chart is not built again on every tick
   const charts = new WeakMap<object, Map<string, Shared>>();
   function chartState(S: Shared, metric = 'lap'): Shared {
