@@ -39,6 +39,15 @@ invalid((p)=>p.items.layouts[0].name='<img src=x onerror=alert(1)>');invalid((p)
 invalid((p)=>p.items.layouts[0].widgets[0].type='external-code');invalid((p)=>p.items.layouts.push(p.items.layouts[0]));invalid((p)=>delete p.items.chartdesigns);invalid((p)=>p.themes[0].colors.bg='red;display:none');invalid((p)=>p.items.layouts[0].custom={private:1});
 const proto=JSON.parse(JSON.stringify(pack).replace('"ratioW":16','"__proto__":{"polluted":true},"ratioW":16'));assert.throws(()=>P.validate(proto),/unsupported property/);assert.equal(({} as { polluted?: unknown }).polluted,undefined);
 const future=new P.Store(path.join(tmp,'future.json'),'1.99.1');assert.throws(()=>future.install(pack),/Update SlotForge/);
+// A kind that this version of the app does not have is left out and named; the rest comes in, and a library with such a pack stays readable.
+const older={...structuredClone(pack),manifest:{...manifest,id:'club.older'},items:{...structuredClone(pack.items),oldrules:[{id:'v',name:'Rivals',track:'t'},{id:'w'}],oldkind:[]}};
+const slim=P.validate(older,'1.99.2');assert.deepEqual(slim.left,{oldrules:2});assert.deepEqual(Object.keys(slim.items).sort(),Object.keys(pack.items).sort());
+assert.equal(P.validate(pack,'1.99.2').left,undefined);assert.deepEqual(P.summary(slim).left,{oldrules:2});
+assert.throws(()=>P.validate({...older,items:{oldrules:[{id:'v'}]},themes:[]},'1.99.2'),(e: Error & {left?: unknown})=>/no content/.test(e.message)&&JSON.stringify(e.left)==='{"oldrules":1}');
+assert.throws(()=>P.validate({...pack,left:{x:'<b>'}},'1.99.2'),/left out/);assert.throws(()=>P.validate({...older,items:{...older.items,oldrules:'x'}},'1.99.2'),/Unsupported content type/);
+const olderFile=path.join(tmp,'older.json');fs.writeFileSync(olderFile,JSON.stringify({format:'slotforge-pack-library',version:1,packs:[{pack:older,enabled:true}]}));
+const olderStore=new P.Store(olderFile,'1.99.2');assert.equal(olderStore.error,'');assert.deepEqual(olderStore.list().packs[0].left,{oldrules:2});assert.equal(olderStore.copy(db,'club.older').layouts,1);
+olderStore.disableAll();assert.deepEqual(new P.Store(olderFile,'1.99.2').list().packs[0].left,{oldrules:2},'the installed pack still says it');
 // Disk failures never leave a half-installed in-memory catalogue.
 const atomic=D.writeAtomic;D.writeAtomic=()=>{throw Error('disk full');};const before=JSON.stringify(store.state);assert.throws(()=>store.install({...pack,manifest:{...manifest,version:'1.2.0'}}),/disk full/);assert.equal(JSON.stringify(store.state),before);D.writeAtomic=atomic;
 fs.writeFileSync(path.join(tmp,'broken.json'),'not json');const broken=new P.Store(path.join(tmp,'broken.json'),'1.99.2');assert(broken.list().error);assert.throws(()=>broken.install(pack),/could not be loaded/);assert.equal(fs.readFileSync(broken.file,'utf8'),'not json');

@@ -24,7 +24,7 @@ const ContentPacksPage = (() => {
         .concat(p.themes.length ? [`${p.themes.length} theme${p.themes.length === 1 ? '' : 's'}`] : [])
         .join(' · ');
     const manifest = (p: SF.ContentPackView) =>
-      `<p class="muted">${h(p.manifest.author)} · Version ${h(p.manifest.version)} · ${h(p.manifest.license)}</p><p>${h(p.manifest.description)}</p><p class="muted">${h(counts(p))}</p>`;
+      `<p class="muted">${h(p.manifest.author)} · Version ${h(p.manifest.version)} · ${h(p.manifest.license)}</p><p>${h(p.manifest.description)}</p><p class="muted">${h(counts(p))}</p>${p.left ? `<p role="note">${h(trLeftText(p.left))}</p>` : ''}`;
     const fields = [
       ['id', 'Pack ID', 'club.race-night'],
       ['name', 'Pack name', 'Club Night Collection'],
@@ -105,6 +105,7 @@ const ContentPacksPage = (() => {
         return perform(async () => {
           pending = null;
           const p = await api.packsOpen();
+          if (p.refused) return [p.refused, trLeftText(p.left)].filter(Boolean).join(' ');
           pending = p.canceled ? null : p;
           return p.canceled ? 'No file chosen.' : 'Review the selected pack before installing.';
         });
@@ -117,8 +118,9 @@ const ContentPacksPage = (() => {
       if (b.id === 'pack-install')
         return perform(async () => {
           await api.packsInstall();
+          const left = trLeftText(pending && pending.left);
           pending = null;
-          return 'Pack installed. Add its content or apply a theme when you are ready.';
+          return ['Pack installed. Add its content or apply a theme when you are ready.', left].filter(Boolean).join(' ');
         });
       if (b.id === 'pack-recover') {
         if (

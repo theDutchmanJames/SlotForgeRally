@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const D=require('../db'),P=require('../contentpacks');
 /** An ipcMain handler packipc.ts registers (packs:list, packs:open, ...), with the field of a reply this test reads. */
-type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocked?: boolean }>;
+type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocked?: boolean; left?: Record<string, number>; refused?: string }>;
 (async()=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sf-packipc-')),db=new D(path.join(tmp,'db.json')),handlers: Record<string, PackIpcTestHandler>={};let racing=false;
  const sender={mainFrame:{}},win={webContents:sender,isDestroyed:()=>false},event={sender,senderFrame:sender.mainFrame};
@@ -18,6 +18,10 @@ type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocke
  choose=async()=>{racing=true;return {filePaths:[input]};};await assert.rejects(()=>call('open'),/Finish/);racing=false;await assert.rejects(()=>call('install'),/review/);
  // A failed read cannot leave an older pending file installable.
  choose=async()=>({filePaths:[input]});await call('open');fs.writeFileSync(input,'invalid');await assert.rejects(()=>call('open'),/readable/);await assert.rejects(()=>call('install'),/review/);
+ // A kind that the app does not have: named at the review and with the installed pack; with nothing else in the file it is refused, and named too.
+ fs.writeFileSync(input,JSON.stringify({...pack,manifest:{...pack.manifest,version:'1.1.0'},items:{...pack.items,oldkind:[{id:'x'}]}}));
+ assert.deepEqual((await call('open')).left,{oldkind:1});await call('install');assert.deepEqual(store.list().packs[0].left,{oldkind:1});
+ fs.writeFileSync(input,JSON.stringify({...pack,items:{oldkind:[{id:'x'}]}}));assert.deepEqual(await call('open'),{refused:'The pack has no content.',left:{oldkind:1}});await assert.rejects(()=>call('install'),/review/);
  await call('remove','example.test');assert.equal(db.list('chartdesigns').length,1);
  console.log('PACK IPC PASSED: owner/frame validation, staged review, race locks, dialog race, stale pending files and independent imported copies.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

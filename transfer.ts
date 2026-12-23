@@ -699,7 +699,7 @@ function plan(
   return { bundle: b, replace: rows, skipped };
 }
 
-module.exports = { FORMAT, ORDER, collect, dependencies, check, apply, titleOf, refsOf, matches, plan };
+module.exports = { leftOut, FORMAT, ORDER, collect, dependencies, check, apply, titleOf, refsOf, matches, plan };
 type TransferModule = {
   FORMAT: typeof FORMAT;
   ORDER: typeof ORDER;

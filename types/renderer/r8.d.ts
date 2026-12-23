@@ -721,6 +721,8 @@ declare namespace SF {
     enabled?: boolean;
     compatibility?: string;
     counts: Record<string, number>;
+    /** the kinds of the pack that this version of the app does not have: { kind: how many } */
+    left?: Record<string, number>;
     themes: ContentPackTheme[];
     previousVersion?: string;
     previousAuthor?: string;
