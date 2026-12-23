@@ -357,6 +357,9 @@ declare namespace SF {
     d: D;
     /** the "laps" are the stages of a rally */
     rally?: boolean;
+    /** the cars the state has, chosen or not */
+    cars: number;
+    places?: RallyPlaces;
     series: ChartWidgetSeries[];
     from: number;
     last: number;

@@ -167,18 +167,19 @@ const RallyStandingsLib = (function (root: any) {
     blocks: SF.RallyBlock[];
     blockOf: (e: SF.RallyEntry) => string;
   }
-  function compared(event: Ev, rs: readonly Result[], cfg: Cfg, at?: number): Compared {
+  interface Plan {
+    golf: boolean;
+    of: number;
+    /** how many of its first slots every group has completed */
+    most: number;
+    /** per group: its stages in the order of the plan (a rest is null), and how many of the first ones it has completed */
+    rows: { id: string; stages: (number | null)[]; done: number }[];
+  }
+  function planOf(event: Ev, rs: readonly Result[], cfg: Cfg): Plan {
     const S = event.stages.map(s => s.stage),
       list = inIt(event).filter(e => !absent(e, rs));
-    const one = (after: number, of: number, stages: number[]): Compared => ({
-      after,
-      of,
-      blocks: [{ id: '', groups: event.groups.map(g => g.id), stages, cars: list.length }],
-      blockOf: () => ''
-    });
-    // per group: its stages in the order of the plan (a rest is null), and how many of the first ones it has completed
-    let rows: { id: string; stages: (number | null)[]; done: number }[];
-    const golf = event.rotation && cfg.groups.mode !== 'none' && cfg.groups.mode !== 'free';
+    let rows: Plan['rows'];
+    const golf = !!event.rotation && cfg.groups.mode !== 'none' && cfg.groups.mode !== 'free';
     if (golf) {
       const left = Rot.stagesLeft(event, rs);
       rows = event.groups.map(g => {
@@ -202,10 +203,19 @@ const RallyStandingsLib = (function (root: any) {
       });
     }
     const busy = rows.filter(r => r.id === '*' || list.some(e => e.groupId === r.id));
-    if (!busy.length) return one(0, S.length, []);
-    const of = golf ? event.rotation!.slots : S.length,
-      most = Math.min(...busy.map(r => r.done)),
-      after = at === undefined ? most : Math.max(0, Math.min(at, golf ? of : most));
+    return { golf, of: golf && busy.length ? event.rotation!.slots : S.length, most: busy.length ? Math.min(...busy.map(r => r.done)) : 0, rows: busy }; // prettier-ignore
+  }
+  function compared(event: Ev, rs: readonly Result[], cfg: Cfg, at?: number, plan = planOf(event, rs, cfg)): Compared {
+    const list = inIt(event).filter(e => !absent(e, rs)),
+      { golf, of, most, rows: busy } = plan;
+    const one = (after: number, of: number, stages: number[]): Compared => ({
+      after,
+      of,
+      blocks: [{ id: '', groups: event.groups.map(g => g.id), stages, cars: list.length }],
+      blockOf: () => ''
+    });
+    if (!busy.length) return one(0, of, []);
+    const after = at === undefined ? most : Math.max(0, Math.min(at, golf ? of : most));
     if (busy[0].id === '*') return one(after, of, busy[0].stages.slice(0, after) as number[]);
     const sets = new Map<string, { groups: string[]; stages: number[] }>();
     for (const r of busy) {
@@ -240,17 +250,15 @@ const RallyStandingsLib = (function (root: any) {
   const keyDiff = (a: Item, b: Item) => a.keys.findIndex((k, i) => k[1] !== b.keys[i][1]);
   const STATUS_ORDER: Row['status'][] = ['ok', 'open', 'NC', 'DNS', 'EXC', 'WD'];
 
-  function standings(
-    event: Ev,
-    runs: readonly (Result | SF.RallyRunLike)[],
-    cfg: Cfg,
-    opts: { filter?: SF.RallyFilter; at?: number; nowWall?: number } = {}
-  ): SF.RallyStandings {
-    const rs = results(event, runs, cfg),
-      cmp = compared(event, rs, cfg, opts.at),
+  type Opts = { filter?: SF.RallyFilter; at?: number; nowWall?: number };
+  const standings = (event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg, opts: Opts = {}) =>
+    ranked(event, results(event, runs, cfg), cfg, opts);
+  // (rs: official results; plan: of all the results, when rs are only the ones of the first slots, see history())
+  function ranked(event: Ev, rs: readonly Result[], cfg: Cfg, opts: Opts = {}, plan?: Plan): SF.RallyStandings {
+    const cmp = compared(event, rs, cfg, opts.at, plan),
       out = excluded(rs);
     const away = new Set(rs.some(Rot.isRun) ? inIt(event).filter(e => absent(e, rs)) : []);
-    const everyoneDone = cfg.results.whileRunning === 'stagesDone' && opts.at === undefined;
+    const everyoneDone = cfg.results.whileRunning === 'stagesDone' && (opts.at === undefined || !!plan);
     if (everyoneDone && cmp.blocks.length) {
       cmp.blocks = [
         {
@@ -385,6 +393,58 @@ const RallyStandingsLib = (function (root: any) {
       }
     }
     return { stamp: stampOf(event, rs, cfg, opts.nowWall), after: cmp.after, of: cmp.of, blocks: cmp.blocks, rows };
+  }
+  // ---- the places through the rally ----
+  // The standings as they were after every slot that all groups have completed, worked out again from the results as they are now: a correction or a
+  // penalty changes the past slots as well. Each one is ranked by the rule above on the results of those slots only; the last one is the live standings.
+  // Without a rotation the slots are the stages that everybody (free order: every group) has completed. With one, `stage` has the places after every
+  // stage of the event too: from the moment that every car has run it and the stages before it.
+  function history(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg): SF.RallyPlaces {
+    const rs = results(event, runs, cfg),
+      plan = planOf(event, rs, cfg),
+      { golf, rows, most } = plan,
+      entry = new Map(event.entries.map(e => [e.entryId, e]));
+    // (the blocks stand below each other, as in the list of the standings)
+    const point = (n: number, open: boolean, st: SF.RallyStandings): SF.RallyPlacePoint => {
+      const at: Record<string, number> = {},
+        blocks: SF.RallyPlacePoint['blocks'] = [];
+      let before = 0;
+      for (const b of st.blocks) {
+        const list = st.rows.filter(r => r.block === b.id && r.pos !== null);
+        for (const r of list) at[r.entryId] = before + r.pos!;
+        if (list.length) blocks.push([b.id, before]);
+        before += list.length;
+      }
+      return { n, open, blocks, at };
+    };
+    const first = (r: Plan['rows'][number], k: number) => r.stages.slice(0, k).filter(s => s !== null),
+      sets = (k: number) => new Set(rows.map(r => first(r, k).slice().sort((a, b) => a - b).join())).size, // prettier-ignore
+      upTo = (k: number) => {
+        const of = new Map(rows.map(r => [r.id, new Set(first(r, k))])),
+          any = new Set(rows.flatMap(r => first(r, k)));
+        return rs.filter(r => (of.get('*') || of.get(entry.get(r.entryId)?.groupId || '') || any).has(r.stage));
+      };
+    // (ranked on the stages done: the slot that is running counts already, so the live standings come after the last completed slot)
+    const ahead = cfg.results.whileRunning === 'stagesDone' && rs.filter(Rot.isRun).length > upTo(most).filter(Rot.isRun).length,
+      slot = Array.from({ length: most }, (_, i) => i + 1).map(k =>
+        point(
+          rows[0].id === '*' ? rows[0].stages[k - 1]! : k,
+          sets(k) > 1,
+          k === most && !ahead ? ranked(event, rs, cfg) : ranked(event, upTo(k), cfg, { at: k }, plan)
+        )
+      );
+    if (ahead) slot.push({ ...point(most + 1, true, ranked(event, rs, cfg)), now: true });
+    const out: SF.RallyPlaces = { by: golf ? 'slot' : rows[0]?.id === '*' ? 'all' : 'group', slot };
+    if (!golf) return out;
+    out.stage = [];
+    const all = { ...cfg, groups: { ...cfg.groups, mode: 'none' as const } };
+    for (let n = 1; n <= event.stages.length; n++) {
+      const part = { ...event, stages: event.stages.slice(0, n), rotation: null },
+        mine = rs.filter(r => part.stages.some(s => s.stage === r.stage));
+      if (planOf(part, mine, all).most < n) break;
+      out.stage.push(point(event.stages[n - 1].stage, false, ranked(part, mine, all)));
+    }
+    return out;
   }
   // the gap a table shows: "–" for the leader, "+0.71", or "3/5" in the other blocks
   const gapText = (row: Row, cfg: Cfg, to: 'leader' | 'carInFront' = 'leader') =>
@@ -623,6 +683,7 @@ const RallyStandingsLib = (function (root: any) {
     stageResults,
     compared,
     standings,
+    history,
     gapText,
     stampOf,
     matrix,

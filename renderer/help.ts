@@ -712,10 +712,10 @@ const Help = (() => {
           note: 'Laps and stage times as a chart',
           body: `<ul>
             <li>Make a design in <b>Customization → Chart Editor</b>. Then add <b>Charts → Rally Chart</b> to a layout and choose it there.</li>
-            <li>Kinds of chart: Lap Trend, Driver Comparison, Delta Trend, Lap Time Spread, Lap Distribution, Position History and Lap Heatmap.</li>
-            <li><b>Live Track</b> does not work in a rally; the widget says so.</li>
+            <li>Kinds of chart: Stage Times, Driver Comparison, Delta Trend, Spread of the Stage Times, Distribution, Position History and Stage Heatmap.</li>
+            <li><b>Position History</b> shows the places after each slot, or after each stage. A dashed line is provisional: the groups had run different stages.</li>
             <li>Changing a design changes every widget that uses it. Duplicate it first to try something else.</li>
-            <li>The preview in the editor uses sample laps. A chart only shows times; it never changes a result.</li>
+            <li>The preview in the editor uses the sample rally. A chart only shows times; it never changes a result.</li>
           </ul>`
         },
         {

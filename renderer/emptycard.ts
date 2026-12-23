@@ -195,7 +195,7 @@ const EmptyCardLib = (function (root: any) {
       tone: '',
       icon: 'board',
       one: 'chart design',
-      lead: 'A chart design is a reusable race chart. Make one, then use it in a layout.',
+      lead: 'A chart design is a reusable chart of the rally. Make one, then use it in a layout.',
       adds: ['What the chart shows, and how it looks', 'Used by every layout that shows it']
     },
     rows: {
