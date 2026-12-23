@@ -171,7 +171,6 @@ const EventCheckLib = (function (root: any) {
   // ---- scrutineering in words ----
   // the limit a class sets for a measured item: 'Classic max 58 mm'
   const FIELD: Record<string, string> = { rearAxleMm: 'mm', weightG: 'g' };
-  const LABEL: Record<string, string> = { firstRallied: 'first rallied', rearAxleMm: 'rear axle', weightG: 'weight' };
   function limitText(event: Pick<Event, 'classes'>, e: Pick<SF.RallyEntry, 'classId'>, field: string | undefined): string {
     const c = event.classes.find(x => x.id === e.classId),
       rules = (c?.rules || []).filter(r => r.field === field);
@@ -195,8 +194,21 @@ const EventCheckLib = (function (root: any) {
     const e = Ev.eligible(car, c);
     if (e.ok && !e.unknown.length) return '';
     return e.ok
-      ? `${e.unknown.map(x => LABEL[x] || x).join(' and ')} not filled in`
-      : `outside ${c.name}: ${e.failed.map(f => `${LABEL[f.field] || f.field} ${f.value}`).join(', ')}`;
+      ? `${e.unknown.map(Rec.factName).join(' and ')} not filled in`
+      : `outside ${c.name}: ${e.failed.map(f => Rec.factText(f.field, f.value)).join(', ')}`;
+  }
+  /** what the class asks and the car does not say ('' : nothing). It stops nobody: somebody looks at it */
+  function askText(car: SF.RallyCar, c: SF.RallyClass | undefined): string {
+    const l = c ? Ev.eligible(car, c).unknown.map(Rec.factName) : [];
+    if (!l.length) return '';
+    const s = l.join(' and ');
+    return `${s[0].toUpperCase()}${s.slice(1)} not filled in`;
+  }
+  /** what the class allows at a tick of the checklist, 'Modern: inline or angled motor' ('' : no rule of the class) */
+  function tickText(c: SF.RallyClass | undefined, item: string): { text: string; field: string } {
+    const f = item === 'magnets' ? ['noMagnet'] : item === 'motor' ? ['motorInline', 'motorInlineOrAngled'] : [],
+      r = c?.rules.find(x => f.includes(x.field));
+    return r ? { field: r.field, text: `${c!.name}: ${{ noMagnet: 'no magnets', motorInline: 'inline motor' }[r.field] || 'inline or angled motor'}` } : { field: '', text: '' }; // prettier-ignore
   }
 
   // ---- entries from a file ----
@@ -246,9 +258,9 @@ const EventCheckLib = (function (root: any) {
     });
     return { found, problems };
   }
-  // the class a car goes in: its own when it runs tonight, else the first it fits
+  // the class a car goes in: its own when it runs tonight, else the first it fits (by its year and axle when nothing more is known)
   const classFor = (car: SF.RallyCar, classes: readonly SF.RallyClass[]): string =>
-    classes.find(c => c.id === car.classId)?.id || Ev.classesFor(car, classes)[0]?.id || classes.find(c => Ev.eligible(car, c).ok)?.id || classes[0]?.id || ''; // prettier-ignore
+    classes.find(c => c.id === car.classId)?.id || Rec.suggestClass(car, classes)?.id || classes[0]?.id || ''; // prettier-ignore
 
   // ---- groups ----
   /** the event with these groups: every entry knows its group, and a rotation that no longer fits is planned again */
@@ -267,7 +279,23 @@ const EventCheckLib = (function (root: any) {
   const makeGroups = (event: Event, cfg: Cfg, pairs: string[][] = []) =>
     Rot.makeGroups(Rot.driversOf(asIn(event.entries)), cfg, event.seed, { pairs, current: event.groups, classOrder: event.classes.map(c => c.id) }); // prettier-ignore
 
-  const api = { taking, asIn, counts, plan, lines, blocked, limitText, whyFailed, fitText, readEntries, classFor, withGroups, makeGroups };
+  const api = {
+    taking,
+    asIn,
+    counts,
+    plan,
+    lines,
+    blocked,
+    limitText,
+    whyFailed,
+    fitText,
+    askText,
+    tickText,
+    readEntries,
+    classFor,
+    withGroups,
+    makeGroups
+  };
   root.EventCheck = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

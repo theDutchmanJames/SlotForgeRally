@@ -71,7 +71,8 @@ const CLASS_FIELDS = [
     default: '',
     options: [
       ['', 'Any'],
-      ['inline', 'Inline only']
+      ['inline', 'Inline only'],
+      ['angled', 'Inline or angled']
     ]
   },
   {
@@ -94,7 +95,8 @@ const CAR_FIELDS = [
   { key: 'firstRallied', group: 'rally', label: 'First rallied (year)', type: 'number', min: 1900, max: 2100, step: 1, optional: true, hint: 'The year the real car first rallied: it says which class the car fits.' }, // prettier-ignore
   { key: 'rearAxleMm', group: 'rally', label: 'Rear axle width (mm)', type: 'number', min: 0, step: 'any', optional: true, hint: 'Over the tyres, as at scrutineering.' }, // prettier-ignore
   yes('rtr', 'rally', 'Ready-to-run car', 'As it comes out of the box. For the award for the best ready-to-run car.'),
-  yes('motorInline', 'rally', 'Inline motor', 'The motor lies along the car.'),
+  // ('yes' is an inline motor, as it was when this was a switch; '' is not known, which is not a refusal)
+  { key: 'motorInline', group: 'rally', label: 'Motor position', type: 'select', ui: 'seg', default: '', options: [['', 'Not filled in'], ['yes', 'Inline'], ['angled', 'Angled'], ['sidewinder', 'Sidewinder']], hint: 'Inline lies along the car, a sidewinder across it, angled in between. A class can ask for it.' }, // prettier-ignore
   yes('noMagnet', 'rally', 'No magnet', 'The magnet is taken out. A class that does not allow magnets looks at this.'),
   { key: 'setups', group: 'rally', label: 'Setups', type: 'rallysetups', optional: true, default: [], hint: 'Name what you change between stages, such as "Snow" or "Tarmac". A run remembers the setup it was driven with.' } // prettier-ignore
 ];

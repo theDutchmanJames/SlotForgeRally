@@ -612,7 +612,7 @@ const Help = (() => {
           id: 'rallyclasses',
           title: 'Classes',
           note: 'Which cars compete with each other',
-          body: `<ul><li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. Leave a limit empty when it does not matter. A new database has three classes: Classic, 80s &amp; 90s and Modern.</li><li>Fill in the year and the rear axle of a car in <b>Database, Slotcars</b>, under Rally, and choose its class. An entry outside the limits of its class is shown in the form of the rally.</li><li>Records are kept per stage and class, and overall.</li></ul>`
+          body: `<ul><li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. Leave a limit empty when it does not matter. A new database has three classes: Classic, 80s &amp; 90s and Modern, all without magnets; Classic and 80s &amp; 90s ask for an inline motor, Modern for an inline or angled one.</li><li>What is not filled in on a car is asked for, never refused: scrutineering looks at it.</li><li>Fill in the year and the rear axle of a car in <b>Database, Slotcars</b>, under Rally, and choose its class. An entry outside the limits of its class is shown in the form of the rally.</li><li>Records are kept per stage and class, and overall.</li></ul>`
         },
         {
           id: 'rallychampionships',

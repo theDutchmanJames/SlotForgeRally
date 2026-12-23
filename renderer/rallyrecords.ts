@@ -111,6 +111,7 @@ const RallyRecordsLib = (function (root: any) {
     // (the engine compares them as text: carOf gives true and false)
     if (r.magnets === 'no') rules.push({ field: 'noMagnet', op: '=', value: 'true' });
     if (r.motorType === 'inline') rules.push({ field: 'motorInline', op: '=', value: 'true' });
+    if (r.motorType === 'angled') rules.push({ field: 'motorInlineOrAngled', op: '=', value: 'true' });
     if (r.rtrAllowed === 'no') rules.push({ field: 'rtr', op: '=', value: 'false' });
     return { id: String(r.id), name: text(r.name) || 'Class', ...(text(r.color) ? { colour: r.color } : {}), rules };
   }
@@ -125,14 +126,21 @@ const RallyRecordsLib = (function (root: any) {
       } else if (r.field === 'rearAxleMm' && (r.op === '<=' || r.op === '<')) out.rearAxleMax = r.value;
       else if (r.field === 'noMagnet' && String(r.value) === 'true') out.magnets = 'no';
       else if (r.field === 'motorInline' && String(r.value) === 'true') out.motorType = 'inline';
+      else if (r.field === 'motorInlineOrAngled' && String(r.value) === 'true') out.motorType = 'angled';
       else if (r.field === 'rtr' && String(r.value) === 'false') out.rtrAllowed = 'no';
     }
     return out;
   }
-  // (the three classes of the default rulebook, for a new database)
-  const defaultClasses = () => (Rules.DEFAULT as unknown as SF.RallyCfg).entries.classes.map(c => ({ custom: {}, ...classRecord(c) }));
+  // The three classes of a new database: the years and axles of the default rulebook, no magnets, and an inline motor (Modern: inline or angled). A database
+  // that is there already keeps its classes, and a rulebook its own.
+  const defaultClasses = () =>
+    (Rules.DEFAULT as unknown as SF.RallyCfg).entries.classes.map(c => ({ custom: {}, ...classRecord(c), magnets: 'no', motorType: c.id === 'modern' ? 'angled' : 'inline' })); // prettier-ignore
   const driverName = (r: Rec | undefined) => (r ? text(r.name) || text(r.nickname) || 'Driver' : '');
   const carName = (r: Rec | undefined) => (r ? [r.brand, r.manufacturer, r.model].map(text).filter(Boolean).join(' ') || 'Car' : '');
+  // where the motor lies ('' : not filled in)
+  const motorOf = (r: Rec): '' | 'inline' | 'angled' | 'sidewinder' =>
+    yes(r.motorInline) ? 'inline' : r.motorInline === 'angled' || r.motorInline === 'sidewinder' ? r.motorInline : '';
+  const MOTOR = { '': '', inline: 'Inline motor', angled: 'Angled motor', sidewinder: 'Sidewinder motor' };
   /** a car as the class rules look at it: its own fields go along by their id */
   function carOf(r: Rec): SF.RallyCar {
     const year = num(r.firstRallied),
@@ -144,11 +152,28 @@ const RallyRecordsLib = (function (root: any) {
       ...(year !== null ? { firstRallied: year } : {}),
       ...(axle !== null ? { rearAxleMm: axle } : {}),
       rtr: yes(r.rtr),
-      motorInline: yes(r.motorInline),
-      // (not ticked: not known, so a class that forbids magnets asks for it)
+      // (not filled in: not known, so a class with a rule for it asks for it and refuses nothing)
+      ...(motorOf(r) ? { motorInline: motorOf(r) === 'inline', motorInlineOrAngled: motorOf(r) !== 'sidewinder' } : {}),
       ...(yes(r.noMagnet) ? { noMagnet: true } : {}),
       ...(text(r.raceClass) ? { classId: r.raceClass } : {})
     };
+  }
+  // what a class rule looks at, in words: its name, and what a car has that does not fit
+  const FACT: Record<string, string> = { firstRallied: 'first rallied', rearAxleMm: 'rear axle', weightG: 'weight', noMagnet: 'magnet', motorInline: 'motor position', motorInlineOrAngled: 'motor position', rtr: 'ready to run' }; // prettier-ignore
+  const factName = (field: string) => FACT[field] || field;
+  const factText = (field: string, value: unknown) =>
+    field === 'motorInline'
+      ? 'motor not inline'
+      : field === 'motorInlineOrAngled'
+        ? 'motor not inline or angled'
+        : field === 'rtr'
+          ? 'ready to run'
+          : `${factName(field)} ${value}`;
+  // the class a car fits, by what is known of it. A magnet or a motor that is not filled in does not count against a class: scrutineering looks at those
+  const LATER = ['noMagnet', 'motorInline', 'motorInlineOrAngled'];
+  function suggestClass(car: SF.RallyCar, classes: readonly SF.RallyClass[]): SF.RallyClass | undefined {
+    const fits = classes.map(c => ({ c, e: Ev.eligible(car, c) })).filter(x => x.e.ok);
+    return (fits.find(x => x.e.unknown.every(f => LATER.includes(f))) || fits[0])?.c;
   }
   const setupsOf = (r: Rec): SF.CarSetup[] =>
     (Array.isArray(r.setups) ? r.setups : []).filter(x => isObj(x) && text(x.name)).map(x => ({ id: String(x.id || x.name), name: text(x.name), tyres: text(x.tyres), gearing: text(x.gearing), notes: text(x.notes) })); // prettier-ignore
@@ -340,6 +365,11 @@ const RallyRecordsLib = (function (root: any) {
     classOf,
     classRecord,
     defaultClasses,
+    motorOf,
+    MOTOR,
+    factName,
+    factText,
+    suggestClass,
     driverName,
     carName,
     carOf,
