@@ -673,6 +673,40 @@ test('a JSON backup and its restore: the same results, corrections, audit trail 
   await assert.rejects(json.importItems(Load.bundle('now')), /need the SQLite database/);
 });
 
+test("the rallies of one day keep their order, and tonight's stays tonight's, after a backup is restored", async (t: Ctx) => {
+  const b = await open(t),
+    { tonight: pick } = require('../renderer/rallyrecords.js');
+  // (the afternoon's rally is made last and driven first; both are final, as at the end of the rally night)
+  for (const [id, hours] of [
+    ['evening', 0],
+    ['afternoon', -4]
+  ] as const) {
+    // prettier-ignore
+    b.send('rallyEventSave', { event: night(id) });
+    b.send('rallyRunSave', { eventId: id, run: runOf('e1', 2, 25, DAY + hours * 36e5) });
+    b.send('rallyEventSave', { event: night(id, { state: 'final' }) });
+  }
+  const ids = (s: Any) => s.rallyRead('events', [{ context: 'event' }]).map((r: Any) => r.eventId),
+    of = (s: Any) => pick(s.rallyRead('events', [{ context: 'event' }]), '2027-01-26').eventId;
+  assert.deepEqual(ids(b.store), ['evening', 'afternoon'], 'the one with the last run first');
+  assert.equal(of(b.store), 'evening');
+  const file = path.join(b.dir, 'backup.json');
+  Bulk.exportLegacy(b.store, file);
+  // (the backup in both orders: whichever is written last)
+  for (const turned of [false, true]) {
+    const bundle = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (turned) bundle.rally.events.reverse();
+    fs.writeFileSync(file, JSON.stringify(bundle));
+    const s = new WorkingStore(Bulk.restoreLegacy(file, path.join(b.dir, 'restored' + turned)).destination);
+    try {
+      assert.deepEqual(ids(s), ['evening', 'afternoon']);
+      assert.equal(of(s), 'evening');
+    } finally {
+      s.close();
+    }
+  }
+});
+
 test('export and import: an event goes to another database with what it uses, its links follow, and it is not added twice', async (t: Ctx) => {
   const a = await open(t),
     b = await open(t);

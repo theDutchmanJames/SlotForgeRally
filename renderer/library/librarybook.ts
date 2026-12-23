@@ -99,6 +99,8 @@ const LibraryBookLib = (function (root: any) {
     /** the stages of the database, for the length each has now */
     tracks?: readonly Any[];
     now?: number;
+    /** the rally that is open in Hall Control */
+    open?: string | null;
     /** why there are no results at all (the old JSON database) */
     message?: string;
   }
@@ -309,8 +311,8 @@ const LibraryBookLib = (function (root: any) {
 
     // ---- tonight ----
     const iso = dayOf(new Date(now)),
-      dated = [...(src.events || [])].filter(e => !e.simulated && Array.isArray(e.stages)).sort((a, b) => (String(a.date) < String(b.date) ? 1 : -1)), // prettier-ignore
-      tn = dated.find(e => e.state === 'running' || e.state === 'provisional') || dated.find(e => e.date === iso);
+      // (from the storage there is one record here, the one that read() has chosen)
+      tn = Rec.tonight((src.events || []).filter(e => !e.simulated && Array.isArray(e.stages)).map(e => ({ eventId: String(e.id), name: String(e.name || ''), date: String(e.date), state: e.state, record: e })), iso, src.open)?.record; // prettier-ignore
     const tonight: SF.LibraryTonight | null = tn
       ? {
           eventId: String(tn.id),
@@ -357,7 +359,7 @@ const LibraryBookLib = (function (root: any) {
     return record;
   }
   let busy: Promise<ReturnType<typeof make>> | null = null;
-  async function read(from: Api, now?: number) {
+  async function read(from: Api, now?: number, open?: string | null) {
     const tracks = await from.list('tracks').catch((): Any[] => []);
     try {
       const [rows, records] = await Promise.all([from.rallyEvents({ context: 'event' }), from.rallyRecords({ history: true })]),
@@ -382,25 +384,28 @@ const LibraryBookLib = (function (root: any) {
         return e && !e.simulated ? e : null;
       };
       for (const r of rows) if (r.simulated && (await ofClub(r))) unreal.push(r);
-      // (the rows are there with the newest first: the first of these that is of the club is tonight's)
+      // (tonight's rally; when that is the demo rally, the next one)
       const day = dayOf(new Date(now ?? Date.now()));
-      for (const r of [...rows.filter(x => x.state === 'running' || x.state === 'provisional'), ...rows.filter(x => x.date === day)]) {
-        const e = await ofClub(r);
+      for (let left = rows, r = Rec.tonight(left, day, open); r; r = Rec.tonight(left, day, open)) {
+        const id = r.eventId,
+          e = await ofClub(r);
         if (e) {
           events.push(e);
           break;
         }
+        left = left.filter(x => x.eventId !== id);
       }
       const ask = ({ practice, ...f }: Whose) => from.rallyBests({ context: practice ? 'practice' : 'event', ...f });
-      return make({ digests, records, ask, events, unreal, tracks, now });
+      return make({ digests, records, ask, events, unreal, tracks, now, open });
     } catch (e: unknown) {
       const events = await from.list('events').catch((): Any[] => []);
-      return make({ digests: [], records: [], bests: [], events, tracks, now, message: String((e as Error)?.message || e) });
+      return make({ digests: [], records: [], bests: [], events, tracks, now, open, message: String((e as Error)?.message || e) });
     }
   }
+  const openNow = () => (typeof HallControl !== 'undefined' ? HallControl.session()?.hall.event().id : null) ?? null;
   /** the book as it is now; `from` is window.api */
-  function load(from: Api = root.api, now?: number) {
-    return (busy ??= read(from, now).finally(() => (busy = null)));
+  function load(from: Api = root.api, now?: number, open: string | null = openNow()) {
+    return (busy ??= read(from, now, open).finally(() => (busy = null)));
   }
 
   const api = { digest, make, load, forget: () => (known.clear(), planned.clear()) };

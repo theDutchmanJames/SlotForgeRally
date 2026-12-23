@@ -865,7 +865,8 @@ function eventRow(s: Store, r: any): SF.RallyEventRow {
     championship: r.championshipId === null ? null : { id: r.championshipId, round: r.round },
     summary: JSON.parse(r.summary),
     revision: revisionOf(s, entityOf(r.context), r.id),
-    updatedAt: r.updatedAt
+    updatedAt: r.updatedAt,
+    lastRunAt: r.lastRunAt
   };
 }
 const revisionOf = (s: Store, entity: string, id: string): number =>
@@ -1120,8 +1121,11 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
     switch (q.kind) {
       case 'events': {
         const w = where([['context', q.o.context ?? 'event'], ['championshipId', q.o.championshipId]]); // prettier-ignore
+        // (the newest first, by what stands in the rallies: a restore writes them in another order and at another moment)
         return s
-          .statement(`SELECT * FROM rally_events WHERE 1=1${w.sql} ORDER BY date DESC,createdAt DESC`)
+          .statement(
+            `SELECT e.*,(SELECT max(wall) FROM rally_runs WHERE eventId=e.id) lastRunAt FROM rally_events e WHERE 1=1${w.sql} ORDER BY date DESC,lastRunAt DESC,name,id`
+          )
           .all(...w.args)
           .map(r => eventRow(s, r));
       }
