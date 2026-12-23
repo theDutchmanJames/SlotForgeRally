@@ -181,7 +181,9 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         return r;
       };
       let r = await seen('clock');
-      await run(`state.settings=await api.setSettings({homeGrid:{cols:2,rows:1,boards:[{c:1,r:1,w:2,h:1,opt:{card:'ratyres',count:'5'}}]}});`);
+      await run(
+        `state.settings=await api.setSettings({homeGrid:{cols:2,rows:1,boards:[{c:1,r:1,w:2,h:1,opt:{card:'ratyres',count:'5'}}]}});`
+      );
       await home('15-home-puncture', 'Puncture on Stage 3', '53.40');
       await run(`state.tab='hall';await render();`);
       assert.deepEqual(r, [52184000, 53400000, [['puncture', true]]]);
