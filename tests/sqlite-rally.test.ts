@@ -690,6 +690,8 @@ test("the rallies of one day keep their order, and tonight's stays tonight's, af
     of = (s: Any) => pick(s.rallyRead('events', [{ context: 'event' }]), '2027-01-26').eventId;
   assert.deepEqual(ids(b.store), ['evening', 'afternoon'], 'the one with the last run first');
   assert.equal(of(b.store), 'evening');
+  const starts = b.read('events', { context: 'event' }).map((r: Any) => r.startAt);
+  assert.deepEqual(starts, [night('evening').startWall, night('afternoon').startWall]);
   const file = path.join(b.dir, 'backup.json');
   Bulk.exportLegacy(b.store, file);
   // (the backup in both orders: whichever is written last)

@@ -197,6 +197,8 @@ declare namespace SF {
     updatedAt: number;
     /** when its last run ended (the clock of the wall); null: nothing was driven. Unlike updatedAt it is the same after a restore or in a copy */
     lastRunAt: number | null;
+    /** when it starts (or started); null: no time was set */
+    startAt: number | null;
   }
   interface RallyEventRead {
     eventId: string;

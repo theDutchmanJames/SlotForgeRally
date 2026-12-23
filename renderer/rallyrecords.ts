@@ -354,20 +354,25 @@ const RallyRecordsLib = (function (root: any) {
   }
 
   // ---- tonight's rally ----
-  type Night = Pick<SF.RallyEventRow, 'eventId' | 'name' | 'date' | 'state'> & { lastRunAt?: number | null };
+  type Night = Pick<SF.RallyEventRow, 'eventId' | 'name' | 'date' | 'state'> & { lastRunAt?: number | null; startAt?: number | null };
   const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-  /** the order of rallies of one day: the one with the last run first. Only what stands in the rallies: not when one was saved, which a restore changes */
+  /** the order of rallies of one day: the one with the last run first; without a run, the one that starts first. Only what stands in the rallies: not when one was saved, which a restore changes */
   const byLastRun = (a: Night, b: Night) =>
-    (b.lastRunAt ?? 0) - (a.lastRunAt ?? 0) || byName(a.name, b.name) || byName(a.eventId, b.eventId);
-  /** Tonight's rally, for every page that shows one: the rally that is open in Hall Control; else one that is not finished, of today or yesterday (a night
+    (b.lastRunAt ?? 0) - (a.lastRunAt ?? 0) ||
+    (a.startAt ?? 1e15) - (b.startAt ?? 1e15) ||
+    byName(a.name, b.name) ||
+    byName(a.eventId, b.eventId);
+  /** Tonight's rally, for every page that shows one: the rally that is open in Hall Control; else the one that was picked on Home, when
+   *  it is of today; else one that is not finished, of today or yesterday (a night
    *  goes on after midnight), else one of today, else any that is not finished; of several the one with the last run. */
-  function tonight<T extends Night>(rows: readonly T[], today: string, openId?: string | null): T | null {
+  function tonight<T extends Night>(rows: readonly T[], today: string, openId?: string | null, pickedId?: string | null): T | null {
     const d = new Date(today + 'T12:00:00Z'),
       busy = (r: Night) => r.state === 'running' || r.state === 'provisional';
     d.setUTCDate(d.getUTCDate() - 1);
     const yesterday = d.toISOString().slice(0, 10),
       rules: ((r: Night) => boolean)[] = [
         r => r.eventId === openId,
+        r => r.eventId === pickedId && r.date === today,
         r => busy(r) && (r.date === today || r.date === yesterday),
         r => r.date === today,
         busy

@@ -832,6 +832,8 @@ const HomePageLib = (function (root: any) {
       state.tab = 'home';
       await again();
     },
+    /** the rally that was picked for the card */
+    picked: () => keep(PICK_KEY) || null,
     /** what Home was drawn from last (for the checks) */
     data: () => data
   };

@@ -86,13 +86,14 @@ test("tonight's rally follows from the rallies themselves: the same after a rest
   const Rec = require('../renderer/rallyrecords.js'),
     row = (eventId: string, date: string, state: string, lastRunAt: number | null, more: Any = {}) => ({ eventId, name: 'Rally ' + eventId, date, state, lastRunAt, updatedAt: 0, ...more }), // prettier-ignore
     day = '2026-12-23',
-    pick = (rows: Any[], open?: string) => {
+    pick = (rows: Any[], open?: string, picked?: string) => {
       const ids = [rows, [...rows].reverse()].map(
         list =>
           Rec.tonight(
             list.map((r, i) => ({ ...r, updatedAt: i })),
             day,
-            open
+            open,
+            picked
           )?.eventId ?? null
       );
       assert.equal(ids[0], ids[1], 'whatever the order and the moment of saving');
@@ -103,11 +104,15 @@ test("tonight's rally follows from the rallies themselves: the same after a rest
     harbour = row('h', day, 'final', 9000);
   assert.equal(pick([workshop, harbour]), 'h', 'the one with the last run');
   assert.equal(pick([workshop, harbour], 'w'), 'w', 'the one that is open in Hall Control');
+  assert.equal(pick([workshop, harbour], undefined, 'w'), 'w', 'else the one that was picked on Home');
+  assert.equal(pick([workshop, harbour], 'h', 'w'), 'h', 'the open one goes before it');
+  assert.equal(pick([harbour, row('n', '2026-12-30', 'setup', null)], undefined, 'n'), 'h', 'a pick for another day is not tonight');
   assert.equal(pick([workshop, harbour, row('r', day, 'running', 100)]), 'r', 'one that is not finished comes first');
   assert.equal(pick([harbour, row('y', '2026-12-22', 'running', 8000)]), 'y', 'also after midnight');
   assert.equal(pick([harbour, row('o', '2026-11-02', 'provisional', 100)]), 'h', 'not one of weeks ago that was never published');
   assert.equal(pick([row('o', '2026-11-02', 'provisional', 100), row('f', '2026-11-03', 'final', 200)]), 'o');
   assert.equal(pick([row('a', day, 'setup', null), row('b', day, 'setup', null)]), 'a', 'nothing driven yet: by name');
+  assert.equal(pick([row('a', day, 'setup', null, { startAt: 200 }), row('b', day, 'setup', null, { startAt: 100 })]), 'b', 'or the one that starts first'); // prettier-ignore
   assert.equal(pick([row('f', '2026-11-03', 'final', 200)]), null);
 });
 
