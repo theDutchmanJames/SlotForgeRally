@@ -94,6 +94,8 @@ const RallyStageLib = (function (root: any) {
     return { ...r.cfg, stage: s, source: r.source };
   }
 
+  const TOP_MS = 15,
+    FREE_SEC = 2;
   // the numbers the timing works with
   const memo = new WeakMap<object, SF.RallyRunCfg>();
   function runCfg(cfg: SF.RallyStageCfg): SF.RallyRunCfg {
@@ -104,6 +106,10 @@ const RallyStageLib = (function (root: any) {
       t = cfg.timing,
       kind = s.startFinish ? 'p2p' : s.type === 'crossover' && s.crossoverMode === 'double' ? 'crossover' : 'loop',
       beams = t.splits === 'beamsAndLaps';
+    // The shortest lap a car can drive: the setting when somebody gave one, else what the length allows. TOP_MS is an average from a standstill that no car
+    // on a rally stage reaches, so a real lap is never taken for a start; below the 2 s of the setting it is never needed.
+    const own = cfg.source?.['timing.minLapSec'] !== undefined && cfg.source['timing.minLapSec'] !== 'default' && t.minLapSec > 0,
+      free = own ? t.minLapSec : Math.max(FREE_SEC, (s.lengthM || 0) / TOP_MS);
     const rc: SF.RallyRunCfg = {
       kind,
       laps: kind === 'p2p' ? 1 : s.laps,
@@ -118,6 +124,7 @@ const RallyStageLib = (function (root: any) {
       blackoutUs: U.fromMs(t.blackoutMs),
       // (a long loop has no shortest lap unless the stage itself sets one)
       minLapUs: s.type === 'longLoop' && cfg.source?.['timing.minLapSec'] !== 'stage' ? 0 : U.fromSec(t.minLapSec),
+      freeUs: U.fromSec(free),
       mergeUs: U.fromMs(t.keyboardMergeMs),
       toleranceUs: U.fromMs(run.jump.toleranceMs),
       graceUs: U.fromMs(t.lateCrossingGraceMs),

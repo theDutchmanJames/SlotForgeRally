@@ -73,15 +73,15 @@ const PracticeBookLib = (function (root: any) {
 
   // ---- the run history ----
   const PAGE = 200;
-  /** every run that is asked for, with its points (unless they are not needed), the newest first (at most `max`) */
-  async function runs(o: Omit<SF.RallyRunsRequest, 'limit' | 'after'>, max = 4000, points = true): Promise<Row[]> {
+  /** every run that is asked for, with its points (unless they are not needed), the newest first: read in parts, until there are no more */
+  async function runs(o: Omit<SF.RallyRunsRequest, 'limit' | 'after'>, points = true): Promise<Row[]> {
     const out: Row[] = [];
     let after: SF.RallyRunsRequest['after'];
     do {
       const p: SF.RallyRunsPage = await api.rallyRuns({ ...o, points, limit: PAGE, ...(after ? { after } : {}) });
       out.push(...p.runs);
       after = p.next || undefined;
-    } while (after && out.length < max);
+    } while (after);
     return out;
   }
   /** the points of one stored run (none: a typed time) */

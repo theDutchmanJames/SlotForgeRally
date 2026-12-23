@@ -329,7 +329,7 @@ class Runtime {
   }
   prepareRule(id: string) {
     const w = this.workers.get(id);
-    P.ok(w?.phase === 'running' && !w.stopping, 'Start the selected rule plugin in App Settings → Plugins first.');
+    P.ok(w?.phase === 'running' && !w.stopping, 'Start this rule plugin in App Settings → Plugins first.');
     P.ok(!w.pending, 'The rule plugin is busy.');
     return new Promise((resolve, reject) => {
       const request = ++this.counter;
@@ -338,7 +338,7 @@ class Runtime {
         resolve,
         reject,
         json: true,
-        timer: setTimeout(() => this.fault(id, w, 'Race rule preparation timed out.'), 2000)
+        timer: setTimeout(() => this.fault(id, w, 'Rule preparation timed out.'), 2000)
       };
       w.send({ type: 'rule-prepare', request });
     });
@@ -354,7 +354,7 @@ class Runtime {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Plugin is not running. Start it in App Settings → Plugins.');
     P.ok(!w.displayPending, 'Plugin display is still busy.');
-    P.ok(!w.displayFailed, 'Display timed out. Restart the plugin outside a race.');
+    P.ok(!w.displayFailed, 'Display timed out. Restart the plugin when no rally is running.');
     return new Promise((resolve, reject) => {
       const request = ++this.counter;
       w.displayPending = {

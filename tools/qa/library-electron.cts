@@ -116,7 +116,7 @@ if (!process.versions.electron) {
         let best = Infinity;
         for (let i = 0; i < 6 && best >= 50; i++) {
           const ms = await run(
-            `const seen=[];const o=new PerformanceObserver(l=>seen.push(...l.getEntries().map(e=>e.duration)));o.observe({entryTypes:['longtask']});${code};await new Promise(r=>setTimeout(r,700));seen.push(...o.takeRecords().map(e=>e.duration));o.disconnect();return Math.max(0,...seen);`
+            `const seen=[];const o=new PerformanceObserver(l=>seen.push(...l.getEntries().map(e=>e.duration)));o.observe({entryTypes:['longtask']});${code};await new Promise(r=>setTimeout(r,700));for(let i=0;i<100&&/^\\s*Loading/.test(document.querySelector('#subview')?.textContent||'');i++)await new Promise(r=>setTimeout(r,100));seen.push(...o.takeRecords().map(e=>e.duration));o.disconnect();return Math.max(0,...seen);`
           );
           best = Math.min(best, ms);
         }
@@ -135,6 +135,15 @@ if (!process.versions.electron) {
         for (let i = 2; i <= 5; i++) await run(`document.querySelector('[data-catalogue-next]').click();${settle};`);
         assert.equal(await pager(), 'Page 5 of 7 · 193–240 of 300');
         assert.ok((await shown()).includes(wanted.id), 'the wanted car is on page 5');
+        // the pager is under the list: another page starts at its top again
+        await run(`document.querySelector('.catalogue-navigation').scrollIntoView({block:'end'});`);
+        assert.ok((await run('return scrollY;')) > 500);
+        await run(`document.querySelector('[data-catalogue-next]').click();${settle};`);
+        assert.deepEqual([await pager(), await run('return scrollY;')], ['Page 6 of 7 · 241–288 of 300', 0]);
+        await run(
+          `document.querySelector('.catalogue-navigation').scrollIntoView({block:'end'});document.querySelector('[data-catalogue-prev]').click();${settle};`
+        );
+        assert.deepEqual([await pager(), await run('return scrollY;')], ['Page 5 of 7 · 193–240 of 300', 0]);
         await shots('big-slotcars-page-5');
         await step('filter the cars on a class', `document.querySelector('[data-gx-filter="class:${wanted.klass}"]').click()`);
         assert.deepEqual(await shown(), [wanted.id], 'the filter finds the car of page 5');

@@ -4,8 +4,10 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'] as const; // prettier-ignore
 // (mycard: the service card of one car, for the phone that follows it and nobody else: it needs the number of the car, see cutter)
+// (myrun: its runs with what the game systems did, in the same way. asks: the service cards that wait, for a Director who is logged in)
+// (plugins: the views of the plugin widgets on this screen, and no others: see cutter)
 // (maps: the pictures of the stages; effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
 type Part = (typeof PARTS)[number];
 
@@ -20,7 +22,7 @@ const PAGE: Record<string, readonly Part[]> = {
   stage: ['run', 'turn', 'rows'],
   hall: ['run', 'turn', 'standings'],
   results: ['rows', 'standings', 'awards'],
-  director: ['run', 'last', 'turn', 'commands', 'cells']
+  director: ['run', 'last', 'turn', 'commands', 'cells', 'asks']
 };
 // what the widgets of rallywidgets.ts read, with every choice of their settings (checked in the same way)
 const WIDGET: Record<string, readonly Part[]> = {
@@ -70,12 +72,14 @@ const WIDGET: Record<string, readonly Part[]> = {
   rafuel: ['run', 'turn', 'fuel'],
   ratyres: ['run', 'turn', 'tyres'],
   radamage: ['run', 'turn', 'damage'],
-  raweather: ['run', 'slot', 'rotation', 'weather']
+  raweather: ['run', 'slot', 'rotation', 'weather'],
+  pluginlane: ['plugins'],
+  pluginrace: ['plugins']
 };
 // (Fuel Load as a service card reads the service and not the tank)
 const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'].includes(p)); // prettier-ignore
+const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'].includes(p)); // prettier-ignore
 let timing: Set<string> | null = null;
 const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly Part[] => {
   if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
@@ -126,13 +130,23 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   if (!has('commands')) out.commands = [];
   return out;
 }
+// (the key of a plugin view without its stage: the same for every stage a widget can come to show)
+const ofPlugin = (key: string): string => {
+  const [source, , settings] = JSON.parse(key);
+  return JSON.stringify([source, settings]);
+};
+/** the plugin widgets of a screen, for the cutter */
+const pluginsOf = (layouts: readonly (SF.WidgetLayout | null | undefined)[]): string[] => {
+  const { TYPES, request } = require('./renderer/plugindisplay') as { TYPES: Set<string>; request: (w: unknown, stage: number | null) => { key: string } | null }; // prettier-ignore
+  return [...new Set(layouts.flatMap(l => (l?.widgets || []).filter(w => TYPES.has(w.type)).flatMap(w => request(w, null)?.key || []).map(ofPlugin)))].sort(); // prettier-ignore
+};
 /** the entry with this number, as the My car page finds it */
 const carOf = (f: Pick<Frame, 'cars'>, no: string): string | null => Object.keys(f.cars).find(id => String(f.cars[id].no) === no) || null;
-/** a cutter for one set of parts; `car`: the number of the car whose service card goes along (only with the part 'mycard'). What did not change is the same object in the next cut too, so a patch (rallyframe.ts diff) holds only what changed. */
-function cutter(parts: readonly Part[], car = '') {
+/** a cutter for one set of parts; `car`: the number of the car whose service card and runs go along (only with the parts 'mycard' and 'myrun'); `plugins`: the plugin widgets of the screen (pluginsOf). What did not change is the same object in the next cut too, so a patch (rallyframe.ts diff) holds only what changed. */
+function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = []) {
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
-  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather'].includes(p))) set.add('cars'); // (a list names its cars)
+  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather', 'plugins'].includes(p))) set.add('cars'); // (a list names its cars)
   const WHO = ['nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
   let cars: { from: Frame['cars']; to: Frame['cars'] } | null = null;
   // (who the drivers are, from the Database: only where a widget shows it)
@@ -165,8 +179,20 @@ function cutter(parts: readonly Part[], car = '') {
     return card.to;
   };
   let card: { from: SF.RallyFramePhone; id: string; to: SF.RallyFramePhone } | null = null;
+  // (the same for its runs)
+  const runOf = (f: Frame): Frame['effects'] => {
+    const id = car && f.effects ? carOf(f, car) : null,
+      to = id && f.effects![id] ? { [id]: f.effects![id] } : null;
+    if (JSON.stringify(to) !== JSON.stringify(ran)) ran = to;
+    return ran;
+  };
+  let ran: Frame['effects'] = null;
   const game = once((g: SF.RallyFrameGame) => cutGame(g, has)),
     cells = once(plainCells);
+  const views = once((all: NonNullable<Frame['plugins']>) => {
+    const own = Object.entries(all).filter(([key]) => plugins.includes(ofPlugin(key)));
+    return own.length ? Object.fromEntries(own) : null;
+  });
   let was: { from: Stage; to: Stage }[] = [],
     standings: { from: Frame['standings']; to: Frame['standings'] } | null = null;
   // (a field that is the same in both is the old object, also the ones that are empty here)
@@ -206,6 +232,9 @@ function cutter(parts: readonly Part[], car = '') {
       practice: has('practice') ? f.practice : null,
       game: f.game && game(f.game),
       phone: has('mycard') ? mine(f) : null,
+      effects: has('myrun') ? runOf(f) : null,
+      asks: has('asks') ? f.asks : null,
+      plugins: has('plugins') && f.plugins ? views(f.plugins) : null,
       stages: next.map(x => x.to)
     };
   };
@@ -228,5 +257,5 @@ const ofScreen = (screen: SF.LiveScreen, layouts: readonly (SF.WidgetLayout | nu
 /** the layouts a screen can show, by id */
 const layoutsOf = (s: SF.LiveScreen): string[] => [...new Set([s.layout, ...(s.playlist ? s.items.map(x => x.layout) : []), ...(s.between === 'standings' ? ['rally-standings'] : [])])]; // prettier-ignore
 
-module.exports = { carOf, PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, partsOf, cutter, ofPages, ofScreen, layoutsOf };
+module.exports = { carOf, pluginsOf, PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, partsOf, cutter, ofPages, ofScreen, layoutsOf };
 export type { Part }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -125,6 +125,8 @@ const RulebookWordsLib = (function (root: any) {
     'penalties.lateToLineSec': 'After the car was called twice.',
     'penalties.wrongConfig': 'Found after scrutineering, such as a magnet that is back in.',
     'penalties.own': 'Reasons of your club, such as cutting a corner. Below zero is a bonus.',
+    'penalties.plugin': 'Seconds, a bonus, max time or DNF, worked out by the rules of a plugin. The run shows each with its reason.',
+    'champ.plugin': 'On top of the points of the place, each with its reason.',
     'powerStage.points': 'For the fastest drivers on that stage, first to last.',
     'champ.points': 'First place first, with a space or a dash between them.',
     'champ.bestN': '0: every round counts.',
@@ -241,7 +243,7 @@ const RulebookWordsLib = (function (root: any) {
       case 'entries':
         return `${e.classes.length ? plural(e.classes.length, 'class', 'classes') : 'No classes'} · ${e.perClassPerDriver ? plural(e.perClassPerDriver, 'car') + ' per class' : 'any number of cars'}`;
       case 'penalties':
-        return `Late to the line +${T('penalties.lateToLineSec', c.penalties.lateToLineSec)}${c.penalties.own.length ? ` · ${plural(c.penalties.own.length, 'own reason')}` : ''}`;
+        return `Late to the line +${T('penalties.lateToLineSec', c.penalties.lateToLineSec)}${c.penalties.own.length ? ` · ${plural(c.penalties.own.length, 'own reason')}` : ''}${c.penalties.plugin ? ` · ${c.penalties.plugin.name}` : ''}`;
       case 'awards':
         return T('awards', c.awards).replace(/^none$/, 'None');
       case 'powerStage':

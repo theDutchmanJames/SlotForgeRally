@@ -120,5 +120,7 @@ declare namespace SF {
     app?: string;
     version?: string;
     date?: string;
+    /** the installation that makes a backup by itself (auto-backup.ts) */
+    installation?: string;
   }
 }

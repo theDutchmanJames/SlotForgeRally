@@ -20,7 +20,7 @@ const MyRacingLib = (function (root: any) {
     Object.assign(SUB_GROUPS, { 'my-bests': 'My racing' });
   }
   const at = {
-    stageId: '', carId: '', context: 'practice' as SF.RallyContext | '', setup: null as string | null, bad: false, days: 42, more: false,
+    stageId: '', carId: '', context: 'practice' as SF.RallyContext | '', setup: null as string | null, bad: false, days: 42, more: false, page: 0,
     cell: null as { stageId: string; carId: string } | null,
     car: '', carTab: 'setups', openSetup: '', gFind: '', gOnly: '', gView: 'cards' as 'cards' | 'list',
     sTab: 'overview', rival: '', span: 'last' as 'last' | 'all', lFind: '', lOnly: ''
@@ -43,6 +43,19 @@ const MyRacingLib = (function (root: any) {
     const wins = (id: string) => rows.filter(r => r.cells[id]?.quickest).length,
       times = (id: string) => rows.filter(r => r.cells[id]).length;
     return lists!.cars.filter(c => times(c.id)).sort((a, b) => wins(b.id) - wins(a.id) || times(b.id) - times(a.id) || B.carName(a).localeCompare(B.carName(b))); // prettier-ignore
+  }
+  // (all runs of a driver, a car and a stage can be thousands: another kind, period or page does not read them again. A change on a run does)
+  let kept: { key: string; rows: Promise<Row[]> } | null = null;
+  async function history(driverId: string, carId: string, stageId: string, context = at.context): Promise<Row[]> {
+    const key = [driverId, carId, stageId].join('|');
+    if (kept?.key !== key) {
+      const mine = { key, rows: B.runs({ driverId, carId, stageId }) };
+      kept = mine;
+      mine.rows.catch(() => {
+        if (kept === mine) kept = null; // (it could not be read: the next time it is tried again)
+      });
+    }
+    return (await kept!.rows).filter(r => !context || r.context === context);
   }
   const known = new Map<string, SF.MyEvent | null>(); // a rally as a driver drove it, by its revision
   async function events(driverId: string): Promise<SF.MyEvent[]> {
@@ -79,7 +92,7 @@ const MyRacingLib = (function (root: any) {
       const i = lists!.stages.findIndex(s => s.id === at.cell!.stageId),
         stage = lists!.stages[i],
         car = carById(at.cell.carId)!,
-        runs = (await B.runs({ driverId: d.id, carId: car.id, stageId: stage.id, ...(at.context ? { context: at.context } : {}) })).filter(r => F.fits(stage, r)); // prettier-ignore
+        runs = (await history(d.id, car.id, stage.id)).filter(r => F.fits(stage, r)); // prettier-ignore
       side = MyPages.best({ stage, car, carName: B.carName(car), runs, context: at.context, gapUs: c.gapUs, gapTo, eventPb: lists!.bests.find(b => b.context === 'event' && b.driverId === d.id && b.carId === car.id && F.fits(stage, b)) || null, record: rows[i].record, today: today() }); // prettier-ignore
     }
     return MyPages.bests({ rows, stages: lists!.stages, cars, classOf, carName: B.carName, context: at.context, gapTo, at: at.cell, today: today(), side }); // prettier-ignore
@@ -92,17 +105,17 @@ const MyRacingLib = (function (root: any) {
     if (!stage || !car) return K.head('Runs', 'myruns') + K.empty('stairs', 'No runs yet', 'They come from practice and from rallies: a stage and a car are needed first.'); // prettier-ignore
     at.stageId = stage.id;
     at.carId = car.id;
-    const all = (await B.runs({ driverId: d.id, carId: car.id, stageId: stage.id, ...(at.context ? { context: at.context } : {}) })).filter(r => F.fits(stage, r)); // prettier-ignore
+    const all = (await history(d.id, car.id, stage.id)).filter(r => F.fits(stage, r)); // prettier-ignore
     if (at.setup !== null && !all.some(r => r.setupName === at.setup)) at.setup = null;
     const from = at.days ? Date.now() - at.days * 864e5 : 0;
     runsHere = all.filter(r => (r.wall || 0) >= from && (at.setup === null || r.setupName === at.setup) && (at.bad || !F.isBad(r)));
     const record = lists!.records.find(r => r.current && !r.classId && F.fits(stage, r));
-    return MyPages.runs({ stages: lists!.stages, stage, cars: garage.includes(car) ? garage : [car, ...garage], car, carName: B.carName, context: at.context, setup: at.setup, bad: at.bad, days: at.days, all, shown: runsHere, recordUs: record?.us ?? null, more: at.more }); // prettier-ignore
+    return MyPages.runs({ stages: lists!.stages, stage, cars: garage.includes(car) ? garage : [car, ...garage], car, carName: B.carName, context: at.context, setup: at.setup, bad: at.bad, days: at.days, all, shown: runsHere, recordUs: record?.us ?? null, more: at.more, page: at.page }); // prettier-ignore
   }
   async function garage(d: R): Promise<string> {
     const cars = B.carsOf(lists!, d.id),
       open = at.car && carById(at.car),
-      all = lists!.message ? [] : await B.runs({ driverId: d.id, ...(open ? { carId: open.id } : {}) }, 20000, !!open),
+      all = lists!.message ? [] : await B.runs({ driverId: d.id, ...(open ? { carId: open.id } : {}) }, !!open),
       did = MyGarage.did({ cars: open ? [open] : cars, runs: all, bests: lists!.bests.filter(b => b.driverId === d.id), stages: lists!.stages }); // prettier-ignore
     if (open)
       return MyGarage.car({ car: open, cls: classOf(open), carName: B.carName(open), colors: colorsOf(open), tab: at.carTab, runs: all, stages: lists!.stages, records: lists!.records.filter(r => r.current), setup: at.openSetup, cfg: RallyRulebook.resolve(null).cfg, log: GarageLooks.of(open.id).log || [], did: did.get(open.id)! }); // prettier-ignore
@@ -141,7 +154,10 @@ const MyRacingLib = (function (root: any) {
   async function again(fresh = true): Promise<void> {
     const mine = ++seq,
       el = box!;
-    if (fresh || !lists) lists = await B.load();
+    if (fresh || !lists) {
+      kept = null;
+      lists = await B.load();
+    }
     if (mine !== seq || !el.isConnected) return;
     const d = driver();
     let html: string;
@@ -149,6 +165,8 @@ const MyRacingLib = (function (root: any) {
     else if (!d)
       html = K.head(PAGES.find(p => p[0] === sub)![1], sub.replace('-', '')) + K.empty('driver', 'Who are you?', 'Add yourself as a driver first. Your times, cars and statistics are kept under your name.', K.btn('driver-new', 'Add a driver', { cls: 'primary', icon: 'plus' })); // prettier-ignore
     else html = await (sub === 'my-bests' ? bests(d) : sub === 'my-runs' ? runs(d) : sub === 'my-garage' ? garage(d) : stats(d));
+    if (mine !== seq || !el.isConnected) return;
+    if (kept) await new Promise(r => setTimeout(r)); // (working out thousands of runs and drawing them are two steps: the window stays quick)
     if (mine !== seq || !el.isConnected) return;
     if (lists.message && sub !== 'my-library')
       html = `<div class="ru-warn">${ico('alert', 16)}<span>${esc(lists.message)}</span></div>${html}`;
@@ -187,6 +205,7 @@ const MyRacingLib = (function (root: any) {
   // ---- choices ----
   async function set(name: string, v: any) {
     // any: text, a number or a tick, by the control
+    if (name === 'context' || name.startsWith('r-')) at.page = 0; // (another choice of runs starts at the newest)
     switch (name) {
       case 'context':
         at.context = v;
@@ -267,7 +286,7 @@ const MyRacingLib = (function (root: any) {
     const s = F.setups(car).find(x => x.name === name);
     if (!s) return;
     const d = driver(),
-      used = lists!.message || !d ? 0 : (await B.runs({ carId: car.id }, 20000, false)).filter(r => r.setupName === name).length;
+      used = lists!.message || !d ? 0 : (await B.runs({ carId: car.id }, false)).filter(r => r.setupName === name).length;
     const old = values(s as unknown as Record<string, unknown>),
       a = await K.ask({
         title: `Edit ${name}`,
@@ -446,16 +465,23 @@ const MyRacingLib = (function (root: any) {
       case 'more':
         at.more = true;
         return again(false);
+      case 'run-page':
+        at.page = Number(id);
+        await again(false);
+        box?.querySelector('.pr-runs')?.closest('section')?.scrollIntoView({ block: 'start' });
+        return;
       case 'all-days':
+        at.page = 0;
         at.days = 0;
         at.setup = null;
         return again(false);
       case 'csv': {
         const s = lists!.stages.find(x => x.id === at.stageId)!,
           comma = (1.5).toLocaleString().includes(','); // (a computer that writes 1,5 opens a list with semicolons)
-        const nr = F.numbers(await B.runs({ driverId: d!.id, carId: at.carId, stageId: s.id })),
+        const all = await history(d!.id, at.carId, s.id),
+          nr = F.numbers(await history(d!.id, at.carId, s.id, '')),
           byId = new Map([...nr].map(([r, n]) => [r.eventId + '|' + r.runId, n]));
-        const text = F.csv(F.course(s.cfg, s.names), runsHere, { separator: comma ? ';' : ',', numberOf: new Map(runsHere.map(r => [r, byId.get(r.eventId + '|' + r.runId) ?? 0])) }); // prettier-ignore
+        const text = F.csv(F.course(s.cfg, s.names), runsHere, { separator: comma ? ';' : ',', all: all.filter(r => F.fits(s, r)), numberOf: new Map(runsHere.map(r => [r, byId.get(r.eventId + '|' + r.runId) ?? 0])) }); // prettier-ignore
         await api.shareSave!(text, `${s.name} - ${B.carName(carById(at.carId))}.csv`.replace(/[\\/:*?"<>|]/g, '-'), 'csv');
         return;
       }
@@ -502,7 +528,7 @@ const MyRacingLib = (function (root: any) {
         return again();
       case 'car-serviced': {
         const c = carById(id)!,
-          w = MyGarage.wear(c, lists!.message ? [] : await B.runs({ carId: id }, 20000, false)),
+          w = MyGarage.wear(c, lists!.message ? [] : await B.runs({ carId: id }, false)),
           a = await K.ask({ title: 'Mark serviced', eyebrow: B.carName(c), text: `${T.plural(w.since, 'lap')} since the last service. They start again at 0.`, ok: 'Mark serviced', start: { note: '' }, rows: x => K.row('What was done', 'It goes into the service log.', K.input('note', x.note, 'What was done', { max: 200, hold: 'New braid, axles oiled' }), { cls: 'ru-wide' }) }); // prettier-ignore
         if (!a) return;
         await garageServiced('slotcars', { ...c, lapsSinceService: w.since } as unknown as SF.Slotcar, String(a.note).trim());
@@ -566,7 +592,8 @@ const MyRacingLib = (function (root: any) {
   async function open(page = 'bests', o: { stageId?: string; carId?: string; setup?: string } = {}): Promise<void> {
     const id = has(page) ? page : has('my-' + page) ? 'my-' + page : 'my-bests';
     if (id === 'my-bests' && o.stageId && o.carId) at.cell = { stageId: o.stageId, carId: o.carId };
-    if (id === 'my-runs') Object.assign(at, { stageId: o.stageId || at.stageId, carId: o.carId || at.carId, setup: null, more: false });
+    if (id === 'my-runs')
+      Object.assign(at, { stageId: o.stageId || at.stageId, carId: o.carId || at.carId, setup: null, more: false, page: 0 });
     if (id === 'my-garage') Object.assign(at, { car: o.carId || '', carTab: 'setups', openSetup: o.setup || '' });
     state.tab = 'database';
     state.sub = id;

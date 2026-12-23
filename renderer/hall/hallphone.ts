@@ -3,6 +3,8 @@
 // does: when another car is on the desk by now, the command is refused instead of hitting the wrong run. Pure: no page.
 const HallPhoneLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const Ask: typeof ServiceAskLib = node ? require!('./serviceask.js') : root.ServiceAsk;
   type Session = ReturnType<typeof HallRunLib.create>;
   const BY = 'Director (phone)';
   function run(session: Session | null, c: SF.RallyPhoneCommand, callAgain: (stage: number) => void = () => {}): SF.LiveAnswer {
@@ -10,8 +12,18 @@ const HallPhoneLib = (function (root: any) {
     const d = session.hall.desk(c.stage)?.data;
     if (!d) return { ok: false, error: `This rally has no stage ${c.stage}.` };
     const name = c.commands[0],
-      a = c.args,
-      ctx = session.ctx(BY),
+      a = c.args;
+    // a service card of a racer: the one the Director saw, not one that came after it
+    if (name === 'acceptCard' || name === 'refuseCard') {
+      const v = { entryId: a.entryId!, loop: a.loop! },
+        now = Ask.waiting(session).find(x => x.entryId === v.entryId && x.loop === v.loop);
+      if (!now) return { ok: false, error: 'This card does not wait any more.' };
+      if (now.wall !== a.sent) return { ok: false, error: 'The racer sent another card meanwhile: look again.' };
+      if (name === 'refuseCard') return (Ask.refuse(session, v), { ok: true });
+      const error = Ask.accept(session, v, BY);
+      return error ? { ok: false, error } : { ok: true };
+    }
+    const ctx = session.ctx(BY),
       runId = `${a.entryId}@${c.stage}`,
       about = ['penalty', 'editTime', 'typeOther'].includes(name), // (about a result: it does not matter which car is on the desk)
       answer = (o: { error?: string }): SF.LiveAnswer => (o.error ? { ok: false, error: o.error } : { ok: true });

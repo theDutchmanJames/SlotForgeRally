@@ -232,6 +232,8 @@ const RallyFrameLib = (function (root: any) {
         return { id: a.id, label: a.label, rule: a.rule, winners, second, done };
       });
     }
+    // (a car that did not come stands in the rows, and has no run)
+    const ranIn = (rows: readonly SF.RallyStageRow[]) => rows.filter(r => Rot.isRun(r.result)).length;
     const wideDone = (rs: SF.RallyResult[], id: string) => rs.filter(r => r.entryId === id && Rot.hasResult(r)).length;
 
     function champOf(
@@ -240,7 +242,7 @@ const RallyFrameLib = (function (root: any) {
       cfg: SF.RallyCfg,
       c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
     ): Frame['champ'] {
-      if (!c || !event.championship || (event.simulated && !c.champ.simulated)) return null; // (a simulated rally never counts for a real one)
+      if (!c || !event.championship || (Ev.imaginary(event, rs) && !c.champ.simulated)) return null; // (a rally with imaginary cars never counts for a real one)
       const n = event.championship.round,
         rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);
@@ -292,7 +294,9 @@ const RallyFrameLib = (function (root: any) {
           const run = hall.runs().find(r => r.runId === a.runId),
             c = run?.corrections.find(x => x.id === a.correctionId),
             p = rs.find(r => r.runId === a.runId)?.penalties?.find(x => x.id === (a.action === 'penalty' ? c?.id : c?.value)),
-            words = p ? `${p.label.toLowerCase()} +${Math.round(p.us / 10000) / 100} s` : 'penalty';
+            words = p
+              ? `${p.label.toLowerCase()}${p.us ? ` ${p.us < 0 ? '−' : '+'}${Math.round(Math.abs(p.us) / 10000) / 100} s` : ''}`
+              : 'penalty';
           out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed' }); // prettier-ignore
         } else if (a.action === 'editTime') out.push({ ...at, kind: 'edit', text: 'time changed' });
       }
@@ -333,7 +337,8 @@ const RallyFrameLib = (function (root: any) {
         best = others[0],
         ofClass = others.find(x => x.classId === row.classId),
         place = w.place.get(entryId),
-        ok = row.status === 'ok' && row.us !== null;
+        ok = row.status === 'ok' && row.us !== null,
+        real = ok && !Ev.imaginary(event, hall.results());
       const records = recordsOf(info.id),
         pb = pbOf(entryId, info.id);
       const endUs = r.wall === undefined ? null : Math.round((r.wall - base) * 1000),
@@ -345,12 +350,12 @@ const RallyFrameLib = (function (root: any) {
         status: row.status,
         us: row.us,
         measuredUs: r.measuredUs,
-        penalties: (r.penalties || []).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })),
+        penalties: (r.penalties || []).filter(p => p.source !== 'plugin' || p.counted !== false).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })), // prettier-ignore
         effects: (r.effects || []).filter(e => e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })),
         ...(r.effects?.some(e => !e.counted) ? { shown: r.effects.filter(e => !e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })) } : {}), // prettier-ignore
         pos: row.pos,
         classPos: row.classPos,
-        of: rows.length,
+        of: ranIn(rows),
         gapUs: row.us !== null && best ? row.us - best.us! : null,
         gapTo: best?.entryId ?? null,
         classGapUs: row.us !== null && ofClass ? row.us - ofClass.us! : null,
@@ -361,9 +366,9 @@ const RallyFrameLib = (function (root: any) {
         edited: row.marks.edited,
         stageBest: ok && row.pos === 1,
         classBest: ok && row.classPos === 1,
-        record: ok && !!records.overall && row.us! < records.overall.us,
-        classRecord: ok && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
-        pb: pb === undefined ? null : ok && row.us! < pb,
+        record: real && !!records.overall && row.us! < records.overall.us,
+        classRecord: real && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
+        pb: pb === undefined ? null : real && row.us! < pb,
         pbUs: pb ?? null,
         reason: r.reason ?? null,
         stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,
@@ -550,8 +555,8 @@ const RallyFrameLib = (function (root: any) {
         order: d.order,
         next: d.next,
         nextGroup,
-        runs: rows.length,
-        of: rows.length + (w.open.get(d.stage) || 0),
+        runs: ranIn(rows),
+        of: ranIn(rows) + (w.open.get(d.stage) || 0),
         best: bestOf(rows),
         classBest: Object.fromEntries(event.classes.map(x => [x.id, bestOf(rows.filter(r => r.classId === x.id))])),
         rows: rows.map((r, j) => ({
@@ -641,7 +646,10 @@ const RallyFrameLib = (function (root: any) {
         feed: keep(old?.feed, w.feed),
         practice: keep(old?.practice, src.practice?.() ?? null),
         game: keep(old?.game, gameOf(event, cfg, view)),
-        phone: keep(old?.phone, src.phone?.() ?? null)
+        phone: keep(old?.phone, src.phone?.() ?? null),
+        effects: keep(old?.effects, src.effects?.() ?? null),
+        asks: keep(old?.asks, src.asks?.() ?? null),
+        plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };
       if (old) {
@@ -656,7 +664,7 @@ const RallyFrameLib = (function (root: any) {
     }
     return { frame };
   }
-  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone'] as const; // prettier-ignore
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'plugins'] as const; // prettier-ignore
   const REASON: Record<string, string> = {
     breakdown: 'breakdown',
     maxTime: '',

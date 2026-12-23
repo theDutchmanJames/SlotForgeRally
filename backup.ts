@@ -6,11 +6,14 @@ const TIMING_MARKS = ['slotforge-timing-backup', 'slot-lap-timer-backup'];
 const TIMING_REFUSED =
   'This is a backup of SlotForge Timing. SlotForge Rally keeps its own data and cannot restore Timing backups: nothing was changed.';
 const SAFE_ID = /^[\w-]{1,64}$/; // the ids of custom fields are made by the app (8 hex digits); anything else in a file could add HTML to a screen
+const INSTALLATION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/; // the id of the installation that made a backup
 const plain = (x: unknown) => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-// info: { version } the app version that makes the backup
-function make(data: unknown, info: { version?: string } = {}) {
-  return { app: MARK, appVersion: info.version || '', date: new Date().toISOString(), data };
+// info: { version, installation } the app version that makes the backup and, in an automatic one, the id of the installation: auto-backup.ts reads it from the
+// first bytes of the file, so it stands before the data, and always in this order
+function make(data: unknown, info: { version?: string; installation?: string } = {}) {
+  const by = info.installation && INSTALLATION.test(info.installation) ? { installation: info.installation } : {};
+  return { app: MARK, appVersion: info.version || '', date: new Date().toISOString(), ...by, data };
 }
 
 // Is this a backup file from this app? On success: a summary with the number of items per kind.
@@ -57,6 +60,6 @@ function check(bundle: any) {
   };
 }
 
-module.exports = { make, check, MARK };
+module.exports = { make, check, MARK, INSTALLATION };
 type BackupModule = { make: typeof make; check: typeof check; MARK: typeof MARK }; // (the module as main.ts requires it)
 export type { BackupModule }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the type is exported for main.ts)

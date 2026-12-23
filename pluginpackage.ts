@@ -153,7 +153,9 @@ function manifest(raw: any) {
     commands: cleanCommands,
     settings: cleanSettings,
     ...(raw.display === undefined ? {} : { display: require('./renderer/plugindisplay').descriptor(raw.display) }),
-    ...(raw.rules === undefined ? {} : { rules: require('./renderer/ruleplugin').descriptor(raw.rules) })
+    ...(raw.rules === undefined
+      ? {}
+      : { rules: require(raw.rules?.api === 2 ? './renderer/rally/ruling' : './renderer/ruleplugin').descriptor(raw.rules) })
   };
 }
 function setting(field: any, value: string | number | boolean) {

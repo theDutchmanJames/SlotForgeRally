@@ -447,7 +447,7 @@ const StageHwLib = (function (root: any) {
       .map(x => {
         const no = Facts.cannot(x.facts, s),
           on = x.id === draft?.device,
-          sub = no || (x.facts.inputs === 'lapLine' ? 'Lap line, flying start' : x.id === Keys.ID ? `${v.key || 'A key'} is every sensor in turn` : x.facts.virtual ? 'Imaginary cars, to try it out' : x.about || x.detail); // prettier-ignore
+          sub = no || (x.facts.inputs === 'lapLine' ? 'Lap line, flying start' : x.id === Keys.ID ? `${v.key || 'A key'} is every sensor in turn` : x.imaginary ? 'Imaginary cars, to try it out: the rally does not count' : x.about || x.detail); // prettier-ignore
         return `<label class="sh-pick${on ? ' on' : ''}${no ? ' no' : ''}"><input type="radio" name="sh-source" value="${esc(x.id)}"${on ? ' checked' : ''}${no ? ' disabled' : ''}><span class="ti">${ic(iconOf(x))}</span><span><b>${esc(x.name)}</b><small>${esc(sub)}</small></span>${pill(x.status.state === 'ok' ? 'ok' : x.status.state === 'off' ? 'off' : 'warn', x.status.text)}</label>`;
       })
       .join('');
@@ -479,8 +479,11 @@ const StageHwLib = (function (root: any) {
     const flying = draft?.flying
       ? `<div class="sh-info">${ic('info')}<span>${esc(s.name)} gets a <b>flying start</b> while ${esc(d!.facts.unit)} times it: the clock starts at the first crossing.</span></div>`
       : '';
+    const unreal = d?.imaginary
+      ? `<div class="sh-amb">${ic('alert')}<span><b>With this the rally does not count.</b> Its cars are imaginary: a rally with even one stage like that never counts for a championship, a record or a personal best, also when it was planned as a normal rally.</span></div>`
+      : '';
     const bad = issues.filter(i => i.level === 'bad');
-    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${flying}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !draft || bad.length > 0 })}</footer>`;
+    return `<header class="sh-dh">${tile(s)}<div><span class="eye">What times this stage</span><h3>${esc(s.name)}</h3></div></header><div class="sh-db"><div class="sh-picks">${cards}</div>${roles ? `<h4 class="sh-gh">Its sensors</h4><div class="sh-roleset">${roles}</div>` : ''}${outputs ? `<h4 class="sh-gh">What the board does here</h4><div class="sh-ticks">${outputs}</div>` : ''}${unreal}${flying}${bad.map(i => `<div class="sh-amb">${ic('alert')}<span>${esc(i.text)}.</span></div>`).join('')}</div><footer class="sh-df">${v.source ? btn('data-sh-none', 'Nothing times it', { cls: 'ghost' }) : ''}<span class="sp"></span>${btn('data-sh-cancel', 'Cancel', { cls: '' })}${btn('data-sh-save', 'Use this', { cls: 'primary', off: !draft || bad.length > 0 })}</footer>`;
   }
 
   // ---- adding a device (a window) ----
@@ -506,7 +509,7 @@ const StageHwLib = (function (root: any) {
   // ---- the virtual hall ----
   function virtualHtml(d: Device, views: readonly View[], settings: SF.Settings) {
     const left = views.filter(v => !v.source).length;
-    return `${head('Virtual hall', 'Imaginary cars on your own stages, to try a rally night without hardware.')}${rowHtml(d, views, settings)}<div class="sh-info">${ic('info')}<span>A stage that is given to the virtual hall drives by itself in Hall Control: practice, start, splits and finish, with a pace of its own for every car. It goes off when you close the app, and comes on again when a stage is still given to it. <b>Virtual times never count</b> in records or a championship.</span></div>${
+    return `${head('Virtual hall', 'Imaginary cars on your own stages, to try a rally night without hardware.')}${rowHtml(d, views, settings)}<div class="sh-info">${ic('info')}<span>A stage that is given to the virtual hall drives by itself in Hall Control: practice, start, splits and finish, with a pace of its own for every car. It goes off when you close the app, and comes on again when a stage is still given to it. <b>A rally on the virtual hall never counts</b> for a championship, a record or a personal best, not even with one stage on it. Give the stage to a real device or to the keys for a rally that counts.</span></div>${
       views.length
         ? `<h4 class="sh-gh">Stages</h4><div class="sh-sheet">${views
             .map(

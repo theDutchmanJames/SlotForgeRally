@@ -132,7 +132,7 @@ declare namespace SF {
   interface RallyPhoneCommand {
     stage: number;
     /** several of one button: 'skip', 'next' */
-    commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther')[];
+    commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'acceptCard' | 'refuseCard')[];
     args: {
       entryId?: string;
       override?: true;
@@ -142,6 +142,9 @@ declare namespace SF {
       us?: number;
       from?: string;
       sec?: number;
+      /** a waiting service card: its loop, and when it was sent (another card came meanwhile: refused) */
+      loop?: number;
+      sent?: number;
     };
     /** the car that was on the desk when the button was pressed ('' = none): a desk that moved on refuses it */
     seen?: string;
@@ -163,6 +166,8 @@ declare namespace SF {
     onCommand(c: RallyPhoneCommand): Promise<LiveAnswer>;
     /** "Racers choose on their phone" is on; without it no phone gets a service card, and none is taken */
     service?(): boolean;
+    /** My car shows what the game systems did to the runs of the car it follows */
+    effects?(): boolean;
     onCard?(c: RallyPhoneCard): Promise<LiveAnswer>;
     onViewers?(): void;
     /** a browser screen says what it shows; null: it went away */

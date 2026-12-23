@@ -10,7 +10,9 @@
 // - "Best last result" between more than two drivers: the one who beats most of the others goes first.
 const RallyChampLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const Ev: typeof RallyEvent = typeof module !== 'undefined' ? require!('./event.js') : root.RallyEvent;
   const St: typeof RallyStandings = typeof module !== 'undefined' ? require!('./standings.js') : root.RallyStandings;
+  const Ruling: typeof RallyRuling = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
   type Cfg = SF.RallyCfg;
   type Score = SF.RallyRoundScore;
   type Cell = SF.RallySeasonCell;
@@ -44,6 +46,8 @@ const RallyChampLib = (function (root: any) {
     };
     const psStage = event.powerStage ?? event.stages[event.stages.length - 1]?.stage;
     const psOn = cfg.powerStage.on && psStage !== undefined;
+    // (a car that started on no stage scores nothing: it has no place, and the places after it close up)
+    const drove = (id: string) => rs.some(r => r.entryId === id && r.status !== null && r.status !== 'DNS');
     const enough = (id: string) =>
       rs.filter(r => r.entryId === id && (r.status === 'ok' || (r.status === 'MT' && r.reason !== 'missed'))).length >= c.minStages;
     // the bonus of the fastest drivers on the power stage: equal times share the higher one, the next is skipped
@@ -65,12 +69,12 @@ const RallyChampLib = (function (root: any) {
       return out;
     };
     const scoresOf = (rows: readonly SF.RallyStandingRow[], bonus: Map<string, number>, classId: string | null): Score[] => {
-      const placed = rows.filter(r => r.status === 'ok' && r.pos !== null),
+      const placed = rows.filter(r => r.status === 'ok' && r.pos !== null && drove(r.entryId)),
         places = St.places(placed, (a, b) => a.pos === b.pos);
       return rows.map(r => {
         const at = placed.indexOf(r),
           place = at < 0 ? null : places[at];
-        return {
+        const score: Score = {
           driverId: r.driverId,
           entryId: r.entryId,
           classId: classId ?? r.classId,
@@ -80,6 +84,9 @@ const RallyChampLib = (function (root: any) {
           ...(r.status === 'EXC' ? { excluded: true } : {}),
           ...(by.get(r.entryId)?.tags.includes('junior') ? { junior: true } : {})
         };
+        // (the points of a rule plugin, on top of the place's)
+        const rules = c.plugin && r.status !== 'WD' ? Ruling.points(event, rs, cfg, score, { totalUs: r.totalUs, entries: rows.length, perClass: classId !== null }) : []; // prettier-ignore
+        return rules.length ? { ...score, pts: round2(score.pts + rules.reduce((n, x) => n + (x.removed ? 0 : x.pts), 0)), rules } : score;
       });
     };
     let scores: Score[];
@@ -94,11 +101,11 @@ const RallyChampLib = (function (root: any) {
       if (cfg.powerStage.perClass) bonus = new Map(event.classes.flatMap(x => [...bonusOf(rows.filter(r => r.classId === x.id))]));
       scores = scoresOf(rows, bonus, null);
     }
-    return { n, provisional: event.state !== 'final', ...(event.simulated ? { simulated: true as const } : {}), scores };
+    return { n, provisional: event.state !== 'final', ...(Ev.imaginary(event, rs) ? { simulated: true as const } : {}), scores };
   }
 
   // ---- the season (§8.2) ----
-  // a rally run by the hall simulator never counts for a real championship (only for a simulated one: the demo rally)
+  // a rally with imaginary cars never counts for a real championship (only for a simulated one: the demo rally)
   const real = (champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[]) =>
     champ.simulated ? rounds : rounds.filter(r => !r.simulated);
   // the lowest scores that do not count, the earlier round first when they are equal

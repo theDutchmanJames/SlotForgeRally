@@ -174,6 +174,8 @@ declare namespace SF {
       wrongConfig: 'seconds' | 'maxTime' | 'exclusion';
       wrongConfigSec: number;
       own: RallyOwnPenalty[];
+      /** the rules of a plugin, as it gave them when it was switched on (rally/ruling.ts); null: none */
+      plugin: RallyRuleSnapshot | null;
     };
     awards: RallyAward[];
     powerStage: { on: boolean; points: number[]; perClass: boolean };
@@ -185,6 +187,8 @@ declare namespace SF {
       nonClassified: 'zero';
       minStages: number;
       guests: 'score' | 'noPoints';
+      /** the points of a plugin (rally/ruling.ts); null: none */
+      plugin: RallyRuleSnapshot | null;
       junior: boolean;
       teams: { on: boolean; best: number };
       drop: { cannotDropLast: boolean; dsqCannotDrop: boolean };
@@ -323,6 +327,8 @@ declare namespace SF {
     atMax: 'maxTime' | 'dnf';
     blackoutUs: number;
     minLapUs: number;
+    /** no car can be back at the start line sooner after the green than this */
+    freeUs: number;
     mergeUs: number;
     toleranceUs: number;
     graceUs: number;
@@ -332,6 +338,8 @@ declare namespace SF {
   // ---- crossings and timing ----
   type RallyVerdict =
     | 'departure'
+    /** the start of a car that had left before the green: not a lap */
+    | 'startAgain'
     | 'start'
     | 'lap'
     | 'split'
@@ -364,6 +372,8 @@ declare namespace SF {
     /** a key press that was taken back (undoKey): it never counts */
     undone?: true;
     verdict?: RallyVerdict;
+    /** the car is imaginary (the virtual hall, a virtual Rally board): the attempt is marked, this is not stored with it */
+    sim?: true;
   }
   type RallyStartBy = 'green' | 'departure' | 'crossing' | 'power' | 'manual';
   /** the moments a run is judged from */
@@ -376,6 +386,8 @@ declare namespace SF {
     manualUs?: number;
     /** nothing counts after this (a stop by hand, a breakdown) */
     endUs?: number;
+    /** said by hand: what the first crossing of the start line after an early one is */
+    early?: 'start' | 'lap';
   }
   interface RallyMark {
     kind: 'lap' | 'split';
@@ -442,7 +454,7 @@ declare namespace SF {
     finishSectorUs?: number;
     end: 'finished' | 'maxTime' | 'dnf' | 'open';
     manual: boolean;
-    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish */
+    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly */
     flags: string[];
     /** the next timing point */
     expected: RallyRoleAt | null;
@@ -505,6 +517,8 @@ declare namespace SF {
     flags?: string[];
     /** the start it was driven with, when its stage has another one since (hall.setStage) */
     startType?: RallyCfg['run']['startType'];
+    /** said by hand (a correction): the first crossing of the start line after an early one is the start, or a lap */
+    early?: 'start' | 'lap';
     /** the timing as it was last worked out (recalculate does it again) */
     timing?: RallyTiming;
     /** what it was before it was voided */
@@ -549,6 +563,8 @@ declare namespace SF {
     wholeRun?: boolean;
     /** the run counts as accepted with this (a time card) */
     accepts?: boolean;
+    /** removePenalty of a plugin's line: what it says, for the audit trail (the hall fills it in) */
+    label?: string;
   }
   interface RallyCorrection {
     id: string;
@@ -562,6 +578,7 @@ declare namespace SF {
     undoes?: string;
     undoneBy?: string;
     accepts?: true;
+    label?: string;
     /** restore: how many attempts there were then, and how a restarted attempt counts */
     attempts?: number;
     restarted?: RallyAttemptEnd;
@@ -684,6 +701,7 @@ declare namespace SF {
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
+      | 'startAfterEarly'
       | 'marshalStop';
     stage: number;
     lane?: RallyLane;

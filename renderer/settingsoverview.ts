@@ -122,7 +122,7 @@ const SettingsOverview = (() => {
     t.scoring = { line: 'Totals · max time · ties', tone: 'ok' };
     const b = x.backups;
     if (b && Array.isArray(b.list)) {
-      const last = b.list[0],
+      const last = b.list.find((y: SF.BackupEntry) => !y.other), // (not one of another installation)
         st = b.status || {};
       const late = st.on && st.next && Date.parse(st.next) < (x.now || Date.now()) - 864e5;
       const bad = st.ok === false;

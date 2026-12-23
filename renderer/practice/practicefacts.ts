@@ -215,7 +215,11 @@ const PracticeFactsLib = (function (root: any) {
   /** the runs per setup, in the order the setups were first used */
   function bySetup(runs: readonly Row[]): { setup: string; runs: Row[]; first: number }[] {
     const out = new Map<string, Row[]>();
-    for (const r of [...runs].sort(oldFirst)) out.set(r.setupName, [...(out.get(r.setupName) || []), r]);
+    for (const r of [...runs].sort(oldFirst)) {
+      const l = out.get(r.setupName);
+      if (l) l.push(r);
+      else out.set(r.setupName, [r]);
+    }
     return [...out].map(([setup, l]) => ({ setup, runs: l, first: l[0].wall ?? 0 }));
   }
   /** how often each time came up, per step of 0.10 s */
@@ -259,7 +263,12 @@ const PracticeFactsLib = (function (root: any) {
 
   // ---- a file for a spreadsheet ----
   // (a text that a spreadsheet would take for a formula gets a quote mark in front)
-  function csv(spots: Spots, runs: readonly Row[], o: { separator?: ',' | ';'; numberOf?: Map<Row, number> } = {}): string {
+  function csv(
+    spots: Spots,
+    runs: readonly Row[],
+    o: { separator?: ',' | ';'; numberOf?: Map<Row, number>; all?: readonly Row[] } = {}
+  ): string {
+    // (all: every run there is, when the file has only some of them: the best of that moment can be one that is left out)
     const sep = o.separator || ',',
       cell = (v: unknown) => {
         const t = String(v ?? ''),
@@ -270,7 +279,7 @@ const PracticeFactsLib = (function (root: any) {
         const t = us === null || us === undefined ? '' : (us / 1e6).toFixed(3);
         return sep === ';' ? t.replace('.', ',') : t;
       },
-      then = toBestThen(runs),
+      then = toBestThen(o.all || runs),
       STATUS: Record<string, string> = { ok: '', MT: 'max time', DNF: 'did not finish', DNS: 'did not start', EXC: 'excluded' };
     const head = ['Date', 'Time', 'Run', 'Kind', 'Stage', 'Driver', 'Car', 'Class', ...spots.map(s => s.label), 'To PB then', 'Result', 'Setup', 'Note'], // prettier-ignore
       lines = [...runs].sort(oldFirst).map(r => {

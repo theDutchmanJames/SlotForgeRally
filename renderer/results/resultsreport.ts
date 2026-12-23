@@ -6,6 +6,7 @@ const ResultsReportLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const Audit: typeof AuditTrailLib = node ? require!('../hall/audittrail.js') : root.AuditTrail;
+  const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const P: typeof ResultsPagesLib = node ? require!('./resultspages.js') : root.ResultsPages;
   const Sh: typeof ResultsShareLib = node ? require!('./resultsshare.js') : root.ResultsShare;
@@ -125,9 +126,10 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   function stages(b: Book): string {
     const one = (s: SF.RallyEventStage) => {
       const rows = b.stageRows(s.stage),
+        ran = D.ranOf(b.sc, s.stage),
         splits = Math.min(8, Math.max(0, ...rows.map(r => r.splits.length))),
         fx = b.systems.length > 0;
-      return `<section>${head(b, `<span>Stage ${s.stage} of ${b.event.stages.length}</span>`)}<h2>Stage ${s.stage} · ${esc(s.name)}<small>${esc(T.stageText(b.sc.cfgOf(s.stage)))} · ${esc(s.lengthM)} m · ${rows.length} of ${b.cars} runs</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${Array.from({ length: splits }, (_, i) => `<th>Split ${i + 1}</th>`).join('')}${fx ? '<th>Measured</th><th>Effects</th>' : ''}<th>Time</th><th>Gap</th><th>Class</th><th class="l">Note</th></tr></thead><tbody>${rows
+      return `<section>${head(b, `<span>Stage ${s.stage} of ${b.event.stages.length}</span>`)}<h2>Stage ${s.stage} · ${esc(s.name)}<small>${esc(T.stageText(b.sc.cfgOf(s.stage)))} · ${esc(s.lengthM)} m · ${ran.n} of ${ran.of} runs</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${Array.from({ length: splits }, (_, i) => `<th>Split ${i + 1}</th>`).join('')}${fx ? '<th>Measured</th><th>Effects</th>' : ''}<th>Time</th><th>Gap</th><th>Class</th><th class="l">Note</th></tr></thead><tbody>${rows
         .map(r => {
           const e = b.effectsOf(r.result);
           return `<tr><td class="l">${r.pos ?? '–'}</td><td class="l">${car(b, r.entryId)}</td>${Array.from({ length: splits }, (_, i) => `<td class="${r.splits[i]?.best ? 'w' : 'd'}">${r.splits[i]?.us != null ? b.time(r.splits[i].us) : '–'}</td>`).join('')}${fx ? `<td class="d">${b.time(r.measuredUs)}</td><td>${e.counted.map(x => esc(`${b.gap(x.us)} ${x.label.toLowerCase()}`)).join('<br>') || '–'}${e.shown.map(x => `<br><i>(${esc(`${b.gap(x.us)} ${x.label.toLowerCase()}`)}, show only)</i>`).join('')}</td>` : ''}<td class="b${r.pos === 1 && r.status === 'ok' ? ' w' : ''}${r.status !== 'ok' ? ' mt' : ''}">${r.us === null ? esc(r.status) : b.time(r.us)}${marks(r)}</td><td class="d">${r.gapUs ? b.gap(r.gapUs) : '–'}</td><td>${r.classPos ?? '–'}</td><td class="l wrap d">${esc(b.noteOf(r))}</td></tr>`;
@@ -163,9 +165,9 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
     if (!row) return '';
     const cells = planOf(b, e).map(s => ({ c: row.cells.find(x => x.stage === s)!, r: b.stageRows(s).find(x => x.entryId === e.entryId) || null })); // prettier-ignore
     const line = ({ c, r }: (typeof cells)[number]) => {
-      const pens = (r?.result.penalties || []).map(p => `${p.removed ? '<s>' : ''}${b.gap(p.us)} ${esc(p.label.toLowerCase())}${p.removed ? '</s> removed' : ''}`),
+      const pens = (r?.result.penalties || []).map(p => `${p.removed ? '<s>' : ''}${p.us ? b.gap(p.us) + ' ' : ''}${esc(p.source === 'plugin' ? p.label : p.label.toLowerCase())}${p.removed ? '</s> removed' : ''}`),
         fx = b.effectsOf(r?.result || null),
-        more = [r ? esc(b.noteOf(r).split(' · ').filter(x => !(r.result.penalties || []).some(p => x.startsWith(p.label.toLowerCase()))).join(' · ')) : '', ...pens, ...fx.counted.map(x => `${b.gap(x.us)} ${esc(x.label.toLowerCase())}`), ...fx.shown.map(x => `(${b.gap(x.us)} ${esc(x.label.toLowerCase())}, show only)`)]; // prettier-ignore
+        more = [r ? esc(b.noteOf(r).split(' · ').filter(x => !(r.result.penalties || []).some(p => x.toLowerCase().startsWith(p.label.toLowerCase()))).join(' · ')) : '', ...pens, ...fx.counted.map(x => `${b.gap(x.us)} ${esc(x.label.toLowerCase())}`), ...fx.shown.map(x => `(${b.gap(x.us)} ${esc(x.label.toLowerCase())}, show only)`)]; // prettier-ignore
       return `<tr><td class="l">S${c.stage} ${esc(b.stageOf(c.stage).name)}</td><td class="d">${r ? r.splits.map(x => (x.us === null ? '–' : b.time(x.us))).join('  ') : ''}</td><td class="b${c.stageWin ? ' w' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}">${c.status === null ? '–' : esc(c.shown + marks(c))}</td><td>${c.pos ?? '–'}</td><td>${c.classPos ?? '–'}</td><td class="d">${r?.gapUs ? b.gap(r.gapUs) : '–'}</td><td class="l wrap d">${more.filter(Boolean).join(' · ')}</td></tr>`;
     }; // prettier-ignore
     return `<div class="tc"><header><span class="plate">${esc(e.no)}</span><div><b>${esc(T.nameOf(e))}</b><small style="display:block">${dot(b, e.classId)}${esc([e.carName, b.classOf(e.classId)?.name, e.groupId ? `Group ${e.groupId}` : '', e.tags.includes('junior') ? 'junior' : '', e.rtr ? 'ready-to-run' : ''].filter(Boolean).join(' · '))}</small></div><div class="big">${row.done ? b.total(b.partial ? row.soFarUs : row.totalUs) : '–'}<small>${row.pos === null ? esc(row.label || 'not classified yet') : `${b.partial && row.block ? '' : 'P'}${esc(row.label)} overall${row.classPos !== null && !row.block ? ` · P${row.classPos} in class` : ''}`}${b.isFinal ? '' : ' · provisional'}</small></div></header><table><thead><tr><th class="l">Stage</th><th>Splits</th><th>Time</th><th>Pos</th><th>Class</th><th>Gap</th><th class="l">Notes</th></tr></thead><tbody>${cells.map(line).join('')}</tbody></table></div>`; // prettier-ignore

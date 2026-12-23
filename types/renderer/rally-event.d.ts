@@ -128,6 +128,8 @@ declare namespace SF {
     /** damage the Director put on a car */
     damage: RallyDamageOrder[];
     simulated?: boolean;
+    /** points of a rule plugin that the Director took off (rally/ruling.ts) */
+    waived?: string[];
   }
 
   // ---- groups and rotation (rotation.ts) ----
@@ -250,6 +252,9 @@ declare namespace SF {
     sim?: boolean;
     /** the result before the game systems changed its status (effects.ts puts it back when they are worked out again) */
     before?: { status: RallyStatus | null; measuredUs: number | null; reason?: string };
+    /** the lines of a rule plugin the Director took off (their ids), and the result before the plugin changed its status (rally/ruling.ts) */
+    waived?: string[];
+    ruled?: { status: RallyStatus | null; measuredUs: number | null; reason?: string; effects?: RallyEffect[] };
     /** no run at all: a stage the car was out for (heavy damage) */
     made?: boolean;
     /** the Director called the car although its group was not due there: the group itself has not moved on */
@@ -410,6 +415,8 @@ declare namespace SF {
     /** excluded: the round may not be dropped */
     excluded?: boolean;
     junior?: boolean;
+    /** the points of a rule plugin, already in pts (but for the removed ones) */
+    rules?: RallyPointsRuling[];
   }
   interface RallyRound {
     n: number;

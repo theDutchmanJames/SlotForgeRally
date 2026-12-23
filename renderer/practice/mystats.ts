@@ -4,6 +4,7 @@
 const MyStatsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
+  const Ev: typeof RallyEventLib = node ? require!('../rally/event.js') : root.RallyEvent;
   const St: typeof RallyStandingsLib = node ? require!('../rally/standings.js') : root.RallyStandings;
   const Rules: typeof RallyRulebookLib = node ? require!('../rally/rulebook.js') : root.RallyRulebook;
   type Input = Pick<SF.RallyStandingsInput, 'event' | 'rulebook' | 'runs'>;
@@ -13,10 +14,11 @@ const MyStatsLib = (function (root: any) {
   function eventOf(input: Input, driverId: string, nowWall?: number): E | null {
     const { event, runs } = input,
       mine = event.entries.filter(e => e.driverId === driverId && e.checkIn !== 'wd');
-    if (!mine.length || event.simulated) return null;
+    if (!mine.length) return null;
     const cfg = Rules.resolve(input.rulebook, event.overrides).cfg,
-      results = St.results(event, runs, cfg),
-      table = St.standings(event, results, cfg, nowWall === undefined ? {} : { nowWall }),
+      results = St.results(event, runs, cfg);
+    if (Ev.imaginary(event, results)) return null;
+    const       table = St.standings(event, results, cfg, nowWall === undefined ? {} : { nowWall }),
       row = table.rows.filter(r => mine.some(e => e.entryId === r.entryId)).sort((a, b) => (a.overallPos ?? 1e9) - (b.overallPos ?? 1e9) || b.done - a.done)[0]; // prettier-ignore
     if (!row || !results.some(r => r.entryId === row.entryId && r.status !== 'DNS')) return null;
     const per = event.stages.map(s => ({ s, rows: St.stageResults(event, results, cfg, s.stage) })),

@@ -1,102 +1,99 @@
-# Display and tool API 1
+# Widgets, pages and tools of a plugin: Display API 2
 
-A [plugin](PLUGIN-RUNTIME.md) can add **widgets, pages and tools**. They do not change the rules of a rally or its timing.
+A code plugin ([runtime](PLUGIN-RUNTIME.md)) can add widgets, pages and tools to a rally. They show things. They change no time, no rule and no device: rules have [an API of their own](PLUGIN-RULES.md).
 
-> The snapshot below is the one API 1 has had from the start, with lanes and laps. It has no stages, runs or standings of a rally yet.
+Display API 1 was made for a lap race. The app still reads such a package, but its widgets and pages say that they cannot show a rally. A plugin for SlotForge Timing is refused when you install it.
 
-## Using a plugin
+## For users
 
-1. Install its `.slotforge-plugin` in **App Settings → Plugins**. Review and explicitly start it. No example plugin is installed automatically.
-2. In **Customization → Layout Editor → Plugins**, add **Plugin lane widget** or **Plugin race widget**. Choose the contributed widget in **Content**, then set its inputs. Existing typography, appearance, border, accent, layout and scaling controls apply.
-3. Open **Customization → Plugin Pages & Tools** for contributed pages and tools. Pages refresh automatically after you apply inputs. Tools run only when you press **Run tool**; they are locked during races/results review and while the same plugin owns a timing connection.
+1. Install the `.slotforge-plugin` in **App Settings → Plugins**, then review it and start it.
+2. In **Customization → Layout Editor → Plugins**, add **Plugin widget (of a stage)** or **Plugin widget (event)**. Choose the plugin's widget under **Content** and set its inputs. Colours, fonts, borders and sizing work as for every widget. A stage widget follows its **Stage** choice: this screen's stage, a fixed stage, or the active stage.
+3. Pages and tools are in **Customization → Plugin Pages & Tools**. A tool runs only when you press **Run tool**, and not while a rally is open.
 
-The Layout Editor uses a clearly separate sample race. Pages use the open race, or label their sample data when no race is open. Missing or disabled plugins leave explanatory placeholders. Their selection and inputs remain in saved layouts, including imported layouts. Exporting a layout or Content Pack does **not** include executable code: share/install the plugin package separately.
+Plugin widgets also show in live windows, in playlists and on browser screens. Only the main window asks the plugin; the other screens get what it answered. Phones never get a plugin widget.
 
-## Manifest and worker exports
+The Layout Editor shows the sample rally. A page shows the open rally, or says that it uses the sample. When a plugin is stopped or missing, its widget says so; the layout keeps its settings. A layout or a content pack never holds the code of a plugin.
 
-The optional `display` field is part of the package fingerprint. Old packages without it retain their existing normalized manifest and digest. It requires explicit trust again on update through the existing manager.
+## Manifest and module
 
 ```js
 display: {
-  api: 1,
+  api: 2,
   widgets: [{
-    id: 'pace', label: 'Lane pace', scope: 'lane', // or 'race'
-    settings: [{id:'target', label:'Target lap (seconds)',
-      type:'number', min:1, max:120, default:10}]
+    id: 'target', label: 'Target time', scope: 'stage', // or 'rally'
+    settings: [{ id: 'sec_per_m', label: 'Target (seconds per metre)', type: 'number', min: 0.1, max: 60, default: 2 }]
   }],
-  pages: [{id:'overview', label:'Race overview'}],
-  tools: [{id:'estimate', label:'Duration calculator', settings:[] }]
+  pages: [{ id: 'even', label: 'Stage times' }],
+  tools: [{ id: 'duration', label: 'Duration calculator', settings: [] }]
 }
 ```
 
-Each category supports up to 12 contributions. Each contribution supports up to 12 settings: `text`, `number`, `boolean`, `select`. Numbers require finite `min`, `max` and `default`; selects require `choices` and `default`. IDs are stable lowercase letters/digits/underscores/hyphens, starting with a letter. Labels and descriptions are plain text. Renaming an ID makes existing references unavailable; retain IDs between versions.
-
-Export the declared functions from the plugin's `.cjs` entry:
+Up to 12 of each kind, with up to 12 settings each: `text`, `number` (`min` and `max` needed), `boolean`, `select` (`choices` needed). Every setting has a `default`. IDs are lowercase letters, digits, `_` and `-`, and start with a letter. Keep an ID between versions: layouts refer to it.
 
 ```js
 exports.widgets = {
-  pace(context, { snapshot, lane, settings }) {
-    const values = snapshot.lanes.find(x => x.lane === lane)?.values;
+  target(context, { snapshot, stage, settings }) {
+    const s = snapshot.stages.find(x => x.stage === stage);
     return {
       kind: 'row', children: [
-        {kind:'metric', label:'Last lap', text:values?.last?.toFixed(3) ?? '—'},
-        {kind:'metric', label:'Target', text:settings.target.toFixed(3), tone:'green'}
+        { kind: 'metric', label: 'Time', text: ((s.clock.ms || 0) / 1000).toFixed(2) },
+        { kind: 'metric', label: 'Target', text: (s.lengthM * settings.sec_per_m).toFixed(2), tone: 'green' }
       ]
     };
   }
 };
-exports.pages = { overview: (context, input) => ({kind:'text', text:input.snapshot.track}) };
-exports.tools = { estimate: async (context, {settings}) => {
-  // Explicit tool action: use existing context.storage, or your own Node code.
-  return {kind:'metric', label:'Estimate', text:'10 minutes'};
-}};
+exports.pages = { even: (context, { snapshot, settings }) => ({ kind: 'text', text: snapshot.event.name }) };
+exports.tools = { duration: async (context, { settings }) => ({ kind: 'metric', label: 'Takes', text: '70 minutes' }) };
 ```
 
-Widget/page functions must be fast, read-only and safe to repeat. They may return promises. Tools may perform plugin-owned operations; their input has `snapshot:null`, avoiding accidental reliance on stale race data. Existing plugin-level settings and storage remain on `context`. Per-widget inputs are separate from plugin-level settings and are stored with that widget. Inputs removed from a newer widget schema are ignored at runtime but retained in the layout for rollback; incompatible values in existing fields show an error until corrected. Page/tool form inputs are temporary unless the plugin explicitly stores them.
+`stage` is the number of the stage a stage widget is drawn for; it is `null` for a rally widget, a page and a tool. A widget or page function must be fast and safe to repeat; it may return a promise. A tool gets `snapshot: null`. Keep heavy work off the event loop.
 
-## Read-only snapshot
+## The snapshot
 
-`snapshot` contains:
+Plain, read-only data of this moment. Every time ends in `ms` or `Ms` and is in milliseconds; `…At` and `now` are the wall clock (ms since 1970). `null` means there is none: do not show it as 0. The full list, with its limits, is `SHAPE` in `renderer/rallyplugins.ts`.
 
-- `api`, `session`, `preview`, `phase`, `elapsedMs`, `track`.
-- `race`: the scalar values available to the built-in Widget Builder.
-- `lanes`: up to eight objects with zero-based `lane`, scalar `values`, the last 100 `lapTimesMs`, their absolute zero-based `lapStartIndex`, and up to 100 `invalidLapIndices` within that sample (absolute indices). For sample element `i`, its original lap index is `lapStartIndex + i`. Do not infer the origin from `values.laps`, which can include scoring adjustments. Older API 1 senders may omit `lapStartIndex`; in that case the origin is unknown.
-
-Builder timing values such as `last`, `best`, `median`, `avg` and `total` use **seconds**. `elapsedMs` and `lapTimesMs` use **milliseconds**. `null` means unavailable; do not replace it with zero. Lane values include driver/car identity text, position, laps, fuel/tyre information, pit/service, penalty and pace values when available. Use the public catalog in `renderer/widgetcompose.js` as the list of Builder value keys. Raw device handles, database access, personal file paths and engine functions are not passed through this API. Snapshot size is limited to 64 KB.
-
-Snapshots are informational, not a lossless event stream. Do not use this API to count laps, implement penalties or control hardware. Virtual rivals retain the same unavailable-system values as ordinary built-in displays.
-
-## Display blocks
-
-Supported blocks:
-
-| Kind | Fields / meaning |
+| Part | What is in it |
 | --- | --- |
-| `text` | `text`, optional `label`: explanatory text |
-| `metric` | `text`, optional `label`: prominent value |
-| `bar` | `value`, `min` (default 0), `max` (default 100), optional `label` |
-| `line` | `points` (2–120 finite numbers), optional `label`; min/max are shown |
-| `row`, `column` | `children` (1–16 blocks) |
+| `api`, `preview`, `now` | 2; whether it is sample data; the time of the hall |
+| `event` | `name`, `date`, `state`, `provisional`, `stagesDone`, `stages`, `runsDone`, `runs`, `endAt`, `powerStage`, `simulated`, `decimals` |
+| `slot` | `n`, `of`, `startAt`, `endAt`, `leftMs`, `moves` (`group`, `stage`); `null` without rotation |
+| `groups` | `id`, `cars`, `slots` (`slot`, `stage`, `state`: done, now, next or later, `startAt`) |
+| `classes` | `id`, `name`, `colour`, `cars` |
+| `cars` | `id`, `no`, `driver`, `car`, `class`, `group`, `junior`. Everything else names a car by its `id` |
+| `stages` | see below |
+| `standings` | `overall`, `classes` (by class id) and `groups` (by group), as rows: `car`, `label`, `pos`, `classPos`, `group`, `totalMs`, `gapMs`, `toFrontMs`, `done`, `progress` |
 
-All blocks accept optional `tone`: `normal`, `muted`, `green`, `amber`, `red`, `blue`, `purple`, `lane`. `normal` inherits the user's widget text styling. Lane tone uses the assigned layout lane colour when available. Charts are display-only, with no interactive pointer actions.
+A stage has `stage` (its number), `name`, `type`, `surface`, `colour`, `laps`, `splits`, `lengthM`, `maxMs`, and:
 
-Views are limited to 64 blocks, nesting depth 6, text 500 characters, and 16 KB after validation. Only known fields are accepted; SlotForge escapes text and renders markup itself. There is no raw HTML, CSS, URL, script, iframe or arbitrary DOM API in this version. This is a deliberate scope choice for the first display API: richer scripted renderer pages would need a separate sandboxed-view protocol. Plugin Node code remains executable and unrestricted at OS level; declarative rendering does not turn the worker into a security sandbox.
+- `desk`: `Idle`, `CarCalled`, `Practice`, `Ready`, `Countdown`, `JumpStart`, `Running`, `Finished`, `MaxTime`, `DNF`, `Void` or `Closed`; `held`; `group`; `lateMin`; `car`: the car that is there.
+- `countdown`: `running`, `reds`, `lit`, `green`, `jump`.
+- `clock`: `running`, `ms`; `lap`; `points`: every split, lap and the finish of this run, with `ms`, `lapMs` and `gapMs` to the best; `provisional`: the place and gap at the last point.
+- `result`: of the car that is there; `last`: the last result of the stage. A result has `ms` (as it counts), `measuredMs`, `status`, `pos`, `classPos`, `gapMs`, `overall`, `penalties` and `effects` (`label`, `ms`), and yes or no for `manual`, `rerun`, `stageBest`, `classBest`, `record`, `personalBest`.
+- `next`, `order`; `runsDone`, `runs`; `best`; `record`; `results`: every result, with `splitsMs`.
 
-## Performance, failures and viewers
+**What a plugin never gets:** photos and logos, marshal notes, the reasons a Director typed, what the Database holds of a driver beyond the name on the start list, phone cards, settings and passwords. The main process checks each snapshot against the same list and stops one that holds anything else. A plugin is still a program with your access to the computer: this limits what the app hands over, not what a bad program could look for.
 
-- Main renderer requests display data at most twice a second. If previews and a live race are both active they alternate, at most once a second each. No animation loop or race tick waits for a plugin.
-- Maximum 32 distinct views per context per batch, 128 KB combined returned data. Repeated widgets with the same source/lane/inputs share one request. Avoid layouts with more than 32 distinct plugin views.
-- Unused editor/page demands expire after 1.2 seconds. Active second-display layout demand is maintained while the race is shared, even if the main race screen is parked. No plugin rendering is requested when no display has demand.
-- Requests time out after two seconds. A timed-out display channel stays unavailable until the plugin restarts, preventing accumulating unresolved work. Ordinary async display failure does not stop an otherwise responsive timing worker. A blocked JavaScript event loop still triggers existing process supervision and timing loss handling: keep heavy work off that event loop.
-- Display and timing operations have separate pending requests. General tools remain blocked while that plugin owns timing. A timeout cannot undo a tool's already performed filesystem/network actions.
-- Main and second Electron screens use the same renderer. Browser viewers receive validated view data through the existing LiveShare connection; they have no plugin execution or tool API. Page/tool results are not broadcast as widget data.
-- Plugins remain independent of SlotForge releases and database backups. Keep their original package files. No marketplace or automatic code download is introduced.
+## What a plugin sends back
 
-## Example and tests
+| Kind | Fields |
+| --- | --- |
+| `text` | `text`, optional `label` |
+| `metric` | `text`, optional `label`: a large value |
+| `bar` | `value`, `min` (0), `max` (100), optional `label` |
+| `line` | `points` (2 to 120 numbers), optional `label` |
+| `row`, `column` | `children` (1 to 16 blocks) |
 
-`tools/fixtures/display-plugin.cjs` exports `make()`, which creates a **Race Companion** package with a lane pace card, field overview, custom page and duration tool. It is a fixture for developers, not an installed app feature. The Electron QA script writes an installable example to `outputs/plugin-display/race-companion.slotforge-plugin` in the parent workspace.
+Each may have a `tone`: `normal`, `muted`, `green`, `amber`, `red`, `blue`, `purple`. At most 64 blocks, 6 deep, 500 characters a text and 16 KB in all. The app draws the blocks and escapes every text. HTML, CSS, addresses and scripts are not accepted.
 
-- `node tests/plugindisplayclient.test.js`: request deduplication, batch limits, hidden-demand expiry, page-output privacy and race isolation.
-- `node tests/plugindisplay.test.js`: schemas, escaping, limits, snapshot data, real workers, placeholders, timing/display concurrency and timeout containment.
-- `electron tools/qa/plugin-display-electron.cts`: real editor controls and persistence, all eight built-in themes at 1440/600 px, race integration, second screen, HTTP viewer, IPC isolation and missing-plugin handling.
-- `electron tools/qa/plugins-asar.cts`: worker, timing helper and display renderer loaded from a packaged archive.
+## Speed and failures
+
+- The app asks at most twice a second, so a clock in a plugin widget moves twice a second. The stage clocks of the app itself do not wait for a plugin.
+- At most 32 different plugin widgets at a time. The same widget with the same inputs on the same stage is asked once. On a screen that follows the active stage, a widget counts once for every stage.
+- After two seconds without an answer the widgets of that plugin show an error until it is restarted. Timing goes on.
+- Browser screens get only the plugin widgets of their own layouts.
+
+## Example and checks
+
+`tools/fixtures/rally-display-plugin.cjs` is a complete example: a target time for a stage, the first three of the rally, a page and a tool. `node tools/node-ts.cts tools/plugin-examples.cts <folder>` writes it, and the example of a rule plugin, as files you can install.
+
+`node tools/run-tests.cts plugin` runs the tests. `node tools/node-ts.cts --electron tools/qa/plugin-display-electron.cts` checks the Layout Editor, a live window, a playlist, a browser screen and the plugin pages.

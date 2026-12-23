@@ -162,7 +162,9 @@ const EventCheckLib = (function (root: any) {
       }
     }
     if (event.startWall === null && event.stages.length) add('time', 'look', 'There is no start time', 'The slots have no times until you give the start of the first one.', { act: 'basics', label: 'Set the time' }); // prettier-ignore
+    const unreal = hw.filter(h => h.device?.imaginary);
     if (event.simulated) add('sim', 'look', 'This rally is on the virtual hall', 'Its times never count for a record, a personal best or a championship.'); // prettier-ignore
+    else if (unreal.length) add('sim', 'look', `Imaginary cars drive on ${unreal.length === event.stages.length ? 'every stage' : list(unreal.map(by))}`, `This rally will not count for ${event.championship ? 'its championship' : 'a championship'}, records or personal bests, not even with one stage like that. Give the ${unreal.length === 1 ? 'stage' : 'stages'} to a real device or to the keys.`, { act: 'desk', label: 'Timing Desk' }); // prettier-ignore
     const order = { block: 0, look: 1, ok: 2 };
     return out.map((l, i) => ({ l, i })).sort((a, b) => order[a.l.level] - order[b.l.level] || a.i - b.i).map(x => x.l); // prettier-ignore
   }

@@ -17,7 +17,8 @@ import type { SqliteStore } from './sqlite-store.ts';
 //   stage whenever one of its results changes. What counts: the measured time as shown, without a jump start penalty; no max time, no simulated run, no
 //   excluded car, no practice session. An equal time does not take a record.
 // - The laps a car drives in a rally or at practice count on its lap counters, and their distance on its mileage (sqlite-car-statistics.ts).
-// - A simulated rally (event.simulated, run.sim) is stored like any other, but is never in records, personal bests or the run history.
+// - A rally with imaginary cars (event.simulated, or one result with sim: RallyEvent.imaginary) is stored like any other, but none of its runs is in records,
+//   personal bests, statistics or the run history. rally_events.simulated says so; it is worked out again with every run.
 const crypto = require('node:crypto');
 const Read = require('./rally-read');
 const { fail } = Read;
@@ -434,6 +435,8 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
   } catch (error: unknown) {
     throw Read.invalid('the engine cannot work out the results (' + (error as Error).message + ')');
   }
+  // (one imaginary car, and the whole rally counts for nothing; in practice each run stands alone)
+  const virtual = e.context === 'event' ? engine('event').imaginary(event, results) : !!event.simulated;
   const byRun = new Map(results.map(r => [r.runId, r])),
     out = new Set(results.filter(r => r.status === 'EXC').map(r => r.entryId)),
     entries = new Map(event.entries.map(x => [x.entryId, x])),
@@ -452,8 +455,8 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
       stage = stages.get(old.stage);
     if (!x || !stage) throw Read.invalid(`run ${old.runId} is stored, but its car or its stage is no longer in the event`);
     const timed =
-      !!r && r.status === 'ok' && !!old.accepted && r.measuredUs !== null && r.measuredUs > 0 && !jumped(r) && !r.sim && !event.simulated;
-    const simulated = !!(event.simulated || r?.sim || runs.get(old.runId)?.sim),
+      !!r && r.status === 'ok' && !!old.accepted && r.measuredUs !== null && r.measuredUs > 0 && !jumped(r) && !r.sim && !virtual;
+    const simulated = !!(virtual || r?.sim || runs.get(old.runId)?.sim),
       driven = simulated ? { laps: 0, distanceM: 0 } : drivenIn(s, old.id, runs.get(old.runId)!, stage.cfg);
     const next: Record<string, Cell> = {
       stageId: stage.id,
@@ -488,7 +491,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     summary: SF.RallyEventSummary = {
       stages: event.stages.length,
       cars: event.entries.filter(x => x.checkIn === 'in').length,
-      runsDone: results.filter(r => r.status !== null && r.status !== undefined).length,
+      runsDone: results.filter(engine('rotation').isRun).length,
       leader:
         leader && first
           ? {
@@ -506,7 +509,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
         return x ? [{ classId: x.classId, driverId: x.driverId, driverName: str(x.driverName), carName: str(x.carName) }] : [];
       })
     };
-  s.statement('UPDATE rally_events SET summary=? WHERE id=?').run(JSON.stringify(summary), eventId);
+  s.statement('UPDATE rally_events SET summary=?,simulated=? WHERE id=?').run(JSON.stringify(summary), virtual ? 1 : 0, eventId);
   s.checkpoint('rally-records-written');
   return summary;
 }
@@ -954,11 +957,11 @@ function lapLengths(s: Store) {
   };
 }
 // the points a run passed, from the timing of the attempt that counts (none: a typed time)
-function pointsOf(s: Store, id: string, eventId: string, stage: number): { key: string; cumUs: number }[] {
+function pointsOf(s: Store, id: string, cfg: () => SF.RallyStageCfg): { key: string; cumUs: number }[] {
   const row = s.statement("SELECT n,json FROM rally_attempts WHERE run=? AND kind='timed' ORDER BY n DESC LIMIT 1").get(id),
     a = row && JSON.parse(row.json),
     R = engine('run');
-  return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, stageCfg(needEvent(s, eventId), stage))) : [];
+  return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, cfg())) : [];
 }
 function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId]]), // prettier-ignore
@@ -971,14 +974,20 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
   const page = rows.slice(0, limit),
     last = page[page.length - 1];
-  const lap = lapLengths(s);
+  const lap = lapLengths(s),
+    cfgs = new Map<string, SF.RallyStageCfg>(), // (the runs of a page are of a few events: each is read once)
+    cfgOf = (eventId: string, stage: number) => {
+      const key = stage + '|' + eventId;
+      if (!cfgs.has(key)) cfgs.set(key, stageCfg(needEvent(s, eventId), stage));
+      return cfgs.get(key)!;
+    };
   return {
     // any: a row of SQLite with the columns of RUN_ROW -- prettier-ignore
     runs: page.map(({ id, ...r }: any) => ({
       ...runRow(r),
       counts: !!r.counts,
       lapM: r.lapM ?? lap(r.eventId, r.stage),
-      ...(o.points ? { points: pointsOf(s, id, r.eventId, r.stage) } : {})
+      ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {})
     })),
     next: rows.length > limit ? { wall: last.wall, id: last.id } : null
   };

@@ -5,6 +5,7 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const Scene = require('../tools/qa/fixtures/hall-scene.cts'),
   H = require('../renderer/rally/hall.js'),
+  Ev = require('../renderer/rally/event.js'),
   Run = require('../renderer/hall/hallrun.js'),
   Store = require('../renderer/hall/hallstore.js'),
   Desk = require('../renderer/hall/stagedesk.js'),
@@ -100,6 +101,47 @@ test('ready, countdown, running, finished: a run from its call to its result', (
   // the start beam never saw the car leave
   s.command(5, 'accept');
   has(stage5(), 'Idle', 'Next: car 8 Tom Hendriks', '5 Bram Mulder', '20.50');
+});
+test('a stage that only the key times: nothing watches a jump start, and the desk says so', () => {
+  const { s } = session(),
+    desk = (byHand: boolean) => {
+      const sc = s.scene(3);
+      return plain(Desk.html(5, { ...sc, source: (n: number) => ({ ...sc.source(n), byHand }) }));
+    };
+  has(desk(false), 'Countdown', 'jump start watched');
+  has(desk(true), 'Countdown', 'no sensor watches a jump start');
+  assert.ok(!desk(true).includes('jump start watched'));
+});
+test('how many ran a stage: a car that went home after its run is still one of them, a no-show never', () => {
+  const { s } = session(),
+    set = (id: string, to: string) => assert.equal(s.take(s.hall.change((e: Any) => Ev.setCheckIn(e, id, to, s.ctx(), 'said so'), s.ctx())).error, undefined), // prettier-ignore
+    of = () => /(\d+) of (\d+) run/.exec(text(s, 2))!.slice(1).map(Number);
+  assert.deepEqual(of(), [18, 22]);
+  const ran = s.scene(2).rows(2)[0].entryId,
+    open = s.hall.event().entries.find(
+      (e: Any) =>
+        !s
+          .scene(2)
+          .rows(2)
+          .some((r: Any) => r.entryId === e.entryId)
+    ).entryId;
+  set(ran, 'wd');
+  assert.deepEqual(of(), [18, 22], 'its run stays');
+  set(open, 'dns');
+  assert.deepEqual(of(), [18, 21]);
+  // the screens on the wall, the results page and the report say the same
+  const stage = require('../renderer/rallyframe.js').create({ hall: s.hall }).frame(s.clock.nowUs()).stages[1];
+  assert.deepEqual([stage.runs, stage.of], [18, 21]);
+  const book = require('./resultsscene.ts').book(s),
+    page = require('../renderer/results/resultspages.js').stage(book, {
+      by: 'overall',
+      only: '',
+      find: '',
+      stage: 2,
+      cell: 'stage',
+      champ: ''
+    });
+  assert.match(plain(page), /18 of 21 runs/);
 });
 test('jump start, max time, DNF, void and closed', () => {
   const { s, go } = session();

@@ -184,7 +184,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await click('[data-wz="scropen"][data-key="2"]', 900);
       await click('[data-wz="scropen"][data-key="3"]', 900);
       await until(`document.querySelectorAll('[data-wz="scrclose"]').length===2`, 'two open screens');
-      for (const t0 = Date.now(); live.size < 2 && Date.now() - t0 < 20000;) await wait(80);
+      // (a very busy computer took 30 s to load the second page; the time is printed, so a slow start is still seen)
+      const opening = Date.now();
+      while (live.size < 2 && Date.now() - opening < 90000) await wait(80);
+      console.log(`both live windows loaded after ${((Date.now() - opening) / 1000).toFixed(1)} s`);
       assert.equal(live.size, 2, 'a window on each monitor');
       const screens = await run(`return LiveHost.set().screens.map(s=>({id:s.id,layout:s.layout,stage:s.stage,monitor:s.monitor.name}))`);
       assert.deepEqual(screens.map((s: Record<string, unknown>) => [s.layout, s.stage, s.monitor]), [['rally-hall-overview', null, 'Samsung TV'], ['rally-stage-side', 1, 'Dell 24″']]); // prettier-ignore

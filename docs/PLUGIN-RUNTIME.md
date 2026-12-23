@@ -1,6 +1,8 @@
 # Code plugins — runtime API 1
 
-A plugin is separately installed, **trusted Node.js background code**. The app has a manager, generated settings, command buttons, session logs, local storage, compatibility checks, manual updates and rollback. A plugin can add [widgets, pages and tools](PLUGIN-DISPLAYS.md). A plugin cannot time a stage and cannot change the rules of a rally: those are in the rulebook.
+A code plugin is a separate package with a program for Node.js. It can add [widgets, pages and tools](PLUGIN-DISPLAYS.md) and [rally rules](PLUGIN-RULES.md), and do work in the background with commands of its own. The app gives it a manager, settings, a log, storage, updates and rollback.
+
+The number of the runtime API (1) is that of the package and the worker. The Display API and the Rules API have numbers of their own: a rally uses 2. A plugin that times a race is refused: the app times with its own devices only. A plugin made for SlotForge Timing asks for a version of that app and is refused with "Plugin is incompatible with this SlotForge version."
 
 No third-party plugins ship with SlotForge. Installing one does not change the app source or require rebuilding. `.slotforge-pack` files remain data-only collections under Import and Export; they are never executed by this loader.
 
@@ -12,9 +14,9 @@ No third-party plugins ship with SlotForge. Installing one does not change the a
 4. Open Installed plugins, adjust its settings, then choose **Start trusted plugin**. Confirm only if you trust the code: it can access files and the network with your operating-system privileges.
 5. Started plugins start automatically on normal future launches. **Stop and disable** turns that off. Refresh status to see current logs. Stop a plugin before changing its settings.
 
-Background code runs in an Electron utility process. This helps recover from crashes and unresponsive code; **it is not an OS security sandbox**. A malicious or resource-intensive plugin can still damage data or affect performance. There is no arbitrary bridge to Electron's main process, the database, sensors or track power. Authors must use supported APIs; direct access to internal app files is unsupported.
+Background code runs in an Electron utility process. This helps recover from crashes and unresponsive code; **it is not an OS security sandbox**. A malicious or resource-intensive plugin can still damage data or affect performance. There is no arbitrary bridge to Electron's main process, the database, sensors or track-power controllers. Authors must use supported APIs; direct access to internal app files is unsupported.
 
-Changes and manager commands are blocked while a car is on a stage. Background plugins that already run go on.
+While a rally is open in Hall Control, plugins cannot be installed, started, stopped or changed, and their commands and tools do not run. A plugin that is running goes on, and its widgets go on. The rules of a plugin are kept in the rulebook, so nothing that happens to the plugin touches them.
 
 ## Recovery and data
 
@@ -87,12 +89,13 @@ The frozen context exposes `id`, `version`, a settings snapshot, `dataDir`, `log
 
 Keep background work asynchronous. The supervisor checks heartbeats and bounds incoming log/message traffic (120 messages or 64 KB per second); it is not a CPU, memory or disk quota. Plugins that intentionally bypass supervision are outside this trust model.
 
-## Widgets, pages and tools
+## What it can add
 
-An optional `manifest.display` contributes data-rendered widgets, custom pages and explicit tools. Tools accept schema-defined inputs; the older general commands still take no arguments. Displays use read-only snapshots and never run third-party JavaScript in the main renderer or network browser. See [Display API 1](PLUGIN-DISPLAYS.md).
+- `manifest.display`: widgets, pages and tools. See [Display API 2](PLUGIN-DISPLAYS.md).
+- `manifest.rules`: rules for stage times and points. See [Rules API 2](PLUGIN-RULES.md).
 
 ## Verification
 
-`tests/pluginpackage.test.js`, `tests/pluginruntime.test.js` and `tests/pluginipc.test.js` cover validation, integrity, persistence, lifecycle, crash/hang recovery, ownership and race locks. `tools/qa/plugins-asar.cts` checks an archived worker loading an external plugin, as used by packaged builds. Third-party plugins and physical hardware require their own verification.
+`tests/pluginpackage.test.js`, `tests/pluginruntime.test.js` and `tests/pluginipc.test.js` cover validation, integrity, persistence, lifecycle, crash/hang recovery, ownership and the lock while a rally runs. `tests/pluginrally.test.ts` and `tests/rallyplugins.test.ts` do the same for the rally APIs. `tools/qa/plugins-asar.cts` checks an archived worker loading an external plugin, as used by packaged builds. Third-party plugins and physical hardware require their own verification.
 
 Electron's [utility-process documentation](https://www.electronjs.org/docs/latest/api/utility-process) describes the process and message API used by the host.

@@ -222,9 +222,10 @@ const Help = (() => {
           body: `<ul>
             <li>Off by default. In <b>Live Screens</b>, open <b>Phones on the network</b> and switch on <b>Racers choose on their phone</b>. It needs the page <b>My car</b> and a rally with service, tyres or fuel on.</li>
             <li>Between two loops <b>My car</b> opens on the <b>Service card</b> of the car that phone follows: tyres, fuel and repairs against the same budget as on your own card. <b>Done</b> sends it.</li>
-            <li>The card is a proposal. Hall Control says how many wait; open the <b>Service park</b> and press <b>Accept</b> or <b>Refuse</b>. The phone shows which. When you choose for the car yourself, your card counts.</li>
+            <li>The card is a proposal. Hall Control says how many wait; open the <b>Service park</b> and press <b>Accept</b> or <b>Refuse</b>. The <b>Director</b> page on a phone has the same two buttons, below the stage. The phone of the racer shows which. When you choose for the car yourself, your card counts.</li>
             <li><b>Count at once</b> skips the desk. My car has no login, so anyone on your Wi-Fi can then choose for any car. A card of the desk is still never written over.</li>
             <li>When the car is called on its next stage nothing can be sent any more, and a card that still waits is too late.</li>
+            <li><b>My runs</b> on My car shows each run that the game systems changed: the measured time, what a puncture, worn tyres or damage added, and why. It comes with <b>Racers choose on their phone</b>, or by itself with <b>Show what the game systems did</b>. A phone gets this only for the car it follows, but My car has no login: anyone on your Wi-Fi can follow any car.</li>
             <li>Cards that wait are not stored: after a restart of the app the racer sends the card again.</li>
           </ul>`
         },
@@ -402,7 +403,7 @@ const Help = (() => {
             <li><b>Call car</b> (C): the next car of the group is called by the voice. Not there? <b>C</b> again repeats the call. The Default rulebook also repeats it after 90 seconds.</li>
             <li><b>Practice</b> (P): the practice laps. They never count. The number of laps is in the rulebook.</li>
             <li><b>Start</b> (Space): the red lights, then green. With a flying start the button says <b>Arm</b>, and the first crossing starts the clock.</li>
-            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li>
+            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li><li>Is the car put back after an early start? When it then crosses the line just after the green, sooner than any lap, that is its start and not a lap. The desk says so. Not right? <b>Correct → More</b> makes it a lap.</li>
             <li><b>Running</b>: the clock, the splits, the gap to the best, and the seconds to the max time. <b>Max time</b> (B) is for a breakdown. <b>Note</b> (M) keeps what the marshal saw.</li>
             <li><b>Finished</b>: the time shows as provisional. <b>Accept</b> (Enter) makes it count. <b>Next car</b> (N) accepts it and calls the next.</li>
             <li><b>Stopped by the marshal</b>: the power is off, the clock goes on. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
@@ -782,7 +783,7 @@ const Help = (() => {
             <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
             <li>A lane of a <b>DS</b> or <b>Trackmate</b> can be the lap line of a lap-loop stage with a <b>flying start</b>: no start lights, no power per stage, no point-to-point. Set it on the page of the device, <b>Lanes and stages</b>.</li>
             <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
-            <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware.</li>
+            <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware. A rally with even one stage on it never counts for a championship, a record or a personal best.</li>
           </ul>`
         },
         {
@@ -816,7 +817,7 @@ const Help = (() => {
           title: 'Backups, export and import',
           note: 'Keep a safe copy, and share items',
           body: `<ul>
-            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps.</li>
+            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps. It only clears backups that it made itself: those <i>by another installation</i> stay until you remove them in the folder.</li>
             <li><b>Back up now</b> takes a note, such as Before club night. Backups by hand are never removed. Keep the folder on another drive or a USB stick.</li>
             <li><b>Restore…</b> puts everything back as it was in that backup. It shows what is lost, and first saves what you have now.</li>
             <li><b>Export</b> makes a file of the items you tick, with what they use. <b>Import</b> marks every item <b>New</b> or <b>Already here</b>; for each you choose <b>Add a copy</b>, <b>Replace mine</b> or <b>Skip</b>.</li>
@@ -876,8 +877,11 @@ const Help = (() => {
           body: `<ul>
             <li>A <b>.slotforge-plugin</b> is a program made by somebody else. It can do on your computer what you can do, so only start one you trust.</li>
             <li>Install it under <b>App Settings → Plugins</b>, then start it. It has its own settings, buttons and log there.</li>
-            <li>A plugin can add pages and tools: <b>Customization → Plugin Pages &amp; Tools</b>.</li>
-            <li><b>Plugin widgets</b> show a dash in a rally for now, and a plugin cannot change the rules of a rally.</li>
+            <li><b>Widgets:</b> in <b>Customization → Layout Editor</b>, add one from the Plugins folder: of a stage, or of the whole rally. It also shows on live screens. A clock in it moves twice a second.</li>
+            <li><b>Pages and tools:</b> <b>Customization → Plugin Pages &amp; Tools</b>. A tool does not run while a rally is open.</li>
+            <li><b>Rules:</b> off until you choose the plugin in <b>Rally Setup → Rulebooks</b>, under Penalties or Championship. The run then shows its seconds, max time, DNF or points with the reason and the plugin's name. Take one off in the run review, under Time penalty, and points under Results → Championship.</li>
+            <li>The rules are kept with the rulebook. Without the plugin the results stay as they are, and the final check says so.</li>
+            <li>A plugin never gets photos, notes or passwords, and it cannot change a measured time.</li>
             <li>A plugin or pack made for another version of the app is refused, with a message.</li>
             <li>Do not try a new plugin on a rally night.</li>
           </ul>`
@@ -919,7 +923,7 @@ const Help = (() => {
             <li><b>Hall overview</b> shows every stage live. <b>A stage</b> is the clock of one stage. <b>Who's next</b> shows who drives now and who is next.</li>
             <li><b>Standings</b>, <b>Stage matrix</b> and <b>Results</b> show the times. They stay provisional until the Final check is done.</li>
             <li>Phones only show. The one page that changes something is <b>Director</b>, and it needs a password.</li>
-            <li>Fuel, tyres, damage and the weather are not on the phone pages.</li>
+            <li>Fuel, tyres, damage and the weather are not on the phone pages. Only <b>My car</b> can show the service card and what the game systems did, when you switch that on: see <b>Racers choose on their phone</b>.</li>
           </ul>`
         },
         {
@@ -930,8 +934,9 @@ const Help = (() => {
             <li>Set a <b>Director password</b> in <b>Live Screens → Phones on the network</b>. Without a password the page is closed.</li>
             <li><b>Pair a phone</b> shows a QR code that logs one phone in, so nobody has to type the password.</li>
             <li>The page has a pad per stage: call a car, start, stop, give the maximum time or a re-run. <b>Correct</b> changes the last result: a penalty or a typed time.</li>
+            <li>Service cards that racers sent wait below the stage: <b>Accept</b> or <b>Refuse</b>. Did the racer send another card meanwhile? Then the phone says so and you look again.</li>
             <li>Has the stage moved on since you looked? Then the phone says so and does nothing. Look again, then press.</li>
-            <li>Everything a phone did stands in the audit trail as <b>Director (phone)</b>.</li>
+            <li>Everything a phone changed stands in the audit trail as <b>Director (phone)</b>.</li>
             <li>Whoever has the password can run the stages. Change it after the night if you shared it.</li>
           </ul>`
         }

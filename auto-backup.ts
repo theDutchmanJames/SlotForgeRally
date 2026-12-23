@@ -2,11 +2,18 @@
 // Automatic backups (2.3.0): a complete backup by itself, every day or every week the app is used, into a folder of the person's choice
 // (standard: Documents\SlotForge Rally backups), keeping the newest few. It makes the same backup as Import and Export > Back up
 // (one .json file), so it restores the same way.
-// Never during a race, never while an import or restore runs, and only its own backups are ever removed: names of the exact form
-//   SlotForge-Rally-auto-YYYY-MM-DD-HHMMSS.json
-// What happened last is kept in a small state file (lastAt, lastPath, ok, error, bytes).
+// Never during a race and never while an import or restore runs.
+// What is removed: the oldest automatic backups that THIS installation made, and nothing else. The folder is shared (the installed app, a portable copy, a
+// USB stick that goes from one computer to the next), so a name says nothing: every backup carries the id of the installation that made it, in the first bytes
+// of the file (backup.ts, installation). A file without an id, with another id, or that cannot be read stays until a person removes it.
+// The id is kept in the app's own folder, twice (auto-backup.id.json and the state file), with the computer and the folder it belongs to: a profile that was
+// copied to another place gets an id of its own, and so does one that lost both files. Its earlier backups then stay as well.
+// What happened last is kept in the state file (lastAt, lastPath, ok, error, bytes).
 const fs = require('node:fs'),
-  path = require('node:path');
+  os = require('node:os'),
+  path = require('node:path'),
+  crypto = require('node:crypto');
+const { INSTALLATION, MARK } = require('./backup');
 
 const PREFIX = 'SlotForge-Rally-auto-',
   OWN = /^SlotForge-Rally-auto-\d{4}-\d{2}-\d{2}-\d{6}(-\d{1,3})?\.json$/, // (-2, -3…: a second backup in the same second)
@@ -66,6 +73,22 @@ function own(folder: string) {
   }
   return names.filter((n: string) => OWN.test(n)).sort((a: string, b: string) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
 }
+// the installation that made a backup: '' when the file does not say so. Only the head is read (a backup can be hundreds of MB), and only the head that
+// backup.ts writes counts: the same words further on in the file are data.
+const HEAD = new RegExp(`^\\{"app":"${MARK}","appVersion":"[^"\\\\]*","date":"[^"\\\\]*","installation":"([0-9a-f-]{36})",`);
+function madeBy(file: string): string {
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(400),
+      m = HEAD.exec(b.toString('utf8', 0, fs.readSync(fd, b, 0, b.length, 0)));
+    return m && INSTALLATION.test(m[1]) ? m[1] : '';
+  } catch {
+    return '';
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
+  }
+}
 function sizeOf(p: string) {
   try {
     const st = fs.statSync(p);
@@ -75,8 +98,9 @@ function sizeOf(p: string) {
     return 0;
   }
 }
-// (2.4.0) every backup of the app in a folder, newest first: { name, path, kind, date (from the name) }
-function list(folder: string) {
+// (2.4.0) every backup of the app in a folder, newest first: { name, path, kind, date (from the name) }; with the id of this installation also other: it was
+// made by another one (an automatic one that does not say who made it counts as that too: it is never removed here)
+function list(folder: string, installation = '') {
   let names = [];
   try {
     names = fs.readdirSync(folder);
@@ -87,12 +111,14 @@ function list(folder: string) {
     .map((name: string) => {
       const m = ANY.exec(name);
       if (!m) return null;
-      const date = new Date(+m[2], +m[3] - 1, +m[4], +m[5], +m[6], +m[7]);
+      const date = new Date(+m[2], +m[3] - 1, +m[4], +m[5], +m[6], +m[7]),
+        by = installation ? madeBy(path.join(folder, name)) : '';
       return {
         name,
         path: path.join(folder, name),
         kind: m[1],
         date: date.toISOString(),
+        ...(installation && by !== installation && (by || m[1] === 'auto') ? { other: true } : {}),
         order: order(name.replace(/-(auto|hand|safety)-/, '-x-'))
       };
     })
@@ -100,19 +126,19 @@ function list(folder: string) {
     .sort((a: any, b: any) => (a.order < b.order ? 1 : a.order > b.order ? -1 : 0)) // any: a backup of the list (filter(Boolean) left out the nulls, which TypeScript does not see); any: the same
     .map(({ order: _o, ...x }: any) => x); // any: the same
 }
-// removes the oldest automatic backups beyond `keep` (nothing else in the folder is touched) -> the names removed.
-// mine (audit 2026-11): the names this copy of the app made. The standard folder is shared by every copy on the computer (the installed app and the
-// portable one), so only its own are counted and removed; without the list (an older state file) every automatic backup counts, as before.
-function prune(folder: string, keep: number, mine?: unknown) {
-  const ours = Array.isArray(mine) ? own(folder).filter((n: string) => mine.includes(n)) : own(folder);
-  const gone = ours.slice(keep);
-  for (const n of gone) fs.rmSync(path.join(folder, n), { recursive: true, force: true });
+// removes the oldest automatic backups beyond `keep` that this installation made (nothing else in the folder is counted or touched) -> the names removed
+function prune(folder: string, keep: number, installation: string) {
+  if (!INSTALLATION.test(installation)) return [];
+  const gone = own(folder)
+    .filter((n: string) => madeBy(path.join(folder, n)) === installation)
+    .slice(keep);
+  for (const n of gone) fs.rmSync(path.join(folder, n), { force: true });
   return gone;
 }
 
 const DRIVING = 'a car is driving'; // (main.ts busy: a rally with a car on its way)
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
-//      make(target) -> makes the backup at target,
+//      make(target, { installation }) -> makes the backup at target, with the id in it (backup.ts, make),
 //      now(), onChange(status) }
 function createAutoBackup(o: SF.AutoBackupOptions) {
   const now = o.now || (() => Date.now());
@@ -132,6 +158,33 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
     fs.mkdirSync(path.dirname(o.stateFile), { recursive: true });
     fs.writeFileSync(o.stateFile, JSON.stringify(s));
   };
+  // who this installation is: { id, at }. at: the computer and the folder it lives in; an id that was made somewhere else is not ours (a copied profile)
+  const home = path.resolve(o.stateFile),
+    at = crypto
+      .createHash('sha256')
+      .update(`${os.hostname()}|${process.platform === 'win32' ? home.toLowerCase() : home}`)
+      .digest('hex'),
+    idFile = home.replace(/(\.json)?$/, '.id.json');
+  let known = '';
+  const valid = (x: any) => (x && x.at === at && INSTALLATION.test(String(x.id)) ? String(x.id) : ''); // any: parsed JSON, checked here
+  function installation(): string {
+    if (known) return known;
+    let kept: unknown = null;
+    try {
+      kept = JSON.parse(fs.readFileSync(idFile, 'utf8'));
+    } catch {
+      /* the first start, or a damaged file */
+    }
+    known = valid(kept) || valid(readState().installation) || crypto.randomUUID();
+    if (valid(kept) !== known)
+      try {
+        fs.mkdirSync(path.dirname(idFile), { recursive: true });
+        fs.writeFileSync(idFile, JSON.stringify({ id: known, at }));
+      } catch {
+        /* the state file has it too */
+      }
+    return known;
+  }
   function status() {
     const cfg = config(o.settings(), o.defaultFolder),
       s = readState(),
@@ -144,6 +197,7 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
       waiting,
       count: list.length,
       defaultFolder: o.defaultFolder,
+      installation: installation(),
       next: cfg.on && Number.isFinite(last) ? new Date(last + (cfg.every === 'week' ? 7 : 1) * DAY - SLACK).toISOString() : ''
     }; // (2.4.0: when the next one is due)
   }
@@ -171,19 +225,17 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
         busy = o.busy ? o.busy() : '';
       waiting = busy === DRIVING && reason === 'scheduled' ? busy : '';
       if (busy && (kind === 'auto' || busy === 'a race is open' || busy === DRIVING)) return { skipped: busy };
-      const before = readState(),
+      // (mine: the list of names that older versions kept; they had taken it from the folder, so it is no proof)
+      const { mine: _mine, ...before } = readState(),
+        id = installation(),
         target = freeName(cfg.folder, nameOf(now(), kind));
       try {
         fs.mkdirSync(cfg.folder, { recursive: true });
-        await o.make(target);
+        await o.make(target, { installation: id });
         if (o.afterMake) await o.afterMake(target, { kind, note: String(opts.note || '').slice(0, 120), reason });
-        // (audit 2026-11) the automatic backups this copy made: adopted from the folder the first time, then only its own
-        const made = kind === 'auto' ? path.basename(target) : '';
-        const mine0 = Array.isArray(before.mine) ? before.mine : own(cfg.folder).filter((n: string) => n !== made);
-        const mine1 = made ? [...mine0.filter((n: string) => n !== made), made] : mine0;
-        const removed = kind === 'auto' || Array.isArray(before.mine) ? prune(cfg.folder, cfg.keep, mine1) : prune(cfg.folder, cfg.keep);
+        const removed = prune(cfg.folder, cfg.keep, id);
         const s = {
-          mine: mine1.filter((n: string) => !removed.includes(n)).slice(-200),
+          installation: { id, at },
           lastAt: new Date(now()).toISOString(),
           lastPath: target,
           ok: true,
@@ -196,12 +248,15 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
         return s;
       } catch (e) {
         try {
-          fs.rmSync(target, { recursive: true, force: true }); // (a half-made backup is not left looking like a good one)
+          // (a half-made backup is not left looking like a good one; a backup that another copy of the app made under this name in the same second stays)
+          const by = madeBy(target);
+          if (!by || by === id) fs.rmSync(target, { recursive: true, force: true });
         } catch {
           /* nothing was made */
         }
         const s = {
           ...before,
+          installation: { id, at },
           ok: false,
           error: String((e && (e as Error).message) || e),
           failedAt: new Date(now()).toISOString(),
@@ -251,5 +306,5 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
   return { run, tick, poke, start, stop, status, idle };
 }
 
-module.exports = { createAutoBackup, config, due, nameOf, own, list, prune, PREFIX, OWN, ANY };
+module.exports = { createAutoBackup, config, due, nameOf, own, list, madeBy, prune, PREFIX, OWN, ANY };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -131,6 +131,38 @@ test('the file for a spreadsheet: every split, the result in words, and no text 
   assert.match(lines[6], /bad run,Tarmac soft,"'=cut ""the"" corner"$/);
   assert.match(P.csv(P.course(QUARRY.cfg), HISTORY, { separator: ';' }), /;8,270;17,610;25,810;-0,130;/);
 });
+test('thousands of runs: every one is read, the best and the file know all of them, the table has pages', async () => {
+  const wall = (i: number) => new Date(2026, 0, 1, 12).getTime() + i * 3600000,
+    all = Array.from({ length: 6000 }, (_, i) => ({ ...HISTORY[4], eventId: 'e' + i, runId: 'r1', wall: wall(i), shownUs: i ? 26 * S + (i % 7) * 10000 : 25 * S, setupName: i % 2 ? 'A' : 'B' })); // prettier-ignore
+  assert.equal(P.bestOf(all), all[0]);
+  assert.deepEqual(P.bySetup(all).map((g: Any) => [g.setup, g.runs.length]), [['B', 3000], ['A', 3000]]); // prettier-ignore
+  // the file of the newest ones only: against the best of all, which is not in it
+  const spots = P.course(QUARRY.cfg),
+    line = (o: Any) => P.csv(spots, all.slice(-1), o).split('\r\n')[1];
+  assert.match(line({ all }), /,1\.000,,A,/);
+  assert.doesNotMatch(line({}), /,1\.000,,A,/);
+  // the dots of the trend are drawn per colour, the best run is still a dot of its own
+  const C = require('../renderer/practice/practicecharts.js'),
+    svg = C.trend(all, { recordUs: null, setups: ['B', 'A'] });
+  assert.equal((svg.match(/<circle/g) || []).length, 1);
+  assert.equal((svg.match(/h0/g) || []).length > 1000, true);
+  assert.match(svg, /personal best 25\.00 seconds/);
+  assert.match(C.trend(all.slice(1), { recordUs: null, setups: [], part: true }), /26\.00 best of these/);
+  // the reading goes on until there is no more
+  const vm = require('node:vm'),
+    asked: Any[] = [],
+    api = { rallyRuns: async (o: Any) => { asked.push(o); const from = o.after ? all.indexOf(o.after) + 1 : 0, runs = all.slice(from, from + o.limit); return { runs, next: from + o.limit < all.length ? runs[runs.length - 1] : null }; } }, // prettier-ignore
+    book = vm.runInNewContext(require('./source.cjs').code('renderer/practice/practicebook.js') + ';PracticeBook', { api, PracticeFacts: P, RallyRecords: {}, window: undefined }); // prettier-ignore
+  assert.equal((await book.runs({ driverId: 'd' })).length, 6000);
+  assert.equal(asked.length, 30);
+  const Pages = require('../renderer/practice/mypages.js'),
+    page = (n: number) => Pages.runs({ stages: [QUARRY], stage: QUARRY, cars: [{ id: 'c' }], car: { id: 'c' }, carName: () => 'Car', context: 'practice', setup: null, bad: false, days: 0, all, shown: all, recordUs: null, more: false, page: n }), // prettier-ignore
+    rows = (h: string) => h.split('<tbody>').pop()!.split('</tbody>')[0].match(/<tr/g)!.length;
+  assert.match(page(0), /6000 runs[\s\S]*Runs 1–50 of 6,000/);
+  assert.match(page(119), /Runs 5,951–6,000 of 6,000/);
+  assert.match(page(500), /Runs 5,951–6,000 of 6,000/);
+  assert.deepEqual([rows(page(0)), rows(page(119))], [50, 50]);
+});
 test('setups: complete, the one on the car, a gearing as a ratio', () => {
   const car = { setups: [{ name: ' Snow ', tyres: 'ribbed', gearing: '9:28' }, { name: '' }, null, { id: 'b', name: 'Tarmac', current: true, weight: '4 g', made: 5 }] }; // prettier-ignore
   assert.deepEqual(P.setups(car).map((s: Any) => [s.id, s.name, s.current, s.made]), [['Snow', 'Snow', false, null], ['b', 'Tarmac', true, 5]]); // prettier-ignore

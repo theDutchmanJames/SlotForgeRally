@@ -50,7 +50,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
  isConnected:true,innerHTML:'',querySelector:(s: string)=>s==='[data-run]'?button:s==='[data-page-runtime]'?status:s==='[data-page-message]'?message:s==='.pd-page-output'?output:field};
  const catalog=[{id:'test.tool',name:'Tool',state:'running',display:{pages:[],tools:[{id:'estimate',label:'Estimate',settings:[{id:'number',type:'number',min:0,max:10,default:1}]}]}}];
  const c: any={ // any: sandbox value (the page of pluginpages.js: the script adds renderPluginPages, the test replaces its parts)
- PluginDisplay:D,PluginDisplayClient:{refresh:async()=>{},catalog:()=>catalog,setPage:(v: { paint(): void })=>callbacks=v},WidgetPreview:{state:()=>({preview:true})},PluginsPage:{field:()=>''},api:{pluginDisplayTool:(r: { settings: Record<string, unknown> })=>{calls++;lastRequest=r;return new Promise(resolve=>{finish=resolve;});}}};vm.createContext(c);
+ PluginDisplay:D,PluginDisplayClient:{refresh:async()=>{},catalog:()=>catalog,setPage:(v: { paint(): void })=>callbacks=v},RallyWidgets:{sampleState:()=>({})},LiveHost:{frame:()=>null,nowUs:()=>0},PluginsPage:{field:()=>''},api:{pluginDisplayTool:(r: { settings: Record<string, unknown> })=>{calls++;lastRequest=r;return new Promise(resolve=>{finish=resolve;});}}};vm.createContext(c);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer/pluginpages.js'),'utf8'),c);await c.renderPluginPages(box);
  assert(box.innerHTML.includes('<span class="pd-kind">Tool</span><h3>Estimate</h3>')&&box.innerHTML.includes('data-state="running">Tool · running')&&box.innerHTML.includes('<div class="pd-sec pd-inputs"><h4 class="pd-k">Inputs</h4>')&&box.innerHTML.includes('<h4 class="pd-k">Result</h4><div class="pd-page-output"'),'2.4.0 Plugin Desk: the head says Tool, the plugin is a status pill, the inputs and the result are boxes');
  const running=box.onclick({target:{closest:()=>button}});callbacks!.paint();
@@ -62,7 +62,7 @@ test('tool remains locked through display refresh and empty numeric input stays 
  await box.onclick({target:{closest:()=>({dataset:{page:'0'},hasAttribute:()=>false})}});callbacks!.paint();assert(button.disabled);
  finish!({kind:'text',text:'Old page result'});await again;assert(!output.innerHTML.includes('Old page result'),'Returning to a page must not insert an obsolete run');
  c.api.pluginDisplayTool=async()=>{throw Error('Tool failed');};await box.onclick({target:{closest:()=>button}});assert(!button.disabled);assert.match(output.innerHTML,/Tool failed/);
- c.WidgetPreview.state=()=>({preview:false,phase:'paused'});callbacks!.paint();assert(button.disabled,'Race lock still applies after a tool finishes');
+ c.LiveHost.frame=()=>({});callbacks!.paint();assert(button.disabled,'The lock of a running rally still applies after a tool finishes');
 });
 
 test('a timing plugin is refused with a clear message: Rally times with its own interfaces only',()=>{

@@ -9,8 +9,10 @@ const PluginDisplayClient = (() => {
     timer: ReturnType<typeof setInterval> | null = null,
     catalogAt = 0,
     page: SF.PluginDisplayPage | null = null;
-  const session = (S: { raceId?: unknown; preview?: unknown }) => String(S.raceId || (S.preview ? 'preview' : 'race'));
-  function read(req: { key: string }, S: { raceId?: unknown; preview?: unknown }) {
+  // (a rally: the one that is running, or a sample of the editor)
+  const running = (S: any) => typeof LiveHost !== 'undefined' && S.rally === LiveHost.frame(); // any: what the widgets draw from
+  const session = (S: any) => (S.rally ? (running(S) ? 'rally' : 'rally-sample') : String(S.raceId || (S.preview ? 'preview' : 'race'))); // any: the same
+  function read(req: { key: string }, S: { raceId?: unknown; preview?: unknown; rally?: SF.RallyFrame }) {
     const owner = session(S),
       key = owner + '|' + req.key;
     demands.set(key, { req, S, owner, at: performance.now() });
@@ -26,7 +28,8 @@ const PluginDisplayClient = (() => {
     }
   }
   function options(w: { type: string; opt?: { pluginView?: string } }) {
-    const scope = w.type === 'pluginlane' ? 'lane' : 'race',
+    // (this is the rally app: a widget made for a lap race is not offered; one that was chosen before stays, and says what it is)
+    const scope = w.type === 'pluginlane' ? 'stage' : 'rally',
       entries = catalog.flatMap(p =>
         p.display.widgets
           .filter((d: SF.PluginDisplayView) => d.scope === scope)
@@ -66,6 +69,23 @@ const PluginDisplayClient = (() => {
         const r = D.request(w);
         if (r) read(r, S);
       }
+  }
+  /** the plugin widgets on the live screens of the running rally: asked for here, and what came back (it goes along with the frame) */
+  function rallyViews(
+    layouts: { widgets?: SF.Widget[]; stage: number | null }[],
+    S: { rally: SF.RallyFrame; nowUs: number }
+  ): Record<string, SF.RallyPluginView> | null {
+    // prettier-ignore
+    const stages = S.rally.stages.map(s => s.stage),
+      out: Record<string, SF.RallyPluginView> = {};
+    for (const l of layouts)
+      for (const w of l.widgets || [])
+        if (D.TYPES.has(w.type))
+          for (const stage of RallyPlugins.stagesOf(w, l.stage, stages)) {
+            const r = D.request(w, stage);
+            if (r) out[r.key] = read(r, S) || { error: 'Loading…' };
+          }
+    return Object.keys(out).length ? out : null;
   }
   function raceViews(id: string) {
     const out = {};
@@ -112,8 +132,7 @@ const PluginDisplayClient = (() => {
       for (const owner of owners) {
         const all = [...demands.values()].filter(v => v.owner === owner),
           batch = all.slice(0, 32);
-        for (const x of all.slice(32))
-          cache.set(owner + '|' + x.req.key, { error: 'Limit: 32 distinct plugin displays per race or preview.' });
+        for (const x of all.slice(32)) cache.set(owner + '|' + x.req.key, { error: 'Limit: 32 distinct plugin displays at a time.' });
         if (!batch.length) continue;
         // Different contexts use alternating ticks so IPC is never a tight loop.
         if (owners.length > 1 && owner !== owners[Math.floor(now / 500) % owners.length]) continue;
@@ -121,7 +140,7 @@ const PluginDisplayClient = (() => {
         let result;
         try {
           result = await api.pluginDisplayRender(
-            D.snapshot(S),
+            S.rally ? RallyPlugins.snapshot(S.rally, S.nowUs ?? S.rally.at.us, !running(S)) : D.snapshot(S),
             batch.map(x => x.req)
           );
         } catch (e: unknown) {
@@ -152,6 +171,7 @@ const PluginDisplayClient = (() => {
     options,
     demandLayout,
     raceViews,
+    rallyViews,
     catalog: () => catalog,
     setPage: (p: SF.PluginDisplayPage | null) => {
       page = p;

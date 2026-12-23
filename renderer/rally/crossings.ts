@@ -4,6 +4,8 @@
 // the role 'next': it becomes the next timing point the stage expects. Pure: no page, no clock.
 //
 // The filters, in this order: blackout (same role and lane), keyboard merge, shortest lap, the stage's roles.
+// A car that left before the green and is on the start line again sooner after it than any car can drive a lap (rc.freeUs) was put back: that crossing is its
+// start ('startAgain'), not a lap. What a person says about it goes first (begin.early). The jump start itself stays what it was.
 // A run waits for its go (green, power on, the desk's start, or the first crossing after arm()); what is seen before that is 'beforeStart', except the
 // departure of a standing car, which may be early (a jump start).
 const RallyCrossingsLib = (function (root: any) {
@@ -38,6 +40,7 @@ const RallyCrossingsLib = (function (root: any) {
       startBy: SF.RallyStartBy | null = standing ? (rc.startType === 'power' ? 'power' : 'green') : startUs !== null ? 'manual' : null,
       departureUs: number | null = null,
       departed = !standing || !rc.behind,
+      again = false, // the crossing after an early departure was judged
       finishUs: number | null = null,
       ended: SF.RallyWalk['ended'] = null,
       manual = false,
@@ -113,6 +116,16 @@ const RallyCrossingsLib = (function (root: any) {
           return 'departure';
         }
         if (go === null || t < go) return 'beforeStart';
+        if (!again && isStart && departureUs !== null && departureUs < go && !done && !seen.size) {
+          again = true;
+          if (begin.early ? begin.early === 'start' : t - go < rc.freeUs) {
+            lineUs = t;
+            if (rc.clockFrom === 'departure') startUs = t;
+            flags.add('startAfterEarly');
+            count();
+            return 'startAgain';
+          }
+        }
         if (startUs === null) {
           // (timed from the departure, but the car was never seen leaving: from the green)
           startUs = go;
