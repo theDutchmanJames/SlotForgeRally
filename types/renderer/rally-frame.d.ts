@@ -9,6 +9,9 @@ declare namespace SF {
     classId: string;
     group: string | null;
     junior: boolean;
+    /** the driver's own tags without 'junior' ('newcomer', 'veteran'); left out: none */
+    tags?: string[];
+    club?: string;
     rtr: boolean;
     /** the driver's other car has a lower number */
     second: boolean;

@@ -336,6 +336,18 @@ test('Stage Start Lights can use a picture set of start lights (bu14)', () => {
   assert.equal(shown({ imageSet: 'gone' }), shown({}), 'a set that is gone: the drawn lights');
 });
 
+test("the driver's own tags after the car: three at most, escaped, off by its switch, none for an entry without tags; juniors as before", () => {
+  const S = state(),
+    f = S.rally!,
+    id = f.stages[3].run!.entryId,
+    w = (type: string, opt: Any, s: Any) => String(R.content({ type, opt: { stageFrom: 'fixed', stageNo: 4, show: 'one', ...opt } }, s).html),
+    tagged = { ...S, rally: { ...f, rev: f.rev + 1, cars: { ...f.cars, [id]: { ...f.cars[id], tags: ['newcomer', '<b>x', 'c', 'd'], club: 'North' } } } };
+  for (const type of ['rastagecard', 'racar', 'raonstage']) {
+    assert.ok(!w(type, {}, S).includes('rw-tag'), type);
+    assert.deepEqual(w(type, {}, tagged).match(/<i class="rw-tag">[^/]*<\/i>/g), ['newcomer', '&lt;b&gt;x', 'c'].map(t => `<i class="rw-tag">${t}</i>`)); // prettier-ignore
+    assert.ok(!w(type, { tags: false }, tagged).includes('rw-tag'));
+  }
+});
 test('Who Marshals: for the car on the stage and for the one after it, on a free stage, on every stage, and in words when nobody is named (ev18)', () => {
   const S = state(),
     f = S.rally!,

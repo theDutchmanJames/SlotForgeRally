@@ -40,6 +40,8 @@ const RallyValuesLib = (function (root: any) {
     v('class', 'Class', 'Driver & car', 'text', '80s & 90s', car),
     v('drivergroup', 'Group of the driver', 'Driver & car', 'text', 'A', car),
     v('junior', 'Junior', 'Driver & car', 'yes', false, car),
+    v('drivertags', 'Tags of the driver', 'Driver & car', 'text', 'newcomer', car),
+    v('club', 'Club of the driver', 'Driver & car', 'text', 'SRC Noord', car),
     // ---- the run ----
     v('time', 'Stage time (running, then held)', 'Run', 'time', 34.17, { unit: 's' }),
     v('timeleft', 'Time left until the max time', 'Run', 'time', 85.83, { unit: 's' }),
@@ -190,6 +192,8 @@ const RallyValuesLib = (function (root: any) {
       class: f.classes.find(x => x.id === c.classId)?.name ?? null,
       drivergroup: c.group,
       junior: c.junior,
+      drivertags: c.tags?.join(', ') || null,
+      club: c.club || null,
       overall: r?.label || null,
       overallclass: r?.classPos ?? null,
       total: r && r.totalUs ? sec(r.totalUs) : null,
@@ -495,7 +499,26 @@ const RallyValuesLib = (function (root: any) {
     };
   }
 
-  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowStates, chart, speed, speedUnit, since, settings, STATE };
+  const api = {
+    CATALOG,
+    BY,
+    GROUPS,
+    DASH,
+    of,
+    vars,
+    read,
+    text,
+    texts,
+    ORDER,
+    order,
+    rowStates,
+    chart,
+    speed,
+    speedUnit,
+    since,
+    settings,
+    STATE
+  };
   root.RallyValues = api;
   if (node) module!.exports = api;
   return api;

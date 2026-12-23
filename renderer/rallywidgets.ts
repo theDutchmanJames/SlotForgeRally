@@ -85,13 +85,14 @@ const RallyWidgetsLib = (function (root: any) {
     CLASS = txt('cls', 'Class', 'The name of a class; empty shows every car, or the class chosen on this screen.'),
     BLOCKS = chk('blocks', 'Groups that ran other stages (3/5)', true),
     PAGE = num('pageSec', 'Seconds per page', 4, 120, 12);
+  const TAGS = chk('tags', 'Tags of the driver, such as newcomer', true);
   const DP = sel('dp', 'Decimals', [['', 'As the rulebook'], ['1', '1'], ['2', '2'], ['3', '3']]); // prettier-ignore
 
   const K = (type: string, label: string, title: string, folder: string, scope: Kind['scope'], w: number, h: number, em: number, options: SF.WidgetOptionSpec[] = []): Kind =>
     ({ type, label, title, folder, scope, w, h, em, options: scope === 'stage' ? [...B.OPTIONS, ...options] : options }); // prettier-ignore
   const KINDS: Kind[] = [
     // ---- on the stage now ----
-    K('rastagecard', 'Stage Card', 'Stage card', 'Stage', 'stage', 360, 210, 22),
+    K('rastagecard', 'Stage Card', 'Stage card', 'Stage', 'stage', 360, 210, 22, [TAGS]),
     K('raclock', 'Stage Clock', 'Stage clock', 'Stage', 'stage', 320, 110, 25, [
       sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day'], ['event', 'Elapsed time of the event']]), // prettier-ignore
       sel('style', 'Clock style', [['plain', 'Digital'], ['led', 'LED board']]), // prettier-ignore
@@ -147,7 +148,7 @@ const RallyWidgetsLib = (function (root: any) {
       sel('when', 'Comes up', [['accepted', 'When the run is accepted'], ['finish', 'At the finish'], ['always', 'Always (the last run)']]), // prettier-ignore
       STAMP
     ]),
-    K('racar', 'Car on Stage', 'On stage', 'Stage', 'stage', 480, 70, 30, [chk('state', 'Run state', false)]),
+    K('racar', 'Car on Stage', 'On stage', 'Stage', 'stage', 480, 70, 30, [chk('state', 'Run state', false), TAGS]),
     K('rastate', 'Stage Status', 'Run state', 'Stage', 'stage', 400, 70, 27, [STAMP]),
     K('ranext', 'Next Car', 'Next', 'Stage', 'stage', 400, 80, 26, [
       sel('look', 'Look', [['card', 'Card'], ['line', 'One line']]) // prettier-ignore
@@ -189,7 +190,8 @@ const RallyWidgetsLib = (function (root: any) {
     // ---- the event ----
     K('raonstage', 'On Stage Now', 'On stage now', 'Event', 'stage', 960, 170, 50, [
       sel('show', 'Shows', [['all', 'Every stage'], ['one', 'One stage (a tile)']]), // prettier-ignore
-      sel('look', 'Look of every stage', [['tiles', 'Tiles'], ['strip', 'Compact strip, surnames only']]) // prettier-ignore
+      sel('look', 'Look of every stage', [['tiles', 'Tiles'], ['strip', 'Compact strip, surnames only']]), // prettier-ignore
+      { ...TAGS, label: TAGS.label + ' (one stage)' }
     ]),
     K('raoverview', 'Event Overview', 'Event overview', 'Event', 'hall', 400, 200, 28, [STAMP]),
     K('racontrol', 'Rally Control Messages', 'Rally control', 'Event', 'hall', 480, 70, 28, [
@@ -811,8 +813,8 @@ const RallyWidgetsLib = (function (root: any) {
       return {
         html:
           d.o.state === true
-            ? `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span><span class="end">${pill(s)}</span></div>`
-            : `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span><span class="end stack">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span></span></div>`,
+            ? `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub"${tags(d, c) ? ' style="flex:1 1 0;min-width:0"' : ''}>${esc(c.car)}${tags(d, c)}</span><span class="end">${pill(s)}</span></div>`
+            : `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span><span class="end stack">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${tags(d, c)}</span></span></div>`,
         cls: 'stripe mid',
         stage: s
       };
@@ -1385,6 +1387,15 @@ const RallyWidgetsLib = (function (root: any) {
   };
   const CELL: Record<string, string> = { done: 'done', now: 'now', next: 'nxt', later: '' };
 
+  // the driver's own tags after the name of the car: three of them at most, and they are cut short with it when there is no room
+  const tags = (d: Draw, c: SF.RallyFrameCar) =>
+    d.o.tags === false
+      ? ''
+      : (c.tags || [])
+          .slice(0, 3)
+          .map(t => ` <i class="tag">${esc(String(t).slice(0, 24))}</i>`)
+          .join('');
+
   // a tile of On Stage Now on its own
   function tile(d: Draw, s: Stage): Drawn {
     const r = s.run,
@@ -1395,7 +1406,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (!r)
       mid = `<div class="osn-say mut">–</div><span class="wsub">${s.record ? `Record ${T(d, s.record.us)} · ` : ''}${esc(s.surface)}</span>`;
     else {
-      const who = `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></div><div class="row">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${c.junior ? ' · junior' : ''}</span></div>`;
+      const who = `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></div><div class="row">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${c.junior ? ' · junior' : ''}${tags(d, c)}</span></div>`;
       const time = `<div class="row base osn-t"><span class="osn-clock${s.state === 'MaxTime' || s.state === 'DNF' ? ' mx' : ''}">${clock(d, s)}</span><span class="wsub end">${s.state === 'Running' ? passedWords(s) : s.state === 'Finished' && r.result?.pos ? `P${r.result.pos} · ${G(d, r.result.gapUs)}` : r.result?.stoppedUs != null ? 'at ' + T(d, r.result.stoppedUs) : ''}</span></div>`;
       if (s.state === 'Running') mid = `${who}${time}<div class="osn-bar"><i ${shape('way', s)} style="width:${pct(wayShare(s, d.now))}"></i></div>`;
       else if (['Finished', 'MaxTime', 'DNF'].includes(s.state)) mid = who + time;

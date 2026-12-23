@@ -530,6 +530,7 @@ const Help = (() => {
           title: 'The widgets of a rally',
           note: 'What is in each folder of the widget list',
           body: `<ul>
+            <li>Stage Card, Car on Stage and On Stage Now can show the tags of a driver.</li>
             <li><b>Rally</b>: cards about a stage (Stage Card, Stage Clock, Split Board, Next Car, Who Marshals) and about the event (Rally Standings, Class Standings, Stage Matrix, Group Rotation, Time Card, Side Awards).</li>
             <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag. A clock can also show the time of day, the time left in the slot, or the <b>elapsed time of the event</b>: from the first call until every run has a result.</li>
             <li><b>Driver</b> and <b>Slotcar</b>: the name, picture, flag, team, class and speed of the car on a stage.</li>

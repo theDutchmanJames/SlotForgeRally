@@ -132,6 +132,11 @@ const RallyFrameLib = (function (root: any) {
       const lists = (ids: string[], f: (id: string) => SF.RallyFilter) =>
         Object.fromEntries(ids.map(id => [id, St.standings(event, rs, cfg, { filter: f(id) }).rows.map(row)]));
       const cars: Record<string, SF.RallyFrameCar> = {};
+      // (an entry of an older rally has no club)
+      const tagsOf = (e: SF.RallyEntry & { club?: string }) => {
+        const tags = e.tags.filter(t => t !== 'junior');
+        return { ...(tags.length ? { tags } : {}), ...(e.club ? { club: e.club } : {}) };
+      };
       for (const e of event.entries)
         cars[e.entryId] = {
           no: e.no,
@@ -140,6 +145,7 @@ const RallyFrameLib = (function (root: any) {
           classId: e.classId,
           group: e.groupId,
           junior: e.tags.includes('junior'),
+          ...tagsOf(e),
           rtr: e.rtr,
           second: event.entries.some(x => x.driverId === e.driverId && x.no < e.no),
           ...(pics?.[e.entryId] ? { picture: pics[e.entryId] } : {}),

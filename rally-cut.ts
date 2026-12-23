@@ -161,7 +161,7 @@ function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = [
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
   if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather', 'desk', 'plugins'].includes(p))) set.add('cars'); // (a list names its cars)
-  const WHO = ['nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
+  const WHO = ['club', 'nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
   let cars: { from: Frame['cars']; to: Frame['cars'] } | null = null;
   // (who the drivers are, from the Database: only where a widget shows it)
   const plain = (all: Frame['cars']): Frame['cars'] => {
