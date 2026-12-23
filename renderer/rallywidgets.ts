@@ -266,10 +266,9 @@ const RallyWidgetsLib = (function (root: any) {
   const G = (d: Draw, us: number | null | undefined) => minus(U.fmtGap(us, d.f.timing));
   let zoneMin = 0; // (the hall's own time, minutes from UTC: content() sets it for the frame it draws)
   const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall + zoneMin * 60000).toISOString().slice(11, 16));
-  const mmss = (ms: number) => {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  };
+  // the time to go, as Hall Control says it (halltext.ts, loaded later): 12:04, 1:02:30, '34 days'; 0:00 when it is over
+  const Hall = (): typeof HallTextLib => (node ? require!('./hall/halltext.js') : root.HallText);
+  const toGo = (now: number, wall: number | null | undefined) => Hall().away(now, now + Math.max(0, Math.ceil(((wall ?? 0) - now) / 1000) * 1000)); // prettier-ignore
   const DAYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dateText = (s: string) => {
     const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s);
@@ -359,8 +358,8 @@ const RallyWidgetsLib = (function (root: any) {
     left1: (_f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { dp: 1 }),
     leftm: (f, s, now) => U.fmtTotal(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
-    slot: (f, _s, now) => mmss((f.slot?.endWall ?? 0) - F.wallAt(f, now)),
-    next: (f, _s, now) => mmss((f.slot?.nextWall ?? 0) - F.wallAt(f, now)),
+    slot: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.endWall),
+    next: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.nextWall),
     day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19)
   };
   const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));

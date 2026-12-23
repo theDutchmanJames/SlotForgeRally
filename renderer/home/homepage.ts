@@ -124,6 +124,7 @@ const HomePageLib = (function (root: any) {
       ask('the best times', () => api.rallyBests({}), []),
       ask('the runs', async () => (await api.rallyRuns({ limit: 100 })).runs, [])
     ]); // prettier-ignore
+    HallPeople.learn(drivers); // (their photos: they are here already)
     rulebooks = books;
     classes = cls;
     championships = champs.filter(c => c && !c.retired);
@@ -177,8 +178,7 @@ const HomePageLib = (function (root: any) {
         state: scene ? stateOf(scene) : null,
         drivers: people,
         practice: practiceNow(stages, people, cars, driven[0]),
-        // (the photos come with the shared helper of the live screens; until then the helmet)
-        photo: id => scene?.photo(id) || ''
+        photo: id => HallPeople.photos[id] || ''
       }
     }; // prettier-ignore
   }
