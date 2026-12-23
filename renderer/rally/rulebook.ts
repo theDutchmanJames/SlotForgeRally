@@ -9,6 +9,7 @@
 const RallyRulebookLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const Ruling: typeof RallyRulingLib = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
+  const U: typeof RallyUnitsLib = typeof module !== 'undefined' ? require!('./units.js') : root.RallyUnits;
   type Obj = Record<string, unknown>;
   type Field = SF.RallyRuleField;
   const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -830,20 +831,61 @@ const RallyRulebookLib = (function (root: any) {
   const times = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const list = (l: string[], and = 'and') => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ` ${and} ` + l[l.length - 1]);
 
+  // the settings the plain words leave out, each with the reason. Every other setting changes the words (tests/rally-rulebook.test.ts holds both).
+  const LAB = 'how the sensors are read: a racer cannot do anything with it',
+    DESK = 'work of the desk: it changes no result',
+    SCREEN = 'what a screen shows: it changes no result',
+    TRACK = 'how the track power is switched: the start and the end of a run are in the words',
+    DRAW = 'the odds of a draw: the words say that there is a draw';
+  const UNSAID: Readonly<Record<string, string>> = {
+    'run.maxWarnBeforeSec': SCREEN,
+    'run.power.mode': TRACK,
+    'run.power.cutAt': TRACK,
+    'run.power.cutOnJump': TRACK,
+    'run.power.boardMaxCut': TRACK,
+    'run.callRepeatSec': DESK,
+    'run.autoAcceptSec': DESK,
+    'timing.splits': SCREEN,
+    'timing.blackoutMs': LAB,
+    'timing.minLapSec': LAB,
+    'timing.lateStartSec': LAB,
+    'timing.keyboardMergeMs': LAB,
+    'timing.lateCrossingGraceMs': LAB,
+    'groups.autoAdvance': DESK,
+    'groups.perCarSec': 'used to plan the evening: no car is held to it',
+    'groups.lateWarnMin': DESK,
+    'results.gapsTo': SCREEN,
+    'results.whileRunning': 'how the table looks before everybody has run everything: the final result is the same',
+    'champ.teams.members': 'where the club keeps its list of teams',
+    'game.weather.changePct': DRAW,
+    'game.weather.startRain': DRAW,
+    'game.weather.startSnow': DRAW,
+    'game.weather.fogPct': DRAW,
+    'game.luck.seed': 'how a draw is repeated and checked: the results show it',
+    'game.luck.fixedSeed': 'how a draw is repeated and checked: the results show it',
+    'show.layout': SCREEN,
+    'show.audioSet': 'which voice the hall has: it changes no result'
+  };
+
   // the rules in plain words, one text per group of settings, built from the settings (never typed)
   function describe(cfg: SF.RallyCfg): string[] {
     const r = cfg.run,
       t = cfg.timing,
       out: string[] = [];
-    const sec = (n: number) => trim(n) + ' s';
+    const sec = (n: number) => trim(n) + ' s',
+      signed = (n: number) => (n < 0 ? '\u2212' : '+') + trim(Math.abs(n)) + ' s',
+      say = (...parts: (string | false)[]) => parts.filter(Boolean).join(' ');
     // Stages & runs
     const practice =
       r.practice.mode === 'laps' ? `After ${times(r.practice.laps, 'practice lap')}` : r.practice.mode === 'time' ? `After ${sec(r.practice.timeSec)} of practice` : ''; // prettier-ignore
+    const [waitMin, waitMax] = r.lights.randomDelayMs.map(ms => trim(ms / 1000)),
+      wait =
+        r.lights.randomDelayMs[1] === 0 ? 'then green' : `then green after ${waitMin === waitMax ? waitMin : `${waitMin} to ${waitMax}`} s`;
     const start = {
       standing: r.lights.reds
-        ? `the lights count down (${times(r.lights.reds, 'red')}, then green after a short random wait) for a standing start`
+        ? `the lights count down (${times(r.lights.reds, 'red')}${r.lights.reds > 1 ? `, ${sec(r.lights.intervalMs / 1000)} apart` : ''}, ${wait}) for a standing start`
         : 'the green light starts a standing start',
-      flying: 'the clock starts when the car crosses the line (flying start)',
+      flying: `the clock starts when the car crosses the line (flying start, from at most ${r.flyingStartMaxCm} cm before the line)`,
       power: 'the clock starts when the track power comes on',
       manual: 'the desk starts the clock by hand'
     }[r.startType];
@@ -851,8 +893,16 @@ const RallyRulebookLib = (function (root: any) {
       `Every car runs each stage once, alone against the clock.`,
       (practice ? practice + ', ' + start : start[0].toUpperCase() + start.slice(1)) + '.'
     ];
+    if (r.startType === 'standing')
+      run.push(
+        `On a lap loop the car waits ${r.standingLine === 'behind' ? 'behind the line' : 'just past the line'}; the clock runs ${r.standingClockFrom === 'green' ? 'from green' : 'from the moment the car leaves'}.`
+      );
+    // (a max time as the tables write it: a stage time, and a total when that looks different)
+    const maxUs = U.fromSec(r.maxTimeSec),
+      asStage = U.fmtStage(maxUs, t),
+      asTotal = U.fmtTotal(maxUs, t);
     run.push(
-      `A run that is not finished after ${sec(r.maxTimeSec)} stops and counts as ${r.atMaxTime === 'dnf' ? 'not finished (DNF)' : r.maxTimeSec.toFixed(t.dp)}; ` +
+      `A run that is not finished after ${sec(r.maxTimeSec)} stops and counts as ${r.atMaxTime === 'dnf' ? 'not finished (DNF)' : `max time, ${asStage}${asTotal === asStage ? '' : ` (${asTotal} in a total)`}`}; ` +
         `a breakdown counts as ${r.breakdown === 'dnf' ? 'DNF' : 'max time'}` +
         (r.restartsAllowed
           ? `, and the Director may allow ${times(r.restartsAllowed, 'restart')} per car per stage.`
@@ -867,117 +917,238 @@ const RallyRulebookLib = (function (root: any) {
         : j.mode === 'restart' ? 'Jump the start and you restart, every time.' // prettier-ignore
         : `Jump the start and you restart${j.restarts === 1 ? ' once' : `, up to ${j.restarts} times`}; jump again and it is ${plus}.` // prettier-ignore
       );
+      if (j.toleranceMs) run.push(`Leaving up to ${sec(j.toleranceMs / 1000)} before green is not a jump start.`);
     }
+    if (r.marshalButton !== 'ignore')
+      run.push(
+        `When the marshal stops a run with the button at the stage, ${r.marshalButton === 'maxTime' ? 'it counts as max time' : 'the Director decides what it counts as'}.`
+      );
+    run.push(
+      `Enter late, and a stage your group has already run ${{ maxTime: 'counts as max time', dns: 'counts as not started (DNS)', notClassified: 'leaves you without a place in the result' }[r.missedStage]}.`
+    );
     out.push(run.join(' '));
     // Timing
     out.push(
-      `Times show to ${{ 1: '0.1', 2: '0.01', 3: '0.001' }[t.dp]} s, ${t.display === 'truncate' ? 'the rest is cut off' : 'rounded'}. ` +
-        (t.totals === 'stored' ? 'Totals add up the stored times.' : 'Totals add up the times as shown.')
+      say(
+        `Times show to ${{ 1: '0.1', 2: '0.01', 3: '0.001' }[t.dp]} s, ${t.display === 'truncate' ? 'the rest is cut off' : 'rounded'}.`,
+        t.totals === 'stored' ? 'Totals add up the stored times.' : 'Totals add up the times as shown.',
+        t.practiceRecords === 'notKept' && 'Practice times are not kept as records.'
+      )
     );
     // Groups & rotation
-    const gr = cfg.groups;
+    const gr = cfg.groups,
+      shared = cfg.entries.sharedCars;
     out.push(
       gr.mode === 'none'
         ? 'There are no groups: every stage has one run order.'
-        : `You drive in a group of ${gr.size}. ` +
-            (gr.mode === 'free'
+        : say(
+            `You drive in a group of ${gr.size}.`,
+            { balanced: 'The groups are balanced.', random: 'The groups are drawn.', byClass: 'The groups are made by class.', byHand: 'The club makes the groups.' }[gr.make], // prettier-ignore
+            gr.keepSharedTogether && shared !== 'no' && 'Drivers who share a car are in the same group.',
+            gr.mode === 'free'
               ? 'A group may take any free stage it has not run yet.'
-              : `Each group has ${gr.slotMin} minutes on a stage, then moves on to the next one${gr.mode === 'fixed' ? ', all in the same order' : ''}.`) +
-            (gr.runOrder === 'turns' ? ' Who goes first changes every stage.' : '') +
+              : `Each group has ${gr.slotMin} minutes on a stage, then moves on to the next one${gr.mode === 'fixed' ? ', all in the same order' : ''}${gr.changeoverMin ? `, with ${times(gr.changeoverMin, 'minute')} to change over` : ''}.`,
             {
-              ownGroup: ' After your run you marshal for the next car; the last driver of the group does it for the first.',
-              freeGroup: ' A group that has no stage in a slot marshals; when there are too few, the driver who just ran does it.',
+              turns: 'Who goes first changes every stage.',
+              entry: 'You run in the order of the entries.',
+              carNumber: 'You run in the order of the car numbers.',
+              class: 'You run class by class.',
+              reverseStandings: 'The slowest car so far runs first.',
+              random: 'The run order is drawn.'
+            }[gr.runOrder],
+            {
+              ownGroup: 'After your run you marshal for the next car; the last driver of the group does it for the first.',
+              freeGroup: 'A group that has no stage in a slot marshals; when there are too few, the driver who just ran does it.',
               none: ''
             }[gr.marshals]
+          )
     );
     // Results & ties
-    const ties = cfg.results.tieBreaks.filter(x => x !== 'shared').map(x => field('results.tieBreaks')!.options!.find(o => o[0] === x)![1]);
+    const res = cfg.results,
+      tieText = (path: string, l: readonly string[]) =>
+        l.filter(x => x !== 'shared').map(x => field(path)!.options!.find(o => o[0] === x)![1]);
+    const ties = tieText('results.tieBreaks', res.tieBreaks);
     out.push(
-      'The lowest total time wins, overall and in each class. ' +
-        (ties.length ? `A tie goes to ${ties.join(', then ')}; still equal, the place is shared.` : 'A tie shares the place.')
+      say(
+        'The lowest total time wins, overall and in each class.',
+        ties.length ? `A tie goes to ${ties.join(', then ')}; still equal, the place is shared.` : 'A tie shares the place.',
+        `A stage you do not finish (DNF) ${res.dnfCounts === 'maxTime' ? 'counts as max time' : 'leaves you without a place'}; a stage you do not start (DNS) ${res.dnsCounts === 'maxTime' ? 'counts as max time' : 'leaves you without a place'}.`,
+        res.protestMin > 0 && `You can protest until ${times(res.protestMin, 'minute')} after the last run.`,
+        `The result is final after ${field('results.finalAfter')!.options!.find(o => o[0] === res.finalAfter)![1]}${res.finalAfter === 'lastRun' && res.protestMin > 0 ? ' and the protest time' : ''}.`
+      )
     );
     // Classes & entry limits
     const e = cfg.entries;
     out.push(
-      (e.classes.length ? `Classes: ${list(e.classes.map(c => c.name))}. ` : 'There are no classes. ') +
+      say(
+        e.classes.length ? `Classes: ${list(e.classes.map(c => c.name))}.` : 'There are no classes.',
+        e.classes.length > 0 && (e.outsideClass === 'block' ? 'A car that does not fit its class cannot enter.' : 'The club decides about a car that does not fit its class.'), // prettier-ignore
         (e.perClassPerDriver
           ? `A driver may enter ${times(e.perClassPerDriver, 'car')} per class`
-          : 'A driver may enter any number of cars per class') +
-        (e.perDriver ? `, ${e.perDriver} in all.` : '.')
+          : 'A driver may enter any number of cars per class') + (e.perDriver ? `, ${e.perDriver} in all.` : '.'),
+        e.maxEntries > 0 && `There is room for ${times(e.maxEntries, 'car')}.`,
+        e.maxPerClass > 0 && `There is room for ${times(e.maxPerClass, 'car')} in a class.`,
+        (e.perClassPerDriver > 0 || e.perDriver > 0 || e.maxEntries > 0 || e.maxPerClass > 0) && (e.overLimit === 'block' ? 'Nobody can enter more.' : 'Only the club can allow more.'), // prettier-ignore
+        { sameGroup: 'Drivers may share a car, in one group.', any: 'Drivers may share a car.', no: 'Drivers may not share a car.' }[
+          shared
+        ],
+        { oneUp: '', classBlocks: 'Every class has car numbers of its own.', season: 'You keep the car number you have in the championship.' }[e.carNumbers], // prettier-ignore
+        e.seasonClass === 'block' && 'In a championship a car stays in the class it started in.',
+        e.fee && 'There is an entry fee, paid at check-in.',
+        e.juniorBy === 'age' && `A junior is ${e.juniorMaxAge} years old or younger.`
+      )
     );
     // Penalties
     const p = cfg.penalties,
       SINCE = 'on every stage since the last check that passed (since the start of the rally when it never passed one)';
     out.push(
-      `Late to the line after two calls: +${trim(p.lateToLineSec)} s. A wrong car configuration ` +
-        {
-          seconds: `costs +${trim(p.wrongConfigSec)} s${p.wrongConfigFor === 'every' ? ' ' + SINCE : ', once, on the last stage driven'}.`,
-          maxTime: `counts as max time ${p.wrongConfigFor === 'last' ? 'on the last stage driven' : SINCE}.`,
-          exclusion: 'means exclusion.'
-        }[p.wrongConfig] +
-        (p.plugin?.plan.stage.length
-          ? ` The plugin ${p.plugin.name} can change a stage time: ${list(p.plugin.plan.stage.map(x => x.reason.toLowerCase()))}.`
-          : '')
+      say(
+        `Late to the line after two calls: +${trim(p.lateToLineSec)} s.`,
+        'A wrong car configuration ' +
+          {
+            seconds: `costs +${trim(p.wrongConfigSec)} s${p.wrongConfigFor === 'every' ? ' ' + SINCE : ', once, on the last stage driven'}.`,
+            maxTime: `counts as max time ${p.wrongConfigFor === 'last' ? 'on the last stage driven' : SINCE}.`,
+            exclusion: 'means exclusion.'
+          }[p.wrongConfig],
+        p.own.some(x => x.sec >= 0) && `Penalties of the club: ${p.own.filter(x => x.sec >= 0).map(x => `${x.label} ${signed(x.sec)}`).join('; ')}.`, // prettier-ignore
+        p.own.some(x => x.sec < 0) && `Bonuses of the club: ${p.own.filter(x => x.sec < 0).map(x => `${x.label} ${signed(x.sec)}`).join('; ')}.`, // prettier-ignore
+        !!p.plugin?.plan.stage.length && `The plugin ${p.plugin.name} can change a stage time: ${list(p.plugin.plan.stage.map(x => x.reason.toLowerCase()))}.` // prettier-ignore
+      )
     );
     // Side awards
     const on = cfg.awards.filter(a => a.on).map(a => a.label.toLowerCase());
     out.push(on.length ? `Side awards: ${list(on)}.` : 'There are no side awards.');
     // Power stage, championship
     const ps = cfg.powerStage,
-      ch = cfg.champ;
+      ch = cfg.champ,
+      champTies = tieText('champ.tieBreaks', ch.tieBreaks).map(x => 'the ' + x);
     out.push(
       ps.on ? `One stage is the power stage: the fastest ${ps.points.length === 1 ? 'driver gets' : 'drivers get'} ${ps.points.join('-')} extra points${ps.perClass ? ' in each class' : ''}.` : 'There is no power stage.' // prettier-ignore
     );
     out.push(
-      `Championship points: ${ch.points.join('-')}${ch.perClass ? ' in each class' : ', a driver scores with the best car'}. ` +
-        (ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.') +
+      say(
+        `Championship points: ${ch.points.join('-')}${ch.perClass ? ' in each class' : ', a driver scores with the best car'}.`,
+        ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.',
+        ch.bestN > 0 && ch.drop.cannotDropLast && 'The last round always counts.',
+        ch.bestN > 0 && ch.drop.dsqCannotDrop && 'A round with an exclusion always counts, with 0 points.',
         {
-          zero: '',
-          fixed: ` Who starts and is not classified gets ${times(ch.nonClassifiedPts, 'point')}.`,
-          nextPlace: ' Who starts and is not classified gets the points of the place after the last classified car.'
-        }[ch.nonClassified] + // prettier-ignore
-        (ch.plugin?.plan.points.length
-          ? ` The plugin ${ch.plugin.name} can change the points: ${list(ch.plugin.plan.points.map(x => x.reason.toLowerCase()))}.`
-          : '')
+          zero: 'Who is not classified gets no points.',
+          fixed: `Who starts and is not classified gets ${times(ch.nonClassifiedPts, 'point')}.`,
+          nextPlace: 'Who starts and is not classified gets the points of the place after the last classified car.'
+        }[ch.nonClassified],
+        ch.minStages > 0 && `For points you need ${times(ch.minStages, 'stage')} with a time of your own.`,
+        champTies.length ? `A tie goes to ${champTies.join(', then ')}; still equal, the place is shared.` : 'A tie shares the place.',
+        ch.guests === 'noPoints' && 'Guests get no points; the drivers after them move up.',
+        ch.junior && 'The juniors also have a table of their own.',
+        ch.tagTables.length > 0 && `There is also a table for ${list(ch.tagTables)}.`,
+        ch.teams.on && `There is a team table: in each round the best ${times(ch.teams.best, 'driver')} of a team ${ch.teams.best === 1 ? 'scores' : 'score'}.`, // prettier-ignore
+        !!ch.plugin?.plan.points.length && `The plugin ${ch.plugin.name} can change the points: ${list(ch.plugin.plan.points.map(x => x.reason.toLowerCase()))}.` // prettier-ignore
+      )
     );
     // Parc fermé & scrutineering
-    const c = cfg.control;
+    const c = cfg.control,
+      checks = c.checklist.filter(x => x.on).map(x => x.label);
     out.push(
-      (c.scrutineering
-        ? `Every car goes through scrutineering; a car that fails ${c.failedCar === 'blocked' ? 'cannot start until it passes' : 'is marked'}.`
-        : 'There is no scrutineering.') +
-        (c.parcFerme ? ` Cars wait in parc fermé; late out costs ${trim(c.lateOutSecPerMin)} s a minute.` : ' There is no parc fermé.')
+      say(
+        c.scrutineering
+          ? `Every car goes through scrutineering; a car that fails ${c.failedCar === 'blocked' ? 'cannot start until it passes' : 'is marked'}.`
+          : 'There is no scrutineering.',
+        c.scrutineering && checks.length > 0 && `Checked: ${checks.join('; ')}.`,
+        c.parcFerme
+          ? `Cars wait in parc fermé; you take your car out ${c.outBeforeTurnMin ? `${times(c.outBeforeTurnMin, 'minute')} before your turn` : 'at your turn'}, and late out costs ${trim(c.lateOutSecPerMin)} s a minute.`
+          : 'There is no parc fermé.'
+      )
     );
-    // Game systems
-    const sys = (['service', 'fuel', 'tyres', 'damage', 'weather'] as const).filter(k => cfg.game[k].mode !== 'off');
-    const names = { service: 'service park', fuel: 'fuel load', tyres: 'tyres', damage: 'damage', weather: 'weather' };
-    const inMode = (m: string) => sys.filter(k => cfg.game[k].mode === m).map(k => names[k]);
-    const nobody = {
-      auto: 'A car nobody chooses for gets the automatic service, also when that takes longer than the service time.',
-      inTime: `A car nobody chooses for gets what fits in the ${trim(cfg.game.service.budgetMin)} service minutes: it is never late, but what does not fit stays damaged.`,
-      skip: 'A car nobody chooses for gets no service.'
-    };
-    out.push(
-      sys.length
-        ? [
-            inMode('clock').length ? `Added to your time: ${list(inMode('clock'))}.` : '',
-            inMode('show').length ? `Only shown, never added: ${list(inMode('show'))}.` : '',
-            cfg.game.service.mode === 'off' ? '' : nobody[cfg.game.service.nobodyChooses],
-            cfg.game.service.mode !== 'off' && cfg.game.tyres.mode !== 'off' && cfg.game.service.nobodyChooses !== 'skip'
-              ? `Tyres with less than ${cfg.game.service.keepTyresPct} % wear then stay on.`
-              : '',
-            cfg.game.luck.random ? 'Random events can happen.' : 'There are no random events.'
-          ]
-            .filter(Boolean)
-            .join(' ')
-        : 'The rally game systems are off: only the real time counts.'
-    );
+    out.push(gameWords(cfg));
     // Screens & sound
     const { layout, audioSet } = cfg.show;
     out.push(
       `${layout ? `The screen beside a stage opens with the layout ${layout.name}` : 'The screens beside the stages open with the standard layout'}, and ${audioSet ? `the voice is the Audio Set ${audioSet.name}` : 'the voice is the one of this computer'}.` // prettier-ignore
     );
     return out;
+  }
+  // the game systems: what a driver needs to choose well, and only of the systems that are on
+  function gameWords(cfg: SF.RallyCfg): string {
+    const { service: sv, fuel, tyres, damage, weather, luck } = cfg.game;
+    const sys = (['service', 'fuel', 'tyres', 'damage', 'weather'] as const).filter(k => cfg.game[k].mode !== 'off');
+    if (!sys.length) return 'The rally game systems are off: only the real time counts.';
+    const names = { service: 'service park', fuel: 'fuel load', tyres: 'tyres', damage: 'damage', weather: 'weather' },
+      inMode = (m: string) => sys.filter(k => cfg.game[k].mode === m).map(k => names[k]),
+      pct = (n: number) => `${trim(n)} %`,
+      // (a number per class is said per class)
+      each = (v: SF.RallyPerClass, unit: string) =>
+        typeof v === 'number'
+          ? trim(v) + unit
+          : Object.entries(v).map(([id, n]) => `${id === 'default' ? 'other classes' : cfg.entries.classes.find(x => x.id === id)?.name || id} ${trim(n)}${unit}`).join(', '), // prettier-ignore
+      out: (string | false)[] = [
+        inMode('clock').length > 0 && `Added to your time: ${list(inMode('clock'))}.`,
+        inMode('show').length > 0 && `Only shown, never added: ${list(inMode('show'))}.`
+      ];
+    if (sv.mode !== 'off') {
+      const m = sv.minutes;
+      const jobs = [
+        fuel.mode !== 'off' && `refuelling ${trim(m.fuel)}`,
+        tyres.mode !== 'off' && `new tyres ${trim(m.tyres)}`,
+        damage.mode !== 'off' && `a level of damage on the body ${trim(m.body)}, the suspension ${trim(m.suspension)}, the gearbox ${trim(m.gearbox)}, the engine ${trim(m.engine)}, the cooling ${trim(m.cooling)}` // prettier-ignore
+      ].filter(Boolean);
+      out.push(
+        `The stages are driven in ${times(sv.loops, 'loop')}, with ${trim(sv.budgetMin)} service minutes between them; every minute over that costs ${trim(sv.lateSecPerMin)} s.`,
+        jobs.length > 0 && `In minutes: ${jobs.join(', ')}.`,
+        {
+          auto: 'A car nobody chooses for gets the automatic service, also when that takes longer than the service time.',
+          inTime: `A car nobody chooses for gets what fits in the ${trim(sv.budgetMin)} service minutes: it is never late, but what does not fit stays damaged.`,
+          skip: 'A car nobody chooses for gets no service.'
+        }[sv.nobodyChooses],
+        tyres.mode !== 'off' && sv.nobodyChooses !== 'skip' && `Tyres with less than ${sv.keepTyresPct} % wear then stay on.`
+      );
+    }
+    if (fuel.mode !== 'off')
+      out.push(
+        `Ten litres of fuel make a run ${pct(fuel.weightPctPer10L)} slower; a car uses ${each(fuel.useLPerScaleKm, ' L')} for a scale kilometre, and the advised load keeps ${trim(fuel.reserveL)} L over.`,
+        `A car that runs dry ${{ maxTime: 'gets max time', dnf: 'does not finish (DNF)', penalty: `gets +${trim(fuel.dryPenaltySec)} s` }[fuel.dry]}.`
+      );
+    if (tyres.mode !== 'off') {
+      const f = tyres.surfaceFactor;
+      out.push(
+        `Tyres, slower in % on gravel, tarmac, snow and in the wet: ${Object.entries(tyres.table).map(([id, x]) => `${x.label || id} ${[x.gravel, x.tarmac, x.snow, x.wet].map(trim).join(' / ')}`).join('; ')}.`, // prettier-ignore
+        `They wear ${tyres.wearBy === 'stage' ? `${pct(tyres.wearPctPerStage)} a stage` : `${pct(tyres.wearPctPer10m)} every 10 m`}; over ${pct(tyres.cliffPct)} wear, every 10 % more makes a run ${pct(tyres.wornPctPer10)} slower.`,
+        tyres.setsPerEvent ? `You have ${times(tyres.setsPerEvent, 'set')} for the rally.` : 'You have as many sets as you like.',
+        luck.random &&
+          tyres.punctureBasePct > 0 &&
+          `The chance of a puncture is ${pct(tyres.punctureBasePct)} a stage, times ${trim(f.gravel)} on gravel, ${trim(f.tarmac)} on tarmac, ${trim(f.snow)} on snow and ${trim(f.mixed)} on mixed; the rest of the stage is then ${pct(tyres.punctureLossPct)} slower.`,
+        tyres.spare.carry &&
+          `Every car carries a spare wheel: ${pct(tyres.spare.weightPct)} slower, and ${trim(tyres.spare.fitSec)} s to fit it.`
+      );
+    }
+    if (damage.mode !== 'off') {
+      const d = damage.sources,
+        fail = damage.failPerScaleKm,
+        from = [
+          d.marshal && 'the notes of the marshal',
+          d.director && 'the Director',
+          d.deslot && `a lap over ${pct(damage.deslotPct)} of your best other lap`,
+          d.random && luck.random && `failures by chance (a scale kilometre: engine ${each(fail.engine, ' %')}; gearbox ${each(fail.gearbox, ' %')}; cooling ${each(fail.cooling, ' %')}; suspension ${each(fail.suspension, ' %')})` // prettier-ignore
+        ].filter((x): x is string => !!x);
+      out.push(
+        from.length ? `Damage comes from ${list(from)}.` : 'Nothing gives damage.',
+        `A level of damage makes a run ${pct(damage.pctPerLevel)} slower; heavy damage stops the car, and it is ${damage.heavy === 'retire' ? 'out of the rally' : 'back after the next service'}.`
+      );
+    }
+    if (weather.mode !== 'off') {
+      const wx: [string, number][] = [['dry', weather.timePct.dry], ['damp', weather.timePct.damp], ['wet', weather.timePct.wet], ['heavy rain', weather.timePct.heavyRain], ['fog', weather.timePct.fog], ['light snow', weather.timePct.lightSnow], ['snow', weather.timePct.snow]]; // prettier-ignore
+      const slow = wx.filter(x => x[1] !== 0).map(([name, n]) => `${name} ${pct(n)}`);
+      out.push(
+        weather.from === 'hand' ? 'The Director sets the weather.' : 'The weather is drawn.',
+        weather.forecast === 'accurate' ? 'The forecast is always right.' : `The forecast is right ${weather.forecastHitPct} times in 100.`,
+        slow.length > 0 && `Slower by the weather: ${slow.join(', ')}.`
+      );
+    }
+    out.push(
+      luck.random
+        ? `Random events can happen${luck.equalDraw ? '; every car of a class has the same luck on a stage' : ''}.`
+        : 'There are no random events.'
+    );
+    return out.filter(Boolean).join(' ');
   }
 
   // a setting with one number for all, or one per class
@@ -996,6 +1167,7 @@ const RallyRulebookLib = (function (root: any) {
     diff,
     diffResolved,
     describe,
+    UNSAID,
     valueText,
     perClass
   };

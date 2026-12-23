@@ -535,6 +535,8 @@ declare namespace SF {
     armUs?: number;
     /** the start of the countdown */
     countdownUs?: number;
+    /** the lights of this countdown were on the screen, because the board that has them did not answer */
+    onScreen?: true;
     schedule?: RallySchedule;
     greenUs?: number;
     powerUs?: number;
@@ -708,6 +710,8 @@ declare namespace SF {
     was?: 'start' | 'lap';
     /** close with runs missing */
     force?: boolean;
+    /** start and restartJump: the board with the lights does not answer, so the countdown is on the screen */
+    onScreen?: boolean;
     /** which car's desk on a parallel two-lane stage */
     lane?: RallyLane;
   }
@@ -744,6 +748,7 @@ declare namespace SF {
       | 'rerunGiven'
       | 'slotLate'
       | 'slotStarted'
+      | 'notCalled'
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
@@ -769,6 +774,8 @@ declare namespace SF {
     group?: string;
     slot?: number;
     lateMin?: number;
+    /** notCalled: the cars whose group left this stage without them */
+    entryIds?: string[];
   }
   interface RallyDeskOutput {
     out: RallyDeskCommand[];
@@ -870,6 +877,8 @@ declare namespace SF {
     practice: RallyPractice | null;
     result: RallyOfficial | null;
     lights: RallyBulbs;
+    /** the start lights are on the screen, not on the board */
+    lightsOnScreen: boolean;
     power: boolean | null;
     maxTimeUs: number;
     leftUs: number | null;
@@ -909,6 +918,14 @@ declare namespace SF {
       classPos: number | null;
     } | null;
   }
+  interface RallyLeftBehind {
+    stage: number;
+    entryId: string;
+    /** null: the car is in no group */
+    group: string | null;
+    /** the Director chose it when the car was entered late */
+    later: boolean;
+  }
   interface RallyHallView {
     nowUs: number;
     wall: number;
@@ -917,6 +934,8 @@ declare namespace SF {
     clock: RallySlotClock | null;
     runsDone: number;
     runsLeft: number;
+    /** the cars that still have to run a stage where nobody calls them any more */
+    leftBehind: RallyLeftBehind[];
     desks: RallyHallDeskView[];
   }
   interface RallyHallSnapshot {

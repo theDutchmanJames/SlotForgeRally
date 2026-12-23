@@ -63,6 +63,9 @@ function hall(list = [LAPTOP, TV, DELL], stuck: (n: number) => boolean = () => f
 const on = (d: ReturnType<typeof display>, no: number) => ({ id: d.id, no, name: d.label, w: d.bounds.width, h: d.bounds.height });
 const make = (more: Any, others: Any[] = []) => S.make({ others, ...more });
 const status = (m: Any, id: string) => m.state().screens.find((s: Any) => s.id === id).state;
+// the pages of these screens say what they show, as each does with its first picture
+const drawn = (m: Any, ...ids: string[]) =>
+  ids.forEach(id => assert.ok(m.setShown(id, { what: 'layout', layout: 'rally-standings', index: 0 })));
 
 test('every screen opens on its own monitor, full screen, without taking the keyboard', () => {
   const { m, windows, log } = hall(),
@@ -92,16 +95,20 @@ test('a monitor that goes: its screen waits, and opens again when it is back', (
     a = make({ monitor: on(TV, 2) }),
     b = make({ monitor: on(DELL, 3) }, [a]);
   m.apply([a, b]);
+  drawn(m, a.id, b.id);
   plug([LAPTOP, TV]);
   assert.deepEqual([windows[0].dead, windows[1].dead, status(m, a.id), status(m, b.id)], [false, true, 'showing', 'waiting']);
   assert.deepEqual([m.state().change, log.closed], ['Display 3 gone', []]);
   // (Windows can give it another id)
   plug([LAPTOP, TV, { ...DELL, id: 77 }]);
+  assert.equal(status(m, b.id), 'opening', 'a new window: nothing is drawn yet');
+  drawn(m, b.id);
   assert.deepEqual([windows.length, status(m, b.id), m.state().change], [3, 'showing', 'Display 77 plugged in'.replace('77', '3')]);
   assert.equal(m.state().displays.find((d: Any) => d.id === 77).no, 3, 'it keeps its number');
   // the Director puts it on the laptop meanwhile
   plug([LAPTOP, TV]);
   m.apply([a, { ...b, monitor: on(LAPTOP, 1) }]);
+  drawn(m, b.id);
   assert.deepEqual([status(m, b.id), windows[3].full], ['showing', false]);
 });
 test('a window closed by hand switches its screen off; Esc there stays when something else changes', () => {
@@ -370,19 +377,32 @@ test('a screen whose page does not arrive, or stops, gets a new window by itself
   first.settle();
   assert.deepEqual([first.windows.length, first.windows[0].dead, first.windows[1].dead], [2, true, false]);
   assert.equal(first.windows[1].shownAs, 'inactive');
-  assert.deepEqual([status(first.m, a.id), first.log.closed], ['showing', []], 'nobody closed it by hand');
+  assert.deepEqual([status(first.m, a.id), first.log.closed], ['opening', []], 'nobody closed it by hand');
+  drawn(first.m, a.id);
+  assert.equal(status(first.m, a.id), 'showing');
   first.settle();
   first.windows[1].webContents.emit('render-process-gone');
+  assert.equal(status(first.m, a.id), 'opening', 'its page is gone');
   first.settle();
-  assert.deepEqual([first.windows.length, first.windows[1].dead, status(first.m, a.id)], [3, true, 'showing']);
+  assert.deepEqual([first.windows.length, first.windows[1].dead, status(first.m, a.id)], [3, true, 'opening']);
 
   const never = hall([LAPTOP, TV], () => true);
   never.m.apply([a]);
-  for (let i = 0; i < 6; i++) never.settle();
+  for (let i = 0; i < 2; i++) never.settle();
+  assert.equal(status(never.m, a.id), 'opening');
+  for (let i = 0; i < 4; i++) never.settle();
+  assert.equal(status(never.m, a.id), 'stuck', 'it is not said to be showing');
+  assert.equal(never.log.states.at(-1).screens[0].state, 'stuck', 'and the page was told');
+  assert.deepEqual(
+    S.troubles({ eventId: '', screens: [a], paused: false }, never.m.state(), () => false),
+    [{ id: a.id, what: 'page' }]
+  );
   assert.deepEqual(
     never.windows.map((w: Any) => w.dead),
     [true, true, false]
   );
+  drawn(never.m, a.id);
+  assert.equal(status(never.m, a.id), 'showing', 'a page that comes very late still counts');
 
   const off = hall([LAPTOP, TV], () => true);
   off.m.apply([a]);

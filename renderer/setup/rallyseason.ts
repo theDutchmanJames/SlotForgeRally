@@ -70,7 +70,7 @@ const RallySeasonLib = (function (root: any) {
     const cards = recs.map(r => {
       const rs = Rec.champOf(r).rounds,
         cfg = cfgOf(r, lists),
-        done = rs.filter((_, i) => !['To come', 'The rally is gone'].includes(roundState(r, i, lists))).length;
+        done = rs.filter((_, i) => ['Final', 'Points given'].includes(roundState(r, i, lists))).length;
       return `<article class="ru-card" data-champ="${esc(r.id)}"><header><span class="rq-tile">${K.ico('championship', 20)}</span><div><span class="rq-eye">Championship</span><h3>${esc(r.name || 'Championship')}</h3></div></header><dl><dt>Rounds</dt><dd>${done} of ${rs.length} driven</dd><dt>Points</dt><dd>${esc(cfg.champ.points.slice(0, 5).join('-'))}${cfg.champ.points.length > 5 ? '…' : ''}</dd><dt>Counts</dt><dd>${cfg.champ.bestN ? `The best ${cfg.champ.bestN} rounds` : 'Every round'}</dd><dt>Drivers</dt><dd>${(r.roster || []).length ? plural(r.roster.length, 'driver') : 'Everybody who drives'}</dd></dl><footer>${btn('champ', 'Open', { id: r.id })}${btn('champ-edit', 'Change', { id: r.id, cls: 'sm ghost' })}${btn('champ-delete', 'Delete', { id: r.id, cls: 'sm ghost ru-del' })}</footer></article>`; // prettier-ignore
     });
     return `${K.head('Championships', 'rallychampionships')}${K.note('championship', 'A championship adds up the points of its rounds; every round is a rally.', 'Points, dropped rounds and ties come from its rulebook. A round from before the app can be given as points.')}<div class="ru-bar">${btn('champ-new', 'New championship', { cls: 'primary', icon: 'plus' })}</div>${cards.length ? `<div class="ru-cards">${cards.join('')}</div>` : K.empty('championship', 'No championship yet', 'Make one, and say which rallies are its rounds.')}`; // prettier-ignore
@@ -222,13 +222,14 @@ const RallySeasonLib = (function (root: any) {
       })
     });
   }
-  /** a rally becomes a round: on the first round of that day without a rally, else a new one at the end */
-  async function link(champId: string, e: { id: string; name: string; date: string }): Promise<void> {
+  /** a rally becomes a round: the one at this place in the list (EventWizard.roundOf), which then has the date it is driven on, or a new one at the end (-1) */
+  async function link(champId: string, e: { id: string; name: string; date: string }, place: number): Promise<void> {
     const rec = ((await api.list('championships')) as Row[]).find(r => r.id === champId);
     if (!rec) return;
     const list_: Row[] = structuredClone(Array.isArray(rec.rounds) ? rec.rounds : []),
-      at = list_.find(r => !r.event && !(r.scores || []).length && r.date === e.date);
-    if (at) Object.assign(at, { event: e.id, name: e.name });
+      at = list_[place];
+    // (never over a round that has got a rally or points in the meantime)
+    if (at && !at.event && !(at.scores || []).length) Object.assign(at, { event: e.id, name: e.name, date: e.date });
     else list_.push({ name: e.name, date: e.date, event: e.id });
     await api.update('championships', champId, { rounds: list_ } as any); // any: a part of a record
   }

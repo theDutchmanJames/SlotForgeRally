@@ -170,7 +170,12 @@ const EventUILib = (function (root: any) {
       p = await F.entry({ event: event(), cfg: cfg(), lists, old, season: season() });
     if (!p) return;
     const x = F.entryOf({ ...p, no: p.no ?? old.no }, lists, cfg(), event().date, id);
-    await D.change(e => tidy({ ...e, entries: e.entries.map(y => (y.entryId === id ? { ...x, checkIn: y.checkIn, scrut: y.carId === x.carId && y.classId === x.classId ? y.scrut : [], groupId: y.driverId === x.driverId ? y.groupId : (e.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null) } : y)) })); // prettier-ignore
+    // (once the rally runs, the car stays with its group, also with another driver: that group has the same stages behind it)
+    await D.change(e => {
+      const groupId = old.driverId === x.driverId || (started() && old.groupId) ? old.groupId : (e.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null), // prettier-ignore
+        groups = started() ? e.groups.map(g => (g.id === groupId && !g.driverIds.includes(x.driverId) ? { ...g, driverIds: [...g.driverIds, x.driverId] } : g)) : e.groups; // prettier-ignore
+      return tidy({ ...e, groups, entries: e.entries.map(y => (y.entryId === id ? { ...x, checkIn: y.checkIn, scrut: y.carId === x.carId && y.classId === x.classId ? y.scrut : [], groupId } : y)) }); // prettier-ignore
+    });
   }
   // nobody stays in a group without an entry
   function tidy(e: SF.RallyEvent): { event: SF.RallyEvent } {

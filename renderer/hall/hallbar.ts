@@ -27,7 +27,9 @@ const HallBarLib = (function (root: any) {
       if (what) by.set(what, [...(by.get(what) || []), d.stage]);
     }
     const loud = [...by].map(([what, list]) => `${list.length > 1 ? 'Stages' : 'Stage'} ${list.join(', ')} ${what}`);
+    const lost = [...new Set((sc.view.leftBehind || []).map(x => x.stage))].map(n => `Stage ${n} was left without ${T.plural(sc.view.leftBehind.filter(x => x.stage === n).length, 'car')} that still ${sc.view.leftBehind.filter(x => x.stage === n).length > 1 ? 'have' : 'has'} to run`); // prettier-ignore
     const quiet = [
+      ...lost,
       ...ds.filter(d => d.state === 'Practice').map(d => `car ${no(d)} in practice on Stage ${d.stage}`),
       ...ds.filter(d => d.state === 'Ready').map(d => `car ${no(d)} ready on Stage ${d.stage}`),
       ...ds.filter(d => d.state === 'CarCalled').map(d => `car ${no(d)} called to Stage ${d.stage}${late(d)}`),

@@ -509,6 +509,8 @@ if (!process.versions.electron) {
         await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
         await type('[data-in="name"]', 'Round 4');
         await type('[data-in="champ"]', (await run(`return (await api.list('championships'))[0].id;`)) as string);
+        // (no round is planned for today: the window asks which one it is)
+        if (await run(`return !!document.querySelector('[data-in="round"]');`)) await type('[data-in="round"]', 'new');
         await click('[data-do="next"]');
         await click('[data-do="stage-add"]');
         await click('[data-do="next"]');

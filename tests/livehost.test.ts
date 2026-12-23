@@ -160,3 +160,17 @@ test('designs that the storage has no room for at that moment are asked for agai
   assert.deepEqual([Show.designs().chartDesigns, asked.chartdesigns, said.mock.callCount()], [[{ id: 'busy' }], 4, 2]); // (what was read before stays)
   g.api.list = had;
 });
+test('how it is with the screens: showing only when the page of a screen is there', () => {
+  const list = [screen(), screen(), screen()].map((s, i) => ({ ...s, id: 's' + i, no: i + 2 })),
+    say = (...states: string[]) => {
+      Host.take({ displays: [], checked: 1, change: '', screens: states.map((state, i) => ({ id: 's' + i, state, displayId: null, full: false, shown: null, at: 0 })) }); // prettier-ignore
+      return [Host.stateWords(), Host.counts().screens];
+    };
+  return Host.change((s: Any) => (s.screens = list)).then(() => {
+    assert.deepEqual(say('opening', 'opening', 'opening'), ['1 showing, 3 opening', 1]);
+    assert.deepEqual(say('showing', 'opening', 'waiting'), ['2 showing, 1 opening, 1 not there', 2]);
+    assert.deepEqual(say('showing', 'stuck', 'waiting'), ['2 showing, 2 not there', 2]);
+    assert.deepEqual(say('showing', 'showing', 'closed'), ['3 showing', 3]);
+    assert.deepEqual(say('showing', 'showing', 'showing'), ['all showing', 4]);
+  });
+});

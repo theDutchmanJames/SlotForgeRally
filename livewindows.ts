@@ -58,6 +58,7 @@ function createLiveWindows(env: Env) {
     isAwake = false,
     labels: Win[] = [];
   const again = new Map<string, number>(); // (how often a screen got a new window because its page did not come)
+  const stuck = new Set<string>(); // (its page did not come in the last window either)
 
   // ---- the monitors ----
   const alive = (w: Win | null | undefined): w is Win => !!w && !w.isDestroyed();
@@ -127,6 +128,7 @@ function createLiveWindows(env: Env) {
     o.going = true;
     open.delete(id);
     shown.delete(id);
+    stuck.delete(id);
     if (alive(o.win)) o.win.destroy();
     env.mark?.('Live screen closed');
   }
@@ -163,6 +165,7 @@ function createLiveWindows(env: Env) {
       if (o.going || open.get(s.id) !== o) return;
       open.delete(s.id);
       shown.delete(s.id);
+      stuck.delete(s.id);
       const own = screens.find(x => x.id === s.id);
       if (own) own.on = false;
       env.mark?.('Live screen closed');
@@ -177,7 +180,10 @@ function createLiveWindows(env: Env) {
       // (for "Save diagnostics": a page that does not come leaves nothing else behind)
       const far = steps.map(([step, ms]) => `${step} after ${(ms / 1000).toFixed(1)} s`).join(', ') || 'nothing of the page came';
       console.error(`Live screen ${s.no}: ${why}. ${n < LOAD_MS.length ? `It gets a new window (${n + 1} of ${LOAD_MS.length})` : 'It is left as it is'}. Waited ${((now() - at) / 1000).toFixed(1)} s on monitor ${d.no}, ${raw.bounds.width}×${raw.bounds.height}${full ? ', full screen' : ''}. Loading: ${far}. Live windows open: ${open.size}.`); // prettier-ignore
-      if (n >= LOAD_MS.length) return;
+      if (n >= LOAD_MS.length) {
+        stuck.add(s.id);
+        return void tell();
+      }
       again.set(s.id, n + 1);
       shut(s.id);
       if (own?.on) place();
@@ -200,6 +206,8 @@ function createLiveWindows(env: Env) {
     });
     win.webContents.on('render-process-gone', (_ev, gone) => {
       step('process gone');
+      // (nothing of it is on the monitor any more)
+      if (open.get(s.id) === o && shown.delete(s.id)) tell();
       later(() => renew(`its page stopped (${gone?.reason || 'reason not known'}, code ${gone?.exitCode ?? '?'})`), SETTLE_MS);
     });
     later(() => !there && renew('its page did not open'), LOAD_MS[again.get(s.id) || 0] ?? LOAD_MS[1]);
@@ -257,7 +265,18 @@ function createLiveWindows(env: Env) {
           told = shown.get(s.id);
         return {
           id: s.id,
-          state: s.kind === 'browser' ? (told ? 'showing' : 'closed') : o ? 'showing' : s.on ? 'waiting' : 'closed',
+          // (a window is there long before its page on a busy computer: it shows something when the page says what)
+          state: told
+            ? 'showing'
+            : s.kind === 'browser'
+              ? 'closed'
+              : o
+                ? stuck.has(s.id)
+                  ? 'stuck'
+                  : 'opening'
+                : s.on
+                  ? 'waiting'
+                  : 'closed',
           displayId: o?.displayId ?? null,
           full: !!o && alive(o.win) && o.win.isFullScreen(),
           shown: told?.shown ?? null,
@@ -281,6 +300,7 @@ function createLiveWindows(env: Env) {
       const x = cleanShown(v);
       if (!x) return false;
       shown.set(id, { shown: x, at: now() });
+      stuck.delete(id);
     }
     tell();
     return true;

@@ -161,9 +161,12 @@ const RallyRotationLib = (function (root: any) {
     };
   }
 
+  // Whether an entry belongs to a group ('*': everybody). A group is its entries: a driver can have a second car in another group, and that car is not of
+  // this one. An entry that does not name a group yet goes with its driver.
+  const inGroup = (e: SF.RallyEntry, group: SF.RallyGroup) =>
+    group.id !== '*' && e.groupId ? e.groupId === group.id : group.driverIds.includes(e.driverId);
   // the entries of a group that run, in entry order
-  const carsOfGroup = (group: SF.RallyGroup, entries: readonly SF.RallyEntry[]) =>
-    starters(entries).filter(e => group.driverIds.includes(e.driverId));
+  const carsOfGroup = (group: SF.RallyGroup, entries: readonly SF.RallyEntry[]) => starters(entries).filter(e => inGroup(e, group));
 
   // the time a group needs on a stage against the slot it has
   function slotLoad(cars: number, cfg: Cfg, slotMin: number = cfg.groups.slotMin) {
@@ -342,6 +345,44 @@ const RallyRotationLib = (function (root: any) {
       });
     }
     return out;
+  }
+
+  // The cars that are still to run a stage their group has left: nobody calls them there any more, whatever the cause. later: the Director chose that when
+  // the car was entered. A car without a group is with none, so no stage calls it (group null).
+  function leftBehind(event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation' | 'stages'>, results: Results): SF.RallyLeftBehind[] {
+    if (!event.rotation) return [];
+    const done = doneSet(results),
+      left = stagesLeft(event, results);
+    return event.stages.flatMap(({ stage }) =>
+      starters(event.entries).flatMap(e => {
+        const g = event.groups.find(x => inGroup(e, x));
+        if (done.has(ranKey(e.entryId, stage)) || (g && !left[g.id].includes(stage))) return [];
+        return [{ stage, entryId: e.entryId, group: g?.id ?? null, later: !!e.late?.later?.includes(stage) }];
+      })
+    );
+  }
+
+  // The slots in which a car would have to be on two stages at once, or its driver would, when it is put in this group: another entry of the same driver
+  // or of the same car is in another group, and both groups have a stage then. From: the first slot that still counts.
+  function twoPlaces(
+    event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation'>,
+    entry: { entryId?: string; driverId: string; carId: string },
+    group: string,
+    from = 1
+  ): { entryId: string; group: string; slots: number[] }[] {
+    const rot = event.rotation;
+    if (!rot) return [];
+    return event.entries
+      .filter(e => e.entryId !== entry.entryId && e.checkIn !== 'wd' && e.checkIn !== 'dns')
+      .filter(e => e.driverId === entry.driverId || e.carId === entry.carId)
+      .flatMap(e => {
+        const g = event.groups.find(x => inGroup(e, x));
+        if (!g || g.id === group) return [];
+        const slots = rot.cells
+          .map((_, i) => i + 1)
+          .filter(k => k >= from && cellOf(rot, k, group) !== null && cellOf(rot, k, g.id) !== null);
+        return slots.length ? [{ entryId: e.entryId, group: g.id, slots }] : [];
+      });
   }
 
   // Who holds each stage in a slot. A group is on the first stage it has not left; a late group keeps its stage, the group due there waits.
@@ -661,6 +702,9 @@ const RallyRotationLib = (function (root: any) {
     hasResult,
     isRun,
     stagesLeft,
+    leftBehind,
+    twoPlaces,
+    inGroup,
     occupancy,
     canAdvance,
     mayRun,

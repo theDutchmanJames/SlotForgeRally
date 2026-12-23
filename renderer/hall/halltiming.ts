@@ -121,6 +121,7 @@ const HallTimingLib = (function (root: any) {
       moved: (n: number) => !!night?.moved(n),
       rewire: (n: number) => night?.rewire(n),
       whyNoKey: (n: number) => night?.whyNoKey(n) ?? '',
+      silent: (n: number) => !!night?.silent(n),
       command: (c: SF.RallyDeskCommand, nowUs: number) => night?.command(c, nowUs),
       desk: (d: SF.DeviceDeskHint) => night?.desk(d),
       tick: (nowUs: number) => night?.tick(nowUs)

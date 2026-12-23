@@ -101,8 +101,8 @@ declare namespace SF {
   }
   interface LiveScreenStatus {
     id: string;
-    /** showing · waiting: its monitor is gone · closed: closed by hand or switched off */
-    state: 'showing' | 'waiting' | 'closed';
+    /** showing · opening: its window is there, its page not yet · stuck: the page did not come · waiting: its monitor is gone · closed: closed by hand or switched off */
+    state: 'showing' | 'opening' | 'stuck' | 'waiting' | 'closed';
     displayId: number | null;
     full: boolean;
     shown: LiveShown | null;

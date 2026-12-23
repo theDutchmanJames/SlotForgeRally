@@ -99,12 +99,13 @@ const ResultsShareLib = (function (root: any) {
         'points',
         'gap',
         'dropped',
+        ...(c.open.length ? ['not_final'] : []), // (rounds of which the points are here and not in the total)
         ...(plug
           ? [c.round.scores.every(s => (s.rules || []).every(x => x.id.startsWith('plugin-points:'))) ? 'plugin_points' : 'extra_points']
           : []),
         'status'
       ],
-      ...t.season.rows.map((r): Cell[] => [r.pos, c.name(r.id), ...r.cells.map((x): Cell => (x.state === 'score' ? x.pts : '')), r.total, r.gap, r.cells.filter(x => x.dropped).map(x => 'R' + x.n).join(' '), ...(plug ? [t.id === 'teams' ? '' : c.round.scores.filter(s => s.driverId === r.id && (!c.cfg.champ.perClass || t.id === 'overall' || s.classId === t.id)).flatMap(s => s.rules || []).map(x => `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}${x.removed ? ' removed' : ''}`).join(' · ')] : []), b.isFinal ? 'final' : `round ${c.n} provisional`]) // prettier-ignore
+      ...t.season.rows.map((r): Cell[] => [r.pos, c.name(r.id), ...r.cells.map((x): Cell => (x.state === 'score' ? x.pts : '')), r.total, r.gap, r.cells.filter(x => x.dropped).map(x => 'R' + x.n).join(' '), ...(c.open.length ? [r.cells.filter(x => x.provisional && x.state === 'score').map(x => 'R' + x.n).join(' ')] : []), ...(plug ? [t.id === 'teams' ? '' : c.round.scores.filter(s => s.driverId === r.id && (!c.cfg.champ.perClass || t.id === 'overall' || s.classId === t.id)).flatMap(s => s.rules || []).map(x => `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}${x.removed ? ' removed' : ''}`).join(' · ')] : []), b.isFinal ? 'final' : `round ${c.n} provisional`]) // prettier-ignore
     ];
   }
 
@@ -129,8 +130,8 @@ const ResultsShareLib = (function (root: any) {
         title: c.champ.name,
         of: `${table.id === 'overall' ? 'Championship' : table.label} · after round ${c.n} of ${c.champ.rounds.length}`,
         colour: P.colour(b.classOf(table.id)?.colour || '#f2b705'),
-        rows: table.season.rows.map(r => ({ pos: String(r.pos), no: '', name: c.name(r.id), sub: r.cells.flatMap((x, i) => (x.state === 'score' ? [`R${table.season.cols[i].n} ${x.pts}${x.dropped ? ' (dropped)' : ''}`] : [])).join(' · '), value: `${r.total} pt` })), // prettier-ignore
-        foot: ''
+        rows: table.season.rows.map(r => ({ pos: String(r.pos), no: '', name: c.name(r.id), sub: r.cells.flatMap((x, i) => (x.state === 'score' ? [`R${table.season.cols[i].n} ${x.pts}${x.dropped ? ' (dropped)' : x.provisional ? ' (not final)' : ''}`] : [])).join(' · '), value: `${r.total} pt` })), // prettier-ignore
+        foot: c.openText
       };
     }
     if (id === 'stages')
@@ -213,12 +214,14 @@ h1{margin:14px 0 18px;font:italic 700 112px/.95 'SF Barlow','SF Barlow Condensed
     const s = subject(b, id),
       most = 8,
       rows = s.rows.slice(0, s.rows.length > most ? most : undefined),
-      h = Math.max(82, Math.min(150, Math.floor(790 / Math.max(rows.length, 3)))),
+      h = Math.max(82, Math.min(150, Math.floor((s.foot && id.startsWith('champ:') ? 725 : 790) / Math.max(rows.length, 3)))),
       place = !id.startsWith('car:') && id !== 'stages';
-    const more =
-      s.rows.length > most
-        ? `and ${T.plural(s.rows.length - most, id.startsWith('champ:') ? (id === 'champ:teams' ? 'more team' : 'more driver') : 'more car')}`
-        : s.foot;
+    const rest =
+        s.rows.length > most
+          ? `and ${T.plural(s.rows.length - most, id.startsWith('champ:') ? (id === 'champ:teams' ? 'more team' : 'more driver') : 'more car')}`
+          : '',
+      // (what is said about the points of a championship also stands under a long list)
+      more = [rest, rest && !id.startsWith('champ:') ? '' : s.foot].filter(Boolean).join('. ');
     return `<div class="card" style="--c:${s.colour};--h:${h}px"><div class="chq"></div><div class="k">${esc(b.event.name)} · <i${b.isFinal ? ' class="fin"' : ''}>${b.isFinal ? 'Final' : 'Provisional'}</i></div><h1>${esc(s.title).replace(/(\d)–(?=\d)/g, '$1\u2060–\u2060')}</h1><span class="of">${esc(s.of)}</span><div class="list">${rows.map(r => `<div class="r"><span class="p${place && /^[123]$/.test(r.pos) ? ` p${r.pos}` : ''}">${esc(r.pos)}</span><div class="n"><b>${esc(r.name)}</b><small>${esc([r.sub, r.no && `car ${r.no}`].filter(Boolean).join(' · '))}</small></div><span class="v">${esc(r.value)}</span></div>`).join('')}${more ? `<div class="more">${esc(more)}</div>` : ''}</div><div class="bt"><span>${esc(T.day(b.event.date, true))} · ${T.plural(b.event.stages.length, 'stage')} · ${T.plural(b.cars, 'car')}</span>${WORDMARK}</div></div>`; // prettier-ignore
   }
   const cardPage = (b: Book, id: string) =>

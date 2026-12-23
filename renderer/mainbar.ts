@@ -127,6 +127,11 @@ const MainBar = (() => {
     statusOpen = on === undefined ? !statusOpen : !!on;
     if (!statusOpen) document.getElementById('mb-status')?.remove();
     lights();
+    if (statusOpen && typeof HomePage !== 'undefined')
+      void HomePage.count().then(
+        () => statusOpen && lights(),
+        (e: unknown) => console.error('The database could not be counted:', e)
+      );
   }
   // a button of the drop-down: the page where it is put right
   function statusGo(go: string) {
@@ -353,9 +358,17 @@ const MainBar = (() => {
       if (!o) return;
       const my = gen;
       lookTimer = setTimeout(async () => {
-        const page = await Promise.resolve(api.rallyRuns?.({ context: 'event', ...o, limit: 8, tries: true })).catch(() => null);
+        const { who, ...asked } = o,
+          ids = who ? RallyFind.who(who, rallyLists!.rallies) : [undefined],
+          pages = await Promise.all(
+            ids.map(driverId =>
+              Promise.resolve(
+                api.rallyRuns?.({ context: 'event', ...asked, ...(driverId ? { driverId } : {}), limit: 8, tries: true, totals: asked.fromUs !== undefined && asked.stage === undefined }) // prettier-ignore
+              ).catch(() => null)
+            )
+          );
         if (my !== gen || q !== query()) return;
-        const list = RallyFind.found(o, rallyLists!, page?.runs || []);
+        const list = RallyFind.found(o, rallyLists!, pages.flatMap(p => p?.runs || []), pages.flatMap(p => p?.totals || [])); // prettier-ignore
         looked = { for: q, list: list.map((x, i) => Object.assign(FI()!.prep(x), { score: 500 - i })) };
         if (list.length && box && !box.hidden) update(true);
       }, 90);
