@@ -51,7 +51,10 @@ function guard(app, stop, env = process.env) {
     check(names.userData, app.getPath('userData')) && check(names.documents, app.getPath('documents')) && check('the library folder (LOCALAPPDATA)', env.LOCALAPPDATA); // prettier-ignore
   });
 }
-module.exports = { temporary, guard };
+function quiet(dialog) {
+  dialog.showErrorBox = (title, text) => console.error('[error window] ' + title + ': ' + text);
+}
+module.exports = { temporary, guard, quiet };
 
 // - the shared library (normally under %LOCALAPPDATA%\SlotForge) is opened in a fresh temporary folder, never the person's real one (the first process
 //   makes the folder; the processes it starts inherit it through SF_QA_LOCALAPPDATA).
@@ -90,6 +93,8 @@ if (process.versions.electron && process.type === 'browser') {
       app.exit(3);
       throw Error(message); // (the script goes no further)
     });
+    // (an error window would stand on the person's screen, and hold up the check until somebody presses OK: its words go to the log of the check)
+    quiet(load.call(module, 'electron').dialog);
     if (visible) return;
     app.on('browser-window-created', (_e, win) => {
       try {
