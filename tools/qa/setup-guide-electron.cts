@@ -247,6 +247,12 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await click('[data-wz="skip"]');
       await answer('Skip the guide');
       await until(`state.settings.setupGuide==='skipped'&&!document.querySelector('.wz-card')`, 'Home');
+      // ---- the demo from Help, without the guide ----
+      await run(`HelpDesk.open('start-guide');`);
+      await wait(600);
+      await click('[data-help-route="demo"]', 1500);
+      assert.ok(await run(`return state.tab==='hall'&&!!HallControl.session()&&!document.getElementById('wz-back')`), 'the demo from Help');
+      await run(`await HallControl.close();`);
       const bad = errors.filter(e => !/Electron Security Warning/.test(e));
       assert.deepEqual(bad, []);
       console.log('PASS the setup guide, pictures in ' + out);
