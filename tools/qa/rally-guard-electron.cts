@@ -276,10 +276,20 @@ if (!process.versions.electron) {
         } else if (phase === 'crash') {
           await openRally();
           check(awake.size === 1, 'awake while the rally is open');
+          // (how soon Electron says that the page is gone depends on how busy the computer is: from that moment on the computer may sleep, at once)
+          const t0 = Date.now(),
+            gone = new Promise<boolean>(r => {
+              win.webContents.once('render-process-gone', () => setImmediate(() => r(true)));
+              setTimeout(() => r(false), 60000);
+            });
           win.webContents.forcefullyCrashRenderer();
-          await wait(1500);
+          check(await gone, 'Electron says within a minute that the page is gone');
+          say('the page is gone after', Date.now() - t0 + ' ms');
           say('kept awake after a crash', awake.size ? 'yes' : 'no');
           check(!awake.size, 'a crash of the page does not leave the computer awake');
+          // (and nothing that was still on its way from the page keeps it awake again)
+          await wait(1500);
+          check(!awake.size, 'nor a moment later');
           app.exit(0);
         } else {
           // ---- measure: what a backup of a large database does to a hall that runs ----
