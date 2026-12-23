@@ -147,6 +147,10 @@ async function play(x: Any) {
   await shot('10-hall-after-the-incidents');
   say('the rest of slot 1');
   await h.slot(1);
+  // (the last finish of the slot stands on the big screen for 8 s, and then the whole hall comes back: it is read first, before the slower phone;
+  // between two of its layouts the big screen can be another one for a moment)
+  let big = '';
+  await until(async () => /stage \d results so far/i.test((big = await Hall.textOf(tv))), 'the results of a stage on the TV');
   await shot('11-tv-slot-2', tv);
   await shot('12-phone-slot-2', phone);
   // (the phone opens the standings; its driver looks at the places)
@@ -158,9 +162,6 @@ async function play(x: Any) {
   const first = await run(`const r=Night.s().scene(1).standings.rows.find(y=>y.pos===1),e=Night.s().scene(1).entry(r.entryId);return [e.driverName];`);
   const small = await Hall.textOf(phone);
   assert.ok(small.toLowerCase().includes(first[0].split(' ')[0].toLowerCase()), `${first[0]} leads, on the phone too: ${small.slice(0, 400)}`);
-  // (between two of its layouts the big screen can be another one for a moment)
-  let big = '';
-  await until(async () => /stage \d results so far/i.test((big = await Hall.textOf(tv))), 'the results of a stage on the TV');
   const n = Number(/stage (\d) results so far/i.exec(big)![1]),
     fast = await run(`const s=Night.s().scene(1),rows=s.rows(${n}).filter(r=>r.result.reason!=='noShow'),r=rows.find(y=>y.pos===1);return {name:s.event.stages.find(y=>y.stage===${n}).name,driver:s.entry(r.entryId).driverName,time:HallText.time(r.us,s.cfg.timing),runs:rows.length};`); // prettier-ignore
   for (const word of [fast.name, fast.driver, fast.time, fast.runs + ' of 21 runs']) assert.ok(big.toLowerCase().includes(word.toLowerCase()), `${word} on the TV: ${big.slice(0, 600)}`);

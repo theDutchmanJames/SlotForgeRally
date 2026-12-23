@@ -64,6 +64,7 @@ module.exports = [
   ['rallysetup.test.js', 'node-test'],
   ['rallyexport.test.js', 'node-test'],
   ['printpage.test.js', 'node-test'],
+  ['pagepriority.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['data-repository.test.js', 'node-test'],
