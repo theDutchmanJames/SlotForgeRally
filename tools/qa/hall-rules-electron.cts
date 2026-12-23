@@ -79,6 +79,7 @@ if (!process.versions.electron) {
         await set('[data-hall-note="marshalSlow"]', false);
         await set('[data-director-pad="max"]', false);
         await set('[data-director-pad="dnf"]', true);
+        await until(() => run(`return !!state.settings.directorPads?.includes('dnf');`), 'the last choice is saved');
         const s: Any = await run(`return (await api.settings()).hallKeys?await api.settings():state.settings;`).catch(() =>
           run('return state.settings;')
         );

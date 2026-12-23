@@ -585,7 +585,7 @@ const HomePageLib = (function (root: any) {
     return HallPads.ask<{ time: string; stages: string[] | null }>({
       title: name,
       sub: 'The cars and the rules come from the championship',
-      body: `<div class="rh-frow rh-short"><span>First car at</span><span><input type="time" class="rh-line" data-round-time value="${HomeFacts.roundTime(state.settings?.roundTime)}" aria-label="First car at"></span></div><div class="rh-frow"><span>Stages</span><span class="rm-rstages">${all.map(x => `<label><input type="checkbox" data-round-stage="${T.esc(x.id)}"${on.includes(x.id) ? ' checked' : ''}> ${T.esc(x.name)}</label>`).join('') || 'No stages in the Database yet. They can be added in Rally Setup.'}</span></div>`,
+      body: `<div class="rh-frow rh-short"><span>First car at</span><span><input type="time" class="rh-line" data-round-time value="${HomeFacts.roundTime(state.settings?.roundTime)}" aria-label="First car at"></span></div><div class="rh-frow rh-short rh-top"><span>Stages</span><span class="rm-rstages">${all.map(x => `<label><input type="checkbox" data-round-stage="${T.esc(x.id)}"${on.includes(x.id) ? ' checked' : ''}> ${T.esc(x.name)}</label>`).join('') || 'No stages in the Database yet. They can be added in Rally Setup.'}</span></div>`,
       foot: '<button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-send>Make the rally</button>',
       focus: '[data-round-time]',
       send: (box, fail) => {
