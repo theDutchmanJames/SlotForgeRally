@@ -255,6 +255,7 @@
     "renderer/rallyover.css",
     "renderer/rallyover.ts",
     "renderer/rallypins.ts",
+    "renderer/rallyplugins.ts",
     "renderer/rallyrecords.ts",
     "renderer/rallysample.ts",
     "renderer/rallyshare.ts",

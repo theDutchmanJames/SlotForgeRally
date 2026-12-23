@@ -13,7 +13,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
   await host.start('test.good');assert.equal(await host.command('test.good','run'),'2');assert.throws(()=>host.command('test.good','unknown'));
   await host.shutdown();assert.equal(fs.existsSync(host.marker),false);assert.equal(store.get('test.good').enabled,true);
   const safe=new Runtime(store,()=>{throw Error('Must not launch');},{disabled:true});await safe.boot();await assert.rejects(()=>safe.start('test.good'));await safe.shutdown();
-  const racing=new Runtime(store,()=>{throw Error('Must not launch during race');},{canStart:()=>false});await racing.boot();await assert.rejects(()=>racing.start('test.good'),/Finish the race/);await racing.shutdown();
+  const racing=new Runtime(store,()=>{throw Error('Must not launch during race');},{canStart:()=>false});await racing.boot();await assert.rejects(()=>racing.start('test.good'),/Close the running rally/);await racing.shutdown();
   fs.writeFileSync(path.join(root,'session-active.json'),'unclean');const recovery=new Runtime(store,()=>{throw Error('Must not auto-start after crash');});assert.equal(recovery.recovery,true);await recovery.boot();await recovery.shutdown();
   const auto=new Runtime(store,launch);await auto.boot();assert.equal(auto.state('test.good').state,'running');await auto.disableAll();await auto.shutdown();
   // Use a fresh supervisor after testing clean shutdown and startup guards.

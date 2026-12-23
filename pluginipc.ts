@@ -45,7 +45,7 @@ function register({
   let pending: Awaited<ReturnType<typeof validatePlugin>> | null = null, // (the plugin package under review)
     busy = false;
   const idle = () => {
-    if (isRacing()) throw Error('Finish the race and finalise its results before changing or running plugins.');
+    if (isRacing()) throw Error('Close the running rally first. Plugins cannot be changed or started while it runs.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
   const handle = (name: string, fn: (e: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown, mutation = false) =>

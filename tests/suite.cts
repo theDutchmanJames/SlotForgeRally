@@ -18,6 +18,7 @@ module.exports = [
   ['rally-rulebook.test.js', 'node-test'],
   ['rally-ruling.test.js', 'node-test'],
   ['pluginrally.test.js', 'node-test'],
+  ['rallyplugins.test.js', 'node-test'],
   ['rulebookplugin.test.js', 'node-test'],
   ['rally-stage.test.js', 'node-test'],
   ['rally-crossings.test.js', 'node-test'],

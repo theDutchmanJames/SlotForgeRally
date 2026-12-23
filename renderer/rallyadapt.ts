@@ -155,6 +155,7 @@ const RallyAdaptLib = (function (root: any) {
       o = W.resolveOpt(w, S.imageSets, S.clubLogo),
       v = values(w, S),
       row = !!w.entryId;
+    if (type === 'pluginlane' || type === 'pluginrace') return (node ? require!('./plugindisplay.js') : root.PluginDisplay).content(w, S, type === 'pluginlane' ? RW().stageOf(w, S).stage : null); // prettier-ignore
     const s = row
         ? f.stages.find(x => x.run?.entryId === w.entryId) || null
         : STAGE.has(type)

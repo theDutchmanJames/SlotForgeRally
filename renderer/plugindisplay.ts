@@ -1,4 +1,4 @@
-// Display API 1. Data only: this module never evaluates plugin HTML, CSS or JS.
+// Display API 1 (a lap race) and 2 (a rally: rallyplugins.ts). Data only: this module never evaluates plugin HTML, CSS or JS.
 const PluginDisplayLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const fail = (m: string) => {
@@ -77,8 +77,9 @@ const PluginDisplayLib = (function (root: any) {
   function descriptor(raw: any) {
     // any: a plugin's descriptor (untrusted), checked key by key
     keys(raw, ['api', 'widgets', 'pages', 'tools']);
-    check(raw.api === 1, 'Unsupported display API.');
-    const result = { api: 1 };
+    check(raw.api === 1 || raw.api === 2, 'Unsupported display API.');
+    const result = { api: raw.api },
+      scopes = raw.api === 2 ? ['stage', 'rally'] : ['lane', 'race'];
     for (const kind of ['widgets', 'pages', 'tools']) {
       const list = raw[kind] || [];
       check(Array.isArray(list) && list.length <= 12, 'Too many contributions.');
@@ -96,7 +97,7 @@ const PluginDisplayLib = (function (root: any) {
         check(!seen.has(n.id), 'Duplicate contribution ID.');
         seen.add(n.id);
         if (kind === 'widgets') {
-          check(['lane', 'race'].includes(d.scope), 'Choose lane or race widget scope.');
+          check(scopes.includes(d.scope), `Choose ${scopes.join(' or ')} widget scope.`);
           n.scope = d.scope;
         }
         return n;
@@ -162,7 +163,8 @@ const PluginDisplayLib = (function (root: any) {
     return `<div class="plugin-view">${draw(view(raw))}</div>`;
   }
   const TYPES = new Set(['pluginlane', 'pluginrace']);
-  function request(w: SF.Widget) {
+  // (stage: the widget is drawn in a rally, for this stage; null: for the whole rally. Left out: a lap race, by its lane)
+  function request(w: SF.Widget, stage?: number | null) {
     const source = String(w.opt?.pluginView || ''),
       split = source.lastIndexOf('/');
     if (split < 1) return null;
@@ -174,14 +176,19 @@ const PluginDisplayLib = (function (root: any) {
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([k, v]) => [k.slice(7), v])
       );
+    if (stage !== undefined) return { key: JSON.stringify([source, stage, settings]), plugin, item, stage, settings, kind: 'widgets' };
     const lane = w.type === 'pluginlane' ? w.lane : null;
     return { key: JSON.stringify([source, lane, settings]), plugin, item, lane, settings, kind: 'widgets' };
   }
-  function content(w: SF.Widget, S: any) {
+  function content(w: SF.Widget, S: any, stage?: number | null) {
     // any: the widgets' drawing state (widgets.ts S: the race, its layout and the plugins' views), untyped in the widget files
-    const req = request(w);
+    const req = request(w, S.rally ? (stage ?? null) : undefined);
     if (!req) return { html: html({ kind: 'text', text: 'Choose a plugin widget in Content settings.', tone: 'muted' }) };
-    const entry = S.pluginViews !== undefined ? S.pluginViews[req.key] : root.PluginDisplayClient?.read(req, S);
+    const entry = S.rally?.plugins?.[req.key]
+      ? S.rally.plugins[req.key]
+      : S.pluginViews !== undefined
+        ? S.pluginViews[req.key]
+        : root.PluginDisplayClient?.read(req, S);
     try {
       return {
         html: entry?.view

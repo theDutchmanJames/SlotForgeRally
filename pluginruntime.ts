@@ -82,7 +82,7 @@ class Runtime {
   async start(id: string) {
     P.ok(!this.closing && !this.disabled && !this.error, this.error || 'Plugins are off for this session.');
     P.ok(!this.workers.has(id), 'Plugin is already active or stopping.');
-    P.ok(this.canStart(), 'Finish the race before starting plugins.');
+    P.ok(this.canStart(), 'Close the running rally before starting plugins.');
     let init;
     try {
       init = this.store.verify(id);
@@ -354,7 +354,7 @@ class Runtime {
     const w = this.workers.get(id);
     P.ok(w?.phase === 'running' && !w.stopping, 'Plugin is not running. Start it in App Settings → Plugins.');
     P.ok(!w.displayPending, 'Plugin display is still busy.');
-    P.ok(!w.displayFailed, 'Display timed out. Restart the plugin outside a race.');
+    P.ok(!w.displayFailed, 'Display timed out. Restart the plugin when no rally is running.');
     return new Promise((resolve, reject) => {
       const request = ++this.counter;
       w.displayPending = {

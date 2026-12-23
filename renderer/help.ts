@@ -876,8 +876,11 @@ const Help = (() => {
           body: `<ul>
             <li>A <b>.slotforge-plugin</b> is a program made by somebody else. It can do on your computer what you can do, so only start one you trust.</li>
             <li>Install it under <b>App Settings → Plugins</b>, then start it. It has its own settings, buttons and log there.</li>
-            <li>A plugin can add pages and tools: <b>Customization → Plugin Pages &amp; Tools</b>.</li>
-            <li><b>Plugin widgets</b> show a dash in a rally for now, and a plugin cannot change the rules of a rally.</li>
+            <li><b>Widgets:</b> in <b>Customization → Layout Editor</b>, add one from the Plugins folder: of a stage, or of the whole rally. It also shows on live screens. A clock in it moves twice a second.</li>
+            <li><b>Pages and tools:</b> <b>Customization → Plugin Pages &amp; Tools</b>. A tool does not run while a rally is open.</li>
+            <li><b>Rules:</b> off until you choose the plugin in <b>Rally Setup → Rulebooks</b>, under Penalties or Championship. The run then shows its seconds, max time, DNF or points with the reason and the plugin's name. Take one off in the run review, under Time penalty, and points under Results → Championship.</li>
+            <li>The rules are kept with the rulebook. Without the plugin the results stay as they are, and the final check says so.</li>
+            <li>A plugin never gets photos, notes or passwords, and it cannot change a measured time.</li>
             <li>A plugin or pack made for another version of the app is refused, with a message.</li>
             <li>Do not try a new plugin on a rally night.</li>
           </ul>`

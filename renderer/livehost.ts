@@ -89,6 +89,12 @@ const LiveHostLib = (function (root: any) {
     if (cards?.of !== key) cards = { of: key, phone: ServiceAsk.frame(session, on.atOnce) };
     return cards.phone;
   }
+  // the plugin widgets on the screens that are on, also in their playlists: asked for here, because only this window may ask a plugin
+  function pluginsNow(): Record<string, SF.RallyPluginView> | null {
+    if (!frame || typeof PluginDisplayClient === 'undefined' || typeof LiveShow === 'undefined') return null;
+    const list = set.screens.filter(s => s.on).flatMap(s => [s.layout, ...(s.playlist ? s.items.map(x => x.layout) : [])].map(id => ({ widgets: LiveShow.layout(id)?.widgets, stage: s.stage }))); // prettier-ignore
+    return PluginDisplayClient.rallyViews(list, { rally: frame, nowUs: nowUs() });
+  }
   function tick() {
     const s = typeof HallControl !== 'undefined' ? HallControl.session() : null,
       now = performance.now();
@@ -106,6 +112,7 @@ const LiveHostLib = (function (root: any) {
           records: recordsNow,
           devices: devicesNow,
           phone: phoneNow,
+          plugins: pluginsNow,
           ...HallPeople.source(s.hall.event),
           zoneMin: -new Date().getTimezoneOffset()
         });

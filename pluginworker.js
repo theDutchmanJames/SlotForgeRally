@@ -99,7 +99,7 @@ listen(async (/** @type {any} */ message) => {
           return D.view(
             await plugin[r.kind][r.item](
               context,
-              Object.freeze({ settings: Object.freeze(D.inputs(d.settings, r.settings)), lane: r.lane ?? null, snapshot })
+              Object.freeze({ settings: Object.freeze(D.inputs(d.settings, r.settings)), lane: r.lane ?? null, stage: r.stage ?? null, snapshot })
             )
           );
         };

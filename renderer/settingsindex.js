@@ -216,9 +216,9 @@
     { t: 'Installed plugins', k: 's', s: 'plugins' },
     { t: 'Recovery', k: 's', s: 'plugins' },
     { t: 'What plugins can do', k: 's', s: 'plugins' },
-    { t: 'Race screen widgets', k: 's', s: 'plugins' },
+    { t: 'Rally screen widgets', k: 's', s: 'plugins' },
     { t: 'Pages & tools', k: 's', s: 'plugins' },
-    { t: 'Race rules', k: 's', s: 'plugins' },
+    { t: 'Rally rules', k: 's', s: 'plugins' },
     { t: 'Background features & commands', k: 's', s: 'plugins' },
     { t: 'Technical details & current limits', k: 's', s: 'plugins' },
     { t: 'Refresh status', k: 'a', s: 'plugins' },
@@ -228,7 +228,7 @@
     { t: 'Restart with plugins off', k: 'a', s: 'plugins' },
     { t: 'Open Layout Editor', k: 'a', s: 'plugins' },
     { t: 'Open Pages & Tools', k: 'a', s: 'plugins' },
-    { t: 'Open Race Setups', k: 'a', s: 'plugins' }
+    { t: 'Open Rulebooks', k: 'a', s: 'plugins' }
   ];
   const PAGE = /** @type {Record<string, string>} */ ({
     overview: 'Overview',

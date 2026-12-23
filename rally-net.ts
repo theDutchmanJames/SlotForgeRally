@@ -150,10 +150,10 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     return { ...f, cars: carsOf.to };
   }
   // ---- what a device may see (rally-cut.ts) ----
-  function channelOf(parts: string[], car = ''): Channel {
-    const key = parts.join() + (car && '#' + car);
+  function channelOf(parts: string[], car = '', plugins: string[] = []): Channel {
+    const key = parts.join() + (car && '#' + car) + plugins.join();
     let c = channels.get(key);
-    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts, car), last: null, sid: '' }));
+    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts, car, plugins), last: null, sid: '' }));
     return c;
   }
   // (the car whose service card a device may see and send: the one it follows on its My car page, and only while the club lets racers choose)
@@ -169,7 +169,7 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
   };
   async function screenChannel(s: SF.LiveScreen): Promise<Channel> {
     const list = await Promise.all(Cut.layoutsOf(s).map((l: string) => Promise.resolve(rally.layout?.(l) ?? null).catch(() => null)));
-    return channelOf(Cut.ofScreen(s, list));
+    return channelOf(Cut.ofScreen(s, list), '', Cut.pluginsOf(list));
   }
   // the whole of a cut as a message, with the clock of this moment
   function whole(c: Channel): SF.RallyMessage {

@@ -40,3 +40,18 @@ declare namespace SF {
     removed?: boolean;
   }
 }
+declare namespace SF {
+  /** what a plugin widget or page gets of a rally (renderer/rallyplugins.ts SHAPE says every field; docs/PLUGIN-DISPLAYS.md explains them) */
+  type RallyPluginSnapshot = {
+    api: 2;
+    preview: boolean;
+    now: number;
+    event: { name: string; state: string; [k: string]: unknown };
+    slot: { n: number; of: number; leftMs: number; [k: string]: unknown } | null;
+    stages: { stage: number; name: string; desk: string; car: string | null; clock: { running: boolean; ms: number | null }; [k: string]: unknown }[]; // prettier-ignore
+    cars: { id: string; no: number; driver: string; [k: string]: unknown }[];
+    [k: string]: unknown;
+  };
+  /** the view of a plugin widget, or why there is none (frame.plugins, by the key of its request) */
+  type RallyPluginView = { view?: unknown; error?: string };
+}

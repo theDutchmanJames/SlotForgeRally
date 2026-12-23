@@ -1,4 +1,5 @@
-const D = require('./renderer/plugindisplay');
+const D = require('./renderer/plugindisplay'),
+  Rally = require('./renderer/rallyplugins');
 class DisplayHost {
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare busy: boolean;
@@ -26,19 +27,24 @@ class DisplayHost {
     if (
       !r ||
       !['widgets', 'pages', 'tools'].includes(r.kind) ||
-      Object.keys(r).some(k => !['key', 'plugin', 'item', 'kind', 'lane', 'settings'].includes(k))
+      Object.keys(r).some(k => !['key', 'plugin', 'item', 'kind', 'lane', 'stage', 'settings'].includes(k))
     )
       throw Error('Unknown contribution kind or field.');
     if (typeof r.plugin !== 'string' || r.plugin.length > 80 || typeof r.item !== 'string' || r.item.length > 40)
       throw Error('Invalid contribution identity.');
-    const p = this.runtime.store.get(r.plugin),
-      d = p.current.manifest.display?.[r.kind].find((x: { id: string }) => x.id === r.item);
+    const p = this.runtime.store.get(r.plugin);
+    // (r.stage is there: it is drawn in a rally)
+    if (r.kind === 'widgets' && r.stage !== undefined && p.current.manifest.display && p.current.manifest.display.api !== 2)
+      throw Error('This plugin widget is made for a lap race. It cannot show a rally.');
+    const d = p.current.manifest.display?.[r.kind].find((x: { id: string }) => x.id === r.item);
     if (!d) throw Error('Plugin contribution is missing.');
     if (
       r.kind === 'widgets' &&
       ((d.scope === 'lane' && (!Number.isInteger(r.lane) || r.lane < 0 || r.lane > 7)) || (d.scope === 'race' && r.lane !== null))
     )
       throw Error('Widget lane does not match its scope.');
+    if (r.kind === 'widgets' && ((d.scope === 'stage' && (!Number.isInteger(r.stage) || r.stage < 1 || r.stage > 40)) || (d.scope === 'rally' && r.stage !== null)))
+      throw Error(d.scope === 'stage' ? 'Choose a stage for this plugin widget.' : 'This plugin widget is about the whole rally.'); // prettier-ignore
     const raw = r.settings || {};
     if (typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid contribution inputs.');
     const current =
@@ -50,7 +56,7 @@ class DisplayHost {
   async render(snapshot: unknown, requests: unknown) {
     if (this.busy || Date.now() - this.last < 200) throw Error('Display refresh is already in progress.');
     if (!Array.isArray(requests) || requests.length > 32) throw Error('Display request limit is 32.');
-    const clean = D.cleanSnapshot(snapshot);
+    const clean = (snapshot as { api?: unknown } | null)?.api === 2 ? Rally.clean(snapshot) : D.cleanSnapshot(snapshot);
     this.busy = true;
     this.last = Date.now();
     try {
@@ -62,6 +68,7 @@ class DisplayHost {
         if (r.kind === 'tools') throw Error('Tools require an explicit action.');
         try {
           const c = this.resolve(r);
+          if (this.runtime.store.get(c.plugin).current.manifest.display.api !== clean.api) throw Error(clean.api === 2 ? 'This plugin page is made for a lap race. It cannot show a rally.' : 'This plugin shows a rally, not a lap race.'); // prettier-ignore
           if (!groups.has(c.plugin)) groups.set(c.plugin, []);
           groups.get(c.plugin)!.push(c);
         } catch (e: unknown) {
