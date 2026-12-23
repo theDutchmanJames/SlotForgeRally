@@ -123,7 +123,7 @@ test('standings, matrix and class boards: DATA §5, with the other groups in the
   const m = say('ramatrix', { rows: 22 });
   has(
     m,
-    'Pieter Jansen Subaru Impreza WRC · Modern 41.86 25.83 52.10 1:59.79',
+    'Pieter Jansen Subaru Impreza Rally · Modern 41.86 25.83 52.10 1:59.79',
     '34.17 ▸',
     'lights ▸',
     '120.00 MT',
@@ -147,7 +147,7 @@ test('standings, matrix and class boards: DATA §5, with the other groups in the
   has(page(10), 'page 2 of 2', 'Julia de Graaf');
   assert.equal(text(page(19)), text(page(10)));
   has(say('raclasses'), 'Modern 7 cars 1 3 Pieter Jansen 1:59.79 2 5 Bram Mulder +3.46', '80s & 90s 7 cars 1 7 Lotte Visser 2:00.50 2 12 Sanne de Vries +2.14', 'Jeroen Bakker 2:01.71 2 4 Pieter Jansen +3.12'); // prettier-ignore
-  has(say('raleaders'), 'Modern leader · Subaru Impreza WRC', '2nd +3.46', '5 19 Sem Willems 20.52');
+  has(say('raleaders'), 'Modern leader · Subaru Impreza Rally', '2nd +3.46', '5 19 Sem Willems 20.52');
 });
 
 test('the class picked on the screen counts for every widget without a class of its own', () => {

@@ -23,25 +23,25 @@ const RallySampleLib = (function (root: any) {
   const CARS: [number, string, string, string, string, number[]][] = [
     [1, 'Jeroen Bakker', 'Ford Escort Mk2', 'classic', 'A', [42.95, 26.02, 52.74, 48.4, 20.05]],
     [2, 'Jeroen Bakker', 'Audi Quattro A2', '80s90s', 'A', [43.62, 26.74, 53.18, 48.88, 20.62]],
-    [3, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', 'A', [41.86, 25.83, 52.1, 48.02, 20.31]],
+    [3, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', 'A', [41.86, 25.83, 52.1, 48.02, 20.31]],
     [4, 'Pieter Jansen', 'Lancia Fulvia HF', 'classic', 'A', [44.05, 27.12, 53.66, 49.12, 20.95]],
-    [5, 'Bram Mulder', 'Citroën C4 WRC', 'modern', 'B', [42.7, 27.15, 53.4, 48.95, 20.28]],
+    [5, 'Bram Mulder', 'Citroën C4 Rally', 'modern', 'B', [42.7, 27.15, 53.4, 48.95, 20.28]],
     [6, 'Bram Mulder', 'Alpine A110', 'classic', 'B', [44.3, 27.36, 53.82, 49.35, 21.04]],
     [7, 'Lotte Visser', 'Lancia 037', '80s90s', 'A', [42.31, 26.31, 51.88, 47.66, 20.12]],
     [8, 'Tom Hendriks', 'Toyota Celica GT-Four', '80s90s', 'B', [43.28, 26.95, 53.1, 48.79, 20.71]],
     [9, 'Eva de Boer', 'Lancia Stratos', 'classic', 'B', [44.12, 27.4, 120, 49.1, 21.88]],
     [10, 'Iris Smit', 'Mitsubishi Lancer Evo VI', '80s90s', 'B', [43.7, 26.82, 53.31, 48.92, 20.95]],
-    [11, 'Kees Dekker', 'Ford Focus RS WRC', 'modern', 'C', [43.8, 26.58, 53.02, 48.72, 20.66]],
+    [11, 'Kees Dekker', 'Ford Focus RS Rally', 'modern', 'C', [43.8, 26.58, 53.02, 48.72, 20.66]],
     [12, 'Sanne de Vries', 'Peugeot 205 T16', '80s90s', 'A', [43.4, 26.88, 52.36, 48.21, 20.44]],
-    [13, 'Sanne de Vries', 'Peugeot 206 WRC', 'modern', 'A', [43.51, 26.66, 53.27, 48.64, 20.48]],
+    [13, 'Sanne de Vries', 'Peugeot 206 Rally', 'modern', 'A', [43.51, 26.66, 53.27, 48.64, 20.48]],
     [14, 'Mila Bos', 'Mini Cooper S', 'classic', 'C', [44.88, 27.1, 54.3, 49.6, 21.42]],
     [15, 'Daan Vos', 'Ford Sierra Cosworth', '80s90s', 'D', [43.58, 26.92, 53.24, 48.84, 20.74]],
-    [16, 'Noor Peters', 'Škoda Fabia WRC', 'modern', 'C', [43.66, 26.7, 53.18, 48.66, 20.58]],
+    [16, 'Noor Peters', 'Škoda Fabia Rally', 'modern', 'C', [43.66, 26.7, 53.18, 48.66, 20.58]],
     [17, 'Ruben Meijer', 'Datsun 240Z', 'classic', 'D', [44.36, 27.24, 53.96, 49.48, 21.2]],
     [18, 'Fleur Kok', 'Mini Cooper S', 'classic', 'C', [45.02, 27.32, 54.71, 49.85, 21.66]],
     [19, 'Sem Willems', 'Lancia Delta Integrale', '80s90s', 'D', [43.12, 26.64, 52.96, 48.58, 20.52]],
-    [20, 'Julia de Graaf', 'Volkswagen Polo R WRC', 'modern', 'D', [43.94, 27.02, 53.7, 120, 21.06]],
-    [21, 'Tom Hendriks', 'Ford Fiesta WRC', 'modern', 'B', [43.88, 26.9, 53.48, 49.01, 21.12]],
+    [20, 'Julia de Graaf', 'Volkswagen Polo R Rally', 'modern', 'D', [43.94, 27.02, 53.7, 120, 21.06]],
+    [21, 'Tom Hendriks', 'Ford Fiesta Rally', 'modern', 'B', [43.88, 26.9, 53.48, 49.01, 21.12]],
     [22, 'Iris Smit', 'BMW 2002 ti', 'classic', 'B', [44.46, 27.58, 54.1, 49.7, 21.3]]
   ];
   const CLASSES = [
@@ -105,19 +105,19 @@ const RallySampleLib = (function (root: any) {
     5: [0.482]
   };
   const RECORDS: [string, number, string, string, string, string][] = [
-    ['forest-loop', 41.52, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', '2026-11-24'],
+    ['forest-loop', 41.52, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', '2026-11-24'],
     ['forest-loop', 42.61, 'Jeroen Bakker', 'Ford Escort Mk2', 'classic', '2026-10-27'],
     ['forest-loop', 41.98, 'Lotte Visser', 'Lancia 037', '80s90s', '2026-11-24'],
     ['quarry-climb', 25.61, 'Lotte Visser', 'Lancia 037', '80s90s', '2026-11-24'],
     ['quarry-climb', 25.88, 'Jeroen Bakker', 'Ford Escort Mk2', 'classic', '2026-11-24'],
-    ['quarry-climb', 25.7, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', '2026-10-27'],
+    ['quarry-climb', 25.7, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', '2026-10-27'],
     ['twin-ridge', 51.4, 'Jeroen Bakker', 'Audi Quattro A2', '80s90s', '2026-10-27'],
     ['twin-ridge', 52.2, 'Jeroen Bakker', 'Ford Escort Mk2', 'classic', '2026-11-24'],
-    ['twin-ridge', 51.62, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', '2026-11-24'],
+    ['twin-ridge', 51.62, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', '2026-11-24'],
     ['snow-pass', 47.05, 'Sanne de Vries', 'Peugeot 205 T16', '80s90s', '2026-11-24'],
     ['snow-pass', 47.92, 'Eva de Boer', 'Lancia Stratos', 'classic', '2026-11-24'],
-    ['snow-pass', 47.31, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', '2026-11-24'],
-    ['harbour-sprint', 19.84, 'Pieter Jansen', 'Subaru Impreza WRC', 'modern', '2026-11-24'],
+    ['snow-pass', 47.31, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', '2026-11-24'],
+    ['harbour-sprint', 19.84, 'Pieter Jansen', 'Subaru Impreza Rally', 'modern', '2026-11-24'],
     ['harbour-sprint', 19.99, 'Jeroen Bakker', 'Ford Escort Mk2', 'classic', '2026-11-24'],
     ['harbour-sprint', 19.97, 'Lotte Visser', 'Lancia 037', '80s90s', '2026-11-24']
   ];

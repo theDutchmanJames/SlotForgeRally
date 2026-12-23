@@ -441,6 +441,7 @@
     "tests/rallysim.test.ts",
     "tests/rallysketch.test.ts",
     "tests/rallyvalues.test.ts",
+    "tests/realnames.test.ts",
     "tests/renderer-scripts.cts",
     "tests/resultsscene.ts",
     "tests/rulebookui.test.ts",

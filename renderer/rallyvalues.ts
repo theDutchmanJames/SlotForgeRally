@@ -93,7 +93,7 @@ const RallyValuesLib = (function (root: any) {
     // ---- who is next ----
     v('nextno', 'Next car: number', 'Next', 'number', 3),
     v('nextname', 'Next car: driver', 'Next', 'text', 'Pieter Jansen'),
-    v('nextcar', 'Next car: slotcar', 'Next', 'text', 'Subaru Impreza WRC'),
+    v('nextcar', 'Next car: slotcar', 'Next', 'text', 'Subaru Impreza Rally'),
     v('nextname2', 'The car after that', 'Next', 'text', 'Jeroen Bakker'),
     // ---- the event ----
     v('event', 'Event name', 'Event', 'text', 'Winter Stages – Club Night 3', event),

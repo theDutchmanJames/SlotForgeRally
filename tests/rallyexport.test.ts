@@ -48,7 +48,7 @@ test('CSV of the matrix: a row per car with the numbers of DATA §6', () => {
   assert.equal(at(cars[20], 'gap_s'), '74.38');
   assert.equal(at(cars[20], 'marks'), 'S3:MT');
   assert.equal(at(cars[7], 'marks'), 'S5:R');
-  assert.equal(at(cars[7], 'car'), 'Škoda Fabia WRC');
+  assert.equal(at(cars[7], 'car'), 'Škoda Fabia Rally');
   assert.equal(at(cars[7], 'tie'), 'tie · S1');
 });
 test('CSV for a spreadsheet that writes 1,5; at 20:43 the blocks have no gap', () => {
@@ -66,7 +66,7 @@ test('CSV for a spreadsheet that writes 1,5; at 20:43 the blocks have no gap', (
 });
 test('typed text can never become a formula, a new row or a new column', () => {
   for (const bad of ['=1+1', '+cmd|calc', '-2+3', '@SUM(A1)', '\t=1', '  =1', '"=1"', '\uff1d1', '\n=1', '−1']) assert.ok(Sh.safe(bad).startsWith("'"), JSON.stringify(bad)); // prettier-ignore
-  for (const fine of ['Škoda Fabia WRC', '80s & 90s', '037', 'C1', "O'Neill"]) assert.equal(Sh.safe(fine), fine);
+  for (const fine of ['Škoda Fabia Rally', '80s & 90s', '037', 'C1', "O'Neill"]) assert.equal(Sh.safe(fine), fine);
   const evil = ['=HYPERLINK("http://x";"y")', 'a\r\nb;c,"d"', '\t@x'],
     list = parse(Sh.csv([evil, evil], 'semicolon'), ';');
   assert.deepEqual(list[0], ['\'=HYPERLINK("http://x";"y")', 'a b;c,"d"', "' @x"]);

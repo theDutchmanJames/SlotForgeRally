@@ -288,7 +288,7 @@ if (!process.versions.electron) {
             }
             for (const t of ['FINAL', 'Mila Bos', '3:17.30', 'Round 3 of 5', `page 1 of ${pages.length}`]) assert.ok(one.toUpperCase().includes(t.toUpperCase()), t); // prettier-ignore
             const all = pages.join('\n');
-            for (const t of ['split 2 beam missed; stopwatch', 'marshal saw the car standing still', 'beam miss', 'a time card was read wrong', 'Škoda Fabia WRC']) assert.ok(all.replace(/\s+/g, ' ').includes(t), t); // prettier-ignore
+            for (const t of ['split 2 beam missed; stopwatch', 'marshal saw the car standing still', 'beam miss', 'a time card was read wrong', 'Škoda Fabia Rally']) assert.ok(all.replace(/\s+/g, ' ').includes(t), t); // prettier-ignore
           } else console.log('PDF text not read back: this computer has no pdftotext');
           // the clipboard
           await run(`window.focus();`);

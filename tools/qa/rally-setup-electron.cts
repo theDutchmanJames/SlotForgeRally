@@ -238,7 +238,7 @@ if (!process.versions.electron) {
         await click('[data-do="page"][data-id="entries"]');
         await choose(
           'entries.csv',
-          'Driver;Car;Class;No\r\nKees Dekker;Ford Focus RS WRC;;11\r\nNobody;Ford Focus RS WRC;;',
+          'Driver;Car;Class;No\r\nKees Dekker;Ford Focus RS Rally;;11\r\nNobody;Ford Focus RS Rally;;',
           '[data-do="import-entries"]'
         );
         await has('Line 3: there is no driver "Nobody"');
