@@ -125,7 +125,7 @@ const LibraryRecordsLib = (function (root: any) {
       stages = new Set([...a.stages.map(s => s.id), ...b.records.map(r => r.stageId)]).size,
       chip = (id: View['only'], t: string, n: number) => `<button type="button" class="gx-chip${view.only === id ? ' on' : ''}" data-only="${id}" aria-pressed="${view.only === id}">${t} <small>${n}</small></button>`; // prettier-ignore
     const table = rows.some(r => r.all || r.before.length)
-      ? `<div class="lib-box lib-scroll"><table class="lib-rbm"><thead><tr><th>Stage</th>${classes.map(c => `<th>${L.badge(c)}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows
+      ? `<div class="lib-box lib-scroll"><table class="lib-rbm"><thead><tr><th>Stage</th>${classes.map(c => `<th>${L.badge(c)}</th>`).join('')}<th>Overall</th></tr></thead><tbody data-parts="6">${rows
           .map(r => {
             const at = C.tonightAt(b, r.stageId),
               s = a.stages.find(x => x.id === r.stageId);
@@ -188,7 +188,7 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
       return `<tr><td><button type="button" class="lib-link" data-event="${esc(d.event.id)}">${esc(d.event.name)}<small>${esc(T.day(d.event.date, true))}</small></button></td><td><span class="lib-ready${d.final ? '' : ' off'}">${d.final ? 'Final' : d.event.state === 'provisional' ? 'Provisional' : d.event.state === 'running' ? 'Running' : 'Not final'}</span></td><td class="lib-n">${d.event.entries.length}</td><td class="lib-n">${d.event.stages.length}</td><td>${first ? `${d.final ? '<b>' : ''}${esc(first.driverName)}${d.final ? '</b>' : ''}<small>${esc(first.carName)}${d.final ? '' : ' leads'}</small>` : '–'}</td><td class="lib-n">${first ? U.fmtTotal(first.totalUs) : '–'}</td><td class="lib-winners">${d.final ? winners.join('<br>') : '–'}</td></tr>`; // prettier-ignore
     });
     const table = rows.length
-      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr><th>Rally</th><th>Result</th><th class="lib-n">Entries</th><th class="lib-n">Stages</th><th>Winner</th><th class="lib-n">Total</th><th>Class winners</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr><th>Rally</th><th>Result</th><th class="lib-n">Entries</th><th class="lib-n">Stages</th><th>Winner</th><th class="lib-n">Total</th><th>Class winners</th></tr></thead><tbody data-parts="10">${rows.join('')}</tbody></table></div>`
       : L.empty('flag', q ? 'Nothing found' : 'No rally results yet', q ? 'Try another name, or a driver who was there.' : 'Every rally that is driven comes here, with its times, corrections and exports.'); // prettier-ignore
     const others = [...b.unreal]
         .filter(r => !q.trim() || hit(q, r.name, r.date, r.summary?.leader?.driverName || ''))

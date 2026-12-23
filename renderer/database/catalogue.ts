@@ -3,7 +3,8 @@
 let slotcarSource = 'local';
 // per list: what is searched for, and the page that is shown (kept while a record is open)
 const cataloguePages = new Map<string, { search: string; index: number }>();
-let stopCataloguePictures = () => {};
+let stopCataloguePictures = () => {},
+  watchCataloguePictures = () => {}; // (a list is drawn in parts: the pictures of the part that was added)
 let cataloguePictureActive = 0,
   cataloguePictureWake = () => {};
 const catalogueImage = (marker: { id: string }, cls = '', frame = null) =>
@@ -51,7 +52,10 @@ function loadCataloguePictures(box: HTMLElement, entity: SF.Entity, revision: un
     }
   }
   cataloguePictureWake = pump;
-  box.querySelectorAll('[data-catalogue-picture]').forEach((img: HTMLImageElement) => observer.observe(img));
+  const watch = (watchCataloguePictures = () => {
+    if (!stopped) box.querySelectorAll('[data-catalogue-picture]').forEach((img: HTMLImageElement) => observer.observe(img));
+  });
+  watch();
   return () => {
     stopped = true;
     queue.length = 0;

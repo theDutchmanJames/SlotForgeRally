@@ -102,6 +102,7 @@ const LibraryBookLib = (function (root: any) {
   type By = 'driverId' | 'carId' | 'classId' | 'stageId';
   // (as the storage has it: records and personal bests are kept per length)
   const sameLength = (a: number | null, b: number | null) => a === b || (a !== null && b !== null && Math.abs(a - b) < 0.0015);
+  const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const mean = (l: readonly number[]) => (l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null);
   function make(src: Source) {
     const now = src.now ?? Date.now(),
@@ -275,8 +276,7 @@ const LibraryBookLib = (function (root: any) {
     }
 
     // ---- tonight ----
-    const today = new Date(now),
-      iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`,
+    const iso = dayOf(new Date(now)),
       dated = [...(src.events || [])].filter(e => !e.simulated && Array.isArray(e.stages)).sort((a, b) => (String(a.date) < String(b.date) ? 1 : -1)), // prettier-ignore
       tn = dated.find(e => e.state === 'running' || e.state === 'provisional') || dated.find(e => e.date === iso);
     const tonight: SF.LibraryTonight | null = tn
@@ -306,10 +306,25 @@ const LibraryBookLib = (function (root: any) {
 
   // ---- from the storage: a rally is worked out again only when it changed ----
   const known = new Map<string, { revision: number; state: string; digest: Digest }>();
-  type Api = Pick<SF.RallyApi, 'rallyEvents' | 'rallyStandingsInput' | 'rallyRecords' | 'rallyBests'> & { list(e: string): Promise<Any[]> };
+  type Api = Pick<SF.RallyApi, 'rallyEvents' | 'rallyStandingsInput' | 'rallyRecords' | 'rallyBests'> & {
+    list(e: string): Promise<Any[]>;
+    getRecord?(e: string, id: string): Promise<Any>;
+  };
+  // The records of the rallies are big (every entry, stage and rule), and a club has many: read are only the few that say something their row does not, and
+  // each of them again only when it was saved.
+  const planned = new Map<string, { revision: number; record: Any }>();
+  async function recordOf(from: Api, row: SF.RallyEventRow): Promise<Any> {
+    const had = planned.get(row.eventId);
+    if (had?.revision === row.revision) return had.record;
+    const record = from.getRecord
+      ? await from.getRecord('events', row.eventId)
+      : (await from.list('events')).find(e => e.id === row.eventId);
+    planned.set(row.eventId, { revision: row.revision, record });
+    return record;
+  }
   let busy: Promise<ReturnType<typeof make>> | null = null;
   async function read(from: Api, now?: number) {
-    const [events, tracks] = await Promise.all(['events', 'tracks'].map(e => from.list(e).catch((): Any[] => [])));
+    const tracks = await from.list('tracks').catch((): Any[] => []);
     try {
       const [rows, records, bests, practice] = await Promise.all([
           from.rallyEvents({ context: 'event' }),
@@ -318,8 +333,8 @@ const LibraryBookLib = (function (root: any) {
           from.rallyBests({ context: 'practice' })
         ]),
         real = rows.filter(r => !r.simulated),
-        // (the demo rally is made for the virtual hall: that one is not of the club)
-        unreal = rows.filter(r => r.simulated && events.some(e => e.id === r.eventId && !e.simulated)),
+        unreal: SF.RallyEventRow[] = [],
+        events: Any[] = [],
         digests: Digest[] = [];
       for (const row of real) {
         let k = known.get(row.eventId);
@@ -331,8 +346,25 @@ const LibraryBookLib = (function (root: any) {
         digests.push(k.digest);
       }
       for (const id of [...known.keys()]) if (!real.some(r => r.eventId === id)) known.delete(id);
+      for (const id of [...planned.keys()]) if (!rows.some(r => r.eventId === id)) planned.delete(id);
+      // (a rally with imaginary cars that was planned as a real one; the demo rally is made for the virtual hall: that one is not of the club)
+      const ofClub = async (r: SF.RallyEventRow) => {
+        const e = await recordOf(from, r);
+        return e && !e.simulated ? e : null;
+      };
+      for (const r of rows) if (r.simulated && (await ofClub(r))) unreal.push(r);
+      // (the rows are there with the newest first: the first of these that is of the club is tonight's)
+      const day = dayOf(new Date(now ?? Date.now()));
+      for (const r of [...rows.filter(x => x.state === 'running' || x.state === 'provisional'), ...rows.filter(x => x.date === day)]) {
+        const e = await ofClub(r);
+        if (e) {
+          events.push(e);
+          break;
+        }
+      }
       return make({ digests, records, bests, practice, events, unreal, tracks, now });
     } catch (e: unknown) {
+      const events = await from.list('events').catch((): Any[] => []);
       return make({ digests: [], records: [], bests: [], events, tracks, now, message: String((e as Error)?.message || e) });
     }
   }
@@ -341,7 +373,7 @@ const LibraryBookLib = (function (root: any) {
     return (busy ??= read(from, now).finally(() => (busy = null)));
   }
 
-  const api = { digest, make, load, forget: () => known.clear() };
+  const api = { digest, make, load, forget: () => (known.clear(), planned.clear()) };
   root.LibraryBook = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

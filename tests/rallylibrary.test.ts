@@ -27,6 +27,44 @@ async function around(api: Any) {
 const view = (o: object = {}) => ({ practice: false, only: 'all', q: '', at: null, ...o });
 const sec = (us: number | null) => (us === null ? null : us / 1e6);
 
+test('the book reads no list of whole rallies: one record for tonight, and again only when it was saved', async () => {
+  await club('now', async (api: Any) => {
+    const rows = await api.rallyEvents({ context: 'event' }),
+      events = await api.list('events'),
+      asked: string[] = [];
+    let bump = 0,
+      shown = rows;
+    const from = {
+      ...api,
+      list: (e: string) => (asked.push('list ' + e), api.list(e)),
+      getRecord: async (_e: string, id: string) => (asked.push('one ' + id), events.find((e: Any) => e.id === id) || null),
+      rallyEvents: async () => shown.map((r: Any) => ({ ...r, revision: r.revision + bump }))
+    };
+    Book.forget();
+    const old = Book.make({ digests: [], records: [], bests: [], events, now: api.wall }),
+      b = await Book.load(from, api.wall),
+      night = 'one ' + b.tonight.eventId;
+    assert.deepEqual(b.tonight.eventId, old.tonight.eventId, 'the same rally as from the whole list');
+    assert.deepEqual(asked, ['list tracks', night]);
+    await Book.load(from, api.wall);
+    assert.deepEqual(asked, ['list tracks', night, 'list tracks'], 'kept');
+    bump = 1;
+    await Book.load(from, api.wall);
+    assert.deepEqual(asked.slice(3), ['list tracks', night], 'saved since: read again');
+    // (nothing runs and nothing is of today: no record is read, and there is no tonight)
+    shown = rows.filter((r: Any) => r.state === 'final');
+    assert.ok(shown.length);
+    asked.length = 0;
+    assert.equal((await Book.load(from, api.wall)).tonight, null);
+    assert.deepEqual(asked, ['list tracks']);
+    // (without the reading of one record, a phone: from the list)
+    Book.forget();
+    shown = rows;
+    assert.equal((await Book.load({ ...from, getRecord: undefined }, api.wall)).tonight.eventId, b.tonight.eventId);
+    Book.forget();
+  });
+});
+
 test('after a change of length the Record Book has no record yet, and shows the ones of before with their length', async () => {
   await club('final', async (api: Any) => {
     Book.forget();

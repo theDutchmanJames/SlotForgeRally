@@ -169,6 +169,7 @@
     "renderer/library/librarybook.ts",
     "renderer/library/librarycards.ts",
     "renderer/library/libraryclasses.ts",
+    "renderer/library/librarydraw.ts",
     "renderer/library/librarylook.ts",
     "renderer/library/librarypages.ts",
     "renderer/library/libraryrecords.ts",

@@ -71,6 +71,8 @@ const LibraryPagesLib = (function (root: any) {
   const failed = (b: Book) => (b.message ? `<p class="lib-warn bad" role="alert">${ico('alert', 15)}<span>The results could not be read: ${esc(b.message)}</span></p>` : ''); // prettier-ignore
 
   // ---- the pages of their own ----
+  // (drawn in parts, and only what differs from what is shown: librarydraw.ts)
+  const put = (box: HTMLElement, page: string, html: string) => LibraryDraw.put(box, 'page:' + page, html);
   type Page = (box: HTMLElement, mine: () => boolean) => Promise<void>;
   const PAGES: Record<string, Page> = {
     async records(box, mine) {
@@ -83,11 +85,11 @@ const LibraryPagesLib = (function (root: any) {
         const r = LibraryRecords.matrix(b, around(), v, cars).rows.find(x => x.all);
         if (r) v.at = { stageId: r.stageId, variant: r.variant, classId: r.cells.find(Boolean)?.classId || '' };
       } else if (v.at && !v.at.variant) v.at.variant = around().now(v.at.stageId);
-      box.innerHTML = failed(b) + LibraryRecords.page(b, around(), v, cars, at.said);
+      put(box, 'records', failed(b) + LibraryRecords.page(b, around(), v, cars, at.said));
     },
     async rallies(box, mine) {
       const b = await read();
-      if (mine()) box.innerHTML = failed(b) + LibraryRecords.archive(b, around(), at.rallies.q);
+      if (mine()) put(box, 'rallies', failed(b) + LibraryRecords.archive(b, around(), at.rallies.q));
     },
     async standings(box, mine) {
       const [b, champs, rulebooks, drivers, teams] = await Promise.all([read(), app().list('championships'), app().list('rulebooks'), referenceList('drivers'), referenceList('teams')]); // prettier-ignore
@@ -95,28 +97,20 @@ const LibraryPagesLib = (function (root: any) {
       const list = champs
         .filter((c: Any) => c.rulebookId || (c.rounds || []).some((r: Any) => r.event) || (c.given || []).length)
         .reverse();
-      if (mine()) box.innerHTML = failed(b) + LibraryRecords.standings(b, { champs: list, rulebooks, drivers, teams, classes: state.refs.raceclasses || [], ...at.champ }); // prettier-ignore
+      if (mine()) put(box, 'standings', failed(b) + LibraryRecords.standings(b, { champs: list, rulebooks, drivers, teams, classes: state.refs.raceclasses || [], ...at.champ })); // prettier-ignore
     },
     async statistics(box, mine) {
       const s = at.stats,
         [b, people] = await Promise.all([read(), s.kind === 'tracks' ? [] : referenceList(s.kind === 'cars' ? 'slotcars' : 'drivers')]);
       if (!mine()) return;
-      const later: string[] = [];
-      box.innerHTML = failed(b) + (s.id ? LibraryCards.detail(b, around(), s.kind, s.id, people, s.variant, s.length) : LibraryCards.overview(b, around(), s.kind, people, s.sort, s.q, later)); // prettier-ignore
-      const body = box.querySelector('.lib-big-t tbody'),
-        more = () => {
-          if (!later.length || !body?.isConnected) return;
-          body.insertAdjacentHTML('beforeend', later.splice(0, LibraryCards.FIRST).join(''));
-          requestAnimationFrame(more);
-        };
-      requestAnimationFrame(more);
+      put(box, ['statistics', s.kind, s.id].join(':'), failed(b) + (s.id ? LibraryCards.detail(b, around(), s.kind, s.id, people, s.variant, s.length) : LibraryCards.overview(b, around(), s.kind, people, s.sort, s.q))); // prettier-ignore
     },
     async makers(box, mine) {
       const list = await referenceList('slotcars');
       await CarMakers.load(true);
       if (!mine()) return;
       CarMakers.noteCars(list);
-      box.innerHTML = makersHtml(list);
+      put(box, 'makers', makersHtml(list));
     }
   };
   function makersHtml(list: Any[]): string {
@@ -155,7 +149,12 @@ const LibraryPagesLib = (function (root: any) {
     subRun++; // (a list that is still being read does not paint over this page)
     if (!box.childElementCount) box.innerHTML = '<p class="muted">Loading…</p>';
     wire(box, () => draw(box, sub));
-    await PAGES[sub](box, () => n === run && box.isConnected && state.tab === 'database' && state.sub === sub);
+    box.ariaBusy = 'true';
+    try {
+      await PAGES[sub](box, () => n === run && box.isConnected && state.tab === 'database' && state.sub === sub);
+    } finally {
+      if (n === run) box.ariaBusy = null;
+    }
   }
   let typing: ReturnType<typeof setTimeout> | undefined;
   function wire(box: HTMLElement, again: () => unknown) {
@@ -172,6 +171,7 @@ const LibraryPagesLib = (function (root: any) {
         const from = t.selectionStart;
         await again();
         const f = box.querySelector<HTMLInputElement>('[data-find]');
+        if (f === document.activeElement) return; // (it stayed, with what was typed since)
         f?.focus();
         if (from !== null) f?.setSelectionRange(from, from);
       }, 180);
@@ -223,7 +223,11 @@ const LibraryPagesLib = (function (root: any) {
     const key = (['cell', 'only', 'sort', 'seg'] as const).find(k => x[k] !== undefined),
       sel = key && `[data-${key}="${CSS.escape(x[key]!)}"]${x.class !== undefined ? `[data-class="${CSS.escape(x.class)}"]` : ''}${x.v !== undefined ? `[data-v="${CSS.escape(x.v)}"]` : ''}${x.variant ? `[data-variant="${CSS.escape(x.variant)}"]` : ''}`; // prettier-ignore
     await again();
-    if (sel) box.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+    if (sel) {
+      // (far down a long list it comes a few frames later)
+      if (!box.querySelector(sel)) await LibraryDraw.rest();
+      box.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+    }
     return undefined;
   }
   const stageNo = (eventId: string, stageId: string) => book?.digests.find(d => d.event.id === eventId)?.event.stages.find(s => s.id === stageId)?.stage; // prettier-ignore
