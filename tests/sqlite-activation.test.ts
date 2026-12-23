@@ -1,6 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const Activation=require('../storage-activation'),D=require('../db'),Runtime=require('../sqlite-runtime');
+// The children take 1 to 4 s on a busy computer; the app itself waits up to 10 minutes for its database worker. A child without a code was ended by this limit
+// (or by the system), which the message says, instead of only "null instead of 73".
+const CHILD_MS=180000;
+function stopped(r: { status: number | null; signal: NodeJS.Signals | null; error?: Error; stderr: unknown }){
+ assert.equal(r.status,73,r.status===null?'The child did not end by itself: '+[r.signal,r.error?.message].filter(Boolean).join(', '):String(r.stderr));
+}
 /** the JSON database of the app (db.js) as a fixture's setup fills it: its data, and its settings */
 type ActivationDb = SF.JsonDatabaseHandle & { setSettings(patch: object): void; setResume(snapshot: object): void };
 function fixture(t: import('node:test').TestContext,setup: (db: ActivationDb) => void=()=>{}){
@@ -17,7 +23,7 @@ test('activation is explicit, verified, durable and never falls back to legacy J
 for(const phase of ['before-copy','copy-verified','fork-created','working-verified','before-publish','after-publish'])test('abrupt activation exit at '+phase+' preserves a recoverable selection',async (t: import('node:test').TestContext)=>{
  const {dir}=fixture(t);Activation.request(dir);
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).then(()=>process.exit(0)).catch(()=>process.exit(1));";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:CHILD_MS});stopped(result);
  const published=Activation.selected(dir);assert.equal(!!published,phase==='after-publish');const selected=await Activation.startup(dir);if(published)assert.equal(selected.generation,published.generation);
  const r=await Runtime.open(selected.directory,{profileRoot:dir});try{assert.equal((await r.records.get('drivers','driver')).name,'Kept');}finally{await r.lifecycle.shutdown();}
 });
@@ -33,7 +39,7 @@ for(const phase of ['session-written','laps-written','finalization-reconciled','
  const command={id:'finalize-crash',type:'finalizeSession',session:{saveKey:'run',setupName:'Crash race',standings:[]},laps:[{carId:'car',driverId:'driver',time:1500,valid:true}]};
  const file=path.join(dir,'command.json');fs.writeFileSync(file,JSON.stringify(command));
  const script="const S=require(process.argv[1]).WorkingStore,s=new S(process.argv[2],{checkpoint:p=>{if(p===process.argv[4])process.exit(73)}});s.command(JSON.parse(require('fs').readFileSync(process.argv[3])));if(process.argv[4]==='after-commit')process.exit(73);s.close();";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-working'),work,file,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../sqlite-working'),work,file,phase],{stdio:'pipe',windowsHide:true,timeout:CHILD_MS});stopped(result);
  r=await Runtime.open(selected.directory);try{
   const committed=phase==='after-commit';assert.equal((await r.records.list('sessions')).length,committed?1:0);assert.equal((await r.records.list('laps')).length,committed?1:0);assert.equal(!!await r.lifecycle.resume(),!committed);
   const saved=await r.records.saveSession(command.session,command.laps);assert.equal(await r.records.saveSession({...command.session,date:'a later retry'},command.laps),saved);
@@ -46,7 +52,7 @@ for(const phase of ['copy-verified','fork-created','before-publish','after-publi
  const file=path.join(dir,'backup.json');await r.bulk.backup(file,{});await r.records.update('drivers','driver',{name:'After backup'});await r.lifecycle.shutdown();
  await Activation.requestRestore(dir,file,await Activation.digest(file));
  const script="require(process.argv[1]).startup(process.argv[2],{checkpoint:p=>{if(p===process.argv[3])process.exit(73)}}).catch(()=>process.exit(1));";
- const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:30000});assert.equal(result.status,73,String(result.stderr));
+ const result=spawnSync(process.execPath,['-e',script,require.resolve('../storage-activation'),dir,phase],{stdio:'pipe',windowsHide:true,timeout:CHILD_MS});stopped(result);
  const selected=await Activation.startup(dir);assert.notEqual(selected.generation,original.generation);
  r=await Runtime.open(selected.directory);assert.equal((await r.records.get('drivers','driver')).name,'Kept');await r.lifecycle.shutdown();
  r=await Runtime.open(original.directory);assert.equal((await r.records.get('drivers','driver')).name,'After backup');await r.lifecycle.shutdown();
