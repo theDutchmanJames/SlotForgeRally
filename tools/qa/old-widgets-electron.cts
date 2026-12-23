@@ -68,3 +68,4 @@ async function check(win: Electron.BrowserWindow) {
   assert.deepEqual(shown, [['laptime', true], ['fuel', false]]); // prettier-ignore
   assert.deepEqual(errors, [], 'no errors on the console');
 }
+require('../../app/main.js');
