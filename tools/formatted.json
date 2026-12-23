@@ -427,6 +427,7 @@
     "tests/rallycut.test.ts",
     "tests/rallyeditor.test.ts",
     "tests/printpage.test.ts",
+    "tests/pagepriority.test.ts",
     "tests/rallyexport.test.ts",
     "tests/rallygame.test.ts",
     "tests/rallyguard.test.ts",
