@@ -9,7 +9,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7h-night');
+  out = require('./pictures.cjs').folder('wrong-night');
 type Any = any; // what the page answers
 
 if (!process.versions.electron) {
@@ -26,6 +26,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('WRONG NIGHT PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron');
   const phase = process.env.SF_QA_PHASE!,
@@ -133,6 +134,7 @@ if (!process.versions.electron) {
           const accepted = await run(`return HallControl.session().hall.results().filter(r=>r.accepted).map(r=>[r.runId,r.shownUs])`);
           assert.deepEqual(errors, []);
           fs.writeFileSync(path.join(data, 'first.json'), JSON.stringify({ cut, accepted }));
+          require('./qa-completion.cts').complete(); // (being killed is what this start is for)
           process.kill(process.pid, 'SIGKILL');
           return;
         }
@@ -249,6 +251,7 @@ if (!process.versions.electron) {
         assert.equal(at('e19'), at('e20'), 'they share the place');
         assert.deepEqual(errors, []);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

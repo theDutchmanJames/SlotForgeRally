@@ -7,7 +7,7 @@ const { app } = require('electron'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP9');
+  out = require('./pictures.cjs').folder('rally-board');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'board-'));
@@ -230,6 +230,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('RALLY BOARD PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

@@ -44,6 +44,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       );
       console.log('SHARE PICTURE PASS');
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e);

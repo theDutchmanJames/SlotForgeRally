@@ -1,7 +1,7 @@
 const { app } = require('electron');
 const fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../..');
-const out = path.resolve(__dirname, '../../../outputs/code-audit');fs.mkdirSync(out,{recursive:true});
+const out = require('./pictures.cjs').folder('widget-audit');fs.mkdirSync(out,{recursive:true});
 const data = path.join(root, '.tmp-test/audit-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); let done = false;
@@ -56,7 +56,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       if(palette.left.length)throw Error('Removed widgets are still in the palette: '+palette.left.join());
       if(palette.blank.length)throw Error('Widgets without a sample: '+palette.blank.join());
       fs.writeFileSync(path.join(out,'palette.json'),JSON.stringify(palette.groups,null,2));
-      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('STRIPES CAPTURED, NO REMOVED WIDGET IN THE PALETTE');app.quit();
+      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('STRIPES CAPTURED, NO REMOVED WIDGET IN THE PALETTE');require('./qa-completion.cts').complete();app.quit();
     } catch(e) { console.error(e); app.exit(1); }
   });
 });

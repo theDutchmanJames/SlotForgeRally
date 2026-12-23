@@ -1,6 +1,6 @@
 'use strict';
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const mode=process.env.SF_SHUTDOWN_QA_MODE||'sqlite',out=path.resolve(__dirname,'../../../outputs/paddock-followup/shutdown-ui',mode);fs.mkdirSync(out,{recursive:true});
+const mode=process.env.SF_SHUTDOWN_QA_MODE||'sqlite',out=require('./pictures.cjs').folder('shutdown',mode);fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let entered=false,saved=false,rejected=false,runtime: any,startedAt: number; // any: untyped require (what the app's sqlite-runtime opens)

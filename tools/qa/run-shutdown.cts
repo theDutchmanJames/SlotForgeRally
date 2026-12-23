@@ -1,3 +1,4 @@
 'use strict';
-const path=require('node:path'),run=require('./qualified-ui.cts');
-for(const mode of ['sqlite','json']){process.env.SF_SHUTDOWN_QA_MODE=mode;run('shutdown-electron.cts',path.resolve(__dirname,'../../../outputs/paddock-followup/shutdown-ui',mode),90000);}
+const run=require('./qualified-ui.cts');
+for(const mode of ['sqlite','json']){process.env.SF_SHUTDOWN_QA_MODE=mode;run('shutdown-electron.cts',require('./pictures.cjs').folder('shutdown',mode),90000);}
+require('./qa-completion.cts').complete();

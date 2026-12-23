@@ -14,7 +14,10 @@ async function play(x: Any) {
   const night: Any = JSON.parse(fs.readFileSync(path.join(home, 'after-counts', 'night.json'), 'utf8'));
   if (step === '1') {
     const again = path.join(data, 'again');
-    app.relaunch = () => fs.writeFileSync(again, '');
+    app.relaunch = () => {
+      fs.writeFileSync(again, '');
+      require('../qa-completion.cts').complete(); // (this start ends here, by the app itself)
+    };
     require('electron').dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [night.backup] });
     say('an empty app');
     await until(`document.querySelector('.wz-card')`, 'the setup guide at the first start');

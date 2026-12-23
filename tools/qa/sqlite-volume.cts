@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const Client=require('../../sqlite-client'),Activation=require('../../storage-activation');
 const large=process.argv.includes('--large'),laps=large?1000000:20000,assetPairs=large?128:2;
-const root=path.resolve(__dirname,'../../../outputs/sqlite-conversion');fs.mkdirSync(root,{recursive:true});
+const root=require('./pictures.cjs').folder('sqlite-conversion');fs.mkdirSync(root,{recursive:true});
 const free=fs.statfsSync(root);assert(free.bavail*free.bsize>(large?16:1)*1024**3,'Insufficient free space for isolated qualification');
 const dir=fs.mkdtempSync(path.join(root,'volume-')),profile=path.join(dir,'profile');fs.mkdirSync(profile);
 const source=path.join(profile,'slotforge-rally.json');

@@ -29,6 +29,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('RALLY SMOKE PASS');
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron');
   const data = process.env.SF_SMOKE_DATA!,
@@ -96,6 +97,7 @@ if (!process.versions.electron) {
           assert.deepEqual(errors, []);
           console.log(`FIRST START: 6 runs, one correction (${s.from}); the app is killed while car ${r.car} runs`);
           fs.writeFileSync(path.join(data, 'killed'), '');
+          require('./qa-completion.cts').complete(); // (being killed is what this start is for)
           process.kill(process.pid, 'SIGKILL');
         } else if (process.env.SF_SMOKE === 'night') {
           // a real rally on devices: a fake board on stages 1 to 3, a DS link on stage 4, the key on 5, the virtual hall on demand
@@ -157,6 +159,7 @@ if (!process.versions.electron) {
           assert.deepEqual([r.live[0], r.saveError, r.after], ['Running', '', true]);
           assert.deepEqual(errors, []);
           console.log('NIGHT ON DEVICES: a board, a DS, the key and the virtual hall in one rally');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else if (process.env.SF_SMOKE === 'sample') {
           await home('resume');
@@ -172,6 +175,7 @@ if (!process.versions.electron) {
           assert.equal(r.records[4]?.find((x: { classId: string | null }) => x.classId === null)?.us, 47050000, 'the record of stage 4');
           assert.deepEqual(errors, []);
           console.log('SAMPLE NIGHT: 74 runs, records, a correction and its undo are stored (sqlite)');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else {
           const want = JSON.parse(fs.readFileSync(note, 'utf8'));
@@ -191,6 +195,7 @@ if (!process.versions.electron) {
           assert.ok(s.audit.some((a: { action: string; by: string }) => a.action === 'void' && a.by === 'System'), 'the re-run is in the audit trail'); // prettier-ignore
           assert.deepEqual(errors, []);
           console.log(`SECOND START: the rally goes on, ${ok.length} runs and the correction are there (${s.from})`);
+          require('./qa-completion.cts').complete();
           app.exit(0);
         }
       } catch (error) {

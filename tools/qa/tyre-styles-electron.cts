@@ -1,5 +1,5 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/tyre-styles');fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/tyre-styles-'+process.pid));app.disableHardwareAcceleration();let done=false;setTimeout(()=>app.exit(2),90000).unref();
+const out=require('./pictures.cjs').folder('tyre-styles');fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/tyre-styles-'+process.pid));app.disableHardwareAcceleration();let done=false;setTimeout(()=>app.exit(2),90000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
  const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()'),wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));

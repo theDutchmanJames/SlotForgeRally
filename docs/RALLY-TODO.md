@@ -50,6 +50,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 
 The app still carries the engine of the lap race of SlotForge Timing, without a page that opens it. It is taken out step by step, by the plan in [WP10-REMOVAL.md](WP10-REMOVAL.md).
 
+- **Ambient sounds** know only the events of a lap race (a lap, the pits). Decide which of a rally start them, or take them out.
 - **`package.json`** has test scripts with names of the lap race.
 
 ### WP8 step 4: the lap-race game files (a list, nothing is removed yet)

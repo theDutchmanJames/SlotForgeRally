@@ -2,14 +2,14 @@
 // Build a test-only launcher. The QA entry redirects all data before requiring
 // the unchanged production main.js. Never run a normal package on a real profile.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),{randomUUID}=require('node:crypto');
-const root=path.resolve(__dirname,'../..'),out=path.resolve(root,'../outputs/startup-feedback/portable'),pkg=require('../../package.json');
+const root=path.resolve(__dirname,'../..'),out=require('./pictures.cjs').folder('startup-portable'),pkg=require('../../package.json');
 async function main(){
  if(process.platform!=='win32')throw Error('This checks the Windows portable launcher.');
  fs.mkdirSync(out,{recursive:true});
  const {build,Platform}=require('electron-builder');
  await build({projectDir:root,targets:Platform.WINDOWS.createTarget(['portable']),publish:'never',config:{
   extraMetadata:{main:'tools/qa/startup-electron.cts'},
-  files:[...pkg.build.files,'tools/qa/startup-electron.cts','tools/qa/qa-completion.cts','tools/qa/file-diagnostics.cts'],
+  files:[...pkg.build.files,'tools/qa/startup-electron.cts','tools/qa/qa-completion.cts','tools/qa/ends.cjs','tools/qa/pictures.cjs','tools/qa/file-diagnostics.cts'],
   directories:{output:path.join(out,'package')},electronDist:path.join(root,'node_modules/electron/dist'),npmRebuild:false,
   portable:{...pkg.build.portable,artifactName:'Rally-Startup-QA.exe'}
  }});

@@ -24,7 +24,7 @@ app.on('browser-window-created', (_e: Electron.Event, win: Electron.BrowserWindo
         assert(nodes[0].el.classList.contains('lcstripe-side')&&!/lcstripe/.test(nodes[1].el.className),'the live screen draws the accent, and nothing of the old setting');const side=getComputedStyle(nodes[0].el,'::after');assert(side.borderLeftWidth!=='0px'&&side.backgroundImage==='none','side stripe follows the rounded border edge');const probe=document.createElement('div');probe.style.backgroundColor='var(--panel)';host.appendChild(probe);assert(getComputedStyle(nodes[1].el).backgroundColor===getComputedStyle(probe).backgroundColor,'neutral theme background');host.remove();
         return {realEditor:true,database:true,copy:true,reopen:true,undoRedo:true,liveScreen:true,curvedSideStripe:true};
       })()`);
-      console.log('ELECTRON LANE STYLES PASSED ' + JSON.stringify(result)); clearTimeout(timeout); app.quit();
+      console.log('ELECTRON LANE STYLES PASSED ' + JSON.stringify(result)); clearTimeout(timeout); require('./qa-completion.cts').complete(); app.quit();
     } catch (x) { console.error(x); app.exit(1); }
   });
 });

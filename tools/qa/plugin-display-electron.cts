@@ -3,7 +3,7 @@
 // widgets in the Layout Editor with their settings, its page and its tool, and at 20:43 of the sample night on a live window, in a playlist and on a browser
 // screen, where no plugin runs. While the rally runs nothing can be started or changed. A plugin that is stopped, gone, slow or crashed says so on its
 // widgets, and the rally goes on. A live window gets a page with plugins ready out of sight: it comes on whole, at its right size, and no task works over
-// 50 ms; one that answers late or never holds no page up. A plugin made for a lap race and one for SlotForge Timing are refused. Pictures: outputs/plugin-display.
+// 50 ms; one that answers late or never holds no page up. A plugin made for a lap race and one for SlotForge Timing are refused. Pictures: pictures.cjs.
 // Run with: npm run test:plugins:display:electron
 const { app, dialog, BrowserWindow, screen } = require('electron'),
   fs = require('node:fs'),
@@ -13,7 +13,7 @@ const Scene = require('./fixtures/hall-scene.cts'),
   { make } = require('../fixtures/rally-display-plugin.cjs'),
   oldPack = require('../fixtures/old-plugin.cjs').make();
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/plugin-display'),
+  out = require('./pictures.cjs').folder('plugins:display'),
   PORT = Number(process.env.QA_PORT) || 18795;
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
@@ -90,7 +90,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     if (!main && url.endsWith('index.html')) {
       main = win;
       go(win).then(
-        () => (clearTimeout(timer), console.log('PLUGIN DISPLAY ELECTRON PASSED: ' + out), app.exit(0)),
+        () => (clearTimeout(timer), console.log('PLUGIN DISPLAY ELECTRON PASSED: ' + out), require('./qa-completion.cts').complete(), app.exit(0)),
         async error => {
           console.error(error, errors.slice(0, 8));
           await shot(win, 'failure').catch(() => {});

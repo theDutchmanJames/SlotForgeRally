@@ -6,7 +6,7 @@ const { app, dialog } = require('electron'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7h');
+  out = require('./pictures.cjs').folder('help');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'help-'));
@@ -182,6 +182,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       );
       console.log('PASS Help on every page, pictures in ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e, bad, errors);
