@@ -237,6 +237,8 @@ const LiveShowLib = (function (root: any) {
       const late: { one: One; html: string | null }[] = [],
         fonts = Frame.fontEpoch?.() ?? 0;
       let did = false;
+      // (what a widget is got ready for: the same text in the same fonts)
+      const goal = (html: string) => fonts + plain(html);
       const more = (ms: number) => !did || performance.now() - since < ms;
       const put = (one: One) => {
         one.work?.return();
@@ -255,10 +257,10 @@ const LiveShowLib = (function (root: any) {
       late.sort((a, b) => rank(a.one) - rank(b.one));
       for (const { one, html } of late) {
         if (!more(READY)) break;
-        while (html && more(READY) && (one.work || !(one.ready && one.for === plain(html)))) {
+        while (html && more(READY) && (one.work || !(one.ready && one.for === goal(html)))) {
           if (!one.work) {
-            if (one.tries++ > 2) break;
-            Object.assign(one, { work: RallyWidgets.prepare(one.list[0], html), for: plain(html), ready: false });
+            if (one.tries++ > 4) break;
+            Object.assign(one, { work: RallyWidgets.prepare(one.list[0], html), for: goal(html), ready: false });
           }
           did = true;
           if (one.work!.next().done) Object.assign(one, { work: null, ready: true });
@@ -276,9 +278,10 @@ const LiveShowLib = (function (root: any) {
         return;
       }
       if (!before) return;
-      // (the page that is still on: its clocks go on)
+      // (the page that is still on: its clocks go on. Not when a font has loaded: the canvas would measure every widget of it again, all in this frame)
       const was = { ...S, ...before.look };
-      for (const { list } of before.ones) {
+      for (const { list, fonts: had } of before.ones) {
+        if (had !== fonts) continue;
         const n = list[0];
         if (n.last && (!RallyWidgets.TYPES.has(n.w.type) || Timing.content(n.w, was).html === n.last[0])) LiveCanvas.paint(list, was);
       }

@@ -429,7 +429,7 @@ async function go(win: Electron.BrowserWindow) {
     const long = here.filter(
       e =>
         /RunTask|RunNormalPriorityTask/.test(e.name) &&
-        e.dur > 50000 &&
+        (e.dur > 50000 || e.tdur > 35000) && // (what comes near the limit is named too)
         !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)
     );
     const tasks = long

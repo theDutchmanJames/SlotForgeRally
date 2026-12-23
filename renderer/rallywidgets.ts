@@ -1496,6 +1496,7 @@ const RallyWidgetsLib = (function (root: any) {
   // the look or the length of a text changed: other digits have the same width.
   const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
   // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
+  // (more of them than `ready` below holds: what is ready has its size here)
   const before = new Map<string, { size: number; ok: boolean }>();
   const MIN = 5;
   function fit(host: HTMLElement | null | undefined, w: any): boolean {
@@ -1580,7 +1581,7 @@ const RallyWidgetsLib = (function (root: any) {
     set(last);
     const ok = inside();
     sized.set(host, { key, size: last, ok });
-    if (before.size >= 200) before.delete(before.keys().next().value!);
+    if (before.size >= 1000) before.delete(before.keys().next().value!);
     before.set(known, { size: last, ok });
     return ok;
   }
@@ -1606,6 +1607,7 @@ const RallyWidgetsLib = (function (root: any) {
     fonts = now;
     const known = [
       n.w.type,
+      n.el.className,
       n.el.clientWidth,
       n.el.clientHeight,
       JSON.stringify(n.w.typography || n.w.textSize || null),
