@@ -40,6 +40,8 @@ answered as saved is on the disk.
 Every write is one command in one transaction with an id of its own (`sqlite-working.ts`). A second try with the same id gets the first answer and saves nothing
 twice.
 
+<!-- after-lap-engine: say here what happens to the rows of the lap race (docs/RALLY-TODO.md, "WP8 step 4", table 5) and check the names of the files above -->
+
 ## While a rally runs
 
 - An accepted run is saved at once.

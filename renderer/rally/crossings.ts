@@ -6,6 +6,9 @@
 // The filters, in this order: blackout (same role and lane), keyboard merge, shortest lap, the stage's roles.
 // A car that left before the green and is on the start line again sooner after it than any car can drive a lap (rc.freeUs) was put back: that crossing is its
 // start ('startAgain'), not a lap. What a person says about it goes first (begin.early). The jump start itself stays what it was.
+// Lap stages, standing behind the line: the first crossing after the green is the departure, but when it comes so late that the car can have driven a lap
+// by then (lateAfter), it may as well be that lap and the start beam missed the car. The run then has the flag 'lateStart' until a person says which of
+// the two it was (begin.early); until then it counts as the departure.
 // A run waits for its go (green, power on, the desk's start, or the first crossing after arm()); what is seen before that is 'beforeStart', except the
 // departure of a standing car, which may be early (a jump start).
 const RallyCrossingsLib = (function (root: any) {
@@ -13,6 +16,10 @@ const RallyCrossingsLib = (function (root: any) {
   type Crossing = SF.RallyCrossing;
   const isKey = (c: Crossing) => c.source === 'keyboard';
   const other = (lane: SF.RallyLane): SF.RallyLane => (lane === 1 ? 2 : 1);
+  // From when on the first crossing after the green can be the end of a lap: the setting; else two thirds of the fastest lap seen on this stage (no car is
+  // that much faster); else the shortest lap that its length allows.
+  const lateAfter = (rc: SF.RallyRunCfg, lapUs?: number) =>
+    rc.lateUs ?? (lapUs ? Math.max(rc.lateMinUs, Math.round((lapUs * 2) / 3)) : rc.freeUs);
   const splitNo = (role: string) => (role.startsWith('split') ? Number(role.slice(5)) : 0);
 
   // whether a stage uses a role at all
@@ -105,8 +112,10 @@ const RallyCrossingsLib = (function (root: any) {
       const isStart = role === startRole && (rc.kind !== 'crossover' || lane === rc.startLane);
       if (standing) {
         // the departure (never a key press); it can be early
-        if (!departed && isStart && !key) {
+        const late = rc.kind !== 'p2p' && go !== null && t - go >= lateAfter(rc, begin.lapUs);
+        if (!departed && isStart && !key && !(late && begin.early === 'lap')) {
           departed = true;
+          if (late && !begin.early) flags.add('lateStart');
           departureUs = lineUs = t;
           if (rc.clockFrom === 'departure' && go !== null) {
             startUs = Math.max(t, go);
@@ -134,7 +143,12 @@ const RallyCrossingsLib = (function (root: any) {
         departed = true;
       } else if (startUs === null) {
         const first = isStart && (rc.startType === 'flying' ? begin.armUs === undefined || t >= begin.armUs : key);
-        if (!first) return 'beforeStart';
+        if (!first) {
+          // (from point to point a beam further on cannot see a car that did not pass the start)
+          if (rc.kind === 'p2p' && rc.startType === 'flying' && !key && role !== startRole && (begin.armUs === undefined || t >= begin.armUs)) flags.add('startMissed'); // prettier-ignore
+          return 'beforeStart';
+        }
+        flags.delete('startMissed');
         startUs = lineUs = t;
         startBy = rc.startType === 'flying' ? 'crossing' : 'manual';
         if (key) manual = true;
@@ -231,7 +245,7 @@ const RallyCrossingsLib = (function (root: any) {
   // what a key press means now ('next' → the role the stage expects), null when it means nothing
   const nextRole = (raw: readonly Crossing[], rc: SF.RallyRunCfg, begin: SF.RallyBegin) => walk(raw, rc, begin).expected;
 
-  const api = { used, walk, nextRole };
+  const api = { used, walk, nextRole, lateAfter };
   root.RallyCrossings = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

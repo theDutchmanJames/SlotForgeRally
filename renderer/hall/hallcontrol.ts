@@ -554,11 +554,12 @@ const HallControlLib = (function (root: any) {
     if (!box || monitor === 'hide' || typeof LiveShow === 'undefined') return;
     LiveHost.tick(); // (a hall that has just opened: its first frame)
     const screen = ScreenSet.clean({ id: 'race-screen', layout: 'rally-hall-control', finish: false })!;
-    race = LiveShow.create(box, { screen, source: LiveHost, onCommand: (stage, name) => void widget(stage, name) });
+    race = LiveShow.create(box, { screen, source: LiveHost, onCommand: (stage, name, lane) => void widget(stage, name, lane) });
   }
   // a run or hall button of a rally widget: what the same button of the desk does
-  async function widget(stage: number, name: string) {
+  async function widget(stage: number, name: string, lane?: SF.RallyLane) {
     if (!session) return;
+    if (lane) setLane(stage, lane); // (two cars at once: the button of that car)
     if (!stage) {
       (({ hallStop, nextSlot, announce }) as Record<string, () => unknown>)[name]?.();
       return;
@@ -767,7 +768,10 @@ const HallControlLib = (function (root: any) {
     if (v.lane) return setLane(stage, Number(v.lane) as SF.RallyLane);
     // (a pressed button lets go of the keyboard: Space and Enter belong to the desk)
     if (ev.detail) b.blur();
-    if (v.cap) cap(stage, v.cap as SF.HallCapId);
+    if (v.was) {
+      const o = session!.command(stage, 'startWas', { was: v.was as 'start' | 'lap' });
+      if (o.error) fail(stage, o.error);
+    } else if (v.cap) cap(stage, v.cap as SF.HallCapId);
     else if ('results' in v) RallyResults.open();
     else if ('service' in v) ServicePark.open(session!);
     else if (v.hall === 'slot') nextSlot();

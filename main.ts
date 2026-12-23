@@ -39,6 +39,20 @@ for (const level of ['error', 'warn'] as const) {
   };
 }
 
+// LEAVE THIS IN. On Windows, Chromium starts the process of every new page in the lowest priority class ("idle") and gives it normal priority only when the
+// page is there, also for a window that is shown. When other programs keep the processor full, that process gets almost no turn: a page of a few lines took
+// 40 to 57 s, so a live screen on a TV stayed empty and a PDF never came. With this switch it took about 0.3 s, 1.5 s at the most. backgroundThrottling: false
+// does not help against it. (Measured with Electron 45; tests/pagepriority.test.ts looks after this line.)
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+// LEAVE THIS IN TOO. This process takes the crossings in and its storage worker writes them, so on a full computer it goes one step before the others (never
+// more: the pages and the rest of the computer need their turn). From a key in Hall Control to everything stored, with four live screens on a full computer,
+// 129 or 130 presses each: the slowest 5 % took 0.5 s or more, against 1.2 s with the switch alone and 1.8 s with neither; none took over 1 s.
+try {
+  os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL);
+} catch (error) {
+  console.warn('The app keeps its normal priority:', error); // (a system that does not allow it: everything works, only slower on a full computer)
+}
+
 // One place for the data, whether the app is started from the folder, installed or run as the portable .exe
 // SlotForge Rally is not published anywhere yet: no update check until its releases have a place (then set this to true)
 const RELEASES_PUBLISHED: boolean = false;

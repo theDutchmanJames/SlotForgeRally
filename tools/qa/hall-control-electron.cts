@@ -125,7 +125,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await key('F4');
       assert.match(await run(`return HallControl.session().scene(4).message(4).text;`), /DS-200 times this stage/);
       const cars = `document.querySelector('[data-desk="4"]').innerText`;
-      const light = `RaceCheck.build({stages:StageSources.light(state.settings)}).sections.flatMap(s=>s.items).find(i=>/Snow Pass/.test(i.title)).title`;
+      const light = `RallyCheck.timing(StageSources.views(state.settings)).find(i=>/Snow Pass/.test(i.title)).title`;
       await run(`Fake.ds.setConnected(false);await new Promise(r=>setTimeout(r,200));`);
       assert.match(await run(`return ${cars};`), /lost · F4 times it/);
       assert.equal(await run(`return document.querySelectorAll('.rh-hb-pills .rh-lost').length;`), 1, 'the bar says it too');
@@ -272,6 +272,52 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.match(card, /not started yet.*17 \/ 105 runs/i);
       assert.ok(!/(^|\s)0\.00(\s|$)/.test(card), 'no 0.00 in the standings: ' + card);
       await run(`state.settings.theme='dark';applyTheme();await HallControl.close();`);
+
+      // ---- the start beam of the lap loop misses the car: the desk asks, and "It was a lap" counts from the green while the car drives ----
+      win.setContentSize(1600, 1000);
+      await run(`${demo}qaClock.rate(12);
+        const s=HallControl.session(),real=s.hall.crossing;let lost=0;
+        s.hall.crossing=c=>c.stage===1&&!lost++?{out:[],notices:[],changed:{stages:[],runs:[]}}:real(c);
+        s.command(1,'next');s.command(1,'arm');s.command(1,'start');`); // prettier-ignore
+      const lateDesk = () => run(`const s=HallControl.session(),a=s.hall.runs()[0]?.attempts.at(-1);return {text:document.querySelector('[data-desk="1"]').innerText.replace(/\\s+/g,' '),state:s.hall.desk(1).data.state,flags:a?.timing?.flags||[],laps:a?.timing?.laps.length??0,green:a?.greenUs,raw:(a?.raw||[]).map(c=>c.tUs),us:a?.timing?.measuredUs}`); // prettier-ignore
+      let late = await lateDesk();
+      for (let i = 0; i < 200 && !late.flags.includes('lateStart'); i++) await wait(50).then(async () => (late = await lateDesk()));
+      await run('qaClock.rate(0);');
+      await wait(300);
+      late = await lateDesk();
+      assert.match(late.text, /Late start, or the start beam missed the car.*It was a late start.*It was a lap/i);
+      assert.deepEqual([late.state, late.laps], ['Running', 0]);
+      for (const width of [1600, 900]) {
+        win.setContentSize(width, 1000);
+        await wait(400);
+        const fits = await run(`return [...document.querySelectorAll('[data-desk="1"] [data-was]')].every(b=>{const p=b.closest('.rh-band').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.right<=p.right+1&&r.bottom<=p.bottom+1&&b.scrollWidth<=b.clientWidth+1;});`); // prettier-ignore
+        assert.ok(fits, `the two buttons fit in the desk at ${width} px`);
+        await shot(`11-late-start-${width}-dark`);
+      }
+      win.setContentSize(1600, 1000);
+      await run(`document.querySelector('[data-desk="1"] [data-was="lap"]').click();`);
+      await wait(300);
+      late = await lateDesk();
+      assert.deepEqual([late.laps, late.flags], [1, ['noDeparture']], 'the lap counts at once');
+      await run('qaClock.rate(12);');
+      for (let i = 0; i < 200 && late.state !== 'Finished'; i++) await wait(50).then(async () => (late = await lateDesk()));
+      assert.deepEqual([late.state, late.us], ['Finished', late.raw[2] - late.green], 'from the green to the third crossing');
+      await run(
+        `HallControl.session().command(1,'accept');RunReview.open(HallControl.session(),HallControl.session().hall.runs()[0].runId);`
+      );
+      await wait(400);
+      const said: string = await run(`return document.querySelector('dialog.rh-ww').innerText.replace(/\\s+/g,' ');`);
+      assert.match(said, /It was a late start.*It was a lap/i);
+      await run(`document.querySelector('dialog.rh-ww [data-late="start"]').click();`);
+      await wait(400);
+      assert.match(
+        await run(`return document.querySelector('dialog.rh-ww').innerText;`),
+        /has no finish/,
+        'as a late start a lap is missing'
+      );
+      await shot('11-late-start-detail-1600-dark');
+      await run(`document.querySelector('dialog.rh-ww [data-close]').click();await HallControl.close();`);
+      console.log('LATE START PASS');
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
       clearTimeout(timer);

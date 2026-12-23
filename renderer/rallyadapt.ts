@@ -102,20 +102,22 @@ const RallyAdaptLib = (function (root: any) {
   // ---- what a widget reads ----
   // One reading per frame, stage, car and moment serves every widget that asks for it.
   let last: { f: unknown; now: number; set: unknown; map: Map<string, any> } | null = null; // any: the values, by their keys
-  function read(S: Shared, stage: number | null, entryId?: string | null): any {
+  function read(S: Shared, stage: number | null, entryId?: string | null, lane = 0): any {
     const f = S.rally!,
       now = S.nowUs ?? f.at.us;
     // (the settings say in which unit a speed is)
     if (!last || last.f !== f || last.now !== now || last.set !== V.settings()) last = { f, now, set: V.settings(), map: new Map() };
-    const key = `${stage}|${entryId || ''}`;
-    if (!last.map.has(key)) last.map.set(key, V.read(f, F.stageAt(f, stage), now, entryId));
+    const key = `${stage}/${lane}|${entryId || ''}`;
+    if (!last.map.has(key)) last.map.set(key, V.read(f, F.deskAt(f, stage, lane), now, entryId));
     return last.map.get(key);
   }
+  // (two cars at once: the lane the widget is set to)
+  const laneOf = (w: { opt?: Record<string, unknown> }) => Number(w.opt?.stageLane) || 0;
   /** the values of a widget: of its stage, of the car of its row, or of the event */
   function values(w: any, S: Shared): any {
     // any: a widget (its options are read by key); a cell of a row brings entryId
     if (w.entryId) return read(S, null, w.entryId);
-    return read(S, STAGE.has(w.type) || RW().isStageWidget(w) ? RW().stageOf(w, S).stage : null);
+    return read(S, STAGE.has(w.type) || RW().isStageWidget(w) ? RW().stageOf(w, S).stage : null, null, laneOf(w));
   }
 
   // ---- the drawing ----
@@ -171,11 +173,7 @@ const RallyAdaptLib = (function (root: any) {
       v = values(w, S),
       row = !!w.entryId;
     if (type === 'pluginlane' || type === 'pluginrace') return (node ? require!('./plugindisplay.js') : root.PluginDisplay).content(w, S, type === 'pluginlane' ? RW().stageOf(w, S).stage : null); // prettier-ignore
-    const s = row
-        ? f.stages.find(x => x.run?.entryId === w.entryId) || null
-        : STAGE.has(type)
-          ? F.stageAt(f, RW().stageOf(w, S).stage)
-          : null,
+    const s = row ? F.deskOfCar(f, w.entryId) : STAGE.has(type) ? F.deskAt(f, RW().stageOf(w, S).stage, laneOf(w)) : null,
       id = w.entryId || s?.run?.entryId,
       c = id ? f.cars[id] : null;
     const say = (key: string) => esc(V.text({ timing: { ...f.timing, ...(o.dp ? { dp: Number(o.dp) } : {}) } }, key, v[key]) || (V.BY.get(key)?.kind === 'text' ? '' : V.DASH)); // prettier-ignore
@@ -193,7 +191,7 @@ const RallyAdaptLib = (function (root: any) {
         part: (n: SF.ComposeBlock) => root.WidgetThemes?.partLook(n, w, S.layout) || null,
         component: (n: { component: string; options?: SF.WidgetOptions }) => {
           // (a standard widget inside: about the same car)
-          const child = { ...w, type: n.component, opt: { ...n.options, stageFrom: w.opt?.stageFrom, stageNo: w.opt?.stageNo, stageHold: w.opt?.stageHold } }; // prettier-ignore
+          const child = { ...w, type: n.component, opt: { ...n.options, stageFrom: w.opt?.stageFrom, stageNo: w.opt?.stageNo, stageHold: w.opt?.stageHold, stageLane: w.opt?.stageLane } }; // prettier-ignore
           return n.component === 'racechart' ? { html: '', state: S, render: (size: { width: number; height: number }) => T.content({ ...child, chartSize: size }, S) } : T.content(child, S); // prettier-ignore
         }
       });
@@ -406,6 +404,9 @@ const RallyAdaptLib = (function (root: any) {
   const FLASHES: [string, string][] = [['lap', 'Split or finish'], ['pb', 'Personal best'], ['record', 'Stage best or record'], ['class', 'Class best'], ['leader', 'New leader'], ['max', 'Max time']]; // prettier-ignore
   // A widget pulses when something happens on its stage: { key, kind, atUs }; the colours are those of "Flash at a split or finish".
   function event(f: SF.RallyFrame, s: SF.RallyFrameStage): { key: string; kind: string; atUs: number } | null {
+    // (two cars at once: it is about the lane where it happened)
+    const key = `${s.stage}:${s.change.n}`;
+    if (s.lanes) s = s.lanes.reduce((a, b) => (b.change.us > a.change.us ? b : a));
     const k = s.change.kind;
     if (!['split', 'finish', 'maxTime'].includes(k)) return null;
     const r = s.run?.result,
@@ -415,13 +416,13 @@ const RallyAdaptLib = (function (root: any) {
       const leads = f.standings.overall.some(x => x.entryId === r.entryId && x.pos === 1 && !x.block);
       kind = r.record || r.stageBest ? 'record' : leads ? 'leader' : r.classBest ? 'class' : r.pb ? 'pb' : '';
     } else if (k === 'split' && p?.gapUs != null) kind = p.gapUs <= 0 ? 'record' : (p.classGapUs ?? 1) <= 0 ? 'class' : '';
-    return { key: `${s.stage}:${s.change.n}`, kind, atUs: s.change.us };
+    return { key, kind, atUs: s.change.us };
   }
   /** called for a mounted widget on every frame of its canvas (LapHighlights.update) */
   function highlight(n: any, S: Shared, H: any) {
     // any: a mounted widget node, which keeps what it has seen; the module LapHighlights
     if (!S.rally || !RW().isStageWidget(n.w)) return;
-    const s = F.stageAt(S.rally, RW().stageOf(n.w, S).stage),
+    const s = F.deskAt(S.rally, RW().stageOf(n.w, S).stage, laneOf(n.w)),
       e = s && event(S.rally, s),
       key = e?.key || '',
       first = n.rallySeen === undefined,

@@ -118,11 +118,11 @@ if (!process.versions.electron) {
             // its source cannot change now
             out.refused=StageSources.refused(state.settings,StageSources.assign(state.settings,five[1],{device:'virtual'},five),five).map(x=>x.why);
             Fake.boards.set('A',false);await wait(250);
-            out.lost=[document.querySelector('[data-desk="2"]').innerText.includes('lost · F2 times it'),RaceCheck.build({stages:StageSources.light(state.settings)}).lights.timing,document.querySelectorAll('.rh-hb-pills .rh-lost').length];
+            out.lost=[document.querySelector('[data-desk="2"]').innerText.includes('lost · F2 times it'),RaceCheck.worst(RallyCheck.timing(StageSources.views(state.settings))),document.querySelectorAll('.rh-hb-pills .rh-lost').length];
             press('F2');await wait(1100);press('F2');
             out.manual=[st(2),s.hall.runs().find(r=>r.stage===2).attempts.at(-1).timing.manual];
             Fake.boards.set('A',true);await wait(250);
-            out.back=[RaceCheck.build({stages:StageSources.light(state.settings)}).lights.timing,document.querySelectorAll('.rh-hb-pills .rh-lost').length];
+            out.back=[RaceCheck.worst(RallyCheck.timing(StageSources.views(state.settings))),document.querySelectorAll('.rh-hb-pills .rh-lost').length];
             await HallControl.cap(2,'accept');
             // stage 4 on the box: a flying start and its own lap times
             const F=(c,ms)=>Fake.ds.feed(DsSim.frame({model:'ds200',seq:c+1,lane:1,counter:c,...(ms?{ms}:{marker:true})}));

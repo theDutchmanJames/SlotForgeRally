@@ -16,6 +16,7 @@ const freeLap = (s: Any) => Math.max(2e6, (s.lengthM / 15) * 1e6);
 const LAST: Record<string, (s: Any) => number> = {
   lapLoop: s => s.laps,
   crossover: s => s.laps * 2,
+  longLoop: () => 1,
   pointToPoint: s => s.splits
 };
 // the time of one attempt, from its crossings
@@ -40,6 +41,8 @@ function timeOf(stage: Any, attempt: Any, crossings: Any[]): number | null {
   if (stage.start !== 'flying') while (seen.length > 1 && seen[1].tUs < attempt.greenUs) seen.splice(1, 1); // prettier-ignore
   // (over the line before the green and back behind it: the next crossing, sooner than any lap, is the start)
   if (stage.start !== 'flying' && seen.length > 1 && seen[0].tUs < attempt.greenUs && seen[1].tUs >= attempt.greenUs && seen[1].tUs - attempt.greenUs < freeLap(stage)) seen.shift(); // prettier-ignore
+  // (somebody said that the late first crossing was a lap: the start sensor missed the car, and it left at the green)
+  if (attempt.startWas === 'lap') seen.unshift({ lane: 1, tUs: null });
   // (a crossover starts on lane 1; seen on lane 2 first, then the start sensor missed the car: it left at the green)
   if (stage.type === 'crossover' && seen[0]?.lane === 2) seen.unshift({ lane: 1, tUs: null });
   // (a crossover: twice the same lane after each other, then the sensor of the other lane missed the car in between)

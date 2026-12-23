@@ -43,10 +43,22 @@ const ReportLib = (function (root: any) {
     </style></head><body class="${mono ? 'pdf-mono' : 'pdf-colour'}">${body}</body></html>`;
   }
   const mark = '<span class="rp-mark"><!--SF-PDF-WORDMARK--></span>';
-  /** the head of a page: a small line above, the title, a line below it, and the date of today at the right */
-  function head({ kicker, title, sub, right }: { kicker: string; title: string; sub: string; right?: string }) {
+  /** the head of a page: a small line above, the title, a line below it, and the date of today at the right (dated: false leaves it out) */
+  function head({
+    kicker,
+    title,
+    sub,
+    right,
+    dated = true
+  }: {
+    kicker: string;
+    title: string;
+    sub: string;
+    right?: string;
+    dated?: boolean;
+  }) {
     const d = new Date();
-    return `<header class="rp-head"><div class="rp-ht"><span class="rp-k">${esc(kicker)}</span><h1>${esc(title)}</h1><p class="rp-meta">${sub}</p></div><div class="rp-hr">${right || ''}<span class="rp-date"><b>${d.getDate()}</b><small>${esc(d.toLocaleString('en-GB', { month: 'short' }))} ${d.getFullYear()}</small></span></div></header><div class="rp-check" aria-hidden="true"></div>`;
+    return `<header class="rp-head"><div class="rp-ht"><span class="rp-k">${esc(kicker)}</span><h1>${esc(title)}</h1><p class="rp-meta">${sub}</p></div><div class="rp-hr">${right || ''}${dated ? `<span class="rp-date"><b>${d.getDate()}</b><small>${esc(d.toLocaleString('en-GB', { month: 'short' }))} ${d.getFullYear()}</small></span>` : ''}</div></header><div class="rp-check" aria-hidden="true"></div>`;
   }
 
   // A page to print: the QR code of a network address, big enough to scan from a print on the wall
@@ -91,7 +103,7 @@ const ReportLib = (function (root: any) {
     return printDoc({ title, mono, extra: '@page { size: A4; margin: 14mm 16mm; }' + extra, body });
   }
 
-  const api = { qrHtml, rulesHtml, CREDIT };
+  const api = { qrHtml, rulesHtml, CREDIT, printDoc, head, mark };
   root.Report = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

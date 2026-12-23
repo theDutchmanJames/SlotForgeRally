@@ -126,6 +126,8 @@ const RallyStageLib = (function (root: any) {
       // (a long loop has no shortest lap unless the stage itself sets one)
       minLapUs: s.type === 'longLoop' && cfg.source?.['timing.minLapSec'] !== 'stage' ? 0 : U.fromSec(t.minLapSec),
       freeUs: U.fromSec(free),
+      lateUs: t.lateStartSec > 0 ? U.fromSec(t.lateStartSec) : null,
+      lateMinUs: U.fromSec(own ? t.minLapSec : FREE_SEC),
       mergeUs: U.fromMs(t.keyboardMergeMs),
       toleranceUs: U.fromMs(run.jump.toleranceMs),
       graceUs: U.fromMs(t.lateCrossingGraceMs),

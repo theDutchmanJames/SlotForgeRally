@@ -43,16 +43,27 @@ const LiveShowLib = (function (root: any) {
   // the club's designs of a chart and of a leaderboard's rows, and its picture sets: a widget finds its own by id, as on the race screen
   let designs: Record<'chartDesigns' | 'rowDesigns' | 'imageSets', unknown[]> = { chartDesigns: [], rowDesigns: [], imageSets: [] };
   const isRally = (l: SF.WidgetLayout) => l.widgets.length > 0 && RallyEditor.isRally(l);
+  // On a very busy computer the storage can have too many questions waiting. It says so at once, and has room again a moment later: asked again, as a
+  // screen would else go without the club's layouts and charts until it is loaded again.
+  async function read(kind: Parameters<typeof api.list>[0], left = 5): Promise<unknown[]> {
+    try {
+      return await api.list(kind);
+    } catch (e) {
+      if (!left || !/queue is full/.test(String(e))) throw e;
+      await new Promise(r => setTimeout(r, 200 * (6 - left)));
+      return read(kind, left - 1);
+    }
+  }
   /** reads the club's own layouts (Customization), which are used when they hold rally widgets, and its designs */
   async function load(): Promise<void> {
     try {
-      stored = ((await api.list('layouts')) as unknown as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
+      stored = ((await read('layouts')) as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
     } catch (e) {
       console.error('The layouts could not be read:', e);
     }
     try {
       // (a phone or browser may not read the picture sets: they are drawn without)
-      const [chartDesigns, rowDesigns, imageSets] = await Promise.all([api.list('chartdesigns'), api.list('rowdesigns'), api.web ? [] : api.list('imagesets')]), // prettier-ignore
+      const [chartDesigns, rowDesigns, imageSets] = await Promise.all([read('chartdesigns'), read('rowdesigns'), api.web ? [] : read('imagesets')]), // prettier-ignore
         now = { chartDesigns, rowDesigns, imageSets } as typeof designs;
       // (the same objects as long as nothing changed: a chart that is drawn is kept by its design)
       if (JSON.stringify(now) !== JSON.stringify(designs)) designs = now;
@@ -108,7 +119,7 @@ const LiveShowLib = (function (root: any) {
     /** draws at most this often (ms between); 0: every frame */
     every?: number;
     /** the buttons in the layout work */
-    onCommand?: (stage: number, command: string) => void;
+    onCommand?: (stage: number, command: string, lane?: SF.RallyLane) => void;
     onView?: (v: SF.LiveScreenView) => void;
     /** shows what another window says it shows, instead of playing by itself (null: it plays by itself) */
     mirror?: () => SF.LiveScreenView | null;
@@ -170,7 +181,14 @@ const LiveShowLib = (function (root: any) {
     const since = performance.now();
     turn = null;
     for (const step of waiting) {
-      if (step()) break;
+      // (a picture that fails is given up until its next drawing: it would stay in front, and no other picture would ever get its turn)
+      let more = false;
+      try {
+        more = step();
+      } catch (e) {
+        console.error('A picture of a screen could not be drawn:', e);
+      }
+      if (more) break;
       waiting.delete(step);
       if (performance.now() - since >= DRAW) break;
     }
@@ -434,7 +452,7 @@ const LiveShowLib = (function (root: any) {
     host.addEventListener('click', click);
     function click(ev: MouseEvent) {
       const c = o.onCommand && RallyWidgets.commandOf(ev.target as Element);
-      if (c) o.onCommand!(c.stage, c.command);
+      if (c) o.onCommand!(c.stage, c.command, c.lane);
       else if (RallyWidgets.pickClass(ev.target as Element, rallyScreen)) now();
     }
     return {
@@ -594,7 +612,7 @@ const LiveShowLib = (function (root: any) {
     }, 1000);
   }
 
-  const pub = { create, follow, mountWindow, load, designs: () => designs, layout, choices, nameOf, noteOf, needsStage };
+  const pub = { later, create, follow, mountWindow, load, designs: () => designs, layout, choices, nameOf, noteOf, needsStage };
   root.LiveShow = pub;
   if (typeof module !== 'undefined') module.exports = pub;
   return pub;

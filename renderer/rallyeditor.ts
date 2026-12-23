@@ -89,7 +89,8 @@ const RallyEditorLib = (function (root: any) {
     const b = sel.map(w => B.of(w)),
       from = same(b.map(x => x.from)),
       stage = same(b.map(x => x.stage)),
-      hold = same(b.map(x => x.hold));
+      hold = same(b.map(x => x.hold)),
+      lane = same(b.map(x => x.lane));
     const row = (k: string, title: string, words: string, more = '') =>
       `<div class="rl-choice${from === k ? ' on' : ''}"><button type="button" data-rl-from="${k}" aria-pressed="${from === k}"><b>${title}</b><small>${words}</small></button>${from === k ? more : ''}</div>`;
     const seg = (key: string, list: number[], on: number | undefined, unit = '') => `<span class="lt-seg" role="group">${list.map(n => `<button type="button" data-rl-${key}="${n}" aria-pressed="${n === on}"${n === on ? ' class="on"' : ''}>${n}${unit}</button>`).join('')}</span>`; // prettier-ignore
@@ -97,12 +98,12 @@ const RallyEditorLib = (function (root: any) {
       row('fixed', 'A fixed stage', 'Always this stage, whatever the screen.', seg('stage', Array.from({ length: Math.max(STAGES, stage || 0) }, (_, i) => i + 1), stage)) + // prettier-ignore
       row('screen', "This screen's stage", 'The stage set for the screen in Live Screens. For stage-side layouts.') +
       row('follow', 'Follow the active stage', `Jumps to the stage where something just happened and holds it for ${hold ?? 'some'} seconds.`, seg('hold', [4, 8, 15, 30], hold, ' s')) // prettier-ignore
-    }</div>`;
+    }<span class="insp-k">Two cars at once</span><span class="lt-seg" role="group" aria-label="Two cars at once">${(['Both cars', 'Lane 1', 'Lane 2'] as const).map((t, i) => `<button type="button" data-rl-lane="${i}" aria-pressed="${i === lane}"${i === lane ? ' class="on"' : ''}>${t}</button>`).join('')}</span><small class="rl-note">For a stage with a car on each lane. A widget with one value, such as a name, shows the lane where most is going on, unless you choose one.</small></div>`; // prettier-ignore
   }
   /** a click in that panel; true when it changed the widgets */
   function click(b: HTMLElement, sel: Any[]): boolean {
     const d = b.dataset,
-      set = d.rlFrom ? { from: d.rlFrom as Any } : d.rlStage ? { stage: Number(d.rlStage) } : d.rlHold ? { hold: Number(d.rlHold) } : null; // prettier-ignore
+      set = d.rlFrom ? { from: d.rlFrom as Any } : d.rlStage ? { stage: Number(d.rlStage) } : d.rlHold ? { hold: Number(d.rlHold) } : d.rlLane ? { lane: Number(d.rlLane) as Any } : null; // prettier-ignore
     if (!set) return false;
     sel.forEach(w => (w.opt = B.set(w, set).opt));
     return true;
@@ -124,7 +125,7 @@ const RallyEditorLib = (function (root: any) {
   const badge = (w: Any) => {
     if (!onStage(w)) return '';
     const b = B.of(w);
-    return `<span class="lw-lane rl-badge">${b.from === 'fixed' ? 'S' + b.stage : b.from === 'follow' ? 'Active' : 'Screen'}</span>`;
+    return `<span class="lw-lane rl-badge">${b.lane ? `L${b.lane} · ` : ''}${b.from === 'fixed' ? 'S' + b.stage : b.from === 'follow' ? 'Active' : 'Screen'}</span>`;
   };
 
   // ---- the check ----
@@ -173,6 +174,7 @@ const RallyEditorLib = (function (root: any) {
     ['call', 'Car to the line', 'called', 3],
     ['count', 'Countdown', 'countdown', 5],
     ['run', 'Running', 'now', 4],
+    ['two', 'Two cars at once', 'two', 3],
     ['split', 'Split', 'split', 2],
     ['finish', 'Finish', 'finish', 2],
     ['max', 'Max time', 'maxTime', 3],

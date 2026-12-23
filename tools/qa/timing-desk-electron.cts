@@ -164,7 +164,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await page('desk');
       assert.match(await text(), /5 stages, 3 sources, all answering/i);
       await shot('desk');
-      assert.equal(await run(`return RaceCheck.build({stages:StageSources.light(state.settings)}).lights.timing`), 'warn', 'the older sketch');
+      assert.equal(await run(`return RaceCheck.worst(RallyCheck.timing(StageSources.views(state.settings)))`), 'warn', 'the older sketch');
       await click('[data-sh-adv="1"]');
       await shot('desk-advanced');
       await click('[data-sh-adv=""]');

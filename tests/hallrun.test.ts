@@ -80,7 +80,7 @@ test('the virtual hall drives every kind of stage from the call to the result', 
   );
 });
 // one run on a stage of the demo rally, its crossings given by hand: seconds after the arming (flying) or the green, and the lane
-function oneRun(stage: number, list: [number, number?][]) {
+function oneRun(stage: number, list: [number, number?][], say: Record<number, 'start' | 'lap'> = {}) {
   const Desk = require('../renderer/hall/stagedesk.js'),
     Review = require('../renderer/hall/runreview.js'),
     Book = require('../renderer/results/resultsbook.js'),
@@ -114,6 +114,9 @@ function oneRun(stage: number, list: [number, number?][]) {
     to(zero + t + 0.02);
     s.take(hall.crossing({ stage, role: 'lap', ...(lane ? { lane } : {}), tUs: Math.round((zero + t) * 1e6), source: 'board:A' }));
     seen.push({ state: hall.desk(stage).data.state, ...screens(), says: s.scene(stage).message(stage)?.text || '' });
+    const was = say[seen.length - 1]; // (the button pressed after this crossing)
+    if (was) assert.equal(s.command(stage, 'startWas', { was }).error, undefined);
+    if (was) Object.assign(seen[seen.length - 1], { said: Desk.html(stage, s.scene(stage)) });
   }
   const id = hall.runs()[0].runId,
     review = () => {
@@ -125,7 +128,18 @@ function oneRun(stage: number, list: [number, number?][]) {
   s.command(stage, 'accept');
   const book = Book.make({ sc: s.scene(1), audit: hall.audit(), runs: hall.runs(), wall: s.clock.wall() }),
     { wall: _wall, ...result } = hall.results().find((r: Any) => r.runId === id);
-  return { seen, ...before, result, after: screens(), files: [Share.runRows(book), Share.matrixRows(book), Share.text(book, 'overall')] };
+  return {
+    s,
+    hall,
+    id,
+    html: () => Desk.html(stage, s.scene(stage)),
+    Review,
+    seen,
+    ...before,
+    result,
+    after: screens(),
+    files: [Share.runRows(book), Share.matrixRows(book), Share.text(book, 'overall')]
+  };
 }
 test('a crossing from before the arming that is reported after it is shown nowhere as a start or a lap: desk, frame of the screens and phones, run detail, files', () => {
   const laps: [number][] = [[2.5], [11.4], [20.4], [29.1], [38.1]],
@@ -148,6 +162,43 @@ test('a crossover whose start beam missed the car: the time and the laps are rig
   assert.equal(missed.story, 'The start beam did not see the car leave.');
   assert.deepEqual([seen.result.flags, seen.story], [[], 'Every beam saw the car.']);
   assert.doesNotMatch(seen.seen[4].desk, /did not see/);
+});
+test('a late first crossing on a lap loop: the desk asks which of the two it was, and the run detail as well', () => {
+  const laps: [number][] = [[14.2], [28.1], [42.3]],
+    lap = oneRun(1, laps, { 0: 'lap' });
+  assert.match(lap.seen[0].says, /Late start, or the start beam missed the car/);
+  assert.match(lap.seen[0].desk, /Running · lap 1 of 3 Late start, or the start beam missed the car .*It was a late start It was a lap/);
+  assert.match(lap.seen[0].said, /data-was="lap" aria-pressed="true"/, 'what was said stays to be seen');
+  assert.match(lap.seen[1].desk, /Running · lap 3 of 3/);
+  assert.equal(lap.seen[2].state, 'Finished');
+  // by hand: from the green to the third crossing
+  assert.deepEqual([lap.result.status, lap.result.measuredUs, lap.result.laps.map((l: Any) => l.cumUs)], ['ok', 42300000, [14200000, 28100000, 42300000]]); // prettier-ignore
+  assert.doesNotMatch(lap.html(), /data-was/, 'an accepted run is corrected in its detail');
+  // a late start is a run with all its laps after it
+  const start = oneRun(1, [...laps, [56.5]], { 0: 'start' });
+  assert.deepEqual([start.result.status, start.result.measuredUs, start.story], ['ok', 56500000, 'Every beam saw the car.']);
+  // nobody says anything: the question is there before accepting, and in the detail
+  const open = oneRun(1, [...laps, [56.5]]);
+  assert.deepEqual([open.result.measuredUs, open.seen[3].state], [56500000, 'Finished']);
+  assert.match(open.seen[3].desk, /Finished · check it Late start, or the start beam missed the car .*It was a late start It was a lap/);
+  assert.equal(open.story, 'Late start, or the start beam missed the car.');
+  const { Review } = open,
+    x = open.hall.detail(open.id),
+    draft = { ...Review.fresh(), mode: 'more', more: 'lap', reason: 'The start beam missed the car' };
+  assert.equal(Review.lateOf(x), true);
+  assert.match(
+    Review.left(x, open.s.scene(1), draft),
+    /data-late="start" aria-pressed="false">It was a late start.*data-late="lap" aria-pressed="true">It was a lap/
+  );
+  const o = open.s.take(open.hall.correct(open.id, Review.correctionOf(draft, true), open.s.ctx()));
+  assert.equal(o.error, undefined);
+  assert.equal(open.hall.results().find((r: Any) => r.runId === open.id).measuredUs, 42300000);
+  assert.equal(Review.lateOf(open.hall.detail(open.id)), true, 'and it can be said the other way again');
+});
+test('a late first crossing: the laps of the cars before it set the limit', () => {
+  const r = oneRun(1, [[0.3], [14.2], [28.1], [42.3]]);
+  assert.equal(r.hall.desk(1).host.bestLap(1), 13900000); // 28.1 - 14.2
+  assert.equal(r.hall.desk(2).host.bestLap(2), null);
 });
 test('a stage timed by the keyboard: its key is every beam, and a press can be taken back', () => {
   const { s, hall, go } = demo(['', 'keyboard']);
@@ -180,7 +231,7 @@ test('a night with a board on stages 1 to 3, a DS on 4, the key on 5: starts, li
   assert.deepEqual([of(4).inputs, of(4).outputs], ['lap line', 'no lights/power']);
   assert.deepEqual([of(5).inputs, of(5).outputs, of(5).keyNow], ['F5 is every beam', 'lights on the screen', true]);
   assert.deepEqual(sc.sources.map((p: Any) => [p.name, p.stages, p.state]), [['Hall board', [1, 2, 3], 'ok'], ['DS-200', [4], 'ok'], ['Keyboard', [5], 'ok']]); // prettier-ignore
-  assert.deepEqual(Src.light(settings, s.timing.stages).map((x: Any) => x.level), ['ok', 'ok', 'ok', 'ok', 'ok'], 'the Status Light says the same'); // prettier-ignore
+  assert.deepEqual(Src.views(settings, s.timing.stages).map((x: Any) => x.level), ['ok', 'ok', 'ok', 'ok', 'ok'], 'the Status Light says the same'); // prettier-ignore
   assert.match(Bar.pills(sc), /Hall board<\/b> Mega · COM3 · S1–3/);
   // the lights and the power of stage 2 are the board's; stage 5 has its lights on the screen
   s.commands(2, ['next', 'arm', 'start']);
@@ -220,7 +271,7 @@ test('a device that is lost and comes back during a run: the desk says it, the k
   const lost = s.scene(2).source(2);
   assert.deepEqual([lost.state, lost.text, lost.keyNow], ['bad', 'lost · F2 times it', true]);
   assert.equal(s.scene(2).sources[0].state, 'bad');
-  assert.equal(Src.light(settings, s.timing.stages)[1].level, 'bad');
+  assert.equal(Src.views(settings, s.timing.stages)[1].level, 'bad');
   go(1000);
   s.key(2);
   assert.equal(raw().length, 1);

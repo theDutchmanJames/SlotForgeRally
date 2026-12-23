@@ -146,3 +146,18 @@ test('the commentary: a puncture, a broken car, late from service, and rain that
   c.look();
   assert.deepEqual(said, [], 'switched off: no news');
 });
+
+test('the styles of the game widgets give no class of the rally widgets a second meaning', () => {
+  // (the row of the Damage widget was once called as the class for "fills the height": it put a grey box behind seven other widgets)
+  const fs = require('node:fs'),
+    path = require('node:path');
+  const last = (file: string): { selector: string; classes: string[] }[] =>
+    [...fs.readFileSync(path.join(__dirname, '..', 'renderer', file), 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{/g)] // prettier-ignore
+      .flatMap(m => m[1].split(/,(?![^()]*\))/))
+      .map(x => ({ selector: x.trim(), classes: [...x.trim().split(/[\s>+~]+/).pop()!.matchAll(/\.(rw-[\w-]+)/g)].map(c => c[1]) })); // prettier-ignore
+  const theirs = new Set(last('rallywidgets.css').flatMap(r => r.classes));
+  assert.ok(theirs.has('rw-grow') && theirs.size > 200, 'the classes of the rally widgets were read');
+  // (inside a widget of the game, named by a class of its own, they may look different: .rw-gfuel .rw-fig)
+  const own = (selector: string) => [...selector.matchAll(/\.(rw-[\w-]+)/g)].some(c => !theirs.has(c[1]));
+  assert.deepEqual(last('gamewidgets.css').filter(r => r.classes.some(c => theirs.has(c)) && !own(r.selector)).map(r => r.selector), []); // prettier-ignore
+});

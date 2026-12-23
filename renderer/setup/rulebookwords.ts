@@ -51,6 +51,7 @@ const RulebookWordsLib = (function (root: any) {
     'run.lights.randomDelayMs': ['run.startType', ['standing']],
     'run.standingLine': ['run.startType', ['standing']],
     'run.standingClockFrom': ['run.startType', ['standing']],
+    'timing.lateStartSec': ['run.startType', ['standing', 'power']],
     'run.flyingStartMaxCm': ['run.startType', ['flying']],
     'run.jump.restarts': ['run.jump.mode', ['restartThenPenalty']],
     'run.jump.penaltySec': ['run.jump.mode', ['restartThenPenalty', 'penalty']],
@@ -115,6 +116,7 @@ const RulebookWordsLib = (function (root: any) {
     'timing.display': 'Rounded: 42.315 is 42.32. Cut off: 42.315 is 42.31.',
     'timing.totals': 'As shown: the sums on the screen always add up.',
     'timing.longTimes': 'Totals over a minute.',
+    'timing.lateStartSec': 'The first crossing after green this late may be a whole lap: the desk then asks. 0: automatic, from the lap times and the length of the stage.', // prettier-ignore
     'timing.clockFromMin': '1: a stage time of 119.79 is written as 1:59.79. Totals follow the rule above.',
     'timing.practiceRecords':
       'Not kept: practice with this rulebook gives no practice bests in the Record Book. Your own personal bests stay.',
