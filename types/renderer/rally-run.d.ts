@@ -7,6 +7,8 @@ declare namespace SF {
     /** decimals shown: 1, 2 or 3 */
     dp?: number;
     display?: 'round' | 'truncate';
+    /** a stage time of this many minutes or more is written as a clock time (default 10) */
+    clockFromMin?: number;
   }
 
   // ---- rulebook ----
@@ -128,6 +130,7 @@ declare namespace SF {
       display: 'round' | 'truncate';
       totals: 'asShown' | 'stored';
       longTimes: 'clock' | 'seconds';
+      clockFromMin: number;
       splits: 'beamsAndLaps' | 'lapsOnly' | 'none';
       blackoutMs: number;
       minLapSec: number;
@@ -212,6 +215,7 @@ declare namespace SF {
         budgetMin: number;
         lateSecPerMin: number;
         nobodyChooses: 'auto' | 'inTime' | 'skip';
+        keepTyresPct: number;
         minutes: { tyres: number; fuel: number; body: number; suspension: number; gearbox: number; engine: number; cooling: number };
       };
       fuel: {

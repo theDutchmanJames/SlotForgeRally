@@ -262,6 +262,7 @@ const RallyRulebookLib = (function (root: any) {
     ['clock', '2:00.50'],
     ['seconds', '120.50']
   ]);
+  int('timing.clockFromMin', 'Stage times as minutes and seconds from', 10, 1, 60, { unit: 'min' });
   pick(
     'timing.splits',
     'Splits shown',
@@ -490,6 +491,7 @@ const RallyRulebookLib = (function (root: any) {
     ['inTime', 'Automatic, within the time'],
     ['skip', 'No service']
   ]);
+  int(g('service.keepTyresPct'), 'Automatic service keeps tyres under', 50, 0, 100, { unit: '% wear' });
   for (const [k, label, def] of [
     ['tyres', 'New tyres', 4],
     ['fuel', 'Refuel', 3],
@@ -926,6 +928,9 @@ const RallyRulebookLib = (function (root: any) {
             inMode('clock').length ? `Added to your time: ${list(inMode('clock'))}.` : '',
             inMode('show').length ? `Only shown, never added: ${list(inMode('show'))}.` : '',
             cfg.game.service.mode === 'off' ? '' : nobody[cfg.game.service.nobodyChooses],
+            cfg.game.service.mode !== 'off' && cfg.game.tyres.mode !== 'off' && cfg.game.service.nobodyChooses !== 'skip'
+              ? `Tyres with less than ${cfg.game.service.keepTyresPct} % wear then stay on.`
+              : '',
             cfg.game.luck.random ? 'Random events can happen.' : 'There are no random events.'
           ]
             .filter(Boolean)

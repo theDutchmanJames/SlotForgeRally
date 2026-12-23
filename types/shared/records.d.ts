@@ -638,6 +638,8 @@ declare namespace SF {
     "timing.totals"?: unknown;
     /** Long totals show as */
     "timing.longTimes"?: unknown;
+    /** Stage times as minutes and seconds from */
+    "timing.clockFromMin"?: unknown;
     /** Splits shown */
     "timing.splits"?: unknown;
     /** Ignore a second pulse within */
@@ -776,6 +778,8 @@ declare namespace SF {
     "game.service.lateSecPerMin"?: unknown;
     /** Nobody chooses */
     "game.service.nobodyChooses"?: unknown;
+    /** Automatic service keeps tyres under */
+    "game.service.keepTyresPct"?: unknown;
     /** New tyres */
     "game.service.minutes.tyres"?: unknown;
     /** Refuel */

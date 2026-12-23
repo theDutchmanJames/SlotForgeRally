@@ -277,7 +277,7 @@ declare namespace SF {
     rev: number;
     /** the app clock and the wall clock at the same moment */
     at: { us: number; wall: number };
-    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
+    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; clockFromMin?: number; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
     event: {
       id: string;
       name: string;

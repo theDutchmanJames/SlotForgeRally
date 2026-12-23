@@ -4,7 +4,7 @@
 const RallyUnitsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const US = 1000000; // µs in a second
-  const LONG_STAGE_US = 600 * US; // from 10 minutes on, a stage time is written as a clock time
+  const CLOCK_FROM_MIN = 10; // from here on a stage time is written as a clock time, unless the rulebook says otherwise (timing.clockFromMin)
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
   // seconds / milliseconds → whole µs (half away from zero, so -0.0005 ms and 0.0005 ms are treated alike), and back
@@ -41,9 +41,13 @@ const RallyUnitsLib = (function (root: any) {
     if (how.style !== 'clock' || sec < 60) return sign + sec + frac;
     return sign + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + frac;
   }
-  // a stage time: seconds (a max time is 120.00), a clock time from 10 minutes up
+  // a stage time: seconds (a max time is 120.00), a clock time from timing.clockFromMin up
   const fmtStage = (us: number | null | undefined, timing: SF.RallyShow = {}) =>
-    fmt(us, { dp: timing.dp, display: timing.display, style: ok(us) && Math.abs(q(us, timing)) >= LONG_STAGE_US ? 'clock' : 'seconds' });
+    fmt(us, {
+      dp: timing.dp,
+      display: timing.display,
+      style: ok(us) && Math.abs(q(us, timing)) >= (timing.clockFromMin ?? CLOCK_FROM_MIN) * 60 * US ? 'clock' : 'seconds'
+    });
   // an event total, as timing.longTimes says (3:08.12 or 188.12)
   const fmtTotal = (us: number | null | undefined, timing: SF.RallyShow & { longTimes?: 'clock' | 'seconds' } = {}) =>
     fmt(us, { dp: timing.dp, display: timing.display, style: timing.longTimes === 'seconds' ? 'seconds' : 'clock' });
