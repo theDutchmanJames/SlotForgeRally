@@ -193,7 +193,7 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 | --- | --- | --- |
 | `tyretemperature`, `tyrewear`, `tyrewearengine`, `tyresets`, `tyrestyles`, `tyrerepairs`, `tyrewidgets`, `customtyres`, `tyrecalls`, `pace-wear-owner`, `fuelrewrite`, `fuelstyles`, `weather`, `weatherwidgets`, `damage`, `damageengine`, `damagewidgets`, `carfailures`, `carfailures2`, and the four `…screen` tests | Nothing about the game systems: `rally-tyres`, `rally-fuel`, `rally-service`, `rallygame`, `gamewidgets`, `servicecard`, `phoneservice` test those of the rally | Out with E.2 and E.3. The calls of the groups Tyre wear, Weather, Damage and Car Failures leave `audiocalls.ts` with them; `rallycalls.ts` has its own |
 | `strategywidgets` | Nothing: neither `fuelrange` nor `gapnext` is a widget of a rally (`KINDS` in `rallyadapt.ts`). `docs/RALLY-TODO.md` says that the part of `gapnext` stays; that is only so if a rally gets that widget | Out with E.2 |
-| `sectortimes` (not in the suite) | Its last test: a widget's own Timing Colours (`tcSource`, `frame.ts`). `rallyadapt.ts` reads them for the splits, and no other test does | Move that one to a test of `frame.ts` before the rest goes, in D |
+| `sectortimes` (not in the suite) | Its last test: a widget's own Timing Colours (`tcSource`, `frame.ts`). `rallyadapt.ts` reads them for the splits, and no other test does | Moved to `tests/timingcolours.test.ts`; the rest goes in D |
 | `carstats` | Laps driven, laps since the service, the interval, `status`, `note`, `afterService`, `servicesOf`, `dueList`: the garage, My Garage, the database form and `sqlite-rally.ts` (`countLaps`) use them | Stays. Out in F: `mileage` and `details` over a list of laps, with `libs()` (`stats.ts`, `homestats.ts`) |
 | `history-read` | The totals of a car: a damaged or missing `car_stat_totals` is made again, a failed write leaves them as they were | Rewrite those cases with rally runs in F.2; `sqlite-rally.test.ts` has the sums, but not the repair |
 | `stats`, `homestats` | `lapLength` (`car-statistics.ts`) and `HomeStats.mileage` (through `carstats.ts`) | Go when the two readers above are cut |
@@ -202,8 +202,8 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 ### Fields and pages that change with it
 
 - **Fields of a car** that no page or rule of a rally reads: `tyreCompound`, `damageFactor`, `failureFactor`. The Library already leaves them out (`librarypages.ts`, `NOT`). The values stay in the row.
-- **The statistics of a car in its form** (`database/carstats.ts`): a rally adds laps, metres, last driven and sessions (`withRally`). **Wins, Deslots, Fastest Lap Ever and Best Lap per Stage come from lap races only**, so after
-  F they stay empty for ever. To decide before F: work them out from the runs of rallies, or take the four rows out.
+- **The statistics of a car in its form** (`database/carstats.ts`): decided: they come from its rally runs (rally wins, class wins, stage wins, best time per stage); deslots only when a run records them, else the row goes with its
+  setting. Nothing stays that is always empty. Built on branch `rally-carstats`.
 - **Picture sets** of the kinds Tyres, Weather and Fuel: only widgets of the lap race draw them. The sets themselves (`imagesets`) stay for the other kinds.
-- **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack with such an entity
-  is still refused as a whole (`contentpacks.ts`).
+- **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack does the
+  same (`leftOf` in `contentpacks.ts`), but a pack with a layout that holds a removed widget is refused ("Unsupported widget type"): for E.2.

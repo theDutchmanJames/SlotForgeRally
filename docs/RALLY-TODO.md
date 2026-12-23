@@ -206,7 +206,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 | Import an export file with only such rows | refused: "The file has nothing to import." Better: say that Rally no longer has these systems |
 | A race setup with its own fuel settings (before fuel rules) | **the database does not open** (`d.fuelrules.push` in `db.ts` `ensure`): take that conversion out in the same commit |
 
-- Not tried, read in the code only: a content pack with such an entity is refused as a whole ("Unsupported content type"). Skip those rows with a remark instead.
+- **Content packs** with such an entity: solved. The rest comes in, and the page names what is left out (`contentpacks.ts` `leftOf`).
 - Not tried: restoring a backup in the app itself, and a saved layout that has one of the removed widgets. Both need a test in step 4.
 - Nothing should be deleted: the rows do no harm, and an older version can still read them. Keep the cases of this table as a test (`tests/oldsystems.test.ts`).
 
