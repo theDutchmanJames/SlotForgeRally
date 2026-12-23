@@ -144,6 +144,9 @@ declare namespace SF {
   /** a car a chart draws (chartextras.ts): the engine's car, or a rival (a comparison-only rival is left out of the order; a virtual rival drives its profile) */
   interface ChartCar extends Car {
     comparisonOnly?: boolean;
+    /** a rally: the car's own colour (its turn among all cars) and its number */
+    colour?: number;
+    no?: number;
     profile?: { end?: string; reference: number; speed: number } | null;
   }
   /** a lap of a chart's series (chartwidgets.ts): its time (s; null: not counted, and why) */
@@ -157,6 +160,8 @@ declare namespace SF {
     name: string;
     color: string;
     lane: number;
+    /** a rally: the number of the car */
+    no?: number;
     dq?: boolean;
     points: ChartPoint[];
   }
@@ -188,6 +193,10 @@ declare namespace SF {
     patterns?: boolean;
     /** Position History in a rally: after each slot, or after each stage */
     places?: string;
+    /** a rally: which cars (chartwidgets.ts CARS), how many (null: a design from before this setting), and the place in the rally or in the class */
+    drivers?: string;
+    count?: number | null;
+    placeIn?: string;
   }
   /** what a chart is drawn for (chartwidgets.ts): the track, the race and the time now; preview: the editor's made-up race */
   interface ChartExtraState {
@@ -199,6 +208,10 @@ declare namespace SF {
     rallyChart?: boolean;
     places?: RallyPlaces;
     stageBests?: (number | null)[];
+    /** why there is no car to draw; what is not there; the cars of the chosen class */
+    chartNone?: string;
+    chartSay?: string;
+    chartClass?: string[];
   }
   /** what the earlier rounds of a championship left behind for a participant of the race (season.ts pastFrom): laps, best lap, the lap times
    * that count, the time raced with (t0) and without (t1) the corrections, and the metres when every lap's lane length is known */

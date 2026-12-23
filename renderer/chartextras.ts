@@ -81,7 +81,7 @@
               )
         )
       };
-    if (d.style === 'position' && S.rallyChart) return { through: through(cars, d, S.places) };
+    if (d.style === 'position' && S.rallyChart) return { through: through(cars, d, S.places, d.count != null && d.drivers === 'class' && d.placeIn === 'class' ? S.chartClass : undefined) }; // prettier-ignore
     if (d.style === 'position') return { positions: positions(cars, d.history) };
     if (d.style === 'track') {
       return {
@@ -164,10 +164,20 @@
     return { rows, start: Math.min(...rows.map((r: SF.ChartStep[]) => r[0]?.time ?? Infinity)), end };
   }
   // A rally: the places after every slot or stage, as the standings worked them out (rally/standings.ts history). Nothing is ranked here.
-  function through(cars: SF.ChartCar[], d: SF.ChartExtraDesign, P: SF.RallyPlaces | undefined) {
+  // (members: the cars of one class. Their places in it are the same order without the other cars, so nothing is ranked for a class either)
+  const within = (p: SF.RallyPlacePoint, members: readonly string[]): SF.RallyPlacePoint => {
+    const here = members.filter(id => p.at[id] !== undefined);
+    return {
+      ...p,
+      at: Object.fromEntries(here.map(id => [id, 1 + here.filter(x => p.at[x] < p.at[id]).length])),
+      blocks: p.blocks.map(([id, above]) => [id, here.filter(x => p.at[x] <= above).length])
+    };
+  };
+  function through(cars: SF.ChartCar[], d: SF.ChartExtraDesign, P: SF.RallyPlaces | undefined, members?: readonly string[]) {
     const byStage = d.places === 'stage' && !!P?.stage,
       all = (byStage ? P!.stage! : P?.slot) || [],
-      points = d.history === 'all' ? all : all.slice(-Number(d.history));
+      some = d.history === 'all' ? all : all.slice(-Number(d.history)),
+      points = members ? some.map(p => within(p, members)) : some;
     return {
       unit: byStage || (P && P.by !== 'slot') ? 'Stage' : 'Slot',
       points,
@@ -251,17 +261,62 @@
   const line = (x1: number, y1: number, x2: number, y2: number, attrs = 'class="chart-grid"') =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${attrs}/>`;
   const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  // ---- the numbers at the end of the lines ----
+  const LABEL = 13, // the height of one, and the room for them beside the lines
+    ENDS = 46;
+  type End = { x: number; y: number; color: string; text: string };
+  /** where the labels go: each as near to its line as the others allow, `gap` apart, between lo and hi; the same order as the lines */
+  function spreadOut(at: number[], gap: number, lo: number, hi: number): number[] {
+    const order = at.map((_, i) => i).sort((a, b) => at[a] - at[b] || a - b),
+      groups: { n: number; mid: number }[] = [];
+    for (const i of order) {
+      let g = { n: 1, mid: at[i] };
+      for (let p = groups.at(-1); p && g.mid - p.mid < ((g.n + p.n) * gap) / 2; p = groups.at(-1)) {
+        groups.pop();
+        g = { n: g.n + p.n, mid: (g.mid * g.n + p.mid * p.n) / (g.n + p.n) };
+      }
+      const half = ((g.n - 1) * gap) / 2;
+      g.mid = Math.max(lo + half, Math.min(hi - half, g.mid));
+      groups.push(g);
+    }
+    // (one that the edge pushed back can stand in the one before it: once down and once up again)
+    const y = groups.flatMap(g => Array.from({ length: g.n }, (_, j) => g.mid + (j - (g.n - 1) / 2) * gap));
+    for (let j = 0; j < y.length; j++) y[j] = Math.max(y[j], j ? y[j - 1] + gap : lo);
+    for (let j = y.length - 1; j >= 0; j--) y[j] = Math.min(y[j], j < y.length - 1 ? y[j + 1] - gap : hi);
+    const out: number[] = [];
+    order.forEach((i, j) => (out[i] = y[j]));
+    return out;
+  }
+  function ends(list: End[], x: number, lo: number, hi: number): string {
+    const ys = spreadOut(list.map(e => e.y), LABEL, lo, hi); // prettier-ignore
+    return list
+      .map(
+        (e, i) =>
+          `<path d="M${(e.x + 4).toFixed(1)} ${e.y.toFixed(1)}L${x + 5} ${e.y.toFixed(1)}L${x + 13} ${ys[i].toFixed(1)}" fill="none" stroke="${e.color}" stroke-opacity="${e.x < x - 1 ? 0.35 : 0.8}"/><rect x="${x + 14}" y="${(ys[i] - 4).toFixed(1)}" width="4" height="8" fill="${e.color}"/><text x="${x + 21}" y="${(ys[i] + 4).toFixed(1)}" class="chart-end">${esc(e.text)}</text>`
+      ) // prettier-ignore
+      .join('');
+  }
+  /** what model() made for every car, for the first n of them only */
+  function first(m: any, n: number) {
+    // any: a chart's model (see html)
+    return {
+      ...(m.spreads ? { spreads: m.spreads.slice(0, n) } : {}),
+      ...(m.histogram ? { histogram: { ...m.histogram, counts: m.histogram.counts.slice(0, n) } } : {}),
+      ...(m.through ? { through: { ...m.through, rows: m.through.rows.slice(0, n) } } : {})
+    };
+  }
   function html(m: any, w: number, h: number) {
     // any: the chart's model (model(), with the chart widget's d, series, from and last), read by style
     const { d, series } = m,
       n = series.length,
       legendRows = d.legend ? Math.ceil(n / Math.max(1, Math.floor(w / 130))) : 0,
-      H = h - 28 - legendRows * 22;
+      H = h - 28 - legendRows * 22 - (m.say ? 22 : 0),
+      numbered = m.rally && d.count !== null && d.style === 'position';
     const empty = (s: string) => `<div class="race-chart-empty">${esc(s)}</div>`;
     if (H < 110 || (['box', 'hist', 'heat'].includes(d.style) && H < 70 + n * (d.style === 'hist' ? 52 : 24)))
       return empty('Enlarge chart or select fewer drivers');
     const L = d.style === 'position' ? 42 : Math.min(82, w * 0.23),
-      R = d.style === 'box' && w >= 480 ? 88 : 16,
+      R = d.style === 'box' && w >= 480 ? 88 : numbered ? ENDS : 16,
       T = 26,
       B = H - 30,
       P = w - L - R,
@@ -424,9 +479,21 @@
           parts.push(`<circle cx="${x(j)}" cy="${y(r)}" r="${Math.max(3, Number(d.thickness))}" fill="${s.color}"><title>${esc(name(j))}</title></circle>`); // prettier-ignore
         });
       });
+      if (numbered)
+        parts.push(
+          ends(
+            t.rows.flatMap((row, i) => {
+              const j = row.findLastIndex(r => r !== null);
+              return j < 0 ? [] : [{ x: x(j), y: y(row[j]!), color: series[i].color, text: String(series[i].no ?? '') }];
+            }),
+            w - R,
+            T,
+            B
+          )
+        );
       note = t.points.some(p => p.open)
         ? 'Dashed places are provisional: the groups had run different stages.'
-        : `Place in the standings after each ${t.unit.toLowerCase()}`;
+        : `Place in ${m.d.count !== null && d.drivers === 'class' && d.placeIn === 'class' ? 'the class' : 'the standings'} after each ${t.unit.toLowerCase()}`;
     } else if (d.style === 'position') {
       const p = m.positions;
       if (!Number.isFinite(p.start)) return empty('Waiting for confirmed crossings');
@@ -454,7 +521,7 @@
       });
       note = 'Race seconds · crossing order · excludes penalties / review / comparison rivals';
     }
-    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: SF.ChartSeries, i: number) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    return `<div class="race-chart chart-extra" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(d.name)}"><title>${esc(d.name)}</title>${parts.join('')}</svg>${d.legend ? `<div class="chart-legend">${series.map((s: SF.ChartSeries, i: number) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${esc(s.name)}${s.dq ? ' · DQ' : ''}${d.style === 'track' ? ` <b data-track-status="${i}"></b>` : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div>${m.say ? `<div class="chart-note chart-say" title="${esc(m.say)}">${esc(m.say)}</div>` : ''}</div>`;
   }
   // Reuses the existing shared LiveCanvas paint loop: no timer per chart.
   function update(node: any, m: any, S: SF.ChartExtraState) {
@@ -503,7 +570,26 @@
     });
     node.chartTrackFrame = { model: m, stamp, at: now, svg, viewBox, motion: d.motion };
   }
-  const api = { starts, styles, quantile, spread, histogram, model, positions, thinSteps, progress, geometry, point, html, update };
+  const api = {
+    LABEL,
+    ENDS,
+    ends,
+    spreadOut,
+    first,
+    starts,
+    styles,
+    quantile,
+    spread,
+    histogram,
+    model,
+    positions,
+    thinSteps,
+    progress,
+    geometry,
+    point,
+    html,
+    update
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartExtras = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -10,7 +10,7 @@ const RallyAdaptLib = (function (root: any) {
   const Wd = () => (node ? require!('./widgets.js') : root.Widgets);
   const RW = (): typeof RallyWidgetsLib => (node ? require!('./rallywidgets.js') : root.RallyWidgets);
   type Shared = Partial<SF.RallyShared> & Record<string, any>; // any: what Timing's own state brings along (chart designs, row designs, picture sets)
-  type Out = { html: string; color?: string; bg?: string; tick?: (el: HTMLElement) => void; components?: unknown[] };
+  type Out = { html: string; color?: string; bg?: string; tick?: (el: HTMLElement) => void; components?: unknown[]; gone?: boolean };
   type Opt = SF.WidgetOptionSpec & Record<string, unknown>;
 
   // ---- the widgets ----
@@ -71,7 +71,7 @@ const RallyAdaptLib = (function (root: any) {
     drecordlap: ['Places and deltas', 'Delta to the Personal Best', null, 'deltapb'],
     dtrackrecord: ['Places and deltas', 'Delta to the Stage Record', null, 'deltarecord'],
     leaderboard: ['Standings rows', 'Standings in Rows of Your Own', []],
-    racechart: ['Charts', 'Rally Chart', null],
+    racechart: ['Charts', 'Rally Chart', null], // (its settings: chartOptions)
     logo: ['Event pictures', 'Logo', null],
     textlane: ['Custom', 'Custom text (of a stage)', null],
     textrace: ['Custom', 'Custom text (event)', null],
@@ -265,10 +265,10 @@ const RallyAdaptLib = (function (root: any) {
       case 'racechart': {
         const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
           d = (S.chartDesigns || []).find((x: SF.ChartDesign) => x.id === w.opt?.chartDesign);
-        if (gone(w, S.chartDesigns)) return { html: S.preview ? GONE : '' };
+        if (gone(w, S.chartDesigns)) return S.preview ? { html: GONE } : { html: '', gone: true };
         if (!d) return C.content(w, chartState(S));
-        const c = chartOf(d, S);
-        return C.content(w, { ...c.state, chartDesigns: [c.design] });
+        const c = chartOf(withOwn(d, w.opt), S);
+        return C.content({ ...w, opt: { ...w.opt, chartDesign: c.design.id } }, { ...c.state, chartDesigns: [c.design] });
       }
       case 'leaderboard': {
         const R = node ? require!('./rows.js') : root.Rows,
@@ -302,15 +302,30 @@ const RallyAdaptLib = (function (root: any) {
   /** the design and the state that chartwidgets.ts draws a chart from */
   const chartOf = (d: SF.ChartDesign, S: Shared): { design: SF.ChartDesign; state: Shared } => {
     const design = designOf(d);
-    return { design, state: chartState(S, design.metric as string) };
+    return { design, state: chartState(S, design.metric as string, design) };
   };
+  // A widget can choose its own cars: the design with those settings in it (kept, so the chart is not built again on every tick)
+  const ownCars = new WeakMap<SF.ChartDesign, Map<string, SF.ChartDesign>>();
+  function withOwn(d: SF.ChartDesign, o: Record<string, unknown> = {}): SF.ChartDesign {
+    if (!o.chartCars) return d;
+    const set = { drivers: o.chartCars, count: o.chartCount || 8, classId: o.chartClass, group: o.chartGroup, numbers: o.chartNumbers, placeIn: o.chartPlaceIn }, // prettier-ignore
+      key = JSON.stringify(set);
+    let m = ownCars.get(d);
+    if (!m) ownCars.set(d, (m = new Map()));
+    if (m.size > 32) m.clear();
+    if (!m.has(key)) m.set(key, { ...d, ...set, id: `${d.id}|${key}` } as SF.ChartDesign);
+    return m.get(key)!;
+  }
   // the state a chart draws from; kept while the frame is the same, so the chart is not built again on every tick
   const charts = new WeakMap<object, Map<string, Shared>>();
-  function chartState(S: Shared, metric = 'lap'): Shared {
+  function chartState(S: Shared, metric = 'lap', raw?: SF.ChartDesign): Shared {
     let m = charts.get(S.rally!);
     if (!m) charts.set(S.rally!, (m = new Map()));
-    const key = ['gap', 'total'].includes(metric) ? metric : 'stage';
-    if (!m.has(key)) m.set(key, V.chart(S.rally!, key));
+    const of = ['gap', 'total'].includes(metric) ? metric : 'stage',
+      d = raw && (node ? require!('./chartwidgets.js') : root.ChartWidgets).clean(raw),
+      pick = d && d.count !== null ? { drivers: d.drivers, count: d.count, classId: d.classId, group: d.group, numbers: d.numbers, sample: !!S.preview } : null, // prettier-ignore
+      key = of + (pick ? JSON.stringify(pick) : '');
+    if (!m.has(key)) m.set(key, V.chart(S.rally!, of, 8, pick));
     return { ...S, ...m.get(key), rallyChart: true };
   }
 
@@ -422,6 +437,7 @@ const RallyAdaptLib = (function (root: any) {
           { key: 'text', label: 'Text, with {variables}', type: 'text', default: d.type === 'textlane' ? DEFAULT.stage : DEFAULT.event },
           { key: 'vars', label: 'Variables: ' + note(d.type === 'textlane' ? 'stage' : 'event'), type: 'note' }
         ];
+      if (d.type === 'racechart') d.options = [...(d.options || []), ...chartOptions()];
       if (d.type === 'leaderboard') d.options = boardOptions(d.options || []);
     }
     W.REGISTRY.push({
@@ -453,6 +469,19 @@ const RallyAdaptLib = (function (root: any) {
       C.METRICS.push(['gap', 'Gap to the stage best'], ['total', 'Gap to the leader after each stage']);
       C.STYLES.forEach((s: string[]) => (s[1] = style[s[0]] || s[1]));
     }
+  }
+  // the cars of a chart, also for one widget: the words are those of the Chart Editor
+  function chartOptions(): SF.WidgetOptionSpec[] {
+    const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
+      is = (...of: string[]) => (o: SF.WidgetOptions) => of.includes(String(o.chartCars || '')); // prettier-ignore
+    return [
+      { key: 'chartCars', label: 'Which cars', type: 'select', default: '', rerender: true, choices: [['', 'As in the chart design'], ...C.CARS.filter((x: string[]) => !['selected', 'one'].includes(x[0]))] },
+      { key: 'chartClass', label: 'Class', type: 'raceclass', default: '', show: is('class') },
+      { key: 'chartPlaceIn', label: 'Position History shows the place', type: 'select', default: 'overall', choices: C.PLACE_IN, show: is('class') },
+      { key: 'chartGroup', label: 'Group', type: 'select', default: 'A', choices: C.GROUPS, show: is('group') },
+      { key: 'chartNumbers', label: 'Car numbers, such as 3, 7, 12', type: 'text', default: '', show: is('hand') },
+      { key: 'chartCount', label: 'How many', type: 'number', min: 3, max: 20, step: 1, default: 8, show: is('all', 'class', 'group', 'stage') }
+    ] as SF.WidgetOptionSpec[]; // prettier-ignore
   }
   function boardOptions(was: SF.WidgetOptionSpec[]): SF.WidgetOptionSpec[] {
     const keep = (k: string) => was.filter(o => o.key === k);
