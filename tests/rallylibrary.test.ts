@@ -82,6 +82,40 @@ test('the book reads no list of whole rallies: one record for tonight, and again
   });
 });
 
+test('the history of a car and a driver, and the list of rallies, write each total as the rulebook of that rally does', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const plain = await Book.load(api, api.wall),
+      one = plain.entries.find((e: Any) => e.pos === 1 && e.totalUs > 60e6),
+      own = {
+        ...api,
+        rallyStandingsInput: async (id: string) => {
+          const x = await api.rallyStandingsInput(id);
+          return id === one.eventId ? { ...x, event: { ...x.event, overrides: { ...x.event.overrides, timing: { dp: 3, longTimes: 'seconds' } } } } : x; // prettier-ignore
+        }
+      };
+    Book.forget();
+    const b = await Book.load(own, api.wall),
+      { a } = await around(api),
+      total = (one.totalUs / 1e6).toFixed(3),
+      mine = b.entries.filter((e: Any) => e.eventId === one.eventId);
+    assert.ok(
+      mine.every((e: Any) => e.timing === mine[0].timing),
+      'worked out once for a rally'
+    );
+    for (const [key, id] of [
+      ['driverId', one.driverId],
+      ['carId', one.carId]
+    ]) {
+      assert.ok(Cards.historyTable(b, a, key, id).includes(`>${total}<`), key);
+      assert.ok(!Cards.historyTable(plain, a, key, id).includes(`>${total}<`));
+    }
+    // (without that rule: minutes, with two decimals)
+    assert.ok(Cards.historyTable(plain, a, 'driverId', one.driverId).includes(`>${require('../renderer/rally/units.js').fmtTotal(one.totalUs)}<`)); // prettier-ignore
+    Book.forget();
+  });
+});
+
 test("tonight's rally follows from the rallies themselves: the same after a restore, which writes them in another order and at another moment", async () => {
   const Rec = require('../renderer/rallyrecords.js'),
     row = (eventId: string, date: string, state: string, lastRunAt: number | null, more: Any = {}) => ({ eventId, name: 'Rally ' + eventId, date, state, lastRunAt, updatedAt: 0, ...more }), // prettier-ignore

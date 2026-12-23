@@ -21,6 +21,8 @@ const LibraryBookLib = (function (root: any) {
       results = St.results(event, input.runs, cfg),
       final = event.state === 'final',
       m = St.matrix(event, results, cfg),
+      { dp, display, longTimes } = cfg.timing,
+      timing = { dp, display, longTimes }, // (one for all entries of this rally: how its rulebook writes a total)
       runs: SF.LibraryRun[] = [];
     for (const s of event.stages) {
       const variant = Rec.variantOf(S.cfgFor(s, input.rulebook, event.overrides));
@@ -72,6 +74,7 @@ const LibraryBookLib = (function (root: any) {
           label: r.label,
           classPos: r.classPos,
           totalUs: r.totalUs,
+          timing,
           gapUs: r.gapUs,
           runs: mine.length,
           stageWins: mine.filter(x => x.win).length,
