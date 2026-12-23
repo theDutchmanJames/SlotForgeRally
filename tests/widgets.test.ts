@@ -423,8 +423,6 @@ ok('...while a normal colour is still used', Wd.fuelHtml(5, 100, { critColor: '#
   ok('five to eight lanes, or none known, keep the rows of before', rows.id === 'default' && six.id === 'default' && Wd.defaultLayout(8).id === 'default' && !rows.widgetTheme);
   ok('the built-in lane layouts sit on the page, no widget on another', [two, four].every(L => inside(L) && apart(L)));
   ok('the lanes of a track: a number, or an older list', Wd.trackLanes({ lanes: 4 }) === 4 && Wd.trackLanes({ lanes: [{}, {}] }) === 2 && Wd.trackLanes({ laneCount: 3 }) === 3 && Wd.trackLanes(null) === 0);
-  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.ts'), 'utf8');
-  ok('a race setup without a layout takes the built-in one for the lanes of the track', /find\(layouts, setup\.layout\) \|\| Widgets\.defaultLayout\(lanes\)/.test(race));
 }
 
 console.log(fails ? fails + ' WIDGET TESTS FAILED' : 'ALL WIDGET TESTS PASSED'); process.exit(fails ? 1 : 0);

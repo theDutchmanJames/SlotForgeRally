@@ -20,8 +20,7 @@ let Database: typeof JsonDatabase,
   createServer: typeof createNetServer,
   QR: QrModule,
   transfer: TransferModule,
-  backup: BackupModule,
-  LiveShare: any; // any: renderer/liveshare.ts, a script of the page (not a module, and not in this project), so no type of it can be imported here
+  backup: BackupModule;
 const os = require('os');
 // Recent errors and warnings of the main process and the main window, in memory only, for "Save diagnostics" (diagnostics.js)
 const errorLog = require('./diagnostics').createErrorLog();
@@ -456,20 +455,12 @@ async function openingFailed(error: any) {
 }
 
 // The live screens (livewindows.ts): any number of windows, each a screen of the rally on its own monitor, and the rally as they and the network get it.
-// (the lap race sends its snapshots here too; they are kept, so a window opened late catches up, and passed on.)
 let liveWindows: ReturnType<typeof createLiveWindows>,
   rallyHub: ReturnType<typeof createRallyHub>,
   rallyAsker: ReturnType<typeof createAsker>;
-// a lap race is open, or a car of the rally is on a stage
-const isRacing = (): boolean =>
-  (!!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)) || !!rallyHub?.timing();
+// a car of the rally is on a stage
+const isRacing = (): boolean => !!rallyHub?.timing();
 let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when a live screen opens and how long that took)
-const live: SF.LiveRelay = { stat: null, dyn: null };
-function relay(channel: string, payload: unknown, from: Electron.WebContents | null) {
-  BrowserWindow.getAllWindows().forEach((w: Electron.BrowserWindow) => {
-    if (!w.isDestroyed() && w.webContents !== from) w.webContents.send(channel, payload);
-  });
-}
 // the date of today on this computer, 2026-10-18 (toISOString is the date in London: after midnight in Amsterdam it is still yesterday)
 const localDate = () => {
   const d = new Date(),
@@ -514,8 +505,6 @@ async function applyNetNow() {
     getSettings: () => lifecycle.settings(),
     list: (e: string) => records.list(e),
     customFields: (e: string) => records.customFields(e),
-    getLive: () => ({ stat: live.stat, dyn: live.dyn }),
-    onCommand: (c: unknown) => relay('live:command', c, null),
     rally: {
       whole: () => rallyHub.whole(),
       screen: (id: string) => liveWindows.screen(id),
@@ -702,10 +691,6 @@ function registerLiveScreenHandlers() {
     })
   );
   ipcMain.handle('live:fullscreen', (e: Electron.IpcMainInvokeEvent, on: unknown) => liveWindows.fullscreen(e.sender, on));
-  ipcMain.handle('live:open', (e: Electron.IpcMainInvokeEvent) => {
-    own(e);
-    return { second: liveWindows.openRace() };
-  });
   // the rally: the main window sends it, the others read it
   ipcMain.on(
     'rally:live',
@@ -736,9 +721,7 @@ function registerLiveScreenHandlers() {
 
 // ---- the steps of the start of the app (called in this order by startupTask below) ----
 // (locals that several steps share)
-let watch: ReturnType<typeof createWatcher>,
-  backgroundOn: (s: SF.Settings | null | undefined) => boolean,
-  raceOwner: (e: Electron.IpcMainInvokeEvent) => void;
+let watch: ReturnType<typeof createWatcher>, backgroundOn: (s: SF.Settings | null | undefined) => boolean;
 // the core modules
 function loadCore() {
   // Load application modules only after the small startup window is visible.
@@ -748,7 +731,6 @@ function loadCore() {
   QR = require('./qr');
   transfer = require('./transfer');
   backup = require('./backup');
-  LiveShare = require('./renderer/liveshare.js');
 }
 // the storage lifecycle
 async function openStorage() {
@@ -896,12 +878,8 @@ function registerDatabaseHandlers() {
   );
   ipcMain.handle('db:linked', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.linkedLaps(entity, id));
 }
-// the race save point and saving or removing a session
+// saving or removing a session (nothing in the app saves one any more; the channel goes with the storage of the lap race)
 function registerSessionHandlers() {
-  raceOwner = (e: Electron.IpcMainInvokeEvent) => {
-    if (!mainWin || mainWin.isDestroyed() || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
-      throw Error('Race controls belong to the main app window.');
-  };
   ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
     return records.saveSession(session, laps);
   });
@@ -1277,8 +1255,7 @@ function registerBackupHandlers() {
     defaultFolder: path.join(app.getPath('documents'), 'SlotForge Rally backups'),
     stateFile: path.join(app.getPath('userData'), 'auto-backup.json'),
     busy: () =>
-      (rallyGuard.isOpen() ? rallyGuard.driving() && 'a car is driving' : isRacing() && 'a race is open') ||
-      (bulkAccess.busy() ? 'an import or restore is running' : ''),
+      ((rallyGuard.driving() || isRacing()) && 'a car is driving') || (bulkAccess.busy() ? 'an import or restore is running' : ''),
     make: async (target: unknown, info: { installation: string }) => {
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version, ...info });
@@ -1475,149 +1452,9 @@ function registerCustomAndPerfHandlers() {
   ipcMain.handle('perf:stats', () => perf.collect());
   ipcMain.handle('settings:get', () => lifecycle.settings());
 }
-// an interrupted race, the live race data and the windows
-function registerResumeAndLiveHandlers() {
-  // the race save is written in the background (1.60.0): the program does not wait for the disk, a read waits for a save that is on its way
-  ipcMain.handle('resume:get', () => lifecycle.resume());
-  // (2.5.2) while a race is on, the computer and its screen do not go to sleep (Windows power saving would stop the timing and the screens)
-  let awakeId: number | null = null;
-  const letSleep = () => {
-    const { powerSaveBlocker } = require('electron');
-    if (awakeId !== null && powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId);
-    awakeId = null;
-  };
-  ipcMain.handle('race:awake', (e: Electron.IpcMainInvokeEvent, on: unknown) => {
-    const { powerSaveBlocker } = require('electron');
-    if (on && awakeId === null) {
-      awakeId = powerSaveBlocker.start('prevent-display-sleep');
-      // (review) the window that asked reloads or goes away: nothing is racing any more
-      const wc = e.sender;
-      const off = () => {
-        letSleep();
-        wc.removeListener('render-process-gone', off);
-        wc.removeListener('did-start-navigation', nav);
-        wc.removeListener('destroyed', off);
-      };
-      const nav = (_ev: Electron.Event, _url: string, inPage: boolean, isMain: boolean) => {
-        if (isMain !== false && !inPage) off();
-      };
-      wc.on('render-process-gone', off);
-      wc.on('did-start-navigation', nav);
-      wc.on('destroyed', off);
-    } else if (!on) letSleep();
-    return awakeId !== null;
-  });
-  ipcMain.handle('resume:save', (e: Electron.IpcMainInvokeEvent, snap: unknown) => {
-    raceOwner(e);
-    return lifecycle.saveResume(snap);
-  });
-  // (2.5.2) the results could not be saved: they go to a file instead, an export file that Import reads back (the race with its laps, and what it
-  // uses when the database can still tell). In Documents\SlotForge Rally rescued results; the folder is shown. -> { saved, path, error }
-  ipcMain.handle('results:rescue', async (e: Electron.IpcMainInvokeEvent, session: any, laps: unknown, name: unknown) => {
-    // any: untrusted IPC payload
-    raceOwner(e);
-    if (!session || typeof session !== 'object' || !Array.isArray(session.standings))
-      return { saved: false, error: 'There is no result to save.' };
-    const s = JSON.parse(JSON.stringify(session)),
-      list = Array.isArray(laps) ? JSON.parse(JSON.stringify(laps)) : [];
-    s.id = typeof s.id === 'string' && s.id ? s.id : 'rescued-' + Date.now().toString(36);
-    if (typeof s.saveKey === 'string' && s.saveKey) s.rescueKey = s.saveKey; // (an import skips it when the race was saved here after all)
-    list.forEach((l: any, i: number) => {
-      // any: parsed JSON, checked here
-      if (l && typeof l === 'object') {
-        l.sessionId = s.id;
-        if (typeof l.id !== 'string' || !l.id) l.id = s.id + '-' + i;
-      }
-    });
-    let bundle = null;
-    const picks: Record<string, Set<string>> = {};
-    try {
-      for (const row of [s, ...list.slice(0, 5000)])
-        transfer.refsOf(row === s ? 'sessions' : 'laps', row).forEach((r: { entity: string; get: () => unknown }) => {
-          const id = r.get();
-          if (typeof id === 'string' && id) (picks[r.entity] = picks[r.entity] || new Set<string>()).add(id);
-        });
-      bundle = await bulkStorage.collect(Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, [...v]])), true, {
-        version: app.getVersion()
-      });
-    } catch (x) {
-      bundle = null; // (the database cannot tell: the race alone, with its names)
-    }
-    if (!bundle || typeof bundle !== 'object' || !bundle.items)
-      bundle = {
-        format: transfer.FORMAT,
-        fileVersion: 1,
-        app: 'SlotForge Rally',
-        appVersion: app.getVersion(),
-        exported: new Date().toISOString(),
-        items: {},
-        customFields: {},
-        // (follow-up audit) the database could not tell: the drivers, cars and track keep their ids, so on this computer the race links to them again
-        keep: Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, Object.fromEntries([...v].map(id => [id, id]))]))
-      };
-    bundle.items.sessions = [s];
-    bundle.items.laps = list.filter((l: unknown) => l && typeof l === 'object');
-    const c = transfer.check(bundle);
-    if (!c.ok) return { saved: false, error: c.error };
-    const folder = path.join(app.getPath('documents'), 'SlotForge Rally rescued results'),
-      base =
-        String(name || s.setupName || 'Race')
-          .replace(/[\\/:*?"<>|]/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 80) || 'Race';
-    try {
-      fs.mkdirSync(folder, { recursive: true });
-      const day = String(s.date || '').slice(0, 10) || localDate();
-      const file = Database.writeNew(folder, `${base} ${day}`, JSON.stringify(bundle));
-      require('electron').shell.showItemInFolder(file);
-      return { saved: true, path: file };
-    } catch (x: unknown) {
-      return { saved: false, error: (x as Error).message || String(x) };
-    }
-  });
-  ipcMain.handle('resume:clear', (e: Electron.IpcMainInvokeEvent) => {
-    raceOwner(e);
-    return lifecycle.clearResume();
-  });
-  ipcMain.on(
-    'live:static',
-    safe('live:static', (e: Electron.IpcMainEvent, s: unknown) => {
-      live.stat = s;
-      live.dyn = null;
-      live.closed = false;
-      relay('live:static', s, e.sender); // (audit 2026-11: not back to the race window that sent it)
-      if (net.server) net.server.broadcast('static', s);
-    })
-  );
-  ipcMain.on(
-    'live:push',
-    safe('live:push', (e: Electron.IpcMainEvent, d: unknown) => {
-      // the race window sends what changed; the whole state is kept here for a window or phone that opens late
-      const r = LiveShare.applyDynamic(live.dyn, d);
-      if (!r.ok) {
-        live.dyn = null;
-        e.sender.send('live:resync');
-      } else if (!r.stale) live.dyn = r.state; // a message that does not fit: the race window is asked to send everything again
-      relay('live:push', d, e.sender);
-      if (net.server) net.server.broadcast('push', d);
-    })
-  );
-  ipcMain.on(
-    'live:command',
-    safe('live:command', (_e: Electron.IpcMainEvent, c: unknown) => relay('live:command', c, null))
-  ); // Include the sender: the main window can show Race Director while its race is parked.
-  ipcMain.handle('live:get', () => ({ stat: live.stat, dyn: live.dyn, ...(live.closed ? { closed: true } : {}) }));
-  // (2.5.0) the race computer left its race (back to Home): the second screen shows Home again; a window that opens later is told so by live:get
-  ipcMain.on(
-    'live:closed',
-    safe('live:closed', (e: Electron.IpcMainEvent) => {
-      if (!mainWin || e.sender !== mainWin.webContents) return;
-      live.closed = true;
-      relay('live:closed', null, e.sender);
-    })
-  );
-  // (2.5.0) Home was drawn again on the race computer (another setup, a driver or car picked, a race saved): the second screen draws its Home again
+// the windows
+function registerWindowHandlers() {
+  // Home was drawn again in the main window (a rally was planned, a driver or car changed): the live screens look again too
   ipcMain.on(
     'home:changed',
     safe('home:changed', (e: Electron.IpcMainEvent) => {
@@ -1643,13 +1480,6 @@ function registerSettingsAndNetHandlers() {
     if (patch && 'timingHw' in patch) {
       if (!mainWin || _e.sender !== mainWin.webContents || _e.senderFrame !== mainWin.webContents.mainFrame)
         throw Error('Change timing settings in the main app window.');
-      if (
-        live.dyn &&
-        ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase) &&
-        patch.timingHw &&
-        patch.timingHw !== lifecycle.settings().timingHw
-      )
-        throw Error('Finish or leave the race before changing timing settings.');
       if (patch.timingHw && patch.timingHw !== lifecycle.settings().timingHw) rallyGuard.free('before you change the timing hardware');
     }
     const s = await lifecycle.updateSettings(patch);
@@ -1874,7 +1704,7 @@ const startupTask = app.whenReady().then(async () => {
     registerCardHandler();
     registerCustomAndPerfHandlers();
     createLiveScreens();
-    registerResumeAndLiveHandlers();
+    registerWindowHandlers();
     registerLiveScreenHandlers();
     registerSettingsAndNetHandlers();
     startUpdateCheck();

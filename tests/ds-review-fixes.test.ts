@@ -47,7 +47,6 @@ test('the first lap after an ordinary pause is recorded, labelled, and kept in s
   const c=r.cars[0];assert.deepEqual(c.resumedLaps,[1]);assert.equal(c.bad[1],false,'an ordinary pause leaves the time out, and the lap still counts as before');assert.equal(Math.round(c.laps[1]),4900,'pause time left out');assert.equal(c.resumedLaps.includes(2),false,'only the first lap after it');
   assert.deepEqual(c.redLaps||[],[],'not a red-flag lap');
   assert.equal(r.removeLap(0,0,true),true);assert.deepEqual(c.resumedLaps,[0],'shifted with the lap list');
-  const review=src('renderer/review.js');assert(/resumed \? 'first lap after a pause'/.test(review));
   assert(require('./source.cjs').has(src('renderer/liveshare.js'),"'redLaps', 'resumedLaps'"),'other screens receive it');
 });
 
@@ -56,10 +55,6 @@ test('the Race Director page shows what the race screen says, and a resume clear
   const r=E.createRace({type:'race',laps:3,entries:[{lane:0}]});r.start(0);
   const msg=s.pack({notice:'DS Electronics: DS box reported pause.',raceId:'x',eng:r,phase:'paused',calling:false,lights:0,heat:null,season:null,flash:new Map(),bestAll:Infinity,bestAllName:'',bestBy:new Map(),now:1000},1000);
   assert.equal(JSON.stringify(msg).includes('DS box reported pause.'),true,'the notice travels with the live data');
-  assert(src('renderer/liveview.js').includes("$('dir-notice')"),'the Race Director shows it');
-  const {code,has}=require('./source.cjs'),race=code('renderer/race.js'); // (compared without spaces, see source.cjs)
-  assert(has(race,"if (resuming && live.phase !== 'paused') { const added = live.ds && live.ds.flushHeld ? live.ds.flushHeld() : 0;")&&has(race,"ui('msg').textContent = added ?")&&has(race,": '';"),'resuming clears the old message (2.3.0: or says how many kept laps were added)');
-  assert(has(race,'onIgnored: dsIgnored,')&&has(race,'onNotice: dsNotice'),'the race screen listens for both');
 });
 
 test('connected timing hardware that is not in use is named, at Start race and on the race screen',()=>{
@@ -69,8 +64,6 @@ test('connected timing hardware that is not in use is named, at Start race and o
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.u())),['ds']);assert(/DS Electronics is connected but not the timing hardware in use \(Trackmate Interface\), so its laps are not counted/.test(ctx.t()));
   ctx.state.settings.stageSources={a:{device:'ds',roles:[]}};assert.equal(ctx.u().length,0,'(SlotForge Rally) not one that times a stage');delete ctx.state.settings.stageSources;
   ctx.state.settings.timingHw='ds';assert.equal(ctx.u().length,0);assert.equal(ctx.t(),'');
-  assert(src('renderer/landing.js').includes("unusedTimingText(state.settings)"),'Start race asks first');
-  assert(require('./source.cjs').has(require('./source.cjs').code('renderer/race.js'),'id="hwunused"'),'the race screen shows it');
 });
 
 test('saved DS captures name the port that was picked, and DS control lines are polled slowly when nobody looks',()=>{

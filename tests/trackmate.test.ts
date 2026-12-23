@@ -114,14 +114,4 @@ function rig(jitter: number) {
   ok('...and with 6 seconds neither is', !replay('trackmate-log-windows.txt', 6000).some(e => e.type === 'block' || e.type === 'free') && !replay('trackmate-log-linux.txt', 7000).some(e => e.type === 'block' || e.type === 'free')); }
 
 
-{ // how the race screen listens to it (race.js): the pit hold time of the setup is the hold time of the link, a stop is a stop of the engine counted from the crossing, a token session has no pit
-  const race = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'race.js'), 'utf8'), flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (flatRace: without spaces, see source.cjs)
-  ok('1.51.1: the race gives the link the pit hold time of its setup when the Trackmate is the timing hardware', /if \(hwUse === 'trackmate'\) Trackmate\.link\.setHold\(pitMs\);/.test(race) && /pitMs = fuelCfg\.pitHold/.test(race));
-  ok('...a crossing of the Trackmate is counted at once, and the tyre penalty that may be due waits for the stop (held)', flatRace.includes('if(i>=0)crossCar(i,e.at,true);}') && flatRace.includes('eng.cross(i,tAt,measurement||(held?{holdDue:true}:undefined))'));
-  ok('...a block starts the stop of the engine at the time of the crossing, without a second crossing (crossed), and never later than now', /eng\.block\(i, Math\.min\(at, now\(\)\), true\)/.test(race));
-  ok('...a free ends it, at the time the sensor says (never later than now)', /eng\.unblock\(i, at !== undefined \? Math\.min\(at, now\(\)\) : now\(\)\)/.test(race));
-  ok('...a car that stands on the sensor is in the pits, and out again when it is free', /e\.type==='block'\|\|e\.type==='free'\)\{[^}]*i>=0\)\{if\(e\.type==='block'\)holdCar\(i,e\.at\);elseunblockCar\(i,e\.at\);\}/.test(flatRace));
-  ok('...the other hardware does not change: the keys, the Pit button and the Arduino Nano cross and block as before (no held, no crossed)', /constblockCar=i=>\{if\(live\.phase==='running'\)\{[^}]*eng\.block\(i,now\(\)\);/.test(flatRace)); }
-
-
 console.log(fails ? fails + ' FAILED' : 'trackmate: all PASSED'); process.exit(fails ? 1 : 0);

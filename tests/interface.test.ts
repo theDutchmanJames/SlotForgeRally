@@ -103,10 +103,9 @@ function serve(settings: unknown) {
   const s = createServer({
     getSettings: () => settings,
     schema: {},
-    getLive: () => ({}),
     list: async () => [],
     customFields: async () => [],
-    onCommand: async () => {},
+    rally: require('./rally-stub.cjs').rally([]),
     root: R,
     appRoot: path.join(__dirname, '..'),
     failDelay: 1,
@@ -150,7 +149,7 @@ test('a pairing code logs one device in, once; a wrong or used one is refused; n
     const ok = await post(port, '/api/pair', { code: p.code });
     assert.equal(ok.code, 200);
     assert.match(ok.body.token, /^[0-9a-f]{48}$/);
-    const cmd = await post(port, '/api/command', { token: ok.body.token, cmd: { type: 'nonsense' } });
+    const cmd = await post(port, '/api/rally', { token: ok.body.token, cmd: { commands: ['nonsense'] } });
     assert.equal(cmd.code, 400, 'the token is a login: the command itself is what is refused');
     assert.equal((await post(port, '/api/pair', { code: p.code })).code, 401, 'once');
     assert.equal((await post(port, '/api/pair', { code: 'f'.repeat(32) })).code, 401);
@@ -166,12 +165,9 @@ test('a pairing code logs one device in, once; a wrong or used one is refused; n
 });
 
 test('the phone side: the code goes from the address before anything else, and the Race Director opens', () => {
-  const web = fs.readFileSync(path.join(R, 'webapi.js'), 'utf8'),
-    lv = fs.readFileSync(path.join(R, 'liveview.js'), 'utf8');
+  const web = fs.readFileSync(path.join(R, 'webapi.js'), 'utf8');
   const gone = web.indexOf("history.replaceState(null, '', location.pathname + location.search + '#rally')");
-  assert(gone > 0 && gone < web.indexOf("if (!location.hash) location.hash = '#rally'"));
-  assert(lv.includes('await api.pairing();') && lv.includes('page = api.startPage();'));
-  assert(css.includes('#lv-dir>.lv-ctl{position:sticky'), 'on a phone the race controls stay at the top');
+  assert(gone > 0 && gone < web.indexOf("if (!location.hash || location.hash === '#live') location.hash = '#rally'"));
 });
 
 // ---- Race Setup: the systems a club uses ----
@@ -191,17 +187,4 @@ test('hidden Race Setup systems leave the strip and the race setup form, unless 
   for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
     if (/System|Rules|tyreWear|weather|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
   assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
-});
-
-// 2.4.0 Broadcast Home: the lane cards of Start a race stand side by side for 1 to 3 lanes and in two rows from 4 lanes on, at most 4 in a row.
-test('Home lays out 1 to 8 lanes in one row or two', () => {
-  const src = fs.readFileSync(path.join(R, 'landing.js'), 'utf8'),
-    line = src.match(/^const laneCols = .*$/m);
-  assert(line, 'landing.js has laneCols');
-  const laneCols = new Function(line[0] + '; return laneCols;')();
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 12].map(laneCols), [1, 2, 3, 4, 3, 3, 4, 4, 4]);
-  assert.match(src, /class="hs-lanes" data-cols="\$\{laneCols\(rows\.length\)\}"/);
-  assert.match(src, /<div class="hm-hero\$\{heroCls\}">/);
-  const css = fs.readFileSync(path.join(R, 'styles.css'), 'utf8');
-  for (const n of [2, 3, 4]) assert(css.includes(`#hmc-start .hs-lanes[data-cols="${n}"]{--hs-cols:${n}}`), `${n} columns`);
 });

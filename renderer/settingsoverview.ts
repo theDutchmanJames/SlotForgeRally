@@ -163,7 +163,7 @@ const SettingsOverview = (() => {
         : 'Extra features'
     };
     t.performance = {
-      line: [S.perfLine ? 'line on the race screen' : 'quiet', S.layers === false ? 'one layer' : ''].filter(Boolean).join(' · ')
+      line: S.layers === false ? 'one layer' : 'Drawing and saving'
     };
     t.updates = { line: x.version ? 'Version ' + x.version : 'New versions and help' };
     return t;

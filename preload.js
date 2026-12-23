@@ -2,21 +2,11 @@
 // It carries the database, the live race, the Trackmate permission list and the import, export and backup files.
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 const listeners = {
-  static: new Set(),
-  push: new Set(),
-  command: new Set(),
-  resync: new Set(),
-  closed: new Set(),
   home: new Set(),
   settings: new Set(),
   rally: new Set(), // the rally on the live screens (rallyshare.ts)
   screen: new Set() // the settings of this live screen changed
 };
-ipcRenderer.on('live:command', (_e, c) => listeners.command.forEach(f => f(c)));
-ipcRenderer.on('live:static', (_e, s) => listeners.static.forEach(f => f(s)));
-ipcRenderer.on('live:push', (_e, d) => listeners.push.forEach(f => f(d)));
-ipcRenderer.on('live:resync', () => listeners.resync.forEach(f => f()));
-ipcRenderer.on('live:closed', () => listeners.closed.forEach(f => f()));
 ipcRenderer.on('home:changed', () => listeners.home.forEach(f => f()));
 ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
 ipcRenderer.on('rally:live', (_e, m) => listeners.rally.forEach(f => f(m)));
@@ -282,9 +272,6 @@ contextBridge.exposeInMainWorld(
     setSettings: patch => call('settings:set', patch),
     // a race that is running is kept in a file, so that a crash or a power cut does not lose it (1.9.0)
     perfStats: () => call('perf:stats'), // how the computer and the app are doing (App Settings > General > Performance)
-    getResume: () => call('resume:get'),
-    saveResume: snap => call('resume:save', snap),
-    clearResume: () => call('resume:clear'),
     // (2.4.0) the update check of every SlotForge app (update-ui.js: App Settings › General › Updates and the update window); resolves to
     // { ok, value } or { error }. One listener at a time: Settings is drawn again and again, and each time starts the update interface anew.
     updateCheck: (action, payload) => call('update:action', String(action), payload),
@@ -293,24 +280,8 @@ contextBridge.exposeInMainWorld(
       ipcRenderer.on('update:changed', () => callback());
     },
     diagnosticsSave: () => call('diagnostics:save'), // one text file for a bug report (App Settings > General)
-    // the running race, shared with the Live Race window
-    liveStatic: s => ipcRenderer.send('live:static', s),
-    livePush: d => ipcRenderer.send('live:push', d),
-    liveCommand: c => ipcRenderer.send('live:command', c),
-    onCommand: f => {
-      listeners.command.add(f);
-      return () => listeners.command.delete(f);
-    },
-    liveGet: () => call('live:get'),
-    raceAwake: on => call('race:awake', !!on), // (2.5.2: no sleep while a race is on)
-    rescueResults: (session, laps, name) => call('results:rescue', session, laps, name), // (2.5.2: the results to a file when saving failed)
     writeEpoch: () => writeEpoch,
-    liveClosed: () => ipcRenderer.send('live:closed'), // (2.5.0: the race computer left its race)
     homeChanged: () => ipcRenderer.send('home:changed'), // (2.5.0: Home was drawn again; the second screen follows)
-    onLiveClosed: f => {
-      listeners.closed.add(f);
-      return () => listeners.closed.delete(f);
-    },
     onSettingsChanged: f => {
       listeners.settings.add(f);
       return () => listeners.settings.delete(f);
@@ -381,7 +352,6 @@ contextBridge.exposeInMainWorld(
         ipcRenderer.send('rally:phone-answer', id, answer);
       });
     },
-    liveOpen: () => call('live:open'),
     netStatus: () => call('net:status'),
     netPair: () => call('net:pair'),
     // choosing a USB device (the main process lists them, this window shows the list)
@@ -402,18 +372,6 @@ contextBridge.exposeInMainWorld(
         }
         ipcRenderer.send('app:unsaved-reply', token, list);
       });
-    },
-    onLiveStatic: f => {
-      listeners.static.add(f);
-      return () => listeners.static.delete(f);
-    },
-    onLive: f => {
-      listeners.push.add(f);
-      return () => listeners.push.delete(f);
-    },
-    onLiveResync: f => {
-      listeners.resync.add(f);
-      return () => listeners.resync.delete(f);
-    } // the app asks the race window to send the whole state again
+    }
   })
 );

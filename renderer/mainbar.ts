@@ -10,7 +10,7 @@ const MainBar = (() => {
   const ico = (n: string | undefined, size = 16) =>
     typeof Icons !== 'undefined' && Icons.has(n) ? Icons.svg(n, { size, stroke: 1.8 }) : '';
   // the groups, in the order of the tabs: Home (and a race that is kept) on its own, then the club, then the rest
-  const GROUPS = [['hall'], ['race', 'home'], ['database', 'setup'], ['custom', 'settings', 'rules']];
+  const GROUPS = [['hall'], ['home'], ['database', 'setup'], ['custom', 'settings', 'rules']];
 
   // ---- the bar ----
   function decorate(nav: any) {
@@ -217,54 +217,7 @@ const MainBar = (() => {
     HallControl.strip(el);
   }
   function strip() {
-    let el = document.getElementById('mb-strip');
-    const header = document.querySelector('.app-shell > header');
-    hallStrip(header);
-    const kept = typeof raceKept === 'function' && raceKept() && typeof state !== 'undefined' && state.tab !== 'race';
-    const s = kept && typeof live !== 'undefined' && live && live.strip;
-    if (!s) {
-      if (el) el.hidden = true;
-      return;
-    }
-    if (!el && header) {
-      el = document.createElement('div');
-      el.id = 'mb-strip';
-      el.className = 'mb-strip';
-      el.setAttribute('aria-label', 'The race that is running'); // (2.4.0: no live region: its clock changes all the time)
-      header.after(el);
-      el.onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
-        if (ev.target.closest('[data-back]') && (await leave())) {
-          state.tab = 'race';
-          render();
-        }
-      };
-    }
-    if (!el) return;
-    el.hidden = false;
-    const clock = (ms: number) => {
-      const t = Math.max(0, Math.floor(ms / 100)),
-        m = Math.floor(t / 600),
-        sec = ((t % 600) / 10).toFixed(1).padStart(4, '0');
-      return `${m}:${sec}`;
-    };
-    const phase =
-      (
-        { running: '', paused: 'Paused', countdown: 'Starting', between: 'Between heats', review: 'Check the laps' } as Record<
-          string,
-          string
-        >
-      )[s.phase] || '';
-    const lap =
-      s.laps > 0 && s.leader ? `Lap <b class="mono">${Math.min(s.laps, s.leader.laps + 1)} / ${s.laps}</b>` : s.heat ? esc(s.heat) : '';
-    const html =
-      `<span class="mb-sname">${esc(s.name || 'Race')}</span>${phase ? `<span class="mb-sphase">${esc(phase)}</span>` : ''}` +
-      (lap ? `<span>${lap}</span>` : '') +
-      `<span class="mono">${clock(s.elapsed || 0)}</span>` +
-      (s.leader
-        ? `<span class="mb-slead">Leader <i style="--c:${esc(s.leader.color || '#98a0ab')}">${esc(s.leader.lane)}</i>${esc(s.leader.name)}</span>`
-        : '') +
-      '<button type="button" class="btn primary mb-sback" data-back>Back to the race</button>';
-    if (el.innerHTML !== html) el.innerHTML = html;
+    hallStrip(document.querySelector('.app-shell > header'));
   }
 
   // ---- Find (Ctrl K) (2.4.0, SlotForgeRestyle.md "Find Everything"): every kind of thing of the app (findindex.js), the best match first with what is
@@ -751,7 +704,7 @@ const MainBar = (() => {
   const liveOnly = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('lv-window');
   document.addEventListener('keydown', ev => {
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k') {
-      if (liveOnly() || document.querySelector('dialog[open]') || (typeof state !== 'undefined' && state.tab === 'race')) return;
+      if (liveOnly() || document.querySelector('dialog[open]')) return;
       ev.preventDefault();
       Find.open();
     }

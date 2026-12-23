@@ -64,7 +64,7 @@ function register({
   const idle = () => {
     const why = rallyOpen(WHAT);
     if (why) throw Error(why);
-    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing content packs.');
+    if (isRacing()) throw Error('A car is on a stage. Finish that before changing content packs.');
   };
   const handle = (
     name: string,

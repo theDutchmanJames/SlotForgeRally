@@ -254,6 +254,14 @@ const ctx = vm.createContext({
 });
 const listeners: Record<string, FakeListener[]> = {};
 ctx.window = ctx;
+// The cards of the rally Home are tested in rallyhome.test.ts; here it is only its header, drawn by the same function as in home/homepage.ts.
+ctx.HomePage = {
+  status: () => ({ name: '', running: false, stages: 0, timed: 0, timing: [], next: [], network: [], foot: '' }),
+  statusGo: () => false,
+  render: async (el: { innerHTML: string }) => {
+    el.innerHTML = run<string>('homeHeaderHtml(state.settings)');
+  }
+};
 ctx.addEventListener = (t: string, f: FakeListener) => {
   (listeners[t] = listeners[t] || []).push(f);
 };
@@ -326,20 +334,14 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'canvas.js',
   'liveshare.js',
   'widgetpreview.js',
-  'review.js',
   'adjustpad.js',
-  'adjustui.js',
   'dirfolder.js',
-  'penaltyui.js',
   'rotationwords.js',
   'championshipwords.js',
   'rotationdrag.js',
   'padui.js',
   'livegrid.js',
   'homegrid.js',
-  'drivergrid.js',
-  'homecards.js',
-  'liveview.js',
   'racereport.js',
   'report.js',
   'setupwords.js',
@@ -348,8 +350,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'railform.js',
   'temperatureeditor.js',
   'database.js',
-  'landing.js',
-  'race.js',
   'undo.js',
   'editordata.js',
   'editor.js',
@@ -382,7 +382,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'dsui.js',
   'racecheck.js',
   'mainbar.js',
-  'sensortest.js',
   'hwdesk.js',
   'hwdeskview.js',
   'hwdetect.js',
@@ -3257,12 +3256,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('tabs, left to right', run('TABS.map(t=>t[1]).join()') === 'Home,Database,Rally Setup,Customization,App Settings,Racing Rules');
   {
     const t = E('tabs').innerHTML;
-    const litHtml = run<string>(
-      `(() => { const keepR = state.race, keepL = live; state.race = {}; live = { alive: true, phase: 'running' }; const el = { innerHTML: '' }; try { renderTabs(el, tabsNow(), 'home', () => {}, TAB_ICONS); } finally { state.race = keepR; live = keepL; } return el.innerHTML; })()`
-    );
     say(
-      'Live Screens is not a tab: the main bar has its button (mainbar.js); a race that is on adds its own tab',
-      !t.includes('data-id="live"') && !litHtml.includes('data-id="live"') && !t.includes('racetab') && litHtml.includes('racetab')
+      'Live Screens is not a tab: the main bar has its button (mainbar.js)',
+      !t.includes('data-id="live"') && !t.includes('racetab')
     );
     say(
       '...that button counts the screens and the phones, and is lit only while the rally is on them',
@@ -4014,8 +4010,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.tab='custom'; state.customSub='audio'");
   await run('render()');
   say(
-    'Customization has Layout Editor, Leaderboard Editor, Race Results, Audio sets and Picture sets',
-    ['Layout Editor', 'Leaderboard Editor', 'Race Results', 'Audio sets', 'Picture sets'].every(t => E('customtabs').innerHTML.includes(t))
+    'Customization has Layout Editor, Leaderboard Editor, Rally Results Screen, Audio sets and Picture sets',
+    ['Layout Editor', 'Leaderboard Editor', 'Rally Results Screen', 'Audio sets', 'Picture sets'].every(t => E('customtabs').innerHTML.includes(t))
   );
   run('state.editing=null');
   await run('render()');
@@ -10149,37 +10145,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     const g = () => E('settingsbox').innerHTML;
     say(
-      'the page has a field for the values of each group (penalty points, damage points, time, laps, championship points) with the standard values, a layout choice and a preview of the five pads',
-      ['pad-points', 'pad-damage', 'pad-time', 'pad-laps', 'pad-champ'].every(i => g().includes(`id="${i}"`)) &&
-        g().includes('value="1, 2, 4"') &&
-        g().includes('value="1, 2, 5"') &&
-        g().includes('value="5, 10, 30"') &&
-        g().includes('value="1, 2"') &&
-        g().includes('data-padlayout="h" aria-pressed="true"') &&
-        g().includes('data-padlayout="v" aria-pressed="false"') &&
-        g().includes('id="pad-preview"') &&
-        (g().match(/data-pad="/g) || []).length === 5 &&
-        g().includes('Damage points')
-    );
-    say(
-      '...the preview cannot be used by mistake (it is inert and hidden from a screen reader), and the page says where the values are used',
-      g().includes('id="pad-preview" inert aria-hidden="true"') &&
-        g().includes('lane card') &&
-        g().includes('Adjust folder') &&
-        g().includes('race review')
-    );
-    say(
-      '1.72.0: ...and it has the choice of the Race Director view (lane cards are the standard, folders bring the old folders back), saved as directorView',
-      g().includes('data-dview="cards" aria-pressed="true"') &&
-        g().includes('data-dview="folders" aria-pressed="false"') &&
-        (E('settingsbox').onclick({
-          target: { closest: (s: string) => (s === '[data-dview]' ? { dataset: { dview: 'folders' } } : null) }
-        }),
-        await new Promise(r => setTimeout(r, 30)),
-        run('state.settings.directorView') === 'folders') &&
-        (E('settingsbox').onclick({ target: { closest: (s: string) => (s === '[data-dview]' ? { dataset: { dview: 'cards' } } : null) } }),
-        await new Promise(r => setTimeout(r, 30)),
-        run('state.settings.directorView') === 'cards')
+      'the page has the steps of a time penalty, with the standard values, and none of the pads of the lap race',
+      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && (g().match(/data-padlist=/g) || []).length === 1
     );
     const calls0 = calls.length;
     E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'time' }, value: '30, 5, 10, 10, x, 2.5' }) } });
@@ -10192,32 +10159,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         JSON.stringify(last[1]) === '{"padSeconds":[2.5,5,10,30]}' &&
         JSON.stringify(run('state.settings.padSeconds')) === '[2.5,5,10,30]'
     );
-    say(
-      '...and the preview shows them',
-      E('pad-preview').innerHTML.includes('data-v="2.5"') && E('pad-preview').innerHTML.includes('data-v="30"')
-    );
-    E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'laps' }, value: 'abc' }) } });
+    E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'time' }, value: 'abc' }) } });
     await new Promise(r => setTimeout(r, 30));
-    say('text without numbers gives the standard values again', JSON.stringify(run('state.settings.padLaps')) === '[1,2]');
-    E('settingsbox').onclick({ target: { closest: () => ({ dataset: { padlayout: 'v' } }) } });
-    await new Promise(r => setTimeout(r, 30));
-    say(
-      'Vertical is saved in the settings, and the preview is drawn as rows',
-      run('state.settings.padLayout') === 'v' &&
-        E('pad-preview').innerHTML.includes('pad-v') &&
-        !E('pad-preview').innerHTML.includes('pad-h')
-    );
+    say('text without numbers gives the standard values again', JSON.stringify(run('state.settings.padSeconds')) === '[5,10,30]');
+    run('state.settings.padSeconds=[7]');
     E('settingsbox').onclick({ target: { closest: () => ({ id: 'pad-reset', dataset: {} }) } });
     await new Promise(r => setTimeout(r, 60));
     say(
-      'Back to the standard values puts all five lists back (the layout stays)',
-      JSON.stringify(
-        run(
-          '[state.settings.padPoints, state.settings.padDamage, state.settings.padSeconds, state.settings.padLaps, state.settings.padChamp]'
-        )
-      ) === '[[1,2,5],[1,2,4],[5,10,30],[1,2],[1,2,5]]' &&
-        run('state.settings.padLayout') === 'v' &&
-        g().includes('value="5, 10, 30"')
+      'the button puts the standard values back',
+      JSON.stringify(run('state.settings.padSeconds')) === '[5,10,30]' && g().includes('value="5, 10, 30"')
     );
     run("state.settings={theme:'dark'}; state.settingsSub='general'");
   });
@@ -11164,14 +11114,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           const b = { innerHTML: '' };
           await run<EchoDrawInto>('renderWidgetBuilder')(b);
           return b.innerHTML;
-        }
-      ],
-      [
-        'Home',
-        async () => {
-          run("state.tab='home'");
-          await run('render()');
-          return E('view').innerHTML;
         }
       ]
     ];

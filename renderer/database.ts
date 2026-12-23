@@ -1606,7 +1606,6 @@ function openForm(e: string, item?: any, preset?: any) {
       if (e === 'slotcars' && makeLogo) await makeLogo.save(String(built.manufacturer ?? '')).catch((x: Error) => logoFailed(x)); // (2026-12: the logo of the car make)
       if (e === 'slotcars' && item && serviceReset && typeof GarageLooks !== 'undefined')
         await GarageLooks.log(item.id, { laps: CarStats.sinceOf(item) }).catch(() => {}); // (2.4.0: a line in the service log of the car)
-      if (e === 'drivers' && item && typeof homeAvatarCache !== 'undefined') homeAvatarCache.delete(item.id); // (2.4.0 review: Home reads the avatar again)
       dlg.close();
     } catch (x) {
       byId('err').textContent = 'It could not be saved: ' + (x && (x as Error).message ? (x as Error).message : x);

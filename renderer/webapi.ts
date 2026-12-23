@@ -1,5 +1,5 @@
 // The same `api` the app window gets from preload.js, for a browser on another device (network access).
-// A browser gets the rally pages (and the Live Race pages of a lap race) only: it can read, never write, and the Director pages ask for the password.
+// A browser gets the rally pages only: it can read, never write, and the Director pages ask for the password.
 // In the app itself window.api already exists, so nothing here runs.
 (function () {
   if (typeof window === 'undefined' || window.api) return;
@@ -44,8 +44,7 @@
   let pairError = '';
   let token = store('slt-token'),
     base = {};
-  const lists = { static: new Set<(data: unknown) => void>(), push: new Set<(data: unknown) => void>() },
-    no = () => Promise.reject(new Error('This device can only follow the race.'));
+  const no = () => Promise.reject(new Error('This device can only follow the race.'));
   // (SlotForge Rally) the rally, which pages the club has switched on, and the number of this device at the timing computer
   const rally = {
     lists: new Set<(m: SF.RallyMessage) => void>(),
@@ -59,7 +58,6 @@
       postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
   };
   let es: EventSource | null = null,
-    everOpened = false,
     retryT: ReturnType<typeof setTimeout> | null = null,
     retryMs = 2000;
   // (audit 2026-11) whether the live stream is up, for a "Reconnecting" sign: { connected, since }
@@ -104,15 +102,6 @@
     es.addEventListener('open', () => {
       retryMs = 2000;
       setLink(true);
-      if (everOpened)
-        getJson('/api/live')
-          .then(g => {
-            if (!g || !g.stat) return;
-            lists.static.forEach(f => f(g.stat));
-            if (g.dyn) lists.push.forEach(f => f(g.dyn));
-          })
-          .catch(() => {});
-      everOpened = true;
     });
     // (audit 2026-11) an answer that is not a stream (503: too many connections, or Timing restarting its server) ends an EventSource for good:
     // make a new one after a while, longer each time (up to 30 s)
@@ -124,24 +113,6 @@
       es = null;
       retryT = setTimeout(stream, retryMs);
       retryMs = Math.min(30000, retryMs * 2);
-    });
-    es.addEventListener('static', (e: MessageEvent) => {
-      lastEventAt = Date.now();
-      try {
-        const s = JSON.parse(e.data);
-        lists.static.forEach(f => f(s));
-      } catch {
-        /* bad message */
-      }
-    });
-    es.addEventListener('push', (e: MessageEvent) => {
-      lastEventAt = Date.now();
-      try {
-        const d = JSON.parse(e.data);
-        lists.push.forEach(f => f(d));
-      } catch {
-        /* bad message */
-      }
     });
   };
   let lastEventAt = 0;
@@ -164,12 +135,11 @@
   if (typeof document !== 'undefined' && document.addEventListener)
     document.addEventListener('visibilitychange', () => {
       // (a phone that slept may hold a connection that only looks open: nothing came for a while, so a new one)
-      if (document.visibilityState === 'visible' && (lists.push.size || lists.static.size || rally.lists.size))
-        reconnectNow(Date.now() - lastEventAt > 5000);
+      if (document.visibilityState === 'visible' && rally.lists.size) reconnectNow(Date.now() - lastEventAt > 5000);
     });
   if (typeof window.addEventListener === 'function')
     window.addEventListener('online', () => {
-      if (lists.push.size || lists.static.size || rally.lists.size) reconnectNow();
+      if (rally.lists.size) reconnectNow();
     });
   window.api = {
     web: true,
@@ -193,17 +163,6 @@
     linkedLaps: async () => 0,
     dbPath: async () => '',
     perfStats: async () => null, // (a browser on another device has no link to the core of the app)
-    liveGet: () => getJson('/api/live'),
-    onLiveStatic: (f: (data: unknown) => void) => {
-      lists.static.add(f);
-      stream();
-      return () => lists.static.delete(f);
-    },
-    onLive: (f: (data: unknown) => void) => {
-      lists.push.add(f);
-      stream();
-      return () => lists.push.delete(f);
-    },
     // the rally pages (livephones.ts, liveshow.ts)
     // (as this device may see it; before the stream has said who this is there is nothing to ask: the stream brings the rally itself)
     rallyLiveGet: async () => (rally.id ? (await getJson('/api/rally?id=' + encodeURIComponent(rally.id))).message : null),
@@ -258,7 +217,6 @@
       linkLists.add(f);
       return () => linkLists.delete(f);
     },
-    liveOpen: async () => ({ second: false }),
     liveFullscreen: async (on?: boolean) => {
       try {
         const d = document,
@@ -270,7 +228,7 @@
         return false;
       }
     },
-    // the Race Director
+    // the Director
     directorInfo: () => getJson('/api/director'),
     directorAuthed: () => !!token,
     // the page to open first ('director' after scanning a pairing QR code, else '') and the pairing itself (resolves when done; pairError says why it failed)
@@ -283,24 +241,6 @@
       store('slt-token', token);
       tellHere(); // (a Director page gets its buttons now)
     },
-    liveCommand: async (cmd: unknown) => {
-      try {
-        await postJson('/api/command', { token, cmd });
-        return true; // (2.5.2: it reached the timing computer; the race answers in its live messages)
-      } catch (e: any) {
-        // any: a rejected request: an error with its code
-        if (e.code === 'login') {
-          token = null;
-          store('slt-token', null);
-          // (audit 2026-11: said, not lost without a word)
-          if (typeof Dialog !== 'undefined')
-            Dialog.alert('This was not sent: your Race Director login ran out. Log in again, then press the button once more.');
-        } else if (typeof Dialog !== 'undefined')
-          Dialog.alert('This did not reach the timing computer: ' + (e.message || 'no answer') + '. Try again.'); // (2.4.0 review: a command that failed is said, not lost without a word)
-        return false;
-      }
-    },
-    onCommand: () => () => {},
     add: no,
     update: no,
     remove: no,
@@ -329,5 +269,6 @@
           return false;
         }
       );
-  if (!location.hash) location.hash = '#rally'; // a browser opens straight onto the rally pages (livephones.ts)
+  // a browser opens straight onto the rally pages (livephones.ts), also with the address of the old race pages (#live) that somebody kept
+  if (!location.hash || location.hash === '#live') location.hash = '#rally';
 })();

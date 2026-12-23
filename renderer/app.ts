@@ -153,11 +153,9 @@ function renderTabs(el: HTMLElement, items: string[][], current: string, onPick:
     .map(([id, label, look]) =>
       look === 'hall'
         ? `<button class="tab halltab hasico" role="tab" aria-selected="${id === current}" data-id="${id}" title="The rally that is running">${Icons.svg('flag', { size: 18, cls: 'tabico' })}<span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
-        : look === 'racing'
-          ? `<button class="tab racetab" role="tab" aria-selected="${id === current}" data-id="${id}" title="${esc(raceTabTitle())}"><span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
-          : Icons.has(icons[id])
-            ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
-            : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
+        : Icons.has(icons[id])
+          ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
+          : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
     )
     .join('');
   el.onclick = e => {
@@ -166,44 +164,13 @@ function renderTabs(el: HTMLElement, items: string[][], current: string, onPick:
   };
 }
 
-// ---- the race that keeps running ----
-// The race screen lives in its own place on the page (#racehost, see race.js), so another tab can be shown while the race goes on: it keeps timing, counting laps and sharing
-// to the Live Race pages. While another tab is shown the race is "parked" (out of sight, but still laid out and drawn). A red Race tab takes you back to it.
-// A race that has not started yet (or is over and was left with the Back button) is not kept: leaving it closes it, as it always did.
-const raceKept = () => !!state.race && typeof live !== 'undefined' && !!live && !!live.alive;
-const RACE_WORDS = {
-  ready: 'not started yet',
-  countdown: 'starting',
-  running: 'running',
-  paused: 'paused',
-  between: 'waiting for the next heat',
-  review: 'waiting for you to check the laps',
-  finished: 'finished'
-};
-const raceTabTitle = () =>
-  `The race is ${(RACE_WORDS as Record<string, string>)[typeof live !== 'undefined' && live ? live.phase : ''] || 'on'}. Click to go back to it.`;
 const hallOpen = () => typeof HallControl !== 'undefined' && HallControl.active(); // (a rally is running: the red Hall Control tab, hall/hallcontrol.ts)
-const tabsNow = () => [
-  ...(hallOpen() ? [['hall', 'Hall Control', 'hall']] : []),
-  ...TABS,
-  ...(raceKept() ? [['race', 'Race', 'racing']] : [])
-];
-function showRace(on: boolean) {
-  // on: the Race tab is shown; otherwise the race (if there is one) is parked out of sight
-  const h = document.getElementById('racehost');
-  const wasParked = !!(h && h.classList && typeof h.classList.contains === 'function' && h.classList.contains('parked'));
-  if (h) h.classList.toggle('parked', !on);
-  // (audit 2026-11) a parked race does not paint its widgets: paint them now, not at the next tick
-  if (on && wasParked && typeof live !== 'undefined' && live && live.repaintNow)
-    try {
-      live.repaintNow();
-    } catch (x) {
-      console.error(x);
-    }
-  view.hidden = !!(h && on);
+const tabsNow = () => [...(hallOpen() ? [['hall', 'Hall Control', 'hall']] : []), ...TABS];
+// the line at the foot of a page, with the credits under the rules
+function footNow() {
   const footer = document.getElementById('app-footer'),
     credits = document.getElementById('app-credits');
-  if (footer) footer.hidden = !!on;
+  if (footer) footer.hidden = false;
   if (credits) {
     credits.hidden = state.tab !== 'rules';
     credits.innerHTML = state.tab === 'rules' ? Report.CREDIT.map(esc).join('<br>') : '';
@@ -407,10 +374,6 @@ async function renderSettings() {
 async function setTimingHw(id: string): Promise<boolean | void> {
   // saves the choice for the lap race; the devices stay connected (they may time a stage)
   const old = Hardware.timingChosen(state.settings);
-  if (old !== id && raceKept()) {
-    Dialog.alert('Finish or leave the race before changing its timing hardware.');
-    return false;
-  }
   if (old !== id && typeof HallControl !== 'undefined' && HallControl.active()) {
     Dialog.alert('Close the rally first (Hall Control, Tools, Close this rally) before you change what times the lap race.');
     return false;
@@ -485,10 +448,6 @@ async function reconnectTiming(id: string) {
 }
 // a plugged-in device is what the person says it is: remembered and connected. lap: it also counts the laps of the lap race from now on
 async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?: boolean } = {}) {
-  if (raceKept()) {
-    await Dialog.alert('Finish or leave the race before changing its timing hardware.');
-    return { ok: true };
-  }
   const key = HwDetect.KEYS[id],
     patch: Partial<SF.Settings> = key
       ? { [key]: { vid: offer.info.usbVendorId, pid: offer.info.usbProductId, at: new Date().toISOString() } }
@@ -572,8 +531,7 @@ function startHwDetect() {
         chosen,
         open: !!(timingConnectedNow() as Record<string, boolean>)[chosen],
         connected: timingConnectedNow(),
-        racing: raceKept(),
-        faulted: typeof live !== 'undefined' && !!live && live.linkFault === chosen // (audit 2026-11)
+        racing: false
       };
     },
     connect: async (id: string, port: unknown) => {
@@ -745,17 +703,15 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'Performance',
       'how the computer and the app are doing',
       `<div class="field" style="max-width:640px"><label class="inline"><input id="layerswitch" type="checkbox"${Depth.layersOn(S) ? ' checked' : ''}> Draw the changing text of each widget on its own layer</label>
-      <span class="muted hint">Makes the race screen much lighter for the graphics card, most of all on a slow computer such as a Raspberry Pi: when a number changes, only that number is drawn again, not the whole page with every shadow. The look stays the same, but text can be a little softer on some Windows computers: switch this off if you see that. It applies to the race screen and the Live Race pages.</span></div>
+      <span class="muted hint">Makes the live screens much lighter for the graphics card, most of all on a slow computer such as a Raspberry Pi: when a number changes, only that number is drawn again, not the whole page with every shadow. The look stays the same, but text can be a little softer on some Windows computers: switch this off if you see that. It applies to every screen with widgets.</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="rallyawake" type="checkbox"${S.rallyAwake === false ? '' : ' checked'}> Keep the computer awake while a rally is open</label>
       <span class="muted hint">The computer and its screen do not go to sleep while a rally is open in Hall Control: sleep would stop the timing. When you close the rally or the app, the computer sleeps as it is set up in the system. Closing the lid of a laptop can still put it to sleep.</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="bgsave" type="checkbox"${S.backgroundSave === false ? '' : ' checked'}> Save changes to the database in the background</label>
-      <span class="muted hint">When you save a driver, a slotcar, a race setup or a finished race, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
-      <div class="field" style="max-width:640px"><label class="inline"><input id="perfswitch" type="checkbox"${S.perfLine ? ' checked' : ''}> Show the Performance line on the race screen</label>
-      <span class="muted hint">A small line under the buttons of the race screen: how many frames a second the window draws, how long a screen update takes, the CPU the app uses (window, graphics and the core of the app) and how long the core was stuck. Nothing is measured while it is off.</span></div>
+      <span class="muted hint">When you save a driver, a slotcar or a stage, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
       <div class="field"><label for="perfout">Report (updated every second while this folder is open)</label>
       <pre id="perfout" class="perfout" tabindex="0">measuring...</pre>
       <div class="row"><button class="btn" id="perfcopy" type="button">Copy report</button><span id="perfmsg" class="muted" role="status"></span></div>
-      <span class="muted hint">Open the race screen with a race running while you look at this, or leave the line on and look at it during a race. If the Raspberry Pi gets slow, copy the report and send it: it shows whether the window is drawn by the graphics card or by the processor, how hot the processor is, and what the app is busy with. Measuring costs a little itself.</span></div>`
+      <span class="muted hint">Look at this while a rally runs: Hall Control goes on when you open another page. If the Raspberry Pi gets slow, copy the report and send it: it shows whether the window is drawn by the graphics card or by the processor, how hot the processor is, and what the app is busy with. Measuring costs a little itself.</span></div>`
     ) +
     sf(
       'updates',
@@ -846,9 +802,6 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     state.settings = await api.setSettings({ widgetLayers: !!ev.target.checked });
     applyLayers();
   }; // (the page is not drawn again: the style sheet does the rest)
-  $('perfswitch').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
-    state.settings = await api.setSettings({ perfLine: !!ev.target.checked });
-  }; // (the page is not drawn again: the report goes on)
   if (typeof PerfUI !== 'undefined') PerfUI.panel({ out: $('perfout'), copy: $('perfcopy'), msg: $('perfmsg') });
   $('picq').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pictureQuality: Picture.levelOf(ev.target.value) });
@@ -1310,16 +1263,7 @@ async function render() {
   view.onchange = null; // each screen sets up its own handlers
   if (typeof SetupWizard !== 'undefined') SetupWizard.stop(); // (the sensor test of the setup guide stops listening)
   if (typeof SetupWizard !== 'undefined' && SetupWizard.pill) SetupWizard.pill(); // (2.4.0: Back to the guide, on the page the guide sent you to)
-  LiveView.unmount();
-  if (state.tab !== 'race' && typeof live !== 'undefined' && live && live.alive && !raceActive()) {
-    // a race that is not on (not started, or over): the race screen is gone, no more keys, Trackmate or Race Director buttons
-    if (live.leave) live.leave();
-    live.alive = false;
-    if (api.liveClosed) api.liveClosed(); // (2.5.0: the second screen goes back to Home)
-    const h = document.getElementById('racehost');
-    if (h) h.innerHTML = '';
-  }
-  showRace(state.tab === 'race');
+  footNow();
   if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
   if (typeof LiveScreens !== 'undefined') LiveScreens.hide();
@@ -1348,16 +1292,11 @@ async function render() {
   ); // (Results and Practice are pages, not tabs: they are shown under Hall Control and Home)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
-    if (state.tab === 'home' && typeof HomePage !== 'undefined') await HomePage.render(view);
-    else if (state.tab === 'home') {
-      // (without the rally pages: the Home of the lap race, which the second screen still shows; its laps are read again every time it is shown)
-      if (typeof resetHome === 'function') resetHome();
-      await renderHome();
-    } else if (state.tab === 'hall') HallControl.render(view);
+    if (state.tab === 'home') await HomePage.render(view);
+    else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'live') await LiveScreens.render(view);
     else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'practice') await PracticeRun.render(view);
-    else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
     else if (state.tab === 'rules') await renderRules();
@@ -1367,8 +1306,6 @@ async function render() {
     } else if (state.tab === 'setup')
       await renderSetup(); // (without the rally pages: only the tests of the lap race, until its pages go)
     else if (state.tab === 'custom') await renderCustom();
-    if (state.tab === 'race') renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS); // (the race exists now: its tab is shown, and it is the one that is open)
-    if (state.tab === 'race' && typeof MainBar !== 'undefined') MainBar.decorate(tabsEl);
   } catch (e) {
     screenFailed(e);
   }
@@ -1379,8 +1316,7 @@ async function render() {
 function screenFailed(e: any) {
   // any: a caught error, or whatever a screen threw
   console.error(e);
-  if (state.tab === 'race') state.race = null; // (the race that could not be opened is not kept)
-  showRace(false); // (this page is shown in the place of the other screens)
+  footNow();
   view.onchange = null;
   view.innerHTML = `<section class="card" id="screenerror" role="alert"><h3>This screen could not be opened</h3><p>${esc(e && e.message ? e.message : e)}</p>
     <p class="muted">Nothing was lost: what was saved is still in the database. Go back to Home to carry on.</p><div class="row"><button class="btn primary" id="errhome">Back to Home</button></div></section>`;
@@ -1425,14 +1361,6 @@ function bootFailed(e?: Error) {
     return LiveShow.mountWindow(view, hash.slice(6));
   }
   if (hash.startsWith('#rally') && api.web) return LivePhones.mount(view); // a phone on the network
-  if (hash && location.hash === '#live') {
-    // the second-screen window of a lap race: only the Live Race pages
-    document.body.classList.add('lv-window');
-    document.querySelector('header').hidden = true;
-    document.title = (state.settings.appName || DEFAULT_NAME) + ' – Live Race';
-    if (api.setZoom) api.setZoom(1);
-    return LiveView.mount(view, { second: true }); // (the second screen keeps its own size)
-  }
   if (typeof UpdateUI !== 'undefined') UpdateUI.start(UPDATE_UI); // (2.4.0: a newer version opens a window by itself, once at the start)
   if (api.onUnsavedQuery)
     api.onUnsavedQuery(() => {

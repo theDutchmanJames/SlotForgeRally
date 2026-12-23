@@ -535,29 +535,15 @@ async function renderSetup() {
 // Customization tab: Layout Editor, Leaderboard Editor, Race Results, Audio Settings, Image Settings and Widget Builder
 // the sections of Customization: id, name, icon, and the heading of the group it starts (2.4.0: Race screen, After the race, Sound and pictures, Add-ons)
 const CUSTOM_TABS = [
-  ['layouts', 'Layout Editor', 'screen', 'Live screens'],
+  ['layouts', 'Layout Editor', 'screen', 'Screens'],
   ['rows', 'Leaderboard Editor', 'lines'],
   ['charts', 'Chart Editor', 'gauge'],
   ['widgets', 'Widget Builder', 'layers'],
-  ['resultscreen', 'Race Results Screen', 'flag', 'After the race'],
-  ['results', 'Results Wall', 'star'],
+  ['resultscreen', 'Rally Results Screen', 'flag', 'After the rally'],
   ['audio', 'Audio sets', 'say', 'Libraries'],
   ['images', 'Picture sets', 'paint'],
   ['pluginpages', 'Plugin Pages & Tools', 'cog', 'Add-ons']
 ];
-// (a rally: one page for the screens after it; the Results Wall is a widget. Once, when the page is first drawn: rallyover.ts loads after this file)
-function rallyTabs() {
-  const i = CUSTOM_TABS.findIndex(t => t[0] === 'results');
-  if (typeof RallyOver === 'undefined' || i < 0) return;
-  CUSTOM_TABS.splice(i, 1);
-  const set = (id: string, label: string, group: string) => {
-    const t = CUSTOM_TABS.find(x => x[0] === id)!;
-    t[1] = label;
-    t[3] = group;
-  };
-  set('layouts', 'Layout Editor', 'Screens');
-  set('resultscreen', 'Rally Results Screen', 'After the rally');
-}
 // (2.4.0) the note under the title of a Customization page, as on the Race Setup pages (Page Note): what it is, a few more words, and where you use it
 const CUSTOM_NOTES = {
   layouts: [
@@ -621,7 +607,6 @@ async function renderCustom() {
     return renderEditor();
   }
   // (2.4.0) the sections are a side list, grouped by when you use them (the design in docs/ui-reference/redesign-2026-11), and the page has the name of its section
-  rallyTabs();
   const sub = CUSTOM_TABS.some(t => t[0] === state.customSub) ? state.customSub : 'layouts';
   view.innerHTML = `<div class="setupshell custshell"><nav class="custrail" aria-label="Customization sections"><div class="ssrailtitle">Customization</div><div class="sub" id="customtabs" role="tablist"></div></nav><div class="custpage"><h2 id="customtitle">${esc(CUSTOM_TABS.find(t => t[0] === sub)![1])}</h2><div class="sn" id="setupnote"></div><div id="setupbox"></div></div></div>`;
   customNote(document.getElementById('setupnote'), sub);
@@ -680,252 +665,19 @@ async function renderCustom() {
   if (state.customSub === 'audio') return titled(renderAudioSets(box));
   if (state.customSub === 'charts') return titled(renderChartEditor(box));
   if (state.customSub === 'rows') return titled(renderRowList(box));
-  if (state.customSub === 'results') return titled(renderResultsSettings(box));
   if (state.customSub === 'resultscreen') return titled(renderResultsScreen(box));
   if (state.customSub === 'images') return titled(renderImageSets(box));
   if (state.customSub === 'widgets') return titled(renderWidgetBuilder(box));
   return titled(renderLayoutList(box));
 }
 
-// The second-screen Results Wall is intentionally a focused editor. It changes
-// the shared default, not the result itself, so a director can set it up once.
-// (2.4.0) the preview of the Results Wall on the Race Results page: the real page, drawn with the sample race of the widget previews, cut to the number of
-// drivers chosen, at the size of a race screen (1600 wide) and scaled down to the width of the preview
-let rvPreviewCount = 4;
-const RV_STAGE_W = 1600;
-function rvPreview(box: HTMLElement, o: ReturnType<typeof ResultsView.clean>, designs: SF.RowDesign[]) {
-  const stage = box.querySelector?.('#rv-stage');
-  if (!stage || typeof WidgetPreview === 'undefined' || typeof ResultsView === 'undefined') return;
-  try {
-    const S = WidgetPreview.state(
-        { type: 'leaderboard', previewContext: { rallyState: null } },
-        { layout: {}, imageSets: [], chartDesigns: [] }
-      ),
-      eng = S.eng,
-      cut = (list: unknown[] | null | undefined) => (list || []).slice(0, rvPreviewCount),
-      sample = Object.create(eng);
-    sample.standings = (...x: unknown[]) => cut(eng.standings(...x));
-    if (eng.displayStandings) sample.displayStandings = (...x: unknown[]) => cut(eng.displayStandings(...x));
-    stage.innerHTML = ResultsView.html(sample, o, {
-      phase: 'finished',
-      layout: S.layout || {},
-      title: 'Sample race',
-      rowDesigns: designs,
-      shared: { ...S, rowDesigns: designs }
-    });
-  } catch {
-    stage.innerHTML = '<p class="muted">The preview could not be drawn.</p>';
-    return;
-  }
-  const screen = stage.parentElement;
-  const fit = () => {
-    if (!stage.isConnected) return;
-    const k = Math.min(1, (screen.clientWidth || RV_STAGE_W) / RV_STAGE_W);
-    stage.style.width = RV_STAGE_W + 'px';
-    stage.style.transform = `scale(${k})`;
-    screen.style.height = Math.ceil(stage.scrollHeight * k) + 'px';
-  };
-  fit();
-  // (2.4.0 review) one observer for the preview: the one of the page drawn before is let go (it held the old page)
-  rvObserver?.disconnect();
-  rvObserver = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    const ro = (rvObserver = new ResizeObserver(() => (stage.isConnected ? fit() : ro.disconnect())));
-    ro.observe(screen);
-  }
-}
-let rvObserver: ResizeObserver | null = null;
-// (2026-12) Customization › Race Results Screen: the look of the screens after a race (raceover.ts lookOf), with a preview of a sample race in it.
-// Room for this screen's own settings and widgets later.
-const RESULT_LOOKS: [string, string, string][] = [
-  ['follow', 'Follow the race screen', 'The theme of the layout the race used'],
-  ['classic', 'Classic', 'The look of before'],
-  ['grandprix', 'Grand Prix TV', 'A broadcast result graphic'],
-  ['endurance', 'Endurance', 'The scoring board'],
-  ['heritage', 'Heritage', 'The official programme'],
-  ['nightrace', 'Night Race', 'The neon HUD on glass']
-];
-// a made-up race of six drivers for the preview: 12 laps, the lead changing three times, a new track record
-function resultsSample() {
-  const names = ['Kim', 'Sven', 'Bjorn', 'Joanne', 'Marco', 'Lisa'],
-    cars = ['Ford GT40', 'Ferrari 312PB', 'Porsche 917K', 'Lola T70', 'Alfa 33', 'Matra MS670'],
-    pace = [4060, 4100, 4180, 4300, 4450, 4700],
-    laps: { driverId: string; lapNumber: number; lane: number; time: number }[] = [];
-  names.forEach((_, d) => {
-    for (let k = 0; k < 12; k++)
-      laps.push({
-        driverId: 'd' + d,
-        lapNumber: k + 1,
-        lane: d + 1,
-        time: pace[d] + ((k * 37 + d * 91) % 23) * 9 - 90 + (d === 0 && k === 8 ? -200 : 0)
-      });
-  });
-  const total = (id: string) => laps.filter(l => l.driverId === id).reduce((a, l) => a + l.time, 0),
-    best = (id: string) => laps.filter(l => l.driverId === id).reduce((m, l) => Math.min(m, l.time), Infinity);
-  const standings = names
-    .map((n, d) => ({ driverId: 'd' + d, driverName: n, carName: cars[d], lane: d, laps: 12, total: total('d' + d), best: best('d' + d) }))
-    .sort((a, b) => a.total - b.total)
-    .map((x, i) => ({ ...x, pos: i + 1 }));
-  return RaceOver.figures({ id: 'sample', sessionType: 'race', standings } as never, laps as never, {
-    recordBefore: 4000,
-    trackName: 'Kingswood Raceway'
-  });
-}
 async function renderResultsScreen(box: HTMLElement) {
-  if (typeof RallyOver !== 'undefined')
-    return RallyOver.settingsPage(
-      box,
-      state.settings as Record<string, unknown>,
-      async patch => (state.settings = await api.setSettings(patch)),
-      RallySample.frame('final').frame
-    );
-  const cur = typeof state.settings.resultsLook === 'string' ? state.settings.resultsLook : 'follow',
-    shown = RaceOver.lookOf(cur, ''),
-    colours = ['#e5484d', '#3b82f6', '#f5b700', '#3ecf8e', '#a855f7', '#f97316'];
-  const picks = RESULT_LOOKS.map(
-    ([id, name, sub]) =>
-      `<button type="button" class="rlk-pick${id === cur ? ' on' : ''}" data-rlk="${id}" aria-pressed="${id === cur}"><span class="rlk-th rlk-th-${id}" aria-hidden="true">${id === 'follow' ? 'Same theme as the race screen' : ''}</span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`
-  ).join('');
-  const preview = RaceOver.overHtml({
-    f: resultsSample(),
-    look: shown,
-    kicker: 'Race over · Club Sprint · Kingswood Raceway',
-    again: true,
-    laneColor: (l: number) => colours[l % colours.length],
-    saved: '✓ Saved · 72 laps',
-    photo: { lens: [20], unit: 'm' }
-  });
-  box.innerHTML = `<div class="rlk-page"><div class="rlk-picks" role="group" aria-label="The look of the race results screen">${picks}</div>
-    <p class="muted rlk-note">${cur === 'follow' ? 'A race on a Night Race layout ends on the Night Race results screen, a Classic layout on the Classic one. The preview shows Classic.' : 'Every race ends on this look, whatever its layout.'} The second screen shows the same.</p>
-    <div class="rlk-prev" aria-label="Preview with a sample race"><section class="ro-host rlk-host" inert>${preview}</section></div></div>`;
-  // (the preview is the real screen at 1600 px, scaled to the width of the page)
-  const prev = box.querySelector('.rlk-prev') as HTMLElement | null,
-    host = box.querySelector('.rlk-host') as HTMLElement | null;
-  const fit = () => {
-    if (!prev || !host || !prev.isConnected) return window.removeEventListener('resize', fit);
-    const k = prev.clientWidth / 1600;
-    host.style.transform = `scale(${k})`;
-    prev.style.height = Math.ceil(host.scrollHeight * k) + 'px';
-  };
-  fit();
-  // (one listener for this page: the one of a page drawn before goes; a ResizeObserver also follows the side rail folding)
-  const was = (box as HTMLElement & { _rlkFit?: () => void })._rlkFit;
-  if (was) window.removeEventListener('resize', was);
-  (box as HTMLElement & { _rlkFit?: () => void })._rlkFit = fit;
-  window.addEventListener('resize', fit);
-  if (prev && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(prev);
-  box.querySelectorAll('[data-rlk]').forEach((b: Element) =>
-    b.addEventListener('click', async () => {
-      const v = (b as HTMLElement).dataset.rlk;
-      state.settings = await api.setSettings({ resultsLook: v });
-      if (state.tab === 'custom' && state.customSub === 'resultscreen' && box.isConnected) renderResultsScreen(box); // (still on this page)
-    })
+  return RallyOver.settingsPage(
+    box,
+    state.settings as Record<string, unknown>,
+    async patch => (state.settings = await api.setSettings(patch)),
+    RallySample.frame('final').frame
   );
-}
-async function renderResultsSettings(box: HTMLElement) {
-  const R = ResultsView,
-    o = R.clean(state.settings.resultsView),
-    designs = await api.list('rowdesigns'),
-    facts = (selected: string, optional = false) =>
-      `${optional ? `<option value="none"${selected === 'none' ? ' selected' : ''}>Do not show</option>` : ''}${R.METRICS.map(([key, name]) => `<option value="${key}"${key === selected ? ' selected' : ''}>${esc(name)}</option>`).join('')}`,
-    compare = (selected: string) =>
-      `<option value="none"${selected === 'none' ? ' selected' : ''}>Do not show a comparison chart</option>${R.COMPARE_METRICS.map(([key, name]) => `<option value="${key}"${key === selected ? ' selected' : ''}>${esc(name)}</option>`).join('')}`,
-    listMode = o.largeField === 'leaderboard';
-  // (2.4.0) the settings in folders on the left, and on the right a live preview: the real Results Wall with a sample race, scaled to fit,
-  // with a choice of how many drivers (5 or more shows what happens to a big field)
-  const fold = (title: string, sub: string, body: string) =>
-    `<details class="fgroup rvfold" open><summary><strong>${esc(title)}</strong><span class="muted">${esc(sub)}</span></summary><div class="rvfields">${body}</div></details>`;
-  const field = (id: string, label: string, sel: string, hint = '') =>
-    `<div class="field"><label for="${id}">${esc(label)}</label>${sel}${hint ? `<span class="muted hint">${esc(hint)}</span>` : ''}</div>`;
-  box.innerHTML = `<div class="rvpage"><div class="rvsettings">${fold(
-    'After the race',
-    'What the second screen shows',
-    field(
-      'rv-after',
-      'When a race is over, and between two heats',
-      `<select id="rv-after" data-results-after="1"><option value="broadcast"${o.after !== 'mine' ? ' selected' : ''}>The broadcast: the winner big, the classification, the race story, the title fight</option><option value="mine"${o.after === 'mine' ? ' selected' : ''}>This Results Wall</option></select>`,
-      'The broadcast is the screen the race window shows after a race, on one screen and without its buttons. The Results Wall is the page you set up below.'
-    )
-  )}${fold(
-    'On the cards',
-    'What every driver card shows',
-    field(
-      'rv-summary-0',
-      'Featured fact (largest)',
-      `<select id="rv-summary-0" data-results-summary="0">${facts(o.summary[0])}</select>`,
-      'The big number on every card.'
-    ) +
-      o.summary
-        .slice(1)
-        .map((key, i) =>
-          field(
-            `rv-summary-${i + 1}`,
-            `Supporting fact ${i + 2}`,
-            `<select id="rv-summary-${i + 1}" data-results-summary="${i + 1}">${facts(key, true)}</select>`
-          )
-        )
-        .join('')
-  )}${fold(
-    'Comparison chart',
-    'One bar for every driver',
-    field('rv-comparison', 'Compare', `<select id="rv-comparison" data-results-comparison="1">${compare(o.comparison)}</select>`)
-  )}${fold(
-    'Big fields',
-    '5 or more results',
-    field(
-      'rv-large',
-      'When there are 5 or more results',
-      `<select id="rv-large" data-results-large="1"><option value="cards"${!listMode ? ' selected' : ''}>Victory Spotlight cards</option><option value="leaderboard"${listMode ? ' selected' : ''}>Victory Spotlight + leaderboard rows</option></select>`,
-      'The winner stays featured; the leaderboard then shows the complete classification.'
-    ) +
-      (listMode
-        ? `<div class="field"><label for="rv-leaderboard">Leaderboard design</label><select id="rv-leaderboard" data-results-leaderboard="1"><option value=""${!o.leaderboardDesign ? ' selected' : ''}>Choose a design</option>${designs.map(d => `<option value="${esc(d.id)}"${d.id === o.leaderboardDesign ? ' selected' : ''}>${esc(d.name || 'Untitled row design')}</option>`).join('')}</select>${designs.length ? '<button class="btn ghost sm" type="button" data-results-open-rows="1">Edit in Leaderboard Editor</button>' : '<span class="muted hint">Make a row design in the Leaderboard Editor first. Cards stay on until a design is chosen.</span>'}</div>`
-        : '')
-  )}<p class="muted rvfoot">Heat points are available for point-scored Heat Setups. Championship points show the live total after this race is counted.</p><p id="rv-results-msg" class="muted" role="status"></p></div>
-    <section class="rvpreview" aria-label="Preview of the Results Wall"><header class="rvprevhead"><div><strong>Preview</strong><span class="muted">A sample race with your choices</span></div><span class="seg" role="group" aria-label="Drivers in the sample race">${[
-      2, 3, 4, 6, 8
-    ]
-      .map(
-        n =>
-          `<button type="button" class="btn${n === rvPreviewCount ? ' on' : ''}" aria-pressed="${n === rvPreviewCount}" data-rv-count="${n}">${n}</button>`
-      )
-      .join(
-        ''
-      )}</span></header><div class="rvscreen"><div class="rvstage" id="rv-stage"></div></div><p class="muted rvprevnote">${rvPreviewCount} drivers · sample data, not a saved race</p></section></div>`;
-  rvPreview(box, o, designs);
-  box.onchange = async (ev: Event) => {
-    const t = ev.target as HTMLInputElement,
-      d = t.dataset || {};
-    if (
-      d.resultsSummary === undefined &&
-      d.resultsComparison === undefined &&
-      d.resultsLarge === undefined &&
-      d.resultsLeaderboard === undefined &&
-      d.resultsAfter === undefined
-    )
-      return;
-    const next = R.clean({ ...o, summary: o.summary.slice() });
-    if (d.resultsSummary !== undefined) next.summary[Number(d.resultsSummary)] = t.value;
-    if (d.resultsComparison !== undefined) next.comparison = t.value;
-    if (d.resultsLarge !== undefined) next.largeField = t.value;
-    if (d.resultsLeaderboard !== undefined) next.leaderboardDesign = t.value;
-    if (d.resultsAfter !== undefined) next.after = t.value === 'mine' ? 'mine' : 'broadcast';
-    state.settings = await api.setSettings({ resultsView: R.clean(next) });
-    const msg = document.getElementById('rv-results-msg');
-    if (msg) msg.textContent = 'Saved. The next finished race uses this Results Wall.';
-    renderResultsSettings(box);
-  };
-  box.onclick = (ev: MouseEvent): Promise<void> | void => {
-    const n = (ev.target as Element).closest('[data-rv-count]');
-    if (n) {
-      rvPreviewCount = Number(n.dataset.rvCount) || 4;
-      return renderResultsSettings(box);
-    }
-    if ((ev.target as Element).closest('[data-results-open-rows]')) {
-      state.customSub = 'rows';
-      renderCustom();
-    }
-  };
 }
 
 // Image Settings: picture sets for the Fuel and Race flag widgets. A set is made once and chosen in any widget of any layout.

@@ -123,9 +123,13 @@ After every step: build, typecheck, eslint, the full suite, and `home`, `hall-co
 
 **B. Close the last ways in. Done.** Find without races, race setups and systems; `raceWith`; help links; the page Lap race of the hardware; the notice on Live Screens; `renderSetup` out of `app.ts`. The code is still there and tested. From here nobody can start a lap race.
 
-**C. The second screen and the old Home.** `#live`, `liveview`, `drivergrid`, the lap channels `live:*` of section 3, `/api/live`; then `landing`, `homecards`, `homestats` (storage reads it: move `weekStart`, `yearStart` first or do F.2 with it). `race.ts` still calls `LiveShare` and `HomeStats`: take those calls out here.
-
-**D. The race screen.** `race.ts` with `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `racereport`, `pitsensors`, `sensortest`; `showRace`, `raceKept`, `#racehost` and the tab in `app.ts`; `resume:*`, `race:*`, the lap half of `isRacing` in `main.ts` with the words "or a race is open" in `bulk-access.ts`, `packipc.ts`, `pluginipc.ts`, `pluginruntime.ts`. The 17 screen tests go here.
+**C and D. The second screen, the old Home and the race screen. Done.** One commit for the two halves that belong together, because `race.ts` was the only sender to the channels of the second screen. Gone: `liveview`, `drivergrid`, `landing`, `homecards`, `race`, `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `pitsensors`, `sensortest`, `gridslot`; `#racehost` and its tab, the race strip, `live:*`, `/api/live`, `resume:*`, `race:awake`, `results:rescue`. An old address with `#live` opens the rally pages. A live screen of the page Home has `livehome.ts` and `livenext.ts` instead.
+Left standing on purpose:
+- `racereport.ts`: `report.ts` prints the QR sheet and the club rules with its page and styles. Its lap part goes with the results in F.
+- `session:save` of `main.ts` and `preload.js`: the storage tests write old sessions with it. F.
+- `homestats`, `liveshare`, `racecalls`, `racecheck`, `livegrid`, `homegrid`, `adjustpad`: read by kept code or by E.
+- For H: the race parts of `perfui.ts`, `unusedTimingText` and `unusedTimingConnected` in `app.ts`, `raceclock.css`, `raceoverthemes.css`, the styles of `#racehost`, `.racetab` and `.lv-*`.
+- Without a test until E takes them out: the lap engine, sectors, tyres, damage, Multi-Class and Virtual Rival in their lap form. Their tests drove the race screen.
 
 **E. The setup pages and the engine.**
 1. The pages: `renderSetup`, `rotation*`, `championship*`, `champpoints`, `multiclassui`, `virtualrivalui`, `setupwords`, `systemwords`, `systemsheet`, and the forms of those entities in `database.ts`.

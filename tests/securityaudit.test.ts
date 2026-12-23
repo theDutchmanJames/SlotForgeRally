@@ -44,23 +44,8 @@ ok('...they deny new windows and navigation to any other page than the one they 
   type SecTestNavigate = (event: { preventDefault(): void }, url: string) => void;
   const check = (loaded: string, to: string) => { let h: SecTestNavigate | null = null, stopped = false; guard({ webContents: { setWindowOpenHandler: () => {}, on: (_n: string, f: SecTestNavigate) => { h = f; }, getURL: () => loaded } }); h!({ preventDefault: () => { stopped = true; } }, to); return !stopped; };
   const home = 'file:///c:/Program%20Files/Slot%Forge/resources/app.asar/renderer/index.html';
-  ok('the window guard lets the page go to another part of itself', check(home, home + '#live') && check(home + '#live', home) && check(home + '?qa=1', home + '#x'));
+  ok('the window guard lets the page go to another part of itself', check(home, home + '#rally') && check(home + '#rally', home) && check(home + '?qa=1', home + '#x'));
   ok('...and stops any other page, file or web address', !check(home, 'file:///c:/Users/me/Downloads/evil.html') && !check(home, 'https://example.com/') && !check(home, home.replace('index.html', 'startup.html')));
-}
-
-// ---- the browser on another device: after the live stream reconnects it fetches the whole state again ----
-{
-  const vm = require('vm'), fetched: string[] = [], statics: { raceId: string }[] = [];
-  let es: FakeES | null = null;
-  class FakeES { declare l: Record<string, ((e: object) => void)[]>; declare url: string; constructor(u: string) { this.url = u; this.l = {}; es = this; } addEventListener(n: string, f: (e: object) => void) { (this.l[n] = this.l[n] || []).push(f); } fire(n: string, e?: object) { (this.l[n] || []).forEach(f => f(e || {})); } }
-  const ctx: any = { window: {}, location: { hash: '#live' }, EventSource: FakeES, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, localStorage: { getItem: () => null, setItem() {} }, // any: sandbox value (webapi.js puts window.api into it)
-    fetch: async (u: string) => { fetched.push(u); return { ok: true, json: async () => ({ stat: { raceId: 'r', v: fetched.length } }) }; }, Promise, JSON, setTimeout };
-  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(R, 'renderer/webapi.js'), 'utf8'), ctx);
-  ctx.window.api.onLiveStatic((s: { raceId: string }) => statics.push(s));
-  es!.fire('open');
-  ok('the first connection of the live stream fetches nothing extra', fetched.length === 0);
-  es!.fire('open');
-  setTimeout(() => ok('...a reconnect fetches the live state and hands the picture snapshot to the page again', fetched.join() === '/api/live' && statics.length === 1 && statics[0].raceId === 'r'), 20);
 }
 
 // ---- the network server ----
@@ -70,7 +55,7 @@ ok('a public web address is refused (DNS rebinding)', !['evil.com', 'a.b.evil.co
 ok("a driver's date of birth is left out of the list other devices read", JSON.stringify(publicList('drivers', [{ id: 'd', name: 'Ann', dateOfBirth: '2001-02-03', flag: 'nl' }])) === '[{"id":"d","name":"Ann","flag":"nl"}]');
 ok('...other lists are unchanged', JSON.stringify(publicList('tracks', [{ id: 't', dateOfBirth: 'x' }])) === '[{"id":"t","dateOfBirth":"x"}]' && publicList('drivers', null) === null);
 
-const srv = createServer({ maxLagMs: 300, root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({}), list: (_e: string) => [{ id: 'd1', name: 'Ann', dateOfBirth: '2001-02-03' }], customFields: () => [], getLive: () => ({}), command: () => true });
+const srv = createServer({ maxLagMs: 300, root: path.join(R, 'renderer'), appRoot: R, schema: {}, getSettings: () => ({}), list: (_e: string) => [{ id: 'd1', name: 'Ann', dateOfBirth: '2001-02-03' }], customFields: () => [] });
 const raw = (port: number, text: string) => new Promise<string>(resolve => { const s = net.connect(port, '127.0.0.1', () => s.write(text)); const parts: Buffer[] = []; s.on('data', (d: Buffer) => parts.push(d)); s.on('end', () => resolve(Buffer.concat(parts).toString())); s.on('error', () => resolve(Buffer.concat(parts).toString())); });
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 (async () => {

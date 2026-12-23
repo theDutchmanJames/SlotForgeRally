@@ -282,9 +282,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **One command** runs every kept check: `tools/run-electron-checks.cts` with the list of `tools/qa/checks.cts`. Each check has its own port (`QA_PORT`), temporary folder, Documents folder and library folder; the logs are in
   `.tmp-test/electron-checks`. A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
 - **For WP10, checks of the lap race only** (not repaired; take them out with it): `comparison-rows` and `run-comparison-rows` (Virtual Rival, comparison rows), `custom-tyres`, `tyre-styles`, `tyre-repairs` with its fixtures and
-  `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `race-screen-perf` (the lap race screen; `rally-4k` measures the hall), `regression-repairs` and
-  `results-followup` (its final check), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
+  `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
 - **For WP10:** the kept checks `ds-timing`, `shots`, `startup` and `sqlite-copy` have rally data now. `charts`, `chart-styles`,
   `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now. The movement of the **Live Track** chart (10 and 4 times a second, pause, off the screen) is no longer checked: only a lap race can draw it.
 - `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).
-- `tests/sectortimes.test.ts` is not in the suite and fails (sector sensors of the lap race): out with WP10.

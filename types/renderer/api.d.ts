@@ -16,7 +16,6 @@ declare namespace SF {
     | 'writeEpoch'
     | 'getSettings'
     | 'setSettings'
-    | 'liveCommand'
     | 'liveFullscreen'
     | 'screensApply'
     | 'screensNetwork'
@@ -26,9 +25,7 @@ declare namespace SF {
     | 'editorRead';
 
   interface Api extends Omit<ApiGenerated, ApiTyped | keyof RallyApi>, RallyApi {
-    /** a command for the live race: the computer sends it and gets no answer; a phone's api (renderer/webapi.js) resolves true, or false when it was not sent */
-    liveCommand(c: unknown): Promise<boolean> | void;
-    /** full screen for the live race: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */
+    /** full screen for the window that asks: on true or false, or without it the other way round (live:fullscreen in main.ts); resolves to whether it is full screen */
     liveFullscreen(on?: boolean): Promise<boolean>;
     // (the main window only: a phone's api has none of these)
     screensApply?(set: { screens: LiveScreen[]; paused: boolean }): Promise<LiveScreensState>;

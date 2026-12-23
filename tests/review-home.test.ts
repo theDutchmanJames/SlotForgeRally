@@ -26,12 +26,6 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
   assert(at > 0 && close > at);
 });
 
-test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
-  const home = code('renderer/landing.js');
-  assert(has(home, 'const laneDrivers = allowRival ? allDrivers.filter(d => !d.retired) : drivers;'));
-  assert(has(home, 'driverId: known(allDrivers.filter(d => !d.retired), r.driverId),'));
-});
-
 test('F4: Duplicate keeps the extra fields, the track pieces and what is not a field of the form', () => {
   const db = code('renderer/database.js');
   assert(has(db, 'const customStart = (item ? item.custom : preset && preset.custom) || {};'));
@@ -51,14 +45,6 @@ test('F6: the delete question names the race setups or championships that use th
   assert(has(mgr, '(r.sessions || []).some(x => ids.has(x.setup))'));
 });
 
-test('F7: the avatars of Home are read again after a driver is saved, and paint into the Home on screen', () => {
-  const home = code('renderer/landing.js'),
-    db = code('renderer/database.js');
-  assert(has(home, '.catch(() => homeAvatarCache.delete(id));'));
-  assert(!has(home, 'if (pic && draw === homeDraw)'));
-  assert(has(db, "if (e === 'drivers' && item && typeof homeAvatarCache !== 'undefined') homeAvatarCache.delete(item.id);"));
-});
-
 test('F9: a page of App Settings that was left while it read the storage does not wire the controls of the next one', () => {
   const app = code('renderer/app.js');
   const at = app.indexOf('async function renderGeneralSettings'),
@@ -72,11 +58,11 @@ test('F10: a race class without a name does not break Create class', () => {
   assert(
     has(code('renderer/database.js'), "list.find(c => String(c.name || '').trim().toLocaleLowerCase() === label.toLocaleLowerCase())")
   );
-  const home = code('renderer/landing.js');
-  assert(!has(home, 'x.name.trim()') && !has(home, 'c.name.trim()'));
 });
 
 test('F13: a command from a phone that did not reach the timing computer is said', () => {
-  const w = code('renderer/webapi.js');
-  assert(has(w, "else if (typeof Dialog !== 'undefined') Dialog.alert('This did not reach the timing computer: '"));
+  // the answer always comes back (never a rejected promise nobody looks at), and the Director page writes it
+  assert(has(code('renderer/webapi.js'), "e.message || 'The timing computer did not answer.'"));
+  assert(has(code('renderer/livephones.js'), "const why = a.error || 'That did not work.';"));
+  assert(has(code('renderer/livephones.js'), 'say(why, true);'));
 });

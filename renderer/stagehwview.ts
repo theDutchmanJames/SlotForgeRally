@@ -392,8 +392,6 @@ const StageHwView = (() => {
       const id = (x.shConnect || x.shClose)!,
         d = Devices.get(id);
       if (!d) return;
-      if (x.shClose && typeof raceKept === 'function' && raceKept() && !d.facts.virtual)
-        return void Dialog.alert('Finish or leave the race before disconnecting the timing hardware.');
       b.disabled = true;
       await (x.shConnect ? d.connect?.() : d.close?.());
       await new Promise(r => setTimeout(r, 300));

@@ -127,7 +127,6 @@ test('F12: updating the copies keeps a title the layout gave a copy', () => {
 
 test('F13: one ResizeObserver per editor, the one before disconnected', () => {
   assert(has(code('renderer/widgetbuilder.js'), 'wbPrevRO?.disconnect(); wbPrevRO = null;'));
-  assert(has(code('renderer/editor.js'), 'rvObserver?.disconnect(); rvObserver = null;'));
   const ce = code('renderer/charteditor.js');
   assert(has(ce, 'chartListObserver?.disconnect(); chartListObserver = null;'));
   assert(!has(ce, 'new ResizeObserver(fit).observe(el)'));

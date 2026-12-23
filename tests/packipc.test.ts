@@ -12,7 +12,7 @@ type PackIpcTestHandler=(event: unknown,...args: unknown[])=>Promise<{ raceLocke
  const call=(name: string,...args: unknown[])=>handlers['packs:'+name](event,...args);
  await assert.rejects(()=>handlers['packs:list']({sender:{}}),/main app/);await assert.rejects(()=>handlers['packs:list']({sender,senderFrame:{}}),/main app/);
  await assert.rejects(()=>call('install'),/review/);await call('open');assert.equal(store.list().packs.length,0);await call('install');assert.equal(store.list().packs.length,1);
- racing=true;for(const name of ['open','install','enable','remove','rollback','disableAll','recover','copy','theme','create','export'])await assert.rejects(()=>call(name,'example.test'),/A car is on a stage, or a race is open\. Finish that before/);
+ racing=true;for(const name of ['open','install','enable','remove','rollback','disableAll','recover','copy','theme','create','export'])await assert.rejects(()=>call(name,'example.test'),/A car is on a stage\. Finish that before/);
  assert.equal((await call('list')).raceLocked,true);racing=false;await call('copy','example.test');assert.equal(db.list('chartdesigns').length,1);
  // Race starts while the native file chooser is open: recheck after it returns.
  choose=async()=>{racing=true;return {filePaths:[input]};};await assert.rejects(()=>call('open'),/Finish/);racing=false;await assert.rejects(()=>call('install'),/review/);

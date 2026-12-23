@@ -5,8 +5,7 @@ const assert = require('assert/strict');
 const W = require('../renderer/widgets'),
   P = require('../renderer/widgetpreview'),
   T = require('../renderer/timing'),
-  WT = require('../renderer/widgetthemes'),
-  RO = require('../renderer/raceover');
+  WT = require('../renderer/widgetthemes');
 let checks = 0;
 const ok = (name: string, cond: unknown) => {
   assert.ok(cond, name);
@@ -81,22 +80,5 @@ ok('...or the name', /<b>[A-Za-z]+ \d+\.\d{3}<\/b>/.test(content('fastlap', { co
 ok('the Driver Dashboard can show the last five laps as coloured bars, off to begin with', /aio-hist/.test(content('aiodriver', { history: true })) && !/aio-hist/.test(content('aiodriver')));
 ok('...five bars, each purple, green or yellow', (content('aiodriver', { history: true }).match(/<i class="aio-h-(purple|green|yellow)"><\/i>/g) || []).length === 5);
 ok('Head to Head offers the laps to catch, on with the trend', require('../renderer/allinone').clean({}).catch === true);
-
-// ---- the result card
-const f = {
-  winner: { pos: 1, name: 'Sven <b>', car: 'Ferrari', lane: 0, total: 61234 },
-  rows: [
-    { pos: 1, name: 'Sven <b>', lane: 0, total: 61234, gap: '' },
-    { pos: 2, name: 'Kim', lane: 2, total: 62000, gap: '+0.766' },
-    { pos: 3, name: 'Lisa', lane: 5, out: 'Retired' }
-  ],
-  fastest: { name: 'Kim', time: 986, lap: 29 }
-};
-const card = RO.shareCardHtml({ f, title: 'Club Sprint', track: 'Kingswood', date: '10 December 2026', laneColor: () => '#3b82f6', picture: 'javascript:alert(1)' });
-ok('the result card is one page of 1080 x 1350 with its fonts to fill in', /^<!doctype html>/.test(card) && /width:1080px;height:1350px/.test(card) && card.includes('/*SF-CARD-FONTS*/'));
-ok('...the winner, every finisher with the gap, the retired and the fastest lap', card.includes('Sven &lt;b&gt;') && !card.includes('Sven <b>') && card.includes('+0.766') && card.includes('Retired') && /Fastest lap · Kim/.test(card));
-ok('...no script, and a picture only as image data', !/<script/i.test(card) && !card.includes('javascript:'));
-ok('...a picture as data goes in', /<img class="helm" src="data:image\/png;base64,AAAA"/.test(RO.shareCardHtml({ f, picture: 'data:image/png;base64,AAAA' })));
-ok('the race-over screen offers it', /data-ro="share"/.test(RO.overHtml({ f: { ...f, story: null, moments: [], per: [] }, again: false })));
 
 console.log(`GRAND PRIX TV PASSED: ${checks} checks`);

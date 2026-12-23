@@ -25,8 +25,6 @@ declare namespace SF {
     getSettings(): Record<string, unknown>;
     list(entity: string): unknown;
     customFields(entity: string): unknown;
-    getLive(): unknown;
-    onCommand(command: Record<string, unknown>): unknown;
     tokens?: Map<string, RaceDirectorLogin>;
     tokenMs?: number;
     pairMs?: number;

@@ -165,7 +165,7 @@ const HelpDesk = (() => {
   const forOthers = () => !!document.body?.classList.contains('lv-window');
   // ---- the "?" beside the page title, and "Read more in Help" under a page note ----
   function decorate() {
-    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined' || state.tab === 'race') return;
+    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined') return;
     if (state.tab === 'settings' && state.settingsSub === 'help') return;
     const id = pageTopic(),
       // (the pages of App Settings have headings of every kind: there it stands beside the name of the tab, in the same place for each)

@@ -1,5 +1,5 @@
 // Network access: a small web server so tablets and phones on the same wifi can follow the race in a browser.
-// They get the same Live Race pages as the second screen (read only). Only the Race Director page needs the password.
+// They get the rally pages and the browser screens (read only). Only the Director page needs the password.
 const http = require('http'),
   fs = require('fs'),
   path = require('path'),
@@ -39,150 +39,6 @@ const READABLE = [
   'multiclasssystems',
   'virtualrivalsystems'
 ];
-// what the Race Director page may send to the race
-const COMMANDS = [
-  'start',
-  'pause',
-  'stop',
-  'retire',
-  'unretire',
-  'yellow',
-  'red',
-  'penalty',
-  'assign',
-  'review',
-  'call',
-  'callresolve',
-  'weather',
-  'tyre',
-  'tyrenext',
-  'damage',
-  'failure',
-  'failureclear',
-  'pad'
-];
-// The plain buttons of the Race Director page that carry something: a lane is a whole number from 0 to 15, a penalty a number of points, a call has an id and is answered with one word.
-const LANE = (l: any) => Number.isInteger(l) && l >= 0 && l <= 15; // any: wire data (a lane, checked here)
-function plainCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type === 'penalty')
-    return LANE(c.lane) && (c.n === undefined || (typeof c.n === 'number' && Number.isFinite(c.n) && Math.abs(c.n) <= 1000));
-  if (c.type === 'assign') return LANE(c.lane) && Number.isInteger(c.typeIndex) && c.typeIndex >= 0 && c.typeIndex < 100;
-  if (c.type === 'call' || c.type === 'retire' || c.type === 'unretire') return LANE(c.lane);
-  if (c.type === 'callresolve') return Number.isInteger(c.id) && c.id >= 0 && typeof c.how === 'string' && c.how.length <= 30;
-  return true;
-}
-const WX_STATES = ['dry', 'cloudy', 'wet', 'clearing'];
-// the Race Director sets the weather: one of the four states
-function weatherCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'weather') return true;
-  return typeof c.state === 'string' && WX_STATES.includes(c.state);
-}
-// the Race Director gives a car another tyre (1.31.0, in every race since 1.32.0): a lane is a whole number from 0 to 15, the tyre one of the six (Hard, Medium, Soft, Supersoft, Intermediate, Wet; the race itself
-// refuses Intermediate and Wet when the race has weather, because those come from the pit stops), and save (also change the Slotcar in the Database) true or false when it is there
-const TYRE_CODES = require('./renderer/weather').TYRES.map((t: SF.TyreDef) => t.code);
-function tyreCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'tyre') return true;
-  return (
-    Number.isInteger(c.lane) &&
-    c.lane >= 0 &&
-    c.lane <= 15 &&
-    typeof c.tyre === 'string' &&
-    (TYRE_CODES.includes(c.tyre) || /^C_[A-F0-9]{16,32}$/.test(c.tyre)) &&
-    (c.save === undefined || typeof c.save === 'boolean')
-  ); // (save: the tyre is also kept on the Slotcar in the Database)
-}
-// the Race Director queues a tyre for the next stop of a car (Tyre Wear, 1.41.0): a lane from 0 to 15, and the tyre one of the six, or an empty text for "the same tyre"
-function tyreNextCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'tyrenext') return true;
-  return (
-    Number.isInteger(c.lane) &&
-    c.lane >= 0 &&
-    c.lane <= 15 &&
-    typeof c.tyre === 'string' &&
-    (c.tyre === '' || TYRE_CODES.includes(c.tyre) || /^C_[A-F0-9]{16,32}$/.test(c.tyre))
-  );
-}
-// The command of the Damage System: a lane is a whole number from 0 to 15, and the damage points are a whole number from -20 to 20, not 0 (negative: taken back).
-function damageCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'damage') return true;
-  return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && Number.isInteger(c.n) && c.n >= -20 && c.n <= 20 && c.n !== 0;
-}
-// The commands of Car Failures (1.44.0): a lane is a whole number from 0 to 15. 'failure' gives the car a failure: k is its number in the list of the Damage System (0 to 99), or -1 for a random one; 'failureclear' clears the failure of the car.
-function failureCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type === 'failureclear') return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15;
-  if (c.type !== 'failure') return true;
-  return Number.isInteger(c.lane) && c.lane >= 0 && c.lane <= 15 && Number.isInteger(c.k) && c.k >= -1 && c.k <= 99;
-}
-// The command of the adjust pads: a group, a lane (a whole number from 0 to 15) and an amount that is not 0 and not more than 100000 (seconds, laps or points; negative takes off); damage points are a whole number from -20 to 20, as the damage command.
-const PAD_GROUPS = ['points', 'damage', 'time', 'laps', 'champ'];
-function padCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (c.type !== 'pad') return true;
-  return (
-    typeof c.group === 'string' &&
-    PAD_GROUPS.includes(c.group) &&
-    Number.isInteger(c.lane) &&
-    c.lane >= 0 &&
-    c.lane <= 15 &&
-    typeof c.amount === 'number' &&
-    Number.isFinite(c.amount) &&
-    c.amount !== 0 &&
-    Math.abs(c.amount) <= 100000 &&
-    (c.group !== 'damage' || (Number.isInteger(c.amount) && Math.abs(c.amount) <= 20))
-  );
-}
-// The corrections of the review (renderer/review.js apply): only the known ones, each with only its own fields, all of the right kind.
-// A car, a lap and a penalty (k) are whole numbers from 0; time is in ms, above 0 and at most a day (an adjustment may also take off); the rest is left out.
-const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
-const KEY = (k: unknown) =>
-  typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
-const IDX = (v: any) => Number.isSafeInteger(v) && v >= 0, // any: wire data (a field of a command, checked here)
-  OPT = (f: (v: unknown) => boolean) => (v?: string | number | boolean | null) => v === undefined || f(v),
-  BOOL = OPT((v: unknown) => typeof v === 'boolean'),
-  NUM = (max: number) => (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
-const DAY_MS = 864e5,
-  CAR = { car: IDX };
-const REVIEW_OPS = {
-  finalize: {},
-  discard: {},
-  nullify: CAR,
-  restorepoints: CAR,
-  dq: CAR,
-  undq: CAR,
-  undnf: CAR,
-  dnf: CAR,
-  adjustreset: CAR,
-  forgive: { car: IDX, k: IDX },
-  addtime: { car: IDX, ms: (v: any) => NUM(DAY_MS)(v) && v > 0 }, // any: wire data (checked here)
-  adjust: { car: IDX, ms: OPT((v: unknown) => Number.isInteger(v) && NUM(DAY_MS)(v)), laps: OPT(NUM(100000)), points: OPT(NUM(100000)) },
-  invalid: { car: IDX, lap: IDX, on: BOOL },
-  removelap: { car: IDX, lap: IDX, recalc: BOOL },
-  // any: wire data (checked here)
-  sector: { car: IDX, sector: (v: any) => v === undefined || v === null || (Number.isInteger(v) && v >= 0 && v <= 1000) },
-  sectormove: { car: IDX, dir: (v: number) => v === -1 || v === 1 }
-};
-// the fields every command may carry; whatever else a browser sends is not passed on to the race
-const FIELDS = {
-  retire: ['lane'],
-  unretire: ['lane'],
-  penalty: ['lane', 'n'],
-  assign: ['lane', 'typeIndex'],
-  call: ['lane'],
-  callresolve: ['id', 'how'],
-  weather: ['state'],
-  tyre: ['lane', 'tyre', 'save'],
-  tyrenext: ['lane', 'tyre'],
-  damage: ['lane', 'n'],
-  failure: ['lane', 'k'],
-  failureclear: ['lane'],
-  pad: ['group', 'lane', 'amount']
-};
 // (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
 const PRIVATE_KEYS = [
   'hwDiagnostics',
@@ -198,33 +54,7 @@ const PRIVATE_KEYS = [
   'stageSources'
 ];
 const PRIVATE_SETTING = /^(net[A-Z]\w*|autoBackup\w*)$|(password|token|secret|folder|path)$/i;
-// a clean copy of a command that may go to the race, or null
-function cleanCommand(c: any) {
-  // any: wire data (a Race Director command, checked here)
-  if (!c || typeof c !== 'object' || Array.isArray(c) || !KEY(c.type) || !COMMANDS.includes(c.type)) return null;
-  const out: Record<string, unknown> = { type: c.type };
-  // (audit 2026-11) the race the phone saw: the race window does nothing with a command meant for an earlier heat
-  if (typeof c.raceId === 'string' && /^[0-9a-z]{1,40}$/.test(c.raceId)) out.raceId = c.raceId;
-  if (typeof c.cid === 'string' && /^[0-9a-z]{4,24}$/.test(c.cid)) out.cid = c.cid; // (2.5.2: the phone's id of the command, for its answer)
-  if (c.type === 'review') {
-    if (!KEY(c.op) || !own(REVIEW_OPS, c.op)) return null;
-    out.op = c.op;
-    const spec = (REVIEW_OPS as Record<string, Record<string, (v: unknown) => boolean>>)[c.op];
-    for (const f of Object.keys(spec)) {
-      const v = own(c, f) ? c[f] : undefined;
-      if (!spec[f](v)) return null;
-      if (v !== undefined) out[f] = v;
-    }
-    if (c.op === 'adjust' && out.ms === undefined && out.laps === undefined && out.points === undefined) return null;
-    return out;
-  }
-  for (const f of (FIELDS as Record<string, string[]>)[c.type] || []) if (own(c, f) && c[f] !== undefined) out[f] = c[f];
-  if (c.type === 'stop' && (c.how === 'heat' || c.how === 'event')) out.how = c.how; // (2.5.2: End this heat or End the event)
-  if (c.type === 'pause' && (c.want === 'pause' || c.want === 'resume')) out.want = c.want; // (audit 2026-11: what the button meant, so a second tap does not undo it)
-  return out;
-}
-
-// o: { root (the renderer folder), appRoot (holds node_modules), schema, getSettings(), list(entity), customFields(entity), getLive() -> {stat, dyn}, onCommand(cmd) }
+// o: { root (the renderer folder), appRoot (holds node_modules), schema, getSettings(), list(entity), customFields(entity), rally (rally-net.ts) }
 // The live pages are for this computer and the local network. A browser must reach them by an IP address, localhost or a local name
 // (this computer's own name, alone or with a home-network suffix: .local, .lan, .home.arpa, .home, .internal, .localdomain or a FRITZ!Box router's .fritz.box); any other name could be a public web address pointing here, and is refused (DNS rebinding).
 function localHost(host?: string | null) {
@@ -457,7 +287,6 @@ function createServer(o: SF.NetServerOptions) {
           if (rally && !rally.info().pages.rules) delete s.rules; // (the club's rules, when their page is switched off)
           return send(res, 200, s);
         }
-        if (what === 'live') return send(res, 200, o.getLive());
         if (what === 'list' && READABLE.includes(arg)) return send(res, 200, publicList(arg, await o.list(arg)));
         if (what === 'custom' && READABLE.includes(arg)) return send(res, 200, await o.customFields(arg));
         if (what === 'director') return send(res, 200, { passwordSet: !!password() });
@@ -476,7 +305,7 @@ function createServer(o: SF.NetServerOptions) {
         }
         return send(res, 404, { error: 'not found' });
       }
-      if (req.method === 'POST' && ['/api/auth', '/api/command', '/api/pair', '/api/rally', '/api/here', '/api/service'].includes(p)) {
+      if (req.method === 'POST' && ['/api/auth', '/api/pair', '/api/rally', '/api/here', '/api/service'].includes(p)) {
         if (!jsonPost(req)) return send(res, 415, { error: 'Send JSON' });
         if (!sameOrigin(req)) return send(res, 403, { error: 'Open this page by the address of the timing computer' });
       }
@@ -565,27 +394,6 @@ function createServer(o: SF.NetServerOptions) {
         AUTH.chain = turn.catch(() => {}).finally(() => AUTH.waiting--);
         return await turn;
       }
-      if (req.method === 'POST' && p === '/api/command') {
-        const b: any = await body(req), // any: parsed JSON, checked below
-          pw = password();
-        if (!pw || !b || !tokenOk(b.token, pw)) return send(res, 401, { error: 'login' });
-        if (!b.cmd || typeof b.cmd !== 'object' || !COMMANDS.includes(b.cmd.type)) return send(res, 400, { error: 'unknown command' });
-        const cmd = cleanCommand(b.cmd);
-        if (
-          !cmd ||
-          !plainCommand(cmd) ||
-          !weatherCommand(cmd) ||
-          !tyreCommand(cmd) ||
-          !tyreNextCommand(cmd) ||
-          !damageCommand(cmd) ||
-          !failureCommand(cmd) ||
-          !padCommand(cmd)
-        )
-          return send(res, 400, { error: 'bad command' });
-        if (work.closing) return send(res, 503, { error: 'SlotForge Rally is closing', code: 'APP_CLOSING' });
-        await o.onCommand(cmd);
-        return send(res, 200, { ok: true });
-      }
       if (req.method === 'GET') {
         // the app's own pages
         let rel = p === '/' ? 'index.html' : p.slice(1),
@@ -650,7 +458,7 @@ function createServer(o: SF.NetServerOptions) {
           server.closeAllConnections?.();
         });
       })()),
-    // tell every connected browser: event 'static' or 'push'
+    // tell every connected browser: an event with its data
     broadcast: (event: string, data: unknown) => {
       if (!clients.size) return;
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -682,13 +490,6 @@ function createServer(o: SF.NetServerOptions) {
 module.exports = {
   createServer,
   localHost,
-  publicList,
-  cleanCommand,
-  weatherCommand,
-  tyreCommand,
-  tyreNextCommand,
-  damageCommand,
-  failureCommand,
-  padCommand
+  publicList
 };
 export type { createServer }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the names are exported as types for the files that require them)

@@ -8,16 +8,6 @@ global.Stats = require('../renderer/stats.js');
 type UiTestCloseHandler = (event: { preventDefault(): void }) => void;
 let groups = 0; const group = (_name: string, fn: () => unknown) => { fn(); groups++; };
 
-group('Race Results: Average lap leaves pit laps out, as Help and Statistics.figures say', () => {
-  const Results = require('../renderer/resultsview.js');
-  const car = { laps: [10000, 12000, 40000, 8000, 7000], pitLaps: [2], invalid: [3], bad: [false, false, false, false, true], removed: [] };
-  assert.equal(Results.value(null, car, 'average'), 11000, 'pit, invalid and bad laps are not in the average');
-  const saved = [{ time: 10000 }, { time: 12000 }, { time: 40000, pit: true }];
-  assert.equal(Results.value(null, { laps: [10000, 12000, 40000], pitLaps: [2] }, 'average'), Stats.figures(saved, {}).avg, 'live and saved averages agree');
-  assert.equal(Results.value(null, { laps: [40000], pitLaps: [0] }, 'average'), null, 'only a pit lap: no average');
-  assert.equal(Results.value(null, car, 'pit'), 1, 'pit laps are still counted as pit laps');
-});
-
 group('Multi-Class event rows: Average lap leaves pit laps out', () => {
   const MC = require('../renderer/multiclass.js');
   const H = { overall: () => [{ participant: 0, pos: 1, score: 3, laps: 3, best: 10000 }], classOverall: () => [], kind: () => 'laps' };
