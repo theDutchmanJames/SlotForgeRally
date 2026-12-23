@@ -5,6 +5,8 @@ const root=fs.mkdtempSync(path.join(temp,'plugins-runtime-'));const store=new St
 const make=(id: string,code: string)=>({format:P.FORMAT,apiVersion:1,manifest:{id,name:id,version:'1.0.0',author:'Tests',license:'MIT',minAppVersion:'1.99.2',runtime:'node',commands:[{id:'run',label:'Run'}]},entry:'index.cjs',files:{'index.cjs':Buffer.from(code).toString('base64')}});
 const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
+// (a fault is seen at a look of the supervisor, every half second, and a busy computer looks later: wait for it, up to a limit that no healthy app needs)
+const until=async(ok: ()=>boolean,what: string)=>{for(const end=Date.now()+20000;!ok();await wait(25))assert(Date.now()<end,'Not within 20 seconds: '+what);};
 (async()=>{
  const host=new Runtime(store,launch,{startMs:1800,heartbeatMs:900,commandMs:700,stopMs:100});
  try{
@@ -29,7 +31,7 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
    store.install(make('test.crash',`exports.activate=()=>{throw Error('Deliberate crash');};exports.commands={run:()=>0};`));await assert.rejects(()=>faults.start('test.crash'),/Deliberate crash/);await wait(150);assert.equal(store.get('test.crash').enabled,false);assert.equal(faults.state('test.crash').state,'failed');
    store.install(make('test.freeze',`exports.activate=()=>{while(true){}};exports.commands={run:()=>0};`));await assert.rejects(()=>faults.start('test.freeze'),/timed out/);await wait(150);assert.equal(store.get('test.freeze').enabled,false);
    store.install(make('test.command',`exports.commands={run:()=>new Promise(()=>{})};`));await faults.start('test.command');const cmd=faults.command('test.command','run');assert.throws(()=>faults.command('test.command','run'),/already running/);await assert.rejects(()=>cmd,/timed out/);await wait(150);assert.equal(store.get('test.command').enabled,false);
-   store.install(make('test.heartbeat',`exports.commands={run:()=>0};exports.activate=()=>setTimeout(()=>{while(true){}},600);`));await faults.start('test.heartbeat');await wait(1800);assert.equal(store.get('test.heartbeat').enabled,false);
+   store.install(make('test.heartbeat',`exports.commands={run:()=>0};exports.activate=()=>setTimeout(()=>{while(true){}},600);`));await faults.start('test.heartbeat');await until(()=>!store.get('test.heartbeat').enabled,'a frozen plugin is switched off');await until(()=>!faults.workers.has('test.heartbeat'),'its process ends');assert.deepEqual([faults.state('test.heartbeat').state,faults.state('test.heartbeat').message],['failed','Plugin stopped responding.']);
    store.install(make('test.flood',`exports.commands={run:()=>0};exports.activate=c=>{for(let i=0;i<200;i++)c.log('message');};`));await assert.rejects(()=>faults.start('test.flood'),/limit/);
    // Healthy plugin remains usable after other processes fail.
    await faults.start('test.good');assert.equal(await faults.command('test.good','run'),'3');await faults.disableAll();assert.equal(faults.workers.size,0);
