@@ -42,7 +42,8 @@ const RallyRulebookLib = (function (root: any) {
     { id: 'powerStage', label: 'Power stage' },
     { id: 'champ', label: 'Championship' },
     { id: 'control', label: 'Parc fermé & scrutineering' },
-    { id: 'game', label: 'Rally game systems' }
+    { id: 'game', label: 'Rally game systems' },
+    { id: 'show', label: 'Screens & sound' }
   ];
 
   // ---- the lists of objects: each has a fixer that gives a clean item or null ----
@@ -110,6 +111,12 @@ const RallyRulebookLib = (function (root: any) {
       out[k] = { ...(text(row.label) ? { label: row.label } : {}), ...cells } as SF.RallyTyreTable[string];
     }
     return Object.keys(out).length ? out : undefined;
+  };
+  // something of the app by its id, with its name for people; null: none
+  const pickFix = (v: unknown): SF.RallyPick | null | undefined => {
+    if (v === null) return null;
+    if (!isObj(v) || !text(v.id) || v.id.length > 200) return undefined;
+    return { id: v.id, name: (text(v.name) ? v.name.trim() : v.id).slice(0, 80) };
   };
   // one number for every class, or a number per class id ('default' for the others)
   const perClassFix = (min: number, max: number) => (v: unknown) => {
@@ -324,7 +331,7 @@ const RallyRulebookLib = (function (root: any) {
     ['directorCheck', "the Director's final check"],
     ['lastRun', 'the last run']
   ]);
-  pick('results.gapsTo', 'Gaps to', 'leader', [
+  pick('results.gapsTo', 'Gaps to', 'both', [
     ['leader', 'The leader'],
     ['carInFront', 'The car in front'],
     ['both', 'Both']
@@ -586,6 +593,10 @@ const RallyRulebookLib = (function (root: any) {
   int(g('luck.fixedSeed'), 'Fixed seed', 1, 1, 4294967295);
   bool(g('luck.equalDraw'), 'Equal luck within a class', true);
 
+  // Screens & sound: what the hall opens with. No result ever looks at these.
+  add('show.layout', 'Screen beside a stage', 'custom', null, { fix: pickFix });
+  add('show.audioSet', 'Audio Set', 'custom', null, { fix: pickFix });
+
   const SCHEMA: readonly Field[] = F;
   const BY_PATH = new Map(F.map(f => [f.path, f]));
   const field = (path: string) => BY_PATH.get(path) || null;
@@ -734,6 +745,7 @@ const RallyRulebookLib = (function (root: any) {
     if (f.type === 'enum') return f.options!.find(o => o[0] === v)?.[1] ?? String(v);
     if (f.path === 'run.practice.laps') return `${v} lap${v === 1 ? '' : 's'}`;
     if (PLUGIN.includes(f.path)) return isObj(v) ? `${v.name} ${v.version}` : 'Off';
+    if (f.group === 'show') return isObj(v) ? String(v.name) : 'As on this computer';
     if (num(v)) return trim(v) + unit;
     if (f.type === 'pair' && Array.isArray(v)) return v.join('–') + unit;
     if (f.type === 'numbers' && Array.isArray(v)) return v.join('-') || 'none';
@@ -911,6 +923,11 @@ const RallyRulebookLib = (function (root: any) {
             .filter(Boolean)
             .join(' ')
         : 'The rally game systems are off: only the real time counts.'
+    );
+    // Screens & sound
+    const { layout, audioSet } = cfg.show;
+    out.push(
+      `${layout ? `The screen beside a stage opens with the layout ${layout.name}` : 'The screens beside the stages open with the standard layout'}, and ${audioSet ? `the voice is the Audio Set ${audioSet.name}` : 'the voice is the one of this computer'}.` // prettier-ignore
     );
     return out;
   }

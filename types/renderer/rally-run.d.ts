@@ -11,7 +11,12 @@ declare namespace SF {
 
   // ---- rulebook ----
   type RallyRuleGroup =
-    'run' | 'timing' | 'groups' | 'results' | 'entries' | 'penalties' | 'awards' | 'powerStage' | 'champ' | 'control' | 'game';
+    'run' | 'timing' | 'groups' | 'results' | 'entries' | 'penalties' | 'awards' | 'powerStage' | 'champ' | 'control' | 'game' | 'show';
+  /** something of the app that a rulebook names: a layout, an Audio Set. The name is for people, also where the thing itself is not there */
+  interface RallyPick {
+    id: string;
+    name: string;
+  }
   type RallyLayer = 'default' | 'rulebook' | 'event' | 'stage';
   /** one setting of the rulebook (a row of the editor) */
   interface RallyRuleField {
@@ -253,6 +258,8 @@ declare namespace SF {
       };
       luck: { random: boolean; seed: 'newPerEvent' | 'fixed'; fixedSeed: number; equalDraw: boolean };
     };
+    /** screens and sound; null: as it is set on this computer. Never part of a result */
+    show: { layout: RallyPick | null; audioSet: RallyPick | null };
   }
   interface RallyRulebookData extends RallyCfg {
     note?: string;

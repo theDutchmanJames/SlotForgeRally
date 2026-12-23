@@ -397,9 +397,8 @@ const PracticeRunLib = (function (root: any) {
     now.start();
     const frames = RallyFrame.create({ hall: now.hall });
     calls = RallyCalls.create({ frame: () => frames.frame(now.clock.nowUs()), on: () => own().say });
-    const id = state.settings?.hallAudioSet,
-      voice = calls;
-    if (id) Promise.resolve(api.getRecord!('audiosets', String(id))).then(r => r && voice.use(Sound.normalize(r))).catch(e => console.error('The Audio Set:', e)); // prettier-ignore
+    const voice = calls;
+    RallyRecords.audioSet(now.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id)).then(r => r && voice.use(Sound.normalize(r))).catch(e => console.error('The Audio Set:', e)); // prettier-ignore
     void StageHwView.load();
   }
   function over(r: SF.PracticeDone) {

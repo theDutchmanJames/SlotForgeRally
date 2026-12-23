@@ -310,6 +310,20 @@ test('practice and simulated runs are never records or figures of the club', asy
   });
 });
 
+test('progress on the card of a driver: the stage with the most runs first, the newest month on top, only the length of now', () => {
+  const P = require('../renderer/library/libraryprogress.js'),
+    row = (more: Any) => ({ context: 'event', stageId: 's', stageName: 'Old <name>', variant: 'v', lapM: 13, now: true, month: '2026-11', bestUs: 42e6, avgUs: 43e6, runs: 2, ...more }), // prettier-ignore
+    rows = [row({}), row({ month: '2026-12', bestUs: 41.86e6, avgUs: 42.5e6 }), row({ month: '2026-12', context: 'practice', bestUs: 41.5e6, runs: 9 }), row({ month: '2026-10', now: false, bestUs: 1e6 }), row({ stageId: 't', runs: 1 })], // prettier-ignore
+    [s, t] = P.stages(rows);
+  assert.deepEqual([s.id, s.runs, s.months.map((m: Any) => m.month), t.id], ['s', 13, ['2026-12', '2026-11'], 't']);
+  assert.equal(P.change(s), 500000);
+  assert.deepEqual([P.said(P.change(s)), P.said(-20000), P.said(P.change(t))], ['0.50 s faster than the month before', '0.02 s slower than the month before', 'one month so far']); // prettier-ignore
+  const html = P.html(rows, { name: (_id: string, was: string) => was, now: () => 'v' });
+  assert.ok(html.includes('Old &lt;name&gt;') && !html.includes('<name>'));
+  assert.match(html, /<td>Dec 2026<\/td><td class="lib-n">41\.86<\/td><td class="lib-n">42\.50<\/td><td class="lib-n">2<\/td><td class="lib-n">41\.50<\/td>/); // prettier-ignore
+  assert.equal(P.html([], { name: String, now: String }), '');
+});
+
 test('the practice page of the Record Book reads only the fastest of each stage and class, and shows what all of them would', async () => {
   await club('final', async (api: Any) => {
     // (the runs of the last rally, driven again at home)
@@ -323,7 +337,7 @@ test('the practice page of the Record Book reads only the fastest of each stage 
       all = await api.rallyBests({ context: 'practice' }),
       { a, cars } = await around(api);
     await b.want({ practice: true, top: true });
-    assert.deepEqual(asked, [{ context: 'practice', top: true }]);
+    assert.deepEqual(asked, [{ context: 'practice', kept: true, top: true }]);
     assert.throws(() => b.bests({ practice: true }), /not read yet/, 'the fastest are not taken for all of them');
     const read = b.bests({ practice: true, top: true });
     assert.ok(read.length && read.length < all.length / 2, `${read.length} of ${all.length}`);

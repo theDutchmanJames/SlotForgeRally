@@ -188,8 +188,8 @@ const EmptyCardLib = (function (root: any) {
       tone: '',
       icon: 'say',
       one: 'audio set',
-      lead: 'Make one, then choose it in a race setup to hear the race.',
-      adds: ['A voice that calls the start, a new leader, the fastest lap and the flags', 'Your own sound files for any call', 'Driver names said or recorded']
+      lead: 'Make one, then choose it in a rulebook or for this computer, and hear the rally.',
+      adds: ['A voice that calls the start, the stage times, a new leader and the penalties', 'Your own sound files for any call', 'Driver names said or recorded']
     },
     charts: {
       tone: '',

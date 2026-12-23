@@ -300,6 +300,14 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   // the service cards that racers sent; below the buttons of the stage, which never move when a card comes in
   const asked = (v: View) => (v.f.asks?.length ? `<section class="lp-card lp-asks"><div class="lp-sh"><span>Service cards from phones</span><span>${v.f.asks.length} waiting</span></div>${v.f.asks.map(a => `<div class="lp-ask">${plate(v.f.cars[a.entryId].no)}<span><b>${esc(v.f.cars[a.entryId].name)}</b><small>${hm(v.f, a.wall)} · ${a.loop ? `after loop ${a.loop}` : 'before the start'}${a.time ? ' · ' + esc(a.time) : ''}</small><em>${esc(a.text)}</em></span>${['refuseCard', 'acceptCard'].map(k => `<button type="button" class="btn" data-ask="${k}" data-car="${esc(a.entryId)}" data-loop="${a.loop}" data-sent="${a.wall}">${k === 'acceptCard' ? 'Accept' : 'Refuse'}</button>`).join('')}</div>`).join('')}</section>` : '') + (v.askError ? `<p class="lp-err" role="alert">${esc(v.askError)}</p>` : ''); // prettier-ignore
 
+  /** the page of the rules: how the rally is run in the words of its rulebook, then the handbook of the club */
+  function rulesHtml(own: string | null | undefined, rally: Pick<SF.LiveNext, 'name' | 'words'> | null): string {
+    const book = RichText.text(own) ? RichText.clean(own) : '',
+      words = rally?.words?.length ? `<section class="lp-rules"><h2>${esc(rally.name)}</h2>${rally.words.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('')}</section>` : ''; // prettier-ignore
+    return (
+      words + (book || !words ? `<section class="lp-rules">${book || '<p class="muted">No rules are written yet.</p>'}</section>` : '')
+    );
+  }
   const DRAW: Record<Exclude<Page, 'rules'>, (v: View) => string> = {
     desk,
     mycar,
@@ -351,6 +359,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     let page: Page = 'desk',
       show: ReturnType<typeof LiveShow.create> | null = null, // (the hall as a whole layout, on a wide screen)
       passwordSet = true,
+      tonight: SF.LiveNext | null = null, // (the rally whose rules are shown in words)
       draft: { of: string; card: SF.RallyServiceCard } | null = null, // (the service card as it is pressed here, for one stop of one car)
       cardError = '',
       askError = '',
@@ -405,9 +414,18 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (push) history.pushState(null, '', '#rally' + (p === 'desk' ? '' : '/' + p));
       T.patch(at('[data-part="body"]'), '');
       if (p === 'director') askDirector();
+      if (p === 'rules') askRules();
       draw();
       here();
       scrollTo(0, 0);
+    }
+    function askRules() {
+      api.screenNext!()
+        .then((n: { rally: SF.LiveNext | null }) => {
+          tonight = n.rally;
+          draw();
+        })
+        .catch(() => {});
     }
     function askDirector() {
       api.directorInfo!()
@@ -423,7 +441,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (page !== 'desk' && !pages()[page]) return go('desk');
       T.patch(at('[data-part="bar"]'), page === 'desk' ? '' : `<div class="lp-bar${dir ? ' dir' : ''}"><button type="button" class="btn sm" data-go="desk">${ico('back', 15)}Live</button><div><b>${esc(title(page, v))}</b><span>${esc(v ? subtitle(page, v) : '')}${page === 'next' && v?.f.slot ? ' · <i data-slot></i> left' : ''}</span></div>${dir ? '<span class="ls-pill red">Control</span>' : `<span class="ls-pill ok live">Live</span>`}</div>`); // prettier-ignore
       const body = at('[data-part="body"]');
-      if (page === 'rules') return void T.patch(body, `<section class="lp-rules">${RichText.text(state.settings.rules) ? RichText.clean(state.settings.rules) : '<p class="muted">No rules are written yet.</p>'}</section>`); // prettier-ignore
+      if (page === 'rules') return void T.patch(body, rulesHtml(state.settings.rules, tonight));
       if (dir && !api.directorAuthed!()) return void T.patch(body, login(passwordSet));
       if (!v) return void T.patch(body, page === 'desk' ? wait + deskWithout() : wait);
       if (page === 'hall' && innerWidth >= 800) {

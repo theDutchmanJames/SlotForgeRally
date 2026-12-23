@@ -29,7 +29,7 @@ test('eligibility by year and axle width', () => {
   const wide = E.eligible({ ...cars[9], rearAxleMm: 58.4 }, cls('classic'));
   assert.equal(wide.ok, false);
   assert.deepEqual(wide.failed, [{ field: 'rearAxleMm', value: 58.4, limit: 58, op: '<=' }]);
-  assert.equal(E.eligible(cars[20], cls('modern')).ok, true); // (VW Polo R WRC: 2013, 61.5 mm)
+  assert.equal(E.eligible(cars[20], cls('modern')).ok, true); // (VW Polo R Rally: 2013, 61.5 mm)
   assert.equal(E.eligible(cars[20], cls('80s90s')).failed.length, 2);
   // every car of the evening is in the class it was entered in, and only there
   for (const [no, , , classId] of F.CARS)

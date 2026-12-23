@@ -10,11 +10,11 @@ const Sim = require('../../../renderer/rally/sim.js'),
 
 /** DATA §7: overall and per class */
 const RECORDS = {
-  1: [[null, 41.52, 'Pieter Jansen', 3, 'Subaru Impreza WRC', '2026-11-24']],
+  1: [[null, 41.52, 'Pieter Jansen', 3, 'Subaru Impreza Rally', '2026-11-24']],
   2: [[null, 25.61, 'Lotte Visser', 7, 'Lancia 037', '2026-11-24']],
   3: [[null, 51.4, 'Jeroen Bakker', 2, 'Audi Quattro A2', '2026-10-27']],
   4: [[null, 47.05, 'Sanne de Vries', 12, 'Peugeot 205 T16', '2026-11-24']],
-  5: [[null, 19.84, 'Pieter Jansen', 3, 'Subaru Impreza WRC', '2026-11-24']]
+  5: [[null, 19.84, 'Pieter Jansen', 3, 'Subaru Impreza Rally', '2026-11-24']]
 };
 const records = () =>
   Object.fromEntries(

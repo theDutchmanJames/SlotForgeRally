@@ -563,7 +563,7 @@ const applyUiScale = () => {
 // Updates in App Settings; elsewhere only an error, as a message window
 const UPDATE_UI = {
   appName: 'SlotForge Rally',
-  keeps: 'your races, drivers and cars stay where they are',
+  keeps: 'your rallies, drivers and cars stay where they are',
   say: (message: string, isError?: boolean) => {
     const line = document.getElementById('updatesay');
     if (line && line.isConnected) {
@@ -621,10 +621,10 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'interface size ' + us + '%, speeds in ' + Speed.unitName(su) + ', distances in ' + Speed.distUnitName(du),
       `<div class="field" style="max-width:480px"><label for="uiscale">Interface size (the text, buttons and check boxes of the whole app)</label>
       <select id="uiscale">${UiScale.LEVELS.map(([k, t]) => `<option value="${k}"${k === us ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">Makes everything in this window bigger, for reading from a distance or with glasses. It does not change the layouts of the race screens: they always fit the window, and the size of their widgets is set in the Layout Editor. It is only for this window: the Live Race window and the pages on phones keep their size.</span></div>
+      <span class="muted hint">Makes everything in this window bigger, for reading from a distance or with glasses. It does not change the layouts of the live screens: they always fit the window, and the size of their widgets is set in the Layout Editor. It is only for this window: the Live Race window and the pages on phones keep their size.</span></div>
     <div class="field" style="max-width:480px"><label for="depthlevel">Depth (how much cards, buttons, folders and widgets stand up from the page)</label>
       <select id="depthlevel">${Depth.LEVELS.map(([k, t]) => `<option value="${k}"${k === dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-      <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the Live Race pages and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
+      <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the live screens and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
     <div class="field" style="max-width:480px"><label for="timedp">Times show to</label>
       <select id="timedp">${Speed.TIME_DP.map(([k, t]) => `<option value="${k}"${k === Speed.timesOf(S).dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="field" style="max-width:480px"><label for="timeshow">Decimals not shown are</label>
@@ -634,7 +634,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     <div class="field" style="max-width:480px"><label for="speedunit">Speed unit in the tables (Results and Records, the PDF of a session)</label>
       <select id="speedunit">${Speed.UNITS.map(([k, t]) => `<option value="${k}"${k === su ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
-    <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the race report, the heat list, the standings, the racing rules, the QR code)</label>
+    <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the results, the time cards, the championship, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
       <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF of a race can change it too.</span></div>
     <div class="field" style="max-width:480px"><label for="distunit">Distance unit (the distance driven in the tables and on Home, and the lengths of a track)</label>
@@ -1130,7 +1130,7 @@ async function renderRules() {
   view.innerHTML = `<div class="rulespage">
     <div class="rules-head"><div class="rules-title"><span class="rules-eyebrow">${Icons.svg('rules', { size: 14 })}Club handbook</span><h2>Racing Rules</h2>
       <p class="muted">General rules for racing, for example your club's code of conduct. They are saved as you type, and Export to PDF makes a page to print or share.</p></div>
-      <div class="rules-actions"><span id="rulesmsg" class="rules-saved" role="status"></span>${pdfButton('id="rules-pdf"')}</div></div>
+      <div class="rules-actions"><span id="rulesmsg" class="rules-saved" role="status"></span><button type="button" class="btn" id="rules-words">A rulebook in words...</button>${pdfButton('id="rules-pdf"')}</div></div>
     <div class="rules-sheet">
       <div class="rte-bar" id="rte-bar" role="toolbar" aria-label="Text formatting">
         <span class="rte-group">${tool('undo', 'Undo', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>', 'Undo (Ctrl+Z)')}${tool('redo', 'Redo', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg>', 'Redo (Ctrl+Y)')}</span>
@@ -1235,6 +1235,23 @@ async function renderRules() {
   document.getElementById('rte-block').onchange = (ev: SF.DomEventOn<HTMLSelectElement>) => {
     if (ev.target.value) exec('formatBlock', ev.target.value);
     ev.target.value = '';
+  };
+  // the rules of a rally or a rulebook in words: into the handbook, or on a sheet of their own (rulesheet.ts)
+  document.getElementById('rules-words').onclick = async () => {
+    try {
+      const x = await RuleSheet.choose();
+      if (!x) return;
+      if (x.how === 'print') {
+        const r = await RuleSheet.print(x.sheet);
+        msg.textContent = r.saved ? 'Saved to ' + r.path : 'Export cancelled.';
+        return;
+      }
+      box.insertAdjacentHTML('beforeend', RichText.clean(RuleSheet.handbook(x.sheet)));
+      changed();
+      box.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    } catch (x: unknown) {
+      msg.textContent = 'That did not work: ' + (x as Error).message;
+    }
   };
   // a neat A4 page of the rules to print and hand out (what is typed so far, saved or not)
   document.getElementById('rules-pdf').onclick = async () => {

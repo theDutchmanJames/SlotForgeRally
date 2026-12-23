@@ -405,7 +405,7 @@ async function renderTransferSettings(box: any) {
     0
   );
   const fileName = trState.exName || trFileName(firstPicked, picked());
-  const exportBody = `<div class="tr-ex"><div class="bv-card tr-pick"><div class="tr-bar"><input id="tr-q" placeholder="Find a track, a driver, a race setup…" value="${esc(trState.exQ)}" aria-label="Find items"><button type="button" class="btn sm" id="tr-all"${shown.length ? '' : ' disabled'}>Tick all shown</button></div>
+  const exportBody = `<div class="tr-ex"><div class="bv-card tr-pick"><div class="tr-bar"><input id="tr-q" placeholder="Find a stage, a driver, a rally…" value="${esc(trState.exQ)}" aria-label="Find items"><button type="button" class="btn sm" id="tr-all"${shown.length ? '' : ' disabled'}>Tick all shown</button></div>
     <div class="tr-kinds" role="group" aria-label="Kinds">${kinds.map(k => `<button type="button" class="tr-k${k.name === trState.exKind ? ' on' : ''}" data-tr-kind="${esc(k.name)}" aria-pressed="${k.name === trState.exKind}">${esc(k.name)} <b>${k.n}</b>${k.ticked ? `<i>${k.ticked} ticked</i>` : ''}</button>`).join('')}</div>
     <div class="tr-rows">${
       shown.length
@@ -433,7 +433,7 @@ async function renderTransferSettings(box: any) {
     ${depList.length ? '<p class="muted tr-alsonote">Also take what these items use: untick anything you do not want in the file. Links to things left out are emptied on import.</p>' : ''}
     <label class="tr-name">File name<input id="tr-name" value="${esc(fileName)}"${picked() ? '' : ' disabled'}></label>
     <button class="btn primary tr-go" id="tr-export"${picked() ? '' : ' disabled'}>Export ${picked()} ${picked() === 1 ? 'item' : 'items'}${depCount ? ' and what they use' : ''}…</button><button class="btn sm ghost" id="tr-none"${picked() ? '' : ' disabled'}>Untick all</button>
-    <p class="muted tr-note">Races always take their laps, track, drivers and slot cars. The file can be imported here or on another computer.</p><p id="tr-msg" class="muted" role="status">${esc(trState.msg)}</p></div></div>`;
+    <p class="muted tr-note">Rallies always take their runs, stages, drivers and cars. The file can be imported here or on another computer.</p><p id="tr-msg" class="muted" role="status">${esc(trState.msg)}</p></div></div>`;
   // ---- Import ----
   const items = pending && Array.isArray(pending.items) ? pending.items : null;
   // (2.4.0 review) 60 rows of each kind are shown; one that is already here and not shown is skipped unless chosen (Replace mine for all above, say), so
