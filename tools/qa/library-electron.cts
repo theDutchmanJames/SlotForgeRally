@@ -128,7 +128,7 @@ if (!process.versions.electron) {
         const wanted = await run(`const k=await api.add('raceclasses',{name:'Rare',color:'#22aa88'}),all=(await api.catalogue('slotcars',{light:true})).items,car=all[200];await api.update('slotcars',car.id,{raceClass:k.id});return {id:car.id,klass:k.id};`); // prettier-ignore
         const shown = () => run(`return [...document.querySelectorAll('.gx-card')].map(c=>c.dataset.view);`) as Promise<string[]>,
           pager = () => run(`return document.querySelector('.catalogue-navigation [role=status]')?.textContent||'';`) as Promise<string>,
-          settle = `await new Promise(r=>setTimeout(r,500))`;
+          settle = `await new Promise(r=>setTimeout(r,200));for(let i=0;i<100&&!document.querySelector('#subview .gx,#subview .rh');i++)await new Promise(r=>setTimeout(r,100))`; // (the list is read again)
         await run(`${goTo('slotcars')};${settle};document.querySelector('#vgrid')?.click();${settle};`);
         assert.equal(await pager(), 'Page 1 of 7 · 1–48 of 300');
         assert.ok(!(await shown()).includes(wanted.id));
@@ -181,7 +181,11 @@ if (!process.versions.electron) {
         await run(`document.querySelector('[data-gx-filter="all"]').click();${settle};`);
         await step('the next page of the drivers', `document.querySelector('[data-catalogue-next]').click()`);
         // what is searched for in the statistics stays too
-        await run(`await LibraryPages.go('statistics',{kind:'drivers'});const f=document.querySelector('[data-find]');f.value='jansen';f.dispatchEvent(new Event('input',{bubbles:true}));${settle};document.querySelector('[data-stats]').click();${settle};document.querySelector('[data-do="stats-back"]').click();${settle};`); // prettier-ignore
+        await run(`await LibraryPages.go('statistics',{kind:'drivers'});const f=document.querySelector('[data-find]');f.value='jansen';f.dispatchEvent(new Event('input',{bubbles:true}));${settle};`); // prettier-ignore
+        await wait(600);
+        await click('[data-stats]');
+        await click('[data-do="stats-back"]');
+        await there('[data-find]');
         assert.equal(await run(`return document.querySelector('[data-find]').value;`), 'jansen');
         await run(`await LibraryPages.go('statistics',{kind:'cars'});`);
         // Home: the last runs of a car that was driven long before the newest 100 runs
