@@ -2936,13 +2936,6 @@ function edCanvasSize({
   $('e-snap').onchange = (e: SF.DomEventOn<HTMLInputElement>) => {
     ed.snap = e.target.checked;
   };
-  if (!row)
-    $('e-lanestyle').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
-      if (!Frame.LANE_STYLES.some(x => x[0] === e.target.value)) return;
-      d.laneColorStyle = e.target.value;
-      step();
-      redraw();
-    };
   $('e-undo').onclick = () => window.editorUndo!(); // (!: edAddAndSave set the editor's window functions before this, and the two lines below)
   $('e-redo').onclick = () => window.editorRedo!();
   ed.syncUndo!(); // (!: renderEditor set it before it called this)
@@ -4369,11 +4362,7 @@ function renderEditor() {
           RallyEditor.setFields(d, ed.imageSets)
             .map(([, label, html, title]) => field(label, html, title))
             .join('')
-        : '') +
-      field(
-        'Lane colour style',
-        `<select id="e-lanestyle">${Frame.LANE_STYLES.map(([key, label]) => `<option value="${key}"${key === Frame.layoutLaneStyle(d) ? ' selected' : ''}>${label}</option>`).join('')}</select>`
-      );
+        : '');
   const toggle = (id: string, on: boolean, icon: string, label: string, title: string) =>
     `<label class="pb-tool pb-toggle" title="${esc(title)}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${pbIcon(icon)}<span>${label}</span></label>`;
   const tools =
