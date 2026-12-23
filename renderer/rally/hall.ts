@@ -175,7 +175,7 @@ const RallyHallLib = (function (root: any) {
           freeGroup[stage] = g;
         }
       },
-      next: stage => order(stage).find(id => canGo(id, stage)) ?? null,
+      next: stage => (twinOf(stage) ? null : (order(stage).find(id => canGo(id, stage)) ?? null)),
       skip(stage, entryId) {
         const o = turn(stage),
           list = order(stage);
@@ -322,15 +322,25 @@ const RallyHallLib = (function (root: any) {
     }
 
     // ---- inputs ----
+    // One track that is used as two stages (other laps, or the other way round) has the same id in both, and the same beams: a car on one of them keeps
+    // the other free, and the desk without a car hears nothing.
+    const twinOf = (stage: number) => {
+      const id = event.stages.find(s => s.stage === stage)?.id;
+      return (id && desks.find(d => d.stage.stage !== stage && d.stage.id === id && ON_IT.includes(d.data.state))) || null;
+    };
+    const quiet = (stage: number, d: Desk) => !ON_IT.includes(d.data.state) && !!twinOf(stage);
+    const ONTO: SF.RallyCommandName[] = ['call', 'next', 'practice', 'arm', 'start'];
     function crossing(c: SF.RallyCrossing & { stage: number }): Output {
       const d = deskOf(c.stage, c.lane);
       if (!d) return empty(noDesk(c.stage));
+      if (quiet(c.stage, d)) return empty();
       see(c.tUs);
       return settle(join(empty(), d.crossing(c)));
     }
     function status(s: SF.RallyStatusEvent & { stage: number }): Output {
       const d = deskOf(s.stage, s.lane);
       if (!d) return empty(noDesk(s.stage));
+      if (quiet(s.stage, d)) return empty();
       see(s.tUs);
       return settle(join(empty(), d.status(s)));
     }
@@ -338,6 +348,8 @@ const RallyHallLib = (function (root: any) {
       const d = deskOf(stage, args?.lane);
       if (!d) return empty(noDesk(stage));
       if (event.state === 'final' && !WHEN_FINAL.includes(name)) return empty(K.LOCKED);
+      const twin = ONTO.includes(name) && twinOf(stage);
+      if (twin) return empty(`Stage ${twin.stage.stage} is the same track, and a car is on it: wait until it is done.`);
       see(ctx.nowUs, ctx.wall);
       return settle(join(empty(), d.command(name, args, ctx)));
     }
@@ -436,20 +448,29 @@ const RallyHallLib = (function (root: any) {
       if (!a) return empty('There is no such change.');
       if (a.undoneBy) return empty('This change is already undone.');
       if (!a.correctionId || !a.runId) return empty('This change cannot be undone here.');
-      const { stage } = splitId(a.runId),
-        run = runs.get(a.runId)!;
       see(ctx.nowUs, ctx.wall);
-      const r = K.undo(run, a.correctionId, ctx, env(stage), reason);
-      if ('error' in r) return empty(r.error);
-      put(r.run);
-      a.undoneBy = log(r.audit).id;
-      // (a re-run that is taken back: the desk need not wait for the car any more)
-      const d = desks.find(x => x.stage.stage === stage && x.data.state === 'Void' && x.data.entryId === run.entryId);
-      if (d && r.run.status !== null) {
-        d.data.state = 'Idle';
-        d.data.entryId = null;
+      const done = K.undoAll([...runs.values()], a.runId, a.correctionId, ctx, env, reason);
+      if ('error' in done) return empty(done.error);
+      for (const r of done) {
+        const { stage, entryId } = r.run,
+          of = audits.find(x => x.correctionId === r.correction.undoes);
+        put(r.run);
+        const line = log(r.audit);
+        if (of) of.undoneBy = line.id;
+        // (a re-run that is taken back: the desk need not wait for the car any more)
+        const d = desks.find(x => x.stage.stage === stage && x.data.state === 'Void' && x.data.entryId === entryId);
+        if (d && r.run.status !== null) {
+          d.data.state = 'Idle';
+          d.data.entryId = null;
+        }
       }
-      return changedRun(a.runId, stage);
+      return settle({ ...empty(), changed: { stages: done.map(r => r.run.stage), runs: done.map(r => r.run.runId) } });
+    }
+    /** the stages that an undo of this change puts back (one decision can have changed several) */
+    function undoStages(auditId: string): number[] {
+      const a = audits.find(x => x.id === auditId),
+        done = a?.runId && a.correctionId ? K.undoAll([...runs.values()], a.runId, a.correctionId, { by: '', wall: 0 }, env) : [];
+      return 'error' in done ? [] : done.map(d => d.run.stage).sort((x, y) => x - y);
     }
     // the newest change that is not undone yet (an undo itself is not one)
     const lastChange = () => audits.filter(a => a.correctionId && !a.undoneBy && a.action !== 'undo').pop() || null;
@@ -506,6 +527,47 @@ const RallyHallLib = (function (root: any) {
       put(r.run);
       log(r.audit);
       return changedRun(last.runId, last.stage);
+    }
+    // A car that is not as it was inspected: the runs it drove since it last passed scrutineering (all of them when it never did), the latest last
+    function sinceInspection(entryId: string): SF.RallyResult[] {
+      const passed = entry(entryId)?.scrut.filter(s => s.result === 'passed') || [],
+        from = passed.length ? passed[passed.length - 1].wall : -Infinity;
+      return results()
+        .filter(r => r.entryId === entryId && ['ok', 'MT'].includes(r.status!) && !r.made && (r.wall ?? Infinity) > from)
+        .sort((a, b) => (a.wall ?? Infinity) - (b.wall ?? Infinity) || a.stage - b.stage);
+    }
+    // the runs that the rule changes (penalties.wrongConfigFor): max time on each of them and the seconds once, on the last one; or every one, or only the
+    // last one, for both. Exclusion takes the car out of the rally, so one run says it
+    function wrongRuns(entryId: string): SF.RallyResult[] {
+      const { wrongConfig: what, wrongConfigFor: far } = cfg.penalties,
+        driven = sinceInspection(entryId),
+        each = what === 'maxTime' ? far !== 'last' : what === 'seconds' && far === 'every';
+      return each ? driven : driven.slice(-1);
+    }
+    // The rule for a wrong configuration on those runs: all of them, or (with an error) none. It is one decision: an undo takes all of it back.
+    function wrongConfig(entryId: string, reason: string, ctx: Ctx): Output {
+      const e = entry(entryId);
+      if (!e) return empty('This entry is not in the event.');
+      if (event.state === 'final') return empty(K.LOCKED);
+      if (results().some(r => r.entryId === entryId && r.status === 'EXC')) return empty(`${carName(e)} is excluded already.`);
+      const c = K.byRule(cfg, 'wrongConfig', reason);
+      if ('error' in c) return empty(c.error);
+      const on = wrongRuns(entryId).filter(r => c.value !== 'MT' || r.status === 'ok');
+      if (!on.length) return empty(`${carName(e)} has no time since it passed scrutineering, so there is nothing to change.`);
+      const done: { run: SF.RallyRunRecord; audit: SF.RallyAuditLine }[] = [];
+      for (const r of on) {
+        const run = host.run(entryId, r.stage),
+          together = done[0]?.audit.correctionId ?? `${run.runId}#${run.corrections.length + 1}`,
+          d = K.apply(run, on.length > 1 ? { ...c, together } : c, ctx, env(r.stage));
+        if ('error' in d) return empty(d.error);
+        done.push(d);
+      }
+      see(ctx.nowUs, ctx.wall);
+      for (const d of done) {
+        put(d.run);
+        log(d.audit);
+      }
+      return settle({ ...empty(), changed: { stages: on.map(r => r.stage), runs: on.map(r => r.runId) } });
     }
     // a car that never starts this stage
     const markDns = (entryId: string, stage: number, ctx: Ctx, reason = 'Did not start') =>
@@ -730,8 +792,12 @@ const RallyHallLib = (function (root: any) {
       correct,
       undo,
       undoLast,
+      undoStages,
       typeTimes,
       settlePending,
+      sinceInspection,
+      wrongRuns,
+      wrongConfig,
       markDns,
       tick,
       nextDue,

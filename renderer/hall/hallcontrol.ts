@@ -108,11 +108,12 @@ const HallControlLib = (function (root: any) {
         ? {
             eventId: e.id,
             name: e.name,
-            cars: e.stages.flatMap(({ stage }) => {
-              const id = session!.hall.onStage(stage),
-                state = session!.hall.desk(stage)?.data.state;
-              return id ? [{ stage, no: String(e.entries.find(x => x.entryId === id)?.no ?? '?'), driving: ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(state!) }] : []; // prettier-ignore
-            })
+            cars: e.stages
+              .flatMap(({ stage }) => session!.desksOf(stage))
+              .flatMap(({ stage, state, entryId }) => {
+                const id = ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(state) ? entryId : null;
+                return id ? [{ stage, no: String(e.entries.find(x => x.entryId === id)?.no ?? '?'), driving: ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(state!) }] : []; // prettier-ignore
+              })
           }
         : null,
       now = JSON.stringify(m);
@@ -280,15 +281,15 @@ const HallControlLib = (function (root: any) {
     if (again.error) fail(stage, again.error);
   }
   async function pickCar(stage: number) {
-    const d = session!.hall.desk(stage)?.data;
+    const d = session!.desk(stage)?.data;
     if (!d || !['Idle', 'CarCalled'].includes(d.state)) return fail(stage, 'Another car can be called when this one is done.');
     const id = await HallPads.callCar(session!.scene(focus), stage);
     if (!id || !session) return;
-    if (session.hall.desk(stage)?.data.state === 'CarCalled') session.command(stage, 'skip');
+    if (session.desk(stage)?.data.state === 'CarCalled') session.command(stage, 'skip');
     await call(stage, id);
   }
   async function typed(stage: number) {
-    const d = session!.hall.desk(stage)!.data,
+    const d = session!.desk(stage)!.data,
       // (the car on the desk; in practice and on a free stage the time is for another car: a time card)
       own = ['CarCalled', 'Ready', 'Running', 'Void'].includes(d.state) ? d.entryId : null,
       r = await HallPads.typeTime(session!.scene(focus), stage, own);
@@ -299,13 +300,13 @@ const HallControlLib = (function (root: any) {
     if (!session) return;
     let o: SF.RallyDeskOutput;
     if (typeof r.us === 'number' && own) o = session.command(stage, 'typeTime', { us: r.us, from: r.from, reason: r.reason });
-    else if (own && ['Running', 'Ready'].includes(session.hall.desk(stage)!.data.state)) {
+    else if (own && ['Running', 'Ready'].includes(session.desk(stage)!.data.state)) {
       // (a car on its way: the desk ends the run)
-      const running = session.hall.desk(stage)!.data.state === 'Running';
+      const running = session.desk(stage)!.data.state === 'Running';
       o = r.us === 'DNF' && running ? session.command(stage, 'dnf', { reason: r.reason }) : session.command(stage, 'breakdown', { reason: r.reason }); // prettier-ignore
     } else {
       o = session.take(session.hall.typeTimes([{ entryId: r.entryId, stage, us: r.us }], r.from, r.reason, session.ctx()));
-      if (!o.error && own && session.hall.desk(stage)!.data.state === 'CarCalled') session.command(stage, 'skip');
+      if (!o.error && own && session.desk(stage)!.data.state === 'CarCalled') session.command(stage, 'skip');
     }
     if (o.error) fail(stage, o.error);
   }
@@ -321,7 +322,7 @@ const HallControlLib = (function (root: any) {
     const c = D.caps(session.scene(focus), stage).find(x => x.id === id);
     if (!c?.does) return;
     if ('commands' in c.does) {
-      const d = session.hall.desk(stage)!.data,
+      const d = session.desk(stage)!.data,
         first = c.does.commands[0];
       if (first === 'next' && d.state === 'Idle') {
         const next = session.scene(focus).view.desks.find(x => x.stage === stage)?.next[0];
@@ -336,7 +337,7 @@ const HallControlLib = (function (root: any) {
       case 'call':
         return pickCar(stage);
       case 'callAgain':
-        return speak(callText(stage, session.hall.desk(stage)!.data.entryId));
+        return speak(callText(stage, session.desk(stage)!.data.entryId));
       case 'review':
         return review(session.scene(focus).view.desks.find(x => x.stage === stage)!.runId!);
       case 'type':
@@ -426,7 +427,7 @@ const HallControlLib = (function (root: any) {
     const sc = session.scene(focus),
       last = AuditTrail.lines(session.hall.audit()).find(a => a.correctionId && !a.undoneBy && a.action !== 'undo');
     if (!last) return false;
-    const ok = await Dialog.confirm(`${AuditTrail.words(last, sc)}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
+    const ok = await Dialog.confirm(`${AuditTrail.words(last, sc)}${AuditTrail.stagesBack(session.hall.undoStages(last.id))}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
     if (!ok || !session) return false;
     const o = session.take(session.hall.undo(last.id, session.ctx()));
     if (o.error) await Dialog.alert(o.error);
@@ -434,7 +435,7 @@ const HallControlLib = (function (root: any) {
   }
   async function closeStage(stage: number) {
     const s = session!,
-      d = s.hall.desk(stage)!.data;
+      d = s.desk(stage)!.data;
     if (d.state === 'Closed') return void s.command(stage, 'reopen');
     let o = s.command(stage, 'close');
     if (
@@ -469,7 +470,7 @@ const HallControlLib = (function (root: any) {
   function tools(button: HTMLElement) {
     if (menu) return closeMenu();
     const s = session!,
-      closed = s.hall.desk(focus)?.data.state === 'Closed',
+      closed = s.desk(focus)?.data.state === 'Closed',
       item = (id: string, text: string, sub = '') => `<button type="button" role="menuitem" data-tool="${id}"><b>${esc(text)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`; // prettier-ignore
     menu = document.createElement('div');
     menu.className = 'rh rh-menu';
@@ -508,14 +509,15 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- the page ----
-  const HINTS = [
+  const kbd = (id: SF.HallKeyId) => `<kbd>${T.esc(HallKeys.keyOf(id) || '–')}</kbd>`;
+  const hints = () => [
     ['Focus', '<kbd>Ctrl 1</kbd>…<kbd>Ctrl 5</kbd> or click'],
-    ['Focused desk', '<kbd>C</kbd> call <kbd>P</kbd> practice <kbd>Space</kbd> start <kbd>Esc</kbd> stop <kbd>B</kbd> max time <kbd>Enter</kbd> accept <kbd>R</kbd> re-run <kbd>N</kbd> next <kbd>M</kbd> note <kbd>T</kbd> time'], // prettier-ignore
+    ['Focused desk', `${kbd('call')} call ${kbd('practice')} practice ${kbd('start')} start ${kbd('stop')} stop ${kbd('max')} max time ${kbd('accept')} accept ${kbd('rerun')} re-run ${kbd('next')} next ${kbd('note')} note ${kbd('type')} time`], // prettier-ignore
     [
       'Timing backup',
       '<kbd>F1</kbd>…<kbd>F5</kbd> one per stage, with <kbd>Ctrl Shift</kbd> take it back, with <kbd>Ctrl</kbd> type a time'
     ],
-    ['Hall', '<kbd>G</kbd> next slot <kbd>Shift Esc</kbd> hall stop'],
+    ['Hall', `${kbd('slot')} next slot <kbd>Shift Esc</kbd> hall stop`],
     ['Help', '<kbd>Shift F1</kbd>']
   ];
   const at = (sel: string) => page!.querySelector(sel) as HTMLElement | null;
@@ -528,7 +530,7 @@ const HallControlLib = (function (root: any) {
       page!.innerHTML = `<div class="rh-hb"><div class="rh-hb-flag" data-bar="stripe"></div></div><div class="rh-fbar"><span class="rh-gsel" role="group" aria-label="Which stage"><button type="button" data-zoom="0">All stages</button>${sc.event.stages.map(s => `<button type="button" data-zoom="${s.stage}" title="Stage ${s.stage} ${esc(s.name)}"${s.stage === zoom ? ' aria-current="true"' : ''}>${T.tile(s)}${s.stage === zoom ? esc(s.name) : ''}<i></i></button>`).join('')}</span><span class="muted">Other stages keep running; a change there flashes their tile.</span><span class="rh-end" data-bar="source"></span></div><div data-desk="${zoom}"></div>`;
       desks = [D.create(at('[data-desk]')!, zoom, true)];
     } else {
-      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Run screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the run screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${HINTS.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
+      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Run screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the run screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${hints().map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
       desks = ([...page!.querySelectorAll('[data-desk]')] as HTMLElement[]).map(el => D.create(el, Number(el.dataset.desk)));
       setMonitor(monitor, false);
     }
@@ -562,7 +564,7 @@ const HallControlLib = (function (root: any) {
       (({ hallStop, nextSlot, announce }) as Record<string, () => unknown>)[name]?.();
       return;
     }
-    const d = session.hall.desk(stage)?.data;
+    const d = session.desk(stage)?.data;
     if (!d) return;
     const last = LiveHost.frame()?.stages.find(s => s.stage === stage)?.last,
       about = ['Finished', 'MaxTime', 'DNF'].includes(d.state) ? d.entryId : last?.entryId;
@@ -700,10 +702,14 @@ const HallControlLib = (function (root: any) {
   }
 
   function setFocus(stage: number) {
-    if (!session || !session.hall.desk(stage)) return;
+    if (!session || !session.desk(stage)) return;
     focus = stage;
     if (zoom) zoom = stage;
     drawn = -1;
+  }
+  function setLane(stage: number, lane: SF.RallyLane) {
+    session?.setLane(stage, lane);
+    setFocus(stage);
   }
   function setZoom(stage: number | null) {
     zoom = stage;
@@ -756,9 +762,10 @@ const HallControlLib = (function (root: any) {
     const run = (t.closest('[data-run]') as HTMLElement | null)?.dataset.run,
       callId = (t.closest('[data-call]') as HTMLElement | null)?.dataset.call;
     if (run) return review(run);
-    if (callId) return void (session?.hall.desk(stage)?.data.state === 'Idle' ? call(stage, callId) : fail(stage, 'Another car can be called when this one is done.')); // prettier-ignore
+    if (callId) return void (session?.desk(stage)?.data.state === 'Idle' ? call(stage, callId) : fail(stage, 'Another car can be called when this one is done.')); // prettier-ignore
     if (!b) return;
     const v = b.dataset;
+    if (v.lane) return setLane(stage, Number(v.lane) as SF.RallyLane);
     // (a pressed button lets go of the keyboard: Space and Enter belong to the desk)
     if (ev.detail) b.blur();
     if (v.cap) cap(stage, v.cap as SF.HallCapId);
@@ -781,7 +788,8 @@ const HallControlLib = (function (root: any) {
       if (!v.noteKind && !text) return f.focus();
       f.value = '';
       f.blur();
-      addNote(stage, (v.noteKind as SF.RallyNote['kind']) || 'other', text);
+      // (a word of the club, with what was typed beside it)
+      addNote(stage, (v.noteKind as SF.RallyNote['kind']) || 'other', [v.noteWord, text].filter(Boolean).join(': '));
     }
   }
 
@@ -809,7 +817,11 @@ const HallControlLib = (function (root: any) {
       else if (!modal) typed(hit.stage);
       return;
     }
-    if (hit.on === 'focus') return setFocus(hit.stage);
+    if (hit.on === 'focus') {
+      // (two cars at once: the same key again shows the other lane)
+      if (hit.stage === focus && session.laneOf(focus)) return setLane(focus, session.laneOf(focus) === 1 ? 2 : 1);
+      return setFocus(hit.stage);
+    }
     if (hit.on === 'nextDesk') {
       const list = session.hall.event().stages.map(s => s.stage);
       return setFocus(list[(list.indexOf(focus) + 1) % list.length]);
@@ -847,7 +859,7 @@ const HallControlLib = (function (root: any) {
     store: theStore,
     scene: () => scene,
     /** calls the car on a desk aloud once more (a Director page on a phone) */
-    callAgain: (stage: number) => session && speak(callText(stage, session.hall.desk(stage)?.data.entryId)),
+    callAgain: (stage: number, entryId?: string | null) => session && speak(callText(stage, entryId ?? session.desk(stage)?.data.entryId)),
     screens: () => screens(),
     /** a page of Hall Control, opened by Find (RallyFind.pages) */
     async page(id: string) {

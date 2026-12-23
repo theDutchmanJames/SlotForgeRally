@@ -96,7 +96,13 @@ const HallTextLib = (function (root: any) {
     const s = c.stage;
     return [
       TYPE[s.type],
-      s.type === 'lapLoop' ? plural(s.laps, 'lap') : s.type === 'crossover' ? plural(s.laps, 'double lap') : '',
+      s.type === 'lapLoop'
+        ? plural(s.laps, 'lap')
+        : s.type === 'crossover'
+          ? s.crossoverMode === 'parallel'
+            ? plural(s.laps, 'lap') + ' a lane'
+            : plural(s.laps, 'double lap')
+          : '',
       s.surface,
       s.splits ? plural(s.splits, 'split') : '',
       s.type === 'crossover' ? '' : START[c.run.startType]

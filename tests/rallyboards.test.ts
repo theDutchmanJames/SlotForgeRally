@@ -305,3 +305,69 @@ test('PINS.txt of a board, from what the app knows of it', async () => {
   assert.match(t, /A11 +Split 2 +active LOW, 50 ms blackout/);
   assert.equal(h.B.pinsFor('00000000'), null);
 });
+
+// ---- two cars at once: a slot for each lane (ss03) ----
+// (a Nano with two groups of pins: also the smallest board can do it)
+const lanes = () => {
+  const layout = K.readyLayouts('nano').find((x: { key: string; layout: { slots: { inputs: Record<string, unknown> }[] } }) => x.layout.slots.every(s => s.inputs.lap1)).layout, // prettier-ignore
+    h = hall([{ board: 'nano', layout, id: 'N', uid: '00C0FFEE' }], { sources: { 4: { uid: '00C0FFEE', slot: 1, lane2: 2 } } });
+  h.B.setStage(4, {
+    type: 'crossover',
+    laps: 2,
+    parallel: true,
+    startType: 'standing',
+    clockFrom: 'green',
+    power: 'countdown',
+    boardLights: true
+  });
+  return { ...h, sim: h.units[0].sim };
+};
+const START = { reds: 3, intervalMs: 200, delayMs: 100 };
+test('two cars at once: each lane has its own start lights, power, laps and max time on the board', () => {
+  const h = lanes();
+  for (const [lane, max] of [[1, 60e6], [2, 5e6]]) assert.equal(h.B.command({ cmd: 'arm', stage: 4, lane, startType: 'standing', maxCutUs: max }).ok, true); // prettier-ignore
+  assert.equal(h.B.command({ cmd: 'countdown', stage: 4, lane: 2, schedule: START, onJump: 'abort', maxCutUs: 5e6 }).ok, true);
+  h.run(700);
+  assert.equal(h.sim.slot(2).outputs.green, true, 'the green of lane 2');
+  assert.equal(!!h.sim.slot(1).outputs.green, false, 'lane 1 stays dark');
+  assert.deepEqual([!!h.sim.slot(1).outputs.power, h.sim.slot(2).outputs.power], [false, true]);
+  assert.deepEqual(h.status.map((s: any) => [s.kind, s.lane]), [['powerOn', 2], ['green', 2]]); // prettier-ignore
+  assert.equal(h.B.command({ cmd: 'countdown', stage: 4, lane: 1, schedule: START, onJump: 'abort', maxCutUs: 60e6 }).ok, true);
+  h.run(700);
+  h.sim.beam(1, 'lap1', true);
+  h.run(300);
+  h.sim.beam(2, 'lap1', true);
+  h.run(5);
+  assert.deepEqual(h.crossings.map((c: any) => [c.stage, c.role, c.lane]), [[4, 'lap', 1], [4, 'lap', 2]]); // prettier-ignore
+  h.run(6000);
+  assert.deepEqual(h.status.filter((s: any) => s.kind === 'maxCut').map((s: any) => s.lane), [2], 'only lane 2 is over its max time'); // prettier-ignore
+  assert.deepEqual([h.sim.slot(1).outputs.power, h.sim.slot(2).outputs.power], [true, false]);
+});
+test('two cars at once: the power of one lane leaves the other alone, and a marshal stops the lanes his button is for', () => {
+  const h = lanes();
+  for (const lane of [1, 2]) h.B.command({ cmd: 'power', stage: 4, lane, on: true });
+  h.run(20);
+  h.B.command({ cmd: 'power', stage: 4, lane: 1, on: false });
+  h.run(20);
+  assert.deepEqual([h.sim.slot(1).outputs.power, h.sim.slot(2).outputs.power], [false, true]);
+  h.sim.marshal(2, true);
+  h.run(60);
+  assert.deepEqual(h.crossings.filter((c: any) => c.role === 'marshal').map((c: any) => c.lane), [2], 'each lane has a button of its own'); // prettier-ignore
+});
+test('two cars at once on one group of pins: the board says what is missing, and one relay stays on while either lane needs it', () => {
+  const h = hall([A()], { sources: DATA });
+  h.B.setStage(3, { type: 'crossover', laps: 2, parallel: true, startType: 'standing' });
+  const no = h.B.command({ cmd: 'countdown', stage: 3, lane: 1, schedule: START, onJump: 'abort', maxCutUs: 5e6 });
+  assert.equal(no.ok, false);
+  assert.match(no.text, /Give lane 2 a group of pins of its own/);
+  for (const lane of [1, 2]) h.B.command({ cmd: 'power', stage: 3, lane, on: true });
+  h.B.command({ cmd: 'power', stage: 3, lane: 1, on: false });
+  h.run(20);
+  assert.equal(h.units[0].sim.slot(3).outputs.power, true);
+  h.B.command({ cmd: 'power', stage: 3, lane: 2, on: false });
+  h.run(20);
+  assert.equal(h.units[0].sim.slot(3).outputs.power, false);
+});
+test('PINS.txt names the lane of each group of pins', () => {
+  assert.match(lanes().B.pinsFor('00C0FFEE'), /Slot 1: Stage 4 lane 1[^]*Slot 2: Stage 4 lane 2/);
+});

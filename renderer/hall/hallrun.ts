@@ -125,7 +125,7 @@ const HallRunLib = (function (root: any) {
       listeners = new Set<(n: SF.RallyNotice[]) => void>(),
       // the runs the storage has, each with how it was saved last
       savedRuns = new Map(hall.runs().filter(r => r.accepted || r.corrections.length).map(r => [r.runId, shapeOf(r)])), // prettier-ignore
-      hinted = new Map<number, string>();
+      hinted = new Map<string, string>();
     const ctx = (who = by): SF.RallyCtx => ({ nowUs: time.nowUs(), wall: time.wall(), by: who });
     const entry = (id: string | null | undefined) => (id ? hall.event().entries.find(e => e.entryId === id) || null : null);
 
@@ -269,6 +269,22 @@ const HallRunLib = (function (root: any) {
       while (working) await working;
     }
 
+    // ---- two cars at once ----
+    // A two-lane stage with a car on each lane has two desks in the engine. The page shows one of them at a time: the lane that is chosen here, and what is
+    // said to a stage without a lane goes to that one.
+    const lanes = new Map<number, SF.RallyLane>();
+    const laneOf = (stage: number): SF.RallyLane | undefined =>
+      !hall.desk(stage) && hall.desk(stage, 1) ? (lanes.get(stage) ?? 1) : undefined;
+    const deskAt = (stage: number) => hall.desk(stage, laneOf(stage));
+    const desksOf = (stage: number) =>
+      (laneOf(stage) ? [hall.desk(stage, 1), hall.desk(stage, 2)] : [hall.desk(stage)]).flatMap(d => (d ? [d.data] : []));
+    const ofLane = (lane: number | undefined) => (lane ? { lane: lane as SF.RallyLane } : {});
+    function setLane(stage: number, lane: SF.RallyLane) {
+      if (!laneOf(stage) || laneOf(stage) === lane) return;
+      lanes.set(stage, lane);
+      touch();
+    }
+
     // ---- what the engine answered ----
     function touch() {
       version++;
@@ -279,7 +295,10 @@ const HallRunLib = (function (root: any) {
     }
     // the attempt on a desk, and when its car was seen last
     function attemptOn(stage: number): SF.RallyAttempt | null {
-      const d = hall.desk(stage)?.data;
+      const d = deskAt(stage)?.data;
+      return attemptOf(stage, d);
+    }
+    function attemptOf(stage: number, d: SF.RallyDeskData | undefined): SF.RallyAttempt | null {
       return (d?.entryId && hall.runs().find(r => r.entryId === d.entryId && r.stage === stage)?.attempts.find(x => x.n === d.attempt)) || null; // prettier-ignore
     }
     function lastUs(stage: number): number | null {
@@ -287,11 +306,14 @@ const HallRunLib = (function (root: any) {
       return seen.length ? seen[seen.length - 1].tUs : null;
     }
     function hint(stage: number) {
-      const d = hall.desk(stage)?.data;
-      if (!d) return;
-      const a = attemptOn(stage),
+      for (const d of desksOf(stage)) hintOf(stage, d);
+    }
+    function hintOf(stage: number, d: SF.RallyDeskData) {
+      const a = attemptOf(stage, d),
+        id = stage + (d.lane ? '/' + d.lane : ''),
         h: SF.DeviceDeskHint = {
           stage,
+          ...ofLane(d.lane),
           state: d.state,
           entryId: d.entryId,
           attempt: d.attempt,
@@ -299,8 +321,8 @@ const HallRunLib = (function (root: any) {
           startUs: a?.timing?.startUs ?? a?.greenUs ?? a?.powerUs ?? a?.manualUs ?? null
         },
         key = JSON.stringify(h);
-      if (hinted.get(stage) === key) return;
-      hinted.set(stage, key);
+      if (hinted.get(id) === key) return;
+      hinted.set(id, key);
       timing?.desk(h);
     }
     function take(o: SF.RallyDeskOutput): SF.RallyDeskOutput {
@@ -349,7 +371,7 @@ const HallRunLib = (function (root: any) {
             opts.timing!.settings()
           );
         // (first what the old source still has to hear: no power from a stage it does not time any more)
-        timing.command({ cmd: 'power', stage: n, on: false }, time.nowUs());
+        for (const d of desksOf(n)) timing.command({ cmd: 'power', stage: n, ...ofLane(d.lane), on: false }, time.nowUs());
         const o = hall.setStage(n, to || {}, ctx(), `Timed by ${name}`);
         if (o.error) {
           say(n, o.error, 'bad');
@@ -357,15 +379,15 @@ const HallRunLib = (function (root: any) {
         }
         timing.rewire(n);
         ready(n);
-        hinted.delete(n);
+        for (const k of [`${n}`, n + '/1', n + '/2']) hinted.delete(k);
         take(o);
         say(n, `Timed by ${name} from now on.`);
       }
     }
     // the power as the desk has it, for a device that has just come (back)
     function ready(stage: number) {
-      const on = hall.desk(stage)?.data.power;
-      if (on !== null && on !== undefined) timing?.command({ cmd: 'power', stage, on }, time.nowUs());
+      for (const { power: on, lane } of desksOf(stage))
+        if (on !== null && on !== undefined) timing?.command({ cmd: 'power', stage, ...ofLane(lane), on }, time.nowUs());
     }
     function told(n: SF.DeviceNotice) {
       if (n.kind === 'back') ready(n.stage);
@@ -375,13 +397,18 @@ const HallRunLib = (function (root: any) {
 
     // ---- going in ----
     const sink: SF.DeviceSink = {
-      crossing: c => void take(hall.crossing(c)),
-      status: s => void take(hall.status(s)),
+      // (two cars at once: a source that does not know lanes means the lane on the page, but a marshal stops both)
+      crossing(c) {
+        const lane = c.lane ? undefined : laneOf(c.stage);
+        for (const l of lane && c.role === 'marshal' ? [1, 2] : [lane]) take(hall.crossing({ ...c, ...ofLane(l) }));
+      },
+      status: s => void take(hall.status(s.lane ? s : { ...s, ...ofLane(laneOf(s.stage)) })),
       nowUs: time.nowUs,
       notice: told
     };
     function command(stage: number, name: SF.RallyCommandName, args: SF.RallyCommandArgs = {}, who = by) {
-      return take(hall.command(stage, name, args, ctx(who)));
+      const lane = args.lane ?? laneOf(stage);
+      return take(hall.command(stage, name, lane ? { ...args, lane } : args, ctx(who)));
     }
     // several commands of one key, until one is refused
     function commands(stage: number, names: readonly SF.RallyCommandName[], args: SF.RallyCommandArgs = {}): SF.RallyDeskOutput {
@@ -397,7 +424,7 @@ const HallRunLib = (function (root: any) {
       const why = timing?.whyNoKey(stage);
       if (why) say(stage, why);
       else if (opts.timing?.press) opts.timing.press(stage);
-      else take(hall.crossing({ stage, role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
+      else take(hall.crossing({ stage, ...ofLane(laneOf(stage)), role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
     }
     // the last press of it was wrong
     function undoKey(stage: number) {
@@ -414,15 +441,14 @@ const HallRunLib = (function (root: any) {
           says.delete(s);
           touch();
         }
-      if (now - checkedUs > CHECK_EVERY_US && stages().some(s => !['Idle', 'Closed'].includes(hall.desk(s)?.data.state || 'Idle')))
-        checkpoint();
+      if (now - checkedUs > CHECK_EVERY_US && stages().some(s => desksOf(s).some(d => !['Idle', 'Closed'].includes(d.state)))) checkpoint();
     }
 
     // ---- going out ----
     function calledUs(stage: number): number | null {
       const had = called.get(stage);
       if (had !== undefined) return had;
-      const d = hall.desk(stage)?.data,
+      const d = deskAt(stage)?.data,
         every = hall.cfgOf(stage).run.callRepeatSec * 1e6;
       return d?.nextCallUs && every ? d.nextCallUs - every * (d.calls + 1) : null;
     }
@@ -432,7 +458,9 @@ const HallRunLib = (function (root: any) {
         event = hall.event(),
         cfg = hall.cfg(),
         results = hall.results(),
-        view = hall.view(now),
+        all = hall.view(now),
+        // (one desk per stage: of the lane that is chosen)
+        view = { ...all, desks: all.desks.filter(d => !d.lane || d.lane === laneOf(d.stage)) },
         rows = new Map<number, SF.RallyStageRow[]>(),
         timed = new Map<number, SF.HallSource | null>();
       return {
@@ -440,9 +468,10 @@ const HallRunLib = (function (root: any) {
         cfg,
         cfgOf: hall.cfgOf,
         view,
+        lanes: stage => all.desks.filter(d => d.stage === stage && d.lane),
         results,
         standings: St.standings(event, results, cfg, { nowWall: time.wall() }),
-        where: Rot.whereNow(event, time.wall(), { results, desks: view.desks }, cfg),
+        where: Rot.whereNow(event, time.wall(), { results, desks: all.desks }, cfg),
         rows(stage) {
           if (!rows.has(stage)) rows.set(stage, St.stageResults(event, results, cfg, stage));
           return rows.get(stage)!;
@@ -537,6 +566,10 @@ const HallRunLib = (function (root: any) {
       touch,
       virtual: !!hall.event().simulated,
       ctx,
+      desk: deskAt,
+      desksOf,
+      laneOf,
+      setLane,
       command,
       commands,
       key,
@@ -570,19 +603,20 @@ const HallRunLib = (function (root: any) {
       savedAudit = c.snapshot.audit.length,
       cars: { stage: number; entryId: string; was: 'running' | 'waiting' }[] = [];
     if (hall.event().state === 'final') return { hall, savedAudit, cars };
-    const busy = hall.event().stages.map(s => hall.desk(s.stage)!.data);
+    const busy = hall.event().stages.flatMap(s => (hall.desk(s.stage) ? [hall.desk(s.stage)] : [hall.desk(s.stage, 1), hall.desk(s.stage, 2)])).flatMap(d => (d ? [d.data] : [])); // prettier-ignore
     if (busy.some(d => !['Idle', 'CarCalled', 'Finished', 'MaxTime', 'DNF', 'Void', 'Closed'].includes(d.state))) hall.hallStop(ctx);
     for (const d of busy) {
-      const entryId = d.entryId;
+      const entryId = d.entryId,
+        at = d.lane ? { lane: d.lane } : {};
       if (!entryId) continue;
       // (the calls that were due while the app was closed are not made up for)
       if (d.nextCallUs !== null && d.nextCallUs < ctx.nowUs) d.nextCallUs = ctx.nowUs + hall.cfgOf(d.stage).run.callRepeatSec * 1e6;
       if (d.state === 'Running') {
-        hall.command(d.stage, 'rerun', { reason: STOPPED }, ctx);
+        hall.command(d.stage, 'rerun', { reason: STOPPED, ...at }, ctx);
         cars.push({ stage: d.stage, entryId, was: 'running' });
       } else if (['Practice', 'Ready'].includes(d.state)) {
-        if (d.state === 'Practice') hall.command(d.stage, 'endPractice', {}, ctx);
-        if (d.state === 'Ready') hall.command(d.stage, 'abort', {}, ctx);
+        if (d.state === 'Practice') hall.command(d.stage, 'endPractice', at, ctx);
+        if (d.state === 'Ready') hall.command(d.stage, 'abort', at, ctx);
         cars.push({ stage: d.stage, entryId, was: 'waiting' });
       }
     }

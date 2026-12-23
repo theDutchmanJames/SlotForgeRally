@@ -9,10 +9,10 @@ const Cut = require('./rally-cut'), // (what of the rally a device gets)
   PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
-const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'acceptCard', 'refuseCard']; // prettier-ignore
+const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'rulePenalty', 'acceptCard', 'refuseCard']; // prettier-ignore
 const NOTES = ['deslot', 'carPutBack', 'barrier', 'offTrack', 'marshalSlow', 'beamMiss', 'other'],
   FROM = ['stopwatch', 'lapCounter', 'video', 'timeCard', 'noHardware'];
-const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'dnf'],
+const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'rulePenalty', 'dnf'],
   NEEDS_TIME = ['typeTime', 'typeOther', 'editTime'];
 const id = (v: unknown, max = 120) => typeof v === 'string' && v.length > 0 && v.length <= max && !/[\u0000-\u001f\u007f<>"]/.test(v); // eslint-disable-line no-control-regex
 const words = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''); // eslint-disable-line no-control-regex
@@ -22,6 +22,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   // any: wire data (a Director command, checked here)
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
   if (!Number.isInteger(c.stage) || c.stage < 1 || c.stage > 20) return null;
+  if (c.lane !== undefined && c.lane !== 1 && c.lane !== 2) return null;
   if (!Array.isArray(c.commands) || !c.commands.length || c.commands.length > 2 || !c.commands.every((x: unknown) => typeof x === 'string' && COMMANDS.includes(x))) return null; // prettier-ignore
   // (two at once only as Hall Control's own buttons do it: this car is done, the next one)
   if (c.commands.length === 2 && !(c.commands[1] === 'next' && ['skip', 'accept'].includes(c.commands[0]))) return null;
@@ -40,7 +41,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   const reason = words(a.reason);
   if (reason.length > 300 || (NEEDS_REASON.includes(name) && !reason)) return null;
   if (reason) args.reason = reason;
-  if (['call', 'typeOther', 'editTime', 'penalty'].includes(name) && !args.entryId) return null;
+  if (['call', 'typeOther', 'editTime', 'penalty', 'rulePenalty'].includes(name) && !args.entryId) return null;
   if (NEEDS_TIME.includes(name)) {
     if (!Number.isSafeInteger(a.us) || a.us <= 0 || a.us > 3600e6) return null;
     args.us = a.us;
@@ -53,6 +54,12 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
     if (typeof a.sec !== 'number' || !Number.isFinite(a.sec) || a.sec <= 0 || a.sec > 600) return null;
     args.sec = Math.round(a.sec * 1000) / 1000;
   }
+  // (a rule of the rulebook by its name: what it costs is looked up in the hall)
+  if (name === 'rulePenalty') {
+    if (typeof a.rule !== 'string' || a.rule.length > 200 || /[\u0000-\u001f\u007f]/.test(a.rule) || !/^(wrongConfig$|own:.)/.test(a.rule))
+      return null; // eslint-disable-line no-control-regex
+    args.rule = a.rule;
+  }
   // (a service card of a racer: which stop, and which of its cards)
   if (name === 'acceptCard' || name === 'refuseCard') {
     if (!args.entryId || !Number.isInteger(a.loop) || a.loop < 0 || a.loop > 50 || !Number.isSafeInteger(a.sent) || a.sent < 0) return null;
@@ -64,7 +71,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
     args.kind = a.kind;
     if (text) args.text = text;
   }
-  const out: SF.RallyPhoneCommand = { stage: c.stage, commands: [...c.commands], args };
+  const out: SF.RallyPhoneCommand = { stage: c.stage, ...(c.lane ? { lane: c.lane } : {}), commands: [...c.commands], args };
   if (c.seen !== undefined) {
     if (c.seen !== '' && !id(c.seen)) return null;
     out.seen = c.seen;

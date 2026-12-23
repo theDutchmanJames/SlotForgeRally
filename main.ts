@@ -788,6 +788,9 @@ function registerPluginHandlers() {
 // reading and writing the database
 function registerDatabaseHandlers() {
   ipcMain.handle('voices:report', () => require('./voicereport').collect()); // what this computer offers for text to speech (Audio Settings > Voice report)
+  const voiceFile = require('./voicefile').create(); // the computer voice for a speaker that is not the one Windows uses
+  ipcMain.handle('voices:file', (_e: unknown, q: unknown) => voiceFile.say(q as never));
+  app.on('will-quit', () => voiceFile.stop());
   ipcMain.handle('db:path', () => sqliteRuntime?.file || db!.file);
   ipcMain.handle('storage:status', async () => ({
     backend: sqliteRuntime ? 'sqlite' : 'json',
