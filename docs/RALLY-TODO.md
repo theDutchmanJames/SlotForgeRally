@@ -283,7 +283,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **For WP10, checks of the lap race only** (not repaired; take them out with it): `comparison-rows` and `run-comparison-rows` (Virtual Rival, comparison rows), `custom-tyres`, `tyre-styles`, `tyre-repairs` with its fixtures and
   `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `race-screen-perf` (the lap race screen; `rally-4k` measures the hall), `regression-repairs` and
   `results-followup` (its final check), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
-- **For WP10, kept checks that still use a lap race for a part**: `ds-timing` (each DS model runs a short lap race before the hall part), `shots`, `startup`, `sqlite-copy` (a saved lap race as data). `charts`, `chart-styles`,
+- **For WP10:** the kept checks `ds-timing`, `shots`, `startup` and `sqlite-copy` have rally data now. `charts`, `chart-styles`,
   `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now. The movement of the **Live Track** chart (10 and 4 times a second, pause, off the screen) is no longer checked: only a lap race can draw it.
 - **Chart Editor**: the preview and "In plain words" still show a sample lap race (laps, lanes, "Exclude pit laps") under the names of the rally charts, and Live Track is offered as "(lap race)". Give it the sample rally in WP10.
 - **Position after Each Stage** stays empty until cars have a time on every stage, so nearly the whole evening; it says so now. With groups on different stages there is no order "after stage 2" to show: decide what it should show meanwhile.

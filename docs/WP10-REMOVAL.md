@@ -102,10 +102,10 @@ There are 357 test files; none of those added since the plan was made loads a la
 
 Electron checks (`tools/qa`, with their lines in `package.json`):
 - **Go:** `comparison-rows`, `custom-tyres`, `tyre-styles`, `tyre-repairs`, `fuel-colours`, `results-followup`, `regression-repairs`, `race-screen-perf`, `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark`: the list `LAP_RACE` of `tools/qa/checks.cts`, with the reasons.
-- **Need another source of numbers** (they use `RaceEngine` or `state.race`): `ds-timing`. (`chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights` and `widget-audit` draw from the rally now; `npm run test:electron` runs every kept check and replaces `test:release:electron`.)
+- **Need another source of numbers:** none any more; `ds-timing` times a stage run with every DS model. (`chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights` and `widget-audit` draw from the rally now; `npm run test:electron` runs every kept check and replaces `test:release:electron`.)
 - **`plugin-display`, `plugin-rules`:** rewritten for a rally.
 - **`live-screens`** checks `#live` in one part: take that part out with step C.
-- **`media-read-benchmark`, `sqlite-*`, `startup`, `car-statistics-benchmark`, `mockup-shots`** fill a database with sessions: give them rally runs in step F.
+- **`media-read-benchmark`, `sqlite-copy-scale`, `sqlite-volume*`, `sqlite-write-scale`** fill a database with sessions: give them rally runs in step F. (`sqlite-copy`, `startup` and `shots` have rally data now.)
 
 ## 5. The order
 
@@ -168,3 +168,42 @@ The next step is C.
 
 `tests/suite.cts`, `tools/formatted.json` and `package.json` are changed by almost every branch: a conflict there is a line in a list. The best start is A.3 to A.7 and G. B begins when
 `rally-faults` and `rally-plugins` are joined, C when `rally-live` is as well.
+
+## 8. Tyres, fuel and statistics of a car: what the rally still uses (the list for D and E)
+
+Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks.cts` and in the tests of the lap race, against what `renderer/rally/`, `rallygame.ts`, `gamewidgets.ts`, `hall/service*.ts`,
+`library/`, `practice/`, `home/` and `sqlite-rally.ts` read.
+
+**In short:** the tyres, fuel, damage and weather of a rally are other code with tests of their own; nothing of the lap race's has to be kept for them. The statistics of a car are shared: keep `carstats.ts`,
+`car-statistics.ts` and `sqlite-car-statistics.ts`, and rewrite their tests. Two small things are only tested by a lap-race test: the Timing Colours and the repair of the car totals.
+
+### The checks in the real app
+
+| Check | What the rally uses of it | What to do |
+| --- | --- | --- |
+| `custom-tyres`, `tyre-styles`, `tyre-repairs` (with `tyre-repairs-fixtures`), `fuel-colours` | Nothing. The widgets Tyre State and Fuel Load are `gamewidgets.ts` with the pictures of `gameart.ts`: the sheets `game…` of `rally-widgets`, and `game-rules`, `service` | Out with E.2 and E.3 |
+| `comparison-rows` (and `run-comparison-rows`) | Nothing: race setups and their systems | Out with E.1 |
+| `race-screen-perf`, `regression-repairs`, `results-followup` | Nothing: the race screen and its final check. `rally-4k`, `hall-control` and `results` look at the pages of a rally | Out with D |
+| `home-history-app`, `home-history-scale`, `setup-history-benchmark` | Nothing: the sums of saved lap races | Out with F.1 and F.2 |
+| `car-statistics-benchmark` | `carStatistics` is kept, but this measures only its sums over laps. The rally's part (`carDriven` in `sqlite-rally.ts`) reads all runs of a car and is measured nowhere; no index begins with `carId` | Out with F.2. Measure `carDriven` in a check with a large club (`fixtures/big-club.cts`) in the same step |
+
+### The tests
+
+| Test | Keep | What to do |
+| --- | --- | --- |
+| `tyretemperature`, `tyrewear`, `tyrewearengine`, `tyresets`, `tyrestyles`, `tyrerepairs`, `tyrewidgets`, `customtyres`, `tyrecalls`, `pace-wear-owner`, `fuelrewrite`, `fuelstyles`, `weather`, `weatherwidgets`, `damage`, `damageengine`, `damagewidgets`, `carfailures`, `carfailures2`, and the four `…screen` tests | Nothing about the game systems: `rally-tyres`, `rally-fuel`, `rally-service`, `rallygame`, `gamewidgets`, `servicecard`, `phoneservice` test those of the rally | Out with E.2 and E.3. The calls of the groups Tyre wear, Weather, Damage and Car Failures leave `audiocalls.ts` with them; `rallycalls.ts` has its own |
+| `strategywidgets` | Nothing: neither `fuelrange` nor `gapnext` is a widget of a rally (`KINDS` in `rallyadapt.ts`). `docs/RALLY-TODO.md` says that the part of `gapnext` stays; that is only so if a rally gets that widget | Out with E.2 |
+| `sectortimes` (not in the suite) | Its last test: a widget's own Timing Colours (`tcSource`, `frame.ts`). `rallyadapt.ts` reads them for the splits, and no other test does | Move that one to a test of `frame.ts` before the rest goes, in D |
+| `carstats` | Laps driven, laps since the service, the interval, `status`, `note`, `afterService`, `servicesOf`, `dueList`: the garage, My Garage, the database form and `sqlite-rally.ts` (`countLaps`) use them | Stays. Out in F: `mileage` and `details` over a list of laps, with `libs()` (`stats.ts`, `homestats.ts`) |
+| `history-read` | The totals of a car: a damaged or missing `car_stat_totals` is made again, a failed write leaves them as they were | Rewrite those cases with rally runs in F.2; `sqlite-rally.test.ts` has the sums, but not the repair |
+| `stats`, `homestats` | `lapLength` (`car-statistics.ts`) and `HomeStats.mileage` (through `carstats.ts`) | Go when the two readers above are cut |
+| `transfer`, `customtyres` | The export of a car with its own tyres (`tyresFor`, `tyreCompound`) is lap race only | Out with E.3: `tyresFor` in `transfer.ts` and `sqlite-bulk.ts` |
+
+### Fields and pages that change with it
+
+- **Fields of a car** that no page or rule of a rally reads: `tyreCompound`, `damageFactor`, `failureFactor`. The Library already leaves them out (`librarypages.ts`, `NOT`). The values stay in the row.
+- **The statistics of a car in its form** (`database/carstats.ts`): a rally adds laps, metres, last driven and sessions (`withRally`). **Wins, Deslots, Fastest Lap Ever and Best Lap per Stage come from lap races only**, so after
+  F they stay empty for ever. To decide before F: work them out from the runs of rallies, or take the four rows out.
+- **Picture sets** of the kinds Tyres, Weather and Fuel: only widgets of the lap race draw them. The sets themselves (`imagesets`) stay for the other kinds.
+- **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack with such an entity
+  is still refused as a whole (`contentpacks.ts`).
