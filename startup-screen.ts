@@ -1,16 +1,20 @@
 'use strict';
 // Wait for the first application render, not just index.html's load event.
 // Only this window's main frame can complete the handoff.
+// Time alone never ends it: on a busy computer the first screen can take minutes, and nobody may be shut out of the app for that. After `slowAfter` the opening
+// window says that it takes longer (slow), and it can be closed. A page that stopped, or cannot reach the app, is an error at once.
 function waitForScreen({
   win,
   ipcMain,
   app,
-  timeout = 180000
+  slow,
+  slowAfter = 30000
 }: {
   win: import('electron').BrowserWindow;
   ipcMain: import('electron').IpcMain;
   app: import('electron').App;
-  timeout?: number;
+  slow?: () => void;
+  slowAfter?: number;
 }) {
   let finish: (error?: Error) => void;
   // Kept from the start: once the window is destroyed (quitting before the first
@@ -41,10 +45,7 @@ function waitForScreen({
     const onGone = () => finish(Error('The application screen stopped before it could open.'));
     const onPreloadError = (_event: import('electron').Event, _file: string, error: Error | null | undefined) =>
       finish(Error('The application screen could not connect to SlotForge Rally. ' + String(error?.message || error)));
-    const timer = setTimeout(
-      () => finish(Error('The first screen is taking too long to open. Close SlotForge Rally and try again.')),
-      timeout
-    );
+    const timer = setTimeout(() => slow?.(), slowAfter);
     ipcMain.on('startup:ready', onReady);
     app.once('before-quit', onQuit);
     win.once('closed', onQuit);
