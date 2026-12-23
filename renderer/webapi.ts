@@ -223,6 +223,15 @@
       tellHere();
     },
     screenOf: (id: string) => getJson('/api/screen/' + encodeURIComponent(id)),
+    // the service card of the car this phone follows
+    rallyCard: async (car: string, loop: number, card: unknown): Promise<SF.LiveAnswer> => {
+      try {
+        return await postJson('/api/service', { id: rally.id, car, loop, card });
+      } catch (e: any) {
+        // any: a rejected request: an error with its code
+        return { ok: false, error: e.message || 'The timing computer did not answer.' };
+      }
+    },
     // a command of a Director page, and what the timing computer says to it
     rallyCommand: async (cmd: unknown): Promise<SF.LiveAnswer> => {
       try {

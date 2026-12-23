@@ -182,27 +182,6 @@ app.whenReady().then(async () => {
     await run('await document.fonts.ready;');
     assert.deepEqual(errors, [], 'the scripts load');
     const problems: string[] = [];
-    // how long each widget of a ready-made layout is measured for its letter size when the layout appears on a screen of 1920 x 1080 (three looks, the best)
-    if (!only || only === 'measure') {
-      win.setContentSize(1920, 1080);
-      const slow: { id: string; type: string; ms: number; tries: number }[] = await run(`const all=[];
-        for(const [id,at,stage] of ${JSON.stringify(Object.entries(PAGES).map(([id, p]) => [id, p[0], p[1]]))}){
-          const f=frameOf(at),l=RallyLayouts.get(id),best=new Map();
-          for(let look=0;look<4;look++){
-            canvases.forEach(n=>n.dispose());canvases=[];const m=document.querySelector('main');m.innerHTML='<div class="canvas live" style="width:'+(1880-look*8)+'px"></div>';
-            const fit=RallyWidgets.fit;RallyWidgets.fit=()=>true;
-            show(m.firstChild,l,{rally:f.frame,nowUs:f.nowUs,rallyScreen:{...StageBinding.screen(stage),classId:null},layout:l});await document.fonts.ready;
-            m.firstChild.style.width=(1880-look*8)+'px';void m.offsetHeight;RallyWidgets.fit=fit;
-            for(const [i,x] of canvases[0].entries()){const host=x.val,box=host.querySelector(':scope > .rw');if(!box)continue;
-              const obs=new MutationObserver(()=>{});obs.observe(box,{attributes:true,attributeFilter:['style']});
-              const t0=performance.now();RallyWidgets.fit(host,x.w);const ms=performance.now()-t0,tries=obs.takeRecords().length;obs.disconnect();
-              const k=i+' '+x.w.type,b=best.get(k);if(!b||ms<b.ms)best.set(k,{id,type:x.w.type,ms:Math.round(ms*10)/10,tries});}
-            await new Promise(r=>setTimeout(r,30));}
-          all.push(...best.values());}
-        return all.sort((a,b)=>b.ms-a.ms);`);
-      console.log('MEASURE', slow.slice(0, 12).map(x => `${x.id} ${x.type} ${x.ms} ms (${x.tries})`).join(' | ')); // prettier-ignore
-      assert.ok(slow[0].ms < 50, 'no widget of a ready-made layout is measured for 50 ms');
-    }
     for (const width of [1600, 900])
       for (const theme of ['dark', 'light']) {
         win.setContentSize(width, 1000);

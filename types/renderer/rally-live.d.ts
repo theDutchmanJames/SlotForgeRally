@@ -161,6 +161,9 @@ declare namespace SF {
     paused(): boolean;
     pages(): LivePages;
     onCommand(c: RallyPhoneCommand): Promise<LiveAnswer>;
+    /** "Racers choose on their phone" is on; without it no phone gets a service card, and none is taken */
+    service?(): boolean;
+    onCard?(c: RallyPhoneCard): Promise<LiveAnswer>;
     onViewers?(): void;
     /** a browser screen says what it shows; null: it went away */
     onShown?(id: string, shown: LiveShown | null): void;

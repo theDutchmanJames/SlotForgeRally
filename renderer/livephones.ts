@@ -4,6 +4,7 @@
 const LivePhonesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
+  const Pc: typeof PhoneCardLib = node ? require!('./phonecard.js') : root.PhoneCard;
   const F: typeof RallyFrameLib = node ? require!('./rallyframe.js') : root.RallyFrame;
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
   const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
@@ -24,6 +25,9 @@ const LivePhonesLib = (function (root: any) {
     tab: string;
     pages: SF.LivePages;
     buzz: boolean;
+    /** the service card that was changed here and is not sent yet, and why it could not be sent */
+    card?: SF.RallyServiceCard | null;
+    error?: string;
   }
   const FRESH_MS = 15 * 60000; // (Just finished: for a quarter of an hour, or until something is next)
 
@@ -168,7 +172,12 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         return `<div class="lp-tc${c?.status ? '' : ' nx'}">${chip(s, 'sm')}<span>${esc(s.name)}<small>${esc(note)}</small></span><b class="${c?.win ? 'w' : ''}">${on && s.state === 'Running' ? running(s) : resultCell(f, c)}</b><span class="p${c?.win ? ' w' : ''}">${c?.pos ? 'P' + c.pos : ''}</span></div>`;
       })
       .join('');
-    return `<section class="lp-news ${n.kind}"><div class="k"><i></i>${esc(n.k)}</div><h2>${n.stage ? chip(n.stage, 'lg') : ''}<span>${esc(n.title)}</span>${n.stage?.state === 'Running' && n.stage.run?.entryId === me ? running(n.stage) : ''}</h2><p>${esc(n.text)}</p></section>
+    // (My car has two sides while racers may choose here; at service it opens on the card)
+    const mine = f.phone?.cars[me],
+      side = !mine ? 'time' : v.tab === 'card' || v.tab === 'time' ? v.tab : mine.stop.state === 'open' ? 'card' : 'time',
+      sides = mine ? chips([['card', 'Service card'], ['time', 'Time card']], side) : ''; // prettier-ignore
+    if (side === 'card') return `${sides}${Pc.html(f, me, v.card, v.error)}<button type="button" class="lp-link" data-me="">Follow another car</button>`; // prettier-ignore
+    return `${sides}<section class="lp-news ${n.kind}"><div class="k"><i></i>${esc(n.k)}</div><h2>${n.stage ? chip(n.stage, 'lg') : ''}<span>${esc(n.title)}</span>${n.stage?.state === 'Running' && n.stage.run?.entryId === me ? running(n.stage) : ''}</h2><p>${esc(n.text)}</p></section>
 <div class="lp-facts"><div><small>Overall</small><b>${place(row)}</b><em>${row?.gapUs ? gap(f, row.gapUs) : row?.progress || (row?.pos === 1 ? 'leads' : '')}</em></div><div><small>${esc(name)}</small><b>${own?.classPos ? 'P' + own.classPos : place(own)}</b><em>${own?.gapUs ? gap(f, own.gapUs) : own?.progress || (own?.pos === 1 && second?.gapUs ? `by ${time(f, second.gapUs)}` : '')}</em></div><div><small>Total so far</small><b class="t">${total(f, row?.done ? row.soFarUs : null)}</b><em>${row?.done || 0} of ${f.event.of}</em></div></div>${Fs.ofFrame(f) ? `<p class="lp-hint">${Fs.frameWords(f)}.</p>` : ''}
 <section class="lp-card"><div class="lp-sh"><span>My time card</span><span>stage · pos</span></div>${lines}<div class="lp-tc tot"><span></span><span><strong>Total</strong><small>${row?.pos && row.totalUs !== row.soFarUs ? `ranked on ${f.event.after} stages: ${total(f, row.totalUs)}` : ''}</small></span><b>${total(f, row?.done ? row.soFarUs : null)}</b><span class="p">${place(row)}</span></div></section>
 <label class="lp-sw"><span>Buzz when my car is called<small>On this phone only</small></span><input type="checkbox" class="ss-switch" data-buzz${v.buzz ? ' checked' : ''}></label><button type="button" class="lp-link" data-me="">Follow another car</button>`;
@@ -330,6 +339,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     let page: Page = 'desk',
       show: ReturnType<typeof LiveShow.create> | null = null, // (the hall as a whole layout, on a wide screen)
       passwordSet = true,
+      draft: { of: string; card: SF.RallyServiceCard } | null = null, // (the service card as it is pressed here, for one stop of one car)
+      cardError = '',
       called = '',
       waiting = false;
     view.innerHTML =
@@ -338,9 +349,34 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     const pages = () => api.rallyInfo!().pages || S.pages(null);
     // the followed car: its number is kept, so it is found again at the next rally
     const me = (f: Frame) => Object.keys(f.cars).find(id => String(f.cars[id].no) === keep('sf-rally-car')) || null;
+    const stopKey = (f: Frame, id: string | null) => {
+      const s = id ? f.phone?.cars[id]?.stop : null;
+      return s ? `${f.event.id}|${s.entryId}|${s.loop}` : '';
+    };
+    // a button of the service card; `what` empty: Done
+    async function choose(what: string): Promise<void> {
+      const v = viewOf(),
+        m = v?.me ? v.f.phone?.cars[v.me] : null;
+      if (!m || waiting) return;
+      const now = v!.card || Pc.shown(m);
+      cardError = '';
+      if (what) {
+        draft = { of: stopKey(v!.f, v!.me), card: Pc.press(m.stop, v!.f.phone!.rules, now, what) };
+        draw();
+        return void (view.querySelector(`[data-pc="${CSS.escape(what)}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+      }
+      waiting = true;
+      const a = await api.rallyCard!(String(v!.f.cars[v!.me!].no), m.stop.loop, Pc.send(m.stop, now));
+      waiting = false;
+      if (a.ok) draft = null;
+      else cardError = a.error || 'That did not work.';
+      draw();
+    }
     const viewOf = (): View | null => {
       const f = feed.frame();
-      return f && { f, now: feed.nowUs(), me: me(f), tab: tabs[page] || 'all', pages: pages(), buzz: keep('sf-rally-buzz') !== 'off' };
+      if (!f) return null;
+      const mine = me(f);
+      return { f, now: feed.nowUs(), me: mine, tab: tabs[page] || 'all', pages: pages(), buzz: keep('sf-rally-buzz') !== 'off', card: draft && draft.of === stopKey(f, mine) ? draft.card : null, error: cardError }; // prettier-ignore
     };
     function here() {
       const v = viewOf(),
@@ -561,7 +597,9 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         draw();
         here();
         scrollTo(0, 0);
-      } else if (d.cap) cap(d.cap);
+      } else if (d.pc) choose(d.pc);
+      else if ('pcSend' in d) choose('');
+      else if (d.cap) cap(d.cap);
       else if (d.fix) {
         const v = viewOf();
         if (v) correct(stageFor(v), d.fix, v.f);

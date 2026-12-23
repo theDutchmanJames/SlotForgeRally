@@ -1,8 +1,8 @@
 'use strict';
 // The rally game systems in the real app, on a temporary profile, with the examples of ENGINE-SPEC §9: the service card of car 7 (13 of 30 minutes), car 5
 // three minutes over its budget, the automatic service of car 2, the weather window, a card that closes when its car is called, the puncture of car 5 on
-// stage 3 (52.18 + 1.22 = 53.40), and the measured times again with every system off. Pictures beside the approved preview service.html.
-const { app } = require('electron'),
+// stage 3 (52.18 + 1.22 = 53.40), a racer who chooses on a phone (over HTTP) with the desk that accepts it, and the measured times again with every system off. Pictures beside the approved preview service.html.
+const { app, BrowserWindow } = require('electron'),
   fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ app.setPath('appData', data);
 process.env.LOCALAPPDATA = path.join(data, 'local');
 app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const timer = setTimeout(() => (console.error('Service check: too slow'), app.exit(2)), 240000);
+const timer = setTimeout(() => (console.error('Service check: too slow'), app.exit(2)), 480000);
 let done = false;
 
 app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
@@ -212,6 +212,91 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run(`RallyResults.open({page:'matrix'});`);
       await wait(500);
       await shot('11-matrix-show-only');
+      await run('await HallControl.close();');
+
+      // ---- racers choose on their phone ----
+      const PORT = 18793;
+      await run(`state.settings=await api.setSettings({netOn:true,netPort:${PORT}});`);
+      await run(Hall.openScene(Scene.service()));
+      await wait(800);
+      const phone = new BrowserWindow({ show: false, width: 375, height: 812, useContentSize: true, webPreferences: { offscreen: true, contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'phone' + Math.random(), backgroundThrottling: false } }); // prettier-ignore
+      const on = (code: string) => phone.webContents.executeJavaScript(`(async()=>{${code}})()`);
+      const until = async (what: string, sel: string, re: RegExp) => {
+        for (let i = 0; i < 200; i++) {
+          if (re.test(await on(`return (document.querySelector(${JSON.stringify(sel)})?.innerText||'').replace(/\\s+/g,' ');`))) return;
+          await wait(60);
+        }
+        throw new Error(`Timed out on the phone: ${what}: ` + (await on('return document.body.innerText;')));
+      };
+      const snap = async (name: string) => {
+        for (const theme of ['dark', 'light']) {
+          await on(`document.documentElement.dataset.theme='${theme}';`);
+          phone.setContentSize(375, Math.min(2600, Math.max(812, await on('return document.documentElement.scrollHeight;'))));
+          await wait(400);
+          fs.writeFileSync(path.join(out, `${name}-${theme}.png`), (await phone.webContents.capturePage()).toPNG());
+          phone.setContentSize(375, 812);
+        }
+        await on(`document.documentElement.dataset.theme='dark';`);
+        assert.ok(await on('return document.documentElement.scrollWidth<=innerWidth+1;'), `${name} is not wider than the phone`);
+      };
+      const tap = async (sel: string) => {
+        assert.ok(await on(`const b=document.querySelector(${JSON.stringify(sel)});if(!b||b.disabled)return false;b.click();return true;`), `${sel} on the phone`); // prettier-ignore
+        await wait(120);
+      };
+      phone.webContents.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Version/18.1 Mobile/15E148 Safari/604.1');
+      await phone.loadURL(`http://127.0.0.1:${PORT}/`);
+      await on(`localStorage.setItem('sf-rally-car','7');`);
+      await until('the first page', 'body', /My car/i);
+      await tap('.lp-tile[data-go=mycar]');
+      await until('My car without the setting', 'body', /My time card/i);
+      assert.equal(await on(`return !!document.querySelector('.lp-sv,.lp-chips');`), false, 'no card while the setting is off');
+      // the switch on Live Screens
+      await run(`state.tab='live';await render();document.querySelector('[data-do=network]').click();`);
+      await wait(400);
+      await click('[data-phone=phoneService]');
+      await wait(500);
+      await run(`document.querySelector('[data-phone=phoneService]').scrollIntoView({block:'center'});`);
+      await wait(200);
+      await looks('18-the-switch', () => 1000, `document.querySelector('[data-phone=phoneService]').scrollIntoView({block:'center'});`);
+      assert.equal(await run(`return document.querySelector('[data-phone=phoneServiceNow]').checked;`), false, 'off by default');
+      await run(`state.tab='hall';await render();`);
+      await until('the service card', '.lp-sv', /Service card · after loop 1/i);
+      await snap('19-phone-card');
+      await tap('[data-pc="tyre:gravelSoft"]');
+      await tap('[data-pc="part:suspension"]');
+      while (!(await on(`return document.querySelector('.lp-sv-step output').textContent.startsWith('18');`))) await tap('[data-pc=more]');
+      const mine = await on(`return document.querySelector('.lp-sv').innerText.replace(/\\s+/g,' ');`);
+      for (const t of ['13:00', 'of 30:00 used', '17:00 left', 'On time'])
+        assert.ok(mine.includes(t), `the phone of car 7: ${t} in ${mine}`);
+      await snap('20-phone-chosen');
+      await tap('[data-pc-send]');
+      await until('that it waits', '.lp-sv-say', /Sent to the desk/);
+      await snap('21-phone-sent');
+      assert.equal(await run(`return HallControl.session().hall.event().service['e7@1']??null;`), null, 'a proposal');
+      await wait(1200);
+      assert.match(await text('.rh-sv-pill'), /1 card sent from a phone/);
+      await click('.rh-sv-pill');
+      assert.match(await text('.rh-sv-ask'), /Sent from a phone iPhone · Safari .*18 L, repairs: suspension.*13:00 of 30:00/);
+      await looks('22-desk-proposal', w => (w === 900 ? 1500 : 1100));
+      await inside('dialog.rh-sv');
+      await click('[data-sv=accept]');
+      assert.equal(await run(`return HallControl.session().hall.event().service['e7@1'].fuelL;`), 18);
+      await until('that it was accepted', '.lp-sv-say', /The desk accepted your card/);
+      await snap('23-phone-accepted');
+      await run(
+        `document.querySelector('dialog.rh-sv').close();const o=HallControl.session().command(4,'call',{entryId:'e7',override:true,reason:'for the check'});if(o.error)throw new Error(o.error);`
+      );
+      await until('My car when it is called', '.lp-news', /To the line/i);
+      await tap('.lp-chips [data-tab=card]');
+      await until('the closed card', '.lp-sv-say', /Closed/);
+      assert.equal(
+        await on(`return !!document.querySelector('[data-pc-send],[data-pc]:not(:disabled)');`),
+        false,
+        'nothing can be pressed any more'
+      );
+      await snap('24-phone-closed');
+      phone.destroy();
+      await run(`state.settings=await api.setSettings({netOn:false,phoneService:false});`);
       assert.deepEqual(errors, []);
       console.log('PASS service (pictures in ' + out + ')');
       clearTimeout(timer);

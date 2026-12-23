@@ -367,11 +367,11 @@ function createRallyHub(o: { pass(m: SF.RallyMessage): void; askAgain(): void; c
 }
 
 // A command for the main window and its answer: the page there knows whether the desk could do it.
-function createAsker(send: (id: number, c: SF.RallyPhoneCommand) => boolean, waitMs = 4000) {
+function createAsker(send: (id: number, c: SF.RallyPhoneCommand | SF.RallyPhoneCard) => boolean, waitMs = 4000) {
   const open = new Map<number, (a: SF.LiveAnswer) => void>();
   let n = 0;
   return {
-    ask: (c: SF.RallyPhoneCommand) =>
+    ask: (c: SF.RallyPhoneCommand | SF.RallyPhoneCard) =>
       new Promise<SF.LiveAnswer>(resolve => {
         const id = ++n,
           timer = setTimeout(() => done({ ok: false, error: 'The timing computer did not answer. Look at the stage before you press again.' }), waitMs); // prettier-ignore

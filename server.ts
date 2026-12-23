@@ -475,11 +475,17 @@ function createServer(o: SF.NetServerOptions) {
         }
         return send(res, 404, { error: 'not found' });
       }
-      if (req.method === 'POST' && ['/api/auth', '/api/command', '/api/pair', '/api/rally', '/api/here'].includes(p)) {
+      if (req.method === 'POST' && ['/api/auth', '/api/command', '/api/pair', '/api/rally', '/api/here', '/api/service'].includes(p)) {
         if (!jsonPost(req)) return send(res, 415, { error: 'Send JSON' });
         if (!sameOrigin(req)) return send(res, 403, { error: 'Open this page by the address of the timing computer' });
       }
       if (req.method === 'POST' && p === '/api/here' && rally) return send(res, 200, { ok: await rally.here(await body(req)) });
+      if (req.method === 'POST' && p === '/api/service' && rally) {
+        // the service card of the car a phone follows (rally-net.ts checks who, which car and every field)
+        if (work.closing) return send(res, 503, { error: 'SlotForge Rally is closing', code: 'APP_CLOSING' });
+        const r = await rally.card(await body(req));
+        return send(res, r.code, r.body);
+      }
       if (req.method === 'POST' && p === '/api/rally' && rally) {
         // a Director page of the rally: the login first, then the switch of the page, then the command field by field
         const b: any = await body(req), // any: parsed JSON, checked below

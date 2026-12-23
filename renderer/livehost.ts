@@ -75,6 +75,20 @@ const LiveHostLib = (function (root: any) {
       })
     );
   }
+  // the service cards for the phones: only while the club lets racers choose there (App Settings of the network), and made again only when something changed
+  const byPhone = () => ({
+    service: settings().phoneService === true && S.pages(settings().livePages).mycar,
+    atOnce: settings().phoneServiceNow === true
+  });
+  let cards: { of: string; phone: SF.RallyFramePhone | null } | null = null;
+  function phoneNow(): SF.RallyFramePhone | null {
+    const on = byPhone();
+    if (!session || !on.service) return null;
+    ServiceAsk.waiting(session);
+    const key = `${sid}|${session.version()}|${ServiceAsk.turn()}|${on.atOnce}`;
+    if (cards?.of !== key) cards = { of: key, phone: ServiceAsk.frame(session, on.atOnce) };
+    return cards.phone;
+  }
   function tick() {
     const s = typeof HallControl !== 'undefined' ? HallControl.session() : null,
       now = performance.now();
@@ -91,6 +105,7 @@ const LiveHostLib = (function (root: any) {
           hall: s.hall,
           records: recordsNow,
           devices: devicesNow,
+          phone: phoneNow,
           ...HallPeople.source(s.hall.event),
           zoneMin: -new Date().getTimezoneOffset()
         });
@@ -226,7 +241,9 @@ const LiveHostLib = (function (root: any) {
       if (m.network) networkSoon();
     });
     api.onRallyAgain(() => out.again());
-    api.onRallyPhone((c: SF.RallyPhoneCommand) => HallPhone.run(HallControl.session(), c, HallControl.callAgain));
+    api.onRallyPhone((c: SF.RallyPhoneCommand | SF.RallyPhoneCard) =>
+      'card' in c ? ServiceAsk.run(HallControl.session(), c, byPhone()) : HallPhone.run(HallControl.session(), c, HallControl.callAgain)
+    );
     // (the card in Hall Control names the screens that are on)
     HallControl.setScreens(() => ['Main · Hall Control', ...set.screens.filter(s => screens.screens.find(x => x.id === s.id)?.state === 'showing').map(s => `Screen ${s.no} · ${S.label(s, LiveShow.nameOf)}`), ...(phones() ? [`LAN · ${phones()} ${phones() === 1 ? 'phone' : 'phones'}`] : [])]); // prettier-ignore
     timer = setInterval(tick, TICK_MS);

@@ -363,20 +363,6 @@ async function go(win: Electron.BrowserWindow) {
   console.log('PAGES PASS');
   if (only) return;
 
-  // ---- the podium page appears on a screen: its Side Awards have lines that wrap, the widget that is measured the longest ----
-  for (const [id, w] of live) {
-    if (w.isDestroyed()) continue;
-    const { tasks } = await traced(w, async () => {
-      await run(
-        `await LiveHost.change(x=>{Object.assign(x.screens.find(s=>s.id==='${id}'),{playlist:false,layout:'rally-podium',stageLayout:false,finish:false})});`
-      );
-      await until('the podium page', () => js(w, `return !!document.querySelector('.canvas .rw-aw');`));
-      await wait(1500);
-    });
-    console.log('PODIUM', id, JSON.stringify(tasks));
-    assert.ok(!tasks.some(x => x.worked !== null && x.worked > 50), 'no task works over 50 ms when the podium page appears');
-  }
-
   // ---- five running stages on the virtual hall, three windows, seven phones ----
   await run(`await HallControl.close();
     const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;

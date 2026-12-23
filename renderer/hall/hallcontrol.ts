@@ -26,6 +26,7 @@ const HallControlLib = (function (root: any) {
     desks: Desk[] = [],
     scene: SF.HallScene | null = null,
     drawn = -1,
+    asked = -1, // (the cards from the phones: serviceask.ts)
     drawnUs = 0,
     frameId = 0,
     bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
@@ -555,6 +556,7 @@ const HallControlLib = (function (root: any) {
     const s = session!;
     scene = s.scene(focus);
     drawn = s.version();
+    asked = ServiceAsk.turn();
     drawnUs = now;
     calls?.look();
     finished(s);
@@ -573,7 +575,7 @@ const HallControlLib = (function (root: any) {
     } else {
       T.patch(at('[data-bar="state"]'), HallBar.state(sc));
       changed = T.patch(at('[data-bar="clock"]'), HallBar.clock(sc)) || changed;
-      T.patch(at('[data-bar="pills"]'), ServicePark.cue(sc) + HallBar.pills(sc));
+      T.patch(at('[data-bar="pills"]'), ServicePark.cue(sc, session) + HallBar.pills(sc));
       for (const d of sc.view.desks) {
         const el = bars.row.get(d.stage)!,
           cls = HallBar.rowClass(sc, d);
@@ -625,7 +627,7 @@ const HallControlLib = (function (root: any) {
     if (!session) return cancelAnimationFrame(frameId);
     const now = session.clock.nowUs();
     // (a change, or a new second: minutes late, the clock of the slot)
-    if (session.version() !== drawn || now - drawnUs >= SECOND_US || !scene) {
+    if (session.version() !== drawn || ServiceAsk.turn() !== asked || now - drawnUs >= SECOND_US || !scene) {
       draw(now);
       if (typeof MainBar !== 'undefined') MainBar.strip();
     }

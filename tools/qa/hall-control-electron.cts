@@ -252,6 +252,23 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await wait(400);
       await shot('8-slot-2-1600-dark');
       await run(`await HallControl.close();`);
+
+      // ---- 19:12: no stage has been finished by every group yet, so nobody has a place and no total is 0.00 ----
+      await run(Scene.openScene(Scene.early()));
+      await wait(500);
+      for (const width of [1600, 900])
+        for (const theme of ['dark', 'light']) {
+          win.setContentSize(width, 1000);
+          await run(`state.settings.theme='${theme}';applyTheme();`);
+          await wait(400);
+          win.setContentSize(width, Math.min(3600, await run(`return document.documentElement.scrollHeight;`)));
+          await wait(400);
+          await shot(`10-early-${width}-${theme}`);
+        }
+      const first: string = await run(`return document.querySelector('.rh-hall-page').innerText.replace(/\\s+/g,' ');`);
+      assert.match(first, /Standings start when every group has finished its first stage/);
+      assert.ok(!/(^|\s)0\.00(\s|$)/.test(first), 'no 0.00');
+      await run(`state.settings.theme='dark';applyTheme();await HallControl.close();`);
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
       clearTimeout(timer);

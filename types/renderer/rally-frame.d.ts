@@ -336,6 +336,8 @@ declare namespace SF {
     practice: RallyFramePractice | null;
     /** the rally game systems; null while they are all off */
     game: RallyFrameGame | null;
+    /** the service cards for the phones; null while "Racers choose on their phone" is off. A phone gets only the car it follows (rally-cut.ts) */
+    phone: RallyFramePhone | null;
   }
   interface RallyFrameFeed {
     id: string;
@@ -389,6 +391,7 @@ declare namespace SF {
     /** what the Database knows of a driver and a car, by entry */
     people?: () => Record<string, RallyFramePerson>;
     practice?: () => RallyFramePractice | null;
+    phone?: () => RallyFramePhone | null;
     /** minutes from UTC to the hall's own time */
     zoneMin?: number;
   }

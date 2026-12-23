@@ -1531,68 +1531,47 @@ const RallyWidgetsLib = (function (root: any) {
         return was.ok;
       }
     }
-    // the drawing at a size, laid out once: whether it fits, how much too large it is (as a factor), and whether every name is whole
-    interface Try {
-      ok: boolean;
-      over: number;
-      names: boolean;
-    }
-    const tried = new Map<number, Try>();
-    const at = (n: number): Try => {
-      const seen = tried.get(n);
-      if (seen) return seen;
-      set(n);
-      const ok = inside(),
-        tall = box.clientHeight / box.scrollHeight,
-        now: Try = {
-          ok,
-          // (in a drawing with lines that wrap, half as large a letter takes a quarter of the height)
-          over: Math.min(WRAPS.has(kind.type) ? Math.sqrt(tall) : tall, box.clientWidth / box.scrollWidth, 1),
-          names:
-            ok && [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(x => x.scrollWidth <= x.clientWidth + 1)
-        };
-      tried.set(n, now);
-      return now;
-    };
-    // the largest size up to `largest` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves,
-    // and stops when it is within a hundredth of the best (in steps of 0.05, so that the size it ends with is one that was measured)
+    // how much too large it is, as a factor
+    const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
+    const names = () =>
+      [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(n => n.scrollWidth <= n.clientWidth + 1);
+    // the largest size up to `top` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves.
+    // (in steps of 0.05, so that the size it ends with is one that was measured)
     const step = (n: number) => Math.floor(n * 20 + 0.001) / 20;
-    const search = (largest: number, low: number, passes: (x: Try) => boolean) => {
+    const search = (largest: number, low: number, ok: () => boolean) => {
       const top = step(largest);
-      if (passes(at(top))) return top;
+      set(top);
+      if (ok()) return top;
       let lo = low,
         hi = top,
         passed = false,
-        guess = top * at(top).over;
-      for (let i = 0; i < 12 && hi - lo > Math.max(0.15, hi / 100); i++) {
-        const n = step(guess > lo + 0.05 && guess < hi - 0.05 ? guess : (lo + hi) / 2),
-          x = at(n);
-        if (passes(x)) {
-          // (lines that wrap: the size that the last try foretold is the one, so it stops there)
-          if (WRAPS.has(kind.type) && !passed && hi / n < 1.06) return n;
-          guess = passed ? 0 : n * 1.015; // (a little more, and then by halves)
-          lo = n;
+        guess = top * over();
+      for (let i = 0; i < 12 && hi - lo > 0.15; i++) {
+        const at = step(guess > lo + 0.05 && guess < hi - 0.05 ? guess : (lo + hi) / 2);
+        set(at);
+        if (ok()) {
+          guess = passed ? 0 : at + 0.15; // (a little more, and then by halves)
+          lo = at;
           passed = true;
         } else {
-          hi = n;
-          guess = n * x.over;
+          hi = at;
+          guess = at * over();
         }
       }
       if (passed) return lo;
-      return passes(at(step(low))) ? step(low) : 0;
+      set(low);
+      return ok() ? low : 0;
     };
-    const size = search(Math.max(MIN, max), MIN, x => x.ok) || MIN,
-      whole = own && t.shrink === false ? 0 : search(size, size * 0.72, x => x.names);
-    const last = step(whole || size),
-      ok = at(last).ok;
+    const size = search(Math.max(MIN, max), MIN, inside) || MIN,
+      whole = own && t.shrink === false ? 0 : search(size, size * 0.72, () => inside() && names());
+    const last = step(whole || size);
     set(last);
+    const ok = inside();
     sized.set(host, { key, size: last, ok });
     if (before.size >= 200) before.delete(before.keys().next().value!);
     before.set(known, { size: last, ok });
     return ok;
   }
-  // the widgets of which most lines wrap
-  const WRAPS = new Set(['raawards']);
   const NARROW: Record<string, number> = {
     'raonstage:one': 15,
     'raonstage:strip': 44,

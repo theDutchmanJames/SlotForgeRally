@@ -342,6 +342,7 @@ module.exports = [
   ['livewindows.test.js', 'node-test'],
   ['rallynet.test.js', 'node-test'],
   ['rallycut.test.js', 'node-test'],
+  ['phoneservice.test.js', 'node-test'],
   ['livehost.test.js', 'node-test'],
   ['hallpeople.test.js', 'node-test'],
   ['secondhome.test.js', 'node-test'],

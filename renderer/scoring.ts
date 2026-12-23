@@ -439,7 +439,7 @@ const ScoringLib = (function (root: any) {
         { key: 'fuel', title: 'Fuel weight', equation: 'loss = measured time × litres ÷ 10 × % per 10 L', text: 'What is on board at the start. Every scale kilometre uses some of it.' }, // prettier-ignore
         { key: 'weather', title: 'Weather', equation: 'loss = measured time × % of the conditions', text: '0 % in the Default rulebook: there the weather only changes which tyres are right.' }, // prettier-ignore
         { key: 'late', title: 'Late from service', equation: 'penalty = whole minutes over the service time × seconds a minute', text: 'It is added to the next run of the car.' }, // prettier-ignore
-        { key: 'within', title: 'Automatic service within the time', equation: 'tyres + fuel, then repairs while they fit ≤ service time', text: 'The rule "Nobody chooses: automatic, within the time". The most damaged part goes first; what does not fit is passed over and stays damaged. A broken part (level 3) is first mended by one level, so that the car can drive. The example: a worn set, gearbox level 2, suspension level 1.' } // prettier-ignore
+        { key: 'within', title: 'Automatic service within the time', equation: 'tyres + fuel, then repairs while they fit ≤ service time', text: 'The rule "Nobody chooses: automatic, within the time". The most damaged part goes first; what does not fit is passed over and stays damaged. A broken part (level 3) is mended by one level only, and first of all, so that the car can drive; only this rule mends a part halfway. The example: a worn set, gearbox level 2, suspension level 1.' } // prettier-ignore
       ],
       set: v => ({
         ...(v.how === 'rules' ? {} : Object.fromEntries(Fx.SYSTEMS.map(s => [`game.${s}.mode`, v.how]))),
