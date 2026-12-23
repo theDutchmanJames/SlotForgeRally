@@ -49,7 +49,7 @@ const RulebookPluginLib = (function (root: any) {
     if (!now) return list && !list.length ? '<span class="rq-hint">No rule plugin for rallies is installed (App Settings → Plugins).</span>' : ''; // prettier-ignore
     const says = about(now, list),
       newer = !off && again(now, list);
-    return `<span class="rq-hint">${esc(now.plan[PARTS[path]].map(r => r.reason).join(' · '))}</span>${says ? `<span class="rq-hint">${esc(says)}${newer ? ` ${K.btn('plugin-again', 'Take the rules of ' + newer.version, { id: path })}` : ''}</span>` : ''}`; // prettier-ignore
+    return `<span class="rq-hint">${esc(now.plan[PARTS[path]].map(r => r.reason).join(' · '))}</span>${says ? `<br><span class="rq-hint">${esc(says)}${newer ? ` ${K.btn('plugin-again', 'Take the rules of ' + newer.version, { id: path })}` : ''}</span>` : ''}`; // prettier-ignore
   }
   /** the rules of a plugin for this rule of the rulebook: asked from the plugin now; an error says why it cannot */
   async function take(path: string, id: string): Promise<Snapshot | null> {
