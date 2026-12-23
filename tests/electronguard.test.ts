@@ -113,3 +113,12 @@ test('node-ts --electron loads the guard for a script anywhere, and a window tha
     assert.deepEqual([loaded, G.temporary(documents), library], [true, true, true]);
   }
 });
+
+test('an error window of a run goes to its log, not to the screen of the person', (t: Ctx) => {
+  const said: string[] = [],
+    dialog: Any = { showErrorBox: () => assert.fail('a window on the screen') };
+  t.mock.method(console, 'error', (m: string) => said.push(m));
+  G.quiet(dialog);
+  dialog.showErrorBox('SlotForge Rally could not finish opening', 'ERR_FAILED');
+  assert.deepEqual(said, ['[error window] SlotForge Rally could not finish opening: ERR_FAILED']);
+});
