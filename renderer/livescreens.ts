@@ -321,7 +321,6 @@ const LiveScreensLib = (function (root: any) {
     cards();
     part('monitors', monitorsHtml());
     part('notices', noticesHtml());
-    part('race', raceKept() ? `<div class="ls-warn">${T.ico('flag', 22)}<div><b>A lap race is on</b><span>It has a second screen of its own.</span></div><div>${btn('sm', 'data-do="laprace"', 'Open it')}</div></div>` : ''); // prettier-ignore
     const empty = at('[data-part="empty"]')!;
     empty.hidden = !none;
     if (none) {
@@ -503,8 +502,6 @@ const LiveScreensLib = (function (root: any) {
         b.textContent = 'Copied';
         return;
       }
-      case 'laprace':
-        return api.liveOpen();
       case 'network':
       case 'screens':
         sub = what;

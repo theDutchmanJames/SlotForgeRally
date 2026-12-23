@@ -134,17 +134,8 @@ const MainBar = (() => {
     if (typeof state === 'undefined' || typeof render !== 'function') return;
     if (typeof HomePage !== 'undefined' && HomePage.statusGo(go)) return;
     if (go === 'home') state.tab = 'home';
-    else if (go === 'race') state.tab = 'race';
     else if (go === 'live') state.tab = 'live';
-    else if (go === 'setup') {
-      state.tab = 'setup';
-      state.setupSub = 'racesetups';
-    } else if (go === 'sensors') {
-      state.tab = 'home';
-      render();
-      setTimeout(() => document.getElementById('sensortest')?.click(), 400);
-      return;
-    } else if (go === 'desk' || go === 'stagetest') {
+    else if (go === 'desk' || go === 'stagetest') {
       // (a stage that is not timed, or not tested)
       state.tab = 'settings';
       state.settingsSub = 'hardware';
@@ -154,10 +145,6 @@ const MainBar = (() => {
       state.settingsSub =
         ({ hardware: 'hardware', connections: 'sharing', qr: 'sharing', backup: 'transfer' } as Record<string, string>)[go] || 'overview'; // (2.4.0, Settings Hub: the pages by task)
       if (go === 'backup' && typeof folderClosed !== 'undefined') folderClosed.delete('transfer:backups'); // (its folder is open)
-      if (go === 'hardware' && typeof unusedTimingConnected === 'function') {
-        const first = unusedTimingConnected(state.settings)[0];
-        if (first) state.hwSub = first;
-      }
     }
     render();
   }
@@ -289,7 +276,7 @@ const MainBar = (() => {
       sel = 0,
       act = 0,
       kind = 'all',
-      of: { id: string; kind: string; t: string; rally?: boolean } | null = null,
+      of: { id: string; kind: string; t: string } | null = null,
       msg = '',
       moved = false, // (the choice was moved by hand: it stays on that one when the lists come in)
       lastBackup = '';
@@ -326,15 +313,6 @@ const MainBar = (() => {
       if (typeof RallySetup !== 'undefined')
         RallySetup.PAGES.forEach(([id, label]) =>
           out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
-        );
-      const old = (id: string) => typeof RallySetup === 'undefined' || !RallySetup.has(id); // (the pages of the lap race, until they go)
-      if (typeof SETUP_HERO !== 'undefined')
-        out.push({ t: SETUP_HERO[1], w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
-      if (typeof SETUP_GROUPS !== 'undefined')
-        SETUP_GROUPS.forEach(([, list]) =>
-          list
-            .filter(t => old(t[0]))
-            .forEach(([id, label]: string[]) => out.push({ t: label, w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: id } }))
         );
       if (typeof CUSTOM_TABS !== 'undefined')
         CUSTOM_TABS.forEach(([id, label]) =>
@@ -382,31 +360,6 @@ const MainBar = (() => {
       }
       return false;
     };
-    const SYSTEMS = {
-      fuel: 'fuelrules',
-      penalties: 'penaltysystems',
-      damage: 'damagesystems',
-      tyrewear: 'tyrewearsystems',
-      weather: 'weathersystems',
-      rotation: 'rotationsetups',
-      virtualrivals: 'virtualrivalsystems',
-      multiclass: 'multiclasssystems'
-    };
-    const FORM = new Set([
-      'drivers',
-      'slotcars',
-      'tracks',
-      'teams',
-      'racesetups',
-      'events',
-      'rulebooks',
-      'raceclasses',
-      'fuelrules',
-      'penaltysystems',
-      'damagesystems',
-      'tyrewearsystems',
-      'weathersystems'
-    ]);
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
     let gen = 0,
       reading = false; // (only the pages, the help and the things to do are in the index yet)
@@ -418,48 +371,15 @@ const MainBar = (() => {
           ? Help.folders().map((h: SF.HelpFolder) => ({ id: h.id, title: h.title, note: h.note }))
           : []
     });
-    const ctxOf = (D: { sessions?: SF.ChampSavedSession[]; drivers?: SF.Driver[]; teams?: SF.Team[] }) => ({
-      titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name),
-      unit: typeof Speed !== 'undefined' && Speed.distUnitOf ? Speed.distUnitOf(state.settings) : 'm',
-      lengths:
-        typeof DbSheet !== 'undefined' && DbSheet.laneRows
-          ? (t: SF.Track) => {
-              try {
-                return DbSheet.laneRows(t)
-                  .rows.map(r => r.len)
-                  .filter(Boolean);
-              } catch {
-                return [];
-              }
-            }
-          : null,
-      champ: (c: unknown) => {
-        if (typeof Champ === 'undefined') return {};
-        try {
-          const cc = Champ.clean(c, true),
-            p = Champ.progress(cc, D.sessions || []),
-            nx = p.next ? cc.rounds[p.next.round] : null;
-          let leader = '';
-          if (typeof ChampPts !== 'undefined' && p.driven) {
-            const st = ChampPts.standings(cc, D.sessions || [], { drivers: D.drivers || [], teams: D.teams || [] });
-            leader = st.drivers && st.drivers[0] && st.drivers[0].total > 0 ? st.drivers[0].name : '';
-          }
-          return {
-            driven: p.driven,
-            leader,
-            next: nx ? Champ.roundLabel(cc, p.next!.round) + (nx.date ? ' · ' + Champ.dateText(nx.date, { short: true }) : '') : ''
-          };
-        } catch {
-          return {};
-        }
-      }
+    const ctxOf = () => ({
+      titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name)
     });
     const load = async () => {
       const my = ++gen;
       const F = FI();
       if (!F) return;
       reading = true;
-      index = F.build(base(), ctxOf({}));
+      index = F.build(base(), ctxOf());
       // (2.4.0 review, speed) drivers, cars, tracks, teams, layouts and sets are read as Home reads them: without their pictures (Find only needs names)
       const read = (e: SF.Entity) =>
         typeof referenceList === 'function' && typeof REFERENCE_ENTITIES !== 'undefined' && REFERENCE_ENTITIES.has(e)
@@ -472,9 +392,7 @@ const MainBar = (() => {
         'slotcars',
         'tracks',
         'teams',
-        'racesetups',
         'championships',
-        'sessions',
         'layouts',
         'rowdesigns',
         'chartdesigns',
@@ -482,27 +400,17 @@ const MainBar = (() => {
         'audiosets',
         'imagesets'
       ];
-      const subs = Object.keys(SYSTEMS),
-        quiet = <V>(p: Promise<V[]> | undefined) => (p ? p.catch((): V[] => []) : Promise.resolve([] as V[]));
-      const [events, records, bests, rallies, rulebooks, classes, lists, systems, backups] = await Promise.all([
+      const quiet = <V>(p: Promise<V[]> | undefined) => (p ? p.catch((): V[] => []) : Promise.resolve([] as V[]));
+      const [events, records, bests, rallies, rulebooks, classes, lists, backups] = await Promise.all([
         quiet(api.rallyEvents?.({ context: 'event' })),
         quiet(api.rallyRecords?.({})),
         quiet(api.rallyBests?.({})),
         ...(['events', 'rulebooks', 'raceclasses'] as SF.Entity[]).map(read),
         Promise.all(names.map(read)),
-        Promise.all(subs.map(s => read((SYSTEMS as Record<string, SF.Entity>)[s]))),
         api.backupList ? Promise.resolve(api.backupList()).catch(() => null) : null
       ]);
       if (my !== gen) return;
       const D = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
-      const label = (sub: string) =>
-        ((typeof SETUP_GROUPS !== 'undefined' ? SETUP_GROUPS.flatMap(g => g[1]) : []).find(t => t[0] === sub) || [sub, sub])[1];
-      D.systems = subs.map((sub, i) => ({
-        e: (SYSTEMS as Record<string, SF.Entity>)[sub],
-        sub,
-        label: label(sub).replace(/s$/, ''),
-        list: systems[i] || []
-      }));
       if (typeof RallyFind !== 'undefined') D.rally = { events, records, bests, rallies, rulebooks, classes };
       const last = backups && (backups.items || backups.list || backups).find((b: SF.BackupEntry) => !b.other); // (not one of another installation)
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
@@ -511,7 +419,7 @@ const MainBar = (() => {
         : 'last backup ' + (h < 1 ? 'less than an hour ago' : h < 24 ? Math.round(h) + ' hours ago' : FI()!.dayText(last.date));
       Object.assign(D, base());
       reading = false;
-      index = F.build(D, ctxOf(D));
+      index = F.build(D, ctxOf());
       if (box && !box.hidden) update(true);
     };
     const settingsOf = (q: string) => {
@@ -571,7 +479,7 @@ const MainBar = (() => {
       const F = FI(),
         typed = !!String(query()).trim();
       if (of)
-        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">${of.rally ? 'Rallies' : 'Races'} of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
+        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">Rallies of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
       const DEFAULT = ['all', 'driver', 'car', 'track', 'team', 'rally', 'book', 'champ', 'custom', 'help'];
       return F!.KINDS.filter(([k]) => k === 'all' || k === kind || (typed ? res.counts[k] : DEFAULT.includes(k)))
         .map(
@@ -603,7 +511,7 @@ const MainBar = (() => {
       const x: any = res.list[sel]; // any: an item of Find (findindex.ts)
       if (!x) return '';
       const acts = FI()!.actionsOf(x);
-      const big = ['track', 'driver', 'car', 'team', 'race', 'rally', 'champ'].includes(x.kind);
+      const big = ['track', 'driver', 'car', 'team', 'rally', 'champ'].includes(x.kind);
       return `${big ? `<div class="fd-pic">${pictureOf(x)}</div>` : ''}<span class="fd-k">${esc(x.kicker || x.w || '')}</span><h3>${esc(x.t)}</h3>${!x.facts && x.sub ? `<p class="fd-sub">${esc(x.sub)}</p>` : ''}${
         x.facts
           ? `<div class="fd-tiles">${x.facts.map(([k, v, c]: string[]) => `<div class="fd-tile"><small>${esc(k)}</small><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`
@@ -635,8 +543,8 @@ const MainBar = (() => {
       // any: an item of Find (findindex.ts), read by its kind
       if (!x) return;
       const a = FI()!.actionsOf(x)[actIndex] || { id: 'open' };
-      if (a.id === 'races') {
-        of = { id: x.id, kind: x.kind, t: x.t, rally: x.rally };
+      if (a.id === 'rallies') {
+        of = { id: x.id, kind: x.kind, t: x.t };
         kind = 'all';
         box.querySelector('input').value = '';
         keepRecent(x);
@@ -662,7 +570,7 @@ const MainBar = (() => {
       if (x.kind === 'page') return to(x.go);
       if (x.kind === 'rally' && a.id === 'results') return RallyResults.open({ eventId: x.id });
       if (x.kind === 'rally' && a.id === 'home') return HomePage.show(x.id);
-      if (x.kind === 'champ' && x.rally && a.id === 'standings') return RallyResults.open({ page: 'championship' });
+      if (x.kind === 'champ' && a.id === 'standings') return RallyResults.open({ page: 'championship' });
       if (['rally', 'book', 'class'].includes(x.kind)) {
         if (x.kind === 'rally') return RallySetup.open({ eventId: x.id });
         await RallySetup.open({ sub: x.kind === 'book' ? 'rulebooks' : 'classes' });
@@ -676,47 +584,17 @@ const MainBar = (() => {
         if (typeof Help !== 'undefined' && Help.view) Help.view().select(x.id);
         return to({ tab: 'settings', settingsSub: 'help' });
       }
-      if (x.kind === 'race') {
-        if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });
-        return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });
-      }
-      if (a.id === 'book') return to({ tab: 'database', sub: 'results', resultsSub: 'racing' });
-      if (x.kind === 'setup' && a.id === 'home') return raceWith({ lastSetupId: x.id, champId: null, champTag: null });
-      if (x.kind === 'champ') {
-        if (a.id === 'home') return raceWith({ champId: x.id, champTag: null });
-        if (a.id === 'standings') {
-          if (typeof champView !== 'undefined') champView.id = x.id;
-          return to({ tab: 'database', sub: 'results', resultsSub: 'champs' });
-        }
-        if (typeof RallySetup !== 'undefined') return RallySetup.open({ sub: 'championships', champId: x.id });
-        await to({ tab: 'setup', setupSub: 'championships' });
-        return clickEdit(x.id);
-      }
+      if (x.kind === 'champ') return RallySetup.open({ sub: 'championships', champId: x.id });
       if (['driver', 'car', 'track', 'team'].includes(x.kind)) {
         await to({ tab: 'database', sub: x.e });
         const item = await fresh();
         if (item && typeof openForm === 'function') openForm(x.e, item);
         return;
       }
-      if (x.kind === 'setup') {
-        await to({ tab: 'setup', setupSub: 'setups' });
-        const item = await fresh();
-        if (item && typeof openForm === 'function') openForm('racesetups', item);
-        return;
-      }
-      if (x.kind === 'system' || x.kind === 'custom') {
+      if (x.kind === 'custom') {
         await to(x.page);
-        if (FORM.has(x.e) && typeof openForm === 'function') {
-          const item = await fresh();
-          if (item) return openForm(x.e, item);
-        }
         return clickEdit(x.id);
       }
-    };
-    const raceWith = async (patch: Partial<SF.Settings>) => {
-      if (api.setSettings) state.settings = await api.setSettings(patch);
-      state.tab = 'home';
-      return render();
     };
     const doIt = async (id: string) => {
       if (['start', 'sensors', 'newrally', 'demo', 'practice'].includes(id)) return (await leave()) && HomePage.find(id);
@@ -733,7 +611,9 @@ const MainBar = (() => {
       }
       if (id === 'guide') {
         if (!(await leave())) return;
-        return raceWith({ setupGuide: { step: 0 } });
+        state.settings = await api.setSettings({ setupGuide: { step: 0 } });
+        state.tab = 'home';
+        return render();
       }
       if (id.startsWith('add:')) {
         const e = id.slice(4);
@@ -742,7 +622,7 @@ const MainBar = (() => {
           await RallySetup.open({ sub: 'rulebooks' });
           return (document.querySelector('#view [data-do="book-new"]') as HTMLElement | null)?.click();
         }
-        Object.assign(state, e === 'racesetups' ? { tab: 'setup', setupSub: 'setups' } : { tab: 'database', sub: e });
+        Object.assign(state, { tab: 'database', sub: e });
         await render();
         if (typeof openForm === 'function') openForm(e, null);
       }
@@ -845,7 +725,7 @@ const MainBar = (() => {
       moved = false;
       const inp = box.querySelector('input');
       inp.value = '';
-      index = FI()!.build(base(), ctxOf({}));
+      index = FI()!.build(base(), ctxOf());
       update();
       inp.focus();
       load();

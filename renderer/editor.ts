@@ -4619,7 +4619,6 @@ function renderEditor() {
         drawSide();
       }
     });
-    LayoutTry.chip(ed, $('e-msg') && $('e-msg').parentElement);
   }
   const { duplicateSel, removeSel } = edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step });
 

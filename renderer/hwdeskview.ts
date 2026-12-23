@@ -1,79 +1,13 @@
-// App Settings › Timing Hardware as a Timing Desk (2.4.0, SlotForgeRestyle.md "Timing Desk"): the overview with the big card and the live lanes, the interfaces
-// as cards with Connect & use, every interface page under the same big card with its sections as tabs (SettingsRail, secTabs), Diagnostics behind a switch,
-// finding the lane order, and the Forgotten devices. The words and the cards are made by renderer/hwdesk.js.
-// (SlotForge Rally) The pages of the hall come first: the Timing Desk with a card per stage, Devices, the sensor test, the backup keys (stagehwview.ts). What is
-// left of the desk of Timing is the page Lap race: which one interface counts the laps of the lap race, until that race goes.
-// Uses the page's globals (state, api, render, setTimingHw, timingConnectedNow, the connect and close functions of every interface page).
+// App Settings › Timing Hardware: the pages of the hall come first (the Timing Desk with a card per stage, Devices, the sensor test, the backup keys:
+// stagehwview.ts), then every device by its name: a DS or Trackmate under its big card with its sections as tabs (SettingsRail, secTabs), Diagnostics behind a
+// switch, finding the lane order, and the Forgotten devices. The words and the cards are made by renderer/hwdesk.js.
+// Uses the page's globals (state, api, render, timingConnectedNow, the connect and close functions of every interface page).
 
-// ---- the crossings since the app started, from the interface that counts the laps (every lane: hits, last crossing, last lap) ----
-const HwLive = (() => {
-  let T: SF.SensorTally | null = null,
-    off: (() => void) | null = null,
-    key = '',
-    timer: any = 0; // any: a timer (the tests' Node can unref it)
-  const listeners = new Set<(lane: number) => void>();
-  const lanes = () => deskLanes().lanes;
-  function watch() {
-    if (typeof SensorTest === 'undefined' || typeof state === 'undefined' || !state.settings) return;
-    const chosen = Hardware.timingChosen(state.settings),
-      src = chosen === 'none' ? null : SensorTest.source(chosen, state.settings),
-      on = !!(src && src.connected()),
-      n = lanes(),
-      k = [chosen, on, n, JSON.stringify(state.settings.tmLaneMap || '')].join('|');
-    if (k === key) return;
-    key = k;
-    if (off) off();
-    off = null;
-    if (!T || T.lanes !== n) T = SensorTest.createTally(n);
-    if (src && on)
-      off = src.listen((lane: number, _at: number, measured: number | undefined) => {
-        SensorTest.hit(T!, lane, typeof performance !== 'undefined' ? performance.now() : Date.now(), measured);
-        listeners.forEach(f => {
-          try {
-            f(lane);
-          } catch (x) {
-            /* a page that is gone */
-          }
-        });
-      });
-  }
-  function start() {
-    if (timer) return;
-    watch();
-    timer = setInterval(watch, 1500);
-    if (timer && timer.unref) timer.unref(); // (a test without a window ends)
-  }
-  return {
-    start,
-    watch,
-    tally: () => T,
-    total: () => (T ? T.hits.reduce((a: number, b: number) => a + b, 0) : 0),
-    on(f: (lane: number) => void) {
-      listeners.add(f);
-      return () => listeners.delete(f);
-    },
-    reset() {
-      T = SensorTest.createTally(lanes());
-    }
-  };
-})();
-// the lanes to show: the track of the next race (Home), else the lanes set on the interface, else 4
-function deskLanes() {
-  const r = (typeof state !== 'undefined' && state.raceCheckInput) || {};
-  if (Number(r.lanes) > 0) return { lanes: Math.min(8, Number(r.lanes)), from: r.trackName || 'the next race' };
-  const s: SF.Settings = (typeof state !== 'undefined' && state.settings) || {},
-    chosen = typeof Hardware !== 'undefined' ? Hardware.timingChosen(s) : 'none';
-  const own = chosen === 'trackmate' ? Number(s.tmLanes) : 0;
-  return { lanes: own > 0 ? Math.min(8, own) : 4, from: '' };
-}
-// the sensor of every lane (for the live cards): the lane map of the interface, inverted
-function deskSensors(id: string, n: number) {
-  if (typeof Trackmate === 'undefined') return null;
-  const key = (HwDesk.deviceOf(id) || {}).map;
-  if (!key) return null;
-  const map = Trackmate.laneMap(state.settings[key]);
-  return Array.from({ length: n }, (_, lane) => map.indexOf(lane));
-}
+// the lanes of a Trackmate: as many as are set on its page, else 4
+const deskLanes = () => {
+  const own = Number(state.settings?.tmLanes);
+  return own > 0 ? Math.min(8, own) : 4;
+};
 // (2.4.0 review) a Connect press connects: the port chosen on the page, else the remembered one, also when "connect when the app starts" is off
 const DESK_CONNECT = {
   trackmate: () =>
@@ -92,30 +26,10 @@ const DESK_CLOSE = {
 const deskConnected = (): Record<string, boolean> => timingConnectedNow();
 let deskNote = '',
   deskTimer: any = 0; // any: a timer (the tests' Node can unref it)
-// Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
-async function deskUse(id: string, box: HTMLElement) {
-  if ((await setTimingHw(id)) === false) return;
-  try {
-    await (DESK_CONNECT as Record<string, () => unknown>)[id]();
-  } catch (x) {
-    /* said below */
-  }
-  await new Promise(r => setTimeout(r, 400));
-  const on = deskConnected()[id];
-  deskNote = on ? '' : 'It counts the laps once it is connected: choose its port under Connection.';
-  state.hwSub = id;
-  renderHardwareArea(box);
-}
-function deskStanding() {
-  const s = state.settings || {},
-    chosen = Hardware.timingChosen(s),
-    connected = deskConnected();
-  const remembered: Record<string, string> = {};
-  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice' })) if (s[k]) remembered[id] = 'remembered device';
-  return { chosen, connected, remembered };
-}
-// the big card of a DS or Trackmate: how it stands, its port, which lane times which stage, and whether it also counts the laps of the lap race
-function lapBoxHero(d: SF.DeviceInstance, counting: boolean) {
+// the big card of a DS or Trackmate: how it stands, its port, which lane times which stage
+function deskHero(id: string) {
+  const d = Devices.get(id);
+  if (!d) return '';
   const on = d.connected,
     lanes = StageSources.views(state.settings || {}).flatMap(v =>
       v.roles.filter(r => r.device === d.id).map(r => `${r.where.split(' · ')[0]} → stage ${v.stage.stage}`)
@@ -127,11 +41,7 @@ function lapBoxHero(d: SF.DeviceInstance, counting: boolean) {
     name: d.name,
     tone: on ? (d.status.state === 'ok' ? 'use' : 'warn') : 'off',
     state: d.status.text,
-    facts: [
-      ...(on && d.detail ? [[d.detail, '']] : []),
-      ...lanes.map(t => [t, '']),
-      ...(counting ? [['', on ? 'Counts the laps of the lap race' : 'Counts the laps of the lap race once it is connected']] : [])
-    ],
+    facts: [...(on && d.detail ? [[d.detail, '']] : []), ...lanes.map(t => [t, ''])],
     note: deskNote,
     actions: [
       ...(on
@@ -141,66 +51,8 @@ function lapBoxHero(d: SF.DeviceInstance, counting: boolean) {
             { id: 'connection', label: 'Choose the port' }
           ]),
       ...(on && d.id === 'trackmate' ? [{ id: 'order', label: 'Find the lane order', icon: 'swap' }] : []),
-      ...(counting ? [] : [{ id: 'use', label: 'Use for the lap race' }]),
       ...(on ? [{ id: 'disconnect', label: 'Disconnect' }] : [])
     ]
-  });
-}
-// the big card of an interface page, or of the overview
-function deskHero(id: string) {
-  const ctx = deskStanding(),
-    L = deskLanes(),
-    d = HwDesk.deviceOf(id);
-  if (id === 'overview' && ctx.chosen === 'none')
-    return HwDesk.heroHtml({
-      id: 'none',
-      kicker: 'Timing hardware',
-      name: 'Nothing counts laps yet',
-      tone: 'none',
-      state: 'Laps are only counted by hand',
-      note: 'Plug in your timing interface: SlotForge Rally finds it and asks if it should count the laps. Or choose one below.',
-      actions: [
-        { id: 'find', label: 'Find my interface', primary: true, icon: 'bolt' },
-        { id: 'virtual', label: 'Try a virtual one' }
-      ]
-    });
-  const box = id === 'overview' ? null : Devices.get(id);
-  if (box) return lapBoxHero(box, ctx.chosen === id);
-  const shown = id === 'overview' ? HwDesk.deviceOf(ctx.chosen) : d;
-  if (!shown) return '';
-  const st = HwDesk.standing(shown.id, ctx),
-    counting = ctx.chosen === shown.id,
-    on = !!(ctx.connected as Record<string, boolean>)[shown.id];
-  const facts = [[L.lanes, L.from ? ` lanes, from ${L.from}` : ' lanes']];
-  if (shown.id === 'ds' && state.settings.dsType) facts.push([Hardware.dsTypeName(state.settings.dsType), ' model']);
-  const actions: { id: string; label: string; primary?: boolean; icon?: string }[] = counting
-    ? on
-      ? [
-          { id: 'test', label: 'Test the sensors', primary: id === 'overview', icon: 'check' },
-          { id: 'disconnect', label: 'Disconnect' }
-        ]
-      : [
-          { id: 'connect', label: 'Connect', primary: true, icon: 'bolt' },
-          { id: 'connection', label: 'Choose the port' }
-        ]
-    : [{ id: 'use', label: 'Connect & use', primary: true, icon: 'bolt' }, ...(on ? [{ id: 'disconnect', label: 'Disconnect' }] : [])];
-  if (HwDesk.deviceOf(shown.id)!.map && on && id !== 'overview') actions.push({ id: 'order', label: 'Find the lane order', icon: 'swap' });
-  if (id === 'overview') actions.push({ id: 'none', label: 'Count laps by hand' }); // (no timing hardware: the keys or simulated cars)
-  return HwDesk.heroHtml({
-    id: shown.id,
-    kicker: counting ? 'Counts the laps' : 'Interface',
-    name: shown.name,
-    tone: counting ? (on ? 'use' : 'warn') : on ? 'ready' : 'off',
-    state: counting
-      ? on
-        ? 'Connected · counting laps'
-        : 'Not connected · no laps are counted'
-      : on
-        ? 'Connected · not counting laps'
-        : st.text,
-    facts,
-    note: id === shown.id && deskNote ? deskNote : '',
-    actions
   });
 }
 // the pages of Timing hardware, in the order of the side list: the hall, every device by its name, and what is only needed now and then
@@ -218,7 +70,6 @@ function deskTabs(): DeskTab[] {
       .map(d => ({ id: d.id, label: d.name, cap: 'Devices', icon: icon(StageHw.iconOf(d)), hall: true })),
     { id: 'virtual', label: 'Virtual hall', cap: 'Devices', icon: icon('virtual'), hall: true },
     { id: 'keys', label: 'Keyboard backup', cap: 'Devices', icon: icon('keyboard'), hall: true },
-    { id: 'overview', label: 'Lap race', cap: MORE, icon: icon('timer') },
     { id: 'forgotten', label: 'Forgotten devices', cap: MORE, icon: icon('lock') },
     { id: 'diag', label: 'Diagnostics', cap: MORE, icon: icon('wrench'), hall: true }
   ];
@@ -252,12 +103,9 @@ function deskFollow(box: HTMLElement, el: HTMLElement, was: DeskTab[]) {
 }
 function renderTimingDesk(box: HTMLElement) {
   clearInterval(deskTimer);
-  HwLive.start();
-  HwLive.watch();
   void StageHwView.load(); // (the stages as they are in the Database now: the page follows when they changed)
   const tabs = deskTabs();
   if (!tabs.some(t => t.id === state.hwSub)) state.hwSub = 'desk';
-  const ctx = deskStanding();
   box.innerHTML = `<div class="sub" id="hwtabs" role="tablist"></div><div id="hwhero"></div><div id="hwbox" class="hd-box"></div><div id="hwdiag"></div>`;
   renderTabs(
     document.getElementById('hwtabs'),
@@ -275,25 +123,9 @@ function renderTimingDesk(box: HTMLElement) {
       tab = tabs.find(t => t.id === id);
     if (!tab) return;
     Object.assign(b.dataset, { cap: tab.cap, icon: tab.icon });
-    const hall = tab.hall ? StageHwView.railOf(id) : null;
-    const st = hall
-      ? [hall.tone === 'ok' ? 'use' : hall.tone, hall.sub]
-      : id === 'overview'
-        ? ctx.chosen === 'none'
-          ? ['warn', 'Nothing counts laps yet']
-          : [
-              (ctx.connected as Record<string, boolean>)[ctx.chosen] ? 'use' : 'warn',
-              `${(HwDesk.deviceOf(ctx.chosen) || {}).name} counts the laps`
-            ]
-        : id === 'forgotten'
-          ? ['off', `${(state.settings.hwIgnored || []).length} set aside`]
-          : (s => [s.tone, s.text])(HwDesk.standing(id, ctx));
-    b.classList.toggle('inuse', id === ctx.chosen);
-    if (id === 'overview' && StageSources.light(state.settings)) st[0] = ''; // (the stages have the light)
-    b.insertAdjacentHTML?.(
-      'beforeend',
-      `<span class="hwt-state" data-state="${st[0] === 'use' ? 'on' : st[0]}"><i aria-hidden="true"></i>${esc(st[1])}</span>`
-    );
+    const hall = tab.hall ? StageHwView.railOf(id) : null, // (only Forgotten devices is no page of the hall)
+      st = hall ? [hall.tone === 'ok' ? 'on' : hall.tone, hall.sub] : ['off', `${(state.settings.hwIgnored || []).length} set aside`];
+    b.insertAdjacentHTML?.('beforeend', `<span class="hwt-state" data-state="${st[0]}"><i aria-hidden="true"></i>${esc(st[1])}</span>`);
   });
   const hero = document.getElementById('hwhero'),
     body = document.getElementById('hwbox'),
@@ -309,28 +141,16 @@ function renderTimingDesk(box: HTMLElement) {
   }
   if (state.hwSub !== 'forgotten') hero.innerHTML = deskHero(state.hwSub);
   hero.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => deskAct(ev.target.closest('[data-hd-act]'), box);
-  // the live lanes of what counts the laps: on the overview, and on its own page
-  const drawLanes = () => {
-    const lanesBox = document.getElementById('hd-lanes');
-    if (!lanesBox || !lanesBox.isConnected) return;
-    const T = HwLive.tally(),
-      on = ctx.chosen !== 'none' && deskConnected()[ctx.chosen];
-    const html = on ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(ctx.chosen, T ? T.hits.length : 4) }) : '';
-    if (lanesBox.innerHTML !== html) lanesBox.innerHTML = html;
-  };
-  if (state.hwSub === ctx.chosen && (ctx.connected as Record<string, boolean>)[ctx.chosen])
-    hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
-  // the page follows a connection that changes (a port chosen below, a cable pulled): the big card, the tabs and the lanes are drawn again
-  const sigOf = () => JSON.stringify([Hardware.timingChosen(state.settings), deskConnected()]);
+  // the page follows a connection that changes (a port chosen below, a cable pulled): the big card and the tabs are drawn again
+  const sigOf = () => JSON.stringify(deskConnected());
   const sig = sigOf();
   deskTimer = setInterval(() => {
     if (!hero.isConnected) return clearInterval(deskTimer);
     if (sigOf() !== sig) {
-      if ((timingConnectedNow() as Record<string, boolean>)[Hardware.timingChosen(state.settings)]) deskNote = '';
+      if (deskConnected()[state.hwSub]) deskNote = '';
       clearInterval(deskTimer);
       return renderHardwareArea(box);
     }
-    drawLanes();
     // (the big card of a DS or Trackmate names the stages it times)
     if (Devices.get(state.hwSub)) {
       deskRail(tabs);
@@ -342,29 +162,6 @@ function renderTimingDesk(box: HTMLElement) {
     }
   }, 500);
   if (deskTimer && deskTimer.unref) deskTimer.unref();
-  drawLanes();
-  if (state.hwSub === 'overview') {
-    body.innerHTML = `<div id="hd-lanes"></div><div class="hd-h"><h3>Interfaces</h3><span>One counts the laps at a time. Connect &amp; use connects it and puts it in use.</span></div><div class="hd-cards">${HwDesk.DEVICES.map(
-      d =>
-        HwDesk.cardHtml(d, HwDesk.standing(d.id, ctx), {
-          primary:
-            ctx.chosen === 'none'
-              ? false
-              : d.id !== ctx.chosen && !!ctx.remembered[d.id] && !(ctx.connected as Record<string, boolean>)[ctx.chosen]
-        })
-    ).join('')}</div>`;
-    drawLanes();
-    body.onclick = (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
-      const open = ev.target.closest('[data-hd-open]'),
-        use = ev.target.closest('[data-hd-use]');
-      if (open) {
-        state.hwSub = open.dataset.hdOpen;
-        return renderHardwareArea(box);
-      }
-      if (use) return deskUse(use.dataset.hdUse, box);
-    };
-    return;
-  }
   if (state.hwSub === 'forgotten') {
     hero.innerHTML = '';
     body.innerHTML = `<div class="hd-h"><h3>Forgotten devices</h3><span>USB devices you said are not timing hardware. SlotForge Rally does not ask about them again until you choose Ask again.</span></div>${HwDesk.forgottenHtml(state.settings.hwIgnored, (k: string) => (typeof HwDetect !== 'undefined' && (HwDetect as any).nameOf ? (HwDetect as any).nameOf(k) : ''))}`; // any: HwDetect has no nameOf (yet): it is read only when there; any: the same
@@ -400,41 +197,17 @@ function renderTimingDesk(box: HTMLElement) {
 async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<any> {
   // any: what the action gives back (nothing, or the answer of a dialog it opened); some paths give nothing
   if (!b || b.disabled) return;
-  const ctx = deskStanding(),
-    id = HwDesk.deviceOf(state.hwSub) ? state.hwSub : ctx.chosen,
+  const id = state.hwSub,
     act = b.dataset.hdAct;
-  if (act === 'use') return deskUse(id, box);
   if (act === 'add') return StageHwView.addDialog(id);
-  if (act === 'none') {
-    if ((await setTimingHw('none')) === false) return;
-    return renderHardwareArea(box);
-  }
-  if (act === 'find' || act === 'virtual') {
-    // nothing is chosen: the Trackmate is the most common; its page has the port finder and the virtual Trackmate
-    state.hwSub = 'trackmate';
-    deskNote =
-      act === 'virtual'
-        ? 'Use the virtual Trackmate under Connection, then Connect & use.'
-        : 'Plug it in, then press Find the Trackmate under Connection (or open the page of your interface).';
-    return renderHardwareArea(box);
-  }
-  if (act === 'test' && state.hwSub !== 'overview') {
-    // (the stage it times has its own test; without one, Lane Check of the lap race)
+  if (act === 'test') {
+    // (the stage it times, else the page of the sensor test, where a stage is chosen)
     const v = StageSources.views(state.settings).find(x => x.roles.some(r => r.device === id));
-    if (v) {
-      StageHwView.startTest(v.stage.id);
-      return StageHwView.open('test');
-    }
+    if (v) StageHwView.startTest(v.stage.id);
+    return StageHwView.open('test');
   }
-  if (act === 'test')
-    return SensorTest.openDialog({
-      lanes: deskLanes().lanes,
-      hw: id,
-      name: (HwDesk.deviceOf(id) || {}).name,
-      settings: state.settings
-    });
   // (audit 2026-11) while a race is open the timing hardware is not disconnected or remapped from here (it would end the race, or count laps for the wrong car)
-  if ((act === 'disconnect' || act === 'order' || act === 'use') && typeof raceKept === 'function' && raceKept()) {
+  if ((act === 'disconnect' || act === 'order') && typeof raceKept === 'function' && raceKept()) {
     deskNote = 'Finish or leave the race before disconnecting or changing the timing hardware.';
     return renderHardwareArea(box);
   }
@@ -458,20 +231,14 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
     deskNote = deskConnected()[id] ? '' : 'Not connected yet: choose its port under Connection.';
     return renderHardwareArea(box);
   }
-  if (act === 'connection') {
-    if (state.hwSub !== id) {
-      state.hwSub = id;
-      renderHardwareArea(box);
-    }
-    return SettingsRail.show && SettingsRail.show('connection');
-  }
+  if (act === 'connection') return SettingsRail.show && SettingsRail.show('connection');
   if (act === 'order') return deskOrder(id, box);
 }
 // find the lane order: drive one car over the sensor of each lane, in order; Timing sets which sensor counts for which lane
 function deskOrder(id: string, box: HTMLElement) {
   const dev = HwDesk.deviceOf(id);
   if (!dev || !dev.map) return;
-  const n = deskLanes().lanes,
+  const n = deskLanes(),
     oldMap = Trackmate.laneMap(state.settings[dev.map]),
     W = HwDesk.orderStart(n, oldMap);
   const d = document.createElement('dialog');

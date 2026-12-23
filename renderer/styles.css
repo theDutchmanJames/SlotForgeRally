@@ -6388,28 +6388,9 @@ html .hd-facts b{font:600 13px 'SF Roboto Mono',Consolas,monospace;color:var(--i
 html .hd-note{margin:10px 0 0;font-size:13px;color:var(--ink)}
 html .hd-acts{display:flex;flex-direction:column;gap:8px;min-width:190px}
 html .hd-acts .btn{height:36px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
-html .hd-lanes{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:10px;margin:0 0 18px}
-html .hd-lane{position:relative;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
-html .hd-lane::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
-html .hd-lane .h{display:flex;align-items:center;justify-content:space-between}
-html .hd-lane .h b{font:700 italic 18px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .hd-led{width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,var(--panel));border:2px solid color-mix(in srgb,var(--ink) 18%,transparent);transition:background .15s,box-shadow .15s}
-html .hd-led.hit{background:var(--c);border-color:var(--c);box-shadow:0 0 14px var(--c)}
-html .hd-lane .t{margin-top:8px;font:700 22px 'SF Roboto Mono',Consolas,monospace}
-html .hd-lane small{display:block;color:var(--muted);font-size:11.5px}
-html .hd-lane .sensor{margin-top:6px;font:500 11.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
 html .hd-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
 html .hd-h h3{margin:0;font:700 italic 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
 html .hd-h span{color:var(--muted);font-size:12.5px}
-html .hd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-html .hd-card{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
-html .hd-card.use{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line));box-shadow:inset 0 0 0 1px color-mix(in srgb,#3ecf8e 30%,transparent)}
-html .hd-card.soon{opacity:.55}
-html .hd-card .ico{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
-html .hd-card b{display:block;font:700 italic 17px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .hd-card small{display:block;color:var(--muted);font-size:12px}
-html .hd-card .st{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
-html .hd-card .ft{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;align-items:center;min-height:36px;padding-top:8px;border-top:1px solid var(--line);font-size:12px}
 html .hd-dot{width:8px;height:8px;border-radius:50%;background:#5b636d;flex:none}
 html .hd-dot.use{background:#3ecf8e;box-shadow:0 0 8px #3ecf8e}html .hd-dot.ready{background:#3b82f6}html .hd-dot.warn{background:#f2b705}
 html .sr-sectabs{display:inline-flex;flex-wrap:wrap;align-self:flex-start;gap:2px;margin:0 0 14px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -7140,14 +7121,7 @@ html .lt-warn .lt-pick{min-height:0;margin:0;padding:0;border:0;background:none;
 .lt-usedline b{color:var(--ink);font-weight:600}
 .lt-pill{padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--ink)}
 .lt-none{font-style:italic}
-.lt-used{position:relative;margin-right:8px}
-.lt-used>summary{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--ink);cursor:pointer;list-style:none}
-.lt-used>summary::-webkit-details-marker{display:none}
-.lt-used>summary::after{content:'▾';color:var(--muted)}
-.lt-usedlist{position:absolute;right:0;top:34px;z-index:60;display:grid;gap:6px;width:280px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 18px 40px rgba(0,0,0,.4)}
-.lt-usedlist p{margin:0;font-size:12.5px;color:var(--muted)}
-html .lt-usedlist button{display:flex;justify-content:space-between;gap:10px;min-height:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;box-shadow:none;color:var(--ink);font:500 13px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}
-.lt-usedlist small,.lt-dellist small{font:600 10.5px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lt-dellist small{font:600 10.5px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 /* Delete: the race setups, what they use instead */
 .lt-dellist{display:grid;gap:6px;margin:8px 0 12px;padding:0;list-style:none}
 .lt-dellist li{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px}

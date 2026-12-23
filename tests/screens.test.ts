@@ -9414,8 +9414,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     ].every(i => E('hwbox').innerHTML.includes('id="' + i + '"')) && E('hwbox').innerHTML.includes('No device chosen')
   );
   say(
-    'Timing Hardware has sub-tabs (2.4.0, Timing Desk; SlotForge Rally: the hall first): Timing Desk, Devices, Sensor test, Trackmate, DS Electronics, Keyboard backup, Lap race and Forgotten devices, no Other',
-    ['Timing Desk', 'Devices', 'Sensor test', 'Virtual hall', 'Keyboard backup', 'Lap race', 'Diagnostics'].every(t =>
+    'Timing Hardware has sub-tabs (2.4.0, Timing Desk; SlotForge Rally: the hall first): Timing Desk, Devices, Sensor test, Trackmate, DS Electronics, Keyboard backup and Forgotten devices, no Other',
+    ['Timing Desk', 'Devices', 'Sensor test', 'Virtual hall', 'Keyboard backup', 'Diagnostics'].every(t =>
       E('hwtabs').innerHTML.includes('>' + t + '<')
     ) &&
       E('hwtabs').innerHTML.includes('Trackmate') &&
@@ -9571,12 +9571,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const t = E('hwtabs').innerHTML,
       at = (k: string) => t.indexOf(k);
     say(
-      '1.37.0 (2.4.0, Timing Desk; 1.1.0; SlotForge Rally: the hall, its devices, then the lap race): the Timing Hardware sub-tabs in this order',
+      '1.37.0 (2.4.0, Timing Desk; 1.1.0; SlotForge Rally: the hall, then its devices): the Timing Hardware sub-tabs in this order',
       at('>Timing Desk<') > -1 &&
         at('>Timing Desk<') < at('>Trackmate<') &&
         at('>Trackmate<') < at('DS Electronics') &&
-        at('DS Electronics') < at('>Lap race<') &&
-        at('>Lap race<') < at('Forgotten devices') &&
+        at('DS Electronics') < at('Forgotten devices') &&
+        at('>Lap race<') < 0 &&
         !/data-id="(arduino|nano|uno|mega)"/.test(t)
     );
   }
@@ -9608,73 +9608,29 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run("state.tab = 'settings'");
     await run('render()');
   }
-  // ---- 1.39.0: the timing hardware in use, chosen at the top of Timing Hardware (one at a time) ----
+  // ---- the page of a Trackmate: its big card, and several devices at the same time ----
   {
-    const wait = (ms: number) => new Promise(r => setTimeout(r, ms)),
-      setS = (patch: Record<string, unknown>) =>
-        run(
-          `(p => Object.keys(p).forEach(k => { if (p[k] === null) delete state.settings[k]; else state.settings[k] = p[k]; }))(${JSON.stringify(patch)})`
-        );
+    const setS = (patch: Record<string, unknown>) =>
+      run(
+        `(p => Object.keys(p).forEach(k => { if (p[k] === null) delete state.settings[k]; else state.settings[k] = p[k]; }))(${JSON.stringify(patch)})`
+      );
     ctx.ReadableStream = ReadableStream;
     ctx.WritableStream = WritableStream;
     const keepSet = api.setSettings;
     api.setSettings = async (p: SF.Settings) => ({ ...run<SF.Settings>('state.settings'), ...p }); // (the real setSettings answers with all the settings; the stand-in of the window only with what was saved)
-    setS({ timingHw: null, abVirtual: null, abDevice: null, tmDevice: null });
-    run("state.tab = 'settings'; state.settingsSub = 'hardware'; state.hwSub = 'overview'");
+    setS({ abVirtual: null, abDevice: null, tmDevice: null });
+    run("state.tab = 'settings'; state.settingsSub = 'hardware'; state.hwSub = 'trackmate'");
     await run('render()');
-    const hw = () => E('hwhero').innerHTML + E('hwbox').innerHTML,
-      card = (id: string) => ({ target: { closest: (sel: string) => (sel === '[data-hd-use]' ? { dataset: { hdUse: id } } : null) } }),
-      act = (a: string) => ({ target: { closest: () => ({ dataset: { hdAct: a }, disabled: false }) } });
     say(
-      '1.39.0 (2.4.0, Timing Desk): the overview says what counts the laps, with a card for every interface and Connect & use',
-      hw().includes('Counts the laps') &&
-        hw().includes('data-hd-card="trackmate"') &&
-        hw().includes('data-hd-use="ds"') &&
-        !/data-hd-use="(arduino|nano|uno|mega)"/.test(hw()) &&
-        hw().includes('data-hd-act="none"')
+      'the Trackmate page has its big card, without a word about counting the laps of a lap race',
+      E('hwhero').innerHTML.includes('<h1>Trackmate</h1>') && !/lap race|Counts the laps|data-hd-act="use"/.test(E('hwhero').innerHTML)
     );
-    say(
-      '...nothing chosen yet: the Trackmate is the one in use (not connected: its card offers Connect, not Connect & use)',
-      hw().includes('<h1>Trackmate</h1>') && hw().includes('data-hd-use="trackmate">Connect</button>')
-    );
-    await E('hwbox').onclick(card('ds'));
-    await wait(700);
-    say(
-      '...Connect & use on the DS card saves the choice and shows its page',
-      run('state.settings.timingHw') === 'ds' &&
-        run('state.hwSub') === 'ds' &&
-        hw().includes('<h1>DS Electronics</h1>') &&
-        hw().includes('Counts the laps')
-    );
-    await E('hwtabs').onclick({ target: { closest: () => ({ dataset: { id: 'trackmate' } }) } });
-    await wait(20);
-    say(
-      '...the Trackmate page now says it is not the one in use, and offers Connect & use',
-      hw().includes('<h1>Trackmate</h1>') && hw().includes('data-hd-act="use"') && !hw().includes('Counts the laps')
-    );
-    await E('hwhero').onclick(act('use'));
-    await wait(700);
-    say('...Connect & use makes it the one in use', run('state.settings.timingHw') === 'trackmate' && hw().includes('Counts the laps'));
-    run("state.hwSub = 'overview'");
-    await run('render()');
-    await E('hwhero').onclick(act('none'));
-    await wait(50);
-    say(
-      '...Count laps by hand: saved, nothing counts laps; the pages still open',
-      run('state.settings.timingHw') === 'none' && hw().includes('Nothing counts laps yet') && hw().includes('data-hd-use="trackmate"')
-    );
-    run("state.hwSub = 'trackmate'");
-    // letting go of the one that was in use
-    setS({ timingHw: 'trackmate' });
     run("hw.kind0 = hw.kind; hw.open = true; hw.kind = 'hid'; hw.dev = { close: async () => {} }; Trackmate.link.setConnected(true)");
+    run("state.hwSub = 'ds'");
     await run('render()');
-    run("state.hwSub = 'overview'");
-    await run('render()');
-    await E('hwbox').onclick(card('ds'));
-    await wait(700);
     say(
-      '...changing the choice leaves the Trackmate connected (SlotForge Rally: several devices at the same time; it may time a stage)',
-      run('state.settings.timingHw') === 'ds' && run('hw.open') === true && run('Trackmate.link.connected') === true
+      '...opening the page of another device leaves the Trackmate connected (several devices at the same time; it may time a stage)',
+      run('hw.open') === true && run('Trackmate.link.connected') === true
     );
     await run('tmClose()');
     run('hw.dev = null; hw.kind = hw.kind0');
