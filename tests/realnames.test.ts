@@ -1,7 +1,8 @@
 'use strict';
 // No name of a real championship, club or organisation in what the app shows, brings along or is tested with: every text of the app (comments do not
 // count), the sample rally, the hall of the demo, the content packs, the test data and the pages (audit for 1.0, section 4). Names of car makes and
-// models are allowed. The Help has a stricter list of its own (help.test.ts).
+// models are allowed. The Help has a stricter list of its own (help.test.ts). And no text calls a driver, a marshal or the Director he or she: the app does
+// not know.
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
@@ -62,5 +63,24 @@ test('no content pack, sample, test data and check names one', () => {
   assert.deepEqual(found(files(path.join(root, 'docs'), /\.(?:slotforge-\w+|sfstage|json|csv)$/)), []);
   assert.deepEqual(found(files(path.join(root, 'tools'), /\.(?:ts|cts|cjs|js|json|csv)$/)), []);
   assert.deepEqual(found(files(path.join(root, 'tests'), /\.(?:ts|cts|cjs|js|json|csv)$/)), []);
+});
+// (a word of a text: the name of a class or an id has a - or a : beside it)
+const PERSON = /(?:^|[\s"'`>(])(?:[Hh]e|[Hh]im|[Hh]is|[Hh]imself|[Ss]he|[Hh]ers?|[Hh]erself)(?=[\s.,;!?)<]|$)/,
+  // the lap race: these texts go with WP10
+  GOES = /^(?:schema|renderer.championshipui|renderer.champpoints|renderer.systemwords)\.ts$/;
+test('no text of the app says he or she of a driver, a marshal or the Director', () => {
+  for (const x of ['the laps of his team', 'He gets no points', 'if he starts', 'to her.']) assert.match(x, PERSON);
+  for (const x of ['id="lib-his"', "her: 'heritage'", 'chq-he', 'the', 'they', 'where', 'this']) assert.doesNotMatch(x, PERSON);
+  const main = fs.readdirSync(root).filter((f: string) => /\.(?:ts|js|html)$/.test(f) && !/\.d\.ts$/.test(f)).map((f: string) => path.join(root, f)), // prettier-ignore
+    out = [];
+  for (const f of [...main, ...files(path.join(root, 'renderer'), /(?<!\.d)\.(?:ts|js|html)$/)]) {
+    const name = path.relative(root, f);
+    if (GOES.test(name)) continue;
+    for (const line of texts(f).split('\n')) {
+      const m = PERSON.exec(line);
+      if (m) out.push(`${name}: ${line.slice(Math.max(0, m.index - 50), m.index + 50).trim()}`);
+    }
+  }
+  assert.deepEqual(out, []);
 });
 export type {};
