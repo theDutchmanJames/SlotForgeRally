@@ -131,7 +131,7 @@ const StageTrackLib = (function (root: any) {
       time = (x: Stage) => (d.labels ? `<span class="ltk-time" data-lv="clock ${idOf(x)} ">${RW.clock(f, x, now)}</span>` : '');
     if (both?.length) {
       const no = (x: Stage) => f.cars[x.run!.entryId].no;
-      return `<div class="ltk-cell"><div class="ltk-top">${top}</div>${road(s, d, both.map(x => ({ s: x, no: no(x) })), line, now)}${both.map(x => `<div class="ltk-low"><small>L${x.lane} · ${no(x)}</small><b>${esc(f.cars[x.run!.entryId].name)}</b><span>${words(f, x)}</span>${time(x)}</div>`).join('')}</div>`; // prettier-ignore
+      return `<div class="ltk-cell"><div class="ltk-top">${top}</div>${road(s, d, both.map(x => ({ s: x, no: no(x) })), line, now)}${both.map(x => `<div class="ltk-low"><small>Lane ${x.lane} · ${no(x)}</small><b>${esc(f.cars[x.run!.entryId].name)}</b><span>${words(f, x)}</span>${time(x)}</div>`).join('')}</div>`; // prettier-ignore
     }
     const id = s.run?.entryId,
       c = id ? f.cars[id] : null,

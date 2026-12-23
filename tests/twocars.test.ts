@@ -115,13 +115,13 @@ test('a row of a leaderboard, and the values of a car, are about the lane the ca
 });
 
 test('Live Track: both cars on one road, above each other, with a line of words each', () => {
-  const d = (more = {}) => Charts.clean({ id: 'x', name: 'Live Track', style: 'livetrack', trackStage: '3', ...more }),
+  const d = (more = {}) => Charts.clean({ id: 'x', name: 'Live Track', style: 'track', trackStage: '3', ...more }),
     x = Track.html(both.frame, d(), 600, 400, null, both.nowUs);
   assert.deepEqual([...x.matchAll(/data-lv="road (\S+) /g)].map((m: Any) => m[1]), ['3/1', '3/2']); // prettier-ignore
-  assert.match(text(x), /L1 · 15 Daan Vos .*21\.40 .*L2 · 19 Sem Willems .*17\.80/);
+  assert.match(text(x), /Lane 1 · 15 Daan Vos .*21\.40 .*Lane 2 · 19 Sem Willems .*17\.80/);
   const one = Track.html(oneLeft(2), d(), 600, 400, null, both.nowUs);
   assert.equal(one.match(/ltk-car/g)?.length, 1);
-  assert.ok(!one.includes('L1 ·'));
+  assert.ok(!one.includes('Lane 1 ·'));
   assert.ok(!Track.html(both.frame, d({ drivers: 'hand', numbers: '19' }), 600, 400, null, both.nowUs).includes('Daan Vos'), 'only the cars that were chosen'); // prettier-ignore
 });
 
@@ -167,7 +167,7 @@ test('the buttons of the Run screen are there for both lanes all the time, and s
 
 test('names are escaped in both halves, and the cut for a screen keeps what both need', () => {
   const f = { ...both.frame, cars: Object.fromEntries(Object.entries(both.frame.cars).map(([id, c]: Any) => [id, { ...c, name: '<img src=x>' }])) }; // prettier-ignore
-  assert.ok(!/<img src=x>/.test(html('racar', {}, state(f)) + Track.html(f, Charts.clean({ id: 'x', style: 'livetrack', trackStage: '3' }), 600, 400, null, both.nowUs))); // prettier-ignore
+  assert.ok(!/<img src=x>/.test(html('racar', {}, state(f)) + Track.html(f, Charts.clean({ id: 'x', style: 'track', trackStage: '3' }), 600, 400, null, both.nowUs))); // prettier-ignore
   const cut = Cut.cutter(['run'])(both.frame).stages[2];
   assert.equal(F.bothOf(cut)?.length, 2);
 });
