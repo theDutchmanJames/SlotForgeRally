@@ -98,6 +98,8 @@ const RallyValuesLib = (function (root: any) {
     v('nextname', 'Next car: driver', 'Next', 'text', 'Pieter Jansen'),
     v('nextcar', 'Next car: slotcar', 'Next', 'text', 'Subaru Impreza WRC'),
     v('nextname2', 'The car after that', 'Next', 'text', 'Jeroen Bakker'),
+    v('marshal', 'Who marshals now', 'Next', 'text', 'Pieter Jansen'),
+    v('marshalnext', 'Who marshals after that', 'Next', 'text', 'Jeroen Bakker'),
     // ---- the event ----
     v('event', 'Event name', 'Event', 'text', 'Winter Stages – Club Night 3', event),
     v('date', 'Date', 'Event', 'text', '22 Dec 2026', event),
@@ -295,7 +297,9 @@ const RallyValuesLib = (function (root: any) {
       nextno: next[0]?.no ?? null,
       nextname: next[0]?.name ?? null,
       nextcar: next[0]?.car ?? null,
-      nextname2: next[1]?.name ?? null
+      nextname2: next[1]?.name ?? null,
+      marshal: (s?.marshal?.now && f.cars[s.marshal.now]?.name) || null,
+      marshalnext: (s?.marshal?.next && f.cars[s.marshal.next]?.name) || null
     });
     [1, 2, 3, 4].forEach(n => (out['split' + n] = sec(r?.points[n - 1]?.us)));
     carValues(f, id, out);

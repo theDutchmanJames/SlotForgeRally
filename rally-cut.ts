@@ -40,6 +40,7 @@ const WIDGET: Record<string, readonly Part[]> = {
   racar: ['run', 'turn'],
   rastate: ['run', 'turn'],
   ranext: ['turn'],
+  ramarshal: ['turn'],
   rabuttons: ['last', 'commands'],
   rastandings: ['standings'],
   raclasses: ['standings'],

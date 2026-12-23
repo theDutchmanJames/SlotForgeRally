@@ -335,3 +335,21 @@ test('Stage Start Lights can use a picture set of start lights (bu14)', () => {
   assert.ok(shown({ imageSet: 'l1' }).includes('base64,YY') && !shown({ imageSet: 'l1' }).includes('<circle'));
   assert.equal(shown({ imageSet: 'gone' }), shown({}), 'a set that is gone: the drawn lights');
 });
+
+test('Who Marshals: for the car on the stage and for the one after it, on a free stage, on every stage, and in words when nobody is named (ev18)', () => {
+  const S = state(),
+    f = S.rally!,
+    name = (id: string) => f.cars[id].name,
+    m = f.stages[3].marshal!,
+    at = (stage: number, opt: Any = {}, s: Any = S) => say('ramarshal', { stageFrom: 'fixed', stageNo: stage, ...opt }, s);
+  has(at(4), name(m.now!), name(m.next!));
+  assert.ok(!at(4, { after: false }).includes(name(m.next!)));
+  has(at(4, { look: 'line' }), 'Marshal on stage 4', name(m.now!));
+  has(at(2), `Group ${f.stages[1].nextGroup!.group} at`, 'first', name(f.stages[1].marshal!.next!));
+  const all = say('ramarshal', { look: 'all' });
+  for (const s of f.stages) has(all, name((s.marshal!.now || s.marshal!.next)!));
+  const none = (marshal: Any) => ({ ...S, rally: { ...f, rev: f.rev + 1, stages: f.stages.map((s: Any) => ({ ...s, marshal })) } });
+  has(at(4, {}, none(null)), 'names no marshals');
+  has(at(4, {}, none(undefined)), 'No marshals are known');
+  has(at(4, {}, none({ now: null, next: null })), 'Nobody of this group can do it');
+});

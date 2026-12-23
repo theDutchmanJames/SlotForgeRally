@@ -152,6 +152,10 @@ const RallyWidgetsLib = (function (root: any) {
     K('ranext', 'Next Car', 'Next', 'Stage', 'stage', 400, 80, 26, [
       sel('look', 'Look', [['card', 'Card'], ['line', 'One line']]) // prettier-ignore
     ]),
+    K('ramarshal', 'Who Marshals', 'Who marshals', 'Stage', 'stage', 400, 100, 24, [
+      sel('look', 'Look', [['card', 'Card'], ['line', 'One line'], ['all', 'All stages']]), // prettier-ignore
+      chk('after', 'Also who comes after', true)
+    ]),
     K('rabuttons', 'Run Buttons', 'Run buttons', 'Stage', 'stage', 450, 90, 32, []),
     // ---- standings ----
     K('rastandings', 'Rally Standings', 'Rally standings', 'Standings', 'hall', 460, 280, 30, [num('rows', 'Rows', 3, 40, 12), num('from', 'From row', 1, 99, 1), CLASS, BLOCKS, PAGE, STAMP]), // prettier-ignore
@@ -259,6 +263,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (root.RallyAdapt?.STAGE.has(w.type)) return true; // (a widget of Timing that shows the car on a stage)
     if (w.type === 'raonstage' || w.type === 'rahardware') return o.show === 'one';
     if (w.type === 'raprogress') return o.what === 'car';
+    if (w.type === 'ramarshal') return o.look !== 'all';
     if (Game.TYPES.has(w.type)) return Game.isStage(w);
     if (w.type === 'ratimecard') return !Number(o.carNo);
     return BY.get(w.type)?.scope === 'stage';
@@ -836,6 +841,25 @@ const RallyWidgetsLib = (function (root: any) {
         html: `${head(d, `Next car${when ? ' · ' + when : ''}`)}${a ? `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div>` : '<div class="quiet">The group is done</div>'}${list[1] ? `<div class="row">${plate(car(d, list[1]).no)}<span class="wsub">${esc(car(d, list[1]).name)}, after that</span></div>` : ''}`,
         stage: s
       };
+    },
+
+    ramarshal(d) {
+      const list = d.o.look === 'all' ? d.f.stages : [d.s],
+        after = d.o.after !== false,
+        person = (id: string) => `${plate(car(d, id).no)}<span class="wn">${esc(car(d, id).name)}</span>`;
+      if (list.every(s => !s.marshal))
+        return { html: quiet(d, list.some(s => s.marshal === null) ? 'The rulebook of this rally names no marshals.' : 'No marshals are known on this screen.', 'Who marshals'), stage: d.o.look === 'all' ? null : d.s }; // prettier-ignore
+      // who it is now; on a free stage: who begins when the next group comes; '' when nobody of the group can do it
+      const now = (s: Stage) => (s.marshal?.now ? person(s.marshal.now) : ''),
+        free = (s: Stage) => (!s.group && s.nextGroup ? `Group ${esc(s.nextGroup.group)} at ${clockOf(s.nextGroup.startWall)}` : ''),
+        nobody = (s: Stage) => `<span class="wsub">${free(s) || (s.group ? 'Nobody of this group can do it' : 'No group comes here any more')}</span>`, // prettier-ignore
+        then = (s: Stage) => (after && s.marshal?.next ? `${free(s) ? 'first' : 'then'} ${car(d, s.marshal.next).no} ${esc(car(d, s.marshal.next).name)}` : ''); // prettier-ignore
+      if (d.o.look === 'all')
+        return { html: `${head(d, 'Who marshals')}<div class="lines">${list.map(s => `<div class="row">${chip(s)}${now(s) || nobody(s)}<span class="wsub end">${then(s)}</span></div>`).join('')}</div>`, stage: null }; // prettier-ignore
+      const s = d.s;
+      if (d.o.look === 'line')
+        return { html: `<div class="row full"><span class="wh"><span class="t">${esc(d.title) || `Marshal on stage ${s.stage}`}</span></span>${now(s) || nobody(s)}<span class="wsub end">${then(s)}</span></div>`, cls: 'mid', stage: s }; // prettier-ignore
+      return { html: `${head(d, 'Who marshals', chip(s))}<div class="row">${now(s) || nobody(s)}</div>${then(s) ? `<span class="wsub">${then(s)}</span>` : ''}`, stage: s }; // prettier-ignore
     },
 
     rabuttons(d) {
@@ -1829,6 +1853,8 @@ const RallyWidgetsLib = (function (root: any) {
     'rarotation:stages': 62,
     'rastageinfo:line': 28,
     'ranext:line': 48,
+    'ramarshal:line': 46,
+    'ramarshal:all': 28,
     'raclasses:cycle': 22,
     'rafeed:line': 62,
     'raprov:big': 21,

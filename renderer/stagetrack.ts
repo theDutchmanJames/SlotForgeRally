@@ -85,17 +85,17 @@ const StageTrackLib = (function (root: any) {
       p = line ? PATH.line : PATH[s.type === 'pointToPoint' ? 'sprint' : s.type === 'crossover' ? 'crossover' : 'loop'],
       n = s.run?.points.length || (isLoop(s) ? Math.max(1, s.laps) * (s.splits + 1) : s.splits + 1),
       passed = (i: number) => s.run?.points[i]?.state === 'done',
-      dot = (x: number, y: number, i: number) => `<circle class="st-dot${passed(i) ? ' on' : ''}" cx="${x}" cy="${y}" r="3.4"/>`,
+      dot = (x: number, y: number, i: number) => `<circle class="ltk-dot${passed(i) ? ' on' : ''}" cx="${x}" cy="${y}" r="3.4"/>`,
       flag = (x: number, y: number) => `<path d="M${x} ${y - 8}v16" stroke="currentColor" stroke-width="3"/>`;
-    let g = `<path d="${p}" class="st-edge"/><path d="${p}" class="st-way" stroke="${c}"/>`;
+    let g = `<path d="${p}" class="ltk-edge"/><path d="${p}" class="ltk-way" stroke="${c}"/>`;
     if (line) {
       if (n <= 24) for (let i = 0; i < n - 1; i++) g += dot(Math.round((12 + 196 * ((i + 1) / n)) * 10) / 10, 14, i);
       g += flag(12, 14) + flag(208, 14);
     } else if (isLoop(s)) g += s.type === 'crossover' ? flag(64, 14) + flag(64, 56) : flag(100, 14);
     else g += '<circle cx="10" cy="60" r="4" fill="#2bd94a"/>' + flag(210, 12) + spots(n - 1).slice(0, n - 1).map(([x, y], i) => dot(x, y, i)).join(''); // prettier-ignore
     const out = s.state === 'MaxTime' || s.state === 'DNF';
-    if (no !== null) g += `<g class="st-car${out ? ' out' : ''}" data-lv="road ${s.stage} ${d.pace}:${d.motion}:${line ? 1 : 0}" style="offset-path:path('${p}');offset-rotate:0deg;offset-distance:${at(s, now, d.pace, d.motion, line)}"><rect x="-10" y="-7" width="20" height="14" rx="3.5"/><text y="4" text-anchor="middle">${no}</text></g>`; // prettier-ignore
-    return `<svg class="st-road" viewBox="0 ${line ? 0 : -2} 220 ${line ? 28 : 74}" aria-hidden="true">${g}</svg>`;
+    if (no !== null) g += `<g class="ltk-car${out ? ' out' : ''}" data-lv="road ${s.stage} ${d.pace}:${d.motion}:${line ? 1 : 0}" style="offset-path:path('${p}');offset-rotate:0deg;offset-distance:${at(s, now, d.pace, d.motion, line)}"><rect x="-10" y="-7" width="20" height="14" rx="3.5"/><text y="4" text-anchor="middle">${no}</text></g>`; // prettier-ignore
+    return `<svg class="ltk-road" viewBox="0 ${line ? 0 : -2} 220 ${line ? 28 : 74}" aria-hidden="true">${g}</svg>`;
   }
 
   // ---- the chart ----
@@ -116,14 +116,14 @@ const StageTrackLib = (function (root: any) {
     const r = s.run!,
       last = r.points.filter(p => p.state === 'done').pop();
     if (s.state === 'Running' && last)
-      return `${esc(last.label)}${last.gapUs === null ? '' : ` <b class="${last.gapUs > 0 ? 'st-slow' : 'st-fast'}">${RW.gap(f, last.gapUs)}</b>`}`;
+      return `${esc(last.label)}${last.gapUs === null ? '' : ` <b class="${last.gapUs > 0 ? 'ltk-slow' : 'ltk-fast'}">${RW.gap(f, last.gapUs)}</b>`}`;
     return RW.stateWord(s);
   }
   function cell(f: SF.RallyFrame, s: Stage, d: Design, line: boolean, want: ReturnType<typeof wanted>, now: number): string {
     const id = s.run?.entryId,
       c = id ? f.cars[id] : null,
       mine = !!c && (!want || want(id!));
-    return `<div class="st-cell${mine ? '' : ' free'}"><div class="st-top"><span class="st-no" style="background:${hex(s.colour)}">${s.stage}</span><b>${esc(s.name)}</b>${mine && d.labels ? `<span class="st-time" data-lv="clock ${s.stage} ">${RW.clock(f, s, now)}</span>` : ''}</div>${road(s, d, mine ? c!.no : null, line, now)}<div class="st-low">${mine ? `<b>${esc(c!.name)}</b><span>${words(f, s)}</span>` : `<span>${c ? `Car ${c.no} is on this stage` : 'No car on this stage'}</span>`}</div></div>`; // prettier-ignore
+    return `<div class="ltk-cell${mine ? '' : ' free'}"><div class="ltk-top"><span class="ltk-no" style="background:${hex(s.colour)}">${s.stage}</span><b>${esc(s.name)}</b>${mine && d.labels ? `<span class="ltk-time" data-lv="clock ${s.stage} ">${RW.clock(f, s, now)}</span>` : ''}</div>${road(s, d, mine ? c!.no : null, line, now)}<div class="ltk-low">${mine ? `<b>${esc(c!.name)}</b><span>${words(f, s)}</span>` : `<span>${c ? `Car ${c.no} is on this stage` : 'No car on this stage'}</span>`}</div></div>`; // prettier-ignore
   }
   const empty = (s: string) => `<div class="race-chart-empty">${esc(s)}</div>`;
   /** which stages: all, the one of the screen, or a fixed one; a sentence when there is none */
@@ -164,7 +164,7 @@ const StageTrackLib = (function (root: any) {
     if (best.em < 7) return empty('Enlarge Live Track, or show one stage');
     const want = wanted(f, d),
       note = list.some(s => s.run) ? NOTE + PACE[d.pace] : '';
-    return `<div class="race-chart st${titled ? ' titled' : ''}" role="group" aria-label="${esc(d.name)}" style="--st:${Math.min(40, Math.floor(best.em * 10) / 10)}px"><div class="st-grid" style="grid-template-columns:repeat(${best.cols},minmax(0,1fr))">${list.map(s => cell(f, s, d, line, want, now)).join('')}</div>${d.legend ? `<div class="chart-note" title="${esc(note)}">${esc(note)}</div>` : ''}</div>`;
+    return `<div class="race-chart ltk${titled ? ' titled' : ''}" role="group" aria-label="${esc(d.name)}" style="--st:${Math.min(40, Math.floor(best.em * 10) / 10)}px"><div class="ltk-grid" style="grid-template-columns:repeat(${best.cols},minmax(0,1fr))">${list.map(s => cell(f, s, d, line, want, now)).join('')}</div>${d.legend ? `<div class="chart-note" title="${esc(note)}">${esc(note)}</div>` : ''}</div>`;
   }
   // (kept while the frame is the same: only the clocks and the cars move, and tick() moves those)
   const drawn = new WeakMap<object, Map<string, string>>();

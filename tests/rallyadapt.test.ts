@@ -409,7 +409,7 @@ test('Live Track: every stage with its car, or one stage; a design saved for a l
   assert.match(chart({ style: 'track', trackStage: 'screen' }, S('now', null)), /This screen has no stage/);
   assert.match(chart({ style: 'track', drivers: 'hand', numbers: '999' }), /is on this stage/);
   assert.match(chart({ style: 'track', drivers: 'hand', numbers: '999', empty: false }), /No car is on a stage now/);
-  assert.match(Charts.sample({ style: 'track' }, 700, 340), /class="race-chart st"/, 'the Chart Editor shows it');
+  assert.match(Charts.sample({ style: 'track' }, 700, 340), /class="race-chart ltk"/, 'the Chart Editor shows it');
 });
 
 test('Live Track: certain at the timing points, an estimate in between that never passes the next one (bu10)', () => {
