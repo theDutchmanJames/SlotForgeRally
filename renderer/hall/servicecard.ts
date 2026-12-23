@@ -6,7 +6,7 @@ const ServiceCardLib = (function (root: any) {
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   const A: typeof GameArtLib = node ? require!('../gameart.js') : root.GameArt;
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
-  const Fuel: typeof RallyFuelLib = node ? require!('../rally/systems/fuel.js') : root.RallyFuel;
+  const P: typeof PhoneCardLib = node ? require!('../phonecard.js') : root.PhoneCard;
   const Damage: typeof RallyDamageLib = node ? require!('../rally/systems/damage.js') : root.RallyDamage;
   const Service: typeof RallyServiceLib = node ? require!('../rally/systems/service.js') : root.RallyService;
   const Weather: typeof RallyWeatherLib = node ? require!('../rally/systems/weather.js') : root.RallyWeather;
@@ -43,7 +43,9 @@ const ServiceCardLib = (function (root: any) {
       ];
     return ['Nobody chose yet', 'warn'];
   }
-  function row(x: In, s: Stop, on: boolean): string {
+  // (`ask`: a card that a phone sent and that waits for the desk; only what servicepark.ts and serviceask.ts know of it)
+  type Ask = { card: Card; device: string; wall: number } | null;
+  function row(x: In, s: Stop, on: boolean, ask: Ask): string {
     const e = entryOf(x, s.entryId),
       [word, tone] = status(s, x),
       auto = !s.own && s.state === 'open';
@@ -54,11 +56,11 @@ const ServiceCardLib = (function (root: any) {
         : auto
           ? `<b>${x.cfg.game.service.nobodyChooses === 'skip' ? '–' : 'auto?'}</b>`
           : `<b${s.stop.lateMin ? ' class="rh-bad"' : ''}>${min(s.stop.minutes)}</b><small>of ${n1(x.cfg.game.service.budgetMin)}</small>`;
-    return `<button type="button" class="rh-sv-row${on ? ' rh-on' : ''}" data-sv-car="${esc(s.entryId)}"${on ? ' aria-current="true"' : ''}>${T.plate(e.no)}<span><b>${esc(e.carName || T.nameOf(e))}</b><small>${esc(T.nameOf(e))} · <i class="${tone ? 'rh-' + tone : ''}">${esc(on && auto ? 'Choosing' : word)}</i></small></span><span class="rh-sv-min">${right}</span></button>`;
+    return `<button type="button" class="rh-sv-row${on ? ' rh-on' : ''}" data-sv-car="${esc(s.entryId)}"${on ? ' aria-current="true"' : ''}>${T.plate(e.no)}<span><b>${esc(e.carName || T.nameOf(e))}</b><small>${esc(T.nameOf(e))} · <i class="${ask ? 'rh-warn' : tone ? 'rh-' + tone : ''}">${esc(ask ? 'Sent from phone, waits' : on && auto ? 'Choosing' : word)}</i></small></span><span class="rh-sv-min">${right}</span></button>`;
   }
-  function list(x: In, p: SF.RallyGamePark, sel: string | null): string {
-    const n = p.todo;
-    return `<header><b>${p.group ? `Group ${esc(p.group)}` : 'Cars'} · ${T.plural(p.stops.length, 'car')}</b><button type="button" class="btn sm" data-sv="autoAll"${n ? '' : ' disabled'} title="${n ? `Automatic ${p.loop ? 'service' : 'choice'} for ${T.plural(n, 'car')} nobody has chosen for` : 'Every car that can be chosen for has a card'}">Auto ${p.loop ? 'service' : 'choose'} the rest</button></header>${p.stops.map(s => row(x, s, s.entryId === sel)).join('')}`;
+  function list(x: In, p: SF.RallyGamePark, sel: string | null, askOf: (s: Stop) => Ask = () => null): string {
+    const n = p.stops.filter(s => s.state === 'open' && !s.own && !askOf(s)).length;
+    return `<header><b>${p.group ? `Group ${esc(p.group)}` : 'Cars'} · ${T.plural(p.stops.length, 'car')}</b><button type="button" class="btn sm" data-sv="autoAll"${n ? '' : ' disabled'} title="${n ? `Automatic ${p.loop ? 'service' : 'choice'} for ${T.plural(n, 'car')} nobody has chosen for` : 'Every car that can be chosen for has a card'}">Auto ${p.loop ? 'service' : 'choose'} the rest</button></header>${p.stops.map(s => row(x, s, s.entryId === sel, askOf(s))).join('')}`;
   }
   // a button per group and loop; the ones with cars that wait for a card first in the eye
   const tabs = (parks: readonly SF.RallyGamePark[], at: number) =>
@@ -112,8 +114,7 @@ const ServiceCardLib = (function (root: any) {
     if (m === 'off') return '';
     const tank = s.stop.before.fuelL,
       what = s.loop ? `Loop ${s.loop + 1}` : 'The first loop',
-      e = entryOf(x, s.entryId),
-      advice = Fuel.advisor(s.next.map(n => stageOf(x, n.stage)), e.classId, x.cfg); // prettier-ignore
+      advice = G.adviceL(x, s);
     const need = `${what} needs about ${n1(look.needL)} L; ${n1(advice)} L keeps the reserve.`,
       dry = look.dry
         ? `<i class="rh-bad">${n1(look.tank)} L is not enough: the car runs dry${m === 'clock' ? '' : ' (shown, not counted)'}.</i>`
@@ -131,7 +132,7 @@ const ServiceCardLib = (function (root: any) {
         must = d[p] >= Damage.MAX && some === undefined,
         c = G.causeOf(x, s.entryId, p),
         from = c ? `${c.source}, ${stageOf(x, c.stage)?.name || ''}` : 'Damage';
-      return `<div class="rh-sv-line rh-part">${sw(must || card.repair.includes(p), `data-sv-part="${p}"`, `Repair the ${low(G.PART[p])}`, must)}<span><b>${G.PART[p]}</b><small>${esc(from)} · ${must ? 'the car cannot go on without it' : d[p] >= Damage.MAX && some !== undefined ? (some ? `mended by ${T.plural(some, 'level')}: level ${d[p] - some} stays` : 'still broken: the car cannot drive') : `costs ${pct(G.damagePct({ [p]: d[p] }, x.cfg))} until repaired`}</small></span>${level(d[p])}<em>${min(Service.minutes({ tyres: 'keep', fuelL: 0, repair: some === undefined ? [p] : [], levels: card.levels }, { ...Damage.none(), [p]: d[p] }, x.cfg))}</em></div>`;
+      return `<div class="rh-sv-line rh-part">${sw(must || card.repair.includes(p), `data-sv-part="${p}"`, `Repair the ${low(G.PART[p])}`, must)}<span><b>${G.PART[p]}</b><small>${esc(from)} · ${must ? 'the car cannot go on without it' : d[p] >= Damage.MAX && some !== undefined ? (some ? `mended by one level only, within the time: level ${d[p] - some} stays` : 'still broken: the car cannot drive') : `costs ${pct(G.damagePct({ [p]: d[p] }, x.cfg))} until repaired`}</small></span>${level(d[p])}<em>${min(Service.minutes({ tyres: 'keep', fuelL: 0, repair: some === undefined ? [p] : [], levels: card.levels }, { ...Damage.none(), [p]: d[p] }, x.cfg))}</em></div>`;
     };
     return `<section>${head('damage', 're', 'Repairs', `damage ${mode(m)}`, mmss(look.min.repairs))}${bad.map(line).join('')}${fine.length ? `<div class="rh-sv-line rh-part rh-none"><span><b>${esc(fine.map((p, i) => (i ? low(G.PART[p]) : G.PART[p])).join(' · '))}</b><small>No damage</small></span>${level(0)}<em>–</em></div>` : ''}</section>`;
   }
@@ -159,7 +160,7 @@ const ServiceCardLib = (function (root: any) {
       what = [
         ...(left.tyres ? ['the worn tyres stay on'] : []),
         ...(left.fuel ? ['no fuel is added'] : []),
-        ...left.parts.map(p => (p.level < p.was ? `the ${low(G.PART[p.part])} is mended to level ${p.level}` : `the ${low(G.PART[p.part])} stays at level ${p.level}`)) // prettier-ignore
+        ...left.parts.map(p => (p.level < p.was ? `the ${low(G.PART[p.part])} is mended by one level only, to level ${p.level}` : `the ${low(G.PART[p.part])} stays at level ${p.level}`)) // prettier-ignore
       ];
     return `Not everything fits in ${n1(x.cfg.game.service.budgetMin)} minutes: ${words(what)}.${stuck.length ? ` The car cannot drive with a broken ${words(stuck.map(p => low(G.PART[p.part])))}, until its next service or a card of your own.` : ''}`;
   }
@@ -173,7 +174,7 @@ const ServiceCardLib = (function (root: any) {
     return `Changes stay open until the car is called on ${first?.name || 'its next stage'}.`;
   }
   // The card of one stop with the choices as they are now. `error`: why it was not kept.
-  function card(x: In, s: Stop, c: Card, error = ''): string {
+  function card(x: In, s: Stop, c: Card, error = '', ask: Ask = null): string {
     const e = entryOf(x, s.entryId),
       look = G.look(x, s, c),
       open = s.state === 'open',
@@ -181,9 +182,12 @@ const ServiceCardLib = (function (root: any) {
     const late = l
       ? `<div class="rh-sv-late" role="note">${T.ico('penalty')}<span>${l.what === 'tyres' ? 'Keep the tyres' : `Leave ${LATE[l.what]}`} for later: on time, but <b>${pct(l.pct)}</b> on ${esc(words(s.next.map(n => stageOf(x, n.stage).name)))}${l.what === 'tyres' ? ' for the worn set' : ' until it is repaired'}.</span></div>`
       : '';
-    const left = leftText(x, look.left);
+    const left = leftText(x, look.left),
+      sent = ask && G.look(x, s, ask.card);
+    // (what a racer asks for: it counts when the desk accepts it)
+    const asks = sent ? `<div class="rh-sv-ask" role="note"><span><b>Sent from a phone</b><small>${esc(ask.device)} · ${T.hm(ask.wall)}</small></span><span class="rh-sv-what">${esc(P.text(x.cfg, s, ask.card))}<small>${s.loop ? `${mmss(sent.minutes)} of ${mmss(sent.budget)}${sent.lateMin ? ` · ${sent.lateMin} min late` : ''}` : ''}</small></span><span class="rh-sv-yn"><button type="button" class="btn sm" data-sv="refuse">Refuse</button><button type="button" class="btn sm" data-sv="accept">Accept</button></span></div>` : ''; // prettier-ignore
     return `<div class="rh-sv-top">${T.plate(e.no)}<div><small>${s.loop ? 'Service card' : 'What the car starts with'} · ${esc(parkTitle({ group: x.event.rotation ? e.groupId : null, loop: s.loop }))}</small><b>${esc(T.nameOf(e))} · ${esc(e.carName || '')}</b><span class="rh-sv-next">${s.next.map(n => forecast(x, n)).join('')}</span></div>${T.badge(x.event, e.classId)}</div>
-${s.loop ? budget(x, look) : ''}<fieldset${open ? '' : ' disabled'}>${tyres(x, s, c, look)}${fuel(x, s, c, look)}${repairs(x, s, c, look)}</fieldset>${late}${left ? `<div class="rh-sv-late" role="note">${T.ico('info')}<span>${esc(left)}</span></div>` : ''}
+${asks}${s.loop ? budget(x, look) : ''}<fieldset${open ? '' : ' disabled'}>${tyres(x, s, c, look)}${fuel(x, s, c, look)}${repairs(x, s, c, look)}</fieldset>${late}${left ? `<div class="rh-sv-late" role="note">${T.ico('info')}<span>${esc(left)}</span></div>` : ''}
 <p class="rh-err" role="alert">${esc(error || (look.refused ? 'There is no tyre set left: the old set stays on.' : ''))}</p>
 <div class="rh-sv-foot"><span>${esc(closes(x, s))}</span>${open ? `<button type="button" class="btn" data-sv="auto">${s.loop ? 'Auto service' : 'Auto choose'}</button><button type="button" class="btn ghost" data-sv="reset">Reset</button><button type="button" class="btn primary" data-sv="done">Done${look.lateMin ? ` · ${look.lateMin} min late` : ''}</button>` : ''}</div>`;
   }

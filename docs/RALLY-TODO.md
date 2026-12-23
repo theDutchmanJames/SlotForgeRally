@@ -51,7 +51,7 @@
 - **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
 - **Load** (five running stages, three windows, seven phones, the computer kept at 100 % by other programs): no task of the main window worked longer than 43 ms by itself and none of a live window longer than 38 ms. Most long tasks that still show up (50 to 230 ms, once a drawing step of 2.5 s in the main window) are the thread waiting: 3 to 13 ms of work, 43 ms in that one. Two were ours: a new page of a playlist measured all its texts in one go (237 ms), and so did a stage window when its run changed state (58 ms). Now a window draws as many widgets per frame as fit in 8 ms, a new page under the page that is on (`renderer/liveshow.ts`), and a text is measured fewer times (`fit` in `renderer/rallywidgets.ts`). `live-screens-electron.cts` traces the main window and each live window while stages run, and fails when a task works over 50 ms.
 - **Side Awards on the podium page** still takes 65 to 80 ms to measure when it appears (its lines wrap, so it needs about eight tries): the one widget above 50 ms, in the measurement of all ready-made layouts at 1920 x 1080. It happens once per appearance.
-- **Small cells on a phone** (about 180 × 85 px): the Standings Line keeps the numbers and the last gap, and the Results Wall the winner; Standings in Rows of Your Own still shows all 22 rows very small (choose fewer rows in its design). At the size of a whole phone screen every ready-made layout fits (pictures `7-phone-*`).
+- **Small cells on a phone** (about 180 × 85 px): the Standings Line keeps the numbers and the last gap, and the Results Wall the winner; Standings in Rows of Your Own shows the rows that fit at 16 px and then "and 14 more" (`rows.ts` fitRows). At the size of a whole phone screen every ready-made layout fits (pictures `7-phone-*`).
 
 ## From WP1 (race systems out)
 
@@ -114,7 +114,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 ## From WP7g (the setup guide)
 
 - **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
-- **Live screens** (step 7) has the commentary and says where the live button is; the choice of screens comes when the Live Screens page (WP6) is in.
+- **Live screens** (step 7) has a card per monitor (made-up picture, layout, stage, open or close it), one for the phones and the commentary. A screen made there is an ordinary live screen; it goes with the first rally, also when the demo was opened in between (`livehost.ts` `opened`).
 - **`settings.driverCars`** (driver → class → car) keeps which car a driver drives. The guide writes it; the entries of a new rally (WP7c) can offer it.
 - **Started again**: on the Home of WP7a the guide has to show for `SetupWizard.shouldShow()` also when there are rallies already.
 - **Fixed on the way**: a stage from the Database lost its length, "lights on the board" and "own start and finish" for the timing pages (`StageSources.fromRecords`).
@@ -137,12 +137,12 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP8**: the Weather and Tyres available cards are in (`renderer/home/homegame.ts`), offered while the rulebook of the rally has the system on. With both on they have a row of their own; with weather alone it takes the cell of Personal bests next up.
 - **Settings search**: after a change of App Settings run `npm run settings:index`. Needed once more when the new App Settings hub is merged.
 - **The lap-race Home** (`landing.ts`, `homegrid`, `homecards`, `homestats`) is only drawn by the second screen now, and by the tests of the lap race. It goes with WP6/WP10.
-  Its Help article is replaced by the one of the rally Home. The Help welcome still explains a lap race (WP7g).
+  Its Help article is replaced by the one of the rally Home.
 ## From WP8 (rally game systems, step 1)
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
-- **The phone (waits for rally-live in rally-next)** keeps a card with `ServicePark.give(session, entryId, loop, card, by)`: '' or the reason why not. A `by` that begins with "phone" shows as "Sent from phone". `ServiceCard.card` draws it.
-  "Racers choose on their phone" is a setting, off by default. The program, not the page, decides which car a phone may change: only the car of its own driver. Take only `tyres`, `fuel` and `repair` from a phone, never `levels`, `inTime` or a time.
+- **Racers choose on their phone** (Live Screens, Network; both switches off by default): `renderer/phonecard.ts` says what a phone gets, which fields and values it may send (`check`: tyres, fuelL, repair, spare) and draws the card; `rally-cut.ts` sends a phone only the car it follows (part `mycard`, with the car number); `rally-net.ts` `card()` checks who, which car and every field; `hall/serviceask.ts` keeps the cards that wait for the desk and checks them again. `tests/phoneservice.test.ts` goes through the real server.
+  Not done: waiting cards are in memory (a restart loses them, the racer sends again); accepting is only in Hall Control, not on the Director page of a phone; two phones that follow the same car write over each other (the last one waits); the run with its effects (picture H of service.html) is not sent to phones.
 - **Nobody chooses** (`service.nobodyChooses`) has three answers: `auto` (the default: the whole car, which can be late), `inTime` and `skip`. The order of `inTime` (`within` in `renderer/rally/systems/service.ts`): a part at level 3 one level down so that the car can drive, fuel first when the tank would run dry,
   tyres, fuel, then the worst part first (same level: the quickest), each that still fits. What is on the clock goes before what is Show only. It never gives a late penalty; when even the first repair does not fit, the car stands still until its next service.
 - **The rulebook editor** has the sections (step 2, `renderer/setup/gamesection.ts`): which rules Simple shows, which need another and their hints are in `rulebookwords.ts`; the sums in `scoring.ts` (question `game`) run through `RallyEffects`. "Rally game night" (`GameSection.PRESET`) puts nothing on the clock.
@@ -243,3 +243,23 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
 - **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). The magnet is in `noMagnet` ('' not filled in, 'yes' no magnet, 'no' has a magnet).
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".
+
+## From the rally night (a whole evening in the real app)
+
+- **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app.
+- **A new profile removes the automatic backups of another one** (`auto-backup.ts`, `mine0`): without a state file it takes over every backup in Documents and keeps the newest 7. Two copies of the app on one computer: the backups of the first one go. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
+- **A no-show gets a championship point** (`renderer/rally/championship.ts`, `scoresOf`): 0 by ENGINE-SPEC §8.1. The night expects this fault and says so when it is gone.
+- **Imaginary cars of a virtual Rally board set club records** (`renderer/rallyboard.ts`: their crossings are not marked as simulated). The night expects this fault too.
+- **A planned rally on the virtual hall counts for the championship** (`renderer/rally/championship.ts` looks at `event.simulated` alone), and Results says that it never does. To be decided.
+- **A jump start of a car that rolls over the line and waits** (`renderer/rally/crossings.ts`): the early crossing is the departure, so the real departure after green counts as a lap. Right for a car that drives on. To be decided; a "lap" shorter than the shortest lap after green could be refused.
+- **Home says "Under way" before the start** as soon as there is a no-show (`renderer/home/startcard.ts`: runs done, and those are his DNS).
+- **"21 of 20 run"** on a stage after a withdrawal (`renderer/hall/stagedesk.ts`, `clockLine`), and "jump start watched" on a stage that only has a key.
+## From WP7h (Help)
+
+- **Live screens and phones** have four articles: `livescreens`, `network`, `phonepages` and `directorphone`; the ones of Live Race are gone. The six articles of practice come with rally-practice.
+- **"When something goes wrong on the night"** (`wrongnight`) is acted out by `npm run test:wrong-night:electron`: a lost device, a wrong time, the app killed during a run and started again, the wrong car, the hall stop, two ties. Change the article and the script together. Not acted out: a save that fails, no power, real hardware.
+- **Words**: the big picture of the hall is the "Run screen" on its button, its panel, in Help and in Live Screens. "Race screen" and "Live Race" are still said by the Performance page (`perfswitch`, the report), the plugins page and the lap race screens: they go with the lap race (WP10).
+- **Pictures of the checks** go to a folder that all worktrees share. `SF_QA_OUT` gives the help, setup guide and wrong night checks one of their own.
+- **Groups**: `GROUPS` in `helpview.ts` has ten groups; an article that is in none of them lands under Screens & widgets. A new page needs a line in `PAGE_LIST`, or the help test fails.
+- **The old race setup pages** (WP10) have no article any more. Find can still open them; Shift+F1 there opens the Help home.
+- **App Settings** hides its page title, so its "?" was never on screen. It now stands beside the name of the tab.

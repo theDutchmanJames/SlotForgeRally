@@ -414,6 +414,8 @@ async function applyNetNow() {
       paused: () => livePaused,
       pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
       onCommand: (c: SF.RallyPhoneCommand) => rallyAsker.ask(c),
+      service: () => lifecycle.settings().phoneService === true,
+      onCard: (c: SF.RallyPhoneCard) => rallyAsker.ask(c),
       onViewers: () => tellMain('screens:network'),
       onShown: (id: string, shown: SF.LiveShown | null) => void liveWindows.setShown(id, shown)
     },
@@ -526,7 +528,9 @@ function createLiveScreens() {
     },
     askAgain: () => void tellMain('rally:live-again')
   });
-  rallyAsker = L.createAsker((id: number, c: SF.RallyPhoneCommand) => !!rallyHub.eventId() && tellMain('rally:phone', id, c));
+  rallyAsker = L.createAsker(
+    (id: number, c: SF.RallyPhoneCommand | SF.RallyPhoneCard) => !!rallyHub.eventId() && tellMain('rally:phone', id, c)
+  );
 }
 // the live screens and the rally on them: the Live Screens page of the main window, and what a live window may ask
 function registerLiveScreenHandlers() {
@@ -1512,7 +1516,7 @@ function registerSettingsAndNetHandlers() {
     if (patch && 'livePages' in patch) {
       net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
       net.server?.rallyRefresh();
-    }
+    } else if (patch && 'phoneService' in patch) net.server?.rallyRefresh(); // (the service cards go, or come)
     return s;
   });
   ipcMain.handle('net:status', () => netStatus());

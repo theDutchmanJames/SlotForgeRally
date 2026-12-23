@@ -4,7 +4,8 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'] as const; // prettier-ignore
+// (mycard: the service card of one car, for the phone that follows it and nobody else: it needs the number of the car, see cutter)
 // (maps: the pictures of the stages; effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
 type Part = (typeof PARTS)[number];
 
@@ -74,7 +75,7 @@ const WIDGET: Record<string, readonly Part[]> = {
 // (Fuel Load as a service card reads the service and not the tank)
 const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather'].includes(p)); // prettier-ignore
+const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'].includes(p)); // prettier-ignore
 let timing: Set<string> | null = null;
 const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly Part[] => {
   if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
@@ -125,8 +126,10 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   if (!has('commands')) out.commands = [];
   return out;
 }
-/** a cutter for one set of parts. What did not change is the same object in the next cut too, so a patch (rallyframe.ts diff) holds only what changed. */
-function cutter(parts: readonly Part[]) {
+/** the entry with this number, as the My car page finds it */
+const carOf = (f: Pick<Frame, 'cars'>, no: string): string | null => Object.keys(f.cars).find(id => String(f.cars[id].no) === no) || null;
+/** a cutter for one set of parts; `car`: the number of the car whose service card goes along (only with the part 'mycard'). What did not change is the same object in the next cut too, so a patch (rallyframe.ts diff) holds only what changed. */
+function cutter(parts: readonly Part[], car = '') {
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
   if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather'].includes(p))) set.add('cars'); // (a list names its cars)
@@ -151,6 +154,17 @@ function cutter(parts: readonly Part[]) {
       return last.to;
     };
   };
+  // (one car, and only by its number: without one there is no card at all)
+  const mine = (f: Frame): SF.RallyFramePhone | null => {
+    const id = car && f.phone ? carOf(f, car) : null;
+    if (!id || !f.phone!.cars[id]) return null;
+    if (card?.from !== f.phone || card.id !== id) {
+      const to = { rules: f.phone!.rules, atOnce: f.phone!.atOnce, cars: { [id]: f.phone!.cars[id] } };
+      card = { from: f.phone!, id, to: card && JSON.stringify(card.to) === JSON.stringify(to) ? card.to : to };
+    }
+    return card.to;
+  };
+  let card: { from: SF.RallyFramePhone; id: string; to: SF.RallyFramePhone } | null = null;
   const game = once((g: SF.RallyFrameGame) => cutGame(g, has)),
     cells = once(plainCells);
   let was: { from: Stage; to: Stage }[] = [],
@@ -191,6 +205,7 @@ function cutter(parts: readonly Part[]) {
       feed: has('feed') ? f.feed : NONE.feed,
       practice: has('practice') ? f.practice : null,
       game: f.game && game(f.game),
+      phone: has('mycard') ? mine(f) : null,
       stages: next.map(x => x.to)
     };
   };
@@ -213,5 +228,5 @@ const ofScreen = (screen: SF.LiveScreen, layouts: readonly (SF.WidgetLayout | nu
 /** the layouts a screen can show, by id */
 const layoutsOf = (s: SF.LiveScreen): string[] => [...new Set([s.layout, ...(s.playlist ? s.items.map(x => x.layout) : []), ...(s.between === 'standings' ? ['rally-standings'] : [])])]; // prettier-ignore
 
-module.exports = { PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, partsOf, cutter, ofPages, ofScreen, layoutsOf };
+module.exports = { carOf, PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, partsOf, cutter, ofPages, ofScreen, layoutsOf };
 export type { Part }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

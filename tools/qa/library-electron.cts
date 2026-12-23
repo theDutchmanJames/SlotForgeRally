@@ -37,6 +37,9 @@ if (!process.versions.electron) {
     files = path.join(out, 'files');
   fs.mkdirSync(files, { recursive: true });
   app.setPath('appData', data);
+  // (the automatic backups go to the Documents folder: never the person's own)
+  fs.mkdirSync(path.join(data, 'documents'), { recursive: true });
+  app.setPath('documents', path.join(data, 'documents'));
   process.env.LOCALAPPDATA = path.join(data, 'local');
   app.disableHardwareAcceleration();
   // (every save dialog answers with a file in the output folder)

@@ -137,7 +137,7 @@ const RulebookWordsLib = (function (root: any) {
     'game.service.budgetMin': 'Simulated minutes, chosen on the service card.',
     'game.service.lateSecPerMin': 'For every minute over the service time.',
     'game.service.nobodyChooses':
-      'Automatic: tyres under 50 % wear stay on, fuel for the loop, everything repaired, also when that is over the time. Within the time: never late, but what does not fit stays damaged.',
+      'Automatic: tyres under 50 % wear stay on, fuel for the loop, everything repaired, also when that is over the time. Within the time: never late, but what does not fit stays damaged, and a part at level 3 is mended by one level only when there is no time for more.',
     'game.fuel.mode': 'Fuel as weight: light is quick, empty stops the car.',
     'game.fuel.weightPctPer10L': 'What 10 litres on board make a run slower.',
     'game.fuel.useLPerScaleKm': 'Times the length of the stage in scale kilometres.',

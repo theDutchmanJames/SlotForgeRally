@@ -2,7 +2,8 @@
 // a car. One helper for every rally frame of the main window (the live screens, the commentary, the podium screens) and for the photos of Hall Control:
 //   HallPeople.of(event, lists)      the same, from records that are here already (pure)
 //   HallPeople.source(event)         { people, pictures, art } for RallyFrame.create, kept up to date by itself
-//   HallPeople.photos                the avatars by driver, for the desks (HallRun.create photos)
+//   HallPeople.photos                the avatars by driver, for the desks (HallRun.create photos) and Home
+//   HallPeople.learn(drivers)        drivers that were just read (Home reads them all): their avatars, without reading them again
 // The frame asks often: the answer is the same object until something in it changed.
 const HallPeopleLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
@@ -41,6 +42,46 @@ const HallPeopleLib = (function (root: any) {
     reading = false,
     now: ReturnType<typeof of> = { people: {}, pictures: {} };
   const photos: Record<string, string> = {};
+  // A photo is kept as it is stored (a data URL, often 100 kB). A page gets a short address of it (blob:), made when it is first drawn: the text of a desk
+  // stays small, and the picture is not taken apart again for every drawing.
+  const kept = new Map<string, string>(); // driver → the photo as it is stored
+  const addresses = new Map<string, string>(); // photo → its address
+  function addressOf(photo: string): string {
+    const m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(photo);
+    if (!m || typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return photo;
+    let a = addresses.get(photo);
+    if (!a) {
+      try {
+        a = URL.createObjectURL(new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: m[1] }));
+      } catch {
+        a = photo; // (no picture that can be read: the page finds out by itself)
+      }
+      addresses.set(photo, a);
+    }
+    return a;
+  }
+  /** one driver's photo ('' = none); true: it is another one than before */
+  function put(id: string, photo: string): boolean {
+    const was = kept.get(id) || '';
+    if (was === photo) return false;
+    if (photo) {
+      kept.set(id, photo);
+      Object.defineProperty(photos, id, { get: () => addressOf(photo), enumerable: true, configurable: true });
+    } else {
+      kept.delete(id);
+      delete photos[id];
+    }
+    const old = addresses.get(was);
+    if (old && ![...kept.values()].includes(was)) {
+      addresses.delete(was);
+      if (old !== was) setTimeout(() => URL.revokeObjectURL(old), 5000); // (what is on the page is drawn again first)
+    }
+    return true;
+  }
+  function learn(drivers: readonly Any[]) {
+    const news = drivers.filter(d => put(String(d.id), word(d.avatar)));
+    if (news.length) listeners.forEach(f => f());
+  }
   const listeners = new Set<() => void>();
   const epochNow = () => (typeof api !== 'undefined' && api.writeEpoch ? api.writeEpoch() : 0);
   async function read(event: SF.RallyEvent) {
@@ -60,8 +101,7 @@ const HallPeopleLib = (function (root: any) {
         pictures = same(now.pictures, next.pictures) ? now.pictures : next.pictures;
       if (people === now.people && pictures === now.pictures) return;
       now = { people, pictures };
-      for (const id of Object.keys(photos)) delete photos[id];
-      for (const e of event.entries) if (people[e.entryId]?.avatar) photos[e.driverId] = people[e.entryId].avatar!;
+      for (const e of event.entries) put(e.driverId, people[e.entryId]?.avatar || '');
       listeners.forEach(f => f());
     } catch (e) {
       console.error('The drivers and cars of the rally could not be read:', e);
@@ -95,7 +135,7 @@ const HallPeopleLib = (function (root: any) {
     ...(root.RallyArt ? { art: root.RallyArt.art as () => SF.RallyArt } : {})
   });
 
-  const api_ = { of, source, photos, onChange: (f: () => void) => (listeners.add(f), () => void listeners.delete(f)) };
+  const api_ = { of, source, photos, learn, onChange: (f: () => void) => (listeners.add(f), () => void listeners.delete(f)) };
   root.HallPeople = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

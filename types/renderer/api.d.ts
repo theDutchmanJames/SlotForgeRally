@@ -59,6 +59,8 @@ declare namespace SF {
     screenOf?(id: string): Promise<any>; // any: wire data (server.ts /api/screen)
     /** a command of a Director page of the rally, and the answer of the timing computer */
     rallyCommand?(c: RallyPhoneCommand): Promise<LiveAnswer>;
+    /** the service card of the car this phone follows */
+    rallyCard?(car: string, loop: number, card: RallyServiceCard): Promise<LiveAnswer>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
     list<E extends Entity>(entity: E): Promise<Records[E][]>;
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */

@@ -984,7 +984,7 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   };
 }
 // What the cards of Home count over every rally and practice session (without the ones on the virtual hall), all time and this year. A stage win: the best
-// time of a stage of a final rally, as many as share it.
+// time of a stage of a final rally, as many as share it. A run of the virtual hall is no win, and the next one is not the fastest because of that.
 const WEEK_MS = 7 * 864e5;
 function homeFigures(s: Store, now: number): SF.RallyHomeFigures {
   const d = new Date(now),
@@ -1025,10 +1025,10 @@ function homeFigures(s: Store, now: number): SF.RallyHomeFigures {
   }
   for (const r of rows(
     `SELECT driverId,max(driverName) name,count(*) n,sum(date>=?) y FROM (
-       SELECT DISTINCT r.eventId,r.stage,r.driverId,r.driverName,e.date,r.stageUs us,min(r.stageUs) OVER (PARTITION BY r.eventId,r.stage) best
+       SELECT DISTINCT r.eventId,r.stage,r.driverId,r.driverName,e.date,r.simulated sim,r.stageUs us,min(r.stageUs) OVER (PARTITION BY r.eventId,r.stage) best
        FROM rally_runs r JOIN rally_events e ON e.id=r.eventId
-       WHERE e.context='event' AND e.state='final' AND r.simulated=0 AND r.accepted=1 AND r.status='ok' AND r.stageUs>0
-     ) WHERE us=best GROUP BY driverId`,
+       WHERE e.context='event' AND e.state='final' AND e.simulated=0 AND r.accepted=1 AND r.status='ok' AND r.stageUs>0
+     ) WHERE us=best AND sim=0 GROUP BY driverId`,
     `${d.getFullYear()}-01-01`
   )) {
     const x = driver(r.driverId, r.name);

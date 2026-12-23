@@ -16,25 +16,20 @@ assert.equal(new Set(folders.map((x: HelpCurTestFolder) => x.id)).size, folders.
 assert(folders.every((x: HelpCurTestFolder) => x.title.length > 3 && x.note.length > 5 && /<li>/.test(x.body)), 'every folder has a useful title, note and task-focused content');
 assert(folders.every((x: HelpCurTestFolder) => plain(x.body).length < 1400), 'every Help folder stays under the at-a-glance wording cap');
 
-assert(words('results').includes('red flag') && words('results').includes('Track Record'), 'records explain invalid and red-flag laps');
-assert(words('charteditor').includes('Charts → Race Chart') && words('charteditor').includes('Layout Editor') && words('charteditor').includes('Delta Trend'), 'Chart Editor explains the separate editor and widget workflow');
-assert(words('chartoptions').includes('red-flag') && words('chartoptions').includes('second display') && words('chartoptions').includes('display-only'), 'chart Help explains eligibility, shared designs and display-only behavior');
+assert(words('results').includes('Provisional') && words('results').includes('Stage matrix'), 'Results explains provisional results and the matrix');
+assert(words('charteditor').includes('Charts → Rally Chart') && words('charteditor').includes('Delta Trend') && words('charteditor').includes('never changes a result'), 'Chart Editor explains the design, the widget and that it only shows');
 assert(/max time/i.test(words('scoring')) && /tie/i.test(words('scoring')) && /best rounds/.test(words('scoring')), 'Scoring explained says what the page answers');
-// (2.4.0, Setup Sheet: The race, Start and flags, Race systems, Screen and sound; the summary is This race in one line)
-assert(words('setups').includes('Start and flags') && words('setups').includes('start lights') && words('setups').includes('Screen and sound') && words('setups').includes('Race systems'), 'Race Setup Help follows the current page structure');
-assert(words('setupwords').includes('This race in one line') && words('setupwords').includes('Race systems') && words('setupwords').includes('Used by'), 'the setup rail and its summary are explained');
-assert(words('start').includes('After a red flag') && words('start').includes('The first lap'), 'starting Help uses the current controls');
-assert(words('screen').includes("Director's Final Check") && words('screen').includes('Victory Spotlight'), 'the finished-race flow is explained');
-assert(words('fuel').includes('empty-to-full') && words('fuel').includes('fixed fuel per lap'), 'Fuel Help explains the fixed use per lap');
-assert(words('tyrewear').includes('Lasts about'), 'Tyre Wear Help explains the simpler tyre editor');
-assert(words('custom').includes('Victory Spotlight') && words('custom').includes('Championship points'), 'Customization explains Race Results configuration');
+assert(words('rallies').includes('what still blocks the start') && words('rulebooks').includes('rulebook, then the rally, then the stage'), 'Rally Setup Help follows the pages');
+assert(words('run').includes('Jump start') && words('run').includes('Accept'), 'a run is explained from call to result');
+assert(words('finalcheck').includes('Publish as final') && words('finalcheck').includes('Unlock'), 'the end of the rally is explained');
+assert(words('rallygame').includes('Show only'), 'the game systems are explained');
 
 const all = plain(Help.WELCOME+folders.map((f: HelpCurTestFolder)=>f.body).join(''));
-for (const tab of ['Scoring explained', 'Race Results', 'Timing Hardware', 'Layout Editor']) assert(all.includes(tab), `Help names ${tab}`);
-for (const [name, file] of [['Scoring explained', 'renderer/app.js'], ['Race Results', 'renderer/editor.js']]) assert(source(file).includes(name), `${name} Help points to a current application screen`);
+for (const tab of ['Scoring explained', 'Rally Results Screen', 'Timing Hardware', 'Layout Editor']) assert(all.includes(tab), `Help names ${tab}`);
+for (const [name, file] of [['Scoring explained', 'renderer/app.js'], ['Rally Results Screen', 'renderer/editor.js']]) assert(source(file).includes(name), `${name} Help points to a current application screen`);
 
 const html = Help.html();
-assert(html.includes('data-system="fuel"') && html.includes('data-system="weather"') && html.includes('data-system="tyrewear"'), 'race-system Help folders retain their colour identity');
+assert(html.includes('data-system="fuel"') && html.includes('data-system="penalty"'), 'an article about one system has its colour');
 assert(folders.every((f: HelpCurTestFolder)=>html.includes('data-help-topic="'+f.id+'"')), 'every existing topic is reachable in the navigation');
-assert(html.includes('data-help-search') && html.includes('Your first race'), 'Help opens its searchable first-race guide');
+assert(html.includes('data-help-search') && html.includes('Your first rally'), 'Help opens its searchable first-rally guide');
 console.log('Current Help: passed.');

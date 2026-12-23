@@ -66,6 +66,26 @@ test('a record without screens gets the ones this computer has; an empty list st
   await rest(500);
   assert.deepEqual([Host.set().screens.length, Object.keys(records)], [1, ['r2', 'r3']]);
 });
+test('screens made before any rally go with the demo, and on to the first real rally; that one keeps them', async () => {
+  records = { real: { id: 'real' } };
+  g.state.settings = { liveScreens: { sets: [] } };
+  await openRally('nothing-yet');
+  await Host.change((s: Any) => (s.screens = [{ ...screen({ name: 'Hall' }), monitor: tv }]));
+  await rest(500);
+  const mine = Host.set().screens[0].id;
+  // (as after the setup guide: a set of no event)
+  Host.set().eventId = '';
+  g.state.settings = { liveScreens: { sets: [] } };
+  await openRally('demo-1');
+  assert.equal(Host.set().screens[0].id, mine);
+  await openRally('real');
+  await rest(500);
+  assert.equal(Host.set().screens[0].id, mine);
+  assert.equal(records.real.screens[0].id, mine);
+  // a real rally does not give its screens away by itself
+  await openRally('other');
+  assert.deepEqual(Host.set().screens, []);
+});
 test("a screen shows the club's changed copy of a ready-made layout, else the ready-made one, else the club's own by its id", async () => {
   await Show.load();
   assert.equal(Show.layout('rally-standings').name, L.get('rally-standings').name);

@@ -83,6 +83,10 @@ declare namespace SF {
     liveScreens?: unknown;
     /** which pages phones may open (screenset.ts pages) */
     livePages?: Partial<Record<string, boolean>>;
+    /** Racers choose on their phone: the service card on the My car page (default off) */
+    phoneService?: boolean;
+    /** … and their card counts at once, without the desk (default off) */
+    phoneServiceNow?: boolean;
     // views and screens
     dbView?: string;
     directorView?: string;

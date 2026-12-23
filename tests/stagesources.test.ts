@@ -236,14 +236,14 @@ function evening(s: SF.Settings, stages = STAGES) {
 
 test('an evening on all devices at once: a board and a DS time their own stages through the real hall, the key takes over when a board goes', () => {
   boards.commands.length = 0;
-  const x = evening(NIGHT()),
-    t = performance.now();
+  const x = evening(NIGHT());
   // stage 4 on the DS (flying), stage 5 on Board B (its lights), at the same time
   x.go(4, 'call', { entryId: 'e12', override: true });
   x.go(5, 'call', { entryId: 'e5', override: true });
   x.go(4, 'arm');
   x.go(5, 'arm');
   x.go(5, 'start');
+  const t = performance.now(); // (after the calls: on a busy computer they take longer than the first crossing is away)
   const sent = boards.commands.map((c: { board: string; c: { cmd: string } }) => c.board + ' ' + c.c.cmd);
   assert.ok(sent.includes('B countdown') && !sent.some((c: string) => c.startsWith('A')), sent.join());
   let seq = 0;

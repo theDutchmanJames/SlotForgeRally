@@ -476,7 +476,7 @@ const PracticeRunLib = (function (root: any) {
   }
   function empty() {
     const what = !lists!.stages.length ? ['pin', 'There is no stage yet', 'Make one in the Database: its kind, its length and its splits. Then practise on it.', 'tracks', 'Go to the stages'] : !lists!.drivers.length ? ['driver', 'There is no driver yet', 'Add yourself as a driver first: every run is kept under a name.', 'drivers', 'Go to the drivers'] : ['car', 'There is no car yet', 'Add a car first: personal bests are kept per car.', 'slotcars', 'Go to the cars']; // prettier-ignore
-    box!.innerHTML = `<div class="pr-body pr-one">${K.empty(what[0], what[1], what[2], K.btn('database', what[4], { id: what[3], cls: 'primary' }))}</div>`;
+    box!.innerHTML = `<div class="pr-bar">${K.btn('home', 'Home', { cls: 'sm ghost', icon: 'home' })}<b>Practice</b><button type="button" class="ru-help" data-hlp-open="practice" aria-label="Help: Practice" title="Help">?</button></div><div class="pr-body pr-one">${K.empty(what[0], what[1], what[2], K.btn('database', what[4], { id: what[3], cls: 'primary' }))}</div>`;
   }
   let sayAt = '';
   function move(v: Look | null) {

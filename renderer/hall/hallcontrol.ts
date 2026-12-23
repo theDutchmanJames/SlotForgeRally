@@ -26,6 +26,7 @@ const HallControlLib = (function (root: any) {
     desks: Desk[] = [],
     scene: SF.HallScene | null = null,
     drawn = -1,
+    asked = -1, // (the cards from the phones: serviceask.ts)
     drawnUs = 0,
     frameId = 0,
     bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
@@ -100,7 +101,8 @@ const HallControlLib = (function (root: any) {
   function providerOf(hall: Session['hall'], event: SF.RallyEvent): SF.StageProvider {
     return {
       list: () => session?.timing?.stages || event.stages.map(HallTiming.own),
-      title: () => (scene ? `${scene.event.name} · after stage ${scene.standings.after} of ${scene.standings.of}` : event.name),
+      title: () =>
+        scene?.standings.after ? `${scene.event.name} · after stage ${scene.standings.after} of ${scene.standings.of}` : event.name,
       rulebook: hall.rulebook,
       overrides: () => hall.event().overrides,
       fallback: HallTiming.fallback(event),
@@ -486,7 +488,7 @@ const HallControlLib = (function (root: any) {
       page!.innerHTML = `<div class="rh-hb"><div class="rh-hb-flag" data-bar="stripe"></div></div><div class="rh-fbar"><span class="rh-gsel" role="group" aria-label="Which stage"><button type="button" data-zoom="0">All stages</button>${sc.event.stages.map(s => `<button type="button" data-zoom="${s.stage}" title="Stage ${s.stage} ${esc(s.name)}"${s.stage === zoom ? ' aria-current="true"' : ''}>${T.tile(s)}${s.stage === zoom ? esc(s.name) : ''}<i></i></button>`).join('')}</span><span class="muted">Other stages keep running; a change there flashes their tile.</span><span class="rh-end" data-bar="source"></span></div><div data-desk="${zoom}"></div>`;
       desks = [D.create(at('[data-desk]')!, zoom, true)];
     } else {
-      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Race screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the race screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${HINTS.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
+      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Run screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the run screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${HINTS.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
       desks = ([...page!.querySelectorAll('[data-desk]')] as HTMLElement[]).map(el => D.create(el, Number(el.dataset.desk)));
       setMonitor(monitor, false);
     }
@@ -544,8 +546,8 @@ const HallControlLib = (function (root: any) {
       of = sc.event.entries.filter(e => e.checkIn === 'in').length,
       latest = sc.results.filter(r => r.status !== null && r.wall !== undefined && r.reason !== 'missed').sort((a, b) => b.wall! - a.wall!).slice(0, 4), // prettier-ignore
       list = screens();
-    return `<div class="rh-hall-h"><b>Standings</b><span class="muted">after stage ${st.after} of ${st.of}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span><button type="button" class="btn sm ghost rh-end" data-results>Results</button></div>
-<div class="rh-stand">${top.length ? top.map((r, i) => `<button type="button" class="rh-str" data-car="${esc(r.entryId)}" title="Open the runs of this car"><span class="rh-pos${r.pos! <= 3 ? ` rh-p${r.pos}` : ''}">${r.pos}</span>${T.plate(r.no, true)}<span class="rh-nn">${esc(T.nameOf(sc.entry(r.entryId)))}</span>${T.badge(sc.event, r.classId, true)}<span class="rh-tt">${esc(i ? T.gap(r.gapUs, how) : RallyUnits.fmtTotal(r.totalUs, how))}</span></button>`).join('') : '<p class="muted">The first places come when every group has done a stage.</p>'}</div>
+    return `<div class="rh-hall-h"><b>Standings</b><span class="muted">${st.after ? `after stage ${st.after} of ${st.of}` : 'not started yet'}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span><button type="button" class="btn sm ghost rh-end" data-results>Results</button></div>
+<div class="rh-stand">${top.length ? top.map((r, i) => `<button type="button" class="rh-str" data-car="${esc(r.entryId)}" title="Open the runs of this car"><span class="rh-pos${r.pos! <= 3 ? ` rh-p${r.pos}` : ''}">${r.pos}</span>${T.plate(r.no, true)}<span class="rh-nn">${esc(T.nameOf(sc.entry(r.entryId)))}</span>${T.badge(sc.event, r.classId, true)}<span class="rh-tt">${esc(i ? T.gap(r.gapUs, how) : RallyUnits.fmtTotal(r.totalUs, how))}</span></button>`).join('') : `<p class="muted">${FirstStage.eventWords(sc.event)}.</p>`}</div>
 <div class="rh-prog"><div class="rh-l"><span>Event progress</span><span><b>${sc.view.runsDone}</b> / ${sc.view.runsDone + sc.view.runsLeft} runs</span></div><div class="rh-pbar">${sc.event.stages.map(s => `<i style="--sc:${T.colourOf(s)};--p:${of ? Math.round((100 * sc.rows(s.stage).length) / of) : 0}%" title="Stage ${s.stage} · ${sc.rows(s.stage).length}/${of}"></i>`).join('')}</div></div>
 <div class="rh-feed">${latest.map(r => { const e = sc.entry(r.entryId), row = sc.rows(r.stage).find(x => x.entryId === r.entryId); return e ? `<button type="button" data-run="${esc(r.runId)}" title="Open this run"><em>${T.hm(r.wall)}</em>${T.tile(D.stageOf(sc, r.stage), 'sm')}<span><b>${e.no}</b> ${esc(T.nameOf(e))} ${T.mono(T.resultText(r, how))}${row?.pos ? ` · P${row.pos} on stage` : ''}</span></button>` : ''; }).join('') || '<p class="muted">No results yet.</p>'}</div>${list.length ? `<div class="rh-scr">${list.map(t => `<span><i></i>${esc(t)}</span>`).join('')}</div>` : ''}`; // prettier-ignore
   }
@@ -554,6 +556,7 @@ const HallControlLib = (function (root: any) {
     const s = session!;
     scene = s.scene(focus);
     drawn = s.version();
+    asked = ServiceAsk.turn();
     drawnUs = now;
     calls?.look();
     finished(s);
@@ -572,7 +575,7 @@ const HallControlLib = (function (root: any) {
     } else {
       T.patch(at('[data-bar="state"]'), HallBar.state(sc));
       changed = T.patch(at('[data-bar="clock"]'), HallBar.clock(sc)) || changed;
-      T.patch(at('[data-bar="pills"]'), ServicePark.cue(sc) + HallBar.pills(sc));
+      T.patch(at('[data-bar="pills"]'), ServicePark.cue(sc, session) + HallBar.pills(sc));
       for (const d of sc.view.desks) {
         const el = bars.row.get(d.stage)!,
           cls = HallBar.rowClass(sc, d);
@@ -624,7 +627,7 @@ const HallControlLib = (function (root: any) {
     if (!session) return cancelAnimationFrame(frameId);
     const now = session.clock.nowUs();
     // (a change, or a new second: minutes late, the clock of the slot)
-    if (session.version() !== drawn || now - drawnUs >= SECOND_US || !scene) {
+    if (session.version() !== drawn || ServiceAsk.turn() !== asked || now - drawnUs >= SECOND_US || !scene) {
       draw(now);
       if (typeof MainBar !== 'undefined') MainBar.strip();
     }

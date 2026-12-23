@@ -219,6 +219,14 @@ if (!process.versions.electron) {
           `const e=(await api.list('events')).at(-1);await api.rallyEventRemove({saveKey:'qa-round',eventId:e.id});localStorage.clear();if(typeof closeForm==='function')closeForm();`
         );
 
+        // the button of the lights opens the page Live Screens, not the second screen of the lap race
+        const windows = () => require('electron').BrowserWindow.getAllWindows().length as number,
+          open = windows();
+        await run(`HomePage.statusGo('live');`);
+        await until(() => run(`return state.tab==='live'&&!!document.querySelector('#view [class*="ls-"]');`), 'the page Live Screens');
+        await wait(500);
+        assert.equal(windows(), open, 'no other window');
+        await home();
         // ---- small and odd rallies: one car on one stage next month; last week, never finished; every car withdrawn; no stages ----
         const pageNow = (await run(`return Date.now();`)) as number, // (the clock of the page was set)
           day = (n: number) => new Date(pageNow + n * 864e5).toISOString().slice(0, 10);
@@ -237,12 +245,37 @@ if (!process.versions.electron) {
         await has('#homegrid', 'in 34 days', '0 of 1 run');
         assert.ok(!/every run is done|\d{3}:\d\d:\d\d/i.test(await text('.rm')), 'nothing is done yet, and no clock of a month');
         await shots('11-small', [1600, 900]);
+        // the photo of a driver, saved while the app runs: on Home at once; a driver without one keeps the helmet
+        const photo = (colour: string) =>
+          run(`const c=document.createElement('canvas');c.width=c.height=240;const g=c.getContext('2d');g.fillStyle='${colour}';g.fillRect(0,0,240,240);g.fillStyle='#fff';g.beginPath();g.arc(120,95,55,0,7);g.arc(120,250,95,0,7);g.fill();
+            const d=(await api.list('drivers'))[0];window.qaDriver=d.id;await api.update('drivers',d.id,{avatar:c.toDataURL('image/png')});`); // prettier-ignore
+        assert.equal(await run(`return document.querySelectorAll('.rm-slot .por img').length;`), 0, 'the helmet');
+        await photo('#2f7fd6');
+        await home();
+        const portrait = await run(`const i=document.querySelector('.rm-slot .por img');await i.decode();return i.src;`);
+        assert.match(portrait as string, /^blob:/);
+        await shots('11-photo', [1600]);
         await drop();
         await small('Forgotten night', day(-5), `({e,t,t2})=>({stages:[{id:t.id},{id:t2.id}],entries:[e(0,'in'),e(1,'in')]})`);
         await has('#homegrid', 'Was planned for');
         await run(`await HallControl.openStored(qaSmall);const s=HallControl.session();await s.saved();`);
         await home();
         await has('#rm-start', 'This rally', 'the plan was for');
+        assert.equal(await run(`return [...document.querySelectorAll('.rm-slot .por img')].length;`), 1, 'the first car has the photo');
+        assert.ok(await run(`return !!document.querySelector('.rm-slot .next .rm-mini svg');`), 'the next one the helmet');
+        // the desks of Hall Control: the same photo; a new one comes by itself, and drawing the desk again reads and unpacks nothing
+        await run(`state.tab='hall';await render();const s=HallControl.session();s.command(1,'call',{entryId:'e1'});`);
+        const face = `[...document.querySelectorAll('[data-desk="1"] .rh-av img')].map(i=>i.src)[0]||''`,
+          soon = (what: string, js: string) => run(`const t=performance.now();for(;;){const x=${js};if(x)return x;if(performance.now()-t>15000)throw Error('Not in time: ${what}');await new Promise(r=>setTimeout(r,100));}`); // prettier-ignore
+        const one = await soon('the photo on the desk', face);
+        assert.equal(one, portrait, 'one address for the whole window');
+        const drawn = await run(`const s=HallControl.session(),make=URL.createObjectURL;let n=0;URL.createObjectURL=b=>(n++,make.call(URL,b));for(let i=0;i<20;i++){s.touch();await new Promise(r=>requestAnimationFrame(r));}URL.createObjectURL=make;return [n,${face}];`); // prettier-ignore
+        assert.deepEqual(drawn, [0, one]);
+        await photo('#c0392b');
+        await soon('the new photo on the desk', `(x=>x&&x!=='${String(one)}'&&x)(${face})`);
+        await run(`await new Promise(r=>setTimeout(r,300));`);
+        await shots('12-hall-photo', [1600]);
+        await home();
         await shots('12-last-week', [1600]);
         await run(`await HallControl.close();`);
         await drop();

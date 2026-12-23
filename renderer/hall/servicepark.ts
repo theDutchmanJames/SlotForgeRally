@@ -3,14 +3,14 @@
 // else, and a card closes when its car is called. The hall goes on under the window. Also the small window for damage given by the Director.
 const ServiceParkLib = (function (root: any) {
   // any: the page's window, which the module hangs its global on
-  const T = HallText,
+  const Ask = ServiceAsk,
+    T = HallText,
     G = RallyGame,
     C = ServiceCard;
   type Session = ReturnType<typeof HallRun.create>;
   type Card = SF.RallyServiceCard;
   type Tab = 'service' | 'weather';
   const { esc } = T;
-  const FUEL_MAX = 150;
   let box: HTMLDialogElement | null = null;
 
   const inputOf = (s: Session) => G.ofScene(s.scene());
@@ -23,12 +23,9 @@ const ServiceParkLib = (function (root: any) {
       damage: on('damage') && cfg.game.damage.sources.director
     };
   }
-  /** keeps a card, as the desk or a phone gives it; '' or why not */
+  /** keeps a card of the desk; '' or why not */
   function give(s: Session, entryId: string, loop: number, card: Card, by?: string): string {
-    const x = inputOf(s),
-      ctx = s.ctx(by);
-    const o = s.take(s.hall.change(() => G.setCard(x, entryId, loop, card, ctx), ctx));
-    return o.error || '';
+    return Ask.keep(s, entryId, loop, card, by);
   }
 
   function open(s: Session, more: { tab?: Tab; onClose?: () => void } = {}) {
@@ -39,7 +36,7 @@ const ServiceParkLib = (function (root: any) {
       at = -1, // the group and loop that is shown
       car: string | null = null,
       error = '',
-      seen = -1,
+      seen = '',
       timer: any = null; // any: an interval's id (Node and the page have different ones)
     const drafts = new Map<string, Card>(); // the choices that are not kept yet, by entry and loop
     const dlg = document.createElement('dialog');
@@ -49,11 +46,14 @@ const ServiceParkLib = (function (root: any) {
     dlg.innerHTML = `<div class="rh-sv-bar"><b data-at="title"></b><span class="rh-gs" role="group" aria-label="What to show"${can.service && can.weather ? '' : ' hidden'}><button type="button" data-sv-tab="service">Service</button><button type="button" data-sv-tab="weather">Weather</button></span><span class="muted" data-at="sub"></span><span class="rh-end"></span>${can.damage ? '<button type="button" class="btn sm" data-sv="damage">Give damage…</button>' : ''}<button type="button" class="btn sm" data-sv="close">Close</button></div><div data-at="service"><div class="rh-sv-tabs" data-at="tabs" role="group" aria-label="Group and loop"></div><div class="rh-sv-g"><div class="rh-sv-l" data-at="list"></div><article class="rh-sv-card" data-at="card"></article></div></div><div data-at="weather" class="rh-wx"></div>`;
     const part = (n: string) => dlg.querySelector(`[data-at="${n}"]`) as HTMLElement;
 
+    const asks = () => new Map(Ask.waiting(s).map(a => [`${a.entryId}@${a.loop}`, a]));
+    const stamp = () => `${s.version()}|${Ask.turn()}`;
     const parksOf = () => G.parks(inputOf(s)).filter(p => p.loop > 0 || can.service);
     // the group that waits for its cards now; else the last one that had service
     function choosePark(parks: SF.RallyGamePark[]) {
       const todo = (loop: (n: number) => boolean) => parks.findIndex(p => loop(p.loop) && p.todo > 0 && p.todo === p.open);
-      const first = [parks.findIndex(p => p.loop > 0 && p.todo > 0), parks.findIndex(p => p.loop > 0 && p.open > 0), todo(n => n === 0), parks.findIndex(p => p.open > 0)].find(i => i >= 0); // prettier-ignore
+      const sent = asks();
+      const first = [parks.findIndex(p => p.stops.some(v => sent.has(keyOf(v)))), parks.findIndex(p => p.loop > 0 && p.todo > 0), parks.findIndex(p => p.loop > 0 && p.open > 0), todo(n => n === 0), parks.findIndex(p => p.open > 0)].find(i => i >= 0); // prettier-ignore
       at = first ?? parks.length - 1;
       car = null;
     }
@@ -67,7 +67,8 @@ const ServiceParkLib = (function (root: any) {
     const cardOf = (v: SF.RallyGameStop): Card => (v.state === 'open' && drafts.get(keyOf(v))) || saved(v);
 
     function draw() {
-      seen = s.version();
+      const sent = asks(); // (first: a card that is too late changes what follows)
+      seen = stamp();
       const x = inputOf(s),
         focus = document.activeElement as HTMLElement | null,
         mark = focus && dlg.contains(focus) ? ['data-sv', 'data-sv-tyre', 'data-sv-part', 'data-sv-car', 'data-sv-park', 'data-sv-fuel'].map(a => (focus.hasAttribute(a) ? `[${a}="${CSS.escape(focus.getAttribute(a)!)}"]` : '')).find(Boolean) : ''; // prettier-ignore
@@ -85,12 +86,20 @@ const ServiceParkLib = (function (root: any) {
       const p = parks[at];
       if (!p) return void T.patch(part('list'), '<p class="muted">No car has checked in yet.</p>');
       if (!p.stops.some(v => v.entryId === car))
-        car = (p.stops.find(v => v.state === 'open' && !v.own) || p.stops.find(v => v.state === 'open') || p.stops[0]).entryId;
+        car = (
+          p.stops.find(v => sent.has(keyOf(v))) ||
+          p.stops.find(v => v.state === 'open' && !v.own) ||
+          p.stops.find(v => v.state === 'open') ||
+          p.stops[0]
+        ).entryId;
       const stop = p.stops.find(v => v.entryId === car)!;
       T.text(part('sub'), `${C.parkTitle(p)} · ${T.hm(s.clock.wall())}`);
       T.patch(part('tabs'), C.tabs(parks, at));
-      T.patch(part('list'), C.list(x, p, car));
-      T.patch(part('card'), C.card(x, stop, cardOf(stop), error));
+      T.patch(
+        part('list'),
+        C.list(x, p, car, v => sent.get(keyOf(v)) || null)
+      );
+      T.patch(part('card'), C.card(x, stop, cardOf(stop), error, sent.get(keyOf(stop)) || null));
       // (the text was written again: the keyboard stays where it was)
       if (mark && !dlg.contains(document.activeElement)) (dlg.querySelector(mark) as HTMLElement | null)?.focus();
     }
@@ -99,12 +108,7 @@ const ServiceParkLib = (function (root: any) {
       drafts.set(keyOf(v), { ...own, ...to });
       error = '';
     };
-    // fuel in whole litres; at service never less than what is in the tank, and 0 is no refuelling
-    function fuelTo(v: SF.RallyGameStop, litres: number, up: boolean) {
-      const tank = Math.ceil(v.stop.before.fuelL),
-        want = Math.max(0, Math.min(FUEL_MAX, Math.round(litres)));
-      edit(v, { fuelL: v.loop && want <= tank ? (up && want > 0 ? Math.min(FUEL_MAX, tank + 1) : 0) : Math.max(v.loop ? 0 : 1, want) });
-    }
+    const fuelTo = (v: SF.RallyGameStop, litres: number, up: boolean) => edit(v, { fuelL: PhoneCard.fuelL(v, litres, up) });
     function keep(v: SF.RallyGameStop, card: Card): boolean {
       error = give(s, v.entryId, v.loop, card);
       if (error) return false;
@@ -123,7 +127,8 @@ const ServiceParkLib = (function (root: any) {
       } else if (d.svCar) car = d.svCar;
       else if (d.sv === 'autoAll' && now) {
         const x = inputOf(s),
-          list = now.p.stops.filter(v => v.state === 'open' && !v.own);
+          sent = asks(),
+          list = now.p.stops.filter(v => v.state === 'open' && !v.own && !sent.has(keyOf(v)));
         const ok = await Dialog.confirm(`${now.p.loop ? 'Every car nobody has chosen for gets the automatic service of the rulebook' : 'Every car nobody has chosen for starts on the best tyres for its first loop, with the fuel the rulebook advises'}: ${list.map(v => x.event.entries.find(e => e.entryId === v.entryId)?.no).join(', ')}.\n\nIt can still be changed until a car is called.`, { title: `Choose for ${T.plural(list.length, 'car')}?`, ok: 'Choose for them', cancel: 'Not yet' }); // prettier-ignore
         if (!ok || box !== dlg) return;
         for (const v of list) if (!keep(v, G.autoFor(x, v))) break;
@@ -142,7 +147,11 @@ const ServiceParkLib = (function (root: any) {
         else if (d.sv === 'spare') edit(v, { spare: !(c.spare ?? s.hall.cfg().game.tyres.spare.carry) });
         else if (d.sv === 'less' || d.sv === 'more')
           fuelTo(v, (c.fuelL || v.stop.before.fuelL) + (d.sv === 'more' ? 1 : -1), d.sv === 'more');
-        else if (d.sv === 'reset') (drafts.delete(keyOf(v)), (error = ''));
+        else if (d.sv === 'refuse') Ask.refuse(s, v);
+        else if (d.sv === 'accept') {
+          error = Ask.accept(s, v);
+          if (!error) drafts.delete(keyOf(v));
+        } else if (d.sv === 'reset') (drafts.delete(keyOf(v)), (error = ''));
         else if (d.sv === 'auto') {
           const x = inputOf(s),
             e = x.event.entries.find(y => y.entryId === v.entryId)!;
@@ -190,7 +199,7 @@ const ServiceParkLib = (function (root: any) {
     draw();
     // (the hall goes on: a car that is called closes its card here too)
     timer = setInterval(() => {
-      if (s.version() !== seen && !(document.activeElement as HTMLElement | null)?.matches?.('[data-sv-fuel],[data-wx-stage]')) draw();
+      if (stamp() !== seen && !(document.activeElement as HTMLElement | null)?.matches?.('[data-sv-fuel],[data-wx-stage]')) draw();
     }, 500);
   }
   const close = () => box?.close();
@@ -236,12 +245,18 @@ const ServiceParkLib = (function (root: any) {
     ];
   }
   /** the pill in the bar while a group is between two loops ('' when there is none) */
-  function cue(sc: SF.HallScene): string {
-    const list = G.inService(G.ofScene(sc));
-    if (!list.length) return '';
+  function cue(sc: SF.HallScene, s: Session | null = null): string {
+    const list = G.inService(G.ofScene(sc)),
+      sent = s && has(sc.cfg).service ? Ask.waiting(s).length : 0,
+      asks = sent ? `${T.plural(sent, 'card')} sent from ${sent > 1 ? 'phones' : 'a phone'}` : '';
+    if (!list.length)
+      return (
+        asks &&
+        `<button type="button" class="rh-pill rh-sv-pill" data-service title="Accept or refuse what the racers chose"><i></i><b>Start cards</b> ${asks}</button>`
+      );
     const todo = list.reduce((a, p) => a + p.todo, 0),
       groups = list.map(p => p.group).filter(Boolean);
-    return `<button type="button" class="rh-pill rh-sv-pill" data-service title="Tyres, fuel and repairs before the next loop"><i></i><b>Service${groups.length ? ` · ${groups.length > 1 ? 'groups' : 'group'} ${esc(groups.join(', '))}` : ''}</b> ${todo ? `${T.plural(todo, 'car')} without a card` : 'all chosen'}</button>`;
+    return `<button type="button" class="rh-pill rh-sv-pill" data-service title="Tyres, fuel and repairs before the next loop"><i></i><b>Service${groups.length ? ` · ${groups.length > 1 ? 'groups' : 'group'} ${esc(groups.join(', '))}` : ''}</b> ${todo ? `${T.plural(todo, 'car')} without a card` : 'all chosen'}${asks && ' · ' + asks}</button>`;
   }
 
   const api = { has, give, open, close, damage, tools, cue, isOpen: () => !!box };

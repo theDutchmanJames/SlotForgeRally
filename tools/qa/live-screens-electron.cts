@@ -14,7 +14,7 @@ const repo = path.resolve(__dirname, '../..'),
   built = path.join(repo, 'app'),
   out = path.resolve(repo, '../outputs/rally-qa/WP6'),
   only = process.argv.includes('shots'),
-  PORT = 18787;
+  PORT = Number(process.env.QA_PORT) || 18787; // (two of these runs at once need a port each)
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'live-'));
@@ -212,7 +212,7 @@ async function go(win: Electron.BrowserWindow) {
   // ---- the page ----
   await run(`document.querySelector('[data-adv="1"]').click();`);
   const cards = await textOf(win);
-  for (const t of ['3 + 7', '7 following', '192.168.1.20:18787', 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
+  for (const t of ['3 + 7', '7 following', `192.168.1.20:${PORT}`, 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
     if (!cards.toUpperCase().includes(t.toUpperCase())) problems.push(`the page: "${t}" is not there`); // prettier-ignore
   for (const width of [1600, 900])
     for (const theme of ['dark', 'light']) {

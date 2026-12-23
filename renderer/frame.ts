@@ -1030,7 +1030,10 @@ const FrameLib = (function (root: any) {
             },
             fits
           ).fits;
-      } else root.Rows?.fitText(v);
+      } else {
+        root.Rows?.fitRows(v);
+        root.Rows?.fitText(v);
+      }
     } else if (composition) {
       root.WidgetCompose?.fit(el, w);
       ok = !el.classList.contains('wc-crowded');

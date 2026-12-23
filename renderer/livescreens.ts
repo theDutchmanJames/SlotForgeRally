@@ -227,9 +227,16 @@ const LiveScreensLib = (function (root: any) {
         : '<p class="muted">No Wi-Fi or network connection was found on this computer.</p>'
       : `<div class="ls-qroff">${ico('wifi', 40)}</div><b>Sharing is off</b><small>Phones, tablets and browser screens can follow once you switch it on. Only on your own Wi-Fi.</small>${n.error ? `<p class="error" role="alert">${esc(n.error)}</p>` : ''}`; // prettier-ignore
     return `<div class="ls-qrbox">${qr}<label class="ls-share"><span>Share on my network</span><input type="checkbox" class="ss-switch" data-share aria-label="Share on my network"${n.on ? ' checked' : ''}></label></div>
-<div class="ls-net-cols"><div><div class="ss-gh">Follow the rally · view only</div><div class="ss-sheet">${S.PAGES.filter(p => p[0] !== 'director').map(tile).join('')}</div>${pages.mycar ? '<p class="ls-anycar muted">My car can follow any car without a login, so everyone on your Wi-Fi can see the times and places of every car.</p>' : ''}</div>
+<div class="ls-net-cols"><div><div class="ss-gh">Follow the rally · view only</div><div class="ss-sheet">${S.PAGES.filter(p => p[0] !== 'director').map(tile).join('')}</div>${pages.mycar ? '<p class="ls-anycar muted">My car can follow any car without a login, so everyone on your Wi-Fi can see the times and places of every car.</p>' + phoneRows() : ''}</div>
 <div><div class="ss-gh">Run the rally · Director password</div><div class="ss-sheet">${tile(S.PAGES.find(p => p[0] === 'director')!)}${row('Director password', n.passwordSet ? 'Set. Whoever knows it can run the stages from a phone.' : 'Not set: the Director page stays closed.', password ? `<input type="text" class="ss-text" id="ls-pass" maxlength="40" autocomplete="off" placeholder="New password" aria-label="New Director password">${btn('sm', 'data-do="passok"', 'Save')}` : `${n.passwordSet ? '<span class="ls-num ls-dots" aria-hidden="true">●●●●●●</span>' : ''}${btn('sm', 'data-do="pass"', n.passwordSet ? 'Change' : 'Set one')}`)}${n.on && n.passwordSet && pages.director ? row('Pair a phone', 'A QR code that logs one phone in, without typing.', btn('sm', 'data-do="pair"', `${ico('qr')}Show the code`)) : ''}</div>
 <div class="ss-gh">Connected now · ${T.plural(list.length, 'device')}</div><div class="ss-sheet">${list.map(v => `<div class="ls-dev">${ico(/TV|Windows|Mac|Linux/.test(v.device) ? 'monitor' : 'phone')}<span>${esc(v.device)}<small>${esc(VIEW[v.view])}${v.of ? ' · ' + esc(v.view === 'screen' ? nameOfScreen(v.of) : v.of) : ''}</small></span><span class="ls-num">${min(v.since)}</span></div>`).join('') || `<p class="ls-nobody muted">${n.on ? 'Nobody follows yet. Scan the code with a phone.' : 'Nobody: sharing is off.'}</p>`}</div></div></div>`; // prettier-ignore
+  }
+  // (only with My car on: that is the page the card is on)
+  function phoneRows(): string {
+    const on = state.settings.phoneService === true,
+      sw = (key: string, label: string, v: boolean) =>
+        `<input type="checkbox" class="ss-switch" data-phone="${key}" aria-label="${label}"${v ? ' checked' : ''}>`;
+    return `<div class="ss-gh">Service cards on My car</div><div class="ss-sheet">${row('Racers choose on their phone', 'Tyres, fuel and repairs of the car a phone follows, until that car is called. The desk sees each card in the Service park and accepts it.', sw('phoneService', 'Racers choose on their phone', on))}${on ? row('Count at once', 'A card counts without the desk. My car has no login: anyone on your Wi-Fi can then choose for any car.', sw('phoneServiceNow', 'Count at once', state.settings.phoneServiceNow === true)) : ''}</div>`;
   }
   const nameOfScreen = (id: string) => {
     const s = set().screens.find(x => x.id === id);
@@ -255,8 +262,8 @@ const LiveScreensLib = (function (root: any) {
     listKey = '';
     page!.innerHTML =
       sub === 'network'
-        ? `<h1 class="ls-h1"><button type="button" class="btn sm ghost" data-do="screens">${ico('back')}Live Screens</button><span>Network</span><span class="ls-end" data-part="server"></span></h1><div class="ls-net" data-part="network"></div>`
-        : `<h1 class="ls-h1"><span>Live Screens</span><span class="ls-end"><span class="ls-simadv" role="group" aria-label="How much to show"><button type="button" data-adv="0">Simple</button><button type="button" data-adv="1">Advanced</button></span></span></h1>${NOTE}<div class="ls-mons" data-part="monitors"></div><div data-part="notices" class="ls-notices"></div><div data-part="race"></div><div class="ls-empty" data-part="empty" hidden></div><div class="ls-grid"><div><div class="ls-strip" data-part="strip"></div><div class="ls-cards" data-cards></div></div><div class="ls-detail" data-part="detail"></div></div>`; // prettier-ignore
+        ? `<h1 class="ls-h1"><button type="button" class="btn sm ghost" data-do="screens">${ico('back')}Live Screens</button><span>Network</span><button type="button" class="ru-help" data-hlp-open="network" aria-label="Help: Network" title="Help">?</button><span class="ls-end" data-part="server"></span></h1><div class="ls-net" data-part="network"></div>`
+        : `<h1 class="ls-h1"><span>Live Screens</span><button type="button" class="ru-help" data-hlp-open="livescreens" aria-label="Help: Live Screens" title="Help">?</button><span class="ls-end"><span class="ls-simadv" role="group" aria-label="How much to show"><button type="button" data-adv="0">Simple</button><button type="button" data-adv="1">Advanced</button></span></span></h1>${NOTE}<div class="ls-mons" data-part="monitors"></div><div data-part="notices" class="ls-notices"></div><div data-part="race"></div><div class="ls-empty" data-part="empty" hidden></div><div class="ls-grid"><div><div class="ls-strip" data-part="strip"></div><div class="ls-cards" data-cards></div></div><div class="ls-detail" data-part="detail"></div></div>`; // prettier-ignore
   }
   function dropPics() {
     pics.forEach(p => p.dispose());
@@ -557,6 +564,7 @@ const LiveScreensLib = (function (root: any) {
       const t = ev.target as HTMLInputElement;
       if (t.dataset.on) return void patch(t.dataset.on, { on: t.checked });
       if (t.dataset.page) return void settings({ livePages: { ...S.pages(state.settings.livePages), [t.dataset.page]: t.checked } }).catch(failed); // prettier-ignore
+      if (t.dataset.phone) return void settings({ [t.dataset.phone]: t.checked }).catch(failed);
       if ('share' in t.dataset) return void settings({ netOn: t.checked }).catch(failed);
       if (t.dataset.f) field(t);
     });

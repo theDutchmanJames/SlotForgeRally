@@ -232,7 +232,7 @@ const ReportLib = (function (root: any) {
       .qr-steps div { display: flex; align-items: center; gap: 3mm; padding: 3mm 4mm; border: .8pt solid var(--line); border-left: 2.4pt solid var(--a); font-size: 10pt; font-weight: 600; }
       .qr-steps b { font: italic 700 20pt/1 "SF Barlow", "Barlow Condensed", "Arial Narrow", sans-serif; color: var(--a); }
       .small { margin: 6mm 0 0; text-align: center; font-size: 9pt; color: var(--mut); }`,
-      body: `<main>${RR.head({ session: RR.today(), kicker: 'Live race', title, sub: 'Scan this code with your phone camera to follow the race live.', right: RR.mark })}
+      body: `<main>${RR.head({ session: RR.today(), kicker: 'Live rally', title, sub: 'Scan this code with your phone camera to follow the rally live.', right: RR.mark })}
       <div class="qr-card"><div class="qr">${svg}</div></div><p class="url">${esc(url)}</p>
       <div class="qr-steps">${steps.map((t, i) => `<div><b>${i + 1}</b>${esc(t)}</div>`).join('')}</div>
       <p class="small">Your phone must be on the same wifi network as the timing computer.</p>

@@ -35,7 +35,7 @@ const AppSettingsPage = (() => {
       icon: 'settings',
       pills: ['Display & units', 'Home appearance', 'Performance'],
       description: 'Set how this app looks and reads, personalise Home, and choose how pictures and performance are handled.',
-      help: 'These settings apply to this app. Race screen layouts keep their own widget sizes.',
+      help: 'These settings apply to this app. The layouts of the live screens keep their own widget sizes.',
       sections: [
         ['display', 'Display', 'Size, depth and units', 'custom'],
         ['names', 'Name and welcome', 'Personalise this app', 'drivers'],
@@ -51,7 +51,7 @@ const AppSettingsPage = (() => {
       icon: 'custom',
       pills: ['8 ready-made themes', 'Custom colours', 'Live preview'],
       description:
-        'Choose a ready-made theme or adjust your own colours. Changes appear immediately in the app and on connected Live Race pages.',
+        'Choose a ready-made theme or adjust your own colours. Changes appear immediately in the app and on the live screens and the phones.',
       help: 'Start from a theme you like, then adjust its colours. Readability warnings help you keep text clear.',
       sections: [
         ['themes', 'Choose a theme', 'Ready-made and Custom', 'custom'],
