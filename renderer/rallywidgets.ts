@@ -1683,7 +1683,8 @@ const RallyWidgetsLib = (function (root: any) {
       const k = `min(tan(atan2(100cqw,${had.cw}px)),tan(atan2(100cqh,${had.ch}px)))`,
         half = (all: string, px: number) => `calc((${all} - ${px}px*${k})/2)`;
       host.style.containerType = 'size';
-      if (!held) Object.assign(box.style, { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${half('100cqw', had.cw)},${half('100cqh', had.ch)}) scale(${k})` }); // prettier-ignore
+      // (maxWidth: a drawing made smaller is wider than its box before it is scaled, and styles.css would cut it to the box)
+      if (!held) Object.assign(box.style, { width: had.cw + 'px', maxWidth: 'none', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${half('100cqw', had.cw)},${half('100cqh', had.ch)}) scale(${k})` }); // prettier-ignore
     };
   }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
@@ -1701,7 +1702,7 @@ const RallyWidgetsLib = (function (root: any) {
     // (a new drawing is no picture of another size any more: see stretch)
     if (host.style?.containerType) {
       host.style.containerType = '';
-      if (box.style.transform) Object.assign(box.style, { width: '', height: '', transform: '', transformOrigin: '' });
+      if (box.style.transform) Object.assign(box.style, { width: '', maxWidth: '', height: '', transform: '', transformOrigin: '' });
     }
     const el = host.closest('.lw') as HTMLElement | null,
       cw = host.clientWidth,

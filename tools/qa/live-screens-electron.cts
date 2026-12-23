@@ -664,7 +664,7 @@ async function go(win: Electron.BrowserWindow) {
     assert.deepEqual(bad, [], 'every widget fits its box after the changes of size');
     // (also in the moments before the letters for the new size are there: looked at after every frame)
     await js(hallWin, `window.qaFit={looks:0,bad:[]};const q=window.qaFit,look=()=>{if(window.qaFit!==q)return;q.looks++;
-      for(const x of document.querySelectorAll('.ls-page:not(.coming) .lw:not([aria-hidden]) .rw')){const v=x.parentElement.getBoundingClientRect(),b=x.getBoundingClientRect();if(b.width>v.width+2||b.height>v.height+2||(b.width<v.width-2&&b.height<v.height-2))q.bad.push([x.className,b.width,b.height,v.width,v.height].join(' '))}
+      for(const x of document.querySelectorAll('.ls-page:not(.coming) .lw:not([aria-hidden]) .rw')){const v=x.parentElement.getBoundingClientRect(),b=x.getBoundingClientRect();if(b.width>v.width+2||b.height>v.height+2||(b.width<v.width-2&&b.height<v.height-2)||Math.abs(b.left-v.left-(v.right-b.right))>2||Math.abs(b.top-v.top-(v.bottom-b.bottom))>2)q.bad.push([x.className,b.width,b.height,v.width,v.height].join(' '))}
       requestAnimationFrame(()=>setTimeout(look))};look();`); // prettier-ignore
     // (slowly, and then so quickly that a widget is still a picture of the size before when the next size comes)
     for (const pause of [1200, 120, 120, 1200]) {
