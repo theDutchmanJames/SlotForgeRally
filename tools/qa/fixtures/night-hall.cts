@@ -23,7 +23,7 @@ const PAGE = `window.Night={
     if(p.n<at.length&&s.clock.nowUs()-p.from>=at[p.n]*1e6){p.n++;Night.press('F'+stage);}
   },
   async play({only=[1,2,3,4,5],hand=5,end,ms=120000,rate=60}){
-    const KEY={Space:' ',Esc:'Escape'},t0=Date.now();let last=0;
+    const KEY={Space:' ',Esc:'Escape',Enter:'Enter'},t0=Date.now();let last=0;
     Night.s().clock.rate(rate);
     try{
       while(!end()){

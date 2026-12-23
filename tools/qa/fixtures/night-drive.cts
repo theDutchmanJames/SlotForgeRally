@@ -48,7 +48,7 @@ function drive(seed: number, missed = false) {
   const open = (h: Any, more: Any = {}) => {
     hall = h;
     if (missed) blind(h);
-    s = Run.create({ hall, clock, store: NOTHING, timing: { settings: () => settings, press: keys.press }, ...more });
+    s = Run.create({ hall, clock, store: NOTHING, timing: { settings: () => settings, press: keys.press, ...(missed ? { noise: { beamMiss: 0 } } : {}) }, ...more });
     s.start();
   };
   open(H.create({ event, nowUs: 0, wall: T0 }));
@@ -63,11 +63,14 @@ function drive(seed: number, missed = false) {
         flying = c.stage === 4,
         first = a?.kind === 'timed' && !a.raw.length && !a.jump && c.source !== 'keyboard' && (flying ? d.state === 'Ready' && c.tUs >= a.armUs : d.state === 'Running' && c.tUs >= a.greenUs && c.tUs - a.greenUs < 1e6), // prettier-ignore
         id = `${d.entryId}@${c.stage}/${d.attempt}`;
+      const nothing = { out: [], notices: [], changed: { stages: [], runs: [] } };
+      // (the second pulse of the same beam is missed as well)
+      if (first && lost.has(id) && c.tUs - lost.get(id).tUs < 1e5) return nothing;
       if (!first || lost.has(id)) return real(c);
       // (an even draw per run, also after the hall was opened again)
       if (Rng.draw(seed, 'missed', c.stage, id) >= 1 / 3) return real(c);
-      lost.set(id, { stage: c.stage, answer: Rng.draw(seed, 'answer', c.stage, id) });
-      return { out: [], notices: [], changed: { stages: [], runs: [] } };
+      lost.set(id, { stage: c.stage, tUs: c.tUs, answer: Rng.draw(seed, 'answer', c.stage, id) });
+      return nothing;
     };
   }
   // what the desk says about a late first crossing, and what somebody answers
