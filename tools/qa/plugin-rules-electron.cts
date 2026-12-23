@@ -81,7 +81,11 @@ if (!process.versions.electron) {
       };
       const choose = (name: string, v: string) => run(`const x=document.querySelector('dialog [data-in="${name}"]');x.value='${v}';x.dispatchEvent(new Event('change',{bubbles:true}));`); // prettier-ignore
       async function shot(name: string) {
-        for (const [w, theme] of [[1600, 'dark'], [900, 'light']] as const) { // prettier-ignore
+        for (const [w, theme] of [
+          [1600, 'dark'],
+          [900, 'light']
+        ] as const) {
+          // prettier-ignore
           win.setContentSize(w, 1000);
           await run(`state.settings.theme='${theme}';applyTheme();`);
           await wait(350);
@@ -112,7 +116,12 @@ if (!process.versions.electron) {
         await has('dialog', 'Stage rules from a plugin');
         const value = (name: string) => run(`return document.querySelector('dialog [data-in="${name}"]').value;`);
         assert.equal(await value('penalties.plugin'), '', 'off until somebody switches it on');
-        for (const [n, says] of [['wrong', 'Unknown rule value: password'], ['slow', 'timed out'], ['crash', '']]) { // prettier-ignore
+        for (const [n, says] of [
+          ['wrong', 'Unknown rule value: password'],
+          ['slow', 'timed out'],
+          ['crash', '']
+        ]) {
+          // prettier-ignore
           const from = Date.now();
           await choose('penalties.plugin', 'test.' + n);
           await until(async () => (await value('penalties.plugin')) === '' && (!says || (await text()).includes(says)), n + ' is refused');
@@ -138,7 +147,9 @@ if (!process.versions.electron) {
         // ---- the sample night with these rules (in memory) ----
         const champ = Scene.championship();
         champ.overrides = { ...champ.overrides, 'champ.plugin': book['champ.plugin'] };
-        await run(`const c=${JSON.stringify(champ)};c.cfg=RallyRulebook.resolve(null,c.overrides).cfg;RallyResults.setChampionship(()=>c);`);
+        await run(
+          `const c=${JSON.stringify(champ)};c.cfg=RallyRulebook.resolve(null,c.overrides).cfg;RallyResults.setChampionship(()=>c);`
+        );
         const scene = Scene.night('provisional', { 'penalties.plugin': book['penalties.plugin'] });
         await run(`const x=${JSON.stringify(scene)};window.qaStore=HallControl.store();
           await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,records:x.records,store:HallStore.memory()});
@@ -159,9 +170,14 @@ if (!process.versions.electron) {
         await click('dialog[open] [data-save]');
         await until(async () => (await lines()).find(l => l.id === first.id)?.off, 'taken off');
         assert.equal(await time(), Math.round((before - first.us) / 10000) * 10000, 'the seconds are gone from the time (shown to 0.01 s)');
-        await run(`const h=HallControl.session(),a=AuditTrail.lines(h.hall.audit()).find(a=>a.correctionId&&!a.undoneBy&&a.action!=='undo');h.take(h.hall.undo(a.id,h.ctx()));await new Promise(r=>setTimeout(r,300));`);
+        await run(
+          `const h=HallControl.session(),a=AuditTrail.lines(h.hall.audit()).find(a=>a.correctionId&&!a.undoneBy&&a.action!=='undo');h.take(h.hall.undo(a.id,h.ctx()));await new Promise(r=>setTimeout(r,300));`
+        );
         assert.deepEqual([(await lines()).find(l => l.id === first.id)?.off, await time()], [false, before], 'undone');
-        assert.match(await run(`return JSON.stringify(HallControl.session().hall.audit().slice(-2));`), /Class handicap \(Club rally rules\)/);
+        assert.match(
+          await run(`return JSON.stringify(HallControl.session().hall.audit().slice(-2));`),
+          /Class handicap \(Club rally rules\)/
+        );
 
         // ---- the points, the export and the final check ----
         await click('[data-page="championship"]');
@@ -171,7 +187,11 @@ if (!process.versions.electron) {
         await click('[data-points]');
         await run(`document.querySelector('dialog.rq-ask textarea').value='He had a warning';document.querySelector('dialog.rq-ask [type=submit]').click();await new Promise(r=>setTimeout(r,600));`); // prettier-ignore
         await has('.rq-main', 'Let them count…');
-        assert.match(await run(`return ResultsReport.report(RallyResults.book(),false);`), /Class handicap \(Club rally rules\)/, 'in the report');
+        assert.match(
+          await run(`return ResultsReport.report(RallyResults.book(),false);`),
+          /Class handicap \(Club rally rules\)/,
+          'in the report'
+        );
         await click('[data-page="check"]');
         await has('.rq-main', 'Rules from a plugin', 'Club rally rules 1.0.0');
         await shot('4-check');
@@ -183,7 +203,9 @@ if (!process.versions.electron) {
         assert.equal(await run(`const h=HallControl.session();h.take(h.hall.recalculate({},h.ctx()));return JSON.stringify(h.hall.results());`), same, 'calculated again without the plugin: the same'); // prettier-ignore
         await shot('5-gone');
         // (the store of the app again, with the stored rally)
-        await run(`await HallControl.close();const x=${JSON.stringify(scene)};await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,store:qaStore});await HallControl.close();state.tab='home';await render();await new Promise(r=>setTimeout(r,400));document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,800));`);
+        await run(
+          `await HallControl.close();const x=${JSON.stringify(scene)};await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,store:qaStore});await HallControl.close();state.tab='home';await render();await new Promise(r=>setTimeout(r,400));document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,800));`
+        );
         await click('[data-do="sub"][data-id="rulebooks"]');
         await click(`[data-do="edit"][data-id="${book.id}"]`);
         await click('[data-do="group"][data-id="penalties"]');

@@ -107,6 +107,7 @@
     "renderer/firststage.ts",
     "renderer/hall/serviceask.ts",
     "renderer/phonecard.ts",
+    "renderer/phonerun.ts",
     "renderer/formui.ts",
     "renderer/frame.ts",
     "renderer/gameart.ts",

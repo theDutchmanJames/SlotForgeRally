@@ -6,6 +6,7 @@ const ServiceAskLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   const P: typeof PhoneCardLib = node ? require!('../phonecard.js') : root.PhoneCard;
+  const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   type Session = ReturnType<typeof HallRunLib.create>;
   type Card = SF.RallyServiceCard;
   interface Ask extends SF.RallyPhoneAsk {
@@ -66,14 +67,14 @@ const ServiceAskLib = (function (root: any) {
     return { ok: true };
   }
   /** the desk accepts a card; '' or why not */
-  function accept(s: Session, v: { entryId: string; loop: number }): string {
+  function accept(s: Session, v: { entryId: string; loop: number }, by = s.ctx().by): string {
     const a = askOf(s, v);
     if (a?.state !== 'waiting') return 'This card does not wait any more.';
     const x = inputOf(s),
       stop = G.stopsOf(x, a.entryId).find(o => o.loop === a.loop),
       card = stop && P.check(stop, x.cfg.game, a.card);
     if (stop?.state === 'open' && !card) return 'This card is not possible any more: the car or the rules changed after it was sent.';
-    const error = store(s, a.entryId, a.loop, card && stop ? worn(card, stop) : a.card, `Phone, accepted by ${s.ctx().by}`);
+    const error = store(s, a.entryId, a.loop, card && stop ? worn(card, stop) : a.card, `Phone, accepted by ${by}`);
     if (!error) set(a, 'accepted');
     return error;
   }
@@ -88,6 +89,17 @@ const ServiceAskLib = (function (root: any) {
     if (!error && a) set(a, 'desk');
     return error;
   }
+  /** the cards that wait, for the Director's page on a phone (RallyFrame.asks); null: none */
+  function list(s: Session): SF.RallyFrameAsk[] | null {
+    if (![...mapOf(s).values()].some(a => a.state === 'waiting')) return null;
+    const x = inputOf(s);
+    const out = waiting(s, x).map(a => {
+      const stop = G.stopsOf(x, a.entryId).find(v => v.loop === a.loop)!,
+        look = G.look(x, stop, a.card);
+      return { entryId: a.entryId, loop: a.loop, wall: a.wall, text: P.text(x.cfg, stop, a.card), time: a.loop && x.cfg.game.service.mode !== 'off' ? `${T.mmss(look.minutes * 60000)} of ${T.mmss(look.budget * 60000)}${look.lateMin ? ` · ${look.lateMin} min late` : ''}` : '' }; // prettier-ignore
+    });
+    return out.length ? out.sort((a, b) => a.wall - b.wall) : null;
+  }
   /** what the phones get (RallyFrame.phone) */
   function frame(s: Session, atOnce: boolean): SF.RallyFramePhone | null {
     const x = inputOf(s);
@@ -98,7 +110,7 @@ const ServiceAskLib = (function (root: any) {
     });
   }
 
-  const api = { run, accept, refuse, keep, waiting, askOf, frame, turn: () => turn };
+  const api = { run, accept, refuse, keep, waiting, askOf, list, frame, turn: () => turn };
   root.ServiceAsk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -318,31 +318,8 @@ const ResultsPagesLib = (function (root: any) {
     return `<div class="rq-box"><header><b>Points from a plugin</b><small>PL in the table; on top of the points of the place</small></header><div class="rq-scroll"><table class="rq-t rq-small"><thead><tr><th>Driver</th><th>Why</th><th class="rq-n">Points</th><th></th></tr></thead><tbody>${rows.map(({ s, x }) => `<tr class="rq-row${x.removed ? ' rq-dim' : ''}"><td>${esc(name(s.driverId))}</td><td>${esc(x.label)}</td><td class="rq-n">${x.removed ? `<s>${signed(x.pts)}</s>` : signed(x.pts)}</td><td>${b.isFinal ? '' : `<button type="button" class="btn sm ghost" data-points="${esc(x.id)}" data-how="${x.removed ? 'on' : 'off'}">${x.removed ? 'Let them count…' : 'Take off…'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>`; // prettier-ignore
   }
 
-  // how an effect came to its time, from what the engine kept with it
-  function how(b: Book, stageNo: number, x: SF.RallyEffect): string {
-    const d = x.detail as Record<string, any>, // any: each kind of effect keeps other values
-      n = (v: unknown) => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : ''),
-      low = (v: unknown) =>
-        String(v)
-          .replace(/([A-Z])/g, ' $1')
-          .toLowerCase(),
-      surface = b.stageOf(stageNo).surface,
-      pct = typeof d.pct === 'number' ? `+${n(d.pct)} %` : '',
-      lane = typeof d.lap === 'number' ? `lap ${d.lap}${typeof d.lane === 'number' ? `, lane ${d.lane}` : ''}` : '';
-    const own: Record<string, string[]> = {
-      puncture: [lane, typeof d.chance === 'number' ? `chance ${Math.round(d.chance * 1000) / 10} %, drawn from seed ${b.event.seed}` : '', d.wear ? `${Math.round(d.wear)} % worn on ${surface}` : '', d.spare ? 'the spare wheel went on' : pct ? `${pct} on the rest of the stage` : ''],
-      wrongTyre: [`${low(b.cfg.game.tyres.table[d.compound]?.label || d.compound)} on ${surface}${d.weather && d.weather !== 'dry' ? `, ${low(d.weather)}` : ''}`, pct],
-      worn: [`worn ${n(d.wear)} %`, pct],
-      fuelWeight: [n(d.fuelL) && `${n(d.fuelL)} L on board`, pct],
-      carried: ['from an earlier stage', pct && `${pct} a level`],
-      weather: [pct]
-    }; // prettier-ignore
-    const said = own[x.kind] || [
-      d.part ? `${low(d.part)}, level ${n(d.levels)}` : '',
-      pct && d.part ? `${pct} a level on the rest of the stage` : pct
-    ];
-    return [...said, d.showOnly ? 'what the show only systems would add' : ''].filter(Boolean).join(' · ');
-  }
+  // how an effect came to its time (phonerun.ts: the phone of the racer says it in the same words)
+  const how = (b: Book, stageNo: number, x: SF.RallyEffect): string => PhoneRun.how(b.cfg, b.stageOf(stageNo).surface, x, b.event.seed);
   // the laps of a run, with where the puncture was
   function lapsOf(b: Book, stageNo: number, r: SF.RallyResult): string {
     const laps = r.laps || [],

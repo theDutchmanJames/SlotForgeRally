@@ -415,6 +415,7 @@ async function applyNetNow() {
       pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
       onCommand: (c: SF.RallyPhoneCommand) => rallyAsker.ask(c),
       service: () => lifecycle.settings().phoneService === true,
+      effects: () => lifecycle.settings().phoneService === true || lifecycle.settings().phoneEffects === true,
       onCard: (c: SF.RallyPhoneCard) => rallyAsker.ask(c),
       onViewers: () => tellMain('screens:network'),
       onShown: (id: string, shown: SF.LiveShown | null) => void liveWindows.setShown(id, shown)
@@ -1516,7 +1517,7 @@ function registerSettingsAndNetHandlers() {
     if (patch && 'livePages' in patch) {
       net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
       net.server?.rallyRefresh();
-    } else if (patch && 'phoneService' in patch) net.server?.rallyRefresh(); // (the service cards go, or come)
+    } else if (patch && ('phoneService' in patch || 'phoneEffects' in patch)) net.server?.rallyRefresh(); // (the service cards go, or come)
     return s;
   });
   ipcMain.handle('net:status', () => netStatus());

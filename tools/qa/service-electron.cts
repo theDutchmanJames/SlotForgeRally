@@ -295,8 +295,65 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         'nothing can be pressed any more'
       );
       await snap('24-phone-closed');
+      // ---- the Director's page on a phone: nothing before the password, then the card of car 5 is refused, and the next one accepted ----
+      await run(`state.settings=await api.setSettings({netPassword:'2580'});`);
+      await on(`localStorage.setItem('sf-rally-car','5');location.hash='#rally';`);
+      await phone.webContents.reload();
+      const send = async (litres: number) => {
+        await until('the first page', 'body', /My car/i);
+        await tap('[data-go=mycar]');
+        await until('the card of car 5', '.lp-sv', /car 5/i);
+        while (!(await on(`return document.querySelector('.lp-sv-step output').textContent.startsWith('${litres}');`))) await tap('[data-pc=more]'); // prettier-ignore
+        await tap('[data-pc-send]');
+        await until('that it waits', '.lp-sv-say', /Sent to the desk/);
+        await tap('[data-go=desk]');
+      };
+      await send(25);
+      await tap('.lp-tile[data-go=director]');
+      await until('the login', '.lp-lock', /Director/i);
+      assert.equal(await on(`return !!document.querySelector('[data-ask]');`), false, 'nothing before the password');
+      await on(`document.querySelector('[data-pass]').value='2580';`);
+      await tap('[data-key=go]');
+      await until('the card that waits', '.lp-asks', /1 waiting.*25 L/i);
+      await until('the line at the top', '.lp-bar', /1 service card below/i);
+      await snap('25-director-card');
+      await tap('[data-ask=refuseCard]');
+      await until('that it is gone', 'body', /^(?!.*Service cards from phones)/is);
+      assert.equal(await run(`return HallControl.session().hall.event().service['e5@1']??null;`), null);
+      await tap('[data-go=desk]');
+      await send(26);
+      await tap('.lp-tile[data-go=director]');
+      await until('the next card', '.lp-asks', /26 L/);
+      await wait(800);
+      await tap('[data-ask=acceptCard]');
+      await until('that it is gone', 'body', /^(?!.*Service cards from phones)/is);
+      assert.deepEqual(await run(`const c=HallControl.session().hall.event().service['e5@1'];return [c.fuelL,c.by];`), [26, 'Phone, accepted by Director (phone)']); // prettier-ignore
+
+      // ---- your run with an effect (picture H): off, by its own switch, and with the service card ----
+      await run('await HallControl.close();');
+      await run(`state.settings=await api.setSettings({phoneService:false});`);
+      await run(Hall.openScene(Scene.puncture('clock')));
+      await on(`location.hash='#rally';`);
+      await phone.webContents.reload();
+      await until('the first page', 'body', /My car/i);
+      await tap('[data-go=mycar]');
+      await until('My car', 'body', /My time card/i);
+      assert.equal(await on(`return !!document.querySelector('.lp-chips,.lp-rn');`), false, 'off by default'); // prettier-ignore
+      await run(`state.tab='live';await render();document.querySelector('[data-do=network]')?.click();`);
+      await wait(400);
+      await click('[data-phone=phoneEffects]');
+      await wait(500);
+      await looks('26-the-switches', () => 1000, `document.querySelector('[data-phone=phoneEffects]').scrollIntoView({block:'center'});`);
+      await run(`state.tab='hall';await render();`);
+      await until('the chips', '.lp-chips', /My runs.*Time card/i);
+      await tap('.lp-chips [data-tab=run]');
+      await until('the run', '.lp-rn', /53\.40.*Measured.*52\.18.*Puncture · lap 1, lane 2.*\+1\.22.*53\.40/i);
+      assert.equal(await on(`return !!document.querySelector('.lp-rn-go,[data-tab=card]');`), false, 'no service card with this switch');
+      await run(`state.settings=await api.setSettings({phoneService:true});`);
+      await until('the way to the card', '.lp-rn-go', /My Service card/i);
+      await snap('27-phone-your-run');
       phone.destroy();
-      await run(`state.settings=await api.setSettings({netOn:false,phoneService:false});`);
+      await run(`state.settings=await api.setSettings({netOn:false,phoneService:false,phoneEffects:false});`);
       assert.deepEqual(errors, []);
       console.log('PASS service (pictures in ' + out + ')');
       clearTimeout(timer);

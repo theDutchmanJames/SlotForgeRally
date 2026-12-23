@@ -87,6 +87,8 @@ declare namespace SF {
     phoneService?: boolean;
     /** … and their card counts at once, without the desk (default off) */
     phoneServiceNow?: boolean;
+    /** My car shows what the game systems did to the runs of the car (default off; always on with phoneService) */
+    phoneEffects?: boolean;
     // views and screens
     dbView?: string;
     directorView?: string;

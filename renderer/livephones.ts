@@ -5,6 +5,7 @@ const LivePhonesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const Pc: typeof PhoneCardLib = node ? require!('./phonecard.js') : root.PhoneCard;
+  const Pr: typeof PhoneRunLib = node ? require!('./phonerun.js') : root.PhoneRun;
   const F: typeof RallyFrameLib = node ? require!('./rallyframe.js') : root.RallyFrame;
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
   const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
@@ -28,6 +29,8 @@ const LivePhonesLib = (function (root: any) {
     /** the service card that was changed here and is not sent yet, and why it could not be sent */
     card?: SF.RallyServiceCard | null;
     error?: string;
+    /** why a service card could not be accepted or refused (Director) */
+    askError?: string;
   }
   const FRESH_MS = 15 * 60000; // (Just finished: for a quarter of an hour, or until something is next)
 
@@ -172,10 +175,16 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         return `<div class="lp-tc${c?.status ? '' : ' nx'}">${chip(s, 'sm')}<span>${esc(s.name)}<small>${esc(note)}</small></span><b class="${c?.win ? 'w' : ''}">${on && s.state === 'Running' ? running(s) : resultCell(f, c)}</b><span class="p${c?.win ? ' w' : ''}">${c?.pos ? 'P' + c.pos : ''}</span></div>`;
       })
       .join('');
-    // (My car has two sides while racers may choose here; at service it opens on the card)
+    // (My car has more sides with the game systems: at service it opens on the card, and after a run that they changed on that run)
     const mine = f.phone?.cars[me],
-      side = !mine ? 'time' : v.tab === 'card' || v.tab === 'time' ? v.tab : mine.stop.state === 'open' ? 'card' : 'time',
-      sides = mine ? chips([['card', 'Service card'], ['time', 'Time card']], side) : ''; // prettier-ignore
+      ran = f.effects?.[me],
+      has = [...(mine ? [['card', 'Service card']] : []), ...(ran ? [['run', 'My runs']] : []), ['time', 'Time card']] as [
+        string,
+        string
+      ][],
+      side = has.some(x => x[0] === v.tab) ? v.tab : mine?.stop.state === 'open' ? 'card' : n.kind === 'done' && ran?.[0].stage === n.stage?.stage && f.event.state !== 'final' ? 'run' : 'time', // prettier-ignore
+      sides = has.length > 1 ? chips(has, side) : '';
+    if (side === 'run') return `${sides}${Pr.html(f, me)}${mine ? '<button type="button" class="btn lp-rn-go" data-tab="card">My Service card</button>' : ''}<button type="button" class="lp-link" data-me="">Follow another car</button>`; // prettier-ignore
     if (side === 'card') return `${sides}${Pc.html(f, me, v.card, v.error)}<button type="button" class="lp-link" data-me="">Follow another car</button>`; // prettier-ignore
     return `${sides}<section class="lp-news ${n.kind}"><div class="k"><i></i>${esc(n.k)}</div><h2>${n.stage ? chip(n.stage, 'lg') : ''}<span>${esc(n.title)}</span>${n.stage?.state === 'Running' && n.stage.run?.entryId === me ? running(n.stage) : ''}</h2><p>${esc(n.text)}</p></section>
 <div class="lp-facts"><div><small>Overall</small><b>${place(row)}</b><em>${row?.gapUs ? gap(f, row.gapUs) : row?.progress || (row?.pos === 1 ? 'leads' : '')}</em></div><div><small>${esc(name)}</small><b>${own?.classPos ? 'P' + own.classPos : place(own)}</b><em>${own?.gapUs ? gap(f, own.gapUs) : own?.progress || (own?.pos === 1 && second?.gapUs ? `by ${time(f, second.gapUs)}` : '')}</em></div><div><small>Total so far</small><b class="t">${total(f, row?.done ? row.soFarUs : null)}</b><em>${row?.done || 0} of ${f.event.of}</em></div></div>${Fs.ofFrame(f) ? `<p class="lp-hint">${Fs.frameWords(f)}.</p>` : ''}
@@ -285,8 +294,10 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       act = capsOf(s);
     const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${f.stages.map(x => `<button type="button" data-tab="${x.stage}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}"><b>${x.stage}</b><small>${esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
     const last = s.last && s.last.entryId !== s.run?.entryId ? `<div class="lp-q"><small>Last</small>${plate(f.cars[s.last.entryId].no)}<span>${esc(f.cars[s.last.entryId].name)} ${esc(resultCell(f, f.cells[s.last.entryId]?.[f.stages.indexOf(s)]))}</span><button type="button" class="btn sm" data-fix="${esc(s.last.entryId)}">Correct</button></div>` : ''; // prettier-ignore
-    return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p><section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>`; // prettier-ignore
+    return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p><section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>${asked(v)}`; // prettier-ignore
   }
+  // the service cards that racers sent; below the buttons of the stage, which never move when a card comes in
+  const asked = (v: View) => (v.f.asks?.length ? `<section class="lp-card lp-asks"><div class="lp-sh"><span>Service cards from phones</span><span>${v.f.asks.length} waiting</span></div>${v.f.asks.map(a => `<div class="lp-ask">${plate(v.f.cars[a.entryId].no)}<span><b>${esc(v.f.cars[a.entryId].name)}</b><small>${hm(v.f, a.wall)} · ${a.loop ? `after loop ${a.loop}` : 'before the start'}${a.time ? ' · ' + esc(a.time) : ''}</small><em>${esc(a.text)}</em></span>${['refuseCard', 'acceptCard'].map(k => `<button type="button" class="btn" data-ask="${k}" data-car="${esc(a.entryId)}" data-loop="${a.loop}" data-sent="${a.wall}">${k === 'acceptCard' ? 'Accept' : 'Refuse'}</button>`).join('')}</div>`).join('')}</section>` : '') + (v.askError ? `<p class="lp-err" role="alert">${esc(v.askError)}</p>` : ''); // prettier-ignore
 
   const DRAW: Record<Exclude<Page, 'rules'>, (v: View) => string> = {
     desk,
@@ -313,7 +324,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       case 'next':
         return f.slot ? `Slot ${f.slot.n} of ${f.slot.of}` : f.event.name;
       case 'director':
-        return 'These buttons change the rally';
+        return f.asks?.length ? `${T.plural(f.asks.length, 'service card')} below` : 'These buttons change the rally';
       default:
         return f.event.name;
     }
@@ -341,6 +352,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       passwordSet = true,
       draft: { of: string; card: SF.RallyServiceCard } | null = null, // (the service card as it is pressed here, for one stop of one car)
       cardError = '',
+      askError = '',
+      restUntil = 0, // (after a service card was answered: the next one moves up under the finger)
       called = '',
       waiting = false;
     view.innerHTML =
@@ -376,7 +389,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const f = feed.frame();
       if (!f) return null;
       const mine = me(f);
-      return { f, now: feed.nowUs(), me: mine, tab: tabs[page] || 'all', pages: pages(), buzz: keep('sf-rally-buzz') !== 'off', card: draft && draft.of === stopKey(f, mine) ? draft.card : null, error: cardError }; // prettier-ignore
+      return { f, now: feed.nowUs(), me: mine, tab: tabs[page] || 'all', pages: pages(), buzz: keep('sf-rally-buzz') !== 'off', card: draft && draft.of === stopKey(f, mine) ? draft.card : null, error: cardError, askError }; // prettier-ignore
     };
     function here() {
       const v = viewOf(),
@@ -479,6 +492,17 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const why = a.error || 'That did not work.';
       if (a.anyway && args.entryId && (await Dialog.confirm(`${why}\n\nThe Director can call the car anyway. That is written in the audit trail.`, { title: 'Call it anyway?', ok: 'Call the car', cancel: 'Leave it' }))) return send(s, commands, { ...args, override: true, reason: why.slice(0, 300) }); // prettier-ignore
       say(why, true);
+    }
+    // a service card of a racer: accept or refuse the one that is shown
+    async function answerCard(d: DOMStringMap): Promise<void> {
+      const v = viewOf();
+      if (!v || waiting || performance.now() < restUntil) return;
+      waiting = true;
+      const a = await api.rallyCommand!({ stage: stageFor(v).stage, commands: [d.ask as 'acceptCard' | 'refuseCard'], args: { entryId: d.car, loop: Number(d.loop), sent: Number(d.sent) } }); // prettier-ignore
+      waiting = false;
+      restUntil = performance.now() + 700;
+      askError = a.ok ? '' : a.error || 'That did not work.';
+      draw();
     }
     // a small window with fields; gives the form, or null
     function sheet(title: string, html: string, ok: string): Promise<FormData | null> {
@@ -599,6 +623,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         scrollTo(0, 0);
       } else if (d.pc) choose(d.pc);
       else if ('pcSend' in d) choose('');
+      else if (d.ask) answerCard(d);
       else if (d.cap) cap(d.cap);
       else if (d.fix) {
         const v = viewOf();

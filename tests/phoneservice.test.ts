@@ -13,6 +13,8 @@ const { createServer } = require('../server.js'),
   G = require('../renderer/rallygame.js'),
   P = require('../renderer/phonecard.js'),
   Ask = require('../renderer/hall/serviceask.js'),
+  Mine = require('../renderer/phonerun.js'),
+  Phone = require('../renderer/hall/hallphone.js'),
   Card = require('../renderer/hall/servicecard.js'),
   Pages = require('../renderer/livephones.js'),
   H = require('../renderer/rally/hall.js'),
@@ -27,8 +29,8 @@ function open(scene: Any = Night.service()) {
   const hall = H.restore(scene.snapshot, 0),
     s: Any = Run.create({ hall, clock: Run.clock({ wall: scene.wall, us: 0, steady: () => 0 }), store: Store.memory() });
   s.start();
-  const on = () => ({ service: settings.phoneService === true, atOnce: settings.phoneServiceNow === true }),
-    frames = F.create({ hall, phone: () => (on().service ? Ask.frame(s, on().atOnce) : null) });
+  const on = () => ({ service: settings.phoneService === true, atOnce: settings.phoneServiceNow === true, effects: settings.phoneService === true || settings.phoneEffects === true }), // prettier-ignore
+    frames = F.create({ hall, phone: () => (on().service ? Ask.frame(s, on().atOnce) : null), effects: () => (on().effects ? Mine.of(s.scene(1)) : null), asks: () => (on().service ? Ask.list(s) : null) }); // prettier-ignore
   return {
     s,
     hall,
@@ -54,14 +56,17 @@ const server = createServer({
     screen: () => null,
     paused: () => false,
     pages: () => S.pages(settings.livePages),
-    onCommand: async () => ({ ok: true }),
+    onCommand: async (c: Any) => Phone.run(night.s, c),
     service: () => settings.phoneService === true,
+    effects: () => settings.phoneService === true || settings.phoneEffects === true,
     onCard: async (c: Any) => (got.push(c), Ask.run(night.s, c, night.on()))
   }
 });
 let port = 0;
 const ready = server.listen(0, '127.0.0.1').then((p: number) => (port = p));
+const lines: Any[] = []; // (every phone that listens: one a failed test left open would keep the run waiting)
 after(async () => {
+  for (const r of lines) r.destroy();
   server.close();
   await night.s.stop();
 });
@@ -88,6 +93,7 @@ async function phone(car: string): Promise<Any> {
     });
   });
   req.on('error', () => {});
+  lines.push(req);
   while (!id || !f) await new Promise(r => setTimeout(r, 5));
   const here = (view: string, of = '') => post('/api/here', { id, view, of });
   if (car) await here('mycar', car);
@@ -253,6 +259,90 @@ test('counting at once: a second setting; a card of the desk is never written ov
   a.close();
 });
 
+test('the Director accepts and refuses a card on a phone: behind the password, and only the card that was on the page', async () => {
+  const a = await phone('5'),
+    dir = await phone('');
+  settings.netPassword = 'let me in';
+  const keep = { tyres: 'keep', fuelL: 0, repair: [] },
+    ask = () => night.frame().asks?.find((v: Any) => v.entryId === 'e5'),
+    press = (name: string, more: Any = {}, token = '') => post('/api/rally', { token, cmd: { stage: 1, commands: [name], args: { entryId: 'e5', loop: 1, sent: ask()?.wall, ...more } } }); // prettier-ignore
+  assert.equal((await a.send({ ...keep, fuelL: 30 }))[0], 200);
+  assert.match(ask().text, /keep the tyres.*30 L/);
+  assert.match(ask().time, /^\d+:\d\d of 30:00/);
+  // without the login: not in the cut, and no press is taken
+  await dir.here('director', '1');
+  assert.equal((await dir.now()).asks, null, 'the Director page before the login');
+  assert.equal((await a.now()).asks, null, 'a racer');
+  for (const token of ['', 'x'.repeat(48)]) assert.equal((await press('acceptCard', {}, token))[0], 401);
+  assert.ok(ask(), 'it still waits');
+  const { token } = (await post('/api/auth', { password: 'let me in' }))[1];
+  await post('/api/here', { id: dir.id, view: 'director', of: '1', token });
+  const seen = await dir.now();
+  assert.ok(seen.asks.some((v: Any) => v.entryId === 'e5'));
+  assert.match(
+    Pages.DRAW.director({ f: seen, now: 0, me: null, tab: '1', pages: S.pages({}), buzz: false }),
+    /data-ask="acceptCard" data-car="e5"/
+  );
+  for (const more of [{ loop: -1 }, { loop: '1' }, { sent: 'x' }, { sent: undefined }, { entryId: undefined }]) assert.equal((await press('acceptCard', more, token))[0], 400, JSON.stringify(more)); // prettier-ignore
+  assert.match((await press('acceptCard', { sent: 1 }, token))[1].error, /sent another card meanwhile/);
+  assert.equal(night.hall.event().service['e5@1'], undefined);
+  assert.deepEqual(await press('refuseCard', {}, token), [200, { ok: true }]);
+  assert.equal((await a.now()).phone.cars.e5.ask.state, 'refused');
+  assert.match((await press('acceptCard', { sent: 1 }, token))[1].error, /does not wait/);
+  await a.send({ ...keep, fuelL: 31 });
+  assert.deepEqual(await press('acceptCard', {}, token), [200, { ok: true }]);
+  assert.deepEqual([night.hall.event().service['e5@1'].fuelL, night.hall.event().service['e5@1'].by], [31, 'Phone, accepted by Director (phone)']); // prettier-ignore
+  settings.netPassword = '';
+  for (const p of [a, dir]) p.close();
+});
+
+test('the runs with their effects: a phone gets it of the car it follows, and only when the club lets it', async () => {
+  const x = open(Night.puncture('clock')),
+    all = Mine.of(x.s.scene(1)),
+    r = x.hall.results().find((v: Any) => v.runId === `e5@${all.e5[0].stage}`);
+  // the sum is the stage time of the engine; the line says where
+  const added = all.e5[0].lines.filter((l: Any) => l.counted).reduce((n: number, l: Any) => n + l.us, 0);
+  assert.deepEqual([all.e5.length, all.e5[0].stage, r.measuredUs, r.shownUs], [1, 3, 52184000, 53400000]);
+  assert.ok(added > 0 && Math.abs(r.measuredUs + added - r.shownUs) <= 10000);
+  assert.match(all.e5[0].lines[0].label, /^Puncture · lap \d/);
+  assert.ok(!JSON.stringify(all).includes('seed'), 'how it was drawn stays in Results');
+  const off = open(Night.at('20:27', {}));
+  assert.equal(Mine.of(off.s.scene(1)), null, 'the game systems are off');
+  await off.s.stop();
+  // the page
+  settings.phoneEffects = true;
+  settings.phoneService = false;
+  const f = structuredClone(x.frame()),
+    html = (tab = 'all') => Pages.DRAW.mycar({ f, now: 0, me: 'e5', tab, pages: S.pages({}), buzz: true });
+  assert.equal(f.phone, null, 'the service cards stay off');
+  assert.match(html('run'), /Measured.*Puncture · lap \d.*Stage time.*Total after/s);
+  assert.ok(!html('run').includes('My Service card'));
+  f.effects.e5[0].lines[0].label = f.effects.e5[0].lines[0].hint = f.cars.e5.car = f.cars.e5.name = '<img src=x onerror=alert(1)>';
+  assert.ok(!html('run').includes('<img'));
+  await x.s.stop();
+  // through the server (the night of the service examples: every car that ran has effects)
+  const one = Object.keys(Mine.of(night.s.scene(1)));
+  assert.ok(one.length > 2);
+  const no = (id: string) => String(night.frame().cars[id].no),
+    a = await phone(no(one[0])),
+    none = await phone('');
+  assert.deepEqual(Object.keys((await a.now()).effects), [one[0]]);
+  assert.equal((await none.now()).effects, null);
+  await a.here('mycar', no(one[1]));
+  assert.deepEqual(Object.keys((await a.now()).effects), [one[1]]);
+  await a.here('standings', no(one[1]));
+  assert.equal((await a.now()).effects, null);
+  // (also when the frame still has them: the server looks at the setting itself)
+  await a.here('mycar', no(one[1]));
+  const f2 = night.frame();
+  settings.phoneEffects = false;
+  assert.equal(Cut.cutter(Cut.ofPages(S.pages({}), true))(f2).effects, null, 'no page asks for it');
+  server.rallyRefresh();
+  assert.equal((await a.now()).effects, null, 'switched off');
+  settings.phoneService = true;
+  for (const p of [a, none]) p.close();
+});
+
 test('from the moment the car is called nothing is taken, and a card that waited is too late', async () => {
   const a = await phone('7');
   await a.send(SEVEN);
@@ -287,7 +377,7 @@ test('the page: it opens on the card at service, the numbers are the ones of the
   f.cars.e7.name = bad;
   f.phone.rules.tyres.table = { [bad]: { label: bad, gravel: 0, tarmac: 0, snow: 0, wet: 0 }, ...f.phone.rules.tyres.table };
   assert.ok(!view('card', SEVEN, bad).includes('<img'));
-  f.phone = null;
+  f.phone = f.effects = null;
   assert.match(view('all'), /My time card/, 'switched off: the page as it was');
   await x.s.stop();
 });

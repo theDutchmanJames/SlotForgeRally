@@ -165,7 +165,7 @@ html body.app-shell>header>#tabs .mb-right>.tab.onair[aria-current]{box-shadow:0
 /* ---- on a phone ---- */
 body.lp-body{overflow-y:auto}
 body.lp-body>#view{max-width:none;margin:0;padding:0}
-.lp{display:grid;gap:10px;max-width:640px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 28px;font-size:13px}
+.lp,.lp>[data-part=body]{grid-template-columns:minmax(0,1fr)}.lp{display:grid;gap:10px;max-width:640px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 28px;font-size:13px}
 .lp [data-part=body]{display:grid;gap:10px;min-width:0}.lp [data-part=body]>*{min-width:0}
 .lp:has(.lp-hall){max-width:none}
 .lp :is(h2,p,section){margin:0}.lp section{padding:0;box-shadow:none}
@@ -278,3 +278,12 @@ dialog.lp-sheet{width:min(440px,calc(100vw - 24px));max-width:none;padding:16px;
 .lp-why{display:flex;flex-wrap:wrap;gap:6px}html .lp-why button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);box-shadow:none;color:var(--ink);font-size:12.5px;cursor:pointer}
 .lp-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}html .lp-two .btn{min-height:46px;justify-content:center}
 :is(.lsm,.lp,.lp-sheet,.ls-dlg) :is(button,input,select,[tabindex]):focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
+/* the runs of the followed car with what the game systems did (phonerun.ts), and the service cards that wait on the Director's page */
+.lp-rn>header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}.lp-rn>header>span:last-child{min-width:0}.lp-rn header b,.lp-rn small{display:block}.lp-rn small{font-size:12px;color:var(--muted)}
+.lp-rn-s{display:flex;align-items:center;gap:8px;padding:12px 12px 0}.lp-rn-s .ls-pill{margin-left:auto;text-transform:capitalize}
+.lp-rn-t{padding:10px 12px 12px;text-align:center}.lp-rn-t b{display:block;font:600 46px/1.15 'SF Roboto Mono',Consolas,monospace;letter-spacing:-.02em}
+.lp-rn-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent);font-size:13.5px}.lp-rn-l:first-child{border-top:0}.lp-rn-l>span{flex:1;min-width:0;overflow-wrap:anywhere}.lp-rn-l b{font-weight:600}.lp-rn-l small em{font-style:normal;padding:0 5px;border:1px dashed var(--muted);border-radius:5px}
+.lp-rn-l i{font:500 15px/1 'SF Roboto Mono',Consolas,monospace;white-space:nowrap}.lp-rn-l.add i{color:var(--warn)}.lp-rn-l.no i{color:var(--muted)}.lp-rn-l.sum i{font-weight:700}
+html .lp .lp-rn-go{width:100%;min-height:50px;margin:10px 0 0}
+.lp-ask{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent);font-size:13.5px}.lp-ask b,.lp-ask small,.lp-ask em{display:block;font-style:normal}.lp-ask small{font-size:12px;color:var(--muted)}.lp-ask em{margin-top:2px}html .lp .lp-ask .btn{min-height:46px;padding:0 12px}
+@media (max-width:480px){.lp-ask{grid-template-columns:auto minmax(0,1fr) minmax(0,1.6fr)}.lp-ask>span:nth-child(2){grid-column:2/4}.lp-ask .btn:nth-of-type(1){grid-column:1/3}}

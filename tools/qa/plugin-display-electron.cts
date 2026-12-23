@@ -132,7 +132,9 @@ async function go(win: Electron.BrowserWindow) {
     state.tab='custom';state.customSub='layouts';state.sideOpen=new Set(['opts']);
     state.editing={id:null,draft:qaLayout,sel:[qaLayout.widgets[0]],snap:false,dirty:true,drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[],chartDesigns:[]};await render();`);
   await says('#canvas', 'Par', 'Target', 'Provisional', 'made for a lap race');
-  await run(`const el=document.querySelector('[data-opt=plugin_sec_per_m]');if(!el)throw Error('No control for the target');el.value=4;for(const k of ['input','change'])el.dispatchEvent(new Event(k,{bubbles:true}));`);
+  await run(
+    `const el=document.querySelector('[data-opt=plugin_sec_per_m]');if(!el)throw Error('No control for the target');el.value=4;for(const k of ['input','change'])el.dispatchEvent(new Event(k,{bubbles:true}));`
+  );
   await until('the setting reaches the plugin', async () => (await run('return qaLayout.widgets[0].opt.plugin_sec_per_m;')) === 4);
   await wait(1200);
   for (const theme of ['dark', 'light']) {
@@ -149,14 +151,19 @@ async function go(win: Electron.BrowserWindow) {
   console.log('the page and the tool, with the sample rally');
   await run(`state.customSub='pluginpages';await render();`);
   await says('.pd-page-output', 'sample data', 'First split');
-  for (const [w, theme] of [[1600, 'dark'], [900, 'light']] as const) {
+  for (const [w, theme] of [
+    [1600, 'dark'],
+    [900, 'light']
+  ] as const) {
     win.setContentSize(w, 1000);
     await run(`state.settings.theme='${theme}';applyTheme();`);
     await shot(win, `page-${w}-${theme}`);
     assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), 'the page is not wider than the window');
   }
   win.setContentSize(1600, 1000);
-  await run(`state.settings.theme='dark';applyTheme();[...document.querySelectorAll('[data-page]')].find(b=>b.innerText.includes('Duration')).click();document.querySelector('[data-run]').click();`);
+  await run(
+    `state.settings.theme='dark';applyTheme();[...document.querySelectorAll('[data-page]')].find(b=>b.innerText.includes('Duration')).click();document.querySelector('[data-run]').click();`
+  );
   await says('.pd-page-output', 'minutes');
   await shot(win, 'tool');
   await run(`state.tab='settings';state.settingsSub='plugins';await render();`);

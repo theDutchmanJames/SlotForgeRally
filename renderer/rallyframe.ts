@@ -641,6 +641,8 @@ const RallyFrameLib = (function (root: any) {
         practice: keep(old?.practice, src.practice?.() ?? null),
         game: keep(old?.game, gameOf(event, cfg, view)),
         phone: keep(old?.phone, src.phone?.() ?? null),
+        effects: keep(old?.effects, src.effects?.() ?? null),
+        asks: keep(old?.asks, src.asks?.() ?? null),
         plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };
@@ -656,7 +658,7 @@ const RallyFrameLib = (function (root: any) {
     }
     return { frame };
   }
-  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'plugins'] as const; // prettier-ignore
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'plugins'] as const; // prettier-ignore
   const REASON: Record<string, string> = {
     breakdown: 'breakdown',
     maxTime: '',
