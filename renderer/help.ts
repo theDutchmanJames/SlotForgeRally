@@ -597,6 +597,12 @@ const Help = (() => {
           body: `<ul><li>The <b>Default rulebook</b> is built in and cannot be changed. Press <b>Copy</b> in <b>Race Setup, Rulebooks</b> to make your own. A rule that differs shows its default beside it.</li><li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally</b>. A stage can have rules of its own too, such as a shorter max time or a flying start (<b>Database, Stages</b>).</li><li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li></ul>`
         },
         {
+          id: 'rallygame',
+          title: 'Rally game systems',
+          note: 'Service, fuel, tyres, damage and weather',
+          body: `<ul><li>Five systems, all <b>off</b> until your rulebook switches them on. <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li><li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time. A car is closed when it is called on its next stage. Whoever has no card then gets the automatic service, or nothing: a rule of the rulebook.</li><li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li><li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li><li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night.</li></ul>`
+        },
+        {
           id: 'rallyclasses',
           title: 'Classes',
           note: 'Which cars compete with each other',

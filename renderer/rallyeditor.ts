@@ -69,7 +69,7 @@ const RallyEditorLib = (function (root: any) {
   };
 
   // ---- the widget list ----
-  const SUB = ['Stage', 'Standings', 'Event', 'Groups', 'Results', 'Director', 'Practice'];
+  const SUB = ['Stage', 'Standings', 'Event', 'Groups', 'Results', 'Director', 'Practice', 'Game systems'];
   function palette(row: boolean, folder: (name: string, buttons: string) => string): string {
     const reg = Wd().REGISTRY.filter((d: Any) => d.palette !== false && !d.hidden && (!row || (d.perLane && !d.layoutOnly)));
     const item = (d: Any) => `<button class="pal-it" data-add="${esc(d.type)}">${esc(d.label)}</button>`;

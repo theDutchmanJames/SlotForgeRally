@@ -61,7 +61,7 @@ test('the cards of the brief: car 7 in time, car 5 three minutes late, car 2 by 
   const s2 = stopOf(x, 'e2'),
     auto = G.autoFor(x, s2);
   assert.deepEqual([auto.tyres, auto.fuelL, auto.repair, G.look(x, s2, auto).minutes], ['keep', 12, [], 3]);
-  assert.deepEqual(G.causeOf(x, 'e5', 'gearbox'), { source: 'The Director', stage: 2 });
+  assert.deepEqual(G.causeOf(x, 'e5', 'gearbox'), { source: 'hit a rock', stage: 2 });
 });
 
 test('a stop waits for the loop before it and closes when the car is called', () => {

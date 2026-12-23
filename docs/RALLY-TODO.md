@@ -86,7 +86,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Names, avatars, teams, flags and make logos** in a widget need `people` in the source of the frame (`RallyFrame.create({ people })`): the host that opens an event has to fill it from the Database.
 - **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
 - **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
-- **Game-system widgets** are out of the widget list until WP8 gives them rally data (`palette: false` in `rallyadapt.ts`).
+- **Timing's fuel, tyre, damage and weather widgets** stay out of the widget list (`palette: false` in `rallyadapt.ts`); the Game systems folder (WP8) takes their place.
 - **Plugin widgets** show a dash in a rally: the plugin interface still sends lap-race values.
 - **Ambient sounds** still start at events of a lap race only.
 - **Out with the lap race (WP10):** the "(lap race)" values in the text variables and colour rules, the hidden calls (`lap: true`), `lapCards` in `editor.ts`, `resultsview.ts`, the lap part of `raceover.ts`.
@@ -100,3 +100,12 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP6**: "Show on Screen 2" on Stage results has no window to talk to yet.
 - **A penalty that waits for a run** (late out of parc fermé after the last run) blocks the final check, and no page can drop it yet (WP7c/WP8).
 - **Two windows**: a stored rally is read when it is opened; the storage refuses nothing if another window changed it since (`HallEventSave` has no revision).
+
+## From WP8 (rally game systems, step 1)
+
+- **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
+- **The phone (WP6)** keeps a card with `ServicePark.give(session, entryId, loop, card, by)`: '' or the reason why not. A `by` that begins with "phone" shows as "Sent from phone". `ServiceCard.card` draws it.
+- **The rulebook editor (WP7c)** gets the sections of the five systems, the seed and the luck switches (step 2), and the formulas in Calculations with worked examples.
+- **Home** gets the Weather and Tyres cards (step 3): `RallyGame.screen(...)` has the weather per stage and slot with the best compounds.
+- **Out in step 4:** `tyretemperature.ts`, `temperatureeditor.ts`, the lap-race widgets and the four schema entities.
+- **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `tools/qa/service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.

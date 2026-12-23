@@ -135,7 +135,10 @@ test('game effects: Measured · Effects · Stage time, and Show only as a dashed
       /Measured .* 52\.18 Puncture · chance 5\.9 %, drawn from seed 48213 \+1\.22 Fuel weight show only \(\+0\.21\) Stage time 53\.40/
     );
     assert.match(run, /Stage position 3 on measured time, 9 as it counts \(15 runs on Stage 3\)/);
-    assert.match(plain(P.stage(b, view({ stage: 3 }))), /Bram Mulder Citroën C4 WRC Modern 52\.18 Puncture \+1\.22 Fuel weight \+0\.21 53\.40/);
+    assert.match(
+      plain(P.stage(b, view({ stage: 3 }))),
+      /Bram Mulder Citroën C4 WRC Modern 52\.18 Puncture \+1\.22 Fuel weight \+0\.21 53\.40/
+    );
     assert.match(P.stage(b, view({ stage: 3 })), /class="rq-dash" title="Show only, not counted">Fuel weight \+0\.21/);
     assert.ok(rows(P.standings(b, view())).some((r: string) => r.startsWith('5 5 Bram Mulder') && r.includes('2:03.25')), 'only what counts is in the total'); // prettier-ignore
     assert.match(plain(P.matrix(b, view({ cell: 'all' }))), /Tyres on the clock · fuel show only/);

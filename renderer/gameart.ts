@@ -33,9 +33,10 @@ const GameArtLib = (function (root: any) {
         : `${grooves}<rect x="11" y="${(74 - h).toFixed(1)}" width="38" height="${h.toFixed(1)}" rx="8" fill="var(--gw-level,#3ecf8e)" fill-opacity=".55"/>`
     }<rect x="7" y="4" width="46" height="72" rx="13" fill="none" stroke="${flat ? 'var(--gw-bad,#e5484d)' : 'currentColor'}" stroke-opacity="${flat ? 1 : 0.55}" stroke-width="3"/></svg>`;
   }
-  // a car from above, nose up; a part in the colour of its level: 0 none, 1 and 2 amber and orange, 3 red
+  // a car from above, nose up; a part in the colour of its level: -1 repaired, 0 none, 1 and 2 amber and orange, 3 red
   function car(levels: Record<string, number>): string {
-    const c = (p: string) => ['currentColor', '#f2b705', '#ff7a3d', '#e5484d'][Math.max(0, Math.min(3, levels[p] || 0))],
+    const c = (p: string) =>
+        levels[p] === -1 ? '#3ecf8e' : ['currentColor', '#f2b705', '#ff7a3d', '#e5484d'][Math.max(0, Math.min(3, levels[p] || 0))],
       o = (p: string) => (levels[p] ? 0.95 : 0.22);
     const wheel = (x: number, y: number) => `<rect x="${x}" y="${y}" width="9" height="17" rx="3" fill="${c('suspension')}" fill-opacity="${levels.suspension ? 0.95 : 0.4}"/>`; // prettier-ignore
     return `<svg viewBox="0 0 60 84" aria-hidden="true">${wheel(2, 12)}${wheel(49, 12)}${wheel(2, 56)}${wheel(49, 56)}<rect x="12" y="3" width="36" height="78" rx="12" fill="${levels.body ? c('body') : 'currentColor'}" fill-opacity="${levels.body ? 0.45 : 0.14}" stroke="currentColor" stroke-opacity=".55" stroke-width="2"/><rect x="18" y="7" width="24" height="5" rx="2" fill="${c('cooling')}" fill-opacity="${o('cooling')}"/><rect x="18" y="14" width="24" height="15" rx="3" fill="${c('engine')}" fill-opacity="${o('engine')}"/><rect x="17" y="34" width="26" height="18" rx="4" fill="currentColor" fill-opacity=".3"/><rect x="21" y="57" width="18" height="13" rx="3" fill="${c('gearbox')}" fill-opacity="${o('gearbox')}"/></svg>`;

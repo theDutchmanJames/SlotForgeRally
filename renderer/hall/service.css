@@ -107,6 +107,6 @@ html dialog.rh-sv[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .rh-wx-w.rh-fc{border-style:dashed;background:color-mix(in srgb,var(--wx) 12%,var(--panel));font-weight:500}
 @media(max-width:900px){.rh-sv-g{grid-template-columns:minmax(0,1fr);overflow:auto}.rh-sv-l,.rh-sv-card{max-height:none;overflow:visible}.rh-sv-l{max-height:230px;overflow:auto}.rh-sv-bar>.muted{display:none}}
 @media(max-width:560px){.rh-sv-line{flex-wrap:wrap}.rh-sv-foot{flex-wrap:wrap}.rh-sv-foot span{width:100%}.rh-sv-top{grid-template-columns:auto minmax(0,1fr)}.rh-sv-top .rh-cls{display:none}}
-.rh-fx{display:flex;flex-wrap:wrap;gap:5px}.rh-fx span{padding:1px 8px;border:1px dashed color-mix(in srgb,var(--rh-amb) 70%,transparent);border-radius:999px;font-size:12px;color:var(--muted)}
+.rh-fx{display:flex;flex-wrap:wrap;gap:5px}.rh-fx>span{padding:1px 8px;border:1px dashed color-mix(in srgb,var(--rh-amb) 70%,transparent);border-radius:999px;font-size:12px;color:var(--muted)}
 .rh-fx .rh-cnt{border-style:solid;background:color-mix(in srgb,var(--rh-amb) 14%,transparent);color:var(--rh-amb);font-weight:600}
 .rh button.rh-pill.rh-sv-pill{border-color:color-mix(in srgb,#ff7a3d 60%,var(--line));color:var(--ink)}.rh-pill.rh-sv-pill i{background:#ff7a3d}

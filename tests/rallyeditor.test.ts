@@ -58,7 +58,7 @@ test('the widget list: the Rally folder first with its sub-folders; a row offers
   const folders: string[] = [];
   const html = E.palette(false, (name: string, b: string) => (folders.push(name), b));
   assert.equal(folders[0], 'Rally');
-  assert.deepEqual([...html.matchAll(/rl-sub">([^<]*)/g)].map((m: Any) => m[1]), ['Stage', 'Standings', 'Event', 'Groups', 'Results', 'Director', 'Practice']); // prettier-ignore
+  assert.deepEqual([...html.matchAll(/rl-sub">([^<]*)/g)].map((m: Any) => m[1]), ['Stage', 'Standings', 'Event', 'Groups', 'Results', 'Director', 'Practice', 'Game systems']); // prettier-ignore
   for (const k of RW.KINDS) assert.ok(html.includes(`data-add="${k.type}"`), k.type);
   assert.ok(!html.includes('data-add="fuel"'));
   const row = E.palette(true, (_n: string, b: string) => b);

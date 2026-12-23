@@ -15,6 +15,7 @@ const RallySampleLib = (function (root: any) {
     const [h, m, s] = hms.split(':').map(Number);
     return DAY + ((h * 60 + m) * 60 + (s || 0)) * 1000;
   };
+  const ID = 'sample-winter-3';
   const START = wall('19:00'),
     usOf = (w: number) => (w - START) * 1000;
 
@@ -215,7 +216,7 @@ const RallySampleLib = (function (root: any) {
 
   function eventOf(slot: number): Partial<SF.RallyEvent> {
     return {
-      id: 'sample-winter-3',
+      id: ID,
       name: 'Winter Stages – Club Night 3',
       date: '2026-12-22',
       rulebookId: 'default',
@@ -325,7 +326,7 @@ const RallySampleLib = (function (root: any) {
   }
 
   // The hall at a moment: every run that ended before it, and the desks in the states asked for. A car on a desk that had already run is driven again.
-  function hall(when: string, desks: SF.RallySampleDesk[] = []) {
+  function hall(when: string, desks: SF.RallySampleDesk[] = [], more: Partial<SF.RallyEvent> = {}) {
     const now = wall(when),
       nowUs = usOf(now),
       slot = Math.max(1, Math.min(5, Math.floor((now - START) / (SLOT_MIN * 60000)) + 1));
@@ -334,7 +335,7 @@ const RallySampleLib = (function (root: any) {
         ([no]) =>
         [1, 2, 3, 4, 5].filter(s => !busy.has(`${id(no)}@${s}`) && endOf(no, s) <= now && (no !== 20 || s !== 4 || now >= wall('19:42'))).map(s => runOf(no, s)) // prettier-ignore
       );
-    const made = Hall.create({ event: eventOf(slot), rulebook: rulebook(), runs, nowUs: 0, wall: START });
+    const made = Hall.create({ event: { ...eventOf(slot), ...more }, rulebook: rulebook(), runs, nowUs: 0, wall: START });
     for (const r of made.runs()) for (const a of r.attempts) a.timing = R.derive(a, made.cfgOf(r.stage));
     // (when each group was first called on its stage in this slot: group D came 4 minutes late to Twin Ridge)
     const begin = START + (slot - 1) * SLOT_MIN * 60000,
@@ -466,11 +467,11 @@ const RallySampleLib = (function (root: any) {
     provisional: ['All stages run', '21:26:00', []],
     final: ['Rally finished', '21:41:00', []]
   };
-  function moment(name: SF.RallySampleMoment) {
+  function moment(name: SF.RallySampleMoment, event: Partial<SF.RallyEvent> = {}) {
     const [, when, desks] = MOMENTS[name] || MOMENTS.now;
     // (the group change comes when every run of the slot is done)
-    if (name === 'change') return { ...hall('20:59:15'), name };
-    const h = hall(when, desks);
+    if (name === 'change') return { ...hall('20:59:15', [], event), name };
+    const h = hall(when, desks, event);
     if (name === 'final') {
       const r = h.hall.publish(ctx(h.nowUs));
       if (r.error) throw new Error('The sample rally: ' + r.error + ' ' + r.items.filter(x => x.level === 'block').map(x => x.text).join(' ')); // prettier-ignore
@@ -489,7 +490,44 @@ const RallySampleLib = (function (root: any) {
     return out;
   }
 
-  const api = { CARS, STAGES, CLASSES, MOMENTS, wall, usOf, hall, moment, frame, source, records, championship, devices, practice };
+  // ---- the same night with the rally game systems on ----
+  const order = (no: number, stage: number, part: SF.RallyPart, levels: number, reason: string): SF.RallyDamageOrder => ({ entryId: id(no), stage, part, levels, reason, by: 'Director', wall: wall('19:20') }); // prettier-ignore
+  /** the event with game systems: how they count, and what was chosen and happened */
+  const gameEvent = (mode: SF.RallySystemMode = 'show'): Partial<SF.RallyEvent> => ({
+    overrides: { game: { service: { mode }, fuel: { mode }, tyres: { mode }, damage: { mode }, weather: { mode, from: 'hand' } } },
+    weather: { 1: 'dry', 2: 'dry', 3: ['dry', 'dry', 'damp', 'damp', 'wet'], 4: 'lightSnow', 5: ['dry', 'dry', 'dry', 'damp', 'wet'] },
+    damage: [order(12, 2, 'suspension', 1, 'Hit the barrier'), order(15, 5, 'gearbox', 2, 'Landed hard')],
+    service: { 'e12@1': { tyres: 'gravelSoft', fuelL: 18, repair: ['suspension'], by: 'Director', wall: wall('20:28') } }
+  });
+  // what the game widgets show of the sample rally, in which the systems are off (as in every rally until its rulebook has them)
+  let played: SF.RallyFrameGame | null = null;
+  const game = () => (played ||= gameFrame('now', gameEvent()).frame.game);
+  /** the frame of a moment of the night with other facts in its event */
+  function gameFrame(name: SF.RallySampleMoment, event: Partial<SF.RallyEvent>): { frame: SF.RallyFrame; nowUs: number } {
+    const m = moment(name, event);
+    return { frame: F.create(source(m.hall)).frame(m.nowUs), nowUs: m.nowUs };
+  }
+
+  const api = {
+    ID,
+    gameEvent,
+    game,
+    gameFrame,
+    CARS,
+    STAGES,
+    CLASSES,
+    MOMENTS,
+    wall,
+    usOf,
+    hall,
+    moment,
+    frame,
+    source,
+    records,
+    championship,
+    devices,
+    practice
+  };
   root.RallySample = api;
   if (node) module!.exports = api;
   return api;

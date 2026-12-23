@@ -227,16 +227,17 @@ const RallyGameLib = (function (root: any) {
   // what damage costs on a whole stage, in % (asked of the engine with a stage of 100 seconds)
   const damagePct = (levels: Partial<SF.RallyDamageLevels>, cfg: Cfg) =>
     Damage.drive({ ...Damage.none(), ...levels }, [], 1e8, cfg).effects.reduce((a, e) => a + e.us, 0) / 1e6;
-  // The compounds with what they cost on each of the next stages, in the weather as far as it is known. Weather that is only shown never changes tyres
-  // that are on the clock, so those count as dry.
+  // (weather that is only shown never changes tyres that are on the clock: those count as dry)
+  const forTyres = (cfg: Cfg, w: SF.RallyWeather | null): SF.RallyWeather =>
+    !w || (modeOf(cfg, 'weather') === 'show' && modeOf(cfg, 'tyres') === 'clock') ? DRY : w;
+  // The compounds with what they cost on each of the next stages, in the weather as far as it is known.
   function compounds(x: In, s: Stop) {
-    const t = modeOf(x.cfg, 'tyres'),
-      dry = modeOf(x.cfg, 'weather') === 'show' && t === 'clock',
-      of = (n: SF.RallyGameNext) => (dry || !n.weather ? DRY : n.weather);
     const list = Tyres.compounds(x.cfg).map(id => ({
       id,
       name: Tyres.nameOf(id, x.cfg),
-      pct: s.next.map(n => Tyres.conditionPct(id, x.event.stages.find(e => e.stage === n.stage)!.surface, of(n), x.cfg))
+      pct: s.next.map(n =>
+        Tyres.conditionPct(id, x.event.stages.find(e => e.stage === n.stage)!.surface, forTyres(x.cfg, n.weather), x.cfg)
+      )
     }));
     const least = s.next.map((_, i) => Math.min(...list.map(c => c.pct[i])));
     // (fits: the stages no other compound is faster on)
@@ -264,7 +265,10 @@ const RallyGameLib = (function (root: any) {
       );
     for (const p of [...plan].reverse()) {
       const hit = runs[`${entryId}@${p.stage}`]?.effects.filter(e => e.system === 'damage' && e.detail.part === part).pop();
-      if (hit) return { source: SOURCE[hit.kind] || hit.label, stage: p.stage };
+      // (what the Director gave as the reason says more than who gave it)
+      const why =
+        hit?.kind === 'director' ? x.event.damage.find(o => o.entryId === entryId && o.part === part && o.stage === p.stage)?.reason : '';
+      if (hit) return { source: why || SOURCE[hit.kind] || hit.label, stage: p.stage };
     }
     const order = x.event.damage.filter(o => o.entryId === entryId && o.part === part).pop();
     return order ? { source: order.reason || SOURCE.director, stage: order.stage } : null;
@@ -296,7 +300,135 @@ const RallyGameLib = (function (root: any) {
     );
   }
 
-  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows }; // prettier-ignore
+  // ---- for the screens ----
+  // the road a car meets, in words: 'gravel', 'damp tarmac', 'light snow'
+  function roadOf(surface: SF.RallySurface, w: SF.RallyWeather | null): string {
+    if (!w || (w.state === 'dry' && !w.fog)) return surface;
+    const words = Weather.text(w).toLowerCase();
+    return surface === 'snow' && w.state !== 'dry'
+      ? words
+      : w.state === 'damp' || w.state === 'wet'
+        ? `${words} ${surface}`
+        : `${surface} in ${words}`;
+  }
+  // How a car stands now: after its last run, or after its service when that is done and it has not driven since.
+  function carOf(x: In, entry: SF.RallyEntry): SF.RallyFrameGameCar {
+    const { cfg } = x,
+      on = (s: SF.RallyGameSystem) => modeOf(cfg, s) !== 'off',
+      g = game(x),
+      me = g.cars[entry.entryId],
+      stops = stopsOf(x, entry.entryId),
+      done = new Set(x.results.filter(r => r.entryId === entry.entryId && Rot.hasResult(r)).map(r => r.stage)),
+      plan = Fx.planOf(x.event, entry),
+      drove = plan.filter(p => done.has(p.stage)),
+      next = plan.find(p => !done.has(p.stage)) || null,
+      stageOf = (n: number) => x.event.stages.find(s => s.stage === n)!;
+    const past = stops.filter(s => s.state === 'closed' || (s.state === 'open' && !!s.own)).pop() || null,
+      since = past ? me.loops.slice(past.loop).flat().filter(s => done.has(s)) : [], // prettier-ignore
+      fresh = !!past && !since.length,
+      car = fresh ? past!.stop.after : me.now,
+      last = drove.length ? drove[drove.length - 1] : null,
+      run = last ? g.runs[`${entry.entryId}@${last.stage}`] : undefined,
+      left = me.loops[past?.loop ?? 0]?.filter(s => !done.has(s)) || [],
+      need = (s: number) => Fuel.need(stageOf(s), entry.classId, cfg);
+    const wx = next ? weatherAt(x, next.stage, next.slot) : null,
+      r = last ? x.results.find(v => v.entryId === entry.entryId && v.stage === last.stage) : undefined,
+      flat = r?.effects?.find(e => e.kind === 'puncture');
+    const fixed = fresh && past!.loop ? Service.repairs(past!.stop.card, past!.stop.before.damage) : [],
+      from = (p: SF.RallyPart) => {
+        const c = causeOf(x, entry.entryId, p);
+        return c ? c.source : '';
+      };
+    const parts = Damage.PARTS.filter(p => car.damage[p] > 0 || fixed.includes(p)).sort((a, b) => car.damage[b] - car.damage[a]),
+      out = car.out || me.now.out;
+    const open = stops.find(s => s.loop > 0 && s.state === 'open') || stops.filter(s => s.loop > 0 && s.state === 'closed').pop(),
+      seen = open ? look(x, open, open.stop.card) : null;
+    return {
+      next: next?.stage ?? null,
+      fuel: on('fuel')
+        ? {
+            l: car.fuelL,
+            atL: past?.stop.after.fuelL ?? car.fuelL,
+            used: !fresh && last && run ? { stage: last.stage, l: run.before.fuelL - run.after.fuelL } : null,
+            needL: next ? need(next.stage) : 0,
+            loopL: left.reduce((a, s) => a + need(s), 0),
+            weightPct: Fuel.weightPct(car.fuelL, cfg),
+            dry: !!next && Fuel.drive(car.fuelL, stageOf(next.stage), entry.classId, cfg).dry
+          }
+        : null,
+      tyres: on('tyres')
+        ? {
+            name: Tyres.nameOf(car.tyres.compound, cfg),
+            wear: car.tyres.wear,
+            fresh: fresh && (past!.loop === 0 || past!.stop.card.tyres !== 'keep'),
+            spare: car.spare,
+            worn: Tyres.wornPct(car.tyres.wear, cfg) > 0,
+            pct: next ? Tyres.conditionPct(car.tyres.compound, stageOf(next.stage).surface, forTyres(cfg, wx), cfg) : 0,
+            wornPct: Tyres.wornPct(car.tyres.wear, cfg),
+            on: next ? roadOf(stageOf(next.stage).surface, wx) : ''
+          }
+        : null,
+      puncture:
+        flat && last && !fresh
+          ? { stage: last.stage, us: flat.us, measuredUs: r!.measuredUs, otherUs: r!.stageUs != null && r!.measuredUs !== null ? r!.stageUs - r!.measuredUs - (flat.counted ? flat.us : 0) : 0, totalUs: r!.stageUs ?? null, counted: flat.counted, lap: (flat.detail.lap as number) ?? null, lane: (flat.detail.lane as number) ?? null, spare: !!flat.detail.spare } // prettier-ignore
+          : null,
+      damage: on('damage')
+        ? {
+            parts: parts.map(p => ({ part: p, name: PART[p], level: car.damage[p], repaired: !car.damage[p], from: from(p) })),
+            pct: damagePct(car.damage, cfg),
+            out,
+            stage: out && last ? last.stage : null
+          }
+        : null,
+      service:
+        on('service') && open && seen
+          ? { loop: open.loop, open: open.state === 'open', chosen: !!open.own, tyres: Tyres.nameOf(open.stop.after.tyres.compound, cfg), newSet: open.stop.card.tyres !== 'keep', fuelL: open.stop.after.fuelL, repairs: seen.fixed.map(p => ({ name: PART[p], level: open.stop.before.damage[p] })), min: seen.min, minutes: seen.minutes, lateMin: seen.lateMin, penaltySec: seen.penaltySec } // prettier-ignore
+          : null
+    };
+  }
+  /** the game systems for the rally frame; null while they are all off */
+  function screen(x: In): SF.RallyFrameGame | null {
+    const g = x.cfg.game;
+    if (!isOn(x.cfg)) return null;
+    const slots = Array.from({ length: slotsOf(x.event) }, (_, i) => i + 1);
+    return {
+      modes: { service: g.service.mode, fuel: g.fuel.mode, tyres: g.tyres.mode, damage: g.damage.mode, weather: g.weather.mode },
+      seed: x.event.seed,
+      random: g.luck.random,
+      equalDraw: g.luck.equalDraw,
+      budgetMin: g.service.budgetMin,
+      dry: g.fuel.dry,
+      drySec: g.fuel.dryPenaltySec,
+      heavy: g.damage.heavy,
+      weatherBy: g.weather.from,
+      cars: Object.fromEntries(inIt(x).map(e => [e.entryId, carOf(x, e)])),
+      weather:
+        g.weather.mode === 'off'
+          ? []
+          : x.event.stages.map(s => ({
+              stage: s.stage,
+              slots: slots.map(slot => {
+                const w = weatherAt(x, s.stage, slot)!;
+                return {
+                  slot,
+                  state: w.state,
+                  fog: w.fog,
+                  text: w.text,
+                  forecast: w.forecast,
+                  pct: Weather.pctOf(w, x.cfg),
+                  tyres:
+                    g.tyres.mode === 'off'
+                      ? []
+                      : Tyres.compounds(x.cfg)
+                          .map(c => ({ name: Tyres.nameOf(c, x.cfg), pct: Tyres.conditionPct(c, s.surface, forTyres(x.cfg, w), x.cfg) }))
+                          .sort((a, b) => a.pct - b.pct)
+                };
+              })
+            }))
+    };
+  }
+
+  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows, screen }; // prettier-ignore
   root.RallyGame = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
