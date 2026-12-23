@@ -14,7 +14,7 @@ const repo = path.resolve(__dirname, '../..'),
   built = path.join(repo, 'app'),
   out = path.resolve(repo, '../outputs/rally-qa/WP6'),
   only = process.argv.includes('shots'),
-  PORT = 18787;
+  PORT = Number(process.env.QA_PORT) || 18787; // (two of these runs at once need a port each)
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'live-'));
