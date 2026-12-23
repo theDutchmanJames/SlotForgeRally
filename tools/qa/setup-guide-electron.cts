@@ -9,7 +9,7 @@ const { app, dialog, session, screen } = require('electron'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
   // (worktrees share the folder of the pictures: SF_QA_OUT gives a run its own)
-  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7g');
+  out = require('./pictures.cjs').folder('setup-guide');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'guide-'));
@@ -74,6 +74,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.fail('waited too long for ' + what);
     };
     const click = async (sel: string, ms = 300) => {
+      await until(`document.querySelector(${JSON.stringify(sel + ':not(:disabled)')})`, 'the button ' + sel); // (a busy computer draws the step later)
       assert.ok(await run(`const b=document.querySelector(${JSON.stringify(sel)}); const ok=!!b&&!b.disabled; if(ok) b.click(); return ok;`), 'no button ' + sel); // prettier-ignore
       await wait(ms);
     };

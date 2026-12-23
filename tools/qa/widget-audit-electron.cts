@@ -1,7 +1,7 @@
 const { app } = require('electron');
 const fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../..');
-const out = path.resolve(__dirname, '../../../outputs/code-audit');fs.mkdirSync(out,{recursive:true});
+const out = require('./pictures.cjs').folder('widget-audit');fs.mkdirSync(out,{recursive:true});
 const data = path.join(root, '.tmp-test/audit-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); let done = false;

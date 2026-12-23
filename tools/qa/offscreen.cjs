@@ -22,8 +22,8 @@ function real(p) {
   }
 }
 const repo = path.resolve(__dirname, '../..'),
-  // the temporary folder of the system, the ignored folder of this checkout, and the folder beside it with the evidence of the checks
-  roots = () => [os.tmpdir(), path.join(repo, '.tmp-test'), path.resolve(repo, '../outputs')];
+  // the temporary folder of the system, the ignored folder of this checkout, and the folder that somebody asks for (pictures.cjs)
+  roots = () => [os.tmpdir(), path.join(repo, '.tmp-test'), ...(process.env.SF_QA_OUT ? [path.resolve(process.env.SF_QA_OUT)] : [])];
 /** a folder inside (not itself) one of the places where a run may write */
 function temporary(folder) {
   if (typeof folder !== 'string' || !folder) return false;

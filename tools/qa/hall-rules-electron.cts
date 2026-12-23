@@ -7,7 +7,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.join(repo, '.tmp-test', 'hall-rules-shots'),
+  out = require('./pictures.cjs').folder('hall-rules'),
   PORT = Number(process.env.QA_PORT) || 18797;
 type Any = any; // the engine's records and what the page answers
 

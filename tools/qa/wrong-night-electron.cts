@@ -9,7 +9,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7h-night');
+  out = require('./pictures.cjs').folder('wrong-night');
 type Any = any; // what the page answers
 
 if (!process.versions.electron) {

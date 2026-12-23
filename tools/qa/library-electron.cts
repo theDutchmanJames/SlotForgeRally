@@ -14,7 +14,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7b');
+  out = require('./pictures.cjs').folder('library');
 type Any = any; // the records and what the page answers
 
 if (!process.versions.electron) {

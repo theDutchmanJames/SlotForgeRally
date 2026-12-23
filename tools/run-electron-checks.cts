@@ -5,6 +5,7 @@
 // a check waits. One that passes only then is "unstable" and stands apart in the summary, with the log of the first time (<name>.first.log). The exit code is 1
 // when a check failed twice.
 // Exit code 0 is not enough: a check is green only when its log has the word that it came to its end (tools/qa/ends.cjs).
+// The pictures and figures of a check: .tmp-test/electron-checks/<name>-shots; SF_QA_OUT=<folder> puts them there instead (tools/qa/pictures.cjs).
 // npm run test:electron -- --fails [<word> ...] tries that out: the app is made to fail at its start in two ways, and every check has to be red.
 const { spawn, spawnSync } = require('node:child_process'),
   fs = require('node:fs'),

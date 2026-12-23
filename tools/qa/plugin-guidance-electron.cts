@@ -1,6 +1,6 @@
 // Exercise real feature shortcuts without activating plugins or changing hardware.
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/plugin-guidance');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('plugins:guidance');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/plugin-guidance-'+process.pid));app.disableHardwareAcceleration();
 let file: string,done=false;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();

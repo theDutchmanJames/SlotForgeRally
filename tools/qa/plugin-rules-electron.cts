@@ -4,12 +4,12 @@
 //   the same while a rally is open: it says to close the rally first, and the rulebook stays as it was;
 //   the night with these rules: its name and reason at the run, in the matrix, the final check, the championship, the CSV and the report; taken off with a
 //   reason and undone; the plugin removed: the results stay as they are and say so.
-// Pictures: outputs/plugin-rules. Run with: npm run test:plugins:rules:electron
+// Pictures: pictures.cjs. Run with: npm run test:plugins:rules:electron
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/plugin-rules');
+  out = require('./pictures.cjs').folder('plugins:rules');
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {

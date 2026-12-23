@@ -8,7 +8,7 @@ const { app } = require('electron'),
   assert = require('node:assert/strict');
 const strip = require('../quiet-strip.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP3');
+  out = require('./pictures.cjs').folder('timing-desk');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'desk-'));

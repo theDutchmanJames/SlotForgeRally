@@ -1,6 +1,6 @@
 // Stage Highlights: the settings in the Layout Editor, and the widgets of a rally that flash when their stage has a split, a finish or a max time.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/lap-highlights-implementation');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('lap-highlights');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/lap-highlights-'+process.pid));app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{

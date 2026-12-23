@@ -8,7 +8,8 @@ const { test } = require('node:test'),
 const root = path.join(__dirname, '..');
 const { KEPT, LAP_RACE, APART, PARTS } = require('../tools/qa/checks.cts'),
   { reason, verdict } = require('../tools/run-electron-checks.cts'),
-  Ends = require('../tools/qa/ends.cjs');
+  Ends = require('../tools/qa/ends.cjs'),
+  Pictures = require('../tools/qa/pictures.cjs');
 const scripts: Record<string, string> = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts,
   qa = path.join(root, 'tools', 'qa'),
   line = (name: string) => scripts[`test:${name}:electron`];
@@ -62,6 +63,51 @@ test('a kept check that serves pages takes its port from QA_PORT', () => {
     for (const l of text.split('\n'))
       if (/\b(PORT = |netPort: ?)\d|\b187\d\d\b/.test(l)) assert.match(l, /process\.env\.QA_PORT/, `${file}: ${l.trim().slice(0, 100)}`);
   }
+});
+
+/** the paths outside the worktree that the text of a file in this folder names */
+function outside(text: string, dir: string) {
+  const found: string[] = [];
+  for (const m of text.matchAll(/(\b(?:repo|root|appRoot), *)?(['"`])((?:\.\.?[\\/])*\.\.[\\/][^'"`\n]*)\2/g)) {
+    const at = path.relative(root, path.resolve(m[1] ? root : dir, m[3]!));
+    if (at.split(path.sep)[0] === '..' || path.isAbsolute(at)) found.push(m[3]!);
+  }
+  // a step up from a folder that is not known here
+  if (/, *(['"`])\.\.\1/.test(text) && !found.includes('..')) found.push('..');
+  // a fixed folder of one computer, and the home folder; a program to start is no folder to write in
+  for (const m of text.matchAll(/['"`]([A-Za-z]:[\\/][^'"`\n]*|\/(?:home|Users|tmp)\/[^'"`\n]*)['"`]/g)) if (!/\.exe$/.test(m[1]!)) found.push(m[1]!);
+  if (/\bhomedir\(/.test(text)) found.push('homedir()');
+  return found;
+}
+test('no check names a path outside its worktree; its pictures have a folder of its own', () => {
+  assert.deepEqual(outside(`path.resolve(__dirname,'../../../outputs/x')`, qa), ['../../../outputs/x']);
+  assert.deepEqual(outside(`path.resolve(repo, '../outputs/x')`, qa), ['../outputs/x']);
+  assert.deepEqual(outside(`path.join(repo, '..', 'outputs')`, qa), ['..']);
+  assert.deepEqual(outside(`x = 'C:/Users/me/Pictures'`, qa), ['C:/Users/me/Pictures']);
+  assert.deepEqual(outside(`require('../../main'); path.resolve(__dirname, '../..')`, qa), []);
+  const files = (fs.readdirSync(qa, { recursive: true }) as string[]).filter(f => /\.(cts|cjs|js)$/.test(f) && f !== 'pictures.cjs');
+  assert.ok(files.length > 60);
+  assert.deepEqual(
+    // (load-rally asks for the home folder to refuse to write there)
+    files.flatMap(f => outside(fs.readFileSync(path.join(qa, f), 'utf8'), path.dirname(path.join(qa, f))).map(p => `${f}: ${p}`)).filter(x => !/load-rally\.cts: homedir/.test(x)),
+    [],
+    'use folder() of tools/qa/pictures.cjs'
+  );
+});
+
+test('the folder of a check: in its own worktree, or in the one that SF_QA_OUT names', (t: import('node:test').TestContext) => {
+  const was = process.env.SF_QA_OUT,
+    dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-pictures-'));
+  t.after(() => {
+    if (was === undefined) delete process.env.SF_QA_OUT;
+    else process.env.SF_QA_OUT = was;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  delete process.env.SF_QA_OUT;
+  assert.equal(path.relative(root, Pictures.folder('plugins:rules')), path.join('.tmp-test', 'electron-checks', 'plugins-rules-shots'));
+  process.env.SF_QA_OUT = dir;
+  assert.equal(Pictures.folder('startup', 'normal'), path.join(dir, 'startup-shots', 'normal'));
+  assert.ok(fs.existsSync(path.join(dir, 'startup-shots', 'normal')));
 });
 
 test('the summary names the error, not the noise around it', () => {

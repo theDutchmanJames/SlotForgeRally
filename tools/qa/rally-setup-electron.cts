@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.join(repo, '.tmp-test', 'rally-setup-shots');
+  out = require('./pictures.cjs').folder('rally-setup');
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {

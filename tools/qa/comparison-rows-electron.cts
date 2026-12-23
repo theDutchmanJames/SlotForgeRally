@@ -1,6 +1,6 @@
 // Exercise the actual renderer and persistence with isolated app data.
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/comparison-rows'),data=path.resolve(__dirname,'../../.tmp-test/comparison-rows-'+process.pid);
+const out=require('./pictures.cjs').folder('comparison-rows'),data=path.resolve(__dirname,'../../.tmp-test/comparison-rows-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(data,'diagnostics.log'),()=>app.exit(1));
 dialog.showErrorBox=(t: string,m: string)=>{console.error(t,m);app.exit(1);};

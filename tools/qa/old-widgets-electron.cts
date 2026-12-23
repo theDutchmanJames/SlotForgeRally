@@ -48,7 +48,10 @@ async function check(win: Electron.BrowserWindow) {
     run(`return [...document.querySelectorAll('#canvas .lw-gone')].map(b=>[b.textContent,b.getBoundingClientRect().width>20]);`);
   const name = await run(`return Widgets.def('fuel').label;`);
   assert.deepEqual(await boxes(), [[name + 'not in Rally', true], [name + 'not in Rally', true]]); // prettier-ignore
-  fs.writeFileSync(path.join(data, '..', 'old-widgets.png'), (await win.webContents.capturePage()).toPNG());
+  fs.writeFileSync(
+    path.join(require('./pictures.cjs').folder('old-widgets'), 'old-widgets.png'),
+    (await win.webContents.capturePage()).toPNG()
+  );
   await run(`await editorSave();`);
   assert.deepEqual(await types(), ['laptime', 'fuel', 'fuel', 'from-another-version'], 'opening and saving keeps all');
   // taken out by hand, as any widget

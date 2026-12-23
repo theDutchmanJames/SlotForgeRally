@@ -281,8 +281,9 @@ if (!process.versions.electron) {
           await openRally();
           check(awake.size === 1, 'awake while the rally is open');
           win.webContents.forcefullyCrashRenderer();
-          await wait(1500);
-          say('kept awake after a crash', awake.size ? 'yes' : 'no');
+          const from = Date.now(); // (a busy computer tells the app late that the page is gone)
+          while (awake.size && Date.now() - from < 15000) await wait(100);
+          say('kept awake after a crash', awake.size ? 'yes' : `no, let go within ${Date.now() - from} ms`);
           check(!awake.size, 'a crash of the page does not leave the computer awake');
           require('./qa-completion.cts').complete();
           app.exit(0);

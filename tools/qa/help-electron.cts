@@ -6,7 +6,7 @@ const { app } = require('electron'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7h');
+  out = require('./pictures.cjs').folder('help');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'help-'));

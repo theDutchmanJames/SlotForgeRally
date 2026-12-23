@@ -2,7 +2,7 @@
 // Full application and native IPC, private profiles only. No user's library,
 // network pairing or hardware. Baseline HTML comes from the last committed UI.
 const {app,dialog,nativeImage}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
-const backend=process.env.SF_MEDIA_QA_BACKEND||'json',out=path.resolve(__dirname,'../../../outputs/media-read-review',backend);fs.mkdirSync(out,{recursive:true});
+const backend=process.env.SF_MEDIA_QA_BACKEND||'json',out=require('./pictures.cjs').folder('media-reads',backend);fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-media-ui-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));

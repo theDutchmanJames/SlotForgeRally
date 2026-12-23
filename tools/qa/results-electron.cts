@@ -9,8 +9,8 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7d'),
-  mockup = path.resolve(repo, '../Rally/docs/previews/results.html');
+  out = require('./pictures.cjs').folder('results'),
+  mockup = require('./pictures.cjs').mockup('results.html');
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {

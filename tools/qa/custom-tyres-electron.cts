@@ -1,6 +1,6 @@
 // Real form persistence, shared controls and visual checks. No physical hardware.
 const {app}=require('electron'),fs=require('fs'),path=require('path');
-const out=path.resolve(__dirname,'../../../outputs/code-audit'),data=path.resolve(__dirname,'../../.tmp-test/custom-tyres-'+process.pid);
+const out=require('./pictures.cjs').folder('custom-tyres'),data=path.resolve(__dirname,'../../.tmp-test/custom-tyres-'+process.pid);
 fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;
 const timeout=setTimeout(()=>app.exit(1),55000);timeout.unref();

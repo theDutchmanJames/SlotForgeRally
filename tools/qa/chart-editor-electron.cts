@@ -1,5 +1,5 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const dir=path.resolve(__dirname,'../../.tmp-test/charts-'+process.pid),out=path.resolve(__dirname,'../../../outputs/chart-editor');fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',dir);app.disableHardwareAcceleration();
+const dir=path.resolve(__dirname,'../../.tmp-test/charts-'+process.pid),out=require('./pictures.cjs').folder('charts');fs.mkdirSync(dir,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',dir);app.disableHardwareAcceleration();
 let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));const timeout=setTimeout(()=>{console.error('Chart QA timed out');app.exit(1);},55000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;

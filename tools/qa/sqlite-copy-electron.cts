@@ -3,7 +3,7 @@ const { app } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = process.argv[2] || path.resolve(__dirname, '../..');
 const Client = require(path.join(root, 'sqlite-client.js'));
-const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion');
+const out = require('./pictures.cjs').folder('sqlite-copy');
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(out, 'runtime-'));
 require('./file-diagnostics.cts')(path.join(dir,'diagnostics.log'),()=>app.exit(1));

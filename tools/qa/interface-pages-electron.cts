@@ -1,6 +1,6 @@
 // Isolated real-app UI checks. DS uses an in-memory serial stream; its page is drawn at every width and theme. (The SlotForge Rally board: rally-board-electron.cts.)
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/interface-pages'),data=path.resolve(__dirname,'../../.tmp-test/interface-pages-'+process.pid);fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
+const out=require('./pictures.cjs').folder('interfaces'),data=path.resolve(__dirname,'../../.tmp-test/interface-pages-'+process.pid);fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));const timer=setTimeout(()=>app.exit(1),90000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(code: string)=>win.webContents.executeJavaScript('(async()=>{'+code+'})()');
 try{

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../../../outputs/sqlite-conversion');
+const root=require('./pictures.cjs').folder('sqlite-conversion');
 if(!process.versions.electron){
  const base=fs.realpathSync(process.argv[2]);assert.equal(path.dirname(base),fs.realpathSync(root));assert(path.basename(base).startsWith('home-performance-'));
  const report=JSON.parse(fs.readFileSync(path.join(base,'result.json')));assert.equal(report.status,'passed');assert.equal(report.out,base);

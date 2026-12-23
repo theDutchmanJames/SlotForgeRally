@@ -1,6 +1,6 @@
 // Actual application, isolated user data; no connection to hardware or user's dev window.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const data=path.resolve(__dirname,'../../.tmp-test/chart-styles-'+process.pid),out=path.resolve(__dirname,'../../../outputs/chart-styles-implementation');fs.mkdirSync(data,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
+const data=path.resolve(__dirname,'../../.tmp-test/chart-styles-'+process.pid),out=require('./pictures.cjs').folder('chart-styles');fs.mkdirSync(data,{recursive:true});fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;const timeout=setTimeout(()=>app.exit(1),240000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
 try{

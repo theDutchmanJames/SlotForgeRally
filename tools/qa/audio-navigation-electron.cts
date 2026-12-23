@@ -1,6 +1,6 @@
 // Real renderer, isolated database; never opens the user's settings or plays audio.
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/audio-sets-implementation');fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/audio-navigation-'+process.pid));app.disableHardwareAcceleration();
+const out=require('./pictures.cjs').folder('audio');fs.mkdirSync(out,{recursive:true});app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/audio-navigation-'+process.pid));app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(1),180000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
  if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');const shot=async (name: string)=>fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());

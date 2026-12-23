@@ -111,7 +111,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **An Uno or Nano** is at 92 % / 96 % of its flash: a new function of the sketch needs room first.
 ## From WP7g (the setup guide)
 
-- **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
+- **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `.tmp-test/electron-checks/setup-guide-shots`).
 - **Live screens** (step 7) has a card per monitor (made-up picture, layout, stage, open or close it), one for the phones and the commentary. A screen made there is an ordinary live screen; it goes with the first rally, also when the demo was opened in between (`livehost.ts` `opened`).
 - **`settings.driverCars`** (driver → class → car) keeps which car a driver drives. The guide writes it; the entries of a new rally (WP7c) can offer it.
 - **Started again**: on the Home of WP7a the guide has to show for `SetupWizard.shouldShow()` also when there are rallies already.
@@ -281,7 +281,8 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 
 - **One command** runs every kept check: `tools/run-electron-checks.cts` with the list of `tools/qa/checks.cts`. Each check has its own port (`QA_PORT`), temporary folder, Documents folder and library folder; the logs are in
   `.tmp-test/electron-checks`. A check is green only when it says itself that it came to its end (`complete()` of `qa-completion.cts`, judged by `tools/qa/ends.cjs`); an error window makes it red.
-  `npm run test:electron -- --fails` lets the app fail at its start in every check: all of them have to be red. A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
+  `npm run test:electron -- --fails` lets the app fail at its start in every check: all of them have to be red.
+  The pictures of a check are in `.tmp-test/electron-checks/<name>-shots` of its own worktree; `SF_QA_OUT=<folder>` puts them somewhere else (`tools/qa/pictures.cjs`). A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
 - **For WP10, checks of the lap race only** (not repaired; take them out with it): `comparison-rows` and `run-comparison-rows` (Virtual Rival, comparison rows), `custom-tyres`, `tyre-styles`, `tyre-repairs` with its fixtures and
   `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
 - **For WP10:** the kept checks `ds-timing`, `shots`, `startup` and `sqlite-copy` have rally data now. `charts`, `chart-styles`,

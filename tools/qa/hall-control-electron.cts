@@ -8,7 +8,7 @@ const { app } = require('electron'),
   assert = require('node:assert/strict');
 const Scene = require('./fixtures/hall-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP4'),
+  out = require('./pictures.cjs').folder('hall'),
   only = process.argv.includes('shots');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });

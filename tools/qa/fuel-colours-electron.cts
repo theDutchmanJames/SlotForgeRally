@@ -1,6 +1,6 @@
 // Production editor/live renderers with an isolated profile and synthetic fuel states.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/fuel-colours');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('fuel-colours');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/fuel-colours-'+process.pid));app.disableHardwareAcceleration();
 let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
