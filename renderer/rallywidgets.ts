@@ -468,7 +468,7 @@ const RallyWidgetsLib = (function (root: any) {
 
   // a drawing of the stage: its kind, the beams on it (the real shape is not known)
   function map(s: Stage): string {
-    if (s.picture && /^(data:image\/|blob:)/.test(s.picture))
+    if (s.picture && /^(data:image\/|blob:|\/api\/picture\/)/.test(s.picture))
       return `<div class="si-map si-pic"><img src="${esc(s.picture)}" alt=""></div>`;
     const c = hex(s.colour),
       word = (x: number, y: number, t: string) => `<text x="${x}" y="${y}" text-anchor="middle">${t}</text>`,

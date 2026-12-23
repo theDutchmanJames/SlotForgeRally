@@ -9,6 +9,7 @@ const LivePhonesLib = (function (root: any) {
   const S: typeof ScreenSetLib = node ? require!('./screenset.js') : root.ScreenSet;
   const T: typeof HallTextLib = node ? require!('./hall/halltext.js') : root.HallText;
   const K: typeof HallKeysLib = node ? require!('./hall/hallkeys.js') : root.HallKeys;
+  const Art: typeof RallyArtLib = node ? require!('./rallyart.js') : root.RallyArt;
   type Frame = SF.RallyFrame;
   type Stage = SF.RallyFrameStage;
   type Page = SF.LivePageId | 'desk';
@@ -38,7 +39,7 @@ const LivePhonesLib = (function (root: any) {
   const plate = (n: number) => `<span class="lp-no">${n}</span>`;
   const badge = (f: Frame, id: string) => {
     const c = f.classes.find(x => x.id === id);
-    const m = RallyArt.markHtml(c?.badge);
+    const m = Art.markHtml(c?.badge);
     return c ? `<span class="lp-cls${m ? ' ra-on' : ''}" style="--kc:${colour(c.colour)}">${m}${esc(c.name)}</span>` : '';
   };
   const short = (name: string) => esc(name.replace(/^(\S)\S*\s+(?=\S)/, '$1. '));
