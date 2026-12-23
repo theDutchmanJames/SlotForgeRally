@@ -1,6 +1,6 @@
 # Audit for version 1.0: is it solved?
 
-The first audit (commit `4e74aae`) compared 470 rows of the inventory with the app and called 38 "partly" and one "missing". This is the second look, on `rally-fix` at `0b493cf`. Nothing was repaired for it.
+The first audit (commit `4e74aae`) compared 470 rows of the inventory with the app and called 38 "partly" and one "missing". This is the second look, on `rally-fix` at `0b493cf`. Nothing was repaired for it. What was repaired afterwards has a line that starts with **Repaired**.
 
 ## How it was tried
 
@@ -27,6 +27,8 @@ It was seen in two rallies, and also in the engine alone. The cause: `carsOfGrou
 
 ![Every stage is free while cars still have to run](audit-1.0/late-entry.jpg)
 
+**Repaired** (branch `rally-nightfix`): a group is its entries. The window for a late entry suggests the group of the driver, and says in which slots two stages would wait for one driver. A car that its group left behind is named on the stage, in the rotation and in the window for the next slot.
+
 ### 2. A stage whose Rally board never answered cannot get a green light
 
 The check before the start says that the F key times the stage until the board is back. The key does nothing here, because the lights are to come from the board.
@@ -37,6 +39,8 @@ The check before the start says that the F key times the stage until the board i
 Way out: skip the car (N), then Timing Desk › Change the source › Keyboard. It is refused while a car is on the stage. This was seen in one rally, with boards that were absent from the start. A device that is lost during a run and comes back works (check `wrong-night-electron.cts`).
 
 ![The countdown stays at 0 of 5 reds](audit-1.0/no-green.jpg)
+
+**Repaired** (branch `rally-nightfix`): the lights are on the screen and the F key times the car. A board that comes back halfway gives no second green. Tried with the board simulator and on a clean profile, not with a real board.
 
 ### 3. Home for the audience can stay on its cover during the rally
 
@@ -58,9 +62,13 @@ A round that is not final shows its points as if they count: Pieter has 20, 25, 
 
 A new rally for a championship takes a planned round only when the date is exactly the same (`renderer/setup/eventwizard.ts`). Otherwise it is a new round at the end: "round 6 of 6" with rounds 4 and 5 still empty, and best 4 of 6 instead of 5. The window does not say so. Championships › Change can put it right; that was not tried.
 
+**Repaired** (branch `rally-nightfix`): the window asks which round it is, or a new one. A round that is taken gets the date of the rally.
+
 ### 6. The New rally window keeps the Default rulebook when a championship is chosen
 
 The championship has a rulebook of its own. The window does not take it over and does not warn.
+
+**Repaired** (branch `rally-nightfix`): the window takes the rulebook of the championship, unless one was chosen already.
 
 ### 7. The rules in plain words leave out the club's own penalties and bonuses
 
@@ -73,13 +81,13 @@ On a very busy computer a window took up to 100 seconds, with "its page did not 
 ### 9. Small things
 
 - Find: a rally total (2:00.50) and "s4 pieter" find nothing.
-- The window for a late entry cannot make a new driver.
+- The window for a late entry cannot make a new driver. **Repaired.**
 - Practice: an armed run says "The first crossing starts the clock", but the start lights begin with Space, and the F key does nothing until then.
 - The status menu keeps an old count of drivers, cars and rallies after some are added.
-- "Hall board has no A8 for the lap line" appears for a board that is only not connected.
-- The short code of a copied stage is "FL(".
-- The championship card counts a round that is not final as driven.
-- Championship disappears from the simple rulebook when all its settings are at their defaults, also when a championship uses that rulebook.
+- "Hall board has no A8 for the lap line" appears for a board that is only not connected. **Repaired.**
+- The short code of a copied stage is "FL(". **Repaired.**
+- The championship card counts a round that is not final as driven. **Repaired.**
+- Championship disappears from the simple rulebook when all its settings are at their defaults, also when a championship uses that rulebook. **Repaired.**
 
 ## 2. The 39 rows
 
