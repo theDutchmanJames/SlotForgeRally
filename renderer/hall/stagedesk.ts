@@ -7,6 +7,7 @@ const StageDeskLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const K: typeof HallKeysLib = node ? require!('./hallkeys.js') : root.HallKeys;
   const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
+  const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   type Desk = SF.RallyHallDeskView;
   type Scene = SF.HallScene;
   const { esc, live, mono } = T;
@@ -82,6 +83,13 @@ const StageDeskLib = (function (root: any) {
   };
   const flagsText = (flags: readonly string[]) => flags.map(f => FLAGS[f]).filter(Boolean).join(' · '); // prettier-ignore
 
+  // before the start: the car came late out of service, and what that does to this run
+  function serviceLate(d: Desk, sc: Scene): string {
+    const l = d.entryId && sc.cfg.game.service.mode !== 'off' ? G.lateFor(G.ofScene(sc), d.entryId, d.stage) : null;
+    if (!l) return '';
+    return `<span class="rh-warn">${esc(`${l.min} min late from service${l.counted ? `: +${l.sec} s` : ' (only shown)'}`)}</span> · `;
+  }
+
   // the band under the head: what is going on, one line about it, and what comes next
   function band(d: Desk, sc: Scene): { title: string; sub: string; side: string } {
     const st = d.stage,
@@ -110,7 +118,7 @@ const StageDeskLib = (function (root: any) {
       case 'CarCalled':
         return {
           title: 'Car called',
-          sub: `${esc(`"Car ${e?.no} to the line"`)} · called ${live('ago')} ago${late ? ' · ' + esc(late) : ''}`,
+          sub: `${serviceLate(d, sc)}${esc(`"Car ${e?.no} to the line"`)} · called ${live('ago')} ago${late ? ' · ' + esc(late) : ''}`,
           side: d.commands.includes('practice')
             ? side('Practice next', cfg.run.practice.mode === 'laps' ? T.plural(cfg.run.practice.laps, 'lap') : `${cfg.run.practice.timeSec} s`, true) // prettier-ignore
             : side('Timed run next', firstRun(sc, st), true)
@@ -119,14 +127,18 @@ const StageDeskLib = (function (root: any) {
         const done = d.practice?.laps.map(l => T.time(l.us, how)).join(' / ');
         return {
           title: cfg.run.practice.mode === 'laps' ? `Practice · lap ${Math.min(d.lap, d.laps)} of ${d.laps}` : 'Practice',
-          sub: esc(['Never counts', done || place(sc, st)].filter(Boolean).join(' · ')),
+          sub: serviceLate(d, sc) + esc(['Never counts', done || place(sc, st)].filter(Boolean).join(' · ')),
           side: side('Timed run next', firstRun(sc, st), true)
         };
       }
       case 'Ready':
         return flying(sc, st)
-          ? { title: 'Ready', sub: 'Armed · the first crossing starts the clock', side: side('Flying', 'start') }
-          : { title: 'Ready', sub: `Car at the start${d.power ? ' · power on' : ''} · lights armed`, side: side('Start', 'next') };
+          ? { title: 'Ready', sub: serviceLate(d, sc) + 'Armed · the first crossing starts the clock', side: side('Flying', 'start') }
+          : {
+              title: 'Ready',
+              sub: `${serviceLate(d, sc)}Car at the start${d.power ? ' · power on' : ''} · lights armed`,
+              side: side('Start', 'next')
+            };
       case 'Countdown': {
         const reds = cfg.run.lights.reds;
         return {

@@ -26,10 +26,10 @@ const HomeCustomizeLib = (function (root: any) {
     return `<div class="field${o.type === 'longtext' ? ' hm-wide' : ''}"><label for="hg-${esc(o.key)}">${esc(o.label)}</label>${input}</div>`;
   }
 
-  function html(g: Grid, sel: number, usual: boolean): string {
+  function html(g: Grid, sel: number, usual: boolean, on: readonly SF.RallyGameSystem[] = []): string {
     const b = g.boards[sel],
       choice = (cur: string, i: number) =>
-        `<option value=""${cur ? '' : ' selected'}>(empty)</option>${C.available(g, i).map(c => `<option value="${esc(c.key)}"${c.key === cur ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}`, // prettier-ignore
+        `<option value=""${cur ? '' : ' selected'}>(empty)</option>${C.available(g, i, on).map(c => `<option value="${esc(c.key)}"${c.key === cur ? ' selected' : ''}>${esc(c.label + (c.system && !on.includes(c.system) ? ' (off in this rally)' : ''))}</option>`).join('')}`, // prettier-ignore
       squares = Array.from({ length: C.MAXR * C.MAXC }, (_, k) => {
         const c = (k % C.MAXC) + 1,
           r = Math.floor(k / C.MAXC) + 1;

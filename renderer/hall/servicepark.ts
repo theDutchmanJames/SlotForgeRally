@@ -95,7 +95,7 @@ const ServiceParkLib = (function (root: any) {
       if (mark && !dlg.contains(document.activeElement)) (dlg.querySelector(mark) as HTMLElement | null)?.focus();
     }
     const edit = (v: SF.RallyGameStop, to: Partial<Card>) => {
-      const { auto: _, by: _b, wall: _w, ...own } = cardOf(v);
+      const { auto: _, inTime: _i, by: _b, wall: _w, ...own } = cardOf(v);
       drafts.set(keyOf(v), { ...own, ...to });
       error = '';
     };
@@ -133,6 +133,8 @@ const ServiceParkLib = (function (root: any) {
         if (d.svTyre) edit(v, { tyres: d.svTyre });
         else if (d.svPart)
           edit(v, {
+            // (a broken part that was mended only so far: now as a whole)
+            ...(c.levels ? { levels: Object.fromEntries(Object.entries(c.levels).filter(([p]) => p !== d.svPart)) } : {}),
             repair: c.repair.includes(d.svPart as SF.RallyPart)
               ? c.repair.filter(p => p !== d.svPart)
               : [...c.repair, d.svPart as SF.RallyPart]

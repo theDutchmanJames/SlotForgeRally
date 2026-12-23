@@ -82,3 +82,40 @@ test('with every system off there is nothing to do at service, and no time chang
   assert.ok(hall.results().every((r: Any) => !r.effects?.length));
   return s.stop();
 });
+test('a car that is called late from service: the desk says it until the run has the penalty; shown only, it says so', async () => {
+  const D = require('../renderer/hall/stagedesk.js'),
+    { plain } = require('./resultsscene'),
+    { hall, s, x } = open(),
+    band = (stage: number) => plain(D.band(D.deskOf(s.scene(1), stage), s.scene(1)).sub);
+  s.take(hall.change((_: Any) => G.setCard(x(), 'e5', 1, { tyres: 'gravelSoft', fuelL: 14, repair: ['gearbox'], by: 'Director' }, who), s.ctx())); // prettier-ignore
+  const plan = G.stopsOf(x(), 'e5')[1].next[0].stage;
+  assert.deepEqual(G.lateFor(x(), 'e5', plan), { min: 3, sec: 30, counted: true });
+  assert.equal(G.lateFor(x(), 'e5', G.stopsOf(x(), 'e5')[0].next[0].stage), null, 'a re-run of a stage before the service is not late');
+  const o = s.command(plan, 'call', { entryId: 'e5', override: true, reason: 'for the test' });
+  assert.ok(!o.error, o.error);
+  assert.match(band(plan), /^3 min late from service: \+30 s · .Car 5 to the line/);
+  const cfg = x().cfg,
+    show = { ...x(), cfg: { ...cfg, game: { ...cfg.game, service: { ...cfg.game.service, mode: 'show' } } } };
+  assert.equal(G.lateFor(show, 'e5', plan).counted, false);
+  assert.equal(G.lateFor({ ...x(), cfg: { ...cfg, game: { ...cfg.game, service: { ...cfg.game.service, mode: 'off' } } } }, 'e5', plan), null); // prettier-ignore
+  await s.stop();
+});
+test('automatic within the service time: the card and the question say what stays damaged', () => {
+  const { x, stop, s } = open(Night.service({ service: { mode: 'clock', nobodyChooses: 'inTime', budgetMin: 20 } })),
+    c = G.autoFor(x(), stop('e5')),
+    look = G.look(x(), stop('e5'), c);
+  assert.deepEqual([c.inTime, look.lateMin, look.left.parts], [true, 0, [{ part: 'gearbox', was: 2, level: 2 }]]);
+  const card = plain(Card.card(x(), stop('e5'), c));
+  assert.match(card, /Not everything fits in 20 minutes: the gearbox stays at level 2\./);
+  assert.match(Card.autoText(x(), stop('e5')), /Not everything fits in 20 minutes: the gearbox stays at level 2\./);
+  // a broken part: one level is mended, and the card shows it with what it takes
+  const broken = Night.service({ service: { mode: 'clock', nobodyChooses: 'inTime' } });
+  broken.snapshot.event.damage = [Night.hit(5, 'engine', 3, 3, 'Oil pressure')];
+  const b = open(broken),
+    say = plain(Card.card(b.x(), b.stop('e5'), G.autoFor(b.x(), b.stop('e5'))));
+  assert.match(say, /mended by 1 level: level 2 stays/);
+  assert.match(say, /the engine is mended to level 2/);
+  // everything fits: nothing to say
+  assert.ok(!plain(Card.card(x(), stop('e7'), G.autoFor(x(), stop('e7')))).includes('Not everything'));
+  return Promise.all([s.stop(), b.s.stop()]);
+});

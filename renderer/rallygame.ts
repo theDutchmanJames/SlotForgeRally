@@ -143,6 +143,14 @@ const RallyGameLib = (function (root: any) {
       return [{ entryId, loop: l, next, own: own(l), state, stop }];
     });
   }
+  // The car goes to this stage and still carries minutes over its service time: they come on its next run, and are gone once a run has them.
+  function lateFor(x: In, entryId: string, stage: number): { min: number; sec: number; counted: boolean } | null {
+    if (modeOf(x.cfg, 'service') === 'off') return null;
+    const has = new Set(Object.values(game(x).runs).flatMap(r => r.penalties.map(p => p.id))),
+      stops = stopsOf(x, entryId),
+      s = stops.filter((q, i) => q.loop && q.stop.lateMin && !has.has(`service-${entryId}-${q.loop}`) && stops.slice(i).some(n => n.next.some(m => m.stage === stage))).pop(); // prettier-ignore
+    return s ? { min: s.stop.lateMin, sec: s.stop.penaltySec, counted: modeOf(x.cfg, 'service') === 'clock' } : null;
+  }
   // The groups at service, in the order of the rally: with service on, a park after every loop but the last; loop 0 is what the cars start with.
   function parks(x: In): SF.RallyGamePark[] {
     const by = new Map<string, SF.RallyGamePark>();
@@ -171,7 +179,7 @@ const RallyGameLib = (function (root: any) {
     if (!s.loop) return startCard(x, s);
     return Service.autoCard(s.stop.before, stages, entry.classId, {
       ...x.cfg,
-      game: { ...g, service: { ...g.service, nobodyChooses: 'auto' } }
+      game: { ...g, service: { ...g.service, nobodyChooses: g.service.nobodyChooses === 'inTime' ? 'inTime' : 'auto' } }
     });
   }
   function startCard(x: In, s: Stop): Card {
@@ -190,7 +198,7 @@ const RallyGameLib = (function (root: any) {
     const min = {
       tyres: s.loop ? Service.minutes({ tyres: done.tyres, fuelL: 0, repair: [] }, none, cfg) : 0,
       fuel: s.loop ? Service.minutes({ tyres: 'keep', fuelL: done.fuelL, repair: [] }, none, cfg) : 0,
-      repairs: s.loop ? Service.minutes({ tyres: 'keep', fuelL: 0, repair: done.repair }, damage, cfg) : 0
+      repairs: s.loop ? Service.minutes({ ...done, tyres: 'keep', fuelL: 0 }, damage, cfg) : 0
     };
     const tank = done.fuelL > 0 ? done.fuelL : s.stop.before.fuelL,
       needL = s.next.reduce((a, n) => a + n.needL, 0);
@@ -207,6 +215,8 @@ const RallyGameLib = (function (root: any) {
       dry: modeOf(cfg, 'fuel') !== 'off' && tank < needL,
       weightPct: Fuel.weightPct(tank, cfg),
       fixed: Service.repairs(done, damage),
+      // (the automatic service within the service time says what it had to leave)
+      left: s.loop && done.inTime ? Service.leftOut(s.stop.before, done, s.next.map(n => x.event.stages.find(e => e.stage === n.stage)!), x.event.entries.find(e => e.entryId === s.entryId)!.classId, cfg) : null, // prettier-ignore
       later: stop?.lateMin ? later(x, s, done) : null
     };
   }
@@ -249,6 +259,8 @@ const RallyGameLib = (function (root: any) {
       Tyres.best([x.event.stages.find(e => e.stage === stage)!], () => w, x.cfg),
       x.cfg
     );
+
+  const nameOfTyre = (id: string, cfg: Cfg) => Tyres.nameOf(id, cfg);
 
   // where the damage of a part came from: the last thing that happened to it before this stop
   const SOURCE: Record<string, string> = {
@@ -382,7 +394,7 @@ const RallyGameLib = (function (root: any) {
         : null,
       service:
         on('service') && open && seen
-          ? { loop: open.loop, open: open.state === 'open', chosen: !!open.own, tyres: Tyres.nameOf(open.stop.after.tyres.compound, cfg), newSet: open.stop.card.tyres !== 'keep', fuelL: open.stop.after.fuelL, repairs: seen.fixed.map(p => ({ name: PART[p], level: open.stop.before.damage[p] })), min: seen.min, minutes: seen.minutes, lateMin: seen.lateMin, penaltySec: seen.penaltySec } // prettier-ignore
+          ? { loop: open.loop, open: open.state === 'open', chosen: !!open.own, tyres: Tyres.nameOf(open.stop.after.tyres.compound, cfg), newSet: open.stop.card.tyres !== 'keep', fuelL: open.stop.after.fuelL, repairs: seen.fixed.map(p => ({ name: PART[p], level: Service.mended(open.stop.card, open.stop.before.damage, p) })), min: seen.min, minutes: seen.minutes, lateMin: seen.lateMin, penaltySec: seen.penaltySec } // prettier-ignore
           : null
     };
   }
@@ -428,7 +440,7 @@ const RallyGameLib = (function (root: any) {
     };
   }
 
-  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows, screen }; // prettier-ignore
+  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, look, damagePct, compounds, bestTyre, nameOfTyre, causeOf, setCard, rows, screen }; // prettier-ignore
   root.RallyGame = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

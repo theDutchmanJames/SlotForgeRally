@@ -80,7 +80,9 @@ const RulebookUILib = (function (root: any) {
       now = values[path];
     if (typed === null) return values;
     let v: any; // any: the value of the rule
-    if (f.type === 'numbers' && !f.length && !at)
+    // (a chance with a switch of its own: off is 0, on is the usual chance)
+    if (at === 'on' && f.type === 'num') v = typed === true ? f.def : 0;
+    else if (f.type === 'numbers' && !f.length && !at)
       v = (String(typed).match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).slice(0, 60); // prettier-ignore
     else if ((path === 'awards' || path === 'control.checklist') && at) {
       const [i, key] = at.split('.'),
@@ -129,13 +131,24 @@ const RulebookUILib = (function (root: any) {
   }
   const changedOf = (v: Pick<View, 'values' | 'base'>) => new Set(Rules.SCHEMA.filter(f => !same(v.values[f.path], v.base[f.path])).map(f => f.path)); // prettier-ignore
   const only = (v: View, list: SF.RallyRuleField[]) => (v.stage ? list.filter(f => f.stage) : list);
-  function rowOf(v: View, f: SF.RallyRuleField): string {
+  // own: another control or hint for this rule, or a line under it (HTML)
+  function rowOf(v: View, f: SF.RallyRuleField, own: { control?: string; hint?: string; under?: string } = {}): string {
     const diff = !same(v.values[f.path], v.base[f.path]),
       under = W.needs(f.path),
-      wide = ['awards', 'control.checklist', 'penalties.own', 'champ.points', 'entries.classes'].includes(f.path) || f.type === 'enums';
-    return K.row(f.label, W.HINTS[f.path] || '', control(f, v.values[f.path], v.refs, v.readOnly), {
+      wide =
+        [
+          'awards',
+          'control.checklist',
+          'penalties.own',
+          'champ.points',
+          'entries.classes',
+          'game.tyres.table',
+          'game.weather.startRain',
+          'game.weather.startSnow'
+        ].includes(f.path) || f.type === 'enums';
+    return K.row(f.label, own.hint ?? W.HINTS[f.path] ?? '', own.control ?? control(f, v.values[f.path], v.refs, v.readOnly), {
       cls: `${under ? 'ss-sub' : ''}${diff ? ' ru-diff' : ''}${wide ? ' ru-wide' : ''}`,
-      under: diff ? `<span class="ru-was">${esc(v.baseName)}: ${esc(Rules.valueText(f.path, v.base[f.path]))}${v.readOnly ? '' : ` <button type="button" class="rq-link" data-do="reset" data-id="${esc(f.path)}">Reset</button>`}</span>` : '' // prettier-ignore
+      under: (own.under || '') + (diff ? `<span class="ru-was">${esc(v.baseName)}: ${esc(Rules.valueText(f.path, v.base[f.path]))}${v.readOnly ? '' : ` <button type="button" class="rq-link" data-do="reset" data-id="${esc(f.path)}">Reset</button>`}</span>` : '') // prettier-ignore
     });
   }
   function rulesHtml(v: View): string {
@@ -309,6 +322,7 @@ const RulebookUILib = (function (root: any) {
     wordsHtml,
     diffHtml,
     changedOf,
+    rowOf,
     edit,
     importPreview,
     /** WP8: what draws the section "Rally game systems" of the editor; without it the section says that they come later */

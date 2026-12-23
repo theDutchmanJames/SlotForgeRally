@@ -33,6 +33,7 @@ module.exports = [
   ['rallywidgets.test.js', 'node-test'],
   ['rallygame.test.js', 'node-test'],
   ['servicecard.test.js', 'node-test'],
+  ['gamesection.test.js', 'node-test'],
   ['gamewidgets.test.js', 'node-test'],
   ['rallylayouts.test.js', 'node-test'],
   ['rally-sim.test.js', 'node-test'],

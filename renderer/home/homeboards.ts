@@ -9,6 +9,7 @@ const HomeBoardsLib = (function (root: any) {
   const U: typeof RallyUnitsLib = node ? require!('../rally/units.js') : root.RallyUnits;
   const Car: typeof CarStatsLib = node ? require!('../carstats.js') : root.CarStats;
   const Records: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  const Game: typeof HomeGameLib = node ? require!('./homegame.js') : root.HomeGame;
   type Data = SF.HomeData;
   type Board = SF.HomeGridBoard;
   const { esc, ico, live, plural } = T;
@@ -465,15 +466,20 @@ const HomeBoardsLib = (function (root: any) {
     return { icon: 'arrow', body: l.length ? `<div class="rm-go">${l.map(s => `<button type="button" class="btn sm" data-hgo="${esc(s.key)}">${esc(s.label)}</button>`).join('')}</div>` : empty('Choose the pages under Customize.') }; // prettier-ignore
   }
 
-  const DRAW: Record<string, (d: Data, b: Board) => Out> = { standings, rotation, record, overview, bests, rules, last, glance, recent, fastest, records, top, champ, form, h2h, mileage, service, milestones, notes, countdown, shortcuts }; // prettier-ignore
+  // the cards of the game systems: nothing while their system is off
+  const raweather = (d: Data) => (d.scene ? Game.weather(d.scene) : null);
+  const ratyres = (d: Data, b: Board) => (d.scene ? Game.tyres(d.scene, Number(C.optionOf(b, 'count'))) : null);
+
+  const DRAW: Record<string, (d: Data, b: Board) => Out | null> = { standings, rotation, record, overview, bests, rules, last, glance, recent, fastest, records, top, champ, form, h2h, mileage, service, milestones, notes, countdown, shortcuts, raweather, ratyres }; // prettier-ignore
   /** a card of the grid */
   function html(d: Data, b: Board): string {
     const key = C.cardOf(b),
       info = C.info(key),
       f = DRAW[key];
     if (!info || !f) return '';
-    const o = f(d, b),
-      title = o.title ?? info.label;
+    const o = f(d, b);
+    if (!o) return '';
+    const title = o.title ?? info.label;
     return `<article class="rm-card${o.cls ? ' ' + o.cls : ''}" aria-label="${esc(title || info.label)}">${title ? `<header>${ico(o.icon, 18)}<h4>${esc(title)}</h4>${o.head || ''}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}</header>` : ''}<div class="bd">${o.body}</div>${o.foot ? `<div class="rm-foot">${o.foot}</div>` : ''}</article>`;
   }
   /** the moving values of the cards */

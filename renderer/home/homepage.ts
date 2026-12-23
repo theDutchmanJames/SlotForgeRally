@@ -303,7 +303,7 @@ const HomePageLib = (function (root: any) {
   function build() {
     const d = data!,
       card = cardHtml(d);
-    grid = C.gridFor(state.settings, d.mode);
+    grid = C.gridFor(state.settings, d.mode, HomeGame.on(d.scene));
     custom.sel = Math.max(0, Math.min(custom.sel, grid.boards.length - 1));
     page!.innerHTML = `${hero(d)}<section class="card hm-customize" id="hm-customize"${custom.open ? '' : ' hidden'}>${custom.open ? panel() : ''}</section><div id="hm-detect" hidden></div><section class="${card.cls}" id="rm-start">${card.html}</section><div class="rm-under">${under(d)}</div><div class="rm-grid" id="homegrid" style="--cols:${grid.cols}">${gridHtml(d)}</div>`;
     slotsKey = d.scene && d.mode === 'night' ? HomeFacts.order(d.scene).join() : '';
@@ -313,7 +313,7 @@ const HomePageLib = (function (root: any) {
     findLives();
     tick();
   }
-  const panel = () => HomeCustomize.html(grid!, custom.sel, !state.settings.homeGrid);
+  const panel = () => HomeCustomize.html(grid!, custom.sel, !state.settings.homeGrid, HomeGame.on(data!.scene));
   /** the parts that can change while Home is shown: each with its text */
   function parts(d: Data): [HTMLElement | null, string][] {
     const out: [HTMLElement | null, string][] = [];
@@ -395,7 +395,7 @@ const HomePageLib = (function (root: any) {
   async function saveGrid(g: SF.HomeGrid | null, soft = false) {
     state.settings = await api.setSettings({ homeGrid: g });
     if (!page) return;
-    grid = C.gridFor(state.settings, data!.mode);
+    grid = C.gridFor(state.settings, data!.mode, HomeGame.on(data!.scene));
     custom.sel = Math.max(0, Math.min(custom.sel, grid.boards.length - 1));
     const box = at('#homegrid')!;
     box.style.setProperty('--cols', String(grid.cols));

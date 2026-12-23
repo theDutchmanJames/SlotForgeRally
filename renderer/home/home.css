@@ -144,7 +144,7 @@
 /* ===== Home Cards ===== */
 .rm-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:14px;margin:0 14px}
 .rm-cell{display:grid;min-width:0}
-@container rm (max-width:1240px){.rm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-cell{grid-area:auto!important}.rm-cell[data-card="standings"],.rm-cell[data-card="rules"]{grid-column:1/-1!important}}
+@container rm (max-width:1240px){.rm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-cell{grid-area:auto!important}.rm-cell[data-card="standings"],.rm-cell[data-card="rules"],.rm-cell[data-card="ratyres"]{grid-column:1/-1!important}}
 @container rm (max-width:760px){.rm-grid{grid-template-columns:minmax(0,1fr);margin:0}}
 .rm-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;min-width:0;--hc-box:color-mix(in srgb,var(--ink) 4%,var(--panel))}
 .rm-card>header{display:flex;align-items:center;gap:10px;padding:12px 16px 10px}
@@ -308,3 +308,41 @@ html:is([data-theme="light"],[data-theme="ocean"]) .hm-customize input[type=date
 /* a phone: the date goes under Customize, and what a free stage waits for is told in full */
 .rm-slot .car.muted{white-space:normal}
 @container rm (max-width:560px){.rm .hm-hero>.hm-band{padding-top:62px}}
+/* the cards of the rally game systems: the sky, and the tyres as sidewalls */
+.rm-cell:empty{display:none}
+.rm-sys{display:inline-flex;align-items:center;height:18px;padding:0 7px;margin-left:auto;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:999px;color:var(--muted);font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.rm-sys.rm-clk{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+.rm-card>header .rm-sys+.tag{margin-left:0}
+.rm-card.sky{--ink:#f3f6fb;--muted:rgba(243,246,251,.78);--line:rgba(255,255,255,.14);--warn:#ffd45c;color:var(--ink);border-color:#1f3b5c;background:linear-gradient(170deg,#30506e 0%,#22405e 45%,#162c45 100%)}
+.rm-card.sky>header{background:none}
+.rm-card.sky.snow{background:linear-gradient(170deg,#4c6a86 0%,#2e4a66 45%,#1a2f47 100%)}
+.rm-card.sky .rm-sys:not(.rm-clk){border-color:rgba(156,200,255,.5);color:#9cc8ff}
+.rm-card.sky .rm-foot{background:rgba(0,0,0,.18)}
+.rm-sky{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
+.rm-sky>svg{grid-row:1/span 2;color:#dfeeff}
+.rm-sky>b{font:italic 700 32px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.rm-sky>span{font-size:12.5px;color:var(--muted)}
+.rm-sky>span b{color:#fff}
+.rm-wx{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px}
+.rm-wx>div{display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 4px 6px;border-top:3px solid var(--c);border-radius:9px;background:rgba(255,255,255,.08);color:var(--muted);font-size:11px;text-align:center}
+.rm-wx>div b{color:var(--ink);font:italic 700 13px 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.rm-wx>div svg{color:#dfeeff}
+.rm-wx>div.now{background:rgba(255,255,255,.16)}
+.rm-tcar{display:grid;gap:6px;container:tcar/inline-size}
+.rm-tcn{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.rm-tcn small{color:var(--muted);font-size:12px;font-weight:400}
+.rm-sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@container tcar (max-width:560px){.rm-sets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rm-set{position:relative;display:grid;align-content:start;gap:3px;padding:8px 10px 9px 14px;border-radius:9px;background:var(--hc-box);overflow:hidden;font-size:12px}
+.rm-set::before{content:'';position:absolute;inset:0 auto 0 0;width:6px;background:repeating-linear-gradient(180deg,#2b3038 0 4px,#3a414c 4px 6px)}
+.rm-set b{padding-right:20px;font-size:12.5px}
+.rm-set small{color:var(--muted);font:500 11px 'SF Roboto Mono',Consolas,monospace}
+.rm-set .life{height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));overflow:hidden}
+.rm-set .life>i{display:block;height:100%;border-radius:3px;background:var(--ok)}
+.rm-set.warn .life>i{background:#f2b705}
+.rm-set.bad .life>i{background:#e5484d}
+.rm-set.on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 34%,transparent)}
+.rm-set .mtd{position:absolute;top:7px;right:8px;color:var(--muted);font:700 9px "Segoe UI",sans-serif;letter-spacing:.1em}
+.rm-fx{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:9px;background:var(--hc-box);font-size:12.5px}
+.rm-fx .eff{color:var(--warn)}
+.rm-fx .sum{font-weight:700}

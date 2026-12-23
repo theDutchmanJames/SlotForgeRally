@@ -481,6 +481,10 @@ declare namespace SF {
     wall?: number;
     /** made by the rulebook, because nobody chose */
     auto?: boolean;
+    /** … and kept within the service time (nobodyChooses 'inTime'): what did not fit was left */
+    inTime?: boolean;
+    /** a broken part (level 3) that is not repaired as a whole: the levels that are mended; 0: it stays broken */
+    levels?: Partial<Record<RallyPart, number>>;
   }
   interface RallyDamageOrder {
     entryId: string;
