@@ -154,11 +154,16 @@ async function play(x: Any) {
   await until(async () => /provisional|after stage/i.test(await Hall.textOf(phone)), 'the standings on the phone');
   await wait(800);
   await shot('13-phone-standings', phone);
-  // both follow: the leader and his time on the phone, the stage that is chosen on the TV
+  // both follow: the leader on the phone; on the TV a stage where something happened last, with its fastest car and the runs of cars that came
   const first = await run(`const r=Night.s().scene(1).standings.rows.find(y=>y.pos===1),e=Night.s().scene(1).entry(r.entryId);return [e.driverName];`);
   const small = await Hall.textOf(phone);
   assert.ok(small.toLowerCase().includes(first[0].split(' ')[0].toLowerCase()), `${first[0]} leads, on the phone too: ${small.slice(0, 400)}`);
-  assert.match(await Hall.textOf(tv), /quarry climb/i);
+  // (between two of its layouts the big screen can be another one for a moment)
+  let big = '';
+  await until(async () => /stage \d results so far/i.test((big = await Hall.textOf(tv))), 'the results of a stage on the TV');
+  const n = Number(/stage (\d) results so far/i.exec(big)![1]),
+    fast = await run(`const s=Night.s().scene(1),rows=s.rows(${n}).filter(r=>r.result.reason!=='noShow'),r=rows.find(y=>y.pos===1);return {name:s.event.stages.find(y=>y.stage===${n}).name,driver:s.entry(r.entryId).driverName,time:HallText.time(r.us,s.cfg.timing),runs:rows.length};`); // prettier-ignore
+  for (const word of [fast.name, fast.driver, fast.time, fast.runs + ' of 21 runs']) assert.ok(big.toLowerCase().includes(word.toLowerCase()), `${word} on the TV: ${big.slice(0, 600)}`);
 
   // ---- slot 2 ----
   say('a car withdraws');

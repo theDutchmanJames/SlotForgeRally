@@ -343,6 +343,7 @@ const RallyDeskLib = (function (root: any) {
       }
       if (d.state === 'Running') {
         if (t.flags.includes('beamMiss') && !was?.flags.includes('beamMiss')) tell('beamMiss');
+        if (t.flags.includes('startAfterEarly') && !was?.flags.includes('startAfterEarly')) tell('startAfterEarly');
         if (t.end === 'finished') finished(a);
         else if (t.end !== 'open')
           timeUp(
@@ -381,7 +382,7 @@ const RallyDeskLib = (function (root: any) {
       // (software lights: a green that is due by the time of the crossing comes first)
       if (d.state === 'Countdown') lightStep(c.tUs);
       const a = attempt();
-      if (a && c.source === 'sim') a.sim = true;
+      if (a && (input.sim || c.source === 'sim')) a.sim = true;
       switch (d.state) {
         case 'Practice': {
           a!.raw.push(c);

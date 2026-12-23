@@ -6,6 +6,7 @@ const ResultsPagesLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
+  const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
   type Book = ReturnType<typeof ResultsBookLib.make>;
   type Row = SF.RallyStandingRow;
   const { esc } = T;
@@ -184,7 +185,7 @@ const ResultsPagesLib = (function (root: any) {
     const s = b.stageOf(v.stage),
       f = filterOf(v),
       rows = b.stageRows(v.stage, f),
-      all = b.stageRows(v.stage),
+      ran = D.ranOf(b.sc, v.stage),
       splits = Math.max(0, ...rows.map(r => r.splits.length)),
       fx = b.systems.length > 0,
       c = b.sc.cfgOf(v.stage),
@@ -204,7 +205,7 @@ const ResultsPagesLib = (function (root: any) {
           })
           .join('')}</tbody></table></div>` // prettier-ignore
       : empty('clock', 'No car has run this stage yet', 'The results appear here the moment the first run ends.');
-    const foot = [`Stage ${s.stage} · ${s.name}`, T.stageText(c), `${s.lengthM} m`, src ? `timed by ${src.name}` : '', `${all.length} of ${b.cars} runs`, rec ? `record ${b.time(rec.us)} (${[rec.name, T.day(rec.date, true)].filter(Boolean).join(', ')})` : '', best ? `stage best tonight ${b.time(best.us)} (${best.entryIds.map(b.name).join(', ')})` : ''].filter(Boolean).join(' · '); // prettier-ignore
+    const foot = [`Stage ${s.stage} · ${s.name}`, T.stageText(c), `${s.lengthM} m`, src ? `timed by ${src.name}` : '', `${ran.n} of ${ran.of} runs`, rec ? `record ${b.time(rec.us)} (${[rec.name, T.day(rec.date, true)].filter(Boolean).join(', ')})` : '', best ? `stage best tonight ${b.time(best.us)} (${best.entryIds.map(b.name).join(', ')})` : ''].filter(Boolean).join(' · '); // prettier-ignore
     return `${head(b, 'Stage results')}<div class="rq-box"><header>${seg('stage', b.event.stages.map((x): [string, string] => [String(x.stage), `${T.tile(x, 'sm')} ${esc(x.name)}`]), String(v.stage), 'Which stage')}<span class="rq-r">${only(b, v, false)}</span></header>${body}<footer>${esc(foot)}</footer></div>`; // prettier-ignore
   }
 
@@ -287,7 +288,7 @@ const ResultsPagesLib = (function (root: any) {
   function championship(b: Book, v: View): string {
     const c = b.champ();
     if (!c) {
-      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.event.simulated ? 'A rally on the virtual hall never counts for a real championship.' : `This rally is round ${b.event.championship.round} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
+      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.imaginary ? 'Imaginary cars drove in this rally: a rally on the virtual hall never counts for a championship, a record or a personal best.' : `This rally is round ${b.event.championship.round} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
       return `${head(b, 'Championship')}<div class="rq-box">${empty('championship', 'No championship table', text)}</div>`;
     }
     const table = c.tables.find(t => t.id === v.champ) || c.tables[0],

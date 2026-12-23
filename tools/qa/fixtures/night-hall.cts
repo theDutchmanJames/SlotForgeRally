@@ -5,7 +5,7 @@ const { BrowserWindow } = require('electron'),
 type Any = any; // any: the kit of night-kit.cts, and what the page gives back
 
 // in the page: the desks and the keys. `play` presses what the desk itself asks for, until `end` is true; stages in `only` alone when it is given.
-// Stage 5 has no hardware: its F5 is pressed at the start beam, the split and the finish, with a pace per car.
+// `hand`: the stage without hardware; its key (F5 on stage 5) is pressed at the start beam, the split and the finish, with a pace per car.
 const PAGE = `window.Night={
   s:()=>HallControl.session(),
   state:n=>Night.s().hall.desk(n).data.state,
@@ -15,28 +15,28 @@ const PAGE = `window.Night={
   key(n,k){Night.focus(n);Night.press(k);},
   slotDone(){const sc=Night.s().scene(1);return sc.view.desks.every(d=>d.state==='Idle'||d.state==='Closed')&&sc.where.every(w=>!w.group);},
   presses:{},
-  f5(){
-    const s=Night.s(),d=s.hall.desk(5).data;
+  f5(stage){
+    const s=Night.s(),d=s.hall.desk(stage).data;
     if(d.state!=='Running')return;
-    const id=d.entryId+'/'+d.attempt,no=s.scene(5).entry(d.entryId).no,p=Night.presses[id]||(Night.presses[id]={from:s.clock.nowUs(),n:0}),
+    const id=d.entryId+'/'+d.attempt,no=s.scene(stage).entry(d.entryId).no,p=Night.presses[id]||(Night.presses[id]={from:s.clock.nowUs(),n:0}),
       total=8.2+((no*37)%23)/10,at=[0.3,total*0.55,total];
-    if(p.n<at.length&&s.clock.nowUs()-p.from>=at[p.n]*1e6){p.n++;Night.press('F5');}
+    if(p.n<at.length&&s.clock.nowUs()-p.from>=at[p.n]*1e6){p.n++;Night.press('F'+stage);}
   },
-  async play({only=[1,2,3,4,5],end,ms=120000,rate=60}){
+  async play({only=[1,2,3,4,5],hand=5,end,ms=120000,rate=60}){
     const KEY={Space:' ',Esc:'Escape'},t0=Date.now();let last=0;
     Night.s().clock.rate(rate);
     try{
       while(!end()){
-        if(Date.now()-t0>ms)throw Error('Too slow: '+[1,2,3,4,5].map(Night.state));
+        if(Date.now()-t0>ms)throw Error('Too slow: '+only.map(Night.state));
         const dlg=document.querySelector('dialog[open]');if(dlg)throw Error('A window nobody asked for: '+dlg.innerText);
-        if(only.includes(5))Night.f5();
+        if(only.includes(hand))Night.f5(hand);
         if(Date.now()-last>40){
           last=Date.now();
           for(const n of only){
             if(end())break;
             const act=StageDesk.caps(Night.s().scene(n),n).find(c=>c.act);
             // (the first cars of Quarry Climb take their practice laps; the others start at once)
-            if(!act||(n===2&&Night.state(2)==='Practice'&&Night.s().hall.event().slot<2))continue;
+            if(!act||(n===2&&hand===5&&Night.state(2)==='Practice'&&Night.s().hall.event().slot<2))continue;
             Night.key(n,KEY[act.key]||act.key.toLowerCase());
           }
         }

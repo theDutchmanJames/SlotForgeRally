@@ -23,7 +23,7 @@ const RunReviewLib = (function (root: any) {
     penalty: number;
     /** the id of the penalty that goes */
     remove: string | null;
-    more: 'DNS' | 'EXC' | 'ok' | 'recalculate' | number;
+    more: 'DNS' | 'EXC' | 'ok' | 'recalculate' | 'lap' | 'start' | number;
   }
   const MODES: [Mode, string][] = [
     ['time', 'Edit time'],
@@ -72,6 +72,7 @@ const RunReviewLib = (function (root: any) {
         return needs({ kind: 'setStatus', value: 'DNF' });
       default:
         if (typeof d.more === 'number') return needs({ kind: 'restore', value: d.more });
+        if (d.more === 'lap' || d.more === 'start') return needs({ kind: 'recalculate', value: d.more });
         return d.more === 'recalculate' ? { kind: 'recalculate' } : needs({ kind: 'setStatus', value: d.more });
     }
   }
@@ -122,6 +123,7 @@ const RunReviewLib = (function (root: any) {
   }
   const VERDICT: Record<string, string> = {
     departure: 'left the start',
+    startAgain: 'the start, after leaving early: not a lap',
     start: 'started the clock',
     lap: 'lap',
     split: 'split',
@@ -207,9 +209,15 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
     else if (d.mode === 'dnf')
       body = `<p>The car did not finish this stage. In this rulebook that counts as ${sc.cfg.results.dnfCounts === 'maxTime' ? 'the max time' : 'no result: the car is not classified'}.</p>`; // prettier-ignore
     else {
+      const go = a?.greenUs ?? a?.powerUs,
+        early =
+          !S.runCfg(sc.cfgOf(x.run.stage)).behind || go === undefined || a?.timing?.departureUs === undefined
+            ? false
+            : a.timing.departureUs < go,
+        other = !early ? '' : a!.timing!.flags.includes('startAfterEarly') ? 'lap' : 'start';
       const back = x.run.attempts.filter(y => y.kind === 'timed' && y.n !== a?.n && !['open', 'jump', 'aborted'].includes(y.was ?? y.end)),
         opt = (v: string | number, t: string) => `<button type="button" class="rh-chip${String(d.more) === String(v) ? ' rh-on' : ''}" data-more="${v}">${esc(t)}</button>`; // prettier-ignore
-      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
+      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
     }
     const known = REASONS[d.mode].find(t => d.reason.startsWith(t)) || '';
     const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(REASONS[d.mode], known, 'reason')}`, true); // prettier-ignore

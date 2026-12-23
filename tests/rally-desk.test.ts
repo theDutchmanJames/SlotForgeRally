@@ -272,6 +272,54 @@ test('jump start: first jump restarts, second gives +5 s', () => {
   assert.equal(b.desk.view(b.now).jumps, 2);
 });
 
+test('free lap: away again just after the green is the start; the desk says so, the jump keeps its penalty, and it can be corrected', () => {
+  const b = bench(LOOP, { run: { jump: { mode: 'penalty' } } });
+  b.ok('call', { entryId: 'e15' });
+  b.ok('arm');
+  b.ok('start');
+  b.now += SEC;
+  b.desk.crossing({ role: 'lap', tUs: b.now, source: 'board:A' }); // rolls over the line, and is put back
+  b.green(38);
+  const early = -38;
+  b.notices.length = 0;
+  b.cross('lap', 1.05);
+  assert.deepEqual(b.notices.map((n: Any) => n.kind), ['startAfterEarly']); // prettier-ignore
+  assert.equal(b.desk.view(b.now).lap, 1, 'still in the first lap');
+  b.cross('lap', 10);
+  b.cross('lap', 19);
+  assert.equal(b.state(), 'Running');
+  b.cross('lap', 28);
+  assert.equal(b.state(), 'Finished');
+  const o = b.result('e15');
+  assert.deepEqual([o.status, o.measuredUs, o.stageUs, o.flags], ['ok', 28 * SEC, 33 * SEC, ['startAfterEarly']]);
+  assert.deepEqual(o.penalties.map((p: Any) => p.source), ['jump']); // prettier-ignore
+  const a = b.run('e15').attempts[0];
+  assert.equal(a.timing.reactionUs, early * SEC, 'the jump is judged by the early crossing');
+  // the Director saw a whole lap
+  const who = { by: 'Director', wall: 1 },
+    env = { cfg: b.cfg },
+    say = (run: Any, value: string, reason = 'saw it') => K.apply(run, { kind: 'recalculate', value, reason }, who, env);
+  assert.match(say(b.run('e15'), 'lap', '').error, /reason/);
+  assert.match(say(b.run('e15'), 'start').error, /already/);
+  const lap = say(b.run('e15'), 'lap');
+  assert.deepEqual([K.official(lap.run, b.cfg).measuredUs, K.official(lap.run, b.cfg).penalties.length], [19 * SEC, 1]);
+  // it stays said when the whole event is worked out again, and can be taken back
+  const all = K.recalculateEvent([lap.run], () => b.cfg);
+  assert.deepEqual([all.changes, K.official(all.runs[0], b.cfg).measuredUs], [[], 19 * SEC]);
+  for (const run of [lap.run, all.runs[0]]) assert.equal(K.official(K.undo(run, lap.correction.id, who, env).run, b.cfg).measuredUs, 28 * SEC); // prettier-ignore
+  // the other way round there is no finish: that is said, and nothing changes
+  const c = bench(LOOP, { run: { jump: { mode: 'penalty' } } });
+  c.ok('call', { entryId: 'e15' });
+  c.ok('arm');
+  c.ok('start');
+  c.now += SEC;
+  c.desk.crossing({ role: 'lap', tUs: c.now, source: 'board:A' });
+  c.green(4);
+  [3.5, 13, 22].forEach(t => c.cross('lap', t));
+  assert.equal(c.result('e15').measuredUs, 22 * SEC);
+  assert.match(say(c.run('e15'), 'start').error, /no finish/);
+});
+
 test('jump start restart mode always restarts', () => {
   const b = bench(CLIMB, { run: { jump: { mode: 'restart' } } });
   b.ok('call', { entryId: 'e7' });
@@ -804,4 +852,24 @@ test('the view says what can be done now', () => {
   assert.deepEqual(REACH.Finished().desk.view(0).commands, ['accept', 'rerun', 'next', 'note', 'typeTime']);
   const v = REACH.Countdown();
   assert.equal(v.desk.view(v.now + 1.5 * SEC).lights.reds, 2);
+});
+
+test('an imaginary car of a virtual Rally board: the run is marked, whatever its source is called; a re-run by a real car is not', () => {
+  const b = bench();
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('start', 0.3, { sim: true });
+  b.cross('finish', 20, { sim: true });
+  assert.deepEqual([b.result().status, b.result().sim], ['ok', true]);
+  assert.ok(b.run().attempts[0].raw.every((c: Any) => c.source === 'board:A' && !('sim' in c)));
+  b.ok('rerun', { reason: 'now a real one' }, 'Director');
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('start', 0.3);
+  b.cross('finish', 21);
+  assert.deepEqual([b.result().status, b.result().sim], ['ok', undefined]);
 });

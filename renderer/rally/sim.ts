@@ -12,6 +12,7 @@ const RallySimLib = (function (root: any) {
   const H: typeof RallyHallLib = node ? require!('./hall.js') : root.RallyHall;
   const B: typeof RallySimBoardLib = node ? require!('./simboard.js') : root.RallySimBoard;
   const S: typeof RallyStageLib = node ? require!('./stage.js') : root.RallyStage;
+  const Ev: typeof RallyEventLib = node ? require!('./event.js') : root.RallyEvent;
   const Rot: typeof RallyRotationLib = node ? require!('./rotation.js') : root.RallyRotation;
   const L: typeof RallyLightsLib = node ? require!('./lights.js') : root.RallyLights;
   const Rng: typeof RallyRngLib = node ? require!('./rng.js') : root.RallyRng;
@@ -442,7 +443,8 @@ const RallySimLib = (function (root: any) {
   }
 
   // what may go into the records, the history and a championship: never anything the simulator made
-  const mayCount = (event: Pick<SF.RallyEvent, 'simulated'> | null | undefined) => !event?.simulated;
+  const mayCount = (event: Pick<SF.RallyEvent, 'simulated'> | null | undefined, results: readonly SF.RallyResult[] = []) =>
+    !Ev.imaginary(event || {}, results);
   const realRuns = <T extends { sim?: boolean }>(runs: readonly T[]): T[] => runs.filter(r => !r.sim);
   // a run by the clock of a real one: its crossings for a measured time, with the laps or splits that are known
   function beamsFor(stage: SF.RallyStage, sec: number, known: readonly number[] = []): SF.RallySimBeam[] {

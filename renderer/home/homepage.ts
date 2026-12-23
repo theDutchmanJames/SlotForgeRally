@@ -606,7 +606,7 @@ const HomePageLib = (function (root: any) {
       button,
       'Which rally',
       [
-        ...open.map(e => ({ id: 'e:' + e.eventId, text: e.name, sub: [T.day(e.date, true), e.summary?.runsDone ? `${T.plural(e.summary.runsDone, 'run')} done` : 'not started', e.simulated ? 'demo' : ''].filter(Boolean).join(' · '), on: e.eventId === now })), // prettier-ignore
+        ...open.map(e => ({ id: 'e:' + e.eventId, text: e.name, sub: [T.day(e.date, true), e.summary?.runsDone ? `${T.plural(e.summary.runsDone, 'run')} done` : 'not started', e.simulated ? 'virtual hall' : ''].filter(Boolean).join(' · '), on: e.eventId === now })), // prettier-ignore
         { id: 'edit', text: 'Open this rally…', sub: 'Stages, entries, groups and rotation' },
         { id: 'new', text: 'New rally…' },
         { id: 'all', text: 'All rallies', sub: 'Also the finished ones: results and reports' }

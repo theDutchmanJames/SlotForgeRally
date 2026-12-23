@@ -1,6 +1,7 @@
 'use strict';
 // The rally night, part 5: the Director makes a tie by correcting a time from a time card, does the final check and publishes; then the paper and the files,
-// the championship, the records and personal bests, and a backup. Every result on the pages and in the files is compared with night-sums.cts.
+// and what this rally does not touch, because imaginary cars drove in it: the championship, the records and the personal bests. Every result on the pages
+// and in the files is compared with night-sums.cts.
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -37,7 +38,7 @@ async function play(x: Any) {
   let mine = sums();
   // (the two cars that are closest together; the slower one gets the difference back on stage 2)
   const pairs = mine.rows.slice(1).map((r: Any, i: number) => ({ slow: r, fast: mine.rows[i], gap: r.total - mine.rows[i].total }));
-  const pair = pairs.filter((p: Any) => p.gap > 0 && p.slow.no && p.slow.times[1] < 60e6 && p.slow.times[0] !== p.fast.times[0]).sort((a: Any, b: Any) => a.gap - b.gap)[0]; // prettier-ignore
+  const pair = pairs.filter((p: Any) => p.gap > 0 && p.slow.times[1] < 60e6 && p.slow.times[0] !== p.fast.times[0]).sort((a: Any, b: Any) => a.gap - b.gap)[0]; // prettier-ignore
   const entry = Object.keys(night.no).find(id => no(id) === pair.slow.no)!;
   night.tie = [pair.fast.no, pair.slow.no];
   await click('[data-hall="tools"]', 300);
@@ -58,7 +59,7 @@ async function play(x: Any) {
 
   say('the final check');
   await click('[data-page="check"]', 600);
-  await has('Equal totals of ' + clock(tied[0].total), 'Every run has a time', '107 of 107 runs');
+  await has('Equal totals of ' + clock(tied[0].total), 'Every run has a time', '102 of 102 runs');
   await shot('3-check');
   if (await run(`return document.querySelector('[data-do="publish"]').disabled;`)) {
     // (the hall ran a minute in a second, so its evening ended hours after the clock on the wall: the protest time is waited for at speed as well)
@@ -68,7 +69,7 @@ async function play(x: Any) {
     await run(`HallControl.session().clock.rate(1);`);
   }
   await click('[data-do="publish"]', 500);
-  await has('Workshop Rally becomes final', 'wins by', 'round 2 counts for the championship');
+  await has('Workshop Rally becomes final', 'wins by', 'Imaginary cars drove in it, so round 2 does not count for the championship');
   await shot('4-publish');
   await click('dialog.appdlg .btn.primary', 1500);
   await has('The results are final', 'Published by Director');
@@ -78,16 +79,19 @@ async function play(x: Any) {
   await shot('5-final-standings');
   const table = (sel: string): Promise<string[]> => run(`return [...document.querySelectorAll(${JSON.stringify(sel)})].map(t=>t.innerText.replace(/\\s+/g,' ').trim());`);
   const total = (r: Any) => clock(r.total);
-  const cars = (await table('.rq-t tbody tr')).filter(t => /^\d/.test(t));
+  const all = await table('.rq-t tbody tr'),
+    cars = all.filter(t => /^\d/.test(t));
+  assert.match(all[all.length - 1], new RegExp(`^DNS \\d+ ${Club.NO_SHOW} `), 'the driver who did not come stands last of all, without a place');
+  assert.ok(!cars.some(t => t.includes(Club.NO_SHOW)));
   assert.equal(cars.length, mine.rows.length);
   mine.rows.forEach((r: Any, i: number) => {
-    // (the no-show has no run, so our sums do not know his number)
-    const start = `${r.pos} ${r.no ?? '\\d+'} ${r.driver} (JR )?${r.car}`.replace(/[()]/g, c => (r.car.includes(c) ? '\\' + c : c));
+    const start = `${r.pos} ${r.no} ${r.driver} (JR )?${r.car}`.replace(/[()]/g, c => (r.car.includes(c) ? '\\' + c : c));
     assert.match(cars[i], new RegExp('^' + start), `place ${r.pos}`);
     assert.ok(cars[i].includes(' ' + total(r)), `${r.driver}: ${total(r)} in "${cars[i]}"`);
     assert.ok(cars[i].endsWith(' ' + r.classPos), `${r.driver}: P${r.classPos} in class in "${cars[i]}"`);
     if (i) assert.ok(cars[i].includes(`+${clock(r.gap)} `), `${r.driver}: +${clock(r.gap)} in "${cars[i]}"`);
-    assert.equal(cars[i].includes('TIE'), night.tie.includes(r.no));
+    // (the pair of the Director, and any other cars with equal totals)
+    assert.equal(cars[i].includes('TIE'), mine.rows.some((o: Any) => o !== r && o.total === r.total), `car ${r.no}: a tie or not`); // prettier-ignore
   });
 
   say('the paper and the files');
@@ -105,76 +109,47 @@ async function play(x: Any) {
   mine.rows.forEach((r: Any, i: number) => {
     const l = csv[i + 1];
     assert.deepEqual([l[0], l[2], l[3], l[13], l[14], l[15]], [String(r.pos), r.driver, r.car, (r.total / 1e6).toFixed(2), (r.gap / 1e6).toFixed(2), String(r.classPos)]); // prettier-ignore
-    if (r.no) assert.deepEqual(l.slice(6, 11).map(Number), r.times.map((t: number) => t / 1e6), `the stage times of car ${r.no}`);
+    assert.deepEqual(l.slice(6, 11).map(Number), r.times.map((t: number) => t / 1e6), `the stage times of car ${r.no}`);
   });
   assert.equal(file('results.pdf').subarray(0, 5).toString(), '%PDF-');
   const png = file('Overall.png');
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1350]);
   await pdf(files, mine);
 
-  // Faults of the app that this night met and that are not repaired yet (docs/RALLY-TODO.md). Each one must still be there: when it is gone, this
-  // check says so, and its line here goes.
-  const known: string[] = [];
-  say('the championship');
+  // Imaginary cars drove in this rally: it counts for nothing, although it was planned as a round of the championship.
+  assert.equal(mine.counts, false);
+  assert.equal(mine.bests.length, 0);
+  say('the championship: this rally is not in it');
   await click('[data-page="championship"]', 700);
+  await has('Imaginary cars drove in this rally', 'never counts for a championship, a record or a personal best');
+  assert.deepEqual(await table('.rq-main tbody tr'), [], 'no table with points');
   await shot('7-championship');
-  const points = new Map<string, number>((await table('.rq-main tbody tr')).map(t => /^\d+ \d+ (\D+?) (?:JR )?[\d·].* (\d+) [–−]\d*$/.exec(t)!).map((m): [string, number] => [m[1], Number(m[2])])); // prettier-ignore
-  for (const [driver, p] of mine.season)
-    if (driver === Club.NO_SHOW) {
-      assert.equal(p, 0);
-      assert.equal(points.get(driver), 1, 'KNOWN FAULT GONE: the no-show gets no point any more');
-      known.push('A driver who did not come gets championship points (1 for the last place), and the rulebook says 0.');
-    } else assert.equal(points.get(driver), p, `the points of ${driver}`);
-
-  say('records and personal bests');
+  say('no records, no personal bests');
   await tab('database');
   await press('Record Book', 900);
   await shot('8-records');
-  const book = (await table('.lib-rbm tbody tr')).map(t => t.replace(/New tonight |M (?=[A-Z])/g, ''));
-  const fastest = (stage: number, imaginary: string[]) => mine.bests.filter((b: Any) => b.stage === stage && imaginary.includes(b.imaginary)).sort((a: Any, b: Any) => a.us - b.us)[0]; // prettier-ignore
-  for (const n of [2, 4]) assert.match(book[n - 1], /– – – –$/, `no record on stage ${n}: only the virtual hall drove there`);
-  for (const n of [3, 5]) {
-    const b = fastest(n, ['']);
-    assert.ok(book[n - 1].endsWith(`${clock(b.us)} ${b.driver}`), `the record of stage ${n}: ${clock(b.us)} ${b.driver} in "${book[n - 1]}"`);
+  await has('No records yet');
+  assert.deepEqual(await records(x), []);
+  const kept = tables(database(data), night.id);
+  assert.deepEqual(kept, { records: 0, counting: 0 }, 'nothing of it is in the tables of records and personal bests');
+  numbers({ runs: mine.raw.size });
+}
+// the lines of the Record Book, one per stage
+const records = async (x: Any): Promise<string[]> =>
+  (await x.run(`return [...document.querySelectorAll('.lib-rbm tbody tr')].map(t=>t.innerText.replace(/\\s+/g,' ').trim());`)).map((t: string) => t.replace(/New tonight |M (?=[A-Z])/g, ''));
+// what the database holds of one rally: its records, and its runs that count for anything
+function tables(file: string, eventId: string) {
+  const { DatabaseSync } = require('node:sqlite'),
+    db = new DatabaseSync(file, { readOnly: true }),
+    n = (sql: string): number => (db.prepare(sql).get(eventId) as Any).n;
+  try {
+    return {
+      records: n('SELECT count(*) n FROM rally_records WHERE run IN (SELECT id FROM rally_runs WHERE eventId=?)'),
+      counting: n('SELECT count(*) n FROM rally_runs WHERE eventId=? AND (simulated=0 OR bestUs IS NOT NULL)')
+    };
+  } finally {
+    db.close();
   }
-  assert.equal(fastest(1, ['']) === undefined || !book[0].endsWith(fastest(1, ['']).driver), true);
-  const wrong = fastest(1, ['', 'board']);
-  assert.ok(book[0].endsWith(`${clock(wrong.us)} ${wrong.driver}`), 'KNOWN FAULT GONE: an imaginary car of the virtual board sets no record any more');
-  known.push(`An imaginary car of the virtual Rally board sets a club record (${clock(wrong.us)} on stage 1).`);
-  // the personal bests of the driver with the record on stage 5
-  const champion = fastest(5, ['']);
-  await press('Personal bests', 900);
-  const id = await run(`return (await api.list('drivers')).find(d=>d.name===${JSON.stringify(champion.driver)}).id;`);
-  await until(`document.querySelector('[data-in="racing-as"],select[data-pick="racing-as"]')`, 'Racing as');
-  await type('[data-in="racing-as"],select[data-pick="racing-as"]', id);
-  await wait(500);
-  await press('Events', 700);
-  await shot('9-bests');
-  const page = await text();
-  for (const b of mine.bests.filter((y: Any) => y.driver === champion.driver && y.stage === 5))
-    assert.ok(page.includes(clock(b.us)), `personal best ${clock(b.us)} with the ${b.car}`);
-  for (const b of mine.bests.filter((y: Any) => y.driver === champion.driver && y.imaginary === 'hall'))
-    assert.ok(!page.includes(clock(b.us)), `no personal best from the virtual hall: ${clock(b.us)}`);
-
-  say('the backup');
-  await tab('settings');
-  await press('Backups and storage', 900);
-  await click('#bk-save', 500);
-  await until(`/Backup saved|Could not/.test(document.body.innerText)`, 'the backup', 60000);
-  await has('Backup saved');
-  await shot('10-backup');
-  night.backup = path.join(files, fs.readdirSync(files).filter((f: string) => /backup/i.test(f) && f.endsWith('.json')).pop()!);
-  night.rows = mine.rows;
-  night.season = [...points];
-  night.book = book;
-  const db = database(data);
-  numbers({
-    databaseMB: MB(db) + (fs.existsSync(db + '-wal') ? MB(db + '-wal') : 0),
-    backupMB: MB(night.backup),
-    runs: mine.raw.size,
-    knownFaults: known
-  });
-  for (const k of known) console.log('  KNOWN FAULT, still there: ' + k);
 }
 // the report, read back where this computer has pdftotext
 async function pdf(files: string, mine: Any) {
@@ -185,4 +160,4 @@ async function pdf(files: string, mine: Any) {
     out = spawnSync(tool, ['-layout', '-enc', 'UTF-8', name, '-'], { encoding: 'utf8' }).stdout.replace(/ +/g, ' ');
   for (const r of mine.rows) assert.ok(out.includes(clock(r.total)) && out.includes(r.driver), `PDF: ${r.driver} ${clock(r.total)}`);
 }
-module.exports = { play, clock, database };
+module.exports = { play, clock, database, records, tables, MB };

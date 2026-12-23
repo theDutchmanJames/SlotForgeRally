@@ -50,7 +50,7 @@ function record(
 // newest first. exists(p) -> true when it is still there. -> [{ id, path, name, kind, date, note, counts }]
 function entries(
   index: { items: Record<string, SF.BackupIndexItem> },
-  folderList: { path: string; name: string; kind: string; date: string }[] | null | undefined,
+  folderList: { path: string; name: string; kind: string; date: string; other?: boolean }[] | null | undefined,
   exists = (p: string) => fs.existsSync(p)
 ) {
   const seen = new Set<string>(),
@@ -66,7 +66,8 @@ function entries(
       kind: b.kind,
       date: x.date || b.date,
       note: x.note || '',
-      counts: x.counts || null
+      counts: x.counts || null,
+      ...(b.other ? { other: true } : {})
     });
   }
   for (const [id, x] of Object.entries(index.items || {})) {

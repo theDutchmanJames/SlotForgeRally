@@ -19,6 +19,7 @@ const RallyRunLib = (function (root: any) {
       goUs: a.greenUs ?? a.powerUs,
       armUs: a.armUs,
       manualUs: a.manualUs,
+      ...(a.early ? { early: a.early } : {}),
       ...(ends.length ? { endUs: Math.min(...ends) } : {})
     };
   };

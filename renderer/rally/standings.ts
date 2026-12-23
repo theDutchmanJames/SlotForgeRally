@@ -85,6 +85,8 @@ const RallyStandingsLib = (function (root: any) {
 
   // the entries a result list is about: not the ones that have not checked in yet
   const inIt = (event: Ev) => event.entries.filter(e => e.checkIn !== 'notYet');
+  // a driver who did not come and has not driven anything: in no list before the first run of the rally, and last, without a place, after it
+  const absent = (e: SF.RallyEntry, rs: readonly Result[]) => e.checkIn === 'dns' && !rs.some(r => r.entryId === e.entryId && Rot.isRun(r));
   const matches = (e: SF.RallyEntry, f: SF.RallyFilter = {}) =>
     (!f.classId || e.classId === f.classId) &&
     (!f.groupId || e.groupId === f.groupId) &&
@@ -167,7 +169,7 @@ const RallyStandingsLib = (function (root: any) {
   }
   function compared(event: Ev, rs: readonly Result[], cfg: Cfg, at?: number): Compared {
     const S = event.stages.map(s => s.stage),
-      list = inIt(event);
+      list = inIt(event).filter(e => !absent(e, rs));
     const one = (after: number, of: number, stages: number[]): Compared => ({
       after,
       of,
@@ -247,9 +249,17 @@ const RallyStandingsLib = (function (root: any) {
     const rs = results(event, runs, cfg),
       cmp = compared(event, rs, cfg, opts.at),
       out = excluded(rs);
+    const away = new Set(rs.some(Rot.isRun) ? inIt(event).filter(e => absent(e, rs)) : []);
     const everyoneDone = cfg.results.whileRunning === 'stagesDone' && opts.at === undefined;
     if (everyoneDone && cmp.blocks.length) {
-      cmp.blocks = [{ id: '', groups: event.groups.map(g => g.id), stages: event.stages.map(s => s.stage), cars: inIt(event).length }];
+      cmp.blocks = [
+        {
+          id: '',
+          groups: event.groups.map(g => g.id),
+          stages: event.stages.map(s => s.stage),
+          cars: inIt(event).filter(e => !absent(e, rs)).length
+        }
+      ];
       cmp.blockOf = () => '';
     }
     const byEntry = new Map<string, Result[]>();
@@ -269,15 +279,17 @@ const RallyStandingsLib = (function (root: any) {
       const allDns = mine.length > 0 && mine.every(r => r.status === 'DNS');
       const status: Row['status'] = out.has(e.entryId)
         ? 'EXC'
-        : e.checkIn === 'wd'
-          ? 'WD'
-          : has.some(s => !val.get(s)!.classified)
-            ? allDns
-              ? 'DNS'
-              : 'NC'
-            : missing.length || !set.length || (everyoneDone && !has.length)
-              ? 'open'
-              : 'ok';
+        : away.has(e)
+          ? 'DNS'
+          : e.checkIn === 'wd'
+            ? 'WD'
+            : has.some(s => !val.get(s)!.classified)
+              ? allDns
+                ? 'DNS'
+                : 'NC'
+              : missing.length || !set.length || (everyoneDone && !has.length)
+                ? 'open'
+                : 'ok';
       const on = (s: number | undefined | null) => (s && set.includes(s) ? (val.get(s)?.us ?? Infinity) : 0);
       const keys: Item['keys'] = [];
       for (const b of breaks) {
@@ -335,12 +347,11 @@ const RallyStandingsLib = (function (root: any) {
     };
 
     const rows: Row[] = [];
-    for (const block of cmp.blocks) {
-      const all = sorted(
-        inIt(event)
-          .filter(e => cmp.blockOf(e) === block.id)
-          .map(e => item(e, block.stages))
-      );
+    const list = inIt(event).filter(e => !absent(e, rs)),
+      parts = cmp.blocks.map(block => ({ block, entries: list.filter(e => cmp.blockOf(e) === block.id) }));
+    if (away.size) parts.push({ block: cmp.blocks[0], entries: [...away] });
+    for (const { block, entries } of parts) {
+      const all = sorted(entries.map(e => item(e, block.stages)));
       const over = rank(all),
         cls = new Map([...new Set(all.map(x => x.e.classId))].flatMap(c => [...rank(all.filter(x => x.e.classId === c))])),
         list = opts.filter ? all.filter(x => matches(x.e, opts.filter)) : all,

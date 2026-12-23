@@ -289,6 +289,7 @@ module.exports = [
   ['rotationboard.test.js', 'node-test'],
   ['finalizereview.test.js', 'node-test'],
   ['dbsheets.test.js', 'node-test'],
+  ['autobackupowner.test.js', 'node-test'],
   ['backupvault.test.js', 'node-test'],
   ['settingshub.test.js', 'node-test'],
   ['seasoncalendar.test.js', 'node-test'],

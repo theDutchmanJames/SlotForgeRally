@@ -403,7 +403,7 @@ const Help = (() => {
             <li><b>Call car</b> (C): the next car of the group is called by the voice. Not there? <b>C</b> again repeats the call. The Default rulebook also repeats it after 90 seconds.</li>
             <li><b>Practice</b> (P): the practice laps. They never count. The number of laps is in the rulebook.</li>
             <li><b>Start</b> (Space): the red lights, then green. With a flying start the button says <b>Arm</b>, and the first crossing starts the clock.</li>
-            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li>
+            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li><li>Is the car put back after an early start? When it then crosses the line just after the green, sooner than any lap, that is its start and not a lap. The desk says so. Not right? <b>Correct → More</b> makes it a lap.</li>
             <li><b>Running</b>: the clock, the splits, the gap to the best, and the seconds to the max time. <b>Max time</b> (B) is for a breakdown. <b>Note</b> (M) keeps what the marshal saw.</li>
             <li><b>Finished</b>: the time shows as provisional. <b>Accept</b> (Enter) makes it count. <b>Next car</b> (N) accepts it and calls the next.</li>
             <li><b>Stopped by the marshal</b>: the power is off, the clock goes on. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
@@ -783,7 +783,7 @@ const Help = (() => {
             <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
             <li>A lane of a <b>DS</b> or <b>Trackmate</b> can be the lap line of a lap-loop stage with a <b>flying start</b>: no start lights, no power per stage, no point-to-point. Set it on the page of the device, <b>Lanes and stages</b>.</li>
             <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
-            <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware.</li>
+            <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware. A rally with even one stage on it never counts for a championship, a record or a personal best.</li>
           </ul>`
         },
         {
@@ -817,7 +817,7 @@ const Help = (() => {
           title: 'Backups, export and import',
           note: 'Keep a safe copy, and share items',
           body: `<ul>
-            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps.</li>
+            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps. It only clears backups that it made itself: those <i>by another installation</i> stay until you remove them in the folder.</li>
             <li><b>Back up now</b> takes a note, such as Before club night. Backups by hand are never removed. Keep the folder on another drive or a USB stick.</li>
             <li><b>Restore…</b> puts everything back as it was in that backup. It shows what is lost, and first saves what you have now.</li>
             <li><b>Export</b> makes a file of the items you tick, with what they use. <b>Import</b> marks every item <b>New</b> or <b>Already here</b>; for each you choose <b>Add a copy</b>, <b>Replace mine</b> or <b>Skip</b>.</li>

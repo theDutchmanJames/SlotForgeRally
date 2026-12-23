@@ -1,25 +1,26 @@
 'use strict';
-// A complete rally night in the real app, on temporary profiles, through the pages, the way a club uses it. In six parts, each about a minute or two:
+// A complete rally night in the real app, on temporary profiles, through the pages, the way a club uses it. In seven parts, each about a minute or two:
 //   guide    first start and setup guide: 5 stages, 16 drivers, 21 cars (one is shared), a test run; Timing Hardware: what times each stage
 //   rally    a championship; the wizard with 22 entries and 4 groups; check-in with a no-show; scrutineering with a failed car
 //   evening  slots 1 to 3 with a jump start, a max time, a typed time, a re-run, a penalty, a withdrawal, a device that is lost and comes back, a hall
 //            screen and a phone that follow; the app is killed while cars are running
 //   resume   Resume on Home, and the rest of the night
-//   results  the final check with a tie, publish, PDF, CSV, share picture, the championship round, records and personal bests, a backup; everything is
-//            worked out again from the raw crossings by fixtures/night-sums.cts, which knows nothing of the app
+//   results  the final check with a tie, publish, PDF, CSV, share picture; the rally counts for no championship, record or personal best, because
+//            imaginary cars drove in it. Everything is worked out again from the raw crossings by fixtures/night-sums.cts, which knows nothing of the app
+//   counts   a short rally of one stage, timed with its key: this one counts; the championship, the record, personal bests, and a backup
 //   restore  the backup on a second, empty profile: the same results
 // The hall: the virtual hall on stages 2 to 4, a virtual Rally board on stage 1 (that is the device that is lost), the backup key on stage 5 (pressed by
-// this check: no simulated times, so those runs count for the records). The clock of Hall Control runs a minute in a second; that is the one thing that
+// this check). The clock of Hall Control runs a minute in a second; that is the one thing that
 // has no button. Every part starts from a copy of the profile that the part before left, so it can run by itself.
 // Everything is kept in .tmp-test/rally-night: pictures, files, the profile after each part, numbers.json.
-// Run with: npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]
+// Run with: npm run test:rally-night:electron [-- guide | rally | evening | resume | results | counts | restore]
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 type Any = any; // any: what the page gives back, looked at by hand here
 const repo = path.resolve(__dirname, '../..'),
   home = path.join(repo, '.tmp-test', 'rally-night'),
-  PARTS = ['guide', 'rally', 'evening', 'resume', 'results', 'restore'],
+  PARTS = ['guide', 'rally', 'evening', 'resume', 'results', 'counts', 'restore'],
   after = (part: string) => path.join(home, 'after-' + part),
   numbersFile = path.join(home, 'numbers.json'),
   readJson = (file: string): Any => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
@@ -29,6 +30,7 @@ if (!process.versions.electron) {
     only = process.argv[2];
   if (only && !PARTS.includes(only)) throw Error('There is no part ' + only + ': ' + PARTS.join(', '));
   fs.mkdirSync(home, { recursive: true });
+  if (!only) fs.rmSync(numbersFile, { force: true });
   for (const part of only ? [only] : PARTS) {
     const data = after(part),
       from = PARTS[PARTS.indexOf(part) - 1];

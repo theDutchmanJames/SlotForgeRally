@@ -61,6 +61,17 @@ const RallyCorrectionsLib = (function (root: any) {
     for (const a of run.attempts) {
       const voided = now.some(c => c.kind === 'void' && c.attempt === a.n),
         redone = run.corrections.filter(c => c.kind === 'recalculate' && c.attempt === a.n && c.redone);
+      const had = a.early,
+        said = now.filter(c => c.kind === 'recalculate' && c.attempt === a.n && (c.value === 'lap' || c.value === 'start')).pop();
+      if (said) a.early = said.value as 'lap' | 'start';
+      else delete a.early;
+      // (undone after the whole event was worked out again: what was kept with the correction is gone)
+      if (had !== a.early && !redone.length && a.timing) {
+        const again = redo({ ...a, end: a.was ?? a.end }, cfg);
+        a.timing = again.timing;
+        if (a.end === 'void') a.was = again.end;
+        else if (a.end !== 'restarted') a.end = again.end;
+      }
       if (redone.length) {
         const last = redone.filter(c => isActive(run, c)).pop(),
           use = last ? last.redone!.after : redone[0].redone!.before;
@@ -257,7 +268,7 @@ const RallyCorrectionsLib = (function (root: any) {
   type Env = { cfg: Cfg; locked?: boolean };
   type Done = { run: Run; correction: Correction; audit: SF.RallyAuditLine };
   // One correction. value: µs for editTime ({ us }), typeTime ({ us, from }), penalty and bonus ({ us or sec, label }), the penalty's id, a status, or an
-  // attempt number; a plain number of µs is taken too.
+  // attempt number; a plain number of µs is taken too. recalculate: 'lap' or 'start' says what the crossing after an early departure was.
   function apply(old: Run, c: SF.RallyCorrectionInput, ctx: SF.RallyWho, env: Env): Done | { error: string } {
     if (env.locked) return { error: LOCKED };
     if (!KINDS.includes(c.kind)) return { error: 'This correction is not known.' };
@@ -322,8 +333,15 @@ const RallyCorrectionsLib = (function (root: any) {
       }
       case 'recalculate': {
         if (!a) return { error: 'This run has no attempt to work out again.' };
-        value = null;
-        extra.redone = { before: { timing: clone(a.timing || R.derive(a, cfg)), end: a.end }, after: redo(a, cfg) };
+        value = c.value === 'lap' || c.value === 'start' ? c.value : null;
+        const before = { timing: clone(a.timing || R.derive(a, cfg)), end: a.end },
+          after = redo(value ? { ...a, early: value as 'lap' | 'start' } : a, cfg);
+        if (value) {
+          if (!given(c.reason)) return { error: 'Give a reason.' };
+          if (after.timing.flags.includes('startAfterEarly') !== (value === 'start') || JSON.stringify(before.timing) === JSON.stringify(after.timing)) return { error: 'That is how it counts already.' }; // prettier-ignore
+          if (after.timing.end === 'open') return { error: `With that crossing as ${value === 'start' ? 'the start' : 'a lap'} the run has no finish: type its time, or let the car run again.` }; // prettier-ignore
+        }
+        extra.redone = { before, after };
         break;
       }
     }

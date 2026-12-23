@@ -245,14 +245,12 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 
 ## From the rally night (a whole evening in the real app)
 
-- **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app.
-- **A new profile removes the automatic backups of another one** (`auto-backup.ts`, `mine0`): without a state file it takes over every backup in Documents and keeps the newest 7. Two copies of the app on one computer: the backups of the first one go. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
-- **A no-show gets a championship point** (`renderer/rally/championship.ts`, `scoresOf`): 0 by ENGINE-SPEC §8.1. The night expects this fault and says so when it is gone.
-- **Imaginary cars of a virtual Rally board set club records** (`renderer/rallyboard.ts`: their crossings are not marked as simulated). The night expects this fault too.
-- **A planned rally on the virtual hall counts for the championship** (`renderer/rally/championship.ts` looks at `event.simulated` alone), and Results says that it never does. To be decided.
-- **A jump start of a car that rolls over the line and waits** (`renderer/rally/crossings.ts`): the early crossing is the departure, so the real departure after green counts as a lap. Right for a car that drives on. To be decided; a "lap" shorter than the shortest lap after green could be refused.
-- **Home says "Under way" before the start** as soon as there is a no-show (`renderer/home/startcard.ts`: runs done, and those are his DNS).
-- **"21 of 20 run"** on a stage after a withdrawal (`renderer/hall/stagedesk.ts`, `clockLine`), and "jump start watched" on a stage that only has a key.
+- **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | counts | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app. No fault is expected any more: imaginary cars drive in the long rally, so it counts for nothing; a short rally timed with a key (part `counts`) counts for the championship, the records and the personal bests.
+- **Whose backup is it**: solved. A profile clears only the automatic backups with its own id in the file (`auto-backup.ts`, `tests/autobackupowner.test.ts`); all others are listed as made by another installation and stay. Backups from before the id are never cleared by the app: remove them by hand once. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
+- **Decided: a rally on the virtual hall counts for nothing**, also when it was planned as a normal one and also with one stage or one run like that (`RallyEvent.imaginary`; `rally_events.simulated`). A rally that was stored before this follows at its next save or restore.
+- **Decided: the free lap** (ENGINE-SPEC §3.6): after an early crossing, the next one within the shortest possible lap after the green is the start, not a lap. Correct → More says it was a lap after all. Its limit follows the length of the stage when no shortest lap is set (`TOP_MS` in `stage.ts`, 15 m/s): set the length, or a shortest lap, on fast stages.
+- **Solved after the night**: a no-show is in no list before the first run, last and without a place after it, and scores nothing; the runs of a virtual Rally board are marked as imaginary; Home and the storage count only runs of cars that came; the stage counts of the hall take a withdrawn car that ran along; the desk of a stage with only a key says that nothing watches a jump start.
+
 ## From WP7h (Help)
 
 - **Live screens and phones** have four articles: `livescreens`, `network`, `phonepages` and `directorphone`; the ones of Live Race are gone. The six articles of practice come with rally-practice.

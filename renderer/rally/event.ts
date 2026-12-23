@@ -332,6 +332,10 @@ const RallyEventLib = (function (root: any) {
   }
   // the driver stops: the times stay, the entry is not classified
   const withdraw = (event: Ev, entryId: string, who: Who, reason = '') => setCheckIn(event, entryId, 'wd', who, reason);
+  // A rally with an imaginary car in it (the demo rally, the virtual hall, a virtual Rally board) counts for nothing: no championship, no records, no personal
+  // bests, no statistics, however it was planned. It counts again when the last imaginary result was run again by a real car, or voided.
+  const imaginary = (event: Pick<Ev, 'simulated'>, results: readonly SF.RallyResult[]) =>
+    !!event.simulated || results.some(r => !!r.sim && Rot.hasResult(r));
   // a no-show did not start any stage: DNS where there is no result yet
   function dnsResults(event: Ev, entryId: string, results: readonly SF.RallyResult[] = []): SF.RallyResult[] {
     return event.stages
@@ -569,6 +573,7 @@ const RallyEventLib = (function (root: any) {
     setCheckIn,
     withdraw,
     dnsResults,
+    imaginary,
     scrutState,
     scrutinise,
     letStart,

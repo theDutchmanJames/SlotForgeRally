@@ -388,7 +388,7 @@ const RallyBoardLib = (function (root: any) {
         outputState: stage => outputState(id, stage),
         testOutput: (stage, what) => testOutput(id, stage, what)
       };
-      if (sim) it.walk = stage => walk(id, stage);
+      if (sim) Object.assign(it, { imaginary: true, walk: (stage: SF.RallyStage) => walk(id, stage) });
       return it;
     }
     const ids = () => {
@@ -478,7 +478,7 @@ const RallyBoardLib = (function (root: any) {
           // (the role of the app, by the pin: it may have swapped two of them)
           const r = roles.find(x => x.device === id && x.input === c.input);
           if (!r) return;
-          sink.crossing({ stage: n, role: r.role, ...(c.lane && r.role === 'marshal' ? { lane: c.lane } : r.lane ? { lane: r.lane } : {}), tUs: hall(c.tUs / 1000), source: id }); // prettier-ignore
+          sink.crossing({ stage: n, role: r.role, ...(c.lane && r.role === 'marshal' ? { lane: c.lane } : r.lane ? { lane: r.lane } : {}), tUs: hall(c.tUs / 1000), source: id, ...(unitOf(id)?.sim ? { sim: true as const } : {}) }); // prettier-ignore
         },
         onStatus(s) {
           if (s.stage !== n) return;

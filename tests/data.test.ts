@@ -7,6 +7,7 @@ const { test } = require('node:test'),
   os = require('node:os'),
   path = require('node:path');
 const AB = require('../auto-backup.js'),
+  BK = require('../backup.js'),
   DP = require('../driver-progress.js'),
   DPV = require('../renderer/driverprogress.js'),
   R = require('../renderer/report.js');
@@ -43,11 +44,14 @@ test('a backup is due a day (or a week) after the last one, with an hour of slac
 test('only the automatic backups are ever removed, the oldest first', () => {
   const dir = tmp();
   const names = ['2026-11-01-200000', '2026-11-02-200000', '2026-11-03-200000'].map(d => 'SlotForge-Rally-auto-' + d + '.json');
-  names.forEach(n => fs.writeFileSync(path.join(dir, n), '{}'));
+  const by = (installation: string) => JSON.stringify(BK.make({}, { installation })),
+    ME = '11111111-2222-4333-8444-555555555555';
+  names.forEach(n => fs.writeFileSync(path.join(dir, n), by(ME)));
   ['my-own-backup.json', 'SlotForge-Rally-auto-notes.txt', 'SlotForge-Rally-auto-2026-11-01.json'].forEach(n =>
     fs.writeFileSync(path.join(dir, n), 'x')
   );
-  assert.deepEqual(AB.prune(dir, 2), [names[0]]);
+  assert.deepEqual(AB.prune(dir, 2, ''), [], 'without an id nothing is removed');
+  assert.deepEqual(AB.prune(dir, 2, ME), [names[0]]);
   assert.deepEqual(fs.readdirSync(dir).sort(), [
     'SlotForge-Rally-auto-2026-11-01.json',
     'SlotForge-Rally-auto-2026-11-02-200000.json',
@@ -71,8 +75,8 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
     stateFile,
     busy: () => busy,
     now: () => t,
-    make: async (target: string) => {
-      fs.writeFileSync(target, fail ? 'half' : '{"app":"slotforge-rally-backup"}');
+    make: async (target: string, info: { installation: string }) => {
+      fs.writeFileSync(target, fail ? 'half' : JSON.stringify(BK.make({}, info)));
       if (fail) throw Error('Disk full');
     },
     onChange: (st: unknown) => changes.push(st)

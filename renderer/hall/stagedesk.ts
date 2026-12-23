@@ -7,6 +7,7 @@ const StageDeskLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const K: typeof HallKeysLib = node ? require!('./hallkeys.js') : root.HallKeys;
   const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   type Desk = SF.RallyHallDeskView;
   type Scene = SF.HallScene;
@@ -79,6 +80,7 @@ const StageDeskLib = (function (root: any) {
     missingSplit: 'a split is missing',
     order: 'splits out of order',
     noDeparture: 'the start beam did not see the car leave',
+    startAfterEarly: 'left early; its next crossing of the line is the start, not a lap',
     lateFinish: 'the finish came in after the max time',
     finishMissed: 'the finish beam missed the car'
   };
@@ -144,7 +146,7 @@ const StageDeskLib = (function (root: any) {
         const reds = cfg.run.lights.reds;
         return {
           title: 'Countdown',
-          sub: `${T.lamps(reds, d.lights.reds)}&nbsp; ${cfg.stage.lightsBy === 'board' ? 'lights on the board' : 'lights on the screen'} · jump start watched`,
+          sub: `${T.lamps(reds, d.lights.reds)}&nbsp; ${cfg.stage.lightsBy === 'board' ? 'lights on the board' : 'lights on the screen'} · ${watched(sc, st) ? 'jump start watched' : 'no sensor watches a jump start'}`,
           side: side(`${d.lights.reds} of ${reds}`, 'reds')
         };
       }
@@ -306,13 +308,23 @@ const StageDeskLib = (function (root: any) {
     return out;
   }
 
+  // the cars that ran a stage tonight, and how many there are: a car that went home after its run is one of both, a no-show of neither
+  function ranOf(sc: Scene, stage: number): { n: number; of: number } {
+    const ran = sc.rows(stage).filter(r => Rot.isRun(r.result)).map(r => r.entryId); // prettier-ignore
+    return { n: ran.length, of: new Set([...ran, ...sc.event.entries.filter(e => e.checkIn === 'in').map(e => e.entryId)]).size };
+  }
+  // a jump start is seen by a sensor or by the board: with only the key nobody watches it
+  const watched = (sc: Scene, stage: number) => {
+    const src = sc.source(stage);
+    return !!src?.id && !src.byHand;
+  };
+
   function clockLine(d: Desk, sc: Scene): { text: string; cls: string; small: string } {
     const how = sc.cfg.timing,
       s = sc.cfgOf(d.stage).stage;
     switch (d.state) {
       case 'Idle': {
-        const n = sc.rows(d.stage).length,
-          of = sc.event.entries.filter(e => e.checkIn === 'in').length;
+        const { n, of } = ranOf(sc, d.stage);
         return { text: '–', cls: 'rh-dim', small: `${d.group ? 'Waiting' : 'Free'} · ${n} of ${of} run` };
       }
       case 'Running':
@@ -423,7 +435,7 @@ const StageDeskLib = (function (root: any) {
       w = whereOf(sc, stage),
       m = sc.message(stage),
       standing = sc.standings.rows.find(r => r.entryId === d.entryId),
-      of = sc.event.entries.filter(x => x.checkIn === 'in').length,
+      ran = ranOf(sc, stage),
       run = d.runId ? sc.results.find(r => r.runId === d.runId && r.status !== null) : null;
     const others = rows.filter(r => r.entryId !== d.entryId && r.status === 'ok'),
       lead = others[0],
@@ -477,7 +489,7 @@ const StageDeskLib = (function (root: any) {
         : '',
       deltas: `<div class="rh-dlt" style="--n:${deltas.length}">${deltas.join('')}</div>`,
       say: m ? `<p class="rh-say rh-${m.tone}">${esc(m.text)}</p>` : '',
-      table: `<h4>${esc(s.name)} tonight<span class="rh-r muted">${rows.length} of ${of}</span></h4><table class="rh-sheet"><thead><tr><th>#</th><th>Car</th><th>Driver</th><th class="rh-n">Time</th><th class="rh-n">Gap</th></tr></thead><tbody>${shown
+      table: `<h4>${esc(s.name)} tonight<span class="rh-r muted">${ran.n} of ${ran.of}</span></h4><table class="rh-sheet"><thead><tr><th>#</th><th>Car</th><th>Driver</th><th class="rh-n">Time</th><th class="rh-n">Gap</th></tr></thead><tbody>${shown
         .map(r => `<tr data-run="${esc(r.result.runId)}" title="Open this run"${r.entryId === d.entryId ? ' class="rh-now"' : ''}><td>${r.pos ?? '–'}</td><td>${T.plate(r.no, true)}</td><td>${esc(T.nameOf(sc.entry(r.entryId)))} ${T.badge(sc.event, r.classId, true)}</td><td class="rh-n${r.pos === 1 ? ' rh-best' : ''}">${esc(T.resultText(r.result, how))}</td><td class="rh-n muted">${r.gapUs ? esc(T.gap(r.gapUs, how)) : '–'}</td></tr>`)
         .join('')}${onStage}</tbody></table>`, // prettier-ignore
       order: `<h4>${w.group ? `Group ${esc(w.group)} · run order` : w.nextGroup ? `Group ${esc(w.nextGroup.group)} · from ${T.hm(w.nextGroup.startWall)}` : 'Run order'}</h4><div class="rh-ro">${(d.order.length ? d.order : w.next2)
@@ -602,7 +614,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, NOTES, FLAGS, WHY, create }; // prettier-ignore
+  const api = { ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, NOTES, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

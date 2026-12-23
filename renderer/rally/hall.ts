@@ -674,7 +674,7 @@ const RallyHallLib = (function (root: any) {
         state: event.state,
         slot: event.slot,
         clock: event.rotation && event.startWall !== null ? Rot.slotClock(event, cfg, wall, slot) : null,
-        runsDone: results().filter(Rot.hasResult).length,
+        runsDone: results().filter(Rot.isRun).length,
         runsLeft: context === 'event' ? Ev.openRuns(event, results()).length : 0,
         desks: desks.map(d => {
           const stage = d.stage.stage,
