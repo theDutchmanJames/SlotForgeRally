@@ -1,6 +1,6 @@
 // Renderer lifecycle and cache contracts; geometry is tested in real Electron.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
-const Widgets=require('../renderer/widgets'),Timing=require('../renderer/timing'),Engine=require('../renderer/engine');
+const Widgets=require('../renderer/widgets'),Timing=require('../renderer/timing'),Engine=require('../renderer/engine'),Facts=require('../renderer/lapfacts');
 const V=require('../renderer/widgetview');
 (global as Record<string, unknown>).Widgets=Widgets;
 for(const d of Widgets.REGISTRY)assert.equal(typeof V.adapters[V.kind(Widgets.newWidget(d.type,0,0,0))],'function',d.type);
@@ -11,7 +11,7 @@ const before=JSON.stringify(stored);V.kind(stored);V.attributes(stored);assert.e
 assert(!V.attributes({type:'avatar',opt:{picture:'data:image/png;base64,SECRET'}}).includes('SECRET'));
 
 const c: Pick<SF.Car, 'laps' | 'bad' | 'invalid' | 'pitLaps' | 'removed'>={laps:[8000,9000,10000],bad:[],invalid:[],pitLaps:[],removed:[]};
-const original=Engine.averageLaps;let reads=0;Engine.averageLaps=(c: unknown)=>{reads++;return original(c);};
+const original=Facts.averageLaps;let reads=0;Facts.averageLaps=(c: unknown)=>{reads++;return original(c);};
 try{
  const frame=Timing.beginFrame({});assert.equal(Timing.lapStats(frame,c).mean,9000);assert.equal(Timing.lapStats(frame,c).median,9000);assert.equal(reads,1);
  c.laps[0]=6000;assert.equal(Timing.lapStats(Timing.beginFrame({}),c).mean,25000/3);
@@ -21,7 +21,7 @@ try{
  c.laps=[12000];c.invalid=[];c.pitLaps=[];c.removed=[];
  assert.equal(Timing.lapStats(Timing.beginFrame({}),c).mean,12000,'restore/new heat with same car object');
  const direct={};assert.equal(Timing.lapStats(direct,c).mean,12000);c.laps[0]=13000;assert.equal(Timing.lapStats(direct,c).mean,13000,'non-frame callers never retain cache');
-}finally{Engine.averageLaps=original;}
+}finally{Facts.averageLaps=original;}
 const S={carByLane:()=>({driverName:'James',carName:'Mosler'})};
 assert.equal(Timing.contentKey({type:'name',lane:0},S),Timing.contentKey({type:'name',lane:0},S));
 assert.notEqual(Timing.contentKey({type:'name',lane:0},S),Timing.contentKey({type:'name',lane:0},{carByLane:()=>({driverName:'Sam'})}));
@@ -36,8 +36,8 @@ for(const length of [0,1,9,1000])for(const columns of [1,2,3])for(const per of [
  const opt={columns,lapsPerColumn:per};const expected=Widgets.lapListHtml(race.cars[0].laps.map((t: number,i: number)=>({n:i+1,t:Engine.fmtTime(t)})).reverse(),per,columns);
  assert.equal(Timing.content({type:'lastlap',lane:0,opt},state).html,expected);
 }
-const fmt=Engine.fmtTime;let formatted=0;Engine.fmtTime=(t: number)=>{formatted++;return fmt(t);};
-try{Timing.content({type:'lastlap',lane:0,opt:{columns:2,lapsPerColumn:7}},state);assert.equal(formatted,14);}finally{Engine.fmtTime=fmt;}
+const fmt=Facts.fmtTime;let formatted=0;Facts.fmtTime=(t: number)=>{formatted++;return fmt(t);};
+try{Timing.content({type:'lastlap',lane:0,opt:{columns:2,lapsPerColumn:7}},state);assert.equal(formatted,14);}finally{Facts.fmtTime=fmt;}
 
 let now=0,fitError=false,formatError=false,colour='white',text='8.402',calls=0,created=0,disconnected=0,fits=0;
 let nextRAF=0;const callbacks=new Map();

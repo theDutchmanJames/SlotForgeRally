@@ -7,13 +7,15 @@ const fs = require('node:fs'),
 const order = [...fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(
   m => m[1]
 );
-// dialogs.js (the app's own confirm and alert) is loaded early by every page, so it comes first unless the list names it
-const ALWAYS = ['dialogs.js'];
+// dialogs.js (the app's own confirm and alert) and lapfacts.js (times and lengths in words) are loaded early by every page, so they come first unless the list names them
+const ALWAYS = ['dialogs.js', 'lapfacts.js'];
+// a part that was taken out of a script into a file of its own comes right after it
+const AFTER: Record<string, string[]> = { 'sound.js': ['racecalls.js'], 'widgetpreview.js': ['lapsample.js'] };
 const expand = (list: string[]) => [
   ...ALWAYS.filter(f => order.includes(f) && !list.includes(f)),
   ...list.flatMap((f: string) => {
     const dir = f.replace(/\.js$/, '') + '/';
-    return [...order.filter(s => s.startsWith(dir)), f];
+    return [...order.filter(s => s.startsWith(dir)), f, ...(AFTER[f] || []).filter(x => !list.includes(x))];
   })
 ];
 module.exports = { order, expand };

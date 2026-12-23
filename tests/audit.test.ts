@@ -109,7 +109,7 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
 
 // ---- the announcer ----
 {
-  const A = require('../renderer/announcer.js'), Sound = require('../renderer/sound.js');
+  const A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create }, Sound = require('../renderer/sound.js');
   const names = ['Alex', 'Sam', 'Kim', 'Lee'], ent = (n: number) => names.slice(0, n).map((nm, i) => ({ lane: i, driverId: 'd' + i, driverName: nm }));
   ok('a time is spoken from hundredths: 59.999 s is 1 minute, 119.999 s is 2 minutes, 65.123 s is 1 minute 5.12', A.speakTime(59999) === '1 minute' && A.speakTime(119999) === '2 minutes' && A.speakTime(65123) === '1 minute 5.12' && A.speakTime(5123) === '5.12' && A.speakTime(59994) === '59.99');
   ok('...a difference of 59.996 s is a minute too, a tiny gap is "less than a tenth"', A.speakDiff(59996) === '1 minute' && A.speakDiff(120) === '0.12 seconds' && A.speakGap(40) === 'less than a tenth of a second' && A.speakGap(400) === '0.4 seconds');

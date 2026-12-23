@@ -1,7 +1,7 @@
 // 1.7.0: the Heat List: every heat (and final) with its drivers by lane, who won it and what it gave; the line-up text, the short form that is sent to the
 // other screens, the printable sheet, the widget and the line-up call of the announcer.
 const E = require('../renderer/engine.js'), H = require('../renderer/heats.js'), R = require('../renderer/report.js'), Wd = require('../renderer/widgets.js');
-const Ann = require('../renderer/announcer.js');
+const Ann = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** A row of the finished heat the test makes up (fake below): the participant, his laps, his best lap and time (ms), finished or not. */

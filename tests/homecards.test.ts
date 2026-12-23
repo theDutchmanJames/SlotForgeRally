@@ -1,7 +1,7 @@
 // 1.25.0: the cards of Home (homecards.js): the words and the markup of every card, made from figures. The figures themselves are tested in homestats.test.js.
 const C = require('../renderer/homecards.js');
 const H = require('../renderer/homestats.js');
-const G = require('../renderer/homegrid.js');
+const G = require('../renderer/homecards.js').Grid;
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 const count = (s: string, re: RegExp) => (s.match(re) || []).length;
@@ -57,7 +57,7 @@ ok('...a small number of wins still has a bar you can see; all time says so; nob
 const bs = [{ name: 'Alex', color: '#112233', text: '5.512', time: 5512 }, { name: 'Sam <b>', color: 'red;x', text: '–', time: null }, { name: 'Kim', color: 'hsl(10 50% 50%)', text: '5.943', time: 5943 }];
 const bt = C.html('bests', { ...d, bests: bs }, board('bests'));
 ok('personal bests of the drivers on the grid: a row for each driver with a dot in the colour of the lane and the time, "–" in grey for a driver with no lap', count(bt, /class="hm-kv"/g) === 3 && bt.includes('<i class="hm-dot" style="--c:#112233"></i>Alex') && bt.includes('<strong>5.512</strong>') && bt.includes('<strong class="muted">–</strong>') && bt.includes('<span class="hm-tag">Living &lt;room&gt;</span>'));
-ok('1.26.1: the card is called Personal Bests for Drivers on the Grid, in the card and in the list of Customize', bt.includes('<h3>Personal Bests for Drivers on the Grid<span class="hm-tag">') && !/Personal bests of/.test(bt) && require('../renderer/homegrid.js').CARDS.find((c: { key: string; label: string }) => c.key === 'bests').label === 'Personal Bests for Drivers on the Grid');
+ok('1.26.1: the card is called Personal Bests for Drivers on the Grid, in the card and in the list of Customize', bt.includes('<h3>Personal Bests for Drivers on the Grid<span class="hm-tag">') && !/Personal bests of/.test(bt) && G.CARDS.find((c: { key: string; label: string }) => c.key === 'bests').label === 'Personal Bests for Drivers on the Grid');
 ok('...a colour that is not plain colour text is never used (it goes into a style), and a name is made safe', !bt.includes('red;x') && bt.includes('<i class="hm-dot" style=""></i>Sam &lt;b&gt;') && bt.includes('--c:hsl(10 50% 50%)'));
 const two = [{ driverId: 'a', name: 'Alex', color: '#112233', text: '6.574', time: 6574, car: 'NSR <Mosler>', date: '2026-11-07T20:00:00Z' }, { driverId: 'b', name: 'Sam <b>', color: 'red;x', text: '6.767', time: 6767, car: '', date: '' }],
   lo = { a: { lane: 1 }, b: { lane: 2 } },

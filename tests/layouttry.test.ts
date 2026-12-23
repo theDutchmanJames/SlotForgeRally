@@ -4,12 +4,13 @@
 // use instead, and the libraries (Audio sets, Picture sets) named as libraries.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const P = require('../renderer/widgetpreview.js');
+const P = require('../renderer/widgetpreview.js'),
+  L = require('../renderer/lapsample.js');
 const C = require('../renderer/layoutcheck.js');
 const { code, has } = require('./source.cjs');
 
 test('the sample race moves, at every moment, with the lanes asked for', () => {
-  const at = (t: number) => P.play({ lanes: 4, t, moment: 'racing' });
+  const at = (t: number) => L.play({ lanes: 4, t, moment: 'racing' });
   const a = at(30000),
     b = at(65000);
   assert.equal(a.shared.eng.cars.length, 4);
@@ -20,16 +21,16 @@ test('the sample race moves, at every moment, with the lanes asked for', () => {
     P.content({ type: 'clock' }, { play: b.shared }).html,
     'the clock widget moves'
   );
-  const lights = P.play({ lanes: 2, t: 2500, moment: 'lights' });
+  const lights = L.play({ lanes: 2, t: 2500, moment: 'lights' });
   assert.equal(lights.shared.phase, 'countdown');
   assert.equal(lights.lap, 0, 'nobody has a lap while the lights count');
   assert.equal(lights.shared.lights, 4);
-  assert.equal(P.play({ t: 60000, moment: 'yellow' }).shared.eng.flag, 'yellow');
-  const red = P.play({ t: 60000, moment: 'red' }).shared;
+  assert.equal(L.play({ t: 60000, moment: 'yellow' }).shared.eng.flag, 'yellow');
+  const red = L.play({ t: 60000, moment: 'red' }).shared;
   assert.equal(red.phase, 'paused');
   assert.equal(red.eng.flag, 'red');
-  assert.equal(P.play({ t: 60000, moment: 'finished' }).shared.phase, 'finished');
-  assert.equal(P.play({ lanes: 8 }).shared.track.lanes, 8);
+  assert.equal(L.play({ t: 60000, moment: 'finished' }).shared.phase, 'finished');
+  assert.equal(L.play({ lanes: 8 }).shared.track.lanes, 8);
   // through the editor's preview context, as the canvas asks for it
   assert.equal(
     P.content({ type: 'racelaps', previewContext: { play: b.shared } }).html,

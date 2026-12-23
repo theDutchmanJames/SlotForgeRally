@@ -302,7 +302,7 @@ ok('a stand-in race (no notes) gives rows with no tyre note', (() => { const peo
   ok('by time the controls say it in time', W.view(r, 'running', 5000).info === 'Dry. Next: clouds build up in 25 seconds.'); }
 
 // the audio calls
-const A = require('../renderer/announcer.js');
+const A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 { const names = (id: string) => (A.CALLS.find((c: SF.AnnouncerTestCall) => c.id === id) || {}), ids = ['weathercloudy', 'weatherwet', 'weatherclearing', 'weatherdry', 'weatherconditions', 'tyrechange', 'wrongtyres', 'tyrepenalty'];
   ok('there are eight calls in a Weather folder (the weather in four, the conditions on the track, a tyre change, the wrong tyres, the penalty for them), each with sentences', ids.every(id => names(id).group === 'Weather' && names(id).lines.length >= 2) && A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Weather').length === 8);
   ok('...the sentences use only the words the call has (driver, tyre, weather, points, the conditions)', ids.every(id => names(id).lines.every((l: string) => (l.match(/\{(\w+)\}/g) || []).every((w: string) => names(id).vars.includes(w.slice(1, -1))))) && names('tyrechange').vars.join() === 'driver,tyre,weather' && names('tyrepenalty').vars.join() === 'driver,points,tyre,weather' && names('weatherwet').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir' && names('weatherconditions').vars.join() === 'weather,tracktemp,airtemp,windspeed,winddir');

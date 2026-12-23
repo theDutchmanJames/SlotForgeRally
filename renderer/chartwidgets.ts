@@ -403,7 +403,7 @@ const ChartWidgetsLib = (function (root: any) {
   }
   function sampleState() {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
-    return P.state({ type: 'racechart' });
+    return P.state({ type: 'racechart', previewContext: { rallyState: null } }); // (the Chart Editor and the list of designs draw a sample race)
   }
   const sample = (d: Record<string, unknown> | null | undefined, width: number, height: number, layout: Partial<SF.WidgetLayout> = {}) =>
     html(model(d, { ...sampleState(), layout }), width, height);

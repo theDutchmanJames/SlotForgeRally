@@ -1,6 +1,6 @@
 // 1.44.0: Car Failures, release 2. The Race Director gives a car a failure or clears it (the engine: who can, which one, what it does to the car, a car that a failure put out comes back), the
 // words of the result (a car, the heats and the overall result), the audio calls (the folder Car Failures, the words, no second penalty call), the panel (Failures.view) and the commands of the server.
-const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Fl = require('../renderer/failures.js'), St = require('../renderer/stats.js'), A = require('../renderer/announcer.js');
+const RE = require('../renderer/engine.js'), Dm = require('../renderer/damage.js'), Fl = require('../renderer/failures.js'), St = require('../renderer/stats.js'), A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const SEC = 1000;

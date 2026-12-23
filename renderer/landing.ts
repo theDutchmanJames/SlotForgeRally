@@ -184,7 +184,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
   const champs = (Array.isArray(champRaw) ? champRaw : []).map(c => Champ.clean(c, true)); // (1.55.0: the championships; 1.56.1: one of them is chosen in the Start a race card, and only then its card shows, inside Start a race)
   const imageSets = Array.isArray(imagesets) ? imagesets : []; // (1.26.0: the picture sets of Customization > Picture sets, for the Weather and Tyres Available cards)
   const saved = state.settings;
-  const grid = HomeGrid.gridOf(saved),
+  const grid = HomeCards.Grid.gridOf(saved),
     hc = (state.homeCustom = state.homeCustom || { open: false, sel: 0 }); // (1.25.0: the cards are a grid; hc is the Customize panel: open or not, and the card whose settings show)
   hc.sel = Math.min(Math.max(Math.floor(Number(hc.sel)) || 0, 0), grid.boards.length - 1);
   if (draw !== homeDraw || state.tab !== 'home') return; // (another tab, or another drawing of Home, was asked for while the lists came in)
@@ -851,7 +851,7 @@ async function renderHome(opts: { into?: HTMLElement | null } = {}) {
       ? `<button type="button" class="hs-status ${allReady ? 'ok' : 'warn'}" data-open-status title="The check before the start: what is ready, what to know, what to fix"><div class="hm-lights" aria-hidden="true">${shown.map((x, k: number) => `<i${lt.ok[k] ? ' class="on"' : ''} style="--c:${esc(laneHue(x.i))}"></i>`).join('')}</div><span class="hm-ready">${esc(lt.text)}</span><span class="hs-check">Check ▾</span></button>`
       : '';
   // 1.25.0: Customize, set up like the Leaderboard grid: the little squares (up to 6 columns by 4 rows), a card for every cell, and the settings of the card that is picked
-  const HG = HomeGrid,
+  const HG = HomeCards.Grid,
     place = (b: SF.HomeGridBoard) => `grid-column:${b.c} / span ${b.w};grid-row:${b.r} / span ${b.h}`;
   const customHtml = () => {
     if (!hc.open) return '';
