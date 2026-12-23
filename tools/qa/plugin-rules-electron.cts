@@ -24,6 +24,7 @@ if (!process.versions.electron) {
     process.exit(1);
   }
   console.log('PLUGIN RULES ELECTRON PASSED: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog } = require('electron'),
     Scene = require('./fixtures/results-scene.cts'),
@@ -256,6 +257,7 @@ if (!process.versions.electron) {
         await shot('6-rulebook-gone');
         assert.deepEqual(errors, [], 'no errors on the console');
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

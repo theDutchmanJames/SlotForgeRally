@@ -280,7 +280,8 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 ## From the real-app checks (`npm run test:electron`)
 
 - **One command** runs every kept check: `tools/run-electron-checks.cts` with the list of `tools/qa/checks.cts`. Each check has its own port (`QA_PORT`), temporary folder, Documents folder and library folder; the logs are in
-  `.tmp-test/electron-checks`. A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
+  `.tmp-test/electron-checks`. A check is green only when it says itself that it came to its end (`complete()` of `qa-completion.cts`, judged by `tools/qa/ends.cjs`); an error window makes it red.
+  `npm run test:electron -- --fails` lets the app fail at its start in every check: all of them have to be red. A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
 - **For WP10, checks of the lap race only** (not repaired; take them out with it): `comparison-rows` and `run-comparison-rows` (Virtual Rival, comparison rows), `custom-tyres`, `tyre-styles`, `tyre-repairs` with its fixtures and
   `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
 - **For WP10:** the kept checks `ds-timing`, `shots`, `startup` and `sqlite-copy` have rally data now. `charts`, `chart-styles`,

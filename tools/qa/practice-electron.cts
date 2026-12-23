@@ -25,6 +25,7 @@ if (!process.versions.electron) {
     process.exit(1);
   }
   console.log('PRACTICE PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog } = require('electron');
   const data = process.env.SF_QA_DATA!;
@@ -161,6 +162,7 @@ if (!process.versions.electron) {
           clearTimeout(timer);
           assert.deepEqual(errors, []);
           console.log('Practice, 6000 runs: all well');
+          require('./qa-completion.cts').complete();
           return app.exit(0);
         }
         const Sample = require('./fixtures/practice-sample.cts'),
@@ -401,6 +403,7 @@ if (!process.versions.electron) {
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('PRACTICE PASS');
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

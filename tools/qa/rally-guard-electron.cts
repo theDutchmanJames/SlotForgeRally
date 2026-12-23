@@ -31,6 +31,7 @@ if (!process.versions.electron) {
     }
   }
   console.log(word ? 'RALLY GUARD: written down' : 'RALLY GUARD PASS');
+  require('./qa-completion.cts').complete();
 } else {
   const electron = require('electron'),
     { app, dialog, powerSaveBlocker } = electron;
@@ -223,6 +224,7 @@ if (!process.versions.electron) {
           entry('reload').click({}, win, win.webContents);
           await wait(4000);
           check(!(await run(`return window.stillHere===1;`)), 'without a rally the page is loaded again');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else if (phase === 'restore') {
           file = path.join(outside, 'backup.json');
@@ -235,6 +237,7 @@ if (!process.versions.electron) {
           await wait(1500);
           say('the app after it', relaunched ? 'starts again' : 'goes on');
           check(!relaunched && r.refused, 'a restore that was chosen earlier is refused too');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else if (phase === 'close') {
           await openRally(1);
@@ -272,6 +275,7 @@ if (!process.versions.electron) {
           const desk = await run(`const d=HallControl.session().hall.desk(1).data;return [d.state,d.entryId];`);
           say('stage 1 after going on', desk);
           check(desk[1] === was.running, 'the car that was driving is called again');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else if (phase === 'crash') {
           await openRally();
@@ -280,6 +284,7 @@ if (!process.versions.electron) {
           await wait(1500);
           say('kept awake after a crash', awake.size ? 'yes' : 'no');
           check(!awake.size, 'a crash of the page does not leave the computer awake');
+          require('./qa-completion.cts').complete();
           app.exit(0);
         } else {
           // ---- measure: what a backup of a large database does to a hall that runs ----
@@ -306,6 +311,7 @@ if (!process.versions.electron) {
           say('backup', { ms: Math.round(performance.now() - t0), mb: Math.round((r.value?.bytes || 0) / 1e6), skipped: r.value?.skipped, error: r.value?.error, refused: r.refused }); // prettier-ignore
           say('longest pause, with backup (ms)', await top());
           say('a save: calm, during backup (ms)', { calm, slow });
+          require('./qa-completion.cts').complete();
           app.exit(0);
         }
       } catch (error) {

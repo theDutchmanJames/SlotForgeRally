@@ -107,6 +107,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         assert.deepEqual(errors, []);
         console.log('SHOTS: ' + out);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         return app.exit(0);
       }
 
@@ -275,6 +276,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

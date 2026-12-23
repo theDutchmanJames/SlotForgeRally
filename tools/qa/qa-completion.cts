@@ -7,7 +7,10 @@ function verify(file: string,runId: string,status: number){
  if(!runId||result.runId!==runId||result.passed!==true)throw Error('QA completion is missing or belongs to another run.');
  return result;
 }
+// the check came to its end: said to the one that started it (ends.cjs), and to the launcher of a single-process check
 function complete(){
+ const said=require('./ends.cjs').ended();
+ if(said&&!process.env.SF_UI_QA_COMPLETION)return;
  if(!process.env.SF_UI_QA_RUN_ID||!process.env.SF_UI_QA_COMPLETION)throw Error('Run this UI check through its qualification launcher.');
  fs.writeFileSync(process.env.SF_UI_QA_COMPLETION,JSON.stringify({runId:process.env.SF_UI_QA_RUN_ID,passed:true}));
 }

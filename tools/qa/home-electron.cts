@@ -24,6 +24,7 @@ if (!process.versions.electron) {
     process.exit(1);
   }
   console.log('HOME PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron'),
     Scene = require('./fixtures/hall-scene.cts');
@@ -356,6 +357,7 @@ if (!process.versions.electron) {
 
         assert.deepEqual(errors, []);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (e) {
         console.error(e, errors);

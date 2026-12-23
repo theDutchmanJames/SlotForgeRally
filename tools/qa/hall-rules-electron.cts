@@ -22,6 +22,7 @@ if (!process.versions.electron) {
     console.error(`Hall rules failed (${r.status ?? 'too slow'}).`);
     process.exit(1);
   }
+  require('./qa-completion.cts').complete();
 } else {
   const { app, BrowserWindow } = require('electron');
   const data = process.env.SF_QA_DATA!;
@@ -228,6 +229,7 @@ if (!process.versions.electron) {
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('HALL RULES PASS: ' + out);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

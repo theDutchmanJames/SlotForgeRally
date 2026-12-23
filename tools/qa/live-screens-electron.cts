@@ -69,7 +69,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     if (!main && url.endsWith('index.html')) {
       main = win;
       go(win).then(
-        () => (clearTimeout(timer), app.exit(0)),
+        () => (clearTimeout(timer), require('./qa-completion.cts').complete(), app.exit(0)),
         error => (console.error(error, errors.slice(0, 8)), app.exit(1))
       );
     }

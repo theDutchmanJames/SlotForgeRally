@@ -8,7 +8,8 @@
 'use strict';
 const fs = require('node:fs'),
   os = require('node:os'),
-  path = require('node:path');
+  path = require('node:path'),
+  ends = require('./ends.cjs');
 // ---- temporary folders ----
 // the real name of a path, also of one that is not there yet (its folder is looked up)
 function real(p) {
@@ -52,9 +53,26 @@ function guard(app, stop, env = process.env) {
   });
 }
 function quiet(dialog) {
-  dialog.showErrorBox = (title, text) => console.error('[error window] ' + title + ': ' + text);
+  dialog.showErrorBox = (title, text) => {
+    console.error('[error window] ' + title + ': ' + text);
+    ends.errorWindow(title + ': ' + text); // (the check becomes red: ends.cjs)
+  };
 }
-module.exports = { temporary, guard, quiet };
+// SF_QA_FAIL: the app fails at its start, to see that a check notices it (npm run test:electron -- --fails). 'window': an error window at the first window of
+// the app (or a second after its start), and it closes; 'quit': it closes at once, without a word. Both end with exit code 0, as the app itself does then.
+function failing(app, dialog, how = process.env.SF_QA_FAIL) {
+  if (!how) return;
+  let failed = false;
+  const fail = () => {
+    if (failed) return;
+    failed = true;
+    if (how === 'window') dialog.showErrorBox('SlotForge Rally could not finish opening', 'SF_QA_FAIL: made to fail, to see that the check notices it.');
+    app.quit();
+  };
+  if (how === 'window') app.once('browser-window-created', () => setTimeout(fail, 300));
+  app.prependListener('ready', () => setTimeout(fail, how === 'window' ? 1000 : 0));
+}
+module.exports = { temporary, guard, quiet, failing };
 
 // - the shared library (normally under %LOCALAPPDATA%\SlotForge) is opened in a fresh temporary folder, never the person's real one (the first process
 //   makes the folder; the processes it starts inherit it through SF_QA_LOCALAPPDATA).
@@ -87,6 +105,7 @@ if (process.versions.electron && process.type === 'browser') {
   const arm = app => {
     if (armed || !app) return;
     armed = true;
+    ends.started();
     guard(app, message => {
       console.error(message);
       process.exitCode = 3;
@@ -95,6 +114,7 @@ if (process.versions.electron && process.type === 'browser') {
     });
     // (an error window would stand on the person's screen, and hold up the check until somebody presses OK: its words go to the log of the check)
     quiet(load.call(module, 'electron').dialog);
+    failing(app, load.call(module, 'electron').dialog);
     if (visible) return;
     app.on('browser-window-created', (_e, win) => {
       try {

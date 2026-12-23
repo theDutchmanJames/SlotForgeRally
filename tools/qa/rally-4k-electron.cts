@@ -61,6 +61,7 @@ app.whenReady().then(async () => {
       `a driving clock builds nothing: ${r.which.join(' | ')}`
     );
     console.log('Hall Overview at 3840 x 2160: PASS');
+    require('./qa-completion.cts').complete();
     app.exit(0);
   } catch (e) {
     console.error(e, errors.slice(0, 5));

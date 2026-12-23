@@ -24,7 +24,7 @@ app.on('browser-window-created', (_e: Electron.Event, win: Electron.BrowserWindo
         assert(nodes[0].el.classList.contains('lcstripe-side')&&nodes[1].el.classList.contains('lcstripe-top'),'the live screen inherits and overrides');const side=getComputedStyle(nodes[0].el,'::after'),top=getComputedStyle(nodes[1].el,'::after');assert(side.borderLeftWidth!=='0px'&&side.backgroundImage==='none','side stripe follows the rounded border edge');assert(top.borderTopWidth!=='0px'&&top.borderTopColor!=='rgba(0, 0, 0, 0)','top stripe painted');const probe=document.createElement('div');probe.style.backgroundColor='var(--panel)';host.appendChild(probe);assert(getComputedStyle(nodes[1].el).backgroundColor===getComputedStyle(probe).backgroundColor,'neutral theme background');host.remove();
         return {realEditor:true,database:true,copy:true,reopen:true,undoRedo:true,liveScreen:true,curvedSideStripe:true};
       })()`);
-      console.log('ELECTRON LANE STYLES PASSED ' + JSON.stringify(result)); clearTimeout(timeout); app.quit();
+      console.log('ELECTRON LANE STYLES PASSED ' + JSON.stringify(result)); clearTimeout(timeout); require('./qa-completion.cts').complete(); app.quit();
     } catch (x) { console.error(x); app.exit(1); }
   });
 });

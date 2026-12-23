@@ -77,6 +77,6 @@ app.whenReady().then(async () => {
     repaired.db.exec('DROP TABLE rally_attempts');repaired.close();
     assert.throws(()=>new WorkingStore(path.join(selection.directory,'working')),(e: { code?: unknown })=>e.code==='STORAGE_STRUCTURE_INVALID');
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ passed: true, root, versions: process.versions, report }, null, 2));
-    console.log('SQLITE ELECTRON COPY, WRITE ADAPTERS AND DELIVERY ACKNOWLEDGEMENTS PASS: ' + root); app.exit(0);
+    console.log('SQLITE ELECTRON COPY, WRITE ADAPTERS AND DELIVERY ACKNOWLEDGEMENTS PASS: ' + root); require('./qa-completion.cts').complete(); app.exit(0);
   } catch (error) { console.error(error); await Promise.all([client.cancel(), writer.cancel(), reopened.cancel()]); app.exit(1); }
 });

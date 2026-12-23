@@ -26,6 +26,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('WRONG NIGHT PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron');
   const phase = process.env.SF_QA_PHASE!,
@@ -133,6 +134,7 @@ if (!process.versions.electron) {
           const accepted = await run(`return HallControl.session().hall.results().filter(r=>r.accepted).map(r=>[r.runId,r.shownUs])`);
           assert.deepEqual(errors, []);
           fs.writeFileSync(path.join(data, 'first.json'), JSON.stringify({ cut, accepted }));
+          require('./qa-completion.cts').complete(); // (being killed is what this start is for)
           process.kill(process.pid, 'SIGKILL');
           return;
         }
@@ -249,6 +251,7 @@ if (!process.versions.electron) {
         assert.equal(at('e19'), at('e20'), 'they share the place');
         assert.deepEqual(errors, []);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

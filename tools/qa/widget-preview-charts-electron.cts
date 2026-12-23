@@ -12,6 +12,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   assert(await run(`return !!document.querySelector('#chart-preview svg');`),style+' chart drawn');
   fs.writeFileSync(path.join(out,'chart-editor-'+style+'.png'),(await win.webContents.capturePage()).toPNG());
  }
- assert.deepEqual(await run('return chartErrors;'),[]);console.log('Chart Editor: three styles rendered with shared preview race');app.exit(0);
+ assert.deepEqual(await run('return chartErrors;'),[]);console.log('Chart Editor: three styles rendered with shared preview race');require('./qa-completion.cts').complete();app.exit(0);
  }catch(e){console.error(e);app.exit(1);}
 });});require('../../main.js');

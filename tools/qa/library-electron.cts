@@ -32,6 +32,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('LIBRARY PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog } = require('electron'),
     W = require('../../tests/fixtures/rally/winter-event.ts');
@@ -742,6 +743,7 @@ if (!process.versions.electron) {
         assert.deepEqual(slow, {}, 'every step under 50 ms');
         assert.deepEqual(errors, [], 'no error in the console');
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (e: unknown) {
         console.error(e, errors.slice(0, 6));

@@ -28,6 +28,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('RESULTS PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog, BrowserWindow } = require('electron'),
     Scene = require('./fixtures/results-scene.cts'),
@@ -295,6 +296,7 @@ if (!process.versions.electron) {
           assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
           const { spawnSync } = require('node:child_process'),
             tool = ['pdftotext', 'C:/Program Files/Git/mingw64/bin/pdftotext.exe'].find(t => spawnSync(t, ['-v']).status !== null && !spawnSync(t, ['-v']).error); // prettier-ignore
+          if (!tool) require('./ends.cjs').notLookedAt('what stands in the PDF (this computer has no pdftotext)');
           if (tool) {
             const name = path.join(
                 files,
@@ -322,6 +324,7 @@ if (!process.versions.electron) {
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log(`RESULTS ${phase.toUpperCase()} PASS`);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

@@ -247,6 +247,7 @@ app.whenReady().then(async () => {
     void mock;
     console.log('RALLY WIDGETS PASS: ' + out);
     clearTimeout(timer);
+    require('./qa-completion.cts').complete();
     app.exit(0);
   } catch (error) {
     console.error(error, errors.slice(0, 5));

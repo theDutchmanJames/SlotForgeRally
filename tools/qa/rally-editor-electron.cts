@@ -162,6 +162,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await looks('10-booth');
       assert.deepEqual(errors, []);
       console.log('Rally editor check: PASS');
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       await shot('error').catch(() => {});

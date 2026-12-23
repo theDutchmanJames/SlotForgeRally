@@ -90,7 +90,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     if (!main && url.endsWith('index.html')) {
       main = win;
       go(win).then(
-        () => (clearTimeout(timer), console.log('PLUGIN DISPLAY ELECTRON PASSED: ' + out), app.exit(0)),
+        () => (clearTimeout(timer), console.log('PLUGIN DISPLAY ELECTRON PASSED: ' + out), require('./qa-completion.cts').complete(), app.exit(0)),
         async error => {
           console.error(error, errors.slice(0, 8));
           await shot(win, 'failure').catch(() => {});

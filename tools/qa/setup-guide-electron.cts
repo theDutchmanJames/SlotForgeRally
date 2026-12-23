@@ -320,6 +320,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(bad, []);
       console.log('PASS the setup guide, pictures in ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e, errors);

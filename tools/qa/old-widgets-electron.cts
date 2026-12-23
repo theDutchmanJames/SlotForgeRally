@@ -23,7 +23,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     if (begun || !win.webContents.getURL().endsWith('index.html')) return;
     begun = true;
     check(win).then(
-      () => (clearTimeout(timer), console.log('Old widgets check passed'), app.exit(0)),
+      () => (clearTimeout(timer), console.log('Old widgets check passed'), require('./qa-completion.cts').complete(), app.exit(0)),
       error => (console.error(error, errors.slice(0, 5)), app.exit(1))
     );
   });

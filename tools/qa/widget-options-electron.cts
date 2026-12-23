@@ -19,6 +19,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    await wait(200);fs.writeFileSync(path.join(out,'widgets.png'),(await win.webContents.capturePage()).toPNG());
    assert.deepEqual(visual.failures,[]);
   }
-  console.log('WIDGET OPTIONS ELECTRON PASSED');app.exit(0);
+  console.log('WIDGET OPTIONS ELECTRON PASSED');require('./qa-completion.cts').complete();app.exit(0);
  }catch(e){console.error(e);try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
 });});require('../../main.js');

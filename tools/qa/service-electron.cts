@@ -357,6 +357,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, []);
       console.log('PASS service (pictures in ' + out + ')');
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e, errors.slice(0, 6));

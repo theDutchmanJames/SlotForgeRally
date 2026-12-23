@@ -23,6 +23,7 @@ if (!process.versions.electron) {
     process.exit(1);
   }
   console.log('RALLY SETUP PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog } = require('electron');
   const data = process.env.SF_QA_DATA!;
@@ -550,6 +551,7 @@ if (!process.versions.electron) {
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('RALLY SETUP PASS');
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

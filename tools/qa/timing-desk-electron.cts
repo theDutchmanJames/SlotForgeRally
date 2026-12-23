@@ -215,6 +215,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       );
       console.log('TIMING DESK PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

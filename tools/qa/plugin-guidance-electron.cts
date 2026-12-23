@@ -30,6 +30,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setContentSize(600,1000);await wait(80);await run(`for(const card of document.querySelectorAll('.plugin-card'))ck(card.scrollWidth<=card.clientWidth+2,'Installed feature shortcuts fit narrow cards');`);await shot('installed-shortcuts-600');
   assert.deepEqual(await run('return qaErrors;'),[]);
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Feature-specific installed shortcuts','Widget-only plugin excludes Pages & Tools','All three real navigation routes','No hardware/settings changes or automatic plugin starts','Update defaults and recovery explained','Four readable feature groups','No Content Packs references','No renderer errors']},null,2));
-  console.log('PLUGIN GUIDANCE ELECTRON PASSED');app.quit();
+  console.log('PLUGIN GUIDANCE ELECTRON PASSED');require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
 }));require('../../main');
