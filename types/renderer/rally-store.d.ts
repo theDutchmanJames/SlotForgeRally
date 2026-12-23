@@ -393,9 +393,24 @@ declare namespace SF {
     points?: boolean;
     /** with every time the car drove it (RallyRunRow.tries); a run that was voided and has no result yet is then in the page too */
     tries?: boolean;
+    /** also the cars whose total of a rally is from `fromUs` up to `toUs` (RallyRunsPage.totals) */
+    totals?: boolean;
+  }
+  /** what the stage times of a car in a rally add up to, as they are shown */
+  interface RallyTotalRow {
+    eventId: string;
+    eventName: string;
+    entryId: string;
+    no: number | null;
+    driverName: string;
+    carName: string;
+    className: string;
+    stages: number;
+    us: number;
   }
   interface RallyRunsPage {
     runs: RallyRunRow[];
+    totals?: RallyTotalRow[];
     next: { wall: number; id: string } | null;
   }
   interface RallyCheckpoint {

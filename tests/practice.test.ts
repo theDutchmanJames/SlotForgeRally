@@ -323,3 +323,8 @@ test('My pages write the total of a rally as its rulebook says: 1:59.79, or 119.
   assert.match(page('clock'), />1:59\.79</);
   assert.match(page('seconds'), />119\.79</);
 });
+test('a run that is ready says what starts it: Space for the start lights, the first crossing with a flying start', () => {
+  const { html } = require('../renderer/practice/practicerun.js'),
+    say = (startType: string) => /pr-say">([^<]*)</.exec(html.clock({ phase: 'armed', done: null, today: [], runs: 1, lights: { of: 5, reds: 0, green: false }, stage: { cfg: { run: { startType } } } }))![1]; // prettier-ignore
+  assert.deepEqual(['standing', 'flying', 'power', 'manual'].map(say), ['Press Space for the start lights.', 'The first crossing starts the clock.', 'Press Space to start.', 'Press Space to start.']); // prettier-ignore
+});
