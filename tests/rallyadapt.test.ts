@@ -59,6 +59,22 @@ test('the widgets of the car on a stage', () => {
   assert.equal(words('position', { of: 'overall' }), '4');
 });
 
+test('Time Penalties: on this run, in the rally total, or both; a penalty that was taken off is in neither', () => {
+  const s = S('finish', 2),
+    id = s.rally.stages[1].run.entryId,
+    r = s.rally.stages[1].run.result,
+    pen = (us: number, removed = false) => ({ label: 'Jump start', us, removed });
+  assert.equal(words('penalty', {}, s), '–');
+  assert.equal(words('penalty', { what: 'total' }, s), '0.00');
+  const run = { ...s.rally.stages[1].run, result: { ...r, penalties: [pen(5e6), pen(3e6, true)] } },
+    cells = s.rally.cells[id].map((c: Any, i: number) => ({ ...c, penaltyUs: i === 1 ? 5e6 : i === 0 ? 10e6 : 0 }));
+  const p = { ...s, rally: { ...s.rally, stages: s.rally.stages.map((x: Any, i: number) => (i === 1 ? { ...x, run } : x)), cells: { ...s.rally.cells, [id]: cells } } }; // prettier-ignore
+  assert.equal(words('penalty', {}, p), '5.00', 'as it always was');
+  assert.equal(words('penalty', { what: 'total' }, p), '15.00');
+  assert.equal(words('penalty', { what: 'both' }, p), '5.00 15.00 in total');
+  assert.equal(T.content({ type: 'penalty', entryId: id, opt: { what: 'total' } }, p).html, '15.00', 'in a row');
+});
+
 test('the average stage speed follows App Settings, or the choice of the widget', () => {
   const f = S('finish', 2),
     say = (set: Any, opt = {}) => ((globalThis as Any).state = { settings: set }, words('speed', opt, S('finish', 2)));

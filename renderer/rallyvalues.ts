@@ -55,6 +55,7 @@ const RallyValuesLib = (function (root: any) {
     v('speed', 'Average speed of the run (as App Settings says)', 'Run', 'number', 78),
     v('speedunit', 'The unit of that speed (km/h or mph)', 'Run', 'text', 'km/h'),
     v('penalty', 'Penalty on this run', 'Run', 'time', 5, { unit: 's' }),
+    v('penalties', 'Penalties in the rally total', 'Places', 'time', 10, { unit: 's', ...car }),
     v('turn', 'Turn in the group (4 of 7)', 'Run', 'text', '4 of 7'),
     ...[1, 2, 3, 4].map(n => v('split' + n, `Split ${n} (or lap ${n})`, 'Splits', 'time', [12.1, 23.96, 36.12, 48.21][n - 1], { unit: 's' })), // prettier-ignore
     v('lastsplit', 'Last split passed', 'Splits', 'time', 23.96, { unit: 's' }),
@@ -195,6 +196,7 @@ const RallyValuesLib = (function (root: any) {
       gapclass: gap(k),
       stagesdone: r?.done ?? 0,
       stagewins: cells.filter(x => x.win).length,
+      penalties: cells.length ? sec(cells.reduce((n, x) => n + x.penaltyUs, 0)) : null,
       points: f.champ?.drivers.find(d => d.name === c.name)?.total ?? null
     });
     cells.forEach((x, i) => (out['stage' + (i + 1)] = x.status ? (x.us === null ? x.status : U.fmtStage(x.us, f.timing) + (x.status === 'MT' ? ' MT' : '')) : null)); // prettier-ignore

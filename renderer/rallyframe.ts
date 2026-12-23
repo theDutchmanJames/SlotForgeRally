@@ -625,7 +625,7 @@ const RallyFrameLib = (function (root: any) {
           runs: view.runsDone,
           runsOf: view.runsDone + view.runsLeft,
           endWall: event.rotation && event.startWall !== null ? Rot.slotTimes(event, event.rotation.slots, cfg).endWall : null,
-          startWall: hall.audit().find(a => a.action === 'start')?.wall ?? null,
+          startWall: hall.audit().find(a => a.action === 'start')?.wall ?? (['setup', 'checkin'].includes(event.state) ? null : event.startWall), // prettier-ignore
           overWall: event.provisionalAt,
           powerStage: cfg.powerStage.on ? event.powerStage : null,
           practiceLaps: cfg.run.practice.mode === 'laps' ? cfg.run.practice.laps : 0,

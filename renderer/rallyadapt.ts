@@ -58,7 +58,9 @@ const RallyAdaptLib = (function (root: any) {
     lapstogo: ['Times and records', 'Laps to Go', [], 'lapstogo'],
     distleft: ['Times and records', 'Distance to Go', [], 'distancetogo'],
     totaltime: ['Times and records', 'Rally Total', [DP], 'total'],
-    penalty: ['Times and records', 'Time Penalties of the Run', [], 'penalty'],
+    penalty: ['Times and records', 'Time Penalties', [
+      pick('what', 'Shows', [['run', 'On this run'], ['total', 'In the rally total'], ['both', 'Both']])
+    ], 'penalty'],
     recordlap: ['Times and records', 'Personal Best on the Stage', [DP], 'pb'],
     sessionrecord: ['Times and records', 'Best of the Event on the Stage', [tick('showName', 'Show who set it', true), DP], 'stagebest'],
     trackrecord: ['Times and records', 'Stage Record', [tick('showName', 'Show who holds it', true), DP], 'record'],
@@ -232,6 +234,10 @@ const RallyAdaptLib = (function (root: any) {
       case 'speed': {
         const n = V.speed(s, { ...(o.kind ? { speedKind: o.kind } : {}), ...(o.unit ? { speedUnit: o.unit } : {}) });
         return { html: !n ? V.DASH : n.value + (o.showUnit === false ? '' : ' ' + n.unit) };
+      }
+      case 'penalty': {
+        const total = say('penalties');
+        return { html: o.what === 'total' ? total : o.what === 'both' ? `${say('penalty')} <small class="rn">${total} in total</small>` : say('penalty') }; // prettier-ignore
       }
       case 'distleft':
         return { html: v.distancetogo === null ? V.DASH : v.distancetogo + ' m' };
