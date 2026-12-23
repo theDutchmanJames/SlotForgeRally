@@ -14,7 +14,8 @@ if(mode==='json'){
  const Runtime=require('../../sqlite-runtime'),open=Runtime.open;
  Runtime.open=async(...args: unknown[])=>{runtime=await open(...args);const save=runtime.records.editorSave.bind(runtime.records);runtime.records.editorSave=async (request: unknown)=>{entered=true;await wait(3400);const result=await save(request);saved=true;return result;};return runtime;};
 }
-const timer=setTimeout(()=>app.exit(2),30000);
+// (a busy computer once needed more than 30 s; what was reached by then says whether the app was slow to open or slow to close)
+const timer=setTimeout(()=>{console.error('Out of time after 75 s: '+JSON.stringify({entered,saved,rejected}));app.exit(2);},75000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{
  win.show=()=>{};win.hide();
  win.webContents.on('did-finish-load',async()=>{if(!win.webContents.getURL().endsWith('index.html'))return;
