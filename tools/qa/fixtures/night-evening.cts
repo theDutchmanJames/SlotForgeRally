@@ -6,7 +6,7 @@ const Hall = require('./night-hall.cts');
 type Any = any; // any: the kit of night-kit.cts, and what the page gives back
 
 async function play(x: Any) {
-  const { run, text, until, has, click, press, pressStart, type, closed, tab, shot, say, wait, night, live } = x;
+  const { run, until, has, click, press, pressStart, type, closed, tab, shot, say, wait, night, live } = x;
   const h = Hall.hall(x),
     of = (r: Any[], id: string, stage: number) => r.find(y => y.entryId === id && y.stage === stage);
   say('the start');
