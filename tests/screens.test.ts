@@ -10184,8 +10184,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     const g = () => E('settingsbox').innerHTML;
     say(
-      'the page has the steps of a time penalty, with the standard values, and none of the pads of the lap race',
-      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && (g().match(/data-padlist=/g) || []).length === 1
+      'the page has the steps of a time penalty and of championship points, with the standard values, and none of the pads of the lap race',
+      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && g().includes('id="pad-champ"') && g().includes('value="1, 2, 5"') && (g().match(/data-padlist=/g) || []).length === 2
     );
     const calls0 = calls.length;
     E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'time' }, value: '30, 5, 10, 10, x, 2.5' }) } });
