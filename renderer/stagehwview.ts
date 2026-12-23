@@ -172,9 +172,10 @@ const StageHwView = (() => {
     );
 
   // ---- what times a stage ----
-  function sourceDialog(id: string) {
+  // (done: called when it closes, for the stage editor of the Database, which shows what was chosen)
+  function sourceDialog(id: string, done?: () => void) {
     const v = viewOf(id);
-    if (!v) return;
+    if (!v) return done?.();
     const stages = StageSources.stages(),
       raw = stages.find(s => s.id === id)!;
     let map = { ...(settings().stageSources || {}) };
@@ -206,11 +207,13 @@ const StageHwView = (() => {
       if (b.hasAttribute('data-sh-cancel')) return close();
       if (b.hasAttribute('data-sh-none')) {
         close();
-        return void sourcesNow(StageSources.assign(settings(), raw, null, stages));
+        await sourcesNow(StageSources.assign(settings(), raw, null, stages));
+        return done?.();
       }
       if (b.hasAttribute('data-sh-save')) {
         close();
         await useSource(id, map);
+        done?.();
       }
     };
     d.addEventListener('cancel', ev => {
@@ -364,7 +367,7 @@ const StageHwView = (() => {
     if (x.shOpen) return open(x.shOpen);
     if (x.shGo === 'database') {
       state.tab = 'database';
-      state.dbSub = 'tracks';
+      state.sub = 'tracks';
       return render();
     }
     if (x.shAdv !== undefined) return save({ hwAdvanced: !!x.shAdv });
@@ -598,5 +601,5 @@ const StageHwView = (() => {
     if (!r.ok) await Dialog.alert(r.text, { title: 'The power stays off' });
     return r.ok;
   }
-  return { PAGES, show, stop, railOf, lanesHtml, bindLanes, load, open, startTest, addDialog, powerBack, put };
+  return { PAGES, show, stop, railOf, lanesHtml, bindLanes, load, open, startTest, sourceDialog, addDialog, powerBack, put };
 })();

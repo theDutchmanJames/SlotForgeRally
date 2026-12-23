@@ -224,74 +224,32 @@ const DbSheet = (() => {
   const rail = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
     e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}, ctx) : railTeam(v || {}, ctx);
 
-  // ---- the record from the saved results ----
-  // a driver's or team's races, wins, best lap (and on which track), laps and first race; a track's races, its record and who holds it
-  function recordOf(e: string, id: string, sessions: unknown) {
-    const out = { races: 0, wins: 0, best: 0, bestTrack: '', laps: 0, first: '', records: 0, holder: '' };
-    const RACES = new Set(['race', 'heats']),
-      key = e === 'teams' ? 'teamId' : 'driverId',
-      trackBest = new Map();
-    for (const s of Array.isArray(sessions) ? sessions : []) {
-      if (!s) continue;
-      const rows = Array.isArray(s.standings) ? s.standings : [];
-      rows.forEach((st: SF.Standing) => {
-        const b = Number(st && st.best) > 0 ? Number(st.best) : 0;
-        if (s.trackId && b) {
-          const t = trackBest.get(s.trackId);
-          if (!t || b < t.best) trackBest.set(s.trackId, { best: b, who: st[key], name: st.driverName || st.teamName || '' });
-        }
-      });
-      if (e === 'tracks') {
-        if (s.trackId !== id) continue;
-        out.races++;
-        if (!out.first || String(s.date) < out.first) out.first = String(s.date || '');
-        rows.forEach((st: SF.Standing) => (out.laps += Number(st && st.laps) > 0 ? Number(st.laps) : 0));
-        continue;
-      }
-      const mine = rows.filter((st: SF.Standing) => st && st[key] === id);
-      if (!mine.length) continue;
-      out.races++;
-      if (!out.first || String(s.date) < out.first) out.first = String(s.date || '');
-      if (RACES.has(s.sessionType) && mine.some((st: SF.Standing) => Number(st.pos) === 1 && !st.dq)) out.wins++;
-      mine.forEach((st: SF.Standing) => {
-        out.laps += Number(st.laps) > 0 ? Number(st.laps) : 0;
-        const b = Number(st.best) > 0 ? Number(st.best) : 0;
-        if (b && (!out.best || b < out.best)) {
-          out.best = b;
-          out.bestTrack = s.trackName || '';
-        }
-      });
-    }
+  // ---- the record from the rallies (LibraryBook) ----
+  type Book = Awaited<ReturnType<typeof LibraryBook.load>>;
+  // a driver's or team's stage runs, wins and records; of a stage its runs, its rallies and who holds the record
+  function recordOf(e: string, item: SF.RecordBase & { drivers?: unknown }, book: Book): SF.SheetRecord {
     if (e === 'tracks') {
-      const t = trackBest.get(id);
-      if (t) {
-        out.best = t.best;
-        out.holder = t.name;
-      }
-    } else trackBest.forEach((t: { who: unknown }) => t.who === id && out.records++);
-    return out;
+      const s = book.stageStats(item.id),
+        r = book.current.filter(x => x.stageId === item.id && x.classId === '')[0];
+      return { runs: s.runs, events: s.events, stageWins: 0, classWins: 0, records: 0, first: 0, record: r ? RallyUnits.fmtStage(r.us) : '', holder: r?.driverName || '' }; // prettier-ignore
+    }
+    const f = book.figures('driverId', e === 'teams' ? (Array.isArray(item.drivers) ? item.drivers : []) : item.id);
+    return { runs: f.runs, events: f.events, stageWins: f.stageWins, classWins: f.classWins, records: f.held, first: f.firstWall, record: '', holder: '' }; // prettier-ignore
   }
-  const lapText = (ms: number) => {
-    if (!(ms > 0)) return '–';
-    const s = ms / 1000;
-    return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
-  };
-  const since = (iso: string) => {
-    const d: any = new Date(iso); // (isNaN of a Date: its time) // any: a Date, given to isNaN (its time)
-    return iso && !isNaN(d) ? 'since ' + d.toLocaleDateString([], { month: 'short', year: 'numeric' }) : '';
-  };
+  const since = (wall: number) =>
+    wall ? 'since ' + new Date(wall).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
   // the tiles "On the record" (a driver or a team)
-  function recordHtml(e: string, name: string | undefined, r: ReturnType<typeof recordOf>) {
+  function recordHtml(e: string, name: string | undefined, r: SF.SheetRecord) {
     const tile = (k: string, v: string | number, note: string, cls?: string) =>
       `<div class="bs-tile"><small>${h(k)}</small><b${cls ? ` class="${cls}"` : ''}>${v}</b><em>${h(note)}</em></div>`;
-    if (!r.races) return `<p class="muted ts-norec">${h(name || 'This ' + (e === 'teams' ? 'team' : 'driver'))} has no saved race yet.</p>`;
-    return `<div class="ts-tiles">${tile('Races', r.races, since(r.first))}${tile('Wins', r.wins, `${Math.round((100 * r.wins) / r.races)}% of the races`)}${tile('Best lap', lapText(r.best), r.bestTrack, 'ts-purple')}${tile('Laps', r.laps.toLocaleString(), r.records ? plural(r.records, 'track record', 'track records') : 'in the records')}</div>`;
+    if (!r.runs) return `<p class="muted ts-norec">${h(name || 'This ' + (e === 'teams' ? 'team' : 'driver'))} has no stage run yet.</p>`;
+    return `<div class="ts-tiles">${tile('Stage runs', r.runs.toLocaleString('en-US'), since(r.first))}${tile('Stage wins', r.stageWins, 'in final rallies', 'ts-purple')}${tile('Class wins', r.classWins, `of ${plural(r.events, 'rally', 'rallies')}`)}${tile('Records held', r.records, 'stage and class')}</div>`; // prettier-ignore
   }
   // the box under the rail
-  function underRail(e: string, r: ReturnType<typeof recordOf>) {
+  function underRail(e: string, r: SF.SheetRecord) {
     if (e === 'tracks')
-      return `<div class="ts-rec"><span>Raced on</span><b>${plural(r.races, 'race', 'races')}${r.best ? ` · record ${lapText(r.best)}` : ''}</b>${r.holder ? `<span>${h(r.holder)}</span>` : ''}</div>`;
-    return `<div class="ts-rec"><span>In the results</span><b>${plural(r.races, 'race', 'races')} · ${plural(r.wins, 'win', 'wins')}</b><span>${r.laps.toLocaleString()} laps</span></div>`;
+      return `<div class="ts-rec"><span>Driven in</span><b>${plural(r.runs, 'run', 'runs')} · ${plural(r.events, 'rally', 'rallies')}</b>${r.holder ? `<span>Record ${h(r.record)} · ${h(r.holder)}</span>` : ''}</div>`; // prettier-ignore
+    return `<div class="ts-rec"><span>In the results</span><b>${plural(r.events, 'rally', 'rallies')} · ${plural(r.stageWins, 'stage win', 'stage wins')}</b><span>${plural(r.runs, 'stage run', 'stage runs')}</span></div>`; // prettier-ignore
   }
 
   // ---- the controls over the fields ----
@@ -543,27 +501,27 @@ const DbSheet = (() => {
       }
     }
     // the record from the saved results (an item that is saved), on top and under the rail
-    if (ctx.item && ctx.sessions) {
+    if (ctx.item && ctx.book) {
       const main = dlg.querySelector('.rsmain'),
         say = $('rssay');
       let sec = null;
       if (main && e !== 'tracks') {
         sec = document.createElement('section');
         sec.className = 'ts-record';
-        sec.innerHTML = `<h3>On the record</h3><p class="muted">What ${h(ctx.item.name || 'this ' + (e === 'teams' ? 'team' : 'driver'))} has done so far, from the saved results.</p><div class="ts-tiles"><span class="muted">Counting…</span></div>`;
+        sec.innerHTML = `<h3>On the record</h3><p class="muted">What ${h(ctx.item.name || 'this ' + (e === 'teams' ? 'team' : 'driver'))} has done so far, in the rallies of the club.</p><div class="ts-tiles"><span class="muted">Counting…</span></div>`;
         (say || main.firstChild) && (say ? say.after(sec) : main.prepend(sec));
       }
       ctx
-        .sessions()
-        .then((list: unknown) => {
-          const r = recordOf(e, ctx.item!.id, list);
+        .book()
+        .then(book => {
+          const r = recordOf(e, ctx.item!, book as Book);
           if (sec) sec.querySelector('.ts-tiles').outerHTML = recordHtml(e, ctx.item!.name, r);
           const nav = dlg.querySelector('.rsrail');
-          if (nav && (r.races || e === 'tracks')) nav.insertAdjacentHTML('beforeend', underRail(e, r));
+          if (nav && (r.runs || e === 'tracks')) nav.insertAdjacentHTML('beforeend', underRail(e, r));
           const note = dlg.querySelector('.ts-footnote');
-          if (note && e === 'drivers' && r.races)
-            note.textContent = `In ${plural(r.races, 'saved race', 'saved races')}: Retire keeps them, Delete takes ${ctx.item!.name || 'the driver'} out of them`;
-          if (note && e === 'tracks' && r.races) note.textContent = `${plural(r.races, 'race', 'races')} recorded on this stage`;
+          if (note && e === 'drivers' && r.runs)
+            note.textContent = `In ${plural(r.events, 'rally', 'rallies')}: Retire keeps ${ctx.item!.name || 'the driver'} in the Database for them`;
+          if (note && e === 'tracks' && r.runs) note.textContent = `${plural(r.runs, 'run', 'runs')} recorded on this stage`;
         })
         .catch(() => sec && sec.remove());
     }
@@ -577,8 +535,8 @@ const DbSheet = (() => {
     const acts =
       e === 'tracks'
         ? [
-            ['duplicate', 'Duplicate track'],
-            ['delete', 'Delete track…']
+            ['duplicate', 'Duplicate stage'],
+            ['delete', 'Delete stage…']
           ]
         : e === 'drivers'
           ? [
@@ -591,13 +549,13 @@ const DbSheet = (() => {
   }
 
   // ---- Delete a driver: what goes, Retire or Merge first, and the name typed for a driver with results ----
-  // r: { races, laps, records } -> Promise of 'retire' | 'merge' | 'delete' | null
-  function deleteDriverHtml(name: string, r: { races: number; laps: number; records: number }) {
+  // r: { runs, events, records } -> Promise of 'retire' | 'merge' | 'delete' | null
+  function deleteDriverHtml(name: string, r: { runs: number; events: number; records: number }) {
     const n = h(name || 'this driver'),
-      has = r.races > 0 || r.laps > 0;
+      has = r.runs > 0;
     return `<h3>Delete ${n}?</h3><div class="appdlg-body">${
       has
-        ? `<p>${n} is in saved results. Deleting takes ${n} out of them for good:</p><div class="ts-gone"><div><small>Races</small><b>${r.races}</b></div><div><small>Laps</small><b>${r.laps.toLocaleString()}</b></div><div><small>Track records</small><b>${r.records}</b></div></div>`
+        ? `<p>${n} is in saved results. The rallies that are final keep the name and the times, but nothing can be looked up under ${n} any more:</p><div class="ts-gone"><div><small>Rallies</small><b>${r.events}</b></div><div><small>Stage runs</small><b>${r.runs.toLocaleString('en-US')}</b></div><div><small>Records held</small><b>${r.records}</b></div></div>`
         : `<p>${n} has no saved results yet.</p>`
     }<p class="ts-usually">Usually one of these is what you want:</p><div class="ts-alt"><button type="button" class="ts-rec1" data-del-pick="retire"><b>Retire ${n} instead</b><span>Off the lists for a new race; every result, lap and record stays.</span></button><button type="button" data-del-pick="merge"><b>Merge into another driver…</b><span>${n} is a duplicate: the races go to the other driver.</span></button></div>${
       has ? `<label class="ts-type">To delete anyway, type the name<input data-del-name placeholder="${n}" autocomplete="off"></label>` : ''
@@ -610,7 +568,7 @@ const DbSheet = (() => {
       String(name || '')
         .trim()
         .toLowerCase() && String(name || '').trim() !== '';
-  function askDeleteDriver(name: string, r: { races: number; laps: number; records: number }) {
+  function askDeleteDriver(name: string, r: { runs: number; events: number; records: number }) {
     return new Promise(resolve => {
       const d = document.createElement('dialog');
       d.className = 'appdlg ts-deldlg';

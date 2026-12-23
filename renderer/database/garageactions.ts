@@ -102,9 +102,9 @@ async function garageServiced(e: SF.Entity, item: SF.Slotcar, note = '') {
 async function garageSetClass(e: SF.Entity, items: SF.Slotcar[]) {
   const classes = state.refs.raceclasses || [];
   const v = (await garageAsk({
-    title: `Race class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
-    lead: 'Choose the class these cars race in.',
-    body: `<label class="gx-asklab">Race class<select data-class><option value="">No class</option>${classes.map((c: SF.RaceClass) => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
+    title: `Class for ${items.length} ${items.length === 1 ? 'car' : 'cars'}`,
+    lead: 'Choose the class these cars drive in.',
+    body: `<label class="gx-asklab">Class<select data-class><option value="">No class</option>${classes.map((c: SF.RaceClass) => `<option value="${esc(c.id)}">${esc(c.name || 'Unnamed class')}</option>`).join('')}</select></label>`,
     ok: 'Set class',
     read: (d: HTMLDialogElement) => ({ id: d.querySelector('[data-class]').value })
   })) as { id: string } | null;
@@ -153,7 +153,7 @@ async function garageMerge(from: SF.Driver, all: SF.Driver[]) {
   }
   const v = await garageAsk({
     title: `Merge ${from.name || 'this driver'}`,
-    lead: `Choose the driver to keep. ${from.name || 'This driver'}'s races, laps, records, teams and championship places move to them, and ${from.name || 'this driver'} is removed.`,
+    lead: `Choose the driver to keep. ${from.name || 'This driver'}'s runs, records, teams and championship places move to them, and ${from.name || 'this driver'} is removed.`,
     body: `<label class="gx-asklab">Keep<select data-into>${ordered.map((d, n) => `<option value="${esc(d.id)}">${esc(d.name || 'Unnamed')}${n < alike.length ? ' · looks the same' : ''}</option>`).join('')}</select></label><p class="muted">This can't be undone. Make a backup first if you are unsure (App Settings › Import and Export).</p>`,
     ok: 'Merge drivers',
     okDanger: true,
@@ -220,42 +220,43 @@ async function garageImport() {
 }
 
 // ---- the page ----
-// what the cards of a list need to know: names, figures from the races, classes, service, the looks of a car
-const garageView = { filter: {}, sort: {}, picked: new Map() };
-function garageContext(e: string, items: { id: string }[], stats: ReturnType<typeof Garage.statsOf>) {
-  const map = (
-      { slotcars: 'cars', drivers: 'drivers', tracks: 'tracks', teams: 'teams' } as Record<string, 'cars' | 'drivers' | 'tracks' | 'teams'>
-    )[e],
-    of = stats[map] || new Map();
-  let most = '';
-  if (e === 'tracks') {
-    let n = 0;
-    for (const i of items) {
-      const r = (of.get(i.id) || {}).races || 0;
-      if (r > n) {
-        n = r;
-        most = i.id;
-      }
+// what the cards of a list need to know: names, figures from the rallies (LibraryBook), classes, service, the looks of a car, a stage as it is timed
+const garageView = { filter: {}, sort: { tracks: 'tonight' }, picked: new Map() };
+type GarageBook = Awaited<ReturnType<typeof LibraryBook.load>>;
+function garageContext(e: string, items: any[], book: GarageBook) {
+  // any: the records of the list, read by the fields of their kind
+  const classes: SF.RaceClass[] = state.refs.raceclasses || [],
+    byId = new Map(classes.map(c => [c.id, c])),
+    names = new Map<string, string[]>(),
+    stages = new Map<string, SF.GarageStage>();
+  // (who drove a car, the last one first)
+  if (e === 'slotcars')
+    for (const x of [...book.entries].sort((a, b) => (a.date < b.date ? 1 : -1))) {
+      const l = names.get(x.carId) || [];
+      if (x.driverName && !l.includes(x.driverName) && l.length < 3) names.set(x.carId, [...l, x.driverName]);
     }
-  }
+  if (e === 'tracks') for (const i of items) stages.set(i.id, LibraryStages.cardOf(i, book));
+  const cfg = RallyRulebook.resolve(null).cfg,
+    today = new Date(book.now).toISOString().slice(0, 10);
+  const stat = (i: any): Partial<SF.LibraryFigures> | null => {
+    // any: a record of the list
+    if (e === 'slotcars') return book.figures('carId', i.id);
+    if (e === 'drivers') return book.figures('driverId', i.id);
+    if (e === 'tracks') return { runs: book.stageStats(i.id).runs };
+    return book.figures('driverId', Array.isArray(i.drivers) ? i.drivers : []);
+  };
   return {
-    most,
-    title: (i: SF.RecordBase) => titleOf(e, i),
-    stat: (i: SF.RecordBase) => of.get(i.id),
-    laps: (i: SF.Slotcar) => (e === 'slotcars' ? CarStats.lapsDriven(i) || (of.get(i.id) || {}).laps || 0 : 0),
+    now: book.now,
+    classes,
+    title: (i: SF.RecordBase) => (e === 'slotcars' ? RallyRecords.carName(i) : titleOf(e, i)),
+    stat,
     due: (i: SF.Slotcar) => e === 'slotcars' && CarStats.status(i).due,
     archived: (i: SF.RecordBase) => !!i.archived,
-    className: (i: SF.Slotcar) => {
-      if (!i.raceClass) return '';
-      const c = (state.refs.raceclasses || []).find((x: SF.RaceClass) => x.id === i.raceClass);
-      return c
-        ? c.name || ''
-        : typeof i.raceClass === 'string' && i.raceClass.length < 40 && !/^[0-9a-f-]{20,}$/i.test(i.raceClass)
-          ? i.raceClass
-          : '';
-    },
-    colors: (i: SF.Slotcar) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined),
-    dist: (n: number) => (typeof Distance !== 'undefined' ? Distance.text(n, dUnit()) : n + ' m')
+    classOf: (i: SF.Slotcar) => (i.raceClass && byId.get(i.raceClass)) || null,
+    junior: (i: SF.Driver) => e === 'drivers' && RallyRecords.isJunior(i, cfg, today),
+    drivers: (i: SF.RecordBase) => names.get(i.id) || [],
+    stage: (i: SF.RecordBase) => stages.get(i.id) || null,
+    colors: (i: SF.Slotcar) => GarageLooks.of(i.id).colors || (i.colour ? [i.colour] : undefined)
   };
 }
 // a menu that opens under its button; a click on an item calls act(name); a click elsewhere or Escape closes it
@@ -325,6 +326,14 @@ function garageCardMenu(e: string, i: SF.RecordBase): ('-' | SF.GarageMenuItem)[
       '-',
       { act: 'delete', label: 'Delete…', danger: true, note: 'Retire keeps their results' }
     ];
-  if (e === 'tracks') return [{ act: 'edit', label: 'Edit' }, '-', { act: 'delete', label: 'Delete…', danger: true }];
+  if (e === 'tracks')
+    return [
+      { act: 'edit', label: 'Edit' },
+      { act: 'test', label: 'Test this stage' },
+      { act: 'records', label: 'Its records' },
+      { act: 'duplicate', label: 'Duplicate' },
+      '-',
+      { act: 'delete', label: 'Delete…', danger: true }
+    ];
   return [{ act: 'edit', label: 'Edit' }, '-', { act: 'delete', label: 'Delete…', danger: true }];
 }

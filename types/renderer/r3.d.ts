@@ -251,7 +251,7 @@ declare namespace SF {
 
   /** the fields of a track, driver or team sheet as the form has them now (database/sheets.ts: database.ts formValues) */
   type SheetValues = Partial<Track & Driver & Team>;
-  /** what a sheet gets from the form (database.ts sheetCtx, and for wire: the item, its values, its sessions and the More menu) */
+  /** what a sheet gets from the form (database.ts sheetCtx, and for wire: the item, its values, the book of the club and the More menu) */
   interface SheetContext {
     /** lengths in feet */
     ft?: boolean;
@@ -261,7 +261,8 @@ declare namespace SF {
     members?(): unknown[];
     item?: { id: string; name?: string } | null;
     values?(): SheetValues;
-    sessions?(): Promise<unknown>;
+    /** the book of the club (renderer/library/librarybook.ts) */
+    book?(): Promise<unknown>;
     act?(act: string): void;
   }
   /** what wire gets: the sheet's context with the form's values now (database.ts openForm) */

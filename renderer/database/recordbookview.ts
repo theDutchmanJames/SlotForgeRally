@@ -169,7 +169,7 @@ async function renderRecordBook(box: HTMLElement, o: { driver?: string } = {}): 
     return;
   }
   // (2.5.5) a driver's page lives in Database › Statistics now: opened from here, its back button comes back to the book
-  const openDriver = (id: string) => openStatistics('drivers', id, 'results');
+  const openDriver = (id: string) => openStatistics('drivers', id);
   if (o.driver) return openDriver(o.driver);
   // the record of every track: the lap that holds it (records), its history from the races
   const recs = records

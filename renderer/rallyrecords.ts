@@ -85,6 +85,13 @@ const RallyRecordsLib = (function (root: any) {
       n
     );
   }
+  /** what makes the times of a stage comparable, 'lapLoop/3/standing' (type, laps, start): records are kept per variant */
+  const variantOf = (cfg: SF.RallyStageCfg) =>
+    [
+      cfg.stage.type + (cfg.stage.type === 'crossover' && cfg.stage.crossoverMode === 'parallel' ? '-parallel' : ''),
+      cfg.stage.laps,
+      cfg.run.startType === 'flying' ? 'flying' : 'standing'
+    ].join('/');
   const splitNames = (r: Rec): string[] => {
     const n = stageOf(r).splits,
       names = Array.isArray(r.splitNames) ? r.splitNames : [];
@@ -101,6 +108,10 @@ const RallyRecordsLib = (function (root: any) {
     else if (to !== null) rules.push({ field: 'firstRallied', op: '<', value: to + 1 });
     else if (from !== null) rules.push({ field: 'firstRallied', op: '>=', value: from });
     if (axle !== null) rules.push({ field: 'rearAxleMm', op: '<=', value: axle });
+    // (the engine compares them as text: carOf gives true and false)
+    if (r.magnets === 'no') rules.push({ field: 'noMagnet', op: '=', value: 'true' });
+    if (r.motorType === 'inline') rules.push({ field: 'motorInline', op: '=', value: 'true' });
+    if (r.rtrAllowed === 'no') rules.push({ field: 'rtr', op: '=', value: 'false' });
     return { id: String(r.id), name: text(r.name) || 'Class', ...(text(r.color) ? { colour: r.color } : {}), rules };
   }
   // the record of a class of the engine: what the form can hold (years and rear axle)
@@ -112,6 +123,9 @@ const RallyRecordsLib = (function (root: any) {
         else if (r.op === '>=' || r.op === '>') out.yearFrom = Number(r.value) + (r.op === '>' ? 1 : 0);
         else if (r.op === '<' || r.op === '<=') out.yearTo = Number(r.value) - (r.op === '<' ? 1 : 0);
       } else if (r.field === 'rearAxleMm' && (r.op === '<=' || r.op === '<')) out.rearAxleMax = r.value;
+      else if (r.field === 'noMagnet' && String(r.value) === 'true') out.magnets = 'no';
+      else if (r.field === 'motorInline' && String(r.value) === 'true') out.motorType = 'inline';
+      else if (r.field === 'rtr' && String(r.value) === 'false') out.rtrAllowed = 'no';
     }
     return out;
   }
@@ -131,6 +145,8 @@ const RallyRecordsLib = (function (root: any) {
       ...(axle !== null ? { rearAxleMm: axle } : {}),
       rtr: yes(r.rtr),
       motorInline: yes(r.motorInline),
+      // (not ticked: not known, so a class that forbids magnets asks for it)
+      ...(yes(r.noMagnet) ? { noMagnet: true } : {}),
       ...(text(r.raceClass) ? { classId: r.raceClass } : {})
     };
   }
@@ -319,6 +335,7 @@ const RallyRecordsLib = (function (root: any) {
     differences,
     scaleOf,
     stageOf,
+    variantOf,
     splitNames,
     classOf,
     classRecord,

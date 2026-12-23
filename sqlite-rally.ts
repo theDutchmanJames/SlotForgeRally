@@ -155,12 +155,7 @@ function needEvent(s: Store, id: string): StoredEvent {
 }
 const stageCfg = (e: StoredEvent, stage: number): SF.RallyStageCfg =>
   engine('stage').cfgFor(e.event.stages.find(x => x.stage === stage) || { stage }, e.rulebook, e.event.overrides);
-const variantOf = (cfg: SF.RallyStageCfg) =>
-  [
-    cfg.stage.type + (cfg.stage.type === 'crossover' && cfg.stage.crossoverMode === 'parallel' ? '-parallel' : ''),
-    cfg.stage.laps,
-    cfg.run.startType === 'flying' ? 'flying' : 'standing'
-  ].join('/');
+const variantOf = (cfg: SF.RallyStageCfg): string => Records().variantOf(cfg);
 
 // ---- a run: taken apart and put together again ----
 type Redone = Record<string, SF.RallyCorrection['redone']>;
