@@ -3,7 +3,7 @@
 // in script, style and layout, how many layouts a second, and the frames drawn (the longest gap between two).
 // views: full (full screen) and control (Race Control, the race screen as a picture in it)
 // fonts: app (the app's own) and own (a font a person picks, with equally wide digits: Arial)
-//   NODE_OPTIONS="--require <repo>/tools/qa/offscreen.cjs" node tools/node-ts.cts --electron tools/qa/race-screen-perf-electron.cts
+//   node tools/node-ts.cts --electron tools/qa/race-screen-perf-electron.cts
 // SF_PERF_LANES="8", SF_PERF_LABEL=before writes .tmp-test/race-screen-<label>.json. No limits: the numbers depend on the computer, so compare two runs on it.
 const { app } = require('electron'),
   fs = require('node:fs'),

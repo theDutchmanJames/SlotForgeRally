@@ -371,4 +371,5 @@ module.exports = [
   ['rallyguard.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],
+  ['electronguard.test.js', 'node-test'],
 ];

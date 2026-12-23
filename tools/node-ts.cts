@@ -15,11 +15,12 @@ if (electron) args.shift();
 // (forward slashes: inside NODE_OPTIONS quotes a backslash is an escape)
 const slashes = (file: string) => file.split(path.sep).join('/');
 const hook = slashes(path.join(__dirname, 'ts-sources.cts'));
-// A real-app check (a file in tools/qa) also loads tools/qa/offscreen.cjs in every process it starts: its windows stay off the screen, out of
-// the taskbar and unfocused, and an uncaught error ends the check instead of opening an error box.
-const isCheck = args.some(a => /(^|[\\/])tools[\\/]qa[\\/]/.test(a));
+// Electron, whatever script it runs, and a real-app check (a file in tools/qa) that starts it, always load tools/qa/offscreen.cjs in every process: the run
+// stops when its profile or Documents folder is not a temporary one, its windows stay off the screen, out of the taskbar and unfocused (SF_QA_VISIBLE=1 for a
+// script that needs a window to be seen), and an uncaught error ends it instead of opening an error box.
+const guarded = electron || args.some(a => /(^|[\\/])tools[\\/]qa[\\/]/.test(a));
 const offscreen = slashes(path.join(__dirname, 'qa', 'offscreen.cjs'));
-const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${hook}"`, isCheck && `--require "${offscreen}"`].filter(Boolean).join(' ');
+const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${hook}"`, guarded && `--require "${offscreen}"`].filter(Boolean).join(' ');
 const bin = electron ? require('electron') : process.execPath; // (the electron package gives the path of its program)
 // A test file run by itself gets a temporary folder of its own, removed when it ends, as in run-tests.cts (the tests leave thousands of folders behind).
 const own =

@@ -37,13 +37,12 @@ async function one(name: string, minutes: number) {
     },
     log = path.join(logs, name.replace(/:/g, '-') + '.log'),
     fd = fs.openSync(log, 'w'),
-    tmp = dir('tmp'),
     t0 = Date.now();
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    TEMP: tmp,
-    TMP: tmp,
-    TMPDIR: tmp,
+    TEMP: own,
+    TMP: own,
+    TMPDIR: own,
     SF_QA_DOCUMENTS: dir('Documents'),
     SF_QA_LOCALAPPDATA: dir('Local'),
     QA_PORT: String(await freePort())

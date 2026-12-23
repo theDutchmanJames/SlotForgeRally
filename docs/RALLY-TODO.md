@@ -274,7 +274,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Standings in the first slot**: every car shows 0.00 and no place until a group has finished a stage, because only stages that can be compared count (ENGINE-SPEC §7). On a live screen that looks broken; a dash, or a line that says
   when the first places come, would be clearer.
 - **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary
-  Documents folder now, and `desktop-package.cts` (which does not load it) sets its own.
+  Documents folder now, `node-ts.cts --electron` loads it for every script, and a run stops when its folders are not temporary; `desktop-package.cts` (which does not load it) sets its own.
 
 ## From the real-app checks (`npm run test:electron`)
 
