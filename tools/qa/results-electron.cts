@@ -242,7 +242,7 @@ if (!process.versions.electron) {
           await click('[data-page="export"]');
           await shots('6-export');
           assert.ok(await run(`return document.querySelector('[data-shadow=report]').shadowRoot.textContent.includes('3:08.12');`), 'page one is shown'); // prettier-ignore
-          for (const what of ['pdf', 'csv', 'png', 'cards']) {
+          for (const what of ['pdf', 'web', 'csv', 'png', 'cards']) {
             const from = Date.now();
             await run(`document.querySelector('[data-do="${what}"]').click();`);
             await until(async () => /saved: |could not/.test(await text()), what, 90000);
@@ -256,7 +256,7 @@ if (!process.versions.electron) {
           ])
             // prettier-ignore
             await run(`await api.exportPdf(ResultsReport.cards(RallyResults.book(),'${kind}'),'${name}.pdf');`);
-          await run(`await api.exportPdf(ResultsReport.report(RallyResults.book(),true),'monochrome.pdf');await api.exportPng(ResultsShare.cardPage(RallyResults.book(),'overall'),'overall.png');await api.exportPng(ResultsShare.cardPage(RallyResults.book(),'car:e7'),'time card.png');`); // prettier-ignore
+          await run(`await api.exportPdf(ResultsReport.report(RallyResults.book(),true),'monochrome.pdf');await api.exportPng(ResultsShare.cardPage(RallyResults.book(),'overall'),'overall.png');await api.exportPng(ResultsShare.cardPage(RallyResults.book(),'champ:overall'),'championship.png');await api.exportPng(ResultsShare.cardPage(RallyResults.book(),'car:e7'),'time card.png');`); // prettier-ignore
           const file = (ext: string, part: string) => fs.readFileSync(path.join(files, fs.readdirSync(files).find((f: string) => f.endsWith(ext) && f.includes(part))!)); // prettier-ignore
           // CSV: the numbers of DATA §6
           const csv = file('.csv', 'stage matrix').toString('utf8'),
@@ -267,6 +267,28 @@ if (!process.versions.electron) {
           // PNG: 1080 x 1350
           const png = file('.png', 'Overall');
           assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1080, 1350]);
+          // the web page, as a browser shows it on a computer and on a phone
+          const site = path.join(
+              files,
+              fs.readdirSync(files).find((f: string) => f.endsWith('.html'))!
+            ),
+            view = new (require('electron').BrowserWindow)({
+              show: false,
+              width: 1280,
+              height: 1000,
+              webPreferences: { offscreen: true, javascript: true }
+            });
+          await view.loadFile(site);
+          for (const width of [1280, 390]) {
+            view.setContentSize(width, 1000);
+            await wait(700);
+            assert.ok(
+              await view.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth+1'),
+              `the web page fits ${width} px`
+            );
+            fs.writeFileSync(path.join(out, `6-web-page-${width}.png`), (await view.webContents.capturePage()).toPNG());
+          }
+          view.destroy();
           // PDF: read back with pdftotext where the computer has it (it comes with Git for Windows)
           const pdf = file('.pdf', 'results');
           assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');

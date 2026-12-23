@@ -232,7 +232,27 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   const pages = (b: Book) => [first(b), classes(b), matrix(b), stages(b), extras(b), audit(b), driverCards(b)].join('');
   // (a rally with many stages is printed on its side: the matrix has to fit)
   const report = (b: Book, mono = false) => doc(b, 'Rally report', pages(b), mono, b.event.stages.length > 8);
-  const api = { report, first, cards, CSS, planOf };
+  // ---- the web page: every table in one file that opens in any browser. No script, nothing from the internet, nothing sent anywhere ----
+  const WEB_CSS = `body{background:#eceef1}
+.pg{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:14px}
+nav{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 0;background:#fff;border-bottom:1px solid #d9dce0;font-size:14px}
+nav a{color:#1d2229}
+.pg section{overflow-x:auto;padding:6px 0 18px}
+.part~.part .ah,.part section~section .ah{display:none}
+.part{scroll-margin-top:52px}
+.ah{flex-wrap:wrap;gap:8px 24px;padding-top:20px}.ah b{font-size:clamp(24px,6vw,34px)}.ah svg{height:24px}
+.st{font-size:12px}h2{margin:22px 0 8px;font-size:22px}h2 small{font-size:13px}
+th{padding:5px 7px;font-size:11px}td,td.l{padding:4px 7px;font-size:13px}td sup{font-size:9px}
+.k{width:9px;height:9px;margin-right:6px}.no{min-width:24px;font-size:13px}tr.blk td{font-size:12px}
+.tc>header b{font-size:22px}.tc>header small,.tc>header .big small{font-size:12px}.tc>header .big{font-size:20px}.plate{font-size:22px;min-width:40px;height:32px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+@media print{body{background:#fff}nav{display:none}.pg{max-width:none;padding:0}}`;
+  function web(b: Book): string {
+    const parts = ([['overall', 'Overall', first(b)], ['classes', 'Classes', classes(b)], ['matrix', 'Stage matrix', matrix(b)], ['stages', 'Stages', stages(b)], ['awards', b.champ() ? 'Awards and championship' : 'Side awards', extras(b)], ['cards', 'Time cards', driverCards(b)]] as const).filter(p => p[2]); // prettier-ignore
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${esc(b.event.name)} – results (${b.isFinal ? 'final' : 'provisional'})</title><style>${CSS}\n${WEB_CSS}</style></head><body><div class="pg"><nav>${parts.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('')}</nav>${parts.map(([id, , html]) => `<div class="part" id="${id}">${html}</div>`).join('')}</div></body></html>`; // prettier-ignore
+  }
+
+  const api = { report, first, cards, web, CSS, planOf };
   root.ResultsReport = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

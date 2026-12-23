@@ -33,6 +33,36 @@ function parse(text: string, sep: string): string[][] {
   return out;
 }
 
+test('the web page: every table in one file, its state in the title, and nothing that runs or loads', () => {
+  const html = R.web(end);
+  assert.match(html, /^<!DOCTYPE html>/);
+  for (const id of ['overall', 'classes', 'matrix', 'stages', 'awards', 'cards']) assert.ok(html.includes(`<a href="#${id}">`) && html.includes(`id="${id}"`), id); // prettier-ignore
+  assert.match(html, /<title>[^<]*results \(final\)<\/title>/);
+  assert.match(R.web(now), /<title>[^<]*results \(provisional\)<\/title>/);
+  assert.ok(!/<script|<link|@import|url\(|\son\w+=|src=/i.test(html), 'nothing runs, nothing is loaded');
+  assert.ok(!html.replace(/xmlns="[^"]*"/g, '').match(/https?:/), 'no address in it');
+  const text = plain(html);
+  for (const s of end.event.stages) assert.ok(text.includes(`Stage ${s.stage} · ${s.name}`), s.name);
+  for (const e of end.event.entries) assert.ok(text.includes(e.driverName), e.driverName);
+  const odd = structuredClone(end.event.name);
+  end.event.name = '<b>Night</b>';
+  assert.ok(!R.web(end).includes('<b>Night</b>'));
+  end.event.name = odd;
+});
+test('the championship as a picture, a forum table and plain text: the points of every round', () => {
+  const c = end.champ()!,
+    t = c.tables[0],
+    s = Sh.subject(end, 'champ:' + t.id),
+    top = t.season.rows[0];
+  assert.equal(s.title, c.champ.name);
+  assert.match(s.of, new RegExp(`^Championship · after round ${c.n} of ${c.champ.rounds.length}$`));
+  assert.deepEqual([s.rows.length, s.rows[0].name, s.rows[0].value], [t.season.rows.length, c.name(top.id), `${top.total} pt`]);
+  assert.match(s.rows[0].sub, /^R1 \d+/);
+  const card = plain(Sh.card(end, s.id)).replace(/\u2060/g, ''); // (the dash of a season does not end a line)
+  assert.ok(card.includes(c.champ.name) && card.includes(`${top.total} pt`) && / and \d+ more drivers? /.test(card), card);
+  assert.match(Sh.text(end, s.id), /FINAL\n1\. /);
+  assert.equal(Sh.subject(end, 'champ:gone').id, 'overall', 'a table that is gone');
+});
 test('CSV of the matrix: a row per car with the numbers of DATA §6', () => {
   const list = parse(Sh.csv(Sh.matrixRows(end), 'comma'), ','),
     [head, ...cars] = list,
