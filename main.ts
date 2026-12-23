@@ -106,6 +106,15 @@ let pendingRestoreSource: { file: string; sha256: string } | null = null;
 let pendingImport: any = null; // any: parsed JSON, checked by transfer.check; a file chosen for import, waiting for the user to confirm
 let pendingImportList: ReturnType<TransferModule['matches']> | null = null; // (2.4.0) its items with the ones of mine they are (transfer.matches)
 
+// the microphone, for recording a name in the main window only
+const microphone = require('./mic-permission').createMicPermission({
+  mainWindow: () => mainWin,
+  page: require('node:url').pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href,
+  askSystem: process.platform === 'darwin' ? () => require('electron').systemPreferences.askForMediaAccess('microphone') : undefined
+});
+ipcMain.handle('mic:open', (e: Electron.IpcMainInvokeEvent) => microphone.open(e));
+ipcMain.handle('mic:close', (e: Electron.IpcMainInvokeEvent) => microphone.close(e));
+
 // The app windows only ever show index.html: a link, a dropped file or injected markup may not take a window to another page or open a new one
 function guardWindow(w: Electron.BrowserWindow) {
   const page = (u: string | null | undefined) =>
@@ -273,11 +282,16 @@ async function createWindow() {
     pick = callback;
     win.webContents.send('hw:choose', kind, list);
   };
-  // (2.4.0) only what the app uses: COM ports and HID devices, the clipboard and full screen; no camera, microphone, location or notifications
+  // (2.4.0) only what the app uses: COM ports and HID devices, the clipboard and full screen; no camera, location or notifications.
+  // The microphone only for a name that is being recorded in this window (mic-permission.ts)
   const ALLOWED = new Set<string>(['serial', 'hid', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
-  win.webContents.session.setPermissionCheckHandler((_wc: Electron.WebContents | null, permission: string) => ALLOWED.has(permission));
+  win.webContents.session.setPermissionCheckHandler(
+    (wc: Electron.WebContents | null, permission: string, _origin: string, details: Electron.PermissionCheckHandlerHandlerDetails) =>
+      ALLOWED.has(permission) || microphone.check(wc, permission, details)
+  );
   win.webContents.session.setPermissionRequestHandler(
-    (_wc: Electron.WebContents, permission: string, callback: (granted: boolean) => void) => callback(ALLOWED.has(permission))
+    (wc: Electron.WebContents, permission: string, callback: (granted: boolean) => void, details: Electron.PermissionRequest) =>
+      callback(ALLOWED.has(permission) || microphone.request(wc, permission, details))
   );
   win.webContents.session.setDevicePermissionHandler(
     (d: Electron.DevicePermissionHandlerHandlerDetails) => d.deviceType === 'serial' || d.deviceType === 'hid'

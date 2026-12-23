@@ -68,6 +68,7 @@
     "test:all-in-one": "node tools/node-ts.cts tests/allinone.test.js",
     "test:audio": "node tools/node-ts.cts tests/audioredesign.test.js && node tools/node-ts.cts tests/audio.test.js && node tools/node-ts.cts tests/ambient.test.js && node tools/node-ts.cts tests/tyrecalls.test.js && node tools/node-ts.cts tests/voicereport.test.js",
     "test:audio:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
+    "test:microphone:electron": "node tools/node-ts.cts --electron tools/qa/microphone-electron.cts",
     "test:audio-navigation:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
     "test:widget-composer": "node tools/node-ts.cts tests/widgetcompose.test.js",
     "test:virtual-rival": "node tools/node-ts.cts tests/virtualrival.test.js",
@@ -174,6 +175,9 @@
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "SlotForge Rally records how a driver's name is said, only after you press Record."
+      },
       "artifactName": "SlotForgeRally-${version}-mac-${arch}.${ext}"
     }
   },

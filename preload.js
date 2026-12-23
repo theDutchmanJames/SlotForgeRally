@@ -160,6 +160,10 @@ contextBridge.exposeInMainWorld(
   'api',
   /** @type {Record<string, (...args: any[]) => any>} */ ({
     startupReady: () => ipcRenderer.send('startup:ready'),
+    // the microphone for one recording (mic-permission.ts): only just after a real press or key in this window, which a script of the page cannot make up
+    micOpen: () =>
+      /** @type {any} */ (navigator).userActivation.isActive ? call('mic:open') : Promise.resolve({ ok: false, why: 'press' }),
+    micClose: () => call('mic:close'),
     pluginDisplayCatalog: () => call('plugins:displayCatalog'),
     pluginRuleCatalog: () => call('plugins:ruleCatalog'),
     pluginRulePrepare: (id, saved) => call('plugins:rulePrepare', id, saved),

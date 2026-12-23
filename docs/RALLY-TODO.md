@@ -267,13 +267,14 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **How to pack** without a download, and what each system still needs: `docs/BUILDING-FROM-SOURCE.md` and `docs/DESKTOP-RELEASES.md`. The macOS and Linux packages have never been built.
 - **Fixed**: while a car of a rally was on a stage, a restore, an import, a pack or plugin change and the automatic backup were not held back: the main process only looked at the lap race. `isRacing` in `main.ts` now asks
   `rallyHub.timing()`. When the lap race goes, only its half of `isRacing` goes.
-- **Recording a name with the microphone** (Audio sets) cannot work: `main.ts` refuses the microphone (`ALLOWED`), as in SlotForge Timing. Either allow it there, with `NSMicrophoneUsageDescription` and the audio entitlement
-  on macOS, or take the Record button away.
+- **Recording a name with the microphone** could never work: `main.ts` refused every microphone. It now gets one turn, for sound only, in the main window, after Record is pressed (`mic-permission.ts`; `npm run test:microphone:electron`,
+  with a made-up microphone). Not tried with a real microphone, nor on macOS, where the system asks the person first.
 - **Plugin displays** get a snapshot of a lap race (lanes and laps); it has nothing of a rally. **Rule plugins** work in the lap race only; their document is gone, their code goes with the lap race.
 - **`SlotForgeRestyle.md`** is out of this repository. About 90 files name its sections in comments (`docs/ARCHITECTURE.md` says what that is).
-- **Before the source is published**: `docs/RALLY-BUILD.md` names a folder of this computer, and `package.json` has the e-mail address of the maintainer (a `.deb` needs one; SlotForge Timing has the same).
+- **Before the source is published**: `package.json` has the e-mail address of the maintainer (a `.deb` needs one; SlotForge Timing has the same).
 - **Standings in the first slot**: every car shows 0.00 and no place until a group has finished a stage, because only stages that can be compared count (ENGINE-SPEC §7). On a live screen that looks broken; a dash, or a line that says
   when the first places come, would be clearer.
 - **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary
   Documents folder now, and `desktop-package.cts` (which does not load it) sets its own.
 - **`npm run test:plugins:rules:electron`** fails at the second window of the lap race, also before this work. It goes with the lap race.
+- **`npm run test:audio:electron`** stops at "enable rcall": it looks for the switch of every call, and the rally calls have another one. It already did before the microphone work.
