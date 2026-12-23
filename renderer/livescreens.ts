@@ -53,6 +53,11 @@ const LiveScreensLib = (function (root: any) {
   const nameOf = (s: SF.LiveScreen) => S.label(s, LiveShow.nameOf);
   const event = () => HallControl.session()?.hall.event() || null;
   const stages = () => event()?.stages || [];
+  // the layout for a new screen beside a stage: what the rules of the rally say, when it is here
+  const sideLayout = () => {
+    const id = HallControl.session()?.hall.cfg().show?.layout?.id;
+    return id && LiveShow.needsStage(id) ? id : S.SIDE;
+  };
   const stageOf = (n: number | null) => stages().find(s => s.stage === n) || null;
   const mainDisplay = () => live().displays.find(d => d.main) || null;
   const needs = (s: SF.LiveScreen) => S.list(s).some(x => LiveShow.needsStage(x.layout));
@@ -388,12 +393,12 @@ const LiveScreensLib = (function (root: any) {
     const others = set().screens,
       hall = !others.some(s => s.layout === S.HALL),
       free = live().displays.find(d => !d.main && !others.some(s => s.on && S.displayOf(s.monitor, live().displays)?.id === d.id)),
-      s = S.make({ others, kind, layout: hall ? S.HALL : S.SIDE, stageLayout: !hall, monitor: kind === 'window' && free ? S.monitorOf(free) : null }); // prettier-ignore
+      s = S.make({ others, kind, layout: hall ? S.HALL : sideLayout(), stageLayout: !hall, monitor: kind === 'window' && free ? S.monitorOf(free) : null }); // prettier-ignore
     chosen = s.id;
     await LiveHost.change(x => void x.screens.push(s));
   }
   function standard() {
-    const list = S.standard(stages(), live().displays);
+    const list = S.standard(stages(), live().displays, sideLayout());
     if (!set().screens.length) chosen = list[0].id;
     return LiveHost.change(x => {
       for (const s of list) x.screens.push({ ...s, no: Math.max(1, ...x.screens.map(y => y.no)) + 1 });

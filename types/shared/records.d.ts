@@ -894,6 +894,10 @@ declare namespace SF {
     "game.luck.fixedSeed"?: unknown;
     /** Equal luck within a class */
     "game.luck.equalDraw"?: unknown;
+    /** Screen beside a stage */
+    "show.layout"?: unknown;
+    /** Audio Set */
+    "show.audioSet"?: unknown;
   }
 
   /** Rally (events) */

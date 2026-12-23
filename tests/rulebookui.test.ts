@@ -91,9 +91,33 @@ test('the differences and the plain words come from the engine', () => {
   assert.match(plain(UI.diffHtml(view(), 'Ours')), /No differences/);
   assert.deepEqual(
     W.plain(v.values).map((x: string[]) => x[1]),
-    Rules.describe(W.cfgOf(v.values))
+    Rules.describe(W.cfgOf(v.values)).slice(0, -1),
+    'racers do not read which screen or voice the club uses'
   );
   assert.match(plain(UI.wordsHtml(v.values)), /90 s/);
+});
+test('a rulebook names a layout and an Audio Set; what is not on this computer keeps its name and changes nothing', async () => {
+  const gone = { id: 'set-9', name: '<Loud>' },
+    v = view({ 'show.audioSet': gone }, { group: 'show' }),
+    html = UI.rulesHtml(v);
+  assert.match(html, /<option value="set-9" selected>&lt;Loud&gt;<\/option>/);
+  assert.equal(W.status('show', W.cfgOf(v.values)), '<Loud>');
+  assert.equal(W.status('show', W.cfgOf(base)), 'As on this computer');
+  assert.equal(UI.setRule(v.values, 'show.audioSet', '', refs)['show.audioSet'], null);
+  assert.deepEqual(UI.setRule(v.values, 'show.audioSet', 'set-9', refs)['show.audioSet'], gone);
+  assert.equal(UI.setRule(v.values, 'show.layout', 'no-such-layout', refs)['show.layout'], null);
+  const got: string[] = [],
+    get = (have: string[]) => async (id: string) => (got.push(id), have.includes(id) ? { id } : null),
+    cfg = (o: object) => Rules.resolve(null, o).cfg;
+  assert.deepEqual(await Rec.audioSet(cfg({ 'show.audioSet': gone }), 'mine', get(['set-9', 'mine'])), { id: 'set-9' });
+  assert.deepEqual(await Rec.audioSet(cfg({ 'show.audioSet': gone }), 'mine', get(['mine'])), { id: 'mine' });
+  assert.equal(await Rec.audioSet(cfg({}), '', get(['mine'])), null);
+  assert.deepEqual(got, ['set-9', 'set-9', 'mine']);
+  // the standard set of live screens
+  const S = require('../renderer/screenset.js'),
+    side = (more: string[] = []) => S.standard([{ stage: 1 }, { stage: 2 }], [], ...more).map((x: { layout: string }) => x.layout);
+  assert.deepEqual(side(), [S.HALL, S.SIDE, S.SIDE]);
+  assert.deepEqual(side(['ours']), [S.HALL, 'ours', 'ours']);
 });
 test('search finds a rule by its name, its hint and its choices', () => {
   const found = (t: string) => W.find(t, base).map((f: { path: string }) => f.path);

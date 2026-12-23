@@ -50,9 +50,24 @@ const RulebookUILib = (function (root: any) {
   ];
   const SURFACES = ['gravel', 'tarmac', 'snow', 'mixed'];
   const amongOf = (a: SF.RallyAward) => (a.filter.tag ? 'tag:' + a.filter.tag : a.filter.rtr ? 'rtr:' : a.filter.classId ? 'class:' + a.filter.classId : ''); // prettier-ignore
+  // what the rules of Screens & sound can name: read when the editor opens
+  let named: Record<string, SF.RallyPick[]> = {};
+  async function loadNamed() {
+    const get = async (f: () => unknown) => ((await Promise.resolve().then(f).catch(() => [])) || []) as SF.RallyPick[]; // prettier-ignore
+    named = {
+      'show.layout': await get(() => LiveShow.choices().filter(l => LiveShow.needsStage(l.id))),
+      'show.audioSet': await get(() => api.list('audiosets'))
+    };
+  }
+  /** what a rule can name, with what it names now (also when that is not on this computer) */
+  const namesFor = (path: string, now: SF.RallyPick | null): SF.RallyPick[] => {
+    const list = named[path] || [];
+    return now && !list.some(x => x.id === now.id) ? [now, ...list] : list;
+  };
   function control(f: SF.RallyRuleField, v: any, refs: Refs, off: boolean): string {
     // any: the value of the rule -- prettier-ignore
     const name = f.path;
+    if (f.group === 'show') return K.pick(name, [['', 'As on this computer'], ...namesFor(name, v).map((x): [string, string] => [x.id, x.name])], v?.id || '', f.label, off); // prettier-ignore
     if (f.type === 'bool') return K.sw(name, v === true, f.label, off);
     if (f.type === 'enum') {
       const o = f.options!,
@@ -83,7 +98,10 @@ const RulebookUILib = (function (root: any) {
     let v: any; // any: the value of the rule
     // (a chance with a switch of its own: off is 0, on is the usual chance)
     if (at === 'on' && f.type === 'num') v = typed === true ? f.def : 0;
-    else if (f.type === 'numbers' && !f.length && !at)
+    else if (f.group === 'show') {
+      const x = namesFor(path, now).find(y => y.id === typed);
+      v = x ? { id: x.id, name: x.name } : null;
+    } else if (f.type === 'numbers' && !f.length && !at)
       v = (String(typed).match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).slice(0, 60); // prettier-ignore
     else if ((path === 'awards' || path === 'control.checklist') && at) {
       const [i, key] = at.split('.'),
@@ -259,7 +277,7 @@ const RulebookUILib = (function (root: any) {
             await Dialog.alert((e as Error).message, { title: 'These rules cannot be used' });
           }
         };
-        if (!o.stage) void Plug.load().then(() => w.box.open && w.draw());
+        if (!o.stage) void Promise.all([Plug.load(), loadNamed()]).then(() => w.box.open && w.draw());
         w.box.addEventListener('click', (ev: MouseEvent) => {
           const t = ev.target as HTMLElement,
             l = t.closest('[data-level]') as HTMLElement | null,

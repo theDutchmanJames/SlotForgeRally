@@ -353,7 +353,21 @@ const RallyRecordsLib = (function (root: any) {
     return null;
   }
 
+  /** the Audio Set of a rally: the one its rulebook names, else (also when that one is not on this computer) the one the hall has here; null: none */
+  async function audioSet(
+    cfg: { show?: SF.RallyCfg['show'] },
+    own: unknown,
+    get: (id: string) => Promise<unknown>
+  ): Promise<Record<string, unknown> | null> {
+    for (const id of [cfg.show?.audioSet?.id, own]) {
+      const rec = id ? await get(String(id)) : null;
+      if (rec) return rec as Record<string, unknown>;
+    }
+    return null;
+  }
+
   const api = {
+    audioSet,
     DEFAULT_ID,
     DEFAULT_RECORD,
     EVENT_KEYS,
