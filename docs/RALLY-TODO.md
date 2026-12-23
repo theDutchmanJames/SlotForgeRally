@@ -99,7 +99,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
 - **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
 - **Timing's fuel, tyre, damage and weather widgets** stay out of the widget list (`palette: false` in `rallyadapt.ts`); the Game systems folder (WP8) takes their place.
-- **Plugin widgets** show a dash in a rally: the plugin interface still sends lap-race values.
+- **Plugin widgets, pages and tools** show a rally since the branch rally-plugins (Display API 2, `renderer/rallyplugins.ts`, docs/PLUGIN-DISPLAYS.md).
 - **Ambient sounds** still start at events of a lap race only.
 - **Out with the lap race (WP10):** the "(lap race)" values in the text variables and colour rules, the hidden calls (`lap: true`), `lapCards` in `editor.ts`, `resultsview.ts`, the lap part of `raceover.ts`.
 ## From WP9 (the Rally board)
@@ -145,7 +145,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Nobody chooses** (`service.nobodyChooses`) has three answers: `auto` (the default: the whole car, which can be late), `inTime` and `skip`. The order of `inTime` (`within` in `renderer/rally/systems/service.ts`): a part at level 3 one level down so that the car can drive, fuel first when the tank would run dry,
   tyres, fuel, then the worst part first (same level: the quickest), each that still fits. What is on the clock goes before what is Show only. It never gives a late penalty; when even the first repair does not fit, the car stands still until its next service.
 - **The rulebook editor** has the sections (step 2, `renderer/setup/gamesection.ts`): which rules Simple shows, which need another and their hints are in `rulebookwords.ts`; the sums in `scoring.ts` (question `game`) run through `RallyEffects`. "Rally game night" (`GameSection.PRESET`) puts nothing on the clock.
-- **Rule plugins (pl02) stay hidden for rallies**: no file of the rally engine, Hall Control or Rally Setup calls a plugin; only the lap race does (`engine.ts`, `race.ts`). A rally hook is a decision and an engine change of its own.
+- **Rule plugins (pl02)** work in a rally since the branch rally-plugins (Rules API 2, `renderer/rally/ruling.ts`, docs/PLUGIN-RULES.md). `ruleplugin.ts`, API 1 and the lap-race part of `plugindisplay.ts` go with the lap race in WP10; `pluginrulehost.ts`, `pluginworker.js` and the rest stay.
 - **Home** (step 3): the engine has one set of tyres per car and service, no stock. The Tyres card says what is on, what came off and how many new sets the event still allows.
 - **Out in step 4:** the list is under "WP8 step 4" below.
 - **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `gamesection`; `tools/qa/game-rules-electron.cts` (the editor, and a service card in SQLite over a new start), `service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.

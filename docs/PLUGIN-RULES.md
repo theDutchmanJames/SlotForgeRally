@@ -1,75 +1,96 @@
-# Race rule plugins — API 1
+# Rule plugins for a rally: Rules API 2
 
-The fourth plugin milestone adds **bounded race rules**, selected under **Race Setup → Rules and Systems → Plugin race rules**. A setup chooses one rule plugin, so competing rule writers cannot silently override one another. None preserves the existing engine behaviour.
+A rule plugin can add seconds or a bonus to a stage time, turn a result into max time or DNF, and give extra points. It is off until somebody chooses it in a rulebook.
 
-Install, configure and start the plugin in App Settings → Plugins before opening a new race. Its standard plugin settings are used for that new race. The ready screen identifies the frozen rule set.
+Rules API 1 (fuel, tyres and laps of a lap race) does nothing in a rally.
 
-## Execution model
+## For users
 
-The executable Node plugin runs `rules(context)` once, **before racing**, with a two-second deadline. It returns a data-only program. The app validates, copies and freezes the program, package fingerprint, version and settings, then runs its bounded expressions synchronously in the existing engine. There is no worker callback, IPC request, timer or network dependency at each sensor crossing.
+1. Install the plugin in **App Settings → Plugins**, check its settings and start it.
+2. Open **Rally Setup → Rulebooks**, choose a rulebook, and set **Stage rules from a plugin** (group Penalties) or **Points from a plugin** (group Championship). For points, use the rulebook of the championship.
+3. A rally that uses this rulebook works with these rules from then on. The plugin may be stopped or removed.
 
-This is intentionally a defined API, not arbitrary replacement of engine functions. API 1 supports fuel/tyre consumption modifiers, per-lap time consequences and competition-point bonuses. It does not expose arbitrary event listeners, power commands, forced pit actions, custom finishing conditions or full replacement classification algorithms. Timing and display plugins retain their separate APIs. Authors may calculate a program using executable code during preparation, but cannot inject renderer JavaScript through it.
+What you see of it:
 
-A failed, malformed, missing, stopped or timed-out plugin blocks preparation of a new race. After successful preparation the executable worker is no longer required for rule evaluation. Worker failure cannot change the frozen rules. It may still require pausing if the same plugin is also the timing driver; the timing API handles that independently.
+- Every run shows each rule that applied as a line under its penalties, with the reason and the name of the plugin. So do the time card, the CSV files and the results book. The measured time never changes.
+- The Director takes one line off in the run review, under **Time penalty**, with a reason. **Undo last** in the audit trail puts it back.
+- Points of a plugin are marked **PL** under **Results → Championship**, with a list below the table. **Take off…** and **Let them count…** both ask for a reason and go into the audit trail.
+- The final check has the line **Rules from a plugin**. When the plugin is not on this computer any more, it says so; the results stay as they are.
+- A newer version of the plugin changes nothing by itself. The rulebook offers **Take the rules of …**.
+
+## How it works
+
+The app calls `rules(context)` **once**, when the plugin is chosen, and waits two seconds at most. The plugin returns a plan: data, no code. The app checks the plan and keeps it in the rulebook with the name, version and fingerprint of the plugin. Its settings are not kept there, because they may hold a password; use them to make the plan.
+
+From then on the rally engine works the formulas out itself. So:
+
+- a slow, wrong or crashed plugin can only fail at the moment you choose it, and never holds up a stage or loses a time;
+- the same run gives the same result, also after a recalculation, on another computer, or years later;
+- a rally that has started keeps the rules it started with.
 
 ## Manifest and module
 
 ```js
-// Optional manifest property; absent on legacy packages.
-rules: { api: 1, label: 'Club challenge', description: 'Your explanation' }
+rules: { api: 2, label: 'Club rally rules', description: 'What it does' }
+```
 
-// main.cjs — context.settings comes from the normal plugin settings schema.
+```js
 exports.rules = context => ({
-  fuelMultiplier: context.settings.fuel,
-  tyreMultiplier: 1,
-  lapTimeMs: {
-    op: 'if', args: [
-      { op: 'lt', args: [{ var: 'lapMs' }, 10000] },
-      2000, 0
-    ]
-  },
-  points: { op: 'mul', args: [{ var: 'lap' }, 1] }
+  stage: [
+    { id: 'handicap', reason: 'Class handicap', when: { class: 'Classic' },
+      timeMs: { op: 'mul', args: [{ var: 'measuredMs' }, -0.02] } },
+    { id: 'limit', reason: 'Too many penalty seconds',
+      when: { op: 'gt', args: [{ var: 'penaltyMs' }, 20000] }, status: 'maxTime' }
+  ],
+  points: [
+    { id: 'clean', reason: 'No penalties all rally',
+      when: { op: 'eq', args: [{ var: 'penaltyMs' }, 0] }, points: 1 }
+  ]
 });
 ```
 
-Omitted fields default to `1`, `1`, `0`, `0` respectively. Unknown fields/operators are errors. The package example is generated by `tools/fixtures/rule-plugin.cjs`; it is a separately installed demonstration, not enabled or shipped as a user rule.
+- `stage`: up to 16 rules. Each has an `id`, a `reason` (what people read, at most 80 characters), and either `timeMs` (above 0: a penalty, below 0: a bonus) or `status`: `'maxTime'` or `'dnf'`. `when` is optional; the rule applies when it is not 0.
+- `points`: up to 8 rules, with `points` (above or below 0).
+- An `id` starts with a lowercase letter; letters, digits, `_` and `-`, at most 40. Keep it between versions.
 
-## Order and effects
+## Formulas
 
-1. Existing formation-lap, minimum-lap and pit sensor gates run first.
-2. Fuel and tyre multiplier expressions receive the same snapshot from before the accepted crossing. Built-in Fuel, Weather and tyre-temperature calculations still run in their normal order. The plugin multiplies the resulting consumption by a factor clamped to **0–10**. An absent or disabled system stays absent/disabled. Existing out-of-fuel and worn-tyre retirement/no-lap rules still apply.
-3. A counted crossing stores its raw duration unchanged. A valid lap may add **0–3,600,000 ms** of rule time, rounded to integer milliseconds. Pit laps, resumed/red-interrupted laps and laps above the track maximum do not receive this consequence. Every counted lap stores its factors and consequence in `car.pluginLaps`.
-4. Rule time is added to effective race time alongside native penalties and director adjustments. Best laps, personal bests and track records use raw eligible times. Practice still ranks by best legal lap.
-5. The `points` expression is an additive competition bonus, rounded to two decimals and clamped to **−10,000…10,000**. It does not change the penalty-point counter. It contributes to points-based heat/class scoring and championship awards; the ordinary classification and existing tie rules remain authoritative. It has no standalone race-points winner mode. Disqualified, retired, virtual and no-lap entrants receive no bonus. For class results, `position` means overall position, not class position.
+A formula is a number, `{ var: 'name' }`, `{ class: 'name or id' }` or `{ group: 'A' }` (1 when the car is in it, else 0), or `{ op: 'name', args: […] }`. At most 8 deep and 96 parts. Dividing by 0 gives 0.
 
-Heat summaries retain the bonus, respecting counted/best/dropped/average heats and final selection when contributing the bonus to a championship. Championship guest eligibility, sprint scaling and team allocation apply normally. This is a bonus to each separate competition's points calculation, not a replacement for its points table.
+| Operator | Arguments |
+| --- | --- |
+| `add`, `sub`, `mul`, `div`, `min`, `max` | 2 |
+| `lt`, `le`, `gt`, `ge`, `eq`, `and`, `or` | 2; the answer is 1 or 0 |
+| `not`, `abs`, `floor`, `ceil`, `round` | 1 |
+| `if` | 3: the condition, then, else |
+| `lap`, `split` | 1: the time in ms of that lap, or from the start to that split; the first is 1; 0 when there is none |
 
-## Expressions and inputs
+Values of a run. Times are in milliseconds, yes or no is 1 or 0, and what is not there is 0.
 
-An expression is a finite number, `{var:'name'}`, or `{op:'name',args:[...]}`. Maximum depth 8 and 96 nodes per expression; numbers and intermediate results are bounded to ±1,000,000,000. Division by zero returns zero. Operators:
+| Value | Meaning |
+| --- | --- |
+| `stage` | the number of the stage |
+| `stageMs` | the stage time as it counts without the plugin |
+| `measuredMs`, `maxMs` | the measured time, and the max time of the stage |
+| `laps`, `bestLapMs`, `worstLapMs`, `averageLapMs`, `lastLapMs` | the laps that have a time |
+| `splits` | how many splits have a time |
+| `penalties`, `penaltyMs`, `bonusMs` | the penalties and bonuses that count |
+| `gameMs` | what the game systems added, when they are on the clock |
+| `isMaxTime`, `byHand`, `isRerun` | the run is a max time, typed by hand, or a second run |
 
-| Operator | Arguments | Meaning |
-| --- | --- | --- |
-| add, sub, mul, div, min, max | 2 | Arithmetic |
-| lt, gt, eq | 2 | Comparison; returns 0 or 1 |
-| and, or | 2 | Numeric truth values; returns 0 or 1 |
-| if | 3 | Condition, true branch, false branch; only the chosen branch is evaluated |
-| abs, floor, round | 1 | Absolute value or rounding |
+Values for points: `place` (0: not classified), `points` (of the place), `powerPoints`, `stages`, `stagesRun`, `maxTimes`, `penaltyMs`, `totalMs`, `entries` (cars in the table the points come from).
 
-Variables: `base` (1), `lane` (one-based), `lap`, `lapMs`, `medianMs`, `averageMs`, `bestMs`, `totalMs`, `fuel`, `tyreLife`, `penaltyPoints`, `position`, `wet`, `yellow`, `pit`, `valid`.
+## The order, and the limits
 
-Before a crossing, `lap` is the candidate completed-lap number and `lapMs` its raw duration. History statistics use the last 100 eligible laps **before** this crossing (no invalid, removed, slow or pit laps). Missing history is zero. `totalMs` is race time at the crossing. `fuel` is remaining fuel in the system's units; `tyreLife` is percent. Boolean inputs are 0/1; `wet` is true only in Wet weather. Yellow alone does not invalidate a lap; a plugin can explicitly branch on it.
+1. The run is timed; corrections, penalties and the game systems count as always.
+2. Every stage rule reads that result. A rule never sees what another rule of the plugin did, so their order does not matter.
+3. The seconds are added. A bonus never brings a stage time under 0.01 s; one rule gives an hour at most.
+4. With a `status`, the seconds of the plugin and the game effects do not count on top of it. `dnf` wins over `maxTime`. What a DNF counts for is a rule of the rulebook.
+5. Only a run with a time, or a max time that was driven, is judged. A DNS, a DNF, an excluded car and a missed stage stay as they are.
+6. Points are added to those of the place, rounded to two decimals, 1,000 at most per rule. An excluded driver gets none.
 
-For points, `lap` is the current number of driven laps and `position` the native overall classification. History includes the current result. `lapMs` is zero and weather/pit flags use their default zero values. Points formulas should use result/history variables, not crossing-only flags. An invalidated lap still counts toward distance; a physically removed lap does not.
+## Example and checks
 
-## Review, persistence and recovery
+`tools/fixtures/rally-rules-plugin.cjs` is a complete example with a class handicap, a bonus for even laps, a limit on penalty seconds and points for a clean rally. `node tools/node-ts.cts tools/plugin-examples.cts <folder>` writes it as a file you can install.
 
-Lap review can invalidate or remove a lap. Its rule-time consequence then no longer contributes; fuel and tyres already consumed remain historical. Physically removing a lap also removes its corresponding `pluginLaps` entry. Director adjustments remain separate. The finalize page explains rule time and competition bonus.
-
-Snapshots and sessions retain `rulePlugin` provenance and the program. Engine `rulesSnapshot.config.rulePlugin` and per-lap effects support deterministic recovery; heat results carry their plan too. Resume checks the installed package contents and requires the exact original version/fingerprint. It reuses the saved settings/program, never reruns preparation. A stopped worker is sufficient for this verification; the frozen plan is app-evaluated data. Changed or missing dependencies block resume until restored. A malformed or mismatched engine snapshot is refused. Viewing saved results does not require executing or installing the plugin.
-
-Saved rows have `pluginPoints` and `pluginTimeMs`; standalone rows also retain `pluginLaps`. The existing `penalty` total includes native penalty time plus rule time, with `pluginTimeMs` identifying the rule component. Do not add that component twice. Raw lap records are unchanged. Backup/restore preserves these fields. Sharing a Race Setup preserves the plugin ID, but does not bundle or activate executable code.
-
-## Verification
-
-`tests/pluginrules.test.js` covers expression validation, limits, raw timing, fuel/tyre interaction, invalidation, restore, heat/class/championship bonuses, database transfer, real worker preparation, exact-dependency verification, rollback and timeout. The full engine/system regression chain also runs. `tools/qa/plugin-rules-electron.cts` exercises real IPC, the setup selector, racing, review, persistence and themes. `tools/qa/plugins-asar.cts` verifies the worker from an application archive.
+The engine part is `renderer/rally/ruling.ts`. `node tools/run-tests.cts plugin ruling` runs the tests: the checks on a plan, seconds and statuses, taking off and undo, the same result again, points, a missing plugin, and slow, wrong and crashed plugins in a real process. `node tools/node-ts.cts --electron tools/qa/plugin-rules-electron.cts` does it in the app.
