@@ -185,7 +185,7 @@ test('the actions of each kind: Enter is the first', () => {
 test('the panel: chips, the preview, the keys, and every action wired', () => {
   const mb = code('renderer/mainbar.js');
   assert(has(code('renderer/index.html'), '<script src="findindex.js"></script>'));
-  assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()) });'));
+  assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), titles: reading });'));
   assert(has(mb, "if (ev.key === 'Tab') {"));
   assert(has(mb, "if (a.id === 'races') {"));
   assert(has(mb, "return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });"));
@@ -222,9 +222,30 @@ test('rallies in Find: the rallies, rulebooks and classes; what a stage, a drive
   assert.deepEqual(anna.list.filter((x: FindHit) => x.kind === 'rally').map((x: FindHit) => x.t), ['Night 3', 'Night 2'], 'the newest first'); // prettier-ignore
   assert.deepEqual(titles(F.search(list, '', { of: { id: 'c1', kind: 'car', t: 'BRM Chevron', rally: true } })).slice(0, 2), ['Night 3', 'Night 2']); // prettier-ignore
   const acts = (key: string) => F.actionsOf(of(key)).map((a: { id: string }) => a.id);
-  assert.deepEqual([acts('rally:n3'), acts('driver:a'), acts('book:rb')], [['results', 'home', 'edit'], ['edit', 'races'], ['edit']]);
+  assert.deepEqual([acts('rally:n3'), acts('driver:a'), acts('book:rb')], [['results', 'edit', 'home'], ['edit', 'races'], ['edit']]);
   assert.equal(F.search(list, 'rotation').best.key, 'page:hall:rotation');
   assert.equal(F.search(list, 'stage matrix').best.key, 'page:results:matrix');
   assert.equal(F.search(list, 'start').best.key, 'do:start', 'Resume the rally is found by "start"');
+  // a name that is typed finds the rally, not the button that names it too
+  const named = F.search(list, 'night 3');
+  assert.equal(named.best.key, 'rally:n3');
+  assert.equal(named.list.find((x: FindHit) => x.key === 'do:start').g, 'More', 'the button follows under More');
+  const own = (x: FindHit) => x.t.toLowerCase().includes('oval');
+  const rows = F.search(list, 'oval').list.filter((x: FindHit) => x.g !== 'Rallies on Club Oval');
+  assert.ok(own(rows[0]) && rows.every((x: FindHit, i: number) => !i || own(rows[i - 1]) || !own(x)), 'its own title first, for every kind of row'); // prettier-ignore
+  // a rally that has not started: Enter opens it, and its cars are counted although nobody is checked in
+  const plan = (checkIn: string[]) =>
+    RF.entries({
+      ...rally,
+      rallies: [{ id: 'p1', entries: checkIn.map((c, i) => ({ entryId: 'e' + i, checkIn: c })) }],
+      events: [{ eventId: 'p1', name: 'Plan', date: '2027-01-26', state: 'setup', context: 'event', summary: { stages: 1, cars: 0, runsDone: 0, leader: null } }] // prettier-ignore
+    })[0];
+  assert.match(plan(['notYet']).sub, /not started · 1 car$/);
+  assert.match(plan(['notYet', 'in', 'wd']).sub, /2 cars$/);
+  assert.deepEqual(F.actionsOf(plan(['notYet'])).map((x: { id: string }) => x.id), ['edit', 'home']); // prettier-ignore
+  // while the records are still read, only what is called that itself: the list has no rally yet
+  const early = F.build({ ...D, drivers: [], tracks: [], rally: undefined, actions: RF.actions({ button: 'Start the rally', name: 'Club Night 4' }) }); // prettier-ignore
+  assert.equal(F.search(early, 'Club Night 4', { titles: true }).best, null);
+  assert.equal(F.search(early, 'start the', { titles: true }).best.key, 'do:start');
   assert.equal(RF.pages(false, false, []).length, 1, 'Hall Control is only there while a rally is open');
 });

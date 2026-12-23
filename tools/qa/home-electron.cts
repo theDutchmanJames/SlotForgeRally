@@ -219,6 +219,41 @@ if (!process.versions.electron) {
           `const e=(await api.list('events')).at(-1);await api.rallyEventRemove({saveKey:'qa-round',eventId:e.id});localStorage.clear();if(typeof closeForm==='function')closeForm();`
         );
 
+        // ---- small and odd rallies: one car on one stage next month; last week, never finished; every car withdrawn; no stages ----
+        const pageNow = (await run(`return Date.now();`)) as number, // (the clock of the page was set)
+          day = (n: number) => new Date(pageNow + n * 864e5).toISOString().slice(0, 10);
+        const small = async (name: string, date: string, more: string) => {
+          await run(`const [t,t2]=await api.list('tracks'),ds=await api.list('drivers'),cs=await api.list('slotcars'),cl=(await api.list('raceclasses')).map(RallyRecords.classOf);
+            const e=(i,checkIn='notYet')=>({entryId:'e'+(i+1),no:i+1,driverId:ds[i].id,driverName:RallyRecords.driverName?RallyRecords.driverName(ds[i]):ds[i].name,carId:cs[i].id,carName:cs[i].model||cs[i].name,classId:cl[0].id,groupId:'A',tags:[],rtr:false,checkIn,scrut:[],parc:[]});
+            const o=Object.assign({stages:[{id:t.id}],entries:[e(0)]},(${more})({e,t,t2}));
+            const {id:_i,...f}=RallyRecords.eventDraft({id:'x',name:${JSON.stringify(name)},date:'${date}',startWall:Date.parse('${date}T19:00:00Z'),rulebookId:RallyRecords.DEFAULT_ID,classes:cl,groups:[],overrides:{},state:'setup',seed:7,...o},{});
+            const r=await api.add('events',{...f,custom:{}});window.qaSmall=r.id;localStorage.setItem('sf-home-rally',r.id);`); // prettier-ignore
+          await home();
+          await has('#rm-start', name);
+        };
+        const drop = () => run(`await api.rallyEventRemove({saveKey:'qa-'+qaSmall,eventId:qaSmall});localStorage.clear();`);
+        await small('Small night', day(34), `()=>({})`);
+        await has('#rm-start', 'not checked in yet', 'Start the rally');
+        await has('#homegrid', 'in 34 days', '0 of 1 run');
+        assert.ok(!/every run is done|\d{3}:\d\d:\d\d/i.test(await text('.rm')), 'nothing is done yet, and no clock of a month');
+        await shots('11-small', [1600, 900]);
+        await drop();
+        await small('Forgotten night', day(-5), `({e,t,t2})=>({stages:[{id:t.id},{id:t2.id}],entries:[e(0,'in'),e(1,'in')]})`);
+        await has('#homegrid', 'Was planned for');
+        await run(`await HallControl.openStored(qaSmall);const s=HallControl.session();await s.saved();`);
+        await home();
+        await has('#rm-start', 'This rally', 'the plan was for');
+        await shots('12-last-week', [1600]);
+        await run(`await HallControl.close();`);
+        await drop();
+        await small('Nobody left', day(3), `({e})=>({entries:[e(0,'wd'),e(1,'wd')]})`);
+        await has('#rm-start', 'Nobody left', 'Every car is withdrawn');
+        await drop();
+        await small('No stages', day(3), `()=>({stages:[]})`);
+        await has('#rm-start', 'This rally has no stages yet');
+        await shots('13-no-stages', [1600]);
+        await drop();
+
         // ---- the demo rally: made, and deleted with one click ----
         await home();
         await click('[data-ready="demo"]');

@@ -32,6 +32,18 @@ const HallTextLib = (function (root: any) {
       h = Math.floor(s / 3600);
     return h ? `${h}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
   }
+  // the time to go (or gone by) between two moments: 12:04, 1:02:30, and from 24 hours on the days of the calendar: '34 days'
+  const midday = (wall: number) => new Date(wall).setHours(12, 0, 0, 0);
+  function away(from: number, to: number): string {
+    return Math.abs(to - from) < 864e5
+      ? mmss(Math.abs(to - from))
+      : plural(Math.abs(Math.round((midday(to) - midday(from)) / 864e5)), 'day');
+  }
+  // how late: '4 min', '2 h 10 min', '7 days'
+  function late(min: number): string {
+    if (min < 120) return `${min} min`;
+    return min < 1440 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}` : plural(Math.floor(min / 1440), 'day');
+  }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // '2026-11-24' → '24 Nov' (with the year: '24 Nov 2026')
   function day(date: string | undefined, year = false): string {
@@ -138,7 +150,7 @@ const HallTextLib = (function (root: any) {
   const levelClass = (l: SF.StageHardware['level'] | undefined) =>
     l === 'ok' ? '' : l === 'warn' ? ' rh-amber' : l ? ' rh-lost' : ' rh-off';
 
-  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
