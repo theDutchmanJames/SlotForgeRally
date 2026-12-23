@@ -267,7 +267,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         }
       const first: string = await run(`return document.querySelector('.rh-hall-page').innerText.replace(/\\s+/g,' ');`);
       assert.match(first, /Standings start when every group has finished its first stage/);
-      assert.ok(!/(^|\s)0\.00(\s|$)/.test(first), 'no 0.00');
+      // (the clock of a car that waits for its lights does say 0.00: this is about the card with the standings)
+      const card: string = await run(`return [...document.querySelectorAll('.rh-hall-h')].find(h=>/^Standings/i.test(h.innerText)).parentElement.innerText.replace(/\\s+/g,' ');`); // prettier-ignore
+      assert.match(card, /not started yet.*17 \/ 105 runs/i);
+      assert.ok(!/(^|\s)0\.00(\s|$)/.test(card), 'no 0.00 in the standings: ' + card);
       await run(`state.settings.theme='dark';applyTheme();await HallControl.close();`);
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
