@@ -287,6 +287,7 @@ const RallyRulebookLib = (function (root: any) {
   );
   int('timing.blackoutMs', 'Ignore a second pulse within', 500, 20, 5000, { ...S, unit: 'ms' });
   dec('timing.minLapSec', 'Shortest possible lap', 2, 0, 600, { ...S, unit: 's' });
+  dec('timing.lateStartSec', 'Late start or missed start beam, after', 0, 0, 600, { ...S, unit: 's' }); // (0: from the lap times and the length)
   int('timing.keyboardMergeMs', 'A key press and a sensor are one within', 1000, 0, 3000, { ...S, unit: 'ms' });
   int('timing.lateCrossingGraceMs', 'Wait for a late finish signal', 500, 0, 2000, { ...S, unit: 'ms' });
   pick('timing.practiceRecords', 'Practice records', 'apart', [
@@ -771,6 +772,7 @@ const RallyRulebookLib = (function (root: any) {
     const unit = f.unit ? (f.unit.startsWith('%') ? ' ' : ' ') + f.unit : '';
     if (f.type === 'bool') return v ? 'On' : 'Off';
     if (f.type === 'enum') return f.options!.find(o => o[0] === v)?.[1] ?? String(v);
+    if (f.path === 'timing.lateStartSec' && !v) return 'Automatic';
     if (f.path === 'run.practice.laps') return `${v} lap${v === 1 ? '' : 's'}`;
     if (PLUGIN.includes(f.path)) return isObj(v) ? `${v.name} ${v.version}` : 'Off';
     if (f.group === 'show') return isObj(v) ? String(v.name) : 'As on this computer';

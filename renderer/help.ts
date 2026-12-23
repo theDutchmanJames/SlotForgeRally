@@ -442,6 +442,18 @@ const Help = (() => {
           </ul>`
         },
         {
+          id: 'latestart',
+          title: 'Late start, or a missed start beam',
+          note: 'When the first crossing after green comes late',
+          body: `<ul>
+            <li>On a lap stage the first crossing after green is the car that leaves. When it comes so late that it can be a whole lap, the desk says <b>Late start, or the start beam missed the car</b>.</li>
+            <li><b>It was a late start</b> keeps it that way. <b>It was a lap</b> counts from green: the laps and the time follow at once.</li>
+            <li>Say it while the car drives or before you accept. After that: click the run and choose it there, with a reason. Without an answer it counts as a late start.</li>
+            <li>How late is late? <b>Late start or missed start beam, after</b> in the rulebook. 0 is automatic: from the lap times and the length of the stage.</li>
+            <li>With a <b>flying start</b> nobody knows when the car started, so no lap can be counted back. The app says that the run is one lap short, or that only a beam further on saw the car. Let the car run again, or type its time.</li>
+          </ul>`
+        },
+        {
           id: 'results',
           title: 'Results',
           note: 'Standings, stage times, awards and exports',
