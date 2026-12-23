@@ -357,8 +357,8 @@ const RallyAdaptLib = (function (root: any) {
   }
 
   // ---- leaderboard rows ----
-  // the rows of a board: [{ entryId, pos, state, className }], in the order and of the class it asks for
-  function rows(S: Shared, o: any): { entryId: string; pos: string; state: string; className: string; car: { lane: null } }[] {
+  // the rows of a board: [{ entryId, pos, states, className }], in the order and of the class it asks for
+  function rows(S: Shared, o: any): { entryId: string; pos: string; states: string[]; className: string; car: { lane: null } }[] {
     // any: the settings of the leaderboard, read by key
     const f = S.rally!,
       grouped = o?.classView === 'grouped',
@@ -371,7 +371,7 @@ const RallyAdaptLib = (function (root: any) {
     return V.order(f, list, o?.orderBy || 'position', o?.orderDir === 'worst').map(r => ({
       entryId: r.entryId,
       pos: r.label,
-      state: V.rowState(f, r),
+      states: V.rowStates(f, r),
       className: f.classes.find(c => c.id === f.cars[r.entryId].classId)?.name || '',
       car: { lane: null }
     }));
@@ -465,7 +465,6 @@ const RallyAdaptLib = (function (root: any) {
       const mine = V.CATALOG.map(v => [v.key, v.label + (v.unit ? ` (${v.unit === 's' ? 'seconds' : v.unit})` : ''), type(v.kind)]);
       D.FIELDS.splice(0, D.FIELDS.length, ...mine, ...D.FIELDS.filter((o: string[]) => !mine.some(m => m[0] === o[0])).map((o: string[]) => [o[0], o[1] + ' (lap race)', o[2]])); // prettier-ignore
     }
-    const names: Record<string, string> = { out: 'Max time, DNF or out of the rally', pit: 'On stage now', pen: 'Has a time penalty', leader: 'Leader of the rally' }; // prettier-ignore
     // (the folders of the values, the rally's first)
     const G = root.WidgetCompose?.GROUPS;
     if (G) {
@@ -473,7 +472,7 @@ const RallyAdaptLib = (function (root: any) {
       for (const k of Object.keys(G)) delete G[k];
       Object.assign(G, V.GROUPS, old);
     }
-    root.Rows?.STATES.forEach((s: string[]) => (s[1] = names[s[0]] || s[1]));
+    if (root.Rows) root.Rows.STATES.splice(0, root.Rows.STATES.length, ...root.Rows.RALLY_STATES);
     const C = root.ChartWidgets;
     if (C) {
       const metric: Record<string, string> = { lap: 'Stage time', best: 'Best stage time so far', average: 'Average stage time', median: 'Median stage time' }, // prettier-ignore

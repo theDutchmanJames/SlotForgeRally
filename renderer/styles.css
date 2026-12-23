@@ -163,6 +163,7 @@ h4{margin:22px 0 8px;font-size:15px;color:var(--muted);font-weight:600}
 .lights{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
 .lights i{width:24px;height:24px;border-radius:50%;background:var(--line)}
 .lights i.on{background:var(--accent)}
+.fields .rc-look{display:inline-block;padding:4px 12px;border-radius:6px;white-space:nowrap}
 .fields td.num{font-variant-numeric:tabular-nums}
 summary{cursor:pointer}
 details .fields{margin:10px 0}

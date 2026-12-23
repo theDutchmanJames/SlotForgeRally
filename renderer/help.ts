@@ -554,6 +554,7 @@ const Help = (() => {
             <li>Place the widgets of one row: the position, the car number, the name, the class, the total and the gap. Every car in the standings gets that row.</li>
             <li><b>Any Value of the Rally</b> puts any other value in the row, such as the time on one stage.</li>
             <li>To use a design, add <b>Standings in Rows of Your Own</b> to a layout and choose it there. The same widget chooses the class and the order.</li>
+            <li><b>Row colours</b> gives a row a colour for what its car is doing: a DNF, a max time, provisional (finished, not accepted yet), on stage now, a time penalty, the leader of the rally, the leader of its class, and all stages done. <b>Use</b> switches a state on or off. The first in the list that fits wins.</li>
             <li>A change in a design changes every layout that uses it.</li>
           </ul>`
         },

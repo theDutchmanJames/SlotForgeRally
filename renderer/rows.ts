@@ -19,6 +19,23 @@ const RowsLib = (function (root: any) {
     ['pen', 'Has a penalty to serve', '#a33a00', '#ffffff'],
     ['leader', 'Leader', '#b8860b', '#ffffff']
   ];
+  const LAP_STATES = [...STATES];
+  // The states of a rally (RallyAdapt.register puts them in STATES), strongest first. A design from before the eight states has one colour for a max time and
+  // a DNF ("out"), and none for the three that were not there: FROM and OPTIONAL keep it as it was, until its colours are chosen.
+  const RALLY_STATES = [
+    ['dnf', 'DNF or out of the rally', '#4a4a4a', '#bbbbbb'],
+    ['max', 'Has a max time', '#4a4a4a', '#bbbbbb'],
+    ['prov', 'Provisional: finished, not accepted yet', '#5b4a9c', '#ffffff'],
+    ['pit', 'On stage now', '#1e5fa8', '#ffffff'],
+    ['pen', 'Has a time penalty', '#a33a00', '#ffffff'],
+    ['leader', 'Leader of the rally', '#b8860b', '#ffffff'],
+    ['class', 'Leader of its class', '#2c7356', '#ffffff'],
+    ['done', 'All stages done', '#2f3d4f', '#dfe6ee']
+  ];
+  const FROM: Record<string, string> = { dnf: 'out', max: 'out' },
+    OPTIONAL = ['prov', 'class', 'done'];
+  /** a new design for a rally: every state has its own colour */
+  const RALLY_NEW = { maxBg: '#6b4a00', maxText: '#ffe3ad', provOn: true, classOn: true, doneOn: true };
 
   // The settings of a design, with defaults for anything missing. rowH = the row's height in the 1000-wide row.
   function settings(d: Partial<SF.RowsDesign> | null | undefined) {
@@ -35,22 +52,17 @@ const RowsLib = (function (root: any) {
       radius: num(d && d.radius, 25, 0, 50),
       states: !d || d.states !== false
     };
-    STATES.forEach(([k, , bg, tx]) => {
-      (s as Record<string, unknown>)[k + 'Bg'] =
-        d && (d as Record<string, unknown>)[k + 'Bg'] !== undefined && (d as Record<string, unknown>)[k + 'Bg'] !== ''
-          ? (d as Record<string, unknown>)[k + 'Bg']
-          : bg;
-      (s as Record<string, unknown>)[k + 'Text'] =
-        d && (d as Record<string, unknown>)[k + 'Text'] !== undefined && (d as Record<string, unknown>)[k + 'Text'] !== ''
-          ? (d as Record<string, unknown>)[k + 'Text']
-          : tx;
-    });
+    const own = (d || {}) as Record<string, unknown>,
+      out = s as Record<string, unknown>;
+    for (const [k, , bg, tx] of [...LAP_STATES, ...RALLY_STATES])
+      for (const [part, standard] of [['Bg', bg], ['Text', tx]]) out[k + part] = own[k + part] || (FROM[k] && own[FROM[k] + part]) || standard; // prettier-ignore
+    for (const [k] of RALLY_STATES) out[k + 'On'] = OPTIONAL.includes(k) ? own[k + 'On'] === true : own[k + 'On'] !== false;
     return s;
   }
 
   // A new design starts with these cells: position, flag, name, laps, best lap, gap.
   function defaultDesign() {
-    if (root.RallyAdapt?.registered()) return root.RallyAdapt.rowDesign();
+    if (root.RallyAdapt?.registered()) return { ...root.RallyAdapt.rowDesign(), ...RALLY_NEW };
     const D: SF.RowsDesign = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
     const add = (type: string, x: number, w: number) => {
       const g: SF.Widget = Wd.newWidget(type, 0, x, 5);
@@ -378,7 +390,7 @@ const RowsLib = (function (root: any) {
       .map((x: any, i: number) => {
         // any: a row of the standings (or of a class view): its car is read as it is
         const car = x.car,
-          st = !s.states ? '' : board ? x.state : stateOf(car, x.pos);
+          st = !s.states ? '' : board ? x.states.find((k: string) => (s as any)[k + 'On']) || '' : stateOf(car, x.pos); // any: dynamic key (is a state on)
         const tl = car.virtual ? car.real?.lane : car.lane;
         const base = th.theme
           ? { color: '', bg: '' } // (a themed row: the cells have the theme's surfaces; a state shows as the theme's touch or a fade)
@@ -426,7 +438,7 @@ const RowsLib = (function (root: any) {
             : '') +
           rowWrap(
             s,
-            'rrow-' + (st || 'plain') + (th.theme ? ` rrow-wt rrow-wt-${th.theme}` : ''),
+            (FROM[st] ? `rrow-${FROM[st]} ` : '') + 'rrow-' + (st || 'plain') + (th.theme ? ` rrow-wt rrow-wt-${th.theme}` : ''),
             base.color,
             base.bg,
             cells,
@@ -455,6 +467,8 @@ const RowsLib = (function (root: any) {
 
   const api = {
     STATES,
+    RALLY_STATES,
+    OPTIONAL,
     settings,
     defaultDesign,
     stateOf,

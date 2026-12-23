@@ -172,6 +172,16 @@ test('leaderboard rows: the entries, a class, an order, the states, cells of any
     Rows.defaultDesign().widgets.some((w: Any) => w.type === A.VALUE),
     'a new design is one for a rally'
   );
+  // the eight states: a new design uses them all; one that was saved before keeps one colour for a max time and a DNF, and has none for the new ones
+  const old = Object.fromEntries(Object.entries(design).filter(([k]) => !/(On|Bg|Text)$/.test(k))),
+    look = (d: Any, no: string) => { const m = [...Rows.html(d, S(), 99, {}).matchAll(/<div class="(rrow [^"]*)"[\s\S]*?(?=<div class="rrow |$)/g)].find(x => x[0].includes(`>${no}<`))!; return [m[1], /rrow-bg[^>]*background:(#\w+)/.exec(m[0])?.[1] || '']; }; // prettier-ignore
+  assert.deepEqual(look(old, '9'), ['rrow rrow-out rrow-max', '#4a4a4a']);
+  assert.equal(look({ ...old, outBg: '#123456' }, '9')[1], '#123456', 'the colour of "out" of a saved design');
+  assert.equal(look({ ...old, outBg: '#123456', maxBg: '#654321' }, '9')[1], '#654321');
+  assert.equal(look(old, '7')[0], 'rrow rrow-plain', 'a class leader had no colour');
+  assert.deepEqual(look(design, '7'), ['rrow rrow-class', '#2c7356']);
+  assert.equal(look({ ...design, pitOn: false }, '12')[0], 'rrow rrow-plain', 'a state that is switched off');
+  assert.deepEqual(Rows.STATES.map((x: Any) => x[0]), ['dnf', 'max', 'prov', 'pit', 'pen', 'leader', 'class', 'done']); // prettier-ignore
 });
 
 test('charts of the stages', () => {

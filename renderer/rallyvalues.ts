@@ -372,13 +372,20 @@ const RallyValuesLib = (function (root: any) {
       return (x === null || x === y ? 0 : (x - y!) * (worst ? -1 : 1)) || at.get(a.entryId)! - at.get(b.entryId)!;
     });
   }
-  // what a row can be coloured for, strongest first (rows.ts settings use these keys)
-  function rowState(f: Frame, r: SF.RallyFrameRow): '' | 'out' | 'pit' | 'pen' | 'leader' {
-    if (['NC', 'EXC', 'WD', 'DNS'].includes(r.status) || f.cells[r.entryId]?.some(c => c.status === 'MT' || c.status === 'DNF'))
-      return 'out';
-    if (f.stages.some(s => s.run?.entryId === r.entryId)) return 'pit';
-    if (f.cells[r.entryId]?.some(c => c.penaltyUs > 0)) return 'pen';
-    return r.pos === 1 && !r.block ? 'leader' : '';
+  // what a row can be coloured for: every state the car is in, strongest first (the keys of rows.ts RALLY_STATES)
+  function rowStates(f: Frame, r: SF.RallyFrameRow): string[] {
+    const cells = f.cells[r.entryId] || [],
+      on = f.stages.find(s => s.run?.entryId === r.entryId),
+      out: string[] = [];
+    if (['NC', 'EXC', 'WD', 'DNS'].includes(r.status) || cells.some(c => c.status === 'DNF')) out.push('dnf');
+    if (cells.some(c => c.status === 'MT')) out.push('max');
+    if (on?.run?.result && !on.run.result.accepted) out.push('prov');
+    if (on) out.push('pit');
+    if (cells.some(c => c.penaltyUs > 0)) out.push('pen');
+    if (r.pos === 1 && !r.block) out.push('leader');
+    if (r.classPos === 1 && !r.block) out.push('class');
+    if (cells.length && cells.every(c => c.status)) out.push('done');
+    return out;
   }
 
   // ---- charts ----
@@ -484,7 +491,7 @@ const RallyValuesLib = (function (root: any) {
     };
   }
 
-  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowState, chart, speed, speedUnit, since, settings, STATE };
+  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowStates, chart, speed, speedUnit, since, settings, STATE };
   root.RallyValues = api;
   if (node) module!.exports = api;
   return api;

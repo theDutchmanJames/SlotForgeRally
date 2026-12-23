@@ -1106,7 +1106,9 @@ async function renderRowList(box: any) {
       penBg: l.penBg,
       penText: l.penText,
       leaderBg: l.leaderBg,
-      leaderText: l.leaderText
+      leaderText: l.leaderText,
+      // (the states of a rally: colours and which are used)
+      ...Object.fromEntries(Rows.RALLY_STATES.flatMap(([k]) => [k + 'Bg', k + 'Text', k + 'On']).flatMap(k => ((l as unknown as Record<string, unknown>)[k] === undefined ? [] : [[k, (l as unknown as Record<string, unknown>)[k]]]))) // prettier-ignore
     });
   const open = (draft: SF.WidgetLayout, id: string | null) => {
     state.editing = {
@@ -2762,17 +2764,29 @@ function edCanvasSize({
     };
     $('e-rowcolors').onclick = () => {
       const c = Rows.settings(d),
+        rally = Rows.STATES.some(([k]) => k === 'dnf'), // (the eight states of a rally)
         pair = (k: string, t: string) =>
-          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as Record<string, unknown>)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as Record<string, unknown>)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td></tr>`;
+          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as Record<string, unknown>)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as Record<string, unknown>)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td>${rally ? `<td><input type="checkbox" id="rc-${k}-on" ${(c as Record<string, unknown>)[k + 'On'] ? 'checked' : ''} aria-label="Use: ${t}"></td><td><span class="rc-look" id="rc-${k}-look">12 Sanne de Vries</span></td>` : ''}</tr>`;
       const theme = (k: string, t: string, v: string) =>
         `<tr><td>${t}</td><td><input type="color" id="rc-${k}" value="${esc(v || '#333333')}" aria-label="${t}"> <label><input type="checkbox" id="rc-${k}-th" ${v ? '' : 'checked'}> Theme</label></td></tr>`;
       dlg.innerHTML = `<form id="rcform"><h3>Row colours</h3>
         <table class="fields"><tr><th>Row</th><th>Colour</th></tr>${theme('rowText', 'Text', c.rowText)}${theme('rowBg', 'Background', c.rowBg)}${theme('altBg', 'Every second row', c.altBg)}${theme('headerText', 'Header text', c.headerText)}${theme('headerBg', 'Header background', c.headerBg)}</table>
         <p><label><input type="checkbox" id="rc-states" ${c.states ? 'checked' : ''}> Colour a row by what its driver is doing</label></p>
-        <table class="fields"><tr><th>When</th><th>Text</th><th>Background</th></tr>${Rows.STATES.map(([k, t]) => pair(k, t)).join('')}</table>
-        <p class="muted">The strongest state wins: out, then pits, then penalty, then leader. A widget's own colour is used over these.</p>
+        <table class="fields"><tr><th>When</th><th>Text</th><th>Background</th>${rally ? '<th>Use</th><th>Looks like</th>' : ''}</tr>${Rows.STATES.map(([k, t]) => pair(k, t)).join('')}</table>
+        <p class="muted">${rally ? 'The first state in this list that fits the car and is in use gives the row its colour.' : 'The strongest state wins: out, then pits, then penalty, then leader.'} A widget's own colour is used over these.</p>
         <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="rc-cancel">Cancel</button></div></form>`;
       $('rc-cancel').onclick = () => dlg.close();
+      const looks = () =>
+        Rows.STATES.forEach(([k]) => {
+          const x = $(`rc-${k}-look`),
+            on = $('rc-states').checked && $(`rc-${k}-on`).checked;
+          x.style.color = on ? $(`rc-${k}-t`).value : '';
+          x.style.background = on ? $(`rc-${k}-b`).value : '';
+        });
+      if (rally) {
+        looks();
+        $('rcform').oninput = looks;
+      }
       $('rcform').onsubmit = (ev: Event) => {
         ev.preventDefault();
         ['rowText', 'rowBg', 'altBg', 'headerText', 'headerBg'].forEach(k => {
@@ -2782,6 +2796,7 @@ function edCanvasSize({
         Rows.STATES.forEach(([k]) => {
           (d as unknown as Record<string, unknown>)[k + 'Text'] = $('rc-' + k + '-t').value;
           (d as unknown as Record<string, unknown>)[k + 'Bg'] = $('rc-' + k + '-b').value;
+          if (rally) (d as unknown as Record<string, unknown>)[k + 'On'] = $(`rc-${k}-on`).checked;
         });
         step();
         dlg.close();
