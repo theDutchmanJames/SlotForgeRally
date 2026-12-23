@@ -3,10 +3,10 @@
 let wbEd: any = null; // any: the widget being edited: { id, draft, dirty } (the draft is read and written by dynamic keys)
 
 const wbKinds = [
-  ['textlane', 'Text, per lane (one for each car)'],
-  ['textrace', 'Text, race (one for the whole race)'],
-  ['imagelane', 'Image, per lane'],
-  ['imagerace', 'Image, race']
+  ['textlane', 'Text, for one car'],
+  ['textrace', 'Text, for the whole rally'],
+  ['imagelane', 'Image, for one car'],
+  ['imagerace', 'Image, for the whole rally']
 ];
 const wbIsImage = (t: unknown) => t === 'imagelane' || t === 'imagerace';
 const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
@@ -63,8 +63,8 @@ async function renderWidgetBuilder(box: any) {
             const w = wbToWidget(r, 0),
               label = r.composition
                 ? r.type === 'textrace'
-                  ? 'Composed · whole race'
-                  : 'Composed · per lane'
+                  ? 'Composed · whole rally'
+                  : 'Composed · one car'
                 : (wbKinds.find(k => k[0] === r.type) || [0, ''])[1] +
                   (wbIsImage(r.type) ? ' · ' + ((r.rules || []) as unknown[]).length + ' rule(s)' : '');
             return `<div class="card lcard"><div class="lsketch lwidget wc-saved-preview">${Widgets.sampleOf(Widgets.def(r.type), 0, w)}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc(label)}</p></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
@@ -129,12 +129,12 @@ async function renderWidgetBuilder(box: any) {
 }
 
 // (2.4.0) Widget Bench: what it is as four cards, the text with its variables sorted by subject, and on the right the widget itself on a sample
-// race screen (1000 units wide, as a 16:9 layout), in the colour of the lane chosen
+// live screen (1000 units wide, as a 16:9 layout), in the colour of the stage chosen
 const WB_KIND_CARDS = {
-  textlane: ['alignleft', 'Text per driver', 'One for each lane'],
-  textrace: ['alignleft', 'Text for the race', 'Once on the screen'],
-  imagelane: ['square', 'Picture per driver', 'Changes with rules'],
-  imagerace: ['square', 'Picture for the race', 'Changes with rules']
+  textlane: ['alignleft', 'Text for one car', 'The car of a stage'],
+  textrace: ['alignleft', 'Text for the rally', 'Once on the screen'],
+  imagelane: ['square', 'Picture for one car', 'Changes with rules'],
+  imagerace: ['square', 'Picture for the rally', 'Changes with rules']
 };
 const wbGroupOf = (key: string) => RallyAdapt.spec(key)?.group || 'More';
 let wbVarCat = 'all',
@@ -251,7 +251,7 @@ function renderWidgetBuilderEditor(box: any) {
     saveId: 'wb-save',
     save: 'Save widget'
   })}<div class="wb-cols"><div class="wb-set">${kinds}${img ? imgBody() : textBody}${sizeBody}</div>
-    <aside class="wb-preview" aria-label="Preview"><header><strong>On the race screen</strong>${
+    <aside class="wb-preview" aria-label="Preview"><header><strong>On a live screen</strong>${
       lanes
         ? `<span class="wk-lanes" role="group" aria-label="Stage of the sample">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n === wbPrevStage ? 'on' : ''}" aria-pressed="${n === wbPrevStage}" data-wbstage="${n}" title="Stage ${n}">${n}</button>`).join('')}</span>`
         : ''

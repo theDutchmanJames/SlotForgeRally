@@ -1,5 +1,5 @@
 'use strict';
-// What happens to a database with rows of the lap race that this version has no page for any more (docs/RALLY-TODO.md, "WP8 step 4", table 5): it opens, it is
+// What happens to a database with rows of the lap race that this version has no page for any more (the last table of docs/WP10-REMOVAL.md): it opens, it is
 // saved, it moves to SQLite and its backup is accepted. The rows stay, so an older version can still read them. Nothing here asks the schema for one of these
 // entities: the test is the same before and after they are taken out. A real older file is in tests/olddatabase.test.ts.
 const { test } = require('node:test'),

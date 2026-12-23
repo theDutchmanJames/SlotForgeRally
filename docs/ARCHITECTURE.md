@@ -32,10 +32,10 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 | `home/`, `setup/`, `library/`, `results/`, `practice/` | The pages of those names; `library/` is the Database |
 | `devices.ts`, `halldevices.ts`, `stagesources.ts`, `stagehw*.ts`, `stagetest.ts` | The timing devices, which one times which stage, their pages, and the sensor test |
 | `rallylink.ts`, `rallyboards.ts`, `rallyboard*.ts`, `rallypins.ts`, `rallywiring.ts`, `rallysim.ts` | The Rally board: one link, all links together, its page, its pins, the wiring, and a virtual board |
-| `dsprotocol.ts`, `dstiming.ts`, `trackmate.ts`, `keyboarddevice.ts`, `virtualhall.ts` | The other devices |
+| `dsprotocol.ts`, `dstiming.ts`, `trackmate.ts`, `lapboxes.ts`, `keyboarddevice.ts`, `virtualhall.ts` | The other devices. `lapboxes.ts` makes a lap counter (DS, Trackmate) a device of a stage: a lane is a lap line. `dssim.ts` and `trackmatesim.ts` are the virtual boxes |
 | `rallyframe.ts`, `rallyshare.ts`, `rallygame.ts` | What a screen shows, how it gets to the other screens, and the game systems as screens see them |
 | `rallywidgets.ts`, `gamewidgets.ts`, `rallyadapt.ts`, `rallyvalues.ts` | The widgets of a rally |
-| `livescreens.ts`, `livehost.ts`, `liveshow.ts`, `liveplayer.ts`, `livephones.ts`, `screenset.ts` | The live screens: their page, their sender, how one is drawn, its playlist, the pages of a phone |
+| `livescreens.ts`, `livehost.ts`, `liveshow.ts`, `liveplayer.ts`, `livephones.ts`, `livehome.ts`, `screenset.ts` | The live screens: their page, their sender, how one is drawn, its playlist, the pages of a phone |
 | `rallyeditor.ts`, `editor*.ts`, `widget*.ts`, `charteditor.ts` | The Layout Editor, the Widget Builder and the Chart Editor |
 | `rallycalls.ts`, `announcer.ts`, `sound.ts`, `audio*.ts` | The commentary |
 | `rallyrecords.ts`, `rallyforms.ts` | From records of the database to those of the engine and back; the fields of a form |
@@ -49,10 +49,6 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 | `firmware/SlotForgeRally/` | The sketch of the board. `npm run rally:pack` puts it into `renderer/rallysketch.js`, the download in the app |
 | `types/` | Types that several files share |
 | `tests/`, `tools/` | The tests; the build, the checks in the real app (`tools/qa`), the host test of the sketch (`tools/rallyhost`), the Linux recipe (`tools/linux`) |
-
-<!-- after-lap-engine: take this paragraph out, and look at the tables above again -->
-The engine of the lap race of SlotForge Timing is gone. Until the last step, what stores its sessions is still here (`session:save`, and the `sqlite-*` files of its history).
-No page of a rally uses it to work out a result. What goes when: [WP10-REMOVAL.md](WP10-REMOVAL.md).
 
 The scripts of the page share one global scope, in the order of `renderer/index.html`. A module there also exports itself when Node loads it, so the tests, the
 database worker and the page run the same engine.

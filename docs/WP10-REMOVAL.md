@@ -3,7 +3,7 @@
 A plan. Nothing is removed yet. First made on `rally-home` (b96956f), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
 `rally-fix` 575b4d7, which holds rally-guard, rally-release, rally-database and rally-mic. In what was added since, a search for the globals and `require`s of the lap race
 found no new reader: Practice, the service card on the phone, the Library and the microphone use the rally's own files. **Section 7 says which steps can start while other branches are open.**
-It follows UI-SPEC WP10; the four game systems (fuel, tyres, damage, weather) are listed file by file in `docs/RALLY-TODO.md`, "WP8 step 4", and only get their place in the order here.
+It follows UI-SPEC WP10; the four game systems (fuel, tyres, damage, weather) were listed file by file in the open points ("WP8 step 4", in the history of `docs/RALLY-TODO.md`), and only get their place in the order here.
 Not tried: no step was carried out, so the test lists are what the tests load, not what was seen to fail.
 
 ## 1. What stands between Rally and the removal
@@ -213,3 +213,22 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 - **Picture sets** of the kinds Tyres, Weather and Fuel: only widgets of the lap race draw them. The sets themselves (`imagesets`) stay for the other kinds.
 - **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack does the
   same (`leftOf` in `contentpacks.ts`), but a pack with a layout that holds a removed widget is refused ("Unsupported widget type"): for E.2.
+
+### What happens to a database with rows of the lap race
+
+What an older database keeps, for [STORAGE.md](STORAGE.md) (tried on a copy: the four entities taken out of the schema in memory, one row of each and a race setup that points to one)
+
+| What | Result |
+| --- | --- |
+| Open the JSON database and save it | works; the rows stay in the file, no page shows them |
+| Move that JSON database to SQLite | works |
+| Open a SQLite database that has them, write, open again | works; the rows stay in `records` |
+| Check a backup that has them | accepted; they are not counted |
+| Import an export file, entity also out of `ORDER` | works; the rows are left out and the setup's link becomes empty |
+| Import an export file, entity still in `ORDER` | **stops with an error** (`d[e].length` of undefined in `apply`): `schema.ts` and `ORDER` must change in the same commit |
+| Import an export file with only such rows | refused: "The file has nothing to import." Better: say that Rally no longer has these systems |
+| A race setup with its own fuel settings (before fuel rules) | **the database does not open** (`d.fuelrules.push` in `db.ts` `ensure`): take that conversion out in the same commit |
+
+- **Content packs** with such an entity: solved. The rest comes in, and the page names what is left out (`contentpacks.ts` `leftOf`).
+- Not tried: restoring a backup in the app itself, and a saved layout that has one of the removed widgets. Both need a test.
+- Nothing should be deleted: the rows do no harm, and an older version can still read them. Keep the cases of this table as a test (`tests/oldsystems.test.ts`).

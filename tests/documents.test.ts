@@ -61,8 +61,7 @@ test('every file that a document names is in the repository', () => {
   const bad: string[] = [],
     names = new Set(all.map(f => path.posix.basename(f)));
   for (const f of docs.filter(x => x !== PLAN)) {
-    // (the list of the lap race in the open points names files on their way out; that part goes with them)
-    const text = plain(read(f)).split('### WP8 step 4')[0];
+    const text = plain(read(f));
     for (const m of text.matchAll(
       /`([\w@./*…-]+\.(?:c?ts|c?js|mjs|css|html|json|md|txt|h|ino|sh|bat|command|cpp|plist|yml|tar))`|`((?:[\w-]+\/)+)`/g
     )) {
