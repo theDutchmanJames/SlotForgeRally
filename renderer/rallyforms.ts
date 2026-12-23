@@ -246,12 +246,12 @@ const RallyFormsLib = (function (root: any) {
         rows = v.map((e, i) => {
           const c = refs.slotcars.find(x => x.id === e.carId),
             k = c && classes().find(x => x.id === e.classId),
-            why = k ? Ev.eligible(Rec.carOf(c), k).failed.map(x => (x.value === undefined ? `${WORD[x.field] || x.field} not filled in` : `${WORD[x.field] || x.field} ${x.value}`)) : []; // prettier-ignore
-          return `<tr><td>${input(i + '.no', e.no, { type: 'number', label: 'Car number', min: 1, step: 1 })}</td><td>${select(i + '.driverId', pick(refs.drivers, e.driverId, Rec.driverName, e.driverName), 'Driver')}</td><td>${select(i + '.carId', pick(refs.slotcars, e.carId, Rec.carName, e.carName), 'Car')}</td><td>${select(i + '.classId', pick(classes(), e.classId, title), 'Class')}${why.length ? `<span class="muted hint">Outside the class: ${esc(why.join(', '))}</span>` : ''}</td><td>${select(i + '.groupId', option('', '–', e.groupId) + letters.map(l => option(l, l, e.groupId)).join(''), 'Group')}</td><td>${tick(i + '.junior', e.tags.includes('junior'), '')}</td><td>${tick(i + '.rtr', e.rtr, '')}</td><td>${select(i + '.checkIn', CHECKIN.map(([a, b]) => option(a, b, e.checkIn)).join(''), 'Check-in')}</td><td>${button('drop' + i, '×', '', 'Remove this entry')}</td></tr>`; // prettier-ignore
+            why = k ? Ev.eligible(Rec.carOf(c), k).failed.map(x => Rec.factText(x.field, x.value)) : [], // prettier-ignore
+            ask = k && c && !why.length ? Ev.eligible(Rec.carOf(c), k).unknown.map(Rec.factName) : [];
+          return `<tr><td>${input(i + '.no', e.no, { type: 'number', label: 'Car number', min: 1, step: 1 })}</td><td>${select(i + '.driverId', pick(refs.drivers, e.driverId, Rec.driverName, e.driverName), 'Driver')}</td><td>${select(i + '.carId', pick(refs.slotcars, e.carId, Rec.carName, e.carName), 'Car')}</td><td>${select(i + '.classId', pick(classes(), e.classId, title), 'Class')}${why.length ? `<span class="muted hint">Outside the class: ${esc(why.join(', '))}</span>` : ask.length ? `<span class="hint rf-ask">Not filled in on the car: ${esc(ask.join(', '))}</span>` : ''}</td><td>${select(i + '.groupId', option('', '–', e.groupId) + letters.map(l => option(l, l, e.groupId)).join(''), 'Group')}</td><td>${tick(i + '.junior', e.tags.includes('junior'), '')}</td><td>${tick(i + '.rtr', e.rtr, '')}</td><td>${select(i + '.checkIn', CHECKIN.map(([a, b]) => option(a, b, e.checkIn)).join(''), 'Check-in')}</td><td>${button('drop' + i, '×', '', 'Remove this entry')}</td></tr>`; // prettier-ignore
         });
       return `${rows.length ? `<div class="wrap"><table class="fields rf-table">${head}${rows.join('')}</table></div>` : '<p class="muted">No entries yet.</p>'}${button('more', 'Add an entry')}`; // prettier-ignore
     }
-    const WORD: Record<string, string> = { firstRallied: 'first rallied', rearAxleMm: 'rear axle' };
     const classes = (): SF.RallyClass[] => list(now.get('classes'));
     function planHtml(): string {
       const e = started ? (o.item as Any) : Rec.eventDraft(draft(), refs),
@@ -425,8 +425,7 @@ const RallyFormsLib = (function (root: any) {
         const c = car();
         if (c) {
           e.rtr = Rec.carOf(c).rtr === true;
-          const fits = classes().filter(k => Ev.eligible(Rec.carOf(c), k).ok);
-          e.classId = classes().some(k => k.id === c.raceClass) ? c.raceClass : fits.length === 1 ? fits[0].id : e.classId;
+          e.classId = classes().some(k => k.id === c.raceClass) ? c.raceClass : Rec.suggestClass(Rec.carOf(c), classes())?.id || e.classId;
         }
       } else if (key === 'junior') e.tags = [...e.tags.filter(t => t !== 'junior'), ...(typed ? ['junior'] : [])];
       else if (key === 'rtr') e.rtr = typed === true;

@@ -94,7 +94,40 @@ declare namespace SF {
     id: string;
     label: string;
     tone: string;
+    /** the colour of a class */
+    colour?: string;
     n: number;
+  }
+  /** a card of the Garage: the line over the name, and three figures (name, text, 'fl' purple or 'gold') */
+  interface GarageFigures {
+    eye: string;
+    stats: [string, string, string?][];
+  }
+  interface GarageBadge {
+    text: string;
+    tone: string;
+    colour?: string;
+    title?: string;
+    /** at the right end of the picture */
+    end?: boolean;
+  }
+  /** what the card of a stage shows (database/garageactions.ts) */
+  interface GarageStage {
+    cfg: RallyStage;
+    /** 'Lap loop · 3 laps' */
+    line: string;
+    art: string;
+    surface: string;
+    length: string;
+    record: string;
+    colour: string;
+    /** its number in tonight's rally */
+    tonight: { stage: number; name: string } | null;
+    /** what times it; '' when nothing does */
+    device: string;
+    /** 'Finish not mapped' (in short), and the whole reason */
+    missing: string;
+    why: string;
   }
   /** what a Garage card or row is given besides its record (garage.ts cardHtml, rowHtml; database/manager.ts): the photo as HTML, a mark, extra rows or cells, whether it is chosen */
   interface GarageCardOptions {

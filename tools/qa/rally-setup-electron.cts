@@ -106,6 +106,10 @@ if (!process.versions.electron) {
         await wait(1200);
         win.setMinimumSize(0, 0);
         win.setContentSize(1600, 1000);
+        // (one car as it was before the class rules asked for a motor and a magnet)
+        const bareId = await run(
+          `const c=(await api.list('slotcars')).find(x=>x.raceClass==='modern');await api.update('slotcars',c.id,{motorInline:'',noMagnet:''});return c.id;`
+        );
         // ---- the tab ----
         await run(`document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,900));`);
         assert.match(await run(`return document.querySelector('#tabs [data-id=setup]').textContent;`), /Rally Setup/);
@@ -188,6 +192,33 @@ if (!process.versions.electron) {
         await shots('5-entry');
         await click('[data-do="ok"]');
         await has('1 driver · 1 car');
+        // who drives which car, from the setup guide: offered, with a tick for each, and nothing is entered before somebody says so
+        await run(
+          `state.settings=await api.setSettings({driverCars:{'lotte-visser':{'80s90s':'car7','classic':'car6'},'pieter-jansen':{modern:'car3',classic:'car7'}}});`
+        );
+        await click('[data-do="next"]');
+        await click('[data-do="back"]');
+        await has('1 driver · 1 car', 'Suggested entries (4)');
+        await click('[data-do="suggest"]');
+        await has('Lancia 037', 'does not fit Classic', 'Add 3 entries');
+        await shots('5-suggested');
+        await click('.ru-sug input');
+        await has('Add 2 entries');
+        await click('[data-do="close"]');
+        await has('1 driver · 1 car');
+        await click('[data-do="add"]');
+        await click('[data-in="driverId"][data-v="lotte-visser"]');
+        await has('From the setup guide', 'Lancia 037 · 80s & 90s', 'Alpine A110 · Classic');
+        await shots('5-entry-suggested');
+        assert.equal(
+          await run(`return document.querySelectorAll('[data-in=carId][aria-selected=true]').length;`),
+          0,
+          'a suggestion chooses nothing'
+        );
+        await click('[data-do="hint"]');
+        assert.equal(await run(`return document.querySelector('[data-in=carId][aria-selected=true]').dataset.v;`), 'car6');
+        await click('[data-do="close"]');
+        await has('1 driver · 1 car');
         await shots('5-wizard-3');
         await click('[data-do="next"]');
         await has('Drivers per group', 'Group A', '5 slots');
@@ -229,6 +260,18 @@ if (!process.versions.electron) {
         await until(async () => (await stored()).entries.every((x: Any) => x.checkIn === 'in'), 'everybody is checked in');
         e = await stored();
         const car = e.entries.find((x: Any) => x.carName === 'Lancia Stratos').entryId;
+        // (a car whose motor and magnet are not filled in: asked for in amber, at the list and in its window, and it can pass)
+        const bare = e.entries.find((x: Any) => x.carId === bareId).entryId;
+        await has('Magnet and motor position not filled in: look at it');
+        await click(`[data-do="car"][data-id="${bare}"]`);
+        await has('Modern: inline or angled motor', 'Not filled in on the car: look at it.');
+        // (in amber: not the colour of the other hints, in the window and in the list)
+        const colour = (sel: string) => run(`return getComputedStyle(document.querySelector('${sel}')).color;`);
+        assert.notEqual(await colour('dialog[open] [data-ask]'), await colour('dialog[open] .ss-desc:not([data-ask])'));
+        assert.equal(await colour('small.ru-under.ru-amb'), await colour('dialog[open] [data-ask]'));
+        await shots('7-check-not-filled-in');
+        await click('dialog[open] [data-do="close"]');
+        await closed();
         await click(`[data-do="car"][data-id="${car}"]`);
         await has('Scrutineering', 'Classic', '58 mm');
         await type('[data-in="value|rearAxle"]', '58.4').catch(async () => type('[data-in^="value|"]', '58.4'));

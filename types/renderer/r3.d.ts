@@ -251,7 +251,7 @@ declare namespace SF {
 
   /** the fields of a track, driver or team sheet as the form has them now (database/sheets.ts: database.ts formValues) */
   type SheetValues = Partial<Track & Driver & Team>;
-  /** what a sheet gets from the form (database.ts sheetCtx, and for wire: the item, its values, its sessions and the More menu) */
+  /** what a sheet gets from the form (database.ts sheetCtx, and for wire: the item, its values, the book of the club and the More menu) */
   interface SheetContext {
     /** lengths in feet */
     ft?: boolean;
@@ -261,7 +261,8 @@ declare namespace SF {
     members?(): unknown[];
     item?: { id: string; name?: string } | null;
     values?(): SheetValues;
-    sessions?(): Promise<unknown>;
+    /** the book of the club (renderer/library/librarybook.ts) */
+    book?(): Promise<unknown>;
     act?(act: string): void;
   }
   /** what wire gets: the sheet's context with the form's values now (database.ts openForm) */
@@ -429,7 +430,22 @@ declare namespace SF {
   }
 
   /** what Home knows of the next race, for the checks before it (landing.ts state.raceCheckInput, racecheck.ts build) */
+  /** what the lights say about a rally (home/homepage.ts status): each light its lines, worked out already */
+  interface HomeStatus {
+    /** the rally on Home ('' : none) */
+    name: string;
+    running: boolean;
+    /** how many stages it has, and how many are timed */
+    stages: number;
+    timed: number;
+    timing: RaceCheckItem[];
+    next: RaceCheckItem[];
+    network: RaceCheckItem[];
+    foot: string;
+  }
   interface RaceCheckInput {
+    /** a rally: these lines, and nothing of the lap race */
+    rally?: HomeStatus | null;
     hasSetup?: boolean;
     setupName?: string;
     issues?: string[];
@@ -460,6 +476,8 @@ declare namespace SF {
   interface RaceCheckItem {
     level: string;
     title: string;
+    /** the inputs of a device, each seen or not */
+    inputs?: { text: string; ok: boolean }[];
     sub?: string;
     fix?: { go: string; label: string };
   }

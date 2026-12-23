@@ -292,6 +292,42 @@ test('personal bests per driver, car and stage; practice is kept apart and never
   assert.equal(b.read('runs', { context: 'practice' }).runs.length, 1);
 });
 
+test('a stage of another length starts its records again; the old ones stay in the history with their length', async (t: Ctx) => {
+  const b = await open(t),
+    quarry = W.STAGES[1],
+    at = (id: string, lengthM: number) => b.send('rallyEventSave', { event: night(id, { stages: [{ ...quarry, lengthM }] }) }),
+    save = (event: string, id: string, sec: number, day: number) => b.send('rallyRunSave', { eventId: event, run: runOf(id, 2, sec, DAY + day * 864e5) }).records, // prettier-ignore
+    now = (history = false) => b.read('records', { stageId: 'quarry-climb', classId: '', history }).map((r: Any) => [r.us / 1e6, r.lapM, r.previousUs === null ? null : r.previousUs / 1e6, r.current]); // prettier-ignore
+  at('n1', 9.8);
+  save('n1', 'e1', 27, 0);
+  save('n1', 'e4', 26, 1);
+  b.store.transaction(() => b.store.insert('tracks', { id: 'quarry-climb', name: 'Quarry Climb', type: 'pointToPoint', length: 9.8 }));
+  assert.deepEqual(now(), [[26, 9.8, 27, true]]);
+  // the stage is made longer in the Database: it has no record until somebody drives it
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 12));
+  assert.deepEqual(now(), []);
+  assert.deepEqual(now(true), [[26, 9.8, 27, false], [27, 9.8, null, false]]); // prettier-ignore
+  at('n2', 12);
+  assert.deepEqual(save('n2', 'e1', 31, 2).map((r: Any) => [r.classId, r.previousUs]), [['', null], ['classic', null]]); // prettier-ignore
+  assert.deepEqual(now(), [[31, 12, null, true]]);
+  assert.deepEqual(b.read('bests', { stageId: 'quarry-climb', driverId: night('x').entries.find((x: Any) => x.entryId === 'e1').driverId }).map((r: Any) => [r.us / 1e6, r.now]).sort(), [[27, false], [31, true]]); // prettier-ignore
+  // back on the old length the old record stands again, and is the one to beat
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 9.8));
+  assert.deepEqual(now(), [[26, 9.8, 27, true]]);
+  // no length in the Database: the one of the last rally
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], ''));
+  assert.deepEqual(now(), [[31, 12, null, true]]);
+  // a record whose length nobody wrote down stays, on every length, until it is beaten
+  at('n3', 0);
+  save('n3', 'e1', 25, 3);
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 12));
+  assert.deepEqual(now(), [[25, null, 31, true]]);
+  at('n4', 12);
+  assert.deepEqual(save('n4', 'e1', 25.5, 4), [], 'slower than it');
+  assert.deepEqual(save('n4', 'e4', 24.5, 5).map((r: Any) => r.previousUs), [25000000, 25000000]); // prettier-ignore
+  assert.deepEqual(now(), [[24.5, 12, 25, true]]);
+});
+
 test('what practice needs of the storage: the points of a run, a lap that got longer, the setup and the note of a run', async (t: Ctx) => {
   const b = await open(t),
     quarry = W.STAGES[1],
@@ -326,6 +362,33 @@ test('what practice needs of the storage: the points of a run, a lap that got lo
   assert.equal(b.read('run', 'n1', 'e1@2').setupName, 'Ice');
 });
 
+test('the figures of Home: totals, wins, cars, weeks and the best times since Monday', async (t: Ctx) => {
+  const b = await open(t),
+    f = fill(b, 'final'),
+    h = b.read('home', { now: f.wall }),
+    real = f.rally.events.flatMap((e: Any) => e.runs.map((r: Any) => ({ ...r.run, event: e.event }))),
+    of = (name: string) => h.drivers.find((d: Any) => d.driverName === name);
+  assert.deepEqual([h.rallies, h.since, h.runs, h.stages], [3, '2026-10-27', real.length, 5]);
+  assert.equal(h.weeks.length, 12);
+  assert.equal(h.weeks.reduce((a: number, n: number) => a + n, 0), real.length, 'every run is in the last 12 weeks'); // prettier-ignore
+  assert.equal(h.cars.reduce((a: number, c: Any) => a + c.runs, 0), real.length); // prettier-ignore
+  assert.ok(h.cars.every((c: Any, i: number) => !i || h.cars[i - 1].runs >= c.runs) && h.cars[0].distanceM > 0);
+  // rally wins are the leaders of the final rallies, class wins the first of each class
+  const won = b.read('events').filter((e: Any) => e.state === 'final' && e.summary.leader).map((e: Any) => e.summary.leader.driverName); // prettier-ignore
+  assert.deepEqual(
+    h.drivers.reduce((a: number, d: Any) => a + d.rallyWins, 0),
+    won.length
+  );
+  assert.ok(won.every((n: string) => of(n).rallyWins > 0 && of(n).classWins > 0 && of(n).year.rallyWins === of(n).rallyWins));
+  assert.ok(h.drivers.reduce((a: number, d: Any) => a + d.stageWins, 0) >= 5);
+  // since Monday: each driver and car once per stage, the fastest first
+  const s1 = h.week.filter((r: Any) => r.stageId === 'forest-loop');
+  assert.ok(s1.length > 10 && s1.every((r: Any, i: number) => !i || s1[i - 1].us <= r.us));
+  assert.deepEqual([s1[0].driverName, s1[0].us], ['Pieter Jansen', 41860000]);
+  assert.deepEqual(b.read('home', { now: Date.UTC(2020, 0, 5) }).week, []);
+  assert.throws(() => b.read('home', { now: 'x' }), code('RALLY_INVALID'));
+});
+
 test('a simulated rally is stored, but is in no record, personal best or run history', async (t: Ctx) => {
   const b = await open(t);
   b.send('rallyEventSave', { event: night('demo', { simulated: true }) });
@@ -335,6 +398,7 @@ test('a simulated rally is stored, but is in no record, personal best or run his
   b.send('rallyRunSave', { eventId: 'n1', run: { ...runOf('e2', 2, 21, DAY), sim: true } });
   assert.equal(b.read('run', 'demo', 'e1@2').shownUs, 20000000);
   assert.deepEqual([b.read('records', {}), b.read('bests', {}), b.read('runs', {}).runs], [[], [], []]);
+  assert.deepEqual((({ rallies, runs, week, cars }) => [rallies, runs, week, cars])(b.read('home', {})), [0, 0, [], []]);
   assert.equal(b.read('events').find((e: Any) => e.eventId === 'demo').simulated, true);
 });
 

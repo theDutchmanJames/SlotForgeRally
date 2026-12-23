@@ -55,7 +55,7 @@ const EventWizardLib = (function (root: any) {
       ids = new Set(entries.map(e => e.driverId));
     return {
       ...d,
-      name: `${String(from.name || 'Rally')} (copy)`,
+      name: from.id ? `${String(from.name || 'Rally')} (copy)` : String(from.name || ''),
       time: from.startWall ? T.hm(from.startWall) : d.time,
       venue: String(from.venue || ''),
       rulebookId: there('rulebooks', from.rulebookId) ? from.rulebookId : Rec.DEFAULT_ID,
@@ -105,14 +105,14 @@ const EventWizardLib = (function (root: any) {
   }
 
   // ---- the steps on screen ----
-  function stepHtml(step: number, d: Draft, lists: Lists): string {
+  function stepHtml(step: number, d: Draft, lists: Lists, pairs?: unknown): string {
     const x = engine(d, lists),
       g = x.cfg.groups;
     if (step === 0)
       return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
     if (step === 1) return `<h3>Which stages tonight?</h3>${F.stagesHtml(d.stages, lists.tracks, x.cfg)}`;
     if (step === 2)
-      return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
+      return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${((n: number) => (n ? btn('suggest', `Suggested entries (${n})…`, { cls: '' }) : ''))(F.suggestions(x.event, pairs, lists).length)}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
     if (step === 3) {
       const opt = (p: string) => Rules.field(p)!.options as [string, string][],
         num = (p: string, label: string, unit?: string) => K.step('rule|' + p, Rules.get(x.cfg, p) as number, { label, min: Rules.field(p)!.min, max: Rules.field(p)!.max, unit }), // prettier-ignore
@@ -140,7 +140,7 @@ const EventWizardLib = (function (root: any) {
           eyebrow: 'New rally',
           title: d.name || 'New rally',
           right: `<span class="rq-hint">Step ${step + 1} of ${STEPS.length}</span>`,
-          body: `<div class="ru-eb"><nav class="rq-rail" aria-label="Steps">${STEPS.map((s, i) => `<button type="button" data-do="step" data-id="${i}"${i === step ? ' aria-current="step"' : ''}><span class="rq-grp">${i < step ? '✓' : i + 1}</span><span>${esc(s)}</span></button>`).join('')}</nav><main class="rq-main" data-scroll>${stepHtml(step, d, lists)}</main></div>`, // prettier-ignore
+          body: `<div class="ru-eb"><nav class="rq-rail" aria-label="Steps">${STEPS.map((s, i) => `<button type="button" data-do="step" data-id="${i}"${i === step ? ' aria-current="step"' : ''}><span class="rq-grp">${i < step ? '✓' : i + 1}</span><span>${esc(s)}</span></button>`).join('')}</nav><main class="rq-main" data-scroll>${stepHtml(step, d, lists, state.settings?.driverCars)}</main></div>`, // prettier-ignore
           foot: `${step ? btn('back', 'Back', { cls: '' }) : btn('close', 'Cancel', { cls: '' })}${step < 4 ? btn('next', 'Next', { cls: 'primary' }) : btn('create', 'Create the rally', { cls: 'primary' })}` // prettier-ignore
         }),
       hands(w) {
@@ -205,9 +205,15 @@ const EventWizardLib = (function (root: any) {
             }
             if (name === 'add') {
               const { event, cfg } = engine(d, lists),
-                p = await F.entry({ event, cfg, lists });
+                p = await F.entry({ event, cfg, lists, pairs: state.settings?.driverCars });
               if (!p) return;
               d.entries.push(F.entryOf({ ...p, no: p.no ?? Ev.nextNumber(event.entries, p, cfg) }, lists, cfg, d.date, F.newId(d.entries))); // prettier-ignore
+              return redraw();
+            }
+            if (name === 'suggest') {
+              const { event, cfg } = engine(d, lists),
+                more = await F.suggest({ event, cfg, lists, date: d.date, pairs: state.settings?.driverCars });
+              if (more) d.entries.push(...more);
               return redraw();
             }
             if (name === 'import') {

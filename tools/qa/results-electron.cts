@@ -195,7 +195,7 @@ if (!process.versions.electron) {
           // the stored rally, at 21:40 of its night
           await run(`Date.now=()=>${W.at('21:40')};`);
           await run(`state.tab='home';await render();await new Promise(r=>setTimeout(r,700));`);
-          await click('[data-rh="results"]:not([data-id])');
+          await run(`await RallyResults.open({page:'rallies'});`);
           await has('All rallies', 'Winter Stages – Club Night 3', '3 rallies stored', '3:08.12');
           await shots('0-rallies');
           await click('[data-event="winter-3"]');

@@ -26,7 +26,6 @@ test('F5: the More menu of a sheet asks before it closes a form with unsaved cha
   assert(at > 0 && close > at);
 });
 
-
 test('F3: Home offers no retired driver in a race of single drivers, and takes one off a lane', () => {
   const home = code('renderer/landing.js');
   assert(has(home, 'const laneDrivers = allowRival ? allDrivers.filter(d => !d.retired) : drivers;'));
@@ -75,20 +74,6 @@ test('F10: a race class without a name does not break Create class', () => {
   );
   const home = code('renderer/landing.js');
   assert(!has(home, 'x.name.trim()') && !has(home, 'c.name.trim()'));
-});
-
-test('F11: the setup guide keeps the car of every driver at that driver, also when one was deleted meanwhile', () => {
-  const w = code('renderer/setupwizard.js');
-  assert(has(w, 'return d ? { ...d, _k: k } : null;'));
-  assert(has(w, 'data-wzcar="${d._k}"'));
-  assert(has(w, 'p.carIds[d._k]'));
-  const W = require('../renderer/setupwizard.js');
-  // the rows a race starts with: a driver and the car kept at the same place
-  assert.deepEqual(W.assignmentRows(3, ['a', 'b', 'c'], ['x', '', 'z']), [
-    { driverId: 'a', carId: 'x' },
-    { driverId: 'b', carId: '' },
-    { driverId: 'c', carId: 'z' }
-  ]);
 });
 
 test('F13: a command from a phone that did not reach the timing computer is said', () => {

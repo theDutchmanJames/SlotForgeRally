@@ -54,7 +54,7 @@ if (!process.versions.electron) {
         }
       }
       // (the window that is open, or else the page)
-      const TOP = `([...document.querySelectorAll('dialog[open]')].pop()||document.querySelector('.rq'))`;
+      const TOP = `([...document.querySelectorAll('dialog[open]')].pop()||document.querySelector('.rq')||document.querySelector('#view'))`;
       const text = () => run(`return ${TOP}?.innerText.replace(/\\s+/g,' ')||'';`) as Promise<string>;
       const has = async (...list: string[]) => {
         for (const x of list) await until(async () => (await text()).toLowerCase().includes(x.toLowerCase()), x + ' on the page: ' + (await text()).slice(0, 1500)); // prettier-ignore
@@ -291,7 +291,52 @@ if (!process.versions.electron) {
         // the imported stage has the ghost of the file
         await rq(`await PracticeRun.start({stageId:(await api.list('tracks')).find(t=>t.name==='Quarry Climb (2)').id,carId:'car7'})`);
         await has('from the stage file', '25.88');
+        // ---- from the practice card of Home to a saved run, and back ----
+        const at = `document.querySelector('#rm-start')`,
+          card = (...words: string[]) => until(async () => { const t = await run(`return ${at}?.innerText||'';`); return words.every(w => t.toLowerCase().includes(w.toLowerCase())); }, 'on the card: ' + words.join(', ')); // prettier-ignore
+        const press = (sel: string) => run(`const b=${at}.querySelector(${JSON.stringify(sel)});if(!b||b.disabled)throw Error('not there: '+${JSON.stringify(sel)});b.click();await new Promise(r=>setTimeout(r,250));`); // prettier-ignore
+        await run(`localStorage.setItem('sf-home-mode','practice');localStorage.setItem('sf-home-practice',JSON.stringify({stageId:'forest-loop',driverId:'lotte-visser',carId:'car7',warmup:14,runs:1,ghost:true}));`); // prettier-ignore
         await rq(`state.tab='home';await render()`);
+        await press('[data-hstage="quarry-climb"]');
+        await card('Lancia 037', 'Start practice run');
+        assert.deepEqual(await run(`return [${at}.querySelector('[data-hstep=warmup][data-by="1"]').disabled,${at}.querySelector('[data-hstep=warmup]').parentElement.querySelector('output').textContent];`), [true, '10'], 'ten warm-up laps at most, as the rulebook'); // prettier-ignore
+        // (the best time and the record on the card are the ones of the practice page)
+        const said = await run(`return ${at}.innerText;`);
+        for (let i = 0; i < 10; i++) await press('[data-hstep="warmup"][data-by="-1"]');
+        await shots('10-home');
+        await press('.rm-gobtn');
+        await until(() => run(`return state.tab==='practice'&&!!document.querySelector('.pr-side');`), 'the practice page');
+        await has('Quarry Climb', 'Ready', 'Lancia 037', 'Ghost', '25.61');
+        assert(said.includes('25.61'), 'the same record on Home: ' + said);
+        const had2 = await count();
+        await key(' ');
+        await until(async () => (await phase()) === 'running', 'the start');
+        for (let i = 0; i < 3; i++) {
+          await wait(1100);
+          await key(' ');
+        }
+        await until(async () => (await count()) === had2 + 1, 'the run from Home is saved');
+        const mine2 = await run(`return (await PracticeBook.runs({driverId:'lotte-visser',stageId:'quarry-climb',carId:'car7',context:'practice'}))[0].shownUs;`), // prettier-ignore
+          shown = (mine2 / 1e6).toFixed(2);
+        await has('New personal best', shown);
+        await click('[data-do="home"]');
+        await card(shown, 'PB');
+        assert.equal(await records(), club, 'still no record of the club');
+
+        // ---- a stage that is made longer: no record on it yet, the old ones stay in the Record Book ----
+        await rq(`await api.update('tracks','quarry-climb',{length:12.5});state.tab='home';await render()`);
+        await card('no record yet', 'No time yet with this car');
+        await rq(`await PracticeRun.start({stageId:'quarry-climb',carId:'car7'})`);
+        assert(!(await text()).includes('25.61'), 'the practice page agrees');
+        await rq(`localStorage.removeItem('sf-library');state.tab='database';state.sub='records';await render()`); // prettier-ignore
+        const book = () => run(`return document.querySelector('#subview').innerText;`);
+        await until(async () => (await book()).includes('No time on this length yet'), 'the Record Book starts again');
+        await run(
+          `document.querySelector('#subview [data-cell="quarry-climb"][data-class=""]').click();await new Promise(r=>setTimeout(r,400));`
+        );
+        await until(async () => /length of this stage has changed[^]*25\.61[^]*on 9\.8 m/i.test(await book()), 'the records of before');
+        await shots('11-record-book');
+        assert.equal(await run(`return (await api.rallyRecords({stageId:'quarry-climb'})).length;`), 0);
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('PRACTICE PASS');
         clearTimeout(timer);

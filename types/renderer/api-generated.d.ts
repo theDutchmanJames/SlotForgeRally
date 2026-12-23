@@ -140,7 +140,7 @@ declare namespace SF {
     /** asks 'rally:rescue' */
     rallyRescue(rescue: any): Promise<any>;
     /** asks 'rally:events' */
-    rallyEvents(request: any): Promise<any>;
+    rallyEvents?(request: any): Promise<any>;
     /** asks 'rally:event' */
     rallyEvent(eventId: any): Promise<any>;
     /** asks 'rally:standings-input' */
@@ -148,11 +148,13 @@ declare namespace SF {
     /** asks 'rally:matrix-input' */
     rallyMatrixInput(eventId: any): Promise<any>;
     /** asks 'rally:records' */
-    rallyRecords(request: any): Promise<any>;
+    rallyRecords?(request: any): Promise<any>;
     /** asks 'rally:bests' */
-    rallyBests(request: any): Promise<any>;
+    rallyBests?(request: any): Promise<any>;
     /** asks 'rally:runs' */
     rallyRuns(request: any): Promise<any>;
+    /** asks 'rally:home' */
+    rallyHome(request: any): Promise<any>;
     /** asks 'rally:run' */
     rallyRun(eventId: any, runId: any): Promise<any>;
     /** asks 'transfer:deps' */
@@ -249,7 +251,7 @@ declare namespace SF {
     /** sends 'live:closed' */
     liveClosed?(): void;
     /** sends 'home:changed' */
-    homeChanged(): void;
+    homeChanged?(): void;
     onLiveClosed(f: any): any;
     onSettingsChanged(f: any): any;
     onHomeChanged(f: any): any;

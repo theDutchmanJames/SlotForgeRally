@@ -160,14 +160,16 @@ const RunReviewLib = (function (root: any) {
     const was = T.resultText(r, how) === '–' ? 'no time' : T.resultText(r, how),
       changed = d.mode === 'time' && !('error' in c) ? T.time((c.value as { us: number }).us, how) : d.mode === 'max' ? T.time(S.runCfg(cfg).maxUs, how) : d.mode === 'dnf' ? 'DNF' : d.mode === 'void' ? 're-run' : '', // prettier-ignore
       marks = [r?.marks?.M || (d.mode === 'time' && !hasTime(x)) ? '<span class="rh-mtag">M</span> manual' : '', r?.marks?.R ? 'R re-run' : '', r?.marks?.edited ? 'edited' : ''].filter(Boolean); // prettier-ignore
-    const pens = r?.penalties || [],
-      m = cfg.stage.lengthM > 0 ? S.distanceM(cfg.stage) : 0,
+    const pens = r?.penalties || [];
+    const m = cfg.stage.lengthM > 0 ? S.distanceM(cfg.stage) : 0,
       speed = typeof Speed !== 'undefined' && r?.status === 'ok' && r.measuredUs ? Speed.stageSpeed(m, r.measuredUs / 1e6, cfg.stage.scale, (typeof state !== 'undefined' && state.settings) || {}) : ''; // prettier-ignore
-    const notes = run.attempts.flatMap(y => y.notes);
+    const notes = run.attempts.flatMap(y => y.notes),
+      fx = r?.effects || [];
     return `<div class="rh-runsum" style="--sc:${T.colourOf(cfg.stage)}">${T.face(sc.photo(e.driverId))}<div><b>${T.plate(e.no)} ${esc(T.nameOf(e))}</b><small>${esc([practice ? 'Practice done' : 'No practice', { standing: 'standing start', flying: 'flying start', power: 'start on power', manual: 'started by hand' }[cfg.run.startType], others.length ? T.plural(others.length, 'earlier attempt') : '', run.accepted ? 'accepted' : 'not accepted yet'].filter(Boolean).join(' · '))}</small></div></div>
 <div class="rh-tm"><div><small>${r?.marks?.M ? 'Typed' : 'Measured'}</small><b>${changed ? `<s>${esc(was)}</s>` : esc(r?.measuredUs ? T.time(r.measuredUs, how) + (r.status === 'MT' ? ' MT' : '') : was)}</b></div><div><small>${changed ? 'New time' : 'Stage time'}</small><b class="${changed ? 'rh-warn' : ''}">${esc(changed || was)}</b></div><div><small>Marked</small><b>${marks.join(', ') || '–'}</b></div></div>
 ${speed ? `<p class="muted">Average ${mono(speed)}</p>` : ''}<div class="rh-eye">Beams as the board saw them</div>${chart(x, cfg, how)}<p class="muted">${esc(story(x, cfg))}</p>
-${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.removed ? '<s>' : ''}${mono(T.gap(p.us, how))} ${esc(p.label)}${p.removed ? '</s> removed' : ''}</p>`).join('')}` : ''}
+${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.removed ? '<s>' : ''}${mono(T.gap(p.us, how))} ${esc(p.label)}${p.removed ? '</s> removed' : p.counted === false ? ' · show only, not counted' : ''}</p>`).join('')}` : ''}
+${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh-fx">${fx.map(f => `<span class="${f.counted ? 'rh-cnt' : ''}"${f.counted ? '' : ' title="Show only: it changes no time"'}>${esc(f.label)} ${mono(T.gap(f.us, how))}${f.counted ? '' : ' not counted'}</span>`).join('')}</p>` : ''}
 <div class="rh-eye">Marshal notes</div>${notes.length ? notes.map(n => `<p>"${esc(D.noteWord(n))}" · ${esc(n.by)}, ${T.hm(n.wall)}</p>`).join('') : '<p class="muted">None.</p>'}
 <details><summary>Every crossing (${x.attempts.find(y => y.n === a?.n)?.crossings.length || 0})</summary>${crossings(x, how)}</details>`;
   }

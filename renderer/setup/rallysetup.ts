@@ -357,10 +357,20 @@ const RallySetupLib = (function (root: any) {
     }
     return eventPage ? run(() => EventUI.act(name, el)) : undefined;
   }
-  /** the wizard for a new rally, from anywhere in the app */
-  async function make() {
+  /** the wizard for a new rally, from anywhere in the app. from: a rally to copy, or (without an id) what is filled in to begin with */
+  async function make(from?: Row | null): Promise<void> {
     await open({ sub: 'rallies' });
-    return act('new-event', document.createElement('i'));
+    if (!from) return void (await act('new-event', document.createElement('i')));
+    const made = await EventWizard.run(lists, from);
+    if (made) await open({ eventId: made });
+  }
+  /** a rally or a rulebook that is opened from somewhere else (Find): on its own page here. null: a new one. False: it is neither */
+  function edit(e: string, item?: Row | null): boolean {
+    if (e === 'events') void (item ? open({ eventId: String(item.id) }) : make());
+    else if (e === 'rulebooks')
+      void open({ sub: 'rulebooks' }).then(() => (stored() ? (item ? editBook(String(item.id)) : newBook(null, 'My rulebook')) : undefined)); // prettier-ignore
+    else return false;
+    return true;
   }
   // another tab is shown
   function hide() {
@@ -373,7 +383,7 @@ const RallySetupLib = (function (root: any) {
   }
 
   if (typeof RallyResults !== 'undefined') RallyResults.setChampionship(championshipOf);
-  const api_ = { PAGES, has, open, make, render: renderPage, hide, championshipOf };
+  const api_ = { PAGES, has, open, make, edit, render: renderPage, hide, championshipOf };
   root.RallySetup = api_;
   return api_;
 })(typeof window !== 'undefined' ? window : globalThis);

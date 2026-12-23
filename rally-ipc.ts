@@ -112,6 +112,7 @@ function register({
   handle('records', o => rally.read('records', o));
   handle('bests', o => rally.read('bests', o));
   handle('runs', o => rally.read('runs', o));
+  handle('home', o => rally.read('home', o));
   handle('run', (id, runId) => rally.read('run', id, runId));
   handle('rescue', v => {
     const r = rescueToFile(v, { folder: path.join(documents(), 'SlotForge Rally rescued results'), version: appVersion });

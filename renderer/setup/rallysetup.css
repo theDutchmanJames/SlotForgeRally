@@ -3,7 +3,7 @@
 .ru{--ru-line:color-mix(in srgb,var(--line) 70%,var(--panel))}
 .rq .rq-rail button em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
 .rq .rq-rail button span{min-width:0;text-align:left}
-.ru-okc,html .rq .ss-ctl .ru-okc{color:var(--rh-ok)}.ru-amb{color:var(--rh-amb)}html .rq .ss-ctl .rq-red{color:var(--rh-bad)}html .rq .ss-ctl input[data-in^="value|"]{width:110px}html .rq .ru-ud input[type="number"]{width:64px}.ru-ud .rq-inline{white-space:nowrap}
+.ru-okc,html .rq .ss-ctl .ru-okc{color:var(--rh-ok)}.ru-amb,html .rq .ss-t .ru-amb,html .rq small.ru-under.ru-amb,html .rq .rq-hint.ru-amb{color:var(--rh-amb)}html .rq .ss-ctl .rq-red{color:var(--rh-bad)}html .rq .ss-ctl input[data-in^="value|"]{width:110px}html .rq .ru-ud input[type="number"]{width:64px}.ru-ud .rq-inline{white-space:nowrap}
 html .ru-help{display:grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;box-shadow:none;color:var(--muted);font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer}
 html .ru-help:hover{color:var(--ink);border-color:var(--muted)}
 .ru-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
@@ -127,3 +127,5 @@ html .rq .ru-plist>button{position:relative;display:grid;gap:1px;width:100%;padd
 .ru-hist{display:grid;gap:5px;margin:0;padding:0;list-style:none;font-size:13px}
 .ru-sum p{margin:0;line-height:1.6}
 .rq textarea.rh-reason{width:100%}
+.ru-hints{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.ru-hints>span{font-size:12.5px;color:var(--muted)}
+.ru-sug{display:flex;gap:12px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}.ru-sug input{margin-top:3px}.ru-sug small{display:block;margin-top:2px;color:var(--muted)}

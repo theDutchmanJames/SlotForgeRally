@@ -28,6 +28,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   // any: the page's box; its handlers read the element they come from
   const run = ++subRun;
   stopCataloguePictures();
+  // (the rally pages of renderer/library/: the classes, a stage that is edited, the record card that is open)
+  if (typeof LibraryPages !== 'undefined' && (await LibraryPages.mount(box, e))) return;
+  if (run !== subRun || box.isConnected === false) return;
   manager = { box, e, act: null }; // (act: what a button of the list does, also for the More menu of a sheet: 2.4.0)
   box.onclick = null;
   box.onchange = null;
@@ -95,8 +98,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     await CarMakers.load(true);
     CarMakers.noteCars(paged ? [] : items); // (a library shown a page at a time: no count, the form says it without one)
   }
-  // the figures of the cards: races, wins, best laps and records, from the saved races
-  const gx = garage ? garageContext(e, items, Garage.statsOf(await api.list('sessions').catch(() => []))) : null;
+  // the figures of the cards: runs, stage wins and records, from the rallies
+  if (garage && !state.refs.raceclasses) state.refs.raceclasses = await api.list('raceclasses');
+  const gx = garage ? garageContext(e, items, await LibraryBook.load()) : null;
   if (run !== subRun) return;
   let detailRequest = 0,
     pagingBusy = false;
@@ -107,6 +111,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     return item;
   };
   const viewItem = (id: string) => {
+    if (typeof LibraryPages !== 'undefined' && LibraryPages.cards(e)) return LibraryPages.show(e, id, box);
     if (!paged) {
       const item = storedItems.find((c: SF.RecordBase) => c.id === id);
       if (item) openView(e, item);
@@ -148,7 +153,9 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         ...custom.map((f: any) => ({ ...customCand(f), on: false })) // any: a custom field (api.customFields)
       ];
   const modeCands = mode === 'grid' ? gridCands : listCands,
-    shownKeys = viewable ? ViewSet.keys(modeCands, viewSaved([e, mode])) : [];
+    saved = viewable ? viewSaved([e, mode]) : {},
+    // (a Garage list has its own three figures: no extra column until one is chosen)
+    shownKeys = viewable && (!garage || Object.values(saved).some(Boolean)) ? ViewSet.keys(modeCands, saved) : [];
   const candValue = (c: any, i: any) => (c.field ? i[c.field.key] : (i.custom || {})[c.custom.id]); // any: a column of the View settings (a schema field's or a custom field's); any: dynamic key (a record of any kind, read by its schema's keys)
   const candHtml = (c: any, v?: string | string[] | null) => (c.field ? cell(c.field, v) : esc(v ?? '')); // any: a column of the View settings (a schema field's or a custom field's)
   const viewCols =
@@ -388,22 +395,24 @@ async function mountManagerPage(box: any, e: SF.Entity) {
               )
               .join('')}</div>`;
   if (garage)
-    box.innerHTML = `<div class="gx"><div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml({
-      e,
-      label: s.label.toLowerCase(),
-      plural: s.plural.toLowerCase(),
-      placeholder: (
-        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
-          string,
-          string
-        >
-      )[e],
-      search: paging.search,
-      filters: gxFilters,
-      filter: gxFilter,
-      sort: gxSort,
-      mode
-    })}${bar}${gxBody}</div>`;
+    box.innerHTML = `<div class="gx">${e === 'tracks' ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') + '</div>' : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
+      {
+        e,
+        label: s.label.toLowerCase(),
+        plural: s.plural.toLowerCase(),
+        placeholder: (
+          { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
+            string,
+            string
+          >
+        )[e],
+        search: paging.search,
+        filters: gxFilters,
+        filter: gxFilter,
+        sort: gxSort,
+        mode
+      }
+    )}${bar}${gxBody}${e === 'drivers' && items.length ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') + '</div>' : ''}</div>`;
   else {
     // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
     const ecShow =
@@ -510,9 +519,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     // (2.4.0, SlotForgeRestyle.md "Driver Sheet") one driver: what goes, Retire or Merge first, and the name typed for a driver with results
     if (e === 'drivers' && list.length === 1 && typeof DbSheet !== 'undefined' && typeof document !== 'undefined') {
       const it = list[0],
-        laps = s.linked !== false ? await api.linkedLaps(e, it.id) : 0,
-        r = DbSheet.recordOf('drivers', it.id, await api.list('sessions').catch(() => []));
-      const pick = await DbSheet.askDeleteDriver(titleOf(e, it), { races: r.races, laps: laps || r.laps, records: r.records });
+        f = (await LibraryBook.load()).figures('driverId', it.id),
+        pick = await DbSheet.askDeleteDriver(titleOf(e, it), { runs: f.runs, events: f.events, records: f.held });
       if (pick === 'retire') return garageRetire([it], true);
       if (pick === 'merge') return garageMerge(it, await referenceList('drivers'));
       if (pick !== 'delete') return false;
@@ -524,7 +532,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const extra =
       s.linked === false
         ? ''
-        : `\n\nThis also deletes ${laps} saved ${laps === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+        : '\n\nThe rallies that are final keep their results.' +
+          (laps ? ` ${laps} saved ${laps === 1 ? 'lap' : 'laps'} of lap races ${laps === 1 ? 'goes' : 'go'} with it.` : '');
     const retire = e === 'drivers' ? '\n\nTo keep their results, choose Retire instead.' : '';
     if (
       !(await Dialog.confirm(`Delete ${name}?${extra}${usedText(list)}${retire}\n\nThis can't be undone.`, { ok: 'Delete', danger: true }))
@@ -541,8 +550,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     }
     if (act === 'duplicate') {
       const full = given || (await fullItem(it.id));
-      return full && openForm(e, null, carCopy(full));
+      return full && openForm(e, null, e === 'tracks' ? setupCopyData(full, items) : carCopy(full));
     }
+    if (act === 'test') return void LibraryStages.test(it.id);
+    if (act === 'records') return void LibraryPages.go('records', { stageId: it.id });
     if (act === 'service')
       return gxTry(async (): Promise<boolean | void> => {
         if (
@@ -641,6 +652,11 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         paging.cursors = [null];
         return mountManager(box, e);
       }
+      if (b.dataset.test)
+        return gxAct(
+          'test',
+          items.find((i: SF.RecordBase) => i.id === b.dataset.test)
+        );
       const ed = b.dataset.edit && items.find((i: SF.RecordBase) => i.id === b.dataset.edit);
       if (ed) return gxAct('edit', ed);
     }

@@ -10,7 +10,7 @@ const AuditTrailLib = (function (root: any) {
   type Small = { stageShown?: string | null; penalties?: string[]; status?: string | null; [x: string]: unknown };
 
   // what the Director or the desk changed on a result (the rest of the trail is the hall's own log)
-  const CHANGES = ['typeTime', 'editTime', 'penalty', 'bonus', 'removePenalty', 'setStatus', 'void', 'restore', 'recalculate', 'undo', 'restart', 'dnf', 'dropPenalty']; // prettier-ignore
+  const CHANGES = ['typeTime', 'editTime', 'penalty', 'bonus', 'removePenalty', 'setStatus', 'void', 'restore', 'recalculate', 'undo', 'restart', 'dnf', 'dropPenalty', 'addDamage', 'weather']; // prettier-ignore
   const isChange = (a: Line) => CHANGES.includes(a.action);
   const TAGS: Record<string, [string, string]> = {
     typeTime: ['mn', 'Typed'],
@@ -28,7 +28,10 @@ const AuditTrailLib = (function (root: any) {
     marshalStop: ['pn', 'Marshal'],
     hallStop: ['pn', 'Hall stop'],
     override: ['ed', 'Override'],
-    dropPenalty: ['vd', 'Dropped']
+    dropPenalty: ['vd', 'Dropped'],
+    serviceCard: ['ed', 'Service'],
+    addDamage: ['pn', 'Damage'],
+    weather: ['ed', 'Weather']
   };
   // 'missedStageRun' → 'Missed stage run'
   const plain = (action: string) => action.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`).replace(/^./, c => c.toUpperCase()); // prettier-ignore
@@ -44,6 +47,12 @@ const AuditTrailLib = (function (root: any) {
     if (a.action === 'removePenalty') return ['pn', `${seconds(penaltyOf(before, after)).replace('+', '−') || '−'} s`];
     if (a.action === 'setStatus') return ['mx', String(after.status || 'Status')];
     return TAGS[a.action] || ['vd', plain(a.action)];
+  }
+  // a service card: 'new set, 18 L, repairs suspension'
+  function cardWords(v: unknown, sc: Scene): string {
+    const c = small(v) as Partial<SF.RallyServiceCard>;
+    const does = [c.tyres && c.tyres !== 'keep' ? sc.cfg.game.tyres.table[c.tyres]?.label || c.tyres : 'same tyres', c.fuelL ? `${c.fuelL} L` : '', c.repair?.length ? `repairs ${c.repair.join(', ')}` : ''].filter(Boolean).join(', '); // prettier-ignore
+    return c.auto ? `automatic: ${does}` : does;
   }
   // what happened, without when and where
   function words(a: Line, sc: Scene): string {
@@ -61,6 +70,9 @@ const AuditTrailLib = (function (root: any) {
       penalty: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       bonus: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       dropPenalty: `${before.label || 'Penalty'} +${before.sec ?? 0} s dropped`,
+      serviceCard: cardWords(a.after, sc),
+      addDamage: `${after.part} level ${after.levels}`,
+      weather: `slot ${after.slot}: ${plain(String(before.weather)).toLowerCase()} → ${plain(String(after.weather)).toLowerCase()}`,
       void: from ? `${from} voided` : 'run voided'
     };
     const rerun = a.action === 'void' && now?.marks?.R && now.status ? `re-run ${T.resultText(now, sc.cfg.timing)} (R)` : '';

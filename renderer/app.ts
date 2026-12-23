@@ -383,7 +383,8 @@ async function renderSettings() {
   if (state.settingsSub === 'plugins') return PluginsPage.render(document.getElementById('settingsbox'));
   if (state.settingsSub === 'help')
     return Help.render(document.getElementById('settingsbox'), {
-      onNavigate: (destination: Partial<SF.AppState>) => {
+      onNavigate: (destination: Partial<SF.AppState> & { demo?: string }) => {
+        if (destination.demo) return SetupWizard.demo();
         Object.assign(state, destination);
         return render();
       },
@@ -764,7 +765,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <div class="field" style="max-width:640px"><label>Diagnostics</label>
       <span class="muted hint">Saves one text file that helps with a bug report: the app and system versions, the timing hardware and connections, the storage, the settings (without passwords, names or pictures) and recent errors. Look it over before you send it to anyone.</span>
       <div class="row"><button type="button" class="btn" id="diagsave">Save diagnostics…</button></div><p class="muted" id="diagmsg" role="status"></p>
-      <div class="field" style="max-width:560px"><label>Setup guide</label><div class="row"><button type="button" class="btn" id="guiderun">Start the setup guide again</button></div><span class="muted hint">Walks through a track, drivers, cars, the timing hardware, a sensor test and a 3-lap test race, on Home. What you already have stays.</span></div></div>`
+      <div class="field" style="max-width:560px"><label>Setup guide</label><div class="row"><button type="button" class="btn" id="guiderun">Start the setup guide again</button></div><span class="muted hint">Walks through your stages, drivers, cars, what times them, a sensor check and a test run, on Home. What you already have stays.</span></div></div>`
     );
   // (2.4.0) General has a second side list with its topics and a canvas of its own (generalpage.js), not the sheet of the other pages
   if (typeof GeneralPage !== 'undefined') GeneralPage.build(box, only);
@@ -1347,12 +1348,12 @@ async function render() {
   ); // (Results and Practice are pages, not tabs: they are shown under Hall Control and Home)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
-    if (state.tab === 'home') {
+    if (state.tab === 'home' && typeof HomePage !== 'undefined') await HomePage.render(view);
+    else if (state.tab === 'home') {
+      // (without the rally pages: the Home of the lap race, which the second screen still shows; its laps are read again every time it is shown)
       if (typeof resetHome === 'function') resetHome();
       await renderHome();
-      if (typeof HallControl !== 'undefined') HallControl.homeCard(view);
-    } // (the laps for the cards on Home are fetched again every time Home is shown)
-    else if (state.tab === 'hall') HallControl.render(view);
+    } else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'practice') await PracticeRun.render(view);
     else if (state.tab === 'race') await renderRace();

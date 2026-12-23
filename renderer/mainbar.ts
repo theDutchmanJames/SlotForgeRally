@@ -98,6 +98,8 @@ const MainBar = (() => {
   // what the lights know: Home's last look at the next race (state.raceCheckInput, written by landing.js), the hardware and the sharing now
   let statusOpen = false;
   function statusNow(list: SF.StatusChip[]) {
+    const rally = typeof HomePage !== 'undefined' ? HomePage.status() : null;
+    if (rally) return RaceCheck.build({ rally });
     let full = [];
     try {
       full = HomeStats.chips({
@@ -155,6 +157,7 @@ const MainBar = (() => {
   function statusGo(go: string) {
     toggleStatus(false);
     if (typeof state === 'undefined' || typeof render !== 'function') return;
+    if (typeof HomePage !== 'undefined' && HomePage.statusGo(go)) return;
     if (go === 'home') state.tab = 'home';
     else if (go === 'race') state.tab = 'race';
     else if (go === 'setup') {
@@ -208,8 +211,8 @@ const MainBar = (() => {
     if (!force && key === fitKey) return;
     fitKey = key;
     const over = () => header.scrollWidth > header.clientWidth + 1 || nav.scrollWidth > nav.clientWidth + 1;
-    for (let i = 1; i <= 7; i++) header.classList.remove('mb-t' + i);
-    for (let i = 1; i <= 7 && over(); i++) header.classList.add('mb-t' + i);
+    for (let i = 1; i <= 8; i++) header.classList.remove('mb-t' + i);
+    for (let i = 1; i <= 8 && over(); i++) header.classList.add('mb-t' + i);
   }
   if (typeof addEventListener === 'function') addEventListener('resize', () => fit(true));
 
@@ -309,7 +312,7 @@ const MainBar = (() => {
       sel = 0,
       act = 0,
       kind = 'all',
-      of: { id: string; kind: string; t: string } | null = null,
+      of: { id: string; kind: string; t: string; rally?: boolean } | null = null,
       msg = '',
       moved = false, // (the choice was moved by hand: it stays on that one when the lists come in)
       lastBackup = '';
@@ -364,50 +367,40 @@ const MainBar = (() => {
         SETTINGS_TABS.forEach(([id, label]) =>
           out.push({ t: label, w: tabName('settings'), icon: 'settings', go: { tab: 'settings', settingsSub: id } })
         );
+      if (typeof RallyFind !== 'undefined') {
+        const s = HallControl.session();
+        out.push(...RallyFind.pages(!!s, !!s?.hall.runs().some(r => r.status !== null), RallyResults.PAGES));
+      }
       return out;
     };
     // the things to do: the first three as before, and more
     const actions = () => {
-      const setup = ((state.refs && state.refs.racesetups) || []).find((x: SF.RaceSetup) => x.id === (state.settings || {}).lastSetupId);
       return [
-        { id: 'start', t: 'Start the race', w: 'Home', icon: 'lights', sub: setup ? setup.name : '' },
         { id: 'practice', t: 'Practise a stage', w: 'Home', icon: 'timing', words: ['practice', 'practise', 'ghost', 'solo'] },
-        { id: 'sensors', t: 'Test the sensors', w: 'Home', icon: 'check', sub: 'Lane Check' },
-        { id: 'live', t: 'Open the Live Race on a second screen', w: 'Live Race', icon: 'screen' },
+        ...RallyFind.actions(HomePage.now()),
+        { id: 'live', t: 'Open the live screens', w: 'Live screens', icon: 'screen' },
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
         { id: 'add:drivers', t: 'Add a driver', w: 'Database', icon: 'plus', words: ['new driver'] },
         { id: 'add:slotcars', t: 'Add a slotcar', w: 'Database', icon: 'plus', words: ['new car'] },
         { id: 'add:tracks', t: 'Add a stage', w: 'Database', icon: 'plus', words: ['new stage', 'track'] },
         { id: 'add:teams', t: 'Add a team', w: 'Database', icon: 'plus', words: ['new team'] },
-        { id: 'add:events', t: 'New rally', w: 'Rally Setup', icon: 'plus', words: ['add a rally', 'event'] },
-        { id: 'add:racesetups', t: 'Add a race setup', w: 'Race Setup', icon: 'plus', words: ['new race setup'] },
+        { id: 'add:rulebooks', t: 'Add a rulebook', w: 'Rally rules', icon: 'plus', words: ['new rulebook', 'rules'] },
         { id: 'help', t: 'Open Help', w: 'Help', icon: 'info', words: ['guides', 'manual'] },
-        { id: 'guide', t: 'Run the setup guide again', w: 'Home', icon: 'arrow', words: ['first race', 'start here'] }
+        { id: 'guide', t: 'Run the setup guide again', w: 'Home', icon: 'arrow', words: ['first rally', 'start here'] }
       ];
-    };
-    const homeThen = async (sel2: string) => {
-      if (!(await leave())) return;
-      state.tab = 'home';
-      await render();
-      for (let i = 0; i < 20; i++) {
-        const b = document.querySelector(sel2);
-        if (b && !b.disabled) return b.click();
-        await new Promise(r => setTimeout(r, 100));
-      }
     };
     // (the Edit button of a card, once the page is drawn)
     const clickEdit = async (id: string) => {
       for (let i = 0; i < 25; i++) {
-        const b = [...document.querySelectorAll('#view [data-edit]')].find(x => x.dataset.edit === id);
+        const b = [...document.querySelectorAll('#view [data-edit],#view [data-do="edit"]')].find(
+          x => (x.dataset.edit || x.dataset.id) === id
+        );
         if (b) return (b.click(), true);
         await new Promise(r => setTimeout(r, 80));
       }
       return false;
     };
     const SYSTEMS = {
-      rallies: 'events',
-      rulebooks: 'rulebooks',
-      classes: 'raceclasses',
       fuel: 'fuelrules',
       penalties: 'penaltysystems',
       damage: 'damagesystems',
@@ -505,8 +498,13 @@ const MainBar = (() => {
         'audiosets',
         'imagesets'
       ];
-      const subs = Object.keys(SYSTEMS);
-      const [lists, systems, backups] = await Promise.all([
+      const subs = Object.keys(SYSTEMS),
+        quiet = <V>(p: Promise<V[]> | undefined) => (p ? p.catch((): V[] => []) : Promise.resolve([] as V[]));
+      const [events, records, bests, rallies, rulebooks, classes, lists, systems, backups] = await Promise.all([
+        quiet(api.rallyEvents?.({ context: 'event' })),
+        quiet(api.rallyRecords?.({})),
+        quiet(api.rallyBests?.({})),
+        ...(['events', 'rulebooks', 'raceclasses'] as SF.Entity[]).map(read),
         Promise.all(names.map(read)),
         Promise.all(subs.map(s => read((SYSTEMS as Record<string, SF.Entity>)[s]))),
         api.backupList ? Promise.resolve(api.backupList()).catch(() => null) : null
@@ -521,6 +519,7 @@ const MainBar = (() => {
         label: label(sub).replace(/s$/, ''),
         list: systems[i] || []
       }));
+      if (typeof RallyFind !== 'undefined') D.rally = { events, records, bests, rallies, rulebooks, classes };
       const last = backups && (backups.items || backups.list || backups)[0];
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
@@ -587,8 +586,8 @@ const MainBar = (() => {
       const F = FI(),
         typed = !!String(query()).trim();
       if (of)
-        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">Races of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
-      const DEFAULT = ['all', 'driver', 'car', 'track', 'team', 'race', 'setup', 'champ', 'custom', 'help'];
+        return `<button type="button" class="fd-chip" data-chip="all">All</button><button type="button" class="fd-chip on" data-of-clear aria-pressed="true">${of.rally ? 'Rallies' : 'Races'} of ${esc(of.t)}<b>${res.list.length}</b><span aria-hidden="true">×</span></button>`;
+      const DEFAULT = ['all', 'driver', 'car', 'track', 'team', 'rally', 'book', 'champ', 'custom', 'help'];
       return F!.KINDS.filter(([k]) => k === 'all' || k === kind || (typed ? res.counts[k] : DEFAULT.includes(k)))
         .map(
           ([k, label]) =>
@@ -599,7 +598,7 @@ const MainBar = (() => {
     const rowsHtml = () => {
       let g = '';
       if (!res.list.length)
-        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a stage, a rally, a race, a setting or a Help topic.'}</li>`;
+        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a stage, a rally, a setting or a Help topic.'}</li>`;
       return res.list
         .map((x: any, i) => {
           // any: an item of Find (findindex.ts)
@@ -619,7 +618,7 @@ const MainBar = (() => {
       const x: any = res.list[sel]; // any: an item of Find (findindex.ts)
       if (!x) return '';
       const acts = FI()!.actionsOf(x);
-      const big = ['track', 'driver', 'car', 'team', 'race', 'champ'].includes(x.kind);
+      const big = ['track', 'driver', 'car', 'team', 'race', 'rally', 'champ'].includes(x.kind);
       return `${big ? `<div class="fd-pic">${pictureOf(x)}</div>` : ''}<span class="fd-k">${esc(x.kicker || x.w || '')}</span><h3>${esc(x.t)}</h3>${!x.facts && x.sub ? `<p class="fd-sub">${esc(x.sub)}</p>` : ''}${
         x.facts
           ? `<div class="fd-tiles">${x.facts.map(([k, v, c]: string[]) => `<div class="fd-tile"><small>${esc(k)}</small><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`
@@ -652,7 +651,7 @@ const MainBar = (() => {
       if (!x) return;
       const a = FI()!.actionsOf(x)[actIndex] || { id: 'open' };
       if (a.id === 'races') {
-        of = { id: x.id, kind: x.kind, t: x.t };
+        of = { id: x.id, kind: x.kind, t: x.t, rally: x.rally };
         kind = 'all';
         box.querySelector('input').value = '';
         keepRecent(x);
@@ -668,7 +667,22 @@ const MainBar = (() => {
         await render();
       };
       const fresh = async () => ((await Promise.resolve(api.list(x.e)).catch(() => [])) || []).find(r => r.id === x.id) || x.rec;
+      if (x.kind === 'page' && !x.go) {
+        // (a page of Results or of Hall Control)
+        const [where, id] = x.id.split(':');
+        if (where === 'results') return RallyResults.open({ page: id });
+        await to({ tab: 'hall' });
+        return HallControl.page(id);
+      }
       if (x.kind === 'page') return to(x.go);
+      if (x.kind === 'rally' && a.id === 'results') return RallyResults.open({ eventId: x.id });
+      if (x.kind === 'rally' && a.id === 'home') return HomePage.show(x.id);
+      if (x.kind === 'champ' && x.rally && a.id === 'standings') return RallyResults.open({ page: 'championship' });
+      if (['rally', 'book', 'class'].includes(x.kind)) {
+        if (x.kind === 'rally') return RallySetup.open({ eventId: x.id });
+        await RallySetup.open({ sub: x.kind === 'book' ? 'rulebooks' : 'classes' });
+        return clickEdit(x.id);
+      }
       if (x.kind === 'setting' && typeof settingsGo === 'function') {
         await to({ tab: 'settings' });
         return settingsGo(x.setting);
@@ -720,10 +734,9 @@ const MainBar = (() => {
       return render();
     };
     const doIt = async (id: string) => {
+      if (['start', 'sensors', 'newrally', 'demo', 'practice'].includes(id)) return (await leave()) && HomePage.find(id);
       if (id === 'live') return api.liveOpen && api.liveOpen();
       if (id === 'practice') return (await leave()) && PracticeRun.start();
-      if (id === 'sensors') return homeThen('#sensortest');
-      if (id === 'start') return homeThen('#start');
       if (id === 'help') {
         if (!(await leave())) return;
         state.tab = 'settings';
@@ -737,7 +750,10 @@ const MainBar = (() => {
       if (id.startsWith('add:')) {
         const e = id.slice(4);
         if (!(await leave())) return;
-        if (e === 'events' && typeof RallySetup !== 'undefined') return RallySetup.make();
+        if (e === 'rulebooks') {
+          await RallySetup.open({ sub: 'rulebooks' });
+          return (document.querySelector('#view [data-do="book-new"]') as HTMLElement | null)?.click();
+        }
         Object.assign(state, e === 'racesetups' ? { tab: 'setup', setupSub: 'setups' } : { tab: 'database', sub: e });
         await render();
         if (typeof openForm === 'function') openForm(e, null);
@@ -770,7 +786,7 @@ const MainBar = (() => {
       if (!box) {
         box = document.createElement('div');
         box.className = 'mb-find-box';
-        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a driver, a car, a stage, a rally, a race, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
+        box.innerHTML = `<div class="mb-fshade" data-close></div><div class="mb-fpanel fd" role="dialog" aria-modal="true" aria-label="Find"><label class="mb-fin">${ico('search', 18)}<input type="search" placeholder="Find a driver, a car, a stage, a rally, a setting or a Help topic" role="combobox" aria-expanded="true" aria-controls="mb-flist" autocomplete="off"><kbd>Esc</kbd></label><div class="fd-chips" role="group" aria-label="Show"></div><div class="fd-body"><ul class="mb-flist" id="mb-flist" role="listbox" aria-label="Found"></ul><aside class="fd-pv" aria-live="polite"></aside></div><div class="fd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> another action</span><span><kbd>&gt;</kbd> things to do</span><span class="fd-msg" role="status"></span><span class="fd-any">Ctrl K anywhere</span></div></div>`;
         document.body.append(box);
         const inp = box.querySelector('input');
         inp.oninput = () => {

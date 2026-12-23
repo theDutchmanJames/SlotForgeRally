@@ -4,6 +4,7 @@
 const HallStoreLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const S: typeof RallyStageLib = typeof module !== 'undefined' ? require!('../rally/stage.js') : root.RallyStage;
+  const Rec: typeof RallyRecordsLib = typeof module !== 'undefined' ? require!('../rallyrecords.js') : root.RallyRecords;
   // the functions of `api` (preload.js: IPC rally:event-save, rally:run-save, …)
   const CALLS = {
     saveEvent: 'rallyEventSave',
@@ -58,14 +59,16 @@ const HallStoreLib = (function (root: any) {
   }
   // a hall that was not running: every desk is free
   const opened = (event: SF.RallyEvent, rulebook: unknown, runs: SF.RallyRunRecord[], audit: SF.RallyAuditEntry[], seq: number): SF.RallyHallSnapshot => ({ v: 1, context: 'event', event, rulebook, runs, audit, seq, nowUs: 0, wallAt0: 0, desks: [], firstCall: {}, toldLate: [], freeGroup: {}, realRun: [] }); // prettier-ignore
-  // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start)
+  // the rows of the Record Book as the desks read them: only the ones of tonight's stages, run in the same way (type, laps, start, length)
   function recordsOf(event: SF.RallyEvent, rows: readonly any[]): SF.HallRecords {
     // any: SF.RallyRecordRow of the storage
     const out: SF.HallRecords = {};
     for (const s of event.stages) {
       const c = S.cfgFor(s, null, event.overrides),
-        variant = `${c.stage.type}/${c.stage.laps}/${c.run.startType}`,
-        list = rows.filter(r => r.stageId === s.id && r.variant === variant && r.current !== false);
+        variant = Rec.variantOf(c),
+        lapM = c.stage.lengthM * (c.stage.type === 'crossover' && c.stage.crossoverMode === 'double' ? 2 : 1),
+        fits = (r: { lapM?: number | null }) => !r.lapM || !lapM || Math.abs(r.lapM - lapM) < 0.0015,
+        list = rows.filter(r => r.stageId === s.id && r.variant === variant && r.current !== false && fits(r));
       if (list.length) out[s.stage] = list.map(r => ({ us: r.us, classId: r.classId || null, name: r.driverName, car: r.carName, no: event.entries.find(e => e.driverId === r.driverId && e.carId === r.carId)?.no, date: new Date(r.wall).toLocaleDateString('sv-SE') })); // prettier-ignore
     }
     return out;

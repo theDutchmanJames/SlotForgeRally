@@ -1,42 +1,13 @@
 'use strict';
 // 2.4.0: the Garage lists of the Database (renderer/garage.js, database/manager.js, database/garageactions.js, SlotForgeRestyle.md "Garage") and the
-// slotcars rail of schema.js: drawn cars, helmets and tracks instead of letter tiles, figures from the races,
+// slotcars rail of schema.js: drawn cars, helmets and stages instead of letter tiles, figures from the rallies (renderer/library/librarybook.ts),
 // filters and sorts, the list with ticks, retire and merge, a club list from CSV, the gearing worked out, the service log.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const G = require('../renderer/garage.js');
 const { code, has } = require('./source.cjs');
 
-const sessions = [
-  {
-    date: '2026-11-01T19:00:00Z',
-    sessionType: 'race',
-    trackId: 't1',
-    standings: [
-      { pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Anna Andersson', best: 4652, laps: 20 },
-      { pos: 2, driverId: 'd2', carId: 'c2', driverName: 'Bjorn', best: 4701, laps: 20 }
-    ]
-  },
-  {
-    date: '2026-11-12T19:00:00Z',
-    sessionType: 'qualifying',
-    trackId: 't1',
-    standings: [{ pos: 1, driverId: 'd2', carId: 'c1', driverName: 'Bjorn', best: 4590, laps: 5 }]
-  },
-  {
-    date: '2026-11-13T19:00:00Z',
-    sessionType: 'race',
-    trackId: 't2',
-    standings: [{ pos: 1, driverId: 'd1', carId: 'c2', best: 6000, laps: 10, dq: true }]
-  }
-];
-
-test('the figures from the races: races, wins (a race, not qualifying, not disqualified), the best lap, last raced; a track record and its holder', () => {
-  const s = G.statsOf(sessions);
-  assert.deepEqual([s.drivers.get('d1').races, s.drivers.get('d1').wins, s.drivers.get('d1').best], [2, 1, 4652]);
-  assert.deepEqual([s.drivers.get('d2').races, s.drivers.get('d2').wins, s.drivers.get('d2').best], [2, 0, 4590]);
-  assert.equal(s.cars.get('c1').last, '2026-11-12T19:00:00Z');
-  assert.deepEqual([s.tracks.get('t1').races, s.tracks.get('t1').best, s.tracks.get('t1').holder], [2, 4590, 'Bjorn']);
+test('times and names on a card', () => {
   assert.equal(G.lap(4590), '4.590');
   assert.equal(G.lap(64590), '1:04.590');
   assert.equal(G.short('Anna Andersson'), 'Anna A.');
@@ -62,115 +33,155 @@ test('a car is drawn in its livery with its number; a driver gets a helmet in th
 interface GarageItem {
   id: string;
   name?: string;
-  lapsDriven?: number;
   due?: boolean;
   archived?: boolean;
+  raceClass?: string;
+  junior?: string;
+  lanes?: number;
 }
+const CLASSES = [
+  { id: 'cl', name: 'Classic', color: '#c9a227' },
+  { id: 'mo', name: 'Modern', color: '#5b8def' }
+];
 const ctx = (o: Record<string, unknown> = {}) => ({
   title: (i: GarageItem) => i.name,
   stat: () => null,
-  laps: (i: GarageItem) => i.lapsDriven || 0,
   due: (i: GarageItem) => !!i.due,
   archived: (i: GarageItem) => !!i.archived,
-  className: () => '',
+  classes: CLASSES,
+  classOf: (i: GarageItem) => CLASSES.find(c => c.id === i.raceClass),
+  junior: (i: GarageItem) => i.junior === 'yes',
+  drivers: () => [],
+  stage: () => null,
   colors: () => undefined,
-  dist: (n: number) => n + ' m',
   ...o
 });
 
 test('the filters with their counts, and the sorts', () => {
   const cars = [
-    { id: 'a', name: 'A' },
-    { id: 'b', name: 'B', due: true },
-    { id: 'c', name: 'C', availability: 'Out for repair' },
+    { id: 'a', name: 'A', raceClass: 'cl', rtr: 'yes' },
+    { id: 'b', name: 'B', raceClass: 'mo', due: true },
+    { id: 'c', name: 'C', raceClass: 'cl', availability: 'Out for repair' },
     { id: 'd', name: 'D', archived: true }
   ];
   const f = G.filters('slotcars', cars, ctx());
   assert.deepEqual(
-    f.map((x: { id: string; n: number }) => [x.id, x.n]),
+    f.map((x: { label: string; n: number; colour?: string }) => [x.label, x.n, x.colour || '']),
     [
-      ['all', 4],
-      ['ready', 2],
-      ['due', 1],
-      ['off', 1],
-      ['archived', 1]
-    ]
+      ['All', 4, ''],
+      ['Classic', 2, '#c9a227'],
+      ['Modern', 1, '#5b8def'],
+      ['Ready to run', 1, ''],
+      ['No class', 1, ''],
+      ['Service due', 1, ''],
+      ['Not available', 1, ''],
+      ['Archived', 1, '']
+    ],
+    'a chip for every class that has a car'
   );
   assert.deepEqual(
-    G.filterItems('slotcars', 'ready', cars, ctx()).map((i: { id: string }) => i.id),
-    ['a', 'b']
+    G.filterItems('slotcars', 'class:cl', cars, ctx()).map((i: { id: string }) => i.id),
+    ['a', 'c']
   );
   const drivers = [
-    { id: '1', name: 'A' },
+    { id: '1', name: 'A', junior: 'yes' },
     { id: '2', name: 'B', retired: 'retired' },
-    { id: '3', name: 'C', driverType: 'virtual' }
+    { id: '3', name: 'C' }
   ];
   assert.deepEqual(
     G.filters('drivers', drivers, ctx()).map((x: { id: string; n: number }) => [x.id, x.n]),
     [
-      ['racing', 1],
-      ['virtual', 1],
+      ['racing', 2],
+      ['junior', 1],
       ['retired', 1],
       ['all', 3]
     ]
   );
-  const tracks = [
-    { id: 'x', lanes: 2 },
-    { id: 'y', lanes: 4 },
-    { id: 'z', lanes: 4 }
-  ];
+  const looks: Record<string, object> = {
+    x: { cfg: { type: 'lapLoop' }, tonight: { stage: 2, name: 'Club Night' }, missing: '' },
+    y: { cfg: { type: 'pointToPoint' }, tonight: { stage: 1, name: 'Club Night' }, missing: 'Finish not mapped' },
+    z: { cfg: { type: 'lapLoop' }, tonight: null, missing: '' }
+  };
+  const stages = [
+      { id: 'x', length: 12 },
+      { id: 'y', length: 9.8 },
+      { id: 'z', length: 30 }
+    ],
+    c3 = ctx({ stage: (i: GarageItem) => looks[i.id] });
   assert.deepEqual(
-    G.filters('tracks', tracks, ctx()).map((x: { label: string }) => x.label),
-    ['All', '2 lanes', '4 lanes']
+    G.filters('tracks', stages, c3).map((x: { label: string; n: number }) => [x.label, x.n]),
+    [
+      ['All', 3],
+      ['Tonight', 2],
+      ['Lap loop', 2],
+      ['Point-to-point', 1],
+      ['Not mapped', 1]
+    ]
   );
-  assert.equal(G.filterItems('tracks', 'lanes4', tracks, ctx()).length, 2);
-  const st = { a: { wins: 1, best: 5000 }, b: { wins: 3, best: 4800 }, c: { wins: 0 } };
-  const c2 = ctx({ stat: (i: GarageItem) => (st as Record<string, { wins: number; best?: number }>)[i.id] });
-  assert.deepEqual(
-    G.sortItems('slotcars', 'best', cars.slice(0, 3), c2).map((i: { id: string }) => i.id),
-    ['b', 'a', 'c']
-  );
-  assert.deepEqual(
-    G.sortItems('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2).map((i: { id: string }) => i.id),
-    ['b', 'a', 'c']
-  );
+  const order = (e: string, key: string, items: object[], c: object) => G.sortItems(e, key, items, c).map((i: { id: string }) => i.id);
+  assert.deepEqual(order('tracks', 'tonight', stages, c3), ['y', 'x', 'z'], 'the stages of tonight first, in their order');
+  assert.deepEqual(order('tracks', 'length', stages, c3), ['z', 'x', 'y']);
+  const st: Record<string, object> = {
+    a: { stageWins: 1, gapUs: 500000 },
+    b: { stageWins: 3, gapUs: 198750 },
+    c: { stageWins: 0, gapUs: null }
+  };
+  const c2 = ctx({ stat: (i: GarageItem) => st[i.id] });
+  assert.deepEqual(order('slotcars', 'gap', cars.slice(0, 3), c2), ['b', 'a', 'c'], 'without a gap: at the end');
+  assert.deepEqual(order('drivers', 'wins', [{ id: 'a' }, { id: 'c' }, { id: 'b' }], c2), ['b', 'a', 'c']);
   assert.equal(G.sortItems('drivers', 'name', drivers, c2), drivers, 'name keeps the order of the database');
 });
 
 test('a card: the drawing, badges, the line over the name, three figures, Edit and More (no red on the card)', () => {
-  const car = { id: 'c1', name: 'BRM Chevron B19 #18', maker: 'Thunderslot', scale: '1:32', lapsDriven: 1204, due: true };
+  const car = { id: 'c1', name: 'BRM Chevron B19 #18', maker: 'Thunderslot', scale: '1:32', raceClass: 'cl', rtr: 'yes', due: true };
   const html = G.cardHtml(
     'slotcars',
     car,
-    ctx({ stat: () => ({ best: 4812, last: '2026-11-12T19:00:00Z', races: 3 }), className: () => 'Sports 70' })
+    ctx({ stat: () => ({ runs: 1204, stageWins: 3, maxTimes: 0 }), drivers: () => ['Anna <b>', 'Bjorn'] })
   );
   assert.match(html, /^<article class="gx-card" data-view="c1"/);
   assert.match(html, /gx-carsvg/);
-  assert.match(html, /<span class="gx-badge l">Sports 70<\/span>/);
-  assert.match(html, /gx-badge r due/);
-  assert.match(html, /<span class="gx-eye">Thunderslot · 1:32<\/span><h3>BRM Chevron B19 #18<\/h3>/);
-  assert.match(html, /<small>Laps<\/small><b class="">1,204<\/b>/);
-  assert.match(html, /<small>Best<\/small><b class="fl">4.812<\/b>/);
+  assert.match(html, /<span class="gx-badge cls" style="--cc:#c9a227">Classic<\/span>/);
+  assert.match(html, />RTR<\/span>/);
+  assert.match(html, /gx-badge end due/);
+  assert.match(html, /<span class="gx-eye">Anna &lt;b&gt; · Bjorn<\/span><h3>BRM Chevron B19 #18<\/h3>/, 'who drove it, escaped');
+  assert.match(html, /<small>Runs<\/small><b class="">1,204<\/b>/);
+  assert.match(html, /<small>Stage wins<\/small><b class="fl">3<\/b>/);
+  assert.match(html, /<small>Max times<\/small><b class="">0<\/b>/, 'a zero is a figure once it ran');
   assert.match(html, /data-edit="c1"/);
   assert.match(html, /data-more="c1" aria-haspopup="menu"/);
   assert.doesNotMatch(html, /danger|Archive…|data-del/);
+  assert.match(
+    G.cardHtml('slotcars', car, ctx()),
+    /Thunderslot · 1:32.*<small>Runs<\/small><b class="none">—/s,
+    'before its first run: what it is'
+  );
   const d = G.cardHtml(
     'drivers',
-    { id: 'd1', name: 'Anna', callsign: 'ANN', flag: 'se', retired: 'retired' },
-    ctx({ stat: () => ({ races: 23, wins: 7, best: 4652 }) })
+    { id: 'd1', name: 'Anna', callsign: 'ANN', flag: 'se', retired: 'retired', junior: 'yes', dateOfBirth: '2012-05-01' },
+    ctx({ stat: () => ({ runs: 23, stageWins: 7, classWins: 2, events: 5 }) })
   );
   assert.match(d, /avatars\/Lane\d\.png/);
   assert.match(d, /<b class="">ANN<\/b><span class="gx-flag"><span class="fi fi-se"><\/span>SE<\/span>/);
-  assert.match(d, /gx-badge l off">Retired/);
-  assert.match(d, /7 wins · 30 %/);
-  assert.match(
-    G.cardHtml(
-      'tracks',
-      { id: 't', name: 'Club Oval', lanes: 4, length: 24.6 },
-      ctx({ most: 't', stat: () => ({ best: 4590, holder: 'Erik Lund', races: 61 }) })
-    ),
-    /Raced most.*Record.*4\.590.*Erik L\./s
-  );
+  assert.match(d, /Junior<\/span>.*off">Retired/s);
+  assert.match(d, /Junior · born 2012/);
+  assert.match(d, /Stage wins<\/small><b class="fl">7<.*Class wins<\/small><b class="">2<.*Rallies<\/small><b class="">5</s);
+  const stage = {
+    cfg: { type: 'lapLoop' },
+    line: 'Lap loop · 3 laps',
+    surface: 'Gravel',
+    colour: '#2f9ec4',
+    record: '41.52',
+    length: '3 × 12.4 m',
+    missing: 'Lap line not mapped',
+    why: 'Choose what times the lap line',
+    tonight: { stage: 1, name: 'Club Night' }
+  };
+  const t = G.cardHtml('tracks', { id: 't', name: 'Forest Loop' }, ctx({ stage: () => stage, stat: () => ({ runs: 25 }) }));
+  assert.match(t, /gx-badge due plain" title="Choose what times the lap line"/);
+  assert.match(t, /gx-num end" style="--sc:#2f9ec4" title="Stage 1 of Club Night">1</);
+  assert.match(t, /Record<\/small><b class="gold">41\.52<.*Runs<\/small><b class="">25<.*3 × 12\.4 m/s);
+  assert.match(t, /data-test="t"/, 'the way to the sensor test');
   const row = G.rowHtml('slotcars', car, ctx(), { picked: true, cells: ['GT'] });
   assert.match(row, /class="gx-tr sel"/);
   assert.match(row, /data-pick="c1" aria-label="Choose BRM Chevron B19 #18" checked/);
@@ -187,12 +198,12 @@ test('a card: the drawing, badges, the line over the name, three figures, Edit a
     plural: 'slotcars',
     filters: G.filters('slotcars', [car], ctx()),
     filter: 'all',
-    sort: 'laps',
+    sort: 'runs',
     mode: 'grid'
   });
-  assert.match(strip, /id="add">.*New slotcar/s);
+  assert.match(strip, /id="add">.*Add car/s);
   assert.match(strip, /data-catalogue-search/);
-  assert.match(strip, /<option value="laps" selected>Most laps<\/option>/);
+  assert.match(strip, /<option value="runs" selected>Most runs<\/option>/);
   assert.match(strip, /id="vgrid" aria-pressed="true"/);
   assert.match(strip, /data-gx-page-more/);
 });
@@ -250,7 +261,7 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
     a = code('renderer/database/garageactions.js'),
     html = code('renderer/index.html');
   assert(has(m, "const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e);"));
-  assert(has(m, "Garage.statsOf(await api.list('sessions').catch(() => []))"), 'the figures come from the saved races');
+  assert(m.includes('LibraryBook.load()') && !m.includes("api.list('sessions')"), 'the figures come from the rallies');
   assert(has(m, 'garageMenu(b, garageCardMenu(e, it), act => gxAct(act, it))'));
   assert(has(m, "if (act === 'merge') return gxTry(async () => garageMerge(it, await referenceList('drivers')), 'merge the drivers');"));
   assert(has(a, 'const r = await api.mergeDrivers(from.id, v);'));

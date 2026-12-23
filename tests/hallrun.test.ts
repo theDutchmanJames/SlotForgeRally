@@ -309,3 +309,14 @@ test('the store of the app: an answer that is not ok is an error, and the record
   assert.deepEqual(rec[1].map((r: Any) => [r.classId, r.us]), [[null, 41520000], ['classic', 42610000]]); // prettier-ignore
 });
 export type {};
+
+test('records to beat: only the ones driven on the length of the stage tonight', () => {
+  const Store = require('../renderer/hall/hallstore.js'),
+    event = { stages: [{ stage: 1, id: 'q', type: 'pointToPoint', lengthM: 9.8 }, { stage: 2, id: 'x', type: 'crossover', laps: 2, lengthM: 11.2 }], overrides: {}, entries: [] }, // prettier-ignore
+    row = (stageId: string, variant: string, us: number, lapM: number | null) => ({ stageId, variant, us, lapM, classId: '', driverName: 'A', carName: 'B', wall: 0, current: true }); // prettier-ignore
+  const of = (...rows: object[]) => Store.recordsOf(event, rows);
+  assert.deepEqual(of(row('q', 'pointToPoint/1/standing', 25e6, 12)), {});
+  assert.equal(of(row('q', 'pointToPoint/1/standing', 25e6, 9.8))[1][0].us, 25e6);
+  assert.equal(of(row('q', 'pointToPoint/1/standing', 25e6, null))[1][0].us, 25e6, 'a length nobody wrote down');
+  assert.equal(of(row('x', 'crossover/2/standing', 51e6, 22.4))[2][0].us, 51e6, 'a crossover: both lanes');
+});

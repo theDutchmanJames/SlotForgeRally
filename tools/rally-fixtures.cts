@@ -16,6 +16,8 @@ const W = require('../tests/fixtures/rally/winter-event.ts'),
   Hall = require('../renderer/rally/hall.js'),
   Rules = require('../renderer/rally/rulebook.js'),
   Records = require('../renderer/rallyrecords.js');
+// the classes of the club are those of a new database (DATA §2: no magnets, inline motor)
+const CLASSES = Records.defaultClasses().map((r: Any) => ({ ...r, notes: '' }));
 type Any = any; // the engine's records
 
 // ---- a real evening of what the simulator played ----
@@ -36,7 +38,7 @@ const rulebook = Rules.resolve(null).cfg;
 
 function evening(when: 'now' | 'final') {
   const plan = F.replay();
-  const sim = Sim.create({ ...plan, event: { ...plan.event, stages: STAGES }, rulebook });
+  const sim = Sim.create({ ...plan, event: { ...plan.event, stages: STAGES, classes: CLASSES.map(Records.classOf) }, rulebook });
   if (when === 'now') sim.stepTo(F.NOW);
   else {
     sim.runEvent();
@@ -69,6 +71,7 @@ function earlier(night: (typeof EARLIER)[number]) {
     overrides: { groups: { mode: 'none' } },
     stages: STAGES.filter((s: Any) => stages.includes(s.stage)),
     entries: W.entries().filter((e: Any) => cars.includes(e.no)).map((e: Any) => ({ ...e, groupId: null, scrut: [] })), // prettier-ignore
+    classes: CLASSES.map(Records.classOf),
     groups: [],
     rotation: null,
     runOrders: {},
@@ -116,7 +119,7 @@ function earlier(night: (typeof EARLIER)[number]) {
 function catalogue() {
   const cars = W.CARS.filter((c: Any) => c[0] !== 18); // (cars 14 and 18 are one car)
   return {
-    raceclasses: W.CLASSES.map((c: Any) => ({ ...Records.classRecord(c), notes: '' })),
+    raceclasses: CLASSES,
     rulebooks: [{ id: 'winter-series', ...Records.rulebookRecord(Rules.resolve({ powerStage: { on: true } }).cfg, 'Winter Series'), note: 'The Default rulebook with a power stage.' }], // prettier-ignore
     tracks: STAGES.map((s: Any) => ({ id: s.id, name: s.name, colour: s.colour, type: s.type, laps: s.laps ?? 1, length: s.lengthM, lanes: s.lanes, scale: '1:32', surface: s.surface, splits: s.splits ?? 0, splitNames: [], startFinish: '', finishBy: 'beam', crossoverMode: 'double', crossoverStartLane: '1', lights: s.lightsBy === 'board' ? 'yes' : '', powerRelay: s.powerRelay ? 'yes' : '', marshalButton: s.marshalButton ? 'yes' : '', overrides: Records.flat(s.overrides) })), // prettier-ignore
     slotcars: cars.map(([no, , name, classId, , firstRallied, rearAxleMm]: [number, string, string, string, string, number, number]) => ({
@@ -129,6 +132,7 @@ function catalogue() {
       rearAxleMm,
       rtr: W.entries().find((e: Any) => e.no === no).rtr ? 'yes' : '',
       motorInline: 'yes',
+      noMagnet: 'yes',
       setups: []
     })),
     drivers: [...new Set<string>(W.CARS.map((c: Any) => c[1]))].map(name => ({

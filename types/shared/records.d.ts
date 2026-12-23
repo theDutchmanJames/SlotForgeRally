@@ -22,6 +22,8 @@ declare namespace SF {
     surface?: "gravel" | "tarmac" | "snow" | "mixed";
     /** Colour */
     colour?: string;
+    /** Code */
+    code?: string;
     /** Kind of stage */
     type?: "lapLoop" | "pointToPoint" | "crossover" | "longLoop";
     /** Laps in a run */
@@ -102,8 +104,10 @@ declare namespace SF {
     rearAxleMm?: Num;
     /** Ready-to-run car */
     rtr?: "" | "yes";
-    /** Inline motor */
-    motorInline?: "" | "yes";
+    /** Motor position */
+    motorInline?: "" | "yes" | "angled" | "sidewinder";
+    /** No magnet */
+    noMagnet?: "" | "yes";
     /** Setups */
     setups?: { id: string; name: string; tyres?: string; gearing?: string; notes?: string }[];
     /** Motor */
@@ -548,6 +552,12 @@ declare namespace SF {
     yearTo?: Num;
     /** Widest rear axle (mm) */
     rearAxleMax?: Num;
+    /** Magnets */
+    magnets?: "" | "no";
+    /** Motor */
+    motorType?: "" | "inline" | "angled";
+    /** Ready-to-run cars */
+    rtrAllowed?: "" | "no";
     /** Notes */
     notes?: string;
     /** Class colour */

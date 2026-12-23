@@ -120,8 +120,8 @@ const MyPagesLib = (function (root: any) {
     more: boolean;
   }
   const PERIODS: [string, string][] = [['7', '7 days'], ['42', '6 weeks'], ['0', 'All']]; // prettier-ignore
-  const chart = (title: string, tag: string, right: string, say: string, body: string, wide = false) =>
-    `<section class="pr-card pc-card${wide ? ' wide' : ''}"><div class="pc-h"><h2>${esc(title)}</h2><span class="pc-tag">${esc(tag)}</span><span class="pr-r">${esc(right)}</span></div><p>${esc(say)}</p>${body || '<p class="pr-none">More runs are needed for this one.</p>'}</section>`;
+  const chart = (title: string, right: string, say: string, body: string, wide = false) =>
+    `<section class="pr-card pc-card${wide ? ' wide' : ''}"><div class="pc-h"><h2>${esc(title)}</h2><span class="pr-r">${esc(right)}</span></div><p>${esc(say)}</p>${body || '<p class="pr-none">More runs are needed for this one.</p>'}</section>`;
   function runs(v: Runs): string {
     const names = F.bySetup(v.all).map(g => g.setup),
       nBad = v.all.filter(F.isBad).length,
@@ -141,9 +141,9 @@ const MyPagesLib = (function (root: any) {
       return top + K.empty('chart', 'No runs in this period', `The last one was on ${day(Math.max(...v.all.map(r => r.wall || 0)))}.`, K.btn('all-days', 'Show all')); // prettier-ignore
     const one = v.setup ?? (F.bySetup(ok).pop()?.setup || ''),
       times = ok.filter(r => r.setupName === one).map(r => r.shownUs!);
-    const charts = `<div class="pc-grid2">${chart('Run Trend', 'Lap Trend', 'every run · PB as a step · record dashed', C.sayTrend(list), C.trend(list, { recordUs: v.recordUs, setups: names }) + legend(list, names, v.recordUs), true)}${
-      pb ? chart('Delta to PB', 'Delta Trend', 'last 12 runs · per split', C.sayDelta(spots, list, pb), C.delta(spots, list, pb)) : ''
-    }${chart('Run Spread by setup', 'Lap Time Spread', 'box = middle half', C.saySpread(list), C.spread(F.bySetup(list), { recordUs: v.recordUs, setups: names }))}${chart('Run Distribution', 'Lap Distribution', 'per 0.10 s', `How often each time came up${names.length > 1 ? `, ${one || 'without a setup'} only` : ''}.`, C.bars(times, C.toneOf(names, one)))}${chart('Split Heatmap', 'Lap Heatmap', 'last 10 runs · sector times', 'Purple: best sector. Green: within 0.05. Amber: 0.15 or more off.', C.heat(spots, ok, F.bestSectors(spots, ok).us, nr))}</div>`; // prettier-ignore
+    const charts = `<div class="pc-grid2">${chart('Run Trend', 'every run · PB as a step · record dashed', C.sayTrend(list), C.trend(list, { recordUs: v.recordUs, setups: names }) + legend(list, names, v.recordUs), true)}${
+      pb ? chart('Delta to PB', 'last 12 runs · per split', C.sayDelta(spots, list, pb), C.delta(spots, list, pb)) : ''
+    }${chart('Run Spread by setup', 'box = middle half', C.saySpread(list), C.spread(F.bySetup(list), { recordUs: v.recordUs, setups: names }))}${chart('Run Distribution', 'per 0.10 s', `How often each time came up${names.length > 1 ? `, ${one || 'without a setup'} only` : ''}.`, C.bars(times, C.toneOf(names, one)))}${chart('Split Heatmap', 'last 10 runs · sector times', 'Purple: best sector. Green: within 0.05. Amber: 0.15 or more off.', C.heat(spots, ok, F.bestSectors(spots, ok).us, nr))}</div>`; // prettier-ignore
     const rows = [...list].sort((a, b) => F.oldFirst(b, a)),
       show = v.more ? rows : rows.slice(0, 50),
       word: Record<string, string> = { MT: 'max time', DNF: 'stopped', DNS: 'not started', EXC: 'excluded' };
