@@ -3171,7 +3171,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'App Theme: a tile for every theme with the current one marked',
-      ['dark', 'light', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
+      ['dark', 'light', 'rally', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
         th().includes('data-pick="' + k + '"')
       ) &&
         th().includes('data-pick="dark" aria-pressed="true"') &&

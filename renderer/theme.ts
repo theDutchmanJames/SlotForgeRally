@@ -5,6 +5,7 @@ const ThemeLib = (function (root: any) {
   const THEMES = [
     ['dark', 'Dark'],
     ['light', 'Light'],
+    ['rally', 'Rally (gravel and stage board)'],
     ['midnight', 'Midnight blue'],
     ['forest', 'Forest green'],
     ['sunset', 'Sunset orange'],

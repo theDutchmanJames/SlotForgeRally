@@ -761,7 +761,7 @@ const Help = (() => {
           title: 'Look and feel',
           note: 'Theme, size, units, name and logo',
           body: `<ul>
-            <li><b>App Theme</b>: a ready-made colour theme, or your own colours.</li>
+            <li><b>App Theme</b>: a ready-made colour theme, or your own colours. <b>Rally</b> has the brown of a gravel road, the white of a stage board and the rally red.</li>
             <li><b>Display and units</b>: the size of the app, how much cards stand up from the page (<b>Depth</b>), km/h or mph, metres or feet, and how sharp the pictures you add are kept. The speed of a stage can be that of the model or at the scale of a real car.</li>
             <li>The decimals there are for pages outside a rally. A rally shows its times as its rulebook says.</li>
             <li><b>Home and club</b>: the name of the app, a welcome, a picture across the top of Home and your club logo. The Logo widgets use the same logo.</li>

@@ -15,7 +15,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   await run(`window.dsErrors=[];addEventListener('error',e=>dsErrors.push(e.message));addEventListener('unhandledrejection',e=>dsErrors.push(String(e.reason)));state.tab='settings';state.settingsSub='hardware';state.hwSub='ds';state.settings.dsType='ds200';await render();`);
   assert(await run(`return Hardware.TIMING.some(t=>t[0]==='ds');`)); // (the hardware choice moved to the hardware desk)
   await run(`await setTimingHw('ds');state.settings=await api.setSettings({dsType:'ds200'});renderHardwareArea(document.querySelector('#settingsbox'));`);
-  for(const theme of ['dark','light','midnight','forest','sunset','violet','carbon','ocean','custom']) {
+  for(const theme of ['dark','light','rally','midnight','forest','sunset','violet','carbon','ocean','custom']) {
    win.setMinimumSize(0,0);win.setContentSize(1400,1000);
    await run(`state.settings.theme='${theme}';applyTheme();document.querySelectorAll('[data-interface-section]').forEach(s=>s.open=['connection','racing'].includes(s.dataset.interfaceSection));scrollTo(0,0);`);await wait(60);
    assert(await run('return document.documentElement.scrollWidth<=innerWidth+1'));fs.writeFileSync(path.join(out,'setup-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
