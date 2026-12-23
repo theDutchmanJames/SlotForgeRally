@@ -67,7 +67,6 @@ const LAP_RACE: Record<string, string> = {
   'tyre-repairs-electron.cts': 'the tyre wear widgets of a lap race',
   'tyre-repairs-fixtures.js': 'the scenes of tyre-repairs',
   'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race',
-  'setup-history-benchmark.cts': 'the setups and results of saved lap races',
   'car-statistics-benchmark.cts': 'the statistics of cars over saved lap races'
 };
 

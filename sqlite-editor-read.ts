@@ -33,8 +33,6 @@ function field(s: WorkingStore, e: string, id: string, key: string, media = fals
   return result;
 }
 function read(s: WorkingStore, kind: string, entity: string, value: unknown) {
-  const history = require('./setup-history-read');
-  if (history.KINDS.includes(kind)) return history.sqlite(s, kind, entity, value);
   return s.transaction(() =>
     E.read(
       {

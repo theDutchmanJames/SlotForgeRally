@@ -280,26 +280,26 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rally/event.js',
   'rallyrecords.js',
   'rallyforms.js',
-  'levers.js',
-  'weather.js',
-  'tyretemperature.js',
-  'tyrewear.js',
-  'estimates.js',
-  'racelimit.js',
-  'failures.js',
-  'damage.js',
-  'multiclass.js',
-  'virtualrival.js',
-  'engine.js',
-  'heats.js',
-  'rotation.js',
-  'championship.js',
-  'champpoints.js',
-  'season.js',
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   'speed.js',
-  'distance.js',
+  
   'stats.js',
-  'homestats.js',
+  
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -327,7 +327,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rows.js',
   'richtext.js',
   'canvas.js',
-  'liveshare.js',
+  
   'widgetpreview.js',
   'adjustpad.js',
   'dirfolder.js',
@@ -336,7 +336,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'padui.js',
   'livegrid.js',
   'homegrid.js',
-  'racereport.js',
+  
   'report.js',
   'formui.js',
   'railform.js',

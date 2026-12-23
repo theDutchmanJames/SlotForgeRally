@@ -17,8 +17,7 @@ const R = require('../renderer/rallyplugins.js'),
   { Store } = require('../pluginstore'),
   { Runtime } = require('../pluginruntime'),
   { DisplayHost } = require('../plugindisplayhost'),
-  { make } = require('../tools/fixtures/rally-display-plugin.cjs'),
-  old = require('../tools/fixtures/display-plugin.cjs');
+  { make } = require('../tools/fixtures/rally-display-plugin.cjs');
 type Any = any; // frames, snapshots and what a plugin sends
 
 const sample = () => W.sampleState(),
@@ -72,24 +71,20 @@ test('never a photo, a note, a typed reason, a phone card or anything the frame 
   assert.throws(() => R.clean({ ...s, api: 1 }), /Invalid rally data/);
   assert.throws(() => R.clean({ ...s, now: NaN }), /Invalid value/);
 });
-test('the example in its own process: widgets of a stage and of the rally, a page and a tool; a lap-race plugin says what it is', async () => {
+test('the example in its own process: widgets of a stage and of the rally, a page and a tool', async () => {
   const pack = make(),
     id = pack.manifest.id;
-  for (const p of [pack, old.make()]) {
-    runtime.store.install(P.validate(p, '0.1.0'));
-    await runtime.start(p.manifest.id);
-  }
+  runtime.store.install(P.validate(pack, '0.1.0'));
+  await runtime.start(id);
   const { rally, nowUs } = sample(),
     snap = R.snapshot(rally, nowUs, true),
     a = D.request(widget('pluginlane', 'target', { plugin_heading: 'Par' }), 2),
     b = D.request(widget('pluginrace', 'podium'), null),
-    c = D.request({ type: 'pluginlane', opt: { pluginView: 'example.race-display/pace' } }, 2),
-    page = { key: 'page', kind: 'pages', plugin: id, item: 'even', settings: { stage: 2 }, lane: null },
+    page = { key: 'page', kind: 'pages', plugin: id, item: 'even', settings: { stage: 2 } },
     wrong = { ...a, key: 'wrong', stage: null },
-    out = await host.render(snap, [a, b, c, page, wrong]);
+    out = await host.render(snap, [a, b, page, wrong]);
   assert.match(words(out[a.key].view), new RegExp('Par · ' + rally.stages[1].name));
   assert.ok(words(out[b.key].view).includes(rally.cars[rally.standings.overall[0].entryId].name));
-  assert.match(out[c.key].error, /made for a lap race/);
   assert.match(words(out.page.view), /sample data/);
   assert.match(out.wrong.error, /Choose a stage/);
   assert.match(words(await host.tool({ plugin: id, item: 'duration', settings: {} })), /minutes/);

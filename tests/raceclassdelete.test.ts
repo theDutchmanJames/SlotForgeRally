@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../db'),M=require('../renderer/multiclass');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../db');
 fs.mkdirSync(path.resolve(__dirname,'../.tmp-test'),{recursive:true});
 const dir=fs.mkdtempSync(path.resolve(__dirname,'../.tmp-test/class-delete-')),file=path.join(dir,'db.json');
 const db=new DB(file);
@@ -7,7 +7,7 @@ const car=db.add('slotcars',{brand:'NSR',model:'GT',raceClass:a.id});
 const driver=db.add('drivers',{name:'James',raceClass:a.id});
 const team=db.add('teams',{name:'Team',raceClass:a.id});
 const other=db.add('slotcars',{brand:'Other',raceClass:b.id});
-const frozen=M.freeze(M.clean({name:'Mixed',assignment:'roster',classes:[a,b],driverClasses:[{driverId:driver.id,classId:a.id},{driverId:'other',classId:b.id}]}),[a,b]);
+const frozen={name:'Mixed',assignment:'roster',classes:[{id:a.id,name:'GT3'},{id:b.id,name:'Prototype'}],driverClasses:[{driverId:driver.id,classId:a.id},{driverId:'other',classId:b.id}]};
 const history={date:'2026-10-28',multiclass:frozen,standings:[{driverId:driver.id,raceClass:a.id,className:'GT3',laps:10}],heatResults:[{rows:[{raceClass:a.id,classPoints:25}]}]};
 const session=db.saveSession(history,[]),before=JSON.stringify(db.list('sessions'));
 const resume={v:1,race:{multiclass:frozen},eng:{cars:[{raceClass:a.id}]}};db.setResume(resume);

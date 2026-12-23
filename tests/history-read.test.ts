@@ -78,10 +78,6 @@ test('full selected history retains team/heat metadata and complete statistics a
  const Stats=require('../renderer/stats');const {repo,store,db}=fixture(t,(db)=>{const s=db.data.sessions[26];s.sessionType='endurance';s.standings[0].asTeam=true;s.standings[0].teamId='team';s.heatResults=[{heat:1,rows:[{pos:1,driverName:'James',laps:120}]}];s.classStandings=[{name:'GT3',rows:[]}];s.resourceSummary={tyresUsed:2};db.data.laps.forEach((l: SF.LapFields,i: number)=>{l.teamId='team';l.heat=i<120?1:2;});});
  for(const reader of [repo,store]){const d=reader.historySession('racing','s26',{offset:100});assert.deepEqual(d.session.heatResults,db.data.sessions[26].heatResults);assert.deepEqual(d.session.classStandings,db.data.sessions[26].classStandings);assert.deepEqual(d.figures,Stats.forSession(db.data.sessions[26],db.data.laps,db.data.tracks,db.data.slotcars));}
 });
-test('large PDF lap tables compute best laps once per driver without spread overflow',()=>{
- const Report=require('../renderer/report'),laps=Array.from({length:140000},(_,i)=>({driverId:'d',lapNumber:i+1,time:i===0?4999:5000}));
- const html=Report.sessionHtml({session:{setupName:'Large race',sessionType:'race',standings:[{pos:1,driverId:'d',driverName:'Driver',laps:140000}]},laps,options:{results:false,tyres:false,heats:false}});assert.ok(html.includes('<td>140000</td>'));assert.ok(html.includes('<b>4.999</b>'));
-});
 test('older sessions without standings remain openable and deleting a session removes its history index and wins',(t: import('node:test').TestContext)=>{
  const {repo,store,db}=fixture(t,(db)=>{delete db.data.sessions[25].standings;});
  for(const reader of [repo,store])assert.deepEqual(reader.historySession('racing','s25').session.standings,[]);
@@ -262,7 +258,7 @@ test('shared session figures group once and retain team, missing-ID, scale and o
  laps.push({time:5000},{driverId:'d0',time:6000,sessionId:null},{driverId:'d0',time:7000,sessionId:'race'});
  const standings=[...Array.from<unknown, SF.Standing>({length:24},(_,i)=>({driverId:'d'+i,carId:'a',pits:i,penaltyPoints:i*2})),{asTeam:true,teamId:'team0',carId:'a'},{asTeam:true,teamId:'team1',carId:'b'},{asTeam:true,teamId:'',carId:'a'},{carId:'a'},{driverId:'d0',carId:'b'},{driverId:'d0',carId:'a',pits:100}];
  const session={id:'race',trackId:'track',standings};
- const expected=standings.map((x: SF.Standing)=>({...Stats.figures(Stats.ownLaps(x,laps).filter((l: { sessionId?: string | null })=>l.sessionId===undefined||l.sessionId===session.id),track,cars.find(c=>c.id===x.carId)?.scale),pits:x.pits,pitTime:x.pitTime,penalty:x.penaltyPoints,tyres:undefined}));
+ const expected=standings.map((x: SF.Standing)=>({...Stats.figures(laps.filter(l=>x.asTeam?!!x.teamId&&l.teamId===x.teamId:l.driverId===x.driverId).filter((l: { sessionId?: string | null })=>l.sessionId===undefined||l.sessionId===session.id),track,cars.find(c=>c.id===x.carId)?.scale),pits:x.pits,pitTime:x.pitTime,penalty:x.penaltyPoints,tyres:undefined}));
  let walks=0;const iterable={[Symbol.iterator]:function*(){walks++;yield* laps;}};
  const actual=Stats.forSession(session,iterable,[track],cars);assert.equal(walks,1);assert.deepEqual(actual,expected);
  actual[0].avg=-1;assert.notEqual(actual.at(-1).avg,-1,'rows cannot share mutable result objects');

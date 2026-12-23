@@ -71,7 +71,8 @@ class Runtime {
         ...P.clone(r.current),
         previousVersion: r.previous?.manifest.version || '',
         enabled: r.enabled,
-        ...this.state(r.current.manifest.id)
+        ...this.state(r.current.manifest.id),
+        ...(P.lapRace(r.current.manifest) ? { message: P.LAP_RACE } : {})
       }))
     };
   }

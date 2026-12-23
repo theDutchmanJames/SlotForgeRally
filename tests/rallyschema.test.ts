@@ -11,7 +11,6 @@ const schema = require('../schema.js'),
   Rules = require('../renderer/rally/rulebook.js'),
   Ev = require('../renderer/rally/event.js'),
   Champ = require('../renderer/rally/championship.js'),
-  LapChamp = require('../renderer/championship.js'),
   R = require('../renderer/rallyrecords.js'),
   Forms = require('../renderer/rallyforms.js'),
   W = require('./fixtures/rally/winter-event.ts'),
@@ -179,12 +178,6 @@ test('a championship: its rounds are rallies, given rounds count, and the season
     rounds = [...R.givenRounds(champ), Champ.round(e.event, e.runs.map((x: Any) => x.run), cfg, c)]; // prettier-ignore
   const rows = Champ.standings(c, rounds, cfg).rows;
   assert.deepEqual(rows.map((r: Any) => [r.id, r.total, r.gap]), f.season.map((s: Any) => [s.driverId, s.points, s.gap])); // prettier-ignore
-  // the championship page keeps what is the rally's, and an old championship stays as it was
-  const kept = LapChamp.clean(champ, true);
-  assert.deepEqual([kept.rounds[2].event, kept.rounds[0].scores.length, kept.rulebook], ['winter-3', 16, 'winter-series']);
-  const old = LapChamp.clean({ name: 'Old', rounds: [{ name: 'R1', sessions: [] }], roster: [] });
-  assert.ok(!('rulebook' in old) && !('event' in old.rounds[0]) && !('scores' in old.rounds[0]));
-  assert.equal(LapChamp.setRound(LapChamp.setRound(kept, 0, { event: 'x' }).rec, 0, { event: '' }).rec.rounds[0].event, undefined);
 });
 
 test('what is still used is not deleted: the question says where', () => {

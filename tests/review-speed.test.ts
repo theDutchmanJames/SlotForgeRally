@@ -1,30 +1,13 @@
 'use strict';
-// 2.4.0 review, speed: the standings sum laps without copying them, date formatters are made once, the widget list is a map, Home asks for its
+// 2.4.0 review, speed: date formatters are made once, the widget list is a map, Home asks for its
 // lists at the same time, the second screen's Results page is built again only when it changed, the race chart measures its box after a resize
 // only, and a running lap timer whose digits alone changed keeps its fit.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
-const E = require('../renderer/engine.js');
-const ent = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverName: 'D' + i, driverId: 'd' + i }));
-
-test('the gaps in the standings are the same with the summing loop', () => {
-  const r = E.createRace({ type: 'race', laps: 50, entries: ent(3) });
-  r.start(0);
-  let t = [0, 0, 0];
-  for (let k = 0; k < 20; k++)
-    for (let c = 0; c < 3; c++) {
-      t[c] += 4000 + c * 37 + (k % 3) * 11;
-      r.cross(c, t[c]);
-    }
-  const st = r.standings();
-  assert.equal(st[0].car.driverName, 'D0');
-  assert.equal(st.length, 3);
-  assert.ok(!has(code('renderer/engine.js'), 'car.laps.slice(0, n).reduce'), 'no copy of the lap list per call');
-});
 
 test('date formatters are made once per pattern', () => {
-  for (const f of ['renderer/championship.js', 'renderer/findindex.js'])
+  for (const f of ['renderer/findindex.js'])
     assert.match(code(f), /new Intl\.DateTimeFormat/, f);
 });
 

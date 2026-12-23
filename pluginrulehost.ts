@@ -1,6 +1,5 @@
 const P = require('./pluginpackage'),
-  Rules = require('./renderer/ruleplugin'),
-  Ruling = require('./renderer/rally/ruling'); // (API 2: a rally)
+  Ruling = require('./renderer/rally/ruling');
 class RuleHost {
   // (TypeScript: the fields the methods set, type-only)
   declare runtime: any; // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field
@@ -11,7 +10,7 @@ class RuleHost {
   catalog() {
     return this.runtime
       .list()
-      .plugins.filter((p: { manifest: SF.PluginStoredManifest }) => p.manifest.rules)
+      .plugins.filter((p: { manifest: { rules?: { api: number } } }) => p.manifest.rules?.api === 2)
       .map((p: any) => ({
         // any: a plugin as the runtime lists it (pluginruntime.ts list), its manifest's rules read by name
         id: p.manifest.id,
@@ -23,31 +22,18 @@ class RuleHost {
         api: p.manifest.rules.api
       }));
   }
-  async prepare(id: unknown, saved: unknown) {
+  async prepare(id: unknown) {
     P.ok(typeof id === 'string' && P.id(id), 'Choose a valid rule plugin.');
-    const r = this.runtime.store.get(id),
-      current = r.current;
+    const { current } = this.runtime.store.get(id);
     P.ok(current.manifest.rules, 'This plugin does not contribute rules.');
     this.runtime.store.verify(id); // Recheck installed files, not just library metadata.
-    if (current.manifest.rules.api === 2)
-      return Ruling.snapshot({ api: 2, id, name: current.manifest.rules.label, version: current.manifest.version, digest: current.digest, plan: Ruling.plan(await this.runtime.prepareRule(id)) }); // prettier-ignore
-    if (saved) {
-      const snap = Rules.snapshot(saved);
-      P.ok(
-        snap.id === id && snap.digest === current.digest && snap.version === current.manifest.version,
-        'The saved race requires the exact original rule plugin version and fingerprint. Restore that version before resuming.'
-      );
-      return snap;
-    }
-    const plan = Rules.plan(await this.runtime.prepareRule(id));
-    return Rules.snapshot({
-      api: 1,
+    return Ruling.snapshot({
+      api: 2,
       id,
       name: current.manifest.rules.label,
       version: current.manifest.version,
       digest: current.digest,
-      settings: current.settings,
-      plan
+      plan: await this.runtime.prepareRule(id)
     });
   }
 }

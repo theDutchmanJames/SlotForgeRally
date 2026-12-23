@@ -3,7 +3,7 @@
 // widgets in the Layout Editor with their settings, its page and its tool, and at 20:43 of the sample night on a live window, in a playlist and on a browser
 // screen, where no plugin runs. While the rally runs nothing can be started or changed. A plugin that is stopped, gone, slow or crashed says so on its
 // widgets, and the rally goes on. A live window gets a page with plugins ready out of sight: it comes on whole, at its right size, and no task works over
-// 50 ms; one that answers late or never holds no page up. A lap-race plugin says what it is, and one for SlotForge Timing is refused. Pictures: outputs/plugin-display.
+// 50 ms; one that answers late or never holds no page up. A plugin made for a lap race and one for SlotForge Timing are refused. Pictures: outputs/plugin-display.
 // Run with: npm run test:plugins:display:electron
 const { app, dialog, BrowserWindow, screen } = require('electron'),
   fs = require('node:fs'),
@@ -11,7 +11,7 @@ const { app, dialog, BrowserWindow, screen } = require('electron'),
   assert = require('node:assert/strict');
 const Scene = require('./fixtures/hall-scene.cts'),
   { make } = require('../fixtures/rally-display-plugin.cjs'),
-  oldPack = require('../fixtures/display-plugin.cjs').make();
+  oldPack = require('../fixtures/old-plugin.cjs').make();
 const repo = path.resolve(__dirname, '../..'),
   out = path.resolve(repo, '../outputs/plugin-display'),
   PORT = Number(process.env.QA_PORT) || 18795;
@@ -36,7 +36,7 @@ const bad = (id: string, body: string) => {
   p.files['main.cjs'] = Buffer.from(`exports.widgets={show:()=>{${body}}};`).toString('base64');
   return p;
 };
-const timing = structuredClone(oldPack);
+const timing = make();
 timing.manifest.id = 'example.timing-only';
 timing.manifest.minAppVersion = '1.99.0';
 put('rally-companion', make());
@@ -134,16 +134,18 @@ async function go(win: Electron.BrowserWindow) {
   chosen = 'for-timing';
   await assert.rejects(run('await api.pluginsOpen();'), /Plugin is incompatible with this SlotForge version\./);
 
+  chosen = 'lap-race';
+  await assert.rejects(run('await api.pluginsOpen();'), /made for a lap race\. SlotForge Rally needs a version that is made for a rally/);
+
   // ---- the Layout Editor: both widgets on the sample rally, with their settings ----
   console.log('the Layout Editor: both widgets on the sample rally, with their settings');
   await install('rally-companion');
-  await install('lap-race');
   await run(`const of=(type,item,x,y,w,h,opt={})=>({...Widgets.newWidget(type,0,x,y),w,h,opt:{pluginView:item,...opt}});
     window.qaLayout={...structuredClone(RallyLayouts.get('rally-stage-side')),id:undefined,ready:undefined,name:'Plugin widgets',ratioW:16,ratioH:9,widgets:[
-      of('pluginlane','example.rally-companion/target',20,20,470,250,{plugin_heading:'Par'}),of('pluginrace','example.rally-companion/podium',510,20,470,430),of('pluginlane','example.race-display/pace',20,290,470,160)]};
+      of('pluginlane','example.rally-companion/target',20,20,470,250,{plugin_heading:'Par'}),of('pluginrace','example.rally-companion/podium',510,20,470,430)]};
     state.tab='custom';state.customSub='layouts';state.sideOpen=new Set(['opts']);
     state.editing={id:null,draft:qaLayout,sel:[qaLayout.widgets[0]],snap:false,dirty:true,drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[],chartDesigns:[]};await render();`);
-  await says('#canvas', 'Par', 'Target', 'Provisional', 'made for a lap race');
+  await says('#canvas', 'Par', 'Target', 'Provisional');
   await run(
     `const el=document.querySelector('[data-opt=plugin_sec_per_m]');if(!el)throw Error('No control for the target');el.value=4;for(const k of ['input','change'])el.dispatchEvent(new Event(k,{bubbles:true}));`
   );
@@ -223,7 +225,6 @@ async function go(win: Electron.BrowserWindow) {
   tv.setContentSize(1600, 900);
   await until('the plugin on the live window', async () => /Par · /i.test(await text('.canvas', tv)) && /Provisional/i.test(await text('.canvas', tv))); // prettier-ignore
   assert.match(await text('.canvas', tv), /MILA BOS|Mila Bos/i, 'the car on the stage of this screen');
-  assert.match(await text('.canvas', tv), /made for a lap race/);
   await shot(tv, 'live-window');
   await assert.rejects(js(tv, 'await api.pluginDisplayCatalog();'), /main app window/, 'a live window asks no plugin');
   const web = new BrowserWindow({ show: false, width: 1280, height: 720, webPreferences: { offscreen: true, contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'plugin-web' } }); // prettier-ignore
@@ -232,7 +233,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.equal(await js(web, 'return typeof api.pluginDisplayRender;'), 'undefined', 'and it cannot ask a plugin itself');
   await shot(web, 'browser-screen');
   const keys: string[] = await run('return Object.keys(LiveHost.frame().plugins);');
-  assert.equal(keys.length, 3, 'asked once for every widget and stage on the screens: ' + keys);
+  assert.equal(keys.length, 2, 'asked once for every widget and stage on the screens: ' + keys);
 
   // ---- a page with plugins is got ready out of sight on the live window ----
   console.log('a page with plugins is got ready out of sight on the live window');

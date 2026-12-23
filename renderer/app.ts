@@ -1274,8 +1274,6 @@ async function renderRules() {
 }
 
 async function render() {
-  // (audit 2026-11) the check of the next race is made on Home: on the pages where its drivers, cars and setups are changed it may be out of date
-  if (state.raceCheckInput && (state.tab === 'database' || state.tab === 'setup')) state.raceCheckInput.stale = true;
   view.onclick = null;
   view.onchange = null; // each screen sets up its own handlers
   if (typeof SetupWizard !== 'undefined') SetupWizard.stop(); // (the sensor test of the setup guide stops listening)

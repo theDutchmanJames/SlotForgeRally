@@ -2,7 +2,7 @@
 
 A code plugin ([runtime](PLUGIN-RUNTIME.md)) can add widgets, pages and tools to a rally. They show things. They change no time, no rule and no device: rules have [an API of their own](PLUGIN-RULES.md).
 
-Display API 1 was made for a lap race. The app still reads such a package, but its widgets and pages say that they cannot show a rally. A plugin for SlotForge Timing is refused when you install it.
+Display API 1 was made for a lap race. The app refuses such a package when you install it, and so it refuses a plugin for SlotForge Timing. One that an earlier version of the app installed stays in the list with the reason: it cannot start, and you can remove it.
 
 ## For users
 

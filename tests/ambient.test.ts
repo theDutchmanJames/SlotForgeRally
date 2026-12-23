@@ -1,7 +1,6 @@
 // Ambient Race Sounds (1.48.0): sound files the user brings, played on a channel of their own, next to the spoken calls.
 // The list (Announcer.AMBIENT), the event of a lap, the channel (Sound.ambientFor and what say() does with it): played, cut, ducked, held back.
-const { createRace } = require('../renderer/engine.js');
-const A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
+const A = require('../renderer/announcer.js');
 const Sound = require('../renderer/sound.js');
 /** An ambient sound of the list (Announcer.AMBIENT in renderer/announcer.js), with the fields this test reads. */
 interface AmbientTestDef {
@@ -21,10 +20,6 @@ interface AmbientTestDef {
 interface AmbientTestCall {
   id: string;
   group: string;
-}
-/** A call the announcer gives (an.observe of renderer/announcer.js) of the kinds this test reads: they carry the facts (the place, the gaps). */
-interface AmbientTestEvent extends SF.ObservedCall {
-  facts: Record<string, unknown>;
 }
 /** A sound the test's ambient player was asked to play (fake below): what it was given, and whether it was stopped. */
 interface AmbientTestPlay {
@@ -53,23 +48,6 @@ const S = Sound.state, FILE = 'data:audio/wav;base64,AAAA', FILE2 = 'data:audio/
   ok('the sections come in a row (a section is one heading in the folder)', (() => { const seen: string[] = []; A.AMBIENT.forEach((d: AmbientTestDef) => { if (seen[seen.length - 1] !== d.section) seen.push(d.section); }); return new Set(seen).size === seen.length && seen.join('|') === 'On the track|Pit lane|The start|Flags|Race moments|The crowd|Trouble|Background sounds|Weather'; })());
   ok('the folder has its name', A.AMBIENT_GROUP === 'Ambient Race Sounds' && !A.CALLS.some((c: AmbientTestCall) => c.group === A.AMBIENT_GROUP));
   ok('the sounds that can repeat quickly have a "not again within" (the pass of a car, a new leader, the fastest lap, a move up, a hit, a penalty)', A.AMBIENT.filter((d: AmbientTestDef) => d.cool).map((d: AmbientTestDef) => d.id).join() === 'ambpass,ambleader,ambfastest,ambovertake,ambdamagehit,ambpenalty');
-}
-
-// ---- the lap event: only when the set wants it ----
-{
-  const ent = [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 'b', driverName: 'Sam' }];
-  const run = (o: unknown) => { const eng = createRace({ type: 'race', laps: 5, minLap: 1000, entries: ent }), an = A.create(o), out = [];
-    an.observe(eng, { phase: 'ready' }); eng.start(0); out.push(...an.observe(eng, { phase: 'running' }));
-    eng.cross(0, 5000); out.push(...an.observe(eng, { phase: 'running' })); eng.cross(1, 5800); out.push(...an.observe(eng, { phase: 'running' })); eng.cross(0, 10000); out.push(...an.observe(eng, { phase: 'running' })); return out; };
-  ok('without the option there is no lap event (what was said before is the same)', !run({}).some(e => e.call === 'lapdone') && !run({ lapSound: false }).some(e => e.call === 'lapdone'));
-  const ev = run({ lapSound: true }), laps = ev.filter(e => e.call === 'lapdone');
-  ok('with it, every car that crosses the line makes one (with the driver, the lane and the lap)', laps.length === 3 && laps.map(e => e.vars.driver + e.vars.lap).join() === 'Alex1,Sam1,Alex2' && laps[1].vars.lane === 2);
-  ok('...with the place of the car, the gap to the car in front and the time that the car behind is late', laps[0].facts.place === 1 && laps[1].facts.place === 2 && laps[1].facts.gap === 800 && laps[2].facts.behind === 800 && laps[0].facts.behind === null);
-  ok('...and it comes before the spoken news of that lap', ev.findIndex(e => e.call === 'lapdone') < ev.findIndex(e => e.call === 'firstlap'));
-  const same = run({}).map(e => e.call).join() === ev.filter(e => e.call !== 'lapdone').map(e => e.call).join();
-  ok('the other events are the same with or without it', same);
-  const e2 = createRace({ type: 'race', laps: 5, minLap: 1000, entries: ent }), a2 = A.create({ lapSound: true }); a2.observe(e2, { phase: 'ready' });
-  ok('no lap event before the start', !a2.observe(e2, { phase: 'countdown', lights: 2 }).some((e: AmbientTestEvent) => e.call === 'lapdone'));
 }
 
 // ---- the channel ----
@@ -245,30 +223,6 @@ const rnd0 = () => 0;
 }
 
 // ---- release 2: the trouble sounds, the pit-work sounds, the winner and the podium, the heat horn ----
-{
-  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id);
-  const sec = (n: string) => A.AMBIENT.filter((d: AmbientTestDef) => d.section === n).map((d: AmbientTestDef) => d.id).join();
-  ok('the section Trouble: a hit, a critical state, a failure, low fuel, out of fuel, a penalty, a car that is out', sec('Trouble') === 'ambdamagehit,ambdamagecrit,ambfailure,ambfuellow,ambnofuel,ambpenalty,ambout');
-  ok('...Pit lane has the pit-work sounds after the stop sounds, Race moments the winner, the podium and the heat horn', sec('Pit lane') === 'ambpitin,ambpitwork,ambpitout,ambrefuel,ambtyres,ambrepair' && sec('Race moments') === 'amblastlap,ambfinish,ambwinner,ambpodium,ambconfirmed,ambnextheat');
-  const table = { ambdamagehit: 'damagehit', ambdamagecrit: 'damagecritical,failurecritical', ambfailure: 'failure,failurecritical', ambfuellow: 'fuellow', ambnofuel: 'outoffuel', ambpenalty: 'penalty,specialpenalty', ambout: 'damageout,failureout,damagedq,failuredq,disqualified',
-    ambrefuel: 'refuelled', ambtyres: 'tyrenew,tyrechange', ambrepair: 'repaired,failurerepaired', ambwinner: 'winner', ambpodium: 'podium', ambnextheat: 'nextheat,nextfinal' };
-  ok('each of the 13 new sounds waits for exactly the moments it says (the table of release 2)', Object.keys(table).length === 13 && Object.keys(table).every(id => by(id) && by(id).on.join() === (table as Record<string, string>)[id]));
-  ok('a critical state and a critical failure give the alarm; a failure of any kind gives the bang (both for a critical failure)', by('ambdamagecrit').on.join() === 'damagecritical,failurecritical' && by('ambfailure').on.join() === 'failure,failurecritical');
-  ok('a car that is out: retired by damage or a failure, thrown out by damage or a failure, or disqualified', by('ambout').on.join() === 'damageout,failureout,damagedq,failuredq,disqualified');
-  ok('the winner has an Only if box with places and gaps', A.conditionsOf(by('ambwinner')).top && A.conditionsOf(by('ambwinner')).gap);
-  ok('the heat horn is for the next heat and for the next final', by('ambnextheat').on.join() === 'nextheat,nextfinal');
-  // a short race: what the announcer says goes through the channel, and the sounds of that moment play
-  const { createRace } = require('../renderer/engine.js');
-  const ent = [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 'b', driverName: 'Sam' }], eng = createRace({ type: 'race', laps: 2, minLap: 1000, entries: ent }), an = A.create({ lapSound: true, lapLimit: 2 }), evs: AmbientTestEvent[] = [];
-  const obs = (ctx: unknown) => an.observe(eng, ctx).forEach((e: AmbientTestEvent) => evs.push(e));
-  obs({ phase: 'ready' }); for (let n = 1; n <= 5; n++) obs({ phase: 'countdown', lights: n });
-  eng.start(0); obs({ phase: 'running' }); eng.cross(0, 5000); obs({ phase: 'running' }); eng.cross(1, 5800); obs({ phase: 'running' }); eng.cross(0, 10000); obs({ phase: 'running' }); eng.cross(1, 11000); obs({ phase: 'running' }); obs({ phase: 'finished' });
-  fake(); const every = setOf(Object.fromEntries(A.AMBIENT.map((d: AmbientTestDef) => [d.id, snd(FILE)])), { ambMax: 16 });
-  evs.forEach(e => Sound.say(every, e.call, e.vars, rnd0, undefined, e.facts));
-  const played: Record<string, number> = {}; S.amb.log.forEach((x: { id: string }) => { played[x.id] = (played[x.id] || 0) + 1; });
-  ok('a short race goes through the channel: five start lights, lights out, a sound for each of the four laps, the crowd that begins at lights out, the finish, the winner and the podium; and not the sounds of what did not happen', played.ambbeep === 5 && played.amblightsout === 1 && played.ambpass === 4 && played.ambfinish === 1 && played.ambwinner === 1 && played.ambpodium === 1 && played.amblastlap === 1 && played.ambcrowd === 1 && !played.ambparaddock && !played.ambrain && !played.ambpitin && !played.ambdamagehit && !played.ambout && !played.ambtokenout && !played.ambnextheat);
-  Sound.stop();
-}
 
 // ---- release 3: sounds that keep playing (loops), with a fade in and a fade out, and the weather ----
 {

@@ -2,7 +2,7 @@
 //  - Service Interval: the number of laps after which the car needs servicing (a setting of the car; empty = no interval).
 //  - Laps Driven: every lap saved with the car (counted by the database, as before).
 //  - Laps Since Last Interval: the laps saved since the car was last serviced (also counted by the database; Reset in the form starts again at 0 and notes the date).
-//  - Mileage: the distance the car has driven, worked out as the Car Mileage card of Home does (the laps that count, times the length of the lane of every lap).
+//  - Mileage: the distance the car has driven, worked out from its laps (the laps that count, times the length of the lane of every lap).
 // 1.33.0: Services Done (kept: a count of the Resets), and worked out from the laps, the sessions and the tracks each time (not kept, so they always match your races): Mileage Since Last Service, Last Driven,
 // Sessions Driven, Wins, Deslots, Fastest Lap Ever and the laps, best lap and average lap per track (see details()).
 // 1.34.0: dueList() for the Service Due card on Home.
@@ -58,17 +58,26 @@ const CarStatsLib = (function (root: any) {
     if (!Number.isFinite(at)) return true;
     return !(Date.parse(((lap && lap.date) || fallbackDate)!) <= at);
   };
-  const libs = () =>
-    typeof module !== 'undefined' ? { S: require!('./stats.js'), H: require!('./homestats.js') } : { S: root.Stats, H: root.HomeStats };
+  const stats = (): typeof StatsLib => (typeof module !== 'undefined' ? require!('./stats.js') : root.Stats);
   // how many times the car was serviced: the count that is kept (Services Done), and for a car that was serviced before the count existed, the one service its date tells of
   const servicesOf = (car: CarStatsCar): number => {
     const n = whole(car && car.servicesDone);
     return n !== null ? Math.max(0, n) : Number.isFinite(Date.parse((car && car.serviceDate)!)) ? 1 : 0;
   };
-  // { laps, distance (metres, or null when no track of a lap has a length) } of a list of laps of one car (the laps that count, as the Car Mileage card of Home does)
+  // { laps, distance (metres, or null when no track of a lap has a length) } of a list of laps of one car (the laps that count: not invalid, too slow or late)
   const mileageOf = (list: SF.LapFields[], tracks: SF.Track[] | null | undefined): { laps: number; distance: number | null } => {
-    const m = list.length ? libs().H.mileage({ laps: list, tracks: tracks || [], carName: () => 'car' }) : [];
-    return m.length ? { laps: m[0].laps, distance: m[0].distance } : { laps: 0, distance: 0 };
+    const byTrack = new Map<string | undefined, SF.LapFields[]>();
+    for (const l of list)
+      if (Number(l.time) > 0 && Number.isFinite(Number(l.time)) && !l.invalid && !l.tooSlow && !l.late)
+        byTrack.set(l.trackId, [...(byTrack.get(l.trackId) || []), l]);
+    let laps = 0,
+      distance: number | null = byTrack.size ? null : 0;
+    byTrack.forEach((own, trackId) => {
+      laps += own.length;
+      const d = stats().figures(own, (tracks || []).find(t => t.id === trackId) || {}, '').distance;
+      if (d !== null) distance = (distance || 0) + d;
+    });
+    return { laps, distance };
   };
   const mileage = (laps: SF.LapFields[] | null | undefined, tracks: SF.Track[] | null | undefined, carId?: string) =>
     mileageOf(carId ? (laps || []).filter(l => l && l.carId === carId) : [], tracks);
@@ -82,7 +91,7 @@ const CarStatsLib = (function (root: any) {
     sessions: SF.Session[] | null | undefined,
     tracks: SF.Track[] | null | undefined
   ) {
-    const { S } = libs(),
+    const S = stats(),
       id = car && car.id,
       sess = new Map<string, Partial<SF.Session>>((sessions || []).filter(Boolean).map(x => [x.id, x]));
     const mine = id ? (laps || []).filter((l: SF.LapFields) => l && l.carId === id) : [],

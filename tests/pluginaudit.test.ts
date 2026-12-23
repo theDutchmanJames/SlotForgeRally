@@ -1,19 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const P=require('../pluginpackage'),{Store}=require('../pluginstore'),Packs=require('../contentpacks'),D=require('../renderer/plugindisplay'),E=require('../renderer/engine');
-/** A car as ruleplugin.js context reads it: its lap times and the laps that do not count (bad, invalid, removed, pit laps). */
-interface PluginAuditCar { laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[] }
+const P=require('../pluginpackage'),{Store}=require('../pluginstore'),Packs=require('../contentpacks'),D=require('../renderer/plugindisplay');
 const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
 
-test('rule pace statistics use the latest eligible laps without copying an entire endurance history',()=>{
- const Rules=require('../renderer/ruleplugin'),car: PluginAuditCar={laps:Array.from({length:220},(_,i)=>5000+i),bad:[],invalid:[219,215],removed:[218],pitLaps:[217]};car.bad[216]=true;
- const expected=car.laps.filter((_: number,i: number)=>!car.bad[i]&&!car.invalid.includes(i)&&!car.removed.includes(i)&&!car.pitLaps.includes(i)).slice(-100).sort((a: number,b: number)=>a-b),ctx=Rules.context(car);
- assert.equal(ctx.averageMs,expected.reduce((a: number,b: number)=>a+b,0)/100);assert.equal(ctx.medianMs,(expected[49]+expected[50])/2);assert.equal(ctx.bestMs,expected[0]);assert.equal(ctx.lap,220);
- let reads=0;const history=new Proxy(Array(100000).fill(5000),{get(target,key){if(/^\d+$/.test(String(key)))reads++;return (target as unknown[] & Record<string | symbol, unknown>)[key];}});
- assert.equal(Rules.context({laps:history}).medianMs,5000);assert(reads<=100,'A clean long race needs only the latest 100 lap values');
-});
-
 test('verified package and registry must describe the same plugin',()=>{
- const store=new Store(path.join(root,'metadata'),'1.99.2'),pack=require('../tools/fixtures/display-plugin.cjs').make();store.install(pack);
+ const store=new Store(path.join(root,'metadata'),'1.99.2'),pack=require('../tools/fixtures/rally-display-plugin.cjs').make();store.install(pack);
  const disk=JSON.parse(fs.readFileSync(store.file,'utf8'));disk.plugins[0].current.manifest.name='Altered manifest';fs.writeFileSync(store.file,JSON.stringify(disk));
  const loaded=new Store(store.root,'1.99.2');assert.equal(loaded.error,'');
  assert.throws(()=>loaded.verify(pack.manifest.id),/manifest|metadata/i);
@@ -25,13 +15,6 @@ test('content-pack rollback cannot change pack identity',()=>{
  store.install(pack);store.install({...pack,manifest:{...pack.manifest,version:'1.1.0'}});
  const disk=JSON.parse(fs.readFileSync(store.file,'utf8'));disk.packs[0].previous.manifest.id='another.pack';fs.writeFileSync(store.file,JSON.stringify(disk));
  const loaded=new Packs.Store(store.file,'1.99.2');assert.match(loaded.error,/rollback identity/i);assert.throws(()=>loaded.rollback('test.pack'));
-});
-
-test('native disqualified heats do not acquire plugin score fields',()=>{
- const entries=[{driverId:'a',driverName:'James'},{driverId:'b',driverName:'Sam'}];
- const heat=E.createHeatRace({participants:entries,schedule:[[{p:0,lane:0},{p:1,lane:1}]],lanes:2,resultBy:'points',points:[10,8]});
- const race=E.createRace({type:'race',laps:20,entries:heat.entries()});race.start(0);race.cross(0,10000);race.cross(1,11000);race.stop(11000);race.cars[0].dq=true;heat.record(race);
- assert(heat.overall().every((row: object)=>!Object.hasOwn(row,'pluginPoints')));
 });
 
 test('tool remains locked through display refresh and empty numeric input stays empty',async()=>{
@@ -57,6 +40,6 @@ test('tool remains locked through display refresh and empty numeric input stays 
 });
 
 test('a timing plugin is refused with a clear message: Rally times with its own interfaces only',()=>{
- const pack=require('../tools/fixtures/display-plugin.cjs').make();pack.manifest.timing={api:1,label:'Sensors',channels:2,inputs:['lap'],outputs:[],simulation:true};
+ const pack=require('../tools/fixtures/rally-display-plugin.cjs').make();pack.manifest.timing={api:1,label:'Sensors',channels:2,inputs:['lap'],outputs:[],simulation:true};
  assert.throws(()=>P.validate(pack),/does not support timing plugins/);
 });

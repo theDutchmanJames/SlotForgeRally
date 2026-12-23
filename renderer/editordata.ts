@@ -112,30 +112,5 @@
     ed.previewLoads = new Map();
     await refresh(api, ed);
   }
-  async function setupHistory(api: SF.Api, kind: string, options: Record<string, unknown> = {}) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        let cursor = null,
-          first;
-        const items = [];
-        do {
-          const page: any = await api.editorRead!(kind, kind === 'rival-laps' ? 'laps' : 'sessions', { ...options, cursor }); // any: wire data (a page of db:editor-read)
-          first ||= page;
-          items.push(...page.items);
-          cursor = page.next;
-        } while (cursor);
-        return { ...first, items, next: null };
-      } catch (error: unknown) {
-        if (
-          attempt === 2 ||
-          !(
-            (error as Error & { code?: string }).code === 'CATALOGUE_CHANGED' ||
-            /catalogue changed/i.test((error as Error & { code?: string }).message)
-          )
-        )
-          throw error;
-      }
-    }
-  }
-  return { choices, needed, refresh, load, setupHistory };
+  return { choices, needed, refresh, load };
 });

@@ -27,7 +27,7 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: unknown) => call(port, 'POST', u, d);
   let r = await get('/');
   ok('the app page is served', r.code === 200 && r.type!.includes('text/html') && r.text.includes('<main id="view">'));
-  r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('createRace'));
+  r = await get('/stagesources.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('StageSources'));
   r = await get('/styles.css'); ok('...and styles', r.code === 200 && r.type!.includes('css'));
   for (const asset of ['inter/Inter[opsz,wght].ttf','barlowcondensed/BarlowCondensed-Black.ttf','robotomono/RobotoMono[wght].ttf']) {
     r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type!.includes('font/') && r.text.length > 1000);

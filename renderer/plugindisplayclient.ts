@@ -1,5 +1,5 @@
 // Only the main renderer asks the supervised worker for views. Remote displays
-// receive the resulting data through LiveShare; they never execute plugin code.
+// receive the resulting data with the frame; they never execute plugin code.
 const PluginDisplayClient = (() => {
   const D = PluginDisplay,
     demands = new Map(),
@@ -10,9 +10,9 @@ const PluginDisplayClient = (() => {
     catalogAt = 0,
     page: SF.PluginDisplayPage | null = null;
   // (a rally: the one that is running, or a sample of the editor)
-  const running = (S: any) => typeof LiveHost !== 'undefined' && S.rally === LiveHost.frame(); // any: what the widgets draw from
-  const session = (S: any) => (S.rally ? (running(S) ? 'rally' : 'rally-sample') : String(S.raceId || (S.preview ? 'preview' : 'race'))); // any: the same
-  function read(req: { key: string }, S: { raceId?: unknown; preview?: unknown; rally?: SF.RallyFrame }) {
+  const running = (S: { rally: SF.RallyFrame }) => S.rally === LiveHost.frame();
+  const session = (S: { rally: SF.RallyFrame }) => (running(S) ? 'rally' : 'rally-sample');
+  function read(req: { key: string }, S: { rally: SF.RallyFrame }) {
     const owner = session(S),
       key = owner + '|' + req.key;
     demands.set(key, { req, S, owner, at: performance.now() });
@@ -63,13 +63,6 @@ const PluginDisplayClient = (() => {
       }))
     ];
   }
-  function demandLayout(layout: { widgets?: SF.Widget[] } | null | undefined, S: { raceId?: unknown; preview?: unknown }) {
-    for (const w of layout?.widgets || [])
-      if (D.TYPES.has(w.type)) {
-        const r = D.request(w);
-        if (r) read(r, S);
-      }
-  }
   /** the plugin widgets on the live screens of the running rally: asked for here, and what came back (it goes along with the frame) */
   function rallyViews(
     layouts: { widgets?: SF.Widget[]; stage: number | null }[],
@@ -86,12 +79,6 @@ const PluginDisplayClient = (() => {
             if (r) out[r.key] = read(r, S) || { error: 'Loading…' };
           }
     return Object.keys(out).length ? out : null;
-  }
-  function raceViews(id: string) {
-    const out = {};
-    for (const [k, v] of cache)
-      if (k.startsWith(id + '|') && demands.get(k)?.req.kind === 'widgets') (out as Record<string, unknown>)[k.slice(id.length + 1)] = v;
-    return out;
   }
   function editor() {
     if (typeof state === 'undefined' || !state.editing || !document.getElementById('canvas')) return;
@@ -126,7 +113,7 @@ const PluginDisplayClient = (() => {
     busy = true;
     try {
       if (Date.now() - catalogAt > 5000) await refresh();
-      // One bounded batch per context, at most two contexts (race + preview).
+      // One bounded batch per context, at most two contexts (the rally and the sample of the editor).
       const owners = [...new Set([...demands.values()].map(v => v.owner))].slice(0, 2);
       for (const owner of owners) {
         const all = [...demands.values()].filter(v => v.owner === owner),
@@ -139,7 +126,7 @@ const PluginDisplayClient = (() => {
         let result;
         try {
           result = await api.pluginDisplayRender(
-            S.rally ? RallyPlugins.snapshot(S.rally, S.nowUs ?? S.rally.at.us, !running(S)) : D.snapshot(S),
+            RallyPlugins.snapshot(S.rally, S.nowUs ?? S.rally.at.us, !running(S)),
             batch.map(x => x.req)
           );
         } catch (e: unknown) {
@@ -172,8 +159,6 @@ const PluginDisplayClient = (() => {
     refresh,
     read,
     options,
-    demandLayout,
-    raceViews,
     rallyViews,
     catalog: () => catalog,
     setPage: (p: SF.PluginDisplayPage | null) => {

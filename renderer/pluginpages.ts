@@ -27,8 +27,7 @@ async function renderPluginPages(box: HTMLElement) {
     kind: selected.kind,
     plugin: selected.p.id,
     item: selected.d.id,
-    settings: values,
-    lane: null
+    settings: values
   });
   // the rally that is running, else the sample rally
   let sample: any = null; // any: what the widgets draw from

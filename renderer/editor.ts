@@ -446,7 +446,7 @@ const COND_SLOTS = [
   ['windspeed', 'Wind speed'],
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
-const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
+const TYRE_SLOTS = WxW.TYRES.map(t => [t.code, `${t.name} (${t.code})`]);
 const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>): any[] =>
   // any: [key, name] of a picture; a fuel set counts its keys
   d.kind === 'classes' || d.kind === 'stages'
@@ -462,7 +462,7 @@ const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>): any[] =>
         : d.kind === 'tyres'
           ? TYRE_SLOTS
           : d.kind === 'weather'
-            ? Wx.STATES
+            ? WxW.STATES
             : d.kind === 'conditions'
               ? COND_SLOTS
               : d.kind === 'fuel'

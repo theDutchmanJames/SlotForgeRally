@@ -6,14 +6,12 @@ interface DsFrame {
   counter: number;
   timeTicks: number;
 }
-// Phase 2 (race night, 2.3.0): the sensor test, the virtual DS box, the DS choice of what a pause does with laps that are driven during it,
+// Phase 2 (race night, 2.3.0): the virtual DS box,
 // timing hardware that is found when it is plugged in, and the setup guide of a fresh install.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const DsSim = require('../renderer/dssim.js'),
   P = require('../renderer/dsprotocol.js'),
-  DS = require('../renderer/dstiming.js'),
-  E = require('../renderer/engine.js'),
   HD = require('../renderer/hwdetect.js');
 
 // ---- the virtual DS box ----
@@ -40,85 +38,6 @@ test('the virtual DS box sends frames the DS decoder accepts: a marker per lane,
       );
     }
   }
-});
-
-// ---- DS: keep the laps of a pause ----
-function packet(lane: number, n: number, ticks: number) {
-  return DsSim.frame({ model: 'ds300', seq: n, lane, counter: n, ms: ticks / 10 });
-}
-function rig(counts: boolean) {
-  let at = 0;
-  const r = E.createRace({ type: 'race', laps: 30, entries: [{ lane: 0 }, { lane: 1 }] });
-  const link = DS.createLink({ now: () => at }),
-    ignored: number[] = [],
-    held: number[] = [];
-  link.setConnected(true, 'ds300');
-  const b = DS.bind({
-    link,
-    engine: () => r,
-    phase: () => r.status,
-    lanes: 2,
-    crossCar: (i: number, t: number | null | undefined, _held: boolean, o: unknown) => r.cross(i, t === undefined ? at : t, o),
-    onFault: () => {},
-    onIgnored: (l: number) => ignored.push(l),
-    pauseCounts: () => counts,
-    onHeld: (l: number) => held.push(l)
-  });
-  return {
-    r,
-    b,
-    ignored,
-    held,
-    send(t: number, lane: number, n: number, ticks: number) {
-      at = t;
-      link.feed(packet(lane, n, ticks));
-    },
-    start() {
-      r.start(0);
-      b.sync();
-    },
-    pause(t: number) {
-      at = t;
-      r.pause(t);
-      b.sync();
-    },
-    resume(t: number) {
-      at = t;
-      r.resume(t);
-      return b.flushHeld();
-    }
-  };
-}
-
-test('DS, "keep those laps": laps driven during a pause are added on resume with the times the box measured', () => {
-  const h = rig(true);
-  h.start();
-  h.send(100, 1, 1, 50000);
-  h.send(5100, 1, 2, 50000);
-  h.pause(6000);
-  h.send(10100, 1, 3, 50000);
-  h.send(15100, 1, 4, 50000);
-  assert.deepEqual(h.held, [1, 1]);
-  assert.equal(h.r.cars[0].laps.length, 1, 'not yet: Timing is paused');
-  assert.equal(h.resume(16000), 2, 'added on resume');
-  const c = h.r.cars[0];
-  assert.equal(c.laps.length, 3);
-  assert.deepEqual(c.laps.slice(1).map(Math.round), [5000, 5000], 'the box measured them');
-  assert.deepEqual(c.resumedLaps || [], [], 'a lap the box timed is not "the first lap after a pause"');
-  h.send(20100, 1, 5, 50000);
-  assert.equal(Math.round(c.laps[3]), 5000, 'the next lap carries on with the box time, not the time since the resume');
-  assert.equal(h.b.held(), 0);
-});
-
-test('DS, "do not count" (the standard): crossings during a pause are reported, not added', () => {
-  const h = rig(false);
-  h.start();
-  h.send(100, 1, 1, 50000);
-  h.pause(2000);
-  h.send(5100, 1, 2, 50000);
-  assert.deepEqual(h.ignored, [1]);
-  assert.equal(h.resume(6000), 0);
-  assert.equal(h.r.cars[0].laps.length, 0);
 });
 
 // ---- hardware found when it is plugged in ----

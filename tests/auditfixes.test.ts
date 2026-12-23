@@ -72,12 +72,6 @@ test('importing races that are already here skips them, so the same file twice d
   assert(has(T, 'already here</b> and skipped'));
 });
 
-test('the race: judged when stopped after the end', () => {
-  const eng = code('renderer/engine.js');
-  assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
-  assert(has(eng, 'if (MAND && judged) msJudge(c, i, t);') && has(eng, 'if (P.dqUnserved && judged)'));
-});
-
 test('hardware: the heartbeat, and a device that is plugged in during a race', () => {
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   const HD = require('../renderer/hwdetect.js');
@@ -137,37 +131,7 @@ test('Phones: logins that last, private settings, a stream that is made again', 
   }
 });
 
-test('Speed: results remembered while nothing changed, one query per session, one request per records page, paint in two phases', () => {
-  const E = require('../renderer/engine.js'),
-    M = require('../renderer/multiclass.js');
-  // the overall result of heats: remembered, but each caller gets copies, and a new heat counts
-  const people = ['A', 'B', 'C'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
-  const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]], resultBy: 'points', points: [10, 8, 6] });
-  const run = () => {
-    const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() });
-    q.start(0);
-    q.cross(0, 5000);
-    q.cross(0, 10000);
-    q.cross(1, 6000);
-    q.cross(1, 12000);
-    return q;
-  };
-  H.record(run());
-  const a = H.overall();
-  a[0].points = 999;
-  assert.notEqual(H.overall()[0].points, 999, 'a caller cannot change what is remembered');
-  const before = JSON.stringify(H.overall());
-  H.record(run());
-  assert.notEqual(JSON.stringify(H.overall()), before, 'a new heat is counted');
-  // class standings: a crossing changes them at once
-  const p = M.clean({ name: 'x', classes: [{ id: 'gt', name: 'GT' }, { id: 'pr', name: 'P' }] });
-  const r = E.createRace({ type: 'race', laps: 10, endRule: 'all', skipFirst: false, multiclass: p, entries: [{ lane: 0, driverId: 'a', raceClass: 'gt' }, { lane: 1, driverId: 'b', raceClass: 'gt' }], classPoints: [10, 8] });
-  r.start(100);
-  r.cross(1, 8100);
-  assert.equal(r.classStandings()[0].car.driverId, 'b');
-  r.cross(0, 8200);
-  r.cross(0, 12000);
-  assert.equal(r.classStandings()[0].car.driverId, 'a', 'not the remembered order');
+test('Speed: one query per session, paint in two phases', () => {
   // one query for the fields of a session, as the field-by-field read gives them
   const C = require('../sqlite-catalogue.js');
   const rows = [
@@ -195,40 +159,7 @@ test('Speed: results remembered while nothing changed, one query per session, on
   assert(has(code('renderer/rows.js'), 'root.WidgetView.fitCells(viewCells);'), 'leaderboard cells fitted together');
 });
 
-test('Safety nets (2.5.2) and the follow-up audit: Retire, rescued results, writes counted', () => {
-  const E = require('../renderer/engine.js');
-  // Retire car: out with its laps, the race no longer waits; Undo starts the timing again; the last car ends the race
-  const r = E.createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ lane: 0 }, { lane: 1 }] });
-  r.start(0);
-  r.cross(0, 100);
-  r.cross(1, 100);
-  r.cross(0, 5000);
-  r.cross(1, 5200);
-  assert.equal(r.retire(1, 6000), true);
-  assert.equal(r.cars[1].retiredBy, 'director');
-  assert.equal(r.cross(1, 10000), false, 'a retired car counts no laps');
-  assert.equal(r.unretire(1, 11000), true);
-  assert.equal(r.cross(1, 12000), false, 'its first crossing after Undo starts the timing');
-  assert.equal(r.cross(1, 17000), true);
-  const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: [{ lane: 0 }, { lane: 1 }] });
-  q.start(0);
-  q.cross(0, 100);
-  q.cross(1, 100);
-  q.cross(0, 5000);
-  q.cross(0, 9000);
-  q.retire(1, 9500);
-  assert.equal(q.status, 'finished', 'retiring the last car still racing ends the race');
-  // a DNF is kept in the heat result
-  const people = ['A', 'B'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x }));
-  const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], resultBy: 'laps' });
-  const h = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() });
-  h.start(0);
-  h.cross(0, 100);
-  h.cross(1, 100);
-  h.cross(0, 5000);
-  h.retire(1, 6000);
-  h.cross(0, 9000);
-  assert.equal(H.record(h).rows.find((x: { participant: number }) => x.participant === 1).dnf, true);
+test('Safety nets (2.5.2) and the follow-up audit: rescued results, writes counted', () => {
   // a rescued race is skipped on import when it was saved here after all; the links it keeps stay
   const T = require('../transfer.js');
   const bundle = {

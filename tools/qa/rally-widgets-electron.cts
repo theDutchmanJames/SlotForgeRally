@@ -23,7 +23,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 // the page: the app's own styles and widget scripts, the rally engine, and the new files
 const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]),
-  from = scripts.indexOf('weather.js'),
+  from = scripts.indexOf('settingsindex.js') + 1,
   to = scripts.indexOf('canvas.js');
 const ENGINE = ['units', 'ruling', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
 const NEW = [

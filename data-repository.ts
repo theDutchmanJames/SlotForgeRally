@@ -25,10 +25,8 @@ class DataRepository {
     }));
   }
   editorRead(kind: string, entity: string, value: unknown) {
-    const history = require('./setup-history-read');
-    return history.KINDS.includes(kind)
-      ? history.json(this.db, kind, entity, value)
-      : require('./editor-read').read(require('./editor-read').jsonSource(this.db), kind, entity, value);
+    const E = require('./editor-read');
+    return E.read(E.jsonSource(this.db), kind, entity, value);
   }
   referencePage(entity: string, options: unknown) {
     return require('./reference-read').jsonPage(this.db, entity, options);
