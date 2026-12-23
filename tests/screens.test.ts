@@ -11577,7 +11577,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await new Promise(r => setTimeout(r, 15));
       return E('view').innerHTML;
     };
-    const gridNow = () => run<string>('JSON.stringify(HomeGrid.gridOf(state.settings))'),
+    const gridNow = () => run<string>('JSON.stringify(HomeCards.Grid.gridOf(state.settings))'),
       spots = () =>
         JSON.parse(gridNow())
           .boards.map((b: DHomeBoard) => `${b.opt.card}@${b.c}.${b.r}:${b.w}x${b.h}`)
@@ -11710,7 +11710,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...a tick is saved with the card',
       JSON.parse(gridNow()).boards[4].opt.go_rules === true &&
         JSON.parse(gridNow()).boards[4].opt.go_help === false &&
-        run('HomeGrid.shortcutsOf(HomeGrid.gridOf(state.settings).boards[4]).map(s => s.key).join()') ===
+        run('HomeCards.Grid.shortcutsOf(HomeCards.Grid.gridOf(state.settings).boards[4]).map(s => s.key).join()') ===
           'results,drivers,slotcars,tracks,setup,rules'
     );
     hh = await click({ hsel: '0' });
@@ -12045,7 +12045,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await wait(soft(type) ? 90 : 15);
       return E('view').innerHTML;
     };
-    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeGrid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
+    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeCards.Grid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
       cell = (k: string) => E('hmc-' + k).innerHTML,
       IMG = 'data:image/png;base64,AAAA';
     store.tracks = [{ id: 't1', name: 'Living room', lanes: 2, length: 10, laneModifier: 'none' }];
@@ -12152,7 +12152,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       '...what was saved is the grid that holds together',
-      JSON.stringify(savedCalls[savedCalls.length - 1].homeGrid) === run('JSON.stringify(HomeGrid.gridOf(state.settings))')
+      JSON.stringify(savedCalls[savedCalls.length - 1].homeGrid) === run('JSON.stringify(HomeCards.Grid.gridOf(state.settings))')
     );
     hh = await change({ hopt: 'track' }, '9999', 'number');
     say(
@@ -12469,7 +12469,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await wait(soft(type) ? 90 : 15);
       return E('view').innerHTML;
     };
-    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeGrid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
+    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeCards.Grid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
       cell = (k: string) => E('hmc-' + k).innerHTML;
     const yr = new Date().getFullYear(),
       at = (y: number, d: string) => `${y}-${d}T19:00:00.000Z`,
@@ -12778,7 +12778,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await E('view').onclick({ target: { closest: (sel: string) => (sel === 'button' ? { id: dataset.id || '', dataset } : null) } });
       await wait(40);
     };
-    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeGrid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
+    const board = (k: string) => JSON.parse(run('JSON.stringify(HomeCards.Grid.gridOf(state.settings))')).boards.find((b: DHomeBoard) => b.opt.card === k),
       cell = (k: string) => E('hmc-' + k).innerHTML,
       PIC = 'data:image/png;base64,PORSCHE';
     store.tracks = [{ id: 't1', name: 'Living room', lanes: 2, length: 10, laneModifier: 'none' }];
