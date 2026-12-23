@@ -292,6 +292,33 @@ test('personal bests per driver, car and stage; practice is kept apart and never
   assert.equal(b.read('runs', { context: 'practice' }).runs.length, 1);
 });
 
+test('the figures of Home: totals, wins, cars, weeks and the best times since Monday', async (t: Ctx) => {
+  const b = await open(t),
+    f = fill(b, 'final'),
+    h = b.read('home', { now: f.wall }),
+    real = f.rally.events.flatMap((e: Any) => e.runs.map((r: Any) => ({ ...r.run, event: e.event }))),
+    of = (name: string) => h.drivers.find((d: Any) => d.driverName === name);
+  assert.deepEqual([h.rallies, h.since, h.runs, h.stages], [3, '2026-10-27', real.length, 5]);
+  assert.equal(h.weeks.length, 12);
+  assert.equal(h.weeks.reduce((a: number, n: number) => a + n, 0), real.length, 'every run is in the last 12 weeks'); // prettier-ignore
+  assert.equal(h.cars.reduce((a: number, c: Any) => a + c.runs, 0), real.length); // prettier-ignore
+  assert.ok(h.cars.every((c: Any, i: number) => !i || h.cars[i - 1].runs >= c.runs) && h.cars[0].distanceM > 0);
+  // rally wins are the leaders of the final rallies, class wins the first of each class
+  const won = b.read('events').filter((e: Any) => e.state === 'final' && e.summary.leader).map((e: Any) => e.summary.leader.driverName); // prettier-ignore
+  assert.deepEqual(
+    h.drivers.reduce((a: number, d: Any) => a + d.rallyWins, 0),
+    won.length
+  );
+  assert.ok(won.every((n: string) => of(n).rallyWins > 0 && of(n).classWins > 0 && of(n).year.rallyWins === of(n).rallyWins));
+  assert.ok(h.drivers.reduce((a: number, d: Any) => a + d.stageWins, 0) >= 5);
+  // since Monday: each driver and car once per stage, the fastest first
+  const s1 = h.week.filter((r: Any) => r.stageId === 'forest-loop');
+  assert.ok(s1.length > 10 && s1.every((r: Any, i: number) => !i || s1[i - 1].us <= r.us));
+  assert.deepEqual([s1[0].driverName, s1[0].us], ['Pieter Jansen', 41860000]);
+  assert.deepEqual(b.read('home', { now: Date.UTC(2020, 0, 5) }).week, []);
+  assert.throws(() => b.read('home', { now: 'x' }), code('RALLY_INVALID'));
+});
+
 test('a simulated rally is stored, but is in no record, personal best or run history', async (t: Ctx) => {
   const b = await open(t);
   b.send('rallyEventSave', { event: night('demo', { simulated: true }) });
@@ -301,6 +328,7 @@ test('a simulated rally is stored, but is in no record, personal best or run his
   b.send('rallyRunSave', { eventId: 'n1', run: { ...runOf('e2', 2, 21, DAY), sim: true } });
   assert.equal(b.read('run', 'demo', 'e1@2').shownUs, 20000000);
   assert.deepEqual([b.read('records', {}), b.read('bests', {}), b.read('runs', {}).runs], [[], [], []]);
+  assert.deepEqual((({ rallies, runs, week, cars }) => [rallies, runs, week, cars])(b.read('home', {})), [0, 0, [], []]);
   assert.equal(b.read('events').find((e: Any) => e.eventId === 'demo').simulated, true);
 });
 

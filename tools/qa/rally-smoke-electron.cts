@@ -47,7 +47,7 @@ if (!process.versions.electron) {
       if (done || !win.webContents.getURL().endsWith('index.html')) return;
       done = true;
       const run = (code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
-      const home = (what: string) => run(`const t0=Date.now();let b;while(!(b=document.querySelector('[data-rh="${what}"]'))&&Date.now()-t0<15000)await new Promise(r=>setTimeout(r,100));if(!b)throw Error('No button ${what} on Home');b.click();while(state.tab!=='hall'||!document.querySelector('.rh-sd'))await new Promise(r=>setTimeout(r,50));`); // prettier-ignore
+      const home = (what: string) => run(`const t0=Date.now();let b;while(!(b=document.querySelector('[data-hdo="${what}"],[data-ready="${what}"]'))&&Date.now()-t0<15000)await new Promise(r=>setTimeout(r,100));if(!b)throw Error('No button ${what} on Home');b.click();while(state.tab!=='hall'||!document.querySelector('.rh-sd'))await new Promise(r=>setTimeout(r,50));`); // prettier-ignore
       // what is saved: from SQLite when the app has the rally storage, else from the database of the window
       const saved = () =>
         run(`const s=HallControl.session(),id=s.hall.event().id;await s.saved();
@@ -58,7 +58,10 @@ if (!process.versions.electron) {
         await wait(1000);
         await run(`localStorage.setItem('sf-hall-voice','off');`);
         if (process.env.SF_SMOKE === 'first') {
-          await run(`await HallControl.boot();`); // (no voice)
+          // a fresh install opens Home with the setup guide; without it there is "No rally yet"
+          const fresh = await run(`await HallControl.boot();state.tab='home';await render();await new Promise(r=>setTimeout(r,500));return [!!document.querySelector('#view .wz-card'),!!document.querySelector('#rm-start')];`); // prettier-ignore
+          assert.deepEqual(fresh, [true, false], 'the setup guide is shown on a fresh install');
+          await run(`await HallControl.boot();state.settings=await api.setSettings({setupGuide:'skipped'});await render();`); // (no voice, no setup guide)
           await home('demo');
           const r = await run(`const s=HallControl.session(),st=n=>s.hall.desk(n).data.state,until=async(f,ms=20000)=>{const t0=Date.now();while(!f()){if(Date.now()-t0>ms)throw Error('Too slow: '+[1,2,3,4,5].map(st));await new Promise(r=>setTimeout(r,20))}};
             s.clock.rate(20);

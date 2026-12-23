@@ -165,6 +165,7 @@ module.exports = [
   ['homegrid.test.js', 'plain'],
   ['startcard.test.js', 'plain'],
   ['homecards.test.js', 'plain'],
+  ['rallyhome.test.js', 'node-test'],
   ['boardorder.test.js', 'plain'],
   ['viewset.test.js', 'plain'],
   ['picture.test.js', 'plain'],
@@ -341,5 +342,6 @@ module.exports = [
   ['solo.test.js', 'node-test'],
   ['auditfixes.test.js', 'node-test'],
   ['qol.test.js', 'node-test'],
-  ['typescript.test.js', 'node-test']
+  ['rallylibrary.test.js', 'node-test'],
+  ['typescript.test.js', 'node-test'],
 ];

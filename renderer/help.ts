@@ -29,7 +29,7 @@ const Help = (() => {
       <li><div><b>Create a race setup</b><small>Race Setup → Race Setups. Choose the Kind of session, your track and when the race ends, then Save.</small></div></li>
       <li><div><b>Pick who drives and start</b><small>Home → Start a Race. Select the setup, drivers and cars, then Start race.</small></div></li>
     </ol>
-    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. Choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
+    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. <b>Try the demo rally</b> below opens a made-up rally with imaginary cars. For your own: choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
   </section>`;
 
   // [group heading, [folders]]; a folder is { id, title, note, body }
@@ -90,15 +90,16 @@ const Help = (() => {
         {
           id: 'home',
           title: 'The Home tab',
-          note: 'Pick a race and start it',
+          note: 'The rally of tonight, the hall and the cards',
           body: `
         <ul>
-          <li>Pick a <b>race setup</b>, then choose a <b>driver</b> and a <b>car</b> for every lane. A lane has the colour of its layout.</li>
-          <li>The start lights under the lanes light up as lanes get ready. A row says what it needs; the rest is above the button, so you know why <b>Start race</b> is greyed out.</li>
-          <li>The band at the top: the date, the track, and lights for the <b>timing hardware</b>, the network and the <b>audio set</b>.</li>
-          <li>The cards: the <b>record to beat</b> on this track, the <b>last race</b>, <b>At a glance</b>, <b>Recent races</b> (click one to open its results), <b>Fastest laps this week</b>, <b>Records on all tracks</b>, <b>Top drivers</b>, <b>Personal bests</b>, <b>Rules of this race</b> and <b>Shortcuts</b>, <b>Car Mileage</b> (laps and distance per slot car) and <b>Service Due</b> (click a car to open it), <b>Lane balance</b>, <b>Grid form</b>, <b>Head to head</b>, <b>Championship</b>, <b>Heat standings</b>, <b>Milestones</b>. Most come from saved races. <b>Weather</b>, <b>Tyres Available</b> and <b>Notes</b> are for show: you type them in <b>Customize</b>, as <b>Countdown</b>.</li>
-          <li><b>Customize</b>, in the band, sets up the cards like the Leaderboard page: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
-          <li>When a race was stopped by a crash or a power cut, a note at the top offers <b>Resume the race</b> (it comes back paused, press Space to go on; a heat race keeps its finished heats), <b>Save what was recorded</b> or <b>Delete it</b>.</li>
+          <li><b>Start the rally</b> shows the rally of tonight with a slot for every stage: who drives, the time, who is next and the timing. The button follows the rally: <b>Start the rally</b>, <b>Open Hall Control</b>, <b>Resume the rally</b>. With no rally yet there is <b>New rally</b>, and four ready-made starts.</li>
+          <li>A stage without timing: <b>Start anyway</b>, or type its times in by hand.</li>
+          <li>The <b>Demo rally</b> runs on the virtual hall, without hardware. Its runs never count for records, and one click deletes it.</li>
+          <li>The three lights in the main bar: <b>Timing</b>, <b>Next run</b> and <b>Sharing</b>. Click them to see what is checked, and what to do about it.</li>
+          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more. A rally night, a night with nothing planned and practice each have their own cards.</li>
+          <li><b>Customize</b> sets them up: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
+          <li>When the app stopped during a rally, a note says so. <b>Resume the rally</b> puts every stage back where it was. A car that was running is called again, or its stopwatch time is typed.</li>
         </ul>`
         },
         {
@@ -156,12 +157,12 @@ const Help = (() => {
         {
           id: 'find',
           title: 'Find (Ctrl K)',
-          note: 'Every driver, car, track, race, setting and Help topic',
+          note: 'Every driver, car, stage, rally, setting and Help topic',
           body: `<ul>
           <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
-          <li>The best match comes first, with what belongs to it: the races on a track, the team and races of a driver. The chips show one kind (Drivers, Races, Help…).</li>
-          <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its races</b>, <b>Race with it: Home</b>, <b>The standings</b>).</li>
-          <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the race, Back up now, Add a driver…). Type <b>&gt;</b> to see only the things to do.</li>
+          <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
+          <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
+          <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. Type <b>&gt;</b> to see only the things to do.</li>
           <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
         </ul>`
         },
@@ -446,7 +447,7 @@ const Help = (() => {
           note: 'Lights, flags and the first lap',
           body: `
         <ul>
-          <li>A fresh install shows the <b>setup guide</b> on Home: track, drivers, cars, timing hardware (connect it right there), lanes and sensors, commentary, and a 3-lap test race. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help starts it again.</li>
+          <li>A fresh install shows the <b>setup guide</b> on Home: your stages, drivers, cars and classes, what times each stage, a sensor check, commentary, and a test run (without any hardware too: the virtual hall drives imaginary cars). Every step can be skipped, and its light opens it again. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help can start it again.</li>
           <li>Press <b>Space</b> (or Start). The five lights come on one by one, then go out after a random time between the shortest and longest <b>Start Lights Off Timer</b> values. The race starts as the lights go out.</li>
           <li>Lights follow the racing flags: green while racing, yellow under yellow and red under a red flag.</li>
           <li><b>After a red flag</b> is either Start immediately or Countdown Timer. A red-flag interruption marks the affected lap invalid, so it cannot make a fastest lap or record.</li>

@@ -1,5 +1,5 @@
-// (2.4.0, SlotForgeRestyle.md "Garage") the Database lists of tracks, drivers, teams and slotcars: a card that says what a thing is at a glance (a car drawn
-// in its livery with its number, a driver's helmet and callsign, a track drawn with its lanes), its figures from the races, the filters and the sorts of the
+// (2.4.0, SlotForgeRestyle.md "Garage") the Database lists of stages, drivers, teams and cars: a card that says what a thing is at a glance (a car drawn
+// in its livery with its number, a driver's helmet and callsign, a stage drawn by its type), its figures from the rallies, the filters and the sorts of the
 // Control Strip, the rows of the list, the empty card, the gearing of a car worked out, and a club list read from a CSV file.
 // Pure: it makes text and numbers only, so it can be tested without a screen. renderer/database/manager.js draws it and wires the buttons.
 const GarageLib = (function (root: any) {
@@ -102,58 +102,6 @@ const GarageLib = (function (root: any) {
     });
     return best + 1;
   }
-  const RACES = new Set(['race', 'heats']);
-  // the figures of every driver, car and track from the saved sessions: races, wins, the best lap, when last raced; a track's record and who holds it
-  function statsOf(sessions: unknown) {
-    const drivers = new Map(),
-      cars = new Map(),
-      tracks = new Map(),
-      teams = new Map();
-    const row = (m: any, id: any) => {
-      // any: one of the maps of statsOf (the loop below takes them from a mixed list); any: an id of a driver, a car, a track or a team
-      if (!m.has(id)) m.set(id, { races: 0, wins: 0, best: 0, last: '', laps: 0, holder: '' });
-      return m.get(id);
-    };
-    for (const s of Array.isArray(sessions) ? sessions : []) {
-      if (!s) continue;
-      const date = String(s.date || ''),
-        win = RACES.has(s.sessionType),
-        seenD = new Set(),
-        seenC = new Set(),
-        seenT = new Set();
-      const t = s.trackId ? row(tracks, s.trackId) : null;
-      if (t) {
-        t.races++;
-        if (date > t.last) t.last = date;
-      }
-      for (const st of Array.isArray(s.standings) ? s.standings : []) {
-        if (!st) continue;
-        const best = Number(st.best) > 0 ? Number(st.best) : 0,
-          won = win && Number(st.pos) === 1 && !st.dq;
-        for (const [m, id, seen] of [
-          [drivers, st.driverId, seenD],
-          [cars, st.carId, seenC],
-          [teams, st.teamId, seenT]
-        ]) {
-          if (!id) continue;
-          const r = row(m, id);
-          if (!seen.has(id)) {
-            r.races++;
-            seen.add(id);
-            if (won) r.wins++;
-          }
-          if (best && (!r.best || best < r.best)) r.best = best;
-          if (date > r.last) r.last = date;
-          r.laps += Number(st.laps) > 0 ? Number(st.laps) : 0;
-        }
-        if (t && best && (!t.best || best < t.best)) {
-          t.best = best;
-          t.holder = String(st.driverName || st.teamName || '');
-        }
-      }
-    }
-    return { drivers, cars, tracks, teams };
-  }
   const short = (name: unknown) => {
     const p = String(name || '')
       .trim()
@@ -178,77 +126,87 @@ const GarageLib = (function (root: any) {
   };
   // ---- filters and sorts of the Control Strip ----
   // [id, label, test(item, ctx)] for each list; a filter with nothing in it is left out (All stays)
-  // (what the cards of a list know of its items: database/garageactions.ts garageContext; a filter is [id, label, test, tone])
+  // (what the cards of a list know of its items: database/garageactions.ts garageContext; a filter is [id, label, test, tone, colour])
   type GarageCtx = ReturnType<typeof garageContext>;
-  type GarageFilterDef = [string, string, (i: any, c: GarageCtx) => boolean, string?]; // any: a car or a driver, by the list (each test reads its own kind)
+  type GarageFilterDef = [string, string, (i: any, c: GarageCtx) => boolean, string?, string?]; // any: a record of the list (each test reads its own kind)
   const FILTERS: Record<string, GarageFilterDef[]> = {
     slotcars: [
       ['all', 'All', () => true],
-      ['ready', 'Available', (i: SF.Slotcar, c: GarageCtx) => canRace(i) && !c.archived(i)],
+      ['rtr', 'Ready to run', (i: SF.Slotcar) => i.rtr === 'yes'],
+      ['none', 'No class', (i: SF.Slotcar, c: GarageCtx) => !c.classOf(i), 'amber'],
       ['due', 'Service due', (i: SF.Slotcar, c: GarageCtx) => c.due(i), 'amber'],
       ['off', 'Not available', (i: SF.Slotcar, c: GarageCtx) => !canRace(i) && !c.archived(i)],
       ['archived', 'Archived', (i: SF.Slotcar, c: GarageCtx) => c.archived(i)]
     ],
     drivers: [
-      ['racing', 'Racing', (i: SF.Driver) => !i.retired && i.driverType !== 'virtual'],
-      ['virtual', 'Virtual rivals', (i: SF.Driver) => i.driverType === 'virtual'],
+      ['racing', 'Racing', (i: SF.Driver) => !i.retired],
+      ['junior', 'Junior', (i: SF.Driver, c: GarageCtx) => c.junior(i)],
       ['retired', 'Retired', (i: SF.Driver) => !!i.retired],
       ['all', 'All', () => true]
     ],
-    tracks: [['all', 'All', () => true]],
+    tracks: [
+      ['all', 'All', () => true],
+      ['tonight', 'Tonight', (i: SF.RecordBase, c: GarageCtx) => !!c.stage(i)?.tonight],
+      ...(['lapLoop', 'pointToPoint', 'crossover', 'longLoop'] as const).map((k, n): GarageFilterDef => [
+        k,
+        ['Lap loop', 'Point-to-point', 'Crossover', 'Long loop'][n],
+        (i: SF.RecordBase, c: GarageCtx) => c.stage(i)?.cfg.type === k
+      ]),
+      ['unmapped', 'Not mapped', (i: SF.RecordBase, c: GarageCtx) => !!c.stage(i)?.missing, 'amber']
+    ],
     teams: [['all', 'All', () => true]]
   };
-  function filters(e: string, items: any, ctx: any) {
-    // any: the records of the list (cars, drivers, tracks or teams), each read by the fields of its kind; any: garageContext's answers (database/garageactions.ts); database/manager.ts (set r2) passes them as possibly null (null only when the Garage is off, and then nothing is drawn)
-    const list = (FILTERS[e] || FILTERS.teams).map(([id, label, test, tone]: GarageFilterDef) => ({
-      id,
-      label,
-      tone: tone || '',
-      n: items.filter((i: any) => test(i, ctx)).length // any: a record of the list
-    }));
-    if (e === 'tracks') {
-      const lanes = [...new Set<number>(items.map((i: any) => Math.floor(Number(i.lanes)) || 0).filter((n: number) => n > 0))].sort(
-        // any: a record of the list
-        (a, b) => a - b
-      );
-      if (lanes.length > 1)
-        for (const n of lanes)
-          list.push({
-            id: 'lanes' + n,
-            label: `${n} ${n === 1 ? 'lane' : 'lanes'}`,
-            tone: '',
-            n: items.filter((i: any) => Math.floor(Number(i.lanes)) === n).length // any: a record of the list
-          });
-    }
-    return list.filter((f: SF.GarageFilter) => f.n > 0 || f.id === 'all' || f.id === (FILTERS[e] || [])[0]?.[0]);
+  // (the cars: a chip for every class that has one, after All)
+  const defsOf = (e: string, ctx: GarageCtx): GarageFilterDef[] => {
+    const list = FILTERS[e] || FILTERS.teams;
+    if (e !== 'slotcars') return list;
+    const ids = (ctx.classes || []).map((k): GarageFilterDef => ['class:' + k.id, String(k.name || 'Class'), (i: SF.Slotcar) => i.raceClass === k.id, '', k.color]); // prettier-ignore
+    return [list[0], ...ids, ...list.slice(1)];
+  };
+  function filters(e: string, items: any, ctx: any): SF.GarageFilter[] {
+    // any: the records of the list, each read by the fields of its kind; any: garageContext's answers (the manager passes them as possibly null)
+    const list = defsOf(e, ctx);
+    return list
+      .map(([id, label, test, tone, colour]) => ({
+        id,
+        label,
+        tone: tone || '',
+        ...(colour ? { colour } : {}),
+        n: items.filter((i: any) => test(i, ctx)).length // any: a record of the list
+      }))
+      .filter((f: SF.GarageFilter) => f.n > 0 || f.id === 'all' || f.id === list[0][0]);
   }
   function filterItems(e: string, id: string, items: any, ctx: any) {
     // any: the records of the list, as in filters; any: garageContext's answers, as in filters
-    if (/^lanes\d+$/.test(id)) return items.filter((i: any) => Math.floor(Number(i.lanes)) === Number(id.slice(5))); // any: a record of the list
-    const f = (FILTERS[e] || []).find((x: GarageFilterDef) => x[0] === id);
+    const f = defsOf(e, ctx).find(x => x[0] === id);
     return f ? items.filter((i: any) => f[2](i, ctx)) : items; // any: a record of the list
   }
   const SORTS = {
     slotcars: [
       ['name', 'Name'],
-      ['laps', 'Most laps'],
-      ['best', 'Best lap'],
-      ['recent', 'Raced lately'],
-      ['wins', 'Most wins']
+      ['runs', 'Most runs'],
+      ['wins', 'Most stage wins'],
+      ['gap', 'Closest to the winner'],
+      ['recent', 'Driven lately']
     ],
     drivers: [
       ['name', 'Name'],
-      ['wins', 'Most wins'],
-      ['races', 'Most races'],
-      ['best', 'Best lap'],
-      ['recent', 'Raced lately']
+      ['wins', 'Most stage wins'],
+      ['class', 'Most class wins'],
+      ['events', 'Most rallies'],
+      ['gap', 'Closest to the winner'],
+      ['recent', 'Driven lately']
     ],
     tracks: [
+      ['tonight', 'Tonight first'],
       ['name', 'Name'],
-      ['races', 'Most races'],
-      ['lanes', 'Most lanes']
+      ['runs', 'Most runs'],
+      ['length', 'Longest']
     ],
-    teams: [['name', 'Name']]
+    teams: [
+      ['name', 'Name'],
+      ['wins', 'Most stage wins']
+    ]
   };
   // sorted: the name order of the database stays for 'name' and breaks every tie
   function sortItems(e: string, key: string, items: any, ctx: any) {
@@ -257,17 +215,19 @@ const GarageLib = (function (root: any) {
     const st = (i: any) => ctx.stat(i) || {}; // any: a record of the list
     const by = (
       {
-        laps: (i: any) => -(ctx.laps ? ctx.laps(i) : st(i).laps || 0), // any: a record of the list
-        wins: (i: any) => -(st(i).wins || 0), // any: a record of the list
-        races: (i: any) => -(st(i).races || 0), // any: a record of the list
-        best: (i: any) => (st(i).best > 0 ? st(i).best : Infinity), // any: a record of the list
-        recent: (i: any) => -(Date.parse(st(i).last) || 0), // any: a record of the list
-        lanes: (i: any) => -(Number(i.lanes) || 0) // any: a record of the list
+        runs: (i: any) => -(st(i).runs || 0), // any: a record of the list
+        wins: (i: any) => -(st(i).stageWins || 0), // any: a record of the list
+        class: (i: any) => -(st(i).classWins || 0), // any: a record of the list
+        events: (i: any) => -(st(i).events || 0), // any: a record of the list
+        gap: (i: any) => st(i).gapUs ?? Infinity, // any: a record of the list
+        recent: (i: any) => -(st(i).lastWall || 0), // any: a record of the list
+        tonight: (i: any) => ctx.stage(i)?.tonight?.stage ?? 1e6, // any: a record of the list
+        length: (i: any) => -(Number(i.length) || 0) // any: a record of the list
       } as Record<string, (i: unknown) => number>
     )[key];
     return items
       .map((i: unknown, n: number) => [i, n])
-      .sort((a: [unknown, number], b: [unknown, number]) => by(a[0]) - by(b[0]) || a[1] - b[1])
+      .sort((a: [unknown, number], b: [unknown, number]) => (by(a[0]) === by(b[0]) ? a[1] - b[1] : by(a[0]) - by(b[0])))
       .map((x: [unknown, number]) => x[0]);
   }
   // ---- the figures under a card, the lines on top, the empty card ----
@@ -278,6 +238,7 @@ const GarageLib = (function (root: any) {
     more: ic('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>', 16),
     wrench: ic('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>', 12),
     oval: ic('<path d="M5 12a7 5 0 1 0 14 0a7 5 0 1 0-14 0"/>'),
+    beam: ic('<path d="M4 5v14M20 5v14M4 12h3M10 12h4M17 12h3"/>'),
     team: ic(
       '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/>',
       34
@@ -288,98 +249,87 @@ const GarageLib = (function (root: any) {
   };
   const stat = (label: string, value: unknown, cls = '') =>
     `<div><small>${label}</small><b class="${value ? cls : 'none'}">${value ? esc(value) : '—'}</b></div>`;
-  // the three figures of a card, and the line over the name
-  function figures(e: string, i: any, ctx: Pick<GarageCtx, 'stat' | 'laps' | 'dist' | 'title'>) {
-    // any: a record of the list (a car, a driver, a track or a team), read by the fields of its kind
-    const s = ctx.stat(i) || {};
+  // the three figures of a card, and the line over the name. A stage win is purple, a record gold.
+  const HEADS_OF: Record<string, string[]> = {
+    slotcars: ['Runs', 'Stage wins', 'Max times'],
+    drivers: ['Stage wins', 'Class wins', 'Rallies'],
+    tracks: ['Record', 'Runs', 'Length'],
+    teams: ['Drivers', 'Stage wins', 'Class wins']
+  };
+  function figures(e: string, i: any, ctx: Pick<GarageCtx, 'stat' | 'title' | 'stage' | 'drivers' | 'junior'>): SF.GarageFigures {
+    // any: a record of the list (a car, a driver, a stage or a team), read by the fields of its kind
+    const s = ctx.stat(i),
+      n = (v: number | undefined, all = s?.runs) => (all ? count(v) : ''),
+      row = (...v: (string | string[])[]) => v.map((x, k): [string, string, string?] => [HEADS_OF[e][k], ...((Array.isArray(x) ? x : [x]) as [string, string?])]); // prettier-ignore
     if (e === 'slotcars')
       return {
-        eye: [i.maker || i.manufacturer || i.brand, i.scale].filter(Boolean).join(' · '),
-        stats: [
-          ['Laps', count(ctx.laps(i))],
-          ['Best', lap(s.best), 'fl'],
-          ['Raced', day(s.last)]
-        ]
+        // (who drove it; before its first run what it is)
+        eye: ctx.drivers(i).join(' · ') || [i.maker || i.manufacturer || i.brand, i.scale].filter(Boolean).join(' · '),
+        stats: row(n(s?.runs), [n(s?.stageWins), s?.stageWins ? 'fl' : ''], n(s?.maxTimes))
       };
     if (e === 'drivers') {
-      const eye =
-        i.driverType === 'virtual'
-          ? 'Virtual rival'
-          : s.wins
-            ? `${s.wins} ${s.wins === 1 ? 'win' : 'wins'} · ${Math.round((100 * s.wins) / s.races)} %`
-            : s.races
-              ? 'No wins yet'
-              : 'New driver';
+      const born = /^(\d{4})/.exec(String(i.dateOfBirth || '')),
+        eye = ctx.junior(i) ? `Junior${born ? ' · born ' + born[1] : ''}` : 'Driver';
       return {
         eye: i.nickname ? `“${i.nickname}” · ${eye}` : eye,
-        stats: [
-          ['Races', s.races ? count(s.races) : ''],
-          ['Wins', s.wins ? count(s.wins) : ''],
-          ['Best', lap(s.best), 'fl']
-        ]
+        stats: row([n(s?.stageWins), s?.stageWins ? 'fl' : ''], n(s?.classWins), n(s?.events))
       };
     }
-    if (e === 'tracks')
-      return {
-        eye: [i.scale, i.length > 0 ? ctx.dist(i.length) : 'length not set'].filter(Boolean).join(' · '),
-        stats: [
-          ['Record', lap(s.best), 'fl'],
-          ['By', short(s.holder), 'who'],
-          ['Races', s.races ? count(s.races) : '']
-        ]
-      };
+    if (e === 'tracks') {
+      const x = ctx.stage(i);
+      return { eye: x?.line || 'Stage', stats: row([x?.record || '', 'gold'], n(s?.runs), x?.length || '') };
+    }
     const members = Array.isArray(i.drivers) ? i.drivers.length : 0;
     return {
       eye: members ? `${members} ${members === 1 ? 'driver' : 'drivers'}` : 'No drivers yet',
-      stats: [
-        ['Drivers', members ? String(members) : ''],
-        ['Races', s.races ? count(s.races) : ''],
-        ['Wins', s.wins ? count(s.wins) : '']
-      ]
+      stats: row(members ? String(members) : '', [n(s?.stageWins), s?.stageWins ? 'fl' : ''], n(s?.classWins))
     };
   }
-  // the badges on the picture: [left, right] as [text, tone]
-  function badges(e: string, i: any, ctx: GarageCtx) {
+  // the badges on the picture, from the left; `end`: at the right end
+  function badges(e: string, i: any, ctx: GarageCtx): SF.GarageBadge[] {
     // any: a record of the list, as in figures
+    const out: (SF.GarageBadge | null)[] = [];
     if (e === 'slotcars') {
-      const left = ctx.className(i) ? [ctx.className(i), ''] : null;
-      const right = ctx.archived(i)
-        ? ['Archived', 'off']
-        : ctx.due(i)
-          ? ['Service due', 'due']
-          : !canRace(i)
-            ? [String(i.availability).trim(), 'off']
-            : !ctx.laps(i) && !(ctx.stat(i) || {}).races
-              ? ['Not raced yet', '']
-              : null;
-      return [left, right];
+      const c = ctx.classOf(i);
+      out.push(c ? { text: String(c.name || 'Class'), tone: 'cls', colour: c.color } : { text: 'No class', tone: '' });
+      if (i.rtr === 'yes') out.push({ text: 'RTR', tone: '', title: 'Ready to run' });
+      out.push(
+        ctx.archived(i)
+          ? { text: 'Archived', tone: 'off', end: true }
+          : ctx.due(i)
+            ? { text: 'Service due', tone: 'due', end: true }
+            : !canRace(i)
+              ? { text: String(i.availability).trim(), tone: 'off', end: true }
+              : null
+      );
     }
-    if (e === 'drivers')
-      return [
-        i.retired
-          ? ['Retired', 'off']
-          : i.driverType === 'virtual'
-            ? ['Virtual rival', 'rival']
-            : !(ctx.stat(i) || {}).races
-              ? ['No races yet', '']
-              : null,
-        null
-      ];
-    if (e === 'tracks')
-      return [
-        i.lanes > 0 ? [`${i.lanes} ${Number(i.lanes) === 1 ? 'lane' : 'lanes'}`, ''] : null,
-        ctx.most && ctx.most === i.id ? ['Raced most', ''] : null
-      ];
-    return [null, null];
+    if (e === 'drivers') {
+      if (ctx.junior(i)) out.push({ text: 'Junior', tone: 'jr' });
+      if (i.retired) out.push({ text: 'Retired', tone: 'off', end: true });
+      else if (!ctx.stat(i)?.runs) out.push({ text: 'No runs yet', tone: '', end: true });
+    }
+    if (e === 'tracks') {
+      const x = ctx.stage(i);
+      if (x) {
+        out.push({ text: x.surface, tone: '' });
+        out.push(x.missing ? { text: x.missing, tone: 'due plain', title: x.why } : x.device ? { text: x.device, tone: '' } : null);
+        if (x.tonight) out.push({ text: String(x.tonight.stage), tone: 'num', colour: x.colour, end: true, title: `Stage ${x.tonight.stage} of ${x.tonight.name}` }); // prettier-ignore
+      }
+    }
+    return out.filter((b): b is SF.GarageBadge => !!b);
   }
-  const badge = (b: string[] | null, side: string) =>
-    b ? `<span class="gx-badge ${side}${b[1] ? ' ' + b[1] : ''}">${b[1] === 'due' ? ICON.wrench : ''}${esc(b[0])}</span>` : '';
+  const badge = (b: SF.GarageBadge, first: boolean) =>
+    b.tone === 'num'
+      ? `<span class="gx-num${first ? ' end' : ''}" style="--sc:${esc(b.colour)}" title="${esc(b.title)}">${esc(b.text)}</span>`
+      : `<span class="gx-badge${first ? ' end' : ''}${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)}"` : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.tone === 'due' ? ICON.wrench : ''}${esc(b.text)}</span>`;
+  const badgesHtml = (list: SF.GarageBadge[]) =>
+    list.length ? `<div class="gx-badges">${list.map((b, n) => badge(b, !!b.end && !list[n - 1]?.end)).join('')}</div>` : '';
   // the picture of a card: the item's own photo (picture is HTML made by the page), else its drawing
   function pictureOf(e: string, i: any, ctx: GarageCtx, picture: string | undefined) {
     // any: a record of the list, as in figures
     if (picture) return picture;
     if (e === 'slotcars') return carSvg(carColors(i, ctx.colors(i)), numberOf(i, ctx.title(i)), i.id);
-    if (e === 'tracks') return trackSvg(i.lanes);
+    if (e === 'tracks') return ctx.stage(i)?.art || trackSvg(i.lanes);
     if (e === 'drivers') {
       const cs = String(i.callsign || '').trim();
       return `<div class="gx-helm"><img src="avatars/Lane${helmetOf(i)}.png" alt=""><div class="gx-cs"><b class="${cs ? '' : 'ghost'}">${esc((cs || String(i.name || '?').replace(/\s+/g, '')).slice(0, 3).toUpperCase())}</b>${i.flag ? `<span class="gx-flag"><span class="fi fi-${esc(String(i.flag).toLowerCase())}"></span>${esc(String(i.flag).toUpperCase())}</span>` : ''}</div></div>`;
@@ -391,23 +341,21 @@ const GarageLib = (function (root: any) {
     // any: a record of the list, as in figures; any: garageContext's answers, as in filters
     const t = ctx.title(i),
       f = figures(e, i, ctx),
-      [l, r] = badges(e, i, ctx),
-      color = e === 'drivers' ? driverColor(i) : '';
-    return `<article class="gx-card${ctx.archived(i) || i.retired ? ' dim' : ''}" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"${color ? ` style="--c:${color}"` : ''}><div class="gx-pic${o.picture ? ' photo' : ''}">${pictureOf(e, i, ctx, o.picture)}${color ? '<span class="gx-line"></span>' : ''}${badge(l, 'l')}${badge(r, 'r')}</div>
+      color = e === 'drivers' ? driverColor(i) : '',
+      on = e === 'tracks' ? ctx.stage(i)?.tonight && ctx.stage(i).colour : '';
+    return `<article class="gx-card${ctx.archived(i) || i.retired ? ' dim' : ''}${on ? ' ev' : ''}" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"${color ? ` style="--c:${color}"` : on ? ` style="--sc:${esc(on)}"` : ''}><div class="gx-pic${o.picture ? ' photo' : ''}">${pictureOf(e, i, ctx, o.picture)}${color ? '<span class="gx-line"></span>' : ''}${badgesHtml(badges(e, i, ctx))}</div>
 <div class="gx-body">${f.eye ? `<span class="gx-eye">${esc(f.eye)}</span>` : ''}<h3>${o.logo || ''}${esc(t)}</h3>${o.mark || ''}<div class="gx-stats">${f.stats.map(([a, b, c]) => stat(a, b, c)).join('')}</div>${o.details || ''}</div>
-<div class="gx-foot"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></div></article>`;
+<div class="gx-foot"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button>${e === 'tracks' ? `<button class="btn sm ghost" type="button" data-test="${esc(i.id)}">${ICON.beam}Test</button>` : ''}<button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></div></article>`;
   }
   // the head of the list view and a row: a tick, a small picture, the name, the figures, the extra columns, the buttons
   function rowHead(e: string, cols: { label: string }[], all: boolean) {
-    const f = figures(e, {}, { stat: () => ({}), laps: () => 0, dist: () => '', title: () => '' });
-    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${f.stats.map(([a]) => `<span>${a}</span>`).join('')}<span></span></div>`;
+    const heads = HEADS_OF[e] || HEADS_OF.teams;
+    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${heads.map(a => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
   function rowHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
     // any: a record of the list, as in figures; any: garageContext's answers, as in filters
     const t = ctx.title(i),
-      f = figures(e, i, ctx),
-      [, r] = badges(e, i, ctx),
-      [l] = badges(e, i, ctx);
+      f = figures(e, i, ctx);
     const thumb =
       o.picture ||
       (e === 'drivers'
@@ -415,60 +363,64 @@ const GarageLib = (function (root: any) {
         : e === 'slotcars'
           ? carSvg(carColors(i, ctx.colors(i)), numberOf(i, t), i.id + 'r')
           : e === 'tracks'
-            ? trackSvg(i.lanes)
+            ? ctx.stage(i)?.art || trackSvg(i.lanes)
             : ICON.team);
-    const chip = r || l;
-    return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chip ? ` <i class="chip${chip[1] ? ' ' + chip[1] : ''}">${esc(chip[0])}</i>` : ''}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
+    const chips = badges(e, i, ctx).map(b => ` <i class="chip${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)};--sc:${esc(b.colour)}"` : ''}>${esc(b.text)}</i>`); // prettier-ignore
+    return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chips.join('')}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
   }
   // the line under the title: what is in the list, in figures
   function summary(e: string, items: any, ctx: any) {
     // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     const parts = [];
     const n = (v: unknown, what: string) => parts.push(`<span><b>${esc(v)}</b>${esc(what)}</span>`);
+    const runs = items.reduce((a: number, i: any) => a + (ctx.stat(i)?.runs || 0), 0); // any: a record of the list
     if (e === 'slotcars') {
       n(count(items.length), items.length === 1 ? 'car' : 'cars');
-      const laps = items.reduce((a: number, i: any) => a + (ctx.laps(i) || 0), 0); // any: a record of the list
-      if (laps) n(count(laps), 'laps driven');
+      if (runs) n(count(runs), 'stage runs');
+      for (const c of ctx.classes || []) {
+        const k = items.filter((i: any) => i.raceClass === c.id).length; // any: a record of the list
+        if (k) n(count(k), c.name);
+      }
+      const none = items.filter((i: any) => !ctx.classOf(i)).length; // any: a record of the list
+      if (none) parts.push(`<span class="due"><b>${none}</b>without a class</span>`);
       const due = items.filter((i: any) => ctx.due(i)).length; // any: a record of the list
-      if (due) parts.push(`<span class="due"><b>${due}</b>${due === 1 ? 'due for a service' : 'due for a service'}</span>`);
+      if (due) parts.push(`<span class="due"><b>${due}</b>due for a service</span>`);
     } else if (e === 'drivers') {
       n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
-      const raced = items.filter((i: any) => (ctx.stat(i) || {}).races).length; // any: a record of the list
-      if (raced) n(count(raced), 'have raced');
-      const v: number = items.filter((i: any) => i.driverType === 'virtual').length; // any: a record of the list
-      if (v) n(count(v), v === 1 ? 'virtual rival' : 'virtual rivals');
+      const jr = items.filter((i: any) => ctx.junior(i)).length; // any: a record of the list
+      if (jr) n(count(jr), jr === 1 ? 'junior' : 'juniors');
+      const drove = items.filter((i: any) => ctx.stat(i)?.lastWall >= ctx.now - 30 * 864e5).length; // any: a record of the list
+      if (drove) n(count(drove), 'drove this month');
     } else if (e === 'tracks') {
-      n(count(items.length), items.length === 1 ? 'track' : 'tracks');
-      const most = items.find((i: any) => i.id === ctx.most); // any: a record of the list
-      if (most) n(ctx.title(most), 'raced most');
+      n(count(items.length), items.length === 1 ? 'stage' : 'stages');
+      if (runs) n(count(runs), 'timed runs');
+      const tonight = items.filter((i: any) => ctx.stage(i)?.tonight).length, // any: a record of the list
+        open = items.filter((i: any) => ctx.stage(i)?.missing).length; // any: a record of the list
+      if (tonight) n(count(tonight), "in tonight's rally");
+      if (open) parts.push(`<span class="due"><b>${open}</b>with a role not mapped</span>`);
     } else n(count(items.length), items.length === 1 ? 'team' : 'teams');
     return `<div class="gx-sum">${parts.join('')}</div>`;
   }
   const EMPTY = {
     slotcars: [
       'car',
-      'No slot cars yet',
-      'Add the cars of your club: what they are, what is fitted and how they look. Their laps, best laps and services are counted from your races.',
-      'Add a slot car'
+      'No cars yet',
+      'Add the cars of your club: what they are, their class and how they look. Their stage runs, stage wins and best times come from your rallies.',
+      'Add a car'
     ],
     drivers: [
       'driver',
       'No drivers yet',
-      'Add the people who race at your club, or read them all at once from a list (a CSV file from a spreadsheet: name, nickname, callsign, country).',
+      'Add the people who drive at your club, or read them all at once from a list (a CSV file from a spreadsheet: name, nickname, callsign, country).',
       'Add a driver'
     ],
     tracks: [
       'track',
       'No stages yet',
-      'Add the stages of your hall: what a car drives there, and how long it is. Records are kept per stage.',
-      'Add a track'
+      'Add the stages of your hall: what a car drives there, and how long it is. Records are kept per stage and class.',
+      'Add a stage'
     ],
-    teams: [
-      'team',
-      'No teams yet',
-      "A team is two or more drivers who take turns in a heat race. Their laps and results add up under the team's name.",
-      'Add a team'
-    ]
+    teams: ['team', 'No teams yet', 'A team is two or more drivers. Their points add up in the team table of a championship.', 'Add a team']
   };
   function emptyHtml(e: string, o: { searching?: string; filtered?: string; plural?: string } = {}) {
     if (o.searching)
@@ -489,11 +441,11 @@ const GarageLib = (function (root: any) {
       upload = ic('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>');
     const chips =
       (o.filters || []).length > 1
-        ? `<div class="gx-chips" role="group" aria-label="Show">${o.filters.map((f: SF.GarageFilter) => `<button type="button" class="gx-chip${f.id === o.filter ? ' on' : ''}${f.tone ? ' ' + f.tone : ''}" data-gx-filter="${esc(f.id)}" aria-pressed="${f.id === o.filter}">${f.tone === 'amber' ? '<i aria-hidden="true"></i>' : ''}${esc(f.label)}<small>${count(f.n)}</small></button>`).join('')}</div>`
+        ? `<div class="gx-chips" role="group" aria-label="Show">${o.filters.map((f: SF.GarageFilter) => `<button type="button" class="gx-chip${f.id === o.filter ? ' on' : ''}${f.tone ? ' ' + f.tone : ''}"${f.colour ? ` style="--cc:${esc(f.colour)}"` : ''} data-gx-filter="${esc(f.id)}" aria-pressed="${f.id === o.filter}">${f.tone === 'amber' || f.colour ? '<i aria-hidden="true"></i>' : ''}${esc(f.label)}<small>${count(f.n)}</small></button>`).join('')}</div>`
         : '';
     const sorts = (SORTS as Record<string, string[][]>)[o.e] || [];
     return `<div class="gx-strip">
-<button class="btn primary" type="button" id="add">${plus}New ${esc(o.label === 'slot car' ? 'slotcar' : o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}
+<button class="btn primary" type="button" id="add">${plus}${o.e === 'slotcars' ? 'Add car' : o.e === 'tracks' ? 'Add stage' : 'Add ' + esc(o.label)}</button>${o.e === 'drivers' ? `<button class="btn" type="button" data-gx-import>${upload}Import a club list</button>` : ''}
 <form class="gx-search" data-catalogue-search role="search"><label>${search}<span class="hs-vh">Find ${esc(o.plural)}</span><input name="search" type="search" maxlength="200" value="${esc(o.search || '')}" placeholder="${esc(o.placeholder || 'Find ' + o.plural)}" aria-label="Find ${esc(o.plural)}"></label></form>
 ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>')}<span>Sort</span><select data-gx-sort aria-label="Sort">${sorts.map(([k, l]: string[]) => `<option value="${k}"${k === o.sort ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
 <span class="gx-gear" role="group" aria-label="View"><button type="button" class="${o.mode === 'grid' ? 'on' : ''}" id="vgrid" aria-pressed="${o.mode === 'grid'}" title="Cards">${grid}<span class="hs-vh">Cards</span></button><button type="button" class="${o.mode === 'list' ? 'on' : ''}" id="vlist" aria-pressed="${o.mode === 'list'}" title="List">${list}<span class="hs-vh">List</span></button></span>
@@ -705,7 +657,6 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
     trackSvg,
     driverColor,
     helmetOf,
-    statsOf,
     lap,
     day,
     short,
@@ -715,6 +666,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
     sortItems,
     figures,
     badges,
+    pictureOf,
     cardHtml,
     rowHead,
     rowHtml,

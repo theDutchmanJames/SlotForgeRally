@@ -155,12 +155,7 @@ function needEvent(s: Store, id: string): StoredEvent {
 }
 const stageCfg = (e: StoredEvent, stage: number): SF.RallyStageCfg =>
   engine('stage').cfgFor(e.event.stages.find(x => x.stage === stage) || { stage }, e.rulebook, e.event.overrides);
-const variantOf = (cfg: SF.RallyStageCfg) =>
-  [
-    cfg.stage.type + (cfg.stage.type === 'crossover' && cfg.stage.crossoverMode === 'parallel' ? '-parallel' : ''),
-    cfg.stage.laps,
-    cfg.run.startType === 'flying' ? 'flying' : 'standing'
-  ].join('/');
+const variantOf = (cfg: SF.RallyStageCfg): string => Records().variantOf(cfg);
 
 // ---- a run: taken apart and put together again ----
 type Redone = Record<string, SF.RallyCorrection['redone']>;
@@ -417,11 +412,13 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     cfg: SF.RallyCfg = engine('rulebook').resolve(rulebook, event.overrides).cfg,
     St = engine('standings'),
     q: (us: number, show: SF.RallyShow) => number = engine('units').q;
-  let results: SF.RallyResult[], leader: SF.RallyStandingRow | undefined;
+  let results: SF.RallyResult[], leader: SF.RallyStandingRow | undefined, firsts: SF.RallyStandingRow[];
   const runs = new Map(runsOf(s, eventId).map(r => [r.runId, r]));
   try {
     results = St.results(event, [...runs.values()], cfg);
-    leader = St.standings(event, results, cfg).rows.find((r: SF.RallyStandingRow) => r.pos === 1);
+    const rows: SF.RallyStandingRow[] = St.standings(event, results, cfg).rows;
+    leader = rows.find(r => r.pos === 1);
+    firsts = rows.filter(r => r.classPos === 1);
   } catch (error: unknown) {
     throw Read.invalid('the engine cannot work out the results (' + (error as Error).message + ')');
   }
@@ -491,7 +488,11 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
               classId: first.classId,
               totalUs: leader.totalUs
             }
-          : null
+          : null,
+      classes: firsts.flatMap(r => {
+        const x = entries.get(r.entryId);
+        return x ? [{ classId: x.classId, driverId: x.driverId, driverName: str(x.driverName), carName: str(x.carName) }] : [];
+      })
     };
   s.statement('UPDATE rally_events SET summary=? WHERE id=?').run(JSON.stringify(summary), eventId);
   s.checkpoint('rally-records-written');
@@ -874,6 +875,84 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     next: rows.length > limit ? { wall: last.wall, id: last.id } : null
   };
 }
+// What the cards of Home count over every rally and practice session (without the ones on the virtual hall), all time and this year. A stage win: the best
+// time of a stage of a final rally, as many as share it.
+const WEEK_MS = 7 * 864e5;
+function homeFigures(s: Store, now: number): SF.RallyHomeFigures {
+  const d = new Date(now),
+    year = new Date(d.getFullYear(), 0, 1).getTime(),
+    monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(),
+    first = monday - 11 * WEEK_MS,
+    rows = (sql: string, ...args: Cell[]): any[] => s.statement(sql).all(...args), // any: rows of SQLite with the columns each query names
+    drivers = new Map<string, SF.RallyHomeDriver>(),
+    driver = (id: string, name: string): SF.RallyHomeDriver => {
+      if (!drivers.has(id)) drivers.set(id, { driverId: id, driverName: name, runs: 0, rallyWins: 0, classWins: 0, stageWins: 0, year: { runs: 0, rallyWins: 0, classWins: 0, stageWins: 0 } }); // prettier-ignore
+      return drivers.get(id)!;
+    },
+    count = (id: string, name: string, key: 'rallyWins' | 'classWins' | 'stageWins', thisYear: boolean, n = 1) => {
+      if (!id) return;
+      const x = driver(id, name);
+      x[key] += n;
+      if (thisYear) x.year[key] += n;
+    };
+  const totals = rows(
+    'SELECT count(*) runs,count(DISTINCT stageId) stages,coalesce(sum(distanceM),0) distanceM,coalesce(sum(laps),0) laps FROM rally_runs WHERE simulated=0 AND wall IS NOT NULL'
+  )[0];
+  for (const r of rows(
+    `SELECT driverId,max(driverName) name,count(*) runs,coalesce(sum(wall>=?),0) y FROM rally_runs WHERE simulated=0 AND wall IS NOT NULL GROUP BY driverId`,
+    year
+  )) {
+    const x = driver(r.driverId, r.name);
+    x.runs = r.runs;
+    x.year.runs = r.y;
+  }
+  const held = rows(
+    "SELECT date,state,summary FROM rally_events e WHERE context='event' AND simulated=0 AND EXISTS(SELECT 1 FROM rally_runs r WHERE r.eventId=e.id AND r.simulated=0 AND r.wall IS NOT NULL)"
+  ).map(r => ({ ...r, summary: JSON.parse(r.summary) as SF.RallyEventSummary }));
+  for (const n of held.filter(x => x.state === 'final')) {
+    const thisYear = String(n.date).slice(0, 4) === String(d.getFullYear()),
+      l = n.summary.leader;
+    if (l) count(l.driverId, l.driverName, 'rallyWins', thisYear);
+    for (const c of n.summary.classes || []) count(c.driverId, c.driverName, 'classWins', thisYear);
+  }
+  for (const r of rows(
+    `SELECT driverId,max(driverName) name,count(*) n,sum(date>=?) y FROM (
+       SELECT DISTINCT r.eventId,r.stage,r.driverId,r.driverName,e.date,r.stageUs us,min(r.stageUs) OVER (PARTITION BY r.eventId,r.stage) best
+       FROM rally_runs r JOIN rally_events e ON e.id=r.eventId
+       WHERE e.context='event' AND e.state='final' AND r.simulated=0 AND r.accepted=1 AND r.status='ok' AND r.stageUs>0
+     ) WHERE us=best GROUP BY driverId`,
+    `${d.getFullYear()}-01-01`
+  )) {
+    const x = driver(r.driverId, r.name);
+    x.stageWins = r.n;
+    x.year.stageWins = r.y;
+  }
+  const weeks = Array<number>(12).fill(0);
+  for (const r of rows('SELECT wall FROM rally_runs WHERE simulated=0 AND wall>=? AND wall<=?', first, now)) {
+    // (by the day, not by 7 × 24 hours: the clock goes forward and back in a year)
+    weeks[Math.min(11, Math.round((r.wall - first) / WEEK_MS - 0.5))]++;
+  }
+  return {
+    rallies: held.length,
+    since: held.map(n => String(n.date)).filter(Boolean).sort()[0] || '', // prettier-ignore
+    ...totals,
+    weeks,
+    drivers: [...drivers.values()],
+    cars: rows(
+      `SELECT carId,max(carName) carName,count(*) runs,coalesce(sum(distanceM),0) distanceM,coalesce(sum(wall>=?),0) runsYear,coalesce(sum(CASE WHEN wall>=? THEN distanceM END),0) distanceYear,max(wall) last
+       FROM rally_runs WHERE simulated=0 AND wall IS NOT NULL AND carId<>'' GROUP BY carId ORDER BY runs DESC,carId`,
+      year,
+      year
+    ).map(r => ({ ...r })),
+    week: rows(
+      `SELECT context,stageId,stageName,variant,driverId,driverName,carId,carName,classId,className,setupName,bestUs us,wall FROM (
+         SELECT *,row_number() OVER (PARTITION BY stageId,variant,driverId,carId ORDER BY bestUs,wall,rowid) place FROM rally_runs WHERE bestUs IS NOT NULL AND wall>=? AND wall<=?
+       ) WHERE place=1 ORDER BY stageId,variant,us,wall`,
+      monday,
+      now
+    ).map(r => ({ ...r }))
+  };
+}
 function runDetail(s: Store, eventId: string, runId: string): SF.RallyRunDetail | null {
   const id = rowId(eventId, runId),
     row = s.statement(`SELECT r.result,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.id=?`).get(id);
@@ -954,6 +1033,8 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
         return bests(s, q.o);
       case 'runs':
         return runPage(s, q.o);
+      case 'home':
+        return homeFigures(s, (q.o.now as number) ?? Date.now());
       case 'run':
         return runDetail(s, q.id!, q.runId!);
       default: {

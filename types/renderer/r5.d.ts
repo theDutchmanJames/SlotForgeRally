@@ -269,6 +269,13 @@ declare namespace SF {
     fixed?: boolean;
     options: HomeCardOption[];
   }
+  /** a page of the Shortcuts card: a tab with maybe a page in it, or a page of Results; null opens the live screens */
+  interface HomeShortcut {
+    key: string;
+    label: string;
+    on: boolean;
+    to: { tab?: string; sub?: string; settingsSub?: string; results?: string } | null;
+  }
   /** a setting a plugin declares (its manifest; pluginsui.ts field draws it): boolean, select, number or text */
   interface PluginSettingField {
     id: string;

@@ -33,6 +33,7 @@ const STAGE_RAIL = [
 ];
 const LOOPS = ['lapLoop', 'crossover', '']; // ('': a stage from before the type existed is a lap loop)
 const STAGE_FIELDS = [
+  { key: 'code', group: 'run', label: 'Code', type: 'text', optional: true, hint: 'Two or three letters for the coloured badge when there is no picture.' }, // prettier-ignore
   { key: 'type', group: 'run', label: 'Kind of stage', type: 'select', ui: 'cards', full: true, default: 'lapLoop', options: [['lapLoop', 'Lap loop', 'A closed loop: a run is a number of laps.'], ['pointToPoint', 'Point-to-point', 'From a start beam to a finish beam.'], ['crossover', 'Two lanes with a crossover', 'The car changes lanes: a double lap is both lanes.'], ['longLoop', 'Long loop', 'One long lap, on one lap line or from start to finish.']] }, // prettier-ignore
   { key: 'laps', group: 'run', label: 'Laps in a run', type: 'number', min: 1, max: 999, step: 1, default: 3, showIf: LOOPS.map(type => ({ type: [type] })), hint: 'On a crossover stage these are double laps: both lanes once.' }, // prettier-ignore
   { key: 'crossoverMode', group: 'run', label: 'How the two lanes are used', type: 'select', ui: 'seg', default: 'double', options: [['double', 'One car, both lanes'], ['parallel', 'Two cars, a lane each']], showIf: [{ type: ['crossover'] }] }, // prettier-ignore
@@ -53,6 +54,36 @@ const CLASS_FIELDS = [
   { key: 'yearFrom', label: 'First rallied in or after', type: 'number', min: 1900, max: 2100, step: 1, optional: true, hint: 'The year the real car first rallied. Empty: no lower limit.' }, // prettier-ignore
   { key: 'yearTo', label: 'First rallied in or before', type: 'number', min: 1900, max: 2100, step: 1, optional: true },
   { key: 'rearAxleMax', label: 'Widest rear axle (mm)', type: 'number', min: 0, step: 'any', optional: true, hint: 'Measured over the tyres at scrutineering. Empty: no limit.' }, // prettier-ignore
+  {
+    key: 'magnets',
+    label: 'Magnets',
+    type: 'select',
+    default: '',
+    options: [
+      ['', 'Allowed'],
+      ['no', 'Not allowed']
+    ]
+  },
+  {
+    key: 'motorType',
+    label: 'Motor',
+    type: 'select',
+    default: '',
+    options: [
+      ['', 'Any'],
+      ['inline', 'Inline only']
+    ]
+  },
+  {
+    key: 'rtrAllowed',
+    label: 'Ready-to-run cars',
+    type: 'select',
+    default: '',
+    options: [
+      ['', 'Allowed'],
+      ['no', 'Not allowed']
+    ]
+  },
   { key: 'notes', label: 'Notes', type: 'longtext', optional: true }
 ];
 const DRIVER_FIELDS = [
@@ -64,6 +95,7 @@ const CAR_FIELDS = [
   { key: 'rearAxleMm', group: 'rally', label: 'Rear axle width (mm)', type: 'number', min: 0, step: 'any', optional: true, hint: 'Over the tyres, as at scrutineering.' }, // prettier-ignore
   yes('rtr', 'rally', 'Ready-to-run car', 'As it comes out of the box. For the award for the best ready-to-run car.'),
   yes('motorInline', 'rally', 'Inline motor', 'The motor lies along the car.'),
+  yes('noMagnet', 'rally', 'No magnet', 'The magnet is taken out. A class that does not allow magnets looks at this.'),
   { key: 'setups', group: 'rally', label: 'Setups', type: 'rallysetups', optional: true, default: [], hint: 'Name what you change between stages, such as "Snow" or "Tarmac". A run remembers the setup it was driven with.' } // prettier-ignore
 ];
 const CAR_RAIL = { id: 'rally', title: 'Rally', open: true, ask: 'The class rules look at these, and the setups you run.', icon: 'flag', groups: ['rally'] }; // prettier-ignore

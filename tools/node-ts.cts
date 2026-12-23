@@ -21,8 +21,21 @@ const isCheck = args.some(a => /(^|[\\/])tools[\\/]qa[\\/]/.test(a));
 const offscreen = slashes(path.join(__dirname, 'qa', 'offscreen.cjs'));
 const NODE_OPTIONS = [process.env.NODE_OPTIONS, `--require "${hook}"`, isCheck && `--require "${offscreen}"`].filter(Boolean).join(' ');
 const bin = electron ? require('electron') : process.execPath; // (the electron package gives the path of its program)
-const child = spawn(bin, args, { stdio: 'inherit', env: { ...process.env, NODE_OPTIONS } });
-child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => process.exit(signal ? 1 : (code ?? 1)));
+// A test file run by itself gets a temporary folder of its own, removed when it ends, as in run-tests.cts (the tests leave thousands of folders behind).
+const own =
+  !electron && args.some(a => /(^|[\\/])tests[\\/]/.test(a))
+    ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-rally-tests-'))
+    : '';
+const child = spawn(bin, args, {
+  stdio: 'inherit',
+  env: { ...process.env, NODE_OPTIONS, ...(own ? { TEMP: own, TMP: own, TMPDIR: own } : {}) }
+});
+child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
+  try {
+    if (own) fs.rmSync(own, { recursive: true, force: true, maxRetries: 3 });
+  } catch {} // (a file that is still held: it stays)
+  process.exit(signal ? 1 : (code ?? 1));
+});
 child.on('error', (e: Error) => {
   console.error(e.message);
   process.exit(1);

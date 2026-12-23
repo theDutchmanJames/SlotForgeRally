@@ -108,8 +108,9 @@ const HelpDesk = (() => {
         progress: progress(),
         onClose: close,
         onFull: (id: string) => full(id),
-        onNavigate: async (dest: Partial<SF.AppState>) => {
+        onNavigate: async (dest: Partial<SF.AppState> & { demo?: string }) => {
           if (view.state.locked) return; // (over a form: the page stays)
+          if (dest.demo) return close(), void (await SetupWizard.demo());
           await go(dest);
           view.state.page = HV()!.topicOfPage(state);
           draw();

@@ -7131,11 +7131,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the fields are grouped as designed: Basics (name, lanes, scale, surface), Length and lanes (the length and everything about the lane lengths), Lap time limits, Picture and notes',
       sch.fields.map(f => f.group + ':' + f.key).join() ===
-        'basics:name,basics:lanes,basics:scale,basics:surface,basics:colour,run:type,run:laps,run:crossoverMode,run:crossoverStartLane,run:startFinish,run:finishBy,sensors:splits,sensors:splitNames,sensors:roles,sensors:lights,sensors:powerRelay,sensors:marshalButton,rules:overrides,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
+        'basics:name,basics:lanes,basics:scale,basics:surface,basics:colour,run:code,run:type,run:laps,run:crossoverMode,run:crossoverStartLane,run:startFinish,run:finishBy,sensors:splits,sensors:splitNames,sensors:roles,sensors:lights,sensors:powerRelay,sensors:marshalButton,rules:overrides,length:length,length:laneModifier,length:outsideLane,length:laneSpacing,length:netTurns,length:laneLengths,sectors:sectors,sectors:sectorNames,laps:targetLap,laps:minLap,laps:maxLap,laps:deslotTime,extras:picture,extras:notes'
     );
     say(
-      'every field is in its own group, once, and nowhere else (the 32 fields of a stage; 2.4.0: the name is in the header of the sheet)',
-      sch.fields.length === 32 &&
+      'every field is in its own group, once, and nowhere else (the 33 fields of a stage; 2.4.0: the name is in the header of the sheet)',
+      sch.fields.length === 33 &&
         sch.fields.every(k => {
           if (k.key === 'name')
             return (f.match(/id="f-name"/g) || []).length === 1 && f.indexOf('id="f-name"') < f.indexOf('class="rsbody"');
@@ -7283,7 +7283,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           'Rally',
           'First year, rear axle, ready-to-run and the setups',
           1,
-          ['firstRallied', 'rearAxleMm', 'rtr', 'motorInline', 'setups']
+          ['firstRallied', 'rearAxleMm', 'rtr', 'motorInline', 'noMagnet', 'setups']
         ],
         [
           'technical',
@@ -7613,7 +7613,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
         'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,junior,notes,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
-          'raceClass,brand,manufacturer,model,number,colour,availability,scale,firstRallied,rearAxleMm,rtr,motorInline,setups,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
+          'raceClass,brand,manufacturer,model,number,colour,availability,scale,firstRallied,rearAxleMm,rtr,motorInline,noMagnet,setups,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
     // Points now use a consequence table; named penalties remain separately editable.
     openF('penaltysystems', null);

@@ -138,7 +138,7 @@ const HallTextLib = (function (root: any) {
   const levelClass = (l: SF.StageHardware['level'] | undefined) =>
     l === 'ok' ? '' : l === 'warn' ? ' rh-amber' : l ? ' rh-lost' : ' rh-off';
 
-  const api = { esc, ico, COLOURS, colourOf, time, gap, hm, mmss, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -112,11 +112,17 @@ const HelpViewLib = (function (root: any) {
     ['home', 'home', 'Open Home'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'live', 'Open the Live Race'],
-    ['database/slotcars', 'garage', 'Open Slotcars'],
+    ['database/slotcars', 'garage', 'Open Cars'],
     ['database/drivers', 'garage', 'Open Drivers'],
     ['database/tracks', 'database', 'Open Stages'],
     ['database/teams', 'teams', 'Open Teams'],
     ['database/results', 'recordbook', 'Open Results and Records'],
+    ['database/stagetest', 'database', 'Open Stage test'],
+    ['database/raceclasses', 'database', 'Open Classes'],
+    ['database/makers', 'garage', 'Open Car make logos'],
+    ['database/records', 'recordbook', 'Open the Record Book'],
+    ['database/rallies', 'recordbook', 'Open Rally results'],
+    ['database/standings', 'recordbook', 'Open Championship standings'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
     ['setup/rallies', 'rallies', 'Open Events'],
@@ -184,7 +190,8 @@ const HelpViewLib = (function (root: any) {
     'step-tracks': { tab: 'database', sub: 'tracks' },
     'step-drivers': { tab: 'database', sub: 'drivers' },
     'step-setups': { tab: 'setup', setupSub: 'setups' },
-    'step-race': { tab: 'home' }
+    'step-race': { tab: 'home' },
+    demo: { demo: 'yes' } // (the demo rally in Hall Control: SetupWizard.demo)
   };
   const ROUTE_LABEL: Record<string, string> = {};
   PAGE_LIST.forEach(([k, id, label]) => {
@@ -298,7 +305,7 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);
