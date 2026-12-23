@@ -170,21 +170,3 @@ test('the phone side: the code goes from the address before anything else, and t
   assert(gone > 0 && gone < web.indexOf("if (!location.hash || location.hash === '#live') location.hash = '#rally'"));
 });
 
-// ---- Race Setup: the systems a club uses ----
-test('hidden Race Setup systems leave the strip and the race setup form, unless a setup uses one', () => {
-  const src = fs.readFileSync(path.join(R, 'editor.js'), 'utf8'),
-    db = fs.readFileSync(path.join(R, 'database.js'), 'utf8');
-  for (const k of [
-    'fuelRules',
-    'penaltySystem',
-    'damageSystem',
-    'tyreWear',
-    'weather',
-    'multiClass'
-  ])
-    assert(src.includes(`: '${k}'`), k);
-  const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
-  for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
-    if (/System|Rules|tyreWear|weather|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
-  assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
-});

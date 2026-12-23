@@ -1,5 +1,5 @@
 // (2.4.0, SlotForgeRestyle.md "Try It") what the Layout Editor checks and tells: the words of a custom text a widget does not know ({lapsleft} on a
-// lane), the race setups that use a layout (main screen or second display), and what deleting a layout changes in them. Pure: editor.js shows it,
+// lane), the live screens that show a layout, and what deleting a layout changes in them. Pure: editor.js shows it,
 // tests/layouttry.test.js checks it in Node.
 const LayoutCheckLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): Widgets is read from it and LayoutCheck is set on it
@@ -89,26 +89,18 @@ const LayoutCheckLib = (function (root: any) {
       return `{${x.word}} is a word of a lane, not of the whole race. ${x.suggest ? `Use {${x.suggest}}, or put it in a lane text widget.` : 'Put it in a lane text widget.'}`;
     return `{${x.word}} is not a word of ${where}.${x.suggest ? ` Did you mean {${x.suggest}}?` : ''} It shows as typed.`;
   }
-  // the race setups that use a layout: [{ id, name, screen: 'main' | 'second' }]
-  function usedBy(setups: SF.RaceSetup[] | null | undefined, id: string) {
-    const out: { id: string; name: string; screen: string }[] = [];
-    (setups || []).forEach((s: SF.RaceSetup) => {
-      if (!s || !id) return;
-      if (s.layout === id) out.push({ id: s.id, name: s.name || '(unnamed)', screen: 'main' });
-      if (s.layout2 === id) out.push({ id: s.id, name: s.name || '(unnamed)', screen: 'second' });
-    });
-    return out;
+  // the live screens that show a layout (always, or in their playlist): [{ id, name }]
+  function usedBy(screens: SF.LiveScreen[] | null | undefined, id: string, nameOf: (s: SF.LiveScreen) => string = s => s.name) {
+    return (screens || [])
+      .filter(s => !!id && !!s && (s.layout === id || (s.items || []).some(x => x.layout === id)))
+      .map(s => ({ id: s.id, name: nameOf(s) || 'Screen ' + s.no }));
   }
-  // deleting a layout: the changes to the race setups that use it, with what they use instead ('' = the default layout; on the second display:
-  // the same as the main screen) -> [{ id, patch }]
-  function deletePlan(setups: SF.RaceSetup[] | null | undefined, id: string, instead = '') {
-    const by = new Map();
-    usedBy(setups, id).forEach(u => {
-      const p = by.get(u.id) || {};
-      p[u.screen === 'main' ? 'layout' : 'layout2'] = instead === id ? '' : instead || '';
-      by.set(u.id, p);
+  // deleting a layout: these screens show another one instead, also in their playlist (the screens are changed in place)
+  function replaceIn(screens: SF.LiveScreen[] | null | undefined, id: string, instead: string) {
+    (screens || []).forEach(s => {
+      if (s.layout === id) s.layout = instead;
+      s.items = (s.items || []).map(x => (x.layout === id ? { ...x, layout: instead } : x));
     });
-    return [...by].map(([sid, patch]) => ({ id: sid, patch }));
   }
   // (2.4.0) the layouts and leaderboard rows whose widgets use a chart design or a picture set (its id in a widget's options) -> [names]
   function layoutsUsing(id: string, lists: any) {
@@ -131,7 +123,7 @@ const LayoutCheckLib = (function (root: any) {
       ? `Used in <b>${names.length} ${names.length === 1 ? 'layout' : 'layouts'}</b> · ${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' +' + (names.length - 3) : ''}`
       : '<span class="lt-none">Not in a layout yet</span>';
   }
-  const api = { unknownWords, problems, advice, usedBy, deletePlan, layoutsUsing, usesLine };
+  const api = { unknownWords, problems, advice, usedBy, replaceIn, layoutsUsing, usesLine };
   root.LayoutCheck = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

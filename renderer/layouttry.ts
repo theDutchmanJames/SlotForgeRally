@@ -1,6 +1,6 @@
 // (2.4.0, SlotForgeRestyle.md "Try It") the Layout Editor tried with a sample race: a bar above the canvas plays a race through the app's own engine
 // (LapSample.play) at a moment (the lights, racing, yellow, red, a pit stop, finished) with 2 to 8 cars, at 1x or 4x; nothing is saved by it. Also the
-// race setups that use the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
+// live screens that show the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
 const LayoutTry = (() => {
   const esc = (s: unknown) =>
     String(s ?? '').replace(
@@ -217,30 +217,21 @@ const LayoutTry = (() => {
   }
   const bad = (w: SF.Widget) => typeof LayoutCheck !== 'undefined' && LayoutCheck.unknownWords(w).length > 0;
 
-  // ---- the race setups that use a layout ----
-  let setupsP: Promise<SF.RaceSetup[]> | null = null,
-    setupsAt = 0;
-  function setups(fresh?: boolean) {
-    if (!fresh && setupsP && Date.now() - setupsAt < 5000) return setupsP;
-    setupsAt = Date.now();
-    setupsP = Promise.resolve(api.list ? api.list('racesetups') : []).catch(() => []);
-    return setupsP;
-  }
-  const SCREEN = { main: 'main screen', second: 'second display' };
-  function usedLine(list: SF.LayoutTrySetupUse[]) {
-    if (!list.length) return '<span class="lt-none">Not used by a race setup yet</span>';
-    const names = [...new Set(list.map(u => u.id))].length;
-    return `${ico('setup')}<b>Used by ${names} race ${names === 1 ? 'setup' : 'setups'}</b>${list
+  // ---- the live screens that show a layout ----
+  const screens = () => (typeof LiveHost !== 'undefined' ? LiveHost.set().screens : []);
+  const usedBy = (id: string) => LayoutCheck.usedBy(screens(), id, x => ScreenSet.label(x, LiveShow.nameOf));
+  function usedLine(list: { id: string; name: string }[]) {
+    if (!list.length) return '<span class="lt-none">Not on a live screen yet</span>';
+    return `${ico('setup')}<b>On ${list.length} live ${list.length === 1 ? 'screen' : 'screens'}</b>${list
       .slice(0, 4)
-      .map(u => `<span class="lt-pill">${esc(u.name)} · ${(SCREEN as Record<string, string>)[u.screen]}</span>`)
+      .map(u => `<span class="lt-pill">${esc(u.name)}</span>`)
       .join('')}${list.length > 4 ? `<span class="lt-pill">+${list.length - 4}</span>` : ''}`;
   }
-  // the cards of the list: who uses each layout
-  async function cards(box: HTMLElement, layouts: SF.LayoutListItem[]) {
-    const all = await setups(true);
+  // the cards of the list: which screens show each layout
+  function cards(box: HTMLElement, layouts: SF.LayoutListItem[]) {
     layouts.forEach(l => {
       const el = box.querySelector(`[data-lt-used="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(l.id) : l.id}"]`);
-      if (el) el.innerHTML = usedLine(LayoutCheck.usedBy(all, l.id));
+      if (el) el.innerHTML = usedLine(usedBy(l.id));
     });
   }
 
@@ -255,29 +246,23 @@ const LayoutTry = (() => {
       if (el.isConnected !== false) el.innerHTML = LayoutCheck.usesLine(LayoutCheck.layoutsUsing(el.dataset.ltUses, lists));
     });
   }
-  // ---- Delete: the race setups that use it, and what they use instead -> { instead } or null ----
-  async function askDelete(l: SF.LayoutListItem, layouts: SF.LayoutListItem[]) {
-    const all = await setups(true),
-      used = LayoutCheck.usedBy(all, l.id);
-    return new Promise<SF.LayoutTryDeleteAnswer | null>(resolve => {
+  // ---- Delete: the live screens that show it, and what they show instead -> { instead } or null ----
+  function askDelete(l: SF.LayoutListItem) {
+    const used = usedBy(l.id),
+      others = used.length ? LiveShow.choices().filter(x => x.id !== l.id && x.id !== ScreenSet.HOME) : [];
+    return new Promise<{ instead: string } | null>(resolve => {
       const d = document.createElement('dialog');
       d.className = 'appdlg lt-del';
-      const others = layouts.filter(x => x.id !== l.id);
       d.innerHTML = `<h3>Delete “${esc(l.name)}”?</h3><div class="appdlg-body">${
         used.length
-          ? `<p>These race setups use it. Choose what they show instead.</p><ul class="lt-dellist">${used.map(u => `<li><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></li>`).join('')}</ul>
-        <label class="lt-instead">They use instead<select data-lt-instead><option value="">The default layout</option>${others.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>${used.some(u => u.screen === 'second') ? '<small class="lt-note">With the default layout, a second display shows the same as the main screen.</small>' : ''}`
-          : '<p>No race setup uses it.</p>'
-      }<p class="muted">This can't be undone.${used.length ? ' A backup is made first.' : ''}</p></div><div class="row appdlg-buttons"><button type="button" class="btn" data-lt-no>Keep it</button><button type="button" class="btn danger" data-lt-yes>${used.length ? 'Delete and use the default layout' : 'Delete'}</button></div>`;
+          ? `<p>These live screens show it. Choose what they show instead.</p><ul class="lt-dellist">${used.map(u => `<li><b>${esc(u.name)}</b></li>`).join('')}</ul>
+        <label class="lt-instead">They show instead<select data-lt-instead>${others.map(x => `<option value="${esc(x.id)}"${x.id === ScreenSet.HALL ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`
+          : '<p>No live screen shows it.</p>'
+      }<p class="muted">This can't be undone.</p></div><div class="row appdlg-buttons"><button type="button" class="btn" data-lt-no>Cancel</button><button type="button" class="btn danger" data-lt-yes>Delete</button></div>`;
       document.body.append(d);
-      const sel = d.querySelector('[data-lt-instead]'),
-        yes = d.querySelector('[data-lt-yes]');
-      if (sel)
-        sel.onchange = () => {
-          const o = others.find(x => x.id === sel.value);
-          yes.textContent = o ? `Delete and use “${o.name}”` : 'Delete and use the default layout';
-        };
-      const done = (v: SF.LayoutTryDeleteAnswer | null) => {
+      const sel = d.querySelector('[data-lt-instead]') as HTMLSelectElement | null,
+        no = d.querySelector('[data-lt-no]') as HTMLButtonElement;
+      const done = (v: { instead: string } | null) => {
         d.close();
         d.remove();
         resolve(v);
@@ -286,29 +271,18 @@ const LayoutTry = (() => {
         ev.preventDefault();
         done(null);
       });
-      d.querySelector('[data-lt-no]').onclick = () => done(null);
-      yes.onclick = () => done({ instead: sel ? sel.value : '', setups: all, used });
+      no.onclick = () => done(null);
+      (d.querySelector('[data-lt-yes]') as HTMLButtonElement).onclick = () => done({ instead: sel ? sel.value : '' });
       d.showModal();
-      d.querySelector('[data-lt-no]').focus();
+      no.focus();
     });
   }
-  // deletes the layout after asking; the race setups that use it are changed first (a backup before) -> true when it was deleted
-  async function remove(l: SF.LayoutListItem, layouts: SF.LayoutListItem[]) {
-    const a = await askDelete(l, layouts);
+  // deletes the layout after asking; the live screens that show it are changed first -> true when it was deleted
+  async function remove(l: SF.LayoutListItem) {
+    const a = await askDelete(l);
     if (!a) return false;
-    const plan = LayoutCheck.deletePlan(a.setups, l.id, a.instead);
-    if (plan.length && api.backupMake) {
-      const r = await api
-        .backupMake({ kind: 'safety', note: `Before deleting the layout ${l.name}` })
-        .catch(e => ({ ok: false, error: e.message }));
-      if (r && r.ok === false) {
-        await Dialog.alert('The backup could not be made, so the layout is kept: ' + r.error);
-        return false;
-      }
-    }
-    for (const p of plan) await api.update('racesetups', p.id, p.patch);
+    if (a.instead) await LiveHost.change(x => LayoutCheck.replaceIn(x.screens, l.id, a.instead));
     await api.remove('layouts', l.id);
-    setupsP = null;
     return true;
   }
   return {
@@ -329,8 +303,7 @@ const LayoutTry = (() => {
     usedLine,
     cards,
     askDelete,
-    remove,
-    setups
+    remove
   };
 })();
 if (typeof module !== 'undefined') module.exports = LayoutTry;

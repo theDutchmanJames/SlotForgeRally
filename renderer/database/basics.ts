@@ -2,8 +2,7 @@
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 // Lists, add, edit, delete and extra fields for any kind of item. Everything is driven by schema.js,
 // so the Database tab and the Race Setup tab share this code.
-// (Stages, cars, drivers and teams are the lists of manager.ts; the other pages are in library/librarypages.ts. 'results', the results of lap races, is not
-// in the list: only the lap race opens it, until it goes.)
+// (Stages, cars, drivers and teams are the lists of manager.ts; the other pages are in library/librarypages.ts.)
 const SUBS = [
   ['tracks', 'Stages'],
   ['stagetest', 'Stage test'],
@@ -41,15 +40,7 @@ let subRun = 0; // numbers the drawings of the lists and of the results: an answ
 
 // Copy saved configurations, never results or live state. Other system editors
 // own their copy action because they also rebuild round IDs or clean their drafts.
-const COPY_SETUP_ENTITIES = new Set([
-  'rulebooks',
-  'racesetups',
-  'fuelrules',
-  'penaltysystems',
-  'damagesystems',
-  'tyrewearsystems',
-  'weathersystems'
-]);
+const COPY_SETUP_ENTITIES = new Set(['rulebooks']);
 const databaseNameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const databaseOrdered = <T>(entity: string, items: T[]) =>
   ['tracks', 'drivers', 'slotcars'].includes(entity)
@@ -121,7 +112,7 @@ async function drawSub() {
   const title = byId('subtabs')?.closest?.('.custshell')?.querySelector?.('.sidetitle');
   const my = typeof MyRacing !== 'undefined' ? MyRacing : null; // (practice/: the pages of the one who drives here)
   my?.rail(byId('subtabs'));
-  if (title) title.textContent = SUBS.find(t => t[0] === state.sub)?.[1] || (state.sub === 'results' ? 'Results and Records' : SUBS[0][1]);
+  if (title) title.textContent = SUBS.find(t => t[0] === state.sub)?.[1] || SUBS[0][1];
   const box = byId('subview');
   box.onclick = null;
   box.oninput = null;
@@ -132,11 +123,6 @@ async function drawSub() {
     manager = null;
     subRun++; // (a list that is still being read does not paint over this page)
     return my.draw(box, state.sub);
-  }
-  if (state.sub === 'results') {
-    manager = null;
-    await renderResults(box);
-    return;
   }
   if (state.sub === 'stagetest') {
     // (the sensor test is a page of the Timing hardware)
@@ -308,33 +294,3 @@ function attachFrames(
       };
   });
 }
-
-// What a list/card column shows: a schema field, or a worked-out one written '@name'.
-const limitText = (i: SF.RaceSetup) => {
-  const laps = (n: unknown) => `${n} ${Number(n) === 1 ? 'lap' : 'laps'}`,
-    mins = (n: unknown) => `${n} min`,
-    dist = () =>
-      i.distance === '' || i.distance === undefined ? '' : LapFacts.distanceText(Number(i.distance), Speed.distUnitOf(state.settings)); // (1.35.0: a distance, in metres or feet)
-  switch (i.sessionType) {
-    case 'race':
-      return i.raceBy === 'time'
-        ? i.duration === '' || i.duration === undefined
-          ? ''
-          : mins(i.duration)
-        : i.raceBy === 'distance'
-          ? dist()
-          : i.laps === '' || i.laps === undefined
-            ? ''
-            : laps(i.laps);
-    case 'timed':
-      return i.duration === '' || i.duration === undefined ? '' : mins(i.duration);
-    case 'heats':
-      return i.heatBy === 'time'
-        ? `${mins(i.duration)} per heat`
-        : i.heatBy === 'distance'
-          ? `${dist()} per heat`
-          : `${laps(i.laps)} per heat`;
-    default:
-      return 'No limit';
-  }
-};

@@ -167,7 +167,7 @@ const DbSheet = (() => {
       strip: null
     };
   }
-  function railDriver(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
+  function railDriver(v: SF.SheetValues) {
     const cs = String(v.callsign || '').toUpperCase(),
       year = /^\d{4}/.test(String(v.dateOfBirth || '')) ? String(v.dateOfBirth).slice(0, 4) : '';
     return {
@@ -181,14 +181,7 @@ const DbSheet = (() => {
         '',
         v.flag || year ? 'ok' : 'plain'
       ),
-      avatar: entry(v.avatar ? 'Own picture' : 'The lane helmet', '', v.avatar ? 'ok' : 'plain'),
-      virtualrival: entry(
-        v.driverType === 'virtual'
-          ? (ctx && ctx.rivalName ? ctx.rivalName(v.virtualRivalSystem) : '') || 'Choose its Rival Setup'
-          : 'Not a virtual driver',
-        '',
-        v.driverType === 'virtual' ? (v.virtualRivalSystem ? 'ok' : 'todo') : 'plain'
-      )
+      avatar: entry(v.avatar ? 'Own picture' : 'The lane helmet', '', v.avatar ? 'ok' : 'plain')
     };
   }
   const membersOf = (v: SF.SheetValues | null | undefined) =>
@@ -222,7 +215,7 @@ const DbSheet = (() => {
   const describe = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
     e === 'tracks' ? describeTrack(v || {}, ctx) : e === 'drivers' ? describeDriver(v || {}, ctx) : describeTeam(v || {}, ctx);
   const rail = (e: string, v: SF.SheetValues | null | undefined, ctx: SF.SheetContext | null | undefined) =>
-    e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}, ctx) : railTeam(v || {}, ctx);
+    e === 'tracks' ? railTrack(v || {}, ctx) : e === 'drivers' ? railDriver(v || {}) : railTeam(v || {}, ctx);
 
   // ---- the record from the rallies (LibraryBook) ----
   type Book = Awaited<ReturnType<typeof LibraryBook.load>>;

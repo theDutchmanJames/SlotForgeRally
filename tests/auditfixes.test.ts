@@ -73,22 +73,6 @@ test('importing races that are already here skips them, so the same file twice d
   assert(has(T, 'already here</b> and skipped'));
 });
 
-test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
-  const So = require('../renderer/engine/solo.js');
-  assert.equal(So.effective({ sessionType: 'solo', fuelRules: 'f', multiClass: 'm' }).fuelRules, '', 'no race systems in Solo');
-  assert(has(code('renderer/database/views.js'), "['solo', 'Solo']"), 'the Solo filter on Race Setups');
-  assert(has(code('renderer/database/views.js'), "solo: 'driver'"), 'and its picture');
-  assert(has(code('renderer/setupwords.js'), "solo: 'Solo', race: 'Race' }[p.kind]"), 'the note on the side list');
-  assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
-  assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
-  assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
-  const W = require('../renderer/widgets.js');
-  const [copy] = W.duplicateWidgets([{ id: 'a', type: 'laptime', lane: 0, follow: true, x: 0, y: 0, w: 10, h: 10 }], null, 1000, 1000);
-  assert.equal(copy.lane, 1);
-  assert.equal('follow' in copy, false, 'a copy for the next lane is not Followed');
-  assert(has(code('main.js'), "liveWindows.send('settings:changed', undefined, _e.sender);"));
-});
-
 test('the race: judged when stopped after the end', () => {
   const eng = code('renderer/engine.js');
   assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
@@ -105,20 +89,6 @@ test('hardware: the heartbeat, and a device that is plugged in during a race', (
     HD.decide(settings, info, { chosen: 'trackmate', open: false, racing: true, faulted: true }).action,
     'connect',
     '...unless the race lost exactly this device'
-  );
-});
-
-test('Home and Race Setup: hidden values not used, wording, plan lanes, two teams, a deleted rotation, used by, a stale check', () => {
-  const MC = require('../renderer/multiclass.js');
-  const p = { classes: [{ id: 'g' }], heats: 'separate' };
-  assert.deepEqual(MC.validate(p, [], { sessionType: 'race', finals: 'a' }), [], 'a plain race with a hidden finals value is not blocked');
-  const RC = require('../renderer/racecheck.js');
-  const titles = (o: unknown) => RC.build(o).sections.find((x: { key: string }) => x.key === 'race').items.map((x: { title: string }) => x.title);
-  assert(titles({ hasSetup: true, entries: 8, lanes: 4, kind: 'heats' }).includes('8 participants with a car'));
-  assert(titles({ hasSetup: true, stale: true, entries: 2, lanes: 2 }).includes('Open Home to check the next race again'));
-  assert(
-    has(code('renderer/database/manager.js'), "f.type === 'ref' && f.ref === e"),
-    'the delete question names the race setups that use it'
   );
 });
 

@@ -4,31 +4,10 @@ const Database=require('../db'),Repository=require('../data-repository'),Client=
 function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-setup-history-')),db=new Database(path.join(dir,'source.json')),seed=require('./fixtures/setup-history.cjs')(db);db.saveNow();const original=fs.readFileSync(db.file),copy=path.join(dir,'copy'),work=path.join(dir,'work');migrateCopy({source:db.file,destination:copy});forkCopy(copy,work);const store=new WorkingStore(work),repo=new Repository(db);t.after(async()=>{store.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),original);fs.rmSync(dir,{recursive:true,force:true});});return {db,store,repo,work,...seed};}
 /** A store the setup editor reads its history through (the JSON repository, the SQLite working store or the worker client): editorRead(kind, entity, options). */
 interface SetupHistReadSource { editorRead(...args: unknown[]): unknown }
-/** A read the stand-in championship screen is waiting for (pushed by the champData and champLists stand-ins in the vm). */
-interface SetupHistPending { selection: { champId: string }; resolve(v: unknown): void }
 /** A row of SQLite's EXPLAIN QUERY PLAN. */
 interface SetupHistPlanRow { detail: string }
 const read=(source: SetupHistReadSource,kind: unknown,opts?: unknown)=>UI.setupHistory({editorRead:(...args: unknown[])=>source.editorRead(...args)},kind,opts);
 
-test('championship screens discard superseded selections and detached editor reads',async()=>{
- const vm=require('node:vm'),context=vm.createContext({}),pending: SetupHistPending[]=[];
- vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer/championshipui.js'),'utf8'),context);
- context.pending=pending;context.box={innerHTML:'original',isConnected:true};
- vm.runInContext('champData=selection=>new Promise(resolve=>pending.push({selection,resolve}));champView.id="cup";',context);
- const first=vm.runInContext('renderChampStandings(box)',context);
- vm.runInContext('champView.id="other"',context);
- const second=vm.runInContext('renderChampStandings(box)',context);
- assert.equal(pending[0].selection.champId,'cup');assert.equal(pending[1].selection.champId,'other');
- pending[1].resolve({champs:[]});await second;context.box.innerHTML='latest selection';
- pending[0].resolve({champs:[{id:'cup'}]});await first;assert.equal(context.box.innerHTML,'latest selection');
- const detached=vm.runInContext('renderChampStandings(box)',context);context.box.isConnected=false;
- pending[2].resolve({champs:[]});await detached;assert.equal(context.box.innerHTML,'latest selection');
- context.api={list:async()=>[]};context.box.isConnected=true;
- vm.runInContext('champLists=()=>new Promise(resolve=>pending.push({resolve}));chEd={id:"cup"}',context);
- const editor=vm.runInContext('renderChampionships(box)',context);await new Promise(setImmediate);
- vm.runInContext('chEd={id:"other"}',context);pending[3].resolve({sessions:[]});await editor;
- assert.equal(context.box.innerHTML,'latest selection');assert.equal(vm.runInContext('chEd.lists',context),undefined);
-});
 test('source choices preserve physical eligibility and original session order without lap payloads',async (t: import('node:test').TestContext)=>{
  const {db,repo,store}=fixture(t),ids=new Set(db.data.laps.filter((l: SF.Lap)=>!l.virtualRival).map((l: SF.Lap)=>l.sessionId));
  const expected=db.data.sessions.filter((s: SF.Session)=>ids.has(s.id)).map((s: SF.Session)=>require('../history-read').pick(s,H.RIVAL));

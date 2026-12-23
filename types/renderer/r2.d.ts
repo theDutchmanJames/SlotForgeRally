@@ -72,7 +72,6 @@ declare namespace SF {
     name?: string;
     facts?: unknown[][];
     used?: unknown[];
-    what?: string;
     empty?: string;
     actions: string;
   }

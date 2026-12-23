@@ -1,22 +1,9 @@
-// (2.4.0) The System Sheet: the editor of a race system, a race setup, a championship or a rotation (the frame of railform.js) set as one calm page, like a Settings Sheet.
+// (2.4.0) The System Sheet: the form of a car (the frame of railform.js) set as one calm page, like a Settings Sheet.
 // - Every section is open and stays open, one under the other; the rail is a table of contents: a click scrolls to the section, and while the page scrolls the rail shows where you are.
-// - The sentence "In plain words" goes into a Page Note at the top: what the thing is (editor.js, SETUP_NOTES), what it does now (the live sentence), and where you use it.
+// - The sentence "In plain words" goes into a Page Note at the top: what it is now (the live sentence).
 // - Every field becomes a slim two-half row: the name and one line on the left, the control on the right (the app's own buttons, switches and number boxes, restyled).
 // Only the real page is changed, after the frame is drawn: the elements keep their ids, data-key and handlers, so the code of the forms and the tests (which read the markup) stay as they are.
 const SystemSheet = (() => {
-  // the colour class of a frame -> the words of its Page Note (editor.js, SETUP_NOTES)
-  const NOTE = {
-    race: 'racesetups',
-    pen: 'penalties',
-    dmg: 'damage',
-    tyre: 'tyrewear',
-    wx: 'weather',
-    fuel: 'fuel',
-    ch: 'championships',
-    mc: 'multiclass',
-    rot: 'rotation',
-    vr: 'virtualrivals'
-  };
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html?: string) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -29,30 +16,17 @@ const SystemSheet = (() => {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
   const txt = (n: Element | null | undefined) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const kindOf = (form: HTMLElement) => {
-    const m = /\bss-([a-z]+)\b/.exec(form.className);
-    return m ? m[1] : '';
-  };
-
   // ---- the Page Note ----
   function note(form: HTMLElement) {
     const say = form.querySelector('#rssay');
     if (!say || say.closest('.sn')) return;
-    // (on a Race Setup page that has its own Page Note above the editor, the note in the editor only says what the settings do now)
-    const twice = !!(form.closest('.setuppage') && document.getElementById('setupnote')) && !form.classList.contains('sy-pop');
-    const words =
-      !twice && kindOf(form) !== 'race' && typeof SETUP_NOTES !== 'undefined'
-        ? (SETUP_NOTES as Record<string, string[]>)[(NOTE as Record<string, string>)[kindOf(form)]]
-        : null; // (2.4.0: a race setup says itself in one line, Setup Sheet)
     const tile = form.querySelector('#rstile');
-    const pic = tile && !twice ? tile.innerHTML : '';
+    const pic = tile ? tile.innerHTML : '';
     const box = el('div', pic ? 'sn sy-note' : 'sn sy-note sn-notile'); // (sn-notile: no picture, the words take the whole width; a class, not :has(), which made every change on the race screen restyle the page)
     box.append(el('span', 'sn-tile', pic));
-    if (words && words[0]) box.append(el('p', 'sn-lead', esc(words[0])));
     say.classList.add('sn-more');
     say.before(box);
     box.append(say);
-    if (words && words[2]) box.append(el('p', 'sn-use', `<span>${esc(words[2])}</span>`));
   }
 
   // ---- a field as a row ----
@@ -311,82 +285,9 @@ const SystemSheet = (() => {
     requestAnimationFrame(mark);
   }
 
-  // ---- an editor that opens from a list on a page (Virtual Rival, Multi-Class, Championship, Rotation): a window over the page ----
-  // (it stays where the page draws it, so its code is unchanged; Back closes it, and so does Escape)
-  const backOf = (form: HTMLElement) => form.querySelector('.rsfoot [id$="-back"]');
-  function pop(form: HTMLElement) {
-    if (!form.matches('.rspage') || form.dataset.syLaunch || !backOf(form) || form.classList.contains('sy-pop')) return;
-    form.classList.add('sy-pop');
-    const prev = form.previousElementSibling;
-    if (!prev || !prev.classList.contains('sy-backdrop')) form.before(el('div', 'sy-backdrop'));
-  }
-  // ---- an editor that is the whole page (of a profile: profiles.ts): a card on the page with what is set now, and the editor as a window ----
-  // (their settings are saved as you change them, so Done only closes the window; the window stays open when the editor draws itself again)
-  let openKind = '';
-  function launcher(form: HTMLElement) {
-    if (!form.matches('.rspage') || form.dataset.syLaunch || backOf(form)) return;
-    const kind = kindOf(form) || 'page';
-    form.dataset.syLaunch = kind;
-    const head = form.querySelector('.rshd'),
-      title = head && head.querySelector('.rstitle');
-    const nameEl = title && [...title.children].find(c => !c.matches('.rseye,.rspills,#rshead'));
-    const eye = txt(head && head.querySelector('.rseye')),
-      name = txt(nameEl),
-      tile = (head && head.querySelector('#rstile') && head.querySelector('#rstile').innerHTML) || '';
-    const foot = form.querySelector('.rsfoot');
-    const done = el('button', 'btn primary', 'Done');
-    done.type = 'button';
-    done.id = 'sy-close-back';
-    if (foot) foot.append(done);
-    const card = el('section', 'sy-launch');
-    card.setAttribute('aria-label', name || eye);
-    const draw = () => {
-      const state = txt(head && head.querySelector('.rsready'));
-      const items = [...form.querySelectorAll('.rsri')].filter(r => !r.hidden);
-      card.innerHTML =
-        `<div class="sy-lhead"><span class="sy-ltile">${tile}</span><div class="sy-ltitle"><span class="sy-leye">${esc(eye)}</span><b class="sy-lname">${esc(name)}</b></div>` +
-        (state ? `<span class="sy-lstate">${esc(state)}</span>` : '') +
-        '<button type="button" class="btn primary sy-lopen">Open settings</button></div>' +
-        `<div class="sy-lrows">${items
-          .map(
-            r =>
-              `<button type="button" class="sy-lrow" data-go="${esc(r.dataset.rail)}"><b>${esc(txt(r.querySelector('b')))}</b><span>${esc(txt(r.querySelector('small')))}</span></button>`
-          )
-          .join('')}</div>`;
-      card.querySelector('.sy-lopen').onclick = () => open();
-      card.querySelectorAll('.sy-lrow').forEach((b: HTMLElement) => (b.onclick = () => open(b.dataset.go)));
-    };
-    const open: (go?: string) => void = go => {
-      openKind = kind;
-      form.hidden = false;
-      form.classList.add('sy-pop');
-      if (!form.previousElementSibling || !form.previousElementSibling.classList.contains('sy-backdrop'))
-        form.before(el('div', 'sy-backdrop'));
-      follow(form);
-      const r = go && form.querySelector('#rs-rail-' + go);
-      if (r) r.click();
-    };
-    const close = () => {
-      openKind = '';
-      form.classList.remove('sy-pop');
-      form.hidden = true;
-      const b = form.previousElementSibling;
-      if (b && b.classList.contains('sy-backdrop')) b.remove();
-      draw();
-      const o = card.querySelector('.sy-lopen');
-      if (o) o.focus();
-    };
-    done.onclick = close;
-    form.before(card);
-    form.hidden = true;
-    draw();
-    if (openKind === kind) open();
-  }
   function enhance(form: HTMLElement) {
     if (!form || !form.isConnected) return;
     form.classList.add('sy');
-    launcher(form);
-    pop(form);
     note(form);
     sections(form);
     // (which box scrolls is known when the form is shown and whole: a form is enhanced before its window opens)
@@ -418,28 +319,7 @@ const SystemSheet = (() => {
     const scan = () => {
       pending = false;
       document.querySelectorAll('.rsform:not(.sy):not(.ts-sheet)').forEach(enhance); // (2.4.0: a Track, Driver or Team Sheet keeps the look of the car's Build Sheet)
-      // (a page editor that is gone, the page left: its window is not open the next time)
-      if (openKind && !document.querySelector('.rsform[data-sy-launch="' + openKind + '"]')) openKind = '';
-      // (a card whose editor was drawn again is drawn again with it)
-      document.querySelectorAll('.sy-launch').forEach(c => {
-        const n = c.nextElementSibling;
-        if (!n || !n.matches('.rsform, .sy-backdrop')) c.remove();
-      });
-      // (a window that was closed leaves no shade behind)
-      document.querySelectorAll('.sy-backdrop').forEach(b => {
-        const n = b.nextElementSibling;
-        if (!n || !n.classList.contains('sy-pop')) b.remove();
-      });
     };
-    document.addEventListener('keydown', ev => {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return;
-      const f = [...document.querySelectorAll('.rsform.sy-pop')].pop();
-      const b = f && backOf(f);
-      if (b && !b.disabled) {
-        ev.preventDefault();
-        b.click();
-      }
-    });
     // (in the same turn, before the page is painted, so the old look never shows; one check for a batch of changes)
     new MutationObserver(() => {
       if (pending) return;
@@ -450,5 +330,5 @@ const SystemSheet = (() => {
   }
   if (typeof document !== 'undefined' && document.readyState !== 'loading') start();
   else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', start);
-  return { enhance, rowOf, NOTE };
+  return { enhance, rowOf };
 })();

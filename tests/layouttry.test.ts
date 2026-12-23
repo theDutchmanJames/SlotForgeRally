@@ -72,34 +72,18 @@ test('the words a custom text does not know, and what to use', () => {
   );
 });
 
-test('who uses a layout, and what deleting it changes', () => {
-  const setups = [
-    { id: 'a', name: 'QA heats', layout: 'L' },
-    { id: 'b', name: 'Token night', layout2: 'L' },
-    { id: 'c', name: 'Both', layout: 'L', layout2: 'L' },
-    { id: 'd', name: 'Other', layout: 'X' }
+test('which live screens show a layout, and what deleting it changes', () => {
+  const screens = [
+    { id: 'a', no: 1, name: 'Hall', layout: 'L', items: [] },
+    { id: 'b', no: 2, name: '', layout: 'X', items: [{ layout: 'X', sec: 10 }, { layout: 'L', sec: 20 }] },
+    { id: 'c', no: 3, name: 'Both', layout: 'L', items: [{ layout: 'L', sec: 5 }] },
+    { id: 'd', no: 4, name: 'Other', layout: 'X', items: [] }
   ];
-  assert.deepEqual(
-    C.usedBy(setups, 'L').map((u: { name: string; screen: string }) => [u.name, u.screen]),
-    [
-      ['QA heats', 'main'],
-      ['Token night', 'second'],
-      ['Both', 'main'],
-      ['Both', 'second']
-    ]
-  );
-  assert.deepEqual(C.deletePlan(setups, 'L', 'M'), [
-    { id: 'a', patch: { layout: 'M' } },
-    { id: 'b', patch: { layout2: 'M' } },
-    { id: 'c', patch: { layout: 'M', layout2: 'M' } }
-  ]);
-  assert.deepEqual(C.deletePlan(setups, 'L', ''), [
-    { id: 'a', patch: { layout: '' } },
-    { id: 'b', patch: { layout2: '' } },
-    { id: 'c', patch: { layout: '', layout2: '' } }
-  ]);
-  assert.deepEqual(C.deletePlan(setups, 'L', 'L')[0].patch, { layout: '' }, 'never the layout that goes');
-  assert.deepEqual(C.usedBy(setups, 'none'), []);
+  assert.deepEqual(C.usedBy(screens, 'L'), [{ id: 'a', name: 'Hall' }, { id: 'b', name: 'Screen 2' }, { id: 'c', name: 'Both' }]);
+  assert.deepEqual(C.usedBy(screens, 'none'), []);
+  assert.deepEqual(C.usedBy(null, 'L'), []);
+  C.replaceIn(screens, 'L', 'M');
+  assert.deepEqual(screens.map(s => [s.layout, s.items.map(x => x.layout + x.sec).join()]), [['M', ''], ['X', 'X10,M20'], ['M', 'M5'], ['X', '']]);
 });
 
 test('the editor, the list and the libraries', () => {
@@ -109,9 +93,8 @@ test('the editor, the list and the libraries', () => {
   assert(has(ed, "(tried && LayoutTry.off(state.editing, w) ? ' lt-off' : '') +"));
   assert(has(ed, '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'));
   assert(has(ed, '<button class="btn" data-try="${esc(l.id)}" title="Open it and play a sample">Try it</button>'));
-  assert(has(ed, 'if ((await LayoutTry.remove(l, layouts)) && box.isConnected !== false && !state.editing) renderLayoutList(box);'));
-  assert(has(lt, "const r = await api.backupMake({ kind: 'safety', note: `Before deleting the layout ${l.name}` })"));
-  assert(has(lt, "for (const p of plan) await api.update('racesetups', p.id, p.patch);"));
+  assert(has(ed, 'if (b.dataset.del && (await LayoutTry.remove(l)) && box.isConnected !== false && !state.editing) renderLayoutList(box);'));
+  assert(has(lt, 'if (a.instead) await LiveHost.change(x => LayoutCheck.replaceIn(x.screens, l.id, a.instead));'), 'the screens first, then the layout goes');
   assert(
     has(lt, "if (changed.length && typeof fitEditorWidgets === 'function') fitEditorWidgets(changed);"),
     'a frame fits only what changed'

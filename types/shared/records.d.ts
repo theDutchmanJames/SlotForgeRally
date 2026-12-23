@@ -114,12 +114,6 @@ declare namespace SF {
     motor?: string;
     /** Tyres */
     tyres?: string;
-    /** Tyre choice (for the Weather System) */
-    tyreCompound?: "H" | "M" | "S" | "SS" | "US" | "HS" | "SH" | "INT" | "W";
-    /** Damage factor (for the Damage System) */
-    damageFactor?: Num;
-    /** Failure factor (for Car Failures) */
-    failureFactor?: Num;
     /** Gearing */
     gearing?: string;
     /** Weight */
@@ -154,10 +148,8 @@ declare namespace SF {
     retired?: "" | "retired";
     /** Driver type */
     driverType?: "human" | "virtual";
-    /** Default racing class (physical racing) */
+    /** Default racing class */
     raceClass?: string;
-    /** Virtual Rival System */
-    virtualRivalSystem?: string;
     /** Date of birth */
     dateOfBirth?: string;
     /** Country flag */

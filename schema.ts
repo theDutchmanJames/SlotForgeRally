@@ -115,7 +115,6 @@ module.exports = {
         groups: ['extras']
       }
     ],
-    used: { entity: 'racesetups', key: 'track' },
     fields: [
       { key: 'name', group: 'basics', label: 'Name', type: 'text' },
       { key: 'lanes', group: 'basics', label: 'Number of lanes', type: 'number', min: 1, step: 1 },
@@ -305,7 +304,7 @@ module.exports = {
         id: 'technical',
         title: 'Motor and gearing',
         open: true,
-        ask: 'What is fitted, and how the race systems treat this car.',
+        ask: 'What is fitted in this car.',
         icon: 'gauge',
         groups: ['technical']
       },
@@ -344,7 +343,7 @@ module.exports = {
         ref: 'raceclasses',
         createClass: true,
         blank: 'No class selected',
-        hint: 'Label this car, for example GT3 or Prototype. Choose a class or create one here. Multi-Class setups list the classes used by your slotcars, then assign drivers to them. On Home, a driver can only choose a car in their assigned class.'
+        hint: 'Label this car, for example GT3 or Prototype. Choose a class or create one here. The class rules look at it, and results are kept per class.'
       },
       { key: 'brand', group: 'basics', label: 'Brand', type: 'text' },
       { key: 'manufacturer', group: 'basics', label: 'Manufacturer', type: 'text' },
@@ -374,37 +373,6 @@ module.exports = {
       ...Rally.CAR_FIELDS,
       { key: 'motor', group: 'technical', label: 'Motor', type: 'text' },
       { key: 'tyres', group: 'technical', label: 'Tyres', type: 'text' },
-      {
-        key: 'tyreCompound',
-        group: 'technical',
-        label: 'Tyre choice (for the Weather System)',
-        type: 'select',
-        default: Wx.DEFAULT_TYRE,
-        options: Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]),
-        hint: 'The tyre this car races on (when the track is dry, in a race with a Weather System). There a pit stop changes it to Wet (or Intermediate) when it rains, and back to this one when the track is dry again. The Race Director can give a car another tyre during any race (in the Tyre Change folder), for that race only or here too.'
-      },
-      {
-        key: 'damageFactor',
-        group: 'technical',
-        label: 'Damage factor (for the Damage System)',
-        type: 'number',
-        min: 0,
-        step: 'any',
-        default: 1,
-        optional: true,
-        hint: '1 = like the other cars. A fragile car collects damage points faster (1.5: half as many again), a sturdy one slower (0.5); 0 = it never takes damage. Only used in a race with a Damage System.'
-      },
-      {
-        key: 'failureFactor',
-        group: 'technical',
-        label: 'Failure factor (for Car Failures)',
-        type: 'number',
-        min: 0,
-        step: 'any',
-        default: 1,
-        optional: true,
-        hint: '1 = like the other cars. A tired old car has more failures (2: twice the chance of every failure), a reliable one fewer (0.5); 0 = it never has a failure. Only used in a race with a Damage System that has Car Failures switched on.'
-      },
       { key: 'gearing', group: 'technical', label: 'Gearing', type: 'text' },
       { key: 'weight', group: 'technical', label: 'Weight', type: 'text' },
       { key: 'picture', group: 'pictures', label: 'Main picture', type: 'image', optional: true },
@@ -465,7 +433,6 @@ module.exports = {
     // The form shows the fields in these collapsible groups, in this order (a field says which group it is in); a group whose fields are all hidden is hidden too.
     groups: [
       { id: 'basics', title: 'Basics', note: 'Name, nickname and the three-letter callsign', open: true },
-      { id: 'virtualrival', title: 'Virtual Rival', note: 'The recorded sequence loaded when this virtual driver is selected', open: true },
       { id: 'personal', title: 'Personal details', note: 'Date of birth and country flag', open: true },
       { id: 'avatar', title: 'Avatar', note: 'The picture on driver cards and timing screens' }
     ],
@@ -494,15 +461,6 @@ module.exports = {
         ask: 'The picture on driver cards and timing screens.',
         icon: 'layers',
         groups: ['avatar']
-      },
-      {
-        id: 'virtualrival',
-        title: 'Virtual Rival',
-        optional: true,
-        open: true,
-        ask: 'The recorded sequence loaded when this virtual driver is selected.',
-        icon: 'bolt',
-        groups: ['virtualrival']
       }
     ],
     fields: [
@@ -546,25 +504,16 @@ module.exports = {
           ['human', 'Human'],
           ['virtual', 'Virtual']
         ],
-        hint: 'Choose a virtual driver in a Home lane row, then choose its Rival Setup instead of a car. Its replay ignores sensor input. Use a separate identity to keep human records unchanged.'
+        showIf: [{ driverType: ['virtual'] }],
+        hint: 'A virtual rival of an earlier version. It does not start in a rally. Choose Human to let it take part.'
       },
       {
         key: 'raceClass',
         group: 'basics',
-        label: 'Default racing class (physical racing)',
+        label: 'Default racing class',
         type: 'ref',
         ref: 'raceclasses',
-        showIf: [{ driverType: ['human', ''] }],
-        hint: 'Used by Multi-Class Systems that assign classes by driver. Virtual replays do not earn class points.'
-      },
-      {
-        key: 'virtualRivalSystem',
-        group: 'virtualrival',
-        label: 'Virtual Rival System',
-        type: 'ref',
-        ref: 'virtualrivalsystems',
-        showIf: [{ driverType: ['virtual'] }],
-        hint: 'Selecting this driver on Home loads this system. Create or edit systems under Race Setup > Virtual Rival Systems.'
+        optional: true
       },
       { key: 'dateOfBirth', group: 'personal', label: 'Date of birth', type: 'date' },
       { key: 'flag', group: 'personal', label: 'Country flag', type: 'country' },

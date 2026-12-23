@@ -94,10 +94,6 @@ function unsavedDrafts() {
   add(typeof imgEd !== 'undefined' ? imgEd : null, 'Picture set');
   add(typeof wbEd !== 'undefined' ? wbEd : null, 'Widget');
   add(typeof chartEd !== 'undefined' ? chartEd : null, 'Chart');
-  add(typeof rotEd !== 'undefined' ? rotEd : null, 'Rotation setup');
-  add(typeof chEd !== 'undefined' ? chEd : null, 'Championship');
-  add(typeof multiEditor !== 'undefined' ? multiEditor : null, 'Multi-Class System');
-  add(typeof rivalEditor !== 'undefined' ? rivalEditor : null, 'Virtual Rival System');
   return out;
 }
 
@@ -226,312 +222,18 @@ function draftUndoEnd(ed: SF.DraftEditor | null) {
 const undoButtons = (p: string) =>
   `<button class="btn" id="${p}-undo" title="Undo the last change (Ctrl+Z)" disabled>Undo</button><button class="btn" id="${p}-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>`;
 
-// The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
-// the order they are chosen in a setup. Extras hold the standalone tools.
-// Every sub-tab has the colour of its folder on the race screen: Penalty yellow, Damage red, Tyre Wear purple, Weather blue;
-// Rotation (brown) and Fuel (green) have no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
-const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
-const SETUP_GROUPS: [string, string[][]][] = [
-  [
-    'Rally',
-    [
-      ['rallies', 'Rallies', 'flag', 'ral'],
-      ['rulebooks', 'Rulebooks', 'rules', 'rul'],
-      ['classes', 'Classes', 'shield', 'cls']
-    ]
-  ],
-  [
-    'Systems',
-    [
-      ['fuel', 'Fuel Systems', 'fuel', 'fuel'],
-      ['penalties', 'Penalty Systems', 'penalty', 'pen'],
-      ['damage', 'Damage Systems', 'damage', 'dmg'],
-      ['tyrewear', 'Tyre Wear Systems', 'tyre', 'tyre'],
-      ['weather', 'Weather Systems', 'weather', 'wx']
-    ]
-  ],
-  [
-    'Setups',
-    [
-      ['rotation', 'Rotation Setups', 'rotation', 'rot'],
-      ['championships', 'Championships', 'championship', 'ch']
-    ]
-  ],
-  [
-    'Extras',
-    [
-      ['virtualrivals', 'Virtual Rival Systems', 'timing', 'vr'],
-      ['multiclass', 'Multi-Class Systems', 'layers', 'mc']
-    ]
-  ]
-];
-// (2.3.0) a club hides the systems it never uses (App setting setupHidden): their tab is gone from this strip, and their choice from the race setup form
-// when a setup does not use it. "Show N hidden" shows them for a moment; the Basic set keeps what most clubs use.
-const SETUP_FIELD = {
-  fuel: 'fuelRules',
-  penalties: 'penaltySystem',
-  damage: 'damageSystem',
-  tyrewear: 'tyreWear',
-  weather: 'weather',
-  multiclass: 'multiClass'
-};
-const SETUP_BASIC = ['rallies', 'rulebooks', 'classes', 'fuel', 'penalties', 'damage', 'rotation', 'championships'];
-const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
-  const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
-  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
-};
-// the race setup fields of the hidden systems (the form leaves them out unless the setup uses one)
-const setupHiddenFields = (settings = typeof state !== 'undefined' ? state.settings : {}) =>
-  setupHidden(settings)
-    .map((id: string) => (SETUP_FIELD as Record<string, string>)[id])
-    .filter(Boolean);
-let setupShowHidden = false; // ("Show N hidden": for as long as the app runs)
-function chooseSetupTabs() {
-  const all = SETUP_GROUPS.flatMap(g => g[1]),
-    hidden = new Set(setupHidden());
-  const d = document.createElement('dialog');
-  d.className = 'appdlg ss-choose';
-  d.setAttribute('aria-labelledby', 'ss-choose-title');
-  d.innerHTML = `<h3 id="ss-choose-title">Which systems does your club use?</h3><p class="muted">Ticked systems have a tab here and a choice in the race setup form. Untick what you never use: nothing is deleted, and a race setup that already uses a system keeps it.</p>
-    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc(name === 'Setups' ? 'Rotations & Championships' : name === 'Extras' ? 'More Systems' : name)}</legend>${items.map(([id, label]: string[]) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
-    <div class="row"><button type="button" class="btn" data-sspreset="basic">Basic set (${SETUP_BASIC.length} that most clubs use)</button><button type="button" class="btn" data-sspreset="all">Everything</button></div>
-    <div class="row appdlg-buttons"><button type="button" class="btn" data-ssdone="0">Cancel</button><button type="button" class="btn primary" data-ssdone="1">Save</button></div>`;
-  document.body.appendChild(d);
-  const boxes = () => [...d.querySelectorAll('[data-sstab]')];
-  d.onclick = async (ev: MouseEvent) => {
-    const p = (ev.target as Element).closest('[data-sspreset]');
-    if (p) boxes().forEach(b => (b.checked = p.dataset.sspreset === 'all' || SETUP_BASIC.includes(b.dataset.sstab)));
-    const done = (ev.target as Element).closest('[data-ssdone]');
-    if (!done) return;
-    if (done.dataset.ssdone === '1')
-      state.settings = await api.setSettings({
-        setupHidden: boxes()
-          .filter(b => !b.checked)
-          .map(b => b.dataset.sstab)
-      });
-    d.close();
-    d.remove();
-    if (state.tab === 'setup') renderSetup();
-  };
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
-  all.length && d.querySelector('[data-sstab]').focus();
-}
-const setupColorOf = (id?: string) => {
-  const all = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id);
-  return all ? all[3] : 'race';
-};
-// (2.4.0) the sections as a side list: Race Setups first, then the race systems, the events (rotations, championships) and the rest, each under a small heading.
-// The icons are plain; the one of the section that is open takes its colour (the colour of its folder on the race screen). A dot marks a system that a race setup
-// uses (used: the ids, filled in by renderSetup once the race setups are read). The buttons keep role "tab" and data-id, as every tab in the app does.
-const SETUP_HEADINGS = { Systems: 'Race systems', Setups: 'Events', Extras: 'More' };
-const setupTabsHtml = (current: string, used = new Set()) => {
-  const [hid, hlabel, hicon] = SETUP_HERO;
-  const chip = ([id, label, icon, c]: string[]) =>
-    `<button type="button" class="sstab ss-${c}" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icon, { size: 16, stroke: 1.8, cls: 'ssico' })}<span class="sstext">${esc(label)}</span>${used.has(id) ? '<i class="ssuse" title="Used by a race setup"></i>' : ''}</button>`;
-  const hidden = setupShowHidden ? [] : setupHidden(),
-    shown = (items: string[][]) => items.filter((t: string[]) => !hidden.includes(t[0]) || t[0] === current),
-    n = setupHidden().length;
-  // (2.4.0) a clear button at the end of the list, with what it does in its name (it hides tabs: a race setup that uses a system keeps it)
-  const tools = `<div class="sstools"><button type="button" class="sstool" data-sschoose title="Choose which systems have a tab here and a choice in the race setup form. Nothing is deleted.">${Icons.svg('sliders', { size: 16, stroke: 1.8 })}<span class="sstext">Hide unused systems…</span></button>${n ? `<button type="button" class="sstool" data-ssall aria-pressed="${setupShowHidden}">${Icons.svg(setupShowHidden ? 'up' : 'down', { size: 16, stroke: 1.8 })}<span class="sstext">${setupShowHidden ? 'Hide the ' + n + ' unused again' : 'Show ' + n + ' hidden'}</span></button>` : ''}</div>`;
-  const groups = SETUP_GROUPS.map(([name, all]) => {
-    const items = shown(all);
-    return items.length
-      ? `<div class="ssgroup"><span class="sslabel">${esc((SETUP_HEADINGS as Record<string, string>)[name] || name)}</span>${items.map(chip).join('')}</div>`
-      : '';
-  }).join('');
-  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some((t: string[]) => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
-};
-// (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
-const SETUP_NOTES = {
-  rallies: [
-    'A rally is an event: its stages in order, the entries with their classes, the groups and the rotation.',
-    'Until it starts it follows the stages, drivers, cars and rulebook of your database. From the start on it keeps its own copy.',
-    'Open it in Hall Control to run it.'
-  ],
-  rulebooks: [
-    'A rulebook holds every rule of a rally: starts, max time, groups, ties, points and more.',
-    'The Default rulebook is built in. Copy it to make your own; a rally or a stage can still differ from it.',
-    'Choose one in a rally.'
-  ],
-  classes: [
-    'A class says which cars run against each other: by the year the real car first rallied and its widest rear axle.',
-    '',
-    'Choose the classes in a rally, and the class of a car in Database.'
-  ],
-  racesetups: [
-    'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
-    'It can use the race systems in the list on the left: fuel, penalties, weather and more.',
-    'Pick one on the Home tab to start a race.'
-  ],
-  penalties: [
-    'A penalty system says how penalty points turn into time and when a driver is disqualified.',
-    '',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  damage: [
-    'A damage system gives a car damage points: a hit from the Race Director, a deslot.',
-    'The level they reach says how long the car must stand in the pits to be repaired, or that it is out.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  tyrewear: [
-    'A tyre wear system makes the tyres lose life while a car drives, from 100% to 0%.',
-    'New tyres help the car, worn out tyres hinder it, and a pit stop gives a fresh set.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  fuel: [
-    'A Fuel System sets the tank, the fixed fuel used per lap, the refuel speed and what happens when it runs out.',
-    '',
-    'Choose one in a race setup (Rules and Systems) to race with fuel.'
-  ],
-  weather: [
-    'A weather system is a spell of rain with a forecast: when it starts, how long it lasts, the clouds before and the drying after.',
-    'Cars change tyres in the pits and can get penalty points or be hindered if they do not.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  rotation: [
-    'A rotation setup is a heat plan that you make yourself: which participant races in which heat and in which lane, and the order of the heats.',
-    'Without one, the heats are planned from the settings of the race setup, as before.',
-    'Choose one in a race setup for a Heat-based race (under Session).'
-  ],
-  championships: [
-    'A championship is a series of rounds, with a roster of drivers.',
-    'Every round has its sessions (practice, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
-    'On the Home tab the next session is waiting: one click loads it.'
-  ],
-  virtualrivals: [
-    'A Virtual Rival replays a saved lap sequence as an opponent in a lane.',
-    'Make one from a saved race or practice recording, then link it to a virtual driver in Database. On Home, the car selector of that driver becomes the Rival Setup selector.',
-    'Choose its virtual driver in a lane on Home.'
-  ],
-  multiclass: [
-    'Multi-Class: race together, compete within your class.',
-    'Overall and class points are separate. Label your cars in Database › Slotcars › Race Class, then choose those classes here and assign the drivers.',
-    'Choose one in a race setup (Rules and Systems). On Home, choose cars of the matching classes.'
-  ]
-};
-function setupNote(box: HTMLElement | null, sub: string) {
-  if (!box) return;
-  const [lead, more, use] = (SETUP_NOTES as Record<string, string[]>)[sub] || SETUP_NOTES.racesetups;
-  const tab = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === sub) || SETUP_HERO;
-  box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
-}
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
 // (Virtual Rival, Multi-Class). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
-const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: SF.SystemCardSpec) => {
+const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], empty, actions }: SF.SystemCardSpec) => {
   const f = facts.filter((x: unknown[]) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
     <div class="rsfacts sysfacts">${f.map(([k, v]: unknown[]) => `<div class="gd"><span class="muted">${esc(k)}</span> ${esc(v)}</div>`).join('') || '<p class="muted">The standard settings.</p>'}</div></div>
-    <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + ' ' + what + (used.length === 1 ? '' : 's') : 'Not used yet'}</span></div>${
+    <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong>${used.length ? '' : '<span>Not used yet</span>'}</div>${
       used.length
-        ? `<div class="rspills">${used
-            .slice(0, 3)
-            .map((u: unknown) => `<span class="rspill">${esc(String(u || '').trim() || '(unnamed)')}</span>`)
-            .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
-        : `<p class="rslinked-empty">${esc(empty || 'Choose it under Rules and systems in a race setup.')}</p>`
+        ? `<div class="rspills">${used.map((u: unknown) => `<span class="rspill">${esc(u)}</span>`).join('')}</div>`
+        : `<p class="rslinked-empty">${esc(empty)}</p>`
     }</section><div class="row rsactions">${actions}</div></article>`;
 };
-// the title of the page of a section
-const setupTitleOf = (id: string) => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
-
-// Race Setup tab: the race setups you can pick on the Home tab, and the penalty systems they can use
-async function renderSetup() {
-  view.innerHTML = `<div class="setupshell"><nav class="setupstrip" id="setuptabs" role="tablist" aria-label="Race Setup sections" aria-orientation="vertical"></nav><div class="setuppage ss-${setupColorOf(state.setupSub)}" id="setuppage"><h2 id="setuptitle">${esc(setupTitleOf(state.setupSub))}</h2><div class="sn" id="setupnote"></div><div id="setupmgr"></div></div></div>`;
-  const strip = document.getElementById('setuptabs');
-  strip.innerHTML = setupTabsHtml(state.setupSub);
-  // (the dots of the systems that a race setup uses: drawn when the race setups are read, without holding up the page)
-  if (api.list)
-    Promise.resolve(api.list('racesetups'))
-      .then(list => {
-        const used = new Set(
-          Object.entries(SETUP_FIELD)
-            .filter(([, field]) => (list || []).some(x => x && x[field]))
-            .map(([id]) => id)
-        );
-        if ((list || []).some(x => x && x.rotation)) used.add('rotation');
-        if (used.size && strip.isConnected !== false && state.tab === 'setup') strip.innerHTML = setupTabsHtml(state.setupSub, used);
-      })
-      .catch(() => {});
-  strip.onclick = async (e: SF.DomEventOn) => {
-    const b = e.target.closest('[data-id]');
-    if (!b) {
-      if (e.target.closest('[data-sschoose]')) return chooseSetupTabs();
-      if (e.target.closest('[data-ssall]')) {
-        setupShowHidden = !setupShowHidden;
-        return renderSetup();
-      }
-      return;
-    }
-    const id = b.dataset.id;
-    const sub = state.setupSub;
-    // (the window goes on while a question is open: still on this page, with this same editor open?)
-    const here = () => state.tab === 'setup' && state.setupSub === sub && strip.isConnected !== false;
-    const discard = async (ed: { dirty?: boolean }, message: string) =>
-      !ed.dirty || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
-    // the rotation setup editor is closed by another tab: ask first when there are changes that are not saved
-    if (rotEd && id !== 'rotation') {
-      const ed = rotEd;
-      if (!(await discard(ed, 'Discard your unsaved changes to this rotation setup?')) || rotEd !== ed) return;
-      draftUndoEnd(rotEd);
-      rotEd = null;
-    }
-    if (chEd && id !== 'championships') {
-      const ed = chEd;
-      if (!(await discard(ed, 'Discard your unsaved changes to this championship?')) || chEd !== ed) return;
-      draftUndoEnd(chEd);
-      chEd = null;
-    }
-    if (typeof multiEditor !== 'undefined' && multiEditor && id !== 'multiclass') {
-      const ed = multiEditor;
-      if (!(await discard(ed, 'Discard unsaved Multi-Class changes?')) || multiEditor !== ed) return;
-      multiEditor = null;
-    }
-    if (typeof rivalEditor !== 'undefined' && rivalEditor && id !== 'virtualrivals') {
-      const ed = rivalEditor;
-      if (!(await discard(ed, 'Discard unsaved Virtual Rival changes?')) || rivalEditor !== ed) return;
-      rivalEditor.observer?.disconnect();
-      rivalEditor = null;
-    }
-    state.setupSub = id;
-    renderSetup();
-  };
-  const sub = state.setupSub,
-    entity =
-      sub === 'rallies'
-        ? 'events'
-        : sub === 'rulebooks'
-          ? 'rulebooks'
-          : sub === 'classes'
-            ? 'raceclasses'
-            : sub === 'penalties'
-              ? 'penaltysystems'
-              : sub === 'damage'
-                ? 'damagesystems'
-                : sub === 'tyrewear'
-                  ? 'tyrewearsystems'
-                  : sub === 'fuel'
-                    ? 'fuelrules'
-                    : sub === 'weather'
-                      ? 'weathersystems'
-                      : 'racesetups';
-  setupNote(document.getElementById('setupnote'), sub);
-  if (sub === 'multiclass') {
-    return renderMultiClass(document.getElementById('setupmgr'));
-  }
-  if (sub === 'virtualrivals') {
-    return renderVirtualRivals(document.getElementById('setupmgr'));
-  }
-  if (sub === 'rotation') {
-    manager = null;
-    return renderRotations(document.getElementById('setupmgr'));
-  }
-  if (sub === 'championships') {
-    manager = null;
-    return renderChampionships(document.getElementById('setupmgr'));
-  }
-  await mountManager(document.getElementById('setupmgr'), entity);
-}
-
 // Customization tab: Layout Editor, Leaderboard Editor, Race Results, Audio Settings, Image Settings and Widget Builder
 // the sections of Customization: id, name, icon, and the heading of the group it starts (2.4.0: Race screen, After the race, Sound and pictures, Add-ons)
 const CUSTOM_TABS = [
@@ -1194,7 +896,7 @@ async function renderLayoutList(box: any) {
     kind = rally ? String(state.layoutKind || '') : '';
   const prop = (l: SF.LayoutListItem) => `${l.ratioW}:${l.ratioH}`;
   // (2.4.0) every layout is a card with a sketch of its page: the boxes of its widgets, drawn once the layout is read (the list itself does not carry them)
-  // (2.4.0, "Try It") usedId: the race setups that use the layout come in under it
+  // (2.4.0, "Try It") usedId: the live screens that show the layout come in under it
   const card = (
     key: string,
     name: string,
@@ -1262,7 +964,7 @@ async function renderLayoutList(box: any) {
       );
   }
 
-  if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts).catch(() => {});
+  if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts);
   const open = (draft: SF.WidgetLayout, id: string | null, tryIt = false) => {
     state.editing = {
       id,
@@ -1357,19 +1059,8 @@ async function renderLayoutList(box: any) {
       );
       renderLayoutList(box);
     }
-    // (2.4.0, "Try It") Delete names the race setups that use the layout and lets you choose what they use instead (a backup first)
-    if (b.dataset.del && typeof LayoutTry !== 'undefined') {
-      if ((await LayoutTry.remove(l, layouts)) && box.isConnected !== false && !state.editing) renderLayoutList(box);
-    } else if (
-      b.dataset.del &&
-      (await Dialog.confirm(
-        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout.\n\nThis can't be undone.`,
-        { ok: 'Delete', danger: true }
-      ))
-    ) {
-      await api.remove('layouts', l.id);
-      if (box.isConnected !== false && !state.editing) renderLayoutList(box); // (the list is still on screen)
-    }
+    // (2.4.0, "Try It") Delete names the live screens that show the layout and lets you choose what they show instead
+    if (b.dataset.del && (await LayoutTry.remove(l)) && box.isConnected !== false && !state.editing) renderLayoutList(box);
   };
 }
 
@@ -4365,7 +4056,7 @@ function renderEditor() {
     row
   }); // (fitPanels does nothing when no editor is on the page)
 
-  // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the race setups that use the layout beside Saved
+  // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the live screens that show the layout beside Saved
   if (!row && typeof LayoutTry !== 'undefined') {
     LayoutTry.mount({
       ed,

@@ -1300,12 +1300,10 @@ async function render() {
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
     else if (state.tab === 'rules') await renderRules();
-    else if (state.tab === 'setup' && typeof RallySetup !== 'undefined') {
+    else if (state.tab === 'setup') {
       if (!RallySetup.has(state.setupSub)) state.setupSub = 'rallies'; // (a page of a lap race that was remembered)
       await RallySetup.render(view);
-    } else if (state.tab === 'setup')
-      await renderSetup(); // (without the rally pages: only the tests of the lap race, until its pages go)
-    else if (state.tab === 'custom') await renderCustom();
+    } else if (state.tab === 'custom') await renderCustom();
   } catch (e) {
     screenFailed(e);
   }

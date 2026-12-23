@@ -47,7 +47,7 @@ async function renderAudioSets(box: HTMLElement) {
   if (audEd) return renderAudioSetEditor(box);
   box.classList?.remove('audio-editor');
   manager = null;
-  const [sets, setups] = await Promise.all([EditorData.choices(api, 'audiosets', 'media'), api.list('racesetups')]);
+  const sets = await EditorData.choices(api, 'audiosets', 'media');
   box.innerHTML =
     // (2.4.0) every set is a card, as the race systems are; the words about audio sets are in the note above the list
     `<div class="row"><button class="btn primary" id="newaud"${sets.length ? '' : ' hidden'}>＋ New audio set</button></div>` +
@@ -65,8 +65,8 @@ async function renderAudioSets(box: HTMLElement) {
                 ['Voice', r.voice || 'Default voice'],
                 ['Calls on', `${on} of ${audioCalls().length}`]
               ],
-              used: (setups || []).filter((x: SF.RaceSetup) => x && x.audioSet === r.id).map((x: SF.RaceSetup) => x.name),
-              empty: hallSet(r.id) ? 'Speaks in Hall Control.' : 'Choose it here for Hall Control.',
+              used: hallSet(r.id) ? ['Hall Control'] : [],
+              empty: 'Choose it here for Hall Control.',
               actions: `${typeof RallyCalls !== 'undefined' ? `<button class="btn" data-hall-set="${esc(r.id)}" aria-pressed="${hallSet(r.id)}">${hallSet(r.id) ? 'Stop using in the hall' : 'Use in the hall'}</button>` : ''}<button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
             });
           })
@@ -120,7 +120,7 @@ async function renderAudioSets(box: HTMLElement) {
       if (
         b.dataset.del &&
         (await Dialog.confirm(
-          `Delete the audio set "${r.name}"?\n\nRace setups that use it will be silent until you choose another set.\n\nThis can't be undone.`,
+          `Delete the audio set "${r.name}"?\n\nIf it speaks in Hall Control, the standard set speaks there instead.\n\nThis can't be undone.`,
           { ok: 'Delete', danger: true }
         ))
       ) {

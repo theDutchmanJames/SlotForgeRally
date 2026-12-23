@@ -24,11 +24,8 @@ test('the gaps in the standings are the same with the summing loop', () => {
 });
 
 test('date formatters are made once per pattern', () => {
-  for (const f of ['renderer/recordbook.js', 'renderer/championship.js', 'renderer/database/results.js', 'renderer/findindex.js'])
+  for (const f of ['renderer/championship.js', 'renderer/findindex.js'])
     assert.match(code(f), /new Intl\.DateTimeFormat/, f);
-  assert.ok(!/toLocale(Date)?String\('en-GB'/.test(code('renderer/recordbook.js')));
-  const RB = require('../renderer/recordbook.js');
-  assert.equal(typeof RB.correct, 'function');
 });
 
 test('the widget list is looked up in a map', () => {

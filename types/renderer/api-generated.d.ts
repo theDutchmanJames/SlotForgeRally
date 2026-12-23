@@ -11,7 +11,7 @@ declare namespace SF {
     /** asks 'plugins:displayCatalog' */
     pluginDisplayCatalog?(): Promise<any>;
     /** asks 'plugins:ruleCatalog' */
-    pluginRuleCatalog?(): Promise<any>;
+    pluginRuleCatalog(): Promise<any>;
     /** asks 'plugins:rulePrepare' */
     pluginRulePrepare(id: any, saved: any): Promise<any>;
     /** asks 'plugins:displayRender' */
@@ -95,13 +95,13 @@ declare namespace SF {
     /** asks 'db:reference-details' */
     referenceDetails(entity: any, ids: any, revision: any): Promise<any>;
     /** asks 'db:history-page' */
-    historyPage?(pool: any, options: any): Promise<any>;
+    historyPage(pool: any, options: any): Promise<any>;
     /** asks 'db:history-session' */
     historySession(pool: any, id: any, options: any): Promise<any>;
     /** asks 'db:car-statistics' */
     carStatistics?(id: any): Promise<any>;
     /** asks 'db:driver-progress' */
-    driverProgress?(id: any): Promise<any>;
+    driverProgress(id: any): Promise<any>;
     /** asks 'db:catalogue' */
     catalogue?(entity: any, options: any): Promise<any>;
     /** asks 'db:catalogue-picture' */

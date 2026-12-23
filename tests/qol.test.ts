@@ -10,26 +10,6 @@ test('C2: in a choice dialog the arrow keys move the choice and Enter answers', 
   assert(has(D, "} else if (ev.key === 'Enter') {"));
 });
 
-test('D1: the Record Book says when it read its data, and Refresh reads it again', () => {
-  const R = code('renderer/database/recordbookview.js');
-  assert(has(R, 'Data as of ${esc(rbAsOf())}'));
-  assert(has(R, 'rbCache = null; // (2.5.2: read again now)'));
-});
-
-test('Record Book: the three fastest drivers of a track by their personal best, next to the records', () => {
-  const RB = require('../renderer/recordbook.js');
-  const l = (id: string, t: string, d: string, ms: number, date: string) => ({ id, trackId: t, driverId: d, time: ms, date });
-  const pb = [l('a', 't1', 'd1', 6700, '2026-11-01'), l('b', 't1', 'd2', 6574, '2026-11-07'), l('c', 't2', 'd3', 3900, ''), l('d', 't1', 'd3', 6700, '2026-10-01'), l('e', 't1', 'd4', 6900, ''), l('f', 't1', '', 6000, '')];
-  assert.deepEqual(RB.topBests(pb, 't1').map((x: { id: string }) => x.id), ['b', 'd', 'a'], 'fastest first, the earlier lap first on a tie, only three, never a Guest');
-  assert.deepEqual(RB.topBests(pb, 't2').map((x: { id: string }) => x.id), ['c'], 'a track with one driver shows one');
-  assert.deepEqual(RB.topBests(null, 't1'), []);
-  const V = code('renderer/database/recordbookview.js');
-  assert(has(V, "const topTrack = (f.track && recs.find(r => r.track.id === f.track)) || shownRecs[0] || null,"), 'the track of the Track filter, else the first record card');
-  assert(has(V, "'equals the record'"), 'a lap as fast as the record does not say +0.000');
-  assert(has(V, "side = tops.length && shownRecs.length <= 2,"), 'beside one or two record cards, under more (the records keep the whole width)');
-  assert(has(V, '<button type="button" class="rb-top3" data-rb-driver="${esc(l.driverId)}"'), 'a card opens the driver');
-});
-
 test('Head to head counts the podiums of each in the races together, and the run of races in a row one finished ahead, the latest first', () => {
   const H = require('../renderer/homestats.js');
   const race = (date: string, order: [string, number][]) => ({ sessionType: 'race', date, standings: order.map(([id, pos]) => ({ driverId: id, pos, best: 6600 + pos })) });

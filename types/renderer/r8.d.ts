@@ -954,16 +954,4 @@ declare namespace SF {
   }
   /** a widget's element on the Layout Editor's canvas as Layout Try paints it (layouttry.ts paintFrame): the html and the colours it drew last */
   type LayoutTryWidgetElement = HTMLElement & { _ltHtml?: string; _ltLook?: string };
-  /** a race setup that uses a layout, on its main screen or its second display (layoutcheck.ts usedBy) */
-  interface LayoutTrySetupUse {
-    id: string;
-    name: string;
-    screen: string;
-  }
-  /** the answer of Layout Try's Delete (layouttry.ts askDelete): what the race setups use instead, the race setups, and those that use it */
-  interface LayoutTryDeleteAnswer {
-    instead: string;
-    setups: RaceSetup[];
-    used: LayoutTrySetupUse[];
-  }
 }

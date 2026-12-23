@@ -5,8 +5,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const RC = require('../renderer/racecheck.js'),
-  HS = require('../renderer/homestats.js'),
-  SW = require('../renderer/setupwords.js');
+  HS = require('../renderer/homestats.js');
 const { code, has } = require('./source.cjs');
 
 const chips = (o?: Record<string, unknown>) => HS.chips({ hardware: 'none', netOn: true, hasSetup: true, drivers: 34, cars: 62, tracks: 9, ...o });
@@ -83,26 +82,3 @@ test('the button of the main menu and its drop-down', () => {
   assert(code('renderer/styles.css').includes('html #hmc-start{margin-bottom:16px}'), 'the start card keeps its gap to the cards under it');
 });
 
-test('the Setup Sheet: four kinds, the Race card is one race, Heats is a kind; the sections of the rail; Track Call and the lights together', () => {
-  assert.deepEqual(
-    SW.PICKER.kinds.map((k: string[]) => k[0]),
-    ['practice', 'race', 'heats', 'solo']
-  ); // (2.5.2: and Solo; SlotForge Rally: no Qualifying, Shootout, Endurance or Time tokens)
-  assert.deepEqual(SW.pick({ sessionType: 'heats' }, { kind: 'race' }), { sessionType: 'race' }, 'Race on a heat setup is one race now');
-  assert.equal(SW.pick({ sessionType: 'race' }, { kind: 'heats' }).sessionType, 'heats');
-  const S = require('../schema.js').racesetups;
-  assert.deepEqual(
-    S.rail.map((r: { id: string; groups: string[] }) => r.id + ':' + r.groups.join('+')),
-    ['race:session+length', 'heats:heats+scoring', 'start:lights+start+call', 'rules:rules', 'screens:screens', 'advanced:trackmate']
-  );
-  const groupOf = (k: string) => S.fields.find((f: SF.SchemaFieldDef) => f.key === k).group;
-  assert.deepEqual(['lightsMin', 'lightsMax'].map(groupOf), ['lights', 'lights']);
-  assert.deepEqual(['trackCallAction', 'trackCallYellowPower', 'trackCallRedPower', 'trackcallWindow'].map(groupOf), ['call', 'call', 'call', 'call']);
-  assert.deepEqual(['points', 'countBy', 'finals'].map(groupOf), ['scoring', 'scoring', 'scoring'], 'the scoring of heats is with the heats');
-  const r = SW.rail({ sessionType: 'race', name: 'Club', laps: 50, lightsMin: 1, lightsMax: 5, trackCallAction: 'yellowred' }, { track: { name: 'Club Oval' } });
-  assert.equal(r.start.rail, 'Lights 1–5 s · Track Call yellow, then red');
-  assert.match(r.race.rail, /^Race · one race · 50 laps/);
-  const db = code('renderer/database.js');
-  assert(has(db, "e === 'racesetups' ? 'This race in one line' : 'In plain words'"), 'a race setup in one line, with chips');
-  assert(has(db, 'data-trackpick') && has(db, 'data-quick-key'), 'the tracks as cards, quick picks for the length');
-});

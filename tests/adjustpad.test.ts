@@ -454,7 +454,6 @@ ok(
 );
 {
   const sch = require('../schema.js'),
-    db = R('renderer/database.js'),
     padui = R('renderer/padui.js');
   const f = sch.racesetups.fields.filter((x: { group?: string }) => x.group === 'pads');
   ok(
@@ -468,10 +467,8 @@ ok(
     A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
-    '...the form tidies legacy pad lists, and App Settings has the seconds of a penalty and no other pad',
-    db.includes("f.type === 'padlist'") &&
-      db.includes('AdjustPad.ownOf(') &&
-      padui.includes("AdjustPad.byId('time')") &&
+    '...and App Settings has the seconds of a penalty and no other pad',
+    padui.includes("AdjustPad.byId('time')") &&
       !padui.includes('data-padlayout')
   );
 }
