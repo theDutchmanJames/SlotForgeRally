@@ -149,6 +149,199 @@ test('what no notice tells: a split, a new leader, a closed stage, the final res
   assert.equal(said.filter((x: Any) => x[0] === 'rclasswinner').length, 3);
 });
 
+// the moments of the ambient sounds, as they come from the hall
+function moments(frame: Any, more: Any = {}) {
+  const heard: string[] = [],
+    box = { frame: structuredClone(frame) as Any },
+    facts: Any[] = [];
+  const c = Calls.create({ frame: () => box.frame, set: Sound.profile(Sound.defaultSet(), 'Full commentary'), say: () => null, sound: (_s: Any, m: string, v: Any, x: Any) => { heard.push(v.driver ? `${m} ${v.driver}` : m); facts.push(x); }, driverOf: (id: string) => 'driver-' + id, ...more }); // prettier-ignore
+  const next = (change: (f: Any) => void) => {
+    heard.length = facts.length = 0;
+    box.frame = structuredClone(box.frame);
+    box.frame.at.us += 1e6;
+    change(box.frame);
+    c.look();
+    return heard.slice();
+  };
+  const hear = (...notices: Any[]) => {
+    heard.length = facts.length = 0;
+    c.hear(notices);
+    return heard.slice();
+  };
+  return { c, box, heard, facts, next, hear };
+}
+const change = (s: Any, kind: string, state?: string) => {
+  s.change = { ...s.change, n: s.change.n + 1, kind };
+  if (state) s.state = state;
+};
+
+test('the ambient sounds of a run: called, the lights, green, a split, the last lap, the finish, a record, and what goes wrong', () => {
+  const { box, facts, heard, next, hear, c } = moments(Sample.frame('now').frame);
+  c.look();
+  assert.deepEqual(heard, ['underway'], 'the first look only starts the background: cars are on their stages');
+  assert.deepEqual(hear({ kind: 'called', stage: 3, entryId: 'e15' }), ['called Daan Vos']);
+  assert.deepEqual(
+    next(f => change(f.stages[2], 'x', 'Countdown')),
+    ['lights Daan Vos']
+  );
+  assert.deepEqual(hear({ kind: 'green', stage: 3, entryId: 'e15' }), ['green Daan Vos']);
+  assert.deepEqual(hear({ kind: 'jumpStart', stage: 3, entryId: 'e15' }), ['jump Daan Vos']);
+  assert.deepEqual(
+    next(f => change(f.stages[3], 'split')),
+    ['split Sanne de Vries']
+  );
+  assert.deepEqual(
+    next(f => {
+      f.stages[3].run.lap = 4;
+      f.stages[3].run.points[2].state = 'done';
+      change(f.stages[3], 'split');
+    }),
+    ['lastlap Sanne de Vries']
+  );
+  assert.deepEqual(hear({ kind: 'finished', stage: 4, entryId: 'e12', us: 47000000 }, { kind: 'fastestOnStage', stage: 4, entryId: 'e12' }), ['finish Sanne de Vries', 'best Sanne de Vries']); // prettier-ignore
+  assert.equal(facts[0].driverId, 'driver-e12');
+  assert.deepEqual(hear({ kind: 'marshalStop', stage: 4, entryId: 'e12' }), ['marshal Sanne de Vries']);
+  assert.deepEqual(hear({ kind: 'maxTime', stage: 4, entryId: 'e12' }), ['out Sanne de Vries']);
+  assert.deepEqual(
+    next(f => change(f.stages[3], 'dnf')),
+    [],
+    'the same car that is out twice at once: one sound'
+  );
+  assert.deepEqual(
+    next(f => change(f.stages[4], 'dnf')),
+    [`out ${box.frame.cars.e5.name}`]
+  );
+});
+
+test('the ambient sounds of the rally: a slot, a new leader, no car on a stage, the last run, the winner', () => {
+  const { box, facts, heard, next, hear, c } = moments(Sample.frame('now').frame);
+  c.look();
+  assert.deepEqual(hear({ kind: 'slotStarted', stage: 4, group: 'A', slot: 5 }, { kind: 'slotStarted', stage: 5, group: 'B', slot: 5 }), ['slot']); // prettier-ignore
+  assert.deepEqual(
+    next(f => {
+      const [a, b] = f.standings.overall;
+      a.pos = 2;
+      b.pos = 1;
+    }),
+    ['leader Lotte Visser']
+  );
+  assert.equal(facts[0].place, 1);
+  assert.deepEqual(
+    next(f => f.stages.forEach((s: Any) => (s.state = 'Idle'))),
+    ['quiet']
+  );
+  assert.deepEqual(
+    next(() => {}),
+    [],
+    'told once'
+  );
+  assert.deepEqual(
+    next(f => (f.event.runs = f.event.runsOf)),
+    ['over']
+  );
+  const id = box.frame.event.id,
+    final = structuredClone(Sample.frame('final').frame) as Any;
+  final.event.id = id;
+  heard.length = 0;
+  box.frame = final;
+  c.look();
+  assert.deepEqual(heard, ['final', 'winner Pieter Jansen', 'podium']);
+});
+
+test('the ambient sounds of the rally game: service and what was done, damage, a puncture, no fuel, rain and dry weather', () => {
+  const frame = structuredClone(Sample.gameFrame('now', Sample.gameEvent()).frame) as Any;
+  frame.game.weather.forEach((w: Any) => w.slots.forEach((s: Any) => (s.state = 'dry')));
+  const { heard, next, c } = moments(frame),
+    car = (f: Any, id: string) => f.game.cars[id],
+    name = frame.cars.e3.name;
+  c.look();
+  assert.deepEqual(heard, ['underway', 'notwet', 'dryall']);
+  assert.deepEqual(
+    next(f => (car(f, 'e1').service = { ...car(f, 'e3').service, loop: 9 })),
+    [`service ${frame.cars.e1.name}`]
+  );
+  assert.deepEqual(
+    next(f => Object.assign(car(f, 'e3').service, { open: false, min: { tyres: 2, fuel: 3, repairs: 4 }, repairs: [{ name: 'Tyre', level: 1 }] })), // prettier-ignore
+    [`refuelled ${name}`, `tyres ${name}`, `repaired ${name}`, `serviceend ${name}`]
+  );
+  const part = { part: 'susp', name: 'Suspension', level: 1, repaired: false, from: '' };
+  assert.deepEqual(
+    next(f => (car(f, 'e3').damage = { parts: [part], pct: 2, out: null, stage: 4 })),
+    [`damage ${name}`]
+  );
+  assert.deepEqual(
+    next(f => (car(f, 'e3').damage = { parts: [{ ...part, level: 3 }], pct: 2, out: 'event', stage: 4 })),
+    [`out ${name}`]
+  );
+  assert.deepEqual(
+    next(f => (car(f, 'e3').puncture = { stage: 4, us: 1 })),
+    [`puncture ${name}`]
+  );
+  const dry = frame.cars.e16.name;
+  assert.deepEqual(
+    next(f => (car(f, 'e16').fuel.l = 0)),
+    [`dry ${dry}`]
+  );
+  const slot = frame.slot.n - 1;
+  assert.deepEqual(
+    next(f => (f.game.weather[1].slots[slot].state = 'heavyRain')),
+    ['wet', 'notdry', 'rain']
+  );
+  assert.deepEqual(
+    next(f => (f.game.weather[1].slots[slot].state = 'damp')),
+    ['notwet']
+  );
+  assert.deepEqual(
+    next(f => (f.game.weather[1].slots[slot].state = 'dry')),
+    ['dryall']
+  );
+});
+
+test('every ambient sound of the list has a moment that a rally tells, and no moment is told for nothing', () => {
+  const told = require('./source.cjs').code('renderer/rallycalls.js') as string,
+    list = Announcer.AMBIENT.flatMap((d: Any) => [...d.on, ...(d.stop || [])]) as string[];
+  for (const m of new Set(list)) assert.ok(told.includes(`'${m}'`), m);
+});
+
+test('a voice that is off is silent in every way; when it comes on the background starts again', () => {
+  let on = true;
+  const { heard, next, c, hear } = moments(Sample.frame('now').frame, { on: () => on });
+  c.look();
+  on = false;
+  assert.deepEqual([next(() => {}), hear({ kind: 'green', stage: 3, entryId: 'e15' })], [[], []]);
+  on = true;
+  assert.deepEqual(
+    next(() => {}),
+    ['underway']
+  );
+  heard.length = 0;
+  c.stop();
+  c.look();
+  assert.deepEqual(heard, ['underway'], 'after another set, or a hall that was closed');
+});
+
+test('a name as the Audio Set writes it, and a line for one driver, his place, his time and his gap', () => {
+  const set = Sound.profile(Sound.defaultSet(), 'Full commentary');
+  set.rally = { prefix: 'never' };
+  set.names = { 'driver-e7': { say: 'Lotta Fisser' } };
+  set.calls.rclassbest.lines = [
+    { text: 'home win', file: '', only: { driver: 'driver-e7', top: 2 } },
+    { text: '{driver} is quick', file: '' }
+  ];
+  const said: string[] = [],
+    all: Any[] = [],
+    frame = structuredClone(Sample.frame('finish').frame) as Any;
+  frame.stages.forEach((s: Any) => s.state === 'Countdown' && (s.state = 'Idle'));
+  const c = Calls.create({ frame: () => frame, set, driverOf: (id: string) => 'driver-' + id, sound: () => null, say: (s: Any, id: string, vars: Any, facts: Any) => { all.push(facts); const w = Sound.choose(s, id, vars, first, facts); if (w) said.push(w.text); return w; } }); // prettier-ignore
+  const news = [{ kind: 'finished', stage: 2, entryId: 'e7', us: 26310000, pos: 2, classPos: 1, gapUs: 480000 }, { kind: 'fastestInClass', stage: 2, entryId: 'e7' }]; // prettier-ignore
+  c.hear(news);
+  assert.deepEqual(all[0], { driverId: 'driver-e7', place: 2, time: 26310, gap: 450 });
+  assert.deepEqual(said, ['home win']);
+  set.calls.rclassbest.lines[0].only.driver = 'driver-e3';
+  c.hear(news);
+  assert.equal(said[1], 'Lotta Fisser is quick');
+});
+
 test('the presets, also under the names of before; own sentences stay', () => {
   assert.deepEqual(
     Booth.PRESETS.map((p: Any) => p[0]),

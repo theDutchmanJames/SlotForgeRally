@@ -357,6 +357,7 @@ const PracticeRunLib = (function (root: any) {
   async function closeSession() {
     const s = session;
     session = null;
+    calls?.stop();
     calls = null;
     if (!s) return;
     await s.close();
@@ -396,7 +397,11 @@ const PracticeRunLib = (function (root: any) {
     }
     now.start();
     const frames = RallyFrame.create({ hall: now.hall });
-    calls = RallyCalls.create({ frame: () => frames.frame(now.clock.nowUs()), on: () => own().say });
+    calls = RallyCalls.create({
+      frame: () => frames.frame(now.clock.nowUs()),
+      on: () => own().say,
+      driverOf: id => now.hall.event().entries.find(e => e.entryId === id)?.driverId
+    });
     const voice = calls;
     RallyRecords.audioSet(now.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id)).then(r => r && voice.use(Sound.normalize(r))).catch(e => console.error('The Audio Set:', e)); // prettier-ignore
     void StageHwView.load();

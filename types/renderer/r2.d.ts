@@ -256,11 +256,9 @@ declare namespace SF {
     vol?: number | string;
     delay?: number | string;
     who?: string;
-    near?: number | string;
     cut?: boolean;
     fadeIn?: number | string;
     fadeOut?: number | string;
-    redPause?: boolean;
   }
   /** (merged into SF.AudioSet, types/shared/records.d.ts) an audio set as the sound plays it (sound.ts; the audiosets record). Numbers may
    * be the text a form kept */
@@ -363,7 +361,6 @@ declare namespace SF {
       pending: AmbientPending[];
       duck: boolean;
       log: { id: string; file: string; volume: number; loop: boolean }[];
-      redPaused?: boolean;
     };
     later: (fn: () => void, ms: number) => unknown;
     unlater: (t: unknown) => void;

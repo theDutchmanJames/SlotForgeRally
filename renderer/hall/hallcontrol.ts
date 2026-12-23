@@ -196,6 +196,7 @@ const HallControlLib = (function (root: any) {
     cancelAnimationFrame(frameId);
     race?.dispose();
     race = null;
+    calls?.stop();
     calls = null;
     session = null;
     wasDevices = '';
@@ -235,7 +236,11 @@ const HallControlLib = (function (root: any) {
   function commentary() {
     const s = session!,
       frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) });
-    calls = RallyCalls.create({ frame: () => (session ? frames.frame(s.clock.nowUs()) : null), on: () => voice });
+    calls = RallyCalls.create({
+      frame: () => (session ? frames.frame(s.clock.nowUs()) : null),
+      on: () => voice,
+      driverOf: id => s.hall.event().entries.find(e => e.entryId === id)?.driverId
+    });
     calls.look();
     if (typeof api !== 'undefined')
       RallyRecords.audioSet(s.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id))

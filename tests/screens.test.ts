@@ -4505,7 +4505,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         run('audEd.draft.calls.pitin.lines.length') === 2
     );
   }
-  // ---------- 1.48.0: the folder of the Ambient Race Sounds ----------
+  // ---------- 1.48.0: the folder of the Ambient Rally Sounds ----------
   {
     const h = () => E('setupbox').innerHTML,
       fold = () => {
@@ -4518,12 +4518,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       call = (id: string) => run<BAudioCall>(`audEd.draft.calls.${id}`);
     run('renderAudioSetEditor(document.getElementById("setupbox"))');
     say(
-      '1.48.0: the audio editor has one folder for the Ambient Race Sounds, after the folders of the spoken calls, closed, with the look of the other folders (the 17 folders of the calls are still 17)',
+      '1.48.0: the audio editor has one folder for the Ambient Rally Sounds, after the folders of the spoken calls, closed, with the look of the other folders (the 17 folders of the calls are still 17)',
       (h().match(/<details class="audgroup ambgroup"/g) || []).length === 1 &&
         (h().match(/<details class="audgroup"/g) || []).length === run('new Set(Announcer.CALLS.map(c=>c.group)).size') &&
         !/<details class="audgroup ambgroup"[^>]* open/.test(h()) &&
         h().lastIndexOf('<details class="audgroup"') < h().indexOf('<details class="audgroup ambgroup"') &&
-        fold().includes('<strong>Ambient Race Sounds</strong>')
+        fold().includes('<strong>Ambient Rally Sounds</strong>')
     );
     say(
       '...the folder has a tooltip (on the folder and on its header) that says the sounds play on a separate channel, at the same time as the spoken calls, which never cut them off',
@@ -4537,15 +4537,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       fold().includes('No sounds are included') && fold().includes('A sound without a file stays silent')
     );
     say(
-      '...thirty-four sounds, in nine sections, each with its own box to switch it on or off; they are not counted as calls (the fieldsets of the calls are still one per call)',
-      (fold().match(/class="audcall ambcall"/g) || []).length === 34 &&
-        run('Announcer.AMBIENT.length') === 34 &&
+      '...twenty-nine sounds, in eight sections, each with its own box to switch it on or off; they are not counted as calls (the fieldsets of the calls are still one per call)',
+      (fold().match(/class="audcall ambcall"/g) || []).length === 29 &&
+        run('Announcer.AMBIENT.length') === 29 &&
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
-          'On the track|Pit lane|The start|Flags|Race moments|The crowd|Trouble|Background sounds|Weather' &&
+          'The start|On the stage|The crowd|Service|The rally|Trouble|Background sounds|Weather' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
         (h().match(/class="audcall"/g) || []).length === 109
     );
-    say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 34 sounds have a file'));
+    say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 29 sounds have a file'));
     say(
       '...the settings of the whole folder: the volume (80 percent), lowering while a call is spoken (on, to 35 percent), the most sounds at once (6)',
       h().includes('id="au-ambvol" min="0" max="100" step="5" value="80"') &&
@@ -4623,7 +4623,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'a sound with a file shows Remove file and a Test button that works; the header counts it',
       h().includes('data-nofile="ambpass:0">Remove file') &&
         !/data-ambtest="ambpass:0" disabled/.test(h()) &&
-        fold().includes('1 of 34 sounds have a file')
+        fold().includes('1 of 29 sounds have a file')
     );
     run('globalThis.__amb = []; Sound.state.ambBackend = { play(u, v, e) { __amb.push([u, v]); return { stop() {}, volume() {} }; } }');
     opt('vol', 'ambpass', '60');
@@ -4647,14 +4647,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('a row can be deleted again', call('ambpass').lines.length === 1);
     // the options of a sound
     say(
-      'the options are where they belong: which cars only for the passing car, the stop at the pit exit only for the pit crew, the wait between plays only for the sounds that repeat',
+      'the options are where they belong: which cars only for the passing car, the stop at the end of the service only for the service crew, the wait between plays only for the sounds that repeat',
       h().includes('data-ambopt="who:ambpass"') &&
         !h().includes('data-ambopt="who:ambleader"') &&
         h().includes('data-ambopt="cut:ambpitwork"') &&
         !h().includes('data-ambopt="cut:ambpitin"') &&
-        ['ambpass', 'ambleader', 'ambfastest', 'ambovertake'].every(id => h().includes(`data-cool="${id}"`)) &&
+        ['ambpass', 'ambleader', 'ambfastest'].every(id => h().includes(`data-cool="${id}"`)) &&
         !h().includes('data-cool="ambpitin"') &&
-        !h().includes('data-cool="ambyellow"') &&
+        !h().includes('data-cool="ambred"') &&
         fold().includes('for the whole sound') &&
         fold().includes('the sound is held back')
     );
@@ -4673,24 +4673,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         (opt('delay', 'ambpass', '2.5'), call('ambpass').delay === 2.5)
     );
     say(
-      'which cars: every car is the usual; only the leader, or only cars close together (and then a box for how close, 3 seconds when empty)',
+      'which cars: every car is the usual, or only the leader of the rally; how close cars are is not asked (every car is alone on its stage)',
       call('ambpass').who === undefined &&
-        !h().includes('data-ambopt="near:ambpass"') &&
         (opt('who', 'ambpass', 'leader'), call('ambpass').who === 'leader') &&
-        !h().includes('data-ambopt="near:ambpass"') &&
-        (opt('who', 'ambpass', 'close'), call('ambpass').who === 'close') &&
-        h().includes('data-ambopt="near:ambpass" min="0.1" max="60" step="0.1" value="" placeholder="3"')
+        (opt('who', 'ambpass', 'anything'), call('ambpass').who === undefined) &&
+        (opt('who', 'ambpass', 'close'), call('ambpass').who === undefined) &&
+        (opt('who', 'ambpass', 'leader'), call('ambpass').who === 'leader') &&
+        h().includes('only the leader of the rally</option>') &&
+        !h().includes('value="close"') &&
+        !h().includes('data-ambopt="near:')
     );
     say(
-      '...how close is seconds from 0.1 to 60; it goes with "every car", which takes both away',
-      (opt('near', 'ambpass', '2'), call('ambpass').near === 2) &&
-        (opt('near', 'ambpass', '900'), call('ambpass').near === 60) &&
-        (opt('near', 'ambpass', '2'), call('ambpass').near === 2) &&
-        (opt('who', 'ambpass', 'anything'), call('ambpass').who === undefined && call('ambpass').near === undefined) &&
-        (opt('who', 'ambpass', 'close'), opt('near', 'ambpass', '2'), call('ambpass').who === 'close' && call('ambpass').near === 2)
-    );
-    say(
-      'the pit crew stops when the car leaves the pits unless the box is unticked (then cut is false); ticked again, it is the usual and is not kept',
+      'the service crew stops when the car leaves service unless the box is unticked (then cut is false); ticked again, it is the usual and is not kept',
       h().includes('data-ambopt="cut:ambpitwork" checked') &&
         (opt('cut', 'ambpitwork', '', { checked: false }),
         call('ambpitwork').cut === false && !h().includes('data-ambopt="cut:ambpitwork" checked')) &&
@@ -4707,12 +4701,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const secs = () => (fold().match(/<details class="ambsection"/g) || []).length,
       openSecs = () => (fold().match(/<details class="ambsection"[^>]* open/g) || []).length;
     say(
-      '1.50.0: the nine sections of the ambient folder are folders of their own, all closed to start, each with its name and how many of its sounds have a file',
-      secs() === 9 &&
+      '1.50.0: the eight sections of the ambient folder are folders of their own, all closed to start, each with its name and how many of its sounds have a file',
+      secs() === 8 &&
         openSecs() === 0 &&
-        fold().includes('<summary><strong>Trouble</strong> <span class="muted">0 of 7 sounds have a file</span></summary>') &&
+        fold().includes('<summary><strong>Trouble</strong> <span class="muted">0 of 5 sounds have a file</span></summary>') &&
         fold().includes('<summary><strong>Background sounds</strong> <span class="muted">0 of 2 sounds have a file</span></summary>') &&
-        fold().includes('<summary><strong>On the track</strong> <span class="muted">1 of 1 sound has a file</span></summary>')
+        fold().includes('<summary><strong>On the stage</strong> <span class="muted">1 of 4 sounds have a file</span></summary>')
     );
     say(
       '...a section that is open stays open when the editor is drawn again (a file added, Undo), and Open all folders opens every section',
@@ -4720,7 +4714,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('renderAudioSetEditor(document.getElementById("setupbox"))'),
       openSecs() === 1 && h().includes('<details class="ambsection" data-section="Trouble" open>')) &&
         (await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } }),
-        openSecs() === 9 && run('audSecOpen.size') === 9) &&
+        openSecs() === 8 && run('audSecOpen.size') === 8) &&
         (await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '0' } }) } }),
         openSecs() === 0 && run('audSecOpen.size') === 0)
     );
@@ -4732,7 +4726,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // loops (1.50.0)
     say(
-      'the sounds that keep playing (the paddock, the crowd, the rain, dry weather) have fade in and fade out; the others do not; and they say that they play again and again',
+      'the sounds that keep playing (the service park, the crowd, the rain, dry weather) have fade in and fade out; the others do not; and they say that they play again and again',
       ['ambparaddock', 'ambcrowd', 'ambrain', 'ambdry'].every(
         id => h().includes(`data-ambopt="fadein:${id}"`) && h().includes(`data-ambopt="fadeout:${id}"`)
       ) &&
@@ -4769,7 +4763,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // release 2 (1.49.0)
     say(
-      '1.49.0: the sounds that can come quickly after each other (a hit, a penalty) have "not again within" too; the others of the new sounds (the winner, a swap) have not',
+      '1.49.0: the sounds that can come quickly after each other (a hit, a penalty) have "not again within" too; the winner has not',
       h().includes('data-cool="ambdamagehit"') && h().includes('data-cool="ambpenalty"') && !h().includes('data-cool="ambwinner"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'ambwinner' } }) } });
@@ -4781,28 +4775,28 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'ambwinner:0' } }) } });
     say(
-      '...and the new sounds are in their sections: the trouble sounds after the crowd',
+      '...and the new sounds are in their sections: the trouble sounds after those of the rally',
       [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)]
         .map(m => m[1])
         .slice(-4, -2)
-        .join('|') === 'The crowd|Trouble' && fold().indexOf('data-on="ambpenalty"') > fold().indexOf('A driver moves up a place')
+        .join('|') === 'The rally|Trouble' && fold().indexOf('data-on="ambpenalty"') > fold().indexOf('data-on="ambwinner"')
     );
-    E('setupbox').onchange({ target: { dataset: { on: 'ambyellow' }, checked: false } });
+    E('setupbox').onchange({ target: { dataset: { on: 'ambred' }, checked: false } });
     say(
       'a sound can be switched off (its box is hidden, the file stays)',
-      call('ambyellow').on === false &&
-        /data-on="ambyellow"><\/label>|data-on="ambyellow">/.test(h()) &&
-        !/data-on="ambyellow" checked/.test(h())
+      call('ambred').on === false &&
+        /data-on="ambred"><\/label>|data-on="ambred">/.test(h()) &&
+        !/data-on="ambred" checked/.test(h())
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
     say(
       'Open all folders opens the ambient folder too',
-      /<details class="audgroup ambgroup"[^>]* open/.test(h()) && run('audOpen.has("Ambient Race Sounds")') === true
+      /<details class="audgroup ambgroup"[^>]* open/.test(h()) && run('audOpen.has("Ambient Rally Sounds")') === true
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '0' } }) } });
     say(
       '...and Close all folders closes it',
-      !/<details class="audgroup ambgroup"[^>]* open/.test(h()) && run('audOpen.has("Ambient Race Sounds")') === false
+      !/<details class="audgroup ambgroup"[^>]* open/.test(h()) && run('audOpen.has("Ambient Rally Sounds")') === false
     );
     run("audSecOpen.add('Trouble')"); // (left open: opening a set closes the sections again, which is tested after Edit)
   }
@@ -4830,7 +4824,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   say('...and the distance to the record and the time without a lap', addA && addA[2].nearRecord === 0.25 && addA[2].noLapSeconds === 45);
   say(
-    '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, which cars, how close, stop at the pit exit, not again within), and a sound that is switched off',
+    '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, which cars, stop when it leaves service, not again within), and a sound that is switched off',
     addA &&
       addA[2].ambVolume === 0.5 &&
       addA[2].ambDuck === false &&
@@ -4839,12 +4833,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       addA[2].calls.ambpass.lines[0].file === 'data:audio/mp3;base64,AAAA' &&
       addA[2].calls.ambpass.vol === 60 &&
       addA[2].calls.ambpass.delay === 2.5 &&
-      addA[2].calls.ambpass.who === 'close' &&
-      addA[2].calls.ambpass.near === 2 &&
+      addA[2].calls.ambpass.who === 'leader' &&
       addA[2].calls.ambpass.cooldown === 12 &&
       addA[2].calls.ambpass.coolFor === 'driver' &&
       addA[2].calls.ambpitwork.cut === false &&
-      addA[2].calls.ambyellow.on === false &&
+      addA[2].calls.ambred.on === false &&
       addA[2].calls.ambcrowd.fadeIn === 1.5 &&
       addA[2].calls.ambcrowd.fadeOut === 4
   );
@@ -4917,7 +4910,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('setupbox').innerHTML.includes('id="au-ambmax" min="1" max="16" step="1" value="3"') &&
       E('setupbox').innerHTML.includes('data-nofile="ambpass:0">Remove file') &&
       E('setupbox').innerHTML.includes('data-ambopt="vol:ambpass" min="0" max="100" step="5" value="60"') &&
-      E('setupbox').innerHTML.includes('1 of 34 sounds have a file')
+      E('setupbox').innerHTML.includes('1 of 29 sounds have a file')
   );
   await E('au-back').onclick();
   await new Promise(r => setTimeout(r, 50));
@@ -4944,9 +4937,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       dupA[2].ambMax === 3 &&
       dupA[2].calls.ambpass.lines[0].file === 'data:audio/mp3;base64,AAAA' &&
       dupA[2].calls.ambpass.vol === 60 &&
-      dupA[2].calls.ambpass.who === 'close' &&
+      dupA[2].calls.ambpass.who === 'leader' &&
       dupA[2].calls.ambpitwork.cut === false &&
-      dupA[2].calls.ambyellow.on === false &&
+      dupA[2].calls.ambred.on === false &&
       dupA[2].calls.ambcrowd.fadeIn === 1.5 &&
       dupA[2].calls.ambcrowd.fadeOut === 4
   );

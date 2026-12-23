@@ -22,10 +22,6 @@ test('sound then speech completes in order; expired commentary cannot displace a
  d.calls.newleader.lines=[{text:'{driver}',file:'data:audio/wav;base64,AA',mode:'both'}];S.say(d,'newleader',{driver:'Alex'});assert.deepEqual(played,['file']);pending.shift()!();assert.deepEqual(played,['file','Alex']);
  S.say(d,'overtake',{driver:'Sam',other:'Alex',position:'first'});S.say(d,'disqualified',{driver:'Alex'});clock=20000;pending.shift()!();assert.match(played.at(-1)!,/[Dd]isqualified/);pending.shift()!();assert.equal(played.length,3);assert.ok(S.diagnostics.some((x: { why: string })=>x.why==='Expired while waiting'));S.state.now=()=>Date.now();
 });
-test('loop red-flag fade respects opt-in and resumes without starting duplicate players',()=>{
- const d=S.defaultSet();d.calls.ambcrowd={on:true,lines:[{file:'data:audio/wav;base64,AA'}],redPause:true,fadeIn:0,fadeOut:0};let players=0,vol;
- S.state.ambBackend={play(){players++;return{stop(){},volume(v: number){vol=v;}};}};S.ambientFor(d,'lightsout',{});S.ambientFor(d,'redflag',{});assert.equal(vol,0);S.ambientFor(d,'greenflag',{});assert.ok(vol!>0);assert.equal(players,1);
-});
 test('results finalisation preserves heat-point announcements already waiting',()=>{
  const d=S.defaultSet(),played: string[]=[],next: (() => void)[]=[];['heatpoints','resultsfinal','finalwinner'].forEach(id=>d.calls[id].on=true);
  S.state.backend={stop(){},speak(t: string,_o: unknown,done: () => void){played.push(t);next.push(done);}};

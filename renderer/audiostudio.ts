@@ -14,7 +14,7 @@ const audioSample = (c: SF.AnnouncerCall | undefined) =>
   Object.fromEntries(AudioCalls.variablesFor(c).map(k => [k, (Announcer.SAMPLE as Record<string, string>)[k] ?? '']));
 const audioAmbientTitle = (c: { id: string; label: string }) =>
   (
-    ({ ambcrowd: 'Race crowd', ambparaddock: 'Paddock ambience', ambrain: 'Rain ambience', ambdry: 'Dry-weather ambience' }) as Record<
+    ({ ambcrowd: 'Rally crowd', ambparaddock: 'Service park', ambrain: 'Rain ambience', ambdry: 'Dry-weather ambience' }) as Record<
       string,
       string
     >

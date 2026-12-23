@@ -546,167 +546,117 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       lines: ['{driver} leads the provisional results', 'Provisional first place for {driver}']
     }
   ];
-  // Ambient Race Sounds (1.48.0): sounds the user brings, played on a channel of their own at the same time as the spoken calls (sound.js). They are not calls: they say nothing, have no sentences,
-  // and are silent until a sound file is added. Each one starts when one of the events below happens (on: the id of a call that is about to be said, or an event with no call of its own: lapdone),
-  // and can be cut short by another (stop). vars: ['driver'] means the event is about one car, so the sound can have the conditions "only for this driver", "top N" and "gap under".
-  // opts: what the sound can be set to besides its volume and its delay: who (which cars: all, the leader, cars that are close to another), cut (stop it when the stop event comes).
-  // cool: the sound is the kind that comes often, so it can have "not again within".
-  // loop: the sound plays again and again from its start moment (on) until its stop moment (stop), with a fade in and a fade out (opts: fade). A moment can be a call (see CALLS), lapdone, or the state the weather
-  // is said to be in: weatherconditions:dry, :cloudy, :wet or :clearing.
-  const AMBIENT_GROUP = 'Ambient Race Sounds';
-  const AMBIENT = [
+  // The ambient sounds: sound files the user brings, that play when their moment of the rally comes (on), next to the spoken calls. The moments are those of
+  // rallycalls.ts (its sounds): every sound of this list has one that really comes. stop: the moments that end it; loop: it plays until then, with a fade in and a fade out.
+  // They are not calls: they have no sentences and are silent until a sound file is added. vars: ['driver']: the moment is about one car, so the sound can have
+  // the conditions of a line. opts: what can be set besides the volume and the delay (who: the leader only; cut: stop it at its stop moment; fade).
+  // cool: the moment can come often, so the sound can have "not again within".
+  const AMBIENT_GROUP = 'Ambient Rally Sounds';
+  type Ambient = { id: string; section: string; label: string; on: string[]; stop?: string[]; vars: string[]; opts?: string[]; loop?: boolean; cool?: boolean }; // prettier-ignore
+  const AMBIENT: Ambient[] = [
+    { id: 'ambprerace', section: 'The start', label: 'A car is called to the line (its engine starts)', on: ['called'], vars: ['driver'] },
+    { id: 'ambbeep', section: 'The start', label: 'The start lights begin to count (a beep)', on: ['lights'], vars: ['driver'] },
+    { id: 'amblightsout', section: 'The start', label: 'Green, the car goes (the engine roars)', on: ['green'], vars: ['driver'] },
     {
       id: 'ambpass',
-      section: 'On the track',
-      label: 'A car crosses the line (a lap is set)',
-      on: ['lapdone'],
+      section: 'On the stage',
+      label: 'A car passes a split, or starts another lap',
+      on: ['split'],
       vars: ['driver'],
       opts: ['who'],
       cool: true
     },
-    { id: 'ambpitin', section: 'Pit lane', label: 'A car stops in the pits (braking, tyre squeal)', on: ['pitin'], vars: ['driver'] },
+    {
+      id: 'amblastlap',
+      section: 'On the stage',
+      label: 'A car starts the last lap of its run (the bell)',
+      on: ['lastlap'],
+      vars: ['driver']
+    },
+    {
+      id: 'ambfinish',
+      section: 'On the stage',
+      label: 'A car finishes its stage (the finish horn, the crowd)',
+      on: ['finish'],
+      vars: ['driver']
+    },
+    { id: 'ambred', section: 'On the stage', label: 'The marshal stops a car (a siren)', on: ['marshal'], vars: ['driver'] },
+    {
+      id: 'ambfastest',
+      section: 'The crowd',
+      label: 'The best time on a stage, or a stage record (applause)',
+      on: ['best'],
+      vars: ['driver'],
+      cool: true
+    },
+    {
+      id: 'ambleader',
+      section: 'The crowd',
+      label: 'A new leader of the rally (the crowd roars)',
+      on: ['leader'],
+      vars: ['driver'],
+      cool: true
+    },
+    { id: 'ambpitin', section: 'Service', label: 'A car goes into service (braking, tyre squeal)', on: ['service'], vars: ['driver'] },
     {
       id: 'ambpitwork',
-      section: 'Pit lane',
-      label: 'The pit crew at work (wheel guns, fuel, tools)',
-      on: ['pitin'],
-      stop: ['pitout'],
+      section: 'Service',
+      label: 'The crew at work, until the car leaves service (wheel guns, fuel, tools)',
+      on: ['service'],
+      stop: ['serviceend'],
       vars: ['driver'],
       opts: ['cut']
     },
-    { id: 'ambpitout', section: 'Pit lane', label: 'A car leaves the pits (pulls away)', on: ['pitout'], vars: ['driver'] },
     {
       id: 'ambrefuel',
-      section: 'Pit lane',
-      label: 'A car has been refuelled, as the stop ends (the pump stops, the fuel cap)',
+      section: 'Service',
+      label: 'A car leaves service with more fuel (the pump stops, the fuel cap)',
       on: ['refuelled'],
       vars: ['driver']
     },
     {
       id: 'ambtyres',
-      section: 'Pit lane',
-      label: 'New tyres have been fitted, during a stop (the last wheel nut)',
-      on: ['tyrenew', 'tyrechange'],
+      section: 'Service',
+      label: 'A car leaves service on other tyres (the last wheel nut)',
+      on: ['tyres'],
       vars: ['driver']
     },
+    { id: 'ambrepair', section: 'Service', label: 'A car leaves service repaired (a tool put down)', on: ['repaired'], vars: ['driver'] },
+    { id: 'ambpitout', section: 'Service', label: 'A car leaves service (pulls away)', on: ['serviceend'], vars: ['driver'] },
+    { id: 'ambnextheat', section: 'The rally', label: 'The groups go to their next stage (the slot horn)', on: ['slot'], vars: [] },
     {
-      id: 'ambrepair',
-      section: 'Pit lane',
-      label: 'A repair is done (a tool put down)',
-      on: ['repaired', 'failurerepaired'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambprerace',
-      section: 'The start',
-      label: 'Start is pressed, before the lights (engines revving, the crowd)',
-      on: ['prerace'],
+      id: 'ambend',
+      section: 'The rally',
+      label: 'The last run is in: the end of the rally (a long horn, the crowd)',
+      on: ['over'],
       vars: []
     },
-    {
-      id: 'ambbeep',
-      section: 'The start',
-      label: 'A start light comes on (a beep)',
-      on: ['countdown5', 'countdown4', 'countdown3', 'countdown2', 'countdown1'],
-      vars: []
-    },
-    { id: 'amblightsout', section: 'The start', label: 'Lights out, the race starts (engines roar)', on: ['lightsout'], vars: [] },
-    { id: 'ambyellow', section: 'Flags', label: 'Yellow flag (a caution horn)', on: ['yellowflag'], vars: [] },
-    { id: 'ambred', section: 'Flags', label: 'Red flag (a siren)', on: ['redflag'], vars: [] },
-    { id: 'ambgreen', section: 'Flags', label: 'Green flag (a short horn)', on: ['greenflag'], vars: [] },
-    { id: 'amblastlap', section: 'Race moments', label: 'The leader starts the last lap (the bell)', on: ['lastlap'], vars: ['driver'] },
-    {
-      id: 'ambfinish',
-      section: 'Race moments',
-      label: 'The race, a heat or a final is finished (the finish horn, the crowd)',
-      on: ['finished', 'heatend', 'finalend'],
-      vars: []
-    },
-    { id: 'ambwinner', section: 'Race moments', label: 'The winner (a fanfare)', on: ['winner'], vars: ['driver'] },
-    { id: 'ambpodium', section: 'Race moments', label: 'The second and third place (applause)', on: ['podium'], vars: ['driver'] },
-    {
-      id: 'ambconfirmed',
-      section: 'Race moments',
-      label: 'Confirmed winner after results are saved (podium sting)',
-      on: ['finalwinner'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambnextheat',
-      section: 'Race moments',
-      label: 'The next heat or final is about to start (the heat horn)',
-      on: ['nextheat', 'nextfinal'],
-      vars: []
-    },
-    { id: 'ambleader', section: 'The crowd', label: 'A new leader (the crowd roars)', on: ['newleader'], vars: ['driver'], cool: true },
-    {
-      id: 'ambfastest',
-      section: 'The crowd',
-      label: 'Fastest lap of the race, or a new track record (applause)',
-      on: ['fastestlap', 'trackrecord'],
-      vars: ['driver'],
-      cool: true
-    },
-    {
-      id: 'ambovertake',
-      section: 'The crowd',
-      label: 'A driver moves up a place (the crowd says ooh)',
-      on: ['overtake'],
-      vars: ['driver'],
-      cool: true
-    },
+    { id: 'ambwinner', section: 'The rally', label: 'The results are final: the winner (a fanfare)', on: ['winner'], vars: ['driver'] },
+    { id: 'ambpodium', section: 'The rally', label: 'The results are final: the first three (applause)', on: ['podium'], vars: [] },
+    { id: 'ambpenalty', section: 'Trouble', label: 'A jump start (a short buzzer)', on: ['jump'], vars: ['driver'], cool: true },
     {
       id: 'ambdamagehit',
       section: 'Trouble',
-      label: 'A car takes a hit (a crash, a crunch)',
-      on: ['damagehit'],
+      label: 'A car has new damage (a crash, a crunch)',
+      on: ['damage'],
       vars: ['driver'],
       cool: true
     },
-    {
-      id: 'ambdamagecrit',
-      section: 'Trouble',
-      label: 'A car is in critical trouble (an alarm)',
-      on: ['damagecritical', 'failurecritical'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambfailure',
-      section: 'Trouble',
-      label: 'A car has a failure (a bang, a hiss)',
-      on: ['failure', 'failurecritical'],
-      vars: ['driver']
-    },
-    { id: 'ambfuellow', section: 'Trouble', label: 'Fuel is running low (a warning beep)', on: ['fuellow'], vars: ['driver'] },
-    {
-      id: 'ambnofuel',
-      section: 'Trouble',
-      label: 'A car runs out of fuel (the engine splutters and dies)',
-      on: ['outoffuel'],
-      vars: ['driver']
-    },
-    {
-      id: 'ambpenalty',
-      section: 'Trouble',
-      label: 'A penalty is given (a short buzzer)',
-      on: ['penalty', 'specialpenalty'],
-      vars: ['driver'],
-      cool: true
-    },
+    { id: 'ambfailure', section: 'Trouble', label: 'A car has a puncture (a bang, a hiss)', on: ['puncture'], vars: ['driver'] },
+    { id: 'ambnofuel', section: 'Trouble', label: 'A car runs out of fuel (the engine splutters and dies)', on: ['dry'], vars: ['driver'] },
     {
       id: 'ambout',
       section: 'Trouble',
-      label: 'A car is out of the race: retired or disqualified (a long horn)',
-      on: ['damageout', 'failureout', 'damagedq', 'failuredq', 'disqualified'],
+      label: 'A car does not finish its stage: stopped, broken, or at the max time (a long horn)',
+      on: ['out'],
       vars: ['driver']
     },
     {
       id: 'ambparaddock',
       section: 'Background sounds',
-      label:
-        'The paddock, before the start and between heats: from the pre-race call, or the end of a heat, until the lights go out (a murmuring crowd)',
-      on: ['prerace', 'heatend', 'finalend'],
-      stop: ['lightsout'],
+      label: 'The service park: while no car is on a stage (a murmuring crowd)',
+      on: ['quiet'],
+      stop: ['underway', 'final'],
       vars: [],
       loop: true,
       opts: ['fade']
@@ -714,20 +664,20 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambcrowd',
       section: 'Background sounds',
-      label: 'The crowd during the race: from lights out until the race, heat or final is finished (a murmuring crowd)',
-      on: ['lightsout'],
-      stop: ['finished', 'heatend', 'finalend'],
+      label: 'The crowd: while at least one car is on a stage (a murmuring crowd)',
+      on: ['underway'],
+      stop: ['quiet', 'final'],
       vars: [],
       loop: true,
       opts: ['fade']
     },
-    { id: 'ambthunder', section: 'Weather', label: 'The rain starts (a clap of thunder)', on: ['weatherwet'], vars: [] },
+    { id: 'ambthunder', section: 'Weather', label: 'It starts to rain on a stage (a clap of thunder)', on: ['rain'], vars: [] },
     {
       id: 'ambrain',
       section: 'Weather',
-      label: 'Rain, for as long as it is wet (needs a Weather System)',
-      on: ['weatherconditions:wet'],
-      stop: ['weatherconditions:cloudy', 'weatherconditions:clearing', 'weatherconditions:dry', 'finished', 'heatend', 'finalend'],
+      label: 'Rain, for as long as it rains on one of the stages (needs the weather of the rally)',
+      on: ['wet'],
+      stop: ['notwet', 'final'],
       vars: [],
       loop: true,
       opts: ['fade']
@@ -735,9 +685,9 @@ const AnnouncerLib = (function (root: typeof globalThis) {
     {
       id: 'ambdry',
       section: 'Weather',
-      label: 'Dry weather, for as long as it is dry (birds, a light breeze; needs a Weather System)',
-      on: ['weatherconditions:dry'],
-      stop: ['weatherconditions:cloudy', 'weatherconditions:wet', 'weatherconditions:clearing', 'finished', 'heatend', 'finalend'],
+      label: 'Dry weather, for as long as every stage is dry (birds, a light breeze; needs the weather of the rally)',
+      on: ['dryall'],
+      stop: ['notdry', 'final'],
       vars: [],
       loop: true,
       opts: ['fade']
