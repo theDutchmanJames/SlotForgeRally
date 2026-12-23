@@ -135,6 +135,30 @@ test('the championship after round 3 (DATA §6): counted as it stands, amber whi
   assert.match(P.championship(book(session(Scene.night())), view()), /rq-prov/);
   assert.match(plain(P.championship(Book.make({ ...end, championship: null }), view())), /round 3 of a championship/);
 });
+test('a round before this one that is not final: its points are shown and not added, and the page, the picture, the files and the paper say so', () => {
+  const Share = require('../renderer/results/resultsshare.js'),
+    Report = require('../renderer/results/resultsreport.js'),
+    c = end.championship,
+    open = Book.make({ ...end, championship: { ...c, rounds: c.rounds.map((r: Any) => (r.n === 2 ? { ...r, provisional: true } : r)) } }),
+    says = /Round 2 is not final yet: its points are shown, and count when its result is published\./;
+  const html = P.championship(open, view());
+  assert.match(plain(html), /3 Pieter Jansen 20 25 25 · · 45/, '25 of round 2 is there and is not in the 45');
+  assert.match(plain(html), says);
+  assert.match(html, /<li class="rq-open">R2 · [^<]*not final yet/);
+  assert.match(html, /rq-prov" title="This round is not final yet: its points do not count">25</);
+  const card = plain(Share.card(open, 'champ:overall'));
+  assert.match(card, says);
+  assert.match(card, /R1 20 · R2 25 \(not final\) · R3 25/);
+  assert.match(Share.text(open, 'champ:overall'), says);
+  const [head, ...list] = Share.champRows(open),
+    at = head.indexOf('not_final');
+  assert.deepEqual(list.find((r: Any) => r[1] === 'Pieter Jansen').slice(2, 8).concat(at, head.indexOf('dropped')), [20, 25, 25, '', '', 45, 10, 9]); // prettier-ignore
+  assert.equal(list.find((r: Any) => r[1] === 'Pieter Jansen')[at], 'R2');
+  assert.match(plain(Report.first(open)), says);
+  // every round final: nothing of it
+  assert.doesNotMatch(plain(P.championship(end, view())) + plain(Share.card(end, 'champ:overall')), /not final/);
+  assert.ok(!Share.champRows(end)[0].includes('not_final'));
+});
 test('points of the Director: DIR in the table, a line with the reason that can be taken off, no Give points when the rally is final', () => {
   const open = book(session(Scene.night())),
     e = open.event.entries[0],

@@ -307,6 +307,20 @@ const RallyEventLib = (function (root: any) {
       wall
     };
   }
+  // what to say when a car goes in a group while its driver, or the car itself, is in another one ('' : nothing)
+  function twoGroups(event: Ev, entry: { driverId: string; carId: string; driverName?: string }, groupId: string): string {
+    return Rot.twoPlaces(event, entry, groupId, event.slot || 1)
+      .map(x => {
+        const o = entryOf(event, x.entryId)!,
+          who =
+            o.driverId === entry.driverId
+              ? `${o.driverName || 'This driver'} also drives car ${o.no}`
+              : `Car ${o.no} is the same slot car, and it is`,
+          slots = `${x.slots.length > 1 ? 'slots' : 'slot'} ${x.slots.join(', ')}`;
+        return `${who} in group ${x.group}. In ${slots} both groups have a stage: two stages wait for the same ${o.driverId === entry.driverId ? 'driver' : 'car'}. Choose group ${x.group} to keep them together.`;
+      })
+      .join(' ');
+  }
   // A late entry (§6.11): checked in now, in a group; the stages the group has already had get `missed` results. A clean re-entry works the same way.
   // entry.late.missed: the Director chose the stages it does not run. One the group has had and that is not among them is run later (entry.late.later).
   function addLateEntry(
@@ -324,15 +338,18 @@ const RallyEventLib = (function (root: any) {
     if (stages.length && stages.length === event.stages.length) return { error: 'A late entry runs at least one stage.' };
     const ahead = stages.filter(s => !gone.includes(s)),
       late = { wall: who.wall, missed: stages, ...(later.length ? { later } : {}), ...(ahead.length ? { ahead } : {}) };
-    const r = addEntry(event, { ...entry, checkIn: 'in', late }, cfg, who, opts);
-    if ('error' in r) return r;
+    // (one driver in two groups is possible: the hall calls his cars one after the other. It is said before it is saved)
+    const two = group ? twoGroups(event, entry, group.id) : '',
+      r = addEntry(event, { ...entry, checkIn: 'in', late }, cfg, who, opts);
+    if ('error' in r) return two && r.warnings ? { error: `${two} ${r.error}`, warnings: [two, ...r.warnings] } : r;
+    if (two && !opts.anyway) return { error: two, warnings: [two] };
     const groups = event.groups.map(g =>
       g === group && !g.driverIds.includes(entry.driverId) ? { ...g, driverIds: [...g.driverIds, entry.driverId] } : g
     );
     return {
       event: { ...r.event, groups },
       entry: r.entry,
-      warnings: r.warnings,
+      warnings: two ? [two, ...r.warnings] : r.warnings,
       missed: stages.map(s => missedResult(event, entry.entryId, s, cfg, who.wall)),
       audit: {
         ...r.audit,
@@ -638,6 +655,7 @@ const RallyEventLib = (function (root: any) {
     setPaid,
     addEntry,
     missedStages,
+    twoGroups,
     missedResult,
     addLateEntry,
     replaceMissed,

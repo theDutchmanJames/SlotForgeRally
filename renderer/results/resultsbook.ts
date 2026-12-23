@@ -302,11 +302,19 @@ const ResultsBookLib = (function (root: any) {
           rounds = [...c.rounds.filter(r => r.n !== at.round), round],
           tables = Ch.tables(c.champ, rounds, rules, event.classes.map(x => x.id)); // prettier-ignore
         const names = new Map(event.entries.map(e => [e.driverId, T.nameOf(e)]));
+        // (the other rounds with a result that is not final: their points are shown and not added, and every table, picture and file says so)
+        const open = rounds.filter(r => r.provisional && (c.champ.simulated || !r.simulated) && c.champ.rounds.some(x => x.n === r.n)).map(r => r.n).sort((x, y) => x - y); // prettier-ignore
+        const list = open
+          .map(String)
+          .join(', ')
+          .replace(/, (\d+)$/, ' and $1');
         return {
           champ: c.champ,
           cfg: rules,
           n: at.round,
           round,
+          open,
+          openText: !open.length ? '' : open.length > 1 ? `Rounds ${list} are not final yet: their points are shown, and count when the results are published.` : `Round ${list} is not final yet: its points are shown, and count when its result is published.`, // prettier-ignore
           // (a driver has the car that scored tonight)
           carOf: (driverId: string) => entry(round.scores.find(s => s.driverId === driverId)?.entryId),
           name: (id: string) => c.names?.[id] || names.get(id) || c.champ.teams?.find(t => t.id === id)?.name || id,

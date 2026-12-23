@@ -73,3 +73,60 @@ test('points are read from lines of a name and a number, and written back the sa
   assert.equal(Season.scoresText(r, lists.drivers), 'Pieter Jansen 25\nLotte Visser 20');
 });
 export type {};
+test('the round of the championship: the one planned for the date, else somebody says which, or that it is a new one', () => {
+  // three rounds: 1 has its rally, 2 is planned for 22 December, 3 for 9 January
+  const rounds = [{ name: 'One', date: '2026-12-01', event: 'x' }, { name: 'Two', date: '2026-12-22' }, { name: 'Three', date: '2027-01-09' }, { name: 'Four', date: '2026-11-01', scores: [{ driver: 'a', points: 5 }] }], // prettier-ignore
+    own = { ...lists, championships: [{ id: 'c', name: 'Club season', rulebook: 'winter-series', rounds }] },
+    d = { ...Wiz.withChamp(Wiz.fresh(own, WALL), 'c', own), name: 'Night 2' };
+  const at = (more: object) => (({ at, ask }) => [at, ask])(Wiz.roundOf({ ...d, ...more }, own));
+  assert.deepEqual(at({}), [1, false], 'today is the day of round 2');
+  assert.equal(Wiz.missing(0, d, own), '');
+  // moved to the 29th: no round is planned for that day, so it is asked, and nothing goes on without an answer
+  assert.deepEqual(at({ date: '2026-12-29' }), [-1, true]);
+  assert.match(Wiz.missing(0, { ...d, date: '2026-12-29' }, own), /which round/);
+  assert.deepEqual(at({ date: '2026-12-29', round: '2' }), [1, false]);
+  assert.deepEqual(at({ date: '2026-12-29', round: 'new' }), [-1, false]);
+  assert.equal(Wiz.missing(0, { ...d, date: '2026-12-29', round: 'new' }, own), '');
+  assert.deepEqual(Wiz.roundOf(d, own).open.map((x: Any) => x.at), [1, 2], 'a round with a rally or with points is not offered'); // prettier-ignore
+  assert.match(Wiz.stepHtml(0, { ...d, date: '2026-12-29' }, own), /Round 2: Two .*Round 3: Three .*A new round/);
+  // every round has its rally: a new one, without a question
+  assert.deepEqual((({ at, ask }: Any) => [at, ask])(Wiz.roundOf(d, { ...own, championships: [{ id: 'c', rounds: rounds.slice(0, 1) }] })), [-1, false]); // prettier-ignore
+  assert.deepEqual(at({ champ: '' }), [-1, false]);
+});
+test('a rally on another date takes the round that was said, with the date it is driven on; never one that has a rally by now', async () => {
+  const put: Any[] = [];
+  let rounds: Any[] = [
+    { name: 'One', date: '2026-12-01', event: 'x' },
+    { name: 'Two', date: '2026-12-22' }
+  ];
+  (globalThis as Any).api = {
+    list: async () => [{ id: 'c', rounds }],
+    update: async (_: string, __: string, p: Any) => put.push(p.rounds)
+  };
+  await Season.link('c', { id: 'e9', name: 'Night 2', date: '2026-12-29' }, 1);
+  assert.deepEqual(put[0], [rounds[0], { name: 'Night 2', date: '2026-12-29', event: 'e9' }]);
+  await Season.link('c', { id: 'e9', name: 'Night 2', date: '2026-12-29' }, -1);
+  assert.deepEqual([put[1].length, put[1][1].event, put[1][2].event], [3, undefined, 'e9']);
+  rounds = put[0];
+  await Season.link('c', { id: 'e10', name: 'Night 3', date: '2027-01-05' }, 1);
+  assert.deepEqual(put[2].map((r: Any) => r.event), ['x', 'e9', 'e10']); // prettier-ignore
+  delete (globalThis as Any).api;
+});
+test('the New rally window takes the rulebook of the championship, unless one was chosen', () => {
+  const own = { ...lists, championships: [{ id: 'c', rulebook: 'winter-series', rounds: [] }, { id: 'd', rounds: [] }, { id: 'e', rulebook: 'gone', rounds: [] }] }, // prettier-ignore
+    d = Wiz.fresh(own, WALL),
+    c = Wiz.withChamp(d, 'c', own);
+  assert.deepEqual([d.rulebookId, c.rulebookId, c.champ], [Rec.DEFAULT_ID, 'winter-series', 'c']);
+  assert.equal(Wiz.withChamp(c, 'd', own).rulebookId, Rec.DEFAULT_ID, 'a championship by the Default rulebook');
+  assert.equal(Wiz.withChamp(c, 'e', own).rulebookId, Rec.DEFAULT_ID, 'its rulebook is not there any more');
+  assert.equal(Wiz.withChamp(c, '', own).rulebookId, Rec.DEFAULT_ID, 'no championship after all');
+  assert.equal(Wiz.withChamp({ ...d, ruled: true }, 'c', own).rulebookId, Rec.DEFAULT_ID, 'somebody chose the Default rulebook');
+  // made from a rally of before: that rally's rulebook stays
+  const copy = Wiz.fresh(own, WALL, { ...lists.events[0], rulebookId: 'winter-series' });
+  assert.deepEqual([copy.ruled, Wiz.withChamp(copy, 'd', own).rulebookId], [true, 'winter-series']);
+});
+test('the card of a championship counts a round as driven when its result is final, or its points were given', () => {
+  const rounds = [{ scores: [{ driver: 'a', points: 3 }] }, { event: 'f' }, { event: 'p' }, { event: 'r' }, {}],
+    events = [['f', 'final'], ['p', 'provisional'], ['r', 'running']].map(([id, state]) => ({ id, state })); // prettier-ignore
+  assert.match(Season.list([{ id: 'c', name: 'Season', rounds }], { ...lists, events }), /2 of 5 driven/);
+});

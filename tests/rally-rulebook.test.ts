@@ -147,12 +147,18 @@ test('describe writes the plain-words sentences', () => {
   const say = R.describe(R.resolve(QUICK).cfg);
   assert.equal(say.length, R.GROUPS.length);
   assert.match(say[0], /After 1 practice lap, the lights count down \(5 reds/);
-  assert.match(say[0], /not finished after 90 s stops and counts as 90\.00; a breakdown counts as max time/);
+  assert.match(
+    say[0],
+    /not finished after 90 s stops and counts as max time, 90\.00 \(1:30\.00 in a total\); a breakdown counts as max time/
+  );
   assert.match(say[0], /the Director may allow 1 restart per/);
   assert.match(say[0], /you restart once; jump again and it is \+5 s\./);
-  assert.match(say[2], /group of 5\. Each group has 20 minutes/);
+  assert.match(
+    say[2],
+    /group of 5\. .*Each group has 20 minutes on a stage, then moves on to the next one, with 5 minutes to change over\./
+  );
   assert.match(say[3], /tie goes to the faster time on stage 1/);
-  assert.match(say[4], /Classic, 80s & 90s and Modern\. A driver may enter 2 cars per class\./);
+  assert.match(say[4], /Classic, 80s & 90s and Modern\. .*A driver may enter 2 cars per class\./);
   assert.match(say[10], /game systems are off/);
   const other = R.describe(
     R.resolve({ run: { startType: 'flying', practice: { mode: 'none' } }, game: { tyres: { mode: 'clock' }, fuel: { mode: 'show' } } }).cfg
@@ -160,6 +166,63 @@ test('describe writes the plain-words sentences', () => {
   assert.match(other[0], /The clock starts when the car crosses the line/);
   assert.doesNotMatch(other[0], /[Jj]ump/);
   assert.match(other[10], /Added to your time: tyres\. Only shown, never added: fuel load\./);
+});
+
+test('the words name the penalties and bonuses of the club, and write a max time as the tables do', () => {
+  const own = R.describe(R.resolve({ penalties: { own: [{ label: 'Cut a corner', sec: 7 }, { label: 'Clean run', sec: -2.5 }] } }).cfg)[5]; // prettier-ignore
+  assert.match(own, /Penalties of the club: Cut a corner \+7 s\. Bonuses of the club: Clean run \u22122\.5 s\./);
+  assert.doesNotMatch(R.describe(D)[5], /of the club/);
+  const max = (timing: object) => R.describe(R.resolve({ timing }).cfg)[0].match(/counts as max time, (.*?);/)[1];
+  assert.equal(max({}), '120.00 (2:00.00 in a total)');
+  assert.equal(max({ clockFromMin: 1 }), '2:00.00');
+  assert.equal(max({ longTimes: 'seconds' }), '120.00');
+  assert.equal(max({ dp: 3 }), '120.000 (2:00.000 in a total)');
+});
+
+// Every setting is in the plain words, or on the list with the reason why not. A setting is in the words when another value makes other words, in a rally
+// where that setting matters: `rallies` are the ones it is looked for in.
+test('every setting of the rulebook is in the plain words, or is left out with a reason', () => {
+  const all = Object.fromEntries(['service', 'fuel', 'tyres', 'damage', 'weather'].map(k => [`game.${k}.mode`, 'clock'])),
+    full: Record<string, unknown> = { ...all, 'game.luck.random': true, 'game.damage.sources.random': true, 'game.tyres.spare.carry': true, 'game.weather.forecast': 'uncertain', 'powerStage.on': true, 'champ.teams.on': true, 'control.scrutineering': true, 'control.parcFerme': true, 'entries.juniorBy': 'age', 'entries.maxPerClass': 9 }, // prettier-ignore
+    rallies: Record<string, unknown>[] = [
+      full,
+      { ...full, 'run.startType': 'flying', 'run.practice.mode': 'time', 'champ.nonClassified': 'fixed', 'penalties.wrongConfig': 'seconds', 'game.fuel.dry': 'penalty', 'game.tyres.wearBy': 'distance' }, // prettier-ignore
+      { ...full, 'penalties.wrongConfig': 'maxTime' }
+    ];
+  const other: Record<string, unknown[]> = {
+    'entries.classes': [[{ id: 'gt', name: 'GT', rules: [] }]],
+    'penalties.own': [[{ label: 'Cut a corner', sec: 7 }]],
+    'penalties.plugin': [{ api: 2, id: 'club.test', name: 'Extra', version: '1.0.0', digest: 'a'.repeat(64), plan: { stage: [{ id: 's', reason: 'Too loud', timeMs: 1000 }], points: [] } }], // prettier-ignore
+    'champ.plugin': [{ api: 2, id: 'club.test', name: 'Extra', version: '1.0.0', digest: 'a'.repeat(64), plan: { stage: [], points: [{ id: 's', reason: 'Best dressed', points: 1 }] } }], // prettier-ignore
+    'timing.clockFromMin': [1],
+    awards: [[]],
+    'champ.tagTables': [['veterans']],
+    'control.checklist': [[{ id: 'own', label: 'Lights work', on: true, kind: 'tick' }]],
+    'game.tyres.table': [{ slick: { label: 'Slick', gravel: 9, tarmac: 0, snow: 9, wet: 9 } }],
+    'show.layout': [{ id: 'a', name: 'A' }],
+    'show.audioSet': [{ id: 'a', name: 'A' }]
+  };
+  const values = (f: any): unknown[] =>
+    other[f.path] || (f.type === 'enum' ? f.options.map((o: any) => o[0]) : f.type === 'enums' ? [[f.options[1][0], 'shared']] : f.type === 'bool' ? [true, false] : f.type === 'numbers' || f.type === 'pair' ? [f.def.map((n: number) => n + 1)] : f.type === 'custom' ? [f.def * 2] : [f.def < f.max ? f.def + 1 : f.def - 1]); // prettier-ignore
+  // (the words without the screens and the voice: those are not for racers)
+  const words = (cfg: any) => R.describe(cfg).slice(0, -1).join('\n');
+  const quiet: string[] = [];
+  // (any: a setting of the engine)
+  for (const f of R.SCHEMA as any[]) {
+    const list = values(f);
+    // a number, a list or a text is seen when it changes; of a choice, no two options have the same words in every rally
+    const said = rallies.map(rally =>
+      [...list, ...(list.length > 1 ? [] : [undefined])].map(v => {
+        const x = R.resolve(v === undefined ? rally : { ...rally, [f.path]: v });
+        assert.deepEqual(x.warnings, [], f.path);
+        return words(x.cfg);
+      })
+    );
+    const seen = said[0].every((_a, i) => said[0].every((_b, k) => i === k || said.some(x => x[i] !== x[k])));
+    if (!seen) quiet.push(f.path);
+  }
+  assert.deepEqual(quiet.sort(), Object.keys(R.UNSAID).sort());
+  for (const [path, why] of Object.entries(R.UNSAID)) assert.ok(R.field(path) && String(why).length > 15, path);
 });
 
 test('a number per class', () => {

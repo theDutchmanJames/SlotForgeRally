@@ -78,6 +78,11 @@ const HallRunLib = (function (root: any) {
           'A beam further on saw the car, but the start beam did not: there is no time. Let the car start again, or type its time.',
           'bad'
         ];
+      case 'notCalled':
+        return [
+          `${n.group ? `Group ${n.group} has left this stage without` : 'In no group, so no stage calls'} ${(n.entryIds || []).map(id => no(id).toLowerCase()).join(', ')}. Call it here with "Call another car…".`,
+          'bad'
+        ];
       case 'marshalStop':
         return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
       case 'maxTimeWarning':
@@ -415,7 +420,11 @@ const HallRunLib = (function (root: any) {
     };
     function command(stage: number, name: SF.RallyCommandName, args: SF.RallyCommandArgs = {}, who = by) {
       const lane = args.lane ?? laneOf(stage);
-      return take(hall.command(stage, name, lane ? { ...args, lane } : args, ctx(who)));
+      // (the board with the start lights does not answer: the countdown is on the screen, and the key of the stage times the car)
+      const onScreen = (name === 'start' || name === 'restartJump') && lightsLost(stage),
+        o = take(hall.command(stage, name, { ...args, ...(lane ? { lane } : {}), ...(onScreen ? { onScreen } : {}) }, ctx(who)));
+      if (onScreen && !o.error) say(stage, `The board does not answer: the lights are on the screen${keyWords(stage)}.`, 'warn', 20e6);
+      return o;
     }
     // several commands of one key, until one is refused
     function commands(stage: number, names: readonly SF.RallyCommandName[], args: SF.RallyCommandArgs = {}): SF.RallyDeskOutput {
@@ -426,10 +435,28 @@ const HallRunLib = (function (root: any) {
       }
       return o;
     }
+    const lightsLost = (stage: number) => hall.cfgOf(stage).stage.lightsBy === 'board' && !!timing?.silent(stage);
+    // ', and F1 times the car' when the key counts now
+    const keyWords = (stage: number) => {
+      const s = timing?.of(stage);
+      return s?.keyNow && s.key ? `, and ${s.key} times the car` : '';
+    };
+    // The board stopped answering while its lights count down: its green will not be heard. The car goes back to ready, and Start counts down on the screen
+    function lostLights() {
+      for (const n of stages())
+        for (const d of desksOf(n)) {
+          if (d.state !== 'Countdown' || !lightsLost(n) || attemptOf(n, d)?.onScreen) continue;
+          take(hall.status({ stage: n, ...ofLane(d.lane), kind: 'countdownLost', tUs: time.nowUs(), source: 'hall' }));
+          say(n, `The board stopped answering during the lights. Start again: they are on the screen then${keyWords(n)}.`, 'bad', 20e6);
+        }
+    }
     // the backup key of a stage: the next timing point it waits for, when it counts now
     function key(stage: number) {
       const why = timing?.whyNoKey(stage);
       if (why) say(stage, why);
+      // (a standing start: the key is for the beams, the lights are for Start)
+      else if (deskAt(stage)?.data.state === 'Ready' && hall.cfgOf(stage).run.startType === 'standing')
+        say(stage, 'Start the lights first: the key counts from the green on.', 'warn'); // prettier-ignore
       else if (opts.timing?.press) opts.timing.press(stage);
       else take(hall.crossing({ stage, ...ofLane(laneOf(stage)), role: 'next', tUs: time.nowUs(), source: 'keyboard' }));
     }
@@ -442,6 +469,7 @@ const HallRunLib = (function (root: any) {
     function tick() {
       const now = time.nowUs();
       timing?.tick(now);
+      lostLights();
       take(hall.tick(now));
       for (const [s, m] of says)
         if (m.untilUs <= now) {

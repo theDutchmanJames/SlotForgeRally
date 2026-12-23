@@ -207,7 +207,26 @@ test('a car number, a stage run and a time are read from what is typed, and only
   assert.deepEqual(ask('41.86'), { fromUs: 41860000, toUs: 41870000 });
   assert.deepEqual(ask('41,8 s'), { fromUs: 41800000, toUs: 41900000 });
   assert.deepEqual(ask('1:02.345 stage 2'), { fromUs: 62345000, toUs: 62346000, stage: 2 });
-  for (const t of ['', '12', 'stage 4', 'car', 'cars 12', 'carl 12', 'car 12 anna', 'lancia 037', '2.4.0', '> car 12']) assert.equal(ask(t), null, t); // prettier-ignore
+  for (const t of ['', '12', 'stage 4', 'car', 'cars 12', 'carl 12', 'car 12 anna', 'lancia 037', '2.4.0', '> car 12', 'stage 4 911', 's']) assert.equal(ask(t), null, t); // prettier-ignore
+  for (const t of ['s4 pieter', 'pieter s4', 'Pieter on stage 4', 'ss 4 pieter']) assert.deepEqual(ask(t), { stage: 4, who: 'pieter' }, t);
+  assert.deepEqual(ask('s4 car 3'), { no: 3, stage: 4 });
+});
+test('Find: a driver on a stage, and what a car drove in all', () => {
+  const RF = require('../renderer/home/rallyfind.js'),
+    entry = (driverId: string, driverName: string) => ({ driverId, driverName }),
+    rallies = [
+      { date: '2026-11-24', entries: [entry('p1', 'Pieter Jansen'), entry('x', 'Zoë van Dam')] },
+      { date: '2026-12-22', entries: [entry('p2', 'Jan-Pieter Bos'), entry('p1', 'Pieter Jansen'), {}] },
+      { date: '2026-12-23' }
+    ];
+  assert.deepEqual(RF.who('pieter', rallies), ['p2', 'p1'], 'the newest rally first');
+  assert.deepEqual([RF.who('pieter j', rallies), RF.who('zoe', rallies), RF.who('anna', rallies)], [['p2', 'p1'], ['x'], []]);
+  const row = { eventId: 'a', eventName: 'Night a', entryId: 'e3', no: 3, driverName: 'Anna', carName: 'BRM', className: 'Modern', stages: 5, us: 120500000 }, // prettier-ignore
+    lists = { rallies: [], events: [{ eventId: 'a', name: 'Night a', date: '2026-11-24', summary: { stages: 5, runsDone: 9 } }] },
+    of = (more: object) => RF.found({ fromUs: 120500000, toUs: 120510000 }, lists, [], [{ ...row, ...more }])[0];
+  assert.deepEqual([of({}).t, of({}).sub, of({}).facts[0]], ['Car 3 · Total · 2:00.50', 'Anna · BRM · Night a', ['Total', '2:00.50', 'p']]);
+  assert.match(of({ stages: 3 }).sub, /^after 3 of 5 stages · /);
+  assert.deepEqual(F.actionsOf(Object.assign(F.prep(of({})), { score: 500 })).map((a: { id: string }) => a.id), ['results']); // prettier-ignore
 });
 test('the car and the runs that were looked up come first, and go where they were driven', () => {
   const RF = require('../renderer/home/rallyfind.js'),

@@ -80,6 +80,8 @@ test('a section the club never uses is left out of the list; one that does somet
   const on = rail(['control', 'powerStage'], { 'control.parcFerme': true });
   assert.ok(has(on, 'control') && !has(on, 'powerStage'));
   assert.match(plain(on), /Hidden, but switched on Parc fermé & scrutineering On/);
+  // (a championship that follows this rulebook uses its points, also as the Default rulebook has them)
+  assert.ok(!has(rail(['champ']), 'champ') && has(rail(['champ'], {}, { champ: true }), 'champ'));
   assert.match(plain(rail(['champ'], { 'champ.points': [9] })), /switched on Championship On/);
   // the rules of one stage have their own short list
   assert.ok(!rail(['penalties'], {}, { stage: true }).includes('data-do="sections"'));

@@ -1032,6 +1032,18 @@ const triesOf = (s: Store, id: string): SF.RallyRunRow['tries'] =>
     )
     .all(id)
     .map((a: any) => ({ end: a.end, us: a.us, counts: !!a.counts })); // any: a row of SQLite with the columns of the query
+// The cars of the rallies with a total in this range. The stage times as shown are added up, as the standings do by default; a rulebook that adds up the stored
+// times can differ in the last decimal, so those count too. A car with a stage without a time has no total.
+const totalsIn = (s: Store, o: SF.RallyRunsRequest): SF.RallyTotalRow[] =>
+  s
+    .statement(
+      `SELECT * FROM (SELECT r.eventId,e.name eventName,r.entryId,max(r.no) no,max(r.driverName) driverName,max(r.carName) carName,max(r.className) className,count(*) stages,
+         sum(r.shownUs) us,sum(r.stageUs) stored,e.date day FROM rally_runs r JOIN rally_events e ON e.id=r.eventId
+         WHERE r.context='event' AND r.simulated=0 AND r.status IS NOT NULL AND (? IS NULL OR r.no=?) GROUP BY r.eventId,r.entryId HAVING count(r.shownUs)=count(*))
+       WHERE (us>=? AND us<?) OR (stored>=? AND stored<?) ORDER BY day DESC,no LIMIT ?`
+    )
+    .all(o.no ?? null, o.no ?? null, ...[0, 1].flatMap(() => [o.fromUs ?? 0, o.toUs ?? Number.MAX_SAFE_INTEGER]), o.limit || 50)
+    .map(({ stored: _s, day: _d, ...r }: any) => r); // any: a row of SQLite with the columns of the query
 function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId], ['r.no', o.no], ['r.stage', o.stage]]), // prettier-ignore
     limit = o.limit || 50;
@@ -1065,6 +1077,7 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
       ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {}),
       ...(o.tries ? { tries: triesOf(s, id) } : {})
     })),
+    ...(o.totals ? { totals: totalsIn(s, o) } : {}),
     next: rows.length > limit ? { wall: last.at, id: last.id } : null
   };
 }

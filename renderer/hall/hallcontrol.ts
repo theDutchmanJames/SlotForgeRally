@@ -378,8 +378,13 @@ const HallControlLib = (function (root: any) {
       go = RallyRotation.canAdvance(e, e.slot || 1, hall.results(), hall.cfg());
     if (!e.rotation) return fail(focus, 'This rally has no rotation.');
     if (go.last) return fail(focus, 'This is the last slot.');
-    const left = go.busy.map(b => `Group ${b.group} still has cars to run on stage ${b.stage}.`).join('\n');
-    if (left && !(await Dialog.confirm(`${left}\n\nA group stays on its stage until its cars are done; the next group waits for it.`, { title: `Start slot ${e.slot + 1}?`, ok: `Start slot ${e.slot + 1}`, cancel: 'Not yet' }))) return; // prettier-ignore
+    // (also the cars whose group went on without them: nobody calls those by itself)
+    const sc = session.scene(focus),
+      cars = (ids: readonly string[]) => `car ${ids.map(id => sc.entry(id)?.no ?? '?').join(', ')}`,
+      waits = go.busy.map(b => `Group ${b.group} still has to run ${cars(hall.order(b.stage).filter(id => !hall.results().some(r => r.entryId === id && r.stage === b.stage && r.status)))} on stage ${b.stage}.`), // prettier-ignore
+      lost = [...new Set(sc.view.leftBehind.map(x => x.stage))].map(n => `Stage ${n} was left without ${cars(sc.view.leftBehind.filter(x => x.stage === n).map(x => x.entryId))}: call it there with "Call another car…".`), // prettier-ignore
+      left = [...waits, ...lost].join('\n');
+    if (left && !(await Dialog.confirm(`${left}${waits.length ? '\n\nA group stays on its stage until its cars are done; the next group waits for it.' : ''}`, { title: `Start slot ${e.slot + 1}?`, ok: `Start slot ${e.slot + 1}`, cancel: 'Not yet' }))) return; // prettier-ignore
     if (!session) return;
     const o = session.take(hall.nextSlot(session.ctx()));
     if (o.error) return fail(focus, o.error);

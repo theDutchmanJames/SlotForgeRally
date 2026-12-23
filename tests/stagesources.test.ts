@@ -100,6 +100,12 @@ test('checks: a lap counter times a lap line with a flying start, nothing else',
     assert.deepEqual(codes(TWIN, { device: d, roles: [at('lap', d, 'lane:1', 1), at('lap', d, 'lane:2', 2)], flying: true }), []);
   }
   assert.deepEqual(codes(SNOW, { device: 'ds', roles: [at('lap', 'ds', 'lane:9')] }), ['unknownInput']);
+  // a board that is not there, with pins that nobody remembers: only that it is not connected is said
+  const gone = (inputs: Any[]) => (id: string) => (id === 'board:Z' ? { id, name: 'Hall board', connected: false, status: { state: 'off', text: 'Not connected' }, facts: DF.of('board'), inputs: () => inputs } : null), // prettier-ignore
+    src = { device: 'board:Z', roles: [at('lap', 'board:Z', 'A8')] },
+    of = (inputs: Any[]) => Src.check(FOREST, src, { get: gone(inputs) }).map((i: Any) => i.code);
+  assert.equal(of([]).includes('unknownInput'), false);
+  assert.ok(of([{ id: 'A9', label: 'A9' }]).includes('unknownInput'), 'its pins are known, and this one is not among them');
   assert.deepEqual(codes(SNOW, { device: 'trackmate', roles: [at('lap', 'trackmate', 'lane:1'), at('marshal', 'trackmate', 'call')] }), []);
 });
 

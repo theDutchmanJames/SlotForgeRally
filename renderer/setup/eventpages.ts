@@ -231,7 +231,7 @@ const EventPagesLib = (function (root: any) {
       loose = free.filter(x => !inGroup.has(x.driverId)),
       share = shares(e.entries);
     const driver = (id: string, at: string | null) => {
-      const mine = e.entries.filter(x => x.driverId === id && x.checkIn !== 'wd'),
+      const mine = e.entries.filter(x => x.driverId === id && x.checkIn !== 'wd' && (!at || !x.groupId || x.groupId === at)),
         x = mine[0] || e.entries.find(y => y.driverId === id);
       if (!x) return '';
       const link = mine.some(y => share(y).length);
