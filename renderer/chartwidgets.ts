@@ -216,7 +216,7 @@ const ChartWidgetsLib = (function (root: any) {
         color = (S.layout?.laneColors || [])[own ?? c.lane]?.bg;
       return {
         lane: c.lane,
-        name: c.driverName || `Lane ${c.lane + 1}`,
+        name: c.driverName || (S.rallyChart ? 'Car' : `Lane ${c.lane + 1}`),
         color: /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color || '')
           ? color
           : own !== null
@@ -331,7 +331,7 @@ const ChartWidgetsLib = (function (root: any) {
         ? []
         : series.map((s: SF.ChartWidgetSeries) => s.reference).filter((v: number | null): v is number => v !== null);
     if (!values.length)
-      return empty(isDelta && references.length === 0 ? 'No reference lap time available' : m.rally ? X.starts(m) : 'Waiting for eligible completed laps'); // prettier-ignore
+      return empty(isDelta && references.length === 0 ? m.rally ? 'No reference time available' : 'No reference lap time available' : m.rally ? X.starts(m) : 'Waiting for eligible completed laps'); // prettier-ignore
     let lo = Infinity,
       hi = -Infinity;
     for (const v of values) {
@@ -478,8 +478,8 @@ const ChartWidgetsLib = (function (root: any) {
       d.reference !== 'none' && d.reference !== 'personal' && references.length ? `${refName} ${fmt(references[0])} s` : refName;
     const about = m.rally && d.reference === 'none' ? METRICS.find(x => x[0] === d.metric)![1] : refText,
       leftOut = m.excluded && !m.rally ? ' · ' + m.excluded + ' excluded laps' : '';
-    const note = `${about}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
-    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : !m.rally || d.count === null ? 'LAP TIME (s)' : d.metric === 'gap' ? 'GAP TO THE STAGE BEST (s)' : 'STAGE TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${m.rally && d.count !== null ? '' : `L${s.lane + 1} · `}${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div>${said(m)}</div>`;
+    const note = `${about}${missing ? ` · reference unavailable for some ${m.rally ? 'cars' : 'lanes'}` : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
+    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : !m.rally ? 'LAP TIME (s)' : d.metric === 'gap' ? 'GAP TO THE STAGE BEST (s)' : 'STAGE TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${m.rally ? '' : `L${s.lane + 1} · `}${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div>${said(m)}</div>`;
   }
   // the Chart Editor and the list of designs: the sample rally, or the sample race where there is no rally
   function sampleState() {

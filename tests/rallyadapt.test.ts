@@ -190,16 +190,21 @@ test('Stage Heatmap: every time against the best time of its own stage', () => {
   assert.ok(!/no reference|Lap \d/.test(html));
 });
 
-test('a rally chart has no words of a lap race', () => {
+test('a rally chart has no words of a lap race, with or without "How many"', () => {
+  // the letters, and the words under the pointer and for a screen reader
+  const words = (html: string) =>
+    [...html.matchAll(/ (?:title|aria-label)="([^"]*)"/g)].map(m => m[1]).join(' ') + ' ' + html.replace(/<[^>]*>/g, ' ');
   for (const moment of ['now', 'final'])
-    for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
-      const html = chart({ style, metric: style === 'bars' ? 'best' : 'lap', reference: 'track', excluded: true }, S(moment));
-      assert.match(html, /<svg/, style);
-      assert.ok(
-        !/\b[Ll]aps?\b|\blanes?\b|\b[Tt]rack\b/.test(html.replace(/<[^>]*>/g, ' ')),
-        style + ': ' + html.replace(/<[^>]*>/g, ' ').slice(-200)
-      );
-    }
+    for (const more of [{}, { count: '20' }, { reference: 'none' }, { reference: 'personal' }])
+      for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
+        const html = chart({ style, metric: style === 'bars' ? 'best' : 'lap', reference: 'track', excluded: true, ...more }, S(moment));
+        if (!('reference' in more)) assert.match(html, /<svg/, style);
+        assert.ok(!/\blaps?\b|\blanes?\b|\btrack\b|\bL\d+\b/i.test(words(html)), style + ': ' + words(html).slice(0, 300));
+      }
+  const old = chart({ style: 'trend' });
+  assert.match(old, />STAGE TIME \(s\)</);
+  assert.match(old, /<\/i>3 Pieter Jansen</, 'the number of the car, not a lane');
+  assert.match(chart({ style: 'trend', metric: 'gap' }), />GAP TO THE STAGE BEST \(s\)</);
 });
 
 // ---- which cars ----
