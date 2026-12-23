@@ -83,6 +83,14 @@ const EventCheckLib = (function (root: any) {
     };
   }
 
+  /** when a break is: '20:25 – 20:55' ('' : there is no start time) */
+  function breakTime(event: Event, slot: number, cfg: Cfg): string {
+    const b = Rot.breakAfter(event, slot);
+    if (!b || event.startWall === null) return '';
+    const end = Rot.slotTimes(event, slot, cfg).endWall;
+    return `${T.hm(end)} – ${T.hm(end + b.min * 60000)}`;
+  }
+
   // ---- what blocks the start ----
   function lines(event: Event, cfg: Cfg, facts: Facts = {}): Line[] {
     const out: Line[] = [],
@@ -293,6 +301,7 @@ const EventCheckLib = (function (root: any) {
     asIn,
     counts,
     plan,
+    breakTime,
     lines,
     blocked,
     limitText,

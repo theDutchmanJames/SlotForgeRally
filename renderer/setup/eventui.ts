@@ -135,12 +135,13 @@ const EventUILib = (function (root: any) {
     await addMany(r.found, r.noCar.length ? [`Without a car in the championship: ${r.noCar.join(', ')}. Add these by hand.`] : [], cfg());
   }
   // the entry, with a question when it goes over a limit
-  async function add(late: boolean) {
+  // again: the entry of a driver who enters once more, with another car or in another class; the times of the old entry stay with it
+  async function add(late: boolean, again?: SF.RallyEntry) {
     const e = event(),
       c = cfg(),
       results = D.session()!.hall.results();
     const s = season(),
-      p = await F.entry({ event: e, cfg: c, lists, season: s, pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
+      p = await F.entry({ event: e, cfg: c, lists, season: s, ...(again ? { again } : {}), pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
     if (!p) return;
     const x = F.entryOf(
       { ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c, { roster: s?.roster }) },
@@ -149,7 +150,18 @@ const EventUILib = (function (root: any) {
       e.date,
       F.newId(event().entries)
     );
-    if (late) await D.done(s => s.hall.lateEntry({ ...x, groupId: p.groupId }, s.ctx(), { anyway: p.anyway }));
+    if (late) {
+      const enter = () => D.done(h => h.hall.lateEntry({ ...x, groupId: p.groupId, late: { wall: 0, missed: p.missed || [] } }, h.ctx(), { anyway: p.anyway })); // prettier-ignore
+      if (!again || !p.withdraw) return void (await enter());
+      const put = (to: SF.RallyCheckIn, why: string) => D.change((ev, who) => RallyEvent.setCheckIn(ev, again.entryId, to, who, why));
+      await put('wd', `Entered again as car ${x.no}`);
+      try {
+        await enter();
+      } catch (e) {
+        await put(again.checkIn, 'Not entered again');
+        throw e;
+      }
+    }
     // (a driver who is in a group already takes his new car there)
     else await D.change((ev, who) => RallyEvent.addEntry(ev, { ...x, groupId: ev.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null }, c, who, { anyway: p.anyway })); // prettier-ignore
   }
@@ -275,6 +287,15 @@ const EventUILib = (function (root: any) {
     undo.length = 0;
     await reload();
   }
+  async function breaks() {
+    const e = event(),
+      now = await F.breaks({ name: e.name, now: e.breaks, slots: e.rotation?.slots || 0, from: started() ? e.slot || 1 : 1, time: (l, n) => EventCheck.breakTime({ ...e, breaks: [...l] }, n, cfg()) }); // prettier-ignore
+    if (!now) return;
+    await D.change((x, who) => {
+      const r = RallyEvent.setBreaks(x, now, who);
+      return 'error' in r || started() ? r : { event: r.event };
+    });
+  }
   async function classes() {
     const count = (id: string) => event().entries.filter(e => e.classId === id).length;
     const a = await K.ask({ title: 'Classes of this rally', eyebrow: record.name, ok: 'Save the classes', wide: true, start: Object.fromEntries(event().classes.map(c => ['class|' + c.id, true])) as Record<string, boolean>, rows: x => F.classesHtml(Object.keys(x).filter(k => x[k]).map(k => k.slice(6)), lists.raceclasses, count), check: x => ((bad: SF.RallyClass | undefined) => (bad ? `${bad.name} still has ${plural(count(bad.id), 'car')}. Move them to another class first.` : ''))(event().classes.find(c => !x['class|' + c.id] && count(c.id))) }); // prettier-ignore
@@ -397,6 +418,9 @@ const EventUILib = (function (root: any) {
       case 'stages':
         await stages();
         break;
+      case 'breaks':
+        await breaks();
+        break;
       case 'classes':
         await classes();
         break;
@@ -406,6 +430,9 @@ const EventUILib = (function (root: any) {
       case 'add-entry':
       case 'late':
         await add(name === 'late');
+        break;
+      case 'again':
+        await add(true, entry(id));
         break;
       case 'edit-entry':
         await change(id);

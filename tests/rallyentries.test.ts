@@ -208,4 +208,30 @@ test('ev10 rs18 any tag of a driver goes along to the entry, and wins its award'
     ]
   );
 });
+
+test('ev16 a break moves everything after it', () => {
+  const F = require('./fixtures/rally/winter-event.ts'),
+    Rot = require('../renderer/rally/rotation.js'),
+    Check = require('../renderer/setup/eventcheck.js'),
+    cfg = F.cfg(),
+    who = { wall: F.at('18:00'), by: 'Desk' },
+    night = { ...F.event(), slot: 0, state: 'setup' }; // (19:00, slots of 25 minutes and 5 to change: slot 4 is 20:30–20:55)
+  const from = (e: Any, slot: number) => new Date(Rot.slotTimes(e, slot, cfg).startWall - night.startWall).getTime() / 60000;
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => from(night, n)), [0, 30, 60, 90, 120]); // prettier-ignore
+  const r = Ev.setBreaks(night, [{ afterSlot: 4, min: 10 }, { afterSlot: 2, min: 30, name: ' Dinner ' }, { afterSlot: 1, min: 0 }], who); // prettier-ignore
+  assert.deepEqual(r.event.breaks, [{ afterSlot: 2, min: 30, name: 'Dinner' }, { afterSlot: 4, min: 10 }]); // prettier-ignore
+  // 30 minutes more from slot 3 on, 40 from slot 5 on: 0 30 90 120 160
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => from(r.event, n)), [0, 30, 90, 120, 160]); // prettier-ignore
+  // slot 2 ends at 55; the break is 55–85, and 5 minutes later slot 3 starts
+  const at = (min: number) => Rot.slotClock(r.event, cfg, night.startWall + min * 60000);
+  assert.deepEqual([at(54).phase, at(54).pause, at(60).phase, at(60).pause, at(91).slot], ['stage', undefined, 'changeover', { min: 30, name: 'Dinner' }, 3]); // prettier-ignore
+  assert.equal(Check.plan(r.event, cfg).endWall - Check.plan(night, cfg).endWall, 40 * 60000);
+  // what is not possible: two after one slot, after the last slot, and one that has been
+  assert.match(Ev.setBreaks(night, [{ afterSlot: 2, min: 5 }, { afterSlot: 2, min: 5 }], who).error, /two breaks after slot 2/); // prettier-ignore
+  assert.match(Ev.setBreaks(night, [{ afterSlot: 5, min: 5 }], who).error, /after slot 1 to 4/);
+  const now = { ...r.event, slot: 3, state: 'running' };
+  assert.match(Ev.setBreaks(now, [{ afterSlot: 2, min: 45 }], who).error, /Slot 3 runs/);
+  const later = Ev.setBreaks(now, [{ afterSlot: 2, min: 30, name: 'Dinner' }, { afterSlot: 3, min: 15 }], who); // prettier-ignore
+  assert.deepEqual([later.event.breaks.length, later.audit.action, from(later.event, 5)], [2, 'breaks', 165]);
+});
 export type {};

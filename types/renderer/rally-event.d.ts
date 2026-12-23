@@ -66,7 +66,8 @@ declare namespace SF {
     /** 'junior', 'newcomer', own tags */
     tags: string[];
     rtr: boolean;
-    late?: { wall: number; missed: number[] };
+    /** missed: the stages it does not run; later: those its group has had, that it runs all the same; ahead: the missed ones that are still to come for its group */
+    late?: { wall: number; missed: number[]; later?: number[]; ahead?: number[] };
     checkIn: RallyCheckIn;
     scrut: RallyScrutRecord[];
     /** the Director let a car start that failed scrutineering */
@@ -135,6 +136,8 @@ declare namespace SF {
   // ---- groups and rotation (rotation.ts) ----
   interface RallyBreak {
     afterSlot: number;
+    /** such as 'Dinner' */
+    name?: string;
     min: number;
   }
   /** a driver as the groups maker sees one */
@@ -175,6 +178,8 @@ declare namespace SF {
     endWall: number;
     leftMs: number;
     phase: 'before' | 'stage' | 'changeover' | 'over';
+    /** the break that is in this changeover */
+    pause?: { min: number; name: string };
   }
   interface RallyLateState {
     startDelayMs: number;

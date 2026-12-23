@@ -146,6 +146,29 @@ const RallyEventLib = (function (root: any) {
     return { ok: !why.length, level, why };
   }
 
+  // ---- breaks (§6.7) ----
+  // The breaks of the plan: after a slot, so many minutes, with a name when there is one. One per slot, in their order. What lies before the slot that runs
+  // now has been, and stays as it is.
+  function setBreaks(event: Ev, breaks: readonly SF.RallyBreak[], who: Who): Done | Fail {
+    if (event.state === 'final') return { error: LOCKED };
+    const last = (event.rotation?.slots || 0) - 1,
+      list: SF.RallyBreak[] = [];
+    for (const b of breaks) {
+      const min = Math.round(b.min),
+        name = given(b.name) ? b.name.trim().slice(0, 40) : '';
+      if (!ok(b.afterSlot) || !ok(min) || min <= 0) continue;
+      if (min > 600) return { error: 'A break is 600 minutes at most.' };
+      if (event.rotation && (b.afterSlot < 1 || b.afterSlot > last)) return { error: `A break comes after slot 1 to ${last}.` };
+      if (list.some(x => x.afterSlot === b.afterSlot)) return { error: `There are two breaks after slot ${b.afterSlot}.` };
+      list.push({ afterSlot: b.afterSlot, min, ...(name ? { name } : {}) });
+    }
+    list.sort((a, b) => a.afterSlot - b.afterSlot);
+    const been = (l: readonly SF.RallyBreak[]) => JSON.stringify(l.filter(b => b.afterSlot < event.slot).map(b => [b.afterSlot, b.min]));
+    if (event.slot && been(list) !== been(event.breaks))
+      return { error: `Slot ${event.slot} runs: a break before it cannot change any more.` };
+    return { event: { ...event, breaks: list }, audit: audit(who, 'breaks', { before: event.breaks, after: list, reason: 'Breaks' }) };
+  }
+
   // ---- car numbers ----
   // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those. A
   // driver who is in the roster twice gets the number of this car, else of this class, else his first one that is free.
@@ -285,6 +308,7 @@ const RallyEventLib = (function (root: any) {
     };
   }
   // A late entry (§6.11): checked in now, in a group; the stages the group has already had get `missed` results. A clean re-entry works the same way.
+  // entry.late.missed: the Director chose the stages it does not run. One the group has had and that is not among them is run later (entry.late.later).
   function addLateEntry(
     event: Ev,
     entry: NewEntry & { groupId: string },
@@ -294,8 +318,13 @@ const RallyEventLib = (function (root: any) {
   ): (Done & { entry: Entry; missed: SF.RallyResult[]; warnings: string[] }) | (Fail & { warnings?: string[] }) {
     const group = event.groups.find(g => g.id === entry.groupId);
     if (!group && cfg.groups.mode !== 'none') return { error: 'Choose a group for the late entry.' };
-    const stages = group ? missedStages(event, group.id, cfg, who.wall, opts.results) : [];
-    const r = addEntry(event, { ...entry, checkIn: 'in', late: { wall: who.wall, missed: stages } }, cfg, who, opts);
+    const gone = group ? missedStages(event, group.id, cfg, who.wall, opts.results) : [],
+      stages = entry.late ? event.stages.map(s => s.stage).filter(s => entry.late!.missed.includes(s)) : gone,
+      later = gone.filter(s => !stages.includes(s));
+    if (stages.length && stages.length === event.stages.length) return { error: 'A late entry runs at least one stage.' };
+    const ahead = stages.filter(s => !gone.includes(s)),
+      late = { wall: who.wall, missed: stages, ...(later.length ? { later } : {}), ...(ahead.length ? { ahead } : {}) };
+    const r = addEntry(event, { ...entry, checkIn: 'in', late }, cfg, who, opts);
     if ('error' in r) return r;
     const groups = event.groups.map(g =>
       g === group && !g.driverIds.includes(entry.driverId) ? { ...g, driverIds: [...g.driverIds, entry.driverId] } : g
@@ -305,7 +334,11 @@ const RallyEventLib = (function (root: any) {
       entry: r.entry,
       warnings: r.warnings,
       missed: stages.map(s => missedResult(event, entry.entryId, s, cfg, who.wall)),
-      audit: { ...r.audit, action: 'lateEntry', after: { no: r.entry.no, groupId: entry.groupId, missed: stages } }
+      audit: {
+        ...r.audit,
+        action: 'lateEntry',
+        after: { no: r.entry.no, groupId: entry.groupId, missed: stages, ...(later.length ? { later } : {}) }
+      }
     };
   }
   // a real run on a stage that was missed: its result takes the place of the missed one
@@ -586,6 +619,7 @@ const RallyEventLib = (function (root: any) {
     nextNumber,
     checkNumber,
     checkSeason,
+    setBreaks,
     addEntry,
     missedStages,
     missedResult,

@@ -30,6 +30,7 @@ const EventWizardLib = (function (root: any) {
     entries: SF.RallyEntry[];
     groups: SF.RallyGroup[];
     keepTogether: string[][];
+    breaks: SF.RallyBreak[];
     seed: number;
   }
   const two = (n: number) => String(n).padStart(2, '0');
@@ -41,7 +42,7 @@ const EventWizardLib = (function (root: any) {
   };
   /** an empty draft, or one made from a rally of before: its stages, classes, rules, entries and groups, with everybody still to check in */
   function fresh(lists: Lists, wall: number, from?: Row | null): Draft {
-    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
+    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], breaks: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
     if (!from) {
       // (the classes of the rulebook that are in the database)
       d.classes = lists.raceclasses.filter(r => Rules.resolve(null).cfg.entries.classes.some(c => c.id === r.id)).map(r => r.id);
@@ -60,6 +61,7 @@ const EventWizardLib = (function (root: any) {
       venue: String(from.venue || ''),
       rulebookId: there('rulebooks', from.rulebookId) ? from.rulebookId : Rec.DEFAULT_ID,
       overrides: Rec.flat(from.overrides),
+      breaks: structuredClone((Array.isArray(from.breaks) ? from.breaks : []) as SF.RallyBreak[]),
       stages: ((from.stages || []) as Row[]).filter(s => there('tracks', s.id)).map(s => ({ id: s.id, ...(s.slotMin ? { slotMin: s.slotMin } : {}), ...(Object.keys(Rec.flat(s.own)).length ? { own: Rec.flat(s.own) } : {}) })), // prettier-ignore
       classes: ((from.classes || []) as Row[]).map(c => c.id).filter(id => there('raceclasses', id)),
       entries: entries.map(e => ({ entryId: e.entryId, no: e.no, driverId: e.driverId, driverName: e.driverName, carId: e.carId, carName: e.carName, classId: e.classId, groupId: e.groupId, tags: [...(e.tags || [])], rtr: !!e.rtr, checkIn: 'notYet' as const, scrut: [], parc: [] })), // prettier-ignore
@@ -71,7 +73,7 @@ const EventWizardLib = (function (root: any) {
   function record(d: Draft, lists: Lists): Row {
     const group = new Map(d.groups.flatMap(g => g.driverIds.map(id => [id, g.id] as const))),
       classes = d.classes.map(id => Rec.classOf(lists.raceclasses.find(r => r.id === id)!));
-    const { id: _id, ...r } = Rec.eventDraft({ id: 'new', name: d.name.trim() || 'New rally', date: d.date, venue: d.venue.trim(), rulebookId: d.rulebookId, overrides: d.overrides, stages: d.stages, classes, entries: d.entries.map(e => ({ ...e, groupId: group.get(e.driverId) ?? null })), keepTogether: d.keepTogether, seed: d.seed, state: 'setup', startWall: startOf(d.date, d.time) }, lists); // prettier-ignore
+    const { id: _id, ...r } = Rec.eventDraft({ id: 'new', name: d.name.trim() || 'New rally', date: d.date, venue: d.venue.trim(), rulebookId: d.rulebookId, overrides: d.overrides, stages: d.stages, classes, entries: d.entries.map(e => ({ ...e, groupId: group.get(e.driverId) ?? null })), keepTogether: d.keepTogether, breaks: d.breaks, seed: d.seed, state: 'setup', startWall: startOf(d.date, d.time) }, lists); // prettier-ignore
     return { custom: {}, ...r };
   }
   function engine(d: Draft, lists: Lists): { event: SF.RallyEvent; cfg: SF.RallyCfg; values: Row; base: Row } {
