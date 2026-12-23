@@ -179,7 +179,7 @@ declare namespace SF {
     folder?: string;
     defaultFolder?: string;
   }
-  /** what a backup holds, per kind ('drivers', 'tracks', 'sessions' ...): a count */
+  /** what a backup holds, per kind (backup-index.ts KEYS: 'events', 'runs', 'tracks' ...): a count */
   type BackupCounts = Record<string, unknown>;
   /** a backup of the list (backup.ts list; transferui.ts): when, of what kind, its note, its size and what it holds (once read) */
   interface BackupEntry {
@@ -199,14 +199,14 @@ declare namespace SF {
     appVersion?: string;
     error?: string;
   }
-  /** a backup picked to restore (backup:pick): the backup, what there is now, and the races that would be lost */
+  /** a backup picked to restore (backup:pick): the backup, what it holds, what there is now, and the stage runs that would be lost */
   interface BackupPick {
     ok?: boolean;
     error?: string;
     entry?: BackupEntry;
     now?: BackupCounts;
-    counts?: Record<string, number>;
-    lost?: { races?: number; last?: { date: string; name?: string } };
+    holds?: BackupCounts;
+    lost?: { runs?: number; last?: { date: string; name?: string } | null };
   }
   /** a backup file opened to restore (backup:open) */
   interface BackupFile {
@@ -214,6 +214,7 @@ declare namespace SF {
     date?: string;
     appVersion?: string;
     counts?: Record<string, number>;
+    rally?: { events: number; runs: number };
     laps?: number;
   }
   /** an item of a file to import (import:open): its kind and id, its name, and the item already here that it matches (by id or by name) */

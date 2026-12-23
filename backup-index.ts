@@ -1,13 +1,21 @@
 'use strict';
 // (2.4.0, SlotForgeRestyle.md "Backup Vault") What the app knows about its backups, next to the backups themselves: for every backup a kind
 // (auto, hand: made with Back up now or Save a backup to…, safety: before a restore or an import), a note ("Before club night") and what it held
-// when it was made (drivers, tracks, slot cars, race setups, races). Kept in a small file in the app's folder. A backup saved elsewhere with Save a
+// when it was made (rallies, stage runs, stages, drivers, slot cars). Kept in a small file in the app's folder. A backup saved elsewhere with Save a
 // backup to… is remembered here so it shows in the list too. The backups in the backup folder are found by their names (auto-backup.js, list).
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
 
-const KEYS = ['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'];
+const KEYS = ['events', 'runs', 'tracks', 'drivers', 'slotcars'];
+// what a backup file that was read (backup.ts check) holds, in the kinds of KEYS
+const held = (c: { counts?: Record<string, number>; rallies?: number; rally?: { runs: number } }) => ({
+  ...Object.fromEntries(KEYS.map(k => [k, (c.counts && c.counts[k]) || 0])),
+  events: c.rallies || 0,
+  runs: (c.rally && c.rally.runs) || 0
+});
+// (counts written by an earlier version know nothing of the rallies: the backup is read again)
+const known = (counts: Record<string, unknown> | null | undefined) => (counts && KEYS.every(k => k in counts) ? counts : null);
 const idOf = (p: string) => crypto.createHash('sha1').update(path.resolve(p).toLowerCase()).digest('hex').slice(0, 16);
 
 function read(file: string) {
@@ -66,7 +74,7 @@ function entries(
       kind: b.kind,
       date: x.date || b.date,
       note: x.note || '',
-      counts: x.counts || null,
+      counts: known(x.counts),
       ...(b.other ? { other: true } : {})
     });
   }
@@ -79,7 +87,7 @@ function entries(
       kind: x.kind,
       date: x.date,
       note: x.note || '',
-      counts: x.counts || null
+      counts: known(x.counts)
     });
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -93,5 +101,5 @@ function tidy(index: { items: Record<string, SF.BackupIndexItem> }, exists = (p:
 const sameDrive = (a: string, b: string) =>
   !!a && !!b && path.parse(path.resolve(a)).root.toLowerCase() === path.parse(path.resolve(b)).root.toLowerCase();
 
-module.exports = { KEYS, idOf, read, write, record, entries, tidy, sameDrive };
+module.exports = { KEYS, held, idOf, read, write, record, entries, tidy, sameDrive };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

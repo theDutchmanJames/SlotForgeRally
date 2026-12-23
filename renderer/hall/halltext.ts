@@ -153,7 +153,9 @@ const HallTextLib = (function (root: any) {
   const levelClass = (l: SF.StageHardware['level'] | undefined) =>
     l === 'ok' ? '' : l === 'warn' ? ' rh-amber' : l ? ' rh-lost' : ' rh-off';
 
-  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  /** the road behind the name of the rally, where there is no header picture (Home, and the page home of a live screen) */
+  const HERO_ART = `<svg class="rm-art" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".09" stroke-width="46"/><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2" stroke-dasharray="18 14"/>${COLOURS.map((c, i) => `<circle cx="${[170, 520, 860, 1140, 1440][i]}" cy="${[103, 130, 58, 146, 112][i]}" r="9" fill="${c}"/>`).join('')}</svg>`;
+  const api = { HERO_ART, START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

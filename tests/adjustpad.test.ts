@@ -429,10 +429,7 @@ ok(
 // ---- the places that use them ----
 const css = R('renderer/styles.css'),
   idx = R('renderer/index.html'),
-  app = R('renderer/app.js'),
-  live = R('renderer/liveview.js'),
-  race = R('renderer/race.js'),
-  rv = R('renderer/review.js');
+  app = R('renderer/app.js');
 ok(
   'the style sheet has the pads: grid, plus and minus colours from the variables, a visible focus, a switched off look',
   /\.pad\{[^}]*border-left:4px solid var\(--pc\)/.test(css) &&
@@ -446,29 +443,8 @@ ok(
 );
 ok('...the buttons are big enough to hit (at least 44 pixels high)', /\.pad-btn\{[^}]*min-height:4[4-9]px/.test(css));
 ok(
-  '...championship points are green in the review (a darker green on the light themes)',
-  /\.rv-champ\{color:#3fb950/.test(css) && /\[data-theme="light"\] \.rv-champ[^{]*\{color:#1f7a2e\}/.test(css)
-);
-ok(
-  'the special penalties and the damage buttons of the Director page have the same look: yellow and red, with the darker and greyer minus (the colours are the ones of the pads)',
-  (() => {
-    const m = (c: string) => A.minusOf(c).toLowerCase(),
-      t = (c: string) => A.textOn(c);
-    return (
-      css.includes(
-        `.dir-yellow .btn[data-cmd="penalty"][data-n="1"],.dir-yellow .btn[data-cmd="assign"]{background:#f2b705;color:${t('#f2b705')}`
-      ) &&
-      css.includes(`.dir-yellow .btn[data-cmd="penalty"][data-n="-1"]{background:${m('#f2b705')};color:${t(m('#f2b705'))}`) &&
-      css.includes(`.dir-red .btn[data-dm="give"]{background:#e5484d;color:${t('#e5484d')}`) &&
-      css.includes(`.dir-red .btn[data-dm="take"]{background:${m('#e5484d')};color:${t(m('#e5484d'))}`)
-    );
-  })()
-);
-ok(
-  'the page loads the pads before the review, and the settings page',
+  'the page loads the pads and the settings page',
   idx.indexOf('adjustpad.js') > 0 &&
-    idx.indexOf('adjustpad.js') < idx.indexOf('src="review.js"') &&
-    idx.indexOf('adjustpad.js') < idx.indexOf('liveview.js') &&
     idx.includes('padui.js')
 );
 ok(
@@ -476,20 +452,6 @@ ok(
   /\['hardware','TimingHardware'(,'\w+')?\],\['director','RallyDirector'(,'\w+')?\]/.test(require('./source.cjs').flat(app)) &&
     app.includes('renderPadSettings(')
 );
-{
-  const flatRace = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')); // (without spaces, see source.cjs)
-  ok(
-    'the race window does the pad commands (and only during the race)',
-    flatRace.includes('pad(group,lane,amount){') &&
-      flatRace.includes("cmd.type==='pad')actions.pad(cmd.group,Number(cmd.lane),Number(cmd.amount))") &&
-      /pad\(group,lane,amount\)\{[^{}]{0,400}?if\(!\['running','paused'\]/.test(flatRace)
-  );
-}
-ok(
-  'the review draws pads instead of fields (no typed fields with Add and Deduct any more)',
-  rv.includes('AdjustPad.padsHtml') && !rv.includes('data-rva') && !rv.includes('>Deduct<')
-);
-ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'Adjust'") && live.includes('AdjustPad.history()'));
 {
   const sch = require('../schema.js'),
     db = R('renderer/database.js'),
@@ -502,20 +464,15 @@ ok('the Director page has the Adjust folder', live.includes("folder('adjust', 'A
       A.GROUPS.every((g: AdjustPadTestGroup) => !sch.racesetups.fields.some((x: { key: string }) => x.key === g.key))
   );
   ok(
-    'App Settings keeps all five configurable adjustment pads',
+    'the five kinds of steps are still known',
     A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
-    'main-screen review and remote director use App Settings for pad values',
-    race.includes('settings: state.settings') &&
-      live.includes('const padSettings = () => state.settings') &&
-      live.includes('settings: padSettings()')
-  );
-  ok(
-    '...the form tidies legacy pad lists and App Settings explains existing setup overrides',
+    '...the form tidies legacy pad lists, and App Settings has the seconds of a penalty and no other pad',
     db.includes("f.type === 'padlist'") &&
       db.includes('AdjustPad.ownOf(') &&
-      padui.includes('Existing race setups with their own pad values continue to use those values')
+      padui.includes("AdjustPad.byId('time')") &&
+      !padui.includes('data-padlayout')
   );
 }
 

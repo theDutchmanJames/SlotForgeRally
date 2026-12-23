@@ -52,17 +52,17 @@ test('oversized compatibility collection fails explicitly, never returning its p
  const sql=new SqliteCompatibilityReads({compatibilityRead:async()=>({items:[{id:'x'}],bytes:MAX_BYTES+1,next:null})});await assert.rejects(sql.list('drivers'),/too large/);
 });
 test('network routes await worker reads and keep private endpoints and commands protected',async (t: import('node:test').TestContext)=>{
- const {sql}=await fixture(t),root=path.resolve(__dirname,'..');let settings={netPassword:'private',theme:'dark'},commands=[];
- const server=createServer({root:path.join(root,'renderer'),appRoot:root,schema:{},getSettings:()=>settings,list:(e: string)=>sql.list(e),customFields:(e: string)=>sql.customFields(e),getLive:()=>({stat:null,dyn:null}),onCommand:(c: unknown)=>commands.push(c),failDelay:0});
+ const {sql}=await fixture(t),root=path.resolve(__dirname,'..');let settings={netPassword:'private',theme:'dark'},commands: unknown[]=[];
+ const server=createServer({root:path.join(root,'renderer'),appRoot:root,schema:{},getSettings:()=>settings,list:(e: string)=>sql.list(e),customFields:(e: string)=>sql.customFields(e),failDelay:0,rally:require('./rally-stub.cjs').rally(commands)});
  const port=await server.listen(0,'127.0.0.1');t.after(()=>server.close());const url='http://127.0.0.1:'+port;
  const list=await fetch(url+'/api/list/drivers');assert.equal(list.status,200);assert.equal(((await list.json()) as SF.Driver[]).length,140);
  assert.equal(((await (await fetch(url+'/api/custom/drivers')).json()) as SF.DbCustomField[])[0].id,'club');
  assert.equal((await fetch(url+'/api/list/settings')).status,404);assert.equal((await fetch(url+'/api/list/@meta')).status,404);
  assert(!JSON.stringify(await (await fetch(url+'/api/settings')).json()).includes('private'));
  const post=(route: string,b: unknown): Promise<Response>=>fetch(url+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});
- assert.equal((await post('/api/command',{cmd:{type:'start'}})).status,401);
- const {token}=(await (await post('/api/auth',{password:'private'})).json()) as { token: string };assert.equal((await post('/api/command',{token,cmd:{type:'pause'}})).status,200);assert.equal(commands.length,1);
- settings={...settings,netPassword:'changed'};assert.equal((await post('/api/command',{token,cmd:{type:'start'}})).status,401);
+ assert.equal((await post('/api/rally',{cmd:require('./rally-stub.cjs').CMD})).status,401);
+ const {token}=(await (await post('/api/auth',{password:'private'})).json()) as { token: string };assert.equal((await post('/api/rally',{token,cmd:require('./rally-stub.cjs').CMD})).status,200);assert.equal(commands.length,1);
+ settings={...settings,netPassword:'changed'};assert.equal((await post('/api/rally',{token,cmd:require('./rally-stub.cjs').CMD})).status,401);
  await sql.client.close();assert.equal((await fetch(url+'/api/list/drivers')).status,400);
 });
 test('production list IPC awaits an asynchronous repository before measuring and returning rows',async()=>{

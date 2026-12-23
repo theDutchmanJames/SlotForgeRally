@@ -122,6 +122,8 @@ declare namespace SF {
     summary?: Record<string, { count: number; names: string[] }>;
     left?: Record<string, number>;
     rally?: { events: number; runs: number; names: string[] };
+    /** with rally results: the rallies in the file, among the items or only in the results, each once */
+    rallies?: number;
   }
   /** what an export file says of the app that made it (transfer.ts collect) */
   interface TransferInfo {

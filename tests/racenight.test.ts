@@ -10,67 +10,11 @@ interface DsFrame {
 // timing hardware that is found when it is plugged in, and the setup guide of a fresh install.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
-const ST = require('../renderer/sensortest.js'),
-  DsSim = require('../renderer/dssim.js'),
+const DsSim = require('../renderer/dssim.js'),
   P = require('../renderer/dsprotocol.js'),
   DS = require('../renderer/dstiming.js'),
   E = require('../renderer/engine.js'),
   HD = require('../renderer/hwdetect.js');
-
-// ---- the sensor test ----
-test('the sensor test counts crossings per lane, ignores a bouncing sensor, and names the lanes that saw no car', () => {
-  const T = ST.createTally(4);
-  assert.equal(ST.summary(T).text, 'No lane has seen a car yet. Drive a car over the line in every lane.');
-  ST.hit(T, 0, 1000);
-  ST.hit(T, 0, 1100); // (a bounce: 100 ms later)
-  ST.hit(T, 0, 6200);
-  ST.hit(T, 2, 1500);
-  assert.deepEqual(T.hits, [2, 0, 1, 0]);
-  assert.equal(T.lap[0], 5200, 'the lap time is from the first crossing, not the bounce');
-  assert.deepEqual(ST.summary(T), { ok: false, text: 'Lanes 2 and 4 have not seen a car yet.' });
-  ST.hit(T, 1, 2000);
-  assert.equal(ST.summary(T).text, 'Lane 4 has not seen a car yet.');
-  ST.hit(T, 3, 2500);
-  ST.hit(T, 5, 2600); // (a sensor of a lane that this race does not have)
-  const s = ST.summary(T);
-  assert.equal(s.ok, true);
-  assert.match(s.text, /Every lane has seen a car\..*lane 6, which this race does not have/);
-});
-
-test('a lap time the hardware measured itself (DS) is used as it is', () => {
-  const T = ST.createTally(2);
-  ST.hit(T, 1, 500, undefined);
-  ST.hit(T, 1, 520, 5432.1); // (a DS frame can arrive right after the previous one: its own measured time counts)
-  assert.equal(T.hits[1], 2);
-  assert.equal(T.lap[1], 5432.1);
-});
-
-test('every timing interface reports a crossing in the same shape: lane from 0', () => {
-  const link = () => {
-    const fs = new Set<(e: unknown) => void>();
-    return {
-      connected: true,
-      on: (f: (e: unknown) => void) => (fs.add(f), () => fs.delete(f)),
-      emit: (e: unknown) => fs.forEach(f => f(e)),
-      count: () => fs.size
-    };
-  };
-  const g = { Trackmate: { link: link(), laneMap: (m?: number[]) => m || [0, 1] }, DsTiming: { link: link() } };
-  const seen: (string | number)[][] = [];
-  const offT = ST.source('trackmate', { tmLaneMap: [1, 0] }, g).listen((lane: number, at: number) => seen.push(['tm', lane, at]));
-  g.Trackmate.link.emit({ type: 'hit', lane: 0, at: 10 });
-  g.Trackmate.link.emit({ type: 'block', lane: 0, at: 11 }); // (not a crossing)
-  const offD = ST.source('ds', {}, g).listen((lane: number, at: number, ms: number) => seen.push(['ds', lane, at, ms]));
-  g.DsTiming.link.emit({ kind: 'lap', lane: 3, at: 30, timeTicks: 51230 });
-  g.DsTiming.link.emit({ kind: 'control', action: 'pause', at: 31 });
-  assert.deepEqual(seen, [
-    ['tm', 1, 10],
-    ['ds', 2, 30, 5123]
-  ]);
-  [offT, offD].forEach(f => f());
-  assert.equal(g.Trackmate.link.count() + g.DsTiming.link.count(), 0, 'closing stops listening');
-  assert.equal(ST.source('none', {}, g), null, 'no hardware: nothing to test');
-});
 
 // ---- the virtual DS box ----
 test('the virtual DS box sends frames the DS decoder accepts: a marker per lane, then laps counted 1, 2, 3 with their times', () => {

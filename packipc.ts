@@ -64,7 +64,7 @@ function register({
   const idle = () => {
     const why = rallyOpen(WHAT);
     if (why) throw Error(why);
-    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing content packs.');
+    if (isRacing()) throw Error('A car is on a stage. Finish that before changing content packs.');
   };
   const handle = (
     name: string,
@@ -107,7 +107,14 @@ function register({
       } catch {
         throw Error('This is not a readable JSON content pack.');
       }
-      pending = Packs.validate(raw, appVersion);
+      try {
+        pending = Packs.validate(raw, appVersion);
+      } catch (e: unknown) {
+        // (a pack with nothing but kinds that the app does not have: the page names them)
+        const left = (e as { left?: Record<string, number> }).left;
+        if (left && Object.keys(left).length) return { refused: (e as Error).message, left };
+        throw e;
+      }
       const existing = store.state.packs.find((p: { pack: { manifest: { id: string } } }) => p.pack.manifest.id === pending!.manifest.id); // (just set)
       return {
         ...Packs.summary(pending),
@@ -171,7 +178,10 @@ function register({
   }
   handle(
     'export',
-    async (e: import('electron').IpcMainInvokeEvent, id: unknown) => save(e, Packs.validate(store.get(id).pack, appVersion)),
+    async (e: import('electron').IpcMainInvokeEvent, id: unknown) => {
+      const { left: _left, ...pack } = Packs.validate(store.get(id).pack, appVersion); // (the file holds what the pack has now)
+      return save(e, pack);
+    },
     true
   );
   handle(

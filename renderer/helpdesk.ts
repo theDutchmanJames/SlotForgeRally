@@ -161,9 +161,11 @@ const HelpDesk = (() => {
     if (typeof Help !== 'undefined' && id) Help.view().select(id);
     await go({ tab: 'settings', settingsSub: 'help' });
   }
+  // (the live screens and the phones have no Help)
+  const forOthers = () => !!document.body?.classList.contains('lv-window');
   // ---- the "?" beside the page title, and "Read more in Help" under a page note ----
   function decorate() {
-    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined' || state.tab === 'race') return;
+    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined') return;
     if (state.tab === 'settings' && state.settingsSub === 'help') return;
     const id = pageTopic(),
       // (the pages of App Settings have headings of every kind: there it stands beside the name of the tab, in the same place for each)
@@ -230,12 +232,13 @@ const HelpDesk = (() => {
     });
     document.addEventListener('keydown', ev => {
       if (ev.key !== 'F1' || !ev.shiftKey) return; // (F1 to F5 are the backup timing keys of Hall Control)
-      if (document.body.classList.contains('lv-window')) return; // (the second screen and the phones have no Help)
+      if (forOthers()) return;
       ev.preventDefault();
       if (isOpen() && view && view.state.topic === topicNow()) return close();
       open();
     });
     setInterval(() => {
+      if (forOthers()) return;
       decorate();
       foldNotes();
     }, 600);
@@ -243,7 +246,7 @@ const HelpDesk = (() => {
     if (typeof MutationObserver === 'function' && document.body) {
       let queued = false;
       new MutationObserver(() => {
-        if (queued) return;
+        if (queued || forOthers()) return;
         queued = true;
         (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: () => void) => setTimeout(f, 0))(() => {
           queued = false;

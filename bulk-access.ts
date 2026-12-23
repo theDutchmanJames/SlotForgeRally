@@ -16,7 +16,7 @@ module.exports = function createBulkAccess({
   const idle = () => {
     const why = rallyOpen('before you import or restore data');
     if (why) throw Error(why);
-    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before importing or restoring data.');
+    if (isRacing()) throw Error('A car is on a stage. Finish that before importing or restoring data.');
   };
   function handle(name: string, fn: (event: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown) {
     // any: untrusted IPC payload (each handler checks its own)

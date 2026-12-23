@@ -123,9 +123,13 @@ After every step: build, typecheck, eslint, the full suite, and `home`, `hall-co
 
 **B. Close the last ways in. Done.** Find without races, race setups and systems; `raceWith`; help links; the page Lap race of the hardware; the notice on Live Screens; `renderSetup` out of `app.ts`. The code is still there and tested. From here nobody can start a lap race.
 
-**C. The second screen and the old Home.** `#live`, `liveview`, `drivergrid`, the lap channels `live:*` of section 3, `/api/live`; then `landing`, `homecards`, `homestats` (storage reads it: move `weekStart`, `yearStart` first or do F.2 with it). `race.ts` still calls `LiveShare` and `HomeStats`: take those calls out here.
-
-**D. The race screen.** `race.ts` with `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `racereport`, `pitsensors`, `sensortest`; `showRace`, `raceKept`, `#racehost` and the tab in `app.ts`; `resume:*`, `race:*`, the lap half of `isRacing` in `main.ts` with the words "or a race is open" in `bulk-access.ts`, `packipc.ts`, `pluginipc.ts`, `pluginruntime.ts`. The 17 screen tests go here.
+**C and D. The second screen, the old Home and the race screen. Done.** One commit for the two halves that belong together, because `race.ts` was the only sender to the channels of the second screen. Gone: `liveview`, `drivergrid`, `landing`, `homecards`, `race`, `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `pitsensors`, `sensortest`, `gridslot`; `#racehost` and its tab, the race strip, `live:*`, `/api/live`, `resume:*`, `race:awake`, `results:rescue`. An old address with `#live` opens the rally pages. A live screen of the page Home has `livehome.ts` and `livenext.ts` instead.
+Left standing on purpose:
+- `racereport.ts`: `report.ts` prints the QR sheet and the club rules with its page and styles. Its lap part goes with the results in F.
+- `session:save` of `main.ts` and `preload.js`: the storage tests write old sessions with it. F.
+- `homestats`, `liveshare`, `racecalls`, `racecheck`, `livegrid`, `homegrid`, `adjustpad`: read by kept code or by E.
+- For H: the race parts of `perfui.ts`, `unusedTimingText` and `unusedTimingConnected` in `app.ts`, `raceclock.css`, `raceoverthemes.css`, the styles of `#racehost`, `.racetab` and `.lv-*`.
+- Without a test until E takes them out: the lap engine, sectors, tyres, damage, Multi-Class and Virtual Rival in their lap form. Their tests drove the race screen.
 
 **E. The setup pages and the engine.**
 1. The pages: `renderSetup`, `rotation*`, `championship*`, `champpoints`, `multiclassui`, `virtualrivalui`, `setupwords`, `systemwords`, `systemsheet`, and the forms of those entities in `database.ts`.
@@ -193,7 +197,7 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 | --- | --- | --- |
 | `tyretemperature`, `tyrewear`, `tyrewearengine`, `tyresets`, `tyrestyles`, `tyrerepairs`, `tyrewidgets`, `customtyres`, `tyrecalls`, `pace-wear-owner`, `fuelrewrite`, `fuelstyles`, `weather`, `weatherwidgets`, `damage`, `damageengine`, `damagewidgets`, `carfailures`, `carfailures2`, and the four `…screen` tests | Nothing about the game systems: `rally-tyres`, `rally-fuel`, `rally-service`, `rallygame`, `gamewidgets`, `servicecard`, `phoneservice` test those of the rally | Out with E.2 and E.3. The calls of the groups Tyre wear, Weather, Damage and Car Failures leave `audiocalls.ts` with them; `rallycalls.ts` has its own |
 | `strategywidgets` | Nothing: neither `fuelrange` nor `gapnext` is a widget of a rally (`KINDS` in `rallyadapt.ts`). `docs/RALLY-TODO.md` says that the part of `gapnext` stays; that is only so if a rally gets that widget | Out with E.2 |
-| `sectortimes` (not in the suite) | Its last test: a widget's own Timing Colours (`tcSource`, `frame.ts`). `rallyadapt.ts` reads them for the splits, and no other test does | Move that one to a test of `frame.ts` before the rest goes, in D |
+| `sectortimes` (not in the suite) | Its last test: a widget's own Timing Colours (`tcSource`, `frame.ts`). `rallyadapt.ts` reads them for the splits, and no other test does | Moved to `tests/timingcolours.test.ts`; the rest goes in D |
 | `carstats` | Laps driven, laps since the service, the interval, `status`, `note`, `afterService`, `servicesOf`, `dueList`: the garage, My Garage, the database form and `sqlite-rally.ts` (`countLaps`) use them | Stays. Out in F: `mileage` and `details` over a list of laps, with `libs()` (`stats.ts`, `homestats.ts`) |
 | `history-read` | The totals of a car: a damaged or missing `car_stat_totals` is made again, a failed write leaves them as they were | Rewrite those cases with rally runs in F.2; `sqlite-rally.test.ts` has the sums, but not the repair |
 | `stats`, `homestats` | `lapLength` (`car-statistics.ts`) and `HomeStats.mileage` (through `carstats.ts`) | Go when the two readers above are cut |
@@ -207,5 +211,5 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
   and the index `rally_run_car`. `wins`, `deslots`, `fastest` and `tracks` can go in F with `history_wins` in `sqlite-car-statistics.ts`, `CarStats.details` once `statisticsview.ts` is gone, and `deslotTime` of a stage. The laps an old
   profile has from lap races are in the mileage now (`tests/carfigures.test.ts`, `tests/olddatabase.test.ts`): keep that sum, or write it down once, before the laps are no longer read.
 - **Picture sets** of the kinds Tyres, Weather and Fuel: only widgets of the lap race draw them. The sets themselves (`imagesets`) stay for the other kinds.
-- **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack with such an entity
-  is still refused as a whole (`contentpacks.ts`).
+- **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack does the
+  same (`leftOf` in `contentpacks.ts`), but a pack with a layout that holds a removed widget is refused ("Unsupported widget type"): for E.2.

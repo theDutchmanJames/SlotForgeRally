@@ -105,10 +105,25 @@ function inspect(value: unknown) {
   }
   visit(value, 0);
 }
+// the kinds that are not in the pack any more: { kind: how many }. A kind that this version of the app does not have is left out, and named (transfer.ts
+// leftOut); what an earlier look at the same pack left out (its `left`) is kept, so the installed pack still says it.
+function leftOf(raw: any): Record<string, number> {
+  const before = raw.left === undefined ? {} : raw.left; // any: imported file, checked here
+  assert(
+    object(before) && Object.keys(before).length <= 100 && Object.values(before).every(n => Number.isInteger(n) && (n as number) > 0),
+    'Invalid list of what was left out.'
+  );
+  const left = { ...before, ...(object(raw.items) ? Transfer.leftOut(raw.items) : {}) };
+  assert(
+    Object.keys(left).every(k => k.length <= 100),
+    'Invalid content type.'
+  );
+  return left;
+}
 function validate(raw: any, appVersion?: string) {
   // any: imported file, checked field by field below
   assert(Buffer.byteLength(JSON.stringify(raw) || '') <= MAX_BYTES, 'Pack exceeds 32 MB.');
-  keys(raw, ['format', 'apiVersion', 'manifest', 'items', 'themes'], 'pack');
+  keys(raw, ['format', 'apiVersion', 'manifest', 'items', 'themes', 'left'], 'pack');
   assert(raw.format === FORMAT, 'This is not a SlotForge content pack.');
   assert(raw.apiVersion === API, 'This pack needs a different content-pack API version.');
   const m = raw.manifest;
@@ -136,6 +151,8 @@ function validate(raw: any, appVersion?: string) {
   };
   const items = clone(raw.items || {});
   assert(object(items), 'Invalid items.');
+  const left = leftOf(raw);
+  for (const e of Object.keys(items)) if (!Transfer.ORDER.includes(e) && Array.isArray(items[e])) delete items[e];
   let count = 0;
   for (const [entity, rows] of Object.entries<any>(items)) {
     // any: imported file, checked below
@@ -185,8 +202,8 @@ function validate(raw: any, appVersion?: string) {
     );
     theme.colors = Theme.customOf({ customColors: theme.colors });
   }
-  assert(count || themes.length, 'The pack has no content.');
-  const pack = { format: FORMAT, apiVersion: API, manifest, items, themes };
+  if (!count && !themes.length) throw Object.assign(Error('The pack has no content.'), { left });
+  const pack = { format: FORMAT, apiVersion: API, manifest, items, themes, ...(Object.keys(left).length ? { left } : {}) };
   inspect(pack);
   // All database dependencies must be inside the pack; no accidental binding to
   // an unrelated driver's, track's or team's ID on the recipient's computer.
@@ -263,6 +280,7 @@ function summary(pack: ReturnType<typeof validate>) {
   return {
     manifest: pack.manifest,
     counts: Object.fromEntries(Object.entries<unknown[]>(pack.items).map(([k, v]) => [k, v.length])),
+    ...(pack.left ? { left: pack.left } : {}),
     themes: pack.themes.map((t: { id: string; name: string; colors: Record<string, string> }) => ({
       id: t.id,
       name: t.name,

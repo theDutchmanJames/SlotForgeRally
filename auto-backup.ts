@@ -224,7 +224,7 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
       const cfg = config(o.settings(), o.defaultFolder),
         busy = o.busy ? o.busy() : '';
       waiting = busy === DRIVING && reason === 'scheduled' ? busy : '';
-      if (busy && (kind === 'auto' || busy === 'a race is open' || busy === DRIVING)) return { skipped: busy };
+      if (busy && (kind === 'auto' || busy === DRIVING)) return { skipped: busy };
       // (mine: the list of names that older versions kept; they had taken it from the folder, so it is no proof)
       const { mine: _mine, ...before } = readState(),
         id = installation(),

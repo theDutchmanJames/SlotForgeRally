@@ -529,9 +529,9 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
       ok('...and then the memory saves most of the measures (a measure is only needed for a new shape, after a resize, or at the regular check)', b.measured < b.looks * 0.5, JSON.stringify(b)); }
   }
 
-  const canvas = src('canvas.js'), editor = src('editor.js'), live = src('liveview.js'), css = src('styles.css');
+  const canvas = src('canvas.js'), editor = src('editor.js'), css = src('styles.css');
   ok('delta fitting is an explicit shared adapter with resize lifecycle', require('../renderer/widgets').def('dbestlap').layout==='delta' && src('widgetview.js').includes('D.fitQuick') && canvas.includes('n.observer.observe(n.el)'));
-  ok('editor and live use the same adapter; standalone leaderboard retains delta fitting', editor.includes('WidgetView.fit(') && canvas.includes('view().fit(') && live.includes("Delta.fit($('lv-board'))"));
+  ok('editor and live use the same adapter', editor.includes('WidgetView.fit(') && canvas.includes('view().fit('));
   ok('the fit puts the text in no wrapping and keeps the badge itself as it was: the stylesheet still says nowrap, and the markup has no new parts', /\.dlt-badge\{[^}]*white-space:nowrap/.test(css) && D.wrap('<b>1</b>', { ms: -45 }, { direction: 'column' }).includes('<span class="dlt-badge dlt-fast"') && !/dlt-fit|data-fit/.test(D.wrap('<b>1</b>', { ms: -45 }, { direction: 'column' })));
 }
 

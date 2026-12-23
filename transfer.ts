@@ -420,7 +420,13 @@ function check(bundle: any): SF.TransferCheck {
   if (Rally.has(bundle)) {
     const rally = Rally.check(bundle.rally);
     return rally.ok
-      ? { ok: true, summary, ...left, rally: { events: rally.events, runs: rally.runs, names: rally.names } }
+      ? {
+          ok: true,
+          summary,
+          ...left,
+          rally: { events: rally.events, runs: rally.runs, names: rally.names },
+          rallies: Rally.rallies(bundle.items.events, bundle.rally)
+        }
       : { ok: false, error: rally.error };
   }
   return Object.keys(summary).length ? { ok: true, summary, ...left } : { ok: false, error: 'The file has nothing to import.', ...left };
@@ -693,7 +699,7 @@ function plan(
   return { bundle: b, replace: rows, skipped };
 }
 
-module.exports = { FORMAT, ORDER, collect, dependencies, check, apply, titleOf, refsOf, matches, plan };
+module.exports = { leftOut, FORMAT, ORDER, collect, dependencies, check, apply, titleOf, refsOf, matches, plan };
 type TransferModule = {
   FORMAT: typeof FORMAT;
   ORDER: typeof ORDER;

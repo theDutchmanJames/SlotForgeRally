@@ -117,6 +117,24 @@ declare namespace SF {
     | { t: 'beat'; sid: string; rate: number; rev: number; at: RallyFrame['at'] }
     | { t: 'none' };
 
+  // ---- the page "home" (livenext.ts, renderer/livehome.ts) ----
+  /** the rally that is open or the next one that is planned */
+  interface LiveNext {
+    id: string;
+    name: string;
+    date: string;
+    /** the planned start; null: only the day is known */
+    at: number | null;
+  }
+  interface LiveHomeView {
+    name: string;
+    date: string;
+    /** what the countdown goes to; null: there is none */
+    at: number | null;
+    /** words in the place of the countdown */
+    line: string;
+  }
+
   // ---- the network (server.ts) ----
   /** a device that follows, as the manager lists it */
   interface LiveViewer {
@@ -161,6 +179,8 @@ declare namespace SF {
     screen(id: string): LiveScreen | null;
     /** a layout by its id, the club's own first: a browser screen gets what its layouts draw */
     layout?(id: string): Promise<WidgetLayout | null | undefined> | WidgetLayout | null;
+    /** the page home of a screen (livenext.ts) */
+    next(): Promise<{ now: number; rally: LiveNext | null }>;
     paused(): boolean;
     pages(): LivePages;
     onCommand(c: RallyPhoneCommand): Promise<LiveAnswer>;

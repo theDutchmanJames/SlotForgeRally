@@ -106,7 +106,6 @@ declare namespace SF {
     setupHidden?: string[];
     /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
     raceMonitor?: string;
-    perfLine?: boolean;
     pdfMode?: string;
     /** the pages a results PDF has (database/results.ts) */
     pdfPages?: Record<string, boolean>;

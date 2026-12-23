@@ -65,18 +65,21 @@ test('the index: what a backup held, its note, a backup saved elsewhere, the sam
   fs.writeFileSync(a, '{}');
   fs.mkdirSync(path.dirname(outside));
   fs.writeFileSync(outside, '{}');
-  const ix = { items: {} };
-  IX.record(ix, a, { kind: 'auto', counts: { drivers: 36, tracks: 9, sessions: 418 }, date: '2026-11-17T07:32:04.000Z' });
+  const ix: { items: Record<string, any> } = { items: {} }; // any: an entry of the index
+  IX.record(ix, a, { kind: 'auto', counts: { events: 4, runs: 45, drivers: 36, tracks: 9 }, date: '2026-11-17T07:32:04.000Z' });
   IX.record(ix, outside, { kind: 'hand', note: 'Before club night', date: '2026-11-20T20:00:00.000Z', outside: true });
   IX.record(ix, path.join(dir, 'gone.json'), { kind: 'hand', outside: true });
   const list = IX.entries(IX.tidy(ix), AB.list(folder));
   assert.deepEqual(
-    list.map((x: SF.BackupIndexItem) => [x.kind, x.note, x.counts && x.counts.sessions]),
+    list.map((x: SF.BackupIndexItem) => [x.kind, x.note, x.counts && x.counts.runs]),
     [
       ['hand', 'Before club night', null],
-      ['auto', '', 418]
+      ['auto', '', 45]
     ]
   );
+  // counts of an earlier version know nothing of rallies: the backup is read again
+  ix.items[IX.idOf(a)].counts = { drivers: 36, tracks: 9, sessions: 418 };
+  assert.equal(IX.entries(ix, AB.list(folder))[1].counts, null);
   assert.equal(Object.keys(ix.items).length, 2, 'a backup that is gone is forgotten');
   assert.equal(IX.sameDrive('C:\\data', 'c:\\backups'), true);
   assert.equal(IX.sameDrive('C:\\data', 'E:\\backups'), process.platform === 'win32' ? false : true);
@@ -158,16 +161,16 @@ test('the page: how safe the backups are, what a restore loses, the file name', 
   assert.equal(T.bvHealth({ on: false }, [], now).title, 'No backup yet');
   assert.equal(
     T.bvLost(
-      { drivers: 35, racesetups: 14 },
-      { drivers: 36, racesetups: 15 },
-      { races: 22, last: { name: 'QA heats', date: '2026-11-20T19:00:00Z' } }
+      { drivers: 35, events: 3 },
+      { drivers: 36, events: 4 },
+      { runs: 22, last: { name: 'QA rally', date: '2026-11-20T19:00:00Z' } }
     ).replace(/\(the last on [^“]+“/, '(the last on X, “'), // the date as this computer writes it ("Thu 20 Nov", "Thu, Nov 20")
-    '22 races raced since then (the last on X, “QA heats”), 1 driver added since, 1 race setup added since.'
+    '22 stage runs driven since then (the last on X, “QA rally”), 1 rally added since, 1 driver added since.'
   );
-  assert.equal(T.bvHolds({ drivers: 1, tracks: 9, sessions: 418 }), '1 driver · 9 tracks · 418 races');
+  assert.equal(T.bvHolds({ events: 1, runs: 45, tracks: 9, drivers: 1, slotcars: 5 }), '1 rally · 45 stage runs · 9 stages');
   assert.equal(T.trFileName('Club night heats', 2), 'Club night heats + 1.json');
   assert.equal(T.trFileName('A/B: race', 1), 'A B  race.json');
-  const q = T.bvRestoreHtml({ entry: { date: '2026-11-10T19:55:00Z' }, now: { drivers: 36 }, lost: { races: 0 } }, { drivers: 35 });
+  const q = T.bvRestoreHtml({ entry: { date: '2026-11-10T19:55:00Z' }, now: { drivers: 36 }, lost: { runs: 0 } }, { drivers: 35 });
   assert(q.includes('class="bv-diff">36') && q.includes('Before a restore') && q.includes('data-bv-answer="yes"'));
 });
 
@@ -213,6 +216,19 @@ test('import: what the app does not know is left out, named with how many, and n
   assert.deepEqual([only.ok, only.left], [false, { oldkind: 1 }]);
   // everything else skipped: nothing is left to import, so the import does not fail on it
   assert.deepEqual(Transfer.plan(mixed, Transfer.matches(mixed, {}), { 'drivers:d': 'skip' }).bundle.items, { drivers: [] });
+  // the rallies of a file count once, also when their results stand beside them
+  const word = (e: string, n: number) => (e === 'events' ? (n === 1 ? 'rally' : 'rallies') : e),
+    held = { summary: { events: { count: 4, names: ['Winter 1'] }, drivers: { count: 2, names: ['Ada', 'Ben'] } }, rally: { runs: 45 }, rallies: 4 };
+  assert.deepEqual(T.trContents(held, word), ['4 rallies (45 stage runs)', '2 drivers']);
+  assert.deepEqual(T.trContents(held, word, true), ['4 rallies (45 stage runs): Winter 1, ...', '2 drivers: Ada, Ben']);
+  assert.deepEqual(T.trContents({ summary: {}, rally: { runs: 1 }, rallies: 1 }, word), ['1 rally (1 stage run)'], 'only its results are in the file');
+  assert.deepEqual(T.trContents({ summary: {}, rally: { runs: 3 }, rallies: 0 }, word), ['3 stage runs'], 'practice is no rally');
+  assert.deepEqual(T.trContents({ summary: {} }, word), []);
+  const RT = require('../rally-transfer'),
+    one = (id: string, context?: string) => ({ context, event: { id } });
+  assert.equal(RT.rallies([{ id: 'a' }, { id: 'b' }], { events: [one('b', 'event'), one('c'), one('p', 'practice')] }), 3);
+  assert.equal(RT.rallies(undefined, null), 0);
+  assert.deepEqual(IX.held({ counts: { drivers: 2, laps: 9 }, rallies: 3, rally: { runs: 45 } }), { events: 3, runs: 45, tracks: 0, drivers: 2, slotcars: 0 });
   assert.equal(T.trLeftText(undefined), '');
   assert.equal(T.trLeftText({ racesetups: 1 }), 'Not imported: 1 race setup, because this version of SlotForge Rally does not use it.');
   assert.equal(

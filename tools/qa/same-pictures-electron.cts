@@ -16,11 +16,10 @@ if (!process.versions.electron) {
     node = path.join(repo, 'tools', 'node-ts.cts');
   if (!['save', 'compare'].includes(word) || !first || (word === 'compare' && !second))
     throw Error('save <folder>, or compare <before> <after>');
-  let data = '';
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'same-'));
   if (word === 'save') {
-    fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
     fs.mkdirSync(path.resolve(first), { recursive: true });
-    data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'same-'));
     const made = spawnSync(process.execPath, [node, path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'now'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
     assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
   }
@@ -74,8 +73,10 @@ function compare() {
   app.exit(bad ? 1 : 0);
 }
 
-if (process.env.SF_SAME === 'compare') void app.whenReady().then(compare);
-else {
+if (process.env.SF_SAME === 'compare') {
+  app.setPath('userData', path.join(data, 'compare'));
+  void app.whenReady().then(compare);
+} else {
   const Scene = require('./fixtures/hall-scene.cts'),
     scene = Scene.at2043();
   app.setPath('appData', data);

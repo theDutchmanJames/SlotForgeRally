@@ -13,7 +13,7 @@ declare namespace SF {
     /** asks 'plugins:ruleCatalog' */
     pluginRuleCatalog?(): Promise<any>;
     /** asks 'plugins:rulePrepare' */
-    pluginRulePrepare?(id: any, saved: any): Promise<any>;
+    pluginRulePrepare(id: any, saved: any): Promise<any>;
     /** asks 'plugins:displayRender' */
     pluginDisplayRender?(snapshot: any, requests: any): Promise<any>;
     /** asks 'plugins:displayTool' */
@@ -79,21 +79,21 @@ declare namespace SF {
     /** asks 'db:get' */
     getRecord?(entity: any, id: any): Promise<any>;
     /** asks 'db:home-statistics' */
-    homeStatistics?(options: any): Promise<any>;
+    homeStatistics(options: any): Promise<any>;
     /** asks 'db:home-sessions' */
-    homeSessions?(options: any): Promise<any>;
+    homeSessions(options: any): Promise<any>;
     /** asks 'db:race-season' */
-    raceSeason?(options: any): Promise<any>;
+    raceSeason(options: any): Promise<any>;
     /** asks 'db:race-charts' */
-    raceCharts?(ids: any): Promise<any>;
+    raceCharts(ids: any): Promise<any>;
     /** asks 'db:race-inputs' */
-    raceInputs?(options: any): Promise<any>;
+    raceInputs(options: any): Promise<any>;
     /** asks 'db:editor-read' */
     editorRead?(kind: any, entity: any, value: any): Promise<any>;
     /** asks 'db:reference-page' */
     referencePage?(entity: any, options: any): Promise<any>;
     /** asks 'db:reference-details' */
-    referenceDetails?(entity: any, ids: any, revision: any): Promise<any>;
+    referenceDetails(entity: any, ids: any, revision: any): Promise<any>;
     /** asks 'db:history-page' */
     historyPage?(pool: any, options: any): Promise<any>;
     /** asks 'db:history-session' */
@@ -228,42 +228,20 @@ declare namespace SF {
     setSettings(patch: any): Promise<any>;
     /** asks 'perf:stats' */
     perfStats(): Promise<any>;
-    /** asks 'resume:get' */
-    getResume?(): Promise<any>;
-    /** asks 'resume:save' */
-    saveResume?(snap: any): Promise<any>;
-    /** asks 'resume:clear' */
-    clearResume?(): Promise<any>;
     /** asks 'update:action' */
     updateCheck(action: any, payload: any): Promise<any>;
     onUpdateChange(callback: any): any;
     /** asks 'diagnostics:save' */
     diagnosticsSave(): Promise<any>;
-    /** sends 'live:static' */
-    liveStatic?(s: any): void;
-    /** sends 'live:push' */
-    livePush?(d: any): void;
-    /** sends 'live:command' */
-    liveCommand(c: any): void;
-    onCommand(f: any): any;
-    /** asks 'live:get' */
-    liveGet(): Promise<any>;
-    /** asks 'race:awake' */
-    raceAwake?(on: any): Promise<any>;
-    /** asks 'results:rescue' */
-    rescueResults?(session: any, laps: any, name: any): Promise<any>;
     writeEpoch?(): any;
-    /** sends 'live:closed' */
-    liveClosed?(): void;
     /** sends 'home:changed' */
     homeChanged?(): void;
-    onLiveClosed(f: any): any;
     onSettingsChanged(f: any): any;
     onHomeChanged(f: any): any;
     /** asks 'live:fullscreen' */
     liveFullscreen(on: any): Promise<any>;
     /** asks 'win:fullscreen' */
-    windowFullscreen?(on: any): Promise<any>;
+    windowFullscreen(on: any): Promise<any>;
     /** asks 'screens:apply' */
     screensApply?(set: any): Promise<any>;
     /** asks 'screens:refresh' */
@@ -279,6 +257,8 @@ declare namespace SF {
     onScreens(f: any): any;
     /** asks 'screens:mine' */
     screenMine(): Promise<any>;
+    /** asks 'screens:next' */
+    screenNext(): Promise<any>;
     /** sends 'screens:shown' */
     screenShown(shown: any): void;
     onScreenSet(f: any): any;
@@ -292,8 +272,6 @@ declare namespace SF {
     onRallyLive(f: any): any;
     onRallyAgain(f: any): any;
     onRallyPhone(f: any): any;
-    /** asks 'live:open' */
-    liveOpen(): Promise<any>;
     /** asks 'net:status' */
     netStatus?(): Promise<any>;
     /** asks 'net:pair' */
@@ -302,8 +280,5 @@ declare namespace SF {
     /** sends 'hw:chosen' */
     hwChosen(id: any): void;
     onUnsavedQuery?(f: any): any;
-    onLiveStatic(f: any): any;
-    onLive(f: any): any;
-    onLiveResync?(f: any): any;
   }
 }

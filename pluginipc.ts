@@ -51,7 +51,7 @@ function register({
   const idle = (what = WHAT) => {
     const why = rallyOpen(what);
     if (why) throw Error(why);
-    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing or running plugins.');
+    if (isRacing()) throw Error('A car is on a stage. Finish that before changing or running plugins.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
   const handle = (

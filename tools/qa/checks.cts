@@ -33,6 +33,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'plugins:guidance' },
   // live screens, widgets and their editors
   { name: 'live-screens', minutes: 15 },
+  { name: 'live-home' },
   { name: 'rally-widgets', minutes: 10 },
   { name: 'rally-4k' },
   { name: 'rally-editor' },
@@ -64,9 +65,6 @@ const LAP_RACE: Record<string, string> = {
   'custom-tyres-electron.cts': 'the tyre sets of the lap race systems in Race Setup and on the race screen',
   'fuel-colours-electron.cts':
     'the colours of the fuel widget of a lap race; it fails, because the sample state it starts from is a rally now',
-  'race-screen-perf-electron.cts': 'the work of the lap race screen; the screens of a rally are measured by rally-4k',
-  'regression-repairs-electron.cts': 'the final check of a lap race: sector, order and adjustments',
-  'results-followup-electron.cts': 'the final check and the results of a lap race',
   'tyre-repairs-electron.cts': 'the tyre wear widgets of a lap race',
   'tyre-repairs-fixtures.js': 'the scenes of tyre-repairs',
   'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race',

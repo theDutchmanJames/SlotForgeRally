@@ -72,7 +72,7 @@ const LiveShowLib = (function (root: any) {
     'rally-rotation': 'Whole hall: which group goes where, and the run orders.',
     'rally-podium': 'Whole hall: the first three overall and per class.',
     'rally-practice': 'One stage: home practice against your personal best.',
-    home: 'The Home page of this computer, without its buttons.'
+    home: 'The next rally: its name, when it starts and a countdown. The name and logo of the club when none is planned.'
   };
   /** the layouts to choose from: the ready-made ones, the club's own, and Home */
   function choices(): { id: string; name: string; own: boolean }[] {
@@ -105,8 +105,6 @@ const LiveShowLib = (function (root: any) {
     onView?: (v: SF.LiveScreenView) => void;
     /** shows what another window says it shows, instead of playing by itself (null: it plays by itself) */
     mirror?: () => SF.LiveScreenView | null;
-    /** Home can be drawn here (a window of the app) */
-    home?: boolean;
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
   // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second.
@@ -167,6 +165,7 @@ const LiveShowLib = (function (root: any) {
       last = -Infinity,
       frameId = 0,
       timer: ReturnType<typeof setInterval> | null = null,
+      home: (() => void) | null = null, // (stops the page "home")
       done = false;
     host.classList.add('ls-show');
     if (!o.base && !o.every) loadFonts();
@@ -181,6 +180,8 @@ const LiveShowLib = (function (root: any) {
       if (nodes) LiveCanvas.dispose(nodes);
       if (before) LiveCanvas.dispose(before.nodes);
       nodes = canvas = page = before = null;
+      home?.();
+      home = null;
       host.replaceChildren();
     }
     const boxed = (cls: string, html = '', under = false) => {
@@ -196,15 +197,12 @@ const LiveShowLib = (function (root: any) {
     function idle(what: string) {
       clear();
       if (what === 'black') return void boxed('ls-black');
-      if (what === 'home' && o.home && typeof renderHome === 'function') {
-        const el = boxed('ls-home');
-        // (the settings of the main window first: the next rally, the cards)
-        Promise.resolve(api.getSettings())
-          .then(s => {
-            state.settings = s;
-            return el.isConnected ? renderHome({ into: el }) : undefined;
-          })
-          .catch(e => console.error('Home could not be shown here:', e));
+      if (what === 'home') {
+        const { frame, nowUs } = o.source;
+        home = LiveHome.mount(boxed('ls-home'), () => {
+          const f = frame();
+          return { f, wall: f ? RallyFrame.wallAt(f, nowUs()) : 0 };
+        });
         return;
       }
       boxed('ls-name', `<span class="ls-name-mark"><img src="assets/brand/rally-icon.png" alt=""><img class="ls-name-word" src="assets/brand/rally-wordmark-dark.svg" alt="SlotForge Rally"></span><small>${esc(what === 'gone' ? 'This layout was removed. Choose another one in Live Screens.' : 'Every stage counts')}</small>`); // prettier-ignore
@@ -474,7 +472,7 @@ const LiveShowLib = (function (root: any) {
     title();
     const shown = (v: SF.LiveScreenView): SF.LiveShown => ({ what: v.what, layout: v.layout, stage: v.stage, index: v.index, leftMs: v.until === null ? null : Math.max(0, Math.round(v.until - performance.now())) }); // prettier-ignore
     const told = (v: SF.LiveScreenView) => (web ? api.rallyHere!('screen', id, shown(v)) : api.screenShown(shown(v)));
-    const show = create(host, { screen, paused, source: feed, home: !web, onView: told });
+    const show = create(host, { screen, paused, source: feed, onView: told });
     const set = (m: { screen: SF.LiveScreen; paused: boolean; qr?: { url: string; svg: string } } | null) => {
       if (!m?.screen || m.screen.id !== screen.id) return;
       if (m.qr) return showQr(m.qr);

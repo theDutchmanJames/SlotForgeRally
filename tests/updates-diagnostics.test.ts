@@ -56,7 +56,6 @@ test('the app wires the update check: one channel for its own page, the preload,
   assert(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'update-ui.js'), 'utf8').includes('const desktop = root.api;'), 'update-ui.js reads window.api');
   const app = code('renderer/app.js');
   assert(has(app, 'id="updatehost"') && has(app, 'UpdateUI.start(UPDATE_UI)') && has(app, "keeps: 'your races, drivers and cars stay where they are'"));
-  assert(!code('renderer/landing.js').includes('hm-update'), 'the notice on Home is gone');
   const pkg = require('../package.json');
   assert.equal(pkg.build.nsis.artifactName, 'SlotForgeRally-${version}-Setup-${arch}.${ext}');
   assert.equal(pkg.build.portable.artifactName, 'SlotForgeRally-${version}-Portable-${arch}.${ext}');

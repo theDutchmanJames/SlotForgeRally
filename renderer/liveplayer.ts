@@ -52,7 +52,14 @@ const LivePlayerLib = (function (root: any) {
         seen = null;
         begun = true;
         if (left === null && items.length > 1) left = Math.max(0, until - nowMs) || sec(index);
-        return show({ what: 'idle', layout: screen.idle, stage: null, index: 0, until: null });
+        // (a screen that is only for Home shows it without a rally too: then it says when the next one starts)
+        return show({
+          what: 'idle',
+          layout: items.length === 1 && items[0].layout === S.HOME ? S.HOME : screen.idle,
+          stage: null,
+          index: 0,
+          until: null
+        });
       }
       for (const stage of ended(f)) {
         resultUntil = nowMs + screen.finishSec * 1000;

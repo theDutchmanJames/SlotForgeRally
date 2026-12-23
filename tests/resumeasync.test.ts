@@ -84,11 +84,6 @@ const onDisk = (db: { resumeFile(): string }) => { try { return JSON.parse(fs.re
     const st = db.resumeStats(); ok('the slowest save is remembered, also after a quick one (the last one is shorter)', st.maxMs >= 280 && st.lastMs < st.maxMs && st.writes === 3);
     st.writes = 99; st.maxMs = 99999; ok('...and the figures that are given out are a copy (changing them changes nothing)', db.resumeStats().writes === 3 && db.resumeStats().maxMs < 99999); }
 
-  { // the files that use it
-    const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-    ok('main.js uses the shared lifecycle for ordinary/resource recovery', main.includes('return lifecycle.saveResume(snap)') && main.includes('return lifecycle.clearResume()') && main.includes("'resume:get', () => lifecycle.resume()"));
-  }
-
   { // closing the program (the real lines of main.js, with a stand-in for the app and the database)
     const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), code = main.slice(main.search(/const shutdown\s*=\s*new Shutdown\(/));
     const setup = (

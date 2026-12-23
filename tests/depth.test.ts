@@ -75,8 +75,8 @@ ok('with --depth 0 (Flat) no layer of any shadow shows, on a dark and on a light
 // ---- the app
 const app = read('app.js'), ui = read('themeui.js'), html = read('index.html');
 ok('depth.js is loaded by the page after uiscale.js and before the code that uses it', html.indexOf('<script src="uiscale.js">') > 0 && html.indexOf('<script src="depth.js">') > html.indexOf('<script src="uiscale.js">') && html.indexOf('<script src="depth.js">') < html.indexOf('<script src="themeui.js">') && html.indexOf('<script src="depth.js">') < html.indexOf('<script src="app.js">'));
-{ const boot = app.slice(app.lastIndexOf('(async () => {')), live = boot.indexOf("location.hash === '#live'");
-  ok('the depth is put on the page when the app starts, before the Live Race window or the main window goes its own way (and so also on a phone)', has(boot, 'applyTheme(); applyDepth(); applyLayers(); applyName();') && boot.indexOf('applyDepth()') < live && boot.indexOf('applyLayers()') < live); }
+{ const boot = app.slice(app.lastIndexOf('(async () => {')), live = boot.indexOf("hash.startsWith('#live=')");
+  ok('the depth is put on the page when the app starts, before a live screen or the main window goes its own way (and so also on a phone)', has(boot, 'applyTheme(); applyDepth(); applyLayers(); applyName();') && boot.indexOf('applyDepth()') < live && boot.indexOf('applyLayers()') < live); }
 ok('applyDepth gives the page one number: --depth, the saved level divided by 100 (the standard when nothing is saved)', /function applyDepth\(\) \{\s*document\.documentElement\.style\.setProperty\('--depth', String\(Depth\.factorOf\(state\.settings && state\.settings\.depth\)\)\);\s*\}/.test(ui));
 ok('the Custom theme tells the page when its panels are light (data-tone), and any other theme takes it away again', has(ui, "if (custom && Theme.isLight(c.panel)) root.dataset.tone = 'light'; else delete root.dataset.tone;"));
 ok('the Depth is a choice in App Settings > General > Display, saved as depth, applied at once', /id="depthlevel"/.test(app) && has(app, 'api.setSettings({ depth: Depth.levelOf(ev.target.value) }); applyDepth();'));
@@ -96,9 +96,9 @@ ok('...only an explicit false switches it off (0, "false", null or a text do not
   const vm = require('vm'), page: { documentElement: { dataset: Record<string, string> } } = { documentElement: { dataset: {} } }, state: { settings: unknown } = { settings: {} };
   const run = (st: unknown) => { state.settings = st; vm.runInNewContext(fn + '; applyLayers();', { document: page, Depth: D, state }); return page.documentElement.dataset.layers; };
   ok('applyLayers puts data-layers on the page: "on" by default and "off" when the tickbox was taken away', run({}) === 'on' && run({ widgetLayers: false }) === 'off' && run({ widgetLayers: true }) === 'on' && run(undefined) === 'on'); }
-{ const boot = app.slice(app.lastIndexOf('(async () => {')); const live = boot.indexOf("location.hash === '#live'");
-  ok('the layers are put on the page at the start, before the Live Race window or the main window goes its own way (and so also on a phone)', boot.indexOf('applyLayers()') > 0 && boot.indexOf('applyLayers()') < live); }
-ok('the tickbox is in App Settings > General > Performance, ticked unless it was switched off, before the switch of the Performance line', /<input id="layerswitch" type="checkbox"\$\{Depth\.layersOn\(S\) \? ' checked' : ''\}>/.test(app) && app.indexOf('id="layerswitch"') > app.indexOf("sf('performance'") && app.indexOf('id="layerswitch"') < app.indexOf('id="perfswitch"'));
+{ const boot = app.slice(app.lastIndexOf('(async () => {')); const live = boot.indexOf("hash.startsWith('#live=')");
+  ok('the layers are put on the page at the start, before a live screen or the main window goes its own way (and so also on a phone)', boot.indexOf('applyLayers()') > 0 && boot.indexOf('applyLayers()') < live); }
+ok('the tickbox is in App Settings > General > Performance, ticked unless it was switched off', /<input id="layerswitch" type="checkbox"\$\{Depth\.layersOn\(S\) \? ' checked' : ''\}>/.test(app) && app.indexOf('id="layerswitch"') > app.indexOf("sf('performance'"));
 ok('...it is saved as widgetLayers (true or false), the page gets the new state at once, and the page is not drawn again', has(app, "$('layerswitch').onchange = async ev => { state.settings = await api.setSettings({ widgetLayers: !!ev.target.checked }); applyLayers(); };"));
 ok('...it says what it does, and that text can be softer on some Windows computers', /Draw the changing text of each widget on its own layer/.test(app) && /softer on some Windows/.test(app) && /switch this off/.test(app));
 { const sheet = css.replace(/\/\*[\s\S]*?\*\//g, ''), mine = sheet.match(/[^{}]*will-change[^{}]*\{[^{}]*\}|[^{}]*\{[^{}]*will-change[^{}]*\}/g) || [];
@@ -109,7 +109,7 @@ ok('...it says what it does, and that text can be softer on some Windows compute
 ok('the Live Race page and the phone page load the same style sheet and the same Depth (so they get the layers too)', /styles\.css/.test(html) && /<script src="depth\.js">/.test(html));
 
 // 1.61.2: the tickbox that switches the background save of the database off
-ok('1.61.2: the tickbox "Save changes to the database in the background" is in App Settings > General > Performance, ticked unless backgroundSave is false, before the switch of the Performance line', /<input id="bgsave" type="checkbox"\$\{S\.backgroundSave === false \? '' : ' checked'\}> Save changes to the database in the background/.test(app) && app.indexOf('id="bgsave"') > app.indexOf('id="layerswitch"') && app.indexOf('id="bgsave"') < app.indexOf('id="perfswitch"'));
+ok('1.61.2: the tickbox "Save changes to the database in the background" is in App Settings > General > Performance, ticked unless backgroundSave is false', /<input id="bgsave" type="checkbox"\$\{S\.backgroundSave === false \? '' : ' checked'\}> Save changes to the database in the background/.test(app) && app.indexOf('id="bgsave"') > app.indexOf('id="layerswitch"'));
 ok('...it is saved as backgroundSave (true or false) and the program reads it from the settings at once', has(app, "$('bgsave').onchange = async ev => { state.settings = await api.setSettings({ backgroundSave: !!ev.target.checked }); }"));
 ok('...it says what it does and how to go back to the old way', /the whole database file is written again/.test(app) && /the program goes on while the file is written/.test(app) && /Switch this off to go back to the old way/.test(app));
 

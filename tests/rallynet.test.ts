@@ -40,6 +40,7 @@ const server = createServer({
   rally: {
     whole: () => whole,
     screen: (id: string) => screens.find(s => s.id === id) || null,
+    next: async () => ({ now: 1, rally: { id: 'n', name: 'Next', date: '2026-12-30', at: null } }),
     paused: () => false,
     pages: () => S.pages(settings.livePages),
     layout: (id: string) => layouts[id] || null,
@@ -409,6 +410,9 @@ test('every page escapes what people typed', () => {
         const html = draw({ ...view({ me: me && Object.keys(f.cars)[6] }), f });
         assert.ok(!/<img|"onload|"><u>/.test(html), name);
       }
+});
+test('the page home of a browser screen asks for the next rally: its name, day and start, nothing else', async () => {
+  assert.deepEqual(await json(await get('/api/next')), { now: 1, rally: { id: 'n', name: 'Next', date: '2026-12-30', at: null } });
 });
 test('the Director pad has the ten buttons of the desk; the login is closed without a password', () => {
   const html = Pages.DRAW.director(view({ tab: '4' }));

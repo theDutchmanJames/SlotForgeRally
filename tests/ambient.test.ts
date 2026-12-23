@@ -246,7 +246,7 @@ const rnd0 = () => 0;
 
 // ---- release 2: the trouble sounds, the pit-work sounds, the winner and the podium, the heat horn ----
 {
-  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id), fs = require('fs'), ann = fs.readFileSync(__dirname + '/../renderer/racecalls.js', 'utf8'), race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')), body = ann.slice(ann.indexOf('function create'));
+  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id);
   const sec = (n: string) => A.AMBIENT.filter((d: AmbientTestDef) => d.section === n).map((d: AmbientTestDef) => d.id).join();
   ok('the section Trouble: a hit, a critical state, a failure, low fuel, out of fuel, a penalty, a car that is out', sec('Trouble') === 'ambdamagehit,ambdamagecrit,ambfailure,ambfuellow,ambnofuel,ambpenalty,ambout');
   ok('...Pit lane has the pit-work sounds after the stop sounds, Race moments the winner, the podium and the heat horn', sec('Pit lane') === 'ambpitin,ambpitwork,ambpitout,ambrefuel,ambtyres,ambrepair' && sec('Race moments') === 'amblastlap,ambfinish,ambwinner,ambpodium,ambconfirmed,ambnextheat');
@@ -257,7 +257,6 @@ const rnd0 = () => 0;
   ok('a car that is out: retired by damage or a failure, thrown out by damage or a failure, or disqualified', by('ambout').on.join() === 'damageout,failureout,damagedq,failuredq,disqualified');
   ok('the winner has an Only if box with places and gaps', A.conditionsOf(by('ambwinner')).top && A.conditionsOf(by('ambwinner')).gap);
   ok('the heat horn is for the next heat and for the next final', by('ambnextheat').on.join() === 'nextheat,nextfinal');
-  ok('every moment a sound waits for is really made: by the announcer (an event of its own) or by the race screen (the pre-race call)', A.AMBIENT.every((d: AmbientTestDef) => d.on.map((e: string) => e.split(':')[0]).every((e: string) => e === 'finalwinner' ? A.catalogue.definitions.some((d: unknown[])=>d[0]===e) : /^countdown[1-5]$/.test(e) ? /ev\('countdown' \+/.test(body) : /^weather(cloudy|wet|clearing|dry)$/.test(e) ? new RegExp("WEATHER_CALL = \\{[^}]*'" + e + "'").test(ann) && /ev\(WEATHER_CALL\[e\.state\]/.test(body) : new RegExp("ev\\([^\\n]*'" + e + "'").test(body) || new RegExp("said\\.push\\(\\['" + e + "'|Sound\\.say\\(audioSet,'" + e + "'").test(race))) && A.AMBIENT.every((d: AmbientTestDef) => (d.stop || []).map((e: string) => e.split(':')[0]).every((e: string) => new RegExp("ev\\([^\\n]*'" + e + "'").test(body) || new RegExp("Sound\\.say\\(audioSet,'" + e + "'").test(race))));
   // a short race: what the announcer says goes through the channel, and the sounds of that moment play
   const { createRace } = require('../renderer/engine.js');
   const ent = [{ lane: 0, driverId: 'a', driverName: 'Alex' }, { lane: 1, driverId: 'b', driverName: 'Sam' }], eng = createRace({ type: 'race', laps: 2, minLap: 1000, entries: ent }), an = A.create({ lapSound: true, lapLimit: 2 }), evs: AmbientTestEvent[] = [];
@@ -406,11 +405,8 @@ const rnd0 = () => 0;
   }
 }
 
-// ---- the race hands its events to the channel ----
-{ const fs = require('fs'), race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')), html = fs.readFileSync(__dirname + '/../renderer/index.html', 'utf8'); // (race: the code without spaces, see source.cjs)
-  ok('the race asks the announcer for the lap event when the audio set has a sound for it (in mkAnn, so every heat and every final has it)', /mkAnn=\(\)=>RaceCalls\.create\(\{[^]*?lapSound:audioSet\?Sound\.wantsLaps\(audioSet\):false/.test(race));
-  ok('...every event goes through Sound.say, which hands it to the ambient channel (with its facts: the place, the gaps)', /Sound\.say\(audioSet,e\.call,e\.vars,undefined,undefined,e\.facts\)/.test(race));
-  ok('a new race ends the sounds of the one before (Sound.stop ends the ambient sounds too)', /if\(live\)\{LiveCanvas\.dispose\(live\.nodes\);[^}]*Sound\.stop\(\);/.test(race));
+// ---- the page ----
+{ const fs = require('fs'), html = fs.readFileSync(__dirname + '/../renderer/index.html', 'utf8');
   const css = fs.readFileSync(__dirname + '/../renderer/styles.css', 'utf8');
   ok('the folder has its styles: the note and the settings row on top, the sections as folders (a lighter header, a smaller arrow that turns when open, the keyboard focus), and the options row of a sound (the tick boxes in the colour of the page)', /\.ambintro\{[^}]*padding/.test(css) && /\.ambgroup\{overflow:hidden\}/.test(css) && /\.ambsection>summary\{[^}]*cursor:pointer[^}]*list-style:none/.test(css) && /\.ambsection>summary::-webkit-details-marker\{display:none\}/.test(css) && /\.ambsection\[open\]>summary::before\{transform:rotate\(45deg\)/.test(css) && /\.ambsection>summary:focus-visible\{outline:2px solid var\(--accent\)/.test(css) && /\.ambsection>\.audcall\{[^}]*border-top:1px solid var\(--line\)/.test(css) && /\.ambset\{[^}]*align-items:center/.test(css) && /\.ambset input\[type=checkbox\]\{accent-color:var\(--accent\)/.test(css) && /\.ambcall \.ambopts\{[^}]*margin-top/.test(css));
   ok('the announcer is loaded before the sound player, which needs its list', html.indexOf('announcer.js') > 0 && html.indexOf('announcer.js') < html.indexOf('sound.js'));

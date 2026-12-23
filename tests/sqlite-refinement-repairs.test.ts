@@ -39,8 +39,8 @@ test('failed restore before publication leaves source, snapshot and active gener
  assert(!fs.existsSync(path.join(dest,'working.sqlite')));assert.equal(s.editorScope(),scope);assert.deepEqual(fs.readFileSync(path.join(backup,'snapshot.sqlite')),original);
 });
 
-test('all 24 lookup indexes (2.4.0: with home_date and, review, field_path; the rally results 4) are individually repaired without changing any table contents',(t: import('node:test').TestContext)=>{
- const f=fixture(t);let s=f.open();s.command(intent(s));const indexes=s.statement("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").all();assert.equal(indexes.length,24);const before=dump(s);
+test('all 25 lookup indexes (2.4.0: with home_date and, review, field_path; the rally results 5) are individually repaired without changing any table contents',(t: import('node:test').TestContext)=>{
+ const f=fixture(t);let s=f.open();s.command(intent(s));const indexes=s.statement("SELECT name FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name").all();assert.equal(indexes.length,25);const before=dump(s);
  for(const {name} of indexes){s.db.exec('DROP INDEX '+name);s.close();s=f.open();assert.ok(s.statement("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?").get(name),name);assert.deepEqual(dump(s),before,name);}
  const plan=s.statement('EXPLAIN QUERY PLAN SELECT id FROM lap_index WHERE sessionId=? ORDER BY id LIMIT 10').all('s');assert(plan.some((r: { detail: string })=>r.detail.includes('lap_session')));assert(!plan.some((r: { detail: string })=>r.detail.includes('TEMP B-TREE')));
 });

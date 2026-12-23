@@ -4,9 +4,6 @@ const CHART_GONE = '<span class="lchart-icon"><b>Live Track</b><small>not in Ral
 let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTheme, narrow }
   chartClasses: SF.RaceClass[] = [], // (the classes of the club, for "One class")
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
-async function refreshRaceCharts() {
-  if (typeof live !== 'undefined' && live && live.alive && live.reloadCharts) await live.reloadCharts();
-}
 async function renderChartEditor(box: HTMLElement) {
   manager = null;
   if (chartEd) return renderChartForm(box);
@@ -86,7 +83,6 @@ async function renderChartEditor(box: HTMLElement) {
         )
           return;
         await api.remove('chartdesigns', r.id);
-        await refreshRaceCharts();
         if (chartEd || box.isConnected === false) return; // (the list was left while the question was open)
       }
       return renderChartEditor(box);
@@ -363,7 +359,6 @@ function renderChartForm(box: HTMLElement) {
       if (ed.id) await api.update('chartdesigns', ed.id, data);
       else ed.id = (await api.add('chartdesigns', data)).id;
       ed.dirty = JSON.stringify(ed.draft) !== token;
-      await refreshRaceCharts();
       message.textContent = ed.dirty ? 'New changes still need saving.' : 'Saved. Every widget using this design is updated.';
     } catch (e: unknown) {
       message.textContent = 'Could not save: ' + (e as Error).message;

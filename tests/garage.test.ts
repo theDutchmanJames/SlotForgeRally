@@ -293,7 +293,6 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
     'livery colours and the service log are kept by Timing'
   );
   assert(html.indexOf('garage.js') < html.indexOf('database/manager.js') && html.includes('database/garageactions.js'));
-  assert(has(code('renderer/landing.js'), "allDrivers.filter(d => d.driverType !== 'virtual' && !d.retired)"));
   const S = require('../schema.js');
   assert.deepEqual(
     S.slotcars.rail.map((r: { id: string }) => r.id),

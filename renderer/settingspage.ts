@@ -66,8 +66,7 @@ const AppSettingsPage = (() => {
       help: 'The rules themselves, such as what a jump start costs, are in the rulebook of the rally.',
       sections: [
         ['values', 'Penalty steps', 'Seconds in Run review', 'settings'],
-        ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'], // (2.4.0, Settings Hub: was Director access under Connections)
-        ['view', 'Lap race', 'Its view, pads and layout', 'custom']
+        ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'] // (2.4.0, Settings Hub: was Director access under Connections)
       ]
     },
     network: {
@@ -178,7 +177,6 @@ const AppSettingsPage = (() => {
     const root = shell.firstElementChild as HTMLElement;
     root.classList.add('settings-page');
     root.dataset.settingsPage = key;
-    const main = root.querySelector('.tm-main');
     root.querySelector('.tm-say').after(...extras);
     nodes.forEach(n => root.querySelector(`[data-interface-section="${n.id}"]`).replaceWith(n.section));
     box.replaceChildren(root);
@@ -238,9 +236,6 @@ const AppSettingsPage = (() => {
       true
     );
     highlight(nodes.some(n => n.id === v.active && n.section.open) ? v.active : nodes.find(n => n.section.open)?.id || '');
-    // Preserve horizontal preview at small widths without stretching the page.
-    const preview = main.querySelector('#pad-preview');
-    if (preview) preview.classList.add('settings-pad-preview');
   }
   return { enhance };
 })();

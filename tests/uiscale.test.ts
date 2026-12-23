@@ -15,9 +15,9 @@ ok('something that is not a number becomes the standard', U.levelOf('big') === 1
 ok('the zoom factor is the percentage divided by 100', U.factorOf(110) === 1.1 && U.factorOf(125) === 1.25 && U.factorOf(150) === 1.5 && U.factorOf(175) === 1.75 && U.factorOf(200) === 2);
 ok('the zoom factor is never outside what the window accepts (0.5 to 3)', U.LEVELS.every((l: (string | number)[]) => U.factorOf(l[0]) >= 1 && U.factorOf(l[0]) <= 2));
 ok('a wrong saved value gives no zoom at all (1)', U.factorOf('banana') === 1 && U.factorOf(7) === 1);
-// (the start of the app is not a function to call from a test, so this one looks at the text of app.js: the second-screen window sets its zoom to 100% before it shows the Live Race pages, and the main window does not run that branch)
-{ const app = require('fs').readFileSync(require('path').join(__dirname, '../renderer/app.js'), 'utf8'), from = app.indexOf("location.hash === '#live'"), mount = app.indexOf('LiveView.mount(view, { second: true })', from), branch = app.slice(from, mount);
-  ok('the second-screen window keeps its own size: zoom 100% before the Live Race pages are shown', from > 0 && mount > from && /api\.setZoom\(1\)/.test(branch) && !/applyUiScale/.test(branch));
+// (the start of the app is not a function to call from a test, so this one looks at the text of app.js: the window of a live screen sets its zoom to 100% before it shows anything, and the main window does not run that branch)
+{ const app = require('fs').readFileSync(require('path').join(__dirname, '../renderer/app.js'), 'utf8'), from = app.indexOf("hash.startsWith('#live=')"), mount = app.indexOf('LiveShow.mountWindow(view', from), branch = app.slice(from, mount);
+  ok('a live screen keeps its own size: zoom 100% before it is shown', from > 0 && mount > from && /api\.setZoom\(1\)/.test(branch) && !/applyUiScale/.test(branch));
   ok('...and the main window applies the chosen size', /\n  applyUiScale\(\);/.test(app.slice(mount))); }
 
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); }

@@ -397,6 +397,13 @@ test('the figures of Home: totals, wins, cars, weeks and the best times since Mo
   assert.deepEqual([s1[0].driverName, s1[0].us], ['Pieter Jansen', 41860000]);
   assert.deepEqual(b.read('home', { now: Date.UTC(2020, 0, 5) }).week, []);
   assert.throws(() => b.read('home', { now: 'x' }), code('RALLY_INVALID'));
+  // what a list of backups counts: every stage run, and the ones driven after a moment
+  const held = b.read('held', { since: 0 });
+  assert.ok(held.runs > 0);
+  assert.deepEqual([held.since, typeof held.last.name], [held.runs, 'string']);
+  assert.deepEqual(b.read('held', { since: held.last.wall }), { runs: held.runs, since: 0, last: null });
+  assert.deepEqual(b.read('held', {}), { runs: held.runs, since: 0, last: null });
+  assert.throws(() => b.read('held', { since: 'x' }), code('RALLY_INVALID'));
 });
 
 test('a no-show before the start is no run: the rally has not begun', async (t: Ctx) => {

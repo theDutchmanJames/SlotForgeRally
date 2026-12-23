@@ -283,6 +283,8 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     whole: (id?: unknown) => whole((typeof id === 'string' && viewers.get(id)?.channel) || phone()),
     info,
     picture: (name: string) => shots.get(name) || null,
+    /** the next rally, for the page home of a screen: its name, day and start (livenext.ts) */
+    next: () => rally.next(),
     /** the settings of a browser screen, without what is only about this computer (nothing of the rally itself: that comes with the live updates) */
     screen(id: string) {
       const s = browserScreen(id);

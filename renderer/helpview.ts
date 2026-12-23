@@ -93,7 +93,6 @@ const HelpViewLib = (function (root: any) {
     ['custom/charts', 'charteditor', 'Open the Chart Editor'],
     ['custom/widgets', 'widgetworkshop', 'Open the Widget Builder'],
     ['custom/resultscreen', 'rallyfinished', 'Open Rally Results Screen'],
-    ['custom/results', 'rallyfinished', 'Open Rally Results Screen'],
     ['custom/audio', 'audio', 'Open Audio sets'],
     ['custom/images', 'picturesets', 'Open Picture sets'],
     ['custom/pluginpages', 'plugindisplays', 'Open Plugin Pages & Tools'],

@@ -97,9 +97,9 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
   assert.equal(ab.status().lastAt, new Date(t - 24 * 3600e3).toISOString(), 'the last good one is still named');
   assert.equal(await ab.tick(), null, 'a failure is not tried again at once');
   fail = false;
-  busy = 'a race is open';
+  busy = 'a car is driving';
   t += 7 * 3600e3;
-  assert.deepEqual(await ab.tick(), { skipped: 'a race is open' });
+  assert.deepEqual(await ab.tick(), { skipped: 'a car is driving' });
   busy = '';
   assert.equal((await ab.tick()).ok, true);
   assert(changes.length >= 5);

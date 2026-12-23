@@ -563,62 +563,34 @@ function renderHardwareSettings(box: any) {
       tmMsg((x as Error).name === 'NotFoundError' ? 'No device chosen.' : 'Could not find a device: ' + (x as Error).message);
     }
   };
-  // (audit 2026-11) while a race is open the Trackmate keeps its connection, sensors and lanes: a change would end the race or count laps for the wrong car
-  const tmLocked = () => typeof raceKept === 'function' && raceKept();
-  const lockedSay = () => (tmMsg('Finish or leave the race before changing the Trackmate.'), true);
-  if (tmLocked()) {
-    [
-      'hw-serial',
-      'hw-virtual',
-      'hw-hid',
-      'hw-conn',
-      'hw-lanes',
-      'hw-nc',
-      'hw-deb',
-      'hw-init',
-      'hw-baud',
-      'hw-data',
-      'hw-parity',
-      'hw-stop'
-    ].forEach(id => {
-      const el = $(id);
-      if (el) el.disabled = true;
-    });
-    box.querySelectorAll('[data-sensor],[data-tmx-relay]').forEach((el: HTMLInputElement) => (el.disabled = true));
-    tmMsg('A race is open: the Trackmate connection, sensors and lanes stay as they are until it is finished or left.');
-  }
-  $('hw-serial').onclick = () => (tmLocked() ? lockedSay() : find('serial'));
+  $('hw-serial').onclick = () => find('serial');
   $('hw-virtual').onclick = async (): Promise<boolean | void> => {
-    if (tmLocked()) return lockedSay();
     await tmUseVirtual();
     renderHardwareSettings(box);
   };
-  $('hw-hid').onclick = () => (tmLocked() ? lockedSay() : find('hid'));
+  $('hw-hid').onclick = () => find('hid');
   $('hw-conn').onclick = async (): Promise<boolean | void> => {
-    if (tmLocked() && hw.open) return lockedSay();
     if (hw.open) await tmClose();
     else await tmOpen(hw.kind === 'serial');
     renderHardwareSettings(box);
   };
   $('hw-auto').onchange = (e: SF.DomEventOn<HTMLInputElement>) => save({ tmAuto: e.target.checked });
   $('hw-lanes').onchange = async (e: SF.DomEventOn<HTMLInputElement>): Promise<boolean | void> => {
-    if (tmLocked()) return lockedSay();
     await save({ tmLanes: Math.max(1, Math.min(8, Math.round(Number(e.target.value)) || 2)) });
     if (hw.open && hw.kind === 'serial') await tmSetup();
     renderHardwareSettings(box);
   }; // a connected Trackmate hears the new number of lanes at once
-  $('hw-nc').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => (tmLocked() ? lockedSay() : save({ tmNC: e.target.value === '1' }));
+  $('hw-nc').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => save({ tmNC: e.target.value === '1' });
   $('hw-deb').onchange = (e: SF.DomEventOn<HTMLInputElement>) =>
     save({ tmDeb: Math.max(0, Math.min(9, Math.round(Number(e.target.value)) || 0)) });
   box.onchange = async (ev: SF.DomEventOn<SF.FormControl>) => {
     // a sensor gets another lane
     const t = ev.target;
     if (!t || !t.dataset || t.dataset.sensor === undefined) return;
-    if (tmLocked()) return (lockedSay(), renderHardwareSettings(box));
     await save({ tmLaneMap: Trackmate.swapLane(Trackmate.laneMap(state.settings.tmLaneMap), Number(t.dataset.sensor), Number(t.value)) });
     renderHardwareSettings(box);
   };
-  $('hw-init').onclick = () => (tmLocked() ? lockedSay() : tmSetup());
+  $('hw-init').onclick = () => tmSetup();
   // (2.4.0, "Sensor Bench") the Live monitor and the Track power tab: drawn now, then by themselves
   tmMonDraw();
   tmMonTick();
@@ -634,7 +606,6 @@ function renderHardwareSettings(box: any) {
       }
       if (b.dataset.tmxPower !== undefined) return tmPower(b.dataset.tmxPower === '1');
       if (b.dataset.tmxRelay !== undefined) {
-        if (tmLocked()) return lockedSay();
         await save({ tmRelayNC: b.dataset.tmxRelay === '1' });
         tmPowerDraw();
       }

@@ -37,18 +37,6 @@ test('the widget list is looked up in a map', () => {
   assert.ok(!has(W, 'const def = type => REGISTRY.find(d => d.type === type);'));
 });
 
-test('Home asks for its other lists at the same time as the main ones', () => {
-  const L = code('renderer/landing.js');
-  assert.ok(has(L, ": Promise.all(['multiclasssystems', 'raceclasses', 'virtualrivalsystems'].map(e => api.list(e)));"), 'asked for together (audit 2026-11: unless the lists of a moment ago are used again)');
-  assert.ok(has(L, 'const [multiProfiles, classDefs, rivalProfiles] = await extraLists;'));
-});
-
-test('the second screen builds its Results page again only when it changed, and paints once per tick', () => {
-  const V = code('renderer/liveview.js');
-  assert.ok(has(V, 'if (body._rvHtml !== html || !body.firstChild || body._rvNode !== body.firstChild) {'));
-  assert.ok(has(V, 'performance.now() - lastPaint >= 90'));
-});
-
 test('the race chart and the lap timers do not measure themselves on every frame', () => {
   const C = code('renderer/canvas.js');
   assert.ok(has(C, 'n.chartSize = null;'));

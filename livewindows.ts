@@ -54,7 +54,6 @@ function createLiveWindows(env: Env) {
     change = '',
     settling = false,
     isAwake = false,
-    race: Win | null = null, // (the lap race of Timing on a second screen, until it goes with the lap engine)
     labels: Win[] = [];
 
   // ---- the monitors ----
@@ -207,7 +206,6 @@ function createLiveWindows(env: Env) {
     screens = [];
     for (const id of [...open.keys()]) shut(id);
     labels.forEach(w => alive(w) && w.destroy());
-    if (alive(race)) race.destroy();
     if (isAwake) env.awake((isAwake = false));
   }
 
@@ -277,29 +275,6 @@ function createLiveWindows(env: Env) {
     return labels.length;
   }
 
-  // ---- the lap race on a second screen ----
-  function openRace(): boolean {
-    if (alive(race)) {
-      race.focus();
-      return false;
-    }
-    const at = now(),
-      list = look(),
-      other = list.find(d => !d.primary),
-      raw = env.screen.getAllDisplays().find(x => x.id === (other || list[0]).id)!,
-      win = env.makeWindow({ ...boundsOn(raw, false, false), title: 'Live Race' });
-    race = win;
-    win.once('ready-to-show', () => alive(win) && win.show());
-    win.on('closed', () => {
-      if (race === win) race = null;
-      env.mark?.('Live Race window closed');
-    });
-    if (other) win.maximize(); // press F11 for full screen
-    env.load(win, 'live');
-    env.mark?.(`Live Race window opened (${now() - at} ms in the core)`);
-    return !!other;
-  }
-
   // (Windows tells several things at once when a cable goes in: one look when it is quiet)
   const soon = () => {
     if (settling) return;
@@ -311,7 +286,7 @@ function createLiveWindows(env: Env) {
   };
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) env.screen.on(ev, soon);
 
-  const windows = () => [...[...open.values()].map(o => o.win), ...(race ? [race] : [])].filter(alive);
+  const windows = () => [...open.values()].map(o => o.win).filter(alive);
   return {
     apply,
     refresh,
@@ -320,7 +295,6 @@ function createLiveWindows(env: Env) {
     setShown,
     idOf,
     closeAll,
-    openRace,
     /** the screen of a window or a browser, as the page has it */
     screen: (id: string): SF.LiveScreen | null => screens.find(s => s.id === id) || null,
     screens: () => screens,
@@ -329,9 +303,9 @@ function createLiveWindows(env: Env) {
       if (o && alive(o.win)) o.win.focus();
       return !!o;
     },
-    // the window that asks goes full screen or back (the lap race too)
+    // the window that asks goes full screen or back
     fullscreen(sender: unknown, on?: unknown): boolean {
-      const w = windows().find(x => x.webContents === sender) || (alive(race) ? race : null);
+      const w = windows().find(x => x.webContents === sender);
       if (!w) return false;
       w.setFullScreen(on === undefined ? !w.isFullScreen() : !!on);
       return w.isFullScreen();
