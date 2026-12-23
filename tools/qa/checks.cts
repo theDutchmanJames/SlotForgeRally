@@ -19,6 +19,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'game-rules', minutes: 15 },
   { name: 'hall', minutes: 15 },
   { name: 'service', minutes: 15 },
+  { name: 'hall-rules', minutes: 15 },
   { name: 'results', minutes: 15 },
   { name: 'practice', minutes: 15 },
   { name: 'library', minutes: 30 },
