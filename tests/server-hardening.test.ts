@@ -84,10 +84,10 @@ const call = (port: number, url: string, data: unknown, headers: Record<string, 
 
   // ---- 6. tokens expire, and only so many are kept ----
   {
-    const { srv, cmds } = make({ tokenMs: 200 }), port = await srv.listen(0, '127.0.0.1');
+    const { srv, cmds } = make({ tokenMs: 2000 }), port = await srv.listen(0, '127.0.0.1');
     const token = (await call(port, '/api/auth', { password: '1234' })).json.token;
     let r: HttpReply = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('a fresh token works', r.code === 200);
-    await wait(260); r = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('...and has expired after its lifetime', r.code === 401 && cmds.length === 1);
+    await wait(2100); r = await call(port, '/api/command', { token, cmd: { type: 'start' } }); ok('...and has expired after its lifetime', r.code === 401 && cmds.length === 1);
     await srv.close();
     const b = make(), p2 = await b.srv.listen(0, '127.0.0.1'), many = [];
     for (let i = 0; i < 33; i++) many.push((await call(p2, '/api/auth', { password: '1234' })).json.token);

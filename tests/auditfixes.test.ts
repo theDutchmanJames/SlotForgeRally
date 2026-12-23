@@ -172,7 +172,7 @@ test('Home and Race Setup: hidden values not used, wording, plan lanes, two team
   );
 });
 
-test('Live screens and phones: the race-over screen once, commands for the right heat, a one-way Pause, logins that last, private settings', async () => {
+test('Live screens and phones: the race-over screen once, commands for the right heat, a one-way Pause, logins that last, private settings', async (t: import('node:test').TestContext) => {
   const LS = require('../renderer/liveshare.js'),
     E = require('../renderer/engine.js');
   const r = E.createRace({ type: 'race', laps: 3, entries: [{ lane: 0 }] });
@@ -204,10 +204,11 @@ test('Live screens and phones: the race-over screen once, commands for the right
   assert(has(code('main.js'), "relay('live:push', d, e.sender);"), 'not echoed to the race window');
   // logins: 12 h after the last use, and kept over a restart of the server
   const http = require('node:http'),
+    HOUR = 3600e3,
     tokens = new Map(),
     settings = { netPassword: 'pw', netPort: 9, autoBackup: { folder: 'C:/x' }, exportFolder: 'C:/y', theme: 'dark' };
   const serve = () => {
-    const sv = S.createServer({ getSettings: () => settings, schema: {}, getLive: () => ({}), list: async () => [], customFields: async () => [], onCommand: async () => {}, root: path.join(__dirname, '..', 'renderer'), appRoot: path.join(__dirname, '..'), failDelay: 1, lockMs: 1, tokenMs: 400, tokens });
+    const sv = S.createServer({ getSettings: () => settings, schema: {}, getLive: () => ({}), list: async () => [], customFields: async () => [], onCommand: async () => {}, root: path.join(__dirname, '..', 'renderer'), appRoot: path.join(__dirname, '..'), failDelay: 1, lockMs: 1, tokenMs: 12 * HOUR, tokens });
     return sv.listen(0, '127.0.0.1').then((port: number) => ({ sv, port }));
   };
   const req = (port: number, method: string, p: string, data?: unknown): Promise<{ code: number | undefined; body: any }> => // any: wire data
@@ -221,20 +222,22 @@ test('Live screens and phones: the race-over screen once, commands for the right
       q.on('error', reject);
       q.end(body);
     });
-  const wait = (ms: number) => new Promise(f => setTimeout(f, ms));
+  // (the clock of the logins stands still but for `later`: how busy this computer is does not count)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const later = (ms: number) => t.mock.timers.setTime(Date.now() + ms);
   let { sv, port } = await serve();
   try {
     const got = (await req(port, 'GET', '/api/settings')).body;
     assert.deepEqual(Object.keys(got), ['theme'], 'no password, network, backup or folder settings for a phone');
     const token = (await req(port, 'POST', '/api/auth', { password: 'pw' })).body.token;
     for (let i = 0; i < 3; i++) {
-      await wait(250);
+      later(11 * HOUR);
       assert.equal((await req(port, 'POST', '/api/command', { token, cmd: { type: 'yellow' } })).code, 200, 'used within the time: still logged in');
     }
     await sv.close();
     ({ sv, port } = await serve());
     assert.equal((await req(port, 'POST', '/api/command', { token, cmd: { type: 'yellow' } })).code, 200, 'a new server (a network setting changed) keeps the login');
-    await wait(500);
+    later(12 * HOUR + 1);
     assert.equal((await req(port, 'POST', '/api/command', { token, cmd: { type: 'yellow' } })).code, 401, 'unused for longer: logged out');
   } finally {
     await sv.close();
