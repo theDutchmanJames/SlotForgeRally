@@ -1582,7 +1582,7 @@ const RallyWidgetsLib = (function (root: any) {
   // The largest letter at which the drawing fits its widget (Timing's rule, Frame.fitSize): never wider than its natural width, nothing cut off; a long
   // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
   // the look or the length of a text changed: other digits have the same width.
-  const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  const sized = new WeakMap<Element, { key: string; size: number; ok: boolean; cw: number; ch: number }>();
   // (the size prepare() found for the next drawing of a widget)
   const hints = new WeakMap<Element, number>();
   // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
@@ -1607,6 +1607,20 @@ const RallyWidgetsLib = (function (root: any) {
       quick = null;
     }
     return q.missed;
+  }
+  /** The box of a widget has another size, and the letters for it are not known yet: until the widget is drawn again, the drawing it has is made larger or
+   *  smaller as a picture. That measures nothing. Gives what puts it on, so that a caller reads all boxes before it changes one. */
+  function stretch(host: HTMLElement): () => void {
+    const had = sized.get(host),
+      box = host.querySelector?.(':scope > .rw') as HTMLElement | null,
+      cw = host.clientWidth,
+      ch = host.clientHeight;
+    return () => {
+      if (!had || !box || !cw || !ch) return;
+      const k = Math.min(cw / had.cw, ch / had.ch),
+        same = cw === had.cw && ch === had.ch;
+      Object.assign(box.style, same ? { width: '', height: '', transform: '', transformOrigin: '' } : { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${(cw - had.cw * k) / 2}px,${(ch - had.ch * k) / 2}px) scale(${k})` }); // prettier-ignore
+    };
   }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
    *  without a size it would do so at the size of the page around it, for nothing. */
@@ -1645,7 +1659,7 @@ const RallyWidgetsLib = (function (root: any) {
       yield was.size;
       set(was.size);
       if (inside() === was.ok) {
-        sized.set(host, { key, ...was });
+        sized.set(host, { key, ...was, cw, ch });
         return was.ok;
       }
     }
@@ -1695,7 +1709,7 @@ const RallyWidgetsLib = (function (root: any) {
     yield last;
     set(last);
     const ok = inside();
-    sized.set(host, { key, size: last, ok });
+    sized.set(host, { key, size: last, ok, cw, ch });
     if (before.size >= 1000) before.delete(before.keys().next().value!);
     before.set(known, { size: last, ok });
     return ok;
@@ -1717,8 +1731,14 @@ const RallyWidgetsLib = (function (root: any) {
     for (const f of e.fontfaces || []) for (const k of letters.keys()) if (k.includes(f.family.replace(/["']/g, ''))) letters.delete(k);
   });
   // (a plugin's widget is fitted by Frame.fit and not by fit() here: `out` is its whole content, as the canvas would draw it)
-  function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string, out?: any): Generator<boolean | void, void, void> {
-    // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output
+  function* prepare(
+    n: { el: HTMLElement; val: HTMLElement; w: any },
+    html: string,
+    out?: any,
+    small = false
+  ): Generator<boolean | void, void, void> {
+    // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output. small: a small picture, for which drawing the letters first costs
+    // six times what it saves (nothing moves in it)
     const now = root.Frame?.fontEpoch?.() ?? 0;
     if (now !== fonts || ready.size > 400) ready.clear();
     fonts = now;
@@ -1736,6 +1756,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (was) {
       if (!was.size || !n.el.parentElement) return;
       hints.set(n.val, was.size);
+      if (small) return;
       const probe = probeOf();
       try {
         n.el.parentElement.append(probe);
@@ -1762,7 +1783,8 @@ const RallyWidgetsLib = (function (root: any) {
       const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
-        yield* drawLetters(probe, styles, size);
+        if (small) yield;
+        else yield* drawLetters(probe, styles, size);
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
@@ -1915,6 +1937,7 @@ const RallyWidgetsLib = (function (root: any) {
     prepare,
     expect,
     quickly,
+    stretch,
     register,
     registered: () => done,
     commandOf,
