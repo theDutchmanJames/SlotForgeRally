@@ -86,6 +86,31 @@ const ScoringLib = (function (root: any) {
     };
   }
 
+  // the automatic service within the service time, for one car that needs more than fits: what the engine does with it
+  function within(cfg: Cfg): string {
+    const g = structuredClone(cfg.game),
+      m = g.service.minutes;
+    for (const s of Fx.SYSTEMS) g[s].mode = 'clock';
+    g.service.nobodyChooses = 'inTime';
+    const all = { ...cfg, game: g },
+      damage = { body: 0, suspension: 1, gearbox: 2, engine: 0, cooling: 0 },
+      car: SF.RallyCarState = { tyres: { compound: 'gravelSoft', wear: 60 }, setsUsed: 0, spare: false, fuelL: 0, damage, out: null },
+      stage = rally(cfg, [{ no: 5, did: [{ sec: 50 }] }]).event.stages,
+      card = Service.autoCard(car, stage, 'all', all),
+      left = Service.leftOut(car, card, stage, 'all', all);
+    const did = [
+        ...(card.tyres === 'keep' ? [] : [`tyres ${m.tyres}`]),
+        ...(card.fuelL ? [`fuel ${m.fuel}`] : []),
+        ...card.repair.map(p => `${p} ${damage[p] * m[p]}`)
+      ],
+      not = [
+        ...(left.tyres ? [`tyres ${m.tyres}`] : []),
+        ...(left.fuel ? [`fuel ${m.fuel}`] : []),
+        ...left.parts.map(p => `${p.part} ${p.was * m[p.part]}`)
+      ];
+    return `${did.join(' + ') || 'nothing'} = ${Service.minutes(card, damage, all)} of ${g.service.budgetMin} min${not.length ? `; no time for ${not.join(', ')}` : ''}.`;
+  }
+
   // ---- one run with the rally game systems ----
   // a car leaves with this set, fuel and damage, in this weather; the draw of the puncture is the one that was chosen. The engine does the rest.
   function game(v: Values, cfg: Cfg) {
@@ -413,7 +438,8 @@ const ScoringLib = (function (root: any) {
         { key: 'damage', title: 'Damage', equation: 'loss = measured time × levels × % per level', text: 'From the moment it happened, until it is repaired at service. Level 3 on a part stops the car.' }, // prettier-ignore
         { key: 'fuel', title: 'Fuel weight', equation: 'loss = measured time × litres ÷ 10 × % per 10 L', text: 'What is on board at the start. Every scale kilometre uses some of it.' }, // prettier-ignore
         { key: 'weather', title: 'Weather', equation: 'loss = measured time × % of the conditions', text: '0 % in the Default rulebook: there the weather only changes which tyres are right.' }, // prettier-ignore
-        { key: 'late', title: 'Late from service', equation: 'penalty = whole minutes over the service time × seconds a minute', text: 'It is added to the next run of the car.' } // prettier-ignore
+        { key: 'late', title: 'Late from service', equation: 'penalty = whole minutes over the service time × seconds a minute', text: 'It is added to the next run of the car.' }, // prettier-ignore
+        { key: 'within', title: 'Automatic service within the time', equation: 'tyres + fuel, then repairs while they fit ≤ service time', text: 'The rule "Nobody chooses: automatic, within the time". The most damaged part goes first; what does not fit is passed over and stays damaged. A broken part (level 3) is first mended by one level, so that the car can drive. The example: a worn set, gearbox level 2, suspension level 1.' } // prettier-ignore
       ],
       set: v => ({
         ...(v.how === 'rules' ? {} : Object.fromEntries(Fx.SYSTEMS.map(s => [`game.${s}.mode`, v.how]))),
@@ -457,6 +483,7 @@ const ScoringLib = (function (root: any) {
             damage: off('damage') ? 'This system is off.' : r.status !== 'ok' ? none('') : n(v, 'damage') ? `${sec(us)} s × ${n(v, 'damage')} × ${g.damage.pctPerLevel} % = ${gap(effects.filter(e => e.system === 'damage').reduce((a, e) => a + e.us, 0))}` : 'No damage.', // prettier-ignore
             fuel: part('fuel', 'fuelWeight', 'Nothing is added.'),
             weather: part('weather', 'weather', 'The weather itself adds nothing here.'),
+            within: within(cfg),
             late: late.lateMin ? `${n(v, 'service')} of ${g.service.budgetMin} min: ${late.lateMin} × ${g.service.lateSecPerMin} s = +${late.penaltySec} s` : `${n(v, 'service')} of ${g.service.budgetMin} min: in time.` // prettier-ignore
           }
         };

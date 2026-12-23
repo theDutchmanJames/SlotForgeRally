@@ -473,6 +473,7 @@ const RallyRulebookLib = (function (root: any) {
   dec(g('service.lateSecPerMin'), 'Late from service', 10, 0, 120, { unit: 's a minute' });
   pick(g('service.nobodyChooses'), 'Nobody chooses', 'auto', [
     ['auto', 'Automatic service'],
+    ['inTime', 'Automatic, within the time'],
     ['skip', 'No service']
   ]);
   for (const [k, label, def] of [
@@ -882,11 +883,17 @@ const RallyRulebookLib = (function (root: any) {
     const sys = (['service', 'fuel', 'tyres', 'damage', 'weather'] as const).filter(k => cfg.game[k].mode !== 'off');
     const names = { service: 'service park', fuel: 'fuel load', tyres: 'tyres', damage: 'damage', weather: 'weather' };
     const inMode = (m: string) => sys.filter(k => cfg.game[k].mode === m).map(k => names[k]);
+    const nobody = {
+      auto: 'A car nobody chooses for gets the automatic service, also when that takes longer than the service time.',
+      inTime: `A car nobody chooses for gets what fits in the ${trim(cfg.game.service.budgetMin)} service minutes: it is never late, but what does not fit stays damaged.`,
+      skip: 'A car nobody chooses for gets no service.'
+    };
     out.push(
       sys.length
         ? [
             inMode('clock').length ? `Added to your time: ${list(inMode('clock'))}.` : '',
             inMode('show').length ? `Only shown, never added: ${list(inMode('show'))}.` : '',
+            cfg.game.service.mode === 'off' ? '' : nobody[cfg.game.service.nobodyChooses],
             cfg.game.luck.random ? 'Random events can happen.' : 'There are no random events.'
           ]
             .filter(Boolean)

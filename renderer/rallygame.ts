@@ -179,7 +179,7 @@ const RallyGameLib = (function (root: any) {
     if (!s.loop) return startCard(x, s);
     return Service.autoCard(s.stop.before, stages, entry.classId, {
       ...x.cfg,
-      game: { ...g, service: { ...g.service, nobodyChooses: 'auto' } }
+      game: { ...g, service: { ...g.service, nobodyChooses: g.service.nobodyChooses === 'inTime' ? 'inTime' : 'auto' } }
     });
   }
   function startCard(x: In, s: Stop): Card {
@@ -198,7 +198,7 @@ const RallyGameLib = (function (root: any) {
     const min = {
       tyres: s.loop ? Service.minutes({ tyres: done.tyres, fuelL: 0, repair: [] }, none, cfg) : 0,
       fuel: s.loop ? Service.minutes({ tyres: 'keep', fuelL: done.fuelL, repair: [] }, none, cfg) : 0,
-      repairs: s.loop ? Service.minutes({ tyres: 'keep', fuelL: 0, repair: done.repair }, damage, cfg) : 0
+      repairs: s.loop ? Service.minutes({ ...done, tyres: 'keep', fuelL: 0 }, damage, cfg) : 0
     };
     const tank = done.fuelL > 0 ? done.fuelL : s.stop.before.fuelL,
       needL = s.next.reduce((a, n) => a + n.needL, 0);
@@ -215,6 +215,8 @@ const RallyGameLib = (function (root: any) {
       dry: modeOf(cfg, 'fuel') !== 'off' && tank < needL,
       weightPct: Fuel.weightPct(tank, cfg),
       fixed: Service.repairs(done, damage),
+      // (the automatic service within the service time says what it had to leave)
+      left: s.loop && done.inTime ? Service.leftOut(s.stop.before, done, s.next.map(n => x.event.stages.find(e => e.stage === n.stage)!), x.event.entries.find(e => e.entryId === s.entryId)!.classId, cfg) : null, // prettier-ignore
       later: stop?.lateMin ? later(x, s, done) : null
     };
   }
@@ -390,7 +392,7 @@ const RallyGameLib = (function (root: any) {
         : null,
       service:
         on('service') && open && seen
-          ? { loop: open.loop, open: open.state === 'open', chosen: !!open.own, tyres: Tyres.nameOf(open.stop.after.tyres.compound, cfg), newSet: open.stop.card.tyres !== 'keep', fuelL: open.stop.after.fuelL, repairs: seen.fixed.map(p => ({ name: PART[p], level: open.stop.before.damage[p] })), min: seen.min, minutes: seen.minutes, lateMin: seen.lateMin, penaltySec: seen.penaltySec } // prettier-ignore
+          ? { loop: open.loop, open: open.state === 'open', chosen: !!open.own, tyres: Tyres.nameOf(open.stop.after.tyres.compound, cfg), newSet: open.stop.card.tyres !== 'keep', fuelL: open.stop.after.fuelL, repairs: seen.fixed.map(p => ({ name: PART[p], level: Service.mended(open.stop.card, open.stop.before.damage, p) })), min: seen.min, minutes: seen.minutes, lateMin: seen.lateMin, penaltySec: seen.penaltySec } // prettier-ignore
           : null
     };
   }
