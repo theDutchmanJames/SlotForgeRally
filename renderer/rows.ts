@@ -144,6 +144,60 @@ const RowsLib = (function (root: any) {
     return `--rtot:${r2(totalH(d, n))};--rk:${scaleOf(o && o.scale)}${L.W !== U ? `;--rw:${L.W}` : ''}`;
   };
 
+  // In a rally a board can have 22 cars and stand in a small cell: then it shows the rows that fit at a size that can be read, and "and 14 more" under
+  // them (html() marks such a board with data-more: a row, the space, the heading, all in row units, and the width of a row). Below ROW_MIN pixels a row
+  // is too low to read; a board so narrow that its rows are lower than that anyway keeps them as large as its width allows.
+  const ROW_MIN = 16;
+  interface More {
+    rowH: number;
+    gap: number;
+    head: number;
+    wide: number;
+    scale: number;
+  }
+  function rowsThatFit(b: More, n: number, W: number, H: number): number {
+    const row = (count: number) => {
+      const tall = b.head + count * b.rowH + Math.max(0, count - (b.head ? 0 : 1)) * b.gap;
+      return ((Math.min(W, (H * b.wide) / tall) * b.scale) / b.wide) * b.rowH;
+    };
+    const least = Math.min(ROW_MIN, ((W * b.scale) / b.wide) * b.rowH) - 0.01;
+    if (n < 2 || !(W > 0) || !(H > 0) || row(n) >= least) return n;
+    let m = n - 1;
+    while (m > 1 && row(m + 1) < least) m--; // (one more: the line that says how many are left out)
+    return m;
+  }
+  function fitRows(cell: HTMLElement) {
+    const board = cell.querySelector?.(':scope > .rrows[data-more]') as HTMLElement | null;
+    if (!board) return;
+    const [rowH, gap, head, wide, scale] = board.dataset.more!.split(',').map(Number),
+      css = root.getComputedStyle(cell),
+      W = cell.clientWidth - (parseFloat(css.paddingLeft) || 0) - (parseFloat(css.paddingRight) || 0),
+      H = cell.clientHeight - (parseFloat(css.paddingTop) || 0) - (parseFloat(css.paddingBottom) || 0),
+      size = `${Math.round(W)}x${Math.round(H)}`;
+    if (board.dataset.fit === size) return;
+    board.dataset.fit = size;
+    board.querySelector(':scope > .rrow-more')?.remove();
+    // (the headings of the classes take the height of a row)
+    const lines = [...board.querySelectorAll<HTMLElement>(':scope > :not(.rrow-head)')];
+    let m = rowsThatFit({ rowH, gap, head, wide, scale }, lines.length, W, H);
+    if (m > 1 && m < lines.length && lines[m - 1].classList.contains('mc-group-heading')) m--;
+    lines.forEach((x, i) => (x.hidden = i >= m));
+    const left = lines.slice(m).filter(x => x.classList.contains('rrow')).length,
+      count = left ? m + 1 : lines.length;
+    board.style.setProperty('--rtot', String(r2(head + count * rowH + Math.max(0, count - (head ? 0 : 1)) * gap)));
+    // (a line that is not a row of the design: as high as one)
+    const px = board.clientWidth / wide,
+      asRow = (x: HTMLElement) =>
+        (x.style.cssText = `height:${r2(rowH * px)}px;margin:${r2(gap * px)}px 0 0;padding:0;font-size:${r2(rowH * px * 0.6)}px;line-height:${r2(rowH * px)}px`);
+    lines.filter(x => x.classList.contains('mc-group-heading')).forEach(asRow);
+    if (!left) return;
+    const line = root.document.createElement('div');
+    line.className = 'rrow-more';
+    line.textContent = `and ${left} more`;
+    board.append(line);
+    asRow(line);
+  }
+
   // The text of a cell that is wider than its cell is made smaller, just enough to fit, so nothing is cut off (a long name, a header title in a narrow column).
   // Works in the browser only: it measures the page. measure(el) -> { box, text } (the width of the cell, the width its text needs) can be replaced, to test.
   const measureCell = (el: HTMLElement) => {
@@ -383,7 +437,8 @@ const RowsLib = (function (root: any) {
         );
       })
       .join('');
-    return `<div class="rrows"${fillAttr(o)} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L, th.theme) : ''}${th.theme ? fastest(rows) : rows}</div>`;
+    const more = board ? ` data-more="${[s.rowH, s.gap, s.header ? s.headerH : 0, L.W, scaleOf(o?.scale)].join()}"` : '';
+    return `<div class="rrows"${fillAttr(o)}${more} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L, th.theme) : ''}${th.theme ? fastest(rows) : rows}</div>`;
   }
 
   // The row designer uses the same ordering, ranges, states and cell formatter
@@ -412,6 +467,8 @@ const RowsLib = (function (root: any) {
     fillOf,
     layoutOf,
     fitStyle,
+    rowsThatFit,
+    fitRows,
     fitText
   };
   root.Rows = api;

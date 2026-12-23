@@ -29,6 +29,7 @@ module.exports = [
   ['rallyeditor.test.js', 'node-test'],
   ['rallycalls.test.js', 'node-test'],
   ['rallyover.test.js', 'node-test'],
+  ['firststage.test.js', 'node-test'],
   ['stagebinding.test.js', 'node-test'],
   ['rallywidgets.test.js', 'node-test'],
   ['rallygame.test.js', 'node-test'],

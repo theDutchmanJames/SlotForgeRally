@@ -10,6 +10,7 @@ const HomeBoardsLib = (function (root: any) {
   const Car: typeof CarStatsLib = node ? require!('../carstats.js') : root.CarStats;
   const Records: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
   const Game: typeof HomeGameLib = node ? require!('./homegame.js') : root.HomeGame;
+  const Fs: typeof FirstStageLib = node ? require!('../firststage.js') : root.FirstStage;
   type Data = SF.HomeData;
   type Board = SF.HomeGridBoard;
   const { esc, ico, live, plural } = T;
@@ -48,7 +49,8 @@ const HomeBoardsLib = (function (root: any) {
     if (!s) return { icon: 'board', body: empty(NO_RALLY) };
     const st = s.standings,
       how = s.cfg.timing,
-      tag = `after stage ${st.after} of ${st.of} · ${st.stamp}`,
+      early = Fs.ofScene(s), // (nobody has a place yet: the times so far, and the line that says when it starts)
+      tag = early ? st.stamp : `after stage ${st.after} of ${st.of} · ${st.stamp}`,
       shown = s.event.stages.filter(x => s.results.some(r => r.stage === x.stage && r.status !== null)).map(x => x.stage),
       compared = st.blocks[0]?.stages.length ? st.blocks[0].stages : shown,
       bests = new Map(compared.map(x => [x, F.beat(s, x).best?.us ?? null]));
@@ -63,9 +65,9 @@ const HomeBoardsLib = (function (root: any) {
     };
     const line = (r: SF.RallyStandingRow, place: string, gap: string, far = false) => {
       const e = s.entry(r.entryId);
-      return `<tr class="${place === '1' ? 'p1' : ''}${far ? ' far' : ''}"><td class="pos">${esc(place)}</td><td class="l who">${T.plate(r.no, true)}<span>${esc(T.nameOf(e))} <span class="cm">· ${esc(e?.carName || '')}</span></span></td><td class="l opt">${T.badge(s.event, r.classId)}</td>${compared.map(x => cell(r, x)).join('')}<td class="tot">${esc(U.fmtTotal(r.totalUs, how))}</td><td class="gap">${esc(gap)}</td></tr>`;
+      return `<tr class="${place === '1' ? 'p1' : ''}${far ? ' far' : ''}"><td class="pos">${esc(place)}</td><td class="l who">${T.plate(r.no, true)}<span>${esc(T.nameOf(e))} <span class="cm">· ${esc(e?.carName || '')}</span></span></td><td class="l opt">${T.badge(s.event, r.classId)}</td>${compared.map(x => cell(r, x)).join('')}<td class="tot">${Fs.total(early ? r.soFarUs : r.totalUs, us => esc(U.fmtTotal(us, how)))}</td><td class="gap">${esc(gap)}</td></tr>`;
     };
-    const headRow = `<thead><tr><th>Pos</th><th class="l">Driver · car</th><th class="l opt">Class</th>${compared.map(x => `<th>S${x}</th>`).join('')}<th>Total</th><th>Gap</th></tr></thead>`,
+    const headRow = `<thead><tr><th>Pos</th><th class="l">Driver · car</th><th class="l opt">Class</th>${compared.map(x => `<th>S${x}</th>`).join('')}<th>${early ? 'So far' : 'Total'}</th><th>Gap</th></tr></thead>`,
       cols = 5 + compared.length,
       gapOf = (us: number | null) => (us ? T.gap(us, how) : '–'),
       main = st.rows.filter(r => !r.block),
@@ -96,6 +98,7 @@ const HomeBoardsLib = (function (root: any) {
       }),
       others = st.blocks.slice(1).flatMap(x => x.groups),
       foot = [
+        early ? `${Fs.eventWords(s.event)}.` : '',
         leaders.length ? `Class leaders: ${leaders.join(' · ')}.` : '',
         'Purple = fastest on the stage.',
         others.length && st.blocks[0].groups.length

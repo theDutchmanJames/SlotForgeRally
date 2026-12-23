@@ -27,6 +27,7 @@ const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   to = scripts.indexOf('canvas.js');
 const ENGINE = ['units', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
 const NEW = [
+  'firststage.js',
   'rallygame.js',
   'gameart.js',
   'rallyframe.js',
@@ -54,7 +55,9 @@ ${[...scripts.slice(from, to + 1), ...ENGINE, ...NEW]
 window.canvases=[];
 // (a moment of the night, or one with the game systems on: 'game', and the worked example with a puncture and a broken engine: 'clock')
 const kept={};
-const frameOf=m=>m==='game'||m==='clock'?kept[m]||=gameNight(m):RallySample.frame(m);
+// (and early in the evening: 19:12, no group has finished a stage)
+const early=()=>{const m=RallySample.hall('19:12:00');return {frame:RallyFrame.create(RallySample.source(m.hall)).frame(m.nowUs),nowUs:m.nowUs}};
+const frameOf=m=>m==='early'?kept.early||=early():m==='game'||m==='clock'?kept[m]||=gameNight(m):RallySample.frame(m);
 function gameNight(m){
   const e=RallySample.gameEvent(m==='game'?'show':'clock');
   if(m==='game')return RallySample.gameFrame('now',e);
@@ -121,6 +124,8 @@ const SHEETS: Record<string, Case[]> = {
   progress: [['raprogress', 420, 160, { name: 'night' }], ['raprogress', 420, 140, { name: 'car', opt: { what: 'car', stageFrom: 'follow' } }], ['raprogress', 420, 140, { name: 'words', opt: { what: 'words' } }], ...looks('raprogress', 420, 160), ['rabanner', 520, 80, {}], ['rabanner', 520, 80, { name: 'final', at: 'final' }], ['rastagebest', 480, 80, {}], ['rastamp', 480, 80, { opt: { beside: 'classes' } }], ['rastamp', 480, 80, { at: 'final', opt: { beside: 'words' } }], ['racar', 520, 80, {}], ['racar', 520, 80, { opt: { state: true } }], ['rastate', 480, 80, { at: 'finish', stage: 2 }], ['ranext', 480, 110, {}], ['ranext', 900, 60, { opt: { look: 'line' } }], ['rabuttons', 640, 130, {}], ...[1, 2, 3, 4, 5].map((stage): Case => ['rarow', 720, 66, { stage }]), ['rahallbuttons', 640, 170, {}]], // prettier-ignore
   matrix: [['ramatrix', 1300, 700, { name: 'overall' }], ['ramatrix', 1300, 700, { name: 'page 2', plus: 7 }], ['ramatrix', 1300, 520, { name: 'one class', opt: { cls: 'Classic' }, theme: 'heritage' }], ['ramatrix', 1300, 700, { name: 'final', at: 'final' }], ...looks('ramatrix', 1300, 700)], // prettier-ignore
   standings: [['rastandings', 640, 420, { name: 'overall' }], ['rastandings', 640, 420, { name: 'one class', opt: { cls: 'Modern' } }], ...looks('rastandings', 640, 420), ['raclasses', 760, 280, { name: 'side by side' }], ['raclasses', 420, 230, { name: 'cycling', theme: 'nightrace', opt: { look: 'cycle' } }], ...looks('raclasses', 760, 280), ['raleaders', 380, 460, {}], ['rafeed', 420, 460, { opt: { rows: 12 } }], ['rafeed', 1200, 60, { opt: { look: 'line' } }], ['rastageresults', 1100, 110, {}]], // prettier-ignore
+  early: [['rastandings', 640, 420, { at: 'early' }], ['raclasses', 760, 280, { at: 'early' }], ['raclasses', 420, 230, { at: 'early', opt: { look: 'cycle' } }], ['raleaders', 380, 460, { at: 'early' }], ['raoverview', 400, 200, { at: 'early' }], ['raline', 960, 130, { at: 'early' }], ['rabattle', 480, 170, { at: 'early' }], ['rapodium', 600, 300, { at: 'early' }], ['ratimecard', 600, 370, { at: 'early', opt: { carNo: 7 } }], ['rawall', 960, 540, { at: 'early' }], ['ramatrix', 1300, 700, { at: 'early' }], ...looks('rastandings', 640, 420, { at: 'early' })], // prettier-ignore
+  rows: ([[180, 85], [245, 195], [420, 230], [640, 640], [300, 640]] as [number, number][]).map(([w, h]): Case => ['leaderboard', w, h, { name: `${w} x ${h}` }]).concat([['leaderboard', 300, 200, { name: 'by class', opt: { classView: 'grouped' } }], ['leaderboard', 300, 200, { name: 'half size', opt: { scale: 50 } }], ['leaderboard', 300, 200, { name: 'fills the frame', opt: { fill: 'rows' } }], ['leaderboard', 300, 200, { name: 'one class', opt: { classId: 'Modern' } }], ['leaderboard', 300, 200, { name: 'early', at: 'early' }]]), // prettier-ignore
   timecard: [['ratimecard', 600, 370, { name: 'car 7', opt: { carNo: 7 } }], ['ratimecard', 600, 370, { name: 'car 2', theme: 'heritage', opt: { carNo: 2 } }], ['ratimecard', 600, 370, { name: 'car 9', opt: { carNo: 9 } }], ...looks('ratimecard', 600, 370, { opt: { carNo: 14 } })], // prettier-ignore
   podium: [['rapodium', 600, 300, { name: 'overall' }], ['rapodium', 600, 300, { name: 'class, final', at: 'final', opt: { what: 'class', cls: 'Classic' } }], ['rapodium', 600, 250, { name: 'winners', at: 'final', theme: 'grandprix', opt: { what: 'winners' } }], ...looks('rapodium', 600, 300, { at: 'final' })], // prettier-ignore
   awards: [
@@ -177,6 +182,27 @@ app.whenReady().then(async () => {
     await run('await document.fonts.ready;');
     assert.deepEqual(errors, [], 'the scripts load');
     const problems: string[] = [];
+    // how long each widget of a ready-made layout is measured for its letter size when the layout appears on a screen of 1920 x 1080 (three looks, the best)
+    if (!only || only === 'measure') {
+      win.setContentSize(1920, 1080);
+      const slow: { id: string; type: string; ms: number; tries: number }[] = await run(`const all=[];
+        for(const [id,at,stage] of ${JSON.stringify(Object.entries(PAGES).map(([id, p]) => [id, p[0], p[1]]))}){
+          const f=frameOf(at),l=RallyLayouts.get(id),best=new Map();
+          for(let look=0;look<4;look++){
+            canvases.forEach(n=>n.dispose());canvases=[];const m=document.querySelector('main');m.innerHTML='<div class="canvas live" style="width:'+(1880-look*8)+'px"></div>';
+            const fit=RallyWidgets.fit;RallyWidgets.fit=()=>true;
+            show(m.firstChild,l,{rally:f.frame,nowUs:f.nowUs,rallyScreen:{...StageBinding.screen(stage),classId:null},layout:l});await document.fonts.ready;
+            m.firstChild.style.width=(1880-look*8)+'px';void m.offsetHeight;RallyWidgets.fit=fit;
+            for(const [i,x] of canvases[0].entries()){const host=x.val,box=host.querySelector(':scope > .rw');if(!box)continue;
+              const obs=new MutationObserver(()=>{});obs.observe(box,{attributes:true,attributeFilter:['style']});
+              const t0=performance.now();RallyWidgets.fit(host,x.w);const ms=performance.now()-t0,tries=obs.takeRecords().length;obs.disconnect();
+              const k=i+' '+x.w.type,b=best.get(k);if(!b||ms<b.ms)best.set(k,{id,type:x.w.type,ms:Math.round(ms*10)/10,tries});}
+            await new Promise(r=>setTimeout(r,30));}
+          all.push(...best.values());}
+        return all.sort((a,b)=>b.ms-a.ms);`);
+      console.log('MEASURE', slow.slice(0, 12).map(x => `${x.id} ${x.type} ${x.ms} ms (${x.tries})`).join(' | ')); // prettier-ignore
+      assert.ok(slow[0].ms < 50, 'no widget of a ready-made layout is measured for 50 ms');
+    }
     for (const width of [1600, 900])
       for (const theme of ['dark', 'light']) {
         win.setContentSize(width, 1000);

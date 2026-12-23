@@ -2794,3 +2794,15 @@ html .rl-choice .lt-seg button {
 .lw.rally-widget > .lw-val > .rw.rw-wall {
   padding: 0;
 }
+/* before every group has finished a stage: the line that says when the standings start, and the times so far */
+.rw .rw-startl {
+  padding: 0.1em 0 0.3em;
+  color: var(--w-mut);
+  font-size: 0.8em;
+  text-wrap: balance;
+}
+.rw .rw-csr .rw-fig small,
+.rw .rw-bt-t small {
+  color: var(--w-mut);
+  font-size: 0.7em;
+}
