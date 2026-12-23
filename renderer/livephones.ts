@@ -246,7 +246,9 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     const { f } = v,
       both = F.bothOf(s); // (two cars at once: each with its lane, its state and its clock)
     const next = !big && s.next[0] ? `<div class="lp-q"><small>Next</small>${plate(f.cars[s.next[0]].no)}<span>${esc(f.cars[s.next[0]].name)}</span><span></span></div>` : ''; // prettier-ignore
-    const body = both ? both.map(x => `<div class="lp-lane"><b>Lane ${x.lane}</b>${pill(x)}</div>${carBlock(f, x, big)}`).join('') : carBlock(f, s, big);
+    const body = both
+      ? both.map(x => `<div class="lp-lane"><b>Lane ${x.lane}</b>${pill(x)}</div>${carBlock(f, x, big)}`).join('')
+      : carBlock(f, s, big);
     return `<section class="lp-next${big ? ' big' : ''}" style="--sc:${colour(s.colour)}"><header>${chip(s, 'sm')}<b>${esc(s.name)}</b>${both ? '' : pill(s)}</header>${body}${next}</section>`; // prettier-ignore
   }
   function carBlock(f: Frame, s: Stage, big: boolean): string {
