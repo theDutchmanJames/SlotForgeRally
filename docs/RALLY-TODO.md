@@ -264,3 +264,6 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Before the source is published**: `docs/RALLY-BUILD.md` names a folder of this computer, and `package.json` has the e-mail address of the maintainer (a `.deb` needs one; SlotForge Timing has the same).
 - **Standings in the first slot**: every car shows 0.00 and no place until a group has finished a stage, because only stages that can be compared count (ENGINE-SPEC §7). On a live screen that looks broken; a dash, or a line that says
   when the first places come, would be clearer.
+- **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary
+  Documents folder now, and `desktop-package.cts` (which does not load it) sets its own.
+- **`npm run test:plugins:rules:electron`** fails at the second window of the lap race, also before this work. It goes with the lap race.
