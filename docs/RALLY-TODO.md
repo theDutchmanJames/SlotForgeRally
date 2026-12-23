@@ -49,7 +49,8 @@
 - **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
 - **Home for the audience** on a live screen is still Timing's Home (WP7a).
 - **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
-- **Load**: with the computer at 100 % one or two tasks of 80 to 135 ms showed up in the main window in some looks of 4 s, none in others; measure again on a quiet computer.
+- **Load** (five running stages, three windows, seven phones, the computer at 100 %): the main thread of the main window never worked longer than 28 ms in one task; the tasks of 60 to 180 ms that show up now and then had 12 to 23 ms of work in them, the rest of the time the thread did not have the processor. `live-screens-electron.cts` reads this from a trace in at least four looks and fails when a task works over 50 ms by itself.
+- **Small cells on a phone** (about 180 × 85 px): the gap labels of the Gap Line and the head of the Results Wall overlap, and Standings in Rows of Your Own shows all 22 rows very small. At the size of a whole phone screen every ready-made layout fits (pictures `7-phone-*`).
 
 ## From WP1 (race systems out)
 

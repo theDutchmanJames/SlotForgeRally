@@ -30,6 +30,7 @@ const HallControlLib = (function (root: any) {
     frameId = 0,
     bars: { row: Map<number, HTMLElement>; live: [Element, string][] } = { row: new Map(), live: [] },
     menu: HTMLElement | null = null,
+    unphoto: (() => void) | null = null,
     noStorage = '', // what to do when the rally storage is not there
     stored: SF.HallEventRow[] = [],
     screens: () => string[] = () => [];
@@ -78,6 +79,8 @@ const HallControlLib = (function (root: any) {
     session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
     if (o.voice !== undefined) voice = o.voice;
     session.onNotices(heard);
+    unphoto?.();
+    unphoto = HallPeople.onChange(() => session?.touch()); // (the faces of the drivers are read a moment later)
     commentary();
     session.start(o.saveAll ? 'all' : changed);
     hardware();

@@ -76,7 +76,16 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
 });
 
 const js = (win: Electron.BrowserWindow, code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
-const shot = async (win: Electron.BrowserWindow, name: string) => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); // prettier-ignore
+// (on a busy computer the compositor sometimes has no picture ready: it is asked again)
+const shot = async (win: Electron.BrowserWindow, name: string, left = 5): Promise<void> => {
+  const image = await win.webContents.capturePage().catch(async e => {
+    if (!left) throw e;
+    await wait(500);
+    return null;
+  });
+  if (!image) return shot(win, name, left - 1);
+  fs.writeFileSync(path.join(out, name + '.png'), image.toPNG());
+};
 async function until(what: string, f: () => Promise<unknown> | unknown, ms = 180000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
@@ -117,6 +126,10 @@ async function go(win: Electron.BrowserWindow) {
     win.setContentSize(width, Math.min(4000, await run('return document.documentElement.scrollHeight;')));
     await wait(500);
   };
+
+  // (drivers with an avatar, a team, a flag and a car picture, as the Database gives them)
+  await run(`const pic=(c,t)=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90"><rect width="120" height="90" fill="'+c+'"/><text x="60" y="58" font-size="34" text-anchor="middle" fill="#fff">'+t+'</text></svg>');
+    const made=HallPeople.source;HallPeople.source=event=>{const real=made(event),P={},Q={};event().entries.forEach((e,i)=>{P[e.entryId]={nickname:'Nick '+e.no,callsign:'C'+e.no,team:'Team Winter',make:'Lancia',flag:'nl',avatar:pic('#2a6f97','D'+e.no),makeLogo:pic('#7a2a97','LOGO'),teamPicture:pic('#97702a','TEAM')};if(i%2)Q[e.entryId]=pic('#3f7a2a','CAR'+e.no)});return {people:()=>P,pictures:()=>Q}};`);
 
   // ---- a new event has no screens ----
   await run(Scene.openScene(Scene.at2043()));
@@ -267,6 +280,32 @@ async function go(win: Electron.BrowserWindow) {
   assert.ok((await textOf(tvPage)).includes('34.17'));
   await wait(800);
   await shot(tvPage, '4-browser-screen');
+  // the widgets at the size of a phone: every ready-made layout, and a layout of the club with Timing's widgets and the ones they left out
+  const club =
+    await run(`const t=['rastagecard','ratimecard','raoverview','racontrol','raline','rabattle','rawall','name','avatar','driverflag','teamname','teampicture','makelogo','carpicture','rallyvalue','leaderboard','racechart','position'];
+    const w=t.map((type,i)=>({...Widgets.newWidget(type,Widgets.def(type).perLane?0:null,10+(i%2)*495,10+Math.floor(i/2)*238),w:485,h:228}));
+    return (await api.add('layouts',{name:'Every kind',scope:'stage',ratioW:9,ratioH:19.5,widgets:w,laneColors:[],guides:{v:[],h:[]}})).id;`);
+  await run('await LiveShow.load();');
+  const small = await phone(ANDROID, '#live=' + bid, '');
+  for (const id of [...(await run('return RallyLayouts.IDS;')), club]) {
+    await run(`await LiveHost.change(x=>{Object.assign(x.screens[2],{layout:'${id}',finish:false})});`);
+    await until(id + ' on the phone', () => js(small, `return !!document.querySelector('.canvas .lw');`));
+    for (const [name, width, height] of [
+      ['tall', 375, 812],
+      ['wide', 812, 375]
+    ] as const) {
+      small.setContentSize(width, height);
+      await wait(1200);
+      await wide(small, id + ' ' + name);
+      await shot(small, `7-phone-${id === club ? 'every-kind' : id}-${name}`);
+    }
+  }
+  const pictures = await js(
+    small,
+    `return [...document.querySelectorAll('.canvas img')].map(i=>[i.getAttribute('src').slice(0,13),i.naturalWidth>0]);`
+  );
+  assert.ok(pictures.length >= 4 && pictures.every((x: [string, boolean]) => x[0] === '/api/picture/' && x[1]), 'pictures by their address: ' + JSON.stringify(pictures)); // prettier-ignore
+  small.destroy();
   const again: any = await fetch(`http://127.0.0.1:${PORT}/api/settings`).then(r => r.json()); // any: what a phone gets
   assert.deepEqual([again.netPassword, again.liveScreens], [undefined, undefined], 'no password and no monitors go to a phone');
 
@@ -328,7 +367,7 @@ async function go(win: Electron.BrowserWindow) {
   await run(`await HallControl.close();
     const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;
     const hall=RallyHall.create({event,nowUs:0,wall});
-    await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:HallStore.memory(),voice:false,sources:[HallSources.virtual({event,cfgOf:hall.cfgOf,noise:{beamMiss:0}})]});
+    await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:HallStore.memory(),voice:false,timing:{noise:{beamMiss:0}}});
     state.tab='hall';await render();`);
   await until('the new event has no screens of its own', () =>
     run(`return LiveHost.set().eventId.startsWith('demo-')&&LiveHost.set().screens.length===0;`)
@@ -349,13 +388,78 @@ async function go(win: Electron.BrowserWindow) {
     const f=()=>{frames++;if(on)requestAnimationFrame(f)};requestAnimationFrame(f);await new Promise(r=>setTimeout(r,4000));on=false;po.disconnect();`;
   // (a long task here can also be another program that has the processor: the load of the whole computer stands beside it, and a disturbed look is taken again)
   const busy = () => os.cpus().reduce((n: { idle: number; all: number }, c: ReturnType<typeof os.cpus>[number]) => ({ idle: n.idle + c.times.idle, all: n.all + (Object.values(c.times) as number[]).reduce((x: number, y: number) => x + y, 0) }), { idle: 0, all: 0 }); // prettier-ignore
+  // What runs in a long task of the main window: from the trace of its main thread, how long it took, how long the thread really had the processor in it,
+  // and the functions and events that took the most of it. A task of which the thread itself worked over 50 ms is ours in every look.
+  const page = main!.webContents.getOSProcessId();
+  async function traced<T>(f: () => Promise<T>): Promise<{ value: T; tasks: { ms: number; worked: number | null; at: string }[] }> {
+    const dbg = main!.webContents.debugger,
+      all: any[] = []; // any: the events of a Chromium trace
+    const mineToo = !dbg.isAttached();
+    if (mineToo) dbg.attach('1.3');
+    const got = (_: unknown, method: string, params: any) => method === 'Tracing.dataCollected' && all.push(...params.value); // any: as above
+    dbg.on('message', got);
+    await dbg.sendCommand('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'v8'], excludedCategories: ['*'] } }); // prettier-ignore
+    await wait(1500); // (starting the profiler is a long task by itself)
+    const value = await f(),
+      done = new Promise<void>(r => dbg.on('message', (_: unknown, method: string) => method === 'Tracing.tracingComplete' && r()));
+    await dbg.sendCommand('Tracing.end');
+    await done;
+    dbg.off('message', got);
+    if (mineToo) dbg.detach();
+    const mine = all.filter(e => e.pid === page),
+      thread = all.find(e => e.pid === page && e.name === 'thread_name' && e.args?.name === 'CrRendererMain')?.tid,
+      here = mine.filter(e => e.tid === thread && e.ph === 'X' && e.dur);
+    // (the samples of the processor, by the function they were in)
+    const nodes = new Map<number, string>(),
+      samples: { ts: number; id: number }[] = [];
+    let clock = 0;
+    for (const e of mine.filter(x => x.name === 'Profile' || x.name === 'ProfileChunk')) {
+      if (e.name === 'Profile') clock = e.args.data.startTime;
+      const p = e.args.data.cpuProfile || {};
+      for (const n of p.nodes || []) nodes.set(n.id, `${n.callFrame.functionName || '(nameless)'} ${String(n.callFrame.url || '').split('/').pop()}:${(n.callFrame.lineNumber ?? 0) + 1}`); // prettier-ignore
+      (p.samples || []).forEach((id: number, i: number) => samples.push({ ts: (clock += e.args.data.timeDeltas?.[i] || 0), id }));
+    }
+    const top = (m: Map<string, number>, unit: string) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${n}${unit}`).join(', '); // prettier-ignore
+    const long = here.filter(
+      e =>
+        /RunTask|RunNormalPriorityTask/.test(e.name) &&
+        e.dur > 50000 &&
+        !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)
+    );
+    const tasks = long
+      .filter(e => !long.some(x => x !== e && x.ts <= e.ts && x.ts + x.dur >= e.ts + e.dur && x.dur > e.dur))
+      .map(t => {
+        const inside = new Map<string, number>(),
+          fns = new Map<string, number>();
+        for (const e of here) if (e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur && e.dur > 3000) { const k = `${e.name}${e.args?.data?.functionName ? ':' + e.args.data.functionName : ''}`; inside.set(k, (inside.get(k) || 0) + Math.round(e.dur / 1000)); } // prettier-ignore
+        for (const s of samples) if (s.ts >= t.ts && s.ts <= t.ts + t.dur) { const k = nodes.get(s.id) || '?'; fns.set(k, (fns.get(k) || 0) + 1); } // prettier-ignore
+        return {
+          ms: Math.round(t.dur / 1000),
+          worked: t.tdur === undefined ? null : Math.round(t.tdur / 1000),
+          at: `${top(inside, ' ms')} | samples: ${top(fns, '')}`
+        };
+      });
+    const own = here.filter(e => /RunTask/.test(e.name) && !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
+    console.log(
+      'TRACE',
+      JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: Math.round(Math.max(0, ...own)) + ' ms' })
+    );
+    return { value, tasks };
+  }
   let quiet = false;
-  for (let look = 1; look <= 8 && !quiet; look++) {
+  for (let look = 1; look <= 8 && (look <= 4 || !quiet); look++) {
     const t0 = busy();
-    const [perf, ...screens] = await Promise.all([
-      run(`${watch}return {long,frames,running:HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length,phones:LiveHost.counts().phones,screens:LiveHost.counts().screens};`), // prettier-ignore
-      ...[...live.values()].map(w => js(w, `${watch}return {long,frames};`))
-    ]);
+    const {
+      value: [perf, ...screens],
+      tasks
+    } = await traced(() =>
+      Promise.all([
+        run(`${watch}return {long,frames,running:HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length,phones:LiveHost.counts().phones,screens:LiveHost.counts().screens};`), // prettier-ignore
+        ...[...live.values()].map(w => js(w, `${watch}return {long,frames};`))
+      ])
+    );
+    for (const t of tasks) console.log('LONG', look, JSON.stringify(t));
+    assert.ok(!tasks.some(t => t.worked !== null && t.worked > 50), 'no task of the main window works over 50 ms');
     const t1 = busy(),
       load = Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all)));
     console.log('PERF', look, JSON.stringify({ load: load + ' %', main: perf, screens }));
@@ -363,11 +467,13 @@ async function go(win: Electron.BrowserWindow) {
       assert.ok(perf.running >= 4, 'the stages run');
       assert.deepEqual([perf.phones, perf.screens], [7, 4], 'everything follows');
     }
-    quiet = !perf.long.length && perf.frames > 120;
+    quiet ||= !perf.long.length && perf.frames > 120;
   }
   assert.ok(quiet, 'no long task over 50 ms in the main window');
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
+  // (the cars that finished during the looks: the next one goes)
+  await run(`const s=HallControl.session();for(const n of [1,2,3,4,5]){if(s.hall.desk(n).data.state==='Finished')s.command(n,'accept');s.command(n,'next');s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
   const lid: string[] = await run('return LiveHost.set().screens.map(s=>s.id);'),
     seen: string[] = [];
   await until('a finish and the next layout', async () => {
