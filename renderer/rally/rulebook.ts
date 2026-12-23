@@ -73,6 +73,7 @@ const RallyRulebookLib = (function (root: any) {
     const f = isObj(v.filter) ? v.filter : {},
       filter: SF.RallyAwardFilter = {};
     if (text(f.tag)) filter.tag = f.tag;
+    if (text(f.club)) filter.club = f.club;
     if (f.rtr === true) filter.rtr = true;
     if (text(f.classId)) filter.classId = f.classId;
     if (text(f.surface)) filter.surface = f.surface as SF.RallySurface;
@@ -397,6 +398,7 @@ const RallyRulebookLib = (function (root: any) {
     ['season', 'Season numbers']
   ]);
   pick('entries.seasonClass', 'Another class than this season', 'warn', WARN_BLOCK);
+  bool('entries.fee', 'Entry fee', false);
   pick('entries.juniorBy', 'A junior is', 'tick', [
     ['tick', 'Ticked at entry'],
     ['age', 'By age']

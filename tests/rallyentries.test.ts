@@ -298,4 +298,36 @@ test('ss10 one track twice in a rally: other laps, or the other way round', () =
   assert.equal(line({ ...night, state: 'setup' }), undefined);
   assert.match(line(twice).title, /^Two groups on one track in slot/);
 });
+
+test('ev11 the entry fee: paid or not, with who took it; nobody is stopped for it', () => {
+  const event = Ev.create({ id: 'e', state: 'checkin', entries: [{ entryId: 'e1', no: 1, driverId: 'a', carId: 'k', classId: 'x', checkIn: 'in' }] }), // prettier-ignore
+    before = JSON.stringify(event);
+  assert.equal(cfgOf({}).entries.fee, false, 'off by default');
+  const yes = Ev.setPaid(event, 'e1', true, { wall: 1000, by: 'Desk' });
+  assert.deepEqual([yes.event.entries[0].paid, yes.audit.action, yes.audit.after], [{ wall: 1000, by: 'Desk' }, 'fee', { paid: true }]);
+  // a second tick keeps the first; taken back, the entry is as it was
+  assert.deepEqual(Ev.setPaid(yes.event, 'e1', true, { wall: 2000, by: 'Bar' }).event.entries[0].paid, { wall: 1000, by: 'Desk' });
+  assert.equal(JSON.stringify(Ev.setPaid(yes.event, 'e1', false, { wall: 3000, by: 'Desk' }).event), before);
+  assert.ok(Ev.setPaid({ ...event, state: 'final' }, 'e1', true, { wall: 1, by: 'Desk' }).error);
+});
+
+test('db07 the club of a driver: on the entry, and as the filter of an award', () => {
+  const F = require('./fixtures/rally/winter-event.ts'),
+    S = require('../renderer/rally/standings.js');
+  const entry = Rec.entryOf({ driver: { id: 'a', club: ' Red Slot ' }, car: { id: 'k' }, no: 1, entryId: 'e1' }, cfgOf({}));
+  assert.equal(entry.club, 'Red Slot');
+  assert.equal('club' in Rec.entryOf({ driver: { id: 'a' }, car: { id: 'k' }, no: 1, entryId: 'e1' }, cfgOf({})), false);
+  // before the start it follows the driver; a driver of before, without the field, changes nothing
+  const rec = (state: string) => ({ id: 'r', state, entries: [entry] }),
+    now = (state: string, driver: Any) => Rec.eventOf(rec(state), { drivers: [driver] }).event.entries[0].club;
+  assert.deepEqual([now('setup', { id: 'a', club: 'Blue' }), now('setup', { id: 'a', club: '' }), now('setup', { id: 'a' }), now('final', { id: 'a', club: 'Blue' })], ['Blue', undefined, 'Red Slot', 'Red Slot']); // prettier-ignore
+  // DATA §5: Mila 3:17.30, Fleur 1.26 behind. They are the two of the club here; its name is typed by hand, so capitals say nothing
+  const event = F.event();
+  for (const e of event.entries)
+    if (['mila-bos', 'fleur-kok'].includes(e.driverId)) e.club = e.driverId === 'mila-bos' ? 'Red Slot' : 'red slot ';
+  const cfg = F.cfg({ awards: [{ id: 'own1', label: 'Best of Red Slot', on: true, filter: { club: 'Red Slot' }, rule: 'lowestTotal' }] });
+  assert.deepEqual(cfg.awards[0].filter, { club: 'Red Slot' });
+  const [a] = S.awards(event, F.results(), cfg);
+  assert.deepEqual([a.cars, a.winners.map((w: Any) => [w.entryId, w.us]), a.second.gapUs], [2, [['e14', 197300000]], 1260000]);
+});
 export type {};

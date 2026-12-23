@@ -383,6 +383,21 @@ const RallyEventLib = (function (root: any) {
       })
     };
   }
+  // the entry fee (entries.fee): paid or not, never an amount
+  function setPaid(event: Ev, entryId: string, paid: boolean, who: Who): Done | Fail {
+    const c = change(event, entryId);
+    if ('error' in c) return c;
+    const { paid: was, ...rest } = c.entry;
+    return {
+      event: put(event, paid ? { ...rest, paid: was || { wall: who.wall, by: who.by } } : rest),
+      audit: audit(who, 'fee', {
+        entryId,
+        before: { paid: !!was },
+        after: { paid },
+        reason: paid ? 'Entry fee paid' : 'Entry fee not paid'
+      })
+    };
+  }
   // the driver stops: the times stay, the entry is not classified
   const withdraw = (event: Ev, entryId: string, who: Who, reason = '') => setCheckIn(event, entryId, 'wd', who, reason);
   // A rally with an imaginary car in it (the demo rally, the virtual hall, a virtual Rally board) counts for nothing: no championship, no records, no personal
@@ -620,6 +635,7 @@ const RallyEventLib = (function (root: any) {
     checkNumber,
     checkSeason,
     setBreaks,
+    setPaid,
     addEntry,
     missedStages,
     missedResult,

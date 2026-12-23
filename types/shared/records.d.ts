@@ -166,6 +166,8 @@ declare namespace SF {
     junior?: "" | "yes";
     /** Tags */
     tags?: string;
+    /** Club */
+    club?: string;
     /** Notes */
     notes?: string;
     /** Avatar */
@@ -706,6 +708,8 @@ declare namespace SF {
     "entries.carNumbers"?: unknown;
     /** Another class than this season */
     "entries.seasonClass"?: unknown;
+    /** Entry fee */
+    "entries.fee"?: unknown;
     /** A junior is */
     "entries.juniorBy"?: unknown;
     /** Junior up to */

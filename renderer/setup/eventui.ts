@@ -457,6 +457,9 @@ const EventUILib = (function (root: any) {
       case 'check-in':
         await checkIn('in');
         break;
+      case 'paid':
+        await D.change((e, who) => RallyEvent.setPaid(e, id, !entry(id).paid, who));
+        break;
       case 'not-in':
         await checkIn('notYet');
         break;

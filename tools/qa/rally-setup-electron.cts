@@ -285,6 +285,8 @@ if (!process.versions.electron) {
         await click('[data-do="page"][data-id="checkin"]');
         await click('[data-do="scrut-on"]');
         await has('A failed car is', 'Print check sheets', 'Not checked in');
+        // the entry fee: only there with its rule
+        assert.equal(await run(`return document.querySelectorAll('[data-do=paid]').length;`), 0);
         await click('[data-do="check-in"]');
         await click('[data-do="all-in"]');
         await until(async () => (await stored()).entries.every((x: Any) => x.checkIn === 'in'), 'everybody is checked in');

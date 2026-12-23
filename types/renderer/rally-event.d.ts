@@ -65,7 +65,11 @@ declare namespace SF {
     groupId: string | null;
     /** 'junior', 'newcomer', own tags */
     tags: string[];
+    /** the club of the driver */
+    club?: string;
     rtr: boolean;
+    /** the entry fee is paid (entries.fee) */
+    paid?: RallyWho;
     /** missed: the stages it does not run; later: those its group has had, that it runs all the same; ahead: the missed ones that are still to come for its group */
     late?: { wall: number; missed: number[]; later?: number[]; ahead?: number[] };
     checkIn: RallyCheckIn;
@@ -282,6 +286,7 @@ declare namespace SF {
     classId?: string;
     groupId?: string;
     tag?: string;
+    club?: string;
     rtr?: boolean;
   }
   /** equal totals: who with, and the rule that decided it ('shared': nothing did) */

@@ -126,6 +126,7 @@ const RulebookWordsLib = (function (root: any) {
     'entries.sharedCars': 'Two drivers with one car.',
     'entries.carNumbers':
       'Season numbers: a driver keeps the number that stands with him in the championship; anybody else gets the next one after those.',
+    'entries.fee': 'A tick at check-in for who has paid. No amounts, and nobody is stopped for it.',
     'entries.seasonClass': 'A car that drives in another class than before in the same championship.',
     'penalties.lateToLineSec': 'After the car was called twice.',
     'penalties.wrongConfig': 'Found after scrutineering, such as a magnet that is back in.',

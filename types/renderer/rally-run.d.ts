@@ -74,6 +74,8 @@ declare namespace SF {
   interface RallyAwardFilter {
     /** 'junior', 'newcomer' or an own tag of the entry */
     tag?: string;
+    /** drivers of this club */
+    club?: string;
     rtr?: boolean;
     classId?: string;
     surface?: RallySurface;
@@ -168,6 +170,8 @@ declare namespace SF {
       carNumbers: 'oneUp' | 'classBlocks' | 'season';
       /** a car in another class than before in its championship */
       seasonClass: 'warn' | 'block';
+      /** who has paid is ticked at check-in */
+      fee: boolean;
       juniorBy: 'tick' | 'age';
       juniorMaxAge: number;
     };

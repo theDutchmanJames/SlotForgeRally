@@ -211,6 +211,7 @@ const RallyRecordsLib = (function (root: any) {
       classId: o.classId || text(o.car.raceClass),
       groupId: o.groupId ?? null,
       tags: [...(isJunior(o.driver, cfg, date) ? ['junior'] : []), ...tagsOf(o.driver)],
+      ...(text(o.driver.club).trim() ? { club: text(o.driver.club).trim() } : {}),
       rtr: yes(o.car.rtr),
       checkIn: o.checkIn || 'notYet',
       scrut: [],
@@ -266,6 +267,10 @@ const RallyRecordsLib = (function (root: any) {
         c = find(lists.slotcars, e.carId);
       if (d) e.driverName = driverName(d);
       // (the tags too, once the driver has any; junior stays as it was entered)
+      if (d && d.club !== undefined) {
+        if (text(d.club).trim()) e.club = text(d.club).trim();
+        else delete e.club;
+      }
       if (d && d.tags !== undefined) e.tags = [...e.tags.filter(t => t === 'junior'), ...tagsOf(d)];
       if (c) e.carName = carName(c);
     }
