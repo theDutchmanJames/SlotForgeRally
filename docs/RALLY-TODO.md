@@ -21,7 +21,7 @@
 - **One truth for an event.** The event is the record of entity `events`. `rally_events` has the same id and keeps only what follows from it (name, date, state, summary, championship round, a lock); it holds an event of its own only for a practice session. Hall Control and the form write the same record (`sqlite-rally.ts` follow).
 - **Before the start an event follows the database** (stage, car and driver names, rulebook). From the start on it keeps its own copy with the rulebook, and the form changes only name, date, place, notes and picture (`RALLY_LOCKED`).
 - **Records and engine**: every page goes through `renderer/rallyrecords.ts`. Rule values are flat in a rulebook record (`'run.maxTimeSec': 120`); the built-in Default always comes from the engine.
-- **The forms of `renderer/rallyforms.ts` are plain.** Rally Setup has its own pages for events and rulebooks now (WP7c); the plain forms of those two are only used by the old page of `editor.ts` (WP10). Stages and cars: WP7b.
+- **The forms of `renderer/rallyforms.ts` are plain.** Rally Setup has its own pages for events and rulebooks now (WP7c); nothing opens the plain forms of those two any more: `openForm` goes to `RallySetup.edit` (take them out in WP10). Stages and cars: WP7b.
 - **`settings.stageSources` and `settings.devices`** have their types on branch rally-devices, `liveScreens` on rally-live; here only the sample data has them. After the merge: check the sample against those types.
 - **`hallKeys`** has a type but nothing reads it yet (Hall Control).
 - **A championship round is a rally** (`rounds[].event`) or given points (`rounds[].scores`), beside the sessions of the lap race. The season page still works out lap race points only; the rally season is `RallyChampionship.standings` with `RallyRecords.champOf` and `givenRounds` (WP7).
@@ -72,7 +72,6 @@ Kept on purpose:
 To look at:
 
 - **`tools/settings-index/`** still lists the App Settings pages of before 2.4.0, so its output cannot replace `renderer/settingsindex.js`. The Calculations entries were taken from it and put in by hand.
-- **Main bar on a very narrow window** (about 376 px): the Live Race button sticks out 12 px, so the page scrolls sideways (WP7a).
 - **`tools/qa/run-media-reads.cts`** needs the git tag `v2.2.3` of Timing, which this repository does not have; it cannot run here.
 - **`tools/qa/layout-editor-performance.cts`** reads a layout from the real SlotForge Rally profile. Give it a fixture before anyone uses it.
 - **`docs/REMAKE-INVENTORY.md`** is Timing's history and names removed systems.
@@ -122,10 +121,22 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 - **Open Results from a page** with `RallyResults.open({ eventId, page, stage })`; without an event it is the hall that is open, or the list of all rallies. Checks:
   `tests/rallyresults`, `finalcheck`, `rallyexport` (scene: `tests/resultsscene.ts`) and `npm run test:results:electron` (two temporary profiles, PDF read back with pdftotext).
+- **WP7c**: hand the championship over with `RallyResults.setChampionship(event => ({ champ, rounds, cfg, names }))`, the shape of `SF.RallyFrameSource.championship`. Until then
+  the Championship page says that no table is stored. The Event and Entries & groups pages belong in the same rail ("On the night"), Results in Rally Setup too.
 - **WP7a**: the "Results" buttons in the temporary Home row (`hallcontrol.ts` homeCard) go with that row.
 - **WP6**: "Show on Screen 2" on Stage results has no window to talk to yet.
 - **Two windows**: a stored rally is read when it is opened; the storage refuses nothing if another window changed it since (`HallEventSave` has no revision).
 
+## From WP7a (Home, lights, Find)
+
+- **Home** is `renderer/home/`: `homefacts` (what is known), `homeboards` (the cards), `startcard`, `homecustomize`, `homepage` (the only one with the DOM), `rallycheck` (the three
+  lights) and `rallyfind` (Find). Checks: `tests/rallyhome`, `tests/findeverything`, `npm run test:home:electron` (with `-- shots` for the pictures).
+- **WP7e**: the practice state of the card calls `PracticeRun.start` when that exists.
+- **Driver photos**: Home asks its scene for `photo(id)` and shows a helmet until the shared helper of rally-live fills it; the same for the desks of Hall Control.
+- **WP8**: the Weather and Tyres cards are not in `homecatalogue.ts` yet; Personal bests next up has their cell on a rally night.
+- **Settings search**: after a change of App Settings run `npm run settings:index`. Needed once more when the new App Settings hub is merged.
+- **The lap-race Home** (`landing.ts`, `homegrid`, `homecards`, `homestats`) is only drawn by the second screen now, and by the tests of the lap race. It goes with WP6/WP10.
+  Its Help article is replaced by the one of the rally Home. The Help welcome still explains a lap race (WP7g).
 ## From WP8 (rally game systems, step 1)
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
@@ -157,6 +168,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Lap-race pages without a way in** (Results and Records, the lap-race statistics: `renderer/database/results*.ts`, `recordbookview.ts`, `statisticsview.ts`) are out of the Database list but still opened by the lap race (`state.sub = 'results'`). They go with the lap race (WP10).
 - **My racing** (WP7e) has its place in `SUBS` of `renderer/database/basics.ts` (a comment). Personal figures can use `LibraryBook.figures('driverId', id)`, `perStage` and `bests`.
 - **One Classes page**: `renderer/library/libraryclasses.ts`, drawn by `mountManager(box, 'raceclasses')` in the Database and in Rally Setup alike. Rally Setup (WP7c) puts its own note above it.
-- **Default classes** have a year and a rear axle rule only; the mockup also shows "Magnets none" and "Motor inline". The class page can set them; whether they are the default is a decision about the rulebook.
-- **The championship of a rally**: nothing calls `RallyResults.setChampionship` yet; the standings page reads the rounds from the stored rallies and the points that were given.
+- **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
+- **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). A car cannot say that it *has* a magnet: `noMagnet` is a tick, not ticked is not known.
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".

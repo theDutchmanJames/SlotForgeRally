@@ -782,10 +782,8 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     f('distance')
   );
   say(
-    'the race that was stopped by a crash or a power cut: the Home folder names the three buttons of the note, as the Home tab has them',
-      ['Resume the race', 'Save what was recorded', 'Delete it'].every(
-        b => f('home').includes(b) && read('renderer/landing.js').includes('>' + b + '<')
-      )
+    'the rally that was open when the app stopped: the Home folder names the button of the card, as the Home tab has it',
+    ['Resume the rally', 'Open Hall Control', 'Start the rally'].every(b => f('home').includes(b) && read('renderer/home/startcard.js').includes("text: '" + b + "'"))
   );
   say(
     '...and every folder is still short enough',
@@ -1045,18 +1043,12 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 {
   const home = plain(folders.find((x: HelpTestFolder) => x.id === 'home').body); // 1.17.0
   say(
-    '1.17.0: the Home folder explains the lane colours, the start lights, the band with its lights and the cards on the right',
-    home.includes('colour') &&
-      home.includes('start lights') &&
-      home.includes('timing hardware') &&
-      home.includes('audio set') &&
-      home.includes('record to beat') &&
-      home.includes('last race') &&
-      home.includes('At a glance')
+    'Home of SlotForge Rally: the folder explains the slot per stage, the button that follows the rally, the ready-made starts and a stage without timing',
+    ['a slot for every stage', 'The button follows the rally', 'New rally', 'four ready-made starts', 'Start anyway', 'type its times in by hand'].every(w => home.includes(w))
   );
   say(
-    '...it still says why Start race is greyed out and the Home folder is short enough',
-    home.includes('greyed out') && home.length < 1400
+    '...the three lights are named as the main bar names them, and the Home folder is short enough',
+    ['Timing', 'Next run', 'Sharing'].every(w => home.includes(w)) && home.length < 1400
   );
 }
 
@@ -1101,30 +1093,22 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 {
   const home = plain(folders.find((x: HelpTestFolder) => x.id === 'home').body); // 1.25.0
   say(
-    '1.25.0: the Home help names the seven new cards, says that Customize sets them up like the Leaderboard grid, and how to go back',
-    [
-      'Recent races',
-      'Fastest laps this week',
-      'Records on all tracks',
-      'Top drivers',
-      'Personal bests',
-      'Rules of this race',
-      'Shortcuts'
-    ].every(w => home.includes(w)) &&
+    'the Home help names the cards as Customize does, says how the grid is set up, and how to go back',
+    ['Rally standings', 'Next rotation', 'Records to beat', 'Stage overview', 'Personal bests next up', 'Rules of this rally', 'Last rally', 'At a glance'].every(
+      w => home.includes(w) && read('renderer/home/homecatalogue.js').includes("'" + w + "'")
+    ) &&
       home.includes('Customize') &&
-      home.includes('like the Leaderboard page') &&
       home.includes('little squares') &&
       home.includes('Back to the usual Home') &&
-      home.includes('click one to open its results') &&
       home.length < 1400
   );
 }
 {
   const hf = Help.folders().map((f: HelpTestFolder) => plain(f.body)),
-    a = hf.find((t: string) => t.includes('Resume the race')) || ''; // 1.24.0
+    a = hf.find((t: string) => t.includes('Resume the rally')) || '';
   say(
-    '1.24.0: the help says a heat race keeps its finished heats after a crash, and can be continued',
-    a.includes('a heat race keeps its finished heats') && a.length < 1400
+    'the help says that every stage is back where it was after a crash, and what happens to a car that was running',
+    a.includes('puts every stage back where it was') && a.includes('called again, or its stopwatch time is typed') && a.length < 1400
   );
 }
 {
@@ -1171,34 +1155,17 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 }
 
 {
-  const home = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'home').body); // 1.26.0
-  say(
-    '1.26.0: the Home help names the Weather and Tyres Available cards, says they are for show and that you set them in Customize; the folder is still short',
-    home.includes('Weather') &&
-      home.includes('Tyres Available') &&
-      home.includes('for show') &&
-      home.includes('you type them in Customize') &&
-      home.length < 1400
-  );
-}
-{
   const home = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'home').body); // 1.28.0
   say(
-    '1.28.0: the Home help names the Notes and Car Mileage cards (Notes is typed in Customize, Car Mileage counts laps and distance per slot car from saved races); the folder is still short',
-    home.includes('Car Mileage') &&
-      home.includes('laps and distance per slot car') &&
-      home.includes('Notes') &&
-      /Weather, Tyres Available and Notes are for show: you type them in Customize/.test(home) &&
-      home.length < 1400
+    'the Home help says that the rally night, the empty night and practice have their own cards',
+    home.includes('A rally night, a night with nothing planned and practice each have their own cards') && home.length < 1400
   );
 }
 {
   const home = plain(Help.folders().find((f: HelpTestFolder) => f.id === 'home').body); // 1.34.0
   say(
-    '1.34.0: the Home help names the Service Due card and says a click on a car opens it (and still the cards before it); the folder is still short',
-    home.includes('and Service Due (click a car to open it)') &&
-      home.includes('Car Mileage (laps and distance per slot car)') &&
-      home.length < 1400
+    'the Home help says what the demo rally is: no hardware, no records, gone with one click',
+    home.includes('without hardware') && home.includes('never count for records') && home.includes('one click deletes it') && home.length < 1400
   );
 }
 {

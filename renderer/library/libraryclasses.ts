@@ -21,7 +21,7 @@ const LibraryClassesLib = (function (root: any) {
     ['First rallied', years(c)],
     ['Rear axle max', num(c.rearAxleMax) === null ? 'no limit' : `${num(c.rearAxleMax)} mm`],
     ['Magnets', c.magnets === 'no' ? 'none' : 'allowed'],
-    ['Motor', c.motorType === 'inline' ? 'inline' : 'any'],
+    ['Motor', c.motorType === 'inline' ? 'inline' : c.motorType === 'angled' ? 'inline or angled' : 'any'],
     ['Ready to run', c.rtrAllowed === 'no' ? 'not allowed' : 'allowed'],
     ['Cars', String(cars)]
   ];
@@ -72,7 +72,7 @@ ${row('Badge colour', 'Used only on class badges.', `<span class="lib-sw" role="
 ${row('The car first rallied', '', L.seg('span', [['any', 'any year'], ['before', 'before'], ['between', 'from … to'], ['from', 'from']], span, 'The car first rallied') + span2)}
 ${row('Rear axle width', 'Over the outside of the rear tyres. Checked at scrutineering. Empty: no limit.', `<span class="ss-unit">max</span><span class="ss-step"><button type="button" class="ss-stepb" data-step="-0.5" aria-label="Less">−</button><input type="number" data-f="rearAxleMax" min="0" step="any" value="${axle ?? ''}" aria-label="Rear axle width, the most"><button type="button" class="ss-stepb" data-step="0.5" aria-label="More">+</button></span><span class="ss-unit">mm</span>`)}
 ${row('Magnets', '', L.seg('magnets', [['no', 'Not allowed'], ['', 'Allowed']], d.magnets === 'no' ? 'no' : '', 'Magnets'))}
-${row('Motor', '', L.seg('motorType', [['inline', 'Inline only'], ['', 'Any']], d.motorType === 'inline' ? 'inline' : '', 'Motor'))}
+${row('Motor', '', L.seg('motorType', [['inline', 'Inline only'], ['angled', 'Inline or angled'], ['', 'Any']], ['inline', 'angled'].includes(d.motorType) ? d.motorType : '', 'Motor'))}
 ${row('Ready-to-run cars', 'Allowed; they can also win the best ready-to-run award.', `<input type="checkbox" class="ss-switch" data-f="rtr"${d.rtrAllowed === 'no' ? '' : ' checked'} aria-label="Ready-to-run cars">`)}</section>`; // prettier-ignore
   }
 
@@ -110,11 +110,11 @@ ${list.length ? `<div class="lib-ccs">${list.map(card).join('')}</div>` : L.empt
       draw();
     }
   }
-  /** the three classes of the default rulebook: added when they are gone, put back when they were changed; other classes stay */
+  /** the three classes of a new database: added when they are gone, put back when they were changed; other classes stay */
   async function reset() {
     const seeds = Rec.defaultClasses() as Any[],
       find = (s: Any) => list.find(c => c.id === s.id) || list.find(c => String(c.name || '').trim().toLowerCase() === String(s.name).toLowerCase()); // prettier-ignore
-    if (!(await Dialog.confirm(`Set ${seeds.map(s => s.name).join(', ')} back to their own years and rear axle widths?\n\nMagnets, motor and ready-to-run cars become free again. Your other classes stay as they are, and so do results and records.`, { title: 'Reset to the three eras', ok: 'Reset' }))) return; // prettier-ignore
+    if (!(await Dialog.confirm(`Set ${seeds.map(s => s.name).join(', ')} back to the rules of a new database?\n\nTheir years and rear axle widths, no magnets, an inline motor (Modern: inline or angled), ready-to-run cars allowed. A car that does not fit any more gets a warning when it is entered. Your other classes stay as they are, and so do results and records.`, { title: 'Reset to the three eras', ok: 'Reset' }))) return; // prettier-ignore
     for (const s of seeds) {
       const { id: _id, ...d } = s,
         had = find(s),

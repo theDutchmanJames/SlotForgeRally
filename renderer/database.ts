@@ -2,6 +2,7 @@ function openForm(e: string, item?: any, preset?: any) {
   // any: a record of any kind, read by field key; any: the values a new record starts with, read by key
   // preset: values a new item starts with (Race Setups: Start from a kind)
   if ((e === 'tracks' || e === 'raceclasses') && typeof LibraryPages !== 'undefined' && LibraryPages.edit(e, item, preset)) return; // (a page of its own: renderer/library/)
+  if (typeof RallySetup !== 'undefined' && RallySetup.edit(e, item)) return; // (rallies and rulebooks: the pages of Rally Setup)
   const s = state.schema[e];
   const fields = [
     ...s.fields.map((f: SF.DbField) => ({ ...f, id: f.key, custom: false })),

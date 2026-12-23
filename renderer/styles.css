@@ -4494,7 +4494,8 @@ html .lv-desk .lv-tile.special:hover:not(:disabled){border-color:var(--accent);b
 html .lv-desk{max-width:none}
 .lv-head:has(+.lv-body>.lv-desk) #lv-status{display:none}
 /* Pit Wall fitting (mainbar.js fit): the same steps as the widths above, taken when the bar does not fit (for instance with the Race tab of a kept race) */
-html body.app-shell>header.mb-t1>#tabs .mb-light>span{display:none}
+html body.app-shell>header.mb-t1>#tabs .mb-light>span,html body.app-shell>header.mb-t1>#tabs .mb-st>em{display:none}
+html .mb-st>em{margin-right:3px;font-style:normal;font-size:12.5px;color:var(--muted)}
 html body.app-shell>header.mb-t1>#tabs .mb-lights{gap:7px}
 html body.app-shell>header.mb-t2>#tabs .mb-find>span{display:none}
 html body.app-shell>header.mb-t3 .app-identity-copy{display:none}
@@ -4538,6 +4539,13 @@ html body.app-shell>header.mb-t6>#tabs .mb-find{padding:0 8px}
 html body.app-shell>header.mb-t7>#tabs .mb-grp>.tab.hasico{font-size:0;gap:0;padding:0 9px}
 html body.app-shell>header.mb-t7>#tabs .mb-grp>.tab.hasico .tabico{width:18px;height:18px}
 html body.app-shell>header.mb-t7>#tabs .mb-right>.tab.onair{font-size:0;gap:0;padding:0 10px}
+/* (about 400 px and less) smaller gaps, no arrow beside the lights */
+html body.app-shell>header.mb-t8{gap:6px;padding:0 6px}
+html body.app-shell>header.mb-t8>#tabs .mb-grp{padding:2px}
+html body.app-shell>header.mb-t8>#tabs .mb-grp>.tab.hasico{padding:0 6px}
+html body.app-shell>header.mb-t8>#tabs .mb-right{gap:4px}
+html body.app-shell>header.mb-t8>#tabs .mb-st>b{display:none}
+html body.app-shell>header.mb-t8>#tabs .mb-find,html body.app-shell>header.mb-t8>#tabs .mb-right>.tab.onair{padding:0 6px}
 /* ==== Lane Desk (2.4.0, SlotForgeRestyle.md "Lane Desk"): the race screen under the widgets. A card per lane (its buttons, tyres, fuel, weather and the Race Director's pads),
    a race column (Race Director, weather, tyre rule, systems, log), the tables as tabs. The Race Director box (#lcpanel) keeps its own clicks; display:contents lets its parts sit in the grid. ==== */
 html #raceactive .rt-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
@@ -6030,6 +6038,10 @@ html .mb-status li.bad{background:color-mix(in srgb,#e5484d 8%,var(--panel));box
 html .mb-status li.bad>i{background:#e5484d;color:#fff}
 html .mb-status li.off>i{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--muted)}
 html .mb-status li small{display:block;color:var(--muted);font-size:12px}
+html .mb-status .mbs-in{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-style:normal}
+html .mb-status .mbs-in b{display:inline-flex;align-items:center;gap:5px;padding:1px 7px 1px 5px;border-radius:6px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font-size:11.5px;font-weight:400;color:var(--muted)}
+html .mb-status .mbs-in b::before{content:'';width:7px;height:7px;border-radius:50%;background:#3ecf8e}
+html .mb-status .mbs-in b.warn::before{background:#f2b705}
 html .mb-status li .btn{height:28px;font-size:12.5px;white-space:nowrap}
 html .mb-status .mbs-foot{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
 html:is([data-theme="light"],[data-theme="ocean"]) .mb-status li.warn>i{color:#8a6400}
@@ -7582,6 +7594,8 @@ html .gx-body>h3 .cm-badge{height:.95em}
 .rf .rf-table.fields td select[data-rv$=".groupId"]{width:4em}
 /* (a driver and a car show their whole name, however long; the table scrolls sideways when it does not fit) */
 .rf .rf-table.fields td select:is([data-rv$=".driverId"],[data-rv$=".carId"],[data-rv$=".classId"]){width:auto;min-width:8.4em;field-sizing:content;padding-right:24px}
+html .rf-ask{display:block;color:#e0a800}
+html:is([data-theme="light"],[data-theme="ocean"]) .rf-ask{color:#8a6100}
 .rf input[type=number]{width:7em}
 .rf-order{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rf-chip{display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border:1px solid var(--line);border-radius:999px}

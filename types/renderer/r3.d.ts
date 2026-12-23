@@ -430,7 +430,22 @@ declare namespace SF {
   }
 
   /** what Home knows of the next race, for the checks before it (landing.ts state.raceCheckInput, racecheck.ts build) */
+  /** what the lights say about a rally (home/homepage.ts status): each light its lines, worked out already */
+  interface HomeStatus {
+    /** the rally on Home ('' : none) */
+    name: string;
+    running: boolean;
+    /** how many stages it has, and how many are timed */
+    stages: number;
+    timed: number;
+    timing: RaceCheckItem[];
+    next: RaceCheckItem[];
+    network: RaceCheckItem[];
+    foot: string;
+  }
   interface RaceCheckInput {
+    /** a rally: these lines, and nothing of the lap race */
+    rally?: HomeStatus | null;
     hasSetup?: boolean;
     setupName?: string;
     issues?: string[];
@@ -463,6 +478,8 @@ declare namespace SF {
   interface RaceCheckItem {
     level: string;
     title: string;
+    /** the inputs of a device, each seen or not */
+    inputs?: { text: string; ok: boolean }[];
     sub?: string;
     fix?: { go: string; label: string };
   }

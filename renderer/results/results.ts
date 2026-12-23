@@ -541,7 +541,7 @@ const RallyResultsLib = (function (root: any) {
   };
 
   const pub = {
-    open, render: renderPage, hide,
+    PAGES, open, render: renderPage, hide,
     /** the tab that is lit while Results is shown */
     tab: () => (hall() && !own ? 'hall' : 'home'),
     /** where the championship of a rally comes from: it, its rounds before this one, and its settings (the championships page sets this) */

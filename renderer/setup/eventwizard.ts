@@ -54,7 +54,7 @@ const EventWizardLib = (function (root: any) {
       ids = new Set(entries.map(e => e.driverId));
     return {
       ...d,
-      name: `${String(from.name || 'Rally')} (copy)`,
+      name: from.id ? `${String(from.name || 'Rally')} (copy)` : String(from.name || ''),
       time: from.startWall ? T.hm(from.startWall) : d.time,
       venue: String(from.venue || ''),
       rulebookId: there('rulebooks', from.rulebookId) ? from.rulebookId : Rec.DEFAULT_ID,

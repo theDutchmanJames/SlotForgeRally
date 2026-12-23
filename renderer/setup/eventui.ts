@@ -67,6 +67,7 @@ const EventUILib = (function (root: any) {
       inHall: D.inHall(),
       locked: D.locked(),
       undo: undo[undo.length - 1]?.label,
+      ask: Object.fromEntries(e.entries.flatMap(x => { const c = lists.slotcars.find(r => r.id === x.carId); return c ? [[x.entryId, C.askText(Rec.carOf(c), e.classes.find(k => k.id === x.classId))]] : []; })), // prettier-ignore
       since: Object.fromEntries(s.hall.audit().filter(a => a.action === 'checkIn' && a.entryId && (a.after as Row)?.checkIn === 'in').map(a => [a.entryId, a.wall])) // prettier-ignore
     };
   }
@@ -408,7 +409,7 @@ const EventUILib = (function (root: any) {
         for (const x of event().entries.filter(y => y.checkIn === 'notYet')) await D.change((e, who) => RallyEvent.setCheckIn(e, x.entryId, 'in', who)); // prettier-ignore
         break;
       case 'car': {
-        const r = await F.car({ event: event(), cfg: cfg(), entry: entry(id) });
+        const r = await F.car({ event: event(), cfg: cfg(), entry: entry(id), car: lists.slotcars.find(r => r.id === entry(id).carId) });
         if (r) await D.change((e, who) => RallyEvent.scrutinise(e, id, r, cfg(), who));
         break;
       }

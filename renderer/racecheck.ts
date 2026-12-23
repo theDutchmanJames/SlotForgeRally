@@ -30,7 +30,21 @@ const RaceCheckLib = (function (root: any) {
   }
 
   // o = { hasSetup, setupName, issues: [text], raceOn, entries (filled rows), lanes, trackName, systems: [names], layoutName, audioName, chips: HomeStats.chips }
+  // a rally (home/homepage.ts status): its three subjects come worked out
+  function buildRally(r: SF.HomeStatus) {
+    const bad = r.next.filter(x => x.level === 'bad').length,
+      warn = r.next.filter(x => x.level === 'warn').length,
+      timingLevel = worst(r.timing),
+      sections: SF.RaceCheckSection[] = [
+        { key: 'race', title: 'Next', items: r.next, level: r.running && !bad ? (warn ? 'warn' : 'ok') : worst(r.next), note: bad ? `Not ready: ${bad} to fix` : !r.name ? '' : `${r.running ? 'Running' : 'Ready'}${warn ? ` · ${warn} to know` : ''}` }, // prettier-ignore
+        { key: 'timing', title: r.stages ? `Timing · ${plural(r.stages, 'stage', 'stages')}` : 'Timing', items: r.timing, level: timingLevel, note: r.stages ? (r.timed === r.stages ? 'Every stage is timed' : `${r.timed} of ${r.stages} timed`) : '' }, // prettier-ignore
+        { key: 'sharing', title: 'Network', items: r.network, level: worst(r.network), note: '' }
+      ];
+    return { sections, lights: { timing: timingLevel, race: sections[0].level, sharing: sections[2].level }, ready: !bad, bad, warn, foot: r.foot, rally: true, word: r.running ? 'Running' : !r.name ? 'No rally' : bad || timingLevel === 'bad' ? 'Not ready' : 'Ready' }; // prettier-ignore
+  }
+
   function build(o: SF.RaceCheckInput = {}) {
+    if (o.rally) return buildRally(o.rally);
     const chips = o.chips || [],
       chip = (k: string) => chips.find((c: SF.RaceCheckChip) => c.key === k);
     // ---- the next race ----
@@ -182,12 +196,13 @@ const RaceCheckLib = (function (root: any) {
   }
 
   const COLOR = { bad: '#e5484d', warn: '#f2b705', ok: '#3ecf8e', off: '#5b6270' };
-  const NAMES = { timing: 'Timing', race: 'Next race', sharing: 'Sharing' };
+  const NAMES = { timing: 'Timing', race: 'Next race', sharing: 'Sharing' },
+    RALLY = { timing: 'Timing', race: 'Next', sharing: 'Network' };
   // the button of the main menu: three lights in the order Timing, Next race, Sharing
-  function lightsHtml(c: { lights: Record<string, string> }, open: boolean) {
+  function lightsHtml(c: { lights: Record<string, string>; rally?: boolean; word?: string }, open: boolean) {
     const say = (k: string) =>
-      `${(NAMES as Record<string, string>)[k]}: ${({ bad: 'needs you', warn: 'good to know', ok: 'ready', off: 'off' } as Record<string, string>)[c.lights[k]]}`;
-    return `<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}" title="${esc(['timing', 'race', 'sharing'].map(say).join(' · '))}" aria-label="Status: ${esc(['timing', 'race', 'sharing'].map(say).join(', '))}">${[
+      `${((c.rally ? RALLY : NAMES) as Record<string, string>)[k]}: ${({ bad: 'needs you', warn: 'good to know', ok: 'ready', off: 'off' } as Record<string, string>)[c.lights[k]]}`;
+    return `<button type="button" class="mb-st" id="mb-st" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}" title="${esc(['timing', 'race', 'sharing'].map(say).join(' · '))}" aria-label="Status: ${esc(['timing', 'race', 'sharing'].map(say).join(', '))}">${c.word ? `<em>${esc(c.word)}</em>` : ''}${[
       'timing',
       'race',
       'sharing'
@@ -197,9 +212,9 @@ const RaceCheckLib = (function (root: any) {
   }
   const mark = { ok: '✓', bad: '!', warn: 'i', off: '–' };
   // the drop-down: a section per light, what is in it, a button to put it right; along the bottom what is in the database
-  function panelHtml(c: { sections: any[]; foot?: string }, o: { live?: string } = {}) {
+  function panelHtml(c: { sections: any[]; foot?: string; rally?: boolean }, o: { live?: string } = {}) {
     // any: the sections of build(), looked up by key (the types would keep the ones that are not found)
-    const order = ['race', 'timing', 'sharing'];
+    const order = c.rally ? ['timing', 'race', 'sharing'] : ['race', 'timing', 'sharing'];
     return `${order
       .map(k => c.sections.find((s: SF.RaceCheckSection) => s.key === k))
       .filter(s => s && s.items.length)
@@ -208,7 +223,7 @@ const RaceCheckLib = (function (root: any) {
           `<section class="mbs-sec" data-sec="${esc(s.key)}"><div class="mbs-h" style="--c:${(COLOR as Record<string, string>)[s.level]}"><i aria-hidden="true"></i><b>${esc(s.title)}</b>${s.note ? `<small>${esc(s.note)}</small>` : ''}</div><ul>${s.items
             .map(
               (x: SF.RaceCheckItem) =>
-                `<li class="${esc(x.level)}"><i aria-hidden="true">${(mark as Record<string, string>)[x.level]}</i><span>${esc(x.title)}${x.sub && x.sub !== x.title ? `<small>${esc(x.sub)}</small>` : ''}</span>${x.fix ? `<button type="button" class="btn" data-st-go="${esc(x.fix.go)}">${esc(x.fix.label)}</button>` : '<span></span>'}</li>`
+                `<li class="${esc(x.level)}"><i aria-hidden="true">${(mark as Record<string, string>)[x.level]}</i><span>${esc(x.title)}${x.sub && x.sub !== x.title ? `<small>${esc(x.sub)}</small>` : ''}${x.inputs ? `<em class="mbs-in">${x.inputs.map(i => `<b class="${i.ok ? 'ok' : 'warn'}">${esc(i.text)}</b>`).join('')}</em>` : ''}</span>${x.fix ? `<button type="button" class="btn" data-st-go="${esc(x.fix.go)}">${esc(x.fix.label)}</button>` : '<span></span>'}</li>`
             )
             .join('')}</ul></section>`
       )

@@ -252,14 +252,18 @@ const SetupGuideLib = (function (root: any) {
   }
   const FIELD: Record<string, (v: unknown) => string> = {
     firstRallied: v => `first rallied in ${v}`,
-    rearAxleMm: v => `rear axle ${v} mm`
+    rearAxleMm: v => `rear axle ${v} mm`,
+    motorInline: () => 'motor not inline',
+    motorInlineOrAngled: () => 'motor not inline or angled',
+    rtr: () => 'ready to run'
   };
   /** why a car is outside a class: '' when it fits (or is not known) */
   const outside = (car: Rec, cls: Rec) =>
     Ev.eligible(Records.carOf(car), Records.classOf(cls))
-      .failed.map(
-        f =>
-          `${(FIELD[f.field] || (v => `${f.field} ${v}`))(f.value)}, the class allows ${Array.isArray(f.limit) ? f.limit.join('–') : `${{ '<': 'before', '<=': 'up to', '>': 'after', '>=': 'from' }[f.op as '<'] || ''} ${f.limit}`}`
+      .failed.map(f =>
+        f.op === '='
+          ? (FIELD[f.field] || (() => f.field))(f.value)
+          : `${(FIELD[f.field] || (v => `${f.field} ${v}`))(f.value)}, the class allows ${Array.isArray(f.limit) ? f.limit.join('–') : `${{ '<': 'before', '<=': 'up to', '>': 'after', '>=': 'from' }[f.op as '<'] || ''} ${f.limit}`}`
       ) // prettier-ignore
       .join(' · ');
   function yearsOf(c: Rec): string {
