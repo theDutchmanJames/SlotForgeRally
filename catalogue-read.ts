@@ -38,6 +38,29 @@ function options(entity: string, value: any = {}) {
     throw Error('Invalid catalogue cursor.');
   return { query, limit, cursor };
 }
+// The two reads of a list that filters and sorts over everything it has (Database: stages, cars, drivers, teams): `light` gives every match in name order
+// without its pictures and long texts; `ids` gives the page that is shown, in the order asked for, as it was at the revision of the light list.
+type Whole = { light: true; query: string } | { light: false; ids: string[]; revision: string };
+function whole(entity: string, value: any): Whole | null {
+  // any: untrusted IPC payload, checked field by field below
+  check(entity);
+  if (value?.light === true) return { light: true, query: options(entity, { search: value.search }).query };
+  if (value?.ids === undefined) return null;
+  const { ids, revision } = value;
+  if (
+    !Array.isArray(ids) ||
+    ids.length > 100 ||
+    ids.some(id => typeof id !== 'string' || !id || id.length > 300) ||
+    new Set(ids).size !== ids.length ||
+    typeof revision !== 'string'
+  )
+    throw Error('Invalid catalogue query.');
+  return { light: false, ids, revision };
+}
+const lightKeys = (entity: string): string[] =>
+  schema[entity].fields
+    .filter((f: { type: string }) => !['image', 'gallery', 'longtext'].includes(f.type))
+    .map((f: { key: string }) => f.key);
 function stale() {
   return Object.assign(Error('The catalogue changed. Refresh the list before continuing.'), { code: 'CATALOGUE_CHANGED' });
 }
@@ -71,8 +94,21 @@ function jsonRead(row: any, parts: string[]) {
   return value;
 }
 function jsonPage(db: Database, entity: string, value: unknown) {
-  const o = options(entity, value),
-    revision = jsonRevision(db);
+  const w = whole(entity, value),
+    revision = jsonRevision(db),
+    custom = db.listCustomFields(entity),
+    item = (row: any) => ({
+      // any: a catalogue row, read by its kind's picture fields (dynamic key)
+      record: summary(entity, row.id, (p: string[]) => jsonRead(row, p), custom),
+      hasPicture: !!row[schema[entity].image],
+      galleryCount: Array.isArray(row[schema[entity].gallery]) ? row[schema[entity].gallery].length : 0
+    });
+  if (w && !w.light) {
+    const byId = new Map(db.list(entity).map((r: SF.RecordBase) => [r.id, r]));
+    if (w.revision !== revision || w.ids.some(id => !byId.has(id))) throw stale();
+    return { items: w.ids.map(id => item(byId.get(id))), revision, next: null };
+  }
+  const o = w ? { query: w.query, limit: Infinity, cursor: null } : options(entity, value);
   if (o.cursor && o.cursor.revision !== revision) throw stale();
   const rows = db.list(entity).map((r: SF.RecordBase) => ({ row: r, label: label(entity, (p: string[]) => jsonRead(r, p)) }));
   const selected = rows
@@ -82,18 +118,19 @@ function jsonPage(db: Database, entity: string, value: unknown) {
       (a: { row: SF.RecordBase; key: string }, b: { row: SF.RecordBase; key: string }) =>
         compare(a.key, b.key) || compare(a.row.id, b.row.id)
     );
+  if (w) {
+    const keys = lightKeys(entity);
+    const light = selected.map(({ row }: { row: SF.RecordBase }) =>
+      structuredClone(Object.fromEntries([['id', row.id], ...keys.filter(k => row[k] !== undefined).map(k => [k, row[k]])]))
+    );
+    return { items: light, revision, next: null };
+  }
   const remaining = selected.filter(
     (r: { row: SF.RecordBase; key: string }) =>
       !o.cursor || compare(r.key, o.cursor.key) > 0 || (r.key === o.cursor.key && compare(r.row.id, o.cursor.id) > 0)
   );
   const page = remaining.slice(0, o.limit),
-    custom = db.listCustomFields(entity);
-  const items = page.map((r: any) => ({
-    // any: a catalogue row, read by its kind's picture fields (dynamic key)
-    record: summary(entity, r.row.id, (p: string[]) => jsonRead(r.row, p), custom),
-    hasPicture: !!r.row[schema[entity].image],
-    galleryCount: Array.isArray(r.row[schema[entity].gallery]) ? r.row[schema[entity].gallery].length : 0
-  }));
+    items = page.map((r: { row: SF.RecordBase }) => item(r.row));
   const last = page.at(-1);
   return {
     items,
@@ -111,5 +148,20 @@ function jsonRevision(db: Database) {
   db.catalogueIdentity ||= randomUUID();
   return db.catalogueIdentity + ':' + String(db.catalogueEpoch || 0);
 }
-module.exports = { ENTITIES, check, fold, key, compare, options, stale, label, summary, jsonPage, jsonPicture, jsonRevision };
+module.exports = {
+  ENTITIES,
+  check,
+  fold,
+  key,
+  compare,
+  options,
+  whole,
+  lightKeys,
+  stale,
+  label,
+  summary,
+  jsonPage,
+  jsonPicture,
+  jsonRevision
+};
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

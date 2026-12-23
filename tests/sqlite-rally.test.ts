@@ -328,6 +328,16 @@ test('a stage of another length starts its records again; the old ones stay in t
   assert.deepEqual(now(), [[24.5, 12, 25, true]]);
 });
 
+test('a typed time on a crossover stage counts for both lanes, also when the rally does not say how its lanes are used', async (t: Ctx) => {
+  const b = await open(t),
+    { crossoverMode: _mode, ...cross } = W.STAGES.find((s: Any) => s.type === 'crossover');
+  b.send('rallyEventSave', { context: 'event', event: night('n1', { stages: [{ ...cross, stage: 1 }] }) });
+  b.store.transaction(() => b.store.insert('tracks', { id: cross.id, name: cross.name, type: 'crossover', length: cross.lengthM }));
+  const typed = K.apply(K.newRun('e1', 1), { kind: 'typeTime', value: { us: 52e6, from: 'stopwatch' }, reason: 'by hand', accepts: true }, { by: 'Director', wall: DAY }, { cfg: require('../renderer/rally/stage.js').cfgFor(cross) }).run; // prettier-ignore
+  b.send('rallyRunSave', { eventId: 'n1', run: typed });
+  assert.deepEqual(b.read('records', { stageId: cross.id, classId: '' }).map((r: Any) => [r.us / 1e6, r.lapM, r.current]), [[52, cross.lengthM * 2, true]]); // prettier-ignore
+});
+
 test('what practice needs of the storage: the points of a run, a lap that got longer, the setup and the note of a run', async (t: Ctx) => {
   const b = await open(t),
     quarry = W.STAGES[1],
@@ -717,6 +727,29 @@ test('results that could not be saved go to a file that Import reads back', asyn
   assert.deepEqual([one.saved, one.importable, path.basename(one.path), path.basename(two.path)], [true, true, 'Winter Stages – Club Night 3 2026-12-22.json', 'Winter Stages – Club Night 3 2026-12-22 (2).json']); // prettier-ignore
   const bundle = JSON.parse(fs.readFileSync(one.path, 'utf8'));
   assert.ok(Transfer.check(bundle).ok);
+  // another app takes the name between looking and writing: that file stays as it is
+  const real = fs.existsSync,
+    theirs = path.join(folder, 'Winter Stages – Club Night 3 2026-12-23.json'),
+    later = { folder, version: '0.1.0', now: new Date(2026, 11, 23, 21) };
+  fs.writeFileSync(theirs, 'theirs');
+  fs.existsSync = (p: string) => p !== theirs && real(p);
+  try {
+    assert.equal(path.basename(Ipc.rescueToFile(rescue, later).path), 'Winter Stages – Club Night 3 2026-12-23 (2).json');
+  } finally {
+    fs.existsSync = real;
+  }
+  assert.equal(fs.readFileSync(theirs, 'utf8'), 'theirs');
+  // a disk that is full leaves no half file
+  const write = fs.writeFileSync;
+  fs.writeFileSync = () => {
+    throw Error('ENOSPC');
+  };
+  try {
+    assert.deepEqual(Ipc.rescueToFile(rescue, later), { saved: false, error: 'ENOSPC' });
+  } finally {
+    fs.writeFileSync = write;
+  }
+  assert.equal(fs.readdirSync(folder).length, 4);
   // two of them were saved after all: only the other is added
   b.send('rallyEventSave', { event: f.event, rulebook: f.rulebook, audit: f.audit });
   for (const { run } of f.runs.slice(0, 2)) b.send('rallyRunSave', { eventId: 'winter-3', run });

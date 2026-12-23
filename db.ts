@@ -87,6 +87,35 @@ function writeAtomic(file: string, text: string) {
   renameSyncWithRetry(tmp, file);
 }
 
+// A new file that nobody else has: `base`.json, or `base` (2).json and so on. The name is taken while the file is made ('wx'), so two apps that write at the
+// same moment never get the same one, and a file that is there is never written over. -> its path
+function writeNew(folder: string, base: string, text: string): string {
+  for (let n = 1; ; n++) {
+    const file = path.join(folder, `${base}${n > 1 ? ` (${n})` : ''}.json`);
+    let fd: number;
+    try {
+      fd = fs.openSync(file, 'wx');
+    } catch (e: unknown) {
+      if ((e as NodeJS.ErrnoException).code === 'EEXIST' && n < 1000) continue;
+      throw e;
+    }
+    let done = false;
+    try {
+      fs.writeFileSync(fd, text);
+      try {
+        fs.fsyncSync(fd);
+      } catch {
+        /* not every file system can flush */
+      }
+      done = true;
+    } finally {
+      fs.closeSync(fd);
+      if (!done) fs.rmSync(file, { force: true }); // (a half file, of this call only)
+    }
+    return file;
+  }
+}
+
 // The same, without making the program wait for the disk (1.60.0): the writing and the flushing are done by the system's helper threads. The race save is written like this every
 // few seconds in a race: on an SD card (a Raspberry Pi) flushing to the disk can take a long time, and a program that waits for it makes the window stutter.
 async function writeAtomicAsync(file: string, text: string) {
@@ -289,6 +318,7 @@ class Database {
   declare static approxSize: typeof approxSize;
   declare static settingsFileOf: typeof settingsFileOf;
   declare static slicesOf: typeof slicesOf;
+  declare static writeNew: typeof writeNew;
   // (TypeScript: the fields the methods set, type-only; typed later)
   declare bg: boolean;
   declare catalogueEpoch: number | undefined;
@@ -1161,6 +1191,7 @@ Database.renameSyncWithRetry = renameSyncWithRetry; // (2.4.0 review)
 Database.LatestWriter = LatestWriter;
 Database.approxSize = approxSize;
 Database.settingsFileOf = settingsFileOf;
+Database.writeNew = writeNew;
 Database.slicesOf = slicesOf; // (the backups, exports and PDFs that main.js writes are written the same way)
 module.exports = Database;
 export type { Database }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3; the class is exported as a type for the files that require it)

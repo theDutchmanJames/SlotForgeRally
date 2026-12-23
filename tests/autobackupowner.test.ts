@@ -73,6 +73,32 @@ test('two profiles with one folder: each keeps its own newest, also when one of 
   assert.deepEqual([p.by('first'), p.by('second')], [2, 2]);
 });
 
+test('a backup that had to wait for a car clears only its own files', async (t: Ctx) => {
+  const p = place(t),
+    { createRallyGuard } = require('../rally-guard.js');
+  for (const n of OLD) fs.writeFileSync(path.join(p.folder, n), '{}');
+  await p.profile('other').run(2);
+  let ab: Any = null;
+  const guard = createRallyGuard({ awakeOn: () => true, keepAwake: () => () => {}, onQuiet: () => ab.poke() }),
+    car = (driving: boolean) => ({ eventId: 'n', name: 'Night', cars: [{ stage: 1, no: '7', driving }] }),
+    a = p.profile('a', { busy: () => (guard.driving() ? 'a car is driving' : '') });
+  ab = a.ab;
+  await a.run(2);
+  const mine = p.names().filter(n => AB.madeBy(path.join(p.folder, n)) === ab.status().installation),
+    before = p.names();
+  // the next one is due (a day later) while a car drives: nothing is made and nothing goes
+  fs.writeFileSync(path.join(a.home, 'auto-backup.json'), JSON.stringify({ lastAt: '2026-10-30T19:00:00.000Z', ok: true }));
+  guard.set(car(true));
+  assert.deepEqual(await ab.tick(), { skipped: 'a car is driving' });
+  assert.deepEqual([ab.status().waiting, p.names()], ['a car is driving', before]);
+  // the car is off its stage: the backup is made, and only the oldest of its own goes
+  guard.set(car(false));
+  await ab.idle();
+  assert.equal(ab.status().waiting, '');
+  assert.deepEqual(before.filter(n => !p.names().includes(n)), [mine[0]]); // prettier-ignore
+  assert.deepEqual([p.by('a'), p.by('other')], [2, 2]);
+});
+
 test('a lost or damaged state: the id file knows the own backups again; without both files nothing old is removed', async (t: Ctx) => {
   const p = place(t);
   await p.profile('a').run(3);

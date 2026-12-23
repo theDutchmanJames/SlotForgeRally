@@ -10,6 +10,8 @@ declare namespace SF {
     no: number;
     stageId: string;
     variant: string;
+    /** metres of one lap of the stage when it was driven (a crossover: both lanes); null: nobody wrote it down */
+    lapM: number | null;
     driverId: string;
     carId: string;
     classId: string;
@@ -70,9 +72,15 @@ declare namespace SF {
     /** faster than the one before; null: the first */
     byUs: number | null;
   }
+  /** the runs of a stage on one length */
   interface LibraryStageStats {
     variant: string;
+    lapM: number | null;
     runs: number;
+    /** the runs on another length, which are in none of these figures */
+    left: number;
+    /** of these runs: the ones without a length */
+    unknown: number;
     timed: number;
     maxTimes: number;
     events: number;
@@ -89,6 +97,8 @@ declare namespace SF {
     stageId: string;
     variant: string;
     runs: number;
+    /** the runs on another length of the stage: not in these figures */
+    left: number;
     maxTimes: number;
     stageWins: number;
     avgUs: number | null;

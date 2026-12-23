@@ -1,8 +1,7 @@
 name: Desktop builds
 
+# Started by hand only (Actions, Desktop builds, Run workflow); docs/DESKTOP-RELEASES.md has the steps of a release.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -18,17 +17,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+  group: desktop-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 env:
-  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+  RELEASE_TAG: ${{ inputs.release_tag }}
   CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
   build:
-    # Releases assembled from a verified manual run already have their downloads.
-    if: github.event_name != 'release' || !contains(github.event.release.body, '<!-- desktop-downloads-verified -->')
+    # Nothing here runs by itself: only by hand, and only once the repository variable SLOTFORGE_RELEASES is 'on'.
+    if: vars.SLOTFORGE_RELEASES == 'on'
     name: Build and test ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -51,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.release.tag_name || inputs.release_tag || github.sha }}
+          ref: ${{ inputs.release_tag || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -99,7 +98,7 @@ jobs:
   publish:
     name: Add verified release downloads
     needs: build
-    if: github.event_name == 'release' || (inputs.upload_to_release && inputs.release_tag != '')
+    if: vars.SLOTFORGE_RELEASES == 'on' && inputs.upload_to_release && inputs.release_tag != ''
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:
@@ -107,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.release.tag_name || inputs.release_tag }}
+          ref: ${{ inputs.release_tag }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:

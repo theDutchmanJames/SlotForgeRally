@@ -4,9 +4,9 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'] as const; // prettier-ignore
 // (mycard: the service card of one car, for the phone that follows it and nobody else: it needs the number of the car, see cutter)
-// (effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
+// (maps: the pictures of the stages; effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
 type Part = (typeof PARTS)[number];
 
 // what the pages of livephones.ts read (tests/rallycut.test.ts draws every page from its cut and from the whole frame: the same page)
@@ -31,7 +31,7 @@ const WIDGET: Record<string, readonly Part[]> = {
   rasplitboard: ['run', 'last', 'rows'],
   rasplitbar: ['run', 'best', 'records', 'practice'],
   raprov: ['run', 'last', 'turn', 'rows', 'records'],
-  rastageinfo: ['records', 'device', 'practice'],
+  rastageinfo: ['records', 'maps', 'device', 'practice'],
   rastagecard: ['run', 'turn', 'best', 'records'],
   raresult: ['last', 'rows', 'effects'],
   racar: ['run', 'turn'],
@@ -75,7 +75,7 @@ const WIDGET: Record<string, readonly Part[]> = {
 // (Fuel Load as a service card reads the service and not the tank)
 const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'].includes(p)); // prettier-ignore
+const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard'].includes(p)); // prettier-ignore
 let timing: Set<string> | null = null;
 const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly Part[] => {
   if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
@@ -91,7 +91,7 @@ const FINISH = ['rastageinfo', 'rastate', 'raresult', 'rasplitbar', 'rastageresu
 // ---- the cut ----
 const NO_LIGHTS = { startUs: null, green: false, jump: false } as const;
 // (only what is named here goes out: a field that a later version adds to the frame stays home until it has its part)
-const STAGE = ['stage', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands'] as const; // prettier-ignore
+const STAGE = ['stage', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands', 'picture'] as const; // prettier-ignore
 // a result without what the game systems did to it
 function plainResult<R extends SF.RallyFrameResult>(r: R): R {
   const { shown: _shown, ...rest } = r;
@@ -120,6 +120,7 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   if (!has('rows')) out.rows = [];
   if (!has('best')) Object.assign(out, { best: null, classBest: {} });
   if (!has('records')) Object.assign(out, { record: null, classRecords: {} });
+  if (!has('maps')) delete out.picture;
   if (!has('device')) out.device = null;
   if (!has('power')) out.power = null;
   if (!has('commands')) out.commands = [];

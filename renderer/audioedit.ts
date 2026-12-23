@@ -442,8 +442,9 @@ function drawAudioSetEditor(box: HTMLElement) {
   $('au-vcopy').onclick = async () => {
     try {
       await navigator.clipboard.writeText($('au-vtext').value);
-      $('au-vmsg').textContent = 'Copied.';
+      if ($('au-vmsg')) $('au-vmsg').textContent = 'Copied.';
     } catch (e) {
+      if (!$('au-vtext')) return; // (another page was opened meanwhile)
       $('au-vtext').select();
       $('au-vmsg').textContent = 'Select the text and copy it (Ctrl+C).';
     }

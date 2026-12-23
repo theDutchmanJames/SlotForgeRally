@@ -122,12 +122,26 @@ async function play(x: Any) {
   assert.equal(tables(database(data), id).counting, 21);
 
   say('the backup');
+  // (a backup of another copy of the app in the same folder: the page says who clears it, and its button opens the folder)
+  const { shell } = require('electron'),
+    folder = path.join(data, 'documents', 'SlotForge Rally backups'),
+    theirs = path.join(folder, 'SlotForge-Rally-auto-2026-10-01-200000.json');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(theirs, '{"app":"slotforge-rally-backup","appVersion":"1","date":"","data":{}}');
+  let opened = '';
+  shell.openPath = async (p: string) => ((opened = p), '');
   await tab('settings');
   await press('Backups and storage', 900);
+  await has('by another installation', 'The app never removes backups by another installation: clear out the old ones by hand once, in the folder.');
+  await click('.bv-note [data-ab-open]');
+  await until(() => opened === folder, 'the button opens the folder');
+  assert.ok(fs.existsSync(theirs));
+  await run(`document.querySelector('.bv-note').scrollIntoView({block:'center'});`);
+  await shot('7-other-installation');
   await click('#bk-save', 500);
   await until(`/Backup saved|Could not/.test(document.body.innerText)`, 'the backup', 60000);
   await has('Backup saved');
-  await shot('7-backup');
+  await shot('8-backup');
   night.backup = path.join(files, fs.readdirSync(files).filter((f: string) => /backup/i.test(f) && f.endsWith('.json')).pop()!);
   night.rows = Sums.count(database(data), night.id, [night.no[night.withdrawn]]).rows;
   night.real = { id, rows: mine.rows };

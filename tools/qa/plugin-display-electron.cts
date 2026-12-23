@@ -39,7 +39,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setContentSize(1280,950);
   // Real race/share path, including a plugin shown only on the second layout.
   await run(`const james=await api.add('drivers',{name:'James'}),sam=await api.add('drivers',{name:'Sam'});state.tab='race';state.race={setup:{id:'display-qa',name:'Plugin display race',sessionType:'race',laps:20,firstLap:'count',lightsMin:0,lightsMax:0,layout2:qaSaved.id},track:{id:'qa-track',name:'Plugin Raceway',lanes:2,minLap:0},rows:[{driverId:james.id},{driverId:sam.id}]};await render();live.actions.start();`);await until(`return live.phase==='running';`);
-  await assert.rejects(run(`await api.pluginDisplayTool({plugin:'example.race-display',item:'estimate',settings:{}});`),/Finish the race/);
+  await assert.rejects(run(`await api.pluginDisplayTool({plugin:'example.race-display',item:'estimate',settings:{}});`),/Finish that before/);
   await until(`const v=await api.liveGet();return Object.values(v.dyn?.pluginViews||{}).some(x=>JSON.stringify(x).includes('Plugin Raceway'));`);
   await run('await api.liveOpen();');await wait(800);const second=BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');const run2=(s: string)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
   await run2(`document.querySelector('[data-page="timing"], [data-tile="timing"]')?.click();`);

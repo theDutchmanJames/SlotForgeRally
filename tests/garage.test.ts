@@ -57,6 +57,28 @@ const ctx = (o: Record<string, unknown> = {}) => ({
   ...o
 });
 
+test('a long list: the filters, the sort and the figures go over all of it, the pages come after that', () => {
+  // (300 cars; the only Classic is number 220 by name, so on page 5 of the list, and it has the most runs)
+  const cars: GarageItem[] = Array.from({ length: 300 }, (_, n) => ({ id: 'c' + n, name: 'Car ' + n, raceClass: n === 219 ? 'cl' : 'mo' })),
+    c = ctx({ stat: (i: GarageItem) => ({ runs: i.id === 'c219' ? 9 : 1 }) }),
+    shown = (filter: string, sort: string, index = 0) => G.pageOf('slotcars', G.sortItems('slotcars', sort, G.filterItems('slotcars', filter, cars, c), c), index),
+    ids = (p: { rows: GarageItem[] }) => p.rows.map(i => i.id); // prettier-ignore
+  const five = shown('all', 'name', 4);
+  assert.deepEqual([five.index, five.of, five.from, five.rows.length], [4, 7, 193, 48]);
+  assert.ok(ids(five).includes('c219') && !ids(shown('all', 'name')).includes('c219'));
+  assert.equal(G.filters('slotcars', cars, c).find((f: { label: string }) => f.label === 'Classic').n, 1);
+  assert.deepEqual(ids(shown('class:cl', 'name', 4)), ['c219'], 'the filter finds it; a page past the end is the last one');
+  assert.equal(ids(shown('all', 'runs'))[0], 'c219', 'the sort brings it to the first page');
+  const sum = G.summary('slotcars', cars, c);
+  assert.match(sum, /<b>300<\/b>cars</);
+  assert.match(sum, /<b>1<\/b>Classic</);
+  assert.match(sum, /<b>308<\/b>stage runs</);
+  assert.deepEqual(
+    [shown('all', 'name', 6).rows.length, G.pageOf('drivers', cars, 2).rows.length, G.pageOf('teams', [], 3).of],
+    [12, 100, 1]
+  );
+});
+
 test('the filters with their counts, and the sorts', () => {
   const cars = [
     { id: 'a', name: 'A', raceClass: 'cl', rtr: 'yes' },

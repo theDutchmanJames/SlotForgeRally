@@ -23,7 +23,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setContentSize(1440,1000);await run(`state.settings.theme='dark';applyTheme();state.tab='race';state.race={setup:qaSetup,track:qaTrack,rows:[{driverId:qaJames.id},{driverId:qaSam.id}]};await render();ck(live.engine().cfg.rulePlugin.settings.target===10,'Frozen settings');`);await shot('ready');
   await run('live.actions.start();');await until(`return live.phase==='running';`);await wait(1200);
   await run(`live.lapBtns[0].b.click();live.lapBtns[1].b.click();const e=live.engine();ck(e.cars.every(c=>c.laps.length===1),'Both lap buttons use shared crossing');ck(e.cars.every(c=>e.pluginTimeOf(c)===2000),'Rule time applied');ck(e.cars.every(c=>c.laps[0]<10000&&c.best===c.laps[0]),'Raw best unchanged');`);
-  await assert.rejects(run(`await api.pluginRulePrepare(qaPlugin.manifest.id);`),/Finish the race/);
+  await assert.rejects(run(`await api.pluginRulePrepare(qaPlugin.manifest.id);`),/Finish that before/);
   await until(`return (await api.getResume())?.race?.rulePlugin?.digest===qaPlugin.digest;`);
   await until(`return (await api.getResume())?.eng?.cars?.[0]?.laps?.length===1;`);
   await run(`window.qaRecovery=await api.getResume();`);

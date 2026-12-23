@@ -411,6 +411,10 @@ async function setTimingHw(id: string): Promise<boolean | void> {
     Dialog.alert('Finish or leave the race before changing its timing hardware.');
     return false;
   }
+  if (old !== id && typeof HallControl !== 'undefined' && HallControl.active()) {
+    Dialog.alert('Close the rally first (Hall Control, Tools, Close this rally) before you change what times the lap race.');
+    return false;
+  }
   state.settings = await api.setSettings({ timingHw: id });
   {
     const sel = document.getElementById('hw-use'),
@@ -497,7 +501,8 @@ async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?:
   try {
     state.settings = await api.setSettings(patch);
     // (only an interface of the lap race can count its laps)
-    if (o.lap !== false && Hardware.TIMING.some(t => t[0] === id) && (await setTimingHw(id)) === false) return { ok: true };
+    const rally = typeof HallControl !== 'undefined' && HallControl.active(); // (a device that is plugged in again during a rally times its stages, and nothing else)
+    if (!rally && o.lap !== false && Hardware.TIMING.some(t => t[0] === id) && (await setTimingHw(id)) === false) return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e && (e as Error).message ? (e as Error).message : e).replace(/^.*Error: /, '') };
   }
@@ -741,6 +746,8 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'how the computer and the app are doing',
       `<div class="field" style="max-width:640px"><label class="inline"><input id="layerswitch" type="checkbox"${Depth.layersOn(S) ? ' checked' : ''}> Draw the changing text of each widget on its own layer</label>
       <span class="muted hint">Makes the race screen much lighter for the graphics card, most of all on a slow computer such as a Raspberry Pi: when a number changes, only that number is drawn again, not the whole page with every shadow. The look stays the same, but text can be a little softer on some Windows computers: switch this off if you see that. It applies to the race screen and the Live Race pages.</span></div>
+      <div class="field" style="max-width:640px"><label class="inline"><input id="rallyawake" type="checkbox"${S.rallyAwake === false ? '' : ' checked'}> Keep the computer awake while a rally is open</label>
+      <span class="muted hint">The computer and its screen do not go to sleep while a rally is open in Hall Control: sleep would stop the timing. When you close the rally or the app, the computer sleeps as it is set up in the system. Closing the lid of a laptop can still put it to sleep.</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="bgsave" type="checkbox"${S.backgroundSave === false ? '' : ' checked'}> Save changes to the database in the background</label>
       <span class="muted hint">When you save a driver, a slotcar, a race setup or a finished race, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="perfswitch" type="checkbox"${S.perfLine ? ' checked' : ''}> Show the Performance line on the race screen</label>
@@ -791,11 +798,11 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       $('diagmsg').textContent = '';
       try {
         const r = await api.diagnosticsSave();
-        $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
+        if ($('diagmsg')) $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
       } catch (error: unknown) {
-        $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
+        if ($('diagmsg')) $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
       } finally {
-        $('diagsave').disabled = false;
+        if ($('diagsave')) $('diagsave').disabled = false;
       }
     };
   $('uiscale').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
@@ -829,6 +836,9 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     state.settings = await api.setSettings({ distanceUnit: Speed.distUnitOf({ distanceUnit: ev.target.value }) });
     renderSettings();
   };
+  $('rallyawake').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
+    state.settings = await api.setSettings({ rallyAwake: !!ev.target.checked });
+  }; // (the main process follows at once: rally-guard.ts)
   $('bgsave').onchange = async (ev: SF.DomEventOn<HTMLInputElement>) => {
     state.settings = await api.setSettings({ backgroundSave: !!ev.target.checked });
   }; // (1.61.2: the core reads it from the settings at once)
@@ -1059,6 +1069,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     const el = document.getElementById('net-info');
     if (!el) return;
     const st = api.netStatus ? await api.netStatus() : null;
+    if (el.isConnected === false) return; // (another page was opened meanwhile)
     if (!st) {
       el.innerHTML = '';
       return;
@@ -1080,7 +1091,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     const st = api.netStatus ? await api.netStatus() : null,
       u = st && st.urls && st.urls[Number(b.dataset.qrpdf)],
       msg = document.getElementById('net-msg');
-    if (!u) return;
+    if (!u || !msg) return;
     msg.textContent = 'Making the PDF...';
     try {
       const name = (state.settings.appName || '').trim() || DEFAULT_NAME;
@@ -1121,6 +1132,7 @@ function bindNetAccess(after?: () => Promise<unknown>) {
     clearInterval(pairTimer);
     try {
       const p = await api.netPair();
+      if (el.isConnected === false) return; // (another page was opened meanwhile)
       if (p.error) {
         el.innerHTML = `<p class="error" role="alert">${esc(p.error)}</p>`;
         return;
@@ -1419,9 +1431,15 @@ function bootFailed(e?: Error) {
     return LiveView.mount(view, { second: true }); // (the second screen keeps its own size)
   }
   if (typeof UpdateUI !== 'undefined') UpdateUI.start(UPDATE_UI); // (2.4.0: a newer version opens a window by itself, once at the start)
-  if (api.onUnsavedQuery) api.onUnsavedQuery(() => (typeof unsavedDrafts === 'function' ? unsavedDrafts() : [])); // (closing the window asks first when an editor has unsaved changes)
+  if (api.onUnsavedQuery)
+    api.onUnsavedQuery(() => {
+      if (typeof HallControl !== 'undefined') HallControl.tellMain(); // (the cars on the stages as they are now)
+      return typeof unsavedDrafts === 'function' ? unsavedDrafts() : [];
+    }); // (closing the window asks first when an editor has unsaved changes)
+  if (typeof HallControl !== 'undefined') api.onRallyFlush?.(HallControl.flush);
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
   applyUiScale();
+  if (typeof RallyArt !== 'undefined') void RallyArt.load(); // (the badges of the classes and the pictures of the stages)
   if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
   if (typeof LiveHost !== 'undefined') LiveHost.boot(); // (the live screens and the phones get the rally from here)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a

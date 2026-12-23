@@ -51,6 +51,8 @@ const STAGE_FIELDS = [
 
 // ---- a class, a driver, a car ----
 const CLASS_FIELDS = [
+  { key: 'badge', label: 'Letters on the badge', type: 'text', optional: true, maxLength: 3, hint: 'One to three, in place of the dot. Not used when the badge has a picture.' }, // prettier-ignore
+  { key: 'badgePicture', label: 'Picture on the badge', type: 'image', optional: true },
   { key: 'yearFrom', label: 'First rallied in or after', type: 'number', min: 1900, max: 2100, step: 1, optional: true, hint: 'The year the real car first rallied. Empty: no lower limit.' }, // prettier-ignore
   { key: 'yearTo', label: 'First rallied in or before', type: 'number', min: 1900, max: 2100, step: 1, optional: true },
   { key: 'rearAxleMax', label: 'Widest rear axle (mm)', type: 'number', min: 0, step: 'any', optional: true, hint: 'Measured over the tyres at scrutineering. Empty: no limit.' }, // prettier-ignore

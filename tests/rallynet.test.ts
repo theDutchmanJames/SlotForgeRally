@@ -251,6 +251,43 @@ test('a picture goes over the network once: the rally holds its address, and onl
   p.close();
   phone.close();
 });
+test('the picture of a stage and of a class badge go as an address too, once', async () => {
+  const pic = (s: string) => 'data:image/png;base64,' + Buffer.from(s).toString('base64'),
+    f = {
+      ...now.frame,
+      classes: now.frame.classes.map((c: Any, i: number) =>
+        i === 0 ? { ...c, badge: { picture: pic('badge') } } : i === 1 ? { ...c, badge: { picture: 'data:text/html,<b>' } } : c
+      ),
+      stages: now.frame.stages.map((s: Any) => ({ ...s, picture: pic('stage ' + s.stage) }))
+    };
+  whole.frame = f;
+  layouts['rally-stage-side'] = { widgets: [{ type: 'rastageinfo' }] };
+  const p = await follow('Tizen'),
+    phone = await follow();
+  await post('/api/here', { id: p.id, view: 'screen', of: screens[0].id });
+  await quiet();
+  const at = /^\/api\/picture\/[0-9a-f]{32}$/,
+    held = heldBy(p);
+  assert.match(held.classes[0].badge.picture, at);
+  assert.equal(held.classes[1].badge, undefined, 'what is not a picture is not passed on');
+  assert.match(held.stages[1].picture, at);
+  assert.equal(await (await get(held.stages[1].picture)).text(), 'stage 2');
+  assert.equal(await (await get(held.classes[0].badge.picture)).text(), 'badge');
+  assert.ok(!JSON.stringify([p.events, phone.events]).includes('data:'), 'no picture in a message');
+  assert.equal(heldBy(phone).stages[1].picture, undefined, 'a phone page shows no stage picture');
+  // one stage changed: its picture and the classes are not sent again, and its address still answers
+  const n = p.events.length;
+  whole.frame = { ...f, rev: f.rev + 1, stages: f.stages.map((s: Any, i: number) => (i === 1 ? { ...s, surface: 'wet' } : s)) };
+  server.rally({ t: 'beat', sid: 's', rate: 1, rev: f.rev + 1, at: f.at });
+  await quiet();
+  assert.equal(p.events[n][1].t, 'patch');
+  assert.equal(p.events[n][1].patch.set?.classes, undefined);
+  assert.equal(heldBy(p).stages[1].surface, 'wet');
+  assert.equal((await get(heldBy(p).stages[1].picture)).status, 200);
+  whole.frame = now.frame;
+  p.close();
+  phone.close();
+});
 test('the fields of a command', () => {
   const c = (more: Any) => N.cleanRallyCommand({ stage: 1, commands: ['start'], args: {}, ...more }),
     a = (command: string, args: Any) => c({ commands: [command], args });

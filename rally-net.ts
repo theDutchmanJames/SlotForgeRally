@@ -104,12 +104,16 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
   const F: { diff(a: SF.RallyFrame, b: SF.RallyFrame): SF.RallyFramePatch | null } = require('./renderer/rallyframe');
   const viewers = new Map<string, Follower>(),
     channels = new Map<string, Channel>();
-  // ---- the pictures of drivers, cars, teams and makes ----
+  // ---- the pictures of drivers, cars, teams and makes, of the badges of the classes and of the stages ----
   // A phone gets a short address instead of the picture: it asks for each one once and keeps it, and no patch carries a picture again.
   const PICTURES = ['picture', 'avatar', 'makeLogo', 'teamPicture'] as const;
   const shots = new Map<string, { type: string; data: Buffer }>(),
     addressOf = new Map<string, string>(); // (by the picture itself)
-  let carsOf: { from: SF.RallyFrame['cars']; to: SF.RallyFrame['cars'] } | null = null;
+  let carsOf: { from: SF.RallyFrame['cars']; to: SF.RallyFrame['cars'] } | null = null,
+    classesOf: { from: SF.RallyFrame['classes']; to: SF.RallyFrame['classes'] } | null = null,
+    maps = '';
+  // (a stage that did not change stays the same object: the cuts go by that)
+  let stageOf = new WeakMap<SF.RallyFrameStage, SF.RallyFrameStage>();
   function address(src: string): string {
     if (!src.startsWith('data:')) return src;
     let a = addressOf.get(src);
@@ -130,7 +134,8 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     }
   };
   function linked(f: SF.RallyFrame): SF.RallyFrame {
-    if (carsOf?.from !== f.cars) {
+    const pics = f.stages.map(s => s.picture || '').join('\n');
+    if (carsOf?.from !== f.cars || classesOf?.from !== f.classes || maps !== pics) {
       const seen = new Set<string>();
       const to = Object.fromEntries(
         Object.entries(f.cars).map(([id, c]) => {
@@ -143,11 +148,28 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
           return [id, out];
         })
       );
+      const classes = f.classes.map(c => {
+        if (!c.badge?.picture) return c;
+        seen.add(c.badge.picture);
+        const picture = address(c.badge.picture);
+        return { ...c, badge: picture ? { picture } : undefined };
+      });
+      for (const s of f.stages) if (s.picture) seen.add(s.picture);
       // (a picture nobody has any more is let go)
       for (const [src, a] of addressOf) if (!seen.has(src)) (addressOf.delete(src), shots.delete(a.slice(-32)));
-      carsOf = { from: f.cars, to };
+      // (the old object when only something else changed, so no patch sends it again)
+      carsOf = { from: f.cars, to: carsOf?.from === f.cars ? carsOf.to : to };
+      classesOf = { from: f.classes, to: classesOf?.from === f.classes ? classesOf.to : classes };
+      if (maps !== pics) stageOf = new WeakMap();
+      maps = pics;
     }
-    return { ...f, cars: carsOf.to };
+    const stages = f.stages.map(s => {
+      if (!s.picture) return s;
+      let to = stageOf.get(s);
+      if (!to) stageOf.set(s, (to = { ...s, picture: address(s.picture) }));
+      return to;
+    });
+    return { ...f, cars: carsOf.to, classes: classesOf!.to, stages };
   }
   // ---- what a device may see (rally-cut.ts) ----
   function channelOf(parts: string[], car = ''): Channel {

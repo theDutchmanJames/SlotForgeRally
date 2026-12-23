@@ -5,6 +5,9 @@ declare namespace SF {
   interface ApiGenerated { // any: untrusted IPC payload (a method not typed by hand yet in api.d.ts: what it sends goes to main as it is, and its answer is main's)
     /** sends 'startup:ready' */
     startupReady?(): void;
+    micOpen?(): any;
+    /** asks 'mic:close' */
+    micClose?(): Promise<any>;
     /** asks 'plugins:displayCatalog' */
     pluginDisplayCatalog?(): Promise<any>;
     /** asks 'plugins:ruleCatalog' */
@@ -279,6 +282,9 @@ declare namespace SF {
     onScreenSet(f: any): any;
     /** sends 'rally:live' */
     rallyLive?(m: any): void;
+    /** sends 'rally:open' */
+    rallyOpen?(m: any): void;
+    onRallyFlush?(f: any): any;
     /** asks 'rally:live-get' */
     rallyLiveGet(): Promise<any>;
     onRallyLive(f: any): any;

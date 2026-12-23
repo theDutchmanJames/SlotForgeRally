@@ -24,7 +24,7 @@ function mountManager(box: HTMLElement, e: string) {
   managerLoads.set(box, entry);
   return entry.promise;
 }
-async function mountManagerPage(box: any, e: SF.Entity) {
+async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void> {
   // any: the page's box; its handlers read the element they come from
   const run = ++subRun;
   stopCataloguePictures();
@@ -39,38 +39,17 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   let s = state.schema[e];
   const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e); // (2.4.0, "Garage": tracks, drivers, teams and slotcars as cards that say what they are)
   if (run !== subRun || box.isConnected === false) return;
-  const paged = VIEW_ENTITIES.includes(e) && typeof api.catalogue === 'function';
-  if (!cataloguePages.has(e)) cataloguePages.set(e, { search: '', cursors: [null], index: 0 });
-  const paging = cataloguePages.get(e);
-  let page = null,
-    pageNotice = '';
-  async function fetchPage() {
-    try {
-      return await api.catalogue!(e, {
-        search: paging.search,
-        limit: garage && e !== 'slotcars' ? 100 : 48,
-        cursor: paging.cursors[paging.index]
-      });
-    } catch (error: unknown) {
-      if (run !== subRun) return null;
-      if (!/catalogue changed/i.test((error as Error).message) || paging.index === 0) throw error;
-      paging.cursors = [null];
-      paging.index = 0;
-      pageNotice = 'The catalogue changed. Showing the first page.';
-      return api.catalogue!(e, { search: paging.search, limit: garage && e !== 'slotcars' ? 100 : 48 });
-    }
-  }
-  const [listed, custom] = await Promise.all([paged ? fetchPage() : api.list(e), s.extra === false ? [] : api.customFields(e)]);
+  const paged = garage && typeof api.catalogue === 'function';
+  if (!cataloguePages.has(e)) cataloguePages.set(e, { search: '', index: 0 });
+  const paging = cataloguePages.get(e)!;
+  const [listed, custom] = await Promise.all([
+    paged ? api.catalogue!(e, { search: paging.search, light: true }) : api.list(e),
+    s.extra === false ? [] : api.customFields(e)
+  ]);
   if (run !== subRun || box.isConnected === false) return;
-  if (paged) page = listed;
-  const storedItems = paged
-    ? page.items.map(({ record, hasPicture, galleryCount }: { record: SF.RecordBase; hasPicture: boolean; galleryCount: number }) => ({
-        ...record,
-        ...(hasPicture ? { [s.image]: { _cataloguePicture: true, id: record.id } } : {}),
-        ...(s.gallery && galleryCount ? { [s.gallery]: { _catalogueGallery: galleryCount } } : {})
-      }))
-    : listed;
-  const items = paged ? storedItems : databaseOrdered(e, storedItems);
+  // (a list with pages: every record without its pictures, in name order. The filters, the sort and the figures go over all of them; only the page that is
+  // shown is read whole, below)
+  const items = paged ? listed.items : databaseOrdered(e, listed);
   if (run !== subRun) return;
   state.custom[e] = custom;
   if (e === 'racesetups') state.rulePlugins = api.pluginRuleCatalog ? await api.pluginRuleCatalog() : [];
@@ -96,7 +75,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   // (2026-12) the logos of the car makes, and how many cars each make has (the car's form says it)
   if (e === 'slotcars' && typeof CarMakers !== 'undefined') {
     await CarMakers.load(true);
-    CarMakers.noteCars(paged ? [] : items); // (a library shown a page at a time: no count, the form says it without one)
+    CarMakers.noteCars(items);
   }
   // the figures of the cards: runs, stage wins and records, from the rallies
   if (garage && !state.refs.raceclasses) state.refs.raceclasses = await api.list('raceclasses');
@@ -106,14 +85,14 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     pagingBusy = false;
   const fullItem = async (id: string) => {
     const request = ++detailRequest,
-      item = paged ? await api.getRecord!(e, id) : storedItems.find((c: SF.RecordBase) => c.id === id);
+      item = paged ? await api.getRecord!(e, id) : items.find((c: SF.RecordBase) => c.id === id);
     if (request !== detailRequest || run !== subRun || box.isConnected === false) return null;
     return item;
   };
   const viewItem = (id: string) => {
     if (typeof LibraryPages !== 'undefined' && LibraryPages.cards(e)) return LibraryPages.show(e, id, box);
     if (!paged) {
-      const item = storedItems.find((c: SF.RecordBase) => c.id === id);
+      const item = items.find((c: SF.RecordBase) => c.id === id);
       if (item) openView(e, item);
       return;
     }
@@ -334,7 +313,34 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   const gxShown = garage ? Garage.sortItems(e, gxSort, Garage.filterItems(e, gxFilter, items, gx), gx) : [];
   if (garage && !garageView.picked.has(e)) garageView.picked.set(e, new Set());
   const gxPicked = garage ? garageView.picked.get(e) : null;
-  if (gxPicked) for (const id of [...gxPicked]) if (!items.some((i: SF.RecordBase) => i.id === id)) gxPicked.delete(id);
+  // the page that is shown, out of all that are left after the filter and the sort
+  const pages = paged ? Garage.pageOf(e, gxShown, paging.index) : { rows: gxShown, index: 0, of: 1, from: 1 };
+  let gxRows = pages.rows;
+  if (paged) {
+    let page;
+    try {
+      page = await api.catalogue!(e, { ids: gxRows.map((i: SF.RecordBase) => i.id), revision: listed.revision });
+    } catch (error: unknown) {
+      if (run !== subRun) return;
+      if (!/catalogue changed/i.test((error as Error).message) || again >= 2) throw error;
+      return void (await mountManagerPage(box, e, again + 1)); // (a record was saved between the two reads)
+    }
+    if (run !== subRun || box.isConnected === false) return;
+    paging.index = pages.index;
+    gxRows = page.items.map(
+      ({ record, hasPicture, galleryCount }: { record: SF.RecordBase; hasPicture: boolean; galleryCount: number }) => ({
+        ...record,
+        ...(hasPicture ? { [s.image]: { _cataloguePicture: true, id: record.id } } : {}),
+        ...(s.gallery && galleryCount ? { [s.gallery]: { _catalogueGallery: galleryCount } } : {})
+      })
+    );
+  }
+  if (gxPicked) {
+    const known = new Set(items.map((i: SF.RecordBase) => i.id));
+    for (const id of [...gxPicked]) if (!known.has(id)) gxPicked.delete(id);
+  }
+  // (what is chosen on every page of what the filter leaves: the bar counts these and does its work with these)
+  const gxChosen = () => gxShown.filter((i: SF.RecordBase) => gxPicked.has(i.id));
   const gxPicture = (i: any) => {
     // any: dynamic key (a record of any kind, read by its schema's keys)
     const img = s.image && i[s.image],
@@ -378,12 +384,12 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             plural: s.plural.toLowerCase()
           })
         : mode === 'grid'
-          ? `<div class="gx-grid">${gxShown.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
-          : `${Garage.bulkHtml(e, gxPicked.size)}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
+          ? `<div class="gx-grid">${gxRows.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
+          : `${Garage.bulkHtml(e, gxChosen().length)}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
               e,
               gxCols,
-              gxShown.length > 0 && gxShown.every((i: SF.RecordBase) => gxPicked.has(i.id))
-            )}${gxShown
+              gxRows.length > 0 && gxRows.every((i: SF.RecordBase) => gxPicked.has(i.id))
+            )}${gxRows
               .map((i: any) =>
                 // any: a record of the Garage, as Garage.rowHtml reads it
                 Garage.rowHtml(e, i, gx, {
@@ -415,11 +421,10 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     )}${bar}${gxBody}${e === 'drivers' && items.length ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') + '</div>' : ''}</div>`;
   else {
     // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
-    const ecShow =
-      !items.length && !(paged && paging.search) && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
+    const ecShow = !items.length && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
     box.innerHTML =
-      `<div class="row${e === 'racesetups' ? ' rstoolbar' : paged ? ' catalogue-toolbar' : ''}"><button class="btn primary" id="add"${ecShow ? ' hidden' : ''}>＋ New ${esc(s.label.toLowerCase())}</button>
-      ${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${paged ? '<div class="catalogue-controls"><div class="catalogue-tools">' : ''}${ecShow ? '' : toggle}${paged ? '</div></div>' : ''}</div>${bar}` +
+      `<div class="row${e === 'racesetups' ? ' rstoolbar' : ''}"><button class="btn primary" id="add"${ecShow ? ' hidden' : ''}>＋ New ${esc(s.label.toLowerCase())}</button>
+      ${s.extra === false ? '' : '<button class="btn ghost" id="extra">Extra fields…</button>'}${rsFilter}${ecShow ? '' : viewBtn}${ecShow ? '' : toggle}</div>${bar}` +
       (e === 'racesetups'
         ? rsBody
         : items.length && mode === 'grid'
@@ -430,34 +435,20 @@ async function mountManagerPage(box: any, e: SF.Entity) {
             ? tableHtml(items, viewCols || cols)
             : ecShow
               ? EmptyCard.html(e, { proxy: 'add', starts: true })
-              : `<p class="muted">${paged && paging.search ? 'No matching ' + esc(s.plural.toLowerCase()) + '.' : `No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.`}</p>`);
+              : `<p class="muted">No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.</p>`);
   }
   if (paged) {
     // (2.4.0) the pager: where you are, then small icon buttons with their names as tooltips and for screen readers
-    const navigation = `<div class="row catalogue-navigation"><span role="status">Page ${paging.index + 1} · ${items.length} shown</span><button class="btn ghost icon" type="button" data-catalogue-prev aria-label="Previous page" title="Previous page"${paging.index === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-next aria-label="Next page" title="Next page"${!page.next ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-refresh aria-label="Refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>`;
-    if (garage) {
-      if (items.length && (paging.index > 0 || page.next)) box.querySelector('.gx').insertAdjacentHTML('beforeend', navigation);
-      if (pageNotice) box.querySelector('.gx-strip').insertAdjacentHTML('afterend', `<p class="muted" role="status">${pageNotice}</p>`);
-    } else
-      box
-        .querySelector('.catalogue-tools')
-        .insertAdjacentHTML(
-          'afterbegin',
-          `<form class="row catalogue-search" data-catalogue-search role="search"><label class="catalogue-field"><span class="hs-vh">Find ${esc(s.plural.toLowerCase())}</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM20 20l-4-4"/></svg><input name="search" type="search" maxlength="200" value="${esc(paging.search)}" placeholder="Search ${esc(s.plural.toLowerCase())}" aria-label="Search ${esc(s.plural.toLowerCase())}"></label><button class="btn" type="submit">Search</button>${pageNotice ? `<span role="status">${pageNotice}</span>` : ''}</form>`
-        );
-    if (!garage) {
-      box.querySelector('.catalogue-controls').insertAdjacentHTML('beforeend', navigation);
-      if (items.length) box.insertAdjacentHTML('beforeend', navigation);
-    }
+    const navigation = `<div class="row catalogue-navigation"><span role="status">Page ${pages.index + 1} of ${pages.of} · ${pages.from}–${pages.from + gxRows.length - 1} of ${gxShown.length}</span><button class="btn ghost icon" type="button" data-catalogue-prev aria-label="Previous page" title="Previous page"${pages.index === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-next aria-label="Next page" title="Next page"${pages.index + 1 >= pages.of ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-refresh aria-label="Refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>`;
+    if (pages.of > 1) box.querySelector('.gx').insertAdjacentHTML('beforeend', navigation);
     box.onsubmit = (ev: SF.DomEventOn<HTMLFormElement & { elements: { search: HTMLInputElement } }>) => {
       if (!ev.target.matches('[data-catalogue-search]')) return;
       ev.preventDefault();
       paging.search = ev.target.elements.search.value;
       paging.index = 0;
-      paging.cursors = [null];
       mountManager(box, e);
     };
-    stopCataloguePictures = loadCataloguePictures(box, e, page.revision, () => run === subRun && box.isConnected !== false);
+    stopCataloguePictures = loadCataloguePictures(box, e, listed.revision, () => run === subRun && box.isConnected !== false);
   } else box.onsubmit = null;
   const viewChange = !viewable
     ? null
@@ -473,11 +464,12 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     const t = ev.target;
     if (garage && t.matches('[data-gx-sort]')) {
       (garageView.sort as Record<string, string>)[e] = t.value;
+      paging.index = 0;
       return mountManager(box, e);
     }
     if (garage && t.matches('[data-pick],[data-pick-all]')) {
       if (t.dataset.pick) (t as HTMLInputElement).checked ? gxPicked.add(t.dataset.pick) : gxPicked.delete(t.dataset.pick);
-      else for (const i of gxShown) (t as HTMLInputElement).checked ? gxPicked.add(i.id) : gxPicked.delete(i.id);
+      else for (const i of gxRows) (t as HTMLInputElement).checked ? gxPicked.add(i.id) : gxPicked.delete(i.id);
       return mountManager(box, e);
     }
     if (viewChange) return viewChange(ev as SF.DomEventOn<HTMLInputElement>);
@@ -577,14 +569,12 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       return remount();
     }
     if (act === 'refresh') {
-      paging.index = 0;
-      paging.cursors = [null];
       return remount();
     }
     if (act === 'import') return gxTry(garageImport, 'read the club list');
   };
   const gxBulk = async (act: string) => {
-    const list = gxShown.filter((i: SF.RecordBase) => gxPicked.has(i.id));
+    const list = gxChosen();
     if (act === 'clear') {
       gxPicked.clear();
       return remount();
@@ -642,6 +632,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         );
       if (b.dataset.gxFilter) {
         (garageView.filter as Record<string, string>)[e] = b.dataset.gxFilter;
+        paging.index = 0;
         return mountManager(box, e);
       }
       if (b.hasAttribute('data-gx-import')) return gxPage('import');
@@ -649,7 +640,6 @@ async function mountManagerPage(box: any, e: SF.Entity) {
       if (b.hasAttribute('data-clear-search')) {
         paging.search = '';
         paging.index = 0;
-        paging.cursors = [null];
         return mountManager(box, e);
       }
       if (b.dataset.test)
@@ -673,13 +663,8 @@ async function mountManagerPage(box: any, e: SF.Entity) {
     ) {
       if (pagingBusy || b.disabled) return;
       pagingBusy = true;
-      if (b.hasAttribute('data-catalogue-next') && page.next) {
-        paging.cursors[++paging.index] = page.next;
-      } else if (b.hasAttribute('data-catalogue-prev') && paging.index > 0) paging.index--;
-      else if (b.hasAttribute('data-catalogue-refresh')) {
-        paging.index = 0;
-        paging.cursors = [null];
-      }
+      if (b.hasAttribute('data-catalogue-next')) paging.index++;
+      else if (b.hasAttribute('data-catalogue-prev') && paging.index > 0) paging.index--;
       try {
         return await mountManager(box, e);
       } finally {

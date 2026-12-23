@@ -177,6 +177,7 @@ function trFileName(first: string, n: number) {
 function autoBackupText(st: SF.AutoBackupStatus | null | undefined) {
   if (!st) return '';
   if (st.running) return 'Making a backup now…';
+  if (st.waiting) return 'A backup is due. It is made as soon as no car is driving.';
   const last = st.lastAt ? new Date(st.lastAt).toLocaleString() : '';
   if (st.ok === false)
     return `The last automatic backup failed${st.failedAt ? ' (' + new Date(st.failedAt).toLocaleString() + ')' : ''}: ${st.error}${last ? ' The last good one is from ' + last + '.' : ''}`;
@@ -190,7 +191,7 @@ function bvScheduleHtml(st: SF.AutoBackupStatus | null | undefined) {
     <div class="bv-sched"><label>How often<span class="bs-gearsel" role="group"><button type="button" data-ab-every="day" class="${st.every === 'day' ? 'on' : ''}">Every day used</button><button type="button" data-ab-every="week" class="${st.every === 'week' ? 'on' : ''}">Every week</button></span></label>
     <label>Keep the newest<input id="ab-keep" type="number" min="1" max="60" value="${esc(st.keep)}"></label>
     <label>Folder<span class="bv-folder"><b>${esc(st.folder)}</b><button type="button" class="btn sm" id="ab-folder">Change…</button>${st.folder !== st.defaultFolder ? '<button type="button" class="btn sm" id="ab-default">Use the standard folder</button>' : ''}</span></label></div>
-    <div class="bv-foot">Never during a race. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
+    <div class="bv-foot">Never while a car is driving: it is made between the cars, or after the rally. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
 }
 function bindAutoBackup(box: any) {
   // any: the settings sheet's body
@@ -308,7 +309,7 @@ async function renderTransferSettings(box: any) {
     <div class="bv-chips"><span class="bv-chip"><b>${blist.length}</b> ${blist.length === 1 ? 'backup' : 'backups'}</span>${totalBytes ? `<span class="bv-chip"><b>${esc(abSize(totalBytes))}</b> in all</span>` : ''}${bv && bv.sameDrive ? '<span class="bv-chip warn">⚠ On the same drive as your data: choose a folder on a USB stick or another drive</span>' : ''}</div></div>
     <div class="bv-act"><input id="bv-note" maxlength="120" placeholder="A note, e.g. Before club night" value="${esc(trState.bvNote)}" aria-label="A note for the backup"><button type="button" class="btn primary" id="ab-now"${abSt && abSt.running ? ' disabled' : ''}>Back up now</button><button type="button" class="btn" id="bk-save">Save a backup to…</button></div></div>
     <p class="muted bv-msg" id="bk-msg" role="status">${esc(trState.bkMsg)}</p>
-    <div class="bv-card"><div class="bv-ch"><h4>Your backups</h4><small>newest first · Restore puts the app back as it was then</small><span class="bv-sp"></span>${api.autoBackupOpen ? '<button type="button" class="btn sm" id="ab-open">Open the folder</button>' : ''}<button type="button" class="btn sm" id="bk-open">Restore from another file…</button></div>
+    <div class="bv-card"><div class="bv-ch"><h4>Your backups</h4><small>newest first · Restore puts the app back as it was then</small><span class="bv-sp"></span>${api.autoBackupOpen ? '<button type="button" class="btn sm" data-ab-open>Open the folder</button>' : ''}<button type="button" class="btn sm" id="bk-open">Restore from another file…</button></div>
     ${
       blist.length
         ? `<table class="bv-list"><thead><tr><th>When</th><th>Kind</th><th>What it holds</th><th>Size</th><th></th></tr></thead><tbody>${blist
@@ -318,7 +319,7 @@ async function renderTransferSettings(box: any) {
             )
             .join('')}</tbody></table>`
         : '<p class="muted bv-empty">No backup yet. Back up now makes the first one.</p>'
-    }${blist.some((b: SF.BackupEntry) => b.other) ? '<p class="muted bv-note">Backups by another installation (another copy of the app, another computer, or this app before it was installed again) stay until you remove them in the folder. You can restore them here.</p>' : ''}</div>
+    }${blist.some((b: SF.BackupEntry) => b.other) ? `<div class="muted bv-note"><span>The app never removes backups by another installation: clear out the old ones by hand once, in the folder.</span>${api.autoBackupOpen ? '<button type="button" class="btn sm" data-ab-open>Open the folder</button>' : ''}</div>` : ''}</div>
     ${
       bk
         ? `<div class="card"><strong>${esc(bk.file || 'File')}</strong>${bk.date ? ` (made ${esc(new Date(bk.date).toLocaleString())}${bk.appVersion ? `, version ${esc(bk.appVersion)}` : ''})` : ''} contains:<ul>${
@@ -493,6 +494,7 @@ async function renderTransferSettings(box: any) {
   const bad = abSt && abSt.ok === false;
   // (2.4.0, Settings Hub) Database storage, from General: the format, where the file is, the room it takes
   const stor = typeof settingsStorageHtml === 'function' ? await settingsStorageHtml().catch(() => null) : null;
+  if (box.isConnected === false) return; // (another page was opened while the data was asked for: its buttons are not ours)
   box.innerHTML =
     folderTools +
     tf(
@@ -649,7 +651,8 @@ async function renderTransferSettings(box: any) {
         }
       };
   bindAutoBackup(box);
-  if ($('ab-open')) $('ab-open').onclick = () => api.autoBackupOpen!().catch(e => bmsg('Could not open the folder: ' + e.message));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-ab-open]'))
+    b.onclick = () => api.autoBackupOpen!().catch(e => bmsg('Could not open the folder: ' + e.message));
   if ($('ab-now'))
     $('ab-now').onclick = async () => {
       $('ab-now').disabled = true;

@@ -1,6 +1,8 @@
 # WP10: taking the lap race out
 
-A plan. Nothing is removed yet. Made on the code of `rally-home` after the merge of rally-live (096bfd3), by reading who names whose globals and `require`s.
+A plan. Nothing is removed yet. First made on `rally-home` (b96956f), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
+`rally-fix` 575b4d7, which holds rally-guard, rally-release, rally-database and rally-mic. In what was added since, a search for the globals and `require`s of the lap race
+found no new reader: Practice, the service card on the phone, the Library and the microphone use the rally's own files. **Section 7 says which steps can start while other branches are open.**
 It follows UI-SPEC WP10; the four game systems (fuel, tyres, damage, weather) are listed file by file in `docs/RALLY-TODO.md`, "WP8 step 4", and only get their place in the order here.
 Not tried: no step was carried out, so the test lists are what the tests load, not what was seen to fail.
 
@@ -31,7 +33,7 @@ These files of Rally still read a lap-race file. Each has to be cut (section 5, 
 | `scoring.ts` | nothing: its `Champ` is the rally one | – |
 | `schema.ts`, `server.ts` | `weather.TYRES`, `tyrewear` defaults | Go with the four entities (WP8 step 4) |
 | `db.ts`, `transfer.ts` | `racelimit.ts` (race setups) | Go with `racesetups` |
-| `pluginpackage.ts`, `pluginrulehost.ts` | `ruleplugin.ts` | See section 2 |
+| `pluginpackage.ts`, `pluginrulehost.ts`, `pluginworker.js` | `ruleplugin.ts` | See section 2, after the merge of `rally-plugins` |
 | `main.ts`, `preload.js`, `server.ts` | `liveshare.ts`, the `live:*` channels, `resume:*`, `session:*` | See section 3 |
 
 ## 2. What must stay, although it looks like the lap race
@@ -47,13 +49,16 @@ These files of Rally still read a lap-race file. Each has to be cut (section 5, 
 - **`emptycard.ts`, `undo.ts`, `formui.ts`, `railform.ts`:** used by the database and the editors. (`profiles.ts` has no reader in the app any more, only its test: look at it in step H.)
 - **`sqlite-finalization.ts`** only serves `session:save`, but it is a step in the format of the database file. Leave the table and the step; stop writing to it.
 
-**Plugins need a decision first.**
-- *Display plugins* get their values from the lap race: `pluginpages.ts` reads `live.pluginDisplayState`, `plugindisplay.ts` makes lanes and laps of `S.eng`. In a rally their widgets show a dash. Either give them a rally state (a new version of the interface, `docs/PLUGIN-DISPLAYS.md`) or hide them. With `race.ts` gone and nothing done, the page still opens and never has a value.
-- *Rule plugins* are only called by `engine.ts` and `race.ts`. Without a rally hook the whole feature goes: `ruleplugin.ts`, `pluginrulehost.ts`, help topic `pluginrules`, `docs/PLUGIN-RULES.md`, the check in `pluginpackage.ts`.
+- **`rally-guard.ts`, `mic-permission.ts`, `renderer/practice/*`, `phonecard.ts`, `hall/serviceask.ts`:** Rally. In `main.ts` only the lap half of `isRacing` (`live.dyn`) goes; `rallyHub.timing()`
+  and every question to `rallyGuard` stay, and so does the setting `rallyAwake`. With `race:awake` goes only the lap race's own blocker.
 
-**Protections that only look at the lap race.** Found while reading, not tried in the app. They matter now, not only at the removal:
-- `main.ts` asks `live.dyn.phase` before it lets the app import, restore a backup, change content packs or plugins (`isRacing`, three times), make an automatic backup (`busy`) or change `timingHw`. I found no such check for a rally: in Hall Control a restore would not be refused. `rallyHub.eventId()` is there in `main.ts` and can answer it.
-- `race:awake` (no sleep while a race is on) is only called by `race.ts`. For a rally the computer is kept awake only while a live screen with "keep awake" is open; with the main window alone it can go to sleep.
+**Plugins: decided on `rally-plugins`, which is not joined yet.** Both kinds get a second interface for a rally: displays from the rally frame (`rallyplugins.ts`), rules as a plan
+of formulas kept in the rulebook (`rally/ruling.ts`). So the pages, the worker and the host stay. What goes is the first interface: `ruleplugin.ts` and its branch in `pluginpackage.ts`,
+`pluginworker.js` and `pluginrulehost.ts`, `state.rulePlugins` in `database.ts`, the lap snapshot in `plugindisplay.ts` (`S.eng`) and `live.pluginDisplayState` in `race.ts`. A plugin made for it must then be refused
+with a message. `docs/PLUGIN-RULES.md` was removed with the release work and comes back, rewritten, with that branch.
+
+**Protections that only looked at the lap race: done** (24f64c8 and rally-guard). An open rally refuses a restore, an import, changes of packs and plugins, another timing device, its own
+deletion and loading the page again; closing the app asks; the computer stays awake.
 
 ## 3. What only serves the lap race
 
@@ -82,11 +87,12 @@ These files of Rally still read a lap-race file. Each has to be cut (section 5, 
 
 **Settings:** `timingHw`, `raceEstimates`, `padLaps`, `padPoints`, `padDamage`, `padChamp`, `padLayout` (`padSeconds` stays), `lastSetupId`, `champId`, `champTag`, `tyreStints`, `tyreWornRed`. **`homeGrid` stays:** the rally Home keeps its cards there. Check each in `types/shared/settings.d.ts`; the settings search is made again with `tools/settings-index`.
 
-**Help:** `multiclass`, `classlabels`, `classpoints`, `virtualrivals`, `rivalracing`, `recordbook`, `statistics`, `results`, `setups`, `setupwords`, `types`, `distance`, `comparedist`, `heatraces`, `solo`, `heatplan`, `rotation`, `systemforms`, `systemformsmore`, `heatresults`, `heatfinals`, `totaltime`, `start`, `screen`, `director`, `lanecards`, `penaltytiers`, `championships`, `championshippoints`, `strategywidgets`, `pitwidgets`, `sectortimes`, `live`, `driverstats`, and the game topics of WP8 step 4. Read each one first: some explain a widget that stays.
+**Help:** done with rally-help. The articles of the lap race are gone; `recordbook`, `statistics`, `results` and `director` still exist and are about the rally: they stay. What is left is a search for
+words ("Race screen", "Live Race") on the Performance page and the plugins page.
 
 ## 4. Tests and Electron checks
 
-There are 350 test files. By the files they load:
+There are 357 test files; none of those added since the plan was made loads a lap-race module. By the files they load:
 
 - **Only lap race, go with their module (44):** `auditrepairs`, `championshipwords`, `comparedist`, `damage`, `damageengine`, `dashboard-read`, `engine-review-fixes`, `engine`, `entryclasses`, `finals`, `finishdesk`, `fuelrewrite`, `heats`, `heattime`, `homestats`, `lanecheck`, `mandatory`, `pace-wear-owner`, `penaltyrewrite`, `penaltyui`, `pithold`, `raceclassdelete`, `racedeck`, `racesetuprewrite`, `raceupdates`, `racing-review-fixes`, `review-engine`, `review-race`, `rotation`, `rotationboard`, `rotationdrag`, `rotationwords`, `scoring`, `season-read`, `season`, `setupwords`, `stats`, `systemsaudit`, `systemwords`, `teamraces`, `tyresets`, `tyretemperature`, `tyrewear`, `tyrewearengine`. Read `auditrepairs`, `raceclassdelete`, `raceupdates` and `systemsaudit` first: their names say more than one subject.
 - **Load the whole page with `race.js` (17):** `boxscreen`, `carfailuresscreen`, `championshipscreen`, `champpointsscreen`, `damagescreen`, `distancescreen`, `heatresume`, `lanecardsscreen`, `live`, `perfscreen`, `racefolders`, `rotationscreen`, `seasonscreen`, `startcard`, `teamsscreen`, `tyrewearscreen`, `weatherscreen`. All about lap-race screens; `perfscreen` has parts about the page in general.
@@ -95,36 +101,37 @@ There are 350 test files. By the files they load:
 - **`rally-rng`** compares the shuffle with the one in `heats.ts`. Keep the expected numbers in the test itself.
 
 Electron checks (`tools/qa`, with their lines in `package.json`):
-- **Go:** `comparison-rows`, `custom-tyres`, `tyre-styles`, `tyre-repairs`, `fuel-colours`, `results-followup`, `home-history-*`, `setup-history-benchmark`, and `plugin-rules` when rule plugins go.
-- **Need another source of numbers** (they use `RaceEngine` or `state.race`): `chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights`, `widget-audit`, `regression-repairs`, `race-screen-perf`, `ds-timing`, `plugin-display`, and `test:release:electron`, which runs several of them.
+- **Go:** `comparison-rows`, `custom-tyres`, `tyre-styles`, `tyre-repairs`, `fuel-colours`, `results-followup`, `home-history-*`, `setup-history-benchmark`.
+- **Need another source of numbers** (they use `RaceEngine` or `state.race`): `chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights`, `widget-audit`, `regression-repairs`, `race-screen-perf`, `ds-timing`, and `test:release:electron`, which runs several of them.
+- **`plugin-display`, `plugin-rules`:** rewritten for a rally on `rally-plugins`; look at them again after that merge.
 - **`live-screens`** checks `#live` in one part: take that part out with step C.
 - **`media-read-benchmark`, `sqlite-*`, `startup`, `car-statistics-benchmark`, `mockup-shots`** fill a database with sessions: give them rally runs in step F.
 
 ## 5. The order
 
-After every step: build, typecheck, eslint, the full suite, and `home`, `hall-control`, `live-screens`, `rally-smoke`, `database-actions`. One commit per step or smaller. A test goes in the same commit as the code it tests, never earlier.
+After every step: build, typecheck, eslint, the full suite, and `home`, `hall-control`, `live-screens`, `rally-smoke`, `database-actions`, `rally-guard`, `leave-pages` (every page opened and left), `practice`, `rally-night` and `help`. One commit per step or smaller. A test goes in the same commit as the code it tests, never earlier.
 
 **A. Cut the ties, remove nothing.** Each is a commit of its own and leaves the lap race working.
-1. The two protections of section 2 look at a rally as well.
+1. Done: the protections look at a rally as well (rally-guard).
 2. `homeBackupFailed` to Home; the lights of the main bar without `homestats`.
 3. `fmtTime`, `averageLaps`, `Distance.text`, `Stats.fmtMs`, `fmtDist`, `lapLength` to a small file without a race; the old names point to it.
 4. `widgetpreview.ts` and the tests of kept widgets on the rally sample.
 5. The voice without `eng`: what watches a lap race to a file of its own.
 6. `homegrid.ts`: places here, lap cards to `homecards.ts`.
 7. `screens.test` split into rally and lap race.
-8. The decision about plugins, and what comes of it.
+8. Decided on `rally-plugins` (section 2); it comes with that merge.
 
 **B. Close the last ways in.** Find without races, race setups and systems; `raceWith`; help links; the page Lap race of the hardware; the notice on Live Screens; `renderSetup` out of `app.ts`. The code is still there and tested. From here nobody can start a lap race.
 
 **C. The second screen and the old Home.** `#live`, `liveview`, `drivergrid`, the lap channels `live:*` of section 3, `/api/live`; then `landing`, `homecards`, `homestats` (storage reads it: move `weekStart`, `yearStart` first or do F.2 with it). `race.ts` still calls `LiveShare` and `HomeStats`: take those calls out here.
 
-**D. The race screen.** `race.ts` with `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `racereport`, `pitsensors`, `sensortest`; `showRace`, `raceKept`, `#racehost` and the tab in `app.ts`; `resume:*`, `race:*`. The 17 screen tests go here.
+**D. The race screen.** `race.ts` with `racecontrol`, `racedeck`, `lanecards`, `penaltyui`, `adjustui`, `review`, `raceover`, `resultsview`, `racereport`, `pitsensors`, `sensortest`; `showRace`, `raceKept`, `#racehost` and the tab in `app.ts`; `resume:*`, `race:*`, the lap half of `isRacing` in `main.ts` with the words "or a race is open" in `bulk-access.ts`, `packipc.ts`, `pluginipc.ts`, `pluginruntime.ts`. The 17 screen tests go here.
 
 **E. The setup pages and the engine.**
 1. The pages: `renderSetup`, `rotation*`, `championship*`, `champpoints`, `multiclassui`, `virtualrivalui`, `setupwords`, `systemwords`, `systemsheet`, and the forms of those entities in `database.ts`.
 2. The lap widgets with `allinone`, `strategywidgets`, `sectors`, `widgetcards`. A test first: a saved layout with every removed kind opens, draws and saves.
 3. WP8 step 4: the four game systems and their entities, in the order given there. `schema.ts` and `ORDER` of `transfer.ts` in one commit; the fuel conversion in `ensure` of `db.ts` in the same one, or a database with an old race setup does not open.
-4. `engine*`, `heats`, `levers`, `estimates`, `pithold`, `racelimit`, `distance`, `multiclass`, `virtualrival`, `season`, `stats`, and `ruleplugin` if decided.
+4. `engine*`, `heats`, `levers`, `estimates`, `pithold`, `racelimit`, `distance`, `multiclass`, `virtualrival`, `season`, `stats`, and `ruleplugin` with the first plugin interface.
 
 **F. The storage, last.** By now nothing writes or reads a session.
 1. `database/results`, `recordbookview`, `statisticsview`, `recordbook`, `clubstats`, `driverprogress`.
@@ -134,10 +141,45 @@ After every step: build, typecheck, eslint, the full suite, and `home`, `hall-co
 
 **G. The plain forms.** The kinds of `rallyforms.ts` named in section 2, the fields of `events` and `rulebooks` in the form of `database.ts`, their part of `rallyschema.test`. This one depends on nothing and can go at any moment.
 
-**H. Leftovers.** CSS (`raceclock.css`, `raceoverthemes.css`, parts of `allinone.css`, `statistics.css`, `styles.css`), icons, settings and their search, help, `types/`, `tools/formatted.json`, `tests/suite.cts`, `docs/TYRE-TEMPERATURE.md`, the `.d.ts` of the lap race (`types/shared/race.d.ts`, `systems.d.ts`: Rally may use parts). Then the grep of UI-SPEC: "Race Setup", "Live Race", "lap race".
+**H. Leftovers.** The lap-race lines in `docs/RALLY-TODO.md`, CSS (`raceclock.css`, `raceoverthemes.css`, parts of `allinone.css`, `statistics.css`, `styles.css`), icons, settings and their search, `types/`, `tools/formatted.json`, `tests/suite.cts`, the `.d.ts` of the lap race (`types/shared/race.d.ts`, `systems.d.ts`: Rally may use parts). Then the grep of UI-SPEC: "Race Setup", "Live Race", "lap race".
 
 ## 6. Open questions for the user or the coordinator
 
-1. **Plugins:** a rally interface for display plugins in 1.0, or hide them? Rule plugins out?
+1. Plugins: answered by `rally-plugins`, both get a rally interface. Still open: may the first interface go completely in 1.0 (a plugin made for the lap race is then refused)?
 2. **Widgets of the lap race in a saved layout:** show an empty box with their name, or leave them out when the layout is opened?
 3. **A live screen with the page "home"** before a rally: the name of the rally and its start time, or nothing?
+
+## 7. What is still open on other branches
+
+As it was on 23 December 2026: what each branch has changed against `rally-fix` 575b4d7, with the files not committed yet in its folder. Look again before a step starts:
+`git diff --stat rally-fix...<branch>` and `git status` in its folder.
+
+| Branch | Files that this plan touches |
+| --- | --- |
+| `rally-live` | `renderer/liveshow.ts`, `rallywidgets.ts` |
+| `rally-plugins` | `main.ts`, `pluginpackage.ts`, `pluginrulehost.ts`, `pluginworker.js`, `pluginipc.ts`, `pluginruntime.ts`; `renderer/`: `pluginpages.ts`, `pluginsui.ts`, `plugindisplay.ts`, `livescreens.ts`, `rallyadapt.ts`, `rallywidgets.ts`, `help.ts`, `index.html`, `settingsindex.js`, `hall/runreview.ts`; `types/shared/settings.d.ts` |
+| `rally-faults` | `main.ts`, `auto-backup.ts`, `backup.ts`, `backup-index.ts`; `renderer/`: `mainbar.ts`, `home/homepage.ts`, `home/rallyfind.ts`, `transferui.ts`, `help.ts`, `styles.css`, `hall/runreview.ts` |
+| `rally-lists` | `catalogue-read.ts`, `sqlite-catalogue.ts`; `renderer/`: `home/homepage.ts`, `database/manager.ts`, `database/catalogue.ts`, `library/librarypages.ts` |
+
+| Step | Waits for | Can start now |
+| --- | --- | --- |
+| A.1 | – | done |
+| A.2 `homeBackupFailed`, lights | `rally-faults` (`mainbar.ts`, `homepage.ts`), `rally-lists` (`homepage.ts`) | no |
+| A.3 `fmtTime` and the other helpers | – | **yes** |
+| A.4 `widgetpreview.ts` on the rally sample | – (`rallyadapt.ts` is read, not changed) | **yes** |
+| A.5 the voice without `eng` | – | **yes** |
+| A.6 `homegrid.ts`, `homecards.ts` | – | **yes** |
+| A.7 `screens.test` split | – | **yes** |
+| A.8 plugins | `rally-plugins` | no |
+| B last ways in | `rally-faults` (`mainbar.ts`, `rallyfind.ts`), `rally-plugins` (`livescreens.ts`) | only `hwdeskview.ts` and `renderSetup` in `app.ts`, and those after A |
+| C second screen, old Home | `rally-live` (`liveshow.ts`), `rally-plugins` and `rally-faults` (`main.ts`), `rally-plugins` (`index.html`, `livescreens.ts`); A.2, A.6 | no |
+| D race screen | `rally-plugins` (`pluginpages.ts`, `plugindisplay.ts`, `main.ts`, `index.html`), `rally-faults` (`main.ts`); C | no |
+| E.1 setup pages | `rally-plugins` (`index.html`), `rally-lists` (`database/manager.ts`); D | no |
+| E.2 lap widgets | `rally-plugins` (`rallyadapt.ts`, `rallywidgets.ts`), `rally-live` (`rallywidgets.ts`); A.3, A.4 | only its first test: a saved layout with every removed kind |
+| E.3 game systems, E.4 engine | `rally-plugins` (the plugin files), `rally-faults` (`transferui.ts`), `rally-lists` (`database/manager.ts`); D | no |
+| F storage | `rally-lists` (`catalogue-read.ts`, `sqlite-catalogue.ts`, `database/*`), `rally-faults` (`backup.ts`, `backup-index.ts`, `auto-backup.ts`); E | only `tests/oldsystems.test.ts` |
+| G plain forms | – (`rallyforms.ts`, `database.ts`, `rallyschema.test`: nobody has them open) | **yes** |
+| H leftovers | all four (`styles.css`, `index.html`, `help.ts`, `settingsindex.js`, `settings.d.ts`); everything before it | no |
+
+`tests/suite.cts`, `tools/formatted.json` and `package.json` are changed by almost every branch: a conflict there is a line in a list. The best start is A.3 to A.7 and G. B begins when
+`rally-faults` and `rally-plugins` are joined, C when `rally-live` is as well.

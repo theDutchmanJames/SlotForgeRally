@@ -20,9 +20,20 @@ const LibraryStagesLib = (function (root: any) {
   // ---- a stage with what times it ----
   // (its number is the one the Timing Hardware pages give it: the backup key goes by it)
   const numberOf = (id: string) => Src.stages().find(s => s.id === id)?.stage || Src.stages().length + 1;
+  // (the settings of a stage, worked out once as long as the stage stays as it is: a library of forty asks for all of them on every page)
+  const cfgs = new Map<string, SF.RallyStageCfg>();
+  function cfgOf(stage: SF.RallyStage): SF.RallyStageCfg {
+    const key = JSON.stringify(stage);
+    let cfg = cfgs.get(key);
+    if (!cfg) {
+      if (cfgs.size > 500) cfgs.clear();
+      cfgs.set(key, (cfg = S.cfgFor(stage)));
+    }
+    return cfg;
+  }
   function hardware(rec: Any) {
     const v = Src.view(Rec.stageOf(rec, numberOf(rec.id || '')), settings()),
-      cfg = S.cfgFor(v.stage);
+      cfg = cfgOf(v.stage);
     // (a split goes by the name it was given)
     const names = Rec.splitNames(rec),
       roles = v.roles.map(r => ({ ...r, label: names[Number(/^split(\d+)$/.exec(r.at.role)?.[1]) - 1] || r.label }));
@@ -297,7 +308,7 @@ ${s.type === 'longLoop' ? row('A start and a finish beam', 'Off: one lap line st
 ${row('Finish', 'Stopping by hand is always there as a fallback.', L.seg('finishBy', [['beam', s.startFinish ? 'At the finish beam' : 'At the line'], ['hand', 'Stopped by hand']], s.finishByHand ? 'hand' : 'beam', 'Finish'))}</div>`; // prettier-ignore
     const max = `<div class="ss-sheet">${row('Own max time for this stage', `Off: the max time of the rulebook (Default rulebook: ${Rules.resolve(null).cfg.run.maxTimeSec} s).`, sw('ownMax', own, 'Own max time for this stage'))}${row('Max time', 'The run ends by itself here.', step('max', own ? flat[MAX] : v.cfg.run.maxTimeSec, { min: 10, max: 7200, by: 5, label: 'Max time', unit: 's', off: !own }), own ? 'ss-sub' : 'ss-sub ss-off')}</div>`; // prettier-ignore
     const art = `<div class="lib-artrow"><div class="lib-artbox">${picture ? `<img src="${esc(picture)}" alt="">` : `<span class="lib-code" style="--sc:${colour()}">${at ? L.number({ stage: at.stage, colour: colour() }) : ''}${esc(code)}</span>`}</div><div class="ss-sheet">${row('Code', 'Two or three letters on the coloured badge. Used when there is no picture.', `<input type="text" class="lib-in xs" data-f="code" maxlength="3" value="${esc(d.code || '')}" placeholder="${esc(code)}" aria-label="Code">`)}${row('Colour', 'Marks this stage on every screen.', `<span class="lib-sw" role="group" aria-label="Colour">${Src.COLOURS.map(c => `<button type="button" style="--c:${c}" class="${String(d.colour || '').toLowerCase() === c ? 'on' : ''}" data-colour="${c}" aria-label="${c}" aria-pressed="${String(d.colour || '').toLowerCase() === c}"></button>`).join('')}<input type="color" data-f="colour" value="${L.HEX.test(d.colour || '') && d.colour.length === 7 ? d.colour : '#8a93a0'}" aria-label="Another colour"></span>`)}${row('Stage map', 'A picture or drawing of the stage, for the TV and the results.', `<button type="button" class="btn sm" data-do="picture">${ico('layers', 14)}Choose a picture…</button>${picture ? '<button type="button" class="btn sm ghost" data-do="nopicture">Remove</button>' : '<span class="ss-unit">none</span>'}`)}</div></div><label class="lib-notes">Notes<textarea data-f="notes" rows="2" maxlength="2000">${esc(d.notes || '')}</textarea></label>`; // prettier-ignore
-    return `<div class="rh lib lib-ed" style="--c:${colour()}"><header class="lib-hd"><span class="lib-hdart">${L.art(s, colour())}</span><div class="lib-hdt"><span class="lib-eye">Stage${at ? ` · in tonight's rally as stage ${at.stage}` : e.item ? '' : ' · new'}</span><h3>${esc(d.name || 'New stage')}</h3><div class="lib-pills">${[L.typeName(s.type), L.cap(s.surface), L.driven(s), lengthText(s), L.START[v.cfg.run.startType], v.device?.name || ''].filter(Boolean).map((t, i) => `<span${i ? '' : ' class="k"'}>${esc(t)}</span>`).join('')}</div></div><span class="lib-ready${ready && d.name ? '' : ' off'}">${esc(state)}</span></header>
+    return `<div class="rh lib lib-ed" style="--c:${colour()}"><header class="lib-hd"><span class="lib-hdart">${L.stagePicture(s, colour(), picture)}</span><div class="lib-hdt"><span class="lib-eye">Stage${at ? ` · in tonight's rally as stage ${at.stage}` : e.item ? '' : ' · new'}</span><h3>${esc(d.name || 'New stage')}</h3><div class="lib-pills">${[L.typeName(s.type), L.cap(s.surface), L.driven(s), lengthText(s), L.START[v.cfg.run.startType], v.device?.name || ''].filter(Boolean).map((t, i) => `<span${i ? '' : ' class="k"'}>${esc(t)}</span>`).join('')}</div></div><span class="lib-ready${ready && d.name ? '' : ' off'}">${esc(state)}</span></header>
 <div class="lib-body">${rail}<div class="lib-main"><div class="lib-say"><span class="lib-si">${ico('say', 18)}</span><div><b>In plain words</b><p>${plainWords(v)}</p></div></div>
 ${sec('stage', 'pin', 'The stage', 'How is it driven?', theStage)}${sec('start', 'flag', 'Start &amp; finish', 'How does the clock start and stop?', startStop)}
 ${sec('sensors', 'timing', 'Sensors', 'Which input plays which part?', sensors(v), `<span class="lib-ready${why ? ' off' : ''}">${why ? esc(why) : 'Every role mapped'}</span>`)}
@@ -395,6 +406,7 @@ ${sec('art', 'layers', 'Artwork', 'What the hall TV shows for this stage', art)}
       const saved = e.item ? await app().update('tracks', e.item.id, out) : await app().add('tracks', out);
       const item = (saved && saved.id ? saved : null) || (await app().list('tracks')).find((t: Any) => t.id === e.item?.id || t.name === out.name); // prettier-ignore
       e.busy = false;
+      if (out.picture !== e.item?.picture) void root.RallyArt?.load();
       await StageHwView.load();
       if (ed !== e) return true;
       const first = !e.item;

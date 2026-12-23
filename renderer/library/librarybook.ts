@@ -36,6 +36,7 @@ const LibraryBookLib = (function (root: any) {
           no: e.no,
           stageId: s.id,
           variant,
+          lapM: Rec.lapOf(s) || null,
           driverId: e.driverId,
           carId: e.carId,
           classId: e.classId,
@@ -92,11 +93,15 @@ const LibraryBookLib = (function (root: any) {
     events?: readonly Any[];
     /** rallies with imaginary cars that were planned as real ones: they count for nothing, and can still be found */
     unreal?: readonly SF.RallyEventRow[];
+    /** the stages of the database, for the length each has now */
+    tracks?: readonly Any[];
     now?: number;
     /** why there are no results at all (the old JSON database) */
     message?: string;
   }
   type By = 'driverId' | 'carId' | 'classId' | 'stageId';
+  // (as the storage has it: records and personal bests are kept per length)
+  const sameLength = (a: number | null, b: number | null) => a === b || (a !== null && b !== null && Math.abs(a - b) < 0.0015);
   const mean = (l: readonly number[]) => (l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null);
   function make(src: Source) {
     const now = src.now ?? Date.now(),
@@ -116,7 +121,16 @@ const LibraryBookLib = (function (root: any) {
     };
     const maps: Partial<Record<By, ReturnType<typeof index>>> = {};
     const runsOf = (key: By, id: string) => (maps[key] ??= index(key)).get(id) || [];
-    const sameRun = (r: SF.RallyRecordRow) => current.some(x => x.classId === '' && x.runId === r.runId && x.eventId === r.eventId && x.stageId === r.stageId); // prettier-ignore
+    const runKey = (r: { eventId: string; runId: string; stageId: string }) => r.eventId + '|' + r.runId + '|' + r.stageId,
+      overall = new Set(current.filter(r => r.classId === '').map(runKey)),
+      sameRun = (r: SF.RallyRecordRow) => overall.has(runKey(r));
+    // (a list of 300 cars asks this for each of them)
+    const entered: Partial<Record<'driverId' | 'carId' | 'classId', Map<string, SF.LibraryEntry[]>>> = {};
+    function entriesBy(key: 'driverId' | 'carId' | 'classId', id: string): SF.LibraryEntry[] {
+      const m = (entered[key] ??= new Map());
+      if (!m.size) for (const e of entries) (m.get(e[key]) || (m.set(e[key], []), m.get(e[key])!)).push(e);
+      return m.get(id) || [];
+    }
 
     const kept = new Map<string, SF.LibraryFigures>();
     // (of one, or of several together: the drivers of a team)
@@ -126,7 +140,7 @@ const LibraryBookLib = (function (root: any) {
         had = kept.get(name);
       if (had) return had;
       const mine = [...ids].flatMap(x => runsOf(key, x)),
-        at = entries.filter(e => ids.has(e[key])),
+        at = [...ids].flatMap(x => entriesBy(key, x)),
         // (a rally counts once, also for a driver with two cars in it)
         rallies = (f: (e: SF.LibraryEntry) => boolean) => new Set(at.filter(f).map(e => e.eventId)).size,
         held = ofClass.filter(r => ids.has(r[key])),
@@ -150,9 +164,43 @@ const LibraryBookLib = (function (root: any) {
       return out;
     }
 
+    // ---- the length of a stage: times of two lengths are never in one figure ----
+    const lengthOf = new Map<string, number | null>();
+    /** metres of one lap of a stage now; a stage that is gone, or has no length: of its last run. null: nobody knows */
+    function lapNow(stageId: string): number | null {
+      if (!lengthOf.has(stageId)) {
+        const rec = src.tracks?.find(t => t.id === stageId),
+          last = runsOf('stageId', stageId).reduce<SF.LibraryRun | null>((a, r) => (r.lapM !== null && (!a || (r.wall ?? 0) >= (a.wall ?? 0)) ? r : a), null); // prettier-ignore
+        lengthOf.set(stageId, (rec && Rec.lapOf(Rec.stageOf(rec))) || last?.lapM || null);
+      }
+      return lengthOf.get(stageId)!;
+    }
+    // a run nobody wrote the length of counts with the stage as it is now
+    function onLength(r: { stageId: string; lapM: number | null }, lapM?: number): boolean {
+      const now = lapNow(r.stageId);
+      return lapM === undefined || sameLength(lapM, now) ? r.lapM === null || now === null || sameLength(r.lapM, now) : sameLength(r.lapM, lapM); // prettier-ignore
+    }
+    /** the lengths a stage was driven on that way, the one of now first, then the last one driven */
+    function lengths(stageId: string, variant = ''): number[] {
+      const out: number[] = [],
+        now = lapNow(stageId),
+        mine = runsOf('stageId', stageId).filter(r => !variant || r.variant === variant);
+      if (now !== null) out.push(now);
+      for (const r of [...mine].sort((a, b) => (b.wall ?? 0) - (a.wall ?? 0)))
+        if (r.lapM !== null && !out.some(m => sameLength(m, r.lapM))) out.push(r.lapM);
+      return out;
+    }
+
     // ---- stages and records ----
-    const record = (stageId: string, variant: string, classId = '') =>
-      current.find(r => r.stageId === stageId && r.variant === variant && r.classId === classId) || null;
+    /** the record on the length of now, or on another length the stage had */
+    function record(stageId: string, variant: string, classId = '', lapM?: number): SF.RallyRecordRow | null {
+      const mine = (r: SF.RallyRecordRow) => r.stageId === stageId && r.variant === variant && r.classId === classId;
+      if (lapM === undefined || sameLength(lapM, lapNow(stageId))) return current.find(mine) || null;
+      return src.records.filter(r => mine(r) && sameLength(r.lapM, lapM)).sort((a, b) => a.us - b.us)[0] || null;
+    }
+    /** the records of a stage on one length, a class each */
+    const recordsOf = (stageId: string, variant: string, lapM?: number) =>
+      [...new Set(src.records.filter(r => r.stageId === stageId && r.variant === variant).map(r => r.classId))].flatMap(c => record(stageId, variant, c, lapM) || []); // prettier-ignore
     function history(stageId: string, variant: string, classId = ''): SF.LibraryRecord[] {
       const list = src.records.filter(r => r.stageId === stageId && r.variant === variant && r.classId === classId);
       return list.map((r, i) => ({
@@ -164,14 +212,19 @@ const LibraryBookLib = (function (root: any) {
     // every way a stage was driven that has a record: the way it is now first
     const variants = (stageId: string, first = '') =>
       [...new Set([first, ...src.records.filter(r => r.stageId === stageId).map(r => r.variant)])].filter(Boolean);
-    function stageStats(stageId: string, variant?: string): SF.LibraryStageStats {
-      const mine = runsOf('stageId', stageId).filter(r => !variant || r.variant === variant),
+    /** the times of a stage driven one way, on the length it has now or on another one it had; without a way: everything ever driven on it, to count */
+    function stageStats(stageId: string, variant?: string, lapM?: number): SF.LibraryStageStats {
+      const all = runsOf('stageId', stageId).filter(r => !variant || r.variant === variant),
+        mine = variant ? all.filter(r => onLength(r, lapM)) : all,
         times = mine.flatMap(r => (r.us === null ? [] : [r.us])).sort((a, b) => a - b),
         avg = mean(times),
         mid = times.length >> 1;
       return {
         variant: variant || '',
+        lapM: lapM ?? lapNow(stageId),
         runs: mine.length,
+        left: all.length - mine.length,
+        unknown: mine.filter(r => r.lapM === null).length,
         timed: times.length,
         maxTimes: mine.filter(r => r.status === 'MT').length,
         events: new Set(mine.map(r => r.eventId)).size,
@@ -188,33 +241,37 @@ const LibraryBookLib = (function (root: any) {
       runs
         .filter(r => r.eventId === eventId && r.stageId === stageId && r.us !== null && (!classId || r.classId === classId))
         .sort((a, b) => a.us! - b.us!)[0] || null;
-    /** personal bests on the stages as they are now (not of a stage before it was made longer), fastest first: of a driver, a car, a stage */
-    const bests = (f: { driverId?: string; carId?: string; stageId?: string; practice?: boolean }) =>
+    /** personal bests on the stages as they are now, or on another length of a stage, fastest first: of a driver, a car, a stage */
+    const bests = (f: { driverId?: string; carId?: string; stageId?: string; practice?: boolean; lapM?: number }) =>
       (f.practice ? src.practice || [] : src.bests)
         .filter(
           b =>
-            b.now !== false &&
+            (f.lapM === undefined || sameLength(f.lapM, lapNow(b.stageId)) ? b.now !== false : sameLength(b.lapM, f.lapM)) &&
             (!f.driverId || b.driverId === f.driverId) &&
             (!f.carId || b.carId === f.carId) &&
             (!f.stageId || b.stageId === f.stageId)
         ) // prettier-ignore
         .sort((a, b) => a.us - b.us);
     const entriesOf = (key: 'driverId' | 'carId', id: string) =>
-      entries.filter(e => e[key] === id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.no - b.no));
+      [...entriesBy(key, id)].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.no - b.no));
 
-    /** what a driver or a car did on each stage it drove, per way of driving */
+    /** what a driver or a car did on each stage it drove, per way of driving, on the length the stage has now */
     function perStage(key: 'driverId' | 'carId', id: string): SF.LibraryPerStage[] {
       const m = new Map<string, SF.LibraryRun[]>();
       for (const r of runsOf(key, id)) m.set(r.stageId + '|' + r.variant, [...(m.get(r.stageId + '|' + r.variant) || []), r]);
-      return [...m.values()].map(l => ({
-        stageId: l[0].stageId,
-        variant: l[0].variant,
-        runs: l.length,
-        maxTimes: l.filter(r => r.status === 'MT').length,
-        stageWins: l.filter(r => r.win).length,
-        avgUs: mean(l.flatMap(r => (r.us === null ? [] : [r.us]))),
-        gapUs: mean(l.filter(r => r.final && r.gapUs !== null).map(r => r.gapUs!))
-      }));
+      return [...m.values()].map(all => {
+        const l = all.filter(r => onLength(r));
+        return {
+          stageId: all[0].stageId,
+          variant: all[0].variant,
+          runs: l.length,
+          left: all.length - l.length,
+          maxTimes: l.filter(r => r.status === 'MT').length,
+          stageWins: l.filter(r => r.win).length,
+          avgUs: mean(l.flatMap(r => (r.us === null ? [] : [r.us]))),
+          gapUs: mean(l.filter(r => r.final && r.gapUs !== null).map(r => r.gapUs!))
+        };
+      });
     }
 
     // ---- tonight ----
@@ -244,7 +301,7 @@ const LibraryBookLib = (function (root: any) {
       return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg) };
     }
 
-    return { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, current, figures, record, history, variants, stageStats, bestOf, bests, entriesOf, perStage, tonight, championship }; // prettier-ignore
+    return { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, tracks: src.tracks || [], current, figures, record, recordsOf, history, lapNow, lengths, variants, stageStats, bestOf, bests, entriesOf, perStage, tonight, championship }; // prettier-ignore
   }
 
   // ---- from the storage: a rally is worked out again only when it changed ----
@@ -252,7 +309,7 @@ const LibraryBookLib = (function (root: any) {
   type Api = Pick<SF.RallyApi, 'rallyEvents' | 'rallyStandingsInput' | 'rallyRecords' | 'rallyBests'> & { list(e: string): Promise<Any[]> };
   let busy: Promise<ReturnType<typeof make>> | null = null;
   async function read(from: Api, now?: number) {
-    const events = await from.list('events').catch(() => []);
+    const [events, tracks] = await Promise.all(['events', 'tracks'].map(e => from.list(e).catch((): Any[] => [])));
     try {
       const [rows, records, bests, practice] = await Promise.all([
           from.rallyEvents({ context: 'event' }),
@@ -274,9 +331,9 @@ const LibraryBookLib = (function (root: any) {
         digests.push(k.digest);
       }
       for (const id of [...known.keys()]) if (!real.some(r => r.eventId === id)) known.delete(id);
-      return make({ digests, records, bests, practice, events, unreal, now });
+      return make({ digests, records, bests, practice, events, unreal, tracks, now });
     } catch (e: unknown) {
-      return make({ digests: [], records: [], bests: [], events, now, message: String((e as Error)?.message || e) });
+      return make({ digests: [], records: [], bests: [], events, tracks, now, message: String((e as Error)?.message || e) });
     }
   }
   /** the book as it is now; `from` is window.api */

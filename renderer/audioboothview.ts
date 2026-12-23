@@ -3,7 +3,13 @@
 // and save stay in audioedit.js; the words and markup are made by audiobooth.js. Uses the page's globals (Sound, Announcer, audioView, audDrivers, esc).
 let audBooth: SF.AudioBoothEditor | null = null; // { box, d, mark, step, redraw }: the editor that is drawn now
 let audSample: { stop(): void } | null = null; // the sample race that plays: { stop() }
-let audRec: { id: string; recorder: MediaRecorder; stream: MediaStream; timer: ReturnType<typeof setTimeout> | 0 } | null = null; // the name that is being recorded: { id, recorder, stream, timer }
+let audRec: {
+  id: string;
+  recorder: MediaRecorder;
+  stream: MediaStream;
+  timer: ReturnType<typeof setTimeout>;
+  watch: ReturnType<typeof setInterval>;
+} | null = null; // the name that is being recorded
 function audioBoothWire(
   box: HTMLElement & { __abWired?: boolean },
   d: SF.AudioStudioDraft,
@@ -100,7 +106,7 @@ async function audioBoothClick(ev: Event): Promise<any> {
     b.step();
     return audioSelect(b.box, d);
   }
-  if (q.nameRecord) return audioRecordName(q.nameRecord, t);
+  if (q.nameRecord) return audioRecordName(q.nameRecord);
 }
 function audioBoothInput(ev: Event) {
   const b = audBooth,
@@ -141,49 +147,101 @@ function audioBoothChange(ev: Event): any {
     rd.readAsDataURL(f);
   }
 }
-// record a name with the microphone: Record starts it, the same button (Stop) ends it; at most 4 seconds
-async function audioRecordName(id: string, btn: HTMLElement): Promise<any> {
+// record a name with the microphone: Record starts it, the same button (Stop) ends it; at most 4 seconds. The app may use the microphone only for this
+// (mic-permission.ts); it is off again the moment the recording ends or the names are left.
+const AUDIO_FILE_INSTEAD = 'or choose a sound file of the name instead (File…).';
+let audMicWait = false; // Record was pressed and the microphone is not on yet
+// the Record button of a name as it is on the page now, if it can be seen
+function audioRecordButton(b: SF.AudioBoothEditor, id: string): HTMLElement | null {
+  if (audBooth !== b || typeof audEd === 'undefined' || !audEd || audEd.draft !== b.d) return null;
+  const el = [...b.box.querySelectorAll<HTMLElement>('[data-name-record]')].find(x => x.dataset.nameRecord === id);
+  return el && el.getClientRects().length ? el : null;
+}
+function audioRecordStop() {
+  const rec = audRec;
+  if (!rec) return;
+  audRec = null;
+  clearTimeout(rec.timer);
+  clearInterval(rec.watch);
+  if (rec.recorder.state !== 'inactive') rec.recorder.stop();
+  rec.stream.getTracks().forEach(tr => tr.stop()); // (what was recorded so far still comes)
+}
+async function audioRecordName(id: string): Promise<any> {
   // any: Dialog.alert's answer when it cannot record, else nothing
+  if (audMicWait) return;
   if (audRec) {
     const same = audRec.id === id;
-    clearTimeout(audRec.timer);
-    if (audRec.recorder.state !== 'inactive') audRec.recorder.stop();
+    audioRecordStop();
     if (same) return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined')
+  const booth = audBooth; // (2.4.0 review) the editor the name is recorded for: another set opened meanwhile does not get it
+  if (!booth) return;
+  if (
+    !api.micOpen ||
+    !api.micClose ||
+    !navigator.mediaDevices ||
+    !navigator.mediaDevices.getUserMedia ||
+    typeof MediaRecorder === 'undefined'
+  )
     return Dialog.alert('This computer cannot record here. Choose a sound file of the name instead (File…).');
-  let stream;
+  let stream: MediaStream | null = null,
+    recorder: MediaRecorder;
+  audMicWait = true;
   try {
+    const may = await api.micOpen();
+    if (!may.ok) throw new DOMException('', 'NotAllowedError');
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!audioRecordButton(booth, id)) return stream.getTracks().forEach(tr => tr.stop()); // (the names were left meanwhile)
+    recorder = new MediaRecorder(stream);
+    recorder.start();
   } catch (e) {
-    return Dialog.alert('The microphone could not be used: ' + (e && (e as Error).message ? (e as Error).message : e));
+    stream?.getTracks().forEach(tr => tr.stop());
+    const name = (e as Error)?.name;
+    return Dialog.alert(
+      name === 'NotFoundError'
+        ? 'No microphone was found. Connect one, ' + AUDIO_FILE_INSTEAD
+        : name === 'NotAllowedError'
+          ? 'SlotForge Rally may not use the microphone. Allow it in the privacy settings of this computer, ' + AUDIO_FILE_INSTEAD
+          : 'The microphone could not be used. Close other programs that use it, ' + AUDIO_FILE_INSTEAD
+    );
+  } finally {
+    audMicWait = false;
+    api.micClose().catch(() => {}); // (the turn also ends by itself)
   }
-  const recorder = new MediaRecorder(stream),
-    parts: Blob[] = [],
-    booth: SF.AudioBoothEditor | null = audBooth; // (2.4.0 review) the editor the name is recorded for: another set opened meanwhile does not get it
-  audRec = { id, recorder, stream, timer: 0 };
-  btn.textContent = '■ Stop';
-  btn.classList.add('rec-on');
+  const parts: Blob[] = [],
+    type = recorder.mimeType || 'audio/webm';
+  const show = () => {
+    const btn = audioRecordButton(booth, id);
+    if (btn && !btn.classList.contains('rec-on')) {
+      btn.textContent = '■ Stop';
+      btn.classList.add('rec-on');
+    }
+    return !!btn;
+  };
   recorder.ondataavailable = e => e.data && e.data.size && parts.push(e.data);
   recorder.onstop = () => {
-    stream.getTracks().forEach(tr => tr.stop());
-    audRec = null;
-    const blob = new Blob(parts, { type: recorder.mimeType || 'audio/webm' });
-    // (the !s below hold: audBooth is set when a booth is drawn, before its Record button exists, and is never cleared, only replaced)
-    const same = () => audBooth === booth && typeof audEd !== 'undefined' && audEd && audEd.draft === booth!.d;
+    if (audRec && audRec.recorder === recorder) audioRecordStop(); // (the microphone was unplugged)
+    const blob = new Blob(parts, { type });
+    const same = () => audBooth === booth && typeof audEd !== 'undefined' && audEd && audEd.draft === booth.d;
     if (!same()) return;
-    if (!blob.size) return audioSelect(audBooth!.box, audBooth!.d);
+    if (!blob.size) return audioSelect(booth.box, booth.d);
     const rd = new FileReader();
     rd.onload = () => {
       if (!same()) return;
       audioNameSet(id, { file: String(rd.result), fileName: 'Recorded name' });
-      audBooth!.step();
-      audioSelect(audBooth!.box, audBooth!.d);
+      booth.step();
+      audioSelect(booth.box, booth.d);
     };
     rd.readAsDataURL(blob);
   };
-  recorder.start();
-  audRec.timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), 4000);
+  audRec = {
+    id,
+    recorder,
+    stream,
+    timer: setTimeout(audioRecordStop, 4000),
+    watch: setInterval(() => show() || audioRecordStop(), 150) // (the names were left, or drawn again)
+  };
+  show();
 }
 // the sample race: the set from the start to the winner, one call after the other, with what was said
 function audioSampleRace(box: HTMLElement, d: SF.AudioSet) {

@@ -66,6 +66,7 @@ function register({
   ipcMain,
   getMain,
   getRuntime,
+  guard,
   documents,
   showFile,
   appVersion
@@ -74,6 +75,8 @@ function register({
   getMain: () => import('electron').BrowserWindow | null | undefined;
   /** the open SQLite storage (sqlite-runtime.ts), or nothing on the JSON database */
   getRuntime: () => RallyRuntime | null | undefined;
+  /** the rally that is open (rally-guard.ts): it is not deleted */
+  guard?: { isEvent(id: unknown): boolean; refusal(what: string): string };
   documents: () => string;
   showFile: (file: string) => void;
   appVersion: string;
@@ -97,7 +100,11 @@ function register({
     });
   handle('status', () => rally.status());
   handle('event-save', v => rally.write('rallyEventSave', 'save', v), true);
-  handle('event-remove', v => rally.write('rallyEventRemove', 'remove', v), true);
+  handle('event-remove', v => {
+    if (guard?.isEvent((v as { eventId?: unknown } | null)?.eventId))
+      return { ok: false, error: guard.refusal('before you delete it'), code: 'RALLY_LOCKED', retry: false };
+    return rally.write('rallyEventRemove', 'remove', v);
+  }, true); // prettier-ignore
   handle('run-save', v => rally.write('rallyRunSave', 'save', v), true);
   handle('run-remove', v => rally.write('rallyRunRemove', 'remove', v), true);
   handle('setup-rename', v => rally.write('rallySetupRename', 'save', v), true);
@@ -134,9 +141,7 @@ function rescueToFile(
       day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
       base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Rally'; // prettier-ignore -- eslint-disable-line no-control-regex
     fs.mkdirSync(o.folder, { recursive: true });
-    let target = path.join(o.folder, `${base} ${day}.json`);
-    for (let n = 2; fs.existsSync(target); n++) target = path.join(o.folder, `${base} ${day} (${n}).json`);
-    require('./db').writeAtomic(target, JSON.stringify(file));
+    const target = require('./db').writeNew(o.folder, `${base} ${day}`, JSON.stringify(file));
     return { saved: true, path: target, importable, ...(error ? { error } : {}) };
   } catch (error: unknown) {
     return { saved: false, error: (error as Error).message || String(error) };

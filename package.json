@@ -68,6 +68,7 @@
     "test:all-in-one": "node tools/node-ts.cts tests/allinone.test.js",
     "test:audio": "node tools/node-ts.cts tests/audioredesign.test.js && node tools/node-ts.cts tests/audio.test.js && node tools/node-ts.cts tests/ambient.test.js && node tools/node-ts.cts tests/tyrecalls.test.js && node tools/node-ts.cts tests/voicereport.test.js",
     "test:audio:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
+    "test:microphone:electron": "node tools/node-ts.cts --electron tools/qa/microphone-electron.cts",
     "test:audio-navigation:electron": "node tools/node-ts.cts --electron tools/qa/audio-navigation-electron.cts",
     "test:widget-composer": "node tools/node-ts.cts tests/widgetcompose.test.js",
     "test:virtual-rival": "node tools/node-ts.cts tests/virtualrival.test.js",
@@ -88,6 +89,8 @@
     "settings:index": "node tools/node-ts.cts tools/settings-index/generate.cts",
     "test:home:electron": "node tools/node-ts.cts tools/qa/home-electron.cts",
     "test:rally-setup:electron": "node tools/node-ts.cts tools/qa/rally-setup-electron.cts",
+    "test:leave-pages:electron": "node tools/node-ts.cts tools/qa/leave-pages-electron.cts",
+    "test:rally-guard:electron": "node tools/node-ts.cts tools/qa/rally-guard-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",
     "test:help:electron": "node tools/node-ts.cts --electron tools/qa/help-electron.cts",
     "test:wrong-night:electron": "node tools/node-ts.cts tools/qa/wrong-night-electron.cts",
@@ -104,6 +107,7 @@
     "appId": "io.github.thedutchmanjames.slotforgerally",
     "productName": "SlotForge Rally",
     "copyright": "Copyright © 2026 theDutchmanJames",
+    "publish": null,
     "files": [
       "package.json",
       "*.js",
@@ -144,6 +148,11 @@
       "category": "Utility",
       "icon": "build/icons",
       "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Keywords": "slot car;rally;stage;timing;"
+        }
+      },
       "synopsis": "Slot car rally: stage timing, live standings and event management",
       "maintainer": "James <theDutchmanJames@users.noreply.github.com>",
       "artifactName": "SlotForgeRally-${version}-linux-${arch}.${ext}"
@@ -165,6 +174,12 @@
       ],
       "category": "public.app-category.utilities",
       "icon": "build/icon.png",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "SlotForge Rally records how a driver's name is said, only after you press Record."
+      },
       "artifactName": "SlotForgeRally-${version}-mac-${arch}.${ext}"
     }
   },
