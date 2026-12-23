@@ -82,7 +82,7 @@ class Runtime {
   async start(id: string) {
     P.ok(!this.closing && !this.disabled && !this.error, this.error || 'Plugins are off for this session.');
     P.ok(!this.workers.has(id), 'Plugin is already active or stopping.');
-    P.ok(this.canStart(), 'Close the running rally before starting plugins.');
+    P.ok(this.canStart(), 'Finish the race before starting plugins.');
     let init;
     try {
       init = this.store.verify(id);
