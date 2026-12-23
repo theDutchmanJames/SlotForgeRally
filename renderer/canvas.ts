@@ -150,6 +150,7 @@ const LiveCanvas = (() => {
       resize: { value: () => nodes.forEach(n => schedule(n)) },
       dispose: { value: () => dispose(nodes) }
     });
+    (nodes as { _sfFonts?: number })._sfFonts = fontLoads; // (a page can be drawn in parts: paint())
     if (o.imageSets && Widgets.prepareLights) Widgets.prepareLights(layout, o.imageSets);
     return nodes;
   }

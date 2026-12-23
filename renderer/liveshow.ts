@@ -98,6 +98,7 @@ const LiveShowLib = (function (root: any) {
     home?: boolean;
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
+  const SLICE = 8; // (ms of one frame for the widgets of a new page)
   function create(host: HTMLElement, o: Options) {
     let screen = o.screen,
       paused = !!o.paused,
@@ -105,6 +106,7 @@ const LiveShowLib = (function (root: any) {
       view: SF.LiveScreenView | null = null,
       nodes: any = null, // any: the mounted widgets of LiveCanvas.build (an array that also keeps update and dispose)
       canvas: HTMLElement | null = null,
+      coming: { box: HTMLElement; left: any[] } | null = null, // any: the widgets of the new page that are not drawn yet
       drawn: { layout: string; stage: number | null } | null = null,
       rallyScreen: SF.RallyScreen = { ...StageBinding.screen(null), classId: null },
       last = -Infinity,
@@ -121,15 +123,16 @@ const LiveShowLib = (function (root: any) {
     }
     function clear() {
       if (nodes) LiveCanvas.dispose(nodes);
-      nodes = canvas = null;
+      nodes = canvas = coming = null;
       host.replaceChildren();
     }
-    const boxed = (cls: string, html = '') => {
+    const boxed = (cls: string, html = '', under = false) => {
       const el = document.createElement('div');
       el.className = cls;
       if (html) el.innerHTML = html;
       if (o.base) Object.assign(el.style, { width: o.base + 'px', height: (o.base * 9) / 16 + 'px', transformOrigin: '0 0' });
-      host.replaceChildren(el);
+      if (under) host.append(el);
+      else host.replaceChildren(el);
       scale();
       return el;
     };
@@ -154,13 +157,20 @@ const LiveShowLib = (function (root: any) {
       if (v.layout === ScreenSet.HOME) return idle('home');
       const l = layout(v.layout);
       if (!l) return idle('gone');
-      clear();
-      const box = boxed('ls-page');
+      // A window draws a new page a few widgets per frame, under the page that is on, and then changes over: measuring every text of a page at once
+      // stopped the window for longer than a frame. (The small pictures in the manager draw theirs at once.)
+      const slowly = !o.base && !o.every,
+        on = slowly && ([...host.children].find(x => x !== coming?.box) as HTMLElement | undefined);
+      if (nodes) LiveCanvas.dispose(nodes);
+      coming?.box.remove();
+      if (!on) clear();
+      const box = boxed('ls-page' + (slowly ? ' coming' : ''), '', !!on);
       canvas = document.createElement('div');
       canvas.className = 'canvas live';
       box.appendChild(canvas);
       rallyScreen = { ...StageBinding.screen(v.stage), classId: rallyScreen.classId };
       nodes = LiveCanvas.build(canvas, l, 8, { maxH: 0 });
+      coming = slowly ? { box, left: [...nodes] } : null;
       const part = screen.zoom / 100;
       canvas.style.width = o.base ? '100%' : `calc(min(100cqw, 100cqh * ${l.ratioW! / l.ratioH!}) * ${part})`;
     }
@@ -180,8 +190,18 @@ const LiveShowLib = (function (root: any) {
         o.onView?.(v);
       }
       if (nodes && f) {
-        const l = layout(view!.layout)!;
-        nodes.update({ eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand } as any); // any: the state of Timing's canvas, of which rally widgets read their own part
+        const l = layout(view!.layout)!,
+          S: any = { eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand }; // any: the state of Timing's canvas, of which rally widgets read their own part
+        if (coming) {
+          // (always one, however busy the computer is)
+          do LiveCanvas.paint([coming.left.shift()], S);
+          while (coming.left.length && performance.now() - now < SLICE);
+          if (coming.left.length) return;
+          coming.box.classList.remove('coming');
+          for (const x of [...host.children]) if (x !== coming.box) x.remove();
+          coming = null;
+        }
+        nodes.update(S);
       }
     }
     const loop = () => {

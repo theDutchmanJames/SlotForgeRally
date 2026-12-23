@@ -277,7 +277,7 @@ async function go(win: Electron.BrowserWindow) {
     720
   );
   await until('the browser screen is showing', () => run(`return LiveHost.state().screens[2].state==='showing';`));
-  assert.ok((await textOf(tvPage)).includes('34.17'));
+  await until('its page (drawn over a few frames)', async () => (await textOf(tvPage)).includes('34.17'));
   await wait(800);
   await shot(tvPage, '4-browser-screen');
   // the widgets at the size of a phone: every ready-made layout, and a layout of the club with Timing's widgets and the ones they left out
@@ -473,19 +473,26 @@ async function go(win: Electron.BrowserWindow) {
     quiet ||= !perf.long.length && perf.frames > 120;
   }
   assert.ok(quiet, 'no long task over 50 ms in the main window');
-  // the live windows in the same way, one after the other (a trace is of one window)
+  // the live windows in the same way, one after the other (a trace is of one window), each while the stages run
+  const goAgain = () => run(`const s=HallControl.session();for(const n of [1,2,3,4,5]){if(s.hall.desk(n).data.state==='Finished')s.command(n,'accept');s.command(n,'next');s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
+  const driving = () => run(`return HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;`);
   for (const [i, w] of [...live.values(), ...live.values()].entries()) {
-    const t0 = busy(),
+    if ((await driving()) < 3) {
+      await goAgain();
+      await until('the stages run again', async () => (await driving()) >= 3);
+    }
+    const running = await driving(),
+      t0 = busy(),
       { value, tasks } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
       t1 = busy();
-    console.log('LIVE', (i % live.size) + 1, JSON.stringify({ load: Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all))) + ' %', ...value })); // prettier-ignore
+    console.log('LIVE', (i % live.size) + 1, JSON.stringify({ load: Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all))) + ' %', running, ...value })); // prettier-ignore
     for (const t of tasks) console.log('LONG in live window', (i % live.size) + 1, JSON.stringify(t));
     assert.ok(!tasks.some(t => t.worked !== null && t.worked > 50), 'no task of a live window works over 50 ms');
   }
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
   // (the cars that finished during the looks: the next one goes)
-  await run(`const s=HallControl.session();for(const n of [1,2,3,4,5]){if(s.hall.desk(n).data.state==='Finished')s.command(n,'accept');s.command(n,'next');s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
+  await goAgain();
   const lid: string[] = await run('return LiveHost.set().screens.map(s=>s.id);'),
     seen: string[] = [];
   await until('a finish and the next layout', async () => {

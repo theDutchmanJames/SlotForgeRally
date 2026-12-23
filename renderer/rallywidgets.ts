@@ -1487,6 +1487,8 @@ const RallyWidgetsLib = (function (root: any) {
   // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
   // the look or the length of a text changed: other digits have the same width.
   const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
+  const before = new Map<string, { size: number; ok: boolean }>();
   const MIN = 5;
   function fit(host: HTMLElement | null | undefined, w: any): boolean {
     // any: a widget of a layout, as Frame.fit takes it
@@ -1511,30 +1513,54 @@ const RallyWidgetsLib = (function (root: any) {
       return had.ok;
     }
     const inside = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+    const known = `${key}|${own}|${t.shrink}`,
+      was = before.get(known);
+    if (was) {
+      set(was.size);
+      if (inside() === was.ok) {
+        sized.set(host, { key, ...was });
+        return was.ok;
+      }
+    }
+    // how much too large it is, as a factor
+    const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
     const names = () =>
       [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(n => n.scrollWidth <= n.clientWidth + 1);
-    // the largest size up to `top` that passes
-    const search = (top: number, low: number, ok: () => boolean) => {
+    // the largest size up to `top` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves.
+    // (in steps of 0.05, so that the size it ends with is one that was measured)
+    const step = (n: number) => Math.floor(n * 20 + 0.001) / 20;
+    const search = (largest: number, low: number, ok: () => boolean) => {
+      const top = step(largest);
       set(top);
       if (ok()) return top;
       let lo = low,
-        hi = top;
-      set(lo);
-      if (!ok()) return 0;
-      for (let i = 0; i < 10 && hi - lo > 0.15; i++) {
-        const mid = (lo + hi) / 2;
-        set(mid);
-        if (ok()) lo = mid;
-        else hi = mid;
+        hi = top,
+        passed = false,
+        guess = top * over();
+      for (let i = 0; i < 12 && hi - lo > 0.15; i++) {
+        const at = step(guess > lo + 0.05 && guess < hi - 0.05 ? guess : (lo + hi) / 2);
+        set(at);
+        if (ok()) {
+          guess = passed ? 0 : at + 0.15; // (a little more, and then by halves)
+          lo = at;
+          passed = true;
+        } else {
+          hi = at;
+          guess = at * over();
+        }
       }
-      return lo;
+      if (passed) return lo;
+      set(low);
+      return ok() ? low : 0;
     };
     const size = search(Math.max(MIN, max), MIN, inside) || MIN,
       whole = own && t.shrink === false ? 0 : search(size, size * 0.72, () => inside() && names());
-    const last = Math.floor((whole || size) * 20) / 20;
+    const last = step(whole || size);
     set(last);
     const ok = inside();
     sized.set(host, { key, size: last, ok });
+    if (before.size >= 200) before.delete(before.keys().next().value!);
+    before.set(known, { size: last, ok });
     return ok;
   }
   const NARROW: Record<string, number> = {

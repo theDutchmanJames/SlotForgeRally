@@ -5,6 +5,7 @@
 /* ---- a screen ---- */
 .ls-show{position:relative;width:100%;height:100%;overflow:hidden;background:#0b0e12}
 .ls-page{width:100%;height:100%;container-type:size;display:grid;place-items:center;animation:ls-in .25s}
+.ls-page.coming{position:absolute;inset:0;visibility:hidden;animation:none}
 .ls-page>.canvas.live{margin:0;box-shadow:none}
 @keyframes ls-in{from{opacity:0}}
 .ls-black{width:100%;height:100%;background:#000}
