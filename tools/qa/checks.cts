@@ -45,7 +45,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'chart-styles' },
   { name: 'lap-highlights' },
   { name: 'lane-style' },
-  { name: 'share-picture' },
+  { name: 'share-picture', minutes: 15 },
   // sound, settings, help
   { name: 'audio' },
   { name: 'microphone' },

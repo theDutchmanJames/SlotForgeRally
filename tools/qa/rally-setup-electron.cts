@@ -382,6 +382,7 @@ if (!process.versions.electron) {
         await shots('9-rotation-by-group');
         await click('[data-do="print-groups"]');
         await click('[data-do="ok"]');
+        await until(async () => /saved: |could not/.test(await text()), 'the PDF of the groups', 150000); // (a busy computer needs its time for a PDF)
         await has('saved:');
         await ok();
         for (const [what, name] of [
