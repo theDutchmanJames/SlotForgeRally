@@ -172,6 +172,7 @@ function refsOf(entity: string, row: any) {
       kept(x, 'classId', 'raceclasses');
     });
     (row.groups || []).forEach((g: { driverIds?: string[] }) => (g.driverIds || []).forEach((_, i, l) => kept(l, String(i), 'drivers')));
+    (row.keepTogether || []).forEach((p: string[]) => p.forEach((_, i, l) => kept(l, String(i), 'drivers')));
   }
   if (entity === 'rulebooks')
     (row['entries.classes'] || []).forEach((c: { id?: string }) => {

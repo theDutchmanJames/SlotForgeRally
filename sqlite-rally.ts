@@ -997,6 +997,10 @@ function mergeDrivers(s: WorkingStore, from: string, into: string, name: unknown
         g.driverIds = [...new Set(g.driverIds.map(d => (d === from ? into : d)))];
         any = true;
       }
+    if (event.keepTogether?.some(p => p.includes(from))) {
+      event.keepTogether = event.keepTogether.map(p => [...new Set(p.map(d => (d === from ? into : d)))]).filter(p => p.length > 1);
+      any = true;
+    }
     return any;
   };
   for (const { id } of s.statement('SELECT id FROM rally_events WHERE instr(event,?)>0').all(JSON.stringify(from))) {

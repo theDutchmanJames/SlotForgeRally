@@ -85,7 +85,7 @@ test('groups: all drivers once, drivers of one car together, and the same draw g
   for (const a of e.entries) for (const b of e.entries) if (a.carId === b.carId) assert.equal(at.get(a.driverId), at.get(b.driverId));
   assert.deepEqual(C.makeGroups(e, cfg), g);
   const pair = [e.entries[0].driverId, e.entries.find((x: Any) => at.get(x.driverId) !== at.get(e.entries[0].driverId)).driverId],
-    kept = new Map(C.makeGroups(e, cfg, [pair]).flatMap((x: Any) => x.driverIds.map((d: string) => [d, x.id])));
+    kept = new Map(C.makeGroups({ ...e, keepTogether: [pair] }, cfg).flatMap((x: Any) => x.driverIds.map((d: string) => [d, x.id])));
   assert.equal(kept.get(pair[0]), kept.get(pair[1]), 'keep together');
 });
 test('other groups: every entry knows its group; the rotation is planned again only when it no longer fits', () => {

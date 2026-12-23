@@ -111,7 +111,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP8**: the group "Rally game systems" of the rulebook editor is a placeholder (`[data-game-systems]`). `RulebookUI.setGameSection(view => html)` puts the real one there; the rules themselves are in the schema already.
 - **WP8**: rule plugins (UI-SPEC E) have no place in the rulebook yet; the old race setup form still has it.
 - **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
-- **"Keep together" pairs** are kept while the page is open, not with the rally: `RallyEvent` has no field for them.
 - **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.
 ## From WP7f (App Settings)
 

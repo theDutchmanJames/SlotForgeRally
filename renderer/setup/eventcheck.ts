@@ -264,8 +264,8 @@ const EventCheckLib = (function (root: any) {
     if (sorted(event.groups.map(g => g.id)) !== sorted(ids)) e.runOrders = {};
     return e;
   }
-  const makeGroups = (event: Event, cfg: Cfg, pairs: string[][] = []) =>
-    Rot.makeGroups(Rot.driversOf(asIn(event.entries)), cfg, event.seed, { pairs, current: event.groups, classOrder: event.classes.map(c => c.id) }); // prettier-ignore
+  const makeGroups = (event: Event, cfg: Cfg) =>
+    Rot.makeGroups(Rot.driversOf(asIn(event.entries)), cfg, event.seed, { pairs: event.keepTogether, current: event.groups, classOrder: event.classes.map(c => c.id) }); // prettier-ignore
 
   const api = { taking, asIn, counts, plan, lines, blocked, limitText, whyFailed, fitText, readEntries, classFor, withGroups, makeGroups };
   root.EventCheck = api;

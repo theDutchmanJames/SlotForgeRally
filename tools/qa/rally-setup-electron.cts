@@ -68,6 +68,18 @@ if (!process.versions.electron) {
       };
       const ok = () => run(`document.querySelector('dialog.appdlg[open] .btn.primary').click();await new Promise(r=>setTimeout(r,700));`);
       const closed = () => until(() => run(`return !document.querySelector('dialog[open]');`), 'the window closed');
+      // The file window: what a person chooses there arrives in the file field of the page, so the check puts a real file in that field
+      const choose = async (name: string, text: string, button: string) => {
+        await run(
+          `const p=HTMLInputElement.prototype,was=p.click;p.click=function(){if(this.type!=='file')return was.call(this);p.click=was;const t=new DataTransfer();t.items.add(new File([${q(text)}],${q(name)}));this.files=t.files;this.dispatchEvent(new Event('change'));};`
+        );
+        await click(button);
+      };
+      const pdf = (name: string) => {
+        const f = fs.readFileSync(path.join(out, name));
+        assert.ok(f.subarray(0, 5).toString() === '%PDF-' && f.length > 5000, `${name} is a PDF: ${f.length} bytes`);
+        return f.length;
+      };
       async function shots(name: string) {
         for (const width of [1600, 900])
           for (const theme of ['dark', 'light']) {
@@ -136,6 +148,23 @@ if (!process.versions.electron) {
           1
         );
         await run(`SettingsSheet.setLevel('simple');`);
+        // a rulebook goes to a file and comes back from it, and a file that is something else is refused
+        await run(
+          `document.querySelector('[data-do="export"][data-id="'+(await api.list('rulebooks')).find(r=>r.name==='My rulebook').id+'"]').click();await new Promise(r=>setTimeout(r,700));`
+        );
+        await has('My rulebook.json');
+        await ok();
+        await choose('My rulebook.json', fs.readFileSync(path.join(out, 'My rulebook.json'), 'utf8'), '[data-do="book-import"]');
+        await has('My rulebook', '125 s');
+        await click('.btn.primary');
+        await closed();
+        assert.equal(
+          await run(`return (await api.list('rulebooks')).filter(r=>r.name.startsWith('My rulebook')&&r['run.maxTimeSec']===125).length;`),
+          2
+        );
+        await choose('holiday.json', '{"photos":[]}', '[data-do="book-import"]');
+        await has('not a rulebook');
+        await ok();
         await click('[data-do="sub"][data-id="classes"]');
         await has('Classic', 'Modern');
         await shots('4-classes');
@@ -174,6 +203,14 @@ if (!process.versions.electron) {
           stored = () => run(`return (await api.rallyEvent(${q(id)})).event;`);
         // ---- entries: those of another rally, and one that is over the limit ----
         await click('[data-do="page"][data-id="entries"]');
+        await choose(
+          'entries.csv',
+          'Driver;Car;Class;No\r\nKees Dekker;Ford Focus RS WRC;;11\r\nNobody;Ford Focus RS WRC;;',
+          '[data-do="import-entries"]'
+        );
+        await has('Line 3: there is no driver "Nobody"');
+        await ok();
+        assert.deepEqual((await stored()).entries.map((x: Any) => [x.driverName, x.no]), [['Bram Mulder', 1], ['Kees Dekker', 11]]); // prettier-ignore
         await click('[data-do="copy-entries"]');
         await type('[data-in="id"]', 'winter-3');
         await click('[data-do="ok"]');
@@ -216,11 +253,21 @@ if (!process.versions.electron) {
         assert.deepEqual(e.entries.find((x: Any) => x.entryId === car).scrut.map((x: Any) => x.result), ['failed', 'passed']); // prettier-ignore
         // ---- groups ----
         await click('[data-do="page"][data-id="groups"]');
+        await click('[data-do="pairs"]');
+        await type('[data-in="a"]', 'pieter-jansen');
+        await type('[data-in="b"]', 'mila-bos');
+        await click('[data-do="ok"]');
+        await closed();
+        assert.deepEqual((await stored()).keepTogether, [['pieter-jansen', 'mila-bos']], 'stored with the rally');
         await click('[data-do="make"]');
         await until(async () => (await stored()).groups.length === 4, 'four groups are stored');
         await has('Group D', 'Cars per group', 'who goes first');
         await shots('9-groups');
         e = await stored();
+        assert.ok(
+          e.groups.some((g: Any) => g.driverIds.includes('pieter-jansen') && g.driverIds.includes('mila-bos')),
+          'they are in one group'
+        );
         const free = e.groups[0].driverIds.find((d: string) => { const c = e.entries.filter((x: Any) => x.driverId === d).map((x: Any) => x.carId); return !e.entries.some((x: Any) => x.driverId !== d && c.includes(x.carId)); }); // prettier-ignore
         // (by drag and drop, as a mouse does it)
         const drag = (a: string, b: string) => run(`const a=document.querySelector(${q(a)}),b=document.querySelector(${q(b)}),t=new DataTransfer(),go=(el,k)=>el.dispatchEvent(new DragEvent(k,{bubbles:true,cancelable:true,dataTransfer:t}));go(a,'dragstart');go(b,'dragover');const over=b.classList.contains('ru-over');go(b,'drop');go(a,'dragend');await new Promise(r=>setTimeout(r,800));return over;`); // prettier-ignore
@@ -243,6 +290,17 @@ if (!process.versions.electron) {
         await click('[data-do="ok"]');
         await has('saved:');
         await ok();
+        for (const [what, name] of [
+          ['sheets', 'marshal sheets'],
+          ['blank', 'time cards']
+        ]) {
+          await click('[data-do="print-groups"]');
+          await click(`[data-in="what"][data-v="${what}"]`);
+          await click('[data-do="ok"]');
+          await until(async () => (await text()).includes('saved:'), 'the PDF');
+          await ok();
+          console.log(`PDF ${name} ${pdf(`Spring Stages ${name}.pdf`)}`);
+        }
         // ---- parc fermé ----
         await click('[data-do="page"][data-id="parc"]');
         await has('Parc fermé is off');
@@ -289,7 +347,7 @@ if (!process.versions.electron) {
         await run(`await RallySetup.open({eventId:${q(id)},page:'groups'});await new Promise(r=>setTimeout(r,800));`);
         await has('Groups & rotation', 'Group A');
         await run(`await RallySetup.open({eventId:${q(id)}});await new Promise(r=>setTimeout(r,800));`);
-        await has('Spring Stages', 'To the stages');
+        await has('Spring Stages', 'To the stages', 'Before the first car');
         await shots('12-dashboard-started');
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('RALLY SETUP PASS');

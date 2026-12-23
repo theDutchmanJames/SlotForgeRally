@@ -91,6 +91,8 @@ function event(v: unknown): SF.RallyEvent {
   }
   unique(entries.map(x => x.entryId), 'an entry'); // prettier-ignore
   for (const g of list(e.groups, 'the groups', 500)) list(obj(g, 'a group').driverIds, 'the drivers of a group', LIMITS.entries);
+  if (e.keepTogether !== undefined)
+    for (const p of list(e.keepTogether, 'the drivers that stay together', LIMITS.entries)) for (const d of list(p, 'drivers that stay together', LIMITS.entries)) text(d, 'a driver that stays with another', 200); // prettier-ignore
   for (const k of ['overrides', 'runOrders', 'weather', 'service']) obj(e[k], `the ${k} of the event`);
   for (const k of ['breaks', 'protests', 'damage']) list(e[k], `the ${k} of the event`, 10000);
   if (e.rotation !== null) list(obj(e.rotation, 'the rotation').cells, 'the slots of the rotation', 1000);
