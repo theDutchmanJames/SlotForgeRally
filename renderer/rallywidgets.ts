@@ -1582,8 +1582,28 @@ const RallyWidgetsLib = (function (root: any) {
   // letters of each style at that size, one style at a time. The drawing that follows finds its fonts, and its size, ready. (It only saves time: the
   // widget is still fitted by itself, so it looks the same with and without.)
   const LETTERS = 12;
+  // the letters that were drawn by font and size, and the drawings that were got ready before (a page that comes back is ready at once)
+  const letters = new Map<string, Set<string>>(),
+    ready = new Set<string>();
+  let fonts = -1;
+  root.document?.fonts?.addEventListener?.('loadingdone', (e: FontFaceSetLoadEvent) => {
+    // (what was drawn with another font while this one loaded)
+    for (const f of e.fontfaces || []) for (const k of letters.keys()) if (k.includes(f.family.replace(/["']/g, ''))) letters.delete(k);
+  });
   function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string): Generator<void, void, void> {
     // any: a widget of a layout, as Frame.fit takes it
+    const now = root.Frame?.fontEpoch?.() ?? 0;
+    if (now !== fonts || ready.size > 400) ready.clear();
+    if (letters.size > 2000) letters.clear();
+    fonts = now;
+    const known = [
+      n.w.type,
+      n.el.clientWidth,
+      n.el.clientHeight,
+      JSON.stringify(n.w.typography || n.w.textSize || null),
+      html.replace(/\d/g, '0')
+    ].join('|');
+    if (ready.has(known)) return;
     const el = n.el.cloneNode(false) as HTMLElement,
       val = n.val.cloneNode(false) as HTMLElement,
       probe = document.createElement('div');
@@ -1599,34 +1619,40 @@ const RallyWidgetsLib = (function (root: any) {
       box.style.display = 'none';
       box.style.fontSize = '100px';
       n.el.parentElement.append(el, probe);
-      const styles = new Map<string, { css: Partial<CSSStyleDeclaration>; share: number; gap: number; letters: Set<string> }>(),
+      const styles = new Map<string, { css: Partial<CSSStyleDeclaration>; share: number; letters: Set<string> }>(),
         texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       for (let t = texts.nextNode(); t; t = texts.nextNode()) {
         const text = t.nodeValue!.trim();
         if (!text || !t.parentElement) continue;
         const s = getComputedStyle(t.parentElement),
-          css = { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, fontStretch: s.fontStretch, fontVariantNumeric: s.fontVariantNumeric, fontFeatureSettings: s.fontFeatureSettings, fontVariationSettings: s.fontVariationSettings, fontKerning: s.fontKerning, textRendering: s.textRendering }, // prettier-ignore
+          css = { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, fontStretch: s.fontStretch },
           share = parseFloat(s.fontSize) / 100,
-          gap = parseFloat(s.letterSpacing) / 100 || 0,
-          key = JSON.stringify([css, share, gap]);
-        if (!styles.has(key)) styles.set(key, { css, share, gap, letters: new Set() });
-        for (const c of s.textTransform === 'uppercase' ? text.toUpperCase() : text) if (c.trim()) styles.get(key)!.letters.add(c);
+          key = Object.values(css).join('|') + '|';
+        if (!styles.has(key + share)) styles.set(key + share, { css, share, letters: new Set() });
+        for (const c of s.textTransform === 'uppercase' ? text.toUpperCase() : text) if (c.trim()) styles.get(key + share)!.letters.add(c);
       }
       yield;
       for (const size of fitting(val, n.w)) {
         for (const s of styles.values()) {
-          const all = [...s.letters];
-          for (let i = 0; i < all.length; i += LETTERS) {
-            const line = document.createElement('span');
-            Object.assign(line.style, s.css, { fontSize: s.share * size + 'px', letterSpacing: s.gap * size + 'px' });
-            line.textContent = all.slice(i, i + LETTERS).join('');
+          const px = Math.round(s.share * size * 100) / 100,
+            key = Object.values(s.css).join('|') + '|' + px;
+          let had = letters.get(key);
+          if (!had) letters.set(key, (had = new Set()));
+          const fresh = [...s.letters].filter(c => !had.has(c));
+          for (let i = 0; i < fresh.length; i += LETTERS) {
+            const some = fresh.slice(i, i + LETTERS),
+              line = document.createElement('span');
+            Object.assign(line.style, s.css, { fontSize: s.share * size + 'px' });
+            line.textContent = some.join('');
             probe.replaceChildren(line);
             line.getBoundingClientRect();
+            for (const c of some) had.add(c);
             yield;
           }
         }
         box.style.display = '';
       }
+      ready.add(known);
       yield;
     } finally {
       el.remove();

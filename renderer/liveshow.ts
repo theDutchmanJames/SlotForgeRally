@@ -98,7 +98,9 @@ const LiveShowLib = (function (root: any) {
     home?: boolean;
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
-  const SLICE = 8; // (ms of one frame for the widgets of a window)
+  // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second
+  const DRAW = 8,
+    READY = 16;
   /** a widget of a window */
   interface One {
     list: [any]; // any: the mounted widget, in a list of its own as LiveCanvas.paint takes it
@@ -186,9 +188,10 @@ const LiveShowLib = (function (root: any) {
         LiveCanvas.dispose(page.nodes);
         page.box.remove();
       } else before = page;
-      const under = slowly && !!host.firstElementChild; // (a page, or the name of the app)
+      const under = slowly && !!host.firstElementChild; // (a page, or the name of the app; with nothing on yet, the widgets appear one by one)
       if (!under) clear();
-      const box = boxed('ls-page' + (slowly ? ' coming' : ''), '', under);
+      const box = boxed('ls-page' + (under ? ' coming' : ''), '', under);
+      box.dataset.layout = v.layout;
       canvas = document.createElement('div');
       canvas.className = 'canvas live';
       box.appendChild(canvas);
@@ -234,7 +237,7 @@ const LiveShowLib = (function (root: any) {
       const late: { one: One; html: string | null }[] = [],
         fonts = Frame.fontEpoch?.() ?? 0;
       let did = false;
-      const more = () => !did || performance.now() - since < SLICE;
+      const more = (ms: number) => !did || performance.now() - since < ms;
       const put = (one: One) => {
         one.work?.return();
         LiveCanvas.paint(one.list, S);
@@ -247,10 +250,12 @@ const LiveShowLib = (function (root: any) {
         if (n.last && one.fonts === fonts && (html === null || plain(html) === plain(n.last[0]))) put(one);
         else late.push({ one, html });
       }
-      late.sort((a, b) => Number(!!b.one.work || b.one.ready) - Number(!!a.one.work || a.one.ready)); // (the one that was begun first)
+      // (the one that was begun first, then what is not on the page yet, then the others: all of them when a font has loaded)
+      const rank = (x: One) => (x.work || x.ready ? 0 : x.drawn ? 2 : 1);
+      late.sort((a, b) => rank(a.one) - rank(b.one));
       for (const { one, html } of late) {
-        if (!more()) break;
-        while (html && more() && (one.work || !(one.ready && one.for === plain(html)))) {
+        if (!more(READY)) break;
+        while (html && more(READY) && (one.work || !(one.ready && one.for === plain(html)))) {
           if (!one.work) {
             if (one.tries++ > 2) break;
             Object.assign(one, { work: RallyWidgets.prepare(one.list[0], html), for: plain(html), ready: false });
@@ -258,7 +263,7 @@ const LiveShowLib = (function (root: any) {
           did = true;
           if (one.work!.next().done) Object.assign(one, { work: null, ready: true });
         }
-        if (one.work || !more()) break;
+        if (one.work || !more(DRAW)) break;
         put(one);
         did = true;
       }
