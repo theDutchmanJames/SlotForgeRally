@@ -33,7 +33,9 @@ const SetupWizardLib = (function (root: any) {
   }
   const keep = (more: Partial<SF.GuideProgress> = {}) => save({ setupGuide: { ...now(), ...more, v: VERSION } });
   const words = (e: unknown) => String((e as Error)?.message || e).replace(/^.*Error: /, '');
+  let said = ''; // (a page that is drawn again, as the test run does ten times a second, keeps what was said)
   function msg(t: string) {
+    said = t;
     const m = box?.querySelector('#wz-msg');
     if (m) m.textContent = t;
   }
@@ -106,7 +108,8 @@ const SetupWizardLib = (function (root: any) {
       fresh = id !== drawn;
     if (fresh) leaveStep(id);
     if (id === 'run' && !run) begin();
-    const html = `<section class="card wz-card${id === 'sensors' ? ' wide' : ''}">${G.head(p.step, green ? 'Timed' : '', green)}${pageOf(id)}</section>`;
+    const html = `<section class="card wz-card${id === 'sensors' ? ' wide' : ''}">${G.head(p.step, green ? 'Timed' : '', green)}${pageOf(id)}</section>`.replace('id="wz-msg" role="status">', x => x + esc(fresh ? '' : said)); // prettier-ignore
+    if (fresh) said = '';
     if (fresh) box.innerHTML = html;
     else if (id === 'sensors') return hint();
     else StageHwView.put(box, html);
@@ -436,6 +439,7 @@ const SetupWizardLib = (function (root: any) {
     if (!b || b.disabled || working) return;
     const x = b.dataset;
     working = true;
+    msg('');
     try {
       await act(x);
     } catch (e) {

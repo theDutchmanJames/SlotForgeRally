@@ -159,7 +159,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await until(`document.querySelector('.wz-steps.wz-go')`, 'a time on every stage', 90000);
       assert.match(await text('.wz-tk'), /virtual hall/i);
       await shot('8-run-done');
-      await click('[data-wz="ticket"]', 50);
+      await click('[data-wz="ticket"]', 600); // (the page is drawn again a few times meanwhile)
       assert.match(await text('#wz-msg'), /being made/);
       await until(`/ticket\\.png/.test(document.querySelector('#wz-msg')?.textContent||'')`, 'the ticket as a picture', 60000);
       assert.equal(fs.readFileSync(path.join(data, 'ticket.png')).toString('latin1', 1, 4), 'PNG');
