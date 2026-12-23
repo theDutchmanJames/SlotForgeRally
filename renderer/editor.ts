@@ -273,15 +273,10 @@ const CUSTOM_NOTES = {
     'Choose the look and the pages. The Hall Control window shows them when the results are final.',
     'On a hall screen the Results Wall widget shows the same pages in turns.'
   ],
-  results: [
-    'The Results Wall shows by itself when a race or heat ends: the Victory Spotlight in gold, silver and bronze, then the other drivers.',
-    'Choose the facts on the cards and the comparison chart. The preview shows a sample race with your choices.',
-    'Used for every finished race and heat.'
-  ],
   audio: [
-    'An audio set holds everything the hall says: the voice and, for each call (car to the line, new leader, fastest lap, flags…), one or more sentences.',
-    'A race setup with "No audio" stays silent. Sound is played on the computer that runs the race.',
-    'Choose one in a race setup.'
+    'An audio set holds everything the hall says: the voice and, for each call (car to the line, jump start, stage time, new leader…), one or more sentences.',
+    'Sound is played on the computer that runs the rally. Without a set of your own the quiet standard set speaks.',
+    'Press Use in the hall on the card of a set.'
   ],
   images: [
     'Pictures of your club: the stage status, the start lights, the avatars, the class badges and the stage pictures.',
@@ -290,7 +285,7 @@ const CUSTOM_NOTES = {
   ],
   pluginpages: [
     'Plugins can add pages that show information, and tools that you run yourself.',
-    'Tools run only when you choose them, outside an active race or results review.',
+    'Tools run only when you choose them, not by themselves.',
     'Install plugins and switch them on in App Settings › Plugins.'
   ]
 };

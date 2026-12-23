@@ -279,7 +279,7 @@ async function tmOpenNow(setup: boolean) {
             for (;;) {
               const { value, done } = await hw.reader!.read();
               if (done) break;
-              if (hw.open && value && value.length) tmReceive(value); // (2.4.0 review: bytes read after Disconnect are not race events)
+              if (hw.open && value && value.length) tmReceive(value); // (2.4.0 review: bytes read after Disconnect are not crossings)
             }
           } catch (x: unknown) {
             hw.lines.push(`${((performance.now() - hw.t0) / 1000).toFixed(3).padStart(9)}  ERROR  ${(x as Error).message}`);
@@ -462,10 +462,10 @@ function renderHardwareSettings(box: any) {
     <div class="row"><strong>Sensors</strong></div>
     <div class="tm-sensors">${sensors}</div>
     <div class="tm-sensors"><div class="tm-sensor tm-call"><span class="led${litNow[8] ? ' on' : ''}" id="hw-led-call" role="img" aria-label="Track Call: ${litNow[8] ? 'triggered' : 'not triggered'}"></span><span><b>Track Call · W</b><small>Press the hardware Track Call button to test it</small></span></div></div>
-    <p class="muted">The Track Call light flashes green for one second when a press is received. During a race, the button follows the Trackcall behaviour selected in Race Setup.</p>
-    <p class="muted">The light beside a sensor turns green while a car is over it, so you can test a sensor and its cable without starting a race. The lane choice says which lane the sensor counts for: use it when the sensor leads are plugged into the other lane, swapping two sensors here is quicker than changing the cables.</p>
-    <p class="muted">All eight sensors (A to H) are supported. The Trackmate only reports as many sensors as <em>Lanes</em> above (a race uses the lanes of its track), so set it to the number of sensors you have connected; the others are dimmed.</p>
-    <p class="muted">The setup is sent every time the app connects and when a race opens. Change the sensor type if laps do not register.</p></div></details>
+    <p class="muted">The Track Call light flashes green for one second when a press is received. In a rally it is the marshal button of every stage that this Trackmate times.</p>
+    <p class="muted">The light beside a sensor turns green while a car is over it, so you can test a sensor and its cable without starting a rally. The lane choice says which lane the sensor counts for: use it when the sensor leads are plugged into the other lane, swapping two sensors here is quicker than changing the cables.</p>
+    <p class="muted">All eight sensors (A to H) are supported. The Trackmate only reports as many sensors as <em>Lanes</em> above (a stage that needs a higher lane raises it), so set it to the number of sensors you have connected; the others are dimmed.</p>
+    <p class="muted">The setup is sent every time the app connects. Change the sensor type if crossings do not register.</p></div></details>
     <details class="tm-section" data-tm-section="monitor"><summary><i aria-hidden="true">⌁</i><strong>Live monitor</strong><span>Check what each sensor reports</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-mon">${typeof TmMonitor !== 'undefined' && hw.mon ? TmMonitor.html(hw.mon, { lanesOn: t.lanes, open: hw.open, now: performance.now(), wall: hw.wall }) : ''}</div></div></details>
     <details class="tm-section" data-tm-section="power"><summary><i aria-hidden="true">ϟ</i><strong>Track power</strong><span>Relay control</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-pw">${typeof TmMonitor !== 'undefined' ? TmMonitor.powerHtml({ power: Trackmate.link.connected ? Trackmate.link.power : null, at: hw.powerAt, relayNC: t.relayNC, open: hw.open }) : ''}</div></div></details>
     <details class="tm-section" data-tm-section="advanced"><summary><i aria-hidden="true">⚙</i><strong>Advanced connection</strong><span>Serial settings and data log</span><b aria-hidden="true">⌄</b></summary><div class="tm-content">

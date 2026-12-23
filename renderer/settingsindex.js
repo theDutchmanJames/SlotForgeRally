@@ -124,7 +124,7 @@
     { t: 'DS-300', k: 's', s: 'hardware', hw: 'ds' },
     { t: 'DS-300 RC', k: 's', s: 'hardware', hw: 'ds' },
     { t: 'DS-0045', k: 's', s: 'hardware', hw: 'ds' },
-    { t: 'When timing is paused', k: 's', s: 'hardware', hw: 'ds' },
+    { t: 'In a rally', k: 's', s: 'hardware', hw: 'ds' },
     { t: 'Note for the log', k: 's', s: 'hardware', hw: 'ds' },
     { t: 'Choose capture log', k: 's', s: 'hardware', hw: 'ds' },
     { t: 'Find the DS interface (COM port)', k: 'a', s: 'hardware', hw: 'ds' },

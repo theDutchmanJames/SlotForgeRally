@@ -250,7 +250,6 @@ async function dscOpenNow() {
 }
 // (2.7.1) reconnecting by itself after the connection was lost (a cable that came loose, a box switched off and on):
 // every 2 seconds, and at once when a serial port is plugged in, until the same port is back. Disconnect stops it.
-// A race that was running stays paused: the person checks the track and resumes it in Timing.
 let dscRetry: { timer: ReturnType<typeof setInterval> | null; dev: any; info: any; tries: number } | null = null; // any: a Web Serial port and its info
 function dscRetryStop() {
   if (dscRetry && dscRetry.timer) clearInterval(dscRetry.timer);
@@ -293,7 +292,7 @@ async function dscRetryNow() {
   if (ok && dscRetry === r) {
     dscRetryStop();
     dscNote('-- reconnected by itself --');
-    dscMsg('Reconnected to the DS box. A race that was paused stays paused: check the track, then resume it in SlotForge Rally.');
+    dscMsg('Reconnected to the DS box. Check the times of the cars that were on a stage.');
   } else if (dscRetry === r)
     dscMsg('The connection to the DS box was lost. SlotForge Rally reconnects by itself as soon as the box is back.');
   return ok;
@@ -416,7 +415,7 @@ function renderDsSettings(box: HTMLElement) {
     <p id="ds-stats" class="muted" role="status"></p>
     <pre id="ds-log" class="hwlog tm-log" tabindex="0" aria-label="Data received from the unit"></pre>
     <p class="muted">The page shows the last ${DSC_SHOWN} lines and saves up to ${DSC_KEPT}. Long reads are split into 64-byte display rows; rows are not protocol packets. Omitted lines are reported in the saved file.</p>`;
-  const checkBody = `<p class="muted">Check a saved SlotForge DS log for valid hex data and byte counts without connecting hardware. This checks the capture file, not DS protocol compatibility. It does not replay a race or send data to a port. PC Lap Counter debug files must be reviewed separately.</p><label>Choose capture log <input id="ds-check" type="file" accept=".txt,text/plain" style="max-width:100%"></label><p id="ds-check-result" role="status" class="muted"></p>`;
+  const checkBody = `<p class="muted">Check a saved SlotForge DS log for valid hex data and byte counts without connecting hardware. This checks the capture file, not DS protocol compatibility. It does not replay a rally or send data to a port. PC Lap Counter debug files must be reviewed separately.</p><label>Choose capture log <input id="ds-check" type="file" accept=".txt,text/plain" style="max-width:100%"></label><p id="ds-check-result" role="status" class="muted"></p>`;
   box.innerHTML = HardwarePage.html({
     key: 'ds',
     title: 'DS Electronics',
@@ -425,7 +424,7 @@ function renderDsSettings(box: HTMLElement) {
     pills: [
       type ? H.dsTypeName(type) : 'Choose a model',
       'USB / serial',
-      DsTiming.supported(type) ? 'Race timing · physical verification pending' : 'Capture only'
+      DsTiming.supported(type) ? 'Lap timing · physical verification pending' : 'Capture only'
     ],
     connected: dsc.open,
     status: dsc.open
@@ -437,9 +436,9 @@ function renderDsSettings(box: HTMLElement) {
         : 'Not connected',
     railTitle: 'Connect and test',
     description:
-      '<strong>DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then select DS Electronics as the timing hardware in use. The DS-0045 remains capture-only. If the connection is lost, SlotForge Rally reconnects by itself when the box is back. Protocol replay tests passed; physical hardware verification is still outstanding.',
-    helpTitle: 'SlotForge Rally controls the race',
-    help: 'Start and resume in SlotForge Rally. DS stop, pause, abort or a connection fault pauses the race for review. SlotForge Rally does not control DS track power. Use manual pit controls: DS packets do not report a held pit sensor.',
+      '<strong>DS-030, DS-200, DS-200b, DS-300 and DS-300 RC lap timing.</strong> Connect the serial output directly or through a USB-to-serial adapter, then choose the stage of every lane. The DS-0045 remains capture-only. If the connection is lost, SlotForge Rally reconnects by itself when the box is back. Protocol replay tests passed; physical hardware verification is still outstanding.',
+    helpTitle: 'SlotForge Rally runs the stage',
+    help: 'A DS lane times a lap-loop stage: the first crossing starts the clock. The start, stop and pause buttons of the DS do nothing in a rally, and SlotForge Rally does not control DS track power.',
     sections: [
       {
         id: 'connection',
@@ -459,14 +458,12 @@ function renderDsSettings(box: HTMLElement) {
         body: serialBody
       },
       {
-        id: 'racing',
-        title: 'Lap race',
+        id: 'rally',
+        title: 'In a rally',
         icon: '⚑',
         note: 'DS-030: 4 lanes · DS-200 / 200b: 2 · DS-300 / 300 RC: up to 8',
         open: true,
-        body:
-          `<div class="field" style="max-width:560px"><label for="ds-pause">When timing is paused</label><select id="ds-pause"><option value="stop"${state.settings.dsPause === 'count' ? '' : ' selected'}>Do not count laps driven during the pause</option><option value="count"${state.settings.dsPause === 'count' ? ' selected' : ''}>Keep those laps and add them when the race resumes</option></select><span class="muted hint">A DS cannot switch the track off, so cars may keep driving while SlotForge Rally is paused. Keep: the laps count, with the lap times the box measured; the race clock, the time limit and the race systems still stand still during the pause.</span></div>` +
-          '<ol class="muted"><li>Choose your DS model, set the serial speed to match the box and connect. Press <em>Connect &amp; use</em> at the top of this page.</li><li>Before racing, check every lane using the live capture. Lane 1 on the DS is lane 1 in SlotForge Rally, and so on. A connected port alone does not confirm valid packets.</li><li>Prepare the DS box to report crossings, then start the race in SlotForge Rally. DS start/resume buttons never start Timing automatically.</li><li>First-crossing markers start lap measurement and never set a lap record. Consecutive laps use the DS measured duration. The first lap after a pause uses SlotForge Rally’s pause-adjusted clock; race elapsed time stays on Timing’s clock.</li><li>A lost connection, counter reset or missing packet pauses Timing for review. No missing laps are invented. Check the results before resuming manually. Stop physical cars separately: SlotForge Rally sends no DS power commands.</li></ol>'
+        body: '<ol class="muted"><li>Choose your DS model, set the serial speed to match the box and connect.</li><li>Under <em>Lanes and stages</em>, choose which stage every lane times. A lane is the lap line of one lap-loop stage, with a flying start.</li><li>Before the rally, check every lane with the live capture. Lane 1 on the DS is lane 1 in SlotForge Rally, and so on. A connected port alone does not confirm valid packets.</li><li>The first crossing starts the clock of the stage. The laps after it use the time that the DS measured itself.</li><li>When the lap counter of the DS skips, the app says that a crossing was lost. Check the laps in Hall Control before you accept the run.</li><li>SlotForge Rally sends no commands to a DS: it does not start it, stop it or switch the power. At max time, take the car off by hand.</li></ol>'
       },
       { id: 'guide', title: 'How to make a capture', icon: '☷', note: 'A guided check · about 5 minutes', body: guideBody },
       {
@@ -530,7 +527,6 @@ function renderDsSettings(box: HTMLElement) {
     await dscUseVirtual();
     dscRedraw();
   };
-  $('ds-pause').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => save({ dsPause: e.target.value === 'count' ? 'count' : 'stop' });
   $('ds-conn').onclick = async () => {
     if (dsc.open || dsc.needsClose) await dscClose();
     else if (dscType()) await dscOpen();

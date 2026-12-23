@@ -369,13 +369,13 @@ async function renderSettings() {
 }
 
 // Timing Hardware has a page per kind of hardware: the Rally boards, the Trackmate Interface and DS Electronics (DS-030 to DS-300 RC timing).
-// Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The lap race, until it goes, still counts its laps with one
-// interface (Hardware.timingChosen, Devices.lapSource), chosen on the page Lap race.
+// Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The setting timingHw keeps the interface that
+// was plugged in and chosen last (Hardware.timingChosen): it comes first when a plugged-in port can be either (hwdetect.ts).
 async function setTimingHw(id: string): Promise<boolean | void> {
-  // saves the choice for the lap race; the devices stay connected (they may time a stage)
+  // saves the choice; the devices stay connected (they may time a stage)
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && typeof HallControl !== 'undefined' && HallControl.active()) {
-    Dialog.alert('Close the rally first (Hall Control, Tools, Close this rally) before you change what times the lap race.');
+    Dialog.alert('Close the rally first (Hall Control, Tools, Close this rally) before you change the timing hardware.');
     return false;
   }
   state.settings = await api.setSettings({ timingHw: id });
@@ -389,23 +389,10 @@ async function setTimingHw(id: string): Promise<boolean | void> {
     }
   }
 }
-// Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
-// (Connecting an interface on its own page does not make it the one in use; that was easy to miss and cost whole races.)
-const TIMING_NAMES = {
-  ds: 'DS Electronics',
-  trackmate: 'Trackmate Interface',
-  none: 'None (keys or simulated cars)'
-};
 const timingConnectedNow = () => ({
   trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link?.connected,
   ds: typeof DsTiming !== 'undefined' && !!DsTiming.link?.connected
 });
-function unusedTimingConnected(settings = state.settings) {
-  const chosen = Hardware.timingChosen(settings),
-    on = timingConnectedNow(),
-    stages = Object.values(settings.stageSources || {}); // (a device that times a stage is not idle)
-  return Object.keys(on).filter(id => (on as Record<string, boolean>)[id] && id !== chosen && !stages.some(s => s.device === id));
-}
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
   trackmate: (p: unknown) => tmUsePort(p),
@@ -416,37 +403,7 @@ const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
   (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id]?.(port) ??
   Devices.kind(id)?.usePort?.(port) ??
   Promise.resolve(false);
-// (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
-// remembered device. { ok, why }
-async function reconnectTiming(id: string) {
-  if (id === 'trackmate' && hw.open) return { ok: true };
-  if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
-    return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
-  const serial = typeof navigator !== 'undefined' && navigator.serial;
-  let ports = [];
-  try {
-    ports = serial ? await serial.getPorts() : [];
-  } catch (x) {
-    /* none */
-  }
-  const cur = id === 'trackmate' ? hw.dev : null;
-  try {
-    if (cur && ports.includes(cur) && (await tmOpen(true))) return { ok: true };
-    const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
-      port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
-        const i = x.getInfo ? x.getInfo() : {};
-        return x !== cur && !Devices.claimedBy(x) && want && i.usbVendorId === want.vid && i.usbProductId === want.pid;
-      });
-    if (port && (await (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id](port))) return { ok: true };
-  } catch (x: unknown) {
-    return { ok: false, why: `${(TIMING_NAMES as Record<string, string>)[id] || id} could not be opened: ${(x as Error).message || x}` };
-  }
-  return {
-    ok: false,
-    why: `${(TIMING_NAMES as Record<string, string>)[id] || id} was not found. Check that it is plugged in: it connects by itself when it comes back.`
-  };
-}
-// a plugged-in device is what the person says it is: remembered and connected. lap: it also counts the laps of the lap race from now on
+// a plugged-in device is what the person says it is: remembered and connected. lap: it is also kept as the timing hardware chosen last (setTimingHw)
 async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?: boolean } = {}) {
   const key = HwDetect.KEYS[id],
     patch: Partial<SF.Settings> = key
@@ -459,7 +416,6 @@ async function hwUseOffer(id: string, offer: SF.HwOffer, o: { ds?: string; lap?:
   }
   try {
     state.settings = await api.setSettings(patch);
-    // (only an interface of the lap race can count its laps)
     const rally = typeof HallControl !== 'undefined' && HallControl.active(); // (a device that is plugged in again during a rally times its stages, and nothing else)
     if (!rally && o.lap !== false && Hardware.TIMING.some(t => t[0] === id) && (await setTimingHw(id)) === false) return { ok: true };
   } catch (e) {
@@ -542,12 +498,6 @@ function startHwDetect() {
     },
     changed: () => mountHwDetect()
   });
-}
-function unusedTimingText(settings = state.settings) {
-  const ids = unusedTimingConnected(settings);
-  if (!ids.length) return '';
-  const chosen = Hardware.timingChosen(settings);
-  return `${ids.map(id => (TIMING_NAMES as Record<string, string>)[id]).join(' and ')} ${ids.length > 1 ? 'are' : 'is'} connected but not the timing hardware in use (${(TIMING_NAMES as Record<string, string>)[chosen] || chosen}), so ${ids.length > 1 ? 'their' : 'its'} laps are not counted. Press Connect & use on its card in App Settings, Timing Hardware.`;
 }
 function renderHardwareArea(box: HTMLElement) {
   // (2.4.0, SlotForgeRestyle.md "Timing Desk": hwdesk.js and hwdeskview.js) the overview, the interfaces as cards, every interface under one big card
@@ -636,7 +586,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
     <div class="field" style="max-width:480px"><label for="pdfmode">PDF prints (the results, the time cards, the championship, the racing rules, the QR code)</label>
       <select id="pdfmode"><option value="colour"${state.settings.pdfMode === 'mono' ? '' : ' selected'}>Colour</option><option value="mono"${state.settings.pdfMode === 'mono' ? ' selected' : ''}>Monochrome (saves ink)</option></select>
-      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF of a race can change it too.</span></div>
+      <span class="muted hint">Colour keeps the page white and uses colour only in thin lines and pale tints. Monochrome uses no colour at all: the lanes are numbers in a ring, the best lap is underlined. Export to PDF can change it too.</span></div>
     <div class="field" style="max-width:480px"><label for="distunit">Distance unit (the distance driven in the tables and on Home, and the lengths of a track)</label>
       <select id="distunit">${Speed.DIST_UNITS.map(([k, t]) => `<option value="${k}"${k === du ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">Feet and miles show the distance in the tables and on the At a glance card in feet (up to a mile) and miles, and you type the length of a track, its lanes and its pieces in feet and inches. Everything stays saved in metres, so you can change this at any time and nothing is lost.</span></div>`
