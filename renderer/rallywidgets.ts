@@ -1495,6 +1495,8 @@ const RallyWidgetsLib = (function (root: any) {
   // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
   // the look or the length of a text changed: other digits have the same width.
   const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  // (the size prepare() found for the next drawing of a widget)
+  const hints = new WeakMap<Element, number>();
   // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
   // (more of them than `ready` below holds: what is ready has its size here)
   const before = new Map<string, { size: number; ok: boolean }>();
@@ -1505,6 +1507,13 @@ const RallyWidgetsLib = (function (root: any) {
     let r = tries.next();
     while (!r.done) r = tries.next();
     return r.value;
+  }
+  /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
+   *  without a size it would do so at the size of the page around it, for nothing. */
+  function expect(host: HTMLElement | null | undefined) {
+    const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null,
+      size = host && (hints.get(host) || sized.get(host)?.size);
+    if (box?.style && size && !box.style.fontSize) box.style.fontSize = size + 'px';
   }
   /** fit() one try at a time: gives the size it is about to lay the widget out at, and measures when it is asked to go on */
   function* fitting(host: HTMLElement | null | undefined, w: any): Generator<number, boolean, void> {
@@ -1593,7 +1602,7 @@ const RallyWidgetsLib = (function (root: any) {
   const LETTERS = 12;
   // the letters that were drawn by font and size, and the drawings that were got ready before (a page that comes back is ready at once)
   const letters = new Map<string, Set<string>>(),
-    ready = new Set<string>();
+    ready = new Map<string, number>();
   let fonts = -1;
   root.document?.fonts?.addEventListener?.('loadingdone', (e: FontFaceSetLoadEvent) => {
     // (what was drawn with another font while this one loaded)
@@ -1613,7 +1622,11 @@ const RallyWidgetsLib = (function (root: any) {
       JSON.stringify(n.w.typography || n.w.textSize || null),
       html.replace(/\d/g, '0')
     ].join('|');
-    if (ready.has(known)) return;
+    hints.delete(n.val);
+    if (ready.has(known)) {
+      hints.set(n.val, ready.get(known)!);
+      return;
+    }
     const el = n.el.cloneNode(false) as HTMLElement,
       val = n.val.cloneNode(false) as HTMLElement,
       probe = document.createElement('div');
@@ -1662,7 +1675,9 @@ const RallyWidgetsLib = (function (root: any) {
         }
         box.style.display = '';
       }
-      ready.add(known);
+      const size = sized.get(val)?.size;
+      ready.set(known, size || 0);
+      if (size) hints.set(n.val, size);
       yield;
     } finally {
       el.remove();
@@ -1734,6 +1749,7 @@ const RallyWidgetsLib = (function (root: any) {
     tick,
     fit,
     prepare,
+    expect,
     register,
     registered: () => done,
     commandOf,
