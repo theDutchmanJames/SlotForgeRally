@@ -288,3 +288,50 @@ test('Stage Board is a widget theme with its own page and colours', () => {
   for (const [key] of Object.values(R.THEME).map(k => [k])) assert.ok(css.includes(`.rw.rw-wt-${key}`), key);
 });
 export type {};
+
+test('a layout takes its class badges and stage pictures from a picture set; what the set does not have stays as the Database says (bu14)', () => {
+  const S = state(),
+    f = S.rally!,
+    cls = f.classes[0],
+    stage = f.stages[3],
+    P = 'data:image/png;base64,AAAA',
+    Q = 'data:image/png;base64,BBBB';
+  const sets = [
+      { id: 'c1', kind: 'classes', images: { [cls.id]: P, gone: Q } },
+      { id: 's1', kind: 'stages', images: { [stage.id]: Q } },
+      { id: 'bad', kind: 'classes', images: { [cls.id]: 'https://example.test/x.png' } }
+    ],
+    withSet = (layout: Any, more: Any = {}) => ({ ...S, imageSets: sets, layout, ...more }),
+    plain = draw('raclasses', {}, S),
+    badges = draw('raclasses', {}, withSet({ classSet: 'c1' }));
+  assert.ok(!plain.includes(P));
+  assert.ok(badges.includes(P) && !badges.includes(Q));
+  assert.equal(draw('raclasses', {}, withSet({})), plain, 'without a choice everything stays');
+  assert.equal(draw('raclasses', {}, withSet({ classSet: 's1' })), plain, 'a set of another kind does nothing');
+  assert.equal(draw('raclasses', {}, withSet({ classSet: 'bad' })), plain, 'only a picture of the club itself is drawn, never an address');
+  assert.equal(draw('raclasses', {}, withSet({ classSet: 'removed' })), plain);
+  const info = draw('rastageinfo', { stageFrom: 'fixed', stageNo: 4 }, withSet({ stageSet: 's1' }));
+  assert.ok(info.includes(Q), info.slice(0, 300));
+  assert.ok(!draw('rastageinfo', { stageFrom: 'fixed', stageNo: 3 }, withSet({ stageSet: 's1' })).includes(Q));
+  assert.ok(!JSON.stringify(f).includes(P), 'the frame itself is never changed');
+  // the sample rally of the editor has other classes: there the pictures of the set are shown in turn
+  const own = [{ id: 'c1', kind: 'classes', images: { 'a-class-of-the-club': P } }];
+  assert.equal(draw('raclasses', {}, withSet({ classSet: 'c1' }, { imageSets: own })), plain);
+  assert.ok(draw('raclasses', {}, withSet({ classSet: 'c1' }, { imageSets: own, sample: true })).includes(P));
+});
+
+test('Stage Start Lights can use a picture set of start lights (bu14)', () => {
+  const P = 'data:image/png;base64,ON',
+    G = 'data:image/png;base64,GO',
+    O = 'data:image/png;base64,OFF';
+  const S = state(),
+    sets = [{ id: 'l1', kind: 'lights', images: { on: P, running: G, off: O, yellow: 'data:image/png;base64,YY' } }],
+    at = (lights: Any) => {
+      const f = { ...S.rally!, stages: S.rally!.stages.map((s: Any) => (s.stage === 4 ? { ...s, lights: { ...s.lights, how: 'standing', ...lights } } : s)) }; // prettier-ignore
+      return (opt: Any) => draw('ralights', { stageFrom: 'fixed', stageNo: 4, ...opt }, { ...S, rally: f, imageSets: sets } as Any);
+    };
+  const shown = at({ jump: true });
+  assert.ok(!shown({}).includes('<image'), 'none chosen: the drawn lights, as before');
+  assert.ok(shown({ imageSet: 'l1' }).includes('base64,YY') && !shown({ imageSet: 'l1' }).includes('<circle'));
+  assert.equal(shown({ imageSet: 'gone' }), shown({}), 'a set that is gone: the drawn lights');
+});

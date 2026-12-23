@@ -12072,7 +12072,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
             .match(/<svg class="wxic"/g) || []
         ).length === 9 &&
-        html().includes('drawn in the colours of Formula 1') &&
+        html().includes('drawn in the usual tyre colours') &&
         html().includes('Soft tyres')
     );
     say(

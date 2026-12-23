@@ -768,7 +768,10 @@ const Help = (() => {
           body: `<ul>
             <li>A <b>picture set</b> replaces what the app draws, such as flags, start lights and avatars.</li>
             <li>Make a set once under <b>Customization → Picture sets</b>, then choose it in the widget of any layout.</li>
+            <li>Five kinds: <b>Stage status</b> (the flag), <b>Start lights</b>, <b>Avatars</b> for drivers without a picture, <b>Class badges</b> and <b>Stage pictures</b>.</li>
+            <li>Badges and stage pictures come from the Database. To show others in one layout, choose the set in the Layout Editor under <b>Page settings</b>. A class or stage without a picture in the set keeps its own.</li>
             <li>What you leave empty is drawn by the app.</li>
+            <li>Browsers and phones show the pictures of the Database, not those of a set.</li>
           </ul>`
         }
       ]

@@ -212,8 +212,12 @@ const RallyAdaptLib = (function (root: any) {
       }
       case 'name':
         return { html: c ? esc(o.code === true ? W.codeOf({ callsign: c.callsign, driverName: c.name }) : c.name) : '' };
-      case 'avatar':
-        return { html: !c ? '' : c.avatar ? W.avatarHtml(c.avatar, o) : `<span class="av">${esc(c.name[0] || '?')}</span>` };
+      case 'avatar': {
+        // (a driver without a picture of their own: one of the set, by the number of the car, else the first letter)
+        const set = Object.values((o.laneAvatars || {}) as Record<string, string>).filter(Boolean),
+          stand = c && set.length ? set[(Math.max(1, c.no) - 1) % set.length] : '';
+        return { html: !c ? '' : c.avatar || stand ? W.avatarHtml(c.avatar || stand, o) : `<span class="av">${esc(c.name[0] || '?')}</span>` };
+      }
       case 'driverflag':
         return { html: c?.flag ? `<span class="fi fi-${esc(c.flag.toLowerCase())}"></span>` : '' };
       case 'teampicture':

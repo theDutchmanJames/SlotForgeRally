@@ -210,7 +210,7 @@ const EmptyCardLib = (function (root: any) {
       icon: 'paint',
       one: 'picture set',
       lead: 'Make one, and those widgets show your own pictures instead of the standard ones.',
-      adds: ['A picture for every state, such as a full or an empty tank', 'A live preview while you choose them']
+      adds: ['A picture for every state of a stage, for the start lights, a class or a stage', 'A live preview while you choose them']
     }
   };
 

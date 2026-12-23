@@ -61,6 +61,8 @@ const RallyWidgetsLib = (function (root: any) {
     title: string | null;
     classId: string | null;
     commands: boolean;
+    /** the pictures of the widget's picture set */
+    pictures?: Record<string, string>;
   }
   interface Drawn {
     html: string;
@@ -117,6 +119,8 @@ const RallyWidgetsLib = (function (root: any) {
         ['enamel', 'Enamel board (Heritage)'],
         ['neongate', 'Neon gate (Night Race)']
       ]),
+      // any: an option with the kind of picture set it offers
+      { key: 'imageSet', label: 'Picture set (Customization, Picture sets)', type: 'imageset', kind: 'lights', default: '', noneLabel: 'None (the Light style)' } as any, // prettier-ignore
       chk('caption', 'Stage and count above the lights', true)
     ]),
     K('ratime', 'Running Stage Time', 'Stage time', 'Stage', 'stage', 230, 100, 17, [
@@ -573,6 +577,12 @@ const RallyWidgetsLib = (function (root: any) {
   };
 
   // ---- the drawings ----
+  // the pictures of a set for the start lights: of the countdown, of green and of a jump start, for a light that is on or off
+  function lightPictures(d: Draw, s: Stage, l: { colour: string }) {
+    const im = d.pictures,
+      at = s.lights.jump ? 'yellow' : l.colour === 'green' ? 'running' : 'countdown';
+    return im ? { pick: (i: number, lit: boolean) => Wd().lightPic(im, at, i, lit) } : null;
+  }
   const DRAW: Record<string, (d: Draw) => Drawn> = {
     ...Game.draw({ esc, head, quiet, chip, time: T, gap: G, clock: clockOf }),
 
@@ -640,7 +650,7 @@ const RallyWidgetsLib = (function (root: any) {
       const cap = d.o.caption === false ? '' : `<div class="cap">${chip(s, 'font-size:1.6em')}<span class="t">${style === 'tower' && !s.lights.jump ? (l.lit ? `${l.lit} of 5` : 'waiting') : words}</span></div>`; // prettier-ignore
       const HOW: Record<string, string> = { flying: 'Flying start · the clock starts at the first crossing', manual: 'Started by hand · no lights', power: 'Starts when the power comes on · no lights' }; // prettier-ignore
       return {
-        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, null, colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
+        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, lightPictures(d, s, l), colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
         cls: `sl fill${style === 'tower' ? ' tall' : ''}`,
         stage: s
       };
@@ -1470,10 +1480,51 @@ const RallyWidgetsLib = (function (root: any) {
   const stageOf = (w: { opt?: Record<string, unknown> }, S: Partial<SF.RallyShared>): SF.StageChoice =>
     S.rally ? B.resolve(B.of(w), S.rally.stages, screenOf(S), S.nowUs ?? S.rally.at.us) : { stage: null };
   // { html, tick }: html stays the same text while only the clocks move; tick(el) patches those (WidgetView.updateComponents calls it)
+  // ---- the picture sets of the club ----
+  // A layout can take its class badges and its stage pictures from a picture set (Page settings) in place of those of the Database. The set is made once;
+  // the frame a widget is drawn from then has its pictures. What the set does not have keeps what the Database says.
+  const pictureIds = new WeakMap<object, number>();
+  let pictureCount = 0;
+  const numberOf = (o: object | null | undefined) =>
+    !o ? 0 : (pictureIds.has(o) || pictureIds.set(o, ++pictureCount), pictureIds.get(o)!);
+  const imagesOf = (S: Partial<SF.RallyShared>, id: unknown, kind: string) =>
+    id ? ((S.imageSets as SF.ImageSet[] | undefined)?.find(x => x.id === id && x.kind === kind)?.images as Record<string, string> | undefined) : undefined; // prettier-ignore
+  const dressed = new WeakMap<Frame, { key: string; f: Frame }>();
+  const isPicture = (p: unknown): p is string => typeof p === 'string' && /^(data:image\/|blob:)/i.test(p);
+  function dress(S: Partial<SF.RallyShared>): { f: Frame; key: string } {
+    const f = S.rally!,
+      badges = imagesOf(S, S.layout?.classSet, 'classes'),
+      stages = imagesOf(S, S.layout?.stageSet, 'stages');
+    if (!badges && !stages) return { f, key: '' };
+    const key = `${numberOf(badges)}.${numberOf(stages)}${S.sample ? '.sample' : ''}`,
+      had = dressed.get(f);
+    if (had?.key === key) return had;
+    const out = Object.create(Object.getPrototypeOf(f), Object.getOwnPropertyDescriptors(f)) as Frame;
+    // (the moment of a frame moves on while nothing else changes)
+    Object.defineProperty(out, 'at', { enumerable: true, get: () => f.at });
+    // (the sample rally of the editor has stages and classes of its own: there the pictures of the set are shown in turn)
+    const of = (set: Record<string, string>, ids: string[]) => {
+      const all = Object.values(set).filter(isPicture),
+        some = ids.some(id => isPicture(set[id]));
+      return (id: string, i: number) => (isPicture(set[id]) ? set[id] : S.sample && !some && all.length ? all[i % all.length] : '');
+    };
+    if (badges) {
+      const p = of(badges, f.classes.map(c => c.id)); // prettier-ignore
+      out.classes = f.classes.map((c, i) => (p(c.id, i) ? { ...c, badge: { picture: p(c.id, i) } } : c));
+    }
+    if (stages) {
+      const p = of(stages, f.stages.map(s => s.id)); // prettier-ignore
+      out.stages = f.stages.map((s, i) => (p(s.id, i) ? { ...s, picture: p(s.id, i) } : s));
+    }
+    const now = { key, f: out };
+    dressed.set(f, now);
+    return now;
+  }
   function content(w: any, S: Partial<SF.RallyShared>): SF.RallyContent {
     // any: a widget of a layout (its options are read by key)
     const kind = BY.get(w.type),
-      f = S?.rally;
+      own_ = S?.rally ? dress(S) : null,
+      f = own_?.f;
     if (!kind || !f) return { html: '' };
     zoneMin = f.timing.zoneMin || 0;
     const o: Record<string, unknown> = {};
@@ -1485,7 +1536,8 @@ const RallyWidgetsLib = (function (root: any) {
       own = String(w.title || '').trim();
     const d: Draw = { f, now, wall: F.wallAt(f, now), o, s: F.stageAt(f, choice.stage)!, theme, title: w.showTitle === false ? null : own, classId: screen.classId ?? null, commands: S.commands === true }; // prettier-ignore
     const none = choice.stage === null && isStageWidget(w);
-    const key = [f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
+    if (o.imageSet) d.pictures = imagesOf(S, o.imageSet, 'lights');
+    const key = [own_!.key, numberOf(d.pictures), f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
     const had = memo.get(w);
     if (had?.key === key && had.out.frame === f) {
       had.S = S;

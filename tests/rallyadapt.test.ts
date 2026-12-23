@@ -490,3 +490,14 @@ test('Stage Highlights: a pulse for news on the stage of the widget, in the colo
   assert.equal(pulses.length, 2);
 });
 export type {};
+
+test('an avatar set gives a picture to drivers without one, by the number of the car (bu14)', () => {
+  const s = require('../renderer/rallysample.js').frame('now'),
+    f = structuredClone(s.frame);
+  for (const c of Object.values(f.cars) as any[]) c.avatar = '';
+  const P = ['data:image/png;base64,A1', 'data:image/png;base64,A2'],
+    S: any = { rally: f, nowUs: s.nowUs, rallyScreen: require('../renderer/stagebinding.js').screen(4), imageSets: [{ id: 'a', kind: 'avatars', images: { 1: P[0], 2: P[1] } }] }, // prettier-ignore -- any: the state of the canvas
+    html = (opt: any) => A.content({ type: 'avatar', lane: null, opt: { stageFrom: 'fixed', stageNo: 4, ...opt } }, S).html as string; // any: the settings of a widget
+  assert.ok(!html({}).includes('data:image'), 'without a set: the first letter, as before');
+  assert.ok(P.some(p => html({ imageSet: 'a' }).includes(p)));
+});
