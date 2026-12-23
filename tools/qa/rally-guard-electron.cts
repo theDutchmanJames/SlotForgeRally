@@ -150,7 +150,14 @@ if (!process.versions.electron) {
           check((await ask('api.importOpen()')).done, 'an import works when the rally is closed');
           await ask('api.importCancel()');
           // the setting
-          await run(`state.settings=await api.setSettings({rallyAwake:false});`);
+          const tick = async () => {
+            await run(`state.tab='settings';state.settingsSub='performance';await render();`);
+            await until(`return !!document.getElementById('rallyawake');`, 'the setting on the Performance page');
+            await run(`document.getElementById('rallyawake').click();`);
+            await wait(300);
+          };
+          await tick();
+          check((await run(`return (await api.getSettings()).rallyAwake;`)) === false, 'the tick box is saved');
           await openRally();
           say('kept awake, setting off', awake.size ? 'yes' : 'no');
           check(!awake.size, 'the setting switches it off');

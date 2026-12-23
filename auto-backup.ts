@@ -110,10 +110,10 @@ function prune(folder: string, keep: number, mine?: unknown) {
   return gone;
 }
 
+const DRIVING = 'a car is driving'; // (main.ts busy: a rally with a car on its way)
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
 //      make(target) -> makes the backup at target,
 //      now(), onChange(status) }
-const DRIVING = 'a car is driving'; // (main.ts busy: a rally with a car on its way)
 function createAutoBackup(o: SF.AutoBackupOptions) {
   const now = o.now || (() => Date.now());
   let running: Promise<unknown> | null = null,

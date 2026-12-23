@@ -300,6 +300,7 @@ const GeneralPage = (() => {
         const h = f ? [...f.querySelectorAll('.hint')].slice(0, 1) : [];
         return R(title, '', ctl(id), { hint: h, cls: 'ss-switchrow' });
       };
+      group(sections.performance, 'Rally night', '', [sw('rallyawake', 'Keep the computer awake while a rally is open')]);
       group(sections.performance, 'Drawing and saving', '', [
         sw('layerswitch', 'Draw changing text on its own layer'),
         sw('bgsave', 'Save changes in the background'),
