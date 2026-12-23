@@ -311,6 +311,8 @@ declare namespace SF {
     finishByHand: boolean;
     /** timed with the keyboard: it needs no sensors */
     keyboard: boolean;
+    /** driven the other way round tonight: its start is where the finish is, and its splits come in the other order */
+    reversed?: true;
   }
   /** the settings in force on a stage and the stage itself: the `cfg` of derive(), official() and the desk */
   interface RallyStageCfg extends RallyCfg {

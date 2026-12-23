@@ -87,6 +87,8 @@ declare namespace SF {
     surface: RallySurface;
     scale?: number;
     overrides?: Record<string, unknown>;
+    /** other laps, or the other way round, than the stage of the Database: in this rally only */
+    use?: { laps?: number; reversed?: true };
     /** its own slot length (minutes) */
     slotMin?: number;
     [other: string]: unknown;

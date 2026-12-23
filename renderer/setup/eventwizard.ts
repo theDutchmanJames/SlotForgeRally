@@ -25,7 +25,7 @@ const EventWizardLib = (function (root: any) {
     rulebookId: string;
     champ: string;
     overrides: Row;
-    stages: { id: string; slotMin?: number; own?: Row }[];
+    stages: ReturnType<typeof F.stagePicks>;
     classes: string[];
     entries: SF.RallyEntry[];
     groups: SF.RallyGroup[];
@@ -62,7 +62,7 @@ const EventWizardLib = (function (root: any) {
       rulebookId: there('rulebooks', from.rulebookId) ? from.rulebookId : Rec.DEFAULT_ID,
       overrides: Rec.flat(from.overrides),
       breaks: structuredClone((Array.isArray(from.breaks) ? from.breaks : []) as SF.RallyBreak[]),
-      stages: ((from.stages || []) as Row[]).filter(s => there('tracks', s.id)).map(s => ({ id: s.id, ...(s.slotMin ? { slotMin: s.slotMin } : {}), ...(Object.keys(Rec.flat(s.own)).length ? { own: Rec.flat(s.own) } : {}) })), // prettier-ignore
+      stages: F.stagePicks(((from.stages || []) as Row[]).filter(s => there('tracks', s.id))),
       classes: ((from.classes || []) as Row[]).map(c => c.id).filter(id => there('raceclasses', id)),
       entries: entries.map(e => ({ entryId: e.entryId, no: e.no, driverId: e.driverId, driverName: e.driverName, carId: e.carId, carName: e.carName, classId: e.classId, groupId: e.groupId, tags: [...(e.tags || [])], rtr: !!e.rtr, checkIn: 'notYet' as const, scrut: [], parc: [] })), // prettier-ignore
       groups: ((from.groups || []) as SF.RallyGroup[]).map(g => ({ id: g.id, driverIds: g.driverIds.filter(id => ids.has(id)) })).filter(g => g.driverIds.length), // prettier-ignore
@@ -243,17 +243,22 @@ const EventWizardLib = (function (root: any) {
               const text = await K.openFile('.csv,.txt,.tsv');
               if (text === null) return;
               const { event, cfg } = engine(d, lists),
-                r = C.readEntries(text, { drivers: lists.drivers, slotcars: lists.slotcars, classes: event.classes }),
-                problems = [...r.problems];
-              for (const f of r.found) {
-                const no = f.no && !d.entries.some(e => e.no === f.no) ? f.no : Ev.nextNumber(d.entries, { classId: f.classId, driverId: f.driver.id }, cfg), // prettier-ignore
-                  e = F.entryOf({ driverId: f.driver.id, carId: f.car.id, classId: f.classId, no }, lists, cfg, d.date, F.newId(d.entries)),
+                r = await F.fileEntries({ name: d.name || 'New rally', text, lists, classes: event.classes, entries: d.entries });
+              if (!r) return;
+              const problems = [...r.problems];
+              let n = 0;
+              for (const f of r.rows) {
+                const no = f.no && !d.entries.some(e => e.no === f.no) ? f.no : Ev.nextNumber(d.entries, { classId: f.classId, driverId: f.driverId }, cfg), // prettier-ignore
+                  e = F.entryOf({ driverId: f.driverId, carId: f.carId, classId: f.classId, no }, lists, cfg, d.date, F.newId(d.entries)),
                   lim = Ev.checkLimits(d.entries, e, cfg);
                 if (lim.level === 'block') problems.push(`${T.nameOf(e)}, ${e.carName}: ${lim.why.join(' ')}`);
-                else d.entries.push(e);
+                else {
+                  d.entries.push(e);
+                  n++;
+                }
               }
               redraw();
-              return void (await Dialog.alert([`${plural(r.found.length, 'entry', 'entries')} read.`, ...problems.slice(0, 12)].join('\n'))); // prettier-ignore
+              return void (await Dialog.alert([`${plural(n, 'entry', 'entries')} added.`, ...problems.slice(0, 12)].join('\n'))); // prettier-ignore
             }
             if (name === 'create' && !busy) {
               busy = true;

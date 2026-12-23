@@ -19,7 +19,7 @@ const HomeFactsLib = (function (root: any) {
   const list = (a: readonly string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
 
   // ---- the stages ----
-  const variantOf = (c: SF.RallyStageCfg) => `${c.stage.type}/${c.stage.laps}/${c.run.startType}`;
+  const variantOf = (c: SF.RallyStageCfg) => `${c.stage.type}/${c.stage.laps}/${c.run.startType}${c.stage.reversed ? '/reverse' : ''}`;
   const deskOf = (sc: Scene, stage: number) => sc.view.desks.find(d => d.stage === stage)!;
   /** a car that can still come: not withdrawn, and not a no-show */
   const canCome = (e: SF.RallyEntry | null | undefined) => !!e && (e.checkIn === 'in' || e.checkIn === 'notYet');

@@ -181,9 +181,9 @@ const EventUILib = (function (root: any) {
   async function importEntries() {
     const text = await K.openFile('.csv,.txt,.tsv');
     if (text === null) return;
-    const c = cfg(),
-      r = C.readEntries(text, { drivers: lists.drivers, slotcars: lists.slotcars, classes: event().classes });
-    await addMany(r.found.map(f => ({ driverId: f.driver.id, carId: f.car.id, classId: f.classId, no: f.no })), r.problems, c); // prettier-ignore
+    const e = event(),
+      r = await F.fileEntries({ name: e.name, text, lists, classes: e.classes, entries: e.entries });
+    if (r) await addMany(r.rows, r.problems, cfg());
   }
   async function addMany(rows: { driverId: string; carId: string; classId: string; no?: number }[], problems: string[], c: SF.RallyCfg) {
     let n = 0;
@@ -251,7 +251,7 @@ const EventUILib = (function (root: any) {
     return true;
   }
   async function stages() {
-    const now: { id: string; slotMin?: number; own?: Row }[] = ((record.stages || []) as Row[]).map(s => ({ id: s.id, ...(s.slotMin ? { slotMin: s.slotMin } : {}), ...(Object.keys(Rec.flat(s.own)).length ? { own: Rec.flat(s.own) } : {}) })), // prettier-ignore
+    const now = F.stagePicks((record.stages || []) as Row[]),
       start = JSON.stringify(now),
       c = cfg(),
       values = { ...Rec.flat(Rules.DEFAULT), ...Rec.flat(D.session()!.hall.rulebook()), ...Rec.flat(event().overrides) };

@@ -234,4 +234,68 @@ test('ev16 a break moves everything after it', () => {
   const later = Ev.setBreaks(now, [{ afterSlot: 2, min: 30, name: 'Dinner' }, { afterSlot: 3, min: 15 }], who); // prettier-ignore
   assert.deepEqual([later.event.breaks.length, later.audit.action, from(later.event, 5)], [2, 'breaks', 165]);
 });
+
+test('ev08 entries from a file: columns by hand, names linked or new, no doubles', () => {
+  const Check = require('../renderer/setup/eventcheck.js'),
+    refs = {
+      drivers: [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }], // prettier-ignore
+      slotcars: [{ id: 'k', brand: 'Kade', manufacturer: '', model: 'One' }],
+      classes: [{ id: 'x', name: 'X', rules: [] }, { id: 'y', name: 'Y', rules: [] }] // prettier-ignore
+    },
+    text = 'Rijder,Auto,Klasse,Start\nAnna,Kade One,Y,5\nanna,kade  one,Y,6\nBenny,Kade One,X,7\nCleo,"Zed, Two",Y,8\n';
+  assert.deepEqual(Check.fileTable(text).at, { driver: -1, car: -1, class: -1, no: -1 });
+  assert.match(Check.readEntries(text, refs).problems[0], /name the columns/);
+  const at = { driver: 0, car: 1, class: 2, no: 3 },
+    read = (more: Any) => {
+      const r = Check.readEntries(text, refs, { at, ...more });
+      return { ...r, rows: r.found.map((f: Any) => [f.driver.id, f.car.id, f.classId, f.no, !!f.double]) };
+    };
+  // nobody said anything: only Anna, whose second line is a double; two drivers and a car are not known
+  const first = read({});
+  assert.deepEqual(first.rows, [['a', 'k', 'y', 5, false], ['a', 'k', 'y', 6, true]]); // prettier-ignore
+  assert.deepEqual(first.unknown, { drivers: ['Benny', 'Cleo'], slotcars: ['Zed, Two'] });
+  assert.equal(first.problems.length, 2);
+  // Benny is Ben; Cleo and her car are new
+  const links = { [Check.linkKey('drivers', 'BENNY')]: 'b', 'drivers|cleo': 'new', 'slotcars|zed, two': 'new' };
+  const second = read({ links });
+  assert.deepEqual(second.rows.slice(2), [['b', 'k', 'x', 7, false], ['new:cleo', 'new:zed, two', 'y', 8, false]]); // prettier-ignore
+  assert.deepEqual([second.found[3].driver.name, Rec.carName(second.found[3].car), second.problems.length], ['Cleo', 'Zed, Two', 0]);
+  // an entry that is there already is a double, a withdrawn one is not; and a file without names of columns starts at line 1
+  assert.equal(read({ have: [{ driverId: 'a', carId: 'k', checkIn: 'in' }] }).rows[0][4], true);
+  assert.equal(read({ have: [{ driverId: 'a', carId: 'k', checkIn: 'wd' }] }).rows[0][4], false);
+  assert.match(read({ noHead: true }).problems[0], /^Line 1: there is no driver "Rijder"/);
+});
+
+test('ss10 one track twice in a rally: other laps, or the other way round', () => {
+  const S = require('../renderer/rally/stage.js'),
+    Sources = require('../renderer/stagesources.js'),
+    Check = require('../renderer/setup/eventcheck.js'),
+    F = require('./fixtures/rally/winter-event.ts'),
+    tracks = [
+      { id: 'loop', name: 'Harbour', type: 'lapLoop', laps: 3, length: 8, lights: 'yes' },
+      { id: 'road', name: 'Pass', type: 'pointToPoint', length: 12, splits: 2, lights: 'yes' }
+    ],
+    stages = [{ id: 'loop' }, { id: 'road' }, { id: 'loop', use: { laps: 5 } }, { id: 'loop', use: { reversed: true, laps: 0 } }, { id: 'road', use: { reversed: true } }]; // prettier-ignore
+  const event = Rec.eventOf({ id: 'e', state: 'setup', stages }, { tracks }).event;
+  assert.deepEqual(event.stages.map((s: Any) => [s.stage, s.id, s.name, s.laps, s.use]), [[1, 'loop', 'Harbour', 3, undefined], [2, 'road', 'Pass', 1, undefined], [3, 'loop', 'Harbour', 5, { laps: 5 }], [4, 'loop', 'Harbour (reverse)', 3, { reversed: true }], [5, 'road', 'Pass (reverse)', 1, { reversed: true }]]); // prettier-ignore
+  // the records are kept apart: three laps, five laps, three laps the other way
+  const variant = (s: Any) => Rec.variantOf(S.cfgFor(S.clean(s), null, {}));
+  assert.deepEqual(event.stages.map(variant), ['lapLoop/3/standing', 'pointToPoint/1/standing', 'lapLoop/5/standing', 'lapLoop/3/standing/reverse', 'pointToPoint/1/standing/reverse']); // prettier-ignore
+  // read again (as after a save, and after the start) it is the same, and the name does not grow
+  const again = Rec.eventOf({ ...event, state: 'setup' }, { tracks }).event;
+  assert.deepEqual(again.stages, event.stages);
+  assert.deepEqual(Rec.eventOf({ ...event, state: 'running' }, {}).event.stages, event.stages);
+  // the beams of the road: its finish beam starts the clock, its second split comes first
+  const role = (r: string, input: string) => ({ role: r, device: 'board', input }),
+    settings = { stageSources: { road: { device: 'board', roles: [role('start', 'a'), role('split1', 'b'), role('split2', 'c'), role('finish', 'd'), role('marshal', 'm')] } } }, // prettier-ignore
+    order = (s: Any) => Sources.sourceOf(S.clean(s), settings).roles.map((r: Any) => r.role + r.input);
+  assert.deepEqual(order(event.stages[1]), ['starta', 'split1b', 'split2c', 'finishd', 'marshalm']);
+  assert.deepEqual(order(event.stages[4]), ['finisha', 'split2b', 'split1c', 'startd', 'marshalm']);
+  // two groups on one track in one slot is said; stage 4 is made a second use of stage 1 here, and golf has A on 1 while D is on 4
+  const night = F.event(),
+    twice = { ...night, state: 'setup', stages: night.stages.map((s: Any) => (s.stage === 4 ? { ...s, id: night.stages[0].id } : s)) },
+    line = (e: Any) => Check.lines(e, F.cfg()).find((l: Any) => l.id === 'sameTrack');
+  assert.equal(line({ ...night, state: 'setup' }), undefined);
+  assert.match(line(twice).title, /^Two groups on one track in slot/);
+});
 export type {};

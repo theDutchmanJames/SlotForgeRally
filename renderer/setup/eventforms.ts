@@ -294,11 +294,24 @@ const EventFormsLib = (function (root: any) {
   };
 
   // ---- the stages of tonight ----
-  type StagePick = { id: string; slotMin?: number; own?: Row };
+  type StagePick = { id: string; slotMin?: number; own?: Row; use?: SF.RallyEventStage['use'] };
+  /** the stages of a rally as this window changes them, from its record */
+  const stagePicks = (l: readonly Row[]): StagePick[] =>
+    l.map(s => {
+      const own = Rec.flat(s.own),
+        use = Rec.useOf(s.use);
+      return {
+        id: s.id,
+        ...(s.slotMin ? { slotMin: s.slotMin } : {}),
+        ...(Object.keys(own).length ? { own } : {}),
+        ...(use ? { use } : {})
+      };
+    });
+  const hasLaps = (r: Row) => ['lapLoop', 'crossover'].includes(Rec.stageOf(r, 1).type);
   // the two columns: what there is, and tonight's order
   function stagesHtml(now: readonly StagePick[], tracks: readonly Row[], cfg: SF.RallyCfg): string {
     const text = (r: Row, n: number) => {
-      const s = Rec.stageOf(r, n);
+      const s = Rec.eventStage(r, now[n - 1]?.id === r.id ? now[n - 1] : {}, n);
       const own = { ...Rec.flat(s.overrides), ...Rec.flat(now[n - 1]?.id === r.id ? now[n - 1].own : null) };
       return T.stageText({
         stage: s,
@@ -309,9 +322,9 @@ const EventFormsLib = (function (root: any) {
     const thumb = (r: Row): string => (root.LibraryLook ? `<i class="ru-sa">${root.LibraryLook.stagePicture(Rec.stageOf(r, 0))}</i>` : '');
     const row = (x: StagePick, i: number) => {
       const r = tracks.find(t => t.id === x.id),
-        s = r ? Rec.stageOf(r, i + 1) : null,
+        s = r ? Rec.eventStage(r, x, i + 1) : null,
         own = Object.keys(Rec.flat(x.own)).length;
-      return `<li class="ru-dr" data-stage="${i}" draggable="true"><span class="ru-grip" aria-hidden="true">⠿</span>${s ? T.tile(s, 'sm') + thumb(r!) : ''}<span class="ru-dn"><b>${esc(s?.name || 'A stage that is gone')}</b><small>${esc(r ? text(r, i + 1) : 'Take it out')}${own ? ` · ${T.plural(own, 'own rule')}` : ''}</small></span><span class="ru-ud">${btn('stage-up', '↑', { id: String(i), cls: 'sm ghost', title: 'Earlier', off: !i })}${btn('stage-down', '↓', { id: String(i), cls: 'sm ghost', title: 'Later', off: i === now.length - 1 })}${K.menu(`More for stage ${i + 1}`, [btn('stage-rules', 'Rules of this stage…', { id: String(i), cls: 'sm ghost' }), btn('stage-slot', x.slotMin ? `Slot length: ${x.slotMin} min…` : 'Slot length…', { id: String(i), cls: 'sm ghost' }), btn('stage-out', 'Take it out', { id: String(i), cls: 'sm ghost ru-del' })])}</span></li>`; // prettier-ignore
+      return `<li class="ru-dr" data-stage="${i}" draggable="true"><span class="ru-grip" aria-hidden="true">⠿</span>${s ? T.tile(s, 'sm') + thumb(r!) : ''}<span class="ru-dn"><b>${esc(s?.name || 'A stage that is gone')}</b><small>${esc(r ? text(r, i + 1) : 'Take it out')}${own ? ` · ${T.plural(own, 'own rule')}` : ''}</small></span><span class="ru-ud">${btn('stage-up', '↑', { id: String(i), cls: 'sm ghost', title: 'Earlier', off: !i })}${btn('stage-down', '↓', { id: String(i), cls: 'sm ghost', title: 'Later', off: i === now.length - 1 })}${K.menu(`More for stage ${i + 1}`, [btn('stage-rules', 'Rules of this stage…', { id: String(i), cls: 'sm ghost' }), btn('stage-use', 'Laps and direction…', { id: String(i), cls: 'sm ghost' }), btn('stage-slot', x.slotMin ? `Slot length: ${x.slotMin} min…` : 'Slot length…', { id: String(i), cls: 'sm ghost' }), btn('stage-out', 'Take it out', { id: String(i), cls: 'sm ghost ru-del' })])}</span></li>`; // prettier-ignore
     };
     const driving = Math.round((now.length * cfg.groups.perCarSec) / 60);
     return `<div class="ru-two"><section><h4 class="ru-g">Your stages</h4><div class="ru-plist" data-scroll>${tracks.map(r => { const n = now.filter(x => x.id === r.id).length; return `<button type="button" data-do="stage-add" data-id="${esc(r.id)}">${thumb(r)}<b>${esc(r.name || 'Stage')}</b><small>${esc(text(r, 0))}${n ? ` · ${n === 1 ? 'in tonight' : `${n} times tonight`}` : ''}</small><span aria-hidden="true">+</span></button>`; }).join('') || '<p class="rq-hint">There are no stages in the database yet. Add them under Database, Stages.</p>'}</div></section><section><h4 class="ru-g">Tonight's order</h4>${now.length ? `<ol class="ru-sorder">${now.map(row).join('')}</ol>` : '<p class="rq-hint">Press a stage to add it. A stage can be used twice.</p>'}</section></div><p class="ru-say">${T.plural(now.length, 'stage')}${now.length ? ` · about ${driving} minutes on the stages per car, practice included` : ''}</p>`; // prettier-ignore
@@ -333,6 +346,16 @@ const EventFormsLib = (function (root: any) {
       if (!a) return false;
       if (a.min > 0) now[i].slotMin = a.min;
       else delete now[i].slotMin;
+    } else if (name === 'stage-use') {
+      const rec = o.lists.tracks.find(t => t.id === now[i].id);
+      if (!rec) return false;
+      const usual = Rec.stageOf(rec, 1).laps,
+        laps = hasLaps(rec),
+        a = await K.ask({ title: `Laps and direction of stage ${i + 1}`, eyebrow: String(rec.name), text: 'Only for this stage in this rally. Times count for the records of the same laps and direction.', ok: 'Save', start: { laps: now[i].use?.laps || usual, way: now[i].use?.reversed ? 'back' : 'on' }, rows: x => `${laps ? K.row('Laps', `The Database says ${usual}.`, K.step('laps', x.laps, { label: 'Laps', min: 1, max: 999 })) : ''}${K.row('Direction', 'The other way round, the start and finish beams change places and the splits come in the other order. Start lights stay where they are.', K.seg('way', [['on', 'As built'], ['back', 'Reverse']], x.way, 'Direction'))}` }); // prettier-ignore
+      if (!a) return false;
+      const use = Rec.useOf({ ...(laps && a.laps !== usual ? { laps: a.laps } : {}), reversed: a.way === 'back' });
+      if (use) now[i].use = use;
+      else delete now[i].use;
     } else if (name === 'stage-rules') {
       const rec = o.lists.tracks.find(t => t.id === now[i].id);
       if (!rec) return false;
@@ -341,6 +364,106 @@ const EventFormsLib = (function (root: any) {
       return ok;
     } else return false;
     return true;
+  }
+
+  // ---- entries from a file ----
+  type Table = ReturnType<typeof C.fileTable>;
+  const FIELDS: [keyof Table['at'], string][] = [['driver', 'Driver'], ['car', 'Car'], ['class', 'Class'], ['no', 'Number']]; // prettier-ignore
+  /**
+   * The window for a file with entries: which column is what, what to do with a name that is not in the database (left out unless somebody links it or asks
+   * for a new record), and how many entries that gives. The new records are made when it is confirmed. null: closed
+   */
+  async function fileEntries(o: {
+    name: string;
+    text: string;
+    lists: Lists;
+    classes: readonly SF.RallyClass[];
+    entries: readonly SF.RallyEntry[];
+  }) {
+    const table = C.fileTable(o.text),
+      width = Math.max(1, ...table.rows.slice(0, 200).map(r => r.length)),
+      at = { ...table.at },
+      links: Record<string, string> = {},
+      refs = { drivers: o.lists.drivers, slotcars: o.lists.slotcars, classes: o.classes };
+    if (!table.rows.length) throw new Error('There is nothing in this file.');
+    let head = Object.values(at).some(n => n >= 0),
+      busy = false;
+    const read = () => C.readEntries(o.text, refs, { at, links, noHead: !head, have: o.entries }),
+      make = (r: ReturnType<typeof read>) => {
+        const rows = r.found.filter(f => !f.double),
+          of = (k: 'driver' | 'car') => [
+            ...new Map(rows.filter(f => String(f[k].id).startsWith('new:')).map(f => [f[k].id as string, f])).values()
+          ];
+        return { rows, drivers: of('driver'), cars: of('car') };
+      };
+    const names = (e: 'drivers' | 'slotcars', l: readonly string[]) => {
+      const one = e === 'drivers' ? 'driver' : 'car',
+        all = refs[e].map((r): [string, string] => [r.id, e === 'drivers' ? Rec.driverName(r) : Rec.carName(r)]).sort((a, b) => a[1].localeCompare(b[1])); // prettier-ignore
+      return l.map(n => { const key = C.linkKey(e, n); return K.row(n, `This ${one} is not in the Database.`, K.pick(`link|${key}`, [['', 'Leave it out'], ['new', `Make a new ${one}`], ...all.map(([id, name]): [string, string] => [id, `It is ${name}`])], links[key] || '', n)); }).join(''); // prettier-ignore
+    };
+    const column = (i: number) => (head && table.rows[0][i]) || `Column ${i + 1}`;
+    return K.win<{ rows: { driverId: string; carId: string; classId: string; no?: number }[]; problems: string[] }>({
+      label: 'Entries from a file',
+      cls: 'ru-mid',
+      draw: () => {
+        const r = read(),
+          m = make(r),
+          doubles = r.found.length - m.rows.length,
+          ready = at.driver >= 0 && at.car >= 0,
+          too = [m.drivers.length ? plural(m.drivers.length, 'driver', 'drivers') : '', m.cars.length ? plural(m.cars.length, 'car', 'cars') : ''].filter(Boolean).join(' and '); // prettier-ignore
+        return K.frame({
+          eyebrow: o.name,
+          title: 'Entries from a file',
+          body: `<div class="ru-wb" data-scroll><h4 class="ru-g">Columns</h4><div class="ss-sheet">${K.row('First line', '', K.seg('head', [['yes', 'Names of the columns'], ['no', 'An entry']], head ? 'yes' : 'no', 'First line'))}${FIELDS.map(([k, l]) => K.row(l, k === 'class' ? 'Without it the class of the car is used.' : k === 'no' ? 'Without it a free number is given.' : '', K.pick(`at|${k}`, [['-1', k === 'driver' || k === 'car' ? 'Choose…' : 'Not in the file'], ...Array.from({ length: width }, (_, i): [string, string] => [String(i), column(i)])], String(at[k]), l))).join('')}</div><div class="rq-box ru-gap"><div class="rq-scroll"><table class="rq-t rq-small"><thead><tr>${FIELDS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${table.rows.slice(head ? 1 : 0, head ? 5 : 4).map(c => `<tr>${FIELDS.map(([k]) => `<td>${esc(at[k] >= 0 ? c[at[k]] || '' : '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>${r.unknown.drivers.length + r.unknown.slotcars.length ? `<h4 class="ru-g">Not in the Database</h4><p class="rq-hint">A line with a name that is left out gives no entry.</p><div class="ss-sheet">${names('drivers', r.unknown.drivers)}${names('slotcars', r.unknown.slotcars)}</div><div class="ru-bar ru-gap">${btn('all-new', 'Make all of them new')}${btn('none-new', 'Leave all of them out')}</div>` : ''}</div>`, // prettier-ignore
+          foot: `<span class="rq-hint">${ready ? `${doubles ? `${plural(doubles, 'double', 'doubles')} (same driver and car) skipped. ` : ''}${too ? `${too} will be added to the Database.` : ''}` : 'Choose the columns of the driver and the car.'}</span>${btn('close', 'Cancel', { cls: '' })}${btn('ok', `Add ${plural(m.rows.length, 'entry', 'entries')}${too ? ` and make ${too}` : ''}`, { cls: 'primary', off: !m.rows.length })}` // prettier-ignore
+        });
+      },
+      hands: w => ({
+        set(name, v) {
+          const i = name.indexOf('|'),
+            what = i < 0 ? name : name.slice(0, i),
+            key = name.slice(i + 1);
+          if (what === 'head') head = v === 'yes';
+          else if (what === 'at') at[key as keyof Table['at']] = Number(v);
+          else if (what === 'link') links[key] = String(v);
+          w.draw();
+        },
+        async act(name) {
+          const r = read();
+          if (name === 'all-new' || name === 'none-new') {
+            for (const e of ['drivers', 'slotcars'] as const)
+              for (const n of r.unknown[e]) {
+                const key = C.linkKey(e, n);
+                // (what is linked to a record by hand stays)
+                if (name === 'none-new') links[key] = '';
+                else links[key] ||= 'new';
+              }
+            return w.draw();
+          }
+          if (name !== 'ok' || busy) return;
+          busy = true;
+          try {
+            const m = make(r),
+              ids = new Map<string, string>();
+            // (one that is made is linked at once: when a later one fails, a second try does not make it again)
+            const add = async (e: 'drivers' | 'slotcars', stub: Row, rec: Row) => {
+              const row = (await root.api.add(e, rec)) as Row;
+              if (!o.lists[e].some(x => x.id === row.id)) o.lists[e].push(row);
+              links[C.linkKey(e, e === 'drivers' ? stub.name : stub.model)] = row.id;
+              ids.set(`${e}|${stub.id}`, row.id);
+            };
+            for (const f of m.drivers) await add('drivers', f.driver, { name: f.driver.name });
+            for (const f of m.cars) await add('slotcars', f.car, { brand: '', manufacturer: '', model: f.car.model, raceClass: f.classId });
+            w.close({
+              rows: m.rows.map(f => ({ driverId: ids.get(`drivers|${f.driver.id}`) || f.driver.id, carId: ids.get(`slotcars|${f.car.id}`) || f.car.id, classId: f.classId, ...(f.no ? { no: f.no } : {}) })), // prettier-ignore
+              problems: r.problems
+            });
+          } finally {
+            busy = false;
+          }
+        }
+      })
+    });
   }
 
   // ---- the breaks ----
@@ -479,6 +602,8 @@ const EventFormsLib = (function (root: any) {
     stagesHtml,
     stagesAct,
     breaks,
+    fileEntries,
+    stagePicks,
     classesHtml,
     car
   };

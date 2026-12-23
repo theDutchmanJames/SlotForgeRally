@@ -241,9 +241,37 @@ if (!process.versions.electron) {
           'Driver;Car;Class;No\r\nKees Dekker;Ford Focus RS WRC;;11\r\nNobody;Ford Focus RS WRC;;',
           '[data-do="import-entries"]'
         );
+        // (who is not in the Database is left out, unless somebody says what to do)
+        await has('Entries from a file', 'Not in the Database', 'Leave it out', 'Add 1 entry');
+        await shots('6-import');
+        await click('[data-do="ok"]');
         await has('Line 3: there is no driver "Nobody"');
         await ok();
         assert.deepEqual((await stored()).entries.map((x: Any) => [x.driverName, x.no]), [['Bram Mulder', 1], ['Kees Dekker', 11]]); // prettier-ignore
+        // other names for the columns, a driver who is new, and one line twice
+        const before = await run(`return (await api.list('drivers')).length;`);
+        await choose(
+          'other.csv',
+          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS WRC,31\r\nNora Vlek,Ford Focus RS WRC,31\r\nKees Dekker,Ford Focus RS WRC,11',
+          '[data-do="import-entries"]'
+        );
+        await has('Choose the columns of the driver and the car');
+        await click('[data-in="head"][data-v="yes"]');
+        for (const [k, n] of [
+          ['driver', '0'],
+          ['car', '1'],
+          ['no', '2']
+        ])
+          await type(`[data-in="at|${k}"]`, n);
+        await has('1 double (same driver and car) skipped.');
+        await type('[data-in="link|drivers|nora vlek"]', 'new');
+        await has('Add 1 entry and make 1 driver', '2 doubles');
+        await shots('6-import-new');
+        await click('[data-do="ok"]');
+        await has('1 entry added');
+        await ok();
+        assert.equal(await run(`return (await api.list('drivers')).length;`), before + 1);
+        assert.deepEqual((await stored()).entries.map((x: Any) => [x.driverName, x.no]).slice(2), [['Nora Vlek', 31]]);
         await click('[data-do="copy-entries"]');
         await type('[data-in="id"]', 'winter-3');
         await click('[data-do="ok"]');

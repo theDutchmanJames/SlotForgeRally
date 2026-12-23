@@ -85,12 +85,13 @@ const RallyRecordsLib = (function (root: any) {
       n
     );
   }
-  /** what makes the times of a stage comparable, 'lapLoop/3/standing' (type, laps, start): records are kept per variant */
+  /** what makes the times of a stage comparable, 'lapLoop/3/standing' (type, laps, start; '/reverse' the other way round): records are kept per variant */
   const variantOf = (cfg: SF.RallyStageCfg) =>
     [
       cfg.stage.type + (cfg.stage.type === 'crossover' && cfg.stage.crossoverMode === 'parallel' ? '-parallel' : ''),
       cfg.stage.laps,
-      cfg.run.startType === 'flying' ? 'flying' : 'standing'
+      cfg.run.startType === 'flying' ? 'flying' : 'standing',
+      ...(cfg.stage.reversed ? ['reverse'] : [])
     ].join('/');
   /** metres of one lap (a crossover: both lanes, unless it says parallel): records are kept per length too; 0: not filled in */
   const lapOf = (s: { type: string; lengthM: number; crossoverMode?: string }) =>
@@ -230,11 +231,19 @@ const RallyRecordsLib = (function (root: any) {
     }
     return own && !isDefault(own) ? rulebookOf(own) : null;
   }
+  /** how a rally uses a stage: other laps, or the other way round (undefined: as it is in the Database) */
+  function useOf(v: unknown): SF.RallyEventStage['use'] {
+    const u = (v && typeof v === 'object' ? v : {}) as Rec,
+      laps = Math.round(num(u.laps) ?? 0),
+      out = { ...(laps >= 1 && laps <= 999 ? { laps } : {}), ...(u.reversed === true ? { reversed: true as const } : {}) };
+    return Object.keys(out).length ? out : undefined;
+  }
   // a stage of the event with what the event sets for it itself
   function eventStage(rec: Rec, x: Rec, n: number): SF.RallyEventStage {
-    const s = stageOf(rec, n),
+    const use = useOf(x.use),
+      s = stageOf({ ...rec, ...(use?.laps ? { laps: use.laps } : {}) }, n),
       own = flat(x.own);
-    return { ...s, overrides: { ...s.overrides, ...own }, ...(Object.keys(own).length ? { own } : {}), ...(num(x.slotMin) ? { slotMin: num(x.slotMin)! } : {}) } as SF.RallyEventStage; // prettier-ignore
+    return { ...s, ...(use?.reversed ? { reversed: true, name: `${s.name} (reverse)` } : {}), ...(use ? { use } : {}), overrides: { ...s.overrides, ...own }, ...(Object.keys(own).length ? { own } : {}), ...(num(x.slotMin) ? { slotMin: num(x.slotMin)! } : {}) } as SF.RallyEventStage; // prettier-ignore
   }
   /**
    * The event of the engine and its rulebook (null: the default one). With `lists` an event that has not started takes its stages, names, classes, rulebook
@@ -431,6 +440,8 @@ const RallyRecordsLib = (function (root: any) {
     scaleOf,
     stageOf,
     variantOf,
+    useOf,
+    eventStage,
     lapOf,
     splitNames,
     classOf,
