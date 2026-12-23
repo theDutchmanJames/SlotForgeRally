@@ -52,7 +52,7 @@ const StageDeskLib = (function (root: any) {
     const w = whereOf(sc, stage);
     return w.group ? `group ${w.group}${w.of ? `, car ${Math.min(w.of, w.done + 1)} of ${w.of}` : ''}` : '';
   };
-  const lateText = (d: Desk) => (d.late?.amber && d.group ? `group ${d.group} ${d.late.min} min late` : '');
+  const lateText = (d: Desk) => (d.late?.amber && d.group ? `group ${d.group} ${T.late(d.late.min)} late` : '');
   function firstRun(sc: Scene, stage: number): string {
     const s = sc.cfgOf(stage).stage;
     return s.startFinish ? (s.splits ? T.plural(s.splits, 'split') : '1 run') : s.type === 'crossover' ? T.plural(s.laps, 'double lap') : T.plural(s.laps, 'lap'); // prettier-ignore

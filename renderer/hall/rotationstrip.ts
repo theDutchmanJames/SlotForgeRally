@@ -27,7 +27,7 @@ const RotationStripLib = (function (root: any) {
       return `${T.tile(s)}<b>Free <em>this slot</em></b><small>${n ? `${n.slot === sc.view.slot + 1 ? 'Next slot' : `Slot ${n.slot}`}: Group ${esc(n.group)} at ${T.hm(n.startWall)}` : 'No group comes here any more'}</small>`;
     }
     const now = !!d.entryId && !['Idle', 'Closed'].includes(d.state),
-      late = d.late?.amber ? ` · ${d.late.min} min late` : w.late ? ' · still here' : '',
+      late = d.late?.amber ? ` · ${T.late(d.late.min)} late` : w.late ? ' · still here' : '',
       bar = Array.from({ length: w.of }, (_, i) => `<i${i < w.done ? ' class="rh-d"' : i === w.done && now ? ' class="rh-n"' : ''}></i>`).join(''); // prettier-ignore
     return `${T.tile(s)}<b>Group ${esc(w.group)} <em>${w.done >= w.of ? 'done' : `car ${w.done + 1} of ${w.of}`}${esc(late)}</em></b><span class="rh-gbar">${bar}</span>${w.waiting ? `<small class="rh-warn">Group ${esc(w.waiting)} waits</small>` : ''}`;
   }

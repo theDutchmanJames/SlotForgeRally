@@ -425,7 +425,8 @@ const MainBar = (() => {
       'weathersystems'
     ]);
     // (2.4.0) everything is read once per opening, into an index of its own: a Find closed and opened again while one was still reading does not mix them
-    let gen = 0;
+    let gen = 0,
+      reading = false; // (only the pages, the help and the things to do are in the index yet)
     const base = () => ({
       pages: pages(),
       actions: actions(),
@@ -474,6 +475,7 @@ const MainBar = (() => {
       const my = ++gen;
       const F = FI();
       if (!F) return;
+      reading = true;
       index = F.build(base(), ctxOf({}));
       // (2.4.0 review, speed) drivers, cars, tracks, teams, layouts and sets are read as Home reads them: without their pictures (Find only needs names)
       const read = (e: SF.Entity) =>
@@ -525,6 +527,7 @@ const MainBar = (() => {
         ? ''
         : 'last backup ' + (h < 1 ? 'less than an hour ago' : h < 24 ? Math.round(h) + ' hours ago' : FI()!.dayText(last.date));
       Object.assign(D, base());
+      reading = false;
       index = F.build(D, ctxOf(D));
       if (box && !box.hidden) update(true);
     };
@@ -575,7 +578,7 @@ const MainBar = (() => {
       const F = FI();
       if (!F) return;
       const was = keep && moved && res.list[sel] ? res.list[sel].key : '';
-      res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()) });
+      res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), titles: reading });
       const at = was ? res.list.findIndex((x: any) => x.key === was) : -1; // any: an item of Find (findindex.ts)
       sel = at >= 0 ? at : 0;
       act = 0;
@@ -597,7 +600,7 @@ const MainBar = (() => {
     const rowsHtml = () => {
       let g = '';
       if (!res.list.length)
-        return `<li class="mb-fnone">${String(query()).trim() ? 'Nothing found. Try fewer letters, or another word.' : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a stage, a rally, a setting or a Help topic.'}</li>`;
+        return `<li class="mb-fnone">${String(query()).trim() ? (reading ? 'Looking…' : 'Nothing found. Try fewer letters, or another word.') : kind !== 'all' ? 'None yet.' : 'Type a name: a driver, a car, a stage, a rally, a setting or a Help topic.'}</li>`;
       return res.list
         .map((x: any, i) => {
           // any: an item of Find (findindex.ts)
