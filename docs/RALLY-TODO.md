@@ -76,7 +76,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Paper time cards** (print, type in) need an event: they come with Hall Control and the event pages.
 - **Port names**: Web Serial does not say which COM port a remembered device is on, so after a start a device shows its USB numbers until its port is picked again.
 - **Two devices on the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
-- **Settings Hub** (Overview tiles per stage, the group names): WP7f.
 
 ## From WP5b (Layout Editor, Timing's displays, results screens, commentary)
 
@@ -114,3 +113,12 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP6**: "Show on Screen 2" on Stage results has no window to talk to yet.
 - **A penalty that waits for a run** (late out of parc fermé after the last run) blocks the final check, and no page can drop it yet (WP7c/WP8).
 - **Two windows**: a stored rally is read when it is opened; the storage refuses nothing if another window changed it since (`HallEventSave` has no revision).
+
+## From WP7f (App Settings)
+
+- **Calculations is gone**; Scoring explained (`renderer/scoring.ts`, `scoringui.ts`) works its examples with the rally engine. The lap race keeps `estimates.ts`, `levers.ts` and `settings.raceEstimates`
+  without a page to change them, and `tests/calculations`: all of it goes with the lap race (WP10).
+- **Times** (`settings.timeDp`, `timeShow`, read with `Speed.timesOf`) are only for pages without a rulebook: the Timing Desk and Scoring explained. A rally shows its times as its rulebook says.
+- **Rally Director**: the part Lap race (view, pads, layout) and the other four pads of `adjustpad.ts` go with the lap race (WP10). The penalty steps stay: Run review reads `padSeconds`.
+- **Scoring explained** takes the rules of the open hall, else the standard rulebook. A rulebook of the Database can be offered when the Rally Setup pages are there (WP7c).
+- **The Overview** shows the stages of the Database while no hall is open. A check of the lights and the relays needs a board that answers (WP9).

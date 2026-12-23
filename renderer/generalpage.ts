@@ -6,7 +6,7 @@ const GeneralPage = (() => {
   let topic = 'look';
   const TOPICS = [
     ['look', 'Look and size', 'screen', 'How big the app is drawn, and how much it stands up from the page.'],
-    ['units', 'Units', 'gauge', 'How speeds and distances are written in the tables, on Home and in the track editor.'],
+    ['units', 'Times and units', 'gauge', 'How times, speeds and lengths are written.'],
     ['home', 'Home and club', 'home', 'The name of the app, the welcome on Home, the header picture and the club logo.'],
     ['pictures', 'Picture quality', 'square', 'How sharp the pictures you upload are kept, and how big that makes the database.'],
     ['performance', 'Performance', 'bolt', 'How the race screen is drawn and saved, and a report of how the computer is doing.'],
@@ -45,7 +45,7 @@ const GeneralPage = (() => {
     // the status of every topic, for the side list
     const status = {
       look: `${get('uiscale').value}% · ${short(optText(get('depthlevel')))}`,
-      units: `${Speed.unitName(get('speedunit').value)} · ${get('distunit').value === 'ft' ? 'feet' : 'metres'} · ${get('pdfmode') && get('pdfmode').value === 'mono' ? 'monochrome' : 'colour'} prints`,
+      units: `${optText(get('timedp'))} · ${Speed.unitName(get('speedunit').value)} · ${get('distunit').value === 'ft' ? 'feet' : 'metres'} · ${get('pdfmode') && get('pdfmode').value === 'mono' ? 'monochrome' : 'colour'} prints`,
       home:
         [S.homeHeader ? 'picture' : '', S.clubLogo ? 'logo' : '', S.appName ? 'own name' : ''].filter(Boolean).join(' · ') ||
         'standard look',
@@ -164,7 +164,14 @@ const GeneralPage = (() => {
       )
     ]);
     // Units
+    group(sections.units, 'Times', 'a rally shows its times as its rulebook says; this is for the pages outside a rally', [
+      R('Decimals', 'Every time is stored to the microsecond', seg('timedp'), { hint: hintOf('timedp') }),
+      R('Decimals not shown', '42.315 s is 42.32 rounded, or 42.31 cut off', seg('timeshow'), { hint: hintOf('timeshow') })
+    ]);
     group(sections.units, 'Units', '', [
+      R('Speed of a stage', 'A real car at the scale of the model, or the model itself: 109.5 or 3.4 km/h', seg('speedkind'), {
+        hint: hintOf('speedkind')
+      }),
       R('Speed', 'In the tables and the PDF of a session: e.g. 12.4 km/h or 7.7 mph', seg('speedunit', { kmh: 'km/h', mph: 'mph' }), {
         hint: hintOf('speedunit')
       }),
@@ -423,16 +430,11 @@ const GeneralPage = (() => {
 const SettingsRail = (() => {
   const PAGES = {
     theme: { lead: 'The colours of the app and of the Live Race pages.' },
-    director: { lead: 'How the Race Director looks, what its buttons do, and its page on a phone.' },
+    director: { lead: 'The steps of a penalty, and the Director on a phone.' },
     // (2.4.0, Settings Hub) the pages that were tabs or views of another page
-    sharing: { lead: 'Phones, tablets and other computers that follow the race.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
+    sharing: { lead: 'Phones, tablets and other computers that follow the rally.', all: true }, // (2.4.0: the switch and the addresses and QR codes on one page)
     packs: { lead: 'Named collections of layouts, widgets and more, with versions.' },
-    calculations: {
-      lead: 'How pace is measured and what every racing system adds.',
-      tabs: '.calc-rail button',
-      tabsLabel: 'Topics',
-      body: '.calc-content'
-    },
+    scoring: { lead: 'Where every number of the results comes from.', tabs: '.sx-topics button', tabsLabel: 'Questions', body: '.sx' },
     network: { lead: 'Phones, tablets and other computers on your network.', tabs: '.connections-tabs > .tab', tabsLabel: 'Connections' },
     // (2.4.0, "Timing Desk") the interfaces in the rail; the sections of an interface as tabs under its big card; Diagnostics only when it is switched on
     hardware: {
@@ -626,7 +628,7 @@ const SettingsRail = (() => {
               n => !n.matches('.sr-tabsource,#hwuse,#hwnote,#hwhero,#hwdiag,.hd-box,.sr-sectabs')
             );
         parts.forEach(p => {
-          if (p.matches && (p.matches('.cb-on') || p.querySelector(':scope > .sh, :scope > .bv, :scope > .tmx'))) return; // (2.4.0: the Engineer's Bench and the Backup Vault are drawn as they are)
+          if (p.matches && (p.matches('.sx') || p.querySelector(':scope > .sh, :scope > .bv, :scope > .tmx'))) return; // (2.4.0: Scoring explained and the Backup Vault are drawn as they are)
           if (SettingsSheet.fresh(p)) SettingsSheet.convert(p);
           SettingsSheet.folds(p);
           // the short words that open a section become its Page Note: the section's picture and those words

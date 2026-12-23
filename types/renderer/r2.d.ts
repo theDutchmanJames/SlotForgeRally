@@ -535,26 +535,6 @@ declare namespace SF {
     rows: number;
     boards: DriverGridBoard[];
   }
-  /** a formula of App Settings › Calculations (calcbench.ts; the cards of calculationsui.ts) */
-  interface CalcFormula {
-    title: string;
-    equation: string;
-    text: string;
-    worked?: string;
-  }
-  /** a topic of App Settings › Calculations, with its formulas (calcbench.ts) */
-  interface CalcTopic {
-    id: string;
-    title: string;
-    formulas?: CalcFormula[];
-  }
-  /** a formula as calcbench.ts index lists it, to find one by its words */
-  interface CalcIndexEntry {
-    topic: string;
-    topicTitle: string;
-    title: string;
-    text: string;
-  }
   /** a decoded packet of a DS lap counter, with when it came (dstiming.ts createLink, from dsprotocol.ts) */
   interface DsEvent {
     kind: string;

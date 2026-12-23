@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0 review: the race system editors and the other pages (championships, rotations, audio sets, Multi-Class, Virtual Rivals, Import and Export,
-// Calculations, Paddock Pit Lane): the fixes of the review, one test each.
+// Paddock Pit Lane): the fixes of the review, one test each.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const fs = require('node:fs'),
@@ -134,11 +134,6 @@ test('F13: a number of heats that is not a whole number in range is said', () =>
     ['-3', '0', '', 'abc', '2.5', '999', '4', 4].map(v => whole(v, 200)),
     [false, false, false, false, false, false, true, true]
   );
-});
-
-test('F14: Calculations: a form saved with its own button is the new place of Undo', () => {
-  const c = code('renderer/calculationsui.js');
-  assert(has(c, 'if (/^Saved/.test(msg)) snap.set(f, fieldsOf(f).map(el => [el, el.value]));'));
 });
 
 test('F15: the championship, rotation and audio editors say when a save failed', () => {

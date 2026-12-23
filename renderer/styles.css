@@ -2226,19 +2226,7 @@ html[data-layers="on"] .lw.live .lw-val{will-change:transform}
 :is(.setuppage,.setupform) .rs-system-multiclass{--sys:var(--c-mc)}
 .rs-track-pick{display:grid;gap:8px}.rs-track-preview{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--accent) 7%,var(--bg))}.rs-track-preview>span{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;color:var(--accent-text,var(--accent));border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent)}.rs-track-preview img{width:54px;height:34px;object-fit:cover;border-radius:6px}.rs-track-preview p{display:grid;gap:2px;margin:0}.rs-track-preview small,.rs-trackcall-summary small{color:var(--muted)}
 .rs-trackcall-summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}.rs-trackcall-summary small{font-size:12px}
-/* App Settings > Calculations: same saved rules, explicit examples. */
 .eyebrow{margin:0;color:var(--accent-text,var(--accent));font-size:11px;letter-spacing:.1em;font-weight:800}
-.calc-page{display:grid;gap:18px;max-width:1400px;margin:auto}
-.calc-lab{padding:20px;border:1px solid var(--line);border-left:3px solid var(--calc-accent);border-radius:14px;background:color-mix(in srgb,var(--calc-accent) 5%,var(--panel));min-width:0}
-.calc-lab>summary{font-size:18px;font-weight:700;cursor:pointer}.calc-lab output{display:flex;gap:14px;flex-wrap:wrap;overflow-wrap:anywhere}.calc-lab output>span{display:grid;gap:8px;flex:1 1 150px;min-width:0}.calc-lab output strong{font-size:20px}.calc-lab output>p,.calc-job{flex:1 0 100%;min-width:0}.calc-job>div{height:15px;background:var(--line);border-radius:5px;margin-top:6px;overflow:hidden}.calc-job i{display:block;height:100%;border-radius:5px}.calc-content input:disabled{opacity:.55}
-.calc-head{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:22px;padding:24px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel) 65%)}
-.calc-head h3{font-size:26px;margin:6px 0 12px}.calc-head p{line-height:1.5;margin-bottom:0}.calc-head aside{display:grid;align-content:center;gap:9px;padding:16px;background:var(--bg);border-radius:10px}.calc-head aside span{font-size:13px;color:var(--muted);line-height:1.5}
-.calc-shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:20px;align-items:start}.calc-rail{display:grid;gap:8px;position:sticky;top:16px}.calc-rail button{text-align:left;display:grid;gap:6px;border-left:4px solid var(--calc-accent);border-radius:10px;padding:16px;background:var(--panel);white-space:normal}.calc-rail small{color:var(--muted);font-size:12px}.calc-rail button[aria-current=page]{background:color-mix(in srgb,var(--calc-accent) 12%,var(--panel));outline:1px solid var(--calc-accent)}
-.calc-content{padding:0;display:grid;gap:16px;min-width:0}.calc-content>header{display:block;border-top:3px solid var(--calc-accent);border-radius:14px 14px 0 0;padding:20px;background:var(--panel)}.calc-content>header h3{font-size:24px;margin:8px 0 0}.calc-content .eyebrow{color:var(--calc-accent)}.calc-content p{line-height:1.5}.calc-intro{margin:0}
-.calc-equation,.calc-policy,.calc-record{padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}.calc-policy{border-top:3px solid var(--calc-accent)}.calc-content h4{margin:0 0 12px;font-size:18px}.calc-content p:last-child{margin-bottom:0}.calc-equation code{display:block;padding:14px;border-radius:8px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65;color:var(--ink)}.calc-worked{padding:12px 14px;background:color-mix(in srgb,var(--calc-accent) 9%,var(--bg));border-left:3px solid var(--calc-accent);border-radius:8px}.calc-worked b{color:var(--calc-accent);margin-right:8px}
-.calc-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}.calc-content label{display:grid;gap:8px;min-width:0;font-size:13px;font-weight:600}.calc-content input,.calc-content select{width:100%;min-width:0;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.calc-content button{white-space:normal}.calc-record>label{max-width:600px}.calc-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.calc-save{display:inline-block;margin:8px 12px;font-size:13px}.calc-preview{display:block;margin:16px 0;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.calc-preview-numbers{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 16px;font-variant-numeric:tabular-nums}.calc-preview-numbers b{font-size:19px}
-@media(max-width:1000px){.calc-shell{grid-template-columns:190px minmax(0,1fr)}.calc-fields{grid-template-columns:1fr}.calc-rail button{padding:12px}.calc-head{grid-template-columns:1fr}.calc-head aside{grid-template-columns:1fr 2fr}}
-@media(max-width:700px){.calc-shell{grid-template-columns:1fr}.calc-rail{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.calc-head aside{grid-template-columns:1fr}.calc-head,.calc-equation,.calc-policy,.calc-record{padding:16px}.calc-head h3{font-size:24px}}
 
 /* ---- Soft lift (1.46.0): a slight depth for the whole app. Design: docs/ui-reference/depth ----
    Cards, folders, bars, dialogs and the widgets of a layout stand up a little like thick cards, buttons look a little shallow, and what is meant to be pressed in (the canvas of a race screen, the lane cards,
@@ -3559,11 +3547,6 @@ html #settingsbox .sr-canvas .sr-sec>summary>strong{font:italic 700 28px/1 'SF B
 html #settingsbox .sr-canvas .sr-sec>summary>span{margin-left:14px;padding-left:14px;border-left:1px solid var(--line);font-size:13.5px;color:var(--muted)}
 html #settingsbox .sr-canvas .sr-sec>.tm-content{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13.5px}
 html .sr-canvas .tm-say{border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
-/* Calculations: its own topic list and head are in the side list now */
-html .sr-canvas .calc-head,html .sr-canvas .calc-rail{display:none}
-html .sr-canvas .calc-shell{display:block}
-html .sr-canvas .calc-page{border:0;background:none;box-shadow:none;padding:0;margin:0}
-html .sr-canvas .calc-content{padding:0}
 /* Timing Hardware: the card of the interface in use stays on top */
 html .sr-canvas #hwuse{margin:0}
 @media(max-width:1100px){html #settingsbox .sr-canvas .sr-sec>summary>span{display:none}}
@@ -3727,17 +3710,6 @@ html .ss-btnseg>.btn:not(.big):hover{background:color-mix(in srgb,var(--ink) 6%,
 html .ss-btnseg>.btn.primary:not(.big),html .ss-btnseg>.btn[aria-pressed="true"]:not(.big){background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);font-weight:600}
 .ss-row.ss-actions>.ss-ctl{justify-content:flex-end}
 .ss-row.ss-actions>.ss-ctl>:is(span,p,output):first-child{margin-right:auto!important}
-/* Calculations inside the Settings Sheet: no cards of its own, its head a quiet subheading, its previews quiet boxes */
-html .sr-canvas .calc-content>header{margin:0 0 14px;padding:0;border:0;background:none;box-shadow:none}
-html .sr-canvas .calc-content>header .eyebrow{color:var(--muted)}
-html .sr-canvas .calc-content>header h3{margin:2px 0 0;font-size:20px}
-html .sr-canvas .calc-content :is(.calc-policy,.calc-lab){margin:0 0 18px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-html .sr-canvas .calc-content .calc-lab>summary{padding:10px 16px}
-html .sr-canvas .calc-content .ss-fold{border:1px solid var(--ss-line);border-radius:10px;background:var(--panel)}
-html .sr-canvas .calc-content .ss-foldbody{padding:0 16px 14px}
-html .sr-canvas .calc-content .ss-foldbody>.ss-sheet,html .sr-canvas .calc-content .ss-foldbody .ss-sheet{border:1px solid var(--ss-line);border-radius:10px}
-html .sr-canvas .calc-content .calc-preview{display:block;margin:0 0 18px;padding:12px 16px;border:1px solid var(--ss-line);border-radius:10px;background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
-html .sr-canvas .calc-content .calc-intro{margin:0 0 16px;max-width:78ch;font-size:13px;color:var(--muted)}
 /* Timing Hardware: the interface in use and the "not counting laps" note as calm rows of the Settings Sheet */
 html .sr-canvas #hwuse{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 20px;margin:0 0 12px;padding:12px 16px;border:1px solid var(--ss-line);border-radius:10px;background:var(--panel);box-shadow:none}
 html .sr-canvas #hwuse::before,html .sr-canvas #hwuse::after{display:none}
@@ -6566,82 +6538,6 @@ html .wk-mini i.me{background:var(--accent)}
 html .wk-note{margin:10px 0 0;font-size:12.5px}
 /* (a two-column grid of its own: the season and fill boxes of the championship page) */
 html .pl{display:grid;gap:16px;color:var(--ink)}
-/* Engineer's Bench (2.4.0, SlotForgeRestyle.md "Engineer's Bench"): App Settings › Calculations as Try it (nothing is saved) beside Your rules, then the formulas */
-html .calc-content.cb-on{display:grid;gap:16px;color:var(--ink)}
-html .calc-content.cb-on .cb-k{font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-html .calc-content.cb-on>header.cb-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;margin:0;padding:20px 22px;border:1px solid var(--line);border-radius:18px;background:radial-gradient(130% 140% at 0% 0%,color-mix(in srgb,var(--cb) 12%,var(--panel)),var(--panel) 62%)}
-html .calc-content.cb-on .cb-hd h1{margin:4px 0 6px;font:800 italic 38px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-hd p{margin:0;color:var(--muted);font-size:14px;max-width:64ch}
-html .calc-content.cb-on .cb-used{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-html .calc-content.cb-on .cb-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;background:var(--bg)}
-html .calc-content.cb-on .cb-chip i{width:7px;height:7px;border-radius:50%;background:var(--cb)}
-html .calc-content.cb-on .cb-tools{display:flex;align-items:center;gap:8px}
-html .calc-content.cb-on .cb-find{position:relative}
-html .calc-content.cb-on .cb-find input{width:240px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
-html .calc-content.cb-on .cb-found{position:absolute;right:0;top:40px;z-index:30;display:grid;width:340px;max-height:360px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 40px rgba(0,0,0,.35)}
-html .calc-content.cb-on .cb-found[hidden]{display:none}
-html .calc-content.cb-on .cb-found button{display:grid;gap:2px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-html .calc-content.cb-on .cb-found button:hover,html .calc-content.cb-on .cb-found button:focus-visible{background:var(--bg)}
-html .calc-content.cb-on .cb-found small{color:var(--muted);font-size:11.5px}
-html .calc-content.cb-on .cb-found p{margin:6px 8px;color:var(--muted);font-size:12.5px}
-html .calc-content.cb-on .cb-bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-html .calc-content.cb-on .cb-try{border:1.5px dashed color-mix(in srgb,var(--cb) 45%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--bg) 70%,var(--panel));overflow:hidden;min-width:0}
-html .calc-content.cb-on .cb-tryh,html .calc-content.cb-on .cb-rulh,html .calc-content.cb-on .cb-howh{display:flex;align-items:center;gap:10px;padding:12px 16px}
-html .calc-content.cb-on .cb-tryh{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--cb) 10%,transparent) 0 10px,transparent 10px 20px);border-bottom:1px dashed color-mix(in srgb,var(--cb) 35%,var(--line))}
-html .calc-content.cb-on :is(.cb-tryh,.cb-rulh,.cb-howh) h2{margin:0;font:800 italic 22px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-tag{margin-left:auto;font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--cb);border:1px solid color-mix(in srgb,var(--cb) 50%,transparent);border-radius:999px;padding:3px 9px}
-html .calc-content.cb-on .cb-tryb{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}
-html .calc-content.cb-on .cb-tryb>*{min-width:0}
-html .calc-content.cb-on .cb-none{margin:0;color:var(--muted);font-size:13px}
-html .calc-content.cb-on .cb-try .calc-lab{margin:0;padding:0;border:0;background:none}
-html .calc-content.cb-on .cb-try .calc-lab>summary{padding:0 0 4px;font:800 italic 18px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .calc-content.cb-on .cb-try .calc-lab>p{margin:0 0 8px;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .calc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
-html .calc-content.cb-on .calc-fields label,html .calc-content.cb-on .calc-record>label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink)}
-html .calc-content.cb-on .calc-fields :is(input,select),html .calc-content.cb-on .calc-record>label select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;min-width:0}
-html .calc-content.cb-on .calc-fields input[type=number]{font-family:'SF Roboto Mono',Consolas,monospace}
-html .calc-content.cb-on .cb-try output.calc-preview{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-html .calc-content.cb-on .cb-try output.calc-preview>span{display:grid;gap:4px;flex:1 1 140px;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .cb-try output.calc-preview strong{font:600 18px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
-html .calc-content.cb-on .cb-try output.calc-preview>p{flex:1 1 100%;margin:0;font-size:12.5px}
-html .calc-content.cb-on .cb-also{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:12px}
-html .calc-content.cb-on .cb-also>b{flex:1 1 100%;font:600 11px 'SF Roboto Mono',Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-html .calc-content.cb-on .cb-also>span{display:grid;gap:2px;flex:1 1 120px;color:var(--muted)}
-html .calc-content.cb-on .cb-also>p{flex:1 1 100%;margin:0}
-html .calc-content.cb-on .cb-cmp{grid-column:1/-1}
-html .calc-content.cb-on .cb-rules{position:sticky;top:12px;display:flex;flex-direction:column;max-height:calc(100vh - 110px);border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:inset 3px 0 0 var(--cb);overflow:hidden;min-width:0}
-html .calc-content.cb-on .cb-rulh{border-bottom:1px solid var(--line)}
-html .calc-content.cb-on .cb-rulh .cb-k{margin-left:auto}
-html .calc-content.cb-on .cb-rulb{display:grid;gap:0;overflow:auto;padding:0 0 4px}
-html .calc-content.cb-on .cb-rulb>:is(form,section,div){margin:0;padding:14px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
-html .calc-content.cb-on .cb-rulb h4{margin:0 0 4px;font-size:14px}
-html .calc-content.cb-on .cb-rulb p{margin:4px 0;font-size:12px;color:var(--muted)}
-html .calc-content.cb-on .cb-rulb .calc-record>label{margin:0 0 6px}
-html .calc-content.cb-on .cb-rulb .calc-record-form{margin:0}
-html .calc-content.cb-on .cb-rulb form>button:not([type=button]),html .calc-content.cb-on .cb-rulb .calc-record-form>button,html .calc-content.cb-on .cb-rulb output[data-preview]{display:none}
-html .calc-content.cb-on .cb-rulb .calc-save:empty{display:none}
-html .calc-content.cb-on .cb-rulb .calc-save{display:block;margin-top:6px;font-size:12px;color:#f2b705}
-html .calc-content.cb-on .cb-rulb .calc-actions,html .calc-content.cb-on .cb-routes{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:6px}
-html .calc-content.cb-on .cb-rulb .calc-actions .btn,html .calc-content.cb-on .cb-routes .btn{height:28px;padding:0 10px;font-size:12px}
-html .calc-content.cb-on .cb-routes{padding:12px 16px}
-html .calc-content.cb-on .cb-save{display:flex;align-items:center;gap:8px;margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,var(--panel));font-size:13px}
-html .calc-content.cb-on .cb-save [data-cb-state]{flex:1;min-width:0;color:var(--muted)}
-html .calc-content.cb-on .cb-save .cb-dot{width:8px;height:8px;border-radius:50%;background:#3ecf8e;flex:none}
-html .calc-content.cb-on .cb-save.dirty .cb-dot{background:#f2b705}
-html .calc-content.cb-on .cb-save.dirty [data-cb-state]{color:var(--ink)}
-html .calc-content.cb-on .cb-how{border:1px solid var(--line);border-radius:16px;background:var(--panel)}
-html .calc-content.cb-on .cb-howh{border-bottom:1px solid var(--line)}
-html .calc-content.cb-on .cb-intro{margin:12px 16px 0;max-width:80ch;font-size:13px;color:var(--muted)}
-html .calc-content.cb-on .cb-fm{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:14px 16px}
-html .calc-content.cb-on .cb-fm .calc-equation{display:grid;gap:8px;align-content:start;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);transition:box-shadow .3s}
-html .calc-content.cb-on .cb-fm .calc-equation h4{margin:0;font-size:14px}
-html .calc-content.cb-on .cb-fm .calc-equation code{display:block;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#000 22%,var(--panel));font:500 12px/1.45 'SF Roboto Mono',Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-html .calc-content.cb-on .cb-fm .calc-equation p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4}
-html .calc-content.cb-on .cb-fm .calc-worked{padding:0;border:0;background:none;color:var(--ink)!important}
-html .calc-content.cb-on .cb-fm .calc-worked b{display:block;margin-bottom:2px;font:600 10.5px 'SF Roboto Mono',Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--cb)}
-html .calc-content.cb-on .cb-fm .calc-worked span:empty::before{content:'Change Try it to see your numbers here.';color:var(--muted)}
-html .calc-content.cb-on .cb-flash{box-shadow:0 0 0 3px var(--cb)}
-@media (max-width:1100px){html .calc-content.cb-on .cb-bench{grid-template-columns:1fr}html .calc-content.cb-on .cb-rules{position:static;max-height:none}html .calc-content.cb-on>header.cb-hd{grid-template-columns:1fr}html .calc-content.cb-on .cb-find input{width:100%}}
 /* Lane Check rework (2.4.0, SlotForgeRestyle.md "Lane Check"): the lanes one at a time, a swapped lane found, the pit lane, the Track call button, track power, Connect */
 html dialog.st-dialog{width:min(880px,94vw)}
 html .lc-head{display:flex;align-items:center;gap:12px;margin:0 0 14px}
@@ -6979,25 +6875,37 @@ html .tr-imfile>.bv-ch:first-child h4{margin-bottom:4px}
 
 /* (2.4.0, SlotForgeRestyle.md "Settings Hub") App Settings › Overview: the pages by task, a tile each with how it stands */
 html .so{display:grid;gap:18px;padding:4px 0 24px}
-html .so-hd h2{margin:0;font:800 italic 34px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
-html .so-hd p{margin:6px 0 0;font-size:13.5px;color:var(--muted)}
+html .so>.so-hd{margin:0;gap:14px}
+html .so>.so-hd .gs-headico{display:grid}
 html .so-band{display:flex;flex-wrap:wrap;gap:8px}
 html .so-pill{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--muted)}
 html .so-pill i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 html .so-pill b{color:var(--ink);font-weight:600}
+html .so-pill{--c:#3ecf8e;background:var(--panel)}
+html .so-pill.warn{--c:#f2b705}
+html .so-pill.big{min-height:36px;padding:4px 16px 4px 12px;font-size:13.5px;border-color:color-mix(in srgb,var(--c) 45%,var(--line));background:color-mix(in srgb,var(--c) 8%,var(--panel))}
+html .so-pill.big i{width:10px;height:10px;box-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent)}
+html .so-ready{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}
+html .so-ready>button{display:grid;align-content:start;gap:4px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;background:var(--panel);color:var(--muted);font:400 12.5px/1.45 "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}
+html .so-ready>button:hover,html .so-ready>button:focus-visible{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));border-top-color:var(--c)}
+html .so-ready b{display:flex;align-items:center;gap:8px;margin-bottom:2px;font-size:13px;font-weight:600;color:var(--ink)}
+html .so-ready>button>span{display:flex;align-items:baseline;gap:7px}
+html .so-ready i{flex:none;width:7px;height:7px;border-radius:50%;background:#3ecf8e}
+html .so-ready .warn i{background:#f2b705}html .so-ready .bad i{background:var(--st-bad,#e5484d)}
 html .so-grp{display:grid;gap:10px}
 html .so-gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
 html .so-gh h3{margin:0;font:800 italic 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
 html .so-gh small{font-size:12.5px;color:var(--muted)}
-html .so-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-html .so-t{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:14px 26px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+html .so-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:1300px){html .so-tiles{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
+html .so-t{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;align-items:center;align-content:start;padding:14px 26px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 html .so-t:hover,html .so-t:focus-visible{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
 html .so-ic{grid-row:1/span 2;align-self:start;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,var(--panel));color:var(--muted)}
 html .so-t b{font-size:14.5px}
 html .so-t small{font:500 11.5px/1.45 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
 html .so-dot{position:absolute;top:12px;right:12px;width:8px;height:8px;border-radius:50%;background:#3ecf8e}
 html .so-dot.warn{background:#f2b705}
-html .so-note{grid-column:1/-1;margin-top:6px;padding:6px 9px;border-radius:8px;font-size:12px;color:color-mix(in srgb,#f2b705 62%,var(--ink));background:color-mix(in srgb,#f2b705 9%,transparent)}
+html .so-t em{grid-column:2;font-style:normal;font-size:12px;color:color-mix(in srgb,#f2b705 72%,var(--ink))}
 
 /* (2.4.0, SlotForgeRestyle.md "Season Calendar") championships: the season strip, the dates of the rounds, adjustments */
 html{--ch-pk:#e0559b}
