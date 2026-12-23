@@ -341,6 +341,12 @@ test('runs are found by their start number, their stage and their shown time', a
   assert.deepEqual(of({ fromUs: 27400000, toUs: 27410000 }), ['e1@2']);
   assert.deepEqual(of({ fromUs: 27000000, toUs: 27400000 }), [], 'up to, not with');
   assert.throws(() => of({ no: '1' }));
+  // what a car drove in all, in every rally
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 5, 40.1, DAY + 90000) });
+  const totals = (fromUs: number, toUs: number, more = {}) => b.read('runs', { context: 'event', fromUs, toUs, totals: true, ...more }).totals.map((r: Any) => [r.eventId, r.entryId, r.stages, r.us]); // prettier-ignore
+  assert.deepEqual(totals(67500000, 67510000), [['n1', 'e1', 2, 67500000]]);
+  assert.deepEqual([totals(67510000, 67520000), totals(67500000, 67510000, { no: 9999 })], [[], []]);
+  assert.equal(b.read('runs', { context: 'event', fromUs: 67500000, toUs: 67510000 }).totals, undefined, 'only when asked for');
 });
 
 test('a run that was voided or driven twice: the page says which one counts', async (t: Ctx) => {

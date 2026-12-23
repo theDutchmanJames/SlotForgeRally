@@ -160,6 +160,26 @@ if (!process.versions.electron) {
         await enter();
         await has('#view', 'Club Night 2');
         await home();
+        // (what a car drove in all, and a driver on a stage)
+        const won = await run(`const l=(await api.rallyEvents({context:'event'})).find(e=>e.eventId==='winter-3').summary.leader;return {total:RallyUnits.fmtTotal(l.totalUs),name:l.driverName};`); // prettier-ignore
+        await find(won.total);
+        await wait(500);
+        await has('.mb-find-box', `Total · ${won.total}`, won.name);
+        await find('s4 ' + won.name.split(' ')[0].toLowerCase());
+        await wait(500);
+        await has('.mb-find-box', 'Stage 4', won.name);
+        await run(`document.querySelector('.mb-find-box input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));`);
+        // (a driver who was added on another page is counted in the status menu)
+        const counted = `return Number(/In the database: ([0-9]+) drivers?/.exec(document.querySelector('#mb-status').textContent)[1]);`;
+        await run(`MainBar.openStatus();await new Promise(r=>setTimeout(r,800));`);
+        const people = await run(counted);
+        await run(
+          `document.getElementById('mb-st').click();window.qaNew=await api.add('drivers',{name:'Extra Driver'});MainBar.openStatus();`
+        );
+        for (let i = 0; i < 100 && (await run(counted)) === people; i++) await wait(100); // (a full computer reads slowly)
+        assert.equal(await run(counted), people + 1, 'the status menu counts again');
+        await run(`document.getElementById('mb-st').click();await api.remove('drivers',qaNew.id);`);
+        await home();
         // (a car, a run and a time)
         await find('car 12');
         await has('.mb-find-box', 'Cars and runs', 'Car 12 ·', 'Club Night 3');

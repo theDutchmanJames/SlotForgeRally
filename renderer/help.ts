@@ -92,7 +92,7 @@ const Help = (() => {
             <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
             <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
             <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
-            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. <b>car 12</b>, a time such as <b>41.86</b> or <b>stage 4 car 3</b> finds the runs. Type <b>&gt;</b> to see only the things to do.</li>
+            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. <b>car 12</b>, a time such as <b>41.86</b> or <b>stage 4 car 3</b> finds the runs, <b>s4 pieter</b> a driver on a stage, <b>2:00.50</b> also the car with that total. Type <b>&gt;</b> to see only the things to do.</li>
             <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
           </ul>`
         },
@@ -368,7 +368,7 @@ const Help = (() => {
             <li><b>Rally results</b> lists every rally that was driven, with the winner, the total and the class winners. Open one for its standings, the matrix, the audit trail and the exports.</li>
             <li>Rallies on the virtual hall are not in this list.</li>
             <li><b>Championship standings</b> shows the season: a column for every round, the points and the gap. Choose drivers, juniors, teams or a class where the championship has them.</li>
-            <li>A round that is not final yet is marked provisional.</li>
+            <li>A round that is not final yet is marked provisional. Its points are shown, and count when its result is published.</li>
             <li>Rounds and points are changed under <b>Rally Setup → Championships</b>.</li>
           </ul>`
         },

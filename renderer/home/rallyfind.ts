@@ -5,6 +5,7 @@ const RallyFindLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  const U: typeof RallyUnitsLib = node ? require!('../rally/units.js') : root.RallyUnits;
   const Records: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
   type Entry = SF.FindEntry;
   type Rec = Record<string, any>; // a record of the database, read loosely
@@ -51,7 +52,7 @@ const RallyFindLib = (function (root: any) {
             started: s.runsDone > 0,
             facts: [
               [done ? 'Winner' : 'Leader', s.leader?.driverName || '–'],
-              ['Total', s.leader ? T.time(s.leader.totalUs) : '–', 'p'],
+              ['Total', s.leader ? U.fmtTotal(s.leader.totalUs) : '–', 'p'],
               ['Cars', cars],
               ['Stages', s.stages]
             ],
@@ -84,11 +85,12 @@ const RallyFindLib = (function (root: any) {
     if (kind === 'champ') {
       const c = Records.champOf(x),
         driven = c.rounds.filter(r => r.eventId && D.events.some(e => e.eventId === r.eventId && e.summary.runsDone > 0)),
+        final = driven.filter(r => D.events.some(e => e.eventId === r.eventId && e.state === 'final')).length,
         next = c.rounds.find(r => !driven.includes(r));
       return {
         kind,
         sub: join([plural(c.rounds.length, 'round'), plural(c.roster.length, 'driver'), next && `next ${next.name}`]),
-        facts: [['Rounds', `${driven.length} of ${c.rounds.length}`], ['Drivers', c.roster.length], ['Next', next?.name || '–'], ['On', next?.date ? T.day(next.date) : '–']], // prettier-ignore
+        facts: [['Rounds', `${final} of ${c.rounds.length}${final < driven.length ? ` · ${driven.length - final} not final yet` : ''}`], ['Drivers', c.roster.length], ['Next', next?.name || '–'], ['On', next?.date ? T.day(next.date) : '–']], // prettier-ignore
         kicker: 'Championship'
       };
     }
@@ -132,8 +134,10 @@ const RallyFindLib = (function (root: any) {
     stage?: number;
     fromUs?: number;
     toUs?: number;
+    /** a driver, with a stage: "s4 pieter" */
+    who?: string;
   }
-  /** "car 12", "#12", "stage 4 car 3", "41.86", "1:02.3 stage 2"; null: something else. A stage alone is a page of its own, no question */
+  /** "car 12", "#12", "stage 4 car 3", "41.86", "1:02.3 stage 2", "s4 pieter"; null: something else. A stage alone is a page of its own, no question */
   function ask(text: string): Asked | null {
     const o: Asked = {},
       take = (re: RegExp, f: (m: RegExpExecArray) => void) => {
@@ -148,9 +152,37 @@ const RallyFindLib = (function (root: any) {
       o.fromUs = Number(m[1] || 0) * 60e6 + Number(m[2]) * 1e6 + Number(m[3]) * unit;
       o.toUs = o.fromUs + unit;
     });
-    take(/ (?:stage|ss) ?(\d{1,2})(?= )/, m => (o.stage = Number(m[1])));
+    take(/ (?:stage|ss?) ?(\d{1,2})(?= )/, m => (o.stage = Number(m[1])));
     take(/ (?:(?:car|no|number)\.? ?#?|#)(\d{1,4})(?= )/, m => (o.no = Number(m[1])));
-    return /[^ ]/.test(rest.replace(/ (?:on|in|of|at) /g, ' ')) || (o.no === undefined && o.fromUs === undefined) ? null : o;
+    const left = rest
+      .replace(/ (?:on|in|of|at)(?= )/g, ' ')
+      .trim()
+      .replace(/ +/g, ' ');
+    // (a name counts with a stage only: a name alone finds the driver)
+    if (left && o.stage !== undefined && o.no === undefined && o.fromUs === undefined && /^\p{L}[\p{L}\d' .-]+$/u.test(left)) o.who = left;
+    return (left && !o.who) || (o.no === undefined && o.fromUs === undefined && !o.who) ? null : o;
+  }
+  /** the drivers a name of ask() can be: every word starts a part of the name. The ones of the newest rallies first, three at most */
+  function who(name: string, rallies: readonly Rec[]): string[] {
+    const flat = (s: unknown) =>
+        String(s ?? '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/\p{M}/gu, ''),
+      words = flat(name).split(' '),
+      out = new Set<string>();
+    for (const r of [...rallies].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))))
+      for (const e of Array.isArray(r.entries) ? r.entries : [])
+        if (
+          e?.driverId &&
+          words.every(w =>
+            flat(e.driverName)
+              .split(/[\s-]+/)
+              .some(x => x.startsWith(w))
+          )
+        )
+          out.add(e.driverId);
+    return [...out].slice(0, 3);
   }
   const END: Partial<Record<SF.RallyAttemptEnd, string>> = { maxTime: 'max time', dnf: 'DNF', jump: 'jump start', restarted: 'restarted', void: 'voided', aborted: 'stopped' }; // prettier-ignore
   /** which run of the car on that stage counts, when it is not simply the one it drove: "run 2 of 2 counts, run 1 43.06 voided" */
@@ -164,7 +196,12 @@ const RallyFindLib = (function (root: any) {
     );
   }
   /** what was found: the car with that number in every rally (without a stage or a time), and the runs, the newest first */
-  function found(o: Asked, D: Pick<Lists, 'rallies' | 'events'>, runs: readonly SF.RallyRunRow[]): Entry[] {
+  function found(
+    o: Asked,
+    D: Pick<Lists, 'rallies' | 'events'>,
+    runs: readonly SF.RallyRunRow[],
+    totals: readonly SF.RallyTotalRow[] = []
+  ): Entry[] {
     const only = o.stage === undefined && o.fromUs === undefined,
       day = new Map(D.events.map(e => [e.eventId, e]));
     const cars = !only
@@ -180,6 +217,21 @@ const RallyFindLib = (function (root: any) {
           .slice(0, 5);
     return [
       ...cars,
+      ...totals.map((r): Entry => {
+        const e = day.get(r.eventId),
+          part = e && r.stages < e.summary.stages ? `after ${r.stages} of ${plural(e.summary.stages, 'stage')}` : '';
+        return {
+          kind: 'run',
+          id: `${r.eventId}|${r.entryId}`,
+          eventId: r.eventId,
+          started: true,
+          t: `Car ${r.no ?? '–'} · Total · ${U.fmtTotal(r.us)}`,
+          w: 'Rally total',
+          sub: join([part, r.driverName, r.carName, r.eventName]),
+          facts: [['Total', U.fmtTotal(r.us), 'p'], ['Stages', r.stages], ['Driver', r.driverName], ['Class', r.className || '–']], // prettier-ignore
+          kicker: join(['Rally total', e && T.day(e.date, true)])
+        };
+      }),
       ...runs.map((r): Entry => {
         const said = which(r),
           time = !r.status && r.tries?.length ? 'no time' : r.shownUs === null ? '–' : T.time(r.shownUs);
@@ -225,7 +277,7 @@ const RallyFindLib = (function (root: any) {
     { id: 'practice', t: 'Practice run', w: 'Home', icon: 'timing', words: ['training', 'warm-up', 'practise', 'ghost', 'solo'] }
   ];
 
-  const api = { entries, facts, lines, ask, found, pages, actions };
+  const api = { entries, facts, lines, ask, who, found, pages, actions };
   root.RallyFind = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

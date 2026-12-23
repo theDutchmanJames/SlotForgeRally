@@ -139,6 +139,8 @@ const HomePageLib = (function (root: any) {
 
   const triesOf = async (p: SF.HomePractice | null): Promise<SF.RallyRunRow[]> =>
     p?.driverId && p.carId ? (await api.rallyRuns({ stageId: p.stageId, driverId: p.driverId, carId: p.carId, limit: 50 })).runs : [];
+  const peopleOf = <D extends { driverType?: unknown; retired?: unknown }>(l: readonly D[]) =>
+    l.filter(d => d.driverType !== 'virtual' && !d.retired);
   async function load(): Promise<{ data: Data; setups: number }> {
     const now = wallNow(),
       can = await safe('the storage', api.rallyStatus(), { available: false, message: '' }),
@@ -154,7 +156,7 @@ const HomePageLib = (function (root: any) {
     rulebooks = books;
     classes = cls;
     championships = champs.filter(c => c && !c.retired);
-    const people = drivers.filter(d => d.driverType !== 'virtual' && !d.retired),
+    const people = peopleOf(drivers),
       stages = tracks.map((t, i) => RallyRecords.stageOf(t, i + 1)),
       session = HallControl.session(),
       pending = HallControl.pending(),
@@ -233,6 +235,17 @@ const HomePageLib = (function (root: any) {
     });
   };
   const network = (n: typeof net) => RallyCheck.network({ ...n, screens: HallControl.screens(), troubles: troubles(), now: wallNow() });
+  // what is in the database can change on another page: the last line of the status menu counts it again when the menu opens
+  let counted: Parameters<typeof RallyCheck.foot>[0] | null = null;
+  async function count(): Promise<void> {
+    const [tracks, drivers, cars, figures] = await Promise.all([
+      list('tracks'),
+      list('drivers'),
+      list('slotcars'),
+      safe('the figures', api.rallyHome({ now: wallNow() }), data?.figures ?? null)
+    ]);
+    counted = { drivers: peopleOf(drivers), cars, stages: tracks.map((t, i) => RallyRecords.stageOf(t, i + 1)), figures };
+  }
   /** what the lights of the main menu say about the rally on Home (before Home was read: the stages of the database, what times them, and the network) */
   function status(): SF.HomeStatus {
     if (!data) {
@@ -254,7 +267,7 @@ const HomePageLib = (function (root: any) {
       timing: RallyCheck.timing(views, sim),
       next: HomeFacts.checks(sc, session ? 'running' : sc && data.state),
       network: network(net),
-      foot: RallyCheck.foot(data)
+      foot: RallyCheck.foot(counted || data)
     };
   }
 
@@ -320,6 +333,7 @@ const HomePageLib = (function (root: any) {
       return SetupWizard.render(view, { tracks: await list('tracks'), drivers: got.data.drivers, cars: got.data.cars } as Parameters<typeof SetupWizard.render>[1]); // prettier-ignore
     }
     data = got.data;
+    counted = null;
     page = document.createElement('div');
     page.className = 'rm';
     page.addEventListener('click', click);
@@ -862,6 +876,7 @@ const HomePageLib = (function (root: any) {
   const pub = {
     render,
     status,
+    count,
     statusGo,
     newRally,
     start: () => act('start', page!),

@@ -293,7 +293,7 @@ function filters(v: unknown, keys: string[]): Obj {
   for (const k of keys) {
     const x = v[k];
     if (x === undefined) continue;
-    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top' || k === 'kept' || k === 'tries') {
+    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top' || k === 'kept' || k === 'tries' || k === 'totals') {
       if (typeof x !== 'boolean') throw badRead();
     } else if (k === 'context') {
       if (x !== 'event' && x !== 'practice') throw badRead();
@@ -346,7 +346,8 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
           'limit',
           'after',
           'points',
-          'tries'
+          'tries',
+          'totals'
         ])
       };
     case 'home':
