@@ -21,7 +21,7 @@
 - **One truth for an event.** The event is the record of entity `events`. `rally_events` has the same id and keeps only what follows from it (name, date, state, summary, championship round, a lock); it holds an event of its own only for a practice session. Hall Control and the form write the same record (`sqlite-rally.ts` follow).
 - **Before the start an event follows the database** (stage, car and driver names, rulebook). From the start on it keeps its own copy with the rulebook, and the form changes only name, date, place, notes and picture (`RALLY_LOCKED`).
 - **Records and engine**: every page goes through `renderer/rallyrecords.ts`. Rule values are flat in a rulebook record (`'run.maxTimeSec': 120`); the built-in Default always comes from the engine.
-- **The forms of `renderer/rallyforms.ts` are plain** (WP7b, WP7c make the approved pages). They give the same values, so the pages can replace them one by one.
+- **The forms of `renderer/rallyforms.ts` are plain.** Rally Setup has its own pages for events and rulebooks now (WP7c); the plain forms of those two are only used by the old page of `editor.ts` (WP10). Stages and cars: WP7b.
 - **`settings.stageSources` and `settings.devices`** have their types on branch rally-devices, `liveScreens` on rally-live; here only the sample data has them. After the merge: check the sample against those types.
 - **`hallKeys`** has a type but nothing reads it yet (Hall Control).
 - **A championship round is a rally** (`rounds[].event`) or given points (`rounds[].scores`), beside the sessions of the lap race. The season page still works out lap race points only; the rally season is `RallyChampionship.standings` with `RallyRecords.champOf` and `givenRounds` (WP7).
@@ -83,9 +83,15 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 - **Open Results from a page** with `RallyResults.open({ eventId, page, stage })`; without an event it is the hall that is open, or the list of all rallies. Checks:
   `tests/rallyresults`, `finalcheck`, `rallyexport` (scene: `tests/resultsscene.ts`) and `npm run test:results:electron` (two temporary profiles, PDF read back with pdftotext).
-- **WP7c**: hand the championship over with `RallyResults.setChampionship(event => ({ champ, rounds, cfg, names }))`, the shape of `SF.RallyFrameSource.championship`. Until then
-  the Championship page says that no table is stored. The Event and Entries & groups pages belong in the same rail ("On the night"), Results in Rally Setup too.
 - **WP7a**: the "Results" buttons in the temporary Home row (`hallcontrol.ts` homeCard) go with that row.
 - **WP6**: "Show on Screen 2" on Stage results has no window to talk to yet.
-- **A penalty that waits for a run** (late out of parc fermé after the last run) blocks the final check, and no page can drop it yet (WP7c/WP8).
 - **Two windows**: a stored rally is read when it is opened; the storage refuses nothing if another window changed it since (`HallEventSave` has no revision).
+
+## From WP7c (Rally Setup)
+
+- **Open a page** with `RallySetup.open({ sub, eventId, page, champId })`, the wizard with `RallySetup.make()`. Checks: `tests/rulebookui`, `checkin`, `rallysetup` and `npm run test:rally-setup:electron`.
+- **WP8**: the group "Rally game systems" of the rulebook editor is a placeholder (`[data-game-systems]`). `RulebookUI.setGameSection(view => html)` puts the real one there; the rules themselves are in the schema already.
+- **WP8**: rule plugins (UI-SPEC E) have no place in the rulebook yet; the old race setup form still has it.
+- **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
+- **"Keep together" pairs** are kept while the page is open, not with the rally: `RallyEvent` has no field for them.
+- **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.

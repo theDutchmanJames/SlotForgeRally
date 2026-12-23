@@ -1,0 +1,275 @@
+// What a rally still needs before its first car, and its plan in numbers (SlotForge Rally): the lines "What still blocks the start" of the dashboard, the
+// slots with their times, how full the busiest slot is, the counts of the check-in, and entries read from a file. The rules are the engine's (RallyEvent,
+// RallyRotation); this asks them and says it in words. No page, no storage.
+const EventCheckLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const Ev: typeof RallyEventLib = node ? require!('../rally/event.js') : root.RallyEvent;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
+  const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  type Event = SF.RallyEvent;
+  type Cfg = SF.RallyCfg;
+  const { plural } = T;
+  const list = (a: readonly (string | number)[]) =>
+    a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0] ?? ''}`;
+  const cars = (l: readonly SF.RallyEntry[]) => (l.length > 6 ? plural(l.length, 'car') : `${l.length === 1 ? 'car' : 'cars'} ${list(l.map(e => e.no))}`); // prettier-ignore
+  const cap = (s: string) => s.replace(/^./, c => c.toUpperCase());
+
+  interface Line {
+    id: string;
+    level: 'block' | 'look' | 'ok';
+    title: string;
+    text: string;
+    /** the button that puts it right: an action of the event pages */
+    fix?: { act: string; id?: string; label: string };
+  }
+  interface Facts {
+    /** what times each stage now (StageSources.view); left out: not looked at */
+    hardware?: readonly SF.StageHardware[];
+    /** another rally that is open in Hall Control */
+    other?: string;
+    /** this rally was open when the app stopped: Home resumes it */
+    resume?: boolean;
+  }
+
+  // the entries that take part as far as is known now: a car that is not checked in yet still counts in the plan
+  const taking = (event: Pick<Event, 'entries'>) => event.entries.filter(e => e.checkIn === 'in' || e.checkIn === 'notYet');
+  const asIn = (entries: readonly SF.RallyEntry[]): SF.RallyEntry[] => entries.filter(e => e.checkIn === 'in' || e.checkIn === 'notYet').map(e => ({ ...e, checkIn: 'in' as const })); // prettier-ignore
+
+  function counts(event: Pick<Event, 'entries'>) {
+    const on = event.entries.filter(e => e.checkIn !== 'wd'),
+      by = (s: string) => on.filter(e => Ev.scrutState(e) === s).length;
+    return { all: on.length, in: on.filter(e => e.checkIn === 'in').length, notYet: on.filter(e => e.checkIn === 'notYet').length, dns: on.filter(e => e.checkIn === 'dns').length, wd: event.entries.length - on.length, passed: by('passed'), failed: by('failed'), drivers: new Set(on.map(e => e.driverId)).size }; // prettier-ignore
+  }
+
+  // ---- the plan ----
+  function plan(event: Event, cfg: Cfg) {
+    const rot = event.rotation,
+      entries = asIn(event.entries),
+      carsOf = (id: string) => {
+        const g = event.groups.find(x => x.id === id);
+        return g ? Rot.carsOfGroup(g, entries).length : 0;
+      };
+    const slots = Array.from({ length: rot?.slots || 0 }, (_, i) => ({ ...Rot.slotTimes(event, i + 1, cfg), known: event.startWall !== null })), // prettier-ignore
+      // the fullest slot of all: a stage can have a slot length of its own
+      load = (rot?.cells || [])
+        .flatMap((c, i) => Object.entries(c).map(([group, stage]) => ({ group, stage, slot: i + 1 })))
+        .filter((x): x is { group: string; stage: number; slot: number } => x.stage !== null)
+        .map(x => ({ ...x, ...Rot.slotLoad(carsOf(x.group), cfg, event.stages.find(s => s.stage === x.stage)?.slotMin || cfg.groups.slotMin) })); // prettier-ignore
+    const busiest = load.reduce<(typeof load)[number] | null>((a, b) => (!a || b.needMin / b.slotMin > a.needMin / a.slotMin ? b : a), null); // prettier-ignore
+    const last = rot && rot.slots ? rot.slots : 0;
+    return {
+      slots,
+      load,
+      busiest,
+      groups: event.groups.map(g => ({
+        id: g.id,
+        drivers: g.driverIds.length,
+        cars: carsOf(g.id),
+        first: rot?.cells[0]?.[g.id] ?? null
+      })),
+      endWall:
+        event.startWall === null
+          ? null
+          : last
+            ? Math.max(...event.stages.map(s => Rot.slotTimes(event, last, cfg, s.stage).endWall))
+            : // (without a rotation: every car after the other on the busiest stage)
+              event.startWall + entries.length * cfg.groups.perCarSec * 1000,
+      /** minutes on the stages for one car, practice included */
+      drivingMin: Math.round((event.stages.length * cfg.groups.perCarSec) / 60)
+    };
+  }
+
+  // ---- what blocks the start ----
+  function lines(event: Event, cfg: Cfg, facts: Facts = {}): Line[] {
+    const out: Line[] = [],
+      add = (id: string, level: Line['level'], title: string, text: string, fix?: Line['fix']) => void out.push({ id, level, title, text, ...(fix ? { fix } : {}) }), // prettier-ignore
+      page = (id: string, label: string) => ({ act: 'page', id, label }),
+      on = taking(event),
+      inNow = event.entries.filter(e => e.checkIn === 'in'),
+      name = (e: SF.RallyEntry) => `${T.nameOf(e)}${e.carName ? `, ${e.carName}` : ''}`;
+    if (facts.other) add('other', 'block', `${facts.other} is still open`, 'One rally at a time runs in Hall Control. Close it there first.', { act: 'hall', label: 'Go to Hall Control' }); // prettier-ignore
+    if (facts.resume) add('resume', 'block', 'This rally was still open when the app stopped', 'Resume it, or close it, on Home.', { act: 'home', label: 'Go to Home' }); // prettier-ignore
+
+    // stages and what times them
+    if (!event.stages.length) add('stages', 'block', 'There are no stages', 'Choose the stages of tonight and their order.', { act: 'stages', label: 'Choose stages' }); // prettier-ignore
+    const hw = (facts.hardware || []).filter(h => event.stages.some(s => s.stage === h.stage.stage)),
+      by = (s: SF.StageHardware) => `Stage ${s.stage.stage} ${s.stage.name}`;
+    for (const h of hw.filter(x => x.source && x.level === 'bad' && !(x.keyNow && x.key)))
+      add('timing' + h.stage.stage, 'block', `${by(h)} is not timed`, h.issues.find(i => i.level === 'bad')?.text || 'Its timing does not answer.', { act: 'desk', label: 'Timing Desk' }); // prettier-ignore
+    const standIn = hw.filter(x => x.source && x.level === 'bad' && x.keyNow && x.key),
+      untimed = hw.filter(x => !x.source),
+      untested = hw.filter(x => x.source && x.level === 'warn');
+    if (standIn.length) add('keys', 'look', `${list(standIn.map(by))} timed by key`, `The device does not answer. Press ${list(standIn.map(h => h.key))} when the car crosses the line, until it is back.`, { act: 'desk', label: 'Timing Desk' }); // prettier-ignore
+    if (untimed.length) add('untimed', 'look', untimed.length === event.stages.length ? 'Nothing times the stages yet' : `Nothing times ${list(untimed.map(by))}`, 'You can still type every time from a stopwatch.', { act: 'desk', label: 'Choose the timing' }); // prettier-ignore
+    if (untested.length) add('untested', 'look', `${list(untested.map(by))}: look at the timing`, list([...new Set(untested.map(h => h.issues[0]?.text).filter(Boolean))] as string[]) + '.', { act: 'test', label: 'Test the sensors' }); // prettier-ignore
+    if (hw.length && hw.every(h => h.level === 'ok')) add('hardware', 'ok', 'Every stage is timed and tested', `${plural(hw.length, 'stage')} ready.`); // prettier-ignore
+
+    // entries
+    if (!event.entries.length)
+      add('entries', 'block', 'There are no entries', 'Add the drivers and their cars.', page('entries', 'Add entries')); // prettier-ignore
+    else if (!inNow.length)
+      add('checkin', 'block', 'Nobody is checked in', 'Only a car that is checked in can be called to a stage.', page('checkin', 'Check in')); // prettier-ignore
+    else {
+      const not = on.filter(e => e.checkIn === 'notYet');
+      if (not.length) add('checkin', 'look', `${cap(cars(not))} ${not.length === 1 ? 'is' : 'are'} not checked in`, `${not.length <= 3 ? not.map(name).join(' · ') + '. ' : ''}Check them in, or mark them as a no-show; a late entry can still come in.`, page('checkin', 'Check in')); // prettier-ignore
+      else add('checkin', 'ok', 'Everybody is checked in', `${plural(inNow.length, 'car')}, ${plural(new Set(inNow.map(e => e.driverId)).size, 'driver')}.`); // prettier-ignore
+    }
+    const noClass = on.filter(e => event.classes.length && !event.classes.some(c => c.id === e.classId));
+    if (noClass.length) add('class', 'block', `${cap(cars(noClass))} ${noClass.length === 1 ? 'has' : 'have'} no class of tonight`, 'Choose a class for them.', page('entries', 'Entries')); // prettier-ignore
+    const over = on.filter(e => !Ev.checkLimits(event.entries, e, cfg).ok);
+    if (over.length) add('limits', 'look', `${cap(cars(over))}: over the entry limit`, Ev.checkLimits(event.entries, over[0], cfg).why.join(' '), page('entries', 'Entries')); // prettier-ignore
+
+    // scrutineering
+    if (cfg.control.scrutineering && inNow.length) {
+      const may = (e: SF.RallyEntry) => Ev.mayCall(event, e.entryId, cfg),
+        failed = inNow.filter(e => Ev.scrutState(e) === 'failed'),
+        stopped = failed.filter(e => 'error' in may(e)),
+        let_ = failed.filter(e => !stopped.includes(e)),
+        none = inNow.filter(e => Ev.scrutState(e) === 'none');
+      for (const e of stopped.slice(0, 4)) add('scrut-' + e.entryId, 'block', `Car ${e.no} failed scrutineering`, `${name(e)}: ${whyFailed(event, e, cfg)}`, { act: 'car', id: e.entryId, label: 'Check it again' }); // prettier-ignore
+      if (stopped.length > 4) add('scrut-more', 'block', `${plural(stopped.length - 4, 'more car')} failed scrutineering`, 'Each has to pass, or the Director lets it start.', page('checkin', 'Scrutineering')); // prettier-ignore
+      if (let_.length) add('scrut-let', 'look', `${cap(cars(let_))} may start although ${let_.length === 1 ? 'it' : 'they'} failed`, 'It stays marked in the check-in list.', page('checkin', 'Scrutineering')); // prettier-ignore
+      if (none.length)
+        add('scrut-none', 'look', `${cap(cars(none))} not checked by the scrutineer yet`, 'A car without a check can be called, with a warning.', page('checkin', 'Scrutineering')); // prettier-ignore
+      else if (!failed.length) add('scrut', 'ok', 'Every car passed scrutineering', `${plural(inNow.length, 'car')}.`);
+    }
+
+    // groups and rotation
+    const mode = cfg.groups.mode;
+    if (mode !== 'none' && event.entries.length && event.stages.length) {
+      const group = (label: string) => page('groups', label);
+      const home = new Set(event.groups.flatMap(g => g.driverIds)),
+        homeless = [...new Map(on.filter(e => !home.has(e.driverId)).map(e => [e.driverId, T.nameOf(e)])).values()];
+      if (!event.groups.length)
+        add('groups', 'block', 'The groups are not made yet', 'Let them be made, or put the drivers in groups by hand.', group('Make the groups')); // prettier-ignore
+      else {
+        if (homeless.length) add('homeless', 'block', homeless.length > 3 ? `${homeless.length} drivers have no group` : `${list(homeless)} ${homeless.length === 1 ? 'has' : 'have'} no group`, 'Without a group a driver is on no stage.', group('Put them in a group')); // prettier-ignore
+        if (mode !== 'free') {
+          const wrong = event.rotation ? Rot.validate(event.rotation) : [],
+            stop = wrong.filter(x => x.level === 'block');
+          if (!event.rotation)
+            add('rotation', 'block', 'The rotation is not made yet', 'It says which group is on which stage in every slot.', group('Make the rotation')); // prettier-ignore
+          else if (stop.length)
+            add('rotation', 'block', 'The rotation does not fit', stop.slice(0, 2).map(x => x.text).join(' '), group('Change the rotation')); // prettier-ignore
+          else if (!homeless.length) {
+            const p = plan(event, cfg);
+            add('groups', 'ok', `${plural(event.groups.length, 'group')}, ${plural(event.rotation.slots, 'slot')}`, 'Every group runs every stage once.'); // prettier-ignore
+            if (p.busiest?.over) add('load', 'look', `Slot ${p.busiest.slot} is short for group ${p.busiest.group}`, `Its ${plural(p.busiest.cars, 'car')} need about ${Math.ceil(p.busiest.needMin)} of ${p.busiest.slotMin} minutes.`, group('Groups & rotation')); // prettier-ignore
+          }
+        }
+      }
+    }
+    if (event.startWall === null && event.stages.length) add('time', 'look', 'There is no start time', 'The slots have no times until you give the start of the first one.', { act: 'basics', label: 'Set the time' }); // prettier-ignore
+    if (event.simulated) add('sim', 'look', 'This rally is on the virtual hall', 'Its times never count for a record, a personal best or a championship.'); // prettier-ignore
+    const order = { block: 0, look: 1, ok: 2 };
+    return out.map((l, i) => ({ l, i })).sort((a, b) => order[a.l.level] - order[b.l.level] || a.i - b.i).map(x => x.l); // prettier-ignore
+  }
+  const blocked = (l: readonly Line[]) => l.filter(x => x.level === 'block');
+
+  // ---- scrutineering in words ----
+  // the limit a class sets for a measured item: 'Classic max 58 mm'
+  const FIELD: Record<string, string> = { rearAxleMm: 'mm', weightG: 'g' };
+  const LABEL: Record<string, string> = { firstRallied: 'first rallied', rearAxleMm: 'rear axle', weightG: 'weight' };
+  function limitText(event: Pick<Event, 'classes'>, e: Pick<SF.RallyEntry, 'classId'>, field: string | undefined): string {
+    const c = event.classes.find(x => x.id === e.classId),
+      rules = (c?.rules || []).filter(r => r.field === field);
+    if (!c || !rules.length) return 'No limit in this class';
+    const unit = field ? FIELD[field] : '',
+      one = (r: SF.RallyClassRule) => (Array.isArray(r.value) ? `${r.value[0]} to ${r.value[1]}` : `${{ '<': 'below', '<=': 'max', '>': 'above', '>=': 'at least', '=': 'exactly', between: '' }[r.op]} ${r.value}`); // prettier-ignore
+    return `${c.name} ${rules.map(one).join(', ')}${unit ? ' ' + unit : ''}`;
+  }
+  function whyFailed(event: Event, e: SF.RallyEntry, cfg: Cfg): string {
+    const last = e.scrut[e.scrut.length - 1];
+    if (!last || last.result === 'passed') return '';
+    const bad = last.items.filter(i => !i.pass).map(i => {
+      const def = cfg.control.checklist.find(x => x.id === i.id);
+      return `${(def?.label || i.id).toLowerCase()}${i.value !== undefined ? ` ${i.value} (${limitText(event, e, def?.field)})` : ''}`;
+    }); // prettier-ignore
+    return `${bad.join(', ') || 'not every item was checked'}${last.note ? `. ${last.note}` : '.'}`;
+  }
+  // how a car fits a class: '' when it does
+  function fitText(car: SF.RallyCar, c: SF.RallyClass | undefined): string {
+    if (!c) return '';
+    const e = Ev.eligible(car, c);
+    if (e.ok && !e.unknown.length) return '';
+    return e.ok
+      ? `${e.unknown.map(x => LABEL[x] || x).join(' and ')} not filled in`
+      : `outside ${c.name}: ${e.failed.map(f => `${LABEL[f.field] || f.field} ${f.value}`).join(', ')}`;
+  }
+
+  // ---- entries from a file ----
+  // A list with a line per entry: driver and car (class and number when they are there), with commas, semicolons or tabs. Names are looked up in the
+  // database; what is not found is said and left out, nothing is made up.
+  function readEntries(text: string, refs: { drivers: readonly any[]; slotcars: readonly any[]; classes: readonly SF.RallyClass[] }) {
+    // any: records of the database -- prettier-ignore
+    const rows = text.replace(/^\ufeff/, '').split(/\r\n|\r|\n/).filter(l => l.trim()), // prettier-ignore
+      sep = ['\t', ';', ','].reduce((a, b) => ((rows[0] || '').split(b).length > (rows[0] || '').split(a).length ? b : a), ';'),
+      cells = (l: string) => {
+        const out: string[] = [''];
+        let quoted = false;
+        for (let i = 0; i < l.length; i++) {
+          if (l[i] === '"') {
+            if (quoted && l[i + 1] === '"') out[out.length - 1] += l[++i];
+            else quoted = !quoted;
+          } else if (l[i] === sep && !quoted) out.push('');
+          else out[out.length - 1] += l[i];
+        }
+        return out.map(x => x.trim());
+      },
+      flat = (s: unknown) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(); // prettier-ignore
+    const KEY: Record<string, RegExp> = {
+        driver: /^(driver|name)$/,
+        car: /^(car|model)$/,
+        class: /^class$/,
+        no: /^(no\.?|number|car no\.?|car number|#)$/
+      },
+      first = cells(rows[0] || '').map(flat),
+      at = Object.fromEntries(Object.entries(KEY).map(([k, re]) => [k, first.findIndex(x => re.test(x))]));
+    const problems: string[] = [],
+      found: { driver: any; car: any; classId: string; no?: number }[] = []; // any: records of the database
+    if (at.driver < 0 || at.car < 0) return { found, problems: ['The first line has to name the columns: Driver and Car, and if you want Class and No.'] }; // prettier-ignore
+    rows.slice(1).forEach((l, i) => {
+      const c = cells(l),
+        who = c[at.driver] || '',
+        what = c[at.car] || '',
+        line = `Line ${i + 2}`,
+        driver = refs.drivers.find(d => flat(Rec.driverName(d)) === flat(who) || flat(d.nickname) === flat(who)),
+        car = refs.slotcars.find(x => flat(Rec.carName(x)) === flat(what));
+      if (!driver) return void problems.push(`${line}: there is no driver "${who}" in the database.`);
+      if (!car) return void problems.push(`${line}: there is no car "${what}" in the database.`);
+      const named = at.class >= 0 ? refs.classes.find(x => flat(x.name) === flat(c[at.class])) : undefined,
+        no = at.no >= 0 ? Number(c[at.no]) : NaN;
+      if (at.class >= 0 && c[at.class] && !named) problems.push(`${line}: "${c[at.class]}" is not a class of this rally; the class of the car is used.`); // prettier-ignore
+      found.push({ driver, car, classId: named?.id || classFor(Rec.carOf(car), refs.classes), ...(Number.isInteger(no) && no > 0 ? { no } : {}) }); // prettier-ignore
+    });
+    return { found, problems };
+  }
+  // the class a car goes in: its own when it runs tonight, else the first it fits
+  const classFor = (car: SF.RallyCar, classes: readonly SF.RallyClass[]): string =>
+    classes.find(c => c.id === car.classId)?.id || Ev.classesFor(car, classes)[0]?.id || classes.find(c => Ev.eligible(car, c).ok)?.id || classes[0]?.id || ''; // prettier-ignore
+
+  // ---- groups ----
+  /** the event with these groups: every entry knows its group, and a rotation that no longer fits is planned again */
+  function withGroups(event: Event, groups: SF.RallyGroup[], cfg: Cfg, more: Partial<Pick<Event, 'rotation' | 'seed'>> = {}): Event {
+    const at = new Map(groups.flatMap(g => g.driverIds.map(d => [d, g.id] as const))),
+      e: Event = { ...event, ...more, groups, entries: event.entries.map(x => ({ ...x, groupId: at.get(x.driverId) ?? null })) },
+      ids = groups.map(g => g.id),
+      stages = event.stages.map(s => s.stage),
+      sorted = (a: readonly (string | number)[]) => String([...a].sort());
+    const fits = e.rotation && sorted(e.rotation.groups) === sorted(ids) && sorted(e.rotation.stages) === sorted(stages) && e.rotation.mode === cfg.groups.mode; // prettier-ignore
+    if (!fits) e.rotation = ids.length && stages.length ? Rot.planRotation(ids, stages, cfg, e.seed) : null;
+    // (an order made by hand is for a group on a stage: with other groups it says nothing)
+    if (sorted(event.groups.map(g => g.id)) !== sorted(ids)) e.runOrders = {};
+    return e;
+  }
+  const makeGroups = (event: Event, cfg: Cfg, pairs: string[][] = []) =>
+    Rot.makeGroups(Rot.driversOf(asIn(event.entries)), cfg, event.seed, { pairs, current: event.groups, classOrder: event.classes.map(c => c.id) }); // prettier-ignore
+
+  const api = { taking, asIn, counts, plan, lines, blocked, limitText, whyFailed, fitText, readEntries, classFor, withGroups, makeGroups };
+  root.EventCheck = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var EventCheck: typeof EventCheckLib;

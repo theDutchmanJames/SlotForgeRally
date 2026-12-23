@@ -1,0 +1,287 @@
+'use strict';
+// Rally Setup in the real app, on a temporary profile with the sample rallies in SQLite (tools/qa/fixtures/load-rally.cts):
+//   the pages of the tab; a rulebook made, changed and read back; a rally made with the wizard, its entries, check-in and scrutineering (a failed car
+//   blocks the start), its groups with a move, a swap and undo; what blocks the start until it can start; the championship, also in Results.
+// Every page at 1600 and 900 px, dark and light: nothing wider than the window, one red button, no errors on the console.
+// Run with: npm run test:rally-setup:electron
+const fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const repo = path.resolve(__dirname, '../..'),
+  out = path.join(repo, '.tmp-test', 'rally-setup-shots');
+type Any = any; // the engine's records and what the page answers
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'rally-setup-')),
+    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'final'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
+  const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  if (r.status !== 0) {
+    console.error(`Rally Setup failed (${r.status ?? 'too slow'}).`);
+    process.exit(1);
+  }
+  console.log('RALLY SETUP PASS: ' + out);
+} else {
+  const { app, dialog } = require('electron');
+  const data = process.env.SF_QA_DATA!;
+  fs.mkdirSync(out, { recursive: true });
+  app.setPath('appData', data);
+  process.env.LOCALAPPDATA = path.join(data, 'local');
+  app.disableHardwareAcceleration();
+  dialog.showSaveDialog = (async (...a: Any[]) => ({ canceled: false, filePath: path.join(out, path.basename(a[a.length - 1].defaultPath)) })) as Any; // prettier-ignore
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const timer = setTimeout(() => (console.error('Rally Setup check: too slow'), app.exit(2)), 560000);
+  let done = false;
+  app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+    const errors: string[] = [];
+    win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+      if (e.level === 'error') errors.push(String(e.message));
+    });
+    win.webContents.on('did-finish-load', async () => {
+      if (done || !win.webContents.getURL().endsWith('index.html')) return;
+      done = true;
+      const run = (code: string): Promise<Any> => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+      const q = JSON.stringify;
+      async function until(f: () => Promise<Any>, what: string, ms = 20000) {
+        const t0 = Date.now();
+        for (;;) {
+          if (await f()) return;
+          if (Date.now() - t0 > ms) throw Error('Too slow, or not there: ' + what);
+          await wait(150);
+        }
+      }
+      // (the window that is open, or else the page)
+      const TOP = `([...document.querySelectorAll('dialog[open]')].pop()||document.querySelector('.rq'))`;
+      const text = () => run(`return ${TOP}?.innerText.replace(/\\s+/g,' ')||'';`) as Promise<string>;
+      const has = async (...list: string[]) => {
+        for (const x of list) await until(async () => (await text()).toLowerCase().includes(x.toLowerCase()), x + ' on the page: ' + (await text()).slice(0, 1500)); // prettier-ignore
+      };
+      const click = async (sel: string) => {
+        await until(() => run(`const b=${TOP}?.querySelector(${q(sel)});return !!b&&!b.disabled;`), sel);
+        await run(`${TOP}.querySelector(${q(sel)}).click();await new Promise(r=>setTimeout(r,450));`);
+      };
+      const type = async (sel: string, value: string) => {
+        await until(() => run(`return !!${TOP}?.querySelector(${q(sel)});`), sel);
+        await run(`const f=${TOP}.querySelector(${q(sel)});f.value=${q(value)};f.dispatchEvent(new Event('input',{bubbles:true}));const g=${TOP}.querySelector(${q(sel)});g.value=${q(value)};g.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,350));`); // prettier-ignore
+      };
+      const ok = () => run(`document.querySelector('dialog.appdlg[open] .btn.primary').click();await new Promise(r=>setTimeout(r,700));`);
+      const closed = () => until(() => run(`return !document.querySelector('dialog[open]');`), 'the window closed');
+      async function shots(name: string) {
+        for (const width of [1600, 900])
+          for (const theme of ['dark', 'light']) {
+            win.setContentSize(width, 1000);
+            await run(`state.settings.theme='${theme}';applyTheme();`);
+            await wait(200);
+            const h = (await run(`return !!document.querySelector('dialog[open]');`)) ? 1000 : Math.min(3600, await run(`window.scrollTo(0,0);return document.documentElement.scrollHeight;`)); // prettier-ignore
+            win.setContentSize(width, h);
+            await wait(300);
+            const wide = await run(`return [document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('dialog[open],dialog[open] main,dialog[open] .ru-wb')].map(x=>x.scrollWidth-x.clientWidth)];`); // prettier-ignore
+            fs.writeFileSync(path.join(out, `${name}-${width}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+            assert.ok(
+              wide.every((n: number) => n <= 1),
+              `${name} is wider than ${width} px: ${wide}`
+            );
+            assert.ok((await run(`return [...${TOP}.querySelectorAll('.btn.primary')].filter(b=>b.offsetParent).length;`)) <= 1, `${name}: one red button`); // prettier-ignore
+          }
+        win.setContentSize(1600, 1000);
+        await run(`state.settings.theme='dark';applyTheme();`);
+      }
+      try {
+        win.webContents.debugger.attach('1.3');
+        await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+        await wait(1200);
+        win.setMinimumSize(0, 0);
+        win.setContentSize(1600, 1000);
+        // ---- the tab ----
+        await run(`document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,900));`);
+        assert.match(await run(`return document.querySelector('#tabs [data-id=setup]').textContent;`), /Rally Setup/);
+        await has('Events', 'New rally', 'Winter Stages – Club Night 3', 'Winter Series 2026–27 · round 3', '22 cars', 'Final');
+        await shots('1-events');
+        // ---- rulebooks ----
+        await click('[data-do="sub"][data-id="rulebooks"]');
+        await has('Default rulebook', 'Standing start', 'Max 120 s', '2 practice laps', 'Ties: stage 1', 'Game systems off');
+        await shots('2-rulebooks');
+        const books = await run(`return (await api.list('rulebooks')).length;`);
+        await click('[data-do="book-new"]');
+        await has('My rulebook', 'Simple settings first', 'Only if you need it', 'Differences (0)');
+        await click('[data-in="run.maxTimeSec"][data-by="5"]');
+        await has('Default: 120 s', 'Differences (1)', 'Only if you need it ·');
+        await shots('3-editor-simple');
+        await click('[data-level="advanced"]');
+        assert.ok(
+          await run(
+            `const r=document.querySelector('dialog .rq-rail');return [...r.children].every((x,i,a)=>!i||x.getBoundingClientRect().top>a[i-1].getBoundingClientRect().top);`
+          ),
+          'the groups are one column'
+        );
+        await click('[data-do="group"][data-id="results"]');
+        await has('Who wins, and what breaks a tie');
+        await shots('3-editor-advanced');
+        await click('[data-do="words"]');
+        await has('How tonight works', '125');
+        await shots('3-editor-words');
+        await click('[data-do="diff"]');
+        await has('Max time per stage', '120 s', '125 s');
+        await shots('3-editor-differences');
+        await click('[data-do="rules"]');
+        await click('[data-do="group"][data-id="game"]');
+        await has('later version');
+        await click('[data-do="save"]');
+        await closed();
+        assert.equal(await run(`return (await api.list('rulebooks')).length;`), books + 1);
+        assert.equal(
+          await run(`return RallyRecords.differences((await api.list('rulebooks')).find(r=>r.name==='My rulebook')).length;`),
+          1
+        );
+        await run(`SettingsSheet.setLevel('simple');`);
+        await click('[data-do="sub"][data-id="classes"]');
+        await has('Classic', 'Modern');
+        await shots('4-classes');
+        // ---- a new rally ----
+        await click('[data-do="sub"][data-id="rallies"]');
+        await click('[data-do="new-event"]');
+        await click('[data-do="next"]');
+        await has('Give the rally a name');
+        await type('[data-in="name"]', 'Spring Stages');
+        await type('[data-in="date"]', '2027-03-20');
+        await shots('5-wizard-1');
+        await click('[data-do="next"]');
+        for (let i = 1; i <= 5; i++) await click(`.ru-plist button:nth-child(${i})`);
+        await has('5 stages', 'minutes on the stages');
+        await click('[data-do="stage-up"][data-id="4"]');
+        await shots('5-wizard-2');
+        await click('[data-do="next"]');
+        await click('[data-do="add"]');
+        await click('[data-in="driverId"]');
+        await click('[data-in="carId"]');
+        await shots('5-entry');
+        await click('[data-do="ok"]');
+        await has('1 driver · 1 car');
+        await shots('5-wizard-3');
+        await click('[data-do="next"]');
+        await has('Drivers per group', 'Group A', '5 slots');
+        await shots('5-wizard-4');
+        await click('[data-do="next"]');
+        await has('Is this right?', '5 stages, 3 classes, 1 car', 'Standing start', '120 s max');
+        await shots('5-wizard-5');
+        await click('[data-do="create"]');
+        await closed();
+        await has('Spring Stages', 'What still blocks the start', 'Nobody is checked in');
+        assert.equal(await run(`return document.querySelector('[data-do=start]').disabled;`), true);
+        const id = await run(`return (await api.list('events')).find(e=>e.name==='Spring Stages').id;`),
+          stored = () => run(`return (await api.rallyEvent(${q(id)})).event;`);
+        // ---- entries: those of another rally, and one that is over the limit ----
+        await click('[data-do="page"][data-id="entries"]');
+        await click('[data-do="copy-entries"]');
+        await type('[data-in="id"]', 'winter-3');
+        await click('[data-do="ok"]');
+        await has('entries added');
+        await ok();
+        let e = await stored();
+        const n = e.entries.length;
+        assert.ok(n >= 22, `the entries of the other rally: ${n}`);
+        await shots('6-entries');
+        // ---- check-in and scrutineering ----
+        await click('[data-do="page"][data-id="checkin"]');
+        await click('[data-do="scrut-on"]');
+        await has('A failed car is', 'Print check sheets', 'Not checked in');
+        await click('[data-do="check-in"]');
+        await click('[data-do="all-in"]');
+        await until(async () => (await stored()).entries.every((x: Any) => x.checkIn === 'in'), 'everybody is checked in');
+        e = await stored();
+        const car = e.entries.find((x: Any) => x.carName === 'Lancia Stratos').entryId;
+        await click(`[data-do="car"][data-id="${car}"]`);
+        await has('Scrutineering', 'Classic', '58 mm');
+        await type('[data-in="value|rearAxle"]', '58.4').catch(async () => type('[data-in^="value|"]', '58.4'));
+        await click('[data-do="all-pass"]');
+        await has('Fail');
+        await shots('7-check-a-car');
+        await click('[data-do="ok"]');
+        await closed();
+        await has('Failed', '58.4');
+        await shots('7-check-in');
+        // ---- what blocks the start ----
+        await click('[data-do="page"][data-id="dashboard"]');
+        await has('failed scrutineering', '58.4', 'to fix first');
+        assert.equal(await run(`return document.querySelector('[data-do=start]').disabled;`), true, 'a failed car blocks the start');
+        await shots('8-dashboard-blocked');
+        await click(`[data-do="car"][data-id="${car}"]`);
+        await type('[data-in^="value|"]', '57.6');
+        await type('[data-in="note"]', 'axle spacers taken out');
+        await click('[data-do="ok"]');
+        await closed();
+        e = await stored();
+        assert.deepEqual(e.entries.find((x: Any) => x.entryId === car).scrut.map((x: Any) => x.result), ['failed', 'passed']); // prettier-ignore
+        // ---- groups ----
+        await click('[data-do="page"][data-id="groups"]');
+        await click('[data-do="make"]');
+        await until(async () => (await stored()).groups.length === 4, 'four groups are stored');
+        await has('Group D', 'Cars per group', 'who goes first');
+        await shots('9-groups');
+        e = await stored();
+        const free = e.groups[0].driverIds.find((d: string) => { const c = e.entries.filter((x: Any) => x.driverId === d).map((x: Any) => x.carId); return !e.entries.some((x: Any) => x.driverId !== d && c.includes(x.carId)); }); // prettier-ignore
+        // (by drag and drop, as a mouse does it)
+        const drag = (a: string, b: string) => run(`const a=document.querySelector(${q(a)}),b=document.querySelector(${q(b)}),t=new DataTransfer(),go=(el,k)=>el.dispatchEvent(new DragEvent(k,{bubbles:true,cancelable:true,dataTransfer:t}));go(a,'dragstart');go(b,'dragover');const over=b.classList.contains('ru-over');go(b,'drop');go(a,'dragend');await new Promise(r=>setTimeout(r,800));return over;`); // prettier-ignore
+        assert.equal(await drag(`[data-driver="${free}"]`, '[data-group="C"]'), true, 'the group says that it can be dropped there');
+        assert.ok((await stored()).groups[2].driverIds.includes(free));
+        await has('Undo:');
+        await click('[data-do="undo"]');
+        assert.deepEqual((await stored()).groups, e.groups, 'undo');
+        const was = e.rotation.cells[0];
+        await drag('[data-cell="1|A"]', `[data-stagecell="1|${was.B}"]`);
+        const now = (await stored()).rotation.cells[0];
+        assert.deepEqual([now.A, now.B], [was.B, was.A], 'two groups changed places');
+        await has('stage');
+        await click('[data-do="undo"]');
+        await click('[data-do="turn"]:not([disabled])');
+        assert.equal(Object.keys((await stored()).runOrders).length, 1);
+        await click('[data-in="view.rotation"][data-v="group"]');
+        await shots('9-rotation-by-group');
+        await click('[data-do="print-groups"]');
+        await click('[data-do="ok"]');
+        await has('saved:');
+        await ok();
+        // ---- parc fermé ----
+        await click('[data-do="page"][data-id="parc"]');
+        await has('Parc fermé is off');
+        await click('[data-do="parc-on"]');
+        await has('Late out costs');
+        await shots('10-parc');
+        // ---- the start ----
+        await click('[data-do="page"][data-id="dashboard"]');
+        await shots('8-dashboard');
+        const blocks: string[] = await run(`return EventCheck.blocked(EventUI.data().lines).map(l=>l.id);`);
+        console.log('BLOCKS ' + blocks.join(', '));
+        assert.ok(
+          blocks.every(b => b.startsWith('timing')),
+          'only the timing that is not there still blocks: ' + blocks
+        );
+        // ---- the championship ----
+        await click('[data-do="sub"][data-id="championships"]');
+        await has('Winter Series 2026–27');
+        await shots('11-championships');
+        await click('[data-do="champ"]');
+        await has('Standings', '70', 'Rounds', 'Club Night 4');
+        await shots('11-championship');
+        await click('[data-do="champ-edit"]');
+        await has('Give points', 'Add a round');
+        await shots('11-championship-edit');
+        await click('[data-do="close"]');
+        await run(`await RallyResults.open({eventId:'winter-3',page:'championship'});await new Promise(r=>setTimeout(r,900));`);
+        await has('Winter Series 2026–27', '70', '67', '51', 'PS +3');
+        assert.deepEqual(errors, [], 'no errors on the console');
+        console.log('RALLY SETUP PASS');
+        clearTimeout(timer);
+        app.exit(0);
+      } catch (error) {
+        console.error(error, errors);
+        fs.writeFileSync(path.join(out, 'failed.png'), (await win.webContents.capturePage()).toPNG());
+        app.exit(1);
+      }
+    });
+  });
+  require(path.join(repo, 'main'));
+}
+export type {};
