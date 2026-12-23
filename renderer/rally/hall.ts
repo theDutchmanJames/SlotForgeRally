@@ -175,7 +175,7 @@ const RallyHallLib = (function (root: any) {
           freeGroup[stage] = g;
         }
       },
-      next: stage => order(stage).find(id => canGo(id, stage)) ?? null,
+      next: stage => (twinOf(stage) ? null : (order(stage).find(id => canGo(id, stage)) ?? null)),
       skip(stage, entryId) {
         const o = turn(stage),
           list = order(stage);
@@ -322,15 +322,25 @@ const RallyHallLib = (function (root: any) {
     }
 
     // ---- inputs ----
+    // One track that is used as two stages (other laps, or the other way round) has the same id in both, and the same beams: a car on one of them keeps
+    // the other free, and the desk without a car hears nothing.
+    const twinOf = (stage: number) => {
+      const id = event.stages.find(s => s.stage === stage)?.id;
+      return (id && desks.find(d => d.stage.stage !== stage && d.stage.id === id && ON_IT.includes(d.data.state))) || null;
+    };
+    const quiet = (stage: number, d: Desk) => !ON_IT.includes(d.data.state) && !!twinOf(stage);
+    const ONTO: SF.RallyCommandName[] = ['call', 'next', 'practice', 'arm', 'start'];
     function crossing(c: SF.RallyCrossing & { stage: number }): Output {
       const d = deskOf(c.stage, c.lane);
       if (!d) return empty(noDesk(c.stage));
+      if (quiet(c.stage, d)) return empty();
       see(c.tUs);
       return settle(join(empty(), d.crossing(c)));
     }
     function status(s: SF.RallyStatusEvent & { stage: number }): Output {
       const d = deskOf(s.stage, s.lane);
       if (!d) return empty(noDesk(s.stage));
+      if (quiet(s.stage, d)) return empty();
       see(s.tUs);
       return settle(join(empty(), d.status(s)));
     }
@@ -338,6 +348,8 @@ const RallyHallLib = (function (root: any) {
       const d = deskOf(stage, args?.lane);
       if (!d) return empty(noDesk(stage));
       if (event.state === 'final' && !WHEN_FINAL.includes(name)) return empty(K.LOCKED);
+      const twin = ONTO.includes(name) && twinOf(stage);
+      if (twin) return empty(`Stage ${twin.stage.stage} is the same track, and a car is on it: wait until it is done.`);
       see(ctx.nowUs, ctx.wall);
       return settle(join(empty(), d.command(name, args, ctx)));
     }

@@ -567,3 +567,22 @@ test('own penalties and bonuses of the rulebook go on a run by their name', () =
   assert.match(K.byRule(cfg, 'own:Gone', 'x').error, /any more/);
   assert.match(K.byRule(cfg, 'own:Nothing', 'x').error, /0 seconds/);
 });
+test('one track as two stages: a car on one keeps the other free, and an idle twin is silent', () => {
+  const b = bench(e => ({ ...e, stages: e.stages.map((s: Any) => (s.stage === 2 ? { ...e.stages[0], stage: 2, laps: 1, name: 'Forest Loop (short)' } : s)) })); // prettier-ignore
+  const own = (stage: number, i = 0) => b.hall.view(b.now).desks.find((d: Any) => d.stage === stage).order[i];
+  const [one, two] = [own(1), own(2)];
+  b.ok(1, 'call', { entryId: one, override: true, reason: 'test' }, 'Director');
+  b.ok(2, 'call', { entryId: two, override: true, reason: 'test' }, 'Director');
+  b.ok(1, 'arm');
+  b.ok(1, 'start');
+  for (const c of ['practice', 'arm', 'start']) assert.equal(b.cmd(2, c).error, 'Stage 1 is the same track, and a car is on it: wait until it is done.'); // prettier-ignore
+  b.wait(5);
+  b.green(1);
+  const was = JSON.stringify(b.hall.desk(2).data),
+    x = b.cross(2, 'lap', b.now + SEC);
+  assert.deepEqual([x.error, x.notices, x.out], [undefined, [], []]);
+  assert.equal(JSON.stringify(b.hall.desk(2).data), was);
+  assert.equal(b.state(1), 'Running');
+  b.ok(1, 'dnf', { reason: 'stopped' }, 'Director');
+  assert.equal(b.cmd(2, 'arm').error, undefined, 'the track is free again');
+});

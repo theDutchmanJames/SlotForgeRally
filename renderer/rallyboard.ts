@@ -513,6 +513,12 @@ const RallyBoardLib = (function (root: any) {
           B.setSource(n, null);
         },
         command(c) {
+          // (one track as two stages, on the same pins: while the other one has a run on the board, this one leaves it alone)
+          const twin = [...binds].some(([m, x]) => {
+            const s = m !== n && x.stage.id === stage.id && x.id === id ? B.sourceOf(m) : null;
+            return !!s && ['armed', 'countdown', 'running'].includes(unitOf(id)?.link.slots[s.slot - 1]?.state || '');
+          });
+          if (twin && c.cmd !== 'arm' && c.cmd !== 'countdown') return;
           if (!B.sourceOf(n) && !place(n)) {
             if (c.cmd === 'countdown') note('info', `${nameOf(id)} is not connected: the start lights stay dark.`);
             return;

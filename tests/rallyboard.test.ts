@@ -323,3 +323,10 @@ test('two cars at once on one group of pins: the start lights are on the screen 
   assert.equal(Src.forHall({ ...s, crossoverMode: 'double' }, settings, D.get).lightsBy, 'board', 'one car: the lights of the board');
   await b.boards.closeAll();
 });
+
+test('an ESP32 with USB of its own is named, and what it cannot do is said (hw18)', () => {
+  const d = require('../renderer/hwdetect.js').describe({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+  assert.match(d.name, /^ESP32 with its own USB \(303A:1001\)$/i);
+  assert.match(d.hint, /classic ESP32/);
+  assert.equal(d.likely, null, 'it is not taken for a Rally board');
+});
