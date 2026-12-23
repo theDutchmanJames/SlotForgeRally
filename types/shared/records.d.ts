@@ -710,6 +710,8 @@ declare namespace SF {
     "penalties.wrongConfigSec"?: unknown;
     /** Own penalties and bonuses */
     "penalties.own"?: unknown;
+    /** Stage rules from a plugin */
+    "penalties.plugin"?: unknown;
     /** Side awards */
     awards?: unknown;
     /** Power stage */
@@ -734,6 +736,8 @@ declare namespace SF {
     "champ.guests"?: unknown;
     /** Junior table */
     "champ.junior"?: unknown;
+    /** Points from a plugin */
+    "champ.plugin"?: unknown;
     /** Team table */
     "champ.teams.on"?: unknown;
     /** Drivers that score for a team */

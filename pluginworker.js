@@ -76,7 +76,9 @@ listen(async (/** @type {any} */ message) => {
       send({ type: 'ready' });
     } else if (message?.type === 'rule-prepare' && plugin && !stopping) {
       try {
-        const result = require(/** @type {any} */ (ruleApi === 2 ? './renderer/rally/ruling' : './renderer/ruleplugin')).plan(await plugin.rules(context));
+        const result = require(/** @type {any} */ (ruleApi === 2 ? './renderer/rally/ruling' : './renderer/ruleplugin')).plan(
+          await plugin.rules(context)
+        );
         send({ type: 'result', request: message.request, result });
       } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message || e) });
@@ -99,7 +101,12 @@ listen(async (/** @type {any} */ message) => {
           return D.view(
             await plugin[r.kind][r.item](
               context,
-              Object.freeze({ settings: Object.freeze(D.inputs(d.settings, r.settings)), lane: r.lane ?? null, stage: r.stage ?? null, snapshot })
+              Object.freeze({
+                settings: Object.freeze(D.inputs(d.settings, r.settings)),
+                lane: r.lane ?? null,
+                stage: r.stage ?? null,
+                snapshot
+              })
             )
           );
         };

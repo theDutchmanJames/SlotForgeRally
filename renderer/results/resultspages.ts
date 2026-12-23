@@ -4,6 +4,7 @@ const ResultsPagesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
   type Book = ReturnType<typeof ResultsBookLib.make>;
   type Row = SF.RallyStandingRow;

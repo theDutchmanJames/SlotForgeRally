@@ -25,7 +25,7 @@ const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]),
   from = scripts.indexOf('weather.js'),
   to = scripts.indexOf('canvas.js');
-const ENGINE = ['units', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
+const ENGINE = ['units', 'ruling', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
 const NEW = [
   'firststage.js',
   'rallygame.js',
