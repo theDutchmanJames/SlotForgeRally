@@ -95,10 +95,10 @@ const MainBar = (() => {
     };
     if (statusOpen) drawStatus(c);
   }
-  // what the lights know: Home's last look at the rally (nothing yet before Home has read it)
+  // what the lights know: what Home knows of the rally (a page without Home: nothing)
   let statusOpen = false;
   const NOTHING: SF.HomeStatus = { name: '', running: false, stages: 0, timed: 0, timing: [], next: [], network: [], foot: '' };
-  const statusNow = () => RaceCheck.build({ rally: (typeof HomePage !== 'undefined' && HomePage.status()) || NOTHING });
+  const statusNow = () => RaceCheck.build({ rally: typeof HomePage !== 'undefined' ? HomePage.status() : NOTHING });
   function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
     if (!box) {

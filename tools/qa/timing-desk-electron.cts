@@ -170,7 +170,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await click('[data-sh-adv=""]');
       // the status lights say it per stage
       await click('#mb-st');
-      assert.match(await text('#mb-status'), /5 of 5 stages timed/);
+      assert.match(await text('#mb-status'), /Timing · 5 stages\s+Every stage is timed/i);
       await click('#mb-st');
       // Board B goes: its key takes over; a role without a sensor
       await run(`Fake.set('B',false); const q=state.settings.stageSources; state.settings=await api.setSettings({stageSources:{...q,'twin-ridge':{...q['twin-ridge'],roles:q['twin-ridge'].roles.filter(r=>r.lane!==2)}}});`);
