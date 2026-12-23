@@ -4,8 +4,17 @@ declare namespace SF {
   interface CarSetup {
     id: string;
     name: string;
+    /** the rear tyres */
     tyres?: string;
+    front?: string;
     gearing?: string;
+    motor?: string;
+    weight?: string;
+    guide?: string;
+    /** when it was made (epoch ms) */
+    made?: number | null;
+    /** the setup that is on the car now: a run of an event is noted with it */
+    current?: boolean;
     notes?: string;
   }
   /** a field of the generic form that rallyforms.ts draws */

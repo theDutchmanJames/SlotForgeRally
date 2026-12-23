@@ -30,6 +30,7 @@ const RallyEventLib = (function (root: any) {
     classes: [],
     entries: [],
     groups: [],
+    keepTogether: [],
     rotation: null,
     runOrders: {},
     state: 'setup',

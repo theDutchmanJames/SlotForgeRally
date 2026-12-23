@@ -127,6 +127,8 @@ declare namespace SF {
     rallyRunSave(save: any): Promise<any>;
     /** asks 'rally:run-remove' */
     rallyRunRemove(remove: any): Promise<any>;
+    /** asks 'rally:setup-rename' */
+    rallySetupRename(save: any): Promise<any>;
     /** asks 'rally:correction-add' */
     rallyCorrectionAdd(save: any): Promise<any>;
     /** asks 'rally:checkpoint-save' */

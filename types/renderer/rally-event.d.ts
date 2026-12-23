@@ -104,6 +104,8 @@ declare namespace SF {
     classes: RallyClass[];
     entries: RallyEntry[];
     groups: RallyGroup[];
+    /** drivers who want to be in one group (ids, two or more): used when the groups are made */
+    keepTogether: string[][];
     rotation: RallyRotation | null;
     /** hand-made run orders by "stage@slot" (rotation.ts orderKey) */
     runOrders: Record<string, string[]>;

@@ -63,7 +63,7 @@ test('the Help home: the first rally ticked from the figures, read lately, a til
   assert(h.includes('Your first rally, step by step') && h.includes('class="help-steps"'));
   assert(!h.includes('help-progress'), 'no figures yet: no bar');
   assert(h.includes('data-help-topic="rulebooks"') && h.includes('data-help-topic="find"'));
-  assert.equal((h.match(/class="help-tile"/g) || []).length, 10);
+  assert.equal((h.match(/class="help-tile"/g) || []).length, 11);
   const box = { innerHTML: '', isConnected: true, querySelectorAll: () => [], querySelector: () => null };
   v.render(box, { progress: Promise.resolve({ stages: 2, drivers: 3, cars: 0, events: 1, driven: 0 }) });
   await new Promise(r => setTimeout(r, 0));

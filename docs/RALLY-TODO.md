@@ -215,7 +215,6 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 
 - **Open a page** with `RallySetup.open({ sub, eventId, page, champId })`, the wizard with `RallySetup.make()`. Checks: `tests/rulebookui`, `checkin`, `rallysetup` and `npm run test:rally-setup:electron`.
 - **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
-- **"Keep together" pairs** are kept while the page is open, not with the rally: `RallyEvent` has no field for them.
 - **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.
 ## From WP7f (App Settings)
 
@@ -226,6 +225,14 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Scoring explained** takes the rules of the open hall, else the standard rulebook. A rulebook of the Database can be offered when the Rally Setup pages are there (WP7c).
 - **The Overview** shows the stages of the Database while no hall is open. A check of the lights and the relays needs a board that answers (WP9).
 
+## From WP7e (Practice and My racing)
+
+- **Open the pages** with `PracticeRun.start({ stageId, carId, setup, ghost, warmup, runs })` and `MyRacing.open('bests' | 'runs' | 'garage' | 'stats' | 'library', { stageId, carId, setup })`. The list of the Database asks `MyRacing.has(sub)`, `draw(box, sub)` and `rail(list)`. Checks: `tests/practice`, `tests/sfstage`, `tests/mypages` and `npm run test:practice:electron`.
+- **Records of the club** are kept per type, laps, start and length of a stage. The length of now is the one in the Database, else that of the last rally on it. A record without a length (a run whose length nobody wrote down) counts on every length and says "length not known" in the Record Book.
+- **Where a split is** on the stage is not stored in metres. The strip places the splits by the pace of the ghost and prints no metres at them.
+- **Between two splits** the difference with the ghost is not measured: the car is drawn at the ghost's pace and the big number stays that of the last split.
+- **Times from a stage file** stay with the stage (`tracks.shared`) and are shown with their driver. No statistic or record reads them.
+- **The old Virtual Rival** (`virtualrival.ts`, `virtualrivalui.ts`) and the lap race charts are not used by these pages; they go with the lap race (WP10).
 ## From WP7b (Database)
 
 - **The Timing track designer** was already out; `transfer.ts` still drops a `trackDesign` it finds in a file of SlotForge Timing. Keep that.
@@ -233,7 +240,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **My racing** (WP7e) has its place in `SUBS` of `renderer/database/basics.ts` (a comment). Personal figures can use `LibraryBook.figures('driverId', id)`, `perStage` and `bests`.
 - **One Classes page**: `renderer/library/libraryclasses.ts`, drawn by `mountManager(box, 'raceclasses')` in the Database and in Rally Setup alike. Rally Setup (WP7c) puts its own note above it.
 - **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
-- **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). A car cannot say that it *has* a magnet: `noMagnet` is a tick, not ticked is not known.
+- **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). The magnet is in `noMagnet` ('' not filled in, 'yes' no magnet, 'no' has a magnet).
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".
 
 ## From WP7h (Help)

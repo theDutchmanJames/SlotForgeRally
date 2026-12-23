@@ -21,10 +21,69 @@ const HomeFactsLib = (function (root: any) {
   // ---- the stages ----
   const variantOf = (c: SF.RallyStageCfg) => `${c.stage.type}/${c.stage.laps}/${c.run.startType}`;
   const deskOf = (sc: Scene, stage: number) => sc.view.desks.find(d => d.stage === stage)!;
+  /** a car that can still come: not withdrawn, and not a no-show */
+  const canCome = (e: SF.RallyEntry | null | undefined) => !!e && (e.checkIn === 'in' || e.checkIn === 'notYet');
+  const hasRun = (sc: Scene, entryId: string, stage: number) =>
+    sc.results.some(r => r.entryId === entryId && r.stage === stage && Rot.hasResult(r)) || deskOf(sc, stage).entryId === entryId;
+  /** the cars of a group (or '*') in the order they run a stage. The engine leaves out who is not checked in yet: before a rally that is everybody. */
+  const turnOf = (sc: Scene, group: string, stage: number, slot: number): string[] =>
+    Rot.orderOf({ ...sc.event, entries: sc.event.entries.map(e => (e.checkIn === 'notYet' ? { ...e, checkIn: 'in' as const } : e)) }, group, stage, slot, sc.cfg, sc.standings.rows.map(r => r.entryId)); // prettier-ignore
+  /** the group whose turn it is on a stage ('*': there are no groups), and the slot of the plan */
+  function hereOn(sc: Scene, stage: number): { group: string; slot: number } | null {
+    if (sc.cfg.groups.mode === 'none') return { group: '*', slot: stage };
+    const d = deskOf(sc, stage),
+      to = !sc.event.slot && !d.group ? groupTo(sc, stage) : null;
+    return d.group ? { group: d.group, slot: Math.max(1, sc.event.slot) } : to?.slot === 1 ? to : null;
+  }
+  /** the cars that come next on a stage. The desk only names the ones that are checked in; before that the plan does. */
+  function nextOn(sc: Scene, stage: number): string[] {
+    const d = deskOf(sc, stage),
+      here = d.next.length ? null : hereOn(sc, stage);
+    return here
+      ? turnOf(sc, here.group, stage, here.slot)
+          .filter(id => canCome(sc.entry(id)) && !hasRun(sc, id, stage))
+          .slice(0, 2)
+      : d.next;
+  }
+  /** the group that comes to a stage that is free now (before the start by the plan, not by the clock) */
+  function groupTo(sc: Scene, stage: number): SF.RallyWhereNow['nextGroup'] {
+    const rot = sc.event.rotation;
+    if (sc.event.slot || !rot) return sc.where.find(w => w.stage === stage)?.nextGroup ?? null;
+    for (let slot = 1; slot <= rot.slots; slot++) {
+      const group = rot.groups.find(g => Rot.cellOf(rot, slot, g) === stage);
+      if (group) return { group, slot, startWall: sc.event.startWall === null ? null : Rot.slotTimes(sc.event, slot, sc.cfg).startWall };
+    }
+    return null;
+  }
+  /** why no car comes to a stage; '' : one does */
+  function nobody(sc: Scene, stage: number): { title: string; why: string } | null {
+    const all = sc.event.entries,
+      list = all.filter(canCome);
+    if (!all.length) return { title: 'Empty', why: 'Nobody is entered yet' };
+    if (list.some(e => !hasRun(sc, e.entryId, stage))) {
+      if (groupTo(sc, stage)) return null;
+      const mode = sc.cfg.groups.mode;
+      if (mode === 'free') return { title: 'Free', why: 'Every group that still has to run here can come' };
+      return { title: 'Free', why: sc.event.rotation ? 'The plan sends no group here any more' : 'No group is planned here yet' };
+    }
+    if (sc.results.some(r => r.stage === stage && Rot.hasResult(r))) return { title: 'Done', why: 'Every run is done here' };
+    return { title: 'Nobody left', why: 'Every car is withdrawn or did not start' };
+  }
+  /** how many runs the rally has: the ones with a result and the ones that can still be driven */
+  const runsOf = (sc: Scene) =>
+    sc.view.runsDone + sc.event.entries.filter(canCome).reduce((n, e) => n + sc.event.stages.filter(s => !sc.results.some(r => r.entryId === e.entryId && r.stage === s.stage && Rot.hasResult(r))).length, 0); // prettier-ignore
+  const dayOf = (wall: number) => new Date(wall).toLocaleDateString('sv-SE');
+  /** the rally is not today (a night that goes on after midnight is): 'tonight' would be wrong */
+  function otherDay(sc: Scene, now: number): boolean {
+    const start = sc.event.startWall;
+    return sc.event.date !== dayOf(now) && !(start !== null && now >= start && now < start + 16 * 36e5);
+  }
+  const allDone = (sc: Scene) => sc.view.runsDone > 0 && runsOf(sc) === sc.view.runsDone;
+
   // the stages in the order of the card: where something happens first (running, lights), then practice and called, then the free ones
   const RANK: Record<string, number> = { Running: 0, Finished: 1, MaxTime: 1, DNF: 1, JumpStart: 1, Countdown: 2, Ready: 3, Practice: 4, Void: 5, CarCalled: 6 }; // prettier-ignore
   function order(sc: Scene): number[] {
-    const rank = (n: number) => RANK[deskOf(sc, n).state] ?? (deskOf(sc, n).next.length ? 7 : 8);
+    const rank = (n: number) => RANK[deskOf(sc, n).state] ?? (nextOn(sc, n).length ? 7 : 8);
     return sc.event.stages.map(s => s.stage).sort((a, b) => rank(a) - rank(b) || a - b);
   }
 
@@ -74,12 +133,12 @@ const HomeFactsLib = (function (root: any) {
   // ---- who is next, and their best ----
   // the best time of a driver in that car on that stage, driven the same way (rallies and practice)
   function bestOf(bests: readonly SF.RallyBestRow[], driverId: string, carId: string, stageId: string, variant: string): number | null {
-    const l = bests.filter(b => b.driverId === driverId && b.carId === carId && b.stageId === stageId && b.variant === variant).map(b => b.us); // prettier-ignore
+    const l = bests.filter(b => b.driverId === driverId && b.carId === carId && b.stageId === stageId && b.variant === variant && b.now !== false).map(b => b.us); // prettier-ignore
     return l.length ? Math.min(...l) : null;
   }
   function nextUp(sc: Scene, bests: readonly SF.RallyBestRow[]) {
     return order(sc).flatMap(stage => {
-      const e = sc.entry(deskOf(sc, stage).next[0]);
+      const e = sc.entry(nextOn(sc, stage)[0]);
       if (!e) return [];
       const c = sc.cfgOf(stage),
         us = bestOf(bests, e.driverId, e.carId, c.stage.id, variantOf(c)),
@@ -121,9 +180,9 @@ const HomeFactsLib = (function (root: any) {
 
   /** the cars of a group in the order they run a stage in a coming slot */
   const comingUp = (sc: Scene, group: string, stage: number, slot: number): SF.RallyEntry[] =>
-    Rot.orderOf(sc.event, group, stage, slot, sc.cfg, sc.standings.rows.map(r => r.entryId)).flatMap(id => {
+    turnOf(sc, group, stage, slot).flatMap(id => {
       const e = sc.entry(id);
-      return e && e.checkIn !== 'wd' ? [e] : [];
+      return e && canCome(e) ? [e] : [];
     }); // prettier-ignore
 
   // ---- a finished rally ----
@@ -295,13 +354,15 @@ const HomeFactsLib = (function (root: any) {
     if (same.length)
       out.push({ level: 'bad', title: `Car number ${same[0].no} is used twice`, sub: 'Every car needs its own number', fix: edit });
     const rot = event.rotation,
-      grouped = cfg.groups.mode !== 'none' && event.stages.length > 1;
+      grouped = cfg.groups.mode !== 'none' && event.stages.length > 1,
+      planned = ['golf', 'fixed'].includes(cfg.groups.mode); // (free groups go where they like: they have no rotation)
     if (grouped && inside.length) {
       const loose = inside.filter(e => !e.groupId);
       if (loose.length) out.push({ level: 'bad', title: `${plural(loose.length, 'car')} in no group`, sub: some(loose), fix: edit });
       const empty = event.groups.filter(g => !inside.some(e => e.groupId === g.id)).map(g => g.id);
       if (empty.length) out.push({ level: 'bad', title: `Group ${list(empty)} has nobody in it`, fix: edit });
-      if (!rot) out.push({ level: 'bad', title: 'There is no rotation', sub: 'Which group is on which stage, and when', fix: edit });
+      if (!rot && planned)
+        out.push({ level: 'bad', title: 'There is no rotation', sub: 'Which group is on which stage, and when', fix: edit });
     }
     if (rot) {
       for (const x of Rot.validate(rot)) out.push({ level: x.level === 'block' ? 'bad' : 'warn', title: x.text, fix: { go: 'rotation', label: 'Rotation board' } }); // prettier-ignore
@@ -385,7 +446,7 @@ const HomeFactsLib = (function (root: any) {
     };
   }
 
-  const api = { list, variantOf, deskOf, order, classId, beat, overview, bestOf, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf }; // prettier-ignore
+  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf }; // prettier-ignore
   root.HomeFacts = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

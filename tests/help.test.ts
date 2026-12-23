@@ -47,7 +47,7 @@ test('the articles: four headings, a list each, short enough to read at a glance
   }
   const h = Help.html();
   for (const a of articles) assert(h.includes(`data-help-topic="${a.id}"`), 'in the navigation: ' + a.id);
-  assert.equal(Help.view().groups.length, 10);
+  assert.equal(Help.view().groups.length, 11);
   assert(Object.keys(Help.tones).every(id => ids.has(id)));
 });
 
@@ -86,7 +86,9 @@ test('every page has its article, for the "?" and Shift+F1', () => {
       'hall',
       'results',
       'live',
+      'practice',
       ...listIn(read('renderer/database/basics.js'), 'SUBS').map(x => 'database/' + x),
+      ...['my-bests', 'my-runs', 'my-garage', 'my-stats', 'my-library'].map(x => 'database/' + x), // (added by practice/mypages when it loads)
       ...listIn(read('renderer/setup/rallysetup.js'), 'PAGES').map(x => 'setup/' + x),
       ...listIn(editor, 'CUSTOM_TABS').map(x => 'custom/' + x),
       ...listIn(app, 'SETTINGS_TABS')

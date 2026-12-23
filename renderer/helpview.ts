@@ -31,6 +31,7 @@ const HelpViewLib = (function (root: any) {
       ['rallies', 'rulebooks', 'rallyclasses', 'rallychampionships', 'racingrules', 'entries', 'groups', 'defaultrules', 'rallygame']
     ],
     ['hall', 'Hall Control', ['hallcontrol', 'director', 'run', 'hallkeys', 'corrections']],
+    ['practice', 'Practice & my racing', ['practice', 'mybests', 'myruns', 'mygarage', 'mystats', 'stagelibrary']],
     ['results', 'Results & records', ['results', 'scoring', 'recordbook', 'pastrallies', 'statistics', 'finalcheck']],
     ['data', 'Stages, cars & drivers', ['database', 'stagetest', 'garage', 'drivers', 'teams', 'makers']],
     ['widgets', 'Screens & widgets', []], // (every article that is in no other group)
@@ -55,6 +56,12 @@ const HelpViewLib = (function (root: any) {
     ['results', 'results', 'Open Results'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'livescreens', 'Open Live Screens'],
+    ['practice', 'practice', 'Open Practice'],
+    ['database/my-bests', 'mybests', 'Open Personal bests'],
+    ['database/my-runs', 'myruns', 'Open Runs'],
+    ['database/my-garage', 'mygarage', 'Open Garage'],
+    ['database/my-stats', 'mystats', 'Open My statistics'],
+    ['database/my-library', 'stagelibrary', 'Open Stage library'],
     ['database/tracks', 'database', 'Open Stages'],
     ['database/stagetest', 'stagetest', 'Open Stage test'],
     ['database/slotcars', 'garage', 'Open Cars'],

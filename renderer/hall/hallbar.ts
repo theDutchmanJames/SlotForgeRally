@@ -19,7 +19,7 @@ const HallBarLib = (function (root: any) {
     const ds = sc.view.desks,
       no = (d: SF.RallyHallDeskView) => sc.entry(d.entryId)?.no,
       busy = ds.filter(d => isRunning(d.state)).length,
-      late = (d: SF.RallyHallDeskView) => (d.late?.amber ? ` (group ${d.group} ${d.late.min} min late)` : '');
+      late = (d: SF.RallyHallDeskView) => (d.late?.amber ? ` (group ${d.group} ${T.late(d.late.min)} late)` : '');
     // ('Stage 4 running · Stage 5 lights'; stages that do the same are named together)
     const by = new Map<string, number[]>();
     for (const d of ds) {
@@ -126,7 +126,7 @@ const HallBarLib = (function (root: any) {
     const wall = sc.view.wall + (nowUs - sc.view.nowUs) / 1000,
       c = sc.view.clock,
       out: Record<string, string> = { wall: T.hm(wall) };
-    if (c) out.slot = c.phase === 'before' ? T.mmss(c.startWall - wall) : c.phase === 'over' ? '+' + T.mmss(wall - c.endWall) : T.mmss(c.endWall - wall); // prettier-ignore
+    if (c) out.slot = c.phase === 'before' ? T.away(wall, c.startWall) : c.phase === 'over' ? '+' + T.away(c.endWall, wall) : T.away(wall, c.endWall); // prettier-ignore
     for (const d of sc.view.desks) {
       const v = D.liveValues(d, sc, nowUs);
       if (v.clock) out[`clock-${d.stage}`] = v.clock;

@@ -123,6 +123,8 @@ test('cars: one per class and driver, amber when a car is outside its class, sha
   assert.match(G.outside(CARS[1], CLASSES[0]), /rear axle 58\.4 mm.*58/);
   assert.equal(G.outside({ id: 'n', model: 'No data' }, CLASSES[0]), '', 'nothing known: no complaint');
   assert.equal(G.outside({ id: 's', model: 'S', motorInline: 'sidewinder' }, CLASSES[0]), 'motor not inline');
+  assert.equal(G.outside({ id: 's', model: 'S', noMagnet: 'no' }, { ...CLASSES[0], magnets: 'no' }), 'has a magnet');
+  assert.equal(G.outside({ id: 's', model: 'S' }, { ...CLASSES[0], magnets: 'no' }), '', 'not filled in: no complaint');
   const html = G.carsHtml(DRIVERS, CARS, CLASSES, { d1: { [k]: 'c2' }, d2: { [k]: 'c2' } });
   assert.equal(html.match(/wz-car warn/g).length, 2);
   assert.match(html, /Shared with Lotte Visser/);

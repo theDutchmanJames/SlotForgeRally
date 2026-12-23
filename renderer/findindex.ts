@@ -473,6 +473,12 @@ const FindIndexLib = (function (root: any) {
     }
     return s;
   }
+  // every typed word is in the title itself (whole, its start or a part of it), not only in the line under it or in its other words
+  const titled = (it: SF.FindItem, q: unknown) =>
+    norm(q)
+      .split(' ')
+      .filter(Boolean)
+      .every(w => it.tw.some((x: string) => x.startsWith(w) || (w.length >= 3 && x.includes(w))));
   // the score of an item for what was typed: -1 when a word is not found
   function score(it: SF.FindItem, q: unknown) {
     const n = norm(q),
@@ -543,13 +549,16 @@ const FindIndexLib = (function (root: any) {
       ];
       return { best: list[0] || null, list, counts: countOf(pool) };
     }
-    const hits: { x: SF.FindItem; s: number }[] = [];
+    // what has the words in its own title comes first, whatever kind it is; the rest follows under More
+    const hits: { x: SF.FindItem; s: number; own: boolean }[] = [];
     pool.forEach((x: SF.FindItem) => {
       const s = x.kind === 'setting' && x.score !== undefined ? x.score : score(x, text);
-      if (s > 0) hits.push({ x, s });
+      const own = titled(x, text);
+      if (s > 0 && (own || !o.titles)) hits.push({ x, s, own });
     });
     hits.sort(
       (a, b) =>
+        Number(b.own) - Number(a.own) ||
         b.s - a.s ||
         (DRIVEN.includes(a.x.kind) && b.x.kind === a.x.kind
           ? String(b.x.date || '').localeCompare(String(a.x.date || ''))
@@ -576,19 +585,20 @@ const FindIndexLib = (function (root: any) {
       }
     }
     const per = {};
-    shown.forEach(({ x }) => {
+    const more = !kind && shown[0].own ? 'More' : '';
+    shown.forEach(({ x, own }) => {
       if (used.has(x.key)) return;
       (per as Record<string, number>)[x.kind] = ((per as Record<string, number>)[x.kind] || 0) + 1;
       if (!kind && (per as Record<string, number>)[x.kind] > (DRIVEN.includes(x.kind) ? 4 : 5)) return;
       if (kind && (per as Record<string, number>)[x.kind] > (o.max || 60)) return;
       used.add(x.key);
-      out.push({ ...x, g: (GROUPS.find(g => g[0] === x.kind) || ['', 'More'])[1] });
+      out.push({ ...x, g: more && !own ? more : (GROUPS.find(g => g[0] === x.kind) || ['', 'More'])[1] });
     });
-    // under All the groups follow each other in the order of GROUPS, after the best match and its links
+    // under All the groups follow each other in the order of GROUPS (what only mentions the words last, under More), after the best match and its links
     const lt = linkedTitle(best),
       head = out.filter(x => x.g === 'Best match' || (lt && x.g === lt)),
       rest = out.filter(x => !head.includes(x));
-    rest.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    rest.sort((a, b) => Number(a.g === more) - Number(b.g === more) || ORDER[a.kind] - ORDER[b.kind]);
     return { best, list: [...head, ...rest], counts };
   }
   const countOf = (pool: SF.FindItem[]) => {
@@ -642,8 +652,8 @@ const FindIndexLib = (function (root: any) {
       case 'rally':
         return [
           ...(it.started ? [{ id: 'results', label: 'Its results', icon: 'board' }] : []),
-          { id: 'home', label: 'Put it on Home', icon: 'home' },
-          { id: 'edit', label: 'Open the rally', icon: 'setup' }
+          { id: 'edit', label: 'Open the rally', icon: 'setup' },
+          { id: 'home', label: 'Put it on Home', icon: 'home' }
         ];
       case 'book':
         return [{ id: 'edit', label: 'Open the rulebook', icon: 'rules' }];

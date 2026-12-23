@@ -97,6 +97,42 @@ const Help = (() => {
           </ul>`
         },
         {
+          id: 'practice',
+          title: 'Practice at home',
+          note: 'Drive a stage on your own, against a ghost',
+          body: `<ul><li>Choose the <b>stage</b>, your <b>car</b>, its <b>setup</b> and a <b>ghost</b>, then press <b>Start the run</b> or <b>Space</b>. <b>Esc</b> calls a run off: nothing of it is saved.</li><li>The stage is timed by the board or the keys you chose in <b>App Settings → Timing Hardware</b>, with the same start lights and jump rule as a rally. With <b>Event conditions</b> off the lights are quick and a jump start always starts again.</li><li>The <b>ghost</b> is your practice PB, your event PB, the stage record or a time from a stage file. The difference is exact at every split; between them the car is drawn at the pace of the ghost.</li><li>Every run is saved by itself with its car and setup. Add a note, or <b>Mark as bad run</b>: it stays in the list and counts for nothing.</li><li>Practice times are your own: they <b>never become club records</b>.</li><li>A run on the <b>virtual hall</b> shows how a stage works. Nothing of it is kept.</li><li>Practice waits while a rally is open in Hall Control.</li></ul>`
+        },
+        {
+          id: 'mybests',
+          title: 'Personal bests',
+          note: 'Your best on every stage with every car',
+          body: `<ul><li>One line for every stage, one column for every car. The quickest car on a stage is <b>purple</b>; a time that is also the stage record is <b>gold</b>. Under it is the difference with the stage record.</li><li>Choose <b>Practice</b>, <b>Events</b> or <b>Both</b>.</li><li>Click a time for its splits, the best time of every sector added up (the ideal run), its setup and how the PB came down.</li><li>A stage of another length, or with other laps, starts new personal bests.</li><li><b>Racing as</b>, at the top of the list on the left, is the driver of this computer.</li></ul>`
+        },
+        {
+          id: 'myruns',
+          title: 'Runs and charts',
+          note: 'Every run, its splits and five charts',
+          body: `<ul><li>Choose a stage and a car, the period and the setups. <b>Bad runs</b> are hidden until you ask for them.</li><li><b>Run Trend</b>: every run with the PB as a step and the stage record as a dashed line. <b>Delta to PB</b>: where a run loses time. <b>Run Spread by setup</b>: which setup is quicker and which is steadier. <b>Run Distribution</b>: how often a time came up. <b>Split Heatmap</b>: the time of every sector.</li><li><b>⋯</b> behind a run changes its setup or note, marks it as a bad run, uses it as the ghost or deletes it. A run of a rally can only be changed there.</li><li><b>Save as CSV</b> writes the runs you see for a spreadsheet.</li></ul>`
+        },
+        {
+          id: 'mygarage',
+          title: 'Garage and setups',
+          note: 'My cars, with named setups',
+          body: `<ul><li>The garage has the cars you drove or are the owner of. <b>Add a car</b> takes one from the Database or makes a new one.</li><li>A <b>setup</b> has a name, tyres, gearing, motor, weight, guide and notes. The one <b>on the car</b> is written with every practice run.</li><li>When you change a setup that already has runs, the app asks: save it as a new setup, or change it for the old runs too. With a new one you can compare them.</li><li><b>Setup notes per run</b> shows what you changed and what it did.</li><li><b>Scrutineering</b> compares the fields of the car with the limits of its class. What the app cannot know has a question mark: look at the car.</li><li><b>Laps since service</b> counts practice and rallies.</li></ul>`
+        },
+        {
+          id: 'mystats',
+          title: 'My statistics',
+          note: 'Results, stages that suit me, and rivals',
+          body: `<ul><li>The figures come from the rallies of your club that are over, or that you were in. Practice is not in them.</li><li><b>Which stages suit me</b> is your average gap to the winner of the stage, per type and surface. Max times are left out.</li><li><b>Compare with a rival</b>: stage by stage, green where you were quicker. Only stages where both of you have a time are compared.</li></ul>`
+        },
+        {
+          id: 'stagelibrary',
+          title: 'Stage library',
+          note: 'Your stages, and files to share them',
+          body: `<ul><li>Every stage of the Database, with its records per class and your best. <b>Practise</b> opens it on the practice page.</li><li><b>Export</b> writes a <b>.sfstage</b> file: the layout, sensors, length and picture. You choose whether the records, names and your own runs go with it.</li><li><b>Import a stage</b> shows what is in a file first. When you already have the stage, choose <b>update</b> or <b>keep both</b>.</li><li>Times from a file are shown with the name of who drove them, and can be your ghost. They are <b>never mixed</b> with the records or results of your club.</li><li>A damaged file, or one of another kind, is refused and changes nothing.</li></ul>`
+        },
+        {
           id: 'rallies',
           title: 'Events',
           note: 'Make a rally, step by step',
