@@ -50,6 +50,31 @@ test('paging has no duplicates and rejects changed or cross-query cursors',(t: i
   const json=repo.catalogue('drivers',{limit:1});db.update('drivers','d1',{name:'AA'});assert.throws(()=>repo.catalogue('drivers',{cursor:json.next}),/catalogue changed/i);
   assert.equal(store.catalogue('drivers').items[0].record.name,'AA');
 });
+test('a whole list comes light and in name order, and the page that is shown comes by its ids',(t: import('node:test').TestContext)=>{
+  const {repo,store,db}=fixture(t);
+  for(const reader of [repo,store]){
+    for(const entity of ['drivers','tracks','slotcars','teams']){
+      const all=reader.catalogue(entity,{light:true}),page=reader.catalogue(entity,{limit:100});
+      assert.deepEqual(all.items.slice(0,100).map((x: {id: string})=>x.id),page.items.map((x: CatalogueItem)=>x.record.id),'the order of the pages');
+      assert.ok(!/base64|trackDesign|aaaa/.test(JSON.stringify(all)),'no pictures, no long texts');assert.equal(all.next,null);
+    }
+    const all=reader.catalogue('drivers',{light:true});assert.equal(all.items.length,125);
+    assert.deepEqual(all.items.map((x: {name: string})=>x.name).slice(9,12),['Driver 9','Driver 10','Driver 11']);
+    assert.deepEqual(reader.catalogue('drivers',{light:true,search:'DRIVER 12'}).items.map((x: {id: string})=>x.id),['d12','d120','d121','d122','d123','d124']);
+    const ids=['d99','d2','d124'],page=reader.catalogue('drivers',{ids,revision:all.revision});
+    assert.deepEqual(page.items.map((x: CatalogueItem)=>x.record.id),ids,'as they were asked for');
+    assert.deepEqual(page.items[1],reader.catalogue('drivers',{search:'Driver 2',limit:1}).items[0]);
+    assert.deepEqual(reader.catalogue('slotcars',{ids:['local'],revision:all.revision}).items[0].galleryCount,2);
+    assert.deepEqual(reader.catalogue('drivers',{ids:[],revision:all.revision}).items,[]);
+    for(const bad of [{ids:['d1','d1']},{ids:'d1'},{ids:[1]},{ids:Array.from({length:101},(_,i)=>'d'+i)}])assert.throws(()=>reader.catalogue('drivers',{...bad,revision:all.revision}),/query/);
+    assert.throws(()=>reader.catalogue('drivers',{ids:['d1']}),/query/);assert.throws(()=>reader.catalogue('drivers',{light:true,search:'x'.repeat(201)}),/query/);assert.throws(()=>reader.catalogue('laps',{light:true}),/catalogue/);
+    assert.throws(()=>reader.catalogue('drivers',{ids:['gone'],revision:all.revision}),{code:'CATALOGUE_CHANGED'});
+  }
+  assert.deepEqual(store.catalogue('drivers',{light:true}).items,repo.catalogue('drivers',{light:true}).items);
+  const was=store.catalogue('drivers',{light:true}).revision,old=repo.catalogue('drivers',{light:true}).revision;
+  store.command({id:'rename',type:'updateRecord',entity:'drivers',recordId:'d1',patch:{name:'AA'},expectedRevision:0});db.update('drivers','d1',{name:'AA'});
+  assert.throws(()=>store.catalogue('drivers',{ids:['d1'],revision:was}),{code:'CATALOGUE_CHANGED'});assert.throws(()=>repo.catalogue('drivers',{ids:['d1'],revision:old}),{code:'CATALOGUE_CHANGED'});
+});
 test('search treats punctuation as text, folds accents, and keeps identical-name rows',(t: import('node:test').TestContext)=>{
   const {store}=fixture(t);
   for(const [i,name] of ['Éclair 10','eclair 2','eclair 2','100% _ literal'].entries())store.command({id:'add'+i,type:'addRecord',entity:'drivers',item:{name}});

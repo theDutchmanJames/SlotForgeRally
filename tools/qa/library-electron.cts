@@ -123,6 +123,80 @@ if (!process.versions.electron) {
         console.log(`${name}: ${best ? Math.round(best) + ' ms in one go' : 'never busy for 50 ms'}`);
         if (best >= 50) slow[name] = Math.round(best);
       }
+      // the filters, the sort and the figures of a list with pages go over all of it, and what was chosen stays while a record is open
+      async function wholeLists(goTo: (id: string) => string) {
+        const wanted = await run(`const k=await api.add('raceclasses',{name:'Rare',color:'#22aa88'}),all=(await api.catalogue('slotcars',{light:true})).items,car=all[200];await api.update('slotcars',car.id,{raceClass:k.id});return {id:car.id,klass:k.id};`); // prettier-ignore
+        const shown = () => run(`return [...document.querySelectorAll('.gx-card')].map(c=>c.dataset.view);`) as Promise<string[]>,
+          pager = () => run(`return document.querySelector('.catalogue-navigation [role=status]')?.textContent||'';`) as Promise<string>,
+          settle = `await new Promise(r=>setTimeout(r,200));for(let i=0;i<100&&!document.querySelector('#subview .gx,#subview .rh');i++)await new Promise(r=>setTimeout(r,100))`; // (the list is read again)
+        await run(`${goTo('slotcars')};${settle};document.querySelector('#vgrid')?.click();${settle};`);
+        assert.equal(await pager(), 'Page 1 of 7 · 1–48 of 300');
+        assert.ok(!(await shown()).includes(wanted.id));
+        for (let i = 2; i <= 5; i++) await run(`document.querySelector('[data-catalogue-next]').click();${settle};`);
+        assert.equal(await pager(), 'Page 5 of 7 · 193–240 of 300');
+        assert.ok((await shown()).includes(wanted.id), 'the wanted car is on page 5');
+        await shots('big-slotcars-page-5');
+        await step('filter the cars on a class', `document.querySelector('[data-gx-filter="class:${wanted.klass}"]').click()`);
+        assert.deepEqual(await shown(), [wanted.id], 'the filter finds the car of page 5');
+        await has('300cars', '1Rare');
+        await shots('big-slotcars-filter');
+        const more = await run(`return document.querySelector('[data-gx-filter]:not([data-gx-filter="all"])').dataset.gxFilter;`);
+        await step('filter them on another class', `document.querySelector('[data-gx-filter="${more}"]').click()`);
+        assert.match(await pager(), /^Page 1 of [2-6] /);
+        await step(
+          'sort them by runs',
+          `const s=document.querySelector('[data-gx-sort]');s.value='runs';s.dispatchEvent(new Event('change',{bubbles:true}))`
+        );
+        await step('the next page', `document.querySelector('[data-catalogue-next]').click()`);
+        // a car is opened from page 2 and closed again: the same filter, sort and page
+        await run(
+          `document.querySelector('[data-gx-filter="${more}"]').click();${settle};document.querySelector('[data-catalogue-next]').click();${settle};`
+        );
+        const was = [await pager(), ...(await shown())];
+        assert.match(was[0], /^Page 2 /);
+        await run(`document.querySelector('.gx-card h3').click();${settle};`);
+        await there('[data-do="close"]');
+        await run(`document.querySelector('[data-do="close"]').click();${settle};`);
+        assert.deepEqual([await pager(), ...(await shown())], was, 'the list is as it was left');
+        assert.equal(await run(`return document.querySelector('[data-gx-sort]').value;`), 'runs');
+        // the car with the most runs of all is the first of the whole list, wherever its name puts it
+        await run(`document.querySelector('[data-gx-filter="all"]').click();${settle};`);
+        const most = await run(`const b=await LibraryBook.load(),all=(await api.catalogue('slotcars',{light:true})).items.map(c=>b.figures('carId',c.id).runs);return [b.figures('carId',document.querySelector('.gx-card').dataset.view).runs,Math.max(...all)];`); // prettier-ignore
+        assert.equal(most[0], most[1]);
+        await run(
+          `const s=document.querySelector('[data-gx-sort]');s.value='name';s.dispatchEvent(new Event('change',{bubbles:true}));${settle};`
+        );
+        await step('show the cars as a list', `document.querySelector('#vlist').click()`);
+        await shots('big-slotcars-rows');
+        await step('choose all of a page', `document.querySelector('[data-pick-all]').click()`);
+        await has('48 chosen');
+        await run(`document.querySelector('[data-bulk="clear"]').click();${settle};document.querySelector('#vgrid').click();${settle};`);
+        await run(`${goTo('drivers')};${settle};`);
+        assert.equal(await pager(), 'Page 1 of 2 · 1–100 of 150');
+        await step('filter the drivers', `document.querySelector('[data-gx-filter="junior"]').click()`);
+        await step(
+          'sort the drivers',
+          `const s=document.querySelector('[data-gx-sort]');s.value='wins';s.dispatchEvent(new Event('change',{bubbles:true}))`
+        );
+        await run(`document.querySelector('[data-gx-filter="all"]').click();${settle};`);
+        await step('the next page of the drivers', `document.querySelector('[data-catalogue-next]').click()`);
+        // what is searched for in the statistics stays too
+        await run(`await LibraryPages.go('statistics',{kind:'drivers'});const f=document.querySelector('[data-find]');f.value='jansen';f.dispatchEvent(new Event('input',{bubbles:true}));${settle};`); // prettier-ignore
+        await wait(600);
+        await click('[data-stats]');
+        await click('[data-do="stats-back"]');
+        await there('[data-find]');
+        assert.equal(await run(`return document.querySelector('[data-find]').value;`), 'jansen');
+        await run(`await LibraryPages.go('statistics',{kind:'cars'});`);
+        // Home: the last runs of a car that was driven long before the newest 100 runs
+        const old = await run(`let after,rows=[];do{const p=await api.rallyRuns({limit:200,...(after?{after}:{})});rows.push(...p.runs);after=p.next;}while(after);const key=x=>x.stageId+x.driverId+x.carId,ok=rows.filter(x=>x.measuredUs!==null&&x.status==='ok'),r=ok.filter((x,i)=>ok.findIndex(y=>key(y)===key(x))===i).at(-1);localStorage.setItem('sf-home-mode','practice');localStorage.setItem('sf-home-practice',JSON.stringify({stageId:r.stageId,driverId:r.driverId,carId:r.carId}));state.tab='home';await render();await new Promise(x=>setTimeout(x,1500));return {n:rows.length,at:rows.indexOf(r),time:HallText.time(r.measuredUs)};`); // prettier-ignore
+        assert.ok(old.at > 100);
+        assert.ok(
+          (await run(`return document.querySelector('.rm-pick').textContent.split('Last 5 runs')[1];`)).includes(old.time),
+          'the last runs of this car'
+        );
+        await run(`localStorage.removeItem('sf-home-mode');`);
+      }
       async function clubs() {
         const goTo = (id: string) => `state.tab='database';state.sub='${id}';await render()`,
           type = (t: string) => `const f=document.querySelector('[data-find]');f.value='${t}';f.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,400))`; // prettier-ignore
@@ -160,6 +234,7 @@ if (!process.versions.electron) {
         await shots(`${phase}-stage-editor`);
         await run(`await LibraryPages.leave();`);
         if (phase === 'one') return;
+        await wholeLists(goTo);
         await step('search the Record Book', `${goTo('records')};${type('harbour')}`);
         await run(type(''));
         await step('open a cell of the Record Book', `document.querySelectorAll('.lib-rbc')[9].click()`);

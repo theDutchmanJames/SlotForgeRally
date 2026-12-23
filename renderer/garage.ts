@@ -233,6 +233,13 @@ const GarageLib = (function (root: any) {
       .sort((a: [unknown, number], b: [unknown, number]) => (by(a[0]) === by(b[0]) ? a[1] - b[1] : by(a[0]) - by(b[0])))
       .map((x: [unknown, number]) => x[0]);
   }
+  // the page of a long list that is shown: the cars 48 at a time, the others 100. A page past the end is the last one.
+  function pageOf<T>(e: string, list: T[], index: number) {
+    const size = e === 'slotcars' ? 48 : 100,
+      of = Math.max(1, Math.ceil(list.length / size)),
+      at = Math.max(0, Math.min(index, of - 1));
+    return { rows: list.slice(at * size, (at + 1) * size), index: at, of, from: at * size + 1 };
+  }
   // ---- the figures under a card, the lines on top, the empty card ----
   const ic = (d: string, s = 14) =>
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -357,7 +364,7 @@ const GarageLib = (function (root: any) {
   // the head of the list view and a row: a tick, a small picture, the name, the figures, the extra columns, the buttons
   function rowHead(e: string, cols: { label: string }[], all: boolean) {
     const heads = HEADS_OF[e] || HEADS_OF.teams;
-    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${heads.map(a => `<span>${a}</span>`).join('')}<span></span></div>`;
+    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all on this page"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${heads.map(a => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
   function rowHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
     // any: a record of the list, as in figures; any: garageContext's answers, as in filters
@@ -380,11 +387,9 @@ const GarageLib = (function (root: any) {
     // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     const parts = [];
     const n = (v: unknown, what: string) => parts.push(`<span><b>${esc(v)}</b>${esc(what)}</span>`);
-    // (a list in pages counts the page that is shown, and says so)
-    const here = ctx.part ? ' on this page' : '';
     const runs = items.reduce((a: number, i: any) => a + (ctx.stat(i)?.runs || 0), 0); // any: a record of the list
     if (e === 'slotcars') {
-      n(count(items.length), (items.length === 1 ? 'car' : 'cars') + here);
+      n(count(items.length), items.length === 1 ? 'car' : 'cars');
       if (runs) n(count(runs), 'stage runs');
       for (const c of ctx.classes || []) {
         const k = items.filter((i: any) => i.raceClass === c.id).length; // any: a record of the list
@@ -395,19 +400,19 @@ const GarageLib = (function (root: any) {
       const due = items.filter((i: any) => ctx.due(i)).length; // any: a record of the list
       if (due) parts.push(`<span class="due"><b>${due}</b>due for a service</span>`);
     } else if (e === 'drivers') {
-      n(count(items.length), (items.length === 1 ? 'driver' : 'drivers') + here);
+      n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
       const jr = items.filter((i: any) => ctx.junior(i)).length; // any: a record of the list
       if (jr) n(count(jr), jr === 1 ? 'junior' : 'juniors');
       const drove = items.filter((i: any) => ctx.stat(i)?.lastWall >= ctx.now - 30 * 864e5).length; // any: a record of the list
       if (drove) n(count(drove), 'drove this month');
     } else if (e === 'tracks') {
-      n(count(items.length), (items.length === 1 ? 'stage' : 'stages') + here);
+      n(count(items.length), items.length === 1 ? 'stage' : 'stages');
       if (runs) n(count(runs), 'timed runs');
       const tonight = items.filter((i: any) => ctx.stage(i)?.tonight).length, // any: a record of the list
         open = items.filter((i: any) => ctx.stage(i)?.missing).length; // any: a record of the list
       if (tonight) n(count(tonight), "in tonight's rally");
       if (open) parts.push(`<span class="due"><b>${open}</b>with a role not mapped</span>`);
-    } else n(count(items.length), (items.length === 1 ? 'team' : 'teams') + here);
+    } else n(count(items.length), items.length === 1 ? 'team' : 'teams');
     return `<div class="gx-sum">${parts.join('')}</div>`;
   }
   const EMPTY = {
@@ -435,7 +440,7 @@ const GarageLib = (function (root: any) {
     if (o.searching)
       return `<div class="gx-empty small"><div><h3>Nothing found</h3><p>No ${esc(o.plural || 'items')} match “${esc(o.searching)}”.</p><div class="row"><button class="btn" type="button" data-clear-search>Clear the search</button></div></div></div>`;
     if (o.filtered)
-      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} on this page are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
+      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
     const [icon, title, text, add] = (EMPTY as Record<string, string[]>)[e] || EMPTY.teams;
     return `<div class="gx-empty"><span class="t">${(ICON as Record<string, string>)[icon]}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn primary" type="button" id="add">${esc(add)}</button>${e === 'drivers' ? '<button class="btn" type="button" data-gx-import>Import a club list</button>' : ''}</div></div></div>`;
   }
@@ -677,6 +682,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
     badges,
     pictureOf,
     cardHtml,
+    pageOf,
     rowHead,
     rowHtml,
     summary,
