@@ -66,6 +66,8 @@ const RallyCheckLib = (function (root: any) {
     password?: boolean;
     /** the live screens that are open */
     screens: string[];
+    /** what is wrong with a live screen (livehost.ts) */
+    troubles?: { what: string; no: number; monitor?: number }[];
     backup?: SF.AutoBackupStatus | null;
     now: number;
   }
@@ -77,6 +79,13 @@ const RallyCheckLib = (function (root: any) {
         ? { level: 'ok', title: n.screens.join(' · '), sub: 'Live screens', fix: { go: 'live', label: 'Live screens' } }
         : { level: 'off', title: 'No live screen is open', sub: 'The standings and the stages on a second screen', fix: { go: 'live', label: 'Live screens' } }
     ); // prettier-ignore
+    for (const t of n.troubles || [])
+      out.push({
+        level: 'warn',
+        title: `Screen ${t.no} ${t.what === 'monitor' ? 'cannot be shown' : 'has no stage'}`,
+        sub: t.what === 'monitor' ? `Display ${t.monitor ?? ''} is not found; it opens again when the monitor is back` : 'Its layout follows the stage of the screen',
+        fix: { go: 'live', label: 'Live screens' }
+      }); // prettier-ignore
     if (n.on && n.error) out.push({ level: 'warn', title: 'The network page does not work', sub: n.error, fix: { go: 'connections', label: 'Connections' } }); // prettier-ignore
     else if (n.on) out.push({ level: 'ok', title: 'Shared on the network', sub: [n.url, n.password ? 'Director pages need the password' : 'View only: no password is set'].filter(Boolean).join(' · '), fix: { go: 'qr', label: 'Show QR code' } }); // prettier-ignore
     else out.push({ level: 'off', title: 'Not shared on the network', sub: 'Phones and tablets can follow when it is on', fix: { go: 'connections', label: 'Connections' } }); // prettier-ignore

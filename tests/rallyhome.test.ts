@@ -229,6 +229,12 @@ test('the three lights of a rally: Timing, Next, Network', () => {
   assert.deepEqual(timing[1].inputs, [{ text: 'S1 finish', ok: true }]);
   assert.equal(Check.stages([view(2, bad)], true)[0].level, 'ok', 'the virtual hall times what has no source');
   const net = (o: Any) => Check.network({ on: false, screens: [], now: at2043.wall, ...o }).map((x: Any) => x.level);
+  assert.deepEqual(
+    net({ troubles: [{ what: 'monitor', no: 2, monitor: 3 }] }),
+    ['warn', 'off', 'off'],
+    'a live screen without its monitor'
+  );
+  assert.equal(Check.network({ on: false, screens: [], now: 0, troubles: [{ what: 'stage', no: 4 }] })[0].title, 'Screen 4 has no stage');
   assert.deepEqual(net({}), ['off', 'off'], 'not shared, no screen: a choice');
   assert.deepEqual(net({ on: true, error: 'port in use', backup: { on: true, ok: false } }), ['warn', 'warn', 'off']);
   const rally = { name: 'Night 3', running: false, stages: 3, timed: 2, timing, next: F.checks(sc, 'running'), network: Check.network({ on: true, screens: ['Screen 2'], now: 0 }), foot: '16 drivers' }, // prettier-ignore

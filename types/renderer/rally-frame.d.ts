@@ -317,6 +317,8 @@ declare namespace SF {
       blocks: RallyBlock[];
       classes: Record<string, RallyFrameRow[]>;
       groups: Record<string, RallyFrameRow[]>;
+      /** the places after every slot and stage, for the chart (left out for a screen without one) */
+      places?: RallyPlaces;
     };
     /** the stage matrix: per car one cell per stage, in the order of `stages` */
     cells: Record<string, RallyFrameCell[]>;

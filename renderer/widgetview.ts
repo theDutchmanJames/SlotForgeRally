@@ -72,6 +72,7 @@ const WidgetViewLib = (function (root: any) {
     el.className = 'lw live' + classes(w, l);
     val.className = 'lw-val';
     el.style.cssText = style(w, l);
+    if (d.palette === false && !o.onButton && get('RallyAdapt')?.registered()) el.style.display = 'none'; // (a widget of a lap race in a layout of before: nothing on a screen of a rally)
     get('WidgetThemes')?.apply(el, w, l);
     if (!d.button) val.style.cssText = W.valueStyleOf(w);
     let tit = null;

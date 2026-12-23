@@ -31,6 +31,7 @@ module.exports = [
   ['rallyvalues.test.js', 'node-test'],
   ['rallyadapt.test.js', 'node-test'],
   ['rallyeditor.test.js', 'node-test'],
+  ['oldwidgets.test.js', 'node-test'],
   ['rallycalls.test.js', 'node-test'],
   ['practice.test.js', 'node-test'],
   ['mypages.test.js', 'node-test'],

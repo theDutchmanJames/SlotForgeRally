@@ -5,8 +5,17 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const F = require('../renderer/findindex.js');
+require('../renderer/home/rallyfind.js'); // (findindex uses its global)
 const { code, has } = require('./source.cjs');
 
+const night = (eventId: string, name: string, date: string, state: string) => ({
+  eventId,
+  context: 'event',
+  name,
+  date,
+  state,
+  summary: { stages: 1, cars: 2, runsDone: 2, leader: { driverName: 'Anna', totalUs: 60000000 }, classes: [] }
+});
 const D = {
   drivers: [
     { id: 'a', name: 'Anna' },
@@ -18,33 +27,28 @@ const D = {
     { id: 't2', name: 'Big Wood', lanes: 2, length: 15 }
   ],
   teams: [{ id: 'tm', name: 'QA Racing', drivers: ['a', 'b'] }],
-  racesetups: [{ id: 'su', name: 'Check race', sessionType: 'race', track: 't' }],
-  championships: [{ id: 'ch', name: 'Winter Cup', rounds: [{}, {}], roster: [{ driver: 'a' }] }],
-  sessions: [
-    {
-      id: 's1',
-      setupName: 'Check race',
-      sessionType: 'race',
-      trackId: 't',
-      trackName: 'Club Oval',
-      date: '2026-11-19T19:00:00Z',
-      standings: [
-        { pos: 2, driverId: 'b', driverName: 'Bjorn', carId: 'c1', laps: 10, best: 5100 },
-        { pos: 1, driverId: 'a', driverName: 'Anna', carId: 'c1', laps: 10, best: 5000 }
-      ]
-    },
-    {
-      id: 's0',
-      setupName: 'Club night',
-      sessionType: 'race',
-      trackId: 't2',
-      trackName: 'Big Wood',
-      date: '2026-10-01T19:00:00Z',
-      standings: [{ pos: 1, driverId: 'b', driverName: 'Bjorn', laps: 8, best: 6000 }]
-    }
+  championships: [
+    { id: 'ch', name: 'Winter Cup', rounds: [{ name: 'Round 1', event: 'n1' }, { name: 'Round 2' }], roster: [{ driver: 'a' }] }
   ],
   layouts: [{ id: 'l1', name: 'Club night TV', widgets: [{}] }],
-  systems: [{ e: 'fuelrules', sub: 'fuel', label: 'Fuel System', list: [{ id: 'f1', name: 'Club fuel' }] }],
+  rally: {
+    events: [night('n1', 'Club cup', '2026-11-19', 'final'), night('n0', 'Oval night', '2026-10-01', 'final')],
+    records: [],
+    bests: [],
+    rulebooks: [{ id: 'rb', name: 'Club rules' }],
+    classes: [],
+    rallies: [
+      {
+        id: 'n1',
+        entries: [
+          { driverId: 'a', carId: 'c1' },
+          { driverId: 'b', carId: 'c1' }
+        ],
+        stages: [{ id: 't', name: 'Club Oval' }]
+      },
+      { id: 'n0', entries: [{ driverId: 'b' }], stages: [{ id: 't2', name: 'Big Wood' }] }
+    ]
+  },
   help: [{ id: 'find', title: 'Find (Ctrl K)', note: 'Every driver' }],
   pages: [{ t: 'Tracks', w: 'Database', go: { tab: 'database', sub: 'tracks' } }],
   actions: [
@@ -52,7 +56,7 @@ const D = {
     { id: 'add:drivers', t: 'Add a driver', w: 'Database' }
   ]
 };
-const items = F.build(D, { champ: () => ({ leader: 'Anna', driven: 1, next: 'Round 2' }) });
+const items = F.build(D);
 /** a thing Find everything finds (F.build), or a line of its list (F.search: g is the group it is shown in) */
 interface FindHit {
   key: string;
@@ -64,35 +68,31 @@ const titles = (r: { list: FindHit[] }) => r.list.map((x: FindHit) => x.t);
 
 test('every kind of thing is found, each with a line of facts', () => {
   const kinds = new Set(items.map((x: FindHit) => x.kind));
-  ['driver', 'car', 'track', 'team', 'race', 'setup', 'champ', 'system', 'custom', 'help', 'page', 'do'].forEach(k =>
-    assert(kinds.has(k), k)
-  );
-  const t = items.find((x: FindHit) => x.key === 'track:t');
-  assert.equal(t.sub, '4 lanes · 22.6–24.5 m · best 5.000 Anna');
-  assert.equal(t.kicker, 'Stage · raced on 1 time');
-  assert.equal(items.find((x: FindHit) => x.key === 'track:t2').sub, '2 lanes · 15 m · best 6.000 Bjorn', 'one length: the track length');
-  assert.equal(items.find((x: FindHit) => x.key === 'driver:a').sub, 'Team QA Racing · 1 race · best 5.000');
-  const race = items.find((x: FindHit) => x.key === 'race:s1');
-  assert.match(race.sub, /^Thu 19 Nov · Club Oval · Anna won · 2 drivers$/);
-  assert.deepEqual(race.facts[0], ['Winner', 'Anna']);
-  assert.equal(race.setupId, 'su', 'the race setup of a race, by its name: Race it again');
-  assert.equal(items.find((x: FindHit) => x.key === 'champ:ch').sub, '2 rounds · 1 driver · Anna leads · next Round 2');
-  assert.equal(F.build({ tracks: [{ id: 'x', name: 'X', lanes: 2, length: 10 }] }, { unit: 'ft' })[0].sub, '2 lanes · 32.8 ft');
+  ['driver', 'car', 'track', 'team', 'rally', 'book', 'champ', 'custom', 'help', 'page', 'do'].forEach(k => assert(kinds.has(k), k));
+  const of = (key: string) => items.find((x: FindHit) => x.key === key);
+  assert.equal(of('track:t').kicker, 'Stage · not driven yet');
+  assert.equal(of('driver:a').sub, 'Team QA Racing · no stage runs yet');
+  assert.equal(of('rally:n1').sub, '19 Nov 2026 · final · 2 cars · Anna won');
+  assert.equal(of('champ:ch').sub, '2 rounds · 1 driver · next Round 2');
+  // what belonged to the lap race is not in the list, also when a library still has it
+  const old = F.build({ ...D, racesetups: [{ id: 'su', name: 'Check race' }], sessions: [{ id: 's1', setupName: 'Check race', standings: [] }], systems: [{ e: 'fuelrules', list: [{ id: 'f', name: 'Fuel' }] }] }); // prettier-ignore
+  assert.equal(old.length, items.length);
+  assert(!F.KINDS.some((k: string[]) => ['race', 'setup', 'system'].includes(k[0])));
 });
 
 test('the best match first, with what is linked to it', () => {
   const r = F.search(items, 'club');
   assert.equal(r.best.t, 'Club Oval');
   assert.equal(r.list[0].g, 'Best match');
-  assert.equal(r.list[1].g, 'Races on Club Oval');
-  assert.equal(r.list[1].t, 'Check race');
+  assert.equal(r.list[1].g, 'Rallies on Club Oval');
+  assert.equal(r.list[1].t, 'Club cup');
   assert.equal(F.search(items, 'clb').best.t, 'Club Oval', 'the letters in order');
   assert.equal(F.search(items, 'anan').best.t, 'Anna', 'one letter wrong');
   const anna = F.search(items, 'anna');
   assert.deepEqual(
     anna.list.filter((x: FindHit) => x.g === 'With Anna').map((x: FindHit) => x.t),
-    ['QA Racing', 'Winter Cup', 'Check race'],
-    'a driver: the team, the championships and the races'
+    ['QA Racing', 'Winter Cup', 'Club cup'],
+    'a driver: the team, the championships and the rallies'
   );
   assert.deepEqual(
     F.search(items, 'qa racing')
@@ -100,23 +100,23 @@ test('the best match first, with what is linked to it', () => {
       .map((x: FindHit) => x.t),
     ['Anna', 'Bjorn']
   );
-  assert.equal(F.search(items, 'nov').best.key, 'race:s1', 'a race by its month');
+  assert.equal(F.search(items, 'nov').best.key, 'rally:n1', 'a rally by its month');
   assert.deepEqual(F.search(items, 'zzzz').list, []);
 });
 
-test('the chips: a count per kind, one kind at a time, the races of one thing', () => {
+test('the chips: a count per kind, one kind at a time, the rallies of one thing', () => {
   const r = F.search(items, 'club');
   assert.equal(r.counts.track, 1);
   assert.equal(r.counts.custom, 1);
-  assert.equal(r.counts.system, 1);
-  assert(r.counts.all >= 6);
+  assert.equal(r.counts.rally, 1);
+  assert.equal(r.counts.all, 4, 'the stage, a rally, the rulebook and the layout');
   assert.deepEqual(titles(F.search(items, 'club', { kind: 'custom' })), ['Club night TV']);
   const of = F.search(items, '', { of: { id: 'b', kind: 'driver', t: 'Bjorn' } });
-  assert.deepEqual(titles(of), ['Check race', 'Club night'], 'newest first');
+  assert.deepEqual(titles(of), ['Club cup', 'Oval night'], 'newest first');
   assert.equal(of.list[0].g, 'With Bjorn');
   assert.deepEqual(
-    titles(F.search(items, '', { kind: 'race' })),
-    ['Check race', 'Club night'],
+    titles(F.search(items, '', { kind: 'rally' })),
+    ['Club cup', 'Oval night'],
     'a chip with nothing typed lists all of its kind'
   );
 });
@@ -171,12 +171,9 @@ test('nothing typed: Recent and Do; ">" only the things to do', () => {
 
 test('the actions of each kind: Enter is the first', () => {
   const ids = (k: string) => F.actionsOf(items.find((x: FindHit) => x.key === k)).map((a: { id: string }) => a.id);
-  assert.deepEqual(ids('track:t'), ['edit', 'races', 'book']);
-  assert.deepEqual(ids('driver:a'), ['edit', 'races', 'book']);
-  assert.deepEqual(ids('race:s1'), ['open', 'again']);
-  assert.deepEqual(ids('race:s0'), ['open'], 'no setup of that name: no Race it again');
-  assert.deepEqual(ids('setup:su'), ['edit', 'home']);
-  assert.deepEqual(ids('champ:ch'), ['standings', 'edit', 'home', 'races']);
+  assert.deepEqual(ids('track:t'), ['edit', 'rallies']);
+  assert.deepEqual(ids('driver:a'), ['edit', 'rallies']);
+  assert.deepEqual(ids('champ:ch'), ['standings', 'edit', 'rallies']);
   assert.deepEqual(ids('help:find'), ['open']);
   assert(F.near('anan', 'anna') && F.near('club', 'clubs') && !F.near('club', 'cart'));
   assert(F.inOrder('clb', 'club') && !F.inOrder('lcb', 'club'));
@@ -187,9 +184,11 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(code('renderer/index.html'), '<script src="findindex.js"></script>'));
   assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), titles: reading });'));
   assert(has(mb, "if (ev.key === 'Tab') {"));
-  assert(has(mb, "if (a.id === 'races') {"));
-  assert(has(mb, "return to({ focusSession: x.id, resultsSub: 'racing', tab: 'database', sub: 'results' });"));
-  assert(has(mb, "if (a.id === 'again') return raceWith({ lastSetupId: x.setupId, champId: null, champTag: null });"));
+  assert(has(mb, "if (a.id === 'rallies') {"));
+  assert(
+    !/racesetups|sessions|'racing'|raceWith|SYSTEMS/.test(mb.slice(mb.indexOf('fd-chip') - 9000)),
+    'Find opens nothing of the lap race'
+  );
   assert(has(mb, "const r = await api.backupMake({ kind: 'hand', note: 'Made from Find' });"));
   assert(has(mb, 'Help.view().select(x.id);'));
   assert(has(mb, '<aside class="fd-pv" aria-live="polite"></aside>'));
@@ -199,7 +198,18 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
 test('rallies in Find: the rallies, rulebooks and classes; what a stage, a driver and a car did in them', () => {
   const RF = require('../renderer/home/rallyfind.js'),
     night = (id: string, name: string, date: string, state: string, more = {}) => ({ eventId: id, context: 'event', name, date, state, simulated: false, championship: null, summary: { stages: 5, cars: 22, runsDone: 74, leader: { driverId: 'a', driverName: 'Anna', totalUs: 119790000 } }, ...more }), // prettier-ignore
-    time = { context: 'event', driverId: 'a', driverName: 'Anna', carId: 'c1', carName: 'BRM Chevron', stageId: 't', stageName: 'Club Oval', us: 41520000, wall: Date.UTC(2026, 10, 24, 12), runs: 6 },
+    time = {
+      context: 'event',
+      driverId: 'a',
+      driverName: 'Anna',
+      carId: 'c1',
+      carName: 'BRM Chevron',
+      stageId: 't',
+      stageName: 'Club Oval',
+      us: 41520000,
+      wall: Date.UTC(2026, 10, 24, 12),
+      runs: 6
+    },
     rally = {
       events: [night('n2', 'Night 2', '2026-11-24', 'final'), night('n3', 'Night 3', '2026-12-22', 'running'), night('p', 'Practice', '2026-12-01', 'final', { context: 'practice' })],
       records: [{ ...time, classId: '' }, { ...time, classId: 'modern', className: 'Modern' }],
@@ -220,9 +230,9 @@ test('rallies in Find: the rallies, rulebooks and classes; what a stage, a drive
   assert.deepEqual(of('driver:a').facts[0], ['Rallies', 2]);
   const anna = F.search(list, 'anna');
   assert.deepEqual(anna.list.filter((x: FindHit) => x.kind === 'rally').map((x: FindHit) => x.t), ['Night 3', 'Night 2'], 'the newest first'); // prettier-ignore
-  assert.deepEqual(titles(F.search(list, '', { of: { id: 'c1', kind: 'car', t: 'BRM Chevron', rally: true } })).slice(0, 2), ['Night 3', 'Night 2']); // prettier-ignore
+  assert.deepEqual(titles(F.search(list, '', { of: { id: 'c1', kind: 'car', t: 'BRM Chevron' } })).slice(0, 2), ['Night 3', 'Night 2']); // prettier-ignore
   const acts = (key: string) => F.actionsOf(of(key)).map((a: { id: string }) => a.id);
-  assert.deepEqual([acts('rally:n3'), acts('driver:a'), acts('book:rb')], [['results', 'edit', 'home'], ['edit', 'races'], ['edit']]);
+  assert.deepEqual([acts('rally:n3'), acts('driver:a'), acts('book:rb')], [['results', 'edit', 'home'], ['edit', 'rallies'], ['edit']]);
   assert.equal(F.search(list, 'rotation').best.key, 'page:hall:rotation');
   assert.equal(F.search(list, 'stage matrix').best.key, 'page:results:matrix');
   assert.equal(F.search(list, 'start').best.key, 'do:start', 'Resume the rally is found by "start"');

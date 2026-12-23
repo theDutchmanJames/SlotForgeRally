@@ -62,7 +62,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         pages.push({ name: tab, open: `state.tab='${tab}';render();` });
         names.forEach((n, i) => pages.push({ name: `${tab} / ${n}`, open: `${RAIL}[${i}].click();` }));
       }
-      for (const hw of ['desk', 'devices', 'test', 'virtual', 'keys', 'overview', 'forgotten', 'diag', 'trackmate', 'ds'])
+      for (const hw of ['desk', 'devices', 'test', 'virtual', 'keys', 'forgotten', 'diag', 'trackmate', 'ds'])
         pages.push({ name: 'hardware / ' + hw, open: `state.tab='settings';state.settingsSub='hardware';state.hwSub='${hw}';render();` });
       console.log(`${pages.length} pages`);
       assert.ok(pages.length > 40, 'the pages are found');

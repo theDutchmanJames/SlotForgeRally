@@ -159,7 +159,7 @@ else {
             await shot(win, `${tab}-${i}-${names[i]}`);
           }
         }
-        for (const hw of ['desk', 'devices', 'test', 'virtual', 'keys', 'overview', 'diag', 'trackmate', 'ds']) {
+        for (const hw of ['desk', 'devices', 'test', 'virtual', 'keys', 'diag', 'trackmate', 'ds']) {
           await run(`state.tab='settings';state.settingsSub='hardware';state.hwSub='${hw}';await render();`);
           await shot(win, 'hardware-' + hw);
         }

@@ -145,12 +145,77 @@ test('a Delta Trend shows the gap to the best time of each stage, not "no refere
   assert.match(draw({ style: 'delta', metric: 'lap', reference: 'manual', manual: 30 }), /<svg/);
 });
 
-test('the positions after each stage wait for cars with a time on every stage, and say so in the words of a rally', () => {
-  const w = { type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width: 500, height: 300 } },
-    draw = (moment: string) =>
-      T.content(w, S(moment, 4, { chartDesigns: [{ id: 'x', name: 'x', style: 'position', history: 'all' }] })).html;
-  assert.match(draw('final'), /<svg/);
-  assert.match(draw('now'), /This chart starts when the cars have a time on every stage/);
+// a chart of the sample night; the words are what stands in it
+const chart = (d: Any, s: Any = S('now')) =>
+  T.content({ type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width: 700, height: 620 } }, { ...s, chartDesigns: [{ id: 'x', name: 'x', history: 'all', ...d }] }).html; // prettier-ignore
+
+test('Position History in the middle of the night: the places after every slot, dashed, and one sentence that says why', () => {
+  const html = chart({ style: 'position' });
+  assert.equal((html.match(/<circle/g) || []).length, 8 * 3, 'eight cars, three slots');
+  assert.equal((html.match(/stroke-dasharray="6 4"/g) || []).length, 8 * 2);
+  assert.match(html, /Slot 1<.*Slot 2<.*Slot 3</s);
+  assert.match(html, /Dashed places are provisional: the groups had run different stages\./);
+  assert.match(html, /Pieter Jansen · after slot 3: 1</);
+  assert.match(html, /Bram Mulder · after slot 1: B\d</, 'a place in the block of its own group');
+  // the end: the last slot is not provisional any more
+  const last = chart({ style: 'position' }, S('final'));
+  assert.equal((last.match(/<circle/g) || []).length, 8 * 5);
+});
+
+test('Position History after each stage: solid lines; while no stage is complete it says when it starts', () => {
+  const d = { style: 'position', places: 'stage' };
+  assert.match(chart(d), /^<div class="race-chart-empty">This chart starts when every car has finished stage 1<\/div>$/);
+  const html = chart(d, S('final'));
+  assert.ok(!html.includes('stroke-dasharray') && !html.includes('provisional'));
+  assert.match(html, /Stage 5</);
+  assert.match(html, /Place in the standings after each stage/);
+  assert.equal(Charts.clean({ style: 'position' }).places, 'slot', 'each slot is the standard');
+});
+
+test('before anyone is ranked a chart says when it starts', () => {
+  const s = S('now');
+  s.rally = structuredClone(s.rally);
+  for (const r of s.rally.standings.overall) Object.assign(r, { pos: null, label: '' });
+  Object.assign(s.rally.standings.places, { slot: [], stage: [] });
+  assert.match(chart({ style: 'position' }, s), />This chart starts when every group has finished its first slot</);
+  s.rally = { ...s.rally, standings: { ...s.rally.standings, places: { by: 'all', slot: [] } } };
+  assert.match(chart({ style: 'position' }, s), />This chart starts when every car has finished a stage</);
+  assert.match(chart({ style: 'trend' }, s), />This chart starts when the first cars have a time</);
+});
+
+test('Stage Heatmap: every time against the best time of its own stage', () => {
+  const html = chart({ style: 'heat', heatReference: 'track' }, S('final'));
+  assert.match(html, /Stage 1: 41\.860 s · reference 41\.860 s/);
+  assert.match(html, /Stage 2: 25\.830 s · reference 25\.830 s/);
+  assert.ok(!/no reference|Lap \d/.test(html));
+});
+
+test('a rally chart has no words of a lap race', () => {
+  for (const moment of ['now', 'final'])
+    for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
+      const html = chart({ style, metric: style === 'bars' ? 'best' : 'lap', reference: 'track', excluded: true }, S(moment));
+      assert.match(html, /<svg/, style);
+      assert.ok(
+        !/\b[Ll]aps?\b|\blanes?\b|\b[Tt]rack\b/.test(html.replace(/<[^>]*>/g, ' ')),
+        style + ': ' + html.replace(/<[^>]*>/g, ' ').slice(-200)
+      );
+    }
+});
+
+test('Live Track: "not in Rally" where a layout is made, nothing on a screen', () => {
+  const w = { type: 'racechart', opt: { chartDesign: 'x' } };
+  assert.equal(A.gone(w, [{ id: 'x', style: 'track' }]), true);
+  assert.equal(A.gone(w, [{ id: 'x', style: 'trend' }]), false);
+  assert.equal(A.gone(w), false);
+  assert.equal(chart({ style: 'track' }), '');
+  assert.match(chart({ style: 'track' }, S('now', 4, { preview: true })), /Live Track<\/b><small>not in Rally/);
+});
+
+test('the Chart Editor draws the sample rally', () => {
+  const html = Charts.sample({ style: 'position', history: 'all' }, 700, 420);
+  assert.match(html, /Pieter Jansen/);
+  assert.match(html, /provisional/);
+  assert.match(Charts.sample({ style: 'delta', history: 'all' }, 700, 420), /Gap to the stage best/);
 });
 
 test('a chart of a rally with stages that have no time yet is not built again while nothing changes', () => {
@@ -183,6 +248,21 @@ test('the previews of the tools show the sample rally', () => {
   assert.match(W.sampleOf(W.def('raclock'), 0, { opt: {} }), /34\.17/);
   assert.match(W.sampleOf(W.def('raresult'), 0, { opt: {} }), /rwk-raresult/, 'the Run Result stands there to be placed');
   assert.equal(P.state({ previewContext: { rallyState: null } }).rally, undefined, 'an old lap-race layout keeps the race');
+});
+
+test('Stage highlights: every kind of news has a preview button, with its colour, for a widget and for the whole layout', () => {
+  const kinds = A.FLASHES.map((x: Any) => x[0]);
+  assert.deepEqual(kinds, ['lap', 'pb', 'record', 'class', 'leader', 'max']);
+  const WS = require('../renderer/widgetsettings.js');
+  Object.assign(globalThis, { RallyAdapt: A, Frame: (globalThis as Any).Frame || require('../renderer/frame.js') });
+  const html = WS.panel({ type: 'raclock', opt: {} }, {}, undefined, { defaults: true }).status;
+  assert.deepEqual(
+    [...html.matchAll(/data-lap-preview="(\w+)"/g)].map((m: Any) => m[1]),
+    kinds
+  );
+  for (const key of ['lapColor', 'lapPbColor', 'lapRecordColor', 'lapClassColor', 'lapLeaderColor', 'lapMaxColor'])
+    assert.ok(html.includes(`data-key="${key}"`), key);
+  assert.ok(!/Track record|Lap recorded|Lane colour/.test(html));
 });
 
 test('Stage Highlights: a pulse for news on the stage of the widget, in the colour of what happened', () => {

@@ -1325,8 +1325,7 @@ async function render() {
   if (typeof LiveScreens !== 'undefined') LiveScreens.hide();
   if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
   if (state.tab !== 'practice' && typeof PracticeRun !== 'undefined') PracticeRun.hide(); // (the practice ends: its timing devices are free again)
-  const rallySetup = typeof RallySetup !== 'undefined' && RallySetup.has(state.setupSub); // (its pages: setup/rallysetup.ts; the race systems of before: renderSetup)
-  if (typeof RallySetup !== 'undefined' && !(state.tab === 'setup' && rallySetup)) RallySetup.hide();
+  if (state.tab !== 'setup' && typeof RallySetup !== 'undefined') RallySetup.hide();
   const pick = async (id: string) => {
     if (typeof editorDirty === 'function' && editorDirty()) {
       const ed = state.editing,
@@ -1362,7 +1361,11 @@ async function render() {
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
     else if (state.tab === 'rules') await renderRules();
-    else if (state.tab === 'setup') await (rallySetup ? RallySetup.render(view) : renderSetup());
+    else if (state.tab === 'setup' && typeof RallySetup !== 'undefined') {
+      if (!RallySetup.has(state.setupSub)) state.setupSub = 'rallies'; // (a page of a lap race that was remembered)
+      await RallySetup.render(view);
+    } else if (state.tab === 'setup')
+      await renderSetup(); // (without the rally pages: only the tests of the lap race, until its pages go)
     else if (state.tab === 'custom') await renderCustom();
     if (state.tab === 'race') renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS); // (the race exists now: its tab is shown, and it is the one that is open)
     if (state.tab === 'race' && typeof MainBar !== 'undefined') MainBar.decorate(tabsEl);

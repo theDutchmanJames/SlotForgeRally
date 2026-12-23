@@ -852,6 +852,11 @@ const WidgetPanel = (() => {
         ['text', 'Text'],
         ['text-border', 'Text and border']
       ],
+      LAP_FLASHES: Pair[] = [
+        ['lap', 'Lap'],
+        ['pb', 'Personal best'],
+        ['record', 'Record']
+      ],
       states: Sub[] = [];
     if (flashes)
       states.push({
@@ -870,7 +875,7 @@ const WidgetPanel = (() => {
                     ['event', 'By the lap time'],
                     ['lane', 'Lane colour']
                   ])) +
-              '<div class="lap-settings-preview"><b>8.402</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls"><button type="button" class="btn" data-lap-preview="lap">Lap</button><button type="button" class="btn" data-lap-preview="pb">Personal best</button><button type="button" class="btn" data-lap-preview="record">Record</button></div>'
+              `<div class="lap-settings-preview"><b>${onStage ? '42.31' : '8.402'}</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls">${(onStage ? RallyAdapt.FLASHES : LAP_FLASHES).map(([kind, name]) => `<button type="button" class="btn" data-lap-preview="${kind}">${name}</button>`).join('')}</div>`
             : ''),
         more: a.lapEnabled
           ? c.ap('lapIntensity', 'Brightness') +

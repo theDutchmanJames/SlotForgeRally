@@ -182,7 +182,8 @@ const RallyFrameLib = (function (root: any) {
           overall: table.rows.map(row),
           blocks: table.blocks,
           classes: lists(event.classes.map(c => c.id), classId => ({ classId })), // prettier-ignore
-          groups: lists(event.groups.map(g => g.id), groupId => ({ groupId })) // prettier-ignore
+          groups: lists(event.groups.map(g => g.id), groupId => ({ groupId })), // prettier-ignore
+          places: St.history(event, rs, cfg)
         },
         rotation: rotationOf(event, cfg),
         awards: awardsOf(event, rs, cfg),

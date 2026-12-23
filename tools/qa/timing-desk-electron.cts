@@ -170,7 +170,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await click('[data-sh-adv=""]');
       // the status lights say it per stage
       await click('#mb-st');
-      assert.match(await text('#mb-status'), /5 of 5 stages timed/);
+      assert.match(await text('#mb-status'), /Timing · 5 stages\s+Every stage is timed/i);
       await click('#mb-st');
       // Board B goes: its key takes over; a role without a sensor
       await run(`Fake.set('B',false); const q=state.settings.stageSources; state.settings=await api.setSettings({stageSources:{...q,'twin-ridge':{...q['twin-ridge'],roles:q['twin-ridge'].roles.filter(r=>r.lane!==2)}}});`);
@@ -198,8 +198,6 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await click('[data-sh-close="virtual"]', 500);
       await page('diag');
       await shot('diag');
-      await page('overview');
-      await shot('laprace');
       // the picker of ports, with the ones in use
       await run(`void PortPicker.choose([{portId:'1',portName:'COM3',displayName:'Arduino Mega 2560',vendorId:0x2341,productId:0x42},{portId:'2',portName:'COM4',displayName:'USB Serial Port',vendorId:0x403,productId:0x6001},{portId:'3',portName:'COM6',displayName:'Standard serial over Bluetooth'},{portId:'4',portName:'COM7',displayName:'USB-SERIAL CH340',vendorId:0x1a86,productId:0x7523}],
         {used:[{name:'Hall board',usb:'2341:0042'},{name:'DS-200',usb:'0403:6001'}],fresh:['1A86:7523']}).then(x=>window.picked=x);`);

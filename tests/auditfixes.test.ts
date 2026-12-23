@@ -141,7 +141,7 @@ test('hardware: power off when the device comes back in a fault, at the finish a
   assert(
     has(
       code('renderer/hwdeskview.js'),
-      "(act === 'disconnect' || act === 'order' || act === 'use') && typeof raceKept === 'function' && raceKept()"
+      "(act === 'disconnect' || act === 'order') && typeof raceKept === 'function' && raceKept()"
     )
   );
   const HD = require('../renderer/hwdetect.js');

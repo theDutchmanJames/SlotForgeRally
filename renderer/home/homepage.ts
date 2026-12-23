@@ -194,9 +194,23 @@ const HomePageLib = (function (root: any) {
   const timingOf = (d: Data): SF.HomeCheck[] =>
     RallyCheck.stages(StageSources.views(state.settings || {}, stagesOf(d)), d.mode !== 'practice' && !!d.scene?.event.simulated);
   const net: { on: boolean; url: string; error: string; password: boolean; backup: SF.AutoBackupStatus | null } = { on: false, url: '', error: '', password: false, backup: null }; // prettier-ignore
-  /** what the lights of the main menu say about the rally on Home (null: Home was not read yet) */
-  function status(): SF.HomeStatus | null {
-    if (!data) return null;
+  // the live screens that something is wrong with
+  const troubles = () => {
+    if (typeof LiveHost === 'undefined') return [];
+    const set = LiveHost.set().screens;
+    return LiveHost.troubles().flatMap(t => {
+      const x = set.find(y => y.id === t.id);
+      return x ? [{ what: t.what, no: x.no, monitor: x.monitor?.no }] : [];
+    });
+  };
+  const network = (n: typeof net) => RallyCheck.network({ ...n, screens: HallControl.screens(), troubles: troubles(), now: wallNow() });
+  /** what the lights of the main menu say about the rally on Home (before Home was read: the stages of the database, what times them, and the network) */
+  function status(): SF.HomeStatus {
+    if (!data) {
+      const views = StageSources.views(state.settings || {}),
+        timed = RallyCheck.stages(views).filter(x => x.level !== 'bad').length;
+      return { name: '', running: false, stages: views.length, timed, timing: RallyCheck.timing(views), next: [], network: network({ ...net, on: !!state.settings?.netOn }), foot: '' }; // prettier-ignore
+    }
     const session = HallControl.session(),
       sc = session ? HallControl.scene() || data.scene : data.state === 'running' ? null : data.scene,
       list = sc ? sc.event.stages.map(HallTiming.own) : data.stages,
@@ -210,7 +224,7 @@ const HomePageLib = (function (root: any) {
       timed: lines.filter(x => x.level !== 'bad').length,
       timing: RallyCheck.timing(views, sim),
       next: HomeFacts.checks(sc, session ? 'running' : sc && data.state),
-      network: RallyCheck.network({ ...net, screens: HallControl.screens(), now: wallNow() }),
+      network: network(net),
       foot: RallyCheck.foot(data)
     };
   }
@@ -299,7 +313,6 @@ const HomePageLib = (function (root: any) {
     const [n, b] = await Promise.all([api.netStatus?.().catch(() => null), api.autoBackupStatus?.().catch(() => null)]);
     if (mine !== drawing) return;
     Object.assign(net, { on: !!n?.on, url: n?.urls?.[0]?.url || '', error: n?.error || '', password: !!n?.passwordSet, backup: b || null });
-    homeBackupFailed = !!(b?.on && b.ok === false);
     if (typeof MainBar !== 'undefined') MainBar.lights();
   }
   // the whole page from what was read

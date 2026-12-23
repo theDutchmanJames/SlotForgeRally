@@ -1,24 +1,12 @@
 'use strict';
-// 2.4.0: App Settings › Timing Hardware as a Timing Desk (renderer/hwdesk.js, hwdeskview.js, SlotForgeRestyle.md "Timing Desk"): the overview with the big card and
-// the live lanes, the interfaces as cards with Connect & use, the sections of an interface as tabs, Diagnostics behind a switch, the lane order found by driving
-// a car over each lane, the Forgotten devices, the DS serial settings remembered.
+// App Settings › Timing Hardware (renderer/hwdesk.js, hwdeskview.js): the big card of a DS or Trackmate, its sections as tabs, Diagnostics behind a switch, the
+// lane order found by driving a car over each lane, the Forgotten devices, the DS serial settings remembered. No page of a lap race any more.
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const D = require('../renderer/hwdesk.js');
 const { code, has } = require('./source.cjs');
 
-test('how an interface stands, and its card', () => {
-  const ctx = { chosen: 'trackmate', connected: { trackmate: true, ds: false }, remembered: { ds: 'remembered device' } };
-  assert.deepEqual(D.standing('trackmate', ctx), { tone: 'use', text: 'In use · connected' });
-  assert.deepEqual(D.standing('trackmate', { ...ctx, connected: {} }), { tone: 'warn', text: 'In use · not connected' });
-  assert.deepEqual(D.standing('ds', ctx), { tone: 'ready', text: 'Ready · remembered device' });
-  assert.deepEqual(D.standing('ds', { ...ctx, connected: { ds: true } }), { tone: 'ready', text: 'Connected · not counting laps' });
-  assert.deepEqual(D.standing('ds', { ...ctx, remembered: {} }), { tone: 'off', text: 'Not set up' });
-  const tm = D.cardHtml(D.deviceOf('trackmate'), D.standing('trackmate', ctx));
-  assert.match(tm, /class="hd-card use"/);
-  assert.doesNotMatch(tm, /data-hd-use/, 'the one in use has no Connect & use');
-  const ard = D.cardHtml(D.deviceOf('ds'), D.standing('ds', ctx), { primary: true });
-  assert.match(ard, /<button type="button" class="btn sm primary" data-hd-use="ds">Connect &amp; use<\/button>/);
+test('the devices with a page of their own here', () => {
   assert.deepEqual(
     D.DEVICES.map((d: { id: string }) => d.id),
     ['trackmate', 'ds'],
@@ -28,23 +16,21 @@ test('how an interface stands, and its card', () => {
   assert.deepEqual(D.deviceOf('ds').diag, ['guide', 'monitor', 'check'], 'the DS capture tools are Diagnostics');
 });
 
-test('the big card and the live lanes', () => {
+test('the big card', () => {
   const h = D.heroHtml({
-    id: 'none',
-    kicker: 'Timing hardware',
-    name: 'Nothing counts laps yet',
-    tone: 'none',
-    state: 'Laps are only counted by hand',
-    actions: [{ id: 'find', label: 'Find my interface', primary: true }]
+    id: 'trackmate',
+    slim: true,
+    kicker: 'Lap counter',
+    name: 'Trackmate',
+    tone: 'off',
+    state: 'Not connected',
+    facts: [['Lane 1 → stage 2', '']],
+    actions: [{ id: 'connect', label: 'Connect', primary: true }]
   });
-  assert.match(h, /<section class="hd-hero warn"/);
-  assert.match(h, /<h1>Nothing counts laps yet<\/h1>/);
-  assert.match(h, /data-hd-act="find"/);
-  const T = { hits: [3, 0], last: [9500, null], lap: [5214, null] };
-  const lanes = D.laneCardsHtml(T, { now: 10000, sensors: [0, 2] });
-  assert.match(lanes, /<b>Lane 1<\/b><span class="hd-led hit"/);
-  assert.match(lanes, /<div class="t">5\.214<\/div><small>last lap · just now<\/small><div class="sensor">sensor A · 3 crossings<\/div>/);
-  assert.match(lanes, /sensor C · 0 crossings/);
+  assert.match(h, /<section class="hd-hero slim "/);
+  assert.match(h, /<h1>Trackmate<\/h1>/);
+  assert.match(h, /Lane 1 → stage 2/);
+  assert.match(h, /data-hd-act="connect"/);
 });
 
 test('finding the lane order: one car over each lane in turn; what changes; a lane done again', () => {
@@ -81,10 +67,9 @@ test('forgotten devices, and the page: the desk in App Settings, section tabs, D
     ds = code('renderer/dsui.js');
   assert(has(app, 'return renderTimingDesk(box);'));
   assert(!app.includes("['other', 'Other']") && !app.includes('id="hw-use"'), 'no dropdown, no Other page');
-  assert(
-    has(view, 'if ((await setTimingHw(id)) === false) return;') && has(view, 'await DESK_CONNECT[id]();'),
-    'Connect & use: in use, then connect'
-  );
+  assert(has(view, 'await DESK_CONNECT[id]();'), 'Connect connects');
+  assert(has(view, "if (!tabs.some(t => t.id === state.hwSub)) state.hwSub = 'desk';"), 'a page that is gone opens the Timing Desk');
+  assert(!/lap race|Counts the laps|setTimingHw|timingChosen|overview/i.test(view), 'nothing here is about a lap race');
   assert(
     has(
       view,

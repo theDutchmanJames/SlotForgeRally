@@ -113,15 +113,15 @@ After every step: build, typecheck, eslint, the full suite, and `home`, `hall-co
 
 **A. Cut the ties, remove nothing.** Each is a commit of its own and leaves the lap race working.
 1. Done: the protections look at a rally as well (rally-guard).
-2. `homeBackupFailed` to Home; the lights of the main bar without `homestats`.
-3. `fmtTime`, `averageLaps`, `Distance.text`, `Stats.fmtMs`, `fmtDist`, `lapLength` to a small file without a race; the old names point to it.
-4. `widgetpreview.ts` and the tests of kept widgets on the rally sample.
-5. The voice without `eng`: what watches a lap race to a file of its own.
-6. `homegrid.ts`: places here, lap cards to `homecards.ts`.
-7. `screens.test` split into rally and lap race.
-8. Decided on `rally-plugins` (section 2); it comes with that merge.
+2. Done: `homeBackupFailed` to Home; the lights of the main bar without `homestats`.
+3. Done: `fmtTime`, `averageLaps`, `Distance.text`, `Stats.fmtMs`, `fmtDist`, `lapLength` to a small file without a race; the old names point to it.
+4. Done: `widgetpreview.ts` and the tests of kept widgets on the rally sample.
+5. Done: The voice without `eng`: what watches a lap race to a file of its own.
+6. Done: `homegrid.ts`: places here, lap cards to `homecards.ts`.
+7. Done: `screens.test` split into rally and lap race.
+8. Done with the merge of `rally-plugins` (section 2); the first interface goes in step D.
 
-**B. Close the last ways in.** Find without races, race setups and systems; `raceWith`; help links; the page Lap race of the hardware; the notice on Live Screens; `renderSetup` out of `app.ts`. The code is still there and tested. From here nobody can start a lap race.
+**B. Close the last ways in. Done.** Find without races, race setups and systems; `raceWith`; help links; the page Lap race of the hardware; the notice on Live Screens; `renderSetup` out of `app.ts`. The code is still there and tested. From here nobody can start a lap race.
 
 **C. The second screen and the old Home.** `#live`, `liveview`, `drivergrid`, the lap channels `live:*` of section 3, `/api/live`; then `landing`, `homecards`, `homestats` (storage reads it: move `weekStart`, `yearStart` first or do F.2 with it). `race.ts` still calls `LiveShare` and `HomeStats`: take those calls out here.
 
@@ -139,15 +139,18 @@ After every step: build, typecheck, eslint, the full suite, and `home`, `hall-co
 3. The entities of the lap race, as in E.3: schema, `ORDER`, `contentpacks.ts`, `record-cascades.ts`, types.
 4. The tables. Leave the rows and the version steps of the database file alone; do not drop tables of a file that exists. Keep `tests/oldsystems.test.ts` (WP8 step 4) with a row of every removed entity: open, save, move to SQLite, check a backup.
 
-**G. The plain forms.** The kinds of `rallyforms.ts` named in section 2, the fields of `events` and `rulebooks` in the form of `database.ts`, their part of `rallyschema.test`. This one depends on nothing and can go at any moment.
+**G. The plain forms. Done.** The kinds of `rallyforms.ts` named in section 2, the fields of `events` and `rulebooks` in the form of `database.ts`, their part of `rallyschema.test`. This one depends on nothing and can go at any moment.
 
 **H. Leftovers.** The lap-race lines in `docs/RALLY-TODO.md`, CSS (`raceclock.css`, `raceoverthemes.css`, parts of `allinone.css`, `statistics.css`, `styles.css`), icons, settings and their search, `types/`, `tools/formatted.json`, `tests/suite.cts`, the `.d.ts` of the lap race (`types/shared/race.d.ts`, `systems.d.ts`: Rally may use parts). Then the grep of UI-SPEC: "Race Setup", "Live Race", "lap race".
 
-## 6. Open questions for the user or the coordinator
+## 6. The questions, answered by the coordinator
 
-1. Plugins: answered by `rally-plugins`, both get a rally interface. Still open: may the first interface go completely in 1.0 (a plugin made for the lap race is then refused)?
-2. **Widgets of the lap race in a saved layout:** show an empty box with their name, or leave them out when the layout is opened?
-3. **A live screen with the page "home"** before a rally: the name of the rally and its start time, or nothing?
+1. The first plugin interface goes completely; a plugin made for it is refused with a message.
+2. **Widgets of the lap race in a saved layout:** in the editor a box with the name and "not in Rally" that can be taken out; on a live screen, a phone and in Hall Control nothing.
+   Opening and saving never drops one. Done (`notInRally` in `editor.ts`, `mount` in `widgetview.ts`, `tests/oldwidgets.test.ts`, `test:old-widgets:electron`). When E.2 takes the
+   kinds out of `widgets.ts`, their type, name and size must stay in a short list: without it such a widget is kept on saving, but there is no box to take out.
+3. **A live screen with the page "home"** before a rally: the name of the rally, its start time and the countdown in the look of the Home page; without a planned rally the club name
+   and the logo. Belongs to step C (`liveshow.ts`).
 
 ## 7. What is still open on other branches
 
@@ -161,25 +164,7 @@ As it was on 23 December 2026: what each branch has changed against `rally-fix` 
 | `rally-faults` | `main.ts`, `auto-backup.ts`, `backup.ts`, `backup-index.ts`; `renderer/`: `mainbar.ts`, `home/homepage.ts`, `home/rallyfind.ts`, `transferui.ts`, `help.ts`, `styles.css`, `hall/runreview.ts` |
 | `rally-lists` | `catalogue-read.ts`, `sqlite-catalogue.ts`; `renderer/`: `home/homepage.ts`, `database/manager.ts`, `database/catalogue.ts`, `library/librarypages.ts` |
 
-| Step | Waits for | Can start now |
-| --- | --- | --- |
-| A.1 | – | done |
-| A.2 `homeBackupFailed`, lights | `rally-faults` (`mainbar.ts`, `homepage.ts`), `rally-lists` (`homepage.ts`) | no |
-| A.3 `fmtTime` and the other helpers | – | **yes** |
-| A.4 `widgetpreview.ts` on the rally sample | – (`rallyadapt.ts` is read, not changed) | **yes** |
-| A.5 the voice without `eng` | – | **yes** |
-| A.6 `homegrid.ts`, `homecards.ts` | – | **yes** |
-| A.7 `screens.test` split | – | **yes** |
-| A.8 plugins | `rally-plugins` | no |
-| B last ways in | `rally-faults` (`mainbar.ts`, `rallyfind.ts`), `rally-plugins` (`livescreens.ts`) | only `hwdeskview.ts` and `renderSetup` in `app.ts`, and those after A |
-| C second screen, old Home | `rally-live` (`liveshow.ts`), `rally-plugins` and `rally-faults` (`main.ts`), `rally-plugins` (`index.html`, `livescreens.ts`); A.2, A.6 | no |
-| D race screen | `rally-plugins` (`pluginpages.ts`, `plugindisplay.ts`, `main.ts`, `index.html`), `rally-faults` (`main.ts`); C | no |
-| E.1 setup pages | `rally-plugins` (`index.html`), `rally-lists` (`database/manager.ts`); D | no |
-| E.2 lap widgets | `rally-plugins` (`rallyadapt.ts`, `rallywidgets.ts`), `rally-live` (`rallywidgets.ts`); A.3, A.4 | only its first test: a saved layout with every removed kind |
-| E.3 game systems, E.4 engine | `rally-plugins` (the plugin files), `rally-faults` (`transferui.ts`), `rally-lists` (`database/manager.ts`); D | no |
-| F storage | `rally-lists` (`catalogue-read.ts`, `sqlite-catalogue.ts`, `database/*`), `rally-faults` (`backup.ts`, `backup-index.ts`, `auto-backup.ts`); E | only `tests/oldsystems.test.ts` |
-| G plain forms | – (`rallyforms.ts`, `database.ts`, `rallyschema.test`: nobody has them open) | **yes** |
-| H leftovers | all four (`styles.css`, `index.html`, `help.ts`, `settingsindex.js`, `settings.d.ts`); everything before it | no |
+The next step is C.
 
 `tests/suite.cts`, `tools/formatted.json` and `package.json` are changed by almost every branch: a conflict there is a line in a list. The best start is A.3 to A.7 and G. B begins when
 `rally-faults` and `rally-plugins` are joined, C when `rally-live` is as well.

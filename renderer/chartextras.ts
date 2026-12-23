@@ -67,6 +67,7 @@
     );
     if (d.style === 'box') return { spreads: samples.map((a: number[]) => spread(a, d.whisker)) };
     if (d.style === 'hist') return { histogram: histogram(samples, Number(d.bin)) };
+    if (d.style === 'heat' && S.rallyChart) return { baselines: [], stageBests: S.stageBests || [] }; // (every stage has its own length)
     if (d.style === 'heat')
       return {
         baselines: samples.map((a: number[], _i: number) =>
@@ -80,6 +81,7 @@
               )
         )
       };
+    if (d.style === 'position' && S.rallyChart) return { through: through(cars, d, S.places) };
     if (d.style === 'position') return { positions: positions(cars, d.history) };
     if (d.style === 'track') {
       return {
@@ -161,6 +163,24 @@
     });
     return { rows, start: Math.min(...rows.map((r: SF.ChartStep[]) => r[0]?.time ?? Infinity)), end };
   }
+  // A rally: the places after every slot or stage, as the standings worked them out (rally/standings.ts history). Nothing is ranked here.
+  function through(cars: SF.ChartCar[], d: SF.ChartExtraDesign, P: SF.RallyPlaces | undefined) {
+    const byStage = d.places === 'stage' && !!P?.stage,
+      all = (byStage ? P!.stage! : P?.slot) || [],
+      points = d.history === 'all' ? all : all.slice(-Number(d.history));
+    return {
+      unit: byStage || (P && P.by !== 'slot') ? 'Stage' : 'Slot',
+      points,
+      rows: cars.map(c => points.map(p => p.at[c.driverId!] ?? null)),
+      last: Math.max(1, ...points.flatMap(p => Object.values(p.at)))
+    };
+  }
+  /** a chart of a rally without anything to show: when it starts */
+  const starts = (m: { places?: SF.RallyPlaces; d: { places?: string } }, position = false): string => {
+    if (!position) return 'This chart starts when the first cars have a time';
+    if (m.d.places === 'stage' && m.places?.by === 'slot') return 'This chart starts when every car has finished stage 1';
+    return `This chart starts when every ${m.places?.by === 'slot' ? 'group has finished its first slot' : m.places?.by === 'group' ? 'group has finished a stage' : 'car has finished a stage'}`; // prettier-ignore
+  };
   function thinSteps(row: SF.ChartStep[], pixels: number) {
     const step = Math.max(1, Math.ceil(row.length / Math.max(1, pixels))),
       out: SF.ChartStep[] = [];
@@ -250,7 +270,9 @@
     const values = series.flatMap((s: SF.ChartSeries) =>
       s.points.filter((p: SF.ChartPoint) => p.value !== null).map((p: SF.ChartPoint) => p.value)
     );
-    if (!values.length && !['track', 'position'].includes(d.style)) return empty('Waiting for eligible completed laps');
+    if (!values.length && !['track', 'position'].includes(d.style))
+      return empty(m.rally ? starts(m) : 'Waiting for eligible completed laps');
+    const LAPS = m.rally ? 'stages' : 'laps';
     const axis = (lo: number, hi: number) => {
       [0, 0.5, 1].forEach(k => {
         const x = L + k * P;
@@ -298,13 +320,13 @@
           s = series[i];
         parts.push(text(3, y + 4, short(s.name, Math.floor(L / 7))));
         if (!a) {
-          parts.push(text(L, y + 4, 'No eligible laps'));
+          parts.push(text(L, y + 4, m.rally ? 'No time yet' : 'No eligible laps'));
           return;
         }
         if (w >= 480) parts.push(text(w - 3, y + 4, a.median.toFixed(3) + ' s', 'end'));
         parts.push(
           line(x(a.min), y, x(a.max), y, `stroke="${s.color}" stroke-width="2"`),
-          `<rect x="${x(a.q1)}" y="${y - 8}" width="${Math.max(2, x(a.q3) - x(a.q1))}" height="16" rx="3" fill="${s.color}" fill-opacity=".45"><title>${esc(s.name)}: median ${a.median.toFixed(3)} s; middle 50% ${a.q1.toFixed(3)}–${a.q3.toFixed(3)}; ${a.n} laps</title></rect>`,
+          `<rect x="${x(a.q1)}" y="${y - 8}" width="${Math.max(2, x(a.q3) - x(a.q1))}" height="16" rx="3" fill="${s.color}" fill-opacity=".45"><title>${esc(s.name)}: median ${a.median.toFixed(3)} s; middle 50% ${a.q1.toFixed(3)}–${a.q3.toFixed(3)}; ${a.n} ${LAPS}</title></rect>`,
           line(x(a.median), y - 11, x(a.median), y + 11, `stroke="${s.color}" stroke-width="2"`)
         );
         [...new Map(a.outliers.map((v: number): [number, number] => [Math.round(x(v)), v])).values()].forEach((v: number) =>
@@ -328,12 +350,12 @@
         parts.push(
           text(3, y - row / 2 + 4, short(s.name, Math.floor(L / 7))),
           line(L, y, L + P, y),
-          text(L, y - row + 13, `0–${max.toFixed(d.frequency === 'percent' ? 1 : 0)}${d.frequency === 'percent' ? '%' : ' laps'}`)
+          text(L, y - row + 13, `0–${max.toFixed(d.frequency === 'percent' ? 1 : 0)}${d.frequency === 'percent' ? '%' : ' ' + LAPS}`)
         );
         a.forEach((v: number, k: number) => {
           const height = (v / max) * Math.max(5, row - 22);
           parts.push(
-            `<rect x="${L + (k * P) / g.size}" y="${y - height}" width="${Math.max(0.2, P / g.size - 1)}" height="${height}" fill="${s.color}" fill-opacity=".8"><title>${(g.start + k * g.width).toFixed(3)} to ${(g.start + (k + 1) * g.width).toFixed(3)} s: ${g.counts[i][k]} laps${d.frequency === 'percent' ? ' (' + v.toFixed(1) + '%)' : ''}</title></rect>`
+            `<rect x="${L + (k * P) / g.size}" y="${y - height}" width="${Math.max(0.2, P / g.size - 1)}" height="${height}" fill="${s.color}" fill-opacity=".8"><title>${(g.start + k * g.width).toFixed(3)} to ${(g.start + (k + 1) * g.width).toFixed(3)} s: ${g.counts[i][k]} ${LAPS}${d.frequency === 'percent' ? ' (' + v.toFixed(1) + '%)' : ''}</title></rect>`
           );
         });
       });
@@ -344,36 +366,70 @@
         count = Math.max(1, m.last - from + 1),
         cell = P / count;
       let span = 0.05;
+      const baseOf = (i: number, lap: number): number | null => (m.stageBests ? m.stageBests[lap - 1] : m.baselines[i]) ?? null;
       series.forEach((s: SF.ChartSeries, i: number) =>
         s.points.forEach((p: SF.ChartPoint) => {
-          if (p.lap >= from && p.value !== null && m.baselines[i]) span = Math.max(span, Math.abs(p.value - m.baselines[i]));
+          const b = baseOf(i, p.lap);
+          if (p.lap >= from && p.value !== null && b) span = Math.max(span, Math.abs(p.value - b));
         })
       );
       series.forEach((s: SF.ChartSeries, i: number) => {
         const y = T + (i * (B - T)) / n,
-          hh = (B - T) / n - 3,
-          base = m.baselines[i];
+          hh = (B - T) / n - 3;
         parts.push(text(3, y + hh / 2 + 4, short(s.name, Math.floor(L / 7))));
         for (let lap = from; lap <= m.last; lap++) {
           const p = s.points[lap - m.from],
             v = p?.value,
+            base = baseOf(i, lap),
             x = L + (lap - from) * cell,
             diff = v != null && base ? v - base : null;
           const fill = diff === null ? 'var(--line)' : diff < 0 ? '#289cc8' : '#e1a345',
             opacity = diff === null ? 0.45 : 0.14 + (0.72 * Math.abs(diff)) / span;
           parts.push(
-            `<rect x="${x + 1}" y="${y}" width="${Math.max(1, cell - 2)}" height="${hh}" rx="3" fill="${fill}" fill-opacity="${opacity}"><title>Lap ${lap}: ${v == null ? p?.reason || 'No lap' : v.toFixed(3) + ' s'}${base ? ' · reference ' + base.toFixed(3) + ' s' : ' · no reference'}</title></rect>`
+            `<rect x="${x + 1}" y="${y}" width="${Math.max(1, cell - 2)}" height="${hh}" rx="3" fill="${fill}" fill-opacity="${opacity}"><title>${m.rally ? 'Stage' : 'Lap'} ${lap}: ${v == null ? (m.rally ? 'no time' : p?.reason || 'No lap') : v.toFixed(3) + ' s'}${base ? ' · reference ' + base.toFixed(3) + ' s' : ' · no reference'}</title></rect>`
           );
           if (d.labels) parts.push(text(x + cell / 2, y + hh / 2 + 4, v == null ? '—' : v.toFixed(3), 'middle'));
           else if (v == null && d.excluded) parts.push(text(x + cell / 2, y + hh / 2 + 4, '×', 'middle'));
         }
       });
       [from, ...(count > 1 ? [m.last] : [])].forEach(l => parts.push(text(L + (l - from + 0.5) * cell, B + 19, l, 'middle')));
-      note = `Laps ${from}–${m.last} · blue faster / amber slower · ${d.heatReference === 'track' ? 'track target' : 'driver median'}${m.baselines.some((v: number) => !v) ? ' unavailable' : ''}`;
+      note = m.rally
+        ? `Stages ${from}–${m.last} · the darker, the slower than the best time of the stage`
+        : `Laps ${from}–${m.last} · blue faster / amber slower · ${d.heatReference === 'track' ? 'track target' : 'driver median'}${m.baselines.some((v: number) => !v) ? ' unavailable' : ''}`;
+    } else if (d.style === 'position' && m.rally) {
+      const t: ReturnType<typeof through> = m.through,
+        k = t.points.length;
+      if (!t.rows.some(row => row.some(r => r !== null))) return empty(starts(m, true));
+      const x = (i: number) => L + (k > 1 ? i / (k - 1) : 0.5) * P,
+        y = (r: number) => T + ((r - 1) / Math.max(1, t.last - 1)) * (B - T),
+        every = Math.max(1, Math.ceil((15 * Math.max(1, t.last - 1)) / (B - T))),
+        skip = Math.max(1, Math.ceil((k * 46) / P));
+      for (let r = 1; r <= t.last; r += every) parts.push(line(L, y(r), w - R, y(r)), text(L - 10, y(r) + 4, r, 'end'));
+      t.points.forEach((p, i) => {
+        if ((k - 1 - i) % skip === 0) parts.push(text(x(i), B + 19, p.now ? 'Now' : `${t.unit} ${p.n}`, k === 1 ? 'middle' : !i ? 'start' : i === k - 1 ? 'end' : 'middle')); // prettier-ignore
+      });
+      t.rows.forEach((row, i) => {
+        const s = series[i],
+          name = (j: number) => {
+            const p = t.points[j],
+              r = row[j]!,
+              b = p.blocks.filter(b => b[1] < r).at(-1) || ['', 0];
+            return `${s.name} · ${p.now ? 'now' : `after ${t.unit.toLowerCase()} ${p.n}`}: ${b[0]}${r - b[1]}`;
+          };
+        row.forEach((r, j) => {
+          if (r === null) return;
+          const from = j ? row[j - 1] : null;
+          // (dashed: one of its ends is a place while the groups had run different stages)
+          if (from !== null) parts.push(`<line x1="${x(j - 1)}" y1="${y(from)}" x2="${x(j)}" y2="${y(r)}" stroke="${s.color}" stroke-width="${d.thickness}"${t.points[j].open || t.points[j - 1].open ? ' stroke-dasharray="6 4"' : ''}/>`); // prettier-ignore
+          parts.push(`<circle cx="${x(j)}" cy="${y(r)}" r="${Math.max(3, Number(d.thickness))}" fill="${s.color}"><title>${esc(name(j))}</title></circle>`); // prettier-ignore
+        });
+      });
+      note = t.points.some(p => p.open)
+        ? 'Dashed places are provisional: the groups had run different stages.'
+        : `Place in the standings after each ${t.unit.toLowerCase()}`;
     } else if (d.style === 'position') {
       const p = m.positions;
-      if (!Number.isFinite(p.start))
-        return empty(m.rally ? 'This chart starts when the cars have a time on every stage' : 'Waiting for confirmed crossings');
+      if (!Number.isFinite(p.start)) return empty('Waiting for confirmed crossings');
       const x = (t: number) => L + ((t - p.start) / Math.max(0.001, p.end - p.start)) * P,
         y = (r: number) => T + ((r - 1) / Math.max(1, n - 1)) * (B - T);
       for (let r = 1; r <= n; r++) parts.push(line(L, y(r), w - R, y(r)), text(L - 10, y(r) + 4, r, 'end'));
@@ -447,7 +503,7 @@
     });
     node.chartTrackFrame = { model: m, stamp, at: now, svg, viewBox, motion: d.motion };
   }
-  const api = { styles, quantile, spread, histogram, model, positions, thinSteps, progress, geometry, point, html, update };
+  const api = { starts, styles, quantile, spread, histogram, model, positions, thinSteps, progress, geometry, point, html, update };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartExtras = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

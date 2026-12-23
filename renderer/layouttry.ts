@@ -102,7 +102,7 @@ const LayoutTry = (() => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val'),
         def = w && Widgets.def(w.type);
-      if (!val || !def || def.button) return;
+      if (!val || !def || def.button || notInRally(def)) return;
       // (one content() call gives the words and the colour; previewOf would make the same call for the words alone)
       const o =
           ctx && typeof WidgetPreview !== 'undefined' ? WidgetPreview.content({ ...w, lane: w.lane || 0, previewContext: ctx }) : null,
@@ -235,38 +235,6 @@ const LayoutTry = (() => {
       .map(u => `<span class="lt-pill">${esc(u.name)} · ${(SCREEN as Record<string, string>)[u.screen]}</span>`)
       .join('')}${list.length > 4 ? `<span class="lt-pill">+${list.length - 4}</span>` : ''}`;
   }
-  // the chip in the editor: the race setups, each opens its form
-  async function chip(ed: SF.LayoutEditing, host: HTMLElement | null) {
-    if (!host || !ed.id || inRally(ed)) return; // (a rally layout is picked per screen in Live Screens)
-    const list = LayoutCheck.usedBy(await setups(), ed.id);
-    if (state.editing !== ed) return;
-    host.querySelector('.lt-used')?.remove();
-    const names = [...new Set(list.map(u => u.id))].length;
-    host.insertAdjacentHTML(
-      'afterbegin',
-      `<details class="lt-used"><summary>${ico('setup')}${names ? `Used by ${names} race ${names === 1 ? 'setup' : 'setups'}` : 'Not used yet'}</summary><div class="lt-usedlist">${
-        list.length
-          ? list
-              .map(
-                u =>
-                  `<button type="button" data-lt-setup="${esc(u.id)}"><b>${esc(u.name)}</b><small>${(SCREEN as Record<string, string>)[u.screen]}</small></button>`
-              )
-              .join('')
-          : '<p>No race setup uses this layout. Choose it in a race setup, under Timing Page/Race Screen.</p>'
-      }</div></details>`
-    );
-    host.querySelector('.lt-used').onclick = async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {
-      const b = ev.target.closest && ev.target.closest('[data-lt-setup]');
-      if (!b) return;
-      if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return;
-      const rec = (await setups(true)).find(s => s.id === b.dataset.ltSetup);
-      state.editing = null;
-      state.tab = 'setup';
-      state.setupSub = 'setups';
-      await render();
-      if (rec && typeof openForm === 'function') openForm('racesetups', rec);
-    };
-  }
   // the cards of the list: who uses each layout
   async function cards(box: HTMLElement, layouts: SF.LayoutListItem[]) {
     const all = await setups(true);
@@ -359,7 +327,6 @@ const LayoutTry = (() => {
     refreshWarn,
     bad,
     usedLine,
-    chip,
     cards,
     askDelete,
     remove,

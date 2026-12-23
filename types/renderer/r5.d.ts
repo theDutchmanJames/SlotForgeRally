@@ -44,27 +44,6 @@ declare namespace SF {
     drivers?: MultiClassItem[];
     teams?: (MultiClassItem & { drivers?: string[] })[];
   }
-  /** a row of a saved race's standings as Find reads it (findindex.ts raceFacts): best is the best lap (ms; 0 or missing reads as none) */
-  interface FindRaceRow {
-    pos?: number;
-    best: number;
-    driverId?: string;
-    carId?: string;
-    driverName?: string;
-    carName?: string;
-    teamName?: string;
-    laps?: number;
-    /** (a driver's or a car's best: the track it was on) */
-    track?: string;
-  }
-  /** the saved races of a driver, a car or a track (findindex.ts build: per) */
-  interface FindStat {
-    races: number;
-    wins: number;
-    best: FindRaceRow | null;
-    /** the date of the newest race */
-    last: string;
-  }
   /** a thing Find can find, as it is given to the index (findindex.ts build add, mainbar.ts pages and actions): its kind, title (t), line
    * (sub) and the facts its preview shows, by name */
   interface FindEntry {
@@ -101,9 +80,6 @@ declare namespace SF {
   /** what the index asks the page (mainbar.ts ctxOf): the title of a record, the unit of lengths, a track's lane lengths and a championship's state */
   interface FindContext {
     titleOf?(e: string, x: unknown): string;
-    unit?: string;
-    lengths?: ((t: Track) => unknown[]) | null;
-    champ?(c: unknown): { leader?: string; next?: string; driven?: number } | null | undefined;
   }
   /** how Find searches (findindex.ts search): a chip, the keys opened lately, the settings that match, how many, and the thing whose races are listed */
   interface FindSearchOptions {
@@ -210,6 +186,8 @@ declare namespace SF {
     excluded?: boolean;
     thickness?: unknown;
     patterns?: boolean;
+    /** Position History in a rally: after each slot, or after each stage */
+    places?: string;
   }
   /** what a chart is drawn for (chartwidgets.ts): the track, the race and the time now; preview: the editor's made-up race */
   interface ChartExtraState {
@@ -217,6 +195,10 @@ declare namespace SF {
     eng: Race & { rivals?: ChartCar[] };
     preview?: boolean;
     now: number;
+    /** a rally: the places after every slot and stage, and the best time of each stage (s) */
+    rallyChart?: boolean;
+    places?: RallyPlaces;
+    stageBests?: (number | null)[];
   }
   /** what the earlier rounds of a championship left behind for a participant of the race (season.ts pastFrom): laps, best lap, the lap times
    * that count, the time raced with (t0) and without (t1) the corrections, and the metres when every lap's lane length is known */

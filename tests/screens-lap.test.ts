@@ -2878,11 +2878,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       asg: run('state.settings.assignments'),
       net: run('state.settings.netOn')
     };
-    // (2.4.0, Status Lights) the chips of Home are in the drop-down of the status lights of the main menu: status() opens it and reads it, item() is a line in it
-    const status = () => {
-        run('MainBar.openStatus()');
-        return E('mb-status').innerHTML;
-      },
+    // the checks before a lap race (racecheck.ts), from what this Home sees: the main menu is about the rally now and does not show them any more.
+    // status() is their list, item() a line in it
+    const status = () =>
+        run<string>(`RaceCheck.panelHtml(RaceCheck.build({ ...(state.raceCheckInput || {}), chips: HomeStats.chips({
+          ...(state.raceCheckChips || {}),
+          hardware: Hardware.timingChosen(state.settings),
+          ds: DsTiming.link.connected,
+          trackmate: !!Trackmate.link.connected,
+          netOn: !!state.settings.netOn,
+          unused: unusedTimingConnected(state.settings).map(id => TIMING_NAMES[id] || id)
+        }) }))`),
       item = (lvl: string, text: string) =>
         `<li class="${lvl}"><i aria-hidden="true">${({ ok: '✓', bad: '!', warn: 'i', off: '–' } as Record<string, string>)[lvl]}</i><span>${text}`;
     const home = async () => {

@@ -140,6 +140,86 @@ test('a car missing a compared stage goes to the end of its block', () => {
   assert.equal(rows[14].label, 'C1');
 });
 
+// ---- the places after every slot ----
+const placesNow = (runs: Result[], c = cfg, when = 'now') => S.history(F.event(when), runs, c);
+// the rank of the list: the blocks below each other
+const inList = (st: { blocks: { id: string }[]; rows: (Row & { block: string })[] }) => {
+  const out: Record<string, number> = {};
+  let above = 0;
+  for (const b of st.blocks) {
+    const list = st.rows.filter(r => r.block === b.id && r.pos !== null);
+    for (const r of list) out[r.entryId] = above + r.pos!;
+    above += list.length;
+  }
+  return out;
+};
+
+test('the places after every slot, while the groups differ: ranked as the standings page did then', () => {
+  const p = placesNow(F.results('now'));
+  assert.deepEqual([p.by, p.slot.map((x: { n: number; open: boolean }) => [x.n, x.open])], ['slot', [[1, true], [2, true], [3, true]]]); // prettier-ignore
+  // after slot 1 every group had another stage behind it: four blocks, group A with the most cars first
+  assert.deepEqual(p.slot[0].blocks, [['', 0], ['B', 7], ['C', 14], ['D', 18]]); // prettier-ignore
+  const stageOne = S.stageResults(F.event('now'), F.results('now'), cfg, 1, { filter: { groupId: 'A' } });
+  assert.deepEqual(stageOne.map((r: Row) => p.slot[0].at[r.entryId]), [1, 2, 3, 4, 5, 6, 7]); // prettier-ignore
+  // the standings that stopped after a slot, and the ones that run now
+  for (const k of [1, 2, 3]) assert.deepEqual(p.slot[k - 1].at, inList(S.standings(F.event('now'), F.results('now'), cfg, { at: k })), 'slot ' + k); // prettier-ignore
+  assert.deepEqual(p.slot[2].at, inList(S.standings(F.event('now'), F.results('now'), cfg)));
+});
+
+test('the places at the end: one block, no longer provisional, the final standings', () => {
+  const p = placesNow(F.results('final'), cfg, 'final'),
+    st = S.standings(F.event('final'), F.results('final'), cfg);
+  assert.deepEqual(p.slot.map((x: { open: boolean }) => x.open), [true, true, true, true, false]); // prettier-ignore
+  for (const last of [p.slot[4], p.stage[4]]) assert.deepEqual(last.at, inList(st));
+});
+
+test('before a slot is complete there is no place, and a stage counts once every car has run it', () => {
+  const p = placesNow([]);
+  assert.deepEqual([p.slot, p.stage], [[], []]);
+  assert.equal(placesNow(F.results('now')).stage.length, 0, 'group D has not run stage 2');
+  const final = placesNow(F.results('final'), cfg, 'final').stage;
+  // after stage 1 the order of the stage itself
+  assert.deepEqual(
+    S.stageResults(F.event('final'), F.results('final'), cfg, 1).map((r: Row) => final[0].at[r.entryId]),
+    S.stageResults(F.event('final'), F.results('final'), cfg, 1).map((r: Row) => r.pos)
+  );
+});
+
+test('a correction or a penalty redraws the past slots', () => {
+  const runs: Result[] = F.results('now'),
+    was = placesNow(runs);
+  assert.deepEqual([was.slot[0].at.e3, was.slot[1].at.e3, was.slot[2].at.e3], [1, 1, 1]);
+  const now = runs.map(r => (r.runId === 'e3@1' ? { ...r, penalties: [...r.penalties, { label: 'Late', us: 60000000 }] } : r)),
+    p = placesNow(now);
+  assert.deepEqual([p.slot[0].at.e3, p.slot[1].at.e3], [7, 7], 'last of its group from slot 1 on');
+  assert.deepEqual(p.slot[2].at, inList(S.standings(F.event('now'), now, cfg)));
+  assert.deepEqual(was.slot[0].blocks, p.slot[0].blocks);
+});
+
+test('the rule of the rulebook counts for the past too: ranked on the stages done, with the running slot last', () => {
+  const c = F.cfg({ results: { whileRunning: 'stagesDone' } }),
+    p = placesNow(F.results('now'), c);
+  assert.deepEqual(p.slot.map((x: { n: number; now?: boolean }) => [x.n, !!x.now]), [[1, false], [2, false], [3, false], [4, true]]); // prettier-ignore
+  assert.ok(
+    p.slot.every((x: { blocks: unknown[]; open: boolean }) => x.blocks.length === 1 && x.open),
+    'one list, still provisional'
+  );
+  assert.deepEqual(p.slot[3].at, inList(S.standings(F.event('now'), F.results('now'), c)));
+});
+
+test('with one group or a free order the places go stage by stage', () => {
+  const { event, runs } = small([[10, 12, 10], [11, 10, 13], [12, 11, 11]]); // prettier-ignore
+  const p = S.history(event, runs, F.cfg(none));
+  assert.deepEqual([p.by, p.stage], ['all', undefined]);
+  assert.deepEqual(p.slot.map((x: { n: number; open: boolean; at: object }) => [x.n, x.open, x.at]), [
+    [1, false, { x1: 1, x2: 2, x3: 3 }],
+    [2, false, { x1: p.slot[1].at.x1, x2: 1, x3: 3 }],
+    [3, false, { x1: 1, x2: p.slot[2].at.x2, x3: p.slot[2].at.x3 }]
+  ]); // prettier-ignore
+  const half = S.history(event, runs.filter((r: { runId: string }) => r.runId !== 'x3@2'), F.cfg(none)); // prettier-ignore
+  assert.deepEqual(half.slot.map((x: { n: number }) => x.n), [1, 3], 'stage 2 waits for its last car'); // prettier-ignore
+});
+
 test('stagesDone ranks everyone together: more stages first, then the total', () => {
   const st = S.standings(F.event('now'), F.results('now'), F.cfg({ results: { whileRunning: 'stagesDone' } }));
   assert.equal(st.blocks.length, 1);
