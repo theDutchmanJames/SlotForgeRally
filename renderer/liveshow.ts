@@ -33,13 +33,24 @@ const LiveShowLib = (function (root: any) {
   };
   const cache = new Map<string, SF.WidgetLayout>();
   let stored: SF.WidgetLayout[] = [];
+  // the club's designs of a chart and of a leaderboard's rows, and its picture sets: a widget finds its own by id, as on the race screen
+  let designs: Record<'chartDesigns' | 'rowDesigns' | 'imageSets', unknown[]> = { chartDesigns: [], rowDesigns: [], imageSets: [] };
   const isRally = (l: SF.WidgetLayout) => l.widgets.length > 0 && RallyEditor.isRally(l);
-  /** reads the club's own layouts (Customization); they are used when they hold rally widgets */
+  /** reads the club's own layouts (Customization), which are used when they hold rally widgets, and its designs */
   async function load(): Promise<void> {
     try {
       stored = ((await api.list('layouts')) as unknown as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
     } catch (e) {
       console.error('The layouts could not be read:', e);
+    }
+    try {
+      // (a phone or browser may not read the picture sets: they are drawn without)
+      const [chartDesigns, rowDesigns, imageSets] = await Promise.all([api.list('chartdesigns'), api.list('rowdesigns'), api.web ? [] : api.list('imagesets')]), // prettier-ignore
+        now = { chartDesigns, rowDesigns, imageSets } as typeof designs;
+      // (the same objects as long as nothing changed: a chart that is drawn is kept by its design)
+      if (JSON.stringify(now) !== JSON.stringify(designs)) designs = now;
+    } catch (e) {
+      console.error('The designs could not be read:', e);
     }
     cache.clear();
   }
@@ -101,7 +112,8 @@ const LiveShowLib = (function (root: any) {
   // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second.
   // The large parts of a plugin's widget (its copy, the first look at it, the drawing: up to 20 ms for one that is full) each start a frame.
   const DRAW = 8,
-    READY = 16;
+    READY = 16,
+    MISSES = 5;
   /** a widget of a window */
   interface One {
     list: [any]; // any: the mounted widget, in a list of its own as LiveCanvas.paint takes it
@@ -120,6 +132,8 @@ const LiveShowLib = (function (root: any) {
     size: string;
     moved: boolean;
     resized: boolean;
+    /** how often in a row its size was not known when it was drawn (its box had just changed): it is got ready again, and in the end drawn whatever that takes */
+    missed: number;
   }
   /** a page: its widgets, and what they are drawn with */
   interface Page {
@@ -237,7 +251,8 @@ const LiveShowLib = (function (root: any) {
               at: 0,
               size: '',
               moved: true,
-              resized: false
+              resized: false,
+              missed: 0
             })),
             look: { rallyScreen, layout: l }
           }
@@ -262,7 +277,7 @@ const LiveShowLib = (function (root: any) {
       }
       if (nodes && f) {
         const l = layout(view!.layout)!,
-          S: any = { eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand }; // any: the state of Timing's canvas, of which rally widgets read their own part
+          S: any = { ...designs, eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand }; // any: the state of Timing's canvas, of which rally widgets read their own part
         if (o.base || o.every) nodes.update(S);
         else draw(S, now);
       }
@@ -289,9 +304,14 @@ const LiveShowLib = (function (root: any) {
         const n = one.list[0];
         one.work?.return();
         if (one.resized) n.last = n.inputKey = null; // (the canvas fits a widget again when it draws it again)
-        one.resized = false;
         n.hold = hold;
-        LiveCanvas.paint(one.list, S);
+        const paintIt = () => LiveCanvas.paint(one.list, S);
+        if (one.missed < MISSES) one.resized = RallyWidgets.quickly(paintIt);
+        else {
+          one.resized = false;
+          paintIt();
+        }
+        one.missed = one.resized ? one.missed + 1 : 0;
         n.hold = null;
         if (hold) clocks(one); // (its times are those of now)
         Object.assign(one, { work: null, out: null, ready: false, fonts, drawn: true, at: since });
@@ -476,7 +496,13 @@ const LiveShowLib = (function (root: any) {
       api.onRallyInfo!(again);
     } else {
       api.onScreenSet(set);
-      api.onHomeChanged(() => load().then(() => show.view()?.what === 'idle' && show.again()));
+      // (Home was drawn again, or a layout or a design was saved)
+      api.onHomeChanged(async () => {
+        const v = show.view(),
+          was = JSON.stringify(v && layout(v.layout));
+        await load();
+        if (v?.what === 'idle' || JSON.stringify(v && layout(v.layout)) !== was) show.again();
+      });
       api.onSettingsChanged(async () => {
         state.settings = await api.getSettings();
         applyTheme();
@@ -484,6 +510,8 @@ const LiveShowLib = (function (root: any) {
         show.again();
       });
     }
+    // (what was changed after it asked for its settings, and before it listened)
+    void read().then(set);
     // the pointer hides after a moment; Esc goes back to a window, F11 or a double click is full screen
     let hide: ReturnType<typeof setTimeout> | null = null;
     function pointer() {
@@ -511,7 +539,7 @@ const LiveShowLib = (function (root: any) {
     }, 1000);
   }
 
-  const pub = { create, follow, mountWindow, load, layout, choices, nameOf, noteOf, needsStage };
+  const pub = { create, follow, mountWindow, load, designs: () => designs, layout, choices, nameOf, noteOf, needsStage };
   root.LiveShow = pub;
   if (typeof module !== 'undefined') module.exports = pub;
   return pub;

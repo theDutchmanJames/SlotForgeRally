@@ -1515,6 +1515,18 @@ const RallyWidgetsLib = (function (root: any) {
     while (!r.done) r = tries.next();
     return r.value;
   }
+  // (set while a live window draws: fit() then searches nothing, which can take 100 ms, but says that it did not know the size)
+  let quick: { missed: boolean } | null = null;
+  /** Draws without searching for a size: a widget of which the size is not known keeps the one it had. Gives whether there was one, to be got ready. */
+  function quickly(draw: () => void): boolean {
+    const q = (quick = { missed: false });
+    try {
+      draw();
+    } finally {
+      quick = null;
+    }
+    return q.missed;
+  }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
    *  without a size it would do so at the size of the page around it, for nothing. */
   function expect(host: HTMLElement | null | undefined) {
@@ -1555,6 +1567,12 @@ const RallyWidgetsLib = (function (root: any) {
         sized.set(host, { key, ...was });
         return was.ok;
       }
+    }
+    const kept = hints.get(host) || had?.size;
+    if (quick && kept) {
+      quick.missed = true;
+      set(kept);
+      return !el?.classList.contains('wf-crowded');
     }
     // how much too large it is, as a factor
     const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
@@ -1608,8 +1626,10 @@ const RallyWidgetsLib = (function (root: any) {
   // widget is still fitted by itself, so it looks the same with and without.)
   const LETTERS = 12;
   // the letters that were drawn by font and size, and the drawings that were got ready before (a page that comes back is ready at once)
+  // (the browser forgets fonts that are on no page, the oldest first, once there are some 250 of them: this list forgets sooner)
+  const FONTS = 150;
   const letters = new Map<string, Set<string>>(),
-    ready = new Map<string, number>();
+    ready = new Map<string, { size: number; styles: Styles }>();
   let fonts = -1;
   root.document?.fonts?.addEventListener?.('loadingdone', (e: FontFaceSetLoadEvent) => {
     // (what was drawn with another font while this one loaded)
@@ -1620,7 +1640,6 @@ const RallyWidgetsLib = (function (root: any) {
     // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output
     const now = root.Frame?.fontEpoch?.() ?? 0;
     if (now !== fonts || ready.size > 400) ready.clear();
-    if (letters.size > 2000) letters.clear();
     fonts = now;
     if (out && html.startsWith('<div class="plugin-view"')) return yield* preparePlugin(n, out);
     const known = [
@@ -1632,8 +1651,17 @@ const RallyWidgetsLib = (function (root: any) {
       html.replace(/\d/g, '0')
     ].join('|');
     hints.delete(n.val);
-    if (ready.has(known)) {
-      hints.set(n.val, ready.get(known)!);
+    const was = ready.get(known);
+    if (was) {
+      if (!was.size || !n.el.parentElement) return;
+      hints.set(n.val, was.size);
+      const probe = probeOf();
+      try {
+        n.el.parentElement.append(probe);
+        yield* drawLetters(probe, was.styles, was.size);
+      } finally {
+        probe.remove();
+      }
       return;
     }
     const el = n.el.cloneNode(false) as HTMLElement,
@@ -1657,7 +1685,7 @@ const RallyWidgetsLib = (function (root: any) {
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
-      ready.set(known, size || 0);
+      ready.set(known, { size: size || 0, styles });
       if (size) hints.set(n.val, size);
       yield;
     } finally {
@@ -1720,8 +1748,10 @@ const RallyWidgetsLib = (function (root: any) {
     for (const s of styles.values()) {
       const px = Math.round(s.share * size * 100) / 100,
         key = Object.values(s.css).join('|') + '|' + px;
-      let had = letters.get(key);
-      if (!had) letters.set(key, (had = new Set()));
+      const had = letters.get(key) || new Set<string>();
+      letters.delete(key);
+      letters.set(key, had); // (the one used last is last)
+      if (letters.size > FONTS) letters.delete(letters.keys().next().value!);
       const fresh = [...s.letters].filter(c => !had.has(c));
       for (let i = 0; i < fresh.length; i += LETTERS) {
         const some = fresh.slice(i, i + LETTERS),
@@ -1801,6 +1831,7 @@ const RallyWidgetsLib = (function (root: any) {
     fit,
     prepare,
     expect,
+    quickly,
     register,
     registered: () => done,
     commandOf,

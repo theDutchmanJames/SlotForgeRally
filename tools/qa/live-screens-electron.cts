@@ -553,8 +553,16 @@ async function go(win: Electron.BrowserWindow) {
     for (const t of tasks) console.log('LONG in a window that opens', JSON.stringify(t));
     worked.push(most);
   }
+  // (a change that comes while a window still loads reaches it too)
+  for (const id of ['rally-matrix', 'rally-standings', 'rally-matrix', 'rally-hall-overview']) {
+    hallWin.webContents.reload();
+    await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+    await show(id);
+    await until(id + ' on a window that was loading', () => js(hallWin, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]');`), 30000); // prettier-ignore
+  }
   {
-    const sizes = [[1280, 720], [1600, 900], [960, 1080], full]; // prettier-ignore
+    // (three times: the browser forgets the fonts of the sizes before)
+    const sizes = [1, 2, 3].flatMap(() => [[1280, 720], [1600, 900], [960, 1080], full]); // prettier-ignore
     const { tasks, most } = await traced(hallWin, async () => {
       for (const [w, h] of sizes) {
         hallWin.setContentSize(w, h);

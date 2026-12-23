@@ -112,3 +112,17 @@ test('the id of a screen cannot be guessed', () => {
   assert.equal(ids.size, 200);
   for (const id of ids) assert.match(id as string, /^s[0-9a-f]{24}$/);
 });
+test('the saved designs of charts and rows go with the layouts; the same objects as long as nothing changed', async () => {
+  const had = g.api.list,
+    rows: Any = { chartdesigns: [{ id: 'c1' }], rowdesigns: [{ id: 'w1' }], imagesets: [{ id: 'i1' }] };
+  g.api.list = async (e: string) => structuredClone(rows[e] || []);
+  await Show.load();
+  const one = Show.designs();
+  assert.deepEqual(one, { chartDesigns: rows.chartdesigns, rowDesigns: rows.rowdesigns, imageSets: rows.imagesets });
+  await Show.load();
+  assert.equal(Show.designs(), one);
+  rows.chartdesigns[0].name = 'Other';
+  await Show.load();
+  assert.equal(Show.designs().chartDesigns[0].name, 'Other');
+  g.api.list = had;
+});
