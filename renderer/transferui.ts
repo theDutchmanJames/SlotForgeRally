@@ -176,6 +176,7 @@ function trFileName(first: string, n: number) {
 function autoBackupText(st: SF.AutoBackupStatus | null | undefined) {
   if (!st) return '';
   if (st.running) return 'Making a backup now…';
+  if (st.waiting) return 'A backup is due. It is made as soon as no car is driving.';
   const last = st.lastAt ? new Date(st.lastAt).toLocaleString() : '';
   if (st.ok === false)
     return `The last automatic backup failed${st.failedAt ? ' (' + new Date(st.failedAt).toLocaleString() + ')' : ''}: ${st.error}${last ? ' The last good one is from ' + last + '.' : ''}`;
@@ -189,7 +190,7 @@ function bvScheduleHtml(st: SF.AutoBackupStatus | null | undefined) {
     <div class="bv-sched"><label>How often<span class="bs-gearsel" role="group"><button type="button" data-ab-every="day" class="${st.every === 'day' ? 'on' : ''}">Every day used</button><button type="button" data-ab-every="week" class="${st.every === 'week' ? 'on' : ''}">Every week</button></span></label>
     <label>Keep the newest<input id="ab-keep" type="number" min="1" max="60" value="${esc(st.keep)}"></label>
     <label>Folder<span class="bv-folder"><b>${esc(st.folder)}</b><button type="button" class="btn sm" id="ab-folder">Change…</button>${st.folder !== st.defaultFolder ? '<button type="button" class="btn sm" id="ab-default">Use the standard folder</button>' : ''}</span></label></div>
-    <div class="bv-foot">Never during a race. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
+    <div class="bv-foot">Never while a car is driving: it is made between the cars, or after the rally. Only its own automatic backups are removed when there are more than ${esc(st.keep)}; backups made by hand stay.</div></div>`;
 }
 function bindAutoBackup(box: any) {
   // any: the settings sheet's body

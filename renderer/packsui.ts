@@ -31,7 +31,7 @@ const ContentPacksPage = (() => {
       ['version', 'Pack version', '1.0.0'],
       ['license', 'Licence / sharing terms', 'For example: CC-BY-4.0']
     ];
-    box.innerHTML = `<p class="pack-message${model.error ? ' error' : ''}" role="status">${h(model.error || message)}</p>${model.raceLocked ? '<p class="error">Pack changes are locked until the race and its results review are finished.</p>' : ''}
+    box.innerHTML = `<p class="pack-message${model.error ? ' error' : ''}" role="status">${h(model.error || message)}</p>${model.raceLocked ? `<p class="error">${h(model.locked || 'Pack changes are locked until the race and its results review are finished.')}</p>` : ''}
    <section data-settings-group="installed"><h3>Installed packs</h3><p>Enable a pack to use its library. <b>Add to my content</b> creates editable copies in the usual SlotForge editors. Disabling or removing a pack does not remove those copies or change existing layouts.</p>
    <div class="pack-grid">${
      model.packs

@@ -39,6 +39,8 @@ const HallTextLib = (function (root: any) {
       ? mmss(Math.abs(to - from))
       : plural(Math.abs(Math.round((midday(to) - midday(from)) / 864e5)), 'day');
   }
+  /** the time to go to a moment: as away, and 0:00 once it is there */
+  const toGo = (now: number, wall: number | null | undefined) => away(now, now + Math.max(0, Math.ceil(((wall ?? 0) - now) / 1000) * 1000));
   // how late: '4 min', '2 h 10 min', '7 days'
   function late(min: number): string {
     if (min < 120) return `${min} min`;
@@ -150,7 +152,7 @@ const HallTextLib = (function (root: any) {
   const levelClass = (l: SF.StageHardware['level'] | undefined) =>
     l === 'ok' ? '' : l === 'warn' ? ' rh-amber' : l ? ' rh-lost' : ' rh-off';
 
-  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

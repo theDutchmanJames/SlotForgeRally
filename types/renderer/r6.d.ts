@@ -168,6 +168,8 @@ declare namespace SF {
     error?: string;
     next?: string;
     running?: boolean;
+    /** why a backup that is due waits ('' : none does) */
+    waiting?: string;
     lastAt?: string;
     failedAt?: string;
     bytes?: number;

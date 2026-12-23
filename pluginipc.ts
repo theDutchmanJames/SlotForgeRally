@@ -12,6 +12,7 @@ function register({
   utilityProcess,
   getMain,
   isRacing,
+  rallyOpen = () => '',
   appVersion,
   root,
   launch
@@ -23,6 +24,8 @@ function register({
   utilityProcess: typeof import('electron').utilityProcess;
   getMain: () => import('electron').BrowserWindow | null | undefined;
   isRacing: () => boolean;
+  /** '' or why not, while a rally is open (rally-guard.ts refusal) */
+  rallyOpen?: (what: string) => string;
   appVersion: string;
   root: string;
   launch?: (init: { dataDir: string; manifest: SF.PluginStoredManifest }) => unknown;
@@ -44,8 +47,11 @@ function register({
   const rules = new (require('./pluginrulehost').RuleHost)(runtime);
   let pending: Awaited<ReturnType<typeof validatePlugin>> | null = null, // (the plugin package under review)
     busy = false;
+  const WHAT = 'before you change or run plugins';
   const idle = () => {
     if (isRacing()) throw Error('Finish the race and finalise its results before changing or running plugins.');
+    const why = rallyOpen(WHAT);
+    if (why) throw Error(why);
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
   const handle = (name: string, fn: (e: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown, mutation = false) =>
@@ -65,7 +71,7 @@ function register({
         if (mutation) busy = false;
       }
     });
-  handle('list', () => ({ ...runtime.list(), raceLocked: isRacing(), appVersion }));
+  handle('list', () => ({ ...runtime.list(), raceLocked: isRacing() || !!rallyOpen(WHAT), locked: rallyOpen(WHAT), appVersion }));
   handle('displayCatalog', () => display.catalog());
   handle('ruleCatalog', () => rules.catalog());
   handle('rulePrepare', (_e: unknown, id: unknown, saved: unknown) => rules.prepare(id, saved), true);
