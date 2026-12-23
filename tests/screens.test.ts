@@ -112,7 +112,13 @@ let bkResult: {
   laps: 30
 };
 const xfer: FakeTransfer[] = [];
-let importResult: { ok: boolean; file?: string; summary?: Record<string, { count: number; names: string[] }>; error?: string } = {
+let importResult: {
+  ok: boolean;
+  file?: string;
+  summary?: Record<string, { count: number; names: string[] }>;
+  error?: string;
+  left?: Record<string, number>;
+} = {
   ok: true,
   file: 'my.json',
   summary: { layouts: { count: 1, names: ['Main'] }, tracks: { count: 2, names: ['A', 'B'] } }
@@ -5291,6 +5297,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'adding applies the import and says what was added',
     xfer.some(x => x[0] === 'apply') && E('settingsbox').innerHTML.includes('Added 1 layout, 2 stages')
   );
+  importResult = { ...importResult, left: { oldkind: 3 } };
+  await E('tr-open').onclick();
+  await new Promise(r => setTimeout(r, 30));
+  const leftOut = 'Not imported: 3 items of the kind “oldkind”, because this version of SlotForge Rally does not use them.';
+  say('a file with items that the app does not use: the page says so before the import', E('settingsbox').innerHTML.includes(leftOut));
+  await E('tr-apply').onclick();
+  await new Promise(r => setTimeout(r, 30));
+  say('...and again when it is done', E('settingsbox').innerHTML.includes('Added 1 layout, 2 stages. ' + leftOut));
   importResult = { ok: false, error: 'This is not an export file from this app.' };
   await E('tr-open').onclick();
   await new Promise(r => setTimeout(r, 30));

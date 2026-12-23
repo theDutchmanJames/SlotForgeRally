@@ -199,3 +199,24 @@ test('opening the page asks for the backups while the items to export are read',
   assert.ok(ask > 0 && ask < T.indexOf('await api.transferChoices()'));
   assert.ok(has(T, 'const bv = await bvJob,'));
 });
+
+test('import: what the app does not know is left out, named with how many, and never stops the rest', () => {
+  const T = require('../renderer/transferui.js'),
+    file = (items: Record<string, { id: string; name: string }[]>) => ({ format: Transfer.FORMAT, fileVersion: 1, items, customFields: {} }),
+    row = (id: string) => ({ id, name: 'Item ' + id });
+  const mixed = file({ drivers: [row('d')], oldkind: [row('a'), row('b')], empty: [] }),
+    c = Transfer.check(mixed);
+  assert.deepEqual([c.ok, c.left, Object.keys(c.summary)], [true, { oldkind: 2 }, ['drivers']]);
+  assert.equal(Transfer.check(file({ drivers: [row('d')] })).left, undefined);
+  // only such items: refused, and named
+  const only = Transfer.check(file({ oldkind: [row('a')] }));
+  assert.deepEqual([only.ok, only.left], [false, { oldkind: 1 }]);
+  // everything else skipped: nothing is left to import, so the import does not fail on it
+  assert.deepEqual(Transfer.plan(mixed, Transfer.matches(mixed, {}), { 'drivers:d': 'skip' }).bundle.items, { drivers: [] });
+  assert.equal(T.trLeftText(undefined), '');
+  assert.equal(T.trLeftText({ racesetups: 1 }), 'Not imported: 1 race setup, because this version of SlotForge Rally does not use it.');
+  assert.equal(
+    T.trLeftText({ racesetups: 2, fuelrules: 1, oldkind: 1 }),
+    'Not imported: 2 race setups, 1 fuel system and 1 item of the kind “oldkind”, because this version of SlotForge Rally does not use them.'
+  );
+});

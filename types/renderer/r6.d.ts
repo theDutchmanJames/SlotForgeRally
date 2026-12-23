@@ -233,6 +233,8 @@ declare namespace SF {
     summary?: Record<string, { count: number; names: string[] }>;
     /** the rally events in the file, with their stage runs (rally-transfer.ts) */
     rally?: { events: number; runs: number; names: string[] };
+    /** what the file holds and this version does not use: how many of each kind (transfer.ts leftOut) */
+    left?: Record<string, number>;
   }
   /** a thing a ticked item uses (export:deps): its id, and whether a session needs it */
   interface TransferDep {

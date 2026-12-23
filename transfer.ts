@@ -383,8 +383,13 @@ const titleOf = (entity: string, row: any) => {
     : '';
 };
 
-// is this a file of ours? -> { ok, error, summary: { entity: { count, names } } }
-function check(bundle: any) {
+// what a file holds and this version has no place for (the lists of an older or a newer version): { entity: how many }, or undefined
+function leftOut(items: Record<string, unknown>) {
+  const left = Object.entries(items).flatMap(([e, list]) => (!ORDER.includes(e) && Array.isArray(list) && list.length ? [[e, list.length]] : [])); // prettier-ignore
+  return left.length ? (Object.fromEntries(left) as Record<string, number>) : undefined;
+}
+// is this a file of ours? -> { ok, error, summary: { entity: { count, names } }, left: { entity: count } }: left is what is not imported, for the page to say
+function check(bundle: any): SF.TransferCheck {
   // any: imported file, checked below
   if (bundle && typeof bundle === 'object' && TIMING_FORMATS.includes(bundle.format))
     return {
@@ -396,6 +401,8 @@ function check(bundle: any) {
   if (!(bundle.fileVersion <= FILE_VERSION))
     return { ok: false, error: 'This file comes from a newer version of the app. Update the app first.' };
   if (!bundle.items || typeof bundle.items !== 'object') return { ok: false, error: 'The file is empty.' };
+  const found = leftOut(bundle.items),
+    left = found ? { left: found } : {};
   const summary: Record<string, { count: number; names: string[] }> = {};
   for (const e of ORDER) {
     const list = bundle.items[e];
@@ -413,10 +420,10 @@ function check(bundle: any) {
   if (Rally.has(bundle)) {
     const rally = Rally.check(bundle.rally);
     return rally.ok
-      ? { ok: true, summary, rally: { events: rally.events, runs: rally.runs, names: rally.names } }
+      ? { ok: true, summary, ...left, rally: { events: rally.events, runs: rally.runs, names: rally.names } }
       : { ok: false, error: rally.error };
   }
-  return Object.keys(summary).length ? { ok: true, summary } : { ok: false, error: 'The file has nothing to import.' };
+  return Object.keys(summary).length ? { ok: true, summary, ...left } : { ok: false, error: 'The file has nothing to import.', ...left };
 }
 
 // Adds everything in the bundle to the database as new copies (new ids; links between the copies are kept; a clash of names gets "(imported)").
@@ -647,6 +654,7 @@ function plan(
       replace.push({ e: m.e, id: m.match.id, from: m.id });
     } else keep[m.e][m.id] = newId();
   }
+  for (const e of Object.keys(b.items)) if (!ORDER.includes(e)) delete b.items[e]; // (leftOut: check told what these are)
   for (const e of Object.keys(drop)) if (b.items[e]) b.items[e] = b.items[e].filter((r: { id: string }) => !drop[e].has(r.id));
   // the laps of a session that is skipped go with it
   const goneSessions = drop.sessions || new Set<unknown>();

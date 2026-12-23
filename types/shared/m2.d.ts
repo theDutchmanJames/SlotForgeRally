@@ -115,6 +115,14 @@ declare namespace SF {
     callback: (err: (Error & { killed?: boolean }) | null, out: string) => void
   ) => unknown;
 
+  /** what transfer.ts check() says of an export file; left: what it holds and this version does not use, by kind */
+  interface TransferCheck {
+    ok: boolean;
+    error?: string;
+    summary?: Record<string, { count: number; names: string[] }>;
+    left?: Record<string, number>;
+    rally?: { events: number; runs: number; names: string[] };
+  }
   /** what an export file says of the app that made it (transfer.ts collect) */
   interface TransferInfo {
     app?: string;

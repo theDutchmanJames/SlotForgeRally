@@ -81,6 +81,31 @@ const trKind = (e: string, n: unknown) =>
 const rallyText = (r: { events: number; runs: number }) =>
   `${r.events} ${r.events === 1 ? 'rally' : 'rallies'} (${r.runs} stage ${r.runs === 1 ? 'run' : 'runs'})`;
 
+// what a file holds that is not imported ({ kind: how many }, transfer.ts), in one sentence. The words of kinds that the app does not have (any more); a
+// kind without words is called by its name in the file.
+const TR_LEFT: Record<string, [string, string]> = {
+  racesetups: ['race setup', 'race setups'],
+  rotationsetups: ['rotation setup', 'rotation setups'],
+  penaltysystems: ['penalty system', 'penalty systems'],
+  multiclasssystems: ['multi-class system', 'multi-class systems'],
+  virtualrivalsystems: ['virtual rival system', 'virtual rival systems'],
+  fuelrules: ['fuel system', 'fuel systems'],
+  tyrewearsystems: ['tyre wear system', 'tyre wear systems'],
+  damagesystems: ['damage system', 'damage systems'],
+  weathersystems: ['weather system', 'weather systems'],
+  sessions: ['lap race', 'lap races'],
+  laps: ['lap', 'laps']
+};
+function trLeftText(left: Record<string, number> | null | undefined) {
+  const parts = Object.entries(left || {}).map(([e, n]) =>
+    Object.hasOwn(TR_LEFT, e) ? `${n} ${TR_LEFT[e][n === 1 ? 0 : 1]}` : `${n} ${n === 1 ? 'item' : 'items'} of the kind “${e.slice(0, 40)}”`
+  );
+  if (!parts.length) return '';
+  const total = Object.values(left || {}).reduce((a, n) => a + n, 0),
+    all = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+  return `Not imported: ${all}, because this version of SlotForge Rally does not use ${total === 1 ? 'it' : 'them'}.`;
+}
+
 const TR_FOLDERS = ['backups', 'export', 'import', 'storage'];
 // ---- words of the backups (pure, for the tests too) ----
 const abSize = (n: number) =>
@@ -448,6 +473,7 @@ async function renderTransferSettings(box: any) {
             .join(
               ', '
             )}${pending.rally ? `${Object.keys(pending.summary || {}).length ? ', ' : ''}${rallyText(pending.rally)}` : ''}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
+        ${pending.left ? `<p class="tr-left" role="note">${esc(trLeftText(pending.left))}</p>` : ''}
         ${
           items
             ? `<div class="bv-ch tr-imhead"><h4>What is in it</h4><small>${here ? `${here} ${here === 1 ? 'is' : 'are'} already here` : 'all new'}</small><span class="bv-sp"></span>${
@@ -826,7 +852,7 @@ async function renderTransferSettings(box: any) {
       }
       if (!res.ok) {
         trState.pending = null;
-        trState.msg = res.error;
+        trState.msg = [res.error, trLeftText(res.left)].filter(Boolean).join(' ');
         return redraw();
       }
       trState.pending = res;
@@ -853,6 +879,7 @@ async function renderTransferSettings(box: any) {
           skipped = counts._skipped || 0;
         delete counts._replaced;
         delete counts._skipped;
+        const left = trLeftText(pending.left);
         trState.pending = null;
         trState.choices = {};
         if (typeof CarMakers !== 'undefined') await CarMakers.load(true); // (a logo that came in shows at once)
@@ -863,7 +890,8 @@ async function renderTransferSettings(box: any) {
           (added.length ? 'Added ' + added.join(', ') : 'Nothing added') +
           (replaced ? `, replaced ${replaced}` : '') +
           (skipped ? `, skipped ${skipped}` : '') +
-          '.';
+          '.' +
+          (left ? ' ' + left : '');
         redraw();
       } catch (x: unknown) {
         msg('Could not import: ' + (x as Error).message);
@@ -880,4 +908,4 @@ async function renderTransferSettings(box: any) {
       })();
   }
 }
-if (typeof module !== 'undefined') module.exports = { bvHealth, bvLost, bvWhen, bvHolds, trFileName, bvRestoreHtml };
+if (typeof module !== 'undefined') module.exports = { bvHealth, bvLost, bvWhen, bvHolds, trFileName, trLeftText, bvRestoreHtml };
