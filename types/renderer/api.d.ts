@@ -21,6 +21,8 @@ declare namespace SF {
     | 'screensApply'
     | 'screensNetwork'
     | 'rallyLive'
+    | 'rallyOpen'
+    | 'onRallyFlush'
     | 'editorRead';
 
   interface Api extends Omit<ApiGenerated, ApiTyped | keyof RallyApi>, RallyApi {
@@ -32,6 +34,8 @@ declare namespace SF {
     screensApply?(set: { screens: LiveScreen[]; paused: boolean }): Promise<LiveScreensState>;
     screensNetwork?(): Promise<any>; // any: wire data (main.ts netStatus with the devices that follow)
     rallyLive?(m: RallyMessage): void;
+    rallyOpen?(m: RallyOpen | null): void;
+    onRallyFlush?(f: () => Promise<string>): void;
     /** a page of a list for an editor ('track', 'sample', ...); value is what that kind needs, if anything (db:editor-read) */
     editorRead?(kind: string, entity: string, value?: unknown): Promise<any>; // any: wire data (a page of a list, a record or a sample, by kind)
     /** true on a phone or a second screen (renderer/webapi.js): only the live race can be read there */

@@ -2,14 +2,14 @@ name: SQLite qualification
 
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/sqlite-qualification]
 
 permissions:
   contents: read
 
 jobs:
   qualify:
+    # Nothing here runs by itself: only by hand, and only once the repository variable SLOTFORGE_RELEASES is 'on'.
+    if: vars.SLOTFORGE_RELEASES == 'on'
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +28,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Full regression suite, including storage and Paddock
+      - name: Full regression suite, including storage
         run: |
           mkdir -p ../outputs/sqlite-conversion
           npm test 2>&1 | tee ../outputs/sqlite-conversion/regressions.log

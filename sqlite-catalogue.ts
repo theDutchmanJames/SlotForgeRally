@@ -26,10 +26,13 @@ function read(s: SF.SqliteWorkSession, entity: string, id: string, parts: unknow
 }
 // (audit 2026-11, speed) several top-level fields of one record in one query, each as read() gives it (undefined when it is not there)
 function readFields(s: SF.SqliteWorkSession, entity: string, id: string, keys: string[]) {
+  return fieldsOf(s.statement('SELECT path,json FROM fields WHERE entity=? AND id=?').all(entity, id), keys);
+}
+function fieldsOf(rows: { path: string; json: string }[], keys: string[]): Record<string, unknown> {
   const want = new Set<string>(keys),
     leaves = new Map<string, string>(),
     trees = new Map<string, [string[], string][]>();
-  for (const l of s.statement('SELECT path,json FROM fields WHERE entity=? AND id=?').all(entity, id)) {
+  for (const l of rows) {
     const p = JSON.parse(l.path);
     if (!Array.isArray(p) || !p.length || !want.has(p[0])) continue;
     if (p.length === 1) leaves.set(p[0], l.json);
@@ -135,10 +138,53 @@ function unchangedSince(store: SF.SqliteWorkSession, tables: (string | string[])
   }
   return true;
 }
+// what a card of a list shows of these records: their media-free summary, whether there is a picture, how many more pictures
+function itemsOf(s: SF.SqliteWorkSession, entity: string, ids: string[]) {
+  const custom = read(s, '@meta', 'customFields', [entity]) || [];
+  return ids.map(id => ({
+    record: C.summary(entity, id, (p: string[]) => read(s, entity, id, p), custom),
+    hasPicture:
+      !!s.statement('SELECT 1 FROM assets WHERE entity=? AND id=? AND path=?').get(entity, id, JSON.stringify([schema[entity].image])) ||
+      !!read(s, entity, id, [schema[entity].image]),
+    galleryCount: schema[entity].gallery
+      ? s
+          .statement(
+            "SELECT CASE WHEN json_valid(json) AND json_type(json)='array' THEN json_array_length(json) ELSE 0 END AS n FROM fields WHERE entity=? AND id=? AND path=?"
+          )
+          .get(entity, id, JSON.stringify([schema[entity].gallery]))?.n || 0
+      : 0
+  }));
+}
+// every match in name order, light: the wanted fields of all of them in one query
+function light(s: SF.SqliteWorkSession, entity: string, query: string) {
+  const keys: string[] = C.lightKeys(entity),
+    rows = new Map<string, { path: string; json: string }[]>();
+  for (const f of s
+    .statement(
+      "SELECT id,path,json FROM fields WHERE entity=? AND json_extract(path,'$[0]') IN (SELECT value FROM json_each(?)) ORDER BY id,path"
+    )
+    .all(entity, JSON.stringify(keys))) {
+    const l = rows.get(f.id);
+    if (l) l.push(f);
+    else rows.set(f.id, [f]);
+  }
+  return s
+    .statement("SELECT id FROM catalogue_index WHERE entity=? AND local=1 AND (?2='' OR instr(search,?2)>0) ORDER BY sortKey,id")
+    .all(entity, query)
+    .map(({ id }: { id: string }) => ({ id, ...fieldsOf(rows.get(id) || [], keys) }));
+}
 function page(s: SF.SqliteWorkSession, entity: string, options: unknown) {
-  const o = C.options(entity, options);
+  const w = C.whole(entity, options),
+    o = w ? null : C.options(entity, options);
   return s.transaction(() => {
     const rev = revision(s);
+    if (w?.light) return { items: light(s, entity, w.query), revision: rev, next: null };
+    if (w) {
+      const known = s.statement('SELECT 1 FROM catalogue_index WHERE entity=? AND id=?');
+      if (!unchangedSince(s, [entity, ['@meta', 'customFields']], w.revision) || w.ids.some((id: string) => !known.get(entity, id)))
+        throw C.stale();
+      return { items: itemsOf(s, entity, w.ids), revision: rev, next: null };
+    }
     if (o.cursor && !unchangedSince(s, [entity, ['@meta', 'customFields']], o.cursor.revision)) throw C.stale();
     const where = ['entity=?', 'local=1'],
       args = [entity];
@@ -153,21 +199,11 @@ function page(s: SF.SqliteWorkSession, entity: string, options: unknown) {
     const rows = s
       .statement(`SELECT id,sortKey FROM catalogue_index WHERE ${where.join(' AND ')} ORDER BY sortKey,id LIMIT ?`)
       .all(...args, o.limit + 1);
-    const custom = read(s, '@meta', 'customFields', [entity]) || [];
-    const items = rows.slice(0, o.limit).map((r: { id: string }) => ({
-      record: C.summary(entity, r.id, (p: string[]) => read(s, entity, r.id, p), custom),
-      hasPicture:
-        !!s
-          .statement('SELECT 1 FROM assets WHERE entity=? AND id=? AND path=?')
-          .get(entity, r.id, JSON.stringify([schema[entity].image])) || !!read(s, entity, r.id, [schema[entity].image]),
-      galleryCount: schema[entity].gallery
-        ? s
-            .statement(
-              "SELECT CASE WHEN json_valid(json) AND json_type(json)='array' THEN json_array_length(json) ELSE 0 END AS n FROM fields WHERE entity=? AND id=? AND path=?"
-            )
-            .get(entity, r.id, JSON.stringify([schema[entity].gallery]))?.n || 0
-        : 0
-    }));
+    const items = itemsOf(
+      s,
+      entity,
+      rows.slice(0, o.limit).map((r: { id: string }) => r.id)
+    );
     const last = rows[Math.min(rows.length, o.limit) - 1];
     return {
       items,

@@ -92,6 +92,9 @@ const RallyRecordsLib = (function (root: any) {
       cfg.stage.laps,
       cfg.run.startType === 'flying' ? 'flying' : 'standing'
     ].join('/');
+  /** metres of one lap (a crossover: both lanes, unless it says parallel): records are kept per length too; 0: not filled in */
+  const lapOf = (s: { type: string; lengthM: number; crossoverMode?: string }) =>
+    Math.round((s.lengthM || 0) * (s.type === 'crossover' && s.crossoverMode !== 'parallel' ? 2 : 1) * 1000) / 1000;
   const splitNames = (r: Rec): string[] => {
     const n = stageOf(r).splits,
       names = Array.isArray(r.splitNames) ? r.splitNames : [];
@@ -363,6 +366,7 @@ const RallyRecordsLib = (function (root: any) {
     scaleOf,
     stageOf,
     variantOf,
+    lapOf,
     splitNames,
     classOf,
     classRecord,

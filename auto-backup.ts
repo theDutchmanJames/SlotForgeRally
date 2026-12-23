@@ -110,6 +110,7 @@ function prune(folder: string, keep: number, mine?: unknown) {
   return gone;
 }
 
+const DRIVING = 'a car is driving'; // (main.ts busy: a rally with a car on its way)
 // o: { settings() -> the app settings, defaultFolder, stateFile, busy() -> a reason not to run now (a race, an import) or '',
 //      make(target) -> makes the backup at target,
 //      now(), onChange(status) }
@@ -118,6 +119,7 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
   let running: Promise<unknown> | null = null,
     runningKind = '',
     queued = 0,
+    waiting = '', // (an automatic backup is due, and waits until no car drives)
     timer: ReturnType<typeof setTimeout> | null = null;
   const readState = () => {
     try {
@@ -139,6 +141,7 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
       ...cfg,
       ...s,
       running: !!running,
+      waiting,
       count: list.length,
       defaultFolder: o.defaultFolder,
       next: cfg.on && Number.isFinite(last) ? new Date(last + (cfg.every === 'week' ? 7 : 1) * DAY - SLACK).toISOString() : ''
@@ -166,7 +169,8 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
     running = (async () => {
       const cfg = config(o.settings(), o.defaultFolder),
         busy = o.busy ? o.busy() : '';
-      if (busy && (kind === 'auto' || busy === 'a race is open')) return { skipped: busy };
+      waiting = busy === DRIVING && reason === 'scheduled' ? busy : '';
+      if (busy && (kind === 'auto' || busy === 'a race is open' || busy === DRIVING)) return { skipped: busy };
       const before = readState(),
         target = freeName(cfg.folder, nameOf(now(), kind));
       try {
@@ -227,6 +231,10 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
     if (!due(cfg, s.lastAt, now()) || failedRecently) return null;
     return run('scheduled');
   }
+  // no car drives any more (a rally is open): the backup that waited for it is made now. It takes a second or so, and a save waits for it no longer than that.
+  function poke() {
+    if (waiting) tick().catch(() => {});
+  }
   function start({ firstMs = 90 * 1000, everyMs = 30 * 60 * 1000 } = {}) {
     stop();
     timer = setTimeout(function again() {
@@ -240,7 +248,7 @@ function createAutoBackup(o: SF.AutoBackupOptions) {
     if (timer) clearTimeout(timer);
     timer = null;
   }
-  return { run, tick, start, stop, status, idle };
+  return { run, tick, poke, start, stop, status, idle };
 }
 
 module.exports = { createAutoBackup, config, due, nameOf, own, list, prune, PREFIX, OWN, ANY };

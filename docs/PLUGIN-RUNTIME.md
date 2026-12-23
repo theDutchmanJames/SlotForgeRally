@@ -16,7 +16,7 @@ No third-party plugins ship with SlotForge. Installing one does not change the a
 
 Background code runs in an Electron utility process. This helps recover from crashes and unresponsive code; **it is not an OS security sandbox**. A malicious or resource-intensive plugin can still damage data or affect performance. There is no arbitrary bridge to Electron's main process, the database, sensors or track-power controllers. Authors must use supported APIs; direct access to internal app files is unsupported.
 
-While a rally runs, plugins cannot be installed, started, stopped or changed, and their commands and tools do not run. A plugin that is running goes on, and its widgets go on. The rules of a plugin are kept in the rulebook, so nothing that happens to the plugin touches them.
+While a rally is open in Hall Control, plugins cannot be installed, started, stopped or changed, and their commands and tools do not run. A plugin that is running goes on, and its widgets go on. The rules of a plugin are kept in the rulebook, so nothing that happens to the plugin touches them.
 
 ## Recovery and data
 

@@ -60,6 +60,7 @@
     { t: 'Picture', k: 's', s: 'home' },
     { t: 'Logo', k: 's', s: 'home' },
     { t: 'Quality', k: 's', s: 'display' },
+    { t: 'Keep the computer awake while a rally is open', k: 's', s: 'performance' },
     { t: 'Draw changing text on its own layer', k: 's', s: 'performance' },
     { t: 'Save changes in the background', k: 's', s: 'performance' },
     { t: 'Show the Performance line on the race screen', k: 's', s: 'performance' },

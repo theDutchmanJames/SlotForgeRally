@@ -91,8 +91,45 @@ const HallControlLib = (function (root: any) {
     drawn = -1;
     scene = null;
     finalSeen = null;
+    tellMain();
+    clearInterval(telling);
+    telling = setInterval(tellMain, 100);
+    if (typeof addEventListener === 'function') addEventListener('beforeunload', hold);
     loop();
     return session;
+  }
+  // ---- what the main process knows of it (rally-guard.ts): which rally is open, and the cars on its stages ----
+  let told = '',
+    telling: any = null; // any: an interval's id (the page and Node have different ones)
+  function tellMain() {
+    if (typeof api === 'undefined' || !api.rallyOpen) return;
+    const e = session?.hall.event(),
+      m: SF.RallyOpen | null = e
+        ? {
+            eventId: e.id,
+            name: e.name,
+            cars: e.stages.flatMap(({ stage }) => {
+              const id = session!.hall.onStage(stage),
+                state = session!.hall.desk(stage)?.data.state;
+              return id ? [{ stage, no: String(e.entries.find(x => x.entryId === id)?.no ?? '?'), driving: ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(state!) }] : []; // prettier-ignore
+            })
+          }
+        : null,
+      now = JSON.stringify(m);
+    if (now === told) return;
+    told = now;
+    api.rallyOpen(m);
+  }
+  /** the page is not loaded again while a rally is open (main.ts reloadGuard says why); closing the app is asked for there */
+  const hold = (e: Event) => e.preventDefault();
+  /** before the app closes: the last results and where every stage is go to the storage. '' or what is not saved */
+  async function flush(): Promise<string> {
+    const s = session;
+    if (!s) return '';
+    if (s.unsaved()) await s.retry();
+    await s.saved();
+    await s.checkpoint();
+    return s.unsaved() ? s.saveError() || 'Some results are not saved.' : '';
   }
   // ---- the devices ----
   let wasDevices = '', // how the sources were when the page was drawn last
@@ -168,6 +205,9 @@ const HallControlLib = (function (root: any) {
     scene = null;
     page = null;
     desks = [];
+    clearInterval(telling);
+    if (typeof removeEventListener === 'function') removeEventListener('beforeunload', hold);
+    tellMain();
   }
   // at the start of the app: is there a hall to go on with?
   async function boot(): Promise<void> {
@@ -796,7 +836,7 @@ const HallControlLib = (function (root: any) {
   }
 
   const pub = {
-    open, openStored, resume, close, boot, active, strip, hide, dropCheckpoint, render: renderPage, setFocus, setZoom, cap,
+    tellMain, flush, open, openStored, resume, close, boot, active, strip, hide, dropCheckpoint, render: renderPage, setFocus, setZoom, cap,
     session: () => session,
     /** the hall that was open when the app stopped, until it is resumed or closed */
     pending: () => (session ? null : pending),

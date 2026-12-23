@@ -12,6 +12,7 @@ const LivePhonesLib = (function (root: any) {
   const S: typeof ScreenSetLib = node ? require!('./screenset.js') : root.ScreenSet;
   const T: typeof HallTextLib = node ? require!('./hall/halltext.js') : root.HallText;
   const K: typeof HallKeysLib = node ? require!('./hall/hallkeys.js') : root.HallKeys;
+  const Art: typeof RallyArtLib = node ? require!('./rallyart.js') : root.RallyArt;
   type Frame = SF.RallyFrame;
   type Stage = SF.RallyFrameStage;
   type Page = SF.LivePageId | 'desk';
@@ -44,13 +45,13 @@ const LivePhonesLib = (function (root: any) {
     Fs.ofFrame(f) ? `${total(f, r.soFarUs)}${r.soFarUs ? '<small>so far</small>' : ''}` : total(f, r.totalUs);
   const gap = (f: Frame, us: number | null | undefined) => (us === null || us === undefined ? '' : U.fmtGap(us, f.timing));
   const hm = (f: Frame, wall: number | null | undefined) => (wall == null ? '' : new Date(wall + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 16)); // prettier-ignore
-  const mmss = (ms: number) => `${Math.floor(Math.max(0, ms) / 60000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, '0')}`;
   const colour = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#8a93a0');
   const chip = (s: Stage, size = '') => `<span class="lp-st ${size}" style="--sc:${colour(s.colour)}">${s.stage}</span>`;
   const plate = (n: number) => `<span class="lp-no">${n}</span>`;
   const badge = (f: Frame, id: string) => {
     const c = f.classes.find(x => x.id === id);
-    return c ? `<span class="lp-cls" style="--kc:${colour(c.colour)}">${esc(c.name)}</span>` : '';
+    const m = Art.markHtml(c?.badge);
+    return c ? `<span class="lp-cls${m ? ' ra-on' : ''}" style="--kc:${colour(c.colour)}">${m}${esc(c.name)}</span>` : '';
   };
   const short = (name: string) => esc(name.replace(/^(\S)\S*\s+(?=\S)/, '$1. '));
   const STATE: Record<SF.RallyDeskState, [string, string]> = {
@@ -463,7 +464,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         if (el.className !== cls) el.className = cls;
       });
       const slot = view.querySelector('[data-slot]');
-      if (slot && v.f.slot) T.text(slot, mmss(v.f.slot.endWall - F.wallAt(v.f, v.now)));
+      if (slot && v.f.slot) T.text(slot, T.toGo(F.wallAt(v.f, v.now), v.f.slot.endWall));
     }
     // the phone buzzes once when its car is called
     function buzz() {

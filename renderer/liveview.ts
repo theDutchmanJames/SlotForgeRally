@@ -59,7 +59,7 @@ const LiveView = (() => {
       $('lv-pages').onclick = () => go('tiles');
       $('lv-full').onclick = async () => {
         const on = await api.liveFullscreen();
-        $('lv-full').textContent = on ? 'Exit full screen' : 'Full screen';
+        if ($('lv-full')) $('lv-full').textContent = on ? 'Exit full screen' : 'Full screen';
       };
       status();
       return;
@@ -72,13 +72,14 @@ const LiveView = (() => {
     if ($('lv-full'))
       $('lv-full').onclick = async () => {
         const on = await api.liveFullscreen();
-        $('lv-full').textContent = on ? 'Exit full screen' : 'Full screen';
+        if ($('lv-full')) $('lv-full').textContent = on ? 'Exit full screen' : 'Full screen';
       };
     if ($('lv-open'))
       $('lv-open').onclick = async () => {
         const r = await api.liveOpen();
-        $('lv-status').textContent =
-          r && r.second ? 'Opened on your second screen.' : 'Opened. Only one screen was found, so drag the window where you want it.';
+        if ($('lv-status'))
+          $('lv-status').textContent =
+            r && r.second ? 'Opened on your second screen.' : 'Opened. Only one screen was found, so drag the window where you want it.';
         if ($('lv-stline')) {
           $('lv-stline').textContent = $('lv-status').textContent;
           $('lv-stline').dataset.k = '';
@@ -396,6 +397,7 @@ const LiveView = (() => {
     } catch {
       /* the host is not reachable: show the form anyway */
     }
+    if (body.isConnected === false) return; // (another page was opened meanwhile)
     if (!info.passwordSet) {
       body.innerHTML = `<div id="lv-login" class="card"><p>The Race Director can only be used on the main computer, because no password is set. Set one in App Settings > Connections > Race Sharing.</p></div>`;
       return;
@@ -409,12 +411,13 @@ const LiveView = (() => {
         await api.directorLogin!($('lv-pass').value);
         draw(true);
       } catch (e: unknown) {
-        $('lv-loginmsg').textContent =
-          (e as Error & { code?: string }).code === 'wrong'
-            ? 'Wrong password.'
-            : (e as Error & { code?: string }).code === 'nopassword'
-              ? 'No password is set on the main computer.'
-              : 'Could not log in: ' + (e as Error & { code?: string }).message;
+        if ($('lv-loginmsg'))
+          $('lv-loginmsg').textContent =
+            (e as Error & { code?: string }).code === 'wrong'
+              ? 'Wrong password.'
+              : (e as Error & { code?: string }).code === 'nopassword'
+                ? 'No password is set on the main computer.'
+                : 'Could not log in: ' + (e as Error & { code?: string }).message;
       }
     };
   }

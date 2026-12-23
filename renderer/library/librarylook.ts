@@ -55,10 +55,23 @@ const LibraryLookLib = (function (root: any) {
     return `<svg class="lib-art" viewBox="0 0 200 110" aria-hidden="true"><defs><pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#fff"/><path d="M0 0h2v2H0zM2 2h2v2H2z" fill="#111"/></pattern></defs>${line(13, 'color-mix(in srgb,var(--ink) 16%,transparent)')}${line(3, colour)}${marks}${ticks}</svg>`; // prettier-ignore
   }
 
+  /** a stage as a picture: its own, else its drawing (own: of a stage that is being edited) */
+  function stagePicture(
+    s: { id?: string; type?: unknown; splits?: unknown; startFinish?: unknown },
+    colour?: string,
+    own?: string
+  ): string {
+    const p = own ?? (root.RallyArt ? (root.RallyArt.stage(s.id) as string) : '');
+    return p ? `<img class="lib-stpic" src="${esc(p)}" alt="">` : art(s, colour);
+  }
+
   // ---- badges ----
-  type ClassLike = { name?: string; color?: string; colour?: string } | null | undefined;
+  type ClassLike =
+    { id?: string; name?: string; color?: string; colour?: string; badge?: unknown; badgePicture?: unknown } | null | undefined;
+  // (a short text or a picture takes the place of the dot)
+  const mark = (c: ClassLike): string => (root.RallyArt ? root.RallyArt.mark(c) : '');
   const classColour = (c: ClassLike) => (HEX.test(c?.color || c?.colour || '') ? (c!.color || c!.colour)! : '#8a93a0');
-  const badge = (c: ClassLike) => (c ? `<span class="rh-cls" style="--cc:${classColour(c)}">${esc(c.name || 'Class')}</span>` : '');
+  const badge = (c: ClassLike) => (c ? `<span class="rh-cls${mark(c) ? ' ra-on' : ''}" style="--cc:${classColour(c)}">${mark(c)}${esc(c.name || 'Class')}</span>` : ''); // prettier-ignore
   const tag = (text: unknown, tone = '') => `<span class="lib-tg${tone ? ' ' + tone : ''}">${esc(text)}</span>`;
   const colourOf = (s: { colour?: unknown }) => (HEX.test(String(s.colour || '')) ? String(s.colour) : 'var(--muted)');
   // the number of a stage tonight; a dash for a stage that is not driven tonight
@@ -79,11 +92,15 @@ const LibraryLookLib = (function (root: any) {
       n = Number(laps) || 1;
     return [typeName(kind), kind === 'crossover' ? plural(n, type === kind ? 'double lap' : 'lap') : kind === 'lapLoop' ? plural(n, 'lap') : '', start === 'flying' ? 'flying start' : 'standing start'].filter(Boolean).join(' · '); // prettier-ignore
   }
+  // a length of a lap in the unit of the settings, and the one a record or a run was driven on
+  const metres = (m: number) => (typeof Speed !== 'undefined' ? Speed.lengthText(m, Speed.distUnitOf(state.settings)) : m + ' m');
+  const lapText = (m: number | null) => (m ? 'on ' + metres(m) : 'length not known');
   const day = (wall: number, year = false) => {
     const d = new Date(wall);
     return wall ? T.day(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, year) : ''; // prettier-ignore
   };
-  const count = (n: number) => n.toLocaleString('en-US');
+  const WHOLE = new Intl.NumberFormat('en-US'); // (made once: a list of 300 cars writes 2000 numbers)
+  const count = (n: number) => WHOLE.format(n);
   const time = (us: number | null | undefined) => U.fmtStage(us);
   const gap = (us: number | null | undefined) => (us === 0 ? '0.00' : U.fmtGap(us));
   // the main title and the words under it, as on every page of the Database
@@ -94,7 +111,7 @@ const LibraryLookLib = (function (root: any) {
   const seg = (name: string, items: readonly (readonly [string, string, boolean?])[], on: string, label = '') =>
     `<span class="ss-seg" role="group"${label ? ` aria-label="${esc(label)}"` : ''}>${items.map(([id, text, off]) => `<button type="button" class="${id === on ? 'on' : ''}" data-seg="${name}" data-v="${esc(id)}" aria-pressed="${id === on}"${off ? ' disabled' : ''}>${esc(text)}</button>`).join('')}</span>`; // prettier-ignore
 
-  const api = { TYPES, SURFACES, START, HEX, typeName, cap, plural, art, badge, classColour, tag, colourOf, number, driven, variantText, day, count, time, gap, note, empty, seg, esc, ico }; // prettier-ignore
+  const api = { TYPES, SURFACES, START, HEX, typeName, cap, plural, art, stagePicture, mark, badge, classColour, tag, colourOf, number, driven, variantText, metres, lapText, day, count, time, gap, note, empty, seg, esc, ico }; // prettier-ignore
   root.LibraryLook = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

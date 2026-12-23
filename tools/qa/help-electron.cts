@@ -68,6 +68,8 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await until("typeof state!=='undefined'&&!!state.schema&&!!document.querySelector('.wz-card')", 'the guide on a fresh profile');
       await wait(900);
       win.setMinimumSize(0, 0);
+      // (an error in a page names its place, not only its message)
+      await run(`addEventListener('unhandledrejection',e=>console.error('at: '+String(e.reason&&e.reason.stack).split('\\n').slice(0,4).join(' | ')));`);
       win.setContentSize(1500, 1000);
       await run(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F1',shiftKey:true,bubbles:true,cancelable:true}));`);
       await wait(200);

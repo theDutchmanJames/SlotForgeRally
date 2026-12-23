@@ -198,7 +198,13 @@ if (!process.versions.electron) {
 
         // ---- the plugin is gone: nothing changes, and it says so ----
         const same = await run(`return JSON.stringify(HallControl.session().hall.results());`);
-        await run(`await api.pluginsStop('example.club-rally-rules');await api.pluginsRemove('example.club-rally-rules',false);await RallyResults.open({page:'check'});`); // prettier-ignore
+        // (not while the rally is open: the main process refuses it)
+        await assert.rejects(run(`await api.pluginsStop('example.club-rally-rules');`), /Close the rally first/);
+        await run(`window.qaNight=HallControl.session().hall.snapshot();await HallControl.close();
+          await api.pluginsStop('example.club-rally-rules');await api.pluginsRemove('example.club-rally-rules',false);
+          const x=${JSON.stringify({ wall: scene.wall, records: scene.records })};
+          await HallControl.open({snapshot:qaNight,clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,records:x.records,store:HallStore.memory()});
+          await RallyResults.open({page:'check'});`);
         await has('.rq-main', 'not on this computer');
         assert.equal(await run(`const h=HallControl.session();h.take(h.hall.recalculate({},h.ctx()));return JSON.stringify(h.hall.results());`), same, 'calculated again without the plugin: the same'); // prettier-ignore
         await shot('5-gone');

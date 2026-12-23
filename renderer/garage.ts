@@ -113,11 +113,14 @@ const GarageLib = (function (root: any) {
     const s = ms / 1000;
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
   };
+  // (made once: a list writes hundreds of them)
+  const WHOLE = new Intl.NumberFormat('en-US'),
+    DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
   const day = (iso: string) => {
     const t = Date.parse(iso);
-    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    return Number.isFinite(t) ? DAY_MONTH.format(t) : '';
   };
-  const count = (n: unknown) => Number(n || 0).toLocaleString('en-US');
+  const count = (n: unknown) => WHOLE.format(Number(n || 0));
   // the availability of a car in three words; any other text is kept as it is
   const AVAILABLE = ['Available', 'Kept for one driver', 'Out for repair'];
   const canRace = (car: SF.Slotcar | null | undefined) => {
@@ -230,6 +233,13 @@ const GarageLib = (function (root: any) {
       .sort((a: [unknown, number], b: [unknown, number]) => (by(a[0]) === by(b[0]) ? a[1] - b[1] : by(a[0]) - by(b[0])))
       .map((x: [unknown, number]) => x[0]);
   }
+  // the page of a long list that is shown: the cars 48 at a time, the others 100. A page past the end is the last one.
+  function pageOf<T>(e: string, list: T[], index: number) {
+    const size = e === 'slotcars' ? 48 : 100,
+      of = Math.max(1, Math.ceil(list.length / size)),
+      at = Math.max(0, Math.min(index, of - 1));
+    return { rows: list.slice(at * size, (at + 1) * size), index: at, of, from: at * size + 1 };
+  }
   // ---- the figures under a card, the lines on top, the empty card ----
   const ic = (d: string, s = 14) =>
     `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -291,7 +301,11 @@ const GarageLib = (function (root: any) {
     const out: (SF.GarageBadge | null)[] = [];
     if (e === 'slotcars') {
       const c = ctx.classOf(i);
-      out.push(c ? { text: String(c.name || 'Class'), tone: 'cls', colour: c.color } : { text: 'No class', tone: '' });
+      out.push(
+        c
+          ? { text: String(c.name || 'Class'), tone: 'cls', colour: c.color, mark: root.RallyArt ? root.RallyArt.mark(c) : '' }
+          : { text: 'No class', tone: '' }
+      );
       if (i.rtr === 'yes') out.push({ text: 'RTR', tone: '', title: 'Ready to run' });
       out.push(
         ctx.archived(i)
@@ -321,7 +335,7 @@ const GarageLib = (function (root: any) {
   const badge = (b: SF.GarageBadge, first: boolean) =>
     b.tone === 'num'
       ? `<span class="gx-num${first ? ' end' : ''}" style="--sc:${esc(b.colour)}" title="${esc(b.title)}">${esc(b.text)}</span>`
-      : `<span class="gx-badge${first ? ' end' : ''}${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)}"` : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.tone === 'due' ? ICON.wrench : ''}${esc(b.text)}</span>`;
+      : `<span class="gx-badge${first ? ' end' : ''}${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)}"` : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.tone === 'due' ? ICON.wrench : ''}${b.mark || ''}${esc(b.text)}</span>`;
   const badgesHtml = (list: SF.GarageBadge[]) =>
     list.length ? `<div class="gx-badges">${list.map((b, n) => badge(b, !!b.end && !list[n - 1]?.end)).join('')}</div>` : '';
   // the picture of a card: the item's own photo (picture is HTML made by the page), else its drawing
@@ -350,7 +364,7 @@ const GarageLib = (function (root: any) {
   // the head of the list view and a row: a tick, a small picture, the name, the figures, the extra columns, the buttons
   function rowHead(e: string, cols: { label: string }[], all: boolean) {
     const heads = HEADS_OF[e] || HEADS_OF.teams;
-    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${heads.map(a => `<span>${a}</span>`).join('')}<span></span></div>`;
+    return `<div class="gx-tr h" role="row"><span><input type="checkbox" class="gx-cb" data-pick-all aria-label="Choose all on this page"${all ? ' checked' : ''}></span><span></span><span>Name</span>${cols.map((c: { label: string }) => `<span>${esc(c.label)}</span>`).join('')}${heads.map(a => `<span>${a}</span>`).join('')}<span></span></div>`;
   }
   function rowHtml(e: string, i: any, ctx: any, o: SF.GarageCardOptions = {}) {
     // any: a record of the list, as in figures; any: garageContext's answers, as in filters
@@ -365,7 +379,7 @@ const GarageLib = (function (root: any) {
           : e === 'tracks'
             ? ctx.stage(i)?.art || trackSvg(i.lanes)
             : ICON.team);
-    const chips = badges(e, i, ctx).map(b => ` <i class="chip${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)};--sc:${esc(b.colour)}"` : ''}>${esc(b.text)}</i>`); // prettier-ignore
+    const chips = badges(e, i, ctx).map(b => ` <i class="chip${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)};--sc:${esc(b.colour)}"` : ''}>${b.mark || ''}${esc(b.text)}</i>`); // prettier-ignore
     return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chips.join('')}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
   }
   // the line under the title: what is in the list, in figures
@@ -426,7 +440,7 @@ const GarageLib = (function (root: any) {
     if (o.searching)
       return `<div class="gx-empty small"><div><h3>Nothing found</h3><p>No ${esc(o.plural || 'items')} match “${esc(o.searching)}”.</p><div class="row"><button class="btn" type="button" data-clear-search>Clear the search</button></div></div></div>`;
     if (o.filtered)
-      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} on this page are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
+      return `<div class="gx-empty small"><div><h3>Nothing here</h3><p>None of the ${esc(o.plural || 'items')} are ${esc(o.filtered.toLowerCase())}.</p><div class="row"><button class="btn" type="button" data-gx-filter="all">Show all</button></div></div></div>`;
     const [icon, title, text, add] = (EMPTY as Record<string, string[]>)[e] || EMPTY.teams;
     return `<div class="gx-empty"><span class="t">${(ICON as Record<string, string>)[icon]}</span><div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="btn primary" type="button" id="add">${esc(add)}</button>${e === 'drivers' ? '<button class="btn" type="button" data-gx-import>Import a club list</button>' : ''}</div></div></div>`;
   }
@@ -668,6 +682,7 @@ ${chips}${sorts.length > 1 ? `<label class="gx-sort">${ic('<path d="M7 4v16M3 16
     badges,
     pictureOf,
     cardHtml,
+    pageOf,
     rowHead,
     rowHtml,
     summary,

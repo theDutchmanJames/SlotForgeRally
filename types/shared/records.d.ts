@@ -546,6 +546,10 @@ declare namespace SF {
   interface RaceClass extends RecordBase {
     /** Class name */
     name?: string;
+    /** Letters on the badge */
+    badge?: string;
+    /** Picture on the badge */
+    badgePicture?: string;
     /** First rallied in or after */
     yearFrom?: Num;
     /** First rallied in or before */

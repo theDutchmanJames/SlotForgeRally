@@ -102,7 +102,7 @@ test('the editor: the booth first, Driver names in the rail, the presets under t
   assert(has(st, 'AudioBooth.presetCardsHtml(AudioBooth.presets(d, Sound.profile, audioCalls().map(c => c.id)))'));
   assert(has(an, "if (n && n.file) return '⟦' + id + '⟧';"), 'the race says a name as the set says it');
   assert(has(ed, "return typeof audioKeepPlace === 'function' ? audioKeepPlace(() => drawAudioSetEditor(box)) : drawAudioSetEditor(box);"));
-  assert(has(view, 'const recorder = new MediaRecorder(stream),'), 'a name is recorded with the microphone');
+  assert(has(view, 'recorder = new MediaRecorder(stream);'), 'a name is recorded with the microphone');
   const html = code('renderer/index.html');
   assert(
     html.indexOf('audiobooth.js') < html.indexOf('audiostudio.js') && html.indexOf('audioboothview.js') < html.indexOf('audioedit.js')

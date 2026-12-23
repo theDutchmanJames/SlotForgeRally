@@ -129,6 +129,8 @@ declare namespace SF {
     // saving
     autoBackup?: AutoBackupSetting;
     backgroundSave?: boolean;
+    /** false: the computer may go to sleep while a rally is open */
+    rallyAwake?: boolean;
     [setting: string]: any; // any: dynamic key (read by a computed name: the remembered devices in hwdetect.ts rememberedFor and app.ts reconnectTiming, hwLastUsed and hwNoteUsed; the lane maps in hwdeskview.ts deskSensors and deskOrder. unknown would need a cast at each, and at every setting read by name that is not listed above)
   }
   /** a race setup's heats edited by hand (landing.ts: settings.heatEdits) and the plan key they were made for */

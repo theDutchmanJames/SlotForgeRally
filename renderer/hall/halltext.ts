@@ -39,6 +39,8 @@ const HallTextLib = (function (root: any) {
       ? mmss(Math.abs(to - from))
       : plural(Math.abs(Math.round((midday(to) - midday(from)) / 864e5)), 'day');
   }
+  /** the time to go to a moment: as away, and 0:00 once it is there */
+  const toGo = (now: number, wall: number | null | undefined) => away(now, now + Math.max(0, Math.ceil(((wall ?? 0) - now) / 1000) * 1000));
   // how late: '4 min', '2 h 10 min', '7 days'
   function late(min: number): string {
     if (min < 120) return `${min} min`;
@@ -71,7 +73,8 @@ const HallTextLib = (function (root: any) {
     const c = event.classes.find(x => x.id === classId);
     if (!c) return '';
     const cc = /^#[0-9a-f]{3,8}$/i.test(c.colour || '') ? c.colour : '#8a93a0';
-    return `<span class="rh-cls${dot ? ' rh-dot' : ''}" style="--cc:${cc}" title="${esc(c.name)}">${dot ? '' : esc(c.name)}</span>`;
+    const m = root.RallyArt ? root.RallyArt.mark({ id: c.id }) : '';
+    return `<span class="rh-cls${dot ? ' rh-dot' : ''}${m ? ' ra-on' : ''}" style="--cc:${cc}" title="${esc(c.name)}">${m}${dot ? '' : esc(c.name)}</span>`;
   }
   const className = (event: SF.RallyEvent, classId: string | null | undefined) => event.classes.find(c => c.id === classId)?.name || '';
   function lamps(of: number, reds: number, green = false): string {
@@ -150,7 +153,7 @@ const HallTextLib = (function (root: any) {
   const levelClass = (l: SF.StageHardware['level'] | undefined) =>
     l === 'ok' ? '' : l === 'warn' ? ' rh-amber' : l ? ' rh-lost' : ' rh-off';
 
-  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
+  const api = { START, TYPE, esc, ico, COLOURS, colourOf, time, gap, hm, mmss, away, toGo, late, day, parse, mono, tile, plate, badge, className, lamps, levelClass, face, carOf, nameOf, plural, stageText, stateClass, stateWord, resultText, live, fill, patch, text }; // prettier-ignore
   root.HallText = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

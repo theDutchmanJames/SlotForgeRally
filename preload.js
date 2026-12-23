@@ -160,6 +160,10 @@ contextBridge.exposeInMainWorld(
   'api',
   /** @type {Record<string, (...args: any[]) => any>} */ ({
     startupReady: () => ipcRenderer.send('startup:ready'),
+    // the microphone for one recording (mic-permission.ts): only just after a real press or key in this window, which a script of the page cannot make up
+    micOpen: () =>
+      /** @type {any} */ (navigator).userActivation.isActive ? call('mic:open') : Promise.resolve({ ok: false, why: 'press' }),
+    micClose: () => call('mic:close'),
     pluginDisplayCatalog: () => call('plugins:displayCatalog'),
     pluginRuleCatalog: () => call('plugins:ruleCatalog'),
     pluginRulePrepare: (id, saved) => call('plugins:rulePrepare', id, saved),
@@ -341,6 +345,20 @@ contextBridge.exposeInMainWorld(
     },
     // the rally on the live screens: the main window sends it (rallyshare.ts), the others read it; and the commands of the Director pages on a phone
     rallyLive: m => ipcRenderer.send('rally:live', m),
+    // which rally is open and the cars on its stages (rally-guard.ts), and what the hall writes down before the app closes: f() resolves to '' or what is not saved
+    rallyOpen: m => ipcRenderer.send('rally:open', m),
+    onRallyFlush: f => {
+      ipcRenderer.removeAllListeners('rally:flush');
+      ipcRenderer.on('rally:flush', async (_e, token) => {
+        let why = '';
+        try {
+          why = String((await f()) || '');
+        } catch (/** @type {any} */ error) {
+          why = String(error?.message || error);
+        }
+        ipcRenderer.send('rally:flushed', token, why);
+      });
+    },
     rallyLiveGet: () => call('rally:live-get'),
     onRallyLive: f => {
       listeners.rally.add(f);

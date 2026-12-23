@@ -27,10 +27,10 @@ const LibraryPagesLib = (function (root: any) {
     card: { e: string; id: string } | null;
     book: { practice: boolean; only: 'all' | 'tonight'; q: string; at: { stageId: string; variant: string; classId: string } | null };
     rallies: { q: string };
-    stats: { kind: Kind; id: string; q: string; variant: string; sort: { by: string; up: boolean } };
+    stats: { kind: Kind; id: string; q: string; variant: string; length: string; sort: { by: string; up: boolean } };
     champ: { id: string; table: string };
     said: string;
-  } = { card: null, book: { practice: false, only: 'all', q: '', at: null }, rallies: { q: '' }, stats: { kind: 'drivers', id: '', q: '', variant: '', sort: { by: 'stageWins', up: false } }, champ: { id: '', table: '' }, said: '' }; // prettier-ignore
+  } = { card: null, book: { practice: false, only: 'all', q: '', at: null }, rallies: { q: '' }, stats: { kind: 'drivers', id: '', q: '', variant: '', length: '', sort: { by: 'stageWins', up: false } }, champ: { id: '', table: '' }, said: '' }; // prettier-ignore
   let book: Book | null = null,
     stages: Any[] = [],
     cars: Any[] = [],
@@ -41,15 +41,32 @@ const LibraryPagesLib = (function (root: any) {
     const by = new Map(stages.map(s => [s.id, s.variant]));
     return { stages, classes: state.refs.raceclasses || [], now: id => by.get(id) || '' };
   }
+  // (the page answers to the mouse between working things out and drawing them)
+  const breath = () => new Promise<void>(r => setTimeout(r));
   async function read() {
-    const [b, tracks, classes] = await Promise.all([LibraryBook.load(), app().list('tracks'), app().list('raceclasses')]);
+    const [b, classes] = await Promise.all([LibraryBook.load(), app().list('raceclasses')]);
     book = b;
     state.refs.raceclasses = classes;
-    stages = tracks.map((r: Any) => {
-      const h = LibraryStages.hardware(r);
-      return { id: r.id, name: r.name, variant: h.variant, line: `${L.typeName(h.stage.type)} · ${L.driven(h.stage)}` };
-    });
+    const list: typeof stages = [];
+    for (const r of b.tracks as Any[]) {
+      // (the rules of a stage take a moment to work out: not those of forty in one go)
+      if (list.length % 10 === 9) await breath();
+      list.push(stageOf(r));
+    }
+    stages = list;
+    await breath();
     return b;
+  }
+  function stageOf(r: Any): (typeof stages)[number] {
+    const h = LibraryStages.hardware(r);
+    return {
+      id: r.id,
+      name: r.name,
+      variant: h.variant,
+      cfg: h.stage,
+      colour: L.colourOf(r),
+      line: `${L.typeName(h.stage.type)} · ${L.driven(h.stage)}`
+    };
   }
   const failed = (b: Book) => (b.message ? `<p class="lib-warn bad" role="alert">${ico('alert', 15)}<span>The results could not be read: ${esc(b.message)}</span></p>` : ''); // prettier-ignore
 
@@ -84,7 +101,15 @@ const LibraryPagesLib = (function (root: any) {
       const s = at.stats,
         [b, people] = await Promise.all([read(), s.kind === 'tracks' ? [] : referenceList(s.kind === 'cars' ? 'slotcars' : 'drivers')]);
       if (!mine()) return;
-      box.innerHTML = failed(b) + (s.id ? LibraryCards.detail(b, around(), s.kind, s.id, people, s.variant) : LibraryCards.overview(b, around(), s.kind, people, s.sort, s.q)); // prettier-ignore
+      const later: string[] = [];
+      box.innerHTML = failed(b) + (s.id ? LibraryCards.detail(b, around(), s.kind, s.id, people, s.variant, s.length) : LibraryCards.overview(b, around(), s.kind, people, s.sort, s.q, later)); // prettier-ignore
+      const body = box.querySelector('.lib-big-t tbody'),
+        more = () => {
+          if (!later.length || !body?.isConnected) return;
+          body.insertAdjacentHTML('beforeend', later.splice(0, LibraryCards.FIRST).join(''));
+          requestAnimationFrame(more);
+        };
+      requestAnimationFrame(more);
     },
     async makers(box, mine) {
       const list = await referenceList('slotcars');
@@ -181,7 +206,8 @@ const LibraryPagesLib = (function (root: any) {
     else if (x.seg === 'context') at.book = { ...at.book, practice: x.v === 'practice', at: null };
     else if (x.seg === 'kind')
       at.stats = { ...at.stats, kind: x.v as Kind, id: '', q: '', sort: x.v === 'tracks' ? { by: 'runs', up: false } : { by: 'stageWins', up: false } }; // prettier-ignore
-    else if (x.seg === 'variant') at.stats.variant = x.v || '';
+    else if (x.seg === 'variant') Object.assign(at.stats, { variant: x.v || '', length: '' });
+    else if (x.seg === 'length') at.stats.length = x.v || '';
     else if (x.seg === 'table') at.champ.table = x.v || '';
     else if (x.do === 'stats-back') at.stats.id = '';
     else if (x.do === 'record-book') return go('records', { stageId: x.id });
@@ -314,7 +340,13 @@ const LibraryPagesLib = (function (root: any) {
     leave();
     if (sub === 'statistics' && o.kind) {
       if (at.stats.kind !== o.kind) at.stats.sort = o.kind === 'tracks' ? { by: 'runs', up: false } : { by: 'stageWins', up: false };
-      Object.assign(at.stats, { kind: o.kind as Kind, id: o.id || '', q: '', variant: '' });
+      Object.assign(at.stats, {
+        kind: o.kind as Kind,
+        id: o.id || '',
+        q: state.sub === 'statistics' && at.stats.kind === o.kind ? at.stats.q : '',
+        variant: '',
+        length: ''
+      });
     }
     if (sub === 'records' && o.stageId) at.book = { practice: false, only: 'all', q: '', at: { stageId: o.stageId, variant: '', classId: o.classId || '' } }; // prettier-ignore
     if (sub === 'standings' && o.championship) at.champ = { id: o.championship, table: '' };

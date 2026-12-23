@@ -51,7 +51,7 @@ const MainBar = (() => {
     };
     nav.dataset.mb = String(nav.childElementCount) + nav.textContent.length;
     lights();
-    fit(true);
+    fit();
   }
 
   // ---- LIVE SCREENS (livehost.ts): how many screens show the rally, and how many phones follow; lit while the rally is on them ----
@@ -252,7 +252,8 @@ const MainBar = (() => {
     const header = document.querySelector('.app-shell > header'),
       nav = header && header.querySelector('#tabs');
     if (!header || !nav || header.hidden) return;
-    const key = innerWidth + '|' + nav.textContent.length + '|' + nav.childElementCount;
+    // (measuring lays the whole page out, which a long list feels: only when a text of the bar, the width or the letters changed)
+    const key = [innerWidth, nav.childElementCount, document.fonts?.status, header.textContent.replace(/\d/g, '0')].join('|');
     if (!force && key === fitKey) return;
     fitKey = key;
     const over = () => header.scrollWidth > header.clientWidth + 1 || nav.scrollWidth > nav.clientWidth + 1;

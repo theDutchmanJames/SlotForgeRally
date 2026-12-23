@@ -17,6 +17,7 @@ function register({
   waitStorage,
   getMain,
   isRacing,
+  rallyOpen = () => '',
   appVersion
 }: {
   ipcMain: import('electron').IpcMain;
@@ -38,6 +39,8 @@ function register({
   waitStorage?: () => Promise<unknown>;
   getMain: () => import('electron').BrowserWindow | null;
   isRacing: () => boolean;
+  /** '' or why not, while a rally is open (rally-guard.ts refusal) */
+  rallyOpen?: (what: string) => string;
   appVersion: string;
 }) {
   bulk ||= new (require('./bulk-storage').JsonBulkStorage)(db);
@@ -57,8 +60,11 @@ function register({
     )
       throw Error('Content packs are managed from the main app window.');
   };
+  const WHAT = 'before you change content packs';
   const idle = () => {
-    if (isRacing()) throw Error('Finish the race and finalise its results before changing content packs.');
+    const why = rallyOpen(WHAT);
+    if (why) throw Error(why);
+    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing content packs.');
   };
   const handle = (
     name: string,
@@ -81,7 +87,7 @@ function register({
   handle('list', async () => {
     const choices = [];
     for (const entity of Packs.ENTITIES) choices.push([entity, { label: schema[entity].plural, items: await records!.choices(entity) }]);
-    return { ...store.list(), raceLocked: isRacing(), choices: Object.fromEntries(choices) };
+    return { ...store.list(), raceLocked: isRacing() || !!rallyOpen(WHAT), locked: rallyOpen(WHAT), choices: Object.fromEntries(choices) };
   });
   handle(
     'open',

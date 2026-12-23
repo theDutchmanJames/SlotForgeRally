@@ -42,3 +42,14 @@ test('publisher verifies artifacts, preserves existing downloads and is repeatab
     }finally{cp.execFileSync=original;}
   }finally{process.chdir(cwd);if(oldTag===undefined)delete process.env.RELEASE_TAG;else process.env.RELEASE_TAG=oldTag;fs.rmSync(temp,{recursive:true,force:true});}
 });
+test('no workflow starts by itself, and none does anything before the releases are switched on',()=>{
+  const dir=path.join(__dirname,'../.github/workflows'),files=fs.readdirSync(dir);assert(files.length>0);
+  for(const f of files){
+    const y=fs.readFileSync(path.join(dir,f),'utf8').replace(/\r/g,''),on=/^on:\n((?:[ #].*\n|\n)+)/m.exec(y);
+    assert.deepEqual([...on![1].matchAll(/^  (\w+):/gm)].map(m=>m[1]),['workflow_dispatch'],f+' starts by hand only');
+    // every job without a job before it is locked by the variable; the others wait for those
+    const jobs=y.slice(y.indexOf('\njobs:\n')+7).split(/^  (?=\w+:\n)/m).slice(1);assert(jobs.length>0);
+    for(const j of jobs)assert(/^    needs: /m.test(j)||/^    if: vars\.SLOTFORGE_RELEASES == 'on'/m.test(j),f+': '+j.split('\n')[0]);
+  }
+  assert.equal(require('../package.json').build.publish,null,'the packer publishes nothing');
+});

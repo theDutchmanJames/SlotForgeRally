@@ -1,7 +1,7 @@
 // Load the real packaged code on its native OS, with isolated data and no hardware.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {app}=require('electron'),root=path.resolve(__dirname,'../..'),out=path.join(root,'.tmp-test/desktop-smoke');
-fs.mkdirSync(out,{recursive:true});const isolated=path.join(out,'profile-'+process.pid);app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');app.disableHardwareAcceleration();
+fs.mkdirSync(out,{recursive:true});const isolated=path.join(out,'profile-'+process.pid);app.setPath('appData',isolated);for(const own of ['documents','downloads'])app.setPath(own,path.join(isolated,own));process.env.LOCALAPPDATA=path.join(isolated,'local-app-data');app.disableHardwareAcceleration();
 const relative=process.platform==='win32'?'win-unpacked/resources/app.asar':process.platform==='darwin'?'mac-universal/SlotForge Rally.app/Contents/Resources/app.asar':'linux-unpacked/resources/app.asar';
 const asar=path.join(root,'dist',relative);assert(fs.existsSync(asar),'Packaged application missing');
 assert.equal(require(path.join(asar,'package.json')).version,require('../../package.json').version);

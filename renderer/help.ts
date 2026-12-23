@@ -225,7 +225,7 @@ const Help = (() => {
             <li>The card is a proposal. Hall Control says how many wait; open the <b>Service park</b> and press <b>Accept</b> or <b>Refuse</b>. The <b>Director</b> page on a phone has the same two buttons, below the stage. The phone of the racer shows which. When you choose for the car yourself, your card counts.</li>
             <li><b>Count at once</b> skips the desk. My car has no login, so anyone on your Wi-Fi can then choose for any car. A card of the desk is still never written over.</li>
             <li>When the car is called on its next stage nothing can be sent any more, and a card that still waits is too late.</li>
-            <li><b>My runs</b> on My car shows each run that the game systems changed: the measured time, what a puncture, worn tyres or damage added, and why. It comes with <b>Racers choose on their phone</b>, or by itself with <b>Show what the game systems did</b>. A phone gets this only for the car it follows.</li>
+            <li><b>My runs</b> on My car shows each run that the game systems changed: the measured time, what a puncture, worn tyres or damage added, and why. It comes with <b>Racers choose on their phone</b>, or by itself with <b>Show what the game systems did</b>. A phone gets this only for the car it follows, but My car has no login: anyone on your Wi-Fi can follow any car.</li>
             <li>Cards that wait are not stored: after a restart of the app the racer sends the card again.</li>
           </ul>`
         },

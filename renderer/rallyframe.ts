@@ -103,8 +103,9 @@ const RallyFrameLib = (function (root: any) {
         audit = hall.audit(),
         champ = src.championship?.() ?? null,
         pics = src.pictures?.() ?? null,
-        people = src.people?.() ?? null;
-      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics, people];
+        people = src.people?.() ?? null,
+        art = src.art?.() ?? null;
+      const key = [event, cfg, rs, audit.length, audit.filter(a => a.undoneBy).length, champ, pics, people, art];
       if (wide && key.every((k, i) => k === wide!.key[i])) return wide;
       const stageRows = new Map(event.stages.map(s => [s.stage, St.stageResults(event, rs, cfg, s.stage)])),
         open = new Map<number, number>();
@@ -172,7 +173,8 @@ const RallyFrameLib = (function (root: any) {
           id: c.id,
           name: c.name,
           colour: colourOf(c.colour, i + 5),
-          cars: event.entries.filter(e => e.classId === c.id && e.checkIn !== 'notYet').length
+          cars: event.entries.filter(e => e.classId === c.id && e.checkIn !== 'notYet').length,
+          ...(art?.classes[c.id] ? { badge: art.classes[c.id] } : {})
         })),
         cars,
         cells,
@@ -528,6 +530,7 @@ const RallyFrameLib = (function (root: any) {
         lengthM: s.lengthM,
         scale: s.scale,
         surface: s.surface,
+        ...(src.art ? { picture: src.art().stages[s.id] || '' } : {}),
         startType: rc.startType,
         maxUs: rc.maxUs,
         state: d.state,

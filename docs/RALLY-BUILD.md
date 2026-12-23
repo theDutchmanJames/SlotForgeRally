@@ -1,7 +1,7 @@
 # SlotForge Rally: build notes for everyone working in this repo
 
 SlotForge Rally is a **full fork of SlotForge Timing 2.12.2** (first commit of this repo), being turned into a **slot car rally** app. The plan and
-approved designs live outside the repo in `C:\Users\theDutchmanJames\Documents\CLAUDE\Rally\`: `PLAN.md` (start here), `UI-SPEC.md` (work packages),
+approved designs live outside the repo, in the `Rally` folder beside it: `PLAN.md` (start here), `UI-SPEC.md` (work packages),
 `ENGINE-SPEC.md`, `PROTOCOL-DRAFT.md`, `CONCEPT-rally-systems.md`, `docs/previews/*.html` (approved mockups) and `docs/previews/DATA.md` (sample event).
 
 1. **Keep it working at every step**: `npm run build`, `npm run typecheck`, `npm run lint`, and the full `npm test` before every commit.
