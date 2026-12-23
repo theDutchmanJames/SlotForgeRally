@@ -1594,8 +1594,8 @@ function registerSettingsAndNetHandlers() {
       if (patch.timingHw && patch.timingHw !== lifecycle.settings().timingHw) rallyGuard.free('before you change the timing hardware');
     }
     const s = await lifecycle.updateSettings(patch);
-    if (patch && 'rallyAwake' in patch) rallyGuard.awake();
     if (db) db.bg = backgroundOn(s);
+    if (patch && 'rallyAwake' in patch) rallyGuard.awake();
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
     liveWindows.send('settings:changed', undefined, _e.sender);
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();

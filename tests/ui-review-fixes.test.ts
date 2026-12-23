@@ -74,14 +74,14 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
 (async () => {
   // the main-process guard with stand-ins: clean quits at once, dirty asks, Cancel keeps the app, a page that does not answer lets it quit after 2 s, a quit on its way is not asked about
   const main = read('main.js'), src = main.slice(main.indexOf('let unsavedSeq'), main.indexOf('async function createWindow'));
-  const make = ({ answer, response = 0, quitWaiting = false }: { answer: string[] | null; response?: number; quitWaiting?: boolean }) => {
-    const ipc = new Map(), log = { quits: 0, dialogs: 0 }, handlers: Record<string, UiTestCloseHandler> = {};
+  const make = ({ answer, response = 0, quitWaiting = false, rally = null }: { answer: string[] | null; response?: number; quitWaiting?: boolean; rally?: { car: boolean; left?: string } | null }) => {
+    const ipc = new Map(), log = { quits: 0, dialogs: 0, flushed: 0 }, handlers: Record<string, UiTestCloseHandler> = {};
     const ipcMain = { on: (c: string, f: unknown) => ipc.set(c, f), removeListener: (c: string) => ipc.delete(c) };
-    const wc = { isCrashed: () => false, isLoading: () => false, send: (_c: string, token: unknown) => { if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
+    const wc = { isCrashed: () => false, isLoading: () => false, send: (c: string, token: unknown) => { if (c === 'rally:flush') { log.flushed++; setTimeout(() => ipc.get('rally:flushed')?.({ sender: wc }, token, rally!.left || ''), 5); } else if (answer) setTimeout(() => ipc.get('app:unsaved-reply')?.({ sender: wc }, token, answer), 5); } };
     const win = { isDestroyed: () => false, webContents: wc, on: (n: string, f: UiTestCloseHandler) => { handlers[n] = f; } };
     const dialog = { showMessageBox: async () => { log.dialogs++; return { response }; } };
     const app = { quit: () => { log.quits++; } };
-    const { closeGuard } = new Function('ipcMain', 'dialog', 'app', 'shutdown', 'quitWaiting', 'startupClosing', src + ';return {closeGuard};')(ipcMain, dialog, app, { ready: false }, quitWaiting, false);
+    const { closeGuard } = new Function('ipcMain', 'dialog', 'app', 'shutdown', 'quitWaiting', 'startupClosing', 'rallyGuard', src + ';return {closeGuard};')(ipcMain, dialog, app, { ready: false }, quitWaiting, false, { isOpen: () => !!rally, question: () => (rally?.car ? { message: 'A car is still on a stage.', detail: 'car 7 on stage 1' } : null) });
     closeGuard(win); let prevented = false; handlers.close({ preventDefault: () => { prevented = true; } });
     return { log, prevented };
   };
@@ -90,6 +90,11 @@ group('Window close asks about unsaved editor drafts (static wiring and the guar
   t = make({ answer: ['Layout editor'], response: 0 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 1, 'unsaved + Quit without saving: quits');
   t = make({ answer: ['Layout editor'], response: 1 }); await wait(30); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'unsaved + Cancel: stays open');
   t = make({ answer: ['Chart'], quitWaiting: true }); await wait(30); assert.ok(t.log.dialogs === 0 && t.log.quits === 1, 'a quit already on its way is not asked about');
+  // a rally that is open: a car on a stage is asked about, and the hall writes down what it has before the app quits
+  t = make({ answer: [], rally: { car: true }, response: 1 }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.flushed === 0 && t.log.quits === 0, 'a car on a stage + Keep it open: stays open');
+  t = make({ answer: [], rally: { car: true } }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.flushed === 1 && t.log.quits === 1, 'a car on a stage + Close the app: written down, then quits');
+  t = make({ answer: [], rally: { car: false } }); await wait(40); assert.ok(t.log.dialogs === 0 && t.log.flushed === 1 && t.log.quits === 1, 'no car on a stage: not asked, written down all the same');
+  t = make({ answer: [], rally: { car: false, left: 'Disk full' }, response: 1 }); await wait(40); assert.ok(t.log.dialogs === 1 && t.log.quits === 0, 'a result that could not be saved is asked about');
   const start = Date.now(); t = make({ answer: null }); await wait(2100); assert.ok(t.log.quits === 1 && t.log.dialogs === 0 && Date.now() - start >= 2000, 'a page that does not answer does not block quitting');
   groups++;
   console.log(`PASS ${groups} UI review fix groups: unsaved drafts on close, average without pit laps, Virtual Rival time carry, PDF export hardening`);
