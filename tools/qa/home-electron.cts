@@ -208,7 +208,7 @@ if (!process.versions.electron) {
         await wizard('New rally');
         // the setup guide that is started again is on Home, although there are rallies
         await run(`state.settings=await api.setSettings({setupGuide:{step:0}});state.tab='home';await render();`);
-        await there('#view .wz-welcome');
+        await there('#view .wz-card');
         await run(`state.settings=await api.setSettings({setupGuide:'skipped'});`);
         await home();
         const before = (await run(`return (await api.list('events')).length;`)) as number;
