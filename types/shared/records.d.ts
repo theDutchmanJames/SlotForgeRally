@@ -104,8 +104,8 @@ declare namespace SF {
     rearAxleMm?: Num;
     /** Ready-to-run car */
     rtr?: "" | "yes";
-    /** Inline motor */
-    motorInline?: "" | "yes";
+    /** Motor position */
+    motorInline?: "" | "yes" | "angled" | "sidewinder";
     /** No magnet */
     noMagnet?: "" | "yes";
     /** Setups */
@@ -555,7 +555,7 @@ declare namespace SF {
     /** Magnets */
     magnets?: "" | "no";
     /** Motor */
-    motorType?: "" | "inline";
+    motorType?: "" | "inline" | "angled";
     /** Ready-to-run cars */
     rtrAllowed?: "" | "no";
     /** Notes */

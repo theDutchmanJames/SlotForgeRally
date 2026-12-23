@@ -142,6 +142,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Lap-race pages without a way in** (Results and Records, the lap-race statistics: `renderer/database/results*.ts`, `recordbookview.ts`, `statisticsview.ts`) are out of the Database list but still opened by the lap race (`state.sub = 'results'`). They go with the lap race (WP10).
 - **My racing** (WP7e) has its place in `SUBS` of `renderer/database/basics.ts` (a comment). Personal figures can use `LibraryBook.figures('driverId', id)`, `perStage` and `bests`.
 - **One Classes page**: `renderer/library/libraryclasses.ts`, drawn by `mountManager(box, 'raceclasses')` in the Database and in Rally Setup alike. Rally Setup (WP7c) puts its own note above it.
-- **Default classes** have a year and a rear axle rule only; the mockup also shows "Magnets none" and "Motor inline". The class page can set them; whether they are the default is a decision about the rulebook.
-- **The championship of a rally**: nothing calls `RallyResults.setChampionship` yet; the standings page reads the rounds from the stored rallies and the points that were given.
+- **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
+- **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). A car cannot say that it *has* a magnet: `noMagnet` is a tick, not ticked is not known.
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".

@@ -160,14 +160,14 @@ if (!process.versions.electron) {
           await sub('raceclasses');
           await has('before 1980', '58 mm', '1980–1999', '2000 and later');
           await click(`[data-edit="${await run(`return (await api.list('raceclasses')).find(c=>c.name==='Classic').id;`)}"]`);
-          await has('eligibility', 'Not allowed');
+          await has('eligibility', 'Not allowed', 'Inline or angled');
           await shots('5-classes');
-          await click('[data-seg="magnets"][data-v="no"]');
+          await click('[data-seg="motorType"][data-v="angled"]');
           await set('[data-f="rearAxleMax"]', '57.5');
           await click('[data-do="save"]');
           await has('57.5 mm');
           const cls = await run(`return (await api.list('raceclasses')).find(c=>c.name==='Classic');`);
-          assert.deepEqual([cls.magnets, cls.rearAxleMax, cls.yearTo], ['no', 57.5, 1979]);
+          assert.deepEqual([cls.magnets, cls.motorType, cls.rearAxleMax, cls.yearTo], ['no', 'angled', 57.5, 1979]);
           await sub('makers');
           await has('Subaru');
           await shots('7-makers');

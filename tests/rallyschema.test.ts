@@ -38,7 +38,7 @@ test('the schema: every label says stage, a field per rule with its own default,
   assert.deepEqual(structuredClone(schema.rulebooks.fields.length), schema.rulebooks.fields.length);
   const stage = Object.fromEntries(schema.tracks.fields.map((f: Any) => [f.key, f.default]));
   assert.deepEqual([stage.type, stage.laps, stage.splits, stage.surface, stage.finishBy], ['lapLoop', 3, 0, 'tarmac', 'beam']);
-  for (const [e, key] of [['drivers', 'junior'], ['slotcars', 'rtr'], ['slotcars', 'motorInline']]) assert.equal(field(e, key).ui, 'switch'); // prettier-ignore
+  for (const [e, key] of [['drivers', 'junior'], ['slotcars', 'rtr']]) assert.equal(field(e, key).ui, 'switch'); // prettier-ignore
 });
 
 test('the built-in rulebook: always there, always the one of the engine, and read-only; a copy is a full rulebook', (t: import('node:test').TestContext) => {
@@ -71,16 +71,61 @@ test('stages, classes and cars of the records are the ones of DATA for the engin
   }
   assert.deepEqual(R.stageOf(cat.tracks[3]).overrides, { 'run.startType': 'flying' });
   assert.deepEqual([R.stageOf(cat.tracks[0]).lightsBy, R.stageOf(cat.tracks[3]).lightsBy], ['board', 'software']);
-  assert.deepEqual(cat.raceclasses.map(R.classOf), W.CLASSES);
-  assert.deepEqual(R.defaultClasses().map(R.classOf), plain(Rules.DEFAULT.entries.classes), 'a new database starts with the classes of the default rulebook'); // prettier-ignore
+  // (the club has the classes of a new database: the years and axles of DATA with the magnet and motor of its checklist, database.html §5)
+  assert.deepEqual(cat.raceclasses.map(R.classOf), R.defaultClasses().map(R.classOf));
+  const measured = (c: Any) => ({ ...c, rules: c.rules.filter((r: Any) => ['firstRallied', 'rearAxleMm'].includes(r.field)) });
+  assert.deepEqual(cat.raceclasses.map(R.classOf).map(measured), W.CLASSES);
+  assert.deepEqual(R.defaultClasses().map(R.classOf).map(measured), plain(Rules.DEFAULT.entries.classes), 'a new database starts with the years and axles of the default rulebook'); // prettier-ignore
+  assert.deepEqual(R.defaultClasses().map((c: Any) => [c.id, c.magnets, c.motorType]), [['classic', 'no', 'inline'], ['80s90s', 'no', 'inline'], ['modern', 'no', 'angled']]); // prettier-ignore
+  assert.deepEqual(
+    R.defaultClasses()
+      .map(R.classOf)
+      .map(R.classRecord)
+      .map((c: Any) => c.motorType),
+    ['inline', 'inline', 'angled'],
+    'there and back'
+  );
   // a car as the class rules see it: every car of DATA fits its class
   for (const c of cat.slotcars) assert.equal(Ev.eligible(R.carOf(c), R.classOf(cat.raceclasses.find((k: Any) => k.id === c.raceClass))).ok, true, c.model); // prettier-ignore
-  assert.deepEqual(plain(R.carOf({ id: 'c', manufacturer: 'Ford', model: 'Escort', firstRallied: '1975', rearAxleMm: '57,4', rtr: 'yes', custom: { x: 1 } })), { x: 1, carId: 'c', name: 'Ford Escort', firstRallied: 1975, rearAxleMm: 57.4, rtr: true, motorInline: false }); // prettier-ignore
+  for (const c of cat.slotcars) assert.deepEqual(Ev.eligible(R.carOf(c), R.classOf(cat.raceclasses.find((k: Any) => k.id === c.raceClass))).unknown, [], c.model + ' is filled in'); // prettier-ignore
+  assert.deepEqual(plain(R.carOf({ id: 'c', manufacturer: 'Ford', model: 'Escort', firstRallied: '1975', rearAxleMm: '57,4', rtr: 'yes', custom: { x: 1 } })), { x: 1, carId: 'c', name: 'Ford Escort', firstRallied: 1975, rearAxleMm: 57.4, rtr: true }); // prettier-ignore
   // an old lap race track is a lap loop
   const old = R.stageOf({ id: 't', name: 'Old', lanes: 4, scale: '1:24', surface: 'Carrera' });
   assert.deepEqual([old.type, old.laps, old.lanes, old.scale, old.surface], ['lapLoop', 3, 1, 24, 'tarmac']);
   assert.deepEqual(R.splitNames({ id: 'x', type: 'pointToPoint', splits: 2, splitNames: ['Bridge'] }), ['Bridge', 'Split 2']);
   assert.deepEqual([R.scaleOf('1/43'), R.scaleOf('HO'), R.scaleOf('')], [43, 87, undefined]);
+});
+
+test('the motor and the magnet of a car: not filled in is asked for, never refused, and the class still follows from the year and the axle', () => {
+  const seeds = R.defaultClasses().map(R.classOf),
+    [classic, eighties, modern] = seeds,
+    car = (o: Any = {}) => R.carOf({ id: 'c', model: 'Car', firstRallied: 1975, rearAxleMm: 57, ...o }),
+    see = (o: Any, k: Any) => {
+      const e = Ev.eligible(car(o), k);
+      return [e.ok, e.failed.map((f: Any) => f.field), e.unknown];
+    };
+  // a car from before (the switch was off, or the field was not there), and one of the setup guide
+  for (const old of [{}, { motorInline: '' }]) assert.deepEqual(see(old, classic), [true, [], ['noMagnet', 'motorInline']]);
+  assert.deepEqual(see({ motorInline: 'yes', noMagnet: 'yes' }, classic), [true, [], []], 'yes is an inline motor, as before');
+  assert.deepEqual(see({ motorInline: 'sidewinder', noMagnet: 'yes' }, classic), [false, ['motorInline'], []]);
+  assert.deepEqual(see({ motorInline: 'angled', noMagnet: 'yes' }, classic), [false, ['motorInline'], []]);
+  const m = { firstRallied: 2005, rearAxleMm: 61, noMagnet: 'yes' };
+  assert.deepEqual(
+    ['yes', 'angled', 'sidewinder', ''].map(x => see({ ...m, motorInline: x }, modern)[0]),
+    [true, true, false, true]
+  );
+  assert.equal(Ev.checkClass(car(), classic, Rules.resolve({ entries: { outsideClass: 'block' } }).cfg).level, null, 'also when the rulebook blocks'); // prettier-ignore
+  // the class by year and axle; an open class does not take the car from its era
+  const pick = (o: Any, l = seeds) => R.suggestClass(car(o), l)?.id;
+  assert.deepEqual(
+    [pick({}), pick({ firstRallied: 1985 }), pick({ firstRallied: 2005, rearAxleMm: 61 })],
+    [classic.id, eighties.id, modern.id]
+  );
+  assert.equal(pick({}, [...seeds, { id: 'open', name: 'Open', rules: [] }]), classic.id);
+  assert.equal(pick({ firstRallied: 1985, rearAxleMm: 70 }), undefined);
+  assert.equal(pick({ motorInline: 'sidewinder' }), undefined, 'known and not allowed: no class');
+  // a car with a field of its own called the same does not hide what is filled in
+  assert.equal(car({ motorInline: 'angled', custom: { motorInline: 'x' } }).motorInline, false);
 });
 
 test('junior by the tick or by the age on the day', () => {
@@ -293,4 +338,38 @@ test('a rally that has started is only shown: saving its form changes its name, 
   const { patch } = f.finish(build(f, { name: 'New name', date: item.date, rulebookId: 'winter-series' }));
   assert.equal(patch.name, 'New name');
   assert.deepEqual(R.eventOf({ ...item, ...patch }).event, R.eventOf({ ...item, name: 'New name' }).event);
+});
+
+test('only a new database gets the default classes: one that is there keeps its own', async t => {
+  const fs = require('node:fs'),
+    os = require('node:os'),
+    path = require('node:path'),
+    Activation = require('../storage-activation'),
+    Runtime = require('../sqlite-runtime'),
+    D = require('../db');
+  const dir = () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-classes-'));
+    t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+    return d;
+  };
+  const classesOf = async (root: string) => {
+    const r = await Runtime.open((await Activation.startup(root)).directory, { profileRoot: root });
+    try {
+      return (await r.records.list('raceclasses')).map((c: Any) => [c.id, c.magnets || '', c.motorType || '']);
+    } finally {
+      await r.lifecycle.shutdown();
+    }
+  };
+  const fresh = dir();
+  Activation.requestNew(fresh);
+  const seeded = await classesOf(fresh);
+  assert.deepEqual(seeded.sort(), [['80s90s', 'no', 'inline'], ['classic', 'no', 'inline'], ['modern', 'no', 'angled']]); // prettier-ignore
+  assert.deepEqual((await classesOf(fresh)).sort(), seeded, 'and the same when it opens again');
+  const old = dir(),
+    db = new D(path.join(old, 'slotforge-rally.json'));
+  db.data.raceclasses = [{ id: 'classic', name: 'Classic', yearTo: 1979, rearAxleMax: 58 }];
+  db.saveNow();
+  await db.writesIdle();
+  Activation.request(old);
+  assert.deepEqual(await classesOf(old), [['classic', '', '']]);
 });

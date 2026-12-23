@@ -3,6 +3,7 @@ process.env.TZ = 'UTC';
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const C = require('../renderer/setup/eventcheck.js'),
+  Forms = require('../renderer/setup/eventforms.js'),
   Rules = require('../renderer/rally/rulebook.js'),
   Ev = require('../renderer/rally/event.js'),
   Rec = require('../renderer/rallyrecords.js');
@@ -50,6 +51,22 @@ test('a failed car blocks until it passes or is let go; when the rulebook only f
   assert.deepEqual(ids(C.blocked(C.lines(e, cfgOf({ 'control.scrutineering': true, 'control.failedCar': 'flagged' })))), []);
   x.scrut.push({ wall: 2, result: 'passed', items: items.map((i: Any) => ({ ...i, pass: true })) });
   assert.deepEqual(ids(C.blocked(C.lines(e, cfg))), []);
+});
+test('what is not filled in on a car is asked for in amber and stops nobody', () => {
+  const classes = Rec.defaultClasses().map(Rec.classOf),
+    e = { ...event(), classes, entries: [] },
+    cfg = cfgOf({ 'control.scrutineering': true, 'entries.outsideClass': 'block' }),
+    old = { id: 'c', model: 'Escort', firstRallied: 1975, rearAxleMm: 57 },
+    pick = { driverId: 'd', carId: 'c', classId: 'classic', no: null };
+  const c = Forms.entryCheck(e, cfg, pick, Rec.carOf(old));
+  assert.deepEqual([c.level, c.ask], [null, 'Magnet and motor position not filled in']);
+  const bad = Forms.entryCheck(e, cfg, pick, Rec.carOf({ ...old, motorInline: 'sidewinder', noMagnet: 'yes' }));
+  assert.equal(bad.level, 'block');
+  assert.match(bad.text, /motor not inline/);
+  assert.doesNotMatch(bad.text, /false|true/);
+  assert.equal(C.classFor(Rec.carOf(old), classes), 'classic');
+  assert.deepEqual(C.tickText(classes[2], 'motor'), { field: 'motorInlineOrAngled', text: 'Modern: inline or angled motor' });
+  assert.equal(C.tickText(classes[0], 'figures').text, '');
 });
 test('timing: no answer blocks, a key that stands in does not; the red lines come first', () => {
   const h = (n: number, more: Any) => ({ stage: { stage: n, name: 'S' + n }, source: { kind: 'laps' }, level: 'bad', issues: [{ level: 'bad', text: 'Gone.' }], key: 'F' + n, keyNow: false, ...more }); // prettier-ignore

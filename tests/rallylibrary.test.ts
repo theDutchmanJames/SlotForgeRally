@@ -204,6 +204,17 @@ test('a class: its rules in words, what stops it from being saved, and the engin
   assert.deepEqual([back.magnets, back.motorType, back.rtrAllowed, Number(back.yearTo)], ['no', 'inline', 'no', 1979], 'there and back');
 });
 
+test('the motor of a class: three choices; the card of a car says what its motor is, and asks when it is not filled in', () => {
+  const [classic, , modern] = Rec.defaultClasses();
+  const row = (c: Any) => Classes.rows(c, 0).find((r: string[]) => r[0] === 'Motor')[1];
+  assert.deepEqual([row(classic), row(modern), row({})], ['inline', 'inline or angled', 'any']);
+  const card = (o: object, cls: Any) => Cards.classCheck({ id: 'c', firstRallied: 2005, rearAxleMm: 61, noMagnet: 'yes', ...o }, cls);
+  assert.match(card({ motorInline: 'angled' }, modern), /lib-chk ok.{0,900}Angled motor/s);
+  assert.match(card({ motorInline: 'sidewinder' }, modern), /lib-chk bad.*Sidewinder motor/s);
+  assert.match(card({}, modern), /lib-chk unknown.*Motor: not filled in/s);
+  assert.doesNotMatch(card({}, modern), /lib-chk bad/);
+});
+
 test('a stage in plain words, its length, and what is not mapped', () => {
   const words = (r: object) => Stages.plainWords(Stages.hardware({ id: 'new', name: 'S', ...r })).replace(/<[^>]+>/g, '');
   assert.match(words({ type: 'lapLoop', laps: 3, surface: 'gravel', length: 12.4 }), /^A lap loop on gravel, 12\.4 m a lap\. A run is 3 laps\. Cars start standing/); // prettier-ignore
