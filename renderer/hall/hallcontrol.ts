@@ -94,6 +94,7 @@ const HallControlLib = (function (root: any) {
     tellMain();
     clearInterval(telling);
     telling = setInterval(tellMain, 100);
+    if (typeof addEventListener === 'function') addEventListener('beforeunload', hold);
     loop();
     return session;
   }
@@ -119,6 +120,8 @@ const HallControlLib = (function (root: any) {
     told = now;
     api.rallyOpen(m);
   }
+  /** the page is not loaded again while a rally is open (main.ts reloadGuard says why); closing the app is asked for there */
+  const hold = (e: Event) => e.preventDefault();
   /** before the app closes: the last results and where every stage is go to the storage. '' or what is not saved */
   async function flush(): Promise<string> {
     const s = session;
@@ -203,6 +206,7 @@ const HallControlLib = (function (root: any) {
     page = null;
     desks = [];
     clearInterval(telling);
+    if (typeof removeEventListener === 'function') removeEventListener('beforeunload', hold);
     tellMain();
   }
   // at the start of the app: is there a hall to go on with?

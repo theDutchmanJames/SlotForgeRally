@@ -223,6 +223,35 @@ function flushRally(win: Electron.BrowserWindow, ms = 10000) {
     win.webContents.send('rally:flush', token);
   });
 }
+// Loading the page again would lose the run of a car on a stage. While a rally is open the page holds itself (hallcontrol.ts, beforeunload), whatever asks for it: the
+// menu (View, Reload and Force Reload), its keys, or the developer tools. Here it is said why, and closing the app goes on.
+function reloadGuard(win: Electron.BrowserWindow) {
+  let saying = false;
+  const say = async () => {
+    if (saying || win.isDestroyed()) return;
+    saying = true;
+    try {
+      await dialog.showMessageBox(win, {
+        type: 'info',
+        buttons: ['OK'],
+        noLink: true,
+        title: 'A rally is open',
+        message: rallyGuard.refusal('before you load the page again')
+      });
+    } finally {
+      saying = false;
+    }
+  };
+  win.webContents.on('will-prevent-unload', (e: Electron.Event) => {
+    if (closeConfirmed || quitWaiting || startupClosing || shutdown.ready || !rallyGuard.isOpen()) return e.preventDefault(); // (Electron: the page may go)
+    void say();
+  });
+  win.webContents.on('before-input-event', (e: Electron.Event, i: Electron.Input) => {
+    if (i.type !== 'keyDown' || !rallyGuard.isOpen() || !(i.control || i.meta) || i.key.toLowerCase() !== 'r') return;
+    e.preventDefault();
+    void say();
+  });
+}
 let closeConfirmed = false; // (the main window was asked, and may close)
 function closeGuard(win: Electron.BrowserWindow) {
   let asking = false;
@@ -313,10 +342,7 @@ async function createWindow() {
   guardWindow(win);
   closeGuard(win); // (closing asks about unsaved editor changes, then quits through the shutdown below)
   rallyGuard.watch(win.webContents);
-  // (Ctrl+R would load the page again, and the run of a car on a stage would be gone; F1 to F8 are the keys of the stages)
-  win.webContents.on('before-input-event', (e: Electron.Event, i: Electron.Input) => {
-    if (rallyGuard.isOpen() && (i.control || i.meta) && i.key.toLowerCase() === 'r') e.preventDefault();
-  });
+  reloadGuard(win);
   // warnings and errors of the page go into the diagnostics log too (newer Electron passes one event object, older ones the level as a number)
   win.webContents.on(
     'console-message',

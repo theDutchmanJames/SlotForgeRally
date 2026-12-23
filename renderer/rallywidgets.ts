@@ -269,7 +269,7 @@ const RallyWidgetsLib = (function (root: any) {
   const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall + zoneMin * 60000).toISOString().slice(11, 16));
   // the time to go, as Hall Control says it (halltext.ts, loaded later): 12:04, 1:02:30, '34 days'; 0:00 when it is over
   const Hall = (): typeof HallTextLib => (node ? require!('./hall/halltext.js') : root.HallText);
-  const toGo = (now: number, wall: number | null | undefined) => Hall().away(now, now + Math.max(0, Math.ceil(((wall ?? 0) - now) / 1000) * 1000)); // prettier-ignore
+  const toGo = (now: number, wall: number | null | undefined) => Hall().toGo(now, wall);
   const DAYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const dateText = (s: string) => {
     const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s);

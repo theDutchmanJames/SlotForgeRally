@@ -184,10 +184,45 @@ if (!process.versions.electron) {
           await run(`state.settings=await api.setSettings({rallyAwake:true});`);
           await wait(200);
           check(awake.size === 1, 'and on again while the rally is open');
-          // the page is loaded again: the hall is not open any more
-          win.webContents.reload();
+          // loading the page again: the menu (its real entries), the keys, and what the developer tools do
+          const { Menu } = electron,
+            entries = Menu.getApplicationMenu()!.items.flatMap((m: Any) => m.submenu?.items || []),
+            entry = (role: string) => entries.find((x: Any) => x.role?.toLowerCase() === role),
+            key = (modifiers: string[]) => win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'R', modifiers } as Any);
+          await win.webContents.executeJavaScript(`window.stillHere=1`, true); // (a click in the page, as after any work in it)
+          for (const [what, go] of [
+            ['menu: Reload', () => entry('reload').click({}, win, win.webContents)],
+            ['menu: Force Reload', () => entry('forcereload').click({}, win, win.webContents)],
+            ['Ctrl+R', () => key(['control'])],
+            ['Ctrl+Shift+R', () => key(['control', 'shift'])],
+            [
+              'developer tools: Page.reload',
+              async () => {
+                win.webContents.debugger.attach('1.3');
+                void win.webContents.debugger.sendCommand('Page.reload', { ignoreCache: true }).catch(() => {});
+                await wait(1200);
+                win.webContents.debugger.detach();
+              }
+            ],
+            ['location.reload()', () => run(`location.reload();return 1;`).catch(() => {})]
+          ] as [string, () => unknown][]) {
+            // prettier-ignore
+            asked = [];
+            await go();
+            await wait(1200);
+            const here = await run(`return window.stillHere===1&&!!HallControl.session();`);
+            say(what, `${here ? 'the page stays' : 'LOADED AGAIN'}: ${asked.map(a => a.message).join(' / ')}`);
+            check(here && awake.size === 1, what + ': the rally is still open');
+            check(
+              asked.length === 1 && /close the rally first.*before you load the page again/i.test(asked[0].message),
+              what + ': one sentence'
+            );
+          }
+          await run(`await HallControl.close();`);
+          await wait(300);
+          entry('reload').click({}, win, win.webContents);
           await wait(4000);
-          check(!awake.size, 'a page that is loaded again lets the computer sleep');
+          check(!(await run(`return window.stillHere===1;`)), 'without a rally the page is loaded again');
           app.exit(0);
         } else if (phase === 'restore') {
           file = path.join(outside, 'backup.json');
