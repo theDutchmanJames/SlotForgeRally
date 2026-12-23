@@ -183,7 +183,8 @@ const HelpViewLib = (function (root: any) {
     'step-tracks': { tab: 'database', sub: 'tracks' },
     'step-drivers': { tab: 'database', sub: 'drivers' },
     'step-setups': { tab: 'setup', setupSub: 'setups' },
-    'step-race': { tab: 'home' }
+    'step-race': { tab: 'home' },
+    demo: { demo: 'yes' } // (the demo rally in Hall Control: SetupWizard.demo)
   };
   const ROUTE_LABEL: Record<string, string> = {};
   PAGE_LIST.forEach(([k, id, label]) => {
@@ -298,7 +299,7 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);

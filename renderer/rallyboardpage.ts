@@ -108,7 +108,7 @@ const RallyBoardPage = (() => {
       of = (l: SF.RallyBoardLayout) => JSON.stringify((l.slots[slot - 1][k] as Record<string, unknown>)[r]);
     return of(a) === of(b);
   };
-  const filesOf = (b: Kind) => {
+  const filesOf = (b: Kind, id: string) => {
     const L = boards().draftOf(id),
       mine = boards().boardOf(id) === b,
       stages = L.slots.map((_, i) => {
@@ -121,7 +121,7 @@ const RallyBoardPage = (() => {
   const sketchFacts = () => ({
     version: RallySketch.version,
     zip: (b: Kind) => RallySketch.zipName(b),
-    size: (b: Kind) => Math.round(filesOf(b).reduce((n, f) => n + f.text.length, 0) / 1024),
+    size: (b: Kind) => Math.round(filesOf(b, id).reduce((n, f) => n + f.text.length, 0) / 1024),
     runs: Object.fromEntries(boards().ids().filter(x => x !== id && boards().saved(x).fw).map(x => [boards().boardOf(x), `${boards().nameOf(x)} runs ${boards().saved(x).fw}.`])) as Partial<Record<Kind, string>> // prettier-ignore
   });
   function draw() {
@@ -448,8 +448,14 @@ const RallyBoardPage = (() => {
     await StageHwView.load();
     draw();
   }
-  function download(b: Kind) {
-    const bytes = ZipFile.make(filesOf(b)),
+  // (of: the board whose pins go along; without one the pins of the sketch itself)
+  function zip(
+    b: Kind,
+    of = boards()
+      .ids()
+      .find(x => boards().boardOf(x) === b)
+  ) {
+    const bytes = ZipFile.make(of ? filesOf(b, of) : RallySketch.filesFor(b, {})),
       a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
     a.download = RallySketch.zipName(b);
@@ -457,6 +463,9 @@ const RallyBoardPage = (() => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  function download(b: Kind) {
+    zip(b, id);
     say = { tone: 'ok', text: `${RallySketch.zipName(b)} is in your Downloads folder. HOW-TO-UPLOAD.txt in it has the steps.` };
     draw();
   }
@@ -540,5 +549,5 @@ const RallyBoardPage = (() => {
     if (part) tab = part;
     StageHwView.open(board);
   }
-  return { show, stop, open, onMessage, draw };
+  return { show, stop, open, onMessage, draw, zip };
 })();

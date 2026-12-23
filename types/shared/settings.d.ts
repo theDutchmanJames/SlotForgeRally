@@ -85,6 +85,8 @@ declare namespace SF {
     viewSettings?: unknown;
     /** the first-start guide: its progress, or how it ended (setupwizard.ts) */
     setupGuide?: SetupGuideSetting | 'done' | 'skipped';
+    /** which car a driver drives in a class (setupwizard.ts, Cars & classes): driver id, class id, car id */
+    driverCars?: Record<string, Record<string, string>>;
     /** the race systems a club hides from the race setup (editor.ts) */
     setupHidden?: string[];
     /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
@@ -116,10 +118,7 @@ declare namespace SF {
   interface SetupGuideSetting {
     step?: number;
     v?: number;
-    trackId?: string;
-    driverIds?: string[];
-    carIds?: string[];
-    audio?: { preset: string; voice: string; setId: string; own: string; none: boolean };
+    audio?: { preset?: string; setId?: string };
   }
   /** the automatic backups (transferui.ts; read by auto-backup.ts config, which falls back on each field) */
   interface AutoBackupSetting {

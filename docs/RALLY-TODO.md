@@ -94,10 +94,16 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Never on real hardware yet**: everything ran on virtual boards. Before a rally night: the checks of `firmware/SlotForgeRally/README.md`, a relay test with the track supply off, the unplug test (power off, reds on within 2 s), and the signal generator timing test (PROTOCOL-DRAFT §9).
 - **The lap race** times with a Trackmate, a DS or the keys only. An old choice of a SlotForge board (`timingHw: 'mega'`) reads as none. Sector times have no source now; their widgets stay until WP5/WP10 decide.
 - **"After the cut"** of the mockup is not a choice on the board's page: the engine gives the power back, from the rulebook.
-- **The setup guide** (steps 5 and 6 of the mockup) comes with WP7g; the old one only lost its board.
 - **A known board** is found by its USB numbers and then by its own number: ports with the same chip are opened and listened to for 4 s at the start. Nothing is written to them before a Rally board is heard. Opening a port restarts an Arduino that hangs on it, whatever its sketch.
 - **An Uno or Nano** is at 92 % / 96 % of its flash: a new function of the sketch needs room first.
 - **`SlotForgeRestyle.md`** still describes the SlotForge Mega, Nano and Uno pages (WP10).
+## From WP7g (the setup guide)
+
+- **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
+- **Live screens** (step 7) has the commentary and says where the live button is; the choice of screens comes when the Live Screens page (WP6) is in.
+- **`settings.driverCars`** (driver → class → car) keeps which car a driver drives. The guide writes it; the entries of a new rally (WP7c) can offer it.
+- **Started again**: on the Home of WP7a the guide has to show for `SetupWizard.shouldShow()` also when there are rallies already.
+- **Fixed on the way**: a stage from the Database lost its length, "lights on the board" and "own start and finish" for the timing pages (`StageSources.fromRecords`).
 ## From WP7d (Results)
 
 - **Open Results from a page** with `RallyResults.open({ eventId, page, stage })`; without an event it is the hall that is open, or the list of all rallies. Checks:

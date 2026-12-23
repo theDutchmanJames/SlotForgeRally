@@ -790,6 +790,8 @@ const HallControlLib = (function (root: any) {
   const pub = {
     open, openStored, resume, close, boot, active, strip, homeCard, hide, render: renderPage, setFocus, setZoom, cap,
     session: () => session,
+    /** the voice of the hall, as its button in Hall Control */
+    setVoice: (on: boolean) => keep(VOICE_KEY, (voice = on) ? 'on' : 'off'),
     store: theStore,
     scene: () => scene,
     /** the live screens that are open, by name (WP6) */
