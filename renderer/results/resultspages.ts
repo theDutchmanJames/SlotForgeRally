@@ -4,6 +4,7 @@ const ResultsPagesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
   type Book = ReturnType<typeof ResultsBookLib.make>;
   type Row = SF.RallyStandingRow;
@@ -301,38 +302,26 @@ const ResultsPagesLib = (function (root: any) {
     const rows = s.rows
       .map(r => {
         const e = c.carOf(r.id);
-        return `<tr class="rq-row${r.pos <= 3 ? ` rq-p${r.pos}` : ''}"><td class="rq-pos">${r.pos}</td><td><div class="rq-who">${table.id === 'teams' ? '' : e ? plate(e.no) : '<span class="rq-no rq-none">–</span>'}<b>${esc(c.name(r.id))}</b>${r.tie ? `<span class="rq-tag rq-tie">tie · ${esc({ mostWins: 'most wins', mostSeconds: 'most seconds', bestLast: 'best last result', shared: 'shared' }[r.tie.decidedBy])}</span>` : ''}</div></td>${r.cells.map((x, i) => `<td class="rq-n${x.state === 'score' && x.pts && x.pts === tops[i] ? ' rq-top' : ''}${x.n === c.n && !b.isFinal ? ' rq-prov' : ''}${x.state === 'score' ? '' : ' rq-dim'}">${x.state !== 'score' ? '·' : x.dropped ? `<s title="Dropped: only the best rounds count">${x.pts}</s>` : x.pts}${x.state === 'score' && x.ps ? `<span class="rq-ps">PS +${x.ps}</span>` : ''}</td>`).join('')}<td class="rq-n rq-pts">${r.total}<i style="width:${Math.round((60 * r.total) / most)}px"></i></td><td class="rq-n rq-dim">${r.gap ? '−' + r.gap : '–'}</td></tr>`;
+        return `<tr class="rq-row${r.pos <= 3 ? ` rq-p${r.pos}` : ''}"><td class="rq-pos">${r.pos}</td><td><div class="rq-who">${table.id === 'teams' ? '' : e ? plate(e.no) : '<span class="rq-no rq-none">–</span>'}<b>${esc(c.name(r.id))}</b>${r.tie ? `<span class="rq-tag rq-tie">tie · ${esc({ mostWins: 'most wins', mostSeconds: 'most seconds', bestLast: 'best last result', shared: 'shared' }[r.tie.decidedBy])}</span>` : ''}</div></td>${r.cells.map((x, i) => `<td class="rq-n${x.state === 'score' && x.pts && x.pts === tops[i] ? ' rq-top' : ''}${x.n === c.n && !b.isFinal ? ' rq-prov' : ''}${x.state === 'score' ? '' : ' rq-dim'}">${x.state !== 'score' ? '·' : x.dropped ? `<s title="Dropped: only the best rounds count">${x.pts}</s>` : x.pts}${x.state === 'score' && x.ps ? `<span class="rq-ps">PS +${x.ps}</span>` : ''}${x.n === c.n && table.id !== 'teams' ? pluginPts(c.round.scores.find(y => y.driverId === r.id && (table.id === 'overall' || !rules.champ.perClass || y.classId === table.id))) : ''}</td>`).join('')}<td class="rq-n rq-pts">${r.total}<i style="width:${Math.round((60 * r.total) / most)}px"></i></td><td class="rq-n rq-dim">${r.gap ? '−' + r.gap : '–'}</td></tr>`;
       })
       .join(''); // prettier-ignore
     const foot = [`Points ${rules.champ.points.join('-')}`, ps.length ? `power stage bonus (Stage ${psStage} ${b.stageOf(psStage).name}: ${ps.map(x => `${c.name(x.driverId).split(' ')[0]} ${x.ps}`).join(', ')})` : '', rules.champ.bestN ? `dropped rounds are struck through once more than ${rules.champ.bestN} are driven` : '', `tie: ${rules.champ.tieBreaks.map(x => ({ mostWins: 'most wins', mostSeconds: 'most seconds', bestLast: 'best last result', shared: 'shared' })[x])[0]}`].filter(Boolean).join(' · '); // prettier-ignore
-    return `${head(b, 'Championship')}${track}<div class="rq-box"><header><b>Championship · ${esc(table.label)}</b><small>${rules.champ.perClass ? 'Points per class' : 'A driver scores with the best car of the round'}${b.isFinal ? '' : ' · this round is provisional'}</small><span class="rq-r">${c.tables.length > 1 ? seg('champ', c.tables.map((t): [string, string] => [t.id, esc(t.label)]), table.id, 'Which table') : ''}<button type="button" class="btn sm ghost" data-do="champ-csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>${table.id === 'teams' ? 'Team' : 'Driver'}</th>${s.cols.map(col => `<th class="rq-n" title="${esc(col.name)}">R${col.n}${col.n === c.n ? ' · this rally' : ''}</th>`).join('')}<th class="rq-n">Points</th><th class="rq-n">Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${esc(foot)}</footer></div>`; // prettier-ignore
+    return `${head(b, 'Championship')}${track}<div class="rq-box"><header><b>Championship · ${esc(table.label)}</b><small>${rules.champ.perClass ? 'Points per class' : 'A driver scores with the best car of the round'}${b.isFinal ? '' : ' · this round is provisional'}</small><span class="rq-r">${c.tables.length > 1 ? seg('champ', c.tables.map((t): [string, string] => [t.id, esc(t.label)]), table.id, 'Which table') : ''}<button type="button" class="btn sm ghost" data-do="champ-csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>${table.id === 'teams' ? 'Team' : 'Driver'}</th>${s.cols.map(col => `<th class="rq-n" title="${esc(col.name)}">R${col.n}${col.n === c.n ? ' · this rally' : ''}</th>`).join('')}<th class="rq-n">Points</th><th class="rq-n">Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${esc(foot)}</footer></div>${pluginBox(b, c.round.scores, c.name)}`; // prettier-ignore
+  }
+  // the points of a rule plugin: beside the round, and each with its reason (the Director can take one off)
+  const signed = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n);
+  function pluginPts(s: SF.RallyRoundScore | undefined): string {
+    const list = (s?.rules || []).filter(x => !x.removed);
+    return list.length ? `<span class="rq-ps" title="${esc(list.map(x => `${x.label} ${signed(x.pts)}`).join(', '))}">PL ${signed(Math.round(list.reduce((n, x) => n + x.pts, 0) * 100) / 100)}</span>` : ''; // prettier-ignore
+  }
+  function pluginBox(b: Book, scores: readonly SF.RallyRoundScore[], name: (id: string) => string): string {
+    const rows = scores.flatMap(s => (s.rules || []).map(x => ({ s, x })));
+    if (!rows.length) return '';
+    return `<div class="rq-box"><header><b>Points from a plugin</b><small>PL in the table; on top of the points of the place</small></header><div class="rq-scroll"><table class="rq-t rq-small"><thead><tr><th>Driver</th><th>Why</th><th class="rq-n">Points</th><th></th></tr></thead><tbody>${rows.map(({ s, x }) => `<tr class="rq-row${x.removed ? ' rq-dim' : ''}"><td>${esc(name(s.driverId))}</td><td>${esc(x.label)}</td><td class="rq-n">${x.removed ? `<s>${signed(x.pts)}</s>` : signed(x.pts)}</td><td>${b.isFinal ? '' : `<button type="button" class="btn sm ghost" data-points="${esc(x.id)}" data-how="${x.removed ? 'on' : 'off'}">${x.removed ? 'Let them count…' : 'Take off…'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>`; // prettier-ignore
   }
 
-  // how an effect came to its time, from what the engine kept with it
-  function how(b: Book, stageNo: number, x: SF.RallyEffect): string {
-    const d = x.detail as Record<string, any>, // any: each kind of effect keeps other values
-      n = (v: unknown) => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : ''),
-      low = (v: unknown) =>
-        String(v)
-          .replace(/([A-Z])/g, ' $1')
-          .toLowerCase(),
-      surface = b.stageOf(stageNo).surface,
-      pct = typeof d.pct === 'number' ? `+${n(d.pct)} %` : '',
-      lane = typeof d.lap === 'number' ? `lap ${d.lap}${typeof d.lane === 'number' ? `, lane ${d.lane}` : ''}` : '';
-    const own: Record<string, string[]> = {
-      puncture: [lane, typeof d.chance === 'number' ? `chance ${Math.round(d.chance * 1000) / 10} %, drawn from seed ${b.event.seed}` : '', d.wear ? `${Math.round(d.wear)} % worn on ${surface}` : '', d.spare ? 'the spare wheel went on' : pct ? `${pct} on the rest of the stage` : ''],
-      wrongTyre: [`${low(b.cfg.game.tyres.table[d.compound]?.label || d.compound)} on ${surface}${d.weather && d.weather !== 'dry' ? `, ${low(d.weather)}` : ''}`, pct],
-      worn: [`worn ${n(d.wear)} %`, pct],
-      fuelWeight: [n(d.fuelL) && `${n(d.fuelL)} L on board`, pct],
-      carried: ['from an earlier stage', pct && `${pct} a level`],
-      weather: [pct]
-    }; // prettier-ignore
-    const said = own[x.kind] || [
-      d.part ? `${low(d.part)}, level ${n(d.levels)}` : '',
-      pct && d.part ? `${pct} a level on the rest of the stage` : pct
-    ];
-    return [...said, d.showOnly ? 'what the show only systems would add' : ''].filter(Boolean).join(' · ');
-  }
+  // how an effect came to its time (phonerun.ts: the phone of the racer says it in the same words)
+  const how = (b: Book, stageNo: number, x: SF.RallyEffect): string => PhoneRun.how(b.cfg, b.stageOf(stageNo).surface, x, b.event.seed);
   // the laps of a run, with where the puncture was
   function lapsOf(b: Book, stageNo: number, r: SF.RallyResult): string {
     const laps = r.laps || [],
@@ -357,7 +346,7 @@ const ResultsPagesLib = (function (root: any) {
     const faster = b.stageRows(stageNo).filter(x => x.status === 'ok' && x.measuredUs !== null && r.measuredUs !== null && x.measuredUs < r.measuredUs).length; // prettier-ignore
     const add = fx.counted.reduce((n, x) => n + x.us, 0) + pens.reduce((n, p) => n + (p.counted === false ? 0 : p.us), 0);
     const sum = r.status === 'ok' && row.us !== null ? `<div class="rq-eq"><div><small>Measured</small><b>${b.time(r.measuredUs)}</b></div><i>+</i><div class="rq-fxt"><small>Effects${pens.length ? ' and penalties' : ''}</small><b>${b.time(add)}</b></div><i>=</i><div class="rq-tot"><small>Stage time</small><b>${b.time(row.us)}</b></div></div>` : ''; // prettier-ignore
-    return `<div class="rq-rd"><div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b><small>${esc(e.carName || '')}</small></span>${cls(b, e.classId)}</div>${sum}${lapsOf(b, stageNo, r)}<dl><dt>Measured (${esc(T.stageText({ ...b.sc.cfgOf(stageNo) }).split(' · ').slice(0, 2).join(', '))})</dt><dd>${b.time(r.measuredUs)}</dd>${fx.counted.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))}</dt><dd class="rq-fxt">${esc(b.gap(x.us))}</dd>`).join('')}${pens.map(p => `<dt>${esc(p.label)}${p.counted === false ? ' <span class="rq-dash">show only</span>' : ''}</dt><dd>${p.counted === false ? `(${esc(b.gap(p.us))})` : esc(b.gap(p.us))}</dd>`).join('')}${fx.shown.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))} <span class="rq-dash">show only</span></dt><dd class="rq-dim">(${esc(b.gap(x.us))})</dd>`).join('')}<dt class="rq-sum">Stage time</dt><dd class="rq-sum">${row.us === null ? esc(row.status) : b.time(row.us)}</dd></dl><p>${r.status === 'ok' ? `Stage position ${faster + 1} on measured time, ${row.pos ?? '–'} as it counts (${T.plural(b.stageRows(stageNo).length, 'run')} on Stage ${stageNo}). ` : ''}The measured time is always kept; effects change the time only, never the track power.</p></div>`; // prettier-ignore
+    return `<div class="rq-rd"><div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b><small>${esc(e.carName || '')}</small></span>${cls(b, e.classId)}</div>${sum}${lapsOf(b, stageNo, r)}<dl><dt>Measured (${esc(T.stageText({ ...b.sc.cfgOf(stageNo) }).split(' · ').slice(0, 2).join(', '))})</dt><dd>${b.time(r.measuredUs)}</dd>${fx.counted.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))}</dt><dd class="rq-fxt">${esc(b.gap(x.us))}</dd>`).join('')}${pens.map(p => `<dt>${esc(p.label)}${p.counted === false ? ' <span class="rq-dash">show only</span>' : ''}</dt><dd>${p.counted === false ? `(${esc(b.gap(p.us))})` : p.us ? esc(b.gap(p.us)) : ''}</dd>`).join('')}${fx.shown.map(x => `<dt>${esc([x.label, detail(x)].filter(Boolean).join(' · '))} <span class="rq-dash">show only</span></dt><dd class="rq-dim">(${esc(b.gap(x.us))})</dd>`).join('')}<dt class="rq-sum">Stage time</dt><dd class="rq-sum">${row.us === null ? esc(row.status) : b.time(row.us)}</dd></dl><p>${r.status === 'ok' ? `Stage position ${faster + 1} on measured time, ${row.pos ?? '–'} as it counts (${T.plural(b.stageRows(stageNo).length, 'run')} on Stage ${stageNo}). ` : ''}The measured time is always kept; effects change the time only, never the track power.</p></div>`; // prettier-ignore
   }
 
   const api = { standings, matrix, stage, check, awards, championship, effects, seg, stamp, plate, cls, who, colour, head, empty, note };

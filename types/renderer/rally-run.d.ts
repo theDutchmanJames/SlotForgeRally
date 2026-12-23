@@ -174,6 +174,8 @@ declare namespace SF {
       wrongConfig: 'seconds' | 'maxTime' | 'exclusion';
       wrongConfigSec: number;
       own: RallyOwnPenalty[];
+      /** the rules of a plugin, as it gave them when it was switched on (rally/ruling.ts); null: none */
+      plugin: RallyRuleSnapshot | null;
     };
     awards: RallyAward[];
     powerStage: { on: boolean; points: number[]; perClass: boolean };
@@ -185,6 +187,8 @@ declare namespace SF {
       nonClassified: 'zero';
       minStages: number;
       guests: 'score' | 'noPoints';
+      /** the points of a plugin (rally/ruling.ts); null: none */
+      plugin: RallyRuleSnapshot | null;
       junior: boolean;
       teams: { on: boolean; best: number };
       drop: { cannotDropLast: boolean; dsqCannotDrop: boolean };
@@ -549,6 +553,8 @@ declare namespace SF {
     wholeRun?: boolean;
     /** the run counts as accepted with this (a time card) */
     accepts?: boolean;
+    /** removePenalty of a plugin's line: what it says, for the audit trail (the hall fills it in) */
+    label?: string;
   }
   interface RallyCorrection {
     id: string;
@@ -562,6 +568,7 @@ declare namespace SF {
     undoes?: string;
     undoneBy?: string;
     accepts?: true;
+    label?: string;
     /** restore: how many attempts there were then, and how a restarted attempt counts */
     attempts?: number;
     restarted?: RallyAttemptEnd;

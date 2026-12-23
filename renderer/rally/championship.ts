@@ -11,6 +11,7 @@
 const RallyChampLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const St: typeof RallyStandings = typeof module !== 'undefined' ? require!('./standings.js') : root.RallyStandings;
+  const Ruling: typeof RallyRuling = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
   type Cfg = SF.RallyCfg;
   type Score = SF.RallyRoundScore;
   type Cell = SF.RallySeasonCell;
@@ -70,7 +71,7 @@ const RallyChampLib = (function (root: any) {
       return rows.map(r => {
         const at = placed.indexOf(r),
           place = at < 0 ? null : places[at];
-        return {
+        const score: Score = {
           driverId: r.driverId,
           entryId: r.entryId,
           classId: classId ?? r.classId,
@@ -80,6 +81,9 @@ const RallyChampLib = (function (root: any) {
           ...(r.status === 'EXC' ? { excluded: true } : {}),
           ...(by.get(r.entryId)?.tags.includes('junior') ? { junior: true } : {})
         };
+        // (the points of a rule plugin, on top of the place's)
+        const rules = c.plugin && r.status !== 'WD' ? Ruling.points(event, rs, cfg, score, { totalUs: r.totalUs, entries: rows.length, perClass: classId !== null }) : []; // prettier-ignore
+        return rules.length ? { ...score, pts: round2(score.pts + rules.reduce((n, x) => n + (x.removed ? 0 : x.pts), 0)), rules } : score;
       });
     };
     let scores: Score[];

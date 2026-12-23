@@ -20,7 +20,7 @@ const AppSettingsPage = (() => {
     plugins: {
       title: 'Plugins',
       icon: 'custom',
-      pills: ['Runtime API 1', 'Separate installation', 'Trusted code'],
+      pills: ['Display and Rules API 2', 'Separate installation', 'Trusted code'],
       description: 'Install separately maintained code plugins without rebuilding SlotForge. Review and start each plugin explicitly.',
       help: 'Plugins add separately installed features. Their code runs in a supervised process with your operating-system access.',
       sections: [

@@ -89,6 +89,21 @@ const LiveHostLib = (function (root: any) {
     if (cards?.of !== key) cards = { of: key, phone: ServiceAsk.frame(session, on.atOnce) };
     return cards.phone;
   }
+  // the runs of every car that the game systems changed; and the cards that wait, for the Director's page
+  let runs: { of: string; list: Record<string, SF.RallyPhoneRun[]> | null } | null = null;
+  function effectsNow(): Record<string, SF.RallyPhoneRun[]> | null {
+    if (!session || !(byPhone().service || (settings().phoneEffects === true && S.pages(settings().livePages).mycar))) return null;
+    const key = `${sid}|${session.version()}`;
+    if (runs?.of !== key) runs = { of: key, list: PhoneRun.of(session.scene()) };
+    return runs.list;
+  }
+  const asksNow = () => (session && byPhone().service ? ServiceAsk.list(session) : null);
+  // the plugin widgets on the screens that are on, also in their playlists: asked for here, because only this window may ask a plugin
+  function pluginsNow(): Record<string, SF.RallyPluginView> | null {
+    if (!frame || typeof PluginDisplayClient === 'undefined' || typeof LiveShow === 'undefined') return null;
+    const list = set.screens.filter(s => s.on).flatMap(s => [s.layout, ...(s.playlist ? s.items.map(x => x.layout) : [])].map(id => ({ widgets: LiveShow.layout(id)?.widgets, stage: s.stage }))); // prettier-ignore
+    return PluginDisplayClient.rallyViews(list, { rally: frame, nowUs: nowUs() });
+  }
   function tick() {
     const s = typeof HallControl !== 'undefined' ? HallControl.session() : null,
       now = performance.now();
@@ -106,6 +121,9 @@ const LiveHostLib = (function (root: any) {
           records: recordsNow,
           devices: devicesNow,
           phone: phoneNow,
+          effects: effectsNow,
+          asks: asksNow,
+          plugins: pluginsNow,
           ...HallPeople.source(s.hall.event),
           zoneMin: -new Date().getTimezoneOffset()
         });

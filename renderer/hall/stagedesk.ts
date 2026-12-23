@@ -71,7 +71,8 @@ const StageDeskLib = (function (root: any) {
     breakdown: 'breakdown',
     marshal: 'stopped by the marshal',
     dnf: 'did not finish',
-    missed: 'missed'
+    missed: 'missed',
+    plugin: 'by the rules of a plugin'
   };
   const FLAGS: Record<string, string> = {
     beamMiss: 'a beam missed the car',
@@ -323,7 +324,10 @@ const StageDeskLib = (function (root: any) {
       case 'Finished':
       case 'MaxTime': {
         const o = d.result,
-          extra = o?.penalties.filter(p => !p.removed).reduce((n, p) => n + p.us, 0) || 0;
+          extra =
+            (o?.penalties as SF.RallyResultPenalty[] | undefined)
+              ?.filter(p => !p.removed && p.counted !== false)
+              .reduce((n, p) => n + p.us, 0) || 0;
         return {
           text: esc(T.time(o?.shownUs ?? o?.measuredUs, how)),
           cls: d.state === 'MaxTime' ? 'rh-mx' : '',

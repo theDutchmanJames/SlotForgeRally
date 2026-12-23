@@ -29,6 +29,8 @@ const ResultsBookLib = (function (root: any) {
     championship?: Champ;
     /** the records of the Record Book this rally set (the storage says so) */
     newRecords?: readonly SF.RallyRecordRow[];
+    /** the rule plugins on this computer (null or left out: not known) */
+    plugins?: readonly { id: string }[] | null;
   }
 
   // ---- a stored rally, without a hall ----
@@ -68,7 +70,8 @@ const ResultsBookLib = (function (root: any) {
     missed: 'missed as a late entry',
     maxTime: 'not finished in time',
     noShow: 'did not start',
-    fuel: 'ran out of fuel'
+    fuel: 'ran out of fuel',
+    plugin: 'by the rules of a plugin'
   };
 
   function make(src: Source) {
@@ -156,7 +159,8 @@ const ResultsBookLib = (function (root: any) {
       if (row.marks.R) out.push('re-run' + (c.find(x => x.kind === 'void')?.reason ? ` · ${c.find(x => x.kind === 'void')!.reason}` : ''));
       if (row.marks.edited) out.push('time edited');
       if (row.status !== 'ok' && r.reason) out.push(REASON[r.reason] || r.reason);
-      for (const p of r.penalties || []) out.push(`${p.label.toLowerCase()} ${gap(p.us)}${p.removed ? ' removed' : ''}`);
+      for (const p of r.penalties || [])
+        out.push(`${p.source === 'plugin' ? p.label : p.label.toLowerCase()}${p.us ? ' ' + gap(p.us) : ''}${p.removed ? ' removed' : ''}`);
       if (!row.accepted) out.push('not accepted yet');
       return out.join(' · ');
     }
@@ -195,6 +199,13 @@ const ResultsBookLib = (function (root: any) {
         rows.push({ id: 'scrutineering', level: scrutineering.level, title: 'Scrutineering', text: [scrutineering.text, ...failed.map(e => `Car ${e.no} failed at ${T.hm(e.scrut.find(x => x.result === 'failed')!.wall)} and passed its re-check at ${T.hm(e.scrut[e.scrut.length - 1].wall)}.`)].join(' '), count: scrutineering.count || '', runIds: [] }); // prettier-ignore
       } else rows.push({ id: 'scrutineering', level: 'ok', title: 'Scrutineering', text: 'Off for this event.', count: '', runIds: [] });
       rows.push({ id: 'ties', level: ties.level, title: ties.count ? `${plural(ties.count, 'tie')} decided by the rulebook` : 'No ties', text: ties.count ? `Rulebook: ${cfg.results.tieBreaks.map(b => TIE[b]).join(', then ')}. See below.` : 'Every total is different.', count: ties.count || '', go: ties.count ? 'ties' : undefined, runIds: [] }); // prettier-ignore
+      const rules = [...new Map([cfg.penalties.plugin, champ()?.cfg.champ.plugin].filter(x => !!x).map(x => [x.id, x])).values()];
+      if (rules.length) {
+        const ruled = results.filter(r => r.penalties?.some(p => p.source === 'plugin' && !p.removed)),
+          pts = champ()?.round.scores.filter(s => s.rules?.some(x => !x.removed)).length || 0,
+          gone = rules.filter(r => src.plugins && !src.plugins.some(p => p.id === r.id));
+        rows.push({ id: 'plugins', level: gone.length ? 'look' : 'ok', title: 'Rules from a plugin', text: `${rules.map(r => `${r.name} ${r.version}`).join(' and ')}: ${plural(ruled.length, 'run')}${pts ? ` and the points of ${plural(pts, 'driver')}` : ''} changed, each with its reason.${gone.length ? ` ${gone.map(r => r.name).join(' and ')} is not on this computer any more. The results stay as they are: the rules are kept with the rally.` : ''}`, count: ruled.length || '', runIds: ruled.map(r => r.runId) }); // prettier-ignore
+      }
       return rows;
     }
     const blocked = () => check().filter(l => l.level === 'block');

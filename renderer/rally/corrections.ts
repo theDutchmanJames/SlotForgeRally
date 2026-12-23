@@ -13,6 +13,7 @@ const RallyCorrectionsLib = (function (root: any) {
   const U: typeof RallyUnitsLib = node ? require!('./units.js') : root.RallyUnits;
   const S: typeof RallyStageLib = node ? require!('./stage.js') : root.RallyStage;
   const R: typeof RallyRunLib = node ? require!('./run.js') : root.RallyRun;
+  const Ruling: typeof RallyRulingLib = node ? require!('./ruling.js') : root.RallyRuling;
   type Run = SF.RallyRunRecord;
   type Correction = SF.RallyCorrection;
   type Cfg = SF.RallyStageCfg;
@@ -127,7 +128,8 @@ const RallyCorrectionsLib = (function (root: any) {
       status = run.base.status;
       reason = run.base.reason;
     }
-    const penalties: SF.RallyPenaltyLine[] = (a?.penalties || []).map(p => ({ ...p }));
+    const penalties: SF.RallyPenaltyLine[] = (a?.penalties || []).map(p => ({ ...p })),
+      waived: string[] = []; // (lines of a rule plugin: they come on later, ruling.ts)
     for (const c of active(run)) {
       if (c.attempt !== null && c.attempt !== n) continue;
       if (c.kind === 'editTime' || c.kind === 'typeTime') {
@@ -148,6 +150,7 @@ const RallyCorrectionsLib = (function (root: any) {
       } else if (c.kind === 'removePenalty') {
         const p = penalties.find(x => x.id === c.value);
         if (p) p.removed = true;
+        else if (Ruling.isRuling(c.value, run.runId)) waived.push(c.value);
       } else if (c.kind === 'setStatus') {
         const s = c.value as SF.RallyStatus;
         // (back to ok needs a time: the one typed, or the one the sensors gave)
@@ -186,6 +189,7 @@ const RallyCorrectionsLib = (function (root: any) {
       },
       accepted: run.accepted,
       ...(reason ? { reason } : {}),
+      ...(waived.length ? { waived } : {}),
       ...(timing && counts ? partsOf(timing, cfg) : {}),
       notes: a ? a.notes : [],
       flags: timing && status === 'ok' ? timing.flags : [],
@@ -228,12 +232,15 @@ const RallyCorrectionsLib = (function (root: any) {
       penalties: o.penalties.map(p => `${U.fmtGap(p.us, show)} ${p.label}${p.removed ? ' (removed)' : ''}`),
       manual: o.marks.M,
       attempt: o.attempt,
-      accepted: o.accepted
+      accepted: o.accepted,
+      ...(o.waived ? { waived: active(run).filter(c => c.kind === 'removePenalty' && o.waived!.includes(c.value as string)).map(c => c.label || '') } : {}) // prettier-ignore
     };
   }
   // only what changed
   function changeOf(before: Record<string, unknown>, after: Record<string, unknown>) {
-    const keys = Object.keys(after).filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k])),
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+        k => JSON.stringify(before[k]) !== JSON.stringify(after[k])
+      ),
       take = (o: Record<string, unknown>) => Object.fromEntries(keys.map(k => [k, o[k]]));
     return { before: take(before), after: take(after) };
   }
@@ -282,6 +289,11 @@ const RallyCorrectionsLib = (function (root: any) {
         break;
       }
       case 'removePenalty': {
+        if (Ruling.isRuling(c.value, old.runId)) {
+          if (o.waived?.includes(c.value)) return { error: 'This penalty is already removed.' };
+          if (given(c.label)) extra.label = c.label;
+          break;
+        }
         const p = o.penalties.find(x => x.id === c.value);
         if (!p) return { error: 'This run has no such penalty.' };
         if (p.removed) return { error: 'This penalty is already removed.' };

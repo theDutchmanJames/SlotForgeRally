@@ -347,6 +347,12 @@ declare namespace SF {
     game: RallyFrameGame | null;
     /** the service cards for the phones; null while "Racers choose on their phone" is off. A phone gets only the car it follows (rally-cut.ts) */
     phone: RallyFramePhone | null;
+    /** the runs of a car that the game systems changed, by entry, the newest first (phonerun.ts); null while phones do not show it. A phone gets only the car it follows */
+    effects: Record<string, RallyPhoneRun[]> | null;
+    /** the service cards from phones that wait for the desk, the oldest first; null: none. Only for a Director page that is logged in */
+    asks: RallyFrameAsk[] | null;
+    /** the views of the plugin widgets on the live screens, by the key of their request (plugindisplay.ts); null: there are none */
+    plugins: Record<string, RallyPluginView> | null;
   }
   interface RallyFrameFeed {
     id: string;
@@ -402,6 +408,9 @@ declare namespace SF {
     art?: () => RallyArt;
     practice?: () => RallyFramePractice | null;
     phone?: () => RallyFramePhone | null;
+    effects?: () => Record<string, RallyPhoneRun[]> | null;
+    asks?: () => RallyFrameAsk[] | null;
+    plugins?: () => Record<string, RallyPluginView> | null;
     /** minutes from UTC to the hall's own time */
     zoneMin?: number;
   }
