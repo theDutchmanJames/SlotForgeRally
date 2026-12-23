@@ -144,3 +144,67 @@ test('late, marshal and after the end', () => {
   assert.deepEqual(verdicts(raw, rc(LOOP)), ['departure', 'marshal', 'lap', 'lap', 'late', 'finish', 'afterEnd']);
   assert.deepEqual(verdicts([at('lap', 0.2), at('lap', 130)], rc(LOOP)), ['departure', 'overTime']);
 });
+
+// ---- a late first crossing on a lap stage: a late start, or a lap whose start beam missed the car ----
+test('late start: the first crossing after the green that can be a whole lap is in question; without an answer it stays the departure', () => {
+  const raw = [at('lap', 12.3), at('lap', 24.1), at('lap', 36.2)],
+    walk = (begin: object = {}) => X.walk(raw, rc(LOOP), { goUs: G, ...begin });
+  const open = walk();
+  assert.deepEqual([open.verdicts, open.flags, open.done, open.ended], [['departure', 'lap', 'lap'], ['lateStart'], 2, null]);
+  const lap = walk({ early: 'lap' });
+  assert.deepEqual([lap.verdicts, lap.flags, lap.startUs, lap.finishUs], [['lap', 'lap', 'finish'], ['noDeparture'], G, G + 36200000]);
+  const start = walk({ early: 'start' });
+  assert.deepEqual([start.verdicts, start.flags, start.done], [['departure', 'lap', 'lap'], [], 2]);
+});
+test('late start: the limit is the setting, else two thirds of the fastest lap that is known, else the shortest lap the length allows', () => {
+  const asks = (sec: number, stage: object = LOOP, overrides: object = {}, lapSec = 0) =>
+    X.walk([at('lap', sec)], rc(stage, overrides), { goUs: G, ...(lapSec ? { lapUs: lapSec * 1e6 } : {}) }).flags.includes('lateStart');
+  assert.deepEqual([asks(1.999999), asks(2)], [false, true], 'no length and no laps: 2 s');
+  assert.deepEqual([asks(2.999999, { ...LOOP, lengthM: 45 }), asks(3, { ...LOOP, lengthM: 45 })], [false, true], '45 m at 15 m/s: 3 s');
+  assert.deepEqual([asks(5.999999, LOOP, {}, 9), asks(6, LOOP, {}, 9)], [false, true], 'a lap of 9 s: 6 s');
+  assert.deepEqual([asks(1.999999, LOOP, {}, 2.4), asks(2, LOOP, {}, 2.4)], [false, true], 'a very short lap: never below 2 s');
+  assert.deepEqual([asks(3.999999, LOOP, { timing: { minLapSec: 4 } }, 4.5), asks(4, LOOP, { timing: { minLapSec: 4 } }, 4.5)], [false, true], 'never below the shortest lap of the rulebook'); // prettier-ignore
+  assert.deepEqual([asks(4.999999, LOOP, { timing: { lateStartSec: 5 } }, 30), asks(5, LOOP, { timing: { lateStartSec: 5 } }, 30)], [false, true], 'the setting goes first'); // prettier-ignore
+});
+test('late start: a long loop asks too, and as a lap it is its finish', () => {
+  const long = rc({ type: 'longLoop', lengthM: 45 }),
+    raw = [at('lap', 31.4)];
+  assert.deepEqual([X.walk(raw, long, { goUs: G }).flags, X.walk(raw, long, { goUs: G }).ended], [['lateStart'], null]);
+  assert.equal(X.walk(raw, long, { goUs: G, early: 'lap' }).finishUs, G + 31400000);
+});
+test('late start: a crossover that both beams missed on the first double lap', () => {
+  const twin = rc({ type: 'crossover', laps: 2 }),
+    raw = [at('lap', 24, { lane: 1 }), at('lap', 36, { lane: 2 }), at('lap', 48, { lane: 1 })],
+    open = X.walk(raw, twin, { goUs: G }),
+    lap = X.walk(raw, twin, { goUs: G, early: 'lap' });
+  assert.deepEqual([open.verdicts, open.flags, open.ended], [['departure', 'lap', 'lap'], ['lateStart'], null]);
+  assert.deepEqual([lap.verdicts, lap.finishUs], [['lap', 'lap', 'finish'], G + 48000000]);
+  assert.ok(lap.flags.includes('beamMiss'), 'the first half-lap has no time');
+});
+test('late start: never asked from point to point, just past the line, for a key press, or after another beam saw the car', () => {
+  const flags = (raw: Raw[], c: unknown) => X.walk(raw, c, { goUs: G }).flags;
+  assert.deepEqual(flags([at('start', 9)], rc(CLIMB)), []);
+  assert.deepEqual(flags([at('lap', 12)], rc(LOOP, { run: { standingLine: 'past' } })), []);
+  assert.ok(!flags([key(12)], rc(LOOP)).includes('lateStart'));
+  assert.deepEqual(X.walk([at('split1', 5), at('lap', 12)], rc({ ...LOOP, splits: 1 }), { goUs: G }).verdicts, ['split', 'lap']);
+  assert.ok(!flags([at('split1', 5), at('lap', 12)], rc({ ...LOOP, splits: 1 })).includes('lateStart'));
+});
+test('late start: timed from the departure, a lap counts from the green; a start on power asks the same', () => {
+  const raw = [at('lap', 12), at('lap', 24), at('lap', 36)],
+    from = rc(LOOP, { run: { standingClockFrom: 'departure' } });
+  assert.equal(X.walk(raw, from, { goUs: G }).startUs, G + 12000000);
+  assert.deepEqual(
+    [X.walk(raw, from, { goUs: G, early: 'lap' }).startUs, X.walk(raw, from, { goUs: G, early: 'lap' }).finishUs],
+    [G, G + 36000000]
+  );
+  assert.deepEqual(X.walk(raw, rc(LOOP, { run: { startType: 'power' } }), { goUs: G }).flags, ['lateStart']);
+});
+test('flying start: from point to point a beam further on tells that the start beam missed the car, until the car starts', () => {
+  const c = rc(CLIMB, { run: { startType: 'flying' } }),
+    begin = { armUs: G };
+  assert.deepEqual(X.walk([at('split1', -0.5)], c, begin).flags, [], 'before the arming');
+  const missed = X.walk([at('split1', 8), at('split2', 17), at('finish', 26)], c, begin);
+  assert.deepEqual([missed.startUs, missed.flags], [null, ['startMissed']]);
+  assert.deepEqual(X.walk([at('finish', 3), at('start', 9), at('split1', 17), at('split2', 26), at('finish', 35)], c, begin).flags, []);
+  assert.deepEqual(X.walk([at('split1', 3)], rc({ ...LOOP, splits: 1 }, { run: { startType: 'flying' } }), begin).flags, [], 'on a loop the split comes before the line'); // prettier-ignore
+});

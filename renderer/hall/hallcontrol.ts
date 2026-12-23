@@ -768,7 +768,10 @@ const HallControlLib = (function (root: any) {
     if (v.lane) return setLane(stage, Number(v.lane) as SF.RallyLane);
     // (a pressed button lets go of the keyboard: Space and Enter belong to the desk)
     if (ev.detail) b.blur();
-    if (v.cap) cap(stage, v.cap as SF.HallCapId);
+    if (v.was) {
+      const o = session!.command(stage, 'startWas', { was: v.was as 'start' | 'lap' });
+      if (o.error) fail(stage, o.error);
+    } else if (v.cap) cap(stage, v.cap as SF.HallCapId);
     else if ('results' in v) RallyResults.open();
     else if ('service' in v) ServicePark.open(session!);
     else if (v.hall === 'slot') nextSlot();

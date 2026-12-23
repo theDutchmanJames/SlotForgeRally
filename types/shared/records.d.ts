@@ -644,6 +644,8 @@ declare namespace SF {
     "timing.blackoutMs"?: unknown;
     /** Shortest possible lap */
     "timing.minLapSec"?: unknown;
+    /** Late start or missed start beam, after */
+    "timing.lateStartSec"?: unknown;
     /** A key press and a sensor are one within */
     "timing.keyboardMergeMs"?: unknown;
     /** Wait for a late finish signal */

@@ -897,3 +897,104 @@ test('an imaginary car of a virtual Rally board: the run is marked, whatever its
   b.cross('finish', 21);
   assert.deepEqual([b.result().status, b.result().sim], ['ok', undefined]);
 });
+
+// ---- a late start, or a start beam that missed the car ----
+const FROM_GREEN = { run: { practice: { mode: 'none' } } };
+test('late start: "It was a lap" counts from the green at once, also while the car still drives', () => {
+  const b = bench(LOOP, FROM_GREEN).go();
+  b.notices.length = 0;
+  b.cross('lap', 12.3);
+  assert.deepEqual(b.kinds(), ['lateStart']);
+  assert.equal(b.desk.view(b.now).lap, 1);
+  assert.ok(b.desk.view(b.now).commands.includes('startWas'));
+  assert.match(b.cmd('startWas').error, /late start, or a lap/);
+  b.ok('startWas', { was: 'lap' }, 'Director');
+  const t = b.desk.view(b.now).timing;
+  assert.deepEqual([b.desk.view(b.now).lap, t.laps.map((l: Any) => l.us), t.flags], [2, [12300000], ['noDeparture']]);
+  assert.match(b.cmd('startWas', { was: 'lap' }).error, /already/);
+  b.cross('lap', 24.1);
+  b.cross('lap', 36.2);
+  assert.equal(b.state(), 'Finished');
+  const o = b.result();
+  // by hand: 12.3 + 11.8 + 12.1 = 36.2
+  assert.deepEqual(
+    [o.status, o.measuredUs, b.run().attempts[0].timing.laps.map((l: Any) => l.us)],
+    ['ok', 36200000, [12300000, 11800000, 12100000]]
+  );
+  const line = b.host.audits.find((a: Any) => a.action === 'startWas');
+  assert.deepEqual([line.by, /start beam missed/.test(line.reason)], ['Director', true]);
+});
+test('late start: without an answer the result stays as it was: one lap short, and the max time', () => {
+  const b = bench(LOOP, FROM_GREEN).go();
+  for (const t of [12.3, 24.1, 36.2]) b.cross('lap', t);
+  assert.equal(b.state(), 'Running');
+  b.wait(120);
+  assert.deepEqual([b.state(), b.result().status, b.result().measuredUs], ['MaxTime', 'MT', 120000000]);
+  assert.deepEqual(b.desk.view(b.now).timing.flags, ['lateStart'], 'the question is still there before accepting');
+});
+test('late start: said after the max time, the finish that was in time counts; said the other way the car drives on', () => {
+  const b = bench(LOOP, FROM_GREEN).go();
+  for (const t of [12.3, 24.1, 36.2]) b.cross('lap', t);
+  b.wait(120);
+  b.ok('startWas', { was: 'lap' });
+  assert.deepEqual([b.state(), b.result().status, b.result().measuredUs], ['Finished', 'ok', 36200000]);
+  // a mistake while the car still drives
+  const c = bench(LOOP, FROM_GREEN).go();
+  for (const t of [12.3, 24.1, 36.2]) c.cross('lap', t);
+  c.ok('startWas', { was: 'lap' });
+  assert.equal(c.state(), 'Finished');
+  c.ok('startWas', { was: 'start' });
+  assert.equal(c.state(), 'Running');
+  c.cross('lap', 48.4);
+  // by hand, from the green: 48.4, and its laps 24.1 − 0 (with the wait), 12.1, 12.2
+  assert.deepEqual(
+    [c.result().measuredUs, c.run().attempts[0].timing.laps.map((l: Any) => l.us)],
+    [48400000, [24100000, 12100000, 12200000]]
+  );
+  assert.deepEqual(c.result().flags, []);
+});
+test('late start: after accepting it is a correction, which can be undone; a run without the question refuses it', () => {
+  const b = bench(LOOP, FROM_GREEN).go();
+  for (const t of [12.3, 24.1, 36.2]) b.cross('lap', t);
+  b.wait(120);
+  b.ok('accept');
+  const who = { by: 'Director', wall: 1 },
+    env = { cfg: b.cfg },
+    say = (run: Any, value: string) => K.apply(run, { kind: 'recalculate', value, reason: 'saw it' }, who, env);
+  const lap = say(b.run(), 'lap');
+  assert.deepEqual([K.official(lap.run, b.cfg).status, K.official(lap.run, b.cfg).measuredUs], ['ok', 36200000]);
+  const back = K.undo(lap.run, lap.correction.id, who, env).run;
+  assert.deepEqual([K.official(back, b.cfg).status, back.attempts[0].timing.flags], ['MT', ['lateStart']]);
+  const all = K.recalculateEvent([lap.run], () => b.cfg);
+  assert.deepEqual([all.changes, K.official(all.runs[0], b.cfg).measuredUs], [[], 36200000]);
+  const good = bench(LOOP, FROM_GREEN).go();
+  for (const t of [0.2, 12.3, 24.1, 36.2]) good.cross('lap', t);
+  assert.ok(!good.desk.view(good.now).commands.includes('startWas'));
+  assert.match(good.cmd('startWas', { was: 'lap' }).error, /no late first crossing/);
+  assert.match(say(good.run(), 'lap').error, /already/);
+});
+test('late start: the practice laps of the car set the limit', () => {
+  const b = bench(LOOP, {});
+  b.ok('call', { entryId: 'e7' });
+  b.ok('practice');
+  b.zero = b.now;
+  for (const t of [1, 10, 19.5]) b.cross('lap', t); // laps of 9 and 9.5 s: the limit is 6 s
+  assert.equal(b.state(), 'Ready');
+  b.ok('start');
+  b.green();
+  b.cross('lap', 4);
+  assert.deepEqual([b.run().attempts[1].lapUs, b.run().attempts[1].timing.flags], [9000000, []]);
+});
+test('flying start: one lap short at the max time is said; from point to point the desk says that the start beam missed the car', () => {
+  const b = bench(SNOW, FROM_GREEN).go();
+  b.zero = b.now;
+  for (const t of [9, 18, 27, 36]) b.cross('lap', t); // (four laps driven, the first crossing missed: three seen)
+  b.wait(130);
+  assert.deepEqual([b.state(), b.desk.view(b.now).timing.flags], ['MaxTime', ['lapShort']]);
+  const c = bench({ ...CLIMB, lightsBy: 'none' }, { run: { ...FROM_GREEN.run, startType: 'flying' } }).go();
+  c.zero = c.now;
+  c.notices.length = 0;
+  c.cross('split1', 8);
+  c.cross('finish', 26);
+  assert.deepEqual([c.state(), c.kinds()], ['Ready', ['startMissed']]);
+});

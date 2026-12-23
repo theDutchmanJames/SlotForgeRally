@@ -131,6 +131,8 @@ declare namespace SF {
       splits: 'beamsAndLaps' | 'lapsOnly' | 'none';
       blackoutMs: number;
       minLapSec: number;
+      /** the first crossing after the green this late or later: a late start, or a lap whose start beam missed the car? (0: automatic) */
+      lateStartSec: number;
       keyboardMergeMs: number;
       lateCrossingGraceMs: number;
       practiceRecords: 'apart' | 'notKept';
@@ -333,6 +335,9 @@ declare namespace SF {
     minLapUs: number;
     /** no car can be back at the start line sooner after the green than this */
     freeUs: number;
+    /** the setting timing.lateStartSec (null: automatic, RallyCrossings.lateAfter) and the least the automatic limit can be */
+    lateUs: number | null;
+    lateMinUs: number;
     mergeUs: number;
     toleranceUs: number;
     graceUs: number;
@@ -390,8 +395,10 @@ declare namespace SF {
     manualUs?: number;
     /** nothing counts after this (a stop by hand, a breakdown) */
     endUs?: number;
-    /** said by hand: what the first crossing of the start line after an early one is */
+    /** said by hand: what the first crossing of the start line after an early one is, or the first one after the green when that came late */
     early?: 'start' | 'lap';
+    /** the fastest lap that was known on this stage */
+    lapUs?: number;
   }
   interface RallyMark {
     kind: 'lap' | 'split';
@@ -458,7 +465,9 @@ declare namespace SF {
     finishSectorUs?: number;
     end: 'finished' | 'maxTime' | 'dnf' | 'open';
     manual: boolean;
-    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly */
+    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly, lateStart (nobody said yet
+     *  whether the first crossing was a late start or a lap), startMissed (flying, point-to-point: seen further on, never at the start), lapShort
+     *  (flying, over the max time with one lap to go) */
     flags: string[];
     /** the next timing point */
     expected: RallyRoleAt | null;
@@ -521,8 +530,12 @@ declare namespace SF {
     flags?: string[];
     /** the start it was driven with, when its stage has another one since (hall.setStage) */
     startType?: RallyCfg['run']['startType'];
-    /** said by hand (a correction): the first crossing of the start line after an early one is the start, or a lap */
+    /** said by hand (a correction): the first crossing of the start line after an early one, or a late one, is the start, or a lap */
     early?: 'start' | 'lap';
+    /** the same, said on the desk before the run was accepted (a correction goes first) */
+    startWas?: 'start' | 'lap';
+    /** the fastest lap known on this stage when the car left, µs (for the question of a late start) */
+    lapUs?: number;
     /** the timing as it was last worked out (recalculate does it again) */
     timing?: RallyTiming;
     /** what it was before it was voided */
@@ -647,6 +660,7 @@ declare namespace SF {
     | 'typeTime'
     | 'lateToLine'
     | 'undoKey'
+    | 'startWas'
     | 'close'
     | 'reopen';
   /** who gives a command, and when: on the app clock (µs) and for people (epoch ms) */
@@ -668,6 +682,8 @@ declare namespace SF {
     /** typeTime */
     us?: number;
     from?: 'stopwatch' | 'lapCounter' | 'video' | 'timeCard' | 'noHardware';
+    /** startWas: what the late first crossing was */
+    was?: 'start' | 'lap';
     /** close with runs missing */
     force?: boolean;
     /** which car's desk on a parallel two-lane stage */
@@ -711,6 +727,8 @@ declare namespace SF {
       | 'beamMiss'
       | 'noDeparture'
       | 'startAfterEarly'
+      | 'lateStart'
+      | 'startMissed'
       | 'marshalStop';
     stage: number;
     lane?: RallyLane;
@@ -809,6 +827,8 @@ declare namespace SF {
     /** the cars of this stage without a result */
     missing(stage: number): string[];
     placing(result: RallyOfficial): RallyPlacing | null;
+    /** the fastest lap driven on this stage, µs */
+    bestLap?(stage: number): number | null;
   }
   interface RallyDeskView {
     stage: number;

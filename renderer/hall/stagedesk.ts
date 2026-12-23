@@ -82,6 +82,9 @@ const StageDeskLib = (function (root: any) {
     order: 'splits out of order',
     noDeparture: 'the start beam did not see the car leave',
     startAfterEarly: 'left early; its next crossing of the line is the start, not a lap',
+    lateStart: 'late start, or the start beam missed the car',
+    startMissed: 'the start beam missed the car',
+    lapShort: 'one lap short: perhaps the start beam missed the car',
     lateFinish: 'the finish came in after the max time',
     finishMissed: 'the finish beam missed the car'
   };
@@ -93,6 +96,18 @@ const StageDeskLib = (function (root: any) {
     if (!l) return '';
     return `<span class="rh-warn">${esc(`${l.min} min late from service${l.counted ? `: +${l.sec} s` : ' (only shown)'}`)}</span> · `;
   }
+
+  // The first crossing after the green came late: the desk asks which of the two it was, and shows what was said, until the run is accepted
+  const LATE: ['start' | 'lap', string][] = [
+    ['start', 'It was a late start'],
+    ['lap', 'It was a lap']
+  ];
+  function lateAsk(d: Desk, sc: Scene): string {
+    if (!d.commands.includes('startWas')) return '';
+    const said = sc.run(d.runId)?.attempts.find(a => a.n === d.attempt)?.startWas;
+    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${LATE.map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${said === was}">${t}</button>`).join('')}</span>`;
+  }
+  const upper = (s: string) => s.replace(/^./, c => c.toUpperCase());
 
   // the band under the head: what is going on, one line about it, and what comes next
   function band(d: Desk, sc: Scene): { title: string; sub: string; side: string } {
@@ -171,7 +186,9 @@ const StageDeskLib = (function (root: any) {
         const start = flying(sc, st) ? `Flying start at ${T.hm(began, true)}` : `Green at ${T.hm(began, true)}`;
         return {
           title: `Running · ${s.startFinish ? to : `lap ${Math.min(d.lap, d.laps)} of ${d.laps}`}`,
-          sub: esc(start + (lap && !s.startFinish ? ` · last pass ${T.time(lap.us, how)}` : '')),
+          sub: d.timing?.flags.includes('lateStart')
+            ? esc(upper(FLAGS.lateStart))
+            : esc(start + (lap && !s.startFinish ? ` · last pass ${T.time(lap.us, how)}` : '')),
           side: pos ? side('Projected', `P${pos} stage`) : ''
         };
       }
@@ -186,9 +203,11 @@ const StageDeskLib = (function (root: any) {
       case 'MaxTime':
         return {
           title: 'Max time',
-          sub: esc(
-            `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
-          ),
+          sub: d.timing?.flags.some(f => f === 'lateStart' || f === 'lapShort')
+            ? esc(upper(flagsText(d.timing.flags)))
+            : esc(
+                `${(WHY[d.result?.reason || ''] || d.result?.reason || 'max time').replace(/^./, c => c.toUpperCase())} · counts as ${T.time(d.maxTimeUs, how)}`
+              ),
           side: ''
         };
       case 'DNF':
@@ -411,7 +430,7 @@ const StageDeskLib = (function (root: any) {
     const none = n && first ? `No car on the stage. Slot ${n.slot} at ${T.hm(n.startWall)}: group ${n.group}, ${first.no} ${T.nameOf(first)} first.` : first ? `No car on the stage. ${first.no} ${T.nameOf(first)} is next.` : 'No car on the stage.'; // prettier-ignore
     return {
       head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(sc.cfgOf(stage)))}</small></span>${lanesHtml(sc, stage)}<span class="rh-fk"><span>focus <kbd>Ctrl ${stage}</kbd></span>${stage <= 5 ? `<span>timing <kbd>F${stage}</kbd></span>` : ''}</span>`,
-      band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>`,
+      band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>${lateAsk(d, sc)}`,
       car: e
         ? `${T.face(sc.photo(e.driverId))}<span class="rh-who"><b>${T.plate(e.no)}<span>${esc(T.nameOf(e))}</span></b><small>${esc(T.carOf(e))} ${T.badge(sc.event, e.classId)}</small></span>`
         : `<p>${esc(d.state === 'Closed' ? 'Every run of this stage is done.' : none)}</p>`,
@@ -489,7 +508,7 @@ const StageDeskLib = (function (root: any) {
     const by = [w.marshal.now, w.marshal.next].map(sc.entry).filter(x => !!x).map(x => `${x.no} ${T.nameOf(x)}`); // prettier-ignore
     return {
       head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(cfg))}${rec ? ` · record ${mono(T.time(rec.us, how))}` : ''}</small></span>${lanesHtml(sc, stage)}<span class="rh-r">${w.group ? `<span class="rh-chip">Group ${esc(w.group)} · car ${Math.min(w.of, w.done + 1)} of ${w.of}</span>` : ''}${practice ? `<span class="rh-chip">Practice done · ${mono(practice)}</span>` : ''}</span>`,
-      band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>`,
+      band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>${lateAsk(d, sc)}`,
       car: e
         ? `${T.face(sc.photo(e.driverId))}<div><b>${T.plate(e.no)}${esc(T.nameOf(e))}</b><small>${esc(T.carOf(e))} ${T.badge(sc.event, e.classId)}${standing?.pos ? ` overall ${/^\d/.test(standing.label) ? 'P' : ''}${esc(standing.label)} now` : ''}</small></div>`
         : `<div><b class="muted">No car on the stage</b><small>${w.next2[0] ? esc(`Next: ${sc.entry(w.next2[0])!.no} ${T.nameOf(sc.entry(w.next2[0]))}`) : ''}</small></div>`,
@@ -630,7 +649,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
+  const api = { LATE, lateAsk, ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

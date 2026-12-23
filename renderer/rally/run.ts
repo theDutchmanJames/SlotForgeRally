@@ -19,7 +19,8 @@ const RallyRunLib = (function (root: any) {
       goUs: a.greenUs ?? a.powerUs,
       armUs: a.armUs,
       manualUs: a.manualUs,
-      ...(a.early ? { early: a.early } : {}),
+      ...(a.lapUs ? { lapUs: a.lapUs } : {}),
+      ...(a.early || a.startWas ? { early: a.early || a.startWas } : {}),
       ...(ends.length ? { endUs: Math.min(...ends) } : {})
     };
   };
@@ -86,6 +87,8 @@ const RallyRunLib = (function (root: any) {
       else if (w.ended === 'overTime' || (finishUs !== null && startUs !== null)) end = rc.atMax;
       finishUs = null;
     }
+    // (a flying start on a lap stage: the start beam that missed the car cannot be told from a car that still had to come; the run is then one lap short)
+    if (end !== 'finished' && end !== 'open' && (!a.cut || a.cut.why === 'maxTime') && rc.startType === 'flying' && rc.kind !== 'p2p' && w.done === (rc.laps - 1) * (rc.kind === 'crossover' ? 2 : 1)) flags.push('lapShort'); // prettier-ignore
     const measuredUs = end === 'finished' ? finishUs! - startUs! : end === 'maxTime' ? rc.maxUs : null;
     return {
       startUs,

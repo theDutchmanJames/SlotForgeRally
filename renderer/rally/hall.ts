@@ -183,6 +183,10 @@ const RallyHallLib = (function (root: any) {
         setEvent({ ...event, runOrders: { ...event.runOrders, [Rot.orderKey(stage, o.slot)]: Rot.skipCar(list, entryId, done) } });
       },
       missing: stage => (context === 'event' ? Ev.openRuns(event, results()).filter(x => x.stage === stage).map(x => x.entryId) : []), // prettier-ignore
+      bestLap(stage) {
+        const all = [...runs.values()].filter(r => r.stage === stage).flatMap(r => (K.countingOf(r)?.timing?.laps || []).map(l => l.us)); // prettier-ignore
+        return all.reduce<number | null>((m, us) => (us !== null && (m === null || us < m) ? us : m), null);
+      },
       placing(o) {
         const row = St.stageResults(event, results(), cfg, o.stage).find(r => r.entryId === o.entryId);
         if (!row || row.pos === null) return null;

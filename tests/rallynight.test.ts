@@ -44,3 +44,18 @@ test('whole nights: the engine and the sums give every car the same place, total
     assert.ok(r.after.app.some((x: string) => x.endsWith('true')), `seed ${seed}: there is a tie`); // prettier-ignore
   }
 });
+test('whole nights with a start beam that misses every third car: it is always told, never asked for nothing, and the sums agree', () => {
+  // (an even seed has a long loop on stage 2; somebody says "It was a lap" while the car drives, or after the run, or nobody says anything)
+  for (const seed of [5, 6]) {
+    const r = drive(seed, true),
+      attempt = (id: string) => r.runs().find((x: Any) => x.runId === id.split('/')[0]).attempts.find((a: Any) => a.n === Number(id.split('/')[1])); // prettier-ignore
+    assert.deepEqual(r.alarms, [], `seed ${seed}`);
+    assert.deepEqual(r.before.app, r.before.sums, `seed ${seed}`);
+    assert.deepEqual(r.after.app, r.after.sums, `seed ${seed}, after the correction`);
+    const loops = [...r.lost].filter(([, x]: Any) => x.stage === 1 || (x.stage === 2 && seed === 6)),
+      said = loops.filter(([, x]: Any) => x.said);
+    assert.ok(said.length >= 3, `seed ${seed}: ${said.length} answered`);
+    for (const [id, x] of loops) if (attempt(id).raw.length) assert.ok(x.told, `seed ${seed}, ${id}: it is asked`);
+    for (const [id] of said) assert.equal(attempt(id).end, 'finished', `seed ${seed}, ${id}: a lap that is counted again is no max time`);
+  }
+});

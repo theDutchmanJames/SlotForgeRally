@@ -50,6 +50,7 @@ const RulebookWordsLib = (function (root: any) {
     'run.lights.randomDelayMs': ['run.startType', ['standing']],
     'run.standingLine': ['run.startType', ['standing']],
     'run.standingClockFrom': ['run.startType', ['standing']],
+    'timing.lateStartSec': ['run.startType', ['standing', 'power']],
     'run.flyingStartMaxCm': ['run.startType', ['flying']],
     'run.jump.restarts': ['run.jump.mode', ['restartThenPenalty']],
     'run.jump.penaltySec': ['run.jump.mode', ['restartThenPenalty', 'penalty']],
@@ -109,6 +110,7 @@ const RulebookWordsLib = (function (root: any) {
     'timing.display': 'Rounded: 42.315 is 42.32. Cut off: 42.315 is 42.31.',
     'timing.totals': 'As shown: the sums on the screen always add up.',
     'timing.longTimes': 'Totals over a minute.',
+    'timing.lateStartSec': 'The first crossing after green this late may be a whole lap: the desk then asks. 0: automatic, from the lap times and the length of the stage.', // prettier-ignore
     'timing.practiceRecords': 'Practice runs never set event records.',
     'groups.mode': 'Golf: every group on another stage, and one stage further each slot.',
     'groups.slotMin': 'A stage can have its own length.',

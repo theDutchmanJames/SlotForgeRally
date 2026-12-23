@@ -48,6 +48,7 @@ const RallyDeskLib = (function (root: any) {
     typeTime: ['CarCalled', 'Ready', 'Running', 'Finished', 'MaxTime', 'Void'],
     lateToLine: ['CarCalled', 'Practice', 'Ready'],
     undoKey: ['Practice', 'Running', 'Finished'],
+    startWas: ['Running', 'Finished', 'MaxTime', 'DNF'],
     close: ['Idle'],
     reopen: ['Closed']
   };
@@ -220,9 +221,20 @@ const RallyDeskLib = (function (root: any) {
         save();
       }
     }
+    // the fastest lap known on this stage: of the runs so far, and of this car's own practice
+    function lapKnown(): number | null {
+      const own = run().attempts.filter(a => a.kind === 'practice').flatMap(a => R.practice(a, cfg).laps.map(l => l.us)), // prettier-ignore
+        all = [host.bestLap?.(no) ?? null, ...own].filter((us): us is number => us !== null);
+      return rc.kind !== 'p2p' && all.length ? Math.min(...all) : null;
+    }
+    const withLap = (a: SF.RallyAttempt) => {
+      const us = lapKnown();
+      if (us) a.lapUs = us;
+      return a;
+    };
     const jumpsSoFar = () => run().attempts.filter(a => a.jump).length;
     function countdown(us: number) {
-      const a = newAttempt('timed', us);
+      const a = withLap(newAttempt('timed', us));
       a.countdownUs = us;
       a.schedule = L.schedule(cfg.run.lights, host.draw(no, L.drawSubject(run().runId, a.n)));
       stopTimers();
@@ -336,6 +348,7 @@ const RallyDeskLib = (function (root: any) {
           if (a.end === 'jump') return;
         }
       }
+      if (d.state === 'Ready' && t.flags.includes('startMissed') && !was?.flags.includes('startMissed')) tell('startMissed');
       if (d.state === 'Ready' && t.startUs !== null) {
         go('Running');
         d.warned = false;
@@ -345,6 +358,7 @@ const RallyDeskLib = (function (root: any) {
         if (t.flags.includes('beamMiss') && !was?.flags.includes('beamMiss')) tell('beamMiss');
         if (t.flags.includes('noDeparture') && !was?.flags.includes('noDeparture')) tell('noDeparture');
         if (t.flags.includes('startAfterEarly') && !was?.flags.includes('startAfterEarly')) tell('startAfterEarly');
+        if (t.flags.includes('lateStart') && !was?.flags.includes('lateStart')) tell('lateStart');
         if (t.end === 'finished') finished(a);
         else if (t.end !== 'open')
           timeUp(
@@ -423,21 +437,22 @@ const RallyDeskLib = (function (root: any) {
     function afterMaxTime(a: SF.RallyAttempt, c: SF.RallyCrossing) {
       const open = d.graceUs !== null && a.cut?.why === 'maxTime';
       a.raw.push(open ? c : { ...c, late: true });
-      if (open) {
-        const { cut, ...rest } = a,
-          t = R.derive(rest, cfg);
-        if (t.end === 'finished') {
-          const before = small();
-          delete a.cut;
-          a.flags = [...(a.flags || []), 'lateFinish'];
-          a.timing = R.derive(a, cfg);
-          d.graceUs = d.echoUs = null;
-          finished(a);
-          audit('lateFinish', 'System', d.nowUs, { before, after: small(), reason: `The finish came in after max time (${cut!.by}).` });
-          return;
-        }
-      }
-      save();
+      const before = small(),
+        by = a.cut?.by;
+      if (open && inTime(a, 'lateFinish'))
+        audit('lateFinish', 'System', d.nowUs, { before, after: small(), reason: `The finish came in after max time (${by}).` }); // prettier-ignore
+      else save();
+    }
+    // a run that was over its max time, but has a finish that was in time after all
+    function inTime(a: SF.RallyAttempt, flag = ''): boolean {
+      const { cut: _, ...rest } = a;
+      if (R.derive(rest, cfg).end !== 'finished') return false;
+      delete a.cut;
+      if (flag) a.flags = [...(a.flags || []), flag];
+      a.timing = R.derive(a, cfg);
+      d.graceUs = d.echoUs = null;
+      finished(a);
+      return true;
     }
     function marshal(c: SF.RallyCrossing) {
       send({ cmd: 'marshalAck' });
@@ -567,7 +582,7 @@ const RallyDeskLib = (function (root: any) {
         if (rc.startType === 'standing') return countdown(ctx.nowUs) as undefined;
         if (rc.startType === 'manual') attempt()!.manualUs = ctx.nowUs;
         else {
-          newAttempt('timed', ctx.nowUs).powerUs = ctx.nowUs;
+          withLap(newAttempt('timed', ctx.nowUs)).powerUs = ctx.nowUs;
           go('Running');
           tell('green', { us: ctx.nowUs });
         }
@@ -755,6 +770,21 @@ const RallyDeskLib = (function (root: any) {
         audit('undoKey', ctx.by, ctx.nowUs, { before: { role: c.role } });
         return null;
       },
+      // the first crossing after the green came late: a late start, or a lap whose start beam missed the car (it can be said again until the run is accepted)
+      startWas(x, ctx) {
+        const a = attempt();
+        if (x.was !== 'start' && x.was !== 'lap') return 'Was it a late start, or a lap?';
+        if (!a || !asked(a)) return 'This run has no late first crossing.';
+        if (a.startWas === x.was) return 'That is how it counts already.';
+        if (run().corrections.some(c => c.attempt === a.n)) return 'This run has been corrected: change it in the run detail.';
+        const before = small();
+        a.startWas = x.was;
+        if (d.state === 'Running' || d.state === 'Finished') judge();
+        else if (a.cut?.why !== 'maxTime' || !inTime(a)) a.timing = R.derive(a, cfg);
+        save();
+        audit('startWas', ctx.by, ctx.nowUs, { before, after: small(), reason: x.was === 'lap' ? 'The start beam missed the car: its first crossing was a lap' : 'It was a late start' }); // prettier-ignore
+        return null;
+      },
       close(x, ctx) {
         const left = host.missing(no);
         if (left.length && !x.force) return `${left.length === 1 ? '1 car has' : left.length + ' cars have'} no result on this stage yet.`;
@@ -770,6 +800,8 @@ const RallyDeskLib = (function (root: any) {
         audit('reopen', ctx.by, ctx.nowUs, { reason: x.reason || '' });
       }
     };
+    // whether the question of a late start is, or was, open on an attempt
+    const asked = (a: SF.RallyAttempt) => !!a.startWas || !!a.timing?.flags.includes('lateStart');
     // the last press of the backup key in this attempt, unless a sensor saw the car after it
     function lastKey(): SF.RallyCrossing | null {
       const last = attempt()
@@ -933,6 +965,7 @@ const RallyDeskLib = (function (root: any) {
       if (c === 'rerun') return d.state !== 'Running' || d.held;
       if (c === 'lateToLine') return d.lateOffer;
       if (c === 'undoKey') return !!lastKey();
+      if (c === 'startWas') return !!attempt() && asked(attempt()!) && !run().corrections.some(x => x.attempt === d.attempt);
       if (c === 'restart') return run().attempts.filter(a => a.end === 'restarted').length < cfg.run.restartsAllowed;
       return true;
     }
