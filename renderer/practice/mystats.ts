@@ -61,7 +61,12 @@ const MyStatsLib = (function (root: any) {
   }
   /** the average gap to the stage winner per kind of stage, the best one first; a max time says nothing about pace and is left out */
   function suits(events: readonly E[]): { id: string; label: string; n: number; gapUs: number }[] {
-    const LABEL: Record<string, string> = { lapLoop: 'Lap loop', longLoop: 'Long loop', crossover: 'Two lanes, crossover', pointToPoint: 'Point-to-point' },
+    const LABEL: Record<string, string> = {
+        lapLoop: 'Lap loop',
+        longLoop: 'Long loop',
+        crossover: 'Two lanes, crossover',
+        pointToPoint: 'Point-to-point'
+      },
       groups = new Map<string, number[]>(),
       put = (k: string, us: number) => groups.set(k, [...(groups.get(k) || []), us]);
     for (const s of events.flatMap(e => e.stages)) {
@@ -97,7 +102,8 @@ const MyStatsLib = (function (root: any) {
   function rivals(events: readonly E[]): { driverId: string; name: string; events: number }[] {
     const out = new Map<string, { driverId: string; name: string; events: number }>();
     for (const e of [...events].sort(oldFirst))
-      for (const o of e.others) out.set(o.driverId, { driverId: o.driverId, name: o.driverName, events: (out.get(o.driverId)?.events || 0) + 1 });
+      for (const o of e.others)
+        out.set(o.driverId, { driverId: o.driverId, name: o.driverName, events: (out.get(o.driverId)?.events || 0) + 1 });
     return [...out.values()].sort((a, b) => b.events - a.events || a.name.localeCompare(b.name));
   }
   interface Pair {
@@ -132,7 +138,14 @@ const MyStatsLib = (function (root: any) {
     return { events: met.length, quicker: all.filter(p => p.diffUs < 0).length, slower: all.filter(p => p.diffUs > 0).length, last: last && { event: last.event, pairs: last.pairs, total: sum(last.pairs) }, all: average, name: last?.name || '' }; // prettier-ignore
   }
 
-  const api = { eventOf, oldFirst, isOver, figures, suits, perStage, perCar, rivals, compare };
+  /** the rival to begin with: of those he met most, the one whose times are nearest to his */
+  function nearest(events: readonly E[]): string {
+    const all = rivals(events),
+      off = (id: string) => mean(compare(events, id).all.map(p => Math.abs(p.diffUs))) ?? Infinity;
+    return all.filter(r => r.events === all[0].events).map(r => ({ id: r.driverId, off: off(r.driverId) })).sort((a, b) => a.off - b.off)[0]?.id || ''; // prettier-ignore
+  }
+
+  const api = { eventOf, oldFirst, isOver, figures, suits, perStage, perCar, rivals, compare, nearest };
   root.MyStats = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

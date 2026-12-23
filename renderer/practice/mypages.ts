@@ -68,7 +68,19 @@ const MyPagesLib = (function (root: any) {
   const shortLine = (s: SF.PracticeStage) => [s.stage.laps > 1 ? T.plural(s.stage.laps, s.stage.type === 'crossover' ? 'double lap' : 'lap') : s.stage.splits ? T.plural(s.stage.splits, 'split') : '', (s.stage.surface || '').toLowerCase()].filter(Boolean).join(' · ') || T.stageText(s.cfg); // prettier-ignore
 
   /** beside the table: one stage with one car. runs: all of this driver, car and stage in the chosen kind */
-  function best(v: { stage: SF.PracticeStage; car: R; carName: string; runs: Row[]; context: SF.RallyContext | ''; gapUs: number | null; gapTo: 'all' | 'class'; eventPb: SF.RallyBestRow | null; record: SF.RallyRecordRow | null; today: string }): string { // prettier-ignore
+  function best(v: {
+    stage: SF.PracticeStage;
+    car: R;
+    carName: string;
+    runs: Row[];
+    context: SF.RallyContext | '';
+    gapUs: number | null;
+    gapTo: 'all' | 'class';
+    eventPb: SF.RallyBestRow | null;
+    record: SF.RallyRecordRow | null;
+    today: string;
+  }): string {
+    // prettier-ignore
     const pb = F.bestOf(v.runs);
     if (!pb) return '';
     const spots = F.course(v.stage.cfg, v.stage.names, pb.points),
@@ -138,7 +150,7 @@ const MyPagesLib = (function (root: any) {
     const tr = (r: Row) => {
       const id = `${r.eventId}|${r.runId}`,
         d = then.get(r) ?? null,
-        state = F.isBad(r) ? 'bad run' : word[r.status || ''] || (r.counts ? '' : 'jump start');
+        state = F.isBad(r) ? 'bad run' : word[r.status || ''] || (r.counts ? '' : r.status ? 'jump start' : 'no time');
       const menu = K.menu(`Run of ${day(r.wall)} ${T.hm(r.wall)}`, r.context === 'practice' ? [K.btn('run-edit', 'Note and setup…', { id }), r.points?.length && r.status === 'ok' ? K.btn('run-ghost', 'Race it as the ghost', { id }) : '', K.btn(F.isBad(r) ? 'run-good' : 'run-bad', F.isBad(r) ? 'Not a bad run' : 'Mark as bad run', { id }), K.btn('run-del', 'Delete this run…', { id, cls: 'sm ru-del' })].filter(Boolean) : [K.btn('run-edit', 'Note and setup…', { id })]); // prettier-ignore
       return `<tr class="${r === pb ? 'pb-row' : ''}${state ? ' off' : ''}"><td>${day(r.wall)} <small>${T.hm(r.wall)}</small></td><td>${r.context === 'practice' ? nr.get(r) : `<span class="rq-tag">${esc(r.eventName)}</span>`}</td>${cols.map(s => `<td class="rq-n rh-mono${s.key === 'F' ? ' rq-strong' : ''}${s.key === 'F' && r === pb ? ' rh-best' : ''}">${s.key === 'F' ? (r.status === 'DNF' || r.shownUs === null ? '–' : time(r.shownUs)) : time(r.points?.find(p => p.key === s.key)?.cumUs)}</td>`).join('')}<td class="rq-n rh-mono ${state ? '' : tone(d)}">${state || (d === null ? 'first' : gap(d))}</td><td>${r.setupName ? `${dot(r.setupName)} ${esc(r.setupName)}` : '–'}</td><td class="ru-wrap">${esc(r.conditions)}</td><td class="ru-acts">${menu}</td></tr>`; // prettier-ignore
     };
@@ -195,7 +207,7 @@ const MyPagesLib = (function (root: any) {
   }
   function versus(v: Stats, rivals: ReturnType<typeof M.rivals>, who: string): string {
     if (!rivals.length) return '';
-    const id = rivals.some(r => r.driverId === v.rival) ? v.rival : rivals[0].driverId,
+    const id = rivals.some(r => r.driverId === v.rival) ? v.rival : M.nearest(v.events),
       c = M.compare(v.events, id),
       first = (n: string) => n.split(' ')[0] || n,
       me = first(who),
@@ -219,7 +231,7 @@ const MyPagesLib = (function (root: any) {
       return `<svg viewBox="0 0 220 96" class="lb-art" aria-hidden="true"><path class="w" d="M24 72C52 72 66 38 96 38s40 26 64 24 18-34 36-34"/><g>${mark(24, 72, 'S')}${spots.map(([x, y], i) => mark(x, y, String(i + 1))).join('')}${mark(196, 28, 'F')}</g></svg>`; // prettier-ignore
     }
     const two = s.type === 'crossover';
-    return `<svg viewBox="0 0 220 96" class="lb-art" aria-hidden="true">${two ? '<rect class="w" x="44" y="22" width="132" height="54" rx="27"/><rect class="w" x="60" y="37" width="100" height="24" rx="12"/><path class="w x" d="M96 24l28 14M124 24L96 38"/>' : '<path class="w" d="M58 26h88a22 22 0 0 1 0 50h-30c-14 0-16-16-30-16H58a17 17 0 0 1 0-34z"/>'}<g>${mark(two ? 78 : 110, two ? 28 : 26, 'lap')}</g></svg>`; // prettier-ignore
+    return `<svg viewBox="0 0 220 96" class="lb-art" aria-hidden="true">${two ? '<rect class="w" x="44" y="22" width="132" height="54" rx="27"/><rect class="w" x="60" y="37" width="100" height="24" rx="12"/><path class="w x" d="M100 24l22 14M122 24l-22 14"/>' : '<path class="w" d="M58 26h88a22 22 0 0 1 0 50h-30c-14 0-16-16-30-16H58a17 17 0 0 1 0-34z"/>'}<g>${mark(two ? 78 : 110, two ? 28 : 26, 'lap')}</g></svg>`; // prettier-ignore
   }
   interface Library {
     stages: SF.PracticeStage[];
@@ -251,7 +263,7 @@ const MyPagesLib = (function (root: any) {
         rows = recs.length
           ? recs.map(r => `<li>${clsOf(r.cls)}<b class="pr-gold rh-mono">${time(r.us)}</b><span>${esc(r.who)}</span></li>`)
           : (file?.records || []).slice(0, 4).map(r => `<li><span class="rq-tag">${esc(r.className || 'All classes')}</span><b class="rh-mono">${time(r.us)}</b><span>${esc([r.driver, r.wall ? day(r.wall) : ''].filter(Boolean).join(', '))}</span></li>`); // prettier-ignore
-      return `<article class="lb-card" style="--sc:${T.colourOf(s.stage)}"><div class="lb-pic">${/^(data:image\/|sfpic:)/.test(String(s.record.picture || '')) ? `<img src="${esc(s.record.picture)}" alt="">` : drawing(s.stage)}</div><div class="lb-b"><div class="lb-t">${T.tile(s.stage, 'sm')}<h2>${esc(s.name)}</h2><span class="pr-pill${isMine(s) ? ' pr-vio' : ''}">${isMine(s) ? 'Mine' : 'Club'}</span></div><p>${esc([T.stageText(s.cfg), s.stage.lengthM ? St.distanceM(s.stage) + ' m' : '', s.cfg.run.startType + ' start'].filter(Boolean).join(' · '))}</p>${rows.length ? `<ul>${rows.join('')}</ul>${!recs.length && file ? `<p class="lb-file">Records from the stage file${file.from ? ' ' + esc(file.from) : ''}. They stay apart from your club's own.</p>` : ''}` : '<p class="lb-file">No records yet.</p>'}${my ? `<p class="lb-my">My best <b class="rh-mono rh-best">${time(my.us)}</b> ${esc(my.carName)}</p>` : ''}</div><div class="lb-f">${K.btn('practise', 'Practise', { id: s.id })}<span class="pr-r">${K.btn('export', 'Export…', { id: s.id, icon: 'upload', cls: 'sm ghost' })}${K.menu('More about ' + s.name, [K.btn('stage-edit', 'Edit the stage…', { id: s.id }), K.btn('stage-mine', isMine(s) ? 'It is a club stage' : 'It is my home stage', { id: s.id }), ...(file ? [K.btn('stage-forget', 'Forget the times of the file', { id: s.id, cls: 'sm ru-del' })] : [])])}</span></div></article>`; // prettier-ignore
+      return `<article class="lb-card" style="--sc:${T.colourOf(s.stage)}"><div class="lb-pic">${/^(data:image\/|sfpic:)/.test(String(s.record.picture || '')) ? `<img src="${esc(s.record.picture)}" alt="">` : drawing(s.stage)}</div><div class="lb-b"><div class="lb-t">${T.tile(s.stage, 'sm')}<h2>${esc(s.name)}</h2><span class="pr-pill${isMine(s) ? ' pr-vio' : ''}">${isMine(s) ? 'Mine' : 'Club'}</span></div><p>${esc([T.stageText(s.cfg), s.stage.lengthM ? St.distanceM(s.stage) + ' m' : ''].filter(Boolean).join(' · '))}</p>${rows.length ? `<ul>${rows.join('')}</ul>${!recs.length && file ? `<p class="lb-file">Records from the stage file${file.from ? ' ' + esc(file.from) : ''}. They stay apart from your club's own.</p>` : ''}` : '<p class="lb-file">No records yet.</p>'}${my ? `<p class="lb-my">My best <b class="rh-mono rh-best">${time(my.us)}</b> ${esc(my.carName)}</p>` : ''}</div><div class="lb-f">${K.btn('practise', 'Practise', { id: s.id })}<span class="pr-r">${K.btn('export', 'Export…', { id: s.id, icon: 'upload', cls: 'sm ghost' })}${K.menu('More about ' + s.name, [K.btn('stage-edit', 'Edit the stage…', { id: s.id }), K.btn('stage-mine', isMine(s) ? 'It is a club stage' : 'It is my home stage', { id: s.id }), ...(file ? [K.btn('stage-forget', 'Forget the times of the file', { id: s.id, cls: 'sm ru-del' })] : [])])}</span></div></article>`; // prettier-ignore
     };
     return `${K.head('Stage library', 'stagelibrary', K.btn('import', 'Import a stage…', { icon: 'download' }) + K.btn('stage-new', 'New stage', { cls: 'primary', icon: 'plus' }))}<div class="rq-strip pr-filter">${find(v.find, 'Search stages')}${FILTERS.map(([id, l, p]) => chip('l-only', id, l, v.stages.filter(p).length, v.only === id)).join('')}</div>${list.length ? `<div class="lb-cards">${list.map(card).join('')}</div>` : v.stages.length ? K.empty('search', 'Nothing found', 'No stage fits this search.') : K.empty('pin', 'No stages yet', 'Make one, or import the file of a stage that somebody sent you.')}`; // prettier-ignore
   }

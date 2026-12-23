@@ -221,7 +221,16 @@ const PracticeChartsLib = (function (root: any) {
     const rows = F.heat(laps, list, own),
       head = show.map((s, i) => `<th scope="col">${esc(laps === spots ? `${i ? short(show[i - 1]) : 'Start'} → ${short(s)}` : s.key === 'F' ? 'Last lap' : s.label)}</th>`).join(''); // prettier-ignore
     return `<div class="rq-scroll"><table class="pc-heat"><thead><tr><th scope="col">Day · run</th>${head}<th scope="col">Total</th></tr></thead><tbody>${rows
-      .map(h => `<tr><th scope="row">${esc(T.day(F.dayOf(h.run.wall)))} · ${numberOf.get(h.run) ?? ''}</th>${h.cells.slice(0, show.length).map(c => `<td class="pc-h-${c.tone || 'none'}">${c.us === null ? '–' : sec(c.us)}${c.tone === 'best' ? '<span class="pr-sr"> best</span>' : ''}</td>`).join('')}<td><b>${h.run.shownUs !== null ? sec(h.run.shownUs) : '–'}</b></td></tr>`) // prettier-ignore
+      .map(
+        h =>
+          `<tr><th scope="row">${esc(T.day(F.dayOf(h.run.wall)))} · ${numberOf.get(h.run) ?? ''}</th>${h.cells
+            .slice(0, show.length)
+            .map(
+              c =>
+                `<td class="pc-h-${c.tone || 'none'}">${c.us === null ? '–' : sec(c.us)}${c.tone === 'best' ? '<span class="pr-sr"> best</span>' : ''}</td>`
+            )
+            .join('')}<td><b>${h.run.shownUs !== null ? sec(h.run.shownUs) : '–'}</b></td></tr>`
+      ) // prettier-ignore
       .join('')}</tbody></table></div>`;
   }
 
@@ -247,7 +256,9 @@ const PracticeChartsLib = (function (root: any) {
     const quick = [...g].sort((a, b) => a.s.median - b.s.median)[0],
       wide = (x: SF.PracticeSpread) => x.q3 - x.q1,
       steady = [...g].sort((a, b) => wide(a.s) - wide(b.s))[0];
-    return quick === steady ? `${quick.setup}: quicker and steadier than the rest.` : `${quick.setup} is quicker, ${steady.setup} is steadier.`;
+    return quick === steady
+      ? `${quick.setup}: quicker and steadier than the rest.`
+      : `${quick.setup} is quicker, ${steady.setup} is steadier.`;
   }
 
   const api = { ticks, toneOf, trend, delta, spread, bars, heat, sayTrend, sayDelta, saySpread, sec, signed };

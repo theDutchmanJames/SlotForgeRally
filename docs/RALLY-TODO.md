@@ -120,3 +120,12 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Rally Director**: the part Lap race (view, pads, layout) and the other four pads of `adjustpad.ts` go with the lap race (WP10). The penalty steps stay: Run review reads `padSeconds`.
 - **Scoring explained** takes the rules of the open hall, else the standard rulebook. A rulebook of the Database can be offered when the Rally Setup pages are there (WP7c).
 - **The Overview** shows the stages of the Database while no hall is open. A check of the lights and the relays needs a board that answers (WP9).
+
+## From WP7e (Practice and My racing)
+
+- **Open the pages** with `PracticeRun.start({ stageId, carId, setup, ghost, warmup, runs })` and `MyRacing.open('bests' | 'runs' | 'garage' | 'stats' | 'library', { stageId, carId, setup })`. The list of the Database asks `MyRacing.has(sub)`, `draw(box, sub)` and `rail(list)`. Checks: `tests/practice`, `tests/sfstage`, `tests/mypages` and `npm run test:practice:electron`.
+- **Records of the club** are kept per type, laps and start of a stage, not per length: after a stage is rebuilt the old record is still shown beside new personal bests.
+- **Where a split is** on the stage is not stored in metres. The strip places the splits by the pace of the ghost and prints no metres at them.
+- **Between two splits** the difference with the ghost is not measured: the car is drawn at the ghost's pace and the big number stays that of the last split.
+- **Times from a stage file** stay with the stage (`tracks.shared`) and are shown with their driver. No statistic or record reads them.
+- **The old Virtual Rival** (`virtualrival.ts`, `virtualrivalui.ts`) and the lap race charts are not used by these pages; they go with the lap race (WP10).

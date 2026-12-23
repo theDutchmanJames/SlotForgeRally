@@ -63,7 +63,8 @@ const PracticeRunLib = (function (root: any) {
   const time = (us: number | null | undefined, v: Look) => (us === null || us === undefined ? '–.––' : T.time(us, v.how));
   const gap = (us: number | null, v: Look) => (us === null ? '' : us === 0 ? '±0.00' : T.gap(us, v.how));
   const isPb = (v: Look) => !!v.done && v.done.status === 'ok' && !v.done.jump && v.done.us !== null && (!v.pb || v.done.us < v.pb.us) && !v.done.sim && v.doneRow?.status !== 'EXC'; // prettier-ignore
-  const number = (car: R) => (typeof Garage !== 'undefined' ? Garage.numberOf(car as Partial<SF.Slotcar>, Rec.carName(car)) : String(car.number || ''));
+  const number = (car: R) =>
+    typeof Garage !== 'undefined' ? Garage.numberOf(car as Partial<SF.Slotcar>, Rec.carName(car)) : String(car.number || '');
 
   // ---- the pieces ----
   const PHASE: Record<SF.PracticePhase, [string, string]> = {
@@ -113,7 +114,7 @@ const PracticeRunLib = (function (root: any) {
         const words = !many || s.key === 'F' || (!s.key.includes('S') && v.spots.length < 17);
         return `<li class="${us !== null ? 'on' : ''}${i === v.spots.length - 1 ? ' end' : ''}" style="left:${pct(s.at)}"><i></i>${words ? `<b>${esc(s.label)}</b><span>${us !== null ? time(us, v) : s.key === 'F' && !running && v.stage.stage.lengthM ? `${St.distanceM(v.stage.stage)} m${pb !== null ? ' · PB ' + time(pb, v) : ''}` : pb !== null ? 'PB ' + time(pb, v) : ''}</span>` : ''}</li>`; // prettier-ignore
       });
-    return `<div class="pr-track" style="--sc:${T.colourOf(v.stage.stage)}"><span class="pr-line"></span><span class="pr-way" data-move="way"></span><ol><li class="start on" style="left:0"><i></i><b>Start</b><span>${running ? time(0, v) : '0.0 m'}</span></li>${marks.join('')}</ol>${running && v.ghost?.points.length ? `<span class="pr-ghost" data-move="ghost" title="The ghost: ${esc(v.ghost.label)}">${v.ghost.kind === 'pb' ? 'PB' : ico('ghost', 14) || 'G'}</span>` : ''}<span class="pr-car" data-move="me">${esc(number(v.car) || '●')}</span></div>`;
+    return `<div class="pr-track" style="--sc:${T.colourOf(v.stage.stage)}"><span class="pr-line"></span><span class="pr-way" data-move="way"></span><ol><li class="start on" style="left:0"><i></i><b>Start</b><span>${running ? time(0, v) : '0.0 m'}</span></li>${marks.join('')}</ol>${running && v.ghost?.points.length ? `<span class="pr-ghost" data-move="ghost" title="The ghost: ${esc(v.ghost.label)}">${v.ghost.kind === 'pb' ? 'PB' : ico('ghost', 14) || 'G'}</span>` : ''}<span class="pr-car" data-move="me">${esc(number(v.car) || Rec.driverName(v.driver).slice(0, 1) || '●')}</span></div>`;
   }
   function tiles(v: Look): string {
     const over = !!v.done && ['ready', 'gap'].includes(v.phase),
@@ -129,7 +130,8 @@ const PracticeRunLib = (function (root: any) {
           : over
             ? [r.toPbUs !== null ? `<span class="${TONE(r.toPbUs).trim()}">${gap(r.toPbUs, v)}</span>` : '', r.sectorUs !== null ? `sector ${time(r.sectorUs, v)}${r.bestSector ? ' <b class="rh-best">best</b>' : ''}` : ''].filter(Boolean).join(' · ')
             : [r.toPbUs !== null ? `<span class="${TONE(r.toPbUs).trim()}">${gap(r.toPbUs, v)}</span> to PB` : '', r.toRecordUs !== null ? `${gap(r.toRecordUs, v)} to record` : ''].filter(Boolean).join(' · '); // prettier-ignore
-        const cls = r.us === null ? '' : r.toPbUs === null ? ' has' : r.toPbUs < 0 ? (over ? ' best' : ' good') : r.toPbUs > 0 ? ' slow' : ' has';
+        const cls =
+          r.us === null ? '' : r.toPbUs === null ? ' has' : r.toPbUs < 0 ? (over ? ' best' : ' good') : r.toPbUs > 0 ? ' slow' : ' has';
         return `<div class="pr-tile${cls}"><span class="rh-eye">${esc(r.label)}</span><b class="rh-mono">${time(r.us, v)}</b><small>${under || '&nbsp;'}</small></div>`;
       })
       .join('');
@@ -141,7 +143,17 @@ const PracticeRunLib = (function (root: any) {
       list = v.today.slice(-n),
       row = (r: Row) => {
         const d = then.get(r) ?? null,
-          state = F.isBad(r) ? 'bad run' : r.status === 'MT' ? 'max time' : r.status === 'ok' ? (r.counts ? '' : 'jump start') : r.status || '';
+          state = F.isBad(r)
+            ? 'bad run'
+            : r.status === 'MT'
+              ? 'max time'
+              : r.status === 'DNF'
+                ? 'stopped'
+                : r.status === 'ok'
+                  ? r.counts
+                    ? ''
+                    : 'jump start'
+                  : r.status || 'no time';
         return `<li class="${r === best ? 'pb' : ''}${state ? ' off' : ''}"><span>${v.today.indexOf(r) + 1}</span><span>${T.hm(r.wall)}</span><em>${esc([r.setupName !== v.setup ? r.setupName : '', r.conditions].filter(Boolean).join(' · '))}</em><b>${r.shownUs !== null && r.status !== 'DNF' ? time(r.shownUs, v) : '–'}</b><i class="${state ? '' : TONE(d).trim()}">${state || (d === null ? 'first' : gap(d, v))}</i></li>`; // prettier-ignore
       };
     const b = F.bestOf(v.today);
@@ -182,11 +194,33 @@ const PracticeRunLib = (function (root: any) {
       timed = v.virtual
         ? { name: 'Virtual hall', sub: 'a made-up car drives: nothing is kept', tone: 'ok', word: 'ready' }
         : src && !src.byHand
-          ? { name: src.name, sub: [src.detail, src.inputs].filter(Boolean).join(' · '), tone: src.state, word: src.state === 'ok' ? 'ready' : src.text } // prettier-ignore
+          ? { name: src.name, sub: [src.detail, src.inputs, src.state !== 'ok' && src.key ? `key ${src.key} as a backup` : ''].filter(Boolean).join(' · '), tone: src.state, word: src.state === 'ok' ? 'ready' : src.text } // prettier-ignore
           : { name: 'Keyboard', sub: `${keys} at every split and at the finish`, tone: 'ok', word: 'by hand' };
     return `<aside class="pr-side" aria-label="What you practise">
-      ${field('Stage', choice('stage', 'Stage', T.tile(v.stage.stage), v.stage.name, esc(`${St.distanceM(v.stage.stage) || '–'} m · ${v.stage.stage.surface}`), v.stages.map(s => [s.id, `${s.stage.stage} ${s.name}`]), v.stage.id))}
-      ${field('Car', choice('car', 'Car', carArt(v.car), Rec.carName(v.car), `${v.cls ? `<span class="rh-cls" style="--cc:${/^#[0-9a-f]{6}$/i.test(v.cls.color || '') ? v.cls.color : '#8a93a0'}">${esc(v.cls.name)}</span>` : 'no class'}${number(v.car) ? ` · car ${esc(number(v.car))}` : ''}`, v.cars.map(c => [c.id, Rec.carName(c)]), v.car.id))}
+      ${field(
+        'Stage',
+        choice(
+          'stage',
+          'Stage',
+          T.tile(v.stage.stage),
+          v.stage.name,
+          esc(`${St.distanceM(v.stage.stage) || '–'} m · ${v.stage.stage.surface}`),
+          v.stages.map(s => [s.id, `${s.stage.stage} ${s.name}`]),
+          v.stage.id
+        )
+      )}
+      ${field(
+        'Car',
+        choice(
+          'car',
+          'Car',
+          carArt(v.car),
+          Rec.carName(v.car),
+          `${v.cls ? `<span class="rh-cls" style="--cc:${/^#[0-9a-f]{6}$/i.test(v.cls.color || '') ? v.cls.color : '#8a93a0'}">${esc(v.cls.name)}</span>` : 'no class'}${number(v.car) ? ` · car ${esc(number(v.car))}` : ''}`,
+          v.cars.map(c => [c.id, Rec.carName(c)]),
+          v.car.id
+        )
+      )}
       ${field('Setup', choice('setup', 'Setup', ico('cog', 18), v.setup || 'No setup', esc(set ? F.setupLine(set) || 'no details yet' : list.length ? 'choose what is on the car' : 'name what you change on the car'), [['', 'No setup'], ...list.map((s): [string, string] => [s.name, s.name]), ['+', 'New setup…']], v.setup))}
       ${field('Ghost', `<div role="radiogroup" aria-label="Ghost" class="pr-gs">${v.ghosts.map(ghost).join('')}${ghost(null)}</div>`)}
       ${swt('conditions', v.conditions, 'Event conditions', v.conditions ? `The rulebook's start lights and jump rule, max time ${v.stage.cfg.run.maxTimeSec} s` : 'Off: quick lights, a jump start always starts again')}
@@ -194,7 +228,7 @@ const PracticeRunLib = (function (root: any) {
       ${swt('virtual', v.virtual, 'Try it on the virtual hall', 'Without track or hardware, to see how a stage works')}
       <div class="pr-steps">${field('Warm-up laps', K.step('warmup', v.warmup, { label: 'Warm-up laps before the first run', min: 0, max: 10 }))}${field('Runs', K.step('runs', v.runs, { label: 'Runs back to back', min: 1, max: 50 }))}</div>
       ${field('Timed by', `<div class="pr-src">${ico('timing', 18)}<span><b>${esc(timed.name)}</b><small>${esc(timed.sub)}</small></span><span class="pr-pill${timed.tone === 'ok' ? ' pr-ok' : timed.tone === 'bad' ? ' pr-badp' : ' pr-warn'}">${esc(timed.word)}</span></div>${!v.virtual && (!src || src.byHand) ? K.btn('hardware', 'Give it a timing device…', { cls: 'sm ghost' }) : ''}`)}
-      ${v.done && ['ready', 'gap'].includes(v.phase) ? '' : K.btn('go', v.phase === 'ready' ? 'Start the run' : v.phase === 'warmup' ? 'To the start' : v.phase === 'jump' ? 'Start again' : 'Under way', { cls: 'primary pr-go', icon: 'arrow', off: v.stop || !['ready', 'warmup', 'jump'].includes(v.phase) })}
+      ${(v.done && v.phase === 'ready') || !['ready', 'warmup', 'jump'].includes(v.phase) ? '' : K.btn('go', v.phase === 'ready' ? 'Start the run' : v.phase === 'warmup' ? 'To the start' : 'Start again', { cls: 'primary pr-go', icon: 'arrow', off: v.stop || false })}
       <p class="pr-keys">or press <kbd>Space</kbd> · <kbd>Esc</kbd> stops a run</p>
     </aside>`;
   }
@@ -239,7 +273,13 @@ const PracticeRunLib = (function (root: any) {
     provider: SF.StageProvider | null = null,
     opening = false;
   const own = () => {
-    const p = (state.settings?.practice || {}) as { conditions?: unknown; say?: unknown; gapSec?: unknown; rulebookId?: unknown; gapTo?: unknown };
+    const p = (state.settings?.practice || {}) as {
+      conditions?: unknown;
+      say?: unknown;
+      gapSec?: unknown;
+      rulebookId?: unknown;
+      gapTo?: unknown;
+    };
     return { conditions: p.conditions !== false, say: p.say !== false, gapSec: typeof p.gapSec === 'number' && p.gapSec >= 3 && p.gapSec <= 600 ? p.gapSec : 20, rulebookId: typeof p.rulebookId === 'string' ? p.rulebookId : '', gapTo: p.gapTo === 'class' ? ('class' as const) : ('all' as const) }; // prettier-ignore
   };
   async function keepOwn(patch: Partial<ReturnType<typeof own>>) {
@@ -463,7 +503,10 @@ const PracticeRunLib = (function (root: any) {
     text('delta', c.deltaUs === null ? '–.––' : gap(c.deltaUs, w));
     if (el) el.className = 'pr-big' + TONE(c.deltaUs);
     text('at', c.key ? `to the ghost at ${w.spots.find(s => s.key === c.key)!.label.replace(/^[A-Z]/, x => x.toLowerCase())}` : 'to the ghost at the first split'); // prettier-ignore
-    text('where', c.key && St.distanceM(w.stage.stage) ? `ghost is ${Math.abs(c.gapM).toFixed(2)} m ${c.gapM >= 0 ? 'behind' : 'ahead'}` : '');
+    text(
+      'where',
+      c.key && St.distanceM(w.stage.stage) ? `ghost is ${Math.abs(c.gapM).toFixed(2)} m ${c.gapM >= 0 ? 'behind' : 'ahead'}` : ''
+    );
   }
   let last: Look | null = null;
   // the clock moves every frame; the pieces are drawn again when a point was passed, a lamp changed or the state is another
@@ -499,7 +542,8 @@ const PracticeRunLib = (function (root: any) {
   // ---- presses, choices and keys ----
   function go() {
     if (!session || HallControl.active()) return;
-    if (['ready', 'gap'].includes(session.phase()) && !(session.last() && session.phase() === 'gap')) runGhost = at.ghost === 'run' ? runGhost : null;
+    if (['ready', 'gap'].includes(session.phase()) && !(session.last() && session.phase() === 'gap'))
+      runGhost = at.ghost === 'run' ? runGhost : null;
     const why = session.go();
     said = why;
     if (why) draw();
@@ -662,7 +706,8 @@ const PracticeRunLib = (function (root: any) {
       return draw();
     }
     // (Space presses a button that was reached with Tab; anywhere else it is the run)
-    if (ev.key !== ' ' || typing || (el && el.matches('button,input') && el.matches(':focus-visible') && session.phase() !== 'running')) return;
+    if (ev.key !== ' ' || typing || (el && el.matches('button,input') && el.matches(':focus-visible') && session.phase() !== 'running'))
+      return;
     take();
     go();
   }

@@ -29,7 +29,11 @@ const MyGarageLib = (function (root: any) {
   function art(car: R, colors?: unknown): string {
     const pic = String(car.picture || '');
     if (/^(data:image\/|sfpic:)/.test(pic)) return `<img src="${esc(pic)}" alt="">`;
-    return G.carSvg(G.carColors(car as unknown as SF.Slotcar, colors ?? (car.colour ? [car.colour] : undefined)), number(car), 'mg' + car.id);
+    return G.carSvg(
+      G.carColors(car as unknown as SF.Slotcar, colors ?? (car.colour ? [car.colour] : undefined)),
+      number(car),
+      'mg' + car.id
+    );
   }
   /** the laps of the rallies and the practice since the last service, on top of what the car itself counted */
   function wear(car: R, runs: readonly Row[]): { since: number; due: boolean; interval: number } {
@@ -39,7 +43,12 @@ const MyGarageLib = (function (root: any) {
     return { since: st.since, due: st.due, interval: st.interval };
   }
   /** the figures of every car of the garage */
-  function did(o: { cars: readonly R[]; runs: readonly Row[]; bests: readonly SF.RallyBestRow[]; stages: readonly SF.PracticeStage[] }): Map<string, Did> {
+  function did(o: {
+    cars: readonly R[];
+    runs: readonly Row[];
+    bests: readonly SF.RallyBestRow[];
+    stages: readonly SF.PracticeStage[];
+  }): Map<string, Did> {
     const now = o.bests.filter(b => o.stages.some(s => F.fits(s, b))),
       quickest = new Map<string, SF.RallyBestRow>();
     for (const b of now) if (!quickest.has(b.stageId) || b.us < quickest.get(b.stageId)!.us) quickest.set(b.stageId, b);
@@ -75,7 +84,9 @@ const MyGarageLib = (function (root: any) {
       due = v.cars.filter(c => v.did.get(c.id)?.due),
       most = Math.max(0, ...[...v.did.values()].map(d => d.pbs)),
       pass = (c: R) => (!v.only || (v.only === 'due' ? due.includes(c) : (cls(c)?.id || 'none') === v.only)) && (!f || `${v.carName(c)} ${number(c)}`.toLowerCase().includes(f)); // prettier-ignore
-    const groups = [...v.classes, null].map(k => ({ k, all: v.cars.filter(c => (cls(c)?.id || null) === (k?.id || null)) })).filter(g => g.all.length),
+    const groups = [...v.classes, null]
+        .map(k => ({ k, all: v.cars.filter(c => (cls(c)?.id || null) === (k?.id || null)) }))
+        .filter(g => g.all.length),
       list = v.cars.filter(pass);
     const dot = (k: R | null) => `<i class="ru-d" style="background:${P.colour(k)}"></i>`;
     const top = `${K.head('Garage', 'mygarage', K.btn('car-add', 'Add a car', { cls: 'primary', icon: 'plus' }))}${v.cars.length ? `<div class="rq-strip pr-filter">${P.find(v.find, 'Search my cars')}${chip('g-only', '', 'All', v.cars.length, !v.only)}${groups.map(g => chip('g-only', g.k?.id || 'none', g.k?.name || 'No class', g.all.length, v.only === (g.k?.id || 'none'), dot(g.k))).join('')}${due.length ? chip('g-only', 'due', 'Service due', due.length, v.only === 'due', '<i class="ru-d ru-amb"></i>') : ''}<span class="pr-r">${K.seg('g-view', [['cards', 'Cards'], ['list', 'List']], v.view, 'How the cars are shown')}</span></div>` : ''}`; // prettier-ignore
@@ -122,13 +133,18 @@ const MyGarageLib = (function (root: any) {
         const all = v.runs.filter(r => F.fits(s, r)),
           own = all.filter(r => r.setupName === name),
           best = F.bestOf(own);
-        return best && { n: own.length, us: best.shownUs!, stage: s.name, pb: F.bestOf(all) === best };
+        return (
+          best && { n: own.length, us: best.shownUs!, stage: s.name, pb: F.bestOf(all.filter(r => r.context === best.context)) === best }
+        );
       })
       .filter((x): x is NonNullable<typeof x> => !!x);
     return per.sort((a, b) => Number(b.pb) - Number(a.pb) || b.n - a.n)[0] || null;
   }
   /** what changed on the car and what it did: new setups, personal bests, runs with a note, records at rallies; the newest first */
-  function timeline(v: Pick<CarPage, 'runs' | 'stages' | 'records'>, most = 14): { wall: number; title: string; sub: string; tag: string; tone: string }[] {
+  function timeline(
+    v: Pick<CarPage, 'runs' | 'stages' | 'records'>,
+    most = 14
+  ): { wall: number; title: string; sub: string; tag: string; tone: string }[] {
     const out: { wall: number; title: string; sub: string; tag: string; tone: string }[] = [],
       sorted = [...v.runs].sort(F.oldFirst),
       seen = new Set<string>();

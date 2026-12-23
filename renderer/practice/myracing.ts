@@ -146,10 +146,12 @@ const MyRacingLib = (function (root: any) {
     const d = driver();
     let html: string;
     if (sub === 'my-library') html = library(d);
-    else if (!d) html = K.head(PAGES.find(p => p[0] === sub)![1], 'myracing') + K.empty('driver', 'Who are you?', 'Add yourself as a driver first. Your times, cars and statistics are kept under your name.', K.btn('driver-new', 'Add a driver', { cls: 'primary', icon: 'plus' })); // prettier-ignore
+    else if (!d)
+      html = K.head(PAGES.find(p => p[0] === sub)![1], 'myracing') + K.empty('driver', 'Who are you?', 'Add yourself as a driver first. Your times, cars and statistics are kept under your name.', K.btn('driver-new', 'Add a driver', { cls: 'primary', icon: 'plus' })); // prettier-ignore
     else html = await (sub === 'my-bests' ? bests(d) : sub === 'my-runs' ? runs(d) : sub === 'my-garage' ? garage(d) : stats(d));
     if (mine !== seq || !el.isConnected) return;
-    if (lists.message && sub !== 'my-library') html = `<div class="ru-warn">${ico('alert', 16)}<span>${esc(lists.message)}</span></div>${html}`;
+    if (lists.message && sub !== 'my-library')
+      html = `<div class="ru-warn">${ico('alert', 16)}<span>${esc(lists.message)}</span></div>${html}`;
     K.redraw(el, html);
   }
   /** "Racing as" above the list of the Database, and the numbers behind the names */
@@ -240,7 +242,22 @@ const MyRacingLib = (function (root: any) {
     const car = (await api.getRecord!('slotcars', carId)) as R | null;
     if (!car) return null;
     const had = F.setups(car),
-      a = await K.ask({ title: from ? 'Copy a setup' : 'New setup', eyebrow: B.carName(car), text: 'What is on the car now, under a name. Only the name is needed.', ok: 'Save the setup', wide: true, start: { ...blank(), ...(from || {}), current: true } as Record<string, any>, rows: x => MyGarage.form(x) + K.row('It is on the car now', 'The next runs are noted with it, at a rally too.', K.sw('current', x.current, 'It is on the car now')), check: nameCheck(had.map(s => s.name)) }); // prettier-ignore -- any: text and one tick
+      a = await K.ask({
+        title: from ? 'Copy a setup' : 'New setup',
+        eyebrow: B.carName(car),
+        text: 'What is on the car now, under a name. Only the name is needed.',
+        ok: 'Save the setup',
+        wide: true,
+        start: { ...blank(), ...(from || {}), current: true } as Record<string, any>,
+        rows: x =>
+          MyGarage.form(x) +
+          K.row(
+            'It is on the car now',
+            'The next runs are noted with it, at a rally too.',
+            K.sw('current', x.current, 'It is on the car now')
+          ),
+        check: nameCheck(had.map(s => s.name))
+      }); // prettier-ignore -- any: text and one tick
     if (!a) return null;
     const made = { id: crypto.randomUUID(), ...values(a), made: Date.now(), current: !!a.current } as unknown as SF.CarSetup;
     await B.setups(carId, l => [...l.map(s => (a.current ? { ...s, current: false } : s)), made]);
@@ -252,7 +269,19 @@ const MyRacingLib = (function (root: any) {
     const d = driver(),
       used = lists!.message || !d ? 0 : (await B.runs({ carId: car.id }, 20000, false)).filter(r => r.setupName === name).length;
     const old = values(s as unknown as Record<string, unknown>),
-      a = await K.ask({ title: `Edit ${name}`, eyebrow: B.carName(car), ok: 'Save', wide: true, start: { ...old } as Record<string, any>, rows: MyGarage.form, check: nameCheck(F.setups(car).filter(x => x.name !== name).map(x => x.name)) }); // prettier-ignore -- any: text
+      a = await K.ask({
+        title: `Edit ${name}`,
+        eyebrow: B.carName(car),
+        ok: 'Save',
+        wide: true,
+        start: { ...old } as Record<string, any>,
+        rows: MyGarage.form,
+        check: nameCheck(
+          F.setups(car)
+            .filter(x => x.name !== name)
+            .map(x => x.name)
+        )
+      }); // prettier-ignore -- any: text
     if (!a) return;
     const next = values(a) as Record<string, string>,
       changed = F.SETUP_FIELDS.some(([k]) => next[k] !== (old as Record<string, string>)[k]);
@@ -260,7 +289,13 @@ const MyRacingLib = (function (root: any) {
       const how = await K.ask({ title: 'This setup has runs', eyebrow: name, text: `${T.plural(used, 'run was', 'runs were')} driven with ${name}. Save this as a new setup, or change it for the old runs too?`, ok: 'Save', start: { how: 'new', name: same(next.name, name) ? `${name} (new)` : next.name }, rows: x => K.row('What is different now', '', K.seg('how', [['new', 'A new setup'], ['old', 'The old runs too']], x.how, 'How it is saved')) + (x.how === 'new' ? K.row('Its name', '', K.input('name', x.name, 'Its name', { max: 60 }), { cls: 'ru-wide' }) : ''), check: x => (x.how === 'new' ? nameCheck(F.setups(car).map(y => y.name))(x) : '') }); // prettier-ignore
       if (!how) return;
       if (how.how === 'new') {
-        const made = { ...next, name: String(how.name).trim(), id: crypto.randomUUID(), made: Date.now(), current: !!s.current } as unknown as SF.CarSetup;
+        const made = {
+          ...next,
+          name: String(how.name).trim(),
+          id: crypto.randomUUID(),
+          made: Date.now(),
+          current: !!s.current
+        } as unknown as SF.CarSetup;
         await B.setups(car.id, l => [...l.map(x => (s.current ? { ...x, current: false } : x)), made]);
         at.openSetup = made.name;
         return again();
@@ -302,7 +337,7 @@ const MyRacingLib = (function (root: any) {
     await K.win<true>({
       label: `Export ${s.name}`,
       cls: 'ru-mid',
-      draw: () => K.frame({ eyebrow: 'Stage library', title: `Export ${s.name}`, under: '<p class="rq-hint">One file to send to the club or keep as a copy.</p>', body: `<div class="ru-wb lb-ticks" data-scroll>${TICK('stage', true, 'The stage', [T.stageText(s.cfg), s.stage.lengthM ? s.stage.lengthM + ' m' : '', `max time ${s.cfg.run.maxTimeSec} s`].filter(Boolean).join(' · '), 'always', true)}${TICK('pic', a.pic, 'The picture', pic ? size(Math.round(pic.length * 0.75)) : full.picture ? 'This kind of picture cannot go along' : 'This stage has no picture', '', !pic)}${TICK('recs', a.recs, 'Records per class', recs.length ? `${T.plural(recs.length, 'record')}, with names and cars` : 'There are none yet', '', !recs.length)}${TICK('runs', a.runs, 'My practice runs', runs.length ? `${T.plural(Math.min(runs.length, SfStage.MAX.runs), 'run')} with ${cars.length === 1 ? 'the ' + cars[0] : T.plural(cars.length, 'car')} under your name, for a friend's ghost` : 'There are none with split times', '', !runs.length)}<p class="lb-name">${ico('text', 16)}<b>${esc(SfStage.fileName(s.name))}</b><span>${size(new TextEncoder().encode(make()).length)}</span></p></div>`, foot: `${K.btn('close', 'Cancel', { cls: 'ghost' })}${K.btn('save', 'Save the file…', { cls: 'primary' })}`, err: true }), // prettier-ignore
+      draw: () => K.frame({ eyebrow: 'Stage library', title: `Export ${s.name}`, under: '<p class="rq-hint">One file to send to the club or keep as a copy.</p>', body: `<div class="ru-wb lb-ticks" data-scroll>${TICK('stage', true, 'The stage', [T.stageText(s.cfg), s.stage.lengthM ? s.stage.lengthM + ' m' : '', `max time ${s.cfg.run.maxTimeSec} s`].filter(Boolean).join(' · '), 'always', true)}${TICK('pic', a.pic, 'The picture', pic ? size(Math.round(pic.length * 0.75)) : full.picture ? 'This kind of picture cannot go along' : 'This stage has no picture', '', !pic)}${TICK('recs', a.recs, 'Records per class', recs.length ? `${T.plural(recs.length, 'record')}, with names and cars` : 'There are none yet', '', !recs.length)}${TICK('runs', a.runs, 'My practice runs', runs.length ? `${T.plural(Math.min(runs.length, SfStage.MAX.runs), 'run')} with ${cars.length === 1 ? 'the ' + cars[0] : T.plural(cars.length, 'car')} under your name, for a friend's ghost` : 'There are none with split times', '', !runs.length)}<p class="lb-name">${ico('rules', 16)}<b>${esc(SfStage.fileName(s.name))}</b><span>${size(new TextEncoder().encode(make()).length)}</span></p></div>`, foot: `${K.btn('close', 'Cancel', { cls: 'ghost' })}${K.btn('save', 'Save the file…', { cls: 'primary' })}`, err: true }), // prettier-ignore
       hands: w => ({
         set(name, v) {
           if (name in a) a[name as keyof typeof a] = !!v;
@@ -317,7 +352,18 @@ const MyRacingLib = (function (root: any) {
     });
   }
   // the fields that make a stage what it is: an update brings them along when they differ
-  const SHAPE = ['type', 'length', 'laps', 'splits', 'splitNames', 'startFinish', 'finishBy', 'crossoverMode', 'crossoverStartLane', 'overrides'];
+  const SHAPE = [
+    'type',
+    'length',
+    'laps',
+    'splits',
+    'splitNames',
+    'startFinish',
+    'finishBy',
+    'crossoverMode',
+    'crossoverStartLane',
+    'overrides'
+  ];
   /** the import of a stage file, from its text: shows what is in it and asks */
   async function importText(text: string): Promise<boolean> {
     const f = SfStage.read(text),
@@ -332,7 +378,11 @@ const MyRacingLib = (function (root: any) {
     const a = { how: had ? 'update' : 'new' },
       fact = (k: string, v: string) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`,
       radio = (how: string, title: string, sub_: string) => `<button type="button" class="pr-g${a.how === how ? ' on' : ''}" role="radio" aria-checked="${a.how === how}" data-in="how" data-v="${how}"><i></i><span><b>${esc(title)}</b><small>${esc(sub_)}</small></span></button>`; // prettier-ignore
-    const beams = ['start', ...Array.from({ length: stage.stage.splits }, (_, i) => stage.names[i] || `split ${i + 1}`), 'finish'];
+    const beams = [
+      'start',
+      ...Array.from({ length: stage.stage.splits }, (_, i) => (stage.names[i] || '').replace(/^Split /, 'split ') || `split ${i + 1}`),
+      'finish'
+    ];
     const ok = await K.win<true>({
       label: `Import ${f.name}`,
       cls: 'ru-mid',
@@ -345,7 +395,8 @@ const MyRacingLib = (function (root: any) {
         async act(name) {
           if (name !== 'import') return;
           const extra: R = { ...(f.picture ? { picture: f.picture } : {}), ...(f.records.length || f.runs.length ? { shared: { from: '', at: Date.now(), records: f.records, runs: f.runs } } : {}) }; // prettier-ignore
-          if (had && a.how === 'update') await api.update('tracks', had.id, { ...(off.length ? Object.fromEntries(SHAPE.map(k => [k, f.stage[k] ?? (k === 'overrides' ? {} : k === 'splitNames' ? [] : '')])) : {}), ...extra } as Partial<SF.Track>); // prettier-ignore
+          if (had && a.how === 'update')
+            await api.update('tracks', had.id, { ...(off.length ? Object.fromEntries(SHAPE.map(k => [k, f.stage[k] ?? (k === 'overrides' ? {} : k === 'splitNames' ? [] : '')])) : {}), ...extra } as Partial<SF.Track>); // prettier-ignore
           else await api.add('tracks', { ...f.stage, ...extra, name: free } as unknown as Parameters<typeof api.add>[1]);
           w.close(true);
         }
@@ -467,7 +518,10 @@ const MyRacingLib = (function (root: any) {
       }
       case 'setup-copy': {
         const s = F.setups(carById(at.car)).find(x => x.name === id)!,
-          made = await newSetup(at.car, { ...(values(s as unknown as Record<string, unknown>) as Record<string, string>), name: `${id} (copy)` });
+          made = await newSetup(at.car, {
+            ...(values(s as unknown as Record<string, unknown>) as Record<string, string>),
+            name: `${id} (copy)`
+          });
         if (made) at.openSetup = made;
         return again();
       }

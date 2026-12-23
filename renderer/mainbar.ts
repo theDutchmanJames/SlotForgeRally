@@ -371,6 +371,7 @@ const MainBar = (() => {
       const setup = ((state.refs && state.refs.racesetups) || []).find((x: SF.RaceSetup) => x.id === (state.settings || {}).lastSetupId);
       return [
         { id: 'start', t: 'Start the race', w: 'Home', icon: 'lights', sub: setup ? setup.name : '' },
+        { id: 'practice', t: 'Practise a stage', w: 'Home', icon: 'timing', words: ['practice', 'practise', 'ghost', 'solo'] },
         { id: 'sensors', t: 'Test the sensors', w: 'Home', icon: 'check', sub: 'Lane Check' },
         { id: 'live', t: 'Open the Live Race on a second screen', w: 'Live Race', icon: 'screen' },
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
@@ -720,6 +721,7 @@ const MainBar = (() => {
     };
     const doIt = async (id: string) => {
       if (id === 'live') return api.liveOpen && api.liveOpen();
+      if (id === 'practice') return (await leave()) && PracticeRun.start();
       if (id === 'sensors') return homeThen('#sensortest');
       if (id === 'start') return homeThen('#start');
       if (id === 'help') {

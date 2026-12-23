@@ -28,9 +28,7 @@ const PracticeBookLib = (function (root: any) {
 
   /** the stages of the database, each as what times it now makes it (a lap counter: a flying start) */
   function stagesOf(tracks: readonly R[]): SF.PracticeStage[] {
-    return tracks
-      .filter(t => !t.retired)
-      .map((t, i) => F.stageOf(t, i + 1, null, s => StageSources.forHall(s, settings())));
+    return tracks.filter(t => !t.retired).map((t, i) => F.stageOf(t, i + 1, null, s => StageSources.forHall(s, settings())));
   }
   async function load(): Promise<Lists> {
     const can = await api.rallyStatus().catch((e: Error) => ({ available: false, message: e.message })),
@@ -125,7 +123,13 @@ const PracticeBookLib = (function (root: any) {
   const day = (wall: number) => HallText.day(F.dayOf(wall));
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   /** the runs to choose from; the points of a record come with load() */
-  function ghosts(l: Lists, s: SF.PracticeStage, driver: R, car: R, mine: readonly Row[]): (SF.PracticeGhost & { load?: () => Promise<SF.PracticePoint[]> })[] {
+  function ghosts(
+    l: Lists,
+    s: SF.PracticeStage,
+    driver: R,
+    car: R,
+    mine: readonly Row[]
+  ): (SF.PracticeGhost & { load?: () => Promise<SF.PracticePoint[]> })[] {
     // prettier-ignore
     const out: (SF.PracticeGhost & { load?: () => Promise<SF.PracticePoint[]> })[] = [],
       pb = F.bestOf(mine.filter(r => r.context === 'practice' && F.fits(s, r))),
