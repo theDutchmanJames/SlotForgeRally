@@ -241,6 +241,15 @@ const LiveHostLib = (function (root: any) {
 
   // ---- in short, for the button and the lights ----
   const showing = () => 1 + set.screens.filter(s => screens.screens.find(x => x.id === s.id)?.state === 'showing').length; // (1: the main window)
+  // how it is with the screens, in words. A screen that is switched on is only called showing when its page is there.
+  function stateWords(): string {
+    const at = (state: SF.LiveScreenStatus['state']) =>
+        set.screens.filter(s => s.on && screens.screens.find(x => x.id === s.id)?.state === state).length,
+      n = showing();
+    if (n === set.screens.length + 1) return 'all showing';
+    const gone = at('stuck') + at('waiting');
+    return [`${n} showing`, at('opening') ? `${at('opening')} opening` : '', gone ? `${gone} not there` : ''].filter(Boolean).join(', ');
+  }
   const phones = () => net.viewers.filter(v => v.view !== 'screen').length;
   function counts() {
     const n = showing(),
@@ -283,6 +292,7 @@ const LiveHostLib = (function (root: any) {
     network: () => net,
     readNetwork,
     counts,
+    stateWords,
     troubles,
     onChange(f: (what: 'frame' | 'screens' | 'network') => void) {
       listeners.add(f);

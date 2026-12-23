@@ -136,13 +136,14 @@ const ScreenSetLib = (function (root: any) {
     set: Set_,
     state: SF.LiveScreensState | null,
     needsStage: (layout: string) => boolean
-  ): { id: string; what: 'monitor' | 'stage' }[] {
+  ): { id: string; what: 'monitor' | 'page' | 'stage' }[] {
     return set.screens
       .filter(s => s.on)
       .flatMap(s => {
         const st = state?.screens.find(x => x.id === s.id);
         return [
           ...(s.kind === 'window' && st?.state === 'waiting' ? [{ id: s.id, what: 'monitor' as const }] : []),
+          ...(st?.state === 'stuck' ? [{ id: s.id, what: 'page' as const }] : []),
           ...(s.stage === null && list(s).some(x => needsStage(x.layout)) ? [{ id: s.id, what: 'stage' as const }] : [])
         ];
       });

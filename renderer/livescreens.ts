@@ -71,6 +71,8 @@ const LiveScreensLib = (function (root: any) {
     const st = statusOf(s.id)?.state;
     if (s.on && needs(s) && s.stage === null) return '<span class="ls-pill amb">No stage</span>';
     if (st === 'showing') return '<span class="ls-pill ok live">Showing</span>';
+    if (st === 'opening') return '<span class="ls-pill">Opening</span>';
+    if (st === 'stuck') return '<span class="ls-pill amb">Did not open</span>';
     if (st === 'waiting') return '<span class="ls-pill amb">Monitor gone</span>';
     return `<span class="ls-pill">${s.kind === 'browser' && s.on ? 'Not opened yet' : 'Off'}</span>`;
   }
@@ -99,9 +101,8 @@ const LiveScreensLib = (function (root: any) {
   function stripHtml(): string {
     const list = set().screens,
       total = list.length + 1,
-      on = LiveHost.counts().screens,
       many = list.some(s => s.playlist && s.items.length > 1);
-    return `${btn('primary', 'data-do="add"', `${T.ico('plus')}Add a screen`)}<span class="muted">${total} screen${total === 1 ? '' : 's'} · ${on === total ? 'all showing' : `${on} showing`}</span>${many ? `<span class="ls-end">${btn('sm ghost', 'data-do="pause"', set().paused ? `${ico('play')}Go on with the playlists` : `${ico('pause')}Pause all playlists`)}</span>` : ''}`; // prettier-ignore
+    return `${btn('primary', 'data-do="add"', `${T.ico('plus')}Add a screen`)}<span class="muted">${total} screen${total === 1 ? '' : 's'} · ${LiveHost.stateWords()}</span>${many ? `<span class="ls-end">${btn('sm ghost', 'data-do="pause"', set().paused ? `${ico('play')}Go on with the playlists` : `${ico('pause')}Pause all playlists`)}</span>` : ''}`; // prettier-ignore
   }
   function noticesHtml(): string {
     const main = mainDisplay();
@@ -111,7 +112,9 @@ const LiveScreensLib = (function (root: any) {
           name = `Screen ${s.no} (${esc(nameOf(s))}${s.stage ? `, Stage ${s.stage}` : ''})`;
         return t.what === 'monitor'
           ? `<div class="ls-warn">${ico('alert', 22)}<div><b>Display ${s.monitor?.no ?? ''} is not found</b><span>${name} is waiting for it. It opens again by itself when the monitor is back.</span></div><div>${main ? btn('sm', `data-do="here" data-id="${esc(s.id)}"`, `Show on Display ${main.no}`) : ''}</div></div>`
-          : `<div class="ls-warn">${T.ico('layers', 22)}<div><b>${name.replace(/ \(.*/, '')} has no stage</b><span>Its layout (${esc(LiveShow.nameOf(s.layout))}) follows this screen's stage. Pick one, or the clock stays empty.</span></div><div>${stagePick(s.id, null)}</div></div>`;
+          : t.what === 'page'
+            ? `<div class="ls-warn">${ico('alert', 22)}<div><b>${name.replace(/ \(.*/, '')} did not open</b><span>Its window is there, but its page did not come. Switch the screen off and on to try again.</span></div></div>`
+            : `<div class="ls-warn">${T.ico('layers', 22)}<div><b>${name.replace(/ \(.*/, '')} has no stage</b><span>Its layout (${esc(LiveShow.nameOf(s.layout))}) follows this screen's stage. Pick one, or the clock stays empty.</span></div><div>${stagePick(s.id, null)}</div></div>`;
       })
       .join('');
   }
