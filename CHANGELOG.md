@@ -1,44 +1,19 @@
 # Changelog
 
-## 0.1.0 — in progress
+## 1.0.0 (not released yet)
 
-The first version of SlotForge Rally. It began as a copy of SlotForge Timing 2.12.2 and became a slot car rally app. It has not been released.
+The first version of SlotForge Rally: slot car rally for a club night or at home. It began as a copy of SlotForge Timing 2.12.2 and is an app of its own now.
 
-**The rally**
-
-- A rally engine for lap loops, point-to-point stages, two lanes with a crossover and long loops: splits, start lights, jump starts, max time, re-runs,
-  corrections with a reason, ties and side awards. Times are whole microseconds.
-- **Hall Control** runs up to five stages side by side, with keys, a Run screen for one stage, a hall stop and a backup key for every stage.
-- **Rally Setup**: entries, classes, check-in, scrutineering, groups, rotation, printed papers, rulebooks and championships.
-- **Results** with the final check, a PDF report, pictures to share, a record book and statistics.
-- Fuel, tyres, weather, damage and service as optional game systems.
+- **Hall Control**: up to five stages side by side, from the call to the result, with keys, start lights, a hall stop and a backup key for every stage.
+- **Stages**: lap loops, point-to-point, two lanes with a crossover (also with two cars at once) and long loops, with splits, jump starts and a max time.
+- **Rally Setup**: entries, classes, check-in, scrutineering, groups, rotation, rulebooks and championships, and the papers for the wall and the marshals.
+- **Results**: standings, awards, corrections with a reason, the final check, a PDF report, a web page, pictures to share, a record book and statistics.
+- **Game systems**, if you want them: fuel, tyres, weather, damage and service. Racers can choose their service on a phone.
 - **Practice** and **My racing** for running on your own.
+- **Timing**: the SlotForge Rally board (Arduino Mega 2560, Uno, Nano or ESP32), DS Electronics boxes, Trackmate, the keyboard, and a virtual hall to try it all.
+- **Live screens** on monitors, pages for phones, a Director page behind a password, and spoken commentary.
+- **Your own**: a Layout Editor, a Widget Builder, content packs and plugins.
+- **A setup guide**, a demo rally, a Help with an article for every page, and two sheets of paper for the first club night.
+- **Your data** stays on your computer, with a backup by itself every day. A backup or an export of SlotForge Timing is refused; both apps run side by side.
 
-**Timing hardware**
-
-- The **SlotForge Rally board**: one sketch for the Arduino Mega 2560, Uno R3, Nano V3 and a classic ESP32, with its own protocol, pin pages and sensor check.
-- DS Electronics boxes and the Trackmate can time a flying lap loop; the keyboard and the virtual hall can time everything.
-- Several devices at once, each stage with its own.
-
-**Screens**
-
-- Live screens on any number of monitors, and pages for phones and browsers on the network, with a Director page behind a password.
-- New rally widgets and ready-made layouts for the Layout Editor, and rally commentary.
-- A setup guide, a demo rally and a new Help with an article for every page.
-
-**Its own app**
-
-- Its own name, icon, start window, app id, data folder (`slotforge-rally`) and backup folder. A backup or an export of SlotForge Timing is refused with a clear
-  message, and both apps can run side by side.
-- Paddock, the shared library, the Circuit import, the parallel port, serial-line sensors and the SlotForge Mega, Uno and Nano sketches of SlotForge Timing are gone.
-- The update check is off: there are no releases yet.
-
-**Safety of the data**
-
-- No restore, import, pack or plugin change and no automatic backup while a car is on a stage.
-- Recording how a name is said works: the app lets the microphone in for that alone, while you record.
-
-**Building**
-
-- Windows installer and portable program; the settings for macOS and Linux are complete but have not been built.
-- The Mac build script looked for file names that the build does not make, and the Linux and Mac scripts had lost their execute permission.
+Not tried yet: a real timing board, a Mac, and a Linux computer outside a container. The rest is in [docs/RALLY-TODO.md](docs/RALLY-TODO.md).

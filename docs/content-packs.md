@@ -15,20 +15,21 @@ Installing or enabling a pack never automatically applies its presets or theme. 
 
 Pack changes are locked while a car is on a stage.
 
-Try [the example club pack](content-packs/example.slotforge-pack). It supplies a timing layout, its comparison chart and a teal theme.
+Try [the example club pack](content-packs/example.slotforge-pack). It has a layout, its chart and a teal theme.
 
 ## Creating and sharing
 
-Use **Create and share**, enter a name, author, version and sharing terms, then tick saved content to include. No terminal or JSON editing is needed. The current app colour palette can also be included. Choose a stable Pack ID, such as `your-club.race-night`; updates keep that ID and increase the version, for example `1.0.0` to `1.1.0`.
+Use **Create and share**, enter a name, author, version and sharing terms, then tick saved content to include. No terminal or JSON editing is needed. The current app colour palette can also be included. Choose a stable Pack ID, such as `your-club.rally-night`; updates keep that ID and increase the version, for example `1.0.0` to `1.1.0`.
 
-Linked charts, leaderboard designs and image sets are included automatically. Personal database links must be removed before exporting: use a manual pace reference instead of a named track, remove driver-specific audio conditions, and remove team or race-class references from shared designs. SlotForge rejects unsupported or missing dependencies instead of binding them to another user's database.
+Linked charts, leaderboard designs and image sets are included automatically. Personal database links must be removed before exporting: remove a stage or a driver that a design names, audio conditions for one driver, and teams or classes in shared designs. SlotForge rejects unsupported or missing dependencies instead of binding them to another user's database.
 
 Supported content:
 
-- Race Screen layouts, leaderboard row designs, chart designs and Widget Builder designs.
+- Layouts for live screens, leaderboard row designs, chart designs and Widget Builder designs.
+- Rulebooks, classes and stages.
 - Image sets containing embedded PNG, JPEG, WebP or GIF images.
 - Audio sets with speech text and embedded MP3, WAV, OGG, WebM or MP4 audio.
-- Fuel, Penalty, Damage, Tyre Wear and Weather System presets.
+<!-- after-lap-engine: contentpacks.ts still accepts the fuel, penalty, damage, tyre and weather presets of the lap race; a rally uses none of them -->
 - App colour palettes: background, panels, text, quiet text, lines and accent.
 
 Only distribute media and content you have permission to share. The pack's licence field describes its sharing terms; it does not grant rights to other people's material.
@@ -70,8 +71,8 @@ The extension contains UTF-8 JSON, not a ZIP archive. Its top-level structure is
 }
 ```
 
-`maxAppVersion` is optional. All versions use `major.minor.patch`. API versions must match; incompatible packs cannot be applied. The first implementation accepts up to 32 MB per pack, 300 content items, 20 palettes, 40 installed packs and 128 MB for the library including retained versions. Individual embedded media values are limited to 16 MB of encoded text. Layouts allow 300 widgets; compositions allow 80 nodes and six nested levels. Keep packs small for convenient sharing.
+`maxAppVersion` is optional. All versions use `major.minor.patch`. API versions must match; incompatible packs cannot be applied. The app accepts up to 32 MB per pack, 300 content items, 20 palettes, 40 installed packs and 128 MB for the library including retained versions. Individual embedded media values are limited to 16 MB of encoded text. Layouts allow 300 widgets; compositions allow 80 nodes and six nested levels. Keep packs small for convenient sharing.
 
-Within the data-only `.slotforge-pack` format, scripts, arbitrary formulas, executable entry points, HTML, CSS, SVG, external media paths and network URLs are not supported. Packs cannot add new engine rules, hardware drivers or app pages. They do not receive filesystem, network, race-control or hardware APIs. Normal app code remains responsible for interpreting their validated content.
+Within the data-only `.slotforge-pack` format, scripts, arbitrary formulas, executable entry points, HTML, CSS, SVG, external media paths and network URLs are not supported. Packs cannot add new engine rules, hardware drivers or app pages. They do not receive filesystem, network, hall-control or hardware APIs. Normal app code remains responsible for interpreting their validated content.
 
-Implementation: `contentpacks.js` validates and manages the library; `packipc.js` exposes explicit main-window operations; `renderer/packsui.js` provides the page. Copying uses the existing dependency-remapping importer. New content categories should be introduced with explicit validation, dependency handling and tests before being added to API 1.
+Implementation: `contentpacks.ts` validates and manages the library; `packipc.ts` exposes explicit main-window operations; `renderer/packsui.ts` provides the page. Copying uses the existing dependency-remapping importer. New content categories should be introduced with explicit validation, dependency handling and tests before being added to API 1.

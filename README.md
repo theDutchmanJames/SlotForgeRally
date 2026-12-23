@@ -12,7 +12,8 @@ and the check-in to the prize giving, with several stages running at the same ti
 SlotForge Rally is part of the **SlotForge App Collection** and stands on its own: it keeps its own data and does not read or change the data of
 any other SlotForge app.
 
-> **Work in progress.** This is version 0.1.0. There is no release yet, and nothing here has been used at a real rally night.
+> **Not released yet.** The number is 0.1.0 while the app is being built; the first release will be 1.0.0. Whole rally nights were run with imaginary cars.
+> No club has used the app yet, and no real timing board has been connected to it.
 
 ![Hall Control with the demo rally: two cars on their stages, the rotation and the keys](docs/screenshots/hall.png)
 
@@ -22,7 +23,8 @@ any other SlotForge app.
 - **Stages of four kinds**: lap loop, point-to-point, two lanes with a crossover, and long loop, with splits, standing or flying starts and a max time.
 - **Rally Setup**: an event with its entries, classes, check-in, scrutineering, groups and rotation, and a printed paper for every stage.
 - **Rulebooks**: jump starts, max time, re-runs, ties, points and side awards. Fuel, tyres, weather, damage and service are optional game systems.
-- **Results**: standings, a stage matrix, awards, the final check, a PDF report and pictures to share. Every correction has a reason and stays visible.
+- **Results**: standings, a stage matrix, awards, the final check, a PDF report, a web page in one file and pictures to share. Every correction has a reason
+  and stays visible.
 - **Championships** over several rallies, a record book per stage and class, and statistics.
 - **Live screens** on other monitors, and pages for phones and tablets on the same network. A Director page on a phone needs a password.
 - **Commentary** by voice, screen layouts and widgets you design yourself, and a Help page for every page of the app.
@@ -36,7 +38,7 @@ any other SlotForge app.
 | --- | --- |
 | Windows 10 and 11, 64-bit | Built, and the packaged app tried |
 | macOS, Intel and Apple Silicon | The build is set up; not built or tried yet |
-| Linux, 64-bit (AppImage and .deb) | The build is set up; not built or tried yet |
+| Linux, 64-bit (AppImage and .deb) | Built in a container. The AppImage was unpacked and started there once; no real Linux computer has run it, and the .deb was not installed |
 
 The programs are not signed with a paid certificate, so Windows and macOS warn the first time they are opened.
 
@@ -67,7 +69,9 @@ npm start
 ```
 
 The first start opens the **setup guide**: your stages, drivers, cars, timing hardware and screens in eight steps, with a test run at the end. You can skip it.
-**Open the demo rally** on Home shows a whole evening without any hardware.
+The **Demo rally** on Home shows a whole evening without any hardware.
+
+Your first evening with a club? **Help → Your first rally night** has it on two sheets of paper: before, during, and when something goes wrong.
 
 ## Where your data is
 
@@ -91,7 +95,9 @@ The app makes a backup by itself every day it is used, in `Documents/SlotForge R
 | [Architecture](docs/ARCHITECTURE.md) | The parts of the app and how a crossing becomes a result |
 | [Storage](docs/STORAGE.md) | The database, the files, backups and what survives a crash |
 | [Desktop releases](docs/DESKTOP-RELEASES.md) | Packages, signing and the steps of a release |
-| [Content Packs](docs/content-packs.md), [plugins](docs/PLUGIN-RUNTIME.md), [plugin displays](docs/PLUGIN-DISPLAYS.md) | Extending the app |
+| [Content Packs](docs/content-packs.md), [plugins](docs/PLUGIN-RUNTIME.md): [displays](docs/PLUGIN-DISPLAYS.md), [rules](docs/PLUGIN-RULES.md) | Extending the app |
+| [Widget Builder](docs/WIDGET-COMPOSER.md), [widget fonts](docs/WIDGET-FONTS.md) | Your own widgets and their letters |
+| [Open points](docs/RALLY-TODO.md) | What is not done, or not tried on real hardware |
 | [Changelog](CHANGELOG.md) | What changed |
 
 ## Third-party parts

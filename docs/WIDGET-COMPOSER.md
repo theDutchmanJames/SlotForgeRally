@@ -1,28 +1,37 @@
-# Widget Builder composer
+# Widget Builder
 
-The composed-widget editor is under **Customization > Widget Builder > New composed widget**. The original text/image editor remains available for existing widgets.
+**Customization → Widget Builder → New composed widget** makes a widget of your own from blocks. Older text and image widgets keep their simple editor.
 
-Content blocks include values, combined text, images, state icons, bars, rings, gauges, standard display widgets, rows, columns, grids, dividers and spacers. Start from a Driver Card, Timing Bar, Pit & Strategy, Race Overview, blank template or standard display component. Choose lane or race scope. Controls and nested leaderboards are deliberately excluded.
+## Making one
 
-The value catalogue has searchable coloured folders. Values have explicit numeric/text/boolean types; numeric comparisons do not parse rendered units. Missing readings remain missing. Rules use first-match priority, all/any conditions, and can hide blocks, replace text/icons or change emphasis. Unsupported scope, invalid numeric rules and meter ranges are rejected on save.
+- **Start from** a Stage Card, a Time Card, a tile of On Stage Now, a Matrix row, a Podium step, a standard widget, or nothing.
+- **Shows** says for whom it is: one car, or the whole rally. <!-- after-lap-engine: the choice itself still says "One driver / lane" and "The whole race"; write here what it says then -->
+- **Blocks**: values, combined text, pictures, icons, bars, rings, gauges, standard widgets, rows, columns, grids, a free canvas, dividers and spacers. Buttons
+  cannot be in a widget, and a leaderboard of your own cannot be inside another one.
+- **Values** stand in folders with a search field. A value that is not there stays empty; it never becomes a zero.
+- **Rules** hide a block, replace its text or icon, or give it emphasis. The first rule that is true wins; a rule asks for all or for any of its conditions.
 
-The preview uses an isolated in-memory engine and the production timing/component renderer. Its race, pit, warning, red-flag and finished scenarios cannot affect hardware or actual races. Missing-data and long-name scenarios, editable example values, play/pause, theme selection and dimensions support visual checks. Example-value overrides affect value blocks and their rules; standard components use the isolated sample race.
+The preview draws the sample rally with the same code as a live screen. It has cases such as missing data and long names, and you can type example values.
+Nothing in it can touch the hardware or a rally.
 
-Saved content is copied into layouts, not linked. Editing a library item does not silently alter existing layouts. A placed copy still uses the shared background, gradient, accent, border, typography and depth controls. Source widget IDs are not required at runtime. Embedded chart/picture-set/team dependencies are included and remapped by export/import.
+## On a layout
 
-Implementation entry points:
+A widget is copied into a layout, not linked to it: changing the one in the library does not change a layout by itself. On the layout it still has the shared background, border, accent, letters
+and depth. Charts, picture sets and teams that a widget uses go along in an export.
 
-- `renderer/widgetcompose.js`: bounded declarative model, catalogue, conditions, content renderer and sample templates.
-- `renderer/widgetstudio.js`: editor, isolated preview and validation.
-- `renderer/timing.js`: typed read-only engine values and composition dispatch.
-- `renderer/widgetbuilder.js`: library, legacy editor and conversion to placed copies.
+## Limits
 
-Limits: 80 blocks, six nested layout levels, 12 rules per block, eight conditions per rule. These guard runtime rendering; no arbitrary JavaScript or CSS is evaluated. Layouts use automatic rows/columns/grids rather than free absolute positioning inside a widget.
+80 blocks, six levels, 12 rules per block and eight conditions per rule. No script, formula or CSS is ever run. What an imported widget has wrong is
+put right before it is drawn.
 
-The editor explains when the rule/condition limit is reached instead of accepting and discarding an extra entry. Imported leaf-root compositions are wrapped in a column when edited, so blocks can still be added. Malformed imported containers and rules are normalized before rendering.
+## In the source
 
-Embedded standard widgets expose their applicable options, including picture sets, team choice, size sliders, picture uploads and picture position/zoom. Their own warning background and contrast text stay together. The surrounding composed widget still owns its shared appearance. Picture-set and chart previews resolve saved references; missing saved selections are labelled explicitly.
+| File | What |
+| --- | --- |
+| `renderer/widgetcompose.ts` | The blocks, the values, the rules and the templates, and how they are drawn |
+| `renderer/widgetfree.ts` | The free canvas |
+| `renderer/widgetstudio.ts` | The editor with its preview |
+| `renderer/widgetbuilder.ts`, `renderer/widgetworkshop.ts` | The library, and the layouts that use a widget |
+| `renderer/rallyvalues.ts` | What each value is in a rally |
 
-Long text wraps within its block. Crowding feedback appears below the Builder preview and never covers the content or reuses the lane-accent layer. Leaderboard cell styling remains owned by the row design; adding a composition does not change the outer leaderboard padding.
-
-Verification: `npm run test:widget-composer`. (The real-app check was out of date and has been removed.)
+Tests: `npm run test:widget-composer`, and `npm run test:rally-editor:electron` in the real app.

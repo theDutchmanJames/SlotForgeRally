@@ -298,6 +298,8 @@ module.exports = [
   ['mergedrivers.test.js', 'node-test'],
   ['findeverything.test.js', 'node-test'],
   ['helpdesk.test.js', 'node-test'],
+  ['nightsheet.test.js', 'node-test'],
+  ['documents.test.js', 'node-test'],
   ['layouttry.test.js', 'node-test'],
   ['sensorbench.test.js', 'node-test'],
   ['designfixes.test.js', 'node-test'],
@@ -336,5 +338,5 @@ module.exports = [
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],
   ['electronguard.test.js', 'node-test'],
-  ['timingcolours.test.js', 'node-test'],
+  ['timingcolours.test.js', 'node-test']
 ];
