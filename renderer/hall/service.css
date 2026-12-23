@@ -84,7 +84,7 @@ html dialog.rh-sv[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
 .rh .rh-sv-step button{width:30px;height:30px;text-align:center;background:color-mix(in srgb,var(--ink) 8%,var(--panel));font-size:16px}
 .rh-sv-step input{width:58px;height:30px;padding:0;border:0;border-inline:1px solid var(--line);border-radius:0;background:var(--bg);color:var(--ink);text-align:center;font:600 14px 'SF Roboto Mono',Consolas,monospace}
 .rh-sv-w{min-width:74px;font:500 12.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
-.rh-sv-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 18px 4px;padding:10px 14px;border:1px solid color-mix(in srgb,#f2b705 60%,transparent);border-radius:9px;background:color-mix(in srgb,#f2b705 12%,var(--panel));font-size:13px}.rh-sv-ask b{font-weight:600}.rh-sv-ask small{display:block;color:var(--muted);font-size:12px}.rh-sv-ask .rh-sv-what{flex:1;min-width:200px}
+.rh-sv-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 18px 4px;padding:10px 14px;border:1px solid color-mix(in srgb,#f2b705 60%,transparent);border-radius:9px;background:color-mix(in srgb,#f2b705 12%,var(--panel));font-size:13px}.rh-sv-ask b{font-weight:600}.rh-sv-ask small{display:block;color:var(--muted);font-size:12px}.rh-sv-ask .rh-sv-what{flex:1 1 150px;min-width:0}
 .rh-sv-late{display:flex;align-items:center;gap:12px;margin:0 18px 4px;padding:11px 14px;border:1px solid color-mix(in srgb,var(--rh-bad) 55%,transparent);border-radius:9px;background:color-mix(in srgb,var(--rh-bad) 11%,var(--panel));font-size:13px}
 .rh-sv-card>.rh-err{padding:2px 18px}
 .rh-sv-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--panel)}
