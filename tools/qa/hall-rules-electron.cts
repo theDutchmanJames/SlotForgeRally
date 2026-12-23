@@ -233,11 +233,26 @@ if (!process.versions.electron) {
         await until(() => js(phone, `return !!document.querySelector('[data-tab="1"]');`), 'the new rally on the phone');
         await click('[data-tab="1"]', phone);
         const where = () => js(phone, `return [...document.querySelectorAll('.lp-caps [data-cap]')].map(b=>Math.round(b.getBoundingClientRect().top)).join();`); // prettier-ignore
-        const places = await where();
-        await until(() => js(phone, `return document.querySelectorAll('.lp-first [data-was]').length===2;`), 'the question on the phone', 60000);
-        assert.match(await text('.lp-first', phone), /Left early: was its next crossing of the line the start, or a lap\? It was the start It was a lap/);
+        const card = () =>
+            js(phone, `return Math.round(document.querySelector('.lp-caps').previousElementSibling.getBoundingClientRect().height);`),
+          before = await card();
+        await until(
+          () => js(phone, `return document.querySelectorAll('.lp-first [data-was]').length===2;`),
+          'the question on the phone',
+          60000
+        );
+        assert.match(
+          await text('.lp-first', phone),
+          /Left early: was its next crossing of the line the start, or a lap\? It was the start It was a lap/
+        );
         assert.match(await text('[data-desk="1"]'), /Left early: was its next crossing/i, 'and on the desk');
-        assert.equal(await where(), places, 'the buttons of the stage did not move');
+        // (with and without the question, at one moment: the card above the buttons grows by itself when the car passes a lap)
+        console.log('stage card on the phone: ' + before + ' px before the first lap, ' + (await card()) + ' px after it');
+        const places = await where();
+        await js(phone, `document.querySelector('.lp-first').style.display='none';`);
+        const without = await where();
+        await js(phone, `const x=document.querySelector('.lp-first');if(x)x.style.display='';`);
+        assert.equal(places, without, 'the question does not move the buttons of the stage');
         assert.ok(await js(phone, `return document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.lp-first button')].every(b=>b.scrollWidth<=b.clientWidth+1);`), 'it fits on a phone'); // prettier-ignore
         await shot('13-phone-first', phone);
         await click('.lp-first [data-was="start"]', phone);
