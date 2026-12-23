@@ -186,7 +186,8 @@ declare namespace SF {
       perClass: boolean;
       bestN: number;
       tieBreaks: ('mostWins' | 'mostSeconds' | 'bestLast' | 'shared')[];
-      nonClassified: 'zero';
+      nonClassified: 'zero' | 'fixed' | 'nextPlace';
+      nonClassifiedPts: number;
       minStages: number;
       guests: 'score' | 'noPoints';
       /** the points of a plugin (rally/ruling.ts); null: none */

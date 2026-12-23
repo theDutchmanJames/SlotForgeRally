@@ -108,4 +108,35 @@ test('ch08 the roster gives the entries, and says when a car changes class', () 
   const before = Rec.seasonOf({ id: 'x', rounds: [], roster: [{ driver: 'a', from: 1, team: 'T' }] }, 0);
   assert.deepEqual(before, { roster: [{ driverId: 'a', from: 1, teamId: 'T' }], classes: {} });
 });
+
+test('ch02 who starts and is not classified: 0, a fixed number, or the place after the last', () => {
+  const F = require('./fixtures/rally/winter-event.ts'),
+    runs = F.results(),
+    event = { ...F.event(), state: 'final' };
+  // Lotte (car 7) does not finish stage 2. Of the 16 drivers 15 are classified, so she would be 16th
+  Object.assign(
+    runs.find((r: Any) => r.runId === 'e7@2'),
+    { status: 'DNF', measuredUs: null }
+  );
+  const pts = (champ: Any, ev = event) => {
+    const list = C.round(ev, runs, F.cfg({ champ: { points: Array.from({ length: 20 }, (_, i) => 20 - i), ...champ } })).scores;
+    const of = (n: string) => list.find((s: Any) => s.driverId === F.driverId(n));
+    return [of('Lotte Visser').place, of('Lotte Visser').pts, of('Pieter Jansen').pts];
+  };
+  assert.deepEqual(pts({}), [null, 0, 20]);
+  assert.deepEqual(pts({ nonClassified: 'fixed', nonClassifiedPts: 2.5 }), [null, 2.5, 20]);
+  // 20 19 18 …: the 16th place is worth 20 − 15 = 5
+  assert.deepEqual(pts({ nonClassified: 'nextPlace' }), [null, 5, 20]);
+  // she did four of the five stages
+  assert.deepEqual(pts({ nonClassified: 'fixed', minStages: 5 }), [null, 0, 20]);
+  assert.deepEqual(pts({ nonClassified: 'fixed', minStages: 4 }), [null, 1, 20]);
+  // withdrawn, or excluded on another stage: nothing
+  const wd = {
+    ...event,
+    entries: event.entries.map((e: Any) => (e.driverId === F.driverId('Lotte Visser') ? { ...e, checkIn: 'wd' } : e))
+  };
+  assert.equal(pts({ nonClassified: 'fixed' }, wd)[1], 0);
+  runs.find((r: Any) => r.runId === 'e7@3').status = 'EXC';
+  assert.equal(pts({ nonClassified: 'fixed' })[1], 0);
+});
 export type {};

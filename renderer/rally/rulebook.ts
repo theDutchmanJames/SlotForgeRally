@@ -437,7 +437,12 @@ const RallyRulebookLib = (function (root: any) {
       ['shared', 'nothing: the place is shared']
     ]
   });
-  pick('champ.nonClassified', 'Not classified', 'zero', [['zero', '0 points']]);
+  pick('champ.nonClassified', 'Not classified', 'zero', [
+    ['zero', '0 points'],
+    ['fixed', 'A fixed number of points'],
+    ['nextPlace', 'The place after the last classified car']
+  ]);
+  dec('champ.nonClassifiedPts', 'Points when not classified', 1, 0, 1000);
   int('champ.minStages', 'Stages needed for points', 0, 0, 99);
   pick('champ.guests', 'Guests', 'score', [
     ['score', 'Score like everyone'],
@@ -888,6 +893,11 @@ const RallyRulebookLib = (function (root: any) {
     out.push(
       `Championship points: ${ch.points.join('-')}${ch.perClass ? ' in each class' : ', a driver scores with the best car'}. ` +
         (ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.') +
+        {
+          zero: '',
+          fixed: ` Who starts and is not classified gets ${times(ch.nonClassifiedPts, 'point')}.`,
+          nextPlace: ' Who starts and is not classified gets the points of the place after the last classified car.'
+        }[ch.nonClassified] + // prettier-ignore
         (ch.plugin?.plan.points.length
           ? ` The plugin ${ch.plugin.name} can change the points: ${list(ch.plugin.plan.points.map(x => x.reason.toLowerCase()))}.`
           : '')

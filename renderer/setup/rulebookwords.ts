@@ -58,6 +58,7 @@ const RulebookWordsLib = (function (root: any) {
     'powerStage.points': ['powerStage.on', [true]],
     'powerStage.perClass': ['powerStage.on', [true]],
     'champ.teams.best': ['champ.teams.on', [true]],
+    'champ.nonClassifiedPts': ['champ.nonClassified', ['fixed']],
     'champ.teams.members': ['champ.teams.on', [true]],
     'control.checklist': ['control.scrutineering', [true]],
     'control.failedCar': ['control.scrutineering', [true]],
@@ -140,7 +141,9 @@ const RulebookWordsLib = (function (root: any) {
     'champ.teams.members':
       'As the championship says: a team per driver, on its list of drivers. The Teams of the Database: a driver scores for every team he is in, and a change there also counts for the rounds before it.',
     'champ.bestN': '0: every round counts.',
-    'champ.minStages': '0: a driver who is classified gets points.',
+    'champ.nonClassified':
+      'For a driver who started, but has no place in the result, such as after a DNF. An exclusion, a withdrawal and a no-show always get 0.',
+    'champ.minStages': '0: a driver who is classified gets points. The points of a driver who is not classified need these stages as well.',
     'control.scrutineering': 'Check every car before it may start.',
     'control.failedCar': 'Blocked: the car cannot be called until it passes, or the Director lets it start.',
     'control.parcFerme': 'Cars wait on their own table between runs, with a time in and a time out.',

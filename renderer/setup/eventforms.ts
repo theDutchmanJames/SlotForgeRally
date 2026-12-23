@@ -228,9 +228,9 @@ const EventFormsLib = (function (root: any) {
       cls: 'ru-mid',
       draw: () =>
         K.frame({
-          eyebrow: 'Championship',
+          eyebrow: a.car ? Rec.carName(lists.slotcars.find(x => x.id === a.car)) || 'Championship' : 'Championship',
           title: o.who,
-          body: `<div class="ru-wb" data-scroll>${choose('car', cars, Rec.carName, find.car, a.car, r => classes.find(x => x.id === r.raceClass)?.name || String(r.color || ''))}<div class="ss-sheet">${K.row('Class', 'A warning comes when the car is entered in another class.', K.pick('class', [['', 'Not said'], ...classes.map((x): [string, string] => [x.id, x.name])], a.class, 'Class'))}${K.row('Car number', 'Used when the entries come from the championship, and with "Season numbers" in the rulebook.', K.input('no', a.no ?? '', 'Car number', { hold: 'None' }))}</div></div>`, // prettier-ignore
+          body: `<div class="ru-wb" data-scroll>${choose('car', cars, Rec.carName, find.car, a.car, r => classes.find(x => x.id === r.raceClass)?.name || String(r.color || ''))}<div class="ss-sheet ru-gap">${K.row('Class', 'A warning comes when the car is entered in another class.', K.pick('class', [['', 'Not said'], ...classes.map((x): [string, string] => [x.id, x.name])], a.class, 'Class'))}${K.row('Car number', 'Used when the entries come from the championship, and with "Season numbers" in the rulebook.', K.input('no', a.no ?? '', 'Car number', { hold: 'None' }))}</div></div>`, // prettier-ignore
           foot: `${btn('close', 'Cancel', { cls: '' })}${btn('ok', 'Save', { cls: 'primary' })}`
         }),
       hands(w) {

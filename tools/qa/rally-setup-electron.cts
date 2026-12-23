@@ -382,9 +382,34 @@ if (!process.versions.electron) {
         // ---- a changed championship is stored, the wizard opens from Find, and the rally starts ----
         await run(`await RallySetup.open({sub:'championships',champId:(await api.list('championships'))[0].id});`);
         await click('[data-do="champ-edit"]');
+        // (its list takes the cars of the last round: a driver with two cars is there twice, and one car gets another number)
+        await click('[data-do="roster-fill"]');
+        await has('Car 3 ·', '+ car');
+        await shots('11-championship-list');
+        await click('[data-roster="0"] [data-do="roster-car"]');
+        await shots('11-championship-car');
+        await type('[data-in="no"]', '99');
+        await click('[data-do="ok"]');
+        await has('Car 99 ·');
         await click('[data-do="ok"]');
         await closed();
         await has('Standings', '70');
+        const list = await run(`return (await api.list('championships'))[0].roster;`);
+        assert.equal(list.filter((r: Any) => r.car && r.no && r.class).length, 22, 'every car of the last round is on the list');
+        // the next round takes its entries from the list
+        await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
+        await type('[data-in="name"]', 'Round 4');
+        await type('[data-in="champ"]', (await run(`return (await api.list('championships'))[0].id;`)) as string);
+        await click('[data-do="next"]');
+        await click('[data-do="stage-add"]');
+        await click('[data-do="next"]');
+        await click('[data-do="season"]');
+        await has('16 drivers · 22 cars');
+        await shots('11-wizard-from-championship');
+        assert.equal(await run(`return document.querySelector('[data-do="season"]');`), null, 'nobody is left to enter');
+        await click('[data-do="close"]');
+        await run(`document.querySelector('dialog.appdlg[open] .btn.danger').click();`);
+        await closed();
         await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
         await has('New rally', 'Step 1 of 5');
         await click('[data-do="close"]');

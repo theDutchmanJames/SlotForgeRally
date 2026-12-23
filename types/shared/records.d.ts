@@ -736,6 +736,8 @@ declare namespace SF {
     "champ.tieBreaks"?: unknown;
     /** Not classified */
     "champ.nonClassified"?: unknown;
+    /** Points when not classified */
+    "champ.nonClassifiedPts"?: unknown;
     /** Stages needed for points */
     "champ.minStages"?: unknown;
     /** Guests */

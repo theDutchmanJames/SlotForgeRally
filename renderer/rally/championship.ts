@@ -72,7 +72,9 @@ const RallyChampLib = (function (root: any) {
     };
     const scoresOf = (rows: readonly SF.RallyStandingRow[], bonus: Map<string, number>, classId: string | null): Score[] => {
       const placed = rows.filter(r => r.status === 'ok' && r.pos !== null && drove(r.entryId)),
-        places = St.places(placed, (a, b) => a.pos === b.pos);
+        places = St.places(placed, (a, b) => a.pos === b.pos),
+        // (who started and is not classified: nothing, a fixed number, or the points of the place after the last one)
+        unplaced = c.nonClassified === 'fixed' ? c.nonClassifiedPts : c.nonClassified === 'nextPlace' ? c.points[placed.length] || 0 : 0;
       return rows.map(r => {
         const at = placed.indexOf(r),
           place = at < 0 ? null : places[at],
@@ -83,7 +85,13 @@ const RallyChampLib = (function (root: any) {
           entryId: r.entryId,
           classId: classId ?? r.classId,
           place,
-          pts: place !== null && enough(r.entryId) ? c.points[place - 1] || 0 : 0,
+          pts: !enough(r.entryId)
+            ? 0
+            : place !== null
+              ? c.points[place - 1] || 0
+              : r.status === 'WD' || r.status === 'EXC' || !drove(r.entryId)
+                ? 0
+                : unplaced,
           ps: bonus.get(r.entryId) || 0,
           ...(r.status === 'EXC' ? { excluded: true } : {}),
           ...(tags.includes('junior') ? { junior: true } : {}),
