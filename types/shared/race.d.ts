@@ -418,7 +418,20 @@ declare namespace SF {
     twStintsOf(i: number): TyreStints | null;
     tyreNoteOf(i: number): string;
     temperatureOf(i: number, t: number): unknown;
-    mandOf(i: number): { stops: number; need: number; two: boolean; dry: number; wet: boolean; stopsOk: boolean; tyresOk: boolean; ok: boolean; judged: boolean; rule: unknown } | null;
+    mandOf(
+      i: number
+    ): {
+      stops: number;
+      need: number;
+      two: boolean;
+      dry: number;
+      wet: boolean;
+      stopsOk: boolean;
+      tyresOk: boolean;
+      ok: boolean;
+      judged: boolean;
+      rule: unknown;
+    } | null;
     addDamage(i: number, n: number, t: number, why?: string): boolean;
     damageOf(i: number, t: number): DamageView | null;
     damageNoteOf(i: number): unknown;
@@ -540,7 +553,7 @@ declare namespace SF {
     places: HeatSlot[];
   }
 
-  /** a call of the announcer (announcer.ts CALLS, and the ones audiocalls.ts extend adds): its words, and the values they may use */
+  /** a call of the announcer (announcer.ts CALLS): its words, and the values they may use */
   interface AnnouncerCall {
     id: string;
     group: string;

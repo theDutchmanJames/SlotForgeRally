@@ -2,7 +2,6 @@
 // The list (Announcer.AMBIENT) and the channel (Sound.ambientFor): played, cut, ducked, held back. When each moment of the list really comes: rallycalls.test.ts.
 const A = require('../renderer/announcer.js');
 const Sound = require('../renderer/sound.js');
-const RallyCalls = require('../renderer/rallycalls.js');
 /** An ambient sound of the list (Announcer.AMBIENT in renderer/announcer.js), with the fields this test reads. */
 interface AmbientTestDef {
   id: string;
@@ -60,7 +59,7 @@ const fake = () => { // the ambient player, the voice, and the clock of the dela
   S.now = () => clock; S.queue = []; S.busy = false; S.cool = new Map(); S.amb.items = []; S.amb.pending = []; S.amb.duck = false; S.amb.log = [];
   return { plays, spoken, waiting, timers, tick: (ms: number) => { clock += ms; }, fire: (n: number) => { const t = timers[n]; if (t && !t.off) { t.off = true; t.fn(); } } };
 };
-const setOf = (calls: Record<string, unknown>, extra?: Record<string, unknown>) => ({ name: 'T', ...extra, calls: { ...Object.fromEntries([...A.CALLS, ...RallyCalls.CALLS].map((c: AmbientTestCall) => [c.id, { on: true, lines: [{ text: 'x', file: '' }] }])), ...calls } });
+const setOf = (calls: Record<string, unknown>, extra?: Record<string, unknown>) => ({ name: 'T', ...extra, calls: { ...Object.fromEntries(A.CALLS.map((c: AmbientTestCall) => [c.id, { on: true, lines: [{ text: 'x', file: '' }] }])), ...calls } });
 const snd = (...files: string[]) => ({ on: true, lines: files.map(f => ({ text: '', file: f })) });
 const alive = (f: ReturnType<typeof fake>) => f.plays.filter((h) => !h.stopped);
 const rnd0 = () => 0;

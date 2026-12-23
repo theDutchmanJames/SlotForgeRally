@@ -8,7 +8,6 @@ const Calls = require('../renderer/rallycalls.js'),
   Booth = require('../renderer/audiobooth.js'),
   Sample = require('../renderer/rallysample.js');
 type Any = any; // the frames, the sets and the notices as the test makes them
-Calls.register(Announcer, Booth);
 const first = () => 0; // (the first sentence of a call)
 function desk(moment: string, set: Any = null, more: Any = {}) {
   const said: [string, string, string][] = [],
@@ -19,11 +18,9 @@ function desk(moment: string, set: Any = null, more: Any = {}) {
 }
 const calm = (box: Any) => box.frame.stages.forEach((s: Any) => s.state === 'Countdown' && (s.state = 'Idle')); // (stage 5 counts down at 20:43)
 
-test('the rally calls come first in every Audio Set; those of a lap race stay for old sets', () => {
-  assert.equal(Announcer.CALLS[0].id, 'rcall');
+test('every sentence of a call uses only values that the call has', () => {
   const ids = Announcer.CALLS.map((c: Any) => c.id);
   assert.equal(new Set(ids).size, ids.length);
-  assert.match(Announcer.CALLS.find((c: Any) => c.id === 'overtake').group, /^Lap race/);
   const { AudioCalls } = globalThis as Any,
     C = AudioCalls || require('../renderer/audiocalls.js');
   for (const c of Calls.CALLS)
@@ -342,7 +339,7 @@ test('a name as the Audio Set writes it, and a line for one driver, his place, h
   assert.equal(said[1], 'Lotta Fisser is quick');
 });
 
-test('the presets, also under the names of before; own sentences stay', () => {
+test('the presets; own sentences stay', () => {
   assert.deepEqual(
     Booth.PRESETS.map((p: Any) => p[0]),
     ['Quiet club night', 'Full commentary', 'Stage-side only']
@@ -350,14 +347,13 @@ test('the presets, also under the names of before; own sentences stay', () => {
   const mine = Sound.defaultSet();
   mine.calls.rcall.lines = [{ text: 'Get over here, {driver}', file: '' }];
   const side = Sound.profile(mine, 'Stage-side only'),
-    quiet = Sound.profile(mine, 'Club');
+    quiet = Sound.profile(mine, 'Quiet club night');
   assert.equal(side.calls.rcall.lines[0].text, 'Get over here, {driver}');
   assert.deepEqual(
     [side.calls.rleader.on, side.calls.rmaxwarn.on, quiet.calls.rleader.on, quiet.calls.rsplit.on],
     [false, true, true, false]
   );
   assert.equal(Sound.profile(mine, 'Full commentary').calls.rsplit.on, true);
-  assert.equal(Booth.sampleRace([], {})[1].id, 'rcall');
 });
 
 test('the settings in the Booth, with an output name that could add HTML', () => {

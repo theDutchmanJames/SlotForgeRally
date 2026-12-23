@@ -1,31 +1,16 @@
 // Plays the announcements of an audio set: a line with a sound file plays the file, a line with text is spoken by a Windows voice.
-// Calls wait in a queue so they do not talk over each other; start and flag calls go first and drop what is waiting.
+// Calls wait in a queue so they do not talk over each other; the important ones (rallycalls.ts) go first and are never dropped.
 const SoundLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name
   const A = typeof module !== 'undefined' ? require!('./announcer.js') : root.Announcer;
   const MAX_FILE = 10000000; // bytes of a sound file (10 MB: about ten minutes of MP3). Sound files are saved inside the database, so there has to be some limit (it was 1.5 MB before 1.1.0)
-  const URGENT = [
-    'prerace',
-    'countdown5',
-    'countdown4',
-    'countdown3',
-    'countdown2',
-    'countdown1',
-    'lightsout',
-    'yellowflag',
-    'redflag',
-    'greenflag',
-    'finished',
-    'heatend',
-    'finalend',
-    'hardwarelost'
-  ];
+  const RC = (): typeof RallyCallsLib => (typeof module !== 'undefined' ? require!('./rallycalls.js') : root.RallyCalls);
   const num = (v: string | number | null | undefined, d: number, lo: number, hi: number) => {
     const n = Number(v);
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
   };
 
-  // a new set starts with every call on and its default sentences
+  // a new set has every call with its default sentences
   function defaultSet(name?: string) {
     const calls: Record<string, SF.AudioCall> = {};
     A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
@@ -38,85 +23,28 @@ const SoundLib = (function (root: any) {
       pitch: 1,
       volume: 1,
       driverBy: 'name',
-      distances: '50',
-      lapsToGo: '3',
-      minutesToGo: '1',
-      closeGap: 1,
-      battleLaps: 3,
-      nearRecord: 0.1,
-      noLapSeconds: 30,
-      preDelay: 1,
       ambVolume: 0.8,
       ambDuck: true,
       ambDuckLevel: 35,
       ambMax: 6,
       ...A.catalogue.cleanSettings({}),
-      summaryMode: 'laps',
       calls
     };
   }
-  // Replace only exact stock sentences. Custom commentary and recordings stay intact.
+  // A saved set with everything a new one has. What this version does not know (the calls and settings of a set made for a lap race) stays in it as it was.
   function normalize(saved: any) {
     // any: an audio set as stored (a record of the file or an import: copied, and filled in here)
     const d = defaultSet(saved && saved.name),
       copy = JSON.parse(JSON.stringify(saved || {}));
-    const replacements = {
-      '{driver} is out on fresh {tyre} tyres': '{driver}, fresh {tyre} tyres fitted',
-      '{driver}, the damage is repaired, you can go': '{driver}, damage repair complete',
-      '{driver} is fixed, you can go': '{driver}, failure repair complete',
-      'It is raining! Wet tyres': 'It is raining. The track is wet',
-      'Dry weather, back to normal tyres': 'Dry weather, the track is dry again',
-      '{driver} wins the race!': '{driver} leads the provisional results',
-      'Victory for {driver}': 'Provisional first place for {driver}'
-    };
     Object.assign(d, copy);
     d.calls = { ...defaultSet().calls, ...(copy.calls || {}) };
-    Object.values<SF.AudioCall>(d.calls).forEach(c =>
-      (c.lines || []).forEach((l: SF.AudioLine) => {
-        if ((replacements as Record<string, string>)[l.text]) l.text = (replacements as Record<string, string>)[l.text];
-      })
-    );
     delete d.id;
     return d;
   }
+  // the calls of a set as a preset has them (on or off); its sentences and recordings stay
   function profile(set: unknown, name: string) {
-    const d = normalize(set),
-      essential = new Set([
-        'prerace',
-        'countdown5',
-        'countdown4',
-        'countdown3',
-        'countdown2',
-        'countdown1',
-        'lightsout',
-        'yellowflag',
-        'redflag',
-        'greenflag',
-        'finished',
-        'heatend',
-        'finalend',
-        'outoffuel',
-        'tyreworn',
-        'disqualified',
-        'hardwarelost',
-        'hardwareback',
-        'resultsfinal',
-        'finalwinner'
-      ]);
-    A.CALLS.forEach((c: (typeof Announcer.CALLS)[number]) => {
-      const cc = d.calls[c.id];
-      cc.on =
-        essential.has(c.id) ||
-        (name !== 'Essential' &&
-          (c.defaultOn !== false || ['penaltyconsequence', 'serviceearly', 'tyreunavailable', 'tyrefallback'].includes(c.id))) ||
-        (name === 'Broadcast' && !['trackmatelost', 'trackmateback'].includes(c.id));
-      if (!URGENT.includes(c.id) && name === 'Broadcast' && !(cc.cooldown > 0)) {
-        cc.cooldown = 20;
-        cc.coolFor = 'driver';
-      }
-    });
-    if (d.calls.penaltyconsequence.on) d.calls.penalty.on = false;
-    if (root.RallyCalls?.registered()) root.RallyCalls.applyPreset(d.calls, name); // (a rally: its own presets)
+    const d = normalize(set);
+    RC().applyPreset(d.calls, name);
     return d;
   }
   const diagnostics: { call: string; why: string }[] = [];
@@ -124,10 +52,8 @@ const SoundLib = (function (root: any) {
     diagnostics.push({ call, why });
     if (diagnostics.length > 80) diagnostics.shift();
   };
-  // the pause, in seconds, between the end of the pre-race call and the first start light (a set from before this setting: 1)
-  const pauseOf = (set: SF.AudioSet | null | undefined) => num(set && set.preDelay, 1, 0, 10);
   // A sentence can have conditions (line.only: { driver: id, top: n, time: seconds, gap: seconds }); all that are filled in must hold.
-  // facts: what the race knows about the call: { driverId, place, time (ms), gap (ms) }. A condition about something that is not known does not hold.
+  // facts: what the rally knows about the call: { driverId, place, time (ms), gap (ms) }. A condition about something that is not known does not hold.
   const hasOnly = (o: any) => !!o && ((typeof o.driver === 'string' && o.driver !== '') || o.top > 0 || o.time > 0 || o.gap > 0); // any: the conditions of a sentence ({ driver, top, time, gap }): a condition that is missing compares false
   function passes(only: any, facts: any) {
     // any: the conditions of a sentence; any: the facts of the call: a fact that is missing compares false
@@ -148,8 +74,6 @@ const SoundLib = (function (root: any) {
     rnd: (() => number) | null | undefined,
     facts: SF.SoundFacts | null | undefined
   ) {
-    if (callId === 'distance' && set && set.calls && !set.calls.distance && set.calls.halfway)
-      set = { ...set, calls: { ...set.calls, distance: set.calls.halfway } }; // sets from before the distance call
     const def = A.CALLS.find((x: (typeof Announcer.CALLS)[number]) => x.id === callId); // a call the set does not know yet (added in a later version) uses its ready-made sentences
     const c =
       set &&
@@ -182,26 +106,6 @@ const SoundLib = (function (root: any) {
       : { text: A.fill(l.text, vars) };
   }
 
-  // '25, 50 75' -> [25, 50, 75]; nothing filled in = 50; empty text = none
-  const distances = (v?: string | null) =>
-    v === undefined || v === null
-      ? [50]
-      : String(v)
-          .split(/[\s,;]+/)
-          .map(Number)
-          .filter(n => n > 0 && n < 100);
-  // '5, 3' -> [3, 5] whole numbers from 1 up; a set that does not have the setting yet uses `fallback`; empty text = none
-  const counts = (v: string | null | undefined, fallback: number[]) =>
-    v === undefined || v === null
-      ? fallback
-      : [
-          ...new Set(
-            String(v)
-              .split(/[\s,;]+/)
-              .map(Number)
-              .filter(n => Number.isInteger(n) && n >= 1)
-          )
-        ].sort((a, b) => a - b);
   // a number from lo to hi; a set that does not have the setting yet (or text that is no number) uses `fallback`
   const bounded = (v: string | number | null | undefined, fallback: number, lo: number, hi: number) => {
     const n = Number(v);
@@ -499,7 +403,7 @@ const SoundLib = (function (root: any) {
     };
     it.fadeTimer = S.later(tick, 100);
   }
-  // which car an event is about (the pit stop that ends is the one that began): the lane, else the driver
+  // which car a moment is about (the service that ends is the one that began): the lane, else the driver
   const ambKey = (vars: SF.SoundVars | null | undefined, facts: SF.SoundFacts | null | undefined) =>
     String(vars && vars.lane !== undefined && vars.lane !== '' ? vars.lane : (vars && vars.driver) || (facts && facts.driverId) || '');
   function ambStart(set: SF.AudioSet, id: string, call: SF.AudioCall, file: string, key: string, loop?: boolean) {
@@ -579,7 +483,7 @@ const SoundLib = (function (root: any) {
         try {
           ambStart(set, def.id, c, what.file!, key, def.loop);
         } catch (e) {
-          /* a sound problem never stops the race */
+          /* a sound problem never stops the rally */
         }
       }, delay * 1000);
       S.amb.pending.push(p);
@@ -619,7 +523,7 @@ const SoundLib = (function (root: any) {
       return false;
     }
   }
-  // a new race: nothing was said lately
+  // forget what was said lately (for a test)
   const resetCool = () => {
     S.cool = new Map();
   };
@@ -641,12 +545,7 @@ const SoundLib = (function (root: any) {
       note(callId, 'Minimum repeat interval');
       return null;
     }
-    if (URGENT.includes(callId)) {
-      S.queue = [];
-      S.gen++;
-      if (be().stop) be().stop!();
-      S.busy = false;
-    } else if (S.queue.length > 3) {
+    if (S.queue.length > 3) {
       const old = S.queue.findIndex((x: SF.SoundQueueItem) => !x.important);
       if (old >= 0) {
         note(S.queue[old].callId, 'Replaced by newer commentary');
@@ -654,20 +553,7 @@ const SoundLib = (function (root: any) {
       }
     }
     const age = num(set.queueAge, 12, 0, 120),
-      important =
-        URGENT.includes(callId) ||
-        !!root.RallyCalls?.IMPORTANT.has(callId) ||
-        [
-          'resultsfinal',
-          'disqualified',
-          'penaltyconsequence',
-          'penaltyupgrade',
-          'finalwinner',
-          'roundpoints',
-          'heatpoints',
-          'champleader',
-          'champwinner'
-        ].includes(callId);
+      important = RC().IMPORTANT.has(callId);
     const item = { set, what, after, callId, important, expiry: age && !important ? S.now() + age * 1000 : 0 };
     const first = important ? S.queue.findIndex((x: SF.SoundQueueItem) => !x.important) : -1;
     if (first >= 0) S.queue.splice(first, 0, item);
@@ -728,8 +614,6 @@ const SoundLib = (function (root: any) {
     sink,
     MAX_FILE,
     reportText,
-    distances,
-    counts,
     bounded,
     defaultSet,
     normalize,
@@ -742,7 +626,6 @@ const SoundLib = (function (root: any) {
     resetCool,
     stop,
     voices,
-    pauseOf,
     ambientOf: ambOf,
     ambientFor,
     ambientStop: ambStopAll,

@@ -68,7 +68,8 @@ class PO {
   }
 } // (the observer of long tasks)
 const keyListeners = new Set();
-const document: any = { // any: test fake (the page's document, with the members the app uses; a test adds and takes away getElementsByTagName)
+const document: any = {
+  // any: test fake (the page's document, with the members the app uses; a test adds and takes away getElementsByTagName)
   addEventListener(t: string, f: unknown) {
     if (t === 'keydown') keyListeners.add(f);
   },
@@ -107,7 +108,8 @@ const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: n
   cmds = []; // what the race window shares with other windows (as plain text, like the real link)
 // like the app does: the messages of the race window are put together into the whole state (sent.dyn), which a window that opens late is given; sent.last is the last message as it was sent
 const merge = (state: unknown, m: unknown) => vm.runInContext('LiveShare', ctx).applyDynamic(state, m);
-const api: SF.X5FakeApi = { // the app interface: a test adds and takes away members, and every call is wrapped below
+const api: SF.X5FakeApi = {
+  // the app interface: a test adds and takes away members, and every call is wrapped below
   liveStatic: (s: unknown) => {
     sent.stat = JSON.parse(JSON.stringify(structuredClone(s)));
     sent.dyn = null;
@@ -138,12 +140,12 @@ const api: SF.X5FakeApi = { // the app interface: a test adds and takes away mem
   liveOpen: async () => ({ second: true }),
   liveCommand: (c: unknown) => {
     cmds.push(c);
-    cbs.cmd.forEach((f) => (f)(JSON.parse(JSON.stringify(c))));
+    cbs.cmd.forEach(f => f(JSON.parse(JSON.stringify(c))));
   },
   onCommand: (f: (m: unknown) => void) => {
     cbs.cmd.push(f);
     return () => {
-      cbs.cmd = cbs.cmd.filter((x) => x !== f);
+      cbs.cmd = cbs.cmd.filter(x => x !== f);
     };
   },
   schema: async () => schema,
@@ -248,26 +250,11 @@ ctx.addEventListener = () => {};
 ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   'speed.js',
-  
+
   'stats.js',
-  
+
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -291,11 +278,12 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'audiocalls.js',
   'announcer.js',
   'sound.js',
+  'rallycalls.js',
   'timing.js',
   'rows.js',
   'richtext.js',
   'canvas.js',
-  
+
   'widgetpreview.js',
   'adjustpad.js',
   'dirfolder.js',
@@ -412,9 +400,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     await wait(30);
     say(
       'Copy report puts the report on the clipboard and says so',
-      copied.length === 1 &&
-        copied[0].startsWith('SlotForge Rally 1.60.0') &&
-        E('perfmsg').textContent === 'Copied. Paste it in a message.'
+      copied.length === 1 && copied[0].startsWith('SlotForge Rally 1.60.0') && E('perfmsg').textContent === 'Copied. Paste it in a message.'
     );
     ctx.navigator.clipboard.writeText = async () => {
       throw new Error('no');
@@ -583,10 +569,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     await wait(150);
     pn();
     const t = out.textContent;
-    say(
-      'the report tells the window (its size)',
-      t.includes('Window: 1280 x 720')
-    );
+    say('the report tells the window (its size)', t.includes('Window: 1280 x 720'));
   }
 
   // 1.60.3: the look of the page (the depth and the layers of the widgets) is in the report, as the settings have it at that moment
@@ -860,7 +843,8 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     PO.supportedEntryTypes = ['longtask', 'long-animation-frame'];
     const OLD = ctx.PerformanceObserver;
     let made = 0;
-    ctx.PerformanceObserver = class { declare cb: PerfObserverCallback;
+    ctx.PerformanceObserver = class {
+      declare cb: PerfObserverCallback;
       constructor(cb: PerfObserverCallback) {
         made++;
         this.cb = cb;
@@ -957,10 +941,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       at = (n: string) => tags.findIndex((t: string) => t.includes('"' + n + '"'));
     say(
       'index.html loads perf.js and then perfui.js, before app.js (the settings use them)',
-      at('perf.js') > at('webapi.js') &&
-        at('perf.js') >= 0 &&
-        at('perfui.js') === at('perf.js') + 1 &&
-        at('perfui.js') < at('app.js')
+      at('perf.js') > at('webapi.js') && at('perf.js') >= 0 && at('perfui.js') === at('perf.js') + 1 && at('perfui.js') < at('app.js')
     );
   }
 

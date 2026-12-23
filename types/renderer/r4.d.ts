@@ -280,7 +280,16 @@ declare namespace SF {
     images?: { weather?: unknown; conditions?: unknown; tyres?: unknown };
     mileage?: { carId: string; name: string; picture?: string; laps: number; distance?: number | null }[];
     /** (homestats.ts service: a car of the grid may have no id yet; left is null when it has no interval) */
-    service?: { carId?: string; name: string; picture?: string; interval: number; since: number; left: number | null; over: number; due: boolean }[];
+    service?: {
+      carId?: string;
+      name: string;
+      picture?: string;
+      interval: number;
+      since: number;
+      left: number | null;
+      over: number;
+      due: boolean;
+    }[];
     serviceTotal?: number;
     serviceSet?: number;
     lanes?: { lane: number; time: number; text: string; laps: number }[];
@@ -332,35 +341,6 @@ declare namespace SF {
     car?: string;
     color?: string;
     date?: string;
-  }
-}
-// The calls of the announcer that watch the race (audiocalls.ts)
-declare namespace SF {
-  /** the settings of the calls of an audio set, as the race passes them (audiocalls.ts monitor, driverValues) */
-  interface AudioCallOptions {
-    raceName?: string;
-    sessionType?: string;
-    trackName?: string;
-    round?: number | string;
-    spokenDecimals?: number;
-    fuelSamples?: number;
-    lapLimit?: number;
-    ambient?: string[];
-    calls?: Record<string, { on?: boolean }>;
-    summaryMode?: string;
-    [setting: string]: unknown;
-  }
-  /** what the race gives the values of a driver: the time, and the standings and gaps it already worked out (audiocalls.ts driverValues) */
-  interface AudioValuesContext {
-    now?: number;
-    audioRows?: RaceStanding[];
-    audioGaps?: ReturnType<Race['gapInfo']>;
-  }
-  /** a call the results or the championship make the announcer say, with its values (audiocalls.ts resultCalls, champCalls) */
-  interface AudioCallOut {
-    call: string;
-    vars: Record<string, unknown>;
-    facts?: { driverId: string; place: number | undefined };
   }
 }
 // The end-of-race review (review.ts)
@@ -580,8 +560,7 @@ declare namespace SF {
     end?: (changed: boolean) => void;
   }
 }
-declare namespace SF {
-}
+declare namespace SF {}
 // Race Control, the bar of the race window (racecontrol.ts)
 declare namespace SF {
   /** what the race knows that the bar says in words: the phase, the flag, the calls that wait (racecontrol.ts stateOf, race.ts) */

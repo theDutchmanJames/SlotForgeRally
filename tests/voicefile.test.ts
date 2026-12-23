@@ -76,9 +76,9 @@ test('the voice of a call goes to its speaker; without one, or when Windows cann
   try {
     const Sound = require('../renderer/sound.js'),
       set = { ...Sound.defaultSet() };
-    set.calls.newleader = { on: true, lines: [{ text: 'New leader', mode: 'text' }] };
+    set.calls.rleader = { on: true, lines: [{ text: 'New leader', mode: 'text' }] };
     const say = async (more: object) => {
-      Sound.say({ ...set, ...more }, 'newleader', {});
+      Sound.say({ ...set, ...more }, 'rleader', {});
       await new Promise(r => setTimeout(r, 40));
     };
     await say({ sink: 'hall-2' });
