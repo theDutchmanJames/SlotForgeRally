@@ -141,7 +141,13 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   if (!has('maps')) delete out.picture;
   if (!has('device')) out.device = null;
   if (!has('power')) out.power = null;
-  if (!has('commands')) out.commands = [];
+  if (!has('commands')) {
+    out.commands = [];
+    if (out.run?.first) {
+      const { first: _first, ...run } = out.run; // (a question for who has the buttons)
+      out.run = run;
+    }
+  }
   // (both cars of a two-lane stage, each cut in the same way; its map is on the stage)
   if (s.lanes) out.lanes = s.lanes.map(x => cutStage({ ...x, picture: undefined }, has)).map(({ picture: _p, ...x }) => x);
   return out;

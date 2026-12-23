@@ -224,6 +224,28 @@ if (!process.versions.electron) {
         await until(() => js(phone, `return !!document.querySelector('[data-tab="1/2"]');`), 'both lanes on the phone');
         await click('[data-tab="1/2"]', phone);
         await shot('9-phone-lane', phone);
+        // ---- a car leaves too early, gets its penalty and drives on: the phone asks what its next crossing was, below the buttons, and can say it ----
+        await run(`await HallControl.close();const e=HallDemo.event(Date.now());e.overrides={...e.overrides,run:{...e.overrides?.run,jump:{mode:'penalty'}}};await HallControl.open({event:e});document.querySelector('#tabs [data-id=hall]').click();await new Promise(r=>setTimeout(r,900));
+          const s=HallControl.session(),real=s.hall.crossing,mine=()=>s.hall.runs().find(r=>r.stage===1)?.attempts.at(-1);window.firstRun=()=>({flags:mine()?.timing?.flags||[],was:mine()?.startWas,state:s.hall.desk(1).data.state});
+          s.hall.crossing=c=>c.stage===1&&mine()?.greenUs&&c.tUs>=mine().greenUs&&c.tUs-mine().greenUs<1e6?{out:[],notices:[],changed:{stages:[],runs:[]}}:real(c);
+          for(const c of ['next','arm','start']){const o=s.command(1,c);if(o.error)throw Error(o.error);}
+          await new Promise(r=>setTimeout(r,600));s.take(real({stage:1,role:'lap',tUs:s.clock.nowUs(),source:'sim'}));`); // prettier-ignore
+        await until(() => js(phone, `return !!document.querySelector('[data-tab="1"]');`), 'the new rally on the phone');
+        await click('[data-tab="1"]', phone);
+        const where = () => js(phone, `return [...document.querySelectorAll('.lp-caps [data-cap]')].map(b=>Math.round(b.getBoundingClientRect().top)).join();`); // prettier-ignore
+        const places = await where();
+        await until(() => js(phone, `return document.querySelectorAll('.lp-first [data-was]').length===2;`), 'the question on the phone', 60000);
+        assert.match(await text('.lp-first', phone), /Left early: was its next crossing of the line the start, or a lap\? It was the start It was a lap/);
+        assert.match(await text('[data-desk="1"]'), /Left early: was its next crossing/i, 'and on the desk');
+        assert.equal(await where(), places, 'the buttons of the stage did not move');
+        assert.ok(await js(phone, `return document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.lp-first button')].every(b=>b.scrollWidth<=b.clientWidth+1);`), 'it fits on a phone'); // prettier-ignore
+        await shot('13-phone-first', phone);
+        await click('.lp-first [data-was="start"]', phone);
+        await until(async () => (await run(`return firstRun();`)).was === 'start', 'the answer of the phone');
+        assert.deepEqual((await run(`return firstRun();`)).flags, ['startAfterEarly']);
+        await until(() => js(phone, `return document.querySelector('.lp-first [data-was="start"]')?.getAttribute('aria-pressed')==='true';`), 'the phone shows it'); // prettier-ignore
+        assert.ok(await run(`return HallControl.session().hall.audit().some(a=>a.action==='startWas'&&a.by==='Director (phone)');`), 'the audit trail'); // prettier-ignore
+        await shot('14-phone-first-said', phone);
         phone.destroy();
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('HALL RULES PASS: ' + out);

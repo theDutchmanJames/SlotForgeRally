@@ -419,7 +419,9 @@ const RallyFrameLib = (function (root: any) {
         p = d.practice,
         plan = w.points.get(d.stage)!,
         running = d.state === 'Running',
-        ended = !running && !!result && ['Finished', 'MaxTime', 'DNF'].includes(d.state);
+        ended = !running && !!result && ['Finished', 'MaxTime', 'DNF'].includes(d.state),
+        a = d.commands.includes('startWas') && hall.runs().find(r => r.runId === d.runId)?.attempts.find(x => x.n === d.attempt),
+        first = a ? R.firstOf(a, hall.cfgOf(d.stage)) : null;
       const cum = new Map(t ? R.points(t).map(x => [x.key, x.cumUs]) : []),
         gaps = new Map(d.live?.leader?.points.map(x => [x.key, x.deltaUs]) || []),
         classGaps = new Map(d.live?.classLeader?.points.map(x => [x.key, x.deltaUs]) || []);
@@ -484,7 +486,8 @@ const RallyFrameLib = (function (root: any) {
                 leader: live.leader.entryId
               }
             : null,
-        result
+        result,
+        ...(first ? { first } : {})
       };
     }
 

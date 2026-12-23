@@ -358,6 +358,7 @@ const RallyDeskLib = (function (root: any) {
         if (t.flags.includes('beamMiss') && !was?.flags.includes('beamMiss')) tell('beamMiss');
         if (t.flags.includes('noDeparture') && !was?.flags.includes('noDeparture')) tell('noDeparture');
         if (t.flags.includes('startAfterEarly') && !was?.flags.includes('startAfterEarly')) tell('startAfterEarly');
+        if (t.flags.includes('lapAfterEarly') && !was?.flags.includes('lapAfterEarly')) tell('lapAfterEarly');
         if (t.flags.includes('lateStart') && !was?.flags.includes('lateStart')) tell('lateStart');
         if (t.end === 'finished') finished(a);
         else if (t.end !== 'open')
@@ -770,11 +771,13 @@ const RallyDeskLib = (function (root: any) {
         audit('undoKey', ctx.by, ctx.nowUs, { before: { role: c.role } });
         return null;
       },
-      // the first crossing after the green came late: a late start, or a lap whose start beam missed the car (it can be said again until the run is accepted)
+      // the first crossing after the green: a late start, or a lap whose start beam missed the car; after an early departure: its start again, or a lap
+      // (it can be said again until the run is accepted)
       startWas(x, ctx) {
         const a = attempt();
-        if (x.was !== 'start' && x.was !== 'lap') return 'Was it a late start, or a lap?';
-        if (!a || !asked(a)) return 'This run has no late first crossing.';
+        const first = a && R.firstOf(a, cfg);
+        if (x.was !== 'start' && x.was !== 'lap') return first?.early ? 'Was it the start, or a lap?' : 'Was it a late start, or a lap?';
+        if (!a || !first) return 'This run has no late first crossing.';
         if (a.startWas === x.was) return 'That is how it counts already.';
         if (run().corrections.some(c => c.attempt === a.n)) return 'This run has been corrected: change it in the run detail.';
         const before = small();
@@ -782,7 +785,7 @@ const RallyDeskLib = (function (root: any) {
         if (d.state === 'Running' || d.state === 'Finished') judge();
         else if (a.cut?.why !== 'maxTime' || !inTime(a)) a.timing = R.derive(a, cfg);
         save();
-        audit('startWas', ctx.by, ctx.nowUs, { before, after: small(), reason: x.was === 'lap' ? 'The start beam missed the car: its first crossing was a lap' : 'It was a late start' }); // prettier-ignore
+        audit('startWas', ctx.by, ctx.nowUs, { before, after: small(), reason: first.early ? `After the early start its next crossing was ${x.was === 'lap' ? 'a lap' : 'the start'}` : x.was === 'lap' ? 'The start beam missed the car: its first crossing was a lap' : 'It was a late start' }); // prettier-ignore
         return null;
       },
       close(x, ctx) {
@@ -800,8 +803,6 @@ const RallyDeskLib = (function (root: any) {
         audit('reopen', ctx.by, ctx.nowUs, { reason: x.reason || '' });
       }
     };
-    // whether the question of a late start is, or was, open on an attempt
-    const asked = (a: SF.RallyAttempt) => !!a.startWas || !!a.timing?.flags.includes('lateStart');
     // the last press of the backup key in this attempt, unless a sensor saw the car after it
     function lastKey(): SF.RallyCrossing | null {
       const last = attempt()
@@ -965,7 +966,7 @@ const RallyDeskLib = (function (root: any) {
       if (c === 'rerun') return d.state !== 'Running' || d.held;
       if (c === 'lateToLine') return d.lateOffer;
       if (c === 'undoKey') return !!lastKey();
-      if (c === 'startWas') return !!attempt() && asked(attempt()!) && !run().corrections.some(x => x.attempt === d.attempt);
+      if (c === 'startWas') return !!attempt() && !!R.firstOf(attempt()!, cfg) && !run().corrections.some(x => x.attempt === d.attempt);
       if (c === 'restart') return run().attempts.filter(a => a.end === 'restarted').length < cfg.run.restartsAllowed;
       return true;
     }

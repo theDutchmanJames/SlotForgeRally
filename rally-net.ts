@@ -9,7 +9,7 @@ const Cut = require('./rally-cut'), // (what of the rally a device gets)
   PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
-const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'rulePenalty', 'points', 'acceptCard', 'refuseCard']; // prettier-ignore
+const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'rulePenalty', 'points', 'acceptCard', 'refuseCard', 'startWas']; // prettier-ignore
 const NOTES = ['deslot', 'carPutBack', 'barrier', 'offTrack', 'marshalSlow', 'beamMiss', 'other'],
   FROM = ['stopwatch', 'lapCounter', 'video', 'timeCard', 'noHardware'];
 const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'rulePenalty', 'points', 'dnf'],
@@ -68,6 +68,11 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   if (name === 'acceptCard' || name === 'refuseCard') {
     if (!args.entryId || !Number.isInteger(a.loop) || a.loop < 0 || a.loop > 50 || !Number.isSafeInteger(a.sent) || a.sent < 0) return null;
     Object.assign(args, { loop: a.loop, sent: a.sent });
+  }
+  // (what the first crossing after the green was: of the car and the attempt that the phone shows)
+  if (name === 'startWas') {
+    if ((a.was !== 'start' && a.was !== 'lap') || !Number.isInteger(a.attempt) || a.attempt < 1 || a.attempt > 1000 || !c.seen) return null;
+    Object.assign(args, { was: a.was, attempt: a.attempt });
   }
   if (name === 'note') {
     const text = words(a.text);

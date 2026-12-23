@@ -44,6 +44,28 @@ test('whole nights: the engine and the sums give every car the same place, total
     assert.ok(r.after.app.some((x: string) => x.endsWith('true')), `seed ${seed}: there is a tie`); // prettier-ignore
   }
 });
+test('the sums of the night: after an early departure somebody said that the next crossing was the start, or a lap', () => {
+  const laps: [string, number][] = [-2, 4, 15, 26, 37].map(t => ['lap', t]);
+  assert.equal(timed(1, laps), 26 * S, 'nobody said anything: a lap');
+  assert.equal(timed(1, laps, [{ startWas: 'start' }]), 37 * S);
+  assert.equal(timed(1, laps, [{ startWas: 'lap' }]), 26 * S);
+  const short: [string, number][] = [-2, 1.6, 5.2, 8.8, 12.4].map(t => ['lap', t]);
+  assert.equal(timed(1, short), 12.4 * S);
+  assert.equal(timed(1, short, [{ startWas: 'lap' }]), 8.8 * S);
+});
+test('whole nights with early departures that cost a penalty: put back at once or late, or driven on; it is told, and the sums agree', () => {
+  for (const seed of [1, 2]) {
+    const r = drive(seed, false, true);
+    assert.deepEqual(r.alarms, [], `seed ${seed}`);
+    assert.deepEqual(r.before.app, r.before.sums, `seed ${seed}`);
+    assert.deepEqual(r.after.app, r.after.sums, `seed ${seed}, after the correction`);
+    for (const how of ['drove on', 'late'])
+      assert.ok(
+        [...r.lost.values()].some((x: Any) => x.how === how && x.said),
+        `seed ${seed}: ${how}`
+      );
+  }
+});
 test('whole nights with a start beam that misses every third car: it is always told, never asked for nothing, and the sums agree', () => {
   // (an even seed has a long loop on stage 2; somebody says "It was a lap" while the car drives, or after the run, or nobody says anything)
   for (const seed of [5, 6]) {

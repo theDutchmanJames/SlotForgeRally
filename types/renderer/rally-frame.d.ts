@@ -124,6 +124,8 @@ declare namespace SF {
       leader: string;
     } | null;
     result: RallyFrameResult | null;
+    /** the desk asks what the first crossing after the green was (only then) */
+    first?: RallyFirst;
   }
   interface RallyFrameRecord {
     us: number;

@@ -314,8 +314,14 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       act = capsOf(f, s);
     const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${all.map(x => `<button type="button" data-tab="${tabOf(x)}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}${x.lane ? ` lane ${x.lane}` : ''}"><b>${x.stage}${x.lane ? `<sub>L${x.lane}</sub>` : ''}</b><small>${esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
     const last = deskOf(f).pads.includes('correct') && s.last && s.last.entryId !== s.run?.entryId ? `<div class="lp-q"><small>Last</small>${plate(f.cars[s.last.entryId].no)}<span>${esc(f.cars[s.last.entryId].name)} ${esc(resultCell(f, f.cells[s.last.entryId]?.[colOf(f, s)]))}</span><button type="button" class="btn sm" data-fix="${esc(s.last.entryId)}">Correct</button></div>` : ''; // prettier-ignore
-    return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p><section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>${asked(v)}`; // prettier-ignore
+    return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p>${firstAsk(s)}<section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>${asked(v)}`; // prettier-ignore
   }
+  // what the first crossing after the green was, asked as on the desk; the row is there only while the desk can still take the answer,
+  // below the buttons of the stage, which never move
+  const firstAsk = (s: Stage): string =>
+    s.run?.first && s.commands.includes('startWas')
+      ? `<div class="lp-first" role="group" aria-label="The first crossing of the line"><p>${esc(T.firstAsk(s.run.first.early).replace(/^./, x => x.toUpperCase()))}</p>${T.firstSaid(s.run.first.early).map(([was, t]) => `<button type="button" data-was="${was}" data-car="${esc(s.run!.entryId)}" data-attempt="${s.run!.attempt}" aria-pressed="${s.run!.first!.was === was}">${t}</button>`).join('')}</div>` // prettier-ignore
+      : '';
   // the service cards that racers sent; below the buttons of the stage, which never move when a card comes in
   const asked = (v: View) => (v.f.asks?.length ? `<section class="lp-card lp-asks"><div class="lp-sh"><span>Service cards from phones</span><span>${v.f.asks.length} waiting</span></div>${v.f.asks.map(a => `<div class="lp-ask">${plate(v.f.cars[a.entryId].no)}<span><b>${esc(v.f.cars[a.entryId].name)}</b><small>${hm(v.f, a.wall)} · ${a.loop ? `after loop ${a.loop}` : 'before the start'}${a.time ? ' · ' + esc(a.time) : ''}</small><em>${esc(a.text)}</em></span>${['refuseCard', 'acceptCard'].map(k => `<button type="button" class="btn" data-ask="${k}" data-car="${esc(a.entryId)}" data-loop="${a.loop}" data-sent="${a.wall}">${k === 'acceptCard' ? 'Accept' : 'Refuse'}</button>`).join('')}</div>`).join('')}</section>` : '') + (v.askError ? `<p class="lp-err" role="alert">${esc(v.askError)}</p>` : ''); // prettier-ignore
 
@@ -537,6 +543,14 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (a.anyway && args.entryId && (await Dialog.confirm(`${why}\n\nThe Director can call the car anyway. That is written in the audit trail.`, { title: 'Call it anyway?', ok: 'Call the car', cancel: 'Leave it' }))) return send(s, commands, { ...args, override: true, reason: why.slice(0, 300) }); // prettier-ignore
       say(why, true);
     }
+    // what the first crossing was: for the car and the attempt of the button that was pressed
+    async function sayFirst(d: DOMStringMap): Promise<void> {
+      const v = viewOf(),
+        s = v && deskFor(v);
+      if (!s) return;
+      if (s.run?.entryId !== d.car || String(s.run?.attempt) !== d.attempt) return say('This stage moved on: look again before you press.', true);
+      return send(s, ['startWas'], { was: d.was as 'start' | 'lap', attempt: Number(d.attempt) });
+    }
     // a service card of a racer: accept or refuse the one that is shown
     async function answerCard(d: DOMStringMap): Promise<void> {
       const v = viewOf();
@@ -730,6 +744,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       } else if (d.pc) choose(d.pc);
       else if ('pcSend' in d) choose('');
       else if (d.ask) answerCard(d);
+      else if (d.was) sayFirst(d);
       else if (d.cap) cap(d.cap);
       else if (d.fix) {
         const v = viewOf();

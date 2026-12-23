@@ -8,6 +8,7 @@ const RunReviewLib = (function (root: any) {
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
   const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
   const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
+  const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
   const S: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   type Scene = SF.HallScene;
   type Session = ReturnType<typeof HallRun.create>;
@@ -116,23 +117,21 @@ const RunReviewLib = (function (root: any) {
       .map(p => `<span class="rh-${p.state}"><small>${p.us !== null ? esc(T.time(p.us, how)) : '&nbsp;'}</small><i style="height:${p.us === null ? 14 : Math.max(14, Math.round((100 * p.us) / most))}%"></i><small>${esc(p.name)} ${p.state === 'seen' ? '✓' : p.state === 'missed' ? '?' : '–'}</small></span>`)
       .join('')}</div>`; // prettier-ignore
   }
-  // the first crossing after the green came late: was it a late start, or a lap? (asked, or answered before)
-  function lateOf(x: Detail): boolean {
-    const a = attemptOf(x),
-      go = a?.greenUs ?? a?.powerUs;
-    if (!a?.timing || a.end === 'open' || go === undefined) return false;
-    return a.timing.flags.includes('lateStart') || !!a.startWas || (!!a.early && !((a.timing.departureUs ?? go) < go));
+  // the first crossing after the green came late, or after an early departure: was it the start, or a lap? (asked, or answered before)
+  function lateOf(x: Detail, cfg: SF.RallyStageCfg): SF.RallyFirst | null {
+    const a = attemptOf(x);
+    return a && a.end !== 'open' ? R.firstOf(a, cfg) : null;
   }
-  const lateButtons = (x: Detail, d: Draft) =>
-    lateOf(x)
-      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${D.LATE.map(([was, t]) => `<button type="button" class="btn sm" data-late="${was}" aria-pressed="${d.mode === 'more' && d.more === was}">${t}</button>`).join('')}</p>`
+  const lateButtons = (d: Draft, first: SF.RallyFirst | null) =>
+    first
+      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early).map(([was, t]) => `<button type="button" class="btn sm" data-late="${was}" aria-pressed="${d.mode === 'more' && d.more === was}">${t}</button>`).join('')}</p>`
       : '';
   function story(x: Detail, cfg: SF.RallyStageCfg): string {
     const missed = points(x, cfg).find(p => p.state === 'missed'),
       a = attemptOf(x),
       flags = D.flagsText(a?.timing?.flags || []);
     if (!a) return 'There is no run of this car on this stage yet: type its time.';
-    if (a.timing?.flags.some(f => f === 'lateStart' || f === 'lapShort')) return flags[0].toUpperCase() + flags.slice(1) + '.';
+    if (a.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort')) return flags[0].toUpperCase() + flags.slice(1) + '.';
     if (missed) {
       const name = missed.name.replace(/^./, c => c.toUpperCase());
       return a.timing?.end === 'finished' ? `${name} never saw the car; the finish did, so the time counts.` : `${name} never saw the car, so the run could not close by itself: type the time.`; // prettier-ignore
@@ -188,7 +187,7 @@ const RunReviewLib = (function (root: any) {
       fx = r?.effects || [];
     return `<div class="rh-runsum" style="--sc:${T.colourOf(cfg.stage)}">${T.face(sc.photo(e.driverId))}<div><b>${T.plate(e.no)} ${esc(T.nameOf(e))}</b><small>${esc([practice ? 'Practice done' : 'No practice', { standing: 'standing start', flying: 'flying start', power: 'start on power', manual: 'started by hand' }[cfg.run.startType], others.length ? T.plural(others.length, 'earlier attempt') : '', run.accepted ? 'accepted' : 'not accepted yet'].filter(Boolean).join(' · '))}</small></div></div>
 <div class="rh-tm"><div><small>${r?.marks?.M ? 'Typed' : 'Measured'}</small><b>${changed ? `<s>${esc(was)}</s>` : esc(r?.measuredUs ? T.time(r.measuredUs, how) + (r.status === 'MT' ? ' MT' : '') : was)}</b></div><div><small>${changed ? 'New time' : 'Stage time'}</small><b class="${changed ? 'rh-warn' : ''}">${esc(changed || was)}</b></div><div><small>Marked</small><b>${marks.join(', ') || '–'}</b></div></div>
-${speed ? `<p class="muted">Average ${mono(speed)}</p>` : ''}<div class="rh-eye">Beams as the board saw them</div>${chart(x, cfg, how)}<p class="muted">${esc(story(x, cfg))}</p>${lateButtons(x, d)}
+${speed ? `<p class="muted">Average ${mono(speed)}</p>` : ''}<div class="rh-eye">Beams as the board saw them</div>${chart(x, cfg, how)}<p class="muted">${esc(story(x, cfg))}</p>${lateButtons(d, lateOf(x, cfg))}
 ${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.removed ? '<s>' : ''}${p.us ? mono(T.gap(p.us, how)) + ' ' : ''}${esc(p.label)}${p.removed ? '</s> removed' : p.counted === false ? (p.source === 'plugin' ? ' · not counted: the status counts' : ' · show only, not counted') : ''}</p>`).join('')}` : ''}
 ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh-fx">${fx.map(f => `<span class="${f.counted ? 'rh-cnt' : ''}"${f.counted ? '' : ' title="Show only: it changes no time"'}>${esc(f.label)} ${mono(T.gap(f.us, how))}${f.counted ? '' : ' not counted'}</span>`).join('')}</p>` : ''}
 <div class="rh-eye">Marshal notes</div>${notes.length ? notes.map(n => `<p>"${esc(D.noteWord(n))}" · ${esc(n.by)}, ${T.hm(n.wall)}</p>`).join('') : '<p class="muted">None.</p>'}
@@ -236,10 +235,11 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
           !S.runCfg(sc.cfgOf(x.run.stage)).behind || go === undefined || a?.timing?.departureUs === undefined
             ? false
             : a.timing.departureUs < go,
-        other = !early ? '' : a!.timing!.flags.includes('startAfterEarly') ? 'lap' : 'start';
+        first = lateOf(x, sc.cfgOf(x.run.stage)),
+        other = !early || first ? '' : a!.timing!.flags.includes('startAfterEarly') ? 'lap' : 'start';
       const back = x.run.attempts.filter(y => y.kind === 'timed' && y.n !== a?.n && !['open', 'jump', 'aborted'].includes(y.was ?? y.end)),
         opt = (v: string | number, t: string) => `<button type="button" class="rh-chip${String(d.more) === String(v) ? ' rh-on' : ''}" data-more="${v}">${esc(t)}</button>`; // prettier-ignore
-      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${lateOf(x) ? D.LATE.map(([was, t]) => opt(was, t)).join('') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
+      body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${first ? T.firstSaid(first.early).map(([was, t]) => opt(was, t)).join('') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
     }
     const known = reasonsOf(d.mode).find(t => d.reason.startsWith(t)) || '';
     const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(reasonsOf(d.mode), known, 'reason')}`, true); // prettier-ignore
