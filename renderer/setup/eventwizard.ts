@@ -24,6 +24,8 @@ const EventWizardLib = (function (root: any) {
     venue: string;
     rulebookId: string;
     champ: string;
+    /** which round of it this is: the number (1, 2, …), 'new', or '' when nobody said it yet */
+    round: string;
     overrides: Row;
     stages: ReturnType<typeof F.stagePicks>;
     classes: string[];
@@ -42,7 +44,7 @@ const EventWizardLib = (function (root: any) {
   };
   /** an empty draft, or one made from a rally of before: its stages, classes, rules, entries and groups, with everybody still to check in */
   function fresh(lists: Lists, wall: number, from?: Row | null): Draft {
-    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], breaks: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
+    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', round: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], breaks: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
     if (!from) {
       // (the classes of the rulebook that are in the database)
       d.classes = lists.raceclasses.filter(r => Rules.resolve(null).cfg.entries.classes.some(c => c.id === r.id)).map(r => r.id);
@@ -82,10 +84,23 @@ const EventWizardLib = (function (root: any) {
       base = { ...Rec.flat(Rules.DEFAULT), ...Rec.flat(rulebook) };
     return { event, cfg, base, values: { ...base, ...d.overrides } };
   }
-  // what the championship says for the round this rally becomes (RallySeason.link: the first free round of that day, else a new one)
+  /**
+   * The round of the championship that this rally is. A round that is planned for its date is the one. On another date somebody has to say it, when there are
+   * rounds without a rally: the evening was moved, or it is a new round. at: its place in the list, -1 for a new one; ask: nobody said it yet.
+   */
+  function roundOf(d: Draft, lists: Lists): { at: number; ask: boolean; open: { at: number; name: string; date: string }[] } {
+    const rec = d.champ ? lists.championships.find(c => c.id === d.champ) : null,
+      open = ((rec?.rounds || []) as Row[]).map((r, at) => ({ r, at })).filter(x => !x.r.event && !(x.r.scores || []).length).map(({ r, at }) => ({ at, name: String(r.name || `Round ${at + 1}`), date: String(r.date || '') })), // prettier-ignore
+      said = open.find(x => String(x.at + 1) === d.round),
+      day = open.find(x => x.date === d.date);
+    if (d.round === 'new') return { at: -1, ask: false, open };
+    const it = said || day;
+    return { at: it ? it.at : -1, ask: !it && open.length > 0, open };
+  }
+  // what the championship says for the round this rally becomes
   function seasonOf(d: Draft, lists: Lists) {
     const rec = d.champ ? lists.championships.find(c => c.id === d.champ) : null,
-      at = rec ? ((rec.rounds || []) as Row[]).findIndex(r => !r.event && !(r.scores || []).length && r.date === d.date) : -1;
+      { at } = roundOf(d, lists);
     return rec ? Rec.seasonOf(rec, at + 1, lists.events) : null;
   }
   const seasonNew = (d: Draft, lists: Lists, classes: readonly SF.RallyClass[]) =>
@@ -97,9 +112,10 @@ const EventWizardLib = (function (root: any) {
     return { ...d, groups: C.makeGroups({ ...x.event, groups: d.groups }, x.cfg) };
   }
   /** what is missing in a step ('' : go on) */
-  function missing(step: number, d: Draft): string {
+  function missing(step: number, d: Draft, lists?: Lists): string {
     if (step === 0 && !d.name.trim()) return 'Give the rally a name.';
     if (step === 0 && !d.date) return 'Choose a date.';
+    if (step === 0 && lists && roundOf(d, lists).ask) return 'Say which round of the championship this is.';
     if (step === 1 && !d.stages.length) return 'Choose at least one stage.';
     return '';
   }
@@ -114,12 +130,21 @@ const EventWizardLib = (function (root: any) {
     return `${what}${event.groups.length ? ` in ${plural(event.groups.length, 'group')} of ${[...new Set(sizes)].sort().join(' or ')}` : ''}${g.mode === 'golf' || g.mode === 'fixed' ? `, ${g.slotMin} minutes a stage` : ''}. ${cfg.run.startType === 'flying' ? 'Flying start' : 'Standing start'}${cfg.run.startType !== 'flying' && flying.length && flying.length < event.stages.length ? ` (flying on ${flying.map(s => s.name).join(', ')})` : ''}, ${cfg.run.maxTimeSec} s max, ${p.mode === 'laps' ? plural(p.laps, 'practice lap') : p.mode === 'time' ? `${p.timeSec} s practice` : 'no practice'}.`; // prettier-ignore
   }
 
+  // which round it is: asked when no round without a rally is planned for this date
+  function roundRow(d: Draft, lists: Lists): string {
+    const { at, ask, open } = roundOf(d, lists);
+    if (!d.champ) return '';
+    if (!open.length) return K.row('Which round', 'Every round has a rally: this one becomes a new round.', '');
+    const day = (x: { date: string }) => (x.date ? T.day(x.date) : 'no date');
+    return K.row('Which round', ask ? `No round is planned for ${T.day(d.date)}.` : at < 0 ? 'It comes after the others.' : open.find(x => x.at === at)!.date === d.date ? 'Planned for this date.' : 'The round gets the date of this rally.', K.pick('round', [...(ask ? [['', 'Choose the round'] as [string, string]] : []), ...open.map((x): [string, string] => [String(x.at + 1), `Round ${x.at + 1}: ${x.name} (${day(x)})`]), ['new', 'A new round']], ask ? '' : at < 0 ? 'new' : String(at + 1), 'Which round')); // prettier-ignore
+  }
+
   // ---- the steps on screen ----
   function stepHtml(step: number, d: Draft, lists: Lists, pairs?: unknown): string {
     const x = engine(d, lists),
       g = x.cfg.groups;
     if (step === 0)
-      return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
+      return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}${roundRow(d, lists)}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
     if (step === 1) return `<h3>Which stages tonight?</h3>${F.stagesHtml(d.stages, lists.tracks, x.cfg)}`;
     if (step === 2)
       return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${((n: number) => (n ? btn('season', `From the championship (${n})`, { cls: '' }) : ''))(seasonNew(d, lists, x.event.classes).found.length)}${((n: number) => (n ? btn('suggest', `Suggested entries (${n})…`, { cls: '' }) : ''))(F.suggestions(x.event, pairs, lists).length)}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
@@ -157,7 +182,7 @@ const EventWizardLib = (function (root: any) {
         const redraw = () => ((touched = true), w.draw());
         const go = (to: number) => {
           for (let i = 0; i < to; i++) {
-            const why = missing(i, d);
+            const why = missing(i, d, lists);
             if (!why) continue;
             step = i;
             w.draw();
@@ -184,6 +209,7 @@ const EventWizardLib = (function (root: any) {
               if (['groups.mode', 'groups.size', 'groups.make'].includes(id)) d = grouped(d, lists);
             } else {
               (d as unknown as Row)[name] = v;
+              if (name === 'champ') d.round = '';
               if (name === 'rulebookId') d.overrides = {};
               if (name === 'date' && d.entries.length) {
                 const { cfg } = engine(d, lists);
@@ -285,11 +311,11 @@ const EventWizardLib = (function (root: any) {
   }
   async function create(d: Draft, lists: Lists): Promise<string> {
     const row = (await api.add('events' as SF.Entity, record(d, lists) as any)) as Row; // any: a record of the database
-    if (d.champ) await RallySeason.link(d.champ, { id: row.id, name: d.name, date: d.date });
+    if (d.champ) await RallySeason.link(d.champ, { id: row.id, name: d.name, date: d.date }, roundOf(d, lists).at);
     return String(row.id);
   }
 
-  const api_ = { STEPS, fresh, record, engine, grouped, missing, plain, stepHtml, startOf, dayOf, run };
+  const api_ = { STEPS, fresh, roundOf, record, engine, grouped, missing, plain, stepHtml, startOf, dayOf, run };
   root.EventWizard = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

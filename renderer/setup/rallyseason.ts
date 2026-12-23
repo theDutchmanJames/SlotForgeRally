@@ -222,13 +222,14 @@ const RallySeasonLib = (function (root: any) {
       })
     });
   }
-  /** a rally becomes a round: on the first round of that day without a rally, else a new one at the end */
-  async function link(champId: string, e: { id: string; name: string; date: string }): Promise<void> {
+  /** a rally becomes a round: the one at this place in the list (EventWizard.roundOf), which then has the date it is driven on, or a new one at the end (-1) */
+  async function link(champId: string, e: { id: string; name: string; date: string }, place: number): Promise<void> {
     const rec = ((await api.list('championships')) as Row[]).find(r => r.id === champId);
     if (!rec) return;
     const list_: Row[] = structuredClone(Array.isArray(rec.rounds) ? rec.rounds : []),
-      at = list_.find(r => !r.event && !(r.scores || []).length && r.date === e.date);
-    if (at) Object.assign(at, { event: e.id, name: e.name });
+      at = list_[place];
+    // (never over a round that has got a rally or points in the meantime)
+    if (at && !at.event && !(at.scores || []).length) Object.assign(at, { event: e.id, name: e.name, date: e.date });
     else list_.push({ name: e.name, date: e.date, event: e.id });
     await api.update('championships', champId, { rounds: list_ } as any); // any: a part of a record
   }
