@@ -63,7 +63,7 @@ needs_no_sandbox() {
   return 1
 }
 
-# The Trackmate is a serial device: on most systems you have to be in the group that may use serial ports.
+# The Rally boards, the DS boxes and the Trackmate are serial devices: on most systems you have to be in the group that may use serial ports.
 serial_hint() {
   local group="" g
   for g in dialout uucp; do
@@ -74,7 +74,7 @@ serial_hint() {
     *" $group "*) return 0 ;;
   esac
   say ""
-  say " To use the Trackmate over USB you must be allowed to use serial ports. Run this once, then log out and in again:"
+  say " To use a Rally board or another timing device over USB you must be allowed to use serial ports. Run this once, then log out and in again:"
   say "   sudo usermod -aG $group \$USER"
 }
 
@@ -122,8 +122,8 @@ write_desktop_file() {
   local path="$1" exec_line="$2" icon_line=""
   if [ -f "$INSTALL_DIR/icon.png" ]; then icon_line="Icon=$INSTALL_DIR/icon.png"; fi
   {
-    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$APP_NAME" "Comment=Slot car lap timer and lap counter" \
-      "Exec=$exec_line" "Terminal=false" "Categories=Utility;" "Keywords=slot car;lap timer;racing;"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=$APP_NAME" "Comment=Slot car rally: stage timing, live standings and event management" \
+      "Exec=$exec_line" "Terminal=false" "Categories=Utility;" "Keywords=slot car;rally;stage;timing;"
     if [ -n "$icon_line" ]; then printf '%s\n' "$icon_line"; fi
   } > "$path"
 }
@@ -135,7 +135,7 @@ uninstall_app() {
   if desk="$(desktop_dir)"; then rm -f "$desk/$APP_ID.desktop"; fi
   if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true; fi
   say " The app is removed from this account (the menu entry, the desktop shortcut and the program)."
-  say " Your races and settings are kept in ~/.config/$APP_ID. Delete that folder too if you want them gone."
+  say " Your rallies and settings are kept in ~/.config/$APP_ID. Delete that folder too if you want them gone."
 }
 
 # ---- the steps ----

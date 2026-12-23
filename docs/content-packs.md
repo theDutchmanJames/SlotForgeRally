@@ -2,18 +2,18 @@
 
 Content packs are versioned collections for the existing import/export system. They add a reusable library and compatibility metadata, but do not add new app functionality. Find them under **App Settings → Import and Export → Content Packs**.
 
-Separately installed executable extensions use the [plugin runtime](PLUGIN-RUNTIME.md), with APIs for [timing interfaces](PLUGIN-TIMING.md), [widgets, pages and tools](PLUGIN-DISPLAYS.md), and [race rules](PLUGIN-RULES.md). Third-party plugin code remains outside SlotForge's source and standard build. Content Packs remain data-only: sharing a layout does not install or activate its code-plugin dependencies.
+Separately installed executable extensions use the [plugin runtime](PLUGIN-RUNTIME.md), with APIs for [widgets, pages and tools](PLUGIN-DISPLAYS.md). Third-party plugin code remains outside SlotForge's source and standard build. Content Packs remain data-only: sharing a layout does not install or activate its code-plugin dependencies.
 
 ## Using a pack
 
 1. Open **Install or update → Choose content pack** and select a `.slotforge-pack` file.
 2. Review its name, author, version and included content, then select **Install pack**. Author and licence are supplied by the pack creator; they are not verified publisher identities.
-3. In **Installed packs**, select **Add to my content**. SlotForge adds editable copies to its normal editors, with new IDs and links between included items preserved. Select a copied layout in Race Setup, or a copied system preset in the appropriate system selector.
+3. In **Installed packs**, select **Add to my content**. SlotForge adds editable copies to its normal editors, with new IDs and links between included items preserved. Choose a copied layout for a live screen under **Live Screens**, or edit it under **Customization**.
 4. A theme is separate: choose **Apply theme** to make its six colours your Custom app theme.
 
 Installing or enabling a pack never automatically applies its presets or theme. Adding content again makes another set of copies. Disabling, updating, rolling back or removing a pack changes its library entry only: existing copies and applied themes remain yours. Edit or delete them in their normal editors.
 
-Pack changes are locked during a race and results review. Finish and finalise the race first.
+Pack changes are locked while a car is on a stage.
 
 Try [the example club pack](content-packs/example.slotforge-pack). It supplies a timing layout, its comparison chart and a teal theme.
 

@@ -1,6 +1,6 @@
 # Code plugins — runtime API 1
 
-Stage 1 provides separately installed, **trusted Node.js background code**. It includes a manager, generated settings, command buttons, session logs, local storage, compatibility checks, manual updates and rollback. Timing API 1 now adds hardware registration and generated setup pages. Display and bounded rule APIs are now available: see the plan (`PLUGIN-PLAN.md`, a working note that is not part of the published source).
+A plugin is separately installed, **trusted Node.js background code**. The app has a manager, generated settings, command buttons, session logs, local storage, compatibility checks, manual updates and rollback. A plugin can add [widgets, pages and tools](PLUGIN-DISPLAYS.md). A plugin cannot time a stage and cannot change the rules of a rally: those are in the rulebook.
 
 No third-party plugins ship with SlotForge. Installing one does not change the app source or require rebuilding. `.slotforge-pack` files remain data-only collections under Import and Export; they are never executed by this loader.
 
@@ -12,9 +12,9 @@ No third-party plugins ship with SlotForge. Installing one does not change the a
 4. Open Installed plugins, adjust its settings, then choose **Start trusted plugin**. Confirm only if you trust the code: it can access files and the network with your operating-system privileges.
 5. Started plugins start automatically on normal future launches. **Stop and disable** turns that off. Refresh status to see current logs. Stop a plugin before changing its settings.
 
-Background code runs in an Electron utility process. This helps recover from crashes and unresponsive code; **it is not an OS security sandbox**. A malicious or resource-intensive plugin can still damage data or affect performance. There is no arbitrary bridge to Electron's main process, the race database, sensors or track-power controllers. Authors must use supported APIs; direct access to internal app files is unsupported.
+Background code runs in an Electron utility process. This helps recover from crashes and unresponsive code; **it is not an OS security sandbox**. A malicious or resource-intensive plugin can still damage data or affect performance. There is no arbitrary bridge to Electron's main process, the database, sensors or track power. Authors must use supported APIs; direct access to internal app files is unsupported.
 
-Changes and manager commands are blocked during a race and results review. Already-running background plugins keep running, while timing and rule contributions use their dedicated APIs. Rule programs are frozen before racing and are not changed by later worker state.
+Changes and manager commands are blocked while a car is on a stage. Background plugins that already run go on.
 
 ## Recovery and data
 
@@ -89,10 +89,6 @@ Keep background work asynchronous. The supervisor checks heartbeats and bounds i
 ## Widgets, pages and tools
 
 An optional `manifest.display` contributes data-rendered widgets, custom pages and explicit tools. Tools accept schema-defined inputs; the older general commands still take no arguments. Displays use read-only snapshots and never run third-party JavaScript in the main renderer or network browser. See [Display API 1](PLUGIN-DISPLAYS.md).
-
-## Race rules
-
-An optional `manifest.rules` contribution appears in Race Setup → Rules and Systems. Its `rules(context)` export prepares a bounded program before racing. Fuel/tyre modifiers, lap-time consequences and competition bonuses run through the existing engine, without per-crossing worker requests. Results and recovery retain the exact program and provenance. See [Rule API 1](PLUGIN-RULES.md) for the supported expressions, ordering and limits.
 
 ## Verification
 

@@ -58,7 +58,7 @@ function register({
       throw Error('Content packs are managed from the main app window.');
   };
   const idle = () => {
-    if (isRacing()) throw Error('Finish the race and finalise its results before changing content packs.');
+    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing content packs.');
   };
   const handle = (
     name: string,

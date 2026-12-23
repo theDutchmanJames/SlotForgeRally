@@ -354,6 +354,9 @@ async function openingFailed(error: any) {
 let liveWindows: ReturnType<typeof createLiveWindows>,
   rallyHub: ReturnType<typeof createRallyHub>,
   rallyAsker: ReturnType<typeof createAsker>;
+// a lap race is open, or a car of the rally is on a stage
+const isRacing = (): boolean =>
+  (!!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)) || !!rallyHub?.timing();
 let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when a live screen opens and how long that took)
 const live: SF.LiveRelay = { stat: null, dyn: null };
 function relay(channel: string, payload: unknown, from: Electron.WebContents | null) {
@@ -657,7 +660,7 @@ function registerPluginHandlers() {
     packFile: path.join(app.getPath('userData'), 'slotforge-rally.packs.json'),
     waitStorage: () => lifecycle.idle(),
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
+    isRacing,
     appVersion: require('./package.json').version
   });
   pluginHost = require('./pluginipc').register({
@@ -667,7 +670,7 @@ function registerPluginHandlers() {
     app,
     utilityProcess: require('electron').utilityProcess,
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
+    isRacing,
     appVersion: require('./package.json').version,
     root: path.join(app.getPath('userData'), 'plugins')
   });
@@ -911,7 +914,7 @@ function registerBackupHandlers() {
   const bulkAccess = require('./bulk-access')({
     ipcMain,
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)
+    isRacing
   });
   // Export and import of items as a file
   bulkAccess.handle('transfer:deps', (_e: Electron.IpcMainInvokeEvent, picks: unknown) => bulkStorage.dependencies(picks));
@@ -1121,12 +1124,7 @@ function registerBackupHandlers() {
     settings: () => lifecycle.settings(),
     defaultFolder: path.join(app.getPath('documents'), 'SlotForge Rally backups'),
     stateFile: path.join(app.getPath('userData'), 'auto-backup.json'),
-    busy: () =>
-      live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)
-        ? 'a race is open'
-        : bulkAccess.busy()
-          ? 'an import or restore is running'
-          : '',
+    busy: () => (isRacing() ? 'a race is open' : bulkAccess.busy() ? 'an import or restore is running' : ''),
     make: async (target: unknown) => {
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version });

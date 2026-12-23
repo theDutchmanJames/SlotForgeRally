@@ -362,7 +362,10 @@ function createRallyHub(o: { pass(m: SF.RallyMessage): void; askAgain(): void; c
       o.pass(m);
     },
     whole: (): SF.RallyMessage => keep.whole(ms()),
-    eventId: (): string => keep.frame()?.event.id || ''
+    eventId: (): string => keep.frame()?.event.id || '',
+    // a car is on a stage and is being timed: no restore, import, pack or plugin change and no automatic backup now (main.ts isRacing)
+    timing: (): boolean =>
+      !!keep.frame()?.stages.some((s: SF.RallyFrameStage) => ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(s.state))
   };
 }
 

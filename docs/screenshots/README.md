@@ -1,11 +1,7 @@
-# Application screenshots
+# Screenshots
 
-These screenshots show the production SlotForge Timing 1.99.1 UI with sample club-race data in an isolated Electron profile. No personal database or physical timing hardware was used.
+Pictures of the packaged app (SlotForge Rally 0.1.0, Windows), on a temporary profile with the demo rally. The names and the times are made up, and no hardware
+was connected.
 
-- `home.png`: Home, with a four-lane grid, track record and previous race.
-- `fuel.png`, `tyre-wear.png`, `weather.png`: the actual system editors, cropped to their dialog frames. Folders and sections were selected using the existing UI.
-- `widget-builder.png`: a reusable driver card in the free-canvas Widget Builder.
-- `audio-calls.png`: a low-fuel call in Custom Audio Settings.
-- `help.png`: the Help page and its getting-started guidance.
-
-PNGs are losslessly optimized; screenshot pixels are unchanged. The main README links each preview to its full-size image.
+- `hall.png`: Hall Control with the demo rally, two cars on their stages.
+- `setup-guide.png`: the first page of the setup guide, at the first start.

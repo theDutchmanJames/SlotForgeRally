@@ -21,6 +21,8 @@ env:
 
 jobs:
   build:
+    # Nothing here runs by itself: only by hand, and only once the repository variable SLOTFORGE_RELEASES is 'on'.
+    if: vars.SLOTFORGE_RELEASES == 'on'
     runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:

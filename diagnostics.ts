@@ -41,7 +41,7 @@ function redactPaths(text: string, home: string) {
     const variants = new Set<string>([home, home.replace(/\\/g, '/'), home.replace(/\//g, '\\'), home.replace(/\\/g, '\\\\')]);
     for (const h of variants) if (h.length > 3) s = s.split(h).join(home.includes('\\') ? '%USERPROFILE%' : '~');
   }
-  // any other user folder too, also in its short Windows form (C:\Users\THEDUT~1) or with doubled backslashes inside JSON
+  // any other user folder too, also in its short Windows form (C:\Users\JOHNSM~1) or with doubled backslashes inside JSON
   return s.replace(/(?:[A-Za-z]:)?(?:\\\\|\\|\/)(?:Users|home)(?:\\\\|\\|\/)(?!%USERPROFILE%)[^\\/"'\s:*?<>|]+/gi, m =>
     /^[A-Za-z]:|\\/.test(m) ? '%USERPROFILE%' : '~'
   );
