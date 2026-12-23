@@ -4,7 +4,7 @@
 // (TypeScript, phase 2) the engine, the widget options and the measured page are typed when engine.js and timing.js are converted: until then these functions take them untyped
 const DeltaLib = (function (root: any) {
   // any: the page's global object (window), given Delta below
-  const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
+  const LF: typeof LapFacts = typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts;
   const MAX_LANES = 8;
   const esc = (x: string | null | undefined) =>
     String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
@@ -47,11 +47,11 @@ const DeltaLib = (function (root: any) {
   const STAT = {
     laptime: (c: SF.Car) => lastLap(c), // (the lap time widget runs a clock: what is compared is the lap that was completed last)
     avglap: (c: SF.Car) => {
-      const g = E.averageLaps(c);
+      const g = LF.averageLaps(c);
       return g.length ? mean(g) : null;
     },
     medlap: (c: SF.Car) => {
-      const g = E.averageLaps(c);
+      const g = LF.averageLaps(c);
       return g.length ? medianOf(c, 'average', g) : null;
     },
     bestlap: (c: SF.Car) => fin(c.best),

@@ -406,7 +406,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const pic = track.picture
       ? `<img src="${esc(track.picture)}" alt="">`
       : `<span>${Icons.svg('racesetups', { size: 18, stroke: 1.8 })}</span>`;
-    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed track')}</b><small>${esc(lanes)}${track.length ? ` · ${esc(Distance.text(track.length, dUnit()))}` : ''}</small></p>`;
+    box.innerHTML = `${pic}<p><b>${esc(track.name || 'Unnamed track')}</b><small>${esc(lanes)}${track.length ? ` · ${esc(LapFacts.distanceText(track.length, dUnit()))}` : ''}</small></p>`;
     drawTrackCards();
   };
   // (2.4.0, Setup Sheet) the tracks as cards under the choice: the picture (or a drawn oval with its lanes), the name, the lanes and the length; the
@@ -430,7 +430,7 @@ function openForm(e: string, item?: any, preset?: any) {
     const html = (state.refs.tracks || [])
       .map(t => {
         const n = Number(t.lanes) > 0 ? Number(t.lanes) : 0;
-        return `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : oval(n)}<span><b>${esc(t.name || 'Unnamed track')}</b><small>${n ? `${n} ${n === 1 ? 'lane' : 'lanes'}` : 'lanes not set'}${t.length ? ' · ' + esc(Distance.text(t.length, dUnit())) : ''}</small></span></button>`;
+        return `<button type="button" class="rs-track${t.id === now ? ' on' : ''}" data-trackpick="${esc(t.id)}" aria-pressed="${t.id === now}">${t.picture ? `<img src="${esc(t.picture)}" alt="">` : oval(n)}<span><b>${esc(t.name || 'Unnamed track')}</b><small>${n ? `${n} ${n === 1 ? 'lane' : 'lanes'}` : 'lanes not set'}${t.length ? ' · ' + esc(LapFacts.distanceText(t.length, dUnit())) : ''}</small></span></button>`;
       })
       .join('');
     if (grid.innerHTML !== html) grid.innerHTML = html;
@@ -596,7 +596,7 @@ function openForm(e: string, item?: any, preset?: any) {
         ? {
             track: (state.refs.tracks || []).find(t => t.id === v.track) || null,
             rotation: ((state.refs.rotationsetups || []).find(r => r.id === v.rotation) || {}).name || '',
-            dist: (n: number) => Distance.text(n, dUnit())
+            dist: (n: number) => LapFacts.distanceText(n, dUnit())
           }
         : {};
     const d =
@@ -794,7 +794,7 @@ function openForm(e: string, item?: any, preset?: any) {
         byId('f-' + f.key).value = (t as Record<string, string>)[f.key];
       });
       target.innerHTML = carTracksHtml(d);
-      if (serviceReset) byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
+      if (serviceReset) byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
     }; // (after Reset the distance since the service starts again at 0)
     if (!item) fill(CarStats.details({}, [], [], []));
     else {
@@ -896,7 +896,7 @@ function openForm(e: string, item?: any, preset?: any) {
       byId('f-lapsSinceService').value = 0;
       byId('f-serviceDate').value = plainDate(serviceReset);
       byId('f-servicesDone').value = CarStats.servicesOf(item) + 1;
-      byId('f-_mileageSince').value = Stats.fmtDist(0, dUnit());
+      byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
       syncService();
       return;
     }

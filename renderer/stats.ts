@@ -10,7 +10,7 @@
 //  - A lap saved without its lane (older sessions) is measured on the track length.
 const StatsLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): the other modules are read from it and Stats is set on it
-  const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
+  const { fmtTime, fmtMs, fmtDist, lapLength }: typeof LapFacts = typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts;
   const Sp = typeof module !== 'undefined' ? require!('./speed.js') : root.Speed;
   const Wx = typeof module !== 'undefined' ? require!('./weather.js') : root.Wx; // the names and the colours of the tyres (the tyre stints)
 
@@ -78,8 +78,8 @@ const StatsLib = (function (root: any) {
   // Only for a session that was counted by time (resultBy 'time'); a result row of a heat has fin (did it finish), tm (the time) and est (the time is an estimate).
   const heatTimeText = (session: SF.Session | null | undefined, row: SF.Standing | null | undefined) => {
     if (!session || session.resultBy !== 'time' || !row || row.fin === undefined) return '';
-    if (row.fin) return row.tm === null || row.tm === undefined ? '' : ', ' + E.fmtTime(row.tm);
-    return row.est && row.tm !== null && row.tm !== undefined ? `, ${E.fmtTime(row.tm)} estimated, not finished` : ', not finished';
+    if (row.fin) return row.tm === null || row.tm === undefined ? '' : ', ' + fmtTime(row.tm as number);
+    return row.est && row.tm !== null && row.tm !== undefined ? `, ${fmtTime(row.tm as number)} estimated, not finished` : ', not finished';
   };
 
   // ---- what the Race Director adjusted ----
@@ -150,13 +150,6 @@ const StatsLib = (function (root: any) {
     const m = mean(a);
     return Math.sqrt(sum(a.map(x => (x - m!) * (x - m!))) / a.length);
   };
-  // the length in metres of the lane of one lap (lane: 1 = lane 1); without a lane the track length
-  function lapLength(track: Partial<SF.Track> | null | undefined, lap: SF.LapFields | null | undefined) {
-    const lane = Math.round(Number(lap && lap.lane));
-    if (lane >= 1) return Sp.laneLength(track || {}, lane - 1);
-    const len = Number(track && track.length);
-    return len > 0 ? len : Sp.laneLength(track || {}, 0);
-  }
   const factorOf = (track: Partial<SF.Track> | null | undefined, carScale?: string) =>
     Sp.scaleFactor(carScale) || Sp.scaleFactor(track && track.scale) || null;
 
@@ -171,15 +164,15 @@ const StatsLib = (function (root: any) {
       vdist = 0;
     for (const l of list.filter(clean)) {
       const len = lapLength(track, l);
-      if (len > 0) {
-        dist += len;
+      if (len! > 0) {
+        dist += len!;
         haveDist = true;
       }
     }
     for (const l of valid) {
       const len = lapLength(track, l);
-      if (len > 0) {
-        vdist += len;
+      if (len! > 0) {
+        vdist += len!;
         ms += Number(l.time);
       }
     }
@@ -267,10 +260,7 @@ const StatsLib = (function (root: any) {
     v === null || v === undefined ? dash : Sp.toUnit(v, unit).toFixed(1) + ' ' + Sp.unitName(unit);
   const fmtScale = (v: number | undefined | null, unit?: string) =>
     v === null || v === undefined ? dash : Math.round(Sp.toUnit(v, unit)) + ' ' + Sp.unitName(unit);
-  // a distance is worked out in metres; distUnit ('m' or 'ft', the setting distanceUnit) says how it is written: metres and kilometres, or feet and miles (1.27.0)
-  const fmtDist = (m: number | null | undefined, distUnit?: string) => (m === null || m === undefined ? dash : Sp.distText(m, distUnit));
   const fmtSpread = (ms: number) => (ms === null || ms === undefined ? dash : '±' + (ms / 1000).toFixed(3) + ' s');
-  const fmtMs = (ms: number) => (ms === null || ms === undefined ? dash : E.fmtTime(Math.round(ms)));
   // The value of one of the worked-out columns for one row (fig = a row of forSession); undefined when there is nothing for it
   function valueOf(key: string, fig: any) {
     // any: a row of forSession's figures, read by the key of a column

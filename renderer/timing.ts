@@ -7,7 +7,7 @@ const TimingLib = (function (root: any) {
   const Cards = () => (typeof module !== 'undefined' ? require!('./widgetcards.js') : root.WidgetCards); // (the widgets drawn as cells: a page without them draws plain text)
   const Stw = typeof module !== 'undefined' ? require!('./strategywidgets.js') : root.StrategyWidgets;
   const Evw = typeof module !== 'undefined' ? require!('./eventwidgets.js') : root.EventWidgets;
-  const E = typeof module !== 'undefined' ? require!('./engine.js') : root.RaceEngine;
+  const LF: typeof LapFacts = typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts;
   const Sp = typeof module !== 'undefined' ? require!('./speed.js') : root.Speed;
   const Wd = typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets;
   const F = typeof module !== 'undefined' ? require!('./frame.js') : root.Frame;
@@ -23,7 +23,7 @@ const TimingLib = (function (root: any) {
   const Bo = typeof module !== 'undefined' ? require!('./boardorder.js') : root.BoardOrder; // the order of a leaderboard (boardorder.js)
   const esc = (s?: string) =>
     String(s ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
-  const mean = (a: number[]) => a.reduce((x: number, y: number) => x + y, 0) / a.length;
+  const mean = (a: readonly number[]) => a.reduce((x: number, y: number) => x + y, 0) / a.length;
   const median = (a: number[]) => {
     const s = [...a].sort((x, y) => x - y),
       m = s.length >> 1;
@@ -53,11 +53,11 @@ const TimingLib = (function (root: any) {
     return c.laps.length + '|' + sum + '|' + marks(c.bad) + '|' + marks(c.invalid) + '|' + marks(c.pitLaps) + '|' + marks(c.removed);
   };
   const medianCache = new WeakMap();
-  const medianOf = (c: SF.Car, kind: string, laps: number[]) => {
+  const medianOf = (c: SF.Car, kind: string, laps: readonly number[]) => {
     const key = kind + '#' + lapKey(c);
     const hit = medianCache.get(c);
     if (hit && hit.key === key) return hit.value;
-    const value = median(laps);
+    const value = median([...laps]);
     medianCache.set(c, { key, value });
     return value;
   };
@@ -68,7 +68,7 @@ const TimingLib = (function (root: any) {
       S?.[FRAME]?.set(c, byKind);
     }
     if (!byKind[kind]) {
-      const laps = Object.freeze((kind === 'good' ? E.goodLaps(c) : E.averageLaps(c)).slice());
+      const laps = Object.freeze((kind === 'good' ? LF.goodLaps(c) : LF.averageLaps(c)).slice());
       let avg: number | undefined, med: number | undefined;
       byKind[kind] = Object.freeze({
         laps,
@@ -154,8 +154,8 @@ const TimingLib = (function (root: any) {
     const l = distLook(S, c, true),
       u = distUnit(S, {});
     return {
-      distance: l.driven === null ? '\u2013' : Ds.text(l.driven, u),
-      distleft: l.left === null ? '\u2013' : Ds.text(l.left, u),
+      distance: l.driven === null ? '\u2013' : LF.distanceText(l.driven, u),
+      distleft: l.left === null ? '\u2013' : LF.distanceText(l.left, u),
       lapstogo: l.lapsLeft === null ? '\u2013' : l.lapsLeft
     };
   };
@@ -228,7 +228,7 @@ const TimingLib = (function (root: any) {
     const row = S.rowOf(c),
       g = gapsOf(S)[S.eng.cars.indexOf(c)];
     if (!row || row.pos === 1 || !c.laps.length) return '';
-    if (g && Number.isFinite(g.ahead)) return '+' + E.fmtTime(g.ahead);
+    if (g && Number.isFinite(g.ahead)) return '+' + LF.fmtTime(g.ahead);
     return row.gap || '';
   }
   // (2026-12) the fastest lap of the session, of every car; and the colour of a lap as on a Grand Prix timing screen: purple the fastest of
@@ -325,12 +325,12 @@ const TimingLib = (function (root: any) {
       position: row.pos,
       lap: c.done ? laps : laps + 1,
       laps,
-      laptime: c.done ? '–' : E.fmtTime(E_.lapElapsed(i, S.now)),
-      last: laps ? E.fmtTime(c.laps[laps - 1]) : '–',
-      best: c.best === null ? '–' : E.fmtTime(c.best),
-      avg: g.length ? E.fmtTime(lapStats(S, c, 'good').mean) : '–',
-      median: g.length ? E.fmtTime(lapStats(S, c, 'good').median) : '–',
-      record: Number.isFinite(best) ? E.fmtTime(best) : '–',
+      laptime: c.done ? '–' : LF.fmtTime(E_.lapElapsed(i, S.now)),
+      last: laps ? LF.fmtTime(c.laps[laps - 1]) : '–',
+      best: c.best === null ? '–' : LF.fmtTime(c.best),
+      avg: g.length ? LF.fmtTime(lapStats(S, c, 'good').mean) : '–',
+      median: g.length ? LF.fmtTime(lapStats(S, c, 'good').median) : '–',
+      record: Number.isFinite(best) ? LF.fmtTime(best) : '–',
       gap: esc(row.gap),
       fuel: F && F.on ? `${(Math.floor(E_.fuelOf(i, t) * 10 + 1e-9) / 10).toFixed(1).replace(/\.0$/, '')} L` : '–',
       fuelpct: F && F.on && F.tank ? Math.round((E_.fuelOf(i, t) / (E_.tankOf ? E_.tankOf(i) : F.tank)) * 100) + '%' : '–',
@@ -338,7 +338,7 @@ const TimingLib = (function (root: any) {
       pentime: P && P.on ? `+${Number.isInteger(sec) ? sec : sec.toFixed(1)} s` : '–',
       champ,
       pits: c.pits ? c.pits.length : 0,
-      pit: pit ? E.fmtTime(pit.ms) : '–',
+      pit: pit ? LF.fmtTime(pit.ms) : '–',
       speed: speedOf(true),
       speedreal: speedOf(false),
       ...damageVars(S, c, t),
@@ -356,14 +356,14 @@ const TimingLib = (function (root: any) {
       sr = S.sessionRecord ? S.sessionRecord() : null,
       tr = S.trackRecord ? S.trackRecord() : null;
     const st = flagStateOf(S);
-    const rec = (r: SF.TimingRecordLap | null) => (r && Number.isFinite(r.time) ? E.fmtTime(r.time) : '–'),
+    const rec = (r: SF.TimingRecordLap | null) => (r && Number.isFinite(r.time) ? LF.fmtTime(r.time) : '–'),
       by = (r: SF.TimingRecordLap | null) => (r && Number.isFinite(r.time) && r.name ? esc(r.name) : '');
     return {
       clock: clockText(S.eng.elapsed(t)),
       timeleft: time ? mmss(Math.max(0, time - S.eng.elapsed(t))) : '–',
       lapsleft: laps ? Math.max(0, laps - most) : '–',
       lapstotal: laps || '–',
-      racedistance: S.eng.distance ? Ds.text(S.eng.distance.distance, distUnit(S, {})) : '–',
+      racedistance: S.eng.distance ? LF.distanceText(S.eng.distance.distance, distUnit(S, {})) : '–',
       leader: lead && lead.car ? esc(lead.car.driverName) : '–',
       flag: st === 'red' ? 'Red flag' : st === 'yellow' ? 'Yellow flag' : (flagText as Record<string, string>)[st] || '',
       heat: S.heat ? esc(heatLabel(S.heat)) : '',
@@ -380,7 +380,7 @@ const TimingLib = (function (root: any) {
       sessionrecordby: by(sr),
       trackrecord: rec(tr),
       trackrecordby: by(tr),
-      yellowtarget: S.eng.yellow && S.eng.yellow.target > 0 ? E.fmtTime(S.eng.yellow.target) : '',
+      yellowtarget: S.eng.yellow && S.eng.yellow.target > 0 ? LF.fmtTime(S.eng.yellow.target) : '',
       ...Ww.raceVars(S.eng, t)
     };
   }
@@ -457,11 +457,11 @@ const TimingLib = (function (root: any) {
         const d = kind === 'time' ? score - lead! : lead! - score;
         if (!(d > 1e-9)) return '';
         return kind === 'time'
-          ? '+' + E.fmtTime(d)
+          ? '+' + LF.fmtTime(d)
           : kind === 'points'
             ? '−' + Math.round(d * 100) / 100
             : kind === 'distance'
-              ? '+' + Ds.text(d, S.distUnit === 'ft' ? 'ft' : 'm')
+              ? '+' + LF.distanceText(d, S.distUnit === 'ft' ? 'ft' : 'm')
               : '+' + d + (d === 1 ? ' lap' : ' laps');
       };
       const rows = h.order.map(([p, score]: [number, number], i: number) => {
@@ -849,7 +849,7 @@ const TimingLib = (function (root: any) {
         leaderColour: lead ? root.Frame?.laneColour?.({ lane: lead.lane }, S.layout) || '' : '',
         leaderAvatar: lead && o.avatar !== false ? widgetContent({ ...w, type: 'avatar', lane: lead.lane, opt: {} }, S).html : '',
         leadBy: lead && second && leadLaps ? leadByOf(second) : '',
-        fastest: sr && Number.isFinite(sr.time) ? { time: E.fmtTime(sr.time), name: sr.name || '' } : null,
+        fastest: sr && Number.isFinite(sr.time) ? { time: LF.fmtTime(sr.time), name: sr.name || '' } : null,
         progress: share === null ? null : { at: Math.max(0, Math.min(1, share)), cars }
       });
       return { html: Aio.html(w.type, model, opt) };
@@ -985,7 +985,7 @@ const TimingLib = (function (root: any) {
         case 'trackrecord': {
           const r = S.trackRecord!();
           return r && Number.isFinite(r.time)
-            ? C.record(E.fmtTime(r.time), opt.showName !== false ? r.name || '' : '', 'Track record')
+            ? C.record(LF.fmtTime(r.time), opt.showName !== false ? r.name || '' : '', 'Track record')
             : null;
         }
         case 'damage': {
@@ -1082,13 +1082,13 @@ const TimingLib = (function (root: any) {
           classpoints: S.over
             ? x?.classPoints
             : (S.season?.classRows?.find((r: SF.TimingClassRow) => r.participant === c!.participant)?.classPoints ?? x?.classPoints),
-          classbest: Number.isFinite(x?.classBest) ? E.fmtTime(x!.classBest) : '—'
+          classbest: Number.isFinite(x?.classBest) ? LF.fmtTime(x!.classBest) : '—'
         };
       return { html: type === 'classname' && x?.className ? M.badge(x) : esc((values as Record<string, string | undefined>)[type] ?? '—') };
     }
     if (c?.virtualRival) {
       const row = S.rowOf(c),
-        current = E.fmtTime(Math.max(0, S.eng.elapsed(t) - c.total));
+        current = LF.fmtTime(Math.max(0, S.eng.elapsed(t) - c.total));
       const values = {
         name: esc(c.driverName),
         nickname: esc(c.nickname || c.driverName),
@@ -1098,17 +1098,17 @@ const TimingLib = (function (root: any) {
         lane: c.lane >= 0 ? String(c.lane + 1) : 'Virtual',
         lap: String(c.laps.length),
         laptime: c.done ? '–' : current,
-        bestlap: c.best === null ? '–' : E.fmtTime(c.best),
+        bestlap: c.best === null ? '–' : LF.fmtTime(c.best),
         get avglap() {
           const stats = lapStats(S, c);
-          return stats.laps.length ? E.fmtTime(stats.mean) : '–';
+          return stats.laps.length ? LF.fmtTime(stats.mean) : '–';
         },
         get medlap() {
           const stats = lapStats(S, c);
-          return stats.laps.length ? E.fmtTime(stats.median) : '–';
+          return stats.laps.length ? LF.fmtTime(stats.median) : '–';
         },
         gap: esc(row?.gap || ''),
-        totaltime: E.fmtTime(c.done ? c.total : S.eng.elapsed(t))
+        totaltime: LF.fmtTime(c.done ? c.total : S.eng.elapsed(t))
       };
       if (opt.composition && type === 'textlane') {
         const C = typeof module !== 'undefined' ? require!('./widgetcompose.js') : root.WidgetCompose;
@@ -1145,7 +1145,7 @@ const TimingLib = (function (root: any) {
           html: Wd.lapListHtml(
             c.laps
               .slice(start)
-              .map((v: number, i: number) => ({ n: start + i + 1, t: E.fmtTime(v) }))
+              .map((v: number, i: number) => ({ n: start + i + 1, t: LF.fmtTime(v) }))
               .reverse(),
             opt.lapsPerColumn,
             opt.columns,
@@ -1166,7 +1166,7 @@ const TimingLib = (function (root: any) {
             laps: c.laps.length,
             lap: c.done ? c.laps.length : c.laps.length + 1,
             laptime: values.laptime,
-            last: c.laps.length ? E.fmtTime(c.laps.at(-1)) : '–',
+            last: c.laps.length ? LF.fmtTime(c.laps.at(-1)) : '–',
             best: values.bestlap,
             avg: values.avglap,
             median: values.medlap,
@@ -1219,7 +1219,7 @@ const TimingLib = (function (root: any) {
         if (Dl.KINDS[type].steady) {
           // Lap to Lap Delta: the last lap that was set stays on the left for the whole lap (the Laptime widget runs a clock instead), in the colour of a personal best or a record for a moment
           const last = c!.laps.length ? c!.laps[c!.laps.length - 1] : null;
-          return { html: Dl.wrap(Number.isFinite(last) ? E.fmtTime(last) : '–', res, opt) };
+          return { html: Dl.wrap(Number.isFinite(last) ? LF.fmtTime(last) : '–', res, opt) };
         }
         const base = widgetContent({ ...w, type: Dl.baseOf(type) }, S);
         return { ...base, html: Dl.wrap(base.html, res, opt) };
@@ -1317,7 +1317,7 @@ const TimingLib = (function (root: any) {
         // Distance Racing: the distance still to drive until the finish line (a race with laps or a distance)
         const l = distLook(S, c!, Ds.smoothOn(opt)),
           u = distUnit(S, opt);
-        return { html: l.left === null ? '\u2013' : esc(Ds.text(l.left, u, opt.decimals) + (opt.words === true ? ' to go' : '')) };
+        return { html: l.left === null ? '\u2013' : esc(LF.distanceText(l.left, u, opt.decimals) + (opt.words === true ? ' to go' : '')) };
       }
       case 'lapstogo': {
         // the laps the car still has to drive; "Last lap" when it is on its last one
@@ -1331,9 +1331,9 @@ const TimingLib = (function (root: any) {
       case 'laptime': {
         const f = S.flashOf(c!);
         if (f && S.now - f.at < (opt.holdSeconds ?? 3) * 1000) {
-          return { html: E.fmtTime(f.time) };
+          return { html: LF.fmtTime(f.time) };
         }
-        return { html: c!.done ? '–' : E.fmtTime(S.eng.lapElapsed(S.eng.cars.indexOf(c!), S.now)) };
+        return { html: c!.done ? '–' : LF.fmtTime(S.eng.lapElapsed(S.eng.cars.indexOf(c!), S.now)) };
       }
       case 'lastlap': {
         const count = Wd.clampInt(opt.lapsPerColumn, 1, 30, 1) * Wd.clampInt(opt.columns, 1, 6, 1);
@@ -1343,7 +1343,7 @@ const TimingLib = (function (root: any) {
           .slice(start)
           .map((t: number, i: number) => ({
             n: start + i + 1,
-            t: E.fmtTime(t),
+            t: LF.fmtTime(t),
             c: opt.lapColours === true ? lapColour(t, c!.best, fastest) : ''
           }))
           .reverse();
@@ -1367,19 +1367,19 @@ const TimingLib = (function (root: any) {
           x = type.startsWith('best') ? v.best[k] : now.ms != null && now.kind !== 'run' ? now : v.last?.[k];
         if (!x || x.ms == null) return { html: '–' };
         const colour = SEC_COLOUR[x.kind];
-        return colour ? { html: E.fmtTime(x.ms), color: tcText(w, S, colour) } : { html: E.fmtTime(x.ms) };
+        return colour ? { html: LF.fmtTime(x.ms), color: tcText(w, S, colour) } : { html: LF.fmtTime(x.ms) };
       }
       case 'avglap':
-        return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).mean) : '–' };
+        return { html: lapStats(S, c!).laps.length ? LF.fmtTime(lapStats(S, c!).mean) : '–' };
       case 'medlap':
-        return { html: lapStats(S, c!).laps.length ? E.fmtTime(lapStats(S, c!).median) : '–' };
+        return { html: lapStats(S, c!).laps.length ? LF.fmtTime(lapStats(S, c!).median) : '–' };
       case 'bestlap':
-        return { html: c!.best === null ? '–' : E.fmtTime(c!.best) };
+        return { html: c!.best === null ? '–' : LF.fmtTime(c!.best) };
       case 'gap':
         return { html: esc(opt.to === 'ahead' ? intervalText(S, c!) : gapText(S, c!, opt)) };
       case 'recordlap': {
         const b = S.personalBest(c!.driverId);
-        return { html: Number.isFinite(b) ? E.fmtTime(b) : '–' };
+        return { html: Number.isFinite(b) ? LF.fmtTime(b) : '–' };
       }
       case 'sessionrecord':
       case 'trackrecord': {
@@ -1388,8 +1388,8 @@ const TimingLib = (function (root: any) {
         return {
           html:
             opt.showName !== false && r.name
-              ? `<span class="record-line"><span class="record-value">${E.fmtTime(r.time)}</span><small class="rn">${esc(r.name)}</small></span>`
-              : E.fmtTime(r.time)
+              ? `<span class="record-line"><span class="record-value">${LF.fmtTime(r.time)}</span><small class="rn">${esc(r.name)}</small></span>`
+              : LF.fmtTime(r.time)
         };
       }
       case 'heatlist':
@@ -1441,16 +1441,16 @@ const TimingLib = (function (root: any) {
             nickname: car.nickname || car.driverName,
             callsign: car.callsign || '',
             laps: String(car.virtual ? car.lapsAll : car.laps.length),
-            best: car.best === null ? '–' : E.fmtTime(car.best),
+            best: car.best === null ? '–' : LF.fmtTime(car.best),
             fastest: !car.virtualRival && car.best !== null && Number.isFinite(car.best) && car.best === fastest ? 1 : undefined,
-            last: car.laps.length ? E.fmtTime(car.laps[car.laps.length - 1]) : '–',
+            last: car.laps.length ? LF.fmtTime(car.laps[car.laps.length - 1]) : '–',
             current: car.virtualRival
               ? car.done
                 ? '–'
-                : E.fmtTime(Math.max(0, ES.elapsed(SS.now) - car.total))
+                : LF.fmtTime(Math.max(0, ES.elapsed(SS.now) - car.total))
               : !rc || rc.done
                 ? '–'
-                : E.fmtTime(ES.lapElapsed(ri, SS.now)),
+                : LF.fmtTime(ES.lapElapsed(ri, SS.now)),
             fuel:
               rc && ES.fuel && ES.fuel.on
                 ? `${(Math.floor(ES.fuelOf(ri, SS.now) * 10 + 1e-9) / 10).toFixed(1).replace(/\.0$/, '')} L`
@@ -1673,7 +1673,7 @@ const TimingLib = (function (root: any) {
         if (st === 'running' && !last && opt.quiet === true) return { html: '' };
         if (st === 'yellow') {
           const target =
-            S.eng.yellow && S.eng.yellow.target > 0 ? 'Target lap ' + E.fmtTime(S.eng.yellow.target) : 'Slow down · no overtaking';
+            S.eng.yellow && S.eng.yellow.target > 0 ? 'Target lap ' + LF.fmtTime(S.eng.yellow.target) : 'Slow down · no overtaking';
           return { html: say('yellow', 'YELLOW FLAG', target) };
         }
         if (st === 'red') return { html: say('red', 'RED FLAG', 'Race stopped') };
@@ -1698,7 +1698,7 @@ const TimingLib = (function (root: any) {
         }
         const who = opt.code === false ? f.driverName || '' : Wd.codeOf(f);
         return {
-          html: `<span class="flb"><i class="flb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><span class="flb-t"><small>Fastest lap</small><b>${esc(who)} ${E.fmtTime(f.best)}</b></span></span>`
+          html: `<span class="flb"><i class="flb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><span class="flb-t"><small>Fastest lap</small><b>${esc(who)} ${LF.fmtTime(f.best)}</b></span></span>`
         };
       }
       case 'gapline': {

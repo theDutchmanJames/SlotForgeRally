@@ -166,14 +166,7 @@ const DistanceLib = (function (root: any) {
   }
 
   // A distance as a widget or a table shows it: 84 m, 84.3 m (decimals), 1.23 km; or 276 ft, 1.24 mi. unit: 'm' or 'ft' (anything but 'ft' is metres).
-  function text(m: unknown, unit: string, decimals?: unknown): string {
-    const v = Number(m);
-    if (!Number.isFinite(v)) return '–';
-    const dec = Math.max(0, Math.min(2, Math.floor(Number(decimals)) || 0)),
-      fix = (x: number): string => (dec ? x.toFixed(dec) : String(Math.round(x)));
-    if (unit === 'ft') return v < Sp.M_PER_MILE ? fix(v / Sp.M_PER_FT) + ' ft' : (v / Sp.M_PER_MILE).toFixed(2) + ' mi';
-    return v < 1000 ? fix(v) + ' m' : (v / 1000).toFixed(2) + ' km';
-  }
+  const text: typeof LapFacts.distanceText = (typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts).distanceText;
 
   // The length of a race in words, for a summary: "100 m", "328 ft".
   const lengthText = (setup: DistSetup, unit: string): string => text(pos(setup && setup.distance), unit);
