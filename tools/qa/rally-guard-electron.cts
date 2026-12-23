@@ -261,6 +261,7 @@ if (!process.versions.electron) {
           const now = await run(`const s=HallControl.session();return {event:s.hall.event().id,running:s.hall.desk(1).data.entryId,runs:s.hall.runs().filter(r=>r.accepted).map(r=>r.runId)};`); // prettier-ignore
           fs.writeFileSync(note, JSON.stringify(now));
           answer = 0;
+          app.once('will-quit', () => require('./qa-completion.cts').complete());
           win.close(); // (and the app closes by itself)
         } else if (phase === 'after') {
           const was = JSON.parse(fs.readFileSync(note, 'utf8'));

@@ -175,7 +175,7 @@ const PAGES: Record<string, [string, number | null, string, string[]]> = {
   'rally-practice': ['split', 2, 'layouts-n8', ['26.12', '26.40', '25.61', '+0.28']]
 };
 
-const timer = setTimeout(() => app.exit(2), 280000);
+const timer = setTimeout(() => (console.error('Error: too slow, stopped after 580 s'), app.exit(2)), 580000); // (the list of checks gives it 10 minutes)
 app.whenReady().then(async () => {
   const errors: string[] = [],
     win = new BrowserWindow({ width: 1600, height: 1000, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });

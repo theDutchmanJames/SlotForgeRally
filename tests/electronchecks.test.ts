@@ -75,7 +75,8 @@ function outside(text: string, dir: string) {
   // a step up from a folder that is not known here
   if (/, *(['"`])\.\.\1/.test(text) && !found.includes('..')) found.push('..');
   // a fixed folder of one computer, and the home folder; a program to start is no folder to write in
-  for (const m of text.matchAll(/['"`]([A-Za-z]:[\\/][^'"`\n]*|\/(?:home|Users|tmp)\/[^'"`\n]*)['"`]/g)) if (!/\.exe$/.test(m[1]!)) found.push(m[1]!);
+  for (const m of text.matchAll(/['"`]([A-Za-z]:[\\/][^'"`\n]*|\/(?:home|Users|tmp)\/[^'"`\n]*)['"`]/g))
+    if (!/\.exe$/.test(m[1]!)) found.push(m[1]!);
   if (/\bhomedir\(/.test(text)) found.push('homedir()');
   return found;
 }
@@ -89,7 +90,9 @@ test('no check names a path outside its worktree; its pictures have a folder of 
   assert.ok(files.length > 60);
   assert.deepEqual(
     // (load-rally asks for the home folder to refuse to write there)
-    files.flatMap(f => outside(fs.readFileSync(path.join(qa, f), 'utf8'), path.dirname(path.join(qa, f))).map(p => `${f}: ${p}`)).filter(x => !/load-rally\.cts: homedir/.test(x)),
+    files
+      .flatMap(f => outside(fs.readFileSync(path.join(qa, f), 'utf8'), path.dirname(path.join(qa, f))).map(p => `${f}: ${p}`))
+      .filter(x => !/load-rally\.cts: homedir/.test(x)),
     [],
     'use folder() of tools/qa/pictures.cjs'
   );
@@ -181,7 +184,8 @@ test('every kept check says that it came to its end, before each place where it 
       lines: string[] = fs.readFileSync(path.join(qa, file), 'utf8').split(/\r?\n/);
     assert.ok(lines.some(l => l.includes('.complete()')), `${file} never says its end`); // prettier-ignore
     lines.forEach((l, i) => {
-      if (/app\.exit\(0\)/.test(l)) assert.match(lines.slice(Math.max(0, i - 2), i + 1).join('\n'), /\.complete\(\)/, `${file}:${i + 1}`);
+      if (/app\.exit\(0\)|the app closes by itself/.test(l))
+        assert.match(lines.slice(Math.max(0, i - 2), i + 1).join('\n'), /\.complete\(\)/, `${file}:${i + 1}`);
     });
   }
 });
