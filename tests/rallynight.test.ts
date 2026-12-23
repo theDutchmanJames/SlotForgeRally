@@ -1,0 +1,46 @@
+// The sums of the rally night (tools/qa/fixtures/night-sums.cts), which check the app without its own code, and whole nights without windows
+// (night-drive.cts): the engine and the sums on the same crossings. Many more nights: node tools/node-ts.cts tools/qa/fixtures/night-drive.cts 300 1
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+const Sums = require('../tools/qa/fixtures/night-sums.cts'),
+  { drive } = require('../tools/qa/fixtures/night-drive.cts');
+type Any = any; // the rows of the night
+
+const S = 1e6;
+// the time our sums give one run; crossings: [role, seconds after the green or the arming, lane]
+function timed(stage: number, crossings: [string, number, number?][], more: Any[] = [{}]) {
+  const attempts = more.map((a, i) => ({ n: i + 1, kind: 'timed', end: 'finished', greenUs: 100 * S, armUs: 100 * S, ...a })),
+    run = { runId: 'e7@' + stage, no: 7, stage, driverName: 'Lotte Visser', carName: 'Lancia 037', attempts, changes: [], crossings: crossings.map(([role, sec, lane]) => ({ attempt: attempts.length, role, lane, tUs: Math.round((100 + sec) * S), source: 'sim' })) }; // prettier-ignore
+  return Sums.tally([run], []).cars.find((c: Any) => c.no === 7).times[stage - 1];
+}
+
+test('the sums of the night: a practice lap that ends before the stage is armed is not the flying start', () => {
+  const laps: [string, number][] = [2.5, 11.36, 20.36, 29.08, 38.08].map(t => ['lap', t]);
+  assert.equal(timed(4, laps), 35.58 * S);
+  assert.equal(timed(4, [['lap', -0.01], ...laps]), 35.58 * S, 'reported after the arming, driven before it');
+});
+test('the sums of the night: a crossover whose start beam missed the car is timed from the green', () => {
+  const rest: [string, number, number][] = [[11.83, 2], [23.86, 1], [35.5, 2], [47.53, 1]].map(([t, lane]) => ['lap', t, lane]); // prettier-ignore
+  assert.equal(timed(3, [['lap', 0.25, 1], ...rest]), 47.53 * S);
+  assert.equal(timed(3, rest), 47.53 * S);
+});
+test('the sums of the night: from point to point every press of the key is the next point, however quick; on a lap line it is not', () => {
+  assert.equal(timed(5, [['next', 6.62], ['next', 7.12]]), 7.12 * S); // prettier-ignore
+  assert.equal(timed(5, [['next', 6.62], ['next', 6.92]]), 6.92 * S); // prettier-ignore
+  assert.equal(timed(1, [['lap', 0.3], ['next', 14], ['next', 14.2], ['next', 28], ['next', 42]]), 42 * S); // prettier-ignore
+});
+test('the sums of the night: the second jump start costs five seconds, but not when that attempt is void', () => {
+  const laps: [string, number][] = [0.26, 14.17, 28.57, 46.54].map(t => ['lap', t]);
+  const first = { end: 'jump', jump: { us: 1 } };
+  assert.equal(timed(1, laps, [first, { jump: { us: 1 } }]), 51.54 * S);
+  assert.equal(timed(1, laps, [first, { end: 'void', jump: { us: 1 } }, {}]), 46.54 * S);
+});
+test('whole nights: the engine and the sums give every car the same place, total and tie, before and after the correction', () => {
+  // (these seeds are nights on which the sums were wrong before)
+  for (const seed of [12, 28, 241, 261]) {
+    const r = drive(seed);
+    assert.deepEqual(r.before.app, r.before.sums, `seed ${seed}`);
+    assert.deepEqual(r.after.app, r.after.sums, `seed ${seed}, with the tie`);
+    assert.ok(r.after.app.some((x: string) => x.endsWith('true')), `seed ${seed}: there is a tie`); // prettier-ignore
+  }
+});

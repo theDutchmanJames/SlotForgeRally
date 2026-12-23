@@ -13,7 +13,9 @@
 // this check). The clock of Hall Control runs a minute in a second; that is the one thing that
 // has no button. Every part starts from a copy of the profile that the part before left, so it can run by itself.
 // Everything is kept in .tmp-test/rally-night: pictures, files, the profile after each part, numbers.json.
-// Run with: npm run test:rally-night:electron [-- guide | rally | evening | resume | results | counts | restore]
+// The times of the imaginary cars come from a seed, that is printed: --seed=123 gives the same cars again (from the part rally on). When a part fails, its
+// profile with the database, its numbers and its last picture are kept in .tmp-test/rally-night-failed, where no other night comes.
+// Run with: npm run test:rally-night:electron [-- guide | rally | evening | resume | results | counts | restore] [--seed=123]
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -27,10 +29,17 @@ const repo = path.resolve(__dirname, '../..'),
 
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process'),
-    only = process.argv[2];
+    only = process.argv.slice(2).find(a => !a.startsWith('--')),
+    given = process.argv.find(a => a.startsWith('--seed='))?.slice(7),
+    seed = given === undefined ? 1 + Math.floor(Math.random() * 999983) : Number(given);
+  if (!Number.isInteger(seed) || seed < 1) throw Error('A seed is a whole number from 1');
   if (only && !PARTS.includes(only)) throw Error('There is no part ' + only + ': ' + PARTS.join(', '));
   fs.mkdirSync(home, { recursive: true });
   if (!only) fs.rmSync(numbersFile, { force: true });
+  // (the seed goes into the rally in the part rally; a part after it drives by the seed of the night it goes on with)
+  if (!only || only === 'rally') fs.writeFileSync(numbersFile, JSON.stringify({ ...readJson(numbersFile), seed }, null, 2));
+  else if (given !== undefined) throw Error('The seed is given to the whole night, or to the part rally');
+  console.log(`The seed of the imaginary cars: ${readJson(numbersFile).seed ?? 'not known'}`);
   for (const part of only ? [only] : PARTS) {
     const data = after(part),
       from = PARTS[PARTS.indexOf(part) - 1];
@@ -47,7 +56,7 @@ if (!process.versions.electron) {
           cwd: repo,
           stdio: 'inherit',
           timeout: 600000,
-          env: { ...process.env, SF_NIGHT: part, SF_NIGHT_STEP: step, SF_NIGHT_DATA: data }
+          env: { ...process.env, SF_NIGHT: part, SF_NIGHT_STEP: step, SF_NIGHT_DATA: data, SF_NIGHT_SEED: String(seed) }
         });
     let r = go('1');
     const killed = path.join(data, 'killed');
@@ -60,6 +69,11 @@ if (!process.versions.electron) {
     }
     if (!ok || (part !== 'evening' && r.status !== 0)) {
       console.error(`Part ${part} failed (${r.status ?? 'too slow'}). Its last picture: ${path.join(home, part + '-failure.png')}`);
+      const kept = path.join(repo, '.tmp-test', 'rally-night-failed', `${new Date().toISOString().replace(/[:.]/g, '-')}-${part}`);
+      fs.cpSync(data, path.join(kept, 'after-' + part), { recursive: true });
+      for (const file of [numbersFile, path.join(home, part + '-failure.png')])
+        if (fs.existsSync(file)) fs.copyFileSync(file, path.join(kept, path.basename(file)));
+      console.error(`Seed ${readJson(numbersFile).seed}. Its database and numbers are kept in ${kept}`);
       process.exit(1);
     }
     const n = readJson(numbersFile);
@@ -141,6 +155,7 @@ if (!process.versions.electron) {
         part,
         live,
         port: PORT,
+        seed: Number(process.env.SF_NIGHT_SEED),
         say: (t: string) => ((doing = t), console.log(`  ${part}: ${t}`))
       });
       const { run, shot } = kit;
