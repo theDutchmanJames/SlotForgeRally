@@ -108,7 +108,7 @@ const LiveShowLib = (function (root: any) {
     /** draws at most this often (ms between); 0: every frame */
     every?: number;
     /** the buttons in the layout work */
-    onCommand?: (stage: number, command: string) => void;
+    onCommand?: (stage: number, command: string, lane?: SF.RallyLane) => void;
     onView?: (v: SF.LiveScreenView) => void;
     /** shows what another window says it shows, instead of playing by itself (null: it plays by itself) */
     mirror?: () => SF.LiveScreenView | null;
@@ -434,7 +434,7 @@ const LiveShowLib = (function (root: any) {
     host.addEventListener('click', click);
     function click(ev: MouseEvent) {
       const c = o.onCommand && RallyWidgets.commandOf(ev.target as Element);
-      if (c) o.onCommand!(c.stage, c.command);
+      if (c) o.onCommand!(c.stage, c.command, c.lane);
       else if (RallyWidgets.pickClass(ev.target as Element, rallyScreen)) now();
     }
     return {

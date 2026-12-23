@@ -1810,7 +1810,7 @@ function sideHtml() {
           .filter(
             (o: any) =>
               // any: an option spec of the kind, or of a plugin's view (PluginDisplayClient.options)
-              !(['stageFrom', 'stageNo', 'stageHold'].includes(o.key) && typeof RallyEditor !== 'undefined') && // (the stage choice on top of the panel)
+              !(['stageFrom', 'stageNo', 'stageHold', 'stageLane'].includes(o.key) && typeof RallyEditor !== 'undefined') && // (the stage choice on top of the panel)
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
               !(d0.type === 'lights' && o.key === 'lightStyle' && typeof WidgetSettings !== 'undefined') &&
               !(o.classic && (w0.opt || {}).design) &&

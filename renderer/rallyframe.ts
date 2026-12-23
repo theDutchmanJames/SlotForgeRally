@@ -480,7 +480,7 @@ const RallyFrameLib = (function (root: any) {
                 us: live.projectedUs,
                 gapUs: live.leader.deltaUs!,
                 classGapUs: live.classLeader?.deltaUs ?? null,
-                at: plan.find(x => x.key === passed.key)?.label || passed.key,
+                at: plan.find(x => x.key === passed.key)?.label || passed.key.replace(/S(\d+)$/, ' S$1'),
                 leader: live.leader.entryId
               }
             : null,
@@ -495,8 +495,9 @@ const RallyFrameLib = (function (root: any) {
         if (s.lane !== 1) return [];
         const lanes = all.filter(x => x.stage === s.stage),
           busy = lanes.reduce((a, b) => (BUSY.indexOf(b.state) < BUSY.indexOf(a.state) ? b : a));
-        // (the counter goes on with either lane)
-        return [{ ...busy, change: { ...busy.change, n: lanes.reduce((n, x) => n + x.change.n, 0) }, lanes }];
+        // (what happened last on either lane is what happened on the stage; the counter goes on with both)
+        const newest = lanes.reduce((a, b) => (b.change.us > a.change.us ? b : a));
+        return [{ ...busy, change: { ...newest.change, n: lanes.reduce((n, x) => n + x.change.n, 0) }, lanes }];
       });
     }
 
@@ -763,6 +764,15 @@ const RallyFrameLib = (function (root: any) {
     return Math.max(0, Math.floor(((overWall ?? wallAt(f, nowUs)) - startWall) / 1000));
   }
   const stageAt = (f: Frame, stage: number | null) => (stage === null ? null : f.stages.find(s => s.stage === stage) || null);
+  /** a stage, or one lane of it when two cars drive at once (lane 0: the stage, which is the lane where most is going on) */
+  function deskAt(f: Frame, stage: number | null, lane = 0): Stage | null {
+    const s = stageAt(f, stage);
+    return (lane && s?.lanes?.find(x => x.lane === lane)) || s;
+  }
+  /** both lanes of a stage when there is a car on each, else null */
+  const bothOf = (s: Stage | null): Stage[] | null => (s?.lanes && s.lanes.filter(x => x.run).length > 1 ? s.lanes : null);
+  /** the desk a car is on */
+  const deskOfCar = (f: Pick<Frame, 'stages'>, id: string | null | undefined): Stage | null => (id && desksOf(f).find(s => s.run?.entryId === id)) || null; // prettier-ignore
   // the time on the clock: running, held, or 0; never over the max time
   function clockUs(s: Stage, nowUs: number): number {
     const c = s.run?.clock;
@@ -783,7 +793,7 @@ const RallyFrameLib = (function (root: any) {
     return { lit: Math.min(l.reds, Math.floor((nowUs - l.startUs) / l.intervalUs) + 1), colour: 'red' };
   }
 
-  const api = { create, diff, apply, clock, wallAt, elapsed, stageAt, desksOf, clockUs, leftUs, lights, same, pointsOf, COLOURS };
+  const api = { create, diff, apply, clock, wallAt, elapsed, stageAt, desksOf, deskAt, bothOf, deskOfCar, clockUs, leftUs, lights, same, pointsOf, COLOURS };
   root.RallyFrame = api;
   if (node) module!.exports = api;
   return api;

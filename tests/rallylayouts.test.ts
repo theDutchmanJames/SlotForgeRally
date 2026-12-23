@@ -50,7 +50,7 @@ test('one-stage layouts take the stage of the screen; hall layouts need none', (
     assert.equal(B.needsStage(l, R.isStageWidget), l.scope === 'stage', l.name);
   }
   const tiles = L.get('rally-hall-overview').widgets.filter((w: Any) => w.type === 'raonstage');
-  assert.deepEqual(tiles.map((w: Any) => B.of(w)), [1, 2, 3, 4, 5].map(stage => ({ from: 'fixed', stage, hold: 8 }))); // prettier-ignore
+  assert.deepEqual(tiles.map((w: Any) => B.of(w)), [1, 2, 3, 4, 5].map(stage => ({ from: 'fixed', stage, hold: 8, lane: 0 }))); // prettier-ignore
 });
 
 test('every layout draws from the sample rally; each call gives fresh objects', () => {

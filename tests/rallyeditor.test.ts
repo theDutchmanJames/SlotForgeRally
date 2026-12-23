@@ -76,7 +76,7 @@ test('the stage choice: three choices, one click each; nothing for a widget of t
   assert.deepEqual(
     [B.of(a), b.opt],
     [
-      { from: 'fixed', stage: 4, hold: 8 },
+      { from: 'fixed', stage: 4, hold: 8, lane: 0 },
       { dp: '1', stageFrom: 'fixed', stageNo: 4 }
     ]
   );
@@ -110,8 +110,8 @@ test('guidelines for 1, 2, 4, 5, 6 and 8 stages', () => {
   assert.deepEqual([1, 2, 4, 5, 6, 8].map(g), [[1, 1], [1, 0], [1, 1], [4, 0], [2, 1], [3, 1]]); // prettier-ignore
 });
 
-test('Try It: ten moments of the sample rally; the stage of the screen is the one where it happens', () => {
-  assert.equal(E.MOMENTS.length, 10);
+test('Try It: eleven moments of the sample rally; the stage of the screen is the one where it happens', () => {
+  assert.equal(E.MOMENTS.length, 11);
   const ed: Any = { draft: { scope: 'stage', widgets: [w('raclock')] } };
   E.start(ed);
   for (const [key, , , stage] of E.MOMENTS) {

@@ -286,5 +286,5 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **For WP10:** the kept checks `ds-timing`, `shots`, `startup` and `sqlite-copy` have rally data now. `charts`, `chart-styles`,
   `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now.
 - **Live Track** (bu10): the app does not know the real shape of a stage, so the road shows its kind (a sprint, a loop, a crossover). A drawing of the stage itself needs a drawing in the Stage editor first. The place between two timing points is an estimate from the runs before.
-- **A stage with two cars at once** (`stages[i].lanes`, from rally-hallrules): the widgets draw the busiest lane only. Stage Card, On Stage Now and Live Track could draw both.
+- **A stage with two cars at once** (`stages[i].lanes`): the widgets, Live Track, the Run screen and the phones show both. The data for plugin widgets (`rallyplugins.ts`) still has the busiest lane only: a second car there is a change of Display API 2.
 - `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).

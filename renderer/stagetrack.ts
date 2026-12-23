@@ -80,11 +80,13 @@ const StageTrackLib = (function (root: any) {
     if (el.style.offsetDistance !== v) el.style.offsetDistance = v;
   };
 
-  function road(s: Stage, d: Design, no: number | null, line: boolean, now: number): string {
+  const idOf = (s: Stage) => s.stage + (s.lane ? '/' + s.lane : '');
+  // cars: who is drawn on it; two cars at once stand beside each other, lane 1 above the line and lane 2 below it
+  function road(s: Stage, d: Design, cars: { s: Stage; no: number }[], line: boolean, now: number): string {
     const c = hex(s.colour),
       p = line ? PATH.line : PATH[s.type === 'pointToPoint' ? 'sprint' : s.type === 'crossover' ? 'crossover' : 'loop'],
       n = s.run?.points.length || (isLoop(s) ? Math.max(1, s.laps) * (s.splits + 1) : s.splits + 1),
-      passed = (i: number) => s.run?.points[i]?.state === 'done',
+      passed = (i: number) => (F.bothOf(s) || [s]).some(x => x.run?.points[i]?.state === 'done'),
       dot = (x: number, y: number, i: number) => `<circle class="ltk-dot${passed(i) ? ' on' : ''}" cx="${x}" cy="${y}" r="3.4"/>`,
       flag = (x: number, y: number) => `<path d="M${x} ${y - 8}v16" stroke="currentColor" stroke-width="3"/>`;
     let g = `<path d="${p}" class="ltk-edge"/><path d="${p}" class="ltk-way" stroke="${c}"/>`;
@@ -93,8 +95,11 @@ const StageTrackLib = (function (root: any) {
       g += flag(12, 14) + flag(208, 14);
     } else if (isLoop(s)) g += s.type === 'crossover' ? flag(64, 14) + flag(64, 56) : flag(100, 14);
     else g += '<circle cx="10" cy="60" r="4" fill="#2bd94a"/>' + flag(210, 12) + spots(n - 1).slice(0, n - 1).map(([x, y], i) => dot(x, y, i)).join(''); // prettier-ignore
-    const out = s.state === 'MaxTime' || s.state === 'DNF';
-    if (no !== null) g += `<g class="ltk-car${out ? ' out' : ''}" data-lv="road ${s.stage} ${d.pace}:${d.motion}:${line ? 1 : 0}" style="offset-path:path('${p}');offset-rotate:0deg;offset-distance:${at(s, now, d.pace, d.motion, line)}"><rect x="-10" y="-7" width="20" height="14" rx="3.5"/><text y="4" text-anchor="middle">${no}</text></g>`; // prettier-ignore
+    for (const c of cars) {
+      const out = c.s.state === 'MaxTime' || c.s.state === 'DNF',
+        body = `<rect x="-10" y="-7" width="20" height="14" rx="3.5"/><text y="4" text-anchor="middle">${c.no}</text>`;
+      g += `<g class="ltk-car${out ? ' out' : ''}" data-lv="road ${idOf(c.s)} ${d.pace}:${d.motion}:${line ? 1 : 0}" style="offset-path:path('${p}');offset-rotate:0deg;offset-distance:${at(c.s, now, d.pace, d.motion, line)}">${cars.length > 1 ? `<g transform="translate(0 ${c.s.lane === 1 ? -7 : 7})">${body}</g>` : body}</g>`; // prettier-ignore
+    }
     return `<svg class="ltk-road" viewBox="0 ${line ? 0 : -2} 220 ${line ? 28 : 74}" aria-hidden="true">${g}</svg>`;
   }
 
@@ -119,11 +124,19 @@ const StageTrackLib = (function (root: any) {
       return `${esc(last.label)}${last.gapUs === null ? '' : ` <b class="${last.gapUs > 0 ? 'ltk-slow' : 'ltk-fast'}">${RW.gap(f, last.gapUs)}</b>`}`;
     return RW.stateWord(s);
   }
+  // (two cars at once: both lanes on one road)
   function cell(f: SF.RallyFrame, s: Stage, d: Design, line: boolean, want: ReturnType<typeof wanted>, now: number): string {
+    const both = F.bothOf(s)?.filter(x => !want || want(x.run!.entryId)),
+      top = `<span class="ltk-no" style="background:${hex(s.colour)}">${s.stage}</span><b>${esc(s.name)}</b>`,
+      time = (x: Stage) => (d.labels ? `<span class="ltk-time" data-lv="clock ${idOf(x)} ">${RW.clock(f, x, now)}</span>` : '');
+    if (both?.length) {
+      const no = (x: Stage) => f.cars[x.run!.entryId].no;
+      return `<div class="ltk-cell"><div class="ltk-top">${top}</div>${road(s, d, both.map(x => ({ s: x, no: no(x) })), line, now)}${both.map(x => `<div class="ltk-low"><small>L${x.lane} · ${no(x)}</small><b>${esc(f.cars[x.run!.entryId].name)}</b><span>${words(f, x)}</span>${time(x)}</div>`).join('')}</div>`; // prettier-ignore
+    }
     const id = s.run?.entryId,
       c = id ? f.cars[id] : null,
       mine = !!c && (!want || want(id!));
-    return `<div class="ltk-cell${mine ? '' : ' free'}"><div class="ltk-top"><span class="ltk-no" style="background:${hex(s.colour)}">${s.stage}</span><b>${esc(s.name)}</b>${mine && d.labels ? `<span class="ltk-time" data-lv="clock ${s.stage} ">${RW.clock(f, s, now)}</span>` : ''}</div>${road(s, d, mine ? c!.no : null, line, now)}<div class="ltk-low">${mine ? `<b>${esc(c!.name)}</b><span>${words(f, s)}</span>` : `<span>${c ? `Car ${c.no} is on this stage` : 'No car on this stage'}</span>`}</div></div>`; // prettier-ignore
+    return `<div class="ltk-cell${mine ? '' : ' free'}"><div class="ltk-top">${top}${mine ? time(s) : ''}</div>${road(s, d, mine ? [{ s, no: c!.no }] : [], line, now)}<div class="ltk-low">${mine ? `<b>${esc(c!.name)}</b><span>${words(f, s)}</span>` : `<span>${c ? `Car ${c.no} is on this stage` : 'No car on this stage'}</span>`}</div></div>`; // prettier-ignore
   }
   const empty = (s: string) => `<div class="race-chart-empty">${esc(s)}</div>`;
   /** which stages: all, the one of the screen, or a fixed one; a sentence when there is none */
@@ -137,7 +150,7 @@ const StageTrackLib = (function (root: any) {
       return s ? [s] : `This rally has no stage ${d.trackStage}.`;
     }
     const want = wanted(f, d),
-      on = f.stages.filter(s => d.empty || (s.run && (!want || want(s.run.entryId))));
+      on = f.stages.filter(s => d.empty || (F.bothOf(s) || [s]).some(x => x.run && (!want || want(x.run.entryId))));
     return on.length ? on : f.stages.length ? 'No car is on a stage now.' : 'This rally has no stages yet.';
   }
   const FULL = [26, 12.2],
@@ -146,7 +159,9 @@ const StageTrackLib = (function (root: any) {
     if (titled) h -= 18;
     const list = stagesOf(f, d, screen);
     if (typeof list === 'string') return empty(list);
-    const fit = ([ew, eh]: number[]) => {
+    const more = list.some(s => F.bothOf(s)) ? 1.6 : 0; // (a line for the second car)
+    const fit = ([ew, one]: number[]) => {
+      const eh = one + more;
       let best = { em: 0, cols: 1 };
       for (let cols = 1; cols <= list.length; cols++) {
         const em = Math.min(w / cols / ew, (h - 24) / Math.ceil(list.length / cols) / eh);
