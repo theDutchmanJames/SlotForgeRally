@@ -77,9 +77,24 @@ const trLabel = (e: string, r: SF.RecordBase) =>
   e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r);
 const trKind = (e: string, n: unknown) =>
   ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
-// the rally results in a file (rally-transfer.ts), in words
-const rallyText = (r: { events: number; runs: number }) =>
-  `${r.events} ${r.events === 1 ? 'rally' : 'rallies'} (${r.runs} stage ${r.runs === 1 ? 'run' : 'runs'})`;
+const runsText = (n: number) => `${n} stage ${n === 1 ? 'run' : 'runs'}`;
+// what a file to import holds (transfer.ts check), in words, one text per kind: "4 rallies (45 stage runs)", "12 drivers: Ada, Ben". A rally counts once, also
+// when its results stand beside it; the stage runs are said with the rallies. word(kind, n): the kind in words; names: with the names of the items
+function trContents(
+  file: { summary?: Record<string, { count: number; names: string[] }>; rally?: { runs: number }; rallies?: number },
+  word: (e: string, n: number) => string,
+  names = false
+) {
+  const all = { ...file.summary },
+    runs = file.rally ? file.rally.runs : 0,
+    runText = runsText(runs);
+  if (file.rallies) all.events = { names: all.events ? all.events.names : [], count: file.rallies };
+  const out = Object.entries(all).map(([e, s]) => {
+    const known = names ? s.names.filter(Boolean) : [];
+    return `${s.count} ${word(e, s.count)}${e === 'events' && runs ? ` (${runText})` : ''}${known.length ? `: ${known.join(', ')}${s.count > known.length ? ', ...' : ''}` : ''}`;
+  });
+  return runs && !all.events ? [...out, runText] : out;
+}
 
 // what a file holds that is not imported ({ kind: how many }, transfer.ts), in one sentence. The words of kinds that the app does not have (any more); a
 // kind without words is called by its name in the file.
@@ -111,15 +126,15 @@ const TR_FOLDERS = ['backups', 'export', 'import', 'storage'];
 const abSize = (n: number) =>
   n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' kB';
 const BV_WORDS = {
+  events: ['rally', 'rallies'],
+  runs: ['stage run', 'stage runs'],
+  tracks: ['stage', 'stages'],
   drivers: ['driver', 'drivers'],
-  tracks: ['track', 'tracks'],
-  slotcars: ['slot car', 'slot cars'],
-  racesetups: ['race setup', 'race setups'],
-  sessions: ['race', 'races']
+  slotcars: ['slot car', 'slot cars']
 };
 const bvHolds = (c: SF.BackupCounts | null | undefined) =>
   c
-    ? ['drivers', 'tracks', 'sessions']
+    ? ['events', 'runs', 'tracks']
         .map(k => `${Number(c[k]) || 0} ${(BV_WORDS as Record<string, string[]>)[k][(Number(c[k]) || 0) === 1 ? 0 : 1]}`)
         .join(' · ')
     : '';
@@ -176,15 +191,15 @@ function bvHealth(st: SF.AutoBackupStatus | null | undefined, list: SF.BackupEnt
     line: st && st.on ? `${every} by itself, ${keep}.${next}` : 'Automatic backups are off: make one by hand now and then.'
   };
 }
-// what a restore loses, in words: the races since the backup, and what is more now than in the backup
+// what a restore loses, in words: the stage runs since the backup, and what is more now than in the backup
 function bvLost(backupCounts: SF.BackupCounts | null | undefined, now: SF.BackupCounts | null | undefined, lost: SF.BackupPick['lost']) {
   const bits = [];
-  if (lost && lost.races)
+  if (lost && lost.runs)
     bits.push(
-      `${lost.races} ${lost.races === 1 ? 'race' : 'races'} raced since then${lost.last ? ` (the last on ${new Date(lost.last.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}${lost.last.name ? ', “' + lost.last.name + '”' : ''})` : ''}`
+      `${lost.runs} stage ${lost.runs === 1 ? 'run' : 'runs'} driven since then${lost.last ? ` (the last on ${new Date(lost.last.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}${lost.last.name ? ', “' + lost.last.name + '”' : ''})` : ''}`
     );
   if (backupCounts && now)
-    ['drivers', 'tracks', 'slotcars', 'racesetups'].forEach(k => {
+    ['events', 'tracks', 'drivers', 'slotcars'].forEach(k => {
       const d = (Number(now[k]) || 0) - (Number(backupCounts[k]) || 0);
       if (d > 0) bits.push(`${d} ${(BV_WORDS as Record<string, string[]>)[k][d === 1 ? 0 : 1]} added since`);
     });
@@ -245,7 +260,7 @@ function bindAutoBackup(box: any) {
 function bvRestoreHtml(pick: SF.BackupPick, counts: SF.BackupCounts | null | undefined) {
   const e = pick.entry || ({} as Partial<SF.BackupEntry>), // (a missing date makes an Invalid Date: see bvWhen)
     now = pick.now || {},
-    rows = ['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'];
+    rows = ['events', 'runs', 'tracks', 'drivers', 'slotcars'];
   const when = bvWhen(e.date);
   const table = counts
     ? `<table class="bv-cmp"><thead><tr><th></th><th>In the backup</th><th>Now</th></tr></thead><tbody>${rows
@@ -352,7 +367,7 @@ async function renderTransferSettings(box: any) {
             Object.entries(bk.counts || {})
               .map(([e, n]) => `<li>${n} ${esc(trKind(e, n))}</li>`)
               .join('') || '<li>no items</li>'
-          }${bk.laps ? `<li>${bk.laps} laps</li>` : ''}</ul>
+          }${bk.rally ? `<li>${runsText(bk.rally.runs)}</li>` : ''}${bk.laps ? `<li>${bk.laps} laps</li>` : ''}</ul>
       <p><strong>Restoring replaces everything you have now</strong> with the contents of this file. What you have now is first saved as a backup “Before a restore”.</p>
       <div class="row"><button class="btn primary" id="bk-apply">Replace everything with this backup</button><button class="btn" id="bk-cancel">Cancel</button></div></div>`
         : ''
@@ -465,14 +480,7 @@ async function renderTransferSettings(box: any) {
   const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Rally.</span>'}</div>
     ${
       pending
-        ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Rally ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${Object.entries<{
-            count: number;
-            names: string[];
-          }>(pending.summary || {})
-            .map(([e, s]) => `${s.count} ${esc(trKind(e, s.count))}`)
-            .join(
-              ', '
-            )}${pending.rally ? `${Object.keys(pending.summary || {}).length ? ', ' : ''}${rallyText(pending.rally)}` : ''}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
+        ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Rally ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${esc(trContents(pending, trKind).join(', '))}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
         ${pending.left ? `<p class="tr-left" role="note">${esc(trLeftText(pending.left))}</p>` : ''}
         ${
           items
@@ -509,15 +517,8 @@ async function renderTransferSettings(box: any) {
                 })()}`
             )
             .join('')}
-          <div class="tr-imsum"><span>Adds <b>${tally.copy || 0}</b> · replaces <b>${tally.replace || 0}</b> · skips <b>${tally.skip || 0}</b></span><span class="bv-sp"></span><span class="muted">A backup is made first</span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply"${(tally.copy || 0) + (tally.replace || 0) || pending.rally ? '' : ' disabled'}>Import ${[(tally.copy || 0) + (tally.replace || 0) || !pending.rally ? `${(tally.copy || 0) + (tally.replace || 0)} ${(tally.copy || 0) + (tally.replace || 0) === 1 ? 'item' : 'items'}` : '', pending.rally ? rallyText(pending.rally) : ''].filter(Boolean).join(' and ')}</button></div>`
-            : `<div class="tr-imsum"><span>${Object.entries<{ count: number; names: string[] }>(pending.summary || {})
-                .map(
-                  ([e, s]) =>
-                    `${s.count} ${esc(trKind(e, s.count))}${s.names.filter(Boolean).length ? ': ' + esc(s.names.filter(Boolean).join(', ')) + (s.count > s.names.length ? ', ...' : '') : ''}`
-                )
-                .join(
-                  '; '
-                )}</span><span class="bv-sp"></span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply">Add to my data</button></div>`
+          <div class="tr-imsum"><span>Adds <b>${tally.copy || 0}</b> · replaces <b>${tally.replace || 0}</b> · skips <b>${tally.skip || 0}</b></span><span class="bv-sp"></span><span class="muted">A backup is made first</span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply"${(tally.copy || 0) + (tally.replace || 0) || pending.rally ? '' : ' disabled'}>Import ${[(tally.copy || 0) + (tally.replace || 0) || !pending.rally ? `${(tally.copy || 0) + (tally.replace || 0)} ${(tally.copy || 0) + (tally.replace || 0) === 1 ? 'item' : 'items'}` : '', pending.rally ? runsText(pending.rally.runs) : ''].filter(Boolean).join(' and ')}</button></div>`
+            : `<div class="tr-imsum"><span>${esc(trContents(pending, trKind, true).join('; '))}</span><span class="bv-sp"></span><button class="btn" id="tr-cancel">Cancel</button><button class="btn primary" id="tr-apply">Add to my data</button></div>`
         }</div>`
         : ''
     }<p class="muted tr-msg2" role="status">${pending ? '' : esc(trState.msg)}</p></div>`;
@@ -618,13 +619,7 @@ async function renderTransferSettings(box: any) {
           if (card && card.closest('.card')) card.closest('.card').remove();
         }
         if (!pick || pick.ok === false) return bmsg((pick && pick.error) || 'That backup could not be read.');
-        const counts =
-          (pick.entry && pick.entry.counts) ||
-          (trState.sums[d.bvRestore] && trState.sums[d.bvRestore].counts) ||
-          (pick.counts
-            ? Object.fromEntries(['drivers', 'tracks', 'slotcars', 'racesetups', 'sessions'].map(k => [k, pick.counts[k] || 0]))
-            : null);
-        if (!(await bvAsk(bvRestoreHtml(pick, counts)))) {
+        if (!(await bvAsk(bvRestoreHtml(pick, pick.holds)))) {
           if (api.backupCancel) await api.backupCancel();
           return;
         }
@@ -908,4 +903,5 @@ async function renderTransferSettings(box: any) {
       })();
   }
 }
-if (typeof module !== 'undefined') module.exports = { bvHealth, bvLost, bvWhen, bvHolds, trFileName, trLeftText, bvRestoreHtml };
+if (typeof module !== 'undefined')
+  module.exports = { bvHealth, bvLost, bvWhen, bvHolds, trFileName, trLeftText, trContents, bvRestoreHtml };

@@ -56,6 +56,7 @@ function check(bundle: any) {
     appVersion: bundle.appVersion || '',
     counts,
     laps: Array.isArray(d.laps) ? d.laps.length : 0,
+    rallies: Rally.rallies(d.events, rally && bundle.rally) as number,
     rally: rally ? { events: rally.events as number, runs: rally.runs as number } : undefined
   };
 }

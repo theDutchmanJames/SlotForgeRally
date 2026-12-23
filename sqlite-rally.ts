@@ -1152,6 +1152,18 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
         return runPage(s, q.o);
       case 'home':
         return homeFigures(s, (q.o.now as number) ?? Date.now());
+      // for the backups: how many stage runs there are, and how many were driven after a moment (epoch ms), with the last rally of those
+      case 'held': {
+        const since = (q.o.since as number) ?? Infinity,
+          at = 'coalesce(r.wall,r.acceptedAt,0)';
+        return {
+          runs: s.statement('SELECT count(*) n FROM rally_runs').get().n,
+          since: Number.isFinite(since) ? s.statement(`SELECT count(*) n FROM rally_runs r WHERE ${at}>?`).get(since).n : 0,
+          last: Number.isFinite(since)
+            ? (s.statement(`SELECT e.name,${at} wall FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE ${at}>? ORDER BY ${at} DESC LIMIT 1`).get(since) ?? null)
+            : null
+        }; // prettier-ignore
+      }
       case 'run':
         return runDetail(s, q.id!, q.runId!);
       default: {

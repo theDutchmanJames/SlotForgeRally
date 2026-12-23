@@ -1236,9 +1236,18 @@ function registerBackupHandlers() {
   // ---- (2.4.0, SlotForgeRestyle.md "Backup Vault") the index of the backups (backup-index.js) and what the app holds now ----
   const BackupIndex = require('./backup-index');
   const backupIndexFile = path.join(app.getPath('userData'), 'backup-index.json');
+  // the stage runs (none on the JSON database), and the ones driven after a moment
+  const runsHeld = async (since?: number): Promise<{ runs: number; since: number; last: { name: string; wall: number } | null }> =>
+    (sqliteRuntime &&
+      (await sqliteRuntime.client.request('rallyRead', 'held', [Number.isFinite(since) ? { since } : {}]).catch(() => null))) || {
+      runs: 0,
+      since: 0,
+      last: null
+    };
   const holdsNow = async () => {
     const out: Record<string, number> = {};
-    for (const e of BackupIndex.KEYS) out[e] = ((await records.transferChoices(e).catch(() => [])) || []).length;
+    for (const e of BackupIndex.KEYS)
+      out[e] = e === 'runs' ? (await runsHeld()).runs : ((await records.transferChoices(e).catch(() => [])) || []).length;
     return out;
   };
   const noteBackup = async (target: string, o: { kind: string; note?: unknown; outside?: boolean }) => {
@@ -1301,7 +1310,7 @@ function registerBackupHandlers() {
     if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { error: 'The file is too big to read.' };
     const c = backup.check(JSON.parse(fs.readFileSync(b.path, 'utf8')));
     if (!c.ok) return { error: c.error };
-    const counts = Object.fromEntries(BackupIndex.KEYS.map((k: string) => [k, c.counts![k] || 0]));
+    const counts = BackupIndex.held(c);
     const ix = BackupIndex.read(backupIndexFile);
     BackupIndex.record(ix, b.path, {
       kind: b.kind,
@@ -1330,11 +1339,8 @@ function registerBackupHandlers() {
     pendingRestoreSource = null;
     const b = backupById(id);
     if (!b) return { ok: false, error: 'That backup is not there any more.' };
-    const sessions = (await records.transferChoices('sessions').catch(() => [])) || [];
-    const since = sessions
-      .filter((x: { date?: string }) => String(x.date || '') > String(b.date || ''))
-      .sort((x: any, y: any) => (x.date < y.date ? 1 : -1)); // any: a race of transferChoices; any: another (a date may be missing, compared as it is)
-    const lost = { races: since.length, last: since[0] ? { name: since[0].setupName || '', date: since[0].date } : null };
+    const after = await runsHeld(Date.parse(b.date)),
+      lost = { runs: after.since, last: after.last && { name: after.last.name, date: new Date(after.last.wall).toISOString() } };
     try {
       if (fs.statSync(b.path).size > 1024 * 1024 * 1024) return { ok: false, error: 'The file is too big.' };
       const bytes = fs.readFileSync(b.path),
@@ -1343,7 +1349,7 @@ function registerBackupHandlers() {
         pendingRestore = JSON.parse(bytes.toString('utf8'));
         pendingRestoreSource = { file: b.path, sha256: require('node:crypto').createHash('sha256').update(bytes).digest('hex') };
       }
-      return { ...c, file: b.name, entry: b, lost, now: await holdsNow() };
+      return { ...c, file: b.name, entry: b, ...(c.ok ? { holds: BackupIndex.held(c) } : {}), lost, now: await holdsNow() };
     } catch {
       return { ok: false, error: 'The file could not be read: it is not a backup file from this app.' };
     }

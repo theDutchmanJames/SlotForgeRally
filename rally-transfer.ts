@@ -18,6 +18,14 @@ const has = (bundle: any): boolean =>
   bundle.rally !== undefined &&
   bundle.rally !== null &&
   (count(bundle.rally) > 0 || !Array.isArray(bundle.rally.events)); // prettier-ignore -- any: parsed JSON
+/** how many rallies a file holds, each counted once: the ones among its items, and the ones that are only in its rally results (practice is no rally) */
+const rallies = (rows: any, rally: any): number =>
+  new Set([
+    ...(Array.isArray(rows) ? rows : []).map(r => r.id),
+    ...((rally && Array.isArray(rally.events) && rally.events) || [])
+      .filter((x: any) => x.context !== 'practice')
+      .map((x: any) => x.event.id)
+  ]).size; // any: parsed JSON, checked before (check)
 // checks the rally part of a file; nothing is changed
 function check(rally: any): Checked {
   // any: parsed JSON, checked here
@@ -173,5 +181,5 @@ function rescue(
   };
 }
 
-module.exports = { has, check, writeBackup, restore, collect, remapRules, importInto, rescue };
+module.exports = { rallies, has, check, writeBackup, restore, collect, remapRules, importInto, rescue };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)
