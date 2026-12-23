@@ -204,6 +204,8 @@ declare namespace SF {
     /** only these drivers, each in this car (the entries of a rally) */
     crews?: { driverId: string; carId: string }[];
     top?: boolean;
+    /** without the practice that was driven with "Practice records: not kept" (for the Record Book; personal bests take every run) */
+    kept?: boolean;
   }
   type RallyCount = { runs: number; last: number };
   /** by the id of the driver, the car and the stage; one without a run is not in it */

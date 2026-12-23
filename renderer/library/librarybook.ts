@@ -391,7 +391,8 @@ const LibraryBookLib = (function (root: any) {
           break;
         }
       }
-      const ask = ({ practice, ...f }: Whose) => from.rallyBests({ context: practice ? 'practice' : 'event', ...f });
+      const ask = ({ practice, ...f }: Whose) =>
+        from.rallyBests({ context: practice ? 'practice' : 'event', ...(practice ? { kept: true } : {}), ...f });
       return make({ digests, records, ask, events, unreal, tracks, now });
     } catch (e: unknown) {
       const events = await from.list('events').catch((): Any[] => []);

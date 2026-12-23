@@ -284,7 +284,7 @@ test('the practice page of the Record Book reads only the fastest of each stage 
       all = await api.rallyBests({ context: 'practice' }),
       { a, cars } = await around(api);
     await b.want({ practice: true, top: true });
-    assert.deepEqual(asked, [{ context: 'practice', top: true }]);
+    assert.deepEqual(asked, [{ context: 'practice', kept: true, top: true }]);
     assert.throws(() => b.bests({ practice: true }), /not read yet/, 'the fastest are not taken for all of them');
     const read = b.bests({ practice: true, top: true });
     assert.ok(read.length && read.length < all.length / 2, `${read.length} of ${all.length}`);
