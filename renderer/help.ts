@@ -1,655 +1,491 @@
 // Help article content. HelpView supplies navigation, search and learning examples.
-// Stable article ids keep all existing subjects addressable.
+// An article is what a club needs to do something: short, in the words of the buttons. Numbers of the rules come from the Default rulebook and are held to it by
+// tests/help.test.ts. Every page has an article (PAGE_LIST in helpview.ts).
 const Help = (() => {
   // the articles of the Rally board and its wiring, with drawings (rallywiring.ts)
   const WIRING = (typeof module !== 'undefined' ? (require!('./rallywiring.js') as typeof RallyWiringLib) : RallyWiring).ARTICLES;
-  // Help follows the same visual language as Race Setup and the Audio editor.
-  // Mixed-topic folders intentionally stay neutral rather than pretending to be one system.
+  // an article about one system has the colour of that system
   const SYSTEM_TONE = {
-    penaltytiers: 'penalty',
-    damage: 'damage',
-    carfailures: 'damage',
-    fuel: 'fuel',
-    fuelwidgets: 'fuel',
-    weather: 'weather',
-    wxwidgets: 'weather',
-    tyrewear: 'tyrewear',
-    tyrebarstyles: 'tyrewear',
-    customtyres: 'tyrewear',
-    tyretemperature: 'tyrewear'
+    corrections: 'penalty',
+    rallygame: 'fuel'
   };
 
   const WELCOME = `<section class="help-welcome">
-    <h3 tabindex="-1">Your first race, step by step</h3>
-    <p class="help-lead">Start with a basic race. Add fuel, tyres and other systems when you’re ready.</p>
-    <div class="help-plain"><b>In plain words</b><p>Create your track, add the people and cars, then choose a race setup. You can try it with simulated cars before connecting hardware.</p></div>
+    <h3 tabindex="-1">Your first rally, step by step</h3>
+    <p class="help-lead">Several stages at once, one car on each. Every stage has its own clock. The lowest total time wins.</p>
+    <div class="help-plain"><b>In plain words</b><p>Put your stages, drivers and cars in the app, make a rally, and start it. You can try the whole night with imaginary cars before you connect anything.</p></div>
     <ol class="help-steps">
-      <li><div><b>Add your track</b><small>Database → Tracks. A name and the number of lanes are all you need to begin. Track length is useful for distance and speed.</small></div></li>
-      <li><div><b>Add a driver and a slotcar</b><small>Database → Drivers / Slotcars. The extra details can wait.</small></div></li>
-      <li><div><b>Create a race setup</b><small>Race Setup → Race Setups. Choose the Kind of session, your track and when the race ends, then Save.</small></div></li>
-      <li><div><b>Pick who drives and start</b><small>Home → Start a Race. Select the setup, drivers and cars, then Start race.</small></div></li>
+      <li><div><b>Add your stages</b><small>Database → Stages. A name, how it is driven and its length.</small></div></li>
+      <li><div><b>Add drivers and cars</b><small>Database → Drivers and Cars. A driver needs only a name. A car needs a class for the class results.</small></div></li>
+      <li><div><b>Make a rally</b><small>Rally Setup → Events → New rally. Five short steps, and you can change everything later.</small></div></li>
+      <li><div><b>Check in and start</b><small>Tick who is here, then press Start the rally. Hall Control shows what to do next.</small></div></li>
     </ol>
-    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. <b>Try the demo rally</b> below opens a made-up rally with imaginary cars. For your own: choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
+    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. <b>Try the demo rally</b> below opens a made-up rally with imaginary cars. In a rally of your own you can type every time from a stopwatch, or give a stage to the <b>Virtual hall</b> under App Settings → Timing Hardware.</p></details>
   </section>`;
 
   // [group heading, [folders]]; a folder is { id, title, note, body }
   const SECTIONS: [string, SF.HelpFolder[]][] = [
     [
-      'Setting things up',
+      'Preparing a rally',
       [
         {
-          id: 'sqlitestorage',
-          title: 'SQLite storage',
-          note: 'How the database is kept',
-          body: `<ul><li>SlotForge Rally keeps everything in a SQLite database. <b>App Settings → Backups and storage → Database storage</b> shows where the file is and how much room it takes.</li><li>SQLite shares identical media bodies and uses bounded list previews; full views and exports keep originals. Database storage shows shared media savings and reusable pages; deleting pictures may not shrink the file.</li><li>See <b>SQLite backups and recovery</b> before restoring a backup.</li></ul>`
-        },
-        {
-          id: 'sqlitebackups',
-          title: 'SQLite backups and recovery',
-          note: 'Keep recovery copies and restore safely',
-          body: `<ul><li>Under <b>App Settings → Backups and storage → Backups</b>, <b>For large collections</b>, choose a <b>native backup folder</b>. Keep the entire folder together. JSON compatibility backups remain available for smaller collections, with a runtime limit of about 512 MiB.</li><li>Restoring restarts SlotForge Rally, retains the previous SQLite generation and a safety snapshot, and selects a verified copy. Allow disk space for all copies.</li><li>A failed restore offers to close and retry, or cancel and reopen the previous database. Interrupted first installation retries next launch; it has no previous database. A damaged selected database never silently falls back to older JSON.</li><li>Keep the whole profile when investigating recovery; do not delete storage markers or copy an open database file alone.</li></ul>`
-        },
-        {
-          id: 'sqliteperformance',
-          title: 'SQLite performance and saving',
-          note: 'Background writes, indexed histories and recovery checkpoints',
-          body: `<ul><li>SQLite saves individual records through a background worker.</li><li>Home reads indexed summaries rather than loading all laps. The first open after an index upgrade can take longer on very large histories; later opens reuse it. Indexes require extra disk space.</li><li>Corrections, deletions and restored backups keep summaries in sync. Finalized results and their lap counters are committed together.</li><li>An abrupt exit can lose activity since the last saved checkpoint. Use normal shutdown when possible and keep regular backups.</li></ul>`
-        },
-        {
-          id: 'multiclass',
-          title: 'Multi-Class Systems',
-          note: 'Entry classes and separate competitions',
+          id: 'setupguide',
+          title: 'The setup guide',
+          note: 'Eight steps from an empty app to a timed run',
           body: `<ul>
-          <li>The class of every entry is picked <b>in its lane on Home</b> and kept with the race setup; the system's driver list is the default.</li><li>Create a system in <b>Race Setup › Multi-Class Systems</b>. Add named, coloured classes. Select the system under <b>Race Setup › Race systems</b>.</li><li>In <b>Database → Slotcars → Basics → Race Class</b>, choose or create a label such as GT3 or Prototype, then save the car. Multi-Class setups list all Race Class labels; only classes with labelled slotcars can enter a new driver-assigned system. Select the competing classes and assign each participating driver to one class. Home offers only assigned drivers and matching slotcars; changing the driver clears an incompatible car. Every driver sharing a team car must be assigned to the same class. Missing assignments or mismatched cars block starting. Existing systems keep their legacy rules until you choose <b>Use driver assignments and matching cars</b> and save.</li><li>Assignments lock at event start, survive lane rotations, and are saved with results. Later database changes do not rewrite history.</li><li>Mixed heats share the track. Separate heats split the existing plan by class, retaining lane assignments; this can add heats and empty lanes. Separate class heats cannot use overall A/B finals.</li><li>One shared race clock and finish rule remain in force. Virtual rivals are comparisons, without official class positions or points.</li></ul>`
+            <li>It shows on <b>Home</b> the first time you open the app: <b>Welcome</b>, <b>Your stages</b>, <b>Drivers</b>, <b>Cars &amp; classes</b>, <b>Timing hardware</b>, <b>Sensor check</b>, <b>Live screens</b> and <b>Test run</b>.</li>
+            <li>Every step can be skipped, and its light opens it again. What you type is kept in the Database, so you never type it twice.</li>
+            <li><b>Live screens</b> shows every monitor the app found. Pick what each one shows and open it, or let phones follow with a QR code.</li>
+            <li>When a step opens another page, a button there brings you back to the guide.</li>
+            <li>No hardware yet? The <b>Test run</b> can use imaginary cars. The stages and drivers you made stay; the test does not count for a record.</li>
+            <li>Start it again under <b>App Settings → Updates and help → Setup guide</b>, or with <b>Run the setup guide again</b> in Find.</li>
+          </ul>`
         },
         {
-          id: 'classlabels',
-          title: 'Managing Race Class labels',
-          note: 'Delete unused labels and clear current assignments',
-          body: `<ul><li>Use <b>Delete class</b> in the Classes folder, or expand <b>Race Class labels</b> on the systems list, to remove obsolete labels. Confirmation shows affected cars, defaults and systems. Deletion clears current links immediately; leaving the editor does not undo it. Recorded results and events already started retain their saved classes.</li><li>Labels with no slotcars remain visible here so you can remove them. Unchecking a class only leaves it out of this system; Delete class removes the shared database label.</li><li>Exporting historical race results includes their saved class definitions. Importing those results adds the required labels to the destination database.</li></ul>`
-        },
-        {
-          id: 'classpoints',
-          title: 'Class points and displays',
-          note: 'Overall and class scores are never combined',
-          body: `<ul><li>Choose overall points, class points, or both. Class positions determine class points. An empty class table uses the heat or championship table. Each class can override it.</li><li>Heat bonuses, best/dropped heats and ties are recalculated inside each class. Championship guests, fastest-lap and pole bonuses, sprint shares, dropped rounds and team rules use their existing rules within the class.</li><li>Award or undo a saved championship session once for every classification. Use the classification selector to preview its class awards and view class season standings.</li><li>The Leaderboard Editor can show overall, one class or grouped classes. Add Class, Class position, Class gap, Class points and Class best lap cells. Results retain the overall Victory Spotlight and show class winners.</li><li>Enable class announcements in both the system and the Audio Set. Class colours are badges; lane colours retain their usual meaning.</li></ul>`
-        },
-        {
-          id: 'virtualrivals',
-          title: 'Virtual Rival Systems',
-          note: 'Recorded opponents linked to drivers',
+          id: 'firstnight',
+          title: 'Your first rally night',
+          note: 'From the first stage to the prize giving',
           body: `<ul>
-          <li>On Home, a free lane's driver list has <b>Add a virtual rival</b>: pick a Rival Setup and its virtual driver is made for you. What a rival still needs is said in its lane.</li><li>In <b>Race Setup › Virtual Rival Systems</b>, choose a saved session, driver and (for heats) one heat. Select a lap range and whether to retain pit laps. Invalid and red-flag laps are excluded.</li><li>The recording is copied into the system: deleting the source session does not break it.</li><li>Create a separate driver in <b>Database › Drivers</b>, choose <b>Virtual</b> and link the system. On Home, choose this virtual driver in a normal lane row. That lane has a <b>Rival Setup</b> selector instead of a car: keep the driver default or choose a saved replay for this race setup. The override does not change the driver in the Database. The replay fills that display lane and ignores sensor input. It must match the track. Keep at least one human driver in each race or heat.</li><li>100% replays original speed; 110% divides lap times by 1.1. Choose finish, repeat, or continue at a reference lap.</li></ul>`
+            <li><b>Days before.</b> Put your stages, drivers and cars in the Database. Choose what times each stage in the <b>Timing Desk</b> and walk a car through the <b>Sensor test</b>. Drive the <b>Demo rally</b> on Home once: it shows the whole night.</li>
+            <li><b>Make the rally.</b> <b>Rally Setup → Events → New rally</b>: five steps for the name, the stages, the entries, the groups and a last check.</li>
+            <li><b>When people arrive.</b> Tick who is here under <b>Check-in &amp; scrutineering</b>. The <b>Event dashboard</b> says what still blocks the start. Print the groups for the wall, and time cards in case the power fails.</li>
+            <li><b>Start the rally</b> opens Hall Control. For every car: call it, let it practise, start it, look at the time and accept it. The big button is always the next thing to do.</li>
+            <li><b>When a slot is over</b>, press <b>Next slot</b>: every group walks to its next stage.</li>
+            <li><b>After the last run.</b> <b>Tools → Final check</b> shows what still needs a look. Wait for protests, then <b>Publish as final</b>.</li>
+            <li><b>Prize giving.</b> The results screens show the winner, the classes and the awards. <b>Export</b> makes the PDF. Then <b>Close this rally</b>, and <b>Back up now</b>.</li>
+          </ul>`
         },
         {
-          id: 'rivalracing',
-          title: 'Racing with virtual rivals',
-          note: 'Clock, classification and physical records',
-          body: `<ul><li>Replay starts with the race clock. Pauses and red flags freeze it; yellow flags keep it running. Sensor first-lap behaviour only applies to physical cars.</li><li>Comparison rivals do not change positions. Competitors receive positions in this race. Optionally let a competitor trigger a leader-finish race.</li><li>Replay restarts each heat. Physical heat and championship points remain separate; virtual rivals earn no competition points. Their Total Time can show this heat, but a cumulative all-heats time is unavailable. Gap widgets support time, estimated laps, or both for lap-based races.</li><li>Fuel, tyres, weather, damage and pit work are already represented by recorded lap times and are not charged again.</li><li>Results keep virtual opponents separately. Their laps never become physical track records, human personal bests or car mileage.</li></ul>`
+          id: 'wrongnight',
+          title: 'When something goes wrong on the night',
+          note: 'A lost device, a wrong time, a tie, no power',
+          body: `<ul>
+            <li><b>A device does not answer.</b> The stage says so. Its key (<b>F1 to F5</b>) times it until the device is back: press when the car crosses each sensor. Or type a stopwatch time with <b>T</b>. Check the cable; a known device connects by itself.</li>
+            <li><b>A wrong time.</b> Click the run and choose <b>Edit time</b>, a penalty, or <b>Void · re-run</b>. Give the reason. The old time stays in the audit trail.</li>
+            <li><b>The wrong car was called.</b> Before it starts: <b>Shift+C</b> and pick the right one; the first car is next again. After its run: give it a re-run.</li>
+            <li><b>Danger on the track.</b> <b>Shift+Esc</b> stops the hall: every stage loses its power and every countdown stops. Also keep a real switch in the track supply within reach.</li>
+            <li><b>The app or the computer stopped.</b> Start it and press <b>Resume the rally</b> on Home. Every accepted time is there. The car that was running shows <b>call it again</b>: press <b>C</b>, or type its stopwatch time with <b>T</b>.</li>
+            <li><b>The power fails.</b> Go on with stopwatches and paper time cards. Later: <b>Tools → Paper time cards</b>.</li>
+            <li><b>A tie.</b> The rulebook decides: the best time on stage 1, else they share the place. <b>Final check</b> shows both.</li>
+            <li><b>A save failed.</b> Press <b>try again</b> in Hall Control. Do not close the rally before it is saved.</li>
+          </ul>`
         },
         {
           id: 'home',
           title: 'The Home tab',
           note: 'The rally of tonight, the hall and the cards',
-          body: `
-        <ul>
-          <li><b>Start the rally</b> shows the rally of tonight with a slot for every stage: who drives, the time, who is next and the timing. The button follows the rally: <b>Start the rally</b>, <b>Open Hall Control</b>, <b>Resume the rally</b>. With no rally yet there is <b>New rally</b>, and four ready-made starts.</li>
-          <li>A stage without timing: <b>Start anyway</b>, or type its times in by hand.</li>
-          <li>The <b>Demo rally</b> runs on the virtual hall, without hardware. Its runs never count for records, and one click deletes it.</li>
-          <li>The three lights in the main bar: <b>Timing</b>, <b>Next run</b> and <b>Sharing</b>. Click them to see what is checked, and what to do about it.</li>
-          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more; with those game systems on also <b>Weather</b> and <b>Tyres available</b>. A rally night, a night with nothing planned and practice each have their own cards.</li>
-          <li><b>Customize</b> sets them up: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
-          <li>When the app stopped during a rally, a note says so. <b>Resume the rally</b> puts every stage back where it was. A car that was running is called again, or its stopwatch time is typed.</li>
-        </ul>`
-        },
-        {
-          id: 'database',
-          title: 'Database',
-          note: 'Tracks, drivers and slot cars',
-          body: `
-        <ul>
-          <li><b>Tracks</b>: a name and the number of lanes are needed. The rest is optional: scale, surface, a picture and the <b>track length</b>. Type the length in (in feet if you chose feet), or let the calculator work it out from the pieces of your track. With a length, the Slotcar Speed widget can show speeds. A <b>lane length modifier</b>, or the length of every lane, gives each lane its own length. A <b>minimum and maximum lap time</b> lets the app ignore crossings that cannot be a real lap.</li>
-          <li><b>Drivers</b>: a name, and if you like a nickname, a three-letter callsign, a date of birth, a country flag and an avatar.</li>
-          <li><b>Teams</b>: drivers who race together (see Teams, below).</li>
-          <li><b>Slotcars</b>: a brand, manufacturer or model, scale, motor, tyres, gearing, weight and pictures. <b>Statistics</b>: a service interval (with a Reset button, and a <b>Service due</b> mark), mileage, wins, deslots and the best lap per track.</li>
-          <li><b>Extra fields…</b> on every list adds fields of your own (text, number, date or pick-list). The forms are in folders you can keep closed.</li>
-          <li><b>View settings</b> (on every page) opens a small bar where you turn the columns of the list, or the rows of the cards, on and off. It is kept for each page and view.</li>
-          <li>Click a <b>row or a card</b> of Slotcars, Tracks or Drivers to see all of it in a window, like a trading card: the main picture, the details, the statistics and (slotcars) the other pictures, which you can click to see large. <b>Edit</b> opens the form.</li>
-        </ul>`
-        },
-        {
-          id: 'garage',
-          title: 'Database lists',
-          note: 'Cards, filters, retire, merge and a club list',
-          body: `
-        <ul>
-          <li><b>The cards</b>: a car without a photo is drawn in its livery with its number, a driver has a helmet and their callsign, a track is drawn with its lanes. Under it are figures from your races: laps, best lap, last raced; races and wins; the record and who holds it.</li>
-          <li><b>The bar on top</b>: Add, the search, filters with counts (Service due, Retired, the lanes), <b>Sort</b>, Cards or List, and <b>⋯</b> for Extra fields, View settings and Refresh.</li>
-          <li><b>⋯ on a card</b>: a car can be <b>duplicated</b> (no number, no laps) or <b>marked serviced</b>; a driver can be <b>retired</b> (their results stay; Home no longer offers them) or <b>merged</b> into another driver who is in the list twice.</li>
-          <li>In the <b>List</b>, tick rows to set the class of cars, mark them serviced, delete them, or retire drivers.</li>
-          <li><b>Import a club list</b> (Drivers) reads a CSV file: Name, Nickname, Callsign, Country. Names already there are skipped.</li>
-          <li>The <b>car editor</b>: The car (livery colours, Can it race?), Motor and gearing (ratio, one motor turn and top speed worked out), In the race, Service (a meter and a log).</li>
-          <li>The <b>track editor</b>: lanes as tiles, <b>Every lane</b> with its length and difference (a box per lane when Measured), a box per sector name. Driver and team editors show <b>On the record</b>.</li>
-          <li><b>Delete</b> a driver with results offers <b>Retire</b> or <b>Merge</b> first; type the name to delete anyway.</li>
-        </ul>`
-        },
-        {
-          id: 'settingsnavigation',
-          title: 'Finding your App Settings',
-          note: 'The Overview, and pages grouped by task',
           body: `<ul>
-          <li>App Settings opens on the <b>Overview</b>: a tile for every page, grouped by task (<b>Look and feel</b>, <b>Race night</b>, <b>Your data</b>, <b>This computer</b>), saying how it stands; an amber dot asks for a look. The Race Director password is under <b>Race Director, Phones and tablets</b>; Database storage under <b>Backups and storage</b>.</li>
-          <li>A page has a side list of its sections; pick one to open it. The settings search, Find and Help links go to where a setting is now.</li>
-          <li>Settings save as you change them. Import, export and backup actions still need their own buttons. Import adds copies; restoring a complete backup replaces the database and asks for confirmation.</li>
-        </ul>`
-        },
-        {
-          id: 'racingrules',
-          title: 'Racing Rules',
-          note: 'Your club’s rules, written once, shown everywhere',
-          body: `<ul>
-          <li><b>Racing Rules</b> is a tab of its own: one text for the whole club, such as your code of conduct or how a deslot is put back.</li>
-          <li>Write with a little formatting: headings, bold, colours, highlights, lists and alignment. It is saved as you type.</li>
-          <li>The rules show on the <b>Racing rules</b> tile of the Live Race tab, and on phones and tablets.</li>
-          <li><b>Export to PDF</b> makes a page to print or hang by the track.</li>
-        </ul>`
+            <li><b>Start the rally</b> shows the rally of tonight with a slot for every stage: who drives, the time, who is next and the timing. The button follows the rally: <b>Start the rally</b>, <b>Open Hall Control</b>, <b>Resume the rally</b>. With no rally yet there is <b>New rally</b>, and ready-made starts such as <b>Club night</b>.</li>
+            <li>A stage without timing: <b>Start anyway</b>, and type its times by hand.</li>
+            <li>The <b>Demo rally</b> runs on the virtual hall, without hardware. Its runs never count for records, and one click deletes it.</li>
+            <li>The three lights in the main bar: <b>Timing</b>, <b>Next run</b> and <b>Sharing</b>. Click one to see what is checked, and what to do about it.</li>
+            <li>The cards show the standings, the next rotation, records to beat, the stages, the last rally and more. <b>Weather</b> and <b>Tyres available</b> are there when the rulebook uses them. A rally night, a night with nothing planned and practice each have their own cards.</li>
+            <li><b>Customize</b> sets them up: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
+            <li>If the app stopped during a rally, a note says so. <b>Resume the rally</b> puts every stage back where it was.</li>
+          </ul>`
         },
         {
           id: 'find',
           title: 'Find (Ctrl K)',
           note: 'Every driver, car, stage, rally, setting and Help topic',
           body: `<ul>
-          <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
-          <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
-          <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
-          <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. Type <b>&gt;</b> to see only the things to do.</li>
-          <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
-        </ul>`
+            <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
+            <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
+            <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
+            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. Type <b>&gt;</b> to see only the things to do.</li>
+            <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
+          </ul>`
         },
         {
-          id: 'copyandorder',
-          title: 'Copying setups and finding records',
-          note: 'Independent copies and alphabetical lists',
-          body: `<ul>
-          <li>Tracks, Drivers and Slotcars appear alphabetically in both List and Grid views. Sorting ignores capital letters and treats numbers naturally: Car 2 comes before Car 10. Slotcars use their displayed brand, manufacturer and model.</li>
-          <li>Use <b>Copy</b> beside Edit to make a separate Race Setup or saved system with the same settings. Copies are named “(copy)”, then “(copy 2)” and so on; edit the copy to rename it. Chosen tracks and linked systems stay selected. The original is unchanged.</li>
-          <li>Some specialised editors call this action <b>Duplicate</b>.</li>
-        </ul>`
+          id: 'practice',
+          title: 'Practice at home',
+          note: 'Drive a stage on your own, against a ghost',
+          body: `<ul><li>Choose the <b>stage</b>, your <b>car</b>, its <b>setup</b> and a <b>ghost</b>, then press <b>Start the run</b> or <b>Space</b>. <b>Esc</b> calls a run off: nothing of it is saved.</li><li>The stage is timed by the board or the keys you chose in <b>App Settings → Timing Hardware</b>, with the same start lights and jump rule as a rally. With <b>Event conditions</b> off the lights are quick and a jump start always starts again.</li><li>The <b>ghost</b> is your practice PB, your event PB, the stage record or a time from a stage file. The difference is exact at every split; between them the car is drawn at the pace of the ghost.</li><li>Every run is saved by itself with its car and setup. Add a note, or <b>Mark as bad run</b>: it stays in the list and counts for nothing.</li><li>Practice times are your own: they <b>never become club records</b>.</li><li>A run on the <b>virtual hall</b> shows how a stage works. Nothing of it is kept.</li><li>Practice waits while a rally is open in Hall Control.</li></ul>`
         },
         {
-          id: 'recordbook',
-          title: 'Record Book',
-          note: 'Track records, the race log, a driver, a correction',
-          body: `<ul>
-          <li><b>Racing Records</b> opens with the <b>track records</b> as cards: the record, who holds it, the car, when it was set. <b>Beaten 4×</b> opens the history of the record: each time it was beaten, by how much and how long it stood. <b>⋯</b> on a card can take the lap out of the records (the lap stays in its race; the next fastest takes over).</li>
-          <li>The <b>bar</b> finds races by name or driver and filters by track, driver, kind (Races, Heats, Practice, Championship) and period. <b>⋯</b> saves the list as a CSV file.</li>
-          <li>The races are listed by <b>month</b>, newest first, with the winner, second and third, and the best lap. Click one to open its full report; <b>Record book</b> takes you back.</li>
-          <li>On the right: a driver's <b>personal bests</b> (and how far from the record), their <b>form</b> in the last races, and <b>Full history</b>: races, wins, podiums, a line of their places and every race.</li>
-          <li><b>Correct the result…</b> in an opened race adds time, takes laps away or puts a car out after the race was saved, with a reason. The order is worked out again and a championship follows it; the report says it was corrected. Heat races and races scored by points cannot be corrected this way.</li>
-        </ul>`
+          id: 'mybests',
+          title: 'Personal bests',
+          note: 'Your best on every stage with every car',
+          body: `<ul><li>One line for every stage, one column for every car. The quickest car on a stage is <b>purple</b>; a time that is also the stage record is <b>gold</b>. Under it is the difference with the stage record.</li><li>Choose <b>Practice</b>, <b>Events</b> or <b>Both</b>.</li><li>Click a time for its splits, the best time of every sector added up (the ideal run), its setup and how the PB came down.</li><li>A stage of another length, or with other laps, starts new personal bests.</li><li><b>Racing as</b>, at the top of the list on the left, is the driver of this computer.</li></ul>`
         },
         {
-          id: 'statistics',
-          title: 'Statistics',
-          note: 'Drivers, cars and tracks in figures',
-          body: `<ul>
-          <li><b>Database › Statistics</b> shows <b>Drivers</b>, <b>Cars</b> and <b>Tracks</b>. On top, <b>the club</b>: races, laps, distance, who won most, the car raced most and the busiest track. Search a name and choose the order; a card opens its page.</li>
-          <li>A <b>driver</b>'s page is the one of the Record Book: figures, form, highlights, cars, tracks, head to head and every race.</li>
-          <li>A <b>car</b>'s page: races, wins, podiums, the average place, laps and distance, its best lap, the distance since its last service, its form, the drivers who raced it and its best lap on every track against the record.</li>
-          <li>A <b>track</b>'s page: the record and how it fell, the average lap, the fastest drivers, the cars and the <b>lanes</b>: each lane's average lap against the others, with a verdict when one lane is clearly slower (worth a look at the braid or the guide slot). Lanes need 5 clean laps to be compared.</li>
-          <li>Pit laps, red-flag laps and laps marked too slow count as laps driven but not in the averages and records.</li>
-          <li><b>Statistics</b> on the card of a slotcar, driver or track, and a driver's name in the Record Book, open these pages.</li>
-        </ul>`
+          id: 'myruns',
+          title: 'Runs and charts',
+          note: 'Every run, its splits and five charts',
+          body: `<ul><li>Choose a stage and a car, the period and the setups. <b>Bad runs</b> are hidden until you ask for them.</li><li><b>Run Trend</b>: every run with the PB as a step and the stage record as a dashed line. <b>Delta to PB</b>: where a run loses time. <b>Run Spread by setup</b>: which setup is quicker and which is steadier. <b>Run Distribution</b>: how often a time came up. <b>Split Heatmap</b>: the time of every sector.</li><li><b>⋯</b> behind a run changes its setup or note, marks it as a bad run, uses it as the ghost or deletes it. A run of a rally can only be changed there.</li><li><b>Save as CSV</b> writes the runs you see for a spreadsheet.</li></ul>`
         },
         {
-          id: 'results',
-          title: 'Results and Records',
-          note: 'What has been driven',
-          body: `
-        <ul>
-          <li>Find <b>Racing Records</b> in the last Database sub-tab, with the championships beside them.</li>
-          <li><b>Track records</b>, <b>Personal bests</b> and <b>Sessions</b> keep the results. Open a session for standings, laps, median and average lap, consistency, speed, distance, pits and penalties.</li>
-          <li>Use <b>Previous</b> and <b>Next</b> to browse each section. Sessions load when opened, with 100 lap times per page. Statistics always include the complete session, and PDF export includes every lap when selected. If records change while browsing, the pages refresh to keep the results consistent.</li>
-          <li>An invalid, removed or out-of-range lap stays visible with a strike-through. It never counts for results records, a Personal Best or a Track Record. This includes the lap interrupted by a red flag.</li>
-          <li><b>View settings</b> chooses table columns. <b>Export to PDF</b> chooses the results, heats, laps and columns to print.</li>
-          <li>A trophy marks a race winner (not in a practice); an adjusted result says so beside the driver. <i>Total time</i> is also available as a Leaderboard sort.</li>
-          <li><b>The screen after a race:</b> the buttons at the bottom right show the result, the title fight, the photo finish or the race story, each as large as the screen. The second screen shows them in turn. More actions are under <b>More</b>.</li>
-        </ul>`
+          id: 'mygarage',
+          title: 'Garage and setups',
+          note: 'My cars, with named setups',
+          body: `<ul><li>The garage has the cars you drove or are the owner of. <b>Add a car</b> takes one from the Database or makes a new one.</li><li>A <b>setup</b> has a name, tyres, gearing, motor, weight, guide and notes. The one <b>on the car</b> is written with every practice run.</li><li>When you change a setup that already has runs, the app asks: save it as a new setup, or change it for the old runs too. With a new one you can compare them.</li><li><b>Setup notes per run</b> shows what you changed and what it did.</li><li><b>Scrutineering</b> compares the fields of the car with the limits of its class. What the app cannot know has a question mark: look at the car.</li><li><b>Laps since service</b> counts practice and rallies.</li></ul>`
         },
         {
-          id: 'scoring',
-          title: 'Scoring explained',
-          note: 'Totals, max time, penalties, ties, points and speed',
-          body: `
-        <ul>
-          <li><b>App Settings → Scoring explained</b> answers seven questions about the results, each with an example you can change.</li>
-          <li>Type other times in <b>Try it</b>, or change a rule under <b>What if the rule was…</b>. Nothing is saved: the numbers come from the same engine that times the rally, so they are what the results would say.</li>
-          <li><b>The rules</b> are the ones of the rally that is open in Hall Control, or the standard rulebook when no rally is open.</li>
-          <li>The total is every stage time added up, penalties included; the lowest total wins. A run that is not finished gets the max time (MT).</li>
-          <li>A tie goes to the car the rulebook puts first, usually the faster one on stage 1. Still equal: the place is shared and the next place is skipped.</li>
-          <li>In the championship only the best rounds count when the rulebook says so; a dropped round is crossed out.</li>
-          <li><b>Save as a sheet…</b> makes one page of all questions, to print for the wall.</li>
-        </ul>`
+          id: 'mystats',
+          title: 'My statistics',
+          note: 'Results, stages that suit me, and rivals',
+          body: `<ul><li>The figures come from the rallies of your club that are over, or that you were in. Practice is not in them.</li><li><b>Which stages suit me</b> is your average gap to the winner of the stage, per type and surface. Max times are left out.</li><li><b>Compare with a rival</b>: stage by stage, green where you were quicker. Only stages where both of you have a time are compared.</li></ul>`
         },
         {
-          id: 'setups',
-          title: 'Race Setup',
-          note: 'Race setups, fuel, penalties, tyres, damage and weather',
-          body: `
-        <ul>
-          <li><b>Race Setups</b> bring together a session's track, format, end rule, systems, screens and audio. The race systems in the side list hold reusable rules; choosing one does not change the others.</li>
-          <li><b>The race</b> chooses the kind (Practice, Race, Heats or Solo), the track, the length and the winner.</li>
-          <li><b>Start and flags</b> holds the start lights (out after at least and at most), the first lap, what happens after a red flag, and Track Call in one place.</li>
-          <li>In <b>Race systems</b> you choose a saved system of each kind, or none.</li>
-          <li><b>Screen and sound</b> chooses the main Timing Page/Race Screen, the Second Display and the Audio Set. <b>Timing hardware</b> holds the track power.</li>
-          <li>The side list: <b>Fuel Systems</b>, <b>Penalty Systems</b>, <b>Damage Systems</b>, <b>Tyre Wear Systems</b>, <b>Weather Systems</b>; the Events: Rotation Setups and Championships; then More. A dot marks a system in use.</li>
-        </ul>`
-        },
-        {
-          id: 'setupwords',
-          title: 'Race Setups in words',
-          note: 'Cards, kinds and the sentence in the form',
-          body: `
-        <ul>
-          <li>Every setup has <b>This race in one line</b>, a sentence with chips that changes with the settings. A section in the rail says <b>Set</b> when it is filled in or changed, and <b>Missing</b> when something essential is missing.</li>
-          <li><b>Table</b> and <b>Comparison rows</b> change the overview. Cards show how the session ends, who wins and the race systems it uses. <b>Start from a kind</b> opens Practice, Race, Heats or Solo already chosen.</li>
-          <li>The left rail opens each section: The race, Heats, Start and flags, Race systems, Screen and sound and Timing hardware. The note beside each row is a quick summary; click it to jump there.</li>
-          <li>Buttons and cards choose a small set of options; switches turn one rule on or off. <b>Used by</b>, below the rail, lists championships that use the setup. Older setups stay compatible.</li>
-        </ul>`
-        },
-        {
-          id: 'types',
-          title: 'Kinds of session',
-          note: 'Practice, Race, Heats and Solo',
-          body: `
-        <ul>
-          <li>A race setup asks for the <b>Kind of session</b> with a card for each.</li>
-          <li><b>Free practice</b>: no finish. It runs until you stop it and ranks the drivers by their best lap; the same best lap: the one who set it first ranks higher.</li>
-          <li><b>Race</b>: over after laps, a distance or a time (<i>The race is over after</i>). Laps or distance: the first to reach them wins; the race ends when the lead car finishes, or when every car has (see Distance races). A time: when it is up every car finishes on its next crossing of the line (that lap counts), and the most laps wins, then the lowest total time (or <i>Cars are compared by</i> Distance, see Time races by distance).</li>
-          <li><b>Heats</b>: several heats, each over after laps, time or distance; the overall result adds the heats up (see Heat races, below).</li>
-          <li><b>Solo</b>: one driver and one car, on any lane (see Solo).</li>
-        </ul>`
-        },
-        {
-          id: 'distance',
-          title: 'Distance races',
-          note: 'Race for a distance, not for laps or time',
-          body: `
-        <ul>
-          <li>A race and the heats of a heat-based race can be limited by a <b>distance</b>: choose it under <i>The race is over after</i> (or <i>Each heat is over after</i>). The laps follow from the length of each lane (Database, Tracks: the track length and the lane lengths). Home says when a track has none.</li>
-          <li>Every lane drives the same distance, so a shorter lane drives more laps. A car is only seen at the line, so it drives whole laps: on to the line after the distance, or to the nearest lap.</li>
-          <li>The first car to drive its distance wins. The others rank by the distance they drove, and a gap is the time between two cars at the same distance. <i>The race may take at most</i> is a safety net.</li>
-          <li>The Layout Editor folder <b>Position and Progress</b> has Distance To Go and Laps To Go. <i>Smoothly</i> counts between two crossings from the lap time; <i>exact</i> changes at the line. They work in any race with laps. The text widgets know {distance}, {distleft}, {lapstogo} and {racedistance}.</li>
-        </ul>`
-        },
-        {
-          id: 'comparedist',
-          title: 'Time races by distance',
-          note: 'Rank a race or heat of a set time by the distance driven',
-          body: `
-        <ul>
-          <li>A race or a heat limited by a <b>time</b> has the setting <b>Cars are compared by</b>: <i>Laps</i> (the standard) or <i>Distance</i>.</li>
-          <li>By distance the car that drove the furthest wins: the laps times the length of its lane (Database, Tracks). A shorter lane takes more laps for the same distance, so this is fairer when the lanes differ. With the same distance, or with laps the same laps, the shortest time wins.</li>
-          <li>The time ends the race as before: when it is up, every car finishes on its next crossing of the line, and that lap counts.</li>
-          <li>Every lane needs a length: Home says when one has none, and the race can not start. The heat results keep the metres of every car, and a saved result says it was ranked by distance.</li>
-        </ul>`
-        },
-        {
-          id: 'heatraces',
-          title: 'Heat races',
-          note: 'How the heats are planned',
-          body: `
-        <ul>
-          <li>A <b>rotation setup</b> takes its lanes from a track and its participants from a race setup's entry list (or drivers you pick). <b>Lane fairness</b> shows who races a lane too often or never, with Even out the lanes.</li>
-          <li><b>How the heats are planned</b> has four choices: you choose the number of heats; <b>every driver races the same number of heats</b> (you say how many); <b>round robin</b>, where every driver meets every other driver (with <i>Give everyone the same number of heats</i> on, a few heats are added so nobody races less than the busiest driver); or <b>lane rotation</b>, where every driver races once in every lane. In every plan the lanes are shared as evenly as possible.</li>
-          <li>To make the plan yourself, choose a <b>Rotation setup</b> in the race setup. Then the settings that plan the heats are not used.</li>
-        </ul>`
-        },
-        {
-          id: 'solo',
-          title: 'Solo',
-          note: 'Just you and one car, on any lane',
-          body: `
-        <ul>
-          <li>Choose <b>Solo</b> as the kind of session in a race setup. On Home pick the driver, the car and the lane it <b>starts on</b>, then <b>Start solo</b>. Every lane counts laps, and it runs until you stop it, like a Free practice.</li>
-          <li>Move the car to another lane and press <b>Switch lane</b>: the Track Call button, <b>Tab</b>, or the button on the race page. With <b>Which lane the car is on</b> set to <b>By itself</b>, SlotForge Rally follows the lane whose sensor sees the car. A lap never runs across a switch: the first crossing on the new lane starts a new lap.</li>
-          <li>In the Layout Editor, set a widget's lane to <b>Followed</b>: in a Solo session it shows the lane the car is on (its best lap is the best on that lane); in other races it keeps its own lane.</li>
-          <li>The results show your laps <b>by lane and car</b>, with the best and the average. To change car, stop (the session is saved) and start Solo again with the other car.</li>
-        </ul>`
-        },
-        {
-          id: 'heatplan',
-          title: 'Heat plan and break',
-          note: 'See, change and time the heats',
-          body: `
-        <ul>
-          <li>The <b>Heat plan</b> on Home has a card for every heat: the number is the lane, and under it stands who waits. <b>Shuffle again</b> makes another plan; the plan you see is the plan that is raced. To swap two drivers, drag one onto the other, or click a place and then another place (a free lane works too). A driver can not race twice in a heat. <b>Reset my changes</b> brings back the plan that was made; other participants or heat settings make a new plan.</li>
-          <li>On the Race tab the <b>Heat list</b> shows every heat with its drivers by lane, the heat that is racing or next, and for a finished heat its winner and the points, laps or times. The <b>Heat List</b> widget shows it on the Live Race page, and the <b>Next Heat</b> widget shows only the drivers of the heat that comes next, with their lanes (before the start, while a heat is racing and between two heats, with the countdown of the break; "Race finished" after the last). <b>Print the heat list</b> (also on Home) makes a PDF sheet. The audio call <b>line-up</b> reads the drivers of the next heat.</li>
-          <li><b>Break between heats</b>: with a number of seconds, the race counts down after each heat (the Race Info widget and the Live Race page show "next heat in 1:30"). <b>The start lights begin by themselves when the break is over</b>, off or on: off waits for Start; Start (Space) always starts the next heat at once, and Stop ends the race.</li>
-        </ul>`
-        },
-        {
-          id: 'rotation',
-          title: 'Rotation setups',
-          note: 'Make your own heat schedule',
-          body: `
-        <ul>
-          <li>Under <b>Race Setup</b>, on the <b>Rotation Setups</b> tab, you make a heat schedule by hand: set the <b>Size</b> (up to 64 <b>participants</b>: <b>Add a participant</b> adds one, and the <b>×</b> in the list of names takes one out) and the <b>lanes</b>, then <b>drag</b> a participant onto a place (heat and lane), or click a participant and then a place. Drag a place onto another, or click two places, to swap them; drag a place back onto the participants to empty it, and a heat by its grip to move it. Each participant has a colour. Pick one to give it a name.</li>
-          <li><b>Groups</b> put some participants in a heat at once. <b>Lock</b> keeps a heat where it is when you shuffle; the <b>⋯</b> button of a heat copies, empties or deletes it. The <b>Tools</b> menu has <b>Shuffle the heat order</b>, <b>Shuffle the lanes</b> and <b>Even out the lanes</b>, and <b>Start from a plan</b> (four plans) fills the heats for you. A warning can come with a button, such as one that adds a heat for participants who race none. Undo and Redo (Ctrl+Z, Ctrl+Y) take a change back.</li>
-          <li>Choose the rotation in a race setup (<b>Rotation setup</b>, in Ends and winner). On the Home tab the participants are the rows (drivers, or teams when you set <b>The participants are</b> to Teams). Tick <b>Not here today</b> for anybody who does not come: the others stay in their places and an empty heat is left out. The track needs as many lanes as the rotation uses. <b>Pick the drivers by name</b> uses the rotation's names. Finals work as in every heat race.</li>
-        </ul>`
-        },
-        {
-          id: 'teams',
-          title: 'Teams',
-          note: 'Drivers who race together',
-          body: `
-        <ul>
-          <li>On the <b>Teams</b> page of the Database you make a team: a name, a picture and its drivers, in the order they take their turn. A driver can be in more than one team. A driver who is deleted leaves his teams.</li>
-          <li>On the <b>Home tab</b> a session with teams (heats whose participants are teams) has a <b>Team</b> on every lane; the driver is then one of the team. A session without teams has no Team choice. The <b>Team Name</b> and <b>Team Picture</b> widgets show the team of the lane (or one team you choose), {team} works in custom texts and audio calls, and the results get a Team column.</li>
-          <li>The participants of a heat race can be <b>teams</b>: choose Teams in the race setup (<b>The heats are raced by</b>) or in the rotation setup (<b>The participants are</b>, which wins). On Home you choose a team and a car for each. In every heat one driver of the team drives: <b>in turn</b>, <b>by lot</b>, or the one you choose before the heat.</li>
-          <li>A driver who is in two teams drives for one of them in a heat. The result has a row per team with the drivers who drove for it; every lap still counts for the driver who drove it.</li>
-        </ul>`
-        },
-        {
-          id: 'damage',
-          title: 'Damage System',
-          note: 'Damage points, and the stop in the pits that repairs them',
-          body: `
-        <ul>
-          <li>A damage system (Race Setup, <b>Damage Systems</b>) gives cars <b>damage points</b>. Every <b>level</b> (Light damage from 3 points, Medium from 6...) says how long the car must stand still on the pit sensor to be repaired, whether it should pit <b>whenever it can</b> or <b>as fast as it can</b>, and can have a deadline in laps. The highest level reached counts. Choose it in the race setup (<b>Damage system</b>); it works in a race and a timed race.</li>
-          <li>Points come from <b>incidents</b> (Contact +2, Hard crash +4: buttons on the race screen, the Race Director page and phones, and -1 to take a point back) and from a <b>deslot</b>: fill in the <b>Deslot time</b> of the track (Tracks, Lap time limits) and every slower lap gives the points of the system.</li>
-          <li>After the stop the damage is gone. The repair can run <b>at the same time</b> as refuelling, or <b>after</b> it. A car that leaves too early keeps its damage; with a penalty system that, and a lap after the deadline, cost penalty points.</li>
-          <li>A level can <b>retire</b> or <b>disqualify</b> the car when it stops in the pits; its laps count until then. A slot car with a <b>Damage factor</b> above 1 takes more damage.</li>
-          <li>The widgets <b>Damage</b> and <b>Repair Timer</b> (Layout Editor, folder <b>Slotcar</b>), {damage} in texts, and the audio folder <b>Damage</b> show and say it. The results list the points, repairs and time in the pits, in a heat race per heat too.</li>
-        </ul>`
-        },
-        {
-          id: 'carfailures',
-          title: 'Car Failures',
-          note: 'Failures that strike a car at random, and the stop that clears them',
-          body: `
-        <ul>
-          <li>A <b>Damage System</b> can have <b>Car Failures</b>: faults that strike a car at random, without a hit. Switch them on in the folder <b>Car Failures</b> of the system (off to begin with). The standard four: Lift and Coast, Slow Puncture, Brakes not working, Engine Failure, Box to Retire (<b>Add the standard failures</b> brings them back).</li>
-          <li>A failure has a <b>name</b>, a <b>level</b> (its rules: pit whenever you can or as fast as you can, a deadline in laps, repair, retire or disqualify), a <b>chance</b> and <b>Stand still (s)</b>, the seconds on the pit sensor that clear it.</li>
-          <li>The chance is that a car gets the failure at some point in the race: 5% is about 1 car in 20. It is rolled at the start, at a random moment between the <b>earliest</b> and <b>latest moment</b> (% of the race), never in the first or last lap; <b>Failures for a car in a race, at most</b> is the limit. A slot car with <b>Failure factor</b> 2 has twice the chance, 0 never has one.</li>
-          <li>A failure adds <b>no damage points</b>. One stop clears it and any damage (the longest job counts, or both after each other, as the damage system says). Leaving early, or a lap late, costs penalty points like damage.</li>
-          <li>On the race screen and the Race Director page the folder <b>Car Failures</b> can <b>Give</b> a car a failure (chosen, or at random) or <b>Clear</b> it; clearing also brings back a car a failure retired.</li>
-          <li>The widget <b>Car Failure</b> (folder <b>Slotcar</b>), <b>{failure}</b> in texts, the audio folder <b>Car Failures</b>, the log and the results show it.</li>
-        </ul>`
-        },
-        {
-          id: 'systemforms',
-          title: 'Penalty, Damage, Weather and Tyre wear systems in words',
-          note: 'The form with a rail, in the colour of the system',
-          body: `
-        <ul>
-          <li>The form of a <b>Penalty</b>, <b>Damage</b>, <b>Weather</b> or <b>Tyre Wear System</b> has the colour of its tab: yellow, red, blue, purple. They stay separate systems.</li>
-          <li>At the top: the name and <b>Ready to use</b> (green) or <b>Give it a name</b> (amber). The note says what the system is, then reads it back to you <b>in plain words</b> while you type.</li>
-          <li>All sections are on one page. The <b>rail</b> is its table of contents: a click scrolls there, and it shows where you are. A dot marks a change (red) or something missing (amber). Penalty: Points and what they cost, Named penalties, and under <b>Only if you need it</b> Disqualification. Damage: The repair stop, Damage levels, Incidents, and under <b>Only if you need it</b> Car failures. Weather: The rain, Tyres, and under <b>Only if you need it</b> Hindering the cars and Track conditions. Tyre wear: Wear, Worn tyres, Pit stops and sets, Warnings, and under <b>Only if you need it</b> Temperature and Weather.</li>
-          <li><b>Used by</b> lists the race setups that use the system. What is stored does not change, so every system opens as it was.</li>
-        </ul>`
-        },
-        {
-          id: 'systemformsmore',
-          title: 'Fuel systems in words',
-          note: 'The same form, in green',
-          body: `
-        <ul>
-          <li>The form of a <b>Fuel System</b> has the same frame as the other systems (see the folder before this one), in the colour of its tab.</li>
-          <li><b>Tank and pit</b> has tank capacity, fuel per lap and refuel speed, with live estimates for a full tank and an empty-to-full stop. <b>Empty tank</b> says what happens when there is no fuel left.</li>
-        </ul>`
-        },
-        {
-          id: 'heatresults',
-          title: 'Heat results',
-          note: 'How the heats add up',
-          body: `
-        <ul>
-          <li><b>How the heats are added up</b> can be <b>Total</b> (all heats), <b>Average</b> (the <b>average per heat</b>, fair when drivers race a different number of heats) or <b>Best heats</b> (<b>only the best heats</b> of every driver). <b>Drop the worst heat</b> takes away each driver's worst heat. With points you can give <b>bonus points for the fastest lap</b> of a heat. <b>A tie is decided by</b> chooses between the other measure, the fastest lap, the most heat wins and the lowest total time.</li>
-          <li><b>The overall winner is</b> follows how the heats are limited. <b>Heats of a time</b>: the most laps wins, then the lowest total time (when the cars are compared by distance: the furthest total distance, then the lowest total time). <b>Heats of laps or a distance</b>: <b>total time, then laps</b>: the lowest total of the finish times wins. Points are there for every kind of heat.</li>
-          <li>A driver who did not finish a heat ranks below those who did, by laps, or, with <b>A heat that is not finished</b> on estimate, gets a finish time worked out from their own average lap. Setups from before 1.65.0 count what they counted.</li>
-          <li>When something other than the standard is chosen, the race screen, the saved results and the PDF report say how the result was counted and show a <b>Result</b> column.</li>
-        </ul>`
-        },
-        {
-          id: 'heatfinals',
-          title: 'Finals',
-          note: 'A final A and a final B after the heats',
-          body: `
-        <ul>
-          <li><b>Finals after the heats</b>: none, a final A, or a final B and a final A. The best drivers of the heat result race the final A, with as many drivers as the track has lanes. The final B is the next group (when at least two drivers are left) and races first. A final has its own length in laps or minutes (0 is as long as a heat).</li>
-          <li><b>What the finals decide</b>: the final places (the heat result only decides who races in which final), or the result of the final is <b>added to the heat result</b>. It is not averaged or dropped. Either way the A final drivers stay above the B final drivers.</li>
-          <li><b>Before a final</b> the race screen asks the drivers to choose their lanes, the best-placed driver first. The last driver gets the last free lane. <b>Pick the rest at random</b> and <b>Clear choices</b> help. The final does not start, also not by itself after a break, before every lane is chosen.</li>
-          <li>The audio sets have two more calls, <b>next final</b> and <b>final finished</b>, and a <b>{final}</b> word.</li>
-        </ul>`
-        },
-        {
-          id: 'totaltime',
-          title: 'Total time',
-          note: 'How long a driver has been racing',
-          body: `
-        <ul>
-          <li>The <b>Total Time</b> widget (Layout Editor, folder <b>Lap Times and Records</b>) shows how long a driver has been racing. It counts up from the start and stops when the car has finished: all its laps or its distance driven, or the time is up and the car has crossed the line. A car that is out keeps the time of its last lap, and a car that is still racing when the race is stopped has the time the race lasted.</li>
-          <li><i>Time of</i> chooses this race or heat, all heats so far (the heats that are done plus the one that is racing, whatever lane the driver raced in) or both.</li>
-          <li><i>Penalties</i> chooses the time the results count (with the time penalties and the corrections of the review) or the time on the clock.</li>
-          <li>In a leaderboard row design it is a column like any other. The leaderboard's <b>Order by</b> has <i>Total time</i> for this race or heat and for all heats so far: the shortest time is on top, and the cars that are still racing, or are out, stay below the cars that finished.</li>
-        </ul>`
-        }
-      ]
-    ],
-    [
-      'Racing',
-      [
-        {
-          id: 'start',
-          title: 'Starting a race',
-          note: 'Lights, flags and the first lap',
-          body: `
-        <ul>
-          <li>A fresh install shows the <b>setup guide</b> on Home: your stages, drivers, cars and classes, what times each stage, a sensor check, commentary, and a test run (without any hardware too: the virtual hall drives imaginary cars). Every step can be skipped, and its light opens it again. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help can start it again.</li>
-          <li>Press <b>Space</b> (or Start). The five lights come on one by one, then go out after a random time between the shortest and longest <b>Start Lights Off Timer</b> values. The race starts as the lights go out.</li>
-          <li>Lights follow the racing flags: green while racing, yellow under yellow and red under a red flag.</li>
-          <li><b>After a red flag</b> is either Start immediately or Countdown Timer. A red-flag interruption marks the affected lap invalid, so it cannot make a fastest lap or record.</li>
-          <li><b>The first lap</b> either starts timing on the first crossing (Formation Lap) or lets the first trigger count as a lap.</li>
-          <li>Track power and the Track Call button follow the behaviour chosen in Start and flags.</li>
-        </ul>`
-        },
-        {
-          id: 'screen',
-          title: 'The race screen',
-          note: 'Keys, buttons and the end of a race',
-          body: `
-        <ul>
-          <li>The race screen shows the chosen timing layout; a different layout can go on a second screen. <b>Simulated cars</b> races without hardware.</li>
-          <li>Keys: <b>Space</b> starts, pauses and resumes. <b>Y</b> yellow flag, <b>R</b> red flag, <b>S</b> stop (it asks once). <b>1 to 8</b> count a lap for that lane without hardware, <b>Shift + 1 to 8</b> send it into the pit, <b>Ctrl + 1 to 8</b> make a call from it.</li>
-          <li><b>Full screen widgets</b> (or <b>F</b>) shows only the widgets, as large as the window allows. <b>Esc</b>, <b>F</b> or the <b>Exit full screen</b> button goes back.</li>
-          <li>A race keeps running when you open another tab. A <b>Race</b> tab with a green dot takes you back to it. The keys above only work on the Race tab. Only one race can run at a time.</li>
-          <li><b>Review laps</b> marks a lap invalid or deletes it during the race. After a race or heat <b>Director's Final Check</b> opens: review laps, disqualify, adjust race time, laps and championship points, then <b>Finalize</b>. <b>Your changes</b> lists every correction and what it did to the place (<b>Undo the last change</b>). A heat can be <b>run again</b>; <b>Delete the whole race</b> also deletes the heats already saved.</li>
-          <li>The second screen, and the finished timing page, show the <b>Results Wall</b> Victory Spotlight until a new race starts. It celebrates the winner and compares the facts chosen in Customization.</li>
-          <li>Coloured Race Director folders offer Track actions, lane cards, Weather and Tyre Change when the race uses them.</li>
-        </ul>`
-        },
-        {
-          id: 'sectors',
-          title: 'Sectors',
-          note: 'Where a car that did not finish was last seen',
-          body: `
-        <ul>
-          <li>When the lead car finishes and the race stops, or you stop the race, the cars that did not finish have driven different laps. With the same laps only the order they crossed the line is known. <b>Sectors</b> say more.</li>
-          <li>Database, Tracks, the group <b>Sectors</b>: the <b>number of sectors</b> and, if you like, a name for each (separated by commas). <b>Sector 1 starts at the timing line</b>, and they follow in the order the cars drive them.</li>
-          <li>In the review, before <b>Finalize results</b>, every car that did not finish has <b>Last seen in</b>: choose its sector. Of two cars with the same laps the one in the <b>later sector</b> ranks higher, but never above a car with more laps (in a race by distance: more distance).</li>
-          <li>Two cars in the same sector: the small <b>arrows</b> put one ahead of the other. A car with no sector ranks behind those with one; with no sector chosen the order is as it was: who crossed the line first.</li>
-          <li>The result keeps it: <i>11 + sector 3</i> in Results and Records and on the PDF.</li>
-        </ul>`
-        },
-        {
-          id: 'director',
-          title: 'Race Director, flags and penalties',
-          note: 'Control the race from anywhere',
-          body: `
-        <ul>
-          <li>The <b>Race Director</b> page (Live Race tab) has Start, Pause, Yellow, Red and Stop, the calls and folders. It also works on a phone or tablet, behind a password.</li>
-          <li>The standard view uses <b>lane cards</b>. In <b>Folders</b> view (App Settings, Rally Director), open <b>Adjust</b>: pick a lane, then press the pads, <b>[+] value [−]</b>: penalty points, damage points, time, laps, championship points, also during the race. Undo takes the last one back. Values and layout: App Settings, Rally Director.</li>
-          <li><b>Penalty points</b> use the selected system’s consequence table: added time, deducted scoring laps, mandatory pit stops or a combination. The highest reached level sets the consequence.; <b>Disqualification and automatic points</b> controls limits and empty-tank points.</li>
-          <li><b>Special penalties</b> are named buttons that add points and/or time, deduct scoring laps or require a pit stop. Older saved Drivethrough and Stop-and-Go rules retain their original behavior.</li>
-          <li>A <b>call from a lane</b> raises the yellow flag and waits for the Race Director, who dismisses it or gives a penalty point.</li>
-          <li>Start and flags chooses Track Call behavior; the retired Yellow flag setup fields are ignored.</li>
-          <li>The Trackmate <b>Trackcall</b> button can raise the flags and switch the track power. You choose how in the race setup.</li>
-        </ul>`
-        },
-        {
-          id: 'lanecards',
-          title: 'Lane cards',
-          note: 'The Race Director, a card for each lane',
-          body: `
-        <ul>
-          <li>The Race Director (race screen and Race Director page) has a <b>card for each lane</b>: the driver and the car, a chip that says how the car is doing (<i>All clear</i>, <i>+5 s</i>, damage, a failure, <i>Disqualified</i>) and a pad for each of penalty points, time, laps, damage points and championship points that the race has. Two lanes: two cards with the log next to them. Three or four lanes: the log is a drawer (<b>Log</b>). A phone shows one lane: pick it above the card.</li>
-          <li><b>[&minus;]</b> and <b>[+]</b> take off or add the <b>first (smallest) value</b> of the list of the pad: 1 point, 5 s, 1 lap, 1 damage point and 1 championship point as the standard. Click the number for the other values and a field for any other amount (<b>Give</b>, <b>Take back</b> or Enter). The lists: App Settings, Rally Director (a race setup can have its own).</li>
-          <li><b>Undo</b> takes the last press back. <b>Penalty</b> gives a special penalty (it costs points), <b>Damage</b> an incident, <b>Failure</b> a failure (chosen or <b>At random</b>, then <b>Give</b>; <b>Clear</b> takes it away). The tyre opens Tyre Change. The weather buttons are in the bar above.</li>
-          <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Rally Director, <b>Lap race</b> brings the old folders back: <b>Adjust</b>, <b>Penalties</b>, <b>Damage</b> and <b>Car Failures</b>.</li>
-        </ul>`
-        },
-        {
-          id: 'fuel',
-          title: 'Fuel and pit stops',
-          note: 'Tanks, refuelling and pit time',
-          body: `
-        <ul>
-          <li>Choose a <b>Fuel System</b> in the race setup. Set the tank, fuel per lap and refuel speed; the form estimates the empty-to-full refuel time. New systems use fixed fuel per lap before race effects.</li>
-          <li>Choose what an empty tank does: warn, stop counting until refuelled or retire. It can also award penalty points.</li>
-          <li>A <b>pit stop</b> starts when a car has stood on its sensor for two seconds. The tank fills while the car is there. Fuel is optional: pit stops work without it.</li>
-          <li>The <b>Fuel</b> widget shows the state; the Leaderboard has a Fuel left column. Fuel bars start green when full and gradually turn yellow, then red as fuel runs low, independently of the app theme. The widget's warning and critical thresholds and colours set the transition points (25% yellow and 10% red by default). Number and picture modes keep their own presentation.</li>
-        </ul>`
-        },
-        {
-          id: 'fuelwidgets',
-          title: 'Fuel Bar styles',
-          note: 'Original, Digital Segments and Reserve Scale',
-          body: `<ul>
-        <li>In Layout Editor, select <b>Fuel Level</b> and open <b>Content</b>. Choose Bar or Bar and number, then the Fuel Bar style. Saved layouts keep <b>Original</b>.</li>
-        <li><b>Digital Segments</b> offers 8–20 blocks and an optional soft, static glow. The last lit block can be partially filled. <b>Reserve Scale</b> adds empty/full markings and a line at your warning threshold.</li>
-        <li>All three work horizontally or vertically. Horizontal bars empty toward the left; vertical bars empty downwards. Values can show litres, percentage, or percentage with litres/capacity. Bar hides the values.</li>
-        <li>Warning text can be shown or hidden; Style default shows it on the new styles. LOW FUEL, CRITICAL and EMPTY use your thresholds. Colours remain independent of the theme.</li>
-        <li><b>Fuel value placement</b> puts the values <b>Over the bar</b> or <b>Above the bar</b>. Neither takes width away from the bar. Selected capacity text remains visible; small Reserve Scale widgets omit scale labels. Existing fonts, backgrounds, borders and accents still apply.</li>
-      </ul>`
-        },
-        {
-          id: 'weather',
-          title: 'Weather',
-          note: 'Rain, tyres and pit stops',
-          body: `
-        <ul>
-          <li>A <b>weather system</b> (Race Setup, Weather Systems) is a spell of rain: it starts after some laps of the leader or minutes, at a random moment, or when the Race Director says so, and lasts as long as you set. Choose one in a race setup (races, timed races and heats).</li>
-          <li>The weather goes <b>Dry</b>, <b>Cloudy</b> (the warning), <b>Wet</b>, <b>Clearing</b> and Dry again. The race screen and the Race Director page show it and what comes next; the Race Director can press the four weather buttons there.</li>
-          <li>Cars change tyres <b>in a pit stop</b>, from the <b>Tyre choice</b> of their slot car (Database, Slotcars) to Wet (or Intermediate) in Cloudy and Wet, and back in Clearing and Dry.</li>
-          <li>In any race, with or without weather, the Race Director can give a car another tyre in the <b>Tyre Change</b> folder (race screen and phone page), for example Soft for Hard. It counts for this race only, unless he ticks the box that changes the slot car in the Database too. With weather only dry tyres can be chosen.</li>
-          <li>When it rains a car on dry tyres has to pit within the laps you set, and when it is dry again a car on Wet tyres has to. Otherwise it gets <b>penalty points</b> (needs a penalty system) and can be <b>hindered</b> (needs a fuel system): more fuel a lap and slower refuelling.</li>
-          <li>The result says what the weather and the tyres did. The audio set has calls for it, and simulated cars change tyres too.</li>
-        </ul>`
-        },
-        {
-          id: 'wxwidgets',
-          title: 'Weather widgets',
-          note: 'Tyres, forecast and conditions on the timing page',
-          body: `
-        <ul>
-          <li>Every weather has its <b>conditions</b>: track temperature, air temperature, wind speed and the direction the wind comes from (Weather Systems, folder Track conditions; Celsius and km/h, or Fahrenheit and mph). They change when the weather does. The audio says them at lights out and after every change, and custom text has them as {variables}.</li>
-          <li>In the Layout Editor, folder <b>Tyres</b>: <b>Current Tyres</b> (the tyre of a lane's car; amber with "Change tyres" when it has to change). Folder <b>Weather</b>: <b>Weather Forecast</b> (the weather now and what comes next, "Rain in 3 laps") and <b>Track Conditions</b> (temperatures, wind speed and an arrow for the wind).</li>
-          <li>They are drawn, or you make <b>picture sets</b> for them in Picture sets (Tyres, Weather, Track conditions). Track Conditions can show your own numbers instead of those of a weather system.</li>
-        </ul>`
-        },
-        {
-          id: 'tyrewear',
-          title: 'Tyre wear',
-          note: 'Tyres that wear out, and the pit stop that changes them',
-          body: `
-        <ul>
-          <li>A <b>Tyre Wear System</b> takes tyre life from 100% to 0%. Choose it in Race systems. It works in races and heats, and in a practice only when enabled. Every heat starts on fresh tyres.</li>
-          <li>Each compound shows <b>Wear per lap</b> and <b>Lasts about</b> at normal pace, before race modifiers. Set a lifespan or fine-tune the wear directly.</li>
-          <li>Weather compares the correct and wrong tyre with a clear graph. Wrong tyres can require a pit, add points or hinder the car; lap times and records are never rewritten.</li>
-          <li>At 0%, choose nothing, points every lap, no counted laps until a pit stop, or retirement. A change takes the pit time you set.</li>
-          <li>Mandatory stops and tyre sets still apply. The <b>Tyre Change</b> folder, <b>Tyre Wear</b> and <b>Available Tyres</b> widgets show the current choice and life.</li>
-        </ul>`
-        },
-        {
-          id: 'penaltytiers',
-          title: 'Escalating pit penalties',
-          note: 'What happens when more points are earned',
-          body: `<ul><li>A higher points tier replaces any lower <b>unserved</b> tier with the new stop duration. It does not queue both durations.</li><li>A completed penalty remains served. Reaching a later tier then creates a new stop. Special Penalties keep their own separate stops and durations.</li><li>During an active stop, time already spent serving the pending tier counts toward its replacement.</li></ul>`
-        },
-        {
-          id: 'tyretemperature',
-          title: 'Tyre temperature & warm-up',
-          note: 'An optional gameplay simulation',
-          body: `<ul><li>Enable <b>Temperature &amp; Warm-Up</b> inside Tyre Wear. Each standard or custom compound has a fresh-set temperature, working range, warm-up per eligible lap, cooling per minute and maximum extra wear when cold or hot.</li><li>Normal laps approach the middle of the working range. Pit, red-interrupted, very slow and yellow laps do not heat tyres. Pits and yellow/red pauses cool toward ambient. By default ambient comes from the Weather System’s air temperature; without Weather, the dry fallback applies. Manual ambient values are also available.</li><li>Temperature adds one wear multiplier, alongside the weather. It does not alter lap times or control track power. The preview uses the same formula as racing; its legend shows only the temperature modifier at the end of the sample run, not total wear.</li><li>A completed tyre change resets temperature, including a zero-time change. An aborted or exhausted-stock change does not. Disabling Tyre Wear freezes temperature. Saved-race recovery preserves the last saved temperature and ignores offline time. Every heat begins on fresh tyres.</li><li>In the Tyre Wear widget options, enable <b>Show simulated temperature and wear effect</b>. Race Director → Tyre Change also displays it. Numbers are always labelled as simulated and shown in Celsius.</li></ul>`
-        },
-        {
-          id: 'customtyres',
-          title: 'Custom tyres',
-          note: 'Create compounds for your club and track',
-          body: `<ul><li>Use <b>Add custom tyre</b> to choose a name, a standard icon and colour, and a Dry, Intermediate or Wet category. Set its life, weather wear and available sets. Custom choices belong to this Tyre Wear System; select the same system in the Race Setup. Choose them as a car's starting tyre or queue them in Race Director → Tyre Change. A queued rain tyre is fitted when the weather calls for its category; otherwise it waits.</li><li>Renaming a tyre keeps its identity. Deleting it affects future races: a car whose saved compound is unavailable starts on Medium. Current races and newly saved results keep their starting definitions.</li></ul>`
+          id: 'stagelibrary',
+          title: 'Stage library',
+          note: 'Your stages, and files to share them',
+          body: `<ul><li>Every stage of the Database, with its records per class and your best. <b>Practise</b> opens it on the practice page.</li><li><b>Export</b> writes a <b>.sfstage</b> file: the layout, sensors, length and picture. You choose whether the records, names and your own runs go with it.</li><li><b>Import a stage</b> shows what is in a file first. When you already have the stage, choose <b>update</b> or <b>keep both</b>.</li><li>Times from a file are shown with the name of who drove them, and can be your ghost. They are <b>never mixed</b> with the records or results of your club.</li><li>A damaged file, or one of another kind, is refused and changes nothing.</li></ul>`
         },
         {
           id: 'rallies',
-          title: 'Rallies',
-          note: 'Stages, entries, check-in, groups and the start',
-          body: `<ul><li>Press <b>New rally</b> in <b>Rally Setup, Events</b>. Five steps ask for the name and rulebook, the <b>stages</b> in tonight's order, the <b>classes and entries</b>, the <b>groups</b> and a last check. Everything can be changed later on the <b>Event dashboard</b>, which also says <b>what still blocks the start</b>.</li><li><b>Entries</b>: one line for every driver with a car. Copy them from an earlier rally or read them from a CSV file. The class, junior and ready-to-run come from the car and the driver; you can change them.</li><li><b>Check-in &amp; scrutineering</b>: tick who is here. With scrutineering on, every car gets the checks of the rulebook. A car that fails is stopped, or only flagged; a second check keeps the first one.</li><li><b>Groups &amp; rotation</b>: drivers who share a car stay together. Drag a driver to another group, or a group to another slot; <b>Undo</b> takes a change back, and <b>Print</b> makes a sheet for the wall.</li><li><b>Parc fermé</b> is off unless the rulebook uses it: it keeps the cars on their own table between runs.</li><li>Until the rally starts it follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy, so a later change does not rewrite a result.</li></ul>`
+          title: 'Events',
+          note: 'Make a rally, step by step',
+          body: `<ul>
+            <li><b>Rally Setup → Events</b> has every rally: this one, the ones to come and the old ones.</li>
+            <li><b>New rally</b> asks five things: <b>Name &amp; rulebook</b>, <b>Stages</b> in tonight's order, <b>Classes &amp; entries</b>, <b>Groups &amp; slots</b> and <b>Check &amp; create</b>. You can change all of it later.</li>
+            <li><b>From a previous event…</b> copies an old rally, so you only change what is different.</li>
+            <li>The <b>Event dashboard</b> shows how far you are and <b>what still blocks the start</b>, with a button to put each thing right.</li>
+            <li><b>Rules of this rally…</b> changes a rule for tonight only. The rulebook stays as it is.</li>
+            <li>Until the start, the rally follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy, so a later change in the Database does not rewrite a result.</li>
+            <li>One rally at a time runs in Hall Control.</li>
+          </ul>`
+        },
+        {
+          id: 'entries',
+          title: 'Entries, check-in and scrutineering',
+          note: 'Who drives which car, and who is here',
+          body: `<ul>
+            <li>An <b>entry</b> is a driver with a car, in one class. A driver can enter more than one car; the rulebook says how many. The Default rulebook allows one in each class.</li>
+            <li>The class, junior and ready-to-run come from the car and the driver. Change them with <b>Change…</b>.</li>
+            <li><b>Copy from another rally…</b> takes over a list. <b>Import entries…</b> reads a CSV file: its first line names the columns, Driver and Car, and if you want Class and No.</li>
+            <li><b>Check in</b> everybody who is here. A car that is not checked in cannot be called. Somebody who does not come: <b>No-show</b>. Somebody who stops: <b>Withdraw…</b>; the times stay, but the car is not classified.</li>
+            <li><b>Scrutineering</b> is off until you switch it on. Then each car gets a checklist: the class, the rear axle, no magnets and so on. The list is in the rulebook, the limits are in the class.</li>
+            <li>A car that fails cannot start until it passes a second check. The Director can let it start; that stays marked.</li>
+            <li><b>Parc fermé</b> keeps the cars on their own table between runs. It is off until you switch it on.</li>
+          </ul>`
+        },
+        {
+          id: 'groups',
+          title: 'Groups and the rotation',
+          note: 'Every group on its own stage, all at once',
+          body: `<ul>
+            <li>A <b>group</b> is a few drivers who go round the stages together, like on a golf course: one stage per time slot. So every stage is in use at the same time.</li>
+            <li><b>Make the groups</b> does it for you. The Default rulebook takes 4 drivers in a group, 25 minutes in a slot and 5 minutes to change over.</li>
+            <li>Drivers who share a car stay in one group. <b>Keep together</b> does the same for two friends.</li>
+            <li>Drag a driver to another group, or drag a group in the rotation to swap it with another. <b>Undo</b> takes a change back. <b>Plan it again</b> makes a new rotation.</li>
+            <li>In a group, another driver goes first on every stage. The arrows change the order of one stage.</li>
+            <li>A slot that is too short for its group is marked, with the minutes it needs.</li>
+            <li><b>Print…</b> makes the groups for the wall, sheets for the marshals, or time cards.</li>
+          </ul>`
         },
         {
           id: 'rulebooks',
           title: 'Rulebooks',
           note: 'Every rule of a rally in one place',
-          body: `<ul><li>The <b>Default rulebook</b> is built in and cannot be changed. <b>New rulebook</b> or <b>Copy</b> in <b>Rally Setup, Rulebooks</b> makes your own.</li><li><b>Simple</b> shows the rules that most clubs use, <b>Advanced</b> all of them. A changed rule shows its default beside it, with <b>Reset</b>. <b>In plain words</b> tells what the rules mean, and <b>Differences</b> lists what you changed.</li><li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally</b>. A stage can have rules of its own too, such as a shorter max time or a flying start (<b>Database, Stages</b>).</li><li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li><li><b>Export</b> makes a file for another club; <b>Import a rulebook</b> reads one.</li></ul>`
+          body: `<ul>
+            <li>The <b>Default rulebook</b> is built in and cannot be changed. <b>New rulebook</b> or a copy, in <b>Rally Setup → Rulebooks</b>, makes your own.</li>
+            <li><b>Simple</b> shows the rules most clubs use, <b>Advanced</b> all of them. A changed rule shows its default beside it. <b>In plain words</b> tells what the rules mean, and <b>Differences</b> lists what you changed.</li>
+            <li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally…</b>. A stage can have rules of its own too, such as a shorter max time or a flying start: open the stage in the Database.</li>
+            <li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li>
+            <li><b>Export</b> makes a file for another club; <b>Import a rulebook</b> reads one.</li>
+          </ul>`
+        },
+        {
+          id: 'defaultrules',
+          title: 'The standard rules',
+          note: 'What the Default rulebook says',
+          body: `<ul>
+            <li><b>Start:</b> 2 practice laps, then a standing start: 5 red lights, a short random wait, green. The clock starts at green.</li>
+            <li><b>Jump start:</b> the first one is a restart. The next one costs 5 seconds.</li>
+            <li><b>Max time:</b> 120 seconds for a stage. A run that is not finished by then, and a breakdown, count as the max time (<b>MT</b>). The voice warns 20 seconds before.</li>
+            <li><b>A stage somebody missed</b> counts as the max time. A <b>DNF</b> on a stage: the car is not classified.</li>
+            <li><b>The winner</b> has the lowest total of all stage times. Times show to 0.01 s, and the total adds up the times as you see them.</li>
+            <li><b>A tie</b> goes to the faster car on stage 1. Still equal: they share the place.</li>
+            <li><b>Late to the line:</b> 10 seconds. <b>Wrong car or set-up</b> (wrong configuration): exclusion.</li>
+            <li><b>Protests:</b> 10 minutes after the last run.</li>
+            <li>Every rule can be changed in a rulebook of your own.</li>
+          </ul>`
         },
         {
           id: 'rallygame',
           title: 'Rally game systems',
           note: 'Service, fuel, tyres, damage and weather',
-          body: `<ul><li>Five systems, all <b>off</b> until your rulebook switches them on (<b>Rally Setup, Rulebooks</b>, or start with <b>New Rally game night</b>). <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li><li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time, and the desk says so when the car is called. A car is closed when it is called on its next stage. Whoever has no card then gets the automatic service (all of it, or only what fits in the service time: never late, but the rest stays damaged), or nothing: a rule of the rulebook.</li><li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li><li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li><li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night. <b>App Settings, Scoring explained</b> has the formulas.</li></ul>`
+          body: `<ul>
+            <li>Five systems, all <b>off</b> until your rulebook switches them on: <b>Rally Setup → Rulebooks</b>. <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li>
+            <li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time. A car is closed when it is called on its next stage.</li>
+            <li>When <b>nobody chooses</b>, the rulebook decides. <b>Automatic</b>: everything is done, and the car can be late. <b>Automatic, within the time</b>: never late, but what does not fit stays damaged. Only there a part at level 3 can be mended by one level instead of as a whole. Or nothing is done.</li>
+            <li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li>
+            <li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li>
+            <li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night.</li>
+          </ul>`
+        },
+        {
+          id: 'phoneservice',
+          title: 'Racers choose on their phone',
+          note: 'The service card on My car',
+          body: `<ul>
+            <li>Off by default. In <b>Live Screens</b>, open <b>Phones on the network</b> and switch on <b>Racers choose on their phone</b>. It needs the page <b>My car</b> and a rally with service, tyres or fuel on.</li>
+            <li>Between two loops <b>My car</b> opens on the <b>Service card</b> of the car that phone follows: tyres, fuel and repairs against the same budget as on your own card. <b>Done</b> sends it.</li>
+            <li>The card is a proposal. Hall Control says how many wait; open the <b>Service park</b> and press <b>Accept</b> or <b>Refuse</b>. The phone shows which. When you choose for the car yourself, your card counts.</li>
+            <li><b>Count at once</b> skips the desk. My car has no login, so anyone on your Wi-Fi can then choose for any car. A card of the desk is still never written over.</li>
+            <li>When the car is called on its next stage nothing can be sent any more, and a card that still waits is too late.</li>
+            <li>Cards that wait are not stored: after a restart of the app the racer sends the card again.</li>
+          </ul>`
         },
         {
           id: 'rallyclasses',
           title: 'Classes',
           note: 'Which cars compete with each other',
-          body: `<ul><li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. Leave a limit empty when it does not matter. A new database has three classes: Classic, 80s &amp; 90s and Modern, all without magnets; Classic and 80s &amp; 90s ask for an inline motor, Modern for an inline or angled one.</li><li>What is not filled in on a car is asked for, never refused: scrutineering looks at it.</li><li>Fill in the year and the rear axle of a car in <b>Database, Slotcars</b>, under Rally, and choose its class. An entry outside the limits of its class is shown in the form of the rally.</li><li>Records are kept per stage and class, and overall.</li></ul>`
+          body: `<ul>
+            <li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. It can also ask for no magnets, an inline motor, or no ready-to-run cars.</li>
+            <li>A new database has three classes. <b>Classic</b>: before 1980, rear axle up to 58 mm. <b>80s &amp; 90s</b>: 1980 to 1999, up to 60 mm. <b>Modern</b>: from 2000, up to 62 mm. <b>Reset to the three eras</b> brings these back.</li>
+            <li>All three are without magnets. Classic and 80s &amp; 90s ask for an inline motor, Modern for an inline or an angled one.</li>
+            <li>Choose the class in the form of the car, and fill in its year and rear axle there. The card of a car shows a <b>Class check</b>. What is not filled in is asked for, never refused.</li>
+            <li>A car outside its class gets a warning at the entry. The rulebook can make that a block.</li>
+            <li>Each class has its own results and its own records.</li>
+            <li>The same classes are under <b>Rally Setup → Classes</b> and <b>Database → Classes</b>.</li>
+          </ul>`
         },
         {
           id: 'rallychampionships',
           title: 'Championships',
-          note: 'Rounds, points and the drivers',
-          body: `<ul><li>Make one in <b>Rally Setup, Championships</b>. Every <b>round</b> is a rally, or a date that is still to come.</li><li>The points, the dropped rounds and the ties come from its <b>rulebook</b>. A round that was driven without this app can get its points with <b>Give points</b>.</li><li>Leave the list of <b>drivers</b> empty and everybody scores; with a list, somebody else is a guest.</li><li>The standings are here, and in Results after every round.</li></ul>`
+          note: 'Rounds, points and the season',
+          body: `<ul>
+            <li>Make one in <b>Rally Setup → Championships</b>. Every <b>round</b> is a rally, or a date that is still to come.</li>
+            <li>The rules come from its <b>rulebook</b>. In the Default rulebook the first three get 25, 20 and 16 points, and the best 4 rounds count. A dropped round is crossed out.</li>
+            <li>A tie: most wins, then most second places, then the best last result.</li>
+            <li>A round you drove without this app can get its points with <b>Give points</b>.</li>
+            <li>Leave the list of <b>drivers</b> empty and everybody scores. With a list, somebody else is a guest.</li>
+            <li>A round counts for good when its results are final. Rallies on the virtual hall never count.</li>
+            <li>The table is here, in Results, and under <b>Database → Championship standings</b>.</li>
+          </ul>`
         },
         {
-          id: 'championships',
-          title: 'Championships of lap races',
-          note: 'Rounds, sessions and a roster of drivers',
-          body: `
-        <ul>
-          <li>A championship of lap races has <b>rounds</b> (a name, a track and a date if you want) and the <b>sessions</b> of every round, each driven with one of your race setups. A new round starts with the sessions of the round before it.</li>
-          <li>The kind of a session (Practice or Race) comes from its race setup. A race counts for 100%, 50% (a sprint) or no points.</li>
-          <li>The <b>roster</b> holds the drivers, each with a team and the round he joins in.</li>
-          <li>Every round has a <b>date</b> (picked; a date typed before is read). <b>The season</b> shows the rounds on a line with today. <b>Fill the dates</b> gives the rounds without one a date every week, 2 weeks or month; <b>Save the calendar (.ics)</b> makes a file for a phone or a calendar app.</li>
-          <li>On <b>Home</b>, choose the championship in <b>Start a race</b>, under the name of the race setup (<b>None</b> is a normal race). Its card shows the round that is next and loads the next session with one click; <b>Another session</b> loads any other. It fills the race setup and the lanes, and nothing starts until you press <b>Start race</b>. Roster drivers come first in the driver boxes; others drive as guests.</li>
-          <li>The race says <b>Counts for</b> the championship on Home, the race screen and in Results and Records. A session is driven when its race is saved.</li>
-          <li>The points, the bonuses, the dropped results and the standings are in the next folder, <b>Championship points</b>.</li>
-        </ul>`
+          id: 'racingrules',
+          title: 'Racing Rules',
+          note: 'Your club’s rules, written once',
+          body: `<ul>
+            <li><b>Racing Rules</b> is a tab of its own: one text for the whole club, such as your code of conduct or how a car is put back on the track.</li>
+            <li>Write with a little formatting: headings, bold, colours, highlights, lists and alignment. It is saved as you type.</li>
+            <li><b>Export to PDF</b> makes a page to print or hang by the stages.</li>
+            <li>The rules that work out the results are somewhere else: in the <b>rulebook</b> of the rally.</li>
+          </ul>`
         },
         {
-          id: 'championshippoints',
-          title: 'Championship points',
-          note: 'Table, bonuses, drops, teams and standings',
-          body: `
-        <ul>
-          <li><b>Points</b> in a championship (Race Setup, Championships) is the table: start from a ready-made one or <b>My own</b>, change any place and what the rest get. <b>One point per car beaten</b> needs none.</li>
-          <li><b>Bonuses</b>: fastest lap (only in the first places you set) and a point for starting. A car that is out gets no points for its place.</li>
-          <li><b>Dropped results</b> take away the worst rounds. <b>Teams</b> count the best drivers of a team, all of them, or no team standings. A tie goes to the most wins or the last round.</li>
-          <li>A race at 50% (a sprint) gives half of the points, rounded as you choose. A driver not in the roster is a guest: no points, and the drivers behind move up (can be switched off).</li>
-          <li>Finalize puts the points of a race in the standings (a second run of a session replaces the first). <b>Undo</b> takes them out, <b>Award these points</b> puts them back, and <b>Do not count this race</b> keeps the result but offers the session again on Home.</li>
-          <li><b>Races of teams</b> (team heats) are scored: the team gets the points of its place once; its drivers the same, a share by laps, or nothing (a minimum share of laps).</li>
-          <li>Results and Records, <b>Championships</b>: Drivers, Teams and Rounds, with <b>Export to PDF</b>. Home shows who leads ("Maria leads by 5") and the top five.</li>
-          <li><b>Adjust points…</b> gives or takes points with a reason: in the standings, the <b>Adj.</b> column and the PDF.</li>
-        </ul>`
+          id: 'database',
+          title: 'Stages',
+          note: 'What a stage is, and the form behind it',
+          body: `<ul>
+            <li>A stage has a <b>name</b>, a <b>length</b> and a <b>type</b>. <b>Lap loop</b>: a number of laps on one lane. <b>Point-to-point</b>: from a start beam to a finish beam, such as a hillclimb. <b>Two-lane crossover</b>: one lap is both lanes. <b>Long loop</b>: one lap that takes minutes.</li>
+            <li><b>Start &amp; finish</b>: a standing or a flying start, and where the clock stops. <b>Sensors</b>: what times the stage, and any split beams between.</li>
+            <li><b>Max time</b> and <b>Other rules</b>: only when this stage differs from the rulebook. A stage that takes two minutes to drive needs more than the standard 120 seconds.</li>
+            <li>Give the length along the slot, in metres. With it and the scale the app can work out the speed.</li>
+            <li><b>Artwork</b>: a colour, a code of two or three letters, a picture and a map for the screens.</li>
+            <li>When you change the laps, the type or the start, the stage gets new records. The old ones stay in the Record Book.</li>
+          </ul>`
+        },
+        {
+          id: 'stagetest',
+          title: 'Stage test',
+          note: 'Does every sensor of a stage see the car?',
+          body: `<ul>
+            <li>Choose a stage and push or walk a car through it. Each sensor lights when it sees the car, in the order of the stage.</li>
+            <li>A sensor that stays dark, or lights in the wrong place, is named, with what to look at.</li>
+            <li>While a rally is open you can only test its own stages. Do it before the first car.</li>
+            <li>The same test for the whole hall is under <b>App Settings → Timing Hardware → Sensor test</b>.</li>
+          </ul>`
+        },
+        {
+          id: 'garage',
+          title: 'Cars',
+          note: 'The cars, their class and their service',
+          body: `<ul>
+            <li>The <b>card</b> of a car shows its picture, or its livery with its number. Click it for its statistics, its best time per stage and the class check.</li>
+            <li>For a rally the form has the <b>class</b>, the year the real car first rallied, the rear axle, magnets, the motor and ready-to-run. The class check uses them.</li>
+            <li><b>Setups</b> in the form name the tyres and gearing you change between stages, such as Snow or Tarmac.</li>
+            <li><b>⋯</b> on a card: duplicate a car, or mark it serviced. A car with a service interval shows <b>Service due</b> in time.</li>
+            <li>In the <b>List</b>, tick rows to set the class of several cars at once.</li>
+            <li><b>Extra fields…</b> adds fields of your own. <b>View settings</b> chooses what the list or the cards show.</li>
+          </ul>`
+        },
+        {
+          id: 'drivers',
+          title: 'Drivers',
+          note: 'Names, pictures, juniors and people who stop',
+          body: `<ul>
+            <li>Only a name is needed. A nickname, a three-letter callsign, a country flag and a picture are extra; the screens and the voice can use them.</li>
+            <li>With a date of birth and a rulebook that goes <b>by age</b>, the app knows who is a junior. Otherwise you tick it at the entry.</li>
+            <li>Click a driver for the runs, the stage wins, the best time per stage and every rally.</li>
+            <li><b>Retire</b> somebody who stops: the results stay, but you are not asked about them again. <b>Merge with another driver…</b> joins two cards of the same person.</li>
+            <li><b>Import a club list</b> reads a CSV file with Name, Nickname, Callsign and Country. Names you already have are skipped.</li>
+          </ul>`
+        },
+        {
+          id: 'teams',
+          title: 'Teams',
+          note: 'Drivers who score together',
+          body: `<ul>
+            <li>A team has a name, a picture and its drivers. A driver can be in more than one team.</li>
+            <li>In a rally everybody drives for their own time. A team scores in a <b>championship</b>, when its rulebook has the <b>Team table</b> on. The best 2 drivers count, unless you change that.</li>
+            <li>The <b>Team Name</b> and <b>Team Picture</b> widgets show the team of the car on a stage. The voice can say it with {team}.</li>
+            <li>A driver who is deleted leaves the team.</li>
+          </ul>`
+        },
+        {
+          id: 'makers',
+          title: 'Car make logos',
+          note: 'One logo for every car of a make',
+          body: `<ul>
+            <li>The makes come from the <b>Manufacturer</b> of your cars. Fill that in first.</li>
+            <li><b>Choose…</b> adds a logo. An SVG file, or a PNG with a see-through background, looks best.</li>
+            <li>Every car of the make then shows it, and so does the <b>Car Make Logo</b> widget.</li>
+            <li>No logos come with the app.</li>
+          </ul>`
+        },
+        {
+          id: 'recordbook',
+          title: 'Record Book',
+          note: 'The fastest run per stage and class',
+          body: `<ul>
+            <li>One table: a row for every stage, a column for every class, and one for <b>Overall</b>. Click a time to see how the record fell, and the best time of every car.</li>
+            <li>The first accepted run on a stage is its first record. The time that was driven counts, without penalties. A max time and a run with a jump start never count.</li>
+            <li>Another number of laps, type or start has records of its own.</li>
+            <li><b>Tonight’s</b> shows only the stages of the open rally. Practice bests are kept apart from the records.</li>
+            <li>Rallies on the virtual hall never set a record.</li>
+            <li>Search a driver or a car to see only their records. The list can be saved as a CSV or a PDF.</li>
+          </ul>`
+        },
+        {
+          id: 'pastrallies',
+          title: 'Rally results and championship standings',
+          note: 'Every rally of the club',
+          body: `<ul>
+            <li><b>Rally results</b> lists every rally that was driven, with the winner, the total and the class winners. Open one for its standings, the matrix, the audit trail and the exports.</li>
+            <li>Rallies on the virtual hall are not in this list.</li>
+            <li><b>Championship standings</b> shows the season: a column for every round, the points and the gap. Choose drivers, juniors, teams or a class where the championship has them.</li>
+            <li>A round that is not final yet is marked provisional.</li>
+            <li>Rounds and points are changed under <b>Rally Setup → Championships</b>.</li>
+          </ul>`
+        },
+        {
+          id: 'statistics',
+          title: 'Statistics',
+          note: 'Drivers, cars and stages in figures',
+          body: `<ul>
+            <li>Choose <b>Drivers</b>, <b>Cars</b> or <b>Stages</b>, search a name, or sort by another column. Click a name for its own page.</li>
+            <li><b>Drivers and cars</b>: rallies, runs, stage wins, class wins, max times, the average gap and the records they hold.</li>
+            <li><b>Stages</b>: the record, the average, how far the times are apart, and the max times.</li>
+            <li>Runs count as soon as they are accepted. Wins, places and gaps count when a rally is final.</li>
+            <li>Practice and rallies on the virtual hall never count.</li>
+          </ul>`
+        }
+      ]
+    ],
+    [
+      'The rally night',
+      [
+        {
+          id: 'hallcontrol',
+          title: 'Hall Control',
+          note: 'Every stage of the rally on one page',
+          body: `<ul>
+            <li>Hall Control opens when you start a rally. The <b>bar on top</b> says what every stage is doing and what needs you first.</li>
+            <li>Each stage has a <b>desk</b>: the car, the clock, the next car, and ten buttons. The lit button is the next thing to do. A button you cannot use now is dimmed.</li>
+            <li>One desk has the keys. Choose it with a click or <b>Ctrl+1</b> to <b>Ctrl+5</b>. <b>All stages</b> shows them together; the number of a stage shows it large.</li>
+            <li><b>Next slot</b> sends the groups to their next stage. A group that is not done stays where it is, and the next group waits for it.</li>
+            <li><b>Announce</b> reads out the standings. <b>Run screen</b> fills the screen with the stages, for a guest or a second monitor. For a TV of its own, use <b>Live Screens</b>. <b>Hall stop</b> takes the power off every stage.</li>
+            <li><b>Tools</b> has the rest: call another car, paper time cards, close a stage, results, the final check, the audit trail, the whole rotation, the voice, and <b>Close this rally</b>.</li>
+            <li>You can open other pages while the rally runs. The <b>Hall Control</b> tab and the strip on top bring you back.</li>
+          </ul>`
+        },
+        {
+          id: 'run',
+          title: 'A run from call to result',
+          note: 'What a desk does, step by step',
+          body: `<ul>
+            <li><b>Call car</b> (C): the next car of the group is called by the voice. Not there? <b>C</b> again repeats the call. The Default rulebook also repeats it after 90 seconds.</li>
+            <li><b>Practice</b> (P): the practice laps. They never count. The number of laps is in the rulebook.</li>
+            <li><b>Start</b> (Space): the red lights, then green. With a flying start the button says <b>Arm</b>, and the first crossing starts the clock.</li>
+            <li><b>Jump start</b>: the desk stops the car and waits for <b>Restart</b>. Next time it is a penalty.</li>
+            <li><b>Running</b>: the clock, the splits, the gap to the best, and the seconds to the max time. <b>Max time</b> (B) is for a breakdown. <b>Note</b> (M) keeps what the marshal saw.</li>
+            <li><b>Finished</b>: the time shows as provisional. <b>Accept</b> (Enter) makes it count. <b>Next car</b> (N) accepts it and calls the next.</li>
+            <li><b>Stopped by the marshal</b>: the power is off, the clock goes on. <b>Continue</b>, or give a <b>Re-run</b> with a reason.</li>
+            <li>When every run of a stage is done: <b>Tools → Close this stage</b>. Its power goes off. <b>Reopen this stage</b> is in the same place.</li>
+          </ul>`
+        },
+        {
+          id: 'hallkeys',
+          title: 'The keys of Hall Control',
+          note: 'Run a stage without the mouse',
+          body: `<ul>
+            <li><b>For the desk with the keys:</b> <b>C</b> call, <b>P</b> practice, <b>Space</b> start, <b>Esc</b> stop, <b>B</b> max time, <b>Enter</b> accept, <b>R</b> re-run, <b>N</b> next car, <b>M</b> note, <b>T</b> type a time.</li>
+            <li><b>Which desk:</b> <b>Ctrl+1</b> to <b>Ctrl+5</b>, or <b>Tab</b> for the next one. <b>Shift+C</b> calls another car.</li>
+            <li><b>The hall:</b> <b>G</b> next slot, <b>A</b> announce, <b>F11</b> run screen, <b>Shift+Esc</b> hall stop.</li>
+            <li><b>Timing by key:</b> <b>F1 to F5</b> are stages 1 to 5, whichever desk has the keys. One key is every sensor of its stage in turn. With <b>Ctrl+Shift</b> it takes the last press back; with <b>Ctrl</b> it types a time.</li>
+            <li>The timing keys work when the device of the stage fails. You can set them to always or never, and choose other keys: <b>App Settings → Timing Hardware → Keyboard backup</b>.</li>
+            <li><b>Shift+F1</b> opens this Help.</li>
+          </ul>`
+        },
+        {
+          id: 'corrections',
+          title: 'Typing and correcting a time',
+          note: 'A stopwatch time, a penalty, a re-run',
+          body: `<ul>
+            <li><b>Type time</b> (T) takes a time from a stopwatch: <b>27.10</b>, <b>1:02.34</b>, or laps added up, <b>12.10+11.86</b>. A typed time is marked <b>M</b> in every result.</li>
+            <li><b>To correct a run</b>, click it in Hall Control or in Results. <b>Edit time</b> changes the time, <b>Time penalty</b> adds or takes off seconds, <b>Void · re-run</b> lets the car run again, <b>Max time</b> and <b>DNF</b> do what they say. <b>More</b> has Did not start, Excluded and an earlier attempt.</li>
+            <li>The window shows the <b>beams as the board saw them</b>, so you can see what went wrong, and <b>what this changes</b> in the places before you save.</li>
+            <li>Every change asks for a <b>reason</b>. The old value stays in the <b>Audit trail</b> (Tools), where <b>Undo last</b> takes the last change back.</li>
+            <li><b>Paper time cards</b> (Tools) types a whole stage at once: a time, MT, DNF or DNS for each car.</li>
+          </ul>`
+        },
+        {
+          id: 'results',
+          title: 'Results',
+          note: 'Standings, stage times, awards and exports',
+          body: `<ul>
+            <li>Open them with <b>Tools → Results</b> in Hall Control. An old rally: <b>Database → Rally results</b>. Everything is <b>Provisional</b> until the final check.</li>
+            <li><b>Standings</b>: overall, per class or per group. While groups have driven different stages, only the stages they all have are compared.</li>
+            <li><b>Stage matrix</b>: every car and every stage in one table. <b>MT</b> is a max time, <b>M</b> a typed time, <b>R</b> a re-run.</li>
+            <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it.</li>
+            <li><b>Side awards</b>: best junior, best ready-to-run car, and the others your rulebook has on.</li>
+            <li><b>Championship</b>: the points after this round.</li>
+            <li><b>Export</b>: the rally report and time cards as PDF, a CSV file for a spreadsheet, and a picture or a text table to post online.</li>
+          </ul>`
+        },
+        {
+          id: 'finalcheck',
+          title: 'The final check',
+          note: 'From provisional to final',
+          body: `<ul>
+            <li>Open <b>Final check</b> in Results, or <b>Tools → Final check</b>. It goes through the night for you: runs without a time, runs not accepted, penalties, protests, max times, typed times, changes, scrutineering and ties.</li>
+            <li><b>Green</b> is good. <b>Amber</b> asks you to look. <b>Red</b> stops the publication until it is settled.</li>
+            <li><b>Your changes</b> lists what the Director changed, with the reason and what it did to the places.</li>
+            <li><b>A tie</b> shows both cars side by side and the rule that decided.</li>
+            <li><b>A protest</b>: note it, and the results wait until it is settled. The Default rulebook gives 10 minutes for it.</li>
+            <li><b>Publish as final</b> locks the rally, and its round counts for the championship.</li>
+            <li>A mistake after that? <b>Unlock</b> asks for a reason, and the results are provisional again. Publish them again when you are done.</li>
+          </ul>`
+        },
+        {
+          id: 'scoring',
+          title: 'Scoring explained',
+          note: 'Totals, max time, penalties, ties, points and speed',
+          body: `<ul>
+            <li><b>App Settings → Scoring explained</b> answers questions about the results, each with an example you can change.</li>
+            <li>Type other times in <b>Try it</b>, or change a rule under <b>What if the rule was…</b>. Nothing is saved. The numbers come from the same engine that times the rally.</li>
+            <li><b>The rules</b> are the ones of the rally that is open in Hall Control, or the Default rulebook when no rally is open.</li>
+            <li>The total is every stage time added up, penalties included; the lowest total wins. A run that is not finished gets the max time (MT).</li>
+            <li>A tie goes to the car the rulebook puts first, usually the faster one on stage 1. Still equal: the place is shared and the next place is skipped.</li>
+            <li>In the championship only the best rounds count when the rulebook says so; a dropped round is crossed out.</li>
+            <li><b>Save as a sheet…</b> makes one page of all questions, to print for the wall.</li>
+          </ul>`
+        },
+        {
+          id: 'director',
+          title: 'Rally Director',
+          note: 'Penalty steps, and the Director on a phone',
+          body: `<ul>
+            <li>The <b>Director</b> is the person who runs the rally in Hall Control. Corrections, penalties and the final check are the Director's.</li>
+            <li><b>Penalty steps</b>: the seconds on the buttons of <b>Time penalty</b> when you correct a run. The standard is 5, 10 and 30. Type up to 6 values, with commas.</li>
+            <li><b>Phones and tablets</b>: the password for the Director's page on another device. Without a password that page stays closed to other devices.</li>
+            <li>A <b>QR code</b> lets one phone in without typing the password.</li>
+          </ul>`
         }
       ]
     ],
@@ -659,643 +495,445 @@ const Help = (() => {
         {
           id: 'custom',
           title: 'Customization',
-          note: 'Layouts, results, audio and widgets',
-          body: `
-        <ul>
-          <li><b>Layout Editor</b> makes the Timing Page/Race Screen and a separate Second Display. Drag, resize, align, layer, copy, Undo and Redo widgets for lap times, flags, fuel, speed and more.</li>
-          <li><b>Leaderboard Editor</b> arranges row designs used by widgets and the Live Race Leaderboard grid.</li>
-          <li><b>Race Results Screen</b> picks the look of the screen after a race.</li>
-          <li><b>Results Wall</b> configures the finished-race <b>Victory Spotlight</b>: choose the large featured fact, optional supporting facts and a TV-size comparison chart. Laps, Total time driven, Gap to leader, Heat points and live Championship points are available when the race has them. For five or more results, choose either cards or <b>Victory Spotlight + leaderboard rows</b>, then choose a design made in the Leaderboard Editor. The winner stays featured and the complete classification—including first place—uses that row design. If the design is deleted, results safely return to cards.</li>
-          <li><b>Audio sets</b> chooses what the race says. <b>Picture sets</b> stores picture sets for lights, flags, fuel, avatars, tyres, weather and track conditions; anything left empty is drawn by the app.</li>
-          <li>An Avatar widget uses the driver's picture, then its lane avatar. Widget titles and values can align left, centre or right; the widget content scales to fit the available space.</li>
-          <li><b>Widget Builder</b> composes values, icons, meters and standard widgets. Simple text and image widgets remain available.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetworkshop',
-          title: 'Widget Workshop',
-          note: 'Where a widget is used, Add to a layout, Simple or Canvas, Play a race, the Fuel Strip',
+          note: 'Layouts, rows, the results screen, sound and pictures',
           body: `<ul>
-          <li>The Widget Builder shows every widget as a card on a race screen, with <b>Used in</b>: the layouts and leaderboard rows that have it.</li>
-          <li><b>Add to a layout…</b> puts the widget on a layout you choose (at the top left; a per-driver widget on the next lane that does not have it yet). Move it in the Layout Editor.</li>
-          <li>When you save a widget that layouts use, it asks to <b>update</b> them: their copies take the new content and keep their place and size. Choose <b>Keep their copies</b> to leave them as they are.</li>
-          <li><b>Simple / Canvas</b> beside Save: a simple text widget becomes a canvas with one text block, and a canvas with one text block becomes simple again.</li>
-          <li>The preview shows all eight lanes in their colours. <b>Play a race</b> lets the sample values move like a real race: laps, lap times and fuel.</li>
-          <li>A picture rule can have more conditions with <b>+ and…</b>: all of them must hold (a trophy when the position is 1 and more than 5 laps are done).</li>
-          <li><b>Fuel Strip</b>: the Fuel widget as a slim strip with FUEL, a bar from green to the fuel colour and the value. Pick Fuel Strip in the Layout Editor (Slotcar), or choose Fuel Strip as the Fuel Bar style of a Fuel Level widget.</li>
-        </ul>`
+            <li><b>Layout Editor</b> makes the pages of your screens from widgets. <b>Leaderboard Editor</b> designs one row of the standings.</li>
+            <li><b>Chart Editor</b> and <b>Widget Builder</b> make charts and widgets of your own, to use in any layout.</li>
+            <li><b>Rally Results Screen</b> chooses what shows after the rally.</li>
+            <li><b>Audio sets</b> holds what the voice says. <b>Picture sets</b> holds your own pictures; what you leave empty is drawn by the app.</li>
+            <li><b>Plugin Pages &amp; Tools</b> has what plugins add.</li>
+            <li>You do not need any of it for a rally: the app comes with layouts, a results screen and a voice.</li>
+          </ul>`
         },
         {
-          id: 'widgetcomposer',
-          title: 'Widget Builder',
-          note: 'Content blocks, live preview and conditional states',
+          id: 'rallylayouts',
+          title: 'Rally layouts and stages',
+          note: 'Ready-made layouts, which stage a widget shows, and the sample rally',
           body: `<ul>
-        <li>Choose <b>New canvas widget</b> to start blank. The Starting point menu offers Driver Card, Timing Bar, Pit &amp; Strategy and Race Overview templates. Choose one lane or the whole race.</li>
-        <li>Add values, text, pictures, icons, progress bars, rings, gauges or standard widgets. Drag blocks anywhere on the Free Canvas and resize using their handles. Click the preview or structure list to select a block. Rows, columns and grids remain available inside a group.</li>
-        <li><b>Available values</b> expands into coloured, searchable groups. Choose a value directly or insert it into combined text. Missing numeric readings show a dash, not zero.</li>
-        <li>States use the first matching rule. Match all or any conditions to hide a block, replace text, change an icon or its emphasis. The preview identifies the matching rule; hidden blocks stay outlined while editing.</li>
-        <li>Test compact sizes, long names, pit stops and missing data. Preview samples never change a race. If the content is crowded, enlarge it or use fewer blocks.</li>
-        <li>Save, then add from <b>My widgets</b>. Each layout receives an independent copy. Backgrounds, gradients, accents, borders, depth and text settings use the normal Layout Editor controls. The Builder saves content, not preview appearance.</li>
-      </ul>`
+            <li>Nine <b>ready-made layouts</b> are in the list the first time you open it. Change them as you like: they are never overwritten. One you deleted comes back with <b>Put back the ready-made layouts</b>.</li>
+            <li>The <b>Rally</b> folder is the first in the widget list. A widget about one stage asks <b>Which stage</b>: <b>a fixed stage</b>, <b>this screen's stage</b> (set per screen in Live Screens) or <b>follow the active stage</b>, which jumps to the stage where something just happened.</li>
+            <li><b>Duplicate for next stage</b> copies the selected widgets and moves a fixed stage on by one: one tile becomes a row of tiles. <b>Guidelines</b> divide the page for 1, 2, 4, 5, 6 or 8 stages.</li>
+            <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty, and the side panel says why.</li>
+            <li><b>Try it</b> plays a sample rally at ten moments: a car to the line, the countdown, running, a split, the finish, max time, a DNF, between cars, a group change and the rally finished. Nothing is saved.</li>
+            <li>The other folders hold single values of the car on a stage: names, the car, lap times, splits, places, gaps and deltas. <b>Any Value of the Rally</b> shows every value of the list, also in a leaderboard row.</li>
+            <li><b>Stage highlights</b> (under Stage states) flash a widget at a split, a finish, a class best, a stage best, a new leader and max time, each in its own colour.</li>
+          </ul>`
         },
         {
-          id: 'widgetfreecanvas',
-          title: 'Widget Builder: arranging your canvas',
-          note: 'Drag, resize, group, align and lock',
+          id: 'rallywidgets',
+          title: 'The widgets of a rally',
+          note: 'What is in each folder of the widget list',
           body: `<ul>
-        <li>Drag an element to move it. Eight handles resize its box; values and labels fit together inside it. Position and size use percentages, so your arrangement scales with the widget.</li>
-        <li>Use <b>Snap</b> with a 1%, 2% or 5% grid, or choose guides only. Guides align edges and centres with the canvas and other elements. Hold Alt to bypass snapping.</li>
-        <li>Shift-click or Ctrl-click sibling elements to select several. <b>Group selection</b> lets them move and resize together. Alt-click selects a child inside the selected group. <b>Ungroup</b> keeps their positions.</li>
-        <li><b>Position &amp; size</b> provides exact left, top, width and height percentages. Alignment buttons use the canvas for one element, or the selection bounds for several.</li>
-        <li>Use <b>Bring to front</b>, <b>Send to back</b>, Forward or Backward for overlapping content. Lock protects placement. Unlock a group and its children before ungrouping.</li>
-        <li>With the canvas focused, arrows move 1 pixel; Shift-arrows move 10. Escape cancels a drag. Each completed gesture is one Undo step.</li>
-      </ul>`
+            <li><b>Rally</b>: cards about a stage (Stage Card, Stage Clock, Split Board, Next Car) and about the event (Rally Standings, Class Standings, Stage Matrix, Group Rotation, Time Card, Side Awards).</li>
+            <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag.</li>
+            <li><b>Driver</b> and <b>Slotcar</b>: the name, picture, flag, team, class and speed of the car on a stage.</li>
+            <li><b>Times and records</b>: laps, splits, the rally total, the personal best and the stage record.</li>
+            <li><b>Places and deltas</b>: the position, the gap, and how far a time is from the best.</li>
+            <li><b>Standings rows</b> uses a row design of your own. <b>Charts</b> shows a chart design. <b>Event pictures</b> has the logo.</li>
+            <li><b>Custom</b>: your own text with {variables}, a picture, or any value of the rally.</li>
+            <li>Widgets for fuel, tyres, damage and weather are in <b>Rally</b> too. They stay empty when the system is off.</li>
+          </ul>`
         },
         {
-          id: 'widgetcomposeroptions',
-          title: 'Widget Builder options',
-          note: 'Component controls, rule limits and readable previews',
+          id: 'rallyfinished',
+          title: 'Rally results screens',
+          note: 'The winner, the classes and the story of the rally',
           body: `<ul>
-        <li>Standard widget blocks keep their applicable settings: choose saved picture sets or teams, adjust size sliders, and position or zoom pictures. Their race warnings keep readable colours.</li>
-        <li>Each block allows 12 rules, with up to eight conditions per rule. A message explains when the limit is reached; your existing rules remain intact.</li>
-        <li>Long names wrap within their block. If a composition is crowded, the Builder explains this below the preview. Enlarge the widget or reduce its contents to keep values readable.</li>
-      </ul>`
+            <li>When the results are final, Hall Control shows the winner, and then a page at a time: the result, the classes, the stage wins, the rally story and the awards. <b>Back to Hall Control</b> or Esc puts it away.</li>
+            <li>Choose the look and the pages under <b>Customization → Rally Results Screen</b>. There you also switch the <b>Provisional or Final</b> stamp off for every screen.</li>
+            <li>The <b>Results Wall</b> widget shows these pages in turns on a hall screen. It can also show the matrix, and where the groups go next.</li>
+          </ul>`
         },
         {
-          id: 'strategywidgets',
-          title: 'Race information widgets',
-          note: 'Fuel range and the gap to the next driver',
-          body: `
-        <ul>
-          <li>Add these per-lane widgets in the <b>Layout Editor</b> or <b>Leaderboard Editor</b>. Switch off <b>Show supporting detail</b> for compact layouts.</li>
-          <li><b>Slotcar → Fuel Range</b> estimates laps left from actual consumption over 3–20 recent clean laps. It needs three samples; refuelling changes the range. Red-flag, pit and excluded laps are ignored. Changed conditions take new samples to settle.</li>
-          <li><b>Position and Progress → Gap to Next Driver</b> compares the driver immediately ahead using the race's scoring rules.</li>
-        </ul>`
-        },
-        {
-          id: 'pitwidgets',
-          title: 'The Recent Events widget',
-          note: 'What happened in the race, newest first',
-          body: `
-        <ul>
-          <li><b>Layout Editor → Race → Recent Events</b> keeps history even with audio off: flags, penalties, fuel, damage, tyres, pit stops and weather. Times stay fixed across pauses. Older events without elapsed time show a dash. Ordinary classification changes do not flood history.</li>
-          <li>The widget has its own lane/category filters, row limits, details and lane labels, plus shared appearance settings and second-display support. Small frames show fewer rows and a more indicator. Up to 50 records per category/lane are retained in the display index; a widget shows up to 20. The full race log is unchanged.</li>
-        </ul>`
-        },
-        {
-          id: 'charteditor',
-          title: 'Chart Editor and chart widgets',
-          note: 'Compare completed laps as the race unfolds',
-          body: `
-        <ul>
-          <li>Open <b>Customization → Chart Editor</b> to create, name, save, duplicate or delete a chart design. It is separate from Layout Editor. Add <b>Charts → Race Chart</b> in Layout Editor and select that saved design; position and resize it like any widget.</li>
-          <li><b>Lap Trend</b> plots completed laps. <b>Driver Comparison</b> compares the latest eligible value per driver with bars starting at zero. <b>Delta Trend</b> subtracts a reference: below zero is faster, above is slower.</li>
-          <li>Choose lap time, best lap so far, average or median; all lanes, selected lanes or one lane. Average and median can use all eligible laps or a recent-lap window. History controls which completed lap numbers are visible, not the calculation window.</li>
-        </ul>`
-        },
-        {
-          id: 'chartstyles',
-          title: 'Track, spread and distribution charts',
-          note: 'Estimated motion and honest comparisons',
+          id: 'rowdesigns',
+          title: 'Leaderboard Editor',
+          note: 'One row, used for every car in the standings',
           body: `<ul>
-          <li><b>Live Track</b> estimates progress between confirmed crossings. Choose direction, a recent median/average/last-lap or track-target reference, and up to 10 or 4 updates per second, or crossings only. Missing references stay at the line; overdue cars wait near it. Pits and finishes stop movement, red flags freeze it, and yellow flags continue timing. Virtual rivals use their replay. Hidden charts do no animation work; reduced motion uses crossings only. The editor preview is static. This schematic never creates laps or changes timing.</li>
-          <li><b>Lap Time Spread</b> shows median and middle 50%, with fastest–slowest or 1.5 × IQR whiskers. Outlier dots are still valid laps. <b>Lap Distribution</b> uses shared bins and zero-based count or percentage axes; percentage helps compare unequal sample sizes. Bins widen automatically for extreme ranges.</li>
-        </ul>`
+            <li>Place the widgets of one row: the position, the car number, the name, the class, the total and the gap. Every car in the standings gets that row.</li>
+            <li><b>Any Value of the Rally</b> puts any other value in the row, such as the time on one stage.</li>
+            <li>To use a design, add <b>Standings in Rows of Your Own</b> to a layout and choose it there. The same widget chooses the class and the order.</li>
+            <li>A change in a design changes every layout that uses it.</li>
+          </ul>`
         },
         {
-          id: 'charthistory',
-          title: 'Position history and lap heatmaps',
-          note: 'Crossing order and pace across laps',
+          id: 'layouteditor',
+          title: 'Placing widgets',
+          note: 'Snapping, the pink lines and Tidy to grid',
           body: `<ul>
-          <li><b>Position History</b> shows recorded lap-count order at common race-clock crossings, with first at the top. It excludes penalties, review changes, sectors and comparison-only rivals, so it is not final classification. Its history limit counts recent crossings across the selected drivers.</li>
-          <li><b>Lap Heatmap</b> compares laps with the track target or each driver’s median over the selected history: blue faster, amber slower. Invalid or missing laps keep their original columns. Narrow widgets show fewer recent columns; the caption identifies the visible range. Turn lap labels off for a denser overview. All styles offer virtual-rival inclusion and lane selection.</li>
-        </ul>`
+            <li>A widget you drag <b>snaps</b> to the grid (5 units), to the edges of other widgets and to your guidelines. A <b>pink line</b> shows where an edge lines up exactly.</li>
+            <li>Hold <b>Ctrl</b> (Cmd on a Mac) while you drag to snap to the grid only. Untick <b>Snap to grid, widgets and guidelines</b> to move freely.</li>
+            <li><b>Arrange</b> (side panel): type the exact place and size under <b>Position and size</b>. <b>Tidy to grid</b> moves every edge of the selected widgets to the nearest grid line.</li>
+            <li>Select several widgets with Shift-click or a rectangle, or all with Ctrl+A.</li>
+            <li>A custom text with a word it does not know is ringed in amber; the side panel says which word to use.</li>
+            <li><b>Undo</b> takes back every step.</li>
+          </ul>`
         },
         {
-          id: 'chartoptions',
-          title: 'Chart references and appearance',
-          note: 'Eligible laps, readable labels and shared designs',
-          body: `
-        <ul>
-          <li>References use the current race track target, track record, each driver's personal best or a manual time in seconds. Missing references remain unavailable. Pit laps are optional; invalid, removed, red-flag and interrupted laps always stay out of statistics. Excluded laps appear as gaps and optional crosses.</li>
-          <li>Lane colours follow the layout. Adjust point markers, line patterns, thickness and axis range. Fixed ranges report omitted values. Tiny widgets ask for more room instead of shrinking labels beyond readability. Long races reduce drawing detail while retaining statistical values and local extrema.</li>
-          <li>Saving updates all widgets using that design, including the running race and second display. Duplicate a design for an independent variation. Deleting it leaves a clear prompt on linked widgets. Designs travel with layouts during export/import and complete backups. All chart settings are display-only.</li>
-        </ul>`
-        },
-        {
-          id: 'allinone',
-          title: 'All-in-One widgets',
-          note: 'Ready-made lane, timing, service, strategy and results cards',
-          body: `
-        <ul>
-          <li>Open <b>Customization → Layout Editor → All-in-One</b>. Lane Card: driver, position, laps and gap. Timing Bar: current lap, gap and best legal lap. Driver Dashboard: both, with fuel and tyres. A state (<b>In pits</b>, <b>Retired</b>, <b>Finished</b>) shows only while it applies.</li>
-          <li><b>Choose what a card shows:</b> on Lane Card, Timing Bar, Driver Dashboard and Best Sectors every value has its own list under <b>Content → Values</b>. <b>Nothing</b> gives its room to the others.</li>
-          <li>Race Overview is the race board: the flag (and the final lap and the finish), the laps or time to go, the leader and the fastest lap, every car on a progress line.</li>
-          <li><b>Head to Head</b>: two drivers, the gap and who is closing. Cards follow the widget theme. Without a layout, a 2- or 4-lane track uses a built-in card layout.</li>
-        </ul>`
-        },
-        {
-          id: 'sectortimes',
-          title: 'Sector times and Timing Colours',
-          note: 'The sector widgets of the lap race',
-          body: `
-        <ul>
-          <li>Timing with sector sensors splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
-          <li><b>All-in-One</b>: <b>Sector Bar</b> (a lane: the three sectors of the lap being driven, with the sector in progress outlined and a bar against the driver's best of it; the last lap and its gap to the best), <b>Best Sectors</b> (a lane: the best of each sector, the ideal lap they add up to and how much is still to find) and <b>Sector Tower</b> (every car in race order with the sectors of its lap).</li>
-          <li>The <b>Sectors</b> folder: <b>Sector 1, 2, 3</b> (the latest time of that sector), <b>Best Sector 1, 2, 3</b>, each on its own.</li>
-          <li>The colours, as on a Grand Prix timing screen: <b>purple</b> the fastest of all in that sector, <b>green</b> the driver's own best, <b>yellow</b> slower. Too slow, invalid and removed laps never set a best. <b>Race states → Lap time colours</b> (the whole layout: <b>Widget appearance</b> in the top bar, <b>Timing Colours</b>): the theme's own shades, or your own four. The Driver Dashboard's last-laps bars and the Lap Times List's coloured lap use them too.</li>
-          <li>The <b>Sectors</b> of a track in the Database are another thing: where a car that did not finish was last seen, chosen in the review.</li>
-        </ul>`
-        },
-        {
-          id: 'allinonesettings',
-          title: 'All-in-One settings',
-          note: 'Readable sizes, optional fields and system availability',
+          id: 'arranging',
+          title: 'Arranging several widgets',
+          note: 'Align, spread out, one size, mirror and resize',
           body: `<ul>
-          <li>Choose <b>Compact, Standard or Detailed</b>, then adjust optional fields individually. Selecting a preset resets those field choices and the values of the card. Avatar uses the driver's picture or the lane's standard avatar; car description comes from the car raced.</li>
-          <li><b>Automatic</b> arrangement follows the card's shape: side by side in a strip, stacked when square or tall. Wide, Stacked and Compact are optional. Every value is as large as its part of the card allows, so fewer values are larger values; a narrow Driver Dashboard leaves the picture out. The card requests more room only when it cannot fit at your minimum size. These cards use the existing lane colours, stripes, rounded corners and border settings.</li>
-          <li>A disabled system displays <b>Off</b> in its existing place. Estimates need usable lap history; they do not predict future weather or strategy. The cards are read-only and do not change race rules or hardware behavior.</li>
-        </ul>`
+            <li>Select several widgets (Shift-click, a rectangle, or Ctrl+A). In <b>Arrange</b> (side panel): <b>Align</b> them, <b>Spread out evenly</b> (three or more; the outer two stay), or give them all one <b>Width</b> and <b>Height</b>.</li>
+            <li>Drag a corner of the dashed frame to <b>resize them all together</b>.</li>
+            <li><b>Mirror</b> swaps left and right in the selection or across the page, or flips top to bottom.</li>
+            <li><b>Duplicate for next stage</b> copies the selected widgets and moves their stage on by one.</li>
+            <li><b>Layer</b> changes which overlapping widget is on top.</li>
+            <li>Each action is one step: <b>Undo</b> brings everything back.</li>
+          </ul>`
         },
         {
-          id: 'raceclockstyles',
-          title: 'Race Clock styles',
-          note: 'Original, Digital, Pit Wall and LED board',
+          id: 'widgetappearance',
+          title: 'Widget appearance',
+          note: 'Backgrounds, borders, stripes and depth',
           body: `<ul>
-          <li>Select a Race Clock in the Layout Editor and open <b>Appearance → Clock style</b>. <b>Original</b> uses your normal text settings. <b>Digital</b> draws seven-segment alarm-clock digits with fixed spacing; no extra font is needed. <b>Pit Wall</b> separates the tenths and labels the race state. Small Pit Wall widgets show only the time. <b>LED board</b> shows glowing dots on its own black board.</li>
-          <li>The <b>Start Lights</b> widget has a <b>Light style</b> under Appearance too: Original, Gantry, LED cluster, Light bar, Neon rings, Classic bulbs or Tower (stacked, for a tall widget), each in the colour of the race state.</li>
-          <li><b>Follow flags</b>, under Content, defaults to green text while racing, yellow under a yellow flag and red under a red flag. Ready, paused and finished states use theme text. This takes priority over custom text colour and is independent of surface highlights. Turn it off to use your chosen text colour (LED board: red). Your background and accent remain unchanged; choosing Text + Border under Race-state colours also colours the border.</li>
-          <li>Timed sessions count down by default. Disable the countdown to show elapsed time. Red flags still pause the engine's clock; changing a style never changes timing. Manual value sizing controls digit size, with fitting to the available space in the styles that draw their own digits. Older display layouts open as Pit Wall; Classic and Minimal open as Original.</li>
-        </ul>`
+            <li>Select a widget in the Layout Editor. <b>Content</b> chooses what it shows; <b>Look</b> controls its surface: solid, a gradient or none, in the colours of the theme, of the stage or your own.</li>
+            <li>Border and stripe have their own colour. The stripe can be at the top, the left or the right.</li>
+            <li>The settings are in folders: <b>Arrange</b>, <b>Content</b>, <b>Text</b>, <b>Look</b>, <b>Effects</b>, <b>Stage states</b> and <b>Saved styles</b>. Click a line to change it. Seldom-used settings are under <b>More settings</b>.</li>
+            <li>An amber dot marks what you changed; <b>Back to standard</b> undoes it for that subject. <b>Find a setting</b> searches them all.</li>
+          </ul>`
+        },
+        {
+          id: 'widgetdefaults',
+          title: 'Layout defaults and copying a look',
+          note: 'Set it once for the whole layout',
+          body: `<ul>
+            <li><b>Widget appearance</b> in the toolbar sets the look of every widget in this layout, also of the ones you add later. A widget's own setting wins.</li>
+            <li><b>Back to standard</b> in a widget's subject (Background, Border…) makes it follow the layout again.</li>
+            <li><b>Copy the look</b> and <b>Paste the look</b> (Saved styles) put the look of one widget on others. Select several to paste on all of them. The stage, place, size and title stay as they are.</li>
+            <li><b>Undo</b> and <b>Redo</b> work for this too.</li>
+          </ul>`
+        },
+        {
+          id: 'widgetstyles',
+          title: 'Saved widget styles',
+          note: 'A look you can use again',
+          body: `<ul>
+            <li><b>Saved styles</b> keep the whole look of a widget: colours, border, shape, fonts, glow and effects. What it shows, its place and its size are not part of it.</li>
+            <li><b>Use it</b> puts a copy on the selected widget. <b>Use it and follow its changes</b> links it, so several widgets change together.</li>
+            <li><b>Update linked widgets</b> gives them all the look of the selected widget.</li>
+            <li>Styles belong to the layout and go along when you export it. You can export one style for another layout.</li>
+          </ul>`
+        },
+        {
+          id: 'widgettext',
+          title: 'Widget text and numbers',
+          note: 'Sizes, long names, decimals and outlines',
+          body: `<ul>
+            <li><b>Automatic</b> fits the text in the space there is. <b>Manual</b> keeps the size you choose; <b>Shrink to fit</b> makes it smaller only when it must.</li>
+            <li>Long names can wrap, stay on one line, or be shortened with dots.</li>
+            <li><b>Numbers</b> (under Text) sets the decimals you see. A rally shows its times as its rulebook says, unless you choose otherwise here. What is stored never changes.</li>
+            <li><b>Shadow and outline of the text</b> helps on a busy background.</li>
+            <li>Look at a layout on the real screen, from where people sit. Small text that is fine on your desk is often too small in a hall.</li>
+          </ul>`
         },
         {
           id: 'widgetfonts',
           title: 'Widget fonts',
           note: 'Bundled fonts and High Visibility',
           body: `<ul>
-          <li>Select a widget in the Layout Editor and open <b>Title &amp; text → Fonts</b>. Choose separate title, value and supporting-text fonts and weights. <b>Follow layout</b> uses the defaults under the toolbar's <b>Widget appearance → Fonts</b>. Supporting text can follow the value font. Leaderboard Editor cells have font controls too.</li>
-          <li>Inter, Barlow Condensed and Roboto Mono are bundled for offline use. <b>High Visibility fonts</b> chooses Inter Black for titles and values, with bold Inter for supporting details. It changes fonts only; use the existing sizing, spacing and contrast controls for further adjustments.</li>
-          <li>Fonts apply to normal widgets, All-in-One cards and Builder content. Automatic and manual sizing still apply; text refits after fonts load. Enlarge crowded widgets to keep labels readable. Digital clock segments, icons and artwork keep their design.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetlocalfonts',
-          title: 'Installed widget fonts',
-          note: 'This computer, second displays and font fallback',
-          body: `<ul>
-          <li><b>Browse installed fonts</b> lists this computer's font families when supported and permitted. With a selector focused, type a font name to find it. If browsing is unavailable, the bundled fonts remain available.</li>
-          <li>Only the font name and requested weight are saved, never the local font file. A second window on this computer shares its fonts. A phone or another computer uses bundled Inter if the chosen font is missing. The saved selection is kept; its availability is shown in settings.</li>
-          <li>Bundled fonts offer their available weights. Installed fonts use the closest weight provided by that family. Choose a bundled font for consistent lettering across different devices. Reset font overrides to follow the layout again; copying appearance does not copy fonts.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetappearance',
-          title: 'Widget appearance',
-          note: 'Backgrounds, gradients, borders, accents and depth',
-          body: `<ul>
-          <li>Select a widget in the Layout Editor. <b>Content</b> chooses what it shows; <b>Look</b> controls its surface. Choose Solid, Gradient or None, then Theme, Lane colour or Custom. Choose the background colour first. The second colour of a gradient fades over that background. Opacity fades the whole surface; the text stays.</li>
-          <li>Choose one of eight gradient directions, type an angle from 0 to 359 degrees, or reverse it. Zero points up, 90 right, 180 down and 270 left. Border and accent colours are independent: use a shade of the background, lane colour, custom colour or none. Accents can follow the top, left or right edge.</li>
-          <li>The settings are in folders: <b>Arrange</b>, <b>Content</b>, <b>Text</b>, <b>Look</b>, <b>Effects</b>, <b>Race states</b> and <b>Saved styles</b>. Inside are subjects of one line that say how they are set; click one to change it. Seldom-used settings are under <b>More settings</b>. An amber dot marks what you changed; <b>Back to standard</b> undoes it for that subject. <b>Find a setting</b> searches them all, also by their older names.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetoptionviews',
-          title: 'Widget options and previews',
-          note: 'Display styles, readable text and conditional settings',
-          body: `<ul>
-          <li>Content controls depend on the chosen display style. Tyre picture sets apply to picture-with-ring and bar styles.</li>
-          <li>Tyre Wear honours selected percentage, laps left, name, grip and temperature details. A vertical bar places extra facts below it. Turning facts off does not secretly restore the percentage.</li>
-          <li>Automatic sizing fits the available space. Manual sizing adds an optional <b>Shrink to fit</b> switch. Text has a readable minimum; pictures yield space to words but retain a usable size. Enlarge a crowded widget or show fewer fields.</li>
-          <li>Layout, row, chart and Builder previews use an isolated sample race and the same display calculations as live timing. They never change your current race. State-dependent choices only appear in the relevant situation: a low-fuel warning colour needs low fuel. Saved chart and leaderboard designs control their content, including sorting and displayed places. Select a design or picture before expecting its content to appear.</li>
-        </ul>`
-        },
-        {
-          id: 'tyrebarstyles',
-          title: 'Tyre Wear bar styles',
-          note: 'Three bar styles and flat compound icons',
-          body: `<ul>
-          <li>For <b>Tyre Wear</b>, choose <b>A bar</b>, then <b>Original</b>, <b>Digital Segments</b> (8–20 blocks), or <b>Wear Scale</b> (quarter marks). All work horizontally and vertically. The bar shows remaining life; its warning colours follow the Tyre Wear System thresholds, independently of the app theme.</li>
-          <li>Show or hide the compound icon, name and low-life warning. Compact bars keep the main value and omit secondary facts and scale labels; if only one fact is selected, that becomes the main value. Enlarge the widget to show secondary facts again. Standard tyre icons are flat, including all historical compounds. The tyre view has a separate outer life indicator. Custom picture sets still work with the picture-ring and bar views.</li>
-          <li><b>Classic (saved layouts)</b> preserves the older bar geometry. Select Original, Digital Segments or Wear Scale to use the compound icon and low-life warning controls. New widgets start with Original. The standard widget font, manual text size and picture size controls apply to the new bars.</li>
-        </ul>`
+            <li>Open <b>Text</b> of a widget to choose a font for the title, the value and the small text. <b>Follow layout</b> uses the fonts of the layout.</li>
+            <li>Inter, Barlow Condensed and Roboto Mono are in the app and look the same on every screen.</li>
+            <li><b>High Visibility fonts</b> chooses heavy letters that read well from a distance.</li>
+            <li><b>Browse installed fonts</b> lists the fonts of this computer. Another computer or a phone that does not have the font shows Inter.</li>
+          </ul>`
         },
         {
           id: 'laphighlights',
-          title: 'Lap Highlights',
-          note: 'A short inward glow when a lap registers',
+          title: 'Stage highlights',
+          note: 'A short flash when something happens',
           body: `<ul>
-          <li>In the Layout Editor, open <b>Widget appearance → Race states &amp; Lap Highlights</b> to set layout defaults. Select a widget and open <b>Race states → Flash at every lap</b> to override them. <b>Back to standard</b> clears just this subject.</li>
-          <li>Enabled by default: white for a recorded lap, green for a personal best, purple for a track record. A track record wins over a personal best, so one lap gives one pulse. Personal bests use the driver's earlier eligible laps on this track, including saved records; virtual replays receive ordinary confirmation only.</li>
-          <li>Choose surface illumination, inward border glow, or both; adjust intensity and duration. Lane colour can replace the ordinary pulse while retaining special colours for best laps and records. Preview buttons demonstrate the effect without creating a lap.</li>
-        </ul>`
-        },
-        {
-          id: 'laphighlightbehaviour',
-          title: 'Which widgets and laps highlight?',
-          note: 'Lane scope, records and saved layouts',
-          body: `<ul>
-          <li>Lane widgets, All-in-One cards and Builder widgets highlight together. Leaderboards highlight only the affected row; race-wide clocks and charts stay steady. Backgrounds, gradients, accent stripes, text sizing and fuel/tyre colours remain intact.</li>
-          <li>A formation crossing or rejected sensor trigger does not flash. An accepted invalid or too-slow lap gets only ordinary confirmation, never a record highlight. Opening a display does not replay past highlights. Existing explicitly saved Lap Time record colours are retained until replaced here. The finished-lap value hold is still controlled separately under Content.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetstatecolours',
-          title: 'Widget race-state colours',
-          note: 'Choose where ongoing warnings appear',
-          body: `<ul>
-          <li>Open <b>Race states → Warnings → What is coloured</b>. Choose <b>Background</b>, <b>Text</b> or <b>Text + Border</b>. Background keeps the original behaviour.</li>
-          <li>The text choices preserve your background and gradient. The event colour temporarily overrides your custom text colour, with a lightness adjustment where needed for contrast. Text + Border also shows a visible state border, even if the normal border is off. Normal text and border styling return when the event ends.</li>
-          <li>These choices use each widget's ongoing states; they do not create new alerts. Lap Highlights are controlled separately above. Tyre icons, gauges, badges and chart series keep their own meaning.</li>
-          <li>Turn <b>Show race-state colours</b> off to disable these highlights. State badges, warning symbols and values remain visible. The Race Clock's separate Follow flags option still controls its digits. Set layout defaults in the toolbar's Widget appearance dialog or override individual widgets.</li>
-        </ul>`
-        },
-        {
-          id: 'widgettext',
-          title: 'Widget text and sizing',
-          note: 'Automatic or manual sizes, pictures and readable text',
-          body: `<ul>
-          <li><b>Title &amp; text</b> offers Automatic and Manual sizing. Manual can set the primary value, supporting text and labels on composite cards. Titles have their own size and alignment. Sizes use a layout 1000 units wide and scale with the display.</li>
-          <li><b>Automatic</b> fits the available content area. Single values grow with the widget; lists and All-in-One cards reserve space for an enabled title. <b>Manual</b> keeps your chosen size, with optional <b>Shrink to fit</b>. Titles, values, supporting text and labels can be set as low as 6. The automatic minimum is measured in screen pixels; a smaller manual value is respected. Keep larger sizes for screens viewed from a distance.</li>
-          <li><b>Lap Times List</b> keeps newest-first ordering, filling each column downwards. Content options let you set the space between rows, add extra space between columns, show a column divider, and highlight the newest row or display it in a separate latest-lap header. The header uses one of your selected laps; it does not duplicate it. The list fits as a group below its title.</li>
-          <li>Long names and descriptions can wrap, fit on one line or shorten with an ellipsis. Picture, avatar and gauge size can be adjusted separately. Chart axes and specialised graphics retain their own content controls. Automatic contrast chooses text for the background; Theme and Custom are optional.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetdefaults',
-          title: 'Layout defaults and copying',
-          note: 'Shared appearance with individual overrides',
-          body: `<ul>
-          <li>The toolbar's <b>Widget appearance</b> button sets defaults for this layout, including future widgets. Save defaults to apply them; Cancel discards the dialog changes. A widget's own setting wins. <b>Back to standard</b> in a widget's subject (Background, Border, Stripe…) clears only that subject's settings, so it follows the layout again.</li>
-          <li><b>Copy the look</b> and <b>Paste the look</b> (Saved styles) transfer the whole look: theme, background, border, stripe, shape, fonts and text, glow, effects, slant, lap flash and colour rules. Between two widgets of the same kind their own colours and style go along too. Lane, place, size, title text and what is shown stay. Select several widgets to paste on all of them. Undo and Redo restore settings.</li>
-          <li>Existing layouts retain their original styling until you change it. New Lane colour controls use the standard lane palette if no colour is saved. A global widget has no lane accent. Leaderboard row designs keep their own row controls; outer widget appearance is separate.</li>
-        </ul>`
-        },
-        {
-          id: 'widgetstyles',
-          title: 'Saved widget styles',
-          note: 'Reusable looks with independent copies or linked updates',
-          body: `<ul>          <li><b>Saved styles</b> keep the whole look of a widget: theme, colours, border, shape, fonts and text, glow, effects and slant, and for widgets of the same kind their own colours and style. A style saved before version 2.11 keeps what it held; <b>Update linked widgets</b> or saving it again completes it. <b>Use it</b> applies a copy; <b>Use it and follow its changes</b> links, to update several widgets together. <b>Update linked widgets</b> replaces their appearance with the selected widget's appearance. Unlink keeps the current look. Styles belong to the layout and travel with its export; export/import a style separately to reuse it in another layout. Content, lane, position, decimals and rules never change.</li></ul>`
-        },
-        {
-          id: 'widgetformat',
-          title: 'Number formatting and spacing',
-          note: 'Visible precision, text effects and content arrangements',
-          body: `<ul>          <li><b>Numbers</b> (under Text) changes visible decimal places, fractional digit size, signs and unit placement. Original clocks also offer leading minutes. Numeric fields in All-in-One cards and lists can use it; driver names and chart axes are untouched. Digital and Pit Wall clocks retain their own formatting. Recorded timing precision and race calculations never change.</li>          <li><b>Text outline &amp; shadow</b> adds a thin outline or soft shadow to help lettering stand out. Choose its colour to suit the background. Advanced spacing can set each edge separately and adjust the gaps within All-in-One cards. Their Content options include compact arrangements and avatar beside/above the name or text only.</li></ul>`
+            <li>A widget about a stage can flash at a split, at the finish and at the max time. A leaderboard and a hall-wide clock stay calm.</li>
+            <li>Set it for a whole layout under <b>Widget appearance</b>, or for one widget under <b>Stage states → Stage highlights</b>.</li>
+            <li>A class best, a personal best, a stage best or record, a new leader and the max time each have their own colour. One finish gives one flash: the best news wins.</li>
+            <li>Choose what flashes, how bright and how long. The preview buttons show it.</li>
+          </ul>`
         },
         {
           id: 'widgetrules',
-          title: 'Custom appearance rules',
-          note: 'Conditional colours and their priority',
-          body: `<ul>          <li><b>My own rules</b> (under Race states) apply a colour to text, border, both, accent or background when a value matches. The first enabled matching rule wins: put critical fuel below 10% above the warning below 20%. Missing values do not match. A rule overrides ongoing state styling; Lap Highlights still pulse above it. Preview colour shows the selected effect without changing race data. Removing a rule restores the saved appearance.</li></ul>`
-        },
-        {
-          id: 'rallylayouts',
-          title: 'Rally layouts and stages',
-          note: 'Ready-made layouts, which stage a widget shows, and the sample rally',
-          body: `
-        <ul>
-          <li>Nine <b>ready-made layouts</b> are in the list the first time you open it. Change them as you like: they are never overwritten. One you deleted comes back with <b>Put back the ready-made layouts</b>.</li>
-          <li>The <b>Rally</b> folder is the first in the widget list. A widget about one stage asks <b>Which stage</b>: <b>a fixed stage</b>, <b>this screen's stage</b> (set per screen in Live Screens) or <b>follow the active stage</b>, which jumps to the stage where something just happened.</li>
-          <li><b>Duplicate for next stage</b> copies the selected widgets and moves a fixed stage on by one: one tile becomes a row of tiles. <b>Guidelines</b> divide the page for 1, 2, 4, 5, 6 or 8 stages.</li>
-          <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty, and the side panel says why.</li>
-          <li><b>Try it</b> plays a sample rally at ten moments: a car to the line, the countdown, running, a split, the finish, max time, a DNF, between cars, a group change and the rally finished. Nothing is saved.</li>
-          <li>The other folders hold single values of the car on a stage: names, the car, lap times, splits, places, gaps and deltas. <b>Any Value of the Rally</b> shows every value of the list, also in a leaderboard row.</li>
-          <li><b>Stage highlights</b> (under Stage states) flash a widget at a split, a finish, a class best, a stage best, a new leader and max time, each in its own colour.</li>
-        </ul>`
-        },
-        {
-          id: 'rallyfinished',
-          title: 'Rally results screens',
-          note: 'The winner, the classes and the rally story after the rally',
-          body: `
-        <ul>
-          <li>When the results are final, the Hall Control window shows the winner and one page at a time: the result, the classes, the stage wins, the rally story and the awards. <b>Back to Hall Control</b> or Esc puts it away.</li>
-          <li>Choose the look and the pages under <b>Customization, Rally Results Screen</b>. The same place switches the <b>Provisional or Final</b> stamp off for every screen.</li>
-          <li>The <b>Results Wall</b> widget shows these pages in turns on a hall screen. It can also show the matrix and where the groups go next.</li>
-        </ul>`
-        },
-        {
-          id: 'layouteditor',
-          title: 'Placing widgets',
-          note: 'Snapping, the pink lines and Tidy to grid in the Layout Editor',
-          body: `
-        <ul>
-          <li>A widget you drag <b>snaps</b> to the grid (5 units), to the edges of other widgets and to your guidelines. The magnet is small: it pulls from 3 units away. A <b>pink line</b> shows where an edge lines up exactly.</li>
-          <li>Hold <b>Ctrl</b> (Cmd on a Mac) while you drag or resize to snap to the grid only, without the magnets. Untick <b>Snap to grid, widgets and guidelines</b> to move freely.</li>
-          <li><b>Arrange</b> (side panel): type the exact place and size under <b>Position and size</b>. <b>Tidy to grid</b> moves every edge of the selected widgets to the nearest grid line, so widgets that touch keep touching. With nothing selected the button is <b>Tidy all widgets to the grid</b>. Undo puts them back.</li>
-          <li>Select several widgets with Shift-click or a rectangle, or all with Ctrl+A. <b>Duplicate</b> makes copies for the next lane.</li>
-          <li><b>Try it</b> (above the canvas, or on a layout's card) plays a sample race: the lights, laps, a yellow or red flag, a pit stop, the finish, with 2 to 8 cars, at 1× or 4×. Lanes the race does not have fade. Nothing is saved.</li>
-          <li>A custom text with a word it does not know (<b>{lapsleft}</b> on a lane) is ringed in amber; the side panel says which word to use. The chip beside <b>Saved</b> lists the race setups that use the layout, and <b>Delete</b> asks what they use instead.</li>
-        </ul>`
-        },
-        {
-          id: 'arranging',
-          title: 'Arranging several widgets',
-          note: 'Align, spread out, one size, mirror and resize in the Layout Editor',
-          body: `
-        <ul>
-          <li>Select several widgets (Shift-click, a rectangle, or Ctrl+A). In <b>Arrange</b> (side panel): <b>Align</b> to the selection (one widget aligns with the page), <b>Spread out evenly</b> across or down (three or more; the outer two stay) and <b>Width</b> and <b>Height</b> to give them all one size.</li>
-          <li>A dashed frame with four corner handles shows round the selection. Drag a corner to <b>resize them all together</b>: every widget scales with the frame. It snaps like a single widget does (Ctrl: the grid only).</li>
-          <li><b>Mirror</b>: <b>In the selection</b> swaps left and right inside the frame, <b>Flip top to bottom</b> does the same up and down, <b>Across the page</b> moves each widget to the other side of the middle of the page. Made copies for the next lane with <b>Duplicate</b>? Select them and mirror them across the page for a symmetrical layout.</li>
-          <li><b>Layer</b> changes which overlapping widget is on top: bring it to the front or forward one layer, or send it backward or all the way to the back. Its shadows follow the same order on the timing page, second display and fullscreen view.</li>
-          <li>Mirroring left to right also swaps left and right text alignment and flips the pictures that have a Mirror setting (slotcar picture, avatar, race flag).</li>
-          <li>Each action is one step: <b>Undo</b> brings everything back.</li>
-        </ul>`
-        },
-        {
-          id: 'lanestyles',
-          title: 'Lane colour styles',
-          note: 'Full backgrounds or stripes on either edge',
-          body: `
-        <ul>
-          <li>In the Layout Editor toolbar, <b>Lane colour style</b> selects <b>Full Widget</b>, <b>Top Stripe</b>, <b>Left Stripe</b> or <b>Right Stripe</b>. Existing layouts start with Full Widget.</li>
-          <li>The stripe uses the lane's background colour from <b>Lane colours</b>. A lane set to Theme has no coloured stripe. Stripe widgets use a neutral theme background and text unless you chose custom widget colours.</li>
-          <li>Select a widget and open <b>Appearance</b> for independent Background, Border colour and Accent colour settings. Choose Lane colour for the accent and select its edge. These explicit settings override the original lane treatment. Leaderboard row designs keep their own lane styling.</li>
-          <li>Both leaderboard formats apply the treatment per lane row. Row-design status colours remain. Warnings, record flashes, flags and time's-up colours still work.</li>
-          <li>Stripes are part of the widget frame: they follow its corners and transparency without covering text or pictures. The same styles show in the editor, race, fullscreen and shared Live Race pages. Save, copy, Undo and Redo preserve the choices.</li>
-        </ul>`
+          title: 'Colours by a rule',
+          note: 'Your own rules and warnings',
+          body: `<ul>
+            <li><b>My own rules</b> (under Stage states) colour the text, border, stripe or background when a value matches, such as a gap under one second.</li>
+            <li>The first rule that matches wins, so put the strictest rule on top. A missing value never matches.</li>
+            <li><b>Warnings</b> chooses whether a widget is coloured for a warning, and what is coloured: the background, the text, or the text and the border.</li>
+          </ul>`
         },
         {
           id: 'delta',
-          title: 'Delta Timers',
-          note: 'How far a lane is from another time',
-          body: `
-        <ul>
-          <li>A folder of widgets in the Layout Editor: a time on the left and a badge on the right that shows how far a lane is from another time. Green with ▲ and a minus (▲ −0.045) is faster, red with ▼ and a plus (▼ +0.321) is slower. <b>Value and badge</b> can put them <b>top and bottom</b> instead: the time on top, the badge below it.</li>
-          <li><b>What is compared</b>: a lane's value against theirs, its last lap against theirs, or its last lap against its own value. <b>Compare with</b>: a chosen lane, the leader, the fastest in the race, the track record or the session record.</li>
-          <li><b>Left (or top) value shows</b>: this lane's own value (the standard), or the value it is compared with, for example lane 2's time. The badge always says how far this lane is from it.</li>
-          <li>The look: a solid block or only an outline, the size of the whole badge, the thickness of the outline, bold and italic text, the arrow, the number of decimals and the three colours. The arrow and the number shrink by themselves to stay inside the badge when the widget is small or narrow.</li>
-          <li>The Session Record and Track Record deltas always compare with that record, and show it on the left.</li>
-          <li><b>Lap to Lap Delta</b> shows the last lap and how far it is from the lap before it (on lap 10 it shows lap 9, against lap 8). It needs two laps, so the badge is a dash until then. The time stays for the whole lap.</li>
-        </ul>`
+          title: 'Delta widgets',
+          note: 'How far a time is from the best',
+          body: `<ul>
+            <li>The folder <b>Places and deltas</b> compares the car on a stage with the <b>Stage Best</b>, the <b>Class Best</b>, the <b>Personal Best</b> or the <b>Stage Record</b>.</li>
+            <li>Green with a minus is faster, red with a plus is slower.</li>
+            <li>The difference is taken at every split or lap, and at the finish. Before the first one there is a dash.</li>
+            <li>You can put the badge beside the time or below it, and change the colours, the arrow and the decimals.</li>
+          </ul>`
+        },
+        {
+          id: 'clockstyles',
+          title: 'Clock styles',
+          note: 'Ten looks for the stage clock',
+          body: `<ul>
+            <li><b>Stage Clock, ten styles</b> is in the folder Clocks. Choose the <b>Clock style</b>, such as Original, Digital, Pit Wall or LED board.</li>
+            <li>It can show the stage time, the time left until the max time, the current lap, the time of day, or the time left in the slot.</li>
+            <li>The digits can follow the state of the stage: green while a car runs, red at the max time. Switch that off to use your own colour.</li>
+            <li>A style only changes the look, never the timing.</li>
+          </ul>`
+        },
+        {
+          id: 'widgetworkshop',
+          title: 'Widget Builder',
+          note: 'Your own widgets, and where they are used',
+          body: `<ul>
+            <li><b>New canvas widget</b> starts with an empty widget. Add values, text, pictures, icons and meters, and drag them where you want them.</li>
+            <li><b>Available values</b> lists what a block can show. Values that say <b>(lap race)</b> are empty in a rally.</li>
+            <li>A <b>simple widget</b> is one line of text with {variables}, or a picture that changes with a rule.</li>
+            <li>Each card says which layouts use the widget (<b>Used in</b>). <b>Add to a layout…</b> puts it on one.</li>
+            <li>When you save a change, the app asks if the layouts that use it should <b>update</b> too, or keep their copies.</li>
+            <li>Your widgets are in the Layout Editor under <b>My widgets</b>.</li>
+          </ul>`
+        },
+        {
+          id: 'widgetfreecanvas',
+          title: 'Widget Builder: arranging the canvas',
+          note: 'Drag, resize, group, align and lock',
+          body: `<ul>
+            <li>Drag a block to move it, and drag its handles to resize it. <b>Snap</b> uses a grid; hold Alt to move freely.</li>
+            <li>Shift-click selects several blocks. <b>Group selection</b> moves them together; Alt-click picks one inside a group. <b>Ungroup</b> takes the group apart.</li>
+            <li><b>Position &amp; size</b> has the exact numbers. <b>Bring to front</b> and <b>Send to back</b> are for blocks that overlap. Lock keeps a block in its place.</li>
+            <li>The arrow keys move a block by 1 pixel, with Shift by 10. Escape stops a drag. Every move is one step of Undo.</li>
+            <li>A block can have rules: hide it, or change its text or icon, when a value matches.</li>
+          </ul>`
+        },
+        {
+          id: 'charteditor',
+          title: 'Chart Editor',
+          note: 'Laps and stage times as a chart',
+          body: `<ul>
+            <li>Make a design in <b>Customization → Chart Editor</b>. Then add <b>Charts → Rally Chart</b> to a layout and choose it there.</li>
+            <li>Kinds of chart: Lap Trend, Driver Comparison, Delta Trend, Lap Time Spread, Lap Distribution, Position History and Lap Heatmap.</li>
+            <li><b>Live Track</b> does not work in a rally; the widget says so.</li>
+            <li>Changing a design changes every widget that uses it. Duplicate it first to try something else.</li>
+            <li>The preview in the editor uses sample laps. A chart only shows times; it never changes a result.</li>
+          </ul>`
+        },
+        {
+          id: 'audio',
+          title: 'Audio sets',
+          note: 'What the hall says, and when',
+          body: `<ul>
+            <li>An <b>audio set</b> holds the voice and a sentence for every call: a car to the line, the max time, a stage time, a new leader, the next slot, the final results.</li>
+            <li>Make one under <b>Customization → Audio sets</b>. <b>Use in the hall</b> on its card makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
+            <li>Switch the voice on or off during a rally under <b>Tools → Voice calls</b>.</li>
+            <li>Each call can be on or off, and can have several sentences; one is chosen by chance. You can also use a sound file, up to 10 MB.</li>
+            <li><b>Insert</b> puts a word such as {driver}, {no} or {stagename} in a sentence.</li>
+            <li>Calls under <b>Lap race</b> are never said in a rally.</li>
+            <li>The sound comes from the computer that runs the rally.</li>
+          </ul>`
         },
         {
           id: 'audiobooth',
           title: 'Commentary Booth',
           note: 'The voice, presets, several stages, driver names and a sample rally',
           body: `<ul>
-          <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
-          <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows what changes first; your own sentences and recordings stay.</li>
-          <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences, not for the computer voice.</li>
-          <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
-          <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
-          <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
-          <li>The editor keeps its place when you change something.</li>
-          <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>
-        </ul>`
-        },
-        {
-          id: 'audio',
-          title: 'Audio calls',
-          note: 'Choose, preview and tune race commentary',
-          body: `
-        <ul>
-          <li>Create an <b>audio set</b> in Customization, Audio sets, then select it in Race Setup, Race UI and Audio. No audio keeps the race silent. Sound plays on the computer running the race.</li>
-          <li>The side rail separates <b>Race Calls</b>, <b>Ambient Sounds</b> and <b>Voice &amp; Playback</b>. Race Calls has search, category and call selectors, plus Enabled, Disabled, Modified and New filters. Disabled calls remain editable.</li>
-          <li><b>When to announce</b> contains thresholds. Low fuel has a warning level and a higher reset level. Selected lap times and summaries can be spaced out to avoid constant chatter.</li>
-          <li><b>Message &amp; sound</b> offers Spoken message, Sound file or Sound, then speech. Choose a variation to edit its message, recording and conditions. Attach recordings up to 10 MB each. Existing recordings remain file-only unless changed. Eligible variations are chosen at random.</li>
-          <li><b>Insert a value</b> lists compatible placeholders with definitions and examples. {pointsadded} means new penalty points; {pointstotal} means the total. {fuellaps} is an estimate from at least three recent clean fuel samples. Missing facts skip that variation; keep a simpler fallback.</li>
-        </ul>`
-        },
-        {
-          id: 'audioconditions',
-          title: 'Audio conditions and playback',
-          note: 'Fallbacks, profiles and repeat limits',
-          body: `
-        <ul>
-          <li><b>Conditions</b> can select a driver, top places, lap time or gap. All conditions must match. Matching conditional variations take precedence over unconditional fallbacks. Preview call plays example text; Check conditions checks a labelled example event, not the live race.</li>
-          <li><b>Minimum time between calls</b> applies per driver or to the whole call. Voice &amp; Playback sets the voice, volume, rate, two/three lap-time decimals and commentary expiry. Flags, start and session-end calls interrupt. Important service, penalty and result calls do not expire behind ordinary commentary. Playback diagnostics explains skipped messages.</li>
-          <li>Essential, Club and Broadcast profiles preview which switches change before applying. Messages and recordings are kept. Optional new calls are off in existing sets until enabled; profiles are never applied automatically.</li>
-          <li>Drivers can be called by name, nickname or callsign. Voice &amp; Playback includes <b>Voice report</b>, which lists voices available to the app. It can be copied for troubleshooting.</li>
-        </ul>`
-        },
-        {
-          id: 'audiocategories',
-          title: 'Audio categories and values',
-          note: 'Find announcements by their race purpose',
-          body: `
-        <ul>
-          <li>Start &amp; session; Positions &amp; battles; Laps &amp; records; Progress &amp; milestones cover the racing commentary. Pit stops has the entry, the refuelling and the exit.</li>
-          <li>Fuel Systems, Penalty Systems, Flags, Tyre Wear Systems and Weather Systems use their system colours. Weather covers conditions, tyres, temperature and wind.</li>
-          <li>Damage &amp; failures and Multi-Class Racing have a category of their own. Race control, Results &amp; championship and Timing hardware cover decisions, awards and connection changes.</li>
-          <li>Identity values include {driver}, {name}, {nickname}, {callsign}, {team} and {car}. Statistics include {averagelap}, {medianlap} and {gapleader}. Use the selected call's picker for availability; records, estimates and competition points need real data.</li>
-        </ul>`
-        },
-        {
-          id: 'audioevents',
-          title: 'Audio service and result calls',
-          note: 'Announcements that match race decisions',
-          body: `
-        <ul>
-          <li>Timer mode announces readiness when the stop ends. Driver mode announces readiness when the car has returned to the sensor; driving off ends the stop even before the timer. Pit-exit holds still apply. Manual stops wait for the director, who can release at any time.</li>
-          <li>Finish announcements are provisional. Results finalised and Confirmed winner follow successful saving. Championship calls follow actual points awards, and Championship winner waits until all rounds are decided. During a race, <b>Announce summary</b> requests driver and weather summaries.</li>
-        </ul>`
-        },
-        {
-          id: 'ambient',
-          title: 'Ambient race sounds',
-          note: 'Engines, pit crews and a crowd',
-          body: `
-        <ul>
-          <li>The <b>Ambient sounds</b> tab contains effects for laps, pits, flags, results, weather and more. Add your own sound files: no sounds are bundled, and a sound without a file stays silent.</li>
-          <li>Ambient sounds use a separate channel. Voice &amp; Playback controls their master volume, maximum simultaneous effects and lowering them while a call plays. Retaining 35% of an 80% ambient volume gives 28% during calls; the volume example shows this.</li>
-          <li>Each sound has Volume, Start after, optional conditions and multiple random files. Repeated effects can have a minimum interval. Confirmed winner has its own optional podium sting.</li>
-          <li>Background loops have Fade in and Fade out. Optionally fade a loop to silence under red and resume it on green. Otherwise its existing start/end events apply. Pit crew effects can stop at actual pit exit.</li>
-        </ul>`
+            <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
+            <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows what changes first; your own sentences and recordings stay.</li>
+            <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences, not for the computer voice.</li>
+            <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
+            <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
+            <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
+            <li>The editor keeps its place when you change something.</li>
+            <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>
+          </ul>`
         },
         {
           id: 'look',
           title: 'Look and feel',
-          note: 'Themes, name, header picture and logo',
-          body: `
-        <ul>
-          <li><b>App Theme</b>: choose a ready-made colour theme, or make your own colours.</li>
-          <li><b>General</b>: type your own app name and welcome message, add a header picture to the Home tab (and choose which part of it shows), and add your club logo. <b>Display</b> makes the whole app bigger (100% to 200%) for reading from a distance; it does not change the widgets of your layouts. It also sets the <b>speed unit</b> of the tables, km/h or mph, and the <b>distance unit</b>: metres and kilometres, or feet and miles (a track is then typed in feet and inches; it stays saved in metres). <b>Depth</b> sets how much cards, buttons, folders and widgets stand up from the page: Flat (the plain look), Soft lift (the standard), Medium or Thick card. It covers the whole app, the Live Race pages and your widgets, and a see-through widget stays flat. Flat is lighter to draw, which can help on a slow computer such as a Raspberry Pi. <b>Pictures</b> sets how sharp the pictures you upload stay: Original (as uploaded, with transparency), High or Standard (smaller, for a lighter database).</li>
-          <li>In the Layout Editor every widget has its own <b>Border</b> with <b>Colour of your own</b> (any colour you pick) and a <b>Border thickness</b> that grows and shrinks with the page like the text. Select several widgets to set them all at once.</li>
-          <li><b>Racing Rules</b> is a tab of its own. Write the rules of your club there. They show on the Racing rules tile of the Live Race tab, also on phones.</li>
-        </ul>`
+          note: 'Theme, size, units, name and logo',
+          body: `<ul>
+            <li><b>App Theme</b>: a ready-made colour theme, or your own colours.</li>
+            <li><b>Display and units</b>: the size of the app, how much cards stand up from the page (<b>Depth</b>), km/h or mph, metres or feet, and how sharp the pictures you add are kept. The speed of a stage can be that of the model or at the scale of a real car.</li>
+            <li>The decimals there are for pages outside a rally. A rally shows its times as its rulebook says.</li>
+            <li><b>Home and club</b>: the name of the app, a welcome, a picture across the top of Home and your club logo. The Logo widgets use the same logo.</li>
+          </ul>`
         },
         {
-          id: 'performance',
-          title: 'Performance',
-          note: 'Is the app slow? Measure it',
-          body: `
-        <ul>
-          <li>Open <b>App Settings, Performance</b>. The report there updates every second while the folder is open: the frames a second the window draws, the slowest frame, how long a screen update takes, the CPU the app uses (window, graphics and the core of the app), how long the core was stuck, how long the race save takes, and whether the window is drawn by the graphics card or by the processor. On a Raspberry Pi it also shows the model, the temperature and the processor speed.</li>
-          <li><b>Copy report</b> puts it on the clipboard, to paste in a message. It also names the widgets and the parts of a screen update that take the most time, the worst figures since the race started, a row every 30 seconds (does the app get slower during a race?), when the core was stuck and which windows are open (the Live Race tab is a second window). Switch the line on before the race starts; copy the report during the race or after it.</li>
-          <li>Tick <b>Show the Performance line on the race screen</b> for a small line with the same figures under the buttons of the race screen. It is off to begin with, and costs a little itself.</li>
-          <li>Nothing is measured while the folder is closed and the line is off. On a slow computer, <b>Depth</b> Flat (Look and feel) is lighter to draw, and so is the tickbox <b>Draw the changing text of each widget on its own layer</b> (on to begin with; the report says which look you have).</li>
-        </ul>`
+          id: 'picturesets',
+          title: 'Picture sets',
+          note: 'Your own pictures for the widgets',
+          body: `<ul>
+            <li>A <b>picture set</b> replaces what the app draws, such as flags, start lights and avatars.</li>
+            <li>Make a set once under <b>Customization → Picture sets</b>, then choose it in the widget of any layout.</li>
+            <li>What you leave empty is drawn by the app.</li>
+          </ul>`
         }
       ]
     ],
     [
-      'Connecting and sharing',
+      'Hardware, data and settings',
       [
-        {
-          id: 'livescreens',
-          title: 'Live Screens',
-          note: 'TVs, stage-side clocks and phones',
-          body: `
-        <ul>
-          <li><b>LIVE SCREENS</b> in the top bar shows how many screens and phones follow (<i>3 + 7</i>: three screens, seven phones) and opens the Live Screens page. A live screen is a window on a monitor or TV, or a page in a browser on the network. Screens only show, they never change the rally.</li>
-          <li><b>Add a screen</b>, pick its <b>Monitor</b> and its <b>Layout</b>. <b>Identify all</b> puts a big number on every monitor for three seconds. A layout for one stage (Stage-side Clock) also needs its <b>Stage</b>.</li>
-          <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and then goes back. <b>Between cars</b> says what a stage-side screen shows while no car is there.</li>
-          <li>The screens are kept with the event and open with it. When a monitor goes missing the screen waits, the <b>Sharing</b> light turns amber, and the screen opens again by itself when the monitor is back.</li>
-          <li><b>Full screen</b>: Esc on that screen goes back to a window, F11 or a double click fills it again.</li>
-          <li>What a screen shows is made in <b>Customization › Layouts</b>.</li>
-        </ul>`
-        },
-        {
-          id: 'live',
-          title: 'Live Race',
-          note: 'Follow the race on another screen',
-          body: `
-        <ul>
-          <li>These pages follow a lap race that is running, with a tile per page: <b>Race timing</b>, <b>Leaderboard</b>, <b>Race results</b>, <b>Driver stats</b>, <b>Database</b> (read only), <b>Racing rules</b>, and the control page <b>Race Director</b>.</li>
-          <li><b>Open on a second screen</b> (also on Live Screens while a lap race is on) puts the pages in a window for a TV: <b>Home</b> until a race starts. <b>Full screen</b> fills it.</li>
-          <li>The <b>Race timing</b> page shows only the widget layout. Move the mouse or touch the screen to bring back the bar.</li>
-          <li>The <b>Leaderboard</b> page is a grid: under <b>Customize</b> pick the number of columns and rows with the little squares, and choose a leaderboard for every cell (a row design or the classic table). A board can cover more cells and show only some places (5 to 8). <b>Order by</b> sorts a board by a value (best lap for a fastest laps board, laps, points, penalties), best or worst first. <b>Count over</b> set to <i>All heats and rounds so far</i> lets a heat race or championship board show all drivers in the overall order, with time, laps, best and average lap, points added up.</li>
-          <li>Only the Race Director page changes anything, so it looks different. The Calls come first, then the lane cards (see Lane cards), Weather and Tyre Change.</li>
-        </ul>`
-        },
-        {
-          id: 'driverstats',
-          title: 'Driver stats',
-          note: 'One driver, in a grid of your own',
-          body: `
-        <ul>
-          <li>The <b>Driver stats</b> page of Live Race shows one driver at a time: pick the lane at the top. It is a grid, like the Leaderboard page.</li>
-          <li>Under <b>Customize</b> pick the grid with the little squares (up to 4 columns and 8 rows). Then pick a cell and choose what it shows. A cell can cover more columns and rows, and its label can be switched off.</li>
-          <li>A cell can show the position, the laps, the last, best, average and median lap, the gap, the record lap, the speed, laps to go, the distance to go, fuel, tyres, damage, penalty points, the flag, the start lights, the points and the list of laps.</li>
-          <li>A cell the race has nothing for (no fuel, no damage) is left blank, and a row with nothing in it is left out, so a phone does not waste room.</li>
-          <li>The grid you set on the computer is the <b>default for every device</b>. A phone that changes it keeps its own grid, and <b>Use the computer's layout again</b> gives it the computer's back.</li>
-          <li>A phone also <b>remembers its lane</b>. Switch that off in Customize, under Remember my lane.</li>
-        </ul>`
-        },
-        {
-          id: 'network',
-          title: 'Phones and tablets',
-          note: 'Watch and control from the wifi',
-          body: `
-        <ul>
-          <li>On <b>Live Screens</b>, under Phones on the network, switch on <b>Share on my network</b> (also in <b>App Settings → Share the rally</b>). An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
-          <li>The phone opens the rally pages: <b>My car</b> (pick your car once: your times, your place, and a buzz when you are called; no login), Hall overview, Standings, Stage matrix, Who's next, A stage and Results. They only show. Each page has its own switch.</li>
-          <li><b>Director</b> is a pad per stage: call, start, stop, max time, accept, re-run, a typed time, a penalty. It needs the <b>Director password</b>; with no password it stays closed. <b>Pair a phone</b> logs one phone in with a QR code. What a phone did is signed in the audit trail.</li>
-          <li>The first time, Windows may ask whether the app may use the network: allow it on private networks. On a Mac the question is whether the app may accept incoming network connections: choose Allow.</li>
-        </ul>`
-        },
         {
           id: 'stagetiming',
           title: 'What times the stages',
           note: 'The Timing Desk, Devices, the sensor test and the backup keys',
           body: `<ul>
-          <li><b>Timing Desk</b> (App Settings, Timing Hardware): a card per stage with what times it, a live light per sensor, the last crossing and its backup key. Click the source to change it. A problem is said on the card, with the button that puts it right.</li>
-          <li><b>Devices</b> work <b>at the same time</b>, and a known one connects by itself. <b>Add a device</b> asks what it is and which port it is on.</li>
-          <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
-          <li>A lane of a <b>DS</b> or <b>Trackmate</b> can be the lap line of a lap-loop stage with a <b>flying start</b>: no start lights, no power per stage, no point-to-point. Set it on the page of the device, <b>Lanes and stages</b>.</li>
-          <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
-          <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware.</li>
-        </ul>`
-        },
-        {
-          id: 'timingdesk',
-          title: 'Timing Desk',
-          note: 'What counts the laps of the lap race, Connect & use, the lane order',
-          body: `<ul>
-          <li><b>App Settings › Timing Hardware › Lap race</b> shows what counts the laps in a big card: connected or not, the lanes (from the track of the next race), and <b>Test the sensors</b>. Under it a card per lane lights up when a car crosses its sensor, with the last lap and the number of crossings.</li>
-          <li><b>Test the sensors</b> (also on Home) asks for the lanes one at a time: when lane 3 lights lane 4, <b>Swap 3 and 4</b> fixes the order. It also checks the pit lane, the Track call button and the track power, and has <b>Connect</b> when the hardware is not connected.</li>
-          <li>Every interface is a card. <b>Connect &amp; use</b> makes it the one that counts the laps and connects it (a remembered or plugged-in device connects by itself; else its Connection opens). Only one counts the laps at a time.</li>
-          <li>An interface page has the same big card on top and its parts as tabs (Connection, Lane sensors, …). <b>Diagnostics</b> at the bottom shows the developer tools: raw data, the HID finder, sending bytes, DS captures.</li>
-          <li><b>Find the lane order</b> (the Trackmate, when connected): drive one car over the sensor of lane 1, then lane 2, and so on. SlotForge Rally says which lanes were swapped and fixes the order when you press Use this order.</li>
-          <li><b>Forgotten devices</b> lists the USB devices you said are not timing hardware. <b>Ask again</b> lets SlotForge Rally offer them again when they are plugged in.</li>
-        </ul>`
+            <li><b>Timing Desk</b> (App Settings, Timing Hardware): a card per stage with what times it, a live light per sensor, the last crossing and its backup key. Click the source to change it. A problem is said on the card, with the button that puts it right.</li>
+            <li><b>Devices</b> work <b>at the same time</b>, and a known one connects by itself. <b>Add a device</b> asks what it is and which port it is on.</li>
+            <li><b>Sensor test</b>: walk a car through a stage. Every sensor lights in turn, with the time between them; double pulses and swapped sensors are named. Reed switches do not work: rally cars have no magnets.</li>
+            <li>A lane of a <b>DS</b> or <b>Trackmate</b> can be the lap line of a lap-loop stage with a <b>flying start</b>: no start lights, no power per stage, no point-to-point. Set it on the page of the device, <b>Lanes and stages</b>.</li>
+            <li><b>Keyboard backup</b>: F1 to F5 for stages 1 to 5. One key is every sensor of its stage in turn; it counts while the source fails, always, or never.</li>
+            <li><b>Virtual hall</b>: imaginary cars on any stage, to try a rally night without hardware.</li>
+          </ul>`
         },
         {
           id: 'hardware',
-          title: 'Timing hardware',
-          note: 'What counts the laps of the lap race: Trackmate, DS Electronics or the keys',
-          body: `
-        <ul>
-          <li>App Settings, <b>Timing Hardware</b>, <b>Lap race</b> says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway.</li>
-          <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
-          <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li>A <b>Rally board</b> times stages, not the lap race (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
-          <li>The Monitor shows what the box sends.</li>
-          <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
-        </ul>`
+          title: 'Trackmate and DS Electronics',
+          note: 'A lane as the lap line of a stage',
+          body: `<ul>
+            <li>A lane of a <b>Trackmate</b> or <b>DS Electronics</b> box can time a <b>lap-loop</b> stage with a <b>flying start</b>. It has no start lights, no power per stage and no start and finish beams: use a Rally board for those.</li>
+            <li><b>App Settings → Timing Hardware → Devices → Add a device</b>: choose the box and the port it is on. After that it connects by itself.</li>
+            <li>Then say which lane is which stage, on the page of the device under <b>Lanes and stages</b>.</li>
+            <li>The DS models are DS-030, DS-200, DS-200b, DS-300 and DS-300 RC. Check the speed and the other <b>serial settings</b> when nothing comes in. The DS-0045 can only be recorded, not used for timing.</li>
+            <li>Rally cars have no magnets, so reed switches do not see them.</li>
+            <li>Only one program can use a port at a time. Close other timing software first.</li>
+          </ul>`
         },
         ...WIRING,
         {
-          id: 'interfacepages',
-          title: 'DS interface page',
-          note: 'Side rails, settings folders and capture logs',
+          id: 'settingsnavigation',
+          title: 'Finding your App Settings',
+          note: 'The Overview, and pages grouped by task',
           body: `<ul>
-          <li>The side rail opens the matching folder. Open folders stay open while connection information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
-          <li>DS Electronics supports the <b>DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes)</b>. The DS-0045 is capture-only. A lost connection comes back by itself. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
-          <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in SlotForge Rally; DS stop/pause/abort signals pause the race for review. SlotForge Rally sends no DS power commands. Physical hardware verification is outstanding.</li>
-        </ul>`
-        },
-        {
-          id: 'dscapture',
-          title: 'DS reference settings and capture checks',
-          note: 'Model-specific speeds and offline diagnostics',
-          body: `<ul>
-          <li>Model selection does not overwrite serial settings. Reference starting points are DS-030 / DS-200: <b>4800 baud</b>, DS-300: <b>56000 baud</b>, DS-200b / DS-300 RC: <b>57600</b>. Some DS-200 / DS-300 units use the other speed; match your working configuration. <b>56000 and 57600 differ.</b> The DS-0045 has no verified preset.</li>
-          <li>Consecutive DS crossings use the measured lap duration from the box. First-crossing markers start measurement without adding a lap. The first crossing after a pause uses SlotForge Rally’s pause-adjusted clock. Missing counters (the DS-030 sends none) or a disconnect pause the race; review before resuming. Lane numbers map directly, and pit services use manual controls because DS packets do not report held sensors.</li>
-          <li>PC Lap Counter’s DS <b>Debug</b> window provides a separate reference capture. Only one app can open the same port at once. Record matching sensor passes, displayed times and button actions in both apps.</li>
-          <li><b>Check saved capture</b> checks a SlotForge log’s hex data and byte counts offline. It does not validate the protocol or replay race events. PC Lap Counter files use a different format.</li>
-          <li>Dots in the text column are normal for binary bytes. A connected port is not proof of DS synchronization. Logs identify the connected model and settings and report omitted lines. If closing the port fails, use <b>Retry disconnect</b> before connecting again.</li>
-        </ul>`
-        },
-        {
-          id: 'contentpacks',
-          title: 'Content Packs and plugins',
-          note: 'Share collections; manage trusted extensions',
-          body: `<ul>
-        <li>Open <b>App Settings → Content Packs</b>. Choose a <b>.slotforge-pack</b>, review its author and contents, then install. Packs contain existing layouts, widget compositions, charts, leaderboards, image/audio sets, colour palettes and supported Race System presets. Scripts, CSS, HTML and remote assets are rejected.</li>
-        <li><b>Add to my content</b> imports editable copies with their dependencies. Find them in the usual editors. <b>Apply theme</b> changes your Custom palette only when you choose it.</li>
-        <li>Disable or remove a pack to stop using its library. Existing copies, edits and applied themes remain. An update refreshes the library only; one previous version is available for rollback.</li>
-        <li><b>Create and share</b> exports selected content and dependencies. Personal database links must be removed first. Export installed packs separately when backing them up; database backups contain your copied content, not the library. Pack changes are locked during a race and results review.</li>
-        <li><b>Plugins</b> runs separately installed trusted JavaScript with settings, commands, logs and storage. Install a <b>.slotforge-plugin</b>, then explicitly start it. Code has your operating-system access; only start trusted plugins. Stop disables future automatic startup. Updates and rollback stay disabled. Timing drivers are available under Timing Hardware. See <b>Plugin widgets, pages and tools</b> for display features. See <b>Plugin race rules</b>.</li>
-      </ul>`
-        },
-        {
-          id: 'plugindisplays',
-          title: 'Plugin widgets, pages and tools',
-          note: 'Extend displays with separately installed code',
-          body: `<ul>
-        <li>Install and start a trusted <b>.slotforge-plugin</b> under <b>App Settings → Plugins</b>. Plugins are separate from the app and from data-only Content Packs.</li>
-        <li>In the Layout Editor, open <b>Plugins</b> and add a <b>Plugin lane widget</b> or <b>Plugin race widget</b>. Choose the contribution under Content. Its own inputs appear below; ordinary fonts, backgrounds, borders, accents and scaling still apply.</li>
-        <li>Previews use sample data. Main and second race screens use live data, refreshed at most twice a second. Network viewers receive display data only. A missing, disabled or failed plugin shows an explanation; saved layouts and inputs remain.</li>
-        <li><b>Customization → Plugin Pages &amp; Tools</b> lists contributed pages and tools. Apply inputs to refresh a page. Run tool is explicit and unavailable during a race or results review. With no race open, pages label their sample data.</li>
-        <li>Layout exports include the plugin reference and inputs, not executable code. Share and install the original plugin package separately. Display APIs do not change laps, scoring or race rules.</li>
-      </ul>`
-        },
-        {
-          id: 'pluginrules',
-          title: 'Plugin race rules',
-          note: 'Frozen rules and competition bonuses',
-          body: `<ul>
-        <li>Install, configure and start a trusted rule plugin in <b>App Settings → Plugins</b>. Select it in <b>Race Setup → Race systems → Plugin race rules</b>. None keeps the built-in rules.</li>
-        <li>Before racing, SlotForge validates and freezes the plugin's rule plan and settings. It can modify fuel use and tyre wear, add time for valid laps and award competition-point bonuses. Existing system switches still apply. No plugin process is called at each sensor crossing.</li>
-        <li>Raw lap times and records remain unchanged. Rule time is separate; the finalize page shows it. Invalidating or removing a lap removes its rule-time consequence, but does not refund historical fuel or tyre use.</li>
-        <li>Bonuses add to heat/class or championship scoring, following eligibility and sprint/team rules. They do not replace the ordinary race winner rules.</li>
-        <li>Saved races keep the program, version and fingerprint. Resume requires that exact installed package, then uses the saved plan without running plugin code again. Missing or changed dependencies block resume. Viewing saved results needs no plugin.</li>
-      </ul>`
+            <li>App Settings opens on the <b>Overview</b>: a tile for every page, saying how it stands. An amber dot asks for a look.</li>
+            <li>The pages are in groups: <b>Look and feel</b>, <b>Rally night</b>, <b>Your data</b> and <b>This computer</b>.</li>
+            <li><b>Search settings…</b> finds a setting by its name. Find (Ctrl K) does too.</li>
+            <li>Settings save as you change them. The rules of a rally are not here: they are in its rulebook.</li>
+            <li><b>Updates and help</b> has the version, a file for a bug report (<b>Diagnostics</b>) and the setup guide.</li>
+          </ul>`
         },
         {
           id: 'transfer',
-          title: 'Import, export and backup',
-          note: 'Share items and keep a safe copy',
-          body: `
-        <ul>
-          <li>App Settings, <b>Backups and storage</b>, <b>Backups</b>: the last backup and the next one, and <b>Your backups</b>: every backup (automatic, by hand, for safety) with what it holds and <b>Restore…</b>. A restore shows what is lost and first saves what you have now as a backup <b>Before a restore</b>.</li>
-          <li><b>Back up now</b> takes a note (Before club night); backups by hand are never removed. Keep the folder on another drive or a USB stick.</li>
-          <li><b>Export</b>: find and tick items; <b>Your file</b> lists them with what they use.</li>
-          <li><b>Import</b> marks every item <b>New</b> or <b>Already here</b>: <b>Add a copy</b>, <b>Replace mine</b> or <b>Skip</b>. A backup is made first.</li>
-          <li>Content Pack and plugin libraries are not in a backup: export packs separately.</li>
-        </ul>`
+          title: 'Backups, export and import',
+          note: 'Keep a safe copy, and share items',
+          body: `<ul>
+            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps.</li>
+            <li><b>Back up now</b> takes a note, such as Before club night. Backups by hand are never removed. Keep the folder on another drive or a USB stick.</li>
+            <li><b>Restore…</b> puts everything back as it was in that backup. It shows what is lost, and first saves what you have now.</li>
+            <li><b>Export</b> makes a file of the items you tick, with what they use. <b>Import</b> marks every item <b>New</b> or <b>Already here</b>; for each you choose <b>Add a copy</b>, <b>Replace mine</b> or <b>Skip</b>.</li>
+            <li>Content Packs and plugins are not in a backup: keep their files.</li>
+          </ul>`
+        },
+        {
+          id: 'sqlitestorage',
+          title: 'Where your data is kept',
+          note: 'One database on this computer',
+          body: `<ul>
+            <li>Everything is in one database file on this computer. Nothing goes to the internet.</li>
+            <li><b>App Settings → Backups and storage → Database storage</b> shows where the file is and how much room it takes.</li>
+            <li>Every accepted run is saved at once. If a save fails, Hall Control says so and tries again.</li>
+            <li>Do not copy the file while the app is open. Make a backup instead.</li>
+          </ul>`
+        },
+        {
+          id: 'sqlitebackups',
+          title: 'Restoring a backup',
+          note: 'What happens, and what to do when it fails',
+          body: `<ul>
+            <li>Choose the backup under <b>App Settings → Backups and storage → Backups</b> and press <b>Restore…</b>. Read what you would lose first.</li>
+            <li>The app closes and opens again with the data of the backup. What you had is kept as a safety backup, so you can go back.</li>
+            <li>There must be room on the disk for both. If it fails, you can try again, or cancel and go on with the data you had.</li>
+            <li>A backup can be a file or a whole folder. Keep a folder together: every file in it is needed.</li>
+            <li>Do not restore while a rally is open.</li>
+            <li>On a new computer: install the app, then restore your backup there.</li>
+          </ul>`
+        },
+        {
+          id: 'performance',
+          title: 'Performance',
+          note: 'Is the app slow? Measure it',
+          body: `<ul>
+            <li>Open <b>App Settings → Performance</b>. The report there shows, every second, how smoothly the window is drawn, how busy the app is and how long saving takes.</li>
+            <li><b>Copy report</b> puts it on the clipboard, to paste in a message.</li>
+            <li>The timing does not depend on how smoothly the screen is drawn: a Rally board gives every crossing its own time.</li>
+            <li>On a slow computer: choose <b>Depth</b> Flat under Display and units, and use fewer widgets in a layout.</li>
+          </ul>`
+        },
+        {
+          id: 'contentpacks',
+          title: 'Content Packs',
+          note: 'Share layouts, widgets and sounds',
+          body: `<ul>
+            <li>A <b>.slotforge-pack</b> is a collection of layouts, widgets, charts, audio sets or picture sets. It holds no program code.</li>
+            <li><b>App Settings → Content Packs</b>: choose the file, look at who made it and what is in it, then install it. Nothing of yours changes.</li>
+            <li><b>Add to my content</b> makes copies you can edit, in the usual editors. If you remove the pack later, those copies stay.</li>
+            <li><b>Create and share</b> makes a pack of your own. Drivers, cars and results are never in it.</li>
+          </ul>`
+        },
+        {
+          id: 'plugindisplays',
+          title: 'Plugins',
+          note: 'Extra features you install yourself',
+          body: `<ul>
+            <li>A <b>.slotforge-plugin</b> is a program made by somebody else. It can do on your computer what you can do, so only start one you trust.</li>
+            <li>Install it under <b>App Settings → Plugins</b>, then start it. It has its own settings, buttons and log there.</li>
+            <li>A plugin can add pages and tools: <b>Customization → Plugin Pages &amp; Tools</b>.</li>
+            <li><b>Plugin widgets</b> show a dash in a rally for now, and a plugin cannot change the rules of a rally.</li>
+            <li>A plugin or pack made for another version of the app is refused, with a message.</li>
+            <li>Do not try a new plugin on a rally night.</li>
+          </ul>`
+        },
+        {
+          id: 'livescreens',
+          title: 'Live Screens',
+          note: 'TVs, stage-side clocks and phones',
+          body: `<ul>
+            <li><b>LIVE SCREENS</b> in the main bar counts what follows the rally (<i>3 + 7</i>: three screens, seven phones) and opens the page. A screen only shows; it never changes the rally.</li>
+            <li><b>Add a screen</b>: a window on a monitor or TV, or a page in the browser of another device. <b>Identify all</b> puts a big number on every monitor for three seconds.</li>
+            <li>Pick the <b>Layout</b>: <b>Hall Overview TV</b> for everybody, <b>Stage-side Clock</b> beside a stage. A layout for one stage also needs its <b>Stage</b>.</li>
+            <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and back. <b>Between cars</b> says what a stage-side screen shows while it waits.</li>
+            <li>The screens are kept with the event and open with it. A monitor that is gone: the screen waits, the <b>Sharing</b> light turns amber, and it opens by itself when the monitor is back.</li>
+            <li><b>Esc</b> on a full screen makes it a window. <b>F11</b> or a double click fills it again.</li>
+            <li>Change what a layout shows in <b>Customization → Layout Editor</b>.</li>
+          </ul>`
+        },
+        {
+          id: 'network',
+          title: 'Phones and browsers',
+          note: 'Share the rally on your own Wi-Fi',
+          body: `<ul>
+            <li>In <b>Live Screens</b>, open <b>Phones on the network</b> and switch on <b>Share on my network</b>. The same switch is in <b>App Settings → Share the rally</b>.</li>
+            <li>Scan the QR code with a phone on the same Wi-Fi, or type the address in its browser. There is no app to install. <b>Show the QR on Screen</b> puts the code on the TV.</li>
+            <li>The first time, Windows asks if the app may use the network: allow it on private networks. On a Mac, choose Allow.</li>
+            <li>A TV or tablet with a browser can be a real screen: <b>Add a screen</b>, choose the browser, and open its address there once.</li>
+            <li>Every page for phones has its own switch. <b>Racing rules</b> is off until you switch it on.</li>
+            <li>The connection is not encrypted. Use your own Wi-Fi, not a public network.</li>
+          </ul>`
+        },
+        {
+          id: 'phonepages',
+          title: 'What phones can follow',
+          note: 'My car, the hall, the standings and more',
+          body: `<ul>
+            <li><b>My car</b>: pick your car once and the phone remembers it. It shows your times, your place and your next stage. <b>Buzz when my car is called</b> works on phones that can buzz, while the page is open.</li>
+            <li>There is no login. A phone can follow <b>any car</b>, so everyone on the Wi-Fi can see the times and places of every car.</li>
+            <li><b>Hall overview</b> shows every stage live. <b>A stage</b> is the clock of one stage. <b>Who's next</b> shows who drives now and who is next.</li>
+            <li><b>Standings</b>, <b>Stage matrix</b> and <b>Results</b> show the times. They stay provisional until the Final check is done.</li>
+            <li>Phones only show. The one page that changes something is <b>Director</b>, and it needs a password.</li>
+            <li>Fuel, tyres, damage and the weather are not on the phone pages.</li>
+          </ul>`
+        },
+        {
+          id: 'directorphone',
+          title: 'The Director on a phone',
+          note: 'Run a stage from where you stand',
+          body: `<ul>
+            <li>Set a <b>Director password</b> in <b>Live Screens → Phones on the network</b>. Without a password the page is closed.</li>
+            <li><b>Pair a phone</b> shows a QR code that logs one phone in, so nobody has to type the password.</li>
+            <li>The page has a pad per stage: call a car, start, stop, give the maximum time or a re-run. <b>Correct</b> changes the last result: a penalty or a typed time.</li>
+            <li>Has the stage moved on since you looked? Then the phone says so and does nothing. Look again, then press.</li>
+            <li>Everything a phone did stands in the audit trail as <b>Director (phone)</b>.</li>
+            <li>Whoever has the password can run the stages. Change it after the night if you shared it.</li>
+          </ul>`
         }
       ]
     ]

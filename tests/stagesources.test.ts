@@ -8,6 +8,8 @@ const Src = require('../renderer/stagesources.js'),
   VH = require('../renderer/virtualhall.js'),
   LB = require('../renderer/lapboxes.js'),
   S = require('../renderer/rally/stage.js'),
+  Ev = require('../renderer/rally/event.js'),
+  Rules = require('../renderer/rally/rulebook.js'),
   H = require('../renderer/rally/hall.js'),
   Trackmate = require('../renderer/trackmate.js'),
   Hardware = require('../renderer/hardware.js'),
@@ -234,14 +236,14 @@ function evening(s: SF.Settings, stages = STAGES) {
 
 test('an evening on all devices at once: a board and a DS time their own stages through the real hall, the key takes over when a board goes', () => {
   boards.commands.length = 0;
-  const x = evening(NIGHT()),
-    t = performance.now();
+  const x = evening(NIGHT());
   // stage 4 on the DS (flying), stage 5 on Board B (its lights), at the same time
   x.go(4, 'call', { entryId: 'e12', override: true });
   x.go(5, 'call', { entryId: 'e5', override: true });
   x.go(4, 'arm');
   x.go(5, 'arm');
   x.go(5, 'start');
+  const t = performance.now(); // (after the calls: on a busy computer they take longer than the first crossing is away)
   const sent = boards.commands.map((c: { board: string; c: { cmd: string } }) => c.board + ' ' + c.c.cmd);
   assert.ok(sent.includes('B countdown') && !sent.some((c: string) => c.startsWith('A')), sent.join());
   let seq = 0;
@@ -310,4 +312,93 @@ test('the virtual hall times stages 1 to 3 and 5 while the DS times stage 4', ()
   assert.equal(x.state(4), 'Idle');
   x.E.off();
   virtual.set(false);
+});
+
+/** the stages from a provider of the test, with what it takes back afterwards */
+function provide(p: Any, f: () => void) {
+  const old = Src.provider();
+  Src.setProvider(p);
+  try {
+    f();
+  } finally {
+    Src.setProvider(old);
+  }
+}
+test('refused: a stage that may not change now, with why; only when it really gets another source', () => {
+  const now = NIGHT(),
+    asked: number[] = [],
+    to = (stage: Any, device: string) => Src.assign(now, stage, { device }, STAGES);
+  provide({ list: () => STAGES, mayChange: (n: number) => (asked.push(n), n === 1 ? 'Car 7 is on stage 1.' : '') }, () => {
+    const no = Src.refused(now, to(FOREST, 'ds'), STAGES);
+    assert.deepEqual(no.filter((x: Any) => x.stage.id === FOREST.id).map((x: Any) => x.why), ['Car 7 is on stage 1.']); // prettier-ignore
+    assert.deepEqual(Src.refused(now, to(HARBOUR, 'virtual'), STAGES), [], 'a free stage');
+    asked.length = 0;
+    // a key and a test are not another source, and nobody is asked
+    assert.deepEqual(Src.refused(now, Src.patch(now, FOREST, { key: 'F9', tested: 5 }), STAGES), []);
+    assert.deepEqual(Src.refused(now, now.stageSources!, STAGES), []);
+    assert.deepEqual(asked, []);
+    // taking the source away is a change, and so is taking its input for another stage
+    const { [FOREST.id]: gone, ...rest } = now.stageSources!;
+    assert.ok(gone);
+    assert.equal(Src.refused(now, rest, STAGES)[0].stage.id, FOREST.id);
+    const taken = { ...now.stageSources!, [FOREST.id]: { ...gone, roles: [] } };
+    assert.equal(Src.refused(now, taken, STAGES).length, 1);
+  });
+  provide({ list: () => STAGES }, () => assert.deepEqual(Src.refused(now, to(FOREST, 'ds'), STAGES), [], 'without an event nothing is refused')); // prettier-ignore
+});
+
+test('forHall: a stage as its source makes it; without one it is timed by the keys', () => {
+  const now = NIGHT(),
+    look = (s: Any, all: SF.Settings) => {
+      const x = Src.forHall(s, all);
+      return [
+        x.lightsBy,
+        x.powerRelay,
+        x.marshalButton,
+        x.keyboard,
+        Ev.stageCfg({ stages: [x] }, Rules.resolve(null).cfg, x.stage).run.startType
+      ];
+    };
+  assert.deepEqual(look(QUARRY, now).slice(0, 4), ['board', true, true, false], 'a board');
+  assert.deepEqual(look(SNOW, now), ['software', false, false, false, 'flying'], 'a lap counter: no lights, a flying start');
+  assert.deepEqual(look(QUARRY, {}).slice(0, 4), ['software', false, false, true], 'nothing: by hand, the lights on the screen');
+  assert.deepEqual(
+    look(QUARRY, { stageSources: { [QUARRY.id]: { device: 'gone', roles: [] } } })[0],
+    'software',
+    'a device that is not there'
+  );
+  const before = structuredClone(SNOW);
+  Src.forHall(SNOW, now);
+  assert.deepEqual(SNOW, before, 'the stage of the Database stays as it is');
+});
+
+test('rewire: a stage gets the source it has now, the old one is let go; the others stay bound', () => {
+  settings = NIGHT();
+  const heard: Any[] = [],
+    before = settings,
+    E = Src.bindAll(STAGES, () => settings, { nowUs: () => Math.round(performance.now() * 1000), crossing: (c: Any) => heard.push([c.stage, c.role, c.source]), status() {} }); // prettier-ignore
+  try {
+    boards.pass('A', 'A9', performance.now());
+    boards.pass('B', 'GPIO 34', performance.now());
+    assert.deepEqual(heard.map(x => x[0]), [2, 5]); // prettier-ignore
+    assert.notEqual(E.last(2), null);
+    settings = { ...settings, stageSources: Src.assign(settings, QUARRY, { device: 'virtual' }, STAGES) };
+    assert.deepEqual([E.moved(2), E.moved(5), E.facts(2)!.virtual], [true, false, false], 'changed, not bound yet');
+    E.rewire(2);
+    assert.deepEqual([E.moved(2), E.facts(2)!.virtual, E.last(2)], [false, true, null], 'bound to the new one, with a clean slate');
+    heard.length = 0;
+    boards.pass('A', 'A9', performance.now());
+    boards.pass('B', 'GPIO 34', performance.now());
+    assert.deepEqual(heard.map(x => x[0]), [5], 'the old source is not heard any more, the other stage is'); // prettier-ignore
+    settings = before;
+    E.rewire(2);
+    heard.length = 0;
+    boards.pass('A', 'A9', performance.now());
+    assert.deepEqual(heard.map(x => x[0]), [2], 'and back, once'); // prettier-ignore
+    E.rewire(99);
+    assert.equal(E.view(99), null, 'a stage that is not there: nothing happens');
+  } finally {
+    E.off();
+    settings = {};
+  }
 });

@@ -163,7 +163,7 @@ const RallyValuesLib = (function (root: any) {
       junior: c.junior,
       overall: r?.label || null,
       overallclass: r?.classPos ?? null,
-      total: r && r.done ? sec(r.totalUs) : null,
+      total: r && r.totalUs ? sec(r.totalUs) : null,
       gap: gap(r),
       gapfront: r?.frontUs ? sec(r.frontUs) : null,
       gapclass: gap(k),

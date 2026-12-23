@@ -16,7 +16,7 @@ const SUBS = [
   ['rallies', 'Rally results'],
   ['standings', 'Championship standings'],
   ['statistics', 'Statistics']
-  // (My racing, WP7e: its page goes here, with an icon and a group below, and its drawing in PAGES of library/librarypages.ts)
+  // (the pages of My racing put themselves at the top: practice/myracing.ts)
 ];
 // (2.4.0) the side list: an icon for every section, and a small heading before each group
 const SUB_ICONS = {
@@ -119,12 +119,19 @@ async function drawSub() {
   sideGroups(byId('subtabs'), SUB_GROUPS);
   void Lib?.counts(byId('subtabs'));
   const title = byId('subtabs')?.closest?.('.custshell')?.querySelector?.('.sidetitle');
+  const my = typeof MyRacing !== 'undefined' ? MyRacing : null; // (practice/: the pages of the one who drives here)
+  my?.rail(byId('subtabs'));
   if (title) title.textContent = SUBS.find(t => t[0] === state.sub)?.[1] || (state.sub === 'results' ? 'Results and Records' : SUBS[0][1]);
   const box = byId('subview');
   box.onclick = null;
   box.oninput = null;
   box.onkeydown = null;
   box.onchange = null; // (the page that was here before left its click handlers on this element; Results and Records draws in a box inside it and would get them too)
+  if (my?.has(state.sub)) {
+    manager = null;
+    subRun++; // (a list that is still being read does not paint over this page)
+    return my.draw(box, state.sub);
+  }
   if (state.sub === 'results') {
     manager = null;
     await renderResults(box);

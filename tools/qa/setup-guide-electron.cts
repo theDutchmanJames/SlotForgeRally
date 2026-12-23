@@ -2,12 +2,14 @@
 // The setup guide in the real app, on a fresh temporary profile: every step from an empty database to a green finish, once without any hardware (keys and the
 // virtual hall), then opened again with virtual devices; what a step makes, steps that are skipped and opened again, the demo rally and its delete, Back to the
 // guide. Every step at 1600 and 900 px, dark and light. No real port is opened. Run with: npm run test:setup-guide:electron
-const { app, dialog, session } = require('electron'),
+const { app, dialog, session, screen } = require('electron'),
   fs = require('node:fs'),
+  os = require('node:os'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7g');
+  // (worktrees share the folder of the pictures: SF_QA_OUT gives a run its own)
+  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7g');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'guide-'));
@@ -15,7 +17,9 @@ app.setPath('appData', data);
 process.env.LOCALAPPDATA = path.join(data, 'local');
 app.disableHardwareAcceleration();
 // (what the guide saves goes into the temporary profile)
-dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(data, 'ticket.png') });
+// (3 s late: the first picture of a session starts a window of its own, which can take that long on a busy computer. Leaving before it is there ends its
+// loading with ERR_FAILED, so this check has to wait for the file, not for a fixed time)
+dialog.showSaveDialog = async () => (await wait(3000), { canceled: false, filePath: path.join(data, 'ticket.png') });
 const zips: string[] = [];
 app.whenReady().then(() =>
   session.defaultSession.on('will-download', (_: Electron.Event, item: Electron.DownloadItem) => {
@@ -23,10 +27,39 @@ app.whenReady().then(() =>
     item.setSavePath(path.join(data, item.getFilename()));
   })
 );
+// (a made-up TV and stage-side monitor, plugged in at step 7; the phones' server reaches only this computer)
+const display = (id: number, label: string, x: number, w: number, h: number) => ({ id, label, internal: id === 1, scaleFactor: 1, bounds: { x, y: 0, width: w, height: h }, workArea: { x, y: 0, width: w, height: h } }); // prettier-ignore
+let monitors = [display(1, 'Laptop', 0, 1920, 1080)];
+const plugIn = () => {
+  monitors = [...monitors, display(2, 'Samsung TV', 1920, 3840, 2160), display(3, 'Dell 24″', 5760, 1920, 1080)];
+  (screen as unknown as NodeJS.EventEmitter).emit('display-added', {}, {});
+};
+os.networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
+const net = require(path.join(repo, 'app', 'server.js')),
+  create = net.createServer;
+net.createServer = (o: object) => {
+  const s = create(o),
+    listen = s.listen;
+  s.listen = (port: number) => listen(port, '127.0.0.1');
+  return s;
+};
+app.whenReady().then(() => {
+  screen.getAllDisplays = () => monitors as any; // any: made-up monitors, with the fields the app reads
+  screen.getPrimaryDisplay = () => monitors[0] as any; // any: as above
+  screen.getDisplayMatching = () => monitors[0] as any; // any: as above
+});
+const live = new Map<string, Electron.BrowserWindow>();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const timer = setTimeout(() => (console.error('Too slow'), app.exit(2)), 480000);
 let started = false;
 app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+  let full = false;
+  win.setFullScreen = (on: boolean) => void (full = on);
+  win.isFullScreen = () => full;
+  win.webContents.on('did-finish-load', () => {
+    const id = /#live=(\w+)$/.exec(win.webContents.getURL())?.[1];
+    if (id) live.set(id, win);
+  });
   const errors: string[] = [];
   win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
     if (e.level === 'error') errors.push(String(e.message));
@@ -142,7 +175,32 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await shot('6-sensors-keys', [1600]);
       // ---- 7 live screens and commentary ----
       await next(7);
+      // (one monitor: a window here; then a TV and a monitor beside Stage 1 are plugged in)
+      await until(`document.querySelector('[data-wzcard="window"] .canvas .rw')`, 'the picture of a ready-made screen');
+      await shot('7-screens-one-monitor', [1600]);
+      plugIn();
+      await until(`document.querySelectorAll('[data-wzcard]').length===2`, 'a card for each new monitor');
+      assert.deepEqual(await run(`return [...document.querySelectorAll('[data-wzlayout]')].map(s=>s.value)`), ['rally-hall-overview', 'rally-stage-side']); // prettier-ignore
+      await click('[data-wz="scropen"][data-key="2"]', 900);
+      await click('[data-wz="scropen"][data-key="3"]', 900);
+      await until(`document.querySelectorAll('[data-wz="scrclose"]').length===2`, 'two open screens');
+      for (const t0 = Date.now(); live.size < 2 && Date.now() - t0 < 20000;) await wait(80);
+      assert.equal(live.size, 2, 'a window on each monitor');
+      const screens = await run(`return LiveHost.set().screens.map(s=>({id:s.id,layout:s.layout,stage:s.stage,monitor:s.monitor.name}))`);
+      assert.deepEqual(screens.map((s: Record<string, unknown>) => [s.layout, s.stage, s.monitor]), [['rally-hall-overview', null, 'Samsung TV'], ['rally-stage-side', 1, 'Dell 24″']]); // prettier-ignore
+      assert.match(await live.get(screens[0].id)!.webContents.executeJavaScript('document.body.innerHTML'), /ls-name-mark/, 'the name of the app until a rally is open'); // prettier-ignore
+      await type('[data-wzlayout="3"]', 'rally-standings');
+      await until(`LiveHost.set().screens[1].layout==='rally-standings'`, 'another layout at once');
+      await type('[data-wzlayout="3"]', 'rally-stage-side');
+      await run(`state.settings=await api.setSettings({netPort:18793});`);
+      await click('[data-wz="share"]', 900);
+      await until(`document.querySelector('.wz-qr svg')`, 'the QR code');
+      assert.match(await text(), /192\.168\.1\.20:18793/);
       await shot('7-screens');
+      await click('[data-wz="share"]', 900);
+      assert.equal(await run('return LiveHost.network().on'), false);
+      await click('[data-wz="scrclose"][data-key="3"]', 600);
+      assert.equal(await run('return LiveHost.set().screens.filter(s=>s.on).length'), 1);
       // ---- 8 test run ----
       await next(8);
       assert.equal(
@@ -157,8 +215,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await until(`document.querySelector('.wz-steps.wz-go')`, 'a time on every stage', 90000);
       assert.match(await text('.wz-tk'), /virtual hall/i);
       await shot('8-run-done');
-      await click('[data-wz="ticket"]', 2500);
-      assert.ok(fs.existsSync(path.join(data, 'ticket.png')), 'the ticket as a picture');
+      await click('[data-wz="ticket"]', 600); // (the page is drawn again a few times meanwhile)
+      assert.match(await text('#wz-msg'), /being made/);
+      await until(`/ticket\\.png/.test(document.querySelector('#wz-msg')?.textContent||'')`, 'the ticket as a picture', 60000);
+      assert.equal(fs.readFileSync(path.join(data, 'ticket.png')).toString('latin1', 1, 4), 'PNG');
       fs.copyFileSync(path.join(data, 'ticket.png'), path.join(out, '8-ticket.png'));
       assert.equal(await run(`return HallDevices.virtual.isOn()`), true);
       // a light opens its step again; the virtual hall goes off with the test run

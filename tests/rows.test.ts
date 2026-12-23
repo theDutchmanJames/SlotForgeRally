@@ -220,4 +220,13 @@ ok('...more drivers than there are sample names still show something in every ce
   ok('the own Effects of a cell show in Classic too', (fx.match(/rcell[^"]*wfx-trail/g) || []).length === 3 && !fx.includes(' wt wt-'));
 }
 
+// a rally with 22 cars in a small cell: the rows that fit at a size that can be read, and a line that says how many are left out
+{
+  const b = { rowH: 60, gap: 6, head: 0, wide: 1000, scale: 1 };
+  ok('a board with room shows every row', Rows.rowsThatFit(b, 22, 640, 640) === 22 && Rows.rowsThatFit(b, 5, 245, 195) === 5);
+  ok('a small cell shows the rows that fit with the line under them', Rows.rowsThatFit(b, 22, 420, 230) === 12 && Rows.rowsThatFit(b, 22, 180, 85) === 6);
+  ok('...at least one, and all of them while nothing is measured', Rows.rowsThatFit(b, 22, 300, 10) === 1 && Rows.rowsThatFit(b, 22, 0, 0) === 22);
+  ok('only a board of a rally is cut', !Rows.html(D, S()).includes('data-more'));
+}
+
 console.log(fails ? fails + ' ROW TESTS FAILED' : 'ALL ROW TESTS PASSED'); process.exit(fails ? 1 : 0);

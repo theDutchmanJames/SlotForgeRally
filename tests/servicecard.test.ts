@@ -113,8 +113,8 @@ test('automatic within the service time: the card and the question say what stay
   broken.snapshot.event.damage = [Night.hit(5, 'engine', 3, 3, 'Oil pressure')];
   const b = open(broken),
     say = plain(Card.card(b.x(), b.stop('e5'), G.autoFor(b.x(), b.stop('e5'))));
-  assert.match(say, /mended by 1 level: level 2 stays/);
-  assert.match(say, /the engine is mended to level 2/);
+  assert.match(say, /mended by one level only, within the time: level 2 stays/);
+  assert.match(say, /the engine is mended by one level only, to level 2/);
   // everything fits: nothing to say
   assert.ok(!plain(Card.card(x(), stop('e7'), G.autoFor(x(), stop('e7')))).includes('Not everything'));
   return Promise.all([s.stop(), b.s.stop()]);

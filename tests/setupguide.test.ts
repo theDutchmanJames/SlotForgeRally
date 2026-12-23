@@ -123,6 +123,8 @@ test('cars: one per class and driver, amber when a car is outside its class, sha
   assert.match(G.outside(CARS[1], CLASSES[0]), /rear axle 58\.4 mm.*58/);
   assert.equal(G.outside({ id: 'n', model: 'No data' }, CLASSES[0]), '', 'nothing known: no complaint');
   assert.equal(G.outside({ id: 's', model: 'S', motorInline: 'sidewinder' }, CLASSES[0]), 'motor not inline');
+  assert.equal(G.outside({ id: 's', model: 'S', noMagnet: 'no' }, { ...CLASSES[0], magnets: 'no' }), 'has a magnet');
+  assert.equal(G.outside({ id: 's', model: 'S' }, { ...CLASSES[0], magnets: 'no' }), '', 'not filled in: no complaint');
   const html = G.carsHtml(DRIVERS, CARS, CLASSES, { d1: { [k]: 'c2' }, d2: { [k]: 'c2' } });
   assert.equal(html.match(/wz-car warn/g).length, 2);
   assert.match(html, /Shared with Lotte Visser/);
@@ -241,6 +243,43 @@ test('without drivers or cars there is a test driver', () => {
   r.goAll();
   go(90000);
   assert.equal(r.tickets[0].entry.driverName, 'Test driver');
+});
+
+test('the live screens: a card per monitor with its layout, a window without one, the phones, and one way to Next', () => {
+  const tv = { id: 2, no: 2, name: 'TV <b>', w: 3840, h: 2160 },
+    net = { on: false, error: '', password: false, svg: '', address: '' },
+    page = (more: Any = {}) => G.screensHtml('Quiet club night', '', 'Car 7', { main: { id: 1, no: 1, name: 'Laptop', w: 1920, h: 1080 }, cards: [], layouts: [['rally-hall-overview', 'Hall Overview TV'], ['rally-stage-side', 'Stage-side Clock']], stages: stagesOf([{ id: 't1', name: 'Forest' }]), net, ...more }) as string, // prettier-ignore
+    card = (more: Any = {}) => ({
+      key: '2',
+      display: tv,
+      layout: 'rally-hall-overview',
+      needsStage: false,
+      stage: null,
+      on: false,
+      ...more
+    });
+  let h = page({ cards: [card()] });
+  assert.match(h, /data-wz="scropen" data-key="2">Open it there</);
+  assert.match(h, /TV &lt;b&gt;/);
+  assert.match(h, /data-wz="scrwhich">Identify all/);
+  assert.match(h, /value="rally-hall-overview" selected/);
+  assert.doesNotMatch(h, /data-wzstage|btn primary/);
+  assert.match(h, /data-wz="share" data-v="on">Share on my network/);
+  h = page({ cards: [card({ on: true, layout: 'rally-stage-side', needsStage: true })] });
+  assert.match(h, /data-wz="scrclose"/);
+  assert.match(h, /data-wzstage="2"[^>]*><option value="" selected>Pick a stage</);
+  assert.match(h, /value="1">Stage 1 · Forest/);
+  h = page({
+    cards: [card({ key: 'window', display: null })],
+    net: { ...net, on: true, svg: '<svg></svg>', address: '10.0.0.2:8787', password: true }
+  });
+  assert.match(h, /No second monitor yet/);
+  assert.match(h, /Open it in a window/);
+  assert.doesNotMatch(h, /Identify all/);
+  assert.match(h, /wz-qr"><svg>[\s\S]*10\.0\.0\.2:8787/);
+  assert.match(h, /data-wz="share" data-v="">Switch it off/);
+  assert.match(h, /asks for the password/);
+  assert.match(h, /data-wz="hear"/);
 });
 
 test('the page of the test run: the demo rally, an open rally, no stages', () => {

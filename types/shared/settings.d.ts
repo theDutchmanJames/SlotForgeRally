@@ -83,6 +83,10 @@ declare namespace SF {
     liveScreens?: unknown;
     /** which pages phones may open (screenset.ts pages) */
     livePages?: Partial<Record<string, boolean>>;
+    /** Racers choose on their phone: the service card on the My car page (default off) */
+    phoneService?: boolean;
+    /** … and their card counts at once, without the desk (default off) */
+    phoneServiceNow?: boolean;
     // views and screens
     dbView?: string;
     directorView?: string;
@@ -111,6 +115,13 @@ declare namespace SF {
     // the rally (stageSources and devices: with the timing devices; liveScreens: with the live screens)
     /** the driver this computer practises for (the racer's side) */
     racingAs?: string;
+    /** the cars a driver put in his garage, and the ones he took out of it (driver → cars) */
+    myCars?: Record<string, string[]>;
+    notMyCars?: Record<string, string[]>;
+    /** the stages of this driver at home, not the club's (stage library) */
+    homeStages?: string[];
+    /** the practice page: the choices that stay (practicerun.ts reads them field by field) */
+    practice?: unknown;
     /** other keys for the key caps of Hall Control: cap → key; what is not here is the usual one */
     hallKeys?: Record<string, string>;
     // saving

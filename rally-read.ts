@@ -91,6 +91,8 @@ function event(v: unknown): SF.RallyEvent {
   }
   unique(entries.map(x => x.entryId), 'an entry'); // prettier-ignore
   for (const g of list(e.groups, 'the groups', 500)) list(obj(g, 'a group').driverIds, 'the drivers of a group', LIMITS.entries);
+  if (e.keepTogether !== undefined)
+    for (const p of list(e.keepTogether, 'the drivers that stay together', LIMITS.entries)) for (const d of list(p, 'drivers that stay together', LIMITS.entries)) text(d, 'a driver that stays with another', 200); // prettier-ignore
   for (const k of ['overrides', 'runOrders', 'weather', 'service']) obj(e[k], `the ${k} of the event`);
   for (const k of ['breaks', 'protests', 'damage']) list(e[k], `the ${k} of the event`, 10000);
   if (e.rotation !== null) list(obj(e.rotation, 'the rotation').cells, 'the slots of the rotation', 1000);
@@ -145,9 +147,16 @@ function run(v: unknown, of: SF.RallyEvent): SF.RallyRunRecord {
   if (r.base !== undefined) oneOf(obj(r.base, 'the result of a missed stage').status, STATUSES, 'the result of a missed stage');
   return r as SF.RallyRunRecord;
 }
+// the setup and the note of a run: what is not given stays as it is stored, and '' clears it
+function words(o: Obj): { setupName?: string; conditions?: string } {
+  const out: { setupName?: string; conditions?: string } = {};
+  if (o.setupName !== undefined && o.setupName !== null) out.setupName = text(o.setupName, 'the setup', 300);
+  if (o.conditions !== undefined && o.conditions !== null) out.conditions = text(o.conditions, 'the conditions');
+  return out;
+}
 function runInput(v: unknown, of: SF.RallyEvent): SF.RallyRunInput {
   const o = obj(v, 'the run');
-  return { run: run(o.run, of), setupName: optText(o.setupName, 'the setup', 300), conditions: optText(o.conditions, 'the conditions') };
+  return { run: run(o.run, of), ...words(o) };
 }
 function runInputs(v: unknown, of: SF.RallyEvent): any[] {
   // any: a run as saved, or as a file has it (RallyBundleRun)
@@ -215,8 +224,7 @@ function runSave(v: unknown): SF.RallyRunSave {
     saveKey: saveKey(o.saveKey),
     eventId: id(o.eventId, 'the id of the event'),
     run: obj(o.run, 'the run') as SF.RallyRunRecord,
-    setupName: optText(o.setupName, 'the setup', 300),
-    conditions: optText(o.conditions, 'the conditions'),
+    ...words(o),
     audit: audit(o.audit),
     ...(o.checkpoint === undefined ? {} : { checkpoint: snapshot(o.checkpoint) })
   };
@@ -247,6 +255,18 @@ function removal(v: unknown, ofRun: boolean): SF.RallyRemove {
   };
 }
 
+// a named setup of a car gets another name, in its runs too
+function setupRename(v: unknown): { saveKey: string; carId: string; from: string; to: string } {
+  const o = obj(json(v), 'the setup');
+  if (typeof o.from !== 'string' || !o.from || typeof o.to !== 'string' || !o.to.trim()) throw invalid('a setup needs a name');
+  return {
+    saveKey: saveKey(o.saveKey),
+    carId: id(o.carId, 'the id of the car'),
+    from: text(o.from, 'the old name of the setup', 300),
+    to: text(o.to, 'the new name of the setup', 300)
+  };
+}
+
 // ---- the reads ----
 const badRead = () => fail('RALLY_INVALID', 'Invalid rally request.');
 const READS = ['events', 'event', 'standingsInput', 'matrixInput', 'records', 'bests', 'runs', 'run', 'checkpoint', 'home'];
@@ -257,7 +277,7 @@ function filters(v: unknown, keys: string[]): Obj {
   for (const k of keys) {
     const x = v[k];
     if (x === undefined) continue;
-    if (k === 'history' || k === 'raw') {
+    if (k === 'history' || k === 'raw' || k === 'points') {
       if (typeof x !== 'boolean') throw badRead();
     } else if (k === 'context') {
       if (x !== 'event' && x !== 'practice') throw badRead();
@@ -287,7 +307,7 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
     case 'bests':
       return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId']) };
     case 'runs':
-      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'limit', 'after']) };
+      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'limit', 'after', 'points']) };
     case 'home':
       return { kind, o: filters(args[0], ['now']) };
     case 'checkpoint':
@@ -325,6 +345,7 @@ module.exports = {
   runSave,
   correctionSave,
   removal,
+  setupRename,
   request
 };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

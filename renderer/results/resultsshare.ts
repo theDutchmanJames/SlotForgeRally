@@ -59,8 +59,8 @@ const ResultsShareLib = (function (root: any) {
           r.groupId || '',
           ...r.cells.map((c): Cell => (c.us !== null ? num(b, c.us) : c.status || '')),
           r.done,
-          r.done ? { ...num(b, r.totalUs), clock: b.total(r.totalUs) } : '',
-          r.done ? num(b, r.totalUs) : '',
+          r.totalUs ? { ...num(b, r.totalUs), clock: b.total(r.totalUs) } : '',
+          r.totalUs ? num(b, r.totalUs) : '',
           r.pos !== null && r.progress === null ? num(b, r.gapUs) : '',
           r.block ? '' : r.classPos,
           r.cells.filter(c => markWords(c)).map(c => `S${c.stage}:${markWords(c)}`).join(' '), // prettier-ignore
@@ -146,7 +146,7 @@ const ResultsShareLib = (function (root: any) {
         sub: b.entry(r.entryId)?.carName || '',
         value: !r.done ? '–' : r.pos === 1 || r.pos === null || r.progress !== null ? b.total(r.totalUs) : b.gap(r.gapUs)
       })),
-      foot: winners.length ? `Stage wins: ${winners.map(w => `${b.name(w.entryId)} ${wins(w.entryId).join(', ')}`).join(' · ')}` : ''
+      foot: [b.notYet, winners.length ? `Stage wins: ${winners.map(w => `${b.name(w.entryId)} ${wins(w.entryId).join(', ')}`).join(' · ')}` : ''].filter(Boolean).join(' ') // prettier-ignore
     };
   }
 

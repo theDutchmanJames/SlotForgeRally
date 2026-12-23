@@ -28,7 +28,7 @@ const EventUILib = (function (root: any) {
   let page: Page = 'dashboard',
     record: Row = {},
     lists: Lists = {};
-  const view: View = { find: '', only: '', rotation: 'slot', slot: 0, group: '', pairs: [] };
+  const view: View = { find: '', only: '', rotation: 'slot', slot: 0, group: '' };
   const undo: { label: string; plan: Plan }[] = [];
   const event = () => D.session()!.hall.event();
   const cfg = () => D.session()!.hall.cfg();
@@ -41,7 +41,7 @@ const EventUILib = (function (root: any) {
     if (!record.id || !(await D.open(eventId, false))) return false;
     if (other) {
       undo.length = 0;
-      Object.assign(view, { slot: 0, group: '', pairs: [] });
+      Object.assign(view, { slot: 0, group: '' });
     }
     if (other || page !== to) Object.assign(view, { find: '', only: '' });
     page = to;
@@ -120,7 +120,7 @@ const EventUILib = (function (root: any) {
     const e = event(),
       c = cfg(),
       results = D.session()!.hall.results();
-    const p = await F.entry({ event: e, cfg: c, lists, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
+    const p = await F.entry({ event: e, cfg: c, lists, pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
     if (!p) return;
     const x = F.entryOf({ ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c) }, lists, c, e.date, F.newId(event().entries));
     if (late) await D.done(s => s.hall.lateEntry({ ...x, groupId: p.groupId }, s.ctx(), { anyway: p.anyway }));
@@ -276,9 +276,10 @@ const EventUILib = (function (root: any) {
   async function pairs() {
     const e = event(),
       drivers = [...new Map(e.entries.filter(x => x.checkIn !== 'wd').map(x => [x.driverId, T.nameOf(x)])).entries()] as [string, string][];
-    const a = await K.ask({ title: 'Keep together', text: 'Choose two drivers who want to be in one group. It is used when the groups are made.', ok: 'Done', wide: true, start: { list: structuredClone(view.pairs), a: '', b: '' } as Row, rows: x => `${x.list.map((p: string[], i: number) => `<p>${T.esc(p.map(id => drivers.find(d => d[0] === id)?.[1] || '').join(' and '))} ${K.sw('drop|' + i, true, 'Keep these two together')}</p>`).join('')}<div class="ru-bar">${K.pick('a', [['', 'A driver…'], ...drivers], x.a, 'The first driver')}${K.pick('b', [['', 'With…'], ...drivers.filter(d => d[0] !== x.a)], x.b, 'The second driver')}</div>` }); // prettier-ignore
+    const a = await K.ask({ title: 'Keep together', text: 'Choose two drivers who want to be in one group. It is used when the groups are made.', ok: 'Done', wide: true, start: { list: structuredClone(e.keepTogether), a: '', b: '' } as Row, rows: x => `${x.list.map((p: string[], i: number) => `<p>${T.esc(p.map(id => drivers.find(d => d[0] === id)?.[1] || '').join(' and '))} ${K.sw('drop|' + i, true, 'Keep these two together')}</p>`).join('')}<div class="ru-bar">${K.pick('a', [['', 'A driver…'], ...drivers], x.a, 'The first driver')}${K.pick('b', [['', 'With…'], ...drivers.filter(d => d[0] !== x.a)], x.b, 'The second driver')}</div>` }); // prettier-ignore
     if (!a) return;
-    view.pairs = [...(a.list as string[][]).filter((_, i) => a['drop|' + i] !== false), ...(a.a && a.b && a.a !== a.b ? [[a.a, a.b]] : [])];
+    const list = [...(a.list as string[][]).filter((_, i) => a['drop|' + i] !== false), ...(a.a && a.b && a.a !== a.b ? [[a.a, a.b]] : [])];
+    await D.change((x, who) => ({ event: { ...x, keepTogether: list }, ...(started() ? { audit: line(who, 'keepTogether', { after: { what: 'Keep together' }, reason: 'Keep together' }) } : {}) })); // prettier-ignore
   }
   async function save(what: string, job: () => Promise<{ saved: boolean; path?: string } | undefined>) {
     const r = await job();
@@ -440,7 +441,7 @@ const EventUILib = (function (root: any) {
       case 'make': {
         // (again is another draw; the balanced groups are the same every time)
         const seed = event().groups.length ? event().seed + 1 : event().seed;
-        await plan('The groups made again', 'groups', e => C.withGroups({ ...e, seed }, C.makeGroups({ ...e, seed }, cfg(), view.pairs), cfg(), { seed })); // prettier-ignore
+        await plan('The groups made again', 'groups', e => C.withGroups({ ...e, seed }, C.makeGroups({ ...e, seed }, cfg()), cfg(), { seed })); // prettier-ignore
         break;
       }
       case 'pairs':

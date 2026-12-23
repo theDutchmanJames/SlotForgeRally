@@ -43,19 +43,21 @@ const LibraryRecordsLib = (function (root: any) {
     now: boolean;
     cells: (Cell | null)[];
     all: Cell | null;
+    /** the classes ('': overall) with only records of the stage before its length changed */
+    before: string[];
   }
   const hit = (q: string, ...t: string[]) => t.join(' ').toLowerCase().includes(q.trim().toLowerCase());
   /** the classes of the club, and those of records whose class is gone */
   const classesOf = (b: Book, a: Around): Any[] => [
     ...a.classes,
-    ...[...new Map(b.current.filter(r => r.classId && !a.classes.some(c => c.id === r.classId)).map(r => [r.classId, { id: r.classId, name: r.className || 'Class' }])).values()] // prettier-ignore
+    ...[...new Map(b.records.filter(r => r.classId && !a.classes.some(c => c.id === r.classId)).map(r => [r.classId, { id: r.classId, name: r.className || 'Class' }])).values()] // prettier-ignore
   ];
   function matrix(b: Book, a: Around, view: View, cars: readonly Any[] = []): { classes: Any[]; rows: Row[] } {
     const classes = classesOf(b, a),
       // (practice: the personal best of each driver and car, in the class the car has now; there is no history of it)
       practice = view.practice ? b.bests({ practice: true }) : [],
       classOf = new Map(cars.map(c => [c.id, String(c.raceClass || '')])),
-      ids = [...new Set([...a.stages.map(s => s.id), ...(view.practice ? practice : b.current).map(r => r.stageId)])],
+      ids = [...new Set([...a.stages.map(s => s.id), ...(view.practice ? practice : b.records).map(r => r.stageId)])],
       rows: Row[] = [];
     for (const stageId of ids) {
       const now = a.now(stageId),
@@ -70,24 +72,28 @@ const LibraryRecordsLib = (function (root: any) {
           return r ? { classId, us: r.us, driverId: r.driverId, driverName: r.driverName, carName: r.carName, wall: r.wall, best: false, fresh: !!b.tonight && r.eventId === b.tonight.eventId, provisional: r.provisional, manual: r.manual } : null; // prettier-ignore
         };
         const all = cell(''),
-          cells = classes.map(c => cell(c.id));
+          cells = classes.map(c => cell(c.id)),
+          before = view.practice ? [] : [...classes.map(c => c.id), ''].filter((id, i) => !(cells[i] || (id === '' && all)) && b.history(stageId, variant, id).length); // prettier-ignore
         for (const c of cells) if (c && all && c.us === all.us) c.best = true;
         // (a stage without a time yet has one row; an old way of driving only when it has a record)
-        if (!all && variant !== now) continue;
+        if (!all && !before.length && variant !== now) continue;
         if (view.only === 'tonight' && !C.tonightAt(b, stageId)) continue;
         const name = C.stageName(b, a, stageId);
         if (view.q.trim() && !hit(view.q, name) && ![all, ...cells].some(c => c && hit(view.q, c.driverName, c.carName))) continue;
-        rows.push({ stageId, name, variant, now: variant === now, cells, all });
+        rows.push({ stageId, name, variant, now: variant === now, cells, all, before });
       }
     }
     return { classes, rows: rows.sort((x, y) => C.byStage(b, a)(x, y) || Number(y.now) - Number(x.now)) };
   }
 
   // ---- the page ----
+  const lapText = (m: number | null) => (!m ? 'length not known' : `on ${typeof Speed !== 'undefined' ? Speed.lengthText(m, Speed.distUnitOf(state.settings)) : m + ' m'}`); // prettier-ignore
   const same = (v: View['at'], r: Row, classId: string) => !!v && v.stageId === r.stageId && v.variant === r.variant && v.classId === classId; // prettier-ignore
-  function cellHtml(r: Row, c: Cell | null, view: View, overall: boolean, title: string): string {
+  function cellHtml(r: Row, c: Cell | null, view: View, overall: boolean, title: string, classId = ''): string {
+    const on = same(view.at, r, c?.classId ?? classId);
+    if (!c && r.before.includes(classId))
+      return `<td><button type="button" class="lib-rbc${overall ? ' all' : ''}${on ? ' on' : ''}" data-cell="${esc(r.stageId)}" data-variant="${esc(r.variant)}" data-class="${esc(classId)}" aria-pressed="${on}" aria-label="${esc(`${r.name}, ${title}: no record on this length yet; the earlier ones`)}"><b>–</b><small>No time on this length yet</small></button></td>`; // prettier-ignore
     if (!c) return '<td><span class="lib-rn">–</span></td>';
-    const on = same(view.at, r, c.classId);
     return `<td><button type="button" class="lib-rbc${overall ? ' all' : ''}${on ? ' on' : ''}" data-cell="${esc(r.stageId)}" data-variant="${esc(r.variant)}" data-class="${esc(c.classId)}" aria-pressed="${on}" aria-label="${esc(`${r.name}, ${title}: ${L.time(c.us)}, ${c.driverName}`)}"><b${(overall || c.best) && !view.practice ? ' class="gold"' : ''}>${L.time(c.us)}${c.fresh ? '<span class="lib-new">New tonight</span>' : ''}${c.manual ? '<span class="lib-m" title="A hand time">M</span>' : ''}</b><small>${esc(overall ? c.driverName : [c.driverName, c.carName, L.day(c.wall)].filter(Boolean).join(' · '))}</small></button></td>`; // prettier-ignore
   }
   function historyHtml(b: Book, a: Around, v: NonNullable<View['at']>, classes: readonly Any[]): string {
@@ -98,32 +104,33 @@ const LibraryRecordsLib = (function (root: any) {
       tn = b.tonight && at ? b.bestOf(b.tonight.eventId, v.stageId, v.classId) : null,
       who = tn && b.entries.find(e => e.eventId === b.tonight!.eventId && e.entryId === tn.entryId);
     const line = (r: SF.LibraryRecord) =>
-      `<li class="${r.current ? 'on' : ''}"><b class="lib-mono${r.current ? ' gold' : ''}">${L.time(r.us)}</b><span class="lib-mono lib-dim">${esc(L.day(r.wall, true))}</span><span><button type="button" class="lib-link" data-event="${esc(r.eventId)}" data-stage="${esc(r.stageId)}">${esc([r.driverName, r.carName].filter(Boolean).join(' · '))}<small>${esc([r.eventName, r.current ? r.days ? `stands ${L.plural(r.days, 'day')}` : 'new' : `stood ${r.days ? L.plural(r.days, 'day') : 'less than a day'}`, r.byUs ? '−' + (r.byUs / 1e6).toFixed(2) : 'the first', r.provisional ? 'not final yet' : ''].filter(Boolean).join(' · '))}</small></button></span>${r.current ? '<span class="lib-recb">Record</span>' : ''}</li>`; // prettier-ignore
+      `<li class="${r.current ? 'on' : ''}"><b class="lib-mono${r.current ? ' gold' : ''}">${L.time(r.us)}</b><span class="lib-mono lib-dim">${esc(L.day(r.wall, true))}</span><span><button type="button" class="lib-link" data-event="${esc(r.eventId)}" data-stage="${esc(r.stageId)}">${esc([r.driverName, r.carName].filter(Boolean).join(' · '))}<small>${esc([r.eventName, r.current ? r.days ? `stands ${L.plural(r.days, 'day')}` : 'new' : `stood ${r.days ? L.plural(r.days, 'day') : 'less than a day'}`, r.byUs ? '−' + (r.byUs / 1e6).toFixed(2) : 'the first', lengths || !r.lapM ? lapText(r.lapM) : '', r.provisional ? 'not final yet' : ''].filter(Boolean).join(' · '))}</small></button></span>${r.current ? '<span class="lib-recb">Record</span>' : ''}</li>`; // prettier-ignore
+    const lengths = new Set(list.map(r => r.lapM)).size > 1 || !rec; // (the stage was made longer or shorter: every record says its length)
     const say =
       tn && rec
         ? tn.runId === rec.runId && tn.eventId === rec.eventId
         ? `Tonight's best is the record: <b>${L.time(tn.us)}</b> ${esc(who?.driverName)}.`
         : `Tonight's best${cls ? ` in ${esc(cls.name)}` : ''}: <b>${L.time(tn.us)}</b> ${esc(who?.driverName)}, ${L.gap(tn.us! - rec.us)} to the record.` // prettier-ignore
         : '';
-    const beaten = list.length - 1;
-    return `<section class="lib-box lib-sbox lib-hisbox" id="lib-his"><header>${L.number(at)}<h4>${esc(C.stageName(b, a, v.stageId))} · ${esc(cls?.name || 'overall')}</h4>${L.badge(cls)}<span class="lib-r">${beaten > 0 ? `Beaten ${beaten === 1 ? 'once' : beaten + ' times'}` : ''}</span></header>${v.variant === a.now(v.stageId) ? '' : `<p class="lib-dim lib-pad">${esc(L.variantText(v.variant))}: not how this stage is driven now.</p>`}<ol class="lib-his">${list.map(line).join('')}</ol>${say ? `<p class="lib-quote">${say}</p>` : ''}</section>`; // prettier-ignore
+    const beaten = list.filter(r => r.byUs !== null).length;
+    return `<section class="lib-box lib-sbox lib-hisbox" id="lib-his"><header>${L.number(at)}<h4>${esc(C.stageName(b, a, v.stageId))} · ${esc(cls?.name || 'overall')}</h4>${L.badge(cls)}<span class="lib-r">${beaten > 0 ? `Beaten ${beaten === 1 ? 'once' : beaten + ' times'}` : ''}</span></header>${v.variant === a.now(v.stageId) ? '' : `<p class="lib-dim lib-pad">${esc(L.variantText(v.variant))}: not how this stage is driven now.</p>`}${rec ? '' : '<p class="lib-dim lib-pad">The length of this stage has changed. These records were driven on the length before; the next accepted run is the first record of the stage as it is now.</p>'}<ol class="lib-his">${list.map(line).join('')}</ol>${say ? `<p class="lib-quote">${say}</p>` : ''}</section>`; // prettier-ignore
   }
   // the best of every driver and car on the stage of the open cell
   function bestsHtml(b: Book, a: Around, v: NonNullable<View['at']>, practice: boolean): string {
     const list = b.bests({ stageId: v.stageId, practice }).filter(x => x.variant === v.variant).slice(0, 8), // prettier-ignore
       rec = practice ? list[0] : b.record(v.stageId, v.variant);
-    return `<section class="lib-box lib-sbox"><header><h4>Best per car · ${esc(C.stageName(b, a, v.stageId))}</h4></header><div class="lib-scroll"><table class="lib-t"><thead><tr><th>Car</th><th class="lib-n">Best</th><th class="lib-n">${practice ? 'To the best' : 'To record'}</th></tr></thead><tbody>${list.map(x => `<tr><td><button type="button" class="lib-link" data-stats="cars" data-id="${esc(x.carId)}">${esc(x.carName)}<small>${esc(x.driverName)}</small></button></td><td class="lib-n best">${L.time(x.us)}</td><td class="lib-n${rec && x.us <= rec.us ? ' gold' : ''}">${!rec ? '–' : x.us <= rec.us ? (practice ? 'best' : 'record') : L.gap(x.us - rec.us)}</td></tr>`).join('')}</tbody></table></div></section>`; // prettier-ignore
+    return `<section class="lib-box lib-sbox"><header><h4>Best per car · ${esc(C.stageName(b, a, v.stageId))}</h4></header><div class="lib-scroll"><table class="lib-t"><thead><tr><th>Car</th><th class="lib-n">Best</th><th class="lib-n">${practice ? 'To the best' : 'To record'}</th></tr></thead><tbody>${list.map(x => `<tr><td><button type="button" class="lib-link" data-stats="cars" data-id="${esc(x.carId)}">${esc(x.carName)}<small>${esc(x.driverName)}</small></button></td><td class="lib-n best">${L.time(x.us)}</td><td class="lib-n${rec && x.us <= rec.us ? ' gold' : ''}">${!rec ? '–' : x.us <= rec.us ? (practice ? 'best' : 'record') : L.gap(x.us - rec.us)}</td></tr>`).join('') || '<tr><td colspan="3" class="lib-dim">No time on this length yet.</td></tr>'}</tbody></table></div></section>`; // prettier-ignore
   }
   function page(b: Book, a: Around, view: View, cars: readonly Any[], said = ''): string {
     const { classes, rows } = matrix(b, a, view, cars),
-      stages = new Set([...a.stages.map(s => s.id), ...b.current.map(r => r.stageId)]).size,
+      stages = new Set([...a.stages.map(s => s.id), ...b.records.map(r => r.stageId)]).size,
       chip = (id: View['only'], t: string, n: number) => `<button type="button" class="gx-chip${view.only === id ? ' on' : ''}" data-only="${id}" aria-pressed="${view.only === id}">${t} <small>${n}</small></button>`; // prettier-ignore
-    const table = rows.some(r => r.all)
+    const table = rows.some(r => r.all || r.before.length)
       ? `<div class="lib-box lib-scroll"><table class="lib-rbm"><thead><tr><th>Stage</th>${classes.map(c => `<th>${L.badge(c)}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows
           .map(r => {
             const at = C.tonightAt(b, r.stageId),
               s = a.stages.find(x => x.id === r.stageId);
-            return `<tr><th scope="row"><button type="button" class="lib-rbs" data-stats="tracks" data-id="${esc(r.stageId)}" style="--sc:${at ? L.colourOf(at) : 'var(--line)'}">${L.number(at, 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.now && s?.line ? s.line : L.variantText(r.variant))}${s ? '' : ' · deleted'}</small></span></button></th>${r.cells.map((c, i) => cellHtml(r, c, view, false, classes[i].name)).join('')}${cellHtml(r, r.all, view, true, 'overall')}</tr>`; // prettier-ignore
+            return `<tr><th scope="row"><button type="button" class="lib-rbs" data-stats="tracks" data-id="${esc(r.stageId)}" style="--sc:${at ? L.colourOf(at) : 'var(--line)'}">${L.number(at, 'sm')}<span><b>${esc(r.name)}</b><small>${esc(r.now && s?.line ? s.line : L.variantText(r.variant))}${s ? '' : ' · deleted'}</small></span></button></th>${r.cells.map((c, i) => cellHtml(r, c, view, false, classes[i].name, classes[i].id)).join('')}${cellHtml(r, r.all, view, true, 'overall')}</tr>`; // prettier-ignore
           })
           .join('')}</tbody></table></div>`
       : L.empty('star', view.q || view.only === 'tonight' ? 'Nothing found' : view.practice ? 'No practice times yet' : 'No records yet', view.q || view.only === 'tonight' ? 'Look at all stages, or try another name.' : 'The first accepted run on a stage is its first record.'); // prettier-ignore
@@ -140,14 +147,14 @@ const LibraryRecordsLib = (function (root: any) {
   /** every record with its history (practice: the best per class); times in seconds */
   function csvRows(b: Book, a: Around, view: View, cars: readonly Any[] = []): CsvRow[] {
     const { classes, rows } = matrix(b, a, view, cars),
-      out: CsvRow[] = [['stage', 'type', 'class', 'time', 'driver', 'car', 'date', 'rally', 'record', 'days', 'final']],
+      out: CsvRow[] = [['stage', 'type', 'class', 'time', 'driver', 'car', 'date', 'rally', 'record', 'days', 'final', 'lap m']],
       name = (id: string) => (id ? classes.find(c => c.id === id)?.name || '' : 'Overall');
     for (const r of rows)
       for (const id of [...classes.map(c => c.id), ''])
         if (view.practice) {
           const c = id ? r.cells[classes.findIndex(x => x.id === id)] : r.all;
-          if (c) out.push([r.name, L.variantText(r.variant), name(id), { us: c.us, dp: 3 }, c.driverName, c.carName, iso(c.wall), '', 'practice', '', '']); // prettier-ignore
-        } else for (const h of b.history(r.stageId, r.variant, id)) out.push([r.name, L.variantText(r.variant), name(id), { us: h.us, dp: 3 }, h.driverName, h.carName, iso(h.wall), h.eventName, h.current ? 'now' : 'before', h.days, h.provisional ? 'no' : 'yes']); // prettier-ignore
+          if (c) out.push([r.name, L.variantText(r.variant), name(id), { us: c.us, dp: 3 }, c.driverName, c.carName, iso(c.wall), '', 'practice', '', '', '']); // prettier-ignore
+        } else for (const h of b.history(r.stageId, r.variant, id)) out.push([r.name, L.variantText(r.variant), name(id), { us: h.us, dp: 3 }, h.driverName, h.carName, iso(h.wall), h.eventName, h.current ? 'now' : 'before', h.days, h.provisional ? 'no' : 'yes', h.lapM ?? '']); // prettier-ignore
     return out;
   }
   const csv = (rows: CsvRow[], style: 'comma' | 'semicolon') => Sh.csv(rows, style);

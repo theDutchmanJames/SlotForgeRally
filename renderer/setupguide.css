@@ -178,6 +178,23 @@ html #wz-sensors .sh-win{box-shadow:none}
 /* (the red button is the one of the guide) */
 html #wz-sensors .btn.primary:not(.big){background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink)}
 /* 7 live screens */
+html .wz-scrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 14px}
+html .wz-scr{display:grid;gap:8px;align-content:start;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+html .wz-scr header{position:static;display:flex;align-items:center;gap:8px;height:auto;padding:0;border:0;box-shadow:none;background:none}
+html .wz-scr header>svg{flex:none;color:var(--muted)}
+html .wz-scr header>div{flex:1;min-width:0}
+html .wz-scr header b,html .wz-scrw{font-size:13.5px}
+html .wz-scr header small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .wz-scr small{font-size:12px;line-height:1.4;color:var(--muted)}
+html .wz-scr select{width:100%;min-width:0;height:32px;padding:0 8px;font-size:13px}
+html .wz-mon{position:relative;aspect-ratio:16/9;overflow:hidden;border:3px solid #2a3039;border-radius:7px;background:#0d1015;pointer-events:none}
+html .wz-mon>div{position:absolute;inset:0;overflow:hidden}
+html .wz-scrb{display:flex;flex-wrap:wrap;gap:6px}
+html .wz-qr{justify-self:center;width:128px;padding:8px;border-radius:8px;background:#fff}
+html .wz-qr svg{display:block;width:100%;height:auto}
+html .wz-scrw.num{overflow-wrap:anywhere}
+@container wz (max-width:860px){html .wz-scrs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container wz (max-width:480px){html .wz-scrs{grid-template-columns:minmax(0,1fr)}}
 html .wz-voice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
 html .wz-voice q{color:var(--muted);font-style:italic}
 html .wz-voice q:empty{display:none}

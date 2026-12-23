@@ -53,7 +53,7 @@ const LiveShowLib = (function (root: any) {
   }
   const NOTE: Record<string, string> = {
     'rally-stage-run': 'One stage: the car, the clock, laps or splits and the results.',
-    'rally-hall-control': 'Whole hall: a row per stage, standings and the feed.',
+    'rally-hall-control': 'Whole hall: a row per stage, standings and the feed. The run screen of Hall Control shows it too.',
     'rally-hall-overview': 'Whole hall: every stage on one screen.',
     'rally-stage-side': "One stage: its widgets follow this screen's stage.",
     'rally-standings': 'Whole hall: the standings, overall and per class.',

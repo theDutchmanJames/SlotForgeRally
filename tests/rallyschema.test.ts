@@ -128,6 +128,18 @@ test('the motor and the magnet of a car: not filled in is asked for, never refus
   assert.equal(car({ motorInline: 'angled', custom: { motorInline: 'x' } }).motorInline, false);
 });
 
+test('the motor item of the checklist has a new name: a rulebook from before is no different from the default, a name of its own stays', () => {
+  const book = (label: string): Any => {
+      const r = plain(R.rulebookRecord(null, 'Club')) as Any;
+      r['control.checklist'].find((x: Any) => x.id === 'motor').label = label;
+      return { id: 'b', ...r };
+    },
+    names = (r: Any) => R.rulebookOf(r).control.checklist.find((x: Any) => x.id === 'motor').label;
+  assert.deepEqual([R.differences(book('Inline motor')), names(book('Inline motor'))], [[], 'Motor position']);
+  assert.equal(names(book('Motor as in the kit')), 'Motor as in the kit');
+  assert.equal(R.differences(book('Motor as in the kit')).length, 1);
+});
+
 test('junior by the tick or by the age on the day', () => {
   const cfg = (juniorBy: string) => Rules.resolve({ entries: { juniorBy, juniorMaxAge: 16 } }).cfg,
     d = { id: 'd', name: 'D', dateOfBirth: '2010-12-22' };

@@ -45,6 +45,37 @@ declare namespace SF {
     todo: number;
   }
 
+  // ---- for the phones (RallyFrame.phone, renderer/phonecard.ts) ----
+  /** what a phone sent for a stop. waiting: for the desk · desk: the desk chose itself · late: the car was called before the desk accepted it */
+  interface RallyPhoneAsk {
+    state: 'waiting' | 'accepted' | 'refused' | 'desk' | 'late';
+    card: RallyServiceCard;
+  }
+  interface RallyPhoneStop {
+    /** without who gave a card, and when */
+    stop: RallyGameStop;
+    /** the litres the rulebook advises */
+    advice: number;
+    /** where the damage of a part came from */
+    causes: Partial<Record<RallyPart, string>>;
+    ask: RallyPhoneAsk | null;
+  }
+  interface RallyFramePhone {
+    rules: Pick<RallyCfg['game'], 'service' | 'tyres' | 'fuel' | 'damage'> & { weather: Pick<RallyCfg['game']['weather'], 'mode'> };
+    /** a card counts without the desk */
+    atOnce: boolean;
+    /** by entry id */
+    cars: Record<string, RallyPhoneStop>;
+  }
+  /** a card on its way from a phone to the main window, after the server checked it */
+  interface RallyPhoneCard {
+    entryId: string;
+    loop: number;
+    card: RallyServiceCard;
+    /** 'iPhone · Safari' */
+    device: string;
+  }
+
   // ---- for the screens (RallyFrame.game) ----
   interface RallyFrameWeather {
     slot: number;

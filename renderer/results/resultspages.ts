@@ -40,7 +40,7 @@ const ResultsPagesLib = (function (root: any) {
   const note = (icon: string, lead: string, more: string, use: string) =>
     `<div class="rq-note"><span class="rq-tile">${T.ico(icon, 20)}</span><p class="rq-lead">${esc(lead)}</p><p class="rq-more">${esc(more)}</p>${use ? `<p class="rq-use">${T.ico('arrow', 14)}<span>${esc(use)}</span></p>` : ''}</div>`; // prettier-ignore
   const head = (b: Book, title: string, right = '') =>
-    `<div class="rq-head"><h1>${esc(title)}</h1>${stamp(b)}<span class="rq-sub">${esc(b.sub())} · updated ${T.hm(b.wall)}</span>${right ? `<span class="rq-r">${right}</span>` : ''}</div>`;
+    `<div class="rq-head"><h1>${esc(title)}</h1><button type="button" class="ru-help" data-hlp-open="${title === 'Final check' ? 'finalcheck' : 'results'}" aria-label="Help: ${esc(title)}" title="Help">?</button>${stamp(b)}<span class="rq-sub">${esc(b.sub())} · updated ${T.hm(b.wall)}</span>${right ? `<span class="rq-r">${right}</span>` : ''}</div>`;
   const posCls = (r: Row) => (r.pos !== null && !r.block && r.pos <= 3 ? ` rq-p${r.pos}` : '');
   const label = (r: Row) => r.label || '–';
   const lead = (r: Row) => (r.pos === 1 && !r.block ? ' rq-leader' : r.block ? ' rq-part' : '');
@@ -52,7 +52,7 @@ const ResultsPagesLib = (function (root: any) {
   }
   const gap = (b: Book, r: Row) => (r.pos === null ? '–' : r.progress !== null ? r.progress : r.pos === 1 ? '–' : b.gap(r.gapUs));
   const front = (b: Book, r: Row) => (r.pos === null || r.gapFrontUs === null ? '–' : b.gap(r.gapFrontUs));
-  const totalHead = (b: Book) => (b.partial ? `Total (${T.plural(b.sc.standings.after, 'stage')})` : 'Total');
+  const totalHead = (b: Book) => (b.partial && !b.notYet ? `Total (${T.plural(b.sc.standings.after, 'stage')})` : 'Total');
   const filterOf = (v: View): SF.RallyFilter | undefined =>
     v.only === 'junior' ? { tag: 'junior' } : v.only ? { classId: v.only } : undefined;
   const found = (b: Book, v: View, id: string) => {
@@ -105,6 +105,7 @@ const ResultsPagesLib = (function (root: any) {
       other = b.sc.standings.blocks.filter(x => x.id),
       ways: [string, string][] = [['overall', 'Overall'], ['class', 'Per class'], ...(groups.length ? [['group', 'Per group'] as [string, string]] : [])]; // prettier-ignore
     const more = [
+      b.notYet,
       'They change the moment a run ends.',
       b.partial && other.length ? `While the groups run different stages, Pos compares cars on the same ${T.plural(b.sc.standings.after, 'stage')}; ${other.flatMap(x => x.groups).length > 1 ? 'groups' : 'group'} ${B.list(other.flatMap(x => x.groups))} ${other.flatMap(x => x.groups).length > 1 ? 'are ranked in their own blocks' : 'is ranked in its own block'}.` : '', // prettier-ignore
       `A tie is decided by the ${B.TIE[b.cfg.results.tieBreaks[0]]} (rulebook).`
@@ -173,7 +174,7 @@ const ResultsPagesLib = (function (root: any) {
       '<span><sup>3</sup>stage position</span>',
       ...(fx ? b.systems.map(s => `<span><span class="rq-mk ${b.cfg.game[s].mode === 'clock' ? 'rq-fx' : 'rq-show'}">${B.SYSTEM[s][0]}</span>${esc(B.SYSTEM[s][1])}${b.cfg.game[s].mode === 'show' ? ', show only' : ''}</span>`) : []) // prettier-ignore
     ].join('');
-    return `${head(b, 'Stage matrix')}<div class="rq-box"><header><b>${esc(b.event.name)}</b>${fx ? `<small>${esc(b.systemsText())}</small>` : ''}<span class="rq-r">${fx ? seg('cell', [['stage', 'Stage time'], ['measured', 'Measured'], ['all', 'All three']], v.cell, 'What a cell shows') : ''}${only(b, v, false)}</span></header><div class="rq-scroll"><table class="rq-mx"><thead><tr><th class="rq-l">Pos</th><th class="rq-l">Car · driver</th>${heads}<th>So far</th><th>Total${b.partial ? `<small>${T.plural(st.after, 'stage')}</small>` : ''}</th><th>Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer class="rq-legend">${legend}${fx ? '<span>Effects never change track power: time only.</span>' : ''}</footer></div>`; // prettier-ignore
+    return `${head(b, 'Stage matrix')}<div class="rq-box"><header><b>${esc(b.event.name)}</b>${b.notYet ? `<small>${esc(b.notYet)}</small>` : ''}${fx ? `<small>${esc(b.systemsText())}</small>` : ''}<span class="rq-r">${fx ? seg('cell', [['stage', 'Stage time'], ['measured', 'Measured'], ['all', 'All three']], v.cell, 'What a cell shows') : ''}${only(b, v, false)}</span></header><div class="rq-scroll"><table class="rq-mx"><thead><tr><th class="rq-l">Pos</th><th class="rq-l">Car · driver</th>${heads}<th>So far</th><th>Total${b.partial && !b.notYet ? `<small>${T.plural(st.after, 'stage')}</small>` : ''}</th><th>Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer class="rq-legend">${legend}${fx ? '<span>Effects never change track power: time only.</span>' : ''}</footer></div>`; // prettier-ignore
   }
 
   // ---- 3 stage results ----
@@ -235,7 +236,7 @@ const ResultsPagesLib = (function (root: any) {
   }
   function top(b: Book, n = 10): string {
     const rows = b.sc.standings.rows.slice(0, n);
-    return `<div class="rq-box"><header><b>${b.isFinal ? 'Final standings' : 'Standings'}</b><span class="rq-r">${stamp(b)}</span></header><table class="rq-t rq-small"><tbody>${rows.map(r => `<tr class="rq-row${posCls(r)}" data-car="${esc(r.entryId)}"><td class="rq-pos">${esc(label(r))}</td><td><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${tie(b, r)}</div></td><td>${cls(b, r.classId)}</td><td class="rq-n rq-strong">${r.done ? b.total(r.totalUs) : '–'}</td><td class="rq-n rq-dim">${gap(b, r)}</td></tr>`).join('')}</tbody></table><footer>${b.stageWins().length ? `Stage wins: ${b.stageWins().map(w => `${esc(b.name(w.entryId))} ${w.stages.length}`).join(' · ')}` : 'No stage has been won yet.'}</footer></div>`; // prettier-ignore
+    return `<div class="rq-box"><header><b>${b.isFinal ? 'Final standings' : 'Standings'}</b><span class="rq-r">${stamp(b)}</span></header><table class="rq-t rq-small"><tbody>${rows.map(r => `<tr class="rq-row${posCls(r)}" data-car="${esc(r.entryId)}"><td class="rq-pos">${esc(label(r))}</td><td><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${tie(b, r)}</div></td><td>${cls(b, r.classId)}</td><td class="rq-n rq-strong">${r.done ? b.total(r.totalUs) : '–'}</td><td class="rq-n rq-dim">${gap(b, r)}</td></tr>`).join('')}</tbody></table><footer>${b.notYet ? `${esc(b.notYet)} ` : ''}${b.stageWins().length ? `Stage wins: ${b.stageWins().map(w => `${esc(b.name(w.entryId))} ${w.stages.length}`).join(' · ')}` : 'No stage has been won yet.'}</footer></div>`; // prettier-ignore
   }
   function check(b: Book, more: { readOnly?: string; unsaved?: number } = {}): string {
     const rows = b.checkRows(),

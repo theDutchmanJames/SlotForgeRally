@@ -27,6 +27,28 @@ async function around(api: Any) {
 const view = (o: object = {}) => ({ practice: false, only: 'all', q: '', at: null, ...o });
 const sec = (us: number | null) => (us === null ? null : us / 1e6);
 
+test('after a change of length the Record Book has no record yet, and shows the ones of before with their length', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall),
+      x = await around(api);
+    // (what the storage says of a stage that was made longer today)
+    const longer = (r: Any) => (r.stageId === 'forest-loop' ? { ...r, current: false } : r),
+      records = b.records.map(longer).map((r: Any) => (r.stageId === 'forest-loop' && r.us === 42610000 ? { ...r, lapM: null } : r)),
+      made = Book.make({ digests: b.digests, records, bests: [{ stageId: 'forest-loop', variant: LOOP, us: 1, now: false }], now: api.wall }), // prettier-ignore
+      at = { stageId: 'forest-loop', variant: LOOP, classId: '' },
+      row = Records.matrix(made, x.a, view()).rows.find((r: Any) => r.stageId === 'forest-loop'),
+      html = Records.page(made, x.a, view({ at }), x.cars);
+    assert.deepEqual([made.record('forest-loop', LOOP), row.all, row.before.includes('')], [null, null, true]);
+    assert.match(html, /No time on this length yet/);
+    assert.match(html, /The length of this stage has changed/);
+    assert.match(html, /41\.52[^]*on 13\.4 m/);
+    assert.match(html, /length not known/);
+    assert.deepEqual(made.bests({ stageId: 'forest-loop' }), [], 'a best time of the old length is no best time of now');
+    assert(!Records.page(b, x.a, view({ at }), x.cars).includes('on 13.4 m'), 'one length: nothing to say');
+  });
+});
+
 test('the club after the final: runs, wins, gaps and records of DATA.md, each from the engine', async () => {
   await club('final', async (api: Any) => {
     Book.forget();
@@ -198,6 +220,8 @@ test('a class: its rules in words, what stops it from being saved, and the engin
     };
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes' }), [[], []]);
   assert.deepEqual(check({ motorInline: 'yes' }), [[], ['noMagnet']], 'not filled in on the car: asked for, not refused');
+  assert.deepEqual(check({ noMagnet: 'no', motorInline: 'yes' }), [['noMagnet'], []], 'has a magnet: refused');
+  assert.match(Cards.classCheck({ id: 'c', noMagnet: 'no' }, { id: 'k', name: 'K', magnets: 'no' }), /lib-chk bad.*Has a magnet/s);
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', rtr: 'yes' }), [['rtr'], []], 'ready to run is refused');
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', firstRallied: 1985 })[0].length, 1);
   const back = Rec.classRecord(cls);

@@ -59,6 +59,8 @@ declare namespace SF {
     screenOf?(id: string): Promise<any>; // any: wire data (server.ts /api/screen)
     /** a command of a Director page of the rally, and the answer of the timing computer */
     rallyCommand?(c: RallyPhoneCommand): Promise<LiveAnswer>;
+    /** the service card of the car this phone follows */
+    rallyCard?(car: string, loop: number, card: RallyServiceCard): Promise<LiveAnswer>;
     /** every record of a kind ('slotcars', 'drivers', 'sessions', ...) */
     list<E extends Entity>(entity: E): Promise<Records[E][]>;
     /** one record, or null when there is none with that id (a phone has no getRecord: check for it) */
@@ -75,7 +77,11 @@ declare namespace SF {
     /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none (not on a phone) */
     cataloguePicture?(entity: Entity, id: string, revision: unknown): Promise<string | null>;
     /** saves a text where the user chooses (a web page, a CSV file, a text or a calendar) */
-    shareSave(text: string, name: string, kind: 'html' | 'csv' | 'txt' | 'ics' | 'json'): Promise<{ saved: boolean; path?: string }>;
+    shareSave(
+      text: string,
+      name: string,
+      kind: 'html' | 'csv' | 'txt' | 'ics' | 'json' | 'sfstage'
+    ): Promise<{ saved: boolean; path?: string }>;
     /** counts the writes of this window: a page that read data keeps it while this number is the same (not on a phone) */
     writeEpoch?(): number;
     /** the settings of the app (SF.Settings, types/shared/settings.d.ts) */

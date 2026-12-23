@@ -52,6 +52,17 @@ test('a failed car blocks until it passes or is let go; when the rulebook only f
   x.scrut.push({ wall: 2, result: 'passed', items: items.map((i: Any) => ({ ...i, pass: true })) });
   assert.deepEqual(ids(C.blocked(C.lines(e, cfg))), []);
 });
+test('entries suggested from the setup guide: only in the classes of tonight, only what is there and not entered yet', () => {
+  const classes = Rec.defaultClasses().map(Rec.classOf),
+    lists = { drivers: [{ id: 'd1', name: 'Anna' }, { id: 'd2', name: 'Bram' }], slotcars: [{ id: 'c1', model: 'Escort' }, { id: 'c2', model: 'Stratos' }] }, // prettier-ignore
+    pairs = { d1: { modern: 'c2', classic: 'c1' }, d2: { classic: 'c1', gone: 'c2' }, dx: { classic: 'c1' }, d3: 5 },
+    e = { ...event(), classes, entries: [{ entryId: 'e1', no: 1, driverId: 'd2', carId: 'c1', classId: 'classic' }] };
+  const all = Forms.suggestions(e, pairs, lists).map((x: Any) => [x.driverId, x.carId, x.classId]);
+  assert.deepEqual(all, [['d1', 'c1', 'classic'], ['d1', 'c2', 'modern']]); // prettier-ignore
+  assert.deepEqual(Forms.suggestions(e, pairs, lists, 'd2'), []);
+  assert.deepEqual([Forms.suggestions(e, undefined, lists), Forms.suggestions(e, 'x', lists)], [[], []]);
+  assert.equal(e.entries.length, 1, 'nothing is entered by itself');
+});
 test('what is not filled in on a car is asked for in amber and stops nobody', () => {
   const classes = Rec.defaultClasses().map(Rec.classOf),
     e = { ...event(), classes, entries: [] },
@@ -65,6 +76,15 @@ test('what is not filled in on a car is asked for in amber and stops nobody', ()
   assert.match(bad.text, /motor not inline/);
   assert.doesNotMatch(bad.text, /false|true/);
   assert.equal(C.classFor(Rec.carOf(old), classes), 'classic');
+  // a magnet that is there is a real reason, as strict as the rulebook says
+  const magnet = Rec.carOf({ ...old, motorInline: 'yes', noMagnet: 'no' }),
+    warn = cfgOf({ 'control.scrutineering': true, 'entries.outsideClass': 'warn' });
+  assert.deepEqual(
+    [cfg, warn].map(x => Forms.entryCheck(e, x, pick, magnet).level),
+    ['block', 'warn']
+  );
+  assert.match(Forms.entryCheck(e, cfg, pick, magnet).text, /has a magnet/);
+  assert.equal(Rec.suggestClass(magnet, classes), undefined);
   assert.deepEqual(C.tickText(classes[2], 'motor'), { field: 'motorInlineOrAngled', text: 'Modern: inline or angled motor' });
   assert.equal(C.tickText(classes[0], 'figures').text, '');
 });
@@ -102,7 +122,7 @@ test('groups: all drivers once, drivers of one car together, and the same draw g
   for (const a of e.entries) for (const b of e.entries) if (a.carId === b.carId) assert.equal(at.get(a.driverId), at.get(b.driverId));
   assert.deepEqual(C.makeGroups(e, cfg), g);
   const pair = [e.entries[0].driverId, e.entries.find((x: Any) => at.get(x.driverId) !== at.get(e.entries[0].driverId)).driverId],
-    kept = new Map(C.makeGroups(e, cfg, [pair]).flatMap((x: Any) => x.driverIds.map((d: string) => [d, x.id])));
+    kept = new Map(C.makeGroups({ ...e, keepTogether: [pair] }, cfg).flatMap((x: Any) => x.driverIds.map((d: string) => [d, x.id])));
   assert.equal(kept.get(pair[0]), kept.get(pair[1]), 'keep together');
 });
 test('other groups: every entry knows its group; the rotation is planned again only when it no longer fits', () => {

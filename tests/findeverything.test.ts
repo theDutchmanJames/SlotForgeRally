@@ -193,7 +193,7 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(mb, "const r = await api.backupMake({ kind: 'hand', note: 'Made from Find' });"));
   assert(has(mb, 'Help.view().select(x.id);'));
   assert(has(mb, '<aside class="fd-pv" aria-live="polite"></aside>'));
-  assert(has(code('renderer/helpview.js'), "'find',"), 'the Help article is in the navigation');
+  assert(/\['home', [^\]]*'find'[,\]]/.test(code('renderer/helpview.js')), 'the Help article is in the navigation');
 });
 
 test('rallies in Find: the rallies, rulebooks and classes; what a stage, a driver and a car did in them', () => {
