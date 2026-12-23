@@ -173,6 +173,8 @@ declare namespace SF {
       lateToLineSec: number;
       wrongConfig: 'seconds' | 'maxTime' | 'exclusion';
       wrongConfigSec: number;
+      /** standard: max time on every stage since the last check that passed, the seconds once */
+      wrongConfigFor: 'standard' | 'every' | 'last';
       own: RallyOwnPenalty[];
       /** the rules of a plugin, as it gave them when it was switched on (rally/ruling.ts); null: none */
       plugin: RallyRuleSnapshot | null;
@@ -565,6 +567,8 @@ declare namespace SF {
     accepts?: boolean;
     /** removePenalty of a plugin's line: what it says, for the audit trail (the hall fills it in) */
     label?: string;
+    /** one decision that changes several runs: the same mark on each of them, so that they are undone together */
+    together?: string;
   }
   interface RallyCorrection {
     id: string;
@@ -577,6 +581,8 @@ declare namespace SF {
     attempt: number | null;
     undoes?: string;
     undoneBy?: string;
+    /** one decision on several runs: undone together */
+    together?: string;
     accepts?: true;
     label?: string;
     /** restore: how many attempts there were then, and how a restarted attempt counts */

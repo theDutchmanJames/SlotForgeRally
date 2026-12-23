@@ -223,10 +223,10 @@ const ResultsBookLib = (function (root: any) {
           .map(a => {
             const now = sc.standings.rows.find(r => r.entryId === a.entryId)?.label || '',
               run = src.runs.find(r => r.runId === a.runId),
-              undone = run && a.correctionId ? K.undo(run as SF.RallyRunRecord, a.correctionId, { wall: src.wall, by: a.by }, { cfg: sc.cfgOf(run.stage) }) : null; // prettier-ignore
+              undone = run && a.correctionId ? K.undoAll(src.runs as SF.RallyRunRecord[], run.runId, a.correctionId, { wall: src.wall, by: a.by }, stage => ({ cfg: sc.cfgOf(stage) })) : null; // prettier-ignore
             let before: string | null = null;
-            if (undone && !('error' in undone) && undone.run.status !== null) {
-              const without = src.runs.map(r => (r.runId === a.runId ? undone.run : r));
+            if (undone && !('error' in undone) && undone[0].run.status !== null) {
+              const without = src.runs.map(r => undone.find(d => d.run.runId === r.runId)?.run || r);
               before = St.standings(event, without, cfg).rows.find(r => r.entryId === a.entryId)?.label || null;
             }
             return { line: a, kind: KIND[a.action] || a.action, words: Audit.words(a, sc).replace(/^Car \d+ · /, ''), before, now };

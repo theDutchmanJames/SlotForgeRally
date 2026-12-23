@@ -712,6 +712,8 @@ declare namespace SF {
     "penalties.wrongConfig"?: unknown;
     /** Wrong configuration penalty */
     "penalties.wrongConfigSec"?: unknown;
+    /** Wrong configuration counts for */
+    "penalties.wrongConfigFor"?: unknown;
     /** Own penalties and bonuses */
     "penalties.own"?: unknown;
     /** Stage rules from a plugin */

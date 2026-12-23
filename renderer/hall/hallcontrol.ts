@@ -426,7 +426,7 @@ const HallControlLib = (function (root: any) {
     const sc = session.scene(focus),
       last = AuditTrail.lines(session.hall.audit()).find(a => a.correctionId && !a.undoneBy && a.action !== 'undo');
     if (!last) return false;
-    const ok = await Dialog.confirm(`${AuditTrail.words(last, sc)}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
+    const ok = await Dialog.confirm(`${AuditTrail.words(last, sc)}${AuditTrail.stagesBack(session.hall.undoStages(last.id))}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
     if (!ok || !session) return false;
     const o = session.take(session.hall.undo(last.id, session.ctx()));
     if (o.error) await Dialog.alert(o.error);

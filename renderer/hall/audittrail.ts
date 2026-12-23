@@ -70,6 +70,9 @@ const AuditTrailLib = (function (root: any) {
     return c.auto ? `automatic: ${does}` : does;
   }
   // what happened, without when and where
+  /** one decision on several stages is undone as one: which stages */
+  const stagesBack = (stages: readonly number[]) =>
+    stages.length > 1 ? `\n\nThis was one decision: stages ${stages.join(', ')} are all put back.` : '';
   function words(a: Line, sc: Scene): string {
     const e = sc.entry(a.entryId),
       before = small(a.before),
@@ -116,7 +119,7 @@ const AuditTrailLib = (function (root: any) {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Audit trail</title><style>body{font:11pt "Segoe UI",system-ui,sans-serif;color:#111;margin:14mm}h1{font-size:18pt;margin:0}p{margin:2mm 0 6mm;color:#555}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:2mm;border-bottom:1px solid #ccc}th{font-size:8pt;text-transform:uppercase;letter-spacing:.1em;color:#555}</style></head><body><h1>Audit trail</h1><p>${esc(sc.event.name)} · ${esc(T.day(sc.event.date, true))} · every change of a result, with its reason</p><table><thead><tr><th>Time</th><th>Stage</th><th>What</th><th>Change</th><th>By</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Nothing was changed.</td></tr>'}</tbody></table></body></html>`;
   }
 
-  const api = { CHANGES, isChange, tag, words, lines, table, paper };
+  const api = { CHANGES, isChange, tag, words, stagesBack, lines, table, paper };
   root.AuditTrail = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

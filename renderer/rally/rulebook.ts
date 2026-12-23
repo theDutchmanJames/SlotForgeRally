@@ -406,6 +406,11 @@ const RallyRulebookLib = (function (root: any) {
     ['exclusion', 'Exclusion']
   ]);
   dec('penalties.wrongConfigSec', 'Wrong configuration penalty', 30, 0, 300, { unit: 's' });
+  pick('penalties.wrongConfigFor', 'Wrong configuration counts for', 'standard', [
+    ['standard', 'Every stage since the last check, seconds once'],
+    ['every', 'Every stage since the last check, seconds on each'],
+    ['last', 'Only the last stage driven']
+  ]);
   add('penalties.own', 'Own penalties and bonuses', 'custom', [], { fix: listOf(ownPenaltyFix) });
   add('penalties.plugin', 'Stage rules from a plugin', 'custom', null, { fix: Ruling.fix });
   // Side awards
@@ -859,10 +864,15 @@ const RallyRulebookLib = (function (root: any) {
         (e.perDriver ? `, ${e.perDriver} in all.` : '.')
     );
     // Penalties
-    const p = cfg.penalties;
+    const p = cfg.penalties,
+      SINCE = 'on every stage since the last check that passed (since the start of the rally when it never passed one)';
     out.push(
       `Late to the line after two calls: +${trim(p.lateToLineSec)} s. A wrong car configuration ` +
-        { seconds: `costs +${trim(p.wrongConfigSec)} s.`, maxTime: 'counts as max time.', exclusion: 'means exclusion.' }[p.wrongConfig] +
+        {
+          seconds: `costs +${trim(p.wrongConfigSec)} s${p.wrongConfigFor === 'every' ? ' ' + SINCE : ', once, on the last stage driven'}.`,
+          maxTime: `counts as max time ${p.wrongConfigFor === 'last' ? 'on the last stage driven' : SINCE}.`,
+          exclusion: 'means exclusion.'
+        }[p.wrongConfig] +
         (p.plugin?.plan.stage.length
           ? ` The plugin ${p.plugin.name} can change a stage time: ${list(p.plugin.plan.stage.map(x => x.reason.toLowerCase()))}.`
           : '')

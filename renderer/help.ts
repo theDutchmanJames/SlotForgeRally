@@ -432,6 +432,7 @@ const Help = (() => {
             <li><b>To correct a run</b>, click it in Hall Control or in Results. <b>Edit time</b> changes the time, <b>Time penalty</b> adds or takes off seconds, <b>Void · re-run</b> lets the car run again, <b>Max time</b> and <b>DNF</b> do what they say. <b>More</b> has Did not start, Excluded and an earlier attempt.</li>
             <li>The window shows the <b>beams as the board saw them</b>, so you can see what went wrong, and <b>what this changes</b> in the places before you save.</li>
             <li>Every change asks for a <b>reason</b>. The old value stays in the <b>Audit trail</b> (Tools), where <b>Undo last</b> takes the last change back.</li>
+            <li><b>Wrong configuration:</b> a car that fails a check after it has driven gets what the rulebook says: seconds, max time, or exclusion. <b>Wrong configuration counts for</b> in the rulebook says how far back: every stage since the last check that passed, or only the last stage driven. A car that never passed a check: since the start of the rally. An undo puts back all the times at once.</li>
             <li><b>Paper time cards</b> (Tools) types a whole stage at once: a time, MT, DNF or DNS for each car.</li>
           </ul>`
         },

@@ -224,7 +224,11 @@ const HallPadsLib = (function (root: any) {
     if (!driven.length || hall.results().some(r => r.entryId === entryId && r.status === 'EXC')) return Promise.resolve(null);
     const stages = [...driven].sort((a, b) => a.stage - b.stage).map(r => r.stage),
       on = `Stage${stages.length > 1 ? 's' : ''} ${stages.join(', ')}`;
-    const does = { seconds: `+${p.wrongConfigSec} s, once, on stage ${driven[driven.length - 1].stage}`, maxTime: `max time on stage${stages.length > 1 ? 's' : ''} ${stages.join(', ')}`, exclusion: 'the car is excluded from the rally' }[p.wrongConfig]; // prettier-ignore
+    const hit = hall.wrongRuns(entryId).map(r => r.stage).sort((a, b) => a - b), // prettier-ignore
+      where = `on ${hit.length > 1 ? 'each of the stages' : 'stage'} ${hit.join(', ')}`,
+      does = { seconds: `+${p.wrongConfigSec} s ${where}`, maxTime: `max time ${where}`, exclusion: 'the car is excluded from the rally' }[
+        p.wrongConfig
+      ];
     const failed = last.items.filter(i => !i.pass).map(i => hall.cfg().control.checklist.find(x => x.id === i.id)?.label || i.id);
     return ask<string>({
       title: 'Wrong configuration?',

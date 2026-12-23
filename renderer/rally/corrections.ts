@@ -384,6 +384,7 @@ const RallyCorrectionsLib = (function (root: any) {
         wall: ctx.wall,
         attempt,
         ...(c.accepts ? { accepts: true as const } : {}),
+        ...(c.together ? { together: c.together } : {}),
         ...extra
       };
     run.corrections.push(correction);
@@ -439,12 +440,38 @@ const RallyCorrectionsLib = (function (root: any) {
       by: ctx.by,
       wall: ctx.wall,
       attempt: c.attempt,
-      undoes: c.id
+      undoes: c.id,
+      ...(c.together ? { together: c.together } : {})
     };
     c.undoneBy = correction.id;
     run.corrections.push(correction);
     refresh(run, env.cfg);
     return { run, correction, audit: line(old, run, correction, ctx, env.cfg, 'undo') };
+  }
+  // the same for one decision that changed several runs (`together`): all of them, or (with an error) none. The run that was asked for comes first
+  function undoAll(
+    runs: readonly Run[],
+    runId: string,
+    correctionId: string,
+    ctx: SF.RallyWho,
+    envOf: (stage: number) => Env,
+    reason = ''
+  ): Done[] | { error: string } {
+    const asked = runs.find(r => r.runId === runId),
+      c = asked?.corrections.find(x => x.id === correctionId);
+    if (!asked || !c) return { error: 'There is no such change.' };
+    const all: [Run, string][] = [[asked, correctionId]];
+    if (c.together)
+      for (const r of runs)
+        for (const x of r.corrections)
+          if (r !== asked && x.together === c.together && x.kind === c.kind && !x.undoneBy) all.push([r, x.id]);
+    const done: Done[] = [];
+    for (const [r, id] of all) {
+      const d = undo(r, id, ctx, envOf(r.stage), reason);
+      if ('error' in d) return { error: all.length > 1 ? `Stage ${r.stage}: ${d.error}` : d.error };
+      done.push(d);
+    }
+    return done;
   }
   function origin(run: Run, c: Correction): Correction {
     const o = run.corrections.find(x => x.id === c.undoes);
@@ -494,6 +521,7 @@ const RallyCorrectionsLib = (function (root: any) {
     rules,
     apply,
     undo,
+    undoAll,
     recalculateEvent
   };
   root.RallyCorrections = api;
