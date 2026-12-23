@@ -285,9 +285,37 @@ if (!process.versions.electron) {
           'Driver;Car;Class;No\r\nKees Dekker;Ford Focus RS Rally;;11\r\nNobody;Ford Focus RS Rally;;',
           '[data-do="import-entries"]'
         );
+        // (who is not in the Database is left out, unless somebody says what to do)
+        await has('Entries from a file', 'Not in the Database', 'Leave it out', 'Add 1 entry');
+        await shots('6-import');
+        await click('[data-do="ok"]');
         await has('Line 3: there is no driver "Nobody"');
         await ok();
         assert.deepEqual((await stored()).entries.map((x: Any) => [x.driverName, x.no]), [['Bram Mulder', 1], ['Kees Dekker', 11]]); // prettier-ignore
+        // other names for the columns, a driver who is new, and one line twice
+        const before = await run(`return (await api.list('drivers')).length;`);
+        await choose(
+          'other.csv',
+          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS WRC,31\r\nNora Vlek,Ford Focus RS WRC,31\r\nKees Dekker,Ford Focus RS WRC,11',
+          '[data-do="import-entries"]'
+        );
+        await has('Choose the columns of the driver and the car');
+        await click('[data-in="head"][data-v="yes"]');
+        for (const [k, n] of [
+          ['driver', '0'],
+          ['car', '1'],
+          ['no', '2']
+        ])
+          await type(`[data-in="at|${k}"]`, n);
+        await has('1 double (same driver and car) skipped.');
+        await type('[data-in="link|drivers|nora vlek"]', 'new');
+        await has('Add 1 entry and make 1 driver', '2 doubles');
+        await shots('6-import-new');
+        await click('[data-do="ok"]');
+        await has('1 entry added');
+        await ok();
+        assert.equal(await run(`return (await api.list('drivers')).length;`), before + 1);
+        assert.deepEqual((await stored()).entries.map((x: Any) => [x.driverName, x.no]).slice(2), [['Nora Vlek', 31]]);
         await click('[data-do="copy-entries"]');
         await type('[data-in="id"]', 'winter-3');
         await click('[data-do="ok"]');
@@ -301,6 +329,8 @@ if (!process.versions.electron) {
         await click('[data-do="page"][data-id="checkin"]');
         await click('[data-do="scrut-on"]');
         await has('A failed car is', 'Print check sheets', 'Not checked in');
+        // the entry fee: only there with its rule
+        assert.equal(await run(`return document.querySelectorAll('[data-do=paid]').length;`), 0);
         await click('[data-do="check-in"]');
         await click('[data-do="all-in"]');
         await until(async () => (await stored()).entries.every((x: Any) => x.checkIn === 'in'), 'everybody is checked in');
@@ -380,6 +410,20 @@ if (!process.versions.electron) {
         assert.equal(Object.keys((await stored()).runOrders).length, 1);
         await click('[data-in="view.rotation"][data-v="group"]');
         await shots('9-rotation-by-group');
+        // a break: everything after it moves
+        const over = () => run(`const e=EventDesk.session().hall.event();return RallyRotation.slotTimes(e,e.rotation.slots,EventDesk.session().hall.cfg()).startWall;`); // prettier-ignore
+        const until0 = await over();
+        await click('[data-do="breaks"]');
+        await click('dialog[open] [data-do="more"]');
+        await type('[data-in="name|0"]', 'Dinner');
+        await type('[data-in="min|0"]', '40');
+        await shots('9-breaks');
+        await click('[data-do="ok"]');
+        await closed();
+        await has('Dinner · 40 min after slot');
+        assert.equal((await over()) - until0, 40 * 60000);
+        await click('[data-in="view.rotation"][data-v="slot"]');
+        await shots('9-rotation-with-a-break');
         await click('[data-do="print-groups"]');
         await click('[data-do="ok"]');
         await has('saved:');
@@ -395,6 +439,26 @@ if (!process.versions.electron) {
           await ok();
           console.log(`PDF ${name} ${pdf(`Spring Stages ${name}.pdf`)}`);
         }
+        // ---- laps and direction of a stage, in this rally only ----
+        await click('[data-do="page"][data-id="dashboard"]');
+        await click('[data-do="stages"]');
+        await click('[data-do="stage-use"][data-id="4"]');
+        await click('[data-in="way"][data-v="back"]');
+        await shots('8-laps-and-direction');
+        await click('dialog.ru-small [data-do="ok"]');
+        await has('(reverse)');
+        await shots('8-stages');
+        await click('dialog.ru-mid [data-do="ok"]');
+        await closed();
+        e = await stored();
+        assert.deepEqual([e.stages[4].use, e.stages[4].name.endsWith(' (reverse)'), e.groups.length], [{ reversed: true }, true, 4]);
+        // ---- the entry fee ----
+        await run(`await EventDesk.overrides({...RallyRecords.flat(EventDesk.session().hall.event().overrides),'entries.fee':true});`);
+        await click('[data-do="page"][data-id="checkin"]');
+        await click('[data-do="paid"]');
+        await has('Fee not paid', 'Paid');
+        assert.equal((await stored()).entries.filter((x: Any) => x.paid).length, 1);
+        await shots('7-check-in-fee');
         // ---- parc fermé ----
         await click('[data-do="page"][data-id="parc"]');
         await has('Parc fermé is off');
@@ -426,9 +490,34 @@ if (!process.versions.electron) {
         // ---- a changed championship is stored, the wizard opens from Find, and the rally starts ----
         await run(`await RallySetup.open({sub:'championships',champId:(await api.list('championships'))[0].id});`);
         await click('[data-do="champ-edit"]');
+        // (its list takes the cars of the last round: a driver with two cars is there twice, and one car gets another number)
+        await click('[data-do="roster-fill"]');
+        await has('Car 3 ·', '+ car');
+        await shots('11-championship-list');
+        await click('[data-roster="0"] [data-do="roster-car"]');
+        await shots('11-championship-car');
+        await type('[data-in="no"]', '99');
+        await click('[data-do="ok"]');
+        await has('Car 99 ·');
         await click('[data-do="ok"]');
         await closed();
         await has('Standings', '70');
+        const list = await run(`return (await api.list('championships'))[0].roster;`);
+        assert.equal(list.filter((r: Any) => r.car && r.no && r.class).length, 22, 'every car of the last round is on the list');
+        // the next round takes its entries from the list
+        await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
+        await type('[data-in="name"]', 'Round 4');
+        await type('[data-in="champ"]', (await run(`return (await api.list('championships'))[0].id;`)) as string);
+        await click('[data-do="next"]');
+        await click('[data-do="stage-add"]');
+        await click('[data-do="next"]');
+        await click('[data-do="season"]');
+        await has('16 drivers · 22 cars');
+        await shots('11-wizard-from-championship');
+        assert.equal(await run(`return document.querySelector('[data-do="season"]');`), null, 'nobody is left to enter');
+        await click('[data-do="close"]');
+        await run(`document.querySelector('dialog.appdlg[open] .btn.danger').click();`);
+        await closed();
         await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
         await has('New rally', 'Step 1 of 5');
         await click('[data-do="close"]');
@@ -443,6 +532,20 @@ if (!process.versions.electron) {
         await run(`await RallySetup.open({eventId:${q(id)}});await new Promise(r=>setTimeout(r,800));`);
         await has('Spring Stages', 'To the stages', 'Before the first car');
         await shots('12-dashboard-started');
+        // (as the first call does it: from now on an entry is a late one)
+        await run(`await EventDesk.change((e,who)=>RallyEvent.start(e,who));`);
+        // ---- a driver who enters again: the choice of stages, and the old car withdrawn ----
+        await click('[data-do="page"][data-id="entries"]');
+        const old = (await stored()).entries.find((x: Any) => x.driverId === 'mila-bos');
+        await click(`[data-do="again"][data-id="${old.entryId}"]`);
+        await has('again', 'Withdraw it', 'Runs it', 'Missed');
+        await click('[data-in="miss|2"][data-v="yes"]');
+        await shots('12-enter-again');
+        await click('dialog[open] [data-do="ok"]');
+        await closed();
+        e = await stored();
+        const newer = e.entries.filter((x: Any) => x.driverId === 'mila-bos');
+        assert.deepEqual([newer.length, newer[0].checkIn, newer[1].checkIn, newer[1].late.missed], [2, 'wd', 'in', [2]]);
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('RALLY SETUP PASS');
         clearTimeout(timer);

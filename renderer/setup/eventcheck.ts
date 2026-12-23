@@ -31,6 +31,8 @@ const EventCheckLib = (function (root: any) {
     other?: string;
     /** this rally was open when the app stopped: Home resumes it */
     resume?: boolean;
+    /** the class of every car in the championship (Rec.seasonOf) */
+    season?: Readonly<Record<string, string>>;
   }
 
   // the entries that take part as far as is known now: a car that is not checked in yet still counts in the plan
@@ -81,6 +83,14 @@ const EventCheckLib = (function (root: any) {
     };
   }
 
+  /** when a break is: '20:25 – 20:55' ('' : there is no start time) */
+  function breakTime(event: Event, slot: number, cfg: Cfg): string {
+    const b = Rot.breakAfter(event, slot);
+    if (!b || event.startWall === null) return '';
+    const end = Rot.slotTimes(event, slot, cfg).endWall;
+    return `${T.hm(end)} – ${T.hm(end + b.min * 60000)}`;
+  }
+
   // ---- what blocks the start ----
   function lines(event: Event, cfg: Cfg, facts: Facts = {}): Line[] {
     const out: Line[] = [],
@@ -120,6 +130,11 @@ const EventCheckLib = (function (root: any) {
     if (noClass.length) add('class', 'block', `${cap(cars(noClass))} ${noClass.length === 1 ? 'has' : 'have'} no class of tonight`, 'Choose a class for them.', page('entries', 'Entries')); // prettier-ignore
     const over = on.filter(e => !Ev.checkLimits(event.entries, e, cfg).ok);
     if (over.length) add('limits', 'look', `${cap(cars(over))}: over the entry limit`, Ev.checkLimits(event.entries, over[0], cfg).why.join(' '), page('entries', 'Entries')); // prettier-ignore
+    const moved = on.flatMap(e => {
+      const w = Ev.checkSeason(facts.season, e, event.classes, cfg);
+      return w ? [{ e, w }] : [];
+    });
+    if (moved.length) add('season', moved[0].w.level === 'block' ? 'block' : 'look', `${cap(cars(moved.map(x => x.e)))}: another class than this season`, moved.length === 1 ? moved[0].w.text : 'Look at the classes of these cars, or change the list of the championship.', page('entries', 'Entries')); // prettier-ignore
 
     // scrutineering
     if (cfg.control.scrutineering && inNow.length) {
@@ -161,6 +176,12 @@ const EventCheckLib = (function (root: any) {
         }
       }
     }
+    // (one track, twice tonight: two groups cannot be on it in the same slot)
+    const twins = (event.rotation?.cells || []).flatMap((c, i) => {
+      const on = Object.entries(c).flatMap(([group, n]) => event.stages.filter(s => s.stage === n).map(s => ({ group, s })));
+      return on.flatMap((a, k) => on.slice(k + 1).filter(b => b.s.id === a.s.id && b.s.stage !== a.s.stage).map(b => ({ slot: i + 1, a, b }))); // prettier-ignore
+    });
+    if (twins.length) add('sameTrack', 'look', `Two groups on one track in slot ${list([...new Set(twins.map(t => String(t.slot)))])}`, `${twins[0].a.s.name} is stage ${twins[0].a.s.stage} and stage ${twins[0].b.s.stage}: group ${twins[0].a.group} and group ${twins[0].b.group} have to take turns. Move one of them in the rotation, or give the slot more time.`, { act: 'page', id: 'groups', label: 'Groups & rotation' }); // prettier-ignore
     if (event.startWall === null && event.stages.length) add('time', 'look', 'There is no start time', 'The slots have no times until you give the start of the first one.', { act: 'basics', label: 'Set the time' }); // prettier-ignore
     const unreal = hw.filter(h => h.device?.imaginary);
     if (event.simulated) add('sim', 'look', 'This rally is on the virtual hall', 'Its times never count for a record, a personal best or a championship.'); // prettier-ignore
@@ -215,11 +236,20 @@ const EventCheckLib = (function (root: any) {
 
   // ---- entries from a file ----
   // A list with a line per entry: driver and car (class and number when they are there), with commas, semicolons or tabs. Names are looked up in the
-  // database; what is not found is said and left out, nothing is made up.
-  function readEntries(text: string, refs: { drivers: readonly any[]; slotcars: readonly any[]; classes: readonly SF.RallyClass[] }) {
-    // any: records of the database -- prettier-ignore
-    const rows = text.replace(/^\ufeff/, '').split(/\r\n|\r|\n/).filter(l => l.trim()), // prettier-ignore
-      sep = ['\t', ';', ','].reduce((a, b) => ((rows[0] || '').split(b).length > (rows[0] || '').split(a).length ? b : a), ';'),
+  // database; what is not found is said and left out, unless somebody links it to a record or asks for a new one. Nothing is made up.
+  const flat = (s: unknown) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(); // prettier-ignore
+  const COLUMNS: Record<string, RegExp> = {
+    driver: /^(driver|name|driver name|competitor)$/,
+    car: /^(car|model|car name)$/,
+    class: /^(class|car class)$/,
+    no: /^(no\.?|nr\.?|number|car no\.?|car number|start number|#)$/
+  };
+  type Columns = { driver: number; car: number; class: number; no: number };
+  /** the cells of a file, and which column is what by its first line (-1: it does not say) */
+  function fileTable(text: string): { rows: string[][]; at: Columns } {
+    const lines = text.replace(/^\ufeff/, '').split(/\r\n|\r|\n/).filter(l => l.trim()), // prettier-ignore
+      first = lines[0] || '',
+      sep = ['\t', ';', ','].reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a), ';'),
       cells = (l: string) => {
         const out: string[] = [''];
         let quoted = false;
@@ -232,33 +262,66 @@ const EventCheckLib = (function (root: any) {
         }
         return out.map(x => x.trim());
       },
-      flat = (s: unknown) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim(); // prettier-ignore
-    const KEY: Record<string, RegExp> = {
-        driver: /^(driver|name)$/,
-        car: /^(car|model)$/,
-        class: /^class$/,
-        no: /^(no\.?|number|car no\.?|car number|#)$/
-      },
-      first = cells(rows[0] || '').map(flat),
-      at = Object.fromEntries(Object.entries(KEY).map(([k, re]) => [k, first.findIndex(x => re.test(x))]));
-    const problems: string[] = [],
-      found: { driver: any; car: any; classId: string; no?: number }[] = []; // any: records of the database
-    if (at.driver < 0 || at.car < 0) return { found, problems: ['The first line has to name the columns: Driver and Car, and if you want Class and No.'] }; // prettier-ignore
-    rows.slice(1).forEach((l, i) => {
-      const c = cells(l),
-        who = c[at.driver] || '',
+      rows = lines.map(cells),
+      head = (rows[0] || []).map(flat);
+    return { rows, at: Object.fromEntries(Object.entries(COLUMNS).map(([k, re]) => [k, head.findIndex(x => re.test(x))])) as Columns };
+  }
+  interface ReadMore {
+    /** the columns, when somebody matched them */
+    at?: Columns;
+    /** the first line is an entry too, and no names of columns */
+    noHead?: boolean;
+    /** names that are not in the database: 'drivers|kees dekker' → the id of a record, or 'new' */
+    links?: Record<string, string>;
+    /** the entries that are there already */
+    have?: readonly Pick<SF.RallyEntry, 'driverId' | 'carId' | 'checkIn'>[];
+  }
+  /** what a name of a file is called in `links` */
+  const linkKey = (e: 'drivers' | 'slotcars', name: string) => `${e}|${flat(name)}`;
+  // found: a line per entry; `double`: the same driver with the same car is there already. unknown: the names that are not in the database, linked or not
+  function readEntries(
+    text: string,
+    refs: { drivers: readonly any[]; slotcars: readonly any[]; classes: readonly SF.RallyClass[] },
+    more: ReadMore = {}
+  ) {
+    // any: records of the database -- prettier-ignore
+    const table = fileTable(text),
+      at = more.at || table.at,
+      problems: string[] = [],
+      unknown = { drivers: [] as string[], slotcars: [] as string[] },
+      found: { driver: any; car: any; classId: string; no?: number; double?: true }[] = []; // any: records of the database
+    if (at.driver < 0 || at.car < 0) return { found, unknown, problems: ['The first line has to name the columns: Driver and Car, and if you want Class and No.'] }; // prettier-ignore
+    const seen = new Set((more.have || []).filter(e => e.checkIn !== 'wd').map(e => `${e.driverId}|${e.carId}`));
+    // the record of a name: from the database, linked by hand, or one that will be made ('new:' before its name)
+    const recordOf = (e: 'drivers' | 'slotcars', name: string, known: any) => {
+      if (known || !name) return known;
+      const key = linkKey(e, name),
+        to = more.links?.[key];
+      if (!unknown[e].some(x => linkKey(e, x) === key)) unknown[e].push(name);
+      if (to === 'new')
+        return e === 'drivers' ? { id: `new:${flat(name)}`, name } : { id: `new:${flat(name)}`, brand: '', manufacturer: '', model: name };
+      return to ? refs[e].find(x => x.id === to) : undefined;
+    };
+    table.rows.slice(more.noHead ? 0 : 1).forEach((c, i) => {
+      const who = c[at.driver] || '',
         what = c[at.car] || '',
-        line = `Line ${i + 2}`,
-        driver = refs.drivers.find(d => flat(Rec.driverName(d)) === flat(who) || flat(d.nickname) === flat(who)),
-        car = refs.slotcars.find(x => flat(Rec.carName(x)) === flat(what));
+        line = `Line ${i + (more.noHead ? 1 : 2)}`,
+        driver = recordOf('drivers', who, refs.drivers.find(d => flat(Rec.driverName(d)) === flat(who) || (!!who && flat(d.nickname) === flat(who)))), // prettier-ignore
+        car = recordOf(
+          'slotcars',
+          what,
+          refs.slotcars.find(x => flat(Rec.carName(x)) === flat(what))
+        );
       if (!driver) return void problems.push(`${line}: there is no driver "${who}" in the database.`);
       if (!car) return void problems.push(`${line}: there is no car "${what}" in the database.`);
       const named = at.class >= 0 ? refs.classes.find(x => flat(x.name) === flat(c[at.class])) : undefined,
-        no = at.no >= 0 ? Number(c[at.no]) : NaN;
+        no = at.no >= 0 ? Number(c[at.no]) : NaN,
+        key = `${driver.id}|${car.id}`;
       if (at.class >= 0 && c[at.class] && !named) problems.push(`${line}: "${c[at.class]}" is not a class of this rally; the class of the car is used.`); // prettier-ignore
-      found.push({ driver, car, classId: named?.id || classFor(Rec.carOf(car), refs.classes), ...(Number.isInteger(no) && no > 0 ? { no } : {}) }); // prettier-ignore
+      found.push({ driver, car, classId: named?.id || classFor(Rec.carOf(car), refs.classes), ...(Number.isInteger(no) && no > 0 ? { no } : {}), ...(seen.has(key) ? { double: true as const } : {}) }); // prettier-ignore
+      seen.add(key);
     });
-    return { found, problems };
+    return { found, unknown, problems };
   }
   // the class a car goes in: its own when it runs tonight, else the first it fits (by its year and axle when nothing more is known)
   const classFor = (car: SF.RallyCar, classes: readonly SF.RallyClass[]): string =>
@@ -286,6 +349,7 @@ const EventCheckLib = (function (root: any) {
     asIn,
     counts,
     plan,
+    breakTime,
     lines,
     blocked,
     limitText,
@@ -293,6 +357,8 @@ const EventCheckLib = (function (root: any) {
     fitText,
     askText,
     tickText,
+    fileTable,
+    linkKey,
     readEntries,
     classFor,
     withGroups,

@@ -91,6 +91,8 @@ const CLASS_FIELDS = [
 ];
 const DRIVER_FIELDS = [
   yes('junior', 'personal', 'Junior', 'For the best junior award. A rulebook can also go by the date of birth.'),
+  { key: 'tags', group: 'personal', label: 'Tags', type: 'text', optional: true, hint: 'Such as newcomer or veteran, with a comma between them. For awards and championship tables of their own; a tag is shown behind the name.' }, // prettier-ignore
+  { key: 'club', group: 'personal', label: 'Club', type: 'text', maxLength: 60, optional: true, hint: 'Shown with the entries. A side award can be for the drivers of one club.' }, // prettier-ignore
   { key: 'notes', group: 'personal', label: 'Notes', type: 'longtext', optional: true }
 ];
 const CAR_FIELDS = [

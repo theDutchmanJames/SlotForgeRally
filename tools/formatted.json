@@ -433,6 +433,7 @@
     "tests/carfigures.test.ts",
     "tests/formparts.test.ts",
     "tests/rallybests.test.ts",
+    "tests/rallyentries.test.ts",
     "renderer/formparts.ts",
     "tests/rallylink.test.ts",
     "tests/rallynet.test.ts",

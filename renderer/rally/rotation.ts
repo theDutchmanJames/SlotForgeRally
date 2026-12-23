@@ -279,7 +279,13 @@ const RallyRotationLib = (function (root: any) {
     if (!slot) while (k < last && slotTimes(plan, k + 1, cfg).startWall <= nowWall) k++;
     const t = slotTimes(plan, k, cfg, stage);
     const phase = nowWall < t.startWall ? 'before' : nowWall < t.endWall ? 'stage' : k < last ? 'changeover' : 'over';
-    return { ...t, leftMs: Math.max(0, t.endWall - nowWall), phase };
+    const pause = phase === 'changeover' ? breakAfter(plan, k) : null;
+    return { ...t, leftMs: Math.max(0, t.endWall - nowWall), phase, ...(pause ? { pause } : {}) };
+  }
+  // the break after a slot (more than one there: their minutes together, the name of the first that has one)
+  function breakAfter(plan: Partial<Pick<SF.RallyEvent, 'breaks'>>, slot: number): { min: number; name: string } | null {
+    const l = (plan.breaks || []).filter(b => b.afterSlot === slot && b.min > 0);
+    return l.length ? { min: l.reduce((n, b) => n + b.min, 0), name: l.find(b => b.name)?.name || '' } : null;
   }
 
   // How late a group is on its stage. `ran` cars have run since its first call, the last one done at lastDoneWall: from two cars on their own pace is used.
@@ -321,7 +327,7 @@ const RallyRotationLib = (function (root: any) {
   const ranKey = (entryId: string, stage: number) => entryId + '@' + stage;
   const doneSet = (results: Results) => new Set(results.filter(hasResult).map(r => ranKey(r.entryId, r.stage)));
 
-  /** per group: the stages it has left, in the order of the plan */
+  /** per group: the stages it has left, in the order of the plan (a late entry that still runs one of them does not call its group back) */
   function stagesLeft(event: Pick<SF.RallyEvent, 'groups' | 'entries' | 'rotation'>, results: Results): Record<string, number[]> {
     const done = doneSet(results),
       own = doneSet(results.filter(r => !r.ahead)), // (without the cars the Director sent ahead of their group)
@@ -329,10 +335,10 @@ const RallyRotationLib = (function (root: any) {
     for (const g of event.groups) {
       const cars = carsOfGroup(g, event.entries);
       const row = (event.rotation?.cells || []).map(c => c[g.id] ?? null);
-      const any = row.map(st => st !== null && cars.some(e => own.has(ranKey(e.entryId, st))));
+      const any = row.map(st => st !== null && cars.some(e => own.has(ranKey(e.entryId, st)) && !e.late?.ahead?.includes(st)));
       out[g.id] = row.filter((st, i): st is number => {
         if (st === null) return false;
-        return cars.every(e => done.has(ranKey(e.entryId, st))) || any.slice(i + 1).some(Boolean);
+        return cars.every(e => done.has(ranKey(e.entryId, st)) || e.late?.later?.includes(st)) || any.slice(i + 1).some(Boolean);
       });
     }
     return out;
@@ -604,6 +610,7 @@ const RallyRotationLib = (function (root: any) {
     validate,
     slotTimes,
     slotClock,
+    breakAfter,
     lateState,
     hasResult,
     isRun,

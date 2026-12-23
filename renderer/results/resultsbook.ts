@@ -267,7 +267,7 @@ const ResultsBookLib = (function (root: any) {
           f = rule?.filter || {},
           first = a.winners[0],
           e = entry(first?.entryId),
-          of = [f.tag === 'junior' ? 'Juniors' : f.tag === 'newcomer' ? 'Newcomers' : f.tag || '', f.rtr ? 'Cars marked "ready-to-run"' : '', f.classId ? classOf(f.classId)?.name || '' : '', f.surface ? `${f.surface} stages` : '', f.stage ? `Stage ${f.stage}` : ''].filter(Boolean).join(' · ') || 'All cars', // prettier-ignore
+          of = [f.tag ? Ch.tagLabel(f.tag) : '', f.club || '', f.rtr ? 'Cars marked "ready-to-run"' : '', f.classId ? classOf(f.classId)?.name || '' : '', f.surface ? `${f.surface} stages` : '', f.stage ? `Stage ${f.stage}` : ''].filter(Boolean).join(' · ') || 'All cars', // prettier-ignore
           words = { lowestTotal: 'lowest total', mostStageWins: 'most stage wins · a tie is shared', fastestStage: 'fastest stage time', fewestNotes: 'fewest marshal notes' }[a.rule]; // prettier-ignore
         const names = a.winners.map(w => name(w.entryId)).join(' · ');
         let who = '',
@@ -314,6 +314,7 @@ const ResultsBookLib = (function (root: any) {
             ...(tables.drivers ? [{ id: 'overall', label: 'Overall', season: tables.drivers }] : []),
             ...Object.entries(tables.classes || {}).map(([id, season]) => ({ id, label: classOf(id)?.name || id, season })),
             ...(tables.juniors ? [{ id: 'juniors', label: 'Juniors', season: tables.juniors }] : []),
+            ...tables.tags.map(x => ({ id: 'tag:' + x.tag, label: x.label, season: x.season })),
             ...(tables.teams ? [{ id: 'teams', label: 'Teams', season: tables.teams }] : [])
           ]
         };
@@ -328,8 +329,10 @@ const ResultsBookLib = (function (root: any) {
     return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
+  // the other driver tags of a rally
+  const tags = (event: SF.RallyEvent) => [...new Set(event.entries.flatMap((e: Entry) => e.tags))].filter(t => t !== 'junior').sort();
 
-  const api = { openSession, make, TIE, SYSTEM, REASON, list, juniors };
+  const api = { openSession, make, TIE, SYSTEM, REASON, list, juniors, tags, tagLabel: Ch.tagLabel };
   root.ResultsBook = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

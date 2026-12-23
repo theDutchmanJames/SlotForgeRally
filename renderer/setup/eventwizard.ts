@@ -25,11 +25,12 @@ const EventWizardLib = (function (root: any) {
     rulebookId: string;
     champ: string;
     overrides: Row;
-    stages: { id: string; slotMin?: number; own?: Row }[];
+    stages: ReturnType<typeof F.stagePicks>;
     classes: string[];
     entries: SF.RallyEntry[];
     groups: SF.RallyGroup[];
     keepTogether: string[][];
+    breaks: SF.RallyBreak[];
     seed: number;
   }
   const two = (n: number) => String(n).padStart(2, '0');
@@ -41,7 +42,7 @@ const EventWizardLib = (function (root: any) {
   };
   /** an empty draft, or one made from a rally of before: its stages, classes, rules, entries and groups, with everybody still to check in */
   function fresh(lists: Lists, wall: number, from?: Row | null): Draft {
-    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
+    const d: Draft = { name: '', date: dayOf(wall), time: '19:00', venue: '', rulebookId: Rec.DEFAULT_ID, champ: '', overrides: {}, stages: [], classes: [], entries: [], groups: [], keepTogether: [], breaks: [], seed: (Math.floor(wall / 1000) % 999983) + 1 }; // prettier-ignore
     if (!from) {
       // (the classes of the rulebook that are in the database)
       d.classes = lists.raceclasses.filter(r => Rules.resolve(null).cfg.entries.classes.some(c => c.id === r.id)).map(r => r.id);
@@ -60,7 +61,8 @@ const EventWizardLib = (function (root: any) {
       venue: String(from.venue || ''),
       rulebookId: there('rulebooks', from.rulebookId) ? from.rulebookId : Rec.DEFAULT_ID,
       overrides: Rec.flat(from.overrides),
-      stages: ((from.stages || []) as Row[]).filter(s => there('tracks', s.id)).map(s => ({ id: s.id, ...(s.slotMin ? { slotMin: s.slotMin } : {}), ...(Object.keys(Rec.flat(s.own)).length ? { own: Rec.flat(s.own) } : {}) })), // prettier-ignore
+      breaks: structuredClone((Array.isArray(from.breaks) ? from.breaks : []) as SF.RallyBreak[]),
+      stages: F.stagePicks(((from.stages || []) as Row[]).filter(s => there('tracks', s.id))),
       classes: ((from.classes || []) as Row[]).map(c => c.id).filter(id => there('raceclasses', id)),
       entries: entries.map(e => ({ entryId: e.entryId, no: e.no, driverId: e.driverId, driverName: e.driverName, carId: e.carId, carName: e.carName, classId: e.classId, groupId: e.groupId, tags: [...(e.tags || [])], rtr: !!e.rtr, checkIn: 'notYet' as const, scrut: [], parc: [] })), // prettier-ignore
       groups: ((from.groups || []) as SF.RallyGroup[]).map(g => ({ id: g.id, driverIds: g.driverIds.filter(id => ids.has(id)) })).filter(g => g.driverIds.length), // prettier-ignore
@@ -71,7 +73,7 @@ const EventWizardLib = (function (root: any) {
   function record(d: Draft, lists: Lists): Row {
     const group = new Map(d.groups.flatMap(g => g.driverIds.map(id => [id, g.id] as const))),
       classes = d.classes.map(id => Rec.classOf(lists.raceclasses.find(r => r.id === id)!));
-    const { id: _id, ...r } = Rec.eventDraft({ id: 'new', name: d.name.trim() || 'New rally', date: d.date, venue: d.venue.trim(), rulebookId: d.rulebookId, overrides: d.overrides, stages: d.stages, classes, entries: d.entries.map(e => ({ ...e, groupId: group.get(e.driverId) ?? null })), keepTogether: d.keepTogether, seed: d.seed, state: 'setup', startWall: startOf(d.date, d.time) }, lists); // prettier-ignore
+    const { id: _id, ...r } = Rec.eventDraft({ id: 'new', name: d.name.trim() || 'New rally', date: d.date, venue: d.venue.trim(), rulebookId: d.rulebookId, overrides: d.overrides, stages: d.stages, classes, entries: d.entries.map(e => ({ ...e, groupId: group.get(e.driverId) ?? null })), keepTogether: d.keepTogether, breaks: d.breaks, seed: d.seed, state: 'setup', startWall: startOf(d.date, d.time) }, lists); // prettier-ignore
     return { custom: {}, ...r };
   }
   function engine(d: Draft, lists: Lists): { event: SF.RallyEvent; cfg: SF.RallyCfg; values: Row; base: Row } {
@@ -80,6 +82,14 @@ const EventWizardLib = (function (root: any) {
       base = { ...Rec.flat(Rules.DEFAULT), ...Rec.flat(rulebook) };
     return { event, cfg, base, values: { ...base, ...d.overrides } };
   }
+  // what the championship says for the round this rally becomes (RallySeason.link: the first free round of that day, else a new one)
+  function seasonOf(d: Draft, lists: Lists) {
+    const rec = d.champ ? lists.championships.find(c => c.id === d.champ) : null,
+      at = rec ? ((rec.rounds || []) as Row[]).findIndex(r => !r.event && !(r.scores || []).length && r.date === d.date) : -1;
+    return rec ? Rec.seasonOf(rec, at + 1, lists.events) : null;
+  }
+  const seasonNew = (d: Draft, lists: Lists, classes: readonly SF.RallyClass[]) =>
+    Rec.seasonEntries(seasonOf(d, lists)?.roster || [], { drivers: lists.drivers, slotcars: lists.slotcars, classes, entries: d.entries });
   // the groups by the rule, for everybody who is entered
   function grouped(d: Draft, lists: Lists): Draft {
     const x = engine(d, lists);
@@ -112,13 +122,13 @@ const EventWizardLib = (function (root: any) {
       return `<h3>What is it called, and by which rules?</h3><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { hold: 'Such as Winter Stages, club night 3', max: 120 }), { cls: 'ru-wide' })}${K.row('Date', '', K.input('date', d.date, 'Date', { type: 'date' }))}${K.row('First car at', 'The start of slot 1. The other times follow from it.', K.input('time', d.time, 'First car at', { type: 'time' }))}${K.row('Where', '', K.input('venue', d.venue, 'Where', { max: 120 }), { cls: 'ru-wide' })}${K.row('Rulebook', 'How this rally is run. You can still change a rule for this rally only.', K.pick('rulebookId', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebookId, 'Rulebook'))}${K.row('Round of a championship', 'Its points then count for that season.', K.pick('champ', [['', 'None'], ...lists.championships.map((r): [string, string] => [r.id, String(r.name)])], d.champ, 'Round of a championship'))}</div><p class="ru-say">${esc(W.chips(x.values).map(c => c.text).join(' · '))}</p>`; // prettier-ignore
     if (step === 1) return `<h3>Which stages tonight?</h3>${F.stagesHtml(d.stages, lists.tracks, x.cfg)}`;
     if (step === 2)
-      return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${((n: number) => (n ? btn('suggest', `Suggested entries (${n})…`, { cls: '' }) : ''))(F.suggestions(x.event, pairs, lists).length)}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
+      return `<h3>Which classes, and who drives what?</h3>${F.classesHtml(d.classes, lists.raceclasses, id => d.entries.filter(e => e.classId === id).length)}<div class="ru-bar ru-gap">${btn('add', 'Add entry', { icon: 'plus', cls: '' })}${((n: number) => (n ? btn('season', `From the championship (${n})`, { cls: '' }) : ''))(seasonNew(d, lists, x.event.classes).found.length)}${((n: number) => (n ? btn('suggest', `Suggested entries (${n})…`, { cls: '' }) : ''))(F.suggestions(x.event, pairs, lists).length)}${btn('import', 'Import entries…', { cls: 'ghost' })}<span class="rq-r rq-hint">${plural(new Set(d.entries.map(e => e.driverId)).size, 'driver')} · ${plural(d.entries.length, 'car')}</span></div>${d.entries.length ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t rq-small"><tbody>${d.entries.map(e => `<tr><td><span class="rq-no">${e.no}</span></td><td class="rq-strong">${esc(T.nameOf(e))}</td><td>${esc(e.carName || '')}</td><td>${esc(x.event.classes.find(c => c.id === e.classId)?.name || '') || '<span class="rq-red">No class</span>'}</td><td>${btn('drop-entry', '×', { id: e.entryId, cls: 'sm ghost', title: `Take car ${e.no} out` })}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="rq-hint">You can also add the entries later, and at the door on the night itself.</p>'}`; // prettier-ignore
     if (step === 3) {
       const opt = (p: string) => Rules.field(p)!.options as [string, string][],
         num = (p: string, label: string, unit?: string) => K.step('rule|' + p, Rules.get(x.cfg, p) as number, { label, min: Rules.field(p)!.min, max: Rules.field(p)!.max, unit }), // prettier-ignore
         slots = g.mode === 'golf' || g.mode === 'fixed',
         p = C.plan(x.event, x.cfg);
-      return `<h3>Who drives together, and how long is a slot?</h3><div class="ss-sheet">${K.row('Rotation', 'Golf: every group on another stage, one stage further each slot.', K.seg('rule|groups.mode', opt('groups.mode'), g.mode, 'Rotation'))}${g.mode === 'none' ? '' : `${K.row('Drivers per group', '', num('groups.size', 'Drivers per group'))}${K.row('Make groups', 'Drivers who share a car stay together.', `${K.seg('rule|groups.make', opt('groups.make'), g.make, 'Make groups')}${btn('regroup', 'Make them', { off: !d.entries.length })}`)}`}${slots ? K.row('Time per slot', 'With a changeover after it.', num('groups.slotMin', 'Minutes per slot', 'min') + num('groups.changeoverMin', 'Minutes changeover', 'min changeover')) : ''}</div>${x.event.groups.length ? `<div class="ru-groups ru-gap">${x.event.groups.map(y => `<section class="ru-group"><header><span class="rq-grp">${esc(y.id)}</span><b>Group ${esc(y.id)}</b><small>${plural(p.groups.find(z => z.id === y.id)!.cars, 'car')}</small></header><ul>${y.driverIds.map(id => `<li class="ru-dr"><span class="ru-dn">${esc(T.nameOf(d.entries.find(e => e.driverId === id)))}</span></li>`).join('')}</ul></section>`).join('')}</div>` : ''}<p class="ru-say">${esc([p.slots.length ? `${plural(p.slots.length, 'slot')}` : '', p.endWall && x.event.startWall !== null ? `from ${T.hm(x.event.startWall)} to about ${T.hm(p.endWall)}` : '', p.busiest ? `the busiest slot needs about ${Math.ceil(p.busiest.needMin)} of ${p.busiest.slotMin} minutes` : ''].filter(Boolean).join(', ') || 'The slots follow from the stages and the groups.')}</p>`; // prettier-ignore
+      return `<h3>Who drives together, and how long is a slot?</h3><div class="ss-sheet">${K.row('Rotation', 'Golf: every group on another stage, one stage further each slot.', K.seg('rule|groups.mode', opt('groups.mode'), g.mode, 'Rotation'))}${g.mode === 'none' ? '' : `${K.row('Drivers per group', '', num('groups.size', 'Drivers per group'))}${K.row('Make groups', 'Drivers who share a car stay together.', `${K.seg('rule|groups.make', opt('groups.make'), g.make, 'Make groups')}${btn('regroup', 'Make them', { off: !d.entries.length })}`)}`}${slots ? K.row('Time per slot', 'With a changeover after it.', num('groups.slotMin', 'Minutes per slot', 'min') + num('groups.changeoverMin', 'Minutes changeover', 'min changeover')) + (x.event.rotation ? K.row('Breaks', 'Dinner, or a pause for the timing.', `<span class="rq-hint">${esc(d.breaks.map(b => `${b.name || 'Break'}: ${b.min} min after slot ${b.afterSlot}`).join(', '))}</span>${btn('breaks', d.breaks.length ? 'Edit…' : 'Add a break…')}`) : '') : ''}</div>${x.event.groups.length ? `<div class="ru-groups ru-gap">${x.event.groups.map(y => `<section class="ru-group"><header><span class="rq-grp">${esc(y.id)}</span><b>Group ${esc(y.id)}</b><small>${plural(p.groups.find(z => z.id === y.id)!.cars, 'car')}</small></header><ul>${y.driverIds.map(id => `<li class="ru-dr"><span class="ru-dn">${esc(T.nameOf(d.entries.find(e => e.driverId === id)))}</span></li>`).join('')}</ul></section>`).join('')}</div>` : ''}<p class="ru-say">${esc([p.slots.length ? `${plural(p.slots.length, 'slot')}` : '', p.endWall && x.event.startWall !== null ? `from ${T.hm(x.event.startWall)} to about ${T.hm(p.endWall)}` : '', p.busiest ? `the busiest slot needs about ${Math.ceil(p.busiest.needMin)} of ${p.busiest.slotMin} minutes` : ''].filter(Boolean).join(', ') || 'The slots follow from the stages and the groups.')}</p>`; // prettier-ignore
     }
     const look = C.lines(x.event, x.cfg).filter(l => l.level !== 'ok' && !['checkin', 'untimed'].includes(l.id));
     return `<h3>Is this right?</h3><div class="ru-hero ru-sum"><div><span class="rq-eye">${esc([T.day(d.date, true), x.event.startWall !== null ? T.hm(x.event.startWall) : '', d.venue].filter(Boolean).join(' · '))}</span><h1>${esc(d.name)}</h1><p>${esc(plain(d, lists))}</p></div></div>${look.length ? `<div class="rq-box ru-gap"><header><b>Still to do after this</b></header>${look.map(l => `<div class="rq-ck"><span class="rq-dot rq-${l.level === 'block' ? 'block' : 'look'}">${K.ico(l.level === 'block' ? 'alert' : 'info', 15)}</span><div><b>${esc(l.title)}</b><small>${esc(l.text)}</small></div></div>`).join('')}</div>` : ''}<details class="ru-plain2"><summary>In plain words: how it works</summary>${W.plain(x.values).map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join('')}</details>`; // prettier-ignore
@@ -205,10 +215,23 @@ const EventWizardLib = (function (root: any) {
             }
             if (name === 'add') {
               const { event, cfg } = engine(d, lists),
-                p = await F.entry({ event, cfg, lists, pairs: state.settings?.driverCars });
+                s = seasonOf(d, lists),
+                p = await F.entry({ event, cfg, lists, season: s, pairs: state.settings?.driverCars });
               if (!p) return;
-              d.entries.push(F.entryOf({ ...p, no: p.no ?? Ev.nextNumber(event.entries, p, cfg) }, lists, cfg, d.date, F.newId(d.entries))); // prettier-ignore
+              d.entries.push(F.entryOf({ ...p, no: p.no ?? Ev.nextNumber(event.entries, p, cfg, { roster: s?.roster }) }, lists, cfg, d.date, F.newId(d.entries))); // prettier-ignore
               return redraw();
+            }
+            if (name === 'season') {
+              const { event, cfg } = engine(d, lists),
+                r = seasonNew(d, lists, event.classes),
+                roster = seasonOf(d, lists)?.roster;
+              for (const p of r.found) {
+                const no = p.no && !d.entries.some(e => e.no === p.no) ? p.no : Ev.nextNumber(d.entries, p, cfg, { roster });
+                d.entries.push(F.entryOf({ ...p, no }, lists, cfg, d.date, F.newId(d.entries)));
+              }
+              redraw();
+              if (r.noCar.length) await Dialog.alert(`Without a car in the championship: ${r.noCar.join(', ')}. Add these by hand.`);
+              return;
             }
             if (name === 'suggest') {
               const { event, cfg } = engine(d, lists),
@@ -216,21 +239,35 @@ const EventWizardLib = (function (root: any) {
               if (more) d.entries.push(...more);
               return redraw();
             }
+            if (name === 'breaks') {
+              const { event, cfg } = engine(d, lists),
+                l = await F.breaks({ name: d.name || 'New rally', now: d.breaks, slots: event.rotation?.slots || 0, from: 1, time: (b, n) => C.breakTime({ ...event, breaks: [...b] }, n, cfg) }); // prettier-ignore
+              if (!l) return;
+              const r = Ev.setBreaks(event, l, { wall: Date.now(), by: 'Desk' });
+              if ('error' in r) throw new Error(r.error);
+              d.breaks = r.event.breaks;
+              return redraw();
+            }
             if (name === 'import') {
               const text = await K.openFile('.csv,.txt,.tsv');
               if (text === null) return;
               const { event, cfg } = engine(d, lists),
-                r = C.readEntries(text, { drivers: lists.drivers, slotcars: lists.slotcars, classes: event.classes }),
-                problems = [...r.problems];
-              for (const f of r.found) {
-                const no = f.no && !d.entries.some(e => e.no === f.no) ? f.no : Ev.nextNumber(d.entries, { classId: f.classId, driverId: f.driver.id }, cfg), // prettier-ignore
-                  e = F.entryOf({ driverId: f.driver.id, carId: f.car.id, classId: f.classId, no }, lists, cfg, d.date, F.newId(d.entries)),
+                r = await F.fileEntries({ name: d.name || 'New rally', text, lists, classes: event.classes, entries: d.entries });
+              if (!r) return;
+              const problems = [...r.problems];
+              let n = 0;
+              for (const f of r.rows) {
+                const no = f.no && !d.entries.some(e => e.no === f.no) ? f.no : Ev.nextNumber(d.entries, { classId: f.classId, driverId: f.driverId }, cfg), // prettier-ignore
+                  e = F.entryOf({ driverId: f.driverId, carId: f.carId, classId: f.classId, no }, lists, cfg, d.date, F.newId(d.entries)),
                   lim = Ev.checkLimits(d.entries, e, cfg);
                 if (lim.level === 'block') problems.push(`${T.nameOf(e)}, ${e.carName}: ${lim.why.join(' ')}`);
-                else d.entries.push(e);
+                else {
+                  d.entries.push(e);
+                  n++;
+                }
               }
               redraw();
-              return void (await Dialog.alert([`${plural(r.found.length, 'entry', 'entries')} read.`, ...problems.slice(0, 12)].join('\n'))); // prettier-ignore
+              return void (await Dialog.alert([`${plural(n, 'entry', 'entries')} added.`, ...problems.slice(0, 12)].join('\n'))); // prettier-ignore
             }
             if (name === 'create' && !busy) {
               busy = true;

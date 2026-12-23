@@ -5,6 +5,7 @@ const RulebookUILib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const Rules: typeof RallyRulebookLib = node ? require!('../rally/rulebook.js') : root.RallyRulebook;
+  const Ch: typeof RallyChampLib = node ? require!('../rally/championship.js') : root.RallyChamp;
   const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
   const Forms: typeof RallyFormsLib = node ? require!('../rallyforms.js') : root.RallyForms;
   const W: typeof RulebookWordsLib = node ? require!('./rulebookwords.js') : root.RulebookWords;
@@ -42,6 +43,17 @@ const RulebookUILib = (function (root: any) {
     ['tag:newcomer', 'Newcomers'],
     ['rtr:', 'Ready-to-run cars']
   ];
+  // every tag a driver of the club has, or an award or a table of this rulebook names, beside the two of the default awards
+  const tagsIn = (refs: Refs, list: readonly SF.RallyAward[]): [string, string][] =>
+    [...new Set([...refs.drivers.flatMap(d => Rec.tagsOf(d)), ...list.flatMap(a => a.filter.tag || [])])].filter(t => t !== 'junior' && t !== 'newcomer').sort().map((t): [string, string] => ['tag:' + t, Ch.tagLabel(t)]); // prettier-ignore
+  const clubsIn = (refs: Refs, list: readonly SF.RallyAward[]): [string, string][] => {
+    const all = new Map<string, string>();
+    for (const c of [...list.map(a => a.filter.club), ...refs.drivers.map(d => d.club)]) {
+      const t = String(c || '').trim();
+      if (t && !all.has(t.toLowerCase())) all.set(t.toLowerCase(), t);
+    }
+    return [...all.values()].sort().map(t => ['club:' + t, `Club: ${t}`]);
+  };
   const AWARD_RULE: [string, string][] = [
     ['lowestTotal', 'Lowest total time'],
     ['mostStageWins', 'Most stage wins'],
@@ -49,7 +61,7 @@ const RulebookUILib = (function (root: any) {
     ['fewestNotes', 'Fewest marshal notes']
   ];
   const SURFACES = ['gravel', 'tarmac', 'snow', 'mixed'];
-  const amongOf = (a: SF.RallyAward) => (a.filter.tag ? 'tag:' + a.filter.tag : a.filter.rtr ? 'rtr:' : a.filter.classId ? 'class:' + a.filter.classId : ''); // prettier-ignore
+  const amongOf = (a: SF.RallyAward) => (a.filter.tag ? 'tag:' + a.filter.tag : a.filter.club ? 'club:' + a.filter.club : a.filter.rtr ? 'rtr:' : a.filter.classId ? 'class:' + a.filter.classId : ''); // prettier-ignore
   // what the rules of Screens & sound can name: read when the editor opens
   let named: Record<string, SF.RallyPick[]> = {};
   async function loadNamed() {
@@ -83,8 +95,10 @@ const RulebookUILib = (function (root: any) {
     }
     if (f.type === 'int' || f.type === 'num') return K.step(name, v, { label: f.label, min: f.min, max: f.max, by: W.stepOf(f), unit: W.UNIT[name] || f.unit, off }); // prettier-ignore
     if (f.type === 'numbers' && !f.length) return K.input(name, (v as number[]).join('-'), f.label, { off });
+    if (name === 'champ.tagTables')
+      return K.input(name, (v as string[]).join(', '), f.label, { off, hold: 'Such as newcomer, veteran', max: 200 });
     if (name === 'awards')
-      return `<span class="ru-list">${(v as SF.RallyAward[]).map((a, i) => `<span class="ru-item">${K.sw(`awards|${i}.on`, a.on, a.label, off)}${K.input(`awards|${i}.label`, a.label, 'Name of the award', { max: 60, off })}${K.pick(`awards|${i}.rule`, AWARD_RULE, a.rule, `How ${a.label} is won`, off)}${K.pick(`awards|${i}.among`, [...AMONG, ...refs.raceclasses.map((c): [string, string] => ['class:' + c.id, String(c.name)])], amongOf(a), `Who can win ${a.label}`, off)}${K.pick(`awards|${i}.surface`, [['', 'On every stage'], ...SURFACES.map((s): [string, string] => [s, 'On ' + s])], a.filter.surface || '', `Where ${a.label} counts`, off)}${off ? '' : K.btn('drop', '×', { id: `awards|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own award', { id: name })}</span>`; // prettier-ignore
+      return `<span class="ru-list">${(v as SF.RallyAward[]).map((a, i) => `<span class="ru-item">${K.sw(`awards|${i}.on`, a.on, a.label, off)}${K.input(`awards|${i}.label`, a.label, 'Name of the award', { max: 60, off })}${K.pick(`awards|${i}.rule`, AWARD_RULE, a.rule, `How ${a.label} is won`, off)}${K.pick(`awards|${i}.among`, [...AMONG, ...tagsIn(refs, v), ...clubsIn(refs, v), ...refs.raceclasses.map((c): [string, string] => ['class:' + c.id, String(c.name)])], amongOf(a), `Who can win ${a.label}`, off)}${K.pick(`awards|${i}.surface`, [['', 'On every stage'], ...SURFACES.map((s): [string, string] => [s, 'On ' + s])], a.filter.surface || '', `Where ${a.label} counts`, off)}${off ? '' : K.btn('drop', '×', { id: `awards|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own award', { id: name })}</span>`; // prettier-ignore
     if (name === 'control.checklist')
       return `<span class="ru-list">${(v as SF.RallyCheckItem[]).map((x, i) => `<span class="ru-item">${K.sw(`${name}|${i}.on`, x.on, x.label, off)}${K.input(`${name}|${i}.label`, x.label, 'What is checked', { max: 60, off })}${x.kind === 'measure' ? `<small class="rq-hint">${x.field === 'rearAxleMm' ? 'measured, against the class' : 'measured'}</small>` : '<small class="rq-hint">pass or fail</small>'}${off || (f.def as SF.RallyCheckItem[]).some(d => d.id === x.id) ? '' : K.btn('drop', '×', { id: `${name}|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own check', { id: name })}</span>`; // prettier-ignore
     const html = Forms.ruleHtml(f, v, f.path, refs);
@@ -119,8 +133,9 @@ const RulebookUILib = (function (root: any) {
       else if (key === 'rule') x.rule = typed;
       else if (key === 'surface') x.filter = { ...x.filter, surface: typed || undefined };
       else if (key === 'among') {
-        const [kind, id] = String(typed).split(':');
-        x.filter = { ...(x.filter.surface ? { surface: x.filter.surface } : {}), ...(kind === 'tag' ? { tag: id } : kind === 'rtr' ? { rtr: true } : kind === 'class' ? { classId: id } : {}) }; // prettier-ignore
+        const [kind, ...more] = String(typed).split(':'),
+          id = more.join(':');
+        x.filter = { ...(x.filter.surface ? { surface: x.filter.surface } : {}), ...(kind === 'tag' ? { tag: id } : kind === 'club' ? { club: id } : kind === 'rtr' ? { rtr: true } : kind === 'class' ? { classId: id } : {}) }; // prettier-ignore
       }
       v = list;
     } else v = Forms.ruleSet(f, now, at, typed, refs);

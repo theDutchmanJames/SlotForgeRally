@@ -597,7 +597,10 @@ const HomePageLib = (function (root: any) {
       book = rulebooks.find(b => b.id === rec.rulebook),
       cfg = RallyRulebook.resolve(book ? RallyRecords.rulebookOf(book) : null, {}).cfg,
       entries: SF.RallyEntry[] = [];
-    for (const r of champ.roster.filter(x => (x.from || 1) <= n)) {
+    // (who has a car on the list of the championship gets that one, with its number and class)
+    const listed = RallyRecords.seasonEntries(champ.roster.filter(x => x.from <= n), { drivers: all, slotcars: data!.cars, classes: old?.classes.length ? old.classes : classes.map(RallyRecords.classOf) }).found; // prettier-ignore
+    for (const x of listed) entries.push(RallyRecords.entryOf({ driver: all.find(d => d.id === x.driverId)!, car: data!.cars.find(c => c.id === x.carId)!, no: x.no || 0, entryId: '', classId: x.classId }, cfg, s.next!.date)); // prettier-ignore
+    for (const r of champ.roster.filter(x => (x.from || 1) <= n && !listed.some(l => l.driverId === x.driverId))) {
       const driver = all.find(d => d.id === r.driverId);
       if (!driver) continue;
       const was = old?.entries.filter(e => e.driverId === r.driverId) || [];

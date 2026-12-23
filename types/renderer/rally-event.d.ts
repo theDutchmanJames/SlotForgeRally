@@ -65,8 +65,13 @@ declare namespace SF {
     groupId: string | null;
     /** 'junior', 'newcomer', own tags */
     tags: string[];
+    /** the club of the driver */
+    club?: string;
     rtr: boolean;
-    late?: { wall: number; missed: number[] };
+    /** the entry fee is paid (entries.fee) */
+    paid?: RallyWho;
+    /** missed: the stages it does not run; later: those its group has had, that it runs all the same; ahead: the missed ones that are still to come for its group */
+    late?: { wall: number; missed: number[]; later?: number[]; ahead?: number[] };
     checkIn: RallyCheckIn;
     scrut: RallyScrutRecord[];
     /** the Director let a car start that failed scrutineering */
@@ -86,6 +91,8 @@ declare namespace SF {
     surface: RallySurface;
     scale?: number;
     overrides?: Record<string, unknown>;
+    /** other laps, or the other way round, than the stage of the Database: in this rally only */
+    use?: { laps?: number; reversed?: true };
     /** its own slot length (minutes) */
     slotMin?: number;
     [other: string]: unknown;
@@ -135,6 +142,8 @@ declare namespace SF {
   // ---- groups and rotation (rotation.ts) ----
   interface RallyBreak {
     afterSlot: number;
+    /** such as 'Dinner' */
+    name?: string;
     min: number;
   }
   /** a driver as the groups maker sees one */
@@ -175,6 +184,8 @@ declare namespace SF {
     endWall: number;
     leftMs: number;
     phase: 'before' | 'stage' | 'changeover' | 'over';
+    /** the break that is in this changeover */
+    pause?: { min: number; name: string };
   }
   interface RallyLateState {
     startDelayMs: number;
@@ -275,6 +286,7 @@ declare namespace SF {
     classId?: string;
     groupId?: string;
     tag?: string;
+    club?: string;
     rtr?: boolean;
   }
   /** equal totals: who with, and the rule that decided it ('shared': nothing did) */
@@ -403,6 +415,8 @@ declare namespace SF {
   // ---- championship (championship.ts) ----
   interface RallyRosterEntry {
     driverId: string;
+    /** the car, its number and its class in this championship; a driver with two cars is in the roster twice */
+    carId?: string;
     no?: number;
     classId?: string;
     /** the round the driver joined */
@@ -419,7 +433,8 @@ declare namespace SF {
     rounds: { n: number; eventId?: string; name: string; date: string }[];
     /** empty: everybody scores */
     roster: RallyRosterEntry[];
-    teams?: { id: string; name: string }[];
+    /** drivers: the members in the Database (champ.teams.members) */
+    teams?: { id: string; name: string; drivers?: string[] }[];
   }
   /** what a driver got in one round (a line per class with points per class) */
   interface RallyRoundScore {
@@ -435,6 +450,8 @@ declare namespace SF {
     /** excluded: the round may not be dropped */
     excluded?: boolean;
     junior?: boolean;
+    /** the other tags of the entry */
+    tags?: string[];
     /** the points of a rule plugin, already in pts (but for the removed ones) */
     rules?: RallyPointsRuling[];
   }

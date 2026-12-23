@@ -324,8 +324,8 @@ const LibraryBookLib = (function (root: any) {
       : null;
 
     // ---- a championship: the rounds that were driven here, and the points that were given ----
-    function championship(rec: Any, rulebooks: readonly Any[] = []) {
-      const champ = Rec.champOf(rec),
+    function championship(rec: Any, rulebooks: readonly Any[] = [], teams: readonly Any[] = []) {
+      const champ = Rec.champOf(rec, teams),
         cfg = Rules.resolve(Rec.rulebookOf(rulebooks.find(r => r.id === champ.rulebookId))).cfg,
         given = Rec.givenRounds(rec),
         rounds = champ.rounds.flatMap((r): SF.RallyRound[] => {

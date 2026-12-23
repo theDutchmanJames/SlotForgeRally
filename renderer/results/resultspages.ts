@@ -13,7 +13,7 @@ const ResultsPagesLib = (function (root: any) {
   /** how the pages are looked at */
   interface View {
     by: 'overall' | 'class' | 'group';
-    /** '' all, a class id, or 'junior' */
+    /** '' all, a class id, 'junior', or 'tag:' and another driver tag */
     only: string;
     find: string;
     stage: number;
@@ -33,7 +33,7 @@ const ResultsPagesLib = (function (root: any) {
   const plate = (no: unknown) => `<span class="rq-no">${esc(no)}</span>`;
   const who = (b: Book, id: string, car = true) => {
     const e = b.entry(id);
-    return e ? `<div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b>${e.tags.includes('junior') ? ' <span class="rq-jr" title="Junior">JR</span>' : ''}${car ? `<small>${esc(e.carName || '')}</small>` : ''}</span></div>` : ''; // prettier-ignore
+    return e ? `<div class="rq-who">${plate(e.no)}<span><b>${esc(T.nameOf(e))}</b>${e.tags.includes('junior') ? ' <span class="rq-jr" title="Junior">JR</span>' : ''}${e.tags.filter(t => t !== 'junior').map(t => ` <span class="rq-tag">${esc(t)}</span>`).join('')}${car ? `<small>${esc(e.carName || '')}</small>` : ''}</span></div>` : ''; // prettier-ignore
   };
   const tie = (b: Book, r: Row) => (r.tie ? `<span class="rq-tag rq-tie" title="Equal totals: decided by the ${esc(B.TIE[r.tie.decidedBy])}">${esc(b.tieText(r))}</span>` : ''); // prettier-ignore
   const seg = (name: string, list: [string, string][], on: string, label: string) =>
@@ -60,7 +60,13 @@ const ResultsPagesLib = (function (root: any) {
   const gapCells = (b: Book, r: Row) => gapHeads(b).map(h => (h === 'Gap' ? gap(b, r) : front(b, r)));
   const totalHead = (b: Book) => (b.partial && !b.notYet ? `Total (${T.plural(b.sc.standings.after, 'stage')})` : 'Total');
   const filterOf = (v: View): SF.RallyFilter | undefined =>
-    v.only === 'junior' ? { tag: 'junior' } : v.only ? { classId: v.only } : undefined;
+    v.only === 'junior'
+      ? { tag: 'junior' }
+      : v.only.startsWith('tag:')
+        ? { tag: v.only.slice(4) }
+        : v.only
+          ? { classId: v.only }
+          : undefined;
   const found = (b: Book, v: View, id: string) => {
     const q = v.find.trim().toLowerCase(),
       e = b.entry(id);
@@ -69,6 +75,7 @@ const ResultsPagesLib = (function (root: any) {
   const only = (b: Book, v: View, juniors = true) => {
     const list: [string, string][] = [['', 'All'], ...b.event.classes.map((c): [string, string] => [c.id, esc(c.name)])];
     if (juniors && B.juniors(b.event)) list.push(['junior', 'Juniors']);
+    if (juniors) for (const t of B.tags(b.event)) list.push(['tag:' + t, esc(B.tagLabel(t))]);
     return seg('only', list, v.only, 'Which cars');
   };
   const runCell = (entryId: string, stage: number) => `data-run="${esc(`${entryId}@${stage}`)}" tabindex="0" role="button"`;

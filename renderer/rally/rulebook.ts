@@ -65,12 +65,16 @@ const RallyRulebookLib = (function (root: any) {
   };
   const ownPenaltyFix = (v: unknown): SF.RallyOwnPenalty | null =>
     isObj(v) && text(v.label) && num(v.sec) ? { label: v.label, sec: Math.max(-3600, Math.min(3600, v.sec)) } : null;
+  // driver tags: words in small letters, each once
+  const tagsFix = (v: unknown): string[] | undefined =>
+    Array.isArray(v) ? [...new Set(v.filter(text).map(t => t.trim().toLowerCase().slice(0, 40)))].slice(0, 12) : undefined;
   const AWARD_RULES = ['lowestTotal', 'mostStageWins', 'fastestStage', 'fewestNotes'];
   const awardFix = (v: unknown): SF.RallyAward | null => {
     if (!isObj(v) || !text(v.id) || !text(v.label) || !AWARD_RULES.includes(v.rule as string)) return null;
     const f = isObj(v.filter) ? v.filter : {},
       filter: SF.RallyAwardFilter = {};
     if (text(f.tag)) filter.tag = f.tag;
+    if (text(f.club)) filter.club = f.club;
     if (f.rtr === true) filter.rtr = true;
     if (text(f.classId)) filter.classId = f.classId;
     if (text(f.surface)) filter.surface = f.surface as SF.RallySurface;
@@ -400,6 +404,8 @@ const RallyRulebookLib = (function (root: any) {
     ['classBlocks', 'Blocks per class'],
     ['season', 'Season numbers']
   ]);
+  pick('entries.seasonClass', 'Another class than this season', 'warn', WARN_BLOCK);
+  bool('entries.fee', 'Entry fee', false);
   pick('entries.juniorBy', 'A junior is', 'tick', [
     ['tick', 'Ticked at entry'],
     ['age', 'By age']
@@ -440,16 +446,26 @@ const RallyRulebookLib = (function (root: any) {
       ['shared', 'nothing: the place is shared']
     ]
   });
-  pick('champ.nonClassified', 'Not classified', 'zero', [['zero', '0 points']]);
+  pick('champ.nonClassified', 'Not classified', 'zero', [
+    ['zero', '0 points'],
+    ['fixed', 'A fixed number of points'],
+    ['nextPlace', 'The place after the last classified car']
+  ]);
+  dec('champ.nonClassifiedPts', 'Points when not classified', 1, 0, 1000);
   int('champ.minStages', 'Stages needed for points', 0, 0, 99);
   pick('champ.guests', 'Guests', 'score', [
     ['score', 'Score like everyone'],
     ['noPoints', 'Get no points; others move up']
   ]);
   bool('champ.junior', 'Junior table', false);
+  add('champ.tagTables', 'Tables for driver tags', 'custom', [], { fix: tagsFix });
   add('champ.plugin', 'Points from a plugin', 'custom', null, { fix: Ruling.fix });
   bool('champ.teams.on', 'Team table', false);
   int('champ.teams.best', 'Drivers that score for a team', 2, 1, 20);
+  pick('champ.teams.members', 'Who is in a team', 'roster', [
+    ['roster', 'As the championship says'],
+    ['database', 'The Teams of the Database']
+  ]);
   bool('champ.drop.cannotDropLast', 'The last round always counts', false);
   bool('champ.drop.dsqCannotDrop', 'An exclusion cannot be dropped', true);
   // Parc fermé & scrutineering
@@ -891,6 +907,11 @@ const RallyRulebookLib = (function (root: any) {
     out.push(
       `Championship points: ${ch.points.join('-')}${ch.perClass ? ' in each class' : ', a driver scores with the best car'}. ` +
         (ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.') +
+        {
+          zero: '',
+          fixed: ` Who starts and is not classified gets ${times(ch.nonClassifiedPts, 'point')}.`,
+          nextPlace: ' Who starts and is not classified gets the points of the place after the last classified car.'
+        }[ch.nonClassified] + // prettier-ignore
         (ch.plugin?.plan.points.length
           ? ` The plugin ${ch.plugin.name} can change the points: ${list(ch.plugin.plan.points.map(x => x.reason.toLowerCase()))}.`
           : '')

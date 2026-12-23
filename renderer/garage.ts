@@ -319,6 +319,8 @@ const GarageLib = (function (root: any) {
     }
     if (e === 'drivers') {
       if (ctx.junior(i)) out.push({ text: 'Junior', tone: 'jr' });
+      for (const t of String(i.tags || '').split(/[,;]/)) if (t.trim()) out.push({ text: t.trim(), tone: '' });
+      if (String(i.club || '').trim()) out.push({ text: String(i.club).trim(), tone: '' });
       if (i.retired) out.push({ text: 'Retired', tone: 'off', end: true });
       else if (!ctx.stat(i)?.runs) out.push({ text: 'No runs yet', tone: '', end: true });
     }
