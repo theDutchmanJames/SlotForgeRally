@@ -438,5 +438,31 @@ const SettingsSheet = (() => {
       sync();
     });
   }
-  return { fresh, convert, row, kit, segmented, stepper, folds, dependents, split, labelText };
+  // ---- Simple or Advanced ----
+  // How many settings a page shows: one choice for every page that has the switch (rulebooks, the new rally, App Settings), kept on this computer for the
+  // person who uses it. A page draws levelHtml() and tells setLevel() what was pressed ([data-level]); the others hear the event 'sf-level' on the window.
+  type Level = 'simple' | 'advanced';
+  const LEVEL_KEY = 'sf-settings-level';
+  let levelNow: Level | null = null;
+  function level(): Level {
+    if (levelNow) return levelNow;
+    try {
+      levelNow = localStorage.getItem(LEVEL_KEY) === 'advanced' ? 'advanced' : 'simple';
+    } catch {
+      levelNow = 'simple'; // (the storage of the page is off)
+    }
+    return levelNow;
+  }
+  function setLevel(v: unknown) {
+    levelNow = v === 'advanced' ? 'advanced' : 'simple';
+    try {
+      localStorage.setItem(LEVEL_KEY, levelNow);
+    } catch {
+      /* it holds until the app closes */
+    }
+    window.dispatchEvent(new CustomEvent('sf-level', { detail: levelNow }));
+  }
+  const levelHtml = () =>
+    `<span class="ss-seg ss-level" role="group" aria-label="How many settings you see">${(['simple', 'advanced'] as const).map(v => `<button type="button" data-level="${v}" class="${v === level() ? 'on' : ''}" aria-pressed="${v === level()}">${cap(v)}</button>`).join('')}</span>`; // prettier-ignore
+  return { fresh, convert, row, kit, segmented, stepper, folds, dependents, split, labelText, level, setLevel, levelHtml };
 })();

@@ -435,7 +435,7 @@ ${sec('art', 'layers', 'Artwork', 'What the hall TV shows for this stage', art)}
         return void LibraryPages.go('records', { stageId: e.item.id, classId: b.dataset.class || '' });
       case 'source':
         if (dirty() && !(await savedFirst('what times it'))) return;
-        return StageHwView.sourceDialog(ed!.item.id, draw);
+        return StageHwView.source(ed!.item.id, draw);
       case 'test':
         if (dirty() && !(await savedFirst('its test'))) return;
         close();

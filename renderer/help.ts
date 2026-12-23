@@ -29,7 +29,7 @@ const Help = (() => {
       <li><div><b>Create a race setup</b><small>Race Setup → Race Setups. Choose the Kind of session, your track and when the race ends, then Save.</small></div></li>
       <li><div><b>Pick who drives and start</b><small>Home → Start a Race. Select the setup, drivers and cars, then Start race.</small></div></li>
     </ol>
-    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. Choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
+    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. <b>Try the demo rally</b> below opens a made-up rally with imaginary cars. For your own: choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
   </section>`;
 
   // [group heading, [folders]]; a folder is { id, title, note, body }
@@ -446,7 +446,7 @@ const Help = (() => {
           note: 'Lights, flags and the first lap',
           body: `
         <ul>
-          <li>A fresh install shows the <b>setup guide</b> on Home: track, drivers, cars, timing hardware (connect it right there), lanes and sensors, commentary, and a 3-lap test race. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help starts it again.</li>
+          <li>A fresh install shows the <b>setup guide</b> on Home: your stages, drivers, cars and classes, what times each stage, a sensor check, commentary, and a test run (without any hardware too: the virtual hall drives imaginary cars). Every step can be skipped, and its light opens it again. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help can start it again.</li>
           <li>Press <b>Space</b> (or Start). The five lights come on one by one, then go out after a random time between the shortest and longest <b>Start Lights Off Timer</b> values. The race starts as the lights go out.</li>
           <li>Lights follow the racing flags: green while racing, yellow under yellow and red under a red flag.</li>
           <li><b>After a red flag</b> is either Start immediately or Countdown Timer. A red-flag interruption marks the affected lap invalid, so it cannot make a fastest lap or record.</li>
@@ -592,14 +592,20 @@ const Help = (() => {
         {
           id: 'rallies',
           title: 'Rallies',
-          note: 'Stages, entries, groups and the rotation',
-          body: `<ul><li>Make one in <b>Race Setup, Rallies</b>: its date and rulebook, the <b>stages</b> in the order of the rally, the <b>classes</b>, and an <b>entry</b> for every driver with a car. The class, junior and ready-to-run come from the car and the driver; you can change them.</li><li>Choose a <b>group</b> for the drivers, or press <b>Make the groups</b>: drivers who share a car stay together. The <b>rotation</b> says which group is on which stage in every slot.</li><li>Until the rally starts it follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy and is changed in Hall Control; here only its name, date, place and notes can still be changed.</li><li>What a rally uses cannot be deleted before the rally is final. Deleting a rally also deletes its results and the records they hold.</li></ul>`
+          note: 'Stages, entries, check-in, groups and the start',
+          body: `<ul><li>Press <b>New rally</b> in <b>Rally Setup, Events</b>. Five steps ask for the name and rulebook, the <b>stages</b> in tonight's order, the <b>classes and entries</b>, the <b>groups</b> and a last check. Everything can be changed later on the <b>Event dashboard</b>, which also says <b>what still blocks the start</b>.</li><li><b>Entries</b>: one line for every driver with a car. Copy them from an earlier rally or read them from a CSV file. The class, junior and ready-to-run come from the car and the driver; you can change them.</li><li><b>Check-in &amp; scrutineering</b>: tick who is here. With scrutineering on, every car gets the checks of the rulebook. A car that fails is stopped, or only flagged; a second check keeps the first one.</li><li><b>Groups &amp; rotation</b>: drivers who share a car stay together. Drag a driver to another group, or a group to another slot; <b>Undo</b> takes a change back, and <b>Print</b> makes a sheet for the wall.</li><li><b>Parc fermé</b> is off unless the rulebook uses it: it keeps the cars on their own table between runs.</li><li>Until the rally starts it follows your stages, drivers, cars and rulebook. From the start on it keeps its own copy, so a later change does not rewrite a result.</li></ul>`
         },
         {
           id: 'rulebooks',
           title: 'Rulebooks',
           note: 'Every rule of a rally in one place',
-          body: `<ul><li>The <b>Default rulebook</b> is built in and cannot be changed. Press <b>Copy</b> in <b>Race Setup, Rulebooks</b> to make your own. A rule that differs shows its default beside it.</li><li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally</b>. A stage can have rules of its own too, such as a shorter max time or a flying start (<b>Database, Stages</b>).</li><li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li></ul>`
+          body: `<ul><li>The <b>Default rulebook</b> is built in and cannot be changed. <b>New rulebook</b> or <b>Copy</b> in <b>Rally Setup, Rulebooks</b> makes your own.</li><li><b>Simple</b> shows the rules that most clubs use, <b>Advanced</b> all of them. A changed rule shows its default beside it, with <b>Reset</b>. <b>In plain words</b> tells what the rules mean, and <b>Differences</b> lists what you changed.</li><li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally</b>. A stage can have rules of its own too, such as a shorter max time or a flying start (<b>Database, Stages</b>).</li><li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li><li><b>Export</b> makes a file for another club; <b>Import a rulebook</b> reads one.</li></ul>`
+        },
+        {
+          id: 'rallygame',
+          title: 'Rally game systems',
+          note: 'Service, fuel, tyres, damage and weather',
+          body: `<ul><li>Five systems, all <b>off</b> until your rulebook switches them on. <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li><li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time. A car is closed when it is called on its next stage. Whoever has no card then gets the automatic service, or nothing: a rule of the rulebook.</li><li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li><li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li><li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night.</li></ul>`
         },
         {
           id: 'rallyclasses',
@@ -608,12 +614,18 @@ const Help = (() => {
           body: `<ul><li>A class goes by the year the real car <b>first rallied</b> and by its <b>widest rear axle</b> in millimetres. Leave a limit empty when it does not matter. A new database has three classes: Classic, 80s &amp; 90s and Modern.</li><li>Fill in the year and the rear axle of a car in <b>Database, Slotcars</b>, under Rally, and choose its class. An entry outside the limits of its class is shown in the form of the rally.</li><li>Records are kept per stage and class, and overall.</li></ul>`
         },
         {
-          id: 'championships',
+          id: 'rallychampionships',
           title: 'Championships',
+          note: 'Rounds, points and the drivers',
+          body: `<ul><li>Make one in <b>Rally Setup, Championships</b>. Every <b>round</b> is a rally, or a date that is still to come.</li><li>The points, the dropped rounds and the ties come from its <b>rulebook</b>. A round that was driven without this app can get its points with <b>Give points</b>.</li><li>Leave the list of <b>drivers</b> empty and everybody scores; with a list, somebody else is a guest.</li><li>The standings are here, and in Results after every round.</li></ul>`
+        },
+        {
+          id: 'championships',
+          title: 'Championships of lap races',
           note: 'Rounds, sessions and a roster of drivers',
           body: `
         <ul>
-          <li>Make one in <b>Race Setup, Championships</b>: the <b>rounds</b> (a name, a track and a date if you want) and the <b>sessions</b> of every round, each driven with one of your race setups. A new round starts with the sessions of the round before it.</li>
+          <li>A championship of lap races has <b>rounds</b> (a name, a track and a date if you want) and the <b>sessions</b> of every round, each driven with one of your race setups. A new round starts with the sessions of the round before it.</li>
           <li>The kind of a session (Practice or Race) comes from its race setup. A race counts for 100%, 50% (a sprint) or no points.</li>
           <li>The <b>roster</b> holds the drivers, each with a team and the round he joins in.</li>
           <li>Every round has a <b>date</b> (picked; a date typed before is read). <b>The season</b> shows the rounds on a line with today. <b>Fill the dates</b> gives the rounds without one a date every week, 2 weeks or month; <b>Save the calendar (.ics)</b> makes a file for a phone or a calendar app.</li>

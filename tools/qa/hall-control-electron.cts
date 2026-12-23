@@ -193,13 +193,16 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         const hall=RallyHall.create({event,nowUs:0,wall});
         await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:qaStore,voice:false,timing:{noise:{beamMiss:0}}});
         state.tab='hall';await render();`;
-      await run(`${demo}
+      const fiveRunning = async () => {
+        await run(`${demo}
         const s=HallControl.session();
         s.command(5,'call',{entryId:'e13',override:true,reason:'QA'});
         for(const n of [1,2,3,4]) s.command(n,'next');
         for(const n of [1,2,3,4,5]) s.command(n,'arm');
         for(const n of [1,2,3,5]) s.command(n,'start');`);
-      await wait(8500);
+        await wait(8500);
+      };
+      await fiveRunning();
       const measure = () =>
         run(`const running=HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;
         const long=[],texts=new Set();let frames=0,built=0,on=true;
@@ -213,7 +216,9 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       let perf = await measure();
       for (let i = 0; i < 5 && (perf.long.length || perf.frames <= 120); i++) {
         console.log('PERF', JSON.stringify(perf), 'again');
-        await wait(1000);
+        // (from the start again: the car on the shortest stage would be home by now)
+        await run(`await HallControl.close();`);
+        await fiveRunning();
         perf = await measure();
       }
       console.log('PERF', JSON.stringify(perf));

@@ -61,6 +61,7 @@ const HelpViewLib = (function (root: any) {
         'classpoints',
         'virtualrivals',
         'rivalracing',
+        'rallychampionships',
         'championships',
         'championshippoints',
         'systemforms',
@@ -124,7 +125,7 @@ const HelpViewLib = (function (root: any) {
     ['database/standings', 'recordbook', 'Open Championship standings'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
-    ['setup/rallies', 'rallies', 'Open Rallies'],
+    ['setup/rallies', 'rallies', 'Open Events'],
     ['setup/rulebooks', 'rulebooks', 'Open Rulebooks'],
     ['setup/classes', 'rallyclasses', 'Open Classes'],
     ['setup/fuel', 'fuel', 'Open Fuel Systems'],
@@ -133,7 +134,7 @@ const HelpViewLib = (function (root: any) {
     ['setup/tyrewear', 'tyrewear', 'Open Tyre Wear Systems'],
     ['setup/weather', 'weather', 'Open Weather Systems'],
     ['setup/rotation', 'rotation', 'Open Rotation Setups'],
-    ['setup/championships', 'championships', 'Open Championships'],
+    ['setup/championships', 'rallychampionships', 'Open Championships'],
     ['setup/virtualrivals', 'virtualrivals', 'Open Virtual Rival Systems'],
     ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
@@ -189,7 +190,8 @@ const HelpViewLib = (function (root: any) {
     'step-tracks': { tab: 'database', sub: 'tracks' },
     'step-drivers': { tab: 'database', sub: 'drivers' },
     'step-setups': { tab: 'setup', setupSub: 'setups' },
-    'step-race': { tab: 'home' }
+    'step-race': { tab: 'home' },
+    demo: { demo: 'yes' } // (the demo rally in Hall Control: SetupWizard.demo)
   };
   const ROUTE_LABEL: Record<string, string> = {};
   PAGE_LIST.forEach(([k, id, label]) => {
@@ -303,7 +305,7 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);

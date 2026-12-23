@@ -2244,7 +2244,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run('state.editing.id') === 'L1' && run('state.editing.draft.widgets.length') === 83 && run('editorDirty()') === false
   );
   // race setup can now choose it
-  run("editorLeave(); state.tab='setup'");
+  run("editorLeave(); state.tab='setup'; state.setupSub='setups'"); // (Rally Setup opens on its events)
   await run('render()');
   run("state.refs.layouts=state.refs.layouts||[]; openForm('racesetups', null)");
   say('race setup form lists the saved layout', E('dlg').innerHTML.includes('My layout'));
@@ -3280,7 +3280,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   });
   say(
     'tabs, left to right',
-    run('TABS.map(t=>t[1]).join()') === 'Home,Database,Race Setup,Customization,App Settings,Racing Rules,Live Race'
+    run('TABS.map(t=>t[1]).join()') === 'Home,Database,Rally Setup,Customization,App Settings,Racing Rules,Live Race'
   );
   {
     const t = E('tabs').innerHTML,
@@ -3360,7 +3360,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       label = {
         home: 'Home',
         database: 'Database',
-        setup: 'Race Setup',
+        setup: 'Rally Setup',
         custom: 'Customization',
         settings: 'App Settings',
         rules: 'Racing Rules'

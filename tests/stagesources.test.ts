@@ -144,6 +144,16 @@ test('a stage of the Database as its editor saves it: the length, the scale and 
   assert.deepEqual(s, Rec.stageOf(rec, 1), 'one reading of a stage in the whole app');
 });
 
+test('a stage of the Database keeps its length, its lights and its own start and finish', () => {
+  const [s] = Src.fromRecords([
+    { id: 'l', name: 'Long', type: 'longLoop', length: '42,5', lights: 'yes', startFinish: 'yes', overrides: { 'run.maxTimeSec': 600 } }
+  ]);
+  assert.deepEqual([s.lengthM, s.lightsBy, s.startFinish, s.stage], [42.5, 'board', true, 1]);
+  assert.equal(S.cfgFor(s).run.maxTimeSec, 600);
+  const roles = Src.beams(s).map((r: Any) => r.role);
+  assert(roles.includes('start') && roles.includes('finish') && !roles.includes('lap'), roles.join());
+});
+
 test('a lap counter makes its stage a flying start, only while it is the source', () => {
   let s = give([[FOREST, 'ds']]);
   assert.equal(s.stageSources!['forest-loop'].flying, true);

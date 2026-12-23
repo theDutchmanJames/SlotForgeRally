@@ -32,13 +32,12 @@ const StageSourcesLib = (function (root: any) {
     if (mine === asked) known = list; // (a slower answer from before does not come over a newer one)
     return known;
   }
-  // records of the Database as stages, in their order (a record without rally fields is a lap loop; 'yes', the length and the scale are read by RallyRecords)
+  // records of the Database as stages, in their order (a record without rally fields is a lap loop); a stage of the engine stays as it is
+  const records = (): typeof RallyRecordsLib => (node ? require!('./rallyrecords.js') : root.RallyRecords);
   const fromRecords = (list: readonly unknown[]) =>
     list
       .map((r, i) =>
-        typeof RallyRecords !== 'undefined'
-          ? RallyRecords.stageOf(r as Record<string, unknown>, i + 1)
-          : S.clean(r as Partial<SF.RallyStage>, i + 1)
+        r && typeof r === 'object' && 'stage' in r ? S.clean(r as Partial<SF.RallyStage>, i + 1) : records().stageOf(r as SF.Track, i + 1)
       )
       .sort((a, b) => a.stage - b.stage);
   const colourOf = (s: Pick<SF.RallyStage, 'stage' | 'colour'>) =>

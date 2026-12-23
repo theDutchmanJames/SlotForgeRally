@@ -1,0 +1,229 @@
+/* The setup guide (setupguide.ts): one card on Home with a gantry of standing-start lights, a step at a time, and the pill that brings you back to it */
+#view:has(.wz-card) #rh-home .rh-home:has([data-rh="demo"]),#view:has(.wz-card) #rh-home .rh-home:has([data-rh="results"]:not([data-id])){display:none}
+html .wz-card{max-width:1040px;margin:6px auto 22px;padding:0 28px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel);container:wz/inline-size}
+html .wz-card.wide{max-width:1200px}
+html .wz-card>h2,html .wz-wel h2{margin:0 0 8px;font:italic 700 30px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .wz-card .wz-lead{margin:0 0 18px;max-width:74ch;font-size:14.5px;line-height:1.55;color:var(--muted)}
+html .wz-card .wz-lead b{color:var(--ink);font-weight:600}
+html .wz-card .hint{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+html .wz-card :is(.wz-str,.wz-add,.wz-with,.wz-nav,.wz-tk,.wz-runbar) .hint{margin:0}
+html .wz-card .sp{flex:1}
+html .wz-card .num,html .wz-tk dd,html .wz-tk .big{font-family:'SF Roboto Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+html .wz-sub{margin:20px 0 8px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+html .wz-link{padding:0;border:0;background:none;color:var(--accent-text,var(--accent));font:inherit;text-decoration:underline;cursor:pointer}
+html .wz-msg{margin:14px 0 0;font-size:13px;color:var(--warn,var(--ink))}
+html .wz-msg:empty{display:none}
+html .wz-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:12.5px;color:var(--muted)}
+html .wz-note>span{flex:1;min-width:220px}
+html .wz-note b{color:var(--ink);font-weight:600}
+html .wz-card :is(button,input,select,.wz-pic):focus-visible{outline:3px solid #4c9aff;outline-offset:2px}
+/* the gantry */
+html .wz-band{margin:0 -28px 20px;padding:14px 28px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+html .wz-eye{display:flex;justify-content:space-between;gap:12px;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+html .wz-steps{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:14px 0 0}
+html .wz-steps::before{content:'';position:absolute;left:6%;right:6%;top:15px;height:2px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+html .wz-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:5px 0 2px;border:0;border-radius:8px;background:none;font:500 11.5px/1.25 "Segoe UI",system-ui,sans-serif;color:var(--muted);text-align:center;cursor:pointer}
+html .wz-step>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .wz-step:hover{color:var(--ink)}
+html .wz-step>i{display:block;width:22px;height:22px;border-radius:50%;background:var(--sf-lightoff);box-shadow:var(--sf-lightoff-in),0 0 0 3px var(--sf-lightoff-ring)}
+html .wz-step.wz-done{color:color-mix(in srgb,var(--ink) 80%,var(--muted))}
+html .wz-step:is(.wz-done,.wz-now)>i{background:radial-gradient(circle at 40% 35%,#ff8a8e,#e5484d 55%,#a3242a);box-shadow:0 0 9px rgba(229,72,77,.55),0 0 0 3px var(--sf-lightoff-ring)}
+html .wz-step.wz-now{color:var(--ink);font-weight:700}
+html .wz-step.wz-now>i{box-shadow:0 0 0 3px var(--panel),0 0 0 5px #e5484d,0 0 16px rgba(229,72,77,.6);animation:wz-glow 1.6s ease-in-out infinite}
+html .wz-steps.wz-go .wz-step>i{background:radial-gradient(circle at 40% 35%,#9ff2c8,#3ecf8e 55%,#1f8a58);box-shadow:0 0 12px rgba(62,207,142,.6),0 0 0 3px var(--sf-lightoff-ring);animation:none}
+@keyframes wz-glow{50%{filter:brightness(1.3)}}
+@media (prefers-reduced-motion:reduce){html .wz-step.wz-now>i{animation:none}}
+@container wz (max-width:760px){html .wz-step>span{display:none}html .wz-step.wz-now>span{display:block;position:absolute;top:36px;max-width:none;overflow:visible}html .wz-step:first-child.wz-now>span{left:0}html .wz-step:last-child.wz-now>span{right:0}html .wz-steps{margin-bottom:22px}}
+/* the foot bar */
+html .wz-nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:24px -28px 0;padding:14px 28px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+html .wz-card .btn.wz-skip{background:transparent;color:var(--muted)}
+html .wz-card .btn.wz-skip:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+/* controls */
+html .wz-ctl{display:grid;gap:6px;align-content:start}
+html .wz-ctl>span:first-child{font-size:12.5px;color:var(--muted)}
+html .wz-ctl.wide{flex:0 1 300px}
+html .wz-ctl :is(input,select){width:100%;height:32px;min-height:0;padding:4px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+html .wz-row{display:flex;flex-wrap:wrap;gap:14px 30px;align-items:flex-start}
+html .wz-with{display:flex;align-items:center;gap:8px}
+html .wz-with small{font-size:12px;color:var(--muted)}
+html .wz-check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+html .wz-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+html .wz-seg>button{padding:4px 11px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:12.5px;white-space:nowrap;cursor:pointer}
+html .wz-seg>button:hover:not(:disabled){color:var(--ink)}
+html .wz-seg>button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);font-weight:600}
+html .wz-seg>button:disabled{opacity:.55;text-decoration:line-through;cursor:not-allowed}
+html .wz-stepper{display:inline-flex;align-items:center;height:32px;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden}
+html .wz-stepper button{width:28px;height:100%;padding:0;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+html .wz-stepper button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+html .wz-card .wz-stepper input{width:52px;height:100%;min-height:0;padding:0 2px;border:0;border-left:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);font:500 13px 'SF Roboto Mono',Consolas,monospace;text-align:center}
+html .wz-stepper em{align-self:stretch;display:grid;place-items:center;padding-right:8px;border-right:1px solid var(--line);font-style:normal;font-size:12px;color:var(--muted)}
+html .wz-stepper input:has(+button){border-right:1px solid var(--line)}
+html .wz-pill{display:inline-flex;align-items:center;gap:7px;min-height:26px;padding:2px 11px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--line));border-radius:999px;font-size:12.5px;white-space:nowrap;color:var(--ink)}
+html .wz-pill>i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+html .wz-pill.ok{--c:#3ecf8e}html .wz-pill.warn{--c:#f2b705}html .wz-pill.bad{--c:#e5484d}
+html .wz-sg{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--c);color:#0e1216;font:italic 700 18px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}
+html .wz-sg.sm{width:22px;height:22px;border-radius:6px;font-size:14px}
+/* 1 welcome */
+html .wz-wel{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+html .wz-plan{display:grid;gap:8px;align-content:start;margin:0;padding:0;list-style:none}
+html .wz-plan li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;font-size:13.5px}
+html .wz-plan i{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent-text,var(--accent))}
+html .wz-plan :is(b,small){display:block}
+html .wz-plan small{color:var(--muted);font-size:12.5px}
+/* 2 your stages */
+html .wz-stl{display:grid;gap:8px}
+html .wz-str{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;background:var(--bg)}
+html .wz-str>:is(header,div)>b{font:italic 700 19px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+html .wz-str>div>small{display:block;margin-top:3px;font-size:12.5px;color:var(--muted)}
+html .wz-str.open{display:block;padding:0;border-color:color-mix(in srgb,var(--c) 50%,var(--line));border-left-color:var(--c);background:var(--panel)}
+html .wz-str.open>header{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:12px;height:auto;padding:12px 16px;border:0;border-bottom:1px solid var(--line);box-shadow:none;background:color-mix(in srgb,var(--c) 8%,var(--panel))}
+html .wz-str.open>.in{display:grid;gap:14px;padding:14px 16px 16px}
+html .wz-cols{display:flex;gap:9px;padding:5px 4px}
+html .wz-cols button{width:22px;height:22px;padding:0;border:0;border-radius:6px;background:var(--c);opacity:.45;cursor:pointer}
+html .wz-cols button[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c)}
+html .wz-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html .wz-tile{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px 12px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+html .wz-tile b{font:italic 700 19px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .wz-tile small{color:var(--muted);font-size:12px;line-height:1.35}
+html .wz-tile svg{width:100%;height:46px}
+html .wz-tile path,html .wz-tile rect{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+html .wz-tile .ln,html .wz-fig .bm.ln{stroke:#e5484d}
+html .wz-tile:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+html .wz-tile[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel));box-shadow:inset 0 0 0 1px var(--accent)}
+html .wz-fig{padding:12px 14px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .wz-fig svg{display:block;width:100%;height:auto}
+html .wz-fig path{fill:none;stroke-linecap:round}
+html .wz-fig .rd{stroke:color-mix(in srgb,var(--ink) 14%,transparent);stroke-width:22}
+html .wz-fig .wy{stroke-width:3}
+html .wz-fig .bm{stroke:var(--ink);stroke-width:3;stroke-linecap:butt}
+html .wz-fig .bm.sp{stroke-dasharray:4 3}
+html .wz-fig .n{font:600 11.5px "Segoe UI",system-ui,sans-serif;fill:var(--ink)}
+html .wz-fig .t{font:500 11px 'SF Roboto Mono',Consolas,monospace;fill:var(--muted)}
+html .wz-fig .hint{margin:4px 0 2px}
+html .wz-str .wz-fig .hint b{font:inherit;font-weight:600;text-transform:none;color:var(--ink)}
+html .wz-add{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;width:100%;padding:12px 14px;border:1px dashed color-mix(in srgb,var(--ink) 25%,var(--line));border-radius:10px;background:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+html .wz-add:hover{border-color:var(--accent)}
+/* 3 drivers */
+html .wz-chips{display:flex;flex-wrap:wrap;gap:8px}
+html .wz-chip{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:2px 4px 2px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13.5px}
+html .wz-chip img{width:24px;height:24px;border-radius:6px;object-fit:cover}
+html .wz-chip svg{color:var(--muted)}
+html .wz-jun{padding:3px 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer}
+html .wz-jun[aria-pressed="true"]{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line));background:color-mix(in srgb,#3ecf8e 16%,var(--panel));color:var(--ink);font-weight:600}
+html .wz-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+html .wz-name{display:flex;align-items:center;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);overflow:hidden}
+html .wz-name:focus-within{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
+html .wz-pic{position:relative;display:grid;place-items:center;align-self:stretch;width:44px;flex:none;border-right:1px solid var(--line);background:color-mix(in srgb,var(--ink) 7%,var(--panel)) center/cover;color:var(--muted);cursor:pointer}
+html .wz-pic:hover{color:var(--ink)}
+html .wz-pic.has svg{visibility:hidden}
+html .wz-pic input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+html .wz-card .wz-name>input{flex:1;min-width:0;height:40px;min-height:0;padding:0 12px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;color:var(--ink);font:inherit}
+html .wz-junbox{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:12px;color:var(--muted)}
+/* 4 cars and classes */
+html .wz-kcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+html .wz-kcard{display:grid;gap:4px;align-content:start;padding:12px 14px;border:1px solid var(--line);border-top:3px solid var(--k);border-radius:10px;background:var(--bg);font-size:12.5px;color:var(--muted)}
+html .wz-kcard b{font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;color:var(--ink)}
+html .wz-kcard dl{display:flex;justify-content:space-between;margin:4px 0 0}
+html .wz-kcard dd{margin:0;font:500 12.5px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
+html .wz-kl{display:inline-flex;align-items:center;height:19px;padding:0 7px;border:1px solid color-mix(in srgb,var(--k) 45%,var(--line));border-radius:5px;background:color-mix(in srgb,var(--k) 16%,var(--panel));color:color-mix(in srgb,var(--k) 55%,var(--ink));font:700 10.5px "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+html .wz-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .wz-ent{width:100%;border-collapse:collapse;font-size:13px}
+html .wz-ent th{padding:8px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--panel) 60%,var(--bg));font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;color:var(--muted)}
+html .wz-ent .wz-kl{letter-spacing:.03em;text-transform:none}
+html .wz-ent td{padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+html .wz-ent tr:last-child td{border-bottom:0}
+html .wz-ent td:first-child{font-weight:600;white-space:nowrap}
+html .wz-ent td small{font-weight:400;color:var(--muted)}
+html .wz-car{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:28px;padding:2px 9px 2px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+html .wz-car:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+html .wz-car.add{border-style:dashed;background:none;color:var(--muted)}
+html .wz-car.warn{border-color:#f2b705}
+html .wz-car.warn svg{color:#f2b705}
+html .wz-car em{padding:0 4px;border:1px solid var(--line);border-radius:4px;font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.08em;color:var(--muted)}
+html dialog.appdlg.wz-dlg{width:min(520px,94vw)}
+html .wz-dlgin,html #wz-newcar:not([hidden]){display:grid;gap:12px}
+html .wz-dlg .wz-row{flex-wrap:nowrap;gap:12px}
+html .wz-dlg .wz-row>*{flex:1}
+html .wz-dlg .hint{margin:0;font-size:12.5px;color:var(--muted)}
+/* 5 timing hardware */
+html .wz-devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+html .wz-dev{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px;align-content:start;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+html .wz-dev .ti{grid-row:1/span 3;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--muted)}
+html .wz-dev .ti svg,html .wz-note>svg{width:18px;height:18px;flex:none}
+html .wz-dev.found .ti{background:color-mix(in srgb,#3ecf8e 16%,var(--panel));color:#3ecf8e}
+html .wz-dev.add{border-style:dashed}
+html .wz-dev b{font-size:13.5px}
+html .wz-dev small{font-size:12px;line-height:1.35;color:var(--muted)}
+html .wz-dev>:is(.btn,.wz-pill){grid-column:2;justify-self:start;margin-top:3px}
+html .wz-asg{display:grid;gap:6px}
+html .wz-asr{display:grid;grid-template-columns:30px minmax(140px,1fr) minmax(0,2fr) auto;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+html .wz-asr .nm b{display:block;font-size:13.5px}
+html .wz-asr .nm small{font-size:12px;color:var(--muted)}
+html .wz-asr .roles{display:flex;flex-wrap:wrap;gap:4px}
+html .wz-role{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));font-size:11.5px;color:var(--muted);white-space:nowrap}
+html .wz-role b{font:500 11px 'SF Roboto Mono',Consolas,monospace;color:var(--ink)}
+html .wz-role.out{background:color-mix(in srgb,var(--c) 12%,var(--panel))}
+html .wz-why,html .wz-bad{flex-basis:100%;font-size:12px;color:var(--muted)}
+html .wz-bad{color:var(--ink)}
+html .wz-bad::before{content:'! ';font-weight:700;color:#e5484d}
+html .wz-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+html .wz-how>div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;align-content:start;padding:12px 14px;border:1px dashed var(--line);border-radius:11px;font-size:12.5px;color:var(--muted)}
+html .wz-how>div>*{grid-column:2}
+html .wz-how>div>i{grid-column:1;grid-row:1/span 3;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font:italic 700 16px 'SF Barlow Condensed',sans-serif;color:var(--ink)}
+html .wz-how b{font-size:13.5px;color:var(--ink)}
+html .wz-how .bts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+/* 6 sensor check: the sensor test of App Settings, without its own title */
+html #wz-sensors :is(.sh-head,.sh-win>header){display:none}
+html #wz-sensors .sh-win{box-shadow:none}
+/* (the red button is the one of the guide) */
+html #wz-sensors .btn.primary:not(.big){background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink)}
+/* 7 live screens */
+html .wz-voice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
+html .wz-voice q{color:var(--muted);font-style:italic}
+html .wz-voice q:empty{display:none}
+/* 8 test run */
+html .wz-runbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+html .wz-tk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+html .wz-tk>div{display:grid;gap:4px;align-content:start;padding:12px 16px 14px;border-bottom:1px dashed var(--line)}
+html .wz-tk>div+div{border-left:1px dashed var(--line)}
+html .wz-tk>.who{grid-column:span 2}
+html .wz-tk>header{position:static;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;height:auto;padding:10px 16px;border:0;border-bottom:1px dashed var(--line);box-shadow:none;background:none;font-size:12.5px;color:var(--muted)}
+html .wz-tk>header b{color:var(--ink)}
+html .wz-tk>header .num{margin-left:auto}
+html .wz-tk .lab{font:700 9.5px "Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+html .wz-tk .big{font-size:30px;line-height:1;font-weight:600}
+html .wz-tk .who>b{font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .wz-tk .who>small{margin-bottom:6px;font-size:12px;color:var(--muted)}
+html .wz-tk dl{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:3px 14px;margin:0;font-size:13px}
+html .wz-tk dt{color:var(--muted)}
+html .wz-tk dd{margin:0;text-align:right}
+html .wz-tk>footer{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:10px 16px;background:color-mix(in srgb,#d4a400 8%,var(--panel));font-size:13px}
+html .wz-tk>footer b{font:italic 700 18px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+html .wz-runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+html .wz-rs{display:grid;grid-template-rows:auto auto auto 1fr auto;gap:6px;padding:0 12px 12px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));border-radius:12px;overflow:hidden;background:var(--bg)}
+html .wz-rs>header{position:static;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 9px;align-items:center;height:auto;margin:0 -12px 4px;padding:8px 10px;border:0;box-shadow:none;background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+html .wz-rs>header .wz-sg{grid-row:1/span 2}
+html .wz-rs>header b{font:italic 700 16px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html .wz-rs>header small{font-size:11px;color:var(--muted)}
+html .wz-rs>.big{font:600 26px/1.1 'SF Roboto Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+html .wz-rs .st{display:flex;align-items:center;gap:8px;min-height:20px;font-size:12px;color:var(--muted)}
+html .wz-rs p{margin:0;font-size:12px;line-height:1.4;color:var(--muted)}
+html .wz-rs .bts{display:flex;flex-wrap:wrap;gap:6px}
+html .wz-word{font-weight:600;color:var(--ink)}
+html .wz-rs.timed .wz-word.Idle,html .wz-word.Running{color:#3ecf8e}
+:root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) :is(.wz-rs.timed .wz-word.Idle,.wz-word.Running,.wz-dev.found .ti){color:#1e7a4a}
+html .wz-lamps{display:inline-flex;gap:4px;padding:4px 5px;border-radius:6px;background:#0c0f13}
+html .wz-lamps i{width:10px;height:10px;border-radius:50%;background:#262c34}
+html .wz-lamps i.on{background:#ff3b3f;box-shadow:0 0 5px rgba(255,59,63,.8)}
+html .wz-demo{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:14px 0 0;padding:10px 14px;border:1px dashed var(--line);border-radius:10px;font-size:13px}
+html .wz-demo>div{flex:1;min-width:220px}
+html .wz-demo :is(b,small){display:block}
+html .wz-demo small{color:var(--muted);font-size:12.5px}
+/* narrower */
+@container wz (max-width:860px){html .wz-asr{grid-template-columns:30px minmax(0,1fr)}html .wz-asr :is(.roles,.wz-seg){grid-column:2;justify-self:start}}
+@container wz (max-width:760px){html .wz-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}html :is(.wz-wel,.wz-names,.wz-how){grid-template-columns:minmax(0,1fr)}}
+@container wz (max-width:520px){html .wz-str{grid-template-columns:auto minmax(0,1fr) auto}html .wz-str>.wz-pill{display:none}html .wz-str.open{display:block}}
+/* back to the guide */
+#wz-back{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 18px;border-radius:999px;background:var(--panel);border:1px solid var(--accent);box-shadow:0 12px 36px rgba(0,0,0,.45);font-size:13.5px;color:var(--ink)}
+#wz-back b{font:800 italic 16px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+#wz-back span{color:var(--muted)}

@@ -601,5 +601,20 @@ const StageHwView = (() => {
     if (!r.ok) await Dialog.alert(r.text, { title: 'The power stays off' });
     return r.ok;
   }
-  return { PAGES, show, stop, railOf, lanesHtml, bindLanes, load, open, startTest, sourceDialog, addDialog, powerBack, put };
+  return {
+    PAGES,
+    show,
+    stop,
+    railOf,
+    lanesHtml,
+    bindLanes,
+    load,
+    open,
+    startTest,
+    addDialog,
+    source: sourceDialog,
+    use: useSource,
+    powerBack,
+    put
+  };
 })();

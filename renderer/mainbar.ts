@@ -343,13 +343,18 @@ const MainBar = (() => {
       );
       if (typeof SUBS !== 'undefined')
         SUBS.forEach(([id, label]) => out.push({ t: label, w: tabName('database'), icon: 'database', go: { tab: 'database', sub: id } }));
+      if (typeof RallySetup !== 'undefined')
+        RallySetup.PAGES.forEach(([id, label]) =>
+          out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
+        );
+      const old = (id: string) => typeof RallySetup === 'undefined' || !RallySetup.has(id); // (the pages of the lap race, until they go)
       if (typeof SETUP_HERO !== 'undefined')
-        out.push({ t: SETUP_HERO[1], w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
+        out.push({ t: SETUP_HERO[1], w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
       if (typeof SETUP_GROUPS !== 'undefined')
         SETUP_GROUPS.forEach(([, list]) =>
-          list.forEach(([id, label]: string[]) =>
-            out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
-          )
+          list
+            .filter(t => old(t[0]))
+            .forEach(([id, label]: string[]) => out.push({ t: label, w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: id } }))
         );
       if (typeof CUSTOM_TABS !== 'undefined')
         CUSTOM_TABS.forEach(([id, label]) =>
@@ -373,7 +378,7 @@ const MainBar = (() => {
         { id: 'add:slotcars', t: 'Add a slotcar', w: 'Database', icon: 'plus', words: ['new car'] },
         { id: 'add:tracks', t: 'Add a stage', w: 'Database', icon: 'plus', words: ['new stage', 'track'] },
         { id: 'add:teams', t: 'Add a team', w: 'Database', icon: 'plus', words: ['new team'] },
-        { id: 'add:events', t: 'Add a rally', w: 'Race Setup', icon: 'plus', words: ['new rally', 'event'] },
+        { id: 'add:events', t: 'New rally', w: 'Rally Setup', icon: 'plus', words: ['add a rally', 'event'] },
         { id: 'add:racesetups', t: 'Add a race setup', w: 'Race Setup', icon: 'plus', words: ['new race setup'] },
         { id: 'help', t: 'Open Help', w: 'Help', icon: 'info', words: ['guides', 'manual'] },
         { id: 'guide', t: 'Run the setup guide again', w: 'Home', icon: 'arrow', words: ['first race', 'start here'] }
@@ -683,6 +688,7 @@ const MainBar = (() => {
           if (typeof champView !== 'undefined') champView.id = x.id;
           return to({ tab: 'database', sub: 'results', resultsSub: 'champs' });
         }
+        if (typeof RallySetup !== 'undefined') return RallySetup.open({ sub: 'championships', champId: x.id });
         await to({ tab: 'setup', setupSub: 'championships' });
         return clickEdit(x.id);
       }
@@ -729,6 +735,7 @@ const MainBar = (() => {
       if (id.startsWith('add:')) {
         const e = id.slice(4);
         if (!(await leave())) return;
+        if (e === 'events' && typeof RallySetup !== 'undefined') return RallySetup.make();
         Object.assign(state, e === 'racesetups' ? { tab: 'setup', setupSub: 'setups' } : { tab: 'database', sub: e });
         await render();
         if (typeof openForm === 'function') openForm(e, null);
