@@ -1492,6 +1492,14 @@ const RallyWidgetsLib = (function (root: any) {
   const MIN = 5;
   function fit(host: HTMLElement | null | undefined, w: any): boolean {
     // any: a widget of a layout, as Frame.fit takes it
+    const tries = fitting(host, w);
+    let r = tries.next();
+    while (!r.done) r = tries.next();
+    return r.value;
+  }
+  /** fit() one try at a time: gives the size it is about to lay the widget out at, and measures when it is asked to go on */
+  function* fitting(host: HTMLElement | null | undefined, w: any): Generator<number, boolean, void> {
+    // any: as above
     const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null;
     if (!host || !box) return true;
     const el = host.closest('.lw') as HTMLElement | null,
@@ -1516,6 +1524,7 @@ const RallyWidgetsLib = (function (root: any) {
     const known = `${key}|${own}|${t.shrink}`,
       was = before.get(known);
     if (was) {
+      yield was.size;
       set(was.size);
       if (inside() === was.ok) {
         sized.set(host, { key, ...was });
@@ -1529,8 +1538,9 @@ const RallyWidgetsLib = (function (root: any) {
     // the largest size up to `top` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves.
     // (in steps of 0.05, so that the size it ends with is one that was measured)
     const step = (n: number) => Math.floor(n * 20 + 0.001) / 20;
-    const search = (largest: number, low: number, ok: () => boolean) => {
+    const search = function* (largest: number, low: number, ok: () => boolean): Generator<number, number, void> {
       const top = step(largest);
+      yield top;
       set(top);
       if (ok()) return top;
       let lo = low,
@@ -1539,6 +1549,7 @@ const RallyWidgetsLib = (function (root: any) {
         guess = top * over();
       for (let i = 0; i < 12 && hi - lo > 0.15; i++) {
         const at = step(guess > lo + 0.05 && guess < hi - 0.05 ? guess : (lo + hi) / 2);
+        yield at;
         set(at);
         if (ok()) {
           guess = passed ? 0 : at + 0.15; // (a little more, and then by halves)
@@ -1550,18 +1561,77 @@ const RallyWidgetsLib = (function (root: any) {
         }
       }
       if (passed) return lo;
+      yield low;
       set(low);
       return ok() ? low : 0;
     };
-    const size = search(Math.max(MIN, max), MIN, inside) || MIN,
-      whole = own && t.shrink === false ? 0 : search(size, size * 0.72, () => inside() && names());
+    const size = (yield* search(Math.max(MIN, max), MIN, inside)) || MIN,
+      whole = own && t.shrink === false ? 0 : yield* search(size, size * 0.72, () => inside() && names());
     const last = step(whole || size);
+    yield last;
     set(last);
     const ok = inside();
     sized.set(host, { key, size: last, ok });
     if (before.size >= 200) before.delete(before.keys().next().value!);
     before.set(known, { size: last, ok });
     return ok;
+  }
+  // What a new letter size costs is not the layout (that stays inside the widget, well under a millisecond for most) but the fonts: Inter has an axis
+  // for the optical size, so every size makes a font of its own, 2 to 9 ms for the few words of one style. A widget with six styles is a long task by
+  // itself on a busy computer. prepare() pays for it in small parts, out of sight: it fits a copy of the widget, and before each try it draws a few
+  // letters of each style at that size, one style at a time. The drawing that follows finds its fonts, and its size, ready. (It only saves time: the
+  // widget is still fitted by itself, so it looks the same with and without.)
+  const LETTERS = 12;
+  function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string): Generator<void, void, void> {
+    // any: a widget of a layout, as Frame.fit takes it
+    const el = n.el.cloneNode(false) as HTMLElement,
+      val = n.val.cloneNode(false) as HTMLElement,
+      probe = document.createElement('div');
+    el.style.visibility = 'hidden';
+    el.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px;contain:strict;white-space:nowrap;visibility:hidden';
+    val.innerHTML = html;
+    el.append(val);
+    const box = val.querySelector(':scope > .rw') as HTMLElement | null;
+    if (!box || !n.el.parentElement) return;
+    try {
+      // (not laid out before its fonts are there; its styles can be read)
+      box.style.display = 'none';
+      box.style.fontSize = '100px';
+      n.el.parentElement.append(el, probe);
+      const styles = new Map<string, { css: Partial<CSSStyleDeclaration>; share: number; gap: number; letters: Set<string> }>(),
+        texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+        const text = t.nodeValue!.trim();
+        if (!text || !t.parentElement) continue;
+        const s = getComputedStyle(t.parentElement),
+          css = { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, fontStretch: s.fontStretch, fontVariantNumeric: s.fontVariantNumeric, fontFeatureSettings: s.fontFeatureSettings, fontVariationSettings: s.fontVariationSettings, fontKerning: s.fontKerning, textRendering: s.textRendering }, // prettier-ignore
+          share = parseFloat(s.fontSize) / 100,
+          gap = parseFloat(s.letterSpacing) / 100 || 0,
+          key = JSON.stringify([css, share, gap]);
+        if (!styles.has(key)) styles.set(key, { css, share, gap, letters: new Set() });
+        for (const c of s.textTransform === 'uppercase' ? text.toUpperCase() : text) if (c.trim()) styles.get(key)!.letters.add(c);
+      }
+      yield;
+      for (const size of fitting(val, n.w)) {
+        for (const s of styles.values()) {
+          const all = [...s.letters];
+          for (let i = 0; i < all.length; i += LETTERS) {
+            const line = document.createElement('span');
+            Object.assign(line.style, s.css, { fontSize: s.share * size + 'px', letterSpacing: s.gap * size + 'px' });
+            line.textContent = all.slice(i, i + LETTERS).join('');
+            probe.replaceChildren(line);
+            line.getBoundingClientRect();
+            yield;
+          }
+        }
+        box.style.display = '';
+      }
+      yield;
+    } finally {
+      el.remove();
+      probe.remove();
+    }
   }
   const NARROW: Record<string, number> = {
     'raonstage:one': 15,
@@ -1627,6 +1697,7 @@ const RallyWidgetsLib = (function (root: any) {
     content,
     tick,
     fit,
+    prepare,
     register,
     registered: () => done,
     commandOf,

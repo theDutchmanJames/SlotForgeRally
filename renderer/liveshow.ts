@@ -99,6 +99,26 @@ const LiveShowLib = (function (root: any) {
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
   const SLICE = 8; // (ms of one frame for the widgets of a window)
+  /** a widget of a window */
+  interface One {
+    list: [any]; // any: the mounted widget, in a list of its own as LiveCanvas.paint takes it
+    /** being got ready out of sight (RallyWidgets.prepare), for this drawing (without its digits: other digits have the same width) */
+    work: Generator<void, void, void> | null;
+    for: string;
+    ready: boolean;
+    /** how often it was got ready since it was drawn: one that keeps changing is drawn as it is */
+    tries: number;
+    fonts: number;
+    drawn: boolean;
+  }
+  /** a page: its widgets, and what they are drawn with */
+  interface Page {
+    box: HTMLElement;
+    nodes: any; // any: see `nodes` in create
+    ones: One[];
+    look: { rallyScreen: SF.RallyScreen; layout: SF.WidgetLayout };
+  }
+  const plain = (html: string) => html.replace(/\d/g, '0');
   function create(host: HTMLElement, o: Options) {
     let screen = o.screen,
       paused = !!o.paused,
@@ -106,9 +126,8 @@ const LiveShowLib = (function (root: any) {
       view: SF.LiveScreenView | null = null,
       nodes: any = null, // any: the mounted widgets of LiveCanvas.build (an array that also keeps update and dispose)
       canvas: HTMLElement | null = null,
-      ones: any[][] = [], // any: the mounted widgets, each in a list of its own, as LiveCanvas.paint takes them
-      turn = 0, // the widget of `ones` that is the next to be drawn
-      coming: { box: HTMLElement; left: number } | null = null, // a new page, and how many of its widgets are not drawn yet
+      page: Page | null = null, // (a window; the small pictures draw their nodes all at once)
+      before: Page | null = null, // the page that is still on while the new one is got ready
       drawn: { layout: string; stage: number | null } | null = null,
       rallyScreen: SF.RallyScreen = { ...StageBinding.screen(null), classId: null },
       last = -Infinity,
@@ -125,8 +144,8 @@ const LiveShowLib = (function (root: any) {
     }
     function clear() {
       if (nodes) LiveCanvas.dispose(nodes);
-      nodes = canvas = coming = null;
-      ones = [];
+      if (before) LiveCanvas.dispose(before.nodes);
+      nodes = canvas = page = before = null;
       host.replaceChildren();
     }
     const boxed = (cls: string, html = '', under = false) => {
@@ -160,22 +179,29 @@ const LiveShowLib = (function (root: any) {
       if (v.layout === ScreenSet.HOME) return idle('home');
       const l = layout(v.layout);
       if (!l) return idle('gone');
-      // A window draws a new page a few widgets per frame, under the page that is on, and then changes over (see draw; the small pictures in the
-      // manager draw theirs at once)
-      const slowly = !o.base && !o.every,
-        on = slowly && ([...host.children].find(x => x !== coming?.box) as HTMLElement | undefined);
-      if (nodes) LiveCanvas.dispose(nodes);
-      coming?.box.remove();
-      if (!on) clear();
-      const box = boxed('ls-page' + (slowly ? ' coming' : ''), '', !!on);
+      // A window gets a new page ready under the page that is on, and then changes over (see draw; the small pictures in the manager draw at once)
+      const slowly = !o.base && !o.every;
+      if (page?.box.classList.contains('coming')) {
+        // (the page that was coming is not needed any more)
+        LiveCanvas.dispose(page.nodes);
+        page.box.remove();
+      } else before = page;
+      const under = slowly && !!host.firstElementChild; // (a page, or the name of the app)
+      if (!under) clear();
+      const box = boxed('ls-page' + (slowly ? ' coming' : ''), '', under);
       canvas = document.createElement('div');
       canvas.className = 'canvas live';
       box.appendChild(canvas);
       rallyScreen = { ...StageBinding.screen(v.stage), classId: rallyScreen.classId };
       nodes = LiveCanvas.build(canvas, l, 8, { maxH: 0 });
-      ones = slowly ? [...nodes].map(n => [n]) : [];
-      turn = 0;
-      coming = slowly ? { box, left: ones.length } : null;
+      page = slowly
+        ? {
+            box,
+            nodes,
+            ones: [...nodes].map((n: any): One => ({ list: [n], work: null, for: '', ready: false, tries: 0, fonts: 0, drawn: false })),
+            look: { rallyScreen, layout: l }
+          }
+        : null; // prettier-ignore -- any: a mounted widget
       const part = screen.zoom / 100;
       canvas.style.width = o.base ? '100%' : `calc(min(100cqw, 100cqh * ${l.ratioW! / l.ratioH!}) * ${part})`;
     }
@@ -201,20 +227,56 @@ const LiveShowLib = (function (root: any) {
         else draw(S, now);
       }
     }
-    // The widgets of a window in turn, as many as fit in a part of the frame (mostly all of them) and always one; the others are first in the next
-    // frame. A run that finishes changes many widgets at once, and measuring all their texts together stopped the window for several frames.
+    // One frame of a window. What only moves its clocks is drawn in every frame. A widget with another text has to be measured, and that can take
+    // longer than a frame (see RallyWidgets.prepare): it is got ready in small parts, in what the frame has left, and keeps its old text until then.
     function draw(S: any, since: number) {
       // any: the state of Timing's canvas
-      let n = 0;
-      while (n < ones.length && (!n || performance.now() - since < SLICE)) {
-        LiveCanvas.paint(ones[turn], S);
-        turn = (turn + 1) % ones.length;
-        n++;
+      const late: { one: One; html: string | null }[] = [],
+        fonts = Frame.fontEpoch?.() ?? 0;
+      let did = false;
+      const more = () => !did || performance.now() - since < SLICE;
+      const put = (one: One) => {
+        one.work?.return();
+        LiveCanvas.paint(one.list, S);
+        Object.assign(one, { work: null, ready: false, tries: 0, fonts, drawn: true });
+      };
+      for (const one of page!.ones) {
+        const n = one.list[0],
+          rally = RallyWidgets.TYPES.has(n.w.type);
+        const html = rally ? String(Timing.content(n.w, S).html) : null;
+        if (n.last && one.fonts === fonts && (html === null || plain(html) === plain(n.last[0]))) put(one);
+        else late.push({ one, html });
       }
-      if (!coming || (coming.left -= n) > 0) return;
-      coming.box.classList.remove('coming');
-      for (const x of [...host.children]) if (x !== coming.box) x.remove();
-      coming = null;
+      late.sort((a, b) => Number(!!b.one.work || b.one.ready) - Number(!!a.one.work || a.one.ready)); // (the one that was begun first)
+      for (const { one, html } of late) {
+        if (!more()) break;
+        while (html && more() && (one.work || !(one.ready && one.for === plain(html)))) {
+          if (!one.work) {
+            if (one.tries++ > 2) break;
+            Object.assign(one, { work: RallyWidgets.prepare(one.list[0], html), for: plain(html), ready: false });
+          }
+          did = true;
+          if (one.work!.next().done) Object.assign(one, { work: null, ready: true });
+        }
+        if (one.work || !more()) break;
+        put(one);
+        did = true;
+      }
+      if (page!.ones.every(x => x.drawn)) {
+        if (!page!.box.classList.contains('coming')) return;
+        if (before) LiveCanvas.dispose(before.nodes);
+        before = null;
+        for (const x of [...host.children]) if (x !== page!.box) x.remove();
+        page!.box.classList.remove('coming');
+        return;
+      }
+      if (!before) return;
+      // (the page that is still on: its clocks go on)
+      const was = { ...S, ...before.look };
+      for (const { list } of before.ones) {
+        const n = list[0];
+        if (n.last && (!RallyWidgets.TYPES.has(n.w.type) || Timing.content(n.w, was).html === n.last[0])) LiveCanvas.paint(list, was);
+      }
     }
     const loop = () => {
       if (done) return;

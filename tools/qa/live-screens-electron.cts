@@ -14,7 +14,7 @@ const repo = path.resolve(__dirname, '../..'),
   built = path.join(repo, 'app'),
   out = path.resolve(repo, '../outputs/rally-qa/WP6'),
   only = process.argv.includes('shots'),
-  PORT = 18787;
+  PORT = Number(process.env.QA_PORT) || 18787; // (two of these runs at once need a port each)
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'live-'));
@@ -212,7 +212,7 @@ async function go(win: Electron.BrowserWindow) {
   // ---- the page ----
   await run(`document.querySelector('[data-adv="1"]').click();`);
   const cards = await textOf(win);
-  for (const t of ['3 + 7', '7 following', '192.168.1.20:18787', 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
+  for (const t of ['3 + 7', '7 following', '192.168.1.20:' + PORT, 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
     if (!cards.toUpperCase().includes(t.toUpperCase())) problems.push(`the page: "${t}" is not there`); // prettier-ignore
   for (const width of [1600, 900])
     for (const theme of ['dark', 'light']) {
@@ -393,7 +393,7 @@ async function go(win: Electron.BrowserWindow) {
   async function traced<T>(
     of: Electron.BrowserWindow,
     f: () => Promise<T>
-  ): Promise<{ value: T; tasks: { ms: number; worked: number | null; at: string }[] }> {
+  ): Promise<{ value: T; most: number; tasks: { ms: number; worked: number | null; at: string }[] }> {
     const page = of.webContents.getOSProcessId(),
       dbg = of.webContents.debugger,
       all: any[] = []; // any: the events of a Chromium trace
@@ -443,11 +443,9 @@ async function go(win: Electron.BrowserWindow) {
         };
       });
     const own = here.filter(e => /RunTask/.test(e.name) && !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
-    console.log(
-      'TRACE',
-      JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: Math.round(Math.max(0, ...own)) + ' ms' })
-    );
-    return { value, tasks };
+    const most = Math.round(Math.max(0, ...own));
+    console.log('TRACE', JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: most + ' ms' }));
+    return { value, tasks, most };
   }
   let quiet = false;
   for (let look = 1; look <= 8 && (look <= 4 || !quiet); look++) {
@@ -476,6 +474,8 @@ async function go(win: Electron.BrowserWindow) {
   // the live windows in the same way, one after the other (a trace is of one window), each while the stages run
   const goAgain = () => run(`const s=HallControl.session();for(const n of [1,2,3,4,5]){if(s.hall.desk(n).data.state==='Finished')s.command(n,'accept');s.command(n,'next');s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
   const driving = () => run(`return HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;`);
+  // (all of them are measured before the check says no, so that a run always gives its largest)
+  const worked: number[] = [];
   for (const [i, w] of [...live.values(), ...live.values()].entries()) {
     if ((await driving()) < 3) {
       await goAgain();
@@ -483,12 +483,33 @@ async function go(win: Electron.BrowserWindow) {
     }
     const running = await driving(),
       t0 = busy(),
-      { value, tasks } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
+      { value, tasks, most } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
       t1 = busy();
     console.log('LIVE', (i % live.size) + 1, JSON.stringify({ load: Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all))) + ' %', running, ...value })); // prettier-ignore
     for (const t of tasks) console.log('LONG in live window', (i % live.size) + 1, JSON.stringify(t));
-    assert.ok(!tasks.some(t => t.worked !== null && t.worked > 50), 'no task of a live window works over 50 ms');
+    worked.push(most);
   }
+  // every ready-made layout comes on once on the hall screen, the podium with its awards too
+  {
+    const kept = await run(`return LiveHost.set().screens[0];`),
+      hall = live.get(kept.id)!;
+    const { tasks, most } = await traced(hall, async () => {
+      for (const id of (await run('return RallyLayouts.IDS;')) as string[]) {
+        const t0 = Date.now();
+        await run(`await LiveHost.change(x=>{Object.assign(x.screens[0],{playlist:false,finish:false,layout:'${id}',stage:4})});`);
+        const types: string[] = await run(`return [...new Set(RallyLayouts.get('${id}').widgets.map(w=>w.type).filter(t=>t.startsWith('ra')&&t!=='raresult'))];`); // prettier-ignore
+        await until(id + ' on the hall screen', () => js(hall, `const p=document.querySelector('.ls-page:not(.coming)');return !!p&&${JSON.stringify(types)}.every(t=>p.querySelector('.rwk-'+t));`)); // prettier-ignore
+        console.log('PAGE', id, Date.now() - t0 + ' ms');
+        if (id === 'rally-podium') assert.ok(await js(hall, `return document.querySelectorAll('.rwk-raawards .rw-awr').length>1;`), 'the podium page has its awards'); // prettier-ignore
+        await wait(700);
+      }
+    });
+    for (const t of tasks) console.log('LONG in the hall screen, every layout', JSON.stringify(t));
+    worked.push(most);
+    await run(`await LiveHost.change(x=>{x.screens[0]=${JSON.stringify(kept)}});`);
+  }
+  console.log('LIVE WINDOWS', JSON.stringify({ worked, most: Math.max(...worked) }));
+  assert.ok(Math.max(...worked) <= 50, `no task of a live window works over 50 ms: ${worked.join(', ')}`);
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
   // (the cars that finished during the looks: the next one goes)
