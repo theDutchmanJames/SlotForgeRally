@@ -19,7 +19,7 @@ assert(folders.every((x: HelpCurTestFolder) => plain(x.body).length < 1400), 'ev
 assert(words('results').includes('red flag') && words('results').includes('Track Record'), 'records explain invalid and red-flag laps');
 assert(words('charteditor').includes('Charts → Race Chart') && words('charteditor').includes('Layout Editor') && words('charteditor').includes('Delta Trend'), 'Chart Editor explains the separate editor and widget workflow');
 assert(words('chartoptions').includes('red-flag') && words('chartoptions').includes('second display') && words('chartoptions').includes('display-only'), 'chart Help explains eligibility, shared designs and display-only behavior');
-assert(/median/i.test(words('calculations')) && /average/i.test(words('calculations')) && /Fuel Range/.test(words('calculations')), 'Calculations explains the estimates');
+assert(/max time/i.test(words('scoring')) && /tie/i.test(words('scoring')) && /best rounds/.test(words('scoring')), 'Scoring explained says what the page answers');
 // (2.4.0, Setup Sheet: The race, Start and flags, Race systems, Screen and sound; the summary is This race in one line)
 assert(words('setups').includes('Start and flags') && words('setups').includes('start lights') && words('setups').includes('Screen and sound') && words('setups').includes('Race systems'), 'Race Setup Help follows the current page structure');
 assert(words('setupwords').includes('This race in one line') && words('setupwords').includes('Race systems') && words('setupwords').includes('Used by'), 'the setup rail and its summary are explained');
@@ -30,8 +30,8 @@ assert(words('tyrewear').includes('Lasts about'), 'Tyre Wear Help explains the s
 assert(words('custom').includes('Victory Spotlight') && words('custom').includes('Championship points'), 'Customization explains Race Results configuration');
 
 const all = plain(Help.WELCOME+folders.map((f: HelpCurTestFolder)=>f.body).join(''));
-for (const tab of ['Calculations', 'Race Results', 'Timing Hardware', 'Layout Editor']) assert(all.includes(tab), `Help names ${tab}`);
-for (const [name, file] of [['Calculations', 'renderer/app.js'], ['Race Results', 'renderer/editor.js']]) assert(source(file).includes(name), `${name} Help points to a current application screen`);
+for (const tab of ['Scoring explained', 'Race Results', 'Timing Hardware', 'Layout Editor']) assert(all.includes(tab), `Help names ${tab}`);
+for (const [name, file] of [['Scoring explained', 'renderer/app.js'], ['Race Results', 'renderer/editor.js']]) assert(source(file).includes(name), `${name} Help points to a current application screen`);
 
 const html = Help.html();
 assert(html.includes('data-system="fuel"') && html.includes('data-system="weather"') && html.includes('data-system="tyrewear"'), 'race-system Help folders retain their colour identity');

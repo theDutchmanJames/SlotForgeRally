@@ -216,15 +216,18 @@ const Help = (() => {
         </ul>`
         },
         {
-          id: 'calculations',
-          title: 'Calculations',
-          note: 'Understand and choose the rules behind the numbers',
+          id: 'scoring',
+          title: 'Scoring explained',
+          note: 'Totals, max time, penalties, ties, points and speed',
           body: `
         <ul>
-          <li><b>App Settings → Calculations</b>: five topics. <b>Try it</b> (nothing is saved) sits beside <b>Your rules</b> (used in new races) with one <b>Save</b> bar and <b>Undo</b>; the formulas below show your numbers.</li>
-          <li>Try it follows unsaved rules and can <b>Compare with</b> another system. <b>Find a calculation</b> searches every topic; <b>Formula sheet</b> saves them all as one page.</li>
-          <li><b>Estimates</b> chooses median or average and the history for gaps and Fuel Range.</li>
-          <li>Running and recovered races keep their starting rules.</li>
+          <li><b>App Settings → Scoring explained</b> answers seven questions about the results, each with an example you can change.</li>
+          <li>Type other times in <b>Try it</b>, or change a rule under <b>What if the rule was…</b>. Nothing is saved: the numbers come from the same engine that times the rally, so they are what the results would say.</li>
+          <li><b>The rules</b> are the ones of the rally that is open in Hall Control, or the standard rulebook when no rally is open.</li>
+          <li>The total is every stage time added up, penalties included; the lowest total wins. A run that is not finished gets the max time (MT).</li>
+          <li>A tie goes to the car the rulebook puts first, usually the faster one on stage 1. Still equal: the place is shared and the next place is skipped.</li>
+          <li>In the championship only the best rounds count when the rulebook says so; a dropped round is crossed out.</li>
+          <li><b>Save as a sheet…</b> makes one page of all questions, to print for the wall.</li>
         </ul>`
         },
         {
@@ -486,7 +489,7 @@ const Help = (() => {
           body: `
         <ul>
           <li>The <b>Race Director</b> page (Live Race tab) has Start, Pause, Yellow, Red and Stop, the calls and folders. It also works on a phone or tablet, behind a password.</li>
-          <li>The standard view uses <b>lane cards</b>. In <b>Folders</b> view (App Settings, Race Director), open <b>Adjust</b>: pick a lane, then press the pads, <b>[+] value [−]</b>: penalty points, damage points, time, laps, championship points, also during the race. Undo takes the last one back. Values and layout: App Settings, Race Director.</li>
+          <li>The standard view uses <b>lane cards</b>. In <b>Folders</b> view (App Settings, Rally Director), open <b>Adjust</b>: pick a lane, then press the pads, <b>[+] value [−]</b>: penalty points, damage points, time, laps, championship points, also during the race. Undo takes the last one back. Values and layout: App Settings, Rally Director.</li>
           <li><b>Penalty points</b> use the selected system’s consequence table: added time, deducted scoring laps, mandatory pit stops or a combination. The highest reached level sets the consequence.; <b>Disqualification and automatic points</b> controls limits and empty-tank points.</li>
           <li><b>Special penalties</b> are named buttons that add points and/or time, deduct scoring laps or require a pit stop. Older saved Drivethrough and Stop-and-Go rules retain their original behavior.</li>
           <li>A <b>call from a lane</b> raises the yellow flag and waits for the Race Director, who dismisses it or gives a penalty point.</li>
@@ -501,9 +504,9 @@ const Help = (() => {
           body: `
         <ul>
           <li>The Race Director (race screen and Race Director page) has a <b>card for each lane</b>: the driver and the car, a chip that says how the car is doing (<i>All clear</i>, <i>+5 s</i>, damage, a failure, <i>Disqualified</i>) and a pad for each of penalty points, time, laps, damage points and championship points that the race has. Two lanes: two cards with the log next to them. Three or four lanes: the log is a drawer (<b>Log</b>). A phone shows one lane: pick it above the card.</li>
-          <li><b>[&minus;]</b> and <b>[+]</b> take off or add the <b>first (smallest) value</b> of the list of the pad: 1 point, 5 s, 1 lap, 1 damage point and 1 championship point as the standard. Click the number for the other values and a field for any other amount (<b>Give</b>, <b>Take back</b> or Enter). The lists: App Settings, Race Director (a race setup can have its own).</li>
+          <li><b>[&minus;]</b> and <b>[+]</b> take off or add the <b>first (smallest) value</b> of the list of the pad: 1 point, 5 s, 1 lap, 1 damage point and 1 championship point as the standard. Click the number for the other values and a field for any other amount (<b>Give</b>, <b>Take back</b> or Enter). The lists: App Settings, Rally Director (a race setup can have its own).</li>
           <li><b>Undo</b> takes the last press back. <b>Penalty</b> gives a special penalty (it costs points), <b>Damage</b> an incident, <b>Failure</b> a failure (chosen or <b>At random</b>, then <b>Give</b>; <b>Clear</b> takes it away). The tyre opens Tyre Change. The weather buttons are in the bar above.</li>
-          <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Race Director, <b>Race Director view</b> brings the old folders back: <b>Adjust</b>, <b>Penalties</b>, <b>Damage</b> and <b>Car Failures</b>.</li>
+          <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Rally Director, <b>Lap race</b> brings the old folders back: <b>Adjust</b>, <b>Penalties</b>, <b>Damage</b> and <b>Car Failures</b>.</li>
         </ul>`
         },
         {
@@ -1150,7 +1153,7 @@ const Help = (() => {
           note: 'Watch and control from the wifi',
           body: `
         <ul>
-          <li>In <b>App Settings → Share the race</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
+          <li>In <b>App Settings → Share the rally</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
           <li>The browser shows the Live Race pages. It can only watch, apart from the Race Director page.</li>
           <li>Those two need the <b>password</b> you type in the same place. With no password they stay closed to other devices.</li>
           <li>The first time, Windows may ask whether the app may use the network: allow it on private networks. On a Mac the question is whether the app may accept incoming network connections: choose Allow.</li>
@@ -1246,7 +1249,7 @@ const Help = (() => {
         {
           id: 'pluginrules',
           title: 'Plugin race rules',
-          note: 'Frozen calculations and competition bonuses',
+          note: 'Frozen rules and competition bonuses',
           body: `<ul>
         <li>Install, configure and start a trusted rule plugin in <b>App Settings → Plugins</b>. Select it in <b>Race Setup → Race systems → Plugin race rules</b>. None keeps the built-in rules.</li>
         <li>Before racing, SlotForge validates and freezes the plugin's rule plan and settings. It can modify fuel use and tyre wear, add time for valid laps and award competition-point bonuses. Existing system switches still apply. No plugin process is called at each sensor crossing.</li>

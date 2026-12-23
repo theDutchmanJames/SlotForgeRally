@@ -59,28 +59,25 @@ const AppSettingsPage = (() => {
       ]
     },
     director: {
-      title: 'Race Director',
+      title: 'Rally Director',
       icon: 'rules',
-      pills: ['Lane cards or folders', 'Adjustment values', 'Live preview'],
-      description: 'Choose the Race Director view, the amounts used by adjustment buttons, and how those buttons are arranged.',
-      help: 'Adjustment values are shared with race review. The pad preview is for looking only; it cannot change a race.',
+      pills: ['Penalty steps', 'Phones with a password'],
+      description: 'The steps of a time penalty in Run review, and the Director on a phone or tablet.',
+      help: 'The rules themselves, such as what a jump start costs, are in the rulebook of the rally.',
       sections: [
-        ['view', 'Director view', 'Lane cards or folders', 'drivers'],
-        ['values', 'Adjustment values', 'Points, time and laps', 'settings'],
-        ['layout', 'Pad layout', 'Horizontal or vertical', 'custom'],
-        ['preview', 'Preview', 'See your adjustment pads', 'timing'],
-        ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'] // (2.4.0, Settings Hub: was Director access under Connections)
+        ['values', 'Penalty steps', 'Seconds in Run review', 'settings'],
+        ['phones', 'Phones and tablets', 'Password and pairing a phone', 'parallel'], // (2.4.0, Settings Hub: was Director access under Connections)
+        ['view', 'Lap race', 'Its view, pads and layout', 'custom']
       ]
     },
     network: {
-      title: 'Race Sharing',
+      title: 'Share the rally',
       icon: 'live',
-      pills: ['Local network', 'Read-only spectators', 'Protected Race Director'],
-      description:
-        'Let devices on your local network watch the race. Remote race control is only available when you set a Race Director password.',
+      pills: ['Local network', 'Read-only spectators', 'Protected Director'],
+      description: 'Let devices on your local network follow the rally. Remote control needs a Director password.',
       help: 'Use the same local network on each device. The connection folder shows addresses and QR codes while sharing is on.',
       sections: [
-        ['sharing', 'Share the race', 'Enable sharing and choose a port', 'live'],
+        ['sharing', 'Share the rally', 'Enable sharing and choose a port', 'live'],
         ['access', 'Director access', 'Password for remote controls', 'rules'],
         ['devices', 'Connect devices', 'Addresses and QR codes', 'timing']
       ]

@@ -14579,11 +14579,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.tab='settings'; state.settingsSub='general'");
   await run('render()');
   say(
-    'App Settings has Display and units, App Theme and Share the race (2.4.0, Settings Hub: General is opened as Display and units); the page keeps the name and header but not the theme or the network settings',
+    'App Settings has Display and units, App Theme and Share the rally (2.4.0, Settings Hub: General is opened as Display and units); the page keeps the name and header but not the theme or the network settings',
     run('state.settingsSub') === 'display' &&
       E('settingstabs').innerHTML.includes('Display and units') &&
       E('settingstabs').innerHTML.includes('App Theme') &&
-      E('settingstabs').innerHTML.includes('Share the race') &&
+      E('settingstabs').innerHTML.includes('Share the rally') &&
       E('settingsbox').innerHTML.includes('id="appname"') &&
       !E('settingsbox').innerHTML.includes('id="theme"') &&
       !E('settingsbox').innerHTML.includes('id="net-on"')
@@ -14592,10 +14592,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await withMerge(async () => {
     const tabs = E('settingstabs').innerHTML;
     say(
-      'App Settings has a Race Director page, in Race night after Timing Hardware and before Share the race',
+      'App Settings has a Rally Director page, in Rally night after Timing Hardware and before Share the rally',
       tabs.includes('data-id="director"') &&
-        tabs.indexOf('Timing Hardware') < tabs.indexOf('Race Director') &&
-        tabs.indexOf('Race Director') < tabs.indexOf('>Share the race<')
+        tabs.indexOf('Timing Hardware') < tabs.indexOf('Rally Director') &&
+        tabs.indexOf('Rally Director') < tabs.indexOf('>Share the rally<')
     );
     run("state.settings={theme:'dark'}; state.settingsSub='director'");
     await run('render()');
@@ -14892,7 +14892,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('net-info').innerHTML.includes('http://192.168.1.2:8787/') &&
       E('net-info').innerHTML.includes('theqr') &&
       E('net-info').innerHTML.includes('no password') === false &&
-      E('net-info').innerHTML.includes('Race Director page is closed')
+      E('net-info').innerHTML.includes('Director page is closed')
   );
   say('each address has a Save QR code as PDF button', E('net-info').innerHTML.includes('data-qrpdf="0"'));
   await E('net-info').onclick({ target: { closest: () => ({ dataset: { qrpdf: '0' } }) } });

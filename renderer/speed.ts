@@ -39,6 +39,26 @@ const SpeedLib = (function (root: any) {
   ];
   const unitOf = (s: { speedUnit?: unknown } | null | undefined): 'mph' | 'kmh' => (s && s.speedUnit === 'mph' ? 'mph' : 'kmh');
   const unitName = (unit: string): string => (unit === 'mph' ? 'mph' : 'km/h');
+  // (Rally) how times are written where no rulebook says it: the decimals (0.1, 0.01 or 0.001 s) and whether the rest is rounded or cut off. A rally shows
+  // its times as its own rulebook says; this is for the pages outside a rally, and what a new rulebook can start from.
+  const TIME_DP = [
+    [1, '0.1 s'],
+    [2, '0.01 s'],
+    [3, '0.001 s']
+  ] as const;
+  const timesOf = (s: { timeDp?: unknown; timeShow?: unknown } | null | undefined): { dp: 1 | 2 | 3; display: 'round' | 'truncate' } => {
+    const dp = Number(s?.timeDp);
+    return { dp: dp === 1 || dp === 3 ? dp : 2, display: s?.timeShow === 'truncate' ? 'truncate' : 'round' };
+  };
+  // the speed of a stage as people like to read it: the real one of the model, or the one a real car would have had (times the scale)
+  const speedKind = (s: { speedKind?: unknown } | null | undefined): 'scale' | 'model' => (s?.speedKind === 'model' ? 'model' : 'scale');
+  // the average speed of a stage time as text: "119.2 km/h at scale", "3.8 km/h"; '' when it cannot be told. metres: the whole distance driven
+  function stageSpeed(metres: unknown, sec: unknown, scale: unknown, s: Parameters<typeof unitOf>[0] & Parameters<typeof speedKind>[0]) {
+    const real = kmh(metres, Number(sec) * 1000),
+      f = Number(scale) || 0,
+      big = speedKind(s) === 'scale' && f > 0;
+    return real === null ? '' : `${toUnit(big ? real * f : real, unitOf(s)).toFixed(1)} ${unitName(unitOf(s))}${big ? ' at scale' : ''}`;
+  }
   // ---- 1.27.0: the distance unit ----
   // Every length stays in metres in the database (a track, a lane, a distance driven; a lane spacing and a piece of track in millimetres). The setting distanceUnit of
   // App Settings, General, Display only changes how a length is shown and typed: 'm' (metres, kilometres, millimetres) or 'ft' (feet, miles, inches). Anything but 'ft' is metres.
@@ -138,6 +158,10 @@ const SpeedLib = (function (root: any) {
     kmh,
     scaleFactor,
     toUnit,
+    TIME_DP,
+    timesOf,
+    speedKind,
+    stageSpeed,
     UNITS,
     unitOf,
     unitName,
