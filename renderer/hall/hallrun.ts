@@ -61,6 +61,11 @@ const HallRunLib = (function (root: any) {
         return ['No green from the board: abort, and start the countdown again.', 'bad'];
       case 'beamMiss':
         return ['A beam missed the car: check the laps before you accept.', 'warn'];
+      case 'noDeparture':
+        return [
+          'The start beam did not see the car leave: its time runs from the green, and a jump start would not have been seen.',
+          'warn'
+        ];
       case 'startAfterEarly':
         return [
           'The car had left early and crossed the line again: that is its start, not a lap. Not right? Correct the run after it.',

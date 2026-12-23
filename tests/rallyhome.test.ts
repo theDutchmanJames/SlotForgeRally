@@ -66,7 +66,7 @@ test('the cards of a rally night have the numbers of DATA §11', () => {
   const html = (card: string, opt?: Any) => B.html(tonight, board(card, opt));
   has(
     html('standings'),
-    'Pieter Jansen · Subaru Impreza WRC',
+    'Pieter Jansen · Subaru Impreza Rally',
     '1:59.79',
     '2:00.50 +0.71',
     '3:11.52 +1:11.73',

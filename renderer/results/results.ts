@@ -244,13 +244,14 @@ const RallyResultsLib = (function (root: any) {
   }
   function exports(b: Book): string {
     const lines = csvText(b).replace(/^\ufeff/, '').trimEnd().split('\r\n'), // prettier-ignore
-      subjects: [string, string][] = [['overall', 'Overall'], ...b.event.classes.map((c): [string, string] => ['class:' + c.id, esc(c.name)]), ['stages', 'Stage winners']], // prettier-ignore
+      subjects: [string, string][] = [['overall', 'Overall'], ...b.event.classes.map((c): [string, string] => ['class:' + c.id, esc(c.name)]), ['stages', 'Stage winners'], ...(b.champ()?.tables.slice(0, 1) || []).map((t): [string, string] => ['champ:' + t.id, 'Championship'])], // prettier-ignore
       cars = b.sc.standings.rows.map((r): [string, string] => ['car:' + r.entryId, `${r.no} ${b.name(r.entryId)}`]),
       groups: [string, string][] = [['', 'All groups'], ...b.event.groups.map((g): [string, string] => [g.id, 'Group ' + g.id])],
       style = csvStyle();
     const kinds: [string, string][] = [['blank', 'Blank, a card per car'], ['sheets', 'Blank, a sheet per group and stage'], ['nameless', 'Blank, without a name'], ['filled', 'With the times so far']]; // prettier-ignore
     return `${P.head(b, 'Export')}<p class="rq-hint rq-said${said.bad ? ' rq-red' : ''}" role="status">${esc(said.text) || `Every export says ${b.isFinal ? 'Final' : 'Provisional'} and carries the name of the event.`}</p><div class="rq-ex"><div><div class="rq-a4" data-shadow="report" role="img" aria-label="Page one of the rally report"></div><div class="rq-btns rq-mid"><button type="button" class="btn primary" data-do="pdf">${T.ico('pdf')}Save the PDF report</button>${P.seg('mono', [['', 'Colour'], ['1', 'Monochrome']], out.mono ? '1' : '', 'Ink')}</div><p class="rq-hint rq-center">Page one. After it: the class results, the stage matrix, a page per stage, side awards and championship, the final check with the audit trail, and a time card per driver.</p></div>
 <div class="rq-stack"><div class="rq-box"><header><b>CSV</b><small>For a spreadsheet or the club website</small><span class="rq-r"><button type="button" class="btn sm" data-do="csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-pad"><div class="rq-btns">${P.seg('csv', [['matrix', 'Stage matrix'], ['runs', 'Every run'], ...(b.champ() ? [['champ', 'Championship'] as [string, string]] : [])], out.csv, 'What to save')}${P.seg('style', [['comma', 'Point: 41.86'], ['semicolon', 'Comma: 41,86']], style, 'How your spreadsheet writes numbers')}</div><pre class="rq-pre" tabindex="0">${esc(lines.slice(0, 8).join('\n'))}${lines.length > 8 ? `\n…  (${T.plural(lines.length - 1, 'row')})` : ''}</pre></div></div>
+<div class="rq-box"><header><b>Web page</b><small>One file with every table, for the club website or to send on. It opens in any browser; nothing is uploaded.</small><span class="rq-r"><button type="button" class="btn sm" data-do="web">${T.ico('down')}Save web page</button></span></header></div>
 <div class="rq-box"><header><b>Forum and social</b><small>An image sized for posting, and a plain-text table</small></header><div class="rq-share"><div class="rq-card" data-shadow="card" role="img" aria-label="The picture to share"></div><div class="rq-stack">${P.seg('subject', subjects, out.subject, 'What to share')}<label class="rq-inline">Time card of ${pick('subject', [['', 'choose a car'], ...cars], out.subject.startsWith('car:') ? out.subject : '', 'Time card of a car')}</label><pre class="rq-pre" tabindex="0">${esc(Sh.text(b, out.subject))}</pre><div class="rq-btns"><button type="button" class="btn sm" data-do="png">${T.ico('screen')}Save image (1080 × 1350)</button><button type="button" class="btn sm" data-do="bb">${T.ico('say')}Copy as forum table</button><button type="button" class="btn sm ghost" data-do="text">${T.ico('text')}Copy as plain text</button></div></div></div></div>
 <div class="rq-box"><header><b>Time cards</b><small>Paper for the marshals, and a card for every driver to take home</small></header><div class="rq-pad rq-btns">${pick('cards', kinds, out.cards, 'Which cards')}${b.event.groups.length && out.cards !== 'nameless' ? pick('group', groups, out.group, 'Which group') : ''}<button type="button" class="btn sm" data-do="cards">${T.ico('pdf')}Save as PDF to print</button></div><footer>Times from paper are typed in Hall Control: Tools › Paper time cards. They are marked (M).</footer></div></div></div>`; // prettier-ignore
   }
@@ -534,10 +535,14 @@ const RallyResultsLib = (function (root: any) {
         return void session!.retry().then(draw);
       case 'pdf':
         return void save('The PDF report', () => (b => app().exportPdf(R.report(b, out.mono), b.fileName('results') + '.pdf'))(book()));
+      case 'web':
+        return void save('The web page', () => (b => app().shareSave(R.web(b), b.fileName('results') + '.html', 'html'))(book()));
       case 'csv':
         return void save('The CSV file', () => (b => app().shareSave(csvText(b), b.fileName({ runs: 'runs', champ: 'championship' }[out.csv] || 'stage matrix') + '.csv', 'csv'))(book())); // prettier-ignore
       case 'champ-csv':
         return void save('The CSV file', () => (b => app().shareSave(Sh.csv(Sh.champRows(b, view.champ), csvStyle()), b.fileName('championship') + '.csv', 'csv'))(book())); // prettier-ignore
+      case 'champ-png':
+        return void save('The image', () => (b => { const id = 'champ:' + (b.champ()!.tables.find(t => t.id === view.champ) || b.champ()!.tables[0]).id; return app().exportPng(Sh.cardPage(b, id), b.fileName(Sh.subject(b, id).of) + '.png'); })(book())); // prettier-ignore
       case 'png':
         return void save('The image', () => (b => app().exportPng(Sh.cardPage(b, out.subject), b.fileName(Sh.subject(b, out.subject).of) + '.png'))(book())); // prettier-ignore
       case 'cards':

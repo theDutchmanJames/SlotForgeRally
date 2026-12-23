@@ -82,6 +82,45 @@ test('the book reads no list of whole rallies: one record for tonight, and again
   });
 });
 
+test("tonight's rally follows from the rallies themselves: the same after a restore, which writes them in another order and at another moment", async () => {
+  const Rec = require('../renderer/rallyrecords.js'),
+    row = (eventId: string, date: string, state: string, lastRunAt: number | null, more: Any = {}) => ({ eventId, name: 'Rally ' + eventId, date, state, lastRunAt, updatedAt: 0, ...more }), // prettier-ignore
+    day = '2026-12-23',
+    pick = (rows: Any[], open?: string, picked?: string) => {
+      const ids = [rows, [...rows].reverse()].map(
+        list =>
+          Rec.tonight(
+            list.map((r, i) => ({ ...r, updatedAt: i })),
+            day,
+            open,
+            picked
+          )?.eventId ?? null
+      );
+      assert.equal(ids[0], ids[1], 'whatever the order and the moment of saving');
+      return ids[0];
+    };
+  // the two rallies of the rally night: both final, both of the same day
+  const workshop = row('w', day, 'final', 5000),
+    harbour = row('h', day, 'final', 9000);
+  assert.equal(pick([workshop, harbour]), 'h', 'the one with the last run');
+  assert.equal(
+    pick([row('w', day, 'provisional', 5000), row('r', day, 'running', 9000)], 'w'),
+    'w',
+    'the one that is open in Hall Control'
+  );
+  assert.equal(pick([workshop, harbour], 'w'), 'h', 'published but still open there: as after a restart, when nothing is open');
+  assert.equal(pick([workshop, harbour], undefined, 'w'), 'w', 'else the one that was picked on Home');
+  assert.equal(pick([workshop, row('r', day, 'running', 100)], 'r', 'w'), 'r', 'the open one goes before it');
+  assert.equal(pick([harbour, row('n', '2026-12-30', 'setup', null)], undefined, 'n'), 'h', 'a pick for another day is not tonight');
+  assert.equal(pick([workshop, harbour, row('r', day, 'running', 100)]), 'r', 'one that is not finished comes first');
+  assert.equal(pick([harbour, row('y', '2026-12-22', 'running', 8000)]), 'y', 'also after midnight');
+  assert.equal(pick([harbour, row('o', '2026-11-02', 'provisional', 100)]), 'h', 'not one of weeks ago that was never published');
+  assert.equal(pick([row('o', '2026-11-02', 'provisional', 100), row('f', '2026-11-03', 'final', 200)]), 'o');
+  assert.equal(pick([row('a', day, 'setup', null), row('b', day, 'setup', null)]), 'a', 'nothing driven yet: by name');
+  assert.equal(pick([row('a', day, 'setup', null, { startAt: 200 }), row('b', day, 'setup', null, { startAt: 100 })]), 'b', 'or the one that starts first'); // prettier-ignore
+  assert.equal(pick([row('f', '2026-11-03', 'final', 200)]), null);
+});
+
 test('after a change of length the Record Book has no record yet, and shows the ones of before with their length', async () => {
   await club('final', async (api: Any) => {
     Book.forget();
@@ -271,6 +310,20 @@ test('practice and simulated runs are never records or figures of the club', asy
   });
 });
 
+test('progress on the card of a driver: the stage with the most runs first, the newest month on top, only the length of now', () => {
+  const P = require('../renderer/library/libraryprogress.js'),
+    row = (more: Any) => ({ context: 'event', stageId: 's', stageName: 'Old <name>', variant: 'v', lapM: 13, now: true, month: '2026-11', bestUs: 42e6, avgUs: 43e6, runs: 2, ...more }), // prettier-ignore
+    rows = [row({}), row({ month: '2026-12', bestUs: 41.86e6, avgUs: 42.5e6 }), row({ month: '2026-12', context: 'practice', bestUs: 41.5e6, runs: 9 }), row({ month: '2026-10', now: false, bestUs: 1e6 }), row({ stageId: 't', runs: 1 })], // prettier-ignore
+    [s, t] = P.stages(rows);
+  assert.deepEqual([s.id, s.runs, s.months.map((m: Any) => m.month), t.id], ['s', 13, ['2026-12', '2026-11'], 't']);
+  assert.equal(P.change(s), 500000);
+  assert.deepEqual([P.said(P.change(s)), P.said(-20000), P.said(P.change(t))], ['0.50 s faster than the month before', '0.02 s slower than the month before', 'one month so far']); // prettier-ignore
+  const html = P.html(rows, { name: (_id: string, was: string) => was, now: () => 'v' });
+  assert.ok(html.includes('Old &lt;name&gt;') && !html.includes('<name>'));
+  assert.match(html, /<td>Dec 2026<\/td><td class="lib-n">41\.86<\/td><td class="lib-n">42\.50<\/td><td class="lib-n">2<\/td><td class="lib-n">41\.50<\/td>/); // prettier-ignore
+  assert.equal(P.html([], { name: String, now: String }), '');
+});
+
 test('the practice page of the Record Book reads only the fastest of each stage and class, and shows what all of them would', async () => {
   await club('final', async (api: Any) => {
     // (the runs of the last rally, driven again at home)
@@ -284,7 +337,7 @@ test('the practice page of the Record Book reads only the fastest of each stage 
       all = await api.rallyBests({ context: 'practice' }),
       { a, cars } = await around(api);
     await b.want({ practice: true, top: true });
-    assert.deepEqual(asked, [{ context: 'practice', top: true }]);
+    assert.deepEqual(asked, [{ context: 'practice', kept: true, top: true }]);
     assert.throws(() => b.bests({ practice: true }), /not read yet/, 'the fastest are not taken for all of them');
     const read = b.bests({ practice: true, top: true });
     assert.ok(read.length && read.length < all.length / 2, `${read.length} of ${all.length}`);

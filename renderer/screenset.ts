@@ -101,12 +101,12 @@ const ScreenSetLib = (function (root: any) {
     return clean({ id: newId(), no, finishSec: stageLayout ? FINISH.stage : FINISH.hall, ...more })!;
   }
   // the standard set: a TV for the hall on the first free monitor, and a clock beside every stage on the others
-  function standard(stages: readonly { stage: number }[], displays: readonly SF.LiveDisplay[]): Screen[] {
+  function standard(stages: readonly { stage: number }[], displays: readonly SF.LiveDisplay[], side = SIDE): Screen[] {
     const free = displays.filter(d => !d.main),
       out: Screen[] = [],
       on = (i: number) => (free[i] ? monitorOf(free[i]) : null);
     out.push(make({ others: out, layout: HALL, monitor: on(0), on: !!on(0), playlist: true, items: [[HALL, 40], ['rally-standings', 20], ['rally-matrix', 20], ['rally-rotation', 15]].map(([layout, sec]) => ({ layout: String(layout), sec: Number(sec) })) })); // prettier-ignore
-    stages.forEach((s, i) => out.push(make({ others: out, layout: SIDE, stage: s.stage, stageLayout: true, monitor: on(i + 1), on: !!on(i + 1) }))); // prettier-ignore
+    stages.forEach((s, i) => out.push(make({ others: out, layout: side, stage: s.stage, stageLayout: true, monitor: on(i + 1), on: !!on(i + 1) }))); // prettier-ignore
     return out;
   }
   const monitorOf = (d: SF.LiveDisplay): SF.LiveMonitor => ({ id: d.id, no: d.no, name: d.name, w: d.w, h: d.h });

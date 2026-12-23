@@ -13,6 +13,7 @@ const PracticeBookLib = (function (root: any) {
     classes: R[];
     rulebooks: R[];
     records: SF.RallyRecordRow[];
+    /** the best times of the one who drives here (bestsOf) */
     bests: SF.RallyBestRow[];
     /** '' or what to do when rally results cannot be kept here */
     message: string;
@@ -33,21 +34,25 @@ const PracticeBookLib = (function (root: any) {
   async function load(): Promise<Lists> {
     const can = await api.rallyStatus().catch((e: Error) => ({ available: false, message: e.message })),
       ask = <V>(f: () => Promise<V>, other: V) => (can.available ? f() : Promise.resolve(other));
-    const [tracks, drivers, cars, classes, rulebooks, records, bests] = await Promise.all([
+    const [tracks, drivers, cars, classes, rulebooks, records] = await Promise.all([
       api.list('tracks'),
       api.list('drivers'),
       api.list('slotcars'),
       api.list('raceclasses'),
       api.list('rulebooks' as SF.Entity),
-      ask(() => api.rallyRecords({}), [] as SF.RallyRecordRow[]),
-      ask(() => api.rallyBests({}), [] as SF.RallyBestRow[])
+      ask(() => api.rallyRecords({}), [] as SF.RallyRecordRow[])
     ]);
-    const people = (drivers as R[]).filter(d => d.driverType !== 'virtual' && !d.retired);
+    const people = (drivers as R[]).filter(d => d.driverType !== 'virtual' && !d.retired),
+      bests = await ask(() => bestsOf(driverOf({ drivers: people })), [] as SF.RallyBestRow[]);
     return { stages: stagesOf(tracks as R[]), drivers: people, cars: (cars as R[]).filter(c => !c.retired), classes: classes as R[], rulebooks: (rulebooks as R[]).filter(b => !Rec.isDefault(b)), records, bests, message: can.available ? '' : can.message || 'Practice needs the standard database.' }; // prettier-ignore
   }
 
   // ---- racing as: one driver per computer ----
   const me = (l: Pick<Lists, 'drivers'>): R | null => l.drivers.find(d => d.id === settings().racingAs) || null;
+  /** the driver of the pages: who races on this computer, else the first one */
+  const driverOf = (l: Pick<Lists, 'drivers'>): R | null => me(l) || l.drivers[0] || null;
+  /** the best times of one driver, in every car on every stage: the pages show nobody else's */
+  const bestsOf = async (d: R | null): Promise<SF.RallyBestRow[]> => (d ? api.rallyBests({ driverId: d.id }) : []);
   async function raceAs(driverId: string): Promise<void> {
     state.settings = await api.setSettings({ racingAs: driverId });
   }
@@ -148,7 +153,7 @@ const PracticeBookLib = (function (root: any) {
     return out;
   }
 
-  const api_ = { load, stagesOf, me, raceAs, carsOf, putInGarage, classOf, carName, runs, points, edit, bad, remove, setups, rename, ghosts, saveKey, sent }; // prettier-ignore
+  const api_ = { load, stagesOf, me, driverOf, bestsOf, raceAs, carsOf, putInGarage, classOf, carName, runs, points, edit, bad, remove, setups, rename, ghosts, saveKey, sent }; // prettier-ignore
   root.PracticeBook = api_;
   if (typeof module !== 'undefined') module.exports = api_;
   return api_;

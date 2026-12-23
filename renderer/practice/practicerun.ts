@@ -304,7 +304,7 @@ const PracticeRunLib = (function (root: any) {
     }
   }
   const shown = () => !!box && box.isConnected && state.tab === 'practice';
-  const driver = () => PracticeBook.me(lists!) || lists!.drivers[0] || null;
+  const driver = () => PracticeBook.driverOf(lists!);
   const stage = () => lists!.stages.find(s => s.id === at.stageId) || lists!.stages[0] || null;
   function cars(): R[] {
     const d = driver(),
@@ -397,9 +397,8 @@ const PracticeRunLib = (function (root: any) {
     now.start();
     const frames = RallyFrame.create({ hall: now.hall });
     calls = RallyCalls.create({ frame: () => frames.frame(now.clock.nowUs()), on: () => own().say });
-    const id = state.settings?.hallAudioSet,
-      voice = calls;
-    if (id) Promise.resolve(api.getRecord!('audiosets', String(id))).then(r => r && voice.use(Sound.normalize(r))).catch(e => console.error('The Audio Set:', e)); // prettier-ignore
+    const voice = calls;
+    RallyRecords.audioSet(now.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id)).then(r => r && voice.use(Sound.normalize(r))).catch(e => console.error('The Audio Set:', e)); // prettier-ignore
     void StageHwView.load();
   }
   function over(r: SF.PracticeDone) {
@@ -419,7 +418,7 @@ const PracticeRunLib = (function (root: any) {
     const s = seq;
     try {
       await readRuns();
-      lists!.bests = await api.rallyBests({});
+      lists!.bests = await PracticeBook.bestsOf(driver());
     } catch (e) {
       said = 'The runs could not be read: ' + (e as Error).message;
     }
@@ -579,6 +578,7 @@ const PracticeRunLib = (function (root: any) {
         return again();
       case 'driver':
         await PracticeBook.raceAs(value);
+        if (!lists!.message) lists!.bests = await PracticeBook.bestsOf(driver());
         runGhost = null;
         at.carId = cars()[0]?.id || '';
         at.setup = F.currentSetup(car())?.name || '';

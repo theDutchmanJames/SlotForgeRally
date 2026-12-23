@@ -30,6 +30,7 @@ const HomePageLib = (function (root: any) {
     lives: [Element, string][] = [],
     slotsKey = '', // the order of the stages on the card, as it was built
     seenScene: SF.HallScene | null = null,
+    bestsKey = '', // the results the best times on the page were read after
     lastSecond = -1,
     menu: HTMLElement | null = null,
     rulebooks: Rec[] = [],
@@ -63,14 +64,20 @@ const HomePageLib = (function (root: any) {
     }
     return nights.get(k)!;
   }
-  // the rally on the card when nothing runs: the one that was picked, else the nearest that is not finished (a planned one of long ago is left out)
+  // the rally on the card when nothing runs: the one that was picked, else tonight's (the same as in the Record Book), else the nearest; one that is
+  // finished is left out, and so is a planned one of long ago
   function choose(events: readonly SF.RallyEventRow[]): SF.RallyEventRow | null {
     const picked = keep(PICK_KEY),
       own = events.find(e => e.eventId === picked);
     if (own) return own;
     const day = (d: string) => Math.round((new Date(d + 'T12:00').getTime() - new Date(today() + 'T12:00').getTime()) / 864e5),
       far = (e: SF.RallyEventRow) => Math.abs(day(e.date) || 0) + (e.summary?.runsDone ? 0 : 0.5) + (day(e.date) < 0 ? 0.25 : 0);
-    return events.filter(e => e.state !== 'final' && (e.summary?.runsDone || !(day(e.date) < -7))).sort((a, b) => far(a) - far(b) || b.updatedAt - a.updatedAt)[0] || null; // prettier-ignore
+    const left = events.filter(e => e.state !== 'final' && (e.summary?.runsDone || !(day(e.date) < -7))),
+      tonight = RallyRecords.tonight(left, today());
+    // (one that was never finished is only the nearest when no other is nearer)
+    return tonight && Math.abs(day(tonight.date)) < 2
+      ? tonight
+      : left.sort((a, b) => far(a) - far(b) || RallyRecords.byLastRun(a, b))[0] || null;
   }
   let stored: { key: string; scene: SF.HallScene } | null = null;
   async function sceneOf(eventId: string, key: string): Promise<SF.HallScene | null> {
@@ -112,18 +119,35 @@ const HomePageLib = (function (root: any) {
     };
   }
 
+  // the best times the page shows, and no others (a result of the rally that runs is saved first)
+  async function bestsOf(d: Pick<Data, 'mode' | 'scene' | 'practice'>): Promise<SF.RallyBestRow[]> {
+    const want = HomeFacts.bestsWanted(d);
+    if (!want) return [];
+    if (d.mode === 'night') await HallControl.session()?.saved();
+    return safe('the best times', api.rallyBests(want), []);
+  }
+  async function newBests(sc: SF.HallScene) {
+    const key = HomeFacts.resultsKey(sc);
+    if (key === bestsKey) return;
+    bestsKey = key;
+    const d = data!,
+      bests = await bestsOf(d);
+    if (data !== d || key !== bestsKey || !shown()) return; // (the page was read again, or there is a newer result)
+    d.bests = bests;
+    update();
+  }
+
   const triesOf = async (p: SF.HomePractice | null): Promise<SF.RallyRunRow[]> =>
     p?.driverId && p.carId ? (await api.rallyRuns({ stageId: p.stageId, driverId: p.driverId, carId: p.carId, limit: 50 })).runs : [];
   async function load(): Promise<{ data: Data; setups: number }> {
     const now = wallNow(),
       can = await safe('the storage', api.rallyStatus(), { available: false, message: '' }),
       ask = <V>(what: string, f: () => Promise<V>, other: V) => (can.available ? safe(what, f(), other) : Promise.resolve(other));
-    const [tracks, drivers, cars, books, cls, champs, setups, events, figures, records, bests, driven] = await Promise.all([
+    const [tracks, drivers, cars, books, cls, champs, setups, events, figures, records, driven] = await Promise.all([
       list('tracks'), list('drivers'), list('slotcars'), list('rulebooks' as SF.Entity), list('raceclasses'), list('championships'), list('racesetups'),
       ask('the rallies', () => api.rallyEvents({ context: 'event' }), []),
       ask('the figures', () => api.rallyHome({ now }), null as SF.RallyHomeFigures | null),
       ask('the records', () => api.rallyRecords({}), []),
-      ask('the best times', () => api.rallyBests({}), []),
       ask('the runs', async () => (await api.rallyRuns({ limit: 1 })).runs, [])
     ]); // prettier-ignore
     HallPeople.learn(drivers); // (their photos: they are here already)
@@ -142,8 +166,11 @@ const HomePageLib = (function (root: any) {
       const e = name(pending.eventId);
       scene = await safe('the rally that was open', sceneOf(pending.eventId, e ? keyOf(e) : pending.eventId + '|' + pending.wall), null);
     } else if (row) scene = await safe('the rally', sceneOf(row.eventId, keyOf(row) + '|' + today()), null);
-    const finals = events.filter(e => e.state === 'final' && !e.simulated).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.updatedAt - a.updatedAt)); // prettier-ignore
-    copied = events.filter(e => !e.simulated && e.summary?.cars).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+    const finals = events.filter(e => e.state === 'final' && !e.simulated).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : RallyRecords.byLastRun(a, b))); // prettier-ignore
+    copied =
+      events
+        .filter(e => !e.simulated && e.summary?.cars)
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : RallyRecords.byLastRun(a, b)))[0] || null;
     const nights: SF.HomeNight[] = [];
     for (const e of finals.slice(0, NIGHTS)) {
       const n = await nightOf(e);
@@ -174,6 +201,8 @@ const HomePageLib = (function (root: any) {
     const mode: SF.HomeMode = keep(MODE_KEY) === 'practice' && !session ? 'practice' : scene ? 'night' : 'none';
     const practice = practiceNow(stages, people, cars, driven[0]);
     tries = mode === 'practice' ? await ask('the last runs', () => triesOf(practice), []) : [];
+    bestsKey = scene ? HomeFacts.resultsKey(scene) : '';
+    const bests = can.available ? await bestsOf({ mode, scene, practice }) : [];
     return {
       setups: setups.length,
       data: {
@@ -387,6 +416,7 @@ const HomePageLib = (function (root: any) {
     if (sc && data!.state === 'running' && sc !== seenScene) {
       seenScene = data!.scene = sc;
       update();
+      void newBests(sc);
     }
     const second = Math.floor(Date.now() / 1000);
     if (s ? lives.length : second !== lastSecond) tick();
@@ -567,7 +597,10 @@ const HomePageLib = (function (root: any) {
       book = rulebooks.find(b => b.id === rec.rulebook),
       cfg = RallyRulebook.resolve(book ? RallyRecords.rulebookOf(book) : null, {}).cfg,
       entries: SF.RallyEntry[] = [];
-    for (const r of champ.roster.filter(x => (x.from || 1) <= n)) {
+    // (who has a car on the list of the championship gets that one, with its number and class)
+    const listed = RallyRecords.seasonEntries(champ.roster.filter(x => x.from <= n), { drivers: all, slotcars: data!.cars, classes: old?.classes.length ? old.classes : classes.map(RallyRecords.classOf) }).found; // prettier-ignore
+    for (const x of listed) entries.push(RallyRecords.entryOf({ driver: all.find(d => d.id === x.driverId)!, car: data!.cars.find(c => c.id === x.carId)!, no: x.no || 0, entryId: '', classId: x.classId }, cfg, s.next!.date)); // prettier-ignore
+    for (const r of champ.roster.filter(x => (x.from || 1) <= n && !listed.some(l => l.driverId === x.driverId))) {
       const driver = all.find(d => d.id === r.driverId);
       if (!driver) continue;
       const was = old?.entries.filter(e => e.driverId === r.driverId) || [];
@@ -638,9 +671,10 @@ const HomePageLib = (function (root: any) {
     const now = (data!.practice = { ...data!.practice!, ...p });
     keep(PRACTICE_KEY, JSON.stringify(now));
     if (p.stageId || p.driverId || p.carId) {
-      const found = await safe('the last runs', triesOf(now), []);
+      const [found, bests] = await Promise.all([safe('the last runs', triesOf(now), []), bestsOf(data!)]);
       if (data?.practice !== now) return; // (another choice was made meanwhile)
       tries = found;
+      data.bests = bests;
     }
     build();
   }
@@ -822,6 +856,8 @@ const HomePageLib = (function (root: any) {
       state.tab = 'home';
       await again();
     },
+    /** the rally that was picked for the card */
+    picked: () => keep(PICK_KEY) || null,
     /** what Home was drawn from last (for the checks) */
     data: () => data
   };

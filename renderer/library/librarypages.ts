@@ -287,7 +287,12 @@ const LibraryPagesLib = (function (root: any) {
       at.card = null;
       return false;
     }
-    [state.custom[e]] = await Promise.all([app().customFields(e), b.want({ [e === 'slotcars' ? 'carId' : 'driverId']: id })]);
+    const [custom, , months] = await Promise.all([
+      app().customFields(e),
+      b.want({ [e === 'slotcars' ? 'carId' : 'driverId']: id }),
+      e === 'drivers' ? Promise.resolve(app().rallyProgress?.({ driverId: id })).catch(() => []) : []
+    ]);
+    state.custom[e] = custom;
     if (!mine()) return true;
     manager = { box, e, act: null };
     const cfg = RallyRulebook.resolve(null).cfg,
@@ -297,7 +302,8 @@ const LibraryPagesLib = (function (root: any) {
     const look = {
       picture: typeof img === 'string' && img ? `<img src="${esc(img)}" alt="" style="transform:${Widgets.frameTransform(item[s.image + 'Frame'])}">` : Garage.pictureOf(e, item, gx, undefined), // prettier-ignore
       details: detailsOf(e, item),
-      junior: e === 'drivers' && RallyRecords.isJunior(item, cfg, new Date().toISOString().slice(0, 10))
+      junior: e === 'drivers' && RallyRecords.isJunior(item, cfg, new Date().toISOString().slice(0, 10)),
+      progress: months?.length ? LibraryProgress.html(months, { name: (sid, was) => String(around().stages.find(s => s.id === sid)?.name || was), now: around().now }) : '' // prettier-ignore
     };
     box.innerHTML = failed(b) + (e === 'slotcars' ? LibraryCards.carCard : LibraryCards.driverCard)(b, around(), item, look);
     wire(box, () => mountManager(box, e));

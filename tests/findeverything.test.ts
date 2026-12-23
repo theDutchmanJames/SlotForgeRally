@@ -34,7 +34,7 @@ const D = {
   rally: {
     events: [night('n1', 'Club cup', '2026-11-19', 'final'), night('n0', 'Oval night', '2026-10-01', 'final')],
     records: [],
-    bests: [],
+    counts: { drivers: {}, cars: {}, stages: {} },
     rulebooks: [{ id: 'rb', name: 'Club rules' }],
     classes: [],
     rallies: [
@@ -182,7 +182,12 @@ test('the actions of each kind: Enter is the first', () => {
 test('the panel: chips, the preview, the keys, and every action wired', () => {
   const mb = code('renderer/mainbar.js');
   assert(has(code('renderer/index.html'), '<script src="findindex.js"></script>'));
-  assert(has(mb, 'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), titles: reading });'));
+  assert(
+    has(
+      mb,
+      'res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), found: looked.for === query() ? looked.list : [], titles: reading });'
+    )
+  );
   assert(has(mb, "if (ev.key === 'Tab') {"));
   assert(has(mb, "if (a.id === 'rallies') {"));
   assert(
@@ -195,6 +200,39 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(/\['home', [^\]]*'find'[,\]]/.test(code('renderer/helpview.js')), 'the Help article is in the navigation');
 });
 
+test('a car number, a stage run and a time are read from what is typed, and only when nothing else is', () => {
+  const { ask } = require('../renderer/home/rallyfind.js');
+  for (const t of ['car 12', 'Car #12', '#12', 'no. 12', ' number 12 ']) assert.deepEqual(ask(t), { no: 12 }, t);
+  for (const t of ['stage 4 car 3', 'car 3 stage 4', 'car 3 on ss4', '#3 stage 4']) assert.deepEqual(ask(t), { no: 3, stage: 4 }, t);
+  assert.deepEqual(ask('41.86'), { fromUs: 41860000, toUs: 41870000 });
+  assert.deepEqual(ask('41,8 s'), { fromUs: 41800000, toUs: 41900000 });
+  assert.deepEqual(ask('1:02.345 stage 2'), { fromUs: 62345000, toUs: 62346000, stage: 2 });
+  for (const t of ['', '12', 'stage 4', 'car', 'cars 12', 'carl 12', 'car 12 anna', 'lancia 037', '2.4.0', '> car 12']) assert.equal(ask(t), null, t); // prettier-ignore
+});
+test('the car and the runs that were looked up come first, and go where they were driven', () => {
+  const RF = require('../renderer/home/rallyfind.js'),
+    ev = (eventId: string, date: string, runsDone: number) => ({ eventId, name: 'Night ' + eventId, date, summary: { runsDone } }),
+    lists = {
+      events: [ev('a', '2026-11-24', 9), ev('b', '2026-12-22', 0)],
+      rallies: ['a', 'b'].map(id => ({ id, entries: [{ entryId: 'e3', no: 3, driverName: 'Anna', carName: 'BRM', className: 'Modern' }] }))
+    },
+    run = { eventId: 'a', runId: 'e3@4', eventName: 'Night a', no: 3, stage: 4, stageName: 'Snow Pass', driverName: 'Anna', carName: 'BRM', className: 'Modern', shownUs: 47660000, wall: Date.UTC(2026, 10, 24, 12) }, // prettier-ignore
+    items = (o: object, runs: object[]) => RF.found(o, lists, runs).map((x: object, i: number) => Object.assign(F.prep(x), { score: 500 - i })); // prettier-ignore
+  assert.deepEqual(items({ no: 3 }, [run]).map((x: FindHit) => x.t), ['Car 3 · Anna', 'Car 3 · Anna', 'Car 3 · Stage 4 · 47.66']); // prettier-ignore
+  assert.match(items({ no: 3 }, [])[0].sub, /Night b/, 'the newest rally first');
+  const found = items({ no: 3, stage: 4 }, [run]),
+    res = F.search(F.build(D), 'stage 4 car 3', { found });
+  assert.deepEqual([res.best.t, res.counts.run, res.list[0].sub], ['Car 3 · Stage 4 · 47.66', 1, 'Anna · BRM · Snow Pass · Night a']);
+  assert.deepEqual(F.actionsOf(found[0]).map((a: { id: string }) => a.id), ['results']); // prettier-ignore
+  assert.equal(F.search(F.build(D), '> stage', { found }).counts.run, undefined);
+  // voided, or driven twice: which run counts
+  const said = (more: object) => { const x = RF.found({ no: 3, stage: 4 }, lists, [{ ...run, status: 'ok', ...more }])[0]; return [x.t, x.sub.split(' · ')[0], x.lines]; }, // prettier-ignore
+    voided = { end: 'void', us: 48100000, counts: false };
+  assert.deepEqual(said({ tries: [voided, { end: 'finished', us: 47660000, counts: true }] }), ['Car 3 · Stage 4 · 47.66', 'run 2 of 2 counts, run 1 48.10 voided', ['run 2 of 2 counts, run 1 48.10 voided']]); // prettier-ignore
+  assert.deepEqual(said({ status: null, shownUs: null, tries: [voided] }).slice(0, 2), ['Car 3 · Stage 4 · no time', 'no run counts yet, run 1 48.10 voided']); // prettier-ignore
+  assert.equal(said({ tries: [voided] })[1], 'the time that was typed counts, run 1 48.10 voided');
+  assert.deepEqual(said({ tries: [{ end: 'finished', us: 47660000, counts: true }] }).slice(1), ['Anna', undefined]);
+});
 test('rallies in Find: the rallies, rulebooks and classes; what a stage, a driver and a car did in them', () => {
   const RF = require('../renderer/home/rallyfind.js'),
     night = (id: string, name: string, date: string, state: string, more = {}) => ({ eventId: id, context: 'event', name, date, state, simulated: false, championship: null, summary: { stages: 5, cars: 22, runsDone: 74, leader: { driverId: 'a', driverName: 'Anna', totalUs: 119790000 } }, ...more }), // prettier-ignore
@@ -213,7 +251,7 @@ test('rallies in Find: the rallies, rulebooks and classes; what a stage, a drive
     rally = {
       events: [night('n2', 'Night 2', '2026-11-24', 'final'), night('n3', 'Night 3', '2026-12-22', 'running'), night('p', 'Practice', '2026-12-01', 'final', { context: 'practice' })],
       records: [{ ...time, classId: '' }, { ...time, classId: 'modern', className: 'Modern' }],
-      bests: [time],
+      counts: { drivers: { a: { runs: 6, last: time.wall } }, cars: { c1: { runs: 6, last: time.wall } }, stages: { t: { runs: 6, last: time.wall } } }, // prettier-ignore
       rulebooks: [{ id: 'rb', name: 'Winter rules' }],
       classes: [{ id: 'modern', name: 'Modern' }],
       rallies: [{ id: 'n2', rulebook: 'rb', entries: [{ driverId: 'a', carId: 'c1' }], stages: [{ id: 't', name: 'Club Oval' }] }, { id: 'n3', entries: [{ driverId: 'a', carId: 'c1' }], stages: [] }]

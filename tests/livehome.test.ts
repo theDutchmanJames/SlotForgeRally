@@ -33,7 +33,9 @@ test('the next planned rally: not one of before today, not a finished or a simul
     { id: 'early', name: 'Early', date: '2026-12-22', startWall: at(19) },
     { id: 'far', name: 'Far', date: '2027-01-05' }
   ]);
-  assert.deepEqual(await next(), { now: NOW, rally: { id: 'early', name: 'Early', date: '2026-12-22', at: at(19) } });
+  const { words, ...rally } = (await next()).rally;
+  assert.deepEqual(rally, { id: 'early', name: 'Early', date: '2026-12-22', at: at(19) });
+  assert.match(JSON.stringify(words), /stops and counts as max time|counts as 120/, 'its rules in words go along');
 });
 test('the rally that is open comes first; without a rally there is none; many screens ask the database once', async () => {
   const c = club([{ id: 'a', name: 'A', date: '2026-12-22' }, { id: 'b', name: 'B', date: '2026-12-30' }], 'b'); // prettier-ignore

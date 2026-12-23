@@ -186,7 +186,7 @@ test('a card: the drawing, badges, the line over the name, three figures, Edit a
   assert.match(d, /avatars\/Lane\d\.png/);
   assert.match(d, /<b class="">ANN<\/b><span class="gx-flag"><span class="fi fi-se"><\/span>SE<\/span>/);
   assert.match(d, /Junior<\/span>.*off">Retired/s);
-  assert.match(d, /Junior · born 2012/);
+  assert.match(d, /Driver · born 2012/);
   assert.match(d, /Stage wins<\/small><b class="fl">7<.*Class wins<\/small><b class="">2<.*Rallies<\/small><b class="">5</s);
   const stage = {
     cfg: { type: 'lapLoop' },

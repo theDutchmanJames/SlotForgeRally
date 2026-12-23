@@ -19,7 +19,7 @@ const HomeFactsLib = (function (root: any) {
   const list = (a: readonly string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] || '');
 
   // ---- the stages ----
-  const variantOf = (c: SF.RallyStageCfg) => `${c.stage.type}/${c.stage.laps}/${c.run.startType}`;
+  const variantOf = (c: SF.RallyStageCfg) => `${c.stage.type}/${c.stage.laps}/${c.run.startType}${c.stage.reversed ? '/reverse' : ''}`;
   const deskOf = (sc: Scene, stage: number) => sc.view.desks.find(d => d.stage === stage)!;
   /** a car that can still come: not withdrawn, and not a no-show */
   const canCome = (e: SF.RallyEntry | null | undefined) => !!e && (e.checkIn === 'in' || e.checkIn === 'notYet');
@@ -136,6 +136,18 @@ const HomeFactsLib = (function (root: any) {
     const l = bests.filter(b => b.driverId === driverId && b.carId === carId && b.stageId === stageId && b.variant === variant && b.now !== false).map(b => b.us); // prettier-ignore
     return l.length ? Math.min(...l) : null;
   }
+  /** the best times Home shows: of the crews of its rally, or of the driver who practises on the stage that is chosen (null: it shows none) */
+  function bestsWanted(d: Pick<Data, 'mode' | 'scene' | 'practice'>): SF.RallyBestsRequest | null {
+    if (d.mode === 'practice') return d.practice?.driverId && d.practice.stageId ? { driverId: d.practice.driverId, stageId: d.practice.stageId } : null; // prettier-ignore
+    if (d.mode !== 'night' || !d.scene) return null;
+    return { crews: d.scene.event.entries.map(({ driverId, carId }) => ({ driverId, carId })) };
+  }
+  /** changes with everything in a rally that can make another best time: a result, a correction, a crew */
+  const resultsKey = (sc: Scene) =>
+    [
+      ...sc.event.entries.map(e => [e.driverId, e.carId, e.checkIn].join()),
+      ...sc.results.filter(r => r.accepted).map(r => JSON.stringify([r.runId, r.status, r.measuredUs, r.penalties, r.notes]))
+    ].join('|');
   function nextUp(sc: Scene, bests: readonly SF.RallyBestRow[]) {
     return order(sc).flatMap(stage => {
       const e = sc.entry(nextOn(sc, stage)[0]);
@@ -446,7 +458,7 @@ const HomeFactsLib = (function (root: any) {
     };
   }
 
-  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf }; // prettier-ignore
+  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, bestsWanted, resultsKey, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf }; // prettier-ignore
   root.HomeFacts = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

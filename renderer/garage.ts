@@ -279,7 +279,7 @@ const GarageLib = (function (root: any) {
       };
     if (e === 'drivers') {
       const born = /^(\d{4})/.exec(String(i.dateOfBirth || '')),
-        eye = ctx.junior(i) ? `Junior${born ? ' · born ' + born[1] : ''}` : 'Driver';
+        eye = `Driver${born && ctx.junior(i) ? ' · born ' + born[1] : ''}`; // (that the driver is a junior is the badge)
       return {
         eye: i.nickname ? `“${i.nickname}” · ${eye}` : eye,
         stats: row([n(s?.stageWins), s?.stageWins ? 'fl' : ''], n(s?.classWins), n(s?.events))
@@ -319,6 +319,8 @@ const GarageLib = (function (root: any) {
     }
     if (e === 'drivers') {
       if (ctx.junior(i)) out.push({ text: 'Junior', tone: 'jr' });
+      for (const t of String(i.tags || '').split(/[,;]/)) if (t.trim()) out.push({ text: t.trim(), tone: '' });
+      if (String(i.club || '').trim()) out.push({ text: String(i.club).trim(), tone: '' });
       if (i.retired) out.push({ text: 'Retired', tone: 'off', end: true });
       else if (!ctx.stat(i)?.runs) out.push({ text: 'No runs yet', tone: '', end: true });
     }

@@ -865,7 +865,11 @@ function eventRow(s: Store, r: any): SF.RallyEventRow {
     championship: r.championshipId === null ? null : { id: r.championshipId, round: r.round },
     summary: JSON.parse(r.summary),
     revision: revisionOf(s, entityOf(r.context), r.id),
-    updatedAt: r.updatedAt
+    updatedAt: r.updatedAt,
+    lastRunAt: r.lastRunAt,
+    startAt: JSON.parse(
+      s.statement(`SELECT json FROM fields WHERE entity='events' AND id=? AND path='["startWall"]'`).get(r.id)?.json ?? 'null'
+    )
   };
 }
 const revisionOf = (s: Store, entity: string, id: string): number =>
@@ -900,18 +904,21 @@ function records(s: Store, o: { stageId?: string; classId?: string; history?: bo
   for (const r of best.values()) r.current = true;
   return o.history ? rows : rows.filter((r: SF.RallyRecordRow) => r.current);
 }
-function bests(s: Store, o: { context?: string; driverId?: string; carId?: string; stageId?: string; top?: boolean }): SF.RallyBestRow[] {
+function bests(s: Store, o: SF.RallyBestsRequest): SF.RallyBestRow[] {
   const w = where([['context', o.context], ['driverId', o.driverId], ['carId', o.carId], ['stageId', o.stageId]]), // prettier-ignore
+    // (the index on driver and car finds their runs: the others are not read)
+    crews = o.crews ? " AND (driverId,carId) IN (SELECT value->>'driverId',value->>'carId' FROM json_each(?))" : '',
+    kept = o.kept ? " AND eventId NOT IN (SELECT id FROM rally_events WHERE context='practice' AND json_extract(rulebook,'$.timing.practiceRecords')='notKept')" : '', // prettier-ignore
     lap = lapLengths(s),
     out = new Map<string, SF.RallyBestRow>();
   const rows = s
     .statement(
       `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
         SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant,lapM) runs FROM (SELECT *,${LAP_M} lapM FROM rally_runs)
-        WHERE bestUs IS NOT NULL${w.sql} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
+        WHERE bestUs IS NOT NULL${w.sql}${crews}${kept} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
        ) WHERE place=1 ORDER BY stageId,variant,us`
     )
-    .all(...w.args);
+    .all(...w.args, ...(o.crews ? [JSON.stringify(o.crews)] : []));
   // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
   for (const { stage, ...r } of rows) {
     r.lapM ??= lap(r.eventId, stage);
@@ -939,6 +946,42 @@ function bests(s: Store, o: { context?: string; driverId?: string; carId?: strin
       for (const k of keys) seen.add(k);
       return first;
     });
+}
+/** the best and the average time of a driver per stage and month, rallies and practice apart */
+function progress(s: Store, driverId: string): SF.RallyProgressRow[] {
+  const lap = lapLengths(s),
+    now = lengthNow(s),
+    out = new Map<string, SF.RallyProgressRow & { sum: number }>();
+  const rows = s
+    .statement(
+      `SELECT context,stageId,stageName,variant,${LAP_M} lapM,CASE WHEN ${LAP_M} IS NULL THEN eventId ELSE '' END typed,stage,strftime('%Y-%m',coalesce(wall,acceptedAt)/1000,'unixepoch','localtime') month,min(bestUs) best,sum(bestUs) sum,count(*) runs
+       FROM rally_runs WHERE driverId=? AND bestUs IS NOT NULL AND simulated=0 AND coalesce(wall,acceptedAt) IS NOT NULL GROUP BY 1,2,4,5,6,7,8` // prettier-ignore
+    )
+    .all(driverId);
+  // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
+  for (const r of rows) {
+    const lapM = (r.lapM ?? lap(r.typed, r.stage)) as number | null,
+      key = JSON.stringify([r.context, r.stageId, r.variant, lapM, r.month]),
+      x = out.get(key) || { context: r.context, stageId: r.stageId, stageName: r.stageName, variant: r.variant, lapM, now: onLength(lapM, now(r.stageId)), month: r.month, bestUs: Infinity, avgUs: 0, runs: 0, sum: 0 }; // prettier-ignore
+    x.bestUs = Math.min(x.bestUs, r.best);
+    x.sum += r.sum;
+    x.runs += r.runs;
+    out.set(key, x);
+  }
+  return [...out.values()].map(({ sum, ...x }) => ({ ...x, avgUs: Math.round(sum / x.runs) }));
+}
+/** how many runs with a time there are, and when the last one was */
+function counts(s: Store): SF.RallyCounts {
+  const of = (column: string) =>
+    Object.fromEntries(
+      s
+        .statement(
+          `SELECT ${column} id,count(*) runs,max(coalesce(wall,acceptedAt,0)) last FROM rally_runs WHERE bestUs IS NOT NULL GROUP BY ${column}`
+        )
+        .all()
+        .map(({ id, ...n }: any) => [id, n])
+    );
+  return { drivers: of('driverId'), cars: of('carId'), stages: of('stageId') };
 }
 const onLength = (lapM: number | null, now: number | null) => lapM === null || now === null || Math.abs(lapM - now) < 0.0015;
 // The length of a lap of a stage today: what the Database says, else that of the last rally run on it (a deleted stage, or one without a length)
@@ -980,13 +1023,28 @@ function pointsOf(s: Store, id: string, cfg: () => SF.RallyStageCfg): { key: str
     R = engine('run');
   return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, cfg())) : [];
 }
+// (which one counts is what the engine wrote in the run)
+const triesOf = (s: Store, id: string): SF.RallyRunRow['tries'] =>
+  s
+    .statement(
+      `SELECT a.state "end",json_extract(a.json,'$.timing.measuredUs') us,a.n IS json_extract(r.json,'$.counting') counts
+       FROM rally_attempts a JOIN rally_runs r ON r.id=a.run WHERE a.run=? AND a.kind='timed' AND a.state<>'open' ORDER BY a.n`
+    )
+    .all(id)
+    .map((a: any) => ({ end: a.end, us: a.us, counts: !!a.counts })); // any: a row of SQLite with the columns of the query
 function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
-  const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId]]), // prettier-ignore
+  const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId], ['r.no', o.no], ['r.stage', o.stage]]), // prettier-ignore
     limit = o.limit || 50;
+  if (o.fromUs !== undefined || o.toUs !== undefined) {
+    w.sql += ' AND r.shownUs>=? AND r.shownUs<?';
+    w.args.push(o.fromUs ?? 0, o.toUs ?? Number.MAX_SAFE_INTEGER);
+  }
+  // (a voided run without a new one has no result, so no moment of its own: it is there for who asks for every try)
+  const wall = o.tries ? '(coalesce(r.wall,(SELECT max(a.wall) FROM rally_attempts a WHERE a.run=r.id)))' : 'r.wall';
   const rows = s
     .statement(
-      `SELECT r.id,r.bestUs IS NOT NULL counts,${LAP_M.replace(/laps|distanceM/g, 'r.$&')} lapM,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.wall IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ' AND (r.wall,r.id)<(?,?)' : ''}
-       ORDER BY r.wall DESC,r.id DESC LIMIT ?`
+      `SELECT r.id,${wall} at,r.bestUs IS NOT NULL counts,${LAP_M.replace(/laps|distanceM/g, 'r.$&')} lapM,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE ${wall} IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ` AND (${wall},r.id)<(?,?)` : ''}
+       ORDER BY 2 DESC,r.id DESC LIMIT ?`
     )
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
   const page = rows.slice(0, limit),
@@ -1000,13 +1058,14 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     };
   return {
     // any: a row of SQLite with the columns of RUN_ROW -- prettier-ignore
-    runs: page.map(({ id, ...r }: any) => ({
+    runs: page.map(({ id, at: _at, ...r }: any) => ({
       ...runRow(r),
       counts: !!r.counts,
       lapM: r.lapM ?? lap(r.eventId, r.stage),
-      ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {})
+      ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {}),
+      ...(o.tries ? { tries: triesOf(s, id) } : {})
     })),
-    next: rows.length > limit ? { wall: last.wall, id: last.id } : null
+    next: rows.length > limit ? { wall: last.at, id: last.id } : null
   };
 }
 // What the cards of Home count over every rally and practice session (without the ones on the virtual hall), all time and this year. A stage win: the best
@@ -1136,10 +1195,12 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
     switch (q.kind) {
       case 'events': {
         const w = where([['context', q.o.context ?? 'event'], ['championshipId', q.o.championshipId]]); // prettier-ignore
+        // (the newest first, by what stands in the rallies: a restore writes them in another order and at another moment)
         return s
-          .statement(`SELECT * FROM rally_events WHERE 1=1${w.sql} ORDER BY date DESC,createdAt DESC`)
+          .statement(`SELECT e.*,(SELECT max(wall) FROM rally_runs WHERE eventId=e.id) lastRunAt FROM rally_events e WHERE 1=1${w.sql} `)
           .all(...w.args)
-          .map(r => eventRow(s, r));
+          .map(r => eventRow(s, r))
+          .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Records().byLastRun(a, b)));
       }
       case 'event': {
         if (!e) return null;
@@ -1165,6 +1226,10 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
         return records(s, q.o);
       case 'bests':
         return bests(s, q.o);
+      case 'progress':
+        return progress(s, String(q.o.driverId));
+      case 'counts':
+        return counts(s);
       case 'runs':
         return runPage(s, q.o);
       case 'home':

@@ -11,7 +11,8 @@ const RallyFindLib = (function (root: any) {
   interface Lists {
     events: readonly SF.RallyEventRow[];
     records: readonly SF.RallyRecordRow[];
-    bests: readonly SF.RallyBestRow[];
+    /** the runs with a time of every driver, car and stage */
+    counts: SF.RallyCounts;
     rulebooks: readonly Rec[];
     classes: readonly Rec[];
     /** the records of the rallies: their entries and stages */
@@ -94,7 +95,7 @@ const RallyFindLib = (function (root: any) {
     if (kind === 'track') {
       const s = Records.stageOf(x, 1),
         r = overall(D).filter(y => y.stageId === x.id).sort((a, b) => b.wall - a.wall)[0], // prettier-ignore
-        n = D.bests.filter(b => b.stageId === x.id).reduce((a, b) => a + b.runs, 0),
+        n = D.counts.stages[x.id]?.runs || 0,
         length = s.lengthM ? `${s.lengthM} m` : '';
       return {
         kind,
@@ -105,11 +106,9 @@ const RallyFindLib = (function (root: any) {
       };
     }
     const key = kind === 'driver' ? 'driverId' : 'carId',
-      mine = D.bests.filter(b => b[key] === x.id),
-      runs = mine.reduce((a, b) => a + b.runs, 0),
+      { runs, last } = (kind === 'driver' ? D.counts.drivers : D.counts.cars)[x.id] || { runs: 0, last: 0 },
       held = overall(D).filter(r => r[key] === x.id),
-      nights = D.rallies.filter(r => ids(r.entries, key).includes(x.id)).length,
-      last = Math.max(0, ...mine.map(b => b.wall));
+      nights = D.rallies.filter(r => ids(r.entries, key).includes(x.id)).length;
     return {
       kind,
       sub: join([
@@ -119,9 +118,86 @@ const RallyFindLib = (function (root: any) {
         held.length > 0 && plural(held.length, 'stage record')
       ]),
       facts: [['Rallies', nights], ['Stage runs', runs], ['Stage records', held.length, 'p'], ['Last run', last ? T.day(new Date(last).toLocaleDateString('sv-SE')) : '–']], // prettier-ignore
-      lines: mine.slice(0, 6).map(b => `${b.stageName} ${T.time(b.us)} · ${kind === 'driver' ? b.carName : b.driverName}`),
       kicker: kind === 'driver' ? 'Driver' : 'Slotcar'
     };
+  }
+
+  /** the best times under a driver or a car that is chosen in the list (mainbar.ts reads them then) */
+  const lines = (kind: 'driver' | 'car', bests: readonly SF.RallyBestRow[]) =>
+    bests.slice(0, 6).map(b => `${b.stageName} ${T.time(b.us)} · ${kind === 'driver' ? b.carName : b.driverName}`);
+
+  // ---- a car, a stage run or a time: what is typed in one of these ways is looked up in the results ----
+  interface Asked {
+    no?: number;
+    stage?: number;
+    fromUs?: number;
+    toUs?: number;
+  }
+  /** "car 12", "#12", "stage 4 car 3", "41.86", "1:02.3 stage 2"; null: something else. A stage alone is a page of its own, no question */
+  function ask(text: string): Asked | null {
+    const o: Asked = {},
+      take = (re: RegExp, f: (m: RegExpExecArray) => void) => {
+        const m = re.exec(rest);
+        if (!m) return;
+        f(m);
+        rest = rest.replace(m[0], ' ');
+      };
+    let rest = ` ${String(text).toLowerCase().trim()} `;
+    take(/ (?:(\d{1,2}):)?(\d{1,3})[.,](\d{1,3})(?: ?s(?:ec)?)?(?= )/, m => {
+      const unit = 10 ** (6 - m[3].length);
+      o.fromUs = Number(m[1] || 0) * 60e6 + Number(m[2]) * 1e6 + Number(m[3]) * unit;
+      o.toUs = o.fromUs + unit;
+    });
+    take(/ (?:stage|ss) ?(\d{1,2})(?= )/, m => (o.stage = Number(m[1])));
+    take(/ (?:(?:car|no|number)\.? ?#?|#)(\d{1,4})(?= )/, m => (o.no = Number(m[1])));
+    return /[^ ]/.test(rest.replace(/ (?:on|in|of|at) /g, ' ')) || (o.no === undefined && o.fromUs === undefined) ? null : o;
+  }
+  const END: Partial<Record<SF.RallyAttemptEnd, string>> = { maxTime: 'max time', dnf: 'DNF', jump: 'jump start', restarted: 'restarted', void: 'voided', aborted: 'stopped' }; // prettier-ignore
+  /** which run of the car on that stage counts, when it is not simply the one it drove: "run 2 of 2 counts, run 1 43.06 voided" */
+  function which(r: SF.RallyRunRow): string {
+    const all = r.tries || [],
+      n = all.findIndex(t => t.counts) + 1,
+      others = all.map((t, i) => (t.counts ? '' : `run ${i + 1} ${join([t.us === null ? '' : T.time(t.us), END[t.end] || '']).replace(' · ', ' ')}`.trim())).filter(Boolean); // prettier-ignore
+    if (!others.length) return '';
+    return [n ? `run ${n} of ${all.length} counts` : r.status ? 'the time that was typed counts' : 'no run counts yet', ...others].join(
+      ', '
+    );
+  }
+  /** what was found: the car with that number in every rally (without a stage or a time), and the runs, the newest first */
+  function found(o: Asked, D: Pick<Lists, 'rallies' | 'events'>, runs: readonly SF.RallyRunRow[]): Entry[] {
+    const only = o.stage === undefined && o.fromUs === undefined,
+      day = new Map(D.events.map(e => [e.eventId, e]));
+    const cars = !only
+      ? []
+      : D.rallies
+          .filter(r => day.has(r.id) && Array.isArray(r.entries))
+          .sort((a, b) => String(day.get(b.id)!.date).localeCompare(String(day.get(a.id)!.date)))
+          .flatMap(r => {
+            const x = r.entries.find((e: Rec) => e.no === o.no),
+              e = day.get(r.id)!;
+            return x ? [{ kind: 'run', id: `${r.id}|${x.entryId}`, eventId: r.id, started: e.summary.runsDone > 0, t: `Car ${x.no} · ${x.driverName || 'no driver'}`, w: 'Car in a rally', sub: join([x.carName, x.className, e.name, T.day(e.date, true)]), kicker: join(['Car in a rally', T.day(e.date, true)]) }] : []; // prettier-ignore
+          })
+          .slice(0, 5);
+    return [
+      ...cars,
+      ...runs.map((r): Entry => {
+        const said = which(r),
+          time = !r.status && r.tries?.length ? 'no time' : r.shownUs === null ? '–' : T.time(r.shownUs);
+        return {
+          kind: 'run',
+          id: `${r.eventId}|${r.runId}`,
+          eventId: r.eventId,
+          stage: r.stage,
+          started: true,
+          t: `Car ${r.no ?? '–'} · Stage ${r.stage} · ${time}`,
+          w: 'Stage run',
+          sub: join([said, r.driverName, r.carName, r.stageName, r.eventName]),
+          lines: said ? [said] : undefined,
+          facts: [['Time', time, 'p'], ['Stage', r.stageName], ['Driver', r.driverName], ['Class', r.className || '–']], // prettier-ignore
+          kicker: join(['Stage run', r.wall ? T.day(new Date(r.wall).toLocaleDateString('sv-SE'), true) : ''])
+        };
+      })
+    ];
   }
 
   /** the pages of Hall Control (open: a rally is on) and of Results */
@@ -149,7 +225,7 @@ const RallyFindLib = (function (root: any) {
     { id: 'practice', t: 'Practice run', w: 'Home', icon: 'timing', words: ['training', 'warm-up', 'practise', 'ghost', 'solo'] }
   ];
 
-  const api = { entries, facts, pages, actions };
+  const api = { entries, facts, lines, ask, found, pages, actions };
   root.RallyFind = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

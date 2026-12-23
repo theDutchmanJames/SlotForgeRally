@@ -87,10 +87,10 @@ const LibraryLookLib = (function (root: any) {
   }
   // 'lapLoop/3/standing' as words, for a record from before a stage was changed
   function variantText(v: string): string {
-    const [type, laps, start] = v.split('/'),
+    const [type, laps, start, way] = v.split('/'),
       kind = type.replace('-parallel', '') as Kind,
       n = Number(laps) || 1;
-    return [typeName(kind), kind === 'crossover' ? plural(n, type === kind ? 'double lap' : 'lap') : kind === 'lapLoop' ? plural(n, 'lap') : '', start === 'flying' ? 'flying start' : 'standing start'].filter(Boolean).join(' · '); // prettier-ignore
+    return [typeName(kind), kind === 'crossover' ? plural(n, type === kind ? 'double lap' : 'lap') : kind === 'lapLoop' ? plural(n, 'lap') : '', start === 'flying' ? 'flying start' : 'standing start', way === 'reverse' ? 'reverse' : ''].filter(Boolean).join(' · '); // prettier-ignore
   }
   // a length of a lap in the unit of the settings, and the one a record or a run was driven on
   const metres = (m: number) => (typeof Speed !== 'undefined' ? Speed.lengthText(m, Speed.distUnitOf(state.settings)) : m + ' m');

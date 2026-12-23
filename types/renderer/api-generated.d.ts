@@ -154,8 +154,12 @@ declare namespace SF {
     rallyRecords?(request: any): Promise<any>;
     /** asks 'rally:bests' */
     rallyBests?(request: any): Promise<any>;
+    /** asks 'rally:counts' */
+    rallyCounts?(): Promise<any>;
+    /** asks 'rally:progress' */
+    rallyProgress(request: any): Promise<any>;
     /** asks 'rally:runs' */
-    rallyRuns(request: any): Promise<any>;
+    rallyRuns?(request: any): Promise<any>;
     /** asks 'rally:home' */
     rallyHome(request: any): Promise<any>;
     /** asks 'rally:run' */

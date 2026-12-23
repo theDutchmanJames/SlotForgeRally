@@ -116,9 +116,21 @@ const ResultsShareLib = (function (root: any) {
     rows: { pos: string; no: string; name: string; sub: string; value: string }[];
     foot: string;
   }
-  // subject: 'overall', 'class:<id>', 'stages', 'car:<entryId>'
+  // subject: 'overall', 'class:<id>', 'stages', 'car:<entryId>', 'champ:<table>' (the championship after this round)
   function subject(b: Book, id: string): Subject {
     const wins = (entryId: string) => (b.stageWins().find(w => w.entryId === entryId)?.stages || []).map(s => 'S' + s);
+    const table = id.startsWith('champ:') ? b.champ()?.tables.find(t => t.id === id.slice(6)) : null;
+    if (table) {
+      const c = b.champ()!;
+      return {
+        id,
+        title: c.champ.name,
+        of: `${table.id === 'overall' ? 'Championship' : table.label} · after round ${c.n} of ${c.champ.rounds.length}`,
+        colour: P.colour(b.classOf(table.id)?.colour || '#f2b705'),
+        rows: table.season.rows.map(r => ({ pos: String(r.pos), no: '', name: c.name(r.id), sub: r.cells.flatMap((x, i) => (x.state === 'score' ? [`R${table.season.cols[i].n} ${x.pts}${x.dropped ? ' (dropped)' : ''}`] : [])).join(' · '), value: `${r.total} pt` })), // prettier-ignore
+        foot: ''
+      };
+    }
     if (id === 'stages')
       return {
         id,
@@ -201,8 +213,11 @@ h1{margin:14px 0 18px;font:italic 700 112px/.95 'SF Barlow','SF Barlow Condensed
       rows = s.rows.slice(0, s.rows.length > most ? most : undefined),
       h = Math.max(82, Math.min(150, Math.floor(790 / Math.max(rows.length, 3)))),
       place = !id.startsWith('car:') && id !== 'stages';
-    const more = s.rows.length > most ? `and ${T.plural(s.rows.length - most, 'more car')}` : s.foot;
-    return `<div class="card" style="--c:${s.colour};--h:${h}px"><div class="chq"></div><div class="k">${esc(b.event.name)} · <i${b.isFinal ? ' class="fin"' : ''}>${b.isFinal ? 'Final' : 'Provisional'}</i></div><h1>${esc(s.title)}</h1><span class="of">${esc(s.of)}</span><div class="list">${rows.map(r => `<div class="r"><span class="p${place && /^[123]$/.test(r.pos) ? ` p${r.pos}` : ''}">${esc(r.pos)}</span><div class="n"><b>${esc(r.name)}</b><small>${esc([r.sub, r.no && `car ${r.no}`].filter(Boolean).join(' · '))}</small></div><span class="v">${esc(r.value)}</span></div>`).join('')}${more ? `<div class="more">${esc(more)}</div>` : ''}</div><div class="bt"><span>${esc(T.day(b.event.date, true))} · ${T.plural(b.event.stages.length, 'stage')} · ${T.plural(b.cars, 'car')}</span>${WORDMARK}</div></div>`; // prettier-ignore
+    const more =
+      s.rows.length > most
+        ? `and ${T.plural(s.rows.length - most, id.startsWith('champ:') ? (id === 'champ:teams' ? 'more team' : 'more driver') : 'more car')}`
+        : s.foot;
+    return `<div class="card" style="--c:${s.colour};--h:${h}px"><div class="chq"></div><div class="k">${esc(b.event.name)} · <i${b.isFinal ? ' class="fin"' : ''}>${b.isFinal ? 'Final' : 'Provisional'}</i></div><h1>${esc(s.title).replace(/(\d)–(?=\d)/g, '$1\u2060–\u2060')}</h1><span class="of">${esc(s.of)}</span><div class="list">${rows.map(r => `<div class="r"><span class="p${place && /^[123]$/.test(r.pos) ? ` p${r.pos}` : ''}">${esc(r.pos)}</span><div class="n"><b>${esc(r.name)}</b><small>${esc([r.sub, r.no && `car ${r.no}`].filter(Boolean).join(' · '))}</small></div><span class="v">${esc(r.value)}</span></div>`).join('')}${more ? `<div class="more">${esc(more)}</div>` : ''}</div><div class="bt"><span>${esc(T.day(b.event.date, true))} · ${T.plural(b.event.stages.length, 'stage')} · ${T.plural(b.cars, 'car')}</span>${WORDMARK}</div></div>`; // prettier-ignore
   }
   const cardPage = (b: Book, id: string) =>
     `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(b.event.name)}</title><style>/*SF-PDF-FONTS*/\nhtml,body{width:1080px;height:1350px;overflow:hidden;background:#12151a}\n${CARD_CSS}</style></head><body>${card(b, id)}</body></html>`; // prettier-ignore

@@ -5,6 +5,7 @@ const RulebookUILib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const Rules: typeof RallyRulebookLib = node ? require!('../rally/rulebook.js') : root.RallyRulebook;
+  const Ch: typeof RallyChampLib = node ? require!('../rally/championship.js') : root.RallyChamp;
   const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
   const Forms: typeof RallyFormsLib = node ? require!('../rallyforms.js') : root.RallyForms;
   const W: typeof RulebookWordsLib = node ? require!('./rulebookwords.js') : root.RulebookWords;
@@ -42,6 +43,17 @@ const RulebookUILib = (function (root: any) {
     ['tag:newcomer', 'Newcomers'],
     ['rtr:', 'Ready-to-run cars']
   ];
+  // every tag a driver of the club has, or an award or a table of this rulebook names, beside the two of the default awards
+  const tagsIn = (refs: Refs, list: readonly SF.RallyAward[]): [string, string][] =>
+    [...new Set([...refs.drivers.flatMap(d => Rec.tagsOf(d)), ...list.flatMap(a => a.filter.tag || [])])].filter(t => t !== 'junior' && t !== 'newcomer').sort().map((t): [string, string] => ['tag:' + t, Ch.tagLabel(t)]); // prettier-ignore
+  const clubsIn = (refs: Refs, list: readonly SF.RallyAward[]): [string, string][] => {
+    const all = new Map<string, string>();
+    for (const c of [...list.map(a => a.filter.club), ...refs.drivers.map(d => d.club)]) {
+      const t = String(c || '').trim();
+      if (t && !all.has(t.toLowerCase())) all.set(t.toLowerCase(), t);
+    }
+    return [...all.values()].sort().map(t => ['club:' + t, `Club: ${t}`]);
+  };
   const AWARD_RULE: [string, string][] = [
     ['lowestTotal', 'Lowest total time'],
     ['mostStageWins', 'Most stage wins'],
@@ -49,10 +61,32 @@ const RulebookUILib = (function (root: any) {
     ['fewestNotes', 'Fewest marshal notes']
   ];
   const SURFACES = ['gravel', 'tarmac', 'snow', 'mixed'];
-  const amongOf = (a: SF.RallyAward) => (a.filter.tag ? 'tag:' + a.filter.tag : a.filter.rtr ? 'rtr:' : a.filter.classId ? 'class:' + a.filter.classId : ''); // prettier-ignore
+  const amongOf = (a: SF.RallyAward) => (a.filter.tag ? 'tag:' + a.filter.tag : a.filter.club ? 'club:' + a.filter.club : a.filter.rtr ? 'rtr:' : a.filter.classId ? 'class:' + a.filter.classId : ''); // prettier-ignore
+  // what the rules of Screens & sound can name: read when the editor opens
+  let named: Record<string, SF.RallyPick[]> = {};
+  async function loadNamed() {
+    const get = async (f: () => unknown) => ((await Promise.resolve().then(f).catch(() => [])) || []) as SF.RallyPick[]; // prettier-ignore
+    named = {
+      'show.layout': await get(() => LiveShow.choices().filter(l => LiveShow.needsStage(l.id))),
+      'show.audioSet': await get(() => api.list('audiosets'))
+    };
+  }
+  /** the other rulebooks of the club, and the Default one where the rules are compared with something else */
+  async function loadOthers(title: string, baseName: string): Promise<Other[]> {
+    const books = ((await Promise.resolve().then(() => api.list('rulebooks' as SF.Entity)).catch(() => [])) || []) as unknown as Record<string, unknown>[]; // prettier-ignore
+    return [...(baseName === 'Default' ? [] : [Rec.DEFAULT_RECORD() as Record<string, unknown>]), ...books.filter(b => !Rec.isDefault(b))]
+      .filter(b => b.name !== title)
+      .map(b => ({ id: String(b.id), name: String(b.name), values: { ...Rec.flat(Rules.DEFAULT), ...Rec.flat(Rec.rulebookOf(b)) } }));
+  }
+  /** what a rule can name, with what it names now (also when that is not on this computer) */
+  const namesFor = (path: string, now: SF.RallyPick | null): SF.RallyPick[] => {
+    const list = named[path] || [];
+    return now && !list.some(x => x.id === now.id) ? [now, ...list] : list;
+  };
   function control(f: SF.RallyRuleField, v: any, refs: Refs, off: boolean): string {
     // any: the value of the rule -- prettier-ignore
     const name = f.path;
+    if (f.group === 'show') return K.pick(name, [['', 'As on this computer'], ...namesFor(name, v).map((x): [string, string] => [x.id, x.name])], v?.id || '', f.label, off); // prettier-ignore
     if (f.type === 'bool') return K.sw(name, v === true, f.label, off);
     if (f.type === 'enum') {
       const o = f.options!,
@@ -61,8 +95,10 @@ const RulebookUILib = (function (root: any) {
     }
     if (f.type === 'int' || f.type === 'num') return K.step(name, v, { label: f.label, min: f.min, max: f.max, by: W.stepOf(f), unit: W.UNIT[name] || f.unit, off }); // prettier-ignore
     if (f.type === 'numbers' && !f.length) return K.input(name, (v as number[]).join('-'), f.label, { off });
+    if (name === 'champ.tagTables')
+      return K.input(name, (v as string[]).join(', '), f.label, { off, hold: 'Such as newcomer, veteran', max: 200 });
     if (name === 'awards')
-      return `<span class="ru-list">${(v as SF.RallyAward[]).map((a, i) => `<span class="ru-item">${K.sw(`awards|${i}.on`, a.on, a.label, off)}${K.input(`awards|${i}.label`, a.label, 'Name of the award', { max: 60, off })}${K.pick(`awards|${i}.rule`, AWARD_RULE, a.rule, `How ${a.label} is won`, off)}${K.pick(`awards|${i}.among`, [...AMONG, ...refs.raceclasses.map((c): [string, string] => ['class:' + c.id, String(c.name)])], amongOf(a), `Who can win ${a.label}`, off)}${K.pick(`awards|${i}.surface`, [['', 'On every stage'], ...SURFACES.map((s): [string, string] => [s, 'On ' + s])], a.filter.surface || '', `Where ${a.label} counts`, off)}${off ? '' : K.btn('drop', '×', { id: `awards|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own award', { id: name })}</span>`; // prettier-ignore
+      return `<span class="ru-list">${(v as SF.RallyAward[]).map((a, i) => `<span class="ru-item">${K.sw(`awards|${i}.on`, a.on, a.label, off)}${K.input(`awards|${i}.label`, a.label, 'Name of the award', { max: 60, off })}${K.pick(`awards|${i}.rule`, AWARD_RULE, a.rule, `How ${a.label} is won`, off)}${K.pick(`awards|${i}.among`, [...AMONG, ...tagsIn(refs, v), ...clubsIn(refs, v), ...refs.raceclasses.map((c): [string, string] => ['class:' + c.id, String(c.name)])], amongOf(a), `Who can win ${a.label}`, off)}${K.pick(`awards|${i}.surface`, [['', 'On every stage'], ...SURFACES.map((s): [string, string] => [s, 'On ' + s])], a.filter.surface || '', `Where ${a.label} counts`, off)}${off ? '' : K.btn('drop', '×', { id: `awards|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own award', { id: name })}</span>`; // prettier-ignore
     if (name === 'control.checklist')
       return `<span class="ru-list">${(v as SF.RallyCheckItem[]).map((x, i) => `<span class="ru-item">${K.sw(`${name}|${i}.on`, x.on, x.label, off)}${K.input(`${name}|${i}.label`, x.label, 'What is checked', { max: 60, off })}${x.kind === 'measure' ? `<small class="rq-hint">${x.field === 'rearAxleMm' ? 'measured, against the class' : 'measured'}</small>` : '<small class="rq-hint">pass or fail</small>'}${off || (f.def as SF.RallyCheckItem[]).some(d => d.id === x.id) ? '' : K.btn('drop', '×', { id: `${name}|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own check', { id: name })}</span>`; // prettier-ignore
     const html = Forms.ruleHtml(f, v, f.path, refs);
@@ -83,7 +119,10 @@ const RulebookUILib = (function (root: any) {
     let v: any; // any: the value of the rule
     // (a chance with a switch of its own: off is 0, on is the usual chance)
     if (at === 'on' && f.type === 'num') v = typed === true ? f.def : 0;
-    else if (f.type === 'numbers' && !f.length && !at)
+    else if (f.group === 'show') {
+      const x = namesFor(path, now).find(y => y.id === typed);
+      v = x ? { id: x.id, name: x.name } : null;
+    } else if (f.type === 'numbers' && !f.length && !at)
       v = (String(typed).match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).slice(0, 60); // prettier-ignore
     else if ((path === 'awards' || path === 'control.checklist') && at) {
       const [i, key] = at.split('.'),
@@ -94,8 +133,9 @@ const RulebookUILib = (function (root: any) {
       else if (key === 'rule') x.rule = typed;
       else if (key === 'surface') x.filter = { ...x.filter, surface: typed || undefined };
       else if (key === 'among') {
-        const [kind, id] = String(typed).split(':');
-        x.filter = { ...(x.filter.surface ? { surface: x.filter.surface } : {}), ...(kind === 'tag' ? { tag: id } : kind === 'rtr' ? { rtr: true } : kind === 'class' ? { classId: id } : {}) }; // prettier-ignore
+        const [kind, ...more] = String(typed).split(':'),
+          id = more.join(':');
+        x.filter = { ...(x.filter.surface ? { surface: x.filter.surface } : {}), ...(kind === 'tag' ? { tag: id } : kind === 'club' ? { club: id } : kind === 'rtr' ? { rtr: true } : kind === 'class' ? { classId: id } : {}) }; // prettier-ignore
       }
       v = list;
     } else v = Forms.ruleSet(f, now, at, typed, refs);
@@ -115,6 +155,11 @@ const RulebookUILib = (function (root: any) {
   }
 
   // ---- the parts of the editor (pure) ----
+  interface Other {
+    id: string;
+    name: string;
+    values: Values;
+  }
   interface View {
     values: Values;
     base: Values;
@@ -122,11 +167,16 @@ const RulebookUILib = (function (root: any) {
     baseName: string;
     group: string;
     find: string;
-    mode: 'rules' | 'words' | 'diff';
+    mode: 'rules' | 'words' | 'diff' | 'sections';
     advanced: boolean;
     open: boolean;
     readOnly: boolean;
     refs: Refs;
+    /** other rulebooks to compare with, and the one that is chosen ('' = the base) */
+    others?: readonly Other[];
+    against?: string;
+    /** the sections this club never uses */
+    hidden?: readonly string[];
     /** one stage: only what a stage may set itself */
     stage?: boolean;
   }
@@ -176,20 +226,34 @@ const RulebookUILib = (function (root: any) {
     return `<div class="ru-words"><h3>How tonight works</h3>${W.plain(values).map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join('')}</div>`; // prettier-ignore
   }
   function diffHtml(v: Pick<View, 'values' | 'base' | 'baseName' | 'readOnly'>, name: string): string {
-    const list = Rules.diff(v.values, v.base);
-    if (!list.length) return K.empty('check', 'No differences', `Every rule is as in the ${v.baseName === 'Default' ? 'Default rulebook' : v.baseName.toLowerCase()}.`); // prettier-ignore
+    const list = Rules.diff(v.values, v.base),
+      other = v.baseName === 'Default' ? 'the Default rulebook' : ['Rulebook', 'Rally'].includes(v.baseName) ? 'the ' + v.baseName.toLowerCase() : v.baseName; // prettier-ignore
+    if (!list.length) return K.empty('check', 'No differences', `Every rule is as in ${other}.`); // prettier-ignore
     let group = '';
-    return `<div class="rq-box"><header><b>Differs from the ${esc(v.baseName === 'Default' ? 'Default rulebook' : v.baseName.toLowerCase())}</b><small>${plural(list.length, 'difference')}</small>${v.readOnly ? '' : `<span class="rq-r">${K.btn('reset-all', 'Reset all', { cls: 'sm ghost' })}</span>`}</header><div class="rq-scroll"><table class="rq-t ru-dt"><thead><tr><th>Setting</th><th>${esc(v.baseName)}</th><th>${esc(name)}</th><th></th></tr></thead><tbody>${list.map(d => { const h = d.group === group ? '' : `<tr class="rq-blk"><td colspan="4">${esc(d.group)}</td></tr>`; group = d.group; return `${h}<tr><td>${esc(d.label)}</td><td><s>${esc(d.fromText)}</s></td><td><b>${esc(d.toText)}</b></td><td>${v.readOnly ? '' : `<button type="button" class="rq-link" data-do="reset" data-id="${esc((d.paths || [d.path]).join(' '))}">Reset</button>`}</td></tr>`; }).join('')}</tbody></table></div></div>`; // prettier-ignore
+    return `<div class="rq-box"><header><b>Differs from ${esc(other)}</b><small>${plural(list.length, 'difference')}</small>${v.readOnly ? '' : `<span class="rq-r">${K.btn('reset-all', 'Reset all', { cls: 'sm ghost' })}</span>`}</header><div class="rq-scroll"><table class="rq-t ru-dt"><thead><tr><th>Setting</th><th>${esc(v.baseName)}</th><th>${esc(name)}</th><th></th></tr></thead><tbody>${list.map(d => { const h = d.group === group ? '' : `<tr class="rq-blk"><td colspan="4">${esc(d.group)}</td></tr>`; group = d.group; return `${h}<tr><td>${esc(d.label)}</td><td><s>${esc(d.fromText)}</s></td><td><b>${esc(d.toText)}</b></td><td>${v.readOnly ? '' : `<button type="button" class="rq-link" data-do="reset" data-id="${esc((d.paths || [d.path]).join(' '))}">Reset</button>`}</td></tr>`; }).join('')}</tbody></table></div></div>`; // prettier-ignore
+  }
+  /** the differences with the base, or with another rulebook of the club */
+  function compareHtml(v: View, name: string): string {
+    const x = v.others?.find(o => o.id === v.against),
+      first = v.baseName === 'Default' ? 'Default rulebook' : `The ${v.baseName.toLowerCase()} it follows`;
+    const pick = v.others?.length ? `<div class="ss-sheet ru-against">${K.row('Compare with', '', K.pick('against', [['', first], ...v.others.map((o): [string, string] => [o.id, o.name])], x?.id || '', 'Compare with'))}</div>` : ''; // prettier-ignore
+    return pick + (x ? diffHtml({ values: v.values, base: x.values, baseName: x.name, readOnly: true }, name) : diffHtml(v, name));
   }
   function railHtml(v: View, usedBy: readonly string[]): string {
     const c = W.cfgOf(v.values),
       changed = new Set([...changedOf(v)].map(p => Rules.field(p)!.group)),
       item = (g: (typeof W.GROUPS)[number]) => `<button type="button" data-do="group" data-id="${g.id}"${v.mode === 'rules' && !v.find.trim() && g.id === v.group ? ' aria-current="true"' : ''}>${ico(g.icon)}<span><b>${esc(g.label)}</b><small>${esc(W.status(g.id, c))}</small></span>${changed.has(g.id) ? '<em>Changed</em>' : ''}</button>`, // prettier-ignore
-      groups = v.stage ? W.GROUPS.filter(g => Rules.SCHEMA.some(f => f.stage && f.group === g.id)) : W.GROUPS;
-    return `<label class="rq-find">${ico('search', 14)}<input type="search" data-find placeholder="Search settings" aria-label="Search settings" value="${esc(v.find)}"></label><div class="rq-rl">${v.stage ? 'Rules of a stage' : 'Simple settings first'}</div>${groups.filter(g => g.first).map(item).join('')}${v.stage ? '' : `<div class="rq-rl">Only if you need it</div>${groups.filter(g => !g.first).map(item).join('')}<div class="ru-usedby"><b>Used by</b>${usedBy.length ? usedBy.slice(0, 4).map(x => `<span>${esc(x)}</span>`).join('') : '<span>Nothing yet</span>'}</div>`}`; // prettier-ignore
+      groups = v.stage ? W.GROUPS.filter(g => Rules.SCHEMA.some(f => f.stage && f.group === g.id)) : W.GROUPS,
+      away = groups.filter(g => !v.stage && v.hidden?.includes(g.id)),
+      still = away.filter(g => W.isOn(g.id, c)),
+      seen = groups.filter(g => !away.includes(g)),
+      line = (g: (typeof W.GROUPS)[number]) => `<button type="button" class="ru-line" data-do="group" data-id="${g.id}"${v.mode === 'rules' && !v.find.trim() && g.id === v.group ? ' aria-current="true"' : ''}><span>${esc(g.label)}</span><em>On</em></button>`; // prettier-ignore
+    return `<label class="rq-find">${ico('search', 14)}<input type="search" data-find placeholder="Search settings" aria-label="Search settings" value="${esc(v.find)}"></label><div class="rq-rl">${v.stage ? 'Rules of a stage' : 'Simple settings first'}</div>${seen.filter(g => g.first).map(item).join('')}${v.stage ? '' : `${seen.some(g => !g.first) ? `<div class="rq-rl">Only if you need it</div>${seen.filter(g => !g.first).map(item).join('')}` : ''}${still.length ? `<div class="rq-rl">Hidden, but switched on</div>${still.map(line).join('')}` : ''}<button type="button" class="ru-line" data-do="sections"${v.mode === 'sections' ? ' aria-current="true"' : ''}><span>Choose the sections</span><em>${away.length ? `${away.length} hidden` : ''}</em></button><div class="ru-usedby"><b>Used by</b>${usedBy.length ? usedBy.slice(0, 4).map(x => `<span>${esc(x)}</span>`).join('') : '<span>Nothing yet</span>'}</div>`}`; // prettier-ignore
   }
+  const sectionsHtml = (v: View) =>
+    `<div class="ru-gh"><h3>Which sections does your club use?</h3><p>What you switch off is left out of the list, in every rulebook. The rules in it stay as they are, and a section that does something stays in the list as a line.</p></div><div class="ss-sheet">${W.GROUPS.filter(g => W.CAN_HIDE.includes(g.id)).map(g => K.row(g.label, g.ask, K.sw('section|' + g.id, !v.hidden?.includes(g.id), g.label))).join('')}</div>`; // prettier-ignore
   const mainHtml = (v: View, name: string) =>
-    v.mode === 'words' ? wordsHtml(v.values) : v.mode === 'diff' ? diffHtml(v, name) : `${v.stage ? '' : `<button type="button" class="ru-plain" data-do="words"><b>In plain words</b><span>${esc(Rules.describe(W.cfgOf(v.values))[Math.max(0, W.GROUPS.findIndex(g => g.id === v.group))])}</span></button>`}${rulesHtml(v)}`; // prettier-ignore
+    v.mode === 'sections' ? sectionsHtml(v) : v.mode === 'words' ? wordsHtml(v.values) : v.mode === 'diff' ? compareHtml(v, name) : `${v.stage ? '' : `<button type="button" class="ru-plain" data-do="words"><b>In plain words</b><span>${esc(Rules.describe(W.cfgOf(v.values))[Math.max(0, W.GROUPS.findIndex(g => g.id === v.group))])}</span></button>`}${rulesHtml(v)}`; // prettier-ignore
 
   // ---- the window ----
   interface EditOptions {
@@ -214,7 +278,7 @@ const RulebookUILib = (function (root: any) {
   async function edit(o: EditOptions): Promise<boolean> {
     const base = o.base || Rec.flat(Rules.DEFAULT),
       start: Values = { ...Rec.flat(Rules.DEFAULT), ...o.values },
-      v: View = { values: structuredClone(start), base: { ...Rec.flat(Rules.DEFAULT), ...base }, baseName: o.baseName || 'Default', group: o.group || 'run', find: '', mode: 'rules', advanced: SettingsSheet.level() === 'advanced', open: false, readOnly: !!o.readOnly, refs: o.refs, stage: o.stage }; // prettier-ignore
+      v: View = { values: structuredClone(start), base: { ...Rec.flat(Rules.DEFAULT), ...base }, baseName: o.baseName || 'Default', group: o.group || 'run', find: '', mode: 'rules', advanced: SettingsSheet.level() === 'advanced', open: false, readOnly: !!o.readOnly, refs: o.refs, stage: o.stage, hidden: W.hiddenOf(state.settings?.hiddenRules) }; // prettier-ignore
     let again = false;
     const r = await K.win<'saved'>({
       label: o.title,
@@ -228,7 +292,7 @@ const RulebookUILib = (function (root: any) {
           under: o.stage ? '' : chipsHtml(v.values, changedOf(v)),
           right: `${n ? `<span class="ru-badge">${plural(n, 'difference')}</span>` : ''}${SettingsSheet.levelHtml()}`,
           body: `<div class="ru-eb"><nav class="rq-rail" data-scroll aria-label="Groups of rules">${railHtml(v, o.usedBy || [])}</nav><main class="rq-main" data-scroll>${mainHtml(v, o.title)}</main></div>`,
-          foot: `<span class="rq-hint">${esc(o.foot || '')}</span>${K.btn(v.mode === 'diff' ? 'rules' : 'diff', v.mode === 'diff' ? 'Back to the rules' : `Differences (${n})`, { cls: 'ghost' })}${v.readOnly ? `${K.btn('close', 'Close', { cls: '' })}${o.copy ? K.btn('copy', 'Copy to change', { cls: 'primary' }) : ''}` : `${K.btn('close', 'Cancel', { cls: '' })}${K.btn('save', o.ok || 'Save rulebook', { cls: 'primary' })}`}` // prettier-ignore
+          foot: `<span class="rq-hint">${esc(o.foot || '')}</span>${v.mode === 'words' ? K.btn('print', 'Print the rule sheet', { cls: 'ghost' }) : ''}${K.btn(v.mode === 'diff' ? 'rules' : 'diff', v.mode === 'diff' ? 'Back to the rules' : `Differences (${n})`, { cls: 'ghost' })}${v.readOnly ? `${K.btn('close', 'Close', { cls: '' })}${o.copy ? K.btn('copy', 'Copy to change', { cls: 'primary' }) : ''}` : `${K.btn('close', 'Cancel', { cls: '' })}${K.btn('save', o.ok || 'Save rulebook', { cls: 'primary' })}`}` // prettier-ignore
         });
       },
       hands(w) {
@@ -236,6 +300,11 @@ const RulebookUILib = (function (root: any) {
           Object.assign(v, more);
           w.draw();
           if (more.group || more.mode) w.box.querySelector('main')!.scrollTop = 0;
+        };
+        const section = async (id: string, use: boolean) => {
+          const hidden = W.CAN_HIDE.filter(g => (g === id ? !use : v.hidden!.includes(g)));
+          state.settings = await api.setSettings({ hiddenRules: hidden });
+          go({ hidden });
         };
         const plugin = async (path: string, id: string) => {
           try {
@@ -246,7 +315,10 @@ const RulebookUILib = (function (root: any) {
             await Dialog.alert((e as Error).message, { title: 'These rules cannot be used' });
           }
         };
-        if (!o.stage) void Plug.load().then(() => w.box.open && w.draw());
+        if (!o.stage)
+          void Promise.all([Plug.load(), loadNamed(), loadOthers(o.title, v.baseName).then(l => (v.others = l))]).then(
+            () => w.box.open && w.draw()
+          );
         w.box.addEventListener('click', (ev: MouseEvent) => {
           const t = ev.target as HTMLElement,
             l = t.closest('[data-level]') as HTMLElement | null,
@@ -274,12 +346,21 @@ const RulebookUILib = (function (root: any) {
         });
         return {
           set: (name, value) =>
-            v.readOnly ? undefined : Plug.has(name) ? plugin(name, String(value)) : go({ values: setRule(v.values, name, value, v.refs) }),
+            name === 'against'
+              ? go({ against: String(value) })
+              : name.startsWith('section|')
+                ? void section(name.slice(8), value === true)
+                : v.readOnly
+                  ? undefined
+                  : Plug.has(name)
+                    ? plugin(name, String(value))
+                    : go({ values: setRule(v.values, name, value, v.refs) }),
           async act(name, el) {
             const id = el.dataset.id || '';
             if (name === 'group') return go({ group: id, mode: 'rules', find: '', open: false });
             if (name === 'open') return go({ open: true });
-            if (name === 'words' || name === 'diff' || name === 'rules') return go({ mode: name });
+            if (name === 'print') return void (await RuleSheet.print({ name: o.title, words: W.plain(v.values) }));
+            if (name === 'words' || name === 'diff' || name === 'rules' || name === 'sections') return go({ mode: name });
             if (name === 'plugin-again') return plugin(id, v.values[id].id);
             if (name === 'reset') return go({ values: { ...v.values, ...Object.fromEntries(id.split(' ').map(p => [p, structuredClone(v.base[p])])) } }); // prettier-ignore
             if (name === 'reset-all') return go({ values: structuredClone(v.base) });
@@ -324,7 +405,7 @@ const RulebookUILib = (function (root: any) {
     return r === true;
   }
 
-  const api = {
+  const parts = {
     cards,
     chipsHtml,
     control,
@@ -335,6 +416,7 @@ const RulebookUILib = (function (root: any) {
     mainHtml,
     wordsHtml,
     diffHtml,
+    compareHtml,
     changedOf,
     rowOf,
     edit,
@@ -344,8 +426,8 @@ const RulebookUILib = (function (root: any) {
       gameSection = f;
     }
   };
-  root.RulebookUI = api;
-  if (typeof module !== 'undefined') module.exports = api;
-  return api;
+  root.RulebookUI = parts;
+  if (typeof module !== 'undefined') module.exports = parts;
+  return parts;
 })(typeof window !== 'undefined' ? window : globalThis);
 declare var RulebookUI: typeof RulebookUILib;

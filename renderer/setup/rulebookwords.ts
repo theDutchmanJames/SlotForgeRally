@@ -31,7 +31,8 @@ const RulebookWordsLib = (function (root: any) {
     powerStage: ['One stage with bonus points', 'bolt'],
     champ: ['The points of a round, and which rounds count', 'championship'],
     control: ['Checking the cars, and where they wait', 'check'],
-    game: ['Service, fuel, tyres, damage and weather, as a game on top of the rally', 'dice']
+    game: ['Service, fuel, tyres, damage and weather, as a game on top of the rally', 'dice'],
+    show: ['What a new screen beside a stage shows, and which voice the hall has', 'screen']
   };
   const FIRST = ['run', 'timing', 'groups', 'results', 'entries', 'penalties', 'awards'];
   const GROUPS: Group[] = Rules.GROUPS.map(g => ({ id: g.id as SF.RallyRuleGroup, label: g.label, ask: MORE[g.id][0], icon: MORE[g.id][1], first: FIRST.includes(g.id) })); // prettier-ignore
@@ -58,6 +59,8 @@ const RulebookWordsLib = (function (root: any) {
     'powerStage.points': ['powerStage.on', [true]],
     'powerStage.perClass': ['powerStage.on', [true]],
     'champ.teams.best': ['champ.teams.on', [true]],
+    'champ.nonClassifiedPts': ['champ.nonClassified', ['fixed']],
+    'champ.teams.members': ['champ.teams.on', [true]],
     'control.checklist': ['control.scrutineering', [true]],
     'control.failedCar': ['control.scrutineering', [true]],
     'control.lateOutSecPerMin': ['control.parcFerme', [true]],
@@ -94,6 +97,8 @@ const RulebookWordsLib = (function (root: any) {
   const applies = (path: string, values: Values) =>
     (!NEEDS[path] || NEEDS[path][1].includes(values[NEEDS[path][0]])) && (!path.startsWith('game.') || inGame(path, values));
   const HINTS: Record<string, string> = {
+    'show.layout': 'The layout a new live screen beside a stage starts with. Screens a rally already has stay as they are.',
+    'show.audioSet': 'The voice and the calls of the hall and of practice. When it is not on a computer, the set of that computer speaks.',
     'run.startType': 'A stage can have its own, such as a flying start.',
     'run.practice.mode': 'Practice is shown but never counted.',
     'run.maxTimeSec': 'The run stops and is recorded as max time.',
@@ -108,12 +113,14 @@ const RulebookWordsLib = (function (root: any) {
     'timing.display': 'Rounded: 42.315 is 42.32. Cut off: 42.315 is 42.31.',
     'timing.totals': 'As shown: the sums on the screen always add up.',
     'timing.longTimes': 'Totals over a minute.',
-    'timing.practiceRecords': 'Practice runs never set event records.',
+    'timing.practiceRecords':
+      'Not kept: practice with this rulebook gives no practice bests in the Record Book. Your own personal bests stay.',
     'groups.mode': 'Golf: every group on another stage, and one stage further each slot.',
     'groups.slotMin': 'A stage can have its own length.',
     'groups.perCarSec': 'Practice and run together; used to see whether a slot is long enough.',
     'groups.make': 'At random is a draw that can be repeated and checked.',
     'results.tieBreaks': 'The first one that decides counts.',
+    'results.gapsTo': 'The gap columns on the Results pages and in the printed report.',
     'results.finalAfter': 'Until then every screen says provisional.',
     'results.whileRunning': 'How the table compares cars before everybody has run everything.',
     'entries.classes': 'From Rally Setup, Classes.',
@@ -122,6 +129,10 @@ const RulebookWordsLib = (function (root: any) {
     'entries.maxEntries': '0: no limit.',
     'entries.maxPerClass': '0: no limit.',
     'entries.sharedCars': 'Two drivers with one car.',
+    'entries.carNumbers':
+      'Season numbers: a driver keeps the number that stands with him in the championship; anybody else gets the next one after those.',
+    'entries.fee': 'A tick at check-in for who has paid. No amounts, and nobody is stopped for it.',
+    'entries.seasonClass': 'A car that drives in another class than before in the same championship.',
     'penalties.lateToLineSec': 'After the car was called twice.',
     'penalties.wrongConfig': 'Found after scrutineering, such as a magnet that is back in.',
     'penalties.own': 'Reasons of your club, such as cutting a corner. Below zero is a bonus.',
@@ -129,8 +140,16 @@ const RulebookWordsLib = (function (root: any) {
     'champ.plugin': 'On top of the points of the place, each with its reason.',
     'powerStage.points': 'For the fastest drivers on that stage, first to last.',
     'champ.points': 'First place first, with a space or a dash between them.',
+    'champ.junior':
+      'The juniors in a list of their own, with the points they have. With points per class, the points of all their classes together.',
+    'champ.tagTables': 'A list of its own for every tag you write here, with a comma between them. A driver gets tags in the Database.',
+    'champ.teams.best': 'In each round the best drivers of a team count.',
+    'champ.teams.members':
+      'As the championship says: a team per driver, on its list of drivers. The Teams of the Database: a driver scores for every team he is in, and a change there also counts for the rounds before it.',
     'champ.bestN': '0: every round counts.',
-    'champ.minStages': '0: a driver who is classified gets points.',
+    'champ.nonClassified':
+      'For a driver who started, but has no place in the result, such as after a DNF. An exclusion, a withdrawal and a no-show always get 0.',
+    'champ.minStages': '0: a driver who is classified gets points. The points of a driver who is not classified need these stages as well.',
     'control.scrutineering': 'Check every car before it may start.',
     'control.failedCar': 'Blocked: the car cannot be called until it passes, or the Director lets it start.',
     'control.parcFerme': 'Cars wait on their own table between runs, with a time in and a time out.',
@@ -227,6 +246,19 @@ const RulebookWordsLib = (function (root: any) {
       : `${plural(at('show').length, 'system')} shown, none on the clock`;
     return say[0].toUpperCase() + say.slice(1);
   };
+  // ---- the sections a club never uses ----
+  // (how a run goes, the times, the result and the classes are in every rally)
+  const CAN_HIDE = ['groups', 'penalties', 'awards', 'powerStage', 'champ', 'control', 'game'];
+  const hiddenOf = (setting: unknown): string[] => (Array.isArray(setting) ? CAN_HIDE.filter(g => setting.includes(g)) : []);
+  /** whether a section does something in this rulebook: then hiding it leaves a line, so nobody is surprised by a rule nobody sees */
+  function isOn(group: string, c: Cfg): boolean {
+    if (group === 'groups') return c.groups.mode !== 'none';
+    if (group === 'awards') return c.awards.some(a => a.on);
+    if (group === 'powerStage') return c.powerStage.on;
+    if (group === 'control') return c.control.scrutineering || c.control.parcFerme;
+    if (group === 'game') return Object.values(c.game).some(x => 'mode' in x && x.mode !== 'off');
+    return [...changedIn(c)].some(p => Rules.field(p)!.group === group);
+  }
   // what a group says in one line
   function status(group: string, c: Cfg): string {
     const g = c.groups,
@@ -250,6 +282,8 @@ const RulebookWordsLib = (function (root: any) {
         return c.powerStage.on ? `${c.powerStage.points.join('-')} points` : 'Off';
       case 'champ':
         return `${c.champ.points.slice(0, 3).join('-')}… · ${c.champ.bestN ? `best ${c.champ.bestN} count` : 'every round counts'}`;
+      case 'show':
+        return [c.show.layout?.name, c.show.audioSet?.name].filter(Boolean).join(' · ') || 'As on this computer';
       case 'control':
         return c.control.scrutineering || c.control.parcFerme ? [c.control.scrutineering ? 'Scrutineering' : '', c.control.parcFerme ? 'parc fermé' : ''].filter(Boolean).join(' and ').replace(/^p/, 'P') : 'Off'; // prettier-ignore
       default:
@@ -267,8 +301,11 @@ const RulebookWordsLib = (function (root: any) {
   };
 
   // ---- in plain words: what racers read. The texts are the engine's, one per group ----
-  const HEADS = ['The runs', 'Times', 'Groups', 'The result', 'Your cars', 'Penalties', 'Side awards', 'Power stage', 'Championship', 'Checks', 'Rally game systems']; // prettier-ignore
-  const plain = (values: unknown): [string, string][] => Rules.describe(cfgOf(values)).map((text, i): [string, string] => [HEADS[i], text]);
+  const HEADS = ['The runs', 'Times', 'Groups', 'The result', 'Your cars', 'Penalties', 'Side awards', 'Power stage', 'Championship', 'Checks', 'Rally game systems', 'Screens and sound']; // prettier-ignore
+  const plain = (values: unknown): [string, string][] =>
+    Rules.describe(cfgOf(values))
+      .map((text, i): [string, string] => [HEADS[i], text])
+      .filter((_x, i) => GROUPS[i].id !== 'show'); // (the screens are for the club, not for who drives) -- prettier-ignore
 
   // ---- a rulebook as a file ----
   const FORMAT = 'slotforge-rally-rulebook';
@@ -291,7 +328,7 @@ const RulebookWordsLib = (function (root: any) {
     return { record: Rec.rulebookRecord(rulebook, name), warnings };
   }
 
-  const api = { GROUPS, SIMPLE, HINTS, UNIT, applies, needs: (path: string) => NEEDS[path]?.[0] || '', stepOf, rows, find, cfgOf, chips, changedIn, status, cardRows, plain, toFile, fromFile }; // prettier-ignore
+  const api = { GROUPS, SIMPLE, HINTS, UNIT, applies, needs: (path: string) => NEEDS[path]?.[0] || '', stepOf, rows, find, cfgOf, chips, changedIn, CAN_HIDE, hiddenOf, isOn, status, cardRows, plain, toFile, fromFile }; // prettier-ignore
   root.RulebookWords = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

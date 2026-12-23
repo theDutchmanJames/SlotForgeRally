@@ -99,6 +99,10 @@ const LibraryBookLib = (function (root: any) {
     /** the stages of the database, for the length each has now */
     tracks?: readonly Any[];
     now?: number;
+    /** the rally that is open in Hall Control */
+    open?: string | null;
+    /** and the one that was picked on Home */
+    picked?: string | null;
     /** why there are no results at all (the old JSON database) */
     message?: string;
   }
@@ -309,8 +313,8 @@ const LibraryBookLib = (function (root: any) {
 
     // ---- tonight ----
     const iso = dayOf(new Date(now)),
-      dated = [...(src.events || [])].filter(e => !e.simulated && Array.isArray(e.stages)).sort((a, b) => (String(a.date) < String(b.date) ? 1 : -1)), // prettier-ignore
-      tn = dated.find(e => e.state === 'running' || e.state === 'provisional') || dated.find(e => e.date === iso);
+      // (from the storage there is one record here, the one that read() has chosen)
+      tn = Rec.tonight((src.events || []).filter(e => !e.simulated && Array.isArray(e.stages)).map(e => ({ eventId: String(e.id), name: String(e.name || ''), date: String(e.date), state: e.state, startAt: e.startWall, record: e })), iso, src.open, src.picked)?.record; // prettier-ignore
     const tonight: SF.LibraryTonight | null = tn
       ? {
           eventId: String(tn.id),
@@ -320,8 +324,8 @@ const LibraryBookLib = (function (root: any) {
       : null;
 
     // ---- a championship: the rounds that were driven here, and the points that were given ----
-    function championship(rec: Any, rulebooks: readonly Any[] = []) {
-      const champ = Rec.champOf(rec),
+    function championship(rec: Any, rulebooks: readonly Any[] = [], teams: readonly Any[] = []) {
+      const champ = Rec.champOf(rec, teams),
         cfg = Rules.resolve(Rec.rulebookOf(rulebooks.find(r => r.id === champ.rulebookId))).cfg,
         given = Rec.givenRounds(rec),
         rounds = champ.rounds.flatMap((r): SF.RallyRound[] => {
@@ -357,7 +361,7 @@ const LibraryBookLib = (function (root: any) {
     return record;
   }
   let busy: Promise<ReturnType<typeof make>> | null = null;
-  async function read(from: Api, now?: number) {
+  async function read(from: Api, now?: number, open?: string | null, picked?: string | null) {
     const tracks = await from.list('tracks').catch((): Any[] => []);
     try {
       const [rows, records] = await Promise.all([from.rallyEvents({ context: 'event' }), from.rallyRecords({ history: true })]),
@@ -382,25 +386,30 @@ const LibraryBookLib = (function (root: any) {
         return e && !e.simulated ? e : null;
       };
       for (const r of rows) if (r.simulated && (await ofClub(r))) unreal.push(r);
-      // (the rows are there with the newest first: the first of these that is of the club is tonight's)
+      // (tonight's rally; when that is the demo rally, the next one)
       const day = dayOf(new Date(now ?? Date.now()));
-      for (const r of [...rows.filter(x => x.state === 'running' || x.state === 'provisional'), ...rows.filter(x => x.date === day)]) {
-        const e = await ofClub(r);
+      for (let left = rows, r = Rec.tonight(left, day, open, picked); r; r = Rec.tonight(left, day, open, picked)) {
+        const id = r.eventId,
+          e = await ofClub(r);
         if (e) {
           events.push(e);
           break;
         }
+        left = left.filter(x => x.eventId !== id);
       }
-      const ask = ({ practice, ...f }: Whose) => from.rallyBests({ context: practice ? 'practice' : 'event', ...f });
-      return make({ digests, records, ask, events, unreal, tracks, now });
+      const ask = ({ practice, ...f }: Whose) =>
+        from.rallyBests({ context: practice ? 'practice' : 'event', ...(practice ? { kept: true } : {}), ...f });
+      return make({ digests, records, ask, events, unreal, tracks, now, open, picked });
     } catch (e: unknown) {
       const events = await from.list('events').catch((): Any[] => []);
-      return make({ digests: [], records: [], bests: [], events, tracks, now, message: String((e as Error)?.message || e) });
+      return make({ digests: [], records: [], bests: [], events, tracks, now, open, picked, message: String((e as Error)?.message || e) });
     }
   }
+  const openNow = () => (typeof HallControl !== 'undefined' ? HallControl.session()?.hall.event().id : null) ?? null;
+  const pickedNow = () => (typeof HomePage !== 'undefined' ? HomePage.picked() : null);
   /** the book as it is now; `from` is window.api */
-  function load(from: Api = root.api, now?: number) {
-    return (busy ??= read(from, now).finally(() => (busy = null)));
+  function load(from: Api = root.api, now?: number, open: string | null = openNow(), picked: string | null = pickedNow()) {
+    return (busy ??= read(from, now, open, picked).finally(() => (busy = null)));
   }
 
   const api = { digest, make, load, forget: () => (known.clear(), planned.clear()) };

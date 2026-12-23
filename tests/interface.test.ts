@@ -65,7 +65,7 @@ test('the accent as a text colour and as the fill behind button text go through 
 // ---- searching App Settings ----
 test('the settings search finds a setting by a few words in any order, with its page, pages first', () => {
   const r = SI.search('pause ds');
-  assert.equal(r[0].t, 'When the race is paused');
+  assert.equal(r[0].t, 'When timing is paused');
   assert.equal(r[0].where, 'Timing Hardware › DS Electronics');
   assert.equal(SI.search('timing hard')[0].k, 'page');
   assert.deepEqual(SI.search('  '), []);

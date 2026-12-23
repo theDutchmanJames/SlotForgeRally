@@ -165,6 +165,8 @@ const LibraryCardsLib = (function (root: any) {
     /** the rows of Details: label, HTML of the value, a rally field, over the whole width */
     details: readonly { label: string; html: string; rally: boolean; wide?: boolean }[];
     junior?: boolean;
+    /** a driver: the best and average times per month (libraryprogress.ts) */
+    progress?: string;
   }
   function frame(o: {
     kind: string;
@@ -209,7 +211,7 @@ const LibraryCardsLib = (function (root: any) {
       picture: l.picture,
       id: d.id,
       stats: 'drivers',
-      body: `${box('Statistics', 'rallies of the club, without practice', tiles(b, 'driverId', d.id))}${box('Best per stage', '', bestTable(b, a, 'driverId', d.id))}${box('Rallies', 'newest first', historyTable(b, a, 'driverId', d.id))}${details(l)}` // prettier-ignore
+      body: `${box('Statistics', 'rallies of the club, without practice', tiles(b, 'driverId', d.id))}${box('Best per stage', '', bestTable(b, a, 'driverId', d.id))}${l.progress ? box('Progress', 'best and average time per month', l.progress) : ''}${box('Rallies', 'newest first', historyTable(b, a, 'driverId', d.id))}${details(l)}` // prettier-ignore
     });
   }
 

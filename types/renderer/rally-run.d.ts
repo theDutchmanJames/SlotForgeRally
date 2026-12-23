@@ -11,7 +11,12 @@ declare namespace SF {
 
   // ---- rulebook ----
   type RallyRuleGroup =
-    'run' | 'timing' | 'groups' | 'results' | 'entries' | 'penalties' | 'awards' | 'powerStage' | 'champ' | 'control' | 'game';
+    'run' | 'timing' | 'groups' | 'results' | 'entries' | 'penalties' | 'awards' | 'powerStage' | 'champ' | 'control' | 'game' | 'show';
+  /** something of the app that a rulebook names: a layout, an Audio Set. The name is for people, also where the thing itself is not there */
+  interface RallyPick {
+    id: string;
+    name: string;
+  }
   type RallyLayer = 'default' | 'rulebook' | 'event' | 'stage';
   /** one setting of the rulebook (a row of the editor) */
   interface RallyRuleField {
@@ -74,6 +79,8 @@ declare namespace SF {
   interface RallyAwardFilter {
     /** 'junior', 'newcomer' or an own tag of the entry */
     tag?: string;
+    /** drivers of this club */
+    club?: string;
     rtr?: boolean;
     classId?: string;
     surface?: RallySurface;
@@ -166,6 +173,10 @@ declare namespace SF {
       outsideClass: 'warn' | 'block';
       sharedCars: 'sameGroup' | 'any' | 'no';
       carNumbers: 'oneUp' | 'classBlocks' | 'season';
+      /** a car in another class than before in its championship */
+      seasonClass: 'warn' | 'block';
+      /** who has paid is ticked at check-in */
+      fee: boolean;
       juniorBy: 'tick' | 'age';
       juniorMaxAge: number;
     };
@@ -184,13 +195,16 @@ declare namespace SF {
       perClass: boolean;
       bestN: number;
       tieBreaks: ('mostWins' | 'mostSeconds' | 'bestLast' | 'shared')[];
-      nonClassified: 'zero';
+      nonClassified: 'zero' | 'fixed' | 'nextPlace';
+      nonClassifiedPts: number;
       minStages: number;
       guests: 'score' | 'noPoints';
       /** the points of a plugin (rally/ruling.ts); null: none */
       plugin: RallyRuleSnapshot | null;
       junior: boolean;
-      teams: { on: boolean; best: number };
+      /** a table of its own for each of these driver tags */
+      tagTables: string[];
+      teams: { on: boolean; best: number; members: 'roster' | 'database' };
       drop: { cannotDropLast: boolean; dsqCannotDrop: boolean };
     };
     control: {
@@ -253,6 +267,8 @@ declare namespace SF {
       };
       luck: { random: boolean; seed: 'newPerEvent' | 'fixed'; fixedSeed: number; equalDraw: boolean };
     };
+    /** screens and sound; null: as it is set on this computer. Never part of a result */
+    show: { layout: RallyPick | null; audioSet: RallyPick | null };
   }
   interface RallyRulebookData extends RallyCfg {
     note?: string;
@@ -306,6 +322,8 @@ declare namespace SF {
     finishByHand: boolean;
     /** timed with the keyboard: it needs no sensors */
     keyboard: boolean;
+    /** driven the other way round tonight: its start is where the finish is, and its splits come in the other order */
+    reversed?: true;
   }
   /** the settings in force on a stage and the stage itself: the `cfg` of derive(), official() and the desk */
   interface RallyStageCfg extends RallyCfg {
@@ -701,6 +719,7 @@ declare namespace SF {
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
+      | 'noDeparture'
       | 'startAfterEarly'
       | 'marshalStop';
     stage: number;

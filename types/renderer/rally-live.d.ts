@@ -125,6 +125,8 @@ declare namespace SF {
     date: string;
     /** the planned start; null: only the day is known */
     at: number | null;
+    /** its rules in words, as [heading, text] (RulebookWords.plain) */
+    words?: [string, string][];
   }
   interface LiveHomeView {
     name: string;
