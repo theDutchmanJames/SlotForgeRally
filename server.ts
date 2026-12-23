@@ -193,7 +193,6 @@ const PRIVATE_KEYS = [
   'tmDevice',
   'abDevice',
   'dsDevice',
-  'mgDevice',
   'liveScreens', // (Rally: the monitors of this computer; a browser screen asks for its own at /api/screen)
   'devices',
   'stageSources'

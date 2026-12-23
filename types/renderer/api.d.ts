@@ -75,7 +75,7 @@ declare namespace SF {
     /** the picture of a record of the catalogue (a slotcar's photo), as a data: URL, read with the revision of its list; null when it has none (not on a phone) */
     cataloguePicture?(entity: Entity, id: string, revision: unknown): Promise<string | null>;
     /** saves a text where the user chooses (a web page, a CSV file, a text or a calendar) */
-    shareSave(text: string, name: string, kind: 'html' | 'csv' | 'txt' | 'ics'): Promise<{ saved: boolean; path?: string }>;
+    shareSave(text: string, name: string, kind: 'html' | 'csv' | 'txt' | 'ics' | 'json'): Promise<{ saved: boolean; path?: string }>;
     /** counts the writes of this window: a page that read data keeps it while this number is the same (not on a phone) */
     writeEpoch?(): number;
     /** the settings of the app (SF.Settings, types/shared/settings.d.ts) */

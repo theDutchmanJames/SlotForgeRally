@@ -1,6 +1,7 @@
 function openForm(e: string, item?: any, preset?: any) {
   // any: a record of any kind, read by field key; any: the values a new record starts with, read by key
   // preset: values a new item starts with (Race Setups: Start from a kind)
+  if ((e === 'tracks' || e === 'raceclasses') && typeof LibraryPages !== 'undefined' && LibraryPages.edit(e, item, preset)) return; // (a page of its own: renderer/library/)
   const s = state.schema[e];
   const fields = [
     ...s.fields.map((f: SF.DbField) => ({ ...f, id: f.key, custom: false })),
@@ -746,7 +747,7 @@ function openForm(e: string, item?: any, preset?: any) {
       ...sheetCtx,
       item,
       values: formValues,
-      sessions: () => api.list('sessions'),
+      book: async () => LibraryBook.load(),
       act: async (act: string) => {
         if (!item) return;
         // (2.4.0 review) the More menu closes the form: what was typed and not saved is asked about first

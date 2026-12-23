@@ -61,6 +61,7 @@ const HelpViewLib = (function (root: any) {
         'classpoints',
         'virtualrivals',
         'rivalracing',
+        'rallychampionships',
         'championships',
         'championshippoints',
         'systemforms',
@@ -69,7 +70,21 @@ const HelpViewLib = (function (root: any) {
     ],
     ['widgets', 'Race screens & widgets', []],
     ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
-    ['hardware', 'Timing hardware', ['stagetiming', 'timingdesk', 'hardware', 'arduino', 'slotforgemega', 'interfacepages']],
+    [
+      'hardware',
+      'Timing hardware',
+      [
+        'stagetiming',
+        'timingdesk',
+        'rallyboard',
+        'rallywiremega',
+        'rallywirenano',
+        'rallywireesp',
+        'rallysafety',
+        'hardware',
+        'interfacepages'
+      ]
+    ],
     ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
     [
       'settings',
@@ -83,7 +98,7 @@ const HelpViewLib = (function (root: any) {
         'settingsnavigation',
         'find',
         'copyandorder',
-        'calculations',
+        'scoring',
         'performance',
         'contentpacks',
         'transfer'
@@ -97,14 +112,20 @@ const HelpViewLib = (function (root: any) {
     ['home', 'home', 'Open Home'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'livescreens', 'Open Live Screens'],
-    ['database/slotcars', 'garage', 'Open Slotcars'],
+    ['database/slotcars', 'garage', 'Open Cars'],
     ['database/drivers', 'garage', 'Open Drivers'],
     ['database/tracks', 'database', 'Open Stages'],
     ['database/teams', 'teams', 'Open Teams'],
     ['database/results', 'recordbook', 'Open Results and Records'],
+    ['database/stagetest', 'database', 'Open Stage test'],
+    ['database/raceclasses', 'database', 'Open Classes'],
+    ['database/makers', 'garage', 'Open Car make logos'],
+    ['database/records', 'recordbook', 'Open the Record Book'],
+    ['database/rallies', 'recordbook', 'Open Rally results'],
+    ['database/standings', 'recordbook', 'Open Championship standings'],
     ['database/statistics', 'statistics', 'Open Statistics'],
     ['setup/setups', 'setups', 'Open Race Setups'],
-    ['setup/rallies', 'rallies', 'Open Rallies'],
+    ['setup/rallies', 'rallies', 'Open Events'],
     ['setup/rulebooks', 'rulebooks', 'Open Rulebooks'],
     ['setup/classes', 'rallyclasses', 'Open Classes'],
     ['setup/fuel', 'fuel', 'Open Fuel Systems'],
@@ -113,7 +134,7 @@ const HelpViewLib = (function (root: any) {
     ['setup/tyrewear', 'tyrewear', 'Open Tyre Wear Systems'],
     ['setup/weather', 'weather', 'Open Weather Systems'],
     ['setup/rotation', 'rotation', 'Open Rotation Setups'],
-    ['setup/championships', 'championships', 'Open Championships'],
+    ['setup/championships', 'rallychampionships', 'Open Championships'],
     ['setup/virtualrivals', 'virtualrivals', 'Open Virtual Rival Systems'],
     ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
@@ -130,9 +151,9 @@ const HelpViewLib = (function (root: any) {
     ['settings/theme', 'look', 'Open App Theme'],
     ['settings/home', 'look', 'Open Home and club'],
     ['settings/hardware', 'hardware', 'Open Timing Hardware'],
-    ['settings/director', 'director', 'Open Race Director'],
-    ['settings/sharing', 'network', 'Open Share the race'],
-    ['settings/calculations', 'calculations', 'Open Calculations'],
+    ['settings/director', 'director', 'Open Rally Director'],
+    ['settings/sharing', 'network', 'Open Share the rally'],
+    ['settings/scoring', 'scoring', 'Open Scoring explained'],
     ['settings/transfer', 'transfer', 'Open Backups and storage'],
     ['settings/packs', 'contentpacks', 'Open Content Packs'],
     ['settings/plugins', 'pluginrules', 'Open Plugins'],
@@ -169,7 +190,8 @@ const HelpViewLib = (function (root: any) {
     'step-tracks': { tab: 'database', sub: 'tracks' },
     'step-drivers': { tab: 'database', sub: 'drivers' },
     'step-setups': { tab: 'setup', setupSub: 'setups' },
-    'step-race': { tab: 'home' }
+    'step-race': { tab: 'home' },
+    demo: { demo: 'yes' } // (the demo rally in Hall Control: SetupWizard.demo)
   };
   const ROUTE_LABEL: Record<string, string> = {};
   PAGE_LIST.forEach(([k, id, label]) => {
@@ -190,10 +212,11 @@ const HelpViewLib = (function (root: any) {
     network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
   };
   const RELATED = {
-    fuel: ['calculations'],
     laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
     tyrewear: ['customtyres', 'tyretemperature'],
-    hardware: ['arduino', 'slotforgemega'],
+    hardware: ['stagetiming', 'rallyboard'],
+    rallyboard: ['rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety'],
+    stagetiming: ['rallyboard'],
     widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
   };
   function fuelExample(tank: string | number, burn: string | number, rate: string | number) {
@@ -282,7 +305,7 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);

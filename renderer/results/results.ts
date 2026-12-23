@@ -549,6 +549,7 @@ const RallyResultsLib = (function (root: any) {
       champOf = f;
       champ = null;
     },
+    csvStyle,
     session: () => session,
     book: () => (session ? book() : null),
     page: () => page

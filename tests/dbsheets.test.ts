@@ -83,60 +83,44 @@ test('the header and the rail of a track, a driver and a team', () => {
   assert.deepEqual(S.describe('teams', { name: 'QA Racing' }, { members: () => [] }).ready, { ok: false, text: 'No drivers yet' });
 });
 
-test('the record from the saved results: races, wins, best lap and its track, laps, track records', () => {
-  const sessions = [
-    {
-      trackId: 't1',
-      trackName: 'Club Oval',
-      sessionType: 'race',
-      date: '2026-10-01',
-      standings: [
-        { driverId: 'a', pos: 1, best: 5000, laps: 10, driverName: 'Anna' },
-        { driverId: 'b', pos: 2, best: 5100, laps: 10, driverName: 'Bjorn' }
-      ]
-    },
-    {
-      trackId: 't2',
-      trackName: 'Test Oval',
-      sessionType: 'practice',
-      date: '2026-09-01',
-      standings: [{ driverId: 'a', pos: 1, best: 1206, laps: 4, driverName: 'Anna' }]
-    },
-    {
-      trackId: 't1',
-      trackName: 'Club Oval',
-      sessionType: 'race',
-      date: '2026-11-01',
-      standings: [{ driverId: 'b', pos: 1, best: 5200, laps: 9 }]
-    }
-  ];
-  assert.deepEqual(S.recordOf('drivers', 'a', sessions), {
-    races: 2,
-    wins: 1,
-    best: 1206,
-    bestTrack: 'Test Oval',
-    laps: 14,
-    first: '2026-09-01',
-    records: 2,
-    holder: ''
-  });
-  const t = S.recordOf('tracks', 't1', sessions);
-  assert.equal(t.races, 2);
-  assert.equal(t.best, 5000);
-  assert.equal(t.holder, 'Anna');
-  assert(S.recordHtml('drivers', 'Anna', S.recordOf('drivers', 'a', sessions)).includes('2 track records'));
-  assert(S.recordHtml('drivers', 'Zed', S.recordOf('drivers', 'z', sessions)).includes('Zed has no saved race yet.'));
+test('the record from the rallies: stage runs, stage and class wins, records held; a stage with its holder', () => {
+  (global as typeof globalThis & { RallyUnits: unknown }).RallyUnits = require('../renderer/rally/units.js');
+  const asked: unknown[] = [],
+    book = {
+      current: [
+        { stageId: 't1', classId: 'mo', us: 41520000, driverName: 'Other row' },
+        { stageId: 't1', classId: '', us: 41520000, driverName: 'Anna' }
+      ],
+      stageStats: (id: string) => (id === 't1' ? { runs: 25, events: 3 } : { runs: 0, events: 0 }),
+      figures: (key: string, id: string | string[]) => {
+        asked.push([key, id]);
+        const none = !id.length || id === 'z';
+        return { runs: none ? 0 : 15, events: none ? 0 : 3, stageWins: 6, classWins: 1, held: 5, firstWall: Date.UTC(2026, 9, 27) };
+      }
+    };
+  const a = S.recordOf('drivers', { id: 'a' }, book);
+  assert.deepEqual([a.runs, a.events, a.stageWins, a.classWins, a.records], [15, 3, 6, 1, 5]);
+  S.recordOf('teams', { id: 'T', drivers: ['a', 'b'] }, book);
+  assert.deepEqual(asked[1], ['driverId', ['a', 'b']], 'a team: the runs of its drivers');
+  const t = S.recordOf('tracks', { id: 't1' }, book);
+  assert.deepEqual([t.runs, t.events, t.record, t.holder], [25, 3, '41.52', 'Anna'], 'the overall record');
+  const h = S.recordHtml('drivers', 'Anna', a);
+  assert(h.includes('<small>Stage wins</small><b class="ts-purple">6</b>') && h.includes('of 3 rallies') && h.includes('since Oct 2026'));
+  assert(S.recordHtml('drivers', 'Zed', S.recordOf('drivers', { id: 'z' }, book)).includes('Zed has no stage run yet.'));
+  assert(S.underRail('tracks', t).includes('25 runs · 3 rallies') && S.underRail('tracks', t).includes('Record 41.52 · Anna'));
 });
 
 test('Delete a driver: what goes, Retire and Merge first, Delete only with the name typed', () => {
-  const h = S.deleteDriverHtml('Anna', { races: 17, laps: 230, records: 2 });
+  const h = S.deleteDriverHtml('Anna', { runs: 17, events: 4, records: 2 });
   assert(
-    h.includes('<h3>Delete Anna?</h3>') && h.includes('<small>Races</small><b>17</b>') && h.includes('<small>Track records</small><b>2</b>')
+    h.includes('<h3>Delete Anna?</h3>') &&
+      h.includes('<small>Stage runs</small><b>17</b>') &&
+      h.includes('<small>Records held</small><b>2</b>')
   );
   assert(h.indexOf('data-del-pick="retire"') < h.indexOf('data-del-pick="merge"'));
   assert(h.includes('data-del-pick="delete" disabled'));
   assert(S.nameMatches(' anna ', 'Anna') && !S.nameMatches('Ann', 'Anna') && !S.nameMatches('', ''));
-  assert(!S.deleteDriverHtml('New', { races: 0, laps: 0, records: 0 }).includes(' disabled>'), 'a driver without results needs no name');
+  assert(!S.deleteDriverHtml('New', { runs: 0, events: 0, records: 0 }).includes(' disabled>'), 'a driver without results needs no name');
   const mgr = code('renderer/database/manager.js');
   assert(has(mgr, "if (pick === 'retire') return garageRetire([it], true);"));
   assert(has(mgr, 'manager.act = gxAct;'));

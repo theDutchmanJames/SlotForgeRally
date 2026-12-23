@@ -55,7 +55,9 @@ declare namespace SF {
     us: number | null;
     measuredUs: number | null;
     penalties: { label: string; us: number; removed: boolean }[];
-    effects: { label: string; us: number }[];
+    effects: { label: string; us: number; kind?: string }[];
+    /** effects of a Show only system: they are in no time (left out when there are none) */
+    shown?: { label: string; us: number; kind?: string }[];
     pos: number | null;
     classPos: number | null;
     /** cars with a result on this stage */
@@ -242,6 +244,8 @@ declare namespace SF {
     M: boolean;
     R: boolean;
     penaltyUs: number;
+    /** the effects of the game systems on this run: count = they are in the time, show = they are only shown */
+    fx?: { how: 'count' | 'show'; us: number; label: string };
   }
   interface RallyFrameChampRow {
     id: string;
@@ -330,6 +334,8 @@ declare namespace SF {
     feed: RallyFrameFeed[];
     /** home practice: the runs of this session and the driver's personal best */
     practice: RallyFramePractice | null;
+    /** the rally game systems; null while they are all off */
+    game: RallyFrameGame | null;
   }
   interface RallyFrameFeed {
     id: string;

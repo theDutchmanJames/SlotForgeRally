@@ -207,7 +207,7 @@ const TimingLib = (function (root: any) {
     const info = Number.isFinite(row.gapMs) ? { lead: row.gapMs } : index >= 0 && !leader.virtualRival ? gapsOf(S)[index] : null,
       stats = lapStats(S, leader),
       Est = typeof module !== 'undefined' ? require!('./estimates.js') : root.Estimates,
-      policy = Est.policy(S.eng.cfg?.calculations?.estimates || {}), // (App Settings › Calculations: the leader's median or average lap, of which laps)
+      policy = Est.policy(S.eng.cfg?.calculations?.estimates || {}), // (estimates.ts: the leader's median or average lap, of which laps)
       key = policy.gapMethod + policy.gapWindow;
     // The statistics object lasts for this paint only; non-frame calls get a fresh object.
     let estimates = gapBenchmarks.get(stats);

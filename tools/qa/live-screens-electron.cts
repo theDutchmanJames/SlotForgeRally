@@ -388,11 +388,14 @@ async function go(win: Electron.BrowserWindow) {
     const f=()=>{frames++;if(on)requestAnimationFrame(f)};requestAnimationFrame(f);await new Promise(r=>setTimeout(r,4000));on=false;po.disconnect();`;
   // (a long task here can also be another program that has the processor: the load of the whole computer stands beside it, and a disturbed look is taken again)
   const busy = () => os.cpus().reduce((n: { idle: number; all: number }, c: ReturnType<typeof os.cpus>[number]) => ({ idle: n.idle + c.times.idle, all: n.all + (Object.values(c.times) as number[]).reduce((x: number, y: number) => x + y, 0) }), { idle: 0, all: 0 }); // prettier-ignore
-  // What runs in a long task of the main window: from the trace of its main thread, how long it took, how long the thread really had the processor in it,
+  // What runs in a long task of a window: from the trace of its main thread, how long it took, how long the thread really had the processor in it,
   // and the functions and events that took the most of it. A task of which the thread itself worked over 50 ms is ours in every look.
-  const page = main!.webContents.getOSProcessId();
-  async function traced<T>(f: () => Promise<T>): Promise<{ value: T; tasks: { ms: number; worked: number | null; at: string }[] }> {
-    const dbg = main!.webContents.debugger,
+  async function traced<T>(
+    of: Electron.BrowserWindow,
+    f: () => Promise<T>
+  ): Promise<{ value: T; tasks: { ms: number; worked: number | null; at: string }[] }> {
+    const page = of.webContents.getOSProcessId(),
+      dbg = of.webContents.debugger,
       all: any[] = []; // any: the events of a Chromium trace
     const mineToo = !dbg.isAttached();
     if (mineToo) dbg.attach('1.3');
@@ -452,7 +455,7 @@ async function go(win: Electron.BrowserWindow) {
     const {
       value: [perf, ...screens],
       tasks
-    } = await traced(() =>
+    } = await traced(main!, () =>
       Promise.all([
         run(`${watch}return {long,frames,running:HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length,phones:LiveHost.counts().phones,screens:LiveHost.counts().screens};`), // prettier-ignore
         ...[...live.values()].map(w => js(w, `${watch}return {long,frames};`))
@@ -470,6 +473,15 @@ async function go(win: Electron.BrowserWindow) {
     quiet ||= !perf.long.length && perf.frames > 120;
   }
   assert.ok(quiet, 'no long task over 50 ms in the main window');
+  // the live windows in the same way, one after the other (a trace is of one window)
+  for (const [i, w] of [...live.values(), ...live.values()].entries()) {
+    const t0 = busy(),
+      { value, tasks } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
+      t1 = busy();
+    console.log('LIVE', (i % live.size) + 1, JSON.stringify({ load: Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all))) + ' %', ...value })); // prettier-ignore
+    for (const t of tasks) console.log('LONG in live window', (i % live.size) + 1, JSON.stringify(t));
+    assert.ok(!tasks.some(t => t.worked !== null && t.worked > 50), 'no task of a live window works over 50 ms');
+  }
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
   // (the cars that finished during the looks: the next one goes)

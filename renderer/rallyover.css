@@ -102,6 +102,13 @@ html[data-theme='light'] .rov {
   line-height: 1.1;
   font-style: normal;
 }
+/* (in a small cell the name of the winner has the head to itself) */
+@container (max-width: 320px) {
+  .rov-hero > .rov-chips,
+  .rov-hero .rov-k {
+    display: none;
+  }
+}
 .rov-chip.win {
   border-color: var(--rw);
 }

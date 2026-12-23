@@ -161,17 +161,24 @@ const RunReviewLib = (function (root: any) {
       changed = d.mode === 'time' && !('error' in c) ? T.time((c.value as { us: number }).us, how) : d.mode === 'max' ? T.time(S.runCfg(cfg).maxUs, how) : d.mode === 'dnf' ? 'DNF' : d.mode === 'void' ? 're-run' : '', // prettier-ignore
       marks = [r?.marks?.M || (d.mode === 'time' && !hasTime(x)) ? '<span class="rh-mtag">M</span> manual' : '', r?.marks?.R ? 'R re-run' : '', r?.marks?.edited ? 'edited' : ''].filter(Boolean); // prettier-ignore
     const pens = r?.penalties || [];
-    const notes = run.attempts.flatMap(y => y.notes);
+    const m = cfg.stage.lengthM > 0 ? S.distanceM(cfg.stage) : 0,
+      speed = typeof Speed !== 'undefined' && r?.status === 'ok' && r.measuredUs ? Speed.stageSpeed(m, r.measuredUs / 1e6, cfg.stage.scale, (typeof state !== 'undefined' && state.settings) || {}) : ''; // prettier-ignore
+    const notes = run.attempts.flatMap(y => y.notes),
+      fx = r?.effects || [];
     return `<div class="rh-runsum" style="--sc:${T.colourOf(cfg.stage)}">${T.face(sc.photo(e.driverId))}<div><b>${T.plate(e.no)} ${esc(T.nameOf(e))}</b><small>${esc([practice ? 'Practice done' : 'No practice', { standing: 'standing start', flying: 'flying start', power: 'start on power', manual: 'started by hand' }[cfg.run.startType], others.length ? T.plural(others.length, 'earlier attempt') : '', run.accepted ? 'accepted' : 'not accepted yet'].filter(Boolean).join(' · '))}</small></div></div>
 <div class="rh-tm"><div><small>${r?.marks?.M ? 'Typed' : 'Measured'}</small><b>${changed ? `<s>${esc(was)}</s>` : esc(r?.measuredUs ? T.time(r.measuredUs, how) + (r.status === 'MT' ? ' MT' : '') : was)}</b></div><div><small>${changed ? 'New time' : 'Stage time'}</small><b class="${changed ? 'rh-warn' : ''}">${esc(changed || was)}</b></div><div><small>Marked</small><b>${marks.join(', ') || '–'}</b></div></div>
-<div class="rh-eye">Beams as the board saw them</div>${chart(x, cfg, how)}<p class="muted">${esc(story(x, cfg))}</p>
-${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.removed ? '<s>' : ''}${mono(T.gap(p.us, how))} ${esc(p.label)}${p.removed ? '</s> removed' : ''}</p>`).join('')}` : ''}
+${speed ? `<p class="muted">Average ${mono(speed)}</p>` : ''}<div class="rh-eye">Beams as the board saw them</div>${chart(x, cfg, how)}<p class="muted">${esc(story(x, cfg))}</p>
+${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.removed ? '<s>' : ''}${mono(T.gap(p.us, how))} ${esc(p.label)}${p.removed ? '</s> removed' : p.counted === false ? ' · show only, not counted' : ''}</p>`).join('')}` : ''}
+${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh-fx">${fx.map(f => `<span class="${f.counted ? 'rh-cnt' : ''}"${f.counted ? '' : ' title="Show only: it changes no time"'}>${esc(f.label)} ${mono(T.gap(f.us, how))}${f.counted ? '' : ' not counted'}</span>`).join('')}</p>` : ''}
 <div class="rh-eye">Marshal notes</div>${notes.length ? notes.map(n => `<p>"${esc(D.noteWord(n))}" · ${esc(n.by)}, ${T.hm(n.wall)}</p>`).join('') : '<p class="muted">None.</p>'}
 <details><summary>Every crossing (${x.attempts.find(y => y.n === a?.n)?.crossings.length || 0})</summary>${crossings(x, how)}</details>`;
   }
   const hasTime = (x: Detail) => !!x.result && x.result.status !== null && x.result.measuredUs !== null && x.result.status === 'ok';
 
   // ---- the right side ----
+  // the seconds of App Settings › Rally Director
+  const steps = (): number[] =>
+    typeof AdjustPad !== 'undefined' && typeof state !== 'undefined' ? AdjustPad.valuesOf(state.settings || {}, 'time') : [5, 10, 30];
   function chips(list: readonly string[], on: string, name: string): string {
     return `<span class="rh-chips">${list.map(t => `<button type="button" class="rh-chip${t === on ? ' rh-on' : ''}" data-${name}="${esc(t)}" aria-pressed="${t === on}">${esc(t)}</button>`).join('')}</span>`;
   }
@@ -191,6 +198,7 @@ ${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.remo
     else if (d.mode === 'penalty')
       body =
         (pens.length ? row('Now', `<span class="rh-chips">${pens.map(p => `<button type="button" class="rh-chip${d.remove === p.id ? ' rh-on' : ''}" data-remove="${esc(p.id)}">Remove ${esc(p.label.toLowerCase())} ${mono(T.gap(p.us, how))}</button>`).join('')}</span>`) : '') + // prettier-ignore
+        row('Steps', `<span class="rh-chips">${steps().map(s => `<button type="button" class="rh-chip${!d.remove && d.penalty === s ? ' rh-on' : ''}" data-pen="${s}" aria-pressed="${!d.remove && d.penalty === s}">${mono('+' + s)} s</button>`).join('')}</span>`) + // prettier-ignore
         row('Penalty', `<span class="rh-tin"><span class="rh-step"><button type="button" data-step="-1" aria-label="Less">−</button><b>${d.remove ? '0.00' : d.penalty.toFixed(2)}</b><button type="button" data-step="1" aria-label="More">+</button></span><span class="muted">s${d.penalty < 0 && !d.remove ? ' · a bonus' : d.remove ? ' · was ' + esc(T.gap(pens.find(p => p.id === d.remove)?.us, how)) : ''}</span></span>`); // prettier-ignore
     else if (d.mode === 'void')
       body = `<div class="rh-flag"><span class="rh-fb">${T.ico('rotation', 20) || '↻'}</span><div><b>Car ${e.no} runs Stage ${x.run.stage} again.</b><p class="muted">The old run stops counting but stays in the audit trail. The desk goes to <i>Void · re-run</i> and calls car ${e.no} when you are ready.</p></div></div>`;
@@ -339,6 +347,7 @@ ${pens.length ? `<div class="rh-eye">Penalties</div>${pens.map(p => `<p>${p.remo
       else if (v.from) set({ from: v.from as Draft['from'] });
       else if (v.reason) set({ reason: v.reason }, 'reason');
       else if (v.remove) set({ remove: draft.remove === v.remove ? null : v.remove });
+      else if (v.pen) set({ remove: null, penalty: Number(v.pen) });
       else if (v.step) set({ remove: null, penalty: draft.remove ? Number(v.step) : draft.penalty + Number(v.step) });
       else if (v.more) set({ more: /^\d+$/.test(v.more) ? Number(v.more) : (v.more as 'DNS') });
     });

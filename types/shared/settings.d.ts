@@ -13,6 +13,11 @@ declare namespace SF {
     pictureQuality?: string;
     distanceUnit?: string;
     speedUnit?: string;
+    /** times where no rulebook says it (speed.ts timesOf): the decimals, and rounded or cut off */
+    timeDp?: number;
+    timeShow?: 'round' | 'truncate';
+    /** the speed of a stage: of a real car (times the scale; not set), or of the model */
+    speedKind?: 'scale' | 'model';
     rules?: string;
     // the Home page
     homeHeader?: string;
@@ -34,7 +39,7 @@ declare namespace SF {
     // (assignments: typed with the renderer, types/renderer/state.d.ts: its shape is made of the page's types)
     /** per race setup: the heats edited by hand (landing.ts), kept while the plan they were made from (key) is the same */
     heatEdits?: Record<string, HeatEditSetting>;
-    /** the race estimates of App Settings › Calculations; read only through estimates.ts policy, which checks it */
+    /** the race estimates of the lap race; no page changes them any more; read only through estimates.ts policy, which checks it */
     raceEstimates?: unknown;
     /** per race setup: the seed its heats are drawn with (heats.ts newSeed) */
     heatSeeds?: Record<string, number>;
@@ -61,13 +66,6 @@ declare namespace SF {
     tmLaneMap?: number[];
     tmNC?: boolean;
     tmRelayNC?: boolean;
-    mgBoard?: 'mega' | 'nano' | 'uno'; // the board of the SlotForge (guide) sketch: SlotForge Mega, Nano or Uno (Hardware.megaName)
-    /** (2026-12) the SlotForge Mega (megaui.ts): connect by itself, the virtual Mega, the remembered board, and the guide choice on its page */
-    mgAuto?: boolean;
-    mgVirtual?: boolean;
-    mgDevice?: { vid: number; pid?: number };
-    mgLanes?: number;
-    mgParts?: { sectors?: boolean; laneCalls?: boolean; central?: boolean; yellow?: boolean; startLight?: boolean; flags?: boolean };
     dsType?: string;
     /** the DS interface that was connected last (dsui.ts), so it connects by itself */
     dsDevice?: { vid: number; pid?: number };
@@ -96,6 +94,8 @@ declare namespace SF {
     viewSettings?: unknown;
     /** the first-start guide: its progress, or how it ended (setupwizard.ts) */
     setupGuide?: SetupGuideSetting | 'done' | 'skipped';
+    /** which car a driver drives in a class (setupwizard.ts, Cars & classes): driver id, class id, car id */
+    driverCars?: Record<string, Record<string, string>>;
     /** the race systems a club hides from the race setup (editor.ts) */
     setupHidden?: string[];
     /** the size of the Race Control monitor (racecontrol.ts sizeOf) */
@@ -127,10 +127,7 @@ declare namespace SF {
   interface SetupGuideSetting {
     step?: number;
     v?: number;
-    trackId?: string;
-    driverIds?: string[];
-    carIds?: string[];
-    audio?: { preset: string; voice: string; setId: string; own: string; none: boolean };
+    audio?: { preset?: string; setId?: string };
   }
   /** the automatic backups (transferui.ts; read by auto-backup.ts config, which falls back on each field) */
   interface AutoBackupSetting {

@@ -18,6 +18,7 @@ const say: (m: string, c: unknown, ...more: unknown[]) => void = (m, c, ...more)
 const read = (f: string) => (f.startsWith('renderer/') ? require('./source.cjs').code(f) : fs.readFileSync(R + f, 'utf8')); // (a renderer file with its parts in renderer/<name>/)
 const plain = (h: string) =>
   h
+    .replace(/<svg[^]*?<\/svg>/g, '') // (a drawing is not text to read)
     .replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
@@ -34,8 +35,12 @@ const src =
     'renderer/hwdesk.js',
     'renderer/hwdeskview.js',
     'renderer/dsui.js',
-    'renderer/megaui.js',
-    'renderer/megalink.js',
+    'renderer/rallyboard.js',
+    'renderer/rallyboardui.js',
+    'renderer/rallyboardpage.js',
+    'renderer/stagehw.js',
+    'renderer/stagehwview.js',
+    'renderer/rallylink.js',
     'renderer/transferui.js',
     'renderer/themeui.js',
     'renderer/audioedit.js',
@@ -260,7 +265,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-      names = ['Connect & use', 'None', 'Trackmate Interface', 'SlotForge Nano', 'Use the virtual Mega', 'Start race'];
+      names = ['Connect & use', 'None', 'Trackmate Interface', 'DS Electronics', 'Start race'];
     say(
       '1.39.0 (2.4.0: Connect & use): the Timing hardware folder explains the choice on the Timing Hardware overview: its name and its options are the real ones (one at a time, green or red, the question at Start race)',
       has(names).length === 0 &&
@@ -268,25 +273,25 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
         /one at a time/i.test(f('hardware')) &&
         /red/.test(f('hardware')) &&
         /start anyway/i.test(f('hardware')) &&
-        ['None', 'Trackmate Interface', 'SlotForge Mega'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
+        ['None', 'Trackmate Interface', 'DS Electronics'].every((n, i) => require('../renderer/hardware.js').TIMING[i][1].startsWith(n))
     );
   }
   const tiles = ['Race timing', 'Leaderboard', 'Race results', 'Driver stats', 'Database', 'Racing rules', 'Race Director'];
   {
     const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body),
-      names = ['SlotForge Nano', 'SlotForge Uno', 'Download the sketch', 'Start from the guide', 'Find a wire']; // (1.1.0: the guide's Nano and Uno)
+      names = ['Add a device', 'Board & pins', 'Find the beam', 'Find the sensors', 'Save to the board', 'Outputs test', 'Power back on', 'Try a virtual one'];
     say(
-      '1.37.0: the SlotForge Nano and Uno folder is right after Timing hardware, and names the buttons of their page, which all exist there',
-      folders.findIndex((x: HelpTestFolder) => x.id === 'arduino') === folders.findIndex((x: HelpTestFolder) => x.id === 'hardware') + 1 &&
-        has(names).length === 0 &&
-        real(names).length === 0 &&
-        f('hardware').includes('SlotForge Nano')
+      'the Rally board has its article, before the wiring of every kind of board, and it names the real buttons',
+      has(names).length === 0 && real(names.map(n => n.replace('&', '&amp;')).filter(n => !/&amp;/.test(n))).length === 0 && f('rallyboard').includes('Save to the board')
     );
+    const K = require('../renderer/rallylink.js'),
+      raw = (id: string) => folders.find((x: HelpTestFolder) => x.id === id).body;
     say(
-      '...and the guide\'s two layouts it names are the ones the app builds for an Uno or Nano (layout A on D4-D7 for sectors, layout B up to 8 lanes)',
-      /layout A/.test(f('arduino')) && /layout B/.test(f('arduino')) && /D4-D7/.test(f('arduino')) &&
-        require('../renderer/megalink.js').layout(2, { sectors: true }, 'uno').D4?.role === 'sector1' &&
-        require('../renderer/megalink.js').layout(8, {}, 'nano').D9?.role === 'finish'
+      '...and the pins of the wiring articles are the ones of the ready-made layouts, with a drawing',
+      ([['rallywiremega', 'mega', 'hall'], ['rallywirenano', 'nano', 'laps2'], ['rallywireesp', 'esp32', 'esp2']] as const).every(([id, board, key]) => {
+        const l = K.readyLayouts(board).find((x: { key: string }) => x.key === key).layout;
+        return raw(id).includes('<svg class="rbd-draw"') && l.slots.every((s: { inputs: Record<string, { pin: string }>; outputs: Record<string, { pin: string }> }) => [...Object.values(s.inputs), ...(s.outputs.power ? [s.outputs.power] : [])].every(p => f(id).includes(K.pinLabel(p.pin).replace(/ \(.*/, ''))));
+      })
     );
   }
   say(
@@ -906,7 +911,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   );
   say(
     '1.72.0: ...the lane cards are the Race Director (the standard), and the Lane cards help says the folders come back: Adjust, Penalties, Damage and Car Failures',
-    f('lanecards').includes('Race Director view') &&
+    f('lanecards').includes('Rally Director, Lap race') &&
       ['Adjust', 'Penalties', 'Damage', 'Car Failures'].every(x => f('lanecards').includes(x))
   );
   say(
@@ -943,7 +948,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
       'penalty points, damage points, time, laps, championship points',
       'during the race',
       'Undo',
-      'App Settings, Race Director'
+      'App Settings, Rally Director'
     ].every(t => f('director').includes(t))
   );
   say(
@@ -1043,7 +1048,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
     '1.17.0: the Home folder explains the lane colours, the start lights, the band with its lights and the cards on the right',
     home.includes('colour') &&
       home.includes('start lights') &&
-      home.includes('Trackmate') &&
+      home.includes('timing hardware') &&
       home.includes('audio set') &&
       home.includes('record to beat') &&
       home.includes('last race') &&
@@ -1085,7 +1090,7 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
   const dr = plain(folders.find((x: HelpTestFolder) => x.id === 'director').body); // 1.20.0
   say(
     'Race Director help places pad configuration in App Settings',
-    dr.includes('Values and layout: App Settings, Race Director') && !dr.includes('A race setup can have pad values of its own')
+    dr.includes('Values and layout: App Settings, Rally Director') && !dr.includes('A race setup can have pad values of its own')
   );
   say(
     'the current Race Setup has no retired Adjust Pads group',

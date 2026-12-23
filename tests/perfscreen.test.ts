@@ -1155,12 +1155,12 @@ const rows = (...ids: number[]) => ids.map(i => ({ driverId: 'd' + i, carId: 'c'
       'full screen widgets'
     ];
     say(
-      'the screen update tells where its time goes: the parts of an update are in the figures (the biggest twelve at most, all of them named parts of the update, the widgets and the state among them)',
+      'the screen update tells where its time goes: the parts of an update are in the figures (the biggest twelve at most, all of them named parts of the update; a list that is not full has the widgets and the state)',
       names.length >= 8 &&
         names.length <= 12 &&
         names.every((n: string) => KNOWN.includes(n)) &&
-        names.includes('widgets') &&
-        names.includes('state') &&
+        // (the twelve that took longest: only a list that is not full must hold every part)
+        (names.length === 12 || (names.includes('widgets') && names.includes('state'))) &&
         new Set(names).size === names.length
     );
     say(

@@ -4,7 +4,8 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather'] as const; // prettier-ignore
+// (effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
 type Part = (typeof PARTS)[number];
 
 // what the pages of livephones.ts read (tests/rallycut.test.ts draws every page from its cut and from the whole frame: the same page)
@@ -31,7 +32,7 @@ const WIDGET: Record<string, readonly Part[]> = {
   raprov: ['run', 'last', 'turn', 'rows', 'records'],
   rastageinfo: ['records', 'device', 'practice'],
   rastagecard: ['run', 'turn', 'best', 'records'],
-  raresult: ['last', 'rows'],
+  raresult: ['last', 'rows', 'effects'],
   racar: ['run', 'turn'],
   rastate: ['run', 'turn'],
   ranext: ['turn'],
@@ -44,7 +45,7 @@ const WIDGET: Record<string, readonly Part[]> = {
   racontrol: ['run'],
   rawall: ['best', 'records', 'slot', 'standings', 'cells', 'awards'],
   raleaders: ['best', 'standings'],
-  ramatrix: ['run', 'standings', 'cells'],
+  ramatrix: ['run', 'standings', 'cells', 'effects'],
   rastageresults: ['turn', 'rows'],
   raonstage: ['run', 'turn', 'best', 'records', 'slot'],
   rabanner: ['standings'],
@@ -64,12 +65,19 @@ const WIDGET: Record<string, readonly Part[]> = {
   rahardware: ['run', 'device', 'power'],
   rapbests: ['records', 'practice'],
   raruns: ['practice'],
-  raghost: ['run', 'best', 'practice']
+  raghost: ['run', 'best', 'practice'],
+  rafuel: ['run', 'turn', 'fuel'],
+  ratyres: ['run', 'turn', 'tyres'],
+  radamage: ['run', 'turn', 'damage'],
+  raweather: ['run', 'slot', 'rotation', 'weather']
 };
+// (Fuel Load as a service card reads the service and not the tank)
+const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['device', 'power', 'commands'].includes(p));
+const VALUES: readonly Part[] = PARTS.filter(p => !['device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather'].includes(p)); // prettier-ignore
 let timing: Set<string> | null = null;
-const partsOf = (w: { type: string }): readonly Part[] => {
+const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly Part[] => {
+  if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
   if (Object.hasOwn(WIDGET, w.type)) return WIDGET[w.type];
   const A = require('./renderer/rallyadapt') as { VALUE: string; KINDS: Record<string, unknown> };
   timing ||= new Set([A.VALUE, ...Object.keys(A.KINDS)]);
@@ -83,10 +91,30 @@ const FINISH = ['rastageinfo', 'rastate', 'raresult', 'rasplitbar', 'rastageresu
 const NO_LIGHTS = { startUs: null, green: false, jump: false } as const;
 // (only what is named here goes out: a field that a later version adds to the frame stays home until it has its part)
 const STAGE = ['stage', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands'] as const; // prettier-ignore
+// a result without what the game systems did to it
+function plainResult<R extends SF.RallyFrameResult>(r: R): R {
+  const { shown: _shown, ...rest } = r;
+  return { ...rest, effects: [] } as unknown as R;
+}
+const plainCells = (all: Frame['cells']): Frame['cells'] => (Object.values(all).some(l => l.some(c => c.fx)) ? Object.fromEntries(Object.entries(all).map(([id, l]) => [id, l.map(({ fx: _fx, ...c }) => c)])) : all); // prettier-ignore
+// (that there was a service, and how long the repairs took, is on the other cards too: the rest of it only for the service card)
+const visited = (v: NonNullable<SF.RallyFrameGameCar['service']>, repairs: boolean) => ({ loop: 0, open: false, chosen: true, tyres: '', newSet: false, fuelL: 0, repairs: [], min: { tyres: 0, fuel: 0, repairs: repairs ? v.min.repairs : 0 }, minutes: 0, lateMin: 0, penaltySec: 0 }); // prettier-ignore
+/** the game systems, of which only the parts that are asked for; null when there is none */
+function cutGame(g: SF.RallyFrameGame, has: (p: Part) => boolean): SF.RallyFrameGame | null {
+  const car = (['fuel', 'tyres', 'damage', 'service'] as const).filter(has),
+    weather = has('weather');
+  if (!car.length && !weather) return null;
+  const cars = Object.fromEntries(Object.entries(g.cars).map(([id, c]) => [id, { next: c.next, fuel: has('fuel') ? c.fuel : null, tyres: has('tyres') ? c.tyres : null, puncture: has('tyres') ? c.puncture : null, damage: has('damage') ? c.damage : null, service: has('service') ? c.service : c.service && visited(c.service, has('damage')) }])); // prettier-ignore
+  return { modes: g.modes, seed: weather ? g.seed : 0, random: g.random, equalDraw: g.equalDraw, budgetMin: g.budgetMin, dry: g.dry, drySec: g.drySec, heavy: g.heavy, weatherBy: g.weatherBy, cars: car.length ? cars : {}, weather: weather ? g.weather : [] }; // prettier-ignore
+}
 function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   const out = Object.fromEntries(STAGE.filter(k => k in s).map(k => [k, s[k]])) as unknown as Stage;
   if (!has('run')) Object.assign(out, { run: null, lights: { ...s.lights, ...NO_LIGHTS } });
   if (!has('last')) out.last = null;
+  if (!has('effects')) {
+    if (out.last) out.last = plainResult(out.last);
+    if (out.run?.result) out.run = { ...out.run, result: plainResult(out.run.result) };
+  }
   if (!has('turn')) Object.assign(out, { group: null, waiting: null, lateMin: null, order: [], next: [], nextGroup: null });
   if (!has('rows')) out.rows = [];
   if (!has('best')) Object.assign(out, { best: null, classBest: {} });
@@ -100,7 +128,7 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
 function cutter(parts: readonly Part[]) {
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
-  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice'].includes(p))) set.add('cars'); // (a list names its cars)
+  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather'].includes(p))) set.add('cars'); // (a list names its cars)
   const WHO = ['nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
   let cars: { from: Frame['cars']; to: Frame['cars'] } | null = null;
   // (who the drivers are, from the Database: only where a widget shows it)
@@ -112,6 +140,18 @@ function cutter(parts: readonly Part[]) {
     return cars.to;
   };
   const NONE = { cars: {}, cells: {}, awards: [], feed: [], standings: { overall: [], blocks: [], classes: {}, groups: {} } };
+  // (the same part of the same frame is the same object; one that comes out the same again too)
+  const once = <T extends object>(f: (v: T) => T | null) => {
+    let last: { from: T; to: T | null } | null = null;
+    return (from: T): T | null => {
+      if (last?.from === from) return last.to;
+      const to = f(from);
+      last = { from, to: last && JSON.stringify(last.to) === JSON.stringify(to) ? last.to : to };
+      return last.to;
+    };
+  };
+  const game = once((g: SF.RallyFrameGame) => cutGame(g, has)),
+    cells = once(plainCells);
   let was: { from: Stage; to: Stage }[] = [],
     standings: { from: Frame['standings']; to: Frame['standings'] } | null = null;
   // (a field that is the same in both is the old object, also the ones that are empty here)
@@ -144,11 +184,12 @@ function cutter(parts: readonly Part[]) {
       slot: has('slot') ? f.slot : null,
       rotation: has('rotation') ? f.rotation : null,
       standings: standings.to,
-      cells: has('cells') ? f.cells : NONE.cells,
+      cells: !has('cells') ? NONE.cells : has('effects') ? f.cells : cells(f.cells)!,
       awards: has('awards') ? f.awards : NONE.awards,
       champ: has('champ') ? f.champ : null,
       feed: has('feed') ? f.feed : NONE.feed,
       practice: has('practice') ? f.practice : null,
+      game: f.game && game(f.game),
       stages: next.map(x => x.to)
     };
   };
@@ -171,5 +212,5 @@ const ofScreen = (screen: SF.LiveScreen, layouts: readonly (SF.WidgetLayout | nu
 /** the layouts a screen can show, by id */
 const layoutsOf = (s: SF.LiveScreen): string[] => [...new Set([s.layout, ...(s.playlist ? s.items.map(x => x.layout) : []), ...(s.between === 'standings' ? ['rally-standings'] : [])])]; // prettier-ignore
 
-module.exports = { PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, cutter, ofPages, ofScreen, layoutsOf };
+module.exports = { PARTS, PAGE, WIDGET, VALUES, FINISH, BETWEEN, partsOf, cutter, ofPages, ofScreen, layoutsOf };
 export type { Part }; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

@@ -87,5 +87,5 @@ test('the look changes ("Quiet Pages")', () => {
   assert(has(code('renderer/pluginsui.js'), '<div class="rr-empty plugin-empty ss-skip">'));
   const gp = code('renderer/generalpage.js');
   assert(has(gp, 's.hidden = shownTopics.length > 1 ? !shownTopics.includes(id) : id !== topic;'));
-  assert(has(gp, "sharing: { lead: 'Phones, tablets and other computers that follow the race.', all: true },"));
+  assert(has(gp, "sharing: { lead: 'Phones, tablets and other computers that follow the rally.', all: true },"));
 });

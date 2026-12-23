@@ -1,0 +1,227 @@
+// The Database pages of the rally (renderer/library/): the book of the club on the sample of DATA.md read from a real database, the Record Book with its
+// exports, the statistics, the stage library and the class page.
+const { test } = require('node:test'),
+  assert = require('node:assert/strict'),
+  { club } = require('./libraryscene.ts');
+const Book = require('../renderer/library/librarybook.js'),
+  Records = require('../renderer/library/libraryrecords.js'),
+  Cards = require('../renderer/library/librarycards.js'),
+  Classes = require('../renderer/library/libraryclasses.js'),
+  Stages = require('../renderer/library/librarystages.js'),
+  Look = require('../renderer/library/librarylook.js'),
+  Rec = require('../renderer/rallyrecords.js'),
+  Ev = require('../renderer/rally/event.js'),
+  S = require('../renderer/rally/stage.js');
+type Any = any; // stored records and what the pages make of them
+
+const LOOP = 'lapLoop/3/standing';
+/** the lists around the book, as librarypages.ts makes them */
+async function around(api: Any) {
+  const [tracks, classes, drivers, cars] = await Promise.all(['tracks', 'raceclasses', 'drivers', 'slotcars'].map(e => api.list(e)));
+  const stages = tracks.map((r: Any) => {
+    const s = Rec.stageOf(r);
+    return { id: r.id, name: r.name, line: '', variant: Rec.variantOf(S.cfgFor(s)) };
+  });
+  return { a: { stages, classes, now: (id: string) => stages.find((s: Any) => s.id === id)?.variant || '' }, drivers, cars };
+}
+const view = (o: object = {}) => ({ practice: false, only: 'all', q: '', at: null, ...o });
+const sec = (us: number | null) => (us === null ? null : us / 1e6);
+
+test('the club after the final: runs, wins, gaps and records of DATA.md, each from the engine', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall);
+    assert.equal(b.message, '');
+    assert.equal(b.runs.length, 125);
+    const car = b.figures('carId', 'car7');
+    assert.deepEqual(
+      [car.runs, car.stageWins, car.classWins, car.gapUs, car.held, car.heldOverall],
+      [8, 3, 1, 198750, 3, 1],
+      'the car of Lotte Visser'
+    );
+    const pieter = b.figures('driverId', 'pieter-jansen');
+    assert.deepEqual([pieter.runs, pieter.events, pieter.stageWins, pieter.wins, pieter.held, pieter.heldOverall], [15, 3, 6, 1, 5, 2]);
+    // several drivers together (a team): their runs, a rally once
+    const lotte = b.figures('driverId', 'lotte-visser'),
+      two = b.figures('driverId', ['pieter-jansen', 'lotte-visser']);
+    assert.deepEqual([two.runs, two.stageWins, two.events], [pieter.runs + lotte.runs, pieter.stageWins + lotte.stageWins, 3]);
+    // a stage has one winner a rally: nobody's win is counted twice, none is lost
+    const wins = b.runs.filter((r: Any) => r.win).length;
+    assert.equal(
+      [...new Set(b.runs.map((r: Any) => r.driverId))].reduce((n: number, d) => n + b.figures('driverId', d).stageWins, 0),
+      wins
+    );
+    // the record with its history
+    assert.deepEqual(
+      b.history('forest-loop', LOOP).map((r: Any) => [sec(r.us), r.days, r.byUs === null ? null : sec(r.byUs)]),
+      [
+        [41.52, 28, 0.46],
+        [41.98, 0, 0.63],
+        [42.61, 27, null]
+      ]
+    );
+    // the times of a stage
+    const s = b.stageStats('forest-loop', LOOP);
+    assert.deepEqual([s.runs, s.timed, s.events, sec(s.bestUs)], [25, 25, 3, 41.52]);
+    const steps = Cards.steps(s.times);
+    assert.equal(
+      steps.reduce((n: number, x: Any) => n + x.n, 0),
+      25,
+      'every time is in one bar'
+    );
+    // the championship
+    const c = b.championship((await api.list('championships'))[0], await api.list('rulebooks'));
+    assert.deepEqual(c.tables.drivers.rows.slice(0, 4).map((r: Any) => r.total), [70, 67, 51, 43]); // prettier-ignore
+  });
+});
+
+test('during the rally: runs count at once, wins and gaps wait for the final result; tonight against the record', async () => {
+  await club('now', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall);
+    assert.equal(b.runs.length, 89);
+    assert.equal(b.figures('driverId', 'pieter-jansen').stageWins, 4, 'of the two rallies before');
+    assert(b.runs.filter((r: Any) => !r.final).every((r: Any) => !r.win && !r.classWin));
+    assert.equal(b.tonight.stages.length, 5);
+    const { a, cars } = await around(api),
+      html = Records.page(b, a, view({ at: { stageId: 'forest-loop', variant: LOOP, classId: a.classes.find((c: Any) => c.name === 'Classic').id } }), cars); // prettier-ignore
+    assert.match(html, /Tonight's best in Classic: <b>42\.95<\/b> Jeroen Bakker, \+0\.34 to the record\./);
+  });
+});
+
+test('practice and simulated runs are never records or figures of the club', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const before = await Book.load(api, api.wall),
+      rows = await api.rallyEvents({ context: 'event' });
+    const input = await api.rallyStandingsInput(rows.find((r: Any) => r.state === 'final').eventId);
+    // (a rally whose runs came from the virtual hall)
+    const sim = Book.digest(rows[0], { ...input, runs: input.runs.map((r: Any) => ({ ...r, sim: true })) });
+    assert.equal(sim.runs.length, 0, 'simulated runs are left out');
+    assert.equal(sim.entries.length, 0);
+    assert(Book.digest(rows[0], input).runs.length > 0);
+    // (a simulated rally in the list of the storage)
+    Book.forget();
+    const asked: string[] = [],
+      b = await Book.load(
+        {
+          ...api,
+          rallyEvents: async () => rows.map((r: Any, i: number) => ({ ...r, simulated: i === 0 })),
+          rallyStandingsInput: (id: string) => (asked.push(id), api.rallyStandingsInput(id))
+        },
+        api.wall
+      );
+    assert(!asked.includes(rows[0].eventId) && b.digests.length === before.digests.length - 1);
+    // practice: a page of its own, not among the bests
+    const p = Book.make({ digests: [], records: [], bests: [], practice: [{ stageId: 's', variant: LOOP, driverId: 'd', carId: 'c', driverName: 'Anna', carName: 'Escort', us: 40e6, wall: 1 }] }); // prettier-ignore
+    assert.equal(p.bests({ stageId: 's' }).length, 0);
+    assert.equal(p.bests({ stageId: 's', practice: true }).length, 1);
+    Book.forget();
+  });
+});
+
+test('the Record Book: a row per stage, a cell per class; every time names its run; search and tonight', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall),
+      { a, cars } = await around(api),
+      m = Records.matrix(b, a, view(), cars);
+    assert.deepEqual(
+      m.rows.map((r: Any) => [r.name, ...r.cells.map((c: Any) => sec(c.us)), sec(r.all.us)]),
+      [
+        ['Forest Loop', 42.61, 41.98, 41.52, 41.52],
+        ['Quarry Climb', 25.88, 25.61, 25.7, 25.61],
+        ['Twin Ridge', 52.2, 51.4, 51.62, 51.4],
+        ['Snow Pass', 47.92, 47.05, 47.31, 47.05],
+        ['Harbour Sprint', 19.99, 19.97, 19.84, 19.84]
+      ]
+    );
+    assert(
+      b.current.every((r: Any) => r.runId && r.eventId),
+      'a record names its run'
+    );
+    assert.equal(Records.matrix(b, a, view({ q: 'sanne' }), cars).rows.length, 1);
+    // the file for a spreadsheet: every record with the ones before it
+    const rows = Records.csvRows(b, a, view(), cars);
+    assert.deepEqual(
+      rows.filter((r: Any) => r[0] === 'Forest Loop' && r[2] === 'Overall').map((r: Any) => [sec(r[3].us), r[4], r[8], r[9]]),
+      [
+        [41.52, 'Pieter Jansen', 'now', 28],
+        [41.98, 'Lotte Visser', 'before', 0],
+        [42.61, 'Jeroen Bakker', 'before', 27]
+      ]
+    );
+    // names that are a formula or HTML
+    const bad = { ...b, history: (...x: [string, string, string]) => b.history(...x).map((r: Any) => ({ ...r, driverName: '=HYPERLINK("x")', carName: '<img src=x>' })) }; // prettier-ignore
+    const text = Records.csv(Records.csvRows(bad, a, view(), cars), 'comma');
+    assert(!/(^|,)"?=/m.test(text) && text.includes("'=HYPERLINK"), 'a formula is text');
+    assert.match(Records.csv(rows, 'semicolon'), /;41,520;/, 'a comma in the number where the list goes by semicolons');
+    const evil = { ...b, record: (...x: [string, string, string]) => ({ ...b.record(...x), driverName: '<script>x</script>', carName: '"><img src=x>' }) }; // prettier-ignore
+    for (const html of [Records.paper(evil, a, view(), cars), Records.page(evil, a, view(), cars)])
+      assert(!/<script>x|<img src=x/.test(html) && html.includes('&lt;script&gt;'), 'escaped on the page and on paper');
+    assert.match(Records.paper(b, a, view(), cars), /41\.52.*Pieter Jansen/s);
+  });
+});
+
+test('statistics: sorted by any column, nobody without a run on top', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall),
+      { a, drivers, cars } = await around(api),
+      rows = Cards.statRows(b, a, 'drivers', drivers);
+    const top = Cards.sorted(rows, { by: 'stageWins', up: false })[0];
+    assert.equal(top.name, 'Pieter Jansen');
+    const html = Cards.overview(b, a, 'cars', cars, { by: 'stageWins', up: false }, 'lancia');
+    assert.match(html, /Lancia 037/);
+    assert.doesNotMatch(html, /Subaru/);
+    assert.match(Cards.detail(b, a, 'tracks', 'forest-loop', []), /How the times are spread/i);
+  });
+});
+
+test('a class: its rules in words, what stops it from being saved, and the engine checks the same rules', () => {
+  assert.equal(Classes.years({ yearTo: 1979 }), 'before 1980');
+  assert.equal(Classes.years({ yearFrom: 1980, yearTo: 1999 }), '1980–1999');
+  assert.equal(Classes.years({ yearFrom: 2000 }), '2000 and later');
+  assert.equal(Classes.years({}), 'any year');
+  assert.deepEqual([Classes.letters('Classic'), Classes.letters('80s & 90s'), Classes.letters('Modern')], ['C', '80', 'M']);
+  const others = [{ name: 'Classic' }];
+  assert.match(Classes.problem({ name: ' classic ' }, others), /already/);
+  assert.match(Classes.problem({ name: '' }, others), /name/);
+  assert.match(Classes.problem({ name: 'X', yearFrom: 2000, yearTo: 1990 }, others), /after/);
+  assert.match(Classes.problem({ name: 'X' }, others, 'before'), /year/);
+  assert.equal(Classes.problem({ name: 'X', yearTo: 1979 }, others), '');
+  // the three rules the class page adds
+  const cls = Rec.classOf({ id: 'k', name: 'K', yearTo: 1979, magnets: 'no', motorType: 'inline', rtrAllowed: 'no' }),
+    check = (car: object) => {
+      const r = Ev.eligible(Rec.carOf({ id: 'c', firstRallied: 1970, ...car }), cls);
+      return [r.failed.map((f: { field: string }) => f.field), r.unknown];
+    };
+  assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes' }), [[], []]);
+  assert.deepEqual(check({ motorInline: 'yes' }), [[], ['noMagnet']], 'not filled in on the car: asked for, not refused');
+  assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', rtr: 'yes' }), [['rtr'], []], 'ready to run is refused');
+  assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', firstRallied: 1985 })[0].length, 1);
+  const back = Rec.classRecord(cls);
+  assert.deepEqual([back.magnets, back.motorType, back.rtrAllowed, Number(back.yearTo)], ['no', 'inline', 'no', 1979], 'there and back');
+});
+
+test('a stage in plain words, its length, and what is not mapped', () => {
+  const words = (r: object) => Stages.plainWords(Stages.hardware({ id: 'new', name: 'S', ...r })).replace(/<[^>]+>/g, '');
+  assert.match(words({ type: 'lapLoop', laps: 3, surface: 'gravel', length: 12.4 }), /^A lap loop on gravel, 12\.4 m a lap\. A run is 3 laps\. Cars start standing/); // prettier-ignore
+  assert.match(
+    words({ type: 'pointToPoint', splits: 2, surface: 'tarmac' }),
+    /from the start beam to the finish beam with 2 split beams\./
+  );
+  assert.match(words({ type: 'crossover', laps: 1 }), /comes back to the line\. /);
+  assert.match(words({ type: 'crossover', laps: 2 }), /comes back to the line, 2 times\. /);
+  assert.equal(Stages.lengthText({ type: 'crossover', lengthM: 14 }), '2 × 14 m');
+  assert.equal(Stages.missing(Stages.hardware({ id: 'new', name: 'S', type: 'lapLoop' })), 'Not timed yet');
+  // (a board that is not plugged in: what was chosen stays chosen; plugged in without that input, it is not mapped)
+  const v = { device: { connected: false }, issues: [{ level: 'bad', code: 'unknownInput', role: 'finish' }] };
+  assert.equal(Stages.missing(v), '');
+  assert.equal(Stages.missing({ ...v, device: { connected: true } }), 'Not mapped');
+});
+
+test('names are escaped in the badges and notes', () => {
+  assert(!Look.badge({ name: '<b>x', color: '"><i>' }).includes('<b>x'));
+  assert(!/"><i>/.test(Look.badge({ name: 'x', color: '"><i>' })), 'a colour that is not one');
+});

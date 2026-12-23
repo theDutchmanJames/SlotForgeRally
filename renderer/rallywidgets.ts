@@ -12,6 +12,7 @@ const RallyWidgetsLib = (function (root: any) {
   const B: typeof StageBindingLib = node ? require!('./stagebinding.js') : root.StageBinding;
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
   const Wd = () => (node ? require!('./widgets.js') : root.Widgets); // (when it is needed: widgets.ts may be loaded later)
+  const Game: typeof GameWidgetsLib = node ? require!('./gamewidgets.js') : root.GameWidgets;
   const Themes = () => root.WidgetThemes || (node ? require!('./widgetthemes.js') : null);
   const Sample = () => (node ? require!('./rallysample.js') : root.RallySample);
   const esc = (v: unknown) =>
@@ -241,7 +242,9 @@ const RallyWidgetsLib = (function (root: any) {
     // ---- home practice ----
     K('rapbests', 'Practice Bests', 'Practice', 'Practice', 'stage', 450, 70, 28, []),
     K('raruns', 'Last Runs', 'Last runs', 'Practice', 'stage', 350, 230, 20, [num('rows', 'Runs', 3, 20, 5)]),
-    K('raghost', 'Personal Best Ghost', 'Ghost of my PB', 'Practice', 'stage', 960, 90, 44, [])
+    K('raghost', 'Personal Best Ghost', 'Ghost of my PB', 'Practice', 'stage', 960, 90, 44, []),
+    // ---- the rally game systems ----
+    ...Game.kinds(K, sel, num)
   ];
   const BY = new Map(KINDS.map(k => [k.type, k]));
   const TYPES = new Set(KINDS.map(k => k.type));
@@ -251,6 +254,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (root.RallyAdapt?.STAGE.has(w.type)) return true; // (a widget of Timing that shows the car on a stage)
     if (w.type === 'raonstage' || w.type === 'rahardware') return o.show === 'one';
     if (w.type === 'raprogress') return o.what === 'car';
+    if (Game.TYPES.has(w.type)) return Game.isStage(w);
     if (w.type === 'ratimecard') return !Number(o.carNo);
     return BY.get(w.type)?.scope === 'stage';
   }
@@ -554,6 +558,8 @@ const RallyWidgetsLib = (function (root: any) {
 
   // ---- the drawings ----
   const DRAW: Record<string, (d: Draw) => Drawn> = {
+    ...Game.draw({ esc, head, quiet, chip, time: T, gap: G, clock: clockOf }),
+
     raclock(d) {
       const { s, o } = d,
         idle = s.state === 'Idle' || s.state === 'Closed',
@@ -750,11 +756,16 @@ const RallyWidgetsLib = (function (root: any) {
       const c = car(d, r.entryId),
         mt = r.status !== 'ok',
         parts = isLap(s) ? [] : (s.rows.find(x => x.entryId === r.entryId)?.at || []).filter(a => a.us !== null).map(a => T(d, a.us));
-      const extra = [...r.effects.map(e => `${esc(e.label)} ${G(d, e.us)}`), ...r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`)]; // prettier-ignore
-      const sub = mt ? `${r.status === 'MT' ? 'Max time' : esc(r.status)}${REASON[r.reason || ''] ? ' · ' + REASON[r.reason!].toLowerCase() : ''}` : extra.length ? `${T(d, r.measuredUs)} measured · ${extra.join(' · ')}` : [esc(s.name), r.record ? 'stage record' : r.stageBest ? (d.f.event.stamp === 'final' ? 'stage win' : 'stage best') : r.pb ? 'personal best' : '', ...(r.stageBest ? [] : parts)].filter(Boolean).join(' · '); // prettier-ignore
+      const sum = (list: { label: string; us: number }[]) =>
+        list.length > 1 ? [{ label: 'Effects', us: list.reduce((n, e) => n + e.us, 0) }] : list;
+      const extra = [...sum(r.effects).map(e => `${esc(e.label)} ${G(d, e.us)}`), ...r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`)]; // prettier-ignore
+      const shown = sum(r.shown || [])
+        .map(e => `<span class="fxs">${esc(e.label)} ${G(d, e.us)} not counted</span>`)
+        .join('');
+      const sub = mt ? `${r.status === 'MT' ? 'Max time' : esc(r.status)}${REASON[r.reason || ''] ? ' · ' + REASON[r.reason!].toLowerCase() : ''}` : extra.length ? `${T(d, r.measuredUs)} measured · ${extra.join(' · ')}` : [r.shown ? '' : esc(s.name), r.record ? 'stage record' : r.stageBest ? (d.f.event.stamp === 'final' ? 'stage win' : 'stage best') : r.pb ? 'personal best' : '', ...(r.stageBest || r.shown ? [] : parts)].filter(Boolean).join(' · '); // prettier-ignore
       const right = mt ? `${r.pos === r.of ? 'last on the stage' : ''}${r.overall ? `${r.pos === r.of ? ' · ' : ''}${/^\d/.test(r.overall) ? 'P' : ''}${esc(r.overall)} overall` : ''}` : `${G(d, r.gapUs)}${r.stageBest && r.gapTo ? ` to ${esc(car(d, r.gapTo).name.split(' ')[0])}` : r.classPos ? ` · P${r.classPos} in class` : ''}`; // prettier-ignore
       return {
-        html: `<span class="rr-l${mt ? ' mt' : ''}">${s.stage}</span><div class="rr-m"><div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div><div class="rr-t"><span class="fig${mt ? ' mx' : r.stageBest ? ' best' : ''}">${r.us === null ? esc(r.status) : T(d, r.us)}</span><span class="wsub">${sub}</span></div></div><div class="rr-r">${stampIf(d)}<span class="fig">${r.pos ? 'P' + r.pos : '–'}</span><span class="wsub">${right}</span></div>`,
+        html: `<span class="rr-l${mt ? ' mt' : ''}">${s.stage}</span><div class="rr-m"><div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div><div class="rr-t"><span class="fig${mt ? ' mx' : r.stageBest ? ' best' : ''}">${r.us === null ? esc(r.status) : T(d, r.us)}</span><span class="wsub">${sub}${mt ? '' : shown}</span></div></div><div class="rr-r">${stampIf(d)}<span class="fig">${r.pos ? 'P' + r.pos : '–'}</span><span class="wsub">${right}</span></div>`,
         cls: `rr${mt ? ' rr-mt' : ''}`,
         stage: s
       };
@@ -952,11 +963,12 @@ const RallyWidgetsLib = (function (root: any) {
         if (!x?.status) return '<td></td>';
         const best = c ? x.classWin : x.win,
           cls = best ? 'sw1' : x.status === 'MT' ? 'mt' : !c && x.classWin ? 'cw' : '';
-        return `<td class="${cls}"${cls === 'cw' ? ` style="${cc(d, car(d, r.entryId).classId)}"` : ''}>${x.us === null ? esc(x.status) : T(d, x.us)}${x.status === 'MT' ? ' MT' : x.M ? '<sup>M</sup>' : x.R ? '<sup>R</sup>' : ''}</td>`;
+        return `<td class="${cls}"${cls === 'cw' ? ` style="${cc(d, car(d, r.entryId).classId)}"` : ''}>${x.us === null ? esc(x.status) : T(d, x.us)}${x.status === 'MT' ? ' MT' : x.M ? '<sup>M</sup>' : x.R ? '<sup>R</sup>' : ''}${x.fx ? `<i class="fxm${x.fx.how === 'show' ? ' open' : ''}" title="${esc(x.fx.label)} ${G(d, x.fx.us)}${x.fx.how === 'show' ? ', not counted' : ''}"></i>` : ''}</td>`;
       };
       const first = d.f.standings.blocks[0],
         note = d.f.standings.blocks.length > 1 ? `Place and total over stages ${first.stages.join(', ')} for groups ${first.groups.map(esc).join(' and ')}; the other groups follow in their own blocks` : '', // prettier-ignore
-        legend = d.o.legend === false ? '' : `<div class="mxf"><span><i class="sw1"></i>${c ? 'Class stage best' : 'Stage best'}</span>${c ? '' : '<span><i class="cw"></i>Class best</span>'}<span><i class="mt"></i>MT = max time</span><span><i class="run"></i>On the stage now</span>${note ? `<span>${note}</span>` : ''}</div>`; // prettier-ignore
+        fx = new Set(rows.flatMap(r => (d.f.cells[r.entryId] || []).map(x => x.fx?.how))),
+        legend = d.o.legend === false ? '' : `<div class="mxf"><span><i class="sw1"></i>${c ? 'Class stage best' : 'Stage best'}</span>${c ? '' : '<span><i class="cw"></i>Class best</span>'}<span><i class="mt"></i>MT = max time</span><span><i class="run"></i>On the stage now</span>${fx.has('count') ? '<span><b class="fxm"></b> Effect in the time</span>' : ''}${fx.has('show') ? '<span><b class="fxm open"></b> Effect, show only</span>' : ''}${note ? `<span>${note}</span>` : ''}</div>`; // prettier-ignore
       return {
         html: `${head(d, `Stage matrix · ${c ? esc(c.name) : 'overall'}`, `${pages > 1 ? `page ${page + 1} of ${pages}` : ''}${stampIf(d, 'font-size:1.1em')}`)}<table class="mxw"><thead><tr><th>#</th><th>No</th><th>Driver${cars ? ' · car' : ''}</th>${d.f.stages.map(s => `<th class="sc">${chip(s)}</th>`).join('')}<th>Total</th><th>Gap</th></tr></thead><tbody>${rows
           .map(r => {
@@ -1537,7 +1549,9 @@ const RallyWidgetsLib = (function (root: any) {
     'raprov:big': 21,
     'raprogress:words': 22,
     'rapodium:winners': 26,
-    'ralights:tower': 9
+    'ralights:tower': 9,
+    'raweather:one': 27,
+    'raweather:slots': 46
   };
 
   // ---- the registration ----

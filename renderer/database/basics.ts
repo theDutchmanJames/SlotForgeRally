@@ -2,17 +2,37 @@
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
 // Lists, add, edit, delete and extra fields for any kind of item. Everything is driven by schema.js,
 // so the Database tab and the Race Setup tab share this code.
+// (Stages, cars, drivers and teams are the lists of manager.ts; the other pages are in library/librarypages.ts. 'results', the results of lap races, is not
+// in the list: only the lap race opens it, until it goes.)
 const SUBS = [
-  ['slotcars', 'Slotcars'],
-  ['drivers', 'Drivers'],
   ['tracks', 'Stages'],
+  ['stagetest', 'Stage test'],
+  ['slotcars', 'Cars'],
+  ['drivers', 'Drivers'],
   ['teams', 'Teams'],
-  ['results', 'Results and Records'],
+  ['raceclasses', 'Classes'],
+  ['makers', 'Car make logos'],
+  ['records', 'Record Book'],
+  ['rallies', 'Rally results'],
+  ['standings', 'Championship standings'],
   ['statistics', 'Statistics']
+  // (My racing, WP7e: its page goes here, with an icon and a group below, and its drawing in PAGES of library/librarypages.ts)
 ];
 // (2.4.0) the side list: an icon for every section, and a small heading before each group
-const SUB_ICONS = { slotcars: 'car', drivers: 'driver', tracks: 'pin', teams: 'users', results: 'star', statistics: 'gauge' };
-const SUB_GROUPS = { slotcars: 'Your club', results: 'Racing' };
+const SUB_ICONS = {
+  tracks: 'pin',
+  stagetest: 'timing',
+  slotcars: 'car',
+  drivers: 'driver',
+  teams: 'users',
+  raceclasses: 'layers',
+  makers: 'garage',
+  records: 'star',
+  rallies: 'flag',
+  standings: 'championship',
+  statistics: 'gauge'
+};
+const SUB_GROUPS = { tracks: 'The hall', slotcars: 'Garage', records: 'Racing' };
 const XTYPES = { text: 'Text', number: 'Number', date: 'Date', list: 'Pick-list' };
 const dlg = document.getElementById('dlg');
 const byId = (id: string) => document.getElementById(id);
@@ -82,30 +102,44 @@ async function renderDatabase(target = view) {
 }
 
 async function drawSub() {
+  const Lib = typeof LibraryPages !== 'undefined' ? LibraryPages : null; // (renderer/library/; a page with only part of the scripts has the plain lists)
   renderTabs(
     byId('subtabs'),
     SUBS,
     state.sub,
-    (id: string) => {
-      if (state.sub === id && !(id === 'statistics' && stView.id)) return;
-      if (id === 'statistics') Object.assign(stView, { id: null, tab: 'overview', from: null }); // (Statistics in the list opens its picker, also from a page)
+    async (id: string) => {
+      if (state.sub === id && !Lib?.deep(id)) return;
+      if (Lib && !(await Lib.mayLeave())) return;
+      Lib?.leave(); // (the name in the list opens the page itself, also from a card or an editor on it)
       state.sub = id;
       drawSub();
     },
     SUB_ICONS
   );
   sideGroups(byId('subtabs'), SUB_GROUPS);
+  void Lib?.counts(byId('subtabs'));
   const title = byId('subtabs')?.closest?.('.custshell')?.querySelector?.('.sidetitle');
-  if (title) title.textContent = (SUBS.find(t => t[0] === state.sub) || SUBS[0])[1];
+  if (title) title.textContent = SUBS.find(t => t[0] === state.sub)?.[1] || (state.sub === 'results' ? 'Results and Records' : SUBS[0][1]);
   const box = byId('subview');
   box.onclick = null;
+  box.oninput = null;
+  box.onkeydown = null;
   box.onchange = null; // (the page that was here before left its click handlers on this element; Results and Records draws in a box inside it and would get them too)
   if (state.sub === 'results') {
     manager = null;
     await renderResults(box);
     return;
   }
-  if (state.sub === 'statistics') return renderStatistics(box); // (2.5.5) Drivers, Cars and Tracks
+  if (state.sub === 'stagetest') {
+    // (the sensor test is a page of the Timing hardware)
+    state.sub = 'tracks';
+    Object.assign(state, { tab: 'settings', settingsSub: 'hardware', hwSub: 'test' });
+    return render();
+  }
+  if (Lib?.has(state.sub)) {
+    manager = null;
+    return Lib.draw(box, state.sub);
+  }
   await mountManager(box, state.sub);
 }
 

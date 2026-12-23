@@ -640,10 +640,7 @@ async function renderStatistics(box: HTMLElement) {
   draw();
 }
 // another page opens a driver's, a car's or a track's statistics (the Record Book, the lists of the Database)
-function openStatistics(kind: SF.StatisticsKind, id: string, from: string | null = null) {
-  Object.assign(stView, { kind, id, tab: 'overview', q: '', from, trail: [] });
-  if (kind === 'drivers') Object.assign(rbDriverView, { id, tab: 'overview', car: null });
-  state.tab = 'database';
-  state.sub = 'statistics';
-  return render();
+// (the rally has its own page of statistics, library/librarypages.ts; the one above goes with the lap race, WP10)
+function openStatistics(kind: SF.StatisticsKind, id: string) {
+  return LibraryPages.go('statistics', { kind, id });
 }

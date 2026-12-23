@@ -14,6 +14,7 @@ const RallyFrameLib = (function (root: any) {
   const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
   const St: typeof RallyStandingsLib = node ? require!('./rally/standings.js') : root.RallyStandings;
   const Ch: typeof RallyChampLib = node ? require!('./rally/championship.js') : root.RallyChamp;
+  const Game: typeof RallyGameLib = node ? require!('./rallygame.js') : root.RallyGame;
   type Frame = SF.RallyFrame;
   type Stage = SF.RallyFrameStage;
   const COLOURS = ['#2f9fc5', '#76a747', '#e08a2e', '#9b7be0', '#d65a8a', '#3fb0a8', '#c9a227', '#5b8def'];
@@ -154,7 +155,8 @@ const RallyFrameLib = (function (root: any) {
               classWin: r?.classPos === 1 && r.status === 'ok',
               M: !!r?.marks.M,
               R: !!r?.marks.R,
-              penaltyUs: (r?.result.penalties || []).reduce((n, p) => n + (p.removed || p.counted === false ? 0 : p.us), 0)
+              penaltyUs: (r?.result.penalties || []).reduce((n, p) => n + (p.removed || p.counted === false ? 0 : p.us), 0),
+              ...fxOf(r?.result.effects)
             };
           })
         ])
@@ -296,6 +298,26 @@ const RallyFrameLib = (function (root: any) {
     }
 
     // ---- one result, with every place it gives ----
+    // the mark of the game systems on a cell of the matrix: what counts, else what is only shown
+    function fxOf(list: readonly SF.RallyEffect[] | undefined): Pick<SF.RallyFrameCell, 'fx'> {
+      const counted = list?.filter(e => e.counted) || [],
+        of = counted.length ? counted : list || [];
+      if (!of.length) return {};
+      return { fx: { how: counted.length ? 'count' : 'show', us: of.reduce((n, e) => n + e.us, 0), label: [...new Set(of.map(e => e.label))].join(', ') } }; // prettier-ignore
+    }
+    // the game systems: read again when the event, the results or the cars on the desks change
+    let played: { key: unknown[]; game: SF.RallyFrameGame | null } | null = null;
+    function gameOf(event: SF.RallyEvent, cfg: SF.RallyCfg, view: SF.RallyHallView): SF.RallyFrameGame | null {
+      if (!Game.isOn(cfg)) return null;
+      const results = hall.results(),
+        desks = view.desks.filter(d => d.entryId && d.state !== 'Idle').map(d => `${d.entryId}@${d.stage}`),
+        key = [event, cfg, results, desks.join()];
+      if (played && key.every((k, i) => k === played!.key[i])) return played.game;
+      const tried = new Set(hall.runs().filter(r => r.attempts.length).map(r => r.runId)); // prettier-ignore
+      played = { key, game: Game.screen({ event, cfg, results, called: (id, stage) => desks.includes(`${id}@${stage}`) || tried.has(`${id}@${stage}`) }) }; // prettier-ignore
+      return played.game;
+    }
+
     function resultOf(entryId: string, stage: number, w: Wide, base: number, first: boolean, nowUs: number): SF.RallyFrameResult | null {
       const rows = w.stageRows.get(stage) || [],
         row = rows.find(r => r.entryId === entryId);
@@ -322,7 +344,8 @@ const RallyFrameLib = (function (root: any) {
         us: row.us,
         measuredUs: r.measuredUs,
         penalties: (r.penalties || []).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })),
-        effects: (r.effects || []).filter(e => e.counted).map(e => ({ label: e.label, us: e.us })),
+        effects: (r.effects || []).filter(e => e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })),
+        ...(r.effects?.some(e => !e.counted) ? { shown: r.effects.filter(e => !e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })) } : {}), // prettier-ignore
         pos: row.pos,
         classPos: row.classPos,
         of: rows.length,
@@ -613,7 +636,8 @@ const RallyFrameLib = (function (root: any) {
         awards: keep(old?.awards, w.awards),
         champ: keep(old?.champ, w.champ),
         feed: keep(old?.feed, w.feed),
-        practice: keep(old?.practice, src.practice?.() ?? null)
+        practice: keep(old?.practice, src.practice?.() ?? null),
+        game: keep(old?.game, gameOf(event, cfg, view))
       };
       const at = { us: nowUs, wall: view.wall };
       if (old) {
@@ -628,7 +652,7 @@ const RallyFrameLib = (function (root: any) {
     }
     return { frame };
   }
-  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice'] as const; // prettier-ignore
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game'] as const; // prettier-ignore
   const REASON: Record<string, string> = {
     breakdown: 'breakdown',
     maxTime: '',
