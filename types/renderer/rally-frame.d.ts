@@ -456,6 +456,8 @@ declare namespace SF {
     stage: number;
     /** follow: how long a stage is held, seconds */
     hold: number;
+    /** two cars at once: the lane it shows; 0: both cars */
+    lane: 0 | RallyLane;
   }
   /** what a follower remembers */
   interface StageFollow {
@@ -490,6 +492,7 @@ declare namespace SF {
   }
   type RallySampleMoment =
     | 'now'
+    | 'two'
     | 'called'
     | 'practice'
     | 'ready'

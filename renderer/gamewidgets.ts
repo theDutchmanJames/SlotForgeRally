@@ -155,7 +155,7 @@ const GameWidgetsLib = (function (root: any) {
           const x = c.damage!,
             rows = Math.max(0, Number(d.o.rows ?? 3)),
             out = x.out ? x.parts.find(p => p.level >= 3) : null,
-            row = (k: string, v: string, tone = '') => `<div class="grow ${tone}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+            row = (k: string, v: string, tone = '') => `<div class="gdrow ${tone}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
           const list = out
             ? [row(out.name, `${out.level} · out`, 'gr3'), out.from ? row('Source', out.from) : '', row('Result', x.out === 'event' ? 'Out of the rally' : 'Max time')] // prettier-ignore
             : x.parts.map(p => row(p.name, p.repaired ? 'repaired' : `level ${p.level}`, p.repaired ? 'gr0' : 'gr' + p.level));

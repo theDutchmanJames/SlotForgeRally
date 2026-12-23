@@ -23,7 +23,28 @@ app.setPath('appData', data);
 process.env.LOCALAPPDATA = path.join(data, 'local');
 app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const timer = setTimeout(() => (console.error('Live screens check: too slow'), app.exit(2)), 1500000);
+// (where it is: printed with the time, and named when something does not answer)
+const T0 = Date.now(),
+  clock = () => `${Math.floor((Date.now() - T0) / 60000)}:${String(Math.floor((Date.now() - T0) / 1000) % 60).padStart(2, '0')}`;
+let step = 'start';
+const at = (name: string) => console.log(`[${clock()}] ${(step = name)}`);
+const timer = setTimeout(() => (console.error('Live screens check: too slow, at: ' + step), app.exit(2)), 1500000);
+// Every wait has an end. A page that does not answer is looked at from outside: its process works (the page is busy), or it does not (an answer is lost).
+async function limited<T>(what: string, p: Promise<T>, ms = 60000, win?: Electron.BrowserWindow): Promise<T> {
+  let t: NodeJS.Timeout | undefined;
+  const late = new Promise<'late'>(r => (t = setTimeout(() => r('late'), ms))),
+    got = await Promise.race([p.then(value => ({ value })), late]);
+  clearTimeout(t);
+  if (got !== 'late') return got.value;
+  const c = win && !win.isDestroyed() ? win.webContents : null,
+    pid = c?.getOSProcessId(),
+    cpu = () => app.getAppMetrics().find((m: Electron.ProcessMetric) => m.pid === pid)?.cpu.percentCPUUsage;
+  cpu();
+  await wait(2000);
+  throw new Error(
+    `No answer in ${ms / 1000} s: ${what} (step: ${step}; ${c ? `page ${c.getURL().split('/').pop()}, loading ${c.isLoading()}, crashed ${c.isCrashed()}, processor ${cpu()} %` : 'no page'})`
+  );
+}
 
 // ---- the monitors of the sample night, the network address, and a server that only this computer reaches ----
 const display = (id: number, label: string, x: number, w: number, h: number, internal = false) => ({ id, label, internal, scaleFactor: 1, bounds: { x, y: 0, width: w, height: h }, workArea: { x, y: 0, width: w, height: h } }); // prettier-ignore
@@ -76,10 +97,16 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
   });
 });
 
-const js = (win: Electron.BrowserWindow, code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+const js = (win: Electron.BrowserWindow, code: string) => limited(code.replace(/\s+/g, ' ').slice(0, 120), win.webContents.executeJavaScript(`(async()=>{${code}})()`), 120000, win); // prettier-ignore
+// a page that is loaded again: nothing is asked of it before it is there (a question to the page that goes can stay without an answer)
+const reload = (win: Electron.BrowserWindow) => {
+  const there = new Promise<void>(r => win.webContents.once('did-finish-load', () => r()));
+  win.webContents.reload();
+  return limited('the page is loaded again', there, 60000, win);
+};
 // (on a busy computer the compositor sometimes has no picture ready: it is asked again)
 const shot = async (win: Electron.BrowserWindow, name: string, left = 5): Promise<void> => {
-  const image = await win.webContents.capturePage().catch(async e => {
+  const image = await limited('the picture ' + name, win.webContents.capturePage(), 60000, win).catch(async e => {
     if (!left) throw e;
     await wait(500);
     return null;
@@ -93,7 +120,7 @@ async function until(what: string, f: () => Promise<unknown> | unknown, ms = 180
     if (await f()) return;
     await wait(60);
   }
-  throw new Error('Timed out: ' + what);
+  throw new Error(`Timed out: ${what} (step: ${step})`);
 }
 const utc = async (win: Electron.BrowserWindow) => {
   win.webContents.debugger.attach('1.3');
@@ -105,7 +132,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
 async function phone(agent: string, hash = '', car = '7', width = 375, height = 812): Promise<Electron.BrowserWindow> {
   const win = new BrowserWindow({ show: false, width, height, useContentSize: true, webPreferences: { offscreen: true, contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'phone' + Math.random(), backgroundThrottling: false } }); // prettier-ignore
   win.webContents.setUserAgent(agent);
-  await win.loadURL(`http://127.0.0.1:${PORT}/${hash}`);
+  await limited('a phone loads', win.loadURL(`http://127.0.0.1:${PORT}/${hash}`), 60000, win);
   await until('the rally on a phone', () => js(win, `return !!document.querySelector('.lp-air,.lp-bar,.ls-page .canvas');`));
   if (car) await js(win, `localStorage.setItem('sf-rally-car','${car}');`);
   return win;
@@ -133,6 +160,7 @@ async function go(win: Electron.BrowserWindow) {
     const made=HallPeople.source;HallPeople.source=event=>{const real=made(event),P={},Q={};event().entries.forEach((e,i)=>{P[e.entryId]={nickname:'Nick '+e.no,callsign:'C'+e.no,team:'Team Winter',make:'Lancia',flag:'nl',avatar:pic('#2a6f97','D'+e.no),makeLogo:pic('#7a2a97','LOGO'),teamPicture:pic('#97702a','TEAM')};if(i%2)Q[e.entryId]=pic('#3f7a2a','CAR'+e.no)});return {people:()=>P,pictures:()=>Q}};`);
 
   // ---- a new event has no screens ----
+  at('a new event has no screens');
   await run(Scene.openScene(Scene.at2043()));
   await run(`document.querySelector('#mb-live').click();await new Promise(r=>setTimeout(r,900));`);
   assert.equal(await run('return state.tab;'), 'live', 'the button opens the page');
@@ -145,6 +173,7 @@ async function go(win: Electron.BrowserWindow) {
   );
 
   // ---- the sample night: Screen 2 on the TV with a playlist, Screen 3 beside Stage 1, sharing on ----
+  at('the sample night');
   await run(`state.settings=await api.setSettings({netPassword:'2580',netPort:${PORT},netOn:true,rules:'<h2>House rules</h2><p>Leave room for the next driver.</p>'});await LiveHost.readNetwork();
     await LiveHost.change(x=>{const m=n=>ScreenSet.monitorOf(LiveHost.state().displays.find(d=>d.no===n));
       x.screens.push(ScreenSet.make({others:[],monitor:m(2),playlist:true,items:[['rally-hall-overview',40],['rally-standings',20],['rally-matrix',20],['rally-rotation',15]].map(([layout,sec])=>({layout,sec}))}));
@@ -167,6 +196,7 @@ async function go(win: Electron.BrowserWindow) {
   await shot(side, '4-screen-3-stage-side');
 
   // ---- seven phones ----
+  at('seven phones');
   const phones: Electron.BrowserWindow[] = [];
   for (const [agent, page, car] of [
     [IPHONE, 'mycar', '7'],
@@ -212,6 +242,7 @@ async function go(win: Electron.BrowserWindow) {
   await js(p7, `document.querySelector('.lp-bar [data-go]')?.click();document.querySelector('.lp-tile[data-go=mycar]').click();`);
 
   // ---- the page ----
+  at('the page');
   await run(`document.querySelector('[data-adv="1"]').click();`);
   const cards = await textOf(win);
   for (const t of ['3 + 7', '7 following', `192.168.1.20:${PORT}`, 'Playlist of 4 · 95 s round', '3 screens · all showing', 'stage results between cars', '3 found'])
@@ -235,6 +266,7 @@ async function go(win: Electron.BrowserWindow) {
   win.setContentSize(1600, 1000);
 
   // ---- Hall Control's race screen, and the audience layouts of a playlist ----
+  at("Hall Control's race screen, and the audience layouts of a playlist");
   await run(`state.tab='hall';await render();document.querySelector('[data-size=l]').click();await new Promise(r=>setTimeout(r,900));`);
   await until('the race screen draws the Hall Control layout', () =>
     run(`return !!document.querySelector('[data-monitor] .canvas')?.innerText.includes('34.17');`)
@@ -247,6 +279,7 @@ async function go(win: Electron.BrowserWindow) {
   win.setContentSize(1600, 1000);
 
   // ---- a monitor goes, and comes back ----
+  at('a monitor goes, and comes back');
   plug([LAPTOP, TV]);
   await until('the screen waits', () => run(`return LiveHost.state().screens[1].state==='waiting'&&LiveHost.troubles().length===1;`));
   assert.ok(side.isDestroyed(), 'its window closed instead of covering the laptop');
@@ -268,6 +301,7 @@ async function go(win: Electron.BrowserWindow) {
   await run(`document.querySelector('.ls-dlg [data-kind=""]').click();`);
 
   // ---- a browser screen: its own address, no stage until one is picked ----
+  at('a browser screen');
   const bid = await run(`return LiveHost.set().screens[2].id;`);
   await run(`await LiveHost.change(x=>{x.screens[2].stage=4});`);
   const tvPage = await phone(
@@ -313,6 +347,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.deepEqual([again.netPassword, again.liveScreens], [undefined, undefined], 'no password and no monitors go to a phone');
 
   // ---- the Director's password ----
+  at("the Director's password");
   const post = (url: string, body: unknown) => fetch(`http://127.0.0.1:${PORT}${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); // prettier-ignore
   const cmd = { stage: 3, commands: ['skip'], args: {}, seen: 'e15' };
   assert.equal((await post('/api/rally', { cmd })).status, 401, 'no command without the login');
@@ -334,6 +369,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.equal(await run('return LiveHost.network().directors;'), 1);
 
   // ---- the sections of the approved mockup, and a sheet with everything side by side ----
+  at('the sections of the approved mockup, and a sheet with everything side by side');
   const mock = new BrowserWindow({ show: false, width: 1600, height: 1000, webPreferences: { offscreen: true } });
   await mock.loadFile(path.resolve(repo, '../Rally/docs/previews/live-screens.html'));
   mock.webContents.debugger.attach('1.3');
@@ -353,6 +389,7 @@ async function go(win: Electron.BrowserWindow) {
   if (only) return;
 
   // ---- Results, Stage results: Show on Screen 2, and take it off ----
+  at('Results, Stage results');
   {
     const shows = (id: string) => js(tv, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]');`),
       cast = '[data-cast]';
@@ -371,6 +408,7 @@ async function go(win: Electron.BrowserWindow) {
   }
 
   // ---- a layout of the club with four charts of twenty cars, on the sample night: they appear, and are drawn again with every correction ----
+  at('a layout of the club with four charts of twenty cars, on the sample night');
   const charts: string =
     await run(`const D=[];for(const style of ['position','trend','heat','bars'])D.push(await api.add('chartdesigns',ChartWidgets.clean({style,name:'Twenty '+style,count:20,history:'all'})));
     const put=(type,x,y,w,h,opt)=>({...Widgets.newWidget(type,null,0,0),x,y,w,h,opt:{...Widgets.newWidget(type,null,0,0).opt,...opt}});
@@ -400,6 +438,7 @@ async function go(win: Electron.BrowserWindow) {
   }
 
   // ---- five running stages on the virtual hall, three windows, seven phones ----
+  at('five running stages on the virtual hall, three windows, seven phones');
   await run(`await HallControl.close();
     const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;event.overrides={...event.overrides,awards:${JSON.stringify(Awards.map((a: object) => ({ ...a, filter: {} })))}};
     const hall=RallyHall.create({event,nowUs:0,wall});
@@ -437,17 +476,22 @@ async function go(win: Electron.BrowserWindow) {
     if (mineToo) dbg.attach('1.3');
     const got = (_: unknown, method: string, params: any) => method === 'Tracing.dataCollected' && all.push(...params.value); // any: as above
     dbg.on('message', got);
-    await dbg.sendCommand('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'v8'], excludedCategories: ['*'] } }); // prettier-ignore
+    // prettier-ignore
+    await limited('the trace starts', dbg.sendCommand('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'v8'], excludedCategories: ['*'] } }), 60000, of); // prettier-ignore
     await wait(1500); // (starting the profiler is a long task by itself)
     const value = await f(),
       done = new Promise<void>(r => dbg.on('message', (_: unknown, method: string) => method === 'Tracing.tracingComplete' && r()));
-    await dbg.sendCommand('Tracing.end');
-    await done;
+    await limited('the trace ends', dbg.sendCommand('Tracing.end'), 60000, of);
+    await limited('the trace is complete', done, 120000, of);
     dbg.off('message', got);
     if (mineToo) dbg.detach();
+    const since = Date.now();
     const mine = all.filter(e => e.pid === page),
       thread = all.find(e => e.pid === page && e.name === 'thread_name' && e.args?.name === 'CrRendererMain')?.tid,
       here = mine.filter(e => e.tid === thread && e.ph === 'X' && e.dur);
+    // (looked up once: searching all events again for each of 50,000 tasks held this process, and so the app, for minutes, and no time limit could end it)
+    const starts = here.filter(e => e.name === 'CpuProfiler::StartProfiling'),
+      startsProfiler = (e: { ts: number; dur: number }) => starts.some(x => x.ts >= e.ts && x.ts <= e.ts + e.dur);
     // (the samples of the processor, by the function they were in)
     const nodes = new Map<number, string>(),
       samples: { ts: number; id: number }[] = [];
@@ -463,7 +507,7 @@ async function go(win: Electron.BrowserWindow) {
       e =>
         /RunTask|RunNormalPriorityTask/.test(e.name) &&
         (e.dur > 50000 || e.tdur > 35000) && // (what comes near the limit is named too)
-        !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)
+        !startsProfiler(e)
     );
     const tasks = long
       .filter(e => !long.some(x => x !== e && x.ts <= e.ts && x.ts + x.dur >= e.ts + e.dur && x.dur > e.dur))
@@ -478,9 +522,18 @@ async function go(win: Electron.BrowserWindow) {
           at: `${top(inside, ' ms')} | samples: ${top(fns, '')}`
         };
       });
-    const own = here.filter(e => /RunTask/.test(e.name) && !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
-    const most = Math.round(Math.max(0, ...own));
-    console.log('TRACE', JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: most + ' ms' }));
+    const own = here.filter(e => /RunTask/.test(e.name) && !startsProfiler(e)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
+    const most = Math.round(own.reduce((a, b) => Math.max(a, b), 0));
+    console.log(
+      'TRACE',
+      JSON.stringify({
+        tasks: own.length,
+        samples: samples.length,
+        mostWorked: most + ' ms',
+        events: all.length,
+        read: Date.now() - since + ' ms'
+      })
+    );
     return { value, tasks, most };
   }
   let quiet = false;
@@ -583,8 +636,7 @@ async function go(win: Electron.BrowserWindow) {
   {
     const drawn = `return document.querySelectorAll('.ls-page:not(.coming)[data-layout="rally-hall-overview"] .rw').length>8`;
     const { tasks, most } = await traced(hallWin, async () => {
-      hallWin.webContents.reload();
-      await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+      await reload(hallWin);
       await until('the reloaded window draws', () => js(hallWin, drawn));
       await wait(1500);
     });
@@ -593,8 +645,7 @@ async function go(win: Electron.BrowserWindow) {
   }
   // (a change that comes while a window still loads reaches it too)
   for (const id of ['rally-matrix', 'rally-standings', 'rally-matrix', 'rally-hall-overview']) {
-    hallWin.webContents.reload();
-    await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+    await reload(hallWin);
     await show(id);
     await until(id + ' on a window that was loading', () => js(hallWin, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]');`), 30000); // prettier-ignore
   }
@@ -623,24 +674,34 @@ async function go(win: Electron.BrowserWindow) {
     console.log('FITS AFTER A CHANGE OF SIZE', JSON.stringify(fits));
     assert.ok(fits.looks > 60 && fits.n === 0, 'no widget is too large or too small for its box for a moment');
   }
+  at('the pictures in the manager');
   // the pictures in the Live Screens page, and the hall as a whole layout on a tablet, are drawn in small parts too
   {
     await run(`state.tab='home';await render();`);
+    // (another page is asked for while Live Screens opens: that one stays, without a second page behind it)
+    assert.deepEqual(await run(`state.tab='live';const a=render();state.tab='home';await render();await a;return [document.querySelectorAll('.lsm').length,state.tab];`), [0, 'home']); // prettier-ignore
+    at('the manager opens from Home, traced');
     await wait(1500);
-    const { tasks, most } = await traced(win, async () => {
-      await run(`state.tab='live';await render();`);
-      await until('every picture in the manager', () =>
-        run(
-          `const p=[...document.querySelectorAll('.ls-pic>.ls-show')];return p.length>3&&p.every(x=>x.querySelector('.ls-page:not(.coming) .rw,.ls-name,.ls-home,.ls-black'));`
-        )
-      );
-      await wait(1500);
-    });
+    const { tasks, most } = await limited(
+      'the pictures of the manager',
+      traced(win, async () => {
+        await run(`state.tab='live';await render();`);
+        await until('every picture in the manager', () =>
+          run(
+            `const p=[...document.querySelectorAll('.ls-pic>.ls-show')];return p.length>3&&p.every(x=>x.querySelector('.ls-page:not(.coming) .rw,.ls-name,.ls-home,.ls-black'));`
+          )
+        );
+        await wait(1500);
+      }),
+      240000,
+      win
+    ); // (this step has its own limit)
     for (const t of tasks) console.log('LONG in the manager', JSON.stringify(t));
     console.log('PICTURES IN THE MANAGER', JSON.stringify({ most }));
+    at('the hall on a tablet');
     const tablet = await phone(ANDROID, '#rally/hall', '', 1280, 800);
     const wide = await traced(tablet, async () => {
-      tablet.webContents.reload();
+      await reload(tablet);
       await until('the hall on a tablet', () => js(tablet, `return !!document.querySelector('.lp-hall .ls-page:not(.coming) .rw');`));
       await wait(2500);
     });
@@ -652,6 +713,7 @@ async function go(win: Electron.BrowserWindow) {
   }
 
   // ---- the clocks of the page that is on never stand still while another page is made ready, also when a font comes in at that moment ----
+  at('the clocks of the page that is on never stand still while another page is made ready, also when a font comes in at that moment');
   {
     // (a car that crosses the finish at that moment stops its clock, as it should: a change only counts when a run went on all the time)
     const runs = (): Promise<string[]> => run(`return LiveHost.frame().stages.filter(s=>s.state==='Running'&&s.run?.clock.mode==='run').map(s=>s.stage+' '+s.run.entryId+' '+s.run.clock.startUs);`); // prettier-ignore
@@ -666,8 +728,7 @@ async function go(win: Electron.BrowserWindow) {
         for (let again = 0; ; again++) {
           if (again) {
             // (a page it has shown before is ready at once: nothing to see)
-            hallWin.webContents.reload();
-            await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+            await reload(hallWin);
           }
           // prettier-ignore
           await show(from);
@@ -702,6 +763,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.ok(Math.max(...inParts) <= 50, `the pictures of a layout are drawn in small parts: ${inParts.join(', ')}`);
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
+  at('a finish jumps in on the hall screen, and the playlist goes on after it');
   // (the cars that finished during the looks: the next one goes)
   await goAgain();
   const lid: string[] = await run('return LiveHost.set().screens.map(s=>s.id);'),

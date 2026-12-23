@@ -12,6 +12,13 @@ const LivePlayerLib = (function (root: any) {
     WITH_CAR: SF.RallyDeskState[] = ['CarCalled', 'Practice', 'Ready', ...ON_CLOCK],
     QUEUE = 4;
 
+  // (two cars at once: each lane has its own finish)
+  type Desk = { stage: number; lane?: SF.RallyLane };
+  const desksOf = (f: Frame) => f.stages.flatMap(s => s.lanes || [s]),
+    keyOf = (s: Desk) => `${s.stage}/${s.lane || 0}`,
+    onClock = (f: Frame, d: Desk) => desksOf(f).some(s => keyOf(s) === keyOf(d) && ON_CLOCK.includes(s.state)),
+    known = (f: Frame, d: Desk) => desksOf(f).some(s => keyOf(s) === keyOf(d));
+
   // needsStage: whether a layout shows the stage of its screen
   function create(screen: SF.LiveScreen, needsStage: (layout: string) => boolean) {
     const items = S.list(screen),
@@ -20,10 +27,10 @@ const LivePlayerLib = (function (root: any) {
       until = 0, // when this layout of the playlist is over
       left: number | null = null, // (what it had left when something held it)
       begun = false,
-      seen: Map<string, number> | null = null, // the last change of every stage
+      seen: Map<string, number> | null = null, // the last change of every stage (and of every lane)
       eventId = '',
-      queue: number[] = [],
-      finish: { stage: number; until: number } | null = null,
+      queue: Desk[] = [],
+      finish: { desk: Desk; until: number } | null = null,
       resultUntil = 0, // (a finish that is not shown on a page of its own: the clock holds it this long)
       view: View | null = null;
     const show = (v: View): View => {
@@ -33,16 +40,16 @@ const LivePlayerLib = (function (root: any) {
     const sec = (i: number) => items[i].sec * 1000;
 
     // the stages where a run has ended since the last look
-    function ended(f: Frame): number[] {
-      const now = new Map(f.stages.map(s => [`${s.stage}`, s.change.n])),
+    function ended(f: Frame): Desk[] {
+      const now = new Map(desksOf(f).map(s => [keyOf(s), s.change.n])),
         old = f.event.id === eventId ? seen : null;
       seen = now;
       eventId = f.event.id;
       if (!old) return [];
-      return f.stages
-        .filter(s => ENDS.includes(s.change.kind) && s.change.n !== old.get(`${s.stage}`) && (!side || s.stage === screen.stage))
+      return desksOf(f)
+        .filter(s => ENDS.includes(s.change.kind) && s.change.n !== old.get(keyOf(s)) && (!side || s.stage === screen.stage))
         .sort((a, b) => a.change.us - b.change.us)
-        .map(s => s.stage);
+        .map(s => ({ stage: s.stage, lane: s.lane }));
     }
 
     function step(nowMs: number, f: Frame | null, paused = false): View {
@@ -61,15 +68,15 @@ const LivePlayerLib = (function (root: any) {
           until: null
         });
       }
-      for (const stage of ended(f)) {
+      for (const desk of ended(f)) {
         resultUntil = nowMs + screen.finishSec * 1000;
-        if (screen.finish) queue = [...queue.filter(s => s !== stage), stage].slice(-QUEUE);
+        if (screen.finish) queue = [...queue.filter(s => s.stage !== desk.stage), desk].slice(-QUEUE);
       }
       if (finish && nowMs >= finish.until) finish = null;
       // (a new run on the stage that is shown: its result is over)
-      if (finish && !f.stages.some(s => s.stage === finish!.stage && !ON_CLOCK.includes(s.state))) finish = null;
-      queue = queue.filter(n => f.stages.some(s => s.stage === n && !ON_CLOCK.includes(s.state)));
-      if (!finish && queue.length) finish = { stage: queue.shift()!, until: nowMs + screen.finishSec * 1000 };
+      if (finish && (!known(f, finish.desk) || onClock(f, finish.desk))) finish = null;
+      queue = queue.filter(d => known(f, d) && !onClock(f, d));
+      if (!finish && queue.length) finish = { desk: queue.shift()!, until: nowMs + screen.finishSec * 1000 };
 
       const live = screen.hold && f.stages.some(s => ON_CLOCK.includes(s.state)),
         pin = f.stages.some(s => s.stage === screen.pin?.stage) ? screen.pin : null,
@@ -91,7 +98,7 @@ const LivePlayerLib = (function (root: any) {
         }
       }
       begun = true;
-      if (finish) return show({ what: 'finish', layout: 'finish', stage: finish.stage, index, until: finish.until });
+      if (finish) return show({ what: 'finish', layout: 'finish', stage: finish.desk.stage, index, until: finish.until });
       if (pin) return show({ what: 'layout', layout: pin.layout, stage: pin.stage, index, until: null });
       if (side && screen.between !== 'clock' && nowMs >= resultUntil) {
         const s = f.stages.find(x => x.stage === screen.stage);

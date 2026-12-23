@@ -197,7 +197,8 @@ const RallyCallsLib = (function (root: any) {
     function hear(notices: readonly SF.RallyNotice[]) {
       const f = o.frame();
       if (!f) return;
-      const at = (n: SF.RallyNotice) => f.stages.find(s => s.stage === n.stage),
+      const at = (n: SF.RallyNotice) => desksOf(f).find(s => s.stage === n.stage && !!n.entryId && s.run?.entryId === n.entryId) || f.stages.find(s => s.stage === n.stage), // prettier-ignore
+       
         vars = (n: SF.RallyNotice): Vars => ({ ...stageVars(at(n)), ...carVars(f, n.entryId, by()) });
       const ONE: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'rcall', calledAgain: 'rcallagain', practiceDone: 'rready', green: 'rgo', jumpStart: 'rjump', maxTime: 'rmaxtime', rerunGiven: 'rrerun', marshalStop: 'rmarshal' }; // prettier-ignore
       for (const n of notices) {

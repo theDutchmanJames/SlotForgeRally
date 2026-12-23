@@ -317,7 +317,7 @@ const RallyValuesLib = (function (root: any) {
     if (s) stageValues(f, s, nowUs, out);
     if (entryId) {
       // (a row is about its car: the stage it is on now, if it is on one)
-      const on = f.stages.find(x => x.run?.entryId === entryId);
+      const on = F.deskOfCar(f, entryId);
       if (on && !s) stageValues(f, on, nowUs, out);
       carValues(f, entryId, out);
     }
@@ -383,7 +383,7 @@ const RallyValuesLib = (function (root: any) {
   // what a row can be coloured for: every state the car is in, strongest first (the keys of rows.ts RALLY_STATES)
   function rowStates(f: Frame, r: SF.RallyFrameRow): string[] {
     const cells = f.cells[r.entryId] || [],
-      on = f.stages.find(s => s.run?.entryId === r.entryId),
+      on = F.deskOfCar(f, r.entryId),
       out: string[] = [];
     if (['NC', 'EXC', 'WD', 'DNS'].includes(r.status) || cells.some(c => c.status === 'DNF')) out.push('dnf');
     if (cells.some(c => c.status === 'MT')) out.push('max');
@@ -431,7 +431,7 @@ const RallyValuesLib = (function (root: any) {
     // (these two also take a car without a place yet: at the end)
     const sorted = (ids: string[]) => [...ranked.filter(id => ids.includes(id)), ...ids.filter(id => !ranked.includes(id))];
     if (p.drivers === 'stage') {
-      const ids = sorted([...new Set(f.stages.flatMap(s => s.run?.entryId || []))]).filter(id => f.cars[id]);
+      const ids = sorted([...new Set(F.desksOf(f).flatMap(s => s.run?.entryId || []))]).filter(id => f.cars[id]);
       return { ids: ids.slice(0, p.count ?? 8), ...(ids.length ? {} : { none: 'No car is on a stage now' }) };
     }
     if (p.drivers === 'hand') {

@@ -257,6 +257,7 @@ html .lp-mx td.w{color:var(--best-t);font-weight:700}html .lp-mx td.mt{color:var
 .lp-lamps{display:inline-flex;gap:6px}.lp-lamps i{width:18px;height:18px;border-radius:50%;background:#2a1414;box-shadow:inset 0 0 0 1.5px #3a1d1d}.big .lp-lamps i{width:34px;height:34px}
 .lp-lamps{--l:#ff2d2d}.lp-lamps.green{--l:#2bd94a}.lp-lamps.amber{--l:#f2b705}
 .lp-lamps.n1 i:nth-child(-n+1),.lp-lamps.n2 i:nth-child(-n+2),.lp-lamps.n3 i:nth-child(-n+3),.lp-lamps.n4 i:nth-child(-n+4),.lp-lamps.n5 i{background:var(--l);box-shadow:0 0 .6em var(--l)}
+.lp-lane{display:flex;align-items:center;gap:9px;padding:9px 12px 0}.lp-lane b{font-size:13px}.lp-lane+.lp-clock{padding-top:4px}.lp-clock+.lp-lane,.lp-pts+.lp-lane{border-top:1px solid var(--line)}
 .lp-pts{display:flex;gap:6px;overflow-x:auto;padding:0 12px 12px}.lp-pts>div{flex:1 0 74px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,var(--panel))}.lp-pts small{display:block;font:600 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.lp-pts b{font:600 15px 'SF Roboto Mono',Consolas,monospace}.lp-pts em{display:block;min-height:14px;font:500 11px 'SF Roboto Mono',Consolas,monospace}.lp-pts .up{color:var(--red)}.lp-pts .dn{color:var(--ok)}.lp-pts .run{outline:1px dashed var(--sc)}
 .lp .lp-rules{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px;line-height:1.55}
 /* the Director */

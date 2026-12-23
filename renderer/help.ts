@@ -535,9 +535,10 @@ const Help = (() => {
           body: `<ul>
             <li>Nine <b>ready-made layouts</b> are in the list the first time you open it. Change them as you like: they are never overwritten. One you deleted comes back with <b>Put back the ready-made layouts</b>.</li>
             <li>The <b>Rally</b> folder is the first in the widget list. A widget about one stage asks <b>Which stage</b>: <b>a fixed stage</b>, <b>this screen's stage</b> (set per screen in Live Screens) or <b>follow the active stage</b>, which jumps to the stage where something just happened.</li>
+            <li><b>Two cars at once</b>: with a car on each lane a widget shows both, each with its lane, clock and state. Choose <b>Lane 1</b> or <b>Lane 2</b> for one.</li>
             <li><b>Duplicate for next stage</b> copies the selected widgets and moves a fixed stage on by one: one tile becomes a row of tiles. <b>Guidelines</b> divide the page for 1, 2, 4, 5, 6 or 8 stages.</li>
-            <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty, and the side panel says why.</li>
-            <li><b>Try it</b> plays a sample rally at ten moments: a car to the line, the countdown, running, a split, the finish, max time, a DNF, between cars, a group change and the rally finished. Nothing is saved.</li>
+            <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty.</li>
+            <li><b>Try it</b> plays a sample rally at eleven moments, from a car to the line to the rally finished. Nothing is saved.</li>
             <li>The other folders hold single values of the car on a stage: names, the car, lap times, splits, places, gaps and deltas. <b>Any Value of the Rally</b> shows every value of the list, also in a leaderboard row.</li>
             <li><b>Stage highlights</b> (under Stage states) flash a widget at a split, a finish, a class best, a stage best, a new leader and max time, each in its own colour.</li>
           </ul>`
