@@ -147,7 +147,7 @@ const MyRacingLib = (function (root: any) {
     let html: string;
     if (sub === 'my-library') html = library(d);
     else if (!d)
-      html = K.head(PAGES.find(p => p[0] === sub)![1], 'myracing') + K.empty('driver', 'Who are you?', 'Add yourself as a driver first. Your times, cars and statistics are kept under your name.', K.btn('driver-new', 'Add a driver', { cls: 'primary', icon: 'plus' })); // prettier-ignore
+      html = K.head(PAGES.find(p => p[0] === sub)![1], sub.replace('-', '')) + K.empty('driver', 'Who are you?', 'Add yourself as a driver first. Your times, cars and statistics are kept under your name.', K.btn('driver-new', 'Add a driver', { cls: 'primary', icon: 'plus' })); // prettier-ignore
     else html = await (sub === 'my-bests' ? bests(d) : sub === 'my-runs' ? runs(d) : sub === 'my-garage' ? garage(d) : stats(d));
     if (mine !== seq || !el.isConnected) return;
     if (lists.message && sub !== 'my-library')
