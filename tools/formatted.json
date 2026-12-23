@@ -503,6 +503,17 @@
     "types/renderer/rally-records.d.ts",
     "types/renderer/rally-store.d.ts",
     "types/shared/results.d.ts",
+    "tools/qa/rally-night-electron.cts",
+    "tools/qa/fixtures/night-club.cts",
+    "tools/qa/fixtures/night-evening.cts",
+    "tools/qa/fixtures/night-guide.cts",
+    "tools/qa/fixtures/night-hall.cts",
+    "tools/qa/fixtures/night-kit.cts",
+    "tools/qa/fixtures/night-rally.cts",
+    "tools/qa/fixtures/night-restore.cts",
+    "tools/qa/fixtures/night-results.cts",
+    "tools/qa/fixtures/night-resume.cts",
+    "tools/qa/fixtures/night-sums.cts",
     "voicereport.ts",
     "work-gate.ts"
   ]
