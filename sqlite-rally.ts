@@ -900,7 +900,7 @@ function records(s: Store, o: { stageId?: string; classId?: string; history?: bo
   for (const r of best.values()) r.current = true;
   return o.history ? rows : rows.filter((r: SF.RallyRecordRow) => r.current);
 }
-function bests(s: Store, o: { context?: string; driverId?: string; carId?: string; stageId?: string }): SF.RallyBestRow[] {
+function bests(s: Store, o: { context?: string; driverId?: string; carId?: string; stageId?: string; top?: boolean }): SF.RallyBestRow[] {
   const w = where([['context', o.context], ['driverId', o.driverId], ['carId', o.carId], ['stageId', o.stageId]]), // prettier-ignore
     lap = lapLengths(s),
     out = new Map<string, SF.RallyBestRow>();
@@ -922,7 +922,23 @@ function bests(s: Store, o: { context?: string; driverId?: string; carId?: strin
   }
   const now = lengthNow(s);
   for (const r of out.values()) r.now = onLength(r.lapM || null, now(r.stageId));
-  return [...out.values()];
+  if (!o.top) return [...out.values()];
+  // (fastest first)
+  const seen = new Set<string>(),
+    classes = new Map<string, unknown>(),
+    classOf = (id: string) => {
+      if (!classes.has(id)) classes.set(id, s.field('slotcars', id, ['raceClass'])?.value || '');
+      return classes.get(id);
+    };
+  return [...out.values()]
+    .filter(r => r.now)
+    .sort((a, b) => a.us - b.us)
+    .filter(r => {
+      const keys = [null, classOf(r.carId)].map(c => JSON.stringify([r.context, r.stageId, r.variant, c])),
+        first = keys.some(k => !seen.has(k));
+      for (const k of keys) seen.add(k);
+      return first;
+    });
 }
 const onLength = (lapM: number | null, now: number | null) => lapM === null || now === null || Math.abs(lapM - now) < 0.0015;
 // The length of a lap of a stage today: what the Database says, else that of the last rally run on it (a deleted stage, or one without a length)

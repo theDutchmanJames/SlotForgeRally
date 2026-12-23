@@ -279,7 +279,7 @@ function filters(v: unknown, keys: string[]): Obj {
   for (const k of keys) {
     const x = v[k];
     if (x === undefined) continue;
-    if (k === 'history' || k === 'raw' || k === 'points') {
+    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top') {
       if (typeof x !== 'boolean') throw badRead();
     } else if (k === 'context') {
       if (x !== 'event' && x !== 'practice') throw badRead();
@@ -307,7 +307,7 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
     case 'records':
       return { kind, o: filters(args[0], ['stageId', 'classId', 'history']) };
     case 'bests':
-      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId']) };
+      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'top']) };
     case 'runs':
       return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'limit', 'after', 'points']) };
     case 'home':

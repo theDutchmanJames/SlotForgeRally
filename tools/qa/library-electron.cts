@@ -6,8 +6,9 @@
 //   big    40 stages, 300 cars, 150 drivers, 60 rallies, long names and no pictures (fixtures/big-club.cts): every page fits at 1600 and 900 px, and no
 //          step of drawing one keeps the page busy for 50 ms (the best of a few tries: another program on the computer is not the page's doing). It prints
 //          the longest task of every step, also below that
+//   forms  the big club again: every form of the rally opened, timed in the same way and photographed whole
 //   one    a club with one stage and nothing else: every page says what is not there yet
-// Run with: npm run test:library:electron [now|final|big|one]
+// Run with: npm run test:library:electron [now|final|big|forms|one]
 // SF_QA_PICTURES=no: without the pictures (a quick run). SF_QA_TRACE=1: also what the longest tasks were made of; =functions: and in which functions.
 const fs = require('node:fs'),
   path = require('node:path'),
@@ -18,11 +19,11 @@ type Any = any; // the records and what the page answers
 
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process'),
-    only = process.argv.slice(2).filter(x => ['now', 'final', 'big', 'one'].includes(x));
+    only = process.argv.slice(2).filter(x => ['now', 'final', 'big', 'forms', 'one'].includes(x));
   fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
-  for (const phase of only.length ? only : ['now', 'final', 'big', 'one']) {
+  for (const phase of only.length ? only : ['now', 'final', 'big', 'forms', 'one']) {
     const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'library-')),
-      made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', ['big', 'one'].includes(phase) ? 'big-club.cts' : 'load-rally.cts'), path.join(data, 'slotforge-rally'), phase], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+      made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', ['big', 'forms', 'one'].includes(phase) ? 'big-club.cts' : 'load-rally.cts'), path.join(data, 'slotforge-rally'), phase === 'forms' ? 'big' : phase], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
     assert.equal(made.status, 0, 'the sample club is loaded: ' + made.stderr);
     const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 900000, env: { ...process.env, SF_QA_PHASE: phase, SF_QA_DATA: data } }); // prettier-ignore
     if (r.status !== 0) {
@@ -343,6 +344,139 @@ if (!process.versions.electron) {
         );
         await run(`localStorage.removeItem('sf-home-mode');`);
       }
+      // every form a person opens, in the big club: how long the page is busy in one go, and the whole form as it is when it is ready
+      async function forms() {
+        const shut = `document.querySelectorAll('dialog[open]').forEach(d=>d.close());await new Promise(r=>setTimeout(r,300))`,
+          top = `[...document.querySelectorAll('dialog[open]')].at(-1)`,
+          press = (sel: string) => `(${top}||document).querySelector(${JSON.stringify(sel)}).click()`;
+        async function picture(name: string) {
+          if (process.env.SF_QA_PICTURES === 'no') return;
+          for (const width of [1600, 900])
+            for (const theme of ['dark', 'light']) {
+              await size(width, 2600);
+              await run(`state.settings.theme='${theme}';applyTheme();document.activeElement?.blur();`);
+              await wait(700);
+              fs.writeFileSync(path.join(out, `form-${name}-${width}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+            }
+          win.setContentSize(1600, 1000);
+          await run(`state.settings.theme='dark';applyTheme();`);
+          await wait(300);
+        }
+        async function form(name: string, code: string, back = shut) {
+          await step('form: ' + name, code, back);
+          await until(() => run(`return !!${top};`), name);
+          await picture(name.replace(/[^a-z0-9]+/gi, '-'));
+        }
+        await run(`await api.add('teams',{name:'Night shift',members:(await api.list('drivers')).slice(0,6).map(d=>d.id)});`);
+        // the pages of the Database
+        for (const [e, what] of [
+          ['slotcars', 'car'],
+          ['drivers', 'driver'],
+          ['teams', 'team'],
+          ['tracks', 'stage']
+        ]) {
+          await sub(e);
+          await wait(900);
+          await run(
+            `window.__item=(await api.list('${e}')).at(${e === 'teams' ? 0 : 3});window.__plain=${e === 'tracks' ? '{plain:true}' : 'undefined'};`
+          );
+          await form('change a ' + what, `openForm('${e}',window.__item,window.__plain)`);
+          await run(shut);
+          await form('new ' + what, `openForm('${e}',null,window.__plain)`);
+          await run(shut);
+          await form('every field of a ' + what, `openView('${e}',window.__item)`);
+          await run(shut);
+          await form('extra fields of a ' + what, `await openExtra('${e}')`);
+          await run(shut);
+        }
+        const leave = `await LibraryPages.leave();state.tab='database';state.sub='raceclasses';await render();await new Promise(r=>setTimeout(r,700))`;
+        await run(leave);
+        await step('form: class', `openForm('raceclasses',(await api.list('raceclasses'))[0])`, leave);
+        await run(leave);
+        await step('form: new class', `openForm('raceclasses',null)`, leave);
+        await run('await LibraryPages.leave();');
+        // Rally Setup
+        await run(`await RallySetup.open({sub:'championships'});await new Promise(r=>setTimeout(r,700));`);
+        await form('new championship', press('[data-do="champ-new"]'));
+        await run(shut);
+        await run(`document.querySelector('[data-do="champ"]')?.click();await new Promise(r=>setTimeout(r,900));`);
+        await form('change a championship', press('[data-do="champ-edit"]'));
+        await run(shut);
+        await run(`await RallySetup.open({sub:'rulebooks'});await new Promise(r=>setTimeout(r,700));`);
+        await run(`document.querySelector('[data-do="book-new"]').click();await new Promise(r=>setTimeout(r,1500));${shut};`);
+        await form('rulebook', `RallySetup.edit('rulebooks',(await api.list('rulebooks')).at(-1))`);
+        await run(shut);
+        // a new rally, page by page, and what is asked on its own pages
+        await run(`await RallySetup.open({sub:'rallies'});await new Promise(r=>setTimeout(r,700));`);
+        await form('new rally', press('[data-do="new-event"]'));
+        const fill = (name: string, v: string) => `{const f=${top}.querySelector('[data-in="${name}"]');f.value='${v}';f.dispatchEvent(new Event('change',{bubbles:true}));}`, // prettier-ignore
+          back = `${press('[data-do="back"]')};await new Promise(r=>setTimeout(r,500))`;
+        await run(`${fill('name', 'Spring Stages')}await new Promise(r=>setTimeout(r,300));${fill('date', '2027-03-20')}`);
+        await form('new rally, stages', press('[data-do="next"]'), back);
+        for (let i = 1; i <= 5; i++) await run(`${press(`.ru-plist button:nth-child(${i})`)};await new Promise(r=>setTimeout(r,300));`);
+        await form('new rally, entries', press('[data-do="next"]'), back);
+        await form(
+          'new rally, one entry',
+          press('[data-do="add"]'),
+          `${press('[data-do="close"]')};await new Promise(r=>setTimeout(r,500))`
+        );
+        await run(`${press('[data-do="close"]')};await new Promise(r=>setTimeout(r,500));`);
+        await form('new rally, groups', press('[data-do="next"]'), back);
+        await form('new rally, is this right', press('[data-do="next"]'), back);
+        await run(`${press('[data-do="create"]')};await new Promise(r=>setTimeout(r,2500));`);
+        const page = (id: string) => run(`${press(`[data-do="page"][data-id="${id}"]`)};await new Promise(r=>setTimeout(r,900));`);
+        await page('entries');
+        await run(`${press('[data-do="copy-entries"]')};await new Promise(r=>setTimeout(r,900));${fill('id', 'winter-3')}await new Promise(r=>setTimeout(r,400));${press('[data-do="ok"]')};await new Promise(r=>setTimeout(r,2500));${press('.btn.primary')};await new Promise(r=>setTimeout(r,900));`); // prettier-ignore
+        await form('an entry', press('[data-do="edit-entry"]'));
+        await run(shut);
+        await form('another entry', press('[data-do="add-entry"]'));
+        await run(shut);
+        await page('checkin');
+        await run(
+          `${press('[data-do="scrut-on"]')};await new Promise(r=>setTimeout(r,900));${press('[data-do="all-in"]')};await new Promise(r=>setTimeout(r,900));`
+        );
+        await until(() => run(`return !!document.querySelector('[data-do="car"]');`), 'the cars can be checked');
+        await form('check a car', press('[data-do="car"]'));
+        await run(shut);
+        await page('groups');
+        await form('keep together', press('[data-do="pairs"]'));
+        await run(shut);
+        await page('dashboard');
+        for (const id of ['basics', 'stages', 'classes', 'rules']) {
+          await form('rally ' + id, press(`[data-do="${id}"]`));
+          await run(shut);
+        }
+        // a form that comes in parts: nothing of it moves, the focus and what is typed stay, and Save and Escape do not wait for the rest
+        for (const [e, field] of [
+          ['slotcars', '#f-model'],
+          ['drivers', '#f-name'],
+          ['tracks', '#f-name']
+        ]) {
+          await sub(e);
+          await wait(900);
+          const record = () => run(`const r=(await api.list('${e}')).at(5);delete r.updatedAt;delete r.revision;return r;`),
+            open = `openForm('${e}',(await api.list('${e}')).at(5),${e === 'tracks' ? '{plain:true}' : 'undefined'})`,
+            before = await record();
+          const seen = await run(`const frame=()=>new Promise(r=>requestAnimationFrame(r)),at=()=>[document.querySelector('#dlg'),document.querySelector('${field}'),...document.querySelectorAll('#dlg .rshd,#dlg .rsfoot,#dlg .rsri')].map(x=>{const b=x.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round).join()}).join(' ');
+            ${open};const parts=document.querySelectorAll('.fp-wait').length;await frame();await frame();const places=new Set([at()]),f=document.querySelector('${field}');f.focus();f.setSelectionRange(f.value.length,f.value.length);document.execCommand('insertText',false,' x');let left=0;
+            for(let i=0;i<60;i++){await frame();places.add(at());if(document.querySelector('.fp-wait'))left++;}
+            return {parts,left,places:places.size,focus:document.activeElement===f,typed:f.value.endsWith(' x'),waits:document.querySelectorAll('.fp-wait').length};`); // prettier-ignore
+          if (e === 'slotcars') assert.ok(seen.parts > 0 && seen.left > 0, 'the form of a car comes in parts'); // (the others are short)
+          assert.deepEqual({ ...seen, parts: 0, left: 0 }, { parts: 0, left: 0, places: 1, focus: true, typed: true, waits: 0 }, `${e}: nothing moves while the form comes`); // prettier-ignore
+          await run(shut);
+          // Escape: closed at once, without a question
+          await run(`${open};window.__waits=document.querySelectorAll('.fp-wait').length;`);
+          win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' });
+          win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
+          await until(() => run(`return !document.querySelector('dialog[open]');`), 'Escape closes the form');
+          if (e === 'slotcars') assert.ok((await run('return window.__waits;')) > 0);
+          // Save before the rest is there: the whole record is written as it was
+          await run(`${open};document.querySelector('#dlg [type=submit]').click();`);
+          await until(() => run(`return !document.querySelector('dialog[open]');`), 'the form is saved');
+          const after = await record();
+          for (const k of Object.keys(before)) assert.deepEqual(after[k], before[k], `${e}: ${k} is the same after a save`);
+        }
+      }
       async function clubs() {
         const goTo = (id: string) => `state.tab='database';state.sub='${id}';await render()`,
           type = (t: string) => `const f=document.querySelector('[data-find]');f.value='${t}';f.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,400))`; // prettier-ignore
@@ -553,6 +687,7 @@ if (!process.versions.electron) {
           await has('Practice times are kept apart');
           await shots('6-practice');
         } else if (phase === 'big' || phase === 'one') await clubs();
+        else if (phase === 'forms') await forms();
         else {
           await sub('records');
           await has('42.61', '41.98', '41.52');

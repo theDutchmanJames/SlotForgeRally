@@ -440,6 +440,8 @@
     "tests/rallyguard.test.ts",
     "tests/rallylibrary.test.ts",
     "tests/carfigures.test.ts",
+    "tests/formparts.test.ts",
+    "renderer/formparts.ts",
     "tests/rallylink.test.ts",
     "tests/rallynet.test.ts",
     "tests/rallyover.test.ts",

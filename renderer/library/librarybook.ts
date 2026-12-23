@@ -102,8 +102,8 @@ const LibraryBookLib = (function (root: any) {
     /** why there are no results at all (the old JSON database) */
     message?: string;
   }
-  /** whose bests: of a driver, a car, a stage, or of everybody; of rallies, or of practice */
-  type Whose = { driverId?: string; carId?: string; stageId?: string; practice?: boolean };
+  /** whose bests: of a driver, a car, a stage, or of everybody; of rallies, or of practice; top: only the fastest per stage, of all and of each class */
+  type Whose = { driverId?: string; carId?: string; stageId?: string; practice?: boolean; top?: boolean };
   type By = 'driverId' | 'carId' | 'classId' | 'stageId';
   // (as the storage has it: records and personal bests are kept per length)
   const sameLength = (a: number | null, b: number | null) => a === b || (a !== null && b !== null && Math.abs(a - b) < 0.0015);
@@ -252,7 +252,7 @@ const LibraryBookLib = (function (root: any) {
     const had: { f: Whose; rows: readonly SF.RallyBestRow[] }[] = src.ask
       ? []
       : [{ f: {}, rows: src.bests || [] }, { f: { practice: true }, rows: src.practice || [] }]; // prettier-ignore
-    const covers = (g: Whose, f: Whose) => !g.practice === !f.practice && (['driverId', 'carId', 'stageId'] as const).every(k => !g[k] || g[k] === f[k]); // prettier-ignore
+    const covers = (g: Whose, f: Whose) => !g.practice === !f.practice && (!g.top || !!f.top) && (['driverId', 'carId', 'stageId'] as const).every(k => !g[k] || g[k] === f[k]); // prettier-ignore
     function rowsOf(f: Whose): readonly SF.RallyBestRow[] {
       const h = had.find(x => covers(x.f, f));
       if (!h) throw Error('These bests were not read yet: ' + JSON.stringify(f));

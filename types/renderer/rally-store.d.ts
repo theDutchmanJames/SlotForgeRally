@@ -406,7 +406,14 @@ declare namespace SF {
     rallyStandingsInput(eventId: string, options?: { raw?: boolean }): Promise<RallyStandingsInput | null>;
     rallyMatrixInput(eventId: string): Promise<RallyMatrixInput | null>;
     rallyRecords(request?: { stageId?: string; classId?: string; history?: boolean }): Promise<RallyRecordRow[]>;
-    rallyBests(request?: { context?: RallyContext; driverId?: string; carId?: string; stageId?: string }): Promise<RallyBestRow[]>;
+    /** top: only the fastest of each way of driving a stage as it is now, of all and of each class (the class a car has today) */
+    rallyBests(request?: {
+      context?: RallyContext;
+      driverId?: string;
+      carId?: string;
+      stageId?: string;
+      top?: boolean;
+    }): Promise<RallyBestRow[]>;
     rallyRuns(request?: RallyRunsRequest): Promise<RallyRunsPage>;
     rallyHome(request?: { now?: number }): Promise<RallyHomeFigures>;
     rallyRun(eventId: string, runId: string): Promise<RallyRunDetail | null>;

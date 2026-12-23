@@ -271,6 +271,32 @@ test('practice and simulated runs are never records or figures of the club', asy
   });
 });
 
+test('the practice page of the Record Book reads only the fastest of each stage and class, and shows what all of them would', async () => {
+  await club('final', async (api: Any) => {
+    // (the runs of the last rally, driven again at home)
+    const x = await api.rallyStandingsInput('winter-3'),
+      event = { ...structuredClone(x.event), id: 'home-1', state: 'running', championship: null };
+    await api.command('rallyEventSave', { context: 'practice', event, saveKey: 'home-1' });
+    for (const run of x.runs) await api.command('rallyRunSave', { eventId: 'home-1', run, saveKey: 'home-1|' + run.runId });
+    Book.forget();
+    const asked: Any[] = [],
+      b = await Book.load({ ...api, rallyBests: (o: Any) => (asked.push(o), api.rallyBests(o)) }, api.wall),
+      all = await api.rallyBests({ context: 'practice' }),
+      { a, cars } = await around(api);
+    await b.want({ practice: true, top: true });
+    assert.deepEqual(asked, [{ context: 'practice', top: true }]);
+    assert.throws(() => b.bests({ practice: true }), /not read yet/, 'the fastest are not taken for all of them');
+    const read = b.bests({ practice: true, top: true });
+    assert.ok(read.length && read.length < all.length / 2, `${read.length} of ${all.length}`);
+    const whole = Book.make({ digests: b.digests, records: b.records, bests: [], practice: all, tracks: a.stages, now: api.wall });
+    const rows = (y: Any) =>
+      Records.matrix(y, a, view({ practice: true }), cars).rows.sort((x: Any, z: Any) => (x.stageId < z.stageId ? -1 : 1));
+    assert.equal(rows(b).length, 5);
+    assert.deepEqual(rows(b), rows(whole));
+    Book.forget();
+  });
+});
+
 test('the Record Book: a row per stage, a cell per class; every time names its run; search and tonight', async () => {
   await club('final', async (api: Any) => {
     Book.forget();
