@@ -190,6 +190,7 @@ const WidgetViewLib = (function (root: any) {
       n.el.classList.toggle?.('cell-card', card);
       n.el.classList.toggle?.('card-notitle', card && !!box!.dataset.notitle);
     }
+    if (kind(n.w) === 'rally') get('RallyWidgets').expect?.(n.val); // (before present() reads the widget's box)
     if (!o.cell) get('Frame').present(n.el, n.w, n.layout, out, o.refit);
     if (!o.cell) get('Frame').fitTitle?.(n.el, n.w);
     // (2026-12) a theme's flag (chip, plate, cloth, flooded glass) is words in a flag widget, which is otherwise a picture: fitted as text

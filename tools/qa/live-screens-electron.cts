@@ -9,7 +9,8 @@ const { app, BrowserWindow, screen } = require('electron'),
   os = require('node:os'),
   path = require('node:path'),
   assert = require('node:assert/strict');
-const Scene = require('./fixtures/hall-scene.cts');
+const Scene = require('./fixtures/hall-scene.cts'),
+  { AWARDS: Awards } = require('./fixtures/results-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
   built = path.join(repo, 'app'),
   out = path.resolve(repo, '../outputs/rally-qa/WP6'),
@@ -153,7 +154,8 @@ async function go(win: Electron.BrowserWindow) {
   const [tv, side] = ids.map(id => live.get(id)!);
   tv.setContentSize(1920, 1080);
   side.setContentSize(1600, 900);
-  for (const w of [tv, side]) await until('a live window that draws', () => js(w, `return !!document.querySelector('.canvas .rw');`));
+  for (const w of [tv, side])
+    await until('a live window that draws', () => js(w, `return !!document.querySelector('.ls-page:not(.coming) .canvas .rw');`));
   await until('what they show', () => run(`return LiveHost.state().screens.every(s=>s.state==='showing'&&s.shown);`));
   assert.deepEqual([tv.isFullScreen(), side.isFullScreen()], [true, true], 'full screen on their monitors');
   await wait(1200);
@@ -234,9 +236,8 @@ async function go(win: Electron.BrowserWindow) {
 
   // ---- Hall Control's race screen, and the audience layouts of a playlist ----
   await run(`state.tab='hall';await render();document.querySelector('[data-size=l]').click();await new Promise(r=>setTimeout(r,900));`);
-  assert.ok(
-    await run(`return document.querySelector('[data-monitor] .canvas').innerText.includes('34.17');`),
-    'the race screen draws the Hall Control layout'
+  await until('the race screen draws the Hall Control layout', () =>
+    run(`return !!document.querySelector('[data-monitor] .canvas')?.innerText.includes('34.17');`)
   );
   await whole(1600);
   await shot(win, '4-hall-control-race-screen');
@@ -289,7 +290,9 @@ async function go(win: Electron.BrowserWindow) {
   const small = await phone(ANDROID, '#live=' + bid, '');
   for (const id of [...(await run('return RallyLayouts.IDS;')), club]) {
     await run(`await LiveHost.change(x=>{Object.assign(x.screens[2],{layout:'${id}',finish:false})});`);
-    await until(id + ' on the phone', () => js(small, `return !!document.querySelector('.canvas .lw');`));
+    await until(id + ' on the phone', () =>
+      js(small, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"] .canvas .lw');`)
+    );
     for (const [name, width, height] of [
       ['tall', 375, 812],
       ['wide', 812, 375]
@@ -365,7 +368,7 @@ async function go(win: Electron.BrowserWindow) {
 
   // ---- five running stages on the virtual hall, three windows, seven phones ----
   await run(`await HallControl.close();
-    const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;
+    const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;event.overrides={...event.overrides,awards:${JSON.stringify(Awards.map((a: object) => ({ ...a, filter: {} })))}};
     const hall=RallyHall.create({event,nowUs:0,wall});
     await HallControl.open({snapshot:hall.snapshot(),clock:qaClock,store:HallStore.memory(),voice:false,timing:{noise:{beamMiss:0}}});
     state.tab='hall';await render();`);
@@ -379,7 +382,7 @@ async function go(win: Electron.BrowserWindow) {
     x.screens.push(ScreenSet.make({others:x.screens,monitor:m(3),layout:'rally-stage-run',stage:2,stageLayout:true}));});`);
   await until(
     'three windows',
-    () => live.size === 3 && [...live.values()].every(w => js(w, `return !!document.querySelector('.canvas .rw')`))
+    () => live.size === 3 && [...live.values()].every(w => js(w, `return !!document.querySelector('.ls-page:not(.coming) .canvas .rw')`))
   );
   await run(`const s=HallControl.session();s.command(5,'call',{entryId:'e13',override:true,reason:'QA'});
     for(const n of [1,2,3,4]) s.command(n,'next');for(const n of [1,2,3,4,5]) s.command(n,'arm');for(const n of [1,2,3,5]) s.command(n,'start');`);
@@ -393,7 +396,7 @@ async function go(win: Electron.BrowserWindow) {
   async function traced<T>(
     of: Electron.BrowserWindow,
     f: () => Promise<T>
-  ): Promise<{ value: T; tasks: { ms: number; worked: number | null; at: string }[] }> {
+  ): Promise<{ value: T; most: number; tasks: { ms: number; worked: number | null; at: string }[] }> {
     const page = of.webContents.getOSProcessId(),
       dbg = of.webContents.debugger,
       all: any[] = []; // any: the events of a Chromium trace
@@ -426,7 +429,7 @@ async function go(win: Electron.BrowserWindow) {
     const long = here.filter(
       e =>
         /RunTask|RunNormalPriorityTask/.test(e.name) &&
-        e.dur > 50000 &&
+        (e.dur > 50000 || e.tdur > 35000) && // (what comes near the limit is named too)
         !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)
     );
     const tasks = long
@@ -443,11 +446,9 @@ async function go(win: Electron.BrowserWindow) {
         };
       });
     const own = here.filter(e => /RunTask/.test(e.name) && !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
-    console.log(
-      'TRACE',
-      JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: Math.round(Math.max(0, ...own)) + ' ms' })
-    );
-    return { value, tasks };
+    const most = Math.round(Math.max(0, ...own));
+    console.log('TRACE', JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: most + ' ms' }));
+    return { value, tasks, most };
   }
   let quiet = false;
   for (let look = 1; look <= 8 && (look <= 4 || !quiet); look++) {
@@ -474,21 +475,58 @@ async function go(win: Electron.BrowserWindow) {
   }
   assert.ok(quiet, 'no long task over 50 ms in the main window');
   // the live windows in the same way, one after the other (a trace is of one window), each while the stages run
-  const goAgain = () => run(`const s=HallControl.session();for(const n of [1,2,3,4,5]){if(s.hall.desk(n).data.state==='Finished')s.command(n,'accept');s.command(n,'next');s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
+  // (on a slow computer the cars of a group are soon done: then any car that is free is called)
+  const goAgain = () => run(`const s=HallControl.session(),desk=n=>s.hall.desk(n).data.state;for(const n of [1,2,3,4,5]){if(['Finished','MaxTime','DNF'].includes(desk(n)))s.command(n,'accept');s.command(n,'next');
+    if(desk(n)==='Idle')for(const e of s.hall.event().entries){s.command(n,'call',{entryId:e.id,override:true,reason:'QA'});if(desk(n)!=='Idle')break}s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
   const driving = () => run(`return HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;`);
+  // (all of them are measured before the check says no, so that a run always gives its largest)
+  const worked: number[] = [];
   for (const [i, w] of [...live.values(), ...live.values()].entries()) {
     if ((await driving()) < 3) {
-      await goAgain();
-      await until('the stages run again', async () => (await driving()) >= 3);
+      await until('the stages run again', async () => {
+        if ((await driving()) >= 3) return true;
+        await goAgain();
+        return false;
+      });
     }
     const running = await driving(),
       t0 = busy(),
-      { value, tasks } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
+      { value, tasks, most } = await traced(w, () => js(w, `${watch}return {long,frames};`)),
       t1 = busy();
     console.log('LIVE', (i % live.size) + 1, JSON.stringify({ load: Math.round(100 * (1 - (t1.idle - t0.idle) / (t1.all - t0.all))) + ' %', running, ...value })); // prettier-ignore
     for (const t of tasks) console.log('LONG in live window', (i % live.size) + 1, JSON.stringify(t));
-    assert.ok(!tasks.some(t => t.worked !== null && t.worked > 50), 'no task of a live window works over 50 ms');
+    worked.push(most);
   }
+  // every ready-made layout comes on once on the hall screen, the podium with its awards too
+  {
+    const kept = await run(`return LiveHost.set().screens[0];`),
+      hall = live.get(kept.id)!;
+    const { tasks, most } = await traced(hall, async () => {
+      for (const id of (await run('return RallyLayouts.IDS;')) as string[]) {
+        const t0 = Date.now();
+        await run(
+          `await LiveHost.change(x=>{Object.assign(x.screens[0],{playlist:false,finish:false,between:'clock',layout:'${id}',stage:4})});`
+        );
+        await until(id + ' on the hall screen', () =>
+          js(hall, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"] .rw');`)
+        );
+        console.log('PAGE', id, Date.now() - t0 + ' ms');
+        if (id === 'rally-podium') {
+          const shown = await js(
+            hall,
+            `return [document.querySelectorAll('.rwk-raawards .rw-awr').length,document.querySelector('.rwk-raawards')?.outerHTML.slice(0,600)];`
+          );
+          assert.ok(shown[0] > 1, 'the podium page has its awards: ' + shown.join(' '));
+        }
+        await wait(700);
+      }
+    });
+    for (const t of tasks) console.log('LONG in the hall screen, every layout', JSON.stringify(t));
+    worked.push(most);
+    await run(`await LiveHost.change(x=>{x.screens[0]=${JSON.stringify(kept)}});`);
+  }
+  console.log('LIVE WINDOWS', JSON.stringify({ worked, most: Math.max(...worked) }));
+  assert.ok(Math.max(...worked) <= 50, `no task of a live window works over 50 ms: ${worked.join(', ')}`);
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
   // (the cars that finished during the looks: the next one goes)
