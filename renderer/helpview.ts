@@ -29,6 +29,7 @@ const HelpViewLib = (function (root: any) {
       'Race setups & events',
       [
         'home',
+        'practice',
         'racingrules',
         'setups',
         'setupwords',
@@ -85,14 +86,19 @@ const HelpViewLib = (function (root: any) {
         'interfacepages'
       ]
     ],
-    ['practice', 'Practice & my racing', ['practice', 'mybests', 'myruns', 'mygarage', 'mystats', 'stagelibrary']],
-    ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
+    [
+      'results',
+      'Results & race control',
+      ['results', 'recordbook', 'statistics', 'mybests', 'myruns', 'mystats', 'start', 'screen', 'sectors', 'director', 'lanecards']
+    ],
     [
       'settings',
       'Database & app settings',
       [
         'database',
         'garage',
+        'mygarage',
+        'stagelibrary',
         'sqlitestorage',
         'sqlitebackups',
         'sqliteperformance',
