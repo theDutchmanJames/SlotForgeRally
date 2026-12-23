@@ -80,7 +80,7 @@ const LibraryPagesLib = (function (root: any) {
       cars = await referenceList('slotcars');
       if (!mine()) return;
       const v = at.book;
-      if (v.practice) await b.want({ practice: true });
+      if (v.practice) await b.want({ practice: true, top: true });
       // (it opens with a history on the page: the first stage)
       if (!v.at && !v.practice) {
         const r = LibraryRecords.matrix(b, around(), v, cars).rows.find(x => x.all);
@@ -245,7 +245,7 @@ const LibraryPagesLib = (function (root: any) {
     const day = new Date().toISOString().slice(0, 10),
       name = `${at.book.practice ? 'Practice bests' : 'Record Book'} ${day}`;
     try {
-      if (at.book.practice) await book!.want({ practice: true });
+      if (at.book.practice) await book!.want({ practice: true, top: true });
       const r = how === 'pdf' ? await app().exportPdf(LibraryRecords.paper(book!, around(), at.book, cars), name + '.pdf') : await app().shareSave(LibraryRecords.csv(LibraryRecords.csvRows(book!, around(), at.book, cars), csvStyle()), name + '.csv', 'csv'); // prettier-ignore
       at.said = r?.saved ? `Saved: ${r.path}` : '';
     } catch (e: unknown) {

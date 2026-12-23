@@ -55,7 +55,7 @@ const LibraryRecordsLib = (function (root: any) {
   function matrix(b: Book, a: Around, view: View, cars: readonly Any[] = []): { classes: Any[]; rows: Row[] } {
     const classes = classesOf(b, a),
       // (practice: the personal best of each driver and car, in the class the car has now; there is no history of it)
-      practice = view.practice ? b.bests({ practice: true }) : [],
+      practice = view.practice ? b.bests({ practice: true, top: true }) : [],
       classOf = new Map(cars.map(c => [c.id, String(c.raceClass || '')])),
       ids = [...new Set([...a.stages.map(s => s.id), ...(view.practice ? practice : b.records).map(r => r.stageId)])],
       rows: Row[] = [];
