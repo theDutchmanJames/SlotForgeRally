@@ -164,6 +164,8 @@ declare namespace SF {
     flag?: string;
     /** Junior */
     junior?: "" | "yes";
+    /** Tags */
+    tags?: string;
     /** Notes */
     notes?: string;
     /** Avatar */

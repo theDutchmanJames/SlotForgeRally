@@ -329,8 +329,10 @@ const ResultsBookLib = (function (root: any) {
     return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
+  // the other driver tags of a rally
+  const tags = (event: SF.RallyEvent) => [...new Set(event.entries.flatMap((e: Entry) => e.tags))].filter(t => t !== 'junior').sort();
 
-  const api = { openSession, make, TIE, SYSTEM, REASON, list, juniors };
+  const api = { openSession, make, TIE, SYSTEM, REASON, list, juniors, tags, tagLabel: Ch.tagLabel };
   root.ResultsBook = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

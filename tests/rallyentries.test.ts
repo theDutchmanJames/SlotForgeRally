@@ -109,6 +109,38 @@ test('ch08 the roster gives the entries, and says when a car changes class', () 
   assert.deepEqual(before, { roster: [{ driverId: 'a', from: 1, teamId: 'T' }], classes: {} });
 });
 
+test('ch08 two cars of one driver on the list: the best one scores, or one per class', () => {
+  // Pieter is on the list twice: car 3 (Modern, wins the night) and car 4 (Classic, 2nd of its class)
+  const F = require('./fixtures/rally/winter-event.ts'),
+    id = F.driverId('Pieter Jansen'),
+    c = champ({ rounds: [{ n: 3, name: 'R3', date: '' }], roster: [{ driverId: id, carId: 'c3', no: 3, classId: 'modern', from: 1, teamId: 't' }, { driverId: id, carId: 'c4', no: 4, classId: 'classic', from: 1, teamId: 't' }] }), // prettier-ignore
+    event = { ...F.event(), state: 'final' },
+    of = (more: Any) => {
+      const cfg = F.cfg({ champ: { teams: { on: true }, ...more } }),
+        r = C.round(event, F.results(), cfg, c),
+        t = C.tables(c, [r], cfg, ['modern', 'classic']),
+        row = (s: Any) => s.rows.filter((x: Any) => x.id === id).map((x: Any) => [x.pos, x.total]);
+      return { cars: r.scores.filter((x: Any) => x.driverId === id).map((x: Any) => [x.entryId, x.pts]), t, row };
+    };
+  // one table: only car 3 counts, 25 points, and he stands in it once; the team has the same 25
+  const one = of({});
+  assert.deepEqual([one.cars, one.row(one.t.drivers), one.t.teams.rows[0].total], [[['e3', 25]], [[1, 25]], 25]);
+  // points per class: both cars count, each in its own table (20 in Classic, 25 in Modern); for the team they are added: 45
+  const per = of({ perClass: true });
+  assert.deepEqual(
+    [per.cars, per.row(per.t.classes.modern), per.row(per.t.classes.classic), per.t.teams.rows[0].total],
+    [
+      [
+        ['e4', 20],
+        ['e3', 25]
+      ],
+      [[1, 25]],
+      [[2, 20]],
+      45
+    ]
+  );
+});
+
 test('ch02 who starts and is not classified: 0, a fixed number, or the place after the last', () => {
   const F = require('./fixtures/rally/winter-event.ts'),
     runs = F.results(),
@@ -138,5 +170,42 @@ test('ch02 who starts and is not classified: 0, a fixed number, or the place aft
   assert.equal(pts({ nonClassified: 'fixed' }, wd)[1], 0);
   runs.find((r: Any) => r.runId === 'e7@3').status = 'EXC';
   assert.equal(pts({ nonClassified: 'fixed' })[1], 0);
+});
+
+test('ev10 rs18 any tag of a driver goes along to the entry, and wins its award', () => {
+  const F = require('./fixtures/rally/winter-event.ts'),
+    S = require('../renderer/rally/standings.js');
+  assert.deepEqual(Rec.tagsOf({ tags: ' Newcomer; veteran, newcomer,, Junior ' }), ['newcomer', 'veteran']);
+  const cfg = cfgOf({}),
+    car = { id: 'k', brand: 'K' },
+    entry = (driver: Any) => Rec.entryOf({ driver, car, no: 1, entryId: 'e1' }, cfg);
+  assert.deepEqual(entry({ id: 'a', junior: 'yes', tags: 'newcomer' }).tags, ['junior', 'newcomer']);
+  assert.deepEqual(entry({ id: 'a' }).tags, []);
+  // before the start the entry follows the driver; one without tags leaves it alone, and a rally that has started too
+  const rec = {
+      id: 'r',
+      state: 'setup',
+      entries: [{ entryId: 'e1', no: 1, driverId: 'a', carId: 'k', classId: '', tags: ['junior', 'old'] }]
+    },
+    now = (r: Any, driver: Any) => Rec.eventOf(r, { drivers: [driver] }).event.entries[0].tags;
+  assert.deepEqual(now(rec, { id: 'a', tags: 'veteran' }), ['junior', 'veteran']);
+  assert.deepEqual(now(rec, { id: 'a' }), ['junior', 'old']);
+  assert.deepEqual(now({ ...rec, state: 'final' }, { id: 'a', tags: 'veteran' }), ['junior', 'old']);
+  // the award: DATA §5 has Mila 3:17.30 and Fleur 3:18.56 (1.26 behind). Both are newcomers here, and Fleur alone is a veteran
+  const event = F.event();
+  for (const e of event.entries)
+    if (['mila-bos', 'fleur-kok'].includes(e.driverId)) e.tags = ['newcomer', ...(e.driverId === 'fleur-kok' ? ['veteran'] : [])];
+  const awards = [
+    { id: 'bestNewcomer', label: 'Best newcomer', on: true, filter: { tag: 'newcomer' }, rule: 'lowestTotal' },
+    { id: 'own1', label: 'Best veteran', on: true, filter: { tag: 'veteran' }, rule: 'lowestTotal' }
+  ];
+  const got = S.awards(event, F.results(), F.cfg({ awards }));
+  assert.deepEqual(
+    got.map((a: Any) => [a.id, a.winners.map((w: Any) => [w.entryId, w.us]), a.second?.gapUs ?? null]),
+    [
+      ['bestNewcomer', [['e14', 197300000]], 1260000],
+      ['own1', [['e18', 198560000]], null]
+    ]
+  );
 });
 export type {};

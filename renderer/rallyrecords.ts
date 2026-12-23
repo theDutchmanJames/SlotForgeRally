@@ -191,6 +191,9 @@ const RallyRecordsLib = (function (root: any) {
     const had = day.slice(2).join('') >= born.slice(2).join('') ? 0 : 1;
     return Number(day[1]) - Number(born[1]) - had <= cfg.entries.juniorMaxAge;
   }
+  /** the tags of a driver as they are typed ('Newcomer, veteran'): small letters, each once; junior has a tick of its own */
+  const tagsOf = (r: Rec | undefined): string[] =>
+    [...new Set(text(r?.tags).split(/[,;]/).map(t => t.trim().toLowerCase().slice(0, 40)))].filter(t => t && t !== 'junior').slice(0, 12); // prettier-ignore
   /** a new entry of an event: the number, the car's class, junior and ready-to-run from the records */
   function entryOf(
     o: { driver: Rec; car: Rec; no: number; entryId: string; classId?: string; groupId?: string | null; checkIn?: SF.RallyCheckIn },
@@ -206,7 +209,7 @@ const RallyRecordsLib = (function (root: any) {
       carName: carName(o.car),
       classId: o.classId || text(o.car.raceClass),
       groupId: o.groupId ?? null,
-      tags: isJunior(o.driver, cfg, date) ? ['junior'] : [],
+      tags: [...(isJunior(o.driver, cfg, date) ? ['junior'] : []), ...tagsOf(o.driver)],
       rtr: yes(o.car.rtr),
       checkIn: o.checkIn || 'notYet',
       scrut: [],
@@ -253,6 +256,8 @@ const RallyRecordsLib = (function (root: any) {
       const d = find(lists.drivers, e.driverId),
         c = find(lists.slotcars, e.carId);
       if (d) e.driverName = driverName(d);
+      // (the tags too, once the driver has any; junior stays as it was entered)
+      if (d && d.tags !== undefined) e.tags = [...e.tags.filter(t => t === 'junior'), ...tagsOf(d)];
       if (c) e.carName = carName(c);
     }
     if (lists.championships) {
@@ -441,6 +446,7 @@ const RallyRecordsLib = (function (root: any) {
     carOf,
     setupsOf,
     isJunior,
+    tagsOf,
     entryOf,
     hasStarted,
     enginePart,
