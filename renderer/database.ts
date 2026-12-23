@@ -778,7 +778,7 @@ function openForm(e: string, item?: any, preset?: any) {
     // the statistics that are worked out from the database (1.30.0 the mileage, 1.33.0 the others)
     const target = byId('f-_byTrack'),
       current = () => byId('f-_byTrack') === target;
-    const fill = (d: ReturnType<typeof CarStats.details>) => {
+    const fill = (d: CarFigures) => {
       if (!current()) return;
       const t = carStatTexts(d);
       CAR_STATS.forEach(f => {
@@ -787,7 +787,7 @@ function openForm(e: string, item?: any, preset?: any) {
       target.innerHTML = carTracksHtml(d);
       if (serviceReset) byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
     }; // (after Reset the distance since the service starts again at 0)
-    if (!item) fill(CarStats.details({}, [], [], []));
+    if (!item) fill(noCarStats());
     else {
       CAR_STATS.forEach(f => {
         byId('f-' + f.key).value = 'Calculating…';

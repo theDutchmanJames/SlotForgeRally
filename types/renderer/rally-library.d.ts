@@ -22,6 +22,8 @@ declare namespace SF {
     gapUs: number | null;
     win: boolean;
     classWin: boolean;
+    /** the notes 'Deslot' of the marshal on this run */
+    deslots: number;
     wall: number | null;
   }
   /** an entry in a rally: where it finished */
@@ -50,6 +52,7 @@ declare namespace SF {
   interface LibraryFigures {
     runs: number;
     maxTimes: number;
+    deslots: number;
     stageWins: number;
     classStageWins: number;
     /** rallies with a run, and how many of them are final */
@@ -96,6 +99,10 @@ declare namespace SF {
   interface LibraryPerStage {
     stageId: string;
     variant: string;
+    /** the length of the stage now, which these figures are of; null: nobody knows */
+    lapM: number | null;
+    /** the personal best (as the storage keeps it) */
+    bestUs: number | null;
     runs: number;
     /** the runs on another length of the stage: not in these figures */
     left: number;

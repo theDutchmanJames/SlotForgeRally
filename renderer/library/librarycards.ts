@@ -25,7 +25,7 @@ const LibraryCardsLib = (function (root: any) {
     `<section class="lib-box lib-sbox${cls ? ' ' + cls : ''}"><header><h4 class="lib-eye">${esc(title)}</h4>${right ? `<span class="lib-r">${esc(right)}</span>` : ''}</header>${body}</section>`; // prettier-ignore
   const th = (list: readonly [string, boolean?][]) => `<thead><tr>${list.map(([t, n]) => `<th${n ? ' class="lib-n"' : ''}>${esc(t)}</th>`).join('')}</tr></thead>`; // prettier-ignore
   const tonightAt = (b: Book, id: string) => b.tonight?.stages.find(s => s.id === id) || null;
-  const stageName = (b: Book, a: Around, id: string) => String(a.stages.find(s => s.id === id)?.name || b.records.find(r => r.stageId === id)?.stageName || b.bests({ stageId: id })[0]?.stageName || 'A stage that is gone'); // prettier-ignore
+  const stageName = (b: Book, a: Around, id: string) => String(a.stages.find(s => s.id === id)?.name || b.oldName(id) || 'A stage that is gone'); // prettier-ignore
   // a stage in a table; the way it was driven is said when it is not the way of now
   const stageCell = (b: Book, a: Around, id: string, variant: string) =>
     `<button type="button" class="lib-link lib-stage" data-stats="tracks" data-id="${esc(id)}">${L.number(tonightAt(b, id), 'sm')}<span>${esc(stageName(b, a, id))}${variant === a.now(id) ? '' : `<small>${esc(L.variantText(variant))}</small>`}</span></button>`; // prettier-ignore
@@ -265,7 +265,19 @@ const LibraryCardsLib = (function (root: any) {
   function perStageTable(b: Book, a: Around, key: 'driverId' | 'carId', id: string): string {
     const list = b.perStage(key, id).sort(byStage(b, a));
     if (!list.length) return '<p class="lib-dim lib-pad">No stage run yet.</p>';
-    return `<div class="lib-scroll"><table class="lib-t">${th([['Stage'], ['Runs', true], ['Best', true], ['Average', true], ['Stage wins', true], ['Max times', true], ['Avg gap', true]])}<tbody>${list.map(x => `<tr><td>${stageCell(b, a, x.stageId, x.variant)}</td><td class="lib-n">${x.runs || '–'}${x.left ? leftText(x.left) : ''}</td><td class="lib-n best">${L.time(b.bests({ [key]: id, stageId: x.stageId }).find(y => y.variant === x.variant)?.us)}</td><td class="lib-n">${L.time(x.avgUs)}</td><td class="lib-n${x.stageWins ? ' best' : ''}">${x.stageWins || '–'}</td><td class="lib-n">${x.maxTimes || '–'}</td><td class="lib-n">${L.gap(x.gapUs)}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
+    return `<div class="lib-scroll"><table class="lib-t">${th([['Stage'], ['Runs', true], ['Best', true], ['Average', true], ['Stage wins', true], ['Max times', true], ['Avg gap', true]])}<tbody>${list.map(x => `<tr><td>${stageCell(b, a, x.stageId, x.variant)}</td><td class="lib-n">${x.runs || '–'}${x.left ? leftText(x.left) : ''}</td><td class="lib-n best">${L.time(x.bestUs)}</td><td class="lib-n">${L.time(x.avgUs)}</td><td class="lib-n${x.stageWins ? ' best' : ''}">${x.stageWins || '–'}</td><td class="lib-n">${x.maxTimes || '–'}</td><td class="lib-n">${L.gap(x.gapUs)}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
+  }
+  /** the same table for the form of a car and its card with every field: the times with the way and the length they were driven on (read first: want) */
+  function stagesPlain(b: Book, key: 'driverId' | 'carId', id: string): string {
+    const a: Around = { stages: b.tracks, classes: [], now: () => '' },
+      list = b.perStage(key, id).sort(byStage(b, a)),
+      f = b.figures(key, id),
+      open = f.events - f.finals;
+    const note = (t: string) => `<p class="muted">${esc(t)}</p>`,
+      table = list.length
+        ? `<table class="fields svc-tracks"><thead><tr><th>Stage</th><th>Runs</th><th>Best</th><th>Average</th></tr></thead><tbody>${list.map(x => `<tr><td>${esc(stageName(b, a, x.stageId))}<small class="muted"> ${esc([L.variantText(x.variant), L.lapText(x.lapM)].join(' · '))}</small></td><td>${x.runs || '–'}${x.left ? leftText(x.left) : ''}</td><td>${L.time(x.bestUs)}</td><td>${L.time(x.avgUs)}</td></tr>`).join('')}</tbody></table>` // prettier-ignore
+        : '<span class="muted">No stage run in a rally yet.</span>';
+    return `${table}${open ? note(`${L.plural(open, 'rally is', 'rallies are')} not final yet: wins count when the result is final.`) : ''}${note('From the rallies of the club. Practice counts only for the mileage, the last day driven and the sessions; imaginary cars count for nothing.')}`; // prettier-ignore
   }
   function detail(b: Book, a: Around, kind: Kind, id: string, people: readonly Any[], variant = '', length = ''): string {
     const back = `<button type="button" class="btn sm ghost" data-do="stats-back">← All ${KINDS.find(k => k[0] === kind)![1].toLowerCase()}</button>`;
@@ -287,7 +299,7 @@ const LibraryCardsLib = (function (root: any) {
     return `<div class="rh lib"><div class="lib-row">${back}${p ? `<button type="button" class="btn sm lib-r" data-card="${kind === 'cars' ? 'slotcars' : 'drivers'}" data-id="${esc(id)}">Record card</button>` : ''}</div><div class="lib-dh"><span class="lib-tile">${ico(kind === 'cars' ? 'car' : 'driver', 22)}</span><div><h3>${esc(name)}</h3></div></div>${tiles(b, key, id)}${box('Per stage', '', perStageTable(b, a, key, id))}${box('Rallies', 'newest first', historyTable(b, a, key, id))}</div>`; // prettier-ignore
   }
 
-  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, detail, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
+  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, detail, stagesPlain, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
   root.LibraryCards = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

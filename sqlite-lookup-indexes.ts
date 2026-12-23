@@ -12,6 +12,7 @@ const definitions = {
   // the rally results (sqlite-rally.ts)
   rally_run_stage: 'ON rally_runs(stageId,variant,wall)',
   rally_run_driver: 'ON rally_runs(driverId,carId,stageId)',
+  rally_run_car: 'ON rally_runs(carId,stageId)',
   rally_run_wall: 'ON rally_runs(wall,id)',
   rally_record_run: 'ON rally_records(run)'
 };

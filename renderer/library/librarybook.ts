@@ -45,6 +45,7 @@ const LibraryBookLib = (function (root: any) {
           gapUs: r.status === 'ok' && r.us !== null ? (r.gapUs ?? (r.pos === 1 ? 0 : null)) : null,
           win: final && !!cell?.stageWin,
           classWin: final && !!cell?.classStageWin,
+          deslots: (r.result.notes || []).filter(n => n.kind === 'deslot').length,
           wall: r.result.wall ?? null
         });
       }
@@ -87,8 +88,10 @@ const LibraryBookLib = (function (root: any) {
     digests: readonly Digest[];
     /** with their history, newest first */
     records: readonly SF.RallyRecordRow[];
-    bests: readonly SF.RallyBestRow[];
+    /** the personal bests; a book from the storage has none of them: it reads the ones a page asks for (want) */
+    bests?: readonly SF.RallyBestRow[];
     practice?: readonly SF.RallyBestRow[];
+    ask?: (f: Whose) => Promise<readonly SF.RallyBestRow[]>;
     /** the event records of the database, to know which one is tonight's */
     events?: readonly Any[];
     /** rallies with imaginary cars that were planned as real ones: they count for nothing, and can still be found */
@@ -99,6 +102,8 @@ const LibraryBookLib = (function (root: any) {
     /** why there are no results at all (the old JSON database) */
     message?: string;
   }
+  /** whose bests: of a driver, a car, a stage, or of everybody; of rallies, or of practice */
+  type Whose = { driverId?: string; carId?: string; stageId?: string; practice?: boolean };
   type By = 'driverId' | 'carId' | 'classId' | 'stageId';
   // (as the storage has it: records and personal bests are kept per length)
   const sameLength = (a: number | null, b: number | null) => a === b || (a !== null && b !== null && Math.abs(a - b) < 0.0015);
@@ -149,6 +154,7 @@ const LibraryBookLib = (function (root: any) {
       const out: SF.LibraryFigures = {
         runs: mine.length,
         maxTimes: mine.filter(r => r.status === 'MT').length,
+        deslots: mine.reduce((n, r) => n + r.deslots, 0),
         stageWins: mine.filter(r => r.win).length,
         classStageWins: mine.filter(r => r.classWin).length,
         events: rallies(() => true),
@@ -242,9 +248,33 @@ const LibraryBookLib = (function (root: any) {
       runs
         .filter(r => r.eventId === eventId && r.stageId === stageId && r.us !== null && (!classId || r.classId === classId))
         .sort((a, b) => a.us! - b.us!)[0] || null;
+    // (there are thousands of them in a big club, and a page shows those of one car, one driver or one stage)
+    const had: { f: Whose; rows: readonly SF.RallyBestRow[] }[] = src.ask
+      ? []
+      : [{ f: {}, rows: src.bests || [] }, { f: { practice: true }, rows: src.practice || [] }]; // prettier-ignore
+    const covers = (g: Whose, f: Whose) => !g.practice === !f.practice && (['driverId', 'carId', 'stageId'] as const).every(k => !g[k] || g[k] === f[k]); // prettier-ignore
+    function rowsOf(f: Whose): readonly SF.RallyBestRow[] {
+      const h = had.find(x => covers(x.f, f));
+      if (!h) throw Error('These bests were not read yet: ' + JSON.stringify(f));
+      return h.rows;
+    }
+    /** reads the bests a page is going to show: bests() answers from these */
+    async function want(f: Whose): Promise<void> {
+      if (had.some(x => covers(x.f, f))) return;
+      let rows: readonly SF.RallyBestRow[] = [];
+      try {
+        rows = await src.ask!(f);
+      } catch (e: unknown) {
+        out.message = String((e as Error)?.message || e);
+      }
+      had.push({ f, rows });
+    }
+    /** the name of a stage that is gone, as its results have it */
+    const oldName = (stageId: string): string =>
+      src.records.find(r => r.stageId === stageId)?.stageName || had.flatMap(x => x.rows.find(r => r.stageId === stageId) || [])[0]?.stageName || ''; // prettier-ignore
     /** personal bests on the stages as they are now, or on another length of a stage, fastest first: of a driver, a car, a stage */
-    const bests = (f: { driverId?: string; carId?: string; stageId?: string; practice?: boolean; lapM?: number }) =>
-      (f.practice ? src.practice || [] : src.bests)
+    const bests = (f: Whose & { lapM?: number }) =>
+      rowsOf(f)
         .filter(
           b =>
             (f.lapM === undefined || sameLength(f.lapM, lapNow(b.stageId)) ? b.now !== false : sameLength(b.lapM, f.lapM)) &&
@@ -256,7 +286,7 @@ const LibraryBookLib = (function (root: any) {
     const entriesOf = (key: 'driverId' | 'carId', id: string) =>
       [...entriesBy(key, id)].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.no - b.no));
 
-    /** what a driver or a car did on each stage it drove, per way of driving, on the length the stage has now */
+    /** what a driver or a car did on each stage it drove, per way of driving, on the length the stage has now (its bests are read first: want) */
     function perStage(key: 'driverId' | 'carId', id: string): SF.LibraryPerStage[] {
       const m = new Map<string, SF.LibraryRun[]>();
       for (const r of runsOf(key, id)) m.set(r.stageId + '|' + r.variant, [...(m.get(r.stageId + '|' + r.variant) || []), r]);
@@ -265,6 +295,8 @@ const LibraryBookLib = (function (root: any) {
         return {
           stageId: all[0].stageId,
           variant: all[0].variant,
+          lapM: lapNow(all[0].stageId),
+          bestUs: bests({ [key]: id, stageId: all[0].stageId }).find(b => b.variant === all[0].variant)?.us ?? null,
           runs: l.length,
           left: all.length - l.length,
           maxTimes: l.filter(r => r.status === 'MT').length,
@@ -301,11 +333,13 @@ const LibraryBookLib = (function (root: any) {
       return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg) };
     }
 
-    return { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, tracks: src.tracks || [], current, figures, record, recordsOf, history, lapNow, lengths, variants, stageStats, bestOf, bests, entriesOf, perStage, tonight, championship }; // prettier-ignore
+    const out = { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, tracks: src.tracks || [], current, figures, record, recordsOf, history, lapNow, lengths, variants, stageStats, bestOf, want, bests, oldName, entriesOf, perStage, tonight, championship }; // prettier-ignore
+    return out;
   }
 
   // ---- from the storage: a rally is worked out again only when it changed ----
-  const known = new Map<string, { revision: number; state: string; digest: Digest }>();
+  // (updatedAt: a run that is saved or corrected leaves the revision of the event as it is)
+  const known = new Map<string, { revision: number; updatedAt: number; state: string; digest: Digest }>();
   type Api = Pick<SF.RallyApi, 'rallyEvents' | 'rallyStandingsInput' | 'rallyRecords' | 'rallyBests'> & {
     list(e: string): Promise<Any[]>;
     getRecord?(e: string, id: string): Promise<Any>;
@@ -326,22 +360,17 @@ const LibraryBookLib = (function (root: any) {
   async function read(from: Api, now?: number) {
     const tracks = await from.list('tracks').catch((): Any[] => []);
     try {
-      const [rows, records, bests, practice] = await Promise.all([
-          from.rallyEvents({ context: 'event' }),
-          from.rallyRecords({ history: true }),
-          from.rallyBests({ context: 'event' }),
-          from.rallyBests({ context: 'practice' })
-        ]),
+      const [rows, records] = await Promise.all([from.rallyEvents({ context: 'event' }), from.rallyRecords({ history: true })]),
         real = rows.filter(r => !r.simulated),
         unreal: SF.RallyEventRow[] = [],
         events: Any[] = [],
         digests: Digest[] = [];
       for (const row of real) {
         let k = known.get(row.eventId);
-        if (!k || k.revision !== row.revision || k.state !== row.state) {
+        if (!k || k.revision !== row.revision || k.updatedAt !== row.updatedAt || k.state !== row.state) {
           const input = await from.rallyStandingsInput(row.eventId);
           if (!input) continue;
-          known.set(row.eventId, (k = { revision: row.revision, state: row.state, digest: digest(row, input) }));
+          known.set(row.eventId, (k = { revision: row.revision, updatedAt: row.updatedAt, state: row.state, digest: digest(row, input) }));
         }
         digests.push(k.digest);
       }
@@ -362,7 +391,8 @@ const LibraryBookLib = (function (root: any) {
           break;
         }
       }
-      return make({ digests, records, bests, practice, events, unreal, tracks, now });
+      const ask = ({ practice, ...f }: Whose) => from.rallyBests({ context: practice ? 'practice' : 'event', ...f });
+      return make({ digests, records, ask, events, unreal, tracks, now });
     } catch (e: unknown) {
       const events = await from.list('events').catch((): Any[] => []);
       return make({ digests: [], records: [], bests: [], events, tracks, now, message: String((e as Error)?.message || e) });

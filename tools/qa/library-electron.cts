@@ -405,6 +405,27 @@ if (!process.versions.electron) {
           await step('open the figures of one of the ' + kind, `await LibraryPages.go('statistics',{kind:'${kind}',id:'${id}'})`);
           await shots(`big-statistics-one-${kind}`);
         }
+        // every field of a car, to look at and to change: its figures come from the rallies, as in Statistics
+        const car = await run(`return (await api.list('slotcars')).at(3).id;`),
+          figure = (id: string) => run(`const e=document.querySelector('${id}');return e.value??e.textContent;`) as Promise<string>,
+          filled = `for(let i=0;i<100&&/Calculating|^$/.test(document.querySelector('ID')?.textContent||'');i++)await new Promise(r=>setTimeout(r,50))`; // prettier-ignore
+        await run(`await LibraryPages.leave();${goTo('slotcars')};await new Promise(r=>setTimeout(r,900));`);
+        const [runs, wins] = await run(`const f=(await LibraryBook.load()).figures('carId','${car}');return [f.runs,f.wins].map(String);`);
+        assert.ok(Number(runs) > 0);
+        const item = `(await api.list('slotcars')).find(c=>c.id==='${car}')`;
+        await step('look at every field of a car', `openView('slotcars',${item});${filled.replace('ID', '#vc_byTrack')}`, `document.querySelector('dialog[open]')?.close()`); // prettier-ignore
+        assert.deepEqual([await figure('#vc_runs'), await figure('#vc_wins')], [runs, wins]);
+        assert.match(await figure('#vc_byTrack'), /Best.*Average.*Practice counts only for the mileage/s);
+        await run(`document.querySelector('#vc_byTrack').scrollIntoView({block:'center'});`);
+        await shots('big-car-every-field');
+        await run(`document.querySelector('dialog[open]')?.close();`);
+        // (making the form itself is one task of about 100 ms on a busy computer, for every kind of record: systemsheet.ts; the step is its figures)
+        await run(`await openForm('slotcars',${item});${filled.replace('ID', '#f-_byTrack')};await new Promise(r=>setTimeout(r,500));`);
+        await step('the figures in the form of a car', `LibraryBook.forget();document.querySelector('#f-_byTrack').innerHTML=carTracksHtml(await loadCarStats(${item}))`); // prettier-ignore
+        assert.deepEqual([await figure('#f-_runs'), await figure('#f-_wins')], [runs, wins]);
+        await run(`document.querySelectorAll('dialog[open] .fgroup').forEach(e=>{e.open=/Statistics/.test(e.textContent.slice(0,40));});document.querySelector('#f-_byTrack').scrollIntoView({block:'center'});`); // prettier-ignore
+        await shots('big-car-form');
+        await run(`document.querySelector('dialog[open]')?.close();`);
       }
       try {
         win.webContents.debugger.attach('1.3');
@@ -542,6 +563,11 @@ if (!process.versions.electron) {
           await has('Saved:');
           await click('[data-do="pdf"]');
           await until(async () => /pdf/i.test(await text()), 'the PDF', 60000);
+          // a PDF is ready after another page was opened: the Record Book is not drawn again, and the page that is still being read comes
+          await run(`const real=LibraryBook.load,held=[],old=document.querySelector('#subview');LibraryBook.load=async(...a)=>{await new Promise(r=>held.push(r));return real(...a)};
+            const page=LibraryPages.go('rallies');for(let i=0;i<100&&!held.length;i++)await new Promise(r=>setTimeout(r,20));
+            const late=LibraryPages.draw(old,'records');LibraryBook.load=real;await new Promise(r=>setTimeout(r,100));for(const go of held)go();await Promise.all([page,late]);`); // prettier-ignore
+          await has('Winter Stages', 'Final');
           await sub('rallies');
           await has('Winter Stages', 'Final');
           await shots('7-rallies');

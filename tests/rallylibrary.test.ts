@@ -27,6 +27,23 @@ async function around(api: Any) {
 const view = (o: object = {}) => ({ practice: false, only: 'all', q: '', at: null, ...o });
 const sec = (us: number | null) => (us === null ? null : us / 1e6);
 
+test('a run that is corrected during the rally changes the figures at once: the book does not keep the rally of before', async () => {
+  await club('now', async (api: Any) => {
+    Book.forget();
+    const before = await Book.load(api, api.wall),
+      run = before.runs.find((r: Any) => r.carId === 'car4'),
+      read: string[] = [],
+      again = () => Book.load({ ...api, rallyStandingsInput: (id: string) => (read.push(id), api.rallyStandingsInput(id)) }, api.wall);
+    await again();
+    assert.deepEqual(read, [], 'nothing changed: nothing is worked out again');
+    await api.command('rallyCorrectionAdd', { eventId: run.eventId, runId: run.runId, input: { kind: 'void', reason: 'beam miss' }, saveKey: 'void-1', wall: api.wall, by: 'Tests', role: 'director' }); // prettier-ignore
+    const after = await again();
+    assert.equal(after.figures('carId', 'car4').runs, before.figures('carId', 'car4').runs - 1);
+    assert.deepEqual(read, [run.eventId], 'only that rally');
+    Book.forget();
+  });
+});
+
 test('the book reads no list of whole rallies: one record for tonight, and again only when it was saved', async () => {
   await club('now', async (api: Any) => {
     const rows = await api.rallyEvents({ context: 'event' }),
@@ -70,6 +87,7 @@ test('after a change of length the Record Book has no record yet, and shows the 
     Book.forget();
     const b = await Book.load(api, api.wall),
       x = await around(api);
+    await b.want({ stageId: 'forest-loop' }); // (the pages ask for the bests they show)
     // (what the storage says of a stage that was made longer today)
     const longer = (r: Any) => (r.stageId === 'forest-loop' ? { ...r, current: false } : r),
       records = b.records.map(longer).map((r: Any) => (r.stageId === 'forest-loop' && r.us === 42610000 ? { ...r, lapM: null } : r)),
@@ -94,6 +112,7 @@ test('the statistics keep the lengths of a stage apart: the length of now, how m
       { a, drivers, cars } = await around(api),
       before = b.stageStats('forest-loop', LOOP);
     assert.deepEqual([b.lapNow('forest-loop'), before.left, before.unknown, b.lengths('forest-loop', LOOP)], [13.4, 0, 0, [13.4]]);
+    await b.want({ stageId: 'forest-loop' });
     const plain = Cards.detail(b, a, 'tracks', 'forest-loop', []);
     assert(!/data-seg="length"|left out|length not known/.test(plain), 'one length: nothing to say');
     // (five runs were driven on a shorter stage, and nobody wrote down the length of the two of the second rally)
@@ -141,6 +160,8 @@ test('the statistics keep the lengths of a stage apart: the length of now, how m
     const who = first[0].driverId,
       mine = (x: Any) => x.perStage('driverId', who).find((r: Any) => r.stageId === 'forest-loop'),
       gone = first.filter((r: Any) => r.driverId === who).length;
+    await made.want({ driverId: who });
+    await b.want({ driverId: who });
     assert.deepEqual([mine(made).runs, mine(made).left], [mine(b).runs - gone, gone]);
     assert.match(Cards.detail(made, a, 'drivers', who, drivers), new RegExp(`\\+${gone} on another length`));
     assert(cars.length);
@@ -206,6 +227,7 @@ test('during the rally: runs count at once, wins and gaps wait for the final res
     assert.equal(b.figures('driverId', 'pieter-jansen').stageWins, 4, 'of the two rallies before');
     assert(b.runs.filter((r: Any) => !r.final).every((r: Any) => !r.win && !r.classWin));
     assert.equal(b.tonight.stages.length, 5);
+    await b.want({ stageId: 'forest-loop', practice: false });
     const { a, cars } = await around(api),
       html = Records.page(b, a, view({ at: { stageId: 'forest-loop', variant: LOOP, classId: a.classes.find((c: Any) => c.name === 'Classic').id } }), cars); // prettier-ignore
     assert.match(html, /Tonight's best in Classic: <b>42\.95<\/b> Jeroen Bakker, \+0\.34 to the record\./);
@@ -303,6 +325,7 @@ test('statistics: sorted by any column, nobody without a run on top', async () =
     const html = Cards.overview(b, a, 'cars', cars, { by: 'stageWins', up: false }, 'lancia');
     assert.match(html, /Lancia 037/);
     assert.doesNotMatch(html, /Subaru/);
+    await b.want({ stageId: 'forest-loop' });
     assert.match(Cards.detail(b, a, 'tracks', 'forest-loop', []), /How the times are spread/i);
   });
 });
