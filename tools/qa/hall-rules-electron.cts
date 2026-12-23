@@ -245,6 +245,7 @@ if (!process.versions.electron) {
           await text('.lp-first', phone),
           /Left early: was its next crossing of the line the start, or a lap\? It was the start It was a lap/
         );
+        assert.match(await text('.lp-stages [data-tab="1"]', phone), /Question/i, 'and in the tab of the stage, always in view');
         assert.match(await text('[data-desk="1"]'), /Left early: was its next crossing/i, 'and on the desk');
         // (with and without the question, at one moment: the card above the buttons grows by itself when the car passes a lap)
         console.log('stage card on the phone: ' + before + ' px before the first lap, ' + (await card()) + ' px after it');

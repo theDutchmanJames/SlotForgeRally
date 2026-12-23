@@ -192,7 +192,7 @@ test('a late first crossing on a lap loop: the desk asks which of the two it was
   const { Review } = open,
     x = open.hall.detail(open.id),
     draft = { ...Review.fresh(), mode: 'more', more: 'lap', reason: 'The start beam missed the car' };
-  assert.deepEqual(Review.lateOf(x, open.hall.cfgOf(1)), { early: false, was: null });
+  assert.deepEqual(Review.lateOf(x, open.hall.cfgOf(1)), { early: false, was: null, open: true });
   assert.match(
     Review.left(x, open.s.scene(1), draft),
     /data-late="start" aria-pressed="false">It was a late start.*data-late="lap" aria-pressed="true">It was a lap/
@@ -202,7 +202,7 @@ test('a late first crossing on a lap loop: the desk asks which of the two it was
   assert.equal(open.hall.results().find((r: Any) => r.runId === open.id).measuredUs, 42300000);
   assert.deepEqual(
     Review.lateOf(open.hall.detail(open.id), open.hall.cfgOf(1)),
-    { early: false, was: 'lap' },
+    { early: false, was: 'lap', open: false },
     'and it can be said the other way again'
   );
 });
@@ -219,7 +219,7 @@ test('after an early departure the desk, the run detail and the Director page of
   assert.deepEqual([r.result.measuredUs, r.result.stageUs], [26300000, 31300000]);
   const x = r.hall.detail(r.id),
     draft = { ...r.Review.fresh(), mode: 'more', more: 'start', reason: 'It was put back' };
-  assert.deepEqual(r.Review.lateOf(x, r.hall.cfgOf(1)), { early: true, was: null });
+  assert.deepEqual(r.Review.lateOf(x, r.hall.cfgOf(1)), { early: true, was: null, open: true });
   assert.match(
     r.Review.left(x, r.s.scene(1), draft),
     /data-late="start" aria-pressed="true">It was the start.*data-late="lap" aria-pressed="false">It was a lap/
@@ -239,12 +239,13 @@ test('the first crossing on the Director page of a phone: two buttons below the 
       { entryId, attempt } = hall.desk(1).data,
       say = (args: Any, seen = entryId) => Phone.run(s, { stage: 1, commands: ['startWas'], args, seen });
     if (answers.length) return void answers.push(html);
-    assert.deepEqual(frame.stages[0].run.first, { early: false, was: null });
+    assert.deepEqual(frame.stages[0].run.first, { early: false, was: null, open: true });
     assert.ok(html.indexOf('data-was') > html.lastIndexOf('data-cap'), 'the buttons of the stage never move');
     assert.match(
       html,
       /Late start, or the start beam missed the car<\/p>.*data-was="start"[^>]*>It was a late start.*data-was="lap"[^>]*>It was a lap/
     );
+    assert.match(html, /<small>Question<\/small>/, 'the tab of the stage says it, also when the question is out of view');
     assert.match(say({ was: 'lap', attempt }, 'e99').error, /moved on/);
     assert.match(say({ was: 'lap', attempt: attempt + 1 }).error, /started again/);
     assert.equal(hall.runs()[0].attempts.at(-1).startWas, undefined, 'a refused answer changes nothing');
@@ -255,6 +256,7 @@ test('the first crossing on the Director page of a phone: two buttons below the 
     assert.ok(board.stages[0].run && !('first' in board.stages[0].run));
     answers.push(html);
   });
+  assert.ok(!answers[1].includes('<small>Question<'), 'answered');
   assert.match(answers[1], /data-was="lap"[^>]*aria-pressed="true"/, 'what was said stays to be seen');
   assert.ok(!Pages.DRAW.director({ f: Frame.create({ hall: r.hall }).frame(r.s.clock.nowUs()), now: 0, me: null, tab: '1', pages: Set.pages({}), buzz: false }).includes('data-was'), 'gone when the run is accepted'); // prettier-ignore
 });

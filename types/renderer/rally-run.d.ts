@@ -528,6 +528,8 @@ declare namespace SF {
     early: boolean;
     /** what a person said */
     was: 'start' | 'lap' | null;
+    /** it waits for an answer */
+    open: boolean;
   }
   type RallyAttemptEnd = 'finished' | 'maxTime' | 'dnf' | 'jump' | 'restarted' | 'void' | 'aborted' | 'open';
   interface RallyAttempt {

@@ -320,12 +320,12 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       all = desks(f),
       s = deskFor(v),
       act = capsOf(f, s);
-    const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${all.map(x => `<button type="button" data-tab="${tabOf(x)}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}${x.lane ? ` lane ${x.lane}` : ''}"><b>${x.stage}${x.lane ? `<sub>L${x.lane}</sub>` : ''}</b><small>${esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
+    const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${all.map(x => `<button type="button" data-tab="${tabOf(x)}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}${x.lane ? ` lane ${x.lane}` : ''}"><b>${x.stage}${x.lane ? `<sub>L${x.lane}</sub>` : ''}</b><small>${x.run?.first?.open && x.commands.includes('startWas') ? 'Question' : esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
     const last = deskOf(f).pads.includes('correct') && s.last && s.last.entryId !== s.run?.entryId ? `<div class="lp-q"><small>Last</small>${plate(f.cars[s.last.entryId].no)}<span>${esc(f.cars[s.last.entryId].name)} ${esc(resultCell(f, f.cells[s.last.entryId]?.[colOf(f, s)]))}</span><button type="button" class="btn sm" data-fix="${esc(s.last.entryId)}">Correct</button></div>` : ''; // prettier-ignore
     return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p>${firstAsk(s)}<section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>${asked(v)}`; // prettier-ignore
   }
   // what the first crossing after the green was, asked as on the desk; the row is there only while the desk can still take the answer,
-  // below the buttons of the stage, which never move
+  // below the buttons of the stage, which never move (a phone may not show that far down: the tab of the stage says "Question" as long as it is open)
   const firstAsk = (s: Stage): string =>
     s.run?.first && s.commands.includes('startWas')
       ? `<div class="lp-first" role="group" aria-label="The first crossing of the line"><p>${esc(T.firstAsk(s.run.first.early).replace(/^./, x => x.toUpperCase()))}</p>${T.firstSaid(s.run.first.early).map(([was, t]) => `<button type="button" data-was="${was}" data-car="${esc(s.run!.entryId)}" data-attempt="${s.run!.attempt}" aria-pressed="${s.run!.first!.was === was}">${t}</button>`).join('')}</div>` // prettier-ignore
