@@ -1338,7 +1338,13 @@ async function render() {
     state.tab = id;
     render();
   };
-  renderTabs(tabsEl, tabsNow(), state.tab === 'results' ? RallyResults.tab() : state.tab === 'practice' ? PracticeRun.tab() : state.tab, pick, TAB_ICONS); // (Results and Practice are pages, not tabs: they are shown under Hall Control and Home)
+  renderTabs(
+    tabsEl,
+    tabsNow(),
+    state.tab === 'results' ? RallyResults.tab() : state.tab === 'practice' ? PracticeRun.tab() : state.tab,
+    pick,
+    TAB_ICONS
+  ); // (Results and Practice are pages, not tabs: they are shown under Hall Control and Home)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
     if (state.tab === 'home') {
