@@ -324,7 +324,7 @@ const RallyRulebookLib = (function (root: any) {
     ['directorCheck', "the Director's final check"],
     ['lastRun', 'the last run']
   ]);
-  pick('results.gapsTo', 'Gaps to', 'leader', [
+  pick('results.gapsTo', 'Gaps to', 'both', [
     ['leader', 'The leader'],
     ['carInFront', 'The car in front'],
     ['both', 'Both']

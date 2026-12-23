@@ -76,6 +76,17 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   };
   const stamp = (b: Book) => `<span class="st${b.isFinal ? '' : ' pr'}">${b.isFinal ? 'Final' : 'Provisional'}</span>`;
   const gap = (b: Book, r: Row) => (r.pos === null ? '–' : r.progress !== null ? r.progress : r.pos === 1 ? '–' : b.gap(r.gapUs));
+  const front = (b: Book, r: Row) => (r.pos === null || r.gapFrontUs === null ? '–' : b.gap(r.gapFrontUs));
+  // the gap columns the rulebook asks for (Gaps to), as on the Results page
+  const gapHeads = (b: Book) => { const to = b.cfg.results.gapsTo; return [...(to === 'carInFront' ? [] : ['Gap']), ...(to === 'leader' ? [] : ['To front'])]; }; // prettier-ignore
+  const gapTh = (b: Book) =>
+    gapHeads(b)
+      .map(h => `<th>${h}</th>`)
+      .join('');
+  const gapCells = (b: Book, r: Row) =>
+    gapHeads(b)
+      .map(h => `<td class="d">${h === 'Gap' ? gap(b, r) : front(b, r)}</td>`)
+      .join('');
   const marks = (c: Pick<SF.RallyMatrixCell, 'marks' | 'status'>) => (Sh.markWords(c) ? ' ' + Sh.markWords(c).replaceAll('+', ' ') : '');
   function head(b: Book, right = '', stamped = true): string {
     const c = b.champ(),
@@ -91,8 +102,8 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   // the cars with their stage times: page one, and with the places on the stage the matrix
   function times(b: Book, places: boolean): string {
     const m = b.matrix(),
-      cols = 5 + m.columns.length;
-    return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th><th>Gap</th></tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td><td class="d">${gap(b, r)}</td></tr>`).join('')}</tbody></table>`; // prettier-ignore
+      cols = 4 + gapHeads(b).length + m.columns.length;
+    return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th>${gapTh(b)}</tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>`; // prettier-ignore
   }
   const tieLine = (b: Book) => b.ties().map(t => t.rule === 'shared' ? `Tie: ${t.rows.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and ')} share the place` : `Tie: ${esc(b.name(t.rows[0].entryId))} (${t.rows[0].no}) ahead of ${t.rows.slice(1).map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(', ')} on the ${esc(B.TIE[t.rule])}${t.stage ? ` (${t.rows.map(r => b.time(b.stageRows(t.stage!).find(x => x.entryId === r.entryId)?.us)).join(' vs ')})` : ''}`).join(' · '); // prettier-ignore
 
@@ -117,7 +128,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   function classes(b: Book): string {
     const one = (c: SF.RallyClass) => {
       const st = b.standings({ classId: c.id });
-      return st.rows.length ? `<h2>${dot(b, c.id)}${esc(c.name)}<small>${T.plural(st.rows.length, 'car')}</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th><th>Overall</th><th>Total</th><th>Gap</th></tr></thead><tbody>${st.rows.map((r, i) => `${blk(b, st, st.rows, i, 5)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId, true)}</td><td class="d">${r.overallPos === null ? '–' : (r.block || 'P') + r.overallPos}</td><td class="b">${r.done ? b.total(r.totalUs) : '–'}</td><td class="d">${gap(b, r)}</td></tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
+      return st.rows.length ? `<h2>${dot(b, c.id)}${esc(c.name)}<small>${T.plural(st.rows.length, 'car')}</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th><th>Overall</th><th>Total</th>${gapTh(b)}</tr></thead><tbody>${st.rows.map((r, i) => `${blk(b, st, st.rows, i, 4 + gapHeads(b).length)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId, true)}</td><td class="d">${r.overallPos === null ? '–' : (r.block || 'P') + r.overallPos}</td><td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
     };
     return `<section>${head(b, '<span>Class results</span>')}${b.notYet ? `<div class="nt">${esc(b.notYet)}</div>` : ''}${b.event.classes.map(one).join('')}</section>`;
   }
