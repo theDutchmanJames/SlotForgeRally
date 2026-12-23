@@ -9,7 +9,7 @@ const GeneralPage = (() => {
     ['units', 'Times and units', 'gauge', 'How times, speeds and lengths are written.'],
     ['home', 'Home and club', 'home', 'The name of the app, the welcome on Home, the header picture and the club logo.'],
     ['pictures', 'Picture quality', 'square', 'How sharp the pictures you upload are kept, and how big that makes the database.'],
-    ['performance', 'Performance', 'bolt', 'How the race screen is drawn and saved, and a report of how the computer is doing.'],
+    ['performance', 'Performance', 'bolt', 'How the live screens are drawn and saved, and a report of how the computer is doing.'],
     ['storage', 'Database storage', 'database', 'Where everything is saved, and how much room it takes.'],
     ['updates', 'Updates and help', 'info', 'New versions, a file for bug reports, and the setup guide.']
   ];
@@ -50,7 +50,7 @@ const GeneralPage = (() => {
         [S.homeHeader ? 'picture' : '', S.clubLogo ? 'logo' : '', S.appName ? 'own name' : ''].filter(Boolean).join(' · ') ||
         'standard look',
       pictures: short(optText(get('picq'))),
-      performance: get('perfswitch') && get('perfswitch').checked ? 'line on the race screen' : 'quiet',
+      performance: get('perfswitch') && get('perfswitch').checked ? 'line on the live screens' : 'quiet',
       storage: [...box.querySelectorAll('.row strong')].some(x => /^SQLite database/.test(String(x.textContent || '').trim()))
         ? 'SQLite'
         : 'JSON', // (2.4.0: the name of the database, not any mention of SQLite)
@@ -150,7 +150,7 @@ const GeneralPage = (() => {
     group(sections.look, 'Size', '', [
       R(
         'Interface size',
-        'The text, buttons and boxes of this window. Race screens always fit the window.',
+        'The text, buttons and boxes of this window. Live screens always fit the window.',
         seg('uiscale', { 100: '100%', 110: '110%', 125: '125%', 150: '150%', 175: '175%', 200: '200%' }),
         { hint: hintOf('uiscale') }
       ),
@@ -177,7 +177,7 @@ const GeneralPage = (() => {
       }),
       R(
         'PDF prints',
-        'The race report, the heat list, the standings, the rules and the QR code',
+        'The results, the time cards, the championship, the rules and the QR code',
         seg('pdfmode', { colour: 'Colour', mono: 'Monochrome' }),
         {
           hint: hintOf('pdfmode')
@@ -185,7 +185,7 @@ const GeneralPage = (() => {
       ),
       R(
         'Distance',
-        `A lane of ${Speed.lengthText(28.45, 'm')} is ${Speed.lengthText(28.45, 'ft')}; everything stays saved in metres`,
+        `A stage lap of ${Speed.lengthText(28.45, 'm')} is ${Speed.lengthText(28.45, 'ft')}; everything stays saved in metres`,
         seg('distunit', { m: 'm · km', ft: 'ft · mi' }),
         { hint: hintOf('distunit') }
       )
@@ -304,7 +304,7 @@ const GeneralPage = (() => {
       group(sections.performance, 'Drawing and saving', '', [
         sw('layerswitch', 'Draw changing text on its own layer'),
         sw('bgsave', 'Save changes in the background'),
-        sw('perfswitch', 'Show the Performance line on the race screen')
+        sw('perfswitch', 'Show the Performance line on the live screens')
       ]);
       const rep = group(sections.performance, 'Report', 'updated every second while you look at it', []);
       if (get('perfout')) {
