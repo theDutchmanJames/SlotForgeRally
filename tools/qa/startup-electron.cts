@@ -19,8 +19,9 @@ rollout.startup=async(...args: unknown[])=>{if(mode.startsWith('large-')){starte
 if(mode.startsWith('large-')){
  const dir=path.join(profile,'slotforge-rally');fs.mkdirSync(dir,{recursive:true});const db=new(fromApp("db"))(path.join(dir,'slotforge-rally.json'));
  db.data.drivers=Array.from({length:2000},(_,i)=>({id:'qa-driver-'+i,name:'QA Driver '+i}));
- db.data.sessions=[{id:'qa-session',name:'QA history',sessionType:'race',date:'2026-11-01T12:00:00Z',standings:[]}];
- db.data.laps=Array.from({length:20000},(_,i)=>({id:'qa-lap-'+i,sessionId:'qa-session',driverId:'qa-driver-0',time:5000+i%100,date:'2026-11-01T12:00:00Z'}));db.save();
+ const {championship:_c,...sample}=require('./fixtures/load-rally.cts').bundle('final').rally.events[0].event;
+ db.data.slotcars=Array.from({length:4000},(_,i)=>({id:'qa-car-'+i,model:'QA Car '+i}));
+ db.data.events=Array.from({length:300},(_,i)=>({...sample,id:'qa-rally-'+i,name:'QA Rally '+i}));db.save();
  if(mode==='large-sqlite')fromApp("storage-activation").request(dir);
 }
 // Delay the first renderer read; this used to expose an unfinished main window.
@@ -61,6 +62,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    mainCount++;assert.notEqual(mode,'close');assert.ok(finished);
    for(let i=0;i<600&&!feedback.isDestroyed();i++)await wait(25);assert.ok(feedback.isDestroyed(),'splash closes after first render');assert.ok(win.isVisible());
    assert.equal((await win.webContents.executeJavaScript('api.storageStatus()')).backend,mode==='large-json'?'json':'sqlite');
+   if(mode.startsWith('large-'))assert.deepEqual(await win.webContents.executeJavaScript("Promise.all(['drivers','slotcars','events'].map(e=>api.list(e))).then(l=>l.map(x=>x.length))"),[2000,4000,300]);
    if(mode==='boot-failure')assert.match(await win.webContents.executeJavaScript('document.body.innerText'),/QA first screen failed/);
    else assert.equal(await win.webContents.executeJavaScript('!!document.querySelector("#bootfailed")'),false);
    // (SlotForge Rally) its own profile folder, never SlotForge Timing's: <appData>\slotforge-rally
