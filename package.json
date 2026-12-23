@@ -154,7 +154,7 @@
         }
       },
       "synopsis": "Slot car rally: stage timing, live standings and event management",
-      "maintainer": "James <theDutchmanJames@users.noreply.github.com>",
+      "maintainer": "theDutchmanJames",
       "artifactName": "SlotForgeRally-${version}-linux-${arch}.${ext}"
     },
     "mac": {
