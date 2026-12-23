@@ -223,8 +223,8 @@ async function garageImport() {
 // what the cards of a list need to know: names, figures from the rallies (LibraryBook), classes, service, the looks of a car, a stage as it is timed
 const garageView = { filter: {}, sort: { tracks: 'tonight' }, picked: new Map() };
 type GarageBook = Awaited<ReturnType<typeof LibraryBook.load>>;
-function garageContext(e: string, items: any[], book: GarageBook, part = false) {
-  // any: the records of the list, read by the fields of their kind; part: they are one page of a longer list
+function garageContext(e: string, items: any[], book: GarageBook) {
+  // any: the records of the list, read by the fields of their kind
   const classes: SF.RaceClass[] = state.refs.raceclasses || [],
     byId = new Map(classes.map(c => [c.id, c])),
     names = new Map<string, string[]>(),
@@ -247,7 +247,6 @@ function garageContext(e: string, items: any[], book: GarageBook, part = false) 
   };
   return {
     now: book.now,
-    part,
     classes,
     title: (i: SF.RecordBase) => (e === 'slotcars' ? RallyRecords.carName(i) : titleOf(e, i)),
     stat,

@@ -340,7 +340,13 @@ const LibraryPagesLib = (function (root: any) {
     leave();
     if (sub === 'statistics' && o.kind) {
       if (at.stats.kind !== o.kind) at.stats.sort = o.kind === 'tracks' ? { by: 'runs', up: false } : { by: 'stageWins', up: false };
-      Object.assign(at.stats, { kind: o.kind as Kind, id: o.id || '', q: '', variant: '', length: '' });
+      Object.assign(at.stats, {
+        kind: o.kind as Kind,
+        id: o.id || '',
+        q: state.sub === 'statistics' && at.stats.kind === o.kind ? at.stats.q : '',
+        variant: '',
+        length: ''
+      });
     }
     if (sub === 'records' && o.stageId) at.book = { practice: false, only: 'all', q: '', at: { stageId: o.stageId, variant: '', classId: o.classId || '' } }; // prettier-ignore
     if (sub === 'standings' && o.championship) at.champ = { id: o.championship, table: '' };

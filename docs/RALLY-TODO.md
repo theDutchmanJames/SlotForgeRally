@@ -98,7 +98,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 - **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
 - **Picture sets (bu14):** class badges and stage pictures are made, but not as a set: the letters or the picture of a badge are on the class (Database, Classes), the picture on the stage (Stage editor), read by `renderer/rallyart.ts`. The kinds for fuel, tyres and weather stay for the game systems (WP8).
-- **The lists of cars and drivers come in pages** (48 and 100): the figures under the title say "on this page", but the filters and the sort also work on the page that is shown only. The search looks through all of them.
 - **Timing's fuel, tyre, damage and weather widgets** stay out of the widget list (`palette: false` in `rallyadapt.ts`); the Game systems folder (WP8) takes their place.
 - **Plugin widgets** show a dash in a rally: the plugin interface still sends lap-race values.
 - **Ambient sounds** still start at events of a lap race only.

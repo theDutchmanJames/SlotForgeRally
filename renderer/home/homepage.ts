@@ -35,7 +35,7 @@ const HomePageLib = (function (root: any) {
     rulebooks: Rec[] = [],
     classes: Rec[] = [],
     championships: Rec[] = [],
-    runs: SF.RallyRunRow[] = [],
+    tries: SF.RallyRunRow[] = [], // the newest runs of the stage, driver and car that are chosen for practice
     copied: SF.RallyEventRow | null = null;
   const custom = { open: false, sel: 0, typing: false, timer: 0 as unknown as ReturnType<typeof setTimeout> };
   const shown = () => !!page && page.isConnected && state.tab === 'home';
@@ -112,6 +112,8 @@ const HomePageLib = (function (root: any) {
     };
   }
 
+  const triesOf = async (p: SF.HomePractice | null): Promise<SF.RallyRunRow[]> =>
+    p?.driverId && p.carId ? (await api.rallyRuns({ stageId: p.stageId, driverId: p.driverId, carId: p.carId, limit: 50 })).runs : [];
   async function load(): Promise<{ data: Data; setups: number }> {
     const now = wallNow(),
       can = await safe('the storage', api.rallyStatus(), { available: false, message: '' }),
@@ -122,13 +124,12 @@ const HomePageLib = (function (root: any) {
       ask('the figures', () => api.rallyHome({ now }), null as SF.RallyHomeFigures | null),
       ask('the records', () => api.rallyRecords({}), []),
       ask('the best times', () => api.rallyBests({}), []),
-      ask('the runs', async () => (await api.rallyRuns({ limit: 100 })).runs, [])
+      ask('the runs', async () => (await api.rallyRuns({ limit: 1 })).runs, [])
     ]); // prettier-ignore
     HallPeople.learn(drivers); // (their photos: they are here already)
     rulebooks = books;
     classes = cls;
     championships = champs.filter(c => c && !c.retired);
-    runs = driven;
     const people = drivers.filter(d => d.driverType !== 'virtual' && !d.retired),
       stages = tracks.map((t, i) => RallyRecords.stageOf(t, i + 1)),
       session = HallControl.session(),
@@ -171,13 +172,15 @@ const HomePageLib = (function (root: any) {
     // (the rally of a round can be deleted: the round is free again)
     if (season?.next?.eventId && !name(season.next.eventId)) season = { ...season, next: { ...season.next, eventId: null } };
     const mode: SF.HomeMode = keep(MODE_KEY) === 'practice' && !session ? 'practice' : scene ? 'night' : 'none';
+    const practice = practiceNow(stages, people, cars, driven[0]);
+    tries = mode === 'practice' ? await ask('the last runs', () => triesOf(practice), []) : [];
     return {
       setups: setups.length,
       data: {
         now, mode, scene, events, figures, records, bests, stages, cars, nights, season,
         state: scene ? stateOf(scene) : null,
         drivers: people,
-        practice: practiceNow(stages, people, cars, driven[0]),
+        practice,
         photo: id => HallPeople.photos[id] || ''
       }
     }; // prettier-ignore
@@ -236,7 +239,7 @@ const HomePageLib = (function (root: any) {
   }
   function cardHtml(d: Data): { cls: string; html: string } {
     if (d.mode === 'practice')
-      return { cls: 'rm-start', html: StartCard.practice(d, timingOf(d), runs, classes.map(RallyRecords.classOf)) };
+      return { cls: 'rm-start', html: StartCard.practice(d, timingOf(d), tries, classes.map(RallyRecords.classOf)) };
     if (!d.scene)
       return { cls: 'rm-start rm-ec', html: StartCard.none(d, { last: copied && { name: copied.name, date: copied.date, cars: copied.summary.cars }, round: nextRound() }) }; // prettier-ignore
     return { cls: 'rm-start', html: StartCard.night(d, timingOf(d), HomeFacts.checks(d.scene, d.state), notice(d)) };
@@ -558,7 +561,8 @@ const HomePageLib = (function (root: any) {
       const was = old?.entries.filter(e => e.driverId === r.driverId) || [];
       if (was.length) entries.push(...was);
       else {
-        const car = data!.cars.find(c => c.id === runs.find(x => x.driverId === r.driverId)?.carId) || data!.cars.find(c => !entries.some(e => e.carId === c.id)); // prettier-ignore
+        const last = await safe('the last run', api.rallyRuns({ driverId: r.driverId, limit: 1 }), null),
+          car = data!.cars.find(c => c.id === last?.runs[0]?.carId) || data!.cars.find(c => !entries.some(e => e.carId === c.id)); // prettier-ignore
         if (car) entries.push(RallyRecords.entryOf({ driver, car, no: 0, entryId: '' }, cfg, s.next!.date));
       }
     }
@@ -618,9 +622,14 @@ const HomePageLib = (function (root: any) {
       }
     );
   }
-  function setPractice(p: Partial<SF.HomePractice>) {
-    data!.practice = { ...data!.practice!, ...p };
-    keep(PRACTICE_KEY, JSON.stringify(data!.practice));
+  async function setPractice(p: Partial<SF.HomePractice>) {
+    const now = (data!.practice = { ...data!.practice!, ...p });
+    keep(PRACTICE_KEY, JSON.stringify(now));
+    if (p.stageId || p.driverId || p.carId) {
+      const found = await safe('the last runs', triesOf(now), []);
+      if (data?.practice !== now) return; // (another choice was made meanwhile)
+      tries = found;
+    }
     build();
   }
   function tryStage(stageId?: string) {
@@ -761,10 +770,10 @@ const HomePageLib = (function (root: any) {
       const car = data.cars.find(c => c.id === v.hcar);
       return void goRecords('slotcars').then(() => car && openForm('slotcars', car));
     }
-    if (v.hstage) return setPractice({ stageId: v.hstage });
+    if (v.hstage) return void setPractice({ stageId: v.hstage });
     if (v.hstep) {
       const k = v.hstep as 'warmup' | 'runs';
-      return setPractice({ [k]: data.practice![k] + Number(v.by) });
+      return void setPractice({ [k]: data.practice![k] + Number(v.by) });
     }
     if (v.hdo) {
       ev.stopPropagation();
