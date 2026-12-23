@@ -112,6 +112,9 @@ function drive(seed: number, missed = false, early = false) {
       s.take(hall.crossing({ stage: n, role: 'lap', ...(n === 3 ? { lane: 1 } : {}), tUs: Math.round(a.greenUs + x.after), source: 'sim' }));
       return tooEarly(n); // (on a long loop that crossing is its finish: the question comes before somebody accepts it)
     }
+    // (the clock jumped over the late departure and the finish at once; or it was back within the blackout, a second pulse for the beam: then the first
+    // crossing that is seen after the green is a lap, and that is what is asked)
+    if ((x.how === 'late' && !x.sent && d.state !== 'Running') || (x.how === 'at once' && flags.includes('lapAfterEarly'))) x.how = 'drove on';
     if (x.how === 'late' && !x.sent) return;
     if (a.startWas || flags.includes(x.how === 'at once' ? 'startAfterEarly' : 'lapAfterEarly')) x.told = true;
     if (x.told && !a.startWas && (d.state === 'Running' ? x.answer < 0.4 : x.answer < 0.8)) {
