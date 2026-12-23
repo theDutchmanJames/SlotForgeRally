@@ -118,10 +118,12 @@ async function go(win: Electron.BrowserWindow) {
   await run(`Dialog.confirm=async()=>true;window.said=[];Dialog.alert=async t=>{said.push(String(t));};`);
 
   // ---- a plugin for SlotForge Timing is refused, with the message it always had ----
+  console.log('a plugin for SlotForge Timing is refused, with the message it always had');
   chosen = 'for-timing';
   await assert.rejects(run('await api.pluginsOpen();'), /Plugin is incompatible with this SlotForge version\./);
 
   // ---- the Layout Editor: both widgets on the sample rally, with their settings ----
+  console.log('the Layout Editor: both widgets on the sample rally, with their settings');
   await install('rally-companion');
   await install('lap-race');
   await run(`const of=(type,item,x,y,w,h,opt={})=>({...Widgets.newWidget(type,0,x,y),w,h,opt:{pluginView:item,...opt}});
@@ -144,6 +146,7 @@ async function go(win: Electron.BrowserWindow) {
     if((await api.list('layouts')).find(l=>l.id===a.id).widgets[0].opt.plugin_sec_per_m!==4)throw Error('The setting is not saved');await LiveShow.load();state.editing=null;return [a.id,b.id];`); // prettier-ignore
 
   // ---- the page and the tool, with the sample rally ----
+  console.log('the page and the tool, with the sample rally');
   await run(`state.customSub='pluginpages';await render();`);
   await says('.pd-page-output', 'sample data', 'First split');
   for (const [w, theme] of [[1600, 'dark'], [900, 'light']] as const) {
@@ -161,11 +164,13 @@ async function go(win: Electron.BrowserWindow) {
   await shot(win, 'app-settings');
 
   // ---- a widget that hangs and one that crashes are ready to be shown while the rally runs ----
+  console.log('a widget that hangs and one that crashes are ready to be shown while the rally runs');
   await install('slow');
   await install('crash');
   const troubled: string = await run(`return (await api.add('layouts',{...structuredClone(qaLayout),name:'Trouble',widgets:['test.slow/show','test.crash/show','example.rally-companion/podium'].map((v,i)=>({...Widgets.newWidget('pluginrace',0,20,20+i*160),w:600,h:150,opt:{pluginView:v}}))})).id;`); // prettier-ignore
 
   // ---- 20:43 of the sample night: nothing can be started or changed now ----
+  console.log('20:43 of the sample night: nothing can be started or changed now');
   await run(Scene.openScene(Scene.at2043()));
   await until('the rally is open', () => run('return !!LiveHost.frame();'));
   // (the main process refuses it too, from the branch that has rally-guard.ts on)
@@ -180,6 +185,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.ok(await run(`return document.querySelector('[data-run]').disabled;`), 'no tool while a rally is open');
 
   // ---- a live window with a stage, a playlist whose second layout has the plugin, and a browser screen ----
+  console.log('a live window with a stage, a playlist whose second layout has the plugin, and a browser screen');
   await run(`state.settings=await api.setSettings({netPassword:'2580',netPort:${PORT},netOn:true});await LiveHost.readNetwork();await LiveShow.load();
     await LiveHost.change(x=>{const monitor=ScreenSet.monitorOf(LiveHost.state().displays[1]);
       x.screens.push(ScreenSet.make({others:[],monitor,layout:'${ids[0]}',stage:1,stageLayout:true}));
@@ -202,6 +208,7 @@ async function go(win: Electron.BrowserWindow) {
   assert.equal(keys.length, 3, 'asked once for every widget and stage on the screens: ' + keys);
 
   // ---- slow and crashed: their widgets say it, the rest goes on ----
+  console.log('slow and crashed: their widgets say it, the rest goes on');
   await run(`await LiveHost.change(x=>{x.screens[0].layout='${troubled}';});window.qaRev=LiveHost.frame().rev;`);
   await until('what is wrong is on the widgets', async () => {
     const t = await text('.canvas', tv);
@@ -214,6 +221,8 @@ async function go(win: Electron.BrowserWindow) {
   web.destroy();
 
   // ---- closed: the plugin stopped, then gone ----
+  console.log('closed: the plugin stopped, then gone');
   await run(`await LiveHost.change(x=>{x.screens.length=0;});await HallControl.close();`);
   assert.deepEqual(errors.filter(e => !/ERR_CONNECTION|Failed to load resource/.test(e)), []); // prettier-ignore
 }
+require(path.join(repo, 'app', 'main.js'));
