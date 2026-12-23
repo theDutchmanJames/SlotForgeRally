@@ -218,8 +218,9 @@ const LiveShowLib = (function (root: any) {
     // (a picture stays where it is while its box changes width; a window that gets another size makes the drawings it has larger or smaller, before the
     // browser shows them, until each widget is drawn again)
     const sizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => (o.base ? scale() : stretch())) : null;
+    // (also the page that is still on while the next one is got ready)
     const stretch = () =>
-      page?.ones
+      [...(before?.ones || []), ...(page?.ones || [])]
         .filter(x => x.drawn && RallyWidgets.TYPES.has(x.list[0].w.type))
         .map(x => RallyWidgets.stretch(x.list[0].val))
         .forEach(put => put());

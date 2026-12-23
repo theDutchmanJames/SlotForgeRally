@@ -1667,7 +1667,9 @@ const RallyWidgetsLib = (function (root: any) {
     return q.missed;
   }
   /** The box of a widget has another size, and the letters for it are not known yet: until the widget is drawn again, the drawing it has is made larger or
-   *  smaller as a picture. That measures nothing. Gives what puts it on, so that a caller reads all boxes before it changes one. */
+   *  smaller as a picture. That measures nothing. The picture is as large as the box in the style itself, and not by a number that this puts on: a next
+   *  size of the window comes between two frames, and box and picture then get it in one step. Gives what puts it on, so that a caller reads all boxes
+   *  before it changes one. */
   function stretch(host: HTMLElement): () => void {
     const had = sized.get(host),
       box = host.querySelector?.(':scope > .rw') as HTMLElement | null,
@@ -1675,9 +1677,13 @@ const RallyWidgetsLib = (function (root: any) {
       ch = host.clientHeight;
     return () => {
       if (!had || !box || !cw || !ch) return;
-      const k = Math.min(cw / had.cw, ch / had.ch),
-        same = cw === had.cw && ch === had.ch;
-      Object.assign(box.style, same ? { width: '', height: '', transform: '', transformOrigin: '' } : { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${(cw - had.cw * k) / 2}px,${(ch - had.ch * k) / 2}px) scale(${k})` }); // prettier-ignore
+      const held = box.style.transform !== '';
+      if (!held && cw === had.cw && ch === had.ch) return;
+      // (tan(atan2(a, b)) is a / b of two lengths, as a number)
+      const k = `min(tan(atan2(100cqw,${had.cw}px)),tan(atan2(100cqh,${had.ch}px)))`,
+        half = (all: string, px: number) => `calc((${all} - ${px}px*${k})/2)`;
+      host.style.containerType = 'size';
+      if (!held) Object.assign(box.style, { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${half('100cqw', had.cw)},${half('100cqh', had.ch)}) scale(${k})` }); // prettier-ignore
     };
   }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
@@ -1692,6 +1698,11 @@ const RallyWidgetsLib = (function (root: any) {
     // any: as above
     const box = host?.querySelector?.(':scope > .rw') as HTMLElement | null;
     if (!host || !box) return true;
+    // (a new drawing is no picture of another size any more: see stretch)
+    if (host.style?.containerType) {
+      host.style.containerType = '';
+      if (box.style.transform) Object.assign(box.style, { width: '', height: '', transform: '', transformOrigin: '' });
+    }
     const el = host.closest('.lw') as HTMLElement | null,
       cw = host.clientWidth,
       ch = host.clientHeight,

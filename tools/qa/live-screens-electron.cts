@@ -666,10 +666,13 @@ async function go(win: Electron.BrowserWindow) {
     await js(hallWin, `window.qaFit={looks:0,bad:[]};const q=window.qaFit,look=()=>{if(window.qaFit!==q)return;q.looks++;
       for(const x of document.querySelectorAll('.ls-page:not(.coming) .lw:not([aria-hidden]) .rw')){const v=x.parentElement.getBoundingClientRect(),b=x.getBoundingClientRect();if(b.width>v.width+2||b.height>v.height+2||(b.width<v.width-2&&b.height<v.height-2))q.bad.push([x.className,b.width,b.height,v.width,v.height].join(' '))}
       requestAnimationFrame(()=>setTimeout(look))};look();`); // prettier-ignore
-    for (const [w, h] of [[960, 540], [1600, 900], [1100, 900], full]) {
-      hallWin.setContentSize(w, h);
-      await wait(1200);
-    } // prettier-ignore
+    // (slowly, and then so quickly that a widget is still a picture of the size before when the next size comes)
+    for (const pause of [1200, 120, 120, 1200]) {
+      for (const [w, h] of [[960, 540], [1600, 900], [1100, 900], full]) {
+        hallWin.setContentSize(w, h);
+        await wait(pause);
+      } // prettier-ignore
+    }
     const fits = await js(hallWin, `const q=window.qaFit;window.qaFit=null;return {looks:q.looks,bad:q.bad.slice(0,5),n:q.bad.length};`);
     console.log('FITS AFTER A CHANGE OF SIZE', JSON.stringify(fits));
     assert.ok(fits.looks > 60 && fits.n === 0, 'no widget is too large or too small for its box for a moment');
