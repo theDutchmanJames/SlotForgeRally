@@ -161,6 +161,7 @@
     "renderer/lanecards.ts",
     "renderer/lapboxes.ts",
     "renderer/lapfacts.ts",
+    "renderer/lapsample.ts",
     "renderer/laphighlights.ts",
     "renderer/layoutcheck.ts",
     "renderer/layouts/rally.ts",

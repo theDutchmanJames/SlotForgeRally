@@ -1,5 +1,5 @@
 // (2.4.0, SlotForgeRestyle.md "Try It") the Layout Editor tried with a sample race: a bar above the canvas plays a race through the app's own engine
-// (WidgetPreview.play) at a moment (the lights, racing, yellow, red, a pit stop, finished) with 2 to 8 cars, at 1x or 4x; nothing is saved by it. Also the
+// (LapSample.play) at a moment (the lights, racing, yellow, red, a pit stop, finished) with 2 to 8 cars, at 1x or 4x; nothing is saved by it. Also the
 // race setups that use the layout (a chip in the editor, a line on the cards), the widgets with words they do not know, and Delete that says what changes.
 const LayoutTry = (() => {
   const esc = (s: unknown) =>
@@ -31,8 +31,8 @@ const LayoutTry = (() => {
     compute(ed);
   }
   function compute(ed: SF.LayoutEditing) {
-    if (!ed.play || typeof WidgetPreview === 'undefined' || !WidgetPreview.play) return;
-    const r = WidgetPreview.play({ lanes: ed.play.lanes, t: ed.play.t, moment: ed.play.moment });
+    if (!ed.play || typeof LapSample === 'undefined') return;
+    const r = LapSample.play({ lanes: ed.play.lanes, t: ed.play.t, moment: ed.play.moment });
     Object.assign(ed.play, { shared: r.shared, lap: r.lap, clock: r.clock });
   }
   // the shared state the widgets of the canvas read (null: the still sample of before)

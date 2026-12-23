@@ -28,7 +28,17 @@ const w={type:'textlane',lane:1,opt:{composition:B.template('lane')},previewCont
 const picture='data:image/png;base64,aA==';eq(P.content({type:'logo',opt:{},previewContext:{clubLogo:picture}}).html.includes(picture),true,'club logo passed through');
 eq(P.content({type:'racechart',opt:{chartDesign:'deleted'}}).html.includes('Choose a saved design'),true,'deleted design guidance matches live');
 eq(P.values('lane','missing',0).name,null,'missing-data rule test remains available');
-const before=JSON.stringify(P.context());for(const d of W.REGISTRY)if(!d.button)P.content({type:d.type,lane:1,opt:{}});eq(JSON.stringify(P.context()),before,'preview rendering does not mutate the fixture');
+const before=JSON.stringify(require('../renderer/lapsample').context());for(const d of W.REGISTRY)if(!d.button)P.content({type:d.type,lane:1,opt:{}});eq(JSON.stringify(require('../renderer/lapsample').context()),before,'preview rendering does not mutate the fixture');
 // Appearance and registry metadata are not part of this migration.
 const source=fs.readFileSync('renderer/widgets.js','utf8');assert(!source.includes('HEATLIST_SAMPLE')&&!source.includes('distSample'));checks++;
+// With a rally every widget shows the sample rally, and no lap race is made for it; an old lap-race layout (rallyState: null) still gets the sample race
+const RW=require('../renderer/rallywidgets.js'),A=require('../renderer/rallyadapt.js'),L=require('../renderer/lapsample.js'),race=L.race;
+RW.register(W);A.register(W);
+L.race=()=>{throw new Error('a lap race was made');};
+const all=W.REGISTRY.filter((d: SF.WidgetKind)=>!d.button&&P.TYPES.has(d.type));assert(all.length>100);
+for(const d of all)assert.equal(typeof P.content({type:d.type,lane:1,opt:{}}).html,'string',d.type);
+for(const lane of [0,7])for(const scope of ['lane','race'])for(const how of ['racing','missing'])assert(Object.keys(P.values(scope,how,lane)).length>20);
+assert(!('eng' in P.state({type:'laptime'}))&&P.state({}).rally&&Object.keys(P.values('lane','missing')).length>20);
+assert(R.sampleHtml(R.defaultDesign?R.defaultDesign():{widgets:[]},5,[]).includes('rrows'));checks+=3;
+L.race=race;assert(C.sample({},480,290).includes('<svg'),'the Chart Editor still draws the sample race');checks++;eq(P.state({previewContext:{rallyState:null}}).eng.cars.length,8,'an old layout still gets the sample race');
 console.log('PREVIEW MIGRATION PASSED:',checks,'checks');

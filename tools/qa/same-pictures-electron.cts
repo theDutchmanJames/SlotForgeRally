@@ -205,6 +205,7 @@ else {
         for (let i = 0; i < 100 && !(await js(phone, `return !!document.querySelector('.lp-air');`)); i++) await wait(100);
         await js(phone, `localStorage.setItem('sf-rally-car','7');location.reload();`);
         await wait(2500);
+        for (let i = 0; i < 100 && !(await js(phone, `return !!document.querySelector('#view .hlp-q');`)); i++) await wait(100); // (the Help button comes after the page)
         for (const page of ['desk', 'mycar', 'standings', 'matrix', 'next', 'stage', 'hall', 'results', 'director']) {
           await js(
             phone,
