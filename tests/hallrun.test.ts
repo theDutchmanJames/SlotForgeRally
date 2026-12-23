@@ -79,6 +79,76 @@ test('the virtual hall drives every kind of stage from the call to the result', 
     'marked as simulated'
   );
 });
+// one run on a stage of the demo rally, its crossings given by hand: seconds after the arming (flying) or the green, and the lane
+function oneRun(stage: number, list: [number, number?][]) {
+  const Desk = require('../renderer/hall/stagedesk.js'),
+    Review = require('../renderer/hall/runreview.js'),
+    Book = require('../renderer/results/resultsbook.js'),
+    Share = require('../renderer/results/resultsshare.js'),
+    Frame = require('../renderer/rallyframe.js'),
+    plain = (html: string) =>
+      html
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+  let sec = 0;
+  const hall = H.create({ event: Demo.event(T0), nowUs: 0, wall: T0 }),
+    s: Any = Run.create({ hall, clock: Run.clock({ wall: T0, us: 0, steady: () => sec * 1000 }), store: Store.memory() });
+  const to = (t: number) => ((sec = Math.max(sec, t)), s.tick()),
+    screens = () => ({
+      desk: plain(Desk.html(stage, s.scene(stage))),
+      frame: JSON.stringify(Frame.create({ hall }).frame(s.clock.nowUs()))
+    });
+  to(1);
+  s.commands(stage, ['next']);
+  to(2);
+  assert.equal(s.command(stage, 'arm').error, undefined);
+  let zero = 2;
+  if (stage !== 4) {
+    s.command(stage, 'start');
+    to((zero = 8));
+    s.take(hall.status({ stage, kind: 'green', tUs: 8e6, source: 'board:A' }));
+  }
+  const seen: Any[] = [];
+  for (const [t, lane] of list) {
+    to(zero + t + 0.02);
+    s.take(hall.crossing({ stage, role: 'lap', ...(lane ? { lane } : {}), tUs: Math.round((zero + t) * 1e6), source: 'board:A' }));
+    seen.push({ state: hall.desk(stage).data.state, ...screens(), says: s.scene(stage).message(stage)?.text || '' });
+  }
+  const id = hall.runs()[0].runId,
+    review = () => {
+      const sc = s.scene(stage),
+        x = hall.detail(id);
+      return { story: Review.story(x, sc.cfgOf(stage)), chart: plain(Review.chart(x, sc.cfgOf(stage), sc.cfg.timing)), crossings: plain(Review.crossings(x, sc.cfg.timing)) }; // prettier-ignore
+    },
+    before = review();
+  s.command(stage, 'accept');
+  const book = Book.make({ sc: s.scene(1), audit: hall.audit(), runs: hall.runs(), wall: s.clock.wall() }),
+    { wall: _wall, ...result } = hall.results().find((r: Any) => r.runId === id);
+  return { seen, ...before, result, after: screens(), files: [Share.runRows(book), Share.matrixRows(book), Share.text(book, 'overall')] };
+}
+test('a crossing from before the arming that is reported after it is shown nowhere as a start or a lap: desk, frame of the screens and phones, run detail, files', () => {
+  const laps: [number][] = [[2.5], [11.4], [20.4], [29.1], [38.1]],
+    without = oneRun(4, laps),
+    withIt = oneRun(4, [[-0.01], ...laps]);
+  assert.equal(without.result.measuredUs, 35600000);
+  assert.equal(withIt.seen[0].state, 'Ready', 'the desk still waits for the car');
+  assert.match(withIt.seen[0].desk, /the first crossing starts the clock/);
+  assert.deepEqual(withIt.seen.slice(1), without.seen, 'every screen, at every crossing');
+  for (const k of ['result', 'after', 'files', 'story', 'chart'] as const) assert.deepEqual(withIt[k], without[k], k);
+  assert.match(withIt.crossings, /^-2\.510 lap line .*before the start, ignored 0\.000 lap line .*started the clock/, 'only the list of crossings has it, and says so'); // prettier-ignore
+});
+test('a crossover whose start beam missed the car: the time and the laps are right, and the desk and the run detail say so', () => {
+  const rest: [number, number][] = [[11.83, 2], [23.86, 1], [35.5, 2], [47.53, 1]], // prettier-ignore
+    seen = oneRun(3, [[0.25, 1], ...rest]),
+    missed = oneRun(3, rest);
+  assert.deepEqual([missed.result.status, missed.result.measuredUs, missed.result.laps], ['ok', seen.result.measuredUs, seen.result.laps]);
+  assert.match(missed.seen[0].says, /start beam did not see the car leave/, 'at the first beam that sees it');
+  assert.match(missed.seen[3].desk, /The start beam did not see the car leave/, 'and before it is accepted');
+  assert.equal(missed.story, 'The start beam did not see the car leave.');
+  assert.deepEqual([seen.result.flags, seen.story], [[], 'Every beam saw the car.']);
+  assert.doesNotMatch(seen.seen[4].desk, /did not see/);
+});
 test('a stage timed by the keyboard: its key is every beam, and a press can be taken back', () => {
   const { s, hall, go } = demo(['', 'keyboard']);
   assert.equal(hall.cfgOf(2).stage.lightsBy, 'software');

@@ -110,6 +110,10 @@ async function play(x: Any) {
   assert.equal(await run(`return document.querySelector('[data-do=start]').disabled;`), false, 'the rally can start');
   night.no = Object.fromEntries(e.entries.map((y: Any) => [y.entryId, y.no]));
   night.out = out;
+  // (the wizard took a seed from the clock; the imaginary cars of this night drive by the seed that the check has printed)
+  const was = await run(`return (await api.list('events')).find(y=>y.id==='${night.id}');`);
+  await run(`await api.update('events','${night.id}',${JSON.stringify({ ...was, seed: x.seed })});`);
+  assert.deepEqual(await stored(), { ...e, seed: x.seed }, 'only the seed is another');
   assert.equal(await run(`return (await api.list('championships')).find(c=>c.id==='${night.champ}').rounds.length;`), 2, 'the rally is a round');
 }
 module.exports = { play };

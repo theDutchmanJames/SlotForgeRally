@@ -5,7 +5,7 @@ const { DatabaseSync } = require('node:sqlite'),
   { STAGES, CARS, OPENING } = require('./night-club.cts');
 type Any = any; // any: rows of the database, read by hand here
 const MAX = 120e6, // the time of a car that did not start, broke down or was stopped
-  JUMP = 5e6, // from the second jump start on
+  JUMP = 5e6, // from the second jump start on, in the attempt that counts (a void one takes its penalty along: ENGINE-SPEC §3.6)
   POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
   OVER = ['jump', 'restarted', 'void', 'aborted']; // (an attempt that ended like this does not count)
 const hundredths = (us: number) => Math.round(us / 1e4) * 1e4;
@@ -23,9 +23,12 @@ function timeOf(stage: Any, attempt: Any, crossings: Any[]): number | null {
   if (attempt.end === 'maxTime') return MAX;
   const seen: Any[] = [];
   for (const c of [...crossings].sort((a, b) => a.tUs - b.tUs)) {
+    // (a flying start: a car that is still on its practice lap when the stage is armed was over the line before that; the report of it can come after)
+    if (stage.start === 'flying' && c.tUs < attempt.armUs) continue;
     const spot = c.role === 'next' ? 'key' : `${c.role}/${c.lane ?? ''}`;
     // (a sensor that sees one car twice within half a second; a key pressed for a car that the sensor saw as well)
-    if (seen.some(x => x.spot === spot && c.tUs - x.tUs < 5e5)) continue;
+    // (from point to point every press of the key is another point, so there no press is a second look at the same one)
+    if (!(spot === 'key' && stage.type === 'pointToPoint') && seen.some(x => x.spot === spot && c.tUs - x.tUs < 5e5)) continue;
     if (spot === 'key' && [...crossings].some(x => x.role !== 'next' && Math.abs(x.tUs - c.tUs) <= 1e6)) continue;
     seen.push({ spot, lane: c.lane, tUs: c.tUs });
   }
@@ -37,39 +40,54 @@ function timeOf(stage: Any, attempt: Any, crossings: Any[]): number | null {
   if (stage.start !== 'flying') while (seen.length > 1 && seen[1].tUs < attempt.greenUs) seen.splice(1, 1); // prettier-ignore
   // (over the line before the green and back behind it: the next crossing, sooner than any lap, is the start)
   if (stage.start !== 'flying' && seen.length > 1 && seen[0].tUs < attempt.greenUs && seen[1].tUs >= attempt.greenUs && seen[1].tUs - attempt.greenUs < freeLap(stage)) seen.shift(); // prettier-ignore
+  // (a crossover starts on lane 1; seen on lane 2 first, then the start sensor missed the car: it left at the green)
+  if (stage.type === 'crossover' && seen[0]?.lane === 2) seen.unshift({ lane: 1, tUs: null });
   // (a crossover: twice the same lane after each other, then the sensor of the other lane missed the car in between)
   if (stage.type === 'crossover') for (let i = 1; i < seen.length; i++) if (seen[i].lane && seen[i].lane === seen[i - 1].lane) seen.splice(i++, 0, { lane: 3 - seen[i - 1].lane, tUs: null }); // prettier-ignore
   const end = seen[LAST[stage.type](stage)];
   return end ? end.tUs - (stage.start === 'flying' ? seen[0].tUs : attempt.greenUs) : null;
 }
 
-// `on`: the stages of that rally, in its order
-function count(file: string, eventId: string, withdrawn: number[], on: Any[] = STAGES) {
+// the runs of a rally as its database has them
+function read(file: string, eventId: string) {
   const db = new DatabaseSync(file, { readOnly: true }),
     all = (sql: string, ...a: Any[]): Any[] => db.prepare(sql).all(...a) as Any[];
   try {
+    return all('SELECT id,runId,no,stage,driverName,carName FROM rally_runs WHERE eventId=?', eventId).map(r => ({
+      ...r,
+      attempts: all('SELECT n,json FROM rally_attempts WHERE run=? ORDER BY n', r.id).map(a => JSON.parse(a.json)),
+      changes: all('SELECT json FROM rally_corrections WHERE run=? ORDER BY seq', r.id).map(c => JSON.parse(c.json)),
+      crossings: all('SELECT attempt,role,lane,tUs,source FROM rally_crossings WHERE run=?', r.id)
+    }));
+  } finally {
+    db.close();
+  }
+}
+// `on`: the stages of that rally, in its order
+const count = (file: string, eventId: string, withdrawn: number[], on: Any[] = STAGES) => tally(read(file, eventId), withdrawn, on);
+function tally(runs: Any[], withdrawn: number[], on: Any[] = STAGES) {
     const stages = on.map(() => new Map<number, number>()), // per stage: car number -> its time
       raw = new Map<string, number>(),
       bests: Any[] = [], // the times that may become a record or a personal best
       who = new Map<string, number>(); // the start number of a driver with a car
     let imaginary = 0; // the runs of cars that are not there
-    for (const r of all('SELECT id,runId,no,stage,driverName,carName FROM rally_runs WHERE eventId=?', eventId)) {
-      const attempts = all('SELECT n,json FROM rally_attempts WHERE run=? ORDER BY n', r.id).map(a => JSON.parse(a.json)),
-        changes = all('SELECT json FROM rally_corrections WHERE run=? ORDER BY seq', r.id).map(c => JSON.parse(c.json)),
-        timed = attempts.filter(a => a.kind === 'timed'),
-        last = timed.filter(a => !OVER.includes(a.end)).pop(),
-        typed = changes.filter(c => c.kind === 'typeTime' || c.kind === 'editTime').pop();
+    for (const r of runs) {
+      const { attempts, changes } = r,
+        crossings = (n: number): Any[] => r.crossings.filter((c: Any) => c.attempt === n),
+        timed = attempts.filter((a: Any) => a.kind === 'timed'),
+        last = timed.filter((a: Any) => !OVER.includes(a.end)).pop(),
+        typed = changes.filter((c: Any) => c.kind === 'typeTime' || c.kind === 'editTime').pop();
       who.set(`${r.driverName}/${r.carName}`, r.no);
       const us = typed
         ? typed.value.us
         : last
-          ? timeOf(on[r.stage - 1], last, all('SELECT role,lane,tUs FROM rally_crossings WHERE run=? AND attempt=?', r.id, last.n))
+          ? timeOf(on[r.stage - 1], last, crossings(last.n))
           : null;
       if (us === null) continue;
-      const more = Math.max(0, timed.filter(a => a.jump).length - 1) * JUMP + changes.filter(c => c.kind === 'penalty').reduce((s, c) => s + c.value.us, 0);
+      const more = (last?.jump && timed.filter((a: Any) => a.jump).length > 1 ? JUMP : 0) + changes.filter((c: Any) => c.kind === 'penalty').reduce((s: number, c: Any) => s + c.value.us, 0);
       stages[r.stage - 1].set(r.no, hundredths(us) + more);
       raw.set(r.runId, us);
-      const seen = all('SELECT DISTINCT source FROM rally_crossings WHERE run=? AND attempt=?', r.id, last?.n ?? 0).map(c => c.source as string);
+      const seen = crossings(last?.n ?? 0).map(c => c.source as string);
       // ("sim" is the virtual hall, "board" the virtual board of stage 1: imaginary cars, both of them)
       if (seen.some(z => z === 'sim' || z.startsWith('board'))) imaginary++;
       // (not a stopped run, not one with a jump start)
@@ -93,8 +111,5 @@ function count(file: string, eventId: string, withdrawn: number[], on: Any[] = S
       season = new Map<string, number>(counts ? round : []);
     for (const [driver, points] of OPENING) season.set(driver, (season.get(driver) || 0) + points);
     return { cars, rows, raw, counts, season, bests: counts ? bests : [] };
-  } finally {
-    db.close();
-  }
 }
-module.exports = { count };
+module.exports = { count, tally };
