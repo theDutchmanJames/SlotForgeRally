@@ -36,8 +36,6 @@ const articles: HelpTestArticle[] = Help.folders(),
   t = (id: string) => plain(raw(id)),
   says = (id: string, ...words: string[]) => words.forEach(w => assert(t(id).includes(w), `${id}: ${w}`)),
   everything = plain(Help.WELCOME + articles.map(a => ` ${a.title}. ${a.note}. ${a.body}`).join(' '));
-// Live Race, the driver's page and the network keep their articles until the live screens of the rally have their own (docs/RALLY-TODO.md, WP7h).
-const LATER = ['live', 'driverstats', 'network'];
 
 test('the articles: four headings, a list each, short enough to read at a glance', () => {
   assert.equal(Help.SECTIONS.length, 4);
@@ -87,6 +85,7 @@ test('every page has its article, for the "?" and Shift+F1', () => {
       ...listIn(app, 'TABS').filter(x => !['database', 'setup', 'custom', 'settings'].includes(x)),
       'hall',
       'results',
+      'live',
       ...listIn(read('renderer/database/basics.js'), 'SUBS').map(x => 'database/' + x),
       ...listIn(read('renderer/setup/rallysetup.js'), 'PAGES').map(x => 'setup/' + x),
       ...listIn(editor, 'CUSTOM_TABS').map(x => 'custom/' + x),
@@ -112,6 +111,7 @@ test('every page has its article, for the "?" and Shift+F1', () => {
     'results/resultspages',
     'hall/hallbar',
     'setupwizard',
+    'livescreens',
     'helpdesk'
   ]
     .filter(f => fs.existsSync(R + 'renderer/' + f + '.ts') || fs.existsSync(R + 'renderer/' + f + '.js'))
@@ -124,7 +124,7 @@ test('every page has its article, for the "?" and Shift+F1', () => {
   ]);
   assert(named.length > 14, String(named.length));
   for (const id of named) assert(ids.has(id), 'opened by a page: ' + id);
-  for (const id of ['entries', 'groups', 'hallcontrol', 'corrections', 'rallygame', 'stagetest', 'rallyboard'])
+  for (const id of ['entries', 'groups', 'hallcontrol', 'corrections', 'rallygame', 'stagetest', 'rallyboard', 'livescreens', 'network'])
     assert(named.includes(id), id);
   assert(read('renderer/results/resultspages.js').includes("title === 'Final check' ? 'finalcheck' : 'results'"));
 });
@@ -400,18 +400,53 @@ test('the data: where it is, a backup and what never leaves the computer', () =>
   says('network', 'App Settings → Share the rally');
 });
 
-test('the articles of Live Race stay as they are until the live screens have their own', () => {
-  const src = read('renderer/widgets.js');
-  says('live', 'Order by', 'Count over', 'All heats and rounds so far', 'red light on while a race is on');
-  assert(src.includes("label: 'Count over'") && src.includes("'All heats and rounds so far'"));
-  says('driverstats', 'up to 4 columns and 8 rows', 'default for every device', 'remembers its lane', "Use the computer's layout again");
+test('the live screens and the phones: the words of the pages, and nothing a phone cannot do', () => {
+  const page = read('renderer/livescreens.js'),
+    phone = read('renderer/livephones.js'),
+    pages = read('renderer/screenset.js');
+  for (const [id, src, ...words] of [
+    ['livescreens', page, 'Add a screen', 'Identify all', 'Playlist', 'Show a finish at once', 'Between cars'],
+    ['network', page, 'Phones on the network', 'Share on my network', 'Show the QR on Screen'],
+    ['phonepages', pages, 'My car', 'Hall overview', 'A stage', "Who\\'s next", 'Standings', 'Stage matrix', 'Results', 'Director'],
+    ['directorphone', page, 'Director password', 'Pair a phone']
+  ] as [string, string, ...string[]][])
+    for (const w of words) {
+      const plainWord = w.replace('\\', '');
+      says(id, plainWord);
+      assert(src.includes(w) || src.includes(plainWord), `${id}: ${plainWord} is on the page`);
+    }
+  assert(phone.includes('Buzz when my car is called') && read('renderer/hall/hallphone.js').includes("'Director (phone)'"));
+  says('phonepages', 'Buzz when my car is called', 'There is no login', 'any car');
+  says('directorphone', 'Director (phone)', 'Without a password the page is closed');
+  // the default of the switches: every page on, the rules off
+  const on = require(R + 'renderer/screenset.js').pages(undefined);
+  assert.deepEqual(
+    Object.keys(on).filter(p => !on[p]),
+    ['rules']
+  );
+  says('network', 'Racing rules is off until you switch it on');
+  const names = require(R + 'renderer/layouts/rally.js');
+  for (const [id, name] of [
+    ['rally-hall-overview', 'Hall Overview TV'],
+    ['rally-stage-side', 'Stage-side Clock']
+  ]) {
+    assert.equal(names.get(id).name, name);
+    says('livescreens', name);
+  }
+});
+test('one word for the big picture of the hall: Run screen, on the button, the panel, in Help and in Live Screens', () => {
+  assert(read('renderer/hall/hallbar.js').includes("'Run screen'"));
+  assert(read('renderer/hall/hallcontrol.js').includes('<b>Run screen</b>'));
+  assert(read('renderer/liveshow.js').includes('The run screen of Hall Control'));
+  says('hallcontrol', 'Run screen', 'Live Screens');
+  for (const f of ['hall/hallcontrol', 'hall/hallbar', 'livescreens', 'help', 'helpview'])
+    assert(!/<b>Race screen|'Race screen|Live Race/.test(read(`renderer/${f}.js`)), f);
 });
 
 // ---- what is gone ----
 test('no article tells about a removed feature or how a lap race is run', () => {
-  const GONE = ['Race Setups', 'Rotation Setups', 'Fuel Systems', 'Penalty Systems', 'Damage Systems', 'Weather Systems', 'Tyre Wear Systems', 'Multi-Class', 'Virtual rival', 'Heat plan', 'heat race', 'Safety car', 'yellow flag', 'red flag', 'pit stop', 'pit lane', 'Trackcall', 'Drivethrough', 'Stop-and-Go', 'Kind of session', 'Qualifying', 'Start race', 'Start a race', 'Race Control', 'Victory Spotlight', 'Lap Highlights', 'Race states', 'All-in-One', 'Lane Card', 'Sector Tower', 'Best Sectors', 'Track builder', 'Paddock', 'Overlay', 'Phidget', 'SmartRace', 'Race Night', 'Race Director', 'Race Results', 'Rule plugin', 'driver swap', 'Slotcars', 'Share the race']; // prettier-ignore
+  const GONE = ['Race Setups', 'Rotation Setups', 'Fuel Systems', 'Penalty Systems', 'Damage Systems', 'Weather Systems', 'Tyre Wear Systems', 'Multi-Class', 'Virtual rival', 'Heat plan', 'heat race', 'Safety car', 'yellow flag', 'red flag', 'pit stop', 'pit lane', 'Trackcall', 'Drivethrough', 'Stop-and-Go', 'Kind of session', 'Qualifying', 'Start race', 'Start a race', 'Race Control', 'Victory Spotlight', 'Lap Highlights', 'Race states', 'All-in-One', 'Lane Card', 'Sector Tower', 'Best Sectors', 'Track builder', 'Paddock', 'Overlay', 'Phidget', 'SmartRace', 'Race Night', 'Race Director', 'Race Results', 'Rule plugin', 'driver swap', 'Live Race', 'Race timing', 'Driver stats', 'second screen', 'Slotcars', 'Share the race']; // prettier-ignore
   for (const a of articles) {
-    if (LATER.includes(a.id)) continue;
     const text = `${a.title}. ${a.note}. ${plain(a.body)}`.toLowerCase();
     for (const g of GONE) assert(!text.includes(g.toLowerCase()), `${a.id}: ${g}`);
   }

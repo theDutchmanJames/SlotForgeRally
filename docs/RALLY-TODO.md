@@ -113,7 +113,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 ## From WP7g (the setup guide)
 
 - **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
-- **Live screens** (step 7) has the commentary and says where the live button is; the choice of screens comes when the Live Screens page (WP6) is in.
+- **Live screens** (step 7) has a card per monitor (made-up picture, layout, stage, open or close it), one for the phones and the commentary. A screen made there is an ordinary live screen; it goes with the first rally, also when the demo was opened in between (`livehost.ts` `opened`).
 - **`settings.driverCars`** (driver → class → car) keeps which car a driver drives. The guide writes it; the entries of a new rally (WP7c) can offer it.
 - **Started again**: on the Home of WP7a the guide has to show for `SetupWizard.shouldShow()` also when there are rallies already.
 - **Fixed on the way**: a stage from the Database lost its length, "lights on the board" and "own start and finish" for the timing pages (`StageSources.fromRecords`).
@@ -238,7 +238,10 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 
 ## From WP7h (Help)
 
-- **Articles that wait**: `live`, `driverstats` and `network` still tell about Live Race; they go when the live screens have their own (rally-live). `tests/help.test.ts` leaves them out of the check on removed features in `LATER`: empty that list then. The articles of practice come with rally-practice, those of the game systems with rally-game (`rallygame` is as it was; the window Service park opens it).
+- **Live screens and phones** have four articles: `livescreens`, `network`, `phonepages` and `directorphone`; the ones of Live Race are gone. The six articles of practice come with rally-practice.
+- **"When something goes wrong on the night"** (`wrongnight`) is acted out by `npm run test:wrong-night:electron`: a lost device, a wrong time, the app killed during a run and started again, the wrong car, the hall stop, two ties. Change the article and the script together. Not acted out: a save that fails, no power, real hardware.
+- **Words**: the big picture of the hall is the "Run screen" on its button, its panel, in Help and in Live Screens. "Race screen" and "Live Race" are still said by the Performance page (`perfswitch`, the report), the plugins page and the lap race screens: they go with the lap race (WP10).
+- **Pictures of the checks** go to a folder that all worktrees share. `SF_QA_OUT` gives the help, setup guide and wrong night checks one of their own.
 - **Groups**: `GROUPS` in `helpview.ts` has ten groups; an article that is in none of them lands under Screens & widgets. A new page needs a line in `PAGE_LIST`, or the help test fails.
 - **The old race setup pages** (WP10) have no article any more. Find can still open them; Shift+F1 there opens the Help home.
 - **App Settings** hides its page title, so its "?" was never on screen. It now stands beside the name of the tab.

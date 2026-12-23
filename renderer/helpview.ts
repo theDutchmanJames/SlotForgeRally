@@ -45,7 +45,7 @@ const HelpViewLib = (function (root: any) {
       'App Settings & backups',
       ['settingsnavigation', 'transfer', 'performance', 'contentpacks', 'plugindisplays', 'sqlitestorage', 'sqlitebackups']
     ],
-    ['network', 'Second screens & phones', ['live', 'network', 'driverstats']]
+    ['network', 'Live screens & phones', ['livescreens', 'network', 'phonepages', 'directorphone']]
   ];
   // (2.4.0, SlotForgeRestyle.md "Help Desk") every page of the app and its article: the "?" beside the page title and Shift+F1 open it, and the article has
   // "Open <page>". [page key, article, the words of the button]; the first page of an article is the one it opens.
@@ -54,7 +54,7 @@ const HelpViewLib = (function (root: any) {
     ['hall', 'hallcontrol', 'Open Hall Control'],
     ['results', 'results', 'Open Results'],
     ['rules', 'racingrules', 'Open Racing Rules'],
-    ['live', 'live', 'Open the Live Race'],
+    ['live', 'livescreens', 'Open Live Screens'],
     ['database/tracks', 'database', 'Open Stages'],
     ['database/stagetest', 'stagetest', 'Open Stage test'],
     ['database/slotcars', 'garage', 'Open Cars'],
@@ -140,7 +140,7 @@ const HelpViewLib = (function (root: any) {
     audio: ['say', 'purple', 'What the hall says, themes, pictures and the club logo'],
     hardware: ['bolt', 'red', 'The Timing Desk, Rally boards and wiring, Trackmate, DS'],
     settings: ['cog', 'grey', 'Backups, your data, packs, plugins, a slow computer'],
-    network: ['users', 'teal', 'A second screen, phones and tablets']
+    network: ['users', 'teal', 'TVs, stage-side clocks, phones and the Director on a phone']
   };
   const RELATED = {
     home: ['firstnight', 'setupguide'],
@@ -156,6 +156,10 @@ const HelpViewLib = (function (root: any) {
     laphighlights: ['widgetrules', 'widgetappearance'],
     stagetiming: ['rallyboard', 'hardware'],
     rallyboard: ['rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety'],
+    livescreens: ['network', 'phonepages', 'rallylayouts'],
+    network: ['phonepages', 'directorphone', 'livescreens'],
+    phonepages: ['directorphone', 'network'],
+    directorphone: ['corrections', 'network'],
     transfer: ['sqlitebackups', 'sqlitestorage'],
     audio: ['audiobooth'],
     widgetworkshop: ['widgetfreecanvas', 'widgetappearance']

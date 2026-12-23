@@ -6,7 +6,7 @@ const { app } = require('electron'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7h');
+  out = process.env.SF_QA_OUT || path.resolve(repo, '../outputs/rally-qa/WP7h');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'help-'));
@@ -82,11 +82,14 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await shot('home');
       const pages: [string, string][] = await run(`return HelpView.PAGE_LIST.map(([k,id])=>[k,id])`);
       for (const [key, id] of pages) {
-        if (['home', 'hall', 'results', 'live', 'custom/results'].includes(key)) continue;
+        if (['home', 'hall', 'results', 'custom/results'].includes(key)) continue;
         const [tab, sub] = key.split('/');
         await to({ tab, hwSub: 'desk', ...(sub ? { [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as Record<string, string>)[tab]]: sub } : {}) }); // prettier-ignore
         await check(key, id);
       }
+      await run(`await LiveScreens.open('network');`);
+      await wait(700);
+      await check('live screens, network', 'network');
       // ---- the demo rally: Hall Control, its windows, the event pages, Results ----
       await run(`await SetupWizard.demo();`);
       await until(`state.tab==='hall'&&!!HallControl.session()&&!!document.querySelector('.rh-hb')`, 'Hall Control');
@@ -118,7 +121,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run(`await HallControl.close();`);
       assert.deepEqual(bad, []);
       // ---- "Open ..." of every article that has a page goes there ----
-      const routes: [string, string][] = await run(`return Object.keys(HelpView.ROUTE_LABEL).filter(id=>!['hallcontrol','results','live'].includes(id)).map(id=>[id,JSON.stringify(HelpView.ROUTES[id])])`); // prettier-ignore
+      const routes: [string, string][] = await run(`return Object.keys(HelpView.ROUTE_LABEL).filter(id=>!['hallcontrol','results'].includes(id)).map(id=>[id,JSON.stringify(HelpView.ROUTES[id])])`); // prettier-ignore
       for (const [id, route] of routes) {
         await run(`state.tab='home'; await render(); HelpDesk.open(${JSON.stringify(id)});`);
         await wait(80);

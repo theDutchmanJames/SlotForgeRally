@@ -535,7 +535,7 @@ async function renderSetup() {
 // Customization tab: Layout Editor, Leaderboard Editor, Race Results, Audio Settings, Image Settings and Widget Builder
 // the sections of Customization: id, name, icon, and the heading of the group it starts (2.4.0: Race screen, After the race, Sound and pictures, Add-ons)
 const CUSTOM_TABS = [
-  ['layouts', 'Layout Editor', 'screen', 'Race screen'],
+  ['layouts', 'Layout Editor', 'screen', 'Live screens'],
   ['rows', 'Leaderboard Editor', 'lines'],
   ['charts', 'Chart Editor', 'gauge'],
   ['widgets', 'Widget Builder', 'layers'],
@@ -568,7 +568,7 @@ const CUSTOM_NOTES = {
   rows: [
     'A row design is one line of the leaderboard: place the driver widgets in it once and every driver gets that row.',
     'The leader, a car in the pits, a penalty or a car that is out can each have their own colours.',
-    'Choose a design in the Leaderboard widget (Layout Editor) or on the Live Race page.'
+    'Choose a design in the Leaderboard widget (Layout Editor).'
   ],
   charts: [
     'A chart design is a reusable race chart: what it shows and how it looks.',

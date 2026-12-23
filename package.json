@@ -88,6 +88,7 @@
     "test:rally-setup:electron": "node tools/node-ts.cts tools/qa/rally-setup-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",
     "test:help:electron": "node tools/node-ts.cts --electron tools/qa/help-electron.cts",
+    "test:wrong-night:electron": "node tools/node-ts.cts tools/qa/wrong-night-electron.cts",
     "test:live-screens:electron": "node tools/node-ts.cts --electron tools/qa/live-screens-electron.cts",
     "test:setup-guide:electron": "node tools/node-ts.cts --electron tools/qa/setup-guide-electron.cts",
     "test:rally-board:electron": "node tools/node-ts.cts --electron tools/qa/rally-board-electron.cts",
