@@ -1,0 +1,191 @@
+'use strict';
+// The rules and the choices of Hall Control in the real app, on a temporary profile with the sample night (tools/qa/fixtures/load-rally.cts, state 'now'):
+//   App Settings › Rally Director (keys, reasons, notes, the pads of the Director page); a desk with its own keys; Run review with a rule of the
+//   rulebook; a check at check-in that fails after the car has driven; the Director page of a phone with its own pads and an own penalty.
+// Run with: npm run test:hall-rules:electron
+const fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const repo = path.resolve(__dirname, '../..'),
+  out = path.join(repo, '.tmp-test', 'hall-rules-shots'),
+  PORT = 18797;
+type Any = any; // the engine's records and what the page answers
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'hall-rules-')),
+    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'now'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
+  const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 300000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  if (r.status !== 0) {
+    console.error(`Hall rules failed (${r.status ?? 'too slow'}).`);
+    process.exit(1);
+  }
+} else {
+  const { app, BrowserWindow } = require('electron');
+  const data = process.env.SF_QA_DATA!;
+  fs.mkdirSync(out, { recursive: true });
+  app.setPath('appData', data);
+  process.env.LOCALAPPDATA = path.join(data, 'local');
+  app.disableHardwareAcceleration();
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const timer = setTimeout(() => (console.error('Hall rules: too slow'), app.exit(2)), 280000);
+  let done = false;
+  app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+    const errors: string[] = [];
+    win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+      if (e.level === 'error') errors.push(String(e.message));
+    });
+    win.webContents.on('did-finish-load', async () => {
+      if (done || !win.webContents.getURL().endsWith('index.html')) return;
+      done = true;
+      const js = (w: Electron.BrowserWindow, code: string): Promise<Any> => w.webContents.executeJavaScript(`(async()=>{${code}})()`),
+        run = (code: string) => js(win, code),
+        q = JSON.stringify;
+      async function until(f: () => Promise<Any>, what: string, ms = 20000) {
+        for (const t0 = Date.now(); !(await f()); await wait(150)) if (Date.now() - t0 > ms) throw Error('Too slow, or not there: ' + what);
+      }
+      const shot = async (name: string, w = win) => {
+        await wait(350);
+        fs.writeFileSync(path.join(out, name + '.png'), (await w.webContents.capturePage()).toPNG());
+        assert.ok(await js(w, 'return document.documentElement.scrollWidth<=innerWidth+1;'), name + ' is not wider than its window');
+      };
+      const press = (k: string) => run(`(document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:${q(k)},bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,250));`); // prettier-ignore
+      const set = (sel: string, value: string | boolean) => run(`const f=document.querySelector(${q(sel)});if(!f)throw Error(${q('Not there: ' + sel)});if(typeof ${q(value)}==='boolean')f.checked=${q(value)};else f.value=${q(value)};f.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,250));`); // prettier-ignore
+      const click = (sel: string, w = win) => js(w, `const b=[...document.querySelectorAll(${q(sel)})].pop();if(!b||b.disabled)throw Error(${q('Cannot press: ' + sel)});b.click();await new Promise(r=>setTimeout(r,450));`); // prettier-ignore
+      try {
+        win.webContents.debugger.attach('1.3');
+        await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+        await wait(1200);
+        win.setMinimumSize(0, 0);
+        win.setContentSize(1600, 1000);
+        // (an own penalty and an own bonus in the rulebook of this rally)
+        await run(`await HallControl.resume();await new Promise(r=>setTimeout(r,900));`);
+        await until(() => run(`return !!HallControl.session();`), 'the hall');
+        await run(`const s=HallControl.session(),o=s.take(s.hall.recalculate({overrides:{...s.hall.event().overrides,penalties:{...(s.hall.event().overrides.penalties||{}),own:[{label:'Cut the track',sec:7},{label:'Best helper',sec:-2}]},control:{...(s.hall.event().overrides.control||{}),scrutineering:true}}},s.ctx()));if(o.error)throw Error(o.error);`); // prettier-ignore
+
+        // ---- App Settings › Rally Director ----
+        await run(`document.querySelector('#tabs [data-id=settings]').click();await new Promise(r=>setTimeout(r,500));state.settingsSub='director';renderSettings();await new Promise(r=>setTimeout(r,500));document.querySelectorAll('#settingsbox details').forEach(d=>d.open=true);`); // prettier-ignore
+        await click('[data-hall-key="call"]');
+        await press('p');
+        await until(() => run(`return !!document.querySelector('dialog.appdlg[open]');`), 'why not this key');
+        assert.match(await run(`return document.querySelector('dialog.appdlg[open]').innerText;`), /key of Practice/);
+        await click('dialog.appdlg[open] .btn.primary');
+        await click('[data-hall-key="call"]');
+        await press('x');
+        await set('[data-hall-reasons="penalty"]', 'Moved a barrier\nCut the track');
+        await set('[data-hall-own-notes]', 'Lost a wheel');
+        await set('[data-hall-note="marshalSlow"]', false);
+        await set('[data-director-pad="max"]', false);
+        await set('[data-director-pad="dnf"]', true);
+        const s: Any = await run(`return (await api.settings()).hallKeys?await api.settings():state.settings;`).catch(() =>
+          run('return state.settings;')
+        );
+        assert.deepEqual([s.hallKeys, s.hallNotes, s.hallReasons.penalty], [{ call: 'X' }, { off: ['marshalSlow'], own: ['Lost a wheel'] }, ['Moved a barrier', 'Cut the track']]); // prettier-ignore
+        assert.ok(!s.directorPads.includes('max') && s.directorPads.includes('dnf'));
+        for (const width of [1600, 700]) {
+          win.setContentSize(width, 1000);
+          for (const [id, name] of [
+            ['reasons', 'Reasons'],
+            ['notes', 'Marshal notes'],
+            ['keys', 'Keys of Hall Control'],
+            ['pads', 'Director page']
+          ]) {
+            // prettier-ignore
+            await run(`const n=[...document.querySelectorAll('button')].find(b=>b.offsetParent&&b.innerText.trim().startsWith(${q(name)}));if(!n)throw Error('Not in the list: ${name}');n.click();await new Promise(r=>setTimeout(r,400));`); // prettier-ignore
+            assert.ok(await run(`const x=document.querySelector('#settings-director-${id}-section');return !!x&&x.offsetHeight>60;`), name + ' is shown'); // prettier-ignore
+            await shot(`1-settings-${id}-${width}`);
+          }
+        }
+        win.setContentSize(1600, 1000);
+
+        // ---- the desk ----
+        await run(
+          `document.querySelector('#tabs [data-id=hall]').click();await new Promise(r=>setTimeout(r,900));HallControl.setFocus(3);`
+        );
+        const text = (sel: string, w = win) => js(w, `return document.querySelector(${q(sel)})?.innerText.replace(/\\s+/g,' ')||'';`);
+        assert.equal(await text('[data-desk="3"] [data-cap="call"] kbd'), 'X');
+        assert.match(await text('.rh-keys'), /X call P practice/);
+        await run(`HallControl.setZoom(3);`);
+        await wait(300);
+        assert.ok(await run(`return !!document.querySelector('[data-note-word="Lost a wheel"]')&&!document.querySelector('[data-note-kind="marshalSlow"]');`), 'the words of a note'); // prettier-ignore
+        assert.match(await text('[data-desk="3"]'), /Marshal: \d+ .+, then \d+ /, 'who marshals, on the desk');
+        await shot('2-desk');
+        await run(`HallControl.setZoom(null);`);
+        await until(async () => /Marshal \d+ /.test(await text('[data-rot="cell"][data-stage="3"]')), 'who marshals, on the strip');
+        await shot('2-hall');
+        await run(`HallControl.setZoom(null);`);
+
+        // ---- Run review: a rule of the rulebook ----
+        await run(`RunReview.open(HallControl.session(),'e3@1',{mode:'penalty'});await new Promise(r=>setTimeout(r,300));`);
+        assert.ok(await run(`return !!document.querySelector('[data-reason="Moved a barrier"]');`), 'the reasons of the club');
+        await click('dialog[open] [data-rule="own:Cut the track"]');
+        await until(async () => /41\.86 → 48\.86/.test(await text('dialog[open] [data-at="effect"]')), 'what it moves');
+        await shot('3-review-rule');
+        await click('dialog[open] [data-save]');
+        assert.deepEqual(await run(`return HallControl.session().hall.results().find(r=>r.runId==='e3@1').penalties.map(p=>[p.label,p.us/1e6,p.source]);`), [['Cut the track', 7, 'own']]); // prettier-ignore
+
+        // ---- the printed sheet: who marshals first ----
+        const paper: string = await run(`const s=HallControl.session();return EventPaper.groups(s.hall.event(),s.hall.cfg());`);
+        assert.equal((paper.match(/Marshal first: \d+ /g) || []).length, 20, 'four groups on five stages');
+        const sheet = new BrowserWindow({ show: false, width: 1120, height: 1400, useContentSize: true, webPreferences: { offscreen: true } }); // prettier-ignore
+        fs.writeFileSync(path.join(out, 'sheet.html'), paper);
+        await sheet.loadFile(path.join(out, 'sheet.html'));
+        await shot('7-sheet', sheet);
+        sheet.destroy();
+
+        // ---- check-in: a car that is not as it was inspected ----
+        const id = await run(`return HallControl.session().hall.event().id;`);
+        const car = await run(`const h=HallControl.session().hall;return h.event().entries.find(e=>h.sinceInspection(e.entryId).length>1&&!h.view(0).desks.some(d=>d.entryId===e.entryId)).entryId;`); // prettier-ignore
+        await run(`await RallySetup.open({eventId:${q(id)},page:'checkin'});await new Promise(r=>setTimeout(r,900));`);
+        await click(`[data-do="car"][data-id="${car}"]`);
+        await run(`const f=document.querySelector('dialog[open] [data-in^="value|"]');f.value='99';f.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,300));`); // prettier-ignore
+        if (await run(`const b=document.querySelector('dialog[open] [data-do="all-pass"]');return !!b&&!b.disabled;`))
+          await click('dialog[open] [data-do="all-pass"]');
+        await click('dialog[open] [data-do="ok"]');
+        await until(async () => /Wrong configuration\?/i.test(await text('dialog.rh-pad[open]')), 'the question');
+        assert.match(await text('dialog.rh-pad[open]'), /excluded from the rally/);
+        await shot('4-check-in');
+        await click('dialog.rh-pad[open] [data-send]');
+        await until(() => run(`return HallControl.session().hall.results().some(r=>r.entryId===${q(car)}&&r.status==='EXC');`), 'the car is excluded'); // prettier-ignore
+
+        // ---- the Director page of a phone ----
+        await run(
+          `document.querySelector('#tabs [data-id=hall]').click();state.settings=await api.setSettings({netPassword:'2580',netPort:${PORT},netOn:true});await LiveHost.readNetwork();`
+        );
+        const phone = new BrowserWindow({ show: false, width: 375, height: 900, useContentSize: true, webPreferences: { offscreen: true, contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'phone' } }); // prettier-ignore
+        await phone.loadURL(`http://127.0.0.1:${PORT}/`);
+        await until(() => js(phone, `return !!document.querySelector('.lp-tile[data-go=director]');`), 'the rally on a phone');
+        await click('.lp-tile[data-go=director]', phone);
+        await js(phone, `for(const k of ['2','5','8','0','go'])document.querySelector('[data-key="'+k+'"]').click();`);
+        await until(() => js(phone, `return !!document.querySelector('.lp-caps');`), 'logged in');
+        const caps = await js(phone, `return [...document.querySelectorAll('.lp-caps [data-cap]')].map(b=>b.dataset.cap);`);
+        assert.ok(caps.includes('dnf') && !caps.includes('max'), 'the pads that were chosen: ' + caps);
+        await shot('5-phone-pads', phone);
+        const stage = await js(phone, `for(const b of [...document.querySelectorAll('.lp-stages [data-tab]')]){document.querySelector('.lp-stages [data-tab="'+b.dataset.tab+'"]').click();await new Promise(r=>setTimeout(r,150));if(document.querySelector('[data-fix]'))return Number(b.dataset.tab);}return 0;`); // prettier-ignore
+        assert.ok(stage, 'a stage with a last car');
+        const fix = await js(phone, `return document.querySelector('[data-fix]').dataset.fix;`);
+        await click('[data-fix]', phone);
+        await js(phone, `const f=document.querySelector('dialog[open] [name=what]');f.value='penalty';f.dispatchEvent(new Event('change',{bubbles:true}));`); // prettier-ignore
+        await shot('6-phone-penalty', phone);
+        await js(phone, `const f=document.querySelector('dialog[open] [name=what]');f.value='own:Best helper';f.dispatchEvent(new Event('change',{bubbles:true}));`); // prettier-ignore
+        assert.equal(await js(phone, `return document.querySelector('dialog[open] [name=reason]').value;`), 'Best helper');
+        await shot('6-phone-rule', phone);
+        await click('dialog[open] [value=ok]', phone);
+        await until(() => run(`return HallControl.session().hall.results().find(r=>r.runId===${q(fix + '@' + stage)}).penalties.some(p=>p.label==='Best helper'&&p.us===-2e6);`), 'the bonus of the phone'); // prettier-ignore
+        phone.destroy();
+        assert.deepEqual(errors, [], 'no errors on the console');
+        console.log('HALL RULES PASS: ' + out);
+        clearTimeout(timer);
+        app.exit(0);
+      } catch (error) {
+        console.error(error, errors);
+        fs.writeFileSync(path.join(out, 'failed.png'), (await win.webContents.capturePage()).toPNG());
+        app.exit(1);
+      }
+    });
+  });
+  require(path.join(repo, 'main'));
+}
+export type {};

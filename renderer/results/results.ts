@@ -424,7 +424,7 @@ const RallyResultsLib = (function (root: any) {
     );
   }
   async function undo(a: SF.RallyAuditEntry) {
-    const ok = await Dialog.confirm(`${AuditTrail.words(a, session!.scene())}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
+    const ok = await Dialog.confirm(`${AuditTrail.words(a, session!.scene())}${AuditTrail.stagesBack(session!.hall.undoStages(a.id))}\n\nThe change stays in the audit trail, marked as undone.`, { title: 'Undo the last change?', ok: 'Undo it', cancel: 'Keep it' }); // prettier-ignore
     if (ok && session && (await change(session.take(session.hall.undo(a.id, session.ctx()))))) await audit();
   }
   // a run: with effects of the game systems first what they did, else (or after it) the run review of Hall Control

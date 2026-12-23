@@ -5,6 +5,7 @@ const HallPhoneLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const Ask: typeof ServiceAskLib = node ? require!('./serviceask.js') : root.ServiceAsk;
+  const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   type Session = ReturnType<typeof HallRunLib.create>;
   const BY = 'Director (phone)';
   function run(session: Session | null, c: SF.RallyPhoneCommand, callAgain: (stage: number) => void = () => {}): SF.LiveAnswer {
@@ -25,7 +26,7 @@ const HallPhoneLib = (function (root: any) {
     }
     const ctx = session.ctx(BY),
       runId = `${a.entryId}@${c.stage}`,
-      about = ['penalty', 'editTime', 'typeOther'].includes(name), // (about a result: it does not matter which car is on the desk)
+      about = ['penalty', 'rulePenalty', 'editTime', 'typeOther'].includes(name), // (about a result: it does not matter which car is on the desk)
       answer = (o: { error?: string }): SF.LiveAnswer => (o.error ? { ok: false, error: o.error } : { ok: true });
     if (!about && c.seen !== undefined && c.seen !== (d.entryId || '')) return { ok: false, error: 'This stage moved on: look again before you press.' }; // prettier-ignore
     switch (name) {
@@ -35,6 +36,10 @@ const HallPhoneLib = (function (root: any) {
         return { ok: true };
       case 'penalty':
         return answer(session.take(session.hall.correct(runId, { kind: 'penalty', value: { sec: a.sec, label: a.reason }, reason: a.reason }, ctx))); // prettier-ignore
+      case 'rulePenalty': {
+        const x = K.byRule(session.hall.cfg(), a.rule!, a.reason!);
+        return answer('error' in x ? x : session.take(session.hall.correct(runId, x, ctx)));
+      }
       case 'editTime':
         // (a run without a time of its own, a breakdown for example: the time is typed, and marked M)
         return answer(session.take(session.hall.correct(runId, session.hall.results().find(r => r.runId === runId)?.status === 'ok' ? { kind: 'editTime', value: { us: a.us }, reason: a.reason } : { kind: 'typeTime', value: { us: a.us, from: a.from || 'stopwatch' }, reason: a.reason }, ctx))); // prettier-ignore

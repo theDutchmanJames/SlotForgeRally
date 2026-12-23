@@ -6,6 +6,8 @@ const RunReviewLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
+  const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
+  const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   const S: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   type Scene = SF.HallScene;
   type Session = ReturnType<typeof HallRun.create>;
@@ -21,6 +23,8 @@ const RunReviewLib = (function (root: any) {
     reason: string;
     /** seconds, − for a bonus */
     penalty: number;
+    /** a rule of the rulebook instead of seconds: 'wrongConfig', or 'own:' and the name of an own penalty or bonus */
+    rule: string | null;
     /** the id of the penalty that goes */
     remove: string | null;
     more: 'DNS' | 'EXC' | 'ok' | 'recalculate' | 'lap' | 'start' | number;
@@ -39,18 +43,17 @@ const RunReviewLib = (function (root: any) {
     ['video', 'Video'],
     ['timeCard', 'Time card']
   ];
-  const REASONS: Record<Mode, string[]> = {
-    time: ['Beam triggered by hand', 'Beam missed the car', 'Wrong car on the stage', 'Typing error'],
-    penalty: ['Second jump start', 'Marshal saw the car standing still', 'Cut the track', 'Late to the line'],
-    void: ['Wrong car on the stage', 'Beam missed the car', 'Other car on the track', 'Power failure'],
-    max: ['Breakdown', 'Not finished in time', 'Outside help'],
-    dnf: ['Breakdown', 'Driver stopped', 'Off the track'],
-    more: ['Did not start', 'Car not as inspected', 'Entered by mistake', 'Decision of the Director']
-  };
-  const fresh = (): Draft => ({ mode: 'time', time: '', from: 'stopwatch', reason: '', penalty: 5, remove: null, more: 'DNS' });
+  // (the club's own, or the usual ones)
+  const reasonsOf = (mode: Mode) => Choices.reasons(typeof state !== 'undefined' ? state.settings : null, mode);
+  const fresh = (): Draft => ({ mode: 'time', time: '', from: 'stopwatch', reason: '', penalty: 5, rule: null, remove: null, more: 'DNS' });
 
-  // the correction a draft stands for, or what is still missing. hasTime: the run has a measured time (it is edited; otherwise it is typed, marked M)
-  function correctionOf(d: Draft, hasTime: boolean): SF.RallyCorrectionInput | { error: string; wants: 'time' | 'reason' | 'penalty' } {
+  // the correction a draft stands for, or what is still missing. hasTime: the run has a measured time (it is edited; otherwise it is typed, marked M).
+  // cfg: the rulebook, for its own rules
+  function correctionOf(
+    d: Draft,
+    hasTime: boolean,
+    cfg?: Pick<SF.RallyCfg, 'penalties'>
+  ): SF.RallyCorrectionInput | { error: string; wants: 'time' | 'reason' | 'penalty' } {
     const reason = d.reason.trim(),
       needs = (c: SF.RallyCorrectionInput) => (reason ? { ...c, reason } : { error: 'Give a reason.', wants: 'reason' as const });
     switch (d.mode) {
@@ -62,6 +65,10 @@ const RunReviewLib = (function (root: any) {
       }
       case 'penalty':
         if (d.remove) return needs({ kind: 'removePenalty', value: d.remove });
+        if (d.rule) {
+          const c = cfg ? K.byRule(cfg, d.rule, reason) : { error: 'There is no rulebook here.' };
+          return 'error' in c ? { ...c, wants: 'penalty' } : needs(c);
+        }
         if (!d.penalty) return { error: 'Set the seconds.', wants: 'penalty' };
         return needs({ kind: d.penalty < 0 ? 'bonus' : 'penalty', value: { sec: Math.abs(d.penalty), label: d.penalty < 0 ? 'Bonus' : 'Time penalty' } }); // prettier-ignore
       case 'void':
@@ -155,7 +162,7 @@ const RunReviewLib = (function (root: any) {
       how = sc.cfg.timing,
       e = sc.entry(run.entryId)!,
       r = x.result,
-      c = correctionOf(d, hasTime(x)),
+      c = correctionOf(d, hasTime(x), sc.cfg),
       a = attemptOf(x),
       practice = run.attempts.filter(y => y.kind === 'practice').length,
       others = run.attempts.filter(y => y.kind === 'timed' && y.n !== a?.n);
@@ -178,6 +185,8 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
   const hasTime = (x: Detail) => !!x.result && x.result.status !== null && x.result.measuredUs !== null && x.result.status === 'ok';
 
   // ---- the right side ----
+  // (the name of the rule is the reason, until the Director writes another one)
+  const ruleWords = (rule: string | null) => (rule === 'wrongConfig' ? K.WRONG : (rule || '').slice(4));
   // the seconds of App Settings › Rally Director
   const steps = (): number[] =>
     typeof AdjustPad !== 'undefined' && typeof state !== 'undefined' ? AdjustPad.valuesOf(state.settings || {}, 'time') : [5, 10, 30];
@@ -200,8 +209,9 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
     else if (d.mode === 'penalty')
       body =
         (pens.length ? row('Now', `<span class="rh-chips">${pens.map(p => `<button type="button" class="rh-chip${d.remove === p.id ? ' rh-on' : ''}" data-remove="${esc(p.id)}">Remove ${esc(p.source === 'plugin' ? p.label : p.label.toLowerCase())}${p.us ? ' ' + mono(T.gap(p.us, how)) : ''}</button>`).join('')}</span>`) : '') + // prettier-ignore
-        row('Steps', `<span class="rh-chips">${steps().map(s => `<button type="button" class="rh-chip${!d.remove && d.penalty === s ? ' rh-on' : ''}" data-pen="${s}" aria-pressed="${!d.remove && d.penalty === s}">${mono('+' + s)} s</button>`).join('')}</span>`) + // prettier-ignore
-        row('Penalty', `<span class="rh-tin"><span class="rh-step"><button type="button" data-step="-1" aria-label="Less">−</button><b>${d.remove ? '0.00' : d.penalty.toFixed(2)}</b><button type="button" data-step="1" aria-label="More">+</button></span><span class="muted">s${d.penalty < 0 && !d.remove ? ' · a bonus' : d.remove ? ' · was ' + esc(T.gap(pens.find(p => p.id === d.remove)?.us, how)) : ''}</span></span>`); // prettier-ignore
+        row('Rulebook', `<span class="rh-chips">${K.rules(sc.cfg).map(({ id, text: t }) => `<button type="button" class="rh-chip${d.rule === id ? ' rh-on' : ''}" data-rule="${esc(id)}" aria-pressed="${d.rule === id}">${esc(t)}</button>`).join('')}</span>`) + // prettier-ignore
+        row('Steps', `<span class="rh-chips">${steps().map(s => `<button type="button" class="rh-chip${!d.remove && !d.rule && d.penalty === s ? ' rh-on' : ''}" data-pen="${s}" aria-pressed="${!d.remove && !d.rule && d.penalty === s}">${mono('+' + s)} s</button>`).join('')}</span>`) + // prettier-ignore
+        row('Penalty', `<span class="rh-tin"><span class="rh-step"><button type="button" data-step="-1" aria-label="Less">−</button><b>${d.remove || d.rule ? '0.00' : d.penalty.toFixed(2)}</b><button type="button" data-step="1" aria-label="More">+</button></span><span class="muted">s${d.rule ? ' · as the rulebook says' : d.penalty < 0 && !d.remove ? ' · a bonus' : d.remove ? ' · was ' + esc(T.gap(pens.find(p => p.id === d.remove)?.us, how)) : ''}</span></span>`); // prettier-ignore
     else if (d.mode === 'void')
       body = `<div class="rh-flag"><span class="rh-fb">${T.ico('rotation', 20) || '↻'}</span><div><b>Car ${e.no} runs Stage ${x.run.stage} again.</b><p class="muted">The old run stops counting but stays in the audit trail. The desk goes to <i>Void · re-run</i> and calls car ${e.no} when you are ready.</p></div></div>`;
     else if (d.mode === 'max')
@@ -219,8 +229,8 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
         opt = (v: string | number, t: string) => `<button type="button" class="rh-chip${String(d.more) === String(v) ? ' rh-on' : ''}" data-more="${v}">${esc(t)}</button>`; // prettier-ignore
       body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
     }
-    const known = REASONS[d.mode].find(t => d.reason.startsWith(t)) || '';
-    const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(REASONS[d.mode], known, 'reason')}`, true); // prettier-ignore
+    const known = reasonsOf(d.mode).find(t => d.reason.startsWith(t)) || '';
+    const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(reasonsOf(d.mode), known, 'reason')}`, true); // prettier-ignore
     return body + why;
   }
   // what a correction moves, in sentences
@@ -279,7 +289,7 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
     function drawLeft() {
       const sc = session.scene(),
         x = detail(),
-        c = correctionOf(draft, hasTime(x));
+        c = correctionOf(draft, hasTime(x), sc.cfg);
       T.patch(part('left'), left(x, sc, draft));
       T.patch(part('effect'), 'error' in c ? `<div class="muted">${esc(c.error)}</div>` : effect(x, sc, session.preview(id, c)));
       T.patch(
@@ -310,7 +320,7 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
       if (focus) field(focus)?.focus();
     }
     function save() {
-      const c = correctionOf(draft, hasTime(detail()));
+      const c = correctionOf(draft, hasTime(detail()), session.scene().cfg);
       if ('error' in c) {
         part('error').textContent = c.error;
         field(c.wants)?.focus();
@@ -351,12 +361,16 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
       else if (v.open) {
         id = v.open;
         set(fresh());
-      } else if (v.mode) set({ mode: v.mode as Mode, remove: null }, v.mode === 'time' ? 'time' : 'reason');
+      } else if (v.mode) set({ mode: v.mode as Mode, remove: null, rule: null }, v.mode === 'time' ? 'time' : 'reason');
       else if (v.from) set({ from: v.from as Draft['from'] });
       else if (v.reason) set({ reason: v.reason }, 'reason');
-      else if (v.remove) set({ remove: draft.remove === v.remove ? null : v.remove });
-      else if (v.pen) set({ remove: null, penalty: Number(v.pen) });
-      else if (v.step) set({ remove: null, penalty: draft.remove ? Number(v.step) : draft.penalty + Number(v.step) });
+      else if (v.rule) {
+        const off = draft.rule === v.rule,
+          own = !draft.reason.trim() || draft.reason === ruleWords(draft.rule);
+        set({ rule: off ? null : v.rule, remove: null, ...(own ? { reason: off ? '' : ruleWords(v.rule) } : {}) }, 'reason');
+      } else if (v.remove) set({ remove: draft.remove === v.remove ? null : v.remove, rule: null });
+      else if (v.pen) set({ remove: null, rule: null, penalty: Number(v.pen) });
+      else if (v.step) set({ remove: null, rule: null, penalty: draft.remove ? Number(v.step) : draft.penalty + Number(v.step) });
       else if (v.more) set({ more: /^\d+$/.test(v.more) ? Number(v.more) : (v.more as 'DNS') });
     });
     box.addEventListener('close', () => {
@@ -370,7 +384,7 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
     return box;
   }
 
-  const api = { MODES, REASONS, FROM, VERDICT, fresh, correctionOf, points, chart, story, crossings, left, fields, effect, head, hasTime, open }; // prettier-ignore
+  const api = { MODES, FROM, VERDICT, fresh, correctionOf, points, chart, story, crossings, left, fields, effect, head, hasTime, open }; // prettier-ignore
   root.RunReview = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

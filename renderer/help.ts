@@ -169,6 +169,7 @@ const Help = (() => {
             <li><b>Make the groups</b> does it for you. The Default rulebook takes 4 drivers in a group, 25 minutes in a slot and 5 minutes to change over.</li>
             <li>Drivers who share a car stay in one group. <b>Keep together</b> does the same for two friends.</li>
             <li>Drag a driver to another group, or drag a group in the rotation to swap it with another. <b>Undo</b> takes a change back. <b>Plan it again</b> makes a new rotation.</li>
+            <li><b>Who marshals</b> is on the stage, the rotation and the printed sheet: the driver of the group who just ran, and the last one of the group for its first car. In the rulebook, <b>Who marshals</b> can also take a group without a stage, or show nobody.</li>
             <li>In a group, another driver goes first on every stage. The arrows change the order of one stage.</li>
             <li>A slot that is too short for its group is marked, with the minutes it needs.</li>
             <li><b>Print…</b> makes the groups for the wall, sheets for the marshals, or time cards.</li>
@@ -432,6 +433,7 @@ const Help = (() => {
             <li><b>To correct a run</b>, click it in Hall Control or in Results. <b>Edit time</b> changes the time, <b>Time penalty</b> adds or takes off seconds, <b>Void · re-run</b> lets the car run again, <b>Max time</b> and <b>DNF</b> do what they say. <b>More</b> has Did not start, Excluded and an earlier attempt.</li>
             <li>The window shows the <b>beams as the board saw them</b>, so you can see what went wrong, and <b>what this changes</b> in the places before you save.</li>
             <li>Every change asks for a <b>reason</b>. The old value stays in the <b>Audit trail</b> (Tools), where <b>Undo last</b> takes the last change back.</li>
+            <li><b>Wrong configuration:</b> a car that fails a check after it has driven gets what the rulebook says: seconds, max time, or exclusion. <b>Wrong configuration counts for</b> in the rulebook says how far back: every stage since the last check that passed, or only the last stage driven. A car that never passed a check: since the start of the rally. An undo puts back all the times at once.</li>
             <li><b>Paper time cards</b> (Tools) types a whole stage at once: a time, MT, DNF or DNS for each car.</li>
           </ul>`
         },
@@ -484,6 +486,9 @@ const Help = (() => {
           body: `<ul>
             <li>The <b>Director</b> is the person who runs the rally in Hall Control. Corrections, penalties and the final check are the Director's.</li>
             <li><b>Penalty steps</b>: the seconds on the buttons of <b>Time penalty</b> when you correct a run. The standard is 5, 10 and 30. Type up to 6 values, with commas.</li>
+            <li><b>Reasons</b> and <b>Marshal notes</b>: the words that are offered with a correction and with a note. Put in your own, one on a line.</li>
+            <li><b>Keys of Hall Control</b>: another key for a button of a desk. The key caps show the key you chose.</li>
+            <li><b>Director page</b>: which buttons a phone has. <b>Did not finish</b> is off until you turn it on.</li>
             <li><b>Phones and tablets</b>: the password for the Director's page on another device. Without a password that page stays closed to other devices.</li>
             <li>A <b>QR code</b> lets one phone in without typing the password.</li>
           </ul>`

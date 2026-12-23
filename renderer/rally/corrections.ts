@@ -265,6 +265,35 @@ const RallyCorrectionsLib = (function (root: any) {
     return { timing, end };
   }
 
+  // What the rulebook says to do with a run: its rule for a wrong configuration, or one of its own penalties and bonuses (by its name). The Director still
+  // gives the reason. The seconds are the ones of the rulebook of now, never what a page or a phone sends.
+  const WRONG = 'Wrong configuration';
+  function byRule(cfg: Pick<SF.RallyCfg, 'penalties'>, rule: string, reason: string): SF.RallyCorrectionInput | { error: string } {
+    const p = cfg.penalties;
+    if (rule !== 'wrongConfig') {
+      const own = p.own.find(x => 'own:' + x.label === rule);
+      if (!own) return { error: 'The rulebook does not have this penalty any more.' };
+      if (!own.sec) return { error: `The rulebook gives 0 seconds for "${own.label}".` };
+      return { kind: own.sec < 0 ? 'bonus' : 'penalty', value: { sec: Math.abs(own.sec), label: own.label, source: 'own' }, reason };
+    }
+    if (p.wrongConfig === 'exclusion') return { kind: 'setStatus', value: 'EXC', reason };
+    if (p.wrongConfig === 'maxTime') return { kind: 'setStatus', value: 'MT', reason };
+    if (!p.wrongConfigSec) return { error: 'The rulebook gives 0 seconds for a wrong configuration.' };
+    return { kind: 'penalty', value: { sec: p.wrongConfigSec, label: WRONG, source: 'wrongConfig' }, reason };
+  }
+  /** the rules that byRule knows in this rulebook, in words with what they cost */
+  function rules(cfg: Pick<SF.RallyCfg, 'penalties'>): SF.RallyDeskRule[] {
+    const p = cfg.penalties,
+      sec = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n)} s`;
+    return [
+      {
+        id: 'wrongConfig',
+        text: `${WRONG} · ${{ seconds: sec(p.wrongConfigSec), maxTime: 'max time', exclusion: 'exclusion' }[p.wrongConfig]}`
+      },
+      ...p.own.map(x => ({ id: 'own:' + x.label, text: `${x.label} ${sec(x.sec)}` }))
+    ];
+  }
+
   type Env = { cfg: Cfg; locked?: boolean };
   type Done = { run: Run; correction: Correction; audit: SF.RallyAuditLine };
   // One correction. value: µs for editTime ({ us }), typeTime ({ us, from }), penalty and bonus ({ us or sec, label }), the penalty's id, a status, or an
@@ -355,6 +384,7 @@ const RallyCorrectionsLib = (function (root: any) {
         wall: ctx.wall,
         attempt,
         ...(c.accepts ? { accepts: true as const } : {}),
+        ...(c.together ? { together: c.together } : {}),
         ...extra
       };
     run.corrections.push(correction);
@@ -410,12 +440,38 @@ const RallyCorrectionsLib = (function (root: any) {
       by: ctx.by,
       wall: ctx.wall,
       attempt: c.attempt,
-      undoes: c.id
+      undoes: c.id,
+      ...(c.together ? { together: c.together } : {})
     };
     c.undoneBy = correction.id;
     run.corrections.push(correction);
     refresh(run, env.cfg);
     return { run, correction, audit: line(old, run, correction, ctx, env.cfg, 'undo') };
+  }
+  // the same for one decision that changed several runs (`together`): all of them, or (with an error) none. The run that was asked for comes first
+  function undoAll(
+    runs: readonly Run[],
+    runId: string,
+    correctionId: string,
+    ctx: SF.RallyWho,
+    envOf: (stage: number) => Env,
+    reason = ''
+  ): Done[] | { error: string } {
+    const asked = runs.find(r => r.runId === runId),
+      c = asked?.corrections.find(x => x.id === correctionId);
+    if (!asked || !c) return { error: 'There is no such change.' };
+    const all: [Run, string][] = [[asked, correctionId]];
+    if (c.together)
+      for (const r of runs)
+        for (const x of r.corrections)
+          if (r !== asked && x.together === c.together && x.kind === c.kind && !x.undoneBy) all.push([r, x.id]);
+    const done: Done[] = [];
+    for (const [r, id] of all) {
+      const d = undo(r, id, ctx, envOf(r.stage), reason);
+      if ('error' in d) return { error: all.length > 1 ? `Stage ${r.stage}: ${d.error}` : d.error };
+      done.push(d);
+    }
+    return done;
   }
   function origin(run: Run, c: Correction): Correction {
     const o = run.corrections.find(x => x.id === c.undoes);
@@ -450,7 +506,24 @@ const RallyCorrectionsLib = (function (root: any) {
     return { runs: out, changes };
   }
 
-  const api = { KINDS, LOCKED, runIdOf, newRun, active, countingOf, refresh, official, small, apply, undo, recalculateEvent };
+  const api = {
+    KINDS,
+    LOCKED,
+    runIdOf,
+    newRun,
+    active,
+    countingOf,
+    refresh,
+    official,
+    small,
+    WRONG,
+    byRule,
+    rules,
+    apply,
+    undo,
+    undoAll,
+    recalculateEvent
+  };
   root.RallyCorrections = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

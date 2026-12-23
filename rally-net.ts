@@ -9,10 +9,10 @@ const Cut = require('./rally-cut'), // (what of the rally a device gets)
   PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
-const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'acceptCard', 'refuseCard']; // prettier-ignore
+const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'rulePenalty', 'acceptCard', 'refuseCard']; // prettier-ignore
 const NOTES = ['deslot', 'carPutBack', 'barrier', 'offTrack', 'marshalSlow', 'beamMiss', 'other'],
   FROM = ['stopwatch', 'lapCounter', 'video', 'timeCard', 'noHardware'];
-const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'dnf'],
+const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'rulePenalty', 'dnf'],
   NEEDS_TIME = ['typeTime', 'typeOther', 'editTime'];
 const id = (v: unknown, max = 120) => typeof v === 'string' && v.length > 0 && v.length <= max && !/[\u0000-\u001f\u007f<>"]/.test(v); // eslint-disable-line no-control-regex
 const words = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : ''); // eslint-disable-line no-control-regex
@@ -40,7 +40,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   const reason = words(a.reason);
   if (reason.length > 300 || (NEEDS_REASON.includes(name) && !reason)) return null;
   if (reason) args.reason = reason;
-  if (['call', 'typeOther', 'editTime', 'penalty'].includes(name) && !args.entryId) return null;
+  if (['call', 'typeOther', 'editTime', 'penalty', 'rulePenalty'].includes(name) && !args.entryId) return null;
   if (NEEDS_TIME.includes(name)) {
     if (!Number.isSafeInteger(a.us) || a.us <= 0 || a.us > 3600e6) return null;
     args.us = a.us;
@@ -52,6 +52,12 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   if (name === 'penalty') {
     if (typeof a.sec !== 'number' || !Number.isFinite(a.sec) || a.sec <= 0 || a.sec > 600) return null;
     args.sec = Math.round(a.sec * 1000) / 1000;
+  }
+  // (a rule of the rulebook by its name: what it costs is looked up in the hall)
+  if (name === 'rulePenalty') {
+    if (typeof a.rule !== 'string' || a.rule.length > 200 || /[\u0000-\u001f\u007f]/.test(a.rule) || !/^(wrongConfig$|own:.)/.test(a.rule))
+      return null; // eslint-disable-line no-control-regex
+    args.rule = a.rule;
   }
   // (a service card of a racer: which stop, and which of its cards)
   if (name === 'acceptCard' || name === 'refuseCard') {

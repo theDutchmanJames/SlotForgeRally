@@ -123,6 +123,7 @@ const LiveHostLib = (function (root: any) {
           phone: phoneNow,
           effects: effectsNow,
           asks: asksNow,
+          desk: () => HallChoices.forPhones(settings()),
           plugins: pluginsNow,
           ...HallPeople.source(s.hall.event),
           zoneMin: -new Date().getTimezoneOffset()

@@ -79,6 +79,9 @@ test('20:43: every stage: its state, its car, the next two, the runs and the bes
     [s2.nextGroup.group, s2.nextGroup.slot, new Date(s2.nextGroup.startWall).toISOString().slice(11, 16)],
     ['D', 5, '21:00']
   );
+  // who marshals (ev18): on a free stage only for the first car of the group that comes
+  assert.deepEqual([typeof s1.marshal.now, typeof s1.marshal.next, s2.marshal.now], ['string', 'string', null]);
+  assert.ok(now.cars[s1.marshal.now] && now.cars[s2.marshal.next], 'entries of the event');
   assert.equal(s3.lateMin, 4);
   // car 12: lap 3 of 4, 34.17 on the clock, +0.13 to car 7 after two laps, on its way to second
   assert.equal(U.fmtStage(F.clockUs(s4, us)), '34.17');

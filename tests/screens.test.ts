@@ -339,6 +339,8 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rotationwords.js',
   'championshipwords.js',
   'rotationdrag.js',
+  'hall/hallkeys.js',
+  'hall/hallchoices.js',
   'padui.js',
   'livegrid.js',
   'homegrid.js',

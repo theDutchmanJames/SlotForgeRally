@@ -10,6 +10,8 @@ const RallyFrameLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
   const R: typeof RallyRunLib = node ? require!('./rally/run.js') : root.RallyRun;
+  const K: typeof RallyCorrectionsLib = node ? require!('./rally/corrections.js') : root.RallyCorrections;
+  const Choices: typeof HallChoicesLib = node ? require!('./hall/hallchoices.js') : root.HallChoices;
   const Ev: typeof RallyEventLib = node ? require!('./rally/event.js') : root.RallyEvent;
   const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
   const St: typeof RallyStandingsLib = node ? require!('./rally/standings.js') : root.RallyStandings;
@@ -522,6 +524,21 @@ const RallyFrameLib = (function (root: any) {
               first: Rot.orderOf(event, g, d.stage, k, cfg).slice(0, 2)
             };
         }
+      const marshalOf = (x: typeof d, later: Stage['nextGroup']) =>
+        Rot.marshals(
+          event,
+          x.stage,
+          later?.slot ?? Math.max(1, event.slot),
+          later
+            ? { order: Rot.orderOf(event, later.group, x.stage, later.slot, cfg), onStage: null, next: later.first, free: true }
+            : {
+                order: x.order,
+                onStage: x.entryId,
+                next: x.next,
+                busy: view.desks.filter(o => o.stage !== x.stage && o.entryId).map(o => o.entryId!)
+              },
+          cfg
+        );
       const attempt = d.state === 'Countdown' && d.runId ? hall.runs().find(r => r.runId === d.runId)?.attempts.find(a => a.n === d.attempt) : null; // prettier-ignore
       return {
         stage: d.stage,
@@ -556,6 +573,7 @@ const RallyFrameLib = (function (root: any) {
         order: d.order,
         next: d.next,
         nextGroup,
+        marshal: cfg.groups.marshals === 'none' ? null : marshalOf(d, nextGroup),
         runs: ranIn(rows),
         of: ranIn(rows) + (w.open.get(d.stage) || 0),
         best: bestOf(rows),
@@ -652,6 +670,7 @@ const RallyFrameLib = (function (root: any) {
         phone: keep(old?.phone, src.phone?.() ?? null),
         effects: keep(old?.effects, src.effects?.() ?? null),
         asks: keep(old?.asks, src.asks?.() ?? null),
+        desk: keep(old?.desk, { rules: K.rules(cfg), ...(src.desk?.() ?? Choices.forPhones(null)) }),
         plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };
@@ -667,7 +686,7 @@ const RallyFrameLib = (function (root: any) {
     }
     return { frame };
   }
-  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'plugins'] as const; // prettier-ignore
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'desk', 'plugins'] as const; // prettier-ignore
   const REASON: Record<string, string> = {
     breakdown: 'breakdown',
     maxTime: '',

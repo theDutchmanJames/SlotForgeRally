@@ -462,3 +462,108 @@ test('a car with heavy damage is not called until it is repaired', () => {
   assert.equal(b.cmd(4, 'call', { entryId: 'e11', override: true }, 'Director').error, 'Car 11 is out of this stage with heavy damage.');
   assert.equal(b.result('e11@1'), undefined, 'after the service it drives again');
 });
+
+// ---- the rulebook's penalties (rs02, rn11) ----
+const wrongly = (rule: object, inspected = '18:30') => {
+  // (car 11 passed scrutineering at `inspected`, then drove stage 2 and stage 4)
+  const b = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e11' ? { ...x, scrut: [{ wall: W.at(inspected), by: 'Scrutineer', items: [], result: 'passed', note: '' }] } : x)) }), { penalties: rule }); // prettier-ignore
+  b.run(2, 'e11', 26.58);
+  b.wait(60);
+  b.run(4, 'e11', 40, { override: true }, 'Director');
+  return b;
+};
+test('wrong configuration: exclusion takes the car out of the rally, and can be undone', () => {
+  const b = wrongly({ wrongConfig: 'exclusion' });
+  assert.deepEqual(b.hall.sinceInspection('e11').map((r: Any) => r.stage), [2, 4]); // prettier-ignore
+  assert.equal(b.hall.wrongConfig('e11', '', b.ctx('Director')).error, 'Give a reason.');
+  const r = b.hall.wrongConfig('e11', 'magnet back in', b.ctx('Director'));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([b.result('e11@2').status, b.result('e11@4').status], ['ok', 'EXC']);
+  assert.match(b.hall.wrongConfig('e11', 'again', b.ctx('Director')).error, /excluded already/);
+  assert.equal(b.hall.undoLast(b.ctx('Director')).error, undefined);
+  assert.equal(b.result('e11@4').status, 'ok');
+});
+test('wrong configuration: max time on every stage since the last check that passed', () => {
+  const b = wrongly({ wrongConfig: 'maxTime' });
+  assert.equal(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, undefined);
+  assert.deepEqual([b.result('e11@2').status, b.result('e11@4').status], ['MT', 'MT']);
+  assert.match(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, /nothing to change/);
+  const late = wrongly({ wrongConfig: 'maxTime' }, '23:59');
+  assert.match(
+    late.hall.wrongConfig('e11', 'magnet', late.ctx('Director')).error,
+    /nothing to change/,
+    'what it drove before a good check stays'
+  );
+  assert.equal(late.result('e11@2').status, 'ok');
+});
+test('wrong configuration: seconds once, on the last stage', () => {
+  const b = wrongly({ wrongConfig: 'seconds', wrongConfigSec: 45 }),
+    was = b.result('e11@4').stageUs;
+  assert.equal(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, undefined);
+  assert.deepEqual([b.result('e11@2').penalties.length, b.result('e11@4').stageUs - was], [0, 45 * SEC]);
+  assert.deepEqual([b.result('e11@4').penalties[0].label, b.result('e11@4').penalties[0].source], ['Wrong configuration', 'wrongConfig']);
+  const none = wrongly({ wrongConfig: 'seconds', wrongConfigSec: 0 });
+  assert.match(none.hall.wrongConfig('e11', 'magnet', none.ctx('Director')).error, /0 seconds/);
+});
+test('wrong configuration counts for: every stage, or only the last one, for max time and for seconds', () => {
+  const all = (rule: object) => {
+    const b = wrongly(rule),
+      stages = b.hall.wrongRuns('e11').map((r: Any) => r.stage);
+    assert.equal(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, undefined);
+    return { b, stages };
+  };
+  const last = all({ wrongConfig: 'maxTime', wrongConfigFor: 'last' });
+  assert.deepEqual([last.stages, last.b.result('e11@2').status, last.b.result('e11@4').status], [[4], 'ok', 'MT']);
+  const each = all({ wrongConfig: 'seconds', wrongConfigSec: 45, wrongConfigFor: 'every' });
+  assert.deepEqual([2, 4].map(n => each.b.result('e11@' + n).penalties.map((p: Any) => p.us)), [[45 * SEC], [45 * SEC]]); // prettier-ignore
+  assert.deepEqual(all({ wrongConfig: 'seconds', wrongConfigSec: 45, wrongConfigFor: 'last' }).stages, [4]);
+  assert.deepEqual(all({ wrongConfig: 'exclusion', wrongConfigFor: 'every' }).stages, [4], 'one exclusion is enough');
+});
+test('wrong configuration: a car that never passed a check counts from the start of the rally', () => {
+  const b = bench((e: Any) => ({ ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e11' ? { ...x, scrut: [{ wall: W.at('19:00'), by: 'Scrutineer', items: [], result: 'failed', note: '' }] } : x)) }), { penalties: { wrongConfig: 'maxTime' } }); // prettier-ignore
+  b.run(2, 'e11', 26.58, { override: true, reason: 'let it start' }, 'Director');
+  b.wait(60);
+  b.run(4, 'e11', 40, { override: true, reason: 'let it start' }, 'Director');
+  assert.deepEqual(b.hall.wrongRuns('e11').map((r: Any) => r.stage), [2, 4]); // prettier-ignore
+});
+test('wrong configuration: one undo puts back exactly the times that were there, also when a stage was corrected in between', () => {
+  const now = (b: Any) => [2, 4].map(n => (r => [r.status, r.stageUs, r.measuredUs, r.penalties.map((p: Any) => p.us)])(b.result('e11@' + n))); // prettier-ignore
+  const lineOf = (b: Any) => b.hall.audit().find((a: Any) => a.reason === 'magnet').id;
+  // a stage that was corrected before the rule: the corrected time comes back
+  const b = wrongly({ wrongConfig: 'maxTime' });
+  b.hall.correct('e11@2', { kind: 'editTime', value: { us: 27 * SEC }, reason: 'beam' }, b.ctx('Director'));
+  b.hall.correct('e11@2', { kind: 'penalty', value: { sec: 5, label: 'Cut' }, reason: 'cut' }, b.ctx('Director'));
+  const before = now(b);
+  b.hall.wrongConfig('e11', 'magnet', b.ctx('Director'));
+  assert.notDeepEqual(now(b), before);
+  assert.deepEqual(b.hall.undoStages(lineOf(b)), [2, 4]);
+  assert.equal(b.hall.undoLast(b.ctx('Director')).error, undefined);
+  assert.deepEqual(now(b), before);
+  assert.ok(b.hall.audit().filter((a: Any) => a.reason === 'magnet').every((a: Any) => a.undoneBy), 'each line says that it is undone'); // prettier-ignore
+  // corrected between the rule and its undo: that correction stays, and the other stage is what it was
+  const c = wrongly({ wrongConfig: 'maxTime' }),
+    was = now(c);
+  c.hall.wrongConfig('e11', 'magnet', c.ctx('Director'));
+  c.hall.correct('e11@2', { kind: 'penalty', value: { sec: 5, label: 'Cut' }, reason: 'cut' }, c.ctx('Director'));
+  assert.equal(c.hall.undo(lineOf(c), c.ctx('Director')).error, undefined);
+  assert.deepEqual(now(c), [['ok', was[0][1] + 5 * SEC, was[0][2], [5 * SEC]], was[1]]);
+  // a later status on one of them stands in the way: nothing is undone, not even the other stage
+  const d = wrongly({ wrongConfig: 'maxTime' });
+  d.hall.wrongConfig('e11', 'magnet', d.ctx('Director'));
+  d.hall.correct('e11@4', { kind: 'setStatus', value: 'DNF', reason: 'broken' }, d.ctx('Director'));
+  assert.match(d.hall.undo(lineOf(d), d.ctx('Director')).error, /Stage 4: A later change/);
+  assert.deepEqual([d.result('e11@2').status, d.result('e11@4').status], ['MT', 'DNF']);
+});
+test('own penalties and bonuses of the rulebook go on a run by their name', () => {
+  const K: Any = require('../renderer/rally/corrections.js'),
+    b = bench(e => e, { penalties: { own: [{ label: 'Cut the track', sec: 7 }, { label: 'Best helper', sec: -2 }, { label: 'Nothing', sec: 0 }] } }); // prettier-ignore
+  b.run(2, 'e11', 26.58);
+  const was = b.result('e11@2').stageUs,
+    cfg = b.hall.cfg();
+  assert.deepEqual(K.rules(cfg).map((x: Any) => x.text), ['Wrong configuration · exclusion', 'Cut the track +7 s', 'Best helper −2 s', 'Nothing +0 s']); // prettier-ignore
+  for (const rule of ['own:Cut the track', 'own:Best helper']) assert.equal(b.hall.correct('e11@2', K.byRule(cfg, rule, 'seen'), b.ctx('Director')).error, undefined); // prettier-ignore
+  assert.equal(b.result('e11@2').stageUs - was, 5 * SEC);
+  assert.deepEqual(b.result('e11@2').penalties.map((p: Any) => [p.label, p.us / SEC, p.source]), [['Cut the track', 7, 'own'], ['Best helper', -2, 'own']]); // prettier-ignore
+  assert.match(K.byRule(cfg, 'own:Gone', 'x').error, /any more/);
+  assert.match(K.byRule(cfg, 'own:Nothing', 'x').error, /0 seconds/);
+});
