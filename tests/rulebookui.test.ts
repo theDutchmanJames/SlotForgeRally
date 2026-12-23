@@ -119,6 +119,27 @@ test('a rulebook names a layout and an Audio Set; what is not on this computer k
   assert.deepEqual(side(), [S.HALL, S.SIDE, S.SIDE]);
   assert.deepEqual(side(['ours']), [S.HALL, 'ours', 'ours']);
 });
+test('the differences with any other rulebook, side by side; only the own base can be gone back to', () => {
+  const others = [{ id: 'b2', name: 'Kids <2>', values: { ...base, 'run.maxTimeSec': 60 } }],
+    v = view({ 'run.maxTimeSec': 90 }, { mode: 'diff', others });
+  assert.match(plain(UI.mainHtml(v, 'Ours')), /Compare with .*Differs from the Default rulebook 1 difference.*120 s 90 s Reset/);
+  const html = UI.mainHtml({ ...v, against: 'b2' }, 'Ours');
+  assert.match(plain(html), /Differs from Kids <2> 1 difference.*Max time per stage 60 s 90 s/);
+  assert.ok(!html.includes('<2>') && !html.includes('data-do="reset'));
+  assert.match(plain(UI.mainHtml({ ...v, against: 'gone' }, 'Ours')), /120 s 90 s/, 'a rulebook that is gone: the base again');
+  assert.ok(!plain(UI.mainHtml(view({}, { mode: 'diff' }), 'Ours')).includes('Compare with'), 'nothing to choose from');
+});
+test('the rules in words go into the handbook and on a sheet as they are', () => {
+  const Sheet = require('../renderer/setup/rulesheet.js'),
+    RichText = require('../renderer/richtext.js'),
+    all = Sheet.sheets({ id: 'n', name: 'Winter Night', date: '', at: null, words: [['The runs', 'A & B']] }, [{ id: 'k', name: '<Kids>', run: { maxTimeSec: 60 } }]); // prettier-ignore
+  assert.deepEqual(all.map((s: { id: string }) => s.id), ['rally', 'book:' + Rec.DEFAULT_ID, 'book:k']); // prettier-ignore
+  const html = Sheet.handbook(all[2]);
+  assert.ok(html.startsWith('<h2>&lt;Kids&gt;</h2><h3>') && /60 s/.test(html));
+  assert.equal(RichText.clean(html), html, 'the handbook keeps all of it');
+  assert.equal(RichText.clean(Sheet.handbook(all[0])), '<h2>Winter Night</h2><h3>The runs</h3><p>A &amp; B</p>');
+  assert.equal(Sheet.fileName('A/B: C'), 'A B C rules.pdf');
+});
 test('search finds a rule by its name, its hint and its choices', () => {
   const found = (t: string) => W.find(t, base).map((f: { path: string }) => f.path);
   assert.ok(found('max time').includes('run.maxTimeSec'));

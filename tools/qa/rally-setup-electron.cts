@@ -143,7 +143,30 @@ if (!process.versions.electron) {
         await click('[data-do="diff"]');
         await has('Max time per stage', '120 s', '125 s');
         await shots('3-editor-differences');
-        await click('[data-do="rules"]');
+        // compared with another rulebook of the club
+        assert.ok(
+          (await run(`return ${TOP}.querySelectorAll('[data-in="against"] option').length;`)) > 1,
+          'other rulebooks to compare with'
+        );
+        await run(
+          `const f=${TOP}.querySelector('[data-in="against"]');f.value=f.options[1].value;f.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,300));`
+        );
+        assert.equal(await run(`return ${TOP}.querySelectorAll('main [data-do^="reset"]').length;`), 0);
+        await shots('3-editor-compared');
+        // the sections a club never uses
+        await click('[data-do="sections"]');
+        await has('Which sections does your club use?');
+        await click('[data-in="section|powerStage"]');
+        await click('[data-in="section|awards"]');
+        await has('2 hidden', 'Hidden, but switched on');
+        await shots('3-editor-sections');
+        assert.deepEqual(await run(`return (await api.getSettings()).hiddenRules;`), ['awards', 'powerStage']);
+        await click('[data-in="section|powerStage"]');
+        await click('[data-in="section|awards"]');
+        // the screen and the voice of a rally
+        await click('[data-do="group"][data-id="show"]');
+        await has('Screen beside a stage', 'Audio Set', 'As on this computer');
+        await shots('3-editor-screens');
         await click('[data-do="group"][data-id="game"]');
         await has('With everything off, a run is just its measured time', 'Service park & loops', 'Track power is never touched');
         await click('[data-do="save"]');
@@ -154,6 +177,27 @@ if (!process.versions.electron) {
           1
         );
         await run(`SettingsSheet.setLevel('simple');`);
+        // the rules in words, on paper and in the handbook
+        await run(
+          `state.settings.rules='<p>Be kind.</p>';await api.setSettings({rules:state.settings.rules});document.querySelector('#tabs [data-id=rules]').click();await new Promise(r=>setTimeout(r,700));document.getElementById('rules-words').click();`
+        );
+        await has('A rulebook in words', 'Which rules');
+        await run(
+          `const f=${TOP}.querySelector('[data-in="sheet"]');f.value=[...f.options].find(o=>o.text==='My rulebook').value;f.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,300));`
+        );
+        await has('125');
+        await shots('3-handbook-choose');
+        await click('[data-do="print"]');
+        await closed();
+        await until(async () => fs.existsSync(path.join(out, 'My rulebook rules.pdf')), 'the rule sheet');
+        pdf('My rulebook rules.pdf');
+        await run(`document.getElementById('rules-words').click();`);
+        await click('[data-do="insert"]');
+        await closed();
+        await wait(900);
+        assert.match(await run(`return (await api.getSettings()).rules;`), /^<p>Be kind\.<\/p><h2>.*<h3>The runs<\/h3>/);
+        await run(`document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,900));`);
+        await click('[data-do="sub"][data-id="rulebooks"]');
         // a rulebook goes to a file and comes back from it, and a file that is something else is refused
         await run(
           `document.querySelector('[data-do="export"][data-id="'+(await api.list('rulebooks')).find(r=>r.name==='My rulebook').id+'"]').click();await new Promise(r=>setTimeout(r,700));`

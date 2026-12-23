@@ -1,6 +1,8 @@
 'use strict';
 // What a live screen with the page "home" says before a rally: the rally that is open, else the next one that is planned, with its name, its date and
-// its start. The windows ask for it over screens:next, a browser that is a screen over /api/next. Only these few fields leave the database.
+// its start, and its rules in words. The windows ask for it over screens:next, a browser that is a screen over /api/next. Only these few fields leave the database.
+const Rules: { resolve(rulebook: unknown, own: unknown): { cfg: unknown } } = require('./renderer/rally/rulebook'),
+  Words: { plain(cfg: unknown): [string, string][] } = require('./renderer/setup/rulebookwords');
 type Read = (kind: string, ...args: unknown[]) => Promise<unknown>;
 const KEEP_MS = 3000, // (many screens ask at once: one look in the database serves them all)
   SAME_DAY = 10;
@@ -14,8 +16,10 @@ function createNext(o: { read: Read; openId(): string; now?(): number }) {
   const now = o.now || Date.now;
   let kept: { at: number; id: string; rally: Promise<SF.LiveNext | null> } | null = null;
   async function one(id: string): Promise<SF.LiveNext | null> {
-    const { event: e } = ((await o.read('event', id)) || {}) as { event?: SF.RallyEvent };
-    return e ? { id: e.id, name: e.name, date: e.date, at: e.startWall ?? null } : null;
+    const { event: e, rulebook } = ((await o.read('event', id)) || {}) as { event?: SF.RallyEvent; rulebook?: unknown };
+    if (!e) return null;
+    const { cfg } = Rules.resolve(rulebook, e.overrides);
+    return { id: e.id, name: e.name, date: e.date, at: e.startWall ?? null, words: Words.plain(cfg) };
   }
   async function look(id: string): Promise<SF.LiveNext | null> {
     if (id) return one(id);

@@ -59,6 +59,13 @@ const RulebookUILib = (function (root: any) {
       'show.audioSet': await get(() => api.list('audiosets'))
     };
   }
+  /** the other rulebooks of the club, and the Default one where the rules are compared with something else */
+  async function loadOthers(title: string, baseName: string): Promise<Other[]> {
+    const books = ((await Promise.resolve().then(() => api.list('rulebooks' as SF.Entity)).catch(() => [])) || []) as unknown as Record<string, unknown>[]; // prettier-ignore
+    return [...(baseName === 'Default' ? [] : [Rec.DEFAULT_RECORD() as Record<string, unknown>]), ...books.filter(b => !Rec.isDefault(b))]
+      .filter(b => b.name !== title)
+      .map(b => ({ id: String(b.id), name: String(b.name), values: { ...Rec.flat(Rules.DEFAULT), ...Rec.flat(Rec.rulebookOf(b)) } }));
+  }
   /** what a rule can name, with what it names now (also when that is not on this computer) */
   const namesFor = (path: string, now: SF.RallyPick | null): SF.RallyPick[] => {
     const list = named[path] || [];
@@ -133,6 +140,11 @@ const RulebookUILib = (function (root: any) {
   }
 
   // ---- the parts of the editor (pure) ----
+  interface Other {
+    id: string;
+    name: string;
+    values: Values;
+  }
   interface View {
     values: Values;
     base: Values;
@@ -145,6 +157,9 @@ const RulebookUILib = (function (root: any) {
     open: boolean;
     readOnly: boolean;
     refs: Refs;
+    /** other rulebooks to compare with, and the one that is chosen ('' = the base) */
+    others?: readonly Other[];
+    against?: string;
     /** the sections this club never uses */
     hidden?: readonly string[];
     /** one stage: only what a stage may set itself */
@@ -196,10 +211,18 @@ const RulebookUILib = (function (root: any) {
     return `<div class="ru-words"><h3>How tonight works</h3>${W.plain(values).map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join('')}</div>`; // prettier-ignore
   }
   function diffHtml(v: Pick<View, 'values' | 'base' | 'baseName' | 'readOnly'>, name: string): string {
-    const list = Rules.diff(v.values, v.base);
-    if (!list.length) return K.empty('check', 'No differences', `Every rule is as in the ${v.baseName === 'Default' ? 'Default rulebook' : v.baseName.toLowerCase()}.`); // prettier-ignore
+    const list = Rules.diff(v.values, v.base),
+      other = v.baseName === 'Default' ? 'the Default rulebook' : ['Rulebook', 'Rally'].includes(v.baseName) ? 'the ' + v.baseName.toLowerCase() : v.baseName; // prettier-ignore
+    if (!list.length) return K.empty('check', 'No differences', `Every rule is as in ${other}.`); // prettier-ignore
     let group = '';
-    return `<div class="rq-box"><header><b>Differs from the ${esc(v.baseName === 'Default' ? 'Default rulebook' : v.baseName.toLowerCase())}</b><small>${plural(list.length, 'difference')}</small>${v.readOnly ? '' : `<span class="rq-r">${K.btn('reset-all', 'Reset all', { cls: 'sm ghost' })}</span>`}</header><div class="rq-scroll"><table class="rq-t ru-dt"><thead><tr><th>Setting</th><th>${esc(v.baseName)}</th><th>${esc(name)}</th><th></th></tr></thead><tbody>${list.map(d => { const h = d.group === group ? '' : `<tr class="rq-blk"><td colspan="4">${esc(d.group)}</td></tr>`; group = d.group; return `${h}<tr><td>${esc(d.label)}</td><td><s>${esc(d.fromText)}</s></td><td><b>${esc(d.toText)}</b></td><td>${v.readOnly ? '' : `<button type="button" class="rq-link" data-do="reset" data-id="${esc((d.paths || [d.path]).join(' '))}">Reset</button>`}</td></tr>`; }).join('')}</tbody></table></div></div>`; // prettier-ignore
+    return `<div class="rq-box"><header><b>Differs from ${esc(other)}</b><small>${plural(list.length, 'difference')}</small>${v.readOnly ? '' : `<span class="rq-r">${K.btn('reset-all', 'Reset all', { cls: 'sm ghost' })}</span>`}</header><div class="rq-scroll"><table class="rq-t ru-dt"><thead><tr><th>Setting</th><th>${esc(v.baseName)}</th><th>${esc(name)}</th><th></th></tr></thead><tbody>${list.map(d => { const h = d.group === group ? '' : `<tr class="rq-blk"><td colspan="4">${esc(d.group)}</td></tr>`; group = d.group; return `${h}<tr><td>${esc(d.label)}</td><td><s>${esc(d.fromText)}</s></td><td><b>${esc(d.toText)}</b></td><td>${v.readOnly ? '' : `<button type="button" class="rq-link" data-do="reset" data-id="${esc((d.paths || [d.path]).join(' '))}">Reset</button>`}</td></tr>`; }).join('')}</tbody></table></div></div>`; // prettier-ignore
+  }
+  /** the differences with the base, or with another rulebook of the club */
+  function compareHtml(v: View, name: string): string {
+    const x = v.others?.find(o => o.id === v.against),
+      first = v.baseName === 'Default' ? 'Default rulebook' : `The ${v.baseName.toLowerCase()} it follows`;
+    const pick = v.others?.length ? `<div class="ss-sheet ru-against">${K.row('Compare with', '', K.pick('against', [['', first], ...v.others.map((o): [string, string] => [o.id, o.name])], x?.id || '', 'Compare with'))}</div>` : ''; // prettier-ignore
+    return pick + (x ? diffHtml({ values: v.values, base: x.values, baseName: x.name, readOnly: true }, name) : diffHtml(v, name));
   }
   function railHtml(v: View, usedBy: readonly string[]): string {
     const c = W.cfgOf(v.values),
@@ -215,7 +238,7 @@ const RulebookUILib = (function (root: any) {
   const sectionsHtml = (v: View) =>
     `<div class="ru-gh"><h3>Which sections does your club use?</h3><p>What you switch off is left out of the list, in every rulebook. The rules in it stay as they are, and a section that does something stays in the list as a line.</p></div><div class="ss-sheet">${W.GROUPS.filter(g => W.CAN_HIDE.includes(g.id)).map(g => K.row(g.label, g.ask, K.sw('section|' + g.id, !v.hidden?.includes(g.id), g.label))).join('')}</div>`; // prettier-ignore
   const mainHtml = (v: View, name: string) =>
-    v.mode === 'sections' ? sectionsHtml(v) : v.mode === 'words' ? wordsHtml(v.values) : v.mode === 'diff' ? diffHtml(v, name) : `${v.stage ? '' : `<button type="button" class="ru-plain" data-do="words"><b>In plain words</b><span>${esc(Rules.describe(W.cfgOf(v.values))[Math.max(0, W.GROUPS.findIndex(g => g.id === v.group))])}</span></button>`}${rulesHtml(v)}`; // prettier-ignore
+    v.mode === 'sections' ? sectionsHtml(v) : v.mode === 'words' ? wordsHtml(v.values) : v.mode === 'diff' ? compareHtml(v, name) : `${v.stage ? '' : `<button type="button" class="ru-plain" data-do="words"><b>In plain words</b><span>${esc(Rules.describe(W.cfgOf(v.values))[Math.max(0, W.GROUPS.findIndex(g => g.id === v.group))])}</span></button>`}${rulesHtml(v)}`; // prettier-ignore
 
   // ---- the window ----
   interface EditOptions {
@@ -254,7 +277,7 @@ const RulebookUILib = (function (root: any) {
           under: o.stage ? '' : chipsHtml(v.values, changedOf(v)),
           right: `${n ? `<span class="ru-badge">${plural(n, 'difference')}</span>` : ''}${SettingsSheet.levelHtml()}`,
           body: `<div class="ru-eb"><nav class="rq-rail" data-scroll aria-label="Groups of rules">${railHtml(v, o.usedBy || [])}</nav><main class="rq-main" data-scroll>${mainHtml(v, o.title)}</main></div>`,
-          foot: `<span class="rq-hint">${esc(o.foot || '')}</span>${K.btn(v.mode === 'diff' ? 'rules' : 'diff', v.mode === 'diff' ? 'Back to the rules' : `Differences (${n})`, { cls: 'ghost' })}${v.readOnly ? `${K.btn('close', 'Close', { cls: '' })}${o.copy ? K.btn('copy', 'Copy to change', { cls: 'primary' }) : ''}` : `${K.btn('close', 'Cancel', { cls: '' })}${K.btn('save', o.ok || 'Save rulebook', { cls: 'primary' })}`}` // prettier-ignore
+          foot: `<span class="rq-hint">${esc(o.foot || '')}</span>${v.mode === 'words' ? K.btn('print', 'Print the rule sheet', { cls: 'ghost' }) : ''}${K.btn(v.mode === 'diff' ? 'rules' : 'diff', v.mode === 'diff' ? 'Back to the rules' : `Differences (${n})`, { cls: 'ghost' })}${v.readOnly ? `${K.btn('close', 'Close', { cls: '' })}${o.copy ? K.btn('copy', 'Copy to change', { cls: 'primary' }) : ''}` : `${K.btn('close', 'Cancel', { cls: '' })}${K.btn('save', o.ok || 'Save rulebook', { cls: 'primary' })}`}` // prettier-ignore
         });
       },
       hands(w) {
@@ -277,7 +300,10 @@ const RulebookUILib = (function (root: any) {
             await Dialog.alert((e as Error).message, { title: 'These rules cannot be used' });
           }
         };
-        if (!o.stage) void Promise.all([Plug.load(), loadNamed()]).then(() => w.box.open && w.draw());
+        if (!o.stage)
+          void Promise.all([Plug.load(), loadNamed(), loadOthers(o.title, v.baseName).then(l => (v.others = l))]).then(
+            () => w.box.open && w.draw()
+          );
         w.box.addEventListener('click', (ev: MouseEvent) => {
           const t = ev.target as HTMLElement,
             l = t.closest('[data-level]') as HTMLElement | null,
@@ -305,17 +331,20 @@ const RulebookUILib = (function (root: any) {
         });
         return {
           set: (name, value) =>
-            name.startsWith('section|')
-              ? void section(name.slice(8), value === true)
-              : v.readOnly
-                ? undefined
-                : Plug.has(name)
-                  ? plugin(name, String(value))
-                  : go({ values: setRule(v.values, name, value, v.refs) }),
+            name === 'against'
+              ? go({ against: String(value) })
+              : name.startsWith('section|')
+                ? void section(name.slice(8), value === true)
+                : v.readOnly
+                  ? undefined
+                  : Plug.has(name)
+                    ? plugin(name, String(value))
+                    : go({ values: setRule(v.values, name, value, v.refs) }),
           async act(name, el) {
             const id = el.dataset.id || '';
             if (name === 'group') return go({ group: id, mode: 'rules', find: '', open: false });
             if (name === 'open') return go({ open: true });
+            if (name === 'print') return void (await RuleSheet.print({ name: o.title, words: W.plain(v.values) }));
             if (name === 'words' || name === 'diff' || name === 'rules' || name === 'sections') return go({ mode: name });
             if (name === 'plugin-again') return plugin(id, v.values[id].id);
             if (name === 'reset') return go({ values: { ...v.values, ...Object.fromEntries(id.split(' ').map(p => [p, structuredClone(v.base[p])])) } }); // prettier-ignore
@@ -372,6 +401,7 @@ const RulebookUILib = (function (root: any) {
     mainHtml,
     wordsHtml,
     diffHtml,
+    compareHtml,
     changedOf,
     rowOf,
     edit,

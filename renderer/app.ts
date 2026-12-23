@@ -1130,7 +1130,7 @@ async function renderRules() {
   view.innerHTML = `<div class="rulespage">
     <div class="rules-head"><div class="rules-title"><span class="rules-eyebrow">${Icons.svg('rules', { size: 14 })}Club handbook</span><h2>Racing Rules</h2>
       <p class="muted">General rules for racing, for example your club's code of conduct. They are saved as you type, and Export to PDF makes a page to print or share.</p></div>
-      <div class="rules-actions"><span id="rulesmsg" class="rules-saved" role="status"></span>${pdfButton('id="rules-pdf"')}</div></div>
+      <div class="rules-actions"><span id="rulesmsg" class="rules-saved" role="status"></span><button type="button" class="btn" id="rules-words">A rulebook in words...</button>${pdfButton('id="rules-pdf"')}</div></div>
     <div class="rules-sheet">
       <div class="rte-bar" id="rte-bar" role="toolbar" aria-label="Text formatting">
         <span class="rte-group">${tool('undo', 'Undo', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>', 'Undo (Ctrl+Z)')}${tool('redo', 'Redo', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg>', 'Redo (Ctrl+Y)')}</span>
@@ -1235,6 +1235,23 @@ async function renderRules() {
   document.getElementById('rte-block').onchange = (ev: SF.DomEventOn<HTMLSelectElement>) => {
     if (ev.target.value) exec('formatBlock', ev.target.value);
     ev.target.value = '';
+  };
+  // the rules of a rally or a rulebook in words: into the handbook, or on a sheet of their own (rulesheet.ts)
+  document.getElementById('rules-words').onclick = async () => {
+    try {
+      const x = await RuleSheet.choose();
+      if (!x) return;
+      if (x.how === 'print') {
+        const r = await RuleSheet.print(x.sheet);
+        msg.textContent = r.saved ? 'Saved to ' + r.path : 'Export cancelled.';
+        return;
+      }
+      box.insertAdjacentHTML('beforeend', RichText.clean(RuleSheet.handbook(x.sheet)));
+      changed();
+      box.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    } catch (x: unknown) {
+      msg.textContent = 'That did not work: ' + (x as Error).message;
+    }
   };
   // a neat A4 page of the rules to print and hand out (what is typed so far, saved or not)
   document.getElementById('rules-pdf').onclick = async () => {
