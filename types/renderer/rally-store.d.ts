@@ -124,6 +124,64 @@ declare namespace SF {
     runsDone: number;
     /** the first of the standings */
     leader: { entryId: string; no: number; driverId: string; driverName: string; carName: string; classId: string; totalUs: number } | null;
+    /** the first of every class (not in a summary that was made before Home counted them) */
+    classes?: { classId: string; driverId: string; driverName: string; carName: string }[];
+  }
+  // ---- what the cards of Home count (rally:home) ----
+  interface RallyHomeWins {
+    runs: number;
+    rallyWins: number;
+    classWins: number;
+    stageWins: number;
+  }
+  interface RallyHomeDriver extends RallyHomeWins {
+    driverId: string;
+    driverName: string;
+    year: RallyHomeWins;
+  }
+  interface RallyHomeCar {
+    carId: string;
+    carName: string;
+    runs: number;
+    distanceM: number;
+    runsYear: number;
+    distanceYear: number;
+    /** its last run (epoch ms) */
+    last: number;
+  }
+  /** the best time of a driver and car on a stage since Monday */
+  interface RallyHomeWeekRow extends Pick<
+    RallyRunRow,
+    | 'context'
+    | 'stageId'
+    | 'stageName'
+    | 'variant'
+    | 'driverId'
+    | 'driverName'
+    | 'carId'
+    | 'carName'
+    | 'classId'
+    | 'className'
+    | 'setupName'
+  > {
+    us: number;
+    wall: number;
+  }
+  interface RallyHomeFigures {
+    rallies: number;
+    /** the date of the first rally, '' without one */
+    since: string;
+    runs: number;
+    /** the stages that were driven */
+    stages: number;
+    laps: number;
+    distanceM: number;
+    /** runs per week, the last 12 weeks (this week last) */
+    weeks: number[];
+    drivers: RallyHomeDriver[];
+    /** the car with the most runs first */
+    cars: RallyHomeCar[];
+    week: RallyHomeWeekRow[];
   }
   interface RallyEventRow {
     eventId: string;
@@ -335,6 +393,7 @@ declare namespace SF {
     rallyRecords(request?: { stageId?: string; classId?: string; history?: boolean }): Promise<RallyRecordRow[]>;
     rallyBests(request?: { context?: RallyContext; driverId?: string; carId?: string; stageId?: string }): Promise<RallyBestRow[]>;
     rallyRuns(request?: RallyRunsRequest): Promise<RallyRunsPage>;
+    rallyHome(request?: { now?: number }): Promise<RallyHomeFigures>;
     rallyRun(eventId: string, runId: string): Promise<RallyRunDetail | null>;
   }
 }

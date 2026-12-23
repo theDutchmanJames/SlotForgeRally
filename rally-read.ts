@@ -249,7 +249,7 @@ function removal(v: unknown, ofRun: boolean): SF.RallyRemove {
 
 // ---- the reads ----
 const badRead = () => fail('RALLY_INVALID', 'Invalid rally request.');
-const READS = ['events', 'event', 'standingsInput', 'matrixInput', 'records', 'bests', 'runs', 'run', 'checkpoint'];
+const READS = ['events', 'event', 'standingsInput', 'matrixInput', 'records', 'bests', 'runs', 'run', 'checkpoint', 'home'];
 function filters(v: unknown, keys: string[]): Obj {
   if (v === undefined || v === null) return {};
   if (!isObj(v) || Object.keys(v).some(k => !keys.includes(k))) throw badRead();
@@ -263,6 +263,8 @@ function filters(v: unknown, keys: string[]): Obj {
       if (x !== 'event' && x !== 'practice') throw badRead();
     } else if (k === 'limit') {
       if (!Number.isInteger(x) || x < 1 || x > 200) throw badRead();
+    } else if (k === 'now') {
+      if (!Number.isFinite(x)) throw badRead();
     } else if (k === 'after') {
       if (!isObj(x) || !Number.isFinite(x.wall) || typeof x.id !== 'string' || x.id.length > 300) throw badRead();
     } else if (typeof x !== 'string' || x.length > 200) throw badRead();
@@ -286,6 +288,8 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
       return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId']) };
     case 'runs':
       return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'limit', 'after']) };
+    case 'home':
+      return { kind, o: filters(args[0], ['now']) };
     case 'checkpoint':
       return { kind, ...(args[0] === undefined || args[0] === null ? {} : { id: one(args[0]) }), o: {} };
     case 'standingsInput':

@@ -357,10 +357,12 @@ const RallySetupLib = (function (root: any) {
     }
     return eventPage ? run(() => EventUI.act(name, el)) : undefined;
   }
-  /** the wizard for a new rally, from anywhere in the app */
-  async function make() {
+  /** the wizard for a new rally, from anywhere in the app. from: a rally to copy, or (without an id) what is filled in to begin with */
+  async function make(from?: Row | null): Promise<void> {
     await open({ sub: 'rallies' });
-    return act('new-event', document.createElement('i'));
+    if (!from) return void (await act('new-event', document.createElement('i')));
+    const made = await EventWizard.run(lists, from);
+    if (made) await open({ eventId: made });
   }
   // another tab is shown
   function hide() {
