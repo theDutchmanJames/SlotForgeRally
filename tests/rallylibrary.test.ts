@@ -103,9 +103,14 @@ test("tonight's rally follows from the rallies themselves: the same after a rest
   const workshop = row('w', day, 'final', 5000),
     harbour = row('h', day, 'final', 9000);
   assert.equal(pick([workshop, harbour]), 'h', 'the one with the last run');
-  assert.equal(pick([workshop, harbour], 'w'), 'w', 'the one that is open in Hall Control');
+  assert.equal(
+    pick([row('w', day, 'provisional', 5000), row('r', day, 'running', 9000)], 'w'),
+    'w',
+    'the one that is open in Hall Control'
+  );
+  assert.equal(pick([workshop, harbour], 'w'), 'h', 'published but still open there: as after a restart, when nothing is open');
   assert.equal(pick([workshop, harbour], undefined, 'w'), 'w', 'else the one that was picked on Home');
-  assert.equal(pick([workshop, harbour], 'h', 'w'), 'h', 'the open one goes before it');
+  assert.equal(pick([workshop, row('r', day, 'running', 100)], 'r', 'w'), 'r', 'the open one goes before it');
   assert.equal(pick([harbour, row('n', '2026-12-30', 'setup', null)], undefined, 'n'), 'h', 'a pick for another day is not tonight');
   assert.equal(pick([workshop, harbour, row('r', day, 'running', 100)]), 'r', 'one that is not finished comes first');
   assert.equal(pick([harbour, row('y', '2026-12-22', 'running', 8000)]), 'y', 'also after midnight');
