@@ -106,3 +106,7 @@ test('nothing of a lap race is told as if Rally does it', () => {
     );
   assert.deepEqual(bad, []);
 });
+test('the open points hold only what is open: a merge does not bring the old list back', () => {
+  // (.gitattributes merges that file by keeping the lines of both sides: a branch from before it was cleaned up puts whole parts back)
+  assert(!/^## From /m.test(read('docs/RALLY-TODO.md')));
+});
