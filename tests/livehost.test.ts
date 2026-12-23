@@ -126,3 +126,17 @@ test('the saved designs of charts and rows go with the layouts; the same objects
   assert.equal(Show.designs().chartDesigns[0].name, 'Other');
   g.api.list = had;
 });
+
+test('the small pictures: one that fails does not keep the others from being drawn', async t => {
+  const said = t.mock.method(console, 'error', () => {}),
+    drawn: string[] = [];
+  let parts = 3;
+  Show.later(() => {
+    throw new Error('a widget that cannot be drawn');
+  });
+  Show.later(() => (drawn.push('large'), --parts > 0)); // (in three parts)
+  Show.later(() => (drawn.push('small'), false));
+  await new Promise(r => setTimeout(r, 150));
+  assert.deepEqual(drawn, ['large', 'large', 'large', 'small']);
+  assert.equal(said.mock.callCount(), 1);
+});

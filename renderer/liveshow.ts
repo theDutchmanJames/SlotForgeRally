@@ -170,7 +170,14 @@ const LiveShowLib = (function (root: any) {
     const since = performance.now();
     turn = null;
     for (const step of waiting) {
-      if (step()) break;
+      // (a picture that fails is given up until its next drawing: it would stay in front, and no other picture would ever get its turn)
+      let more = false;
+      try {
+        more = step();
+      } catch (e) {
+        console.error('A picture of a screen could not be drawn:', e);
+      }
+      if (more) break;
       waiting.delete(step);
       if (performance.now() - since >= DRAW) break;
     }
@@ -594,7 +601,7 @@ const LiveShowLib = (function (root: any) {
     }, 1000);
   }
 
-  const pub = { create, follow, mountWindow, load, designs: () => designs, layout, choices, nameOf, noteOf, needsStage };
+  const pub = { later, create, follow, mountWindow, load, designs: () => designs, layout, choices, nameOf, noteOf, needsStage };
   root.LiveShow = pub;
   if (typeof module !== 'undefined') module.exports = pub;
   return pub;
