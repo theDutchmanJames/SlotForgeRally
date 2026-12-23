@@ -49,10 +49,10 @@ const RallySetupLib = (function (root: any) {
     window.scrollTo(0, 0);
   }
   const go = (sub: string, more: Partial<{ eventPage: EventPage | ''; champId: string }> = {}) => {
+    if (state.setupSub !== sub) Object.assign(find, { text: '', only: '' }); // (a rally that is opened and closed keeps what was chosen in the list)
     state.setupSub = sub;
     eventPage = more.eventPage ?? '';
     champId = more.champId ?? '';
-    Object.assign(find, { text: '', only: '' });
     return draw(true);
   };
 
