@@ -69,6 +69,7 @@ A stage has `stage` (its number), `name`, `type`, `surface`, `colour`, `laps`, `
 - `countdown`: `running`, `reds`, `lit`, `green`, `jump`.
 - `clock`: `running`, `ms`; `lap`; `points`: every split, lap and the finish of this run, with `ms`, `lapMs` and `gapMs` to the best; `provisional`: the place and gap at the last point.
 - `result`: of the car that is there; `last`: the last result of the stage. A result has `ms` (as it counts), `measuredMs`, `status`, `pos`, `classPos`, `gapMs`, `overall`, `penalties` and `effects` (`label`, `ms`), and yes or no for `manual`, `rerun`, `stageBest`, `classBest`, `record`, `personalBest`.
+- `lanes`: both lanes of a stage for **two cars at once**, else an empty list. Each has `lane` (1 or 2) and its own `desk`, `held`, `group`, `lateMin`, `car`, `countdown`, `clock`, `lap`, `points`, `provisional` and `result`; a lane without a car has `car: null`. The same fields of the stage itself are then those of its busiest lane, so a plugin that knows one car keeps working. To show both cars: `const cars = (s.lanes || []).filter(l => l.car); const show = cars.length > 1 ? cars : [s];`
 - `next`, `order`; `runsDone`, `runs`; `best`; `record`; `results`: every result, with `splitsMs`.
 
 **What a plugin never gets:** photos and logos, marshal notes, the reasons a Director typed, what the Database holds of a driver beyond the name on the start list, phone cards, settings and passwords. The main process checks each snapshot against the same list and stops one that holds anything else. A plugin is still a program with your access to the computer: this limits what the app hands over, not what a bad program could look for.
@@ -94,6 +95,6 @@ Each may have a `tone`: `normal`, `muted`, `green`, `amber`, `red`, `blue`, `pur
 
 ## Example and checks
 
-`tools/fixtures/rally-display-plugin.cjs` is a complete example: a target time for a stage, the first three of the rally, a page and a tool. `node tools/node-ts.cts tools/plugin-examples.cts <folder>` writes it, and the example of a rule plugin, as files you can install.
+`tools/fixtures/rally-display-plugin.cjs` is a complete example: a target time for a stage (for each car when two are on it), the first three of the rally, a page and a tool. `node tools/node-ts.cts tools/plugin-examples.cts <folder>` writes it, and the example of a rule plugin, as files you can install.
 
 `node tools/run-tests.cts plugin` runs the tests. `node tools/node-ts.cts --electron tools/qa/plugin-display-electron.cts` checks the Layout Editor, a live window, a playlist, a browser screen and the plugin pages.

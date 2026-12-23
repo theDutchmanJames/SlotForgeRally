@@ -21,6 +21,20 @@ const RallyPluginsLib = (function (root: any) {
     EXTRA = L(O({ label: T(200), ms: 'n' }), 24),
     RESULT = O({ car: ID, status: T(8), ms: 'n', measuredMs: 'n', pos: 'n', classPos: 'n', of: 'n', gapMs: 'n', overall: T(12), overallGapMs: 'n', manual: 'b', rerun: 'b', stageBest: 'b', classBest: 'b', record: 'b', personalBest: 'b', penalties: EXTRA, effects: EXTRA }), // prettier-ignore
     ROW = O({ car: ID, label: T(12), pos: 'n', classPos: 'n', group: T(40), totalMs: 'n', gapMs: 'n', toFrontMs: 'n', done: 'n', progress: T(20) }); // prettier-ignore
+  // what is going on where a car runs: on a stage, or on one lane of a stage for two cars at once
+  const DESK: Record<string, Shape> = {
+    desk: T(20),
+    held: 'b',
+    group: T(40),
+    lateMin: 'n',
+    car: maybe(ID),
+    clock: O({ running: 'b', ms: 'n' }),
+    countdown: O({ running: 'b', reds: 'n', lit: 'n', green: 'b', jump: 'b' }),
+    lap: 'n',
+    points: L(O({ key: T(20), label: T(40), kind: T(10), ms: 'n', lapMs: 'n', gapMs: 'n' }), 400),
+    provisional: maybe(O({ pos: 'n', gapMs: 'n', at: T(20) })),
+    result: maybe(RESULT)
+  };
   const SHAPE = O({
     api: 'n',
     preview: 'b',
@@ -41,18 +55,10 @@ const RallyPluginsLib = (function (root: any) {
         laps: 'n',
         splits: 'n',
         lengthM: 'n',
-        maxMs: 'n', // prettier-ignore
-        desk: T(20),
-        held: 'b',
-        group: T(40),
-        lateMin: 'n',
-        car: maybe(ID), // prettier-ignore
-        clock: O({ running: 'b', ms: 'n' }), // prettier-ignore
-        countdown: O({ running: 'b', reds: 'n', lit: 'n', green: 'b', jump: 'b' }), // prettier-ignore
-        lap: 'n',
-        points: L(O({ key: T(20), label: T(40), kind: T(10), ms: 'n', lapMs: 'n', gapMs: 'n' }), 400),
-        provisional: maybe(O({ pos: 'n', gapMs: 'n', at: T(20) })),
-        result: maybe(RESULT),
+        maxMs: 'n',
+        ...DESK,
+        /** both lanes of a stage for two cars at once, else empty */
+        lanes: L(O({ lane: 'n', ...DESK }), 2),
         last: maybe(RESULT),
         next: L(ID, 4),
         order: L(ID, 200),
@@ -103,10 +109,26 @@ const RallyPluginsLib = (function (root: any) {
     const list = (l: readonly { label: string; us: number }[]) => l.slice(0, 24).map(x => ({ label: text(x.label, 200), ms: ms(x.us) }));
     return r && { car: r.entryId, status: r.status, ms: ms(r.us), measuredMs: ms(r.measuredUs), pos: r.pos, classPos: r.classPos, of: r.of, gapMs: ms(r.gapUs), overall: r.overall, overallGapMs: ms(r.overallGapUs), manual: r.M, rerun: r.R, stageBest: r.stageBest, classBest: r.classBest, record: r.record, personalBest: r.pb === true, penalties: list(r.penalties.filter(p => !p.removed)), effects: list(r.effects) }; // prettier-ignore
   }
-  function stage(s: Stage, nowUs: number) {
+  function desk(s: Stage, nowUs: number) {
     const run = s.run,
       l = s.lights,
       counting = l.startUs !== null && !l.green;
+    return {
+      desk: s.state,
+      held: s.held,
+      group: text(s.group, 40),
+      lateMin: s.lateMin,
+      car: run?.entryId ?? null,
+      clock: { running: run?.clock.mode === 'run', ms: ms(F.clockUs(s, nowUs)) },
+      countdown: { running: counting, reds: l.reds, lit: counting ? F.lights(s, nowUs).lit : 0, green: l.green, jump: l.jump }, // prettier-ignore
+      lap: run?.lap ?? 0,
+      points: (run?.points || []).slice(0, 400).map(p => ({ key: p.key, label: p.label, kind: p.kind, ms: ms(p.us), lapMs: ms(p.lapUs), gapMs: ms(p.gapUs) })), // prettier-ignore
+      provisional: run?.projected ? { pos: run.projected.pos, gapMs: ms(run.projected.gapUs), at: run.projected.at } : null,
+      result: result(run?.result ?? null)
+    };
+  }
+  // (a stage for two cars at once says at the top what the busiest lane does, so a plugin that knows one car goes on as it was)
+  function stage(s: Stage, nowUs: number) {
     return {
       stage: s.stage,
       name: text(s.name, 120),
@@ -116,18 +138,9 @@ const RallyPluginsLib = (function (root: any) {
       laps: s.laps,
       splits: s.splits,
       lengthM: s.lengthM,
-      maxMs: ms(s.maxUs), // prettier-ignore
-      desk: s.state,
-      held: s.held,
-      group: text(s.group, 40),
-      lateMin: s.lateMin,
-      car: run?.entryId ?? null, // prettier-ignore
-      clock: { running: run?.clock.mode === 'run', ms: ms(F.clockUs(s, nowUs)) },
-      countdown: { running: counting, reds: l.reds, lit: counting ? F.lights(s, nowUs).lit : 0, green: l.green, jump: l.jump }, // prettier-ignore
-      lap: run?.lap ?? 0,
-      points: (run?.points || []).slice(0, 400).map(p => ({ key: p.key, label: p.label, kind: p.kind, ms: ms(p.us), lapMs: ms(p.lapUs), gapMs: ms(p.gapUs) })), // prettier-ignore
-      provisional: run?.projected ? { pos: run.projected.pos, gapMs: ms(run.projected.gapUs), at: run.projected.at } : null,
-      result: result(run?.result ?? null),
+      maxMs: ms(s.maxUs),
+      ...desk(s, nowUs),
+      lanes: (s.lanes || []).slice(0, 2).map((x, i) => ({ lane: x.lane ?? i + 1, ...desk(x, nowUs) })),
       last: result(s.last),
       next: s.next.slice(0, 4),
       order: s.order.slice(0, 200),
