@@ -251,6 +251,7 @@ module.exports = [
   ['recordbook.test.js', 'node-test'],
   ['clubstats.test.js', 'node-test'],
   ['rallylink.test.js', 'node-test'],
+  ['rallysilent.test.js', 'node-test'],
   ['rallysim.test.js', 'node-test'],
   ['rallyboards.test.js', 'node-test'],
   ['rallysketch.test.js', 'node-test'],

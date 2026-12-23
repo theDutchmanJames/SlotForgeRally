@@ -535,6 +535,8 @@ declare namespace SF {
     armUs?: number;
     /** the start of the countdown */
     countdownUs?: number;
+    /** the lights of this countdown were on the screen, because the board that has them did not answer */
+    onScreen?: true;
     schedule?: RallySchedule;
     greenUs?: number;
     powerUs?: number;
@@ -708,6 +710,8 @@ declare namespace SF {
     was?: 'start' | 'lap';
     /** close with runs missing */
     force?: boolean;
+    /** start and restartJump: the board with the lights does not answer, so the countdown is on the screen */
+    onScreen?: boolean;
     /** which car's desk on a parallel two-lane stage */
     lane?: RallyLane;
   }
@@ -873,6 +877,8 @@ declare namespace SF {
     practice: RallyPractice | null;
     result: RallyOfficial | null;
     lights: RallyBulbs;
+    /** the start lights are on the screen, not on the board */
+    lightsOnScreen: boolean;
     power: boolean | null;
     maxTimeUs: number;
     leftUs: number | null;

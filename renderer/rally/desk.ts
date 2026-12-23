@@ -145,9 +145,10 @@ const RallyDeskLib = (function (root: any) {
       d.power = on;
       send({ cmd: 'power', on });
     };
-    const boardLights = stage.lightsBy === 'board';
+    // the lights of this countdown are on the board (onScreen: the board did not answer when it was started, so the app counts down)
+    const boardLights = () => stage.lightsBy === 'board' && !attempt()?.onScreen;
     const lights = (reds: number, green: boolean, blink = false) => {
-      if (!boardLights) send({ cmd: 'lights', reds, green, blink });
+      if (!boardLights()) send({ cmd: 'lights', reds, green, blink });
     };
     const wallAt = (us: number) => Math.round(d.wallAt0 + us / 1000);
     const see = (us: number) => {
@@ -233,14 +234,15 @@ const RallyDeskLib = (function (root: any) {
       return a;
     };
     const jumpsSoFar = () => run().attempts.filter(a => a.jump).length;
-    function countdown(us: number) {
+    function countdown(us: number, onScreen = false) {
       const a = withLap(newAttempt('timed', us));
+      if (onScreen && stage.lightsBy === 'board') a.onScreen = true;
       a.countdownUs = us;
       a.schedule = L.schedule(cfg.run.lights, host.draw(no, L.drawSubject(run().runId, a.n)));
       stopTimers();
       go('Countdown');
       if (cfg.run.power.mode !== 'green') power(true);
-      if (boardLights) {
+      if (boardLights()) {
         send({ cmd: 'countdown', schedule: a.schedule, onJump: L.onJump(cfg.run.jump, jumpsSoFar()), maxCutUs: maxCutUs() });
         d.noGreenUs = us + L.greenUs(a.schedule) + NO_GREEN_US;
       } else {
@@ -269,7 +271,7 @@ const RallyDeskLib = (function (root: any) {
       go('Running');
       power(true);
       lights(0, true);
-      if (!boardLights) d.lightsOffUs = us + LIGHTS_OFF_US;
+      if (!boardLights()) d.lightsOffUs = us + LIGHTS_OFF_US;
       tell('green', { us });
       judge();
       save();
@@ -288,7 +290,7 @@ const RallyDeskLib = (function (root: any) {
       stopTimers();
       d.lightsOffUs = null;
       go('JumpStart');
-      if (stage.lightsBy !== 'board' && a.schedule) lights(a.schedule.reds, false, true);
+      if (!boardLights() && a.schedule) lights(a.schedule.reds, false, true);
       if (cfg.run.power.cutOnJump) power(false);
     }
     const deadline = (a: SF.RallyAttempt) => {
@@ -482,7 +484,7 @@ const RallyDeskLib = (function (root: any) {
       const a = attempt();
       switch (s.kind) {
         case 'green':
-          if (d.state === 'Countdown' && boardLights) green(s.tUs);
+          if (d.state === 'Countdown' && boardLights()) green(s.tUs);
           else note(s);
           break;
         case 'jump':
@@ -577,9 +579,9 @@ const RallyDeskLib = (function (root: any) {
         if (d.state === 'Practice') practiceOver(ctx.nowUs);
         else setReady(ctx.nowUs);
       },
-      start(_, ctx) {
+      start(x, ctx) {
         if (rc.startType === 'flying') return 'A flying start needs no start: the first crossing starts the clock.';
-        if (rc.startType === 'standing') return countdown(ctx.nowUs) as undefined;
+        if (rc.startType === 'standing') return countdown(ctx.nowUs, x.onScreen) as undefined;
         if (rc.startType === 'manual') attempt()!.manualUs = ctx.nowUs;
         else {
           withLap(newAttempt('timed', ctx.nowUs)).powerUs = ctx.nowUs;
@@ -615,7 +617,7 @@ const RallyDeskLib = (function (root: any) {
         go('CarCalled');
         power(cfg.run.power.mode === 'always');
       },
-      restartJump: (_, ctx) => countdown(ctx.nowUs) as undefined,
+      restartJump: (x, ctx) => countdown(ctx.nowUs, x.onScreen) as undefined,
       stop(_, ctx) {
         const a = attempt()!;
         a.stopUs = ctx.nowUs;
@@ -948,6 +950,7 @@ const RallyDeskLib = (function (root: any) {
         practice: p,
         result: o,
         lights: lights_,
+        lightsOnScreen: !boardLights(),
         power: d.power,
         maxTimeUs: rc.maxUs,
         leftUs: deadlineUs === null ? null : Math.max(0, deadlineUs - nowUs),

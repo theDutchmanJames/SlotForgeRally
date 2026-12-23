@@ -463,6 +463,11 @@ const StageSourcesLib = (function (root: any) {
           ? 'The backup keys are off (App Settings › Timing hardware › Keyboard).'
           : `${get(src!.device)?.name || 'Its source'} times this stage: the key only counts while it does not answer.`;
       },
+      /** whether the device that has the start lights of a stage does not answer now */
+      silent(n: number): boolean {
+        const src = at(n)?.src;
+        return !!src && !answers({ ...src, roles: [] }, get);
+      },
       /** a stage whose source is not the one it was bound to any more */
       moved: (n: number) => {
         const s = list.find(x => x.stage === n);
