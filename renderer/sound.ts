@@ -220,13 +220,20 @@ const SoundLib = (function (root: any) {
     later: (fn: () => void, ms: number) => setTimeout(fn, ms),
     unlater: (t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>)
   }; // (gen: counts the times everything was stopped; a call that was cut off must not release the one that came after it)
-  // (2.4.0) the speaker the set plays on (sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses)
+  // (2.4.0) the speaker the set plays on, or the stage of the call. The browser can only speak on the speaker Windows uses: for another one
+  // Windows makes the sentence into a sound (voicefile.ts); where that is not possible the voice stays on the speaker Windows uses
   let sinkId = '';
   const toSink = (a: HTMLAudioElement) => {
     if (sinkId && a && typeof a.setSinkId === 'function') a.setSinkId(sinkId).catch(() => {});
   };
   const sink = (id: unknown) => {
+    const was = sinkId;
     sinkId = typeof id === 'string' ? id : '';
+    if (sinkId && !was) asSound('', null); // (gets the voice ready)
+  };
+  const asSound = (text: string, o: SF.SoundVoice | null): Promise<string> => {
+    const make = root.api?.voiceFile;
+    return make ? Promise.resolve(make({ text, voice: o?.voice, rate: o?.rate, pitch: o?.pitch })).catch(() => '') : Promise.resolve('');
   };
   // (2.4.0) a sentence with a recorded driver name (the announcer marks it ⟦driverId⟧): the words, the recording, the words
   const MARK = /⟦([^⟧]+)⟧/g;
@@ -256,6 +263,17 @@ const SoundLib = (function (root: any) {
     return {
       voices: () => (root.speechSynthesis ? root.speechSynthesis.getVoices() : []),
       speak(text: string | undefined, o: SF.SoundVoice, done: () => void) {
+        if (!sinkId || !root.api?.voiceFile) return this.say(text, o, done);
+        const c = { wait: true, done, t: null };
+        cur = c;
+        asSound(String(text || ''), o).then(url => {
+          if (cur !== c) return; // (stopped meanwhile)
+          cur = null;
+          if (url) this.file(url, o, done);
+          else this.say(text, o, done);
+        });
+      },
+      say(text: string | undefined, o: SF.SoundVoice, done: () => void) {
         if (!root.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return done();
         const u = new SpeechSynthesisUtterance(text);
         u.rate = o.rate;
@@ -288,6 +306,7 @@ const SoundLib = (function (root: any) {
       stop() {
         if (root.speechSynthesis) root.speechSynthesis.cancel();
         const c = cur;
+        if (c && c.wait) end(c);
         if (c && c.a) {
           try {
             c.a.onended = c.a.onerror = null;

@@ -187,6 +187,7 @@ contextBridge.exposeInMainWorld(
     schema: () => call('schema'),
     dbPath: () => call('db:path'),
     voiceReport: () => call('voices:report'), // the voice lists of Windows, as text lines (Audio Settings > Voice report)
+    voiceFile: q => call('voices:file', q), // a sentence of the computer voice as a sound, for a speaker of its own ('' = not possible)
     list: entity => call('db:list', entity),
     getRecord: (entity, id) => call('db:get', entity, id),
     homeStatistics: options => catalogueCall('db:home-statistics', options),

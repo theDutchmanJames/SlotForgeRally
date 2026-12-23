@@ -226,6 +226,7 @@ module.exports = [
   ['rotation.test.js', 'plain'],
   ['rotationwords.test.js', 'plain'],
   ['voicereport.test.js', 'plain'],
+  ['voicefile.test.js', 'node-test'],
   ['rotationdrag.test.js', 'plain'],
   ['championship.test.js', 'plain'],
   ['championshipwords.test.js', 'plain'],

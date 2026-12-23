@@ -1,8 +1,8 @@
 // The commentary of a rally (SlotForge Rally): which calls there are, and when each is said. The words, the voice, the recordings and the queue are those of
 // an Audio Set (sound.ts, announcer.ts): the rally calls are put first in its list. A commentator hears the notices of the hall (hear) and looks at the
 // rally frame (look) for what no notice says: a split, a new leader, a closed stage, the final results. With several stages at work a call says its stage,
-// waits its turn, and is held while the lights of any stage count down. Each stage can have a speaker of its own for sounds and recordings; the computer
-// voice always comes from the speaker Windows uses.
+// waits its turn, and is held while the lights of any stage count down. Each stage can have a speaker of its own, for sounds, recordings and the
+// computer voice (voicefile.ts).
 const RallyCallsLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
@@ -418,7 +418,7 @@ const RallyCallsLib = (function (root: any) {
     return `<div class="ab-h"><h3>Several stages</h3><span>So five stages never talk over each other</span></div>
       <div class="rl-calls"><label>Say the stage<select data-rally-prefix>${opt('auto', 'When more than one stage is at work', r.prefix === 'auto')}${opt('always', 'Always', r.prefix === 'always')}${opt('never', 'Never', r.prefix === 'never')}</select></label>
       <label class="inline"><input type="checkbox" data-rally-quiet${r.quiet ? ' checked' : ''}> Silent while the start lights of any stage count down (calls wait)</label>
-      <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Sounds and recorded sentences of a stage play on its own speaker. The computer voice always plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
+      <details${Object.keys(r.speakers).length ? ' open' : ''}><summary>A speaker for each stage</summary><p class="muted">Everything that is said about a stage plays on its own speaker: sounds, recorded sentences and the computer voice. When Windows cannot make a sound of a voice, that voice plays on the speaker Windows uses.</p><div class="rl-spks">${Array.from({ length: stages }, (_, i) => speaker(i + 1)).join('')}</div></details></div>`;
   }
   /** a change in those settings; true when it was one */
   function change(set: any, t: any): boolean {
