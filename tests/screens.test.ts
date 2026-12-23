@@ -3171,7 +3171,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'App Theme: a tile for every theme with the current one marked',
-      ['dark', 'light', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
+      ['dark', 'light', 'rally', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
         th().includes('data-pick="' + k + '"')
       ) &&
         th().includes('data-pick="dark" aria-pressed="true"') &&
@@ -12005,7 +12005,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         ).length === 8 &&
         html().includes('The Avatar widget shows the picture of the driver') &&
         html().includes('keep their transparency') &&
-        html().includes('General > Pictures')
+        html().includes('Display and units > Picture quality')
     );
     await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
     say(
@@ -12073,7 +12073,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
             .match(/<svg class="wxic"/g) || []
         ).length === 9 &&
-        html().includes('drawn in the colours of Formula 1') &&
+        html().includes('drawn in the usual tyre colours') &&
         html().includes('Soft tyres')
     );
     say(

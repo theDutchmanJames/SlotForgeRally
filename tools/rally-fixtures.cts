@@ -169,7 +169,7 @@ const earlierNights = [
   { eventId: 'winter-1', date: '2026-10-27', cars: 17, stages: 3, winningTotalUs: 118330000 }
 ];
 /** DATA §8, as settings.liveScreens has it (branch rally-live: SF.LiveScreenStore) */
-const screen = (no: number, name: string, layout: string, stage: number | null = null) => ({ id: 'screen' + no, no, kind: 'window', name, on: true, monitor: null, full: true, auto: true, layout, stage, playlist: false, items: [], finish: true, finishSec: 12, hold: true, between: 'clock', zoom: 100, idle: 'home', pointer: false, awake: true }); // prettier-ignore
+const screen = (no: number, name: string, layout: string, stage: number | null = null) => ({ id: 'screen' + no, no, kind: 'window', name, on: true, monitor: null, full: true, auto: true, layout, stage, playlist: false, items: [], finish: true, finishSec: 12, hold: true, between: 'clock', zoom: 100, idle: 'home', home: 'hall', pointer: false, awake: true }); // prettier-ignore
 const liveScreens = {
   sets: [{ eventId: 'winter-3', paused: false, screens: [screen(2, '', 'rally-hall-overview'), screen(3, '', 'rally-stage-side', 1)] }]
 };

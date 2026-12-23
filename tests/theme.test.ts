@@ -7,7 +7,7 @@ const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css')
 const sheet: Record<string, Record<string, string>> = {}; for (const m of css.matchAll(/^\[data-theme="(\w+)"\]\{([^}]*)\}/gm)) sheet[m[1]] = Object.fromEntries(m[2].split(';').filter(Boolean).map((x: string) => x.split(':')).map(([k, v]: string[]) => [k.replace(/^--/, ''), v]));
 const builtIn = T.THEMES.filter((t: string[]) => t[0] !== 'custom').map((t: string[]) => t[0]);
 
-ok('every theme in the list except Custom has its colours in styles.css', builtIn.length === 8 && builtIn.every((k: string) => sheet[k]) && Object.keys(sheet).length === 8);
+ok('every theme in the list except Custom has its colours in styles.css', builtIn.length === 9 && builtIn.every((k: string) => sheet[k]) && Object.keys(sheet).length === 9);
 ok('...with the six colours and the text colour for the accent', builtIn.every((k: string) => [...T.COLORS.map((c: string[]) => c[0]), 'on-accent'].every(c => T.hex6(sheet[k][c]))));
 // the Live Race tab (a Live on Air sign): its red is the sign's red mixed with the theme's text colour, so it has to read on the panel of every theme
 { const rule = (css.match(/\.tab\.onair\{[^}]*\}/) || [''])[0], mix = /--onair:color-mix\(in srgb,(#[0-9a-f]{6}) (\d+)%,var\(--ink\)\)/.exec(rule);

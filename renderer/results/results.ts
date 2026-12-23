@@ -167,7 +167,7 @@ const RallyResultsLib = (function (root: any) {
     else if (session) {
       const b = book();
       html =
-        page === 'matrix' ? P.matrix(b, view) : page === 'stage' ? P.stage(b, view) : page === 'awards' ? P.awards(b) : page === 'check' ? P.check(b, { readOnly, unsaved: session.unsaved() }) : page === 'championship' ? P.championship(b, view) : page === 'export' ? exports(b) : P.standings(b, view); // prettier-ignore
+        page === 'matrix' ? P.matrix(b, view) : page === 'stage' ? P.stage(b, view, casts()) : page === 'awards' ? P.awards(b) : page === 'check' ? P.check(b, { readOnly, unsaved: session.unsaved() }) : page === 'championship' ? P.championship(b, view) : page === 'export' ? exports(b) : P.standings(b, view); // prettier-ignore
       drawn = stateKey();
     }
     if (mine !== seq || !shown()) return;
@@ -187,7 +187,7 @@ const RallyResultsLib = (function (root: any) {
     clocks();
   }
   // (the final check also changes with the clock: the protest time)
-  const stateKey = () => (session ? `${session.version()}|${session.hall.event().state}|${page === 'check' ? Math.floor(session.clock.wall() / 5000) : ''}` : ''); // prettier-ignore
+  const stateKey = () => (session ? `${session.version()}|${session.hall.event().state}|${page === 'check' ? Math.floor(session.clock.wall() / 5000) : ''}${page === 'stage' ? '|' + JSON.stringify(casts()) : ''}` : ''); // prettier-ignore
   function look() {
     if (!shown()) return stop();
     // (Hall Control was closed: its rally is read from the storage now)
@@ -465,6 +465,29 @@ const RallyResultsLib = (function (root: any) {
     if (await Dialog.confirm(`${T.plural(r.changes.length, 'run')} would change.\n\n${moved || 'The places stay as they are.'}`, { title: 'Recalculate the event?', ok: 'Recalculate', cancel: 'Leave it' })) await change(s.take(s.hall.recalculate({}, s.ctx()))); // prettier-ignore
   }
 
+  // ---- on a live screen ----
+  let castOn = '';
+  /** the live screens of the rally that is open (null: these are the results of another one, which no screen can show) */
+  function casts() {
+    if (own || typeof LiveHost === 'undefined' || !session || LiveHost.set().eventId !== session.hall.event().id) return null;
+    const all = LiveHost.set().screens,
+      on = all.filter(s => s.on);
+    return {
+      chosen: castOn,
+      screens: (on.length ? on : all).map(s => ({ id: s.id, name: `Screen ${s.no}`, stage: s.pin?.stage ?? null }))
+    };
+  }
+  async function cast(id: string, on: boolean) {
+    const stage = view.stage;
+    castOn = id;
+    const done = LiveHost.change(x => {
+      const s = x.screens.find(y => y.id === id);
+      if (s) Object.assign(s, on ? { pin: { layout: 'stage-board', stage }, on: true } : { pin: null });
+    });
+    await draw();
+    await done;
+  }
+
   // ---- clicks ----
   function input(ev: Event) {
     const el = ev.target as HTMLInputElement | HTMLSelectElement;
@@ -472,6 +495,7 @@ const RallyResultsLib = (function (root: any) {
     else if (el.dataset.pick === 'subject') out.subject = el.value || 'overall';
     else if (el.dataset.pick === 'cards') out.cards = el.value;
     else if (el.dataset.pick === 'group') out.group = el.value;
+    else if (el.dataset.pick === 'cast') castOn = el.value;
     else return;
     void draw();
   }
@@ -489,6 +513,7 @@ const RallyResultsLib = (function (root: any) {
         say('');
         void draw();
       };
+    if (v.cast) return void cast(v.cast, !!v.on);
     if (v.page) return go(v.page as Page);
     if (v.event) return void open({ eventId: v.event });
     if (v.stagePage) return ((view = { ...view, stage: Number(v.stagePage) }), go('stage'));
@@ -518,6 +543,9 @@ const RallyResultsLib = (function (root: any) {
       return void (last && run(last.runId));
     }
     switch (v.do) {
+      case 'screens':
+        state.tab = 'live';
+        return void render();
       case 'stages':
         state.tab = 'hall';
         return void render();

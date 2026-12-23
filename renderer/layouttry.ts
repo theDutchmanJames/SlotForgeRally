@@ -102,7 +102,7 @@ const LayoutTry = (() => {
       const w = ed.draft.widgets[Number(el.dataset.i)],
         val = el.querySelector(':scope > .lw-val'),
         def = w && Widgets.def(w.type);
-      if (!val || !def || def.button || notInRally(def, w)) return;
+      if (!val || !def || def.button || notInRally(def)) return;
       // (one content() call gives the words and the colour; previewOf would make the same call for the words alone)
       const o =
           ctx && typeof WidgetPreview !== 'undefined' ? WidgetPreview.content({ ...w, lane: w.lane || 0, previewContext: ctx }) : null,

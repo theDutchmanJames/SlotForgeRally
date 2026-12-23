@@ -93,6 +93,12 @@ test('stage results: Quarry Climb with its splits, the typed time says why', () 
   assert.match(text, /3 7 Lotte Visser Lancia 037 80s & 90s 8\.42 17\.95 26\.31 \+0\.48 1 Fastest 80s & 90s/);
   assert.match(text, /14 Mila Bos JR Mini Cooper S Classic 9\.03 — 27\.10 M \+1\.27 2 typed · 19:14 · split 2 beam missed; stopwatch/);
   assert.match(text, /18 of 22 runs · record 25\.61 \(Lotte Visser, 24 Nov 2026\) · stage best tonight 25\.83 \(Pieter Jansen\)/);
+  const casts = (stage: number | null, n = 1) => ({ chosen: '', screens: [{ id: 's1', name: 'Screen 2', stage }, { id: 's2', name: 'Screen <3>', stage: null }].slice(0, n) }); // prettier-ignore
+  assert.doesNotMatch(P.stage(now, view()), /rq-cast/, 'the results of a rally that is not open');
+  assert.match(P.stage(now, view(), casts(null)), /data-cast="s1" data-on="1" aria-pressed="false"[^>]*>.*?Show on Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(view().stage)), /data-on="" aria-pressed="true"[^>]*>.*?Take off Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(null, 2)), /<select data-pick="cast".*Screen &lt;3&gt;/);
+  assert.match(P.stage(now, view(), casts(null, 0)), /data-do="screens"/);
   const mt = plain(P.stage(now, view({ stage: 3 })));
   assert.match(mt, /15 9 Eva de Boer Lancia Stratos Classic 120\.00 MT \+1:08\.12 6 breakdown/);
 });

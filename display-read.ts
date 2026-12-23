@@ -35,7 +35,11 @@ function read(
       visit(Compose.clean(o.composition).root);
     }
   }
-  for (const layout of layouts || []) for (const w of layout.widgets || []) widget(w);
+  for (const layout of (layouts || []) as { widgets?: unknown[]; classSet?: unknown; stageSet?: unknown }[]) {
+    add('imagesets', layout.classSet);
+    add('imagesets', layout.stageSet);
+    for (const w of layout.widgets || []) widget(w);
+  }
   // A set iterator also visits newly discovered row references and terminates on
   // repeated/deleted IDs. Normal row editors disallow nested leaderboards.
   for (const id of ids.rowdesigns) {

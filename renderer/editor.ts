@@ -30,7 +30,7 @@ function fitEach(ed: SF.LayoutEditing, list: HTMLElement[]) {
   for (const el of list) {
     const w = ed.draft.widgets[Number(el.dataset.i)],
       val = el.querySelector(':scope > .lw-val');
-    if (!w || !val || notInRally(Widgets.def(w.type), w)) continue;
+    if (!w || !val || notInRally(Widgets.def(w.type))) continue;
     if (w.opt?.composition || w.type === 'racechart')
       val.innerHTML = previewOf(Widgets.def(w.type), {
         ...w,
@@ -582,9 +582,9 @@ const CUSTOM_NOTES = {
     'Choose one in a race setup.'
   ],
   images: [
-    'Pictures for the Fuel, Race flag, Start lights, Tyres, Weather Forecast and Track Conditions widgets.',
+    'Pictures of your club: the stage status, the start lights, the avatars, the class badges and the stage pictures.',
     '',
-    'Make a set once here, then choose it in the widget of any layout.'
+    'Make a set once here. Then choose it in a widget, or for a whole layout in Page settings of the Layout Editor.'
   ],
   pluginpages: [
     'Plugins can add pages that show information, and tools that you run yourself.',
@@ -692,6 +692,48 @@ const SET_KINDS = [
   ['conditions', 'Track conditions (an icon per item)']
 ];
 // the pictures of a Start lights set: a grid of rows (Lights off, Countdown, one per race state) by columns (all lights, light 1 to 5)
+// A rally: the kinds a new set can have. A set of a kind that is not offered any more (fuel, tyres, weather, conditions) stays in the list as it is.
+const rallySets = () => typeof RallyAdapt !== 'undefined' && RallyAdapt.registered();
+const RALLY_SET_KINDS = [
+  ['flag', 'Stage status (one picture per state of a stage)'],
+  ['lights', 'Start lights (a picture per light)'],
+  ['avatars', 'Avatars (for drivers without a picture)'],
+  ['classes', 'Class badges (a picture per class)'],
+  ['stages', 'Stage pictures (a picture or map per stage)']
+];
+const setKinds = () => (rallySets() ? RALLY_SET_KINDS : SET_KINDS);
+const kindWords = (k?: string) => (setKinds().find(x => x[0] === k) || SET_KINDS.find(x => x[0] === k) || [0, k || ''])[1] as string;
+// what the states of a flag mean on a stage; the ones that a stage never has only show when an old set has a picture for them
+const RALLY_FLAGS: Record<string, string> = {
+  ready: 'Waiting, or a car called',
+  running: 'Running',
+  finished: 'Finished',
+  yellow: 'Jump start or re-run',
+  red: 'Max time or DNF'
+};
+const RALLY_LIGHTS: Record<string, string> = { off: 'Lights off', on: 'Countdown', running: 'Green light', yellow: 'Jump start' };
+// the classes and the stages of the Database: [id, name] (read when the page opens)
+const setNames: Record<string, [string, string][]> = { classes: [], stages: [] };
+async function readSetNames() {
+  const [classes, stages] = await Promise.all([api.list('raceclasses'), EditorData.choices(api, 'tracks')]);
+  setNames.classes = classes.map(c => [c.id, String(c.name || 'Class')]);
+  setNames.stages = stages.map((s: SF.Track) => [s.id, String(s.name || 'Stage')]);
+}
+// the ones there are, and those of a set that are not in the Database (any more)
+const namedSlots = (kind: string, images: Record<string, string> | undefined): [string, string][] => [
+  ...setNames[kind],
+  ...Object.keys(images || {})
+    .filter(id => images![id] && !setNames[kind].some(x => x[0] === id))
+    .map((id): [string, string] => [id, kind === 'classes' ? 'A class that is gone' : 'A stage that is gone'])
+];
+const shownFlags = (images: Record<string, string> | undefined) =>
+  rallySets()
+    ? Widgets.FLAG_STATES.filter(([k]) => RALLY_FLAGS[k] || images?.[k]).map(([k, t]) => [k, RALLY_FLAGS[k] || t])
+    : Widgets.FLAG_STATES;
+const shownLights = (images: Record<string, string> | undefined) =>
+  rallySets()
+    ? Widgets.LIGHT_ROWS.filter(([k]) => RALLY_LIGHTS[k] || Object.keys(images || {}).some(x => x.split('_')[0] === k && images![x])).map(([k, t]) => [k, RALLY_LIGHTS[k] || t]) // prettier-ignore
+    : Widgets.LIGHT_ROWS;
 const LIGHT_SLOTS = Widgets.LIGHT_ROWS.flatMap(([row, label]) =>
   Widgets.LIGHT_COLS.map(([n, col]) => [Widgets.lightKey(row, n), `${label}, ${col.toLowerCase()}`])
 );
@@ -703,42 +745,54 @@ const COND_SLOTS = [
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
 const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
-const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
-  d.kind === 'avatars'
-    ? AVATAR_SLOTS
-    : d.kind === 'tyres'
-      ? TYRE_SLOTS
-      : d.kind === 'weather'
-        ? Wx.STATES
-        : d.kind === 'conditions'
-          ? COND_SLOTS
-          : d.kind === 'fuel'
-            ? Array.from({ length: Widgets.clampInt(d.steps, 2, 20, 10) }, (_, i) => [
-                i,
-                `${i + 1}${i === 0 ? ' (full)' : i === Widgets.clampInt(d.steps, 2, 20, 10) - 1 ? ' (empty)' : ''}`
-              ])
-            : d.kind === 'lights'
-              ? LIGHT_SLOTS
-              : Widgets.FLAG_STATES;
+const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>): any[] =>
+  // any: [key, name] of a picture; a fuel set counts its keys
+  d.kind === 'classes' || d.kind === 'stages'
+    ? namedSlots(d.kind, d.images)
+    : d.kind === 'lights' && rallySets()
+      ? shownLights(d.images).flatMap(([row, label]) =>
+          Widgets.LIGHT_COLS.map(([n, col]) => [Widgets.lightKey(row, n), `${label}, ${col.toLowerCase()}`])
+        )
+      : d.kind === 'avatars'
+        ? rallySets()
+          ? AVATAR_SLOTS.map(([k]) => [k, `Avatar ${k}`])
+          : AVATAR_SLOTS
+        : d.kind === 'tyres'
+          ? TYRE_SLOTS
+          : d.kind === 'weather'
+            ? Wx.STATES
+            : d.kind === 'conditions'
+              ? COND_SLOTS
+              : d.kind === 'fuel'
+                ? Array.from({ length: Widgets.clampInt(d.steps, 2, 20, 10) }, (_, i) => [
+                    i,
+                    `${i + 1}${i === 0 ? ' (full)' : i === Widgets.clampInt(d.steps, 2, 20, 10) - 1 ? ' (empty)' : ''}`
+                  ])
+                : d.kind === 'lights'
+                  ? LIGHT_SLOTS
+                  : shownFlags(d.images);
 const setCount = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>) =>
   setSlots(d).filter(([k]: (string | number)[]) => (d.images || (d.kind === 'fuel' ? [] : {}))[k]).length;
 
 async function renderImageSets(box: HTMLElement) {
   if (imgEd) return renderImageSetEditor(box);
   manager = null;
-  const sets = await EditorData.choices(api, 'imagesets', 'media');
+  const [sets] = await Promise.all([EditorData.choices(api, 'imagesets', 'media'), rallySets() ? readSetNames() : null]);
   // (2.4.0) every set is a card: a few of its pictures, what it is for, and how many of its pictures it has
   const pics = (r: { images?: unknown }) =>
     (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: string) => typeof x === 'string' && x).slice(0, 6);
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newset"${sets.length ? '' : ' hidden'}>＋ New picture set</button></div>` +
+    (rallySets()
+      ? '<p class="muted ps-where">Live screens show the pictures of a set. Phones and browsers show the pictures of the Database.</p>'
+      : '') +
     (sets.length
       ? `<div class="lgrid">${sets
           .map((r: SF.ImageSet) => {
             const have = setCount(r),
               all = setSlots(r).length,
               p = pics(r);
-            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: string) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc((SET_KINDS.find(k => k[0] === r.kind) || [0, r.kind])[1])}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
+            return `<div class="card lcard"><div class="lsketch lpics">${p.length ? p.map((src: string) => `<img src="${esc(src)}" alt="" loading="lazy">`).join('') : '<span class="muted">No pictures yet</span>'}</div><div class="lbody"><h3>${esc(r.name)}</h3><p class="muted">${esc(kindWords(r.kind))}</p><div class="lprog${all && have >= all ? ' full' : ''}"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></div><div class="lmeta"><span>${have} of ${all}</span>${all && have >= all ? '<span>complete</span>' : ''}</div><div class="lt-usedline" data-lt-uses="${esc(r.id)}"></div></div><div class="lactions"><button class="btn" data-edit="${esc(r.id)}">Edit</button> <button class="btn" data-dup="${esc(r.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(r.id)}">Delete</button></div></div>`;
           })
           .join('')}</div>`
       : typeof EmptyCard !== 'undefined'
@@ -750,7 +804,7 @@ async function renderImageSets(box: HTMLElement) {
     const b = (ev.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'newset') {
-      imgEd = { id: null, draft: { name: 'New picture set', kind: 'fuel', steps: 10, images: [] }, dirty: true };
+      imgEd = { id: null, draft: rallySets() ? { name: 'New picture set', kind: 'flag', steps: 10, images: {} } : { name: 'New picture set', kind: 'fuel', steps: 10, images: [] }, dirty: true }; // prettier-ignore
       return renderImageSets(box);
     }
     let r = sets.find((x: { id: string }) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del));
@@ -800,14 +854,23 @@ function lightsGridHtml(d: SF.ImageSetDraft) {
       behind = own ? '' : Widgets.lightBehind(im, key);
     return `<td class="lgcell"><label class="lgpick${own ? '' : behind ? ' behind' : ' none'}" title="${esc(label + (own ? '' : behind ? ': uses the ' + ((Widgets.LIGHT_ROWS.find(r => r[0] === behind.split('_')[0]) || [])[1] || behind) + ' picture' + (behind.includes('_') ? ' of light ' + behind.split('_')[1] : '') : ': a plain round light'))}">${own ? `<img src="${esc(own)}" alt="">` : behind ? `<img src="${esc(im[behind])}" alt="">` : '<span class="lgcircle" aria-hidden="true"></span>'}<input type="file" accept="image/*" aria-label="Picture for ${esc(label)}" data-slot="${key}"></label>${own ? `<button class="lgx" type="button" data-clear="${key}" aria-label="Remove the picture for ${esc(label)}" title="Remove">\u00d7</button>` : ''}</td>`;
   };
-  return `<div class="wrap"><table class="fields lgrid"><tr><th>State</th>${Widgets.LIGHT_COLS.map(([, c]) => `<th>${esc(c)}</th>`).join('')}</tr>${Widgets.LIGHT_ROWS.map(([row, label]) => `<tr><th scope="row">${esc(label)}</th>${Widgets.LIGHT_COLS.map(([n, c]) => cell(Widgets.lightKey(row, n), `${label}, ${c.toLowerCase()}`)).join('')}</tr>`).join('')}</table></div>`;
+  return `<div class="wrap"><table class="fields lgrid"><tr><th>State</th>${Widgets.LIGHT_COLS.map(([, c]) => `<th>${esc(c)}</th>`).join('')}</tr>${shownLights(
+    im
+  )
+    .map(
+      ([row, label]) =>
+        `<tr><th scope="row">${esc(label)}</th>${Widgets.LIGHT_COLS.map(([n, c]) => cell(Widgets.lightKey(row, n), `${label}, ${c.toLowerCase()}`)).join('')}</tr>`
+    )
+    .join('')}</table></div>`;
 }
 // what the five lights look like in a state, from the pictures of the set (three lights on, two off): the countdown or a race state
 const LIGHT_PREVIEWS = [['countdown', 'The countdown'], ...Widgets.FLAG_STATES];
+const RALLY_PREVIEWS = [['countdown', 'The countdown'], ['running', 'Green light'], ['yellow', 'Jump start']]; // prettier-ignore
 function lightsPreviewHtml(d: SF.ImageSetDraft) {
-  const st = LIGHT_PREVIEWS.some(([k]) => k === imgEd!.preview) ? imgEd!.preview! : 'countdown',
+  const previews = rallySets() ? RALLY_PREVIEWS : LIGHT_PREVIEWS;
+  const st = previews.some(([k]) => k === imgEd!.preview) ? imgEd!.preview! : 'countdown',
     im = d.images || {};
-  return `<div class="lgprev"><label>Preview: <select id="is-prev">${LIGHT_PREVIEWS.map(([k, t]) => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+  return `<div class="lgprev"><label>Preview: <select id="is-prev">${previews.map(([k, t]) => `<option value="${k}"${k === st ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     <div class="lgprevbox" id="is-prevbox">${Widgets.lightsHtml(3, { pick: (i: number, lit: boolean) => Widgets.lightPic(im, st, i, lit) }, Widgets.lightColor({}, st))}</div><span class="muted">Three lights on, two off.</span></div>`;
 }
 
@@ -818,8 +881,12 @@ const PS_KIND_NAMES = {
   avatars: 'Avatars',
   tyres: 'Tyres',
   weather: 'Weather',
-  conditions: 'Conditions'
+  conditions: 'Conditions',
+  classes: 'Class badges',
+  stages: 'Stage pictures'
 };
+const kindName = (k?: string): string =>
+  k === 'flag' && rallySets() ? 'Stage status' : (PS_KIND_NAMES as Record<string, string>)[k || ''] || k || '';
 const PS_KIND_ICONS = {
   fuel: 'fuel',
   flag: 'flag',
@@ -827,7 +894,23 @@ const PS_KIND_ICONS = {
   avatars: 'driver',
   tyres: 'tyre',
   weather: 'weather',
-  conditions: 'gauge'
+  conditions: 'gauge',
+  classes: 'shield',
+  stages: 'lines'
+};
+const NO_PICTURE: Record<string, string> = {
+  avatars: 'No picture here: the next avatar of the set is used.',
+  classes: 'No picture: this class keeps the badge it has in the Database.',
+  stages: 'No picture: this stage keeps the picture it has in the Database, or its drawing.'
+};
+const RALLY_NOTES: Record<string, string> = {
+  flag: 'For the widget Stage Status as a flag. A state you leave empty shows as text.',
+  lights:
+    'For the widget Stage Start Lights. Every light can have a picture of its own; a cell you leave empty uses the dimmed picture shown in it, the "All lights" picture of its row. A light with no picture at all is drawn as a plain round light.',
+  avatars: 'For the widget Driver Avatar. A driver without a picture gets one of these, by the number of the car.',
+  classes:
+    'Takes the place of the badge from the Database in the layouts that choose this set (Layout Editor, Page settings). The pictures are kept small: 96 pixels.',
+  stages: 'Takes the place of the picture from the Database in the layouts that choose this set (Layout Editor, Page settings).'
 };
 function renderImageSetEditor(box: any) {
   // any: the page's box; it is also given an expando (_psDrop) and handed a made-up change event (a dropped file)
@@ -837,14 +920,21 @@ function renderImageSetEditor(box: any) {
   const slots = d.kind === 'lights' ? [] : setSlots(d),
     have = setCount(d),
     all = setSlots(d).length;
-  const kinds = `<fieldset id="is-kind" class="ps-kinds"${imgEd!.id ? ' disabled' : ''}><legend>What is it for?${imgEd!.id ? ' <span class="muted">(fixed once a set is saved)</span>' : ''}</legend><div class="ps-kgrid">${SET_KINDS.map(
-    ([k, t]) =>
-      `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd!.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg((PS_KIND_ICONS as Record<string, string>)[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc((PS_KIND_NAMES as Record<string, string>)[k] || t)}</b></label>`
-  ).join('')}</div></fieldset>`;
+  const kinds = `<fieldset id="is-kind" class="ps-kinds"${imgEd!.id ? ' disabled' : ''}><legend>What is it for?${imgEd!.id ? ' <span class="muted">(fixed once a set is saved)</span>' : ''}</legend><div class="ps-kgrid">${(setKinds().some(
+    k => k[0] === d.kind
+  )
+    ? setKinds()
+    : [...setKinds(), ...SET_KINDS.filter(k => k[0] === d.kind)]
+  )
+    .map(
+      ([k, t]) =>
+        `<label class="ps-kind${k === d.kind ? ' on' : ''}" title="${esc(t)}"><input type="radio" name="is-kind" value="${k}"${k === d.kind ? ' checked' : ''}${imgEd!.id ? ' disabled' : ''}><span class="ps-kico">${Icons.svg((PS_KIND_ICONS as Record<string, string>)[k] || 'square', { size: 18, stroke: 1.8 })}</span><b>${esc(kindName(k) || t)}</b></label>`
+    )
+    .join('')}</div></fieldset>`;
   const tile = ([k, label]: (string | number)[], i: number) => {
     const img = (d.images || {})[k],
       std =
-        d.kind === 'avatars'
+        d.kind === 'avatars' && !rallySets()
           ? `<img class="ps-std" src="${esc(Avatars.STANDARD[Number(k) - 1])}" alt="">`
           : ['tyres', 'weather', 'conditions'].includes(d.kind)
             ? `<span class="ps-std"><span class="setslot">${WxW.slotIcon(d.kind, k as string)}</span></span>`
@@ -872,23 +962,23 @@ function renderImageSetEditor(box: any) {
         img = (d.images || [])[stepNo];
       return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : `<span class="ps-none">No picture ${stepNo + 1}: the widget shows the fuel number here.</span>`}</div><input type="range" id="is-fuelpct" min="0" max="100" value="${pct}" aria-label="Fuel left"><div class="ps-scale"><span>Empty</span><b>${pct}% left · picture ${stepNo + 1}</b><span>Full</span></div>`;
     }
-    const keys = slots.map((x: string[]) => x[0]),
-      cur = keys.includes(imgEd!.pvSlot) ? imgEd!.pvSlot : keys[0],
+    const keys = slots.map((x: string[]) => String(x[0])),
+      cur = keys.includes(imgEd!.pvSlot!) ? imgEd!.pvSlot! : keys[0] || '',
       img = (d.images || {})[cur],
       label = (slots.find((x: string[]) => x[0] === cur) || [0, ''])[1];
     const std =
-      d.kind === 'avatars'
+      d.kind === 'avatars' && !rallySets()
         ? `<img class="ps-bigstd" src="${esc(Avatars.STANDARD[Number(cur) - 1])}" alt="">`
         : ['tyres', 'weather', 'conditions'].includes(d.kind)
           ? `<span class="ps-bigstd">${WxW.slotIcon(d.kind, cur)}</span>`
-          : `<span class="ps-none">No picture: the widget shows "${esc(String(label))}" as text.</span>`;
+          : `<span class="ps-none">${esc((rallySets() && NO_PICTURE[d.kind]) || `No picture: the widget shows "${String(label)}" as text.`)}</span>`;
     return `<div class="ps-big">${img ? `<img src="${esc(img)}" alt="">` : std}</div><label class="ps-field">Show<select id="is-pv">${slots.map(([k, t]: string[]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(String(t))}</option>`).join('')}</select></label>`;
   };
   box.innerHTML = `<div class="ps-bench">${pitBoard({
     cls: 'ps-pitboard',
     back: 'Picture sets',
     backId: 'is-back',
-    eyebrow: 'Picture set · ' + ((PS_KIND_NAMES as Record<string, string>)[d.kind] || d.kind).toLowerCase(),
+    eyebrow: 'Picture set · ' + kindName(d.kind).toLowerCase(),
     name: `<input type="text" class="pb-name" id="is-name" value="${esc(d.name)}" maxlength="40" aria-label="Name">`,
     msgId: 'is-msg',
     undoId: 'is-undo',
@@ -896,7 +986,7 @@ function renderImageSetEditor(box: any) {
     saveId: 'is-save',
     save: 'Save picture set'
   })}<div class="ps-cols"><div class="ps-main">${kinds}
-    <div class="ps-head"><span class="ps-eye">Pictures</span>${fuel ? `<label class="ps-steps">How many<input type="number" id="is-steps" min="2" max="20" value="${Widgets.clampInt(d.steps, 2, 20, 10)}"></label>` : ''}<p class="ps-note">${fuel ? 'The first picture shows when the tank is full, the last when it is empty.' : d.kind === 'lights' ? 'Every light can have its own picture for every state of the race. A cell you leave empty uses the dimmed picture shown in it: the "All lights" picture of its row. Every row stands on its own: the Countdown pictures are only for the countdown, and a state with no picture is drawn as plain round lights (Lights off is for every light that is off, in every state). A light with no picture at all is drawn as a plain round light.' : d.kind === 'avatars' ? 'One avatar for each lane (up to 8). The Avatar widget shows the picture of the driver; a driver without a picture gets the avatar of the lane he or she drives in. A lane you leave empty uses the standard avatar shown dimmed in it.' : d.kind === 'tyres' ? 'One picture for each tyre. A tyre you leave empty is drawn in the colours of Formula 1 (the standard picture shown dimmed in it).' : d.kind === 'weather' ? 'One picture for each state of the weather. A state you leave empty is drawn (the standard picture is shown dimmed in it).' : d.kind === 'conditions' ? 'An icon for each item of the Track Conditions widget. An item you leave empty is drawn (the standard icon is shown dimmed in it). Draw the wind direction pointing up: it is turned to the direction the wind blows.' : 'A state without a picture shows its name as text.'} Pictures keep their transparency (a PNG stays a PNG).${Picture.NOTE}</p></div>
+    <div class="ps-head"><span class="ps-eye">Pictures</span>${fuel ? `<label class="ps-steps">How many<input type="number" id="is-steps" min="2" max="20" value="${Widgets.clampInt(d.steps, 2, 20, 10)}"></label>` : ''}<p class="ps-note">${rallySets() && RALLY_NOTES[d.kind] ? RALLY_NOTES[d.kind] : fuel ? 'The first picture shows when the tank is full, the last when it is empty.' : d.kind === 'lights' ? 'Every light can have its own picture for every state of the race. A cell you leave empty uses the dimmed picture shown in it: the "All lights" picture of its row. Every row stands on its own: the Countdown pictures are only for the countdown, and a state with no picture is drawn as plain round lights (Lights off is for every light that is off, in every state). A light with no picture at all is drawn as a plain round light.' : d.kind === 'avatars' ? 'One avatar for each lane (up to 8). The Avatar widget shows the picture of the driver; a driver without a picture gets the avatar of the lane he or she drives in. A lane you leave empty uses the standard avatar shown dimmed in it.' : d.kind === 'tyres' ? 'One picture for each tyre. A tyre you leave empty is drawn in the usual tyre colours (the standard picture shown dimmed in it).' : d.kind === 'weather' ? 'One picture for each state of the weather. A state you leave empty is drawn (the standard picture is shown dimmed in it).' : d.kind === 'conditions' ? 'An icon for each item of the Track Conditions widget. An item you leave empty is drawn (the standard icon is shown dimmed in it). Draw the wind direction pointing up: it is turned to the direction the wind blows.' : 'A state without a picture shows its name as text.'} Pictures keep their transparency (a PNG stays a PNG).${Picture.NOTE}</p></div>
     ${d.kind === 'lights' ? lightsGridHtml(d) : `<div class="ps-tiles">${slots.map(tile).join('')}</div>`}
     <div class="ps-prog"><span>${have} of ${all} pictures</span><span class="ps-bar"><i style="width:${all ? Math.round((100 * have) / all) : 0}%"></i></span><span>${have >= all ? 'Complete' : 'Drop a file on a tile to fill it'}</span></div></div>
     <aside class="ps-preview" aria-label="Preview"><header><strong>Live preview</strong></header><div id="is-pvbox">${pv()}</div></aside></div></div>`;
@@ -1031,7 +1121,7 @@ function renderImageSetEditor(box: any) {
     const t = ev.target;
     if (t.dataset.slot === undefined || !t.files || !t.files[0]) return;
     try {
-      const img = await resizeImage(t.files[0], fuel ? 256 : 512, true);
+      const img = await resizeImage(t.files[0], d.kind === 'classes' ? 96 : fuel ? 256 : 512, true);
       if (fuel) {
         d.images = d.images || [];
         d.images[Number(t.dataset.slot)] = img;
@@ -1106,7 +1196,9 @@ async function renderRowList(box: any) {
       penBg: l.penBg,
       penText: l.penText,
       leaderBg: l.leaderBg,
-      leaderText: l.leaderText
+      leaderText: l.leaderText,
+      // (the states of a rally: colours and which are used)
+      ...Object.fromEntries(Rows.RALLY_STATES.flatMap(([k]) => [k + 'Bg', k + 'Text', k + 'On']).flatMap(k => ((l as unknown as Record<string, unknown>)[k] === undefined ? [] : [[k, (l as unknown as Record<string, unknown>)[k]]]))) // prettier-ignore
     });
   const open = (draft: SF.WidgetLayout, id: string | null) => {
     state.editing = {
@@ -1398,13 +1490,9 @@ function editorPreviewContext(ed: SF.LayoutEditing) {
   };
 }
 // a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
-// (also a chart whose design is the Live Track of a lap race: that is seen by the widget itself, not by its kind)
-const goneChart = (w?: SF.Widget) => !!w && RallyAdapt.gone(w, state.editing?.chartDesigns);
-const notInRally = (def?: SF.WidgetKind, w?: SF.Widget) =>
-  !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && (def.palette === false || goneChart(w));
+const notInRally = (def?: SF.WidgetKind) => !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && def.palette === false;
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
-  if (notInRally(def, w))
-    return `<span class="lw-gone"><b>${esc(goneChart(w) ? 'Live Track' : def.label)}</b><small>not in Rally</small></span>`;
+  if (notInRally(def)) return `<span class="lw-gone"><b>${esc(def.label)}</b><small>not in Rally</small></span>`;
   return Widgets.sampleOf(def, w.lane, {
     ...w,
     ...(state.editing?.draft?.kind === 'row' ? { rowCell: true } : {}),
@@ -1448,7 +1536,7 @@ const setIn = (id: string | undefined, def: SF.WidgetKind) =>
       r.id === id &&
       ((def.type === 'fuel' && r.kind === 'fuel') ||
         (def.type === 'flag' && r.kind === 'flag') ||
-        (def.type === 'lights' && r.kind === 'lights') ||
+        (['lights', 'ralights'].includes(def.type) && r.kind === 'lights') ||
         (def.type === 'avatar' && r.kind === 'avatars') ||
         (def.type === 'tyre' && r.kind === 'tyres') ||
         (def.type === 'wxforecast' && r.kind === 'weather') ||
@@ -1646,7 +1734,7 @@ function sideHtml() {
           : (common((w: SF.Widget) => (w.opt || {})[o.key]) ?? (o.defaultOf ? o.defaultOf(w0.opt || {}) : o.default)),
       id = `o-${o.key}`;
     if (o.type === 'imageset')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (the Light style)' : d0.type === 'avatar' ? 'Standard avatars (built in)' : o.noneLabel || 'None'}</option>${d0.type === 'avatar' ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">${ownPictures(w0) ? 'None: pictures of this widget' : d0.type === 'flag' ? 'None (shows the flag name as text)' : d0.type === 'lights' ? 'None (the Light style)' : d0.type === 'avatar' ? (rallySets() ? 'None (the first letter of the name)' : 'Standard avatars (built in)') : o.noneLabel || 'None'}</option>${d0.type === 'avatar' && !rallySets() ? `<option value="none"${v === 'none' ? ' selected' : ''}>No avatars (the first letter of the name)</option>` : ''}${(
         state.editing!.imageSets || []
       )
         .filter((r: SF.ImageSet) => r.kind === o.kind)
@@ -2762,17 +2850,29 @@ function edCanvasSize({
     };
     $('e-rowcolors').onclick = () => {
       const c = Rows.settings(d),
+        rally = Rows.STATES.some(([k]) => k === 'dnf'), // (the eight states of a rally)
         pair = (k: string, t: string) =>
-          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as Record<string, unknown>)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as Record<string, unknown>)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td></tr>`;
+          `<tr><td>${t}</td><td><input type="color" id="rc-${k}-t" value="${esc((c as Record<string, unknown>)[k + 'Text'] || '#ffffff')}" aria-label="${t} text colour"></td><td><input type="color" id="rc-${k}-b" value="${esc((c as Record<string, unknown>)[k + 'Bg'] || '#333333')}" aria-label="${t} background colour"></td>${rally ? `<td><input type="checkbox" id="rc-${k}-on" ${(c as Record<string, unknown>)[k + 'On'] ? 'checked' : ''} aria-label="Use: ${t}"></td><td><span class="rc-look" id="rc-${k}-look">12 Sanne de Vries</span></td>` : ''}</tr>`;
       const theme = (k: string, t: string, v: string) =>
         `<tr><td>${t}</td><td><input type="color" id="rc-${k}" value="${esc(v || '#333333')}" aria-label="${t}"> <label><input type="checkbox" id="rc-${k}-th" ${v ? '' : 'checked'}> Theme</label></td></tr>`;
       dlg.innerHTML = `<form id="rcform"><h3>Row colours</h3>
         <table class="fields"><tr><th>Row</th><th>Colour</th></tr>${theme('rowText', 'Text', c.rowText)}${theme('rowBg', 'Background', c.rowBg)}${theme('altBg', 'Every second row', c.altBg)}${theme('headerText', 'Header text', c.headerText)}${theme('headerBg', 'Header background', c.headerBg)}</table>
         <p><label><input type="checkbox" id="rc-states" ${c.states ? 'checked' : ''}> Colour a row by what its driver is doing</label></p>
-        <table class="fields"><tr><th>When</th><th>Text</th><th>Background</th></tr>${Rows.STATES.map(([k, t]) => pair(k, t)).join('')}</table>
-        <p class="muted">The strongest state wins: out, then pits, then penalty, then leader. A widget's own colour is used over these.</p>
+        <table class="fields"><tr><th>When</th><th>Text</th><th>Background</th>${rally ? '<th>Use</th><th>Looks like</th>' : ''}</tr>${Rows.STATES.map(([k, t]) => pair(k, t)).join('')}</table>
+        <p class="muted">${rally ? 'The first state in this list that fits the car and is in use gives the row its colour.' : 'The strongest state wins: out, then pits, then penalty, then leader.'} A widget's own colour is used over these.</p>
         <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="rc-cancel">Cancel</button></div></form>`;
       $('rc-cancel').onclick = () => dlg.close();
+      const looks = () =>
+        Rows.STATES.forEach(([k]) => {
+          const x = $(`rc-${k}-look`),
+            on = $('rc-states').checked && $(`rc-${k}-on`).checked;
+          x.style.color = on ? $(`rc-${k}-t`).value : '';
+          x.style.background = on ? $(`rc-${k}-b`).value : '';
+        });
+      if (rally) {
+        looks();
+        $('rcform').oninput = looks;
+      }
       $('rcform').onsubmit = (ev: Event) => {
         ev.preventDefault();
         ['rowText', 'rowBg', 'altBg', 'headerText', 'headerBg'].forEach(k => {
@@ -2782,6 +2882,7 @@ function edCanvasSize({
         Rows.STATES.forEach(([k]) => {
           (d as unknown as Record<string, unknown>)[k + 'Text'] = $('rc-' + k + '-t').value;
           (d as unknown as Record<string, unknown>)[k + 'Bg'] = $('rc-' + k + '-b').value;
+          if (rally) (d as unknown as Record<string, unknown>)[k + 'On'] = $(`rc-${k}-on`).checked;
         });
         step();
         dlg.close();
@@ -4264,7 +4365,10 @@ function renderEditor() {
         ? field(
             'Made for',
             `<select id="e-scope"><option value="hall"${RallyEditor.scopeOf(d) === 'hall' ? ' selected' : ''}>The whole hall</option><option value="stage"${RallyEditor.scopeOf(d) === 'stage' ? ' selected' : ''}>One stage (the stage of the screen)</option></select>`
-          )
+          ) +
+          RallyEditor.setFields(d, ed.imageSets)
+            .map(([, label, html, title]) => field(label, html, title))
+            .join('')
         : '') +
       field(
         'Lane colour style',
@@ -4384,6 +4488,16 @@ function renderEditor() {
   const { duplicateSel, removeSel } = edAddAndSave({ $, Hh, U, d, ed, hist, mark, redraw, row, step });
 
   if ($('e-nextstage')) $('e-nextstage').onclick = () => duplicateSel();
+  if (typeof RallyEditor !== 'undefined')
+    for (const [key] of RallyEditor.SETS)
+      if ($('e-' + key))
+        $('e-' + key).onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
+          const x = d as unknown as Record<string, unknown>;
+          if (e.target.value) x[key] = e.target.value;
+          else delete x[key];
+          step();
+          redraw();
+        };
   if ($('e-scope'))
     $('e-scope').onchange = (e: SF.DomEventOn<HTMLSelectElement>) => {
       d.scope = e.target.value as 'hall' | 'stage';
