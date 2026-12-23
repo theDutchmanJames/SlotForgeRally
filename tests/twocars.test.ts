@@ -98,6 +98,9 @@ test('a widget can be set to one lane; a widget with one value shows the lane wh
   assert.ok(E.click({ dataset: { rlLane: '2' } } as Any, [w]));
   assert.equal(w.opt.stageLane, '2');
   assert.match(E.stagePanel([w]), /data-rl-lane="2" aria-pressed="true"/);
+  assert.match(E.stagePanel([w]), /A widget with one value, such as a name, shows the lane where most is going on, unless you choose one/);
+  const plugin = E.stagePanel([{ type: 'pluginlane', opt: {} }]);
+  assert.ok(!plugin.includes('data-rl-lane') && plugin.includes('the plugin gets both lanes'));
 });
 
 test('a row of a leaderboard, and the values of a car, are about the lane the car is on', () => {

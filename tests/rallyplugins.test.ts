@@ -118,4 +118,42 @@ test('a screen asks for the stages it can come to show; a browser screen gets it
   const all = Object.fromEntries(Object.keys(Cut.PAGE).map(p => [p, true]));
   assert.equal(Cut.cutter(Cut.ofPages(all, true))(f).plugins, null);
 });
+test('two cars at once: a plugin gets both lanes; one that knows one car keeps working and shows the busiest lane', async () => {
+  const { frame: two, nowUs } = require('../renderer/rallysample.js').frame('two'),
+    { frame: one, nowUs: then } = require('../renderer/rallysample.js').frame('now'),
+    snap = R.clean(R.snapshot(two, nowUs)),
+    s = snap.stages[2],
+    cars = two.stages[2].lanes.map((l: Any) => l.run.entryId),
+    name = (id: string) => two.cars[id].name;
+  assert.deepEqual(s.lanes.map((l: Any) => [l.lane, l.car, l.desk]), [[1, cars[0], 'Running'], [2, cars[1], 'Running']]); // prettier-ignore
+  assert.notEqual(s.lanes[0].clock.ms, s.lanes[1].clock.ms, 'each its own clock');
+  assert.equal(s.car, cars[0]);
+  // what the stage itself says is as it was: the lanes only came with it
+  const { lanes, ...rest } = s,
+    { lane, ...first } = lanes[0];
+  assert.equal(lane, 1);
+  for (const [k, v] of Object.entries(first)) assert.deepEqual(rest[k], v, k);
+  assert.ok(
+    R.snapshot(one, then).stages.every((x: Any) => Array.isArray(x.lanes) && !x.lanes.filter((l: Any) => l.car).length),
+    'one car: no lanes with a car'
+  );
+  assert.throws(() => R.clean({ ...snap, stages: [{ ...s, lanes: [{ ...lanes[0], note: 'x' }] }] }), /Unknown field note/);
+  assert.throws(() => R.clean({ ...snap, stages: [{ ...s, lanes: [...lanes, lanes[0]] }] }), /Invalid value/);
+  // a plugin from before the lanes, in its own process beside the example that knows them
+  const before = make(),
+    code = `exports.widgets = { target: (_c, { snapshot, stage }) => { const s = snapshot.stages.find(x => x.stage === stage); return { kind: 'text', text: s.name + ' ' + s.car + ' ' + s.desk + ' ' + (s.clock.ms > 0) }; } };`;
+  before.manifest = { ...before.manifest, id: 'example.one-car', name: 'One car', display: { api: 2, widgets: [{ id: 'target', label: 'One car', scope: 'stage' }] } }; // prettier-ignore
+  before.files = { 'main.cjs': Buffer.from(code).toString('base64') };
+  runtime.store.install(P.validate(before, '0.1.0'));
+  await runtime.start(before.manifest.id); // (the example runs since the test above)
+  const a = D.request({ type: 'pluginlane', opt: { pluginView: 'example.one-car/target' } }, 3),
+    b = D.request(widget('pluginlane', 'target'), 3);
+  await pause();
+  const out = await host.render(snap, [a, b]);
+  assert.equal(out[a.key].view.text, `${s.name} ${cars[0]} Running true`);
+  for (const [i, id] of cars.entries()) assert.match(words(out[b.key].view), new RegExp(`"${name(id)}","label":"[^"]* · lane ${i + 1}"`));
+  await pause();
+  const single = await host.render(R.snapshot(one, then), [b]);
+  assert.ok(!words(single[b.key].view).includes('lane '), 'one car: the example as it was');
+});
 export type {}; // (a module of its own)

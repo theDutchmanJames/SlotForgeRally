@@ -94,11 +94,13 @@ const RallyEditorLib = (function (root: any) {
     const row = (k: string, title: string, words: string, more = '') =>
       `<div class="rl-choice${from === k ? ' on' : ''}"><button type="button" data-rl-from="${k}" aria-pressed="${from === k}"><b>${title}</b><small>${words}</small></button>${from === k ? more : ''}</div>`;
     const seg = (key: string, list: number[], on: number | undefined, unit = '') => `<span class="lt-seg" role="group">${list.map(n => `<button type="button" data-rl-${key}="${n}" aria-pressed="${n === on}"${n === on ? ' class="on"' : ''}>${n}${unit}</button>`).join('')}</span>`; // prettier-ignore
+    // (a plugin gets both lanes and shows what it wants: there is nothing to choose)
+    const lanes = sel.every(w => w.type === 'pluginlane') ? '<small class="rl-note">Two cars at once: the plugin gets both lanes and decides what it shows.</small>' : `<span class="insp-k">Two cars at once</span><span class="lt-seg" role="group" aria-label="Two cars at once">${(['Both cars', 'Lane 1', 'Lane 2'] as const).map((t, i) => `<button type="button" data-rl-lane="${i}" aria-pressed="${i === lane}"${i === lane ? ' class="on"' : ''}>${t}</button>`).join('')}</span><small class="rl-note">For a stage with a car on each lane. A widget with one value, such as a name, shows the lane where most is going on, unless you choose one.</small>`; // prettier-ignore
     return `<div class="rl-stage" role="group" aria-label="Which stage"><span class="insp-k">Which stage</span>${
       row('fixed', 'A fixed stage', 'Always this stage, whatever the screen.', seg('stage', Array.from({ length: Math.max(STAGES, stage || 0) }, (_, i) => i + 1), stage)) + // prettier-ignore
       row('screen', "This screen's stage", 'The stage set for the screen in Live Screens. For stage-side layouts.') +
       row('follow', 'Follow the active stage', `Jumps to the stage where something just happened and holds it for ${hold ?? 'some'} seconds.`, seg('hold', [4, 8, 15, 30], hold, ' s')) // prettier-ignore
-    }<span class="insp-k">Two cars at once</span><span class="lt-seg" role="group" aria-label="Two cars at once">${(['Both cars', 'Lane 1', 'Lane 2'] as const).map((t, i) => `<button type="button" data-rl-lane="${i}" aria-pressed="${i === lane}"${i === lane ? ' class="on"' : ''}>${t}</button>`).join('')}</span><small class="rl-note">For a stage with a car on each lane. A widget with one value, such as a name, shows the lane where most is going on, unless you choose one.</small></div>`; // prettier-ignore
+    }${lanes}</div>`; // prettier-ignore
   }
   /** a click in that panel; true when it changed the widgets */
   function click(b: HTMLElement, sel: Any[]): boolean {

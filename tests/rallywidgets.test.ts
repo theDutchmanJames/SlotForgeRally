@@ -94,6 +94,43 @@ test('max time, lights, splits and the place of a run', () => {
   has(say('rastageinfo', {}, state('now', 2)), 'Stage 2 of 5', 'Quarry Climb', '9.8 m', '25.61', '25.70', '25.88');
 });
 
+test('the start lights as in the approved mockup: ten light styles, each with its holder and its glow, in the three colours', () => {
+  const L = require('../renderer/stagelights.js'),
+    count = (h: string, r: RegExp) => (h.match(r) || []).length,
+    of = (style: string, S: Any, w: Any = {}) => draw('ralights', { lightStyle: style, ...w }, S);
+  for (const style of L.STYLES) {
+    const two = of(style, state('now', 5)),
+      jump = of(style, state('jump', 5)),
+      none = of(style, state());
+    assert.ok(two.includes(`slsvg-${style}"`) && two.includes(L.COLOURS.red) && !two.includes(L.COLOURS.amber), style);
+    // two lamps glow, five after a jump start, none at a flying start (the scoring board has squares that light up without a glow)
+    const glow = style === 'scoreboard' ? /opacity=".35"/g : /filter="url/g,
+      each = style === 'neon' || style === 'gantry' ? 2 : 1;
+    assert.deepEqual(
+      [two, jump, none].map(h => count(h, glow) / each),
+      [2, 5, 0],
+      style
+    );
+    assert.ok(jump.includes(L.COLOURS.amber) && /blink/.test(jump) && /Jump start · restart/.test(jump), style);
+    assert.ok(/faint/.test(none) && /Flying start · the clock starts at the first crossing/.test(none), style);
+  }
+  // the dark holder of Original, the one that was missing
+  assert.match(of('classic', state('now', 5)), /<rect x="4" y="4" width="432" height="88" rx="44" fill="#07080b" stroke="#2d333c"/);
+  // the Tower is narrow: the count alone while it counts, "go" at the start, the name of a stage without lights
+  has(text(of('tower', state('now', 5))), '2 of 5');
+  assert.ok(!text(of('tower', state('now', 5))).includes('Harbour'));
+  has(text(of('tower', state())), 'Snow Pass', 'Flying start');
+  const S = state('now', 5),
+    f = structuredClone(S.rally);
+  f.stages[4].lights.green = true;
+  has(text(of('tower', { ...S, rally: f })), 'go');
+  assert.ok(of('classic', { ...S, rally: f }).includes(L.COLOURS.green));
+  // the same picture is made once; an unknown style and "Neon gate" are Timing's
+  assert.equal(L.html('led', 3, 'red'), L.html('led', 3, 'red'));
+  assert.equal(L.html('neongate', 3, 'red'), '');
+  assert.match(of('neongate', state('now', 5)), /slsvg-neongate/);
+});
+
 test('the whole hall', () => {
   has(say('raonstage'), 'slot 4 of 5 · 12:04 left', 'Practice · 1 / 2', 'Mila Bos', 'Idle · free', 'Group D at 21:00 · 17 Ruben Meijer', 'Car called', 'Lap 3 / 4', '34.17 +0.13', 'Next 8 Tom Hendriks'); // prettier-ignore
   has(say('raonstage', { look: 'strip' }), 'S4 · lap 3', 'de Vries', 'S5 · lights');
@@ -340,8 +377,12 @@ test("the driver's own tags after the car: three at most, escaped, off by its sw
   const S = state(),
     f = S.rally!,
     id = f.stages[3].run!.entryId,
-    w = (type: string, opt: Any, s: Any) => String(R.content({ type, opt: { stageFrom: 'fixed', stageNo: 4, show: 'one', ...opt } }, s).html),
-    tagged = { ...S, rally: { ...f, rev: f.rev + 1, cars: { ...f.cars, [id]: { ...f.cars[id], tags: ['newcomer', '<b>x', 'c', 'd'], club: 'North' } } } };
+    w = (type: string, opt: Any, s: Any) =>
+      String(R.content({ type, opt: { stageFrom: 'fixed', stageNo: 4, show: 'one', ...opt } }, s).html),
+    tagged = {
+      ...S,
+      rally: { ...f, rev: f.rev + 1, cars: { ...f.cars, [id]: { ...f.cars[id], tags: ['newcomer', '<b>x', 'c', 'd'], club: 'North' } } }
+    };
   for (const type of ['rastagecard', 'racar', 'raonstage']) {
     assert.ok(!w(type, {}, S).includes('rw-tag'), type);
     assert.deepEqual(w(type, {}, tagged).match(/<i class="rw-tag">[^/]*<\/i>/g), ['newcomer', '&lt;b&gt;x', 'c'].map(t => `<i class="rw-tag">${t}</i>`)); // prettier-ignore
