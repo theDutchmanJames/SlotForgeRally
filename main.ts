@@ -410,6 +410,7 @@ async function applyNetNow() {
     rally: {
       whole: () => rallyHub.whole(),
       screen: (id: string) => liveWindows.screen(id),
+      layout: async (id: string) => require('./renderer/rallyeditor').byId(await records.list('layouts'), id), // (as liveshow.ts finds it)
       paused: () => livePaused,
       pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
       onCommand: (c: SF.RallyPhoneCommand) => rallyAsker.ask(c),
@@ -521,7 +522,7 @@ function createLiveScreens() {
   rallyHub = L.createRallyHub({
     pass(m: SF.RallyMessage) {
       liveWindows.send('rally:live', m);
-      net.server?.broadcast('rally', m);
+      net.server?.rally(m);
     },
     askAgain: () => void tellMain('rally:live-again')
   });
@@ -540,6 +541,7 @@ function registerLiveScreenHandlers() {
     const state = liveWindows.apply(set?.screens);
     for (const s of liveWindows.screens()) liveWindows.send('screens:set', { screen: s, paused: livePaused });
     net.server?.broadcast('screens', { paused: livePaused });
+    net.server?.rallyRefresh();
     return state;
   });
   ipcMain.handle('screens:refresh', (e: Electron.IpcMainInvokeEvent) => {
@@ -1472,6 +1474,7 @@ function registerResumeAndLiveHandlers() {
     safe('home:changed', (e: Electron.IpcMainEvent) => {
       if (!mainWin || e.sender !== mainWin.webContents) return;
       liveWindows.send('home:changed');
+      net.server?.rallyRefresh(); // (a layout may draw other things now)
     })
   );
   // The window that asks (the main window with the race screen, for the fullscreen widget view) goes full screen or back; the answer is how it is now and how it was
@@ -1504,7 +1507,10 @@ function registerSettingsAndNetHandlers() {
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
     liveWindows.send('settings:changed', undefined, _e.sender);
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();
-    if (patch && 'livePages' in patch) net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
+    if (patch && 'livePages' in patch) {
+      net.server?.broadcast('pages', require('./renderer/screenset').pages(s.livePages));
+      net.server?.rallyRefresh();
+    }
     return s;
   });
   ipcMain.handle('net:status', () => netStatus());

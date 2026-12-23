@@ -41,12 +41,13 @@ const LiveShowLib = (function (root: any) {
     } catch (e) {
       console.error('The layouts could not be read:', e);
     }
-    for (const l of stored) cache.delete(String(l.id));
+    cache.clear();
   }
   function layout(id: string): SF.WidgetLayout | null {
     const had = cache.get(id);
     if (had) return had;
-    const l = OWN[id]?.() || stored.find(x => x.id === id) || RallyLayouts.get(id);
+    // (a ready-made layout that the club changed is a record of its own: byId finds it by the name of the ready-made one)
+    const l = OWN[id]?.() || (RallyEditor.byId(stored, id) as SF.WidgetLayout | null);
     if (l) cache.set(id, l);
     return l || null;
   }
@@ -65,8 +66,8 @@ const LiveShowLib = (function (root: any) {
   /** the layouts to choose from: the ready-made ones, the club's own, and Home */
   function choices(): { id: string; name: string; own: boolean }[] {
     return [
-      ...RallyLayouts.make().map(l => ({ id: String(l.id), name: l.name || '', own: false })),
-      ...stored.filter(l => !RallyLayouts.IDS.includes(String(l.id))).map(l => ({ id: String(l.id), name: l.name || 'Layout', own: true })),
+      ...RallyLayouts.IDS.map(id => ({ id, name: layout(id)?.name || '', own: false })),
+      ...stored.filter(l => !RallyLayouts.IDS.includes(String((l as { ready?: string }).ready || l.id))).map(l => ({ id: String(l.id), name: l.name || 'Layout', own: true })),
       { id: ScreenSet.HOME, name: 'Home for the audience', own: false }
     ];
   }

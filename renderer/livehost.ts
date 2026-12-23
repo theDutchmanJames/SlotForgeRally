@@ -87,7 +87,7 @@ const LiveHostLib = (function (root: any) {
       records = [];
       if (s) {
         sid = s.hall.event().id + '|' + Math.random().toString(36).slice(2, 8);
-        frames = RallyFrame.create({ hall: s.hall, records: recordsNow, devices: devicesNow, zoneMin: -new Date().getTimezoneOffset() });
+        frames = RallyFrame.create({ hall: s.hall, records: recordsNow, devices: devicesNow, ...HallPeople.source(s.hall.event), zoneMin: -new Date().getTimezoneOffset() });
         opened(s.hall.event().id);
       } else out.stop();
       tell('frame');

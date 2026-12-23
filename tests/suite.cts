@@ -330,6 +330,8 @@ module.exports = [
   ['sqlitejson.test.js', 'node-test'],
   ['livewindows.test.js', 'node-test'],
   ['rallynet.test.js', 'node-test'],
+  ['rallycut.test.js', 'node-test'],
+  ['hallpeople.test.js', 'node-test'],
   ['secondhome.test.js', 'node-test'],
   ['solo.test.js', 'node-test'],
   ['auditfixes.test.js', 'node-test'],

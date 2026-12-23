@@ -996,7 +996,7 @@ const RallyWidgetsLib = (function (root: any) {
           .map(s => {
             const r = s.run,
               c = car(d, r?.entryId),
-              w = s.state === 'Running' && isLap(s) ? lapWords(r!, ' / ') : s.state === 'Practice' && d.f.event.practiceLaps ? `Practice · ${r!.lap} / ${d.f.event.practiceLaps}` : s.state === 'Idle' && s.nextGroup ? 'Idle · free' : stateWord(s); // prettier-ignore
+              w = s.state === 'Running' && r && isLap(s) ? lapWords(r, ' / ') : s.state === 'Practice' && r && d.f.event.practiceLaps ? `Practice · ${r.lap} / ${d.f.event.practiceLaps}` : s.state === 'Idle' && s.nextGroup ? 'Idle · free' : stateWord(s); // prettier-ignore
             const time = s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : !r ? '–' : `${clock(d, s)}${r.projected ? ` <span class="gapn ${gapColour(r.projected.gapUs)}">${G(d, r.projected.gapUs)}</span>` : s.state === 'Finished' && r.result?.pos ? ` <span class="gapn">P${r.result.pos}</span>` : ''}`; // prettier-ignore
             return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst">${chip(s, 'font-size:1.6em')}<i></i>${w}</span><span class="nmr">${r ? `${plate(c.no)}<span class="wn">${esc(c.name)}</span>` : `<span class="wn mut">${s.state === 'Closed' ? 'Closed' : 'No group'}</span>`}</span>${r ? cl(d, c.classId) : '<span class="cl none">–</span>'}<span class="tm${!r || r.clock.mode === 'zero' ? ' mut' : ''}${s.state === 'MaxTime' ? ' mx' : ''}">${time}</span><span class="nx">${nextWords(d, s)}</span></div>`;
           })
@@ -1079,7 +1079,7 @@ const RallyWidgetsLib = (function (root: any) {
         can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
         go = can('start', 'restartJump', 'continueRun', 'arm');
       return {
-        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && d.f.event.practiceLaps ? `${r!.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
+        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
         cls: 'slim mid stripe',
         stage: s
       };

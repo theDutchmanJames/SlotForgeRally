@@ -75,7 +75,7 @@ const HallControlLib = (function (root: any) {
     const event = hall.event(),
       timing: SF.HallTimingOptions = { settings: () => state.settings || {}, press: HallDevices.keyboard.press, ...o.timing };
     StageSources.setProvider(providerOf(hall, event));
-    session = HallRun.create({ hall, clock, store: theStore(), timing, by, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
+    session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
     if (o.voice !== undefined) voice = o.voice;
     session.onNotices(heard);
     commentary();
@@ -188,7 +188,7 @@ const HallControlLib = (function (root: any) {
   let calls: ReturnType<typeof RallyCalls.create> | null = null;
   function commentary() {
     const s = session!,
-      frames = RallyFrame.create({ hall: s.hall });
+      frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) });
     calls = RallyCalls.create({ frame: () => (session ? frames.frame(s.clock.nowUs()) : null), on: () => voice });
     calls.look();
     const id = typeof state !== 'undefined' ? state.settings?.hallAudioSet : null;
@@ -591,7 +591,7 @@ const HallControlLib = (function (root: any) {
       news = final && finalSeen === false;
     finalSeen = final;
     if (!news || !page || typeof RallyOver === 'undefined') return;
-    const frames = RallyFrame.create({ hall: s.hall }),
+    const frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) }),
       saved = new Date(s.clock.wall()).toISOString().slice(11, 16);
     RallyOver.show({
       frame: () => frames.frame(s.clock.nowUs()),

@@ -283,7 +283,13 @@ function createServer(o: SF.NetServerOptions) {
   const pairs = new Map<string, { pw: string; at: number }>(), // code -> { pw, at }
     PAIR_MS = o.pairMs ?? 10 * 60e3,
     MAX_PAIRS = 8;
-  const rally = o.rally ? require('./rally-net').createRallyNet(o.rally) : null; // (SlotForge Rally: the pages of a rally, rally-net.ts)
+  // (whether a login is good, without making it last longer)
+  const loggedIn = (t: string) => {
+    const e = tokens.get(t),
+      pw = password();
+    return !!pw && !!e && e.pw === pw && Date.now() - e.at <= TOKEN_MS;
+  };
+  const rally = o.rally ? require('./rally-net').createRallyNet(o.rally, loggedIn) : null; // (SlotForge Rally: the pages of a rally, rally-net.ts)
   const issueToken = (pw: string) => {
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { pw, at: Date.now() });
@@ -431,13 +437,12 @@ function createServer(o: SF.NetServerOptions) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         res.addr = addr;
         res.write('retry: 2000\n\n');
-        const joined = rally && url.searchParams.get('rally') === '1' ? rally.join(req) : null;
-        if (joined) res.write(joined.hello);
+        const joined = rally && url.searchParams.get('rally') === '1' ? rally.join(req, (text: string) => deliver(res, text)) : null;
         clients.add(res);
         // (the server lets go of a browser too: res ends then, not req)
         const gone = () => {
           clients.delete(res);
-          if (joined) rally.leave(joined.viewer.id);
+          if (joined) rally.leave(joined.id);
         };
         req.on('close', gone);
         res.on('close', gone);
@@ -457,7 +462,14 @@ function createServer(o: SF.NetServerOptions) {
         if (what === 'list' && READABLE.includes(arg)) return send(res, 200, publicList(arg, await o.list(arg)));
         if (what === 'custom' && READABLE.includes(arg)) return send(res, 200, await o.customFields(arg));
         if (what === 'director') return send(res, 200, { passwordSet: !!password() });
-        if (what === 'rally' && rally) return send(res, 200, { ...rally.info(), message: rally.whole() });
+        if (what === 'rally' && rally) return send(res, 200, { ...rally.info(), message: rally.whole(url.searchParams.get('id')) });
+        if (what === 'picture' && rally) {
+          // a picture of the rally that is open; its address is made from the picture, so a browser may keep it for good. A drawing (SVG) runs nothing.
+          const pic = rally.picture(arg || '');
+          if (!pic) return send(res, 404, { error: 'not found' });
+          res.writeHead(200, { 'Content-Type': pic.type, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }); // prettier-ignore
+          return res.end(pic.data);
+        }
         if (what === 'screen' && rally) {
           const s = rally.screen(arg || '');
           return s ? send(res, 200, s) : send(res, 404, { error: 'not found' });
@@ -468,7 +480,7 @@ function createServer(o: SF.NetServerOptions) {
         if (!jsonPost(req)) return send(res, 415, { error: 'Send JSON' });
         if (!sameOrigin(req)) return send(res, 403, { error: 'Open this page by the address of the timing computer' });
       }
-      if (req.method === 'POST' && p === '/api/here' && rally) return send(res, 200, { ok: rally.here(await body(req)) });
+      if (req.method === 'POST' && p === '/api/here' && rally) return send(res, 200, { ok: await rally.here(await body(req)) });
       if (req.method === 'POST' && p === '/api/rally' && rally) {
         // a Director page of the rally: the login first, then the switch of the page, then the command field by field
         const b: any = await body(req), // any: parsed JSON, checked below
@@ -639,6 +651,9 @@ function createServer(o: SF.NetServerOptions) {
       clients.forEach(c => deliver(c, msg));
     },
     clientCount: () => clients.size,
+    // (Rally) the rally moved on: every device gets its own part of it (rally-net.ts); and when the pages, the screens or their layouts changed
+    rally: (m: SF.RallyMessage) => rally?.push(m),
+    rallyRefresh: () => rally?.refresh(),
     // (Rally) the devices that follow, and how many are logged in as Director
     viewers: () => rally?.list() ?? [],
     directors: () => {

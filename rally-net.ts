@@ -3,8 +3,9 @@
 // switched on, a browser screen's own settings, and the commands of the Director pages, each checked field by field before it goes to the main window.
 // Everything here only reads, except the command, which needs a Director login (server.ts checks the token before it calls command()).
 type Req = import('node:http').IncomingMessage;
-const { randomBytes } = require('node:crypto');
+const { randomBytes, createHash } = require('node:crypto');
 const Screens = require('./renderer/screenset');
+const Cut = require('./rally-cut'); // (what of the rally a device gets)
 
 // ---- the commands of a Director page ----
 const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther']; // prettier-ignore
@@ -75,8 +76,135 @@ function deviceOf(agent: unknown): string {
 }
 const VIEWS = ['desk', 'screen', ...Screens.PAGES.map((p: string[]) => p[0])];
 
-function createRallyNet(rally: SF.NetServerRally) {
-  const viewers = new Map<string, SF.LiveViewer>();
+/** a device that follows: what is told about it, how to write to it, its Director login, and which cut of the rally it gets */
+interface Follower {
+  v: SF.LiveViewer;
+  write(text: string): void;
+  token: string;
+  channel: Channel;
+  /** the last time it was placed (a layout is read from the database: a later answer must not be passed by an earlier one) */
+  turn: number;
+}
+/** one cut of the rally, for every device that may see the same */
+interface Channel {
+  key: string;
+  cut(f: SF.RallyFrame): SF.RallyFrame;
+  /** the last frame that went out, and the hall it is of */
+  last: SF.RallyFrame | null;
+  sid: string;
+}
+const event = (name: string, data: unknown) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+
+// loggedIn: whether a Director login is good now (it does not make it last longer)
+function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => boolean = () => false) {
+  const F: { diff(a: SF.RallyFrame, b: SF.RallyFrame): SF.RallyFramePatch | null } = require('./renderer/rallyframe');
+  const viewers = new Map<string, Follower>(),
+    channels = new Map<string, Channel>();
+  // ---- the pictures of drivers, cars, teams and makes ----
+  // A phone gets a short address instead of the picture: it asks for each one once and keeps it, and no patch carries a picture again.
+  const PICTURES = ['picture', 'avatar', 'makeLogo', 'teamPicture'] as const;
+  const shots = new Map<string, { type: string; data: Buffer }>(),
+    addressOf = new Map<string, string>(); // (by the picture itself)
+  let carsOf: { from: SF.RallyFrame['cars']; to: SF.RallyFrame['cars'] } | null = null;
+  function address(src: string): string {
+    if (!src.startsWith('data:')) return src;
+    let a = addressOf.get(src);
+    if (a === undefined) {
+      const m = /^data:(image\/(?:png|jpeg|webp|gif|avif|svg\+xml))(;base64)?,/.exec(src.slice(0, 60)),
+        name = createHash('sha256').update(src).digest('hex').slice(0, 32);
+      a = m ? '/api/picture/' + name : '';
+      if (m) shots.set(name, { type: m[1], data: m[2] ? Buffer.from(src.slice(m[0].length), 'base64') : Buffer.from(unescaped(src.slice(m[0].length))) }); // prettier-ignore
+      addressOf.set(src, a);
+    }
+    return a;
+  }
+  const unescaped = (s: string) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+  function linked(f: SF.RallyFrame): SF.RallyFrame {
+    if (carsOf?.from !== f.cars) {
+      const seen = new Set<string>();
+      const to = Object.fromEntries(
+        Object.entries(f.cars).map(([id, c]) => {
+          const out = { ...c };
+          for (const k of PICTURES) {
+            if (!c[k]) continue;
+            seen.add(c[k]!);
+            out[k] = address(c[k]!);
+          }
+          return [id, out];
+        })
+      );
+      // (a picture nobody has any more is let go)
+      for (const [src, a] of addressOf) if (!seen.has(src)) (addressOf.delete(src), shots.delete(a.slice(-32)));
+      carsOf = { from: f.cars, to };
+    }
+    return { ...f, cars: carsOf.to };
+  }
+  // ---- what a device may see (rally-cut.ts) ----
+  function channelOf(parts: string[]): Channel {
+    const key = parts.join();
+    let c = channels.get(key);
+    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts), last: null, sid: '' }));
+    return c;
+  }
+  const phone = (token = '') => channelOf(Cut.ofPages(rally.pages(), !!token && loggedIn(token)));
+  const browserScreen = (id: string) => {
+    const s = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? rally.screen(id) : null;
+    return s && s.kind === 'browser' && s.on ? s : null;
+  };
+  async function screenChannel(s: SF.LiveScreen): Promise<Channel> {
+    const list = await Promise.all(Cut.layoutsOf(s).map((l: string) => Promise.resolve(rally.layout?.(l) ?? null).catch(() => null)));
+    return channelOf(Cut.ofScreen(s, list));
+  }
+  // the whole of a cut as a message, with the clock of this moment
+  function whole(c: Channel): SF.RallyMessage {
+    const m = rally.whole();
+    if (m.t !== 'all') return m;
+    const frame = c.cut(linked(m.frame));
+    if (!c.last) Object.assign(c, { last: frame, sid: m.sid });
+    return { ...m, frame };
+  }
+  // a device that may see something else from now on gets that at once, whole (and what it had is gone from its page)
+  function move(w: Follower, c: Channel) {
+    if (w.channel === c) return;
+    w.channel = c;
+    w.write(event('rally', whole(c)));
+    for (const [key, x] of channels) if (![...viewers.values()].some(y => y.channel === x)) channels.delete(key);
+  }
+  async function place(w: Follower) {
+    const turn = ++w.turn,
+      s = w.v.view === 'screen' ? browserScreen(w.v.of) : null,
+      c = s ? await screenChannel(s) : phone(w.token);
+    if (viewers.get(w.v.id) === w && w.turn === turn) move(w, c);
+  }
+  /** the rally moved on: every cut goes to the devices it is for */
+  function push(m: SF.RallyMessage) {
+    // (a login that ran out, or a password that was changed: the buttons go)
+    for (const w of viewers.values()) if (w.v.view !== 'screen') move(w, phone(w.token));
+    const now = m.t === 'none' ? null : rally.whole();
+    for (const c of new Set([...viewers.values()].map(w => w.channel))) {
+      let out: SF.RallyMessage;
+      if (!now || now.t !== 'all') {
+        out = { t: 'none' };
+        c.last = null;
+      } else {
+        const f = c.cut(linked(now.frame)),
+          patch = c.last && c.sid === now.sid && m.t !== 'all' ? F.diff(c.last, f) : null;
+        if (patch) out = { t: 'patch', sid: now.sid, rate: now.rate, patch };
+        else if (c.last && c.sid === now.sid && m.t !== 'all') out = { t: 'beat', sid: now.sid, rate: now.rate, rev: f.rev, at: f.at };
+        else out = { ...now, frame: f };
+        c.last = f;
+        c.sid = now.sid;
+      }
+      const text = event('rally', out);
+      for (const w of viewers.values()) if (w.channel === c) w.write(text);
+    }
+  }
   const changed = () => rally.onViewers?.();
   // the page a device is on: a word of the list and a car number, a stage, a class or a screen's id
   function here(v: SF.LiveViewer, b: any): boolean {
@@ -92,34 +220,43 @@ function createRallyNet(rally: SF.NetServerRally) {
     return true;
   }
   return {
-    // a device that opens the live updates: its id, and the whole rally at once
-    join(req: Req): { viewer: SF.LiveViewer; hello: string } {
-      const viewer: SF.LiveViewer = { id: randomBytes(9).toString('hex'), device: deviceOf(req.headers['user-agent']), view: 'desk', of: '', since: Date.now() }; // prettier-ignore
-      viewers.set(viewer.id, viewer);
+    // a device that opens the live updates: its id, and at once the part of the rally that it may see
+    join(req: Req, write: (text: string) => void): SF.LiveViewer {
+      const v: SF.LiveViewer = { id: randomBytes(9).toString('hex'), device: deviceOf(req.headers['user-agent']), view: 'desk', of: '', since: Date.now() }, // prettier-ignore
+        channel = phone();
+      viewers.set(v.id, { v, write, token: '', channel, turn: 0 });
+      write(event('hello', { id: v.id, info: info() }) + event('rally', whole(channel)));
       changed();
-      return { viewer, hello: `event: hello\ndata: ${JSON.stringify({ id: viewer.id, info: info() })}\n\nevent: rally\ndata: ${JSON.stringify(rally.whole())}\n\n` }; // prettier-ignore
+      return v;
     },
     leave(id: string) {
-      const v = viewers.get(id);
+      const v = viewers.get(id)?.v;
       if (!viewers.delete(id)) return;
-      if (v?.view === 'screen' && rally.screen(v.of) && ![...viewers.values()].some(x => x.view === 'screen' && x.of === v.of)) rally.onShown?.(v.of, null); // prettier-ignore
+      if (v?.view === 'screen' && rally.screen(v.of) && ![...viewers.values()].some(x => x.v.view === 'screen' && x.v.of === v.of)) rally.onShown?.(v.of, null); // prettier-ignore
       changed();
     },
-    list: (): SF.LiveViewer[] => [...viewers.values()].map(v => ({ ...v })),
-    whole: () => rally.whole(),
+    list: (): SF.LiveViewer[] => [...viewers.values()].map(w => ({ ...w.v })),
+    push,
+    /** the pages, the screens or their layouts changed: everybody gets what it may see now */
+    refresh: () => void Promise.all([...viewers.values()].map(place)),
+    /** the rally as a device may see it (its own id; without one: as any phone) */
+    whole: (id?: unknown) => whole((typeof id === 'string' && viewers.get(id)?.channel) || phone()),
     info,
-    /** the settings of a browser screen, without what is only about this computer */
+    picture: (name: string) => shots.get(name) || null,
+    /** the settings of a browser screen, without what is only about this computer (nothing of the rally itself: that comes with the live updates) */
     screen(id: string) {
-      const s = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? rally.screen(id) : null;
-      if (!s || s.kind !== 'browser' || !s.on) return null;
-      return { screen: { ...s, monitor: null }, paused: rally.paused() };
+      const s = browserScreen(id);
+      return s && { screen: { ...s, monitor: null }, paused: rally.paused() };
     },
-    // a device says which page it is on; a browser screen also what it shows. It changes nothing but its own line in the list.
-    here(b: any): boolean {
+    // A device says which page it is on; a browser screen also what it shows, a Director page also its login. It changes nothing but its own line in the
+    // list, and which part of the rally it gets.
+    async here(b: any): Promise<boolean> {
       // any: wire data, checked here
-      const v = typeof b?.id === 'string' ? viewers.get(b.id) : null;
-      if (!v || !here(v, b)) return false;
-      if (v.view === 'screen' && b.shown && rally.screen(v.of)?.kind === 'browser') rally.onShown?.(v.of, b.shown);
+      const w = typeof b?.id === 'string' ? viewers.get(b.id) : null;
+      if (!w || !here(w.v, b)) return false;
+      w.token = typeof b.token === 'string' && b.token.length <= 100 ? b.token : '';
+      await place(w);
+      if (w.v.view === 'screen' && b.shown && browserScreen(w.v.of)) rally.onShown?.(w.v.of, b.shown);
       return true;
     },
     directorOn: () => rally.pages().director,

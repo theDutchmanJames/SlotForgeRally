@@ -156,6 +156,8 @@ declare namespace SF {
     whole(): RallyMessage;
     /** the browser screens, by id */
     screen(id: string): LiveScreen | null;
+    /** a layout by its id, the club's own first: a browser screen gets what its layouts draw */
+    layout?(id: string): Promise<WidgetLayout | null | undefined> | WidgetLayout | null;
     paused(): boolean;
     pages(): LivePages;
     onCommand(c: RallyPhoneCommand): Promise<LiveAnswer>;

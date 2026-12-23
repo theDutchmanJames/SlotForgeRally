@@ -55,7 +55,7 @@
     here: { view: 'desk', of: '', shown: undefined as unknown }
   };
   const tellHere = () => {
-    if (rally.id) postJson('/api/here', { id: rally.id, ...rally.here }).catch(() => {});
+    if (rally.id) postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
   };
   let es: EventSource | null = null,
     everOpened = false,
@@ -204,7 +204,8 @@
       return () => lists.push.delete(f);
     },
     // the rally pages (livephones.ts, liveshow.ts)
-    rallyLiveGet: async () => (await getJson('/api/rally')).message,
+    // (as this device may see it; before the stream has said who this is there is nothing to ask: the stream brings the rally itself)
+    rallyLiveGet: async () => (rally.id ? (await getJson('/api/rally?id=' + encodeURIComponent(rally.id))).message : null),
     onRallyLive: (f: (m: SF.RallyMessage) => void) => {
       rally.lists.add(f);
       stream();
@@ -268,6 +269,7 @@
       const r = await postJson('/api/auth', { password });
       token = r.token;
       store('slt-token', token);
+      tellHere(); // (a Director page gets its buttons now)
     },
     liveCommand: async (cmd: unknown) => {
       try {
@@ -304,6 +306,7 @@
         r => {
           token = r.token;
           store('slt-token', token);
+          tellHere(); // (a Director page gets its buttons now)
           return true;
         },
         e => {
