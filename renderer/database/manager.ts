@@ -395,22 +395,24 @@ async function mountManagerPage(box: any, e: SF.Entity) {
               )
               .join('')}</div>`;
   if (garage)
-    box.innerHTML = `<div class="gx">${e === 'tracks' ? LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml({
-      e,
-      label: s.label.toLowerCase(),
-      plural: s.plural.toLowerCase(),
-      placeholder: (
-        { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
-          string,
-          string
-        >
-      )[e],
-      search: paging.search,
-      filters: gxFilters,
-      filter: gxFilter,
-      sort: gxSort,
-      mode
-    })}${bar}${gxBody}${e === 'drivers' && items.length ? LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') : ''}</div>`;
+    box.innerHTML = `<div class="gx">${e === 'tracks' ? LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
+      {
+        e,
+        label: s.label.toLowerCase(),
+        plural: s.plural.toLowerCase(),
+        placeholder: (
+          { slotcars: 'Find a car, a make or a number', drivers: 'Find a driver', tracks: 'Find a stage', teams: 'Find a team' } as Record<
+            string,
+            string
+          >
+        )[e],
+        search: paging.search,
+        filters: gxFilters,
+        filter: gxFilter,
+        sort: gxSort,
+        mode
+      }
+    )}${bar}${gxBody}${e === 'drivers' && items.length ? LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') : ''}</div>`;
   else {
     // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
     const ecShow =
@@ -650,7 +652,11 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         paging.cursors = [null];
         return mountManager(box, e);
       }
-      if (b.dataset.test) return gxAct('test', items.find((i: SF.RecordBase) => i.id === b.dataset.test));
+      if (b.dataset.test)
+        return gxAct(
+          'test',
+          items.find((i: SF.RecordBase) => i.id === b.dataset.test)
+        );
       const ed = b.dataset.edit && items.find((i: SF.RecordBase) => i.id === b.dataset.edit);
       if (ed) return gxAct('edit', ed);
     }

@@ -102,21 +102,22 @@ async function renderDatabase(target = view) {
 }
 
 async function drawSub() {
+  const Lib = typeof LibraryPages !== 'undefined' ? LibraryPages : null; // (renderer/library/; a page with only part of the scripts has the plain lists)
   renderTabs(
     byId('subtabs'),
     SUBS,
     state.sub,
     async (id: string) => {
-      if (state.sub === id && !LibraryPages.deep(id)) return;
-      if (!(await LibraryPages.mayLeave())) return;
-      LibraryPages.leave(); // (the name in the list opens the page itself, also from a card or an editor on it)
+      if (state.sub === id && !Lib?.deep(id)) return;
+      if (Lib && !(await Lib.mayLeave())) return;
+      Lib?.leave(); // (the name in the list opens the page itself, also from a card or an editor on it)
       state.sub = id;
       drawSub();
     },
     SUB_ICONS
   );
   sideGroups(byId('subtabs'), SUB_GROUPS);
-  void LibraryPages.counts(byId('subtabs'));
+  void Lib?.counts(byId('subtabs'));
   const title = byId('subtabs')?.closest?.('.custshell')?.querySelector?.('.sidetitle');
   if (title) title.textContent = SUBS.find(t => t[0] === state.sub)?.[1] || (state.sub === 'results' ? 'Results and Records' : SUBS[0][1]);
   const box = byId('subview');
@@ -135,9 +136,9 @@ async function drawSub() {
     Object.assign(state, { tab: 'settings', settingsSub: 'hardware', hwSub: 'test' });
     return render();
   }
-  if (LibraryPages.has(state.sub)) {
+  if (Lib?.has(state.sub)) {
     manager = null;
-    return LibraryPages.draw(box, state.sub);
+    return Lib.draw(box, state.sub);
   }
   await mountManager(box, state.sub);
 }

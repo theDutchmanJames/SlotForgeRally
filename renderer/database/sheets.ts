@@ -236,8 +236,7 @@ const DbSheet = (() => {
     const f = book.figures('driverId', e === 'teams' ? (Array.isArray(item.drivers) ? item.drivers : []) : item.id);
     return { runs: f.runs, events: f.events, stageWins: f.stageWins, classWins: f.classWins, records: f.held, first: f.firstWall, record: '', holder: '' }; // prettier-ignore
   }
-  const since = (wall: number) =>
-    wall ? 'since ' + new Date(wall).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+  const since = (wall: number) => (wall ? 'since ' + new Date(wall).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '');
   // the tiles "On the record" (a driver or a team)
   function recordHtml(e: string, name: string | undefined, r: SF.SheetRecord) {
     const tile = (k: string, v: string | number, note: string, cls?: string) =>

@@ -35,7 +35,9 @@ const LibraryCardsLib = (function (root: any) {
   // ---- a car or a driver ----
   function tiles(b: Book, key: 'driverId' | 'carId', id: string): string {
     const f = b.figures(key, id),
-      since = f.firstWall ? 'since ' + new Date(f.firstWall).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'no run yet';
+      since = f.firstWall
+        ? 'since ' + new Date(f.firstWall).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+        : 'no run yet';
     return `<div class="lib-sts">${tile('Stage runs', L.count(f.runs), since)}${tile('Stage wins', L.count(f.stageWins), 'in final rallies', f.stageWins ? 'best' : '')}${tile('Class wins', L.count(f.classWins), `of ${L.plural(f.finals, 'final rally', 'final rallies')}`)}${tile('Max times', L.count(f.maxTimes), f.runs ? `${((100 * f.maxTimes) / f.runs).toFixed(1)} % of runs` : '–')}${tile('Avg gap to winner', L.gap(f.gapUs), 'per stage')}${tile('Records held', L.count(f.held), f.heldOverall ? `${f.heldOverall} overall` : 'per class', f.held ? 'gold' : '')}</div>`; // prettier-ignore
   }
   function bestTable(b: Book, a: Around, key: 'driverId' | 'carId', id: string): string {
@@ -63,13 +65,30 @@ const LibraryCardsLib = (function (root: any) {
   const HallTextOf = () => (node ? require!('../hall/halltext.js') : root.HallText) as typeof HallTextLib;
 
   // the rules of the class against the car, one by one: the engine says what passes
-  const RULE: Record<string, { icon: string; what: (v: unknown) => string; rule: (r: SF.RallyClassRule, c: Any) => string; none: string }> = { // prettier-ignore
-    firstRallied: { icon: 'clock', what: v => `First rallied ${v}`, rule: (r, c) => `${c.name}: ${Array.isArray(r.value) ? r.value.join('–') : r.op === '<' ? `before ${r.value}` : `${r.value} and later`}`, none: 'First rallied: not filled in' }, // prettier-ignore
-    rearAxleMm: { icon: 'car', what: v => `${v} mm`, rule: r => `Rear axle, max ${r.value}`, none: 'Rear axle: not measured' },
-    noMagnet: { icon: 'shield', what: v => (v ? 'No magnet' : 'Magnet'), rule: () => 'No magnets in this class', none: 'Magnet: not filled in' },
-    motorInline: { icon: 'cog', what: v => (v ? 'Inline motor' : 'Not an inline motor'), rule: () => 'Inline motors only', none: 'Motor: not filled in' },
-    rtr: { icon: 'garage', what: v => (v ? 'Ready to run' : 'Kit build'), rule: () => 'No ready-to-run cars', none: 'Ready to run: not filled in' }
-  };
+  const RULE: Record<string, { icon: string; what: (v: unknown) => string; rule: (r: SF.RallyClassRule, c: Any) => string; none: string }> =
+    {
+      // prettier-ignore
+      firstRallied: { icon: 'clock', what: v => `First rallied ${v}`, rule: (r, c) => `${c.name}: ${Array.isArray(r.value) ? r.value.join('–') : r.op === '<' ? `before ${r.value}` : `${r.value} and later`}`, none: 'First rallied: not filled in' }, // prettier-ignore
+      rearAxleMm: { icon: 'car', what: v => `${v} mm`, rule: r => `Rear axle, max ${r.value}`, none: 'Rear axle: not measured' },
+      noMagnet: {
+        icon: 'shield',
+        what: v => (v ? 'No magnet' : 'Magnet'),
+        rule: () => 'No magnets in this class',
+        none: 'Magnet: not filled in'
+      },
+      motorInline: {
+        icon: 'cog',
+        what: v => (v ? 'Inline motor' : 'Not an inline motor'),
+        rule: () => 'Inline motors only',
+        none: 'Motor: not filled in'
+      },
+      rtr: {
+        icon: 'garage',
+        what: v => (v ? 'Ready to run' : 'Kit build'),
+        rule: () => 'No ready-to-run cars',
+        none: 'Ready to run: not filled in'
+      }
+    };
   function classCheck(car: Any, cls: Any | null): string {
     if (!cls) return `<p class="lib-dim lib-pad">This car has no class. Choose one with Edit.</p>`;
     const c = Rec.classOf(cls),
@@ -108,7 +127,9 @@ const LibraryCardsLib = (function (root: any) {
     return `<div class="lib-hist" role="img" aria-label="How the times are spread: ${esc(list.filter(x => x.n).map(x => `${x.n} between ${L.time(x.from)} and ${L.time(x.to)}`).join(', '))}">${list.map(x => `<div title="${L.time(x.from)} to ${L.time(x.to)}: ${L.plural(x.n, 'run')}"><em>${x.n || ''}</em><i style="--h:${Math.round((100 * x.n) / top)}%"></i></div>`).join('')}</div><div class="lib-histx"><span>${L.time(list[0].from)}</span><span>${L.time(list[list.length - 1].to)}</span></div>`; // prettier-ignore
   }
   function recordTable(b: Book, a: Around, id: string, variant: string): string {
-    const list = b.current.filter(r => r.stageId === id && r.variant === variant).sort((x, y) => (x.classId ? 1 : 0) - (y.classId ? 1 : 0) || x.us - y.us);
+    const list = b.current
+      .filter(r => r.stageId === id && r.variant === variant)
+      .sort((x, y) => (x.classId ? 1 : 0) - (y.classId ? 1 : 0) || x.us - y.us);
     if (!list.length) return '<p class="lib-dim lib-pad">No record yet.</p>';
     return `<div class="lib-scroll"><table class="lib-t">${th([['Class'], ['Record', true], ['Driver'], ['Date', true]])}<tbody>${list.map(r => `<tr><td>${r.classId ? L.badge(a.classes.find(c => c.id === r.classId) || { name: r.className }) : '<b>Overall</b>'}</td><td class="lib-n gold">${L.time(r.us)}</td><td>${esc(r.driverName)}<small>${esc(r.carName)}</small></td><td class="lib-n">${esc(L.day(r.wall, true))}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
   }
@@ -128,7 +149,16 @@ const LibraryCardsLib = (function (root: any) {
     details: readonly { label: string; html: string; rally: boolean; wide?: boolean }[];
     junior?: boolean;
   }
-  function frame(o: { kind: string; badge?: string; title: string; pills: string; picture: string; id: string; body: string; stats: Kind }): string {
+  function frame(o: {
+    kind: string;
+    badge?: string;
+    title: string;
+    pills: string;
+    picture: string;
+    id: string;
+    body: string;
+    stats: Kind;
+  }): string {
     return `<div class="rh lib"><article class="lib-rc"><header class="lib-rch"><div class="lib-rcp">${o.picture}</div><div class="lib-rct"><span class="lib-eye">${esc(o.kind)}${o.badge ? ' · ' + o.badge : ''}</span><h3>${esc(o.title)}</h3><div class="lib-pills">${o.pills}</div></div><div class="lib-rcb"><button type="button" class="btn sm" data-stats="${o.stats}" data-id="${esc(o.id)}">Statistics</button><button type="button" class="btn sm" data-do="edit">Edit</button><button type="button" class="btn sm ghost icon" data-do="close" aria-label="Close this card">${ico('x', 16)}</button></div></header><div class="lib-rcm">${o.body}</div></article></div>`; // prettier-ignore
   }
   const details = (l: CardLook) =>
@@ -140,7 +170,11 @@ const LibraryCardsLib = (function (root: any) {
       kind: 'Slotcar',
       badge: L.badge(cls),
       title: Rec.carName(car),
-      pills: pill(who) + pill(car.number ? `Usually no. ${car.number}` : '') + pill(car.scale) + pill(car.rtr === 'yes' ? 'Ready to run' : 'Kit build'),
+      pills:
+        pill(who) +
+        pill(car.number ? `Usually no. ${car.number}` : '') +
+        pill(car.scale) +
+        pill(car.rtr === 'yes' ? 'Ready to run' : 'Kit build'),
       picture: l.picture,
       id: car.id,
       stats: 'cars',
@@ -153,7 +187,8 @@ const LibraryCardsLib = (function (root: any) {
       kind: 'Driver',
       badge: l.junior ? '<span class="lib-jr">Junior</span>' : '',
       title: d.name || 'Driver',
-      pills: pill(d.nickname ? `“${d.nickname}”` : '') + pill(d.callsign) + pill(n ? L.plural(n, 'car') : '') + pill(d.retired ? 'Retired' : ''),
+      pills:
+        pill(d.nickname ? `“${d.nickname}”` : '') + pill(d.callsign) + pill(n ? L.plural(n, 'car') : '') + pill(d.retired ? 'Retired' : ''),
       picture: l.picture,
       id: d.id,
       stats: 'drivers',
@@ -200,7 +235,11 @@ const LibraryCardsLib = (function (root: any) {
       head = (id: string, t: string, n = true) => `<th${n ? ' class="lib-n"' : ''} aria-sort="${sort.by === id ? (sort.up ? 'ascending' : 'descending') : 'none'}"><button type="button" class="lib-sort${sort.by === id ? ' on' : ''}" data-sort="${id}">${esc(t)}${sort.by === id ? (sort.up ? ' ↑' : ' ↓') : ''}</button></th>`; // prettier-ignore
     const body = rows.length
       ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr>${head('name', KINDS.find(k => k[0] === kind)![1], false)}${cols.map(c => head(c[0], c[1])).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td><button type="button" class="lib-link" data-stats="${kind}" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button></td>${cols.map(([k, , how, tone]) => `<td class="lib-n${tone && r[k] ? ' ' + tone : ''}">${show(r[k], how)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` // prettier-ignore
-      : L.empty('gauge', q ? 'Nothing found' : 'Nothing to count yet', q ? 'Try another name.' : 'The figures come from the rallies of the club, as soon as runs are accepted.');
+      : L.empty(
+          'gauge',
+          q ? 'Nothing found' : 'Nothing to count yet',
+          q ? 'Try another name.' : 'The figures come from the rallies of the club, as soon as runs are accepted.'
+        );
     return `<div class="rh lib">${L.note('gauge', 'What everybody and every stage did in the rallies of the club.', 'Runs count as soon as they are accepted. Wins, places and gaps count when the result of a rally is final. Practice and simulated rallies never count.')}<div class="lib-strip">${L.seg('kind', KINDS, kind, 'Statistics of')}<label class="lib-find">${ico('search', 15)}<input type="search" data-find placeholder="Find a name" value="${esc(q)}" aria-label="Find a name"></label></div>${body}</div>`; // prettier-ignore
   }
   function perStageTable(b: Book, a: Around, key: 'driverId' | 'carId', id: string): string {

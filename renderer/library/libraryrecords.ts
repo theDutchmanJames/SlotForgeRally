@@ -99,11 +99,12 @@ const LibraryRecordsLib = (function (root: any) {
       who = tn && b.entries.find(e => e.eventId === b.tonight!.eventId && e.entryId === tn.entryId);
     const line = (r: SF.LibraryRecord) =>
       `<li class="${r.current ? 'on' : ''}"><b class="lib-mono${r.current ? ' gold' : ''}">${L.time(r.us)}</b><span class="lib-mono lib-dim">${esc(L.day(r.wall, true))}</span><span><button type="button" class="lib-link" data-event="${esc(r.eventId)}" data-stage="${esc(r.stageId)}">${esc([r.driverName, r.carName].filter(Boolean).join(' · '))}<small>${esc([r.eventName, r.current ? `stands ${L.plural(r.days, 'day')}` : `stood ${L.plural(r.days, 'day')}`, r.byUs ? '−' + (r.byUs / 1e6).toFixed(2) : 'the first', r.provisional ? 'not final yet' : ''].filter(Boolean).join(' · '))}</small></button></span>${r.current ? '<span class="lib-recb">Record</span>' : ''}</li>`; // prettier-ignore
-    const say = tn && rec
-      ? tn.runId === rec.runId && tn.eventId === rec.eventId
+    const say =
+      tn && rec
+        ? tn.runId === rec.runId && tn.eventId === rec.eventId
         ? `Tonight's best is the record: <b>${L.time(tn.us)}</b> ${esc(who?.driverName)}.`
         : `Tonight's best${cls ? ` in ${esc(cls.name)}` : ''}: <b>${L.time(tn.us)}</b> ${esc(who?.driverName)}, ${L.gap(tn.us! - rec.us)} to the record.` // prettier-ignore
-      : '';
+        : '';
     const beaten = list.length - 1;
     return `<section class="lib-box lib-sbox lib-hisbox" id="lib-his"><header>${L.number(at)}<h4>${esc(C.stageName(b, a, v.stageId))} · ${esc(cls?.name || 'overall')}</h4>${L.badge(cls)}<span class="lib-r">${beaten > 0 ? `Beaten ${beaten === 1 ? 'once' : beaten + ' times'}` : ''}</span></header>${v.variant === a.now(v.stageId) ? '' : `<p class="lib-dim lib-pad">${esc(L.variantText(v.variant))}: not how this stage is driven now.</p>`}<ol class="lib-his">${list.map(line).join('')}</ol>${say ? `<p class="lib-quote">${say}</p>` : ''}</section>`; // prettier-ignore
   }
@@ -165,10 +166,12 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
 
   // ---- the archive of rally results ----
   function archive(b: Book, a: Around, q: string): string {
-    const list = [...b.digests].sort((x, y) => (x.event.date < y.event.date ? 1 : -1)).filter(d => {
-      const mine = b.entries.filter(e => e.eventId === d.event.id);
-      return !q.trim() || hit(q, d.event.name, d.event.date, ...mine.flatMap(e => [e.driverName, e.carName]));
-    });
+    const list = [...b.digests]
+      .sort((x, y) => (x.event.date < y.event.date ? 1 : -1))
+      .filter(d => {
+        const mine = b.entries.filter(e => e.eventId === d.event.id);
+        return !q.trim() || hit(q, d.event.name, d.event.date, ...mine.flatMap(e => [e.driverName, e.carName]));
+      });
     const rows = list.map(d => {
       const mine = b.entries.filter(e => e.eventId === d.event.id),
         first = mine.find(e => e.pos === 1),
@@ -195,7 +198,19 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
       ...(t.teams ? [{ id: 'teams', name: 'Teams', season: t.teams }] : [])
     ];
   }
-  function standings(b: Book, o: { champs: readonly Any[]; rulebooks: readonly Any[]; drivers: readonly Any[]; teams: readonly Any[]; classes: readonly Any[]; id: string; table: string }): string { // prettier-ignore
+  function standings(
+    b: Book,
+    o: {
+      champs: readonly Any[];
+      rulebooks: readonly Any[];
+      drivers: readonly Any[];
+      teams: readonly Any[];
+      classes: readonly Any[];
+      id: string;
+      table: string;
+    }
+  ): string {
+    // prettier-ignore
     const rec = o.champs.find(c => c.id === o.id) || o.champs[0];
     if (!rec) return `<div class="rh lib">${L.empty('championship', 'No championship yet', 'Make one in Rally Setup, with a round for each rally.', '<button type="button" class="btn primary" data-do="champs">Open Championships</button>')}</div>`; // prettier-ignore
     const c = b.championship(rec, o.rulebooks),

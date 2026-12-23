@@ -124,7 +124,9 @@ const LibraryStagesLib = (function (root: any) {
     const start = { standing: 'Cars start standing on the light countdown', flying: 'Cars start flying: the clock starts at the first crossing', power: 'The clock starts when the track gets power', manual: 'The clock is started by hand' }[run.startType]; // prettier-ignore
     const end = s.finishByHand ? 'the desk stops it' : s.type === 'pointToPoint' || s.startFinish ? 'it stops at the finish beam' : `it stops at the line after the last lap`; // prettier-ignore
     const max = ` or at ${run.maxTimeSec} s (${Object.hasOwn(Rec.flat(s.overrides), MAX) ? 'its own max time' : 'rulebook'})`;
-    const by = v.device ? ` Timed by ${b(v.device.name)}: ${v.roles.map(r => r.label.toLowerCase()).join(', ')}.` : ' Nothing times it yet.';
+    const by = v.device
+      ? ` Timed by ${b(v.device.name)}: ${v.roles.map(r => r.label.toLowerCase()).join(', ')}.`
+      : ' Nothing times it yet.';
     return `${what} ${start}; ${end},${max}.${by}`;
   }
 
@@ -225,7 +227,9 @@ const LibraryStagesLib = (function (root: any) {
       code = String(d.code || '').trim() || String(d.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase(), // prettier-ignore
       before = e.item ? hardware(e.item).variant : '',
       moved = !!before && before !== v.variant && !!book?.variants(e.item.id).includes(before);
-    const state = !String(d.name || '').trim() ? 'Give it a name' : why || (ready ? 'Ready to time' : away(v) ? `${v.device!.name} is not connected` : v.issues[0]?.text || '');
+    const state = !String(d.name || '').trim()
+      ? 'Give it a name'
+      : why || (ready ? 'Ready to time' : away(v) ? `${v.device!.name} is not connected` : v.issues[0]?.text || '');
     const ri = (id: string, icon: string, title: string, text: string, w = '') =>
       `<button type="button" class="lib-ri" data-to="${id}">${ico(icon, 17)}<span><b>${title}</b><small>${esc(text)}</small></span>${w ? `<span class="w ${w === 'Set' ? 'set' : w === 'Missing' ? 'miss' : 'chg'}">${w}</span>` : ''}</button>`; // prettier-ignore
     const lines = [L.typeName(s.type), lengthText(s), s.surface].filter(Boolean).join(' · ');
@@ -240,8 +244,48 @@ const LibraryStagesLib = (function (root: any) {
 <div class="ss-sheet">${row('Name', 'As people say it.', `<input type="text" class="lib-in" data-f="name" maxlength="80" value="${esc(d.name || '')}" aria-label="Name">`)}
 ${loops ? row(s.type === 'crossover' ? 'Laps' : 'Laps', s.type === 'crossover' && s.crossoverMode === 'double' ? 'Double laps: both lanes once.' : 'How many laps a run is.', step('laps', d.laps ?? s.laps, { min: 1, max: 999, label: 'Laps', unit: s.type === 'crossover' && s.crossoverMode === 'double' ? 'double laps' : 'laps' })) : row('Laps', s.type === 'longLoop' ? 'A long loop is one lap.' : 'A point-to-point is one run from start to finish.', step('laps', 1, { label: 'Laps', off: true }), 'ss-off')}
 ${row('Length', where, step('length', shown, { min: 0, by: 0.1, label: 'Length', unit: s.type === 'crossover' ? `${unit} a lane` : unit }))}
-${s.type === 'crossover' ? row('The two lanes', 'One car crosses over and drives both lanes. Or two cars at once, a lane and a clock each.', L.seg('crossoverMode', [['double', 'One car, both lanes'], ['parallel', 'Two cars, a lane each']], s.crossoverMode, 'The two lanes')) + (s.crossoverMode === 'double' ? row('The car starts on', 'The lane at the start line.', L.seg('crossoverStartLane', [['1', 'Lane 1'], ['2', 'Lane 2']], String(s.crossoverStartLane), 'The car starts on')) : '') : row('Lanes', 'One car at a time, so one lane is driven.', '<span class="lib-mono">1</span>')}
-${row('Surface', 'Shown on screens; used by the tyres when that game system is on.', L.seg('surface', L.SURFACES.map((x): [string, string] => [x, L.cap(x)]), s.surface, 'Surface'))}
+${
+  s.type === 'crossover'
+    ? row(
+        'The two lanes',
+        'One car crosses over and drives both lanes. Or two cars at once, a lane and a clock each.',
+        L.seg(
+          'crossoverMode',
+          [
+            ['double', 'One car, both lanes'],
+            ['parallel', 'Two cars, a lane each']
+          ],
+          s.crossoverMode,
+          'The two lanes'
+        )
+      ) +
+      (s.crossoverMode === 'double'
+        ? row(
+            'The car starts on',
+            'The lane at the start line.',
+            L.seg(
+              'crossoverStartLane',
+              [
+                ['1', 'Lane 1'],
+                ['2', 'Lane 2']
+              ],
+              String(s.crossoverStartLane),
+              'The car starts on'
+            )
+          )
+        : '')
+    : row('Lanes', 'One car at a time, so one lane is driven.', '<span class="lib-mono">1</span>')
+}
+${row(
+  'Surface',
+  'Shown on screens; used by the tyres when that game system is on.',
+  L.seg(
+    'surface',
+    L.SURFACES.map((x): [string, string] => [x, L.cap(x)]),
+    s.surface,
+    'Surface'
+  )
+)}
 ${s.type === 'crossover' ? '' : row('Split beams', 'Extra beams between start and finish, for split times.', step('splits', s.splits, { min: 0, max: 9, label: 'Split beams' }))}
 ${s.splits ? row('Names of the splits', 'Empty: Split 1, Split 2.', `<span class="lib-splits">${Array.from({ length: s.splits }, (_, i) => `<input type="text" class="lib-in sm" data-split="${i}" maxlength="24" value="${esc((d.splitNames || [])[i] || '')}" placeholder="Split ${i + 1}" aria-label="Name of split ${i + 1}">`).join('')}</span>`) : ''}
 ${row('Scale', 'For the speed at scale.', `<input type="text" class="lib-in sm" data-f="scale" maxlength="12" value="${esc(d.scale || '')}" aria-label="Scale">`)}</div>`;
@@ -264,7 +308,9 @@ ${sec('art', 'layers', 'Artwork', 'What the hall TV shows for this stage', art)}
     if (!host || !ed || !host.isConnected) return;
     const on = document.activeElement as HTMLElement | null,
       inside = !!on && host.contains(on),
-      key = inside && (['f', 'split', 'step', 'type', 'seg', 'do', 'to', 'colour', 'rv', 'ra'] as const).find(k => on!.dataset[k] !== undefined),
+      key =
+        inside &&
+        (['f', 'split', 'step', 'type', 'seg', 'do', 'to', 'colour', 'rv', 'ra'] as const).find(k => on!.dataset[k] !== undefined),
       sel = key && `[data-${key}="${CSS.escape(on!.dataset[key]!)}"]${on!.dataset.v ? `[data-v="${CSS.escape(on!.dataset.v)}"]` : ''}${on!.dataset.by ? `[data-by="${on!.dataset.by}"]` : ''}`, // prettier-ignore
       top = document.scrollingElement?.scrollTop;
     host.innerHTML = html();
@@ -293,7 +339,8 @@ ${sec('art', 'layers', 'Artwork', 'What the hall TV shows for this stage', art)}
     } else if (key === 'ownMax') over(MAX, raw ? Rules.resolve(null).cfg.run.maxTimeSec : undefined);
     else if (key === 'start') over(START, raw === Rules.resolve(null).cfg.run.startType ? undefined : raw);
     else if (key === 'startFinish') d.startFinish = raw ? 'yes' : '';
-    else if (key === 'code') d.code = String(raw).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase(); // prettier-ignore
+    else if (key === 'code')
+      d.code = String(raw).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 3).toUpperCase(); // prettier-ignore
     else d[key] = String(raw);
   }
   function change(ev: Event) {

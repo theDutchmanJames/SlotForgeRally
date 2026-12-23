@@ -747,7 +747,7 @@ function openForm(e: string, item?: any, preset?: any) {
       ...sheetCtx,
       item,
       values: formValues,
-      book: () => LibraryBook.load(),
+      book: async () => LibraryBook.load(),
       act: async (act: string) => {
         if (!item) return;
         // (2.4.0 review) the More menu closes the form: what was typed and not saved is asked about first

@@ -189,7 +189,9 @@ const LibraryBookLib = (function (root: any) {
     /** personal bests, fastest first: of a driver, a car, a stage */
     const bests = (f: { driverId?: string; carId?: string; stageId?: string; practice?: boolean }) =>
       (f.practice ? src.practice || [] : src.bests)
-        .filter(b => (!f.driverId || b.driverId === f.driverId) && (!f.carId || b.carId === f.carId) && (!f.stageId || b.stageId === f.stageId)) // prettier-ignore
+        .filter(
+          b => (!f.driverId || b.driverId === f.driverId) && (!f.carId || b.carId === f.carId) && (!f.stageId || b.stageId === f.stageId)
+        ) // prettier-ignore
         .sort((a, b) => a.us - b.us);
     const entriesOf = (key: 'driverId' | 'carId', id: string) =>
       entries.filter(e => e[key] === id).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.no - b.no));

@@ -75,7 +75,9 @@ const LibraryPagesLib = (function (root: any) {
     async standings(box, mine) {
       const [b, champs, rulebooks, drivers, teams] = await Promise.all([read(), app().list('championships'), app().list('rulebooks'), referenceList('drivers'), referenceList('teams')]); // prettier-ignore
       // (the newest first; a championship of lap races has no rulebook and no rally in it)
-      const list = champs.filter((c: Any) => c.rulebookId || (c.rounds || []).some((r: Any) => r.event) || (c.given || []).length).reverse();
+      const list = champs
+        .filter((c: Any) => c.rulebookId || (c.rounds || []).some((r: Any) => r.event) || (c.given || []).length)
+        .reverse();
       if (mine()) box.innerHTML = failed(b) + LibraryRecords.standings(b, { champs: list, rulebooks, drivers, teams, classes: state.refs.raceclasses || [], ...at.champ }); // prettier-ignore
     },
     async statistics(box, mine) {
@@ -161,7 +163,8 @@ const LibraryPagesLib = (function (root: any) {
     const b = (ev.target as HTMLElement).closest('button');
     if (!b || b.disabled) return undefined;
     const x = b.dataset;
-    if (x.event) return RallyResults.open({ eventId: x.event, ...(x.stage ? { page: 'stage' as const, stage: stageNo(x.event, x.stage) } : {}) });
+    if (x.event)
+      return RallyResults.open({ eventId: x.event, ...(x.stage ? { page: 'stage' as const, stage: stageNo(x.event, x.stage) } : {}) });
     if (x.card) return go(x.card, { id: x.id });
     if (x.stats) return go('statistics', { kind: x.stats, id: x.id });
     if (x.logo) return logo(x.logo, box);
@@ -173,9 +176,11 @@ const LibraryPagesLib = (function (root: any) {
     }
     if (x.cell) at.book.at = { stageId: x.cell, variant: x.variant || '', classId: x.class || '' };
     else if (x.only) at.book.only = x.only as 'all';
-    else if (x.sort) at.stats.sort = { by: x.sort, up: at.stats.sort.by === x.sort ? !at.stats.sort.up : x.sort === 'name' || x.sort === 'gap' || x.sort === 'record' || x.sort === 'avg' }; // prettier-ignore
+    else if (x.sort)
+      at.stats.sort = { by: x.sort, up: at.stats.sort.by === x.sort ? !at.stats.sort.up : x.sort === 'name' || x.sort === 'gap' || x.sort === 'record' || x.sort === 'avg' }; // prettier-ignore
     else if (x.seg === 'context') at.book = { ...at.book, practice: x.v === 'practice', at: null };
-    else if (x.seg === 'kind') at.stats = { ...at.stats, kind: x.v as Kind, id: '', q: '', sort: x.v === 'tracks' ? { by: 'runs', up: false } : { by: 'stageWins', up: false } }; // prettier-ignore
+    else if (x.seg === 'kind')
+      at.stats = { ...at.stats, kind: x.v as Kind, id: '', q: '', sort: x.v === 'tracks' ? { by: 'runs', up: false } : { by: 'stageWins', up: false } }; // prettier-ignore
     else if (x.seg === 'variant') at.stats.variant = x.v || '';
     else if (x.seg === 'table') at.champ.table = x.v || '';
     else if (x.do === 'stats-back') at.stats.id = '';
