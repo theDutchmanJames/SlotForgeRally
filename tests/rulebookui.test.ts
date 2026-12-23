@@ -68,6 +68,23 @@ test('awards and the scrutineering list can be changed and added to', () => {
   v = UI.addItem(UI.addItem(v, 'control.checklist'), 'control.checklist');
   assert.equal(new Set(v['control.checklist'].map((x: { id: string }) => x.id)).size, v['control.checklist'].length, 'every check has its own id'); // prettier-ignore
 });
+test('a section the club never uses is left out of the list; one that does something stays as a line', () => {
+  assert.deepEqual(W.hiddenOf(['control', 'run', 'nothing', 'awards']), ['awards', 'control'], 'how a run goes can never be hidden');
+  assert.deepEqual(W.hiddenOf(null), []);
+  const rail = (hidden: string[], values = {}, more = {}) => UI.railHtml(view(values, { hidden, ...more }), []),
+    has = (html: string, g: string) => html.includes(`data-do="group" data-id="${g}"`);
+  assert.equal(rail([]).match(/data-do="group"/g).length, W.GROUPS.length, 'nothing is hidden until the club says so');
+  const off = rail(['control', 'powerStage']);
+  assert.ok(!has(off, 'control') && !has(off, 'powerStage') && has(off, 'champ'));
+  assert.match(plain(off), /Choose the sections 2 hidden/);
+  const on = rail(['control', 'powerStage'], { 'control.parcFerme': true });
+  assert.ok(has(on, 'control') && !has(on, 'powerStage'));
+  assert.match(plain(on), /Hidden, but switched on Parc fermé & scrutineering On/);
+  assert.match(plain(rail(['champ'], { 'champ.points': [9] })), /switched on Championship On/);
+  // the rules of one stage have their own short list
+  assert.ok(!rail(['penalties'], {}, { stage: true }).includes('data-do="sections"'));
+  assert.equal(UI.mainHtml(view({}, { mode: 'sections', hidden: ['awards'] }), 'x').match(/type="checkbox"[^>]*checked|aria-checked="true"/g).length, W.CAN_HIDE.length - 1); // prettier-ignore
+});
 test('the differences and the plain words come from the engine', () => {
   const v = view({ 'run.maxTimeSec': 90 });
   assert.match(plain(UI.diffHtml(v, 'Ours')), /1 difference.*Max time per stage 120 s 90 s/);

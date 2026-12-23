@@ -89,6 +89,8 @@ declare namespace SF {
     phoneServiceNow?: boolean;
     /** My car shows what the game systems did to the runs of the car (default off; always on with phoneService) */
     phoneEffects?: boolean;
+    /** the sections of a rulebook this club never uses: left out of the editor (RulebookWords.hiddenOf) */
+    hiddenRules?: string[];
     // views and screens
     dbView?: string;
     directorView?: string;

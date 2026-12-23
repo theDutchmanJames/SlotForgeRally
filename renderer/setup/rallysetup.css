@@ -136,3 +136,4 @@ html .rq .ru-plist>button{position:relative;display:grid;gap:1px;width:100%;padd
 .ru-sa{display:grid;place-items:center;grid-template-rows:100%;flex:none;width:52px;height:30px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,var(--panel))}.ru-sa>svg{width:100%;height:26px}.ru-sa>img{width:100%;height:100%;object-fit:cover}
 html .rq .ru-plist>button:has(>.ru-sa){grid-template-columns:auto minmax(0,1fr);column-gap:9px}.ru-plist>button>.ru-sa{grid-row:1/3;align-self:center}
 .ru-stpic{display:grid;place-items:center;grid-template-rows:100%;width:100%;height:64px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--sc) 14%,var(--panel))}.ru-stpic>svg{width:100%;height:56px}.ru-stpic>img{width:100%;height:100%;object-fit:cover}
+.rq .rq-rail .ru-line{min-height:34px;padding-block:5px;font-size:12.5px;color:var(--muted)}

@@ -108,12 +108,14 @@ const RulebookWordsLib = (function (root: any) {
     'timing.display': 'Rounded: 42.315 is 42.32. Cut off: 42.315 is 42.31.',
     'timing.totals': 'As shown: the sums on the screen always add up.',
     'timing.longTimes': 'Totals over a minute.',
-    'timing.practiceRecords': 'Practice runs never set event records.',
+    'timing.practiceRecords':
+      'Not kept: practice with this rulebook gives no practice bests in the Record Book. Your own personal bests stay.',
     'groups.mode': 'Golf: every group on another stage, and one stage further each slot.',
     'groups.slotMin': 'A stage can have its own length.',
     'groups.perCarSec': 'Practice and run together; used to see whether a slot is long enough.',
     'groups.make': 'At random is a draw that can be repeated and checked.',
     'results.tieBreaks': 'The first one that decides counts.',
+    'results.gapsTo': 'The gap columns on the Results pages and in the printed report.',
     'results.finalAfter': 'Until then every screen says provisional.',
     'results.whileRunning': 'How the table compares cars before everybody has run everything.',
     'entries.classes': 'From Rally Setup, Classes.',
@@ -227,6 +229,19 @@ const RulebookWordsLib = (function (root: any) {
       : `${plural(at('show').length, 'system')} shown, none on the clock`;
     return say[0].toUpperCase() + say.slice(1);
   };
+  // ---- the sections a club never uses ----
+  // (how a run goes, the times, the result and the classes are in every rally)
+  const CAN_HIDE = ['groups', 'penalties', 'awards', 'powerStage', 'champ', 'control', 'game'];
+  const hiddenOf = (setting: unknown): string[] => (Array.isArray(setting) ? CAN_HIDE.filter(g => setting.includes(g)) : []);
+  /** whether a section does something in this rulebook: then hiding it leaves a line, so nobody is surprised by a rule nobody sees */
+  function isOn(group: string, c: Cfg): boolean {
+    if (group === 'groups') return c.groups.mode !== 'none';
+    if (group === 'awards') return c.awards.some(a => a.on);
+    if (group === 'powerStage') return c.powerStage.on;
+    if (group === 'control') return c.control.scrutineering || c.control.parcFerme;
+    if (group === 'game') return Object.values(c.game).some(x => 'mode' in x && x.mode !== 'off');
+    return [...changedIn(c)].some(p => Rules.field(p)!.group === group);
+  }
   // what a group says in one line
   function status(group: string, c: Cfg): string {
     const g = c.groups,
@@ -291,7 +306,7 @@ const RulebookWordsLib = (function (root: any) {
     return { record: Rec.rulebookRecord(rulebook, name), warnings };
   }
 
-  const api = { GROUPS, SIMPLE, HINTS, UNIT, applies, needs: (path: string) => NEEDS[path]?.[0] || '', stepOf, rows, find, cfgOf, chips, changedIn, status, cardRows, plain, toFile, fromFile }; // prettier-ignore
+  const api = { GROUPS, SIMPLE, HINTS, UNIT, applies, needs: (path: string) => NEEDS[path]?.[0] || '', stepOf, rows, find, cfgOf, chips, changedIn, CAN_HIDE, hiddenOf, isOn, status, cardRows, plain, toFile, fromFile }; // prettier-ignore
   root.RulebookWords = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
