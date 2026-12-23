@@ -37,6 +37,7 @@ const NEW = [
   'stagebinding.js',
   'rallysample.js',
   'rallyover.js',
+  'stagelights.js',
   'gamewidgets.js',
   'hall/halltext.js',
   'rallywidgets.js',
