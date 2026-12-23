@@ -236,7 +236,7 @@ const ctx = vm.createContext({
     }
   }
 });
-ctx.HomePage = { render: async () => {} };
+ctx.HomePage = { render: async () => {}, tellPick: () => {} };
 ctx.__ready = true;
 ctx.window = ctx;
 ctx.innerWidth = 1280;

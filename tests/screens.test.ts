@@ -256,6 +256,7 @@ const listeners: Record<string, FakeListener[]> = {};
 ctx.window = ctx;
 // The cards of the rally Home are tested in rallyhome.test.ts; here it is only its header, drawn by the same function as in home/homepage.ts.
 ctx.HomePage = {
+  tellPick: () => {},
   status: () => ({ name: '', running: false, stages: 0, timed: 0, timing: [], next: [], network: [], foot: '' }),
   statusGo: () => false,
   render: async (el: { innerHTML: string }) => {

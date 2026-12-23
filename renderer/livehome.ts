@@ -16,6 +16,8 @@ const LiveHomeLib = (function (root: any) {
       return { name, date, at: first, line: first !== null && first <= wall ? 'The rally is about to start' : '' };
     }
     if (!next) return null;
+    if (next.stage)
+      return { name: next.name, date: next.date, at: null, line: next.stage === 'over' ? 'The rally is over' : 'The rally is under way' };
     return {
       name: next.name,
       date: next.date,

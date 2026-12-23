@@ -599,7 +599,8 @@ function tellMain(channel: string, ...payload: unknown[]): boolean {
 }
 // (what the page home of a live screen says; the rally storage is there after registerRallyHandlers)
 let rallyStorage: { read(kind: string, ...args: unknown[]): Promise<unknown> };
-const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext({ read: (kind: string, ...args: unknown[]) => rallyStorage.read(kind, ...args), openId: () => rallyHub.eventId() }); // prettier-ignore
+let homePicked = ''; // (the rally that is picked on Home)
+const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext({ read: (kind: string, ...args: unknown[]) => rallyStorage.read(kind, ...args), openId: () => rallyHub.eventId(), pickedId: () => homePicked }); // prettier-ignore
 let livePaused = false; // (Pause all playlists)
 function createLiveScreens() {
   const L = require('./livewindows'),
@@ -726,6 +727,15 @@ function registerLiveScreenHandlers() {
       if (!mainWin || mainWin.isDestroyed()) return; // (its last message while the app closes)
       own(e);
       rallyHub.push(m);
+    })
+  );
+  // the rally that is picked on Home
+  ipcMain.on(
+    'home:picked',
+    safe('home:picked', (e: Electron.IpcMainEvent, id: unknown) => {
+      if (!mainWin || mainWin.isDestroyed()) return;
+      own(e);
+      homePicked = typeof id === 'string' ? id.slice(0, 100) : '';
     })
   );
   // which rally is open, and the cars on its stages

@@ -9,9 +9,10 @@ const NOW = new Date(2026, 11, 22, 18, 0).getTime(),
 
 function club(list: Any[], open = '') {
   const asked: string[] = [],
-    box = { now: NOW, open, fail: null as Any };
+    box = { now: NOW, open, picked: '', fail: null as Any };
   const next = createNext({
     openId: () => box.open,
+    pickedId: () => box.picked,
     now: () => box.now,
     read: async (kind: string, id: Any) => {
       asked.push(kind);
@@ -45,6 +46,34 @@ test('the rally that is open comes first; without a rally there is none; many sc
   c.box.open = '';
   assert.equal((await c.next()).rally.id, 'a');
   assert.equal((await club([]).next()).rally, null);
+});
+test('tonight: the rally that is picked on Home, else the one that has begun; not a picked one of another day', async () => {
+  const list = [
+      { id: 'early', name: 'Early', date: '2026-12-22', startWall: at(19), startAt: at(19) },
+      { id: 'late', name: 'Late', date: '2026-12-22', startWall: at(21), startAt: at(21) },
+      { id: 'far', name: 'Far', date: '2026-12-29' }
+    ],
+    c = club(list);
+  assert.equal((await c.next()).rally.id, 'early');
+  c.box.picked = 'late';
+  assert.equal((await c.next()).rally.id, 'late', 'at once: the look of a moment ago is for another choice');
+  c.box.picked = 'far';
+  assert.equal((await c.next()).rally.id, 'early');
+  c.box.open = 'far';
+  assert.equal((await c.next()).rally.id, 'far', 'open in Hall Control');
+  const night = club([...list, { id: 'shut', name: 'Shut', date: '2026-12-21', state: 'running', summary: { runsDone: 12 }, lastRunAt: at(23, 40, 21) }]); // prettier-ignore
+  night.box.now = at(0, 20);
+  const r = (await night.next()).rally;
+  assert.deepEqual([r.id, r.stage], ['shut', 'going'], 'closed half way, after midnight');
+  assert.deepEqual([Home.model(null, r, night.box.now).at, Home.model(null, r, night.box.now).line], [null, 'The rally is under way']);
+  const over = club([
+    { id: 'o', name: 'O', date: '2026-12-22', state: 'provisional', summary: { runsDone: 20 } },
+    { ...list[1], simulated: true }
+  ]);
+  assert.equal((await over.next()).rally.stage, 'over');
+  assert.equal(Home.model(null, (await over.next()).rally, NOW).line, 'The rally is over');
+  const old = club([{ id: 'left', name: 'Left', date: '2026-12-05', state: 'running', summary: { runsDone: 3 } }, list[2]]);
+  assert.equal((await old.next()).rally.id, 'far', 'one that was left open weeks ago is not tonight');
 });
 test('the old JSON database has no rallies; another fault is told, and the next look asks again', async () => {
   const c = club([{ id: 'a', name: 'A', date: '2026-12-22' }]);

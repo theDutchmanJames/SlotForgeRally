@@ -312,6 +312,7 @@ contextBridge.exposeInMainWorld(
     },
     // (a live window: its own settings, and what it shows now)
     screenMine: () => call('screens:mine'),
+    homePicked: id => ipcRenderer.send('home:picked', id), // the rally that is picked on Home ('': none), for the page home of a live screen
     screenNext: () => call('screens:next'), // the next rally, for the page home of a live screen
     screenShown: shown => ipcRenderer.send('screens:shown', shown),
     onScreenSet: f => {

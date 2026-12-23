@@ -251,6 +251,8 @@ declare namespace SF {
     onScreens(f: any): any;
     /** asks 'screens:mine' */
     screenMine(): Promise<any>;
+    /** sends 'home:picked' */
+    homePicked?(id: any): void;
     /** asks 'screens:next' */
     screenNext(): Promise<any>;
     /** sends 'screens:shown' */

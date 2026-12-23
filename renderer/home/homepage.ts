@@ -22,6 +22,13 @@ const HomePageLib = (function (root: any) {
     }
   };
 
+  /** the rally that is picked on the card ('': none). The live screens with the page "home" name the same one */
+  function pick(id: string) {
+    keep(PICK_KEY, id);
+    tellPick();
+  }
+  const tellPick = () => typeof api !== 'undefined' && api.homePicked?.(keep(PICK_KEY));
+
   let page: HTMLElement | null = null,
     data: Data | null = null,
     grid: SF.HomeGrid | null = null,
@@ -555,7 +562,7 @@ const HomePageLib = (function (root: any) {
     }
     if (!(await timingOk(d))) return;
     await HallControl.openStored(d.scene!.event.id);
-    keep(PICK_KEY, '');
+    pick('');
     await toHall();
   }
   const goRecords = async (sub: string) => {
@@ -661,7 +668,7 @@ const HomePageLib = (function (root: any) {
     await api.update('championships', rec.id, {
       rounds: rec.rounds.map((r: Rec, i: number) => (i + 1 === n ? { ...r, event: made.id } : r))
     });
-    keep(PICK_KEY, made.id);
+    pick(made.id);
     await openEvent(made.id);
   }
   async function demo() {
@@ -671,7 +678,7 @@ const HomePageLib = (function (root: any) {
   async function removeDemo(eventId: string) {
     const r = await api.rallyEventRemove({ saveKey: `${eventId}:remove:${Date.now()}`, eventId });
     if (!r.ok) throw new Error(r.error || 'It was not deleted.');
-    if (keep(PICK_KEY) === eventId) keep(PICK_KEY, '');
+    if (keep(PICK_KEY) === eventId) pick('');
     await again();
   }
   async function pickRally(button: HTMLElement) {
@@ -692,7 +699,7 @@ const HomePageLib = (function (root: any) {
         else if (id === 'all') void RallyResults.open({ page: 'rallies' });
         else if (id === 'edit') void openEvent(now!);
         else {
-          keep(PICK_KEY, id.slice(2));
+          pick(id.slice(2));
           void again();
         }
       }
@@ -882,13 +889,15 @@ const HomePageLib = (function (root: any) {
       data?.scene ? { button: StartCard.button(data).text, name: data.scene.event.name } : { button: 'Start the rally', name: '' },
     /** a rally on the card (from Find) */
     async show(eventId: string) {
-      keep(PICK_KEY, eventId);
+      pick(eventId);
       keep(MODE_KEY, '');
       state.tab = 'home';
       await again();
     },
     /** the rally that was picked for the card */
     picked: () => keep(PICK_KEY) || null,
+    /** says it to the live screens (when the app opens) */
+    tellPick,
     /** what Home was drawn from last (for the checks) */
     data: () => data
   };

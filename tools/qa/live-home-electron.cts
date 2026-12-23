@@ -110,6 +110,11 @@ async function check(win: Electron.BrowserWindow) {
   await shot(tv, 'rally-window-light');
   bar.setContentSize(1080, 1920);
   await shot(bar, 'rally-browser-upright');
+
+  // ---- a second rally of today that is picked on Home: the screens name that one ----
+  await run(`const now=Date.now(),e=HallDemo.event(now+8500000);Object.assign(e,{id:'next2',name:'Second Rally of the Day',simulated:false,state:'setup',startWall:now+8500000,date:(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date(now))});
+    const r=await api.rallyEventSave({saveKey:'next2',context:'event',event:e});if(!r.ok)throw Error(r.error);await HomePage.show('next2');`); // prettier-ignore
+  for (const w of [tv, bar]) await until('the picked rally', async () => /SECOND RALLY OF THE DAY/i.test(await words(w)));
   assert.deepEqual(errors, [], 'no errors on the console');
 }
 require('../../app/main.js');

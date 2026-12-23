@@ -133,6 +133,8 @@ declare namespace SF {
     date: string;
     /** the planned start; null: only the day is known */
     at: number | null;
+    /** it has begun, and its hall is closed: under way, or every run is in; left out: it has not begun */
+    stage?: 'going' | 'over';
     /** its rules in words, as [heading, text] (RulebookWords.plain) */
     words?: [string, string][];
   }
