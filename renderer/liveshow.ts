@@ -43,16 +43,27 @@ const LiveShowLib = (function (root: any) {
   // the club's designs of a chart and of a leaderboard's rows, and its picture sets: a widget finds its own by id, as on the race screen
   let designs: Record<'chartDesigns' | 'rowDesigns' | 'imageSets', unknown[]> = { chartDesigns: [], rowDesigns: [], imageSets: [] };
   const isRally = (l: SF.WidgetLayout) => l.widgets.length > 0 && RallyEditor.isRally(l);
+  // On a very busy computer the storage can have too many questions waiting. It says so at once, and has room again a moment later: asked again, as a
+  // screen would else go without the club's layouts and charts until it is loaded again.
+  async function read(kind: Parameters<typeof api.list>[0], left = 5): Promise<unknown[]> {
+    try {
+      return await api.list(kind);
+    } catch (e) {
+      if (!left || !/queue is full/.test(String(e))) throw e;
+      await new Promise(r => setTimeout(r, 200 * (6 - left)));
+      return read(kind, left - 1);
+    }
+  }
   /** reads the club's own layouts (Customization), which are used when they hold rally widgets, and its designs */
   async function load(): Promise<void> {
     try {
-      stored = ((await api.list('layouts')) as unknown as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
+      stored = ((await read('layouts')) as SF.WidgetLayout[]).filter(l => l && Array.isArray(l.widgets) && isRally(l));
     } catch (e) {
       console.error('The layouts could not be read:', e);
     }
     try {
       // (a phone or browser may not read the picture sets: they are drawn without)
-      const [chartDesigns, rowDesigns, imageSets] = await Promise.all([api.list('chartdesigns'), api.list('rowdesigns'), api.web ? [] : api.list('imagesets')]), // prettier-ignore
+      const [chartDesigns, rowDesigns, imageSets] = await Promise.all([read('chartdesigns'), read('rowdesigns'), api.web ? [] : read('imagesets')]), // prettier-ignore
         now = { chartDesigns, rowDesigns, imageSets } as typeof designs;
       // (the same objects as long as nothing changed: a chart that is drawn is kept by its design)
       if (JSON.stringify(now) !== JSON.stringify(designs)) designs = now;

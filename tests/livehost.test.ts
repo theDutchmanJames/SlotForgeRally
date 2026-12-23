@@ -140,3 +140,23 @@ test('the small pictures: one that fails does not keep the others from being dra
   assert.deepEqual(drawn, ['large', 'large', 'large', 'small']);
   assert.equal(said.mock.callCount(), 1);
 });
+
+test('designs that the storage has no room for at that moment are asked for again; another fault is not', async t => {
+  const said = t.mock.method(console, 'error', () => {}),
+    had = g.api.list,
+    asked: Any = {};
+  g.api.list = async (e: string) => {
+    asked[e] = (asked[e] || 0) + 1;
+    if (e === 'chartdesigns' && asked[e] < 3) throw new Error('SQLite request queue is full.');
+    return e === 'chartdesigns' ? [{ id: 'busy' }] : [];
+  };
+  await Show.load();
+  assert.deepEqual([Show.designs().chartDesigns, asked.chartdesigns, said.mock.callCount()], [[{ id: 'busy' }], 3, 0]);
+  g.api.list = async (e: string) => {
+    asked[e]++;
+    throw new Error('no such list');
+  };
+  await Show.load();
+  assert.deepEqual([Show.designs().chartDesigns, asked.chartdesigns, said.mock.callCount()], [[{ id: 'busy' }], 4, 2]); // (what was read before stays)
+  g.api.list = had;
+});
