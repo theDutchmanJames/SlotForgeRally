@@ -124,14 +124,20 @@ const RunReviewLib = (function (root: any) {
   }
   const lateButtons = (d: Draft, first: SF.RallyFirst | null) =>
     first
-      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early).map(([was, t]) => `<button type="button" class="btn sm" data-late="${was}" aria-pressed="${d.mode === 'more' && d.more === was}">${t}</button>`).join('')}</p>`
+      ? `<p class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early)
+          .map(
+            ([was, t]) =>
+              `<button type="button" class="btn sm" data-late="${was}" aria-pressed="${d.mode === 'more' && d.more === was}">${t}</button>`
+          )
+          .join('')}</p>`
       : '';
   function story(x: Detail, cfg: SF.RallyStageCfg): string {
     const missed = points(x, cfg).find(p => p.state === 'missed'),
       a = attemptOf(x),
       flags = D.flagsText(a?.timing?.flags || []);
     if (!a) return 'There is no run of this car on this stage yet: type its time.';
-    if (a.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort')) return flags[0].toUpperCase() + flags.slice(1) + '.';
+    if (a.timing?.flags.some(f => f === 'lateStart' || f === 'lapAfterEarly' || f === 'lapShort'))
+      return flags[0].toUpperCase() + flags.slice(1) + '.';
     if (missed) {
       const name = missed.name.replace(/^./, c => c.toUpperCase());
       return a.timing?.end === 'finished' ? `${name} never saw the car; the finish did, so the time counts.` : `${name} never saw the car, so the run could not close by itself: type the time.`; // prettier-ignore

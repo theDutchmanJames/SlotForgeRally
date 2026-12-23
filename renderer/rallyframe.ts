@@ -420,7 +420,12 @@ const RallyFrameLib = (function (root: any) {
         plan = w.points.get(d.stage)!,
         running = d.state === 'Running',
         ended = !running && !!result && ['Finished', 'MaxTime', 'DNF'].includes(d.state),
-        a = d.commands.includes('startWas') && hall.runs().find(r => r.runId === d.runId)?.attempts.find(x => x.n === d.attempt),
+        a =
+          d.commands.includes('startWas') &&
+          hall
+            .runs()
+            .find(r => r.runId === d.runId)
+            ?.attempts.find(x => x.n === d.attempt),
         first = a ? R.firstOf(a, hall.cfgOf(d.stage)) : null;
       const cum = new Map(t ? R.points(t).map(x => [x.key, x.cumUs]) : []),
         gaps = new Map(d.live?.leader?.points.map(x => [x.key, x.deltaUs]) || []),

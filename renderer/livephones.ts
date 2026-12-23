@@ -548,7 +548,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const v = viewOf(),
         s = v && deskFor(v);
       if (!s) return;
-      if (s.run?.entryId !== d.car || String(s.run?.attempt) !== d.attempt) return say('This stage moved on: look again before you press.', true);
+      if (s.run?.entryId !== d.car || String(s.run?.attempt) !== d.attempt)
+        return say('This stage moved on: look again before you press.', true);
       return send(s, ['startWas'], { was: d.was as 'start' | 'lap', attempt: Number(d.attempt) });
     }
     // a service card of a racer: accept or refuse the one that is shown

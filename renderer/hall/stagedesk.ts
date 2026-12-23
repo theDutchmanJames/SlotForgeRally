@@ -105,7 +105,9 @@ const StageDeskLib = (function (root: any) {
     const a = sc.run(d.runId)?.attempts.find(x => x.n === d.attempt),
       first = a && R.firstOf(a, sc.cfgOf(d.stage));
     if (!first) return '';
-    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early).map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${first.was === was}">${t}</button>`).join('')}</span>`;
+    return `<span class="rh-late" role="group" aria-label="The first crossing of the line">${T.firstSaid(first.early)
+      .map(([was, t]) => `<button type="button" class="btn sm" data-was="${was}" aria-pressed="${first.was === was}">${t}</button>`)
+      .join('')}</span>`;
   }
   const upper = (s: string) => s.replace(/^./, c => c.toUpperCase());
 
