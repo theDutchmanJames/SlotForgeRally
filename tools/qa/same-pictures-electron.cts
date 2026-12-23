@@ -163,6 +163,14 @@ else {
           await run(`state.tab='settings';state.settingsSub='hardware';state.hwSub='${hw}';await render();`);
           await shot(win, 'hardware-' + hw);
         }
+        // the forms of the database, of the first record of each kind
+        await run(`state.tab='database';state.sub='drivers';await render();`);
+        for (const e of ['tracks', 'drivers', 'slotcars', 'teams', 'raceclasses', 'championships']) {
+          await run(`openForm('${e}',(await api.list('${e}')).sort((a,b)=>a.id<b.id?-1:1)[0]||null);`);
+          await wait(300);
+          await shot(win, 'form-' + e);
+          await run(`document.getElementById('dlg').open&&document.getElementById('dlg').close();`);
+        }
         // the widget editor on every ready-made layout, with the first widget chosen
         await run(`state.tab='custom';state.customSub='layouts';await render();`);
         await wait(600);

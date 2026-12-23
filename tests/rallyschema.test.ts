@@ -10,7 +10,6 @@ const schema = require('../schema.js'),
   Database = require('../db'),
   Rules = require('../renderer/rally/rulebook.js'),
   Ev = require('../renderer/rally/event.js'),
-  Rot = require('../renderer/rally/rotation.js'),
   Champ = require('../renderer/rally/championship.js'),
   LapChamp = require('../renderer/championship.js'),
   R = require('../renderer/rallyrecords.js'),
@@ -215,12 +214,11 @@ function form(e: string, item: Any = null, other: Any = {}) {
 }
 const build = (f: Any, more: Any = {}) => ({ ...Object.fromEntries(f.fields.map((x: Any) => [x.key, f.value(x)])), ...more });
 
-test('the fields of a rulebook: every rule has a control, and gives back what the engine takes', () => {
-  const f = form('rulebooks');
-  for (const x of f.fields) assert.match(f.html(x), /<(input|select|table|span)/, x.key);
-  assert.deepEqual(R.differences({ id: 'n', name: 'N', ...build(f) }), [], 'a new rulebook is the default one');
-  const set = (key: string, at: string, v: unknown) => assert.ok(f.act(key, at, v), key),
-    value = (key: string) => f.value({ key });
+test('a rule of a rulebook: every one has a control, and gives back what the engine takes', () => {
+  const now: Any = Object.fromEntries(Rules.SCHEMA.map((f: Any) => [f.path, plain(Rules.get(Rules.DEFAULT, f.path))]));
+  for (const f of Rules.SCHEMA) assert.match(Forms.ruleHtml(f, now[f.path], '', refs()), /<(input|select|table|span)/, f.path);
+  assert.deepEqual(R.differences({ id: 'n', name: 'N', ...now }), [], 'a new rulebook is the default one');
+  const set = (key: string, at: string, v: unknown) => void (now[key] = Forms.ruleSet(Rules.field(key), now[key], at, v, refs()));
   set('run.maxTimeSec', '', '90');
   set('timing.dp', '', '3');
   set('control.scrutineering', '', 'true');
@@ -236,25 +234,24 @@ test('the fields of a rulebook: every rule has a control, and gives back what th
   set('game.fuel.useLPerScaleKm', 'each', null);
   set('game.fuel.useLPerScaleKm', 'kmodern', '6');
   set('game.tyres.table', 'gravelSoft.wet', '7');
-  assert.deepEqual([value('run.maxTimeSec'), value('timing.dp'), value('control.scrutineering'), value('run.lights.randomDelayMs')], [90, 3, true, [500, 2500]]); // prettier-ignore
-  assert.deepEqual(value('results.tieBreaks'), ['stage1', 'lastStage', 'shared'], 'shared stays the last one');
-  assert.deepEqual(value('entries.classes').map((c: Any) => c.id), ['classic', '80s90s']); // prettier-ignore
-  assert.deepEqual([value('penalties.own'), value('champ.points')[0], value('awards')[0].on], [[{ label: 'Cut a corner', sec: 10 }], 30, false]); // prettier-ignore
-  assert.deepEqual([value('game.fuel.useLPerScaleKm').modern, value('game.fuel.useLPerScaleKm').default], [6, 4.5]);
+  assert.deepEqual([now['run.maxTimeSec'], now['timing.dp'], now['control.scrutineering'], now['run.lights.randomDelayMs']], [90, 3, true, [500, 2500]]); // prettier-ignore
+  assert.deepEqual(now['results.tieBreaks'], ['stage1', 'lastStage', 'shared'], 'shared stays the last one');
+  assert.deepEqual(now['entries.classes'].map((c: Any) => c.id), ['classic', '80s90s']); // prettier-ignore
+  assert.deepEqual([now['penalties.own'], now['champ.points'][0], now.awards[0].on], [[{ label: 'Cut a corner', sec: 10 }], 30, false]); // prettier-ignore
+  assert.deepEqual([now['game.fuel.useLPerScaleKm'].modern, now['game.fuel.useLPerScaleKm'].default], [6, 4.5]);
   // the engine takes all of it as it is
-  const { rulebook, warnings } = Rules.clean(R.flat(build(f)));
+  const { rulebook, warnings } = Rules.clean(R.flat(now));
   assert.deepEqual(warnings, []);
   assert.deepEqual([rulebook.champ.points[0], rulebook.game.tyres.table.gravelSoft.wet, rulebook.penalties.own[0].sec], [30, 7, 10]);
-  assert.match(f.html({ key: 'run.maxTimeSec', type: 'rallyrule' }), /Default: 120/);
-  // the form says what differs, in all and per part
-  const said = f.words('rulebooks', { name: 'N' });
-  assert.match(said.say.map((x: Any) => x.t).join(''), /^The Default rulebook with \d+ other rules: /);
-  assert.deepEqual([said.ready.ok, said.rail.timing.rail, said.rail.powerStage.rail], [true, '1 rule changed', 'As the Default']); // prettier-ignore
-  assert.equal(form('rulebooks').words('rulebooks', { name: '' }).ready.text, 'Give it a name');
-  // an empty number is the default again, a word that is typed changes nothing else
+  // an empty number is the default again
   set('run.maxTimeSec', '', '');
-  assert.equal(value('run.maxTimeSec'), 120);
-  assert.equal(f.act('nothing', '', 1), null);
+  assert.equal(now['run.maxTimeSec'], 120);
+});
+
+test('a rally and a rulebook have no plain form any more: only the fields of a stage and of a car are left', () => {
+  assert.deepEqual([...Forms.KINDS].sort(), ['rallyroles', 'rallyrules', 'rallysetups', 'rallysplits']);
+  for (const e of ['tracks', 'slotcars']) for (const f of schema[e].fields) if (/^rally/.test(f.type)) assert.ok(Forms.has(f.type), `${e}: ${f.key}`); // prettier-ignore
+  assert.equal(form('tracks').act('nothing', '', 1), null);
 });
 
 test('the fields of a stage: the sensors it needs, the names of its splits, and only rules a stage may have', () => {
@@ -289,67 +286,6 @@ test('the fields of a stage: the sensors it needs, the names of its splits, and 
     { id: 'n1', name: '<Snow>', tyres: 'Soft', gearing: '', notes: '' }
   ]);
   assert.ok(!c.html({ key: 'setups', type: 'rallysetups' }).includes('<Snow>'), 'typed text is text');
-});
-
-test('the form of a rally makes an event the hall can run: stages, classes, entries, groups and a rotation', () => {
-  const f = form('events', null, { rulebookId: 'winter-series', date: '2026-12-22' }),
-    act = (key: string, at: string, v: unknown = null) => assert.ok(f.act(key, at, v), `${key} ${at}`);
-  for (const _ of cat.tracks) act('stages', 'more');
-  act('stages', 'up1');
-  act('stages', 'up1');
-  for (const c of cat.raceclasses) act('classes', 'c' + c.id, true);
-  W.CARS.forEach(([no]: [number], i: number) => {
-    const e = W.entries()[i];
-    act('entries', 'more');
-    act('entries', i + '.no', String(no));
-    act('entries', i + '.driverId', e.driverId);
-    act('entries', i + '.carId', e.carId);
-  });
-  const entries = f.value({ key: 'entries' });
-  assert.deepEqual(entries.map((e: Any) => [e.no, e.carName, e.classId, e.tags, e.rtr]), W.entries().map((e: Any) => [e.no, e.carName, e.classId, e.tags, e.rtr])); // prettier-ignore
-  act('rotation', 'groups');
-  const said = f.words('events', { name: 'Club Night 4', date: '2027-01-26' });
-  assert.deepEqual([said.say.map((x: Any) => x.t).join(''), said.ready.ok, said.rail.plan.rail], ['22 entries on 5 stages, in 4 groups.', true, '4 groups']); // prettier-ignore
-  assert.equal(form('events').words('events', { name: 'New' }).ready.text, 'Add the stages');
-  const done = f.finish(build(f, { name: 'Club Night 4', date: '2027-01-26', rulebookId: 'winter-series' }));
-  assert.equal(done.error, undefined);
-  const { event, rulebook } = R.eventOf({ id: 'n4', ...done.patch }, refs());
-  assert.deepEqual(event.stages.map((s: Any) => [s.stage, s.name]), [[1, 'Forest Loop'], [2, 'Quarry Climb'], [3, 'Twin Ridge'], [4, 'Snow Pass'], [5, 'Harbour Sprint']]); // prettier-ignore
-  assert.equal(rulebook.name, 'Winter Series');
-  assert.equal(event.groups.length, 4);
-  assert.deepEqual(event.groups.flatMap((g: Any) => g.driverIds).sort(), [...new Set(entries.map((e: Any) => e.driverId))].sort());
-  assert.deepEqual(
-    Rot.validate(event.rotation).filter((i: Any) => i.level === 'block'),
-    []
-  );
-  assert.ok(
-    event.groups.some((g: Any) => g.driverIds.includes('mila-bos') && g.driverIds.includes('fleur-kok')),
-    'a shared car stays in one group'
-  );
-  assert.match(f.html({ key: 'rotation', type: 'rallyplan' }), /Slot 5/);
-  // both cars of a driver move together, and the plan is made again when it does not fit any more
-  act('entries', '0.groupId', 'E');
-  assert.deepEqual(f.value({ key: 'entries' }).filter((e: Any) => e.groupId === 'E').map((e: Any) => e.no), [1, 2]); // prettier-ignore
-  act('stages', 'drop4');
-  const next = R.eventOf({ id: 'n4', ...f.finish(build(f, { name: 'x' })).patch }, refs()).event;
-  assert.deepEqual([next.stages.length, next.groups.length, next.rotation.stages.length, next.rotation.groups.length], [4, 5, 4, 5]);
-  // mistakes are said
-  act('entries', '1.no', '1');
-  assert.match(f.finish(build(f)).error, /Number 1 is used twice/);
-  act('entries', 'more');
-  assert.match(f.finish(build(f)).error, /Choose a driver and a car/);
-  // a car outside its class
-  act('entries', '0.classId', 'modern');
-  assert.match(f.html({ key: 'entries', type: 'rallyentries' }), /Outside the class: first rallied 1975/);
-});
-
-test('a rally that has started is only shown: saving its form changes its name, date and notes, never its results', () => {
-  const item = { ...Load.fixture('now').rally.events.at(-1).event, venue: 'Hall' },
-    f = form('events', item, { rulebookId: 'default' });
-  for (const x of f.fields) assert.ok(!/data-ra=|<select|<input/.test(f.html(x)), x.key);
-  const { patch } = f.finish(build(f, { name: 'New name', date: item.date, rulebookId: 'winter-series' }));
-  assert.equal(patch.name, 'New name');
-  assert.deepEqual(R.eventOf({ ...item, ...patch }).event, R.eventOf({ ...item, name: 'New name' }).event);
 });
 
 test('only a new database gets the default classes: one that is there keeps its own', async (t: import('node:test').TestContext) => {
