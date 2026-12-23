@@ -290,7 +290,8 @@ const LiveShowLib = (function (root: any) {
       // any: the state of Timing's canvas
       const late: { one: One; out: any }[] = [], // any: Timing.content's output (null: a widget that is not got ready)
         fonts = Frame.fontEpoch?.() ?? 0;
-      let did = false;
+      // (in the frame that made the page its widgets were put on it too: that is a piece of work by itself)
+      let did = page!.ones.every(x => !x.size);
       const sizeOf = (one: One) => one.list[0].el.clientWidth + 'x' + one.list[0].el.clientHeight;
       const clocks = ({ list: [n] }: One) => {
         if (n.last && RallyWidgets.TYPES.has(n.w.type)) RallyWidgets.tick(n.val, S, n.last[0]);
