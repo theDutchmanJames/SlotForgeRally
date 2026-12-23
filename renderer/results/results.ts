@@ -352,7 +352,7 @@ const RallyResultsLib = (function (root: any) {
       rows = b.sc.standings.rows.filter(r => r.pos !== null && !r.block),
       second = rows[1],
       win = rows[0] ? (second && second.pos! > 1 ? `${b.name(rows[0].entryId)} wins by ${b.gap(second.gapUs).replace('+', '')}.` : second ? `${b.name(rows[0].entryId)} and ${b.name(second.entryId)} share the win.` : `${b.name(rows[0].entryId)} wins.`) : ''; // prettier-ignore
-    const ok = await Dialog.confirm(`${b.event.name} becomes final. ${win}\n\nThe event is locked${b.event.championship ? ` and round ${b.event.championship.round} counts for the championship` : ''}. You can unlock it later; that is logged.`, { title: 'Publish the results as final?', ok: 'Publish as final', cancel: 'Cancel' }); // prettier-ignore
+    const ok = await Dialog.confirm(`${b.event.name} becomes final. ${win}\n\nThe event is locked${b.event.championship && !(b.imaginary && !b.champ()) ? ` and round ${b.event.championship.round} counts for the championship` : ''}. ${b.event.championship && b.imaginary && !b.champ() ? `Imaginary cars drove in it, so round ${b.event.championship.round} does not count for the championship. ` : ''}You can unlock it later; that is logged.`, { title: 'Publish the results as final?', ok: 'Publish as final', cancel: 'Cancel' }); // prettier-ignore
     if (!ok || !session) return;
     if (await change(session.take(session.hall.publish(session.ctx())))) {
       await around();

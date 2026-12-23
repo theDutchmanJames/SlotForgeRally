@@ -129,6 +129,19 @@ test('how many ran a stage: a car that went home after its run is still one of t
   assert.deepEqual(of(), [18, 22], 'its run stays');
   set(open, 'dns');
   assert.deepEqual(of(), [18, 21]);
+  // the screens on the wall, the results page and the report say the same
+  const stage = require('../renderer/rallyframe.js').create({ hall: s.hall }).frame(s.clock.nowUs()).stages[1];
+  assert.deepEqual([stage.runs, stage.of], [18, 21]);
+  const book = require('./resultsscene.ts').book(s),
+    page = require('../renderer/results/resultspages.js').stage(book, {
+      by: 'overall',
+      only: '',
+      find: '',
+      stage: 2,
+      cell: 'stage',
+      champ: ''
+    });
+  assert.match(plain(page), /18 of 21 runs/);
 });
 test('jump start, max time, DNF, void and closed', () => {
   const { s, go } = session();

@@ -5,6 +5,7 @@ const ResultsPagesLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
+  const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
   type Book = ReturnType<typeof ResultsBookLib.make>;
   type Row = SF.RallyStandingRow;
   const { esc } = T;
@@ -182,7 +183,7 @@ const ResultsPagesLib = (function (root: any) {
     const s = b.stageOf(v.stage),
       f = filterOf(v),
       rows = b.stageRows(v.stage, f),
-      all = b.stageRows(v.stage),
+      ran = D.ranOf(b.sc, v.stage),
       splits = Math.max(0, ...rows.map(r => r.splits.length)),
       fx = b.systems.length > 0,
       c = b.sc.cfgOf(v.stage),
@@ -202,7 +203,7 @@ const ResultsPagesLib = (function (root: any) {
           })
           .join('')}</tbody></table></div>` // prettier-ignore
       : empty('clock', 'No car has run this stage yet', 'The results appear here the moment the first run ends.');
-    const foot = [`Stage ${s.stage} · ${s.name}`, T.stageText(c), `${s.lengthM} m`, src ? `timed by ${src.name}` : '', `${all.length} of ${b.cars} runs`, rec ? `record ${b.time(rec.us)} (${[rec.name, T.day(rec.date, true)].filter(Boolean).join(', ')})` : '', best ? `stage best tonight ${b.time(best.us)} (${best.entryIds.map(b.name).join(', ')})` : ''].filter(Boolean).join(' · '); // prettier-ignore
+    const foot = [`Stage ${s.stage} · ${s.name}`, T.stageText(c), `${s.lengthM} m`, src ? `timed by ${src.name}` : '', `${ran.n} of ${ran.of} runs`, rec ? `record ${b.time(rec.us)} (${[rec.name, T.day(rec.date, true)].filter(Boolean).join(', ')})` : '', best ? `stage best tonight ${b.time(best.us)} (${best.entryIds.map(b.name).join(', ')})` : ''].filter(Boolean).join(' · '); // prettier-ignore
     return `${head(b, 'Stage results')}<div class="rq-box"><header>${seg('stage', b.event.stages.map((x): [string, string] => [String(x.stage), `${T.tile(x, 'sm')} ${esc(x.name)}`]), String(v.stage), 'Which stage')}<span class="rq-r">${only(b, v, false)}</span></header>${body}<footer>${esc(foot)}</footer></div>`; // prettier-ignore
   }
 

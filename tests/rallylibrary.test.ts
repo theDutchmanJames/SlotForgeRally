@@ -134,6 +134,12 @@ test('practice and simulated runs are never records or figures of the club', asy
         api.wall
       );
     assert(!asked.includes(rows[0].eventId) && b.digests.length === before.digests.length - 1);
+    // (planned as a real rally: it can still be found, apart from the others)
+    const { a } = await around(api),
+      page = Records.archive(b, a, '');
+    assert.deepEqual(b.unreal.map((r: Any) => r.eventId), [rows[0].eventId]); // prettier-ignore
+    assert.match(page, new RegExp(`With imaginary cars.*data-event="${rows[0].eventId}".*Does not count`));
+    assert.doesNotMatch(Records.archive(before, a, ''), /imaginary/);
     // practice: a page of its own, not among the bests
     const p = Book.make({ digests: [], records: [], bests: [], practice: [{ stageId: 's', variant: LOOP, driverId: 'd', carId: 'c', driverName: 'Anna', carName: 'Escort', us: 40e6, wall: 1 }] }); // prettier-ignore
     assert.equal(p.bests({ stageId: 's' }).length, 0);

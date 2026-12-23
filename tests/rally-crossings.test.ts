@@ -101,6 +101,10 @@ test('free lap: a crossover is on the start lane again, and its half-laps are al
   const twin = rc({ type: 'crossover', laps: 1 });
   assert.deepEqual(verdicts([at('lap', -20, { lane: 1 }), at('lap', 1, { lane: 1 }), at('lap', 13, { lane: 2 }), at('lap', 26, { lane: 1 })], twin), ['departure', 'startAgain', 'lap', 'finish']); // prettier-ignore
 });
+test('free lap: a car that rolls over the line twice before the green has started once', () => {
+  assert.deepEqual(verdicts([at('lap', -9), at('lap', -3), at('lap', 10), at('lap', 20), at('lap', 30)], rc(LOOP)), ['departure', 'beforeStart', 'lap', 'lap', 'finish']); // prettier-ignore
+  assert.deepEqual(verdicts([at('lap', -45), at('lap', -44), at('lap', 1), at('lap', 15)], rc(LOOP)), ['departure', 'beforeStart', 'startAgain', 'lap']); // prettier-ignore
+});
 test('free lap: timed from the departure, the clock starts at the second crossing', () => {
   const w = X.walk([at('lap', -39), at('lap', 1.05), at('lap', 12)], rc(LOOP, { run: { standingClockFrom: 'departure' } }), { goUs: G });
   assert.deepEqual([w.startUs, w.done], [G + 1050000, 1]);

@@ -191,7 +191,13 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
     const table = rows.length
       ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr><th>Rally</th><th>Result</th><th class="lib-n">Entries</th><th class="lib-n">Stages</th><th>Winner</th><th class="lib-n">Total</th><th>Class winners</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
       : L.empty('flag', q ? 'Nothing found' : 'No rally results yet', q ? 'Try another name, or a driver who was there.' : 'Every rally that is driven comes here, with its times, corrections and exports.'); // prettier-ignore
-    return `<div class="rh lib">${L.note('flag', 'Every rally of the club, with its result.', 'Open one for its standings, the stage matrix, the audit trail, and the PDF, CSV and pictures to share. Simulated rallies are not here: open those from Hall Control.')}<div class="lib-strip"><label class="lib-find">${ico('search', 15)}<input type="search" data-find placeholder="Find a rally, a driver or a car" value="${esc(q)}" aria-label="Find a rally"></label></div>${table}</div>`; // prettier-ignore
+    const others = [...b.unreal]
+        .filter(r => !q.trim() || hit(q, r.name, r.date, r.summary?.leader?.driverName || ''))
+        .sort((x, y) => (x.date < y.date ? 1 : -1)),
+      unreal = others.length
+        ? `<h3>With imaginary cars</h3><p class="muted">These count for no championship, record, personal best or statistic.</p><div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr><th>Rally</th><th>Result</th><th class="lib-n">Runs</th><th>First</th></tr></thead><tbody>${others.map(r => `<tr><td><button type="button" class="lib-link" data-event="${esc(r.eventId)}">${esc(r.name)}<small>${esc(T.day(r.date, true))}</small></button></td><td><span class="lib-ready off">Does not count</span></td><td class="lib-n">${r.summary?.runsDone || 0}</td><td>${esc(r.summary?.leader?.driverName || '–')}</td></tr>`).join('')}</tbody></table></div>` // prettier-ignore
+        : '';
+    return `<div class="rh lib">${L.note('flag', 'Every rally of the club, with its result.', 'Open one for its standings, the stage matrix, the audit trail, and the PDF, CSV and pictures to share. Demo rallies are not here: open those from Hall Control.')}<div class="lib-strip"><label class="lib-find">${ico('search', 15)}<input type="search" data-find placeholder="Find a rally, a driver or a car" value="${esc(q)}" aria-label="Find a rally"></label></div>${table}${unreal}</div>`; // prettier-ignore
   }
 
   // ---- the championship standings ----

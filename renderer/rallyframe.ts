@@ -230,6 +230,8 @@ const RallyFrameLib = (function (root: any) {
         return { id: a.id, label: a.label, rule: a.rule, winners, second, done };
       });
     }
+    // (a car that did not come stands in the rows, and has no run)
+    const ranIn = (rows: readonly SF.RallyStageRow[]) => rows.filter(r => Rot.isRun(r.result)).length;
     const wideDone = (rs: SF.RallyResult[], id: string) => rs.filter(r => r.entryId === id && Rot.hasResult(r)).length;
 
     function champOf(
@@ -349,7 +351,7 @@ const RallyFrameLib = (function (root: any) {
         ...(r.effects?.some(e => !e.counted) ? { shown: r.effects.filter(e => !e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })) } : {}), // prettier-ignore
         pos: row.pos,
         classPos: row.classPos,
-        of: rows.length,
+        of: ranIn(rows),
         gapUs: row.us !== null && best ? row.us - best.us! : null,
         gapTo: best?.entryId ?? null,
         classGapUs: row.us !== null && ofClass ? row.us - ofClass.us! : null,
@@ -548,8 +550,8 @@ const RallyFrameLib = (function (root: any) {
         order: d.order,
         next: d.next,
         nextGroup,
-        runs: rows.length,
-        of: rows.length + (w.open.get(d.stage) || 0),
+        runs: ranIn(rows),
+        of: ranIn(rows) + (w.open.get(d.stage) || 0),
         best: bestOf(rows),
         classBest: Object.fromEntries(event.classes.map(x => [x.id, bestOf(rows.filter(r => r.classId === x.id))])),
         rows: rows.map((r, j) => ({

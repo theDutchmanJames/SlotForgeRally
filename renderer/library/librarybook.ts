@@ -90,6 +90,8 @@ const LibraryBookLib = (function (root: any) {
     practice?: readonly SF.RallyBestRow[];
     /** the event records of the database, to know which one is tonight's */
     events?: readonly Any[];
+    /** rallies with imaginary cars that were planned as real ones: they count for nothing, and can still be found */
+    unreal?: readonly SF.RallyEventRow[];
     now?: number;
     /** why there are no results at all (the old JSON database) */
     message?: string;
@@ -242,7 +244,7 @@ const LibraryBookLib = (function (root: any) {
       return { champ, cfg, rounds, tables: Ch.tables(champ, rounds, cfg) };
     }
 
-    return { now, message: src.message || '', digests, runs, entries, records: src.records, current, figures, record, history, variants, stageStats, bestOf, bests, entriesOf, perStage, tonight, championship }; // prettier-ignore
+    return { now, message: src.message || '', unreal: src.unreal || [], digests, runs, entries, records: src.records, current, figures, record, history, variants, stageStats, bestOf, bests, entriesOf, perStage, tonight, championship }; // prettier-ignore
   }
 
   // ---- from the storage: a rally is worked out again only when it changed ----
@@ -259,6 +261,8 @@ const LibraryBookLib = (function (root: any) {
           from.rallyBests({ context: 'practice' })
         ]),
         real = rows.filter(r => !r.simulated),
+        // (the demo rally is made for the virtual hall: that one is not of the club)
+        unreal = rows.filter(r => r.simulated && events.some(e => e.id === r.eventId && !e.simulated)),
         digests: Digest[] = [];
       for (const row of real) {
         let k = known.get(row.eventId);
@@ -270,7 +274,7 @@ const LibraryBookLib = (function (root: any) {
         digests.push(k.digest);
       }
       for (const id of [...known.keys()]) if (!real.some(r => r.eventId === id)) known.delete(id);
-      return make({ digests, records, bests, practice, events, now });
+      return make({ digests, records, bests, practice, events, unreal, now });
     } catch (e: unknown) {
       return make({ digests: [], records: [], bests: [], events, now, message: String((e as Error)?.message || e) });
     }
