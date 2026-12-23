@@ -316,8 +316,9 @@ test('My pages write the total of a rally as its rulebook says: 1:59.79, or 119.
         today: '2026-12-23',
         tab: 'events',
         events: [event(how)],
-        cards: {},
-        lists: {}
+        rival: '',
+        span: 'all',
+        carName: () => 'Car'
       });
   assert.match(page('clock'), />1:59\.79</);
   assert.match(page('seconds'), />119\.79</);
