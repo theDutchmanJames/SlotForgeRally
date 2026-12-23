@@ -102,7 +102,7 @@ test('publish locks the event and is logged; unlock needs a reason and is logged
   assert.equal(b.isFinal, true);
   assert.equal(b.published().by, 'Director');
   const text = plain(P.check(b));
-  assert.match(text, /^Final check Final .*The results are final/);
+  assert.match(text, /^Final check ?\? ?Final .*The results are final/);
   assert.match(text, /Published by Director · 21:40/);
   assert.match(text, /Unlock…/);
   assert.doesNotMatch(P.check(b), /data-do="publish"|btn primary/);

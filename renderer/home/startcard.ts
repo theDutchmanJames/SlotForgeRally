@@ -277,7 +277,7 @@ const StartCardLib = (function (root: any) {
         <div class="acts"><button type="button" class="btn sm ghost" data-hdo="driver" aria-haspopup="menu">${ico('users', 15)}Change driver</button><button type="button" class="btn sm ghost" data-hdo="car" aria-haspopup="menu">${ico('car', 15)}Browse cars</button></div>
         <span class="por">${B.portrait(d.photo(p.driverId))}</span><span class="state"><span class="rm-rs rh-rs-prac"><i></i>Practice</span></span></div>
       <div class="rm-pick"><div class="rm-row"><span>Stage</span><span class="rm-stpick">${d.stages.map(x => `<button type="button" data-hstage="${esc(x.id)}" aria-pressed="${x.id === s.id}" style="--c:${T.colourOf(x)}"${x.id === s.id ? ' class="on"' : ''}>${T.tile(x, 'sm')}${esc(x.name)}</button>`).join('')}</span></div>
-        <div class="rm-row"><span>Warm-up laps</span><span>${step('warmup', p.warmup, 0, 20, 'Warm-up laps')} <span class="rm-hint">before the timed run</span></span></div>
+        <div class="rm-row"><span>Warm-up laps</span><span>${step('warmup', p.warmup, 0, 10, 'Warm-up laps')} <span class="rm-hint">before the timed run</span></span></div>
         <div class="rm-row"><span>Runs</span><span>${step('runs', p.runs, 1, 50, 'Runs')} <span class="rm-hint">back to back, 20 s apart</span></span></div>
         <div class="rm-row"><span>Ghost</span><button type="button" class="rm-tgl${p.ghost ? ' on' : ''}" role="switch" aria-checked="${p.ghost}" data-hdo="ghost"><i></i>Race my PB on the screen</button></div>
         <div class="rm-row"><span>Last 5 runs</span><span class="rm-num">${times.length ? times.map(r => (r.measuredUs === fast ? `<span class="good">${esc(T.time(r.measuredUs))}</span>` : esc(T.time(r.measuredUs)))).join(' · ') : '–'}</span></div></div></div>

@@ -114,7 +114,7 @@ if (!process.versions.electron) {
           // (what is on the page follows the type; a change is saved and read back)
           const quarry = await run(`return (await api.list('tracks')).find(t=>t.name==='Quarry Climb').id;`);
           await click('[data-type="crossover"]');
-          await has('The two lanes', 'double laps', 'Records count per type, laps and start');
+          await has('The two lanes', 'double laps', 'Records count per type, laps, start and length');
           await shots('2-stage-editor-crossover');
           await click('[data-type="pointToPoint"]');
           await set('[data-f="ownMax"]', true);

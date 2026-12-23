@@ -1040,7 +1040,7 @@ function netAccessBody() {
 // part: 'sharing' (Share the race: sharing and the devices), 'phones' (only the bindings of Phones and tablets, drawn by the Race Director page), or all
 async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, part = 'all') {
   if (part === 'phones') return bindNetAccess(async () => {});
-  box.innerHTML = `<section data-settings-group="sharing"><h3>Share the rally</h3><p class="muted">Let tablets and phones on your wifi follow it in a browser: race timing, leaderboard, driver stats and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
+  box.innerHTML = `<section data-settings-group="sharing"><h3>Share the rally</h3><p class="muted">Let tablets and phones on your wifi follow it in a browser: My car, the hall, the standings and more. They can only watch. The Director page on a phone needs a password: ${part === 'sharing' ? 'set it in Live Screens, under Phones on the network.' : 'see below.'}</p>
     <div class="field"><label class="inline"><input id="net-on" type="checkbox" ${state.settings.netOn ? 'checked' : ''}> Share on my network</label></div>
     <div class="settings-network-fields"><div class="field"><label for="net-port">Port</label><input id="net-port" type="number" min="1" max="65535" value="${esc(state.settings.netPort || 8787)}" style="width:7em"></div></div></section>
     ${part === 'sharing' ? '' : `<section data-settings-group="access"><h3>Director access</h3>${netAccessBody()}</section>`}
@@ -1085,8 +1085,8 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     try {
       const name = (state.settings.appName || '').trim() || DEFAULT_NAME;
       const res = await api.exportPdf(
-        Report.qrHtml({ mono: state.settings.pdfMode === 'mono', title: name + ' – Live Race', url: u.url, svg: u.svg }),
-        'QR code live race.pdf'
+        Report.qrHtml({ mono: state.settings.pdfMode === 'mono', title: name + ' – Follow the rally', url: u.url, svg: u.svg }),
+        'QR code live rally.pdf'
       );
       msg.textContent = res && res.saved ? 'Saved: ' + res.path : 'Not saved.';
     } catch (x: unknown) {
@@ -1312,6 +1312,7 @@ async function render() {
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
   if (typeof LiveScreens !== 'undefined') LiveScreens.hide();
   if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
+  if (state.tab !== 'practice' && typeof PracticeRun !== 'undefined') PracticeRun.hide(); // (the practice ends: its timing devices are free again)
   const rallySetup = typeof RallySetup !== 'undefined' && RallySetup.has(state.setupSub); // (its pages: setup/rallysetup.ts; the race systems of before: renderSetup)
   if (typeof RallySetup !== 'undefined' && !(state.tab === 'setup' && rallySetup)) RallySetup.hide();
   const pick = async (id: string) => {
@@ -1327,7 +1328,13 @@ async function render() {
     state.tab = id;
     render();
   };
-  renderTabs(tabsEl, tabsNow(), state.tab === 'results' ? RallyResults.tab() : state.tab, pick, TAB_ICONS); // (Results is a page under Hall Control, not a tab)
+  renderTabs(
+    tabsEl,
+    tabsNow(),
+    state.tab === 'results' ? RallyResults.tab() : state.tab === 'practice' ? PracticeRun.tab() : state.tab,
+    pick,
+    TAB_ICONS
+  ); // (Results and Practice are pages, not tabs: they are shown under Hall Control and Home)
   if (typeof MainBar !== 'undefined') MainBar.decorate(tabsEl); // (2.4.0: Pit Wall, the groups, the lights, Find and ON AIR)
   try {
     if (state.tab === 'home' && typeof HomePage !== 'undefined') await HomePage.render(view);
@@ -1338,6 +1345,7 @@ async function render() {
     } else if (state.tab === 'hall') HallControl.render(view);
     else if (state.tab === 'live') await LiveScreens.render(view);
     else if (state.tab === 'results') await RallyResults.render(view);
+    else if (state.tab === 'practice') await PracticeRun.render(view);
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
