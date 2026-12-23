@@ -66,7 +66,8 @@ Take `resources/default_app.asar` and `version` out of a copy of that folder fir
 | `npm run test:rally:firmware` | The logic of the board's sketch on this computer; needs a C++ compiler |
 | `npm run rally:compile` | Compiles the sketch for all boards; needs the Arduino IDE 2 with the AVR and ESP32 cores |
 | `npm run rally:pack` | Puts the sketch into the app, after every change to `firmware/SlotForgeRally` |
-| `npm run test:…:electron` | Drives the real app on a temporary profile; see `package.json` for the names |
+| `npm run test:electron` | Every real-app check that Rally keeps, one after the other, with a summary; what fails is run once more at the end. `-- <word>` for some of them. Run `npm run build` first |
+| `npm run test:…:electron` | One of them: drives the real app on a temporary profile; see `package.json` for the names |
 
 A check on a computer says nothing about a real sensor, lamp or relay.
 

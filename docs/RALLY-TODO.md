@@ -275,5 +275,18 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
   when the first places come, would be clearer.
 - **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary
   Documents folder now, and `desktop-package.cts` (which does not load it) sets its own.
-- **`npm run test:plugins:rules:electron`** fails at the second window of the lap race, also before this work. It goes with the lap race.
-- **`npm run test:audio:electron`** stops at "enable rcall": it looks for the switch of every call, and the rally calls have another one. It already did before the microphone work.
+
+## From the real-app checks (`npm run test:electron`)
+
+- **One command** runs every kept check: `tools/run-electron-checks.cts` with the list of `tools/qa/checks.cts`. Each check has its own port (`QA_PORT`), temporary folder, Documents folder and library folder; the logs are in
+  `.tmp-test/electron-checks`. A new file in `tools/qa` must go in that list, kept or with the reason: `tests/electronchecks` asks for it.
+- **For WP10, checks of the lap race only** (not repaired; take them out with it): `comparison-rows` and `run-comparison-rows` (Virtual Rival, comparison rows), `custom-tyres`, `tyre-styles`, `tyre-repairs` with its fixtures and
+  `fuel-colours` (the game systems and widgets of the lap race; `fuel-colours` fails, because the sample state it starts from is a rally now), `race-screen-perf` (the lap race screen; `rally-4k` measures the hall), `regression-repairs` and
+  `results-followup` (its final check), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
+- **For WP10, kept checks that still use a lap race for a part**: `ds-timing` (each DS model runs a short lap race before the hall part), `shots`, `startup`, `sqlite-copy` (a saved lap race as data). `charts`, `chart-styles`,
+  `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now. The movement of the **Live Track** chart (10 and 4 times a second, pause, off the screen) is no longer checked: only a lap race can draw it.
+- **Chart Editor**: the preview and "In plain words" still show a sample lap race (laps, lanes, "Exclude pit laps") under the names of the rally charts, and Live Track is offered as "(lap race)". Give it the sample rally in WP10.
+- **Position after Each Stage** stays empty until cars have a time on every stage, so nearly the whole evening; it says so now. With groups on different stages there is no order "after stage 2" to show: decide what it should show meanwhile.
+- **Stage highlights** in the widget settings: the preview buttons are still Lap, Personal best and Record; class best, new leader and max time have a colour but no preview.
+- `plugin-guidance` fails at "Shortcut does not change settings" (the way from Help to the plugins page): for who works on the plugins. It, `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).
+- `tests/sectortimes.test.ts` is not in the suite and fails (sector sensors of the lap race): out with WP10.

@@ -1,5 +1,5 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/widget-preview-migration');
+const out=path.resolve(__dirname,'../../../outputs/widget-preview-migration');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/preview-charts-'+process.pid));app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),90000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{

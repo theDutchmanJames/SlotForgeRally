@@ -86,7 +86,7 @@ if (!process.versions.electron) {
   // (every save dialog answers with a file in the output folder)
   dialog.showSaveDialog = (async (...a: Any[]) => ({ canceled: false, filePath: path.join(files, path.basename(a[a.length - 1].defaultPath)) })) as Any; // prettier-ignore
   // A TV beside the laptop (made up: full screen is only noted, and every window stays off the desktop), and a server that only this computer reaches
-  const PORT = 18791,
+  const PORT = Number(process.env.QA_PORT) || 18791,
     display = (id: number, label: string, x: number, w: number, h: number, internal = false) => ({ id, label, internal, scaleFactor: 1, bounds: { x, y: 0, width: w, height: h }, workArea: { x, y: 0, width: w, height: h - 40 }, size: { width: w, height: h }, workAreaSize: { width: w, height: h - 40 }, rotation: 0 }), // prettier-ignore
     monitors = [display(1, 'Laptop', 0, 1920, 1080, true), display(2, 'TV in the hall', 1920, 1920, 1080)];
   require('node:os').networkInterfaces = () => ({ wifi: [{ family: 'IPv4', internal: false, address: '192.168.1.20' }] });
