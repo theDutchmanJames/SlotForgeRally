@@ -24,6 +24,43 @@ test('nickname, callsign, flag, avatar, team, make and make logo by entry; nothi
   assert.deepEqual(r.people[b.entryId], {});
   assert.deepEqual(r.pictures, { [a.entryId]: CAR });
 });
+test('Home gives the drivers it has read: their photos by driver, and those of other drivers stay when a rally is read', () => {
+  let told = 0;
+  const off = P.onChange(() => told++);
+  P.learn([{ id: 'x1', avatar: FACE }, { id: 'x2', avatar: '' }, { id: 'x3' }]); // prettier-ignore
+  assert.deepEqual([P.photos.x1, P.photos.x2, P.photos.x3, told], [FACE, undefined, undefined, 1]);
+  P.learn([{ id: 'x1', avatar: FACE }]);
+  assert.equal(told, 1, 'the same photo is no news');
+  P.learn([{ id: 'x1', avatar: LOGO }]);
+  assert.deepEqual([P.photos.x1, told], [LOGO, 2]);
+  off();
+});
+test('a page gets one short address per photo, whatever number of drawings; a new photo gets its own and the old one is let go', (t: Any) => {
+  const g = globalThis as Any,
+    was = { make: URL.createObjectURL, drop: URL.revokeObjectURL };
+  let made = 0;
+  const dropped: string[] = [];
+  g.document = {};
+  URL.createObjectURL = () => 'blob:' + ++made;
+  URL.revokeObjectURL = a => void dropped.push(a);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    P.learn([{ id: 'y1', avatar: CAR }, { id: 'y2', avatar: 'data:image/svg+xml,%3Csvg/%3E' }]); // prettier-ignore
+    assert.equal(made, 0, 'not before it is drawn');
+    assert.deepEqual([P.photos.y1, P.photos.y1, P.photos.y1, made], ['blob:1', 'blob:1', 'blob:1', 1]);
+    assert.equal(P.photos.y2, 'data:image/svg+xml,%3Csvg/%3E', 'what is no packed picture stays as it is');
+    P.learn([{ id: 'y1', avatar: FACE }]);
+    assert.equal(P.photos.y1, 'blob:2');
+    t.mock.timers.tick(5000);
+    assert.deepEqual(dropped, ['blob:1']);
+    P.learn([{ id: 'y1', avatar: '' }]);
+    assert.equal(P.photos.y1, undefined, 'the helmet again');
+  } finally {
+    delete g.document;
+    URL.createObjectURL = was.make;
+    URL.revokeObjectURL = was.drop;
+  }
+});
 test('the frame reads them by itself; what did not change stays the same object, a changed record comes through', async () => {
   let epoch = 1,
     asked = 0;
@@ -63,6 +100,7 @@ test('the frame reads them by itself; what did not change stays the same object,
     await rest();
     assert.equal(frames.frame(6).cars[a.entryId].nickname, 'San');
     assert.equal(P.photos[a.driverId], undefined);
+    assert.equal(P.photos.x1, LOGO, 'a driver who is not in this rally keeps the photo');
     off();
   } finally {
     performance.now = was;

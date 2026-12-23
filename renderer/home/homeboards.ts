@@ -443,7 +443,7 @@ const HomeBoardsLib = (function (root: any) {
   }
 
   // ---- your own words ----
-  function notes(_d: Data, b: Board): Out {
+  function notes(d: Data, b: Board): Out {
     const lines = String(C.optionOf(b, 'text') || '')
       .split('\n')
       .map(x => x.trim())
@@ -452,7 +452,7 @@ const HomeBoardsLib = (function (root: any) {
       icon: 'note',
       cls: 'notes' + (C.optionOf(b, 'size') === 'large' ? ' big' : ''),
       title: C.optionOf(b, 'showTitle') === false ? '' : String(C.optionOf(b, 'title') || 'Notes'),
-      body: lines.length ? `<ol class="rm-clean rm-nl">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `${empty('What everybody should know tonight.')}<button type="button" class="btn sm" data-hedit="notes">${ico('text', 15)}Write a note</button>` // prettier-ignore
+      body: lines.length ? `<ol class="rm-clean rm-nl">${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `${empty(`What everybody should know${!d.scene ? '' : F.otherDay(d.scene, d.now) ? ' at this rally' : ' tonight'}.`)}<button type="button" class="btn sm" data-hedit="notes">${ico('text', 15)}Write a note</button>` // prettier-ignore
     };
   }
   // when the countdown is at zero: what was typed, or the start of the next planned rally

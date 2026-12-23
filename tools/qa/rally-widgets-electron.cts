@@ -35,6 +35,7 @@ const NEW = [
   'rallysample.js',
   'rallyover.js',
   'gamewidgets.js',
+  'hall/halltext.js',
   'rallywidgets.js',
   'rallyvalues.js',
   'rallyadapt.js',
