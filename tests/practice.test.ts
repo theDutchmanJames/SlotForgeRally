@@ -3,6 +3,14 @@
 // spreadsheet, setups and the check of a car before scrutineering.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
+process.env.TZ = 'UTC';
+const Session = require('../renderer/practice/practicesession.js'),
+  HallRun = require('../renderer/hall/hallrun.js'),
+  Tm = require('../renderer/hall/halltiming.js'),
+  Src = require('../renderer/stagesources.js'),
+  D = require('../renderer/devices.js'),
+  Keys = require('../renderer/keyboarddevice.js'),
+  Virtual = require('../renderer/virtualhall.js');
 const P = require('../renderer/practice/practicefacts.js'),
   Rules = require('../renderer/rally/rulebook.js');
 type Any = any; // rows of the storage, as the tests make them
@@ -142,4 +150,125 @@ test('before scrutineering: what the fields of the car say', () => {
   assert.deepEqual([wrong.class, wrong.axle], ['no', 'no']);
   assert.deepEqual([empty.class, empty.axle], ['ask', 'ask']);
   assert.ok(Object.values(good).includes('ok') && Object.keys(good).length > 2);
+});
+
+// ---- a session: the hall of one stage, on a clock that is moved by hand ----
+const keys = Keys.create({ settings: () => ({}) }),
+  virtual = Virtual.create();
+D.register(virtual.kind);
+D.register(keys.kind);
+const T0 = Date.UTC(2026, 11, 21, 19);
+async function session(t: Any, more: Any = {}) {
+  let steady = 0;
+  const sent: Any[] = [],
+    done: Any[] = [],
+    clock = HallRun.clock({ wall: T0, us: 1e6, steady: () => steady }),
+    put = (what: string) => async (save: Any) => void sent.push({ what, ...structuredClone(save) }),
+    want = { stage: QUARRY, driver: { id: 'lotte', name: 'Lotte Visser' }, car: { id: 'lancia', manufacturer: 'Lancia', model: '037', raceClass: 'c' }, cls: { id: 'c', name: '80s & 90s' }, setup: 'Tarmac soft', rulebook: null, conditions: false, warmup: 0, runs: 1, gapSec: 20, virtual: false, ...more }; // prettier-ignore
+  virtual.set(want.virtual);
+  const s: Any = Session.create({ want, clock, id: 'p1', store: { kind: 'app', saveEvent: put('event'), saveRun: put('run'), saveCorrection: put('correction') }, timing: { settings: () => ({}), press: keys.press, noise: { beamMiss: 0 } }, done: (r: Any) => done.push(r) }); // prettier-ignore
+  Src.setProvider({ list: () => s.run.timing.stages, fallback: Tm.fallback(s.hall.event()) });
+  s.start();
+  t.after(() => s.close());
+  const go = (ms: number) => {
+    for (let i = 0; i < ms; i += 20) {
+      steady += 20;
+      s.run.tick();
+      s.look();
+    }
+  };
+  const settle = async () => {
+    await new Promise(r => setImmediate(r));
+    await s.run.saved();
+  };
+  // from the lights to the green, and then a run by the keys
+  const drive = () => {
+    for (let i = 0; i < 400 && s.phase() !== 'running'; i++) go(20);
+    for (const ms of [8000, 9000, 8000]) {
+      go(ms);
+      s.go();
+    }
+    go(100);
+  };
+  return { s, sent, done, go, settle, drive };
+}
+test('a practice run: the lights, the points by hand, saved as practice with its setup; the event comes with its first run', async (t: Any) => {
+  const { s, sent, done, go, settle, drive } = await session(t);
+  assert.equal(s.phase(), 'ready');
+  await settle();
+  assert.equal(sent.length, 0, 'looking at the page saves nothing');
+  assert.equal(s.go(), '');
+  assert.equal(s.phase(), 'countdown');
+  drive();
+  assert.equal(s.phase(), 'ready');
+  await settle();
+  assert.deepEqual(sent.map(x => x.what).slice(0, 2), ['event', 'run']);
+  assert.deepEqual([sent[0].context, sent[0].event.entries.length, sent[0].event.simulated], ['practice', 1, undefined]);
+  assert.deepEqual([sent[1].eventId, sent[1].run.runId, sent[1].setupName, sent[1].run.accepted], ['p1', 'r1@2', 'Tarmac soft', true]); // prettier-ignore
+  assert.deepEqual([done[0].status, done[0].points.map((p: Any) => p.key), done[0].sim], ['ok', ['L1S1', 'L1S2', 'F'], false]);
+  assert.ok(done[0].us > 20e6 && done[0].us < 30e6, String(done[0].us));
+  // the next one is another entry of the same event, with the setup of that moment
+  s.setSetup('Snow');
+  s.go();
+  assert.equal(s.phase(), 'ready', 'a second press at the finish starts nothing');
+  go(1000);
+  s.go();
+  drive();
+  await settle();
+  const second = sent.filter(x => x.what === 'run').pop();
+  assert.deepEqual([second.run.runId, second.setupName], ['r2@2', 'Snow']);
+  go(1000);
+  assert.equal(done.length, 2, 'one run for one press');
+});
+test('Esc: a countdown is called off without a trace; a car that runs is stopped, and stays in the history without a time', async (t: Any) => {
+  const { s, sent, done, go, settle } = await session(t);
+  s.go();
+  go(300);
+  s.stop();
+  assert.equal(s.phase(), 'ready');
+  await settle();
+  assert.deepEqual([sent.length, done.length], [0, 0]);
+  s.go();
+  for (let i = 0; i < 400 && s.phase() !== 'running'; i++) go(20);
+  go(3000);
+  s.stop();
+  assert.equal(s.phase(), 'ready');
+  await settle();
+  assert.deepEqual([done.length, done[0].status], [1, 'DNF']);
+  // (the entry that was called off is not in the event)
+  assert.equal(sent.filter(x => x.what === 'event').pop().event.entries.length, 1);
+});
+test('back to back with warm-up laps: the laps come once, the next run after the pause, and Esc ends the series', async (t: Any) => {
+  const { s, done, go, drive } = await session(t, { runs: 3, warmup: 1, gapSec: 5 });
+  s.go();
+  assert.equal(s.phase(), 'warmup');
+  s.go();
+  assert.equal(s.phase(), 'countdown');
+  drive();
+  assert.deepEqual([done.length, s.phase(), s.left()], [1, 'gap', 2]);
+  assert.ok(s.gapSec() > 4 && s.gapSec() <= 5);
+  go(5100);
+  assert.equal(s.phase(), 'countdown', 'no warm-up laps the second time');
+  drive();
+  assert.deepEqual([done.length, s.phase(), s.left()], [2, 'gap', 1]);
+  s.stop();
+  go(8000);
+  assert.deepEqual([s.phase(), done.length], ['ready', 2]);
+});
+test('max time: the run is kept as a max time; with event conditions the rulebook decides', async (t: Any) => {
+  const { s, done, go } = await session(t, { conditions: true });
+  assert.equal(s.hall.cfgOf(2).run.maxTimeSec, 120);
+  assert.equal(s.hall.cfgOf(2).run.lights.reds, 5);
+  s.go();
+  for (let i = 0; i < 500 && s.phase() !== 'running'; i++) go(20);
+  go(125000);
+  assert.deepEqual([done.length, done[0].status], [1, 'MT']);
+});
+test('the virtual hall: a made-up car drives, and nothing is kept', async (t: Any) => {
+  const { s, sent, done, go, settle } = await session(t, { virtual: true });
+  assert.equal(s.hall.event().simulated, true);
+  s.go();
+  go(90000);
+  await settle();
+  assert.deepEqual([sent.length, done.length, done[0].sim], [0, 1, true]);
 });

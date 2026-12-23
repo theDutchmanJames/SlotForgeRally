@@ -159,3 +159,48 @@ declare namespace SF {
     carId: string;
   }
 }
+declare namespace SF {
+  // ---- a practice session (practicesession.ts) ----
+  type PracticePhase = 'ready' | 'gap' | 'warmup' | 'armed' | 'countdown' | 'jump' | 'running';
+  interface PracticeWant {
+    stage: PracticeStage;
+    driver: Record<string, any>; // any: a record of the database
+    car: Record<string, any>; // any: a record of the database
+    /** the class of the car, when it has one */
+    cls: Record<string, any> | null; // any: a record of the database
+    setup: string;
+    rulebook: unknown;
+    /** the lights, the jump start rule and the max time of the rulebook; off: quick lights, a jump start always starts again, ten minutes */
+    conditions: boolean;
+    /** laps before the first run */
+    warmup: number;
+    /** runs back to back */
+    runs: number;
+    gapSec: number;
+    /** a made-up car drives: nothing is kept */
+    virtual: boolean;
+  }
+  /** a run that is over */
+  interface PracticeDone {
+    eventId: string;
+    runId: string;
+    us: number | null;
+    status: RallyStatus | null;
+    points: PracticePoint[];
+    jump: boolean;
+    setup: string;
+    wall: number;
+    /** driven on the virtual hall */
+    sim: boolean;
+  }
+  /** what rally-home sends (its practice card) */
+  interface PracticeStart {
+    stageId?: string;
+    driverId?: string;
+    carId?: string;
+    setup?: string;
+    warmup?: number;
+    runs?: number;
+    ghost?: boolean;
+  }
+}

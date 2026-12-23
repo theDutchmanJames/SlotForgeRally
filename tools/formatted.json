@@ -25,6 +25,7 @@
     "renderer/setup/setupkit.ts",
     "renderer/practice/practicefacts.ts",
     "renderer/practice/sfstage.ts",
+    "renderer/practice/practicesession.ts",
     "types/renderer/rally-practice.d.ts",
     "tests/practice.test.ts",
     "tests/sfstage.test.ts",
