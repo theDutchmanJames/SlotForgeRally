@@ -116,3 +116,13 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Rally Director**: the part Lap race (view, pads, layout) and the other four pads of `adjustpad.ts` go with the lap race (WP10). The penalty steps stay: Run review reads `padSeconds`.
 - **Scoring explained** takes the rules of the open hall, else the standard rulebook. A rulebook of the Database can be offered when the Rally Setup pages are there (WP7c).
 - **The Overview** shows the stages of the Database while no hall is open. A check of the lights and the relays needs a board that answers (WP9).
+
+## From WP7b (Database)
+
+- **The Timing track designer** was already out; `transfer.ts` still drops a `trackDesign` it finds in a file of SlotForge Timing. Keep that.
+- **Lap-race pages without a way in** (Results and Records, the lap-race statistics: `renderer/database/results*.ts`, `recordbookview.ts`, `statisticsview.ts`) are out of the Database list but still opened by the lap race (`state.sub = 'results'`). They go with the lap race (WP10).
+- **My racing** (WP7e) has its place in `SUBS` of `renderer/database/basics.ts` (a comment). Personal figures can use `LibraryBook.figures('driverId', id)`, `perStage` and `bests`.
+- **One Classes page**: `renderer/library/libraryclasses.ts`, drawn by `mountManager(box, 'raceclasses')` in the Database and in Rally Setup alike. Rally Setup (WP7c) puts its own note above it.
+- **Default classes** have a year and a rear axle rule only; the mockup also shows "Magnets none" and "Motor inline". The class page can set them; whether they are the default is a decision about the rulebook.
+- **The championship of a rally**: nothing calls `RallyResults.setChampionship` yet; the standings page reads the rounds from the stored rallies and the points that were given.
+- **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".

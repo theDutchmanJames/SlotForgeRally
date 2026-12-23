@@ -23,7 +23,10 @@ const LibraryStagesLib = (function (root: any) {
   function hardware(rec: Any) {
     const v = Src.view(Rec.stageOf(rec, numberOf(rec.id || '')), settings()),
       cfg = S.cfgFor(v.stage);
-    return { ...v, cfg, variant: Rec.variantOf(cfg) };
+    // (a split goes by the name it was given)
+    const names = Rec.splitNames(rec),
+      roles = v.roles.map(r => ({ ...r, label: names[Number(/^split(\d+)$/.exec(r.at.role)?.[1]) - 1] || r.label }));
+    return { ...v, roles, cfg, variant: Rec.variantOf(cfg) };
   }
   type Hardware = ReturnType<typeof hardware>;
   // (a board that is not plugged in cannot say which inputs it has: what was chosen for it still counts as chosen)

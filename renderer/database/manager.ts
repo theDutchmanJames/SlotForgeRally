@@ -395,7 +395,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
               )
               .join('')}</div>`;
   if (garage)
-    box.innerHTML = `<div class="gx">${e === 'tracks' ? LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
+    box.innerHTML = `<div class="gx">${e === 'tracks' ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') + '</div>' : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
       {
         e,
         label: s.label.toLowerCase(),
@@ -412,7 +412,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
         sort: gxSort,
         mode
       }
-    )}${bar}${gxBody}${e === 'drivers' && items.length ? LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') : ''}</div>`;
+    )}${bar}${gxBody}${e === 'drivers' && items.length ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') + '</div>' : ''}</div>`;
   else {
     // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
     const ecShow =
