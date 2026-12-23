@@ -271,6 +271,7 @@ module.exports = [
   ['racecontrol.test.js', 'node-test'],
   ['emptycard.test.js', 'node-test'],
   ['carmakers.test.js', 'node-test'],
+  ['carmakerfiles.test.js', 'node-test'],
   ['racecheck.test.js', 'node-test'],
   ['garage.test.js', 'node-test'],
   ['recordbook.test.js', 'node-test'],

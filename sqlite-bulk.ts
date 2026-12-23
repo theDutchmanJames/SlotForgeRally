@@ -236,6 +236,12 @@ function reader(store: SqliteStoreClass) {
         .iterate(id))
         yield findRecord('laps', row.id);
     },
+    // (the logos of a car make, found by the make's name as renderer/carmakers.ts does)
+    *makersFor(name: string) {
+      const key = require('./renderer/carmakers.js').key;
+      for (const row of store.statement("SELECT id FROM records WHERE entity='carmakers' ORDER BY ordinal").iterate())
+        if (key(store.field('carmakers', row.id, ['name']).value) === key(name)) yield findRecord('carmakers', row.id);
+    },
     *tyresFor(compound: string) {
       for (const row of store.statement("SELECT id FROM records WHERE entity='tyrewearsystems' ORDER BY ordinal").iterate()) {
         if (

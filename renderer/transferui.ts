@@ -26,7 +26,7 @@ const TR_GROUPS: [string, string[]][] = [
   ['Stages', ['tracks']],
   ['Race setups', ['racesetups']],
   ['Drivers', ['drivers']],
-  ['Slot cars', ['slotcars']],
+  ['Slot cars', ['slotcars', 'carmakers']],
   ['Teams', ['teams']],
   [
     'Systems',
@@ -51,6 +51,7 @@ const ORDER_DEPS = [
   'rulebooks',
   'tracks',
   'slotcars',
+  'carmakers',
   'drivers',
   'teams',
   'layouts',
@@ -406,9 +407,12 @@ async function renderTransferSettings(box: any) {
         .slice(TR_SHOWN)
         .forEach((m: SF.TransferImportItem) => unseen.add(m))
     );
-  const choiceOf = (m: SF.TransferImportItem) =>
+  // (a car make has one logo: replace mine or keep it, never a copy)
+  const oneOnly = (m: SF.TransferImportItem) => m.e === 'carmakers' && !!m.match;
+  const chosenOf = (m: SF.TransferImportItem) =>
     trState.choices[m.e + ':' + m.id] ||
     (m.match ? (unseen.has(m) || (m.e === 'sessions' && m.how === 'id') ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy'); // (audit 2026-11: a race that is already here is skipped, or importing the same file twice doubles every race and lap)
+  const choiceOf = (m: SF.TransferImportItem) => (oneOnly(m) && chosenOf(m) === 'copy' ? 'skip' : chosenOf(m));
   const segOf = (m: SF.TransferImportItem, now: string) => {
     const opts = m.match
       ? m.e === 'sessions'
@@ -420,7 +424,7 @@ async function renderTransferSettings(box: any) {
             ['copy', 'Add a copy'],
             ['replace', 'Replace mine'],
             ['skip', 'Skip']
-          ]
+          ].filter(([v]) => v !== 'copy' || !oneOnly(m))
       : [
           ['copy', 'Add'],
           ['skip', 'Skip']
@@ -851,6 +855,7 @@ async function renderTransferSettings(box: any) {
         delete counts._skipped;
         trState.pending = null;
         trState.choices = {};
+        if (typeof CarMakers !== 'undefined') await CarMakers.load(true); // (a logo that came in shows at once)
         const added = Object.entries(counts).map(
           ([e, n]) => `${n} ${e === 'rally' ? (n === 1 ? 'stage run' : 'stage runs') : trKind(e, n)}`
         );

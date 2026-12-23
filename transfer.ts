@@ -13,6 +13,7 @@ const ORDER = [
   'raceclasses',
   'rulebooks',
   'tracks',
+  'carmakers',
   'slotcars',
   'virtualrivalsystems',
   'drivers',
@@ -44,6 +45,11 @@ const inEvery = (e: string, id: string) =>
 // the group of a form that an extra field is shown in: a group of that form in this version, otherwise '' (More)
 const groupOf = (e: string, g?: unknown) =>
   typeof g === 'string' && (schema[e].groups || []).some((x: { id: string }) => x.id === g) ? g : '';
+
+// The logo of a car make belongs to the make's name, not to an id (renderer/carmakers.ts): a make that is here is never added a second time
+const makeKey = (name: unknown): string => require('./renderer/carmakers.js').key(name);
+// (any: rows of the database, read by their name)
+const sameMake = (list: any[], name: unknown) => list.find(m => makeKey(m.name) === makeKey(name));
 
 // Every link from one row to another: { entity: what it points to, get(), set(id) }
 function refsOf(entity: string, row: any) {
@@ -274,6 +280,10 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     typeof data.tyresFor === 'function'
       ? data.tyresFor(compound)
       : (data.tyrewearsystems || []).filter((s: any) => s.tyres && s.tyres[compound]); // any: a Tyre Wear System's tyres, by a computed name (dynamic key)
+  const makers = (name: string) =>
+    typeof data.makersFor === 'function'
+      ? data.makersFor(name)
+      : (data.carmakers || []).filter((m: { name?: string }) => makeKey(m.name) === makeKey(name));
   const have: Record<string, Map<string, any>> = {}, // any: a row of any kind, as stored
     queue: [string, any, boolean][] = []; // any: a row of any kind, as stored
   const take = (entity: string, row: any, deps: boolean) => {
@@ -307,6 +317,8 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     if (entity === 'slotcars' && /^C_[A-F0-9]{16,32}$/.test(row.tyreCompound || '')) {
       for (const s of tyres(row.tyreCompound)) take('tyrewearsystems', s, true);
     }
+    // (a car names its make: the logo of that make goes along)
+    if (entity === 'slotcars' && makeKey(row.manufacturer)) for (const m of makers(row.manufacturer)) take('carmakers', m, true);
     refsOf(entity, row).forEach(r => {
       if (r.soft) return;
       const t = find(r.entity, r.get());
@@ -481,6 +493,7 @@ function apply(
           map[e][src.id] = src.id;
           continue;
         }
+        if (e === 'carmakers' && (!makeKey(src.name) || sameMake(d[e], src.name))) continue; // (the logo that is here stays)
         if (e === 'events') {
           map.events[src.id] = src.id;
           if (here('events', src.id)) continue;
@@ -579,7 +592,12 @@ function matches(bundle: any, existing: Record<string, SF.RecordBase[] | undefin
     for (const row of (bundle.items && bundle.items[e]) || []) {
       const title = e === 'sessions' ? [row.setupName, row.date].filter(Boolean).join(' · ') : titleOf(e, row),
         byId = mine.find((x: SF.RecordBase) => x.id === row.id),
-        byName = !byId && e !== 'sessions' && title ? mine.find((x: SF.RecordBase) => titleOf(e, x) === title) : null,
+        byName =
+          !byId && e !== 'sessions' && title
+            ? e === 'carmakers'
+              ? sameMake(mine, title)
+              : mine.find((x: SF.RecordBase) => titleOf(e, x) === title)
+            : null,
         m = byId || byName;
       out.push({
         e,
@@ -607,7 +625,8 @@ function plan(
     replace = [];
   let skipped = 0;
   for (const m of list) {
-    const how = (choices && choices[m.e + ':' + m.id]) || 'copy';
+    const chosen = (choices && choices[m.e + ':' + m.id]) || 'copy',
+      how = m.e === 'carmakers' && m.match && chosen === 'copy' ? 'skip' : chosen; // (one logo for a make: a second one would never be shown)
     // (SlotForge Rally) a rally is itself in every database: the one that is here stays, and takes in the runs it does not have yet
     if (m.e === 'events' || (inEvery(m.e, m.id) && m.how === 'id')) {
       (keep[m.e] = keep[m.e] || {})[m.id] = m.id;
