@@ -97,7 +97,7 @@ const Help = (() => {
           <li>A stage without timing: <b>Start anyway</b>, or type its times in by hand.</li>
           <li>The <b>Demo rally</b> runs on the virtual hall, without hardware. Its runs never count for records, and one click deletes it.</li>
           <li>The three lights in the main bar: <b>Timing</b>, <b>Next run</b> and <b>Sharing</b>. Click them to see what is checked, and what to do about it.</li>
-          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more. A rally night, a night with nothing planned and practice each have their own cards.</li>
+          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more; with those game systems on also <b>Weather</b> and <b>Tyres available</b>. A rally night, a night with nothing planned and practice each have their own cards.</li>
           <li><b>Customize</b> sets them up: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
           <li>When the app stopped during a rally, a note says so. <b>Resume the rally</b> puts every stage back where it was. A car that was running is called again, or its stopwatch time is typed.</li>
         </ul>`

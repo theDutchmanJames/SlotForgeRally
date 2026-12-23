@@ -260,6 +260,8 @@ const RallyGameLib = (function (root: any) {
       x.cfg
     );
 
+  const nameOfTyre = (id: string, cfg: Cfg) => Tyres.nameOf(id, cfg);
+
   // where the damage of a part came from: the last thing that happened to it before this stop
   const SOURCE: Record<string, string> = {
     marshal: 'Marshal note',
@@ -438,7 +440,7 @@ const RallyGameLib = (function (root: any) {
     };
   }
 
-  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows, screen }; // prettier-ignore
+  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, look, damagePct, compounds, bestTyre, nameOfTyre, causeOf, setCard, rows, screen }; // prettier-ignore
   root.RallyGame = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

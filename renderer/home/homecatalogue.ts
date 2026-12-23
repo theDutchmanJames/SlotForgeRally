@@ -95,6 +95,12 @@ const HomeCatalogueLib = (function (root: any) {
         count('Cars shown', '5')
       ]
     ),
+    // (the cards of the rally game systems: only offered while the rulebook of the rally has the system on)
+    { ...card('raweather', 'Weather', 'The weather on every stage now, and the first change that is forecast'), system: 'weather' },
+    {
+      ...card('ratyres', 'Tyres available', 'The tyres of the cars: the set that is on, the one that came off at service, and the new sets that are left', [count('Cars shown', '3')]), // prettier-ignore
+      system: 'tyres'
+    },
     countdown,
     card('milestones', 'Milestones', 'The next round numbers of the entered drivers: stage runs, stage wins, rally wins', [count('Milestones shown', '3')]), // prettier-ignore
     card(
@@ -124,14 +130,27 @@ const HomeCatalogueLib = (function (root: any) {
     none: row([['last'], ['countdown'], ['glance']]),
     practice: row([['fastest'], ['mileage'], ['milestones']])
   };
+  // a rally night with the weather or the tyres on: both have a row of their own under the standings; the weather alone has the cell of the best times
+  function nightWith(on: readonly SF.RallyGameSystem[]): SF.HomeGrid {
+    const wx = on.includes('weather'),
+      ty = on.includes('tyres');
+    if (!wx && !ty) return DEFAULTS.night;
+    const under: [string, number?][][] = [[['notes'], ['rules', 2]]],
+      top: [string, number?][] = [['standings', 2], ['rotation']]; // prettier-ignore
+    if (!ty) return row(top, [['record'], ['overview'], ['raweather']], ...under);
+    return row(top, wx ? [['raweather'], ['ratyres', 2]] : [['ratyres', 3]], [['record'], ['overview'], ['bests']], ...under);
+  }
   const rules = Grid.make(CARDS, SHORTCUTS, DEFAULTS.night);
   /** the grid of the user, or the usual one of this moment */
-  const gridFor = (settings: { homeGrid?: unknown } | null | undefined, mode: Mode): SF.HomeGrid =>
+  const gridFor = (settings: { homeGrid?: unknown } | null | undefined, mode: Mode, on: readonly SF.RallyGameSystem[] = []): SF.HomeGrid =>
     settings?.homeGrid && typeof settings.homeGrid === 'object' && !Array.isArray(settings.homeGrid)
       ? rules.gridOf(settings)
-      : rules.tidy(DEFAULTS[mode]);
+      : rules.tidy(mode === 'night' ? nightWith(on) : DEFAULTS[mode]);
+  // the cards a cell can have; one of a system that is off only where it stands already
+  const available = (g: SF.HomeGrid, i: number, on: readonly SF.RallyGameSystem[] = []): SF.HomeCard[] =>
+    rules.available(g, i).filter(c => !c.system || on.includes(c.system) || (!!g.boards[i] && rules.cardOf(g.boards[i]) === c.key));
 
-  const api = { ...rules, DEFAULTS, gridFor };
+  const api = { ...rules, DEFAULTS, gridFor, available };
   root.HomeCatalogue = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

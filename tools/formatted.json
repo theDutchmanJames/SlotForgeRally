@@ -136,6 +136,7 @@
     "renderer/home/homecatalogue.ts",
     "renderer/home/homecustomize.ts",
     "renderer/home/homefacts.ts",
+    "renderer/home/homegame.ts",
     "renderer/home/homepage.ts",
     "renderer/home/rallycheck.ts",
     "renderer/home/rallyfind.ts",

@@ -62,6 +62,16 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       win.setMinimumSize(0, 0);
       win.setContentSize(1600, 1100);
 
+      // Home with the cards of the systems that are on, and the same cards in Customize
+      const home = async (name: string, ...words: string[]) => {
+        await run(`state.tab='home';await render();`);
+        await wait(700);
+        const t = await text('#homegrid');
+        for (const w of words) assert.ok(t.toLowerCase().includes(w.toLowerCase()), `${w} on Home: ${t}`);
+        await looks(name, w => (w > 1000 ? 2500 : 3300));
+        assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), 'Home is not wider than the window');
+      };
+
       // ---- 20:27, group A is at service ----
       await run(Hall.openScene(Scene.service()));
       await wait(500);
@@ -104,6 +114,20 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await inside('dialog.rh-sv');
       await click('[data-sv="close"]');
 
+      // ---- Home, with the weather and the tyres on ----
+      await run(`document.querySelectorAll('dialog[open]').forEach(d=>d.close());`);
+      await home('13-home-game', 'Weather', 'Simulated · show only', 'Tyres available', 'fitted at service', 'taken off', 'On the clock');
+      await click('#hmcustom');
+      assert.deepEqual(
+        await run(
+          `return [...document.querySelectorAll('[data-hcell] option:checked')].map(o=>o.text).filter(t=>/Weather|Tyres/.test(t));`
+        ),
+        ['Weather', 'Tyres available']
+      );
+      await shot('14-home-customize');
+      await click('#hmcustom');
+      await run(`state.tab='hall';await render();`);
+
       // ---- called: the card is closed ----
       await run(
         `const s=HallControl.session();const o=s.command(4,'call',{entryId:'e7',override:true,reason:'for the check'});if(o.error)throw new Error(o.error);`
@@ -131,6 +155,22 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.equal(await run(`await qaDamage;return HallControl.session().hall.event().damage.length;`), 3);
       await run('await HallControl.close();');
 
+      // ---- automatic within the service time: car 5 keeps its gearbox damage ----
+      await run(Hall.openScene(Scene.service({ service: { mode: 'clock', nobodyChooses: 'inTime', budgetMin: 20 } })));
+      await wait(500);
+      await click('.rh-sv-pill');
+      await run(`[...document.querySelectorAll('[data-sv-park]')].find(b=>/B.*Loop 1/s.test(b.innerText)).click();`);
+      await click('[data-sv-car="e5"]');
+      await run(`document.querySelector('[data-sv="auto"]').click();await new Promise(r=>setTimeout(r,300));`);
+      assert.match(await text('dialog.appdlg[open]'), /Not everything fits in 20 minutes: the gearbox stays at level 2/);
+      await shot('16-within-the-time-question');
+      await run(`[...document.querySelectorAll('dialog.appdlg[open] button')].find(b=>/Apply/.test(b.textContent)).click();await new Promise(r=>setTimeout(r,300));`); // prettier-ignore
+      assert.match(await text('dialog.rh-sv'), /Not everything fits in 20 minutes/);
+      await looks('17-within-the-time', () => 1100);
+      await inside('dialog.rh-sv');
+      await run(`document.querySelector('dialog.rh-sv').close();`);
+      await run('await HallControl.close();');
+
       // ---- the puncture of car 5 on stage 3 ----
       const seen = async (mode: string) => {
         await run(Hall.openScene(Scene.puncture(mode)));
@@ -141,6 +181,9 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         return r;
       };
       let r = await seen('clock');
+      await run(`state.settings=await api.setSettings({homeGrid:{cols:2,rows:1,boards:[{c:1,r:1,w:2,h:1,opt:{card:'ratyres',count:'5'}}]}});`);
+      await home('15-home-puncture', 'Puncture on Stage 3', '53.40');
+      await run(`state.tab='hall';await render();`);
       assert.deepEqual(r, [52184000, 53400000, [['puncture', true]]]);
       await run(`RunReview.open(HallControl.session(),'e5@3');`);
       await wait(300);

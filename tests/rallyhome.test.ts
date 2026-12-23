@@ -92,6 +92,11 @@ test('every card draws, with a rally and with an empty database', () => {
   for (const d of [tonight, home({ mode: 'none' })])
     for (const card of C.CARDS.filter((c: Any) => c.key !== 'start')) {
       const html = B.html(d, board(card.key));
+      // (the sample night has every game system off: their cards are not there)
+      if (card.system) {
+        assert.equal(html, '', card.key);
+        continue;
+      }
       assert.ok(html.length > 60 && !/undefined|NaN|\[object/.test(html), `${card.key}: ${plain(html)}`);
     }
 });
@@ -128,6 +133,66 @@ test('Customize: other cards per state until one is chosen, then the own grid ev
   assert.equal(C.cardOf(r.grid.boards[1]), 'h2h');
   for (const m of ['night', 'none', 'practice']) assert.equal(C.cardOf(C.gridFor({ homeGrid: r.grid }, m).boards[1]), 'h2h');
   assert.equal(Custom.resize(r.grid, '2,2').cols, 2);
+});
+
+// the sample night with the game systems on, 20:27: car 7 and car 5 of group A are at service (tools/qa/fixtures/service-scene.cts)
+const Night = require('../tools/qa/fixtures/service-scene.cts'),
+  G = require('../renderer/rallygame.js'),
+  HomeGame = require('../renderer/home/homegame.js');
+function withGame(x: Any, change: (event: Any) => void = () => {}): Any {
+  change(x.snapshot.event);
+  const clock = Run.clock({ wall: x.wall, us: x.snapshot.nowUs, steady: () => 0 });
+  return Run.create({ hall: H.restore(x.snapshot, clock.nowUs()), clock, store: Store.memory(), records: x.records }).scene(3);
+}
+
+test('Weather and Tyres are only offered, and only drawn, while the rulebook of the rally has them on', () => {
+  const s = withGame(Night.service()),
+    keys = (on: string[]) => C.available(C.gridFor({}, 'none'), 0, on).map((c: Any) => c.key),
+    cards = (on: string[]) => C.gridFor({}, 'night', on).boards.map(C.cardOf);
+  assert.deepEqual(HomeGame.on(sc), []);
+  assert.deepEqual(HomeGame.on(s), ['service', 'fuel', 'tyres', 'damage', 'weather']);
+  assert.ok(!keys([]).includes('raweather') && !keys([]).includes('ratyres'));
+  assert.ok(keys(['weather']).includes('raweather') && !keys(['weather']).includes('ratyres'));
+  // without a choice of your own they stand on Home when they are on
+  assert.deepEqual(cards([]), ['standings', 'rotation', 'record', 'overview', 'bests', 'notes', 'rules']);
+  assert.deepEqual(cards(['weather']), ['standings', 'rotation', 'record', 'overview', 'raweather', 'notes', 'rules']);
+  assert.deepEqual(cards(['weather', 'tyres']).slice(2, 5), ['raweather', 'ratyres', 'record']);
+  // a grid of your own keeps its cell when the system goes off; Customize says why it is empty
+  const own = C.setCard(C.gridFor({}, 'none'), 0, 'raweather');
+  assert.equal(C.cardOf(C.gridFor({ homeGrid: own }, 'night').boards[0]), 'raweather');
+  assert.match(Custom.html(own, 0, false, []), /selected>Weather \(off in this rally\)/);
+  assert.ok(!Custom.html(own, 0, false, ['weather']).includes('off in this rally'));
+});
+
+test('the Weather card: what the engine says per stage, and what it is worth', () => {
+  const s = withGame(Night.service()),
+    html = B.html(home({ scene: s, state: 'running' }), board('raweather')),
+    x = G.ofScene(s);
+  for (const st of s.event.stages) has(html, `S${st.stage} ${G.weatherAt(x, st.stage, s.event.slot).text}`);
+  has(html, 'Simulated · show only', `Seed ${s.event.seed}`, 'never changes a time');
+  const hand = withGame(Night.service({ weather: { mode: 'clock', from: 'hand' } }), e => (e.weather = { 4: 'snow' }));
+  has(
+    B.html(home({ scene: hand, state: 'running' }), board('raweather')),
+    'Snow Stage 4 now',
+    'By hand · on the clock',
+    'Set by the Director'
+  );
+});
+
+test('the Tyres card: the set that is on, the one that came off, the new sets, and what a puncture cost', () => {
+  const card = { tyres: 'gravelSoft', fuelL: 18, repair: ['suspension'], by: 'Director', wall: 0 },
+    s = withGame(Night.service(), e => (e.service['e7@1'] = card)),
+    html = B.html(home({ scene: s, state: 'running' }), board('ratyres', { count: '3' }));
+  // car 7 of the worked example: 26 % at the start and three stages of 12 % = 62 %; the second of three sets
+  has(html, '7 Lancia 037 · Lotte Visser · fuel 18 L · repair: suspension, level 1 (6 min)', 'ON Gravel soft · new 0 % worn · fitted at service', 'Gravel soft 62 % worn · taken off', '1 new set left of 3 for the rally', 'On the clock', '30 min service'); // prettier-ignore
+  assert.ok(plain(html).indexOf('Lancia 037') < plain(html).indexOf('nothing chosen yet'), 'the car with a card comes first');
+  // 52.18 + 1.22 = 53.40 (ENGINE-SPEC §9.5), and the same shown only
+  const all = { count: '10' },
+    flat = (mode: string) => B.html(home({ scene: withGame(Night.puncture(mode)), state: 'running' }), board('ratyres', all));
+  has(flat('clock'), 'Puncture on Stage 3 Measured 52.18 + tyres 1.22 = stage time 53.40');
+  has(flat('show'), 'Puncture on Stage 3 Stage time 52.18 +1.22 shown, not counted', 'no time changes');
+  const evil = withGame(Night.service(), e => e.entries.forEach((x: Any) => (x.carName = x.driverName = '<img src=x>')));
+  assert.ok(!B.html(home({ scene: evil, state: 'running' }), board('ratyres')).includes('<img src=x>'));
 });
 
 test('Next: red only for what stops the rally', () => {
