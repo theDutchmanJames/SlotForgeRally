@@ -78,6 +78,11 @@ const HallRunLib = (function (root: any) {
           'A beam further on saw the car, but the start beam did not: there is no time. Let the car start again, or type its time.',
           'bad'
         ];
+      case 'notCalled':
+        return [
+          `${n.group ? `Group ${n.group} has left this stage without` : 'In no group, so no stage calls'} ${(n.entryIds || []).map(id => no(id).toLowerCase()).join(', ')}. Call it here with "Call another car…".`,
+          'bad'
+        ];
       case 'marshalStop':
         return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
       case 'maxTimeWarning':

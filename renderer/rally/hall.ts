@@ -175,7 +175,7 @@ const RallyHallLib = (function (root: any) {
           freeGroup[stage] = g;
         }
       },
-      next: stage => (twinOf(stage) ? null : (order(stage).find(id => canGo(id, stage)) ?? null)),
+      next: stage => (twinOf(stage) ? null : (waitingFor(stage)[0] ?? null)),
       skip(stage, entryId) {
         const o = turn(stage),
           list = order(stage);
@@ -205,6 +205,26 @@ const RallyHallLib = (function (root: any) {
     const onDesk = (d: Desk) => !!d.data.entryId && !['Idle', 'Void', 'Closed'].includes(d.data.state);
     const canGo = (id: string, stage: number) =>
       entry(id)?.checkIn === 'in' && !has(K.runIdOf(id, stage)) && !desks.some(d => d.data.entryId === id);
+
+    // The cars that a stage still waits for, in their order. One whose driver or whose car is on another stage now (he has a car in two groups) comes after
+    // the others, so that no stage stands still for him.
+    function waitingFor(stage: number): string[] {
+      const list = order(stage).filter(id => canGo(id, stage)),
+        away = (id: string) =>
+          desks.some(d => {
+            const o = d.stage.stage !== stage && onDesk(d) ? entry(d.data.entryId) : null;
+            return !!o && (o.driverId === entry(id)!.driverId || o.carId === entry(id)!.carId);
+          });
+      return [...list.filter(id => !away(id)), ...list.filter(away)];
+    }
+    // the cars that no stage calls any more though they still have to run there (a car on a stage now is not one of them)
+    const leftBehind = () =>
+      context === 'event' && event.state === 'running'
+        ? Rot.leftBehind(event, results()).filter(
+            x => !desks.some(d => onDesk(d) && d.data.entryId === x.entryId && d.stage.stage === x.stage)
+          )
+        : [];
+    const toldLeft = new Set<string>();
 
     // which group's turn it is on a stage, and in which slot of the plan it belongs
     function turn(stage: number): { group: string | null; slot: number } {
@@ -311,6 +331,13 @@ const RallyHallLib = (function (root: any) {
       if (event.state === 'running' && cfg.groups.autoAdvance && event.rotation && !desks.some(onDesk)) {
         const go = Rot.canAdvance(event, event.slot, results(), cfg);
         if (go.auto) slotOn({ nowUs, wall: wallAt(nowUs), by: 'System' }, o);
+      }
+      // (whatever the cause: a group that went on without one of its cars is told to the Director, once for each car)
+      const alone = leftBehind().filter(x => !x.later && !toldLeft.has(`${x.stage}|${x.entryId}`));
+      for (const { stage } of event.stages) {
+        const here = alone.filter(x => x.stage === stage);
+        for (const x of here) toldLeft.add(`${stage}|${x.entryId}`);
+        for (const g of new Set(here.map(x => x.group))) o.notices.push({ kind: 'notCalled', stage, entryIds: here.filter(x => x.group === g).map(x => x.entryId), ...(g ? { group: g } : {}) }); // prettier-ignore
       }
       checkedVersion = version;
       return o;
@@ -747,6 +774,7 @@ const RallyHallLib = (function (root: any) {
         clock: event.rotation && event.startWall !== null ? Rot.slotClock(event, cfg, wall, slot) : null,
         runsDone: results().filter(Rot.isRun).length,
         runsLeft: context === 'event' ? Ev.openRuns(event, results()).length : 0,
+        leftBehind: leftBehind(),
         desks: desks.map(d => {
           const stage = d.stage.stage,
             t = turn(stage),
@@ -761,9 +789,7 @@ const RallyHallLib = (function (root: any) {
             waiting: occ.find(o => o.stage === stage)?.waiting ?? null,
             late: l ? { min: l.lateMin, amber: l.amber, projectedEndWall: l.projectedEndWall } : null,
             order: order(stage),
-            next: order(stage)
-              .filter(id => canGo(id, stage))
-              .slice(0, 2),
+            next: waitingFor(stage).slice(0, 2),
             live: compare(d)
           };
         })
@@ -826,6 +852,7 @@ const RallyHallLib = (function (root: any) {
       late,
       turn,
       order,
+      leftBehind,
       desk: (stage: number, lane?: number) => deskOf(stage, lane) || null,
       event: () => event,
       cfg: () => cfg,

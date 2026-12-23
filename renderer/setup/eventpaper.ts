@@ -19,7 +19,7 @@ const EventPaperLib = (function (root: any) {
       const b = n < of ? Rot.breakAfter(event, n) : null;
       return b ? `<tr><td class="n">${b.min} min</td><td colspan="${event.stages.length}">${esc(b.name || 'Break')}</td></tr>` : '';
     };
-    const list = `<div class="g">${event.groups.map(g => `<section><h2>Group ${esc(g.id)}</h2><ul>${g.driverIds.map(id => { const mine = event.entries.filter(e => e.driverId === id && e.checkIn !== 'wd'); return `<li><span>${esc(T.nameOf(mine[0] || event.entries.find(e => e.driverId === id)))}</span><b>${mine.map(e => e.no).join(' · ')}</b></li>`; }).join('')}</ul></section>`).join('')}</div>`; // prettier-ignore
+    const list = `<div class="g">${event.groups.map(g => `<section><h2>Group ${esc(g.id)}</h2><ul>${g.driverIds.map(id => { const mine = event.entries.filter(e => e.driverId === id && e.checkIn !== 'wd' && Rot.inGroup(e, g)); return `<li><span>${esc(T.nameOf(mine[0] || event.entries.find(e => e.driverId === id)))}</span><b>${mine.map(e => e.no).join(' · ')}</b></li>`; }).join('')}</ul></section>`).join('')}</div>`; // prettier-ignore
     // (who marshals first on a stage in a slot; with the reverse order of the standings nobody knows it yet)
     const marshal = (stage: number, slot: number) => {
       const g = rot?.groups.find(x => Rot.cellOf(rot, slot, x) === stage),

@@ -744,6 +744,7 @@ declare namespace SF {
       | 'rerunGiven'
       | 'slotLate'
       | 'slotStarted'
+      | 'notCalled'
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
@@ -769,6 +770,8 @@ declare namespace SF {
     group?: string;
     slot?: number;
     lateMin?: number;
+    /** notCalled: the cars whose group left this stage without them */
+    entryIds?: string[];
   }
   interface RallyDeskOutput {
     out: RallyDeskCommand[];
@@ -909,6 +912,14 @@ declare namespace SF {
       classPos: number | null;
     } | null;
   }
+  interface RallyLeftBehind {
+    stage: number;
+    entryId: string;
+    /** null: the car is in no group */
+    group: string | null;
+    /** the Director chose it when the car was entered late */
+    later: boolean;
+  }
   interface RallyHallView {
     nowUs: number;
     wall: number;
@@ -917,6 +928,8 @@ declare namespace SF {
     clock: RallySlotClock | null;
     runsDone: number;
     runsLeft: number;
+    /** the cars that still have to run a stage where nobody calls them any more */
+    leftBehind: RallyLeftBehind[];
     desks: RallyHallDeskView[];
   }
   interface RallyHallSnapshot {

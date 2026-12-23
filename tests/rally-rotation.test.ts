@@ -194,7 +194,7 @@ test('run order turns: the first driver rotates; no driver or shared car back to
   assert.equal(R.runOrder(F.groups()[0], 2, 1, cfg(), { entries, rotation: rot })[0], 'e1');
   // one driver with two cars: no order can keep them apart, and the check says so
   const two = entries.filter((e: Entry) => e.driverId === 'jeroen-bakker');
-  const order = R.runOrder({ id: 'X', driverIds: ['jeroen-bakker'] }, 1, 0, cfg(), { entries: two });
+  const order = R.runOrder({ id: 'A', driverIds: ['jeroen-bakker'] }, 1, 0, cfg(), { entries: two });
   assert.deepEqual(order, ['e1', 'e2']);
   assert.equal(R.checkOrder(order, two)[0].id, 'driver');
 });
@@ -397,4 +397,62 @@ test('who marshals on the sample night: on every stage, never the driver of the 
     assert.ok(x.marshal.now, 'stage ' + x.stage);
     assert.notEqual(driver(x.marshal.now), driver(x.onStage || x.next2[0]));
   }
+});
+
+// ---- a driver with cars in two groups ----
+// A: d1 (e1), d2 (e2); B: d3 (e3), d1 again with e4. Two stages: A 1-2, B 2-1
+const twice = () => ({
+  groups: [{ id: 'A', driverIds: ['d1', 'd2'] }, { id: 'B', driverIds: ['d3', 'd1'] }], // prettier-ignore
+  stages: [{ stage: 1 }, { stage: 2 }],
+  rotation: { mode: 'golf', slots: 2, seed: null, stages: [1, 2], groups: ['A', 'B'], cells: [{ A: 1, B: 2 }, { A: 2, B: 1 }] }, // prettier-ignore
+  entries: [['e1', 'd1', 'A'], ['e2', 'd2', 'A'], ['e3', 'd3', 'B'], ['e4', 'd1', 'B']].map(([entryId, driverId, groupId], i) => ({ entryId, driverId, groupId, carId: 'c' + i, no: i + 1, checkIn: 'in' })) // prettier-ignore
+});
+const ran = (...ids: string[]) => ids.map(x => ({ entryId: x.split('@')[0], stage: Number(x.split('@')[1]), status: 'ok' }));
+
+test('a group is its entries: a driver with a car in two groups moves neither of them on', () => {
+  const ev = twice(),
+    ids = (g: number) => R.carsOfGroup(ev.groups[g], ev.entries).map((e: Entry) => e.entryId);
+  assert.deepEqual(
+    [ids(0), ids(1)],
+    [
+      ['e1', 'e2'],
+      ['e3', 'e4']
+    ]
+  );
+  // e1 ran stage 1 and e4 ran stage 2: both groups have one car left where they are, though d1 has now been on both stages
+  const now = ran('e1@1', 'e4@2');
+  assert.deepEqual(R.stagesLeft(ev, now), { A: [], B: [] });
+  assert.deepEqual(
+    R.occupancy(ev, 2, now).map((o: { group: string }) => o.group),
+    ['A', 'B']
+  );
+  assert.deepEqual(R.stagesLeft(ev, ran('e1@1', 'e2@1', 'e4@2')), { A: [1], B: [] });
+  // an entry that names no group yet goes with its driver
+  const old = { ...ev, entries: ev.entries.map(e => (e.entryId === 'e2' ? { ...e, groupId: null } : e)) };
+  assert.deepEqual(R.carsOfGroup(ev.groups[0], old.entries).length, 2);
+});
+
+test('the cars that nobody calls any more are named, whatever the cause', () => {
+  const ev = twice();
+  assert.deepEqual(R.leftBehind(ev, ran('e1@1')), [], 'group A is still on stage 1');
+  // e2 was away at stage 1, and group A went on
+  assert.deepEqual(R.leftBehind(ev, ran('e1@1', 'e1@2')), [{ stage: 1, entryId: 'e2', group: 'A', later: false }]);
+  const loose = { ...ev, entries: [...ev.entries, { entryId: 'e5', driverId: 'd9', groupId: null, carId: 'c9', no: 5, checkIn: 'in' }] };
+  assert.deepEqual(
+    R.leftBehind(loose, []).map((x: { stage: number; entryId: string; group: string | null }) => [x.stage, x.entryId, x.group]),
+    [[1, 'e5', null], [2, 'e5', null]] // prettier-ignore
+  );
+  loose.entries[4].checkIn = 'wd';
+  assert.deepEqual(R.leftBehind(loose, []), []);
+});
+
+test('the slots in which a driver or a car would have to be on two stages', () => {
+  const ev = twice(),
+    at = (x: object, g: string, from?: number) => R.twoPlaces(ev, x, g, from);
+  // d2 is in A: a second car of his in B is on the other stage in both slots
+  assert.deepEqual(at({ driverId: 'd2', carId: 'c8' }, 'B'), [{ entryId: 'e2', group: 'A', slots: [1, 2] }]);
+  assert.deepEqual(at({ driverId: 'd2', carId: 'c8' }, 'B', 2)[0].slots, [2]);
+  assert.deepEqual(at({ driverId: 'd2', carId: 'c8' }, 'A'), []);
+  // the same car with another driver
+  assert.deepEqual(at({ driverId: 'd9', carId: 'c2' }, 'A'), [{ entryId: 'e3', group: 'B', slots: [1, 2] }]);
 });
