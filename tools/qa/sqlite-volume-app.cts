@@ -1,6 +1,6 @@
 // Open only a completed synthetic volume fixture, never the user's profile.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../../../outputs/sqlite-conversion');
+const root=require('./pictures.cjs').folder('sqlite-conversion');
 if(!process.versions.electron){
  const dir=fs.realpathSync(process.argv[2]||'');assert.equal(path.dirname(dir),fs.realpathSync(root));assert(path.basename(dir).startsWith('volume-'));
  const report=JSON.parse(fs.readFileSync(path.join(dir,'result.json')));assert.equal(report.status,'passed');assert.equal(report.dir,dir);

@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {migrateCopy}=require('../../sqlite-migration'),{forkCopy,WorkingStore}=require('../../sqlite-working');
 const H=require('../../history-read'),C=require('../../sqlite-catalogue');
-const out=path.resolve(__dirname,'../../../outputs/paddock-followup');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('car-statistics-benchmark');fs.mkdirSync(out,{recursive:true});
 const dir=fs.mkdtempSync(path.join(out,'car-statistics-benchmark-')),source=path.join(dir,'source.json');
 const data: {version: number; settings: object; drivers: object[]; slotcars: object[]; tracks: object[]; sessions: object[]; laps: object[]}={version:1,settings:{},drivers:[{id:'d',name:'Synthetic driver'}],slotcars:[{id:'c',model:'Synthetic car'}],tracks:[{id:'t',name:'Synthetic circuit',lanes:2,length:20}],sessions:[],laps:[]};
 for(let j=0;j<100;j++){

@@ -17,6 +17,7 @@ if (!process.versions.electron) {
   const made = spawnSync(process.execPath, [node, path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'now'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
   assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
   const r = spawnSync(process.execPath, [node, '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_LEAVE_DATA: data, SF_LEAVE_LOOK: process.argv[2] === 'look' ? '1' : '' } }); // prettier-ignore
+  if (r.status === 0) require('./qa-completion.cts').complete();
   process.exit(r.status ?? 1);
 }
 const { app, dialog, ipcMain } = require('electron');
@@ -120,6 +121,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       for (const e of list) console.log(e);
       if (!look) assert.equal(list.length, 0, 'no page complains when it is left');
       console.log(look ? `LEAVE PAGES: ${list.length} errors written down` : 'LEAVE PAGES PASS');
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(where, error);

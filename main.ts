@@ -454,7 +454,12 @@ async function createWindow() {
     }
   });
   win.on('closed', () => app.quit()); // closing the main window also closes the live screens
-  const screenReady = require('./startup-screen').waitForScreen({ win, ipcMain, app });
+  const screenReady = require('./startup-screen').waitForScreen({
+    win,
+    ipcMain,
+    app,
+    slow: () => startupFeedback?.status('This takes longer than usual. SlotForge Rally keeps trying.')
+  });
   try {
     await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, 'renderer', 'index.html'))]);
   } finally {

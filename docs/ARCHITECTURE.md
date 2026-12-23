@@ -115,3 +115,7 @@ C++ compiler is present (`npm run test:rally:firmware`). The `…:electron` scri
 `npm run test:electron` runs them all, from the list in `tools/qa/checks.cts`. `npm run test:rally-night:electron` drives a whole evening, and
 `node tools/node-ts.cts tools/qa/fixtures/night-drive.cts 300 1` works out 300 nights without a window and does the sums again on its own. See
 [BUILDING-FROM-SOURCE.md](BUILDING-FROM-SOURCE.md).
+
+A check is green only when it says itself that it came to its end (`complete()` of `tools/qa/qa-completion.cts`, judged by `tools/qa/ends.cjs`); an error window makes it red.
+`npm run test:electron -- --fails` lets the app fail at its start in every check, and all of them have to be red. Pictures go to `.tmp-test/electron-checks/<name>-shots` of the
+worktree itself; `SF_QA_OUT=<folder>` puts them somewhere else (`tools/qa/pictures.cjs`). A new file in `tools/qa` must be in the list of `checks.cts`.

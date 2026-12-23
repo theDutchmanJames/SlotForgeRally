@@ -1,6 +1,6 @@
 // Stage Highlights: the settings in the Layout Editor, and the widgets of a rally that flash when their stage has a split, a finish or a max time.
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/lap-highlights-implementation');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('lap-highlights');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/lap-highlights-'+process.pid));app.disableHardwareAcceleration();
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),120000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
@@ -61,6 +61,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   `);
   assert.deepEqual(await run('return lapErrors;'),[]);
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,checks:['Editor controls','Save/reopen','Layout defaults','Stage isolation','Widgets of the whole hall steady','A colour for each kind: finish, personal best, class best, leader, stage best, record, max time, split','A DNF is no record','No repaint/restart','Builder composition','Late viewer and fresh event','Off override','Disposal']},null,2));
-  console.log('STAGE HIGHLIGHTS ELECTRON PASSED');app.quit();
+  console.log('STAGE HIGHLIGHTS ELECTRON PASSED');require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);await capture('failure');app.exit(1);}
 }));require('../../main');

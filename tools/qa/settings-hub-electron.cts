@@ -8,7 +8,7 @@ const { app } = require('electron'),
   assert = require('node:assert/strict');
 const Scene = require('./fixtures/hall-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7f');
+  out = require('./pictures.cjs').folder('settings-hub');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'hub-'));
@@ -159,6 +159,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('SETTINGS HUB PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

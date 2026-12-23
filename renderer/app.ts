@@ -1391,7 +1391,7 @@ function bootFailed(e?: Error) {
   if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
   if (typeof LiveHost !== 'undefined') LiveHost.boot(); // (the live screens and the phones get the rally from here)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a
-  // large history the statistics took minutes, and the opening gave up after 3 minutes ("The first screen is taking too long to open").
+  // large history the statistics took minutes, and the window did not come before that.
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));

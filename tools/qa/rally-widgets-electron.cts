@@ -1,6 +1,6 @@
 'use strict';
 // Every Rally widget in every state and look, and the nine ready-made layouts, drawn by the app's own canvas from the sample rally, on a temporary
-// profile: pictures at 1600 and 900 px, dark and light, in ../outputs/rally-qa/WP5 with a contact sheet beside the approved mockups; and checks: no
+// profile: pictures at 1600 and 900 px, dark and light, in its own folder (pictures.cjs) with a contact sheet beside the approved mockups; and checks: no
 // console errors, nothing cut off, the numbers of DATA.md on the screen, a driving clock that patches its text and builds nothing again.
 // Run with: node tools/node-ts.cts --electron tools/qa/rally-widgets-electron.cts [part of a name]   (npm run build first)
 const { app, BrowserWindow } = require('electron'),
@@ -9,8 +9,7 @@ const { app, BrowserWindow } = require('electron'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
   renderer = path.join(repo, 'app', 'renderer'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP5'),
-  mock = path.resolve(repo, '../Rally/docs/previews');
+  out = require('./pictures.cjs').folder('rally-widgets');
 fs.mkdirSync(path.join(out, 'mockups'), { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'rally-widgets-'));
@@ -177,7 +176,7 @@ const PAGES: Record<string, [string, number | null, string, string[]]> = {
   'rally-practice': ['split', 2, 'layouts-n8', ['26.12', '26.40', '25.61', '+0.28']]
 };
 
-const timer = setTimeout(() => app.exit(2), 280000);
+const timer = setTimeout(() => (console.error('Error: too slow, stopped after 580 s'), app.exit(2)), 580000); // (the list of checks gives it 10 minutes)
 app.whenReady().then(async () => {
   const errors: string[] = [],
     win = new BrowserWindow({ width: 1600, height: 1000, show: false, webPreferences: { offscreen: true, backgroundThrottling: false } });
@@ -245,9 +244,9 @@ app.whenReady().then(async () => {
     const WITH: Record<string, string[]> = { clock: ['clock'], maxt: ['maxt'], lights: ['lights'], time: ['rst'], splits: ['splits'], prov: ['prov'], info: ['info'], result: ['rr'], onstage: ['osn'], rotation: ['rot'], progress: ['prog'], matrix: ['mx'], standings: ['cs'], timecard: ['tc'], podium: ['pod'], awards: ['aw'], champ: ['ch'], hardware: ['hw'] }; // prettier-ignore
     const pair = (title: string, app: string, m: string[]) => `<h2>${title}</h2><div class="p"><div>${['1600-dark', '1600-light', '900-dark', '900-light'].map(v => `<a href="${app}-${v}.png"><img src="${app}-${v}.png"></a>`).join('')}</div><div>${m.filter(x => pics.includes(x + '.png')).map(x => `<img src="mockups/${x}.png">`).join('')}</div></div>`; // prettier-ignore
     fs.writeFileSync(path.join(out, 'index.html'), `<!DOCTYPE html><meta charset="utf-8"><title>WP5: Rally widgets and layouts beside the mockups</title><style>body{background:#14171c;color:#eee;font:14px sans-serif;margin:20px}.p{display:grid;grid-template-columns:1fr 1fr;gap:16px}img{max-width:100%;display:block;margin-bottom:8px}</style><h1>App (left) and mockup (right)</h1>${Object.entries(PAGES).map(([id, p]) => pair(id, 'l-' + id, [p[2]])).join('')}${Object.keys(SHEETS).map(n => pair(n, 'w-' + n, (WITH[n] || []).map(x => 'widgets-' + x))).join('')}`); // prettier-ignore
-    void mock;
     console.log('RALLY WIDGETS PASS: ' + out);
     clearTimeout(timer);
+    require('./qa-completion.cts').complete();
     app.exit(0);
   } catch (error) {
     console.error(error, errors.slice(0, 5));

@@ -82,6 +82,7 @@ if (!process.versions.electron) {
     console.log(`PART ${part} PASS in ${n.seconds[part]} s`);
   }
   console.log('RALLY NIGHT PASS\n' + fs.readFileSync(numbersFile, 'utf8'));
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog } = require('electron');
   const part = process.env.SF_NIGHT!,
@@ -175,9 +176,11 @@ if (!process.versions.electron) {
           delete night.kill;
           fs.writeFileSync(note, JSON.stringify(night, null, 1));
           fs.writeFileSync(path.join(data, 'killed'), '');
+          require('./qa-completion.cts').complete(); // (being killed is what this start is for)
           process.kill(process.pid, 'SIGKILL');
         }
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.quit(); // (as a person closes it, so that everything is written)
       } catch (e) {
         console.error(e, errors);

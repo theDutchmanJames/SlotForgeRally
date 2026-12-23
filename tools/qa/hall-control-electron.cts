@@ -8,7 +8,7 @@ const { app } = require('electron'),
   assert = require('node:assert/strict');
 const Scene = require('./fixtures/hall-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP4'),
+  out = require('./pictures.cjs').folder('hall'),
   only = process.argv.includes('shots');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
@@ -107,6 +107,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         assert.deepEqual(errors, []);
         console.log('SHOTS: ' + out);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         return app.exit(0);
       }
 
@@ -321,6 +322,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

@@ -1,7 +1,7 @@
 // Reproducible scale check, synthetic records only. Not a JSON-vs-SQLite benchmark.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const Client = require('../../sqlite-client');
-const root = path.resolve(__dirname, '../../../outputs/sqlite-conversion');
+const root = require('./pictures.cjs').folder('sqlite-conversion');
 fs.mkdirSync(root, { recursive: true });
 const dir = fs.mkdtempSync(path.join(root, 'scale-'));
 const crypto = require('node:crypto');

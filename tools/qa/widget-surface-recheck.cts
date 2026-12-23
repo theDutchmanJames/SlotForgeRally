@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path'),cp=require('child_process');
-const out=path.resolve(__dirname,'../../../outputs/widget-surface-implementation/tests');
+const out=require('./pictures.cjs').folder('widget-engine-suite');
 const results=JSON.parse(fs.readFileSync(path.join(out,'results.json'),'utf8'));
 const changed=new Set(['widgetsurface','frame','widgetsettings','widgetpolish','allinone','chartwidgets','timing','delta','widgetview','help-current','help','depth','widgetfit','editorperformance','widgetoptions'].map(x=>'node tests/'+x+'.test.js'));
 for(const r of results){

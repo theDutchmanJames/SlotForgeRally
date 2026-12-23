@@ -30,8 +30,8 @@ jobs:
       - run: npm ci
       - name: Full regression suite, including storage
         run: |
-          mkdir -p ../outputs/sqlite-conversion
-          npm test 2>&1 | tee ../outputs/sqlite-conversion/regressions.log
+          mkdir -p .tmp-test/electron-checks/sqlite-conversion-shots
+          npm test 2>&1 | tee .tmp-test/electron-checks/sqlite-conversion-shots/regressions.log
       - name: Bounded synthetic volume and native backup checks
         run: node tools/node-ts.cts tools/qa/sqlite-volume.cts
       - name: Collect small evidence files

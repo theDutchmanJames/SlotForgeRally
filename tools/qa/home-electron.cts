@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7a');
+  out = require('./pictures.cjs').folder('home');
 type Any = any; // what the page answers
 
 if (!process.versions.electron) {
@@ -24,6 +24,7 @@ if (!process.versions.electron) {
     process.exit(1);
   }
   console.log('HOME PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron'),
     Scene = require('./fixtures/hall-scene.cts');
@@ -376,6 +377,7 @@ if (!process.versions.electron) {
 
         assert.deepEqual(errors, []);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (e) {
         console.error(e, errors);

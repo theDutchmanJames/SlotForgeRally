@@ -13,7 +13,7 @@ const Scene = require('./fixtures/hall-scene.cts'),
   { AWARDS: Awards } = require('./fixtures/results-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
   built = path.join(repo, 'app'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP6'),
+  out = require('./pictures.cjs').folder('live-screens'),
   only = process.argv.includes('shots'),
   PORT = Number(process.env.QA_PORT) || 18787; // (two of these runs at once need a port each)
 fs.mkdirSync(out, { recursive: true });
@@ -90,7 +90,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     if (!main && url.endsWith('index.html')) {
       main = win;
       go(win).then(
-        () => (clearTimeout(timer), app.exit(0)),
+        () => (clearTimeout(timer), require('./qa-completion.cts').complete(), app.exit(0)),
         error => (console.error(error, errors.slice(0, 8)), app.exit(1))
       );
     }
@@ -371,7 +371,7 @@ async function go(win: Electron.BrowserWindow) {
   // ---- the sections of the approved mockup, and a sheet with everything side by side ----
   at('the sections of the approved mockup, and a sheet with everything side by side');
   const mock = new BrowserWindow({ show: false, width: 1600, height: 1000, webPreferences: { offscreen: true } });
-  await mock.loadFile(path.resolve(repo, '../Rally/docs/previews/live-screens.html'));
+  await mock.loadFile(require('./pictures.cjs').mockup('live-screens.html'));
   mock.webContents.debugger.attach('1.3');
   await js(mock, 'await document.fonts.ready;');
   const boxes: number[][] = await js(mock, `return [...document.querySelectorAll('.pv-sec')].slice(0,5).map(s=>{const r=s.getBoundingClientRect();return [r.left,r.top+scrollY,r.width,r.height]});`); // prettier-ignore

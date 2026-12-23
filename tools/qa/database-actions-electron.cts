@@ -55,6 +55,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   assert.deepEqual(await run(`return [(await api.list('tracks')).filter(x=>x.name==='Quarry Climb').length,(await api.list('slotcars')).filter(x=>x.model==='Escort Mk2').length,(await api.list('rulebooks')).filter(x=>x.name==='Short nights').length];`),[1,1,1]);
   assert.deepEqual(await run('return qaErrors'),[]);
   fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['tracks, drivers and slotcars A–Z in both views','stored record order unchanged','a stage, a car, a rulebook and a rally made with their forms','no runtime errors']},null,2));
-  console.log('DATABASE ACTIONS ELECTRON PASS');clearTimeout(timer);app.quit();
+  console.log('DATABASE ACTIONS ELECTRON PASS');clearTimeout(timer);require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());app.exit(1);}
 });});require('../../main');
