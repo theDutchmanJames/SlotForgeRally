@@ -359,6 +359,9 @@ declare namespace SF {
     rally?: boolean;
     /** the cars the state has, chosen or not */
     cars: number;
+    /** why there is no car to draw, and a sentence under the chart */
+    none?: string;
+    say?: string;
     places?: RallyPlaces;
     series: ChartWidgetSeries[];
     from: number;

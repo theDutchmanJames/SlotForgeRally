@@ -1515,6 +1515,18 @@ const RallyWidgetsLib = (function (root: any) {
     while (!r.done) r = tries.next();
     return r.value;
   }
+  // (set while a live window draws: fit() then searches nothing, which can take 100 ms, but says that it did not know the size)
+  let quick: { missed: boolean } | null = null;
+  /** Draws without searching for a size: a widget of which the size is not known keeps the one it had. Gives whether there was one, to be got ready. */
+  function quickly(draw: () => void): boolean {
+    const q = (quick = { missed: false });
+    try {
+      draw();
+    } finally {
+      quick = null;
+    }
+    return q.missed;
+  }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
    *  without a size it would do so at the size of the page around it, for nothing. */
   function expect(host: HTMLElement | null | undefined) {
@@ -1555,6 +1567,12 @@ const RallyWidgetsLib = (function (root: any) {
         sized.set(host, { key, ...was });
         return was.ok;
       }
+    }
+    const kept = hints.get(host) || had?.size;
+    if (quick && kept) {
+      quick.missed = true;
+      set(kept);
+      return !el?.classList.contains('wf-crowded');
     }
     // how much too large it is, as a factor
     const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
@@ -1608,19 +1626,22 @@ const RallyWidgetsLib = (function (root: any) {
   // widget is still fitted by itself, so it looks the same with and without.)
   const LETTERS = 12;
   // the letters that were drawn by font and size, and the drawings that were got ready before (a page that comes back is ready at once)
+  // (the browser forgets fonts that are on no page, the oldest first, once there are some 250 of them: this list forgets sooner)
+  const FONTS = 150;
   const letters = new Map<string, Set<string>>(),
-    ready = new Map<string, number>();
+    ready = new Map<string, { size: number; styles: Styles }>();
   let fonts = -1;
   root.document?.fonts?.addEventListener?.('loadingdone', (e: FontFaceSetLoadEvent) => {
     // (what was drawn with another font while this one loaded)
     for (const f of e.fontfaces || []) for (const k of letters.keys()) if (k.includes(f.family.replace(/["']/g, ''))) letters.delete(k);
   });
-  function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string): Generator<void, void, void> {
-    // any: a widget of a layout, as Frame.fit takes it
+  // (a plugin's widget is fitted by Frame.fit and not by fit() here: `out` is its whole content, as the canvas would draw it)
+  function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string, out?: any): Generator<boolean | void, void, void> {
+    // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output
     const now = root.Frame?.fontEpoch?.() ?? 0;
     if (now !== fonts || ready.size > 400) ready.clear();
-    if (letters.size > 2000) letters.clear();
     fonts = now;
+    if (out && html.startsWith('<div class="plugin-view"')) return yield* preparePlugin(n, out);
     const known = [
       n.w.type,
       n.el.className,
@@ -1630,16 +1651,24 @@ const RallyWidgetsLib = (function (root: any) {
       html.replace(/\d/g, '0')
     ].join('|');
     hints.delete(n.val);
-    if (ready.has(known)) {
-      hints.set(n.val, ready.get(known)!);
+    const was = ready.get(known);
+    if (was) {
+      if (!was.size || !n.el.parentElement) return;
+      hints.set(n.val, was.size);
+      const probe = probeOf();
+      try {
+        n.el.parentElement.append(probe);
+        yield* drawLetters(probe, was.styles, was.size);
+      } finally {
+        probe.remove();
+      }
       return;
     }
     const el = n.el.cloneNode(false) as HTMLElement,
       val = n.val.cloneNode(false) as HTMLElement,
-      probe = document.createElement('div');
+      probe = probeOf();
     el.style.visibility = 'hidden';
     el.setAttribute('aria-hidden', 'true');
-    probe.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px;contain:strict;white-space:nowrap;visibility:hidden';
     val.innerHTML = html;
     el.append(val);
     const box = val.querySelector(':scope > .rw') as HTMLElement | null;
@@ -1649,46 +1678,91 @@ const RallyWidgetsLib = (function (root: any) {
       box.style.display = 'none';
       box.style.fontSize = '100px';
       n.el.parentElement.append(el, probe);
-      const styles = new Map<string, { css: Partial<CSSStyleDeclaration>; share: number; letters: Set<string> }>(),
-        texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-        const text = t.nodeValue!.trim();
-        if (!text || !t.parentElement) continue;
-        const s = getComputedStyle(t.parentElement),
-          css = { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, fontStretch: s.fontStretch },
-          share = parseFloat(s.fontSize) / 100,
-          key = Object.values(css).join('|') + '|';
-        if (!styles.has(key + share)) styles.set(key + share, { css, share, letters: new Set() });
-        for (const c of s.textTransform === 'uppercase' ? text.toUpperCase() : text) if (c.trim()) styles.get(key + share)!.letters.add(c);
-      }
+      const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
-        for (const s of styles.values()) {
-          const px = Math.round(s.share * size * 100) / 100,
-            key = Object.values(s.css).join('|') + '|' + px;
-          let had = letters.get(key);
-          if (!had) letters.set(key, (had = new Set()));
-          const fresh = [...s.letters].filter(c => !had.has(c));
-          for (let i = 0; i < fresh.length; i += LETTERS) {
-            const some = fresh.slice(i, i + LETTERS),
-              line = document.createElement('span');
-            Object.assign(line.style, s.css, { fontSize: s.share * size + 'px' });
-            line.textContent = some.join('');
-            probe.replaceChildren(line);
-            line.getBoundingClientRect();
-            for (const c of some) had.add(c);
-            yield;
-          }
-        }
+        yield* drawLetters(probe, styles, size);
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
-      ready.set(known, size || 0);
+      ready.set(known, { size: size || 0, styles });
       if (size) hints.set(n.val, size);
       yield;
     } finally {
       el.remove();
       probe.remove();
+    }
+  }
+  // (gives true when what follows is a large part, which the caller had better start a frame with)
+  function* preparePlugin(n: { el: HTMLElement; val: HTMLElement; w: any }, out: any): Generator<boolean | void, void, void> {
+    // any: as in prepare
+    const el = n.el.cloneNode(true) as HTMLElement,
+      val = el.querySelector(':scope > .lw-val') as HTMLElement | null,
+      probe = probeOf();
+    if (!val || !n.el.parentElement) return;
+    val.innerHTML = out.html;
+    const box = val.firstElementChild as HTMLElement;
+    el.style.visibility = 'hidden';
+    el.setAttribute('aria-hidden', 'true');
+    try {
+      box.style.display = 'none';
+      val.style.fontSize = '100px';
+      n.el.parentElement.append(el, probe);
+      const styles = stylesOf(box),
+        copy = { ...n, el, val, tit: el.querySelector(':scope > .lw-title') };
+      yield true;
+      for (const size of root.Frame.fitting(val, n.val, () => root.WidgetView.fit(copy, out))) {
+        yield* drawLetters(probe, styles, size);
+        box.style.display = '';
+      }
+      yield;
+    } finally {
+      el.remove();
+      probe.remove();
+    }
+  }
+  function probeOf() {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:0;top:0;width:10px;height:10px;contain:strict;white-space:nowrap;visibility:hidden';
+    return probe;
+  }
+  type Styles = Map<string, { css: Partial<CSSStyleDeclaration>; share: number; letters: Set<string> }>;
+  /** the fonts of a widget that is drawn at 100 px, with the letters it has in each */
+  function stylesOf(box: HTMLElement): Styles {
+    const styles: Styles = new Map(),
+      texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+      const text = t.nodeValue!.trim();
+      if (!text || !t.parentElement) continue;
+      const s = getComputedStyle(t.parentElement),
+        css = { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, fontStretch: s.fontStretch },
+        share = parseFloat(s.fontSize) / 100,
+        key = Object.values(css).join('|') + '|';
+      if (!styles.has(key + share)) styles.set(key + share, { css, share, letters: new Set() });
+      for (const c of s.textTransform === 'uppercase' ? text.toUpperCase() : text) if (c.trim()) styles.get(key + share)!.letters.add(c);
+    }
+    return styles;
+  }
+  /** draws the letters of a widget that were not drawn at this size yet, a few at a time */
+  function* drawLetters(probe: HTMLElement, styles: Styles, size: number): Generator<void, void, void> {
+    for (const s of styles.values()) {
+      const px = Math.round(s.share * size * 100) / 100,
+        key = Object.values(s.css).join('|') + '|' + px;
+      const had = letters.get(key) || new Set<string>();
+      letters.delete(key);
+      letters.set(key, had); // (the one used last is last)
+      if (letters.size > FONTS) letters.delete(letters.keys().next().value!);
+      const fresh = [...s.letters].filter(c => !had.has(c));
+      for (let i = 0; i < fresh.length; i += LETTERS) {
+        const some = fresh.slice(i, i + LETTERS),
+          line = document.createElement('span');
+        Object.assign(line.style, s.css, { fontSize: s.share * size + 'px' });
+        line.textContent = some.join('');
+        probe.replaceChildren(line);
+        line.getBoundingClientRect();
+        for (const c of some) had.add(c);
+        yield;
+      }
     }
   }
   const NARROW: Record<string, number> = {
@@ -1757,6 +1831,7 @@ const RallyWidgetsLib = (function (root: any) {
     fit,
     prepare,
     expect,
+    quickly,
     register,
     registered: () => done,
     commandOf,

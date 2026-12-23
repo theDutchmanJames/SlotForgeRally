@@ -366,6 +366,35 @@ async function go(win: Electron.BrowserWindow) {
   console.log('PAGES PASS');
   if (only) return;
 
+  // ---- a layout of the club with four charts of twenty cars, on the sample night: they appear, and are drawn again with every correction ----
+  const charts: string =
+    await run(`const D=[];for(const style of ['position','trend','heat','bars'])D.push(await api.add('chartdesigns',ChartWidgets.clean({style,name:'Twenty '+style,count:20,history:'all'})));
+    const put=(type,x,y,w,h,opt)=>({...Widgets.newWidget(type,null,0,0),x,y,w,h,opt:{...Widgets.newWidget(type,null,0,0).opt,...opt}});
+    const id=(await api.add('layouts',{name:'Charts of twenty',note:'',ratioW:16,ratioH:9,laneColors:[],guides:{v:[],h:[]},scope:'hall',widgets:D.map((d,i)=>put('racechart',5+(i%2)*500,10+(i>>1)*275,490,270,{chartDesign:d.id}))})).id;await LiveShow.load();return id;`);
+  {
+    const { tasks, most } = await traced(tv, async () => {
+      await run(
+        `await LiveHost.change(x=>{Object.assign(x.screens[0],{playlist:false,finish:false,between:'clock',layout:'${charts}'})});`
+      );
+      const drawn = () => js(tv, `return [...document.querySelectorAll('.ls-page:not(.coming)[data-layout="${charts}"] .race-chart svg')].map(c=>c.outerHTML);`); // prettier-ignore
+      await until('four charts on the hall screen', async () => (await drawn()).length === 4);
+      for (let sec = 1; sec <= 5; sec++) {
+        const was: string[] = await drawn();
+        await run(`const s=HallControl.session();s.take(s.hall.correct('e3@1',{kind:'editTime',value:{us:${41860000 + sec * 700000}},reason:'QA'},s.ctx()));`); // prettier-ignore
+        await until(
+          'the charts of times follow a correction',
+          async () => ((await drawn()) as string[]).filter((c, i) => c !== was[i]).length >= 2
+        );
+        await wait(700);
+      }
+    });
+    await shot(tv, '7-charts-of-twenty');
+    for (const t of tasks) console.log('LONG in the hall screen, charts', JSON.stringify(t));
+    console.log('CHARTS OF TWENTY', JSON.stringify({ most }));
+    assert.ok(most <= 50, `no task of a live window with four charts of twenty cars works over 50 ms: ${most}`);
+    assert.equal(await js(tv, `return document.querySelectorAll('.chart-end').length;`), 40, 'every car has its number');
+  }
+
   // ---- five running stages on the virtual hall, three windows, seven phones ----
   await run(`await HallControl.close();
     const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;event.overrides={...event.overrides,awards:${JSON.stringify(Awards.map((a: object) => ({ ...a, filter: {} })))}};
@@ -437,7 +466,7 @@ async function go(win: Electron.BrowserWindow) {
       .map(t => {
         const inside = new Map<string, number>(),
           fns = new Map<string, number>();
-        for (const e of here) if (e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur && e.dur > 3000) { const k = `${e.name}${e.args?.data?.functionName ? ':' + e.args.data.functionName : ''}`; inside.set(k, (inside.get(k) || 0) + Math.round(e.dur / 1000)); } // prettier-ignore
+        for (const e of here) if (e !== t && e.ts >= t.ts && e.ts + e.dur <= t.ts + t.dur && e.dur > 3000) { const k = `${e.name}${e.args?.data?.functionName ? ':' + e.args.data.functionName : ''}${e.name === 'EvaluateScript' ? ':' + String(e.args?.data?.url).split('/').pop() : ''}`; inside.set(k, (inside.get(k) || 0) + Math.round(e.dur / 1000)); } // prettier-ignore
         for (const s of samples) if (s.ts >= t.ts && s.ts <= t.ts + t.dur) { const k = nodes.get(s.id) || '?'; fns.set(k, (fns.get(k) || 0) + 1); } // prettier-ignore
         return {
           ms: Math.round(t.dur / 1000),
@@ -525,6 +554,101 @@ async function go(win: Electron.BrowserWindow) {
     worked.push(most);
     await run(`await LiveHost.change(x=>{x.screens[0]=${JSON.stringify(kept)}});`);
   }
+  // the hall screen opens (a reload: the same as a new window, from its first moment), and gets other sizes
+  // (one running stage is enough for these: by now most cars of the night have driven)
+  const drives = async () => {
+    await until('a stage runs again', async () => {
+      if ((await driving()) >= 1) return true;
+      await goAgain();
+      return false;
+    });
+  };
+  const hallId: string = await run('return LiveHost.set().screens[0].id;'),
+    hallWin = live.get(hallId)!,
+    kept = await run('return LiveHost.set().screens[0];'),
+    full = hallWin.getContentSize(),
+    show = (id: string, more = {}) =>
+      run(`await LiveHost.change(x=>{Object.assign(x.screens[0],${JSON.stringify({ playlist: false, finish: false, between: 'clock', layout: id, stage: 4, ...more })})});`); // prettier-ignore
+  await show('rally-hall-overview');
+  await drives();
+  {
+    const drawn = `return document.querySelectorAll('.ls-page:not(.coming)[data-layout="rally-hall-overview"] .rw').length>8`;
+    const { tasks, most } = await traced(hallWin, async () => {
+      hallWin.webContents.reload();
+      await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+      await until('the reloaded window draws', () => js(hallWin, drawn));
+      await wait(1500);
+    });
+    for (const t of tasks) console.log('LONG in a window that opens', JSON.stringify(t));
+    worked.push(most);
+  }
+  // (a change that comes while a window still loads reaches it too)
+  for (const id of ['rally-matrix', 'rally-standings', 'rally-matrix', 'rally-hall-overview']) {
+    hallWin.webContents.reload();
+    await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+    await show(id);
+    await until(id + ' on a window that was loading', () => js(hallWin, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]');`), 30000); // prettier-ignore
+  }
+  {
+    // (three times: the browser forgets the fonts of the sizes before)
+    const sizes = [1, 2, 3].flatMap(() => [[1280, 720], [1600, 900], [960, 1080], full]); // prettier-ignore
+    const { tasks, most } = await traced(hallWin, async () => {
+      for (const [w, h] of sizes) {
+        hallWin.setContentSize(w, h);
+        await wait(1500);
+      }
+    });
+    for (const t of tasks) console.log('LONG in a window that changes size', JSON.stringify(t));
+    worked.push(most);
+    const bad = await js(hallWin, `return [...document.querySelectorAll('.ls-page .rw')].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1).map(x=>x.className);`); // prettier-ignore
+    assert.deepEqual(bad, [], 'every widget fits its box after the changes of size');
+  }
+
+  // ---- the clocks of the page that is on never stand still while another page is made ready, also when a font comes in at that moment ----
+  {
+    // (a car that crosses the finish at that moment stops its clock, as it should: a change only counts when a run went on all the time)
+    const runs = (): Promise<string[]> => run(`return LiveHost.frame().stages.filter(s=>s.state==='Running'&&s.run?.clock.mode==='run').map(s=>s.stage+' '+s.run.entryId+' '+s.run.clock.startUs);`); // prettier-ignore
+    const still = await (async () => {
+      const seen: { page: string; frames: number; most: number; ms: number }[] = [];
+      for (const [from, to] of [
+        ['rally-hall-overview', 'rally-matrix'],
+        ['rally-hall-control', 'rally-podium'],
+        ['rally-hall-overview', 'rally-rotation']
+      ])
+        for (let again = 0; ; again++) {
+          if (again) {
+            // (a page it has shown before is ready at once: nothing to see)
+            hallWin.webContents.reload();
+            await new Promise<void>(r => hallWin.webContents.once('did-finish-load', () => r()));
+          }
+          // prettier-ignore
+          await show(from);
+          await until(from, () => js(hallWin, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${from}"]');`));
+          await drives();
+          await js(hallWin, `window.qaClock={frames:0,most:0,run:0,last:'',coming:0,ms:0,since:performance.now()};const q=window.qaClock,look=()=>{const p=document.querySelector('.ls-page:not(.coming)');if(p?.dataset.layout!==${JSON.stringify(from)})return;
+          const t=[...p.querySelectorAll('[data-lv^="clock "]')].map(x=>x.textContent).join('|'),now=performance.now();q.frames++;if(document.querySelector('.ls-page.coming')&&++q.coming===2)document.fonts.dispatchEvent(new Event('loadingdone'));
+          if(t===q.last)q.run++;else{q.run=0;q.since=now}q.last=t;q.most=Math.max(q.most,q.run);if(q.run)q.ms=Math.max(q.ms,now-q.since);requestAnimationFrame(look)};requestAnimationFrame(look);`); // prettier-ignore
+          await wait(500);
+          const were = await runs();
+          await show(to);
+          await until(to, () => js(hallWin, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${to}"]');`));
+          const q = await js(hallWin, 'return window.qaClock;'),
+            are = await runs();
+          if (!were.some(x => are.includes(x))) {
+            console.log('CLOCKS again: no run went on during the change', JSON.stringify({ to, were, are, most: q.most }));
+            assert.ok(again < 5, 'a car drives while the page changes');
+            continue;
+          }
+          assert.ok(q.coming >= 2, `the old page was on while ${to} was made ready`);
+          seen.push({ page: `${from} > ${to}`, frames: q.coming, most: q.most, ms: Math.round(q.ms) });
+          break;
+        }
+      return seen;
+    })();
+    console.log('CLOCKS', JSON.stringify(still));
+    for (const x of still) assert.ok(x.most <= 2, `the clocks go on (${x.page}): ${x.most} frames the same`);
+  }
+  await run(`await LiveHost.change(x=>{x.screens[0]=${JSON.stringify(kept)}});`);
   console.log('LIVE WINDOWS', JSON.stringify({ worked, most: Math.max(...worked) }));
   assert.ok(Math.max(...worked) <= 50, `no task of a live window works over 50 ms: ${worked.join(', ')}`);
 

@@ -713,6 +713,7 @@ const Help = (() => {
           body: `<ul>
             <li>Make a design in <b>Customization → Chart Editor</b>. Then add <b>Charts → Rally Chart</b> to a layout and choose it there.</li>
             <li>Kinds of chart: Stage Times, Driver Comparison, Delta Trend, Spread of the Stage Times, Distribution, Position History and Stage Heatmap.</li>
+            <li><b>Which cars</b>: the top of the standings, one class, one group, the cars on a stage now, or cars picked by hand. <b>How many</b> goes from 3 to 20. When they do not all fit, the chart says so. A widget can choose its own cars in the Layout Editor.</li>
             <li><b>Position History</b> shows the places after each slot, or after each stage. A dashed line is provisional: the groups had run different stages.</li>
             <li>Changing a design changes every widget that uses it. Duplicate it first to try something else.</li>
             <li>The preview in the editor uses the sample rally. A chart only shows times; it never changes a result.</li>

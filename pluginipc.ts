@@ -48,20 +48,25 @@ function register({
   let pending: Awaited<ReturnType<typeof validatePlugin>> | null = null, // (the plugin package under review)
     busy = false;
   const WHAT = 'before you change or run plugins';
-  const idle = () => {
-    const why = rallyOpen(WHAT);
+  const idle = (what = WHAT) => {
+    const why = rallyOpen(what);
     if (why) throw Error(why);
     if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing or running plugins.');
     if (runtime.closing) throw Error('SlotForge is shutting down.');
   };
-  const handle = (name: string, fn: (e: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown, mutation = false) =>
+  const handle = (
+    name: string,
+    fn: (e: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown,
+    mutation: boolean | string = false
+  ) =>
     // any: untrusted IPC payload (each handler checks its own)
     ipcMain.handle('plugins:' + name, async (e: import('electron').IpcMainInvokeEvent, ...args: unknown[]) => {
       const win = getMain();
       if (!win || win.isDestroyed() || e.sender !== win.webContents || e.senderFrame !== win.webContents.mainFrame)
         throw Error('Manage plugins in the main app window.');
       if (mutation) {
-        idle();
+        // (its own words for what the open rally holds up)
+        idle(mutation === true ? WHAT : mutation);
         if (busy) throw Error('Another plugin operation is in progress.');
         busy = true;
       }
@@ -74,7 +79,7 @@ function register({
   handle('list', () => ({ ...runtime.list(), raceLocked: isRacing() || !!rallyOpen(WHAT), locked: rallyOpen(WHAT), appVersion }));
   handle('displayCatalog', () => display.catalog());
   handle('ruleCatalog', () => rules.catalog());
-  handle('rulePrepare', (_e: unknown, id: unknown, saved: unknown) => rules.prepare(id, saved), true);
+  handle('rulePrepare', (_e: unknown, id: unknown, saved: unknown) => rules.prepare(id, saved), 'before you take the rules of a plugin');
   handle('displayRender', (_e: unknown, snapshot: unknown, requests: unknown) => display.render(snapshot, requests));
   handle('displayTool', (_e: unknown, request: unknown) => display.tool(request), true);
   handle(

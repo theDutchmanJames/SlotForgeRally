@@ -352,18 +352,73 @@ const RallyValuesLib = (function (root: any) {
   // ---- charts ----
   // The state chartwidgets.ts draws from: a "lap" is a stage, in the order of the event. metric: the stage times, the gap to the stage best, or the gap to
   // the leader after each stage.
+  // The cars a chart is asked for (chartwidgets.ts CARS), in the order of the standings; `none` says why there are none, `say` what is not there.
+  // sample: a preview; the class, group or numbers of the club are not in the sample rally, so it takes one of its own and says so.
+  interface CarChoice {
+    drivers: string;
+    count: number | null;
+    classId: string;
+    group: string;
+    numbers: string;
+    sample?: boolean;
+  }
+  function chosen(f: Frame, p: CarChoice): { ids: string[]; none?: string; say?: string; members?: string[] } {
+    const ranked = f.standings.overall.filter(r => r.pos !== null).map(r => r.entryId),
+      of = (test: (c: SF.RallyFrameCar) => boolean) => ranked.filter(id => test(f.cars[id])).slice(0, p.count ?? 8),
+      same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    if (p.drivers === 'class') {
+      const real = f.classes.find(c => c.id === p.classId) || f.classes.find(c => same(c.name, p.classId)),
+        c = real || (p.sample ? f.classes[0] : undefined);
+      if (!c) return { ids: [], none: p.classId ? 'This rally does not have the chosen class' : 'Choose a class for this chart' };
+      const ids = of(x => x.classId === c.id);
+      return { ids, members: ranked.filter(id => f.cars[id].classId === c.id), ...(ids.length || !ranked.length ? {} : { none: `No car of ${c.name} has a place yet` }), ...(real || !p.classId ? {} : { say: `The sample rally does not have this class: it shows ${c.name}.` }) }; // prettier-ignore
+    }
+    if (p.drivers === 'group') {
+      const all = Object.values(f.cars).flatMap(c => c.group || []),
+        real = all.find(g => same(g, p.group)),
+        g = real || (p.sample ? all.sort()[0] : undefined);
+      if (!g) return { ids: [], none: `This rally does not have group ${p.group}` };
+      const ids = of(x => x.group === g);
+      return { ids, ...(ids.length || !ranked.length ? {} : { none: `No car of group ${g} has a place yet` }), ...(real ? {} : { say: `The sample rally does not have group ${p.group}: it shows group ${g}.` }) }; // prettier-ignore
+    }
+    // (these two also take a car without a place yet: at the end)
+    const sorted = (ids: string[]) => [...ranked.filter(id => ids.includes(id)), ...ids.filter(id => !ranked.includes(id))];
+    if (p.drivers === 'stage') {
+      const ids = sorted([...new Set(f.stages.flatMap(s => s.run?.entryId || []))]).filter(id => f.cars[id]);
+      return { ids: ids.slice(0, p.count ?? 8), ...(ids.length ? {} : { none: 'No car is on a stage now' }) };
+    }
+    if (p.drivers === 'hand') {
+      const asked = [...new Set((p.numbers.match(/\d+/g) || []).map(Number))],
+        by = new Map(Object.entries(f.cars).map(([id, c]) => [c.no, id])),
+        lost = asked.filter(n => !by.has(n)),
+        ids = sorted(asked.flatMap(n => by.get(n) || [])).slice(0, 20);
+      if (!asked.length) return { ids: [], none: 'Type the numbers of the cars for this chart' };
+      const out = lost.length ? `Not in ${p.sample ? 'the sample' : 'this'} rally: car ${lost.join(', ')}.` : '';
+      return { ids, ...(ids.length ? {} : { none: out }), ...(out ? { say: out } : {}) };
+    }
+    return { ids: p.drivers === 'all' ? of(() => true) : ranked.slice(0, 8) };
+  }
   function chart(
     f: Frame,
     metric: string,
-    limit = 8
+    limit = 8,
+    pick: CarChoice | null = null
   ): {
+    chartNone?: string;
+    chartSay?: string;
+    chartClass?: string[];
     eng: { cars: unknown[]; rivals: unknown[] };
     track: { targetLap: number | null };
     places?: SF.RallyPlaces;
     stageBests: (number | null)[];
   } {
     const list = f.standings.overall.filter(r => r.pos !== null).slice(0, 8 * Math.ceil(limit / 8)),
-      ids = list.map(r => r.entryId);
+      who = pick && chosen(f, pick),
+      ids = who ? who.ids : list.map(r => r.entryId),
+      field = pick ? f.standings.overall.map(r => r.entryId) : ids,
+      place = new Map(f.standings.overall.map((r, i) => [r.entryId, i])),
+      // (the colour of a car: by its number among all cars of the rally, so it is the same in every selection and wherever the car stands)
+      colour = new Map(pick ? Object.keys(f.cars).sort((a, b) => f.cars[a].no - f.cars[b].no).map((id, i) => [id, i]) : []); // prettier-ignore
     const ms = (us: number | null) => (us === null ? NaN : Math.max(1, us / 1000));
     const laps = ids.map(id => {
       const cells = f.cells[id] || [];
@@ -373,7 +428,7 @@ const RallyValuesLib = (function (root: any) {
         if (metric === 'gap') return ms(c.us - (f.stages[i].best?.us ?? c.us));
         if (metric !== 'total') return ms(c.us);
         // (after each stage: this car's total against the lowest total of the cars that have run the same stages)
-        const all = ids.map(x => (f.cells[x] || []).slice(0, i + 1)).filter(x => x.every(y => y.us !== null));
+        const all = field.map(x => (f.cells[x] || []).slice(0, i + 1)).filter(x => x.every(y => y.us !== null));
         sum = cells.slice(0, i + 1).every(x => x.us !== null) ? cells.slice(0, i + 1).reduce((a, x) => a + x.us!, 0) : NaN;
         return Number.isNaN(sum) ? NaN : ms(sum - Math.min(...all.map(x => x.reduce((a, y) => a + y.us!, 0))));
       });
@@ -381,7 +436,8 @@ const RallyValuesLib = (function (root: any) {
     return {
       eng: {
         cars: ids.map((id, i) => ({
-          lane: i,
+          lane: pick ? (place.get(id) ?? 1000 + i) : i,
+          ...(pick ? { colour: colour.get(id), no: f.cars[id].no } : {}),
           driverId: id,
           driverName: `${f.cars[id].no} ${f.cars[id].name}`,
           laps: laps[i],
@@ -391,6 +447,7 @@ const RallyValuesLib = (function (root: any) {
       },
       track: { targetLap: null },
       places: f.standings.places,
+      ...(who ? { chartNone: who.none, chartSay: who.say, chartClass: who.members } : {}),
       stageBests: f.stages.map(s => (s.best ? s.best.us / 1000000 : null))
     };
   }

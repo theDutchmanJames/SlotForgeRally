@@ -309,6 +309,8 @@ declare namespace SF {
     /** its layout, or what a preview gives in its place */
     layout: object;
     tit?: HTMLElement | null;
+    /** a chart that a rally does not have: the widget is not shown */
+    gone?: boolean;
     base?: unknown;
     last?: unknown;
   }

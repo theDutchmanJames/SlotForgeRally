@@ -18,7 +18,26 @@ const ChartWidgetsLib = (function (root: any) {
     ['average', 'Average lap'],
     ['median', 'Median lap']
   ];
+  // (a rally) which cars a chart draws. A design from before the setting "How many" (count: null) draws as it always did: the first eight places, or the
+  // places chosen of them, in the colours of the places
+  const CARS = [
+    ['all', 'The top of the standings'],
+    ['class', 'One class'],
+    ['group', 'One group'],
+    ['stage', 'The cars on a stage now'],
+    ['hand', 'Cars picked by hand'],
+    ['selected', 'Chosen places in the standings'],
+    ['one', 'One place in the standings']
+  ];
+  const PLACE_IN = [
+    ['overall', 'In the whole rally'],
+    ['class', 'Within the class']
+  ];
+  const GROUPS = Array.from('ABCDEFGHIJKL', g => [g, 'Group ' + g]);
+  const counted = (which: string) => ['all', 'class', 'group', 'stage'].includes(which);
   const COLORS = ['#35a8cf', '#80b354', '#e7bb31', '#ae8ce6', '#e47766', '#5fcac3', '#e885b9', '#a9b8cb'];
+  // (more colours for a chart of many cars: every car of a rally has its own as far as they go; the number at the end of its line tells it for sure)
+  const MANY = [...COLORS, '#2f6fd6', '#c2551f', '#2fae5f', '#c13f8f', '#8f7a2a', '#7a5cd0', '#d8a07a', '#3d8f8a', '#d23f4f', '#9fce8f', '#6d8fbf', '#b57fc9', '#f08a24', '#5f8f2f', '#8fd0ee', '#a0605a']; // prettier-ignore
   const esc = (s: string | null | undefined) =>
     String(s ?? '').replace(
       /[&<>"']/g,
@@ -53,7 +72,16 @@ const ChartWidgetsLib = (function (root: any) {
         METRICS.map(x => x[0]),
         style === 'bars' ? 'best' : 'lap'
       ),
-      drivers: choice(d.drivers, ['all', 'selected', 'one'], 'all'),
+      drivers: choice(
+        d.drivers,
+        CARS.map(x => x[0]),
+        'all'
+      ),
+      count: d.count == null || d.count === '' ? null : Math.round(num(d.count, 8, 3, 20)),
+      classId: String(d.classId || '').slice(0, 100),
+      group: String(d.group || 'A').slice(0, 100),
+      numbers: String(d.numbers || '').slice(0, 200),
+      placeIn: choice(d.placeIn, ['overall', 'class'], 'overall'),
       lanes: Array.isArray(d.lanes) ? [...new Set(d.lanes.filter((n: number) => Number.isInteger(n) && n >= 0 && n < 8))] : [0, 1, 2, 3],
       lane: Math.round(num(d.lane, 0, 0, 7)),
       history: choice(String(d.history), ['10', '20', '50', '100', 'all'], '20'),
@@ -121,7 +149,7 @@ const ChartWidgetsLib = (function (root: any) {
   function model(raw: Record<string, unknown> | null | undefined, S: SF.ChartWidgetState) {
     const d = clean(raw),
       cars = [...((S.eng || {}).cars || []), ...(d.virtual ? S.eng?.rivals || [] : [])].filter(
-        c => d.drivers === 'all' || (d.drivers === 'one' ? c.lane === d.lane : d.lanes.includes(c.lane))
+        c => !['one', 'selected'].includes(d.drivers) || (d.drivers === 'one' ? c.lane === d.lane : d.lanes.includes(c.lane))
       );
     const last = Math.max(0, ...cars.map(c => (c.laps || []).length)),
       from = d.history === 'all' ? 0 : Math.max(0, last - Number(d.history));
@@ -184,11 +212,17 @@ const ChartWidgetsLib = (function (root: any) {
           };
         })
         .slice(from);
-      const color = (S.layout?.laneColors || [])[c.lane]?.bg;
+      const own = d.count !== null && c.colour !== undefined ? Number(c.colour) : null, // (the colour of the car, wherever it stands)
+        color = (S.layout?.laneColors || [])[own ?? c.lane]?.bg;
       return {
         lane: c.lane,
-        name: c.driverName || `Lane ${c.lane + 1}`,
-        color: /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color || '') ? color : COLORS[((c.lane % 8) + 8) % 8],
+        name: c.driverName || (S.rallyChart ? 'Car' : `Lane ${c.lane + 1}`),
+        color: /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color || '')
+          ? color
+          : own !== null
+            ? MANY[own % MANY.length]
+            : COLORS[((c.lane % 8) + 8) % 8],
+        no: c.no,
         reference,
         latest,
         points,
@@ -201,6 +235,8 @@ const ChartWidgetsLib = (function (root: any) {
       ...extra,
       d,
       cars: S.eng?.cars?.length || 0,
+      none: S.chartNone,
+      say: S.chartSay,
       places: S.places,
       rally: !!S.rallyChart,
       series,
@@ -239,23 +275,49 @@ const ChartWidgetsLib = (function (root: any) {
   }
   const fmt = (n: number) => n.toFixed(3),
     delta = (n: number) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n));
-  function html(m: SF.ChartWidgetModel<ReturnType<typeof clean>>, width = 480, height = 290) {
+  type Model = SF.ChartWidgetModel<ReturnType<typeof clean>>;
+  // ---- the room of a chart with the setting "How many" ----
+  /** the height a chart needs so that no name, number or time of n cars stands over another */
+  function need(m: Model, n: number, w: number, said: boolean): number {
+    const s = m.d.style,
+      legend = m.d.legend && s !== 'bars' ? Math.ceil(n / Math.max(1, Math.floor(w / 130))) * 22 : 0,
+      body = s === 'bars' ? 67 + 23 * n : ['box', 'heat'].includes(s) ? 70 + 24 * n : s === 'hist' ? 70 + 52 * n : s === 'position' ? Math.max(110, 60 + X.LABEL * n) : Math.max(126, 66 + X.LABEL * n); // prettier-ignore
+    return 28 + legend + body + (said ? 22 : 0);
+  }
+  /** Draws the cars that fit readably, the first ones first, and says how many that are. On a large screen the whole chart is larger, not only its box. */
+  function html(m: Model, width = 480, height = 290): string {
+    if (!m.rally || m.d.count === null || !m.series.length) return draw(m, width, height);
+    const all = m.series.length;
+    let k = Math.min(3, width / 1100, height / 620);
+    while (k > 1 && need(m, all, width / k, !!m.say) > height / k) k -= 0.05;
+    k = Math.max(1, k);
+    const w = width / k,
+      h = height / k;
+    let n = all;
+    while (n > 1 && need(m, n, w, !!m.say || n < all) > h) n--;
+    const say = [n < all ? `Room for ${n} of the ${all} cars: make the chart larger to see them all.` : '', m.say || ''].filter(Boolean).join(' '), // prettier-ignore
+      out = draw({ ...m, ...(n < all ? { ...X.first(m, n), series: m.series.slice(0, n) } : {}), say }, w, h);
+    return k > 1 ? `<div class="chart-large" style="zoom:${k.toFixed(3)}">${out}</div>` : out;
+  }
+  const said = (m: { say?: string }) => (m.say ? `<div class="chart-note chart-say" title="${esc(m.say)}">${esc(m.say)}</div>` : '');
+  function draw(m: Model, width: number, height: number): string {
     const { d, series } = m,
       w = Math.max(0, Math.round(width)),
       h = Math.max(0, Math.round(height));
     const empty = (message: string) => `<div class="race-chart-empty">${esc(message)}</div>`;
     if (w < 240 || h < 160) return empty('Enlarge chart to at least 240 × 160 px');
     if (!series.length)
-      return empty(!m.rally ? 'No selected lanes in this race' : m.cars ? 'None of the chosen places is taken yet' : X.starts(m, d.style === 'position')); // prettier-ignore
+      return empty(m.none ? m.none : !m.rally ? 'No selected lanes in this race' : m.cars ? 'None of the chosen places is taken yet' : X.starts(m, d.style === 'position')); // prettier-ignore
     if (X.styles.includes(d.style)) return X.html(m, w, h);
     const bars = d.style === 'bars',
       isDelta = d.style === 'delta',
       legendRows = d.legend && !bars ? Math.ceil(series.length / Math.max(1, Math.floor(w / 130))) : 0;
     const top = 27,
       left = bars ? Math.min(110, Math.round(w * 0.24)) : 64,
-      right = bars ? 65 : 20,
+      ends = !bars && m.rally && d.count !== null, // (the number of the car at the end of its line)
+      right = bars ? 65 : ends ? X.ENDS : 20,
       bottom = 39,
-      svgH = h - legendRows * 22 - 28,
+      svgH = h - legendRows * 22 - 28 - (m.say ? 22 : 0),
       plotH = svgH - top - bottom,
       plotW = w - left - right;
     if (plotH < 60) return empty('Enlarge chart to give the labels room');
@@ -269,7 +331,7 @@ const ChartWidgetsLib = (function (root: any) {
         ? []
         : series.map((s: SF.ChartWidgetSeries) => s.reference).filter((v: number | null): v is number => v !== null);
     if (!values.length)
-      return empty(isDelta && references.length === 0 ? 'No reference lap time available' : m.rally ? X.starts(m) : 'Waiting for eligible completed laps'); // prettier-ignore
+      return empty(isDelta && references.length === 0 ? m.rally ? 'No reference time available' : 'No reference lap time available' : m.rally ? X.starts(m) : 'Waiting for eligible completed laps'); // prettier-ignore
     let lo = Infinity,
       hi = -Infinity;
     for (const v of values) {
@@ -390,6 +452,18 @@ const ChartWidgetsLib = (function (root: any) {
         );
       });
     }
+    if (ends)
+      parts.push(
+        X.ends(
+          series.flatMap(s => {
+            const p = s.points.filter(p => p.value !== null && p.value >= lo && p.value <= hi).at(-1);
+            return p ? [{ x: x(p.lap), y: y(p.value!), color: s.color, text: String(s.no ?? '') }] : [];
+          }),
+          w - right,
+          top,
+          top + plotH
+        )
+      );
     const missing = d.reference !== 'none' && series.some((s: SF.ChartWidgetSeries) => s.reference === null),
       refName = (
         {
@@ -404,8 +478,8 @@ const ChartWidgetsLib = (function (root: any) {
       d.reference !== 'none' && d.reference !== 'personal' && references.length ? `${refName} ${fmt(references[0])} s` : refName;
     const about = m.rally && d.reference === 'none' ? METRICS.find(x => x[0] === d.metric)![1] : refText,
       leftOut = m.excluded && !m.rally ? ' · ' + m.excluded + ' excluded laps' : '';
-    const note = `${about}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
-    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
+    const note = `${about}${missing ? ` · reference unavailable for some ${m.rally ? 'cars' : 'lanes'}` : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
+    return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : !m.rally ? 'LAP TIME (s)' : d.metric === 'gap' ? 'GAP TO THE STAGE BEST (s)' : 'STAGE TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>${m.rally ? '' : `L${s.lane + 1} · `}${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div>${said(m)}</div>`;
   }
   // the Chart Editor and the list of designs: the sample rally, or the sample race where there is no rally
   function sampleState() {
@@ -495,7 +569,24 @@ const ChartWidgetsLib = (function (root: any) {
   }
   const updateTrack = (node: unknown, out: { chartTrack?: unknown }, S: SF.ChartWidgetState) =>
     out.chartTrack && X.update(node, out.chartTrack, S);
-  const api = { updateTrack, STYLES, METRICS, clean, model, html, sample, sampleModel, sampleState, thin, content };
+  const api = {
+    updateTrack,
+    STYLES,
+    METRICS,
+    CARS,
+    PLACE_IN,
+    GROUPS,
+    counted,
+    MANY,
+    clean,
+    model,
+    html,
+    sample,
+    sampleModel,
+    sampleState,
+    thin,
+    content
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartWidgets = api;
   return api;

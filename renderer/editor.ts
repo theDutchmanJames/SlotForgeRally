@@ -30,7 +30,7 @@ function fitEach(ed: SF.LayoutEditing, list: HTMLElement[]) {
   for (const el of list) {
     const w = ed.draft.widgets[Number(el.dataset.i)],
       val = el.querySelector(':scope > .lw-val');
-    if (!w || !val || notInRally(Widgets.def(w.type))) continue;
+    if (!w || !val || notInRally(Widgets.def(w.type), w)) continue;
     if (w.opt?.composition || w.type === 'racechart')
       val.innerHTML = previewOf(Widgets.def(w.type), {
         ...w,
@@ -1646,9 +1646,13 @@ function editorPreviewContext(ed: SF.LayoutEditing) {
   };
 }
 // a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
-const notInRally = (def?: SF.WidgetKind) => !!def && def.palette === false && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered();
+// (also a chart whose design is the Live Track of a lap race: that is seen by the widget itself, not by its kind)
+const goneChart = (w?: SF.Widget) => !!w && RallyAdapt.gone(w, state.editing?.chartDesigns);
+const notInRally = (def?: SF.WidgetKind, w?: SF.Widget) =>
+  !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && (def.palette === false || goneChart(w));
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
-  if (notInRally(def)) return `<span class="lw-gone"><b>${esc(def.label)}</b><small>not in Rally</small></span>`;
+  if (notInRally(def, w))
+    return `<span class="lw-gone"><b>${esc(goneChart(w) ? 'Live Track' : def.label)}</b><small>not in Rally</small></span>`;
   return Widgets.sampleOf(def, w.lane, {
     ...w,
     ...(state.editing?.draft?.kind === 'row' ? { rowCell: true } : {}),
@@ -1902,6 +1906,8 @@ function sideHtml() {
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing!.teams || []).map((t: SF.Team) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
     if (o.type === 'chartdesign')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: SF.ChartDesign) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+    if (o.type === 'raceclass')
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a class</option>${v && !(state.editing!.classDefs || []).some((c: SF.RaceClass) => c.id === v) ? `<option value="${esc(v)}" selected>A class that is not there any more</option>` : ''}${(state.editing!.classDefs || []).map((c: SF.RaceClass) => `<option value="${esc(c.id)}"${c.id === v ? ' selected' : ''}>${esc(c.name || '(unnamed)')}</option>`).join('')}</select></div>`;
     if (o.type === 'rowdesign')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
     if (o.type === 'checkbox')

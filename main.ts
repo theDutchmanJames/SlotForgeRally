@@ -866,7 +866,14 @@ function registerDatabaseHandlers() {
     const q = request as { operation?: unknown; args?: unknown[] } | null;
     if (q?.operation === 'remove' && q.args?.[0] === 'events' && rallyGuard.isEvent(q.args[1]))
       return { ok: false, error: rallyGuard.refusal('before you delete it') };
-    return records.editorSave(request);
+    const saved = records.editorSave(request);
+    // (a live window draws with these: it reads them again)
+    if (['layouts', 'chartdesigns', 'rowdesigns', 'imagesets'].includes(String(q?.args?.[0])))
+      void Promise.resolve(saved).then(
+        () => liveWindows.send('home:changed'),
+        () => {}
+      );
+    return saved;
   });
   ipcMain.handle('db:update', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string, patch: unknown) =>
     records.update(entity, id, patch)

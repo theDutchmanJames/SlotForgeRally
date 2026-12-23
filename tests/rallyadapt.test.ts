@@ -190,16 +190,154 @@ test('Stage Heatmap: every time against the best time of its own stage', () => {
   assert.ok(!/no reference|Lap \d/.test(html));
 });
 
-test('a rally chart has no words of a lap race', () => {
+test('a rally chart has no words of a lap race, with or without "How many"', () => {
+  // the letters, and the words under the pointer and for a screen reader
+  const words = (html: string) =>
+    [...html.matchAll(/ (?:title|aria-label)="([^"]*)"/g)].map(m => m[1]).join(' ') + ' ' + html.replace(/<[^>]*>/g, ' ');
   for (const moment of ['now', 'final'])
-    for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
-      const html = chart({ style, metric: style === 'bars' ? 'best' : 'lap', reference: 'track', excluded: true }, S(moment));
-      assert.match(html, /<svg/, style);
-      assert.ok(
-        !/\b[Ll]aps?\b|\blanes?\b|\b[Tt]rack\b/.test(html.replace(/<[^>]*>/g, ' ')),
-        style + ': ' + html.replace(/<[^>]*>/g, ' ').slice(-200)
-      );
+    for (const more of [{}, { count: '20' }, { reference: 'none' }, { reference: 'personal' }])
+      for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
+        const html = chart({ style, metric: style === 'bars' ? 'best' : 'lap', reference: 'track', excluded: true, ...more }, S(moment));
+        if (!('reference' in more)) assert.match(html, /<svg/, style);
+        assert.ok(!/\blaps?\b|\blanes?\b|\btrack\b|\bL\d+\b/i.test(words(html)), style + ': ' + words(html).slice(0, 300));
+      }
+  const old = chart({ style: 'trend' });
+  assert.match(old, />STAGE TIME \(s\)</);
+  assert.match(old, /<\/i>3 Pieter Jansen</, 'the number of the car, not a lane');
+  assert.match(chart({ style: 'trend', metric: 'gap' }), />GAP TO THE STAGE BEST \(s\)</);
+});
+
+// ---- which cars ----
+const nos = (html: string) => [...html.matchAll(/class="chart-end">(\d+)</g)].map(m => +m[1]);
+const Extras = require('../renderer/chartextras.js');
+
+test('a design without "Which cars" and "How many" is drawn as before: eight cars, the colours of the places, no numbers', () => {
+  const s = S('now'),
+    top = s.rally.standings.overall.slice(0, 8).map((r: Any) => s.rally.cars[r.entryId].name);
+  for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
+    const html = chart({ style });
+    for (const n of top) assert.ok(html.includes(n), style + ': ' + n);
+    assert.ok(!/chart-end|chart-say|chart-large/.test(html), style);
+    // (saved again by an editor that knows the setting: still the same)
+    assert.equal(chart({ ...Charts.clean({ style }), history: 'all', name: 'x' }), html, style);
+  }
+  assert.equal(Charts.clean({}).count, null);
+  const legend = [...chart({ style: 'trend' }).matchAll(/<i style="background:(#\w+)">/g)].map(m => m[1]);
+  assert.deepEqual(legend, ['#35a8cf', '#80b354', '#e7bb31', '#ae8ce6', '#e47766', '#5fcac3', '#e885b9', '#a9b8cb']);
+});
+
+test('How many: the first cars of the standings, 3 to 20', () => {
+  const s = S('now'),
+    order = s.rally.standings.overall.filter((r: Any) => r.pos !== null).map((r: Any) => s.rally.cars[r.entryId].no);
+  for (const count of [3, 8, 20]) for (const style of ['trend', 'delta', 'position']) assert.deepEqual(nos(chart({ style, count })), order.slice(0, count), style); // prettier-ignore
+  assert.deepEqual([1, 99, 'x'].map(count => Charts.clean({ count }).count), [3, 20, 8]); // prettier-ignore
+});
+
+test('Which cars: one class, one group, the cars on a stage now, or picked by hand', () => {
+  const s = S('now'),
+    f = s.rally;
+  const of = (d: Any) => nos(chart({ style: 'position', count: 20, ...d })),
+    car = (no: number) => Object.values(f.cars as Record<string, Any>).find(c => c.no === no)!;
+  const classic = of({ drivers: 'class', classId: 'classic' });
+  assert.ok(classic.length > 2 && classic.every(no => car(no).classId === 'classic'));
+  assert.deepEqual(of({ drivers: 'class', classId: 'Classic' }), classic, 'also by its name');
+  assert.ok(of({ drivers: 'group', group: 'B' }).every(no => car(no).group === 'B'));
+  const on = f.stages.flatMap((x: Any) => (x.run ? f.cars[x.run.entryId].no : [])).sort();
+  assert.deepEqual(of({ drivers: 'stage' }).sort(), on);
+  assert.deepEqual(of({ drivers: 'hand', numbers: '12, 3; 3 99' }), [3, 12], 'in the order of the standings');
+  assert.match(chart({ style: 'position', count: 8, drivers: 'hand', numbers: '3 99' }), /Not in this rally: car 99\./);
+});
+
+test('no car to draw: one sentence says why', () => {
+  const say = (d: Any, s = S('now')) => /race-chart-empty">([^<]*)</.exec(chart({ style: 'trend', count: 8, ...d }, s))?.[1];
+  assert.equal(say({ drivers: 'class' }), 'Choose a class for this chart');
+  assert.equal(say({ drivers: 'class', classId: 'gone' }), 'This rally does not have the chosen class');
+  assert.equal(say({ drivers: 'group', group: 'K' }), 'This rally does not have group K');
+  assert.equal(say({ drivers: 'hand' }), 'Type the numbers of the cars for this chart');
+  assert.equal(say({ drivers: 'hand', numbers: '99' }), 'Not in this rally: car 99.');
+  assert.equal(say({ drivers: 'stage' }, S('final')), 'No car is on a stage now');
+  // a preview has only the sample rally: it draws one of its classes and says so
+  assert.match(chart({ style: 'trend', count: 8, drivers: 'class', classId: 'own-class' }, S('now', 4, { preview: true })), /<svg.*The sample rally does not have this class: it shows Classic\./s); // prettier-ignore
+});
+
+test('the places within the class are those of the class standings, after every slot', () => {
+  for (const moment of ['now', 'final']) {
+    const s = S(moment),
+      f = s.rally;
+    for (const c of f.classes) {
+      const d = { ...Charts.clean({ style: 'position', count: 20, drivers: 'class', classId: c.id, placeIn: 'class' }), history: 'all' },
+        x = A.chartOf(d, s),
+        t = Charts.model(x.design, x.state).through,
+        last = t.points.at(-1);
+      const rows = f.standings.classes[c.id].filter((r: Any) => r.pos !== null),
+        label = (id: string) => {
+          const b = last.blocks.filter((b: Any) => b[1] < last.at[id]).at(-1);
+          return b[0] + (last.at[id] - b[1]);
+        };
+      assert.deepEqual(rows.map((r: Any) => label(r.entryId)), rows.map((r: Any) => r.label), moment + ' ' + c.id); // prettier-ignore
+      assert.equal(t.last, Math.max(...t.points.flatMap((p: Any) => Object.values(p.at))));
     }
+  }
+});
+
+test('a car keeps its colour in every selection, and when it gains or loses a place', () => {
+  const colours = (d: Any, s = S('now')) =>
+    Object.fromEntries(
+      [...chart({ style: 'trend', count: 20, ...d }, s).matchAll(/background:(#\w+)"><\/i>(\d+) /g)].map(m => [m[2], m[1]])
+    );
+  const all = colours({}),
+    same = (some: Any) => { assert.ok(Object.keys(some).length > 1); for (const [no, c] of Object.entries(some)) if (all[no]) assert.equal(c, all[no], 'car ' + no); }; // prettier-ignore
+  assert.equal(new Set(Object.values(all)).size, 20, 'twenty cars, twenty colours');
+  for (const d of [{ count: 3 }, { drivers: 'class', classId: 'modern' }, { drivers: 'group', group: 'C' }, { drivers: 'stage' }, { drivers: 'hand', numbers: '7 19' }, { drivers: 'selected', lanes: [1, 4] }]) same(colours(d)); // prettier-ignore
+  same(colours({}, S('final')));
+  assert.equal(new Set(Charts.MANY).size, Charts.MANY.length);
+});
+
+test('no name or number stands over another: 20 cars at the sizes of 900 and 1600 px and of a 4K screen', () => {
+  for (const moment of ['now', 'final'])
+    for (const [width, height] of [
+      [420, 260],
+      [860, 480],
+      [1560, 860],
+      [3800, 2100]
+    ])
+      // prettier-ignore
+      for (const [style] of Charts.STYLES.filter((x: Any) => x[0] !== 'track')) {
+        const s = S(moment),
+          html = T.content({ type: 'racechart', opt: { chartDesign: 'x' }, chartSize: { width, height } }, { ...s, chartDesigns: [{ id: 'x', style, name: 'x', count: 20, history: 'all' }] }).html, // prettier-ignore
+          at = `${style} ${moment} ${width}`;
+        if (html.includes('race-chart-empty')) assert.fail(at + ': ' + html);
+        const ys = [...html.matchAll(/<text x="[\d.]+" y="([\d.-]+)" class="chart-end"/g)].map(m => +m[1]).sort((a, b) => a - b);
+        ys.forEach((y, i) => assert.ok(!i || y - ys[i - 1] >= 11.9, `${at}: ${ys[i - 1]} and ${y}`));
+        const svg = +/<svg viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(html)![1];
+        assert.ok(ys.every(y => y > 8 && y < svg), at);
+        const zoom = +(/zoom:([\d.]+)/.exec(html)?.[1] || 1);
+        assert.ok(zoom === 1 || width > 1100, at);
+        if (width > 3000) assert.ok(zoom > 1.5 && !html.includes('Room for'), at + ': all twenty, in large letters');
+        const room = /Room for (\d+) of the (\d+) cars: make the chart larger to see them all\./.exec(html);
+        if (ys.length) assert.equal(ys.length, room ? +room[1] : 20, at);
+        if (width === 420) assert.ok(room, at + ' says that they do not all fit');
+      }
+});
+
+test('the numbers at the lines: in the order of the lines, as near as the others allow', () => {
+  assert.deepEqual(Extras.spreadOut([100, 50, 200], 13, 0, 300), [100, 50, 200]);
+  assert.deepEqual(Extras.spreadOut([100, 100, 100], 10, 0, 300), [90, 100, 110]);
+  assert.deepEqual(Extras.spreadOut([2, 1, 300], 10, 0, 300), [10, 0, 300]);
+  assert.deepEqual(Extras.spreadOut([299, 300, 280], 10, 0, 300), [290, 300, 280]);
+});
+
+test('a widget can choose its own cars; without that it follows its design', () => {
+  const s = { ...S('now'), chartDesigns: [{ id: 'x', name: 'x', style: 'trend', history: 'all' }] },
+    draw = (opt: Any) =>
+      T.content({ type: 'racechart', opt: { chartDesign: 'x', ...opt }, chartSize: { width: 700, height: 500 } }, s).html;
+  assert.equal(draw({ chartCars: '', chartCount: 4 }), draw({}));
+  assert.equal(nos(draw({ chartCars: 'all', chartCount: 5 })).length, 5);
+  assert.deepEqual(nos(draw({ chartCars: 'hand', chartNumbers: '3, 7' })).sort(), [3, 7]);
+  const o = W.def('racechart').options as Any[],
+    shown = (chartCars: string) => o.filter(x => x.show && x.show({ chartCars })).map(x => x.key);
+  assert.deepEqual(o.find(x => x.key === 'chartCars').choices.slice(1), Charts.CARS.slice(0, 5), 'the words of the Chart Editor');
+  assert.deepEqual([shown(''), shown('all'), shown('class'), shown('hand')], [[], ['chartCount'], ['chartClass', 'chartPlaceIn', 'chartCount'], ['chartNumbers']]); // prettier-ignore
 });
 
 test('Live Track: "not in Rally" where a layout is made, nothing on a screen', () => {
@@ -208,6 +346,7 @@ test('Live Track: "not in Rally" where a layout is made, nothing on a screen', (
   assert.equal(A.gone(w, [{ id: 'x', style: 'trend' }]), false);
   assert.equal(A.gone(w), false);
   assert.equal(chart({ style: 'track' }), '');
+  assert.equal(T.content(w, { ...S('now'), chartDesigns: [{ id: 'x', style: 'track' }] }).gone, true, 'and the widget itself is hidden');
   assert.match(chart({ style: 'track' }, S('now', 4, { preview: true })), /Live Track<\/b><small>not in Rally/);
 });
 

@@ -60,11 +60,13 @@ const RallyEditorLib = (function (root: any) {
     [...list].sort((a, b) => (a.ready ? L.IDS.indexOf(a.ready) : 99) - (b.ready ? L.IDS.indexOf(b.ready) : 99));
 
   /** the colour of a widget's box in the sketch of a card: its stage's */
-  const COLOURS = Sample.frame('now').frame.stages.map(s => String(s.colour));
+  // (when they are first asked for: making the sample rally takes 70 ms, and every window loads this file)
+  let colours: string[] | null = null;
+  const colourOf = (i: number) => (colours ||= Sample.frame('now').frame.stages.map(s => String(s.colour)))[i % colours.length];
   const sketch = (w: Any) => {
     if (!onStage(w)) return '';
     const b = B.of(w),
-      c = COLOURS[(b.from === 'fixed' ? b.stage - 1 : 0) % COLOURS.length];
+      c = colourOf(b.from === 'fixed' ? b.stage - 1 : 0);
     return ` style="fill:${c};fill-opacity:.45;stroke:${c}"`;
   };
 
