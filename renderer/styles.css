@@ -540,6 +540,9 @@ dialog:has(.formgrid) form{display:flex;flex-direction:column;max-height:calc(90
 @media (max-width:760px){.formgrid,.fgrid{grid-template-columns:1fr}}
 
 /* ---- the form of a race setup with a rail (1.71.0, renderer/railform.js; the look of docs/ui-reference/race-setups/1 and 2): a header, a rail with the sections, the sections as cards, a bar with Save ---- */
+/* a form whose sections are still coming (formparts.ts): it has its height already */
+.fp-wait{display:none!important}
+dialog.fp-open>.rsform{height:94vh}
 dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:94vh}
 .rsform{display:flex;flex-direction:column;max-height:94vh;min-height:0}
 .rshd{display:flex;align-items:center;gap:16px;padding:18px 24px 14px;border-top:3px solid var(--accent);border-bottom:1px solid var(--line);flex:none}
@@ -5388,6 +5391,7 @@ html .svc-tracks th{padding:6px 10px;border:0;border-bottom:1px solid var(--line
 html .svc-tracks td{padding:7px 10px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none}
 html .svc-tracks tr:last-child td{border-bottom:0}
 html .svc-tracks td:first-child{font-weight:600}
+html .svc-tracks :is(th,td):not(:first-child){white-space:nowrap}
 html .svc-tracks td:not(:first-child){font-family:"Roboto Mono",Consolas,monospace}
 html .svc-tracks td:nth-child(3){color:#c9a6ff;font-weight:700}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .svc-tracks td:nth-child(3){color:#6d28d9}

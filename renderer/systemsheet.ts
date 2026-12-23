@@ -389,7 +389,9 @@ const SystemSheet = (() => {
     pop(form);
     note(form);
     sections(form);
-    if (!form.hidden) follow(form);
+    // (which box scrolls is known when the form is shown and whole: a form is enhanced before its window opens)
+    if (!form.hidden && typeof requestAnimationFrame === 'function')
+      requestAnimationFrame(() => void (typeof FormParts === 'undefined' ? Promise.resolve() : FormParts.whole(form)).then(() => form.isConnected && !form.hidden && follow(form))); // prettier-ignore
     // a section that draws its settings again later gets its rows again
     if (!form.dataset.syWatch) {
       form.dataset.syWatch = '1';

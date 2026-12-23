@@ -125,7 +125,10 @@ const SetupKitLib = (function (root: any) {
         draw: () => {
           const top = [...box.querySelectorAll('[data-scroll]')].map(x => x.scrollTop);
           redraw(box, o.draw());
-          box.querySelectorAll('[data-scroll]').forEach((x: Element, i: number) => (x.scrollTop = top[i] || 0));
+          // (a new list is at its top: writing that too would lay the page out once more before the window is shown)
+          box.querySelectorAll('[data-scroll]').forEach((x: Element, i: number) => {
+            if (top[i]) x.scrollTop = top[i];
+          });
         },
         close: (v?: V) => {
           answer = v ?? null;

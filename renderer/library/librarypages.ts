@@ -80,11 +80,14 @@ const LibraryPagesLib = (function (root: any) {
       cars = await referenceList('slotcars');
       if (!mine()) return;
       const v = at.book;
+      if (v.practice) await b.want({ practice: true, top: true });
       // (it opens with a history on the page: the first stage)
       if (!v.at && !v.practice) {
         const r = LibraryRecords.matrix(b, around(), v, cars).rows.find(x => x.all);
         if (r) v.at = { stageId: r.stageId, variant: r.variant, classId: r.cells.find(Boolean)?.classId || '' };
       } else if (v.at && !v.at.variant) v.at.variant = around().now(v.at.stageId);
+      if (v.at) await b.want({ stageId: v.at.stageId, practice: v.practice });
+      if (!mine()) return;
       put(box, 'records', failed(b) + LibraryRecords.page(b, around(), v, cars, at.said));
     },
     async rallies(box, mine) {
@@ -102,6 +105,7 @@ const LibraryPagesLib = (function (root: any) {
     async statistics(box, mine) {
       const s = at.stats,
         [b, people] = await Promise.all([read(), s.kind === 'tracks' ? [] : referenceList(s.kind === 'cars' ? 'slotcars' : 'drivers')]);
+      if (s.id) await b.want({ [{ drivers: 'driverId', cars: 'carId', tracks: 'stageId' }[s.kind]]: s.id });
       if (!mine()) return;
       put(box, ['statistics', s.kind, s.id].join(':'), failed(b) + (s.id ? LibraryCards.detail(b, around(), s.kind, s.id, people, s.variant, s.length) : LibraryCards.overview(b, around(), s.kind, people, s.sort, s.q))); // prettier-ignore
     },
@@ -145,6 +149,8 @@ const LibraryPagesLib = (function (root: any) {
   // ---- drawing, and what a click does on any of them ----
   const has = (sub: string) => Object.hasOwn(PAGES, sub);
   async function draw(box: HTMLElement, sub: string) {
+    // (a PDF that is ready, or a search, after another page was opened: that page is being drawn, and keeps its turn)
+    if (!box.isConnected || state.tab !== 'database' || state.sub !== sub) return;
     const n = ++run;
     subRun++; // (a list that is still being read does not paint over this page)
     if (!box.childElementCount) box.innerHTML = '<p class="muted">Loading…</p>';
@@ -239,6 +245,7 @@ const LibraryPagesLib = (function (root: any) {
     const day = new Date().toISOString().slice(0, 10),
       name = `${at.book.practice ? 'Practice bests' : 'Record Book'} ${day}`;
     try {
+      if (at.book.practice) await book!.want({ practice: true, top: true });
       const r = how === 'pdf' ? await app().exportPdf(LibraryRecords.paper(book!, around(), at.book, cars), name + '.pdf') : await app().shareSave(LibraryRecords.csv(LibraryRecords.csvRows(book!, around(), at.book, cars), csvStyle()), name + '.csv', 'csv'); // prettier-ignore
       at.said = r?.saved ? `Saved: ${r.path}` : '';
     } catch (e: unknown) {
@@ -280,7 +287,7 @@ const LibraryPagesLib = (function (root: any) {
       at.card = null;
       return false;
     }
-    state.custom[e] = await app().customFields(e);
+    [state.custom[e]] = await Promise.all([app().customFields(e), b.want({ [e === 'slotcars' ? 'carId' : 'driverId']: id })]);
     if (!mine()) return true;
     manager = { box, e, act: null };
     const cfg = RallyRulebook.resolve(null).cfg,

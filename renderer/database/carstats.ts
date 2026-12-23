@@ -1,7 +1,5 @@
 // database: slotcar statistics and the shared car editor
 // (part of renderer/database.js: loaded just before it by index.html; the parts share the page's global scope)
-// Derived statistics from the repository. SQLite maintains rebuildable summaries;
-// the legacy JSON backend calculates the same figures when requested.
 const CAR_STATS = [
   {
     key: '_mileage',
@@ -17,53 +15,78 @@ const CAR_STATS = [
   {
     key: '_sessions',
     label: 'Sessions Driven',
-    hint: 'The sessions this car has laps in: races and practices.'
+    hint: 'The rallies and the practice sessions this car has laps in.'
   },
   {
-    key: '_wins',
-    label: 'Wins',
-    hint: 'The races this car won: first place, not retired or disqualified. A practice has no winner.'
+    key: '_rallies',
+    label: 'Rallies',
+    hint: 'The rallies of the club this car had a run in. These figures and the ones below are those of Database > Statistics: without practice and without imaginary cars.'
   },
   {
-    key: '_deslots',
-    label: 'Deslots',
-    hint: 'The laps slower than the deslot time of their stage in lap races, laps with a pit stop left out. A stage without a deslot time has none.'
+    key: '_runs',
+    label: 'Stage Runs',
+    hint: 'The runs in those rallies that were accepted, a max time and a run that was not finished too.'
   },
-  {
-    key: '_fastest',
-    label: 'Fastest Lap Ever',
-    hint: 'The fastest valid lap of this car on any stage, and the stage. A lap that is invalid, too slow, late or with a pit stop does not count.'
-  }
+  { key: '_wins', label: 'Rally Wins', hint: 'The rallies this car won overall. A win counts when the result of the rally is final.' },
+  { key: '_classWins', label: 'Class Wins', hint: 'The rallies this car won in the class it was entered in, when the result is final.' },
+  { key: '_stageWins', label: 'Stage Wins', hint: 'The stages where this car was the fastest of all, in rallies with a final result.' },
+  { key: '_deslots', label: 'Deslots', hint: 'The notes “Deslot” that the marshal or the Director made with a run of this car in a rally.' }
 ].map(f => ({ ...f, id: f.key, group: 'stats', type: 'carstat', custom: false }));
 const CAR_TRACKS = {
   key: '_byTrack',
   id: '_byTrack',
   group: 'stats',
-  label: 'Best Lap per Stage',
+  label: 'Best Time per Stage',
   type: 'cartracks',
   custom: false,
-  hint: 'The valid laps of this car on each stage: how many, the best lap and the average.'
+  hint: 'The runs of this car on each stage in rallies, with the best and the average time on the length the stage has now.'
 };
-// what the statistics say, in words: [id of the field] = text; the table of the tracks; and the loader (the laps, the sessions and the tracks of the database)
-const carStatTexts = (d: ReturnType<typeof CarStats.details>) => ({
-  _mileage: LapFacts.fmtDist(d.mileage.distance, dUnit()),
-  _mileageSince: LapFacts.fmtDist(d.mileageSince.distance, dUnit()),
-  _lastDriven: d.lastDriven ? plainDate(d.lastDriven) : 'Never',
-  _sessions: String(d.sessions),
-  _wins: String(d.wins),
-  _deslots: d.deslots === null ? 'Not available' : String(d.deslots),
-  _fastest: d.fastest ? `${LapFacts.fmtMs(d.fastest.time)}${d.fastest.trackName ? ' on ' + d.fastest.trackName : ''}` : '–'
+// What a car drove (the storage counts laps, metres and days, practice too) and what it did in rallies (the book of the library: the same figures as its
+// record card and Statistics)
+type CarFigures = {
+  driven: Pick<ReturnType<typeof CarStats.details>, 'mileage' | 'mileageSince' | 'lastDriven' | 'sessions'>;
+  book: Awaited<ReturnType<typeof LibraryBook.load>>;
+  id: string;
+};
+const carStatTexts = ({ driven: d, book, id }: CarFigures) => {
+  const f = book.message ? null : book.figures('carId', id),
+    n = (v?: number) => (v === undefined ? '–' : v.toLocaleString('en-US'));
+  return {
+    _mileage: LapFacts.fmtDist(d.mileage.distance, dUnit()),
+    _mileageSince: LapFacts.fmtDist(d.mileageSince.distance, dUnit()),
+    _lastDriven: d.lastDriven ? plainDate(d.lastDriven) : 'Never',
+    _sessions: String(d.sessions),
+    _rallies: n(f?.events),
+    _runs: n(f?.runs),
+    _wins: n(f?.wins),
+    _classWins: n(f?.classWins),
+    _stageWins: n(f?.stageWins),
+    _deslots: n(f?.deslots)
+  };
+};
+const carTracksHtml = ({ book, id }: CarFigures) =>
+  book.message
+    ? `<span class="muted">The results could not be read: ${esc(book.message)}</span>`
+    : LibraryCards.stagesPlain(book, 'carId', id);
+async function loadCarStats(item: NonNullable<Parameters<typeof CarStats.details>[0]>): Promise<CarFigures> {
+  const id = String(item.id);
+  const [driven, book] = await Promise.all([
+    api.carStatistics
+      ? api.carStatistics(id)
+      : Promise.all([api.list('laps'), api.list('sessions'), api.list('tracks')]).then(([laps, sessions, tracks]) =>
+          CarStats.details(item, laps, sessions, tracks)
+        ),
+    LibraryBook.load()
+  ]);
+  await book.want({ carId: id });
+  return { driven, book, id };
+}
+// (a car that is not saved yet)
+const noCarStats = (): CarFigures => ({
+  driven: CarStats.details({}, [], [], []),
+  book: LibraryBook.make({ digests: [], records: [] }),
+  id: ''
 });
-const carTracksHtml = (d: ReturnType<typeof CarStats.details>) =>
-  !d.tracks.length
-    ? '<span class="muted">No valid laps yet.</span>'
-    : `<table class="fields svc-tracks"><thead><tr><th>Stage</th><th>Laps</th><th>Best</th><th>Average</th></tr></thead><tbody>${d.tracks.map((t: ReturnType<typeof CarStats.details>['tracks'][number]) => `<tr><td>${esc(t.name || '–')}</td><td>${t.laps}</td><td>${esc(LapFacts.fmtMs(t.best))}</td><td>${esc(LapFacts.fmtMs(t.avg))}</td></tr>`).join('')}</tbody></table>`;
-const loadCarStats = (item: NonNullable<Parameters<typeof CarStats.details>[0]>) =>
-  api.carStatistics
-    ? api.carStatistics(item.id)
-    : Promise.all([api.list('laps'), api.list('sessions'), api.list('tracks')]).then(([laps, sessions, tracks]) =>
-        CarStats.details(item, laps, sessions, tracks)
-      );
 // a mark for the list and the cards of the slotcars that need servicing
 const rowMark = (e: string, i: Parameters<typeof CarStats.status>[0]) =>
   e === 'slotcars' && CarStats.status(i).due

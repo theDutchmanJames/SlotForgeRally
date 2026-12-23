@@ -641,6 +641,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         { id: 's1', sessionType: 'race', standings: [{ carId: 'c5', pos: 2, laps: 1 }] },
         { id: 's5', sessionType: 'race', standings: [{ carId: 'c5', pos: 1, laps: 2 }] }
       ];
+    // the book of the club with one rally of car c5: two runs on Short, one on a stage with a name in HTML; what the storage gives is tests/carfigures.test.ts
+    const ran = (stageId: string, us: number, more = {}) => ({ eventId: 'r1', final: true, runId: stageId + us, entryId: 'e1', no: 1, stageId, variant: 'lapLoop/1/standing', lapM: null, driverId: 'd1', carId: 'c5', classId: 'k', status: 'ok', us, gapUs: 0, win: false, classWin: false, deslots: 0, wall: 1, ...more }), // prettier-ignore
+      rallyRuns = [ran('t3', 1400000, { win: true, deslots: 1 }), ran('t3', 2000000), ran('t9', 3000000)],
+      figures = require('../renderer/library/librarybook.js').make({
+        digests: [{ event: { id: 'r1', stages: [] }, runs: rallyRuns, entries: [{ eventId: 'r1', final: true, entryId: 'e1', carId: 'c5', driverId: 'd1', classId: 'k', pos: 1, classPos: 1 }] }],
+        records: [],
+        tracks: [{ id: 't3', name: 'Short' }, { id: 't9', name: '<b>x</b>' }],
+        bests: [{ stageId: 't3', us: 1400000 }, { stageId: 't9', us: 3000000 }].map(b => ({ ...b, variant: 'lapLoop/1/standing', lapM: null, carId: 'c5', now: true }))
+      }); // prettier-ignore
+    ctx.LibraryBook = { ...require('../renderer/library/librarybook.js'), load: async () => figures };
+    ctx.LibraryCards = require('../renderer/library/librarycards.js');
     let listed: string[] = [];
     api.list = async (n: string) => {
       listed.push(n);
@@ -670,7 +681,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let f = E('dlg').innerHTML,
       at = (k: string) => f.indexOf('data-key="' + k + '"');
     say(
-      'the Statistics folder of a slot car has, in this order: Service Interval, Laps Driven, Laps Since Last Interval, Last Serviced, Services Done, Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever and Best Lap per Stage',
+      'the Statistics folder of a slot car has, in this order: Service Interval, Laps Driven, Laps Since Last Interval, Last Serviced, Services Done, Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Rallies, Stage Runs, Rally Wins, Class Wins, Stage Wins, Deslots and Best Time per Stage',
       [
         'serviceInterval',
         'lapsDriven',
@@ -681,9 +692,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         '_mileageSince',
         '_lastDriven',
         '_sessions',
+        '_rallies',
+        '_runs',
         '_wins',
+        '_classWins',
+        '_stageWins',
         '_deslots',
-        '_fastest',
         '_byTrack'
       ].every((k, i, a) => at(k) > 0 && (!i || at(k) > at(a[i - 1]))) && at('serviceInterval') > f.indexOf('data-fg="stats"')
     );
@@ -711,10 +725,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         'Mileage Since Last Service',
         'Last Driven',
         'Sessions Driven',
-        'Wins',
+        'Rallies',
+        'Stage Runs',
+        'Rally Wins',
+        'Class Wins',
+        'Stage Wins',
         'Deslots',
-        'Fastest Lap Ever',
-        'Best Lap per Stage'
+        'Best Time per Stage'
       ].every(l =>
         f.includes(
           '<label for="f-' +
@@ -728,10 +745,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
               'Mileage Since Last Service': '_mileageSince',
               'Last Driven': '_lastDriven',
               'Sessions Driven': '_sessions',
-              Wins: '_wins',
+              Rallies: '_rallies',
+              'Stage Runs': '_runs',
+              'Rally Wins': '_wins',
+              'Class Wins': '_classWins',
+              'Stage Wins': '_stageWins',
               Deslots: '_deslots',
-              'Fastest Lap Ever': '_fastest',
-              'Best Lap per Stage': '_byTrack'
+              'Best Time per Stage': '_byTrack'
             }[l] +
             '">' +
             l
@@ -752,9 +772,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         '_mileageSince',
         '_lastDriven',
         '_sessions',
+        '_rallies',
+        '_runs',
         '_wins',
-        '_deslots',
-        '_fastest'
+        '_classWins',
+        '_stageWins',
+        '_deslots'
       ].every(k => new RegExp('id="f-' + k + '"[^>]*disabled').test(f))
     );
     say(
@@ -772,7 +795,19 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       '...every worked-out figure has its hint (what it counts), the table too',
-      ['_mileage', '_mileageSince', '_lastDriven', '_sessions', '_wins', '_deslots', '_fastest', '_byTrack'].every(k => {
+      [
+        '_mileage',
+        '_mileageSince',
+        '_lastDriven',
+        '_sessions',
+        '_rallies',
+        '_runs',
+        '_wins',
+        '_classWins',
+        '_stageWins',
+        '_deslots',
+        '_byTrack'
+      ].every(k => {
         const i = f.indexOf('data-key="' + k + '"');
         return i > 0 && /class="muted hint"/.test(f.slice(i, i + 900));
       })
@@ -830,32 +865,22 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         el('f-_mileage').value === '30 m' && el('f-_mileageSince').value === '10 m'
       );
       say(
-        'Last Driven is the day of the last lap (1 Apr 2026), Sessions Driven are 2 and Wins are 1',
+        'Last Driven is the day of the last lap (1 Apr 2026), Sessions Driven are 2; of its rally: 1 rally, 3 runs, 1 rally win, 1 class win, 1 stage win',
         el('f-_lastDriven').value === run("plainDate('2026-04-01T10:00:00.000Z')") &&
           /2026/.test(el('f-_lastDriven').value as string) &&
           el('f-_sessions').value === '2' &&
-          el('f-_wins').value === '1'
+          ['_rallies', '_runs', '_wins', '_classWins', '_stageWins'].map(k => el('f-' + k).value).join() === '1,3,1,1,1'
       );
-      say(
-        'Deslots are the laps slower than the deslot time of their track (the 2.000 s lap on the 1.5 s track: 1)',
-        el('f-_deslots').value === '1'
-      );
-      say('Fastest Lap Ever is the best lap and its track', el('f-_fastest').value === '1.400 on Short');
+      say('Deslots are the notes of the marshal with its runs, not slow laps', el('f-_deslots').value === '1');
       const tb = el('f-_byTrack').innerHTML;
       say(
-        'Best Lap per Stage is a table with the laps, the best lap and the average of every track (Short 2, 1.400, 1.700; Oval 1, 3.000, 3.000), the track with the most laps first',
-        tb.includes('<th>Stage</th><th>Laps</th><th>Best</th><th>Average</th>') &&
-          tb.includes('<td>Short</td><td>2</td><td>1.400</td><td>1.700</td>') &&
-          tb.includes('<td>Oval</td><td>1</td><td>3.000</td><td>3.000</td>') &&
-          tb.indexOf('Short') < tb.indexOf('Oval') &&
-          !tb.includes('Bare')
+        'Best Time per Stage is a table with the runs, the best and the average time of every stage, and the way and length of it (Short 2, 1.40, 1.70)',
+        tb.includes('<th>Stage</th><th>Runs</th><th>Best</th><th>Average</th>') &&
+          /<td>Short<small[^>]*> [^<]*length not known<\/small><\/td><td>2<\/td><td>1\.40<\/td><td>1\.70<\/td>/.test(tb) &&
+          !tb.includes('Oval')
       );
-      say(
-        '...an unknown time or a track name is safe text in it',
-        run<string>("carTracksHtml({tracks:[{name:'<b>x</b>',laps:1,best:1000,avg:1000}]})").includes('&lt;b&gt;x&lt;/b&gt;') &&
-          run<string>("carTracksHtml({tracks:[{name:'',laps:1,best:1000,avg:1000}]})").includes('<td>–</td>') &&
-          run<string>('carTracksHtml({tracks:[]})').includes('No valid laps yet.')
-      );
+      say('...the name of a stage is safe text in it', tb.includes('&lt;b&gt;x&lt;/b&gt;') && !tb.includes('<b>x'));
+      say('...and it says that practice is not in it', tb.includes('Practice counts only for the mileage'));
       say(
         'Mileage in the miles-and-feet setting shows the other figures as before (the times and the counts do not change with the distance unit)',
         (run("state.settings.distanceUnit='ft'"),
@@ -863,7 +888,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         await wait(),
         el('f-_mileage').value === '98 ft' &&
           el('f-_mileageSince').value === '33 ft' &&
-          el('f-_fastest').value === '1.400 on Short' &&
+          el('f-_runs').value === '3' &&
           el('f-_wins').value === '1')
       );
       run('state.settings.distanceUnit=undefined');
@@ -888,7 +913,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           got[0][2].lapsSinceService === 0 &&
           !('_wins' in got[0][2]) &&
           !('_byTrack' in got[0][2]) &&
-          !('_fastest' in got[0][2]) &&
+          !('_runs' in got[0][2]) &&
           !('_mileageSince' in got[0][2]) &&
           !Object.keys(got[0][2]).some(k => k.startsWith('_'))
       );
@@ -1137,15 +1162,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         !listed.includes('laps')
     );
     say(
-      '...a new slot car has no figures of races yet: Services Done 0, no distance since a service, Never driven, no sessions, wins or deslots, no fastest lap, and no valid laps for the table',
+      '...a new slot car has no figures of races yet: Services Done 0, no distance since a service, Never driven, no sessions, runs, wins or deslots, and no stage for the table',
       /id="f-servicesDone" type="number" value="0" disabled/.test(f) &&
         el('f-_mileageSince').value === '0 m' &&
         el('f-_lastDriven').value === 'Never' &&
         el('f-_sessions').value === '0' &&
         el('f-_wins').value === '0' &&
         el('f-_deslots').value === '0' &&
-        el('f-_fastest').value === '–' &&
-        el('f-_byTrack').innerHTML.includes('No valid laps yet.') &&
+        el('f-_runs').value === '0' &&
+        el('f-_byTrack').innerHTML.includes('No stage run in a rally yet.') &&
         !listed.includes('sessions') &&
         !listed.includes('tracks')
     );
@@ -1226,8 +1251,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       '...all the other figures and the table are a dash too',
-      ['_mileageSince', '_lastDriven', '_sessions', '_wins', '_deslots', '_fastest'].every(k => el('f-' + k).value === '–') &&
-        el('f-_byTrack').textContent === '–'
+      ['_mileageSince', '_lastDriven', '_sessions', '_rallies', '_runs', '_wins', '_classWins', '_stageWins', '_deslots'].every(
+        k => el('f-' + k).value === '–'
+      ) && el('f-_byTrack').textContent === '–'
     );
     api.list = prevList;
     api.add = prevAdd;
@@ -5830,30 +5856,33 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await E('subview').onclick(row('c2'));
       await wait();
       say(
-        '...the figures from the laps come first (2.4.0: as tiles), in this order: Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Wins, Deslots, Fastest Lap Ever; then Services Done, Next Service and Best Lap per Stage (the table is a wide row)',
+        '...the figures from the laps come first (2.4.0: as tiles), in this order: Mileage, Mileage Since Last Service, Last Driven, Sessions Driven, Rallies, Stage Runs, Rally Wins, Class Wins, Stage Wins, Deslots; then Services Done, Next Service and Best Time per Stage (the table is a wide row)',
         [
           '<dt>Mileage',
           '<dt>Mileage Since Last Service',
           '<dt>Last Driven',
           '<dt>Sessions Driven',
-          '<dt>Wins',
+          '<dt>Rallies',
+          '<dt>Stage Runs',
+          '<dt>Rally Wins',
+          '<dt>Class Wins',
+          '<dt>Stage Wins',
           '<dt>Deslots',
-          '<dt>Fastest Lap Ever',
           '<dt>Services Done',
           '<dt>Next Service',
-          '<dt>Best Lap per Stage'
+          '<dt>Best Time per Stage'
         ].every((k, i, a) => dh().indexOf(k) > 0 && (!i || dh().indexOf(k) > dh().indexOf(a[i - 1]))) &&
-          /<div class="wide"><dt>Best Lap per Stage<\/dt>/.test(dh())
+          /<div class="wide"><dt>Best Time per Stage<\/dt>/.test(dh())
       );
       say(
-        '...with the figures of its laps (no date on them, so all 2 laps count since the service and the car has not been driven on a day; 0.010 is the best lap; the table has the track without a name)',
+        '...with the figures of its laps (no date on them, so all 2 laps count since the service and the car has not been driven on a day; a car without a rally has no runs)',
         E('vc_mileageSince').textContent === '24 m' &&
           E('vc_lastDriven').textContent === 'Never' &&
           E('vc_sessions').textContent === '0' &&
           E('vc_wins').textContent === '0' &&
           E('vc_deslots').textContent === '0' &&
-          E('vc_fastest').textContent === '0.010' &&
-          E('vc_byTrack').innerHTML.includes('<td>–</td><td>2</td><td>0.010</td>')
+          E('vc_runs').textContent === '0' &&
+          E('vc_byTrack').innerHTML.includes('No stage run in a rally yet.')
       );
       api.list = async (n: string) => {
         if (n === 'laps' || n === 'tracks') throw new Error('no');
@@ -5864,9 +5893,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await wait();
       say(
         '...a dash when the laps cannot be read (the card still opens), the words about the next service stay',
-        ['_mileage', '_mileageSince', '_lastDriven', '_sessions', '_wins', '_deslots', '_fastest'].every(
-          k => E('vc' + k).textContent === '–'
-        ) &&
+        [
+          '_mileage',
+          '_mileageSince',
+          '_lastDriven',
+          '_sessions',
+          '_rallies',
+          '_runs',
+          '_wins',
+          '_classWins',
+          '_stageWins',
+          '_deslots'
+        ].every(k => E('vc' + k).textContent === '–') &&
           E('vc_byTrack').textContent === '–' &&
           E('vc-service').textContent.startsWith('298 laps to go') &&
           dh().includes('class="vctitle"')

@@ -778,7 +778,7 @@ function openForm(e: string, item?: any, preset?: any) {
     // the statistics that are worked out from the database (1.30.0 the mileage, 1.33.0 the others)
     const target = byId('f-_byTrack'),
       current = () => byId('f-_byTrack') === target;
-    const fill = (d: ReturnType<typeof CarStats.details>) => {
+    const fill = (d: CarFigures) => {
       if (!current()) return;
       const t = carStatTexts(d);
       CAR_STATS.forEach(f => {
@@ -787,7 +787,7 @@ function openForm(e: string, item?: any, preset?: any) {
       target.innerHTML = carTracksHtml(d);
       if (serviceReset) byId('f-_mileageSince').value = LapFacts.fmtDist(0, dUnit());
     }; // (after Reset the distance since the service starts again at 0)
-    if (!item) fill(CarStats.details({}, [], [], []));
+    if (!item) fill(noCarStats());
     else {
       CAR_STATS.forEach(f => {
         byId('f-' + f.key).value = 'Calculating…';
@@ -1614,7 +1614,8 @@ function openForm(e: string, item?: any, preset?: any) {
       saving = false;
     }
   };
-  if (!dlg.open) dlg.showModal(); // (it is already open when Edit was pressed in the view card)
+  // (the rows of the sheet are made before the window is shown: moving a field that has the focus, in a window that is shown, draws it all again each time)
+  if (sections && !sheet && typeof SystemSheet !== 'undefined') SystemSheet.enhance(byId('frm'));
   // (2026-12) the logo of the car make, after the Model: one for every car of the make (renderer/carmakers.ts)
   const modelBox = e === 'slotcars' && typeof CarMakers !== 'undefined' ? dlg.querySelector('.field[data-key="model"]') : null;
   if (modelBox) {
@@ -1631,6 +1632,9 @@ function openForm(e: string, item?: any, preset?: any) {
     );
     makeInput()?.addEventListener('input', () => makeLogo && makeLogo.draw());
   }
+  // (it is already open when Edit was pressed in the view card)
+  if (sections && typeof FormParts !== 'undefined') FormParts.show(dlg, dlg.querySelector('.rsmain'));
+  else if (!dlg.open) dlg.showModal();
   if (groups) {
     const first = byId('f-' + fields[0].id);
     if (first && first.focus) first.focus();

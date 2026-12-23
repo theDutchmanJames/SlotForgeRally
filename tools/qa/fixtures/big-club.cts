@@ -6,7 +6,7 @@ const { load, bundle } = require('./load-rally.cts');
 type Any = any; // the rows of an export file
 const LONG = ['of the Grand Northern Winter Series', 'Llanfairpwllgwyngyllgogerychwyrndrobwll', 'van den Bovenkamp-Oosterwijk', '<b>&"quoted" class</b>']; // prettier-ignore
 
-function big(): Any {
+function big(rallies = 60): Any {
   const file = bundle('final'),
     { tracks, slotcars, drivers, ...others } = file.items,
     COPIES = { tracks: 8, slotcars: 15, drivers: 10 };
@@ -23,7 +23,7 @@ function big(): Any {
     drivers: copies(drivers, COPIES.drivers, 150, (r, k) => ({ name: `${r.name} ${LONG[k % 4]} ${k}` }))
   };
   const events: Any[] = [];
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < rallies / 3; k++) {
     // (a copy that is cut off by the numbers above is not used)
     const to = new Map<string, string>([
       ...tracks.map((r: Any) => [r.id, id(k % 8, r.id)]),
@@ -40,7 +40,7 @@ function big(): Any {
       if (k) {
         copy.event.championship = null;
         copy.event.name += ` ${LONG[k % 4]} ${k}`;
-        copy.event.date = `20${25 - Math.floor(k / 4)}-${String(1 + (k % 12)).padStart(2, '0')}-15`;
+        copy.event.date = `${2025 - Math.floor(k / 4)}-${String(1 + (k % 12)).padStart(2, '0')}-15`;
       }
       events.push(copy);
     }
