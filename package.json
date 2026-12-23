@@ -82,6 +82,7 @@
     "test:plugins:rules": "node tools/node-ts.cts tests/pluginrules.test.js",
     "test:hall:electron": "node tools/node-ts.cts --electron tools/qa/hall-control-electron.cts",
     "test:results:electron": "node tools/node-ts.cts tools/qa/results-electron.cts",
+    "settings:index": "node tools/node-ts.cts tools/settings-index/generate.cts",
     "test:home:electron": "node tools/node-ts.cts tools/qa/home-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",
     "test:rally-board:electron": "node tools/node-ts.cts --electron tools/qa/rally-board-electron.cts",

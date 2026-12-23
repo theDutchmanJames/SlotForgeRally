@@ -130,6 +130,18 @@ if (!process.versions.electron) {
         const perf = await run(`let added=0;const m=new MutationObserver(l=>l.forEach(x=>added+=x.addedNodes.length));m.observe(document.querySelector('.rm'),{childList:true,subtree:true});const c=()=>document.querySelector('.rm [data-live^=clock]').textContent,a=c(),t=[];let n=0;const t0=performance.now();while(performance.now()-t0<1500){const b=performance.now();qaClock.advance(16);await new Promise(requestAnimationFrame);t.push(performance.now()-b);n++;}m.disconnect();return {a,b:c(),added,n};`); // prettier-ignore
         assert.notEqual(perf.a, perf.b, 'the clock of stage 4 runs on Home');
         console.log('PERF Home, 1.5 s of clocks:', JSON.stringify(perf));
+        // ---- Find: a stage with its record, a rally with its results, a page of Hall Control ----
+        const find = async (q: string) => {
+          await run(`document.querySelector('#mb-find').click();await new Promise(r=>setTimeout(r,900));const i=document.querySelector('.mb-find-box input');i.value=${JSON.stringify(q)};i.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,300));`); // prettier-ignore
+        };
+        const enter = () => run(`document.querySelector('.mb-find-box input').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await new Promise(r=>setTimeout(r,900));`); // prettier-ignore
+        await find('twin ridge');
+        await has('.mb-find-box', 'Two-lane crossover', 'record 51.40', 'Jeroen Bakker', 'Rallies on Twin Ridge');
+        await shots('10-find', [1600]);
+        await find('group rotation');
+        await enter();
+        await has('dialog[open]', 'Group rotation');
+        await run(`document.querySelector('dialog[open]').close();`);
         await run(`await HallControl.close();`);
 
         // ---- 1b. not started yet (the app is opened again: the hall of the picture had its own store) ----
@@ -142,6 +154,12 @@ if (!process.versions.electron) {
         await home();
         await has('#rm-start', 'Club Night 4', 'Not started', 'Start the rally', 'Group A starts here');
         await shots('2-planned', [1600, 900]);
+
+        // (a rally of before, from Find: its results)
+        await find('club night 2');
+        await enter();
+        await has('#view', 'Club Night 2');
+        await home();
 
         // ---- 3. practice ----
         await click('[data-hmode="practice"]');

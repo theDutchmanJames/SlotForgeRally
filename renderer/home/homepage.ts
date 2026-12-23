@@ -636,6 +636,7 @@ const HomePageLib = (function (root: any) {
     build();
   }
   function tryStage(stageId?: string) {
+    state.tab = 'home';
     keep(MODE_KEY, 'practice');
     if (stageId && data!.practice) keep(PRACTICE_KEY, JSON.stringify({ ...data!.practice, stageId }));
     void again();
@@ -785,6 +786,29 @@ const HomePageLib = (function (root: any) {
     statusGo,
     newRally,
     start: () => act('start', page!),
+    /** a thing to do of Find (RallyFind.actions) */
+    async find(id: string): Promise<void> {
+      if (id === 'sensors') return void statusGo('stagetest');
+      if (HallControl.session() && (id === 'start' || id === 'demo')) return toHall();
+      if (id === 'practice') return tryStage();
+      if (!data) data = (await load()).data;
+      if (id === 'newrally') return newRally();
+      if (id === 'demo') return demo();
+      state.tab = 'home';
+      keep(MODE_KEY, '');
+      await again();
+      (at('.rm-gobtn,[data-hdo="newrally"]') as HTMLButtonElement | null)?.click();
+    },
+    /** what the red button says now, and the rally it is about */
+    now: () =>
+      data?.scene ? { button: StartCard.button(data).text, name: data.scene.event.name } : { button: 'Start the rally', name: '' },
+    /** a rally on the card (from Find) */
+    async show(eventId: string) {
+      keep(PICK_KEY, eventId);
+      keep(MODE_KEY, '');
+      state.tab = 'home';
+      await again();
+    },
     /** what Home was drawn from last (for the checks) */
     data: () => data
   };

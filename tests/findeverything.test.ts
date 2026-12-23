@@ -195,3 +195,36 @@ test('the panel: chips, the preview, the keys, and every action wired', () => {
   assert(has(mb, '<aside class="fd-pv" aria-live="polite"></aside>'));
   assert(has(code('renderer/helpview.js'), "'find',"), 'the Help article is in the navigation');
 });
+
+test('rallies in Find: the rallies, rulebooks and classes; what a stage, a driver and a car did in them', () => {
+  const RF = require('../renderer/home/rallyfind.js'),
+    night = (id: string, name: string, date: string, state: string, more = {}) => ({ eventId: id, context: 'event', name, date, state, simulated: false, championship: null, summary: { stages: 5, cars: 22, runsDone: 74, leader: { driverId: 'a', driverName: 'Anna', totalUs: 119790000 } }, ...more }), // prettier-ignore
+    time = { context: 'event', driverId: 'a', driverName: 'Anna', carId: 'c1', carName: 'BRM Chevron', stageId: 't', stageName: 'Club Oval', us: 41520000, wall: Date.UTC(2026, 10, 24, 12), runs: 6 },
+    rally = {
+      events: [night('n2', 'Night 2', '2026-11-24', 'final'), night('n3', 'Night 3', '2026-12-22', 'running'), night('p', 'Practice', '2026-12-01', 'final', { context: 'practice' })],
+      records: [{ ...time, classId: '' }, { ...time, classId: 'modern', className: 'Modern' }],
+      bests: [time],
+      rulebooks: [{ id: 'rb', name: 'Winter rules' }],
+      classes: [{ id: 'modern', name: 'Modern' }],
+      rallies: [{ id: 'n2', rulebook: 'rb', entries: [{ driverId: 'a', carId: 'c1' }], stages: [{ id: 't', name: 'Club Oval' }] }, { id: 'n3', entries: [{ driverId: 'a', carId: 'c1' }], stages: [] }]
+    }, // prettier-ignore
+    list = F.build({ ...D, tracks: [{ id: 't', name: 'Club Oval', stageType: 'lapLoop', surface: 'gravel' }], rally, pages: RF.pages(true, true, [['matrix', 'Stage matrix', 'database']]), actions: RF.actions({ button: 'Resume the rally', name: 'Night 3' }) }), // prettier-ignore
+    of = (key: string) => list.find((x: FindHit) => x.key === key);
+  assert.equal(of('rally:n2').sub, '24 Nov 2026 · final · 22 cars · Anna won');
+  assert.equal(of('rally:n3').sub, '22 Dec 2026 · not finished · 22 cars · Anna leads');
+  assert.ok(!of('rally:p'), 'a practice session is no rally');
+  assert.match(of('book:rb').sub, /^used by 1 rally/);
+  assert.equal(of('class:modern').sub, 'Class · 1 record');
+  assert.match(of('track:t').sub, /gravel · record 41\.52 Anna$/);
+  assert.equal(of('driver:a').sub, 'Team QA Racing · 6 stage runs · 1 stage record');
+  assert.deepEqual(of('driver:a').facts[0], ['Rallies', 2]);
+  const anna = F.search(list, 'anna');
+  assert.deepEqual(anna.list.filter((x: FindHit) => x.kind === 'rally').map((x: FindHit) => x.t), ['Night 3', 'Night 2'], 'the newest first'); // prettier-ignore
+  assert.deepEqual(titles(F.search(list, '', { of: { id: 'c1', kind: 'car', t: 'BRM Chevron', rally: true } })).slice(0, 2), ['Night 3', 'Night 2']); // prettier-ignore
+  const acts = (key: string) => F.actionsOf(of(key)).map((a: { id: string }) => a.id);
+  assert.deepEqual([acts('rally:n3'), acts('driver:a'), acts('book:rb')], [['results', 'home', 'edit'], ['edit', 'races'], ['edit']]);
+  assert.equal(F.search(list, 'rotation').best.key, 'page:hall:rotation');
+  assert.equal(F.search(list, 'stage matrix').best.key, 'page:results:matrix');
+  assert.equal(F.search(list, 'start').best.key, 'do:start', 'Resume the rally is found by "start"');
+  assert.equal(RF.pages(false, false, []).length, 1, 'Hall Control is only there while a rally is open');
+});

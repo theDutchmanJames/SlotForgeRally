@@ -1,23 +1,13 @@
-// Writes renderer/settingsindex.js (the settings search of App Settings) from a harvest of the App Settings pages.
-// To refresh it after settings changed: open the app with remote debugging, run harvest.js in the main window (it opens every App Settings page and
-// collects the words: section titles, setting labels and buttons) and save its JSON answer; then: node tools/settings-index/generate.cts . harvest.json, and npm run format
-const fs = require('fs'),
-  path = require('path');
-const repo = process.argv[2];
-const raw = JSON.parse(fs.readFileSync(process.argv[3] || 'harvest.json', 'utf8'));
-const bad = /\d+ ticked|^Use .* for races$|\.\.\.$|\(\d+\.\d+\.\d+\)|\d{4,} baud|^Lane \d+ /; // (words made while the page runs: counts, versions, a speed, a lane)
-const PAGES = [
-  ['general', 'General'],
-  ['theme', 'App Theme'],
-  ['director', 'Race Director'],
-  ['calculations', 'Calculations'],
-  ['network', 'Connections'],
-  ['hardware', 'Timing Hardware'],
-  ['transfer', 'Import and Export'],
-  ['plugins', 'Plugins']
-];
+'use strict';
+// Makes the list of renderer/settingsindex.js (the settings search of App Settings, also used by Find) from the App Settings pages themselves: the app is
+// opened on a temporary profile, harvest.js opens every page and collects its section titles, settings and buttons, and they are written with the page
+// they are on. Run it after settings were added, renamed or moved: npm run settings:index
+const fs = require('node:fs'),
+  path = require('node:path');
+const repo = path.resolve(__dirname, '../..'),
+  file = path.join(repo, 'renderer', 'settingsindex.js');
+// the pages of Timing Hardware that Find opens, by their name (the page of a board opens under Devices)
 const SUBS = {
-  race: 'Race Sharing',
   desk: 'Timing Desk',
   devices: 'Devices',
   test: 'Sensor test',
@@ -29,58 +19,63 @@ const SUBS = {
   trackmate: 'Trackmate Interface',
   ds: 'DS Electronics'
 };
-const entries: SF.SettingsIndexEntry[] = [];
-const seen = new Set();
-const push = (e: SF.SettingsIndexEntry) => {
-  const key = e.t.toLowerCase();
-  if (seen.has(key)) return;
-  seen.add(key);
-  entries.push(e);
-};
-for (const [s, name] of PAGES) push({ t: name, k: 'page', s });
-for (const [id, name] of Object.entries(SUBS))
-  push(id === 'race' ? { t: name, k: 'page', s: 'network', ct: id } : { t: name, k: 'page', s: 'hardware', hw: id });
-for (const x of raw) {
-  if (bad.test(x.text)) continue;
-  if (x.text.startsWith('Timing hardware in use')) x.text = 'Timing hardware in use'; // (its question is a second line of the same label)
-  const e: SF.SettingsIndexEntry = { t: x.text, k: x.kind[0], s: x.sub };
-  if (x.hwSub) e.hw = x.hwSub;
-  if (x.connectionsTab) e.ct = x.connectionsTab;
-  push(e);
+const BAD = /\d+ ticked|\.\.\.$|\d{4,} baud|^\d|\d+\.\d+\.\d+|\d:\d\d|[\\/]Users|^(No|Not|Nothing|Every|Only if) | first$| (0|1) /i; // (words made while the page runs: counts, versions, a speed)
+type Entry = { t: string; k: string; s: string; hw?: string };
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'settings-index-')),
+    r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 300000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  process.exit(r.status ?? 1);
 }
-const body = `// The settings search of App Settings (2.3.0): every section title, setting and button of the App Settings pages, and where it is.
-// Made from the pages themselves (the app was opened on every page and their words were collected); tests/settingssearch.test.js checks that
-// each one is still in the source, so a renamed setting is noticed. search() finds them by the words typed, in any order.
-(function (root) {
-  // t: the words on the page; k: 'page', 's' (a section or a setting), 'a' (a button); s: the App Settings page; hw: the Timing Hardware page; ct: the Connections page
-  const ENTRIES = ${JSON.stringify(entries, null, 0).replace(/\},\{/g, '},\n    {').replace(/^\[/, '[\n    ').replace(/\]$/, '\n  ]')};
-  const PAGE = /** @type {Record<string, string>} */ (${JSON.stringify(Object.fromEntries(PAGES))});
-  const SUB = /** @type {Record<string, string>} */ (${JSON.stringify(SUBS)});
-  const norm = (/** @type {any} */ t) =>
-    String(t || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\\u0300-\\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim();
-  // where an entry is, in words: "Timing Hardware › DS Electronics"
-  const where = (/** @type {any} */ e) => [PAGE[e.s], SUB[e.hw] || SUB[e.ct]].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' › ');
-  const WORDS = ENTRIES.map(e => norm(e.t + ' ' + where(e)).split(' ')); // (the page counts too: "ds pause")
-  // every typed word must start a word of the entry; pages first, then sections and settings, then buttons; shorter first
-  function search(/** @type {string} */ q, max = 12) {
-    const words = norm(q).split(' ').filter(Boolean);
-    if (!words.length) return [];
-    const rank = /** @type {Record<string, number>} */ ({ page: 0, s: 1, a: 2 });
-    return ENTRIES.map((e, i) => ({ e, i }))
-      .filter(({ i }) => words.every(w => WORDS[i].some(x => x.startsWith(w))))
-      .sort((a, b) => rank[a.e.k] - rank[b.e.k] || a.e.t.length - b.e.t.length || a.i - b.i)
-      .slice(0, max)
-      .map(({ e }) => ({ ...e, where: where(e) }));
-  }
-  const api = { ENTRIES, search, where, norm };
-  root.SettingsIndex = api;
-  if (typeof module !== 'undefined') module.exports = api;
-})(typeof window !== 'undefined' ? window : globalThis);
-`;
-fs.writeFileSync(path.join(repo, 'renderer', 'settingsindex.js'), body);
-console.log(entries.length + ' entries');
+const { app } = require('electron');
+app.setPath('appData', process.env.SF_QA_DATA!);
+process.env.LOCALAPPDATA = path.join(process.env.SF_QA_DATA!, 'local');
+app.disableHardwareAcceleration();
+const timer = setTimeout(() => (console.error('Settings index: too slow'), app.exit(2)), 280000);
+let done = false;
+app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+  win.webContents.on('did-finish-load', async () => {
+    if (done || !win.webContents.getURL().endsWith('index.html')) return;
+    done = true;
+    try {
+      const run = (code: string) => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+      await new Promise(r => setTimeout(r, 1500));
+      const pages: Record<string, string> = await run(`state.settings=await api.setSettings({setupGuide:'skipped'});return Object.fromEntries(SETTINGS_TABS.filter(t=>t[0]!=='help').map(t=>[t[0],t[1]]));`); // prettier-ignore
+      const raw: { text: string; kind: string; sub: string; hwSub?: string }[] = JSON.parse(await run(`const HARDWARE=${JSON.stringify(Object.keys(SUBS))};${fs.readFileSync(path.join(__dirname, 'harvest.js'), 'utf8')}`)); // prettier-ignore
+      const seen = new Set<string>(),
+        entries: Entry[] = [],
+        push = (e: Entry) => {
+          const key = e.t.toLowerCase();
+          if (!seen.has(key)) entries.push(e);
+          seen.add(key);
+        };
+      for (const [s, t] of Object.entries(pages)) push({ t, k: 'page', s });
+      for (const [hw, t] of Object.entries(SUBS)) push({ t, k: 'page', s: 'hardware', hw });
+      // (words that are put together while the page runs are left out: tests/interface.test.ts finds every entry in the source)
+      const source = ['renderer', 'renderer/database'].flatMap(d => fs.readdirSync(path.join(repo, d)).filter((n: string) => /\.(js|ts|html)$/.test(n) && !n.endsWith('.d.ts') && n !== 'settingsindex.js').map((n: string) => fs.readFileSync(path.join(repo, d, n), 'utf8'))).join('\n'), // prettier-ignore
+        inSource = (t: string) => source.includes(t) || source.includes(t.replace(/&/g, '&amp;')) || /^(Edit all|Create) .* system/.test(t);
+      for (const x of raw)
+        if (!BAD.test(x.text) && inSource(x.text)) push({ t: x.text, k: x.kind[0], s: x.sub, ...(x.hwSub ? { hw: x.hwSub } : {}) });
+      const old = fs.readFileSync(file, 'utf8'),
+        put = (text: string, from: string, to: string, body: string) => {
+          const a = text.indexOf(from) + from.length,
+            b = text.indexOf(to, a);
+          if (a < from.length || b < 0) throw Error('renderer/settingsindex.js has another form: ' + from);
+          return text.slice(0, a) + body + text.slice(b);
+        };
+      const text = put(put(old, 'const ENTRIES = [', '];', '\n' + entries.map(e => JSON.stringify(e)).join(',\n') + '\n'), 'const PAGE = /** @type {Record<string, string>} */ (', ');', JSON.stringify(pages)); // prettier-ignore
+      const pretty = await require('prettier').format(put(text, 'const SUB = /** @type {Record<string, string>} */ (', ');', JSON.stringify(SUBS)), { ...JSON.parse(fs.readFileSync(path.join(repo, '.prettierrc.json'), 'utf8')), parser: 'babel' }); // prettier-ignore
+      fs.writeFileSync(file, pretty);
+      console.log(entries.length + ' entries');
+      clearTimeout(timer);
+      app.exit(0);
+    } catch (e) {
+      console.error(e);
+      app.exit(1);
+    }
+  });
+});
+require('../../main.js');
+export type {};

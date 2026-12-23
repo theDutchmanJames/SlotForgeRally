@@ -761,6 +761,13 @@ const HallControlLib = (function (root: any) {
     store: theStore,
     scene: () => scene,
     screens: () => screens(),
+    /** a page of Hall Control, opened by Find (RallyFind.pages) */
+    async page(id: string) {
+      const last = session?.hall.runs().filter(r => r.status !== null).at(-1);
+      if (id === 'review' && last) review(last.runId);
+      else if (id === 'audit') await auditTrail(true);
+      else if (id === 'rotation') await pub.rotation();
+    },
     /** the live screens that are open, by name (WP6) */
     setScreens(f: () => string[]) {
       screens = f;
