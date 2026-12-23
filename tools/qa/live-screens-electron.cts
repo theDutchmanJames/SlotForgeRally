@@ -485,9 +485,13 @@ async function go(win: Electron.BrowserWindow) {
     await limited('the trace is complete', done, 120000, of);
     dbg.off('message', got);
     if (mineToo) dbg.detach();
+    const since = Date.now();
     const mine = all.filter(e => e.pid === page),
       thread = all.find(e => e.pid === page && e.name === 'thread_name' && e.args?.name === 'CrRendererMain')?.tid,
       here = mine.filter(e => e.tid === thread && e.ph === 'X' && e.dur);
+    // (looked up once: searching all events again for each of 50,000 tasks held this process, and so the app, for minutes, and no time limit could end it)
+    const starts = here.filter(e => e.name === 'CpuProfiler::StartProfiling'),
+      startsProfiler = (e: { ts: number; dur: number }) => starts.some(x => x.ts >= e.ts && x.ts <= e.ts + e.dur);
     // (the samples of the processor, by the function they were in)
     const nodes = new Map<number, string>(),
       samples: { ts: number; id: number }[] = [];
@@ -503,7 +507,7 @@ async function go(win: Electron.BrowserWindow) {
       e =>
         /RunTask|RunNormalPriorityTask/.test(e.name) &&
         (e.dur > 50000 || e.tdur > 35000) && // (what comes near the limit is named too)
-        !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)
+        !startsProfiler(e)
     );
     const tasks = long
       .filter(e => !long.some(x => x !== e && x.ts <= e.ts && x.ts + x.dur >= e.ts + e.dur && x.dur > e.dur))
@@ -518,9 +522,18 @@ async function go(win: Electron.BrowserWindow) {
           at: `${top(inside, ' ms')} | samples: ${top(fns, '')}`
         };
       });
-    const own = here.filter(e => /RunTask/.test(e.name) && !here.some(x => x.name === 'CpuProfiler::StartProfiling' && x.ts >= e.ts && x.ts <= e.ts + e.dur)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
+    const own = here.filter(e => /RunTask/.test(e.name) && !startsProfiler(e)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
     const most = Math.round(Math.max(0, ...own));
-    console.log('TRACE', JSON.stringify({ tasks: own.length, samples: samples.length, mostWorked: most + ' ms' }));
+    console.log(
+      'TRACE',
+      JSON.stringify({
+        tasks: own.length,
+        samples: samples.length,
+        mostWorked: most + ' ms',
+        events: all.length,
+        read: Date.now() - since + ' ms'
+      })
+    );
     return { value, tasks, most };
   }
   let quiet = false;
