@@ -308,7 +308,8 @@ const RallyWidgetsLib = (function (root: any) {
   /** a row for each stage, and two for one with a car on each lane */
   const rowsOf = (f: Frame): Stage[] => f.stages.flatMap(s => F.bothOf(s) || [s]);
   const deskId = (s: Stage | null) => (s ? s.stage + (s.lane ? '/' + s.lane : '') : 0);
-  const chip = (s: Stage, style = '') => `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}${laneTag(s)}</span>`;
+  const chip = (s: Stage, style = '') =>
+    `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}${laneTag(s)}</span>`;
   const plate = (n: number, style = '') => `<span class="plt"${style ? ` style="${style}"` : ''}>${n || '–'}</span>`;
   // (the letters or the picture of a class take the place of its dot)
   const clMark = (c: SF.RallyFrameClass | undefined) => (!c?.badge ? '' : c.badge.picture ? `<img class="clm" src="${esc(c.badge.picture)}" alt="">` : `<i class="clm">${esc(c.badge.text)}</i>`); // prettier-ignore
@@ -428,7 +429,10 @@ const RallyWidgetsLib = (function (root: any) {
   const shape = (name: string, s: Stage, arg = '') => `data-lv="${name} ${deskId(s)} ${arg}"`;
   const clock = (d: Draw, s: Stage, dp = '') => (s.run?.clock.mode === 'run' ? lv(d, 'clock', s, dp) : T(d, F.clockUs(s, d.now), Number(dp) || undefined)); // prettier-ignore
 
-  const live = new WeakMap<Element, { html: string; nodes: { el: HTMLElement; name: string; stage: number; lane: number; arg: string }[] }>();
+  const live = new WeakMap<
+    Element,
+    { html: string; nodes: { el: HTMLElement; name: string; stage: number; lane: number; arg: string }[] }
+  >();
   /** patches what moves in a drawn widget: its running times, bars and rings (nothing else is touched) */
   function tick(host: HTMLElement | null | undefined, S: Partial<SF.RallyShared>, html = '') {
     const f = S?.rally;
@@ -1110,9 +1114,10 @@ const RallyWidgetsLib = (function (root: any) {
           plan = d.f.rotation?.groups.find(g => g.id === c.group)?.cells || [],
           order = plan.length ? plan.filter(x => x.stage !== null).map(x => d.f.stages.find(s => s.stage === x.stage)!) : d.f.stages,
           done = cells.filter(x => x.status).length,
+          on = F.deskOfCar(d.f, id)?.stage, // (on either lane)
           next = plan.find(x => x.state === 'next' || x.state === 'later');
         return {
-          html: `${head(d, `Car ${c.no} · ${esc(c.name)}`, `stage ${Math.min(done + (d.s.run?.entryId === id && !cells[d.f.stages.indexOf(d.s)]?.status ? 1 : 0), d.f.stages.length)} of ${d.f.stages.length}`)}<div class="ep-dots">${order.map(s => `<span class="${s.run?.entryId === id ? 'cur' : cells[d.f.stages.indexOf(s)]?.status ? 'd' : ''}" style="--lc:${hex(s.colour)}">${s.stage}</span>`).join('')}</div><span class="wsub">${[d.s.run?.entryId === id ? `${esc(d.s.name)} now` : '', next ? `${esc(d.f.stages.find(s => s.stage === next.stage)?.name)} in slot ${next.slot}` : ''].filter(Boolean).join(' · ') || afterWords(d)}</span>`,
+          html: `${head(d, `Car ${c.no} · ${esc(c.name)}`, `stage ${Math.min(done + (d.s.run?.entryId === id && !cells[d.f.stages.findIndex(x => x.stage === d.s.stage)]?.status ? 1 : 0), d.f.stages.length)} of ${d.f.stages.length}`)}<div class="ep-dots">${order.map(s => `<span class="${on === s.stage ? 'cur' : cells[d.f.stages.indexOf(s)]?.status ? 'd' : ''}" style="--lc:${hex(s.colour)}">${s.stage}</span>`).join('')}</div><span class="wsub">${[d.s.run?.entryId === id ? `${esc(d.s.name)} now` : '', next ? `${esc(d.f.stages.find(s => s.stage === next.stage)?.name)} in slot ${next.slot}` : ''].filter(Boolean).join(' · ') || afterWords(d)}</span>`,
           stage: null
         };
       }
@@ -1163,7 +1168,14 @@ const RallyWidgetsLib = (function (root: any) {
         can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
         go = can('start', 'restartJump', 'continueRun', 'arm');
       return {
-        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[['Call', can('call', 'next')], ['Start', go, 'go'], ['Max', can('breakdown'), 'stop'], ['More', 'more']].map(x => button(d, x as [string, string | undefined, string?], s.stage, s.lane)).join('')}</span></div>`,
+        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[
+          ['Call', can('call', 'next')],
+          ['Start', go, 'go'],
+          ['Max', can('breakdown'), 'stop'],
+          ['More', 'more']
+        ]
+          .map(x => button(d, x as [string, string | undefined, string?], s.stage, s.lane))
+          .join('')}</span></div>`,
         cls: 'slim mid stripe',
         stage: s
       };
@@ -1486,7 +1498,11 @@ const RallyWidgetsLib = (function (root: any) {
   }
   // the few things a drawing takes from the clock itself: while this text is the same, so is the drawing
   function when(type: string, d: Draw): string {
-    const lit = (list: (Stage | null)[]) => list.flatMap(s => F.bothOf(s) || [s]).map(s => (s ? Object.values(F.lights(s, d.now)).join('') : '')).join();
+    const lit = (list: (Stage | null)[]) =>
+      list
+        .flatMap(s => F.bothOf(s) || [s])
+        .map(s => (s ? Object.values(F.lights(s, d.now)).join('') : ''))
+        .join();
     switch (type) {
       case 'raonstage':
         return lit(d.o.show === 'one' ? [d.s] : d.f.stages);
@@ -1598,7 +1614,9 @@ const RallyWidgetsLib = (function (root: any) {
     }
     const box = (r: Drawn) => {
       const cls = ['rw', theme ? `rw-t rw-wt-${theme}` : '', `rwk-${w.type}`, ...(r.cls || '').split(' ').filter(Boolean).map(c => 'rw-' + c), none ? 'rw-none' : ''].filter(Boolean).join(' '); // prettier-ignore
-      return r.html ? `<div class="${cls}"${r.stage ? ` style="--lc:${hex(r.stage.colour)}"` : ''}${r.attr ? ' ' + r.attr : ''}>${px(r.html)}</div>` : '';
+      return r.html
+        ? `<div class="${cls}"${r.stage ? ` style="--lc:${hex(r.stage.colour)}"` : ''}${r.attr ? ' ' + r.attr : ''}>${px(r.html)}</div>`
+        : '';
     };
     // Two cars at once: the widget is drawn for each of them, one half each. (The buttons of the Run screen are there for both lanes all the time: the
     // second car is called while the first one drives.)
@@ -1680,7 +1698,7 @@ const RallyWidgetsLib = (function (root: any) {
       em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,
       // (two cars at once: one half each, beside each other or below each other, whichever suits the shape of the widget)
       two = box.classList.contains('rw-two'),
-      beside = two && Math.min(cw / 2 / kind.w, ch / kind.h) > Math.min(cw / kind.w, ch / 2 / kind.h),
+      beside = two && w.type !== 'rarow' && Math.min(cw / 2 / kind.w, ch / kind.h) > Math.min(cw / kind.w, ch / 2 / kind.h),
       max = own || (!two ? Math.min(cw / em, ch / 3.2) : beside ? Math.min(cw / 2 / (em + 2), ch / 3.2) : Math.min(cw / (em + 2), ch / 2 / 3.2)); // prettier-ignore
     if (two) box.classList.toggle('rw-side', beside);
     const key = [cw, ch, Math.round(max * 10), box.className, el?.className, box.textContent!.replace(/\d/g, '0'), box.querySelectorAll('*').length, root.Frame?.fontEpoch?.()].join('|'); // prettier-ignore
