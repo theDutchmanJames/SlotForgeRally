@@ -1,6 +1,6 @@
 'use strict';
 // The Hall Overview at 3840 x 2160 with every clock driving, on a temporary profile: how long the app's own work per frame takes, how even the frames come,
-// and that a frame of a driving car writes text only (no widget is built or measured again). One picture in ../outputs/rally-qa/WP5b.
+// and that a frame of a driving car writes text only (no widget is built or measured again). One picture (pictures.cjs).
 // Run with: node tools/node-ts.cts --electron tools/qa/rally-4k-electron.cts   (npm run build first)
 const { app, BrowserWindow } = require('electron'),
   fs = require('node:fs'),
@@ -8,7 +8,7 @@ const { app, BrowserWindow } = require('electron'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
   renderer = path.join(repo, 'app', 'renderer'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP5b');
+  out = require('./pictures.cjs').folder('rally-4k');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'rally-4k-'));
@@ -61,6 +61,7 @@ app.whenReady().then(async () => {
       `a driving clock builds nothing: ${r.which.join(' | ')}`
     );
     console.log('Hall Overview at 3840 x 2160: PASS');
+    require('./qa-completion.cts').complete();
     app.exit(0);
   } catch (e) {
     console.error(e, errors.slice(0, 5));

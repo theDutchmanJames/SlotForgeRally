@@ -295,7 +295,6 @@ declare namespace SF {
     countOver?: string;
     classView?: string;
     classId?: string;
-    laneColorStyle?: string;
     laneTransparency?: unknown;
     components?: unknown[];
     layout?: unknown;
@@ -435,7 +434,6 @@ declare namespace SF {
     single?: boolean;
   }
 
-  /** what Home knows of the next race, for the checks before it (landing.ts state.raceCheckInput, racecheck.ts build) */
   /** what the lights say about a rally (home/homepage.ts status): each light its lines, worked out already */
   interface HomeStatus {
     /** the rally on Home ('' : none) */
@@ -448,37 +446,6 @@ declare namespace SF {
     next: RaceCheckItem[];
     network: RaceCheckItem[];
     foot: string;
-  }
-  interface RaceCheckInput {
-    /** a rally: these lines, and nothing of the lap race */
-    rally?: HomeStatus | null;
-    hasSetup?: boolean;
-    setupName?: string;
-    issues?: string[];
-    missing?: string[];
-    raceOn?: boolean;
-    stale?: boolean;
-    entries?: number;
-    /** how the entries are worded: 'teams', 'heats', 'solo' or '' (lanes) */
-    kind?: string;
-    lanes?: number;
-    names?: string;
-    trackName?: string;
-    systems?: string[];
-    layoutName?: string;
-    audioName?: string;
-    netAddress?: string;
-    /** the live screens (livehost.ts): how many are on beside the main window, and what is wrong with one */
-    screens?: { on: number; troubles: { title: string; sub: string }[] };
-    chips?: RaceCheckChip[];
-    /** the stages with what times them (stagesources.ts light); null or missing: no stage has a source, the lap race has the Timing light */
-    stages?: RaceCheckItem[] | null;
-  }
-  /** a status chip (homestats.ts chips): the timing hardware, the network, the backup, what is in the database */
-  interface RaceCheckChip {
-    key: string;
-    state: string;
-    text: string;
   }
   /** a line of the drop-down of the status lights (racecheck.ts build): its level, words, and the button that puts it right */
   interface RaceCheckItem {

@@ -9,8 +9,8 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP7d'),
-  mockup = path.resolve(repo, '../Rally/docs/previews/results.html');
+  out = require('./pictures.cjs').folder('results'),
+  mockup = require('./pictures.cjs').mockup('results.html');
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {
@@ -28,6 +28,7 @@ if (!process.versions.electron) {
     }
   }
   console.log('RESULTS PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app, dialog, BrowserWindow } = require('electron'),
     Scene = require('./fixtures/results-scene.cts'),
@@ -107,6 +108,10 @@ if (!process.versions.electron) {
           // the hall that was open at 20:43, from its checkpoint in SQLite, with a clock that stands still
           const c: Any = await run(`return await HallControl.store().loadCheckpoint();`);
           assert.equal(c.eventId, 'winter-3');
+          // (no board is connected here: the countdown of Stage 5 is on the screen, or the car would go back to ready)
+          const d5 = c.snapshot.desks.find((d: Any) => d.state === 'Countdown'),
+            r5 = c.snapshot.runs.find((r: Any) => r.entryId === d5.entryId && r.stage === d5.stage);
+          r5.attempts.at(-1).onScreen = true;
           await run(hall({ snapshot: c.snapshot, wall: Scene.now().wall }));
           await run(`state.tab='hall';await render();`);
           await click('[data-results]');
@@ -295,6 +300,7 @@ if (!process.versions.electron) {
           assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
           const { spawnSync } = require('node:child_process'),
             tool = ['pdftotext', 'C:/Program Files/Git/mingw64/bin/pdftotext.exe'].find(t => spawnSync(t, ['-v']).status !== null && !spawnSync(t, ['-v']).error); // prettier-ignore
+          if (!tool) require('./ends.cjs').notLookedAt('what stands in the PDF (this computer has no pdftotext)');
           if (tool) {
             const name = path.join(
                 files,
@@ -322,6 +328,7 @@ if (!process.versions.electron) {
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log(`RESULTS ${phase.toUpperCase()} PASS`);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         app.exit(0);
       } catch (error) {
         console.error(error, errors);

@@ -61,6 +61,15 @@ for(const entity of P.ENTITIES.filter((e: string)=>require('../schema')[e].field
  assert.equal(P.create(presetDb.data,{[entity]:[preset.id]},manifest,[],'1.99.2').items[entity].length,1);
 }
 invalid((p)=>p.items.layouts[0].widgets[0].opt.composition={root:{kind:'component',component:'textlane'}});
+// A pack with widgets of the rally comes in; one with a widget of the lap race is refused, and a library that already has it stays readable.
+const withWidget=(id: string,w: object)=>{const x=structuredClone(pack);x.manifest.id=id;x.items.layouts[0].widgets.push({...W.newWidget('name',0,0,0),...w});return x;};
+for(const type of ['raclock','rastandings','rallyvalue'])assert.equal(P.validate(withWidget('club.rally',{type}),'1.99.2').items.layouts[0].widgets.at(-1).type,type);
+assert.equal(P.validate(withWidget('club.rally',{type:'textlane',opt:{composition:{root:{kind:'component',component:'raclock'}}}}),'1.99.2').items.layouts.length,1);
+const lapPack=withWidget('club.laps',{type:'fuel'}),lapPart=withWidget('club.laps',{type:'textlane',opt:{composition:{root:{kind:'component',component:'fuel'}}}});
+for(const p of [lapPack,lapPart])assert.throws(()=>P.validate(p,'1.99.2'),/Fuel Level.*not in Rally/);
+const lapFile=path.join(tmp,'laps.json');fs.writeFileSync(lapFile,JSON.stringify({format:'slotforge-pack-library',version:1,packs:[{pack:lapPack,enabled:false},{pack,enabled:true}]}));
+const lapStore=new P.Store(lapFile,'1.99.2');assert.equal(lapStore.error,'');assert.equal(lapStore.list().packs.length,2);
+assert.throws(()=>lapStore.enable('club.laps',true),/not in Rally/);assert.throws(()=>lapStore.copy(db,'club.laps'));lapStore.remove('club.laps');assert.equal(lapStore.list().packs.length,1);
 const backup=P.Store;const recovery=new backup(path.join(tmp,'recover.json'),'1.99.2');recovery.install(pack);recovery.enable('club.test',false);
 fs.writeFileSync(recovery.file,'broken');const damaged=new P.Store(recovery.file,'1.99.2');assert(damaged.error);damaged.recover();assert.equal(damaged.error,'');assert(damaged.get('club.test').enabled);assert(fs.readdirSync(tmp).some((n: string)=>n.startsWith('recover.json.before-recovery-')));
 console.log('CONTENT PACKS PASSED: dependencies, editable copies, styles, versioning, rollback, removal, media/code rejection, compatibility, atomic failures and corruption isolation.');

@@ -72,7 +72,6 @@ declare namespace SF {
     name?: string;
     facts?: unknown[][];
     used?: unknown[];
-    what?: string;
     empty?: string;
     actions: string;
   }
@@ -156,7 +155,6 @@ declare namespace SF {
     /** (2026-12) a row design: 'classic' keeps its rows Classic in a themed leaderboard */
     rowTheme?: string;
     /** a layout: the lane colour style of its widgets */
-    laneColorStyle?: string;
   }
   /** a session of a championship round, driven with one of the race setups (championship.ts cleanSession) */
   interface ChampSession {
@@ -257,11 +255,9 @@ declare namespace SF {
     vol?: number | string;
     delay?: number | string;
     who?: string;
-    near?: number | string;
     cut?: boolean;
     fadeIn?: number | string;
     fadeOut?: number | string;
-    redPause?: boolean;
   }
   /** (merged into SF.AudioSet, types/shared/records.d.ts) an audio set as the sound plays it (sound.ts; the audiosets record). Numbers may
    * be the text a form kept */
@@ -364,7 +360,6 @@ declare namespace SF {
       pending: AmbientPending[];
       duck: boolean;
       log: { id: string; file: string; volume: number; loop: boolean }[];
-      redPaused?: boolean;
     };
     later: (fn: () => void, ms: number) => unknown;
     unlater: (t: unknown) => void;
@@ -545,22 +540,6 @@ declare namespace SF {
     /** the lap time the box measured (tenths of a ms) */
     timeTicks: number;
     at: number;
-  }
-  /** what the race page gives the DS adapter (dstiming.ts bind) */
-  interface DsBindOptions {
-    link: any; // any: the DS link (dstiming.ts createLink: its methods are added to it one by one)
-    model?: string;
-    lanes: number;
-    engine(): Race;
-    phase(): string;
-    /** held: the car may be on its way into the pits (race.ts crossCar: { holdDue: true }); o: what the box measured */
-    crossCar(i: number, t: number | undefined, held: boolean, o?: CrossOptions): unknown;
-    onFault(message: string): void;
-    onNotice?(message: string): void;
-    laneAllowed?(lane: number): boolean;
-    pauseCounts?(): boolean;
-    onHeld?(lane: number): void;
-    onIgnored?(lane: number): void;
   }
   /** the lists Home has read, for the setup guide (setupwizard.ts render) */
   interface SetupGuideLists {

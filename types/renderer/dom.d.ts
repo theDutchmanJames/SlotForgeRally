@@ -14,7 +14,7 @@ interface Element {
 // What the page hangs on window by name: the editor's buttons (editor.ts) and two modules that set their global as window.X
 interface Window {
   /** (set when the layout editor is drawn) adds a widget of a kind, or a saved one of the Widget Builder; saves; undoes and redoes a step (false: nothing to undo) */
-  editorAdd?: (type: string, preset?: string) => void;
+  editorAdd?: (type: string) => void;
   editorAddCustom?: (id: string) => void;
   editorSave?: () => Promise<unknown>;
   editorUndo?: () => boolean;

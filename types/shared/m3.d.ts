@@ -266,7 +266,7 @@ declare namespace SF {
         name: string;
         version: string;
         /** the widgets, pages and tools it contributes, by kind */
-        display?: Record<string, { id: string; scope?: string; settings: { id: string }[] }[]>;
+        display?: { api: number } & Partial<Record<'widgets' | 'pages' | 'tools', { id: string; scope?: string; settings: { id: string }[] }[]>>;
       };
     };
   }

@@ -1,5 +1,5 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/widget-options-review');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('widget-options');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/widget-options-'+process.pid));app.disableHardwareAcceleration();
 let done=false;const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),300000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{
@@ -19,6 +19,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    await wait(200);fs.writeFileSync(path.join(out,'widgets.png'),(await win.webContents.capturePage()).toPNG());
    assert.deepEqual(visual.failures,[]);
   }
-  console.log('WIDGET OPTIONS ELECTRON PASSED');app.exit(0);
+  console.log('WIDGET OPTIONS ELECTRON PASSED');require('./qa-completion.cts').complete();app.exit(0);
  }catch(e){console.error(e);try{fs.writeFileSync(path.join(out,'failure.png'),(await win.webContents.capturePage()).toPNG());}catch{}app.exit(1);}
 });});require('../../main.js');

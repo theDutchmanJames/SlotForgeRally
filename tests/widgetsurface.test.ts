@@ -1,4 +1,5 @@
 const assert=require('assert/strict');
+Reflect.set(global, 'RallyAdapt', require('../renderer/rallyadapt'));
 const F=global.Frame=require('../renderer/frame'),Settings=require('../renderer/widgetsettings');
 const layout={laneColors:[{bg:'#2f9fc5'},{bg:'#76a747'}]},w={type:'name',lane:0,bgColor:'#ffffff',appearance:{fill:'gradient',gradientSource:'lane',gradientOpacity:100,angle:180}};
 const css=()=>F.style(F.baseColour(w,layout),w,'',layout).background;

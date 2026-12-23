@@ -148,19 +148,7 @@ test('the rules of a simple picture: "and" conditions must all hold', () => {
   assert.equal(L.conditionsOf(r).length, 2);
 });
 
-test('the Fuel Strip: the Fuel widget as a slim strip with FUEL, a bar and the value', () => {
-  const html = W.fuelHtml(60, 100, { barStyle: 'strip', mode: 'both' });
-  assert.match(html, /<span class="fstrip"/);
-  assert.match(html, /<small>FUEL<\/small>/);
-  assert.match(html, /class="fsfill" style="width:60%/);
-  assert.match(html, /<b>60%<\/b>/);
-  assert.doesNotMatch(W.fuelHtml(60, 100, { barStyle: 'strip', mode: 'bar' }), /<b>/, 'the bar alone: no figures');
-  assert(has(code('renderer/widgets.js'), "['strip', 'Fuel Strip']"), 'a choice of the Fuel Bar style');
-  assert(has(code('renderer/editor.js'), 'data-preset="fuelstrip"'), 'its own pick in the Layout Editor');
-  assert(has(code('renderer/styles.css'), '.fstrip{'));
-});
-
-test('the workshop is wired: the list, the save hook, the switch, eight lanes and Play a race', () => {
+test('the workshop is wired: the list, the save hook, the switch, five stages and Play a rally', () => {
   const wb = code('renderer/widgetbuilder.js'),
     ws = code('renderer/widgetworkshop.js'),
     st = code('renderer/widgetstudio.js'),
@@ -168,9 +156,9 @@ test('the workshop is wired: the list, the save hook, the switch, eight lanes an
   assert(has(wb, 'return wwRenderList(box, list);'));
   assert(has(wb, 'await wwAfterSave({ ...data, id: wbEd.id }, wbEd.saved, msg);'));
   assert(has(st, 'wwAfterSave'));
-  assert(has(wb, 'Array.from({ length: 8 }'), 'eight sample lanes');
+  assert(has(wb, 'data-wbstage'), 'the stage of the sample');
   assert(has(wb, 'data-wbplay'));
-  assert(has(wb, 'function wbPlayRace(st, k)'));
+  assert(has(wb, 'RallyWidgets.sampleState(moment, wbPrevStage || stage)'));
   assert(has(ws, 'data-ww-mode="canvas"'));
   assert(has(ws, 'Update ${used.length}'));
   assert(has(code('renderer/editor.js'), 'src: r.id'), 'a widget added from My widgets is linked');

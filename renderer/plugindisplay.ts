@@ -1,4 +1,4 @@
-// Display API 1 (a lap race) and 2 (a rally: rallyplugins.ts). Data only: this module never evaluates plugin HTML, CSS or JS.
+// What a plugin draws in a rally (display API 2, what it is given: rallyplugins.ts). Data only: this module never evaluates plugin HTML, CSS or JS.
 const PluginDisplayLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const fail = (m: string) => {
@@ -77,9 +77,9 @@ const PluginDisplayLib = (function (root: any) {
   function descriptor(raw: any) {
     // any: a plugin's descriptor (untrusted), checked key by key
     keys(raw, ['api', 'widgets', 'pages', 'tools']);
-    check(raw.api === 1 || raw.api === 2, 'Unsupported display API.');
+    check(raw.api === 2, 'Unsupported display API.');
     const result = { api: raw.api },
-      scopes = raw.api === 2 ? ['stage', 'rally'] : ['lane', 'race'];
+      scopes = ['stage', 'rally'];
     for (const kind of ['widgets', 'pages', 'tools']) {
       const list = raw[kind] || [];
       check(Array.isArray(list) && list.length <= 12, 'Too many contributions.');
@@ -163,8 +163,8 @@ const PluginDisplayLib = (function (root: any) {
     return `<div class="plugin-view">${draw(view(raw))}</div>`;
   }
   const TYPES = new Set(['pluginlane', 'pluginrace']);
-  // (stage: the widget is drawn in a rally, for this stage; null: for the whole rally. Left out: a lap race, by its lane)
-  function request(w: SF.Widget, stage?: number | null) {
+  // (stage: the stage it is drawn for; null: the whole rally)
+  function request(w: SF.Widget, stage: number | null = null) {
     const source = String(w.opt?.pluginView || ''),
       split = source.lastIndexOf('/');
     if (split < 1) return null;
@@ -176,19 +176,13 @@ const PluginDisplayLib = (function (root: any) {
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([k, v]) => [k.slice(7), v])
       );
-    if (stage !== undefined) return { key: JSON.stringify([source, stage, settings]), plugin, item, stage, settings, kind: 'widgets' };
-    const lane = w.type === 'pluginlane' ? w.lane : null;
-    return { key: JSON.stringify([source, lane, settings]), plugin, item, lane, settings, kind: 'widgets' };
+    return { key: JSON.stringify([source, stage, settings]), plugin, item, stage, settings, kind: 'widgets' };
   }
   function content(w: SF.Widget, S: any, stage?: number | null) {
     // any: the widgets' drawing state (widgets.ts S: the race, its layout and the plugins' views), untyped in the widget files
-    const req = request(w, S.rally ? (stage ?? null) : undefined);
+    const req = request(w, stage ?? null);
     if (!req) return { html: html({ kind: 'text', text: 'Choose a plugin widget in Content settings.', tone: 'muted' }) };
-    const entry = S.rally?.plugins?.[req.key]
-      ? S.rally.plugins[req.key]
-      : S.pluginViews !== undefined
-        ? S.pluginViews[req.key]
-        : root.PluginDisplayClient?.read(req, S);
+    const entry = S.rally?.plugins?.[req.key] || root.PluginDisplayClient?.read(req, S);
     try {
       return {
         html: entry?.view
@@ -206,93 +200,7 @@ const PluginDisplayLib = (function (root: any) {
       return { html: html({ kind: 'text', text: 'Invalid plugin display', tone: 'red' }) };
     }
   }
-  function snapshot(S: any) {
-    // any: the widgets' drawing state (widgets.ts S: the race and its cars), untyped in the widget files
-    const scalar = (v: Record<string, unknown>) =>
-      Object.fromEntries(
-        Object.entries(v).filter(
-          ([, x]) =>
-            x === null ||
-            typeof x === 'boolean' ||
-            (typeof x === 'number' && Number.isFinite(x)) ||
-            (typeof x === 'string' && x.length <= 500)
-        )
-      );
-    const T = root.Timing || (typeof module !== 'undefined' ? require!('./timing') : null),
-      now = S.now;
-    return {
-      api: 1,
-      session: String(S.raceId || 'preview'),
-      preview: !!S.preview,
-      phase: String(S.phase || 'ready'),
-      elapsedMs: Math.max(0, S.eng.elapsed(now)),
-      track: String(S.track?.name || '').slice(0, 200),
-      race: scalar(T.composeValues(S, null, now)),
-      lanes: Array.from({ length: 8 }, (_, lane) => {
-        const c = S.carByLane(lane);
-        return c
-          ? {
-              lane,
-              values: scalar(T.composeValues(S, c, now)),
-              lapStartIndex: Math.max(0, (c.laps || []).length - 100),
-              lapTimesMs: (c.laps || []).slice(-100),
-              invalidLapIndices: (c.invalid || [])
-                .filter((i: number) => i >= Math.max(0, (c.laps || []).length - 100) && i < (c.laps || []).length)
-                .slice(-100)
-            }
-          : null;
-      }).filter(Boolean)
-    };
-  }
-  function cleanSnapshot(s: any) {
-    // any: a snapshot for a plugin, checked key by key before it leaves
-    keys(s, ['api', 'session', 'preview', 'phase', 'elapsedMs', 'track', 'race', 'lanes']);
-    check(s.api === 1 && typeof s.preview === 'boolean', 'Invalid snapshot.');
-    text(s.session, 100);
-    text(s.phase, 40);
-    text(s.track, 200);
-    num(s.elapsedMs, 0, 1e15);
-    const scalars = (v: any) => {
-      // any: the values of a snapshot, checked to be a small object of plain values
-      check(obj(v) && Object.keys(v).length <= 180, 'Invalid snapshot values.');
-      for (const [k, x] of Object.entries(v)) {
-        check(/^[a-zA-Z][a-zA-Z0-9_]*$/.test(k) && !['constructor', 'prototype'].includes(k), 'Invalid value name.');
-        check(
-          x === null ||
-            typeof x === 'boolean' ||
-            (typeof x === 'number' && Number.isFinite(x)) ||
-            (typeof x === 'string' && x.length <= 500),
-          'Invalid snapshot value.'
-        );
-      }
-    };
-    scalars(s.race);
-    check(Array.isArray(s.lanes) && s.lanes.length <= 8, 'Invalid lanes.');
-    const seen = new Set();
-    s.lanes.forEach((l: any) => {
-      // any: a lane of a snapshot, checked key by key
-      keys(l, ['lane', 'values', 'lapTimesMs', 'invalidLapIndices', 'lapStartIndex']);
-      if (l.lapStartIndex !== undefined) check(Number.isSafeInteger(l.lapStartIndex) && l.lapStartIndex >= 0, 'Invalid lap sample origin.');
-      check(Number.isInteger(l.lane) && l.lane >= 0 && l.lane < 8 && !seen.has(l.lane), 'Invalid lane.');
-      seen.add(l.lane);
-      scalars(l.values);
-      for (const k of ['lapTimesMs', 'invalidLapIndices']) {
-        check(Array.isArray(l[k]) && l[k].length <= 100, 'Invalid lap samples.');
-        l[k].forEach((n: number) => {
-          num(n, 0, 1e15);
-          if (k === 'invalidLapIndices')
-            check(
-              Number.isSafeInteger(n) &&
-                (l.lapStartIndex === undefined || (n >= l.lapStartIndex && n < l.lapStartIndex + l.lapTimesMs.length)),
-              'Invalid lap index.'
-            );
-        });
-      }
-    });
-    check(JSON.stringify(s).length <= 64000, 'Snapshot too large.');
-    return JSON.parse(JSON.stringify(s));
-  }
-  const api = { descriptor, fields, inputs, view, html, request, content, snapshot, cleanSnapshot, TYPES, esc };
+  const api = { descriptor, fields, inputs, view, html, request, content, TYPES, esc };
   root.PluginDisplay = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -27,15 +27,32 @@ const own =
   !electron && args.some(a => /(^|[\\/])tests[\\/]/.test(a))
     ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-rally-tests-'))
     : '';
+// A kept check (tools/qa/checks.cts) is green only when it says itself that it came to its end: tools/qa/ends.cjs. The outermost start judges it.
+const script = guarded && !process.env.SF_QA_ENDS ? args.find(a => /\.cts$/.test(a)) : undefined,
+  scripts: Record<string, string> = script ? require('../package.json').scripts : {},
+  kept = !!script && require('./qa/checks.cts').KEPT.some((c: { name: string }) => scripts[`test:${c.name}:electron`]?.split(/[\s/]/).includes(path.basename(script))), // prettier-ignore
+  noted = kept ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-qa-ends-')) : '';
 const child = spawn(bin, args, {
   stdio: 'inherit',
-  env: { ...process.env, NODE_OPTIONS, ...(own ? { TEMP: own, TMP: own, TMPDIR: own } : {}) }
+  env: { ...process.env, NODE_OPTIONS, ...(noted ? { SF_QA_ENDS: noted } : {}), ...(own ? { TEMP: own, TMP: own, TMPDIR: own } : {}) }
 });
 child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
   try {
     if (own) fs.rmSync(own, { recursive: true, force: true, maxRetries: 3 });
   } catch {} // (a file that is still held: it stays)
-  process.exit(signal ? 1 : (code ?? 1));
+  let end = signal ? 1 : (code ?? 1);
+  if (noted) {
+    const Ends = require('./qa/ends.cjs'),
+      { faults, not }: { faults: string[]; not: string[] } = Ends.judge(noted, { launcher: !electron });
+    for (const x of not) console.log('[check] not looked at: ' + x);
+    if (!end && faults.length) {
+      console.error('[check] FAIL, though it ended without an error: ' + faults.join('; '));
+      end = 4;
+    }
+    if (!end) console.log(Ends.WORD);
+    fs.rmSync(noted, { recursive: true, force: true, maxRetries: 3 });
+  }
+  process.exit(end);
 });
 child.on('error', (e: Error) => {
   console.error(e.message);

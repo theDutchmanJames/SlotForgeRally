@@ -28,8 +28,7 @@ test('SQLite: after the worker crashed, the next request starts a new worker and
     await db.writesIdle();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  const ask = () =>
-    client.raceInputs({ trackId: 't', championship: false, setup: { sessionType: 'race' }, rows: [{ driverId: 'd', carId: 'c' }] });
+  const ask = () => client.referencePage('drivers', {});
   await client.openWorking(work);
   const before = await ask();
   await client.worker.terminate(); // (a crash: the worker is gone)
@@ -73,28 +72,6 @@ test('importing races that are already here skips them, so the same file twice d
   assert(has(T, 'already here</b> and skipped'));
 });
 
-test('Solo and the second screen: the slips of 2.5.1 and 2.5.2', () => {
-  const So = require('../renderer/engine/solo.js');
-  assert.equal(So.effective({ sessionType: 'solo', fuelRules: 'f', multiClass: 'm' }).fuelRules, '', 'no race systems in Solo');
-  assert(has(code('renderer/database/views.js'), "['solo', 'Solo']"), 'the Solo filter on Race Setups');
-  assert(has(code('renderer/database/views.js'), "solo: 'driver'"), 'and its picture');
-  assert(has(code('renderer/setupwords.js'), "solo: 'Solo', race: 'Race' }[p.kind]"), 'the note on the side list');
-  assert(has(code('renderer/timing.js'), "sessionLabel[(S.setup.solo && 'solo') ||"), 'the race type text');
-  assert(has(code('renderer/database/results.js'), "SESSION_LABEL[s.solo ? 'solo' : s.sessionType]"), 'the results list');
-  assert(has(code('renderer/championship.js'), 'is a Solo session, which can not be part of a championship.'));
-  const W = require('../renderer/widgets.js');
-  const [copy] = W.duplicateWidgets([{ id: 'a', type: 'laptime', lane: 0, follow: true, x: 0, y: 0, w: 10, h: 10 }], null, 1000, 1000);
-  assert.equal(copy.lane, 1);
-  assert.equal('follow' in copy, false, 'a copy for the next lane is not Followed');
-  assert(has(code('main.js'), "liveWindows.send('settings:changed', undefined, _e.sender);"));
-});
-
-test('the race: judged when stopped after the end', () => {
-  const eng = code('renderer/engine.js');
-  assert(has(eng, "const judged = why !== 'Stopped' || !!R.timeUp || R.finished > 0;"));
-  assert(has(eng, 'if (MAND && judged) msJudge(c, i, t);') && has(eng, 'if (P.dqUnserved && judged)'));
-});
-
 test('hardware: the heartbeat, and a device that is plugged in during a race', () => {
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   const HD = require('../renderer/hwdetect.js');
@@ -105,20 +82,6 @@ test('hardware: the heartbeat, and a device that is plugged in during a race', (
     HD.decide(settings, info, { chosen: 'trackmate', open: false, racing: true, faulted: true }).action,
     'connect',
     '...unless the race lost exactly this device'
-  );
-});
-
-test('Home and Race Setup: hidden values not used, wording, plan lanes, two teams, a deleted rotation, used by, a stale check', () => {
-  const MC = require('../renderer/multiclass.js');
-  const p = { classes: [{ id: 'g' }], heats: 'separate' };
-  assert.deepEqual(MC.validate(p, [], { sessionType: 'race', finals: 'a' }), [], 'a plain race with a hidden finals value is not blocked');
-  const RC = require('../renderer/racecheck.js');
-  const titles = (o: unknown) => RC.build(o).sections.find((x: { key: string }) => x.key === 'race').items.map((x: { title: string }) => x.title);
-  assert(titles({ hasSetup: true, entries: 8, lanes: 4, kind: 'heats' }).includes('8 participants with a car'));
-  assert(titles({ hasSetup: true, stale: true, entries: 2, lanes: 2 }).includes('Open Home to check the next race again'));
-  assert(
-    has(code('renderer/database/manager.js'), "f.type === 'ref' && f.ref === e"),
-    'the delete question names the race setups that use it'
   );
 });
 
@@ -168,37 +131,7 @@ test('Phones: logins that last, private settings, a stream that is made again', 
   }
 });
 
-test('Speed: results remembered while nothing changed, one query per session, one request per records page, paint in two phases', () => {
-  const E = require('../renderer/engine.js'),
-    M = require('../renderer/multiclass.js');
-  // the overall result of heats: remembered, but each caller gets copies, and a new heat counts
-  const people = ['A', 'B', 'C'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x, carName: 'car' + x }));
-  const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }], [{ p: 2, lane: 0 }, { p: 0, lane: 1 }]], resultBy: 'points', points: [10, 8, 6] });
-  const run = () => {
-    const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() });
-    q.start(0);
-    q.cross(0, 5000);
-    q.cross(0, 10000);
-    q.cross(1, 6000);
-    q.cross(1, 12000);
-    return q;
-  };
-  H.record(run());
-  const a = H.overall();
-  a[0].points = 999;
-  assert.notEqual(H.overall()[0].points, 999, 'a caller cannot change what is remembered');
-  const before = JSON.stringify(H.overall());
-  H.record(run());
-  assert.notEqual(JSON.stringify(H.overall()), before, 'a new heat is counted');
-  // class standings: a crossing changes them at once
-  const p = M.clean({ name: 'x', classes: [{ id: 'gt', name: 'GT' }, { id: 'pr', name: 'P' }] });
-  const r = E.createRace({ type: 'race', laps: 10, endRule: 'all', skipFirst: false, multiclass: p, entries: [{ lane: 0, driverId: 'a', raceClass: 'gt' }, { lane: 1, driverId: 'b', raceClass: 'gt' }], classPoints: [10, 8] });
-  r.start(100);
-  r.cross(1, 8100);
-  assert.equal(r.classStandings()[0].car.driverId, 'b');
-  r.cross(0, 8200);
-  r.cross(0, 12000);
-  assert.equal(r.classStandings()[0].car.driverId, 'a', 'not the remembered order');
+test('Speed: one query per session, paint in two phases', () => {
   // one query for the fields of a session, as the field-by-field read gives them
   const C = require('../sqlite-catalogue.js');
   const rows = [
@@ -221,46 +154,12 @@ test('Speed: results remembered while nothing changed, one query per session, on
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];
   const old = Object.fromEntries(keys.map(k => [k, C.read(fake, 'sessions', 's1', [k])]).filter(([, v]) => v !== undefined));
   assert.deepEqual(JSON.parse(JSON.stringify(C.readFields(fake, 'sessions', 's1', keys))), JSON.parse(JSON.stringify(old)));
-  assert(has(code('sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
   const canvas = code('renderer/canvas.js');
   assert(has(canvas, 'fits.forEach(([n, fit]) => protect(n, fit));'), 'widgets are written first, then fitted');
   assert(has(code('renderer/rows.js'), 'root.WidgetView.fitCells(viewCells);'), 'leaderboard cells fitted together');
 });
 
-test('Safety nets (2.5.2) and the follow-up audit: Retire, rescued results, writes counted', () => {
-  const E = require('../renderer/engine.js');
-  // Retire car: out with its laps, the race no longer waits; Undo starts the timing again; the last car ends the race
-  const r = E.createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ lane: 0 }, { lane: 1 }] });
-  r.start(0);
-  r.cross(0, 100);
-  r.cross(1, 100);
-  r.cross(0, 5000);
-  r.cross(1, 5200);
-  assert.equal(r.retire(1, 6000), true);
-  assert.equal(r.cars[1].retiredBy, 'director');
-  assert.equal(r.cross(1, 10000), false, 'a retired car counts no laps');
-  assert.equal(r.unretire(1, 11000), true);
-  assert.equal(r.cross(1, 12000), false, 'its first crossing after Undo starts the timing');
-  assert.equal(r.cross(1, 17000), true);
-  const q = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: [{ lane: 0 }, { lane: 1 }] });
-  q.start(0);
-  q.cross(0, 100);
-  q.cross(1, 100);
-  q.cross(0, 5000);
-  q.cross(0, 9000);
-  q.retire(1, 9500);
-  assert.equal(q.status, 'finished', 'retiring the last car still racing ends the race');
-  // a DNF is kept in the heat result
-  const people = ['A', 'B'].map((x, i) => ({ driverId: 'd' + i, carId: 'c' + i, driverName: x }));
-  const H = E.createHeatRace({ participants: people, schedule: [[{ p: 0, lane: 0 }, { p: 1, lane: 1 }]], resultBy: 'laps' });
-  const h = E.createRace({ type: 'race', laps: 2, endRule: 'all', entries: H.entries() });
-  h.start(0);
-  h.cross(0, 100);
-  h.cross(1, 100);
-  h.cross(0, 5000);
-  h.retire(1, 6000);
-  h.cross(0, 9000);
-  assert.equal(H.record(h).rows.find((x: { participant: number }) => x.participant === 1).dnf, true);
+test('Safety nets (2.5.2) and the follow-up audit: rescued results, writes counted', () => {
   // a rescued race is skipped on import when it was saved here after all; the links it keeps stay
   const T = require('../transfer.js');
   const bundle = {

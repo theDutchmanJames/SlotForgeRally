@@ -1,5 +1,5 @@
-// (2.4.0, SlotForgeRestyle.md "Try It") what the Layout Editor checks and tells: the words of a custom text a widget does not know ({lapsleft} on a
-// lane), the race setups that use a layout (main screen or second display), and what deleting a layout changes in them. Pure: editor.js shows it,
+// (2.4.0, SlotForgeRestyle.md "Try It") what the Layout Editor checks and tells: the words of a custom text a widget does not know ({slotleft} on a
+// stage), the live screens that show a layout, and what deleting a layout changes in them. Pure: editor.js shows it,
 // tests/layouttry.test.js checks it in Node.
 const LayoutCheckLib = (function (root: any) {
   // any: the page's global object (window, or globalThis in Node): Widgets is read from it and LayoutCheck is set on it
@@ -7,17 +7,6 @@ const LayoutCheckLib = (function (root: any) {
   const W = () => (typeof module !== 'undefined' ? require!('./widgets.js') : root.Widgets);
   const LANE = () => W().TEXT_LANE_VARS.map((v: string[]) => v[0]),
     RACE = () => W().TEXT_RACE_VARS.map((v: string[]) => v[0]);
-  // the same thing for a lane and for the whole race
-  const SAME = {
-    lapsleft: 'lapstogo',
-    lapstogo: 'lapsleft',
-    racedistance: 'distleft',
-    distleft: 'racedistance',
-    trackrecord: 'record',
-    record: 'trackrecord',
-    racename: 'session',
-    setup: 'session'
-  };
   // one letter wrong, missing, extra or two swapped, twice at most ("nmae" for "name")
   function dist(a: string, b: string) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -34,15 +23,14 @@ const LayoutCheckLib = (function (root: any) {
     while (i < a.length && i < b.length && a[i] === b[i]) i++;
     return i;
   };
-  // the words of a custom text widget it does not fill: [{ word, other: 'race' | 'lane' | '', suggest }]
+  // the words of a custom text widget it does not fill: [{ word, other: 'lane' | '', suggest }]
   function unknownWords(w: SF.Widget | null | undefined) {
     if (!w || !['textlane', 'textrace'].includes(w.type)) return [];
     const opt = w.opt || {};
     if (opt.composition) return []; // (a composed text picks its values from a list: nothing typed by hand)
     const lane = w.type === 'textlane',
       text = opt.text ?? (lane ? W().TEXT_LANE_DEFAULT : W().TEXT_RACE_DEFAULT),
-      own = lane ? LANE() : RACE(),
-      other = lane ? RACE() : LANE();
+      own = lane ? LANE() : RACE(); // (a stage knows the words of the event too)
     const seen = new Set(),
       out: SF.LayoutWord[] = [];
     String(text).replace(/\{(\w+)\}/g, (m, k) => {
@@ -54,61 +42,45 @@ const LayoutCheckLib = (function (root: any) {
           .sort((a: [string, number], b: [string, number]) => a[1] - b[1])[0],
         start = own
           .map((x: string) => [x, prefix(x, k)])
-          .filter(([, n]: [string, number]) => n >= Math.max(4, Math.ceil(k.length * 0.6))) // (most of the word: "race" alone does not make {racename} {racedistance})
+          .filter(([, n]: [string, number]) => n >= Math.max(4, Math.ceil(k.length * 0.6))) // (most of the word)
           .sort((a: [string, number], b: [string, number]) => b[1] - a[1] || a[0].length - b[0].length)[0];
-      const head = own.filter((x: string) => x.length >= 4 && k.startsWith(x)).sort((a: string, b: string) => b.length - a.length)[0]; // ("bestlap": {best})
-      const suggest =
-        ((SAME as Record<string, string>)[k] && own.includes((SAME as Record<string, string>)[k]) && (SAME as Record<string, string>)[k]) ||
-        (typo && typo[0]) ||
-        head ||
-        (start && start[0]) ||
-        '';
-      out.push({ word: k, other: other.includes(k) ? (lane ? 'race' : 'lane') : '', suggest });
+      const head = own.filter((x: string) => x.length >= 4 && k.startsWith(x)).sort((a: string, b: string) => b.length - a.length)[0]; // ("teamname": {team})
+      const suggest = (typo && typo[0]) || head || (start && start[0]) || '';
+      out.push({ word: k, other: !lane && LANE().includes(k) ? 'lane' : '', suggest });
       return m;
     });
     return out;
   }
-  // the widgets of a layout with words they do not know: [{ index, title, lane, words }]
+  // the widgets of a layout with words they do not know: [{ index, title, words }]
   function problems(layout: { widgets?: SF.Widget[] } | null | undefined) {
     return ((layout && layout.widgets) || [])
       .map((w: SF.Widget, index: number) => ({ index, w, words: unknownWords(w) }))
       .filter(x => x.words.length)
       .map(({ index, w, words }) => ({
         index,
-        title: w.title || (w.type === 'textlane' ? 'Custom text (per lane)' : 'Custom text (race)'),
-        lane: w.type === 'textlane' ? (w.lane || 0) + 1 : 0,
+        title: w.title || (w.type === 'textlane' ? 'Custom text (of a stage)' : 'Custom text (event)'),
         words
       }));
   }
   // one line of advice for a word
   function advice(x: SF.LayoutWord, type: string) {
-    const where = type === 'textlane' ? 'a lane' : 'the whole race';
-    if (x.other === 'race')
-      return `{${x.word}} is a word of the whole race, not of a lane. ${x.suggest ? `On a lane use {${x.suggest}}, or put it in a race text widget.` : 'Put it in a race text widget.'}`;
-    if (x.other === 'lane')
-      return `{${x.word}} is a word of a lane, not of the whole race. ${x.suggest ? `Use {${x.suggest}}, or put it in a lane text widget.` : 'Put it in a lane text widget.'}`;
+    const where = type === 'textlane' ? 'a stage' : 'the event',
+      use = x.suggest ? `Use {${x.suggest}}, or put` : 'Put';
+    if (x.other === 'lane') return `{${x.word}} is a word of a stage, not of the event. ${use} it in a custom text of a stage.`;
     return `{${x.word}} is not a word of ${where}.${x.suggest ? ` Did you mean {${x.suggest}}?` : ''} It shows as typed.`;
   }
-  // the race setups that use a layout: [{ id, name, screen: 'main' | 'second' }]
-  function usedBy(setups: SF.RaceSetup[] | null | undefined, id: string) {
-    const out: { id: string; name: string; screen: string }[] = [];
-    (setups || []).forEach((s: SF.RaceSetup) => {
-      if (!s || !id) return;
-      if (s.layout === id) out.push({ id: s.id, name: s.name || '(unnamed)', screen: 'main' });
-      if (s.layout2 === id) out.push({ id: s.id, name: s.name || '(unnamed)', screen: 'second' });
-    });
-    return out;
+  // the live screens that show a layout (always, or in their playlist): [{ id, name }]
+  function usedBy(screens: SF.LiveScreen[] | null | undefined, id: string, nameOf: (s: SF.LiveScreen) => string = s => s.name) {
+    return (screens || [])
+      .filter(s => !!id && !!s && (s.layout === id || (s.items || []).some(x => x.layout === id)))
+      .map(s => ({ id: s.id, name: nameOf(s) || 'Screen ' + s.no }));
   }
-  // deleting a layout: the changes to the race setups that use it, with what they use instead ('' = the default layout; on the second display:
-  // the same as the main screen) -> [{ id, patch }]
-  function deletePlan(setups: SF.RaceSetup[] | null | undefined, id: string, instead = '') {
-    const by = new Map();
-    usedBy(setups, id).forEach(u => {
-      const p = by.get(u.id) || {};
-      p[u.screen === 'main' ? 'layout' : 'layout2'] = instead === id ? '' : instead || '';
-      by.set(u.id, p);
+  // deleting a layout: these screens show another one instead, also in their playlist (the screens are changed in place)
+  function replaceIn(screens: SF.LiveScreen[] | null | undefined, id: string, instead: string) {
+    (screens || []).forEach(s => {
+      if (s.layout === id) s.layout = instead;
+      s.items = (s.items || []).map(x => (x.layout === id ? { ...x, layout: instead } : x));
     });
-    return [...by].map(([sid, patch]) => ({ id: sid, patch }));
   }
   // (2.4.0) the layouts and leaderboard rows whose widgets use a chart design or a picture set (its id in a widget's options) -> [names]
   function layoutsUsing(id: string, lists: any) {
@@ -131,7 +103,7 @@ const LayoutCheckLib = (function (root: any) {
       ? `Used in <b>${names.length} ${names.length === 1 ? 'layout' : 'layouts'}</b> · ${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' +' + (names.length - 3) : ''}`
       : '<span class="lt-none">Not in a layout yet</span>';
   }
-  const api = { unknownWords, problems, advice, usedBy, deletePlan, layoutsUsing, usesLine };
+  const api = { unknownWords, problems, advice, usedBy, replaceIn, layoutsUsing, usesLine };
   root.LayoutCheck = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

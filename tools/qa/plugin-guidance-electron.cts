@@ -1,6 +1,6 @@
 // Exercise real feature shortcuts without activating plugins or changing hardware.
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/plugin-guidance');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('plugins:guidance');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/plugin-guidance-'+process.pid));app.disableHardwareAcceleration();
 let file: string,done=false;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
@@ -12,7 +12,7 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setMinimumSize(0,0);win.setContentSize(1440,1100);await wait(400);
   // (the page Layouts adds the ready rally layouts the first time it is opened, and keeps a mark of that in the settings: it is opened once before the settings are compared)
   await run(`window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};state.tab='custom';state.customSub='layouts';await render();for(let i=0;i<200&&!(await api.getSettings()).rallyLayouts;i++)await new Promise(r=>setTimeout(r,50));state.tab='settings';state.settingsSub='plugins';await render();window.qaSettings=JSON.stringify(await api.getSettings());`);
-  const display=require('../fixtures/display-plugin.cjs').make(),widgets=require('../fixtures/display-plugin.cjs').make(),rules=require('../fixtures/rule-plugin.cjs').make();
+  const display=require('../fixtures/rally-display-plugin.cjs').make(),widgets=require('../fixtures/rally-display-plugin.cjs').make(),rules=require('../fixtures/rally-rules-plugin.cjs').make();
   widgets.manifest.id='example.only-widgets';widgets.manifest.name='Widget-only example';widgets.manifest.display.pages=[];widgets.manifest.display.tools=[];
   for(const p of [display,widgets,rules]){file=path.join(out,p.manifest.id+'.slotforge-plugin');fs.writeFileSync(file,JSON.stringify(p));await run(`await api.pluginsOpen();await api.pluginsInstall();`);}
   await run(`await PluginsPage.render(document.getElementById('settingsbox'));const card=document.querySelector('[data-plugin-id="example.only-widgets"]');ck(card.querySelector('[data-plugin-go="widgets"]'),'Widget shortcut');ck(!card.querySelector('[data-plugin-go="pages"]'),'Widget-only plugin does not offer empty Pages & Tools');ck(document.querySelector('[data-plugin-id="${display.manifest.id}"] [data-plugin-go="pages"]'),'Page/tool shortcut');`);
@@ -30,6 +30,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setContentSize(600,1000);await wait(80);await run(`for(const card of document.querySelectorAll('.plugin-card'))ck(card.scrollWidth<=card.clientWidth+2,'Installed feature shortcuts fit narrow cards');`);await shot('installed-shortcuts-600');
   assert.deepEqual(await run('return qaErrors;'),[]);
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Feature-specific installed shortcuts','Widget-only plugin excludes Pages & Tools','All three real navigation routes','No hardware/settings changes or automatic plugin starts','Update defaults and recovery explained','Four readable feature groups','No Content Packs references','No renderer errors']},null,2));
-  console.log('PLUGIN GUIDANCE ELECTRON PASSED');app.quit();
+  console.log('PLUGIN GUIDANCE ELECTRON PASSED');require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
 }));require('../../main');

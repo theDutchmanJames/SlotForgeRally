@@ -79,7 +79,7 @@ function register({
   handle('list', () => ({ ...runtime.list(), raceLocked: isRacing() || !!rallyOpen(WHAT), locked: rallyOpen(WHAT), appVersion }));
   handle('displayCatalog', () => display.catalog());
   handle('ruleCatalog', () => rules.catalog());
-  handle('rulePrepare', (_e: unknown, id: unknown, saved: unknown) => rules.prepare(id, saved), 'before you take the rules of a plugin');
+  handle('rulePrepare', (_e: unknown, id: unknown) => rules.prepare(id), 'before you take the rules of a plugin');
   handle('displayRender', (_e: unknown, snapshot: unknown, requests: unknown) => display.render(snapshot, requests));
   handle('displayTool', (_e: unknown, request: unknown) => display.tool(request), true);
   handle(

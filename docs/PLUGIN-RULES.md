@@ -2,7 +2,7 @@
 
 A rule plugin can add seconds or a bonus to a stage time, turn a result into max time or DNF, and give extra points. It is off until somebody chooses it in a rulebook.
 
-Rules API 1 (fuel, tyres and laps of a lap race) does nothing in a rally.
+A plugin with Rules API 1 was made for a lap race: it is refused when you install it. One that an earlier version of the app installed stays in the list with the reason: it cannot start, and you can remove it.
 
 ## For users
 

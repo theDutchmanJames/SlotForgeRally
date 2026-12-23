@@ -122,8 +122,8 @@ const NightSheetLib = (function (root: any) {
   const part = ([h, x]: readonly [string, Lines]) => `<section><h2>${h}</h2>${list(x)}</section>`;
   /** the two sheets as one page to print */
   function html(o: { mono?: boolean } = {}): string {
-    const R: typeof RaceReportLib = typeof module !== 'undefined' ? require!('./racereport.js') : root.RaceReport;
-    const head = (sub: string) => R.head({ kicker: 'SlotForge Rally', title: TITLE, sub, right: R.mark });
+    const R: typeof ReportLib = typeof module !== 'undefined' ? require!('./report.js') : root.Report;
+    const head = (sub: string) => R.head({ kicker: 'SlotForge Rally', title: TITLE, sub, right: R.mark, dated: false });
     const extra = `@page { size: A4; margin: 11mm 13mm; } body { font-size: 10.4pt; line-height: 1.38; }
       .ns { break-after: page; } .ns:last-child { break-after: auto; } .ns .rp-meta:empty { display: none; }
       .ns h2 { margin: 3.2mm 0 1mm; font: italic 700 13pt "SF Barlow", "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; break-after: avoid; }

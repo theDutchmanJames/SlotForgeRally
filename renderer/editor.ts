@@ -94,10 +94,6 @@ function unsavedDrafts() {
   add(typeof imgEd !== 'undefined' ? imgEd : null, 'Picture set');
   add(typeof wbEd !== 'undefined' ? wbEd : null, 'Widget');
   add(typeof chartEd !== 'undefined' ? chartEd : null, 'Chart');
-  add(typeof rotEd !== 'undefined' ? rotEd : null, 'Rotation setup');
-  add(typeof chEd !== 'undefined' ? chEd : null, 'Championship');
-  add(typeof multiEditor !== 'undefined' ? multiEditor : null, 'Multi-Class System');
-  add(typeof rivalEditor !== 'undefined' ? rivalEditor : null, 'Virtual Rival System');
   return out;
 }
 
@@ -226,312 +222,18 @@ function draftUndoEnd(ed: SF.DraftEditor | null) {
 const undoButtons = (p: string) =>
   `<button class="btn" id="${p}-undo" title="Undo the last change (Ctrl+Z)" disabled>Undo</button><button class="btn" id="${p}-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>`;
 
-// The sub-tabs of the Race Setup tab: Race Setups leads, then the race systems in
-// the order they are chosen in a setup. Extras hold the standalone tools.
-// Every sub-tab has the colour of its folder on the race screen: Penalty yellow, Damage red, Tyre Wear purple, Weather blue;
-// Rotation (brown) and Fuel (green) have no folder. The design is in docs/ui-reference/race-setup-tabs. The buttons keep role "tab" and data-id, as every tab in the app does.
-const SETUP_HERO = ['setups', 'Race Setups', 'racesetups', 'race'];
-const SETUP_GROUPS: [string, string[][]][] = [
-  [
-    'Rally',
-    [
-      ['rallies', 'Rallies', 'flag', 'ral'],
-      ['rulebooks', 'Rulebooks', 'rules', 'rul'],
-      ['classes', 'Classes', 'shield', 'cls']
-    ]
-  ],
-  [
-    'Systems',
-    [
-      ['fuel', 'Fuel Systems', 'fuel', 'fuel'],
-      ['penalties', 'Penalty Systems', 'penalty', 'pen'],
-      ['damage', 'Damage Systems', 'damage', 'dmg'],
-      ['tyrewear', 'Tyre Wear Systems', 'tyre', 'tyre'],
-      ['weather', 'Weather Systems', 'weather', 'wx']
-    ]
-  ],
-  [
-    'Setups',
-    [
-      ['rotation', 'Rotation Setups', 'rotation', 'rot'],
-      ['championships', 'Championships', 'championship', 'ch']
-    ]
-  ],
-  [
-    'Extras',
-    [
-      ['virtualrivals', 'Virtual Rival Systems', 'timing', 'vr'],
-      ['multiclass', 'Multi-Class Systems', 'layers', 'mc']
-    ]
-  ]
-];
-// (2.3.0) a club hides the systems it never uses (App setting setupHidden): their tab is gone from this strip, and their choice from the race setup form
-// when a setup does not use it. "Show N hidden" shows them for a moment; the Basic set keeps what most clubs use.
-const SETUP_FIELD = {
-  fuel: 'fuelRules',
-  penalties: 'penaltySystem',
-  damage: 'damageSystem',
-  tyrewear: 'tyreWear',
-  weather: 'weather',
-  multiclass: 'multiClass'
-};
-const SETUP_BASIC = ['rallies', 'rulebooks', 'classes', 'fuel', 'penalties', 'damage', 'rotation', 'championships'];
-const setupHidden = (settings = typeof state !== 'undefined' ? state.settings : {}) => {
-  const all = SETUP_GROUPS.flatMap(g => g[1].map((t: string[]) => t[0]));
-  return Array.isArray(settings && settings.setupHidden) ? settings.setupHidden!.filter((id: string) => all.includes(id)) : []; // (!: Array.isArray checked it just before)
-};
-// the race setup fields of the hidden systems (the form leaves them out unless the setup uses one)
-const setupHiddenFields = (settings = typeof state !== 'undefined' ? state.settings : {}) =>
-  setupHidden(settings)
-    .map((id: string) => (SETUP_FIELD as Record<string, string>)[id])
-    .filter(Boolean);
-let setupShowHidden = false; // ("Show N hidden": for as long as the app runs)
-function chooseSetupTabs() {
-  const all = SETUP_GROUPS.flatMap(g => g[1]),
-    hidden = new Set(setupHidden());
-  const d = document.createElement('dialog');
-  d.className = 'appdlg ss-choose';
-  d.setAttribute('aria-labelledby', 'ss-choose-title');
-  d.innerHTML = `<h3 id="ss-choose-title">Which systems does your club use?</h3><p class="muted">Ticked systems have a tab here and a choice in the race setup form. Untick what you never use: nothing is deleted, and a race setup that already uses a system keeps it.</p>
-    ${SETUP_GROUPS.map(([name, items]) => `<fieldset class="vsgroup"><legend>${esc(name === 'Setups' ? 'Rotations & Championships' : name === 'Extras' ? 'More Systems' : name)}</legend>${items.map(([id, label]: string[]) => `<label class="vschip"><input type="checkbox" data-sstab="${id}"${hidden.has(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')}</fieldset>`).join('')}
-    <div class="row"><button type="button" class="btn" data-sspreset="basic">Basic set (${SETUP_BASIC.length} that most clubs use)</button><button type="button" class="btn" data-sspreset="all">Everything</button></div>
-    <div class="row appdlg-buttons"><button type="button" class="btn" data-ssdone="0">Cancel</button><button type="button" class="btn primary" data-ssdone="1">Save</button></div>`;
-  document.body.appendChild(d);
-  const boxes = () => [...d.querySelectorAll('[data-sstab]')];
-  d.onclick = async (ev: MouseEvent) => {
-    const p = (ev.target as Element).closest('[data-sspreset]');
-    if (p) boxes().forEach(b => (b.checked = p.dataset.sspreset === 'all' || SETUP_BASIC.includes(b.dataset.sstab)));
-    const done = (ev.target as Element).closest('[data-ssdone]');
-    if (!done) return;
-    if (done.dataset.ssdone === '1')
-      state.settings = await api.setSettings({
-        setupHidden: boxes()
-          .filter(b => !b.checked)
-          .map(b => b.dataset.sstab)
-      });
-    d.close();
-    d.remove();
-    if (state.tab === 'setup') renderSetup();
-  };
-  d.addEventListener('cancel', () => d.remove());
-  d.showModal();
-  all.length && d.querySelector('[data-sstab]').focus();
-}
-const setupColorOf = (id?: string) => {
-  const all = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id);
-  return all ? all[3] : 'race';
-};
-// (2.4.0) the sections as a side list: Race Setups first, then the race systems, the events (rotations, championships) and the rest, each under a small heading.
-// The icons are plain; the one of the section that is open takes its colour (the colour of its folder on the race screen). A dot marks a system that a race setup
-// uses (used: the ids, filled in by renderSetup once the race setups are read). The buttons keep role "tab" and data-id, as every tab in the app does.
-const SETUP_HEADINGS = { Systems: 'Race systems', Setups: 'Events', Extras: 'More' };
-const setupTabsHtml = (current: string, used = new Set()) => {
-  const [hid, hlabel, hicon] = SETUP_HERO;
-  const chip = ([id, label, icon, c]: string[]) =>
-    `<button type="button" class="sstab ss-${c}" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icon, { size: 16, stroke: 1.8, cls: 'ssico' })}<span class="sstext">${esc(label)}</span>${used.has(id) ? '<i class="ssuse" title="Used by a race setup"></i>' : ''}</button>`;
-  const hidden = setupShowHidden ? [] : setupHidden(),
-    shown = (items: string[][]) => items.filter((t: string[]) => !hidden.includes(t[0]) || t[0] === current),
-    n = setupHidden().length;
-  // (2.4.0) a clear button at the end of the list, with what it does in its name (it hides tabs: a race setup that uses a system keeps it)
-  const tools = `<div class="sstools"><button type="button" class="sstool" data-sschoose title="Choose which systems have a tab here and a choice in the race setup form. Nothing is deleted.">${Icons.svg('sliders', { size: 16, stroke: 1.8 })}<span class="sstext">Hide unused systems…</span></button>${n ? `<button type="button" class="sstool" data-ssall aria-pressed="${setupShowHidden}">${Icons.svg(setupShowHidden ? 'up' : 'down', { size: 16, stroke: 1.8 })}<span class="sstext">${setupShowHidden ? 'Hide the ' + n + ' unused again' : 'Show ' + n + ' hidden'}</span></button>` : ''}</div>`;
-  const groups = SETUP_GROUPS.map(([name, all]) => {
-    const items = shown(all);
-    return items.length
-      ? `<div class="ssgroup"><span class="sslabel">${esc((SETUP_HEADINGS as Record<string, string>)[name] || name)}</span>${items.map(chip).join('')}</div>`
-      : '';
-  }).join('');
-  return `<div class="ssrailtitle">Race Setup</div><button type="button" class="ssbig" role="tab" aria-selected="${hid === current}" data-id="${hid}"><span class="ssbigico">${Icons.svg(hicon, { size: 18, stroke: 1.8 })}</span><span class="sstext">${esc(hlabel)}</span></button>${groups}${[...used].some(id => SETUP_GROUPS.some(g => g[1].some((t: string[]) => t[0] === id && !hidden.includes(id)))) ? '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>' : ''}${tools}`;
-};
-// (2.4.0) the note under the title of a page: what it is (one line), a few more words, and where you use it. A box with the icon of the section.
-const SETUP_NOTES = {
-  rallies: [
-    'A rally is an event: its stages in order, the entries with their classes, the groups and the rotation.',
-    'Until it starts it follows the stages, drivers, cars and rulebook of your database. From the start on it keeps its own copy.',
-    'Open it in Hall Control to run it.'
-  ],
-  rulebooks: [
-    'A rulebook holds every rule of a rally: starts, max time, groups, ties, points and more.',
-    'The Default rulebook is built in. Copy it to make your own; a rally or a stage can still differ from it.',
-    'Choose one in a rally.'
-  ],
-  classes: [
-    'A class says which cars run against each other: by the year the real car first rallied and its widest rear axle.',
-    '',
-    'Choose the classes in a rally, and the class of a car in Database.'
-  ],
-  racesetups: [
-    'A race setup is one kind of race you run: how it starts, how it ends and who wins.',
-    'It can use the race systems in the list on the left: fuel, penalties, weather and more.',
-    'Pick one on the Home tab to start a race.'
-  ],
-  penalties: [
-    'A penalty system says how penalty points turn into time and when a driver is disqualified.',
-    '',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  damage: [
-    'A damage system gives a car damage points: a hit from the Race Director, a deslot.',
-    'The level they reach says how long the car must stand in the pits to be repaired, or that it is out.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  tyrewear: [
-    'A tyre wear system makes the tyres lose life while a car drives, from 100% to 0%.',
-    'New tyres help the car, worn out tyres hinder it, and a pit stop gives a fresh set.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  fuel: [
-    'A Fuel System sets the tank, the fixed fuel used per lap, the refuel speed and what happens when it runs out.',
-    '',
-    'Choose one in a race setup (Rules and Systems) to race with fuel.'
-  ],
-  weather: [
-    'A weather system is a spell of rain with a forecast: when it starts, how long it lasts, the clouds before and the drying after.',
-    'Cars change tyres in the pits and can get penalty points or be hindered if they do not.',
-    'Choose one in a race setup (Rules and Systems).'
-  ],
-  rotation: [
-    'A rotation setup is a heat plan that you make yourself: which participant races in which heat and in which lane, and the order of the heats.',
-    'Without one, the heats are planned from the settings of the race setup, as before.',
-    'Choose one in a race setup for a Heat-based race (under Session).'
-  ],
-  championships: [
-    'A championship is a series of rounds, with a roster of drivers.',
-    'Every round has its sessions (practice, a race), each driven with one of your race setups. The race that you drive is saved as part of the championship.',
-    'On the Home tab the next session is waiting: one click loads it.'
-  ],
-  virtualrivals: [
-    'A Virtual Rival replays a saved lap sequence as an opponent in a lane.',
-    'Make one from a saved race or practice recording, then link it to a virtual driver in Database. On Home, the car selector of that driver becomes the Rival Setup selector.',
-    'Choose its virtual driver in a lane on Home.'
-  ],
-  multiclass: [
-    'Multi-Class: race together, compete within your class.',
-    'Overall and class points are separate. Label your cars in Database › Slotcars › Race Class, then choose those classes here and assign the drivers.',
-    'Choose one in a race setup (Rules and Systems). On Home, choose cars of the matching classes.'
-  ]
-};
-function setupNote(box: HTMLElement | null, sub: string) {
-  if (!box) return;
-  const [lead, more, use] = (SETUP_NOTES as Record<string, string[]>)[sub] || SETUP_NOTES.racesetups;
-  const tab = [SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === sub) || SETUP_HERO;
-  box.innerHTML = `<span class="sn-tile">${Icons.svg(tab[2], { size: 20, stroke: 1.8 })}</span><p class="sn-lead">${esc(lead)}</p>${more ? `<p class="sn-more">${esc(more)}</p>` : ''}<p class="sn-use">${Icons.svg('arrow', { size: 14, stroke: 2 })}<span>${esc(use)}</span></p>`;
-}
 // (2.4.0) a race system as a card, the same as the cards of the other system pages (database/manager.js, sysCard): for the pages that draw their own list
 // (Virtual Rival, Multi-Class). facts: [label, value]; used: the names of what uses it; actions: the buttons (html).
-const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], what = 'race setup', empty, actions }: SF.SystemCardSpec) => {
+const sysCardHtml = ({ look, icon, eyebrow, name, facts = [], used = [], empty, actions }: SF.SystemCardSpec) => {
   const f = facts.filter((x: unknown[]) => x && x[1] !== '' && x[1] !== undefined && x[1] !== null);
   return `<article class="rscard syscard ss-${look}"><div class="rsidentity" data-kind="system"><div class="rshead"><span class="rstile">${Icons.svg(icon, { size: 22 })}</span><div class="rstitle"><div class="rseye">${esc(eyebrow)}</div><div class="rsname">${esc(String(name || '').trim() || '(unnamed)')}</div></div></div>
     <div class="rsfacts sysfacts">${f.map(([k, v]: unknown[]) => `<div class="gd"><span class="muted">${esc(k)}</span> ${esc(v)}</div>`).join('') || '<p class="muted">The standard settings.</p>'}</div></div>
-    <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong><span>${used.length ? used.length + ' ' + what + (used.length === 1 ? '' : 's') : 'Not used yet'}</span></div>${
+    <section class="rslinked" aria-label="What uses ${esc(name)}"><div class="rslinked-head"><strong>Used by</strong>${used.length ? '' : '<span>Not used yet</span>'}</div>${
       used.length
-        ? `<div class="rspills">${used
-            .slice(0, 3)
-            .map((u: unknown) => `<span class="rspill">${esc(String(u || '').trim() || '(unnamed)')}</span>`)
-            .join('')}${used.length > 3 ? `<span class="rspill">+${used.length - 3}</span>` : ''}</div>`
-        : `<p class="rslinked-empty">${esc(empty || 'Choose it under Rules and systems in a race setup.')}</p>`
+        ? `<div class="rspills">${used.map((u: unknown) => `<span class="rspill">${esc(u)}</span>`).join('')}</div>`
+        : `<p class="rslinked-empty">${esc(empty)}</p>`
     }</section><div class="row rsactions">${actions}</div></article>`;
 };
-// the title of the page of a section
-const setupTitleOf = (id: string) => ([SETUP_HERO, ...SETUP_GROUPS.flatMap(g => g[1])].find(t => t[0] === id) || SETUP_HERO)[1];
-
-// Race Setup tab: the race setups you can pick on the Home tab, and the penalty systems they can use
-async function renderSetup() {
-  view.innerHTML = `<div class="setupshell"><nav class="setupstrip" id="setuptabs" role="tablist" aria-label="Race Setup sections" aria-orientation="vertical"></nav><div class="setuppage ss-${setupColorOf(state.setupSub)}" id="setuppage"><h2 id="setuptitle">${esc(setupTitleOf(state.setupSub))}</h2><div class="sn" id="setupnote"></div><div id="setupmgr"></div></div></div>`;
-  const strip = document.getElementById('setuptabs');
-  strip.innerHTML = setupTabsHtml(state.setupSub);
-  // (the dots of the systems that a race setup uses: drawn when the race setups are read, without holding up the page)
-  if (api.list)
-    Promise.resolve(api.list('racesetups'))
-      .then(list => {
-        const used = new Set(
-          Object.entries(SETUP_FIELD)
-            .filter(([, field]) => (list || []).some(x => x && x[field]))
-            .map(([id]) => id)
-        );
-        if ((list || []).some(x => x && x.rotation)) used.add('rotation');
-        if (used.size && strip.isConnected !== false && state.tab === 'setup') strip.innerHTML = setupTabsHtml(state.setupSub, used);
-      })
-      .catch(() => {});
-  strip.onclick = async (e: SF.DomEventOn) => {
-    const b = e.target.closest('[data-id]');
-    if (!b) {
-      if (e.target.closest('[data-sschoose]')) return chooseSetupTabs();
-      if (e.target.closest('[data-ssall]')) {
-        setupShowHidden = !setupShowHidden;
-        return renderSetup();
-      }
-      return;
-    }
-    const id = b.dataset.id;
-    const sub = state.setupSub;
-    // (the window goes on while a question is open: still on this page, with this same editor open?)
-    const here = () => state.tab === 'setup' && state.setupSub === sub && strip.isConnected !== false;
-    const discard = async (ed: { dirty?: boolean }, message: string) =>
-      !ed.dirty || ((await Dialog.confirm(message, { ok: 'Discard changes', cancel: 'Keep editing', danger: true })) && here());
-    // the rotation setup editor is closed by another tab: ask first when there are changes that are not saved
-    if (rotEd && id !== 'rotation') {
-      const ed = rotEd;
-      if (!(await discard(ed, 'Discard your unsaved changes to this rotation setup?')) || rotEd !== ed) return;
-      draftUndoEnd(rotEd);
-      rotEd = null;
-    }
-    if (chEd && id !== 'championships') {
-      const ed = chEd;
-      if (!(await discard(ed, 'Discard your unsaved changes to this championship?')) || chEd !== ed) return;
-      draftUndoEnd(chEd);
-      chEd = null;
-    }
-    if (typeof multiEditor !== 'undefined' && multiEditor && id !== 'multiclass') {
-      const ed = multiEditor;
-      if (!(await discard(ed, 'Discard unsaved Multi-Class changes?')) || multiEditor !== ed) return;
-      multiEditor = null;
-    }
-    if (typeof rivalEditor !== 'undefined' && rivalEditor && id !== 'virtualrivals') {
-      const ed = rivalEditor;
-      if (!(await discard(ed, 'Discard unsaved Virtual Rival changes?')) || rivalEditor !== ed) return;
-      rivalEditor.observer?.disconnect();
-      rivalEditor = null;
-    }
-    state.setupSub = id;
-    renderSetup();
-  };
-  const sub = state.setupSub,
-    entity =
-      sub === 'rallies'
-        ? 'events'
-        : sub === 'rulebooks'
-          ? 'rulebooks'
-          : sub === 'classes'
-            ? 'raceclasses'
-            : sub === 'penalties'
-              ? 'penaltysystems'
-              : sub === 'damage'
-                ? 'damagesystems'
-                : sub === 'tyrewear'
-                  ? 'tyrewearsystems'
-                  : sub === 'fuel'
-                    ? 'fuelrules'
-                    : sub === 'weather'
-                      ? 'weathersystems'
-                      : 'racesetups';
-  setupNote(document.getElementById('setupnote'), sub);
-  if (sub === 'multiclass') {
-    return renderMultiClass(document.getElementById('setupmgr'));
-  }
-  if (sub === 'virtualrivals') {
-    return renderVirtualRivals(document.getElementById('setupmgr'));
-  }
-  if (sub === 'rotation') {
-    manager = null;
-    return renderRotations(document.getElementById('setupmgr'));
-  }
-  if (sub === 'championships') {
-    manager = null;
-    return renderChampionships(document.getElementById('setupmgr'));
-  }
-  await mountManager(document.getElementById('setupmgr'), entity);
-}
-
 // Customization tab: Layout Editor, Leaderboard Editor, Race Results, Audio Settings, Image Settings and Widget Builder
 // the sections of Customization: id, name, icon, and the heading of the group it starts (2.4.0: Race screen, After the race, Sound and pictures, Add-ons)
 const CUSTOM_TABS = [
@@ -744,7 +446,7 @@ const COND_SLOTS = [
   ['windspeed', 'Wind speed'],
   ['winddir', 'Wind direction (draw it pointing up: it is turned the way the wind blows)']
 ];
-const TYRE_SLOTS = Wx.TYRES.map((t: SF.TyreDef) => [t.code, `${t.name} (${t.code})`]);
+const TYRE_SLOTS = WxW.TYRES.map(t => [t.code, `${t.name} (${t.code})`]);
 const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>): any[] =>
   // any: [key, name] of a picture; a fuel set counts its keys
   d.kind === 'classes' || d.kind === 'stages'
@@ -760,7 +462,7 @@ const setSlots = (d: Pick<SF.ImageSet, 'kind' | 'steps' | 'images'>): any[] =>
         : d.kind === 'tyres'
           ? TYRE_SLOTS
           : d.kind === 'weather'
-            ? Wx.STATES
+            ? WxW.STATES
             : d.kind === 'conditions'
               ? COND_SLOTS
               : d.kind === 'fuel'
@@ -1241,52 +943,17 @@ async function renderRowList(box: any) {
   };
 }
 
-// the layouts a lap race has without one of its own (a rally has none: its screens each name their layout)
-function lapCards(
-  card: (key: string, name: string, note: string, ratio: string, count: number, actions: string, builtIn: boolean) => string
-) {
-  return (
-    card(
-      'builtin:default2',
-      'Default layout, two lanes',
-      'Used when a race setup has none, on a track of two lanes',
-      '16:9',
-      Widgets.laneLayout(2).widgets.length,
-      '<button class="btn" data-copylanes="2">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default4',
-      'Default layout, four lanes',
-      'Used when a race setup has none, on a track of three or four lanes',
-      '16:9',
-      Widgets.laneLayout(4).widgets.length,
-      '<button class="btn" data-copylanes="4">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default',
-      'Default layout',
-      'Used when a race setup has none, on a track of five to eight lanes',
-      '16:9',
-      Widgets.defaultLayout().widgets.length,
-      '<button class="btn" id="copydef">Copy to edit</button>',
-      true
-    ) +
-    '</div>'
-  );
-}
 async function renderLayoutList(box: any) {
   // any: the page's box, or a test's stand-in (it is checked for querySelector)
   manager = null;
   // (a rally: the nine ready-made layouts are put in the list once: rallyeditor.ts)
-  const rally = typeof RallyEditor !== 'undefined' ? RallyEditor : null;
-  if (rally) await rally.seed(api, state.settings).catch((e: unknown) => console.error('The ready-made layouts:', e));
-  const layouts = rally ? rally.sorted(await EditorData.choices(api, 'layouts')) : await EditorData.choices(api, 'layouts'),
-    kind = rally ? String(state.layoutKind || '') : '';
+  const rally = RallyEditor;
+  await rally.seed(api, state.settings).catch((e: unknown) => console.error('The ready-made layouts:', e));
+  const layouts = rally.sorted(await EditorData.choices(api, 'layouts')),
+    kind = String(state.layoutKind || '');
   const prop = (l: SF.LayoutListItem) => `${l.ratioW}:${l.ratioH}`;
   // (2.4.0) every layout is a card with a sketch of its page: the boxes of its widgets, drawn once the layout is read (the list itself does not carry them)
-  // (2.4.0, "Try It") usedId: the race setups that use the layout come in under it
+  // (2.4.0, "Try It") usedId: the live screens that show the layout come in under it
   const card = (
     key: string,
     name: string,
@@ -1300,10 +967,10 @@ async function renderLayoutList(box: any) {
   ) =>
     `<div class="card lcard"><div class="lsketch" style="aspect-ratio:${ratio.replace(':', ' / ')}" data-sketch="${esc(key)}"></div><div class="lbody"><h3>${esc(name)}${builtIn ? ' <span class="ltag">Built in</span>' : ''}${tags ? ' ' + tags : ''}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="lmeta"><span>${esc(ratio)}</span><span>${count} widgets</span></div>${usedId ? `<div class="lt-usedline" data-lt-used="${esc(usedId)}"></div>` : ''}</div><div class="lactions">${actions}</div></div>`;
   box.innerHTML =
-    `<div class="row"><button class="btn primary" id="newl">＋ New layout</button>${rally ? rally.listHead(layouts, kind) : ''}</div>
+    `<div class="row"><button class="btn primary" id="newl">＋ New layout</button>${rally.listHead(layouts, kind)}</div>
     <div class="lgrid">` +
     layouts
-      .filter((l: SF.LayoutListItem) => !kind || !rally || rally.kindOf(l) === kind)
+      .filter((l: SF.LayoutListItem) => !kind || rally.kindOf(l) === kind)
       .map((l: SF.LayoutListItem) =>
         card(
           l.id,
@@ -1313,18 +980,18 @@ async function renderLayoutList(box: any) {
           l.widgetCount ?? (l.widgets || []).length,
           `<button class="btn" data-try="${esc(l.id)}" title="Open it and play a sample">Try it</button> <button class="btn" data-edit="${esc(l.id)}">Edit</button> <button class="btn" data-dup="${esc(l.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(l.id)}">Delete</button>`,
           false,
-          rally?.isRally(l) && (l as { scope?: string }).scope ? '' : l.id,
-          rally ? rally.tags(l) : ''
+          rally.isRally(l) && (l as { scope?: string }).scope ? '' : l.id,
+          rally.tags(l)
         )
       )
       .join('') +
-    (rally ? '</div>' : lapCards(card));
+    '</div>';
   // the sketches: the widgets of each layout as boxes on its page
   const sketch = (el: HTMLElement | null, l: any) => {
     // any: a layout record as read (getRecord) or a built-in layout, its widgets and proportions read with a fallback
     const ws = (l && l.widgets) || [];
     if (!el || !ws.length) return;
-    const W = Math.max(rally ? 1000 : 1, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
+    const W = Math.max(1000, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
       H = Math.max(
         1,
         ...ws.map((w: SF.Widget) => (Number(w.y) || 0) + (Number(w.h) || 0)),
@@ -1334,14 +1001,11 @@ async function renderLayoutList(box: any) {
       .slice(0, 120)
       .map(
         (w: SF.Widget) =>
-          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"${rally ? rally.sketch(w) : ''}></rect>`
+          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"${rally.sketch(w)}></rect>`
       )
       .join('')}</svg>`;
   };
   if (typeof document !== 'undefined' && box.querySelector) {
-    sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
-    sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
-    sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
     if (api.getRecord)
       layouts.forEach((l: SF.LayoutListItem) =>
         Promise.resolve(api.getRecord!('layouts', l.id))
@@ -1354,7 +1018,7 @@ async function renderLayoutList(box: any) {
       );
   }
 
-  if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts).catch(() => {});
+  if (typeof LayoutTry !== 'undefined' && box.querySelector) LayoutTry.cards(box, layouts);
   const open = (draft: SF.WidgetLayout, id: string | null, tryIt = false) => {
     state.editing = {
       id,
@@ -1366,7 +1030,7 @@ async function renderLayoutList(box: any) {
       dupStep: null,
       lastDup: null
     };
-    if (tryIt && typeof LayoutTry !== 'undefined') LayoutTry.start(state.editing, { fresh: true }); // (Try it: the editor opens playing)
+    if (tryIt) RallyEditor.start(state.editing); // (Try it: the editor opens playing)
     render();
   };
   box.onclick = async (ev: MouseEvent) => {
@@ -1376,33 +1040,11 @@ async function renderLayoutList(box: any) {
       state.layoutKind = b.dataset.rlFilter;
       return renderLayoutList(box);
     }
-    if (rally && b.dataset.rlRestore !== undefined) {
+    if (b.dataset.rlRestore !== undefined) {
       await rally.seed(api, state.settings, true);
       return renderLayoutList(box);
     }
-    if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [], ...(rally ? { scope: 'hall' } : {}) }, null);
-    if (b.dataset.copylanes) {
-      const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
-      return open(
-        {
-          name: b.dataset.copylanes === '2' ? 'My two-lane layout' : 'My four-lane layout',
-          ratioW: d.ratioW,
-          ratioH: d.ratioH,
-          widgets: d.widgets,
-          guides: { v: [], h: [] },
-          laneColors: [],
-          widgetTheme: d.widgetTheme
-        },
-        null
-      );
-    }
-    if (b.id === 'copydef') {
-      const d = Widgets.defaultLayout();
-      return open(
-        { name: 'My layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
-        null
-      );
-    }
+    if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [], scope: 'hall' }, null);
     let l = layouts.find((x: SF.LayoutListItem) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del || b.dataset.try));
     if (!l) return;
     if (b.dataset.edit || b.dataset.dup || b.dataset.try) {
@@ -1426,7 +1068,7 @@ async function renderLayoutList(box: any) {
           laneColors: l.laneColors,
           ...Frame.pickLayout(l),
           ...Backdrop.pick(l),
-          ...(rally ? rally.pick(l) : {})
+          ...rally.pick(l)
         }),
         l.id,
         !!b.dataset.try
@@ -1444,24 +1086,13 @@ async function renderLayoutList(box: any) {
           laneColors: l.laneColors,
           ...Frame.pickLayout(l),
           ...Backdrop.pick(l),
-          ...(rally ? rally.pick(l, true) : {})
+          ...rally.pick(l, true)
         })
       );
       renderLayoutList(box);
     }
-    // (2.4.0, "Try It") Delete names the race setups that use the layout and lets you choose what they use instead (a backup first)
-    if (b.dataset.del && typeof LayoutTry !== 'undefined') {
-      if ((await LayoutTry.remove(l, layouts)) && box.isConnected !== false && !state.editing) renderLayoutList(box);
-    } else if (
-      b.dataset.del &&
-      (await Dialog.confirm(
-        `Delete the layout "${l.name}"?\n\nRace setups that use it go back to the default layout.\n\nThis can't be undone.`,
-        { ok: 'Delete', danger: true }
-      ))
-    ) {
-      await api.remove('layouts', l.id);
-      if (box.isConnected !== false && !state.editing) renderLayoutList(box); // (the list is still on screen)
-    }
+    // (2.4.0, "Try It") Delete names the live screens that show the layout and lets you choose what they show instead
+    if (b.dataset.del && (await LayoutTry.remove(l)) && box.isConnected !== false && !state.editing) renderLayoutList(box);
   };
 }
 
@@ -1479,18 +1110,16 @@ function themedDraft(ed: SF.LayoutEditing): SF.WidgetLayout {
 }
 function editorPreviewContext(ed: SF.LayoutEditing) {
   return {
-    chartPreviewTrack: (ed.previewTracks || []).find((t: SF.Track) => t.id === ed.previewTrackId),
     layout: ed.draft,
     rowDesigns: ed.rowDesigns || [],
     chartDesigns: ed.chartDesigns || [],
     imageSets: ed.imageSets || [],
     clubLogo: state.settings?.clubLogo || '',
-    ...(typeof RallyEditor !== 'undefined' && ed.draft.kind !== 'row' ? { rallyState: RallyEditor.shared(ed) } : {}), // (the sample rally; null: an old lap-race layout)
-    play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null // (2.4.0, "Try It": the sample race on the canvas, when it plays)
+    ...(ed.draft.kind !== 'row' ? { rallyState: RallyEditor.shared(ed) } : {}) // (the sample rally)
   };
 }
 // a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
-const notInRally = (def?: SF.WidgetKind) => !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && def.palette === false;
+const notInRally = (def?: SF.WidgetKind) => !!def && !!def.gone;
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
   if (notInRally(def)) return `<span class="lw-gone"><b>${esc(def.label)}</b><small>not in Rally</small></span>`;
   return Widgets.sampleOf(def, w.lane, {
@@ -1504,25 +1133,17 @@ function widgetHtml(w: SF.Widget, sel: boolean, single: boolean, d: SF.WidgetLay
   const def = Widgets.def(w.type),
     row = d.kind === 'row',
     tiny = single && (w.w < TINY || w.h < TINY);
-  const rally = typeof RallyEditor !== 'undefined' && !row && RallyEditor.isRally(d);
-  const badge = rally
-    ? RallyEditor.badge(w)
-    : def.perLane && !row
-      ? `<span class="lw-lane">${w.follow ? 'Followed' : 'L' + ((w.lane as number) + 1)}</span>`
-      : ''; // (a lane of null counts as 0 here: L1)
+  const badge = row ? '' : RallyEditor.badge(w);
   const handles = single
     ? '<i class="h nw" data-h="nw"></i><i class="h ne" data-h="ne"></i><i class="h sw" data-h="sw"></i><i class="h se" data-h="se"></i>'
     : '';
-  // (2.4.0, "Try It") a lane the sample race does not have is faded; a custom text with a word it does not know is ringed
-  const tried = typeof LayoutTry !== 'undefined' && !row;
   return WidgetView.html(w, row ? themedDraft(state.editing!) : d, previewOf(def, w), {
     row,
     extraClass:
       (sel ? ' sel' : '') +
       (tiny ? ' tiny' : '') +
       (row ? ' flat' : '') +
-      (tried && LayoutTry.off(state.editing, w) ? ' lt-off' : '') +
-      ((tried && LayoutTry.bad(w)) || (rally && RallyEditor.amber(d, w)) ? ' lt-bad' : ''),
+      (!row && (LayoutTry.bad(w) || RallyEditor.amber(d, w)) ? ' lt-bad' : ''), // (a word that a text does not know, a widget that stays empty)
     attributes: `data-i="${d.widgets.indexOf(w)}"`,
     decoration: badge + handles
   });
@@ -1534,20 +1155,11 @@ const setIn = (id: string | undefined, def: SF.WidgetKind) =>
   (state.editing!.imageSets || []).some(
     (r: SF.ImageSet) =>
       r.id === id &&
-      ((def.type === 'fuel' && r.kind === 'fuel') ||
-        (def.type === 'flag' && r.kind === 'flag') ||
+      ((def.type === 'flag' && r.kind === 'flag') ||
         (['lights', 'ralights'].includes(def.type) && r.kind === 'lights') ||
-        (def.type === 'avatar' && r.kind === 'avatars') ||
-        (def.type === 'tyre' && r.kind === 'tyres') ||
-        (def.type === 'wxforecast' && r.kind === 'weather') ||
-        (def.type === 'wxconditions' && r.kind === 'conditions'))
+        (def.type === 'avatar' && r.kind === 'avatars'))
   );
-const ownPictures = (w: SF.Widget) =>
-  w.type === 'fuel'
-    ? ((w.opt || {}).stepImages || []).some(Boolean)
-    : w.type === 'flag'
-      ? Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k])
-      : false;
+const ownPictures = (w: SF.Widget) => w.type === 'flag' && Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k]);
 
 // (2.4.0, "Editor Panels") the arrange tools as small pictures: a box against a line for Align, the box in a stack for Layer
 const ARR_SVG = (body: string) =>
@@ -1711,9 +1323,6 @@ function sideHtml() {
     return `<div class="field"><label>${label}</label><div class="inline"><input type="color" data-color="${key}" value="${esc(v || '#888888')}" aria-label="${label}">
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
   };
-  const lane = common((w: SF.Widget) => w.lane),
-    follow = common((w: SF.Widget) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
-    allLane = defs.every((d: SF.WidgetKind) => d.perLane) && !row;
   const size = common((w: SF.Widget) => w.textSize),
     tsize = common((w: SF.Widget) => w.titleSize),
     showT = common((w: SF.Widget) => w.showTitle !== false);
@@ -1742,14 +1351,12 @@ function sideHtml() {
         .join(
           ''
         )}</select>${d0.type === 'avatar' || (state.editing!.imageSets || []).some((r: SF.ImageSet) => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
-    if (o.type === 'team')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing!.teams || []).map((t: SF.Team) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
     if (o.type === 'chartdesign')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: SF.ChartDesign) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p></div>`;
     if (o.type === 'raceclass')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a class</option>${v && !(state.editing!.classDefs || []).some((c: SF.RaceClass) => c.id === v) ? `<option value="${esc(v)}" selected>A class that is not there any more</option>` : ''}${(state.editing!.classDefs || []).map((c: SF.RaceClass) => `<option value="${esc(c.id)}"${c.id === v ? ' selected' : ''}>${esc(c.name || '(unnamed)')}</option>`).join('')}</select></div>`;
     if (o.type === 'rowdesign')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The standard rows</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
     if (o.type === 'checkbox')
       return `<div class="field"><label class="inline"><input id="${id}" type="checkbox" data-opt="${o.key}" ${v ? 'checked' : ''}> ${esc(o.label)}</label></div>`;
     if (o.type === 'range')
@@ -1810,9 +1417,8 @@ function sideHtml() {
           .filter(
             (o: any) =>
               // any: an option spec of the kind, or of a plugin's view (PluginDisplayClient.options)
-              !(['stageFrom', 'stageNo', 'stageHold', 'stageLane'].includes(o.key) && typeof RallyEditor !== 'undefined') && // (the stage choice on top of the panel)
+              !['stageFrom', 'stageNo', 'stageHold', 'stageLane'].includes(o.key) && // (the stage choice on top of the panel)
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
-              !(d0.type === 'lights' && o.key === 'lightStyle' && typeof WidgetSettings !== 'undefined') &&
               !(o.classic && (w0.opt || {}).design) &&
               !(o.rowsOnly && !(w0.opt || {}).design) &&
               !(o.own && setIn((w0.opt || {}).imageSet, d0)) &&
@@ -1872,17 +1478,7 @@ function sideHtml() {
       : '') + // (the Leaderboard has none: its columns come from the layout you make)
     `<div class="field"><label for="s-size">Text size${single ? ` (default ${d0.textSize})` : ''}</label><input id="s-size" type="number" min="5" max="200" value="${esc(size || '')}" placeholder="${size === undefined ? 'different' : single ? d0.textSize : ''}"></div>` +
     color('textColor', 'Text colour');
-  if (defs.every((d: SF.WidgetKind) => AllInOne.TYPES.has(d.type)))
-    textBox =
-      (typeof WidgetSettings === 'undefined' ? color('textColor', 'Text colour') : '') +
-      '<p class="muted">Text sizes and alignment follow the card arrangement. Resize the widget or choose fewer optional fields to keep everything readable.</p>';
-  const ownLaneStyle = common((w: SF.Widget) => Frame.ownLaneStyle(w));
-  const laneStyleBox =
-    !row && defs.some((d: SF.WidgetKind) => d.perLane || d.type === 'leaderboard')
-      ? `<div class="field"><label for="s-lanestyle">${typeof WidgetPanel !== 'undefined' ? 'Where' : 'Lane colour style'}</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing!.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
-      : '';
   const frameBox =
-    laneStyleBox +
     color('bgColor', 'Background colour') +
     (row
       ? ''
@@ -2031,34 +1627,29 @@ function sideHtml() {
     if (typeof optItems === 'string') return opts ? panelFolder('opts', 'Content', { quick: opts, subs: [] }) : '';
     const items = [...optItems];
     if (clockStyleBox) items.unshift({ key: 'style', type: 'select', label: 'Clock style', html: clockStyleBox });
-    if (lightStyleBox) items.unshift({ key: 'lightStyle', type: 'select', label: 'Light style', html: lightStyleBox });
-    const icon =
-      (d0.type === 'tyrelife' && !Object.hasOwn(w0.typography || {}, 'iconSize')) || row
-        ? ''
-        : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
+    const icon = row
+      ? ''
+      : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
     // (the size set with the older setting wins over the widget's own slider, which then does nothing)
     const shown = Object.hasOwn(w0.typography || {}, 'iconSize') ? items.filter(i => !['pictureScale'].includes(i.key)) : items;
     const parts = WidgetPanel.content(d0.type, shown, (w0.opt || {}) as Record<string, unknown>, { '@iconSize': icon });
     return panelFolder('opts', 'Content', { ...parts, state: parts.subs.length ? `${parts.subs.length} subjects` : '' });
   };
   const taskFolders = () => {
-    const aio = defs.every((d: SF.WidgetKind) => AllInOne.TYPES.has(d.type)),
-      buttons = defs.every((d: SF.WidgetKind) => d.button);
     const s = WidgetPanel.shared(sel, state.editing!.draft, {
       showTitle: tickBox('s-showtitle', 'Show a title', showT !== false),
       title: single
         ? `<div class="field"><label for="s-title">Text</label><input id="s-title" type="text" maxlength="40" value="${esc(w0.title || '')}" placeholder="${esc(d0.title || d0.label)}"></div>`
         : '',
       titleAlign: alignBox(true),
-      italic: aio || buttons ? '' : tickBox('s-vital', 'Italic', !!common((w: SF.Widget) => !!w.valueItalic)),
-      align: aio || defs.every((d: SF.WidgetKind) => d.button || d.type === 'leaderboard') ? '' : alignBox(false),
+      italic: tickBox('s-vital', 'Italic', !!common((w: SF.Widget) => !!w.valueItalic)),
+      align: defs.every((d: SF.WidgetKind) => d.type === 'leaderboard') ? '' : alignBox(false),
       theme: themeBox,
       touches: touchBox(false),
       borrowed: touchBox(true, 'Details from the other themes'),
       slant: slantSide,
       angle: slantAngle,
       slanted: typeof WidgetThemes !== 'undefined' && sel.some((w: SF.Widget) => !!WidgetThemes.slantOf(w, TD)),
-      laneStyle: d0.type === 'leaderboard' ? laneStyleBox : '',
       fx: fxBox,
       glow: glowParts
     });
@@ -2067,7 +1658,7 @@ function sideHtml() {
       panelFolder('title', 'Text', s.text) +
       panelFolder('frame', 'Look', s.look) +
       panelFolder('effects', 'Effects', s.effects) +
-      panelFolder('status', rally ? 'Stage states' : 'Race states', s.states) +
+      panelFolder('status', 'Stage states', s.states) +
       panelFolder('advanced', 'Saved styles', s.styles)
     );
   };
@@ -2156,11 +1747,6 @@ function sideHtml() {
       })
     );
   };
-  // (the Start Lights' Light style, beside the clock's)
-  const lightStyleBox =
-    sameType && d0.type === 'lights'
-      ? `<div class="field"><label for="o-lightStyle">Light style</label><select id="o-lightStyle" data-opt="lightStyle">${Widgets.LIGHT_STYLES.map(([key, label]) => `<option value="${key}"${key === (w0.opt?.lightStyle && w0.opt.lightStyle !== 'theme' ? Widgets.lightStyleOf(w0.opt) : 'theme') ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Each style draws the five lights in the colour of the race state (set per state under Content). Tower stacks them, for a tall widget. A picture set wins over the style.</p></div>`
-      : '';
   const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as Record<string, string>)[k]
         ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${(ARR_ICON as Record<string, string>)[k]}</button>`
@@ -2229,27 +1815,14 @@ function sideHtml() {
         { name: 'Mirror and tidy', main: mirrorTools + tidyTools, find: 'mirror flip tidy to grid' }
       ]
     });
-  // (2.4.0, SlotForgeRestyle.md "Editor Panels") the head: what kind of widget, its name, and its lane as eight buttons (the Lane list stays, hidden, and does the work)
-  const rally = !row && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(state.editing!.draft);
+  // (2.4.0, SlotForgeRestyle.md "Editor Panels") the head: what kind of widget, its name, and which stage it shows
   const kindLine =
-    single && rally
+    single && !row
       ? `${RallyWidgets.isStageWidget(w0) ? 'Stage widget' : 'Whole hall'} · ${esc(d0.group || '')}${d0.folder ? ' › ' + esc(d0.folder) : ''}`
       : single
-        ? `${row ? 'Row cell' : d0.perLane ? 'Per lane' : 'Once on screen'} · ${esc(d0.group || '')}`
+        ? `Row cell · ${esc(d0.group || '')}`
         : 'Selection';
-  const laneBtns = rally
-    ? RallyEditor.stagePanel(sel)
-    : allLane
-      ? `<div class="insp-lanes" role="group" aria-label="Lane">${Array.from(
-          { length: Widgets.LANES },
-          (_, l) =>
-            `<button type="button" data-lanebtn="${l}" aria-pressed="${l === lane && follow !== true}" title="Lane ${l + 1}">${l + 1}</button>`
-        ).join(
-          ''
-        )}<button type="button" class="insp-follow" data-lanebtn="follow" aria-pressed="${follow === true}" title="Followed: in a Solo session the lane the car is on; in other races lane ${lane === undefined ? 1 : (lane as number) + 1}">Followed</button></div>` // (a lane of null counts as 0 here: lane 1)
-      : '';
-  return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${laneBtns}</header>
-    ${allLane && !rally ? `<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">${lane === undefined || follow === undefined ? '<option value="" selected>(different)</option>' : ''}${Array.from({ length: Widgets.LANES }, (_, l) => `<option value="${l}"${l === lane && follow === false ? ' selected' : ''}>Lane ${l + 1}</option>`).join('')}<option value="follow"${follow === true ? ' selected' : ''}>Followed (Solo)</option></select></div>` : ''}
+  return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${row ? '' : RallyEditor.stagePanel(sel)}</header>
     ${typeof WidgetSettings !== 'undefined' ? '<div class="side-find"><input type="search" id="s-find" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off"></div>' : ''}
     ${
       typeof WidgetPanel !== 'undefined'
@@ -2261,7 +1834,7 @@ function sideHtml() {
           group('frame', row ? 'Colour' : 'Background and border', frameBox) +
           group('opts', d0.optsLabel || d0.label + ' settings', opts)
     }
-    <div class="row"><button class="btn" id="s-dup">Duplicate${rally ? RallyEditor.dupWords(sel) : allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
+    <div class="row"><button class="btn" id="s-dup">Duplicate${row ? '' : RallyEditor.dupWords(sel)}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
 // drawing the editor: decorations, rows, geometry, the canvas and the side panel
@@ -2512,7 +2085,7 @@ function edDrawing({
       else if (had && !has) had.remove();
     });
   };
-  return { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets, refreshLines };
+  return { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshLines };
 }
 // adding widgets; saving, going back, removing and duplicating
 function edAddAndSave({
@@ -2548,33 +2121,17 @@ function edAddAndSave({
     step();
     redraw();
   };
-  window.editorAdd = (type: string, preset?: string) => {
-    const g = addWidget(type);
-    // (2.4.0) a ready-made look of a widget: the Fuel Strip is the Fuel widget with its strip style (SlotForgeRestyle.md "Widget Workshop")
-    if (g && preset === 'fuelstrip') {
-      g.opt = { ...(g.opt || {}), mode: 'both', barStyle: 'strip' };
-      g.title = 'Fuel Strip';
-      g.showTitle = false; // (the strip says FUEL itself)
-      g.h = Math.min(g.h, 56);
-      g.w = Math.min(U, Math.max(g.w, 300));
-      g.x = Math.max(0, Math.min(g.x, U - g.w)); // (2.4.0 review: the wider strip stays on the page)
-      redraw();
-    }
+  window.editorAdd = (type: string) => {
+    addWidget(type);
     hist.commit();
   };
   const addWidget = (type: string) => {
     const def = Widgets.def(type),
       H = Hh();
-    const lane = !def.perLane
-      ? null
-      : row || (typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d))
-        ? 0
-        : Math.min(Widgets.LANES - 1, d.widgets.filter((w: SF.Widget) => w.type === type).length);
-    const g = Widgets.newWidget(type, lane, 20, 20);
+    const g = Widgets.newWidget(type, def.perLane ? 0 : null, 20, 20);
     g.w = Math.min(g.w, U);
     g.h = Math.min(g.h, H);
-    if (!row && def.group !== 'Rally' && !def.noTitle && !def.button && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d))
-      g.title = def.label.slice(0, 40); // (Timing's own title is about laps)
+    if (!row && def.group !== 'Rally' && !def.noTitle) g.title = def.label.slice(0, 40); // (Timing's own title is about laps)
     if (row) {
       g.showTitle = false;
       g.h = Math.min(g.h, Math.max(40, H - 10));
@@ -2640,7 +2197,7 @@ function edAddAndSave({
       laneColors: d.laneColors,
       ...Frame.pickLayout(d),
       ...Backdrop.pick(d),
-      ...(typeof RallyEditor !== 'undefined' ? RallyEditor.pick(d) : {})
+      ...RallyEditor.pick(d)
     });
     if (ed.id) await api.update('layouts', ed.id, data);
     else {
@@ -2681,20 +2238,14 @@ function edAddAndSave({
     if (!ed.sel.length) return;
     const src = [...ed.sel],
       copies = Widgets.duplicateWidgets(src, ed.dupStep, U, Hh());
-    if (row) copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane)); // (2.4.0 review: a cell of a row design has no lane of its own to move on to)
-    const rally = !row && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d),
-      said = rally ? RallyEditor.nextStage(copies) : '';
-    if (rally) copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane));
+    const said = row ? '' : RallyEditor.nextStage(copies);
+    copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane));
     d.widgets.push(...copies);
     ed.lastDup = { srcBox: Widgets.bbox(src), copies };
     ed.sel = copies;
     step();
     redraw();
-    $('e-msg').textContent = rally
-      ? said
-      : !row && src.some(w => w.lane === Widgets.LANES - 1)
-        ? `Lane ${Widgets.LANES} is the last lane.`
-        : '';
+    $('e-msg').textContent = said;
   };
   return { duplicateSel, removeSel };
 }
@@ -2975,13 +2526,12 @@ function edPalette({
   Hh,
   U,
   d,
-  drawCanvas,
   ed,
   hasGuides,
   redraw,
   row,
   step
-}: Pick<SF.LayoutEditorParts, '$' | 'Hh' | 'U' | 'd' | 'drawCanvas' | 'ed' | 'hasGuides' | 'redraw' | 'row' | 'step'>) {
+}: Pick<SF.LayoutEditorParts, '$' | 'Hh' | 'U' | 'd' | 'ed' | 'hasGuides' | 'redraw' | 'row' | 'step'>) {
   $('e-back').onclick = async () => {
     if (ed.dirty) {
       if (!(await Dialog.confirm('Discard your unsaved layout changes?', { ok: 'Discard changes', cancel: 'Keep editing', danger: true })))
@@ -3005,7 +2555,7 @@ function edPalette({
     );
   document.querySelector('.ed-pal').onclick = (e: SF.DomEventOn) => {
     const b = e.target.closest('[data-add]');
-    if (b) window.editorAdd!(b.dataset.add, b.dataset.preset); // (!: set by edAddAndSave, which runs first)
+    if (b) window.editorAdd!(b.dataset.add); // (!: set by edAddAndSave, which runs first)
     const c = e.target.closest('[data-addcw]');
     if (c) window.editorAddCustom!(c.dataset.addcw);
   };
@@ -3019,60 +2569,14 @@ function edPalette({
         redraw();
         return;
       }
-      const rally = typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d);
-      dlg.innerHTML = rally
-        ? RallyEditor.guidesForm()
-        : `<form id="gform"><h3>Guidelines</h3><p class="muted">Evenly spaced lines that widgets stick to. They only show in the editor.</p>
-      <div class="field"><label for="g-n">Number of lanes (2 to ${Widgets.LANES})</label><input id="g-n" type="number" min="2" max="${Widgets.LANES}" value="2"></div>
-      <div class="field"><label><input type="radio" name="g-dir" id="g-dir-v" checked> Vertical lines (lanes side by side)</label>
-        <label><input type="radio" name="g-dir" id="g-dir-h"> Horizontal lines (one row per lane)</label><label><input type="radio" name="g-dir" id="g-dir-b"> Both</label></div>
-      <p class="error" id="gerr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Place guidelines</button><button class="btn" type="button" id="g-cancel">Cancel</button></div></form>`;
+      dlg.innerHTML = RallyEditor.guidesForm();
       $('g-cancel').onclick = () => dlg.close();
       $('gform').onsubmit = (ev: Event) => {
         ev.preventDefault();
-        const n = Number($('g-n').value);
-        if (rally) {
-          d.guides = RallyEditor.guides(n, U, Hh());
-          step();
-          dlg.close();
-          redraw();
-          return;
-        }
-        if (!Number.isInteger(n) || n < 2 || n > Widgets.LANES) {
-          $('gerr').textContent = `Please enter a number from 2 to ${Widgets.LANES}.`;
-          return;
-        }
-        d.guides = Widgets.guidesFor(n, $('g-dir-h').checked ? 'horizontal' : $('g-dir-b').checked ? 'both' : 'vertical', U, Hh());
+        d.guides = RallyEditor.guides(Number($('g-n').value), U, Hh());
         step();
         dlg.close();
         redraw();
-      };
-      dlg.onclick = null;
-      dlg.onchange = null;
-      dlg.showModal();
-    };
-
-  // lane colours: a text and background colour per lane, inherited by that lane's widgets unless they have their own
-  if (!row && $('e-lanecolors'))
-    $('e-lanecolors').onclick = () => {
-      const row = (i: number) => {
-        const c = (d.laneColors || [])[i] || {};
-        return `<tr><td>Lane ${i + 1}</td><td><input type="color" id="lc-t-${i}" value="${esc(c.text || '#ffffff')}" aria-label="Lane ${i + 1} text colour"> <label><input type="checkbox" id="lc-tt-${i}" ${c.text ? '' : 'checked'}> Theme</label></td>
-        <td><input type="color" id="lc-b-${i}" value="${esc(c.bg || '#333333')}" aria-label="Lane ${i + 1} background colour"> <label><input type="checkbox" id="lc-bt-${i}" ${c.bg ? '' : 'checked'}> Theme</label></td></tr>`;
-      };
-      dlg.innerHTML = `<form id="lform"><h3>Lane colours</h3><p class="muted">Every widget of a lane uses these colours, unless the widget has its own.</p>
-      <table class="fields"><tr><th></th><th>Text</th><th>Background</th></tr>${Array.from({ length: Widgets.LANES }, (_, i) => row(i)).join('')}</table>
-      <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="l-cancel">Cancel</button></div></form>`;
-      $('l-cancel').onclick = () => dlg.close();
-      $('lform').onsubmit = (ev: Event) => {
-        ev.preventDefault();
-        d.laneColors = Array.from({ length: Widgets.LANES }, (_, i) => ({
-          text: $('lc-tt-' + i).checked ? '' : $('lc-t-' + i).value,
-          bg: $('lc-bt-' + i).checked ? '' : $('lc-b-' + i).value
-        }));
-        step();
-        dlg.close();
-        drawCanvas();
       };
       dlg.onclick = null;
       dlg.onchange = null;
@@ -3589,8 +3093,7 @@ function edSideInput({
   side.addEventListener?.('change', (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (typeof WidgetPanel === 'undefined' || !ed.sel.length || t.id === 's-find' || !side.contains(t)) return;
-    if (t.type === 'file' || t.dataset.chartPreview !== undefined || t.dataset.wdStyle !== undefined || t.dataset.wdName !== undefined)
-      return;
+    if (t.type === 'file' || t.dataset.wdStyle !== undefined || t.dataset.wdName !== undefined) return;
     // (after the handlers of this change, which set the widget)
     setTimeout(() => {
       if (state.editing !== ed || !side.contains(t)) return;
@@ -3763,7 +3266,6 @@ function edSideInput({
           Object.keys(w.opt)
             .filter(k => k.startsWith('plugin_'))
             .forEach(k => delete w.opt[k]);
-        if (t.dataset.opt === 'preset' && AllInOne.TYPES.has(w.type)) w.opt = AllInOne.applyPreset(w.opt, t.value);
         w.opt[t.dataset.opt!] =
           t.type === 'number' || t.type === 'range' ? Number(t.value) : t.type === 'checkbox' ? !!(t as HTMLInputElement).checked : t.value;
       });
@@ -3784,10 +3286,9 @@ function edSideChange({
   drawCanvas,
   ed,
   redraw,
-  refreshAssets,
   side,
   step
-}: Pick<SF.LayoutEditorParts, '$' | 'd' | 'drawCanvas' | 'ed' | 'redraw' | 'refreshAssets' | 'side' | 'step'>) {
+}: Pick<SF.LayoutEditorParts, '$' | 'd' | 'drawCanvas' | 'ed' | 'redraw' | 'side' | 'step'>) {
   side.onchange = async (e: SF.DomEventOn<SF.FormControl>) => {
     const sel = ed.sel,
       t = e.target;
@@ -3801,14 +3302,6 @@ function edSideChange({
       /^s-fx-(trail|wash|outline)$/.test(t.id)
     ) {
       redraw();
-      return;
-    }
-    if (t.dataset.chartPreview !== undefined) {
-      ed.previewTrackId = t.value;
-      refreshAssets();
-      fitEditorWidgets(
-        [...$('canvas').querySelectorAll('.lw[data-i]')].filter(el => d.widgets[Number(el.dataset.i)]?.type === 'racechart')
-      );
       return;
     }
     if (t.dataset.wdImport !== undefined) {
@@ -3837,15 +3330,6 @@ function edSideChange({
       return;
     }
     if (t.dataset.ws) {
-      step();
-      redraw();
-      return;
-    }
-    if (t.id === 's-lanestyle' && ['', ...Frame.LANE_STYLES.map(x => x[0]), 'none'].includes(t.value)) {
-      sel.forEach((w: SF.Widget) => {
-        if (t.value) w.laneColorStyle = t.value;
-        else delete w.laneColorStyle;
-      });
       step();
       redraw();
       return;
@@ -3920,18 +3404,6 @@ function edSideChange({
       redraw();
       return;
     } // the shade slider is only for "Shade of the background"
-    if (t.id === 's-lane' && t.value !== '') {
-      sel.forEach((w: SF.Widget) => {
-        if (t.value === 'follow')
-          w.follow = true; // (the widget keeps its lane for every race that is not Solo)
-        else {
-          w.lane = Number(t.value);
-          delete w.follow;
-        }
-      });
-      step();
-      drawCanvas(sel);
-    }
     if (t.id === 's-tbold') {
       sel.forEach((w: SF.Widget) => {
         w.titleBold = !!(t as HTMLInputElement).checked;
@@ -4004,19 +3476,9 @@ function edSideClick({
   side.onclick = async (e: SF.DomEventOn) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset && typeof RallyEditor !== 'undefined' && RallyEditor.click(b, ed.sel)) {
+    if (b.dataset && RallyEditor.click(b, ed.sel)) {
       step();
       redraw();
-      return;
-    }
-    if (b.dataset?.lanebtn !== undefined) {
-      // (2.4.0, "Editor Panels") a lane button sets the Lane list under it, which does what it always did
-      const pick = $('s-lane');
-      if (pick) {
-        pick.value = b.dataset.lanebtn;
-        side.querySelectorAll('[data-lanebtn]').forEach((x: Element) => x.setAttribute('aria-pressed', String(x === b)));
-        side.onchange({ target: pick });
-      }
       return;
     }
     if (b.dataset?.wdAction) {
@@ -4143,20 +3605,12 @@ function edSideClick({
       // the pictures uploaded in this widget become a set that other widgets and layouts can use too
       const w = ed.sel[0],
         o = w.opt || {},
-        fuel = w.type === 'fuel',
-        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === (fuel ? 'fuel' : 'flag')).length + 1;
-      const set = fuel
-        ? {
-            name: `Fuel pictures ${n}`,
-            kind: 'fuel',
-            steps: Widgets.clampInt(o.steps ?? 10, 2, 20, 10),
-            images: Array.from({ length: Widgets.clampInt(o.steps ?? 10, 2, 20, 10) }, (_, i) => (o.stepImages || [])[i] || '')
-          }
-        : {
-            name: `Flag pictures ${n}`,
-            kind: 'flag',
-            images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
-          };
+        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === 'flag').length + 1;
+      const set = {
+        name: `Flag pictures ${n}`,
+        kind: 'flag',
+        images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
+      };
       api.add('imagesets', set).then(async row => {
         ed.imageSets = await EditorData.choices(api, 'imagesets');
         ed.previewLoads = new Map();
@@ -4252,55 +3706,19 @@ function renderEditor() {
     window.addEventListener('widget-fonts-ready', (e: Event) => scheduleEditorFit((e as CustomEvent).detail?.elements));
   }
   const preset = PRESETS.find(p => p[1] === d.ratioW && p[2] === d.ratioH);
-  const row = d.kind === 'row',
-    REG = (row ? Widgets.REGISTRY.filter(x => x.perLane && !x.layoutOnly) : Widgets.REGISTRY).filter(x => !x.hidden); // the custom text kinds are made in the Widget Builder, not added from here
-  const GROUP_ORDER = [
-    'All-in-One',
-    'Race',
-    'Driver',
-    'Slotcar',
-    'Team',
-    'Position and Progress',
-    'Multi-Class',
-    'Lap Times and Records',
-    'Sectors',
-    'Delta Timers',
-    'Tyres',
-    'Weather',
-    'Charts',
-    'Plugins',
-    'Custom',
-    'Controls'
-  ]; // (every folder is in the list: the Layout Editor shows the folders in this order)
-  const groups = [...new Set(REG.map(x => x.group))].sort(
-    (a, b) => ((GROUP_ORDER.indexOf(a) + 100) % 100) - ((GROUP_ORDER.indexOf(b) + 100) % 100)
-  );
+  const row = d.kind === 'row';
   const savedWidgets = (ed.customWidgets || []).filter((r: { type: string }) => !row || /lane$/.test(r.type));
   // the widget list: each group is a folder that can be opened and closed (it stays as you left it)
-  state.palOpen = state.palOpen || new Set(typeof RallyEditor !== 'undefined' ? ['Rally'] : []);
+  state.palOpen = state.palOpen || new Set(['Rally']);
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
   const folder = (name: string, buttons: string) =>
     `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen!.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
   const palette = () =>
-    (typeof RallyEditor !== 'undefined'
-      ? RallyEditor.palette(row, folder)
-      : groups
-          .map(g =>
-            folder(
-              g,
-              REG.filter(x => x.group === g)
-                .map(
-                  x =>
-                    `<button class="pal-it" data-add="${x.type}">${esc(x.label)}</button>${x.type === 'fuel' ? '<button class="pal-it" data-add="fuel" data-preset="fuelstrip" title="The Fuel widget as a slim strip: FUEL, a bar and the value">Fuel Strip</button>' : ''}`
-                )
-                .join('')
-            )
-          )
-          .join('')) +
+    RallyEditor.palette(row, folder) +
     (savedWidgets.length
       ? '<div class="pal-cap">Yours</div>' +
         folder(
-          typeof RallyEditor !== 'undefined' ? 'My widgets' : 'Custom',
+          'My widgets',
           savedWidgets
             .map((r: { id: string; name?: string }) => `<button class="pal-it" data-addcw="${esc(r.id)}">${esc(r.name)}</button>`)
             .join('')
@@ -4354,15 +3772,13 @@ function renderEditor() {
         `<input type="number" id="e-lradius" min="0" max="50" step="0.5" placeholder="classic" value="${esc(Frame.cornerPct(d.radius) ?? '')}">`,
         'The corners of every widget: 0 is square, 50 is fully round. Empty keeps the classic small corners. A widget can have its own setting.'
       ) +
-      (typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d)
-        ? field(
-            'Made for',
-            `<select id="e-scope"><option value="hall"${RallyEditor.scopeOf(d) === 'hall' ? ' selected' : ''}>The whole hall</option><option value="stage"${RallyEditor.scopeOf(d) === 'stage' ? ' selected' : ''}>One stage (the stage of the screen)</option></select>`
-          ) +
-          RallyEditor.setFields(d, ed.imageSets)
-            .map(([, label, html, title]) => field(label, html, title))
-            .join('')
-        : '');
+      field(
+        'Made for',
+        `<select id="e-scope"><option value="hall"${RallyEditor.scopeOf(d) === 'hall' ? ' selected' : ''}>The whole hall</option><option value="stage"${RallyEditor.scopeOf(d) === 'stage' ? ' selected' : ''}>One stage (the stage of the screen)</option></select>`
+      ) +
+      RallyEditor.setFields(d, ed.imageSets)
+        .map(([, label, html, title]) => field(label, html, title))
+        .join('');
   const toggle = (id: string, on: boolean, icon: string, label: string, title: string) =>
     `<label class="pb-tool pb-toggle" title="${esc(title)}"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${pbIcon(icon)}<span>${label}</span></label>`;
   const tools =
@@ -4377,13 +3793,13 @@ function renderEditor() {
       ) +
         (row
           ? ''
-          : `<button class="pb-tool" type="button" id="e-guides" aria-pressed="${hasGuides()}">${pbIcon('lines')}<span>Guidelines</span></button>${typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d) ? `<button class="pb-tool" type="button" id="e-nextstage" title="Copies the selected widgets and moves the copies on to the next stage">${pbIcon('layers')}<span>Duplicate for next stage</span></button>` : ''}`)
+          : `<button class="pb-tool" type="button" id="e-guides" aria-pressed="${hasGuides()}">${pbIcon('lines')}<span>Guidelines</span></button><button class="pb-tool" type="button" id="e-nextstage" title="Copies the selected widgets and moves the copies on to the next stage">${pbIcon('layers')}<span>Duplicate for next stage</span></button>`)
     ) +
     pbGroup(
       'Look',
       row
         ? `<button class="pb-tool" type="button" id="e-rowcolors">${pbIcon('paint')}<span>Colours</span></button>${toggle('e-header', S!.header, 'alignleft', 'Header row', 'A header row above the drivers')}`
-        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button>${typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d) ? '' : `<button class="pb-tool" type="button" id="e-lanecolors">${pbIcon('lines')}<span>Lane colours</span></button>`}`
+        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button>`
     ) +
     `<details class="pb-pop" id="e-pagesettings"${ed.pbOpen ? ' open' : ''}><summary class="pb-tool">${pbIcon('sliders')}<span>${row ? 'Row settings' : 'Page settings'}</span></summary><div class="pb-popbody"><span class="pb-eye">${row ? 'Row settings' : 'Page settings'}</span>${pageSettings}</div></details>`;
   view.innerHTML = `${pitBoard({
@@ -4403,7 +3819,7 @@ function renderEditor() {
     tools
   })}
     <div class="ed-main"><aside class="ed-pal" aria-label="Widgets"><div class="pal-search"><input type="search" id="e-palsearch" placeholder="Find a widget" aria-label="Find a widget"></div><div class="pal-cap">Widgets</div>${palette()}</aside>
-      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, on a stage now, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
+      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample rally"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, on a stage now, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
       <aside class="ed-side" id="side"></aside></div>`;
   const $ = (id: string) => document.getElementById(id);
   // the steps for Undo and Redo: mark() says something changed (a drag or a typed word becomes one step after a quiet moment); step() ends the step now, for a single action
@@ -4445,7 +3861,7 @@ function renderEditor() {
           themeLayout: () => themedDraft(ed)
         })
       : null;
-  const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets, refreshLines } = edDrawing({
+  const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshLines } = edDrawing({
     $,
     Hh,
     U,
@@ -4458,9 +3874,9 @@ function renderEditor() {
     row
   }); // (fitPanels does nothing when no editor is on the page)
 
-  // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the race setups that use the layout beside Saved
-  if (!row && typeof LayoutTry !== 'undefined') {
-    LayoutTry.mount({
+  // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the live screens that show the layout beside Saved
+  if (!row) {
+    RallyEditor.mount({
       ed,
       refresh: () => {
         mounted?.invalidate();
@@ -4496,7 +3912,7 @@ function renderEditor() {
 
   const { arrange, tidySel } = edArranging({ $, Hh, U, d, ed, mark, redraw, step });
   edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, step });
-  edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step });
+  edPalette({ $, Hh, U, d, ed, hasGuides, redraw, row, step });
 
   edAppearance({ $, d, redraw, row, step });
   const { toUnits } = edGrid({ $, U, d, drawCanvas, hist, mark, row });
@@ -4518,7 +3934,7 @@ function renderEditor() {
     redraw
   });
   edSideInput({ $, Hh, U, d, drawCanvas, drawSide, ed, hist, mark, refreshLines, side });
-  edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step });
+  edSideChange({ $, d, drawCanvas, ed, redraw, side, step });
   edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side, step, tidySel });
   edKeys({ d, ed, redraw, removeSel });
 }

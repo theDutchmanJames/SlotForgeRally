@@ -8,7 +8,7 @@ const { app } = require('electron'),
   assert = require('node:assert/strict');
 const Scene = require('./fixtures/hall-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP4'),
+  out = require('./pictures.cjs').folder('hall'),
   only = process.argv.includes('shots');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
@@ -107,6 +107,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         assert.deepEqual(errors, []);
         console.log('SHOTS: ' + out);
         clearTimeout(timer);
+        require('./qa-completion.cts').complete();
         return app.exit(0);
       }
 
@@ -125,7 +126,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await key('F4');
       assert.match(await run(`return HallControl.session().scene(4).message(4).text;`), /DS-200 times this stage/);
       const cars = `document.querySelector('[data-desk="4"]').innerText`;
-      const light = `RaceCheck.build({stages:StageSources.light(state.settings)}).sections.flatMap(s=>s.items).find(i=>/Snow Pass/.test(i.title)).title`;
+      const light = `RallyCheck.timing(StageSources.views(state.settings)).find(i=>/Snow Pass/.test(i.title)).title`;
       await run(`Fake.ds.setConnected(false);await new Promise(r=>setTimeout(r,200));`);
       assert.match(await run(`return ${cars};`), /lost · F4 times it/);
       assert.equal(await run(`return document.querySelectorAll('.rh-hb-pills .rh-lost').length;`), 1, 'the bar says it too');
@@ -321,6 +322,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, [], 'no errors on the console');
       console.log('HALL CONTROL PASS: ' + out);
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (error) {
       console.error(error, errors);

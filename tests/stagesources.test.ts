@@ -16,6 +16,7 @@ const Src = require('../renderer/stagesources.js'),
   Ds = require('../renderer/dstiming.js'),
   DsSim = require('../renderer/dssim.js'),
   RaceCheck = require('../renderer/racecheck.js'),
+  Check = require('../renderer/home/rallycheck.js'),
   Fake = require('./fixtures/rally/fakeboard.ts'),
   W = require('./fixtures/rally/winter-event.ts');
 
@@ -189,7 +190,6 @@ test('changes: an input that is taken leaves its old stage; a change has to be t
 });
 
 test('how the evening stands, and the Timing light', () => {
-  assert.equal(Src.light({}, STAGES), null, 'no stage has a source: the lap race has the light');
   let s = NIGHT();
   for (const x of STAGES) s = { stageSources: Src.patch(s, x, { tested: 1 }) };
   const v = Src.views(s, STAGES);
@@ -199,21 +199,20 @@ test('how the evening stands, and the Timing light', () => {
   assert.equal(Src.describe(v[2].stage, v[2].startType), 'Two lanes, crossover · 2 double laps · standing start');
   assert.equal(Src.numbers([3, 1, 2]), '1–3');
   assert.equal(Src.numbers([1, 4, 5]), '1, 4 and 5');
-  const build = (o: SF.Settings) =>
-    RaceCheck.build({ stages: Src.light(o, STAGES), chips: [{ key: 'tm', state: 'warn', text: 'Trackmate not connected' }] });
-  let c = build(s);
-  assert.equal(c.lights.timing, 'warn');
-  assert.equal(c.sections[1].items.length, 5, 'the stages, not the interface of the lap race');
-  assert.equal(c.sections[1].note, '5 of 5 stages timed');
+  // (the lines of the light: rallycheck.ts, what Home gives the main menu)
+  const lines = (o: SF.Settings) => Check.timing(Src.views(o, STAGES)),
+    worst = (o: SF.Settings) => RaceCheck.worst(lines(o));
+  assert.equal(worst(s), 'warn');
   boards.set('B', false);
-  c = build(s);
-  assert.equal(c.lights.timing, 'bad');
-  const five = c.sections[1].items.find((i: Any) => /Harbour/.test(i.title))!;
-  assert.deepEqual([five.title, five.sub], ['5 Harbour Sprint · Board B is not connected', 'F5 times it by hand until it is back']);
-  assert.equal(c.sections[1].note, '4 of 5 stages timed');
+  assert.equal(worst(s), 'bad');
+  const five = lines(s).find((i: Any) => /Harbour/.test(i.title))!;
+  assert.deepEqual(
+    [five.level, five.title, five.sub],
+    ['bad', 'Stage 5 Harbour Sprint · Board B is not connected', 'F5 times it by hand until it is back']
+  );
   boards.set('B', true);
-  assert.equal(build(NIGHT()).sections[1].items.find((i: Any) => /Forest/.test(i.title))!.fix!.go, 'stagetest', 'not tested yet: amber');
-  assert.equal(RaceCheck.build({ stages: null, chips: [{ key: 'tm', state: 'on', text: 'Trackmate connected' }] }).lights.timing, 'ok');
+  const forest = lines(NIGHT()).find((i: Any) => /Forest/.test(i.title))!;
+  assert.deepEqual([forest.level, forest.fix!.go], ['warn', 'stagetest'], 'not tested yet: amber');
 });
 
 // a hall with an event of one car per stage

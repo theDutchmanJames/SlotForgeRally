@@ -287,22 +287,6 @@ const StageSourcesLib = (function (root: any) {
   const views = (settings: Settings, list: readonly SF.RallyStage[] = known, get: Find = registry().get) =>
     list.map(s => view(s, settings, list, get));
 
-  // the Timing light of the main menu: a line per stage; null when no stage has a source yet (the lap race has the light then)
-  function light(settings: Settings, list: readonly SF.RallyStage[] = known, get: Find = registry().get): SF.RaceCheckItem[] | null {
-    if (!list.some(s => sourceOf(s, settings))) return null;
-    return views(settings, list, get).map(v => {
-      const first = v.issues.find(i => i.level === v.level) || v.issues[0];
-      return {
-        level: v.level,
-        title: `${v.stage.stage} ${v.stage.name} · ${v.level === 'ok' ? 'timed by ' + v.device!.name : first.text}`,
-        sub: v.level === 'ok' ? '' : v.keyNow && v.key && first.code === 'notConnected' ? `${v.key} times it by hand until it is back` : '',
-        ...(v.level === 'ok'
-          ? {}
-          : { fix: first.code === 'notTested' ? { go: 'stagetest', label: 'Test it' } : { go: 'desk', label: 'Timing Desk' } })
-      };
-    });
-  }
-
   // ---- changes ----
   // The roles a device would have on a stage: a board by what its pins say they are (one group of pins per stage), a lap counter its first free lanes.
   function suggest(s: SF.RallyStage, d: SF.DeviceInstance, settings: Settings, list: readonly SF.RallyStage[] = known): SF.StageRole[] {
@@ -516,7 +500,6 @@ const StageSourcesLib = (function (root: any) {
     check,
     view,
     views,
-    light,
     suggest,
     assign,
     patch,

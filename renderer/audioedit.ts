@@ -3,7 +3,7 @@ let audEd: any = null; // any: the audio set being edited: { id, draft, dirty } 
 // the tooltip on the Voice choice: the voices are the ones installed in Windows
 const VOICE_HELP =
   'To add more voices and languages to Windows:\nWindows 11: Settings > Time & language > Speech > Manage voices > Add voices.\nWindows 10: Settings > Time & language > Language, add the language, and tick its Text-to-speech option.\nThen restart this app.\nThe Natural and Natural HD voices that Windows 11 adds for Narrator (such as Andrew) are, as far as we know, not offered to other apps. Voice report shows what this computer offers.';
-// the tooltip on the folder of the Ambient Race Sounds
+// the tooltip on the folder of the Ambient Rally Sounds
 const AMBIENT_HELP =
   'These sounds play on a separate channel: they play at the same time as the spoken calls, and a spoken call never cuts them off.';
 // Audio folders that belong to a racing system carry that system's colour. The
@@ -22,7 +22,7 @@ const audioSystemTone = (name: string) =>
   (AUDIO_SYSTEM_TONE as Record<string, string>)[name] || (AudioCalls.TONES as Record<string, string>)[name] || '';
 let audVoiceNote = false; // the answer to "How do I get more voices?" is shown (it stays shown when the editor is drawn again)
 let audOpen = new Set<string>(); // the call groups (folders) that are open in the editor; all closed when a set is opened
-let audSecOpen = new Set<string>(); // the sections (folders) of the Ambient Race Sounds that are open in the editor; all closed when a set is opened
+let audSecOpen = new Set<string>(); // the sections (folders) of the Ambient Rally Sounds that are open in the editor; all closed when a set is opened
 let audCond = new Set<string>(); // the sentences whose "Only if" box is open ("call:number"); closed when a set is opened
 let audDrivers: SF.Driver[] = []; // the drivers of the database, for the "only for driver" condition
 // the text on the "Only if" line of a sentence: what is set
@@ -47,7 +47,7 @@ async function renderAudioSets(box: HTMLElement) {
   if (audEd) return renderAudioSetEditor(box);
   box.classList?.remove('audio-editor');
   manager = null;
-  const [sets, setups] = await Promise.all([EditorData.choices(api, 'audiosets', 'media'), api.list('racesetups')]);
+  const sets = await EditorData.choices(api, 'audiosets', 'media');
   box.innerHTML =
     // (2.4.0) every set is a card, as the race systems are; the words about audio sets are in the note above the list
     `<div class="row"><button class="btn primary" id="newaud"${sets.length ? '' : ' hidden'}>＋ New audio set</button></div>` +
@@ -65,8 +65,8 @@ async function renderAudioSets(box: HTMLElement) {
                 ['Voice', r.voice || 'Default voice'],
                 ['Calls on', `${on} of ${audioCalls().length}`]
               ],
-              used: (setups || []).filter((x: SF.RaceSetup) => x && x.audioSet === r.id).map((x: SF.RaceSetup) => x.name),
-              empty: hallSet(r.id) ? 'Speaks in Hall Control.' : 'Choose it here for Hall Control.',
+              used: hallSet(r.id) ? ['Hall Control'] : [],
+              empty: 'Choose it here for Hall Control.',
               actions: `${typeof RallyCalls !== 'undefined' ? `<button class="btn" data-hall-set="${esc(r.id)}" aria-pressed="${hallSet(r.id)}">${hallSet(r.id) ? 'Stop using in the hall' : 'Use in the hall'}</button>` : ''}<button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
             });
           })
@@ -120,7 +120,7 @@ async function renderAudioSets(box: HTMLElement) {
       if (
         b.dataset.del &&
         (await Dialog.confirm(
-          `Delete the audio set "${r.name}"?\n\nRace setups that use it will be silent until you choose another set.\n\nThis can't be undone.`,
+          `Delete the audio set "${r.name}"?\n\nIf it speaks in Hall Control, the standard set speaks there instead.\n\nThis can't be undone.`,
           { ok: 'Delete', danger: true }
         ))
       ) {
@@ -189,7 +189,7 @@ function drawAudioSetEditor(box: HTMLElement) {
         .join('')}
       <div class="row"><button class="btn" type="button" data-addline="${c.id}">Add a sentence</button>${c.vars.length ? `<span class="muted">You can use ${c.vars.map((v: string) => `{${v}}`).join(' ')}</span>` : ''}</div>${coolHtml(c)}</div></fieldset>`;
   };
-  // ---- the folder of the Ambient Race Sounds (1.48.0): sound files only, no sentences; they play on their own channel (see sound.js) ----
+  // ---- the folder of the Ambient Rally Sounds (1.48.0): sound files only, no sentences; they play on their own channel (see sound.js) ----
   const ambOpt = Sound.ambientOf(d),
     ambFiles = (id: string) => ((d.calls[id] || {}).lines || []).filter((l: any) => l && l.file).length; // any: a sentence of the draft (the draft is untyped)
   const ambCallHtml = (def: (typeof Announcer.AMBIENT)[number]) => {
@@ -211,9 +211,9 @@ function drawAudioSetEditor(box: HTMLElement) {
       <div class="row"><button class="btn" type="button" data-addline="${def.id}">Add a sound file</button><span class="muted">${(cc.lines || []).length > 1 ? 'One of the files is picked at random each time.' : (cc.lines || []).length ? '' : 'Nothing plays until a file is added.'}${def.loop ? ' It plays again and again until the moment that ends it comes.' : ''}</span></div>
       <div class="row ambopts"><label>Volume (percent) <input type="number" ${at('vol')} min="0" max="100" step="5" value="${vol}" placeholder="100" style="width:5.5em"></label>
         <label>Start after (seconds) <input type="number" ${at('delay')} min="0" max="30" step="0.1" value="${delay}" placeholder="0" style="width:5.5em"></label>
-        ${o.includes('who') ? `<label>Played for <select ${at('who')}><option value="">every car</option><option value="leader"${cc.who === 'leader' ? ' selected' : ''}>only the leader</option><option value="close"${cc.who === 'close' ? ' selected' : ''}>only cars close together</option></select></label>${cc.who === 'close' ? `<label>closer than (seconds) <input type="number" ${at('near')} min="0.1" max="60" step="0.1" value="${cc.near > 0 ? cc.near : ''}" placeholder="3" style="width:5.5em"></label>` : ''}` : ''}
-        ${o.includes('cut') ? `<label><input type="checkbox" ${at('cut')}${cc.cut === false ? '' : ' checked'}> stop it when the car leaves the pits</label>` : ''}
-        ${o.includes('fade') ? `<label><input type="checkbox" ${at('redPause')}${cc.redPause ? ' checked' : ''}> Fade to silence under red; resume on green</label><label>Fade in (seconds) <input type="number" ${at('fadein')} min="0" max="30" step="0.5" value="${cc.fadeIn === undefined ? '' : cc.fadeIn}" placeholder="2" style="width:5.5em"></label><label>Fade out (seconds) <input type="number" ${at('fadeout')} min="0" max="30" step="0.5" value="${cc.fadeOut === undefined ? '' : cc.fadeOut}" placeholder="3" style="width:5.5em"></label>` : ''}</div>${def.cool ? coolHtml(def) : ''}</div></fieldset>`;
+        ${o.includes('who') ? `<label>Played for <select ${at('who')}><option value="">every car</option><option value="leader"${cc.who === 'leader' ? ' selected' : ''}>only the leader of the rally</option></select></label>` : ''}
+        ${o.includes('cut') ? `<label><input type="checkbox" ${at('cut')}${cc.cut === false ? '' : ' checked'}> stop it when the car leaves service</label>` : ''}
+        ${o.includes('fade') ? `<label>Fade in (seconds) <input type="number" ${at('fadein')} min="0" max="30" step="0.5" value="${cc.fadeIn === undefined ? '' : cc.fadeIn}" placeholder="2" style="width:5.5em"></label><label>Fade out (seconds) <input type="number" ${at('fadeout')} min="0" max="30" step="0.5" value="${cc.fadeOut === undefined ? '' : cc.fadeOut}" placeholder="3" style="width:5.5em"></label>` : ''}</div>${def.cool ? coolHtml(def) : ''}</div></fieldset>`;
   };
   const ambHtml = () => {
     const secs: [string, (typeof Announcer.AMBIENT)[number][]][] = [];
@@ -231,7 +231,7 @@ function drawAudioSetEditor(box: HTMLElement) {
     const withFile = Announcer.AMBIENT.filter(def => ambFiles(def.id) > 0).length,
       tip = esc(AMBIENT_HELP);
     return `<details class="audgroup ambgroup" data-group="${esc(Announcer.AMBIENT_GROUP)}" title="${tip}"${audOpen.has(Announcer.AMBIENT_GROUP) ? ' open' : ''}><summary title="${tip}"><strong>${esc(Announcer.AMBIENT_GROUP)}</strong> <span class="muted">${withFile} of ${Announcer.AMBIENT.length} sound${Announcer.AMBIENT.length === 1 ? '' : 's'} have a file</span> <span class="muted" aria-hidden="true">ⓘ</span></summary>
-      <div class="ambintro"><p class="muted">${esc(AMBIENT_HELP)} No sounds are included: add your own sound files (engines passing, a pit crew, a crowd...) and each one plays when its moment of the race comes. A sound without a file stays silent.</p>
+      <div class="ambintro"><p class="muted">${esc(AMBIENT_HELP)} No sounds are included: add your own sound files (engines passing, a service crew, a crowd...) and each one plays when its moment of the rally comes. A sound without a file stays silent.</p>
         <div class="row ambset"><label>Volume (percent) <input type="number" id="au-ambvol" min="0" max="100" step="5" value="${Math.round(ambOpt.volume * 100)}" style="width:5.5em"></label>
           <label><input type="checkbox" id="au-ambduck"${ambOpt.duck ? ' checked' : ''}> lower them while a call is spoken</label>
           <label>to (percent) <input type="number" id="au-ambdlvl" min="0" max="100" step="5" value="${Math.round(ambOpt.level * 100)}" style="width:5.5em"${ambOpt.duck ? '' : ' disabled'}></label>
@@ -675,7 +675,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       Sound.stop();
       msg(Sound.ambientTest(d, q.ambtest.split(':')[0], ref(q.ambtest).file) ? '' : 'Add a sound file first.');
       return;
-    } // (an ambient file plays as it will in the race: with the volume of the set and of the sound)
+    } // (an ambient file plays as it will in the rally: with the volume of the set and of the sound)
     if (q.test) {
       const [id] = q.test.split(':'); // test this one sentence with example values
       Sound.stop();
@@ -764,30 +764,23 @@ function drawAudioSetEditor(box: HTMLElement) {
       return renderAudioSetEditor(box);
     }
     if (t.dataset.ambopt) {
-      // an option of an ambient sound: volume (percent), start after (seconds), which cars, how close, stop at the pit exit; empty = the usual
+      // an option of an ambient sound: volume (percent), start after (seconds), which cars, stop when it leaves service; empty = the usual
       const [k, id] = t.dataset.ambopt.split(':'),
         cc = d.calls[id],
         v = Number(t.value),
         none = t.value === '' || !Number.isFinite(v);
-      if (k === 'redPause') cc.redPause = t.checked;
-      else if (k === 'cut') {
+      if (k === 'cut') {
         if (t.checked) delete cc.cut;
         else cc.cut = false;
       } else if (k === 'who') {
-        if (t.value === 'leader' || t.value === 'close') cc.who = t.value;
-        else {
-          delete cc.who;
-          delete cc.near;
-        }
+        if (t.value === 'leader') cc.who = t.value;
+        else delete cc.who;
       } else if (k === 'vol') {
         if (none || v >= 100) delete cc.vol;
         else cc.vol = Math.round(Sound.bounded(v, 100, 0, 100));
       } else if (k === 'delay') {
         if (none || v <= 0) delete cc.delay;
         else cc.delay = Sound.bounded(v, 0, 0, 30);
-      } else if (k === 'near') {
-        if (none || v <= 0) delete cc.near;
-        else cc.near = Sound.bounded(v, 3, 0.1, 60);
       } else if (k === 'fadein' || k === 'fadeout') {
         const f = k === 'fadein' ? 'fadeIn' : 'fadeOut';
         if (none) delete cc[f];

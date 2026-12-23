@@ -1,4 +1,4 @@
-// The database file: older race setups with inline fuel settings become fuel rules.
+// The database file: what is read, saved, counted and removed.
 const fs = require('fs'),
   os = require('os'),
   path = require('path');
@@ -9,57 +9,6 @@ const ok: (name: string, cond: unknown, info?: string) => void = (name, cond) =>
   console.log((cond ? 'ok   ' : 'FAIL ') + name);
   if (!cond) fails++;
 };
-const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json');
-fs.writeFileSync(
-  file,
-  JSON.stringify({
-    racesetups: [
-      { id: 's1', name: 'Fuel race', fuel: 'on', fuelTank: 80, fuelPerLap: 3, fuelEmpty: 'stop', fuelRate: 5 },
-      { id: 's2', name: 'No fuel', fuel: 'off', fuelTank: 120 }
-    ]
-  })
-);
-let db = new Database(file);
-const [a, b] = db.list('racesetups'),
-  rules = db.list('fuelrules');
-ok(
-  'a setup with fuel on gets a rewritten Fuel System with its values',
-  rules.length === 1 &&
-    a.fuelRules === rules[0].id &&
-    rules[0].tank === 80 &&
-    rules[0].perLap === 3 &&
-    rules[0].empty === 'stop' &&
-    rules[0].rate === 5
-);
-ok(
-  'the old inline fuel settings are gone, other setups get no rule',
-  !('fuel' in a) && !('fuelTank' in a) && !b.fuelRules && !('fuel' in b)
-);
-db = new Database(file);
-ok('opening the file again does not make another rule', db.list('fuelrules').length === 1);
-{
-  const legacyFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-fuel-legacy-')), 'db.json');
-  fs.writeFileSync(
-    legacyFile,
-    JSON.stringify({
-      fuelrules: [
-        { id: 'old-fuel', name: 'Old fuel', tank: 90, perLap: 3, rate: 6, targetLap: 8, maxExtra: 20, maxSaving: 25, empty: 'retire' }
-      ]
-    })
-  );
-  const legacyRule = new Database(legacyFile).list('fuelrules')[0];
-  ok(
-    'an existing Fuel System with retired fast/slow settings keeps them, and the race still works them out as before',
-    require('../renderer/engine.js').fuelConfig({}, legacyRule).legacyPace === true &&
-      legacyRule.maxExtra === 20 &&
-      legacyRule.maxSaving === 25
-  );
-}
-db.remove('fuelrules', rules[0].id);
-ok('deleting a fuel rule clears it from the setups', db.list('racesetups')[0].fuelRules === '');
-db.add('penaltysystems', { name: 'P' });
-db.remove('penaltysystems', db.list('penaltysystems')[0].id);
-ok('penalty systems can be added and removed', db.list('penaltysystems').length === 0);
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-dmg-')),
     f = path.join(dir, 'db.json');
@@ -236,85 +185,6 @@ ok('penalty systems can be added and removed', db.list('penaltysystems').length 
   ok(
     'a field saved before groups existed has no group: it is shown in More, and it can be moved',
     o.listCustomFields('slotcars')[0].group === undefined && o.setCustomFieldGroup('slotcars', 'a1', 'technical').group === 'technical'
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f);
-  const sys = w.add('weathersystems', { name: 'Showers' }),
-    setup = w.add('racesetups', { name: 'Wet race', weather: sys.id }),
-    other = w.add('racesetups', { name: 'Dry race' });
-  ok(
-    'weather systems can be added, and are kept in the file',
-    w.list('weathersystems').length === 1 && new Database(f).list('weathersystems')[0].name === 'Showers'
-  );
-  w.remove('weathersystems', sys.id);
-  ok(
-    'deleting a weather system clears it from the setups (and leaves the others alone)',
-    w.list('weathersystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).weather === undefined
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.40.0: tyre wear systems
-  const sys = w.add('tyrewearsystems', { name: 'Club tyres', tyres: { S: { wear: 6 } } }),
-    setup = w.add('racesetups', { name: 'Tyre race', tyreWear: sys.id, weather: 'w1' }),
-    other = w.add('racesetups', { name: 'Dry race' });
-  ok(
-    'tyre wear systems can be added, and are kept in the file with their tyre table',
-    w.list('tyrewearsystems').length === 1 && new Database(f).list('tyrewearsystems')[0].tyres.S.wear === 6
-  );
-  w.remove('tyrewearsystems', sys.id);
-  ok(
-    'deleting a tyre wear system clears it from the setups (and leaves the other settings and setups alone)',
-    w.list('tyrewearsystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).tyreWear === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).weather === 'w1' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).tyreWear === undefined
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.10.0: damage systems
-  const sys = w.add('damagesystems', { name: 'Club damage', levels: [{ name: 'Light', from: 3 }] }),
-    setup = w.add('racesetups', { name: 'Hard race', damageSystem: sys.id }),
-    other = w.add('racesetups', { name: 'Easy race' });
-  ok(
-    'damage systems can be added, and are kept in the file with their levels',
-    w.list('damagesystems').length === 1 &&
-      new Database(f).list('damagesystems')[0].levels[0].from === 3 &&
-      Array.isArray(new Database(f).list('damagesystems')[0].levels)
-  );
-  w.remove('damagesystems', sys.id);
-  ok(
-    'deleting a damage system clears it from the setups (and leaves the others alone)',
-    w.list('damagesystems').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).damageSystem === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).damageSystem === undefined
-  );
-}
-{
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slt-')), 'db.json'),
-    w = new Database(f); // 1.6.0: rotation setups
-  const rot = w.add('rotationsetups', { name: 'Club night', participants: 8, lanes: 4, heats: [] }),
-    setup = w.add('racesetups', { name: 'Heats', sessionType: 'heats', rotation: rot.id }),
-    other = w.add('racesetups', { name: 'Other', rotation: 'x' });
-  ok(
-    'rotation setups can be added, and are kept in the file',
-    w.list('rotationsetups').length === 1 &&
-      new Database(f).list('rotationsetups')[0].name === 'Club night' &&
-      new Database(f).list('rotationsetups')[0].participants === 8
-  );
-  w.update('rotationsetups', rot.id, { name: 'Friday' });
-  ok('...and changed', new Database(f).list('rotationsetups')[0].name === 'Friday');
-  w.remove('rotationsetups', rot.id);
-  ok(
-    'deleting a rotation setup clears it from the race setups that use it (and leaves the others alone)',
-    w.list('rotationsetups').length === 0 &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === setup.id).rotation === '' &&
-      w.list('racesetups').find((r: SF.RaceSetup) => r.id === other.id).rotation === 'x'
   );
 }
 // 1.30.0: the statistics of a slotcar: Laps Driven and Laps Since Last Interval are counted when a session is saved, and follow when laps are removed
@@ -1117,7 +987,7 @@ const asyncTests = async () => {
       { id: 'c2', name: 'Blue', custom: {} }
     ],
     tracks: [{ id: 't1', name: 'Oval', custom: {} }],
-    racesetups: [{ id: 'r1', name: 'Race', track: 't1', custom: {} }],
+    raceclasses: [{ id: 'r1', name: 'Rally1', custom: {} }],
     teams: [{ id: 'tm1', name: 'Team', drivers: ['d1', 'd2'], custom: {} }],
     laps: Array.from({ length: 3000 }, (_, i) => ({
       id: 'l' + i,
@@ -1224,8 +1094,8 @@ const asyncTests = async () => {
     d.update('slotcars', 'c1', { name: 'Red 2' });
     await check('update a slotcar that has a big picture');
     d.add('tracks', { name: 'Track 2' });
-    d.add('racesetups', { name: 'Race 2', track: 't1' });
-    await check('add a track and a race setup');
+    d.add('raceclasses', { name: 'Rally2' });
+    await check('add a track and a class');
     const sid = d.saveSession({ date: '2026-10-20', standings: [{ driverId: drv.id, carId: car.id }] }, [
       { carId: car.id, driverId: drv.id, lapNo: 1, time: 5000 },
       { carId: 'c1', driverId: drv.id, lapNo: 2, time: 5100 }

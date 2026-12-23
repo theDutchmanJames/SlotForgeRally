@@ -3,7 +3,7 @@ const { app } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const root = process.argv[2] || path.resolve(__dirname, '../..');
 const Client = require(path.join(root, 'sqlite-client.js'));
-const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion');
+const out = require('./pictures.cjs').folder('sqlite-copy');
 fs.mkdirSync(out, { recursive: true });
 const dir = fs.mkdtempSync(path.join(out, 'runtime-'));
 require('./file-diagnostics.cts')(path.join(dir,'diagnostics.log'),()=>app.exit(1));
@@ -77,6 +77,6 @@ app.whenReady().then(async () => {
     repaired.db.exec('DROP TABLE rally_attempts');repaired.close();
     assert.throws(()=>new WorkingStore(path.join(selection.directory,'working')),(e: { code?: unknown })=>e.code==='STORAGE_STRUCTURE_INVALID');
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ passed: true, root, versions: process.versions, report }, null, 2));
-    console.log('SQLITE ELECTRON COPY, WRITE ADAPTERS AND DELIVERY ACKNOWLEDGEMENTS PASS: ' + root); app.exit(0);
+    console.log('SQLITE ELECTRON COPY, WRITE ADAPTERS AND DELIVERY ACKNOWLEDGEMENTS PASS: ' + root); require('./qa-completion.cts').complete(); app.exit(0);
   } catch (error) { console.error(error); await Promise.all([client.cancel(), writer.cancel(), reopened.cancel()]); app.exit(1); }
 });

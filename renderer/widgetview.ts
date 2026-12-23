@@ -30,7 +30,6 @@ const WidgetViewLib = (function (root: any) {
       W.alignClassOf(w) +
       W.clockClassOf(w, l ? get('WidgetThemes')?.of(w, l) || '' : '') +
       (d?.layout === 'chart' ? ' chart-widget' : '') +
-      (d?.layout === 'aio' ? ' aio-widget' : '') +
       (d?.layout === 'rally' ? ' rally-widget' : '')
     );
   }
@@ -46,7 +45,7 @@ const WidgetViewLib = (function (root: any) {
       U = W.U,
       H = W.heightOf(l),
       c = W.colorsOf(w, l);
-    const stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), U);
+    const stripe = row ? null : F.laneStripe(w, l, U);
     const radius = row ? '' : F.corner(w, l, U);
     return `left:${(w.x! / U) * 100}%;top:${(w.y! / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}${row ? '' : timing(w, l)}`;
   }
@@ -58,7 +57,7 @@ const WidgetViewLib = (function (root: any) {
   ) {
     const W = get('Widgets'),
       F = get('Frame'),
-      stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
+      stripe = row ? null : F.laneStripe(w, l, W.U);
     // (2026-12) a row cell takes the theme the Leaderboard Editor previews it in (l.widgetTheme) and its own Effects, glow and slant, as the live rows do
     const T = get('WidgetThemes');
     return `<div class="lw${extraClass}${classes(w, l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
@@ -72,7 +71,7 @@ const WidgetViewLib = (function (root: any) {
     el.className = 'lw live' + classes(w, l);
     val.className = 'lw-val';
     el.style.cssText = style(w, l);
-    if (d.palette === false && !o.onButton && get('RallyAdapt')?.registered()) el.style.display = 'none'; // (a widget of a lap race in a layout of before: nothing on a screen of a rally)
+    if (d.gone) el.style.display = 'none'; // (a widget of a lap race in a layout of before: nothing on a screen of a rally)
     get('WidgetThemes')?.apply(el, w, l);
     if (!d.button) val.style.cssText = W.valueStyleOf(w);
     let tit = null;
@@ -83,7 +82,7 @@ const WidgetViewLib = (function (root: any) {
       tit.style.cssText = W.titleStyleOf(w);
       el.appendChild(tit);
     }
-    const stripe = F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
+    const stripe = F.laneStripe(w, l, W.U);
     if (stripe.cls) {
       el.className += stripe.cls;
       el.style.setProperty('--lane-stripe', stripe.color);
@@ -101,22 +100,9 @@ const WidgetViewLib = (function (root: any) {
   const adapters = {
     text: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' }),
     list: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'list' }),
-    stock: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'stock' }),
-    strategy: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'strategy' }),
-    events: (n: SF.WidgetViewNode) => get('EventWidgets').fit(n),
-    gauge: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'gauge' }),
-    aio: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'aio' }),
     composition: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'composition' }),
     clock: (n: SF.WidgetViewNode) => get('Widgets').fitClock(n.el, n.w),
     rows: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'rows' }),
-    weather: (n: SF.WidgetViewNode) => {
-      // The weather adapter adds an inner shrink factor. Remove the previous
-      // factor before fitting the outer text after a resize (fresh DOM has none).
-      const inner = n.val.firstElementChild as HTMLElement | null;
-      if (/(^|\s)(wxw|wxt)(\s|$)/.test(String(inner?.className || ''))) inner!.style.fontSize = '';
-      get('Frame').fit(n.el, { ...n.w, layoutKind: 'text' });
-      return get('WxW')?.fit(n.val);
-    },
     delta: (n: SF.WidgetViewNode, o: { note?: unknown } | undefined) => {
       const D = get('Delta');
       n.el?.classList?.toggle?.('dlt-own', n.w?.typography?.mode === 'manual' || (!n.w?.typography?.mode && !!n.w?.textSize));
@@ -191,21 +177,13 @@ const WidgetViewLib = (function (root: any) {
       n.el.style.display = n.gone ? 'none' : '';
     }
     if (n.gone) return;
-    // (2026-12, the widget review) a widget drawn as cells (widgetcards.ts) is laid out and sized as the All-in-One cards are
-    const box = n.val.querySelector?.(':scope > .aio-box') as HTMLElement | null,
-      card = !!box && !get('AllInOne')?.TYPES.has(n.w.type);
-    if (!get('AllInOne')?.TYPES.has(n.w.type)) {
-      n.el.classList.toggle?.('aio-widget', card);
-      n.el.classList.toggle?.('cell-card', card);
-      n.el.classList.toggle?.('card-notitle', card && !!box!.dataset.notitle);
-    }
     if (kind(n.w) === 'rally') get('RallyWidgets').expect?.(n.val); // (before present() reads the widget's box)
     if (!o.cell) get('Frame').present(n.el, n.w, n.layout, out, o.refit);
     if (!o.cell) get('Frame').fitTitle?.(n.el, n.w);
     // (2026-12) a theme's flag (chip, plate, cloth, flooded glass) is words in a flag widget, which is otherwise a picture: fitted as text
     // (2.10.3: and so is the flag as plain text: "YELLOW FLAG" ran out of a small widget)
     const words = n.val.querySelector?.(':scope > .fl3') || (n.w.type === 'flag' && !n.val.firstElementChild && !!n.val.textContent);
-    const k = card ? 'aio' : kind(n.w) === 'media' && words ? 'text' : kind(n.w);
+    const k = kind(n.w) === 'media' && words ? 'text' : kind(n.w);
     const result = (adapters as Record<string, (n: SF.WidgetViewNode, o: { note?: unknown }) => unknown>)[k](n, o);
     updateComponents(n, out);
     if (!o.cell) get('Frame').readable?.(n.el, n.w);

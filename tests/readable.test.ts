@@ -4,10 +4,7 @@ const test = require('node:test'),
   assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path');
-const F = require('../renderer/frame.js'),
-  W = require('../renderer/widgets.js'),
-  P = require('../renderer/widgetpreview.js'),
-  T = require('../renderer/timing.js');
+const F = require('../renderer/frame.js');
 const css = (f: string) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8');
 
 test('the surface: what is behind shows through, a gradient counts as the mean of its stops, nothing known is nothing', () => {
@@ -38,17 +35,6 @@ test('a title keeps its own colour where it reads, and else goes as far as it ta
   assert.ok(F.contrast(up, '#000000') > F.contrast('#e03131', '#000000') && F.contrast(up, '#e03131') >= 3.2);
 });
 
-test('the class leader is a Leader in Gap to Class Leader (the title says the class)', () => {
-  const w = { ...W.newWidget('classgap', 0, 0, 0) };
-  assert.equal(T.content(w, P.state(w)).html, 'Leader');
-});
-
-test('Race Overview: up to 6 : 1 the race has a line of its own; Head to Head: the mark after a Heritage name has room for its slant', () => {
-  const s = css('allinone.css');
-  assert.match(s, /@container \(max-aspect-ratio:6\/1\)\{[\s\S]{0,400}"flag race race" "flag count people" "flag line line"/);
-  assert.match(s, /wt-heritage \.aio-who>strong::after\{[^}]*margin-right:/);
-});
-
 test('a delta widget: the title ends before the badge beside the value, not before one below it', () => {
   const V = require('../renderer/widgetview.js'),
     g = globalThis as unknown as Record<string, unknown>,
@@ -72,13 +58,3 @@ test('a delta widget: the title ends before the badge beside the value, not befo
   assert.match(css('styles.css'), /\.dlt-val>\.record-line>\.rn\{min-width:0;overflow:hidden;text-overflow:ellipsis\}/);
 });
 
-test('Fuel Level beside its value: the bar has the whole height, a theme bar keeps clear of a slant, and a figure too small to read is too small', () => {
-  const s = css('styles.css');
-  assert.match(
-    s,
-    /\.fuel-gauge:is\(\[data-fuel-placement=before\],\[data-fuel-placement=after\]\):not\(\.fg-vertical\)>\.fg-meter-space\{align-self:stretch\}/
-  );
-  // (laid over the widget it did not see the padding that keeps a value clear of a slanted side)
-  assert.match(s, /\n\.fz\{position:relative;width:100%;height:100%;/);
-  assert.match(css('frame.ts'), /:scope > \.fz > \.fz-pct[\s\S]{0,160}>= supportMin/);
-});

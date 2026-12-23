@@ -9,7 +9,7 @@ const { app, BrowserWindow } = require('electron'),
 const Hall = require('./fixtures/hall-scene.cts'),
   Scene = require('./fixtures/service-scene.cts');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP8');
+  out = require('./pictures.cjs').folder('service');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'service-'));
@@ -357,6 +357,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       assert.deepEqual(errors, []);
       console.log('PASS service (pictures in ' + out + ')');
       clearTimeout(timer);
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e, errors.slice(0, 6));

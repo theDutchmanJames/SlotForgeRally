@@ -82,9 +82,9 @@ test('duplicate imported identities are rejected before any mutation; unusual le
  bundle.items.drivers=[{id:'__proto__',name:'Old identity'}];bundle.items.sessions=[{id:'old-session',standings:[{driverId:'__proto__'}]}];store.command({id:'unusual',type:'importItems',bundle});
  const result=store.statement("SELECT id FROM records WHERE entity='sessions' AND id!='s'").get();assert.equal(store.get('drivers',store.get('sessions',result.id).value.standings[0].driverId).value.name,'Old identity');
 });
-test('export resolves frozen classes and custom tyre systems, while omitting unrelated cars',async (t: import('node:test').TestContext)=>{
- const {store,db}=await fixture(t);db.data.slotcars[0].tyreCompound='C_0123456789ABCDEF';db.data.tyrewearsystems=[{id:'tyre',name:'Custom tyre',tyres:{C_0123456789ABCDEF:{name:'Club'}}}];db.data.sessions[0].multiclass={classes:[{id:'deleted-class',name:'Historic'}]};
- store.changed=new Map();store.transaction(()=>{store.replace('slotcars','c',db.data.slotcars[0]);store.replace('sessions','s',db.data.sessions[0]);store.insert('tyrewearsystems',db.data.tyrewearsystems[0]);});
+test('export resolves frozen classes, while omitting unrelated cars',async (t: import('node:test').TestContext)=>{
+ const {store,db}=await fixture(t);db.data.sessions[0].multiclass={classes:[{id:'deleted-class',name:'Historic'}]};
+ store.changed=new Map();store.transaction(()=>{store.replace('sessions','s',db.data.sessions[0]);});
  assert.deepEqual(Bulk.collect(store,{sessions:['s']},true,{date:'fixed'}),Transfer.collect(db.data,{sessions:['s']},true,{date:'fixed'}));
 });
 test('native verification rejects internally corrupted media even with an updated file checksum',async (t: import('node:test').TestContext)=>{

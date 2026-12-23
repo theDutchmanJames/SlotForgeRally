@@ -59,7 +59,7 @@ const EditorCanvasLib = (function (root: any) {
         r.el.style.height = (w.h / root.Widgets.heightOf(layout)) * 100 + '%';
         if (layout.kind !== 'row') {
           r.el.style.borderRadius = root.Frame.corner(w, layout, root.Widgets.U);
-          const stripe = root.Frame.laneStripe(w, layout, root.Widgets.laneBackgroundOf(w, layout), root.Widgets.U);
+          const stripe = root.Frame.laneStripe(w, layout, root.Widgets.U);
           r.el.style.setProperty('--lane-size', stripe.size || '0px');
           root.WidgetThemes?.apply?.(r.el, w, layout); // (the slant's share of the width changes with the size)
         } else root.WidgetThemes?.apply?.(r.el, w, themeLayout ? themeLayout() : layout); // (a row cell: in the theme it is previewed in)

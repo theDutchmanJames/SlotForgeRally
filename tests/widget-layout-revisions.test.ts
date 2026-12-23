@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const Frame=global.Frame=require('../renderer/frame'),Settings=require('../renderer/widgetsettings'),W=require('../renderer/widgets'),T=require('../renderer/timing'),Preview=require('../renderer/widgetpreview');
+const Frame=global.Frame=require('../renderer/frame'),Settings=require('../renderer/widgetsettings'),W=require('../renderer/widgets');
 test('6-unit manual typography survives control editing and JSON round trips; defaults stay readable',()=>{
  const w=W.newWidget('aiodriver',0,0,0);
  for(const key of ['titleSize','valueSize','supportSize','labelSize','minSize']){Settings.change(w,'typography',key,6);assert.equal(Frame.typography(w)[key],6);}
@@ -25,21 +25,4 @@ test('Last Laps retains newest-first column order and selected count in all emph
  for(const [raw,expected] of [[undefined,0],[-10,0],[999,160],['invalid',0],[42,42]])assert(W.lapListHtml(laps,7,2,true,{columnGap:raw}).includes('--ll-column-gap:'+expected));
  const options=W.resolveOpt({...W.newWidget('lastlap',0,0,0),opt:{columnGap:72}});
  assert.equal(JSON.parse(JSON.stringify(options)).columnGap,72);
-});
-test('live and preview Last Laps forward spacing, divider and emphasis settings',()=>{
- const w={...W.newWidget('lastlap',0,0,0),opt:{columns:2,lapsPerColumn:3,rowGap:9,columnGap:60,columnDivider:false,latestLap:'spotlight'}};
- const state=Preview.state(w),before=JSON.stringify(state.eng.cars[0].laps),html=T.content(w,state).html;
- assert(html.includes('ll-latest'));assert(html.includes('--ll-gap:9'));assert(html.includes('--ll-column-gap:60'));assert(!html.includes('ll-dividers'));
- assert.equal(JSON.stringify(state.eng.cars[0].laps),before);
-});
-test('fuel placements cover all styles/orientations while preserving quantities and tyre geometry',()=>{
- for(const barStyle of ['original','digital','scale'])for(const dir of ['horizontal','vertical'])for(const valuePlacement of ['overlay','above']){
-  const h=W.fuelHtml(96.8,100,{mode:'both',barStyle,dir,valuePlacement,barValues:'both'});
-  assert(h.includes(`data-fuel-placement="${valuePlacement}"`));assert.equal((h.match(/96\.8%<\/strong>/g)||[]).length,1);assert(h.includes('96.8 / 100 L'));
-  assert.equal(h.includes('fg-vertical'),dir==='vertical');
- }
- assert.match(W.fuelHtml(50,100,{mode:'both'}),/class="ftxt">50 L/);
- assert(!W.fuelHtml(50,100,{mode:'bar',barStyle:'digital'}).includes('fg-values'));
- assert(!W.fuelHtml(50,100,{mode:'number',barStyle:'digital'}).includes('fuel-gauge'));
- assert(!W.quantityBarHtml({tyre:true,main:'50%',colour:'#0f0'}).includes('data-fuel-placement'));
 });

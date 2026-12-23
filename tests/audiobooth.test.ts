@@ -95,7 +95,7 @@ test('the sample race: the start, a new leader, a fastest lap, a yellow flag, th
 test('the editor: the booth first, Driver names in the rail, the presets under the voice, the names said in a race, the place kept', () => {
   const st = code('renderer/audiostudio.js'),
     ed = code('renderer/audioedit.js'),
-    an = code('renderer/racecalls.js'),
+    an = code('renderer/audiobooth.js'),
     view = code('renderer/audioboothview.js');
   assert(has(st, "let audioView = { tab: 'mix',"), 'the editor opens on the voice and the presets');
   assert(has(st, "railItem('data-audio-tab=\"names\"', 'driver', 'Driver names'"));

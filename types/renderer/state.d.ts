@@ -48,13 +48,7 @@ declare namespace SF {
     articleOpened?: boolean;
     homeCustom?: { open: boolean; sel: number; latest?: unknown; timer?: ReturnType<typeof setTimeout>; typing?: boolean };
     palOpen?: Set<string>;
-    /** Home's last look at the next race (landing.ts), for the status lights (mainbar.ts) */
-    raceCheckInput?: RaceCheckInput;
-    /** what the status lights' chips are worked out from, as Home saw it (landing.ts) */
-    raceCheckChips?: HomeChipsContext;
     champHomeWhich?: string;
-    /** the race rule plugins the Race Setup offers (database/manager.ts: api.pluginRuleCatalog) */
-    rulePlugins?: DbRulePlugin[];
     /** the pill that brings you back to the setup guide (setupwizard.ts) */
     guideBack?: { step: number; title: string } | null;
     /** (automated tests only) the chance the race draws its lots with, and the speed its clock runs at */

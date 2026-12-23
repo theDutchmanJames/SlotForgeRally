@@ -453,25 +453,14 @@ ok(
     app.includes('renderPadSettings(')
 );
 {
-  const sch = require('../schema.js'),
-    db = R('renderer/database.js'),
-    padui = R('renderer/padui.js');
-  const f = sch.racesetups.fields.filter((x: { group?: string }) => x.group === 'pads');
-  ok(
-    'Race Setups no longer expose retired Adjust Pads overrides',
-    !sch.racesetups.groups.some((g: { id: string }) => g.id === 'pads') &&
-      f.length === 0 &&
-      A.GROUPS.every((g: AdjustPadTestGroup) => !sch.racesetups.fields.some((x: { key: string }) => x.key === g.key))
-  );
+  const padui = R('renderer/padui.js');
   ok(
     'the five kinds of steps are still known',
     A.GROUPS.map((g: AdjustPadTestGroup) => g.id).join() === 'points,damage,time,laps,champ' && padui.includes('AdjustPad')
   );
   ok(
-    '...the form tidies legacy pad lists, and App Settings has the seconds of a penalty and no other pad',
-    db.includes("f.type === 'padlist'") &&
-      db.includes('AdjustPad.ownOf(') &&
-      padui.includes("AdjustPad.byId('time')") &&
+    '...and App Settings has the seconds of a penalty and no other pad',
+    padui.includes("AdjustPad.byId('time')") &&
       !padui.includes('data-padlayout')
   );
 }

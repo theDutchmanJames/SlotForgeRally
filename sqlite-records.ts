@@ -247,7 +247,7 @@ function removeRecord(
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   const lapKey = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' } as Record<string, string | undefined>)[table];
@@ -305,7 +305,7 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships', 'multiclasssystems'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships'].includes(dep))!.value);
     before.set(dep, structuredClone(data[dep]));
   }
   data.laps = s

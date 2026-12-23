@@ -45,8 +45,13 @@ function relative(file: string) {
   );
   return file;
 }
-function manifest(raw: any) {
+/** made for a lap race: it asks for the first interface of the displays or of the rules */
+const lapRace = (m: any): boolean => m?.display?.api === 1 || m?.rules?.api === 1; // any: a manifest that was not checked yet
+const LAP_RACE = 'This plugin is made for a lap race. SlotForge Rally needs a version that is made for a rally.';
+/** stored: a manifest of the plugin library. One that is made for a lap race stays there as it was (it can be removed, never started). */
+function manifest(raw: any, stored = false) {
   // any: imported file (a plugin package, checked here)
+  ok(stored || !lapRace(raw), LAP_RACE);
   ok(raw?.timing === undefined, 'SlotForge Rally does not support timing plugins.');
   keys(
     raw,
@@ -152,10 +157,12 @@ function manifest(raw: any) {
     architectures,
     commands: cleanCommands,
     settings: cleanSettings,
-    ...(raw.display === undefined ? {} : { display: require('./renderer/plugindisplay').descriptor(raw.display) }),
+    ...(raw.display === undefined
+      ? {}
+      : { display: raw.display?.api === 1 ? clone(raw.display) : require('./renderer/plugindisplay').descriptor(raw.display) }),
     ...(raw.rules === undefined
       ? {}
-      : { rules: require(raw.rules?.api === 2 ? './renderer/rally/ruling' : './renderer/ruleplugin').descriptor(raw.rules) })
+      : { rules: raw.rules?.api === 1 ? clone(raw.rules) : require('./renderer/rally/ruling').descriptor(raw.rules) })
   };
 }
 function setting(field: any, value: string | number | boolean) {
@@ -192,6 +199,7 @@ function settings(m: ReturnType<typeof manifest>, raw: any = {}) {
   );
 }
 function compatible(m: ReturnType<typeof manifest>, appVersion: string, platform = process.platform, arch = process.arch) {
+  ok(!lapRace(m), LAP_RACE);
   ok(
     compare(appVersion, m.minAppVersion) >= 0 && (!m.maxAppVersion || compare(appVersion, m.maxAppVersion) <= 0),
     'Plugin is incompatible with this SlotForge version.'
@@ -263,6 +271,8 @@ module.exports = {
   id,
   relative,
   manifest,
+  lapRace,
+  LAP_RACE,
   settings,
   compatible,
   validate,

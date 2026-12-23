@@ -188,7 +188,6 @@
     { t: 'Row designs', k: 's', s: 'packs' },
     { t: 'Chart designs', k: 's', s: 'packs' },
     { t: 'Audio sets', k: 's', s: 'packs' },
-    { t: 'Damage systems', k: 's', s: 'packs' },
     { t: 'Compatibility and recovery', k: 's', s: 'packs' },
     { t: 'Pack ID', k: 's', s: 'packs' },
     { t: 'Pack name', k: 's', s: 'packs' },

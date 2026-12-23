@@ -178,11 +178,8 @@ const WidgetSettings = (() => {
       typeof WidgetDesign !== 'undefined' ? WidgetDesign.panels(w, layout) : {};
     const a = typeof LapHighlights !== 'undefined' ? LapHighlights.settings(w, layout) : Frame.appearance(w, layout),
       t = Frame.typography(w),
-      rally = typeof RallyAdapt !== 'undefined' && RallyAdapt.registered(),
-      LAP_FLASHES = [['lap', 'Lap recorded'], ['pb', 'Personal best'], ['record', 'Track record']], // prettier-ignore
       COLOUR_OF: Record<string, string> = { lap: 'lapColor', pb: 'lapPbColor', record: 'lapRecordColor', class: 'lapClassColor', leader: 'lapLeaderColor', max: 'lapMaxColor' }; // prettier-ignore
-    const composite = /^aio/.test(w.type),
-      picture = composite || ['tyrelife', 'avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
+    const picture = ['avatar', 'carpicture', 'teampicture', 'image'].includes(w.type),
       special = ['racechart', 'leaderboard'].includes(w.type);
     const { ap, ty } = tools(w, layout, selection, a, t);
     const colours = (key: string, label: string) =>
@@ -224,11 +221,7 @@ const WidgetSettings = (() => {
           (special
             ? '<p class="muted hint">Chart and leaderboard contents use their own saved designs and sizing controls.</p>'
             : ty('mode', 'Text sizing', ['auto', 'manual']) +
-              (t.mode === 'manual'
-                ? ty('valueSize', 'Primary value size') +
-                  (composite || w.type === 'tyrelife' ? ty('supportSize', 'Supporting text size') : '') +
-                  (composite ? ty('labelSize', 'Label size') : '')
-                : '') +
+              (t.mode === 'manual' ? ty('valueSize', 'Primary value size') : '') +
               (t.mode === 'manual' ? ty('shrink', 'Shrink to fit') : '') +
               ty(
                 'minSize',
@@ -331,15 +324,8 @@ const WidgetSettings = (() => {
         (defaults ? '' : section('rules', 'Custom appearance rules', design.rules || '', 'flag')) +
         section(
           'lap-highlights',
-          rally ? 'Stage highlights' : 'Lap Highlights',
-          (rally
-            ? ap('lapEnabled', 'Flash at a split, a finish and max time', null, 'Only the widgets of the stage flash; widgets of the whole hall stay steady.') // prettier-ignore
-            : ap(
-                'lapEnabled',
-                'Enable Lap Highlights',
-                null,
-                'A single inward pulse on this lane’s widgets when a lap is recorded. Race-wide widgets stay steady; leaderboards highlight the driver’s row.'
-              )) +
+          'Stage highlights',
+          ap('lapEnabled', 'Flash at a split, a finish and max time', null, 'Only the widgets of the stage flash; widgets of the whole hall stay steady.') + // prettier-ignore
             (a.lapEnabled
               ? ap('lapAppearance', 'Appearance', [
                   ['both', 'Surface illumination + Border glow'],
@@ -348,21 +334,9 @@ const WidgetSettings = (() => {
                 ]) +
                 ap('lapIntensity', 'Intensity') +
                 ap('lapDuration', 'Duration') +
-                (rally
-                  ? ''
-                  : ap('lapSource', 'Colour source', [
-                      ['event', 'Event colours'],
-                      ['lane', 'Lane colour']
-                    ])) + // prettier-ignore
-                (rally
-                  ? RallyAdapt.FLASHES.map(([kind, name]) => ap(COLOUR_OF[kind], name)).join('')
-                  : (a.lapSource === 'lane' ? ap('lapKeepRecords', 'Keep event colours for best laps & records') : '') +
-                    (a.lapSource === 'event' ? ap('lapColor', 'Lap recorded colour') : '') +
-                    (a.lapSource === 'event' || a.lapKeepRecords
-                      ? ap('lapPbColor', 'Personal best colour') + ap('lapRecordColor', 'Track record colour')
-                      : ''))
+                RallyAdapt.FLASHES.map(([kind, name]) => ap(COLOUR_OF[kind], name)).join('')
               : '') +
-            `<div class="lap-settings-preview" style="position:relative;isolation:isolate;border-radius:14px;padding:14px;background:var(--panel);border:1px solid var(--line)"><b>${rally ? '42.31' : '8.402'}</b><span class="muted"> · Preview</span></div><div class="lap-preview-controls">${(rally ? RallyAdapt.FLASHES : LAP_FLASHES).map(([kind, name]) => `<button type="button" class="btn" data-lap-preview="${kind}">${name}</button>`).join('')}</div>`,
+            `<div class="lap-settings-preview" style="position:relative;isolation:isolate;border-radius:14px;padding:14px;background:var(--panel);border:1px solid var(--line)"><b>42.31</b><span class="muted"> · Preview</span></div><div class="lap-preview-controls">${RallyAdapt.FLASHES.map(([kind, name]) => `<button type="button" class="btn" data-lap-preview="${kind}">${name}</button>`).join('')}</div>`,
           'sparkles',
           reset('lap-highlights')
         ) +
@@ -467,7 +441,6 @@ const WidgetSettings = (() => {
     'borderWidth',
     'radius',
     'transparency',
-    'laneColorStyle',
     'numberFormat'
   ];
   // the widget's own options that are look, not content (besides every colour and every size slider); only from a widget of the same kind
@@ -486,7 +459,6 @@ const WidgetSettings = (() => {
   const layoutLook = (l: any) => ({
     // any: a layout, or nothing (its defaults, by name)
     theme: (typeof WidgetThemes !== 'undefined' ? WidgetThemes.layoutTheme(l) : l?.widgetTheme) || 'classic',
-    laneColorStyle: Frame.layoutLaneStyle(l),
     transparency: Frame.layoutTransparency(l),
     radius: l?.radius ?? '',
     appearance: Frame.cleanAppearance(l?.widgetAppearance),
@@ -556,7 +528,6 @@ const WidgetSettings = (() => {
       differs = (k: keyof typeof from) => JSON.stringify(from[k]) !== JSON.stringify(to[k]);
     // pasted in another layout: what the widget took from its own layout, and this layout gives otherwise, is set on the widget itself
     if (!next.theme && differs('theme')) next.theme = from.theme;
-    if (!next.laneColorStyle && differs('laneColorStyle')) next.laneColorStyle = from.laneColorStyle;
     if ((next.transparency ?? '') === '' && differs('transparency')) next.transparency = from.transparency;
     if ((next.radius ?? '') === '' && from.radius !== '' && differs('radius')) next.radius = from.radius;
     if (differs('fonts')) {
@@ -575,12 +546,10 @@ const WidgetSettings = (() => {
       own = w.typography?.iconSize;
     for (const k of LOOK_KEYS) {
       if (style && k === 'numberFormat') continue;
-      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number; the lane colours of the Leaderboard are
-      // those of its rows
+      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number
       if (k === 'showTitle' && W && (W.def(type)?.noTitle || W.def(w.type)?.noTitle)) continue;
       if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(w.type)) continue;
       if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(type)) continue;
-      if (k === 'laneColorStyle' && (type === 'leaderboard') !== (w.type === 'leaderboard')) continue;
       if (next[k] === undefined) delete w[k];
       else w[k] = plain(next[k]);
     }

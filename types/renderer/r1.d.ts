@@ -189,25 +189,14 @@ declare namespace SF {
     on?: string;
     third?: boolean;
     icons?: Record<string, string>;
-    /** a sentence: the word before the first number, its unit, the word between, the unit of the second number */
-    sentence?: string[];
     min?: number | string;
     label?: string;
   }
-  /** the two answers of a race setup's picker (setupwords.ts parts) */
-  interface SetupParts {
-    kind: string;
-    format: string;
-  }
-  /** what formui.ts field is told besides the setting: its words, and for the picker and a sentence what they need */
+  /** what formui.ts field is told besides the setting: its words */
   interface FormUIContext {
     label?: string;
     hint?: string;
     icon?: (name: string) => string;
-    picker?: { kinds: string[][]; icons?: Record<string, string> };
-    parts?: SetupParts;
-    partner?: { f: FormUISetting; v?: number };
-    unitWord?: string;
   }
 
   /** a rule of an image widget (widgetbuilder.ts, widgets.ts): if the variable compares so with the value (and the 'and' conditions hold), it shows its picture */

@@ -23,10 +23,11 @@ const store = (list: Any[] = []) => {
   return { api, settings, list };
 };
 
-test('which layouts are rally layouts: a scope, a Rally widget, a new one; an old lap-race layout is not', () => {
+test('which layouts are rally layouts: a scope, a Rally widget, a new one; one with only widgets of the lap race is not', () => {
   assert.ok(E.isRally({ scope: 'stage', widgets: [w('laptime')] }) && E.isRally({ widgets: [w('raclock')] }) && E.isRally({ widgets: [] }) && E.isRally({ kind: 'row', widgets: [w('tyre')] })); // prettier-ignore
-  assert.ok(!E.isRally(W.defaultLayout()) && !E.isRally(W.laneLayout(4)));
-  assert.equal(E.shared({ draft: W.defaultLayout() }), null);
+  const laps = { widgets: [w('fuel'), w('racelaps')] };
+  assert.ok(!E.isRally(laps) && E.isRally({ widgets: [w('fuel'), w('laptime')] }));
+  assert.ok(E.shared({ draft: laps }).rally, 'its other widgets still draw the sample rally');
   assert.deepEqual([E.pick({ scope: 'hall', ready: 'x' }), E.pick({ scope: 'hall', ready: 'x' }, true), E.pick({ scope: '<b>' })], [{ scope: 'hall', ready: 'x' }, { scope: 'hall' }, {}]); // prettier-ignore
 });
 
@@ -99,7 +100,7 @@ test('the check: a screen stage on a whole-hall layout, and a widget of the lap 
   assert.deepEqual(E.problems(d).map((p: Any) => p.index), [0, 3]); // prettier-ignore
   assert.ok(E.amber(d, d.widgets[0]) && !E.amber(d, d.widgets[1]) && E.amber(d, d.widgets[3]));
   assert.deepEqual(E.problems({ ...d, scope: 'stage' }).map((p: Any) => p.index), [3]); // prettier-ignore
-  assert.deepEqual(E.problems(W.defaultLayout()), []);
+  assert.deepEqual(E.problems({ widgets: [w('laptime'), w('fuel')] }).map((p: Any) => p.index), [1], 'also in a layout from before'); // prettier-ignore
   for (const l of L.make()) assert.deepEqual(E.problems(l), [], l.name);
   const bad = { scope: 'hall', widgets: [w('raclock', {}, { title: '<img src=x>' })] };
   assert.ok(!E.warnHtml(bad, []).includes('<img'));

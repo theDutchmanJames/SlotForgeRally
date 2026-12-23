@@ -10,7 +10,14 @@ const RallyAdaptLib = (function (root: any) {
   const Wd = () => (node ? require!('./widgets.js') : root.Widgets);
   const RW = (): typeof RallyWidgetsLib => (node ? require!('./rallywidgets.js') : root.RallyWidgets);
   type Shared = Partial<SF.RallyShared> & Record<string, any>; // any: what Timing's own state brings along (chart designs, row designs, picture sets)
-  type Out = { html: string; color?: string; bg?: string; tick?: (el: HTMLElement) => void; components?: unknown[]; gone?: boolean };
+  type Out = {
+    html: string;
+    color?: string;
+    bg?: string;
+    tick?: (el: HTMLElement) => void;
+    components?: SF.WidgetComponentDescriptor[];
+    gone?: boolean;
+  };
   type Opt = SF.WidgetOptionSpec & Record<string, unknown>;
 
   // ---- the widgets ----
@@ -76,7 +83,7 @@ const RallyAdaptLib = (function (root: any) {
     dbestlap: ['Places and deltas', 'Delta to the Class Best', null, 'deltaclass'],
     drecordlap: ['Places and deltas', 'Delta to the Personal Best', null, 'deltapb'],
     dtrackrecord: ['Places and deltas', 'Delta to the Stage Record', null, 'deltarecord'],
-    leaderboard: ['Standings rows', 'Standings in Rows of Your Own', []],
+    leaderboard: ['Standings rows', 'Standings in Rows of Your Own', null],
     racechart: ['Charts', 'Rally Chart', null], // (its settings: chartOptions)
     logo: ['Event pictures', 'Logo', null],
     textlane: ['Custom', 'Custom text (of a stage)', null],
@@ -177,7 +184,7 @@ const RallyAdaptLib = (function (root: any) {
     const composed = () => {
       const C = node ? require!('./widgetcompose.js') : root.WidgetCompose,
         T = node ? require!('./timing.js') : root.Timing,
-        components: { id: string; render: unknown; state: unknown }[] = [];
+        components: SF.WidgetComponentDescriptor[] = [];
       const html = C.render(o.composition, v, {
         scope: type === 'textlane' ? 'lane' : 'race',
         components,
@@ -291,7 +298,7 @@ const RallyAdaptLib = (function (root: any) {
       case 'leaderboard': {
         const R = node ? require!('./rows.js') : root.Rows,
           design = (o.design && (S.rowDesigns || []).find((x: SF.RowDesign) => x.id === o.design)) || rowDesign(),
-          components: unknown[] = [];
+          components: SF.WidgetComponentDescriptor[] = [];
         return { html: R.html(design, S, undefined, { ...o, components, theme: root.WidgetThemes?.of(w, S.layout) || '' }), components };
       }
       default:
@@ -300,7 +307,7 @@ const RallyAdaptLib = (function (root: any) {
           : { html: V.DASH };
     }
   }
-  const DEFAULT = { stage: '{carno} {name}  {time}', event: '{event}' };
+  const DEFAULT = { stage: String(Wd().TEXT_LANE_DEFAULT), event: String(Wd().TEXT_RACE_DEFAULT) };
   const escaped = (f: SF.RallyFrame, v: any) => Object.fromEntries(Object.entries(V.texts(f, v)).map(([k, x]) => [k, RW().esc(x)])); // any: the values of a widget
   // ---- charts ----
   const clean = new WeakMap<object, Record<string, unknown>>();
@@ -439,16 +446,14 @@ const RallyAdaptLib = (function (root: any) {
     done = true;
     const TEXTS: [string[][], 'stage' | 'event', string][] = [[W.TEXT_LANE_VARS, 'stage', 'textlane'], [W.TEXT_RACE_VARS, 'event', 'textrace']]; // prettier-ignore
     for (const [list, scope] of TEXTS) {
-      const mine = V.vars(scope),
-        old = list.filter(x => !mine.some(m => m[0] === x[0])).map(x => [x[0], `${x[1]} (lap race)`]);
-      list.splice(0, list.length, ...mine, ...old);
+      list.splice(0, list.length, ...V.vars(scope));
     }
     const note = (scope: 'stage' | 'event') => V.vars(scope).map(x => `{${x[0]}} ${x[1]}`).join(', '); // prettier-ignore
     for (const d of W.REGISTRY as (SF.WidgetKind & Record<string, any>)[]) {
       if (d.group === 'Rally') continue;
       const k = KINDS[d.type];
       if (!k) {
-        d.palette = false; // (only for old layouts: the lap race still draws it)
+        d.palette = false;
         continue;
       }
       d.group = k[0];

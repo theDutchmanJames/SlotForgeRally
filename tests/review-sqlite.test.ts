@@ -119,40 +119,20 @@ test('S4: a request waiting behind another is timed from when the worker begins 
   await assert.rejects(timed.page('drivers'), /timed out/);
 });
 
-test('S5: Home orders tracks by their first lap of any kind, as JSON storage does', async (t: import('node:test').TestContext) => {
-  const f = await fixture(t, (d: SF.TestDbData) => {
-    d.tracks = [
-      { id: 'a', name: 'A' },
-      { id: 'b', name: 'B' }
-    ];
-    d.laps = [
-      { id: 'l1', trackId: 'a', time: 5000, invalid: true },
-      { id: 'l2', trackId: 'b', time: 5000 },
-      { id: 'l3', trackId: 'a', time: 5000 }
-    ];
-  });
-  const s = f.open();
-  const o = { boards: [{ key: 'glance' }], driverIds: [], grid: [], trackId: '' };
-  const result = s.transaction(() =>
-    require('../sqlite-home').summary(s, o, { last: null, cars: new Map(), tracks: new Map(), now: Date.now() })
-  );
-  assert.deepEqual([...result.trackOrder.keys()], ['a', 'b']);
-});
-
 test('S6: a new record of a collection joins its collection root; the field lookup index exists', async (t: import('node:test').TestContext) => {
   const f = await fixture(t);
   const s = f.open();
   s.transaction(() => {
     s.changed = new Map();
-    s.replace('fuelrules', 'new-rule', { id: 'new-rule', name: 'Rule' });
+    s.replace('raceclasses', 'new-rule', { id: 'new-rule', name: 'Rule' });
   });
   const roots = s.statement('SELECT key,kind FROM roots').all();
   assert.ok(!roots.some((r: { key: string; kind: string }) => r.key === 'new-rule'));
-  assert.ok(roots.some((r: { key: string; kind: string }) => r.key === 'fuelrules' && r.kind === 'collection'));
+  assert.ok(roots.some((r: { key: string; kind: string }) => r.key === 'raceclasses' && r.kind === 'collection'));
   const out = path.join(f.dir, 'export.json');
   s.exportLegacy(out, {});
   assert.deepEqual(
-    JSON.parse(fs.readFileSync(out, 'utf8')).data.fuelrules.map((r: { id: string }) => r.id),
+    JSON.parse(fs.readFileSync(out, 'utf8')).data.raceclasses.map((r: { id: string }) => r.id),
     ['new-rule']
   );
   assert.ok(s.statement("SELECT 1 FROM sqlite_master WHERE type='index' AND name='field_path'").get());

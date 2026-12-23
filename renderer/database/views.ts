@@ -6,18 +6,11 @@ const hue = (t: string) => {
   for (const ch of t) n = (n * 31 + ch.charCodeAt(0)) % 360;
   return `hsl(${n} 45% 40%)`;
 }; // (the colour of a picture's placeholder, from the name)
-// The picture of a card that has none. On the Race Setup pages it is the icon of the system or setup, in the colour of its sub-tab (1.47.1: the same icon and colour as its button
-// in the strip: see SETUP_GROUPS in editor.js); on every other page it is the first letter of the name on a colour made from the name.
+// The picture of a card that has none: the icon of its kind, or the first letter of the name on a colour made from the name.
 const SETUP_LOOK = {
   events: ['flag', 'ral'],
   rulebooks: ['rules', 'rul'],
-  raceclasses: ['shield', 'cls'],
-  racesetups: ['racesetups', 'race'],
-  penaltysystems: ['penalty', 'pen'],
-  damagesystems: ['damage', 'dmg'],
-  tyrewearsystems: ['tyre', 'tyre'],
-  weathersystems: ['weather', 'wx'],
-  fuelrules: ['fuel', 'fuel']
+  raceclasses: ['shield', 'cls']
 };
 const noPicture = (e: string, t: string) => {
   const l = (SETUP_LOOK as Record<string, string[]>)[e];
@@ -25,51 +18,19 @@ const noPicture = (e: string, t: string) => {
     ? `<span class="ph phicon ss-${l[1]}">${Icons.svg(l[0], { size: 72, stroke: 1.4 })}</span>`
     : `<span class="ph" style="background:${hue(t)}">${esc((t.trim()[0] || '?').toUpperCase())}</span>`;
 };
-// The windows that open from a Race Setup page (the form, the extra fields) have the colour of that sub-tab too (1.47.2): the class puts the colour on the folders, the Save button and the options in it (styles.css, .setupform).
+// the colour of the windows that open from a page of Rally Setup
 const setupToneClass = (e: string) =>
   (SETUP_LOOK as Record<string, string[]>)[e] ? ` setupform ss-${(SETUP_LOOK as Record<string, string[]>)[e][1]}` : '';
-const VIRTUAL: Record<string, SF.DbVirtualColumn> = { limit: { label: 'Laps / time', get: limitText } };
 const columnOf = (s: { fields: SF.DbField[] }, k: string): any =>
-  // any: a schema field or a virtual column; manager.ts reads both as a schema field
-  k[0] === '@' ? { key: k, label: VIRTUAL[k.slice(1)].label, virtual: VIRTUAL[k.slice(1)] } : s.fields.find((f: SF.DbField) => f.key === k);
+  // any: a schema field; manager.ts reads it as one
+  s.fields.find((f: SF.DbField) => f.key === k);
 const columnCell = (
-  f: any, // any: a schema field or a virtual column (columnOf), which cell() reads as a schema field
+  f: any, // any: a schema field (columnOf)
   i: any // any: dynamic key (a record of any kind, read by its schema's keys)
-) => (f.virtual ? esc(f.virtual.get(i)) : cell(f, i[f.key]));
+) => cell(f, i[f.key]);
 
 // ---- folders: the pages that list things in folders (Results and Records) look like the groups of the forms ----
 // A folder is open unless the person closed it; that is remembered while the app runs (key: page + folder), also when the page is drawn again.
-// Race Setups (1.69.0): the kind that the page shows ('all' or a session type), the picture of each kind on a card, and the kinds of the row above the cards
-// the race systems a race setup can choose: the setting, the name, the icon and the colour (the overview card)
-const SETUP_SYSTEMS = [
-  ['fuelRules', 'Fuel', 'fuel', 'fuel'],
-  ['penaltySystem', 'Penalties', 'penalty', 'penalty'],
-  ['damageSystem', 'Damage & failures', 'damage', 'damage'],
-  ['tyreWear', 'Tyre Wear', 'tyre', 'tyrewear'],
-  ['weather', 'Weather', 'weather', 'weather'],
-  ['multiClass', 'Multi-Class', 'users', 'multiclass']
-];
-let setupFilter = 'all';
-const SETUP_FILTERS = [
-  ['all', 'All'],
-  ['practice', 'Practice'],
-  ['race', 'Race'],
-  ['heats', 'Heats'],
-  ['solo', 'Solo']
-];
-// the kinds of the row "Start from a kind": the short names of the kinds, with the session type each one starts
-const SETUP_START = [
-  ['practice', 'Free practice'],
-  ['race', 'Race'],
-  ['heats', 'Heats'],
-  ['solo', 'Solo']
-];
-const SETUP_KIND_ICON = {
-  practice: 'car',
-  race: 'racesetups',
-  heats: 'layers',
-  solo: 'driver'
-};
 const folderClosed = new Set();
 const folderKey = (page: string, id: string) => page + ':' + id;
 const folderHtml = (page: string, id: string, title: string, note: string | number, body: string) =>

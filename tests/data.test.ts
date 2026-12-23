@@ -1,5 +1,5 @@
 'use strict';
-// Phase 3 (data, 2.3.0): automatic backups, sharing results (CSV, web page, text), and driver progress.
+// Phase 3 (data, 2.3.0): automatic backups and driver progress.
 process.env.TZ = 'Europe/Amsterdam';
 const { test } = require('node:test'),
   assert = require('node:assert/strict'),
@@ -8,9 +8,7 @@ const { test } = require('node:test'),
   path = require('node:path');
 const AB = require('../auto-backup.js'),
   BK = require('../backup.js'),
-  DP = require('../driver-progress.js'),
-  DPV = require('../renderer/driverprogress.js'),
-  R = require('../renderer/report.js');
+  DP = require('../driver-progress.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sf-autobackup-'));
 
@@ -108,63 +106,6 @@ test('a run makes the backup, keeps the newest, says what happened; a failure le
 
 
 
-// ---- sharing results ----
-const st = [
-  { pos: 1, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'NSR Ford GT40', laps: 3, best: 5000, total: 16000 },
-  { pos: 2, driverId: 'd2', carId: 'c2', driverName: '=Sam, "the rocket"', carName: 'Slot.it Porsche', laps: 2, best: 5600, total: 12000 }
-];
-const session = {
-  id: 's1',
-  setupName: 'Friday Sprint',
-  sessionType: 'race',
-  trackName: 'Living room',
-  date: '2026-10-11T18:30:00Z',
-  standings: st
-};
-const laps = [
-  { driverId: 'd1', carId: 'c1', lapNumber: 1, time: 5200 },
-  { driverId: 'd1', carId: 'c1', lapNumber: 2, time: 5000 },
-  { driverId: 'd2', carId: 'c2', lapNumber: 1, time: 5600 },
-  { driverId: 'd2', carId: 'c2', lapNumber: 2, time: 4800, invalid: true }
-];
-
-test('the CSV has the results table as the PDF has it, safe for a spreadsheet', () => {
-  const csv = R.sessionCsv({ session, laps });
-  assert(csv.startsWith('\ufeff'), 'Excel reads accents right');
-  const lines = csv.slice(1).split('\r\n');
-  assert.equal(lines[0], 'Friday Sprint,Race,Living room,11 October 2026 at 20:30');
-  assert.match(lines[2], /^Pos,Driver,Car,Laps,Best lap,Total time/);
-  assert.match(lines[3], /^1,Alex,NSR Ford GT40,3,5\.000,16\.000/);
-  assert.match(lines[4], /^2,"'=Sam, ""the rocket""",Slot\.it Porsche,2,5\.600/, 'quoted, and a leading = is not run as a formula');
-  const t = R.sessionTable({ session, laps });
-  assert.equal(t.rows.length, 2);
-  assert(!t.rows.flat().some((c: string) => /<|&amp;/.test(c)), 'plain text, no HTML');
-});
-
-test('the text for a chat has the podium, the laps and the fastest valid lap', () => {
-  const txt = R.sessionText({ session, laps });
-  assert.equal(
-    txt,
-    [
-      '🏁 Friday Sprint · Living room',
-      '11 October 2026 at 20:30',
-      '',
-      '🥇 Alex (NSR Ford GT40) · 3 laps, best 5.000',
-      '🥈 =Sam, "the rocket" (Slot.it Porsche) · 2 laps, best 5.600',
-      '',
-      '⏱ Fastest lap: Alex, 5.000'
-    ].join('\n')
-  );
-  assert.equal(R.shareName({ setupName: 'A/B race', date: session.date }, 'csv'), 'A-B race 2026-10-11.csv');
-});
-
-test('the web page is the report, readable on a phone, and the PDF report did not change its table', () => {
-  const h = R.sessionHtml({ session, laps });
-  assert(h.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'));
-  assert(h.includes('<td>=Sam, &quot;the rocket&quot;</td>'), 'escaped in HTML');
-  assert(/<svg[^>]*>.*<\/svg> Alex<\/td>/.test(h), 'the cup is still next to the winner');
-});
-
 // ---- driver progress ----
 test('driver progress: per track and month, the best, the average of the real pace, the consistency and the change', () => {
   const L = (time: number, date: string, more: Partial<SF.Lap> = {}) => ({ trackId: 't1', time, date, sessionId: date.slice(0, 10), ...more });
@@ -198,15 +139,6 @@ test('driver progress: per track and month, the best, the average of the real pa
   assert(t1.months[1].consistency > t1.months[0].consistency, 'steadier in October');
   assert.deepEqual({ best: t1.change.best, avg: t1.change.avg }, { best: 300, avg: 350 });
   assert.equal(p.tracks[1].change, null, 'one month: no trend yet');
-  const html = DPV.html(p);
-  assert.match(html, /Since Sep 2026: the best lap is 0\.300 s faster, the average is 0\.350 s faster; [\d.]+ points steadier\./);
-  assert(html.includes('<svg class="dp-chart"'), 'a chart for two months or more');
-  // 2.4.0 Record Card: the figures as tiles, the trend as chips (better is up), the months folded away
-  assert(html.includes('<span class="dp-tile"><b>8</b><small>clean laps</small></span>'), 'the clean laps as a tile');
-  assert(html.includes('<span class="dp-chip up">Best 0.300 s faster</span>') && html.includes('<span class="dp-chip up">Average 0.350 s faster</span>'), 'the trend as chips');
-  assert(html.includes('<details class="dp-months"><summary>Month by month · 2 months</summary>'), 'the months folded away');
-  assert(html.includes('<p class="dp-legend">') && !DPV.html({ laps: 1, sessions: 1, tracks: [{ name: 'X', best: 5000, laps: 1, months: [{ month: '2026-10', laps: 1, best: 5000, avg: 5000, consistency: null }], change: null }] }).includes('dp-legend'), 'a legend with the chart, none for one month');
-  assert.match(DPV.html(null), /No laps yet/);
 });
 
 test('driver progress from JSON storage reads the laps of that driver only', () => {

@@ -1,11 +1,11 @@
 const fs=require('fs'),path=require('path'),os=require('os'),repo=path.resolve(__dirname,'../..'),req=require('module').createRequire(path.join(repo,'package.json'));
-const {app,dialog}=req('electron'),out=path.resolve(__dirname,'../../../outputs/hardware-update');fs.mkdirSync(out,{recursive:true});
+const {app,dialog}=req('electron'),out=require('./pictures.cjs').folder('hardware-update');fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'sf-hardware-review-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);new(req('./db'))(path.join(profile,'slotforge-rally.json')).saveNow();req('./tools/qa/qa-completion.cts').preventRelaunch(app);req('./tools/qa/file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));dialog.showErrorBox=(t: string,m: string)=>{console.error(t,m);app.exit(1);};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),70000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
 if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-try{const run=(c: string)=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.racesetups'))break;await wait(40);}
+try{const run=(c: string)=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.events'))break;await wait(40);}
 
 win.setContentSize(1500,1100);
 const checks=await run(`state.tab='settings';state.settingsSub='hardware';state.hwSub='trackmate';state.settings.timingHw='trackmate';await render();

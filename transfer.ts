@@ -2,7 +2,6 @@
 // Pure functions over the database's data object, so they can be tested without Electron.
 const crypto = require('crypto');
 const schema = require('./schema');
-const RaceLimit = require('./renderer/racelimit.js'); // what limits a race (1.62.0)
 
 const FORMAT = 'slotforge-rally-export',
   // SlotForge Rally keeps its own data: an export of SlotForge Timing (or of Slot Lap Timer, its old name) is not imported
@@ -15,23 +14,14 @@ const ORDER = [
   'tracks',
   'carmakers',
   'slotcars',
-  'virtualrivalsystems',
   'drivers',
   'teams',
-  'multiclasssystems',
-  'fuelrules',
-  'penaltysystems',
-  'damagesystems',
-  'tyrewearsystems',
-  'weathersystems',
-  'rotationsetups',
   'imagesets',
   'audiosets',
   'chartdesigns',
   'rowdesigns',
   'customwidgets',
   'layouts',
-  'racesetups',
   'events',
   'championships',
   'sessions',
@@ -123,15 +113,13 @@ function refsOf(entity: string, row: any) {
     );
   }
   const classRefs = (p: any) => {
-    // any: a Multi-Class system, or a session's copy of one, as stored
+    // any: the classes of a session, as stored
     (p?.classes || []).forEach((c: unknown) => field2(c, 'id', 'raceclasses'));
     (p?.driverClasses || []).forEach((c: unknown) => {
       field2(c, 'driverId', 'drivers');
       field2(c, 'classId', 'raceclasses');
     });
   };
-  if (entity === 'multiclasssystems') classRefs(row);
-  if (entity === 'racesetups') field('multiClass', 'multiclasssystems');
   if (entity === 'sessions') {
     classRefs(row.multiclass);
     // Overall identity links are registered below. Register every field once:
@@ -150,20 +138,6 @@ function refsOf(entity: string, row: any) {
       field2(r, 'bestBy', 'drivers');
       (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
     }
-  }
-  if (entity === 'virtualrivalsystems') field('trackId', 'tracks');
-  if (entity === 'drivers') field('virtualRivalSystem', 'virtualrivalsystems');
-  if (entity === 'racesetups') {
-    field('track', 'tracks');
-    field('layout', 'layouts');
-    field('layout2', 'layouts');
-    field('penaltySystem', 'penaltysystems');
-    field('damageSystem', 'damagesystems');
-    field('fuelRules', 'fuelrules');
-    field('tyreWear', 'tyrewearsystems');
-    field('weather', 'weathersystems');
-    field('rotation', 'rotationsetups');
-    field('audioSet', 'audiosets');
   }
   if (entity === 'audiosets')
     Object.values<any>(row.calls || {}).forEach(c =>
@@ -210,11 +184,10 @@ function refsOf(entity: string, row: any) {
     });
   if (entity === 'championships') {
     field('rulebook', 'rulebooks');
-    // (rounds: the track, sessions: the race setup, roster: the driver and the team. What did not come along is empty: see apply)
+    // (rounds: the track, roster: the driver and the team. What did not come along is empty: see apply)
     (row.rounds || []).forEach((r: { sessions?: unknown[] }) => {
       field2(r, 'track', 'tracks');
       field2(r, 'event', 'events');
-      (r.sessions || []).forEach((x: unknown) => field2(x, 'setup', 'racesetups'));
     });
     (row.roster || []).forEach((x: unknown) => {
       field2(x, 'driver', 'drivers');
@@ -297,10 +270,6 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find((r: { id: string }) => r.id === id);
   const laps = (id: string) =>
     typeof data.lapsFor === 'function' ? data.lapsFor(id) : (data.laps || []).filter((l: SF.Lap) => l.sessionId === id);
-  const tyres = (compound: string) =>
-    typeof data.tyresFor === 'function'
-      ? data.tyresFor(compound)
-      : (data.tyrewearsystems || []).filter((s: any) => s.tyres && s.tyres[compound]); // any: a Tyre Wear System's tyres, by a computed name (dynamic key)
   const makers = (name: string) =>
     typeof data.makersFor === 'function'
       ? data.makersFor(name)
@@ -332,12 +301,6 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
       (row.multiclass?.classes || []).forEach((c: { id?: string; name?: string; color?: string; icon?: string }) => {
         if (c.id && !find('raceclasses', c.id)) take('raceclasses', { id: c.id, name: c.name, color: c.color, icon: c.icon }, true);
       });
-    // A custom compound is embedded in its Tyre Wear System rather than being
-    // a database row. Bring matching systems with a car when dependencies are
-    // requested, so importing the car does not silently lose its starting tyre.
-    if (entity === 'slotcars' && /^C_[A-F0-9]{16,32}$/.test(row.tyreCompound || '')) {
-      for (const s of tyres(row.tyreCompound)) take('tyrewearsystems', s, true);
-    }
     // (a car names its make: the logo of that make goes along)
     if (entity === 'slotcars' && makeKey(row.manufacturer)) for (const m of makers(row.manufacturer)) take('carmakers', m, true);
     refsOf(entity, row).forEach(r => {
@@ -547,10 +510,6 @@ function apply(
         refsOf(e, row).forEach(r => r.set(map[r.entity] && map[r.entity][r.get()] !== undefined ? map[r.entity][r.get()] : ''));
         // (the numbers per class of a rulebook go along with the class)
         if (e === 'rulebooks' || e === 'events') require('./rally-transfer').remapRules(row, map.raceclasses);
-        if (e === 'racesetups') {
-          RaceLimit.upgrade(row);
-          RaceLimit.upgradeScoring(row);
-        } // (a file made before 1.62.0 may hold a Timed race: that is a Race limited by a time now; one from before 1.65.0 has heats of a time that count laps or points)
         if (e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
         if (e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // any: imported file, checked here (a driver that did not come along is not in the roster)
         if (e === 'sessions' && row.champ) {
@@ -704,13 +663,9 @@ function plan(
     delete row.trackDesign;
     delete row.custom;
     refsOf(r.e, row).forEach(ref => ref.set((keep[ref.entity] && keep[ref.entity][ref.get()]) || ''));
-    // (2.4.0 review) as for a copy: a driver that did not come along leaves the team and the roster, an older race setup is brought up to date
+    // (2.4.0 review) as for a copy: a driver that did not come along leaves the team and the roster
     if (r.e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
     if (r.e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // any: imported file, checked here
-    if (r.e === 'racesetups') {
-      RaceLimit.upgrade(row);
-      RaceLimit.upgradeScoring(row);
-    }
     // (a setting the file does not have is empty there: mine is emptied too, so it ends up the same as the file's)
     ((schema[r.e] && schema[r.e].fields) || []).forEach((f: { key: string; type?: string }) => {
       if (!Object.hasOwn(row, f.key)) row[f.key] = f.type === 'members' ? [] : '';

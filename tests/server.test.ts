@@ -27,7 +27,7 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   const port = await srv.listen(0, '127.0.0.1'), get = (u: string) => call(port, 'GET', u), post = (u: string, d: unknown) => call(port, 'POST', u, d);
   let r = await get('/');
   ok('the app page is served', r.code === 200 && r.type!.includes('text/html') && r.text.includes('<main id="view">'));
-  r = await get('/engine.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('createRace'));
+  r = await get('/stagesources.js'); ok('its scripts are served', r.code === 200 && r.type!.includes('javascript') && r.text.includes('StageSources'));
   r = await get('/styles.css'); ok('...and styles', r.code === 200 && r.type!.includes('css'));
   for (const asset of ['inter/Inter[opsz,wght].ttf','barlowcondensed/BarlowCondensed-Black.ttf','robotomono/RobotoMono[wght].ttf']) {
     r = await get('/fonts/'+encodeURI(asset)); ok('bundled widget font reaches remote displays: '+asset, r.code === 200 && r.type!.includes('font/') && r.text.length > 1000);
@@ -40,7 +40,7 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   ok('...and without the remembered timing devices (the Rally boards too)', !('dsDevice' in r.json) && !('devices' in r.json));
   r = await get('/api/list/drivers'); ok('the database can be read', r.code === 200 && r.json[0].entity === 'drivers');
   r = await get('/api/list/settings'); ok('...but only its tables', r.code === 404);
-  r = await get('/api/list/tyrewearsystems'); ok('...the tyre wear systems too (1.40.0: a phone that runs a race needs them) and the scripts of the tyre widgets are served', r.code === 200 && r.json[0].entity === 'tyrewearsystems' && (await get('/tyrewear.js')).text.includes('TyreWear') && (await get('/tyrewidgets.js')).text.includes('TyreWidgets'));
+  r = await get('/api/list/tyrewearsystems'); ok('...a list that is no longer in the app has no address', r.code === 404);
   r = await get('/api/schema'); ok('the schema is shared', r.json.tracks.label === 'Track');
   r = await get('/api/live'); ok('the live data of the lap race has no address any more', r.code === 404);
   r = await post('/api/add', {}); ok('nothing can be written', r.code === 404 || r.code === 405);

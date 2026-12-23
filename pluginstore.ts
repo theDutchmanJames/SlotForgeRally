@@ -76,7 +76,7 @@ class Store {
     const snapshot = (s: any) => {
       // any: the library file, checked field by field here
       P.ok(P.object(s) && /^[a-f0-9]{64}$/.test(s.digest), 'Invalid package fingerprint.');
-      s.manifest = P.manifest(s.manifest);
+      s.manifest = P.manifest(s.manifest, true);
       P.ok(s.slot === s.manifest.version + '-' + s.digest.slice(0, 16), 'Invalid plugin directory.');
       s.settings = P.settings(s.manifest, s.settings);
     };

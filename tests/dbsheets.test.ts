@@ -73,11 +73,6 @@ test('the header and the rail of a track, a driver and a team', () => {
   );
   assert.deepEqual(dr.ready, { ok: false, text: 'Retired' });
   assert.equal(dr.say.map((p: { t: string }) => p.t).join(''), 'Anna shows as ANN on the timing tower.');
-  assert.equal(
-    S.rail('drivers', { name: 'Anna', driverType: 'virtual' }, {}).virtualrival.state,
-    'todo',
-    'a virtual driver needs its Rival Setup'
-  );
   const tm = S.describe('teams', { name: 'QA Racing' }, { members: () => ['a', 'b'] });
   assert.equal(tm.pills[0].text, '2 drivers');
   assert.deepEqual(S.describe('teams', { name: 'QA Racing' }, { members: () => [] }).ready, { ok: false, text: 'No drivers yet' });
@@ -131,10 +126,9 @@ test('the sheets: rails in the schema, the controls over the fields, More', () =
     schema.tracks.rail.map((x: { id: string }) => x.id),
     ['basics', 'run', 'sensors', 'rules', 'length', 'sectors', 'laps', 'extras']
   );
-  assert.deepEqual(schema.tracks.used, { entity: 'racesetups', key: 'track' });
   assert.deepEqual(
     schema.drivers.rail.map((x: { id: string }) => x.id),
-    ['basics', 'personal', 'avatar', 'virtualrival']
+    ['basics', 'personal', 'avatar']
   );
   assert.deepEqual(
     schema.teams.rail.map((x: { id: string }) => x.id),

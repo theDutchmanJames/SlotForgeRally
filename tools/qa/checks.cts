@@ -18,8 +18,8 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'rally-setup', minutes: 15 },
   { name: 'game-rules', minutes: 15 },
   { name: 'hall', minutes: 15 },
-  { name: 'hall-rules', minutes: 15 },
   { name: 'service', minutes: 15 },
+  { name: 'hall-rules', minutes: 15 },
   { name: 'results', minutes: 15 },
   { name: 'practice', minutes: 15 },
   { name: 'library', minutes: 30 },
@@ -62,16 +62,11 @@ const KEPT: { name: string; minutes?: number }[] = [
 
 /** checks of the lap race only: they go with it (WP10) and are not repaired */
 const LAP_RACE: Record<string, string> = {
-  'comparison-rows-electron.cts': 'the Virtual Rival and comparison rows on a leaderboard of a lap race',
-  'custom-tyres-electron.cts': 'the tyre sets of the lap race systems in Race Setup and on the race screen',
   'fuel-colours-electron.cts':
     'the colours of the fuel widget of a lap race; it fails, because the sample state it starts from is a rally now',
   'tyre-repairs-electron.cts': 'the tyre wear widgets of a lap race',
   'tyre-repairs-fixtures.js': 'the scenes of tyre-repairs',
   'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race',
-  'home-history-app.cts': 'the Home of the lap race with a long history',
-  'home-history-scale.cts': 'the Home of the lap race with a long history',
-  'setup-history-benchmark.cts': 'the setups and results of saved lap races',
   'car-statistics-benchmark.cts': 'the statistics of cars over saved lap races'
 };
 
@@ -91,11 +86,9 @@ const APART: Record<string, string> = {
   'sqlite-volume-app.cts': 'a measurement of the storage with a very large database',
   'sqlite-write-scale.cts': 'a measurement of the storage with a very large database',
   'widget-engine-suite.cts': 'runs the unit tests with a log for each',
-  'widget-engine-review-probe.js': 'a probe by hand of the widget review',
-  'widget-surface-recheck.cts': 'reads the logs of an earlier widget-engine-suite'
 };
 
 /** what the checks load */
-const PARTS = ['checks.cts', 'offscreen.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js']; // prettier-ignore
+const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js']; // prettier-ignore
 
 module.exports = { KEPT, LAP_RACE, APART, PARTS };

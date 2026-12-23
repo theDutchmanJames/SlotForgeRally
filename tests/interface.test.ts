@@ -82,17 +82,9 @@ test('every word of the settings search is still on its page (a renamed setting 
       .map((n: string) => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
-  const composed = new Set([
-    'Edit all fuel system rules',
-    'Create fuel system',
-    'Edit all tyre wear system rules',
-    'Create tyre wear system',
-    'Edit all weather system rules',
-    'Create weather system'
-  ]); // (put together from the name of the system while the page runs)
   // (Content Packs names the kinds of records as the schema does)
   const kinds = new Set(Object.values(require('../schema.js') as Record<string, { plural?: string }>).map(x => x.plural));
-  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
     (e: SF.SettingsIndexEntry) => e.t
   );
   assert.deepEqual(missing, [], missing.join(' | '));
@@ -170,21 +162,3 @@ test('the phone side: the code goes from the address before anything else, and t
   assert(gone > 0 && gone < web.indexOf("if (!location.hash || location.hash === '#live') location.hash = '#rally'"));
 });
 
-// ---- Race Setup: the systems a club uses ----
-test('hidden Race Setup systems leave the strip and the race setup form, unless a setup uses one', () => {
-  const src = fs.readFileSync(path.join(R, 'editor.js'), 'utf8'),
-    db = fs.readFileSync(path.join(R, 'database.js'), 'utf8');
-  for (const k of [
-    'fuelRules',
-    'penaltySystem',
-    'damageSystem',
-    'tyreWear',
-    'weather',
-    'multiClass'
-  ])
-    assert(src.includes(`: '${k}'`), k);
-  const schemaKeys = require('../schema.js').racesetups.fields.map((f: { key: string }) => f.key);
-  for (const m of src.matchAll(/^\s+[a-z]+: '([A-Za-z]+)',?$/gm))
-    if (/System|Rules|tyreWear|weather|multiClass/.test(m[1])) assert(schemaKeys.includes(m[1]), m[1]);
-  assert(db.includes('hide.includes(fields[i].key) && !has(fields[i].key)'));
-});

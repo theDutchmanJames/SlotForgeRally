@@ -86,9 +86,8 @@
     if (d.style === 'track') {
       return {
         track: cars.map((c: SF.ChartCar) => {
-          const a = eligible(c, d.pits).slice(-5),
-            p = c.profile;
-          let ms =
+          const a = eligible(c, d.pits).slice(-5);
+          const ms =
             d.pace === 'track'
               ? Number(S.track?.targetLap) * 1000
               : d.pace === 'last'
@@ -99,14 +98,6 @@
                       a.slice().sort((a: number, b: number) => a - b),
                       0.5
                     );
-          if (c.virtualRival && p) {
-            const V = typeof module !== 'undefined' ? require!('./virtualrival.js') : root.VirtualRival;
-            const seq = V.sequence(p),
-              n = c.laps.length;
-            ms =
-              seq[n]?.time ??
-              (p.end === 'repeat' ? seq[n % seq.length]?.time : p.end === 'reference' ? (p.reference * 1000 * 100) / p.speed : null);
-          }
           const track: { lane: number; ms: number | null; preview?: ReturnType<typeof progress> } = {
             lane: c.lane,
             ms: typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : null
@@ -210,25 +201,15 @@
     if (!c) return { p: 0, state: 'Unavailable' };
     if (c.dq || c.retired) return { p: 0, state: c.dq ? 'DQ' : 'Retired' };
     if (c.done) return { p: 0, state: 'Finished' };
-    if (S.eng.status === 'ready' || (!c.virtualRival && c.started === false)) return { p: 0, state: 'Waiting for start' };
+    if (S.eng.status === 'ready' || c.started === false) return { p: 0, state: 'Waiting for start' };
     if (c.blockAt != null || c.pitHold) return { p: 0, state: 'In pits' };
     if (!track.ms) return { p: 0, state: 'No pace reference' };
     if (d.motion === '0') return { p: 0, state: 'Crossings only' };
-    const ms = c.virtualRival
-      ? Math.max(0, S.eng.elapsed(S.now) - c.total)
-      : Math.max(0, S.eng.status === 'finished' ? S.eng.endAt - c.last : S.eng.lapElapsed(S.eng.cars.indexOf(c), S.now));
+    const ms = Math.max(0, S.eng.status === 'finished' ? S.eng.endAt - c.last : S.eng.lapElapsed(S.eng.cars.indexOf(c), S.now));
     return {
       p: Math.min(0.96, ms / track.ms),
       state:
-        S.eng.status === 'finished'
-          ? 'Stopped'
-          : ms >= track.ms
-            ? 'Awaiting crossing'
-            : S.eng.status === 'paused'
-              ? 'Paused'
-              : c.virtualRival
-                ? 'Replay'
-                : 'Estimated'
+        S.eng.status === 'finished' ? 'Stopped' : ms >= track.ms ? 'Awaiting crossing' : S.eng.status === 'paused' ? 'Paused' : 'Estimated'
     };
   }
   function geometry(w: number, h: number, i: number, n: number) {

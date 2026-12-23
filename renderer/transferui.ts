@@ -24,23 +24,9 @@ const TR_GROUPS: [string, string[]][] = [
   ['Rallies', ['events']],
   ['Rulebooks and classes', ['rulebooks', 'raceclasses']],
   ['Stages', ['tracks']],
-  ['Race setups', ['racesetups']],
   ['Drivers', ['drivers']],
   ['Slot cars', ['slotcars', 'carmakers']],
   ['Teams', ['teams']],
-  [
-    'Systems',
-    [
-      'fuelrules',
-      'penaltysystems',
-      'damagesystems',
-      'tyrewearsystems',
-      'weathersystems',
-      'multiclasssystems',
-      'virtualrivalsystems',
-      'rotationsetups'
-    ]
-  ],
   ['Championships', ['championships']],
   ['Layouts and widgets', ['layouts', 'rowdesigns', 'chartdesigns', 'imagesets', 'customwidgets']],
   ['Sounds', ['audiosets']],
@@ -59,17 +45,8 @@ const ORDER_DEPS = [
   'chartdesigns',
   'imagesets',
   'audiosets',
-  'fuelrules',
-  'penaltysystems',
-  'damagesystems',
-  'tyrewearsystems',
   'raceclasses',
-  'multiclasssystems',
-  'virtualrivalsystems',
-  'weathersystems',
-  'rotationsetups',
   'customwidgets',
-  'racesetups',
   'championships',
   'sessions'
 ];

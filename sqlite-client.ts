@@ -208,21 +208,6 @@ class SqliteClient {
   changes(after: unknown, limit: unknown) {
     return this.request('changes', after, limit);
   }
-  homeStatistics(options: unknown) {
-    return this.request('homeStatistics', options);
-  }
-  homeSessions(options: unknown) {
-    return this.request('homeSessions', options);
-  }
-  raceSeason(options: unknown) {
-    return this.request('raceSeason', options);
-  }
-  raceCharts(ids: unknown) {
-    return this.request('raceCharts', ids);
-  }
-  raceInputs(options: unknown) {
-    return this.request('raceInputs', options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
     return this.request('editorRead', kind, entity, value);
   }

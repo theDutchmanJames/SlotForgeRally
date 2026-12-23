@@ -296,7 +296,7 @@ test('a night with a board on stages 1 to 3, a DS on 4, the key on 5: starts, li
   assert.deepEqual([of(4).inputs, of(4).outputs], ['lap line', 'no lights/power']);
   assert.deepEqual([of(5).inputs, of(5).outputs, of(5).keyNow], ['F5 is every beam', 'lights on the screen', true]);
   assert.deepEqual(sc.sources.map((p: Any) => [p.name, p.stages, p.state]), [['Hall board', [1, 2, 3], 'ok'], ['DS-200', [4], 'ok'], ['Keyboard', [5], 'ok']]); // prettier-ignore
-  assert.deepEqual(Src.light(settings, s.timing.stages).map((x: Any) => x.level), ['ok', 'ok', 'ok', 'ok', 'ok'], 'the Status Light says the same'); // prettier-ignore
+  assert.deepEqual(Src.views(settings, s.timing.stages).map((x: Any) => x.level), ['ok', 'ok', 'ok', 'ok', 'ok'], 'the Status Light says the same'); // prettier-ignore
   assert.match(Bar.pills(sc), /Hall board<\/b> Mega · COM3 · S1–3/);
   // the lights and the power of stage 2 are the board's; stage 5 has its lights on the screen
   s.commands(2, ['next', 'arm', 'start']);
@@ -336,7 +336,7 @@ test('a device that is lost and comes back during a run: the desk says it, the k
   const lost = s.scene(2).source(2);
   assert.deepEqual([lost.state, lost.text, lost.keyNow], ['bad', 'lost · F2 times it', true]);
   assert.equal(s.scene(2).sources[0].state, 'bad');
-  assert.equal(Src.light(settings, s.timing.stages)[1].level, 'bad');
+  assert.equal(Src.views(settings, s.timing.stages)[1].level, 'bad');
   go(1000);
   s.key(2);
   assert.equal(raw().length, 1);

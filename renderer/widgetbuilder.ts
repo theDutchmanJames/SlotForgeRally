@@ -9,10 +9,7 @@ const wbKinds = [
   ['imagerace', 'Image, race']
 ];
 const wbIsImage = (t: unknown) => t === 'imagelane' || t === 'imagerace';
-const wbVars = (t: string) =>
-  (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS).filter(
-    (v: string[]) => typeof RallyAdapt === 'undefined' || RallyAdapt.spec(v[0]) // (a rally: its own values; those of a lap race still work in an old widget)
-  );
+const wbVars = (t: string) => (t === 'textrace' || t === 'imagerace' ? Widgets.TEXT_RACE_VARS : Widgets.TEXT_LANE_VARS);
 const wbNew = () => ({
   name: '',
   type: 'textlane',
@@ -139,50 +136,10 @@ const WB_KIND_CARDS = {
   imagelane: ['square', 'Picture per driver', 'Changes with rules'],
   imagerace: ['square', 'Picture for the race', 'Changes with rules']
 };
-const WB_VAR_GROUPS = [
-  ['Driver', ['name', 'nickname', 'callsign', 'team', 'car', 'lane', 'driver', 'drivers']],
-  ['Position', ['position', 'gap', 'champ', 'leader', 'interval', 'classpos']],
-  ['Laps & times', ['lap', 'laps', 'laptime', 'last', 'best', 'avg', 'median', 'record', 'speed', 'speedreal', 'fastest', 'trackrecord']],
-  ['Fuel & tyres', ['fuel', 'fuelpct', 'tyre', 'pits', 'pit']],
-  ['Penalties & damage', ['penpoints', 'pentime', 'damage', 'damagelevel', 'repairs', 'failure', 'failures']],
-  ['Distance', ['distance', 'distleft', 'lapstogo']],
-  ['Race', ['timeleft', 'elapsed', 'flag', 'weather', 'session', 'track', 'heat', 'heats', 'time', 'clock']]
-];
-const wbGroupOf = (key: string) =>
-  (typeof RallyAdapt !== 'undefined' && RallyAdapt.spec(key)?.group) || (WB_VAR_GROUPS.find(g => g[1].includes(key)) || ['More'])[0];
-// Play a race (2.4.0): the sample race of the preview, k laps further on (every car its own pace, the fuel going down); returns how to put it back
-function wbPlayRace(st: any, k: number) {
-  // any: the sample race of the preview (Widgets' sample state, untyped)
-  const back: any[] = [], // any: a car of the sample race, and what it had before
-    now = st.now;
-  for (let l = 0; l < 8; l++) {
-    const c = st.carByLane?.(l);
-    if (!c || !Array.isArray(c.laps)) continue;
-    back.push([c, { n: c.laps.length, last: c.last, total: c.total, best: c.best, fuel: c.fuel }]);
-    const base = (c.best || 10200) * (1 + 0.011 * l);
-    for (let i = 0; i < k; i++) {
-      const lap = Math.round(base + 420 * Math.sin(i * 1.7 + l * 2.3) + 180 * Math.cos(i * 0.9));
-      c.laps.push(lap);
-      c.last = lap;
-      c.total = (c.total || 0) + lap;
-      c.best = Math.min(c.best || lap, lap);
-    }
-    if (typeof c.fuel === 'number') c.fuel = Math.max(0, c.fuel * Math.pow(0.965, k));
-  }
-  st.now += k * 10200;
-  return () => {
-    for (const [c, b] of back) {
-      c.laps.length = b.n;
-      Object.assign(c, { last: b.last, total: b.total, best: b.best, fuel: b.fuel });
-    }
-    st.now = now;
-  };
-}
-// the eight lane colours of the app (frame.js)
-const wbLaneColour = (i: number) => (typeof Frame !== 'undefined' && Frame.laneColour({ lane: i % 8 })) || '#2f9fc5';
+const wbGroupOf = (key: string) => RallyAdapt.spec(key)?.group || 'More';
 let wbVarCat = 'all',
-  wbPrevLane = 0,
-  wbPlay = 0, // (2.4.0: when Play a race started; 0 = the fixed samples)
+  wbPrevStage = 0, // the stage of the sample (0: the stage where the moment happens)
+  wbPlay = 0, // when Play started; 0 = the fixed sample
   wbPlayTimer = 0,
   wbPrevRO: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the preview)
 const WB_STAGE = { w: 1000, h: 562.5 };
@@ -205,28 +162,19 @@ function renderWidgetBuilderEditor(box: any) {
   };
   const preview = () => {
     const w = prevWidget(),
-      lane = d.type === 'textlane' || d.type === 'imagelane' ? wbPrevLane : 0,
       cw = Math.max(Widgets.MIN, Math.min(WB_STAGE.w - 40, Number(d.w) || 300)),
       ch = Math.max(Widgets.MIN, Math.min(WB_STAGE.h - 40, Number(d.h) || 60)),
-      colour = wbLaneColour(lane);
+      colour = '#2f9fc5';
     const ghosts =
       '<i class="wb-ghost" style="left:20px;top:20px;right:20px;height:70px"></i><i class="wb-ghost" style="right:20px;bottom:20px;width:300px;height:150px"></i><i class="wb-ghost" style="left:20px;right:340px;bottom:20px;height:80px"></i>';
     const sample = () => {
-      if (wbPlay && typeof WidgetPreview !== 'undefined' && typeof Timing !== 'undefined')
-        try {
-          const st = WidgetPreview.state({}, { scenario: 'race' }),
-            undo = wbPlayRace(st, Math.floor((Date.now() - wbPlay) / 1000) % 40);
-          let c;
-          try {
-            c = Timing.content({ ...w, lane }, st);
-          } finally {
-            undo(); // (the sample race is shared: it is put back as it was)
-          }
-          if (c && c.html !== undefined) return c.html;
-        } catch (e) {
-          /* the fixed sample */
-        }
-      return Widgets.sampleOf(Widgets.def(d.type), lane, w);
+      // Play: the moments of the sample rally one after the other, three seconds each
+      const past = wbPlay ? Date.now() - wbPlay : 0,
+        moments = RallyEditor.MOMENTS,
+        [, , moment, stage] = moments[wbPlay ? Math.floor(past / 3000) % moments.length : 2],
+        rallyState = RallyWidgets.sampleState(moment, wbPrevStage || stage);
+      rallyState.nowUs! += (past % 3000) * 1000;
+      return Widgets.sampleOf(Widgets.def(d.type), 0, { ...w, previewContext: { rallyState } } as SF.Widget);
     };
     const body = img
       ? `<div class="wbprev" style="width:100%;height:100%">${sample()}</div>`
@@ -246,11 +194,7 @@ function renderWidgetBuilderEditor(box: any) {
     `<select ${attr} aria-label="Variable">${vars.map(v => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>{${v[0]}} ${esc(v[1])}</option>`).join('')}</select>`;
   const pic = (src: string | undefined, attr: string, none: string) =>
     `${src ? `<img class="optimg" src="${esc(src)}" alt=""> ` : `<span class="muted">${none} </span>`}<input type="file" accept="image/*" ${attr}>${src ? ` <button class="btn" type="button" data-clr="${attr.replace(/^data-pic=/, '').replace(/"/g, '')}">Remove</button>` : ''}`;
-  const groups = [
-    ...(typeof RallyValues !== 'undefined' ? Object.keys(RallyValues.GROUPS) : []),
-    ...WB_VAR_GROUPS.map(g => g[0]),
-    'More'
-  ].filter(g => vars.some(v => wbGroupOf(v[0]) === g));
+  const groups = [...Object.keys(RallyValues.GROUPS), 'More'].filter(g => vars.some(v => wbGroupOf(v[0]) === g));
   if (wbVarCat !== 'all' && !groups.includes(wbVarCat)) wbVarCat = 'all';
   const textBody = `<section class="wb-fold"><header><strong>Text</strong><span>What should it say?</span></header><div class="wb-foldbody"><input id="wb-text" class="wb-textline" type="text" maxlength="200" value="${esc(d.text)}" aria-label="Text"><p class="wb-hint">Click a variable to put it where the cursor is. Type normal words around it.</p>
     <div class="wbvars"><nav class="wbv-cats" aria-label="Subjects"><input type="search" class="wbv-find" placeholder="Find a variable" aria-label="Find a variable"><button type="button" class="wbv-cat${wbVarCat === 'all' ? ' on' : ''}" data-wbcat="all">All</button>${groups
@@ -309,9 +253,9 @@ function renderWidgetBuilderEditor(box: any) {
   })}<div class="wb-cols"><div class="wb-set">${kinds}${img ? imgBody() : textBody}${sizeBody}</div>
     <aside class="wb-preview" aria-label="Preview"><header><strong>On the race screen</strong>${
       lanes
-        ? `<span class="wk-lanes" role="group" aria-label="Sample lane">${Array.from({ length: 8 }, (_, i) => `<button type="button" class="${i === wbPrevLane ? 'on' : ''}" style="--c:${wbLaneColour(i)}" aria-pressed="${i === wbPrevLane}" data-wblane="${i}" title="Lane ${i + 1}">${i + 1}</button>`).join('')}</span>`
+        ? `<span class="wk-lanes" role="group" aria-label="Stage of the sample">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n === wbPrevStage ? 'on' : ''}" aria-pressed="${n === wbPrevStage}" data-wbstage="${n}" title="Stage ${n}">${n}</button>`).join('')}</span>`
         : ''
-    }</header><div class="wb-screen"><div class="wb-stage" id="wb-prev">${preview()}</div></div><div class="wk-bar"><button type="button" class="btn" data-wbplay>${wbPlay ? '❚❚ Pause' : '▶ Play a race'}</button><span class="wb-hint">Sample values move like a real race.</span></div><p class="wb-hint">${
+    }</header><div class="wb-screen"><div class="wb-stage" id="wb-prev">${preview()}</div></div><div class="wk-bar"><button type="button" class="btn" data-wbplay>${wbPlay ? '❚❚ Pause' : '▶ Play a rally'}</button><span class="wb-hint">Sample values move like a real rally.</span></div><p class="wb-hint">${
       img ? 'The fixed picture, or the picture of the first rule that is true, with sample values.' : 'With sample values.'
     } The grey boxes stand for the rest of a layout, so you see how big your widget is. Colours and the exact place are set in the Layout Editor.</p></aside></div></div>`;
   const $ = (id: string) => document.getElementById(id),
@@ -327,7 +271,7 @@ function renderWidgetBuilderEditor(box: any) {
     const ro = (wbPrevRO = new ResizeObserver(() => ($('wb-prev') ? fitStage() : ro.disconnect())));
     ro.observe($('wb-prev').parentElement);
   }
-  // the lane of the sample, and the subjects and the search of the variables (they only show and hide; nothing in the widget changes)
+  // the stage of the sample, and the subjects and the search of the variables (they only show and hide; nothing in the widget changes)
   box._wbShow = show;
   clearInterval(wbPlayTimer);
   if (wbPlay)
@@ -343,11 +287,12 @@ function renderWidgetBuilderEditor(box: any) {
         wbPlay = wbPlay ? 0 : Date.now();
         return renderWidgetBuilderEditor(box);
       }
-      const l = ev.target.closest?.('[data-wblane]');
+      const l = ev.target.closest?.('[data-wbstage]');
       if (!l || !box._wbShow) return;
-      wbPrevLane = Number(l.dataset.wblane) || 0;
-      box.querySelectorAll('[data-wblane]').forEach((x: HTMLElement) => {
-        x.classList.toggle('on', x === l);
+      const n = Number(l.dataset.wbstage) || 0;
+      wbPrevStage = wbPrevStage === n ? 0 : n;
+      box.querySelectorAll('[data-wbstage]').forEach((x: HTMLElement) => {
+        x.classList.toggle('on', x === l && !!wbPrevStage);
         x.setAttribute('aria-pressed', String(x === l));
       });
       box._wbShow();

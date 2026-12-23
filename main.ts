@@ -454,7 +454,12 @@ async function createWindow() {
     }
   });
   win.on('closed', () => app.quit()); // closing the main window also closes the live screens
-  const screenReady = require('./startup-screen').waitForScreen({ win, ipcMain, app });
+  const screenReady = require('./startup-screen').waitForScreen({
+    win,
+    ipcMain,
+    app,
+    slow: () => startupFeedback?.status('This takes longer than usual. SlotForge Rally keeps trying.')
+  });
   try {
     await Promise.all([screenReady.ready, win.loadFile(path.join(__dirname, 'renderer', 'index.html'))]);
   } finally {
@@ -599,7 +604,8 @@ function tellMain(channel: string, ...payload: unknown[]): boolean {
 }
 // (what the page home of a live screen says; the rally storage is there after registerRallyHandlers)
 let rallyStorage: { read(kind: string, ...args: unknown[]): Promise<unknown> };
-const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext({ read: (kind: string, ...args: unknown[]) => rallyStorage.read(kind, ...args), openId: () => rallyHub.eventId() }); // prettier-ignore
+let homePicked = ''; // (the rally that is picked on Home)
+const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext({ read: (kind: string, ...args: unknown[]) => rallyStorage.read(kind, ...args), openId: () => rallyHub.eventId(), pickedId: () => homePicked }); // prettier-ignore
 let livePaused = false; // (Pause all playlists)
 function createLiveScreens() {
   const L = require('./livewindows'),
@@ -728,6 +734,15 @@ function registerLiveScreenHandlers() {
       rallyHub.push(m);
     })
   );
+  // the rally that is picked on Home
+  ipcMain.on(
+    'home:picked',
+    safe('home:picked', (e: Electron.IpcMainEvent, id: unknown) => {
+      if (!mainWin || mainWin.isDestroyed()) return;
+      own(e);
+      homePicked = typeof id === 'string' ? id.slice(0, 100) : '';
+    })
+  );
   // which rally is open, and the cars on its stages
   ipcMain.on(
     'rally:open',
@@ -843,15 +858,6 @@ function registerDatabaseHandlers() {
       throw error;
     }
   };
-  ipcMain.handle('db:home-statistics', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeStatistics(options))
-  );
-  ipcMain.handle('db:home-sessions', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeSessions(options))
-  );
-  ipcMain.handle('db:race-season', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceSeason(options)));
-  ipcMain.handle('db:race-charts', (_e: Electron.IpcMainInvokeEvent, ids: unknown) => catalogueRead(() => records.raceCharts(ids)));
-  ipcMain.handle('db:race-inputs', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceInputs(options)));
   ipcMain.handle('db:editor-read', (_e: Electron.IpcMainInvokeEvent, kind: unknown, entity: unknown, value: unknown) =>
     catalogueRead(() => records.editorRead(kind, entity, value))
   );

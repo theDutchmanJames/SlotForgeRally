@@ -96,31 +96,31 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
     items: {
       tracks: [{ id: track.id, name: 'Club Oval', lanes: 4 }],
       drivers: [{ id: 'd-new', name: 'Mila X.' }],
-      racesetups: [
-        { id: 'r1', name: 'Club night', track: track.id, sessionType: 'race' },
-        { id: 'r2', name: 'Other night', track: track.id, sessionType: 'race' }
+      championships: [
+        { id: 'r1', name: 'Club night', rounds: [{ id: 'one', track: track.id }], roster: [] },
+        { id: 'r2', name: 'Other night', rounds: [{ id: 'one', track: track.id }], roster: [] }
       ]
     }
   };
   const list = Transfer.matches(bundle, {
     tracks: mine.list('tracks'),
     drivers: mine.list('drivers'),
-    racesetups: mine.list('racesetups')
+    championships: mine.list('championships')
   });
   assert.deepEqual(
     list.map((m: BackupVaultTestMatch) => [m.e, m.title, m.match ? m.match.title : null, m.how]),
     [
       ['tracks', 'Club Oval', 'Club Oval', 'id'],
       ['drivers', 'Mila X.', null, ''],
-      ['racesetups', 'Club night', null, ''],
-      ['racesetups', 'Other night', null, '']
+      ['championships', 'Club night', null, ''],
+      ['championships', 'Other night', null, '']
     ]
   );
-  // the track replaces mine, the driver is skipped, one race setup is added: it links to my track
+  // the track replaces mine, the driver is skipped, one championship is added: it links to my track
   const p = Transfer.plan(
     bundle,
     list,
-    { [`tracks:${track.id}`]: 'replace', 'drivers:d-new': 'skip', 'racesetups:r2': 'skip' },
+    { [`tracks:${track.id}`]: 'replace', 'drivers:d-new': 'skip', 'championships:r2': 'skip' },
     () => 'new-' + Math.random().toString(36).slice(2)
   );
   assert.equal(p.skipped, 2);
@@ -132,9 +132,9 @@ test('import: what is already here (by identity, else by name), and Add a copy, 
   Transfer.apply(mine, p.bundle);
   mine.update(p.replace[0].e, p.replace[0].id, p.replace[0].row);
   assert.equal(mine.list('drivers').length, 0);
-  assert.equal(mine.list('racesetups').length, 1);
-  assert.equal(mine.list('racesetups')[0].track, track.id, 'the copy uses my track');
-  assert.equal(mine.list('racesetups')[0].id, p.bundle.keep.racesetups.r1, 'the id chosen beforehand');
+  assert.equal(mine.list('championships').length, 1);
+  assert.equal(mine.list('championships')[0].rounds[0].track, track.id, 'the copy uses my track');
+  assert.equal(mine.list('championships')[0].id, p.bundle.keep.championships.r1, 'the id chosen beforehand');
   assert.equal(mine.list('tracks')[0].surface, '');
   // all skipped: nothing to add
   const none = Transfer.plan(bundle, list, Object.fromEntries(list.map((m: BackupVaultTestMatch) => [m.e + ':' + m.id, 'skip'])));

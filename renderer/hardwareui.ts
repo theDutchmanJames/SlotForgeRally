@@ -166,8 +166,7 @@ async function tmPower(on: boolean) {
   }
   return ok;
 }
-// (2.4.0, "Sensor Bench") the Track power tab: the state, the switch, what a race does (the race setup chosen on Home), the relay
-let tmPowerSetup: SF.RaceSetup | null = null;
+// (2.4.0, "Sensor Bench") the Track power tab: the state, the switch, the relay
 function tmPowerDraw() {
   const el = typeof document !== 'undefined' && typeof document.getElementById === 'function' && document.getElementById('tmx-pw');
   if (!el || typeof TmMonitor === 'undefined') return;
@@ -175,29 +174,13 @@ function tmPowerDraw() {
     power: Trackmate.link.connected ? Trackmate.link.power : null,
     at: hw.powerAt,
     relayNC: tmSettings().relayNC,
-    open: hw.open,
-    setupName: tmPowerSetup ? tmPowerSetup.name : '',
-    setup: tmPowerSetup
+    open: hw.open
   });
 }
-async function tmPowerLoad() {
-  try {
-    const id = state.settings && state.settings.lastSetupId,
-      list = id && api.list ? await api.list('racesetups') : [];
-    tmPowerSetup = (list || []).find(x => x.id === id) || null;
-  } catch {
-    tmPowerSetup = null;
-  }
-  tmPowerDraw();
-}
 // the setup the Trackmate needs before it reports sensors: number of lanes, sensor type, debounce, start
-let tmRaceLanes = 0; // the lanes of the race that is open: a reconnect or "Send setup now" during that race tells the interface those, not the Lanes of the settings
-const tmUseLanes = (n: number) => {
-  tmRaceLanes = Number(n) > 0 ? Number(n) : 0;
-};
 const tmSetup: (lanes?: number) => Promise<boolean> = lanes => {
   const t = tmSettings();
-  return tmSend(Hardware.trackmateInit({ lanes: lanes || tmRaceLanes || t.lanes, closed: t.nc, debounce: t.deb }));
+  return tmSend(Hardware.trackmateInit({ lanes: lanes || t.lanes, closed: t.nc, debounce: t.deb }));
 };
 
 // bytes from the port -> whole messages for the monitor, and race events through Trackmate.link
@@ -484,7 +467,7 @@ function renderHardwareSettings(box: any) {
     <p class="muted">All eight sensors (A to H) are supported. The Trackmate only reports as many sensors as <em>Lanes</em> above (a race uses the lanes of its track), so set it to the number of sensors you have connected; the others are dimmed.</p>
     <p class="muted">The setup is sent every time the app connects and when a race opens. Change the sensor type if laps do not register.</p></div></details>
     <details class="tm-section" data-tm-section="monitor"><summary><i aria-hidden="true">⌁</i><strong>Live monitor</strong><span>Check what each sensor reports</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-mon">${typeof TmMonitor !== 'undefined' && hw.mon ? TmMonitor.html(hw.mon, { lanesOn: t.lanes, open: hw.open, now: performance.now(), wall: hw.wall }) : ''}</div></div></details>
-    <details class="tm-section" data-tm-section="power"><summary><i aria-hidden="true">ϟ</i><strong>Track power</strong><span>Relay control</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-pw">${typeof TmMonitor !== 'undefined' ? TmMonitor.powerHtml({ power: Trackmate.link.connected ? Trackmate.link.power : null, at: hw.powerAt, relayNC: t.relayNC, open: hw.open, setupName: tmPowerSetup ? tmPowerSetup.name : '', setup: tmPowerSetup }) : ''}</div></div></details>
+    <details class="tm-section" data-tm-section="power"><summary><i aria-hidden="true">ϟ</i><strong>Track power</strong><span>Relay control</span><b aria-hidden="true">⌄</b></summary><div class="tm-content"><div class="tmx" id="tmx-pw">${typeof TmMonitor !== 'undefined' ? TmMonitor.powerHtml({ power: Trackmate.link.connected ? Trackmate.link.power : null, at: hw.powerAt, relayNC: t.relayNC, open: hw.open }) : ''}</div></div></details>
     <details class="tm-section" data-tm-section="advanced"><summary><i aria-hidden="true">⚙</i><strong>Advanced connection</strong><span>Serial settings and data log</span><b aria-hidden="true">⌄</b></summary><div class="tm-content">
       <div class="row"><button class="btn" id="hw-hid" ${can.hid ? '' : 'disabled'}>Find a USB (HID) device</button>
         <label>Speed (baud) <select id="hw-baud">${bauds.map(b => `<option${b === hw.baud ? ' selected' : ''}>${b}</option>`).join('')}</select></label>
@@ -594,7 +577,7 @@ function renderHardwareSettings(box: any) {
   // (2.4.0, "Sensor Bench") the Live monitor and the Track power tab: drawn now, then by themselves
   tmMonDraw();
   tmMonTick();
-  tmPowerLoad();
+  tmPowerDraw();
   if (box.addEventListener && !box._tmx) {
     box._tmx = true;
     box.addEventListener('click', async (ev: SF.DomEventOn<HTMLElement, MouseEvent>) => {

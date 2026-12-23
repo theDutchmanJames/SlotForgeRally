@@ -7,7 +7,6 @@ const { DatabaseSync } = require('node:sqlite');
 const { code } = require('./source.cjs');
 const LAP_FILES = [
   'sqlite-bulk.js',
-  'sqlite-dashboard.js',
   'sqlite-records.js',
   'sqlite-store.js',
   'sqlite-working.js'

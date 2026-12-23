@@ -239,7 +239,7 @@ test('the three lights of a rally: Timing, Next, Network', () => {
   assert.deepEqual(net({}), ['off', 'off'], 'not shared, no screen: a choice');
   assert.deepEqual(net({ on: true, error: 'port in use', backup: { on: true, ok: false } }), ['warn', 'warn', 'off']);
   const rally = { name: 'Night 3', running: false, stages: 3, timed: 2, timing, next: F.checks(sc, 'running'), network: Check.network({ on: true, screens: ['Screen 2'], now: 0 }), foot: '16 drivers' }, // prettier-ignore
-    c = RC.build({ rally });
+    c = RC.build(rally);
   assert.deepEqual(c.lights, { timing: 'bad', race: 'warn', sharing: 'ok' });
   assert.match(RC.lightsHtml(c, false), /aria-label="Status: Timing: needs you, Next: good to know, Network: ready"><em>Not ready<\/em>/);
   assert.deepEqual(
@@ -247,7 +247,7 @@ test('the three lights of a rally: Timing, Next, Network', () => {
     ['timing', 'race', 'sharing']
   );
   has(RC.panelHtml(c), 'Timing · 3 stages', '2 of 3 timed', 'S1 finish', '16 drivers');
-  assert.equal(RC.build({ rally: { ...rally, name: '', timing: [], next: F.checks(null, null) } }).word, 'No rally');
+  assert.equal(RC.build({ ...rally, name: '', timing: [], next: F.checks(null, null) }).word, 'No rally');
 });
 export type {};
 test('the next round of a championship: 19:00 and the stages of the last rally, unless something else is chosen', () => {

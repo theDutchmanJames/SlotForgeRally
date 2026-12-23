@@ -195,11 +195,6 @@ contextBridge.exposeInMainWorld(
     voiceFile: q => call('voices:file', q), // a sentence of the computer voice as a sound, for a speaker of its own ('' = not possible)
     list: entity => call('db:list', entity),
     getRecord: (entity, id) => call('db:get', entity, id),
-    homeStatistics: options => catalogueCall('db:home-statistics', options),
-    homeSessions: options => catalogueCall('db:home-sessions', options),
-    raceSeason: options => catalogueCall('db:race-season', options),
-    raceCharts: ids => catalogueCall('db:race-charts', ids),
-    raceInputs: options => catalogueCall('db:race-inputs', options),
     editorRead: (kind, entity, value) => catalogueCall('db:editor-read', kind, entity, value),
     referencePage: (entity, options) => catalogueCall('db:reference-page', entity, options),
     referenceDetails: (entity, ids, revision) => catalogueCall('db:reference-details', entity, ids, revision),
@@ -317,6 +312,7 @@ contextBridge.exposeInMainWorld(
     },
     // (a live window: its own settings, and what it shows now)
     screenMine: () => call('screens:mine'),
+    homePicked: id => ipcRenderer.send('home:picked', id), // the rally that is picked on Home ('': none), for the page home of a live screen
     screenNext: () => call('screens:next'), // the next rally, for the page home of a live screen
     screenShown: shown => ipcRenderer.send('screens:shown', shown),
     onScreenSet: f => {

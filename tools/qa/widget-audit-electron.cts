@@ -1,7 +1,7 @@
 const { app } = require('electron');
 const fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../..');
-const out = path.resolve(__dirname, '../../../outputs/code-audit');fs.mkdirSync(out,{recursive:true});
+const out = require('./pictures.cjs').folder('widget-audit');fs.mkdirSync(out,{recursive:true});
 const data = path.join(root, '.tmp-test/audit-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); let done = false;
@@ -13,8 +13,8 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
     try {
       await wait(600); win.setMinimumSize(0, 0); win.setContentSize(1200, 900); win.showInactive();
       const result = await win.webContents.executeJavaScript(`(async()=>{
-        const d={ratioW:16,ratioH:9,radius:14,laneColorStyle:'side',laneColors:[{bg:'#2fafd7',text:'#fff'}],widgets:[]};
-        const variants=[['Default left',{}],['Top',{laneColorStyle:'top'}],['Right',{laneColorStyle:'right'}],['Border off',{borderMode:'off'}],['Custom border',{borderMode:'custom',borderColor:'#ff0099'}],['Zero border',{borderWidth:0}],['Transparency 30%',{transparency:30}],['Square corners',{radius:0}]];
+        const d={ratioW:16,ratioH:9,radius:14,widgetAppearance:{accent:'lane',edge:'left'},laneColors:[{bg:'#2fafd7',text:'#fff'}],widgets:[]};
+        const variants=[['Default left',{}],['Top',{appearance:{edge:'top'}}],['Right',{appearance:{edge:'right'}}],['Border off',{borderMode:'off'}],['Custom border',{borderMode:'custom',borderColor:'#ff0099'}],['Zero border',{borderWidth:0}],['Transparency 30%',{transparency:30}],['Square corners',{radius:0}]];
         variants.forEach(([label,extra],i)=>d.widgets.push({...Widgets.newWidget('laptime',0,20+(i%4)*245,40+Math.floor(i/4)*145),w:225,h:100,title:label,opt:{stageFrom:'fixed',stageNo:4},...extra}));
         state.editing={draft:d,sel:[],drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[]};
         document.body.innerHTML='<main style="padding:20px"><h2>Production stripe audit — identical settings, editor vs live</h2><h3>Layout Editor</h3><div id="editor-audit" class="canvas" style="width:1100px;height:340px"></div><h3>Live renderer</h3><div id="live-audit" class="canvas" style="width:1100px;height:340px"></div></main>';
@@ -36,9 +36,9 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       fs.writeFileSync(path.join(out,'stripes-repaired.png'),(await win.webContents.capturePage()).toPNG());
       const rows = await win.webContents.executeJavaScript(`(async()=>{
         document.body.innerHTML='<main style="padding:20px"><h2>Leaderboard row stripes</h2><div id="rows-probe" style="width:1000px;container-type:inline-size"></div><h2>Classic leaderboard stripes</h2><div id="classic-probe" style="width:1000px;container-type:inline-size"></div></main>';
-        const layout={laneColorStyle:'side',laneColors:[{bg:'#2fafd7',text:'#fff'},{bg:'#e5484d',text:'#fff'}]};
-        document.getElementById('rows-probe').innerHTML=Rows.sampleHtml({...Rows.defaultDesign(),states:false},2,[],{laneColorStyle:'side',layout});
-        document.getElementById('classic-probe').innerHTML=Widgets.sampleOf(Widgets.def('leaderboard'),0,{...Widgets.newWidget('leaderboard',null),laneColorStyle:'side',previewLayout:layout});
+        const layout={laneColors:[{bg:'#2fafd7',text:'#fff'},{bg:'#e5484d',text:'#fff'}]};
+        document.getElementById('rows-probe').innerHTML=Rows.sampleHtml({...Rows.defaultDesign(),states:false},2,[],{layout});
+        document.getElementById('classic-probe').innerHTML=Widgets.sampleOf(Widgets.def('leaderboard'),0,{...Widgets.newWidget('leaderboard',null),previewLayout:layout});
         const boards=['rows-probe','classic-probe'].map(id=>[...document.querySelectorAll('#'+id+' .rrow')].filter(x=>/Pieter Jansen|Sanne de Vries/.test(x.textContent)).length);return {boards,stripes:[...document.querySelectorAll('[class*="lcstripe"]')].map(el=>{const s=getComputedStyle(el),a=getComputedStyle(el,'::after');return {tag:el.tagName,classes:el.className,left:s.borderLeftWidth,leftColor:s.borderLeftColor,bg:s.backgroundImage,after:a.content,afterBackground:a.backgroundImage,afterLeft:a.borderLeftWidth};})};
       })()`);
       // A row of a rally is a car, and a car has no lane: the boards show the cars of the event, without the stripe of a lane.
@@ -56,7 +56,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       if(palette.left.length)throw Error('Removed widgets are still in the palette: '+palette.left.join());
       if(palette.blank.length)throw Error('Widgets without a sample: '+palette.blank.join());
       fs.writeFileSync(path.join(out,'palette.json'),JSON.stringify(palette.groups,null,2));
-      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('STRIPES CAPTURED, NO REMOVED WIDGET IN THE PALETTE');app.quit();
+      if(result.live.some((x: { leftWidth: string; topWidth: string; rightWidth: string })=>parseFloat(x.leftWidth)+parseFloat(x.topWidth)+parseFloat(x.rightWidth)<=0))throw Error('Missing live stripe');console.log('STRIPES CAPTURED, NO REMOVED WIDGET IN THE PALETTE');require('./qa-completion.cts').complete();app.quit();
     } catch(e) { console.error(e); app.exit(1); }
   });
 });

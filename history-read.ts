@@ -1,8 +1,7 @@
 'use strict';
 const C = require('./catalogue-read'),
   Stats = require('./renderer/stats'),
-  CarStats = require('./renderer/carstats'),
-  Rival = require('./renderer/virtualrival');
+  CarStats = require('./renderer/carstats');
 const TRACK = [
   'id',
   'name',
@@ -30,9 +29,23 @@ function noMedia(value: unknown): any {
     return Object.fromEntries(Object.entries(value).map(([k, v]): [string, unknown] => [k, noMedia(v)]));
   return value;
 }
+// the classification of a race that had virtual rivals, which was saved beside the standings of the cars
+function classified(session: any): SF.Standing[] {
+  // any: a saved session: its rival classification is read as it is
+  if (!session.rivalClassification?.length) return session.standings || [];
+  return session.rivalClassification
+    .map((row: { virtualRival?: boolean; physicalPos?: number | null; pos: number | string; driverId?: string }) => {
+      const source = (row.virtualRival ? session.virtualRivals : session.standings) || [];
+      const result = source.find((x: SF.Standing) =>
+        !row.virtualRival && row.physicalPos != null ? x.pos === row.physicalPos : x.driverId === row.driverId
+      );
+      return result ? { ...result, pos: row.pos } : null;
+    })
+    .filter(Boolean);
+}
 function summary(s: SF.Session) {
   s = { ...s, standings: Array.isArray(s.standings) ? s.standings : [] };
-  const winner = (Rival.savedStandings(s) || []).find((x: SF.Standing) => x.pos === 1) || (s.standings || [])[0];
+  const winner = classified(s).find((x: SF.Standing) => x.pos === 1) || (s.standings || [])[0];
   return {
     ...pick(s, ['id', 'date', 'setupName', 'sessionType', 'trackId', 'trackName', 'champ']),
     standings: winner ? [pick(winner, ['pos', 'driverId', 'driverName', 'carName', 'best', 'laps', 'total', 'dq', 'retired'])] : [],

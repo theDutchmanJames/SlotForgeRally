@@ -147,11 +147,6 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
   }
 }
 for (const name of [
-  'homeStatistics',
-  'homeSessions',
-  'raceSeason',
-  'raceCharts',
-  'raceInputs',
   'editorRead',
   'referencePage',
   'referenceDetails',

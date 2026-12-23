@@ -20,10 +20,17 @@ test('the hash and the generator are the published ones', () => {
   assert.equal(R.fnv1a('foobar'), 0xbf9cf968);
   // mulberry32, and a draw is its first number for the hash of the key
   assert.equal(R.draw(1, 'wx', 2, 'x'), R.mulberry32(R.fnv1a('1|wx|2|x'))());
-  // the generator the app already has (weather.ts) gives the same numbers
+  // the numbers of the published generator, written out (SlotForge Timing gives the same)
   const a = R.mulberry32(48213),
-    b = require('../renderer/heats.js').makeRng(48213);
-  assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
+    b = (function* (s: number) {
+      for (;;) {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        yield ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+    })(48213);
+  for (let i = 0; i < 3; i++) assert.equal(a(), b.next().value);
 });
 
 test('different kinds give independent draws', () => {

@@ -149,8 +149,11 @@ const RallyCallsLib = (function (root: any) {
   const stageVars = (s: SF.RallyFrameStage | null | undefined): Vars =>
     s ? { stage: s.stage, stagename: s.name, group: s.group || '' } : {};
 
+  const RAIN = new Set(['wet', 'heavyRain']);
+  const spokenName = (names: Record<string, SF.AudioName>, id: string | null | undefined, name: string): string => (node ? require!('./audiobooth.js') : root.AudioBooth).spoken(names, id, name); // prettier-ignore
+
   // ---- the commentator ----
-  type Item = { id: string; vars: Vars; stage: number; atUs: number };
+  type Item = { id: string; vars: Vars; stage: number; atUs: number; facts: SF.SoundFacts };
   type Options = {
     /** the rally now */
     frame: () => Frame | null;
@@ -158,15 +161,75 @@ const RallyCallsLib = (function (root: any) {
     set?: SF.AudioSet | null;
     on?: () => boolean;
     /** says a call: Sound.say (replaced in tests); gives null when the set does not say it */
-    say?: (set: SF.AudioSet, id: string, vars: Vars) => unknown;
+    say?: (set: SF.AudioSet, id: string, vars: Vars, facts?: SF.SoundFacts) => unknown;
+    /** the driver of an entry in the Database: for a name as the set says it, and for the lines that are for one driver */
+    driverOf?: (entryId: string) => string | null | undefined;
+    /** a moment for the ambient sounds: Sound.ambientFor (replaced in tests) */
+    sound?: (set: SF.AudioSet, moment: string, vars: Vars, facts: SF.SoundFacts) => unknown;
   };
+  // the states in which a car is under way on its stage
+  const DRIVES = ['Practice', 'Countdown', 'JumpStart', 'Running'];
   const HOLD_US = 20 * 1000000; // (what waited longer than this for the lights is old news)
   function create(o: Options) {
     let set = o.set || defaultSet(),
       cfg = clean((set as { rally?: unknown }).rally),
       was: Frame | null = null,
-      held: Item[] = [];
+      held: Item[] = [],
+      loops: Record<string, string> = {}; // what the background sounds were told last
+    const outs: Record<string, number> = {}; // when a car was last told to be out
     const by = () => String(set.driverBy || 'name');
+    // a car in words: its driver as this set says the name (written as it sounds, or the mark of a recording)
+    const car = (f: Frame, id: string | null | undefined): Vars => {
+      const v = carVars(f, id, by()),
+        names = (set as { names?: Record<string, SF.AudioName> }).names;
+      return id && v.driver && names && o.driverOf ? { ...v, driver: spokenName(names, o.driverOf(id), String(v.driver)) } : v;
+    };
+    // what the conditions of a line ask: who it is, the place in the rally, the time, the gap to the car in front
+    function factsOf(f: Frame, id: string | null | undefined, us?: number): SF.SoundFacts {
+      if (!id) return {};
+      const rows = f.standings.overall.filter(r => r.pos !== null && !r.block),
+        i = rows.findIndex(r => r.entryId === id),
+        r = rows[i],
+        up = rows[i - 1],
+        place = r?.pos ?? undefined;
+      return { driverId: o.driverOf?.(id) || '', ...(place ? { place } : {}), ...(us !== undefined ? { time: us / 1000 } : {}), ...(up && r.totalUs != null && up.totalUs != null ? { gap: (r.totalUs - up.totalUs) / 1000 } : {}) }; // prettier-ignore
+    }
+    // a moment for the ambient sounds: they do not wait for the lights, and play whether or not a call is said
+    function sound(moment: string, f: Frame, id?: string | null) {
+      if (o.on && !o.on()) return;
+      // (a car that is out can be told twice: by its desk or a notice, and by its damage)
+      if (moment === 'out') {
+        const was = outs[id || ''];
+        if (was !== undefined && Math.abs(f.at.us - was) < 10000000) return;
+        outs[id || ''] = f.at.us;
+      }
+      const v = id ? { ...carVars(f, id, by()) } : {};
+      try {
+        if (o.sound) o.sound(set, moment, v, factsOf(f, id));
+        else if (!o.say) Say().ambientFor(set, moment, v, factsOf(f, id));
+      } catch (e) {
+        console.error('An ambient sound:', e); // (a sound problem never stops the rally)
+      }
+    }
+    // the background sounds follow how it is now: the first look starts them, and so does another set, or the voice that comes on again
+    function background(f: Frame) {
+      if (o.on && !o.on()) return hush();
+      const over = f.event.stamp === 'final',
+        tell = (kind: string, now: string) => {
+          if (loops[kind] !== now) sound((loops[kind] = now), f);
+        };
+      tell('road', over ? 'final' : desksOf(f).some(s => DRIVES.includes(s.state)) ? 'underway' : 'quiet');
+      const slot = f.slot?.n || 1,
+        sky = over ? [] : (f.game?.weather || []).map(w => w.slots[slot - 1]?.state).filter(Boolean);
+      if (over || (!sky.length && !loops.wet)) return;
+      tell('wet', sky.some(w => RAIN.has(w)) ? 'wet' : 'notwet');
+      tell('dry', sky.length && sky.every(w => w === 'dry') ? 'dryall' : 'notdry');
+    }
+    function hush() {
+      if (!Object.keys(loops).length) return;
+      loops = {};
+      if (!o.say) Say().ambientStop();
+    }
     const dp = () => Number((set as { spokenDecimals?: number }).spokenDecimals) || 2;
     // (two cars on one stage: each lane by itself)
     const desksOf = (f: Frame) => f.stages.flatMap(s => s.lanes || [s]);
@@ -180,16 +243,16 @@ const RallyCallsLib = (function (root: any) {
       const lines = say ? (call?.lines || []).map((l: SF.AudioLine) => (l.text && !/\{stage(name)?\}/.test(l.text) ? { ...l, text: `Stage {stage}. ${l.text}` } : l)) : call?.lines; // prettier-ignore
       return { ...set, ...(speaker ? { sink: speaker } : {}), calls: { ...set.calls, [id]: { ...call, lines } } } as SF.AudioSet;
     }
-    function tell(id: string, vars: Vars, stage: number, f: Frame): boolean {
+    function tell(id: string, vars: Vars, stage: number, f: Frame, facts: SF.SoundFacts = {}): boolean {
       if (o.on && !o.on()) return false;
       if (cfg.quiet && counting(f)) {
         // (one call of a kind waits per stage: the newest)
         held = held.filter(x => x.id !== id || x.stage !== stage);
-        held.push({ id, vars, stage, atUs: f.at.us });
+        held.push({ id, vars, stage, atUs: f.at.us, facts });
         return true;
       }
       const s = withStage(id, f, stage);
-      return !!(o.say ? o.say(s, id, vars) : Say().say(s, id, vars));
+      return !!(o.say ? o.say(s, id, vars, facts) : Say().say(s, id, vars, null, undefined, facts));
     }
     const enabled = (id: string) => (set.calls?.[id] ? set.calls[id].on !== false : !!CALLS.find(x => x.id === id)?.defaultOn);
 
@@ -198,19 +261,22 @@ const RallyCallsLib = (function (root: any) {
       const f = o.frame();
       if (!f) return;
       const at = (n: SF.RallyNotice) => desksOf(f).find(s => s.stage === n.stage && !!n.entryId && s.run?.entryId === n.entryId) || f.stages.find(s => s.stage === n.stage), // prettier-ignore
-        vars = (n: SF.RallyNotice): Vars => ({ ...stageVars(at(n)), ...carVars(f, n.entryId, by()) });
+        vars = (n: SF.RallyNotice): Vars => ({ ...stageVars(at(n)), ...car(f, n.entryId) });
       const ONE: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'rcall', calledAgain: 'rcallagain', practiceDone: 'rready', green: 'rgo', jumpStart: 'rjump', maxTime: 'rmaxtime', rerunGiven: 'rrerun', marshalStop: 'rmarshal' }; // prettier-ignore
+      const MOMENT: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'called', green: 'green', jumpStart: 'jump', maxTime: 'out', marshalStop: 'marshal', finished: 'finish', fastestOnStage: 'best' }; // prettier-ignore
       for (const n of notices) {
         const id = ONE[n.kind];
-        if (id) tell(id, vars(n), n.stage, f);
+        if (id) tell(id, vars(n), n.stage, f, factsOf(f, n.entryId));
+        const heard = MOMENT[n.kind];
+        if (heard) sound(heard, f, n.entryId);
         if (n.kind === 'called') {
           const next = at(n)?.next.find(x => x !== n.entryId);
-          if (next && enabled('rnext')) tell('rnext', { ...stageVars(at(n)), ...carVars(f, next, by()) }, n.stage, f);
+          if (next && enabled('rnext')) tell('rnext', { ...stageVars(at(n)), ...car(f, next) }, n.stage, f, factsOf(f, next));
         }
         if (n.kind === 'maxTimeWarning') {
           const s = at(n),
             left = s?.run?.clock.startUs != null ? Math.round((s.run.clock.startUs + s.maxUs - f.at.us) / 1000000) : 0;
-          if (left > 0) tell('rmaxwarn', { ...vars(n), seconds: left }, n.stage, f);
+          if (left > 0) tell('rmaxwarn', { ...vars(n), seconds: left }, n.stage, f, factsOf(f, n.entryId));
         }
         if (n.kind === 'slotLate') {
           const min = at(n)?.lateMin;
@@ -223,11 +289,13 @@ const RallyCallsLib = (function (root: any) {
           s = at(n),
           r = s?.run?.entryId === n.entryId ? s?.run?.result : s?.last?.entryId === n.entryId ? s?.last : null;
         const true_: Record<string, boolean> = { rrecord: !!r?.record, rstagebest: same('fastestOnStage'), rclassbest: same('fastestInClass'), rpb: !!r?.pb, rtime: true }; // prettier-ignore
+        if (r?.record && !same('fastestOnStage')) sound('best', f, n.entryId);
         const id = NEWS.find(x => true_[x] && enabled(x));
         if (!id) continue;
-        tell(id, { ...vars(n), time: spokenTime(n.us, dp()), ...(n.pos ? { position: n.pos } : {}), ...(n.classPos ? { classposition: n.classPos } : {}), ...(n.gapUs !== undefined ? { gap: spokenGap(n.gapUs) } : {}) }, n.stage, f); // prettier-ignore
+        tell(id, { ...vars(n), time: spokenTime(n.us, dp()), ...(n.pos ? { position: n.pos } : {}), ...(n.classPos ? { classposition: n.classPos } : {}), ...(n.gapUs !== undefined ? { gap: spokenGap(n.gapUs) } : {}) }, n.stage, f, factsOf(f, n.entryId, n.us)); // prettier-ignore
       }
       const moves = notices.filter(n => n.kind === 'slotStarted' && n.group);
+      if (moves.length) sound('slot', f);
       if (moves.length) tell('rslot', { slot: moves[0].slot ?? f.slot?.n ?? '', groups: moves.map(n => `Group ${n.group} to stage ${n.stage}, ${at(n)?.name || ''}`).join('. ') }, 0, f); // prettier-ignore
     }
 
@@ -243,18 +311,39 @@ const RallyCallsLib = (function (root: any) {
         const p = a.cars[id];
         if (!p) continue;
         const now = desksOf(f).find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
-          say = (call: string, stage: number, more: Vars = {}) => tell(call, { ...stageVars(f.stages.find(s => s.stage === stage)), ...carVars(f, id, by()), ...more }, stage, f); // prettier-ignore
-        if (c.puncture && c.puncture.stage !== p.puncture?.stage) say('rpuncture', c.puncture.stage);
-        if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) say('rdry', c.fuel.used?.stage ?? now);
+          say = (call: string, stage: number, more: Vars = {}) => tell(call, { ...stageVars(f.stages.find(s => s.stage === stage)), ...car(f, id), ...more }, stage, f, factsOf(f, id)); // prettier-ignore
+        if (c.puncture && c.puncture.stage !== p.puncture?.stage) {
+          say('rpuncture', c.puncture.stage);
+          sound('puncture', f, id);
+        }
+        if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) {
+          say('rdry', c.fuel.used?.stage ?? now);
+          sound('dry', f, id);
+        }
         const level = (part: string) => p.damage?.parts.find(x => x.part === part)?.level || 0,
           worse = (c.damage?.parts || []).filter(x => x.level > level(x.part));
         if (c.damage?.out && !p.damage?.out) {
           const broken = c.damage.parts.find(x => x.level >= 3);
+          sound('out', f, id);
           if (broken) say('rbroken', now, { part: broken.name.toLowerCase() });
-        } else for (const x of worse) say('rdamage', now, { part: x.name.toLowerCase() });
+        } else if (worse.length) {
+          sound('damage', f, id);
+          for (const x of worse) say('rdamage', now, { part: x.name.toLowerCase() });
+        }
         const s = c.service,
           was = p.service;
-        if (s?.open && !(was?.open && was.loop === s.loop)) say('rservice', 0);
+        if (s?.open && !(was?.open && was.loop === s.loop)) {
+          say('rservice', 0);
+          sound('service', f, id);
+        }
+        if (was?.open && !(s?.open && s.loop === was.loop)) {
+          // (what was done, as the card said it)
+          const done = s?.loop === was.loop ? s : was;
+          if (done.min.fuel > 0) sound('refuelled', f, id);
+          if (done.min.tyres > 0) sound('tyres', f, id);
+          if (done.repairs.length) sound('repaired', f, id);
+          sound('serviceend', f, id);
+        }
         if (s && !s.open && s.lateMin && was?.open && was.loop === s.loop) say('rservicelate', 0, { minutes: s.lateMin });
       }
       const slotOf = (x: Frame) => x.slot?.n || 1,
@@ -265,6 +354,7 @@ const RallyCallsLib = (function (root: any) {
           now = at(f, s.stage, slotOf(f)),
           next = at(f, s.stage, slotOf(f) + 1),
           then = at(old, s.stage, slotOf(old) + 1);
+        if (before && now && !RAIN.has(before.state) && RAIN.has(now.state)) sound('rain', f);
         if (before && now && before.text !== now.text) tell('rweather', { ...v, weather: weatherWord(now) }, s.stage, f);
         // (what comes next is said once: at the start of a slot, or when the Director changes it)
         if (now && next && next.text !== now.text && (slotOf(old) !== slotOf(f) || then?.text !== next.text))
@@ -281,22 +371,30 @@ const RallyCallsLib = (function (root: any) {
       if (held.length && !counting(f)) {
         const now = held.filter(x => f.at.us - x.atUs < HOLD_US);
         held = [];
-        now.forEach(x => tell(x.id, x.vars, x.stage, f));
+        now.forEach(x => tell(x.id, x.vars, x.stage, f, x.facts));
       }
+      background(f);
       // (the first look, or another event: nothing is news)
       if (!old || old === f || old.event.id !== f.event.id) return;
       for (const s of desksOf(f)) {
         const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane);
         if (!b || b.change.n === s.change.n) continue;
-        const v = { ...stageVars(s), ...carVars(f, s.run?.entryId, by()) };
+        const v = { ...stageVars(s), ...car(f, s.run?.entryId) },
+          who = s.run?.entryId,
+          facts = factsOf(f, who);
+        if (s.state === 'Countdown' && b.state !== 'Countdown') sound('lights', f, who);
         if (s.change.kind === 'closed') tell('rclosed', stageVars(s), s.stage, f);
-        if (s.change.kind === 'dnf') tell('rdnf', v, s.stage, f);
-        if (s.change.kind === 'practice') tell('rpractice', v, s.stage, f);
+        if (s.change.kind === 'dnf') {
+          tell('rdnf', v, s.stage, f, facts);
+          sound('out', f, who);
+        }
+        if (s.change.kind === 'practice') tell('rpractice', v, s.stage, f, facts);
         if (s.change.kind === 'split' && s.run) {
           const p = s.run.points.filter(x => x.state === 'done').pop();
-          if (s.type !== 'pointToPoint' && s.run.laps > 1 && p?.kind === 'lap' && s.run.lap === s.run.laps && enabled('rlastlap'))
-            tell('rlastlap', v, s.stage, f); // prettier-ignore
-          else if (p?.gapUs != null) tell('rsplit', { ...v, split: p.label, gap: spokenGap(p.gapUs) }, s.stage, f);
+          const last = s.type !== 'pointToPoint' && s.run.laps > 1 && p?.kind === 'lap' && s.run.lap === s.run.laps;
+          sound(last ? 'lastlap' : 'split', f, who);
+          if (last && enabled('rlastlap')) tell('rlastlap', v, s.stage, f, facts);
+          else if (p?.gapUs != null) tell('rsplit', { ...v, split: p.label, gap: spokenGap(p.gapUs) }, s.stage, f, facts);
         }
       }
       played(old, f);
@@ -309,7 +407,7 @@ const RallyCallsLib = (function (root: any) {
         const r = f.standings.overall.find(x => x.entryId === id),
           b = second(cls);
         return {
-          ...carVars(f, id, by()),
+          ...car(f, id),
           total: spokenTime(r?.totalUs, dp()),
           ...(b?.gapUs ? { gap: Ann().speakGap(b.gapUs / 1000) } : {})
         };
@@ -317,22 +415,29 @@ const RallyCallsLib = (function (root: any) {
       const final = f.event.stamp === 'final' && old.event.stamp !== 'final',
         a = lead(old),
         b = lead(f);
-      if (a && b && a !== b && !final) tell('rleader', leaderVars(b), 0, f);
+      if (a && b && a !== b && !final) {
+        tell('rleader', leaderVars(b), 0, f, factsOf(f, b));
+        sound('leader', f, b);
+      }
       if (!final)
         for (const k of f.classes) {
           const x = lead(old, k.id),
             y = lead(f, k.id);
-          if (x && y && x !== y && y !== b) tell('rclassleader', leaderVars(y, k.id), 0, f);
+          if (x && y && x !== y && y !== b) tell('rclassleader', leaderVars(y, k.id), 0, f, factsOf(f, y));
         }
-      if (f.event.runs === f.event.runsOf && f.event.runs > 0 && old.event.runs < old.event.runsOf)
+      if (f.event.runs === f.event.runsOf && f.event.runs > 0 && old.event.runs < old.event.runsOf) {
         tell('rdone', { event: f.event.name }, 0, f);
+        sound('over', f);
+      }
       if (final) {
-        const top = f.standings.overall.filter(r => r.pos !== null && !r.block).slice(0, 3).map(r => carVars(f, r.entryId, by()).driver); // prettier-ignore
-        if (b) tell('rfinal', { event: f.event.name, ...leaderVars(b) }, 0, f);
+        const top = f.standings.overall.filter(r => r.pos !== null && !r.block).slice(0, 3).map(r => car(f, r.entryId).driver); // prettier-ignore
+        if (b) tell('rfinal', { event: f.event.name, ...leaderVars(b) }, 0, f, factsOf(f, b));
+        if (b) sound('winner', f, b);
+        if (top.length === 3) sound('podium', f);
         if (top.length === 3) tell('rpodium', { first: top[0], second: top[1], third: top[2] }, 0, f);
         for (const k of f.classes) {
           const w = lead(f, k.id);
-          if (w) tell('rclasswinner', leaderVars(w, k.id), 0, f);
+          if (w) tell('rclasswinner', leaderVars(w, k.id), 0, f, factsOf(f, w));
         }
       }
     }
@@ -344,7 +449,7 @@ const RallyCallsLib = (function (root: any) {
         const f = o.frame();
         if (!f) return false;
         const s = f.stages.find(x => x.stage === stage);
-        return tell(id, { ...stageVars(s), ...(s ? carVars(f, s.run?.entryId, by()) : {}), ...vars }, stage, f);
+        return tell(id, { ...stageVars(s), ...(s ? car(f, s.run?.entryId) : {}), ...vars }, stage, f, factsOf(f, s?.run?.entryId));
       },
       /** a sentence of its own, whatever calls are on */
       free: (text: string) => {
@@ -357,7 +462,10 @@ const RallyCallsLib = (function (root: any) {
         const f = o.frame();
         return !!f && tell(ok ? 'rboardback' : 'rboardlost', { stages: list(stages.map(String)) }, 0, f);
       },
+      /** the hall closes: nothing plays on */
+      stop: hush,
       use(next: SF.AudioSet | null) {
+        hush();
         set = next || defaultSet();
         cfg = clean((set as { rally?: unknown }).rally);
       },

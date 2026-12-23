@@ -11,7 +11,7 @@ a.saveSession({ trackId: track.id, setupName: 'Friday', date: '2026-10-11', stan
 
 const bundle = B.make(a.data, { version: '0.44.0' }), c = B.check(JSON.parse(JSON.stringify(bundle)));
 ok('a backup is recognised and counted', c.ok && c.counts.tracks === 1 && c.counts.layouts === 1 && c.counts.sessions === 1 && c.laps === 2 && c.appVersion === '0.44.0' && !!c.date);
-ok('...only kinds with items are listed', c.counts.penaltysystems === undefined);
+ok('...only kinds with items are listed', c.counts.teams === undefined);
 
 const b = new Database(file('b.json')); b.add('drivers', { name: 'Someone else' }); b.add('tracks', { name: 'Old track' });
 b.replaceAll(JSON.parse(JSON.stringify(bundle)).data);
@@ -35,10 +35,10 @@ const withFields = (list: unknown) => ({ app: B.MARK, data: { customFields: { dr
 ok('a custom field whose id could add HTML to a screen is rejected', !B.check(withFields([{ id: 'a"><img src=x onerror=alert(1)>', label: 'Club', type: 'text' }])).ok && !B.check(withFields([{ label: 'No id' }])).ok && !B.check(withFields([{ id: 5 }])).ok);
 ok('custom fields that are not lists of fields are rejected', !B.check({ app: B.MARK, data: { customFields: { drivers: 'x' } } }).ok && !B.check({ app: B.MARK, data: { customFields: { drivers: [null] } } }).ok && !B.check({ app: B.MARK, data: { customFields: [] } }).ok);
 ok('...and no custom fields at all is fine', B.check(withFields([])).ok && B.check({ app: B.MARK, data: { customFields: {} } }).ok);
-ok('a list with an item that is not an item is rejected', !B.check({ app: B.MARK, data: { racesetups: [null] } }).ok && !B.check({ app: B.MARK, data: { tracks: [5] } }).ok && !B.check({ app: B.MARK, data: { drivers: [[]] } }).ok && B.check({ app: B.MARK, data: { drivers: [] } }).ok);
+ok('a list with an item that is not an item is rejected', !B.check({ app: B.MARK, data: { raceclasses: [null] } }).ok && !B.check({ app: B.MARK, data: { tracks: [5] } }).ok && !B.check({ app: B.MARK, data: { drivers: [[]] } }).ok && B.check({ app: B.MARK, data: { drivers: [] } }).ok);
 { // a restore that fails halfway changes nothing: not in memory, not in the file
   const r = new Database(file('r.json')); r.add('drivers', { name: 'Keep me' }); const kept = fs.readFileSync(file('r.json'), 'utf8');
-  let msg = ''; try { r.replaceAll({ drivers: [{ id: 'x', name: 'New' }], racesetups: [null] }); } catch (x: unknown) { msg = (x as Error).message; }
+  let msg = ''; try { r.replaceAll({ drivers: [{ id: 'x', name: 'New' }], slotcars: [null] }); } catch (x: unknown) { msg = (x as Error).message; }
   ok('a restore that cannot be used is refused and leaves the database as it was', msg !== '' && r.list('drivers').length === 1 && r.list('drivers')[0].name === 'Keep me' && fs.readFileSync(file('r.json'), 'utf8') === kept);
   ok('...and the database still works afterwards', (r.add('drivers', { name: 'Next' }), new Database(file('r.json')).list('drivers').length === 2));
 }

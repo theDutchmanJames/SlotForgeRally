@@ -6,7 +6,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { code, has } = require('./source.cjs');
-const LT = require('../renderer/layouttry.js');
 
 // a small stand-in for the page: elements, text, a template that reads simple markup, and a walker over elements and text
 /** A node of the stand-in page: an element (1), a text (3) or a fragment (11), with what layouttry.js and the test read of it. */
@@ -67,34 +66,7 @@ const doc = {
     return { nextNode: () => list[++i] || null };
   }
 };
-const live = (html: string) => Object.assign(parse(html, doc), { ownerDocument: doc });
 const texts = (n: EditorSpeedNode): string => n.childNodes.map(c => (c.nodeType === 3 ? c.data : texts(c))).join('');
-
-test('only the numbers moved: they are written into the widget as it stands, and the sizes a fit set are kept', () => {
-  const last = '<div class="aio-box"><b>Lap 3</b> <span data-p="42">9.734</span></div>',
-    next = '<div class="aio-box"><b>Lap 4</b> <span data-p="47">9.559</span></div>';
-  const val = live(last);
-  const box = val.childNodes[0];
-  box.attributes.push({ name: 'style', value: '--aio-primary:31px' }); // (set by the last fit)
-  assert.equal(LT.patchDigits(val, last, next), true);
-  assert.equal(texts(val), 'Lap 4 9.559');
-  assert.equal(box.getAttribute!('style'), '--aio-primary:31px', 'the fit is kept');
-  assert.equal(box.childNodes[2].getAttribute!('data-p'), '47', 'a number in an attribute follows too');
-});
-
-test('anything but the numbers changed: drawn and fitted afresh', () => {
-  const last = '<b>Lap 9</b>';
-  assert.equal(LT.patchDigits(live(last), last, '<b>Lap 10</b>'), false, 'one digit more');
-  assert.equal(LT.patchDigits(live(last), last, '<i>Lap 9</i>'), false, 'another tag');
-  assert.equal(LT.patchDigits(live('<b>Lap 9</b><i>x</i>'), last, '<b>Lap 8</b>'), false, 'the widget is not what was drawn');
-  assert.equal(LT.patchDigits(live(last), undefined, '<b>Lap 8</b>'), false, 'nothing drawn yet');
-});
-
-test('a frame of the sample race fits again only the widgets whose shape or colour changed', () => {
-  const L = code('renderer/layouttry.js');
-  assert.ok(has(L, 'if (sameLook && patchDigits(val, last, html) && fitHolds(val, w)) return;'));
-  assert.ok(has(L, "look = o ? [o.color, o.bg, o.disabled].join('|') : '';"), 'a colour change (a car in the pits) is painted');
-});
 
 test('the editor reads the canvas height once, and measures every widget before it fits any', () => {
   const EC = code('renderer/editorcanvas.js');

@@ -94,9 +94,6 @@ const store: Record<string, Record<string, unknown>[]> = {
     { id: 'd4', name: 'Lee' }
   ],
   slotcars: [1, 2, 3, 4].map(i => ({ id: 'c' + i, brand: 'Car' + i, ...(i === 1 ? { tyreCompound: 'S' } : {}) })),
-  racesetups: [],
-  weathersystems: [],
-  fuelrules: [{ id: 'f1', name: 'Standard', tank: 100, perLap: 2, rate: 10, empty: 'retire' }],
   layouts: [],
   rowdesigns: [],
   sessions: [],
@@ -239,7 +236,7 @@ const ctx = vm.createContext({
     }
   }
 });
-ctx.HomePage = { render: async () => {} };
+ctx.HomePage = { render: async () => {}, tellPick: () => {} };
 ctx.__ready = true;
 ctx.window = ctx;
 ctx.innerWidth = 1280;
@@ -251,26 +248,26 @@ ctx.addEventListener = () => {};
 ctx.removeEventListener = () => {};
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
-  'levers.js',
-  'weather.js',
-  'tyretemperature.js',
-  'tyrewear.js',
-  'estimates.js',
-  'racelimit.js',
-  'failures.js',
-  'damage.js',
-  'multiclass.js',
-  'virtualrival.js',
-  'engine.js',
-  'heats.js',
-  'rotation.js',
-  'championship.js',
-  'champpoints.js',
-  'season.js',
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   'speed.js',
-  'distance.js',
+  
   'stats.js',
-  'homestats.js',
+  
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -283,11 +280,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'avatars.js',
   'picmemo.js',
   'weatherwidgets.js',
-  'tyrewidgets.js',
-  'boardorder.js',
-  'strategywidgets.js',
-  'eventwidgets.js',
-  'allinone.js',
   'chartextras.js',
   'chartwidgets.js',
   'widgets.js',
@@ -303,21 +295,15 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rows.js',
   'richtext.js',
   'canvas.js',
-  'liveshare.js',
+  
   'widgetpreview.js',
   'adjustpad.js',
   'dirfolder.js',
-  'rotationwords.js',
-  'championshipwords.js',
-  'rotationdrag.js',
   'padui.js',
   'livegrid.js',
   'homegrid.js',
-  'setupwords.js',
-  'systemwords.js',
   'formui.js',
   'railform.js',
-  'temperatureeditor.js',
   'database.js',
   'perf.js',
   'perfui.js',
@@ -325,12 +311,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'editordata.js',
   'editor.js',
   'charteditor.js',
-  'damageui.js',
-  'weatherui.js',
-  'tyreui.js',
-  'virtualrivalui.js',
-  'rotationui.js',
-  'championshipui.js',
   'audiostudio.js',
   'audioedit.js',
   'widgetbuilder.js',

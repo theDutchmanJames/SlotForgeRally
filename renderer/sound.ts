@@ -391,10 +391,10 @@ const SoundLib = (function (root: any) {
     S.cool.set(key, t);
     return false;
   }
-  // ---- Ambient Race Sounds (1.48.0) ----
+  // ---- Ambient Rally Sounds (1.48.0) ----
   // Sound files the user brings, played on a channel of their own: they do not wait in the queue of the spoken calls, are not cut off by an urgent call, and any number (up to the limit of the set) can play
-  // at the same time as each other and as the voice. A sound starts when an event of the race happens (Announcer.AMBIENT says which: on) and can be cut short by another (stop).
-  // set: ambVolume (0 to 1), ambDuck (lower them while a call is said), ambDuckLevel (percent they are lowered to), ambMax (most sounds at once); call: vol (percent), delay (seconds), who/near, cut.
+  // at the same time as each other and as the voice. A sound starts at a moment of the rally (rallycalls.ts; Announcer.AMBIENT says which: on) and can be cut short by another (stop).
+  // set: ambVolume (0 to 1), ambDuck (lower them while a call is said), ambDuckLevel (percent they are lowered to), ambMax (most sounds at once); call: vol (percent), delay (seconds), who, cut.
   // A sound with loop: true (1.50.0) plays again and again from its start moment until its stop moment; it fades in and out (call.fadeIn 2 and call.fadeOut 3 seconds when not set), is only started once and is not counted in ambMax.
   const ambOf = (set: SF.AudioSet | null | undefined) => ({
     volume: num(set && set.ambVolume, 0.8, 0, 1),
@@ -522,10 +522,7 @@ const SoundLib = (function (root: any) {
     } catch (e) {
       ambEnd(it);
     } // (a player that cannot play leaves nothing behind that would take the place of another sound)
-    if (loop && call.redPause && S.amb.redPaused) {
-      it.fade = 0;
-      ambApply(it);
-    } else if (loop && fin > 0 && items.includes(it)) ambFade(it, 1, fin);
+    if (loop && fin > 0 && items.includes(it)) ambFade(it, 1, fin);
     return it;
   }
   // an event cuts a sound that has not ended (or has not started: the delay is waiting) for the same car
@@ -547,7 +544,7 @@ const SoundLib = (function (root: any) {
         ambFade(it, 0, num(it.call && it.call.fadeOut, 3, 0, 30), () => ambHalt(it));
       });
   }
-  // one ambient sound (def of Announcer.AMBIENT) for an event: null when it is off, has no file, is held back by "which cars", or is cooling down
+  // one ambient sound (def of Announcer.AMBIENT) for an event: null when it is off, has no file, is for the leader only, or is cooling down
   function ambPlay(
     set: SF.AudioSet,
     def: (typeof Announcer.AMBIENT)[number],
@@ -557,15 +554,7 @@ const SoundLib = (function (root: any) {
   ) {
     const c = set.calls && set.calls[def.id];
     if (!c || c.on === false) return null;
-    if ((def.opts || []).includes('who')) {
-      const f = facts || {};
-      if (c.who === 'leader' && f.place !== 1) return null;
-      if (c.who === 'close') {
-        const lim = num(c.near, 3, 0.1, 60) * 1000,
-          near = (x?: unknown) => typeof x === 'number' && x >= 0 && x < lim;
-        if (!near(f.gap) && !near(f.behind)) return null;
-      } // (the car is close to the one in front or the one behind)
-    }
+    if ((def.opts || []).includes('who') && c.who === 'leader' && facts?.place !== 1) return null; // (only the leader of the rally)
     const what: SF.SoundWhat | null = choose(set, def.id, vars, rnd, facts);
     if (!what || !what.file) return null;
     if (cooling(set, def.id, vars, facts)) return null;
@@ -597,7 +586,7 @@ const SoundLib = (function (root: any) {
     } else ambStart(set, def.id, c, what.file, key, def.loop);
     return { id: def.id, file: what.file };
   }
-  // an event of the race (the id of the call about to be said, or lapdone): the ambient sounds that end because of it, then the ones that start because of it
+  // a moment of the rally (rallycalls.ts): the ambient sounds that end because of it, then the ones that start because of it
   function ambientFor(
     set: SF.AudioSet | null | undefined,
     event: string,
@@ -606,36 +595,19 @@ const SoundLib = (function (root: any) {
     rnd: (() => number) | null | undefined
   ) {
     if (!set || !set.calls) return [];
-    if (event === 'redflag' || event === 'greenflag' || event === 'lightsout') {
-      S.amb.redPaused = event === 'redflag';
-      S.amb.items
-        .filter((it: SF.AmbientItem) => it.loop && it.call.redPause && !it.out)
-        .forEach((it: SF.AmbientItem) =>
-          ambFade(it, S.amb.redPaused ? 0 : 1, num(S.amb.redPaused ? it.call.fadeOut : it.call.fadeIn, 2, 0, 30))
-        );
-    }
-    const key = ambKey(vars, facts),
-      events = [event]; // (the conditions of the weather come with a state: weatherconditions:wet is "the conditions are said, and it is wet")
-    if (event === 'weatherconditions' && vars && vars.weather) events.push('weatherconditions:' + vars.weather);
+    const key = ambKey(vars, facts);
     A.AMBIENT.forEach((def: (typeof Announcer.AMBIENT)[number]) => {
-      if ((def.stop || []).some((e: string) => events.includes(e)) && (set.calls![def.id] || {}).cut !== false)
-        ambCut(def.id, def.loop ? 'loop' : key);
+      if ((def.stop || []).includes(event) && (set.calls![def.id] || {}).cut !== false) ambCut(def.id, def.loop ? 'loop' : key);
     });
-    return A.AMBIENT.filter((def: (typeof Announcer.AMBIENT)[number]) => def.on.some((e: string) => events.includes(e)))
+    return A.AMBIENT.filter((def: (typeof Announcer.AMBIENT)[number]) => def.on.includes(event))
       .map((def: (typeof Announcer.AMBIENT)[number]) => ambPlay(set, def, vars, facts, rnd))
       .filter(Boolean);
   }
-  // does the set want a sound for every lap of every car? (the announcer only makes the lap event when it does)
-  const wantsLaps = (set: SF.AudioSet | null | undefined) => {
-    const c = set && set.calls && set.calls.ambpass;
-    return !!c && c.on !== false && (c.lines || []).some((l: SF.AudioLine) => l && String(l.file || '').startsWith('data:'));
-  };
   function ambStopAll() {
     S.amb.pending.forEach((p: SF.AmbientPending) => S.unlater(p.timer));
     S.amb.pending = [];
     S.amb.items.slice().forEach(ambHalt);
     S.amb.duck = false;
-    S.amb.redPaused = false;
   }
   // a sound of the set played at once (the Test button of the audio editor): with the volume of the set and of the call
   function ambientTest(set: SF.AudioSet, id: string, file: string) {
@@ -660,11 +632,6 @@ const SoundLib = (function (root: any) {
     after?: () => void,
     facts?: SF.SoundFacts | null
   ) {
-    try {
-      ambientFor(set, callId, vars, facts, rnd);
-    } catch (e) {
-      /* a sound problem never stops the race, or the voice */
-    } // (the ambient sounds of this event: on their own channel, whether or not the call is said)
     const what = choose(set, callId, vars, rnd, facts);
     if (!what) {
       note(callId, 'Disabled, empty, or no message matches the facts and available values');
@@ -778,7 +745,7 @@ const SoundLib = (function (root: any) {
     pauseOf,
     ambientOf: ambOf,
     ambientFor,
-    wantsLaps,
+    ambientStop: ambStopAll,
     ambientTest,
     state: S
   };

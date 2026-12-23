@@ -51,8 +51,8 @@ It began as a copy of SlotForge Timing 2.12.2. Comments that name `SlotForgeRest
 | `tests/`, `tools/` | The tests; the build, the checks in the real app (`tools/qa`), the host test of the sketch (`tools/rallyhost`), the Linux recipe (`tools/linux`) |
 
 <!-- after-lap-engine: take this paragraph out, and look at the tables above again -->
-Until it is taken out, the engine of the lap race of SlotForge Timing is still here (`renderer/engine.ts`, `renderer/engine/`, `renderer/timing.ts`, the files of its fuel, tyres,
-damage and weather, and the `sqlite-*` files of its sessions). No page of a rally uses it to work out a result. What goes when: [WP10-REMOVAL.md](WP10-REMOVAL.md).
+The engine of the lap race of SlotForge Timing is gone. Until the last step, what stores its sessions is still here (`session:save`, and the `sqlite-*` files of its history).
+No page of a rally uses it to work out a result. What goes when: [WP10-REMOVAL.md](WP10-REMOVAL.md).
 
 The scripts of the page share one global scope, in the order of `renderer/index.html`. A module there also exports itself when Node loads it, so the tests, the
 database worker and the page run the same engine.
@@ -115,3 +115,7 @@ C++ compiler is present (`npm run test:rally:firmware`). The `…:electron` scri
 `npm run test:electron` runs them all, from the list in `tools/qa/checks.cts`. `npm run test:rally-night:electron` drives a whole evening, and
 `node tools/node-ts.cts tools/qa/fixtures/night-drive.cts 300 1` works out 300 nights without a window and does the sums again on its own. See
 [BUILDING-FROM-SOURCE.md](BUILDING-FROM-SOURCE.md).
+
+A check is green only when it says itself that it came to its end (`complete()` of `tools/qa/qa-completion.cts`, judged by `tools/qa/ends.cjs`); an error window makes it red.
+`npm run test:electron -- --fails` lets the app fail at its start in every check, and all of them have to be red. Pictures go to `.tmp-test/electron-checks/<name>-shots` of the
+worktree itself; `SF_QA_OUT=<folder>` puts them somewhere else (`tools/qa/pictures.cjs`). A new file in `tools/qa` must be in the list of `checks.cts`.

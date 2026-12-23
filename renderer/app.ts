@@ -1274,8 +1274,6 @@ async function renderRules() {
 }
 
 async function render() {
-  // (audit 2026-11) the check of the next race is made on Home: on the pages where its drivers, cars and setups are changed it may be out of date
-  if (state.raceCheckInput && (state.tab === 'database' || state.tab === 'setup')) state.raceCheckInput.stale = true;
   view.onclick = null;
   view.onchange = null; // each screen sets up its own handlers
   if (typeof SetupWizard !== 'undefined') SetupWizard.stop(); // (the sensor test of the setup guide stops listening)
@@ -1317,12 +1315,10 @@ async function render() {
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
     else if (state.tab === 'rules') await renderRules();
-    else if (state.tab === 'setup' && typeof RallySetup !== 'undefined') {
+    else if (state.tab === 'setup') {
       if (!RallySetup.has(state.setupSub)) state.setupSub = 'rallies'; // (a page of a lap race that was remembered)
       await RallySetup.render(view);
-    } else if (state.tab === 'setup')
-      await renderSetup(); // (without the rally pages: only the tests of the lap race, until its pages go)
-    else if (state.tab === 'custom') await renderCustom();
+    } else if (state.tab === 'custom') await renderCustom();
   } catch (e) {
     screenFailed(e);
   }
@@ -1389,9 +1385,10 @@ function bootFailed(e?: Error) {
   applyUiScale();
   if (typeof RallyArt !== 'undefined') void RallyArt.load(); // (the badges of the classes and the pictures of the stages)
   if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
+  if (typeof HomePage !== 'undefined') HomePage.tellPick();
   if (typeof LiveHost !== 'undefined') LiveHost.boot(); // (the live screens and the phones get the rally from here)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a
-  // large history the statistics took minutes, and the opening gave up after 3 minutes ("The first screen is taking too long to open").
+  // large history the statistics took minutes, and the window did not come before that.
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));

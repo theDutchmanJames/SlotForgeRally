@@ -1,9 +1,6 @@
 // Checks of the shared types (tsconfig.types.json): what they allow, and (marked @ts-expect-error) what they must refuse. Never built or run.
 const car: SF.Slotcar = { id: 'c1', brand: 'NSR', model: 'Mosler MT900R', scale: '1:32' };
-const setup: SF.RaceSetup = { id: 's1', sessionType: 'race', heatEven: true }; // (heatEven: 'yes', or true as the code also takes)
 const timed: SF.SessionType = 'timed'; // (a timed race of an older version)
-// @ts-expect-error a session type that does not exist
-const wrong: SF.RaceSetup = { id: 's2', sessionType: 'sprint' };
 // @ts-expect-error every record has an id
 const noId: SF.Driver = { name: 'Sven' };
 const track: SF.Track = { id: 't1', lanes: '4', length: 12.5 }; // (a number may be the text of one)
@@ -13,10 +10,10 @@ const session: SF.Session = { id: 'r1', sessionType: 'race', trackId: 't1', stan
 // @ts-expect-error a lap has a time
 const lap: SF.Lap = { id: 'l1', driverId: 'd1' };
 const byName: SF.Records['slotcars'] = car;
-const entity: SF.Entity = 'racesetups';
+const entity: SF.Entity = 'events';
 // @ts-expect-error not a kind of record
 const notEntity: SF.Entity = 'cars';
-void [timed, setup, wrong, noId, track, extra, session, lap, byName, entity, notEntity];
+void [timed, noId, track, extra, session, lap, byName, entity, notEntity];
 
 // window.api (types/renderer/api.d.ts)
 async function apiChecks(): Promise<void> {

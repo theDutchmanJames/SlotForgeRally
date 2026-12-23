@@ -4,7 +4,7 @@ const { performance } = require('node:perf_hooks');
 const Client = require('../../sqlite-client');
 const { hash } = require('../../sqlite-store');
 async function main() {
-  const out = path.resolve(__dirname, '../../../outputs/sqlite-conversion'); fs.mkdirSync(out, { recursive: true });
+  const out = require('./pictures.cjs').folder('sqlite-conversion'); fs.mkdirSync(out, { recursive: true });
   const dir = fs.mkdtempSync(path.join(out, 'writes-')), source = path.join(dir, 'source.json'), copy = path.join(dir, 'copy'), work = path.join(dir, 'work');
   const files = ['sqlite-store.js', 'sqlite-working.js', 'sqlite-worker.js', 'sqlite-client.js', 'resource-checkpoint.js'];
   const hashes = Object.fromEntries(files.map(file => [file, hash(fs.readFileSync(path.resolve(__dirname, '../..', file)))]));

@@ -36,10 +36,10 @@ test('a themed widget has its class, kind, lane and lane colour; a Classic one h
     clock = { type: 'clock', lane: null };
   assert.equal(
     WT.classOf(name, l),
-    ' wt wt-endurance wt-x-italic wt-x-plate wt-x-tags',
-    'with its touches (italic, the car-number plate, the pit tags) on; the door plate is off to begin with'
+    ' wt wt-endurance wt-x-italic wt-x-plate',
+    'with its touches (italic, the car-number plate) on; the door plate is off to begin with'
   );
-  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic wt-x-tags', 'a touch switched off');
+  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic', 'a touch switched off');
   assert.match(WT.classOf({ ...name, themeExtras: { door: true } }, l), / wt-x-door/, 'a touch that is off to begin with, switched on');
   assert.equal(
     WT.attrText(name, l),
@@ -77,8 +77,8 @@ test('the widget HTML of WidgetView carries the theme', () => {
   );
   // a lane stripe ends its style without a ; the theme's lane colour must still be a declaration of its own
   const striped = WV.html(
-    { id: 'c', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40 },
-    { ...l, laneColorStyle: 'side', laneColors: [{ bg: '#ff0000' }] },
+    { id: 'c', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40, appearance: { accent: 'lane', edge: 'left' } },
+    { ...l, laneColors: [{ bg: '#ff0000' }] },
     'Kim'
   );
   const style = /style="([^"]*)"/.exec(striped)![1];
@@ -129,31 +129,6 @@ test('after a paint the leader and the fastest Best lap are marked', () => {
   assert.equal(classic[0].el.dataset.wtP, undefined, 'a Classic widget is left alone');
   assert.equal(WT.seconds('1:02.345'), 62.345);
   assert(Number.isNaN(WT.seconds('Leader')));
-});
-
-test('LEADER is only on the Gap widget of the leader once it has a lap (every gap is empty before the first lap)', () => {
-  const cars = [{ laps: [] as unknown[] }, { laps: [1] }];
-  const gap = (lane: number) => ({ ...node('gap', ''), w: { type: 'gap', lane } });
-  const nodes = [gap(0), gap(1)];
-  const S = { carByLane: (lane: number) => cars[lane], rowOf: (c: { laps: unknown[] }) => ({ pos: c === cars[0] ? 1 : 2 }) };
-  WT.decorate(nodes, S);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    [undefined, undefined],
-    'the leader without a lap yet'
-  );
-  cars[0].laps.push(1);
-  WT.decorate(nodes, S);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    ['1', undefined]
-  );
-  WT.decorate(nodes);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    [undefined, undefined],
-    'without a race frame nobody leads'
-  );
 });
 
 test('Slant: any widget can have a slanted side at an angle; without its own, a theme can slant some kinds', () => {
@@ -215,11 +190,6 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
         ink,
         `${theme}: a ${type} on its lane colour is readable`
       );
-  assert.equal(
-    WT.tokens({ type: 'gap', lane: 0 }, { ...e, ...red, laneColorStyle: 'side' }).ink,
-    '#c0262d',
-    'on the surface of the theme it keeps its red'
-  );
   assert.equal(WT.tokens({ type: 'lanecolor', lane: 0 }, { ...e, laneColors: [{ bg: '#00ff00' }] }).panel, '#00ff00');
   assert.equal(WT.tokens({ type: 'clock' }, {}), null, 'Classic has none');
   const night = WT.tokens({ type: 'laptime', lane: 1 }, { widgetTheme: 'nightrace' });

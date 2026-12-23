@@ -36,15 +36,6 @@ test('F4: Duplicate keeps the extra fields, the track pieces and what is not a f
   assert(has(G, 'if (full && full.custom) out.custom = { ...full.custom };'), 'the copy carries them');
 });
 
-test('F6: the delete question names the race setups or championships that use the record', () => {
-  const mgr = code('renderer/database/manager.js');
-  assert(has(mgr, 'const usedText = list => {'));
-  assert(has(mgr, '${extra}${usedText([it])}'));
-  assert(has(mgr, '${extra}${usedText(list)}${retire}'));
-  assert(has(mgr, '(state.refs[s.used.entity] || []).filter(r => r && ids.has(r[s.used.key]))'));
-  assert(has(mgr, '(r.sessions || []).some(x => ids.has(x.setup))'));
-});
-
 test('F9: a page of App Settings that was left while it read the storage does not wire the controls of the next one', () => {
   const app = code('renderer/app.js');
   const at = app.indexOf('async function renderGeneralSettings'),

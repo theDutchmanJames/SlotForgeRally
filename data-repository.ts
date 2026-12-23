@@ -24,27 +24,9 @@ class DataRepository {
       ...Object.fromEntries(keys.filter((k: string) => r[k] !== undefined).map((k: string) => [k, r[k]]))
     }));
   }
-  homeStatistics(options: unknown) {
-    return require('./dashboard-read').home(require('./dashboard-read').jsonSource(this.db), options);
-  }
-  homeSessions(options: unknown) {
-    return require('./dashboard-read').navigation(require('./dashboard-read').jsonSource(this.db), options);
-  }
-  raceSeason(options: unknown) {
-    const S = require('./season-read');
-    return S.read(S.jsonSource(this.db), options);
-  }
-  raceCharts(ids: string[]) {
-    return require('./display-read').charts(require('./race-read').jsonSource(this.db), ids);
-  }
-  raceInputs(options: unknown) {
-    return require('./race-read').read(require('./race-read').jsonSource(this.db), options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
-    const history = require('./setup-history-read');
-    return history.KINDS.includes(kind)
-      ? history.json(this.db, kind, entity, value)
-      : require('./editor-read').read(require('./editor-read').jsonSource(this.db), kind, entity, value);
+    const E = require('./editor-read');
+    return E.read(E.jsonSource(this.db), kind, entity, value);
   }
   referencePage(entity: string, options: unknown) {
     return require('./reference-read').jsonPage(this.db, entity, options);

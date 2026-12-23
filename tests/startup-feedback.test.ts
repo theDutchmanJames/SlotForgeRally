@@ -55,10 +55,15 @@ test('quitting after the window is already destroyed does not throw',async()=>{
  const destroyed=()=>{throw new TypeError('Object has been destroyed');};c.win.webContents.removeListener=destroyed;c.win.removeListener=destroyed;
  c.win.destroyed=true;c.app.emit('before-quit');await w.ready;assert.equal(c.ipcMain.listenerCount('startup:ready'),0);
 });
-test('renderer crash and missing first-render signal produce an opening error',async (t: import('node:test').TestContext)=>{
+test('a renderer that stopped is an opening error; one that is only slow is waited for, and that is said once',async (t: import('node:test').TestContext)=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const c=screen(),w=require('../startup-screen').waitForScreen(c),gone=assert.rejects(w.ready,/stopped/);c.win.webContents.emit('render-process-gone');await gone;
- const other=screen(),timeout=require('../startup-screen').waitForScreen({...other,timeout:10}),failed=assert.rejects(timeout.ready,/too long/);t.mock.timers.tick(10);await failed;assert.equal(other.ipcMain.listenerCount('startup:ready'),0);
+ let said=0,done=false;const other=screen(),late=require('../startup-screen').waitForScreen({...other,slow:()=>said++}),frame=other.win.webContents;late.ready.then(()=>done=true);
+ t.mock.timers.tick(29999);assert.equal(said,0);t.mock.timers.tick(1);assert.equal(said,1);
+ t.mock.timers.tick(3600000);await new Promise(r=>setImmediate(r));assert.deepEqual([said,done],[1,false],'an hour later it still waits');
+ other.ipcMain.emit('startup:ready',{sender:frame,senderFrame:frame.mainFrame});await late.ready;assert.equal(other.ipcMain.listenerCount('startup:ready'),0);
+ // a first screen in time: nothing is said
+ let never=0;const quick=screen(),w2=require('../startup-screen').waitForScreen({...quick,slow:()=>never++}),page=quick.win.webContents;quick.ipcMain.emit('startup:ready',{sender:page,senderFrame:page.mainFrame});await w2.ready;t.mock.timers.tick(3600000);assert.equal(never,0);
 });
 test('a broken preload fails immediately instead of leaving the loading window waiting',async()=>{
  const c=screen(),w=require('../startup-screen').waitForScreen(c),failed=assert.rejects(w.ready,/could not connect.*QA preload/);

@@ -4,18 +4,13 @@
 // says when its text has a word it does not know (with better suggestions), and the cut-off texts.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const C = require('../renderer/layoutcheck.js');
+const C = require('../renderer/layoutcheck.js'),
+  W = require('../renderer/widgets.js');
+require('../renderer/rallywidgets.js').register(W);
+require('../renderer/rallyadapt.js').register(W);
 const { code, has } = require('./source.cjs');
 
 test('a value never saved shows what the race uses; no "(optional)" beside "Missing"', () => {
-  const db = code('renderer/database.js');
-  assert(
-    has(
-      db,
-      "e === 'damagesystems' && f.type === 'number' && (item[f.key] === undefined || item[f.key] === '') && typeof Damage !== 'undefined'"
-    )
-  );
-  assert.equal(require('../renderer/damage.js').clean({}).deslotPoints, 1, 'the race uses 1 point for a deslot when none is saved');
   const schema = require('../schema.js'),
     s = schema.tracks || (schema.SCHEMA || {}).tracks || (typeof schema === 'function' ? null : null);
   const tracks = s || Object.values<SF.SchemaKindDef>(schema).find(x => x && Array.isArray(x.fields) && x.fields.some((f: SF.SchemaFieldDef) => f.key === 'laneModifier'));
@@ -51,14 +46,13 @@ test('which layouts use a chart design or a picture set', () => {
 
 test('the suggestions for a word a text does not know', () => {
   const sug = (type: string, text: string) => C.unknownWords({ type, opt: { text } }).map((u: { word: string; suggest: string }) => [u.word, u.suggest]);
-  assert.deepEqual(sug('textrace', '{racename} {racedist}'), [
-    ['racename', 'session'],
-    ['racedist', 'racedistance']
+  assert.deepEqual(sug('textrace', '{evnt} {leadertot}'), [
+    ['evnt', 'event'],
+    ['leadertot', 'leadertotal']
   ]);
-  assert.deepEqual(sug('textlane', '{lapsleft} {nmae} {bestlap} {xyz}'), [
-    ['lapsleft', 'lapstogo'],
+  assert.deepEqual(sug('textlane', '{nmae} {teamname} {xyz}'), [
     ['nmae', 'name'],
-    ['bestlap', 'best'],
+    ['teamname', 'team'],
     ['xyz', '']
   ]);
   assert(has(code('renderer/widgetworkshop.js'), '<small class="wk-warn" role="note">⚠ ${esc(LayoutCheck.advice(unknown[0], w.type))}'));
@@ -68,7 +62,6 @@ test('the texts that were cut off', () => {
   const css = code('renderer/styles.css');
   assert(has(css, 'html .rc-bar #tmstatus{max-width:260px;'));
   assert(has(css, '@media (max-width:1500px){html .gx-sort>span{display:none}}'));
-  assert(has(code('renderer/database/recordbookview.js'), 'placeholder="Race or driver"'));
 });
 
 test('the look changes ("Quiet Pages")', () => {
@@ -78,9 +71,6 @@ test('the look changes ("Quiet Pages")', () => {
   assert(has(desk, "b.textContent = n.classList.contains('sn-open') ? 'Less ▴' : 'More ▾';"));
   assert(has(css, 'html .sn.sn-fold:not(.sn-open)>:is(.sn-more,.sn-use){display:none}'));
   assert(has(css, '.ss-t>.ss-hint{-webkit-line-clamp:2}'));
-  assert(has(code('renderer/championshipui.js'), '<button class="btn" id="chs-pdf" type="button">Export to PDF</button>'));
-  assert(has(code('renderer/database/manager.js'), "${d.ready.ok ? 'Ready' : 'Not ready'}</span>"));
-  assert(has(code('renderer/editor.js'), '<div class="sslegend"><i class="ssuse" aria-hidden="true"></i>used by a race setup</div>'));
   const frame = code('renderer/frame.js');
   assert(has(frame, 'if (simple) centreInk(v, computed);'));
   assert(has(code('renderer/pluginsui.js'), '<div class="rr-empty plugin-empty ss-skip">'));

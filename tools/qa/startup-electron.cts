@@ -1,7 +1,7 @@
 'use strict';
 const {app,nativeTheme,dialog,ipcMain}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const appRoot=process.env.SF_STARTUP_QA_APP_ROOT||path.resolve(__dirname,'../..'),fromApp=(name: string)=>require(path.join(appRoot,name));
-const mode=process.env.SF_STARTUP_QA_MODE||'normal',out=process.env.SF_STARTUP_QA_OUTPUT||path.resolve(__dirname,'../../../outputs/rally-qa/startup',mode);fs.mkdirSync(out,{recursive:true});
+const mode=process.env.SF_STARTUP_QA_MODE||'normal',out=process.env.SF_STARTUP_QA_OUTPUT||require('./pictures.cjs').folder('startup',mode);fs.mkdirSync(out,{recursive:true});
 const profile=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',profile);process.env.LOCALAPPDATA=path.join(profile,'local');app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(profile,'diagnostics.log'),()=>app.exit(1));
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),runtime=fromApp("sqlite-runtime"),open=runtime.open;

@@ -300,5 +300,4 @@ test('the page: Garage lists in the manager, the menus, retire and merge; retire
   );
   assert(['color', 'retired'].every(k => S.drivers.fields.some((f: SF.SchemaFieldDef) => f.key === k)));
   assert(['number', 'availability', 'colour'].every(k => S.slotcars.fields.some((f: SF.SchemaFieldDef) => f.key === k)));
-  assert(has(code('renderer/database.js'), 'track.picture'), 'a track photo shows on its card in the race setup');
 });

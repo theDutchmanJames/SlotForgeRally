@@ -49,5 +49,5 @@ test('two sheets, without a date, a script or an address; the Help offers them i
     assert.equal(v.html().includes('data-help-nightsheet'), id !== 'hallkeys', id);
   }
   const page = fs.readFileSync(path.join(root, 'renderer/index.html'), 'utf8');
-  assert(page.indexOf('racereport.js') < page.indexOf('nightsheet.js'));
+  assert(page.indexOf('report.js') < page.indexOf('nightsheet.js'));
 });

@@ -17,8 +17,7 @@ let plugin = /** @type {any} */ (null),
   started = false,
   stopping = false,
   heartbeat = /** @type {any} */ (null),
-  display = /** @type {any} */ (null),
-  ruleApi = 0;
+  display = /** @type {any} */ (null);
 const bounded = (/** @type {any} */ v) => String(v ?? '').slice(0, 2000);
 const fatal = (/** @type {any} */ e) => {
   send({ type: 'fatal', message: bounded(e?.stack || e) });
@@ -62,7 +61,6 @@ listen(async (/** @type {any} */ message) => {
       });
       plugin = require(entry);
       if (manifest.rules && typeof plugin.rules !== 'function') throw Error('Missing rule preparation function.');
-      ruleApi = manifest.rules?.api || 0;
       if (manifest.display) {
         display = manifest.display;
         for (const kind of ['widgets', 'pages', 'tools'])
@@ -76,9 +74,7 @@ listen(async (/** @type {any} */ message) => {
       send({ type: 'ready' });
     } else if (message?.type === 'rule-prepare' && plugin && !stopping) {
       try {
-        const result = require(/** @type {any} */ (ruleApi === 2 ? './renderer/rally/ruling' : './renderer/ruleplugin')).plan(
-          await plugin.rules(context)
-        );
+        const result = require(/** @type {any} */ ('./renderer/rally/ruling')).plan(await plugin.rules(context));
         send({ type: 'result', request: message.request, result });
       } catch (/** @type {any} */ e) {
         send({ type: 'result', request: message.request, error: bounded(e.message || e) });
@@ -103,7 +99,6 @@ listen(async (/** @type {any} */ message) => {
               context,
               Object.freeze({
                 settings: Object.freeze(D.inputs(d.settings, r.settings)),
-                lane: r.lane ?? null,
                 stage: r.stage ?? null,
                 snapshot
               })
