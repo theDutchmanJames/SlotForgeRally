@@ -1,6 +1,8 @@
 # Display and tool API 1
 
-Stage 3 adds separately installed **widgets, pages and tools** to the existing trusted Node plugin runtime. They do not change race rules or sensor timing. Race-system and scoring contributions use the separate [Rule API](PLUGIN-RULES.md).
+A [plugin](PLUGIN-RUNTIME.md) can add **widgets, pages and tools**. They do not change the rules of a rally or its timing.
+
+> The snapshot below is the one API 1 has had from the start, with lanes and laps. It has no stages, runs or standings of a rally yet.
 
 ## Using a plugin
 

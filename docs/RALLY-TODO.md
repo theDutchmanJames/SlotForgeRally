@@ -109,7 +109,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **"After the cut"** of the mockup is not a choice on the board's page: the engine gives the power back, from the rulebook.
 - **A known board** is found by its USB numbers and then by its own number: ports with the same chip are opened and listened to for 4 s at the start. Nothing is written to them before a Rally board is heard. Opening a port restarts an Arduino that hangs on it, whatever its sketch.
 - **An Uno or Nano** is at 92 % / 96 % of its flash: a new function of the sketch needs room first.
-- **`SlotForgeRestyle.md`** still describes the SlotForge Mega, Nano and Uno pages (WP10).
 ## From WP7g (the setup guide)
 
 - **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
@@ -262,3 +261,19 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Groups**: `GROUPS` in `helpview.ts` has ten groups; an article that is in none of them lands under Screens & widgets. A new page needs a line in `PAGE_LIST`, or the help test fails.
 - **The old race setup pages** (WP10) have no article any more. Find can still open them; Shift+F1 there opens the Help home.
 - **App Settings** hides its page title, so its "?" was never on screen. It now stands beside the name of the tab.
+
+## From WP10 (packages and documents)
+
+- **How to pack** without a download, and what each system still needs: `docs/BUILDING-FROM-SOURCE.md` and `docs/DESKTOP-RELEASES.md`. The macOS and Linux packages have never been built.
+- **Fixed**: while a car of a rally was on a stage, a restore, an import, a pack or plugin change and the automatic backup were not held back: the main process only looked at the lap race. `isRacing` in `main.ts` now asks
+  `rallyHub.timing()`. When the lap race goes, only its half of `isRacing` goes.
+- **Recording a name with the microphone** (Audio sets) cannot work: `main.ts` refuses the microphone (`ALLOWED`), as in SlotForge Timing. Either allow it there, with `NSMicrophoneUsageDescription` and the audio entitlement
+  on macOS, or take the Record button away.
+- **Plugin displays** get a snapshot of a lap race (lanes and laps); it has nothing of a rally. **Rule plugins** work in the lap race only; their document is gone, their code goes with the lap race.
+- **`SlotForgeRestyle.md`** is out of this repository. About 90 files name its sections in comments (`docs/ARCHITECTURE.md` says what that is).
+- **Before the source is published**: `docs/RALLY-BUILD.md` names a folder of this computer, and `package.json` has the e-mail address of the maintainer (a `.deb` needs one; SlotForge Timing has the same).
+- **Standings in the first slot**: every car shows 0.00 and no place until a group has finished a stage, because only stages that can be compared count (ENGINE-SPEC §7). On a live screen that looks broken; a dash, or a line that says
+  when the first places come, would be clearer.
+- **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary
+  Documents folder now, and `desktop-package.cts` (which does not load it) sets its own.
+- **`npm run test:plugins:rules:electron`** fails at the second window of the lap race, also before this work. It goes with the lap race.

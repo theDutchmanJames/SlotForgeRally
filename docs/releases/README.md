@@ -1,10 +1,11 @@
 # Release notes
 
-Each release has its notes here (`vX.Y.Z.md`), and the same text is the GitHub release description.
+Each release gets its notes here (`vX.Y.Z.md`), and the same text is the GitHub release description.
 
 ## What's new: shown in the app
 
-When SlotForge Rally starts and finds a newer version, its update window shows the **What's new** section of
+The check for updates is off until SlotForge Rally has a place for its releases (`RELEASES_PUBLISHED` in `main.ts`). Once it is on: when SlotForge Rally
+starts and finds a newer version, its update window shows the **What's new** section of
 that release's notes. SlotForge Rally reads only the lines under the heading `## What's new`, up to the next
 heading, and shows them as plain text (bold, links and code marks are removed).
 
@@ -18,8 +19,8 @@ Keep it for users, short and concise:
 ```markdown
 ## What's new
 
-- **Lane Desk:** the controls under the race screen, a card for every lane.
-- **Race report PDF:** a page for every driver, in Colour or Monochrome.
+- **Hall Control:** the hall stop now also stops practice runs.
+- **Rally report PDF:** a page for every driver, in colour or monochrome.
 ```
 
 The update window also needs the download for each copy attached to the release with its usual name

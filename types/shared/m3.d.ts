@@ -397,7 +397,7 @@ declare namespace SF {
   interface RallyOpen {
     eventId: string;
     name: string;
-    /** driving: the countdown runs, or the car is on its way */
+    /** driving: the car is ready to start, or on its way */
     cars: { stage: number; no: string; driving: boolean }[];
   }
   interface AutoBackupOptions {

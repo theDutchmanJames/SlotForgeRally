@@ -62,9 +62,9 @@ function register({
   };
   const WHAT = 'before you change content packs';
   const idle = () => {
-    if (isRacing()) throw Error('Finish the race and finalise its results before changing content packs.');
     const why = rallyOpen(WHAT);
     if (why) throw Error(why);
+    if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before changing content packs.');
   };
   const handle = (
     name: string,

@@ -110,7 +110,7 @@ const HallControlLib = (function (root: any) {
             cars: e.stages.flatMap(({ stage }) => {
               const id = session!.hall.onStage(stage),
                 state = session!.hall.desk(stage)?.data.state;
-              return id ? [{ stage, no: String(e.entries.find(x => x.entryId === id)?.no ?? '?'), driving: state === 'Countdown' || state === 'Running' }] : []; // prettier-ignore
+              return id ? [{ stage, no: String(e.entries.find(x => x.entryId === id)?.no ?? '?'), driving: ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running'].includes(state!) }] : []; // prettier-ignore
             })
           }
         : null,

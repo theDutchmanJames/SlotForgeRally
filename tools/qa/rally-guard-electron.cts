@@ -141,6 +141,26 @@ if (!process.versions.electron) {
           const after = await car();
           say('the car afterwards', after);
           check(after?.state === 'Running' && after.no === before.no && after.event === before.event, 'the car still drives');
+          // no car on a stage: the rally is open all the same
+          await run(`const s=HallControl.session();s.clock.rate(40);`);
+          await until(
+            `return !HallControl.session().hall.onStage(1)||!['Countdown','Running'].includes(HallControl.session().hall.desk(1).data.state);`,
+            'the car is in',
+            60000
+          );
+          await run(`const s=HallControl.session();for(let i=0;i<9&&s.hall.onStage(1);i++){s.commands(1,['accept']);await new Promise(r=>setTimeout(r,200));}`); // prettier-ignore
+          say('cars on a stage', await run(`return HallControl.session().hall.event().stages.filter(x=>HallControl.session().hall.onStage(x.stage)).length;`)); // prettier-ignore
+          await wait(400);
+          for (const [what, code] of [
+            ['restore, no car on a stage', 'api.backupRestore()'],
+            ['import, no car on a stage', 'api.importOpen()'],
+            ['timing device, no car', `api.setSettings({timingHw:'ds'})`]
+          ]) {
+            // prettier-ignore
+            const r = await ask(code);
+            say(what, r.refused ? 'REFUSED' : 'went through');
+            check(/close the rally/i.test(r.refused || ''), what + ' is refused');
+          }
           // closed: everything works again, and the computer may sleep
           await run(`await HallControl.close();state.tab='home';await render();`);
           await wait(300);

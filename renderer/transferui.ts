@@ -492,6 +492,7 @@ async function renderTransferSettings(box: any) {
   const bad = abSt && abSt.ok === false;
   // (2.4.0, Settings Hub) Database storage, from General: the format, where the file is, the room it takes
   const stor = typeof settingsStorageHtml === 'function' ? await settingsStorageHtml().catch(() => null) : null;
+  if (box.isConnected === false) return; // (another page was opened while the data was asked for: its buttons are not ours)
   box.innerHTML =
     folderTools +
     tf(

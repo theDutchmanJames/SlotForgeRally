@@ -311,3 +311,15 @@ test('a slow message does not move the clock back; a frozen hall stands still', 
   r.feed(beat(3e6, 0), 10000);
   assert.equal(r.nowUs(99999), 3000000);
 });
+test('the main process knows when a car of the rally is on a stage: no restore, import or automatic backup then', () => {
+  const f = Sample.frame('now').frame,
+    hub = L.createRallyHub({ pass: () => {}, askAgain: () => {}, clockMs: () => 0 }),
+    give = (state: string) =>
+      hub.push({ t: 'all', sid: 'x', rate: 1, frame: { ...f, stages: f.stages.map((s: Any, i: number) => ({ ...s, state: i ? 'Idle' : state })) } }); // prettier-ignore
+  assert.equal(hub.timing(), false, 'no rally is open');
+  for (const s of ['Practice', 'Ready', 'Countdown', 'JumpStart', 'Running']) assert.equal((give(s), hub.timing()), true, s);
+  for (const s of ['Idle', 'CarCalled', 'Finished', 'MaxTime', 'DNF', 'Void', 'Closed']) assert.equal((give(s), hub.timing()), false, s);
+  give('Running');
+  hub.push({ t: 'none' });
+  assert.equal(hub.timing(), false, 'the rally was closed');
+});

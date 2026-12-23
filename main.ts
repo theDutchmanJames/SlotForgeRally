@@ -110,7 +110,7 @@ const rallyGuard: ReturnType<typeof createRallyGuard> = require('./rally-guard')
       id = powerSaveBlocker.start('prevent-display-sleep');
     return () => void powerSaveBlocker.stop(id);
   },
-  onQuiet: () => backupRunner?.poke()
+  onQuiet: () => void setTimeout(() => backupRunner?.poke(), 1500).unref() // (the result of the last car is saved first)
 });
 let pendingRestore: any = null; // any: parsed JSON, checked by backup.check; a backup file chosen for restoring, waiting for the user to confirm
 let pendingRestoreSource: { file: string; sha256: string } | null = null;
@@ -419,6 +419,9 @@ async function openingFailed(error: any) {
 let liveWindows: ReturnType<typeof createLiveWindows>,
   rallyHub: ReturnType<typeof createRallyHub>,
   rallyAsker: ReturnType<typeof createAsker>;
+// a lap race is open, or a car of the rally is on a stage
+const isRacing = (): boolean =>
+  (!!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)) || !!rallyHub?.timing();
 let perfCollector: ReturnType<typeof createCollector> | null = null; // (the Performance report, 1.60.1: it is told when a live screen opens and how long that took)
 const live: SF.LiveRelay = { stat: null, dyn: null };
 function relay(channel: string, payload: unknown, from: Electron.WebContents | null) {
@@ -735,7 +738,7 @@ function registerPluginHandlers() {
     packFile: path.join(app.getPath('userData'), 'slotforge-rally.packs.json'),
     waitStorage: () => lifecycle.idle(),
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
+    isRacing,
     rallyOpen: rallyGuard.refusal,
     appVersion: require('./package.json').version
   });
@@ -746,7 +749,7 @@ function registerPluginHandlers() {
     app,
     utilityProcess: require('electron').utilityProcess,
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
+    isRacing,
     rallyOpen: rallyGuard.refusal,
     appVersion: require('./package.json').version,
     root: path.join(app.getPath('userData'), 'plugins')
@@ -820,7 +823,8 @@ function registerDatabaseHandlers() {
       throw Error('Editor saves belong to the main app window.');
     if (!sqliteRuntime) throw Error('The database backend changed. Reopen the editor before saving.');
     const q = request as { operation?: unknown; args?: unknown[] } | null;
-    if (q?.operation === 'remove' && q.args?.[0] === 'events' && rallyGuard.isEvent(q.args[1])) rallyGuard.free('before you delete it');
+    if (q?.operation === 'remove' && q.args?.[0] === 'events' && rallyGuard.isEvent(q.args[1]))
+      return { ok: false, error: rallyGuard.refusal('before you delete it') };
     return records.editorSave(request);
   });
   ipcMain.handle('db:update', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string, patch: unknown) =>
@@ -997,7 +1001,7 @@ function registerBackupHandlers() {
   const bulkAccess = require('./bulk-access')({
     ipcMain,
     getMain: () => mainWin,
-    isRacing: () => !!live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase),
+    isRacing,
     rallyOpen: rallyGuard.refusal
   });
   // Export and import of items as a file
@@ -1209,13 +1213,8 @@ function registerBackupHandlers() {
     defaultFolder: path.join(app.getPath('documents'), 'SlotForge Rally backups'),
     stateFile: path.join(app.getPath('userData'), 'auto-backup.json'),
     busy: () =>
-      live.dyn && ['countdown', 'running', 'paused', 'between', 'review'].includes(live.dyn.phase)
-        ? 'a race is open'
-        : rallyGuard.driving()
-          ? 'a car is driving'
-          : bulkAccess.busy()
-            ? 'an import or restore is running'
-            : '',
+      (rallyGuard.isOpen() ? rallyGuard.driving() && 'a car is driving' : isRacing() && 'a race is open') ||
+      (bulkAccess.busy() ? 'an import or restore is running' : ''),
     make: async (target: unknown) => {
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version });

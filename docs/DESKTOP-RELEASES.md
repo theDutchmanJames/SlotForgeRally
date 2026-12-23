@@ -1,35 +1,51 @@
-# Native desktop builds
+# Packages and releases
 
-## Intel-only release recovery
+**There is no release yet.** Nothing here runs by itself: the workflows start by hand only, and their jobs do nothing until the repository has a variable
+`SLOTFORGE_RELEASES` with the value `on`.
 
-The manual **Intel Mac release** workflow builds an existing release tag on `macos-15-intel`, with x64-only DMG/ZIP targets. It runs regressions, verifies the binary contains only `x86_64`, checks the ad-hoc signature and smoke-tests the packaged code before publishing. Names include `mac-x64`; `SHA256SUMS-mac-x64.txt` covers these two packages. It neither moves the tag nor changes the release's application source.
+## The packages
 
-For **2.0.0**, the Apple Silicon runner was cancelled before producing logs. Windows and Linux passed and can be published independently with `SHA256SUMS-windows-linux.txt`; the Intel-only recovery does not wait for Apple Silicon. The standard universal workflow described below remains available for subsequent releases. An Intel-only package is not advertised as native Apple Silicon support.
+| System | Files | State |
+| --- | --- | --- |
+| Windows x64 | `SlotForgeRally-x.y.z-Setup-x64.exe`, `-Portable-x64.exe` | Built; the packaged app was driven on a temporary profile. The installer was not run |
+| macOS, Intel and Apple Silicon | `-mac-universal.dmg`, `-mac-universal.zip` | Set up, not built |
+| Linux x64 | `-linux-x86_64.AppImage`, `-linux-amd64.deb` | Set up, not built |
 
-The **Desktop builds** GitHub Actions workflow builds on Windows, macOS and Ubuntu. Each job uses `npm ci`, runs the regression suite, creates packages and loads the packaged `app.asar` code using the installed Electron runtime in an isolated profile. Linux uses a virtual display for this smoke test. This verifies packaged application code, renderer assets and the widget/Paddock UI. It does not launch the installer, mounted DMG or AppImage, test operating-system installation prompts, or certify physical timing hardware. A universal Mac package is created, but the smoke test runs only on the runner's native architecture.
+- App id `io.github.thedutchmanjames.slotforgerally`, name SlotForge Rally, data folder `slotforge-rally`. Windows lists it as "SlotForge Rally x.y.z" under Installed apps.
+- The installer asks for a folder, and for this user or everybody. Uninstalling keeps the data.
+- The icon: `build/icon.ico` (16 to 256 px), `build/icons/` (16 to 512 px, Linux) and `build/icon.png` (1024 px, macOS). 16 and 24 px have a drawing of their own.
+- In the package: the app, the flags, the fonts and their licences. No tests, tools, documents or firmware sources; the sketches are inside `renderer/rallysketch.js`.
 
-| Platform | Downloads |
+## Permissions
+
+- **Linux**: serial ports need the group `dialout` or `uucp` (see [BUILDING-FROM-SOURCE.md](BUILDING-FROM-SOURCE.md)). The packages do not change that by themselves.
+- **macOS**: `build/entitlements.mac.plist` has only what Electron needs. The app does not run in the App Sandbox, so serial ports need no entry.
+- Phones and browsers reach the app on port 8787, only when it is switched on. The firewall may ask.
+
+## Signing
+
+Nothing is signed with a paid certificate. Windows shows SmartScreen; macOS needs **Open Anyway** once. A Mac app with a local (ad-hoc) signature is not notarized: do
+not say that it is. A certificate for Windows, and an Apple Developer ID with notarization, can be added later without other changes to the app.
+
+## The steps of a release
+
+1. Decide the version. `package.json`, `package-lock.json` and the top of `CHANGELOG.md` say the same.
+2. `npm run typecheck`, `npm run lint`, `npm test`, and the Electron checks.
+3. `npm run test:rally:firmware` where there is a C++ compiler, `npm run rally:compile`, and the sketch on every kind of board with real sensors.
+4. Build on each system and look at the packages: `npx electron tools/qa/desktop-package.cts` loads the packed code. Install and remove it on a computer that is not
+   the club's.
+5. Write `docs/releases/vX.Y.Z.md` ([how](releases/README.md)).
+6. Publish: the place for the releases exists, the tag `vX.Y.Z` is on the tested commit, and the files have the names above. Never replace a file of a published release: make a
+   new version.
+7. Only after the first release: set `RELEASES_PUBLISHED` in `main.ts` to true, so the next version checks for updates.
+
+## The workflows
+
+| File | Does, once it is switched on |
 | --- | --- |
-| Windows x64 | Portable EXE and Setup EXE |
-| macOS, Intel and Apple Silicon | Universal DMG and ZIP |
-| Linux x64 | AppImage and Debian package |
+| `desktop-builds.yml` | Tests, builds and packs on Windows, macOS and Linux. It adds the files to an existing release only when that is asked for with its tag |
+| `intel-mac-release.yml` | A Mac package for Intel only, when the universal one cannot be made |
+| `sqlite-qualification.yml` | The storage checks on all three systems |
 
-Publishing a release starts the workflow for that exact tag. The version in `package.json` must match the tag. Only after every platform passes does the publication job add missing files to the existing release. Existing downloads are retained; the workflow never moves tags or replaces binaries. `SHA256SUMS-desktop.txt` lists the actual six published desktop files, including files already supplied by a local Windows build. A separately supplied source ZIP and its existing checksum file are left intact.
-
-For a test build, go to **Actions → Desktop builds → Run workflow**, choose a branch and leave the release tag blank. Downloads appear under the completed run's **Artifacts** for 14 days. To fill missing assets on an existing release, enter its tag (for example `v1.99.4`) and enable **Add missing downloads**. Do not use this to overwrite a released binary: publish a new version, or perform an explicitly reviewed release refresh first. Immutable releases cannot have downloads added this way.
-
-The build jobs have read-only repository access; only the final publication job can upload release assets. No personal token is required. Release events created using another workflow's `GITHUB_TOKEN` do not trigger another workflow automatically; use manual dispatch in that case.
-
-For a release assembled from a successful manual build before publication, the
-release body can contain `<!-- desktop-downloads-verified -->` after the downloads
-and checksums have been verified. The published event then skips rebuilding those
-assets. Never add this marker before verification. Failed optional Mac builds are
-omitted explicitly; they do not justify publishing unverified Mac downloads.
-
-## Signing and hardware
-
-The Linux build also runs `npm run test:rally:firmware` with its desktop C++ compiler: the logic of the Rally sketch (`firmware/SlotForgeRally/rally_core.h`), built once per board, against a fake board. It supplements the application suite; it is not an AVR or ESP32 compilation or a physical hardware test. When changing the firmware, also run `npm run rally:compile` (it needs the Arduino IDE with the AVR and ESP32 cores) and repack the embedded download with `npm run rally:pack`.
-
-The Mac app uses an ad-hoc signature so its universal binary has a valid local signature. It is **not Apple Developer ID signed or notarized**; macOS may require approval in System Settings → Privacy & Security. Do not describe it as notarized. Windows downloads are also unsigned. Developer certificates and notarization can be added later.
-
-Parallel Port is **Windows-only**. Other timing interfaces depend on OS drivers, serial/network access and the device. A successful build and smoke test do not certify a physical interface on that OS. Linux AppImage support also depends on the distribution's AppImage/FUSE support; Debian/Ubuntu users can choose the `.deb` instead.
+The build jobs can only read the repository. `SHA256SUMS-desktop.txt` lists the files of a release with their fingerprints. The file names are in
+`tools/ci/desktop-artifacts.cts`, which the update check relies on.

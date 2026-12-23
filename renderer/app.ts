@@ -798,11 +798,11 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       $('diagmsg').textContent = '';
       try {
         const r = await api.diagnosticsSave();
-        $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
+        if ($('diagmsg')) $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
       } catch (error: unknown) {
-        $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
+        if ($('diagmsg')) $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
       } finally {
-        $('diagsave').disabled = false;
+        if ($('diagsave')) $('diagsave').disabled = false;
       }
     };
   $('uiscale').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
@@ -1069,6 +1069,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     const el = document.getElementById('net-info');
     if (!el) return;
     const st = api.netStatus ? await api.netStatus() : null;
+    if (el.isConnected === false) return; // (another page was opened meanwhile)
     if (!st) {
       el.innerHTML = '';
       return;
@@ -1090,7 +1091,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
     const st = api.netStatus ? await api.netStatus() : null,
       u = st && st.urls && st.urls[Number(b.dataset.qrpdf)],
       msg = document.getElementById('net-msg');
-    if (!u) return;
+    if (!u || !msg) return;
     msg.textContent = 'Making the PDF...';
     try {
       const name = (state.settings.appName || '').trim() || DEFAULT_NAME;
@@ -1131,6 +1132,7 @@ function bindNetAccess(after?: () => Promise<unknown>) {
     clearInterval(pairTimer);
     try {
       const p = await api.netPair();
+      if (el.isConnected === false) return; // (another page was opened meanwhile)
       if (p.error) {
         el.innerHTML = `<p class="error" role="alert">${esc(p.error)}</p>`;
         return;

@@ -106,6 +106,7 @@
     "appId": "io.github.thedutchmanjames.slotforgerally",
     "productName": "SlotForge Rally",
     "copyright": "Copyright © 2026 theDutchmanJames",
+    "publish": null,
     "files": [
       "package.json",
       "*.js",
@@ -146,6 +147,11 @@
       "category": "Utility",
       "icon": "build/icons",
       "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Keywords": "slot car;rally;stage;timing;"
+        }
+      },
       "synopsis": "Slot car rally: stage timing, live standings and event management",
       "maintainer": "James <theDutchmanJames@users.noreply.github.com>",
       "artifactName": "SlotForgeRally-${version}-linux-${arch}.${ext}"
@@ -167,6 +173,9 @@
       ],
       "category": "public.app-category.utilities",
       "icon": "build/icon.png",
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "artifactName": "SlotForgeRally-${version}-mac-${arch}.${ext}"
     }
   },

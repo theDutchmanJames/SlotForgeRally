@@ -19,7 +19,7 @@ if (!process.versions.electron) {
   const r = spawnSync(process.execPath, [node, '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_LEAVE_DATA: data, SF_LEAVE_LOOK: process.argv[2] === 'look' ? '1' : '' } }); // prettier-ignore
   process.exit(r.status ?? 1);
 }
-const { app, ipcMain } = require('electron');
+const { app, dialog, ipcMain } = require('electron');
 const data = process.env.SF_LEAVE_DATA!,
   look = !!process.env.SF_LEAVE_LOOK;
 app.setPath('appData', data);
@@ -89,6 +89,29 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
           await run(to === 'again' ? 'render();return 1;' : `state.tab='${to}';render();return 1;`);
           await wait(420);
         }
+      }
+      // a button that waits is pressed, and the page left before the answer
+      dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' });
+      for (const [name, open, press] of [
+        ['Save diagnostics', `state.tab='settings';state.settingsSub='updates';`, `document.getElementById('diagsave').click();`],
+        ['Pair a phone', `state.tab='settings';state.settingsSub='director';`, `document.getElementById('net-pairbtn').click();`],
+        ['Rules as PDF', `state.settings.rules='Be fair';state.tab='rules';`, `document.getElementById('rules-pdf').click();`],
+        ['Save a layout', `state.tab='custom';state.customSub='layouts';`, `editorSave();`]
+      ]) {
+        where = name;
+        slow = 0;
+        await run(open + 'await render();');
+        await wait(500);
+        if (name === 'Save a layout') {
+          await run(`document.querySelector('#setupbox [data-edit]').click();`);
+          for (let n = 0; n < 100 && !(await run(`return !!document.getElementById('e-msg');`)); n++) await wait(50);
+          assert.ok(await run(`return !!document.getElementById('e-msg');`), 'the layout editor is open');
+        }
+        slow = 300;
+        await run(press + 'return 1;');
+        await wait(30);
+        await run(`${name === 'Save a layout' ? 'editorLeave();' : ''}state.tab='home';render();return 1;`);
+        await wait(1200);
       }
       where = 'the end';
       slow = 0;

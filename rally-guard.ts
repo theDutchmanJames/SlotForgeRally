@@ -72,7 +72,7 @@ function createRallyGuard(o: GuardOptions) {
       message: many ? 'Cars are still on a stage.' : 'A car is still on a stage.',
       detail:
         `${now.name}: ${text}.\n` +
-        (drive ? `The run of a car that is driving stops without a time: that car drives again when you go on with the rally. ` : '') +
+        (drive ? 'A run that is under way stops without a time: that car drives again when you go on with the rally. ' : '') +
         'Accepted results stay saved, and Home offers to go on with the rally the next time.'
     };
   }
