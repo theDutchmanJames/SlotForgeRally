@@ -29,6 +29,7 @@ listen(async (/** @type {any} */ message) => {
   try {
     if (message?.type === 'init' && !started) {
       started = true;
+      send({ type: 'loaded' });
       const { entry, dataDir, manifest, settings } = message;
       const storageFile = (/** @type {any} */ key) => {
         if (!/^[a-z][a-z0-9_-]{0,39}$/.test(key)) throw Error('Invalid storage key.');

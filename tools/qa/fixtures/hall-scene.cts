@@ -40,12 +40,16 @@ function devices(m: Any, stages: Any[]) {
   });
   return { boards, ds, stageSources };
 }
-/** the hall at 20:42:56 (a snapshot), and the moment */
-function at2043() {
+/** the hall at a moment (a snapshot), and the moment */
+function atWall(wall: number) {
   const sim = Sim.create(F.replay());
-  sim.stepTo(F.NOW);
-  return { snapshot: sim.hall.snapshot(), wall: F.NOW, records: records() };
+  sim.stepTo(wall);
+  return { snapshot: sim.hall.snapshot(), wall, records: records() };
 }
+/** at 20:42:56 */
+const at2043 = () => atWall(F.NOW);
+/** in the first slot, 19:12: some cars have a time, and no group has finished a stage */
+const early = () => atWall(F.NOW - 91 * 60000);
 // the fake board as a page script
 const fakeBoards = () => strip(fs.readFileSync(path.resolve(__dirname, '../../../tests/fixtures/rally/fakeboard.ts'), 'utf8'), { mode: 'strip' }); // prettier-ignore
 /** page code that opens a scene; the clock stands still until the check moves it */
@@ -62,4 +66,4 @@ const openScene = (scene: ReturnType<typeof at2043>, more = '') => `
   state.tab = 'hall';
   await render();`;
 
-module.exports = { at2043, openScene, records, devices, fakeBoards };
+module.exports = { at2043, early, openScene, records, devices, fakeBoards };

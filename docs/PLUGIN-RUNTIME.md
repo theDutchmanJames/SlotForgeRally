@@ -18,7 +18,8 @@ Changes and manager commands are blocked while a car is on a stage. Background p
 
 ## Recovery and data
 
-- A startup timeout (10 seconds), missing heartbeat (4 seconds), command timeout (5 seconds), process exit or excessive messages disables the plugin. There is no automatic crash restart loop.
+- A plugin process that is not there within 90 seconds counts as a busy computer: the plugin stays switched on and is tried again at the next start of the app.
+- A startup timeout (20 seconds, counted from the moment the process has the plugin), missing heartbeat (4 seconds), command timeout (5 seconds), process exit or excessive messages disables the plugin. There is no automatic crash restart loop.
 - Stop allows one second for `deactivate`, then requests termination. If termination is not confirmed, further activation is blocked; restart with plugins off.
 - **Restart with plugins off** relaunches SlotForge with `--disable-plugins`. The flag prevents automatic and manual activation for that session; installation and removal remain available. Close the app and launch normally to leave this mode.
 - From source, open a terminal in the folder containing `package.json` and use `npm.cmd start -- --disable-plugins`. For an installed Windows app, add ` --disable-plugins` after the closing quote of the executable path in a shortcut's Target field.

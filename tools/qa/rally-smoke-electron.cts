@@ -153,7 +153,7 @@ if (!process.versions.electron) {
           assert.deepEqual(r.back, ['ok', 0]);
           assert.deepEqual([r.flying, r.key], ['Running', 'Finished']);
           assert.deepEqual(r.virtual, ['Virtual hall', true]);
-          assert.match(r.title, /^Winter Stages – Club Night 3 · after stage \d of 5$/);
+          assert.equal(r.title, 'Winter Stages – Club Night 3'); // (no group has done its first stage yet: no 'after stage 0')
           assert.deepEqual([r.live[0], r.saveError, r.after], ['Running', '', true]);
           assert.deepEqual(errors, []);
           console.log('NIGHT ON DEVICES: a board, a DS, the key and the virtual hall in one rally');

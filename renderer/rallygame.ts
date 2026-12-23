@@ -188,6 +188,9 @@ const RallyGameLib = (function (root: any) {
     const c = Fx.compute({ ...x.event, service: rest }, [], x.cfg).cars[s.entryId].now;
     return { tyres: c.tyres.compound, fuelL: c.fuelL, repair: [], spare: c.spare, auto: true };
   }
+  /** the litres the rulebook advises for the stages of a stop, with the reserve */
+  const adviceL = (x: In, s: Stop): number =>
+    Fuel.advisor(s.next.map(n => x.event.stages.find(e => e.stage === n.stage)!), x.event.entries.find(e => e.entryId === s.entryId)!.classId, x.cfg); // prettier-ignore
   /** what a card would do: the minutes per kind of work, the stop as a whole, and what is worth knowing */
   function look(x: In, s: Stop, card: Card) {
     const cfg = x.cfg,
@@ -440,7 +443,7 @@ const RallyGameLib = (function (root: any) {
     };
   }
 
-  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, look, damagePct, compounds, bestTyre, nameOfTyre, causeOf, setCard, rows, screen }; // prettier-ignore
+  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, adviceL, look, damagePct, compounds, bestTyre, nameOfTyre, causeOf, setCard, rows, screen }; // prettier-ignore
   root.RallyGame = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

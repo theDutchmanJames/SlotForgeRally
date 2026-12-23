@@ -14,6 +14,7 @@ class Runtime {
   declare error: string;
   declare heartbeatMs: number;
   declare history: Map<string, { state: string; message: string; logs: string[]; commandPending: boolean }>;
+  declare launchMs: number;
   declare launch: (init: unknown) => any; // any: the plugin's process (Electron's UtilityProcess, or a test's stand-in with the same events)
   declare marker: string;
   declare recovery: boolean;
@@ -25,9 +26,9 @@ class Runtime {
   constructor(
     store: Store,
     launch: (init: unknown) => any, // any: the plugin's process (Electron's UtilityProcess, or a test's stand-in with the same events)
-    { disabled = false, canStart = () => true, startMs = 10000, heartbeatMs = 4000, commandMs = 5000, stopMs = 1000 } = {}
+    { disabled = false, canStart = () => true, launchMs = 90000, startMs = 20000, heartbeatMs = 4000, commandMs = 5000, stopMs = 1000 } = {}
   ) {
-    Object.assign(this, { store, launch, disabled, canStart, startMs, heartbeatMs, commandMs, stopMs });
+    Object.assign(this, { store, launch, disabled, canStart, launchMs, startMs, heartbeatMs, commandMs, stopMs });
     this.workers = new Map<string, any>(); // any: a worker record (SF.PluginWorker), read before the checks that it is there
     this.history = new Map<string, { state: string; message: string; logs: string[]; commandPending: boolean }>();
     this.closing = false;
@@ -179,6 +180,12 @@ class Runtime {
         w.last = Date.now();
         return;
       }
+      // (its process runs and has the plugin's files: from here the time is the plugin's own)
+      if (m.type === 'loaded' && w.phase === 'starting' && !w.stopping) {
+        clearTimeout(w.startTimer);
+        w.startTimer = setTimeout(() => this.fault(id, w, 'Plugin startup timed out.'), this.startMs);
+        return;
+      }
       if (m.type === 'ready' && w.phase === 'starting') {
         clearTimeout(w.startTimer);
         w.phase = 'running';
@@ -221,9 +228,20 @@ class Runtime {
         else p.resolve(p.json ? m.result : String(m.result ?? '').slice(0, 2000));
       }
     });
-    w.startTimer = setTimeout(() => this.fault(id, w, 'Plugin startup timed out.'), this.startMs);
+    // A process that is not there yet says something about the computer (just switched on, a virus scan), not about the plugin: it gets a long time, and the
+    // plugin stays switched on for the next start of the app
+    w.startTimer = setTimeout(
+      () => this.fault(id, w, 'This computer was too busy to start the plugin. It is tried again at the next start of the app.', true),
+      this.launchMs
+    );
+    let looked = Date.now();
     w.watch = setInterval(
       () => {
+        // (the app itself stood still, or the computer slept: the heartbeats of that time are still waiting to be read)
+        const now = Date.now(),
+          late = now - looked > Math.min(500, this.heartbeatMs) * 2;
+        looked = now;
+        if (late) w.last = now;
         if (w.phase === 'running' && Date.now() - w.last > this.heartbeatMs) this.fault(id, w, 'Plugin stopped responding.');
       },
       Math.min(500, this.heartbeatMs)
@@ -245,14 +263,14 @@ class Runtime {
       this.log(w, 'Could not terminate plugin: ' + (e as Error).message);
     }
   }
-  fault(id: string, w: SF.PluginWorker, message: string) {
+  fault(id: string, w: SF.PluginWorker, message: string, keepOn = false) {
     if (w.stopping || this.workers.get(id) !== w) return;
     w.phase = 'failed';
     w.message = message;
     w.stopping = true;
     this.clearDisplay(w, message);
     this.log(w, message);
-    this.persistOff(id, w);
+    if (!keepOn) this.persistOff(id, w);
     w.readyReject(Error(message));
     w.pending?.reject(Error(message));
     clearTimeout(w.pending?.timer);

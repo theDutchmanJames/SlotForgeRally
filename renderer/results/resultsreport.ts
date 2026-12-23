@@ -111,17 +111,17 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
     ].filter(Boolean);
     const n = b.changes().length,
       foot = [tieLine(b), n ? `${T.plural(n, 'change')} by the Director: see the audit trail` : ''].filter(Boolean).join(' · ');
-    return `<section class="first">${head(b)}<h2>Overall${b.partial ? `<small>after stage ${b.sc.standings.after} of ${b.sc.standings.of}</small>` : ''}</h2>${times(b, false)}<div class="two">${small.join('')}</div>${foot ? `<div class="nt">${foot}</div>` : ''}</section>`; // prettier-ignore
+    return `<section class="first">${head(b)}<h2>Overall${b.partial ? `<small>${b.notYet ? esc(b.notYet) : `after stage ${b.sc.standings.after} of ${b.sc.standings.of}`}</small>` : ''}</h2>${times(b, false)}<div class="two">${small.join('')}</div>${foot ? `<div class="nt">${foot}</div>` : ''}</section>`; // prettier-ignore
   }
   function classes(b: Book): string {
     const one = (c: SF.RallyClass) => {
       const st = b.standings({ classId: c.id });
       return st.rows.length ? `<h2>${dot(b, c.id)}${esc(c.name)}<small>${T.plural(st.rows.length, 'car')}</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th><th>Overall</th><th>Total</th><th>Gap</th></tr></thead><tbody>${st.rows.map((r, i) => `${blk(b, st, st.rows, i, 5)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId, true)}</td><td class="d">${r.overallPos === null ? '–' : (r.block || 'P') + r.overallPos}</td><td class="b">${r.done ? b.total(r.totalUs) : '–'}</td><td class="d">${gap(b, r)}</td></tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
     };
-    return `<section>${head(b, '<span>Class results</span>')}${b.event.classes.map(one).join('')}</section>`;
+    return `<section>${head(b, '<span>Class results</span>')}${b.notYet ? `<div class="nt">${esc(b.notYet)}</div>` : ''}${b.event.classes.map(one).join('')}</section>`;
   }
   const matrix = (b: Book) =>
-    `<section>${head(b, '<span>Stage matrix</span>')}<h2>Stage matrix<small>the small figure is the place on the stage · a line in the class colour is a class stage win</small></h2>${times(b, true)}<div class="nt">MT max time · M manual time · R re-run · E edited time. ${b.event.stages.map(s => `S${s.stage} ${esc(s.name)}`).join(' · ')}</div></section>`; // prettier-ignore
+    `<section>${head(b, '<span>Stage matrix</span>')}<h2>Stage matrix<small>the small figure is the place on the stage · a line in the class colour is a class stage win</small></h2>${times(b, true)}<div class="nt">${b.notYet ? `${esc(b.notYet)} ` : ''}MT max time · M manual time · R re-run · E edited time. ${b.event.stages.map(s => `S${s.stage} ${esc(s.name)}`).join(' · ')}</div></section>`; // prettier-ignore
   function stages(b: Book): string {
     const one = (s: SF.RallyEventStage) => {
       const rows = b.stageRows(s.stage),

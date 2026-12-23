@@ -209,10 +209,23 @@ const Help = (() => {
           body: `<ul>
             <li>Five systems, all <b>off</b> until your rulebook switches them on: <b>Rally Setup → Rulebooks</b>. <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li>
             <li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time. A car is closed when it is called on its next stage.</li>
-            <li>When <b>nobody chooses</b>, the rulebook decides. <b>Automatic</b>: everything is done, and the car can be late. <b>Automatic, within the time</b>: never late, but what does not fit stays damaged. Or nothing is done.</li>
+            <li>When <b>nobody chooses</b>, the rulebook decides. <b>Automatic</b>: everything is done, and the car can be late. <b>Automatic, within the time</b>: never late, but what does not fit stays damaged. Only there a part at level 3 can be mended by one level instead of as a whole. Or nothing is done.</li>
             <li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li>
             <li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li>
             <li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night.</li>
+          </ul>`
+        },
+        {
+          id: 'phoneservice',
+          title: 'Racers choose on their phone',
+          note: 'The service card on My car',
+          body: `<ul>
+            <li>Off by default. In <b>Live Screens</b>, open <b>Phones on the network</b> and switch on <b>Racers choose on their phone</b>. It needs the page <b>My car</b> and a rally with service, tyres or fuel on.</li>
+            <li>Between two loops <b>My car</b> opens on the <b>Service card</b> of the car that phone follows: tyres, fuel and repairs against the same budget as on your own card. <b>Done</b> sends it.</li>
+            <li>The card is a proposal. Hall Control says how many wait; open the <b>Service park</b> and press <b>Accept</b> or <b>Refuse</b>. The phone shows which. When you choose for the car yourself, your card counts.</li>
+            <li><b>Count at once</b> skips the desk. My car has no login, so anyone on your Wi-Fi can then choose for any car. A card of the desk is still never written over.</li>
+            <li>When the car is called on its next stage nothing can be sent any more, and a card that still waits is too late.</li>
+            <li>Cards that wait are not stored: after a restart of the app the racer sends the card again.</li>
           </ul>`
         },
         {

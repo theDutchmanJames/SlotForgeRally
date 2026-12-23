@@ -5,7 +5,8 @@
 type Req = import('node:http').IncomingMessage;
 const { randomBytes, createHash } = require('node:crypto');
 const Screens = require('./renderer/screenset');
-const Cut = require('./rally-cut'); // (what of the rally a device gets)
+const Cut = require('./rally-cut'), // (what of the rally a device gets)
+  PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
 const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther']; // prettier-ignore
@@ -74,6 +75,7 @@ function deviceOf(agent: unknown): string {
     with_ = /Edg\//.test(a) ? 'Edge' : /Firefox|FxiOS/.test(a) ? 'Firefox' : /SamsungBrowser/.test(a) ? 'Samsung Internet' : /Chrome|CriOS/.test(a) ? 'Chrome' : /Safari/.test(a) ? 'Safari' : 'browser'; // prettier-ignore
   return `${what} · ${with_}`;
 }
+const CARDS_A_MINUTE = 20;
 const VIEWS = ['desk', 'screen', ...Screens.PAGES.map((p: string[]) => p[0])];
 
 /** a device that follows: what is told about it, how to write to it, its Director login, and which cut of the rally it gets */
@@ -84,6 +86,8 @@ interface Follower {
   channel: Channel;
   /** the last time it was placed (a layout is read from the database: a later answer must not be passed by an earlier one) */
   turn: number;
+  /** when its last service cards came (epoch ms) */
+  cards: number[];
 }
 /** one cut of the rally, for every device that may see the same */
 interface Channel {
@@ -146,13 +150,19 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     return { ...f, cars: carsOf.to };
   }
   // ---- what a device may see (rally-cut.ts) ----
-  function channelOf(parts: string[]): Channel {
-    const key = parts.join();
+  function channelOf(parts: string[], car = ''): Channel {
+    const key = parts.join() + (car && '#' + car);
     let c = channels.get(key);
-    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts), last: null, sid: '' }));
+    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts, car), last: null, sid: '' }));
     return c;
   }
-  const phone = (token = '') => channelOf(Cut.ofPages(rally.pages(), !!token && loggedIn(token)));
+  // (the car whose service card a device may see and send: the one it follows on its My car page, and only while the club lets racers choose)
+  const cardOf = (v: SF.LiveViewer) => (rally.service?.() && rally.pages().mycar && v.view === 'mycar' ? v.of : '');
+  function phone(token = '', v: SF.LiveViewer | null = null): Channel {
+    const parts = Cut.ofPages(rally.pages(), !!token && loggedIn(token)),
+      car = v ? cardOf(v) : '';
+    return car ? channelOf([...parts, 'mycard'], car) : channelOf(parts);
+  }
   const browserScreen = (id: string) => {
     const s = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? rally.screen(id) : null;
     return s && s.kind === 'browser' && s.on ? s : null;
@@ -179,13 +189,13 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
   async function place(w: Follower) {
     const turn = ++w.turn,
       s = w.v.view === 'screen' ? browserScreen(w.v.of) : null,
-      c = s ? await screenChannel(s) : phone(w.token);
+      c = s ? await screenChannel(s) : phone(w.token, w.v);
     if (viewers.get(w.v.id) === w && w.turn === turn) move(w, c);
   }
   /** the rally moved on: every cut goes to the devices it is for */
   function push(m: SF.RallyMessage) {
     // (a login that ran out, or a password that was changed: the buttons go)
-    for (const w of viewers.values()) if (w.v.view !== 'screen') move(w, phone(w.token));
+    for (const w of viewers.values()) if (w.v.view !== 'screen') move(w, phone(w.token, w.v));
     const now = m.t === 'none' ? null : rally.whole();
     for (const c of new Set([...viewers.values()].map(w => w.channel))) {
       let out: SF.RallyMessage;
@@ -224,7 +234,7 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     join(req: Req, write: (text: string) => void): SF.LiveViewer {
       const v: SF.LiveViewer = { id: randomBytes(9).toString('hex'), device: deviceOf(req.headers['user-agent']), view: 'desk', of: '', since: Date.now() }, // prettier-ignore
         channel = phone();
-      viewers.set(v.id, { v, write, token: '', channel, turn: 0 });
+      viewers.set(v.id, { v, write, token: '', channel, turn: 0, cards: [] });
       write(event('hello', { id: v.id, info: info() }) + event('rally', whole(channel)));
       changed();
       return v;
@@ -258,6 +268,30 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
       await place(w);
       if (w.v.view === 'screen' && b.shown && browserScreen(w.v.of)) rally.onShown?.(w.v.of, b.shown);
       return true;
+    },
+    // The service card of the car this device follows. It never says which car by itself: the car is the one of its own line in the list.
+    async card(b: any): Promise<{ code: number; body: SF.LiveAnswer }> {
+      // any: wire data, checked here
+      const no = (code: number, error: string) => ({ code, body: { ok: false, error } });
+      const w = typeof b?.id === 'string' ? viewers.get(b.id) : null;
+      if (!w) return no(403, 'This page is not connected. Open it again.');
+      if (!rally.service?.() || !rally.onCard || !rally.pages().mycar) return no(403, 'Choosing on the phone is switched off.');
+      const car = cardOf(w.v);
+      if (!car || b.car !== car) return no(403, 'A phone can only choose for the car it follows.');
+      const now = Date.now();
+      w.cards = w.cards.filter(t => now - t < 60000);
+      if (w.cards.length >= CARDS_A_MINUTE) return no(429, 'Too many cards in a minute. Wait a moment.');
+      w.cards.push(now);
+      const m = rally.whole(),
+        f = m.t === 'all' ? m.frame : null,
+        entryId = f && Cut.carOf(f, car),
+        stop: SF.RallyGameStop | undefined = entryId && f!.phone?.cars[entryId]?.stop;
+      if (!stop || b.loop !== stop.loop) return no(409, 'This service is not open any more.');
+      if (stop.state !== 'open')
+        return no(409, stop.state === 'waiting' ? 'This service is not open yet.' : 'Your car was called: this service is closed.');
+      const card = PhoneCard.check(stop, f!.phone!.rules, b.card);
+      if (!card) return no(400, 'This card is not possible.');
+      return { code: 200, body: await rally.onCard({ entryId, loop: stop.loop, card, device: w.v.device }) };
     },
     directorOn: () => rally.pages().director,
     async command(c: unknown): Promise<{ code: number; body: SF.LiveAnswer }> {

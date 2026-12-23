@@ -804,6 +804,9 @@ dialog:has(.rsform){width:min(1240px,96vw);padding:0;overflow:hidden;max-height:
 /* in a widget frame the rows keep their proportions and shrink as a whole until all of them fit (--rtot: the height of all rows in row units, --rk: the Size of the rows setting,
    --rw: the width of a row in those units, 1000 unless the blank space between the columns is closed up) */
 .lw-val > .rrows{width:calc(min(100cqw, 100cqh * var(--rw, 1000) / var(--rtot, 1000)) * var(--rk, 1));margin:0 auto}
+/* (a rally in a small cell: the rows that fit at a size that can be read, and how many are left out; rows.ts, fitRows) */
+.rrows>[hidden]{display:none!important}
+.rrow-more{display:flex;align-items:center;justify-content:center;flex:none;color:var(--w-mut,var(--muted));font-weight:500;line-height:1}
 /* Fill the frame: the board is as tall as the frame (times the Size of the rows) and the rows share that height. A frame that the rows already fill (for example a wide one with many drivers)
    is as tall as that anyway, so nothing changes there. rows: every row grows taller (text keeps its size: it follows the width of the row); gaps: the free height goes between the rows. */
 .lw-val > .rrows[data-fill]{height:calc(100cqh * var(--rk, 1));display:flex;flex-direction:column}

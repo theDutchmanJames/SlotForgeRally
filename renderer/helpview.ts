@@ -28,7 +28,18 @@ const HelpViewLib = (function (root: any) {
     [
       'setup',
       'Rally Setup & rules',
-      ['rallies', 'rulebooks', 'rallyclasses', 'rallychampionships', 'racingrules', 'entries', 'groups', 'defaultrules', 'rallygame']
+      [
+        'rallies',
+        'rulebooks',
+        'rallyclasses',
+        'rallychampionships',
+        'racingrules',
+        'entries',
+        'groups',
+        'defaultrules',
+        'rallygame',
+        'phoneservice'
+      ]
     ],
     ['hall', 'Hall Control', ['hallcontrol', 'director', 'run', 'hallkeys', 'corrections']],
     ['practice', 'Practice & my racing', ['practice', 'mybests', 'myruns', 'mygarage', 'mystats', 'stagelibrary']],

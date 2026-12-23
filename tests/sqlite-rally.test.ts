@@ -402,6 +402,17 @@ test('a simulated rally is stored, but is in no record, personal best or run his
   assert.equal(b.read('events').find((e: Any) => e.eventId === 'demo').simulated, true);
 });
 
+test('a stage win on Home: the fastest of all runs wins; when that was a car of the virtual hall, nobody else does', async (t: Ctx) => {
+  const b = await open(t);
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: { ...runOf('e1', 2, 20, DAY), sim: true } });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 2, 21, DAY) });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 5, 22, DAY) });
+  b.send('rallyEventSave', { event: night('n1', { state: 'final' }) });
+  const wins = b.read('home', {}).drivers.filter((d: Any) => d.stageWins);
+  assert.deepEqual(wins.map((d: Any) => d.stageWins), [1], 'stage 5, and not stage 2'); // prettier-ignore
+});
+
 test('corrections of a hall and of the storage: append only, audited, in order, and refused on a final event', async (t: Ctx) => {
   const b = await open(t),
     f = fill(b),

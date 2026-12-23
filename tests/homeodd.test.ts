@@ -59,7 +59,8 @@ function page(d: Any): Any {
     bests: card('bests'),
     standings: card('standings'),
     record: card('record'),
-    countdown: card('countdown')
+    countdown: card('countdown'),
+    notes: card('notes')
   };
 }
 const has = (text: string, ...want: string[]) => want.forEach(w => assert.ok(text.includes(w), `"${w}" in: ${text}`));
@@ -99,6 +100,11 @@ test('no groups: every stage has its first car; free groups: the stages wait for
     F.checks(golf.scene, 'planned').some((x: Any) => x.title === 'There is no rotation'),
     'golf-style needs one'
   );
+});
+test('the empty Notes card: tonight only on the day itself', () => {
+  has(page(odd({ date: '2026-12-23' })).notes, 'What everybody should know tonight.');
+  has(page(odd()).notes, 'What everybody should know at this rally.');
+  has(B.html({ ...odd(), scene: null, mode: 'none', state: null }, board('notes')), 'What everybody should know.');
 });
 test('a stage that is free at the start says who comes, and when', () => {
   const p = page(odd({ stages: 3, cars: 2, groups: 2, date: '2026-12-16' }));

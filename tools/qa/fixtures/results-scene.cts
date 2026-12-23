@@ -57,4 +57,5 @@ const GAME = {
   game: { tyres: { mode: 'clock' }, fuel: { mode: 'clock' }, damage: { mode: 'show', sources: { random: true } }, luck: { random: true } }
 };
 const now = () => Hall.at2043();
-module.exports = { AWARDS, GAME, championship, night, now, at: W.at };
+const early = () => Hall.early();
+module.exports = { AWARDS, GAME, championship, night, now, early, at: W.at };

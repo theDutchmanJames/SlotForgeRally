@@ -6,6 +6,7 @@ const RallyOverLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
+  const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
   type Frame = SF.RallyFrame;
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, x => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[x]); // prettier-ignore
   const hex = (c: unknown) => (/^#[0-9a-f]{3,8}$/i.test(String(c)) ? String(c) : '#8a93a0');
@@ -31,7 +32,8 @@ const RallyOverLib = (function (root: any) {
 
   // ---- the figures ----
   const T = (f: Frame, us: number | null | undefined) => (us == null ? '–' : U.fmtStage(us, f.timing));
-  const total = (f: Frame, us: number | null | undefined) => (us == null ? '–' : U.fmtTotal(us, f.timing));
+  const total = (f: Frame, us: number | null | undefined) => Fs.total(us, x => U.fmtTotal(x, f.timing));
+  const none = (f: Frame) => (Fs.ofFrame(f) ? Fs.frameWords(f) + '.' : 'No results yet.');
   const gap = (f: Frame, us: number | null | undefined) => (us == null ? '' : U.fmtGap(us, f.timing).replace('-', '\u2212'));
   const car = (f: Frame, id: string) => f.cars[id];
   const classOf = (f: Frame, id: string) => f.classes.find(c => c.id === f.cars[id]?.classId);
@@ -74,12 +76,12 @@ const RallyOverLib = (function (root: any) {
   const PAGE: Record<string, (f: Frame, rows: number) => string> = {
     result(f, rows) {
       const list = placed(f).slice(0, rows);
-      if (!list.length) return page('Result', '', empty('No results yet.'));
+      if (!list.length) return page('Result', '', empty(none(f)));
       return page('Result', `total time over ${f.stages.length} stages · stage wins in purple`, `<div class="rov-list" style="--rows:${list.length}">${list.map((r, i) => { const c = car(f, r.entryId), cells = f.cells[r.entryId] || [], at = cells.reduce((b, x, n) => (x.us !== null && (b < 0 || x.us - (f.stages[n].best?.us ?? x.us) < cells[b].us! - (f.stages[b].best?.us ?? cells[b].us!)) ? n : b), -1), n = wins(f, r.entryId); const off = at < 0 ? 0 : cells[at].us! - (f.stages[at].best?.us ?? cells[at].us!); return `<div class="rov-row p${r.pos}"><b class="rov-p">${esc(r.label)}</b><i style="background:${hex(classOf(f, r.entryId)?.colour)}"></i><span class="rov-n"><b>${esc(c.name)}</b><small>${esc([c.car, classOf(f, r.entryId)?.name].filter(Boolean).join(' · '))}</small></span><span class="rov-v"><b>${i ? gap(f, r.gapUs) : total(f, r.totalUs)}</b><small>${i ? 'gap' : 'total'}</small></span><span class="rov-v win"><b>${n || '–'}</b><small>stage wins</small></span><span class="rov-v"><b>${at < 0 ? '–' : `S${f.stages[at].stage} ${T(f, cells[at].us)}`}</b><small>best stage${at < 0 ? '' : off ? ` · ${gap(f, off)}` : ' · win'}</small></span></div>`; }).join('')}</div>`); // prettier-ignore
     },
     classes(f) {
       const list = f.classes.filter(c => (f.standings.classes[c.id] || []).some(r => r.pos !== null)).slice(0, 4);
-      if (!list.length) return page('Class winners', '', empty('No results yet.'));
+      if (!list.length) return page('Class winners', '', empty(none(f)));
       const P = new Map(f.standings.overall.map(r => [r.entryId, r.label]));
       return page('Class winners', 'the first three of every class, gap to the class winner', `<div class="rov-classes">${list.map(c => `<section style="--cc:${hex(c.colour)}"><h4>${esc(c.name)}<small>${c.cars} ${c.cars === 1 ? 'car' : 'cars'}</small></h4>${f.standings.classes[c.id].filter(r => r.pos !== null).slice(0, 3).map((r, i) => `<div class="rov-cr p${i + 1}"><b class="rov-p">${esc(r.label)}</b><span class="rov-n"><b>${esc(car(f, r.entryId).name)}</b><small>${esc(car(f, r.entryId).car)} · car ${car(f, r.entryId).no} · P${esc(P.get(r.entryId))} overall</small></span><strong>${i ? r.progress || gap(f, r.gapUs) : total(f, r.totalUs)}</strong></div>`).join('')}</section>`).join('')}</div>`); // prettier-ignore
     },
@@ -144,13 +146,13 @@ const RallyOverLib = (function (root: any) {
       final = f.event.stamp === 'final',
       view = PAGE[o.view || ''] ? o.view! : 'result',
       chip = (k: string, v: string, tone = '') => `<span class="rov-chip ${tone}"><small>${k}</small><b>${v}</b></span>`;
-    const said = !a ? 'No results yet' : done ? (b?.gapUs ? `${esc(car(f, a.entryId).name)} <em>wins by ${T(f, b.gapUs)}</em>` : `${esc(car(f, a.entryId).name)} <em>wins</em>`) : `${esc(car(f, a.entryId).name)} <em>leads${b?.gapUs ? ` by ${T(f, b.gapUs)}` : ''}</em>`; // prettier-ignore
+    const said = !a ? (Fs.ofFrame(f) && f.event.runs ? 'The first stage' : 'No results yet') : done ? (b?.gapUs ? `${esc(car(f, a.entryId).name)} <em>wins by ${T(f, b.gapUs)}</em>` : `${esc(car(f, a.entryId).name)} <em>wins</em>`) : `${esc(car(f, a.entryId).name)} <em>leads${b?.gapUs ? ` by ${T(f, b.gapUs)}` : ''}</em>`; // prettier-ignore
     const n = a ? wins(f, a.entryId) : 0,
       stamp = o.stamp !== false && !f.event.hideStamp;
     // the title takes the room beside the figures: a letter of this type is 0.38 of its size wide
     const letters = said.replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, 'x').length,
       size = Math.max(2.4, Math.min(5.6, (a && stamp && !final ? 50 : 55) / (letters * 0.38)));
-    const hero = `<header class="rov-hero" style="--cc:${hex(a && classOf(f, a.entryId)?.colour)}"><div><span class="rov-k">${esc(f.event.name)} · ${done ? 'rally finished' : `after stage ${f.event.after}`} · ${f.stages.length} stages · ${Object.keys(f.cars).length} cars</span><h2 style="font-size:${size.toFixed(2)}em">${said}</h2></div><div class="rov-chips">${a ? chip('Stage wins', String(n), 'win') + chip('Total', total(f, a.totalUs)) : ''}${stamp ? chip('Results', final ? 'Final' : 'Provisional', final ? 'ok' : 'prov') : ''}</div></header>`; // prettier-ignore
+    const hero = `<header class="rov-hero" style="--cc:${hex(a && classOf(f, a.entryId)?.colour)}"><div><span class="rov-k">${esc(f.event.name)} · ${done ? 'rally finished' : f.event.after ? `after stage ${f.event.after}` : 'under way'} · ${f.stages.length} stages · ${Object.keys(f.cars).length} cars</span><h2 style="font-size:${size.toFixed(2)}em">${said}</h2></div><div class="rov-chips">${a ? chip('Stage wins', String(n), 'win') + chip('Total', total(f, a.totalUs)) : ''}${stamp ? chip('Results', final ? 'Final' : 'Provisional', final ? 'ok' : 'prov') : ''}</div></header>`; // prettier-ignore
     const bar = o.actions ? `<footer class="rov-bar">${o.actions.map(([k, t, look]) => `<button type="button" class="btn ${look || ''}" data-rov="${esc(k)}">${esc(t)}</button>`).join('')}${o.saved ? `<span class="rov-saved">${esc(o.saved)}</span>` : ''}<span class="rov-tabs" role="group" aria-label="What is shown">${(o.views || ids).map(v => `<button type="button" data-rov-view="${v}" aria-pressed="${v === view}">${nameOf(v)}</button>`).join('')}</span></footer>` : ''; // prettier-ignore
     return `<div class="rov rov-${LOOKS.includes(o.look || '') ? o.look : 'classic'}"><div class="rov-in">${hero}<main class="rov-page rov-v-${view}">${PAGE[view](f, o.rows || 6)}</main>${bar}</div></div>`;
   }

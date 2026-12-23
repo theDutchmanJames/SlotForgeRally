@@ -11,6 +11,7 @@ const HallRunLib = (function (root: any) {
   const Tm: typeof HallTimingLib = node ? require!('./halltiming.js') : root.HallTiming;
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
+  const Fs: typeof FirstStageLib = node ? require!('../firststage.js') : root.FirstStage;
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
     CHECK_MS = 400, // a checkpoint this long after a change
@@ -581,7 +582,7 @@ const HallRunLib = (function (root: any) {
   // the announcement of the standings, as it is said
   function standingsText(s: SF.HallScene, n = 3): string {
     const top = s.standings.rows.filter(r => r.pos !== null && !r.block).slice(0, n);
-    if (!top.length) return 'No standings yet.';
+    if (!top.length) return `${Fs.eventWords(s.event)}.`;
     return `Standings after stage ${s.standings.after} of ${s.standings.of}. ${top
       .map((r, i) => `${i ? '' : 'Leader, '}car ${r.no}, ${T.nameOf(s.entry(r.entryId))}${i ? `, ${T.gap(r.gapUs, s.cfg.timing).replace('+', '')} behind` : ''}`)
       .join('. ')}.`; // prettier-ignore

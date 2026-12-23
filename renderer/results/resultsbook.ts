@@ -14,6 +14,7 @@ const ResultsBookLib = (function (root: any) {
   const Run: typeof HallRunLib = node ? require!('../hall/hallrun.js') : root.HallRun;
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const Audit: typeof AuditTrailLib = node ? require!('../hall/audittrail.js') : root.AuditTrail;
+  const Fs: typeof FirstStageLib = node ? require!('../firststage.js') : root.FirstStage;
   type Session = ReturnType<typeof HallRun.create>;
   type Scene = SF.HallScene;
   type Entry = SF.RallyEntry;
@@ -100,7 +101,9 @@ const ResultsBookLib = (function (root: any) {
     const isFinal = sc.standings.stamp === 'final';
     const cars = event.entries.filter(e => e.checkIn !== 'notYet').length;
     const drivers = new Set(event.entries.filter(e => e.checkIn !== 'notYet').map(e => e.driverId)).size;
-    const total = (us: number | null) => U.fmtTotal(us, how);
+    const total = (us: number | null) => Fs.total(us, x => U.fmtTotal(x, how));
+    /** what to say while nobody can have a place yet, else nothing */
+    const notYet = Fs.ofScene(sc) ? `${Fs.eventWords(event)}.` : '';
     const time = (us: number | null | undefined) => U.fmtStage(us, how);
     const gap = (us: number | null | undefined) => U.fmtGap(us, how);
     const tieText = (row: SF.RallyStandingRow): string => {
@@ -121,7 +124,7 @@ const ResultsBookLib = (function (root: any) {
       return `${b.groups.length > 1 ? 'Groups' : 'Group'} ${list(b.groups)} · ran ${stages.length === 1 ? 'stage' : 'stages'} ${stages.join(', ')} · ranked within the ${b.groups.length > 1 ? 'groups' : 'group'}`;
     }
     const sub = () =>
-      `${partial ? `After stage ${sc.standings.after} of ${sc.standings.of}` : `After all ${plural(event.stages.length, 'stage')}`} · ${sc.view.runsDone} of ${sc.view.runsDone + sc.view.runsLeft} runs`;
+      `${notYet ? 'No stage is finished by everyone yet' : partial ? `After stage ${sc.standings.after} of ${sc.standings.of}` : `After all ${plural(event.stages.length, 'stage')}`} · ${sc.view.runsDone} of ${sc.view.runsDone + sc.view.runsLeft} runs`;
     // the penalties on the runs of a car that count (the engine's lines, as shown)
     const penaltyUs = (entryId: string) =>
       results.filter(r => r.entryId === entryId).reduce((n, r) => n + (r.penalties || []).filter(p => !p.removed && p.counted !== false).reduce((a, p) => a + U.q(p.us, how), 0), 0); // prettier-ignore
@@ -310,7 +313,7 @@ const ResultsBookLib = (function (root: any) {
     const fileName = (what: string) =>
       `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
-    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, partial, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
+    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
 
