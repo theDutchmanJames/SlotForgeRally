@@ -193,6 +193,11 @@ declare namespace SF {
     late: boolean;
     waiting: string | null;
   }
+  /** who marshals a stage, as entries: for the car that is there (or comes now), and for the one after it; null: nobody */
+  interface RallyMarshals {
+    now: string | null;
+    next: string | null;
+  }
   interface RallyWhereNow {
     stage: number;
     state: string;
@@ -206,6 +211,7 @@ declare namespace SF {
     lastFinisher: { entryId: string; result: RallyResult } | null;
     done: number;
     of: number;
+    marshal: RallyMarshals;
   }
 
   // ---- results ----

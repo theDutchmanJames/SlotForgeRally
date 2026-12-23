@@ -146,6 +146,8 @@ declare namespace SF {
       autoAdvance: boolean;
       perCarSec: number;
       lateWarnMin: number;
+      /** who marshals: the driver of the group who just ran, a group without a stage in this slot, or nobody is named */
+      marshals: 'ownGroup' | 'freeGroup' | 'none';
     };
     results: {
       tieBreaks: RallyTieBreak[];

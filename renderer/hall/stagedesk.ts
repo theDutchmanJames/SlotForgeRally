@@ -292,6 +292,13 @@ const StageDeskLib = (function (root: any) {
       html: `<span class="rh-src${T.levelClass(src?.state)}"${src?.why ? ` title="${esc(src.why)}"` : ''}><i></i>${esc(src ? `${src.name}${src.kind === 'ds' ? ' · ' + src.detail : ''} · ${src.inputs} · ${src.outputs}` : 'No source: type the times')}</span>`,
       right: dim(esc(src?.text || 'none'))
     });
+    const [now, then] = [w.marshal.now, w.marshal.next].map(sc.entry);
+    if (now || then)
+      out.push({
+        label: 'Marshal',
+        html: now ? `${T.plate(now.no, true)} ${esc(T.nameOf(now))}` : dim('nobody yet'),
+        right: then ? dim(esc(`then ${then.no} ${T.nameOf(then)}`)) : ''
+      });
     const last = w.lastFinisher,
       le = sc.entry(last?.entryId);
     out.push({
@@ -471,6 +478,7 @@ const StageDeskLib = (function (root: any) {
       pass = src?.lastPass,
       key = src ? src.key : stage <= 5 ? `F${stage}` : '';
     const start = { standing: `Standing start · ${T.plural(cfg.run.lights.reds, 'red')}, then green`, flying: 'Flying start · first crossing', power: 'Start on power', manual: 'By hand' }[cfg.run.startType]; // prettier-ignore
+    const by = [w.marshal.now, w.marshal.next].map(sc.entry).filter(x => !!x).map(x => `${x.no} ${T.nameOf(x)}`); // prettier-ignore
     return {
       head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(cfg))}${rec ? ` · record ${mono(T.time(rec.us, how))}` : ''}</small></span><span class="rh-r">${w.group ? `<span class="rh-chip">Group ${esc(w.group)} · car ${Math.min(w.of, w.done + 1)} of ${w.of}</span>` : ''}${practice ? `<span class="rh-chip">Practice done · ${mono(practice)}</span>` : ''}</span>`,
       band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>`,
@@ -501,7 +509,7 @@ const StageDeskLib = (function (root: any) {
           if (!x) return '';
           return `<div class="${now ? 'rh-now' : ''}"${r ? ` data-run="${esc(r.result.runId)}" title="Open this run"` : now ? '' : ` data-call="${esc(id)}" title="Call this car"`}>${r ? T.ico('check', 14) : `<span class="rh-mono">${now ? '▶' : ''}</span>`}${T.plate(x.no, true)}<span>${esc(T.nameOf(x))}</span><em class="${r?.pos === 1 ? 'rh-best' : ''}">${r ? esc(T.resultText(r.result, how)) : now ? (d.state === 'Running' && !cfg.stage.startFinish ? `lap ${Math.min(d.lap, d.laps)}` : esc(T.stateWord(d.state).toLowerCase())) : id === d.next[0] ? 'next' : ''}</em></div>`;
         })
-        .join('') || '<p>No group on this stage now.</p>'}</div>`, // prettier-ignore
+        .join('') || '<p>No group on this stage now.</p>'}</div>${by.length ? `<p class="muted">Marshal: ${esc(by.join(', then '))}</p>` : ''}`, // prettier-ignore
       source: `<h4>Timing source</h4><div class="rh-kv"><span>${cfg.stage.startFinish ? 'Beams' : 'Lap line'}</span><span class="rh-src${T.levelClass(src?.state)}"${src?.why ? ` title="${esc(src.why)}"` : ''}><i></i>${esc(src ? [src.name, src.detail, src.state === 'ok' ? '' : src.text].filter(Boolean).join(' · ') : 'none')}${pass ? ` · last pass ${T.hm(pass, true)}` : ''}</span><span>Start</span><span>${esc(start)}</span><span>Lights · power</span><span>${esc(src && src.outputs !== 'no lights/power' ? src.outputs : src?.kind === 'ds' ? 'Not on a DS: by hand' : 'By hand')}</span><span>Backup key</span><span>${key ? `<kbd>${esc(key)}</kbd> = ${esc(keyWord(cfg.stage))}${src && !src.keyNow ? ', when the source is lost' : ''}` : 'none'}</span><span>Max time</span><span>${mono(T.time(d.maxTimeUs, how))}${cfg.run.maxWarnBeforeSec ? ` · warning at ${mono(T.time(d.maxTimeUs - cfg.run.maxWarnBeforeSec * 1e6, how))}` : ''}</span></div>`,
       notes: notesHtml(d)
     };

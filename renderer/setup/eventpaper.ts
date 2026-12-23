@@ -15,7 +15,14 @@ const EventPaperLib = (function (root: any) {
     const rot = event.rotation,
       times = (n: number) => (event.startWall === null ? `Slot ${n}` : `${T.hm(Rot.slotTimes(event, n, cfg).startWall)} – ${T.hm(Rot.slotTimes(event, n, cfg).endWall)}`); // prettier-ignore
     const list = `<div class="g">${event.groups.map(g => `<section><h2>Group ${esc(g.id)}</h2><ul>${g.driverIds.map(id => { const mine = event.entries.filter(e => e.driverId === id && e.checkIn !== 'wd'); return `<li><span>${esc(T.nameOf(mine[0] || event.entries.find(e => e.driverId === id)))}</span><b>${mine.map(e => e.no).join(' · ')}</b></li>`; }).join('')}</ul></section>`).join('')}</div>`; // prettier-ignore
-    const grid = rot ? `<h2 class="new">Rotation</h2><table><thead><tr><th>Time</th>${event.stages.map(s => `<th>${s.stage} ${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${rot.cells.map((c, i) => `<tr><td class="n">${times(i + 1)}</td>${event.stages.map(s => `<td><b>${esc(rot.groups.filter(g => c[g] === s.stage).map(g => 'Group ' + g).join(', ')) || '–'}</b></td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
+    // (who marshals first on a stage in a slot; with the reverse order of the standings nobody knows it yet)
+    const marshal = (stage: number, slot: number) => {
+      const g = rot?.groups.find(x => Rot.cellOf(rot, slot, x) === stage),
+        order = g && cfg.groups.runOrder !== 'reverseStandings' ? Rot.orderOf(event, g, stage, slot, cfg) : [],
+        e = event.entries.find(x => x.entryId === Rot.marshalFor(event, stage, slot, order, order[0], cfg));
+      return e ? `<br><small>Marshal${cfg.groups.marshals === 'freeGroup' ? '' : ' first'}: ${e.no} ${esc(T.nameOf(e))}</small>` : '';
+    };
+    const grid = rot ? `<h2 class="new">Rotation</h2><table><thead><tr><th>Time</th>${event.stages.map(s => `<th>${s.stage} ${esc(s.name)}</th>`).join('')}</tr></thead><tbody>${rot.cells.map((c, i) => `<tr><td class="n">${times(i + 1)}</td>${event.stages.map(s => `<td><b>${esc(rot.groups.filter(g => c[g] === s.stage).map(g => 'Group ' + g).join(', ')) || '–'}</b>${marshal(s.stage, i + 1)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
     return doc(event, 'Groups and rotation', `<h2>Groups</h2>${list}${grid}`, true);
   }
   function checks(event: SF.RallyEvent, cfg: SF.RallyCfg): string {

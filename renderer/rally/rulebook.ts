@@ -309,6 +309,11 @@ const RallyRulebookLib = (function (root: any) {
   bool('groups.autoAdvance', 'The next slot starts by itself', false);
   int('groups.perCarSec', 'Planned time per car', 195, 30, 900, { unit: 's' });
   int('groups.lateWarnMin', 'Warn when a group is late by', 2, 0, 30, { unit: 'min' });
+  pick('groups.marshals', 'Who marshals', 'ownGroup', [
+    ['ownGroup', 'The driver of the group who just ran'],
+    ['freeGroup', 'A group without a stage'],
+    ['none', 'Not shown']
+  ]);
   // Results & ties
   add('results.tieBreaks', 'Ties are decided by', 'enums', ['stage1', 'shared'], {
     endsWith: 'shared',
@@ -846,7 +851,12 @@ const RallyRulebookLib = (function (root: any) {
             (gr.mode === 'free'
               ? 'A group may take any free stage it has not run yet.'
               : `Each group has ${gr.slotMin} minutes on a stage, then moves on to the next one${gr.mode === 'fixed' ? ', all in the same order' : ''}.`) +
-            (gr.runOrder === 'turns' ? ' Who goes first changes every stage.' : '')
+            (gr.runOrder === 'turns' ? ' Who goes first changes every stage.' : '') +
+            {
+              ownGroup: ' After your run you marshal for the next car; the last driver of the group does it for the first.',
+              freeGroup: ' A group that has no stage in a slot marshals; when there are too few, the driver who just ran does it.',
+              none: ''
+            }[gr.marshals]
     );
     // Results & ties
     const ties = cfg.results.tieBreaks.filter(x => x !== 'shared').map(x => field('results.tieBreaks')!.options!.find(o => o[0] === x)![1]);

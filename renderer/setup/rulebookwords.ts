@@ -113,6 +113,7 @@ const RulebookWordsLib = (function (root: any) {
     'groups.mode': 'Golf: every group on another stage, and one stage further each slot.',
     'groups.slotMin': 'A stage can have its own length.',
     'groups.perCarSec': 'Practice and run together; used to see whether a slot is long enough.',
+    'groups.marshals': 'The name is on the stage, the rotation and the printed sheet. It changes no result.',
     'groups.make': 'At random is a draw that can be repeated and checked.',
     'results.tieBreaks': 'The first one that decides counts.',
     'results.finalAfter': 'Until then every screen says provisional.',

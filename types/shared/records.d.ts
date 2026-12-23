@@ -670,6 +670,8 @@ declare namespace SF {
     "groups.perCarSec"?: unknown;
     /** Warn when a group is late by */
     "groups.lateWarnMin"?: unknown;
+    /** Who marshals */
+    "groups.marshals"?: unknown;
     /** Ties are decided by */
     "results.tieBreaks"?: unknown;
     /** The result is final after */

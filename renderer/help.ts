@@ -169,6 +169,7 @@ const Help = (() => {
             <li><b>Make the groups</b> does it for you. The Default rulebook takes 4 drivers in a group, 25 minutes in a slot and 5 minutes to change over.</li>
             <li>Drivers who share a car stay in one group. <b>Keep together</b> does the same for two friends.</li>
             <li>Drag a driver to another group, or drag a group in the rotation to swap it with another. <b>Undo</b> takes a change back. <b>Plan it again</b> makes a new rotation.</li>
+            <li><b>Who marshals</b> is on the stage, the rotation and the printed sheet: the driver of the group who just ran, and the last one of the group for its first car. In the rulebook, <b>Who marshals</b> can also take a group without a stage, or show nobody.</li>
             <li>In a group, another driver goes first on every stage. The arrows change the order of one stage.</li>
             <li>A slot that is too short for its group is marked, with the minutes it needs.</li>
             <li><b>Print…</b> makes the groups for the wall, sheets for the marshals, or time cards.</li>

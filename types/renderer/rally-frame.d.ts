@@ -200,6 +200,8 @@ declare namespace SF {
     next: string[];
     /** a free stage: who comes next, and when */
     nextGroup: { group: string; slot: number; startWall: number | null; first: string[] } | null;
+    /** who marshals this stage: for the car that is there or comes now, and for the car after it; null: the rulebook names nobody (groups.marshals) */
+    marshal?: RallyMarshals | null;
     runs: number;
     of: number;
     best: { us: number; entryId: string } | null;

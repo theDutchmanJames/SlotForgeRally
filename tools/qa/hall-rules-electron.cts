@@ -110,7 +110,11 @@ if (!process.versions.electron) {
         await run(`HallControl.setZoom(3);`);
         await wait(300);
         assert.ok(await run(`return !!document.querySelector('[data-note-word="Lost a wheel"]')&&!document.querySelector('[data-note-kind="marshalSlow"]');`), 'the words of a note'); // prettier-ignore
+        assert.match(await text('[data-desk="3"]'), /Marshal: \d+ .+, then \d+ /, 'who marshals, on the desk');
         await shot('2-desk');
+        await run(`HallControl.setZoom(null);`);
+        await until(async () => /Marshal \d+ /.test(await text('[data-rot="cell"][data-stage="3"]')), 'who marshals, on the strip');
+        await shot('2-hall');
         await run(`HallControl.setZoom(null);`);
 
         // ---- Run review: a rule of the rulebook ----
@@ -121,6 +125,15 @@ if (!process.versions.electron) {
         await shot('3-review-rule');
         await click('dialog[open] [data-save]');
         assert.deepEqual(await run(`return HallControl.session().hall.results().find(r=>r.runId==='e3@1').penalties.map(p=>[p.label,p.us/1e6,p.source]);`), [['Cut the track', 7, 'own']]); // prettier-ignore
+
+        // ---- the printed sheet: who marshals first ----
+        const paper: string = await run(`const s=HallControl.session();return EventPaper.groups(s.hall.event(),s.hall.cfg());`);
+        assert.equal((paper.match(/Marshal first: \d+ /g) || []).length, 20, 'four groups on five stages');
+        const sheet = new BrowserWindow({ show: false, width: 1120, height: 1400, useContentSize: true, webPreferences: { offscreen: true } }); // prettier-ignore
+        fs.writeFileSync(path.join(out, 'sheet.html'), paper);
+        await sheet.loadFile(path.join(out, 'sheet.html'));
+        await shot('7-sheet', sheet);
+        sheet.destroy();
 
         // ---- check-in: a car that is not as it was inspected ----
         const id = await run(`return HallControl.session().hall.event().id;`);
