@@ -166,10 +166,8 @@ test('a pairing code logs one device in, once; a wrong or used one is refused; n
 test('the phone side: the code goes from the address before anything else, and the Race Director opens', () => {
   const web = fs.readFileSync(path.join(R, 'webapi.js'), 'utf8'),
     lv = fs.readFileSync(path.join(R, 'liveview.js'), 'utf8');
-  assert(
-    web.indexOf("history.replaceState(null, '', location.pathname + location.search + '#live')") <
-      web.indexOf("if (!location.hash) location.hash = '#live'")
-  );
+  const gone = web.indexOf("history.replaceState(null, '', location.pathname + location.search + '#rally')");
+  assert(gone > 0 && gone < web.indexOf("if (!location.hash) location.hash = '#rally'"));
   assert(lv.includes('await api.pairing();') && lv.includes('page = api.startPage();'));
   assert(css.includes('#lv-dir>.lv-ctl{position:sticky'), 'on a phone the race controls stay at the top');
 });

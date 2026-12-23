@@ -36,7 +36,7 @@ test('the race computer says when its race is left and when Home changed; only t
   const M = code('main.js');
   assert(has(M, "ipcMain.handle('live:get', () => ({ stat: live.stat, dyn: live.dyn, ...(live.closed ? { closed: true } : {}) }));"));
   assert((M.match(/if \(!mainWin \|\| e\.sender !== mainWin\.webContents\) return;/g) || []).length >= 2);
-  assert(has(M, "if (liveWin && !liveWin.isDestroyed()) liveWin.webContents.send('home:changed');"));
+  assert(has(M, "liveWindows.send('home:changed');"));
   const P = code('preload.js');
   assert(has(P, "liveClosed: () => ipcRenderer.send('live:closed'),") && has(P, "homeChanged: () => ipcRenderer.send('home:changed'),"));
   assert(has(code('renderer/app.js'), 'if (api.liveClosed) api.liveClosed();'));

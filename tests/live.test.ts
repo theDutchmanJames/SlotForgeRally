@@ -1927,17 +1927,17 @@ const openRace = async (setup: Record<string, unknown>, track: unknown, r: unkno
     run('if (live && live.leave) live.leave()'); const k0 = keyListeners.size; // (the keys of the race that was left over from above are taken off first)
     // a race that has not started: it has its tab while it is open, and leaving it closes it as it always did
     await openRace({ name: 'Away0', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0 }, store.tracks[0], rows(1, 2));
-    say('the race screen is shown in its own place (the other screens are hidden), and the race has a Race tab, placed before Live Race', shown() === true && E('view').hidden === true && tabs() === 'home,database,setup,custom,settings,rules,race,live' && run('raceKept()') === true && run<string>('raceTabTitle()').includes('not started yet'));
+    say('the race screen is shown in its own place (the other screens are hidden), and the race has a Race tab, the last one (Live Screens is a button)', shown() === true && E('view').hidden === true && tabs() === 'home,database,setup,custom,settings,rules,race' && run('raceKept()') === true && run<string>('raceTabTitle()').includes('not started yet'));
     say('...its page is in the race place and the keys are on', E('racehost').innerHTML.includes('id="canvas"') && keyListeners.size === k0 + 2);
     run("state.tab = 'home'"); await run('render()');
-    say('leaving a race that has not started closes it: no race screen, no Race tab, no keys', run('live.alive') === false && E('racehost').innerHTML === '' && tabs() === 'home,database,setup,custom,settings,rules,live' && keyListeners.size === k0 && shown() === false && E('view').hidden === false);
+    say('leaving a race that has not started closes it: no race screen, no Race tab, no keys', run('live.alive') === false && E('racehost').innerHTML === '' && tabs() === 'home,database,setup,custom,settings,rules' && keyListeners.size === k0 && shown() === false && E('view').hidden === false);
     // a race that is on
     await openRace({ name: 'Away', sessionType: 'practice', layout: '', lightsMin: 0, lightsMax: 0 }, store.tracks[0], rows(1, 2));
     key(' '); await until(() => phase() === 'running', 3000); await wait(60);
     const laps = (lane: number) => run<number>(`live.engine().cars[${lane}].laps.length`), canvasHtml = E('racehost').innerHTML;
     say('the Back button is off while the race runs', E('back').disabled === true);
     run("state.tab = 'home'"); await run('render()');
-    say('another tab is shown while the race runs: the race goes on, its page is kept and parked, and the Race tab is there', phase() === 'running' && run('live.alive') === true && E('racehost').innerHTML === canvasHtml && shown() === false && E('view').hidden === false && tabs().includes('rules,race,live') && run<string>('raceTabTitle()').includes('running'));
+    say('another tab is shown while the race runs: the race goes on, its page is kept and parked, and the Race tab is there', phase() === 'running' && run('live.alive') === true && E('racehost').innerHTML === canvasHtml && shown() === false && E('view').hidden === false && tabs().includes('rules,race') && run<string>('raceTabTitle()').includes('running'));
     say('...the keys of the race are off on the other tab (Space does not pause, the lane key does not count a lap)', (key(' '), key('1'), phase() === 'running' && laps(0) === 0));
     [...keyListeners].forEach((f) => f({ key: 'f', target: { matches: () => false }, preventDefault() {} }));
     say('...F (full screen view) does nothing on the other tab either', !run('live.fsView'));

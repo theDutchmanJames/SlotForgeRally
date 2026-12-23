@@ -111,6 +111,8 @@ declare namespace SF {
     recent?: (string | FindItem)[];
     settings?: FindItem[];
     max?: number;
+    /** only what has the words in its own title (while the records are still read) */
+    titles?: boolean;
     of?: Pick<FindItem, 'id' | 'kind' | 't'> | null;
   }
   /** (merged into SF.LapFields, types/shared/results.d.ts) a lap of a heat race carries its heat and the final it was (report.ts lapGroups) */
@@ -267,6 +269,8 @@ declare namespace SF {
     note: string;
     /** Start a race: always on Home, never in the grid */
     fixed?: boolean;
+    /** a card of a rally game system: only offered while the system is on */
+    system?: RallyGameSystem;
     options: HomeCardOption[];
   }
   /** a page of the Shortcuts card: a tab with maybe a page in it, or a page of Results; null opens the live screens */

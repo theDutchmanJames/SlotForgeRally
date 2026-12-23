@@ -35,6 +35,24 @@
 - **A marshal press in practice** stays a stop until the power is given back (`restorePower(stage)`): the desk page needs a button for it. The same after the safe state.
 - **`run.marshalButton = ignore`**: the board cuts first and gets its power back a few ms later. `SO <s> mb rep` on the board avoids that: the board page should offer it.
 - **WP9 is left:** the pages, `renderer/index.html`, the device registry, the port and its guard, taking the old Mega sketch out.
+
+## From WP6 (live screens, network pages)
+
+- **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`, `tests/rallycut.test.ts`, `tests/livehost.test.ts`, `tests/hallpeople.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
+- **To try by hand**: three real monitors (plug one out and in, a restart in between), two phones, a smart TV as a browser screen.
+- **The screens of an event** are in its record (`events.screens`), so an export, a backup and another computer have them; which monitor each is on stays in the settings (`liveScreens`, a set per event, the newest 30). A changed copy of a ready-made layout does not come along by itself: elsewhere the ready-made one is shown.
+- **A rulebook has no set of screens yet** (WP7c): the page offers a standard set (hall TV + one clock per stage) and the screens of the last event.
+- **Stage-side Clock in practice** shows the practice clock; the mockup has the words "Practice · lap 1 of 2" and the stage results at the right (WP5b, the layout).
+- **Championship and personal bests** are not in the frame of the running hall yet. Names, avatars, teams, flags, make logos and car pictures are: `renderer/hall/hallpeople.ts` (one helper: `...HallPeople.source(event)` in `RallyFrame.create`, `HallPeople.photos` for the desks).
+- **Plugins and content packs of SlotForge Timing** ask for Timing's version (1.99.2 and up); Rally is 0.1.0 and refuses them. Our own examples ask for 0.1.0 now. Rally keeps refusing them for now, with a clear message; whether it should take them later is a question for the user.
+- **What a device on the network gets** is cut on the server (`rally-cut.ts`): the parts of the pages that are on, or what the layouts of a browser screen draw. A new widget, page or part of the frame goes in its tables (until then it is not sent); `tests/rallycut.test.ts` says so when it is missing. My car follows any car without a login, so while it is on the times and places of every car are sent; the network page says so. The rally game (fuel, tyres, damage, service, weather, and what they did to a time) goes to no phone page, and to a browser screen only for the widgets that draw it.
+- **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
+- **Home for the audience** on a live screen is still Timing's Home (WP7a).
+- **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
+- **Load** (five running stages, three windows, seven phones, the computer kept at 100 % by other programs): no task of the main window worked longer than 43 ms by itself and none of a live window longer than 38 ms. Most long tasks that still show up (50 to 230 ms, once a drawing step of 2.5 s in the main window) are the thread waiting: 3 to 13 ms of work, 43 ms in that one. Two were ours: a new page of a playlist measured all its texts in one go (237 ms), and so did a stage window when its run changed state (58 ms). Now a window draws as many widgets per frame as fit in 8 ms, a new page under the page that is on (`renderer/liveshow.ts`), and a text is measured fewer times (`fit` in `renderer/rallywidgets.ts`). `live-screens-electron.cts` traces the main window and each live window while stages run, and fails when a task works over 50 ms.
+- **Side Awards on the podium page** still takes 65 to 80 ms to measure when it appears (its lines wrap, so it needs about eight tries): the one widget above 50 ms, in the measurement of all ready-made layouts at 1920 x 1080. It happens once per appearance.
+- **Small cells on a phone** (about 180 × 85 px): the Standings Line keeps the numbers and the last gap, and the Results Wall the winner; Standings in Rows of Your Own still shows all 22 rows very small (choose fewer rows in its design). At the size of a whole phone screen every ready-made layout fits (pictures `7-phone-*`).
+
 ## From WP1 (race systems out)
 
 Kept on purpose:
@@ -78,9 +96,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 ## From WP5b (Layout Editor, Timing's displays, results screens, commentary)
 
-- **Live screens and the ready-made layouts:** the club's copy of a ready-made layout has an id of its own and the field `ready` (`rally-hall-overview` ...). `liveshow.ts` looks a layout up by id: let it ask `RallyEditor.byId(list, id)`, so a changed copy is the one that shows.
-- **Hall Control's race screen and its buttons** come with the live screens (WP6), not from here.
-- **Names, avatars, teams, flags and make logos** in a widget need `people` in the source of the frame (`RallyFrame.create({ people })`): the host that opens an event has to fill it from the Database.
 - **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
 - **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
 - **Timing's fuel, tyre, damage and weather widgets** stay out of the widget list (`palette: false` in `rallyadapt.ts`); the Game systems folder (WP8) takes their place.
@@ -118,23 +133,87 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
   lights) and `rallyfind` (Find). Checks: `tests/rallyhome`, `tests/findeverything`, `npm run test:home:electron` (with `-- shots` for the pictures).
 - **WP7e**: the practice state of the card calls `PracticeRun.start` when that exists.
 - **Driver photos**: Home asks its scene for `photo(id)` and shows a helmet until the shared helper of rally-live fills it; the same for the desks of Hall Control.
-- **WP8**: the Weather and Tyres cards are not in `homecatalogue.ts` yet; Personal bests next up has their cell on a rally night.
+- **WP8**: the Weather and Tyres available cards are in (`renderer/home/homegame.ts`), offered while the rulebook of the rally has the system on. With both on they have a row of their own; with weather alone it takes the cell of Personal bests next up.
 - **Settings search**: after a change of App Settings run `npm run settings:index`. Needed once more when the new App Settings hub is merged.
 - **The lap-race Home** (`landing.ts`, `homegrid`, `homecards`, `homestats`) is only drawn by the second screen now, and by the tests of the lap race. It goes with WP6/WP10.
   Its Help article is replaced by the one of the rally Home. The Help welcome still explains a lap race (WP7g).
 ## From WP8 (rally game systems, step 1)
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
-- **The phone (WP6)** keeps a card with `ServicePark.give(session, entryId, loop, card, by)`: '' or the reason why not. A `by` that begins with "phone" shows as "Sent from phone". `ServiceCard.card` draws it.
-- **The rulebook editor (WP7c)** gets the sections of the five systems, the seed and the luck switches (step 2), and the formulas in Calculations with worked examples.
-- **Home** gets the Weather and Tyres cards (step 3): `RallyGame.screen(...)` has the weather per stage and slot with the best compounds.
-- **Out in step 4:** `tyretemperature.ts`, `temperatureeditor.ts`, the lap-race widgets and the four schema entities.
-- **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `tools/qa/service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.
+- **The phone (waits for rally-live in rally-next)** keeps a card with `ServicePark.give(session, entryId, loop, card, by)`: '' or the reason why not. A `by` that begins with "phone" shows as "Sent from phone". `ServiceCard.card` draws it.
+  "Racers choose on their phone" is a setting, off by default. The program, not the page, decides which car a phone may change: only the car of its own driver. Take only `tyres`, `fuel` and `repair` from a phone, never `levels`, `inTime` or a time.
+- **Nobody chooses** (`service.nobodyChooses`) has three answers: `auto` (the default: the whole car, which can be late), `inTime` and `skip`. The order of `inTime` (`within` in `renderer/rally/systems/service.ts`): a part at level 3 one level down so that the car can drive, fuel first when the tank would run dry,
+  tyres, fuel, then the worst part first (same level: the quickest), each that still fits. What is on the clock goes before what is Show only. It never gives a late penalty; when even the first repair does not fit, the car stands still until its next service.
+- **The rulebook editor** has the sections (step 2, `renderer/setup/gamesection.ts`): which rules Simple shows, which need another and their hints are in `rulebookwords.ts`; the sums in `scoring.ts` (question `game`) run through `RallyEffects`. "Rally game night" (`GameSection.PRESET`) puts nothing on the clock.
+- **Rule plugins (pl02) stay hidden for rallies**: no file of the rally engine, Hall Control or Rally Setup calls a plugin; only the lap race does (`engine.ts`, `race.ts`). A rally hook is a decision and an engine change of its own.
+- **Home** (step 3): the engine has one set of tyres per car and service, no stock. The Tyres card says what is on, what came off and how many new sets the event still allows.
+- **Out in step 4:** the list is under "WP8 step 4" below.
+- **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `gamesection`; `tools/qa/game-rules-electron.cts` (the editor, and a service card in SQLite over a new start), `service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.
+- **Keep the output of every Electron run in a file.** `game-rules` once ended without PASS and without a reason; it has not come back in the runs whose output was kept.
+
+## WP8 step 4: the lap-race game files (a list, nothing is removed yet)
+
+No file of the rally game reads any of these (`renderer/rally/systems`, `rallygame.ts`, `gamewidgets.ts`, `gameart.ts`, `hall/service*.ts`, `home/homegame.ts`, `setup/gamesection.ts`). They are read by the lap race and by its pages only, so most of them can only go together with it.
+
+**1. Can go first, on their own**
+
+| File | Still read by |
+| --- | --- |
+| `renderer/tyretemperature.ts` | `tyrewear.ts`; `index.html`; tests `tyretemperature`, `engineaudit`, `systemsaudit` |
+| `renderer/temperatureeditor.ts` | `database.ts`, `database/fields.ts`; `index.html` |
+| `docs/TYRE-TEMPERATURE.md`, help topic `tyretemperature` | links in the help |
+
+**2. Go with the lap race** (or its wiring is cut first)
+
+| File | Still read by |
+| --- | --- |
+| `tyrewear.ts` | `engine`, `race`, `racedeck`, `timing`, `allinone`, `audiocalls`, `lanecards`, `penaltyui`, `systemwords`, `tyreui`, `tyrewidgets`, `database.ts`, `database/tables.ts` |
+| `tyreui.ts`, `weatherui.ts`, `damageui.ts` | `race`, `liveview` |
+| `tyrewidgets.ts` | `timing`, `widgets` |
+| `weather.ts` | `tyrewear`, `tyreui`, `tyrewidgets`, `weatherui`, `weatherwidgets`, `temperatureeditor`, `engine`, `race`, `racedeck`, `stats`, `announcer`, `audiocalls`, `lanecards`, `homecards`, `editor`, `systemwords`, `widgetpreview`, `database.ts`, `database/tables.ts` |
+| `weatherwidgets.ts` (`WxW`) | `timing`, `widgets`, `tyrewidgets`, `editor`, `homecards` |
+| `damage.ts` | `engine`, `engine/heats`, `race`, `timing`, `adjustui`, `lanecards`, `systemwords`, `widgetcards`, `damageui`, `database.ts` |
+| `failures.ts` | `engine`, `engine/heats`, `race`, `timing`, `lanecards`, `damage`, `damageui`, `database.ts`, `database/tables.ts` |
+| `strategywidgets.ts` (`fuelrange` goes, `gapnext` is not a game widget) | `widgets`, `timing`, `allinone` |
+| `homegrid.ts`, `homecards.ts`: cards `weather`, `tyres` | `landing.ts` (the second screen) |
+
+`liveview.ts`, `server.ts` and `rallywidgets.ts` are being changed on rally-live: begin after that merge.
+
+**3. Schema entities** `fuelrules`, `tyrewearsystems`, `damagesystems`, `weathersystems`
+
+- Named in all four cases by: `schema.ts` (the entity and its field in `racesetups`: `fuelRules`, `tyreWear`, `damageSystem`, `weather`), `transfer.ts` (`ORDER`), `contentpacks.ts` (`ENTITIES`), `race-read.ts`, `server.ts`, `types/shared/records.d.ts` (made by `tools/types-from-schema.cts`),
+  and in `renderer/`: `database.ts`, `database/basics.ts`, `database/views.ts`, `editor.ts`, `emptycard.ts`, `landing.ts`, `mainbar.ts`, `race.ts`, `systemwords.ts`, `transferui.ts`.
+- One of them only: `fuelrules` in `db.ts` (`ensure`) and `record-cascades.ts` (`tracks`); `tyrewearsystems` in `sqlite-bulk.ts` (`tyresFor`) and `database/manager.ts`.
+- Fields of a car that only these systems read: `tyreCompound`, `damageFactor`, `failureFactor`. A field that is out of the schema stays in the row.
+
+**4. Settings, help, tests**
+
+- Settings: `tyreStints`, `tyreWornRed`; `raceEstimates` is under WP7f.
+- Help topics: `damage`, `carfailures`, `fuel`, `fuelwidgets`, `weather`, `tyrewear`, `tyretemperature`, `customtyres`, `tyrebarstyles`. The rally has `rallygame`. Count the topics in `tests/helpview.test.ts` again.
+- Tests out: `tyrewearscreen`, `damagescreen`, `weatherscreen`, `carfailuresscreen`, `fuelrewrite`, `tyretemperature`; with their module also `tyrewear`, `tyrewearengine`, `tyresets`, `tyrerepairs`, `tyrestyles`, `customtyres`, `pace-wear-owner`, `weather`, `damage`, `damageengine`, `carfailures`, `carfailures2`, `fuelstyles`, `strategywidgets` (its `gapnext` part stays).
+- Tests to adapt: `tyrewidgets`, `weatherwidgets`, `damagewidgets`, `tyrecalls` (UI-SPEC), and every other test that names one of the four entities (42 files in all: find them with `git grep -lwE "fuelrules|tyrewearsystems|damagesystems|weathersystems" tests`).
+- QA: `tyre-styles`, `custom-tyres`, `fuel-colours`, `tyre-repairs` (with its fixtures) and their lines in `package.json`, also inside `test:release:electron`; `comparison-rows` names the entities.
+
+**5. What happens to a database that has such rows** (tried on a copy: the four entities taken out of the schema in memory, one row of each and a race setup that points to one)
+
+| What | Result |
+| --- | --- |
+| Open the JSON database and save it | works; the rows stay in the file, no page shows them |
+| Move that JSON database to SQLite | works |
+| Open a SQLite database that has them, write, open again | works; the rows stay in `records` |
+| Check a backup that has them | accepted; they are not counted |
+| Import an export file, entity also out of `ORDER` | works; the rows are left out and the setup's link becomes empty |
+| Import an export file, entity still in `ORDER` | **stops with an error** (`d[e].length` of undefined in `apply`): `schema.ts` and `ORDER` must change in the same commit |
+| Import an export file with only such rows | refused: "The file has nothing to import." Better: say that Rally no longer has these systems |
+| A race setup with its own fuel settings (before fuel rules) | **the database does not open** (`d.fuelrules.push` in `db.ts` `ensure`): take that conversion out in the same commit |
+
+- Not tried, read in the code only: a content pack with such an entity is refused as a whole ("Unsupported content type"). Skip those rows with a remark instead.
+- Not tried: restoring a backup in the app itself, and a saved layout that has one of the removed widgets. Both need a test in step 4.
+- Nothing should be deleted: the rows do no harm, and an older version can still read them. Keep the cases of this table as a test (`tests/oldsystems.test.ts`).
+
 ## From WP7c (Rally Setup)
 
 - **Open a page** with `RallySetup.open({ sub, eventId, page, champId })`, the wizard with `RallySetup.make()`. Checks: `tests/rulebookui`, `checkin`, `rallysetup` and `npm run test:rally-setup:electron`.
-- **WP8**: the group "Rally game systems" of the rulebook editor is a placeholder (`[data-game-systems]`). `RulebookUI.setGameSection(view => html)` puts the real one there; the rules themselves are in the schema already.
-- **WP8**: rule plugins (UI-SPEC E) have no place in the rulebook yet; the old race setup form still has it.
 - **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
 - **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.
 ## From WP7f (App Settings)

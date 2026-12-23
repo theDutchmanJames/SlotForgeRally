@@ -97,7 +97,7 @@ const Help = (() => {
           <li>A stage without timing: <b>Start anyway</b>, or type its times in by hand.</li>
           <li>The <b>Demo rally</b> runs on the virtual hall, without hardware. Its runs never count for records, and one click deletes it.</li>
           <li>The three lights in the main bar: <b>Timing</b>, <b>Next run</b> and <b>Sharing</b>. Click them to see what is checked, and what to do about it.</li>
-          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more. A rally night, a night with nothing planned and practice each have their own cards.</li>
+          <li>The cards: <b>Rally standings</b>, <b>Next rotation</b>, <b>Records to beat</b>, <b>Stage overview</b>, <b>Personal bests next up</b>, <b>Rules of this rally</b>, <b>Last rally</b>, <b>At a glance</b> and more; with those game systems on also <b>Weather</b> and <b>Tyres available</b>. A rally night, a night with nothing planned and practice each have their own cards.</li>
           <li><b>Customize</b> sets them up: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
           <li>When the app stopped during a rally, a note says so. <b>Resume the rally</b> puts every stage back where it was. A car that was running is called again, or its stopwatch time is typed.</li>
         </ul>`
@@ -642,7 +642,7 @@ const Help = (() => {
           id: 'rallygame',
           title: 'Rally game systems',
           note: 'Service, fuel, tyres, damage and weather',
-          body: `<ul><li>Five systems, all <b>off</b> until your rulebook switches them on. <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li><li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time. A car is closed when it is called on its next stage. Whoever has no card then gets the automatic service, or nothing: a rule of the rulebook.</li><li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li><li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li><li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night.</li></ul>`
+          body: `<ul><li>Five systems, all <b>off</b> until your rulebook switches them on (<b>Rally Setup, Rulebooks</b>, or start with <b>New Rally game night</b>). <b>Show only</b>: on the screens and in the calls, never in a time. <b>On the clock</b>: the effect is added to the measured time. They never touch the track power.</li><li>Between two loops of a group, Hall Control shows <b>Service</b> beside the timing boards. Choose tyres, fuel and repairs for each car; over the budget costs time, and the desk says so when the car is called. A car is closed when it is called on its next stage. Whoever has no card then gets the automatic service (all of it, or only what fits in the service time: never late, but the rest stays damaged), or nothing: a rule of the rulebook.</li><li><b>Tools</b> has the <b>weather</b> per stage and slot, and <b>Give damage</b> with a reason.</li><li>Results show <b>Measured, Effects, Stage time</b>. Click a run to see how an effect was worked out. A dashed mark is show only.</li><li>Luck comes from the <b>seed</b> of the rally: the same seed gives the same night. <b>App Settings, Scoring explained</b> has the formulas.</li></ul>`
         },
         {
           id: 'rallyclasses',
@@ -1169,16 +1169,29 @@ const Help = (() => {
       'Connecting and sharing',
       [
         {
+          id: 'livescreens',
+          title: 'Live Screens',
+          note: 'TVs, stage-side clocks and phones',
+          body: `
+        <ul>
+          <li><b>LIVE SCREENS</b> in the top bar shows how many screens and phones follow (<i>3 + 7</i>: three screens, seven phones) and opens the Live Screens page. A live screen is a window on a monitor or TV, or a page in a browser on the network. Screens only show, they never change the rally.</li>
+          <li><b>Add a screen</b>, pick its <b>Monitor</b> and its <b>Layout</b>. <b>Identify all</b> puts a big number on every monitor for three seconds. A layout for one stage (Stage-side Clock) also needs its <b>Stage</b>.</li>
+          <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and then goes back. <b>Between cars</b> says what a stage-side screen shows while no car is there.</li>
+          <li>The screens are kept with the event and open with it. When a monitor goes missing the screen waits, the <b>Sharing</b> light turns amber, and the screen opens again by itself when the monitor is back.</li>
+          <li><b>Full screen</b>: Esc on that screen goes back to a window, F11 or a double click fills it again.</li>
+          <li>What a screen shows is made in <b>Customization › Layouts</b>.</li>
+        </ul>`
+        },
+        {
           id: 'live',
           title: 'Live Race',
           note: 'Follow the race on another screen',
           body: `
         <ul>
-          <li>The Live Race tab follows the race that is running, with a tile per page: <b>Race timing</b>, <b>Leaderboard</b>, <b>Race results</b>, <b>Driver stats</b>, <b>Database</b> (read only), <b>Racing rules</b>, and the control page <b>Race Director</b>.</li>
-          <li><b>Open on a second screen</b> puts the pages in a window for a TV: <b>Home</b> until a race starts. <b>Full screen</b> fills it.</li>
+          <li>These pages follow a lap race that is running, with a tile per page: <b>Race timing</b>, <b>Leaderboard</b>, <b>Race results</b>, <b>Driver stats</b>, <b>Database</b> (read only), <b>Racing rules</b>, and the control page <b>Race Director</b>.</li>
+          <li><b>Open on a second screen</b> (also on Live Screens while a lap race is on) puts the pages in a window for a TV: <b>Home</b> until a race starts. <b>Full screen</b> fills it.</li>
           <li>The <b>Race timing</b> page shows only the widget layout. Move the mouse or touch the screen to bring back the bar.</li>
           <li>The <b>Leaderboard</b> page is a grid: under <b>Customize</b> pick the number of columns and rows with the little squares, and choose a leaderboard for every cell (a row design or the classic table). A board can cover more cells and show only some places (5 to 8). <b>Order by</b> sorts a board by a value (best lap for a fastest laps board, laps, points, penalties), best or worst first. <b>Count over</b> set to <i>All heats and rounds so far</i> lets a heat race or championship board show all drivers in the overall order, with time, laps, best and average lap, points added up.</li>
-          <li>The <b>Live Race</b> button in the top bar has its red light on while a race is on, and is greyed out with the light off when no race is running. It opens the pages either way.</li>
           <li>Only the Race Director page changes anything, so it looks different. The Calls come first, then the lane cards (see Lane cards), Weather and Tyre Change.</li>
         </ul>`
         },
@@ -1202,9 +1215,9 @@ const Help = (() => {
           note: 'Watch and control from the wifi',
           body: `
         <ul>
-          <li>In <b>App Settings → Share the rally</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
-          <li>The browser shows the Live Race pages. It can only watch, apart from the Race Director page.</li>
-          <li>Those two need the <b>password</b> you type in the same place. With no password they stay closed to other devices.</li>
+          <li>On <b>Live Screens</b>, under Phones on the network, switch on <b>Share on my network</b> (also in <b>App Settings → Share the rally</b>). An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
+          <li>The phone opens the rally pages: <b>My car</b> (pick your car once: your times, your place, and a buzz when you are called; no login), Hall overview, Standings, Stage matrix, Who's next, A stage and Results. They only show. Each page has its own switch.</li>
+          <li><b>Director</b> is a pad per stage: call, start, stop, max time, accept, re-run, a typed time, a penalty. It needs the <b>Director password</b>; with no password it stays closed. <b>Pair a phone</b> logs one phone in with a QR code. What a phone did is signed in the audit trail.</li>
           <li>The first time, Windows may ask whether the app may use the network: allow it on private networks. On a Mac the question is whether the app may accept incoming network connections: choose Allow.</li>
         </ul>`
         },

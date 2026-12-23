@@ -1,5 +1,5 @@
 // Example package for manual installation and automated integration checks.
-exports.make=()=>({format:'slotforge-code-plugin',apiVersion:1,manifest:{id:'example.club-rules',name:'Club race rules',version:'1.0.0',author:'SlotForge API example',license:'MIT',minAppVersion:'1.99.2',runtime:'node',description:'Fuel/tyre usage factors, a target-lap time consequence and a completed-lap competition bonus.',rules:{api:1,label:'Club challenge',description:'Apply a bounded usage factor and a time consequence for laps faster than the target. Award a competition bonus per completed lap.'},settings:[
+exports.make=()=>({format:'slotforge-code-plugin',apiVersion:1,manifest:{id:'example.club-rules',name:'Club race rules',version:'1.0.0',author:'SlotForge API example',license:'MIT',minAppVersion:'0.1.0',runtime:'node',description:'Fuel/tyre usage factors, a target-lap time consequence and a completed-lap competition bonus.',rules:{api:1,label:'Club challenge',description:'Apply a bounded usage factor and a time consequence for laps faster than the target. Award a competition bonus per completed lap.'},settings:[
  {id:'fuel',label:'Fuel usage multiplier',type:'number',min:0,max:10,default:1.2},
  {id:'tyres',label:'Tyre wear multiplier',type:'number',min:0,max:10,default:1.5},
  {id:'target',label:'Minimum target lap (seconds)',type:'number',min:0,max:3600,default:10},

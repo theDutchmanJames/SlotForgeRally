@@ -193,6 +193,7 @@ const PRIVATE_KEYS = [
   'tmDevice',
   'abDevice',
   'dsDevice',
+  'liveScreens', // (Rally: the monitors of this computer; a browser screen asks for its own at /api/screen)
   'devices',
   'stageSources'
 ];
@@ -281,6 +282,13 @@ function createServer(o: SF.NetServerOptions) {
   const pairs = new Map<string, { pw: string; at: number }>(), // code -> { pw, at }
     PAIR_MS = o.pairMs ?? 10 * 60e3,
     MAX_PAIRS = 8;
+  // (whether a login is good, without making it last longer)
+  const loggedIn = (t: string) => {
+    const e = tokens.get(t),
+      pw = password();
+    return !!pw && !!e && e.pw === pw && Date.now() - e.at <= TOKEN_MS;
+  };
+  const rally = o.rally ? require('./rally-net').createRallyNet(o.rally, loggedIn) : null; // (SlotForge Rally: the pages of a rally, rally-net.ts)
   const issueToken = (pw: string) => {
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { pw, at: Date.now() });
@@ -428,8 +436,15 @@ function createServer(o: SF.NetServerOptions) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
         res.addr = addr;
         res.write('retry: 2000\n\n');
+        const joined = rally && url.searchParams.get('rally') === '1' ? rally.join(req, (text: string) => deliver(res, text)) : null;
         clients.add(res);
-        req.on('close', () => clients.delete(res));
+        // (the server lets go of a browser too: res ends then, not req)
+        const gone = () => {
+          clients.delete(res);
+          if (joined) rally.leave(joined.id);
+        };
+        req.on('close', gone);
+        res.on('close', gone);
         return;
       }
       if (req.method === 'GET' && p.startsWith('/api/')) {
@@ -439,17 +454,41 @@ function createServer(o: SF.NetServerOptions) {
           const s = { ...o.getSettings() };
           // (audit 2026-11) what a phone never needs: the password, the backup and network set-up of this computer, and anything that names a folder or a secret
           for (const k of Object.keys(s)) if (PRIVATE_SETTING.test(k) || PRIVATE_KEYS.includes(k)) delete s[k];
+          if (rally && !rally.info().pages.rules) delete s.rules; // (the club's rules, when their page is switched off)
           return send(res, 200, s);
         }
         if (what === 'live') return send(res, 200, o.getLive());
         if (what === 'list' && READABLE.includes(arg)) return send(res, 200, publicList(arg, await o.list(arg)));
         if (what === 'custom' && READABLE.includes(arg)) return send(res, 200, await o.customFields(arg));
         if (what === 'director') return send(res, 200, { passwordSet: !!password() });
+        if (what === 'rally' && rally) return send(res, 200, { ...rally.info(), message: rally.whole(url.searchParams.get('id')) });
+        if (what === 'picture' && rally) {
+          // a picture of the rally that is open; its address is made from the picture, so a browser may keep it for good. A drawing (SVG) runs nothing.
+          const pic = rally.picture(arg || '');
+          if (!pic) return send(res, 404, { error: 'not found' });
+          res.writeHead(200, { 'Content-Type': pic.type, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }); // prettier-ignore
+          return res.end(pic.data);
+        }
+        if (what === 'screen' && rally) {
+          const s = rally.screen(arg || '');
+          return s ? send(res, 200, s) : send(res, 404, { error: 'not found' });
+        }
         return send(res, 404, { error: 'not found' });
       }
-      if (req.method === 'POST' && (p === '/api/auth' || p === '/api/command' || p === '/api/pair')) {
+      if (req.method === 'POST' && ['/api/auth', '/api/command', '/api/pair', '/api/rally', '/api/here'].includes(p)) {
         if (!jsonPost(req)) return send(res, 415, { error: 'Send JSON' });
         if (!sameOrigin(req)) return send(res, 403, { error: 'Open this page by the address of the timing computer' });
+      }
+      if (req.method === 'POST' && p === '/api/here' && rally) return send(res, 200, { ok: await rally.here(await body(req)) });
+      if (req.method === 'POST' && p === '/api/rally' && rally) {
+        // a Director page of the rally: the login first, then the switch of the page, then the command field by field
+        const b: any = await body(req), // any: parsed JSON, checked below
+          pw = password();
+        if (!pw || !b || !tokenOk(b.token, pw)) return send(res, 401, { error: 'login' });
+        if (!rally.directorOn()) return send(res, 403, { error: 'The Director pages are switched off on the timing computer.' });
+        if (work.closing) return send(res, 503, { error: 'SlotForge Rally is closing', code: 'APP_CLOSING' });
+        const r = await rally.command(b.cmd);
+        return send(res, r.code, r.body);
       }
       if (req.method === 'POST' && p === '/api/pair') {
         // log in with the one-time code of a QR code (the same guards as a password)
@@ -611,6 +650,15 @@ function createServer(o: SF.NetServerOptions) {
       clients.forEach(c => deliver(c, msg));
     },
     clientCount: () => clients.size,
+    // (Rally) the rally moved on: every device gets its own part of it (rally-net.ts); and when the pages, the screens or their layouts changed
+    rally: (m: SF.RallyMessage) => rally?.push(m),
+    rallyRefresh: () => rally?.refresh(),
+    // (Rally) the devices that follow, and how many are logged in as Director
+    viewers: () => rally?.list() ?? [],
+    directors: () => {
+      const pw = password();
+      return pw ? [...tokens.values()].filter(e => e.pw === pw && Date.now() - e.at <= TOKEN_MS).length : 0;
+    },
     // a new one-time pairing code (null without a password) -> { code, expiresAt }
     pairing: () => {
       const pw = password();

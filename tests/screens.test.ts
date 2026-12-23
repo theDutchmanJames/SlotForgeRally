@@ -3093,8 +3093,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     fadeOut?: number;
   }
   run("document.querySelector('h1')");
-  run<SF.ScreenTestElement>('tabsEl').onclick({ target: { closest: () => ({ dataset: { id: 'live' } }) } });
-  say('the Live Race tab opens the second screen instead of a page', opened.length === 1 && run('state.tab') !== 'live');
   run("state.tab='setup'; state.setupSub='penalties'");
   await run('render()');
   say(
@@ -3280,51 +3278,23 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   });
   say(
     'tabs, left to right',
-    run('TABS.map(t=>t[1]).join()') === 'Home,Database,Rally Setup,Customization,App Settings,Racing Rules,Live Race'
+    run('TABS.map(t=>t[1]).join()') === 'Home,Database,Rally Setup,Customization,App Settings,Racing Rules'
   );
   {
-    const t = E('tabs').innerHTML,
-      live = t.slice(t.indexOf('data-id="live"') - 80);
+    const t = E('tabs').innerHTML;
     const litHtml = run<string>(
       `(() => { const keepR = state.race, keepL = live; state.race = {}; live = { alive: true, phase: 'running' }; const el = { innerHTML: '' }; try { renderTabs(el, tabsNow(), 'home', () => {}, TAB_ICONS); } finally { state.race = keepR; live = keepL; } return el.innerHTML; })()`
     );
-    const litLive = litHtml.slice(litHtml.indexOf('data-id="live"') - 80);
     say(
-      'no race is running: the Live Race tab is switched off, a Live on Air sign with the light out (grey light, hidden from screen readers) and a hint that it still opens the Live Race',
-      (t.match(/class="tab onair/g) || []).length === 1 &&
-        /class="tab onair off"[^>]*data-id="live"/.test(t) &&
-        live.includes('<span class="led" aria-hidden="true"></span>Live Race</button>') &&
-        live.includes('title="No race is running. Opens the Live Race on a second screen anyway."') &&
-        !t.includes('led red') &&
-        !t.includes('racetab')
+      'Live Screens is not a tab: the main bar has its button (mainbar.js); a race that is on adds its own tab',
+      !t.includes('data-id="live"') && !litHtml.includes('data-id="live"') && !t.includes('racetab') && litHtml.includes('racetab')
     );
     say(
-      'a race is running: the Live Race tab is lit as before, a red light in front of the name, and the Race tab is there too',
-      (litHtml.match(/class="tab onair/g) || []).length === 1 &&
-        /class="tab onair"[^>]*data-id="live"/.test(litHtml) &&
-        litLive.includes('<span class="led red" aria-hidden="true"></span>Live Race</button>') &&
-        litLive.includes('title="Opens the Live Race on a second screen"') &&
-        !litHtml.includes('onair off') &&
-        (litHtml.match(/class="led red"/g) || []).length === 1 &&
-        litHtml.includes('racetab')
-    );
-    say(
-      '...the other tabs are plain (no light), there is only one sign, and it never claims to be the open page',
-      !t.slice(0, t.indexOf('class="tab onair')).includes('led') &&
-        /data-id="live"/.test(t) &&
-        !/aria-selected="true"[^>]*data-id="live"/.test(t) &&
-        !/aria-selected="true"[^>]*data-id="live"/.test(litHtml)
-    );
-    say(
-      '...and the switched-off sign still works: clicking it picks the Live Race tab (it is a button like the lit one)',
+      '...that button counts the screens and the phones, and is lit only while the rally is on them',
       (() => {
-        let picked = '';
-        const el: { innerHTML: string; onclick?: (ev: unknown) => void } = { innerHTML: '' };
-        run<(el: object, tabs: unknown, current: string, pick: (id: string) => void) => void>('renderTabs')(el, run('tabsNow()'), 'home', (id: string) => {
-          picked = id;
-        });
-        el.onclick!({ target: { closest: () => ({ dataset: { id: 'live' } }) } });
-        return picked === 'live';
+        const el = document.createElement('button') as { className: string; innerHTML: string };
+        run<(b: object) => void>('MainBar.liveCount')(el);
+        return el.className === 'tab onair off' && el.innerHTML === '<span class="led" aria-hidden="true"></span>Live Screens<em>1</em>';
       })()
     );
     say(
@@ -3366,7 +3336,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         rules: 'Racing Rules'
       };
     say(
-      'every main tab except Live Race has a line picture before its name: first in the button, 18 pixels, hidden from screen readers',
+      'every main tab has a line picture before its name: first in the button, 18 pixels, hidden from screen readers',
       Object.keys(label).every(
         id =>
           btn(id).startsWith('<button class="tab hasico"') &&
@@ -3383,10 +3353,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .replace(/<svg.*?<\/svg>/, '')
             .replace(/<[^>]*>/g, '') === label[id as keyof typeof label]
       )
-    );
-    say(
-      '...the Live Race tab gets no picture: it keeps its Live on Air light (switched off when no race is running)',
-      !btn('live').includes('<svg') && btn('live').includes('class="tab onair off"') && btn('live').includes('class="led"')
     );
     say(
       'each picture is one of the set: Home a house, Database and Racing Rules the pictures of those tiles on the Live Race page, and the others their own',
@@ -11942,11 +11908,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('state.tab') === 'database' && run('state.sub') === 'results' && run('state.resultsSub') === 'racing'
     );
     await home();
+    ctx.LiveScreens = { hide() {}, render: async (el: { innerHTML: string }) => void (el.innerHTML = 'LIVE SCREENS PAGE') }; // (the page itself: tests/livewindows.test.ts and the Electron run)
     await click({ go: 'live' });
     say(
-      '...Live Race opens its own window and leaves Home where it is; a shortcut that does not exist does nothing',
-      opened.length === nOpen + 1 && run('state.tab') === 'home' && (await click({ go: 'bogus' }), run('state.tab') === 'home')
+      '...Live Screens is its own page (and opens no window); a shortcut that does not exist does nothing',
+      opened.length === nOpen &&
+        run('state.tab') === 'live' &&
+        E('view').innerHTML === 'LIVE SCREENS PAGE' &&
+        (await home(), await click({ go: 'bogus' }), run('state.tab') === 'home')
     );
+    await home();
+    delete ctx.LiveScreens;
     // a grid that is damaged still gives a Home with Start a race
     run(
       "state.settings.homeGrid = { cols: 'x', rows: 9, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { card: 'zzz' } }, { c: 1, r: 1, w: 1, h: 1, opt: { card: 'rules' } }] }"
@@ -14010,7 +13982,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const appSrc = require('fs').readFileSync(require('path').join(__dirname, '../renderer/app.js'), 'utf8');
     say(
       '1.38.1: the start of the window is guarded: a failure goes to bootFailed before releasing startup feedback',
-      /\}\)\(\)\.catch\(bootFailed\)\.finally\(\(\)=>\{if\(api\.startupReady&&location\.hash!=='#live'\)api\.startupReady\(\);\}\);$/.test(
+      /\}\)\(\)\.catch\(bootFailed\)\.finally\(\(\)=>\{if\(api\.startupReady&&!\/\^#\(live\|rally\)\/\.test\(location\.hash\)\)api\.startupReady\(\);\}\);$/.test(
         require('./source.cjs').flat(appSrc)
       ) && /function bootFailed\(e\)/.test(appSrc)
     );

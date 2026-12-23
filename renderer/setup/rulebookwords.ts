@@ -38,7 +38,7 @@ const RulebookWordsLib = (function (root: any) {
 
   // ---- which rules Simple shows, and which one needs another ----
   const SIMPLE = new Set(
-    'run.startType run.practice.mode run.practice.laps run.practice.timeSec run.maxTimeSec run.breakdown run.restartsAllowed run.jump.mode run.jump.penaltySec timing.dp groups.mode groups.size groups.make groups.slotMin groups.runOrder results.tieBreaks results.finalAfter results.gapsTo entries.classes entries.perClassPerDriver entries.overLimit entries.sharedCars entries.carNumbers penalties.lateToLineSec penalties.wrongConfig penalties.wrongConfigSec penalties.own awards powerStage.on powerStage.points champ.points champ.bestN champ.tieBreaks control.scrutineering control.checklist control.failedCar control.parcFerme control.lateOutSecPerMin'.split(
+    'run.startType run.practice.mode run.practice.laps run.practice.timeSec run.maxTimeSec run.breakdown run.restartsAllowed run.jump.mode run.jump.penaltySec timing.dp groups.mode groups.size groups.make groups.slotMin groups.runOrder results.tieBreaks results.finalAfter results.gapsTo entries.classes entries.perClassPerDriver entries.overLimit entries.sharedCars entries.carNumbers penalties.lateToLineSec penalties.wrongConfig penalties.wrongConfigSec penalties.own awards powerStage.on powerStage.points champ.points champ.bestN champ.tieBreaks control.scrutineering control.checklist control.failedCar control.parcFerme control.lateOutSecPerMin game.service.mode game.service.loops game.service.budgetMin game.service.lateSecPerMin game.service.nobodyChooses game.fuel.mode game.fuel.weightPctPer10L game.fuel.useLPerScaleKm game.fuel.dry game.tyres.mode game.tyres.table game.tyres.wearPctPerStage game.tyres.wearPctPer10m game.tyres.punctureBasePct game.tyres.spare.carry game.tyres.setsPerEvent game.damage.mode game.damage.sources.marshal game.damage.sources.director game.damage.sources.deslot game.damage.sources.random game.damage.pctPerLevel game.damage.heavy game.weather.mode game.weather.from game.weather.forecast game.luck.random game.luck.seed game.luck.fixedSeed game.luck.equalDraw'.split(
       ' '
     )
   );
@@ -61,9 +61,38 @@ const RulebookWordsLib = (function (root: any) {
     'control.checklist': ['control.scrutineering', [true]],
     'control.failedCar': ['control.scrutineering', [true]],
     'control.lateOutSecPerMin': ['control.parcFerme', [true]],
-    'control.outBeforeTurnMin': ['control.parcFerme', [true]]
+    'control.outBeforeTurnMin': ['control.parcFerme', [true]],
+    'game.fuel.dryPenaltySec': ['game.fuel.dry', ['penalty']],
+    'game.tyres.wearPctPerStage': ['game.tyres.wearBy', ['stage']],
+    'game.tyres.wearPctPer10m': ['game.tyres.wearBy', ['distance']],
+    'game.tyres.spare.weightPct': ['game.tyres.spare.carry', [true]],
+    'game.tyres.spare.fitSec': ['game.tyres.spare.carry', [true]],
+    'game.damage.deslotPct': ['game.damage.sources.deslot', [true]],
+    'game.damage.failPerScaleKm.engine': ['game.damage.sources.random', [true]],
+    'game.damage.failPerScaleKm.gearbox': ['game.damage.sources.random', [true]],
+    'game.damage.failPerScaleKm.cooling': ['game.damage.sources.random', [true]],
+    'game.damage.failPerScaleKm.suspension': ['game.damage.sources.random', [true]],
+    'game.weather.changePct': ['game.weather.from', ['seeded']],
+    'game.weather.startRain': ['game.weather.from', ['seeded']],
+    'game.weather.startSnow': ['game.weather.from', ['seeded']],
+    'game.weather.fogPct': ['game.weather.from', ['seeded']],
+    'game.weather.forecastHitPct': ['game.weather.forecast', ['uncertain']],
+    'game.luck.fixedSeed': ['game.luck.seed', ['fixed']],
+    'game.luck.equalDraw': ['game.luck.random', [true]]
   };
-  const applies = (path: string, values: Values) => !NEEDS[path] || NEEDS[path][1].includes(values[NEEDS[path][0]]);
+  // a rule of a game system matters while the system is on; the draws only while something is drawn (the weather has a choice of its own for that)
+  function inGame(path: string, values: Values): boolean {
+    const [, system, key] = path.split('.'),
+      on = (s: string) => values[`game.${s}.mode`] !== 'off';
+    if (key === 'mode') return true;
+    if (system !== 'luck')
+      return on(system) && (!/^game\.tyres\.(surfaceFactor|punctureLossPct)/.test(path) || values['game.tyres.punctureBasePct'] !== 0);
+    const cars = on('tyres') || on('damage'),
+      sky = on('weather') && (values['game.weather.from'] === 'seeded' || values['game.weather.forecast'] === 'uncertain');
+    return key === 'seed' || key === 'fixedSeed' ? (cars && values['game.luck.random'] === true) || sky : cars;
+  }
+  const applies = (path: string, values: Values) =>
+    (!NEEDS[path] || NEEDS[path][1].includes(values[NEEDS[path][0]])) && (!path.startsWith('game.') || inGame(path, values));
   const HINTS: Record<string, string> = {
     'run.startType': 'A stage can have its own, such as a flying start.',
     'run.practice.mode': 'Practice is shown but never counted.',
@@ -102,7 +131,36 @@ const RulebookWordsLib = (function (root: any) {
     'champ.minStages': '0: a driver who is classified gets points.',
     'control.scrutineering': 'Check every car before it may start.',
     'control.failedCar': 'Blocked: the car cannot be called until it passes, or the Director lets it start.',
-    'control.parcFerme': 'Cars wait on their own table between runs, with a time in and a time out.'
+    'control.parcFerme': 'Cars wait on their own table between runs, with a time in and a time out.',
+    'game.service.mode': 'Stages in loops; tyres, fuel and repairs cost service minutes.',
+    'game.service.loops': 'With golf rotation, a loop is the first stages of a group itself.',
+    'game.service.budgetMin': 'Simulated minutes, chosen on the service card.',
+    'game.service.lateSecPerMin': 'For every minute over the service time.',
+    'game.service.nobodyChooses':
+      'Automatic: tyres under 50 % wear stay on, fuel for the loop, everything repaired, also when that is over the time. Within the time: never late, but what does not fit stays damaged.',
+    'game.fuel.mode': 'Fuel as weight: light is quick, empty stops the car.',
+    'game.fuel.weightPctPer10L': 'What 10 litres on board make a run slower.',
+    'game.fuel.useLPerScaleKm': 'Times the length of the stage in scale kilometres.',
+    'game.fuel.reserveL': 'What the advised fuel load keeps over.',
+    'game.tyres.mode': 'Compound against surface and weather, wear, punctures, spare wheel.',
+    'game.tyres.wearBy': 'The same for every stage, or by the length of the stage.',
+    'game.tyres.wearPctPerStage': 'Worn tyres cost time and raise the puncture chance.',
+    'game.tyres.wearPctPer10m': 'Worn tyres cost time and raise the puncture chance.',
+    'game.tyres.punctureBasePct': 'Chance per stage, higher on gravel, with wear and after an off. Costs time for the rest of the stage.',
+    'game.tyres.setsPerEvent': 'The first set is one of them.',
+    'game.tyres.spare.carry': 'It weighs a little; fitted on the stage, a puncture costs no more than the fitting.',
+    'game.damage.mode': 'Offs from the marshal button and the Director, slow laps, random failures.',
+    'game.damage.sources.marshal': 'An off or a deslot noted at the stage is one level on a part.',
+    'game.damage.sources.director': 'Given in Hall Control with a reason.',
+    'game.damage.sources.deslot': 'Lap loops: a lap far over the best other lap of the run.',
+    'game.damage.sources.random': 'Engine, gearbox, cooling or suspension; a chance per class.',
+    'game.damage.heavy': 'Level 3 on a part: the car stops on that stage.',
+    'game.weather.mode': 'Conditions per stage and slot; forecasts at service.',
+    'game.weather.from': 'By hand: the Director sets it in Hall Control.',
+    'game.weather.forecast': 'Not always right makes the tyre choice a gamble.',
+    'game.luck.random': 'Punctures, failures and which part an off hits. Off: only what the marshal and the Director enter.',
+    'game.luck.seed': 'Shown in the results, so the draws can be repeated and checked.',
+    'game.luck.equalDraw': 'Every car of a class gets the same luck on a stage.'
   };
   // what is written after a number
   const UNIT: Record<string, string> = {
@@ -128,7 +186,7 @@ const RulebookWordsLib = (function (root: any) {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     return Rules.SCHEMA.filter(f => {
-      if (f.group === 'game' || !applies(f.path, values)) return false;
+      if (!applies(f.path, values)) return false;
       const hay = [f.label, HINTS[f.path], GROUPS.find(g => g.id === f.group)!.label, ...(f.options || []).map(o => o[1])].join(' ').toLowerCase(); // prettier-ignore
       return words.every(w => hay.includes(w));
     });
@@ -150,11 +208,23 @@ const RulebookWordsLib = (function (root: any) {
       { text: practice(c), changed: on('run.practice.mode', 'run.practice.laps', 'run.practice.timeSec') },
       { text: `Ties: ${TIE[c.results.tieBreaks[0]]}`, changed: on('results.tieBreaks') },
       { text: c.control.scrutineering ? 'Scrutineering' : 'No scrutineering', changed: on('control.scrutineering') },
-      { text: n ? `${plural(n, 'game system')} on` : 'Game systems off', changed: n > 0 }
+      ...(n ? gameChips(c) : [{ text: 'Game systems off', changed: false }])
     ];
   }
+  const SYSTEM = { service: 'Service park', fuel: 'Fuel', tyres: 'Tyres', damage: 'Damage', weather: 'Weather' };
+  const gameChips = (c: Cfg) =>
+    (Object.keys(SYSTEM) as (keyof typeof SYSTEM)[])
+      .filter(k => c.game[k].mode !== 'off')
+      .map(k => ({ text: `${SYSTEM[k]}${k === 'service' ? ` ${c.game.service.budgetMin} min` : ''} ${c.game[k].mode === 'clock' ? 'on the clock' : 'shown'}`, changed: true })); // prettier-ignore
   const changedIn = (values: unknown, base?: unknown): Set<string> => new Set(Rules.diff(values, base ?? Rules.DEFAULT).flatMap(d => d.paths || [d.path])); // prettier-ignore
 
+  const gameStatus = (c: Cfg) => {
+    const at = (m: string) => (Object.keys(SYSTEM) as (keyof typeof SYSTEM)[]).filter(k => c.game[k].mode === m).map(k => SYSTEM[k].toLowerCase()); // prettier-ignore
+    const say = at('clock').length
+      ? `${at('clock').join(', ')} on the clock`
+      : `${plural(at('show').length, 'system')} shown, none on the clock`;
+    return say[0].toUpperCase() + say.slice(1);
+  };
   // what a group says in one line
   function status(group: string, c: Cfg): string {
     const g = c.groups,
@@ -181,7 +251,7 @@ const RulebookWordsLib = (function (root: any) {
       case 'control':
         return c.control.scrutineering || c.control.parcFerme ? [c.control.scrutineering ? 'Scrutineering' : '', c.control.parcFerme ? 'parc fermé' : ''].filter(Boolean).join(' and ').replace(/^p/, 'P') : 'Off'; // prettier-ignore
       default:
-        return systemsOn(c) ? `${systemsOn(c)} on` : 'All off';
+        return systemsOn(c) ? gameStatus(c) : 'All off';
     }
   }
   const cardRows = (values: unknown): [string, string][] => {

@@ -29,7 +29,9 @@ const srv = createServer({ root: path.join(R, 'renderer'), appRoot: R, schema: {
   Object.assign(win, sandbox); win.window = win; vm.createContext(win);
   vm.runInContext(fs.readFileSync(R + '/renderer/webapi.js', 'utf8'), win, { filename: 'webapi.js' });
   const api = win.api;
-  ok('a browser gets the api and opens on the Live Race pages', !!api && api.web === true && win.location.hash === '#live');
+  ok('a browser gets the api and opens on the rally pages', !!api && api.web === true && win.location.hash === '#rally');
+  { const at: import('node:vm').Context = { location: { hash: '#live' }, ...sandbox }; at.window = at; vm.createContext(at); vm.runInContext(fs.readFileSync(R + '/renderer/webapi.js', 'utf8'), at);
+    ok('...the address of the Live Race pages still opens those', at.api.web === true && at.location.hash === '#live'); }
   const app = { api: { x: 1 } }; const w2: import('node:vm').Context = { api: app.api, location: { hash: '' } }; w2.window = w2; vm.createContext(w2); vm.runInContext(fs.readFileSync(R + '/renderer/webapi.js', 'utf8'), w2);
   ok('in the app itself it does nothing', w2.api === app.api && w2.location.hash === '');
   const s = await api.getSettings(); ok('settings come from the app without the password', s.theme === 'forest' && s.rules === 'Rules!' && !('netPassword' in s));

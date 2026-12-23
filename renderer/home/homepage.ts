@@ -221,7 +221,7 @@ const HomePageLib = (function (root: any) {
       spot = d.mode === 'practice' && d.stages.find(s => s.id === d.practice?.stageId),
       day = new Date(d.now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
       what = d.mode === 'practice' ? 'Practice at home' : sc ? '' : 'Nothing planned tonight';
-    return `<div class="hm-hero${cls}">${header || HERO_ART}<div class="hm-band"><div class="hm-flag" aria-hidden="true"></div><button type="button" class="btn hm-customize-btn" id="hmcustom" aria-expanded="${custom.open}" aria-controls="hm-customize" title="Choose the cards of Home and where they sit">${ico('custom', 15)}Customize</button><h2>${esc(sc?.event.name || (spot ? `Practice on ${spot.name}` : welcomeOf()))}</h2><p class="hm-sub">${esc([day, sc ? StartCard.hours(sc) : '', what].filter(Boolean).join(' · '))}</p></div></div>`;
+    return `<div class="hm-hero${cls}">${header || HERO_ART}<div class="hm-band"><div class="hm-flag" aria-hidden="true"></div><button type="button" class="btn hm-customize-btn" id="hmcustom" aria-expanded="${custom.open}" aria-controls="hm-customize" title="Choose the cards of Home and where they sit">${ico('custom', 15)}Customize</button><h2>${esc(sc?.event.name || (spot ? `Practice on ${spot.name}` : welcomeOf()))}</h2><p class="hm-sub">${esc([day, sc && HomeFacts.otherDay(sc, d.now) ? `${StartCard.label(d, sc)}: ${T.day(sc.event.date)}` : '', sc ? StartCard.hours(sc) : '', what].filter(Boolean).join(' · '))}</p></div></div>`;
   }
   const HERO_ART = `<svg class="rm-art" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".09" stroke-width="46"/><path d="M-40 190C180 60 300 230 520 130S860 20 1040 120s300 90 620-60" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2" stroke-dasharray="18 14"/>${T.COLOURS.map((c, i) => `<circle cx="${[170, 520, 860, 1140, 1440][i]}" cy="${[103, 130, 58, 146, 112][i]}" r="9" fill="${c}"/>`).join('')}</svg>`;
   function notice(d: Data): string {
@@ -303,7 +303,7 @@ const HomePageLib = (function (root: any) {
   function build() {
     const d = data!,
       card = cardHtml(d);
-    grid = C.gridFor(state.settings, d.mode);
+    grid = C.gridFor(state.settings, d.mode, HomeGame.on(d.scene));
     custom.sel = Math.max(0, Math.min(custom.sel, grid.boards.length - 1));
     page!.innerHTML = `${hero(d)}<section class="card hm-customize" id="hm-customize"${custom.open ? '' : ' hidden'}>${custom.open ? panel() : ''}</section><div id="hm-detect" hidden></div><section class="${card.cls}" id="rm-start">${card.html}</section><div class="rm-under">${under(d)}</div><div class="rm-grid" id="homegrid" style="--cols:${grid.cols}">${gridHtml(d)}</div>`;
     slotsKey = d.scene && d.mode === 'night' ? HomeFacts.order(d.scene).join() : '';
@@ -313,7 +313,7 @@ const HomePageLib = (function (root: any) {
     findLives();
     tick();
   }
-  const panel = () => HomeCustomize.html(grid!, custom.sel, !state.settings.homeGrid);
+  const panel = () => HomeCustomize.html(grid!, custom.sel, !state.settings.homeGrid, HomeGame.on(data!.scene));
   /** the parts that can change while Home is shown: each with its text */
   function parts(d: Data): [HTMLElement | null, string][] {
     const out: [HTMLElement | null, string][] = [];
@@ -395,7 +395,7 @@ const HomePageLib = (function (root: any) {
   async function saveGrid(g: SF.HomeGrid | null, soft = false) {
     state.settings = await api.setSettings({ homeGrid: g });
     if (!page) return;
-    grid = C.gridFor(state.settings, data!.mode);
+    grid = C.gridFor(state.settings, data!.mode, HomeGame.on(data!.scene));
     custom.sel = Math.max(0, Math.min(custom.sel, grid.boards.length - 1));
     const box = at('#homegrid')!;
     box.style.setProperty('--cols', String(grid.cols));

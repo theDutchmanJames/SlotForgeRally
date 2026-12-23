@@ -203,7 +203,7 @@ declare namespace SF {
         loops: number;
         budgetMin: number;
         lateSecPerMin: number;
-        nobodyChooses: 'auto' | 'skip';
+        nobodyChooses: 'auto' | 'inTime' | 'skip';
         minutes: { tyres: number; fuel: number; body: number; suspension: number; gearbox: number; engine: number; cooling: number };
       };
       fuel: {

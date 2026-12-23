@@ -922,11 +922,11 @@ const helpHas = (...terms: string[]) => terms.every(t => allHelp.toLowerCase().i
 {
   const f = (id: string) => plain(folders.find((x: HelpTestFolder) => x.id === id).body);
   say(
-    'the Home help no longer talks about the Available cards (they are gone from the Home tab), and the Live Race help says the button is lit during a race and off without one',
+    'the Home help no longer talks about the Available cards (they are gone from the Home tab), and the Live Screens help says what the button of the top bar counts and opens',
     !f('home').includes('Available cards') &&
       !f('home').includes('Show all') &&
-      f('live').includes('red light on while a race is on') &&
-      f('live').includes('greyed out with the light off when no race is running')
+      f('livescreens').includes('shows how many screens and phones follow') &&
+      f('livescreens').includes('opens the Live Screens page')
   );
   say(
     '...and every folder is still short enough',

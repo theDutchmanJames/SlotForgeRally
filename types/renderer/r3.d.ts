@@ -462,6 +462,8 @@ declare namespace SF {
     layoutName?: string;
     audioName?: string;
     netAddress?: string;
+    /** the live screens (livehost.ts): how many are on beside the main window, and what is wrong with one */
+    screens?: { on: number; troubles: { title: string; sub: string }[] };
     chips?: RaceCheckChip[];
     /** the stages with what times them (stagesources.ts light); null or missing: no stage has a source, the lap race has the Timing light */
     stages?: RaceCheckItem[] | null;

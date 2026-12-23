@@ -81,7 +81,9 @@ const PluginDisplayClient = (() => {
       if (!w || !D.TYPES.has(w.type)) continue;
       const val = el.querySelector(':scope > .lw-val');
       if (!val) continue;
-      const S = WidgetPreview.state(w, { layout: ed.draft }),
+      // (as the editor itself draws it: an old lap-race layout keeps the sample race)
+      const previewContext = typeof RallyEditor !== 'undefined' ? { rallyState: RallyEditor.shared(ed) } : {};
+      const S = WidgetPreview.state({ ...w, previewContext }, { layout: ed.draft }),
         out = Timing.content(w, S);
       if (val.innerHTML !== out.html) {
         val.innerHTML = out.html;

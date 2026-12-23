@@ -23,6 +23,9 @@ const StartCardLib = (function (root: any) {
       case 'crashed':
         return { go: 'resume', text: 'Resume the rally', icon: 'play' };
       case 'paused':
+        // (every run is in: what is left is the final check, a page of Results)
+        if (d.scene?.event.state === 'provisional' || (d.scene && F.allDone(d.scene)))
+          return { go: 'results', text: 'Open the results', icon: 'arrow' };
         return { go: 'start', text: 'Continue the rally', icon: 'play' };
       case 'finished':
         return { go: 'results', text: 'Open the results', icon: 'arrow' };
@@ -34,7 +37,7 @@ const StartCardLib = (function (root: any) {
   }
   function label(d: Data, sc: Scene): string {
     const today = new Date(d.now).toLocaleDateString('sv-SE');
-    return d.state === 'finished' ? 'Finished rally' : sc.event.date === today || d.state === 'running' ? "Tonight's rally" : sc.event.date > today ? 'Next rally' : 'This rally'; // prettier-ignore
+    return d.state === 'finished' ? 'Finished rally' : sc.event.date === today || (d.state === 'running' && !F.otherDay(sc, sc.view.wall)) ? "Tonight's rally" : sc.event.date > today ? 'Next rally' : 'This rally'; // prettier-ignore
   }
   // the hours by the plan: 19:00–21:25
   function hours(sc: Scene): string {
@@ -53,7 +56,7 @@ const StartCardLib = (function (root: any) {
         d.state === 'running'
           ? chip('<i class="rm-dot"></i>', 'Running', st.after ? `after stage ${st.after} of ${st.of}` : 'the first stage', ' live')
           : d.state === 'crashed' || d.state === 'paused'
-            ? chip('<i class="rm-dot amber"></i>', d.state === 'crashed' ? 'Still open' : 'Under way', `${sc.view.runsDone} of ${sc.view.runsDone + sc.view.runsLeft} runs done`) // prettier-ignore
+            ? chip('<i class="rm-dot amber"></i>', d.state === 'crashed' ? 'Still open' : F.allDone(sc) ? 'All runs done' : 'Under way', F.allDone(sc) ? 'not final yet' : `${sc.view.runsDone} of ${plural(F.runsOf(sc), 'run')} done`) // prettier-ignore
             : d.state === 'finished'
               ? chip('<i class="rm-dot off"></i>', 'Final')
               : chip('<i class="rm-dot off"></i>', e.state === 'checkin' ? 'Check-in' : 'Not started', hours(sc) ? `${T.day(e.date)} · ${hours(sc)}` : T.day(e.date)); // prettier-ignore
@@ -79,10 +82,12 @@ const StartCardLib = (function (root: any) {
       r = F.rotation(sc),
       c = sc.view.clock;
     if (!r || d.state !== 'running' || !c) return '';
+    const gone = F.otherDay(sc, sc.view.wall) && sc.view.wall > r.now.startWall;
     const len = r.now.endWall - r.now.startWall,
       part = Math.max(0, Math.min(100, Math.round((100 * (sc.view.wall - r.now.startWall)) / len))),
-      when = { before: `starts ${T.hm(r.now.startWall)}`, stage: `slot ends ${T.hm(r.now.endWall)}`, changeover: `slot ${r.slot + 1} starts ${T.hm(r.next?.startWall)}`, over: 'over the plan' }[c.phase]; // prettier-ignore
-    return `<span><b>Time slot ${r.slot} of ${r.slots}</b> <span class="muted">· ${T.hm(r.now.startWall)}–${T.hm(r.now.endWall)}</span></span><span class="rm-fill"><span style="width:${part}%"></span></span><span class="t">${esc(when)}${c.phase === 'over' ? '' : ` <small>· in</small> ${live('rotation')}`}</span>`;
+      when = { before: `starts ${F.otherDay(sc, sc.view.wall) ? T.day(sc.event.date) + ' at ' : ''}${T.hm(r.now.startWall)}`, stage: `slot ends ${T.hm(r.now.endWall)}`, changeover: `slot ${r.slot + 1} starts ${T.hm(r.next?.startWall)}`, over: 'over the plan' }[c.phase],
+      still = gone || c.phase === 'over' || F.allDone(sc); // prettier-ignore
+    return `<span><b>Time slot ${r.slot} of ${r.slots}</b> <span class="muted">· ${T.hm(r.now.startWall)}–${T.hm(r.now.endWall)}</span></span><span class="rm-fill"><span style="width:${part}%"></span></span><span class="t">${esc(F.allDone(sc) ? 'every run is done' : gone ? `the plan was for ${T.day(sc.event.date)}` : when)}${still ? '' : ` <small>· in</small> ${live('left')}`}</span>`;
   }
 
   // ---- a stage ----
@@ -118,8 +123,10 @@ const StartCardLib = (function (root: any) {
       record = beat.record ? `<span class="vs">record ${esc(T.time(beat.record.us, how))}</span>` : '',
       before = w?.lastFinisher && sc.entry(w.lastFinisher.entryId),
       last = before ? `last: #${before.no} ${esc(T.nameOf(before).split(' ')[0])} <b class="rm-num">${esc(T.resultText(w!.lastFinisher!.result, how))}</b>` : '', // prettier-ignore
-      best = beat.best ? `best tonight <b class="rm-num rm-best">${esc(T.time(beat.best.us, how))}</b>` : '',
-      late = x.late?.amber && x.group ? `Group ${esc(x.group)} <b>${x.late.min} min late</b>` : '',
+      best = beat.best
+        ? `${F.otherDay(sc, sc.view.wall) ? 'best so far' : 'best tonight'} <b class="rm-num rm-best">${esc(T.time(beat.best.us, how))}</b>`
+        : '',
+      late = x.late?.amber && x.group ? `Group ${esc(x.group)} <b>${T.late(x.late.min)} late</b>` : '',
       line = (l: string[]) => `<span class="ln">${l.filter(Boolean).join(' · ')}</span>`;
     switch (x.state) {
       case 'Running':
@@ -146,13 +153,15 @@ const StartCardLib = (function (root: any) {
       x = F.deskOf(sc, stage),
       w = sc.where.find(y => y.stage === stage),
       e = sc.entry(x.entryId),
-      next = sc.entry(x.next[0]),
+      after = F.nextOn(sc, stage),
+      next = sc.entry(after[0]),
       photo = (id: string) => sc.photo(id) || d.photo(id),
       on = d.state === 'running',
       top = `${T.tile(s, 'lg')}<span class="rm-eye">Stage ${stage} · ${esc(s.name)}</span><span class="meta">${esc(about(sc, stage))}</span>`,
       state = `<span class="state"><span class="rm-rs ${T.stateClass(x.state)}${x.state === 'Running' ? ' beat' : ''}"><i></i>${esc(T.stateWord(x.state))}</span></span>`;
-    const group = x.group || (next?.groupId ?? null),
-      progress = group && w?.of ? `Group ${group} · ${w.done} of ${w.of}` : group ? `Group ${group}` : '',
+    const here = F.hereOn(sc, stage)?.group,
+      group = here && here !== '*' ? here : (next?.groupId ?? null),
+      progress = group && w?.of && w.group === group ? `Group ${group} · ${w.done} of ${w.of}` : group ? `Group ${group}` : '',
       line = (p: SF.RallyEntry) => `<div class="next"><span class="lab">Next</span>${B.mini(photo(p.driverId))}<span class="who"><b>#${p.no} ${esc(T.nameOf(p))}</b> · ${esc(p.carName || '')}</span><span class="grp">${esc(progress)}</span></div>`; // prettier-ignore
     if (e)
       return {
@@ -162,16 +171,16 @@ const StartCardLib = (function (root: any) {
     if (next)
       return {
         cls: ' wait',
-        html: `${top}<div class="now"><span class="nm">${esc(T.nameOf(next))}</span><span class="car">${T.plate(next.no)}<span>${esc(next.carName || '')}</span>${T.badge(sc.event, next.classId)}</span><div class="live">${on ? doing(sc, stage) : `<span class="ln">${group ? `Group <b>${esc(group)}</b> ${sc.event.slot > 0 ? 'is here' : 'starts here'}` : 'First car'}</span>`}</div></div>${x.next[1] && sc.entry(x.next[1]) ? line(sc.entry(x.next[1])!) : ''}<span class="por">${B.portrait(photo(next.driverId))}</span>${on ? state : ''}`
+        html: `${top}<div class="now"><span class="nm">${esc(T.nameOf(next))}</span><span class="car">${T.plate(next.no)}<span>${esc(next.carName || '')}</span>${T.badge(sc.event, next.classId)}</span><div class="live">${on && next.checkIn !== 'notYet' ? doing(sc, stage) : `<span class="ln">${group ? `Group <b>${esc(group)}</b> ${sc.event.slot > 0 ? 'is here' : 'starts here'}` : 'First car'}${next.checkIn === 'notYet' ? ' · not checked in yet' : ''}</span>`}</div></div>${sc.entry(after[1]) ? line(sc.entry(after[1])!) : ''}<span class="por">${B.portrait(photo(next.driverId))}</span>${on ? state : ''}`
       };
     // (free: who comes, and when)
-    const g = w?.nextGroup,
+    const none = F.nobody(sc, stage),
+      g = none ? null : F.groupTo(sc, stage),
       who = g ? F.comingUp(sc, g.group, stage, g.slot).slice(0, 2) : [],
-      done = !sc.event.entries.length ? 'Nobody is entered yet' : x.state === 'Closed' || !g ? 'Every run is done here' : '',
-      title = done ? (sc.event.entries.length ? 'Done' : 'Empty') : on || sc.event.slot > 0 ? 'Free this slot' : 'Free at the start';
+      title = none ? none.title : on || sc.event.slot > 0 ? 'Free this slot' : 'Free at the start';
     return {
       cls: ' open',
-      html: `${top}<div class="now"><span class="nm">${title}</span><span class="car muted">${g ? `Group ${esc(g.group)}${g.startWall ? ` at ${T.hm(g.startWall)}` : ''}${who.length ? ` (${who.map(y => `#${y.no} ${esc(T.nameOf(y).split(' ')[0])}`).join(', ')} first)` : ''}${on ? ' · the stage is free until then' : ''}` : done}</span></div><div class="acts"><button type="button" class="btn sm" data-hdo="try" data-stage="${esc(s.id)}">${ico('timing', 15)}Practice run</button><button type="button" class="btn sm ghost" data-hdo="sensors" data-stage="${esc(s.id)}">${ico('lines', 15)}Sensor check</button></div><span class="por">${B.HELMET}</span>${on ? state : ''}`
+      html: `${top}<div class="now"><span class="nm">${title}</span><span class="car muted">${g ? `Group ${esc(g.group)}${g.startWall ? ` at ${T.hm(g.startWall)}` : ''}${who.length ? ` (${who.map(y => `#${y.no} ${esc(T.nameOf(y).split(' ')[0])}`).join(', ')} first)` : ''}${on ? ' · the stage is free until then' : ''}` : esc(none?.why || '')}</span></div><div class="acts"><button type="button" class="btn sm" data-hdo="try" data-stage="${esc(s.id)}">${ico('timing', 15)}Practice run</button><button type="button" class="btn sm ghost" data-hdo="sensors" data-stage="${esc(s.id)}">${ico('lines', 15)}Sensor check</button></div><span class="por">${B.HELMET}</span>${on ? state : ''}`
     };
   }
 
@@ -182,7 +191,7 @@ const StartCardLib = (function (root: any) {
       warn = [...timing, ...next].filter(x => x.level === 'warn').length,
       n = timing.length,
       ok = timing.filter(x => x.level !== 'bad').length,
-      text = !n ? 'No timing chosen yet' : one ? `${one} ${ok ? 'timed' : 'not timed'}` : ok === n ? `All ${plural(n, 'stage')} timed` : `${ok} of ${plural(n, 'stage')} timed`; // prettier-ignore
+      text = !n ? 'No timing chosen yet' : one ? `${one} ${ok ? 'timed' : 'not timed'}` : ok === n ? (n === 1 ? 'The stage is timed' : `All ${plural(n, 'stage')} timed`) : `${ok} of ${plural(n, 'stage')} timed`; // prettier-ignore
     return `<button type="button" class="rm-check${bad ? ' bad' : warn ? ' warn' : n ? '' : ' off'}" data-hdo="check" aria-haspopup="dialog"><i></i>${esc(text)}${bad ? ` · <em class="hot">${bad} to fix</em>` : warn ? ` · <em>${warn} to know</em>` : ''} · Check${ico('chevron', 14)}</button>`;
   }
   function foot(d: Data, timing: readonly SF.HomeCheck[], next: readonly SF.HomeCheck[]): string {
@@ -206,7 +215,9 @@ const StartCardLib = (function (root: any) {
           st = sc.event.stages.find(x => x.stage === n)!;
         return `<div class="rm-slot${s.cls}" data-hslot="${n}" style="--c:${T.colourOf(st)};--sc:${T.colourOf(st)}">${s.html}</div>`;
       })
-      .join('')}</div><div class="rm-hfoot" data-hp="foot">${foot(d, timing, next)}</div>`;
+      .join(
+        ''
+      )}${sc.event.stages.length ? '' : '<p class="rm-none">This rally has no stages yet. Open it to choose them.</p>'}</div><div class="rm-hfoot" data-hp="foot">${foot(d, timing, next)}</div>`;
   }
   /** no rally yet: the ways to make one. `last`: the rally to copy; `round`: the next round of the championship */
   function none(
