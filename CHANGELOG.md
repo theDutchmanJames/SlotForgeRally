@@ -36,6 +36,7 @@ The first version of SlotForge Rally. It began as a copy of SlotForge Timing 2.1
 **Safety of the data**
 
 - No restore, import, pack or plugin change and no automatic backup while a car is on a stage.
+- Recording how a name is said works: the app lets the microphone in for that alone, while you record.
 
 **Building**
 
