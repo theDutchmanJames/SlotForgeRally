@@ -234,7 +234,7 @@ const HallPadsLib = (function (root: any) {
     });
   }
 
-  const api = { typeTime, timeCards, cardOf, note, rerun, callCar, show, openCars, sourceOf };
+  const api = { typeTime, timeCards, cardOf, note, rerun, callCar, show, openCars, sourceOf, ask, reasons, reasonOf, CANCEL };
   root.HallPads = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -21,7 +21,8 @@ const RallyCallsLib = (function (root: any) {
     RUN = 'Rally: on the stage',
     RESULT = 'Rally: stage result',
     HALL = 'Rally: standings and groups',
-    END = 'Rally: results';
+    END = 'Rally: results',
+    GAME = 'Rally: game systems';
   const CALLS: Call[] = [
     c('rcall', START, 'A car is called to the line', CAR, ['Car {no}, {driver}, to the line of stage {stage}, {stagename}.', 'Stage {stage}, {stagename}: car {no}, {driver}, please.']), // prettier-ignore
     c('rcallagain', START, 'The car is called again', CAR, ['Last call for car {no}, {driver}: stage {stage}, {stagename}.']),
@@ -53,6 +54,21 @@ const RallyCallsLib = (function (root: any) {
     c('rfinal', END, 'The results are final, with the winner', ['event', 'driver', 'name', 'nickname', 'car', 'class', 'total'], ['The results are final. {driver} wins {event}.']), // prettier-ignore
     c('rpodium', END, 'The first three', ['first', 'second', 'third'], ['Third, {third}. Second, {second}. And the winner, {first}!']),
     c('rclasswinner', END, 'The winner of each class', ['driver', 'name', 'nickname', 'car', 'class', 'total'], ['{class}: {driver}.']),
+    c('rpuncture', GAME, 'A car had a puncture', CAR, ['Puncture for car {no}!', '{driver} had a puncture.']),
+    c('rbroken', GAME, 'A part broke: the car is out', [...CAR, 'part'], ['Car {no}, {driver}, is out with a broken {part}.']),
+    c('rdamage', GAME, 'A car has new damage', [...CAR, 'part'], ['Damage to the {part} of car {no}.'], false),
+    c('rdry', GAME, 'A car ran out of fuel', CAR, ['Car {no}, {driver}, has run out of fuel.']),
+    c('rservice', GAME, 'A car goes into service', CAR, ['Car {no} into service.'], false),
+    c('rservicelate', GAME, 'A car comes out of service late', [...CAR, 'minutes'], ['Car {no} out of service, {minutes} minutes late.']),
+    c(
+      'rweather',
+      GAME,
+      'The weather on a stage changed',
+      ['stage', 'stagename', 'weather'],
+      ['{weather} on stage {stage}, {stagename}.'],
+      false
+    ),
+    c('rforecast', GAME, 'Other weather is coming', ['stage', 'stagename', 'weather'], ['{weather} is coming on stage {stage}.']),
     c('rboardlost', 'Timing hardware', 'A timing board is lost', ['stages'], ['The timing of stage {stages} is lost.']),
     c('rboardback', 'Timing hardware', 'A timing board is back', ['stages'], ['The timing of stage {stages} is back.'])
   ];
@@ -79,6 +95,8 @@ const RallyCallsLib = (function (root: any) {
     third: ['The third', 'Jeroen Bakker'],
     group: ['The group', 'B'],
     class: ['The class', 'Modern'],
+    part: ['The part of the car', 'gearbox'],
+    weather: ['The weather, as a word', 'Rain'],
     stages: ['The stages of the timing board', '1 and 2']
   };
 
@@ -88,7 +106,7 @@ const RallyCallsLib = (function (root: any) {
     ['Full commentary', 'Every split, time, leader and class. Calls wait their turn, so stages never talk over each other.'],
     ['Stage-side only', 'Only what the cars at a stage must hear: calls, jump starts, max time, re-runs.']
   ];
-  const QUIET = ['rcall', 'rcallagain', 'rjump', 'rmaxtime', 'rrerun', 'rclassbest', 'rstagebest', 'rrecord', 'rleader', 'rstandings', 'rslot', 'rclosed', 'rdone', 'rfinal', 'rpodium', 'rclasswinner', 'rboardlost', 'rboardback']; // prettier-ignore
+  const QUIET = ['rcall', 'rcallagain', 'rjump', 'rmaxtime', 'rrerun', 'rclassbest', 'rstagebest', 'rrecord', 'rleader', 'rstandings', 'rslot', 'rclosed', 'rdone', 'rfinal', 'rpodium', 'rclasswinner', 'rpuncture', 'rbroken', 'rdry', 'rservicelate', 'rforecast', 'rboardlost', 'rboardback']; // prettier-ignore
   const SIDE = ['rcall', 'rcallagain', 'rready', 'rjump', 'rmaxwarn', 'rmaxtime', 'rdnf', 'rrerun', 'rmarshal'];
   // (the setup guide's names of before stand for the nearest one)
   const OLD: Record<string, string> = { Essential: 'Stage-side only', Club: 'Quiet club night', Broadcast: 'Full commentary' };
@@ -211,6 +229,47 @@ const RallyCallsLib = (function (root: any) {
       if (moves.length) tell('rslot', { slot: moves[0].slot ?? f.slot?.n ?? '', groups: moves.map(n => `Group ${n.group} to stage ${n.stage}, ${at(n)?.name || ''}`).join('. ') }, 0, f); // prettier-ignore
     }
 
+    // the game systems (they are said when they are shown only, too: nothing here is about the time)
+    const WEATHER: Record<string, string> = { dry: 'A dry road', damp: 'A damp road', wet: 'Rain', heavyRain: 'Heavy rain', lightSnow: 'Light snow', snow: 'Snow', fog: 'Fog' }; // prettier-ignore
+    const weatherWord = (w: SF.RallyFrameWeather) => (w.fog && w.state === 'dry' ? 'Fog' : WEATHER[w.state] || w.text);
+    function played(old: Frame, f: Frame) {
+      const a = old.game,
+        b = f.game;
+      // (just switched on, or off: nothing is news)
+      if (!a || !b) return;
+      for (const [id, c] of Object.entries(b.cars)) {
+        const p = a.cars[id];
+        if (!p) continue;
+        const now = f.stages.find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
+          say = (call: string, stage: number, more: Vars = {}) => tell(call, { ...stageVars(f.stages.find(s => s.stage === stage)), ...carVars(f, id, by()), ...more }, stage, f); // prettier-ignore
+        if (c.puncture && c.puncture.stage !== p.puncture?.stage) say('rpuncture', c.puncture.stage);
+        if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) say('rdry', c.fuel.used?.stage ?? now);
+        const level = (part: string) => p.damage?.parts.find(x => x.part === part)?.level || 0,
+          worse = (c.damage?.parts || []).filter(x => x.level > level(x.part));
+        if (c.damage?.out && !p.damage?.out) {
+          const broken = c.damage.parts.find(x => x.level >= 3);
+          if (broken) say('rbroken', now, { part: broken.name.toLowerCase() });
+        } else for (const x of worse) say('rdamage', now, { part: x.name.toLowerCase() });
+        const s = c.service,
+          was = p.service;
+        if (s?.open && !(was?.open && was.loop === s.loop)) say('rservice', 0);
+        if (s && !s.open && s.lateMin && was?.open && was.loop === s.loop) say('rservicelate', 0, { minutes: s.lateMin });
+      }
+      const slotOf = (x: Frame) => x.slot?.n || 1,
+        at = (x: Frame, stage: number, slot: number) => x.game!.weather.find(w => w.stage === stage)?.slots[slot - 1];
+      for (const s of f.stages) {
+        const v = stageVars(s),
+          before = at(old, s.stage, slotOf(old)),
+          now = at(f, s.stage, slotOf(f)),
+          next = at(f, s.stage, slotOf(f) + 1),
+          then = at(old, s.stage, slotOf(old) + 1);
+        if (before && now && before.text !== now.text) tell('rweather', { ...v, weather: weatherWord(now) }, s.stage, f);
+        // (what comes next is said once: at the start of a slot, or when the Director changes it)
+        if (now && next && next.text !== now.text && (slotOf(old) !== slotOf(f) || then?.text !== next.text))
+          tell('rforecast', { ...v, weather: weatherWord(next) }, s.stage, f);
+      }
+    }
+
     /** the frame after a change, or once a second: what no notice tells, and what waited for the lights */
     function look() {
       const f = o.frame();
@@ -238,6 +297,7 @@ const RallyCallsLib = (function (root: any) {
           else if (p?.gapUs != null) tell('rsplit', { ...v, split: p.label, gap: spokenGap(p.gapUs) }, s.stage, f);
         }
       }
+      played(old, f);
       const lead = (x: Frame, cls?: string) => {
         const rows = (cls ? x.standings.classes[cls] : x.standings.overall) || [];
         return rows.find(r => r.pos === 1 && !r.block)?.entryId || null;
@@ -320,6 +380,7 @@ const RallyCallsLib = (function (root: any) {
       { at: 16, id: 'rjump', title: 'Jump start', vars: { ...t, ...car(1, 12) } },
       { at: 24, id: 'rtime', title: 'Stage time', vars: { ...s, ...car(0, 15), time: '53.88', position: 9 } },
       { at: 32, id: 'rclassbest', title: 'Fastest in class', vars: { ...t, ...car(1, 12), time: '48.21', position: 2, classposition: 1 } },
+      { at: 36, id: 'rpuncture', title: 'Puncture (a rally game system)', vars: { ...t, ...car(1, 12) } },
       { at: 40, id: 'rmaxtime', title: 'Max time', vars: { ...s, ...car(2, 9) } },
       { at: 48, id: 'rleader', title: 'New leader', vars: { ...car(3, 3), total: '1 minute 59.79', gap: '0.7 seconds' } },
       { at: 56, id: 'rfinal', title: 'Results final', vars: { ...car(3, 3), event: 'Winter Stages', total: '3 minutes 8.12' } }

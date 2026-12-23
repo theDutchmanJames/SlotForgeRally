@@ -27,10 +27,13 @@ const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   to = scripts.indexOf('canvas.js');
 const ENGINE = ['units', 'rulebook', 'rng', 'stage', 'crossings', 'run', 'lights', 'corrections', 'desk', 'rotation', 'event', 'systems/weather', 'systems/fuel', 'systems/tyres', 'systems/damage', 'systems/service', 'systems/effects', 'standings', 'championship', 'hall'].map(f => `rally/${f}.js`); // prettier-ignore
 const NEW = [
+  'rallygame.js',
+  'gameart.js',
   'rallyframe.js',
   'stagebinding.js',
   'rallysample.js',
   'rallyover.js',
+  'gamewidgets.js',
   'rallywidgets.js',
   'rallyvalues.js',
   'rallyadapt.js',
@@ -40,7 +43,7 @@ const css = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m 
 const page = path.join(data, 'page.html');
 fs.writeFileSync(
   page,
-  `<!DOCTYPE html><html data-theme="dark"><head><meta charset="utf-8"><base href="file:///${renderer.replace(/\\/g, '/')}/">${[...css, 'rallywidgets.css'].map(c => `<link rel="stylesheet" href="${c}">`).join('')}
+  `<!DOCTYPE html><html data-theme="dark"><head><meta charset="utf-8"><base href="file:///${renderer.replace(/\\/g, '/')}/">${[...new Set([...css, 'rallywidgets.css'])].map(c => `<link rel="stylesheet" href="${c}">`).join('')}
 <style>body{margin:0;padding:18px;background:var(--bg);color:var(--ink);height:auto;overflow:auto;display:block}h2{font:italic 700 20px 'SF Barlow Condensed';text-transform:uppercase;margin:0 0 10px}
 .g{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}.g>div{min-width:0;max-width:100%}.g p{margin:4px 2px;font:12px sans-serif;color:var(--muted)}.g .canvas{width:100%!important}</style></head><body><main></main>
 ${[...scripts.slice(from, to + 1), ...ENGINE, ...NEW]
@@ -49,7 +52,17 @@ ${[...scripts.slice(from, to + 1), ...ENGINE, ...NEW]
   .join('\n')}
 <script>
 window.canvases=[];
-const frameOf=m=>RallySample.frame(m);
+// (a moment of the night, or one with the game systems on: 'game', and the worked example with a puncture and a broken engine: 'clock')
+const kept={};
+const frameOf=m=>m==='game'||m==='clock'?kept[m]||=gameNight(m):RallySample.frame(m);
+function gameNight(m){
+  const e=RallySample.gameEvent(m==='game'?'show':'clock');
+  if(m==='game')return RallySample.gameFrame('now',e);
+  const t=e.overrides.game;t.luck={random:true};t.fuel.useLPerScaleKm=3;t.tyres.punctureBasePct=60;
+  const o=e.damage[0];e.damage=[...e.damage,{...o,entryId:'e13',stage:3,part:'engine',levels:3,reason:'Marshal'}];
+  e.service={...e.service,'e12@1':{...e.service['e12@1'],tyres:'tarmacDry',fuelL:2}};
+  return RallySample.gameFrame('now',e);
+}
 // one widget on a canvas of its own size
 function put(host,type,w,h,o){
   o=o||{};const W=Widgets.newWidget(type,null,0,0);Object.assign(W,{w:1000,h:Math.round(1000*h/w)},o.w||{});W.opt=o.opt||{};if(o.theme)W.theme=o.theme;
@@ -75,7 +88,26 @@ const every = (type: string, w: number, h: number, opt: Opt = {}): Case[] =>
   states.map(([name, at, stage]) => [type, w, h, { name, at, stage, opt }]);
 const looks = (type: string, w: number, h: number, more: Opt = {}): Case[] => T.map(theme => [type, w, h, { theme, ...more }]);
 const LIGHTS = ['classic', 'gantry', 'led', 'bar', 'neon', 'bulbs', 'enamel', 'scoreboard', 'tower', 'ledbeam', 'neongate'];
+const PLAY: Case[] = [
+  ['rafuel', 420, 122, { name: 'show only', at: 'game' }],
+  ['rafuel', 420, 122, { name: 'low, on the clock', at: 'clock' }],
+  ['rafuel', 420, 150, { name: 'service card', at: 'game', opt: { look: 'service' } }],
+  ['ratyres', 420, 170, { name: 'show only', at: 'game' }],
+  ['ratyres', 420, 170, { name: 'on the clock', at: 'clock' }],
+  ['ratyres', 420, 170, { name: 'puncture', at: 'clock', opt: { carNo: 2 } }],
+  ['radamage', 520, 190, { name: 'repaired', at: 'game' }],
+  ['radamage', 520, 190, { name: 'broken gearbox', at: 'game', opt: { carNo: 15 } }],
+  ['radamage', 520, 190, { name: 'out', at: 'clock', opt: { carNo: 13 } }],
+  ['raweather', 640, 130, { name: 'now', at: 'game' }],
+  ['raweather', 640, 230, { name: 'through the night', at: 'game', opt: { show: 'slots' } }],
+  ['raweather', 420, 130, { name: 'one stage', at: 'clock', stage: 5, opt: { show: 'one' } }]
+];
 const SHEETS: Record<string, Case[]> = {
+  game: PLAY,
+  gamelooks: T.flatMap(theme =>
+    PLAY.filter((_, i) => i !== 0 && i !== 4 && i !== 7).map(([t, w, h, o]): Case => [t, w, h, { ...o, theme }])
+  ),
+  gameresults: [['ramatrix', 1300, 700, { name: 'effects in the matrix', at: 'clock' }], ['ramatrix', 1300, 700, { name: 'show only', at: 'game' }], ['raresult', 640, 118, { name: 'with an effect', at: 'clock', opt: { when: 'always' } }], ['raresult', 640, 118, { name: 'show only', at: 'game', opt: { when: 'always' } }]], // prettier-ignore
   clock: [...every('raclock', 420, 128), ['raclock', 420, 150, { name: 'LED board', opt: { style: 'led' } }], ['raclock', 420, 150, { name: 'LED, red while running', opt: { style: 'led', ledRun: 'red' } }], ['raclock', 420, 128, { name: 'time to max', opt: { what: 'left' } }], ['raclock', 420, 128, { name: 'lap', opt: { what: 'lap' } }], ['raclock', 420, 128, { name: 'time of day', opt: { what: 'day' } }], ...looks('raclock', 420, 128), ...looks('raclock', 420, 128, { at: 'finish', stage: 2 }), ['raclock', 420, 128, { name: 'no stage', stage: null }]], // prettier-ignore
   maxt: [...every('ramaxtime', 320, 122), ...looks('ramaxtime', 320, 122, { at: 'lastSeconds' })],
   lights: [...every('ralights', 420, 150), ...LIGHTS.map((s): Case => ['ralights', s === 'tower' ? 160 : 420, s === 'tower' ? 340 : 150, { name: s, stage: 5, opt: { lightStyle: s } }]), ...looks('ralights', 420, 150, { stage: 5 })], // prettier-ignore

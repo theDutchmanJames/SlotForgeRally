@@ -6,7 +6,7 @@ const esc = (s: unknown) =>
 const TABS = [
   ['home', 'Home'],
   ['database', 'Database'],
-  ['setup', 'Race Setup'],
+  ['setup', 'Rally Setup'],
   ['custom', 'Customization'],
   ['settings', 'App Settings'],
   ['rules', 'Racing Rules'],
@@ -22,7 +22,7 @@ const state: SF.AppState = {
   settings: { theme: 'dark' },
   custom: {},
   refs: {},
-  setupSub: 'setups',
+  setupSub: 'rallies',
   customSub: 'layouts',
   settingsSub: 'overview',
   hwSub: 'desk',
@@ -1318,6 +1318,8 @@ async function render() {
   if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
   if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
+  const rallySetup = typeof RallySetup !== 'undefined' && RallySetup.has(state.setupSub); // (its pages: setup/rallysetup.ts; the race systems of before: renderSetup)
+  if (typeof RallySetup !== 'undefined' && !(state.tab === 'setup' && rallySetup)) RallySetup.hide();
   const pick = async (id: string) => {
     if (id === 'live') {
       if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed');
@@ -1350,7 +1352,7 @@ async function render() {
     else if (state.tab === 'database') await renderDatabase();
     else if (state.tab === 'settings') await renderSettings();
     else if (state.tab === 'rules') await renderRules();
-    else if (state.tab === 'setup') await renderSetup();
+    else if (state.tab === 'setup') await (rallySetup ? RallySetup.render(view) : renderSetup());
     else if (state.tab === 'custom') await renderCustom();
     if (state.tab === 'race') renderTabs(tabsEl, tabsNow(), state.tab, pick, TAB_ICONS); // (the race exists now: its tab is shown, and it is the one that is open)
     if (state.tab === 'race' && typeof MainBar !== 'undefined') MainBar.decorate(tabsEl);

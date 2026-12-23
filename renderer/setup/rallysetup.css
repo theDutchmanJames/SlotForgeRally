@@ -1,0 +1,129 @@
+/* Rally Setup (setup/): the look of the approved previews rally-setup.html and event.html. Every class starts with ru-; the page also has .rh and .rq for the
+   tiles, rail, notes and tables it shares with Hall Control and Results. */
+.ru{--ru-line:color-mix(in srgb,var(--line) 70%,var(--panel))}
+.rq .rq-rail button em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
+.rq .rq-rail button span{min-width:0;text-align:left}
+.ru-okc,html .rq .ss-ctl .ru-okc{color:var(--rh-ok)}.ru-amb{color:var(--rh-amb)}html .rq .ss-ctl .rq-red{color:var(--rh-bad)}html .rq .ss-ctl input[data-in^="value|"]{width:110px}html .rq .ru-ud input[type="number"]{width:64px}.ru-ud .rq-inline{white-space:nowrap}
+html .ru-help{display:grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;box-shadow:none;color:var(--muted);font:600 12px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+html .ru-help:hover{color:var(--ink);border-color:var(--muted)}
+.ru-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.ru-gap{margin-top:14px}
+.ru-chips2{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
+html .rq .ru-chip{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-size:12.5px;cursor:pointer}
+html .rq .ru-chip:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+html .rq .ru-chip[aria-pressed="true"]{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-weight:600}
+.ru-chip .rq-num{color:var(--muted);font-size:12px}
+.ru-d{width:7px;height:7px;border-radius:50%;background:var(--muted)}.ru-ok{background:#3ecf8e}.ru-red{background:#e5484d}.ru-d.ru-amb{background:#f2b705}
+.ru-badge{display:inline-flex;align-items:center;padding:1px 9px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));color:var(--ink);font:600 11px/1.7 "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+.ru-s-final{border-color:color-mix(in srgb,#3ecf8e 50%,var(--line));background:color-mix(in srgb,#3ecf8e 13%,var(--panel));color:var(--rh-ok)}
+.ru-s-block,.ru-s-running{border-color:color-mix(in srgb,#e5484d 55%,var(--line));background:color-mix(in srgb,#e5484d 14%,var(--panel));color:var(--rh-bad)}
+.ru-s-look,.ru-s-provisional,.ru-s-checkin{border-color:color-mix(in srgb,#f2b705 50%,var(--line));background:color-mix(in srgb,#f2b705 12%,var(--panel));color:var(--rh-amb)}
+.ru-warn{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;padding:9px 12px;border:1px solid color-mix(in srgb,#f2b705 45%,var(--line));border-radius:10px;background:color-mix(in srgb,#f2b705 8%,var(--panel));font-size:13px;color:var(--ink)}.ru-warn svg{flex:none;margin-top:2px;color:var(--rh-amb)}
+.ru-say{margin:12px 0;padding:3px 0 3px 12px;border-left:2px solid var(--accent);font-size:13px;color:var(--muted)}
+.ru-h2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:26px 0 10px;font:italic 700 22px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ru-h2 .rq-r,.ru-h2 select{font:400 13px "Segoe UI",system-ui,sans-serif;text-transform:none}
+.ru-rt{margin:2px 10px 10px;font:italic 700 22px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}@media(max-width:960px){.ru-rt{display:none}}
+/* a menu */
+.ru-menu{position:relative;display:inline-block}
+.ru-menu>summary{list-style:none;min-width:34px;text-align:center}.ru-menu>summary::-webkit-details-marker{display:none}
+.ru-menu>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;gap:2px;min-width:190px;padding:5px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+html .rq .ru-menu>div>.btn{justify-content:flex-start;width:100%;border:0;text-align:left;white-space:nowrap}
+html .rq .btn.ru-del{color:var(--rh-bad)}
+.rq-scroll:has(.ru-menu[open]){overflow:visible}.rq-box:has(.ru-menu[open]){overflow:visible}
+/* cards (the app has a look of its own for every header) */
+html .ru-card>header,html .ru-evb>header{margin:0;padding:0;border:0;background:none;box-shadow:none}
+
+.ru-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.ru-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.ru-card>header{display:flex;gap:12px;align-items:center}.ru-card>header>div{min-width:0;flex:1}.ru-card h3{margin:1px 0 0;font:italic 700 21px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.ru-card .rq-tile{background:color-mix(in srgb,#2fb5a5 18%,var(--panel));color:#2fb5a5}
+.ru-def{border-color:color-mix(in srgb,#2fb5a5 45%,var(--line))}
+.ru-chips{display:flex;flex-wrap:wrap;gap:6px}.ru-chips>span{padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:color-mix(in srgb,var(--ink) 82%,var(--muted))}.ru-chips>.ru-on{border-color:var(--accent);color:var(--ink)}
+.ru-card dl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 10px;margin:0;font-size:13px}.ru-card dt{color:var(--muted)}.ru-card dd{margin:0}
+.ru-used{margin:0;padding-top:10px;border-top:1px solid var(--ru-line,var(--line));font-size:12.5px;color:var(--muted)}.ru-used b{color:var(--ink)}
+.ru-card>footer{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+/* the list of rallies */
+.ru-evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:14px}
+.ru-ev{display:flex;gap:16px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.ru-date{flex:none;display:grid;place-content:center;width:58px;height:62px;border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,var(--panel));text-align:center}.ru-date b{font:italic 700 28px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}.ru-date span{font:600 10.5px/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ru-evb{flex:1;min-width:0;display:grid;gap:10px;align-content:start}.ru-evb>header{display:flex;gap:10px;align-items:flex-start}.ru-evb>header>div{flex:1;min-width:0}.ru-evb h3{margin:2px 0 0;font:italic 700 22px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.ru-evb>footer{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ru-stripes{display:flex;gap:4px}.ru-stripes i{flex:1;height:4px;border-radius:2px}
+.ru-nums{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;font-size:13px;color:var(--muted)}.ru-nums b{color:var(--ink)}
+@media(max-width:800px){.ru-evs,.ru-cards{grid-template-columns:minmax(0,1fr)}}
+/* the dashboard */
+.ru-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;margin-bottom:16px;padding:18px 20px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;background:var(--panel)}
+.ru-hero h1{margin:4px 0 8px;font:italic 700 30px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.ru-start{display:grid;gap:6px;justify-items:center;align-content:start;font-size:12.5px}
+html .rq .btn.ru-go{min-width:200px;min-height:46px;font:italic 700 21px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;justify-content:center}
+.ru-stages{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.ru-st{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-top:3px solid var(--sc);border-radius:10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel));min-width:0}.ru-st b{display:flex;align-items:center;gap:8px}.ru-st small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ru-change{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:800px){.ru-hero{grid-template-columns:minmax(0,1fr)}.ru-start{justify-items:start}}
+.rq-ck.ru-l-block{margin:6px;padding:8px 14px;border:1px solid color-mix(in srgb,#e5484d 55%,var(--line));border-radius:10px;background:color-mix(in srgb,#e5484d 9%,var(--panel))}
+.ru-time{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin:0;padding:14px 14px 6px;list-style:none}.ru-time li{margin:0;font:600 11.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}.ru-time i{display:block;height:6px;margin-bottom:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 13%,var(--panel))}
+.rq-t td.ru-wrap{white-space:normal}
+.ru-under{display:block;font-size:12px;color:var(--muted);white-space:normal}.ru-under.rq-red{max-width:520px}
+.ru-bad td{background:color-mix(in srgb,#e5484d 7%,transparent)}.ru-bad td:first-child{box-shadow:inset 3px 0 0 #e5484d}
+.ru-tick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:color-mix(in srgb,#3ecf8e 18%,var(--panel));color:var(--rh-ok);font-weight:700}.ru-tick.ru-no{background:color-mix(in srgb,#e5484d 20%,var(--panel));color:var(--rh-bad)}
+.ru-acts{text-align:right}
+/* groups */
+.ru-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px;align-items:start}
+.ru-group{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.ru-group>header{display:flex;align-items:center;gap:9px;padding:9px 12px;background:color-mix(in srgb,var(--ink) 5%,var(--panel))}.ru-group>header b{font:italic 700 18px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.ru-group>header small{margin-left:auto;font-size:12px;color:var(--muted)}
+.ru-group>ul{display:grid;gap:6px;margin:0;padding:8px;list-style:none;min-height:46px}.ru-group>footer{padding:7px 12px;font-size:12px;color:var(--muted)}
+.ru-loose{border-color:color-mix(in srgb,#f2b705 50%,var(--line))}
+.ru-dr{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 30%,var(--panel));font-size:13px;list-style:none}.ru-dr[draggable="true"]{cursor:grab}
+.ru-dn{flex:1;min-width:0;overflow-wrap:anywhere}.ru-dn small{display:block;font-size:12px;color:var(--muted)}.ru-dn:has(input){display:flex;gap:6px;flex-wrap:wrap}html .rq .ru-dn input[type="text"]{width:190px}html .rq .ru-dn input[type="date"]{width:140px}html .rq .ru-ud select{max-width:230px}
+.ru-grip{color:var(--muted);font-size:13px}.ru-link{color:var(--muted)}
+.ru-nos{display:inline-flex;gap:4px}.ru-nos span{padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-size:12px;font-weight:600}
+html .rq .ru-dr select[data-move]{width:30px;min-width:0;height:24px;padding:0 4px;border-color:transparent;background:transparent;color:var(--muted)}
+.ru-drop{display:none;margin:0 8px 8px;padding:7px;border:1.5px dashed var(--accent);border-radius:8px;text-align:center;font-size:12.5px;color:var(--ink)}
+.ru-group.ru-over .ru-drop{display:block}.ru-over{outline:2px solid var(--accent);outline-offset:1px}.ru-drag{opacity:.45}
+/* the rotation */
+.ru-gridbox{margin-top:12px}
+.ru-grid{width:100%;border-collapse:separate;border-spacing:7px;margin:0;border:0;background:none;font-size:13px}
+.ru-grid th,.ru-grid td{padding:0;border:0;background:none;text-align:left;vertical-align:middle}.ru-grid th{font:600 12px "Segoe UI",system-ui,sans-serif;color:var(--muted);text-transform:none;letter-spacing:0}.ru-grid th small{display:block;font-weight:400;font-size:11.5px}.ru-grid tbody th{width:88px;color:var(--ink);white-space:nowrap}
+.ru-grid td{border-radius:9px;min-width:112px}
+.ru-grid th.ru-gs{min-width:128px;padding:8px 9px;border:1px solid var(--line);border-top:3px solid var(--sc);border-radius:9px;color:var(--ink)}.ru-gs>span:last-child{display:inline-block;margin-left:7px;vertical-align:middle;max-width:calc(100% - 34px)}
+.ru-cell{display:flex;gap:9px;align-items:center;min-height:46px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--bg) 25%,var(--panel))}.ru-cell[draggable="true"]{cursor:grab}.ru-cell small{display:block;font-size:11.5px;color:var(--muted)}
+.ru-free{justify-content:center;border-style:dashed;background:none;color:var(--muted);font-size:12px}
+.ru-c-done{opacity:.6}.ru-c-now{border-color:#e5484d;box-shadow:0 0 0 1px #e5484d}.ru-cell.ru-late,.ru-order li.ru-late{border-color:#f2b705}.ru-wrong{border-color:#e5484d}td.ru-wrong select{border-color:#e5484d}.ru-sl-now b{color:var(--rh-bad)}
+.ru-issues{padding:4px 14px 8px;font-size:13px}.ru-issues p{margin:4px 0}
+.ru-legend{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.ru-orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px;align-items:start}
+.ru-order{border:1px solid var(--line);border-top:3px solid var(--sc);border-radius:12px;background:var(--panel);overflow:hidden}.ru-order>header{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--line)}.ru-order>header>div{flex:1;min-width:0}.ru-order>header b{display:block;font:italic 700 17px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.ru-order>header small{font-size:12px;color:var(--muted)}
+.ru-order ol{margin:0;padding:6px;list-style:none}.ru-order li{display:flex;align-items:center;gap:8px;margin:0;min-height:34px;padding:3px 6px;border:1px solid transparent;border-radius:7px;font-size:13px}.ru-order li[draggable="true"]{cursor:grab}.ru-order li>small{width:14px;color:var(--muted)}.ru-order li>.rq-num:nth-child(2){padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-weight:600}.ru-order>p{margin:0;padding:0 12px 9px;font-size:12px}.ru-order>footer{padding:0 8px 8px}
+.ru-ud{display:inline-flex;gap:2px;align-items:center;flex-wrap:wrap}html .rq .ru-ud>.btn.sm{min-height:24px;padding:1px 7px}
+/* windows */
+html dialog.ru-win{display:none;grid-template-columns:none;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;overflow:hidden}html dialog.ru-win[open]{display:grid}
+html dialog.ru-small{width:min(520px,94vw)}html dialog.ru-mid{width:min(920px,94vw)}html dialog.ru-editor{width:min(1180px,96vw);height:min(860px,94vh)}
+.ru-wh{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line);background:linear-gradient(100deg,color-mix(in srgb,#2fb5a5 16%,var(--panel)),var(--panel) 60%)}.ru-wh>div{flex:1;min-width:200px;display:grid;gap:6px}.ru-wh h2{margin:0;font:italic 700 25px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.ru-wb{overflow:auto;padding:16px 20px;min-height:0}.ru-wf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 40%,var(--panel))}.ru-wf>.rq-hint{margin-right:auto}
+html dialog.ru-win>.rh-err{margin:0;padding:0 20px;color:var(--rh-bad);font-size:13px}html dialog.ru-win>.rh-err:not(:empty){padding:9px 20px}
+.ru-eb{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0;overflow:hidden}.ru-eb>.rq-rail,.ru-eb>.rq-main{overflow:hidden auto;min-height:0}.ru-eb .rq-rail button small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}.ru-eb .rq-rail button b{font-weight:500}.ru-eb .rq-rail button em{font:600 10px "Segoe UI",system-ui,sans-serif;color:var(--accent-text,var(--accent))}.ru-eb .rq-rail .rq-find{flex:none}@media(min-width:961px){.rq .ru-eb>.rq-rail,.ru-win .ru-eb>.rq-rail{flex-wrap:nowrap}.ru-eb>.rq-rail>*{flex:none}}
+@media(max-width:960px){.ru-eb .ru-usedby{display:none}.ru-eb{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.ru-eb>.rq-rail{max-height:132px}.ru-eb .rq-rail button small,.ru-usedby{display:none}}
+.ru-usedby{display:grid;gap:3px;margin:16px 10px 4px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}.ru-usedby b{color:var(--ink)}
+.ru-gh{margin:0 0 12px}.ru-gh h3,.ru-eb main>h3{margin:0 0 3px;font:italic 700 22px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.ru-eb main>h3{margin-bottom:14px}.ru-gh p{margin:0;font-size:13px;color:var(--muted)}
+.ru-g{margin:16px 0 8px;font:600 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+html .rq .ru-plain{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;width:100%;margin:0 0 16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel));text-align:left;font-size:13px;color:var(--muted);cursor:pointer}.ru-plain b{color:var(--ink);white-space:nowrap}
+html .rq .ru-more{display:grid;gap:2px;width:100%;margin-top:10px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px;background:none;text-align:left;font-size:12.5px;color:var(--muted);cursor:pointer}.ru-more b{color:var(--ink);font-size:13px}html .rq .ru-more:hover,html .rq .ru-plain:hover{border-color:var(--muted)}
+html .rq .ss-row.ru-diff{box-shadow:inset 3px 0 0 var(--accent)}
+.ru-was{display:block;margin-top:3px;font-size:12px;color:var(--accent-text,var(--accent))}
+html .rq .ss-row.ru-wide{grid-template-columns:minmax(0,1fr)}html .rq .ss-row.ru-wide .ss-ctl{justify-content:flex-start;flex-wrap:wrap}html .rq .ss-row.ru-wide .ss-ctl>input{width:100%;max-width:none}
+.ru-list{display:grid;gap:7px;width:100%;justify-items:start}.ru-item{display:flex;gap:7px;align-items:center;flex-wrap:wrap}html .rq .ru-item input[type="text"]{width:170px}html .rq .ru-item select{min-width:0;width:auto;max-width:170px}
+html .rq .ss-ctl select{min-width:0}
+.rq input[type="text"],.rq input[type="date"],.rq input[type="time"],.ru-win input[type="number"]{min-height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+html .rq .ss-step input{min-height:0;border:0;background:none;width:58px;text-align:center}
+.ru-off{margin:0;padding:0;border:0;min-width:0}
+.ru-words{max-width:720px}.ru-words h3{margin:0 0 12px;font:italic 700 24px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.ru-words h4,.ru-plain2 h4{margin:14px 0 3px;font-size:14px}.ru-words p,.ru-plain2 p{margin:0;line-height:1.6}
+.ru-plain2{margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px}.ru-plain2 summary{cursor:pointer;font-weight:600}
+.ru-dt td{white-space:normal}.ru-dt s{color:var(--muted)}
+.ru-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px}.ru-two>*{min-width:0}@media(max-width:800px){.ru-two{grid-template-columns:minmax(0,1fr)}}
+.ru-pick{display:grid;gap:7px;align-content:start}html .rq .ru-pick .rq-find input{width:100%}
+.ru-plist{display:grid;gap:3px;align-content:start;height:250px;overflow-y:auto;padding:4px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}.ru-plist>p{margin:8px}
+html .rq .ru-plist>button{position:relative;display:grid;gap:1px;width:100%;padding:7px 26px 7px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);text-align:left;font-size:13px;cursor:pointer}html .rq .ru-plist>button small{color:var(--muted);font-size:11.5px}html .rq .ru-plist>button>span{position:absolute;right:10px;top:9px;color:var(--muted)}html .rq .ru-plist>button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}html .rq .ru-plist>button[aria-selected="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.ru-sorder{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ru-hist{display:grid;gap:5px;margin:0;padding:0;list-style:none;font-size:13px}
+.ru-sum p{margin:0;line-height:1.6}
+.rq textarea.rh-reason{width:100%}

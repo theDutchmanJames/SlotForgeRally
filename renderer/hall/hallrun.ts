@@ -10,6 +10,7 @@ const HallRunLib = (function (root: any) {
   const St: typeof RallyStandingsLib = node ? require!('../rally/standings.js') : root.RallyStandings;
   const Tm: typeof HallTimingLib = node ? require!('./halltiming.js') : root.HallTiming;
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
+  const G: typeof RallyGameLib = node ? require!('../rallygame.js') : root.RallyGame;
   type Hall = ReturnType<typeof H.create>;
   const TICK_MS = 20,
     CHECK_MS = 400, // a checkpoint this long after a change
@@ -192,7 +193,25 @@ const HallRunLib = (function (root: any) {
       jobs.unshift(...refused.splice(0));
       return work();
     };
-    const saveEvent = (audit: SF.RallyAuditEntry[]) => void jobs.push({ what: 'event', save: { saveKey: newKey(), event: structuredClone(hall.event()), rulebook: hall.snapshot().rulebook, audit } }); // prettier-ignore
+    // The service stops of the game systems go with the event. They follow from the results too (the automatic service of a car that went on), so a
+    // run that changes them saves the event as well.
+    let lastService = '';
+    function serviceNow(): SF.RallyServiceRow[] | null {
+      const cfg = hall.cfg();
+      if (!G.isOn(cfg)) return null;
+      return G.rows({ event: hall.event(), cfg, results: hall.results(), called: (id, stage) => hall.runs().some(r => r.runId === `${id}@${stage}` && r.attempts.length > 0) }); // prettier-ignore
+    }
+    function serviceRows(): { service?: SF.RallyServiceRow[] } {
+      const rows = serviceNow();
+      if (!rows && !lastService) return {}; // (never on: what is stored stays as it is)
+      lastService = JSON.stringify(rows || []);
+      return { service: rows || [] };
+    }
+    const serviceMoved = () => {
+      const rows = serviceNow();
+      return rows ? JSON.stringify(rows) !== lastService : lastService !== '' && lastService !== '[]';
+    };
+    const saveEvent = (audit: SF.RallyAuditEntry[]) => void jobs.push({ what: 'event', save: { saveKey: newKey(), event: structuredClone(hall.event()), rulebook: hall.snapshot().rulebook, audit, ...serviceRows() } }); // prettier-ignore
     function persist(changedRuns: readonly string[]) {
       const all = new Map(hall.runs().map(r => [r.runId, r])),
         runs = [...new Set(changedRuns)]
@@ -203,7 +222,7 @@ const HallRunLib = (function (root: any) {
         mine = (id: string) => { const own = lines.filter(l => l.runId === id); return [...structuredClone(hall.audit().filter(a => a.undoneBy && own.some(l => l.id === a.undoneBy) && !own.some(l => l.id === a.id))), ...own]; }, // prettier-ignore
         rest = lines.filter(l => !runs.some(r => r.runId === l.runId));
       if (!runs.length && !lines.length && hall.event() === lastEvent) return;
-      if (hall.event() !== lastEvent || rest.length) saveEvent(rest);
+      if (hall.event() !== lastEvent || rest.length || (runs.length && serviceMoved())) saveEvent(rest);
       for (const r of runs) {
         const was = savedRuns.get(r.runId),
           now = shapeOf(r),
