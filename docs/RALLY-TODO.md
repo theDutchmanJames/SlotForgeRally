@@ -271,7 +271,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
   with a made-up microphone). Not tried with a real microphone, nor on macOS, where the system asks the person first.
 - **Plugin displays** get a snapshot of a lap race (lanes and laps); it has nothing of a rally. **Rule plugins** work in the lap race only; their document is gone, their code goes with the lap race.
 - **`SlotForgeRestyle.md`** is out of this repository. About 90 files name its sections in comments (`docs/ARCHITECTURE.md` says what that is).
-- **Before the source is published**: `package.json` has the e-mail address of the maintainer (a `.deb` needs one; SlotForge Timing has the same).
+- **Before the source is published**: the commits in the git history have the e-mail address of the maker as their author. `package.json` and the packages do not have it any more.
 - **Standings in the first slot**: every car shows 0.00 and no place until a group has finished a stage, because only stages that can be compared count (ENGINE-SPEC §7). On a live screen that looks broken; a dash, or a line that says
   when the first places come, would be clearer.
 - **Electron checks wrote to the real Documents folder**: they moved only `appData`, so every automatic backup of a check went to `Documents\SlotForge Rally backups` and pushed out the oldest one. `tools/qa/offscreen.cjs` gives every check a temporary

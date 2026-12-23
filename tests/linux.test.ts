@@ -8,7 +8,7 @@ let fails = 0; const ok = (n: string, c: boolean) => { if (c) console.log('ok  '
 // ---- the files ----
 const lin = (pkg.build || {}).linux || {}, targets = (lin.target || []).map((t: string | { target: string }) => (typeof t === 'string' ? t : t.target));
 ok('npm run dist:linux builds for Linux, and npm run dist still builds for Windows', pkg.scripts['dist:linux'] === 'electron-builder --linux' && pkg.scripts.dist === 'electron-builder --win');
-ok('the Linux build makes an AppImage and a .deb, named SlotForgeRally-<version>-linux-<arch> (the names the update check looks for), with a maintainer (a .deb needs one)', targets.includes('AppImage') && targets.includes('deb') && lin.artifactName === 'SlotForgeRally-${version}-linux-${arch}.${ext}' && /\S+ <\S+@\S+>/.test(lin.maintainer || ''));
+ok('the Linux build makes an AppImage and a .deb, named SlotForgeRally-<version>-linux-<arch> (the names the update check looks for), with a maintainer (a .deb needs one; a name without an email address: the user wants it left out)', targets.includes('AppImage') && targets.includes('deb') && lin.artifactName === 'SlotForgeRally-${version}-linux-${arch}.${ext}' && /^[^@]+$/.test(lin.maintainer || ''));
 ok('the Linux build uses the same list of files as the Windows build (the one test/package.test.js checks)', Array.isArray(pkg.build.files) && !lin.files);
 // (the icon theme of Linux has the sizes up to 512: a single 1024 px picture, as icon.png, is installed where nothing looks for it)
 const icons: string[] = fs.existsSync(path.join(root, lin.icon || '-')) ? fs.readdirSync(path.join(root, lin.icon)) : [];
