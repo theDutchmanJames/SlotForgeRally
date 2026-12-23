@@ -58,6 +58,9 @@ if (!process.versions.electron) {
         await wait(1000);
         await run(`localStorage.setItem('sf-hall-voice','off');`);
         if (process.env.SF_SMOKE === 'first') {
+          // a fresh install opens Home with the setup guide; without it there is "No rally yet"
+          const fresh = await run(`await HallControl.boot();state.tab='home';await render();await new Promise(r=>setTimeout(r,500));return [!!document.querySelector('#view .wz-welcome'),!!document.querySelector('#rm-start')];`); // prettier-ignore
+          assert.deepEqual(fresh, [true, false], 'the setup guide is shown on a fresh install');
           await run(`await HallControl.boot();state.settings=await api.setSettings({setupGuide:'skipped'});await render();`); // (no voice, no setup guide)
           await home('demo');
           const r = await run(`const s=HallControl.session(),st=n=>s.hall.desk(n).data.state,until=async(f,ms=20000)=>{const t0=Date.now();while(!f()){if(Date.now()-t0>ms)throw Error('Too slow: '+[1,2,3,4,5].map(st));await new Promise(r=>setTimeout(r,20))}};
