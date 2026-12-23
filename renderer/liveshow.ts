@@ -72,7 +72,7 @@ const LiveShowLib = (function (root: any) {
     'rally-rotation': 'Whole hall: which group goes where, and the run orders.',
     'rally-podium': 'Whole hall: the first three overall and per class.',
     'rally-practice': 'One stage: home practice against your personal best.',
-    home: 'The next rally: its name, when it starts and a countdown. The name and logo of the club when none is planned.'
+    home: 'Before the rally: its name, when it starts and a countdown. During the rally: who is on every stage now and next, and the standings. At the end: the podium.'
   };
   /** the layouts to choose from: the ready-made ones, the club's own, and Home */
   function choices(): { id: string; name: string; own: boolean }[] {
@@ -160,7 +160,8 @@ const LiveShowLib = (function (root: any) {
       canvas: HTMLElement | null = null,
       page: Page | null = null, // (a window; the small pictures draw their nodes all at once)
       before: Page | null = null, // the page that is still on while the new one is got ready
-      drawn: { layout: string; stage: number | null } | null = null,
+      drawn: { layout: string; stage: number | null; home: string } | null = null,
+      homePage: SF.WidgetLayout | null = null, // (Home for the audience while a rally is open)
       rallyScreen: SF.RallyScreen = { ...StageBinding.screen(null), classId: null },
       last = -Infinity,
       frameId = 0,
@@ -207,10 +208,17 @@ const LiveShowLib = (function (root: any) {
       }
       boxed('ls-name', `<span class="ls-name-mark"><img src="assets/brand/rally-icon.png" alt=""><img class="ls-name-word" src="assets/brand/rally-wordmark-dark.svg" alt="SlotForge Rally"></span><small>${esc(what === 'gone' ? 'This layout was removed. Choose another one in Live Screens.' : 'Every stage counts')}</small>`); // prettier-ignore
     }
-    function build(v: SF.LiveScreenView) {
+    // Home changes with the rally: its name before the start, the stages and the standings while it is under way, the podium at the end
+    const homeKey = (v: SF.LiveScreenView, f: SF.RallyFrame | null) => {
+      const phase = v.layout === ScreenSet.HOME && v.what === 'layout' && f && screen.home === 'hall' ? LiveHome.phase(f) : 'name';
+      return phase === 'name' ? '' : `${phase} ${f!.stages.map(s => s.stage)}`;
+    };
+    function build(v: SF.LiveScreenView, f: SF.RallyFrame | null) {
       if (v.what === 'idle') return idle(v.layout);
-      if (v.layout === ScreenSet.HOME) return idle('home');
-      const l = layout(v.layout);
+      const key = homeKey(v, f);
+      homePage = key ? RallyLayouts.home(f!.stages.map(s => s.stage), key.startsWith('over')) : null; // prettier-ignore
+      if (v.layout === ScreenSet.HOME && !homePage) return idle('home');
+      const l = homePage || layout(v.layout);
       if (!l) return idle('gone');
       // A window gets a new page ready under the page that is on, and then changes over (see draw; the small pictures in the manager draw at once)
       const slowly = !o.base && !o.every;
@@ -269,12 +277,15 @@ const LiveShowLib = (function (root: any) {
       if (v !== view && !(own && view && same(own, view))) {
         view = v;
         // (the time it ends is not a new page)
-        if (!drawn || drawn.layout !== v.layout || drawn.stage !== v.stage || v.what === 'idle') build(v);
-        drawn = { layout: v.layout, stage: v.stage };
+        if (!drawn || drawn.layout !== v.layout || drawn.stage !== v.stage || v.what === 'idle') build(v, f);
+        drawn = { layout: v.layout, stage: v.stage, home: homeKey(v, f) };
         o.onView?.(v);
+      } else if (drawn && drawn.home !== homeKey(v, f)) {
+        build(v, f);
+        drawn.home = homeKey(v, f);
       }
       if (nodes && f) {
-        const l = layout(view!.layout)!,
+        const l = homePage || layout(view!.layout)!,
           S: any = { ...designs, eng: {}, rally: f, nowUs: o.source.nowUs(), rallyScreen, layout: l, commands: !!o.onCommand }; // any: the state of Timing's canvas, of which rally widgets read their own part
         if (o.base || o.every) nodes.update(S);
         else draw(S, now);
@@ -357,6 +368,8 @@ const LiveShowLib = (function (root: any) {
         if (!page!.box.classList.contains('coming')) return;
         if (before) LiveCanvas.dispose(before.nodes);
         before = null;
+        home?.();
+        home = null;
         for (const x of [...host.children]) if (x !== page!.box) x.remove();
         page!.box.classList.remove('coming');
         return;

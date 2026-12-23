@@ -61,6 +61,7 @@ const ScreenSetLib = (function (root: any) {
       between: one(s.between, ['clock', 'stage', 'standings'] as const, 'stage'),
       zoom: whole(s.zoom, ZOOM.min, ZOOM.max, 100),
       idle: one(s.idle, ['name', 'home', 'black'] as const, 'name'),
+      home: one(s.home, ['hall', 'name'] as const, 'hall'),
       pointer: s.pointer === true,
       awake: s.awake !== false
     };

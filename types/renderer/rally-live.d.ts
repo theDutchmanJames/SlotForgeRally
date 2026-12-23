@@ -40,6 +40,8 @@ declare namespace SF {
     zoom: number;
     /** what it shows while no rally is open */
     idle: 'home' | 'name' | 'black';
+    /** what the page Home shows while a rally is under way: the stages and the standings, or only the name of the rally */
+    home: 'hall' | 'name';
     pointer: boolean;
     awake: boolean;
   }

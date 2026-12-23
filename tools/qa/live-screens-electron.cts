@@ -599,7 +599,8 @@ async function go(win: Electron.BrowserWindow) {
       for (const [from, to] of [
         ['rally-hall-overview', 'rally-matrix'],
         ['rally-hall-control', 'rally-podium'],
-        ['rally-hall-overview', 'rally-rotation']
+        ['rally-hall-overview', 'rally-rotation'],
+        ['rally-hall-control', 'home']
       ])
         for (let again = 0; ; again++) {
           if (again) {

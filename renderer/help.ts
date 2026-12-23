@@ -896,6 +896,7 @@ const Help = (() => {
             <li><b>Add a screen</b>: a window on a monitor or TV, or a page in the browser of another device. <b>Identify all</b> puts a big number on every monitor for three seconds.</li>
             <li>Pick the <b>Layout</b>: <b>Hall Overview TV</b> for everybody, <b>Stage-side Clock</b> beside a stage. A layout for one stage also needs its <b>Stage</b>.</li>
             <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and back. <b>Between cars</b> says what a stage-side screen shows while it waits.</li>
+            <li><b>Home for the audience</b> goes along with the rally: before the start its name and a countdown, during the rally who is on every stage now and next with the standings, at the end the podium. <b>Home during the rally</b>, under <b>Only if you need it</b>, keeps it at the name.</li>
             <li>The screens are kept with the event and open with it. A monitor that is gone: the screen waits, the <b>Sharing</b> light turns amber, and it opens by itself when the monitor is back.</li>
             <li><b>Esc</b> on a full screen makes it a window. <b>F11</b> or a double click fills it again.</li>
             <li>Change what a layout shows in <b>Customization → Layout Editor</b>.</li>
