@@ -598,6 +598,7 @@ const LiveScreensLib = (function (root: any) {
   }
 
   // draws the page in `view` (app.ts render, tab 'live')
+  let asked = 0; // (one more with every opening and every leaving of the page)
   async function renderPage(view: HTMLElement) {
     hide();
     try {
@@ -605,7 +606,10 @@ const LiveScreensLib = (function (root: any) {
     } catch {
       /* (no storage: Simple) */
     }
+    const mine = ++asked;
     await LiveShow.load();
+    // (another page was asked for while the layouts were read: it stays, and this one does not start its clock and listener behind it)
+    if (mine !== asked) return;
     page = document.createElement('div');
     page.className = 'lsm';
     bind(page);
@@ -624,6 +628,7 @@ const LiveScreensLib = (function (root: any) {
     draw();
   }
   function hide() {
+    asked++;
     off?.();
     off = null;
     if (clock) clearInterval(clock);

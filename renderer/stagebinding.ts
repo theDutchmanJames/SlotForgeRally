@@ -1,5 +1,5 @@
 // Which stage a stage widget shows (SlotForge Rally): this screen's stage (the standard: the live screen says at which stage it stands), a fixed stage,
-// or the active stage: the one where something just happened. The choice is kept in the widget's options (stageFrom, stageNo, stageHold), so it is saved
+// or the active stage: the one where something just happened. The choice is kept in the widget's options (stageFrom, stageNo, stageHold, stageLane), so it is saved
 // and copied with the widget. Pure: no page, no clock; what a follower remembers is a small object of the screen.
 const StageBindingLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
@@ -37,23 +37,36 @@ const StageBindingLib = (function (root: any) {
       max: HOLD.max,
       step: 1,
       default: HOLD.standard
+    },
+    {
+      key: 'stageLane',
+      label: 'Two cars at once',
+      type: 'select',
+      choices: [
+        ['', 'Both cars'],
+        ['1', 'Lane 1'],
+        ['2', 'Lane 2']
+      ],
+      default: '',
+      hint: 'For a stage with a car on each lane. Both cars: a widget that has one value, such as a name, shows the lane where most is going on.'
     }
   ];
 
   function of(w: { opt?: Record<string, unknown> } | null | undefined): Bind {
     const o = w?.opt || {},
       from = FROM.some(x => x[0] === o.stageFrom) ? (o.stageFrom as Bind['from']) : 'screen';
-    return { from, stage: whole(o.stageNo, 1, MAX_STAGES, 1), hold: whole(o.stageHold, HOLD.min, HOLD.max, HOLD.standard) };
+    return { from, stage: whole(o.stageNo, 1, MAX_STAGES, 1), hold: whole(o.stageHold, HOLD.min, HOLD.max, HOLD.standard), lane: whole(o.stageLane, 0, 2, 0) as Bind['lane'] }; // prettier-ignore
   }
   // the widget's options with another choice (the ones that are the standard are left out)
   function set<T extends { opt?: Record<string, unknown> }>(w: T, b: Partial<Bind>): T {
     const now = { ...of(w), ...b },
-      { stageFrom: _f, stageNo: _n, stageHold: _h, ...rest } = w.opt || {};
+      { stageFrom: _f, stageNo: _n, stageHold: _h, stageLane: _l, ...rest } = w.opt || {};
     const opt = {
       ...rest,
       ...(now.from === 'screen' ? {} : { stageFrom: now.from }),
       ...(now.from === 'fixed' ? { stageNo: now.stage } : {}),
-      ...(now.from === 'follow' && now.hold !== HOLD.standard ? { stageHold: now.hold } : {})
+      ...(now.from === 'follow' && now.hold !== HOLD.standard ? { stageHold: now.hold } : {}),
+      ...(now.lane ? { stageLane: String(now.lane) } : {})
     };
     return { ...w, opt };
   }

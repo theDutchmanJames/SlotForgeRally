@@ -23,7 +23,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 - **Live Track** does not know the real shape of a stage: it draws the kind of stage, and estimates the place between two timing points from earlier runs. It would need a drawing in
   the Stage editor.
 - **A split has no place in metres.** Practice places the splits by the pace of the ghost, and does not measure the difference with the ghost between two splits.
-- **Two cars at once on a stage**: the widgets draw the busiest lane only. Being built on another branch; plugin widgets still get one lane after that (a change of Display API 2).
+- **Two cars at once on a stage**: plugin widgets still get the busiest lane only; the second car in the Display API is being built on another branch.
 - **Picture sets** are not sent to phones and browser screens: those show the pictures of the Database.
 - **Service cards that racers send** wait in memory: after a restart the racer sends the card again. Two phones that follow the same car write over each other.
 - **"Undo last"** in the audit trail does not take back points that the Director gives in a championship: take those off where they were given.

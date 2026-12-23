@@ -167,9 +167,10 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         const c = cells[i],
           at = s.rows.find(r => r.entryId === me)?.at.map(x => x.us).filter(x => x !== null) || [], // prettier-ignore
           t = todo.get(s.stage),
-          on = s.run?.entryId === me && !c?.status;
+          here = F.bothOf(s)?.find(x => x.run!.entryId === me) || s, // (two cars at once: the lane of this car)
+          on = here.run?.entryId === me && !c?.status;
         const note = on
-          ? stateWord(s)
+          ? stateWord(here)
           : !c?.status
             ? t
               ? `slot ${t.slot} · from ${hm(f, t.wall)}`
@@ -177,7 +178,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
             : c.win
               ? s.runs < s.of ? 'stage best so far' : 'stage best' // prettier-ignore
               : [...(s.type === 'pointToPoint' && at.length ? [at.map(x => time(f, x)).join(' · ')] : [s.laps > 1 ? `${s.laps} laps` : '']), c.penaltyUs ? `+${time(f, c.penaltyUs)} penalty` : '', c.M ? 'stopwatch' : '', c.R ? 're-run' : ''].filter(Boolean).join(' · '); // prettier-ignore
-        return `<div class="lp-tc${c?.status ? '' : ' nx'}">${chip(s, 'sm')}<span>${esc(s.name)}<small>${esc(note)}</small></span><b class="${c?.win ? 'w' : ''}">${on && s.state === 'Running' ? running(s) : resultCell(f, c)}</b><span class="p${c?.win ? ' w' : ''}">${c?.pos ? 'P' + c.pos : ''}</span></div>`;
+        return `<div class="lp-tc${c?.status ? '' : ' nx'}">${chip(s, 'sm')}<span>${esc(s.name)}<small>${esc(note)}</small></span><b class="${c?.win ? 'w' : ''}">${on && here.state === 'Running' ? running(here) : resultCell(f, c)}</b><span class="p${c?.win ? ' w' : ''}">${c?.pos ? 'P' + c.pos : ''}</span></div>`;
       })
       .join('');
     // (My car has more sides with the game systems: at service it opens on the card, and after a run that they changed on that run)
@@ -215,7 +216,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     const rows = listOf(f, v.tab).map(r => {
       const c = f.cars[r.entryId],
         cells = f.cells[r.entryId] || [];
-      return `<tr class="${r.entryId === v.me ? 'me' : ''}"><td>${plate(c.no)} ${short(c.name)}</td>${f.stages.map((s, i) => { const x = cells[i], on = s.run?.entryId === r.entryId && !x?.status; return `<td class="${x?.win ? 'w' : ''}${x?.status && x.status !== 'ok' ? ' mt' : ''}${x?.status ? '' : ' nx'}">${on ? (s.state === 'Running' && s.run!.laps > 1 ? `lap ${s.run!.lap}/${s.run!.laps}` : esc(stateWord(s).toLowerCase())) : resultCell(f, x)}</td>`; }).join('')}<td><b>${total(f, Fs.ofFrame(f) ? r.soFarUs : r.totalUs)}</b></td></tr>`; // prettier-ignore
+      return `<tr class="${r.entryId === v.me ? 'me' : ''}"><td>${plate(c.no)} ${short(c.name)}</td>${f.stages.map((st, i) => { const x = cells[i], s = F.bothOf(st)?.find(y => y.run!.entryId === r.entryId) || st, on = s.run?.entryId === r.entryId && !x?.status; return `<td class="${x?.win ? 'w' : ''}${x?.status && x.status !== 'ok' ? ' mt' : ''}${x?.status ? '' : ' nx'}">${on ? (s.state === 'Running' && s.run!.laps > 1 ? `lap ${s.run!.lap}/${s.run!.laps}` : esc(stateWord(s).toLowerCase())) : resultCell(f, x)}</td>`; }).join('')}<td><b>${total(f, Fs.ofFrame(f) ? r.soFarUs : r.totalUs)}</b></td></tr>`; // prettier-ignore
     });
     return `${chips(filters(f, false), v.tab)}${startLine(f)}<div class="lp-mx" data-keep tabindex="0" role="region" aria-label="Stage matrix, scroll sideways"><table><thead><tr><th>Car</th>${f.stages.map(s => `<th>${chip(s, 'sm')}</th>`).join('')}<th>${Fs.ofFrame(f) ? 'So far' : 'Total'}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="lp-hint">Purple: stage best · MT: max time${f.event.after && f.event.state !== 'final' ? ` · the total counts the stages every car of a block has driven` : ''}</p>`;
   }
@@ -229,10 +230,9 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     const line = (when: string, id: string | null, words: string, right = '', own = id !== null && id === me) => `<div class="lp-q${own ? ' me' : ''}"><small>${esc(when)}</small>${id ? plate(f.cars[id].no) : '<span></span>'}<span>${words}</span><span class="r">${own && !right ? 'you' : right}</span></div>`; // prettier-ignore
     return byState(f)
       .map(s => {
-        const r = s.run,
-          up = mine.find(x => x.s.stage === s.stage && !s.order.includes(me!) && x.s.group !== f.cars[me!].group),
+        const up = mine.find(x => x.s.stage === s.stage && !s.order.includes(me!) && x.s.group !== f.cars[me!].group),
           rows = [
-            ...(r ? [line(['Finished', 'MaxTime', 'DNF'].includes(s.state) ? 'Last' : 'Now', r.entryId, esc(f.cars[r.entryId].name), s.state === 'Running' ? running(s) : s.lateMin ? `${s.lateMin} min late` : r.result ? time(f, r.result.us) : '')] : []), // prettier-ignore
+            ...(F.bothOf(s) || [s]).flatMap(x => { const r = x.run; return r ? [line(s.lanes && x !== s ? `Lane ${x.lane}` : ['Finished', 'MaxTime', 'DNF'].includes(x.state) ? 'Last' : 'Now', r.entryId, esc(f.cars[r.entryId].name), x.state === 'Running' ? running(x) : s.lateMin ? `${s.lateMin} min late` : r.result ? time(f, r.result.us) : x !== s ? esc(stateWord(x)) : '')] : []; }), // prettier-ignore
             ...s.next.slice(0, 2).map((id, i) => line(i ? 'Then' : 'Next', id, esc(f.cars[id].name))),
             ...(s.nextGroup ? [line(hm(f, s.nextGroup.startWall), null, `Group ${esc(s.nextGroup.group)}`)] : []),
             ...(up ? [line(hm(f, up.wall), me, `${esc(f.cars[me!].name)} · group ${esc(f.cars[me!].group)}`)] : [])
@@ -244,14 +244,22 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   // one stage: the car, the clock, its laps or splits, and the best so far
   function stageCard(v: View, s: Stage, big: boolean): string {
     const { f } = v,
-      r = s.run,
+      both = F.bothOf(s); // (two cars at once: each with its lane, its state and its clock)
+    const next = !big && s.next[0] ? `<div class="lp-q"><small>Next</small>${plate(f.cars[s.next[0]].no)}<span>${esc(f.cars[s.next[0]].name)}</span><span></span></div>` : ''; // prettier-ignore
+    const body = both
+      ? both.map(x => `<div class="lp-lane"><b>Lane ${x.lane}</b>${pill(x)}</div>${carBlock(f, x, big)}`).join('')
+      : carBlock(f, s, big);
+    return `<section class="lp-next${big ? ' big' : ''}" style="--sc:${colour(s.colour)}"><header>${chip(s, 'sm')}<b>${esc(s.name)}</b>${both ? '' : pill(s)}</header>${body}${next}</section>`; // prettier-ignore
+  }
+  function carBlock(f: Frame, s: Stage, big: boolean): string {
+    const r = s.run,
       c = r ? f.cars[r.entryId] : null,
       res = r?.result,
       clock = !r ? '–' : s.state === 'Running' ? running(s) : s.state === 'Countdown' ? `<span class="lp-lamps" data-lamps="${tabOf(s)}">${'<i></i>'.repeat(5)}</span>` : res ? time(f, res.us) : s.state === 'Practice' ? (f.event.practiceLaps ? `lap ${r.lap} of ${f.event.practiceLaps}` : 'on the stage') : s.state === 'CarCalled' ? 'to the line' : ['Ready', 'JumpStart', 'Void'].includes(s.state) ? esc(stateWord(s)) : '0.00'; // prettier-ignore
     const digits = !!r && (s.state === 'Running' || !!res);
     const pts = big && r ? r.points.map(p => `<div class="${p.state}"><small>${esc(p.label)}</small><b>${p.lapUs !== null ? time(f, p.lapUs) : p.us !== null ? time(f, p.us) : '–'}</b><em class="${(p.gapUs ?? 0) > 0 ? 'up' : 'dn'}">${p.gapUs !== null ? gap(f, p.gapUs) : ''}</em></div>`).join('') : ''; // prettier-ignore
     const side = res?.pos ? `P${res.pos}${res.gapUs ? ` · ${gap(f, res.gapUs)}` : ''}` : r?.projected ? `P${r.projected.pos} at ${esc(r.projected.at.replace(/^L(\d+)/, 'lap $1').replace(/S(\d+)$/, 'split $1').toLowerCase())}` : r && s.state === 'Running' && r.laps > 1 ? `lap ${r.lap} of ${r.laps}` : ''; // prettier-ignore
-    return `<section class="lp-next${big ? ' big' : ''}" style="--sc:${colour(s.colour)}"><header>${chip(s, 'sm')}<b>${esc(s.name)}</b>${pill(s)}</header><div class="lp-clock"><div>${c ? `${plate(c.no)}<span>${esc(c.name)}<small>${esc(c.car)}</small></span>` : `<span class="muted">${s.nextGroup ? `Group ${esc(s.nextGroup.group)} next, ${hm(f, s.nextGroup.startWall)}` : 'No car on the stage'}</span>`}</div><strong class="${digits ? 'd' : ''}">${clock}</strong><em>${side}</em></div>${pts ? `<div class="lp-pts">${pts}</div>` : ''}${!big && s.next[0] ? `<div class="lp-q"><small>Next</small>${plate(f.cars[s.next[0]].no)}<span>${esc(f.cars[s.next[0]].name)}</span><span></span></div>` : ''}</section>`;
+    return `<div class="lp-clock"><div>${c ? `${plate(c.no)}<span>${esc(c.name)}<small>${esc(c.car)}</small></span>` : `<span class="muted">${s.nextGroup ? `Group ${esc(s.nextGroup.group)} next, ${hm(f, s.nextGroup.startWall)}` : 'No car on the stage'}</span>`}</div><strong class="${digits ? 'd' : ''}">${clock}</strong><em>${side}</em></div>${pts ? `<div class="lp-pts">${pts}</div>` : ''}`; // prettier-ignore
   }
   const stageTabs = (f: Frame): [string, string][] => f.stages.map(s => [String(s.stage), `${s.stage} ${s.name}`]);
   const stageFor = (v: View) => v.f.stages.find(s => String(s.stage) === v.tab) || byState(v.f)[0];

@@ -449,6 +449,7 @@ const RallySampleLib = (function (root: any) {
   /** [words for the editor, the clock, the desks] */
   const MOMENTS: Record<SF.RallySampleMoment, [string, string, SF.RallySampleDesk[]]> = {
     now: ['Running', '20:42:56', NOW],
+    two: ['Two cars at once', '20:42:56', having({ stage: 3, no: 15, state: 'Running', sec: 21.4 })],
     called: ['Car to the line', '20:42:56', having({ stage: 4, no: 12, state: 'CarCalled' })],
     practice: ['Practice', '20:42:56', having({ stage: 1, no: 14, state: 'Practice' })],
     ready: ['Ready', '20:42:56', having({ stage: 3, no: 15, state: 'Ready' })],
@@ -478,6 +479,19 @@ const RallySampleLib = (function (root: any) {
     }
     return { ...h, name };
   }
+  // Two cars at once on Twin Ridge. (The night itself drove it with one car on both lanes, so the second car comes from the same moment with that car there.)
+  function bothLanes(f: SF.RallyFrame): SF.RallyFrame {
+    const other = hall('20:42:56', having({ stage: 3, no: 19, state: 'Running', sec: 17.8 })),
+      g = F.create(source(other.hall)).frame(other.nowUs),
+      a = f.stages[2],
+      on = [a, g.stages[2]].map(s => s.run!.entryId),
+      next = a.next.filter(x => !on.includes(x)),
+      lanes = [
+        { ...a, next, lane: 1 as const },
+        { ...g.stages[2], next, lane: 2 as const }
+      ];
+    return Object.create(Object.getPrototypeOf(f), { ...Object.getOwnPropertyDescriptors(f), stages: { value: f.stages.map(s => (s === a ? { ...lanes[0], lanes } : s)), enumerable: true, writable: true, configurable: true } }); // prettier-ignore
+  }
   // the frame of a moment, with its clock; kept, as making one takes a few hundredths of a second
   const kept = new Map<string, { frame: SF.RallyFrame; nowUs: number }>();
   function frame(name: SF.RallySampleMoment = 'now', more: Partial<SF.RallyFrameSource> = {}): { frame: SF.RallyFrame; nowUs: number } {
@@ -486,6 +500,7 @@ const RallySampleLib = (function (root: any) {
     if (had) return had;
     const m = moment(name),
       out = { frame: F.create(source(m.hall, more)).frame(m.nowUs), nowUs: m.nowUs };
+    if (name === 'two') out.frame = bothLanes(out.frame);
     if (plain) kept.set(name, out);
     return out;
   }
