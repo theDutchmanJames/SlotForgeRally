@@ -19,7 +19,8 @@ const MyPagesLib = (function (root: any) {
   const tone = (us: number | null) => (us === null || us === 0 ? '' : us < 0 ? 'rh-good' : 'rh-bad');
   const day = (wall: number | null | undefined) => T.day(F.dayOf(wall));
   const num = (n: number) => n.toLocaleString('en-US');
-  const clsOf = (c: R | null | undefined) => (c ? `<span class="rh-cls" style="--cc:${colour(c)}">${esc(c.name)}</span>` : '');
+  const mark = (c: R): string => (root.RallyArt ? root.RallyArt.mark(c) : '');
+  const clsOf = (c: R | null | undefined) => (c ? `<span class="rh-cls${mark(c) ? ' ra-on' : ''}" style="--cc:${colour(c)}">${mark(c)}${esc(c.name)}</span>` : ''); // prettier-ignore
   const colour = (c: R | null | undefined) => (/^#[0-9a-f]{6}$/i.test(c?.color || '') ? c!.color : '#8a93a0');
   const box = (title: string, sub: string, body: string, right = '', cls = '') =>
     `<section class="pr-card ${cls}"><div class="pr-ch"><h2>${esc(title)}</h2>${sub ? `<span>${esc(sub)}</span>` : ''}${right ? `<span class="pr-r">${right}</span>` : ''}</div>${body}</section>`;

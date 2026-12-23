@@ -21,8 +21,7 @@ const PracticeFactsLib = (function (root: any) {
       cfg.stage.laps,
       cfg.run.startType === 'flying' ? 'flying' : 'standing'
     ].join('/');
-  const lapOf = (s: Pick<SF.RallyStage, 'type' | 'lengthM' | 'crossoverMode'>) =>
-    Math.round(s.lengthM * (s.type === 'crossover' && s.crossoverMode === 'double' ? 2 : 1) * 1000) / 1000;
+  const lapOf = Rec.lapOf;
   /** a stage of the database; fit: what times it can decide its start (StageSources.apply) */
   function stageOf(record: R, n = 1, rulebook: unknown = null, fit: (s: SF.RallyStage) => SF.RallyStage = s => s): SF.PracticeStage {
     const stage = fit(Rec.stageOf(record, n)),

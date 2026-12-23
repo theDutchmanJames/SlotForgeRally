@@ -107,6 +107,8 @@ declare namespace SF {
     text: string;
     tone: string;
     colour?: string;
+    /** the letters or the picture of a class (HTML of RallyArt.mark) */
+    mark?: string;
     title?: string;
     /** at the right end of the picture */
     end?: boolean;

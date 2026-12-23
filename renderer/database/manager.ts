@@ -100,7 +100,7 @@ async function mountManagerPage(box: any, e: SF.Entity) {
   }
   // the figures of the cards: runs, stage wins and records, from the rallies
   if (garage && !state.refs.raceclasses) state.refs.raceclasses = await api.list('raceclasses');
-  const gx = garage ? garageContext(e, items, await LibraryBook.load()) : null;
+  const gx = garage ? garageContext(e, items, await LibraryBook.load(), !!page && (paging.index > 0 || !!page.next)) : null;
   if (run !== subRun) return;
   let detailRequest = 0,
     pagingBusy = false;

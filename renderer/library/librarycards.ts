@@ -105,9 +105,22 @@ const LibraryCardsLib = (function (root: any) {
   }
 
   // ---- a stage ----
-  function stageTiles(b: Book, id: string, variant: string): string {
-    const s = b.stageStats(id, variant),
-      r = b.record(id, variant);
+  // the runs that are not in the figures, and the ones nobody wrote the length of
+  function lengthNote(b: Book, id: string, variant: string, lapM?: number): string {
+    const s = b.stageStats(id, variant, lapM),
+      now = b.lapNow(id),
+      other = lapM !== undefined,
+      older = L.plural(s.left, other ? 'run' : 'older run');
+    const say = [
+      s.left ? `${s.left === 1 ? `${older} on another length is` : `${older} on another length are`} left out: times of two lengths do not compare.` : '', // prettier-ignore
+      s.unknown && (s.left || s.unknown < s.runs) ? `${L.plural(s.unknown, 'run')} with the length not known ${s.unknown === 1 ? 'is' : 'are'} counted in.` : '', // prettier-ignore
+      other && now !== null ? `The stage is ${L.metres(now)} now.` : ''
+    ].filter(Boolean);
+    return say.length ? `<p class="lib-lennote">${ico('info', 14)}<span>${esc(say.join(' '))}</span></p>` : '';
+  }
+  function stageTiles(b: Book, id: string, variant: string, lapM?: number): string {
+    const s = b.stageStats(id, variant, lapM),
+      r = b.record(id, variant, '', lapM);
     return `<div class="lib-sts">${tile('Runs', L.count(s.runs), `in ${L.plural(s.events, 'rally', 'rallies')}`)}${tile('Record', L.time(r?.us), r ? r.driverName : 'no time yet', r ? 'gold' : '')}${tile('Average', L.time(s.avgUs), 'every run with a time')}${tile('In the middle', L.time(s.medianUs), 'half are faster')}${tile('Spread', s.spreadUs === null ? '–' : '±' + (s.spreadUs / 1e6).toFixed(2), 'standard deviation')}${tile('Max times', L.count(s.maxTimes), s.runs ? `${((100 * s.maxTimes) / s.runs).toFixed(1)} % of runs` : '–')}</div>`; // prettier-ignore
   }
   /** the times of a stage in up to 12 equal steps, for the bars */
@@ -121,24 +134,27 @@ const LibraryCardsLib = (function (root: any) {
     for (const t of times) out[Math.min(n - 1, Math.floor((t - min) / w))].n++;
     return out;
   }
-  function spread(b: Book, id: string, variant: string): string {
-    const list = steps(b.stageStats(id, variant).times),
+  function spread(b: Book, id: string, variant: string, lapM?: number): string {
+    const list = steps(b.stageStats(id, variant, lapM).times),
       top = Math.max(1, ...list.map(x => x.n));
-    if (!list.length) return '<p class="lib-dim lib-pad">No time on this stage yet.</p>';
+    if (!list.length) return `<p class="lib-dim lib-pad">${none(b, id, variant)}</p>`;
     return `<div class="lib-hist" role="img" aria-label="How the times are spread: ${esc(list.filter(x => x.n).map(x => `${x.n} between ${L.time(x.from)} and ${L.time(x.to)}`).join(', '))}">${list.map(x => `<div title="${L.time(x.from)} to ${L.time(x.to)}: ${L.plural(x.n, 'run')}"><em>${x.n || ''}</em><i style="--h:${Math.round((100 * x.n) / top)}%"></i></div>`).join('')}</div><div class="lib-histx"><span>${L.time(list[0].from)}</span><span>${L.time(list[list.length - 1].to)}</span></div>`; // prettier-ignore
   }
-  function recordTable(b: Book, a: Around, id: string, variant: string): string {
-    const list = b.current
-      .filter(r => r.stageId === id && r.variant === variant)
-      .sort((x, y) => (x.classId ? 1 : 0) - (y.classId ? 1 : 0) || x.us - y.us);
+  // whether a run of this stage has another length than the others: then a time without one says so
+  const mixed = (b: Book, id: string, variant: string) => b.lengths(id, variant).length > 1 || b.stageStats(id, variant).unknown < b.stageStats(id, variant).runs; // prettier-ignore
+  const none = (b: Book, id: string, variant: string) => (b.stageStats(id, variant).left ? 'No time on this length yet.' : 'No time on this stage yet.'); // prettier-ignore
+  function recordTable(b: Book, a: Around, id: string, variant: string, lapM?: number): string {
+    const list = b.recordsOf(id, variant, lapM).sort((x, y) => (x.classId ? 1 : 0) - (y.classId ? 1 : 0) || x.us - y.us);
+    const more = mixed(b, id, variant);
     if (!list.length) return '<p class="lib-dim lib-pad">No record yet.</p>';
-    return `<div class="lib-scroll"><table class="lib-t">${th([['Class'], ['Record', true], ['Driver'], ['Date', true]])}<tbody>${list.map(r => `<tr><td>${r.classId ? L.badge(a.classes.find(c => c.id === r.classId) || { name: r.className }) : '<b>Overall</b>'}</td><td class="lib-n gold">${L.time(r.us)}</td><td>${esc(r.driverName)}<small>${esc(r.carName)}</small></td><td class="lib-n">${esc(L.day(r.wall, true))}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
+    return `<div class="lib-scroll"><table class="lib-t">${th([['Class'], ['Record', true], ['Driver'], ['Date', true]])}<tbody>${list.map(r => `<tr><td>${r.classId ? L.badge(a.classes.find(c => c.id === r.classId) || { name: r.className }) : '<b>Overall</b>'}</td><td class="lib-n gold">${L.time(r.us)}</td><td>${esc(r.driverName)}<small>${esc([r.carName, r.lapM === null && more ? L.lapText(null) : ''].filter(Boolean).join(' · '))}</small></td><td class="lib-n">${esc(L.day(r.wall, true))}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
   }
-  function fastestTable(b: Book, id: string, variant: string): string {
-    const all = b.record(id, variant),
-      list = b.bests({ stageId: id }).filter(x => x.variant === variant).slice(0, 10); // prettier-ignore
-    if (!list.length) return '<p class="lib-dim lib-pad">No time on this stage yet.</p>';
-    return `<div class="lib-scroll"><table class="lib-t">${th([['', true], ['Driver'], ['Best', true], ['Gap', true], ['Runs', true]])}<tbody>${list.map((x, i) => `<tr><td class="lib-n">${i + 1}</td><td><button type="button" class="lib-link" data-stats="drivers" data-id="${esc(x.driverId)}">${esc(x.driverName)}<small>${esc(x.carName)}</small></button></td><td class="lib-n best">${L.time(x.us)}</td><td class="lib-n">${all ? L.gap(x.us - all.us) : '–'}</td><td class="lib-n">${x.runs}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
+  function fastestTable(b: Book, id: string, variant: string, lapM?: number): string {
+    const all = b.record(id, variant, '', lapM),
+      more = mixed(b, id, variant),
+      list = b.bests({ stageId: id, lapM }).filter(x => x.variant === variant).slice(0, 10); // prettier-ignore
+    if (!list.length) return `<p class="lib-dim lib-pad">${none(b, id, variant)}</p>`;
+    return `<div class="lib-scroll"><table class="lib-t">${th([['', true], ['Driver'], ['Best', true], ['Gap', true], ['Runs', true]])}<tbody>${list.map((x, i) => `<tr><td class="lib-n">${i + 1}</td><td><button type="button" class="lib-link" data-stats="drivers" data-id="${esc(x.driverId)}">${esc(x.driverName)}<small>${esc([x.carName, x.lapM === null && more ? L.lapText(null) : ''].filter(Boolean).join(' · '))}</small></button></td><td class="lib-n best">${L.time(x.us)}</td><td class="lib-n">${all ? L.gap(x.us - all.us) : '–'}</td><td class="lib-n">${x.runs}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
   }
 
   // ---- the record card ----
@@ -206,7 +222,7 @@ const LibraryCardsLib = (function (root: any) {
       return a.stages.map(s => {
         const v = a.now(s.id),
           x = b.stageStats(s.id, v);
-        return { id: s.id, name: String(s.name || 'Stage'), sub: L.variantText(v), runs: x.runs, events: x.events, record: b.record(s.id, v)?.us ?? null, avg: x.avgUs, spread: x.spreadUs, maxTimes: x.maxTimes }; // prettier-ignore
+        return { id: s.id, name: String(s.name || 'Stage'), sub: L.variantText(v), runs: x.runs, events: x.events, left: x.left, record: b.record(s.id, v)?.us ?? null, avg: x.avgUs, spread: x.spreadUs, maxTimes: x.maxTimes }; // prettier-ignore
       });
     const key = KEY[kind];
     return people.map(p => {
@@ -228,14 +244,20 @@ const LibraryCardsLib = (function (root: any) {
       return (s.up ? d : -d) || x.name.localeCompare(y.name);
     });
   }
-  function overview(b: Book, a: Around, kind: Kind, people: readonly Any[], sort: Sort, q: string): string {
+  // (in the column of the runs: how many are not in the figures of the row)
+  const leftText = (n: number) => `<small title="${esc(`${L.plural(n, 'run')} on another length of the stage: left out, times of two lengths do not compare`)}">+${n} on another length</small>`; // prettier-ignore
+  // A list of 300 cars is put on the page in parts (librarypages.ts): the first of it, and the rest in `later`, when that is asked for
+  const FIRST = 60;
+  function overview(b: Book, a: Around, kind: Kind, people: readonly Any[], sort: Sort, q: string, later?: string[]): string {
     const cols = COLS[kind === 'tracks' ? 'tracks' : 'people'],
       all = statRows(b, a, kind, people),
       rows = sorted(all.filter(r => (r.name + ' ' + r.sub).toLowerCase().includes(q.trim().toLowerCase())), sort), // prettier-ignore
       show = (v: string | number | null, how?: string) => (v === null ? '–' : how === 'us' ? L.time(Number(v)) : how === 'gap' ? L.gap(Number(v)) : how === 'spread' ? '±' + (Number(v) / 1e6).toFixed(2) : L.count(Number(v))), // prettier-ignore
       head = (id: string, t: string, n = true) => `<th${n ? ' class="lib-n"' : ''} aria-sort="${sort.by === id ? (sort.up ? 'ascending' : 'descending') : 'none'}"><button type="button" class="lib-sort${sort.by === id ? ' on' : ''}" data-sort="${id}">${esc(t)}${sort.by === id ? (sort.up ? ' ↑' : ' ↓') : ''}</button></th>`; // prettier-ignore
+    const lines = rows.map(r => `<tr><td><button type="button" class="lib-link" data-stats="${kind}" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button></td>${cols.map(([k, , how, tone]) => `<td class="lib-n${tone && r[k] ? ' ' + tone : ''}">${show(r[k], how)}${k === 'runs' && r.left ? leftText(Number(r.left)) : ''}</td>`).join('')}</tr>`); // prettier-ignore
+    later?.push(...lines.slice(FIRST));
     const body = rows.length
-      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr>${head('name', KINDS.find(k => k[0] === kind)![1], false)}${cols.map(c => head(c[0], c[1])).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td><button type="button" class="lib-link" data-stats="${kind}" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button></td>${cols.map(([k, , how, tone]) => `<td class="lib-n${tone && r[k] ? ' ' + tone : ''}">${show(r[k], how)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` // prettier-ignore
+      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr>${head('name', KINDS.find(k => k[0] === kind)![1], false)}${cols.map(c => head(c[0], c[1])).join('')}</tr></thead><tbody>${lines.slice(0, later ? FIRST : lines.length).join('')}</tbody></table></div>` // prettier-ignore
       : L.empty(
           'gauge',
           q ? 'Nothing found' : 'Nothing to count yet',
@@ -246,16 +268,20 @@ const LibraryCardsLib = (function (root: any) {
   function perStageTable(b: Book, a: Around, key: 'driverId' | 'carId', id: string): string {
     const list = b.perStage(key, id).sort(byStage(b, a));
     if (!list.length) return '<p class="lib-dim lib-pad">No stage run yet.</p>';
-    return `<div class="lib-scroll"><table class="lib-t">${th([['Stage'], ['Runs', true], ['Best', true], ['Average', true], ['Stage wins', true], ['Max times', true], ['Avg gap', true]])}<tbody>${list.map(x => `<tr><td>${stageCell(b, a, x.stageId, x.variant)}</td><td class="lib-n">${x.runs}</td><td class="lib-n best">${L.time(b.bests({ [key]: id, stageId: x.stageId }).find(y => y.variant === x.variant)?.us)}</td><td class="lib-n">${L.time(x.avgUs)}</td><td class="lib-n${x.stageWins ? ' best' : ''}">${x.stageWins || '–'}</td><td class="lib-n">${x.maxTimes || '–'}</td><td class="lib-n">${L.gap(x.gapUs)}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
+    return `<div class="lib-scroll"><table class="lib-t">${th([['Stage'], ['Runs', true], ['Best', true], ['Average', true], ['Stage wins', true], ['Max times', true], ['Avg gap', true]])}<tbody>${list.map(x => `<tr><td>${stageCell(b, a, x.stageId, x.variant)}</td><td class="lib-n">${x.runs || '–'}${x.left ? leftText(x.left) : ''}</td><td class="lib-n best">${L.time(b.bests({ [key]: id, stageId: x.stageId }).find(y => y.variant === x.variant)?.us)}</td><td class="lib-n">${L.time(x.avgUs)}</td><td class="lib-n${x.stageWins ? ' best' : ''}">${x.stageWins || '–'}</td><td class="lib-n">${x.maxTimes || '–'}</td><td class="lib-n">${L.gap(x.gapUs)}</td></tr>`).join('')}</tbody></table></div>`; // prettier-ignore
   }
-  function detail(b: Book, a: Around, kind: Kind, id: string, people: readonly Any[], variant = ''): string {
+  function detail(b: Book, a: Around, kind: Kind, id: string, people: readonly Any[], variant = '', length = ''): string {
     const back = `<button type="button" class="btn sm ghost" data-do="stats-back">← All ${KINDS.find(k => k[0] === kind)![1].toLowerCase()}</button>`;
     if (kind === 'tracks') {
       const now = a.now(id),
         ways = b.variants(id, now),
         v = ways.includes(variant) ? variant : now,
-        s = a.stages.find(x => x.id === id);
-      return `<div class="rh lib"><div class="lib-row">${back}<button type="button" class="btn sm lib-r" data-do="record-book" data-id="${esc(id)}">Record Book</button></div><div class="lib-dh">${L.number(tonightAt(b, id), 'lg')}<div><h3>${esc(stageName(b, a, id))}</h3><p>${esc(L.variantText(v))}</p></div>${s ? '' : '<span class="lib-dim">This stage is deleted; its runs stay.</span>'}</div>${ways.length > 1 ? `<div class="lib-row">${L.seg('variant', ways.map((x): [string, string] => [x, L.variantText(x) + (x === now ? ' (now)' : '')]), v, 'How it was driven')}</div>` : ''}${stageTiles(b, id, v)}<div class="lib-two">${box('How the times are spread', '', spread(b, id, v))}${box('Records', '', recordTable(b, a, id, v))}</div>${box('Fastest', 'best of each driver and car', fastestTable(b, id, v))}</div>`; // prettier-ignore
+        s = a.stages.find(x => x.id === id),
+        long = b.lengths(id, v),
+        nowM = b.lapNow(id),
+        // (undefined: the length of now)
+        lapM = long.find(m => m !== nowM && String(m) === length);
+      return `<div class="rh lib"><div class="lib-row">${back}<button type="button" class="btn sm lib-r" data-do="record-book" data-id="${esc(id)}">Record Book</button></div><div class="lib-dh">${s?.cfg ? `<span class="lib-hdart" style="--c:${tonightAt(b, id) ? L.colourOf(tonightAt(b, id)!) : s.colour}">${L.stagePicture(s.cfg, s.colour)}</span>` : ''}${L.number(tonightAt(b, id), 'lg')}<div><h3>${esc(stageName(b, a, id))}</h3><p>${esc(L.variantText(v))}</p></div>${s ? '' : '<span class="lib-dim">This stage is deleted; its runs stay.</span>'}</div>${ways.length > 1 ? `<div class="lib-row">${L.seg('variant', ways.map((x): [string, string] => [x, L.variantText(x) + (x === now ? ' (now)' : '')]), v, 'How it was driven')}</div>` : ''}${long.length > 1 ? `<div class="lib-row">${L.seg('length', long.map((m): [string, string] => [m === nowM ? '' : String(m), L.metres(m) + (m === nowM ? ' (now)' : '')]), lapM === undefined ? '' : String(lapM), 'Length of the stage')}</div>` : ''}${stageTiles(b, id, v, lapM)}${lengthNote(b, id, v, lapM)}<div class="lib-two">${box('How the times are spread', '', spread(b, id, v, lapM))}${box('Records', '', recordTable(b, a, id, v, lapM))}</div>${box('Fastest', 'best of each driver and car', fastestTable(b, id, v, lapM))}</div>`; // prettier-ignore
     }
     const key = KEY[kind],
       p = people.find(x => x.id === id),
@@ -264,7 +290,7 @@ const LibraryCardsLib = (function (root: any) {
     return `<div class="rh lib"><div class="lib-row">${back}${p ? `<button type="button" class="btn sm lib-r" data-card="${kind === 'cars' ? 'slotcars' : 'drivers'}" data-id="${esc(id)}">Record card</button>` : ''}</div><div class="lib-dh"><span class="lib-tile">${ico(kind === 'cars' ? 'car' : 'driver', 22)}</span><div><h3>${esc(name)}</h3></div></div>${tiles(b, key, id)}${box('Per stage', '', perStageTable(b, a, key, id))}${box('Rallies', 'newest first', historyTable(b, a, key, id))}</div>`; // prettier-ignore
   }
 
-  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, detail, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
+  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, FIRST, detail, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
   root.LibraryCards = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

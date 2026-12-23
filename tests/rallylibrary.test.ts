@@ -49,6 +49,69 @@ test('after a change of length the Record Book has no record yet, and shows the 
   });
 });
 
+test('the statistics keep the lengths of a stage apart: the length of now, how many runs are left out, and the other lengths', async () => {
+  await club('final', async (api: Any) => {
+    Book.forget();
+    const b = await Book.load(api, api.wall),
+      { a, drivers, cars } = await around(api),
+      before = b.stageStats('forest-loop', LOOP);
+    assert.deepEqual([b.lapNow('forest-loop'), before.left, before.unknown, b.lengths('forest-loop', LOOP)], [13.4, 0, 0, [13.4]]);
+    const plain = Cards.detail(b, a, 'tracks', 'forest-loop', []);
+    assert(!/data-seg="length"|left out|length not known/.test(plain), 'one length: nothing to say');
+    // (five runs were driven on a shorter stage, and nobody wrote down the length of the two of the second rally)
+    const forest = b.runs.filter((r: Any) => r.stageId === 'forest-loop'),
+      first = forest.filter((r: Any) => r.eventId === 'winter-3').slice(2, 7),
+      two = forest.filter((r: Any) => r.eventId === 'winter-2');
+    const digests = b.digests.map((d: Any) => ({ ...d, runs: d.runs.map((r: Any) => (first.includes(r) ? { ...r, lapM: 9.1 } : two.includes(r) ? { ...r, lapM: null } : r)) })), // prettier-ignore
+      old = { ...b.records.find((r: Any) => r.stageId === 'forest-loop' && r.classId === ''), us: 30000000, current: false, lapM: 9.1 },
+      made = Book.make({ digests, records: [...b.records, old], bests: [{ stageId: 'forest-loop', variant: LOOP, us: 30000000, now: false, lapM: 9.1, driverId: 'd', driverName: 'Old', carName: 'Car', runs: 1 }], tracks: b.tracks, now: api.wall }), // prettier-ignore
+      s = made.stageStats('forest-loop', LOOP),
+      kept = b.runs.filter((r: Any) => r.stageId === 'forest-loop' && !first.includes(r) && r.us !== null).map((r: Any) => r.us),
+      was = made.stageStats('forest-loop', LOOP, 9.1);
+    assert.deepEqual([first.length, two.length], [5, 2]);
+    assert.deepEqual([s.runs, s.left, s.unknown], [before.runs - first.length, first.length, 2]);
+    assert.equal(s.avgUs, Math.round(kept.reduce((n: number, us: number) => n + us, 0) / kept.length), 'only times of the length of now');
+    assert.deepEqual(
+      [was.runs, was.left, was.unknown],
+      [first.length, before.runs - first.length, 0],
+      'a run without a length is not counted twice'
+    );
+    assert.deepEqual(made.lengths('forest-loop', LOOP), [13.4, 9.1]);
+    assert.equal(made.record('forest-loop', LOOP).us, 41520000);
+    assert.equal(made.record('forest-loop', LOOP, '', 9.1).us, 30000000);
+    assert.equal(made.stageStats('forest-loop').runs, b.stageStats('forest-loop').runs, 'all that was ever driven, to count');
+    // (a lap of a crossover is both lanes; the rallies of the sample do not say how the lanes are used)
+    assert.deepEqual(
+      [b.stageStats('twin-ridge', a.now('twin-ridge')).left, b.stageStats('twin-ridge', a.now('twin-ridge')).runs > 0],
+      [0, true]
+    );
+    // the page of the stage
+    const now = Cards.detail(made, a, 'tracks', 'forest-loop', []);
+    assert.match(now, new RegExp(`${first.length} older runs on another length are left out`));
+    assert.match(now, /2 runs with the length not known are counted in/);
+    assert.match(now, /data-seg="length" data-v="" aria-pressed="true">13\.4 m \(now\)</);
+    const other = Cards.detail(made, a, 'tracks', 'forest-loop', [], LOOP, '9.1');
+    assert.match(other, /data-seg="length" data-v="9\.1" aria-pressed="true">9\.1 m</);
+    assert.match(other, /The stage is 13\.4 m now/);
+    assert.match(other, /30\.00/);
+    assert(!other.includes('41.52'), 'no record of the length of now among the times of before');
+    // the lists: a row says how many runs are not in it
+    const rows = Cards.statRows(made, a, 'tracks', []);
+    assert.equal(rows.find((r: Any) => r.id === 'forest-loop').left, first.length);
+    assert.match(Cards.overview(made, a, 'tracks', [], { by: 'runs', up: false }, ''), new RegExp(`\\+${first.length} on another length`));
+    // the stages of a driver
+    const who = first[0].driverId,
+      mine = (x: Any) => x.perStage('driverId', who).find((r: Any) => r.stageId === 'forest-loop'),
+      gone = first.filter((r: Any) => r.driverId === who).length;
+    assert.deepEqual([mine(made).runs, mine(made).left], [mine(b).runs - gone, gone]);
+    assert.match(Cards.detail(made, a, 'drivers', who, drivers), new RegExp(`\\+${gone} on another length`));
+    assert(cars.length);
+    // a deleted stage has the length of its last run
+    const goneStage = Book.make({ digests, records: [], bests: [], tracks: [], now: api.wall });
+    assert.equal(goneStage.lapNow('forest-loop'), 13.4);
+  });
+});
+
 test('the club after the final: runs, wins, gaps and records of DATA.md, each from the engine', async () => {
   await club('final', async (api: Any) => {
     Book.forget();

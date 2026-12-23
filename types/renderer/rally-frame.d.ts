@@ -30,6 +30,13 @@ declare namespace SF {
     name: string;
     colour: string;
     cars: number;
+    /** what takes the place of the dot in its badge: a few letters or a small picture */
+    badge?: { text?: string; picture?: string };
+  }
+  /** the badges of the classes and the pictures of the stages, by id, as the Database has them now (rallyart.ts) */
+  interface RallyArt {
+    classes: Record<string, { text?: string; picture?: string }>;
+    stages: Record<string, string>;
   }
   /** a timing point of a run: a split beam, a lap line or the finish */
   interface RallyFramePoint {
@@ -173,6 +180,8 @@ declare namespace SF {
     /** 32 = 1/32 */
     scale: number;
     surface: RallySurface;
+    /** its picture or map; '' or left out: it is drawn */
+    picture?: string;
     startType: RallyCfg['run']['startType'];
     maxUs: number;
     state: RallyDeskState;
@@ -390,6 +399,7 @@ declare namespace SF {
     pictures?: () => Record<string, string>;
     /** what the Database knows of a driver and a car, by entry */
     people?: () => Record<string, RallyFramePerson>;
+    art?: () => RallyArt;
     practice?: () => RallyFramePractice | null;
     phone?: () => RallyFramePhone | null;
     /** minutes from UTC to the hall's own time */

@@ -71,7 +71,8 @@ const HallTextLib = (function (root: any) {
     const c = event.classes.find(x => x.id === classId);
     if (!c) return '';
     const cc = /^#[0-9a-f]{3,8}$/i.test(c.colour || '') ? c.colour : '#8a93a0';
-    return `<span class="rh-cls${dot ? ' rh-dot' : ''}" style="--cc:${cc}" title="${esc(c.name)}">${dot ? '' : esc(c.name)}</span>`;
+    const m = root.RallyArt ? root.RallyArt.mark({ id: c.id }) : '';
+    return `<span class="rh-cls${dot ? ' rh-dot' : ''}${m ? ' ra-on' : ''}" style="--cc:${cc}" title="${esc(c.name)}">${m}${dot ? '' : esc(c.name)}</span>`;
   }
   const className = (event: SF.RallyEvent, classId: string | null | undefined) => event.classes.find(c => c.id === classId)?.name || '';
   function lamps(of: number, reds: number, green = false): string {

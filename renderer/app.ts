@@ -1422,6 +1422,7 @@ function bootFailed(e?: Error) {
   if (api.onUnsavedQuery) api.onUnsavedQuery(() => (typeof unsavedDrafts === 'function' ? unsavedDrafts() : [])); // (closing the window asks first when an editor has unsaved changes)
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
   applyUiScale();
+  if (typeof RallyArt !== 'undefined') void RallyArt.load(); // (the badges of the classes and the pictures of the stages)
   if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
   if (typeof LiveHost !== 'undefined') LiveHost.boot(); // (the live screens and the phones get the rally from here)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a

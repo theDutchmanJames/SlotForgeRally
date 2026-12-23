@@ -942,7 +942,7 @@ function lengthNow(s: Store) {
   };
 }
 /** metres of one lap (a crossover: both lanes) */
-const lapOf = (st: { lengthM: number; type: string; crossoverMode?: string }) => Math.round((st.lengthM || 0) * (st.type === 'crossover' && st.crossoverMode === 'double' ? 2 : 1) * 1000) / 1000; // prettier-ignore
+const lapOf = (st: { lengthM: number; type: string; crossoverMode?: string }): number => Records().lapOf(st);
 // How long a lap of the stage was when a run was driven (metres; a crossover: both lanes): a stage that was made longer starts new personal bests.
 const LAP_M = 'CASE WHEN laps>0 THEN round(distanceM/laps,3) END';
 function lapLengths(s: Store) {

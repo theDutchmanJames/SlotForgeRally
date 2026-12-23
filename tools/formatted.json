@@ -123,6 +123,8 @@
     "renderer/hall/hallkeys.ts",
     "renderer/hall/hallpads.ts",
     "renderer/hall/hallpeople.ts",
+    "tests/rallyart.test.ts",
+    "renderer/rallyart.ts",
     "renderer/hall/hallphone.ts",
     "renderer/hall/hallrun.ts",
     "renderer/hall/hallstore.ts",

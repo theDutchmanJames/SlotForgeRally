@@ -113,11 +113,14 @@ const GarageLib = (function (root: any) {
     const s = ms / 1000;
     return s < 60 ? s.toFixed(3) : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`;
   };
+  // (made once: a list writes hundreds of them)
+  const WHOLE = new Intl.NumberFormat('en-US'),
+    DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
   const day = (iso: string) => {
     const t = Date.parse(iso);
-    return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+    return Number.isFinite(t) ? DAY_MONTH.format(t) : '';
   };
-  const count = (n: unknown) => Number(n || 0).toLocaleString('en-US');
+  const count = (n: unknown) => WHOLE.format(Number(n || 0));
   // the availability of a car in three words; any other text is kept as it is
   const AVAILABLE = ['Available', 'Kept for one driver', 'Out for repair'];
   const canRace = (car: SF.Slotcar | null | undefined) => {
@@ -291,7 +294,11 @@ const GarageLib = (function (root: any) {
     const out: (SF.GarageBadge | null)[] = [];
     if (e === 'slotcars') {
       const c = ctx.classOf(i);
-      out.push(c ? { text: String(c.name || 'Class'), tone: 'cls', colour: c.color } : { text: 'No class', tone: '' });
+      out.push(
+        c
+          ? { text: String(c.name || 'Class'), tone: 'cls', colour: c.color, mark: root.RallyArt ? root.RallyArt.mark(c) : '' }
+          : { text: 'No class', tone: '' }
+      );
       if (i.rtr === 'yes') out.push({ text: 'RTR', tone: '', title: 'Ready to run' });
       out.push(
         ctx.archived(i)
@@ -321,7 +328,7 @@ const GarageLib = (function (root: any) {
   const badge = (b: SF.GarageBadge, first: boolean) =>
     b.tone === 'num'
       ? `<span class="gx-num${first ? ' end' : ''}" style="--sc:${esc(b.colour)}" title="${esc(b.title)}">${esc(b.text)}</span>`
-      : `<span class="gx-badge${first ? ' end' : ''}${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)}"` : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.tone === 'due' ? ICON.wrench : ''}${esc(b.text)}</span>`;
+      : `<span class="gx-badge${first ? ' end' : ''}${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)}"` : ''}${b.title ? ` title="${esc(b.title)}"` : ''}>${b.tone === 'due' ? ICON.wrench : ''}${b.mark || ''}${esc(b.text)}</span>`;
   const badgesHtml = (list: SF.GarageBadge[]) =>
     list.length ? `<div class="gx-badges">${list.map((b, n) => badge(b, !!b.end && !list[n - 1]?.end)).join('')}</div>` : '';
   // the picture of a card: the item's own photo (picture is HTML made by the page), else its drawing
@@ -365,7 +372,7 @@ const GarageLib = (function (root: any) {
           : e === 'tracks'
             ? ctx.stage(i)?.art || trackSvg(i.lanes)
             : ICON.team);
-    const chips = badges(e, i, ctx).map(b => ` <i class="chip${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)};--sc:${esc(b.colour)}"` : ''}>${esc(b.text)}</i>`); // prettier-ignore
+    const chips = badges(e, i, ctx).map(b => ` <i class="chip${b.tone ? ' ' + b.tone : ''}"${b.colour ? ` style="--cc:${esc(b.colour)};--sc:${esc(b.colour)}"` : ''}>${b.mark || ''}${esc(b.text)}</i>`); // prettier-ignore
     return `<div class="gx-tr${o.picked ? ' sel' : ''}${ctx.archived(i) || i.retired ? ' dim' : ''}" role="row" data-view="${esc(i.id)}" tabindex="0" aria-label="View ${esc(t)}"><span><input type="checkbox" class="gx-cb" data-pick="${esc(i.id)}" aria-label="Choose ${esc(t)}"${o.picked ? ' checked' : ''}></span><span class="th">${thumb}</span><span class="n"><b>${o.logo || ''}${esc(t)}</b><small>${esc(f.eye)}${chips.join('')}</small></span>${(o.cells || []).map((c: string) => `<span class="x">${c}</span>`).join('')}${f.stats.map(([, v, c]) => `<span class="m${v ? (c ? ' ' + c : '') : ' none'}">${v ? esc(v) : '—'}</span>`).join('')}<span class="acts"><button class="btn sm" type="button" data-edit="${esc(i.id)}">${ICON.edit}Edit</button><button class="btn sm ghost icon gx-more" type="button" data-more="${esc(i.id)}" aria-haspopup="menu" aria-label="More for ${esc(t)}" title="More">${ICON.more}</button></span></div>`;
   }
   // the line under the title: what is in the list, in figures
@@ -373,9 +380,11 @@ const GarageLib = (function (root: any) {
     // any: the records of the list, as in filters; any: garageContext's answers, as in filters
     const parts = [];
     const n = (v: unknown, what: string) => parts.push(`<span><b>${esc(v)}</b>${esc(what)}</span>`);
+    // (a list in pages counts the page that is shown, and says so)
+    const here = ctx.part ? ' on this page' : '';
     const runs = items.reduce((a: number, i: any) => a + (ctx.stat(i)?.runs || 0), 0); // any: a record of the list
     if (e === 'slotcars') {
-      n(count(items.length), items.length === 1 ? 'car' : 'cars');
+      n(count(items.length), (items.length === 1 ? 'car' : 'cars') + here);
       if (runs) n(count(runs), 'stage runs');
       for (const c of ctx.classes || []) {
         const k = items.filter((i: any) => i.raceClass === c.id).length; // any: a record of the list
@@ -386,19 +395,19 @@ const GarageLib = (function (root: any) {
       const due = items.filter((i: any) => ctx.due(i)).length; // any: a record of the list
       if (due) parts.push(`<span class="due"><b>${due}</b>due for a service</span>`);
     } else if (e === 'drivers') {
-      n(count(items.length), items.length === 1 ? 'driver' : 'drivers');
+      n(count(items.length), (items.length === 1 ? 'driver' : 'drivers') + here);
       const jr = items.filter((i: any) => ctx.junior(i)).length; // any: a record of the list
       if (jr) n(count(jr), jr === 1 ? 'junior' : 'juniors');
       const drove = items.filter((i: any) => ctx.stat(i)?.lastWall >= ctx.now - 30 * 864e5).length; // any: a record of the list
       if (drove) n(count(drove), 'drove this month');
     } else if (e === 'tracks') {
-      n(count(items.length), items.length === 1 ? 'stage' : 'stages');
+      n(count(items.length), (items.length === 1 ? 'stage' : 'stages') + here);
       if (runs) n(count(runs), 'timed runs');
       const tonight = items.filter((i: any) => ctx.stage(i)?.tonight).length, // any: a record of the list
         open = items.filter((i: any) => ctx.stage(i)?.missing).length; // any: a record of the list
       if (tonight) n(count(tonight), "in tonight's rally");
       if (open) parts.push(`<span class="due"><b>${open}</b>with a role not mapped</span>`);
-    } else n(count(items.length), items.length === 1 ? 'team' : 'teams');
+    } else n(count(items.length), (items.length === 1 ? 'team' : 'teams') + here);
     return `<div class="gx-sum">${parts.join('')}</div>`;
   }
   const EMPTY = {

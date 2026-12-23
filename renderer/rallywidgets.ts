@@ -285,7 +285,12 @@ const RallyWidgetsLib = (function (root: any) {
   const cc = (d: { f: Frame }, id: string) => `--cc:${hex(classOf(d, id)?.colour)}`;
   const chip = (s: Stage, style = '') => `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}</span>`;
   const plate = (n: number, style = '') => `<span class="plt"${style ? ` style="${style}"` : ''}>${n || '–'}</span>`;
-  const cl = (d: { f: Frame }, id: string) => `<span class="cl" style="${cc(d, id)}">${esc(classOf(d, id)?.name || '')}</span>`;
+  // (the letters or the picture of a class take the place of its dot)
+  const clMark = (c: SF.RallyFrameClass | undefined) => (!c?.badge ? '' : c.badge.picture ? `<img class="clm" src="${esc(c.badge.picture)}" alt="">` : `<i class="clm">${esc(c.badge.text)}</i>`); // prettier-ignore
+  const cl = (d: { f: Frame }, id: string) => {
+    const m = clMark(classOf(d, id));
+    return `<span class="cl${m ? ' has-m' : ''}" style="${cc(d, id)}">${m}${esc(classOf(d, id)?.name || '')}</span>`;
+  };
   const stamp = (d: Draw, style = '') =>
     `<span class="stamp${d.f.event.stamp === 'final' ? ' final' : ''}"${style ? ` style="${style}"` : ''}>${d.f.event.stamp === 'final' ? 'Final' : 'Provisional'}</span>`;
   const stampIf = (d: Draw, style = '') => (d.o.stamp === false || d.f.event.hideStamp ? '' : stamp(d, style));
@@ -468,6 +473,8 @@ const RallyWidgetsLib = (function (root: any) {
 
   // a drawing of the stage: its kind, the beams on it (the real shape is not known)
   function map(s: Stage): string {
+    if (s.picture && /^(data:image\/|blob:|\/api\/picture\/)/.test(s.picture))
+      return `<div class="si-map si-pic"><img src="${esc(s.picture)}" alt=""></div>`;
     const c = hex(s.colour),
       word = (x: number, y: number, t: string) => `<text x="${x}" y="${y}" text-anchor="middle">${t}</text>`,
       road = (p: string) =>
@@ -874,7 +881,7 @@ const RallyWidgetsLib = (function (root: any) {
         };
       }
       return {
-        html: `${head(d, 'Class standings', afterWords(d).toLowerCase())}${startLine(d)}<div class="cs grow" style="--n:${list.length}">${list.map(c => `<div class="csc" style="${cc(d, c.id)}"><div class="csh"><span>${esc(c.name)}</span><small>${c.cars} cars</small></div>${rows(c)}</div>`).join('')}</div>`
+        html: `${head(d, 'Class standings', afterWords(d).toLowerCase())}${startLine(d)}<div class="cs grow" style="--n:${list.length}">${list.map(c => `<div class="csc" style="${cc(d, c.id)}"><div class="csh${c.badge ? ' has-m' : ''}"><span>${clMark(c)}${esc(c.name)}</span><small>${c.cars} cars</small></div>${rows(c)}</div>`).join('')}</div>`
       };
     },
 

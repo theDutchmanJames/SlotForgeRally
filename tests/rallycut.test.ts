@@ -23,6 +23,8 @@ const moments = [
   const frame = structuredClone(x.frame);
   for (const c of Object.values(frame.cars) as Any[]) Object.assign(c, WHO);
   frame.event.id = 'club-night';
+  frame.classes.forEach((c: Any, i: number) => i < 2 && (c.badge = i ? { picture: 'data:image/png;base64,QQ==' } : { text: '<b>' }));
+  for (const s of frame.stages) s.picture = 'data:image/png;base64,' + s.stage;
   return { m, frame, now: x.nowUs };
 });
 const played = moments.slice(-2);
@@ -69,6 +71,13 @@ test('a widget of Timing or a value gets everything but the hardware and the but
     assert.deepEqual(C.ofScreen(screen, [{ widgets: [{ type }] }]), C.VALUES);
   for (const type of ['lanes', 'constructor', '']) assert.deepEqual(C.ofScreen(screen, [{ widgets: [{ type }] }, null]), []);
   for (const part of ['device', 'power', 'commands']) assert.ok(!C.VALUES.includes(part));
+});
+test('the pictures of the stages go only where Stage Info draws them', () => {
+  const f = moments[0].frame,
+    has = (parts: string[]) => C.cutter(parts)(f).stages.some((s: Any) => s.picture);
+  assert.ok(has(C.partsOf({ type: 'rastageinfo', opt: {} })));
+  assert.ok(widget('rastageinfo', {}, f, moments[0].now, 1).includes('src="data:image/png;base64,1"'));
+  assert.ok(!has(C.ofPages(all, true)) && !has(C.partsOf({ type: 'rastandings', opt: {} })) && !has(C.VALUES));
 });
 test('cut to nothing: no name, no time, no button; every page and widget can still be drawn', () => {
   for (const { frame, now } of moments) {

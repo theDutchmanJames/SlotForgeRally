@@ -1,7 +1,7 @@
 // What the Database knows of the people of a rally (SlotForge Rally): nickname, callsign, flag, avatar and team of a driver, make, make logo and picture of
 // a car. One helper for every rally frame of the main window (the live screens, the commentary, the podium screens) and for the photos of Hall Control:
 //   HallPeople.of(event, lists)      the same, from records that are here already (pure)
-//   HallPeople.source(event)         { people, pictures } for RallyFrame.create, kept up to date by itself
+//   HallPeople.source(event)         { people, pictures, art } for RallyFrame.create, kept up to date by itself
 //   HallPeople.photos                the avatars by driver, for the desks (HallRun.create photos) and Home
 //   HallPeople.learn(drivers)        drivers that were just read (Home reads them all): their avatars, without reading them again
 // The frame asks often: the answer is the same object until something in it changed.
@@ -131,7 +131,8 @@ const HallPeopleLib = (function (root: any) {
   }
   const source = (event: () => SF.RallyEvent) => ({
     people: () => (look(event()), now.people),
-    pictures: () => now.pictures
+    pictures: () => now.pictures,
+    ...(root.RallyArt ? { art: root.RallyArt.art as () => SF.RallyArt } : {})
   });
 
   const api_ = { of, source, photos, learn, onChange: (f: () => void) => (listeners.add(f), () => void listeners.delete(f)) };
