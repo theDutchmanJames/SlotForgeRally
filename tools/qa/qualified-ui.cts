@@ -8,6 +8,7 @@ module.exports=function run(script: string,out: string,timeout=120000,{windowsHi
  const fd=fs.openSync(path.join(out,'launcher.log'),'w');let result;
  try{result=spawnSync(require('electron'),[path.resolve(__dirname,script),...(process.platform==='linux'&&process.env.CI?['--no-sandbox']:[])],{env,stdio:['ignore',fd,fd],windowsHide,timeout});}finally{fs.closeSync(fd);}
  if(result.error)throw result.error;
- require('./qa-completion.cts').verify(completion,runId,result.status);
+ // (what the app wrote is lost at the next run: a failure shows its last lines here)
+ try{require('./qa-completion.cts').verify(completion,runId,result.status);}catch(error){console.error('exit code '+result.status+'\n'+fs.readFileSync(path.join(out,'launcher.log'),'utf8').slice(-3000));throw error;}
  console.log(script+' completed; evidence: '+out);
 };
