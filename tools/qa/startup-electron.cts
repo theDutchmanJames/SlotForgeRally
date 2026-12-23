@@ -37,7 +37,11 @@ app.exit=(code?: number)=>{
  }realExit(code);
 };
 const timer=setTimeout(()=>app.exit(2),60000);
+// Every page process has normal priority from its first moment, or a full computer keeps the page away (the switch at the top of main.ts)
+const priorities: number[]=[];
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{
+ const look=setInterval(()=>{if(win.isDestroyed())return clearInterval(look);const pid=win.webContents.getOSProcessId();if(pid)try{priorities.push(require('node:os').getPriority(pid));}catch{}/* (the process has just ended) */},10);
+ win.webContents.once('did-finish-load',()=>clearInterval(look));
 
  if(mode==='load-failure'){
   const load=win.loadFile.bind(win);win.loadFile=(file: string,...args: [options?: Electron.LoadFileOptions])=>{
@@ -59,6 +63,8 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
    if(mode==='close'){win.close();await wait(60);assert.equal(finished,false);assert.equal(mainCount,0);}
    release();
   }else if(url.endsWith('index.html')){
+   assert.ok(priorities.length>0&&priorities.every(p=>p===0),'the priority of the page processes while they load: '+[...new Set(priorities)]);
+   assert.equal(require('node:os').getPriority(),require('node:os').constants.priority.PRIORITY_ABOVE_NORMAL,'the process that stores the crossings goes one step before the others');
    mainCount++;assert.notEqual(mode,'close');assert.ok(finished);
    for(let i=0;i<600&&!feedback.isDestroyed();i++)await wait(25);assert.ok(feedback.isDestroyed(),'splash closes after first render');assert.ok(win.isVisible());
    assert.equal((await win.webContents.executeJavaScript('api.storageStatus()')).backend,mode==='large-json'?'json':'sqlite');

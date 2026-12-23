@@ -1,7 +1,7 @@
 'use strict';
 // Help in the real app, on a fresh temporary profile with the demo rally: every page has its "?" and its Shift+F1 article, the article is the one of the page,
 // "Open ..." goes to the page, and the search and the Help home look right in dark and light. No real port is opened. Run with: npm run test:help:electron
-const { app } = require('electron'),
+const { app, dialog } = require('electron'),
   fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -69,7 +69,9 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await wait(900);
       win.setMinimumSize(0, 0);
       // (an error in a page names its place, not only its message)
-      await run(`addEventListener('unhandledrejection',e=>console.error('at: '+String(e.reason&&e.reason.stack).split('\\n').slice(0,4).join(' | ')));`);
+      await run(
+        `addEventListener('unhandledrejection',e=>console.error('at: '+String(e.reason&&e.reason.stack).split('\\n').slice(0,4).join(' | ')));`
+      );
       win.setContentSize(1500, 1000);
       await run(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F1',shiftKey:true,bubbles:true,cancelable:true}));`);
       await wait(200);
@@ -162,6 +164,18 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         }
         win.setContentSize(1500, 1000);
       }
+      // ---- the two sheets for the first club night: the button in the article makes a PDF of two pages ----
+      const sheet = path.join(data, 'night.pdf');
+      let offered = '';
+      dialog.showSaveDialog = (async (...a: unknown[]) => {
+        offered = String((a[a.length - 1] as { defaultPath?: string }).defaultPath);
+        return { canceled: false, filePath: sheet };
+      }) as typeof dialog.showSaveDialog;
+      await run(`Help.view().select('wrongnight'); await render(); document.querySelector('#view [data-help-nightsheet]').click();`);
+      for (const t = Date.now(); !fs.existsSync(sheet) && Date.now() - t < 90000;) await wait(200);
+      assert.equal(offered, 'First club night.pdf');
+      assert.equal(fs.readFileSync(sheet, 'latin1').match(/\/Type \/Page\b(?!s)/g)?.length, 2, 'two sheets');
+      fs.copyFileSync(sheet, path.join(out, 'first-club-night.pdf'));
       assert.deepEqual(
         errors.filter(e => !/Electron Security Warning/.test(e)),
         []

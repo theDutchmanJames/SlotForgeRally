@@ -1,75 +1,57 @@
 # SlotForge Rally: open points
 
-## From WP0 (fork, integrations out, identity)
+What is not done, or was never tried. What is done is not listed here: the history of the repository has it. How the parts work: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-- **Result saving kept its save keys**: `sqlite-finalization.ts` stays, because `session:save` uses it; only Paddock's delivery part is gone.
-- **Old fields are read tolerantly**: `paddockDelivery`, `paddockJournal`, `trackDesign`. Timing data is refused, so these can go with the data model (WP2).
-- **Car "archived" state and `readOnly` sessions** came from the shared library; nothing sets them now (WP2, WP7).
-- **Update check**: off through `RELEASES_PUBLISHED` in `main.ts`. Turn it on when there is a release location.
-- **Icon at 16 px** is busy: look at it on a real taskbar.
-- **SlotForgeRestyle.md** and `docs/DESKTOP-RELEASES.md` still describe Timing (WP10).
-- **Fixed here, still in Timing:** the Commentary step of the setup guide had no icon (`STEP_ICON` in `renderer/setupwizard.ts` was empty; now `say`).
+## Never tried on the real thing
 
-## From WP2 (storage part)
+- **The Rally board.** Everything ran on virtual boards, and the sketch was only compiled. Before a rally night: the safety checks of `firmware/SlotForgeRally/README.md`, a relay
+  test with the track supply off, and pulling the USB plug (power off and the reds on within 2 seconds). To measure: the times of the beams against a signal generator, the green light
+  against `CD`, the rate of the board's clock over 120 seconds, and no blip of a relay at power-up.
+- **DS and Trackmate** in a rally: the code comes from SlotForge Timing, the rally around it was driven with simulated boxes only.
+- **Screens by hand**: three real monitors (one pulled out and put back, with a restart in between), two phones, a smart TV as a browser screen, a hall full of phones on one Wi-Fi.
+- **Recording a name** with a real microphone; on a Mac the system asks the person first.
+- **macOS**: the packages were never built. **Linux**: only started in a container (see [DESKTOP-RELEASES.md](DESKTOP-RELEASES.md)).
+- **The Windows installer** was built, but not run. The icon at 16 pixels should be looked at on a real taskbar.
+- **A save that fails and a power cut** in the middle of a real evening. The app being killed during a run is tried by `npm run test:wrong-night:electron`.
 
-- **Checks**: `tests/sqlite-rally.test.ts`; in the real app `node tools/node-ts.cts --electron tools/qa/rally-storage-electron.cts`. The sample rally is made by `node tools/node-ts.cts tools/rally-fixtures.cts` (again after an engine change) and loaded by `tools/qa/fixtures/load-rally.cts`.
-- **DATA.md** gives Club Night 2 four stages but has records of that night on all five: the sample has five.
+## Limits people may meet
 
-## From WP2b (records and forms)
+- **Nano and Uno**: the sketch fills 96 % and 92 % of their flash. A new function needs room first.
+- **Port names**: a page cannot read which COM port a known device is on. After a start a device shows its USB numbers until its port is picked again.
+- **Two devices with the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
+- **The computer voice** cannot go to a speaker of its own. Sounds and recordings can.
+- **Live Track** does not know the real shape of a stage: it draws the kind of stage, and estimates the place between two timing points from earlier runs. It would need a drawing in
+  the Stage editor.
+- **A split has no place in metres.** Practice places the splits by the pace of the ghost, and does not measure the difference with the ghost between two splits.
+- **Two cars at once on a stage**: plugin widgets still get the busiest lane only; the second car in the Display API is being built on another branch.
+- **Picture sets** are not sent to phones and browser screens: those show the pictures of the Database.
+- **Service cards that racers send** wait in memory: after a restart the racer sends the card again. Two phones that follow the same car write over each other.
+- **"Undo last"** in the audit trail does not take back points that the Director gives in a championship: take those off where they were given.
+- **Two windows on the same stored rally**: the last one to save wins, without a warning.
+- **The diagnostics log** is in memory only, so it is empty after a crash.
 
-- **One truth for an event.** The event is the record of entity `events`. `rally_events` has the same id and keeps only what follows from it (name, date, state, summary, championship round, a lock); it holds an event of its own only for a practice session. Hall Control and the form write the same record (`sqlite-rally.ts` follow).
-- **Before the start an event follows the database** (stage, car and driver names, rulebook). From the start on it keeps its own copy with the rulebook, and the form changes only name, date, place, notes and picture (`RALLY_LOCKED`).
-- **Records and engine**: every page goes through `renderer/rallyrecords.ts`. Rule values are flat in a rulebook record (`'run.maxTimeSec': 120`); the built-in Default always comes from the engine.
-- **The forms of `renderer/rallyforms.ts` are plain.** Rally Setup has its own pages for events and rulebooks now (WP7c); nothing opens the plain forms of those two any more: `openForm` goes to `RallySetup.edit` (take them out in WP10). Stages and cars: WP7b.
-- **`settings.stageSources` and `settings.devices`** have their types on branch rally-devices, `liveScreens` on rally-live; here only the sample data has them. After the merge: check the sample against those types.
-- **`hallKeys`** has a type but nothing reads it yet (Hall Control).
-- **A championship round is a rally** (`rounds[].event`) or given points (`rounds[].scores`), beside the sessions of the lap race. The season page still works out lap race points only; the rally season is `RallyChampionship.standings` with `RallyRecords.champOf` and `givenRounds` (WP7).
-- **Some words still say "track"** in the lap race screens (Home, race setup form, results). They go with those screens.
-## From the Rally board (firmware, link, virtual board)
+## To decide
 
-- **Nothing ran on a real board yet.** To measure: edge times, the go against `CD`, the clock rate, power-up without a relay blip (chain OE and LATCH resistors), a stage of 120 s.
-  The checklist is PROTOCOL-DRAFT.md §9.2 and §9.3; the pulse generator sketch (`tools/rallybench`) is not built.
-- **Flash on a Nano is 96 % full** (29.8 of 30.7 KB; an Uno 92 %). A new feature there needs room first.
-- **Two cars at once on a crossover (`parallel`)**: a board slot runs one car, so the board only times and switches there. Such a stage needs the start lights of the app.
-- **A marshal press in practice** stays a stop until the power is given back (`restorePower(stage)`): the desk page needs a button for it. The same after the safe state.
-- **`run.marshalButton = ignore`**: the board cuts first and gets its power back a few ms later. `SO <s> mb rep` on the board avoids that: the board page should offer it.
-- **WP9 is left:** the pages, `renderer/index.html`, the device registry, the port and its guard, taking the old Mega sketch out.
+- **Plugins and content packs of SlotForge Timing** ask for a version of Timing, and Rally refuses them with a clear message. Should it take some of them later?
+- **The licence** (section 5) names "race-screen layouts", "track designs" and drawings of track pieces, which Rally does not have. It gives rights that nobody can use, so it does no
+  harm; the maker decides whether to change the text.
+- **The old commits** carry an e-mail address of their author. Decide before the source is published.
 
-## From WP6 (live screens, network pages)
+## For who builds the app
 
-- **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`, `tests/rallycut.test.ts`, `tests/livehost.test.ts`, `tests/hallpeople.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
-- **To try by hand**: three real monitors (plug one out and in, a restart in between), two phones, a smart TV as a browser screen.
-- **The screens of an event** are in its record (`events.screens`), so an export, a backup and another computer have them; which monitor each is on stays in the settings (`liveScreens`, a set per event, the newest 30). A changed copy of a ready-made layout does not come along by itself: elsewhere the ready-made one is shown.
-- **The screens of a rulebook** (group `show`): its layout is for new screens beside a stage; screens that are there already stay as they are. The page also offers a standard set (hall TV + one clock per stage) and the screens of the last event.
-- **Stage-side Clock in practice** shows the practice clock; the mockup has the words "Practice · lap 1 of 2" and the stage results at the right (WP5b, the layout).
-- **Championship and personal bests** are not in the frame of the running hall yet. Names, avatars, teams, flags, make logos and car pictures are: `renderer/hall/hallpeople.ts` (one helper: `...HallPeople.source(event)` in `RallyFrame.create`, `HallPeople.photos` for the desks).
-- **Plugins and content packs of SlotForge Timing** ask for Timing's version (1.99.2 and up); Rally is 0.1.0 and refuses them. Our own examples ask for 0.1.0 now. Rally keeps refusing them for now, with a clear message; whether it should take them later is a question for the user.
-- **What a device on the network gets** is cut on the server (`rally-cut.ts`): the parts of the pages that are on, or what the layouts of a browser screen draw. A new widget, page or part of the frame goes in its tables (until then it is not sent); `tests/rallycut.test.ts` says so when it is missing. My car follows any car without a login, so while it is on the times and places of every car are sent; the network page says so. The rally game (fuel, tyres, damage, service, weather, and what they did to a time) goes to no phone page, and to a browser screen only for the widgets that draw it.
-- **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
-- **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
-- **Load** (five running stages, three windows, seven phones, the computer kept at 100 % by other programs): in six runs of `live-screens-electron.cts` in a row, three of them beside the full test suite, no task of a live window worked longer than 40 ms by itself (40, 30, 29, 31, 30, 31; a window that opens or changes size counts too) and none of the main window longer than 30 ms; before, 40 to 83 ms. Most long tasks that still show up are the thread waiting for the processor. What cost the time was not the layout (that stays inside the widget) but the fonts: Inter has an axis for the optical size, so every letter size that is tried makes a font of its own. Now a live window gets a widget ready out of sight, in small parts spread over frames (`prepare` in `renderer/rallywidgets.ts`, `draw` in `renderer/liveshow.ts`), and draws it at the size that was found. Until then the old text or the old page stays on: a new page comes after 0.1 to 1.2 s on that busy computer. The check puts every ready-made layout on the hall screen, the podium with its awards too, and fails when a task works over 50 ms.
-- **A live window that opens or changes size** takes its new sizes a few widgets per frame too (before: up to 171 ms in one task); until a widget is measured again its drawing is made larger or smaller as a picture. Its clocks go on in every frame, also on a page that is about to go and when a font comes in. `live-screens-electron.cts` checks both. The race screen in Hall Control works the same way, and so do the small pictures in the manager and the wide page on a tablet.
-- **Never a search while a live window draws**: when the size of a widget is not known at that moment (its box has just changed, which the browser says only after the frame), it keeps its letters and is got ready again (`quickly` in `renderer/rallywidgets.ts`). The browser also forgets fonts that are on no page, the oldest first after some 250: the list of letters that were drawn keeps 150 fonts, and a widget that comes back draws its letters again. Both together cost up to 103 ms at a change of size.
-- **Plugin widgets on a live window** are got ready in the same small parts (`preparePlugin` in `renderer/rallywidgets.ts`, `fitting` in `renderer/frame.ts`): the old text stays until the new one is ready, and answers that come faster than that skip to the newest. Four full ones on a page (24 values each, other words every half second) took 151 ms in one task and now take about 34; each is up to date some 0.2 s after its answer. `plugin-display-electron.cts` holds every page to 50 ms. The large parts of a full one (its copy, the first look, the drawing) are up to 20 ms each and cannot be cut further; they never share a frame.
-- **Small cells on a phone** (about 180 × 85 px): the Standings Line keeps the numbers and the last gap, and the Results Wall the winner; Standings in Rows of Your Own shows the rows that fit at 16 px and then "and 14 more" (`rows.ts` fitRows). At the size of a whole phone screen every ready-made layout fits (pictures `7-phone-*`).
+- **`RELEASES_PUBLISHED`** in `main.ts` stays off until there is a first release.
+- **`tools/qa/run-media-reads.cts`** needs a tag of SlotForge Timing that this repository does not have. **`tools/qa/layout-editor-performance.cts`** reads a layout from a real
+  profile: give it a fixture before anyone uses it.
+- **Names of documents in comments** (`SlotForgeRestyle.md`, `docs/typescript-plan.md` and some more) mean papers of SlotForge Timing that are not here.
 
-## From WP1 (race systems out)
+## Until the lap engine is out
 
-Kept on purpose:
+<!-- after-lap-engine: this whole section goes when the branch that takes the lap engine out is merged. Table 5 then becomes a short part of STORAGE.md, and tests/oldsystems.test.ts names that -->
 
-- **Held pit stop** (`renderer/pithold.ts` with `raceConfig`, `renderer/pitsensors.ts`, the pit code in `renderer/engine.ts`): no screen and no command reaches it any more; it goes in WP10. A normal pit stop starts after a fixed 2 seconds on the sensor (an old `pitHold` in a setup is still read).
-- **Shootout timer** for the group rotation (WP4): read it with `git show 7c3ac78:renderer/heats/shootout.ts`.
-- **`renderer/profiles.ts`** is the base only: `register(kind, ...)`. No kind is registered until the rulebooks (WP2).
-- **`renderer/levers.ts` and `renderer/estimates.ts`** hold what the kept systems used from the removed files: adding up the fuel effects, and the median or average for gaps and Fuel Range.
-- **Qualifying in championships**: the pole bonus, the "best qualifying" tie and the kind of a saved session stay in `championship.ts`, `champpoints.ts`, `championshipwords.ts` and `championshipui.ts`. No race setup can make one. WP7 replaces pole.
-- **Old fuel rules** with a target lap keep their fast and slow lap calculation (`legacyPace` in `renderer/engine/basics.ts`).
-- **Yellow target** (`yellowConfig`, the calls `yellowtarget` and `yellowfast`): the engine can do it, nothing sets it.
-- **`token` column** in the SQLite history tables: always 0; it goes with the data model (WP2).
-- **`sqlite-migration.ts`** stays, although the spec lists it: a new database and a restored JSON backup are made through it. There was no `migrate.ts`.
-- **`storage-activation.ts` `request()`** converts a JSON profile, but nothing in the app calls it: tests and QA scripts make their SQLite profiles with it. A profile that holds only a JSON database opens as JSON, without a question.
-- **`laneAllowed`** in `renderer/dstiming.ts` has no caller now.
+The app still carries the engine of the lap race of SlotForge Timing, without a page that opens it. It is taken out step by step, by the plan in [WP10-REMOVAL.md](WP10-REMOVAL.md).
 
-To look at:
+- **Ambient sounds** know only the events of a lap race (a lap, the pits). Decide which of a rally start them, or take them out.
+- **`package.json`** has test scripts with names of the lap race.
 
 - **`tools/settings-index/`** still lists the App Settings pages of before 2.4.0, so its output cannot replace `renderer/settingsindex.js`. The Calculations entries were taken from it and put in by hand.
 - **`tools/qa/run-media-reads.cts`** needs the git tag `v2.2.3` of Timing, which this repository does not have; it cannot run here.
@@ -152,6 +134,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Keep the output of every Electron run in a file.** `game-rules` once ended without PASS and without a reason; it has not come back in the runs whose output was kept.
 
 ## WP8 step 4: the lap-race game files (a list, nothing is removed yet)
+### WP8 step 4: the lap-race game files (a list, nothing is removed yet)
 
 No file of the rally game reads any of these (`renderer/rally/systems`, `rallygame.ts`, `gamewidgets.ts`, `gameart.ts`, `hall/service*.ts`, `home/homegame.ts`, `setup/gamesection.ts`). They are read by the lap race and by its pages only, so most of them can only go together with it.
 

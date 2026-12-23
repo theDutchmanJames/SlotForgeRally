@@ -8,13 +8,13 @@ const SEC = 1000000;
 const st = (stage: number, state: string, kind: string, n: number, sec: number) => ({ stage, state, change: { n, kind, us: sec * SEC } });
 
 test('the standard is the stage of the screen; the choice is kept in the options and only when it is another one', () => {
-  assert.deepEqual(B.of({}), { from: 'screen', stage: 1, hold: 8 });
-  assert.deepEqual(B.of({ opt: { stageFrom: 'nonsense', stageNo: 99, stageHold: '' } }), { from: 'screen', stage: 20, hold: 8 });
+  assert.deepEqual(B.of({}), { from: 'screen', stage: 1, hold: 8, lane: 0 });
+  assert.deepEqual(B.of({ opt: { stageFrom: 'nonsense', stageNo: 99, stageHold: '' } }), { from: 'screen', stage: 20, hold: 8, lane: 0 });
   const w = { type: 'x', opt: { ring: false } };
   assert.deepEqual(B.set(w, { from: 'fixed', stage: 4 }), { type: 'x', opt: { ring: false, stageFrom: 'fixed', stageNo: 4 } });
   assert.deepEqual(B.set(B.set(w, { from: 'follow', hold: 12 }), { from: 'screen' }), w);
   assert.deepEqual(w, { type: 'x', opt: { ring: false } }, 'the widget itself is not changed');
-  assert.deepEqual(B.OPTIONS.map((o: { key: string }) => o.key), ['stageFrom', 'stageNo', 'stageHold']); // prettier-ignore
+  assert.deepEqual(B.OPTIONS.map((o: { key: string }) => o.key), ['stageFrom', 'stageNo', 'stageHold', 'stageLane']); // prettier-ignore
 });
 
 test('a screen without a stage says so; a fixed stage that is not there too; one stage needs no choice', () => {

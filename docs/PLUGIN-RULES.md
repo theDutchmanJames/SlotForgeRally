@@ -14,6 +14,7 @@ What you see of it:
 
 - Every run shows each rule that applied as a line under its penalties, with the reason and the name of the plugin. So do the time card, the CSV files and the results book. The measured time never changes.
 - The Director takes one line off in the run review, under **Time penalty**, with a reason. **Undo last** in the audit trail puts it back.
+- Points that the Director gives by hand are not of a plugin. They stand in the championship with the mark **DIR**.
 - Points of a plugin are marked **PL** under **Results → Championship**, with a list below the table. **Take off…** and **Let them count…** both ask for a reason and go into the audit trail.
 - The final check has the line **Rules from a plugin**. When the plugin is not on this computer any more, it says so; the results stay as they are.
 - A newer version of the plugin changes nothing by itself. The rulebook offers **Take the rules of …**.

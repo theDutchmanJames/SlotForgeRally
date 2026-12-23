@@ -30,6 +30,7 @@ const AuditTrailLib = (function (root: any) {
     undo: ['vd', 'Undo'],
     accept: ['vd', 'Accepted'],
     jumpStart: ['pn', 'Jump start'],
+    startWas: ['ed', 'First pass'],
     breakdown: ['mx', 'Breakdown'],
     dnf: ['pn', 'DNF'],
     restart: ['vd', 'Restart'],

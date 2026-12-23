@@ -61,6 +61,8 @@ const RallyWidgetsLib = (function (root: any) {
     title: string | null;
     classId: string | null;
     commands: boolean;
+    /** two cars at once: the lane the widget is set to, 0 for both */
+    lane: number;
     /** the pictures of the widget's picture set */
     pictures?: Record<string, string>;
   }
@@ -271,6 +273,12 @@ const RallyWidgetsLib = (function (root: any) {
     return BY.get(w.type)?.scope === 'stage';
   }
 
+  // The stage widgets that are about the car on the stage: with a car on each lane they show both. The others are about the stage itself.
+  const OF_STAGE = new Set(['rastageinfo', 'raresult', 'ranext', 'ramarshal', 'rastageresults', 'rahardware', 'raweather', 'rasplitboard', 'rarunorder', 'rapbests', 'raruns', 'raghost']); // prettier-ignore
+  const BUTTONS = new Set(['rabuttons', 'rarow']);
+  const perCar = (w: { type: string; opt?: Record<string, unknown> }, o: Record<string, unknown>) =>
+    TYPES.has(w.type) && isStageWidget(w) && !OF_STAGE.has(w.type) && !(w.type === 'raclock' && (o.what === 'day' || o.what === 'event'));
+
   // ---- words and numbers ----
   const minus = (s: string) => s.replace('-', '\u2212');
   const T = (d: Draw, us: number | null | undefined, dp?: number) => minus(U.fmtStage(us, { ...d.f.timing, ...(dp ? { dp } : {}) }));
@@ -294,7 +302,14 @@ const RallyWidgetsLib = (function (root: any) {
   const car = (d: { f: Frame }, id: string | null | undefined) => (id && d.f.cars[id]) || NONE;
   const classOf = (d: { f: Frame }, id: string) => d.f.classes.find(c => c.id === id);
   const cc = (d: { f: Frame }, id: string) => `--cc:${hex(classOf(d, id)?.colour)}`;
-  const chip = (s: Stage, style = '') => `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}</span>`;
+  // Two cars at once: a stage that is drawn as one of its two lanes says which. (While there is one car it is drawn as any other stage.)
+  const oneLane = (s: Stage) => (s.lanes ? 0 : s.lane || 0);
+  const laneTag = (s: Stage) => (oneLane(s) ? `<sub>L${s.lane}</sub>` : '');
+  /** a row for each stage, and two for one with a car on each lane */
+  const rowsOf = (f: Frame): Stage[] => f.stages.flatMap(s => F.bothOf(s) || [s]);
+  const deskId = (s: Stage | null) => (s ? s.stage + (s.lane ? '/' + s.lane : '') : 0);
+  const chip = (s: Stage, style = '') =>
+    `<span class="lchip" style="--lc:${hex(s.colour)}${style ? ';' + style : ''}">${s.stage}${laneTag(s)}</span>`;
   const plate = (n: number, style = '') => `<span class="plt"${style ? ` style="${style}"` : ''}>${n || '–'}</span>`;
   // (the letters or the picture of a class take the place of its dot)
   const clMark = (c: SF.RallyFrameClass | undefined) => (!c?.badge ? '' : c.badge.picture ? `<img class="clm" src="${esc(c.badge.picture)}" alt="">` : `<i class="clm">${esc(c.badge.text)}</i>`); // prettier-ignore
@@ -373,7 +388,7 @@ const RallyWidgetsLib = (function (root: any) {
   const quiet = (d: Draw, words: string, title = '') => `${head(d, title)}<div class="quiet">${esc(words)}</div>`;
 
   // ---- what moves by itself ----
-  // each: its text (or the style it sets) at a moment; the element that shows it carries data-lv="<name> <stage>"
+  // each: its text (or the style it sets) at a moment; the element that shows it carries data-lv="<name> <stage>" (<stage>/<lane> with two cars at once)
   const LIVE: Record<string, (f: Frame, s: Stage | null, now: number, arg: string) => string> = {
     clock: (f, s, now, dp) => minus(U.fmtStage(F.clockUs(s!, now), { ...f.timing, ...(dp ? { dp: Number(dp) } : {}) })),
     left: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
@@ -410,11 +425,14 @@ const RallyWidgetsLib = (function (root: any) {
     }
   };
   const lv = (d: Draw, name: string, s: Stage | null = null, arg: string | number = '') =>
-    `<span data-lv="${name} ${s ? s.stage : 0} ${arg}">${LIVE[name](d.f, s, d.now, String(arg))}</span>`;
-  const shape = (name: string, s: Stage, arg = '') => `data-lv="${name} ${s.stage} ${arg}"`;
+    `<span data-lv="${name} ${deskId(s)} ${arg}">${LIVE[name](d.f, s, d.now, String(arg))}</span>`;
+  const shape = (name: string, s: Stage, arg = '') => `data-lv="${name} ${deskId(s)} ${arg}"`;
   const clock = (d: Draw, s: Stage, dp = '') => (s.run?.clock.mode === 'run' ? lv(d, 'clock', s, dp) : T(d, F.clockUs(s, d.now), Number(dp) || undefined)); // prettier-ignore
 
-  const live = new WeakMap<Element, { html: string; nodes: { el: HTMLElement; name: string; stage: number; arg: string }[] }>();
+  const live = new WeakMap<
+    Element,
+    { html: string; nodes: { el: HTMLElement; name: string; stage: number; lane: number; arg: string }[] }
+  >();
   /** patches what moves in a drawn widget: its running times, bars and rings (nothing else is touched) */
   function tick(host: HTMLElement | null | undefined, S: Partial<SF.RallyShared>, html = '') {
     const f = S?.rally;
@@ -423,13 +441,14 @@ const RallyWidgetsLib = (function (root: any) {
     if (!had || had.html !== html || had.nodes.some(n => !n.el.isConnected)) {
       const nodes = [...host.querySelectorAll('[data-lv]')].map(el => {
         const [name, stage, arg] = ((el as HTMLElement).dataset.lv || '').split(' ');
-        return { el: el as HTMLElement, name, stage: Number(stage), arg: arg || '' };
+        const [no, lane] = (stage || '').split('/');
+        return { el: el as HTMLElement, name, stage: Number(no), lane: Number(lane) || 0, arg: arg || '' };
       });
       live.set(host, (had = { html, nodes }));
     }
     const now = S.nowUs ?? f.at.us;
     for (const n of had.nodes) {
-      const s = F.stageAt(f, n.stage);
+      const s = F.deskAt(f, n.stage, n.lane);
       if (n.stage && !s) continue;
       if (SHAPE[n.name]) SHAPE[n.name](n.el, f, s!, now, n.arg);
       else if (LIVE[n.name]) {
@@ -682,11 +701,11 @@ const RallyWidgetsLib = (function (root: any) {
 
     rasplitboard(d) {
       const s = d.s,
-        now = s.run?.entryId || s.last?.entryId,
+        both = (d.lane ? null : F.bothOf(s))?.map(x => x.run!.entryId) || [s.run?.entryId || s.last?.entryId],
         n = Math.max(3, Number(d.o.rows) || 5);
       let rows = s.rows.slice(0, n);
-      const mine = s.rows.findIndex(r => r.entryId === now);
-      if (mine >= n) rows = [...s.rows.slice(0, n - 1), s.rows[mine]];
+      const mine = s.rows.filter((r, i) => i >= n - both.length && both.includes(r.entryId));
+      if (mine.some(r => !rows.includes(r))) rows = [...s.rows.slice(0, n - mine.length), ...mine];
       const cols = isLap(s) ? s.laps - 1 : s.splits,
         labels = Array.from({ length: s.rows[0]?.at.length ?? cols }, (_, i) => (isLap(s) ? `L${i + 1}` : `Split ${i + 1}`));
       if (!rows.length) return { html: quiet(d, 'No run on this stage yet.', `${esc(s.name)} · split board`), stage: s };
@@ -694,7 +713,7 @@ const RallyWidgetsLib = (function (root: any) {
       return {
         html: `${head(d, `${esc(s.name)} · split board`, `ranked at the finish · ${s.runs} of ${s.of}`, s)}<table class="spb"><thead><tr><th>#</th><th>No</th><th>Driver</th>${labels.map(l => `<th>${l}</th>`).join('')}<th>Finish</th><th>Gap</th></tr></thead><tbody>${rows
           .map(r => {
-            const me = r.entryId === now;
+            const me = both.includes(r.entryId);
             return `<tr class="${r.pos === 1 ? 'p1' : ''}${me ? ' now' : ''}"><td class="pos">${r.pos ?? '–'}</td><td>${plate(car(d, r.entryId).no)}</td><td class="nm">${esc(car(d, r.entryId).name)}</td>${r.at.map(a => cell(a.us, a.pos, me)).join('')}<td class="${r.pos === 1 ? 'best' : r.status === 'MT' ? 'mt' : ''}">${r.us === null ? r.status : T(d, r.us)}${r.M ? ' M' : ''}${me && r.pos && r.pos > 1 ? `<small>P${r.pos}</small>` : ''}</td><td class="mut">${r.pos === 1 || r.gapUs === null ? '–' : G(d, r.gapUs)}</td></tr>`;
           })
           .join('')}</tbody></table>`,
@@ -882,7 +901,7 @@ const RallyWidgetsLib = (function (root: any) {
         ['Edit time', some ? 'editTime' : undefined],
         ['Power off', 'powerOff']
       ];
-      return { html: `${head(d, `Run buttons · stage ${s.stage} · key F${s.stage}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
+      return { html: `${head(d, `Run buttons · stage ${s.stage} · key F${s.stage}`)}<div class="ctl grow" style="--n:5">${list.map(x => button(d, x, s.stage, s.lane)).join('')}</div>`, cls: 'fill', stage: s }; // prettier-ignore
     },
 
     rastandings(d) {
@@ -1013,8 +1032,8 @@ const RallyWidgetsLib = (function (root: any) {
       if (!rows.length) return { html: quiet(d, none(d, 'No results yet.'), 'Stage matrix') };
       const live = (s: Stage) => (s.state === 'Running' ? `${lv(d, 'clock', s)} ▸` : { Countdown: 'lights ▸', JumpStart: 'jump start', Practice: 'practice', CarCalled: 'called', Ready: 'ready', Void: 're-run' }[s.state as string] || '…'); // prettier-ignore
       const cell = (r: SF.RallyFrameRow, i: number) => {
-        const s = d.f.stages[i],
-          x = d.f.cells[r.entryId]?.[i];
+        const x = d.f.cells[r.entryId]?.[i],
+          s = F.bothOf(d.f.stages[i])?.find(y => y.run!.entryId === r.entryId) || d.f.stages[i];
         if (s.run?.entryId === r.entryId && !x?.status) return `<td class="run" style="--lc:${hex(s.colour)}">${live(s)}</td>`;
         if (!x?.status) return '<td></td>';
         const best = c ? x.classWin : x.win,
@@ -1048,19 +1067,20 @@ const RallyWidgetsLib = (function (root: any) {
 
     raonstage(d) {
       if (d.o.show === 'one') return tile(d, d.s);
-      const slot = d.f.slot;
+      const slot = d.f.slot,
+        rows = rowsOf(d.f);
       if (d.o.look === 'strip')
         return {
-          html: `${head(d, 'On stage now', esc(d.f.event.name))}<div class="osn" style="--n:${d.f.stages.length}">${d.f.stages
+          html: `${head(d, 'On stage now', esc(d.f.event.name))}<div class="osn" style="--n:${rows.length}">${rows
             .map(s => {
               const w = s.state === 'Running' && s.run ? (isLap(s) ? `lap ${s.run.lap}` : 'running') : ({ Practice: 'practice', Countdown: 'lights', CarCalled: 'called', Idle: s.nextGroup ? 'free' : 'idle' } as Record<string, string>)[s.state] || stateWord(s).toLowerCase(); // prettier-ignore
-              return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst"><i></i>S${s.stage} · ${w}</span><span class="nmr">${s.run ? `${plate(car(d, s.run.entryId).no)}<span class="wn">${esc(surname(car(d, s.run.entryId).name))}</span>` : '<span class="wn mut">–</span>'}</span><span class="tm${s.run?.clock.mode === 'zero' || !s.run ? ' mut' : ''}">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.run && s.run.clock.mode !== 'zero' ? clock(d, s) : '–'}</span></div>`;
+              return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst"><i></i>S${s.stage}${laneTag(s)} · ${w}</span><span class="nmr">${s.run ? `${plate(car(d, s.run.entryId).no)}<span class="wn">${esc(surname(car(d, s.run.entryId).name))}</span>` : '<span class="wn mut">–</span>'}</span><span class="tm${s.run?.clock.mode === 'zero' || !s.run ? ' mut' : ''}">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.run && s.run.clock.mode !== 'zero' ? clock(d, s) : '–'}</span></div>`;
             })
             .join('')}</div>`,
           cls: 'strip'
         };
       return {
-        html: `${head(d, 'On stage now', slot ? `slot ${slot.n} of ${slot.of} · ${lv(d, 'slot')} left` : '')}<div class="osn grow" style="--n:${d.f.stages.length > 5 ? Math.ceil(d.f.stages.length / 2) : d.f.stages.length}">${d.f.stages
+        html: `${head(d, 'On stage now', slot ? `slot ${slot.n} of ${slot.of} · ${lv(d, 'slot')} left` : '')}<div class="osn grow" style="--n:${rows.length > 5 ? Math.ceil(rows.length / 2) : rows.length}">${rows
           .map(s => {
             const r = s.run,
               c = car(d, r?.entryId),
@@ -1094,9 +1114,10 @@ const RallyWidgetsLib = (function (root: any) {
           plan = d.f.rotation?.groups.find(g => g.id === c.group)?.cells || [],
           order = plan.length ? plan.filter(x => x.stage !== null).map(x => d.f.stages.find(s => s.stage === x.stage)!) : d.f.stages,
           done = cells.filter(x => x.status).length,
+          on = F.deskOfCar(d.f, id)?.stage, // (on either lane)
           next = plan.find(x => x.state === 'next' || x.state === 'later');
         return {
-          html: `${head(d, `Car ${c.no} · ${esc(c.name)}`, `stage ${Math.min(done + (d.s.run?.entryId === id && !cells[d.f.stages.indexOf(d.s)]?.status ? 1 : 0), d.f.stages.length)} of ${d.f.stages.length}`)}<div class="ep-dots">${order.map(s => `<span class="${s.run?.entryId === id ? 'cur' : cells[d.f.stages.indexOf(s)]?.status ? 'd' : ''}" style="--lc:${hex(s.colour)}">${s.stage}</span>`).join('')}</div><span class="wsub">${[d.s.run?.entryId === id ? `${esc(d.s.name)} now` : '', next ? `${esc(d.f.stages.find(s => s.stage === next.stage)?.name)} in slot ${next.slot}` : ''].filter(Boolean).join(' · ') || afterWords(d)}</span>`,
+          html: `${head(d, `Car ${c.no} · ${esc(c.name)}`, `stage ${Math.min(done + (d.s.run?.entryId === id && !cells[d.f.stages.findIndex(x => x.stage === d.s.stage)]?.status ? 1 : 0), d.f.stages.length)} of ${d.f.stages.length}`)}<div class="ep-dots">${order.map(s => `<span class="${on === s.stage ? 'cur' : cells[d.f.stages.indexOf(s)]?.status ? 'd' : ''}" style="--lc:${hex(s.colour)}">${s.stage}</span>`).join('')}</div><span class="wsub">${[d.s.run?.entryId === id ? `${esc(d.s.name)} now` : '', next ? `${esc(d.f.stages.find(s => s.stage === next.stage)?.name)} in slot ${next.slot}` : ''].filter(Boolean).join(' · ') || afterWords(d)}</span>`,
           stage: null
         };
       }
@@ -1113,7 +1134,7 @@ const RallyWidgetsLib = (function (root: any) {
         who = (x: SF.RallyFrameFeed) =>
           `<b>Car ${car(d, x.entryId).no}</b> ${esc(car(d, x.entryId).name)}${x.text ? ' · ' + esc(x.text) : ''}`;
       if (d.o.look === 'line') {
-        const on = d.f.stages.filter(s => ['Running', 'Countdown', 'JumpStart'].includes(s.state) && s.run);
+        const on = rowsOf(d.f).filter(s => ['Running', 'Countdown', 'JumpStart'].includes(s.state) && s.run);
         return {
           html: `<div class="row full line"><span class="wh"><span class="t">${esc(d.title) || 'Hall feed'}</span></span>${on.map(s => `<span>${chip(s)} <b>Car ${car(d, s.run!.entryId).no}</b> ${esc(car(d, s.run!.entryId).name)} · ${s.state === 'Running' ? passedWords(s).toLowerCase() : stateWord(s).toLowerCase()}</span>`).join('')}${d.f.feed.slice(0, Math.max(1, n - on.length)).map(x => `<span>${stage(x) ? chip(stage(x)!) : ''} ${who(x)} ${x.stageBest ? `<span class="badge best">Stage best ${T(d, x.us)}</span>` : value(x)}</span>`).join('')}</div>`, // prettier-ignore
           cls: 'mid clip'
@@ -1147,7 +1168,14 @@ const RallyWidgetsLib = (function (root: any) {
         can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
         go = can('start', 'restartJump', 'continueRun', 'arm');
       return {
-        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
+        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[
+          ['Call', can('call', 'next')],
+          ['Start', go, 'go'],
+          ['Max', can('breakdown'), 'stop'],
+          ['More', 'more']
+        ]
+          .map(x => button(d, x as [string, string | undefined, string?], s.stage, s.lane))
+          .join('')}</span></div>`,
         cls: 'slim mid stripe',
         stage: s
       };
@@ -1223,13 +1251,13 @@ const RallyWidgetsLib = (function (root: any) {
         g = s.group || s.nextGroup?.group,
         order = s.group ? s.order : s.nextGroup?.first || [],
         n = Number(d.o.rows) || 4,
-        now = s.run?.entryId ?? null,
+        at = new Map((F.bothOf(s) || [s]).map(x => [x.run?.entryId ?? null, x])), // (two cars at once: both are on the stage)
         ran = (id: string) => s.rows.find(r => r.entryId === id),
-        open = order.findIndex(id => !ran(id) || id === now),
+        open = order.findIndex(id => !ran(id) || at.has(id)),
         from = Math.max(0, Math.min(open < 0 ? order.length : open, order.length - n)),
         done = order.slice(0, from).map(id => car(d, id).no);
       if (!g) return { html: quiet(d, 'No group on this stage.', 'Run order'), cls: 'top', stage: s };
-      const what = (id: string) => (id === now ? { Running: 'on stage', CarCalled: 'called', Practice: 'practice', Countdown: 'countdown' }[s.state as string] || stateWord(s).toLowerCase() : ran(id) ? T(d, ran(id)!.us) : id === s.next[0] ? 'next' : ''); // prettier-ignore
+      const what = (id: string) => (at.has(id) ? { Running: 'on stage', CarCalled: 'called', Practice: 'practice', Countdown: 'countdown' }[at.get(id)!.state as string] || stateWord(at.get(id)!).toLowerCase() : ran(id) ? T(d, ran(id)!.us) : id === s.next[0] ? 'next' : ''); // prettier-ignore
       return {
         html: `${head(d, `Group ${esc(g)} · run order`, chip(s))}<div class="lines">${order
           .slice(from, from + n)
@@ -1255,7 +1283,8 @@ const RallyWidgetsLib = (function (root: any) {
       let sum = 0;
       const lines = d.f.stages.map((s, i) => {
         const x = d.f.cells[id]?.[i],
-          what = s.run?.entryId === id ? stateWord(s).toLowerCase() : plan.find(p => p.stage === s.stage),
+          on = (s.lanes || [s]).find(y => y.run?.entryId === id),
+          what = on ? stateWord(on).toLowerCase() : plan.find(p => p.stage === s.stage),
           slot = typeof what === 'object' ? (s.order.includes(id) ? `turn ${s.order.indexOf(id) + 1}` : `slot ${what.slot}`) : what || '';
         if (!x?.status) return `<tr><td>${chip(s)}${esc(s.name)}</td><td class="pend">${slot}</td><td></td><td></td><td></td></tr>`;
         sum += x.us || 0;
@@ -1417,14 +1446,14 @@ const RallyWidgetsLib = (function (root: any) {
   }
 
   // a run or hall button: [words, command, look]; the page that shows it listens with commandOf()
-  function button(d: Draw, [words, cmd, look]: [string, string | undefined, string?], stage: number): string {
+  function button(d: Draw, [words, cmd, look]: [string, string | undefined, string?], stage: number, lane?: SF.RallyLane): string {
     const off = !cmd || !d.commands;
-    return `<button type="button" class="${look || ''}"${off ? ' disabled' : ''} data-rally-cmd="${cmd || ''}" data-rally-stage="${stage}">${words}</button>`;
+    return `<button type="button" class="${look || ''}"${off ? ' disabled' : ''} data-rally-cmd="${cmd || ''}" data-rally-stage="${stage}"${lane ? ` data-rally-lane="${lane}"` : ''}>${words}</button>`;
   }
   /** the command of a click in a widget (null: it was no button): { stage: 0 for the hall, command } */
-  function commandOf(target: Element | null | undefined): { stage: number; command: string } | null {
+  function commandOf(target: Element | null | undefined): { stage: number; command: string; lane?: SF.RallyLane } | null {
     const b = target?.closest?.('[data-rally-cmd]') as HTMLButtonElement | null;
-    return b && !b.disabled && b.dataset.rallyCmd ? { stage: Number(b.dataset.rallyStage) || 0, command: b.dataset.rallyCmd } : null;
+    return b && !b.disabled && b.dataset.rallyCmd ? { stage: Number(b.dataset.rallyStage) || 0, command: b.dataset.rallyCmd, ...(b.dataset.rallyLane ? { lane: Number(b.dataset.rallyLane) as SF.RallyLane } : {}) } : null; // prettier-ignore
   }
   /** a click on a class button: the class for every widget of this screen that has none of its own; true when it was one */
   function pickClass(target: Element | null | undefined, screen: SF.RallyScreen): boolean {
@@ -1445,13 +1474,13 @@ const RallyWidgetsLib = (function (root: any) {
   function messageNow(d: Draw): { s: Stage; words: string; tone: string; who: SF.RallyFrameCar | null } | null {
     const SAY: Record<string, [string, string]> = { maxTime: ['Max time', 'bad'], dnf: ['DNF', 'bad'], void: ['Re-run', 'warn'], jump: ['Jump start', 'warn'], closed: ['Stage closed', 'quiet'] }; // prettier-ignore
     const hold = (Number(d.o.sec) || 15) * 1000000;
-    const s = d.f.stages
+    const s = rowsOf(d.f)
       .filter(x => SAY[x.change.kind] && d.now >= x.change.us && d.now < x.change.us + hold)
       .sort((a, b) => b.change.us - a.change.us)[0];
     if (!s) return null;
     const jump = s.run?.result?.penalties.find(p => !p.removed && /jump/i.test(p.label));
     const [words, tone] = SAY[s.change.kind];
-    return { s, words: `${words} · Stage ${s.stage}${jump && s.change.kind === 'jump' ? ` ${G(d, jump.us)}` : ''}`, tone, who: s.run ? car(d, s.run.entryId) : null }; // prettier-ignore
+    return { s, words: `${words} · Stage ${s.stage}${oneLane(s) ? ` lane ${s.lane}` : ''}${jump && s.change.kind === 'jump' ? ` ${G(d, jump.us)}` : ''}`, tone, who: s.run ? car(d, s.run.entryId) : null }; // prettier-ignore
   }
   const over = (): typeof RallyOverLib => (node ? require!('./rallyover.js') : root.RallyOver);
   // (the Results Wall: its pages take turns)
@@ -1469,7 +1498,11 @@ const RallyWidgetsLib = (function (root: any) {
   }
   // the few things a drawing takes from the clock itself: while this text is the same, so is the drawing
   function when(type: string, d: Draw): string {
-    const lit = (list: (Stage | null)[]) => list.map(s => (s ? Object.values(F.lights(s, d.now)).join('') : '')).join();
+    const lit = (list: (Stage | null)[]) =>
+      list
+        .flatMap(s => F.bothOf(s) || [s])
+        .map(s => (s ? Object.values(F.lights(s, d.now)).join('') : ''))
+        .join();
     switch (type) {
       case 'raonstage':
         return lit(d.o.show === 'one' ? [d.s] : d.f.stages);
@@ -1483,7 +1516,7 @@ const RallyWidgetsLib = (function (root: any) {
         return wallPage(d);
       case 'racontrol': {
         const m = messageNow(d);
-        return m ? `${m.s.stage}:${m.s.change.n}` : '';
+        return m ? `${deskId(m.s)}:${m.s.change.n}` : '';
       }
       case 'raresult':
         return resultNow(d) ? '1' : '0';
@@ -1566,10 +1599,11 @@ const RallyWidgetsLib = (function (root: any) {
     for (const x of kind.options) o[x.key] = w.opt?.[x.key] === undefined || w.opt[x.key] === '' ? x.default : w.opt[x.key];
     const now = S.nowUs ?? f.at.us,
       screen = screenOf(S),
+      lane = B.of(w).lane,
       choice = isStageWidget(w) ? B.resolve(B.of(w), f.stages, screen, now) : { stage: null },
       theme = THEME[Themes()?.of(w, S.layout) || ''] || '',
       own = String(w.title || '').trim();
-    const d: Draw = { f, now, wall: F.wallAt(f, now), o, s: F.stageAt(f, choice.stage)!, theme, title: w.showTitle === false ? null : own, classId: screen.classId ?? null, commands: S.commands === true }; // prettier-ignore
+    const d: Draw = { f, now, wall: F.wallAt(f, now), o, s: F.deskAt(f, choice.stage, lane)!, lane, theme, title: w.showTitle === false ? null : own, classId: screen.classId ?? null, commands: S.commands === true }; // prettier-ignore
     const none = choice.stage === null && isStageWidget(w);
     if (o.imageSet) d.pictures = imagesOf(S, o.imageSet, 'lights');
     const key = [own_!.key, numberOf(d.pictures), f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
@@ -1578,11 +1612,18 @@ const RallyWidgetsLib = (function (root: any) {
       had.S = S;
       return had.out;
     }
-    const r: Drawn = none ? { html: quiet(d, choice.why || 'No stage', esc(kind.title)) } : DRAW[w.type](d),
-      cls = ['rw', theme ? `rw-t rw-wt-${theme}` : '', `rwk-${w.type}`, ...(r.cls || '').split(' ').filter(Boolean).map(c => 'rw-' + c), none ? 'rw-none' : ''].filter(Boolean).join(' '); // prettier-ignore
-    const html = r.html
-      ? `<div class="${cls}"${r.stage ? ` style="--lc:${hex(r.stage.colour)}"` : ''}${r.attr ? ' ' + r.attr : ''}>${px(r.html)}</div>`
-      : '';
+    const box = (r: Drawn) => {
+      const cls = ['rw', theme ? `rw-t rw-wt-${theme}` : '', `rwk-${w.type}`, ...(r.cls || '').split(' ').filter(Boolean).map(c => 'rw-' + c), none ? 'rw-none' : ''].filter(Boolean).join(' '); // prettier-ignore
+      return r.html
+        ? `<div class="${cls}"${r.stage ? ` style="--lc:${hex(r.stage.colour)}"` : ''}${r.attr ? ' ' + r.attr : ''}>${px(r.html)}</div>`
+        : '';
+    };
+    // Two cars at once: the widget is drawn for each of them, one half each. (The buttons of the Run screen are there for both lanes all the time: the
+    // second car is called while the first one drives.)
+    const both = none || lane || !perCar(w, o) ? null : BUTTONS.has(w.type) && d.commands ? d.s.lanes : F.bothOf(d.s);
+    const html = !both
+      ? box(none ? { html: quiet(d, choice.why || 'No stage', esc(kind.title)) } : DRAW[w.type](d))
+      : `<div class="rw rw-two rwk-${w.type}">${both.map(s => `<div class="rw-ln" style="--lc:${hex(s.colour)}"><b class="rw-lno"><small>Lane</small>${s.lane}</b>${box(DRAW[w.type]({ ...d, s }))}</div>`).join('')}</div>`; // prettier-ignore
     // (tick() without a state takes the one content() was last asked with: the canvas asks, then patches)
     const kept = { key, S, out: { html, frame: f, tick: (el, at) => tick(el, at || kept.S, html) } as SF.RallyContent };
     memo.set(w, kept);
@@ -1655,7 +1696,11 @@ const RallyWidgetsLib = (function (root: any) {
       own = t.mode === 'manual' ? t.valueSize * page : Number(w.textSize) > 0 ? Number(w.textSize) * page : 0,
       // (one widget with two looks: a tile is narrower than the whole hall)
       em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,
-      max = own || Math.min(cw / em, ch / 3.2);
+      // (two cars at once: one half each, beside each other or below each other, whichever suits the shape of the widget)
+      two = box.classList.contains('rw-two'),
+      beside = two && w.type !== 'rarow' && Math.min(cw / 2 / kind.w, ch / kind.h) > Math.min(cw / kind.w, ch / 2 / kind.h),
+      max = own || (!two ? Math.min(cw / em, ch / 3.2) : beside ? Math.min(cw / 2 / (em + 2), ch / 3.2) : Math.min(cw / (em + 2), ch / 2 / 3.2)); // prettier-ignore
+    if (two) box.classList.toggle('rw-side', beside);
     const key = [cw, ch, Math.round(max * 10), box.className, el?.className, box.textContent!.replace(/\d/g, '0'), box.querySelectorAll('*').length, root.Frame?.fontEpoch?.()].join('|'); // prettier-ignore
     const had = sized.get(host),
       set = (n: number) => (box.style.fontSize = n + 'px');
@@ -1663,7 +1708,8 @@ const RallyWidgetsLib = (function (root: any) {
       set(had.size);
       return had.ok;
     }
-    const inside = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+    const parts = two ? [box, ...(box.querySelectorAll('.rw') as unknown as HTMLElement[])] : [box],
+      inside = () => parts.every(b => b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1);
     const known = `${key}|${own}|${t.shrink}`,
       was = before.get(known);
     if (was) {
@@ -1681,7 +1727,7 @@ const RallyWidgetsLib = (function (root: any) {
       return !el?.classList.contains('wf-crowded');
     }
     // how much too large it is, as a factor
-    const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
+    const over = () => Math.min(1, ...parts.map(b => Math.min(b.clientHeight / b.scrollHeight, b.clientWidth / b.scrollWidth)));
     const names = () =>
       [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(n => n.scrollWidth <= n.clientWidth + 1);
     // the largest size up to `top` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves.

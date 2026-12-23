@@ -37,7 +37,7 @@
 .ltk-top>b,.ltk-low>b{overflow:hidden;text-overflow:ellipsis;min-width:0}.ltk-top>b{flex:1}
 .ltk-no{flex:none;min-width:1.5em;line-height:1.5;border-radius:.3em;text-align:center;font-weight:800;color:#10141a}
 .ltk-time{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
-.ltk-low>span{flex:none;opacity:.75}.ltk-low>b+span{margin-left:auto;opacity:1}.ltk-fast{color:#2fae5f}.ltk-slow{color:#e0762f}
+.ltk-low>span{flex:none;opacity:.75}.ltk-low>b+span{margin-left:auto;opacity:1}.ltk-low>small{flex:none;font-weight:800;opacity:.75}.ltk-low>.ltk-time{margin-left:.4em;opacity:1}.ltk-fast{color:#2fae5f}.ltk-slow{color:#e0762f}
 .race-chart svg.ltk-road{flex:1;min-height:0;width:100%;overflow:visible}
 .ltk-edge,.ltk-way{fill:none;stroke-linecap:round;stroke-linejoin:round}.ltk-edge{stroke:currentColor;opacity:.2;stroke-width:9}.ltk-way{stroke-width:2.5}
 .ltk-dot{fill:var(--panel,#1c222b);stroke:currentColor;stroke-width:1.6}.ltk-dot.on{fill:currentColor}

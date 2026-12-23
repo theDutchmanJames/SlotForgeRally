@@ -285,6 +285,8 @@ const HelpViewLib = (function (root: any) {
         !(state.drawer && state.page === id)
       )
         content += `<div class="help-actions">${route(id, ROUTE_LABEL[id])}</div>`;
+      if (id === 'firstnight' || id === 'wrongnight')
+        content += `<div class="help-actions"><button class="btn" type="button" data-help-nightsheet title="Two pages: before, during, and when something goes wrong">Save the night on paper (PDF)…</button></div>`;
       const at = g!.ids.indexOf(id),
         prev = g!.ids[at - 1],
         next = g!.ids[at + 1];
@@ -425,6 +427,7 @@ const HelpViewLib = (function (root: any) {
                 if (r) r.insertAdjacentHTML('beforeend', '<p role="alert">Could not open that page. Please try its tab.</p>');
               }
             });
+        if (b.hasAttribute?.('data-help-nightsheet')) void root.NightSheet?.print(b);
         if (b.dataset.helpFlash) {
           const demo = box.querySelector('.help-lap-demo'),
             L = typeof module !== 'undefined' ? require!('./laphighlights') : root.LapHighlights;

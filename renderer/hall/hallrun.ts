@@ -71,6 +71,13 @@ const HallRunLib = (function (root: any) {
           'The car had left early and crossed the line again: that is its start, not a lap. Not right? Correct the run after it.',
           'warn'
         ];
+      case 'lateStart':
+        return ['Late start, or the start beam missed the car: say on the desk which of the two it was.', 'warn'];
+      case 'startMissed':
+        return [
+          'A beam further on saw the car, but the start beam did not: there is no time. Let the car start again, or type its time.',
+          'bad'
+        ];
       case 'marshalStop':
         return ['The marshal stopped the car: the power is off, the clock goes on.', 'bad'];
       case 'maxTimeWarning':

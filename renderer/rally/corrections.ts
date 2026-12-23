@@ -297,7 +297,7 @@ const RallyCorrectionsLib = (function (root: any) {
   type Env = { cfg: Cfg; locked?: boolean };
   type Done = { run: Run; correction: Correction; audit: SF.RallyAuditLine };
   // One correction. value: µs for editTime ({ us }), typeTime ({ us, from }), penalty and bonus ({ us or sec, label }), the penalty's id, a status, or an
-  // attempt number; a plain number of µs is taken too. recalculate: 'lap' or 'start' says what the crossing after an early departure was.
+  // attempt number; a plain number of µs is taken too. recalculate: 'lap' or 'start' says what the crossing after an early departure, or a late first one, was.
   function apply(old: Run, c: SF.RallyCorrectionInput, ctx: SF.RallyWho, env: Env): Done | { error: string } {
     if (env.locked) return { error: LOCKED };
     if (!KINDS.includes(c.kind)) return { error: 'This correction is not known.' };
@@ -367,7 +367,9 @@ const RallyCorrectionsLib = (function (root: any) {
           after = redo(value ? { ...a, early: value as 'lap' | 'start' } : a, cfg);
         if (value) {
           if (!given(c.reason)) return { error: 'Give a reason.' };
-          if (after.timing.flags.includes('startAfterEarly') !== (value === 'start') || JSON.stringify(before.timing) === JSON.stringify(after.timing)) return { error: 'That is how it counts already.' }; // prettier-ignore
+          // (after a departure before the green the crossing after it is in question, else a late first one)
+          const late = a.early || a.startWas || before.timing.flags.includes('lateStart');
+          if ((!late && after.timing.flags.includes('startAfterEarly') !== (value === 'start')) || JSON.stringify(before.timing) === JSON.stringify(after.timing)) return { error: 'That is how it counts already.' }; // prettier-ignore
           if (after.timing.end === 'open') return { error: `With that crossing as ${value === 'start' ? 'the start' : 'a lap'} the run has no finish: type its time, or let the car run again.` }; // prettier-ignore
         }
         extra.redone = { before, after };

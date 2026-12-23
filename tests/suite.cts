@@ -40,6 +40,7 @@ module.exports = [
   ['rallyover.test.js', 'node-test'],
   ['firststage.test.js', 'node-test'],
   ['stagebinding.test.js', 'node-test'],
+  ['twocars.test.js', 'node-test'],
   ['rallywidgets.test.js', 'node-test'],
   ['rallygame.test.js', 'node-test'],
   ['servicecard.test.js', 'node-test'],
@@ -64,6 +65,7 @@ module.exports = [
   ['rallysetup.test.js', 'node-test'],
   ['rallyexport.test.js', 'node-test'],
   ['printpage.test.js', 'node-test'],
+  ['pagepriority.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['data-repository.test.js', 'node-test'],
@@ -298,6 +300,8 @@ module.exports = [
   ['mergedrivers.test.js', 'node-test'],
   ['findeverything.test.js', 'node-test'],
   ['helpdesk.test.js', 'node-test'],
+  ['nightsheet.test.js', 'node-test'],
+  ['documents.test.js', 'node-test'],
   ['layouttry.test.js', 'node-test'],
   ['sensorbench.test.js', 'node-test'],
   ['designfixes.test.js', 'node-test'],
@@ -337,5 +341,5 @@ module.exports = [
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],
   ['electronguard.test.js', 'node-test'],
-  ['timingcolours.test.js', 'node-test'],
+  ['timingcolours.test.js', 'node-test']
 ];
