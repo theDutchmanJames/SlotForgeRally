@@ -364,6 +364,14 @@ const RallySetupLib = (function (root: any) {
     const made = await EventWizard.run(lists, from);
     if (made) await open({ eventId: made });
   }
+  /** a rally or a rulebook that is opened from somewhere else (Find): on its own page here. null: a new one. False: it is neither */
+  function edit(e: string, item?: Row | null): boolean {
+    if (e === 'events') void (item ? open({ eventId: String(item.id) }) : make());
+    else if (e === 'rulebooks')
+      void open({ sub: 'rulebooks' }).then(() => (stored() ? (item ? editBook(String(item.id)) : newBook(null, 'My rulebook')) : undefined)); // prettier-ignore
+    else return false;
+    return true;
+  }
   // another tab is shown
   function hide() {
     if (!box) return;
@@ -375,7 +383,7 @@ const RallySetupLib = (function (root: any) {
   }
 
   if (typeof RallyResults !== 'undefined') RallyResults.setChampionship(championshipOf);
-  const api_ = { PAGES, has, open, make, render: renderPage, hide, championshipOf };
+  const api_ = { PAGES, has, open, make, edit, render: renderPage, hide, championshipOf };
   root.RallySetup = api_;
   return api_;
 })(typeof window !== 'undefined' ? window : globalThis);

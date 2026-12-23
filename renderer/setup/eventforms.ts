@@ -40,7 +40,7 @@ const EventFormsLib = (function (root: any) {
     const lim = Ev.checkLimits(event.entries, { ...a, entryId }, cfg),
       fit = car && cls ? Ev.checkClass(car, cls, cfg) : null,
       why = [...lim.why, ...(fit && !fit.ok ? [`This car does not fit ${cls!.name}: ${C.fitText(car!, cls)}.`] : [])];
-    return { level: lim.level === 'block' || fit?.level === 'block' ? ('block' as const) : why.length ? ('warn' as const) : null, text: why.join(' ') }; // prettier-ignore
+    return { level: lim.level === 'block' || fit?.level === 'block' ? ('block' as const) : why.length ? ('warn' as const) : null, text: why.join(' '), ask: car ? C.askText(car, cls) : '' }; // prettier-ignore
   }
   const choose = (what: string, rows: readonly Row[], name: (r: Row) => string, find: string, now: string, sub: (r: Row) => string) => {
     const words = find.toLowerCase().split(/\s+/).filter(Boolean),
@@ -78,7 +78,7 @@ const EventFormsLib = (function (root: any) {
         return K.frame({
           eyebrow: event.name,
           title: old ? `Change car ${old.no}` : o.late ? 'Add a late entry' : 'Add an entry',
-          body: `<div class="ru-wb" data-scroll><div class="ru-two">${choose('driver', drivers, Rec.driverName, find.driver, a.driverId, r => (used(r.id).length ? `Entered: car ${used(r.id).map(e => e.no).join(', ')}` : String(r.nickname || '')))}${choose('car', cars, Rec.carName, find.car, a.carId, r => event.classes.find(x => x.id === r.raceClass)?.name || String(r.color || ''))}</div><div class="ss-sheet">${event.classes.length ? K.row('Class', '', K.pick('classId', [...(event.classes.some(x => x.id === a.classId) ? [] : [['', 'Choose a class'] as [string, string]]), ...event.classes.map((x): [string, string] => [x.id, x.name])], a.classId, 'Class')) : ''}${K.row('Car number', 'Leave it empty for the next free number.', K.input('no', a.no ?? '', 'Car number', { hold: next ? String(next) : '' }))}${o.late && event.groups.length ? K.row('Group', missed.length ? `Stage ${missed.join(', ')} ${missed.length === 1 ? 'is' : 'are'} gone for this group: recorded as ${cfg.run.missedStage === 'maxTime' ? 'max time' : cfg.run.missedStage === 'dns' ? 'did not start' : 'not classified'}.` : 'This group has missed nothing yet.', K.pick('groupId', event.groups.map((g): [string, string] => [g.id, `Group ${g.id}`]), a.groupId, 'Group')) : ''}</div>${c.level === 'warn' ? `<p class="ru-warn">${esc(c.text)}</p>` : c.level === 'block' && a.driverId && a.carId ? `<p class="ru-warn rq-red">${esc(c.text)}</p>` : ''}</div>`, // prettier-ignore
+          body: `<div class="ru-wb" data-scroll><div class="ru-two">${choose('driver', drivers, Rec.driverName, find.driver, a.driverId, r => (used(r.id).length ? `Entered: car ${used(r.id).map(e => e.no).join(', ')}` : String(r.nickname || '')))}${choose('car', cars, Rec.carName, find.car, a.carId, r => event.classes.find(x => x.id === r.raceClass)?.name || String(r.color || ''))}</div><div class="ss-sheet">${event.classes.length ? K.row('Class', '', K.pick('classId', [...(event.classes.some(x => x.id === a.classId) ? [] : [['', 'Choose a class'] as [string, string]]), ...event.classes.map((x): [string, string] => [x.id, x.name])], a.classId, 'Class')) : ''}${K.row('Car number', 'Leave it empty for the next free number.', K.input('no', a.no ?? '', 'Car number', { hold: next ? String(next) : '' }))}${o.late && event.groups.length ? K.row('Group', missed.length ? `Stage ${missed.join(', ')} ${missed.length === 1 ? 'is' : 'are'} gone for this group: recorded as ${cfg.run.missedStage === 'maxTime' ? 'max time' : cfg.run.missedStage === 'dns' ? 'did not start' : 'not classified'}.` : 'This group has missed nothing yet.', K.pick('groupId', event.groups.map((g): [string, string] => [g.id, `Group ${g.id}`]), a.groupId, 'Group')) : ''}</div>${c.level === 'warn' ? `<p class="ru-warn">${esc(c.text)}</p>` : c.level === 'block' && a.driverId && a.carId ? `<p class="ru-warn rq-red">${esc(c.text)}</p>` : ''}${'ask' in c && c.ask ? `<p class="rq-hint ru-amb" data-ask>${esc(c.ask)}. The car can be entered; ${cfg.control.scrutineering ? 'scrutineering looks at it' : 'fill it in with the car in the Database'}.</p>` : ''}</div>`, // prettier-ignore
           foot: `${btn('close', 'Cancel', { cls: '' })}${btn('ok', c.level === 'warn' ? (old ? 'Save anyway' : 'Add anyway') : old ? 'Save' : 'Add entry', { cls: 'primary', off: c.level === 'block' ? c.text : false })}` // prettier-ignore
         });
       },
@@ -187,6 +187,8 @@ const EventFormsLib = (function (root: any) {
     event: SF.RallyEvent;
     cfg: SF.RallyCfg;
     entry: SF.RallyEntry;
+    /** the car of the database, to say what is not filled in */
+    car?: Row | null;
   }): Promise<{ items: SF.RallyScrutItem[]; note: string } | null> {
     // prettier-ignore
     const { event, cfg, entry: e } = o,
@@ -214,7 +216,10 @@ const EventFormsLib = (function (root: any) {
             return K.row(i.label, `${C.limitText(event, e, i.field)}${k ? ' · measured before' : ''}`, `${K.input('value|' + i.id, v ?? '', i.label, { hold: i.field === 'rearAxleMm' ? 'mm' : '' })}<span class="${pass === null ? 'rq-dim' : pass ? 'ru-okc' : 'rq-red'}">${pass === null ? 'Not measured' : pass ? 'Pass' : 'Fail'}</span>`); // prettier-ignore
           }
           const p = x?.pass ?? (k ? true : undefined);
-          return K.row(i.label, k ? 'Passed before' : '', K.seg('pass|' + i.id, [['yes', 'Pass'], ['no', 'Fail']], p === undefined ? '' : p ? 'yes' : 'no', i.label)); // prettier-ignore
+          const cls = event.classes.find(c => c.id === e.classId),
+            limit = C.tickText(cls, i.id),
+            open = !!limit.field && !!o.car && Rec.carOf(o.car)[limit.field] === undefined;
+          return K.row(i.label, k ? 'Passed before' : limit.text, K.seg('pass|' + i.id, [['yes', 'Pass'], ['no', 'Fail']], p === undefined ? '' : p ? 'yes' : 'no', i.label), { under: open && p === undefined ? '<span class="ss-desc ru-amb" data-ask>Not filled in on the car: look at it.</span>' : '' }); // prettier-ignore
         };
         return K.frame({
           eyebrow: `Scrutineering · car ${e.no}`,

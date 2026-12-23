@@ -82,6 +82,7 @@ const LibraryCardsLib = (function (root: any) {
         rule: () => 'Inline motors only',
         none: 'Motor: not filled in'
       },
+      motorInlineOrAngled: { icon: 'cog', what: () => 'Motor', rule: () => 'Inline or angled motors', none: 'Motor: not filled in' }, // prettier-ignore
       rtr: {
         icon: 'garage',
         what: v => (v ? 'Ready to run' : 'Kit build'),
@@ -98,7 +99,7 @@ const LibraryCardsLib = (function (root: any) {
       const r = RULE[rule.field],
         e = Ev.eligible(seen, { ...c, rules: [rule] }),
         tone = e.unknown.length ? 'unknown' : e.ok ? 'ok' : 'bad';
-      return `<div class="lib-chk ${tone}">${ico(r?.icon || 'rules', 17)}<span><b>${esc(tone === 'unknown' ? r?.none || rule.field : r ? r.what(seen[rule.field]) : seen[rule.field])}</b><small>${esc(r ? r.rule(rule, cls) : rule.field)}</small></span>${ico(tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'alert', 14)}</div>`; // prettier-ignore
+      return `<div class="lib-chk ${tone}">${ico(r?.icon || 'rules', 17)}<span><b>${esc(tone === 'unknown' ? r?.none || rule.field : rule.field.startsWith('motorInline') ? Rec.MOTOR[Rec.motorOf(car)] : r ? r.what(seen[rule.field]) : seen[rule.field])}</b><small>${esc(r ? r.rule(rule, cls) : rule.field)}</small></span>${ico(tone === 'ok' ? 'check' : tone === 'bad' ? 'x' : 'alert', 14)}</div>`; // prettier-ignore
     });
     return `<div class="lib-chks">${cells.join('') || '<p class="lib-dim">This class has no rules: every car fits.</p>'}</div><p class="lib-quote">Ready-to-run: <b>${rtr ? 'yes' : 'no'}</b>${rtr ? ', so it can win the best ready-to-run award.' : ', so not in the best ready-to-run award.'}</p>`; // prettier-ignore
   }

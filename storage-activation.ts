@@ -223,7 +223,7 @@ async function startup(profile: string, { checkpoint = () => {} }: { checkpoint?
         fs.mkdirSync(seed);
         source = path.join(seed, 'slotforge-rally.json');
         const db = new (require('./db'))(source);
-        db.data.raceclasses = require('./renderer/rallyrecords.js').defaultClasses(); // (SlotForge Rally: the three classes of the default rulebook)
+        db.data.raceclasses = require('./renderer/rallyrecords.js').defaultClasses(); // (SlotForge Rally: its three classes; a database that is there keeps its own)
         db.saveNow();
       }
       const report = await client.migrate(source, path.join(directory, 'copy'));
