@@ -360,6 +360,7 @@ module.exports = [
   ['rallynet.test.js', 'node-test'],
   ['rallycut.test.js', 'node-test'],
   ['phoneservice.test.js', 'node-test'],
+  ['livehome.test.js', 'node-test'],
   ['livehost.test.js', 'node-test'],
   ['hallpeople.test.js', 'node-test'],
   ['rallyart.test.js', 'node-test'],

@@ -277,6 +277,8 @@ declare namespace SF {
     onScreens(f: any): any;
     /** asks 'screens:mine' */
     screenMine(): Promise<any>;
+    /** asks 'screens:next' */
+    screenNext(): Promise<any>;
     /** sends 'screens:shown' */
     screenShown(shown: any): void;
     onScreenSet(f: any): any;

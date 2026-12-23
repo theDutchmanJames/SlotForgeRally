@@ -222,6 +222,8 @@
       rally.here = { view, of, shown };
       tellHere();
     },
+    // (what the page home of a screen says: the next rally, or none)
+    screenNext: () => getJson('/api/next'),
     screenOf: (id: string) => getJson('/api/screen/' + encodeURIComponent(id)),
     // the service card of the car this phone follows
     rallyCard: async (car: string, loop: number, card: unknown): Promise<SF.LiveAnswer> => {

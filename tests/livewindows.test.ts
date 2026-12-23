@@ -263,6 +263,11 @@ test('no rally: what the screen shows then; and it goes on when one opens', () =
   const p = P.create(make({ idle: 'black', playlist: true, items: list }), SIDE);
   assert.deepEqual([p.step(0, null).what, p.step(0, null).layout], ['idle', 'black']);
   assert.deepEqual([p.step(100, frame([{}])).layout, p.step(100, frame([{}])).until], ['rally-hall-overview', 10100]);
+  assert.equal(
+    P.create(make({ idle: 'black', layout: S.HOME }), SIDE).step(0, null).layout,
+    'home',
+    'a screen for Home is Home without a rally'
+  );
 });
 
 // ---- the rally on its way ----

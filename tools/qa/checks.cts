@@ -33,6 +33,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'plugins:guidance' },
   // live screens, widgets and their editors
   { name: 'live-screens', minutes: 15 },
+  { name: 'live-home' },
   { name: 'rally-widgets', minutes: 10 },
   { name: 'rally-4k' },
   { name: 'rally-editor' },

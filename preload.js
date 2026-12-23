@@ -338,6 +338,7 @@ contextBridge.exposeInMainWorld(
     },
     // (a live window: its own settings, and what it shows now)
     screenMine: () => call('screens:mine'),
+    screenNext: () => call('screens:next'), // the next rally, for the page home of a live screen
     screenShown: shown => ipcRenderer.send('screens:shown', shown),
     onScreenSet: f => {
       listeners.screen.add(f);

@@ -4,6 +4,7 @@ import type { register as registerPlugins } from './pluginipc.ts';
 import type { create as createStartupFeedback } from './startup-feedback.ts';
 import type { createCollector, createWatcher } from './perfstats.ts';
 import type { createRallyGuard } from './rally-guard.ts';
+import type { createNext } from './livenext.ts';
 import type { createLiveWindows, createRallyHub, createAsker } from './livewindows.ts';
 import type { BackupModule } from './backup.ts';
 import type { QrModule } from './qr.ts';
@@ -518,6 +519,7 @@ async function applyNetNow() {
     rally: {
       whole: () => rallyHub.whole(),
       screen: (id: string) => liveWindows.screen(id),
+      next: () => liveNext(),
       layout: async (id: string) => require('./renderer/rallyeditor').byId(await records.list('layouts'), id), // (as liveshow.ts finds it)
       paused: () => livePaused,
       pages: () => require('./renderer/screenset').pages(lifecycle.settings().livePages),
@@ -582,6 +584,9 @@ function tellMain(channel: string, ...payload: unknown[]): boolean {
   mainWin.webContents.send(channel, ...payload);
   return true;
 }
+// (what the page home of a live screen says; the rally storage is there after registerRallyHandlers)
+let rallyStorage: { read(kind: string, ...args: unknown[]): Promise<unknown> };
+const liveNext: ReturnType<typeof createNext> = require('./livenext').createNext({ read: (kind: string, ...args: unknown[]) => rallyStorage.read(kind, ...args), openId: () => rallyHub.eventId() }); // prettier-ignore
 let livePaused = false; // (Pause all playlists)
 function createLiveScreens() {
   const L = require('./livewindows'),
@@ -683,6 +688,8 @@ function registerLiveScreenHandlers() {
     return { ...netStatus(), viewers: net.server?.viewers() ?? [], directors: net.server?.directors() ?? 0 };
   });
   // (what a live window asks: its own settings, the rally, full screen, and it says what it shows)
+  // the page home of a live screen: the next rally
+  ipcMain.handle('screens:next', () => liveNext());
   ipcMain.handle('screens:mine', (e: Electron.IpcMainInvokeEvent) => {
     const id = liveWindows.idOf(e.sender);
     return id ? { screen: liveWindows.screen(id), paused: livePaused } : null;
@@ -902,7 +909,7 @@ function registerSessionHandlers() {
 }
 // the rally results (rally-ipc.ts): on the JSON database every channel says that SQLite is needed
 function registerRallyHandlers() {
-  require('./rally-ipc').register({
+  rallyStorage = require('./rally-ipc').register({
     ipcMain,
     getMain: () => mainWin,
     getRuntime: () => sqliteRuntime,

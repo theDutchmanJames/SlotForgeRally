@@ -1,0 +1,89 @@
+// The page "home" of a live screen (livenext.ts, renderer/livehome.ts): which rally it names, its start and countdown, and the club when nothing is planned.
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+type Any = any; // records and frames, as far as this page reads them
+const { createNext } = require('../livenext'),
+  Home = require('../renderer/livehome.js');
+const NOW = new Date(2026, 11, 22, 18, 0).getTime(),
+  at = (h: number, m = 0, day = 22) => new Date(2026, 11, day, h, m).getTime();
+
+function club(list: Any[], open = '') {
+  const asked: string[] = [],
+    box = { now: NOW, open, fail: null as Any };
+  const next = createNext({
+    openId: () => box.open,
+    now: () => box.now,
+    read: async (kind: string, id: Any) => {
+      asked.push(kind);
+      if (box.fail) throw box.fail;
+      if (kind === 'events') return list.map(e => ({ eventId: e.id, simulated: false, state: 'setup', summary: null, ...e }));
+      const e = list.find(x => x.id === id);
+      return e ? { event: { id: e.id, name: e.name, date: e.date, startWall: e.startWall ?? null } } : null;
+    }
+  });
+  return { next, asked, box };
+}
+
+test('the next planned rally: not one of before today, not a finished or a simulated one, and the first of two on a day', async () => {
+  const { next } = club([
+    { id: 'old', name: 'Old', date: '2026-12-20', startWall: at(19, 0, 20) },
+    { id: 'done', name: 'Done', date: '2026-12-22', state: 'final' },
+    { id: 'sim', name: 'Try', date: '2026-12-22', simulated: true },
+    { id: 'late', name: 'Late', date: '2026-12-22', startWall: at(21) },
+    { id: 'early', name: 'Early', date: '2026-12-22', startWall: at(19) },
+    { id: 'far', name: 'Far', date: '2027-01-05' }
+  ]);
+  assert.deepEqual(await next(), { now: NOW, rally: { id: 'early', name: 'Early', date: '2026-12-22', at: at(19) } });
+});
+test('the rally that is open comes first; without a rally there is none; many screens ask the database once', async () => {
+  const c = club([{ id: 'a', name: 'A', date: '2026-12-22' }, { id: 'b', name: 'B', date: '2026-12-30' }], 'b'); // prettier-ignore
+  assert.equal((await c.next()).rally.id, 'b');
+  await Promise.all([c.next(), c.next()]);
+  assert.deepEqual(c.asked, ['event']);
+  c.box.open = '';
+  assert.equal((await c.next()).rally.id, 'a');
+  assert.equal((await club([]).next()).rally, null);
+});
+test('the old JSON database has no rallies; another fault is told, and the next look asks again', async () => {
+  const c = club([{ id: 'a', name: 'A', date: '2026-12-22' }]);
+  c.box.fail = Object.assign(Error('no'), { code: 'RALLY_NEEDS_SQLITE' });
+  assert.equal((await c.next()).rally, null);
+  c.box.fail = Error('broken');
+  c.box.now += 5000;
+  await assert.rejects(c.next(), /broken/);
+  c.box.fail = null;
+  assert.equal((await c.next()).rally.id, 'a');
+});
+
+const planned = { id: 'r', name: 'Winter Night', date: '2026-12-22', at: at(19, 30) },
+  frame = (more: Any = {}) => ({
+    event: { id: 'r', name: 'Winter Night', date: '2026-12-22', state: 'checkin', runs: 0, ...more },
+    slot: null
+  });
+test('before the start the countdown, at the start words, and during and after the rally no countdown', () => {
+  assert.deepEqual(Home.model(null, planned, NOW), { name: 'Winter Night', date: '2026-12-22', at: at(19, 30), line: '' });
+  assert.equal(Home.model(null, planned, at(19, 30)).line, 'The rally is about to start');
+  assert.equal(Home.model(frame(), planned, NOW).at, at(19, 30));
+  assert.equal(Home.model(frame(), { ...planned, id: 'other' }, NOW).at, null);
+  assert.deepEqual([Home.model(frame({ runs: 3 }), planned, NOW).line, Home.model(frame({ state: 'final' }), planned, NOW).line], ['The rally is under way', 'The rally is over']); // prettier-ignore
+  assert.equal(Home.model(null, null, NOW), null);
+});
+test('the numbers of the countdown', () => {
+  const words = (ms: number) => Home.left(NOW + ms, NOW).map((x: string[]) => x.join(' ')).join(' '); // prettier-ignore
+  assert.equal(words(90 * 60000), '01 hours 30 min 00 sec');
+  assert.equal(words(86400000), '24 hours 00 min 00 sec');
+  assert.equal(words(86400000 + 1000), '1 day 00 hours 01 min');
+  assert.equal(words(3 * 86400000 + 5 * 3600000), '3 days 05 hours 00 min');
+  assert.equal(words(400), '00 hours 00 min 01 sec');
+  assert.deepEqual([Home.left(NOW, NOW), Home.left(null, NOW)], [[], []]);
+});
+test('the page: the rally with its start; else the club with its logo, or the mark of the app; a name is only text', () => {
+  const none = { name: '', logo: '', header: '', logoLeft: false },
+    own = { ...none, name: 'Our Club', logo: 'data:image/png;base64,AA' };
+  const page = Home.html(Home.model(null, { ...planned, name: '<b>Night</b>' }, NOW), own);
+  assert.match(page, /&lt;b&gt;Night/);
+  assert.match(page, /Our Club · 22 Dec 2026 · starts at 19:30/);
+  assert.match(page, /lh-left/);
+  assert.match(Home.html(null, own), /lh-logo.*Our Club/);
+  assert.match(Home.html(null, none), /rally-wordmark/);
+});
