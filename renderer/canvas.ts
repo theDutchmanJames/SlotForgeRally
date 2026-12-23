@@ -141,7 +141,8 @@ const LiveCanvas = (() => {
       // One observer per frame, shared by every adapter; callbacks never size
       // synchronously inside ResizeObserver delivery.
       if (typeof ResizeObserver !== 'undefined') {
-        n.observer = new ResizeObserver(() => schedule(n));
+        // (o.onResize: whoever draws the page fits it to its new size, as a live window does, a few widgets per frame)
+        n.observer = new ResizeObserver(() => (o.onResize ? o.onResize(n) : schedule(n)));
         n.observer.observe(n.el);
       }
     }
