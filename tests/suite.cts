@@ -372,4 +372,5 @@ module.exports = [
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],
   ['electronguard.test.js', 'node-test'],
+  ['timingcolours.test.js', 'node-test'],
 ];

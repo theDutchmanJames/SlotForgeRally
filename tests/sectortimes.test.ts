@@ -1,7 +1,6 @@
 'use strict';
-// (2026-12) Sector times from sector sensors (renderer/sectors.ts), the sector cards (allinone.ts)
-// and Timing Colours (frame.ts): hits become sector times at the finish line, hits of another lap are never counted, the bests and colours
-// follow the laps that count, and a widget's own colours reach its style.
+// (2026-12) Sector times from sector sensors (renderer/sectors.ts) and the sector cards (allinone.ts): hits become sector times at the finish line, hits of
+// another lap are never counted, the bests and colours follow the laps that count. (Not in the suite: tests/electronchecks.test.ts.)
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const S = require('../renderer/sectors.js');
@@ -177,16 +176,4 @@ test('the sector cards: tiles in the Timing Colours, the tower in race order, a 
   assert.match(tower, /--aio-lane:#e5484d/);
   assert.match(tower, /aio-sec-c aio-tc-best">1\.300<\/span><span class="aio-sec-c aio-tc-run">…<\/span>/);
   assert.match(A.html('aiosectortower', { tower: true, any: true, status: 'On track', rows: [] }, { sectorlap: false }), /aio-sec-nolap/);
-});
-
-test('Timing Colours: theme colours add nothing; My colours put the four colours (and text that reads on them) on the widget', () => {
-  const F = require('../renderer/frame.js');
-  assert.equal(F.timingColours({}, {}), '');
-  const css = F.timingColours({ appearance: { tcSource: 'custom', tcSlowColor: '#ff8a1f', tcBestColor: 'red;}' } }, {});
-  assert.match(css, /--tc-slow:#ff8a1f;--tc-slow-ink:#0b0d10/);
-  assert.match(css, /--tc-best:#a44bf5;--tc-best-ink:#ffffff/, 'a damaged colour falls back to the default');
-  // the layout's colours, and a widget's own winning over them
-  assert.match(F.timingColours({}, { widgetAppearance: { tcSource: 'custom', tcPbColor: '#00ff00' } }), /--tc-pb:#00ff00/);
-  // setting them keeps a widget's original frame (as Lap Highlights do)
-  assert.equal(F.timingColours({ appearance: { tcSource: 'theme' } }, {}), '');
 });
