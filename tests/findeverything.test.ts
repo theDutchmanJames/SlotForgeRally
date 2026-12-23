@@ -34,7 +34,7 @@ const D = {
   rally: {
     events: [night('n1', 'Club cup', '2026-11-19', 'final'), night('n0', 'Oval night', '2026-10-01', 'final')],
     records: [],
-    bests: [],
+    counts: { drivers: {}, cars: {}, stages: {} },
     rulebooks: [{ id: 'rb', name: 'Club rules' }],
     classes: [],
     rallies: [
@@ -213,7 +213,7 @@ test('rallies in Find: the rallies, rulebooks and classes; what a stage, a drive
     rally = {
       events: [night('n2', 'Night 2', '2026-11-24', 'final'), night('n3', 'Night 3', '2026-12-22', 'running'), night('p', 'Practice', '2026-12-01', 'final', { context: 'practice' })],
       records: [{ ...time, classId: '' }, { ...time, classId: 'modern', className: 'Modern' }],
-      bests: [time],
+      counts: { drivers: { a: { runs: 6, last: time.wall } }, cars: { c1: { runs: 6, last: time.wall } }, stages: { t: { runs: 6, last: time.wall } } }, // prettier-ignore
       rulebooks: [{ id: 'rb', name: 'Winter rules' }],
       classes: [{ id: 'modern', name: 'Modern' }],
       rallies: [{ id: 'n2', rulebook: 'rb', entries: [{ driverId: 'a', carId: 'c1' }], stages: [{ id: 't', name: 'Club Oval' }] }, { id: 'n3', entries: [{ driverId: 'a', carId: 'c1' }], stages: [] }]

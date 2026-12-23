@@ -374,8 +374,25 @@ const MainBar = (() => {
     const ctxOf = () => ({
       titleOf: (e: string, x: SF.RecordBase) => (typeof titleOf === 'function' && state.schema && state.schema[e] ? titleOf(e, x) : x.name)
     });
+    const NONE: SF.RallyCounts = { drivers: {}, cars: {}, stages: {} };
+    // the best times of the driver or the car that is chosen: read when its line stands still for a moment, and kept until Find opens again
+    const times = new Map<string, string[]>();
+    let timesTimer: ReturnType<typeof setTimeout> | undefined;
+    const readTimes = (x: any) => {
+      // any: an item of Find (findindex.ts)
+      clearTimeout(timesTimer);
+      if (reading || !x || !['driver', 'car'].includes(x.kind) || times.has(x.key) || typeof RallyFind === 'undefined') return;
+      const my = gen;
+      timesTimer = setTimeout(async () => {
+        const l = await Promise.resolve(api.rallyBests?.(x.kind === 'driver' ? { driverId: x.id } : { carId: x.id })).catch(() => []);
+        if (my !== gen) return;
+        times.set(x.key, RallyFind.lines(x.kind, l || []));
+        if (box && !box.hidden && res.list[sel]?.key === x.key) box.querySelector('.fd-pv').innerHTML = previewHtml();
+      }, 60);
+    };
     const load = async () => {
       const my = ++gen;
+      times.clear();
       const F = FI();
       if (!F) return;
       reading = true;
@@ -401,17 +418,17 @@ const MainBar = (() => {
         'imagesets'
       ];
       const quiet = <V>(p: Promise<V[]> | undefined) => (p ? p.catch((): V[] => []) : Promise.resolve([] as V[]));
-      const [events, records, bests, rallies, rulebooks, classes, lists, backups] = await Promise.all([
+      const [events, records, counts, rallies, rulebooks, classes, lists, backups] = await Promise.all([
         quiet(api.rallyEvents?.({ context: 'event' })),
         quiet(api.rallyRecords?.({})),
-        quiet(api.rallyBests?.({})),
+        api.rallyCounts ? api.rallyCounts().catch(() => NONE) : NONE,
         ...(['events', 'rulebooks', 'raceclasses'] as SF.Entity[]).map(read),
         Promise.all(names.map(read)),
         api.backupList ? Promise.resolve(api.backupList()).catch(() => null) : null
       ]);
       if (my !== gen) return;
       const D = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
-      if (typeof RallyFind !== 'undefined') D.rally = { events, records, bests, rallies, rulebooks, classes };
+      if (typeof RallyFind !== 'undefined') D.rally = { events, records, counts, rallies, rulebooks, classes };
       const last = backups && (backups.items || backups.list || backups).find((b: SF.BackupEntry) => !b.other); // (not one of another installation)
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
@@ -511,12 +528,13 @@ const MainBar = (() => {
       const x: any = res.list[sel]; // any: an item of Find (findindex.ts)
       if (!x) return '';
       const acts = FI()!.actionsOf(x);
+      const lines: string[] = x.lines || times.get(x.key) || [];
       const big = ['track', 'driver', 'car', 'team', 'rally', 'champ'].includes(x.kind);
       return `${big ? `<div class="fd-pic">${pictureOf(x)}</div>` : ''}<span class="fd-k">${esc(x.kicker || x.w || '')}</span><h3>${esc(x.t)}</h3>${!x.facts && x.sub ? `<p class="fd-sub">${esc(x.sub)}</p>` : ''}${
         x.facts
           ? `<div class="fd-tiles">${x.facts.map(([k, v, c]: string[]) => `<div class="fd-tile"><small>${esc(k)}</small><b${c ? ` class="${c}"` : ''}>${esc(v)}</b></div>`).join('')}</div>`
           : ''
-      }${x.lines && x.lines.length ? `<ol class="fd-lines${x.kind === 'team' ? ' plain' : ''}">${x.lines.map((l: string) => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}<div class="fd-acts" role="group" aria-label="Actions">${acts
+      }${lines.length ? `<ol class="fd-lines${x.kind === 'team' ? ' plain' : ''}">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}<div class="fd-acts" role="group" aria-label="Actions">${acts
         .map(
           (a, i) =>
             `<button type="button" class="fd-act${i === act ? ' on' : ''}" data-act="${i}">${ico(a.icon, 16)}<span>${esc(a.label)}</span><kbd>${i === act ? 'Enter' : 'Tab'}</kbd></button>`
@@ -529,6 +547,7 @@ const MainBar = (() => {
       const list = box.querySelector('.mb-flist');
       list.innerHTML = rowsHtml();
       box.querySelector('.fd-pv').innerHTML = previewHtml();
+      readTimes(res.list[sel]);
       box.querySelector('.fd-msg').textContent = msg;
       box.querySelector('input').setAttribute('aria-activedescendant', res.list.length ? 'mb-fo' + sel : '');
       const s = list.querySelector('.sel');

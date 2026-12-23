@@ -304,7 +304,7 @@ const PracticeRunLib = (function (root: any) {
     }
   }
   const shown = () => !!box && box.isConnected && state.tab === 'practice';
-  const driver = () => PracticeBook.me(lists!) || lists!.drivers[0] || null;
+  const driver = () => PracticeBook.driverOf(lists!);
   const stage = () => lists!.stages.find(s => s.id === at.stageId) || lists!.stages[0] || null;
   function cars(): R[] {
     const d = driver(),
@@ -419,7 +419,7 @@ const PracticeRunLib = (function (root: any) {
     const s = seq;
     try {
       await readRuns();
-      lists!.bests = await api.rallyBests({});
+      lists!.bests = await PracticeBook.bestsOf(driver());
     } catch (e) {
       said = 'The runs could not be read: ' + (e as Error).message;
     }
@@ -579,6 +579,7 @@ const PracticeRunLib = (function (root: any) {
         return again();
       case 'driver':
         await PracticeBook.raceAs(value);
+        if (!lists!.message) lists!.bests = await PracticeBook.bestsOf(driver());
         runGhost = null;
         at.carId = cars()[0]?.id || '';
         at.setup = F.currentSetup(car())?.name || '';

@@ -21,6 +21,7 @@ async function club(state: 'now' | 'final', use: (api: Any) => Promise<void>) {
       rallyStandingsInput: (id: string) => read('standingsInput', id),
       rallyRecords: (o: unknown) => read('records', o),
       rallyBests: (o: unknown) => read('bests', o),
+      rallyCounts: () => read('counts'),
       command: (type: string, body: Any) => rt.client.request('command', { id: require('../sqlite-rally').commandId(type, body.saveKey), type, [type.endsWith('Remove') ? 'remove' : 'save']: body }) // prettier-ignore
     });
   } finally {

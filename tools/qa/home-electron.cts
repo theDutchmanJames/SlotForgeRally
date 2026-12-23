@@ -279,6 +279,34 @@ if (!process.versions.electron) {
         await shots('12-last-week', [1600]);
         await run(`await HallControl.close();`);
         await drop();
+        // a result that comes in while Home is shown: its best time is there without opening Home again, also corrected and taken away
+        await small('Two crews', day(0), `({e,t,t2})=>({stages:[{id:t.id},{id:t2.id}],entries:[e(0,'in'),e(1,'in')]})`);
+        await run(`await HallControl.openStored(qaSmall);await HallControl.session().saved();`);
+        await home();
+        const crew = await run(
+            `const e=HallControl.scene().event;return {stageId:e.stages[0].id,driverId:e.entries[0].driverId,carId:e.entries[0].carId};`
+          ),
+          best = () =>
+            run(
+              `const c=${JSON.stringify(crew)};return Math.min(...HomePage.data().bests.filter(b=>b.now&&b.stageId===c.stageId&&b.driverId===c.driverId&&b.carId===c.carId).map(b=>b.us),9e9);`
+            ),
+          correct = (input: string) =>
+            run(
+              `const s=HallControl.session(),r=s.hall.runs().find(r=>r.entryId==='e1'&&r.stage===1);const o=s.take(s.hall.correct(r.runId,${input},s.ctx()));if(o.error)throw Error(o.error);`
+            ),
+          was = await best();
+        assert.ok(was > 5e6, 'the time that is typed is faster');
+        await run(
+          `window.qaPage=document.querySelector('.rm');const s=HallControl.session(),o=s.take(s.hall.typeTimes([{entryId:'e1',stage:1,us:5e6}],'timeCard','stopwatch',s.ctx()));if(o.error)throw Error(o.error);`
+        );
+        await until(async () => (await best()) === 5e6, 'the new best time on Home');
+        await correct(`{kind:'editTime',value:{us:6e6},reason:'stopwatch'}`);
+        await until(async () => (await best()) === 6e6, 'the corrected best time on Home');
+        await correct(`{kind:'setStatus',value:'EXC',reason:'wrong axle'}`);
+        await until(async () => (await best()) === was, 'the best time of before on Home');
+        assert.ok(await run(`return qaPage===document.querySelector('.rm');`), 'Home was not opened again');
+        await run(`await HallControl.close();`);
+        await drop();
         await small('Nobody left', day(3), `({e})=>({entries:[e(0,'wd'),e(1,'wd')]})`);
         await has('#rm-start', 'Nobody left', 'Every car is withdrawn');
         await drop();

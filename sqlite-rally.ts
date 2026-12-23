@@ -900,18 +900,20 @@ function records(s: Store, o: { stageId?: string; classId?: string; history?: bo
   for (const r of best.values()) r.current = true;
   return o.history ? rows : rows.filter((r: SF.RallyRecordRow) => r.current);
 }
-function bests(s: Store, o: { context?: string; driverId?: string; carId?: string; stageId?: string; top?: boolean }): SF.RallyBestRow[] {
+function bests(s: Store, o: SF.RallyBestsRequest): SF.RallyBestRow[] {
   const w = where([['context', o.context], ['driverId', o.driverId], ['carId', o.carId], ['stageId', o.stageId]]), // prettier-ignore
+    // (the index on driver and car finds their runs: the others are not read)
+    crews = o.crews ? " AND (driverId,carId) IN (SELECT value->>'driverId',value->>'carId' FROM json_each(?))" : '',
     lap = lapLengths(s),
     out = new Map<string, SF.RallyBestRow>();
   const rows = s
     .statement(
       `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
         SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant,lapM) runs FROM (SELECT *,${LAP_M} lapM FROM rally_runs)
-        WHERE bestUs IS NOT NULL${w.sql} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
+        WHERE bestUs IS NOT NULL${w.sql}${crews} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
        ) WHERE place=1 ORDER BY stageId,variant,us`
     )
-    .all(...w.args);
+    .all(...w.args, ...(o.crews ? [JSON.stringify(o.crews)] : []));
   // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
   for (const { stage, ...r } of rows) {
     r.lapM ??= lap(r.eventId, stage);
@@ -939,6 +941,19 @@ function bests(s: Store, o: { context?: string; driverId?: string; carId?: strin
       for (const k of keys) seen.add(k);
       return first;
     });
+}
+/** how many runs with a time there are, and when the last one was */
+function counts(s: Store): SF.RallyCounts {
+  const of = (column: string) =>
+    Object.fromEntries(
+      s
+        .statement(
+          `SELECT ${column} id,count(*) runs,max(coalesce(wall,acceptedAt,0)) last FROM rally_runs WHERE bestUs IS NOT NULL GROUP BY ${column}`
+        )
+        .all()
+        .map(({ id, ...n }: any) => [id, n])
+    );
+  return { drivers: of('driverId'), cars: of('carId'), stages: of('stageId') };
 }
 const onLength = (lapM: number | null, now: number | null) => lapM === null || now === null || Math.abs(lapM - now) < 0.0015;
 // The length of a lap of a stage today: what the Database says, else that of the last rally run on it (a deleted stage, or one without a length)
@@ -1165,6 +1180,8 @@ function read(s: WorkingStore, kind: unknown, args: unknown[]): unknown {
         return records(s, q.o);
       case 'bests':
         return bests(s, q.o);
+      case 'counts':
+        return counts(s);
       case 'runs':
         return runPage(s, q.o);
       case 'home':

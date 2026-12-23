@@ -31,7 +31,7 @@ const MyRacingLib = (function (root: any) {
     runsHere: Row[] = [], // what the page shows now
     seq = 0;
   const shown = () => !!box && box.isConnected && state.tab === 'database' && state.sub === sub;
-  const driver = (): R | null => (lists ? B.me(lists) || lists.drivers[0] || null : null);
+  const driver = (): R | null => (lists ? B.driverOf(lists) : null);
   const classOf = (c: R) => B.classOf(lists!, c);
   const carById = (id: string) => lists!.cars.find(c => c.id === id) || null;
   const colorsOf = (c: R) => GarageLooks.of(c.id).colors || (c.colour ? [c.colour] : undefined);

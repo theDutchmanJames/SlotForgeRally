@@ -11,7 +11,8 @@ const RallyFindLib = (function (root: any) {
   interface Lists {
     events: readonly SF.RallyEventRow[];
     records: readonly SF.RallyRecordRow[];
-    bests: readonly SF.RallyBestRow[];
+    /** the runs with a time of every driver, car and stage */
+    counts: SF.RallyCounts;
     rulebooks: readonly Rec[];
     classes: readonly Rec[];
     /** the records of the rallies: their entries and stages */
@@ -94,7 +95,7 @@ const RallyFindLib = (function (root: any) {
     if (kind === 'track') {
       const s = Records.stageOf(x, 1),
         r = overall(D).filter(y => y.stageId === x.id).sort((a, b) => b.wall - a.wall)[0], // prettier-ignore
-        n = D.bests.filter(b => b.stageId === x.id).reduce((a, b) => a + b.runs, 0),
+        n = D.counts.stages[x.id]?.runs || 0,
         length = s.lengthM ? `${s.lengthM} m` : '';
       return {
         kind,
@@ -105,11 +106,9 @@ const RallyFindLib = (function (root: any) {
       };
     }
     const key = kind === 'driver' ? 'driverId' : 'carId',
-      mine = D.bests.filter(b => b[key] === x.id),
-      runs = mine.reduce((a, b) => a + b.runs, 0),
+      { runs, last } = (kind === 'driver' ? D.counts.drivers : D.counts.cars)[x.id] || { runs: 0, last: 0 },
       held = overall(D).filter(r => r[key] === x.id),
-      nights = D.rallies.filter(r => ids(r.entries, key).includes(x.id)).length,
-      last = Math.max(0, ...mine.map(b => b.wall));
+      nights = D.rallies.filter(r => ids(r.entries, key).includes(x.id)).length;
     return {
       kind,
       sub: join([
@@ -119,10 +118,13 @@ const RallyFindLib = (function (root: any) {
         held.length > 0 && plural(held.length, 'stage record')
       ]),
       facts: [['Rallies', nights], ['Stage runs', runs], ['Stage records', held.length, 'p'], ['Last run', last ? T.day(new Date(last).toLocaleDateString('sv-SE')) : '–']], // prettier-ignore
-      lines: mine.slice(0, 6).map(b => `${b.stageName} ${T.time(b.us)} · ${kind === 'driver' ? b.carName : b.driverName}`),
       kicker: kind === 'driver' ? 'Driver' : 'Slotcar'
     };
   }
+
+  /** the best times under a driver or a car that is chosen in the list (mainbar.ts reads them then) */
+  const lines = (kind: 'driver' | 'car', bests: readonly SF.RallyBestRow[]) =>
+    bests.slice(0, 6).map(b => `${b.stageName} ${T.time(b.us)} · ${kind === 'driver' ? b.carName : b.driverName}`);
 
   /** the pages of Hall Control (open: a rally is on) and of Results */
   function pages(open: boolean, runs: boolean, results: readonly (readonly string[])[]): Entry[] {
@@ -149,7 +151,7 @@ const RallyFindLib = (function (root: any) {
     { id: 'practice', t: 'Practice run', w: 'Home', icon: 'timing', words: ['training', 'warm-up', 'practise', 'ghost', 'solo'] }
   ];
 
-  const api = { entries, facts, pages, actions };
+  const api = { entries, facts, lines, pages, actions };
   root.RallyFind = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;
