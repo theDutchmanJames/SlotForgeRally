@@ -44,6 +44,8 @@ declare namespace SF {
     label: string;
     classPos: number | null;
     totalUs: number;
+    /** how the rulebook of that rally writes a total */
+    timing: Pick<RallyCfg['timing'], 'dp' | 'display' | 'longTimes'>;
     gapUs: number | null;
     runs: number;
     stageWins: number;

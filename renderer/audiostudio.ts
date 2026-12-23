@@ -82,7 +82,7 @@ function audioValueExample(box: HTMLElement, select: HTMLSelectElement) {
   const el = box.querySelector(`[data-audio-value-example="${select.dataset.audioValue}"]`);
   if (el)
     el.textContent = select.value
-      ? 'Example: ' + ((Announcer.SAMPLE as Record<string, string>)[select.value] ?? 'Depends on race data')
+      ? 'Example: ' + ((Announcer.SAMPLE as Record<string, string>)[select.value] ?? 'Depends on the rally')
       : 'No values are available for this call.';
 }
 // (2.4.0) an icon for every subject of the race calls (the names of AudioCalls.category)
@@ -348,14 +348,14 @@ function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
         if (vars.length)
           main.insertAdjacentHTML(
             'beforeend',
-            `<div class="cue-vars" role="group" aria-label="Race values"><span>Insert</span>${own
+            `<div class="cue-vars" role="group" aria-label="Values"><span>Insert</span>${own
               .map(
                 (k: string) =>
                   `<button type="button" class="cue-var" data-audio-insert="${key}:${k}" title="${esc((Announcer.VARS as Record<string, string>)[k] || k)} · e.g. ${esc(String((Announcer.SAMPLE as Record<string, string>)[k] ?? ''))}">{${esc(k)}}</button>`
               )
               .join(
                 ''
-              )}<label class="cue-more-vars"><select data-audio-value="${key}" aria-label="More race values">${vars.map(k => `<option value="${k}">{${k}} · ${esc((Announcer.VARS as Record<string, string>)[k] || k)}</option>`).join('')}</select></label><button type="button" class="btn sm ghost" data-audio-insert-selected="${key}">Insert</button><small data-audio-value-example="${key}"></small></div>`
+              )}<label class="cue-more-vars"><select data-audio-value="${key}" aria-label="More values">${vars.map(k => `<option value="${k}">{${k}} · ${esc((Announcer.VARS as Record<string, string>)[k] || k)}</option>`).join('')}</select></label><button type="button" class="btn sm ghost" data-audio-insert-selected="${key}">Insert</button><small data-audio-value-example="${key}"></small></div>`
           );
       }
       const condition = existing.find(el => el.dataset.condKey === key);
@@ -388,7 +388,7 @@ function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
     const conds = (d.calls[c.id].lines || []).some((l: SF.AudioLine) => l && l.only && Object.keys(l.only).length);
     foot.insertAdjacentHTML(
       'beforeend',
-      `<small>${lines.length > 1 ? `One ${ambient ? 'file' : 'line'} is picked at random each time, so the race does not sound the same.` : lines.length ? (ambient ? 'Add more files for variety.' : 'Add more lines for variety: one is picked at random each time.') : ambient ? 'Nothing plays until a file is added.' : 'Nothing is said until a line is added.'}${conds ? ' A line with “Only when” is used first when it matches.' : ''}</small>`
+      `<small>${lines.length > 1 ? `One ${ambient ? 'file' : 'line'} is picked at random each time, so the rally does not sound the same.` : lines.length ? (ambient ? 'Add more files for variety.' : 'Add more lines for variety: one is picked at random each time.') : ambient ? 'Nothing plays until a file is added.' : 'Nothing is said until a line is added.'}${conds ? ' A line with “Only when” is used first when it matches.' : ''}</small>`
     );
     says.appendChild(foot);
     // the options of an ambient sound (volume, start after, played for…) under its files

@@ -68,9 +68,18 @@ const StageSourcesLib = (function (root: any) {
 
   // ---- a stage and its source ----
   const mapOf = (settings: Settings | null | undefined): Map => settings?.stageSources || {};
-  const sourceOf = (s: Pick<SF.RallyStage, 'id'>, settings: Settings | null | undefined): SF.StageSource | null => {
+  const sourceOf = (
+    s: Pick<SF.RallyStage, 'id'> & { reversed?: true; splits?: number },
+    settings: Settings | null | undefined
+  ): SF.StageSource | null => {
     const x = mapOf(settings)[s.id];
-    return x && x.device ? x : provider.fallback?.(s) || null; // (without a device it only keeps a key)
+    if (!x || !x.device) return provider.fallback?.(s) || null; // (without a device it only keeps a key)
+    return s.reversed ? { ...x, roles: x.roles.map(r => ({ ...r, role: turned(r.role, s.splits || 0) })) } : x;
+  };
+  // the other way round the finish beam starts the clock, and the last split is the first one
+  const turned = (role: SF.RallyRole, splits: number): SF.RallyRole => {
+    const k = role.startsWith('split') ? Number(role.slice(5)) : 0;
+    return role === 'start' ? 'finish' : role === 'finish' ? 'start' : k && k <= splits ? (`split${splits + 1 - k}` as SF.RallyRole) : role;
   };
   // the same way of timing a stage (its key and its last test aside)
   const wayOf = (x: SF.StageSource | null) =>

@@ -8,8 +8,8 @@ const AppSettingsPage = (() => {
       icon: 'custom',
       pills: ['Share collections', 'Versioned library', 'Editable copies'],
       description:
-        'Install collections of layouts, widgets, media, themes and existing Race System presets. Add editable copies when you want to use them.',
-      help: 'Packs are a library of content. Enabling a pack never changes a running race or automatically applies its theme.',
+        'Install collections of layouts, widgets, media, themes and game system presets. Add editable copies when you want to use them.',
+      help: 'Packs are a library of content. Enabling a pack never changes a rally that is running or automatically applies its theme.',
       sections: [
         ['installed', 'Installed packs', 'Browse and use content', 'custom'],
         ['install', 'Install or update', 'Review a local pack file', 'database'],

@@ -18,6 +18,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'rally-setup', minutes: 15 },
   { name: 'game-rules', minutes: 15 },
   { name: 'hall', minutes: 15 },
+  { name: 'hall-rules', minutes: 15 },
   { name: 'service', minutes: 15 },
   { name: 'results', minutes: 15 },
   { name: 'practice', minutes: 15 },
@@ -45,7 +46,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'chart-styles' },
   { name: 'lap-highlights' },
   { name: 'lane-style' },
-  { name: 'share-picture' },
+  { name: 'share-picture', minutes: 15 },
   // sound, settings, help
   { name: 'audio' },
   { name: 'microphone' },

@@ -87,10 +87,12 @@ const RallyStandingsLib = (function (root: any) {
   const inIt = (event: Ev) => event.entries.filter(e => e.checkIn !== 'notYet');
   // a driver who did not come and has not driven anything: in no list before the first run of the rally, and last, without a place, after it
   const absent = (e: SF.RallyEntry, rs: readonly Result[]) => e.checkIn === 'dns' && !rs.some(r => r.entryId === e.entryId && Rot.isRun(r));
+  const club = (v: string | undefined) => (v || '').trim().toLowerCase(); // (typed by hand: capitals say nothing)
   const matches = (e: SF.RallyEntry, f: SF.RallyFilter = {}) =>
     (!f.classId || e.classId === f.classId) &&
     (!f.groupId || e.groupId === f.groupId) &&
     (!f.tag || e.tags.includes(f.tag)) &&
+    (!f.club || club(e.club) === club(f.club)) &&
     (!f.rtr || e.rtr);
   const excluded = (rs: readonly Result[]) => new Set(rs.filter(r => r.status === 'EXC').map(r => r.entryId));
 
@@ -549,7 +551,7 @@ const RallyStandingsLib = (function (root: any) {
     return list
       .filter(a => a.on)
       .map(a => {
-        const f: SF.RallyFilter = { classId: a.filter.classId, tag: a.filter.tag, rtr: a.filter.rtr };
+        const f: SF.RallyFilter = { classId: a.filter.classId, tag: a.filter.tag, club: a.filter.club, rtr: a.filter.rtr };
         const rows = standings(event, rs, cfg, { filter: f }).rows.filter(r => r.pos !== null),
           stages = event.stages
             .filter(s => (!a.filter.stage || s.stage === a.filter.stage) && (!a.filter.surface || s.surface === a.filter.surface))

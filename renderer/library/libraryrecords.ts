@@ -185,7 +185,7 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
           const w = mine.find(e => e.classId === c.id && e.classPos === 1);
           return w ? [`${L.badge(a.classes.find(x => x.id === c.id) || c)} ${esc(w.driverName)}`] : [];
         });
-      return `<tr><td><button type="button" class="lib-link" data-event="${esc(d.event.id)}">${esc(d.event.name)}<small>${esc(T.day(d.event.date, true))}</small></button></td><td><span class="lib-ready${d.final ? '' : ' off'}">${d.final ? 'Final' : d.event.state === 'provisional' ? 'Provisional' : d.event.state === 'running' ? 'Running' : 'Not final'}</span></td><td class="lib-n">${d.event.entries.length}</td><td class="lib-n">${d.event.stages.length}</td><td>${first ? `${d.final ? '<b>' : ''}${esc(first.driverName)}${d.final ? '</b>' : ''}<small>${esc(first.carName)}${d.final ? '' : ' leads'}</small>` : '–'}</td><td class="lib-n">${first ? U.fmtTotal(first.totalUs) : '–'}</td><td class="lib-winners">${d.final ? winners.join('<br>') : '–'}</td></tr>`; // prettier-ignore
+      return `<tr><td><button type="button" class="lib-link" data-event="${esc(d.event.id)}">${esc(d.event.name)}<small>${esc(T.day(d.event.date, true))}</small></button></td><td><span class="lib-ready${d.final ? '' : ' off'}">${d.final ? 'Final' : d.event.state === 'provisional' ? 'Provisional' : d.event.state === 'running' ? 'Running' : 'Not final'}</span></td><td class="lib-n">${d.event.entries.length}</td><td class="lib-n">${d.event.stages.length}</td><td>${first ? `${d.final ? '<b>' : ''}${esc(first.driverName)}${d.final ? '</b>' : ''}<small>${esc(first.carName)}${d.final ? '' : ' leads'}</small>` : '–'}</td><td class="lib-n">${first ? U.fmtTotal(first.totalUs, first.timing) : '–'}</td><td class="lib-winners">${d.final ? winners.join('<br>') : '–'}</td></tr>`; // prettier-ignore
     });
     const table = rows.length
       ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr><th>Rally</th><th>Result</th><th class="lib-n">Entries</th><th class="lib-n">Stages</th><th>Winner</th><th class="lib-n">Total</th><th>Class winners</th></tr></thead><tbody data-parts="10">${rows.join('')}</tbody></table></div>`
@@ -207,6 +207,7 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
       ...(t.drivers ? [{ id: 'drivers', name: 'Drivers', season: t.drivers }] : []),
       ...(t.classes ? Object.entries(t.classes).map(([id, season]) => ({ id: 'class:' + id, name: name(id), season })) : []),
       ...(t.juniors?.rows.length ? [{ id: 'juniors', name: 'Juniors', season: t.juniors }] : []),
+      ...t.tags.filter(x => x.season.rows.length).map(x => ({ id: 'tag:' + x.tag, name: x.label, season: x.season })),
       ...(t.teams ? [{ id: 'teams', name: 'Teams', season: t.teams }] : [])
     ];
   }
@@ -225,7 +226,7 @@ td b{font:700 12pt "SF Roboto Mono",monospace}td.g b{color:#8a5a00}small{display
     // prettier-ignore
     const rec = o.champs.find(c => c.id === o.id) || o.champs[0];
     if (!rec) return `<div class="rh lib">${L.empty('championship', 'No championship yet', 'Make one in Rally Setup, with a round for each rally.', '<button type="button" class="btn primary" data-do="champs">Open Championships</button>')}</div>`; // prettier-ignore
-    const c = b.championship(rec, o.rulebooks),
+    const c = b.championship(rec, o.rulebooks, o.teams),
       tables = tablesOf(c, o.classes),
       t = tables.find(x => x.id === o.table) || tables[0],
       who = (id: string) => String((t?.id === 'teams' ? c.champ.teams?.find(x => x.id === id)?.name || o.teams.find(x => x.id === id)?.name : o.drivers.find(x => x.id === id)?.name || b.entries.find(e => e.driverId === id)?.driverName) || 'Somebody who is gone'); // prettier-ignore

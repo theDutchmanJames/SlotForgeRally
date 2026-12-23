@@ -846,7 +846,7 @@ const PerfLib = (function (root: typeof globalThis) {
         const dfn = m.database.file;
         if (!dfn.on && dfn.maxMs >= 150)
           n.push(
-            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a driver, a car, a race setup or a finished race writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > General > Performance) and the core can go on while the file is written.`
+            `Saving the whole database (${sizeText(dfn.bytes)}) took up to ${f0(dfn.maxMs)} ms, and the core waits for it. Settings are written apart and in the background; a change to a driver, a car, a rulebook or a finished race writes the whole file. Switch on 'Save changes to the database in the background' (App Settings > General > Performance) and the core can go on while the file is written.`
           );
         if (dfn.on && dfn.bgMaxMs >= 100)
           n.push(
@@ -861,7 +861,7 @@ const PerfLib = (function (root: typeof globalThis) {
     }
     if (m) {
       if (m.windows.some((w: SF.PerfWindow) => w.live))
-        n.push('The Live Race window is open: it draws the timing page a second time, in a process of its own.');
+        n.push('A live window is open: it draws the timing page a second time, in a process of its own.');
       const big = m.stalls.filter((s: { at: number; ms: number }) => s.ms >= 500).pop();
       if (big) n.push(`The core of the app was stuck for ${big.ms} ms at ${clockText(big.at)}.`);
     }
@@ -893,7 +893,7 @@ const PerfLib = (function (root: typeof globalThis) {
           n.push(`The memory of the app grew from ${a.memMB} MB to ${b.memMB} MB during the race.`);
       }
       if (r.fps !== null && r.fps < 25) n.push(`The window draws ${r.fps} frames a second: it looks jerky below about 30.`);
-      if (r.updateLoad !== null && r.updateLoad > 10) n.push(`The race screen spends ${f0(r.updateLoad)}% of the time on its updates.`);
+      if (r.updateLoad !== null && r.updateLoad > 10) n.push(`The live screen spends ${f0(r.updateLoad)}% of the time on its updates.`);
       if (r.longCount) n.push(`The window was stuck ${r.longCount} time(s) in the last ten seconds, the longest ${r.longMax} ms.`);
     }
     return n;
@@ -962,7 +962,7 @@ const PerfLib = (function (root: typeof globalThis) {
       L.push('', `Windows (${m.windows.length} open):`);
       m.windows.forEach((w: SF.PerfWindow) =>
         L.push(
-          `  ${w.title || 'untitled'}${w.live && !/live race/i.test(w.title) ? ' [Live Race]' : ''}: ${w.cpu === null ? 'CPU unknown' : 'CPU ' + f0(w.cpu) + '%'}, ${w.memMB === null ? 'memory unknown' : w.memMB + ' MB'}${w.shares ? ' (one process for both windows)' : ''}${w.visible ? '' : ', hidden'}${w.minimized ? ', minimized' : ''}${w.focused ? ', in front' : ''}`
+          `  ${w.title || 'untitled'}${w.live && !/live/i.test(w.title) ? ' [Live screen]' : ''}: ${w.cpu === null ? 'CPU unknown' : 'CPU ' + f0(w.cpu) + '%'}, ${w.memMB === null ? 'memory unknown' : w.memMB + ' MB'}${w.shares ? ' (one process for both windows)' : ''}${w.visible ? '' : ', hidden'}${w.minimized ? ', minimized' : ''}${w.focused ? ', in front' : ''}`
         )
       );
     }
@@ -1031,14 +1031,14 @@ const PerfLib = (function (root: typeof globalThis) {
         `Big pictures in the widgets as short links (1.60.6): ${extra.links.on ? 'on' : 'off'}${extra.links.on ? `, ${f0(extra.links.count)} kept, ${f1((Number(extra.links.bytes) || 0) / 1e6)} MB${readyText(extra.links.ready)}` : ''}`
       );
     if (extra.race)
-      L.push(`Race screen: ${text(extra.race.name, 60) || 'open'}, ${f0(extra.race.widgets)} widgets, ${f0(extra.race.lanes)} lanes`);
-    else L.push('Race screen: not open');
+      L.push(`Live screen: ${text(extra.race.name, 60) || 'open'}, ${f0(extra.race.widgets)} widgets, ${f0(extra.race.lanes)} lanes`);
+    else L.push('Live screen: not open');
     if (r) {
       L.push(
         `Frames: ${r.fps === null ? 'measuring' : r.fps + ' a second'}, slowest frame ${r.slowest === null ? '–' : r.slowest + ' ms'} (last ${f0(Math.min(10, r.seconds))} seconds)`
       );
       L.push(
-        `Screen updates: ${r.updateAvg === null ? 'none (no race running)' : `${f0(r.updates)} a second, ${f1(r.updateAvg)} ms each, slowest ${f1(r.updateMax)} ms, ${f1(r.updateLoad)}% of the time`}`
+        `Screen updates: ${r.updateAvg === null ? 'none (nothing is running)' : `${f0(r.updates)} a second, ${f1(r.updateAvg)} ms each, slowest ${f1(r.updateMax)} ms, ${f1(r.updateLoad)}% of the time`}`
       );
       L.push(`Window stuck (long tasks over 50 ms): ${r.longCount} time(s), longest ${r.longMax} ms`);
       L.push(`Writes to the page left out because the value was the same: ${r.skipped === null ? '–' : f0(r.skipped) + ' a second'}`);

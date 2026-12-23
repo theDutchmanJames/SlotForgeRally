@@ -9,6 +9,9 @@ function renderPadSettings(box: any) {
     <div class="field" style="max-width:520px"><label for="pad-time">Seconds of a penalty</label>
       <input id="pad-time" type="text" inputmode="decimal" autocomplete="off" data-padlist="time" value="${esc(AdjustPad.listText(AdjustPad.valuesOf(state.settings || {}, g.id)))}" aria-describedby="pad-time-hint">
       <span class="muted hint" id="pad-time-hint">Up to ${AdjustPad.MAXV} values, separated by commas. ${g.whole ? 'Whole numbers.' : 'Use a dot for decimals (a comma also works: 0,5).'} The standard is ${esc(AdjustPad.listText(g.defaults))}.</span></div>
+    <div class="field" style="max-width:520px"><label for="pad-champ">Championship points</label>
+      <input id="pad-champ" type="text" inputmode="decimal" autocomplete="off" data-padlist="champ" value="${esc(AdjustPad.listText(AdjustPad.valuesOf(state.settings || {}, 'champ')))}" aria-describedby="pad-champ-hint">
+      <span class="muted hint" id="pad-champ-hint">The Director can give or take these in a round of a championship: in Results, and on the Director page when its button is on. The standard is ${esc(AdjustPad.listText(AdjustPad.byId('champ')!.defaults))}.</span></div>
     <div class="row"><button type="button" class="btn" id="pad-reset">All steps back to the standard values</button></div>
     </section>
     <section data-settings-group="reasons"><h3>Reasons</h3><p class="muted" style="max-width:70ch">Every correction needs a reason. These are offered as buttons; another one can always be typed. One on a line, at most 12. An empty field has the usual ones again.</p>
@@ -37,9 +40,10 @@ function renderPadSettings(box: any) {
     if (await hallChoice(ev.target as HTMLElement)) return;
     const inp = ev.target && ev.target.closest ? ev.target.closest('[data-padlist]') : null;
     if (!inp) return;
-    const list = AdjustPad.clean(g.id, inp.value);
+    const of = AdjustPad.byId(inp.dataset.padlist)!,
+      list = AdjustPad.clean(of.id, inp.value);
     inp.value = AdjustPad.listText(list); // (what is kept: sorted, without doubles and mistakes)
-    state.settings = await api.setSettings({ [g.key]: list });
+    state.settings = await api.setSettings({ [of.key]: list });
   };
   box.onclick = async (ev: MouseEvent & { target: Element }) => {
     const b = ev.target?.closest?.('button') as HTMLElement | null;
@@ -55,7 +59,7 @@ function renderPadSettings(box: any) {
       return renderPadSettings(box);
     }
     if (b?.id !== 'pad-reset') return;
-    state.settings = await api.setSettings({ [g.key]: g.defaults.slice() });
+    state.settings = await api.setSettings(Object.fromEntries([g, AdjustPad.byId('champ')!].map(x => [x.key, x.defaults.slice()])));
     renderPadSettings(box);
   };
 }

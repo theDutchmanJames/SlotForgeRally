@@ -58,6 +58,27 @@ test('the bar and the rotation at 20:43', () => {
   has(plain(Rot.html(sc)), 'Slot 4 of 5 · 20:30–20:55 · 25 min per stage', 'Group C car 2 of 4', 'Free this slot', 'Next slot: Group D at 21:00', 'Group D car 2 of 4 · 4 min late', 'Group A car 4 of 7', 'Group B car 4 of 7'); // prettier-ignore
   has(plain(Rot.table(sc)), '20:30–20:55 Group C free Group D Group A Group B');
 });
+test('the bar names a break and counts down to the next slot', () => {
+  const { s } = session(),
+    sc = s.scene(3),
+    Plan = require('../renderer/rally/rotation.js'),
+    // three minutes after slot 4 (20:30–20:55): a changeover of so many minutes, and the break
+    at = (breaks: Any[]) => {
+      const event = { ...sc.event, breaks },
+        wall = Plan.slotTimes(event, 4, sc.cfg).endWall + 3 * 60000,
+        now = { ...sc, event, view: { ...sc.view, wall, clock: Plan.slotClock(event, sc.cfg, wall, 4) } };
+      return [plain(Bar.html(now)), Bar.liveValues(now, now.view.nowUs).slot];
+    },
+    toNext = (min: number) => `${sc.cfg.groups.changeoverMin + min - 3}:00`;
+  const [dinner, left] = at([{ afterSlot: 4, min: 30, name: 'Dinner <b>' }]);
+  has(dinner, 'Dinner &lt;b&gt;, then slot 5');
+  assert.equal(left, toNext(30));
+  has(at([{ afterSlot: 4, min: 15, name: '' }])[0], 'Break, then slot 5');
+  // no break here: as it was
+  const [none, since] = at([{ afterSlot: 5, min: 30, name: 'Dinner' }]);
+  has(none, 'Slot 4 is over');
+  assert.equal(since, '3:00');
+});
 test('one stage in focus', () => {
   const { s } = session(),
     sc = s.scene(4),

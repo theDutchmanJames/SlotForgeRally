@@ -9,6 +9,9 @@ declare namespace SF {
     classId: string;
     group: string | null;
     junior: boolean;
+    /** the driver's own tags without 'junior' ('newcomer', 'veteran'); left out: none */
+    tags?: string[];
+    club?: string;
     rtr: boolean;
     /** the driver's other car has a lower number */
     second: boolean;
@@ -277,7 +280,7 @@ declare namespace SF {
     rev: number;
     /** the app clock and the wall clock at the same moment */
     at: { us: number; wall: number };
-    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
+    timing: { dp: number; display: 'round' | 'truncate'; longTimes: 'clock' | 'seconds'; clockFromMin?: number; /** the hall's own time, minutes from UTC (0 when left out): a phone shows the times of the hall */ zoneMin?: number }; // prettier-ignore
     event: {
       id: string;
       name: string;
@@ -292,6 +295,9 @@ declare namespace SF {
       runsOf: number;
       /** the planned end of the last slot */
       endWall: number | null;
+      /** when the first car was called (null: not yet), and when every run had a result */
+      startWall?: number | null;
+      overWall?: number | null;
       powerStage: number | null;
       practiceLaps: number;
       simulated: boolean;
@@ -369,6 +375,8 @@ declare namespace SF {
     pads: DirectorPad[];
     /** the seconds on the buttons of a penalty */
     steps: number[];
+    /** the championship points on the buttons of Points */
+    pointSteps?: number[];
     reasons: Record<'time' | 'penalty' | 'void' | 'dnf', string[]>;
     notes: HallNoteWord[];
   }
@@ -515,6 +523,10 @@ declare namespace SF {
     layout: WidgetLayout;
     /** the run and hall buttons work here (the main window, the password Director page) */
     commands: boolean;
+    /** the picture sets of the club (none in a browser) */
+    imageSets?: unknown[];
+    /** the sample rally of an editor: the pictures of a set are shown in turn */
+    sample?: boolean;
   }
   interface RallyContent {
     html: string;
@@ -530,6 +542,9 @@ declare namespace SF {
     ownTitle?: boolean;
   }
   interface WidgetLayout {
+    /** the picture sets its class badges and stage pictures come from (their ids; none: as the Database has them) */
+    classSet?: string;
+    stageSet?: string;
     /** a rally layout: for the whole hall, or for one stage */
     scope?: 'stage' | 'hall';
   }
@@ -544,7 +559,7 @@ declare namespace SF {
     key: string;
     label: string;
     group: string;
-    kind: 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'place' | 'yes';
+    kind: 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'since' | 'place' | 'yes';
     /** stage: of a stage and the car on it; event: of the whole event */
     scope: 'stage' | 'event';
     /** a car has it without a stage: it can be a cell of a leaderboard row */

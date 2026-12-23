@@ -85,12 +85,13 @@ const RallyRecordsLib = (function (root: any) {
       n
     );
   }
-  /** what makes the times of a stage comparable, 'lapLoop/3/standing' (type, laps, start): records are kept per variant */
+  /** what makes the times of a stage comparable, 'lapLoop/3/standing' (type, laps, start; '/reverse' the other way round): records are kept per variant */
   const variantOf = (cfg: SF.RallyStageCfg) =>
     [
       cfg.stage.type + (cfg.stage.type === 'crossover' && cfg.stage.crossoverMode === 'parallel' ? '-parallel' : ''),
       cfg.stage.laps,
-      cfg.run.startType === 'flying' ? 'flying' : 'standing'
+      cfg.run.startType === 'flying' ? 'flying' : 'standing',
+      ...(cfg.stage.reversed ? ['reverse'] : [])
     ].join('/');
   /** metres of one lap (a crossover: both lanes, unless it says parallel): records are kept per length too; 0: not filled in */
   const lapOf = (s: { type: string; lengthM: number; crossoverMode?: string }) =>
@@ -191,6 +192,9 @@ const RallyRecordsLib = (function (root: any) {
     const had = day.slice(2).join('') >= born.slice(2).join('') ? 0 : 1;
     return Number(day[1]) - Number(born[1]) - had <= cfg.entries.juniorMaxAge;
   }
+  /** the tags of a driver as they are typed ('Newcomer, veteran'): small letters, each once; junior has a tick of its own */
+  const tagsOf = (r: Rec | undefined): string[] =>
+    [...new Set(text(r?.tags).split(/[,;]/).map(t => t.trim().toLowerCase().slice(0, 40)))].filter(t => t && t !== 'junior').slice(0, 12); // prettier-ignore
   /** a new entry of an event: the number, the car's class, junior and ready-to-run from the records */
   function entryOf(
     o: { driver: Rec; car: Rec; no: number; entryId: string; classId?: string; groupId?: string | null; checkIn?: SF.RallyCheckIn },
@@ -206,7 +210,8 @@ const RallyRecordsLib = (function (root: any) {
       carName: carName(o.car),
       classId: o.classId || text(o.car.raceClass),
       groupId: o.groupId ?? null,
-      tags: isJunior(o.driver, cfg, date) ? ['junior'] : [],
+      tags: [...(isJunior(o.driver, cfg, date) ? ['junior'] : []), ...tagsOf(o.driver)],
+      ...(text(o.driver.club).trim() ? { club: text(o.driver.club).trim() } : {}),
       rtr: yes(o.car.rtr),
       checkIn: o.checkIn || 'notYet',
       scrut: [],
@@ -227,11 +232,19 @@ const RallyRecordsLib = (function (root: any) {
     }
     return own && !isDefault(own) ? rulebookOf(own) : null;
   }
+  /** how a rally uses a stage: other laps, or the other way round (undefined: as it is in the Database) */
+  function useOf(v: unknown): SF.RallyEventStage['use'] {
+    const u = (v && typeof v === 'object' ? v : {}) as Rec,
+      laps = Math.round(num(u.laps) ?? 0),
+      out = { ...(laps >= 1 && laps <= 999 ? { laps } : {}), ...(u.reversed === true ? { reversed: true as const } : {}) };
+    return Object.keys(out).length ? out : undefined;
+  }
   // a stage of the event with what the event sets for it itself
   function eventStage(rec: Rec, x: Rec, n: number): SF.RallyEventStage {
-    const s = stageOf(rec, n),
+    const use = useOf(x.use),
+      s = stageOf({ ...rec, ...(use?.laps ? { laps: use.laps } : {}) }, n),
       own = flat(x.own);
-    return { ...s, overrides: { ...s.overrides, ...own }, ...(Object.keys(own).length ? { own } : {}), ...(num(x.slotMin) ? { slotMin: num(x.slotMin)! } : {}) } as SF.RallyEventStage; // prettier-ignore
+    return { ...s, ...(use?.reversed ? { reversed: true, name: `${s.name} (reverse)` } : {}), ...(use ? { use } : {}), overrides: { ...s.overrides, ...own }, ...(Object.keys(own).length ? { own } : {}), ...(num(x.slotMin) ? { slotMin: num(x.slotMin)! } : {}) } as SF.RallyEventStage; // prettier-ignore
   }
   /**
    * The event of the engine and its rulebook (null: the default one). With `lists` an event that has not started takes its stages, names, classes, rulebook
@@ -253,6 +266,12 @@ const RallyRecordsLib = (function (root: any) {
       const d = find(lists.drivers, e.driverId),
         c = find(lists.slotcars, e.carId);
       if (d) e.driverName = driverName(d);
+      // (the tags too, once the driver has any; junior stays as it was entered)
+      if (d && d.club !== undefined) {
+        if (text(d.club).trim()) e.club = text(d.club).trim();
+        else delete e.club;
+      }
+      if (d && d.tags !== undefined) e.tags = [...e.tags.filter(t => t === 'junior'), ...tagsOf(d)];
       if (c) e.carName = carName(c);
     }
     if (lists.championships) {
@@ -298,9 +317,18 @@ const RallyRecordsLib = (function (root: any) {
   }
 
   // ---- championships: the rounds are events ----
-  function champOf(r: Rec): SF.RallyChampionship {
+  // dbTeams: the Teams of the Database. A roster names one by its id, or has a team that is only a word (its own name).
+  function champOf(r: Rec, dbTeams: readonly Rec[] = []): SF.RallyChampionship {
     const roster = (Array.isArray(r.roster) ? r.roster : []).filter(x => isObj(x) && text(x.driver)),
-      teams = [...new Set(roster.map(x => text(x.team)).filter(Boolean))];
+      teams = [...new Set(roster.map(x => text(x.team)).filter(t => t && !dbTeams.some(x => x.id === t)))],
+      all = [
+        ...teams.map(id => ({ id, name: id })),
+        ...dbTeams.map(x => ({
+          id: String(x.id),
+          name: text(x.name) || 'Team',
+          drivers: (Array.isArray(x.drivers) ? x.drivers : []).map(String)
+        }))
+      ];
     return {
       id: String(r.id),
       name: text(r.name) || 'Championship',
@@ -311,9 +339,60 @@ const RallyRecordsLib = (function (root: any) {
         name: text(x.name) || `Round ${i + 1}`,
         date: text(x.date)
       })),
-      roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}) })), // prettier-ignore
-      ...(teams.length ? { teams: teams.map(id => ({ id, name: id })) } : {})
+      roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}), ...(text(x.car) ? { carId: text(x.car) } : {}), ...(num(x.no) ? { no: num(x.no)! } : {}), ...(text(x.class) ? { classId: text(x.class) } : {}) })), // prettier-ignore
+      ...(all.length ? { teams: all } : {})
     };
+  }
+
+  /**
+   * What a championship says for one of its rounds: the roster as it is then, and the class of every car (car id → class id): the one of the roster, else
+   * the one of the first round it drove. round: 0 for the one that comes after all of them.
+   */
+  function seasonOf(
+    rec: Rec | null | undefined,
+    round: number,
+    events: readonly Rec[] = []
+  ): { roster: SF.RallyRosterEntry[]; classes: Record<string, string> } {
+    // prettier-ignore
+    if (!rec) return { roster: [], classes: {} };
+    const champ = champOf(rec),
+      n = round || champ.rounds.length + 1,
+      roster = champ.roster.filter(r => r.from <= n),
+      classes: Record<string, string> = {};
+    for (const r of roster) if (r.carId && r.classId) classes[r.carId] = r.classId;
+    for (const r of champ.rounds.filter(x => x.n < n && x.eventId)) {
+      const e = find(events, r.eventId);
+      if (!e || !hasStarted(e)) continue;
+      for (const x of (Array.isArray(e.entries) ? e.entries : []) as SF.RallyEntry[])
+        if (x.checkIn !== 'wd' && x.classId) classes[x.carId] ??= x.classId;
+    }
+    return { roster, classes };
+  }
+  /** the roster of a season as entries that can be made: who has a car (that is still there), and is not entered with it yet. Numbers: those of the roster */
+  function seasonEntries(
+    roster: readonly SF.RallyRosterEntry[],
+    o: { drivers: readonly Rec[]; slotcars: readonly Rec[]; classes: readonly SF.RallyClass[]; entries?: readonly SF.RallyEntry[] }
+  ): { found: { driverId: string; carId: string; classId: string; no?: number }[]; noCar: string[] } {
+    const found: { driverId: string; carId: string; classId: string; no?: number }[] = [],
+      noCar: string[] = [];
+    for (const r of roster) {
+      const driver = find(o.drivers, r.driverId),
+        car = r.carId ? find(o.slotcars, r.carId) : null;
+      if (!driver) continue;
+      if (!car) {
+        if (!(o.entries || []).some(e => e.driverId === r.driverId)) noCar.push(driverName(driver));
+        continue;
+      }
+      if ((o.entries || []).some(e => e.driverId === r.driverId && e.carId === r.carId && e.checkIn !== 'wd')) continue;
+      const own = carOf(car),
+        cls =
+          o.classes.find(c => c.id === r.classId) ||
+          o.classes.find(c => c.id === own.classId) ||
+          suggestClass(own, o.classes) ||
+          o.classes[0];
+      found.push({ driverId: r.driverId, carId: String(r.carId), classId: cls?.id || '', ...(r.no ? { no: r.no } : {}) });
+    }
+    return { found, noCar };
   }
 
   /** the points of rounds that are given and not driven in this app: { driver, points } per round of the record */
@@ -384,9 +463,23 @@ const RallyRecordsLib = (function (root: any) {
     return null;
   }
 
+  /** the Audio Set of a rally: the one its rulebook names, else (also when that one is not on this computer) the one the hall has here; null: none */
+  async function audioSet(
+    cfg: { show?: SF.RallyCfg['show'] },
+    own: unknown,
+    get: (id: string) => Promise<unknown>
+  ): Promise<Record<string, unknown> | null> {
+    for (const id of [cfg.show?.audioSet?.id, own]) {
+      const rec = id ? await get(String(id)) : null;
+      if (rec) return rec as Record<string, unknown>;
+    }
+    return null;
+  }
+
   const api = {
     byLastRun,
     tonight,
+    audioSet,
     DEFAULT_ID,
     DEFAULT_RECORD,
     EVENT_KEYS,
@@ -399,6 +492,8 @@ const RallyRecordsLib = (function (root: any) {
     scaleOf,
     stageOf,
     variantOf,
+    useOf,
+    eventStage,
     lapOf,
     splitNames,
     classOf,
@@ -414,6 +509,7 @@ const RallyRecordsLib = (function (root: any) {
     carOf,
     setupsOf,
     isJunior,
+    tagsOf,
     entryOf,
     hasStarted,
     enginePart,
@@ -422,6 +518,8 @@ const RallyRecordsLib = (function (root: any) {
     eventDraft,
     groupsOf,
     champOf,
+    seasonOf,
+    seasonEntries,
     givenRounds,
     inUse
   };

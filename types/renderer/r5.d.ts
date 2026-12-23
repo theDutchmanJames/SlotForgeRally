@@ -86,6 +86,8 @@ declare namespace SF {
     kind?: string;
     recent?: (string | FindItem)[];
     settings?: FindItem[];
+    /** the cars and runs that were looked up for what is typed (home/rallyfind.ts) */
+    found?: FindItem[];
     max?: number;
     /** only what has the words in its own title (while the records are still read) */
     titles?: boolean;

@@ -331,6 +331,26 @@ test('a late entry gets max time on the stages its group has had, and can still 
   assert.deepEqual([a.before.status, a.after.measuredUs], ['MT', 50000000]);
 });
 
+test('ev09 a late entry with a choice of stages: one its group has had is run later, one to come is missed', () => {
+  // car 20 Julia again, group D (stage 4, then 5, 1, 3, 2), 19:42 in slot 2: stage 4 is gone. She runs it all the same, but not stage 3
+  const b = bench(e => ({ ...e, entries: e.entries.filter((x: Any) => x.no !== 20), slot: 2, state: 'running' }));
+  b.now = 42 * 60 * SEC;
+  const cards = ['e15', 'e17', 'e19'].map(entryId => ({ entryId, stage: 4, us: 48000000 }));
+  b.hall.typeTimes(cards, 'timeCard', 'slot 1', b.ctx('Director'));
+  const julia = W.entries().find((x: Any) => x.no === 20),
+    enter = (missed: number[]) => b.hall.lateEntry({ ...julia, late: { wall: 0, missed } }, b.ctx('Director'));
+  assert.equal(enter([1, 2, 3, 4, 5]).error, 'A late entry runs at least one stage.');
+  assert.equal(enter([3]).error, undefined);
+  const e = b.hall.event().entries.find((x: Any) => x.no === 20);
+  assert.deepEqual([e.late.missed, e.late.later], [[3], [4]]);
+  // stage 3: 120.00 at once; stage 4: no result yet, and group D stays where it is now, on stage 5
+  assert.deepEqual([b.result('e20@3').status, b.result('e20@3').shownUs, b.result('e20@4')], ['MT', 120000000, undefined]);
+  const at = (stage: number) => b.hall.view().desks.find((d: Any) => d.stage === stage).group;
+  assert.deepEqual([at(5), at(4) === 'D'], ['D', false]);
+  b.run(4, 'e20', 50, { override: true }, 'Director');
+  assert.deepEqual([b.result('e20@4').status, b.result('e20@4').shownUs, at(5)], ['ok', 50000000, 'D']);
+});
+
 test('a penalty that waits for the next run is put on it', () => {
   // late out of parc fermé: 2 min × 5 s
   const b = bench(e => ({ ...e, overrides: { control: { scrutineering: true, parcFerme: true } } }));
@@ -585,4 +605,30 @@ test('one track as two stages: a car on one keeps the other free, and an idle tw
   assert.equal(b.state(1), 'Running');
   b.ok(1, 'dnf', { reason: 'stopped' }, 'Director');
   assert.equal(b.cmd(2, 'arm').error, undefined, 'the track is free again');
+});
+
+test('the start lights on the board are gone: the desk is ready again, and a car that runs already is left alone', () => {
+  const b = bench(),
+    lost = () => b.hall.status({ stage: 1, kind: 'countdownLost', tUs: b.now, source: 'board:A' });
+  b.ok(
+    1,
+    'call',
+    { entryId: b.hall.view(b.now).desks.find((d: Any) => d.stage === 1).order[0], override: true, reason: 'test' },
+    'Director'
+  );
+  b.ok(1, 'arm');
+  b.ok(1, 'start');
+  assert.equal(b.state(1), 'Countdown');
+  const r = lost();
+  assert.equal(b.state(1), 'Ready');
+  assert.ok(
+    r.out.some((c: Any) => c.cmd === 'abortCountdown'),
+    'the board is told as well'
+  );
+  b.ok(1, 'start');
+  b.wait(5);
+  b.green(1);
+  assert.equal(b.state(1), 'Running');
+  lost();
+  assert.equal(b.state(1), 'Running');
 });

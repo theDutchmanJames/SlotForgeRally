@@ -21,6 +21,8 @@ const LibraryBookLib = (function (root: any) {
       results = St.results(event, input.runs, cfg),
       final = event.state === 'final',
       m = St.matrix(event, results, cfg),
+      { dp, display, longTimes } = cfg.timing,
+      timing = { dp, display, longTimes }, // (one for all entries of this rally: how its rulebook writes a total)
       runs: SF.LibraryRun[] = [];
     for (const s of event.stages) {
       const variant = Rec.variantOf(S.cfgFor(s, input.rulebook, event.overrides));
@@ -72,6 +74,7 @@ const LibraryBookLib = (function (root: any) {
           label: r.label,
           classPos: r.classPos,
           totalUs: r.totalUs,
+          timing,
           gapUs: r.gapUs,
           runs: mine.length,
           stageWins: mine.filter(x => x.win).length,
@@ -324,8 +327,8 @@ const LibraryBookLib = (function (root: any) {
       : null;
 
     // ---- a championship: the rounds that were driven here, and the points that were given ----
-    function championship(rec: Any, rulebooks: readonly Any[] = []) {
-      const champ = Rec.champOf(rec),
+    function championship(rec: Any, rulebooks: readonly Any[] = [], teams: readonly Any[] = []) {
+      const champ = Rec.champOf(rec, teams),
         cfg = Rules.resolve(Rec.rulebookOf(rulebooks.find(r => r.id === champ.rulebookId))).cfg,
         given = Rec.givenRounds(rec),
         rounds = champ.rounds.flatMap((r): SF.RallyRound[] => {
@@ -397,7 +400,8 @@ const LibraryBookLib = (function (root: any) {
         }
         left = left.filter(x => x.eventId !== id);
       }
-      const ask = ({ practice, ...f }: Whose) => from.rallyBests({ context: practice ? 'practice' : 'event', ...f });
+      const ask = ({ practice, ...f }: Whose) =>
+        from.rallyBests({ context: practice ? 'practice' : 'event', ...(practice ? { kept: true } : {}), ...f });
       return make({ digests, records, ask, events, unreal, tracks, now, open, picked });
     } catch (e: unknown) {
       const events = await from.list('events').catch((): Any[] => []);

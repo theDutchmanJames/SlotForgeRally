@@ -34,6 +34,7 @@ const FindIndexLib = (function (root: any) {
     ['track', 'Stages'],
     ['team', 'Teams'],
     ['rally', 'Rallies'],
+    ['run', 'Runs'],
     ['book', 'Rulebooks'],
     ['class', 'Classes'],
     ['champ', 'Championships'],
@@ -45,6 +46,7 @@ const FindIndexLib = (function (root: any) {
   // the groups of the list, in their order (under All)
   const GROUPS = [
     ['do', 'Do'],
+    ['run', 'Cars and runs'],
     ['driver', 'Drivers'],
     ['car', 'Cars'],
     ['track', 'Stages'],
@@ -65,6 +67,7 @@ const FindIndexLib = (function (root: any) {
     track: 'pin',
     team: 'users',
     rally: 'flag',
+    run: 'timing',
     book: 'rules',
     class: 'layers',
     champ: 'championship',
@@ -261,7 +264,10 @@ const FindIndexLib = (function (root: any) {
       only = /^\s*>/.test(raw),
       text = only ? raw.replace(/^\s*>/, '') : raw,
       kind = o.kind && o.kind !== 'all' ? o.kind : '';
-    const pool = (only ? items.filter((x: SF.FindItem) => x.kind === 'do') : items).concat(only ? [] : o.settings || []);
+    const pool = (only ? items.filter((x: SF.FindItem) => x.kind === 'do') : items).concat(
+      only ? [] : o.settings || [],
+      only ? [] : o.found || []
+    );
     const counts = { all: 0 };
     // "Its rallies": the rallies linked to one thing (a track, a driver, a car, a championship), the newest first
     if (o.of && o.of.id) {
@@ -304,8 +310,8 @@ const FindIndexLib = (function (root: any) {
     // what has the words in its own title comes first, whatever kind it is; the rest follows under More
     const hits: { x: SF.FindItem; s: number; own: boolean }[] = [];
     pool.forEach((x: SF.FindItem) => {
-      const s = x.kind === 'setting' && x.score !== undefined ? x.score : score(x, text);
-      const own = titled(x, text);
+      const s = ['setting', 'run'].includes(x.kind) && x.score !== undefined ? x.score : score(x, text);
+      const own = x.kind === 'run' || titled(x, text); // (a run was looked up for what was typed)
       if (s > 0 && (own || !o.titles)) hits.push({ x, s, own });
     });
     hits.sort(
@@ -402,6 +408,8 @@ const FindIndexLib = (function (root: any) {
           { id: 'edit', label: 'Open the rally', icon: 'setup' },
           { id: 'home', label: 'Put it on Home', icon: 'home' }
         ];
+      case 'run':
+        return it.started ? [{ id: 'results', label: 'Show it in the results', icon: 'board' }] : [{ id: 'edit', label: 'Open the rally', icon: 'setup' }]; // prettier-ignore
       case 'book':
         return [{ id: 'edit', label: 'Open the rulebook', icon: 'rules' }];
       case 'class':

@@ -146,11 +146,35 @@ const RallyEventLib = (function (root: any) {
     return { ok: !why.length, level, why };
   }
 
+  // ---- breaks (§6.7) ----
+  // The breaks of the plan: after a slot, so many minutes, with a name when there is one. One per slot, in their order. What lies before the slot that runs
+  // now has been, and stays as it is.
+  function setBreaks(event: Ev, breaks: readonly SF.RallyBreak[], who: Who): Done | Fail {
+    if (event.state === 'final') return { error: LOCKED };
+    const last = (event.rotation?.slots || 0) - 1,
+      list: SF.RallyBreak[] = [];
+    for (const b of breaks) {
+      const min = Math.round(b.min),
+        name = given(b.name) ? b.name.trim().slice(0, 40) : '';
+      if (!ok(b.afterSlot) || !ok(min) || min <= 0) continue;
+      if (min > 600) return { error: 'A break is 600 minutes at most.' };
+      if (event.rotation && (b.afterSlot < 1 || b.afterSlot > last)) return { error: `A break comes after slot 1 to ${last}.` };
+      if (list.some(x => x.afterSlot === b.afterSlot)) return { error: `There are two breaks after slot ${b.afterSlot}.` };
+      list.push({ afterSlot: b.afterSlot, min, ...(name ? { name } : {}) });
+    }
+    list.sort((a, b) => a.afterSlot - b.afterSlot);
+    const been = (l: readonly SF.RallyBreak[]) => JSON.stringify(l.filter(b => b.afterSlot < event.slot).map(b => [b.afterSlot, b.min]));
+    if (event.slot && been(list) !== been(event.breaks))
+      return { error: `Slot ${event.slot} runs: a break before it cannot change any more.` };
+    return { event: { ...event, breaks: list }, audit: audit(who, 'breaks', { before: event.breaks, after: list, reason: 'Breaks' }) };
+  }
+
   // ---- car numbers ----
-  // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those.
+  // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those. A
+  // driver who is in the roster twice gets the number of this car, else of this class, else his first one that is free.
   function nextNumber(
     entries: readonly Entry[],
-    entry: { classId: string; driverId: string },
+    entry: { classId: string; driverId: string; carId?: string },
     cfg: SF.RallyCfg,
     ctx: { roster?: readonly SF.RallyRosterEntry[] } = {}
   ): number {
@@ -166,8 +190,9 @@ const RallyEventLib = (function (root: any) {
       return last + 1 < block + 100 ? last + 1 : free(block + 1); // (a gap stays, until the block is full)
     }
     if (cfg.entries.carNumbers === 'season') {
-      const mine = ctx.roster?.find(r => r.driverId === entry.driverId)?.no;
-      if (ok(mine) && !used.has(mine)) return mine;
+      const mine = (ctx.roster || []).filter(r => r.driverId === entry.driverId && ok(r.no) && !used.has(r.no)),
+        row = mine.find(r => r.carId && r.carId === entry.carId) || mine.find(r => r.classId && r.classId === entry.classId) || mine[0];
+      if (row) return row.no!;
       return Math.max(0, ...entries.map(e => e.no), ...(ctx.roster || []).map(r => r.no || 0)) + 1;
     }
     return Math.max(0, ...entries.map(e => e.no)) + 1;
@@ -179,6 +204,21 @@ const RallyEventLib = (function (root: any) {
     return has ? { error: `Number ${no} is already used${has.driverName ? ' by ' + has.driverName : ''}.` } : { ok: true };
   }
 
+  // ---- the class a car has in its championship (entries.seasonClass) ----
+  // season: car id → class id. null: the same class, or the car is new in the championship.
+  function checkSeason(
+    season: Readonly<Record<string, string>> | null | undefined,
+    entry: Pick<Entry, 'carId' | 'classId'>,
+    classes: readonly SF.RallyClass[],
+    cfg: SF.RallyCfg
+  ): { level: 'warn' | 'block'; text: string } | null {
+    const was = season?.[entry.carId];
+    if (!was || was === entry.classId) return null;
+    const name = (id: string) =>
+      classes.find(c => c.id === id)?.name || cfg.entries.classes.find(c => c.id === id)?.name || 'another class';
+    return { level: cfg.entries.seasonClass, text: `This car drives in ${name(was)} this season, not in ${name(entry.classId)}.` };
+  }
+
   // ---- entries ----
   type NewEntry = Partial<Entry> & Pick<Entry, 'entryId' | 'driverId' | 'carId' | 'classId'>;
   // Adds an entry. A warning is given back with `warnings` and no event, until opts.anyway ("Add anyway", which the audit line says).
@@ -187,7 +227,7 @@ const RallyEventLib = (function (root: any) {
     entry: NewEntry,
     cfg: SF.RallyCfg,
     who: Who,
-    opts: { anyway?: boolean; car?: SF.RallyCar; roster?: readonly SF.RallyRosterEntry[] } = {}
+    opts: { anyway?: boolean; car?: SF.RallyCar; roster?: readonly SF.RallyRosterEntry[]; season?: Readonly<Record<string, string>> } = {}
   ): (Done & { entry: Entry; warnings: string[] }) | (Fail & { warnings?: string[] }) {
     if (event.state === 'final') return { error: LOCKED };
     if (entryOf(event, entry.entryId)) return { error: 'This entry is already in the event.' };
@@ -207,6 +247,9 @@ const RallyEventLib = (function (root: any) {
         warnings.push(text);
       }
     }
+    const season = checkSeason(opts.season, entry, event.classes, cfg);
+    if (season?.level === 'block') return { error: season.text };
+    if (season) warnings.push(season.text);
     if (warnings.length && !opts.anyway) return { error: warnings.join(' '), warnings };
     const e = cleanEntry({ ...entry, no });
     return {
@@ -265,6 +308,7 @@ const RallyEventLib = (function (root: any) {
     };
   }
   // A late entry (§6.11): checked in now, in a group; the stages the group has already had get `missed` results. A clean re-entry works the same way.
+  // entry.late.missed: the Director chose the stages it does not run. One the group has had and that is not among them is run later (entry.late.later).
   function addLateEntry(
     event: Ev,
     entry: NewEntry & { groupId: string },
@@ -274,8 +318,13 @@ const RallyEventLib = (function (root: any) {
   ): (Done & { entry: Entry; missed: SF.RallyResult[]; warnings: string[] }) | (Fail & { warnings?: string[] }) {
     const group = event.groups.find(g => g.id === entry.groupId);
     if (!group && cfg.groups.mode !== 'none') return { error: 'Choose a group for the late entry.' };
-    const stages = group ? missedStages(event, group.id, cfg, who.wall, opts.results) : [];
-    const r = addEntry(event, { ...entry, checkIn: 'in', late: { wall: who.wall, missed: stages } }, cfg, who, opts);
+    const gone = group ? missedStages(event, group.id, cfg, who.wall, opts.results) : [],
+      stages = entry.late ? event.stages.map(s => s.stage).filter(s => entry.late!.missed.includes(s)) : gone,
+      later = gone.filter(s => !stages.includes(s));
+    if (stages.length && stages.length === event.stages.length) return { error: 'A late entry runs at least one stage.' };
+    const ahead = stages.filter(s => !gone.includes(s)),
+      late = { wall: who.wall, missed: stages, ...(later.length ? { later } : {}), ...(ahead.length ? { ahead } : {}) };
+    const r = addEntry(event, { ...entry, checkIn: 'in', late }, cfg, who, opts);
     if ('error' in r) return r;
     const groups = event.groups.map(g =>
       g === group && !g.driverIds.includes(entry.driverId) ? { ...g, driverIds: [...g.driverIds, entry.driverId] } : g
@@ -285,7 +334,11 @@ const RallyEventLib = (function (root: any) {
       entry: r.entry,
       warnings: r.warnings,
       missed: stages.map(s => missedResult(event, entry.entryId, s, cfg, who.wall)),
-      audit: { ...r.audit, action: 'lateEntry', after: { no: r.entry.no, groupId: entry.groupId, missed: stages } }
+      audit: {
+        ...r.audit,
+        action: 'lateEntry',
+        after: { no: r.entry.no, groupId: entry.groupId, missed: stages, ...(later.length ? { later } : {}) }
+      }
     };
   }
   // a real run on a stage that was missed: its result takes the place of the missed one
@@ -327,6 +380,21 @@ const RallyEventLib = (function (root: any) {
         before: { checkIn: c.entry.checkIn },
         after: { checkIn: state },
         reason
+      })
+    };
+  }
+  // the entry fee (entries.fee): paid or not, never an amount
+  function setPaid(event: Ev, entryId: string, paid: boolean, who: Who): Done | Fail {
+    const c = change(event, entryId);
+    if ('error' in c) return c;
+    const { paid: was, ...rest } = c.entry;
+    return {
+      event: put(event, paid ? { ...rest, paid: was || { wall: who.wall, by: who.by } } : rest),
+      audit: audit(who, 'fee', {
+        entryId,
+        before: { paid: !!was },
+        after: { paid },
+        reason: paid ? 'Entry fee paid' : 'Entry fee not paid'
       })
     };
   }
@@ -565,6 +633,9 @@ const RallyEventLib = (function (root: any) {
     checkLimits,
     nextNumber,
     checkNumber,
+    checkSeason,
+    setBreaks,
+    setPaid,
     addEntry,
     missedStages,
     missedResult,

@@ -298,7 +298,11 @@ function createServer(o: SF.NetServerOptions) {
           res.writeHead(200, { 'Content-Type': pic.type, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }); // prettier-ignore
           return res.end(pic.data);
         }
-        if (what === 'next' && rally) return send(res, 200, await rally.next());
+        if (what === 'next' && rally) {
+          const next = await rally.next();
+          if (next.rally && !rally.info().pages.rules) next.rally = { ...next.rally, words: undefined }; // (with the page of the rules switched off)
+          return send(res, 200, next);
+        }
         if (what === 'screen' && rally) {
           const s = rally.screen(arg || '');
           return s ? send(res, 200, s) : send(res, 404, { error: 'not found' });

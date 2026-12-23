@@ -6,9 +6,10 @@ const RallyValuesLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const F: typeof RallyFrameLib = node ? require!('./rallyframe.js') : root.RallyFrame;
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
+  const Sp: typeof SpeedLib = node ? require!('./speed.js') : root.Speed;
   type Frame = SF.RallyFrame;
   type Stage = SF.RallyFrameStage;
-  type Kind = 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'place' | 'yes';
+  type Kind = SF.RallyValueSpec['kind'];
   type V = SF.RallyValueSpec;
   const US = 1000000;
 
@@ -39,6 +40,8 @@ const RallyValuesLib = (function (root: any) {
     v('class', 'Class', 'Driver & car', 'text', '80s & 90s', car),
     v('drivergroup', 'Group of the driver', 'Driver & car', 'text', 'A', car),
     v('junior', 'Junior', 'Driver & car', 'yes', false, car),
+    v('drivertags', 'Tags of the driver', 'Driver & car', 'text', 'newcomer', car),
+    v('club', 'Club of the driver', 'Driver & car', 'text', 'SRC Noord', car),
     // ---- the run ----
     v('time', 'Stage time (running, then held)', 'Run', 'time', 34.17, { unit: 's' }),
     v('timeleft', 'Time left until the max time', 'Run', 'time', 85.83, { unit: 's' }),
@@ -51,8 +54,10 @@ const RallyValuesLib = (function (root: any) {
     v('bestlap', 'Best lap of the run', 'Run', 'time', 11.86, { unit: 's' }),
     v('avglap', 'Average lap of the run', 'Run', 'time', 11.98, { unit: 's' }),
     v('medlap', 'Median lap of the run', 'Run', 'time', 11.98, { unit: 's' }),
-    v('speed', 'Average speed of the run (scale km/h)', 'Run', 'number', 78, { unit: 'km/h' }),
+    v('speed', 'Average speed of the run (as App Settings says)', 'Run', 'number', 78),
+    v('speedunit', 'The unit of that speed (km/h or mph)', 'Run', 'text', 'km/h'),
     v('penalty', 'Penalty on this run', 'Run', 'time', 5, { unit: 's' }),
+    v('penalties', 'Penalties in the rally total', 'Places', 'time', 10, { unit: 's', ...car }),
     v('turn', 'Turn in the group (4 of 7)', 'Run', 'text', '4 of 7'),
     ...[1, 2, 3, 4].map(n => v('split' + n, `Split ${n} (or lap ${n})`, 'Splits', 'time', [12.1, 23.96, 36.12, 48.21][n - 1], { unit: 's' })), // prettier-ignore
     v('lastsplit', 'Last split passed', 'Splits', 'time', 23.96, { unit: 's' }),
@@ -93,12 +98,15 @@ const RallyValuesLib = (function (root: any) {
     // ---- who is next ----
     v('nextno', 'Next car: number', 'Next', 'number', 3),
     v('nextname', 'Next car: driver', 'Next', 'text', 'Pieter Jansen'),
-    v('nextcar', 'Next car: slotcar', 'Next', 'text', 'Subaru Impreza WRC'),
+    v('nextcar', 'Next car: slotcar', 'Next', 'text', 'Subaru Impreza Rally'),
     v('nextname2', 'The car after that', 'Next', 'text', 'Jeroen Bakker'),
+    v('marshal', 'Who marshals now', 'Next', 'text', 'Pieter Jansen'),
+    v('marshalnext', 'Who marshals after that', 'Next', 'text', 'Jeroen Bakker'),
     // ---- the event ----
     v('event', 'Event name', 'Event', 'text', 'Winter Stages – Club Night 3', event),
     v('date', 'Date', 'Event', 'text', '22 Dec 2026', event),
     v('timeofday', 'Time of day', 'Event', 'text', '20:42', event),
+    v('elapsed', 'Elapsed time of the event (from the first call)', 'Event', 'since', 6176, { unit: 's', ...event }),
     v('stages', 'Number of stages', 'Event', 'number', 5, event),
     v('after', 'Stages every group has done', 'Event', 'number', 3, event),
     v('runs', 'Runs done', 'Event', 'number', 74, event),
@@ -141,6 +149,29 @@ const RallyValuesLib = (function (root: any) {
   // real metres of a whole run
   const metres = (s: Stage) => s.lengthM * (s.type === 'crossover' ? 2 * s.laps : s.type === 'lapLoop' ? s.laps : 1);
 
+  // The average speed of the finished run on a stage, in the unit and of the kind of App Settings (Display and units), or as a widget chooses it: whole at
+  // scale, in tenths for the model itself (3.8 km/h). null: no finished run, or the stage has no length.
+  interface SpeedSet {
+    speedUnit?: string;
+    speedKind?: string;
+  }
+  const NONE: SpeedSet = {};
+  const settings = (): SpeedSet => (typeof state !== 'undefined' && (state?.settings as SpeedSet)) || NONE;
+  function speed(s: Stage | null, own: SpeedSet = {}): { value: number; unit: string } | null {
+    const r = s?.run?.result;
+    if (!s || r?.status !== 'ok' || !r.measuredUs) return null;
+    const set = { ...settings(), ...own } as { speedUnit?: string; speedKind?: string },
+      real = Sp.kmh(metres(s), r.measuredUs / 1000),
+      big = Sp.speedKind(set) === 'scale',
+      unit = Sp.unitOf(set);
+    if (real === null) return null;
+    const n = Sp.toUnit(big ? real * (s.scale || 32) : real, unit),
+      value = big ? Math.round(n) : Math.round(n * 10) / 10;
+    return value ? { value, unit: Sp.unitName(unit) } : null;
+  }
+
+  const speedUnit = () => Sp.unitName(Sp.unitOf(settings()));
+
   type Values = Record<string, any>; // any: a number, a text, yes or no, or null, by its key
   // ---- one car in the rally ----
   function carValues(f: Frame, id: string | null | undefined, out: Values) {
@@ -161,6 +192,8 @@ const RallyValuesLib = (function (root: any) {
       class: f.classes.find(x => x.id === c.classId)?.name ?? null,
       drivergroup: c.group,
       junior: c.junior,
+      drivertags: c.tags?.join(', ') || null,
+      club: c.club || null,
       overall: r?.label || null,
       overallclass: r?.classPos ?? null,
       total: r && r.totalUs ? sec(r.totalUs) : null,
@@ -169,6 +202,7 @@ const RallyValuesLib = (function (root: any) {
       gapclass: gap(k),
       stagesdone: r?.done ?? 0,
       stagewins: cells.filter(x => x.win).length,
+      penalties: cells.length ? sec(cells.reduce((n, x) => n + x.penaltyUs, 0)) : null,
       points: f.champ?.drivers.find(d => d.name === c.name)?.total ?? null
     });
     cells.forEach((x, i) => (out['stage' + (i + 1)] = x.status ? (x.us === null ? x.status : U.fmtStage(x.us, f.timing) + (x.status === 'MT' ? ' MT' : '')) : null)); // prettier-ignore
@@ -182,6 +216,7 @@ const RallyValuesLib = (function (root: any) {
       event: e.name,
       date: day(e.date),
       timeofday: hhmm(f, wall),
+      elapsed: F.elapsed(f, nowUs),
       stages: f.stages.length,
       after: e.after,
       runs: e.runs,
@@ -237,7 +272,8 @@ const RallyValuesLib = (function (root: any) {
       bestlap: loop && laps.length ? sec(Math.min(...laps)) : null,
       avglap: loop && laps.length ? sec(laps.reduce((a, b) => a + b, 0) / laps.length) : null,
       medlap: loop ? sec(median(laps)) : null,
-      speed: res?.status === 'ok' && res.measuredUs ? Math.round(U.scaleKmh(metres(s), s.scale || 32, res.measuredUs) || 0) || null : null,
+      speed: speed(s)?.value ?? null,
+      speedunit: speedUnit(),
       penalty: res ? sec(res.penalties.reduce((n, p) => n + (p.removed ? 0 : p.us), 0)) || null : null,
       turn: id && s.order.includes(id) ? `${s.order.indexOf(id) + 1} of ${s.order.length}` : null,
       lastsplit: last ? sec(last.us) : null,
@@ -265,7 +301,9 @@ const RallyValuesLib = (function (root: any) {
       nextno: next[0]?.no ?? null,
       nextname: next[0]?.name ?? null,
       nextcar: next[0]?.car ?? null,
-      nextname2: next[1]?.name ?? null
+      nextname2: next[1]?.name ?? null,
+      marshal: (s?.marshal?.now && f.cars[s.marshal.now]?.name) || null,
+      marshalnext: (s?.marshal?.next && f.cars[s.marshal.next]?.name) || null
     });
     [1, 2, 3, 4].forEach(n => (out['split' + n] = sec(r?.points[n - 1]?.us)));
     carValues(f, id, out);
@@ -287,6 +325,7 @@ const RallyValuesLib = (function (root: any) {
   }
 
   const mmss = (n: number) => `${Math.floor(Math.ceil(n) / 60)}:${String(Math.ceil(n) % 60).padStart(2, '0')}`;
+  const since = (n: number) => `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(Math.floor(n) % 60).padStart(2, '0')}`; // prettier-ignore
   // a value as it is written ('' : none); times follow the rulebook's decimals unless dp says otherwise
   function text(f: Pick<Frame, 'timing'>, key: string, x: unknown, dp?: number): string {
     if (x === null || x === undefined || x === '') return '';
@@ -297,6 +336,7 @@ const RallyValuesLib = (function (root: any) {
       if (k === 'total') return U.fmtTotal(Math.round(x * US), how);
       if (k === 'gap') return U.fmtGap(Math.round(x * US), how).replace('-', '\u2212');
       if (k === 'left') return mmss(x);
+      if (k === 'since') return since(x);
       if (k === 'place') return String(x);
     }
     if (typeof x === 'boolean') return x ? 'Yes' : 'No';
@@ -340,13 +380,20 @@ const RallyValuesLib = (function (root: any) {
       return (x === null || x === y ? 0 : (x - y!) * (worst ? -1 : 1)) || at.get(a.entryId)! - at.get(b.entryId)!;
     });
   }
-  // what a row can be coloured for, strongest first (rows.ts settings use these keys)
-  function rowState(f: Frame, r: SF.RallyFrameRow): '' | 'out' | 'pit' | 'pen' | 'leader' {
-    if (['NC', 'EXC', 'WD', 'DNS'].includes(r.status) || f.cells[r.entryId]?.some(c => c.status === 'MT' || c.status === 'DNF'))
-      return 'out';
-    if (f.stages.some(s => s.run?.entryId === r.entryId)) return 'pit';
-    if (f.cells[r.entryId]?.some(c => c.penaltyUs > 0)) return 'pen';
-    return r.pos === 1 && !r.block ? 'leader' : '';
+  // what a row can be coloured for: every state the car is in, strongest first (the keys of rows.ts RALLY_STATES)
+  function rowStates(f: Frame, r: SF.RallyFrameRow): string[] {
+    const cells = f.cells[r.entryId] || [],
+      on = f.stages.find(s => s.run?.entryId === r.entryId),
+      out: string[] = [];
+    if (['NC', 'EXC', 'WD', 'DNS'].includes(r.status) || cells.some(c => c.status === 'DNF')) out.push('dnf');
+    if (cells.some(c => c.status === 'MT')) out.push('max');
+    if (on?.run?.result && !on.run.result.accepted) out.push('prov');
+    if (on) out.push('pit');
+    if (cells.some(c => c.penaltyUs > 0)) out.push('pen');
+    if (r.pos === 1 && !r.block) out.push('leader');
+    if (r.classPos === 1 && !r.block) out.push('class');
+    if (cells.length && cells.every(c => c.status)) out.push('done');
+    return out;
   }
 
   // ---- charts ----
@@ -452,7 +499,26 @@ const RallyValuesLib = (function (root: any) {
     };
   }
 
-  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowState, chart, STATE };
+  const api = {
+    CATALOG,
+    BY,
+    GROUPS,
+    DASH,
+    of,
+    vars,
+    read,
+    text,
+    texts,
+    ORDER,
+    order,
+    rowStates,
+    chart,
+    speed,
+    speedUnit,
+    since,
+    settings,
+    STATE
+  };
   root.RallyValues = api;
   if (node) module!.exports = api;
   return api;

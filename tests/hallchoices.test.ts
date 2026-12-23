@@ -59,6 +59,11 @@ test('which key can be chosen', () => {
   assert.match(Kb.whyNot('X', hall[0], hall, s), /already does something/);
   assert.equal(Kb.whyNot('C', hall[0], hall, s), '');
 });
+test('Championship points on the Director page: a button that is off until the club turns it on, with its own steps', () => {
+  assert.ok(!C.forPhones({}).pads.includes('points'));
+  const d = C.forPhones({ directorPads: ['points'], padChamp: [3, 0.5] });
+  assert.deepEqual([d.pads, d.pointSteps], [['points'], [0.5, 3]]);
+});
 test('what a phone gets', () => {
   const d = C.forPhones({ padSeconds: [3], directorPads: ['stop'], hallReasons: { dnf: ['Broken'] } });
   assert.deepEqual([d.pads, d.steps, d.reasons.dnf], [['stop'], [3], ['Broken']]);

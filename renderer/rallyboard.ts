@@ -474,7 +474,7 @@ const RallyBoardLib = (function (root: any) {
         id,
         hint(h: SF.RallyBoardHint) {
           if (h.stage !== undefined && h.stage !== n) return;
-          if (h.kind === 'runLost' || h.kind === 'checkRun') note('missed', h.text + '.');
+          if (h.kind === 'runLost' || h.kind === 'checkRun' || h.kind === 'countdownLost') note('missed', h.text + '.');
           else if (h.kind === 'safe') note('info', h.text + '.');
           else if (h.kind === 'refused') note('info', `${nameOf(id)}: ${h.text}.`);
           changed();

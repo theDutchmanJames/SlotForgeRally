@@ -3171,7 +3171,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'App Theme: a tile for every theme with the current one marked',
-      ['dark', 'light', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
+      ['dark', 'light', 'rally', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
         th().includes('data-pick="' + k + '"')
       ) &&
         th().includes('data-pick="dark" aria-pressed="true"') &&
@@ -3284,10 +3284,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('tabs, left to right', run('TABS.map(t=>t[1]).join()') === 'Home,Database,Rally Setup,Customization,App Settings,Racing Rules');
   {
     const t = E('tabs').innerHTML;
-    say(
-      'Live Screens is not a tab: the main bar has its button (mainbar.js)',
-      !t.includes('data-id="live"') && !t.includes('racetab')
-    );
+    say('Live Screens is not a tab: the main bar has its button (mainbar.js)', !t.includes('data-id="live"') && !t.includes('racetab'));
     say(
       '...that button counts the screens and the phones, and is lit only while the rally is on them',
       (() => {
@@ -4039,7 +4036,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'Customization has Layout Editor, Leaderboard Editor, Rally Results Screen, Audio sets and Picture sets',
-    ['Layout Editor', 'Leaderboard Editor', 'Rally Results Screen', 'Audio sets', 'Picture sets'].every(t => E('customtabs').innerHTML.includes(t))
+    ['Layout Editor', 'Leaderboard Editor', 'Rally Results Screen', 'Audio sets', 'Picture sets'].every(t =>
+      E('customtabs').innerHTML.includes(t)
+    )
   );
   run('state.editing=null');
   await run('render()');
@@ -6277,7 +6276,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           ['name', 'nickname', 'callsign', 'color', 'retired', 'driverType', 'raceClass']
         ],
         ['virtualrival', 'Virtual Rival', 'The recorded sequence loaded when this virtual driver is selected', 1, ['virtualRivalSystem']],
-        ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag', 'junior', 'notes']],
+        ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag', 'junior', 'tags', 'club', 'notes']],
         ['avatar', 'Avatar', 'The picture on driver cards and timing screens', 1, ['avatar']]
       ], // (2.4.0, Driver Sheet: a sheet shows every section)
       slotcars: [
@@ -6626,7 +6625,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the driver and slot car tables list every field in the order of the form (as before the groups)',
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
-        'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,junior,notes,avatar' &&
+        'name,nickname,callsign,color,retired,driverType,raceClass,virtualRivalSystem,dateOfBirth,flag,junior,tags,club,notes,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
           'raceClass,brand,manufacturer,model,number,colour,availability,scale,firstRallied,rearAxleMm,rtr,motorInline,noMagnet,setups,motor,tyres,tyreCompound,damageFactor,failureFactor,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
@@ -12006,7 +12005,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         ).length === 8 &&
         html().includes('The Avatar widget shows the picture of the driver') &&
         html().includes('keep their transparency') &&
-        html().includes('General > Pictures')
+        html().includes('Display and units > Picture quality')
     );
     await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
     say(
@@ -12074,7 +12073,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
             .match(/<svg class="wxic"/g) || []
         ).length === 9 &&
-        html().includes('drawn in the colours of Formula 1') &&
+        html().includes('drawn in the usual tyre colours') &&
         html().includes('Soft tyres')
     );
     say(

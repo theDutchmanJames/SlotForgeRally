@@ -208,6 +208,8 @@ declare namespace SF {
     /** only these drivers, each in this car (the entries of a rally) */
     crews?: { driverId: string; carId: string }[];
     top?: boolean;
+    /** without the practice that was driven with "Practice records: not kept" (for the Record Book; personal bests take every run) */
+    kept?: boolean;
   }
   type RallyCount = { runs: number; last: number };
   /** by the id of the driver, the car and the stage; one without a run is not in it */
@@ -215,6 +217,26 @@ declare namespace SF {
     drivers: Record<string, RallyCount>;
     cars: Record<string, RallyCount>;
     stages: Record<string, RallyCount>;
+  }
+  /** the runs with a time of one driver with one car on one stage in one month, on one length of the stage */
+  interface RallyProgressRow {
+    context: RallyContext;
+    stageId: string;
+    stageName: string;
+    variant: string;
+    lapM: number | null;
+    carId: string;
+    carName: string;
+    /** the class it was driven in */
+    classId: string;
+    className: string;
+    /** driven on the stage as it is now */
+    now: boolean;
+    /** '2026-12', by the clock of this computer */
+    month: string;
+    bestUs: number;
+    avgUs: number;
+    runs: number;
   }
   interface RallyEventRead {
     eventId: string;
@@ -324,6 +346,8 @@ declare namespace SF {
     lapM?: number | null;
     /** every point it passed with its time from the start, when they were asked for (RallyRun.points) */
     points?: { key: string; cumUs: number }[];
+    /** every timed attempt that ended, when they were asked for; none counts when all were voided, or when a typed time does */
+    tries?: { end: RallyAttemptEnd; us: number | null; counts: boolean }[];
   }
   interface RallyRunDetail extends RallyRunRow {
     /** the whole record, every raw crossing in it */
@@ -355,12 +379,20 @@ declare namespace SF {
     driverId?: string;
     carId?: string;
     stageId?: string;
+    /** the start number, and the number of the stage in its rally */
+    no?: number;
+    stage?: number;
+    /** a shown time from … up to (not with) … */
+    fromUs?: number;
+    toUs?: number;
     /** 1 … 200, default 50 */
     limit?: number;
     /** `next` of the page before */
     after?: { wall: number; id: string };
     /** with the points of every run */
     points?: boolean;
+    /** with every time the car drove it (RallyRunRow.tries); a run that was voided and has no result yet is then in the page too */
+    tries?: boolean;
   }
   interface RallyRunsPage {
     runs: RallyRunRow[];
@@ -430,6 +462,7 @@ declare namespace SF {
     rallyBests(request?: RallyBestsRequest): Promise<RallyBestRow[]>;
     /** how many runs with a time every driver, car and stage has, and when the last one was: without reading the times */
     rallyCounts(): Promise<RallyCounts>;
+    rallyProgress(request: { driverId: string }): Promise<RallyProgressRow[]>;
     rallyRuns(request?: RallyRunsRequest): Promise<RallyRunsPage>;
     rallyHome(request?: { now?: number }): Promise<RallyHomeFigures>;
     rallyRun(eventId: string, runId: string): Promise<RallyRunDetail | null>;

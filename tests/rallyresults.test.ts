@@ -33,6 +33,23 @@ test('standings at 20:43: places, totals, gaps and the 3/5 rule of DATA §5', ()
   assert.match(cars[13], /\+1:11\.73 \+1:05\.38 5$/);
   assert.match(cars[14], /3\/5 – –$/);
 });
+test('the gap columns follow the rule "Gaps to", on the page and in the report', () => {
+  const Rep = require('../renderer/results/resultsreport.js'),
+    of = (gapsTo: string) => ({ ...now, cfg: { ...now.cfg, results: { ...now.cfg.results, gapsTo } } });
+  assert.equal(now.cfg.results.gapsTo, 'both', 'as it always was');
+  for (const [to, heads, row] of [
+    ['both', /Gap To car in front In class/, /\+1:11\.73 \+1:05\.38 5$/],
+    ['leader', /Total \(3 stages\) Gap In class/, /[\d.]+ \+1:11\.73 5$/],
+    ['carInFront', /Total \(3 stages\) To car in front In class/, /[\d.]+ \+1:05\.38 5$/]
+  ] as [string, RegExp, RegExp][]) {
+    const html = P.standings(of(to), view()),
+      list = rows(html);
+    assert.match(list[0], heads, to);
+    assert.match(list.filter((r: string) => /^(?:\d+|[CD]\d) \d+ [A-Z]/.test(r))[13], row, to);
+    const paper = rows(Rep.report(of(to), false))[0];
+    assert.match(paper, { both: /Total Gap To front$/, leader: /Total Gap$/, carInFront: /Total To front$/ }[to]!, to);
+  }
+});
 test('per class and per group', () => {
   const byClass = plain(P.standings(now, view({ by: 'class' })));
   assert.match(byClass, /Classic 8 cars Provisional 1 1 Jeroen Bakker 2:01\.71 – 2 4 Pieter Jansen 2:04\.83 \+3\.12/);
@@ -40,7 +57,7 @@ test('per class and per group', () => {
   const group = plain(P.standings(now, view({ by: 'group' })));
   assert.match(group, /Group A Pieter, Lotte, Jeroen, Sanne · 7 cars · now on Stage 4 Snow Pass · run order 7, 1, 4, 12, 3, 2, 13/);
   assert.match(group, /2 7 Lotte Visser Lancia 037 80s & 90s 42\.31 26\.31 51\.88 47\.66 2:00\.50 P2 \+0\.71/);
-  assert.match(group, /Subaru Impreza WRC Modern 41\.86 25\.83 52\.10 next 1:59\.79 P1/);
+  assert.match(group, /Subaru Impreza Rally Modern 41\.86 25\.83 52\.10 next 1:59\.79 P1/);
   const juniors = rows(P.standings(now, view({ only: 'junior' })));
   assert.equal(juniors.filter((r: string) => / JR /.test(r)).length, 2);
   assert.equal(rows(P.standings(now, view({ find: 'escort' }))).length, 2, 'the head and one car');
@@ -72,10 +89,16 @@ test('the stage matrix at 20:43: every cell, the bests, what runs now', () => {
 });
 test('stage results: Quarry Climb with its splits, the typed time says why', () => {
   const text = plain(P.stage(now, view()));
-  assert.match(text, /1 3 Pieter Jansen Subaru Impreza WRC Modern 8\.27 17\.64 25\.83 – 1/);
+  assert.match(text, /1 3 Pieter Jansen Subaru Impreza Rally Modern 8\.27 17\.64 25\.83 – 1/);
   assert.match(text, /3 7 Lotte Visser Lancia 037 80s & 90s 8\.42 17\.95 26\.31 \+0\.48 1 Fastest 80s & 90s/);
   assert.match(text, /14 Mila Bos JR Mini Cooper S Classic 9\.03 — 27\.10 M \+1\.27 2 typed · 19:14 · split 2 beam missed; stopwatch/);
   assert.match(text, /18 of 22 runs · record 25\.61 \(Lotte Visser, 24 Nov 2026\) · stage best tonight 25\.83 \(Pieter Jansen\)/);
+  const casts = (stage: number | null, n = 1) => ({ chosen: '', screens: [{ id: 's1', name: 'Screen 2', stage }, { id: 's2', name: 'Screen <3>', stage: null }].slice(0, n) }); // prettier-ignore
+  assert.doesNotMatch(P.stage(now, view()), /rq-cast/, 'the results of a rally that is not open');
+  assert.match(P.stage(now, view(), casts(null)), /data-cast="s1" data-on="1" aria-pressed="false"[^>]*>.*?Show on Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(view().stage)), /data-on="" aria-pressed="true"[^>]*>.*?Take off Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(null, 2)), /<select data-pick="cast".*Screen &lt;3&gt;/);
+  assert.match(P.stage(now, view(), casts(null, 0)), /data-do="screens"/);
   const mt = plain(P.stage(now, view({ stage: 3 })));
   assert.match(mt, /15 9 Eva de Boer Lancia Stratos Classic 120\.00 MT \+1:08\.12 6 breakdown/);
 });
@@ -96,7 +119,7 @@ test('the final result of DATA §6, with the tie', () => {
 });
 test('side awards and stage bests of DATA §6 and §7', () => {
   const text = plain(P.awards(end));
-  for (const t of ['Best junior Mila Bos Car 14 · Mini Cooper S · P19 overall 3:17.30 · 1.26 ahead of Fleur Kok', 'Best ready-to-run car Noor Peters Car 16 · Škoda Fabia WRC · P8 overall 3:12.78', '4 cars', 'Most stage wins Pieter Jansen · Lotte Visser Shared: 2 stage wins each S1 S2 · S3 S4', 'Fastest Classic on gravel Jeroen Bakker Car 1 · Ford Escort Mk2 42.95 on Stage 1 Forest Loop']) assert.ok(text.includes(t), t); // prettier-ignore
+  for (const t of ['Best junior Mila Bos Car 14 · Mini Cooper S · P19 overall 3:17.30 · 1.26 ahead of Fleur Kok', 'Best ready-to-run car Noor Peters Car 16 · Škoda Fabia Rally · P8 overall 3:12.78', '4 cars', 'Most stage wins Pieter Jansen · Lotte Visser Shared: 2 stage wins each S1 S2 · S3 S4', 'Fastest Classic on gravel Jeroen Bakker Car 1 · Ford Escort Mk2 42.95 on Stage 1 Forest Loop']) assert.ok(text.includes(t), t); // prettier-ignore
   for (const [stage, list] of W.BESTS_FINAL.entries()) for (const [t] of list) assert.ok(text.includes(time(t)), `S${stage + 1} ${t}`);
 });
 test('the championship after round 3 (DATA §6): counted as it stands, amber while it is provisional', () => {
@@ -111,6 +134,29 @@ test('the championship after round 3 (DATA §6): counted as it stands, amber whi
   assert.doesNotMatch(html, /rq-prov/);
   assert.match(P.championship(book(session(Scene.night())), view()), /rq-prov/);
   assert.match(plain(P.championship(Book.make({ ...end, championship: null }), view())), /round 3 of a championship/);
+});
+test('points of the Director: DIR in the table, a line with the reason that can be taken off, no Give points when the rally is final', () => {
+  const open = book(session(Scene.night())),
+    e = open.event.entries[0],
+    given = require('../renderer/rally/ruling.js').give(
+      { ...open.event, state: 'provisional' },
+      e.entryId,
+      -2,
+      { by: 'Director', wall: 1 },
+      'Late <b>'
+    ),
+    b = Book.make({ ...open, sc: { ...open.sc, event: given.event } }),
+    html = P.championship(b, view());
+  assert.match(html, />DIR −2</);
+  assert.match(html, /Points from the Director/);
+  assert.match(html, /Late &lt;b&gt;/);
+  assert.match(html, /data-points="given-points:1" data-how="off"/);
+  assert.match(html, /data-do="give-points"/);
+  assert.doesNotMatch(P.championship(end, view()), /data-do="give-points"|DIR/);
+  const Share = require('../renderer/results/resultsshare.js'),
+    rows = Share.champRows(b);
+  assert.ok(rows[0].includes('extra_points') && rows.some((r: Any) => r.includes('Late <b> -2')));
+  assert.ok(!Share.champRows(open)[0].includes('extra_points'));
 });
 test('game effects: Measured · Effects · Stage time, and Show only as a dashed badge that is never added', () => {
   // the example of the brief at 20:43: car 5 on Stage 3, measured 52.18 + puncture 1.22 = 53.40. The game systems themselves are tested in rally-effects;
@@ -137,7 +183,7 @@ test('game effects: Measured · Effects · Stage time, and Show only as a dashed
     assert.match(run, /Stage position 3 on measured time, 9 as it counts \(15 runs on Stage 3\)/);
     assert.match(
       plain(P.stage(b, view({ stage: 3 }))),
-      /Bram Mulder Citroën C4 WRC Modern 52\.18 Puncture \+1\.22 Fuel weight \+0\.21 53\.40/
+      /Bram Mulder Citroën C4 Rally Modern 52\.18 Puncture \+1\.22 Fuel weight \+0\.21 53\.40/
     );
     assert.match(P.stage(b, view({ stage: 3 })), /class="rq-dash" title="Show only, not counted">Fuel weight \+0\.21/);
     assert.ok(rows(P.standings(b, view())).some((r: string) => r.startsWith('5 5 Bram Mulder') && r.includes('2:03.25')), 'only what counts is in the total'); // prettier-ignore

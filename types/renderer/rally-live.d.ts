@@ -40,8 +40,16 @@ declare namespace SF {
     zoom: number;
     /** what it shows while no rally is open */
     idle: 'home' | 'name' | 'black';
+    /** what the page Home shows while a rally is under way: the stages and the standings, or only the name of the rally */
+    home: 'hall' | 'name';
     pointer: boolean;
     awake: boolean;
+    /** a page that somebody put on it (Show on Screen 2, Stage results), in place of its layout and playlist, until it is taken off */
+    pin?: LiveScreenPin | null;
+  }
+  interface LiveScreenPin {
+    layout: string;
+    stage: number;
   }
   interface LiveScreenSet {
     /** the event they are kept with */
@@ -125,6 +133,8 @@ declare namespace SF {
     date: string;
     /** the planned start; null: only the day is known */
     at: number | null;
+    /** its rules in words, as [heading, text] (RulebookWords.plain) */
+    words?: [string, string][];
   }
   interface LiveHomeView {
     name: string;
@@ -152,7 +162,9 @@ declare namespace SF {
     /** two cars at once: whose desk */
     lane?: RallyLane;
     /** several of one button: 'skip', 'next' */
-    commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'rulePenalty' | 'acceptCard' | 'refuseCard')[];
+    commands: (
+      RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'rulePenalty' | 'points' | 'acceptCard' | 'refuseCard'
+    )[];
     args: {
       entryId?: string;
       override?: true;
@@ -162,6 +174,8 @@ declare namespace SF {
       us?: number;
       from?: string;
       sec?: number;
+      /** points: championship points, also below zero */
+      pts?: number;
       /** rulePenalty: the id of a RallyDeskRule */
       rule?: string;
       /** a waiting service card: its loop, and when it was sent (another card came meanwhile: refused) */

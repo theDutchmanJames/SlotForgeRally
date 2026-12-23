@@ -40,6 +40,7 @@ const WIDGET: Record<string, readonly Part[]> = {
   racar: ['run', 'turn'],
   rastate: ['run', 'turn'],
   ranext: ['turn'],
+  ramarshal: ['turn'],
   rabuttons: ['last', 'commands'],
   rastandings: ['standings'],
   raclasses: ['standings'],
@@ -162,7 +163,7 @@ function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = [
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
   if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather', 'desk', 'plugins'].includes(p))) set.add('cars'); // (a list names its cars)
-  const WHO = ['nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
+  const WHO = ['club', 'nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
   let cars: { from: Frame['cars']; to: Frame['cars'] } | null = null;
   // (who the drivers are, from the Database: only where a widget shows it)
   const plain = (all: Frame['cars']): Frame['cars'] => {
@@ -270,6 +271,7 @@ const ofPages = (pages: SF.LivePages, director: boolean): Part[] => sorted(Objec
 const ofScreen = (screen: SF.LiveScreen, layouts: readonly (SF.WidgetLayout | null | undefined)[]): Part[] =>
   sorted([
     ...layouts.flatMap(l => (l?.widgets || []).flatMap(partsOf)),
+    ...(screen.pin ? ['rastageinfo', 'rastate', 'rasplitboard'].flatMap(t => WIDGET[t]) : []),
     ...(screen.finish ? FINISH.flatMap(t => WIDGET[t]) : []),
     ...(screen.between === 'stage' ? BETWEEN.flatMap(t => WIDGET[t]) : [])
   ]);

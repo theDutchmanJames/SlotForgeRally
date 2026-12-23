@@ -3,6 +3,7 @@
 // 'node-test' = node --test <file> (node:test). tools/run-tests.cts runs them; a new test file is added here.
 module.exports = [
   ['identity.test.js', 'node-test'],
+  ['realnames.test.js', 'node-test'],
   ['rally-rng.test.js', 'node-test'],
   ['rally-rotation.test.js', 'node-test'],
   ['rally-event.test.js', 'node-test'],
@@ -62,6 +63,7 @@ module.exports = [
   ['checkin.test.js', 'node-test'],
   ['rallysetup.test.js', 'node-test'],
   ['rallyexport.test.js', 'node-test'],
+  ['printpage.test.js', 'node-test'],
   ['hardware-retirement.test.js', 'node-test'],
   ['pace-wear-owner.test.js', 'node-test'],
   ['data-repository.test.js', 'node-test'],
@@ -329,6 +331,8 @@ module.exports = [
   ['carfigures.test.js', 'node-test'],
   ['formparts.test.js', 'node-test'],
   ['rallybests.test.js', 'node-test'],
+  ['rallyentries.test.js', 'node-test'],
+  ['rallytwin.test.js', 'node-test'],
   ['rallyguard.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],

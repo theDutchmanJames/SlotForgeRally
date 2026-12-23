@@ -585,6 +585,27 @@ const HomePageLib = (function (root: any) {
     if (id === 'copy' && last) return newRally(last);
     if (id === 'round') await round(last || null);
   }
+  // when the round starts and on which stages: as the last rally, unless something else is chosen (the start time is remembered)
+  function askRound(name: string, old: SF.RallyEvent | null): Promise<{ time: string; stages: string[] | null } | null> {
+    const on = HomeFacts.roundStages(old?.stages, data!.stages),
+      known = data!.stages.map(x => ({ id: x.id, name: x.name })),
+      gone = (old?.stages || []).filter(x => !known.some(k => k.id === x.id)),
+      all = [...on.flatMap(id => [...known, ...gone].find(x => x.id === id) || []), ...known.filter(x => !on.includes(x.id))];
+    return HallPads.ask<{ time: string; stages: string[] | null }>({
+      title: name,
+      sub: 'The cars and the rules come from the championship',
+      body: `<div class="rh-frow rh-short"><span>First car at</span><span><input type="time" class="rh-line" data-round-time value="${HomeFacts.roundTime(state.settings?.roundTime)}" aria-label="First car at"></span></div><div class="rh-frow rh-short rh-top"><span>Stages</span><span class="rm-rstages">${all.map(x => `<label><input type="checkbox" data-round-stage="${T.esc(x.id)}"${on.includes(x.id) ? ' checked' : ''}> ${T.esc(x.name)}</label>`).join('') || 'No stages in the Database yet. They can be added in Rally Setup.'}</span></div>`,
+      foot: '<button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-send>Make the rally</button>',
+      focus: '[data-round-time]',
+      send: (box, fail) => {
+        const time = (box.querySelector('[data-round-time]') as HTMLInputElement).value,
+          ids = ([...box.querySelectorAll('[data-round-stage]:checked')] as HTMLElement[]).map(x => x.dataset.roundStage!);
+        if (HomeFacts.roundTime(time) !== time) return void fail('Give the time of the first car.', '[data-round-time]');
+        if (all.length && !ids.length) return void fail('Choose at least one stage.');
+        return { time, stages: HomeFacts.roundPicked(ids, old?.stages) };
+      }
+    });
+  }
   // the next round of the championship: its roster as entries, each with the car (and number) of the last rally. The rally is saved at once: the round
   // of the championship names it.
   async function round(last: Rec | null) {
@@ -593,11 +614,25 @@ const HomePageLib = (function (root: any) {
       champ = RallyRecords.champOf(rec),
       n = s.next!.n,
       old = last ? RallyRecords.eventOf(last, {}).event : null,
-      all: Rec[] = await api.list('drivers'),
+      asked = await askRound(`${champ.name}: ${s.next!.name}`, old);
+    if (!asked) return;
+    if (asked.time !== HomeFacts.roundTime(state.settings?.roundTime)) state.settings = await api.setSettings({ roundTime: asked.time });
+    // (a stage of the last rally keeps its place and its own rules, also one that is not in the Database any more)
+    const left = [...(old?.stages || [])],
+      take = (id: string) =>
+        left.splice(
+          left.findIndex(x => x.id === id),
+          1
+        )[0],
+      chosen = (ids: string[]) => ids.map((id, i) => ({ ...(left.some(x => x.id === id) ? take(id) : stageRefs([id])[0]), stage: i + 1 }));
+    const all: Rec[] = await api.list('drivers'),
       book = rulebooks.find(b => b.id === rec.rulebook),
       cfg = RallyRulebook.resolve(book ? RallyRecords.rulebookOf(book) : null, {}).cfg,
       entries: SF.RallyEntry[] = [];
-    for (const r of champ.roster.filter(x => (x.from || 1) <= n)) {
+    // (who has a car on the list of the championship gets that one, with its number and class)
+    const listed = RallyRecords.seasonEntries(champ.roster.filter(x => x.from <= n), { drivers: all, slotcars: data!.cars, classes: old?.classes.length ? old.classes : classes.map(RallyRecords.classOf) }).found; // prettier-ignore
+    for (const x of listed) entries.push(RallyRecords.entryOf({ driver: all.find(d => d.id === x.driverId)!, car: data!.cars.find(c => c.id === x.carId)!, no: x.no || 0, entryId: '', classId: x.classId }, cfg, s.next!.date)); // prettier-ignore
+    for (const r of champ.roster.filter(x => (x.from || 1) <= n && !listed.some(l => l.driverId === x.driverId))) {
       const driver = all.find(d => d.id === r.driverId);
       if (!driver) continue;
       const was = old?.entries.filter(e => e.driverId === r.driverId) || [];
@@ -619,7 +654,7 @@ const HomePageLib = (function (root: any) {
       date = s.next!.date || today(),
       cls = old?.classes.length ? old.classes : classes.map(RallyRecords.classOf),
       draft = RallyRecords.eventDraft(
-        { id: eventId, name: `${champ.name}: ${s.next!.name}`, date, startWall: new Date(`${date}T19:00`).getTime(), rulebookId: champ.rulebookId, stages: old?.stages || stageRefs(data!.stages.slice(0, 5).map(x => x.id)), classes: cls, entries: numbered, state: 'setup', championship: { id: champ.id, round: n } },
+        { id: eventId, name: `${champ.name}: ${s.next!.name}`, date, startWall: new Date(`${date}T${asked.time}`).getTime(), rulebookId: champ.rulebookId, stages: asked.stages ? chosen(asked.stages) : old!.stages, classes: cls, entries: numbered, state: 'setup', championship: { id: champ.id, round: n } },
         { rulebooks }
       ); // prettier-ignore
     const { id: _id, ...fields } = draft,

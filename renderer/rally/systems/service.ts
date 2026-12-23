@@ -15,7 +15,6 @@ const RallyServiceLib = (function (root: any) {
   type Cfg = Pick<SF.RallyCfg, 'game'>;
   type Card = SF.RallyServiceCard;
   type Car = SF.RallyCarState;
-  const KEEP_UNDER = 50; // (automatic service: a set with less wear stays on)
 
   // stages in loops, the longer loops first: 5 stages in 2 loops → 3 + 2
   function loopsOf(stages: readonly number[], loops: number): number[][] {
@@ -56,7 +55,7 @@ const RallyServiceLib = (function (root: any) {
     const g = cfg.game;
     if (g.service.nobodyChooses === 'skip') return { tyres: 'keep', fuelL: 0, repair: [], auto: true };
     const all: Card = {
-      tyres: g.tyres.mode === 'off' || car.tyres.wear < KEEP_UNDER || !setsLeft(car, cfg) ? 'keep' : car.tyres.compound,
+      tyres: g.tyres.mode === 'off' || car.tyres.wear < g.service.keepTyresPct || !setsLeft(car, cfg) ? 'keep' : car.tyres.compound,
       fuelL: g.fuel.mode === 'off' ? 0 : Fuel.advisor(next, classId, cfg),
       repair: g.damage.mode === 'off' ? [] : Damage.PARTS.filter(p => car.damage[p] > 0),
       auto: true

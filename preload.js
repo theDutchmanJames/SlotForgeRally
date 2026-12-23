@@ -23,6 +23,11 @@ const call = async (channel, ...args) => {
   let value;
   try {
     value = await ipcRenderer.invoke(channel, ...args);
+  } catch (/** @type {any} */ e) {
+    // (why a PDF or a picture failed is for the person: without the name of the channel that Electron puts before it)
+    if (channel === 'pdf:export' || channel === 'png:export')
+      throw Error(String(e.message).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, ''));
+    throw e;
   } finally {
     if (writes) writeEpoch++;
   }
@@ -230,6 +235,7 @@ contextBridge.exposeInMainWorld(
     rallyRecords: request => call('rally:records', request),
     rallyBests: request => call('rally:bests', request),
     rallyCounts: () => call('rally:counts'),
+    rallyProgress: request => call('rally:progress', request),
     rallyRuns: request => call('rally:runs', request),
     rallyHome: request => call('rally:home', request),
     rallyRun: (eventId, runId) => call('rally:run', eventId, runId),

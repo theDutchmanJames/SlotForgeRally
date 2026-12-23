@@ -5,12 +5,12 @@ function dependencies(entity: string) {
   const special: Record<string, string[]> = {
     tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems', 'events'],
     drivers: ['sessions', 'teams', 'championships', 'multiclasssystems', 'events'],
-    slotcars: ['sessions', 'events'],
+    slotcars: ['sessions', 'championships', 'events'],
     rulebooks: ['events', 'championships'],
     events: ['championships'],
     laps: ['sessions'],
     teams: ['championships'],
-    raceclasses: ['multiclasssystems', 'events', 'rulebooks']
+    raceclasses: ['multiclasssystems', 'championships', 'events', 'rulebooks']
   };
   return [
     ...new Set<string>([
@@ -66,6 +66,14 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     d.championships.forEach((c: SF.ChampionshipRosterLinks) =>
       (c.roster || []).forEach(x => {
         if (x.team === id) x.team = '';
+      })
+    );
+  // (the car or the class of a driver in a championship: empty again, the driver stays)
+  if (entity === 'slotcars' || entity === 'raceclasses')
+    (d.championships || []).forEach((c: SF.ChampionshipRosterLinks) =>
+      (Array.isArray(c.roster) ? c.roster : []).forEach(x => {
+        const key = entity === 'slotcars' ? 'car' : 'class';
+        if (x[key] === id) x[key] = '';
       })
     );
   if (entity === 'drivers')

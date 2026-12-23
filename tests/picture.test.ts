@@ -33,7 +33,7 @@ ok('standard: a PNG or WebP with transparency is saved as a PNG, not as a JPEG w
 // odd input
 ok('a vector picture (SVG) is kept, however large it says it is', P.plan(f('image/svg+xml', 20000), d(9000, 9000), 'original', 512).keep === true && P.plan(f('image/svg+xml', 20000), d(9000, 9000), 'high', 512).keep === true && P.plan(f('image/svg+xml', 20000), d(9000, 9000), 'standard', 512).keep === false);
 ok('missing or zero sizes never give a picture of 0 px', (() => { const p = P.plan(f('image/png', 1), d(0, 0), 'standard', 512), q = P.plan(undefined, undefined, 'high'); return p.width >= 1 && p.height >= 1 && q.keep === true; })());
-ok('the note under the picture sets points to the setting', P.NOTE.includes('App Settings') && P.NOTE.includes('Pictures'));
+ok('the note under the picture sets points to the setting', P.NOTE.includes('App Settings') && P.NOTE.includes('Picture quality'));
 
 // load: the whole way from the chosen file to the address that is kept, with a stand-in for the page
 const world = (naturalWidth: number, naturalHeight: number, broken?: boolean) => { const log: PictureTestLog = { revoked: 0, drawn: null, fill: null, saved: null, read: 0 };

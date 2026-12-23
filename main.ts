@@ -180,6 +180,16 @@ function pdfRequest(d: Electron.OnBeforeRequestListenerDetails, done: (response:
   }
   done({ cancel: !ok });
 }
+// (print-page.ts) each PDF or picture has a hidden window and a temporary file of its own
+const PrintPage = require('./print-page') as { createPrintPages: (s: import('./print-page').Setup) => (p: import('./print-page').Page) => Promise<Buffer>; save: (write: () => void, file: string) => void }; // prettier-ignore
+const printPage = PrintPage.createPrintPages({
+  open: o => new BrowserWindow(o),
+  temp: () => app.getPath('temp'),
+  guard: win => guardWindow(win),
+  files: pdfFiles,
+  filter: pdfRequest,
+  closing: () => appWork.closing
+});
 // Before the main window closes: the page says which editors hold changes that are not saved. A page that does not answer within 2 s (hung, still loading) does not keep the app open.
 let unsavedSeq = 0;
 function unsavedDrafts(win: Electron.BrowserWindow) {
@@ -604,7 +614,11 @@ function createLiveScreens() {
       guardWindow(w);
       return w;
     },
-    load: (w: Electron.BrowserWindow, hash: string) => void w.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash }),
+    // (a window that is closed while it loads gives an error here: livewindows.ts watches whether the page arrives)
+    load: (w: Electron.BrowserWindow, hash: string) =>
+      void w
+        .loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash })
+        .catch((e: Error) => w.isDestroyed() || console.error('Live screen:', e)),
     makeLabel(o: Electron.Rectangle, html: string) {
       const w = new BrowserWindow({ ...o, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } }); // prettier-ignore
       w.setAlwaysOnTop(true, 'screen-saver');
@@ -923,44 +937,22 @@ function registerExportHandlers() {
     return { saved: true, path: filePath };
   });
   // Turns a report (HTML) into a PDF: print it in a hidden window, then ask where to save it.
+  // (the report is static HTML: print-page.ts says what its window may do)
   ipcMain.handle('pdf:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
-    const tmp = path.join(app.getPath('temp'), `slotforge-rally-${require('node:crypto').randomUUID()}.html`); // (2.4.0 review: two exports at once each have their own)
-    fs.writeFileSync(tmp, pdfAssets(String(html)));
-    // The report is static HTML: no script, no node, its own memory-only session that may load nothing but this file and inline data, and no navigation or new windows
-    const printWin = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        sandbox: true,
-        javascript: false,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webviewTag: false,
-        partition: 'slotforge-pdf-export'
-      }
+    const pdf = await printPage({
+      html: pdfAssets(String(html)),
+      what: 'The PDF',
+      prefix: 'slotforge-rally',
+      window: { webPreferences: { partition: 'slotforge-pdf-export' } },
+      draw: win => win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true })
     });
-    guardWindow(printWin);
-    pdfFiles.add(path.resolve(tmp).toLowerCase());
-    printWin.webContents.session.webRequest.onBeforeRequest(pdfRequest);
-    try {
-      await printWin.loadFile(tmp);
-      const pdf = await printWin.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
-      const parent = BrowserWindow.fromWebContents(event.sender);
-      const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-        defaultPath: name,
-        filters: [{ name: 'PDF', extensions: ['pdf'] }]
-      });
-      if (canceled || !filePath) return { saved: false };
-      Database.writeAtomic(filePath, pdf);
-      return { saved: true, path: filePath };
-    } finally {
-      printWin.destroy();
-      pdfFiles.delete(path.resolve(tmp).toLowerCase());
-      try {
-        fs.unlinkSync(tmp);
-      } catch {
-        /* already gone */
-      }
-    }
+    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+      defaultPath: name,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+    if (canceled || !filePath) return { saved: false };
+    PrintPage.save(() => Database.writeAtomic(filePath, pdf), filePath);
+    return { saved: true, path: filePath };
   });
 }
 // (2026-12) the result card as a PNG: the static page (no script) in a window that may load nothing but itself, drawn off screen at
@@ -989,47 +981,23 @@ function cardAssets(html: string) {
 }
 function registerCardHandler() {
   ipcMain.handle('png:export', async (event: Electron.IpcMainInvokeEvent, html: unknown, name: unknown) => {
-    const tmp = path.join(app.getPath('temp'), `slotforge-card-${require('node:crypto').randomUUID()}.html`);
-    fs.writeFileSync(tmp, cardAssets(pdfAssets(String(html)))); // (a rally card asks for the fonts of the report)
-    const cardWin = new BrowserWindow({
-      show: false,
-      width: 1080,
-      height: 1350,
-      useContentSize: true,
-      webPreferences: {
-        offscreen: true,
-        sandbox: true,
-        javascript: false,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webviewTag: false,
-        partition: 'slotforge-card-export'
+    const png = await printPage({
+      html: cardAssets(pdfAssets(String(html))), // (a rally card asks for the fonts of the report)
+      what: 'The picture',
+      prefix: 'slotforge-card',
+      window: { width: 1080, height: 1350, useContentSize: true, webPreferences: { offscreen: true, partition: 'slotforge-card-export' } },
+      draw: async win => {
+        await new Promise(r => setTimeout(r, 400)); // (the fonts and the picture, which are data, are drawn)
+        return (await win.webContents.capturePage({ x: 0, y: 0, width: 1080, height: 1350 })).toPNG();
       }
     });
-    guardWindow(cardWin);
-    pdfFiles.add(path.resolve(tmp).toLowerCase());
-    cardWin.webContents.session.webRequest.onBeforeRequest(pdfRequest);
-    try {
-      await cardWin.loadFile(tmp);
-      await new Promise(r => setTimeout(r, 400)); // (the fonts and the picture, which are data, are drawn)
-      const png = (await cardWin.webContents.capturePage({ x: 0, y: 0, width: 1080, height: 1350 })).toPNG();
-      const parent = BrowserWindow.fromWebContents(event.sender);
-      const { canceled, filePath } = await dialog.showSaveDialog(parent, {
-        defaultPath: String(name || 'result.png'),
-        filters: [{ name: 'PNG picture', extensions: ['png'] }]
-      });
-      if (canceled || !filePath) return { saved: false };
-      Database.writeAtomic(filePath, png);
-      return { saved: true, path: filePath };
-    } finally {
-      cardWin.destroy();
-      pdfFiles.delete(path.resolve(tmp).toLowerCase());
-      try {
-        fs.unlinkSync(tmp);
-      } catch {
-        /* already gone */
-      }
-    }
+    const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+      defaultPath: String(name || 'result.png'),
+      filters: [{ name: 'PNG picture', extensions: ['png'] }]
+    });
+    if (canceled || !filePath) return { saved: false };
+    PrintPage.save(() => Database.writeAtomic(filePath, png), filePath);
+    return { saved: true, path: filePath };
   });
 }
 // export, import, backups (by hand and automatic) and restores

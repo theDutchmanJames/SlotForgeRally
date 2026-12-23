@@ -114,19 +114,20 @@ const HallBarLib = (function (root: any) {
     const rot = sc.event.rotation;
     return rot && sc.event.startWall !== null ? T.hm(Rot.slotTimes(sc.event, rot.slots, sc.cfg).endWall) : '';
   }
-  // the clock of the slot: what is left of it, or of the changeover to the next one
+  // the clock of the slot: what is left of it, or of the changeover to the next one; in a break (ev11) its name, and the time to the next slot
   const clock = (sc: Scene) => {
     const c = sc.view.clock,
       ends = endsAt(sc);
     if (!c) return `<b>${live('wall')}</b><small>${esc(T.plural(sc.view.runsLeft, 'run'))} left</small>`;
-    const what = { before: `Until slot ${c.slot}`, stage: `Left in slot ${c.slot}`, changeover: `Slot ${c.slot} is over`, over: 'Over the plan' }[c.phase]; // prettier-ignore
+    const what = { before: `Until slot ${c.slot}`, stage: `Left in slot ${c.slot}`, changeover: c.pause ? `${c.pause.name || 'Break'}, then slot ${c.slot + 1}` : `Slot ${c.slot} is over`, over: 'Over the plan' }[c.phase]; // prettier-ignore
     return `<b>${live('slot')}</b><small>${esc(what)}</small><em>${live('wall')}${ends ? ` · ends ${ends}` : ''}</em>`;
   };
   function liveValues(sc: Scene, nowUs: number): Record<string, string> {
     const wall = sc.view.wall + (nowUs - sc.view.nowUs) / 1000,
       c = sc.view.clock,
       out: Record<string, string> = { wall: T.hm(wall) };
-    if (c) out.slot = c.phase === 'before' ? T.away(wall, c.startWall) : c.phase === 'over' ? '+' + T.away(c.endWall, wall) : T.away(wall, c.endWall); // prettier-ignore
+    if (c?.pause) out.slot = T.toGo(wall, Rot.slotTimes(sc.event, c.slot + 1, sc.cfg).startWall);
+    else if (c) out.slot = c.phase === 'before' ? T.away(wall, c.startWall) : c.phase === 'over' ? '+' + T.away(c.endWall, wall) : T.away(wall, c.endWall); // prettier-ignore
     for (const d of sc.view.desks) {
       const v = D.liveValues(d, sc, nowUs);
       if (v.clock) out[`clock-${d.stage}`] = v.clock;

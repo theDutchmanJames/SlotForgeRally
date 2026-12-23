@@ -1577,6 +1577,16 @@
 .rw.rw-wt-gp.rw-rr .rw-rr-m .rw-wsub {
   color: #606066;
 }
+/* the tags of a driver, after the name of the car */
+.rw .rw-tag {
+  font-style: normal;
+  font-size: 0.86em;
+  font-weight: 600;
+  margin-left: 0.25em;
+  padding: 0 0.45em;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 0.35em;
+}
 /* game systems */
 
 /* ===== the parts the drawings have in common ===== */

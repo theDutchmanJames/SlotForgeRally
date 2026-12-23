@@ -66,6 +66,10 @@ const ChartWidgetsLib = (function (root: any) {
       frequency: choice(d.frequency, ['count', 'percent'], 'count'),
       heatReference: choice(d.heatReference, ['track', 'median'], 'track'),
       labels: d.labels !== false,
+      // (Live Track in a rally: which stage, the road or a straight line, and whether a stage without a car is there)
+      trackStage: /^(all|screen|[1-9]\d?)$/.test(String(d.trackStage)) ? String(d.trackStage) : 'all',
+      drawing: choice(d.drawing, ['road', 'line'], 'road'),
+      empty: d.empty !== false,
       places: choice(d.places, ['slot', 'stage'], 'slot'),
       metric: choice(
         d.metric,
@@ -493,7 +497,9 @@ const ChartWidgetsLib = (function (root: any) {
     return model(c.design, { ...c.state, layout });
   }
   const sample = (d: Record<string, unknown> | null | undefined, width: number, height: number, layout: Partial<SF.WidgetLayout> = {}) =>
-    html(sampleModel(d, layout), width, height);
+    clean(d).style === 'track' && root.StageTrack
+      ? root.StageTrack.content(clean(d), { ...sampleState(), rallyScreen: { stage: 4 } }, { width, height }).html
+      : html(sampleModel(d, layout), width, height);
   const cache = new WeakMap();
   function content(w: SF.TimingWidget, S: SF.ChartWidgetState) {
     const raw = (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign);

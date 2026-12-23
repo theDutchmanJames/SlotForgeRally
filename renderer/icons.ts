@@ -77,6 +77,8 @@ const IconsLib = (function (root: any) {
     gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     // the forms of the Push and save and the Fuel system (1.76.0): a flag (which laps count) and a drop of fuel
+    // Show on Screen 2 (Rally): a screen that something is sent to
+    cast: '<path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 20h.01"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
     drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
     // the rotation setup editor (1.77.0): an arrow up and an arrow down (move a heat), a padlock (lock a heat), three dots (more for a heat), a cross (take away), and Undo and Redo

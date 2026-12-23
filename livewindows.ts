@@ -37,7 +37,9 @@ interface Open {
   /** this file closes it: not by hand */
   going: boolean;
 }
-const IDENTIFY_MS = 3000,
+// a screen whose page is not there after this time gets a new window; the second one gets longer, and the third is left alone (a very slow computer)
+const LOAD_MS = [20000, 40000],
+  IDENTIFY_MS = 3000,
   SETTLE_MS = 400;
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]); // prettier-ignore
@@ -55,6 +57,7 @@ function createLiveWindows(env: Env) {
     settling = false,
     isAwake = false,
     labels: Win[] = [];
+  const again = new Map<string, number>(); // (how often a screen got a new window because its page did not come)
 
   // ---- the monitors ----
   const alive = (w: Win | null | undefined): w is Win => !!w && !w.isDestroyed();
@@ -166,6 +169,40 @@ function createLiveWindows(env: Env) {
       env.closedByHand(s.id);
       tell();
     });
+    // a page that never arrives, or that stops, would leave a black TV while the Live Screens page says that it is showing: a new window instead
+    const renew = (why: string) => {
+      const n = again.get(s.id) || 0,
+        own = screens.find(x => x.id === s.id);
+      if (open.get(s.id) !== o || !alive(win)) return;
+      // (for "Save diagnostics": a page that does not come leaves nothing else behind)
+      const far = steps.map(([step, ms]) => `${step} after ${(ms / 1000).toFixed(1)} s`).join(', ') || 'nothing of the page came';
+      console.error(`Live screen ${s.no}: ${why}. ${n < LOAD_MS.length ? `It gets a new window (${n + 1} of ${LOAD_MS.length})` : 'It is left as it is'}. Waited ${((now() - at) / 1000).toFixed(1)} s on monitor ${d.no}, ${raw.bounds.width}×${raw.bounds.height}${full ? ', full screen' : ''}. Loading: ${far}. Live windows open: ${open.size}.`); // prettier-ignore
+      if (n >= LOAD_MS.length) return;
+      again.set(s.id, n + 1);
+      shut(s.id);
+      if (own?.on) place();
+      tell();
+    };
+    // how far the page came, and when
+    const steps: [string, number][] = [],
+      step = (name: string) => steps.length < 12 && void steps.push([name, now() - at]);
+    win.once('ready-to-show', () => step('first picture'));
+    win.on('unresponsive', () => step('not responding'));
+    win.webContents.on('did-start-loading', () => step('started'));
+    win.webContents.on('did-navigate', () => step('page found'));
+    win.webContents.on('dom-ready', () => step('page read'));
+    win.webContents.on('did-finish-load', () => step('all files in'));
+    win.webContents.on('did-fail-load', (_ev, code, text, _url, main) => main && step(`failed (${code} ${text})`));
+    let there = false;
+    win.webContents.once('did-finish-load', () => {
+      there = true;
+      later(() => open.get(s.id) === o && again.delete(s.id), LOAD_MS[0]); // (it stays: the count starts again)
+    });
+    win.webContents.on('render-process-gone', (_ev, gone) => {
+      step('process gone');
+      later(() => renew(`its page stopped (${gone?.reason || 'reason not known'}, code ${gone?.exitCode ?? '?'})`), SETTLE_MS);
+    });
+    later(() => !there && renew('its page did not open'), LOAD_MS[again.get(s.id) || 0] ?? LOAD_MS[1]);
     env.load(win, 'live=' + s.id);
     env.mark?.(`Live screen opened (${now() - at} ms in the core)`);
   }

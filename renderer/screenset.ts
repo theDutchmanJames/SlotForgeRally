@@ -32,6 +32,12 @@ const ScreenSetLib = (function (root: any) {
     if (typeof m.id !== 'number' || !Number.isFinite(m.id)) return null;
     return { id: m.id, no: whole(m.no, 1, 99, 1), name: text(m.name, 80), w: whole(m.w, 0, 100000, 0), h: whole(m.h, 0, 100000, 0) };
   }
+  // a page that was put on a screen for now: only the results of a stage can be
+  const PINS = ['stage-board'] as const;
+  function cleanPin(v: unknown): Pick<Screen, 'pin'> {
+    const { layout, stage } = own(v);
+    return PINS.includes(layout as (typeof PINS)[number]) && typeof stage === 'number' && Number.isInteger(stage) && stage >= 1 && stage <= MAX.stage ? { pin: { layout: String(layout), stage } } : {}; // prettier-ignore
+  }
   // one screen, or null when it is not one
   function clean(v: unknown): Screen | null {
     const s = own(v),
@@ -61,8 +67,10 @@ const ScreenSetLib = (function (root: any) {
       between: one(s.between, ['clock', 'stage', 'standings'] as const, 'stage'),
       zoom: whole(s.zoom, ZOOM.min, ZOOM.max, 100),
       idle: one(s.idle, ['name', 'home', 'black'] as const, 'name'),
+      home: one(s.home, ['hall', 'name'] as const, 'hall'),
       pointer: s.pointer === true,
-      awake: s.awake !== false
+      awake: s.awake !== false,
+      ...cleanPin(s.pin)
     };
   }
   const cleanList = (v: unknown): Screen[] => {
@@ -86,10 +94,10 @@ const ScreenSetLib = (function (root: any) {
   // ---- with the event ----
   // The record of an event carries its screens, so an export, a backup and another computer have them. Which monitor each is on belongs to a computer:
   // that stays in the settings.
-  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(s => ({ ...s, monitor: null }));
+  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(({ pin: _pin, ...s }) => ({ ...s, monitor: null }));
   /** the screens of an event record, on the monitors they have on this computer */
   const fromEvent = (eventId: string, screens: unknown, here: Set_): Set_ =>
-    cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null })) }); // prettier-ignore
+    cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null, pin: here.screens.find(x => x.id === own(s).id)?.pin ?? null })) }); // prettier-ignore
 
   // ---- new screens ----
   // (not to be guessed: a browser screen is opened by its id)
@@ -101,12 +109,12 @@ const ScreenSetLib = (function (root: any) {
     return clean({ id: newId(), no, finishSec: stageLayout ? FINISH.stage : FINISH.hall, ...more })!;
   }
   // the standard set: a TV for the hall on the first free monitor, and a clock beside every stage on the others
-  function standard(stages: readonly { stage: number }[], displays: readonly SF.LiveDisplay[]): Screen[] {
+  function standard(stages: readonly { stage: number }[], displays: readonly SF.LiveDisplay[], side = SIDE): Screen[] {
     const free = displays.filter(d => !d.main),
       out: Screen[] = [],
       on = (i: number) => (free[i] ? monitorOf(free[i]) : null);
     out.push(make({ others: out, layout: HALL, monitor: on(0), on: !!on(0), playlist: true, items: [[HALL, 40], ['rally-standings', 20], ['rally-matrix', 20], ['rally-rotation', 15]].map(([layout, sec]) => ({ layout: String(layout), sec: Number(sec) })) })); // prettier-ignore
-    stages.forEach((s, i) => out.push(make({ others: out, layout: SIDE, stage: s.stage, stageLayout: true, monitor: on(i + 1), on: !!on(i + 1) }))); // prettier-ignore
+    stages.forEach((s, i) => out.push(make({ others: out, layout: side, stage: s.stage, stageLayout: true, monitor: on(i + 1), on: !!on(i + 1) }))); // prettier-ignore
     return out;
   }
   const monitorOf = (d: SF.LiveDisplay): SF.LiveMonitor => ({ id: d.id, no: d.no, name: d.name, w: d.w, h: d.h });

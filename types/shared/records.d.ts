@@ -164,6 +164,10 @@ declare namespace SF {
     flag?: string;
     /** Junior */
     junior?: "" | "yes";
+    /** Tags */
+    tags?: string;
+    /** Club */
+    club?: string;
     /** Notes */
     notes?: string;
     /** Avatar */
@@ -638,6 +642,8 @@ declare namespace SF {
     "timing.totals"?: unknown;
     /** Long totals show as */
     "timing.longTimes"?: unknown;
+    /** Stage times as minutes and seconds from */
+    "timing.clockFromMin"?: unknown;
     /** Splits shown */
     "timing.splits"?: unknown;
     /** Ignore a second pulse within */
@@ -706,6 +712,10 @@ declare namespace SF {
     "entries.sharedCars"?: unknown;
     /** Car numbers */
     "entries.carNumbers"?: unknown;
+    /** Another class than this season */
+    "entries.seasonClass"?: unknown;
+    /** Entry fee */
+    "entries.fee"?: unknown;
     /** A junior is */
     "entries.juniorBy"?: unknown;
     /** Junior up to */
@@ -740,18 +750,24 @@ declare namespace SF {
     "champ.tieBreaks"?: unknown;
     /** Not classified */
     "champ.nonClassified"?: unknown;
+    /** Points when not classified */
+    "champ.nonClassifiedPts"?: unknown;
     /** Stages needed for points */
     "champ.minStages"?: unknown;
     /** Guests */
     "champ.guests"?: unknown;
     /** Junior table */
     "champ.junior"?: unknown;
+    /** Tables for driver tags */
+    "champ.tagTables"?: unknown;
     /** Points from a plugin */
     "champ.plugin"?: unknown;
     /** Team table */
     "champ.teams.on"?: unknown;
     /** Drivers that score for a team */
     "champ.teams.best"?: unknown;
+    /** Who is in a team */
+    "champ.teams.members"?: unknown;
     /** The last round always counts */
     "champ.drop.cannotDropLast"?: unknown;
     /** An exclusion cannot be dropped */
@@ -778,6 +794,8 @@ declare namespace SF {
     "game.service.lateSecPerMin"?: unknown;
     /** Nobody chooses */
     "game.service.nobodyChooses"?: unknown;
+    /** Automatic service keeps tyres under */
+    "game.service.keepTyresPct"?: unknown;
     /** New tyres */
     "game.service.minutes.tyres"?: unknown;
     /** Refuel */
@@ -900,6 +918,10 @@ declare namespace SF {
     "game.luck.fixedSeed"?: unknown;
     /** Equal luck within a class */
     "game.luck.equalDraw"?: unknown;
+    /** Screen beside a stage */
+    "show.layout"?: unknown;
+    /** Audio Set */
+    "show.audioSet"?: unknown;
   }
 
   /** Rally (events) */

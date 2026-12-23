@@ -76,6 +76,17 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   };
   const stamp = (b: Book) => `<span class="st${b.isFinal ? '' : ' pr'}">${b.isFinal ? 'Final' : 'Provisional'}</span>`;
   const gap = (b: Book, r: Row) => (r.pos === null ? '–' : r.progress !== null ? r.progress : r.pos === 1 ? '–' : b.gap(r.gapUs));
+  const front = (b: Book, r: Row) => (r.pos === null || r.gapFrontUs === null ? '–' : b.gap(r.gapFrontUs));
+  // the gap columns the rulebook asks for (Gaps to), as on the Results page
+  const gapHeads = (b: Book) => { const to = b.cfg.results.gapsTo; return [...(to === 'carInFront' ? [] : ['Gap']), ...(to === 'leader' ? [] : ['To front'])]; }; // prettier-ignore
+  const gapTh = (b: Book) =>
+    gapHeads(b)
+      .map(h => `<th>${h}</th>`)
+      .join('');
+  const gapCells = (b: Book, r: Row) =>
+    gapHeads(b)
+      .map(h => `<td class="d">${h === 'Gap' ? gap(b, r) : front(b, r)}</td>`)
+      .join('');
   const marks = (c: Pick<SF.RallyMatrixCell, 'marks' | 'status'>) => (Sh.markWords(c) ? ' ' + Sh.markWords(c).replaceAll('+', ' ') : '');
   function head(b: Book, right = '', stamped = true): string {
     const c = b.champ(),
@@ -91,8 +102,8 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   // the cars with their stage times: page one, and with the places on the stage the matrix
   function times(b: Book, places: boolean): string {
     const m = b.matrix(),
-      cols = 5 + m.columns.length;
-    return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th><th>Gap</th></tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td><td class="d">${gap(b, r)}</td></tr>`).join('')}</tbody></table>`; // prettier-ignore
+      cols = 4 + gapHeads(b).length + m.columns.length;
+    return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th>${gapTh(b)}</tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>`; // prettier-ignore
   }
   const tieLine = (b: Book) => b.ties().map(t => t.rule === 'shared' ? `Tie: ${t.rows.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and ')} share the place` : `Tie: ${esc(b.name(t.rows[0].entryId))} (${t.rows[0].no}) ahead of ${t.rows.slice(1).map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(', ')} on the ${esc(B.TIE[t.rule])}${t.stage ? ` (${t.rows.map(r => b.time(b.stageRows(t.stage!).find(x => x.entryId === r.entryId)?.us)).join(' vs ')})` : ''}`).join(' · '); // prettier-ignore
 
@@ -117,7 +128,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   function classes(b: Book): string {
     const one = (c: SF.RallyClass) => {
       const st = b.standings({ classId: c.id });
-      return st.rows.length ? `<h2>${dot(b, c.id)}${esc(c.name)}<small>${T.plural(st.rows.length, 'car')}</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th><th>Overall</th><th>Total</th><th>Gap</th></tr></thead><tbody>${st.rows.map((r, i) => `${blk(b, st, st.rows, i, 5)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId, true)}</td><td class="d">${r.overallPos === null ? '–' : (r.block || 'P') + r.overallPos}</td><td class="b">${r.done ? b.total(r.totalUs) : '–'}</td><td class="d">${gap(b, r)}</td></tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
+      return st.rows.length ? `<h2>${dot(b, c.id)}${esc(c.name)}<small>${T.plural(st.rows.length, 'car')}</small></h2><table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th><th>Overall</th><th>Total</th>${gapTh(b)}</tr></thead><tbody>${st.rows.map((r, i) => `${blk(b, st, st.rows, i, 4 + gapHeads(b).length)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId, true)}</td><td class="d">${r.overallPos === null ? '–' : (r.block || 'P') + r.overallPos}</td><td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>` : ''; // prettier-ignore
     };
     return `<section>${head(b, '<span>Class results</span>')}${b.notYet ? `<div class="nt">${esc(b.notYet)}</div>` : ''}${b.event.classes.map(one).join('')}</section>`;
   }
@@ -221,7 +232,27 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
   const pages = (b: Book) => [first(b), classes(b), matrix(b), stages(b), extras(b), audit(b), driverCards(b)].join('');
   // (a rally with many stages is printed on its side: the matrix has to fit)
   const report = (b: Book, mono = false) => doc(b, 'Rally report', pages(b), mono, b.event.stages.length > 8);
-  const api = { report, first, cards, CSS, planOf };
+  // ---- the web page: every table in one file that opens in any browser. No script, nothing from the internet, nothing sent anywhere ----
+  const WEB_CSS = `body{background:#eceef1}
+.pg{max-width:1180px;margin:0 auto;padding:0 24px 40px;font-size:14px}
+nav{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 0;background:#fff;border-bottom:1px solid #d9dce0;font-size:14px}
+nav a{color:#1d2229}
+.pg section{overflow-x:auto;padding:6px 0 18px}
+.part~.part .ah,.part section~section .ah{display:none}
+.part{scroll-margin-top:52px}
+.ah{flex-wrap:wrap;gap:8px 24px;padding-top:20px}.ah b{font-size:clamp(24px,6vw,34px)}.ah svg{height:24px}
+.st{font-size:12px}h2{margin:22px 0 8px;font-size:22px}h2 small{font-size:13px}
+th{padding:5px 7px;font-size:11px}td,td.l{padding:4px 7px;font-size:13px}td sup{font-size:9px}
+.k{width:9px;height:9px;margin-right:6px}.no{min-width:24px;font-size:13px}tr.blk td{font-size:12px}
+.tc>header b{font-size:22px}.tc>header small,.tc>header .big small{font-size:12px}.tc>header .big{font-size:20px}.plate{font-size:22px;min-width:40px;height:32px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+@media print{body{background:#fff}nav{display:none}.pg{max-width:none;padding:0}}`;
+  function web(b: Book): string {
+    const parts = ([['overall', 'Overall', first(b)], ['classes', 'Classes', classes(b)], ['matrix', 'Stage matrix', matrix(b)], ['stages', 'Stages', stages(b)], ['awards', b.champ() ? 'Awards and championship' : 'Side awards', extras(b)], ['cards', 'Time cards', driverCards(b)]] as const).filter(p => p[2]); // prettier-ignore
+    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>${esc(b.event.name)} – results (${b.isFinal ? 'final' : 'provisional'})</title><style>${CSS}\n${WEB_CSS}</style></head><body><div class="pg"><nav>${parts.map(([id, label]) => `<a href="#${id}">${label}</a>`).join('')}</nav>${parts.map(([id, , html]) => `<div class="part" id="${id}">${html}</div>`).join('')}</div></body></html>`; // prettier-ignore
+  }
+
+  const api = { report, first, cards, web, CSS, planOf };
   root.ResultsReport = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

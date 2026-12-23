@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
   out = path.join(repo, '.tmp-test', 'hall-rules-shots'),
-  PORT = 18797;
+  PORT = Number(process.env.QA_PORT) || 18797;
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {
@@ -79,6 +79,11 @@ if (!process.versions.electron) {
         await set('[data-hall-note="marshalSlow"]', false);
         await set('[data-director-pad="max"]', false);
         await set('[data-director-pad="dnf"]', true);
+        await set('[data-director-pad="points"]', true);
+        await until(() => run(`return !!state.settings.directorPads?.includes('points');`), 'the pad for points is saved');
+        await set('#pad-champ', '3, 0.5');
+        await until(() => run(`return JSON.stringify(state.settings.padChamp)==='[0.5,3]';`), 'the steps of the points');
+        await until(() => run(`return !!state.settings.directorPads?.includes('dnf');`), 'the last choice is saved');
         const s: Any = await run(`return (await api.settings()).hallKeys?await api.settings():state.settings;`).catch(() =>
           run('return state.settings;')
         );
@@ -174,6 +179,34 @@ if (!process.versions.electron) {
         await shot('6-phone-rule', phone);
         await click('dialog[open] [value=ok]', phone);
         await until(() => run(`return HallControl.session().hall.results().find(r=>r.runId===${q(fix + '@' + stage)}).penalties.some(p=>p.label==='Best helper'&&p.us===-2e6);`), 'the bonus of the phone'); // prettier-ignore
+        // ---- championship points: given on the phone and in Results, taken off in Results ----
+        const points = () => run(`return HallControl.session().hall.event().points||[];`);
+        await click('.lp-caps [data-cap="points"]', phone);
+        await click('dialog[open] [data-pts="-3"]', phone);
+        await js(phone, `document.querySelector('dialog[open] [name=reason]').value='Late for the start';`);
+        await shot('10-phone-points', phone);
+        await click('dialog[open] [value=ok]', phone);
+        await until(async () => (await points()).length === 1, 'the points of the phone');
+        assert.deepEqual([(await points())[0].pts, (await points())[0].by], [-3, 'Director (phone)']);
+        await run(`await RallyResults.open({page:'championship'});`);
+        await until(() => run(`return !!document.querySelector('[data-points="given-points:1"]');`), 'the points on the page');
+        await click('[data-do="give-points"]');
+        await click('dialog[open] [type=submit]');
+        assert.match(await text('dialog[open]'), /Type the points as a number/);
+        await click('dialog[open] [data-pts="0.5"]');
+        await click('dialog[open] [type=submit]');
+        assert.match(await text('dialog[open]'), /Write the reason down/);
+        await set('dialog[open] [name=reason]', 'Built the track');
+        await shot('11-results-give');
+        await click('dialog[open] [type=submit]');
+        await until(async () => (await points()).length === 2, 'the points of Results');
+        await click('[data-points="given-points:1"]');
+        await set('dialog[open] textarea', 'It was not his fault');
+        await click('dialog[open] [type=submit]');
+        await until(() => run(`return !!HallControl.session().hall.event().waived?.includes('given-points:1');`), 'taken off');
+        await until(() => run(`return document.querySelector('[data-points="given-points:1"]')?.dataset.how==='on';`), 'the page shows it');
+        await shot('12-results-points');
+        await run(`document.querySelector('#tabs [data-id=hall]').click();await new Promise(r=>setTimeout(r,500));`);
         // ---- two cars at once on a two-lane stage: a lane at a time on the desk, both on the phone ----
         await run(`await HallControl.close();const e=HallDemo.event(Date.now());e.stages=e.stages.map(s=>s.stage===1?{...s,type:'crossover',laps:2,crossoverMode:'parallel',startFinish:false,splits:0}:s);await HallControl.open({event:e});document.querySelector('#tabs [data-id=hall]').click();await new Promise(r=>setTimeout(r,900));HallControl.setFocus(1);`); // prettier-ignore
         await until(() => run(`return document.querySelectorAll('[data-desk="1"] [data-lane]').length===2;`), 'the two lanes');

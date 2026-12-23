@@ -22,7 +22,6 @@ const LiveScreensLib = (function (root: any) {
     pause: '<path d="M8 5v14M16 5v14"/>',
     refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
     printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
-    cast: '<path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 20h.01"/>',
     cycle: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     pin: '<path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
@@ -53,6 +52,11 @@ const LiveScreensLib = (function (root: any) {
   const nameOf = (s: SF.LiveScreen) => S.label(s, LiveShow.nameOf);
   const event = () => HallControl.session()?.hall.event() || null;
   const stages = () => event()?.stages || [];
+  // the layout for a new screen beside a stage: what the rules of the rally say, when it is here
+  const sideLayout = () => {
+    const id = HallControl.session()?.hall.cfg().show?.layout?.id;
+    return id && LiveShow.needsStage(id) ? id : S.SIDE;
+  };
   const stageOf = (n: number | null) => stages().find(s => s.stage === n) || null;
   const mainDisplay = () => live().displays.find(d => d.main) || null;
   const needs = (s: SF.LiveScreen) => S.list(s).some(x => LiveShow.needsStage(x.layout));
@@ -112,6 +116,7 @@ const LiveScreensLib = (function (root: any) {
       .join('');
   }
   function playWords(s: SF.LiveScreen): string {
+    if (s.pin) return `Stage results of stage ${s.pin.stage}, until you take them off`;
     if (s.playlist && s.items.length) return `Playlist of ${s.items.length} · ${S.round(s)} s round${set().paused ? ' · paused' : ''}`;
     return `No playlist${needs(s) && s.between !== 'clock' ? ` · ${s.between === 'stage' ? 'stage results' : 'standings'} between cars` : ''}`;
   }
@@ -124,7 +129,7 @@ const LiveScreensLib = (function (root: any) {
         : `${ico(at && at.w >= 3000 ? 'tv' : 'monitor')}${at ? `Display ${at.no} · ${esc(at.name)} · ${statusOf(s.id)?.full || (s.full && !at.here) ? 'full screen' : s.full && statusOf(s.id)?.state !== 'showing' ? 'full screen' : 'window'}` : 'No monitor chosen'}`;
     return `<div class="ls-card-h"><b>Screen ${s.no} · ${esc(nameOf(s))}</b>${pill(s)}<input type="checkbox" class="ss-switch" data-on="${esc(s.id)}" aria-label="Show screen ${s.no}"${s.on ? ' checked' : ''}></div>
 <div class="ls-facts"><span>${where}</span><span>${ico('monitor')}<b>${esc(LiveShow.nameOf(s.layout))}</b> · ${needs(s) ? (stage ? `${T.tile(stage, 'sm')} ${esc(stage.name)}` : s.stage ? `Stage ${s.stage}` : 'no stage') : 'Whole hall'}</span><span>${ico('cycle')}${playWords(s)}</span></div>
-<div class="ls-btns">${s.kind === 'window' ? btn('sm', `data-do="identify" data-id="${esc(s.id)}"`, `${ico('target')}Identify`) : btn('sm', `data-do="copy" data-id="${esc(s.id)}"`, 'Copy the address')}${btn('sm ghost', `data-do="choose" data-id="${esc(s.id)}"`, 'Settings')}</div>`;
+<div class="ls-btns">${s.pin ? btn('sm', `data-do="unpin" data-id="${esc(s.id)}"`, 'Take off the stage results') : ''}${s.kind === 'window' ? btn('sm', `data-do="identify" data-id="${esc(s.id)}"`, `${ico('target')}Identify`) : btn('sm', `data-do="copy" data-id="${esc(s.id)}"`, 'Copy the address')}${btn('sm ghost', `data-do="choose" data-id="${esc(s.id)}"`, 'Settings')}</div>`;
   }
   function mainHtml(): string {
     const d = mainDisplay();
@@ -192,7 +197,7 @@ const LiveScreensLib = (function (root: any) {
           (advanced && s.playlist ? row('Hold while a run is live', `Stay on ${esc(LiveShow.nameOf(S.list(s)[0].layout))} while any car is on a stage.`, onOff('hold', s.hold, 'Hold while a run is live'), 'ss-sub') : ''); // prettier-ignore
     const extra = `<button type="button" class="ls-fold" data-do="more" aria-expanded="${more}">Only if you need it · size, no rally open, mouse pointer, screen saver</button>${
       more
-        ? `<div class="ss-sheet">${row('Size on the screen', 'Smaller when a TV cuts off its edges.', `${step('zoom', s.zoom, S.ZOOM.min, S.ZOOM.max, 1, 'Percent')}<span class="ss-unit">%</span>`)}${row('While no rally is open', 'Before the first car, or after the night.', pick('idle', s.idle, [['name', 'The name of the app'], ['home', 'Home for the audience'], ['black', 'Black']], 'While no rally is open'))}${row('Mouse pointer', 'Off: it hides after a moment.', onOff('pointer', s.pointer, 'Mouse pointer'))}${s.kind === 'window' ? row('Keep the monitor awake', 'No screen saver while this screen is open.', onOff('awake', s.awake, 'Keep the monitor awake')) : ''}</div>`
+        ? `<div class="ss-sheet">${row('Size on the screen', 'Smaller when a TV cuts off its edges.', `${step('zoom', s.zoom, S.ZOOM.min, S.ZOOM.max, 1, 'Percent')}<span class="ss-unit">%</span>`)}${row('While no rally is open', 'Before the first car, or after the night.', pick('idle', s.idle, [['name', 'The name of the app'], ['home', 'Home for the audience'], ['black', 'Black']], 'While no rally is open'))}${S.list(s).some(x => x.layout === S.HOME) ? row('Home during the rally', 'The stages: who is on each stage now and next, and the standings.', pick('home', s.home, [['hall', 'The stages and the standings'], ['name', 'Only the name of the rally']], 'Home during the rally')) : ''}${row('Mouse pointer', 'Off: it hides after a moment.', onOff('pointer', s.pointer, 'Mouse pointer'))}${s.kind === 'window' ? row('Keep the monitor awake', 'No screen saver while this screen is open.', onOff('awake', s.awake, 'Keep the monitor awake')) : ''}</div>`
         : ''
     }`; // prettier-ignore
     return `<header><span class="ls-no">${s.no}</span><h3>Screen ${s.no} · ${esc(nameOf(s))}</h3>${pill(s)}<span class="ls-end">${s.kind === 'window' ? btn('sm', `data-do="identify" data-id="${esc(s.id)}"`, `${ico('target')}Identify`) : ''}${btn('sm ghost', 'data-do="look"', `${ico('eye')}Look here`)}</span></header>
@@ -388,12 +393,12 @@ const LiveScreensLib = (function (root: any) {
     const others = set().screens,
       hall = !others.some(s => s.layout === S.HALL),
       free = live().displays.find(d => !d.main && !others.some(s => s.on && S.displayOf(s.monitor, live().displays)?.id === d.id)),
-      s = S.make({ others, kind, layout: hall ? S.HALL : S.SIDE, stageLayout: !hall, monitor: kind === 'window' && free ? S.monitorOf(free) : null }); // prettier-ignore
+      s = S.make({ others, kind, layout: hall ? S.HALL : sideLayout(), stageLayout: !hall, monitor: kind === 'window' && free ? S.monitorOf(free) : null }); // prettier-ignore
     chosen = s.id;
     await LiveHost.change(x => void x.screens.push(s));
   }
   function standard() {
-    const list = S.standard(stages(), live().displays);
+    const list = S.standard(stages(), live().displays, sideLayout());
     if (!set().screens.length) chosen = list[0].id;
     return LiveHost.change(x => {
       for (const s of list) x.screens.push({ ...s, no: Math.max(1, ...x.screens.map(y => y.no)) + 1 });
@@ -463,6 +468,8 @@ const LiveScreensLib = (function (root: any) {
         const last = S.last(state.settings.liveScreens, set().eventId);
         return last && LiveHost.change(x => void (x.screens = last.screens));
       }
+      case 'unpin':
+        return patch(id, { pin: null });
       case 'identify':
         return api.screensIdentify(id || null);
       case 'refresh':

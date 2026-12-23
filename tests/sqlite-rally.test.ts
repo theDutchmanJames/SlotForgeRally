@@ -133,10 +133,10 @@ test('the matrix input has the records of DATA §7; nobody beats one tonight', a
   assert.equal(m.runs.length, 110);
   assert.equal(m.records.length, 20);
   assert.deepEqual(names('forest-loop'), [
-    ['', '41.52', 'Pieter Jansen', 'Subaru Impreza WRC', '2026-11-24'],
+    ['', '41.52', 'Pieter Jansen', 'Subaru Impreza Rally', '2026-11-24'],
     ['80s90s', '41.98', 'Lotte Visser', 'Lancia 037', '2026-11-24'],
     ['classic', '42.61', 'Jeroen Bakker', 'Ford Escort Mk2', '2026-10-27'],
-    ['modern', '41.52', 'Pieter Jansen', 'Subaru Impreza WRC', '2026-11-24']
+    ['modern', '41.52', 'Pieter Jansen', 'Subaru Impreza Rally', '2026-11-24']
   ]);
   assert.deepEqual(names('twin-ridge').map((r: Any) => r.slice(0, 3)), [['', '51.40', 'Jeroen Bakker'], ['80s90s', '51.40', 'Jeroen Bakker'], ['classic', '52.20', 'Jeroen Bakker'], ['modern', '51.62', 'Pieter Jansen']]); // prettier-ignore
   assert.ok(m.records.every((r: Any) => r.current && !r.provisional && r.eventId !== 'winter-3'));
@@ -290,6 +290,79 @@ test('personal bests per driver, car and stage; practice is kept apart and never
   assert.deepEqual([...one.runs, ...two.runs].map((r: Any) => [r.eventId, r.runId, r.conditions]), [['home-1', 'e1@2', 'dusty'], ['n1', 'e2@2', ''], ['n1', 'e1@2', '']]); // prettier-ignore
   assert.equal(two.next, null);
   assert.equal(b.read('runs', { context: 'practice' }).runs.length, 1);
+});
+
+test('practice records follow the rulebook of the practice: not kept is left out of the Record Book, a personal best stays', async (t: Ctx) => {
+  const b = await open(t),
+    book = (practiceRecords: string) => Rules.clean({ id: 'club', name: 'Club', timing: { practiceRecords } }).rulebook;
+  b.send('rallyEventSave', { context: 'practice', event: night('kept'), rulebook: book('apart') });
+  b.send('rallyEventSave', { context: 'practice', event: night('gone'), rulebook: book('notKept') });
+  b.send('rallyEventSave', { context: 'practice', event: night('plain') });
+  for (const [id, sec] of [['kept', 27], ['gone', 25], ['plain', 28]] as const) b.send('rallyRunSave', { eventId: id, run: runOf('e1', 2, sec, DAY) }); // prettier-ignore
+  const us = (o: Any) => b.read('bests', { context: 'practice', ...o }).map((r: Any) => [r.us / 1e6, r.eventId, r.runs]);
+  assert.deepEqual(us({ driverId: 'jeroen-bakker' }), [[25, 'gone', 3]], 'his own personal best');
+  assert.deepEqual(us({ top: true, kept: true }), [[27, 'kept', 2]], 'the Record Book');
+});
+
+test('the progress of a driver: best and average per stage and month, rallies and practice apart', async (t: Ctx) => {
+  const b = await open(t),
+    month = (m: number, d = 5) => new Date(2026, m, d, 20).getTime();
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyEventSave', { event: night('n2') });
+  b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 28, month(9)) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e1', 2, 27, month(10)) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e2', 2, 20, month(10)) });
+  b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e1', 2, 26, month(10, 1)) });
+  const rows = b.read('progress', { driverId: 'jeroen-bakker' }),
+    say = (r: Any) => [r.context, r.month, r.bestUs / 1e6, r.avgUs / 1e6, r.runs, r.now];
+  const mine = b.read('runs', { driverId: 'jeroen-bakker' }).runs.length;
+  assert.equal(rows.reduce((n: number, r: Any) => n + r.runs, 0), mine, 'every run of the driver once'); // prettier-ignore
+  assert.deepEqual(say(rows.find((r: Any) => r.month === '2026-10')), ['event', '2026-10', 28, 28, 1, true]);
+  assert.deepEqual(say(rows.find((r: Any) => r.context === 'practice')), ['practice', '2026-11', 26, 26, 1, true]);
+  // two cars in one month: a row for each
+  assert.deepEqual(rows.filter((r: Any) => r.context === 'event' && r.month === '2026-11').map(say).sort(), [['event', '2026-11', 20, 20, 1, true], ['event', '2026-11', 27, 27, 1, true]]); // prettier-ignore
+  assert.ok(
+    rows.every((r: Any) => r.carId && r.carName && r.classId && r.className),
+    'each row is of one car in one class'
+  );
+  assert.deepEqual(b.read('progress', { driverId: 'nobody' }), []);
+  assert.throws(() => b.read('progress', {}));
+});
+test('runs are found by their start number, their stage and their shown time', async (t: Ctx) => {
+  const b = await open(t);
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 27.4, DAY) });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 2, 28, DAY + 60000) });
+  const all = b.read('runs', { context: 'event' }).runs,
+    of = (o: Any) => b.read('runs', { context: 'event', ...o }).runs.map((r: Any) => r.runId);
+  assert.deepEqual(of({ no: all[1].no }), [all[1].runId]);
+  assert.deepEqual([of({ no: all[1].no, stage: 2 }).length, of({ no: all[1].no, stage: 3 }).length], [1, 0]);
+  assert.deepEqual(of({ fromUs: 27400000, toUs: 27410000 }), ['e1@2']);
+  assert.deepEqual(of({ fromUs: 27000000, toUs: 27400000 }), [], 'up to, not with');
+  assert.throws(() => of({ no: '1' }));
+});
+
+test('a run that was voided or driven twice: the page says which one counts', async (t: Ctx) => {
+  const b = await open(t);
+  fill(b, 'final');
+  const tries = (no: number, stage: number) => b.read('runs', { context: 'event', no, stage, tries: true }).runs.filter((r: Any) => r.eventId === 'winter-3'); // prettier-ignore
+  const [twice] = tries(16, 5);
+  assert.deepEqual(twice.tries.map((x: Any) => [x.end, x.counts]), [['void', false], ['finished', true]]); // prettier-ignore
+  assert.equal(twice.shownUs, 20580000);
+  assert.equal(b.read('runs', { no: 16, stage: 5 }).runs[0].tries, undefined, 'only when asked for');
+  // voided, and not driven again yet
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 27.4, DAY) });
+  b.send('rallyCorrectionAdd', {
+    eventId: 'n1',
+    runId: 'e1@2',
+    input: { kind: 'void', reason: 'beam miss' },
+    by: 'Director',
+    wall: DAY + 1000
+  });
+  const [gone] = b.read('runs', { context: 'event', stage: 2, tries: true }).runs.filter((r: Any) => r.eventId === 'n1');
+  assert.deepEqual([gone.runId, gone.status, gone.tries.map((x: Any) => [x.end, x.counts])], ['e1@2', null, [['void', false]]]);
 });
 
 test('a stage of another length starts its records again; the old ones stay in the history with their length', async (t: Ctx) => {

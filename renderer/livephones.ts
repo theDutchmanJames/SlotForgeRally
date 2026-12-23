@@ -11,6 +11,7 @@ const LivePhonesLib = (function (root: any) {
   const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
   const S: typeof ScreenSetLib = node ? require!('./screenset.js') : root.ScreenSet;
   const T: typeof HallTextLib = node ? require!('./hall/halltext.js') : root.HallText;
+  const Ruling: typeof RallyRulingLib = node ? require!('./rally/ruling.js') : root.RallyRuling;
   const Choices: typeof HallChoicesLib = node ? require!('./hall/hallchoices.js') : root.HallChoices;
   const K: typeof HallKeysLib = node ? require!('./hall/hallkeys.js') : root.HallKeys;
   const Art: typeof RallyArtLib = node ? require!('./rallyart.js') : root.RallyArt;
@@ -282,7 +283,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   const deskOf = (f: Frame): SF.RallyFrameDesk => f.desk || { rules: [], ...Choices.forPhones(null) };
   function capsOf(f: Frame, s: Stage): SF.HallCap[] {
     const on = deskOf(f).pads;
-    return [...allCaps(s), { id: 'dnf', key: '', label: 'DNF', enabled: s.commands.includes('dnf'), act: false, does: { commands: ['dnf'] } } as unknown as SF.HallCap].filter(c => on.includes(c.id)); // prettier-ignore
+    return [...allCaps(s), { id: 'dnf', key: '', label: 'DNF', enabled: s.commands.includes('dnf'), act: false, does: { commands: ['dnf'] } } as unknown as SF.HallCap, { id: 'points', key: '', label: 'Points', enabled: !!deskOf(f).pointSteps?.length, act: false, does: { pad: 'points' } } as unknown as SF.HallCap].filter(c => on.includes(c.id)); // prettier-ignore
   }
   const allCaps = (s: Stage) =>
     K.caps(
@@ -318,6 +319,14 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   // the service cards that racers sent; below the buttons of the stage, which never move when a card comes in
   const asked = (v: View) => (v.f.asks?.length ? `<section class="lp-card lp-asks"><div class="lp-sh"><span>Service cards from phones</span><span>${v.f.asks.length} waiting</span></div>${v.f.asks.map(a => `<div class="lp-ask">${plate(v.f.cars[a.entryId].no)}<span><b>${esc(v.f.cars[a.entryId].name)}</b><small>${hm(v.f, a.wall)} · ${a.loop ? `after loop ${a.loop}` : 'before the start'}${a.time ? ' · ' + esc(a.time) : ''}</small><em>${esc(a.text)}</em></span>${['refuseCard', 'acceptCard'].map(k => `<button type="button" class="btn" data-ask="${k}" data-car="${esc(a.entryId)}" data-loop="${a.loop}" data-sent="${a.wall}">${k === 'acceptCard' ? 'Accept' : 'Refuse'}</button>`).join('')}</div>`).join('')}</section>` : '') + (v.askError ? `<p class="lp-err" role="alert">${esc(v.askError)}</p>` : ''); // prettier-ignore
 
+  /** the page of the rules: how the rally is run in the words of its rulebook, then the handbook of the club */
+  function rulesHtml(own: string | null | undefined, rally: Pick<SF.LiveNext, 'name' | 'words'> | null): string {
+    const book = RichText.text(own) ? RichText.clean(own) : '',
+      words = rally?.words?.length ? `<section class="lp-rules"><h2>${esc(rally.name)}</h2>${rally.words.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('')}</section>` : ''; // prettier-ignore
+    return (
+      words + (book || !words ? `<section class="lp-rules">${book || '<p class="muted">No rules are written yet.</p>'}</section>` : '')
+    );
+  }
   const DRAW: Record<Exclude<Page, 'rules'>, (v: View) => string> = {
     desk,
     mycar,
@@ -369,6 +378,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     let page: Page = 'desk',
       show: ReturnType<typeof LiveShow.create> | null = null, // (the hall as a whole layout, on a wide screen)
       passwordSet = true,
+      tonight: SF.LiveNext | null = null, // (the rally whose rules are shown in words)
       draft: { of: string; card: SF.RallyServiceCard } | null = null, // (the service card as it is pressed here, for one stop of one car)
       cardError = '',
       askError = '',
@@ -423,9 +433,18 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (push) history.pushState(null, '', '#rally' + (p === 'desk' ? '' : '/' + p));
       T.patch(at('[data-part="body"]'), '');
       if (p === 'director') askDirector();
+      if (p === 'rules') askRules();
       draw();
       here();
       scrollTo(0, 0);
+    }
+    function askRules() {
+      api.screenNext!()
+        .then((n: { rally: SF.LiveNext | null }) => {
+          tonight = n.rally;
+          draw();
+        })
+        .catch(() => {});
     }
     function askDirector() {
       api.directorInfo!()
@@ -441,7 +460,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (page !== 'desk' && !pages()[page]) return go('desk');
       T.patch(at('[data-part="bar"]'), page === 'desk' ? '' : `<div class="lp-bar${dir ? ' dir' : ''}"><button type="button" class="btn sm" data-go="desk">${ico('back', 15)}Live</button><div><b>${esc(title(page, v))}</b><span>${esc(v ? subtitle(page, v) : '')}${page === 'next' && v?.f.slot ? ' · <i data-slot></i> left' : ''}</span></div>${dir ? '<span class="ls-pill red">Control</span>' : `<span class="ls-pill ok live">Live</span>`}</div>`); // prettier-ignore
       const body = at('[data-part="body"]');
-      if (page === 'rules') return void T.patch(body, `<section class="lp-rules">${RichText.text(state.settings.rules) ? RichText.clean(state.settings.rules) : '<p class="muted">No rules are written yet.</p>'}</section>`); // prettier-ignore
+      if (page === 'rules') return void T.patch(body, rulesHtml(state.settings.rules, tonight));
       if (dir && !api.directorAuthed!()) return void T.patch(body, login(passwordSet));
       if (!v) return void T.patch(body, page === 'desk' ? wait + deskWithout() : wait);
       if (page === 'hall' && innerWidth >= 800) {
@@ -601,6 +620,28 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (!us) return say('This is not a time: type 27.10 or 1:02.34.', true);
       return what === 'time' ? send(s, ['editTime'], { entryId: id, us, reason }) : send(s, ['penalty'], { entryId: id, sec: us / 1e6, reason }); // prettier-ignore
     }
+    // championship points for a car of this rally, on top of what its place gives; less than nothing takes them away
+    async function givePoints(s: Stage, f: Frame) {
+      const { pointSteps = [], reasons } = deskOf(f),
+        now = s.run?.entryId || s.last?.entryId || '',
+        ids = Object.keys(f.cars).sort((a, b) => Number(b === now) - Number(a === now) || f.cars[a].no - f.cars[b].no),
+        steps = [...pointSteps.map(n => -n).reverse(), ...pointSteps];
+      const r = await sheet(
+        'Championship points',
+        `${cars(f, ids)}<label>Points<input name="pts" required inputmode="text" autocomplete="off" placeholder="2, or −2 to take them away"></label><div class="lp-why" data-steps>${steps.map(n => `<button type="button" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>${why(reasons.penalty)}`,
+        'Give the points',
+        box => {
+          (box.querySelector('[data-steps]') as HTMLElement).onclick = ev => {
+            const b = (ev.target as HTMLElement).closest('[data-pts]') as HTMLElement | null;
+            if (b) (box.querySelector('[name=pts]') as HTMLInputElement).value = b.dataset.pts!;
+          };
+        }
+      );
+      if (!r) return;
+      const pts = Ruling.readPoints(String(r.get('pts')));
+      if (pts === null) return say('Type the points as a number that is not 0: 2 or −2.', true);
+      return send(s, ['points'], { entryId: String(r.get('car')), pts, reason: String(r.get('reason')).trim() });
+    }
     const ruleOf = (what: string) => (what === 'wrongConfig' ? 'Wrong configuration' : what.startsWith('own:') ? what.slice(4) : '');
     async function cap(id: string) {
       const v = viewOf();
@@ -620,6 +661,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         }
         return send(s, c.does.commands);
       }
+      // (a pad that only the phone has)
+      if (String(c.does.pad) === 'points') return givePoints(s, f);
       switch (c.does.pad) {
         case 'callAgain':
           return send(s, ['callAgain']);

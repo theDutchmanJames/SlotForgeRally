@@ -188,8 +188,8 @@ const EmptyCardLib = (function (root: any) {
       tone: '',
       icon: 'say',
       one: 'audio set',
-      lead: 'Make one, then choose it in a race setup to hear the race.',
-      adds: ['A voice that calls the start, a new leader, the fastest lap and the flags', 'Your own sound files for any call', 'Driver names said or recorded']
+      lead: 'Make one, then choose it in a rulebook or for this computer, and hear the rally.',
+      adds: ['A voice that calls the start, the stage times, a new leader and the penalties', 'Your own sound files for any call', 'Driver names said or recorded']
     },
     charts: {
       tone: '',
@@ -209,8 +209,8 @@ const EmptyCardLib = (function (root: any) {
       tone: '',
       icon: 'paint',
       one: 'picture set',
-      lead: 'Make one, and those widgets show your own pictures instead of the standard ones.',
-      adds: ['A picture for every state, such as a full or an empty tank', 'A live preview while you choose them']
+      lead: 'Make one, and the live screens show your own pictures instead of the standard ones.',
+      adds: ['A picture for every state of a stage, for the start lights, a class or a stage', 'A live preview while you choose them']
     }
   };
 

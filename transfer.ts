@@ -103,6 +103,25 @@ function refsOf(entity: string, row: any) {
       if (withDesign && o.design !== 'none') field2(o, 'design', 'rowdesigns');
     });
   if (['slotcars', 'drivers', 'teams'].includes(entity)) field('raceClass', 'raceclasses');
+  if (entity === 'layouts') {
+    field('classSet', 'imagesets'); // (Page settings: its class badges and stage pictures)
+    field('stageSet', 'imagesets');
+  }
+  // (a set of class badges or stage pictures has them by the class or the stage: the link follows, what did not come along stays as it is)
+  if (entity === 'imagesets' && ['classes', 'stages'].includes(row.kind) && row.images && typeof row.images === 'object') {
+    const pictures = Object.entries<unknown>(row.images);
+    pictures.forEach(x =>
+      out.push({
+        entity: row.kind === 'classes' ? 'raceclasses' : 'tracks',
+        soft: true,
+        get: () => x[0],
+        set: (v: string) => {
+          if (v) x[0] = v;
+          row.images = Object.fromEntries(pictures);
+        }
+      })
+    );
+  }
   const classRefs = (p: any) => {
     // any: a Multi-Class system, or a session's copy of one, as stored
     (p?.classes || []).forEach((c: unknown) => field2(c, 'id', 'raceclasses'));
@@ -200,6 +219,8 @@ function refsOf(entity: string, row: any) {
     (row.roster || []).forEach((x: unknown) => {
       field2(x, 'driver', 'drivers');
       field2(x, 'team', 'teams');
+      field2(x, 'car', 'slotcars');
+      field2(x, 'class', 'raceclasses');
     });
   }
   if (entity === 'teams')

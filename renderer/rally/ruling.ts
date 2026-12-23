@@ -332,6 +332,51 @@ const RallyRulingLib = (function (root: any) {
       return pts ? [{ id, label: `${rule.reason} (${s.name})`, pts, ...(event.waived?.includes(id) ? { removed: true } : {}) }] : [];
     });
   }
+  // ---- championship points of the Director: for a car in this rally, on top of the points of its driver's place ----
+  const GIVEN = 'given-points:';
+  function give(
+    event: SF.RallyEvent,
+    entryId: string,
+    pts: number,
+    who: SF.RallyWho,
+    reason: string
+  ): { event: SF.RallyEvent; audit: SF.RallyEventAudit } | { error: string } {
+    const e = event.entries.find(x => x.entryId === entryId),
+      n = Math.round(Number(pts) * 100) / 100,
+      why = reason.trim(),
+      was = event.points || [];
+    if (event.state === 'final') return { error: 'The result is final. Unlock the event first.' };
+    if (!event.championship) return { error: 'This rally is not a round of a championship.' };
+    if (!e) return { error: 'This entry is not in the event.' };
+    if (!n || !Number.isFinite(n) || Math.abs(n) > MAX_PTS) return { error: `Give points from −${MAX_PTS} to ${MAX_PTS}, not 0.` };
+    if (!why) return { error: 'Give a reason.' };
+    const line: SF.RallyGivenPoints = {
+      id: GIVEN + (was.length + 1),
+      entryId,
+      pts: n,
+      reason: why.slice(0, 300),
+      by: who.by,
+      wall: who.wall
+    };
+    return {
+      event: { ...event, points: [...was, line] },
+      audit: { ...who, action: 'pointsGiven', entryId, before: null, after: { pts: n }, reason: line.reason } as SF.RallyEventAudit
+    };
+  }
+  /** typed points: '2', '+2', '-0,5' or '−2'; null: not usable */
+  function readPoints(text: string): number | null {
+    const t = text.trim().replace(/^−/, '-').replace(',', '.'),
+      n = /^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(t) ? Math.round(Number(t) * 100) / 100 : 0;
+    return n && Math.abs(n) <= MAX_PTS ? n : null;
+  }
+  /** what the Director gave the driver of a score; with points per class only for the class of the car he named */
+  function given(event: SF.RallyEvent, score: SF.RallyRoundScore, perClass: boolean): SF.RallyPointsRuling[] {
+    return (event.points || []).flatMap(x => {
+      const e = event.entries.find(y => y.entryId === x.entryId);
+      if (!e || e.driverId !== score.driverId || (perClass && e.classId !== score.classId)) return [];
+      return [{ id: x.id, label: x.reason, pts: x.pts, ...(event.waived?.includes(x.id) ? { removed: true } : {}) }];
+    });
+  }
   /** the Director takes such points off, or puts them back (hall.change takes this) */
   function waive(
     event: SF.RallyEvent,
@@ -343,7 +388,7 @@ const RallyRulingLib = (function (root: any) {
   ): { event: SF.RallyEvent; audit: SF.RallyEventAudit } | { error: string } {
     // prettier-ignore
     if (event.state === 'final') return { error: 'The result is final. Unlock the event first.' };
-    if (!id.startsWith('plugin-points:')) return { error: 'These points do not come from a plugin.' };
+    if (!id.startsWith('plugin-points:') && !id.startsWith(GIVEN)) return { error: 'These are the points of the place.' };
     if (!reason.trim()) return { error: 'Give a reason.' };
     const was = event.waived || [];
     if (was.includes(id) === off) return { error: off ? 'These points are already taken off.' : 'These points already count.' };
@@ -351,7 +396,7 @@ const RallyRulingLib = (function (root: any) {
       event: { ...event, waived: off ? [...was, id] : was.filter(x => x !== id) },
       audit: {
         ...who,
-        action: off ? 'pluginPointsOff' : 'pluginPointsOn',
+        action: id.startsWith(GIVEN) ? (off ? 'pointsOff' : 'pointsOn') : off ? 'pluginPointsOff' : 'pluginPointsOn',
         before: { label },
         after: { label },
         reason
@@ -359,7 +404,26 @@ const RallyRulingLib = (function (root: any) {
     };
   }
 
-  const api = { SOURCE, RUN_VARS, POINT_VARS, OPS, descriptor, plan, snapshot, fix, value, isRuling, strip, apply, points, waive };
+  const api = {
+    SOURCE,
+    RUN_VARS,
+    POINT_VARS,
+    OPS,
+    descriptor,
+    plan,
+    snapshot,
+    fix,
+    value,
+    isRuling,
+    strip,
+    apply,
+    points,
+    give,
+    given,
+    readPoints,
+    GIVEN,
+    waive
+  };
   root.RallyRuling = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

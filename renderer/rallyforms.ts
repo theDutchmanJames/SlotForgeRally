@@ -66,6 +66,7 @@ const RallyFormsLib = (function (root: any) {
     }
     if (f.path === 'penalties.own')
       return `<span class="rf-list">${list(v).map((x, i) => `<span class="rf-row">${input(p(i + '.label'), x.label, { label: 'Name of the penalty', hold: 'Cut a corner' })} ${input(p(i + '.sec'), x.sec, { type: 'number', label: 'Seconds' })} <span class="muted">s</span> ${button(p('drop' + i), '×', '', 'Remove this penalty')}</span>`).join('')}${button(p('more'), 'Add a penalty or bonus')}<span class="muted hint">A bonus has a number below 0.</span></span>`; // prettier-ignore
+    if (f.path === 'champ.tagTables') return input(p(''), list(v).join(', '), { label: f.label, hold: 'newcomer, veteran' });
     // (awards and the checklist: which of them are on; making a new one is for the rulebook page)
     if (Array.isArray(f.def))
       return `<span class="rf-list">${list(v)
@@ -124,6 +125,7 @@ const RallyFormsLib = (function (root: any) {
       }
       return l;
     }
+    if (f.path === 'champ.tagTables') return String(typed ?? '').split(/[,;]/).map(x => x.trim().toLowerCase()).filter(Boolean); // prettier-ignore
     if (Array.isArray(f.def)) {
       const l = copy(list(v));
       l[Number(at.split('.')[0])].on = typed === true;

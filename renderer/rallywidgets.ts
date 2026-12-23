@@ -61,6 +61,8 @@ const RallyWidgetsLib = (function (root: any) {
     title: string | null;
     classId: string | null;
     commands: boolean;
+    /** the pictures of the widget's picture set */
+    pictures?: Record<string, string>;
   }
   interface Drawn {
     html: string;
@@ -83,15 +85,16 @@ const RallyWidgetsLib = (function (root: any) {
     CLASS = txt('cls', 'Class', 'The name of a class; empty shows every car, or the class chosen on this screen.'),
     BLOCKS = chk('blocks', 'Groups that ran other stages (3/5)', true),
     PAGE = num('pageSec', 'Seconds per page', 4, 120, 12);
+  const TAGS = chk('tags', 'Tags of the driver, such as newcomer', true);
   const DP = sel('dp', 'Decimals', [['', 'As the rulebook'], ['1', '1'], ['2', '2'], ['3', '3']]); // prettier-ignore
 
   const K = (type: string, label: string, title: string, folder: string, scope: Kind['scope'], w: number, h: number, em: number, options: SF.WidgetOptionSpec[] = []): Kind =>
     ({ type, label, title, folder, scope, w, h, em, options: scope === 'stage' ? [...B.OPTIONS, ...options] : options }); // prettier-ignore
   const KINDS: Kind[] = [
     // ---- on the stage now ----
-    K('rastagecard', 'Stage Card', 'Stage card', 'Stage', 'stage', 360, 210, 22),
+    K('rastagecard', 'Stage Card', 'Stage card', 'Stage', 'stage', 360, 210, 22, [TAGS]),
     K('raclock', 'Stage Clock', 'Stage clock', 'Stage', 'stage', 320, 110, 25, [
-      sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day']]), // prettier-ignore
+      sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day'], ['event', 'Elapsed time of the event']]), // prettier-ignore
       sel('style', 'Clock style', [['plain', 'Digital'], ['led', 'LED board']]), // prettier-ignore
       sel('ledRun', 'LED board while running', [['green', 'Green'], ['red', 'Red (green at the finish)'], ['yellow', 'Yellow (green at the finish)']]), // prettier-ignore
       DP,
@@ -117,6 +120,8 @@ const RallyWidgetsLib = (function (root: any) {
         ['enamel', 'Enamel board (Heritage)'],
         ['neongate', 'Neon gate (Night Race)']
       ]),
+      // any: an option with the kind of picture set it offers
+      { key: 'imageSet', label: 'Picture set (Customization, Picture sets)', type: 'imageset', kind: 'lights', default: '', noneLabel: 'None (the Light style)' } as any, // prettier-ignore
       chk('caption', 'Stage and count above the lights', true)
     ]),
     K('ratime', 'Running Stage Time', 'Stage time', 'Stage', 'stage', 230, 100, 17, [
@@ -143,10 +148,14 @@ const RallyWidgetsLib = (function (root: any) {
       sel('when', 'Comes up', [['accepted', 'When the run is accepted'], ['finish', 'At the finish'], ['always', 'Always (the last run)']]), // prettier-ignore
       STAMP
     ]),
-    K('racar', 'Car on Stage', 'On stage', 'Stage', 'stage', 480, 70, 30, [chk('state', 'Run state', false)]),
+    K('racar', 'Car on Stage', 'On stage', 'Stage', 'stage', 480, 70, 30, [chk('state', 'Run state', false), TAGS]),
     K('rastate', 'Stage Status', 'Run state', 'Stage', 'stage', 400, 70, 27, [STAMP]),
     K('ranext', 'Next Car', 'Next', 'Stage', 'stage', 400, 80, 26, [
       sel('look', 'Look', [['card', 'Card'], ['line', 'One line']]) // prettier-ignore
+    ]),
+    K('ramarshal', 'Who Marshals', 'Who marshals', 'Stage', 'stage', 400, 100, 24, [
+      sel('look', 'Look', [['card', 'Card'], ['line', 'One line'], ['all', 'All stages']]), // prettier-ignore
+      chk('after', 'Also who comes after', true)
     ]),
     K('rabuttons', 'Run Buttons', 'Run buttons', 'Stage', 'stage', 450, 90, 32, []),
     // ---- standings ----
@@ -181,7 +190,8 @@ const RallyWidgetsLib = (function (root: any) {
     // ---- the event ----
     K('raonstage', 'On Stage Now', 'On stage now', 'Event', 'stage', 960, 170, 50, [
       sel('show', 'Shows', [['all', 'Every stage'], ['one', 'One stage (a tile)']]), // prettier-ignore
-      sel('look', 'Look of every stage', [['tiles', 'Tiles'], ['strip', 'Compact strip, surnames only']]) // prettier-ignore
+      sel('look', 'Look of every stage', [['tiles', 'Tiles'], ['strip', 'Compact strip, surnames only']]), // prettier-ignore
+      { ...TAGS, label: TAGS.label + ' (one stage)' }
     ]),
     K('raoverview', 'Event Overview', 'Event overview', 'Event', 'hall', 400, 200, 28, [STAMP]),
     K('racontrol', 'Rally Control Messages', 'Rally control', 'Event', 'hall', 480, 70, 28, [
@@ -255,6 +265,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (root.RallyAdapt?.STAGE.has(w.type)) return true; // (a widget of Timing that shows the car on a stage)
     if (w.type === 'raonstage' || w.type === 'rahardware') return o.show === 'one';
     if (w.type === 'raprogress') return o.what === 'car';
+    if (w.type === 'ramarshal') return o.look !== 'all';
     if (Game.TYPES.has(w.type)) return Game.isStage(w);
     if (w.type === 'ratimecard') return !Number(o.carNo);
     return BY.get(w.type)?.scope === 'stage';
@@ -366,12 +377,16 @@ const RallyWidgetsLib = (function (root: any) {
   const LIVE: Record<string, (f: Frame, s: Stage | null, now: number, arg: string) => string> = {
     clock: (f, s, now, dp) => minus(U.fmtStage(F.clockUs(s!, now), { ...f.timing, ...(dp ? { dp: Number(dp) } : {}) })),
     left: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
-    left1: (_f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { dp: 1 }),
+    left1: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { ...f.timing, dp: 1 }),
     leftm: (f, s, now) => U.fmtTotal(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
     slot: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.endWall),
     next: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.nextWall),
-    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19)
+    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19),
+    since: (f, _s, now) => {
+      const n = F.elapsed(f, now);
+      return n === null ? '–' : root.RallyValues ? root.RallyValues.since(n) : `${Math.floor(n / 3600)}:${new Date(n * 1000).toISOString().slice(14, 19)}`; // prettier-ignore
+    }
   };
   const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));
   // how far a running car is, by the best time of the stage (its record while there is none)
@@ -569,11 +584,18 @@ const RallyWidgetsLib = (function (root: any) {
   };
 
   // ---- the drawings ----
+  // the pictures of a set for the start lights: of the countdown, of green and of a jump start, for a light that is on or off
+  function lightPictures(d: Draw, s: Stage, l: { colour: string }) {
+    const im = d.pictures,
+      at = s.lights.jump ? 'yellow' : l.colour === 'green' ? 'running' : 'countdown';
+    return im ? { pick: (i: number, lit: boolean) => Wd().lightPic(im, at, i, lit) } : null;
+  }
   const DRAW: Record<string, (d: Draw) => Drawn> = {
     ...Game.draw({ esc, head, quiet, chip, time: T, gap: G, clock: clockOf }),
 
     raclock(d) {
       const { s, o } = d,
+        hallTime = o.what === 'day' || o.what === 'event', // (not about the run)
         idle = s.state === 'Idle' || s.state === 'Closed',
         dim =
           idle ||
@@ -582,7 +604,7 @@ const RallyWidgetsLib = (function (root: any) {
         ended = s.state === 'MaxTime' || s.state === 'DNF';
       const lapNow = s.state === 'Running' && isLap(s);
       const value =
-        o.what === 'day' ? lv(d, 'day') : idle ? '–' : o.what === 'left' ? (s.state === 'Running' ? lv(d, 'left', s) : T(d, F.leftUs(s, d.now) ?? s.maxUs)) : o.what === 'lap' ? (lapNow ? lv(d, 'lap', s) : '–') : clock(d, s, String(o.dp || '')); // prettier-ignore
+        o.what === 'day' ? lv(d, 'day') : o.what === 'event' ? lv(d, 'since') : idle ? '–' : o.what === 'left' ? (s.state === 'Running' ? lv(d, 'left', s) : T(d, F.leftUs(s, d.now) ?? s.maxUs)) : o.what === 'lap' ? (lapNow ? lv(d, 'lap', s) : '–') : clock(d, s, String(o.dp || '')); // prettier-ignore
       if (o.style === 'led') {
         const right = s.state === 'Running' ? `max in ${lv(d, 'leftm', s)}` : s.state === 'Finished' ? `max time ${T(d, s.maxUs)} · not reached` : stateWord(s); // prettier-ignore
         const words = s.state === 'Running' ? `${esc(s.name)} · ${passedWords(s).toLowerCase()}` : `${esc(s.name)}`;
@@ -595,9 +617,9 @@ const RallyWidgetsLib = (function (root: any) {
       else if (s.state === 'Finished' && s.run?.result && o.after !== false) side = resultBadge(d, s.run.result);
       else if (ended) side = `<span class="badge ${s.state === 'DNF' ? 'bad' : 'max'}">${stateWord(s)}</span>`;
       else if (s.state === 'Void') side = '<span class="badge warn">Re-run</span>';
-      else if (o.what !== 'day') side = `<span class="wsub sc-w">${stateWord(s)}</span>`;
+      else if (!hallTime) side = `<span class="wsub sc-w">${stateWord(s)}</span>`;
       return {
-        html: `${head(d, esc(s.name), carHead(d, s), s)}<div class="sc-t"><span class="sc-v${dim && o.what !== 'day' ? ' dim' : ''}${ended ? ' mx' : ''}">${value}</span>${side}</div><span class="wsub">${under(d, s)}</span>`,
+        html: `${head(d, esc(s.name), carHead(d, s), s)}<div class="sc-t"><span class="sc-v${dim && !hallTime ? ' dim' : ''}${ended ? ' mx' : ''}">${value}</span>${side}</div><span class="wsub">${under(d, s)}</span>`,
         cls: 'top',
         stage: s
       };
@@ -635,7 +657,7 @@ const RallyWidgetsLib = (function (root: any) {
       const cap = d.o.caption === false ? '' : `<div class="cap">${chip(s, 'font-size:1.6em')}<span class="t">${style === 'tower' && !s.lights.jump ? (l.lit ? `${l.lit} of 5` : 'waiting') : words}</span></div>`; // prettier-ignore
       const HOW: Record<string, string> = { flying: 'Flying start · the clock starts at the first crossing', manual: 'Started by hand · no lights', power: 'Starts when the power comes on · no lights' }; // prettier-ignore
       return {
-        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, null, colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
+        html: `${cap}<div class="lt grow${none ? ' faint' : ''}${s.lights.jump ? ' blink' : ''}">${foreign(W.lightsHtml(none ? 0 : l.lit, lightPictures(d, s, l), colour, style))}</div>${none ? `<span class="wsub wrap">${HOW[s.lights.how]}</span>` : s.lights.jump ? '<span class="badge warn">Jump start · restart</span>' : ''}`,
         cls: `sl fill${style === 'tower' ? ' tall' : ''}`,
         stage: s
       };
@@ -791,8 +813,8 @@ const RallyWidgetsLib = (function (root: any) {
       return {
         html:
           d.o.state === true
-            ? `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span><span class="end">${pill(s)}</span></div>`
-            : `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span><span class="end stack">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}</span></span></div>`,
+            ? `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span>${cl(d, c.classId)}<span class="wsub"${tags(d, c) ? ' style="flex:1 1 0;min-width:0"' : ''}>${esc(c.car)}${tags(d, c)}</span><span class="end">${pill(s)}</span></div>`
+            : `<div class="row full">${plate(c.no, 'font-size:1.15em')}<span class="wn big">${esc(c.name)}</span><span class="end stack">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${tags(d, c)}</span></span></div>`,
         cls: 'stripe mid',
         stage: s
       };
@@ -821,6 +843,25 @@ const RallyWidgetsLib = (function (root: any) {
         html: `${head(d, `Next car${when ? ' · ' + when : ''}`)}${a ? `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span>${cl(d, c.classId)}</div>` : '<div class="quiet">The group is done</div>'}${list[1] ? `<div class="row">${plate(car(d, list[1]).no)}<span class="wsub">${esc(car(d, list[1]).name)}, after that</span></div>` : ''}`,
         stage: s
       };
+    },
+
+    ramarshal(d) {
+      const list = d.o.look === 'all' ? d.f.stages : [d.s],
+        after = d.o.after !== false,
+        person = (id: string) => `${plate(car(d, id).no)}<span class="wn">${esc(car(d, id).name)}</span>`;
+      if (list.every(s => !s.marshal))
+        return { html: quiet(d, list.some(s => s.marshal === null) ? 'The rulebook of this rally names no marshals.' : 'No marshals are known on this screen.', 'Who marshals'), stage: d.o.look === 'all' ? null : d.s }; // prettier-ignore
+      // who it is now; on a free stage: who begins when the next group comes; '' when nobody of the group can do it
+      const now = (s: Stage) => (s.marshal?.now ? person(s.marshal.now) : ''),
+        free = (s: Stage) => (!s.group && s.nextGroup ? `Group ${esc(s.nextGroup.group)} at ${clockOf(s.nextGroup.startWall)}` : ''),
+        nobody = (s: Stage) => `<span class="wsub">${free(s) || (s.group ? 'Nobody of this group can do it' : 'No group comes here any more')}</span>`, // prettier-ignore
+        then = (s: Stage) => (after && s.marshal?.next ? `${free(s) ? 'first' : 'then'} ${car(d, s.marshal.next).no} ${esc(car(d, s.marshal.next).name)}` : ''); // prettier-ignore
+      if (d.o.look === 'all')
+        return { html: `${head(d, 'Who marshals')}<div class="lines">${list.map(s => `<div class="row">${chip(s)}${now(s) || nobody(s)}<span class="wsub end">${then(s)}</span></div>`).join('')}</div>`, stage: null }; // prettier-ignore
+      const s = d.s;
+      if (d.o.look === 'line')
+        return { html: `<div class="row full"><span class="wh"><span class="t">${esc(d.title) || `Marshal on stage ${s.stage}`}</span></span>${now(s) || nobody(s)}<span class="wsub end">${then(s)}</span></div>`, cls: 'mid', stage: s }; // prettier-ignore
+      return { html: `${head(d, 'Who marshals', chip(s))}<div class="row">${now(s) || nobody(s)}</div>${then(s) ? `<span class="wsub">${then(s)}</span>` : ''}`, stage: s }; // prettier-ignore
     },
 
     rabuttons(d) {
@@ -1346,6 +1387,15 @@ const RallyWidgetsLib = (function (root: any) {
   };
   const CELL: Record<string, string> = { done: 'done', now: 'now', next: 'nxt', later: '' };
 
+  // the driver's own tags after the name of the car: three of them at most, and they are cut short with it when there is no room
+  const tags = (d: Draw, c: SF.RallyFrameCar) =>
+    d.o.tags === false
+      ? ''
+      : (c.tags || [])
+          .slice(0, 3)
+          .map(t => ` <i class="tag">${esc(String(t).slice(0, 24))}</i>`)
+          .join('');
+
   // a tile of On Stage Now on its own
   function tile(d: Draw, s: Stage): Drawn {
     const r = s.run,
@@ -1356,7 +1406,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (!r)
       mid = `<div class="osn-say mut">–</div><span class="wsub">${s.record ? `Record ${T(d, s.record.us)} · ` : ''}${esc(s.surface)}</span>`;
     else {
-      const who = `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></div><div class="row">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${c.junior ? ' · junior' : ''}</span></div>`;
+      const who = `<div class="row">${plate(c.no)}<span class="wn">${esc(c.name)}</span></div><div class="row">${cl(d, c.classId)}<span class="wsub">${esc(c.car)}${c.junior ? ' · junior' : ''}${tags(d, c)}</span></div>`;
       const time = `<div class="row base osn-t"><span class="osn-clock${s.state === 'MaxTime' || s.state === 'DNF' ? ' mx' : ''}">${clock(d, s)}</span><span class="wsub end">${s.state === 'Running' ? passedWords(s) : s.state === 'Finished' && r.result?.pos ? `P${r.result.pos} · ${G(d, r.result.gapUs)}` : r.result?.stoppedUs != null ? 'at ' + T(d, r.result.stoppedUs) : ''}</span></div>`;
       if (s.state === 'Running') mid = `${who}${time}<div class="osn-bar"><i ${shape('way', s)} style="width:${pct(wayShare(s, d.now))}"></i></div>`;
       else if (['Finished', 'MaxTime', 'DNF'].includes(s.state)) mid = who + time;
@@ -1465,10 +1515,51 @@ const RallyWidgetsLib = (function (root: any) {
   const stageOf = (w: { opt?: Record<string, unknown> }, S: Partial<SF.RallyShared>): SF.StageChoice =>
     S.rally ? B.resolve(B.of(w), S.rally.stages, screenOf(S), S.nowUs ?? S.rally.at.us) : { stage: null };
   // { html, tick }: html stays the same text while only the clocks move; tick(el) patches those (WidgetView.updateComponents calls it)
+  // ---- the picture sets of the club ----
+  // A layout can take its class badges and its stage pictures from a picture set (Page settings) in place of those of the Database. The set is made once;
+  // the frame a widget is drawn from then has its pictures. What the set does not have keeps what the Database says.
+  const pictureIds = new WeakMap<object, number>();
+  let pictureCount = 0;
+  const numberOf = (o: object | null | undefined) =>
+    !o ? 0 : (pictureIds.has(o) || pictureIds.set(o, ++pictureCount), pictureIds.get(o)!);
+  const imagesOf = (S: Partial<SF.RallyShared>, id: unknown, kind: string) =>
+    id ? ((S.imageSets as SF.ImageSet[] | undefined)?.find(x => x.id === id && x.kind === kind)?.images as Record<string, string> | undefined) : undefined; // prettier-ignore
+  const dressed = new WeakMap<Frame, { key: string; f: Frame }>();
+  const isPicture = (p: unknown): p is string => typeof p === 'string' && /^(data:image\/|blob:)/i.test(p);
+  function dress(S: Partial<SF.RallyShared>): { f: Frame; key: string } {
+    const f = S.rally!,
+      badges = imagesOf(S, S.layout?.classSet, 'classes'),
+      stages = imagesOf(S, S.layout?.stageSet, 'stages');
+    if (!badges && !stages) return { f, key: '' };
+    const key = `${numberOf(badges)}.${numberOf(stages)}${S.sample ? '.sample' : ''}`,
+      had = dressed.get(f);
+    if (had?.key === key) return had;
+    const out = Object.create(Object.getPrototypeOf(f), Object.getOwnPropertyDescriptors(f)) as Frame;
+    // (the moment of a frame moves on while nothing else changes)
+    Object.defineProperty(out, 'at', { enumerable: true, get: () => f.at });
+    // (the sample rally of the editor has stages and classes of its own: there the pictures of the set are shown in turn)
+    const of = (set: Record<string, string>, ids: string[]) => {
+      const all = Object.values(set).filter(isPicture),
+        some = ids.some(id => isPicture(set[id]));
+      return (id: string, i: number) => (isPicture(set[id]) ? set[id] : S.sample && !some && all.length ? all[i % all.length] : '');
+    };
+    if (badges) {
+      const p = of(badges, f.classes.map(c => c.id)); // prettier-ignore
+      out.classes = f.classes.map((c, i) => (p(c.id, i) ? { ...c, badge: { picture: p(c.id, i) } } : c));
+    }
+    if (stages) {
+      const p = of(stages, f.stages.map(s => s.id)); // prettier-ignore
+      out.stages = f.stages.map((s, i) => (p(s.id, i) ? { ...s, picture: p(s.id, i) } : s));
+    }
+    const now = { key, f: out };
+    dressed.set(f, now);
+    return now;
+  }
   function content(w: any, S: Partial<SF.RallyShared>): SF.RallyContent {
     // any: a widget of a layout (its options are read by key)
     const kind = BY.get(w.type),
-      f = S?.rally;
+      own_ = S?.rally ? dress(S) : null,
+      f = own_?.f;
     if (!kind || !f) return { html: '' };
     zoneMin = f.timing.zoneMin || 0;
     const o: Record<string, unknown> = {};
@@ -1480,7 +1571,8 @@ const RallyWidgetsLib = (function (root: any) {
       own = String(w.title || '').trim();
     const d: Draw = { f, now, wall: F.wallAt(f, now), o, s: F.stageAt(f, choice.stage)!, theme, title: w.showTitle === false ? null : own, classId: screen.classId ?? null, commands: S.commands === true }; // prettier-ignore
     const none = choice.stage === null && isStageWidget(w);
-    const key = [f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
+    if (o.imageSet) d.pictures = imagesOf(S, o.imageSet, 'lights');
+    const key = [own_!.key, numberOf(d.pictures), f.rev, f.event.id, choice.stage, none ? choice.why : when(w.type, d), theme, own, w.showTitle, screen.classId, S.commands, JSON.stringify(w.opt || null)].join('|'); // prettier-ignore
     const had = memo.get(w);
     if (had?.key === key && had.out.frame === f) {
       had.S = S;
@@ -1501,7 +1593,7 @@ const RallyWidgetsLib = (function (root: any) {
   // The largest letter at which the drawing fits its widget (Timing's rule, Frame.fitSize): never wider than its natural width, nothing cut off; a long
   // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
   // the look or the length of a text changed: other digits have the same width.
-  const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  const sized = new WeakMap<Element, { key: string; size: number; ok: boolean; cw: number; ch: number }>();
   // (the size prepare() found for the next drawing of a widget)
   const hints = new WeakMap<Element, number>();
   // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
@@ -1526,6 +1618,20 @@ const RallyWidgetsLib = (function (root: any) {
       quick = null;
     }
     return q.missed;
+  }
+  /** The box of a widget has another size, and the letters for it are not known yet: until the widget is drawn again, the drawing it has is made larger or
+   *  smaller as a picture. That measures nothing. Gives what puts it on, so that a caller reads all boxes before it changes one. */
+  function stretch(host: HTMLElement): () => void {
+    const had = sized.get(host),
+      box = host.querySelector?.(':scope > .rw') as HTMLElement | null,
+      cw = host.clientWidth,
+      ch = host.clientHeight;
+    return () => {
+      if (!had || !box || !cw || !ch) return;
+      const k = Math.min(cw / had.cw, ch / had.ch),
+        same = cw === had.cw && ch === had.ch;
+      Object.assign(box.style, same ? { width: '', height: '', transform: '', transformOrigin: '' } : { width: had.cw + 'px', height: had.ch + 'px', transformOrigin: '0 0', transform: `translate(${(cw - had.cw * k) / 2}px,${(ch - had.ch * k) / 2}px) scale(${k})` }); // prettier-ignore
+    };
   }
   /** Puts the size on a new drawing that it will most likely get (fit() decides), before anything reads its box: that lays the whole drawing out, and
    *  without a size it would do so at the size of the page around it, for nothing. */
@@ -1564,7 +1670,7 @@ const RallyWidgetsLib = (function (root: any) {
       yield was.size;
       set(was.size);
       if (inside() === was.ok) {
-        sized.set(host, { key, ...was });
+        sized.set(host, { key, ...was, cw, ch });
         return was.ok;
       }
     }
@@ -1614,7 +1720,7 @@ const RallyWidgetsLib = (function (root: any) {
     yield last;
     set(last);
     const ok = inside();
-    sized.set(host, { key, size: last, ok });
+    sized.set(host, { key, size: last, ok, cw, ch });
     if (before.size >= 1000) before.delete(before.keys().next().value!);
     before.set(known, { size: last, ok });
     return ok;
@@ -1636,8 +1742,14 @@ const RallyWidgetsLib = (function (root: any) {
     for (const f of e.fontfaces || []) for (const k of letters.keys()) if (k.includes(f.family.replace(/["']/g, ''))) letters.delete(k);
   });
   // (a plugin's widget is fitted by Frame.fit and not by fit() here: `out` is its whole content, as the canvas would draw it)
-  function* prepare(n: { el: HTMLElement; val: HTMLElement; w: any }, html: string, out?: any): Generator<boolean | void, void, void> {
-    // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output
+  function* prepare(
+    n: { el: HTMLElement; val: HTMLElement; w: any },
+    html: string,
+    out?: any,
+    small = false
+  ): Generator<boolean | void, void, void> {
+    // any: a widget of a layout, as Frame.fit takes it; any: Timing.content's output. small: a small picture, for which drawing the letters first costs
+    // six times what it saves (nothing moves in it)
     const now = root.Frame?.fontEpoch?.() ?? 0;
     if (now !== fonts || ready.size > 400) ready.clear();
     fonts = now;
@@ -1655,6 +1767,7 @@ const RallyWidgetsLib = (function (root: any) {
     if (was) {
       if (!was.size || !n.el.parentElement) return;
       hints.set(n.val, was.size);
+      if (small) return;
       const probe = probeOf();
       try {
         n.el.parentElement.append(probe);
@@ -1681,7 +1794,8 @@ const RallyWidgetsLib = (function (root: any) {
       const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
-        yield* drawLetters(probe, styles, size);
+        if (small) yield;
+        else yield* drawLetters(probe, styles, size);
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
@@ -1772,6 +1886,8 @@ const RallyWidgetsLib = (function (root: any) {
     'rarotation:stages': 62,
     'rastageinfo:line': 28,
     'ranext:line': 48,
+    'ramarshal:line': 46,
+    'ramarshal:all': 28,
     'raclasses:cycle': 22,
     'rafeed:line': 62,
     'raprov:big': 21,
@@ -1832,6 +1948,7 @@ const RallyWidgetsLib = (function (root: any) {
     prepare,
     expect,
     quickly,
+    stretch,
     register,
     registered: () => done,
     commandOf,
@@ -1839,7 +1956,13 @@ const RallyWidgetsLib = (function (root: any) {
     sample,
     sampleState,
     esc,
-    THEME
+    hex,
+    THEME,
+    // (for Live Track, stagetrack.ts: it adds the shape of a car on its road)
+    SHAPE,
+    stateWord,
+    clock: (f: Frame, s: Stage, now: number) => LIVE.clock(f, s, now, ''),
+    gap: (f: Frame, us: number) => minus(U.fmtGap(us, f.timing))
   };
   root.RallyWidgets = api;
   if (node) module!.exports = api;

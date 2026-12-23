@@ -89,6 +89,8 @@ declare namespace SF {
     phoneServiceNow?: boolean;
     /** My car shows what the game systems did to the runs of the car (default off; always on with phoneService) */
     phoneEffects?: boolean;
+    /** the sections of a rulebook this club never uses: left out of the editor (RulebookWords.hiddenOf) */
+    hiddenRules?: string[];
     // views and screens
     dbView?: string;
     directorView?: string;
@@ -128,6 +130,8 @@ declare namespace SF {
     /** the pads of the Director page on a phone; left out: the usual ones */
     directorPads?: string[];
     /** the reasons that are offered with a correction, per kind; what is not here has the usual ones */
+    /** when the first car of the next championship round goes, HH:MM (Home) */
+    roundTime?: string;
     hallReasons?: Partial<Record<string, string[]>>;
     /** the words of a marshal note: the usual ones that are not offered, and the club's own */
     hallNotes?: { off?: string[]; own?: string[] };

@@ -43,7 +43,8 @@ const RallyStageLib = (function (root: any) {
       // a long loop with a start and a finish beam instead of one lap line
       startFinish: type === 'pointToPoint' || (type === 'longLoop' && s.startFinish === true),
       finishByHand: s.finishByHand === true,
-      keyboard: s.keyboard === true
+      keyboard: s.keyboard === true,
+      ...(s.reversed === true ? { reversed: true as const } : {})
     };
   }
 

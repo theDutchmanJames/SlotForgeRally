@@ -26,7 +26,7 @@ test('the band: who won and by how much, in the colour of the class, with at mos
 });
 
 test('the pages of the mockup: the result and the classes', () => {
-  has(O.html(f('final'), { view: 'result' }), ['1 Pieter Jansen Subaru Impreza WRC · Modern 3:08.12 total 2 stage wins S1 41.86 best stage · win', '+0.16 gap 2 stage wins', '+4.36 gap – stage wins S5 20.28 best stage · +0.23']); // prettier-ignore
+  has(O.html(f('final'), { view: 'result' }), ['1 Pieter Jansen Subaru Impreza Rally · Modern 3:08.12 total 2 stage wins S1 41.86 best stage · win', '+0.16 gap 2 stage wins', '+4.36 gap – stage wins S5 20.28 best stage · +0.23']); // prettier-ignore
   has(O.html(f('final'), { view: 'classes' }), ['Classic 8 cars 1 Jeroen Bakker Ford Escort Mk2 · car 1 · P3 overall 3:10.16 2 Pieter Jansen Lancia Fulvia HF · car 4 · P15 overall +4.74', '3 Sem Willems Lancia Delta Integrale · car 19 · P5 overall +3.54']); // prettier-ignore
   has(O.html(f('final'), { view: 'stages' }), ['1 Pieter Jansen Forest Loop', '41.86 stage best']);
   has(O.html(f('now'), { view: 'next' }), ['A Stage 5 · Harbour Sprint 7 cars']);

@@ -237,9 +237,8 @@ const HallControlLib = (function (root: any) {
       frames = RallyFrame.create({ hall: s.hall, ...HallPeople.source(s.hall.event) });
     calls = RallyCalls.create({ frame: () => (session ? frames.frame(s.clock.nowUs()) : null), on: () => voice });
     calls.look();
-    const id = typeof state !== 'undefined' ? state.settings?.hallAudioSet : null;
-    if (id && typeof api !== 'undefined')
-      Promise.resolve(api.getRecord!('audiosets', String(id)))
+    if (typeof api !== 'undefined')
+      RallyRecords.audioSet(s.hall.cfg(), state.settings?.hallAudioSet, id => api.getRecord!('audiosets', id))
         .then(r => r && session === s && calls?.use(Sound.normalize(r)))
         .catch(e => console.error('The Audio Set of the hall:', e));
   }

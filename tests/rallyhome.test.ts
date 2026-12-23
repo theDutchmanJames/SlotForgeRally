@@ -66,7 +66,7 @@ test('the cards of a rally night have the numbers of DATA §11', () => {
   const html = (card: string, opt?: Any) => B.html(tonight, board(card, opt));
   has(
     html('standings'),
-    'Pieter Jansen · Subaru Impreza WRC',
+    'Pieter Jansen · Subaru Impreza Rally',
     '1:59.79',
     '2:00.50 +0.71',
     '3:11.52 +1:11.73',
@@ -249,3 +249,12 @@ test('the three lights of a rally: Timing, Next, Network', () => {
   assert.equal(RC.build({ rally: { ...rally, name: '', timing: [], next: F.checks(null, null) } }).word, 'No rally');
 });
 export type {};
+test('the next round of a championship: 19:00 and the stages of the last rally, unless something else is chosen', () => {
+  const all = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id }));
+  assert.deepEqual([F.roundTime(undefined), F.roundTime('20:15'), F.roundTime('25:00'), F.roundTime('7:00')], ['19:00', '20:15', '19:00', '19:00']); // prettier-ignore
+  assert.deepEqual(F.roundStages([{ id: 'c' }, { id: 'a' }], all), ['c', 'a']);
+  assert.deepEqual(F.roundStages(null, all), ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(F.roundPicked(['c', 'a'], [{ id: 'c' }, { id: 'a' }]), null, 'the same: copied as they were');
+  assert.deepEqual(F.roundPicked(['c', 'b'], [{ id: 'c' }, { id: 'a' }]), ['c', 'b']);
+  assert.deepEqual(F.roundPicked(['a'], null), ['a']);
+});
