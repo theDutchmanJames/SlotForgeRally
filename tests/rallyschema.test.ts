@@ -340,7 +340,7 @@ test('a rally that has started is only shown: saving its form changes its name, 
   assert.deepEqual(R.eventOf({ ...item, ...patch }).event, R.eventOf({ ...item, name: 'New name' }).event);
 });
 
-test('only a new database gets the default classes: one that is there keeps its own', async t => {
+test('only a new database gets the default classes: one that is there keeps its own', async (t: import('node:test').TestContext) => {
   const fs = require('node:fs'),
     os = require('node:os'),
     path = require('node:path'),
