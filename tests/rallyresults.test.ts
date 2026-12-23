@@ -129,6 +129,29 @@ test('the championship after round 3 (DATA §6): counted as it stands, amber whi
   assert.match(P.championship(book(session(Scene.night())), view()), /rq-prov/);
   assert.match(plain(P.championship(Book.make({ ...end, championship: null }), view())), /round 3 of a championship/);
 });
+test('points of the Director: DIR in the table, a line with the reason that can be taken off, no Give points when the rally is final', () => {
+  const open = book(session(Scene.night())),
+    e = open.event.entries[0],
+    given = require('../renderer/rally/ruling.js').give(
+      { ...open.event, state: 'provisional' },
+      e.entryId,
+      -2,
+      { by: 'Director', wall: 1 },
+      'Late <b>'
+    ),
+    b = Book.make({ ...open, sc: { ...open.sc, event: given.event } }),
+    html = P.championship(b, view());
+  assert.match(html, />DIR −2</);
+  assert.match(html, /Points from the Director/);
+  assert.match(html, /Late &lt;b&gt;/);
+  assert.match(html, /data-points="given-points:1" data-how="off"/);
+  assert.match(html, /data-do="give-points"/);
+  assert.doesNotMatch(P.championship(end, view()), /data-do="give-points"|DIR/);
+  const Share = require('../renderer/results/resultsshare.js'),
+    rows = Share.champRows(b);
+  assert.ok(rows[0].includes('extra_points') && rows.some((r: Any) => r.includes('Late <b> -2')));
+  assert.ok(!Share.champRows(open)[0].includes('extra_points'));
+});
 test('game effects: Measured · Effects · Stage time, and Show only as a dashed badge that is never added', () => {
   // the example of the brief at 20:43: car 5 on Stage 3, measured 52.18 + puncture 1.22 = 53.40. The game systems themselves are tested in rally-effects;
   // here they give just this one run its effects

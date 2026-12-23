@@ -203,7 +203,7 @@ const ResultsBookLib = (function (root: any) {
       const rules = [...new Map([cfg.penalties.plugin, champ()?.cfg.champ.plugin].filter(x => !!x).map(x => [x.id, x])).values()];
       if (rules.length) {
         const ruled = results.filter(r => r.penalties?.some(p => p.source === 'plugin' && !p.removed)),
-          pts = champ()?.round.scores.filter(s => s.rules?.some(x => !x.removed)).length || 0,
+          pts = champ()?.round.scores.filter(s => s.rules?.some(x => !x.removed && x.id.startsWith('plugin-points:'))).length || 0,
           gone = rules.filter(r => src.plugins && !src.plugins.some(p => p.id === r.id));
         rows.push({ id: 'plugins', level: gone.length ? 'look' : 'ok', title: 'Rules from a plugin', text: `${rules.map(r => `${r.name} ${r.version}`).join(' and ')}: ${plural(ruled.length, 'run')}${pts ? ` and the points of ${plural(pts, 'driver')}` : ''} changed, each with its reason.${gone.length ? ` ${gone.map(r => r.name).join(' and ')} is not on this computer any more. The results stay as they are: the rules are kept with the rally.` : ''}`, count: ruled.length || '', runIds: ruled.map(r => r.runId) }); // prettier-ignore
       }

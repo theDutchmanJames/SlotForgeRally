@@ -11,6 +11,7 @@ const AuditTrailLib = (function (root: any) {
     stageShown?: string | null;
     penalties?: string[];
     waived?: string[];
+    pts?: number;
     label?: string;
     status?: string | null;
     [x: string]: unknown;
@@ -40,7 +41,10 @@ const AuditTrailLib = (function (root: any) {
     addDamage: ['pn', 'Damage'],
     weather: ['ed', 'Weather'],
     pluginPointsOff: ['ed', 'Points'],
-    pluginPointsOn: ['ed', 'Points']
+    pluginPointsOn: ['ed', 'Points'],
+    pointsGiven: ['ed', 'Points'],
+    pointsOff: ['ed', 'Points'],
+    pointsOn: ['ed', 'Points']
   };
   // 'missedStageRun' → 'Missed stage run'
   const plain = (action: string) => action.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`).replace(/^./, c => c.toUpperCase()); // prettier-ignore
@@ -87,6 +91,9 @@ const AuditTrailLib = (function (root: any) {
       removePenalty: `${(waivedOf(before, after) || penaltyOf(before, after)).replace(/^([+-][\d.:]+) (.*)$/, (_, s: string, l: string) => `${l.toLowerCase()} ${seconds(s)} s`)} removed`,
       pluginPointsOff: `points of a plugin taken off: ${before.label || ''}`,
       pluginPointsOn: `points of a plugin count again: ${after.label || ''}`,
+      pointsGiven: `${(after.pts ?? 0) < 0 ? '−' : '+'}${Math.abs(after.pts ?? 0)} championship points`,
+      pointsOff: `championship points taken off: ${before.label || ''}`,
+      pointsOn: `championship points count again: ${after.label || ''}`,
       ...(a.action === 'undo' && waivedOf(after, before) ? { undo: `${waivedOf(after, before)} counts again` } : {}),
       penalty: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       bonus: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,

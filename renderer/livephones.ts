@@ -11,6 +11,7 @@ const LivePhonesLib = (function (root: any) {
   const Fs: typeof FirstStageLib = node ? require!('./firststage.js') : root.FirstStage;
   const S: typeof ScreenSetLib = node ? require!('./screenset.js') : root.ScreenSet;
   const T: typeof HallTextLib = node ? require!('./hall/halltext.js') : root.HallText;
+  const Ruling: typeof RallyRulingLib = node ? require!('./rally/ruling.js') : root.RallyRuling;
   const Choices: typeof HallChoicesLib = node ? require!('./hall/hallchoices.js') : root.HallChoices;
   const K: typeof HallKeysLib = node ? require!('./hall/hallkeys.js') : root.HallKeys;
   const Art: typeof RallyArtLib = node ? require!('./rallyart.js') : root.RallyArt;
@@ -282,7 +283,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   const deskOf = (f: Frame): SF.RallyFrameDesk => f.desk || { rules: [], ...Choices.forPhones(null) };
   function capsOf(f: Frame, s: Stage): SF.HallCap[] {
     const on = deskOf(f).pads;
-    return [...allCaps(s), { id: 'dnf', key: '', label: 'DNF', enabled: s.commands.includes('dnf'), act: false, does: { commands: ['dnf'] } } as unknown as SF.HallCap].filter(c => on.includes(c.id)); // prettier-ignore
+    return [...allCaps(s), { id: 'dnf', key: '', label: 'DNF', enabled: s.commands.includes('dnf'), act: false, does: { commands: ['dnf'] } } as unknown as SF.HallCap, { id: 'points', key: '', label: 'Points', enabled: !!deskOf(f).pointSteps?.length, act: false, does: { pad: 'points' } } as unknown as SF.HallCap].filter(c => on.includes(c.id)); // prettier-ignore
   }
   const allCaps = (s: Stage) =>
     K.caps(
@@ -619,6 +620,28 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (!us) return say('This is not a time: type 27.10 or 1:02.34.', true);
       return what === 'time' ? send(s, ['editTime'], { entryId: id, us, reason }) : send(s, ['penalty'], { entryId: id, sec: us / 1e6, reason }); // prettier-ignore
     }
+    // championship points for a car of this rally, on top of what its place gives; less than nothing takes them away
+    async function givePoints(s: Stage, f: Frame) {
+      const { pointSteps = [], reasons } = deskOf(f),
+        now = s.run?.entryId || s.last?.entryId || '',
+        ids = Object.keys(f.cars).sort((a, b) => Number(b === now) - Number(a === now) || f.cars[a].no - f.cars[b].no),
+        steps = [...pointSteps.map(n => -n).reverse(), ...pointSteps];
+      const r = await sheet(
+        'Championship points',
+        `${cars(f, ids)}<label>Points<input name="pts" required inputmode="text" autocomplete="off" placeholder="2, or −2 to take them away"></label><div class="lp-why" data-steps>${steps.map(n => `<button type="button" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join('')}</div>${why(reasons.penalty)}`,
+        'Give the points',
+        box => {
+          (box.querySelector('[data-steps]') as HTMLElement).onclick = ev => {
+            const b = (ev.target as HTMLElement).closest('[data-pts]') as HTMLElement | null;
+            if (b) (box.querySelector('[name=pts]') as HTMLInputElement).value = b.dataset.pts!;
+          };
+        }
+      );
+      if (!r) return;
+      const pts = Ruling.readPoints(String(r.get('pts')));
+      if (pts === null) return say('Type the points as a number that is not 0: 2 or −2.', true);
+      return send(s, ['points'], { entryId: String(r.get('car')), pts, reason: String(r.get('reason')).trim() });
+    }
     const ruleOf = (what: string) => (what === 'wrongConfig' ? 'Wrong configuration' : what.startsWith('own:') ? what.slice(4) : '');
     async function cap(id: string) {
       const v = viewOf();
@@ -638,6 +661,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
         }
         return send(s, c.does.commands);
       }
+      // (a pad that only the phone has)
+      if (String(c.does.pad) === 'points') return givePoints(s, f);
       switch (c.does.pad) {
         case 'callAgain':
           return send(s, ['callAgain']);

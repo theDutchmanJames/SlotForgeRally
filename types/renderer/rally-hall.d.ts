@@ -179,7 +179,7 @@ declare namespace SF {
     does: HallDo | null;
   }
   /** a pad of the Director page on a phone */
-  type DirectorPad = HallCapId | 'dnf' | 'correct';
+  type DirectorPad = HallCapId | 'dnf' | 'correct' | 'points';
   type HallReasonGroup = 'time' | 'type' | 'cards' | 'penalty' | 'void' | 'max' | 'dnf' | 'more';
   /** a word for a marshal note; a word of the club has the kind 'other' */
   interface HallNoteWord {

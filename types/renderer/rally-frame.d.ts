@@ -369,6 +369,8 @@ declare namespace SF {
     pads: DirectorPad[];
     /** the seconds on the buttons of a penalty */
     steps: number[];
+    /** the championship points on the buttons of Points */
+    pointSteps?: number[];
     reasons: Record<'time' | 'penalty' | 'void' | 'dnf', string[]>;
     notes: HallNoteWord[];
   }

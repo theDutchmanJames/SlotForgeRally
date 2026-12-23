@@ -137,6 +137,17 @@ declare namespace SF {
     simulated?: boolean;
     /** points of a rule plugin that the Director took off (rally/ruling.ts) */
     waived?: string[];
+    /** championship points that the Director gave or took in this rally (rally/ruling.ts give) */
+    points?: RallyGivenPoints[];
+  }
+
+  interface RallyGivenPoints {
+    id: string;
+    entryId: string;
+    pts: number;
+    reason: string;
+    by: string;
+    wall: number;
   }
 
   // ---- groups and rotation (rotation.ts) ----

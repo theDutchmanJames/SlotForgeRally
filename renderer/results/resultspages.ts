@@ -4,6 +4,7 @@ const ResultsPagesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  const Ruling: typeof RallyRulingLib = node ? require!('../rally/ruling.js') : root.RallyRuling;
   const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
   const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
@@ -322,18 +323,25 @@ const ResultsPagesLib = (function (root: any) {
       })
       .join(''); // prettier-ignore
     const foot = [`Points ${rules.champ.points.join('-')}`, ps.length ? `power stage bonus (Stage ${psStage} ${b.stageOf(psStage).name}: ${ps.map(x => `${c.name(x.driverId).split(' ')[0]} ${x.ps}`).join(', ')})` : '', rules.champ.bestN ? `dropped rounds are struck through once more than ${rules.champ.bestN} are driven` : '', `tie: ${rules.champ.tieBreaks.map(x => ({ mostWins: 'most wins', mostSeconds: 'most seconds', bestLast: 'best last result', shared: 'shared' })[x])[0]}`].filter(Boolean).join(' · '); // prettier-ignore
-    return `${head(b, 'Championship')}${track}<div class="rq-box"><header><b>Championship · ${esc(table.label)}</b><small>${rules.champ.perClass ? 'Points per class' : 'A driver scores with the best car of the round'}${b.isFinal ? '' : ' · this round is provisional'}</small><span class="rq-r">${c.tables.length > 1 ? seg('champ', c.tables.map((t): [string, string] => [t.id, esc(t.label)]), table.id, 'Which table') : ''}<button type="button" class="btn sm ghost" data-do="champ-png">${T.ico('screen')}Save image</button><button type="button" class="btn sm ghost" data-do="champ-csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>${table.id === 'teams' ? 'Team' : 'Driver'}</th>${s.cols.map(col => `<th class="rq-n" title="${esc(col.name)}">R${col.n}${col.n === c.n ? ' · this rally' : ''}</th>`).join('')}<th class="rq-n">Points</th><th class="rq-n">Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${esc(foot)}</footer></div>${pluginBox(b, c.round.scores, c.name)}`; // prettier-ignore
+    return `${head(b, 'Championship')}${track}<div class="rq-box"><header><b>Championship · ${esc(table.label)}</b><small>${rules.champ.perClass ? 'Points per class' : 'A driver scores with the best car of the round'}${b.isFinal ? '' : ' · this round is provisional'}</small><span class="rq-r">${c.tables.length > 1 ? seg('champ', c.tables.map((t): [string, string] => [t.id, esc(t.label)]), table.id, 'Which table') : ''}${b.isFinal ? '' : '<button type="button" class="btn sm ghost" data-do="give-points">Give points…</button>'}<button type="button" class="btn sm ghost" data-do="champ-png">${T.ico('screen')}Save image</button><button type="button" class="btn sm ghost" data-do="champ-csv">${T.ico('down')}Save CSV</button></span></header><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Pos</th><th>${table.id === 'teams' ? 'Team' : 'Driver'}</th>${s.cols.map(col => `<th class="rq-n" title="${esc(col.name)}">R${col.n}${col.n === c.n ? ' · this rally' : ''}</th>`).join('')}<th class="rq-n">Points</th><th class="rq-n">Gap</th></tr></thead><tbody>${rows}</tbody></table></div><footer>${esc(foot)}</footer></div>${pluginBox(b, c.round.scores, c.name)}`; // prettier-ignore
   }
   // the points of a rule plugin: beside the round, and each with its reason (the Director can take one off)
   const signed = (n: number) => (n < 0 ? '−' : '+') + Math.abs(n);
+  const byDirector = (x: SF.RallyPointsRuling) => x.id.startsWith(Ruling.GIVEN);
   function pluginPts(s: SF.RallyRoundScore | undefined): string {
-    const list = (s?.rules || []).filter(x => !x.removed);
-    return list.length ? `<span class="rq-ps" title="${esc(list.map(x => `${x.label} ${signed(x.pts)}`).join(', '))}">PL ${signed(Math.round(list.reduce((n, x) => n + x.pts, 0) * 100) / 100)}</span>` : ''; // prettier-ignore
+    const all = (s?.rules || []).filter(x => !x.removed),
+      sum = (list: typeof all, mark: string) => (list.length ? `<span class="rq-ps" title="${esc(list.map(x => `${x.label} ${signed(x.pts)}`).join(', '))}">${mark} ${signed(Math.round(list.reduce((n, x) => n + x.pts, 0) * 100) / 100)}</span>` : ''); // prettier-ignore
+    return (
+      sum(
+        all.filter(x => !byDirector(x)),
+        'PL'
+      ) + sum(all.filter(byDirector), 'DIR')
+    );
   }
   function pluginBox(b: Book, scores: readonly SF.RallyRoundScore[], name: (id: string) => string): string {
     const rows = scores.flatMap(s => (s.rules || []).map(x => ({ s, x })));
     if (!rows.length) return '';
-    return `<div class="rq-box"><header><b>Points from a plugin</b><small>PL in the table; on top of the points of the place</small></header><div class="rq-scroll"><table class="rq-t rq-small"><thead><tr><th>Driver</th><th>Why</th><th class="rq-n">Points</th><th></th></tr></thead><tbody>${rows.map(({ s, x }) => `<tr class="rq-row${x.removed ? ' rq-dim' : ''}"><td>${esc(name(s.driverId))}</td><td>${esc(x.label)}</td><td class="rq-n">${x.removed ? `<s>${signed(x.pts)}</s>` : signed(x.pts)}</td><td>${b.isFinal ? '' : `<button type="button" class="btn sm ghost" data-points="${esc(x.id)}" data-how="${x.removed ? 'on' : 'off'}">${x.removed ? 'Let them count…' : 'Take off…'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>`; // prettier-ignore
+    return `<div class="rq-box"><header><b>${rows.every(r => byDirector(r.x)) ? 'Points from the Director' : rows.some(r => byDirector(r.x)) ? 'Points from a plugin and the Director' : 'Points from a plugin'}</b><small>${[rows.some(r => !byDirector(r.x)) ? 'PL' : '', rows.some(r => byDirector(r.x)) ? 'DIR' : ''].filter(Boolean).join(' and ')} in the table; on top of the points of the place</small></header><div class="rq-scroll"><table class="rq-t rq-small"><thead><tr><th>Driver</th><th>Why</th><th class="rq-n">Points</th><th></th></tr></thead><tbody>${rows.map(({ s, x }) => `<tr class="rq-row${x.removed ? ' rq-dim' : ''}"><td>${esc(name(s.driverId))}</td><td>${esc(x.label)}</td><td class="rq-n">${x.removed ? `<s>${signed(x.pts)}</s>` : signed(x.pts)}</td><td>${b.isFinal ? '' : `<button type="button" class="btn sm ghost" data-points="${esc(x.id)}" data-how="${x.removed ? 'on' : 'off'}">${x.removed ? 'Let them count…' : 'Take off…'}</button>`}</td></tr>`).join('')}</tbody></table></div></div>`; // prettier-ignore
   }
 
   // how an effect came to its time (phonerun.ts: the phone of the racer says it in the same words)

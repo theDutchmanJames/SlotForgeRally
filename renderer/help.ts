@@ -492,7 +492,8 @@ const Help = (() => {
             <li><b>Penalty steps</b>: the seconds on the buttons of <b>Time penalty</b> when you correct a run. The standard is 5, 10 and 30. Type up to 6 values, with commas.</li>
             <li><b>Reasons</b> and <b>Marshal notes</b>: the words that are offered with a correction and with a note. Put in your own, one on a line.</li>
             <li><b>Keys of Hall Control</b>: another key for a button of a desk. The key caps show the key you chose.</li>
-            <li><b>Director page</b>: which buttons a phone has. <b>Did not finish</b> is off until you turn it on.</li>
+            <li><b>Director page</b>: which buttons a phone has. <b>Did not finish</b> and <b>Championship points</b> are off until you turn them on.</li>
+            <li><b>Championship points</b>: the steps for points that the Director gives or takes in a round of a championship, each with a reason. In <b>Results</b>, under <b>Championship</b>, use <b>Give points</b>; they can be taken off again there.</li>
             <li><b>Phones and tablets</b>: the password for the Director's page on another device. Without a password that page stays closed to other devices.</li>
             <li>A <b>QR code</b> lets one phone in without typing the password.</li>
           </ul>`

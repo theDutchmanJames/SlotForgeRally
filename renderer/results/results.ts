@@ -404,6 +404,45 @@ const RallyResultsLib = (function (root: any) {
     const c = session.ctx();
     if (await change(session.take(session.hall.change(e => RallyRuling.waive(e, id, off, `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}`, { by: c.by, wall: c.wall }, reason), c)))) await draw(); // prettier-ignore
   }
+  // points of the Director for a car of this round (they can be taken off again below the table)
+  async function givePoints() {
+    if (!session || locked()) return;
+    const steps = AdjustPad.valuesOf(state.settings || {}, 'champ'),
+      cars = [...session.hall.event().entries].sort((a, b) => a.no - b.no);
+    const got = await new Promise<{ entryId: string; pts: number; reason: string } | null>(done => {
+      const d = document.createElement('dialog');
+      d.className = 'rh rh-dlg rh-pad rq-ask';
+      d.innerHTML = `<form method="dialog"><div class="rh-pad-h"><b>Championship points</b></div><div class="rh-pad-b"><p>On top of the points of the place, for the driver of this car. The reason goes into the audit trail.</p><label>Car<select name="car">${cars.map(e => `<option value="${esc(e.entryId)}">${e.no} · ${esc(e.driverName || '')}</option>`).join('')}</select></label><label>Points<input name="pts" autocomplete="off" placeholder="2, or −2 to take them away"></label><div>${[...steps.map(n => -n).reverse(), ...steps].map(n => `<button type="button" class="btn sm" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join(' ')}</div><label>Reason<textarea class="rh-reason" name="reason" maxlength="300"></textarea></label></div><p class="rh-err" role="alert"></p><div class="rh-pad-f"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">Give the points</button></div></form>`; // prettier-ignore
+      let answer: { entryId: string; pts: number; reason: string } | null = null;
+      const form = d.querySelector('form') as HTMLFormElement,
+        field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+      form.addEventListener('submit', (ev: Event) => {
+        const pts = RallyRuling.readPoints(field('pts').value),
+          reason = field('reason').value.trim();
+        if (pts !== null && reason) return void (answer = { entryId: field('car').value, pts, reason });
+        ev.preventDefault();
+        d.querySelector('.rh-err')!.textContent = pts === null ? 'Type the points as a number that is not 0: 2 or −2.' : 'Write the reason down first: it goes into the audit trail.'; // prettier-ignore
+        field(pts === null ? 'pts' : 'reason').focus();
+      });
+      d.addEventListener('click', (ev: MouseEvent) => {
+        const b = (ev.target as HTMLElement).closest('[data-pts]') as HTMLElement | null;
+        if (b) field('pts').value = b.dataset.pts!;
+      });
+      d.querySelector('[data-no]')!.addEventListener('click', () => d.close());
+      d.addEventListener('close', () => {
+        d.remove();
+        done(answer);
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      field('pts').focus();
+    });
+    if (!got || !session) return;
+    const c = session.ctx();
+    await change(
+      session.take(session.hall.change(e => RallyRuling.give(e, got.entryId, got.pts, { by: c.by, wall: c.wall }, got.reason), c))
+    );
+  }
   async function audit(all = false): Promise<void> {
     if (!session) return;
     const s = session,
@@ -539,6 +578,8 @@ const RallyResultsLib = (function (root: any) {
         return void save('The web page', () => (b => app().shareSave(R.web(b), b.fileName('results') + '.html', 'html'))(book()));
       case 'csv':
         return void save('The CSV file', () => (b => app().shareSave(csvText(b), b.fileName({ runs: 'runs', champ: 'championship' }[out.csv] || 'stage matrix') + '.csv', 'csv'))(book())); // prettier-ignore
+      case 'give-points':
+        return void givePoints();
       case 'champ-csv':
         return void save('The CSV file', () => (b => app().shareSave(Sh.csv(Sh.champRows(b, view.champ), csvStyle()), b.fileName('championship') + '.csv', 'csv'))(book())); // prettier-ignore
       case 'champ-png':

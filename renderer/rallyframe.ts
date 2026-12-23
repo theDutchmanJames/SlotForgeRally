@@ -695,7 +695,11 @@ const RallyFrameLib = (function (root: any) {
         phone: keep(old?.phone, src.phone?.() ?? null),
         effects: keep(old?.effects, src.effects?.() ?? null),
         asks: keep(old?.asks, src.asks?.() ?? null),
-        desk: keep(old?.desk, { rules: K.rules(cfg), ...(src.desk?.() ?? Choices.forPhones(null)) }),
+        desk: keep(old?.desk, {
+          rules: K.rules(cfg),
+          ...(src.desk?.() ?? Choices.forPhones(null)),
+          ...(event.championship && event.state !== 'final' ? {} : { pointSteps: [] })
+        }),
         plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };
