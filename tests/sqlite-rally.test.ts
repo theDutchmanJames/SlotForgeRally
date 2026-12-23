@@ -304,6 +304,62 @@ test('practice records follow the rulebook of the practice: not kept is left out
   assert.deepEqual(us({ top: true, kept: true }), [[27, 'kept', 2]], 'the Record Book');
 });
 
+test('the progress of a driver: best and average per stage and month, rallies and practice apart', async (t: Ctx) => {
+  const b = await open(t),
+    month = (m: number, d = 5) => new Date(2026, m, d, 20).getTime();
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyEventSave', { event: night('n2') });
+  b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 28, month(9)) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e1', 2, 27, month(10)) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e2', 2, 20, month(10)) });
+  b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e1', 2, 26, month(10, 1)) });
+  const rows = b.read('progress', { driverId: 'jeroen-bakker' }),
+    say = (r: Any) => [r.context, r.month, r.bestUs / 1e6, r.avgUs / 1e6, r.runs, r.now];
+  const mine = b.read('runs', { driverId: 'jeroen-bakker' }).runs.length;
+  assert.equal(rows.reduce((n: number, r: Any) => n + r.runs, 0), mine, 'every run of the driver once'); // prettier-ignore
+  assert.deepEqual(say(rows.find((r: Any) => r.month === '2026-10')), ['event', '2026-10', 28, 28, 1, true]);
+  assert.deepEqual(say(rows.find((r: Any) => r.context === 'practice')), ['practice', '2026-11', 26, 26, 1, true]);
+  assert.deepEqual(say(rows.find((r: Any) => r.context === 'event' && r.month === '2026-11')), mine === 4 ? ['event', '2026-11', 20, 23.5, 2, true] : ['event', '2026-11', 27, 27, 1, true]); // prettier-ignore
+  assert.deepEqual(b.read('progress', { driverId: 'nobody' }), []);
+  assert.throws(() => b.read('progress', {}));
+});
+test('runs are found by their start number, their stage and their shown time', async (t: Ctx) => {
+  const b = await open(t);
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 27.4, DAY) });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 2, 28, DAY + 60000) });
+  const all = b.read('runs', { context: 'event' }).runs,
+    of = (o: Any) => b.read('runs', { context: 'event', ...o }).runs.map((r: Any) => r.runId);
+  assert.deepEqual(of({ no: all[1].no }), [all[1].runId]);
+  assert.deepEqual([of({ no: all[1].no, stage: 2 }).length, of({ no: all[1].no, stage: 3 }).length], [1, 0]);
+  assert.deepEqual(of({ fromUs: 27400000, toUs: 27410000 }), ['e1@2']);
+  assert.deepEqual(of({ fromUs: 27000000, toUs: 27400000 }), [], 'up to, not with');
+  assert.throws(() => of({ no: '1' }));
+});
+
+test('a run that was voided or driven twice: the page says which one counts', async (t: Ctx) => {
+  const b = await open(t);
+  fill(b, 'final');
+  const tries = (no: number, stage: number) => b.read('runs', { context: 'event', no, stage, tries: true }).runs.filter((r: Any) => r.eventId === 'winter-3'); // prettier-ignore
+  const [twice] = tries(16, 5);
+  assert.deepEqual(twice.tries.map((x: Any) => [x.end, x.counts]), [['void', false], ['finished', true]]); // prettier-ignore
+  assert.equal(twice.shownUs, 20580000);
+  assert.equal(b.read('runs', { no: 16, stage: 5 }).runs[0].tries, undefined, 'only when asked for');
+  // voided, and not driven again yet
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 27.4, DAY) });
+  b.send('rallyCorrectionAdd', {
+    eventId: 'n1',
+    runId: 'e1@2',
+    input: { kind: 'void', reason: 'beam miss' },
+    by: 'Director',
+    wall: DAY + 1000
+  });
+  const [gone] = b.read('runs', { context: 'event', stage: 2, tries: true }).runs.filter((r: Any) => r.eventId === 'n1');
+  assert.deepEqual([gone.runId, gone.status, gone.tries.map((x: Any) => [x.end, x.counts])], ['e1@2', null, [['void', false]]]);
+});
+
 test('a stage of another length starts its records again; the old ones stay in the history with their length', async (t: Ctx) => {
   const b = await open(t),
     quarry = W.STAGES[1],

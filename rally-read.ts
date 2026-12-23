@@ -279,6 +279,7 @@ const READS = [
   'records',
   'bests',
   'counts',
+  'progress',
   'runs',
   'run',
   'checkpoint',
@@ -292,12 +293,14 @@ function filters(v: unknown, keys: string[]): Obj {
   for (const k of keys) {
     const x = v[k];
     if (x === undefined) continue;
-    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top' || k === 'kept') {
+    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top' || k === 'kept' || k === 'tries') {
       if (typeof x !== 'boolean') throw badRead();
     } else if (k === 'context') {
       if (x !== 'event' && x !== 'practice') throw badRead();
     } else if (k === 'limit') {
       if (!Number.isInteger(x) || x < 1 || x > 200) throw badRead();
+    } else if (k === 'no' || k === 'stage' || k === 'fromUs' || k === 'toUs') {
+      if (!Number.isSafeInteger(x) || x < 0) throw badRead();
     } else if (k === 'now' || k === 'since') {
       if (!Number.isFinite(x)) throw badRead();
     } else if (k === 'crews') {
@@ -324,10 +327,28 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
       return { kind, o: filters(args[0], ['stageId', 'classId', 'history']) };
     case 'bests':
       return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'crews', 'top', 'kept']) };
+    case 'progress':
+      return { kind, o: { driverId: one((args[0] as Obj | undefined)?.driverId) } };
     case 'counts':
       return { kind, o: filters(args[0], []) };
     case 'runs':
-      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'limit', 'after', 'points']) };
+      return {
+        kind,
+        o: filters(args[0], [
+          'context',
+          'driverId',
+          'carId',
+          'stageId',
+          'no',
+          'stage',
+          'fromUs',
+          'toUs',
+          'limit',
+          'after',
+          'points',
+          'tries'
+        ])
+      };
     case 'home':
       return { kind, o: filters(args[0], ['now']) };
     case 'held':

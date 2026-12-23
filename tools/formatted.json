@@ -167,6 +167,7 @@
     "renderer/library/librarydraw.ts",
     "renderer/library/librarylook.ts",
     "renderer/library/librarypages.ts",
+    "renderer/library/libraryprogress.ts",
     "renderer/library/libraryrecords.ts",
     "renderer/library/librarystages.ts",
     "renderer/listnum.ts",

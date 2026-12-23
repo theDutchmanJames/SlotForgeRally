@@ -343,9 +343,28 @@ const MainBar = (() => {
         if (box && !box.hidden && res.list[sel]?.key === x.key) box.querySelector('.fd-pv').innerHTML = previewHtml();
       }, 60);
     };
+    // a car, a run or a time that is typed is looked up in the results; `for` is the text it belongs to
+    let looked: { for: string; list: SF.FindItem[] } = { for: '', list: [] },
+      rallyLists: Parameters<typeof RallyFind.entries>[0] | null = null,
+      lookTimer: ReturnType<typeof setTimeout> | undefined;
+    const lookUp = (q: string) => {
+      clearTimeout(lookTimer);
+      const o = q === looked.for || !rallyLists ? null : RallyFind.ask(q);
+      if (!o) return;
+      const my = gen;
+      lookTimer = setTimeout(async () => {
+        const page = await Promise.resolve(api.rallyRuns?.({ context: 'event', ...o, limit: 8, tries: true })).catch(() => null);
+        if (my !== gen || q !== query()) return;
+        const list = RallyFind.found(o, rallyLists!, page?.runs || []);
+        looked = { for: q, list: list.map((x, i) => Object.assign(FI()!.prep(x), { score: 500 - i })) };
+        if (list.length && box && !box.hidden) update(true);
+      }, 90);
+    };
     const load = async () => {
       const my = ++gen;
       times.clear();
+      looked = { for: '', list: [] };
+      rallyLists = null;
       const F = FI();
       if (!F) return;
       reading = true;
@@ -381,7 +400,7 @@ const MainBar = (() => {
       ]);
       if (my !== gen) return;
       const D = Object.fromEntries(names.map((n, i) => [n, lists[i] || []]));
-      if (typeof RallyFind !== 'undefined') D.rally = { events, records, counts, rallies, rulebooks, classes };
+      if (typeof RallyFind !== 'undefined') rallyLists = D.rally = { events, records, counts, rallies, rulebooks, classes };
       const last = backups && (backups.items || backups.list || backups).find((b: SF.BackupEntry) => !b.other); // (not one of another installation)
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
@@ -439,7 +458,8 @@ const MainBar = (() => {
       const F = FI();
       if (!F) return;
       const was = keep && moved && res.list[sel] ? res.list[sel].key : '';
-      res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), titles: reading });
+      res = F.search(index, query(), { kind, of, recent: readRecent(), settings: settingsOf(query()), found: looked.for === query() ? looked.list : [], titles: reading }); // prettier-ignore
+      lookUp(query());
       const at = was ? res.list.findIndex((x: any) => x.key === was) : -1; // any: an item of Find (findindex.ts)
       sel = at >= 0 ? at : 0;
       act = 0;
@@ -540,6 +560,7 @@ const MainBar = (() => {
         return HallControl.page(id);
       }
       if (x.kind === 'page') return to(x.go);
+      if (x.kind === 'run') return x.started ? RallyResults.open({ eventId: x.eventId, ...(x.stage ? { page: 'stage', stage: x.stage } : {}) }) : RallySetup.open({ eventId: x.eventId }); // prettier-ignore
       if (x.kind === 'rally' && a.id === 'results') return RallyResults.open({ eventId: x.id });
       if (x.kind === 'rally' && a.id === 'home') return HomePage.show(x.id);
       if (x.kind === 'champ' && a.id === 'standings') return RallyResults.open({ page: 'championship' });

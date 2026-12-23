@@ -279,7 +279,7 @@ const GarageLib = (function (root: any) {
       };
     if (e === 'drivers') {
       const born = /^(\d{4})/.exec(String(i.dateOfBirth || '')),
-        eye = ctx.junior(i) ? `Junior${born ? ' · born ' + born[1] : ''}` : 'Driver';
+        eye = `Driver${born && ctx.junior(i) ? ' · born ' + born[1] : ''}`; // (that the driver is a junior is the badge)
       return {
         eye: i.nickname ? `“${i.nickname}” · ${eye}` : eye,
         stats: row([n(s?.stageWins), s?.stageWins ? 'fl' : ''], n(s?.classWins), n(s?.events))

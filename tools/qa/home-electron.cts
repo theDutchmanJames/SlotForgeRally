@@ -160,6 +160,21 @@ if (!process.versions.electron) {
         await enter();
         await has('#view', 'Club Night 2');
         await home();
+        // (a car, a run and a time)
+        await find('car 12');
+        await has('.mb-find-box', 'Cars and runs', 'Car 12 ·', 'Club Night 3');
+        await shots('10-find-car', [1600, 900]);
+        await run(
+          `const i=document.querySelector('.mb-find-box input');i.value='41.86';i.dispatchEvent(new Event('input',{bubbles:true}));`
+        );
+        await has('.mb-find-box', 'Stage 1 · 41.86');
+        await run(
+          `const i=document.querySelector('.mb-find-box input');i.value='stage 4 car 12';i.dispatchEvent(new Event('input',{bubbles:true}));`
+        );
+        await has('.mb-find-box', 'Car 12 · Stage 4 ·');
+        await enter();
+        await has('#view', 'Snow Pass');
+        await home();
 
         // ---- 3. practice ----
         await click('[data-hmode="practice"]');
