@@ -10,7 +10,7 @@ async function play(x: Any) {
   const sub = (id: string) => click(`[data-do="sub"][data-id="${id}"]`, 500);
   await tab('setup');
   say('the championship');
-  await sub('championships').catch(async (e: Error) => (console.log(await run(`return [...document.querySelectorAll('[data-do=sub]')].map(b=>b.dataset.id);`)), Promise.reject(e)));
+  await sub('championships');
   await click('[data-do="champ-new"]');
   await type('[data-in="name"]', 'Workshop Series');
   // (a first round from before the app, with its points typed)

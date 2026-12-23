@@ -75,6 +75,10 @@ if (!process.versions.electron) {
     note = path.join(data, 'night.json');
   fs.mkdirSync(files, { recursive: true });
   app.setPath('appData', data);
+  // (never the real Documents folder: the automatic backups are written there, and old ones are removed)
+  process.env.SF_QA_DOCUMENTS = path.join(data, 'documents');
+  fs.mkdirSync(process.env.SF_QA_DOCUMENTS, { recursive: true });
+  app.setPath('documents', process.env.SF_QA_DOCUMENTS);
   process.env.LOCALAPPDATA = path.join(data, 'local');
   app.disableHardwareAcceleration();
   // (every save dialog answers with a file in the output folder)
@@ -126,7 +130,17 @@ if (!process.versions.electron) {
       done = true;
       setInterval(memory, 500);
       const night = readJson(note);
-      const kit = require('./fixtures/night-kit.cts').make({ win, app, wait, home, files, part, live, port: PORT, say: (t: string) => ((doing = t), console.log(`  ${part}: ${t}`)) });
+      const kit = require('./fixtures/night-kit.cts').make({
+        win,
+        app,
+        wait,
+        home,
+        files,
+        part,
+        live,
+        port: PORT,
+        say: (t: string) => ((doing = t), console.log(`  ${part}: ${t}`))
+      });
       const { run, shot } = kit;
       try {
         win.webContents.debugger.attach('1.3');

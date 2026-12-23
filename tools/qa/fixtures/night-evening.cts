@@ -154,14 +154,18 @@ async function play(x: Any) {
   await until(async () => /provisional|after stage/i.test(await Hall.textOf(phone)), 'the standings on the phone');
   await wait(800);
   await shot('13-phone-standings', phone);
-  console.log('PHONE', await Hall.textOf(phone), '\nTV', await Hall.textOf(tv));
+  // both follow: the leader and his time on the phone, the stage that is chosen on the TV
+  const first = await run(`const r=Night.s().scene(1).standings.rows.find(y=>y.pos===1),e=Night.s().scene(1).entry(r.entryId);return [e.driverName];`);
+  const small = await Hall.textOf(phone);
+  assert.ok(small.toLowerCase().includes(first[0].split(' ')[0].toLowerCase()), `${first[0]} leads, on the phone too: ${small.slice(0, 400)}`);
+  assert.match(await Hall.textOf(tv), /quarry climb/i);
 
   // ---- slot 2 ----
   say('a car withdraws');
   await run(`await Night.play({end:()=>Night.s().hall.results().filter(r=>r.status&&r.stage===3).length>8});`);
   night.withdrawn = await run(`const s=Night.s(),e=s.hall.event(),busy=[1,2,3,4,5].map(Night.car);return e.entries.find(y=>y.checkIn==='in'&&y.groupId==='C'&&!busy.includes(y.entryId)&&y.driverName==='Sem Willems')?.entryId;`);
   await tab('setup');
-  await click('[data-do="page"][data-id="entries"]').catch(async (e: Error) => (console.log(await text('#view')), Promise.reject(e)));
+  await click('[data-do="page"][data-id="entries"]');
   await click(`[data-do="withdraw"][data-id="${night.withdrawn}"]`);
   await type('dialog[open] textarea,dialog[open] [data-in="reason"]', 'The motor is gone');
   await press('Withdraw');

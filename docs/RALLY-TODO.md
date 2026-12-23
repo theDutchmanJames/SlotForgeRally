@@ -242,3 +242,14 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
 - **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). The magnet is in `noMagnet` ('' not filled in, 'yes' no magnet, 'no' has a magnet).
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".
+
+## From the rally night (a whole evening in the real app)
+
+- **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app.
+- **A new profile removes the automatic backups of another one** (`auto-backup.ts`, `mine0`): without a state file it takes over every backup in Documents and keeps the newest 7. Two copies of the app on one computer: the backups of the first one go. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
+- **A no-show gets a championship point** (`renderer/rally/championship.ts`, `scoresOf`): 0 by ENGINE-SPEC §8.1. The night expects this fault and says so when it is gone.
+- **Imaginary cars of a virtual Rally board set club records** (`renderer/rallyboard.ts`: their crossings are not marked as simulated). The night expects this fault too.
+- **A planned rally on the virtual hall counts for the championship** (`renderer/rally/championship.ts` looks at `event.simulated` alone), and Results says that it never does. To be decided.
+- **A jump start of a car that rolls over the line and waits** (`renderer/rally/crossings.ts`): the early crossing is the departure, so the real departure after green counts as a lap. Right for a car that drives on. To be decided; a "lap" shorter than the shortest lap after green could be refused.
+- **Home says "Under way" before the start** as soon as there is a no-show (`renderer/home/startcard.ts`: runs done, and those are his DNS).
+- **"21 of 20 run"** on a stage after a withdrawal (`renderer/hall/stagedesk.ts`, `clockLine`), and "jump start watched" on a stage that only has a key.

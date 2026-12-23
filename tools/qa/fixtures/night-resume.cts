@@ -6,7 +6,7 @@ const Hall = require('./night-hall.cts');
 type Any = any; // any: the kit of night-kit.cts, and what the page gives back
 
 async function play(x: Any) {
-  const { run, text, until, has, click, closed, shot, say, wait, night, live, numbers } = x;
+  const { run, until, has, click, shot, say, wait, night, live, numbers } = x;
   const h = Hall.hall(x);
   say('Resume');
   await until(`document.querySelector('[data-hdo="resume"],[data-ready="resume"]')`, 'Resume on Home');
@@ -32,8 +32,8 @@ async function play(x: Any) {
   await wait(1500);
   await shot('3-last-car');
   await shot('4-tv', live[0]);
-  console.log((await text()).slice(0, 1500));
-  console.log(await run(`const s=Night.s(),v=s.scene(1).view;return JSON.stringify([s.hall.event().state,v.runsDone,v.runsLeft]);`));
-  void [has, closed];
+  // 22 cars on 5 stages, without the three runs of the car that withdrew
+  assert.deepEqual(await run(`const s=Night.s(),v=s.scene(1).view;return [s.hall.event().state,v.runsDone,v.runsLeft];`), ['provisional', 107, 0]);
+  await has('Every run has a result');
 }
 module.exports = { play };
