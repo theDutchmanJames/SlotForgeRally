@@ -121,6 +121,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         assert.doesNotMatch(said, /technical text|Error/);
       }
       console.log('MICROPHONE PASS ' + JSON.stringify(secs));
+      require('./qa-completion.cts').complete();
       app.exit(0);
     } catch (e) {
       console.error(e);

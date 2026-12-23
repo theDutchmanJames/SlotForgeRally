@@ -4,11 +4,15 @@
 // checks with that word in their name. What failed is run once more at the end, as in tools/run-tests.cts: on a busy computer an app can take longer to open than
 // a check waits. One that passes only then is "unstable" and stands apart in the summary, with the log of the first time (<name>.first.log). The exit code is 1
 // when a check failed twice.
+// Exit code 0 is not enough: a check is green only when its log has the word that it came to its end (tools/qa/ends.cjs).
+// The pictures and figures of a check: .tmp-test/electron-checks/<name>-shots; SF_QA_OUT=<folder> puts them there instead (tools/qa/pictures.cjs).
+// npm run test:electron -- --fails [<word> ...] tries that out: the app is made to fail at its start in two ways, and every check has to be red.
 const { spawn, spawnSync } = require('node:child_process'),
   fs = require('node:fs'),
   net = require('node:net'),
   os = require('node:os'),
-  path = require('node:path');
+  path = require('node:path'),
+  { WORD }: { WORD: string } = require('./qa/ends.cjs');
 const { KEPT }: { KEPT: { name: string; minutes?: number }[] } = require('./qa/checks.cts');
 const root = path.join(__dirname, '..'),
   scripts: Record<string, string> = require('../package.json').scripts,
@@ -28,7 +32,17 @@ function reason(text: string): string {
   const lines = text.split(/\r?\n/).filter(l => l.trim() && !/arguments are deprecated|ERROR:|Error occurred in handler/.test(l));
   return (lines.find(l => /^\s*(\w*Error\b|FAIL|not ok)/.test(l)) || lines[lines.length - 1] || 'no output').trim().slice(0, 200);
 }
-async function one(name: string, minutes: number) {
+/** what a check that has ended is worth: its exit code, whether it was stopped for being late, and its log */
+function verdict(code: number, late: number | false, text: string) {
+  const said = text.split(/\r?\n/).includes(WORD),
+    ok = code === 0 && !late && said;
+  return {
+    ok,
+    why: ok ? '' : late ? `not ready after ${late} minutes` : code === 0 ? 'ended with 0, but did not say that it came to its end' : reason(text),
+    not: [...text.matchAll(/^\[check\] not looked at: (.*?)\r?$/gm)].map(m => m[1]!)
+  };
+}
+async function one(name: string, minutes: number, more: NodeJS.ProcessEnv = {}) {
   const own = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-check-')),
     dir = (sub: string) => {
       const d = path.join(own, sub);
@@ -45,9 +59,11 @@ async function one(name: string, minutes: number) {
     TMPDIR: own,
     SF_QA_DOCUMENTS: dir('Documents'),
     SF_QA_LOCALAPPDATA: dir('Local'),
-    QA_PORT: String(await freePort())
+    QA_PORT: String(await freePort()),
+    ...more
   };
   delete env.ELECTRON_RUN_AS_NODE;
+  delete env.SF_QA_ENDS; // (this check is judged by itself)
   const args = scripts[`test:${name}:electron`]!.split(' ').slice(1); // (all of them are "node tools/node-ts.cts …": tests/electronchecks.test.ts)
   let late = false;
   const code = await new Promise<number>(done => {
@@ -69,21 +85,30 @@ async function one(name: string, minutes: number) {
   try {
     fs.rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   } catch {} // (a file that is still held: it stays in the temporary folder)
-  const ok = code === 0 && !late;
-  return {
-    name,
-    ok,
-    secs: Math.round((Date.now() - t0) / 1000),
-    why: ok ? '' : late ? `not ready after ${minutes} minutes` : reason(fs.readFileSync(log, 'utf8'))
-  };
+  return { name, secs: Math.round((Date.now() - t0) / 1000), ...verdict(code, late && minutes, fs.readFileSync(log, 'utf8')) };
 }
-async function run(words: string[]) {
+// every check with an app that fails at its start: one that is green then, or that waits until it is stopped, does not notice it
+async function fails(list: typeof KEPT) {
+  const wrong: string[] = [];
+  for (const how of ['quit', 'window'])
+    for (const [i, c] of list.entries()) {
+      const r = await one(c.name, c.minutes || 5, { SF_QA_FAIL: how }),
+        bad = r.ok || /^not ready after/.test(r.why);
+      if (bad) wrong.push(`${c.name} (${how})`);
+      console.log(`${bad ? 'FAIL' : 'ok  '} ${how} ${i + 1}/${list.length} ${c.name} (${r.secs} s): ${r.ok ? 'green, and it did nothing' : 'red, ' + r.why}`);
+    }
+  console.log(wrong.length ? '\nDoes not notice an app that fails: ' + wrong.join(', ') : '\nEvery check notices an app that fails at its start.');
+  return wrong.length ? 1 : 0;
+}
+async function run(args: string[]) {
+  const words = args.filter(a => a !== '--fails');
   const list = KEPT.filter(c => !words.length || words.some(w => c.name.includes(w)));
   if (!list.length) throw Error('No check with that name. There are: ' + KEPT.map(c => c.name).join(', '));
   fs.mkdirSync(logs, { recursive: true });
+  if (args.includes('--fails')) return fails(list);
   const file = (name: string, first = false) => path.join(logs, name.replace(/:/g, '-') + (first ? '.first.log' : '.log'));
   type Result = Awaited<ReturnType<typeof one>>;
-  const line = (r: Result, n: string) => console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${n} ${r.name} (${r.secs} s)${r.ok ? '' : ': ' + r.why}`);
+  const line = (r: Result, n: string) => console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${n} ${r.name} (${r.secs} s)${r.ok ? '' : ': ' + r.why}${r.not.map(x => '\n       not looked at: ' + x).join('')}`);
   let secs = 0;
   const again: { c: (typeof list)[number]; why: string }[] = [],
     unstable: { name: string; why: string }[] = [],
@@ -110,7 +135,7 @@ async function run(words: string[]) {
   for (const name of failed) console.log(`  failed ${name}: ${path.relative(root, file(name))}`);
   return failed.length ? 1 : 0;
 }
-module.exports = { reason, run };
+module.exports = { reason, verdict, run };
 if (require.main === module)
   run(process.argv.slice(2)).then(
     code => (process.exitCode = code),

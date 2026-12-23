@@ -1,7 +1,7 @@
 // Read-only investigation. Loads a saved layout into an isolated app profile;
 // all proposed rendering changes are temporary and confined to this QA renderer.
 const {app}=require('electron'),fs=require('fs'),path=require('path');
-const out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)||path.join(__dirname,'../../../outputs/layout-editor-performance'));
+const out=path.resolve(process.argv.find(x=>x.startsWith('--out='))?.slice(6)||require('./pictures.cjs').folder('layout-editor-performance'));
 fs.mkdirSync(out,{recursive:true});
 // a copy of a database made for this check, never the person's own profile: SF_PERF_PROFILE=<folder with slotforge-rally.json and .settings.json>
 const userRoot=process.env.SF_PERF_PROFILE||'';

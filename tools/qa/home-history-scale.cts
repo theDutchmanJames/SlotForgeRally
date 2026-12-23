@@ -1,7 +1,7 @@
 'use strict';
 // Copy only a completed synthetic fixture. Never open the user's profile.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'../../../outputs/sqlite-conversion'),fixture=fs.realpathSync(process.argv[2]);
+const root=require('./pictures.cjs').folder('sqlite-conversion'),fixture=fs.realpathSync(process.argv[2]);
 assert.equal(path.dirname(fixture),fs.realpathSync(root));assert(path.basename(fixture).startsWith('volume-'));
 const seed=JSON.parse(fs.readFileSync(path.join(fixture,'result.json')));assert.equal(seed.status,'passed');assert.equal(seed.dir,fixture);
 const selected=require('../../storage-activation').selected(path.join(fixture,'profile')),out=fs.mkdtempSync(path.join(root,'home-performance-')),working=path.join(out,'working');fs.mkdirSync(working);

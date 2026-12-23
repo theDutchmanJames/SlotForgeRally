@@ -1,6 +1,6 @@
 // Run every declared pretest/test command and retain individual logs.
 const fs=require('fs'),path=require('path'),cp=require('child_process');
-const out=path.resolve(process.argv[2]||path.join(__dirname,'../../../outputs/widget-engine-repairs/tests'));fs.mkdirSync(out,{recursive:true});
+const out=path.resolve(process.argv[2]||require('./pictures.cjs').folder('widget-engine-suite'));fs.mkdirSync(out,{recursive:true});
 // (a test listed as x.test.js that became x.test.ts runs as that file, with the TypeScript hook for what it requires: docs/typescript-plan.md, phase 5)
 const onDisk=(f: string)=>!fs.existsSync(path.join(__dirname,'../../tests',f))&&/\.c?js$/.test(f)?f.replace(/js$/,'ts'):f,hook=path.join(__dirname,'../ts-sources.cts').split(path.sep).join('/');
 const commands=require('../../tests/suite.cts').map(([file,mode]: [string, string])=>(mode==='node-test'?'node --test ':'node ')+'tests/'+onDisk(file)); // (the suite that `npm test` runs)

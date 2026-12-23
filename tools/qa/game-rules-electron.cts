@@ -7,7 +7,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = path.resolve(repo, '../outputs/rally-qa/WP8');
+  out = require('./pictures.cjs').folder('game-rules');
 type Any = any; // what the page answers
 
 if (!process.versions.electron) {
@@ -38,6 +38,7 @@ if (!process.versions.electron) {
   assert.deepEqual([row.tyres, row.fuelL, JSON.parse(row.json).card.fuelL], ['snow', 21, 21]);
   console.log(`rally_service: car ${at.entryId} after loop ${at.loop}, ${row.minutes} minutes`);
   console.log('GAME RULES PASS: ' + out);
+  require('./qa-completion.cts').complete();
 } else {
   const { app } = require('electron');
   const data = process.env.SF_QA_DATA!,
@@ -173,6 +174,7 @@ if (!process.versions.electron) {
         }
         assert.deepEqual(errors, []);
         console.log('PASS ' + step);
+        require('./qa-completion.cts').complete();
         if (step === 'keep') app.quit();
         else app.exit(0);
       } catch (e) {

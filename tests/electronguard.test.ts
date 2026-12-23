@@ -46,13 +46,14 @@ function app(env: Record<string, string>) {
 
 test('only the places where a run may write are temporary, not the folders around them', (t: Ctx) => {
   const dir = folder(t);
-  for (const ok of [dir, path.join(dir, 'not', 'there', 'yet'), path.join(repo, '.tmp-test', 'a'), path.join(repo, '..', 'outputs', 'a')]) assert.equal(G.temporary(ok), true, ok); // prettier-ignore
+  for (const ok of [dir, path.join(dir, 'not', 'there', 'yet'), path.join(repo, '.tmp-test', 'a')]) assert.equal(G.temporary(ok), true, ok); // prettier-ignore
   for (const bad of [
     '',
     undefined,
     os.tmpdir(),
     path.join(repo, '.tmp-test'),
     repo,
+    path.join(repo, '..', 'outputs', 'a'), // (shared by all worktrees: tools/qa/pictures.cjs)
     path.join(repo, '.tmp-test', '..', 'x'),
     os.homedir(),
     path.join(os.homedir(), 'Documents'),

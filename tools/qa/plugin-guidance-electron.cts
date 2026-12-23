@@ -1,6 +1,6 @@
 // Exercise real feature shortcuts without activating plugins or changing hardware.
 const {app,dialog}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/plugin-guidance');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('plugins:guidance');fs.mkdirSync(out,{recursive:true});
 app.setPath('appData',path.resolve(__dirname,'../../.tmp-test/plugin-guidance-'+process.pid));app.disableHardwareAcceleration();
 let file: string,done=false;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));setTimeout(()=>app.exit(2),90000).unref();
@@ -30,6 +30,6 @@ app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=
   win.setContentSize(600,1000);await wait(80);await run(`for(const card of document.querySelectorAll('.plugin-card'))ck(card.scrollWidth<=card.clientWidth+2,'Installed feature shortcuts fit narrow cards');`);await shot('installed-shortcuts-600');
   assert.deepEqual(await run('return qaErrors;'),[]);
   fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Feature-specific installed shortcuts','Widget-only plugin excludes Pages & Tools','All three real navigation routes','No hardware/settings changes or automatic plugin starts','Update defaults and recovery explained','Four readable feature groups','No Content Packs references','No renderer errors']},null,2));
-  console.log('PLUGIN GUIDANCE ELECTRON PASSED');app.quit();
+  console.log('PLUGIN GUIDANCE ELECTRON PASSED');require('./qa-completion.cts').complete();app.quit();
  }catch(e){console.error(e);await shot('failure');app.exit(1);}
 }));require('../../main');

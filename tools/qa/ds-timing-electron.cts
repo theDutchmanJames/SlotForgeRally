@@ -1,6 +1,6 @@
 'use strict';
 const {app}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/ds-timing/ui');fs.mkdirSync(out,{recursive:true});
+const out=require('./pictures.cjs').folder('ds-timing');fs.mkdirSync(out,{recursive:true});
 const isolated=fs.mkdtempSync(path.join(out,'profile-'));app.setPath('appData',isolated);process.env.LOCALAPPDATA=path.join(isolated,'local');app.disableHardwareAcceleration();
 require('./qa-completion.cts').preventRelaunch(app);require('./file-diagnostics.cts')(path.join(out,'diagnostics.log'),()=>app.exit(1));
 const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);
