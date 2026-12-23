@@ -128,6 +128,8 @@ declare namespace SF {
     /** the pads of the Director page on a phone; left out: the usual ones */
     directorPads?: string[];
     /** the reasons that are offered with a correction, per kind; what is not here has the usual ones */
+    /** when the first car of the next championship round goes, HH:MM (Home) */
+    roundTime?: string;
     hallReasons?: Partial<Record<string, string[]>>;
     /** the words of a marshal note: the usual ones that are not offered, and the club's own */
     hallNotes?: { off?: string[]; own?: string[] };

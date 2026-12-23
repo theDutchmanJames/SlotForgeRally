@@ -458,7 +458,18 @@ const HomeFactsLib = (function (root: any) {
     };
   }
 
-  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, bestsWanted, resultsKey, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf }; // prettier-ignore
+  // ---- the next round of a championship: when it starts and which stages it has ----
+  const ROUND_TIME = '19:00',
+    ROUND_STAGES = 5;
+  const roundTime = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : ROUND_TIME);
+  /** the stages that are ticked at first: the ones of the last rally, or else the first five */
+  const roundStages = (last: readonly { id: string }[] | null | undefined, all: readonly { id: string }[]): string[] =>
+    last?.length ? last.map(s => s.id) : all.slice(0, ROUND_STAGES).map(s => s.id);
+  /** what was chosen as the stages of the round: null when it is what the last rally had (they are copied then, with their own rules) */
+  const roundPicked = (picked: readonly string[], last: readonly { id: string }[] | null | undefined): string[] | null =>
+    last?.length && last.length === picked.length && last.every(s => picked.includes(s.id)) ? null : [...picked];
+
+  const api = { list, variantOf, deskOf, nextOn, hereOn, groupTo, allDone, nobody, runsOf, otherDay, order, classId, beat, overview, bestOf, bestsWanted, resultsKey, nextUp, rotation, comingUp, night, form, headToHead, milestones, season, checks, tieText, jumpText, practiceOf, roundTime, roundStages, roundPicked }; // prettier-ignore
   root.HomeFacts = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

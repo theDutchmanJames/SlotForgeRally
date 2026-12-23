@@ -213,8 +213,19 @@ if (!process.versions.electron) {
         await home();
         const before = (await run(`return (await api.list('events')).length;`)) as number;
         await click('[data-ready="round"]');
+        await until(
+          () => run(`return !!document.querySelector('dialog.rh-pad[open] [data-round-time]');`),
+          'the start and the stages of the round'
+        );
+        assert.equal(await run(`return document.querySelector('[data-round-time]').value;`), '19:00');
+        await run(
+          `document.querySelector('[data-round-time]').value='20:15';[...document.querySelectorAll('[data-round-stage]:checked')].pop().click();`
+        );
+        await shots('4b-round', [1600, 900]);
+        await run(`document.querySelector('dialog.rh-pad[open] [data-send]').click();`);
         await until(async () => (await run(`return (await api.list('events')).length;`)) === before + 1, 'the rally of the round');
         assert.ok(await run(`const e=(await api.list('events')).at(-1);return e.entries.length>0&&(await api.list('championships')).some(c=>c.rounds.some(r=>r.event===e.id));`), 'the round names its rally'); // prettier-ignore
+        assert.deepEqual(await run(`const e=(await api.list('events')).at(-1),d=new Date(e.startWall);return [d.getHours()+':'+d.getMinutes(),e.stages.length>0&&e.stages.every((s,i)=>s.stage===i+1),state.settings.roundTime];`), ['20:15', true, '20:15']); // prettier-ignore
         await run(
           `const e=(await api.list('events')).at(-1);await api.rallyEventRemove({saveKey:'qa-round',eventId:e.id});localStorage.clear();if(typeof closeForm==='function')closeForm();`
         );
