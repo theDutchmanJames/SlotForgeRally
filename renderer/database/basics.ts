@@ -96,10 +96,17 @@ async function drawSub() {
   );
   sideGroups(byId('subtabs'), SUB_GROUPS);
   const title = byId('subtabs')?.closest?.('.custshell')?.querySelector?.('.sidetitle');
+  const my = typeof MyRacing !== 'undefined' ? MyRacing : null; // (practice/: the pages of the one who drives here)
+  my?.rail(byId('subtabs'));
   if (title) title.textContent = (SUBS.find(t => t[0] === state.sub) || SUBS[0])[1];
   const box = byId('subview');
   box.onclick = null;
   box.onchange = null; // (the page that was here before left its click handlers on this element; Results and Records draws in a box inside it and would get them too)
+  if (my?.has(state.sub)) {
+    manager = null;
+    subRun++; // (a list that is still being read does not paint over this page)
+    return my.draw(box, state.sub);
+  }
   if (state.sub === 'results') {
     manager = null;
     await renderResults(box);

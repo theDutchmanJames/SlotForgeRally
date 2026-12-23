@@ -202,5 +202,7 @@ declare namespace SF {
     warmup?: number;
     runs?: number;
     ghost?: boolean;
+    /** one run of the history as the ghost */
+    ghostRun?: { us: number; who: string; points: PracticePoint[] };
   }
 }
