@@ -292,6 +292,40 @@ test('personal bests per driver, car and stage; practice is kept apart and never
   assert.equal(b.read('runs', { context: 'practice' }).runs.length, 1);
 });
 
+test('what practice needs of the storage: the points of a run, a lap that got longer, the setup and the note of a run', async (t: Ctx) => {
+  const b = await open(t),
+    quarry = W.STAGES[1],
+    home = (id: string, stage: Any, sec: number, more: Any = {}) => {
+      b.send('rallyEventSave', { context: 'practice', event: night(id, { stages: [stage] }) });
+      b.send('rallyRunSave', { eventId: id, run: runOf('e1', 2, sec, DAY + sec * 1000), ...more });
+    };
+  home('h1', quarry, 26, { setupName: 'Soft rears', conditions: 'dusty' });
+  home('h2', { ...quarry, lengthM: quarry.lengthM + 1 }, 27);
+  // the stage was rebuilt: it starts new personal bests
+  const bests = b.read('bests', { context: 'practice' });
+  assert.deepEqual(bests.map((r: Any) => [r.us / 1e6, r.lapM, r.runs]), [[26, quarry.lengthM, 1], [27, quarry.lengthM + 1, 1]]); // prettier-ignore
+  // the points of every run, only when they are asked for
+  const [late, early] = b.read('runs', { points: true }).runs;
+  assert.deepEqual([late.lapM, early.lapM, early.counts], [quarry.lengthM + 1, quarry.lengthM, true]);
+  assert.deepEqual(early.points.map((p: Any) => p.key), ['L1S1', 'L1S2', 'F']); // prettier-ignore
+  assert.equal(b.read('runs', {}).runs[0].points, undefined);
+  assert.throws(() => b.read('runs', { points: 'yes' }), /Invalid rally request/);
+  // the note is cleared with an empty text, and what is not sent stays
+  const { run } = b.read('run', 'h1', 'e1@2');
+  b.send('rallyRunSave', { eventId: 'h1', run, conditions: '' });
+  assert.deepEqual([b.read('run', 'h1', 'e1@2').conditions, b.read('run', 'h1', 'e1@2').setupName], ['', 'Soft rears']);
+  // a setup of a car with another name: its runs follow, and nothing else does
+  assert.deepEqual(b.send('rallySetupRename', { carId: 'car2', from: 'Soft rears', to: 'Snow' }).runs, 0);
+  assert.deepEqual(b.send('rallySetupRename', { carId: 'car1', from: 'Soft rears', to: 'Snow' }).runs, 1);
+  assert.equal(b.read('run', 'h1', 'e1@2').setupName, 'Snow');
+  assert.throws(() => b.send('rallySetupRename', { carId: 'car1', from: 'Snow', to: ' ' }), code('RALLY_INVALID'));
+  // a run of an event is driven with the setup that is on the car
+  b.store.insert('slotcars', { id: 'car1', model: 'Mini', setups: [{ id: 'a', name: 'Tarmac' }, { id: 'b', name: 'Ice', current: true }] }); // prettier-ignore
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 28, DAY) });
+  assert.equal(b.read('run', 'n1', 'e1@2').setupName, 'Ice');
+});
+
 test('a simulated rally is stored, but is in no record, personal best or run history', async (t: Ctx) => {
   const b = await open(t);
   b.send('rallyEventSave', { event: night('demo', { simulated: true }) });

@@ -199,6 +199,8 @@ declare namespace SF {
     stageId: string;
     stageName: string;
     variant: string;
+    /** how long a lap was then (metres); a stage of another length starts new personal bests */
+    lapM: number | null;
     us: number;
     wall: number;
     eventId: string;
@@ -235,6 +237,11 @@ declare namespace SF {
     source: RallySourceKind | null;
     setupName: string;
     conditions: string;
+    /** in the run history: whether it can be a personal best */
+    counts?: boolean;
+    lapM?: number | null;
+    /** every point it passed with its time from the start, when they were asked for (RallyRun.points) */
+    points?: { key: string; cumUs: number }[];
   }
   interface RallyRunDetail extends RallyRunRow {
     /** the whole record, every raw crossing in it */
@@ -270,6 +277,8 @@ declare namespace SF {
     limit?: number;
     /** `next` of the page before */
     after?: { wall: number; id: string };
+    /** with the points of every run */
+    points?: boolean;
   }
   interface RallyRunsPage {
     runs: RallyRunRow[];
@@ -321,6 +330,8 @@ declare namespace SF {
     rallyEventRemove(remove: RallyRemove): Promise<RallySaved<RallyRemoved>>;
     rallyRunSave(save: RallyRunSave): Promise<RallySaved<RallyRunSaved>>;
     rallyRunRemove(remove: RallyRemove): Promise<RallySaved<RallyRemoved>>;
+    /** a setup of a car has another name: its runs follow */
+    rallySetupRename(save: { saveKey: string; carId: string; from: string; to: string }): Promise<RallySaved<{ runs: number }>>;
     rallyCorrectionAdd(save: RallyCorrectionSave): Promise<RallySaved<RallyRunSaved>>;
     rallyCheckpointSave(snapshot: RallyHallSnapshot): Promise<RallySaved<{ eventId: string; wall: number }>>;
     /** without an event id: the newest one */

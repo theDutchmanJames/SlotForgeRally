@@ -274,7 +274,7 @@ function putRun(
   const before = s.statement('SELECT acceptedAt,setupName,conditions FROM rally_runs WHERE id=?').get(id),
     accepting = corrections.filter(c => c.kind === 'accept' || c.accepts).pop(),
     acceptedAt = run.accepted ? (input.acceptedAt ?? accepting?.wall ?? before?.acceptedAt ?? s.clock()) : null;
-  const text = (key: 'setupName' | 'conditions') => str(input[key]) || before?.[key] || '';
+  const text = (key: 'setupName' | 'conditions') => str(input[key] ?? before?.[key]);
   s.statement(
     `INSERT INTO rally_runs(id,eventId,context,runId,entryId,stage,stageId,stageName,variant,driverId,driverName,carId,carName,classId,className,accepted,
      acceptedAt,source,setupName,conditions,json) VALUES(?,?,?,?,?,?,'','','','','','','','','',?,?,?,?,?,?)
@@ -351,6 +351,13 @@ function putRun(
   s.checkpoint('rally-corrections-written');
   s.touch('rally_runs', id);
   return id;
+}
+
+// the setup that is marked as the one on the car ('' when there is none)
+function currentSetup(s: Store, e: StoredEvent, entryId: string): string {
+  const carId = e.event.entries.find(x => x.entryId === entryId)?.carId,
+    list = carId ? s.field('slotcars', carId, ['setups'])?.value : null;
+  return Array.isArray(list) ? str(list.find(x => x?.current === true)?.name).slice(0, 300) : '';
 }
 
 // ---- the audit trail ----
@@ -705,6 +712,13 @@ function answer(s: WorkingStore, e: StoredEvent, runId: string): SF.RallyRunSave
 function runSave(s: WorkingStore, { save }: { save: unknown }): SF.RallyRunSaved {
   const o: SF.RallyRunSave = Read.runSave(save),
     e = needEvent(s, o.eventId);
+  // (a new run of an event is driven with the setup the car has now, unless the save says another)
+  if (
+    e.context === 'event' &&
+    o.setupName === undefined &&
+    !s.statement('SELECT 1 FROM rally_runs WHERE id=?').get(rowId(e.id, o.run.runId))
+  )
+    o.setupName = currentSetup(s, e, o.run.entryId);
   putRun(s, e, o, o.audit);
   addAudit(s, e.id, o.audit || []);
   if (o.checkpoint) putCheckpoint(s, o.checkpoint);
@@ -788,12 +802,22 @@ function runRemove(s: WorkingStore, { remove }: { remove: unknown }): SF.RallyRe
   derive(s, eventId, keys);
   return { eventId, runId, runs: 1 };
 }
+// (renaming a setup: the runs that were driven with it follow)
+function setupRename(s: WorkingStore, { save }: { save: unknown }): { runs: number } {
+  const o = Read.setupRename(save),
+    ids = s.statement('SELECT id FROM rally_runs WHERE carId=? AND setupName=?').all(o.carId, o.from);
+  for (const { id } of ids) {
+    s.statement('UPDATE rally_runs SET setupName=? WHERE id=?').run(o.to, id);
+    s.touch('rally_runs', id);
+  }
+  return { runs: ids.length };
+}
 function dropRun(s: WorkingStore, id: string) {
   const r = s.statement('SELECT carId,laps,wall FROM rally_runs WHERE id=?').get(id);
   countLaps(s, r.carId, -r.laps, r.wall);
   s.statement('DELETE FROM rally_runs WHERE id=?').run(id);
 }
-const commands = { rallyEventSave: eventSave, rallyRunSave: runSave, rallyCorrectionAdd: correctionAdd, rallyEventRemove: eventRemove, rallyRunRemove: runRemove }; // prettier-ignore
+const commands = { rallyEventSave: eventSave, rallyRunSave: runSave, rallyCorrectionAdd: correctionAdd, rallyEventRemove: eventRemove, rallyRunRemove: runRemove, rallySetupRename: setupRename }; // prettier-ignore
 /** The state of a running hall, outside the commands: it is written every few seconds, and a receipt for each would only fill the database. null: clear it. */
 function checkpointSave(s: WorkingStore, eventId: string | null, value: unknown) {
   if (value === null) {
@@ -847,30 +871,64 @@ function records(s: Store, o: { stageId?: string; classId?: string; history?: bo
     .map((r: any) => ({ ...r, provisional: !!r.provisional, manual: !!r.manual, current: !!r.current })); // any: a row of SQLite with the columns above
 }
 function bests(s: Store, o: { context?: string; driverId?: string; carId?: string; stageId?: string }): SF.RallyBestRow[] {
-  const w = where([['context', o.context], ['driverId', o.driverId], ['carId', o.carId], ['stageId', o.stageId]]); // prettier-ignore
-  return s
+  const w = where([['context', o.context], ['driverId', o.driverId], ['carId', o.carId], ['stageId', o.stageId]]), // prettier-ignore
+    lap = lapLengths(s),
+    out = new Map<string, SF.RallyBestRow>();
+  const rows = s
     .statement(
-      `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
-        SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant) runs FROM rally_runs
-        WHERE bestUs IS NOT NULL${w.sql} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant ORDER BY bestUs,wall,rowid)
+      `SELECT context,driverId,driverName,carId,carName,stageId,stageName,variant,lapM,stage,bestUs us,coalesce(wall,acceptedAt,0) wall,eventId,runId,setupName,runs FROM (
+        SELECT *,row_number() OVER part place,count(*) OVER (PARTITION BY context,driverId,carId,stageId,variant,lapM) runs FROM (SELECT *,${LAP_M} lapM FROM rally_runs)
+        WHERE bestUs IS NOT NULL${w.sql} WINDOW part AS (PARTITION BY context,driverId,carId,stageId,variant,lapM ORDER BY bestUs,wall,id)
        ) WHERE place=1 ORDER BY stageId,variant,us`
     )
-    .all(...w.args)
-    .map((r: SF.RallyBestRow) => ({ ...r }));
+    .all(...w.args);
+  // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
+  for (const { stage, ...r } of rows) {
+    r.lapM ??= lap(r.eventId, stage);
+    const key = JSON.stringify([r.context, r.driverId, r.carId, r.stageId, r.variant, r.lapM]),
+      had = out.get(key);
+    if (had) had.runs += r.runs;
+    else out.set(key, r);
+  }
+  return [...out.values()];
+}
+// How long a lap of the stage was when a run was driven (metres; a crossover: both lanes): a stage that was made longer starts new personal bests.
+const LAP_M = 'CASE WHEN laps>0 THEN round(distanceM/laps,3) END';
+function lapLengths(s: Store) {
+  const seen = new Map<string, SF.RallyEventStage[]>();
+  return (eventId: string, stage: number): number | null => {
+    if (!seen.has(eventId)) seen.set(eventId, eventOf(s, eventId)?.event.stages || []);
+    const st = seen.get(eventId)!.find(x => x.stage === stage);
+    return st ? Math.round(st.lengthM * (st.type === 'crossover' && st.crossoverMode === 'double' ? 2 : 1) * 1000) / 1000 : null;
+  };
+}
+// the points a run passed, from the timing of the attempt that counts (none: a typed time)
+function pointsOf(s: Store, id: string, eventId: string, stage: number): { key: string; cumUs: number }[] {
+  const row = s.statement("SELECT n,json FROM rally_attempts WHERE run=? AND kind='timed' ORDER BY n DESC LIMIT 1").get(id),
+    a = row && JSON.parse(row.json),
+    R = engine('run');
+  return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, stageCfg(needEvent(s, eventId), stage))) : [];
 }
 function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId]]), // prettier-ignore
     limit = o.limit || 50;
   const rows = s
     .statement(
-      `SELECT r.id,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.wall IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ' AND (r.wall,r.id)<(?,?)' : ''}
+      `SELECT r.id,r.bestUs IS NOT NULL counts,${LAP_M.replace(/laps|distanceM/g, 'r.$&')} lapM,${RUN_ROW} FROM rally_runs r JOIN rally_events e ON e.id=r.eventId WHERE r.wall IS NOT NULL AND r.simulated=0${w.sql}${o.after ? ' AND (r.wall,r.id)<(?,?)' : ''}
        ORDER BY r.wall DESC,r.id DESC LIMIT ?`
     )
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
   const page = rows.slice(0, limit),
     last = page[page.length - 1];
+  const lap = lapLengths(s);
   return {
-    runs: page.map(({ id: _id, ...r }: any) => runRow(r)), // any: a row of SQLite with the columns of RUN_ROW
+    // any: a row of SQLite with the columns of RUN_ROW -- prettier-ignore
+    runs: page.map(({ id, ...r }: any) => ({
+      ...runRow(r),
+      counts: !!r.counts,
+      lapM: r.lapM ?? lap(r.eventId, r.stage),
+      ...(o.points ? { points: pointsOf(s, id, r.eventId, r.stage) } : {})
+    })),
     next: rows.length > limit ? { wall: last.wall, id: last.id } : null
   };
 }

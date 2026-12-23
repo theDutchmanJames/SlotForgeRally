@@ -20,7 +20,7 @@ ipcRenderer.on('settings:changed', () => listeners.settings.forEach(f => f()));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|correction-add))$/;
+  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|setup-rename|correction-add))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -218,6 +218,7 @@ contextBridge.exposeInMainWorld(
     rallyEventRemove: remove => call('rally:event-remove', remove),
     rallyRunSave: save => call('rally:run-save', save),
     rallyRunRemove: remove => call('rally:run-remove', remove),
+    rallySetupRename: save => call('rally:setup-rename', save),
     rallyCorrectionAdd: save => call('rally:correction-add', save),
     rallyCheckpointSave: snapshot => call('rally:checkpoint-save', snapshot),
     rallyCheckpointLoad: eventId => call('rally:checkpoint-load', eventId),

@@ -100,6 +100,7 @@ function register({
   handle('event-remove', v => rally.write('rallyEventRemove', 'remove', v), true);
   handle('run-save', v => rally.write('rallyRunSave', 'save', v), true);
   handle('run-remove', v => rally.write('rallyRunRemove', 'remove', v), true);
+  handle('setup-rename', v => rally.write('rallySetupRename', 'save', v), true);
   handle('correction-add', v => rally.write('rallyCorrectionAdd', 'save', v), true);
   handle('checkpoint-save', v => rally.checkpoint(null, v ?? {}), true);
   handle('checkpoint-clear', id => rally.checkpoint(String(id), null), true);
