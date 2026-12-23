@@ -79,14 +79,26 @@ if (!process.versions.electron) {
         await run(`state.tab='database';state.sub=${JSON.stringify(id)};await render();await new Promise(r=>setTimeout(r,250));`);
       };
       // one page at both widths in both themes: nothing wider than the window, at most one red button
+      // (Windows can give the page the width of the window's frame as well: the page itself must be as wide as asked)
+      async function size(width: number, height: number) {
+        win.setContentSize(width, height);
+        await wait(150);
+        const more = (await run('return innerWidth;')) - width;
+        if (more) win.setContentSize(width - more, height);
+        await wait(more ? 150 : 0);
+        assert.equal(await run('return innerWidth;'), width);
+      }
       async function shots(name: string) {
+        // (901 to 1060 pixels: the menu is still beside the page)
+        await size(960, 1000);
+        assert.ok(await run(`const t=document.querySelector('.lib-rbm');return !t||t.parentElement.scrollWidth<=t.parentElement.clientWidth+1;`), 'the Record Book fits beside the menu'); // prettier-ignore
         for (const width of [1600, 900])
           for (const theme of ['dark', 'light']) {
-            win.setContentSize(width, 1000);
+            await size(width, 1000);
             await run(`state.settings.theme='${theme}';applyTheme();`);
             await wait(250);
             const h = Math.min(4200, await run(`window.scrollTo(0,0);return document.documentElement.scrollHeight;`));
-            win.setContentSize(width, h);
+            await size(width, h);
             await wait(350);
             assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), `${name} is wider than ${width} px`);
             assert.ok((await run(`return [...document.querySelectorAll('#subview .btn.primary')].filter(b=>b.offsetParent).length;`)) <= 1, `${name}: one red button`); // prettier-ignore
