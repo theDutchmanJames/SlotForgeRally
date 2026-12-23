@@ -142,6 +142,7 @@ const VirtualHallLib = (function (root: any) {
       id: ID,
       kind: ID,
       source: 'sim',
+      imaginary: true,
       name: 'Virtual hall',
       detail: 'imaginary cars',
       about: 'A virtual Rally board with imaginary cars',

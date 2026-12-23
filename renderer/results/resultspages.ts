@@ -285,7 +285,7 @@ const ResultsPagesLib = (function (root: any) {
   function championship(b: Book, v: View): string {
     const c = b.champ();
     if (!c) {
-      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.event.simulated ? 'A rally on the virtual hall never counts for a real championship.' : `This rally is round ${b.event.championship.round} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
+      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.imaginary ? 'Imaginary cars drove in this rally: a rally on the virtual hall never counts for a championship, a record or a personal best.' : `This rally is round ${b.event.championship.round} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
       return `${head(b, 'Championship')}<div class="rq-box">${empty('championship', 'No championship table', text)}</div>`;
     }
     const table = c.tables.find(t => t.id === v.champ) || c.tables[0],

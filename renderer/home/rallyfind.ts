@@ -44,7 +44,7 @@ const RallyFindLib = (function (root: any) {
             t: e.name,
             w: 'Rally',
             date: e.date,
-            sub: join([T.day(e.date, true), STATE[e.state], plural(cars, 'car'), s.leader && `${s.leader.driverName} ${done ? 'won' : 'leads'}`, e.simulated && 'demo']), // prettier-ignore
+            sub: join([T.day(e.date, true), STATE[e.state], plural(cars, 'car'), s.leader && `${s.leader.driverName} ${done ? 'won' : 'leads'}`, e.simulated && 'virtual hall']), // prettier-ignore
             words: [e.simulated && 'demo virtual', 'event', r.venue, ...(s.classes || []).map(c => c.driverName), ...(Array.isArray(r.stages) ? r.stages.map((x: Rec) => x.name) : [])], // prettier-ignore
             links: [...ids(r.entries, 'driverId'), ...ids(r.entries, 'carId'), ...ids(r.stages, 'id'), e.championship?.id].filter(Boolean),
             started: s.runsDone > 0,

@@ -36,6 +36,8 @@ test('every change needs a reason', () => {
   assert.deepEqual(Review.correctionOf(d({ mode: 'penalty', penalty: -2, reason }), true), { kind: 'bonus', value: { sec: 2, label: 'Bonus' }, reason }); // prettier-ignore
   assert.deepEqual(Review.correctionOf(d({ mode: 'penalty', remove: 'p1', reason }), true), { kind: 'removePenalty', value: 'p1', reason });
   assert.deepEqual(Review.correctionOf(d({ mode: 'more', more: 1, reason }), true), { kind: 'restore', value: 1, reason });
+  assert.deepEqual(Review.correctionOf(d({ mode: 'more', more: 'lap', reason }), true), { kind: 'recalculate', value: 'lap', reason });
+  assert.equal(Review.correctionOf(d({ mode: 'more', more: 'start' }), true).wants, 'reason');
 });
 test('the run of car 14: split 2 never saw it', () => {
   const s = open(),

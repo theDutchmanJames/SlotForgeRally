@@ -388,7 +388,7 @@ const RallyBoardLib = (function (root: any) {
         outputState: stage => outputState(id, stage),
         testOutput: (stage, what) => testOutput(id, stage, what)
       };
-      if (sim) it.walk = stage => walk(id, stage);
+      if (sim) Object.assign(it, { imaginary: true, walk: (stage: SF.RallyStage) => walk(id, stage) });
       return it;
     }
     const ids = () => {

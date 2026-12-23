@@ -416,15 +416,44 @@ test('a simulated rally is stored, but is in no record, personal best or run his
   assert.equal(b.read('events').find((e: Any) => e.eventId === 'demo').simulated, true);
 });
 
-test('a stage win on Home: the fastest of all runs wins; when that was a car of the virtual hall, nobody else does', async (t: Ctx) => {
+test('a rally that was planned as a normal one counts for nothing once an imaginary car drove in it, and counts again when that run is real', async (t: Ctx) => {
+  const b = await open(t),
+    seen = () => ({ records: b.read('records', {}).length, bests: b.read('bests', {}).length, runs: b.read('runs', {}).runs.length, rallies: b.read('home', {}).rallies, virtual: b.read('events').find((e: Any) => e.eventId === 'n1').simulated }); // prettier-ignore
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 2, 21, DAY) });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 5, 22, DAY) });
+  assert.deepEqual(seen(), { records: 4, bests: 2, runs: 2, rallies: 1, virtual: false });
+  const sim = { ...runOf('e1', 2, 20, DAY) };
+  sim.attempts[0].sim = true;
+  b.send('rallyRunSave', { eventId: 'n1', run: sim });
+  const none = { records: 0, bests: 0, runs: 0, rallies: 0, virtual: true };
+  assert.deepEqual(seen(), none);
+  // (the event is written again: still so, also after the app was closed)
+  b.send('rallyEventSave', { event: night('n1', { state: 'provisional' }) });
+  b.reopen();
+  assert.deepEqual(seen(), none);
+  assert.equal(b.read('event', 'n1').event.simulated, undefined, 'the event itself stays as it was planned');
+  b.send('rallyRunRemove', { eventId: 'n1', runId: 'e1@2' });
+  assert.deepEqual(seen(), { records: 4, bests: 2, runs: 2, rallies: 1, virtual: false });
+});
+
+test('a stage win on Home: the fastest of all runs wins; a rally with a car of the virtual hall in it gives none', async (t: Ctx) => {
   const b = await open(t);
   b.send('rallyEventSave', { event: night('n1') });
   b.send('rallyRunSave', { eventId: 'n1', run: { ...runOf('e1', 2, 20, DAY), sim: true } });
   b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 2, 21, DAY) });
   b.send('rallyRunSave', { eventId: 'n1', run: runOf('e2', 5, 22, DAY) });
   b.send('rallyEventSave', { event: night('n1', { state: 'final' }) });
-  const wins = b.read('home', {}).drivers.filter((d: Any) => d.stageWins);
-  assert.deepEqual(wins.map((d: Any) => d.stageWins), [1], 'stage 5, and not stage 2'); // prettier-ignore
+  const wins = () => b.read('home', {}).drivers.filter((d: Any) => d.stageWins).map((d: Any) => [d.driverId, d.stageWins]); // prettier-ignore
+  assert.deepEqual(wins(), []);
+  // (the same evening with real cars)
+  b.send('rallyEventSave', { event: night('n2') });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e1', 2, 20, DAY) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e3', 2, 21, DAY) });
+  b.send('rallyRunSave', { eventId: 'n2', run: runOf('e3', 5, 22, DAY) });
+  b.send('rallyEventSave', { event: night('n2', { state: 'final' }) });
+  const who = (id: string) => night('n2').entries.find((e: Any) => e.entryId === id).driverId;
+  assert.deepEqual(wins().sort(), [[who('e1'), 1], [who('e3'), 1]].sort()); // prettier-ignore
 });
 
 test('corrections of a hall and of the storage: append only, audited, in order, and refused on a final event', async (t: Ctx) => {

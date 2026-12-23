@@ -79,6 +79,7 @@ const StageDeskLib = (function (root: any) {
     missingSplit: 'a split is missing',
     order: 'splits out of order',
     noDeparture: 'the start beam did not see the car leave',
+    startAfterEarly: 'left early; its next crossing of the line is the start, not a lap',
     lateFinish: 'the finish came in after the max time',
     finishMissed: 'the finish beam missed the car'
   };

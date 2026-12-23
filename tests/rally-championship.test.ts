@@ -107,6 +107,19 @@ test('who started on no stage scores nothing: a no-show, and a car that was at t
   }
 });
 
+test('one imaginary car in a rally that was planned as a normal one: the round does not count', () => {
+  const runs = F.results(),
+    real = r3(),
+    c = cfg({ bestN: 0 });
+  runs.find((r: { runId: string }) => r.runId === 'e9@2').sim = true;
+  const unreal = r3(cfg(), runs) as Round & { simulated?: boolean };
+  assert.equal((real as Round & { simulated?: boolean }).simulated, undefined);
+  assert.equal(unreal.simulated, true);
+  const total = (r: Round) => C.standings(champ(), [early(1), early(2), r], c).rows.reduce((n: number, x: Row) => n + x.total, 0);
+  assert.equal(total(unreal), C.standings(champ(), [early(1), early(2)], c).rows.reduce((n: number, x: Row) => n + x.total, 0)); // prettier-ignore
+  assert.ok(total(real) > total(unreal));
+});
+
 test('power stage bonus by driver; equal times share the higher bonus', () => {
   const bonus = (r: Round) => r.scores.filter(s => s.ps).map(s => [s.driverId, s.ps]).sort(); // prettier-ignore
   assert.deepEqual(bonus(r3()), [['bram-mulder', 1], ['jeroen-bakker', 3], ['lotte-visser', 2]]); // prettier-ignore

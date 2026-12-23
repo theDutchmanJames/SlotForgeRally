@@ -98,7 +98,8 @@ const ResultsBookLib = (function (root: any) {
     const name = (id: string | null | undefined) => T.nameOf(sc.entry(id));
     const stageOf = (n: number) => event.stages.find(s => s.stage === n)!;
     const classOf = (id: string) => event.classes.find(c => c.id === id) || null;
-    const isFinal = sc.standings.stamp === 'final';
+    const isFinal = sc.standings.stamp === 'final',
+      imaginary = Ev.imaginary(event, results);
     const cars = event.entries.filter(e => e.checkIn !== 'notYet').length;
     const drivers = new Set(event.entries.filter(e => e.checkIn !== 'notYet').map(e => e.driverId)).size;
     const total = (us: number | null) => Fs.total(us, x => U.fmtTotal(x, how));
@@ -284,7 +285,7 @@ const ResultsBookLib = (function (root: any) {
       once('champ', () => {
         const c = src.championship,
           at = event.championship;
-        if (!at || !c || (event.simulated && !c.champ.simulated)) return null;
+        if (!at || !c || (imaginary && !c.champ.simulated)) return null;
         const rules = c.cfg || cfg,
           round = { ...Ch.round(event, results, rules, c.champ), n: at.round, provisional: false },
           rounds = [...c.rounds.filter(r => r.n !== at.round), round],
@@ -313,7 +314,7 @@ const ResultsBookLib = (function (root: any) {
     const fileName = (what: string) =>
       `${event.name} – ${what}${isFinal ? '' : ' (provisional)'}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').slice(0, 120); // eslint-disable-line no-control-regex -- prettier-ignore
 
-    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
+    return { ...src, event, cfg, how, results, standings, matrix, stageRows, bests, awards, awardCards, check, checkRows, blocked, protestEnd, changes: changesNow, ties, stageWins, champ, published, unlocks, resultOf, entry, name, stageOf, classOf, isFinal, imaginary, partial, notYet, cars, drivers, total, time, gap, tieText, blockText, sub, penaltyUs, systems, systemsText, effectsOf, noteOf, fileName }; // prettier-ignore
   }
   const juniors = (event: SF.RallyEvent) => event.entries.some((e: Entry) => e.tags.includes('junior'));
 

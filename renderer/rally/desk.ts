@@ -343,6 +343,7 @@ const RallyDeskLib = (function (root: any) {
       }
       if (d.state === 'Running') {
         if (t.flags.includes('beamMiss') && !was?.flags.includes('beamMiss')) tell('beamMiss');
+        if (t.flags.includes('startAfterEarly') && !was?.flags.includes('startAfterEarly')) tell('startAfterEarly');
         if (t.end === 'finished') finished(a);
         else if (t.end !== 'open')
           timeUp(

@@ -238,7 +238,7 @@ const RallyFrameLib = (function (root: any) {
       cfg: SF.RallyCfg,
       c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
     ): Frame['champ'] {
-      if (!c || !event.championship || (event.simulated && !c.champ.simulated)) return null; // (a simulated rally never counts for a real one)
+      if (!c || !event.championship || (Ev.imaginary(event, rs) && !c.champ.simulated)) return null; // (a rally with imaginary cars never counts for a real one)
       const n = event.championship.round,
         rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);
@@ -331,7 +331,8 @@ const RallyFrameLib = (function (root: any) {
         best = others[0],
         ofClass = others.find(x => x.classId === row.classId),
         place = w.place.get(entryId),
-        ok = row.status === 'ok' && row.us !== null;
+        ok = row.status === 'ok' && row.us !== null,
+        real = ok && !Ev.imaginary(event, hall.results());
       const records = recordsOf(info.id),
         pb = pbOf(entryId, info.id);
       const endUs = r.wall === undefined ? null : Math.round((r.wall - base) * 1000),
@@ -359,9 +360,9 @@ const RallyFrameLib = (function (root: any) {
         edited: row.marks.edited,
         stageBest: ok && row.pos === 1,
         classBest: ok && row.classPos === 1,
-        record: ok && !!records.overall && row.us! < records.overall.us,
-        classRecord: ok && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
-        pb: pb === undefined ? null : ok && row.us! < pb,
+        record: real && !!records.overall && row.us! < records.overall.us,
+        classRecord: real && !!records.classes[row.classId] && row.us! < records.classes[row.classId].us,
+        pb: pb === undefined ? null : real && row.us! < pb,
         pbUs: pb ?? null,
         reason: r.reason ?? null,
         stoppedUs: a?.cut && a.cut.why !== 'maxTime' && a.timing?.startUs != null ? Math.max(0, a.cut.us - a.timing.startUs) : null,

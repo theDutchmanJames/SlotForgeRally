@@ -118,7 +118,9 @@ function correction(v: unknown, runId: string, nth: number): SF.RallyCorrection 
   text(c.by, 'who made a correction', 200);
   num(c.wall, 'the moment of a correction');
   text(c.reason, 'the reason of a correction', 2000);
-  if (!NO_REASON.includes(c.kind) && !c.reason.trim()) throw invalid('a correction has no reason');
+  // (worked out again needs none, unless it says what a crossing was)
+  if ((!NO_REASON.includes(c.kind) || (c.kind === 'recalculate' && c.value !== undefined && c.value !== null)) && !c.reason.trim())
+    throw invalid('a correction has no reason');
   if (c.attempt !== null) whole(c.attempt, 'the attempt of a correction', 0);
   if (c.kind === 'undo') text(c.undoes, 'what is undone', 300);
   return c as SF.RallyCorrection;

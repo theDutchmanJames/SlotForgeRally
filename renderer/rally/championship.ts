@@ -10,6 +10,7 @@
 // - "Best last result" between more than two drivers: the one who beats most of the others goes first.
 const RallyChampLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const Ev: typeof RallyEvent = typeof module !== 'undefined' ? require!('./event.js') : root.RallyEvent;
   const St: typeof RallyStandings = typeof module !== 'undefined' ? require!('./standings.js') : root.RallyStandings;
   type Cfg = SF.RallyCfg;
   type Score = SF.RallyRoundScore;
@@ -96,11 +97,11 @@ const RallyChampLib = (function (root: any) {
       if (cfg.powerStage.perClass) bonus = new Map(event.classes.flatMap(x => [...bonusOf(rows.filter(r => r.classId === x.id))]));
       scores = scoresOf(rows, bonus, null);
     }
-    return { n, provisional: event.state !== 'final', ...(event.simulated ? { simulated: true as const } : {}), scores };
+    return { n, provisional: event.state !== 'final', ...(Ev.imaginary(event, rs) ? { simulated: true as const } : {}), scores };
   }
 
   // ---- the season (§8.2) ----
-  // a rally run by the hall simulator never counts for a real championship (only for a simulated one: the demo rally)
+  // a rally with imaginary cars never counts for a real championship (only for a simulated one: the demo rally)
   const real = (champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[]) =>
     champ.simulated ? rounds : rounds.filter(r => !r.simulated);
   // the lowest scores that do not count, the earlier round first when they are equal

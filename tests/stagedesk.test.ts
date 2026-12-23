@@ -118,7 +118,13 @@ test('how many ran a stage: a car that went home after its run is still one of t
     of = () => /(\d+) of (\d+) run/.exec(text(s, 2))!.slice(1).map(Number);
   assert.deepEqual(of(), [18, 22]);
   const ran = s.scene(2).rows(2)[0].entryId,
-    open = s.hall.event().entries.find((e: Any) => !s.scene(2).rows(2).some((r: Any) => r.entryId === e.entryId)).entryId;
+    open = s.hall.event().entries.find(
+      (e: Any) =>
+        !s
+          .scene(2)
+          .rows(2)
+          .some((r: Any) => r.entryId === e.entryId)
+    ).entryId;
   set(ran, 'wd');
   assert.deepEqual(of(), [18, 22], 'its run stays');
   set(open, 'dns');

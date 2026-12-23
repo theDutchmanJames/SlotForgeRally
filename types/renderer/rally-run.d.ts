@@ -323,6 +323,8 @@ declare namespace SF {
     atMax: 'maxTime' | 'dnf';
     blackoutUs: number;
     minLapUs: number;
+    /** no car can be back at the start line sooner after the green than this */
+    freeUs: number;
     mergeUs: number;
     toleranceUs: number;
     graceUs: number;
@@ -332,6 +334,8 @@ declare namespace SF {
   // ---- crossings and timing ----
   type RallyVerdict =
     | 'departure'
+    /** the start of a car that had left before the green: not a lap */
+    | 'startAgain'
     | 'start'
     | 'lap'
     | 'split'
@@ -378,6 +382,8 @@ declare namespace SF {
     manualUs?: number;
     /** nothing counts after this (a stop by hand, a breakdown) */
     endUs?: number;
+    /** said by hand: what the first crossing of the start line after an early one is */
+    early?: 'start' | 'lap';
   }
   interface RallyMark {
     kind: 'lap' | 'split';
@@ -444,7 +450,7 @@ declare namespace SF {
     finishSectorUs?: number;
     end: 'finished' | 'maxTime' | 'dnf' | 'open';
     manual: boolean;
-    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish */
+    /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly */
     flags: string[];
     /** the next timing point */
     expected: RallyRoleAt | null;
@@ -507,6 +513,8 @@ declare namespace SF {
     flags?: string[];
     /** the start it was driven with, when its stage has another one since (hall.setStage) */
     startType?: RallyCfg['run']['startType'];
+    /** said by hand (a correction): the first crossing of the start line after an early one is the start, or a lap */
+    early?: 'start' | 'lap';
     /** the timing as it was last worked out (recalculate does it again) */
     timing?: RallyTiming;
     /** what it was before it was voided */
@@ -686,6 +694,7 @@ declare namespace SF {
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
+      | 'startAfterEarly'
       | 'marshalStop';
     stage: number;
     lane?: RallyLane;
