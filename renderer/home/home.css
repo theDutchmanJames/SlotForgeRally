@@ -305,3 +305,6 @@ html:is([data-theme="light"],[data-theme="ocean"]) .hm-customize input[type=date
 @container rm (max-width:1300px){.rm-starts:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container rm (max-width:640px){.rm-starts:has(>:nth-child(4)){grid-template-columns:minmax(0,1fr)}}
 .rm-tw,.rm-vs,.rm-bars,.rm-list{grid-template-columns:minmax(0,1fr)}
+/* a phone: the date goes under Customize, and what a free stage waits for is told in full */
+.rm-slot .car.muted{white-space:normal}
+@container rm (max-width:560px){.rm .hm-hero>.hm-band{padding-top:62px}}
