@@ -1,4 +1,4 @@
-// Entries and championship, what 1.0 adds to the engine (docs/RALLY-ENGINE-1.0.md). The sums are worked out by hand, beside each test.
+// Entries and championship, what 1.0 adds to the engine (ENGINE-SPEC.md, the parts marked with ch, ev, ss and db). The sums are worked out by hand, beside each test.
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const C = require('../renderer/rally/championship.js'),
