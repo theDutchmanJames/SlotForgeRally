@@ -5,6 +5,7 @@ function mountManager(box: HTMLElement, e: string) {
   const prior = managerLoads.get(box);
   if (prior && prior.entity === e && prior.run === subRun) return prior.promise;
   const entry: { entity: string; run?: number; promise?: Promise<unknown> } = { entity: e };
+  box.ariaBusy = 'true';
   const job = mountManagerPage(box, e as SF.Entity);
   entry.run = subRun;
   entry.promise = job
@@ -19,7 +20,9 @@ function mountManager(box: HTMLElement, e: string) {
       };
     })
     .finally(() => {
-      if (managerLoads.get(box) === entry) managerLoads.delete(box);
+      if (managerLoads.get(box) !== entry) return;
+      managerLoads.delete(box);
+      box.ariaBusy = null;
     });
   managerLoads.set(box, entry);
   return entry.promise;
@@ -35,7 +38,11 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
   box.onclick = null;
   box.onchange = null;
   box.onkeydown = null;
-  box.innerHTML = '<p role="status" aria-live="polite">Loading ' + esc(state.schema[e]?.plural || 'database') + '…</p>';
+  // (the list that is shown stays until the new one is there, and only what differs is drawn again: librarydraw.ts)
+  const inParts = typeof LibraryDraw !== 'undefined',
+    listKey = 'list:' + e;
+  if (!inParts || !LibraryDraw.shows(box, listKey))
+    box.innerHTML = '<p role="status" aria-live="polite">Loading ' + esc(state.schema[e]?.plural || 'database') + '…</p>';
   let s = state.schema[e];
   const garage = typeof Garage !== 'undefined' && VIEW_ENTITIES.includes(e); // (2.4.0, "Garage": tracks, drivers, teams and slotcars as cards that say what they are)
   if (run !== subRun || box.isConnected === false) return;
@@ -384,8 +391,8 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
             plural: s.plural.toLowerCase()
           })
         : mode === 'grid'
-          ? `<div class="gx-grid">${gxRows.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
-          : `${Garage.bulkHtml(e, gxChosen().length)}<div class="gx-table" role="table" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
+          ? `<div class="gx-grid" data-parts="6">${gxRows.map((i: any) => Garage.cardHtml(e, i, gx, { picture: gxPicture(i), details: gxDetails(i), logo: gxLogo(i) })).join('')}</div>` // any: a record of the Garage, as Garage.cardHtml reads it
+          : `${Garage.bulkHtml(e, gxChosen().length)}<div class="gx-table" role="table" data-parts="10" ${gxCols.length ? `style="grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(${gxCols.length},minmax(70px,1fr)) repeat(3,minmax(64px,.8fr)) 112px"` : ''}>${Garage.rowHead(
               e,
               gxCols,
               gxRows.length > 0 && gxRows.every((i: SF.RecordBase) => gxPicked.has(i.id))
@@ -400,8 +407,14 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
                 })
               )
               .join('')}</div>`;
-  if (garage)
-    box.innerHTML = `<div class="gx">${e === 'tracks' ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') + '</div>' : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
+  // (2.4.0) the pager: where you are, then small icon buttons with their names as tooltips and for screen readers
+  const navigation =
+    paged && pages.of > 1
+      ? `<div class="row catalogue-navigation"><span role="status">Page ${pages.index + 1} of ${pages.of} · ${pages.from}–${pages.from + gxRows.length - 1} of ${gxShown.length}</span><button class="btn ghost icon" type="button" data-catalogue-prev aria-label="Previous page" title="Previous page"${pages.index === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-next aria-label="Next page" title="Next page"${pages.index + 1 >= pages.of ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-refresh aria-label="Refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>`
+      : '';
+  let watchPictures = () => {};
+  if (garage) {
+    const html = `<div class="gx">${e === 'tracks' ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('pin', 'A stage is one track in your hall: how it is driven, what it is made of, and which sensors time it.', 'It is kept between rallies. A change of its type, its laps or its start begins a new list of records.') + '</div>' : ''}<div class="gx-top">${Garage.summary(e, items, gx)}</div>${Garage.stripHtml(
       {
         e,
         label: s.label.toLowerCase(),
@@ -418,8 +431,10 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
         sort: gxSort,
         mode
       }
-    )}${bar}${gxBody}${e === 'drivers' && items.length ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') + '</div>' : ''}</div>`;
-  else {
+    )}${bar}${gxBody}${e === 'drivers' && items.length ? '<div class=\"rh lib gx-note\">' + LibraryLook.note('driver', 'Junior is ticked on the driver.', 'A rulebook can go by the year of birth instead. Juniors have their own mark on every screen, a side award, and a table in the championship when its rulebook has one.') + '</div>' : ''}${navigation}</div>`;
+    if (inParts) LibraryDraw.put(box, listKey, html, () => watchPictures());
+    else box.innerHTML = html;
+  } else {
     // (2026-12 design review) an empty system page shows the Empty Card: what the system adds, a picture, the one red button and ready-made starts
     const ecShow = !items.length && e !== 'racesetups' && typeof EmptyCard !== 'undefined' && !!EmptyCard.KINDS[e];
     box.innerHTML =
@@ -438,9 +453,6 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
               : `<p class="muted">No ${esc(s.plural.toLowerCase())} yet. Use the button above to add one.</p>`);
   }
   if (paged) {
-    // (2.4.0) the pager: where you are, then small icon buttons with their names as tooltips and for screen readers
-    const navigation = `<div class="row catalogue-navigation"><span role="status">Page ${pages.index + 1} of ${pages.of} · ${pages.from}–${pages.from + gxRows.length - 1} of ${gxShown.length}</span><button class="btn ghost icon" type="button" data-catalogue-prev aria-label="Previous page" title="Previous page"${pages.index === 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-next aria-label="Next page" title="Next page"${pages.index + 1 >= pages.of ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="btn ghost icon" type="button" data-catalogue-refresh aria-label="Refresh" title="Refresh the list"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>`;
-    if (pages.of > 1) box.querySelector('.gx').insertAdjacentHTML('beforeend', navigation);
     box.onsubmit = (ev: SF.DomEventOn<HTMLFormElement & { elements: { search: HTMLInputElement } }>) => {
       if (!ev.target.matches('[data-catalogue-search]')) return;
       ev.preventDefault();
@@ -449,6 +461,7 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
       mountManager(box, e);
     };
     stopCataloguePictures = loadCataloguePictures(box, e, listed.revision, () => run === subRun && box.isConnected !== false);
+    watchPictures = watchCataloguePictures;
   } else box.onsubmit = null;
   const viewChange = !viewable
     ? null
