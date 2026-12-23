@@ -154,7 +154,7 @@ const RallyRecordsLib = (function (root: any) {
       rtr: yes(r.rtr),
       // (not filled in: not known, so a class with a rule for it asks for it and refuses nothing)
       ...(motorOf(r) ? { motorInline: motorOf(r) === 'inline', motorInlineOrAngled: motorOf(r) !== 'sidewinder' } : {}),
-      ...(yes(r.noMagnet) ? { noMagnet: true } : {}),
+      ...(yes(r.noMagnet) || r.noMagnet === 'no' ? { noMagnet: yes(r.noMagnet) } : {}),
       ...(text(r.raceClass) ? { classId: r.raceClass } : {})
     };
   }
@@ -166,9 +166,11 @@ const RallyRecordsLib = (function (root: any) {
       ? 'motor not inline'
       : field === 'motorInlineOrAngled'
         ? 'motor not inline or angled'
-        : field === 'rtr'
-          ? 'ready to run'
-          : `${factName(field)} ${value}`;
+        : field === 'noMagnet'
+          ? 'has a magnet'
+          : field === 'rtr'
+            ? 'ready to run'
+            : `${factName(field)} ${value}`;
   // the class a car fits, by what is known of it. A magnet or a motor that is not filled in does not count against a class: scrutineering looks at those
   const LATER = ['noMagnet', 'motorInline', 'motorInlineOrAngled'];
   function suggestClass(car: SF.RallyCar, classes: readonly SF.RallyClass[]): SF.RallyClass | undefined {

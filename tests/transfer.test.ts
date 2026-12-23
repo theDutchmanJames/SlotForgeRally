@@ -66,6 +66,12 @@ const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new 
   let m2 = ''; try { T.apply(h, { format: T.FORMAT, fileVersion: 1, items: { tracks: [{ id: 't', name: 'X' }] } }); } catch (x: unknown) { m2 = (x as Error).message; }
   ok('if saving fails the import is undone and the real reason is reported', m2 === 'disk full' && h.data.tracks.length === 0);
 }
+// (SlotForge Rally) what a class asks of a car goes along: a magnet that is there, one that is out, and one that is not filled in
+{ const src = tmp(), dst = tmp(), cars = [['A', 'no', 'angled'], ['B', 'yes', 'yes'], ['C', '', '']].map(([model, noMagnet, motorInline]) => src.add('slotcars', { model, noMagnet, motorInline }));
+  T.apply(dst, JSON.parse(JSON.stringify(T.collect(src.data, { slotcars: cars.map(c => c.id) }, false))));
+  const of = (model: string) => { const c = dst.data.slotcars.find((x: SF.Slotcar) => x.model === model)!; return [c.noMagnet || '', c.motorInline || ''].join(); };
+  ok('the magnet and the motor position of a car are the same after an export and an import', of('A') === 'no,angled' && of('B') === 'yes,yes' && of('C') === ',');
+}
 // the group of an extra field travels with it (0.75.0)
 { const src = tmp(), car2 = src.add('slotcars', { brand: 'Scalextric', model: 'Mini' });
   const g1 = src.addCustomField('slotcars', { label: 'Chassis', type: 'text', group: 'technical' }), g2 = src.addCustomField('slotcars', { label: 'Owner', type: 'text' });

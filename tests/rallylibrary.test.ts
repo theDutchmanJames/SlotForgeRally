@@ -220,6 +220,8 @@ test('a class: its rules in words, what stops it from being saved, and the engin
     };
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes' }), [[], []]);
   assert.deepEqual(check({ motorInline: 'yes' }), [[], ['noMagnet']], 'not filled in on the car: asked for, not refused');
+  assert.deepEqual(check({ noMagnet: 'no', motorInline: 'yes' }), [['noMagnet'], []], 'has a magnet: refused');
+  assert.match(Cards.classCheck({ id: 'c', noMagnet: 'no' }, { id: 'k', name: 'K', magnets: 'no' }), /lib-chk bad.*Has a magnet/s);
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', rtr: 'yes' }), [['rtr'], []], 'ready to run is refused');
   assert.deepEqual(check({ noMagnet: 'yes', motorInline: 'yes', firstRallied: 1985 })[0].length, 1);
   const back = Rec.classRecord(cls);

@@ -299,8 +299,9 @@ const EventFormsLib = (function (root: any) {
           const p = x?.pass ?? (k ? true : undefined);
           const cls = event.classes.find(c => c.id === e.classId),
             limit = C.tickText(cls, i.id),
-            open = !!limit.field && !!o.car && Rec.carOf(o.car)[limit.field] === undefined;
-          return K.row(i.label, k ? 'Passed before' : limit.text, K.seg('pass|' + i.id, [['yes', 'Pass'], ['no', 'Fail']], p === undefined ? '' : p ? 'yes' : 'no', i.label), { under: open && p === undefined ? '<span class="ss-desc ru-amb" data-ask>Not filled in on the car: look at it.</span>' : '' }); // prettier-ignore
+            known = limit.field && o.car ? Rec.carOf(o.car)[limit.field] : null,
+            say = p !== undefined ? '' : known === undefined ? '<span class="ss-desc ru-amb" data-ask>Not filled in on the car: look at it.</span>' : known === false ? `<span class="ss-desc ru-bad" data-says>The Database says: ${esc(Rec.factText(limit.field, known))}.</span>` : ''; // prettier-ignore
+          return K.row(i.label, k ? 'Passed before' : limit.text, K.seg('pass|' + i.id, [['yes', 'Pass'], ['no', 'Fail']], p === undefined ? '' : p ? 'yes' : 'no', i.label), { under: say }); // prettier-ignore
         };
         return K.frame({
           eyebrow: `Scrutineering · car ${e.no}`,

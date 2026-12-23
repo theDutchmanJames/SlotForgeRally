@@ -72,7 +72,7 @@ const LibraryCardsLib = (function (root: any) {
       rearAxleMm: { icon: 'car', what: v => `${v} mm`, rule: r => `Rear axle, max ${r.value}`, none: 'Rear axle: not measured' },
       noMagnet: {
         icon: 'shield',
-        what: v => (v ? 'No magnet' : 'Magnet'),
+        what: v => (v ? 'No magnet' : 'Has a magnet'),
         rule: () => 'No magnets in this class',
         none: 'Magnet: not filled in'
       },
