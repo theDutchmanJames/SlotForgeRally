@@ -272,6 +272,30 @@ test('jump start: first jump restarts, second gives +5 s', () => {
   assert.equal(b.desk.view(b.now).jumps, 2);
 });
 
+test('a void attempt takes its jump start penalty along: the re-run has none', () => {
+  // (the app stopped, or the timing failed, during a run that had jumped for the second time)
+  const b = bench(CLIMB);
+  b.ok('call', { entryId: 'e18' });
+  b.ok('arm');
+  b.ok('start');
+  relight(b);
+  b.ok('restartJump');
+  relight(b);
+  b.green(6);
+  b.cross('finish', 21.66);
+  assert.equal(b.result('e18').shownUs, 26660000, 'the second jump costs five seconds');
+  b.ok('rerun', { reason: 'the app stopped during the run' });
+  b.ok('call', { entryId: 'e18' });
+  b.ok('arm');
+  b.ok('start');
+  b.green(6);
+  b.cross('start', 0.2);
+  b.cross('finish', 22);
+  const o = b.result('e18');
+  assert.deepEqual([o.measuredUs, o.shownUs, o.penalties], [22000000, 22000000, []]);
+  assert.equal(b.desk.view(b.now).jumps, 2, 'the desk still counts both jumps');
+});
+
 test('free lap: away again just after the green is the start; the desk says so, the jump keeps its penalty, and it can be corrected', () => {
   const b = bench(LOOP, { run: { jump: { mode: 'penalty' } } });
   b.ok('call', { entryId: 'e15' });

@@ -209,7 +209,9 @@ const RallyCrossingsLib = (function (root: any) {
     }
 
     order.forEach(({ c, i }, at) => {
-      verdicts[i] = judge(c, at);
+      const v = (verdicts[i] = judge(c, at));
+      // (a beam further on saw a car that no start beam saw leave: a jump start would not have been seen either)
+      if (standing && rc.behind && departureUs === null && !isKey(c) && ['lap', 'split', 'finish'].includes(v)) flags.add('noDeparture');
     });
     return {
       verdicts,

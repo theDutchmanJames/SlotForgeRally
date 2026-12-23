@@ -701,6 +701,7 @@ declare namespace SF {
       | 'noGreen'
       | 'beamHeld'
       | 'beamMiss'
+      | 'noDeparture'
       | 'startAfterEarly'
       | 'marshalStop';
     stage: number;
