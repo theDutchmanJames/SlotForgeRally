@@ -81,8 +81,10 @@ const FINISH = ['rastageinfo', 'rastate', 'raresult', 'rasplitbar', 'rastageresu
 
 // ---- the cut ----
 const NO_LIGHTS = { startUs: null, green: false, jump: false } as const;
+// (only what is named here goes out: a field that a later version adds to the frame stays home until it has its part)
+const STAGE = ['stage', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands'] as const; // prettier-ignore
 function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
-  const out = { ...s };
+  const out = Object.fromEntries(STAGE.filter(k => k in s).map(k => [k, s[k]])) as unknown as Stage;
   if (!has('run')) Object.assign(out, { run: null, lights: { ...s.lights, ...NO_LIGHTS } });
   if (!has('last')) out.last = null;
   if (!has('turn')) Object.assign(out, { group: null, waiting: null, lateMin: null, order: [], next: [], nextGroup: null });
@@ -132,7 +134,12 @@ function cutter(parts: readonly Part[]) {
       if (standings?.from !== f.standings) standings = { from: f.standings, to: { ...f.standings, groups: NONE.standings.groups } };
     } else standings = { from: f.standings, to: has('standings') ? f.standings : NONE.standings };
     return {
-      ...f,
+      v: f.v,
+      rev: f.rev,
+      at: f.at,
+      timing: f.timing,
+      event: f.event,
+      classes: f.classes,
       cars: !has('cars') ? NONE.cars : has('people') ? f.cars : plain(f.cars),
       slot: has('slot') ? f.slot : null,
       rotation: has('rotation') ? f.rotation : null,

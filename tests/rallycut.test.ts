@@ -76,6 +76,12 @@ test('cut to nothing: no name, no time, no button; every page and widget can sti
     for (const k of R.KINDS) widget(k.type, {}, f, now, 1);
   }
 });
+test('something new in the rally goes to nobody until it has its part; everything there is now has one', () => {
+  const f = moments[0].frame,
+    more = { ...f, later: { secret: 1 }, stages: f.stages.map((s: Any) => ({ ...s, later: 'secret' })) };
+  assert.ok(!JSON.stringify(C.cutter(C.PARTS)(more)).includes('secret'));
+  for (const { frame } of moments) assert.deepEqual(C.cutter(C.PARTS)(frame), frame);
+});
 test('the Director part is only for a login; My car alone brings its own part', () => {
   assert.ok(!C.ofPages(all, false).includes('commands'));
   assert.ok(C.ofPages(all, true).includes('commands'));
