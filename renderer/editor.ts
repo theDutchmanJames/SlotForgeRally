@@ -582,9 +582,9 @@ const CUSTOM_NOTES = {
     'Choose one in a race setup.'
   ],
   images: [
-    'Pictures for the Fuel, Race flag, Start lights, Tyres, Weather Forecast and Track Conditions widgets.',
+    'Pictures of your club: the stage status, the start lights, the avatars, the class badges and the stage pictures.',
     '',
-    'Make a set once here, then choose it in the widget of any layout.'
+    'Make a set once here. Then choose it in a widget, or for a whole layout in Page settings of the Layout Editor.'
   ],
   pluginpages: [
     'Plugins can add pages that show information, and tools that you run yourself.',

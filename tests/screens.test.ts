@@ -12006,7 +12006,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         ).length === 8 &&
         html().includes('The Avatar widget shows the picture of the driver') &&
         html().includes('keep their transparency') &&
-        html().includes('General > Pictures')
+        html().includes('Display and units > Picture quality')
     );
     await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
     say(

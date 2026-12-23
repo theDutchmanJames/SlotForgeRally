@@ -252,8 +252,10 @@ function renderChartForm(box: HTMLElement) {
     q('count').hidden = !ChartWidgets.counted(which) || style === 'track';
     q('lanes').hidden = ed.draft.drivers !== 'selected' || style === 'track';
     // (Live Track is about the cars on the stages: a place in the standings is no choice there)
-    for (const o of box.querySelectorAll('[data-chart-field="drivers"] option'))
+    for (const o of box.querySelectorAll('[data-chart-field="drivers"] option')) {
       o.hidden = style === 'track' && ['selected', 'one', 'stage'].includes(o.value);
+      if (o.value === 'all') o.textContent = style === 'track' ? 'Every car' : ChartWidgets.CARS[0][1];
+    }
     q('one').hidden = ed.draft.drivers !== 'one' || style === 'track';
     q('aggregate').hidden = extra || !['average', 'median'].includes(ed.draft.metric);
     q('window').hidden = ed.draft.aggregate !== 'rolling';
