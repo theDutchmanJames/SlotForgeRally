@@ -441,7 +441,6 @@ const WidgetSettings = (() => {
     'borderWidth',
     'radius',
     'transparency',
-    'laneColorStyle',
     'numberFormat'
   ];
   // the widget's own options that are look, not content (besides every colour and every size slider); only from a widget of the same kind
@@ -460,7 +459,6 @@ const WidgetSettings = (() => {
   const layoutLook = (l: any) => ({
     // any: a layout, or nothing (its defaults, by name)
     theme: (typeof WidgetThemes !== 'undefined' ? WidgetThemes.layoutTheme(l) : l?.widgetTheme) || 'classic',
-    laneColorStyle: Frame.layoutLaneStyle(l),
     transparency: Frame.layoutTransparency(l),
     radius: l?.radius ?? '',
     appearance: Frame.cleanAppearance(l?.widgetAppearance),
@@ -530,7 +528,6 @@ const WidgetSettings = (() => {
       differs = (k: keyof typeof from) => JSON.stringify(from[k]) !== JSON.stringify(to[k]);
     // pasted in another layout: what the widget took from its own layout, and this layout gives otherwise, is set on the widget itself
     if (!next.theme && differs('theme')) next.theme = from.theme;
-    if (!next.laneColorStyle && differs('laneColorStyle')) next.laneColorStyle = from.laneColorStyle;
     if ((next.transparency ?? '') === '' && differs('transparency')) next.transparency = from.transparency;
     if ((next.radius ?? '') === '' && from.radius !== '' && differs('radius')) next.radius = from.radius;
     if (differs('fonts')) {
@@ -549,12 +546,10 @@ const WidgetSettings = (() => {
       own = w.typography?.iconSize;
     for (const k of LOOK_KEYS) {
       if (style && k === 'numberFormat') continue;
-      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number; the lane colours of the Leaderboard are
-      // those of its rows
+      // a widget that never has a title keeps it so; the decimals are for a widget that shows a number
       if (k === 'showTitle' && W && (W.def(type)?.noTitle || W.def(w.type)?.noTitle)) continue;
       if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(w.type)) continue;
       if (k === 'numberFormat' && typeof WidgetDesign !== 'undefined' && !WidgetDesign.FORMAT_TYPES.has(type)) continue;
-      if (k === 'laneColorStyle' && (type === 'leaderboard') !== (w.type === 'leaderboard')) continue;
       if (next[k] === undefined) delete w[k];
       else w[k] = plain(next[k]);
     }

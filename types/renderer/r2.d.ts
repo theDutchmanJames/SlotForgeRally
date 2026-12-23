@@ -155,7 +155,6 @@ declare namespace SF {
     /** (2026-12) a row design: 'classic' keeps its rows Classic in a themed leaderboard */
     rowTheme?: string;
     /** a layout: the lane colour style of its widgets */
-    laneColorStyle?: string;
   }
   /** a session of a championship round, driven with one of the race setups (championship.ts cleanSession) */
   interface ChampSession {

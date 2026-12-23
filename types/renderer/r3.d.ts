@@ -295,7 +295,6 @@ declare namespace SF {
     countOver?: string;
     classView?: string;
     classId?: string;
-    laneColorStyle?: string;
     laneTransparency?: unknown;
     components?: unknown[];
     layout?: unknown;

@@ -86,22 +86,8 @@ const FrameLib = (function (root: any) {
         : appearance(w, layout).surfaceOpacity / 100
       : Math.round((100 - transparency(w, layout)) * 10) / 1000;
 
-  // Lane colour is a visual treatment, independent of a widget's status/flash colours.
-  // Missing settings preserve the original full-background look. Empty on a widget follows its layout.
-  // "side" remains the stored value for the original left-hand treatment, so older
-  // layouts keep their exact appearance.  The labels make its direction explicit.
-  const LANE_STYLES = [
-    ['full', 'Full Widget'],
-    ['top', 'Top Stripe'],
-    ['side', 'Left Stripe'],
-    ['right', 'Right Stripe']
-  ];
-  const ownLaneStyle = (w: any) => ([...LANE_STYLES.map(x => x[0]), 'none'].includes(w && w.laneColorStyle) ? w.laneColorStyle : ''); // any: a widget or nothing (its lane colour style is tested with includes, which wants a string)
-  const layoutLaneStyle = (layout: any) =>
-    // any: a layout or nothing (read after the test of its lane colour style)
-    LANE_STYLES.some(x => x[0] === (layout && layout.laneColorStyle)) ? layout.laneColorStyle : 'full';
-  const laneStyle = (w: SF.FrameWidget | null | undefined, layout: SF.FrameLayout) => ownLaneStyle(w) || layoutLaneStyle(layout);
-  const laneStripe = (w: SF.SizedFrameWidget, layout: SF.FrameLayout, color: string, U = PAGE_UNITS) => {
+  // the accent of a widget (Look): a stripe at one of its edges
+  const laneStripe = (w: SF.SizedFrameWidget, layout: SF.FrameLayout, U = PAGE_UNITS) => {
     if (modern(w, layout)) {
       const a = appearance(w, layout),
         c = sourceColour(a.accent, a.accentColor, a.accentShade, w, layout);
@@ -111,14 +97,7 @@ const FrameLib = (function (root: any) {
         edge = a.edge === 'left' ? 'side' : a.edge;
       return { cls: ' lcstripe-' + edge, css: `--lane-stripe:${ink};--lane-size:${size}`, color: ink, size };
     }
-    const mode = laneStyle(w, layout),
-      c = safe(color);
-    if (!c || (mode !== 'top' && mode !== 'side' && mode !== 'right')) return { cls: '', css: '', color: '', size: '' };
-    // Fit even a five-unit widget. This paints inside the frame, without changing its saved geometry.
-    const units = Math.min(4, Number(w.w) > 0 ? w.w * 0.14 : 4, Number(w.h) > 0 ? w.h * 0.14 : 4);
-    const size = `${Math.round((units / (U > 0 ? U : PAGE_UNITS)) * 100000) / 1000}cqw`,
-      ink = fade(c, transparency(w, layout));
-    return { cls: ' lcstripe-' + mode, css: `--lane-stripe:${ink};--lane-size:${size}`, color: ink, size };
+    return { cls: '', css: '', color: '', size: '' };
   };
 
   // Rounded corners: how round, from 0 (square) to 50 (fully round: a circle on a square widget, a pill on a long one), as a percent of the widget's
@@ -142,7 +121,10 @@ const FrameLib = (function (root: any) {
       : {}),
     radius: cornerPct(l && l.radius) ?? '',
     widgetTransparency: layoutTransparency(l),
-    ...(layoutLaneStyle(l) !== 'full' ? { laneColorStyle: layoutLaneStyle(l) } : {}),
+    // (the lane colour style of an old page: no setting any more, but a copy or a new save of the page keeps it; Widgets.colorsOf reads it)
+    ...(['top', 'side', 'right'].includes((l as { laneColorStyle?: string } | null)?.laneColorStyle ?? '')
+      ? { laneColorStyle: (l as { laneColorStyle?: string }).laneColorStyle }
+      : {}),
     ...(l?.widgetAppearance ? { widgetAppearance: cleanAppearance(l.widgetAppearance) } : {}),
     ...(l?.widgetFonts
       ? {
@@ -249,12 +231,11 @@ const FrameLib = (function (root: any) {
   const modern = (w: SF.FrameWidget | null | undefined, l: SF.FrameLayout) =>
     !!(Object.keys(cleanAppearance(l?.widgetAppearance)).some(frameKey) || Object.keys(cleanAppearance(w?.appearance)).some(frameKey));
   function appearance(w: SF.FrameWidget = {}, l: SF.FrameLayout = {}) {
-    const oldLane = laneStyle(w, l),
-      oldOpacity = 100 - transparency(w, l),
+    const oldOpacity = 100 - transparency(w, l),
       bound = Number.isInteger(w.lane) && w.lane! >= 0 && w.lane! < 8;
     return {
       fill: 'solid',
-      source: hex(w.bgColor) ? 'custom' : oldLane === 'full' && bound ? 'lane' : 'theme',
+      source: hex(w.bgColor) ? 'custom' : bound ? 'lane' : 'theme',
       baseColor: hex(w.bgColor) || '#299ec3',
       strength: 'medium',
       angle: 135,
@@ -262,10 +243,10 @@ const FrameLib = (function (root: any) {
       borderColor: colorOf(w),
       borderShade: (50 - shade(w)) * 2,
       borderWidth: widthOf(w) ?? 1,
-      accent: ['top', 'side', 'right'].includes(oldLane) ? 'lane' : 'none',
+      accent: 'none',
       accentColor: '#299ec3',
       accentShade: 40,
-      edge: oldLane === 'top' ? 'top' : oldLane === 'right' ? 'right' : 'left',
+      edge: 'left',
       accentWidth: 4,
       radiusPixels: null,
       depth: 'follow',
@@ -652,7 +633,7 @@ const FrameLib = (function (root: any) {
       if (a.depth === 'follow') el.style.removeProperty('--depth');
       else el.style.setProperty('--depth', String(Number(a.depth) / 100));
       el.style.boxShadow = a.depth === '0' || solidity(w, l) === 0 ? 'none' : '';
-      const stripe = laneStripe(w, l, laneColour(w, l));
+      const stripe = laneStripe(w, l);
       el.classList.remove('lcstripe-top', 'lcstripe-side', 'lcstripe-right');
       if (stripe.cls) el.classList.add(stripe.cls.trim());
       el.style.setProperty('--lane-size', stripe.size || '0px');
@@ -707,7 +688,7 @@ const FrameLib = (function (root: any) {
     if (w.designRules?.length && !enhanced) {
       Object.assign(el.style, style(out.bg || baseColour(w, l), w, 'var(--line)', l, 1000));
       if (!type) el.style.color = stateColour || out.color || root.Widgets?.colorsOf(w, l)?.color || w.textColor || 'var(--ink)';
-      const stripe = laneStripe(w, l, laneColour(w, l));
+      const stripe = laneStripe(w, l);
       el.classList.remove('lcstripe-top', 'lcstripe-side', 'lcstripe-right');
       if (stripe.cls) el.classList.add(stripe.cls.trim());
       el.style.setProperty('--lane-stripe', stripe.color || 'transparent');
@@ -1138,10 +1119,6 @@ const FrameLib = (function (root: any) {
     fitTitle,
     timingColours,
     TIMING_KEYS,
-    LANE_STYLES,
-    ownLaneStyle,
-    layoutLaneStyle,
-    laneStyle,
     laneStripe,
     mode,
     shade,

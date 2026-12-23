@@ -319,13 +319,7 @@ const RowsLib = (function (root: any) {
     o: SF.RowsOptions | null | undefined
   ) => {
     const F = frameModule();
-    return F
-      ? F.laneStripe(
-          { lane, laneColorStyle: o && o.laneColorStyle, transparency: o && o.laneTransparency, w: 1000, h: s.rowH },
-          layout,
-          (layout?.laneColors || [])[lane]?.bg || ''
-        )
-      : null;
+    return F ? F.laneStripe({ lane, transparency: o && o.laneTransparency, w: 1000, h: s.rowH }, layout) : null;
   };
 
   function headerHtml(d: SF.RowsDesignWithWidgets, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>, theme = '') {
@@ -403,8 +397,7 @@ const RowsLib = (function (root: any) {
                       ...w,
                       rowCell: true, // (a cell of a row: plain text)
                       lane: car.lane,
-                      entryId: x.entryId,
-                      ...(o?.laneColorStyle && o.laneColorStyle !== 'full' && !w.laneColorStyle ? { laneColorStyle: o.laneColorStyle } : {})
+                      entryId: x.entryId
                     },
                     S
                   ); // (in an ordered board the Position cell counts the rows of the board)

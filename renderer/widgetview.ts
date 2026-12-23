@@ -45,7 +45,7 @@ const WidgetViewLib = (function (root: any) {
       U = W.U,
       H = W.heightOf(l),
       c = W.colorsOf(w, l);
-    const stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), U);
+    const stripe = row ? null : F.laneStripe(w, l, U);
     const radius = row ? '' : F.corner(w, l, U);
     return `left:${(w.x! / U) * 100}%;top:${(w.y! / H) * 100}%;width:${(w.w / U) * 100}%;height:${(w.h / H) * 100}%;font-size:${(w.textSize || d.textSize) / 10}cqw;color:${W.cssVal(c.color) || 'var(--ink)'};${F.css(c.bg, w, 'var(--line)', l, U)};--wf:${F.solidity(w, l)};${radius ? 'border-radius:' + radius + ';' : ''}${stripe?.css || ''}${row ? '' : timing(w, l)}`;
   }
@@ -57,7 +57,7 @@ const WidgetViewLib = (function (root: any) {
   ) {
     const W = get('Widgets'),
       F = get('Frame'),
-      stripe = row ? null : F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
+      stripe = row ? null : F.laneStripe(w, l, W.U);
     // (2026-12) a row cell takes the theme the Leaderboard Editor previews it in (l.widgetTheme) and its own Effects, glow and slant, as the live rows do
     const T = get('WidgetThemes');
     return `<div class="lw${extraClass}${classes(w, l)}${stripe?.cls || ''}" ${attributes}${T ? T.attrText(w, l) : ''} style="${style(w, l, { row })}${T ? T.styleText(w, l) : ''}">${!row && W.showTitleOf(w) ? `<span class="lw-title" style="${W.titleStyleOf(w)}">${esc(W.titleOf(w))}</span>` : ''}<span class="lw-val" style="${W.valueStyleOf(w)}">${content}</span>${decoration}</div>`;
@@ -82,7 +82,7 @@ const WidgetViewLib = (function (root: any) {
       tit.style.cssText = W.titleStyleOf(w);
       el.appendChild(tit);
     }
-    const stripe = F.laneStripe(w, l, W.laneBackgroundOf(w, l), W.U);
+    const stripe = F.laneStripe(w, l, W.U);
     if (stripe.cls) {
       el.className += stripe.cls;
       el.style.setProperty('--lane-stripe', stripe.color);

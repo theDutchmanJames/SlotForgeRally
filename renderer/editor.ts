@@ -1478,13 +1478,7 @@ function sideHtml() {
       : '') + // (the Leaderboard has none: its columns come from the layout you make)
     `<div class="field"><label for="s-size">Text size${single ? ` (default ${d0.textSize})` : ''}</label><input id="s-size" type="number" min="5" max="200" value="${esc(size || '')}" placeholder="${size === undefined ? 'different' : single ? d0.textSize : ''}"></div>` +
     color('textColor', 'Text colour');
-  const ownLaneStyle = common((w: SF.Widget) => Frame.ownLaneStyle(w));
-  const laneStyleBox =
-    !row && defs.some((d: SF.WidgetKind) => d.perLane || d.type === 'leaderboard')
-      ? `<div class="field"><label for="s-lanestyle">${typeof WidgetPanel !== 'undefined' ? 'Where' : 'Lane colour style'}</label><select id="s-lanestyle">${ownLaneStyle === undefined ? '<option value="mixed" selected disabled>(different)</option>' : ''}${[['', 'Follow layout (' + Frame.LANE_STYLES.find(x => x[0] === Frame.layoutLaneStyle(state.editing!.draft))![1] + ')'], ...Frame.LANE_STYLES, ['none', 'No lane colour']].map(([key, label]) => `<option value="${key}"${key === ownLaneStyle ? ' selected' : ''}>${label}</option>`).join('')}</select><span class="muted hint">Only the lane treatment changes. Custom backgrounds and race status colours keep their roles. Leaderboards apply it per row.</span></div>`
-      : '';
   const frameBox =
-    laneStyleBox +
     color('bgColor', 'Background colour') +
     (row
       ? ''
@@ -1656,7 +1650,6 @@ function sideHtml() {
       slant: slantSide,
       angle: slantAngle,
       slanted: typeof WidgetThemes !== 'undefined' && sel.some((w: SF.Widget) => !!WidgetThemes.slantOf(w, TD)),
-      laneStyle: d0.type === 'leaderboard' ? laneStyleBox : '',
       fx: fxBox,
       glow: glowParts
     });
@@ -3337,15 +3330,6 @@ function edSideChange({
       return;
     }
     if (t.dataset.ws) {
-      step();
-      redraw();
-      return;
-    }
-    if (t.id === 's-lanestyle' && ['', ...Frame.LANE_STYLES.map(x => x[0]), 'none'].includes(t.value)) {
-      sel.forEach((w: SF.Widget) => {
-        if (t.value) w.laneColorStyle = t.value;
-        else delete w.laneColorStyle;
-      });
       step();
       redraw();
       return;

@@ -34,7 +34,6 @@ declare namespace SF {
     bg?: string;
     color?: string;
     lane?: number;
-    laneColorStyle?: string;
     laneTransparency?: number | '';
     laneBg?: string;
     /** a column's cell, read by the column's key (pos, name, laps, best, gap ...) */

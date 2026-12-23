@@ -77,8 +77,8 @@ test('the widget HTML of WidgetView carries the theme', () => {
   );
   // a lane stripe ends its style without a ; the theme's lane colour must still be a declaration of its own
   const striped = WV.html(
-    { id: 'c', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40 },
-    { ...l, laneColorStyle: 'side', laneColors: [{ bg: '#ff0000' }] },
+    { id: 'c', type: 'name', lane: 0, x: 0, y: 0, w: 100, h: 40, appearance: { accent: 'lane', edge: 'left' } },
+    { ...l, laneColors: [{ bg: '#ff0000' }] },
     'Kim'
   );
   const style = /style="([^"]*)"/.exec(striped)![1];
@@ -190,11 +190,6 @@ test("a theme's colours are tokens per part, and the Lane Colour widget is its l
         ink,
         `${theme}: a ${type} on its lane colour is readable`
       );
-  assert.equal(
-    WT.tokens({ type: 'gap', lane: 0 }, { ...e, ...red, laneColorStyle: 'side' }).ink,
-    '#c0262d',
-    'on the surface of the theme it keeps its red'
-  );
   assert.equal(WT.tokens({ type: 'lanecolor', lane: 0 }, { ...e, laneColors: [{ bg: '#00ff00' }] }).panel, '#00ff00');
   assert.equal(WT.tokens({ type: 'clock' }, {}), null, 'Classic has none');
   const night = WT.tokens({ type: 'laptime', lane: 1 }, { widgetTheme: 'nightrace' });

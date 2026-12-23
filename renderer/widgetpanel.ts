@@ -257,7 +257,7 @@ const WidgetPanel = (() => {
   type Pair = [string, string];
   /** the pieces the editor draws itself (editor.ts sideHtml), by name */
   type Pieces = Record<
-    'title' | 'titleAlign' | 'showTitle' | 'italic' | 'align' | 'theme' | 'touches' | 'borrowed' | 'slant' | 'angle' | 'laneStyle' | 'fx',
+    'title' | 'titleAlign' | 'showTitle' | 'italic' | 'align' | 'theme' | 'touches' | 'borrowed' | 'slant' | 'angle' | 'fx',
     string
   > & { glow: Record<string, string>; slanted: boolean };
   function shared(sel: SF.Widget[], layout: SF.WidgetLayout, p: Pieces) {
@@ -481,21 +481,10 @@ const WidgetPanel = (() => {
               c.ap('accentOpacity', 'Opacity')
             : ''),
         state: say(x => A(x).accent, named(STRIPE, a.accent)),
-        keys: [
-          ...(p.laneStyle ? [] : ['laneColorStyle']),
-          ...ap('accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity')
-        ],
+        keys: [...ap('accent', 'accentColor', 'accentShade', 'edge', 'accentWidth', 'accentOpacity')],
         find: 'accent stripe accent colour accent position accent opacity'
       }
     ];
-    if (p.laneStyle)
-      look.push({
-        name: 'Lane colour of the rows',
-        main: p.laneStyle,
-        state: say(x => x.laneColorStyle, named([...F.LANE_STYLES, ['none', 'None']], F.laneStyle(w, layout))),
-        keys: ['laneColorStyle'],
-        find: 'leaderboard row lane colours lane colour style'
-      });
     look.push(
       {
         name: 'Shape',

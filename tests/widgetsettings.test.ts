@@ -21,7 +21,7 @@ assert.equal(F.typography({typography:{shrink:false}}).shrink,false);
 const original=JSON.stringify(sample);W.panel(sample,layout);assert.equal(JSON.stringify(sample),original,'reading controls never migrates a widget');
 assert.deepEqual(JSON.parse(JSON.stringify(target)),target,'settings round-trip as plain JSON');
 // Group resets preserve legacy appearance, data and independent overrides.
-const grouped={...w,bgColor:'#123456',borderMode:'custom',borderColor:'#abcdef',laneColorStyle:'right',typography:{mode:'manual'},appearance:{fill:'gradient',source:'lane',baseColor:'#445566',angle:37,strength:'strong',surfaceOpacity:72,border:'custom',borderColor:'#aabbcc',borderShade:15,borderWidth:3,borderOpacity:55,accent:'lane',accentColor:'#112233',accentShade:22,edge:'top',accentWidth:6,accentOpacity:66,depth:'35',padding:16,highlights:false}};
+const grouped={...w,bgColor:'#123456',borderMode:'custom',borderColor:'#abcdef',typography:{mode:'manual'},appearance:{fill:'gradient',source:'lane',baseColor:'#445566',angle:37,strength:'strong',surfaceOpacity:72,border:'custom',borderColor:'#aabbcc',borderShade:15,borderWidth:3,borderOpacity:55,accent:'lane',accentColor:'#112233',accentShade:22,edge:'top',accentWidth:6,accentOpacity:66,depth:'35',padding:16,highlights:false}};
 const before=structuredClone(grouped),defaults={widgetAppearance:{fill:'solid',source:'theme',angle:90,surfaceOpacity:80,border:'lane',accent:'shade'}};
 W.resetGroup(grouped,'background');
 assert.equal(F.appearance(grouped,defaults).source,'theme');assert.equal(F.appearance(grouped,defaults).surfaceOpacity,80);
@@ -30,7 +30,7 @@ assert.deepEqual(Object.fromEntries(Object.entries(grouped.appearance).filter(([
 W.resetGroup(grouped,'border');assert.equal(grouped.appearance.borderColor,undefined);assert.equal(grouped.appearance.borderOpacity,undefined);assert.equal(grouped.appearance.accentWidth,6);
 W.resetGroup(grouped,'accent');assert.deepEqual(grouped.appearance,{depth:'35',padding:16,highlights:false});
 assert.deepEqual({...grouped,appearance:null},{...before,appearance:null},'content, typography and original fields never reset');
-assert.equal(F.appearance(grouped,{}).source,'custom');assert.equal(F.appearance(grouped,{}).border,'custom');assert.equal(F.appearance(grouped,{}).edge,'right');
+assert.equal(F.appearance(grouped,{}).source,'custom');assert.equal(F.appearance(grouped,{}).border,'custom');assert.equal(F.appearance(grouped,{}).edge,'left');
 const only={...w,appearance:{border:'none'}};W.resetGroup(only,'border');assert.equal(Object.hasOwn(only,'appearance'),false);W.resetGroup(only,'border');W.resetGroup(only,'__proto__');
 const event={bg:'#ffd400',color:'#000'},stateW={...w,appearance:{fill:'gradient',source:'custom',baseColor:'#112233',highlightTarget:'text'}};
 assert.equal(F.appearance(w).highlightTarget,'background','legacy defaults stay unchanged');
@@ -53,7 +53,7 @@ console.log('WIDGET SETTINGS PASSED: legacy, directions, sanitization, inheritan
   const look={theme:'endurance',glow:{text:true,textStrength:70},effects:{trail:true,outline:false},slant:'left',slantAngle:20,
     appearance:{source:'custom',baseColor:'#102030',lapColor:'#ff0000'},typography:{mode:'manual',valueSize:44,textSource:'custom'},fonts:{value:'inter'},
     textColor:'#ffee00',bgColor:'#102030',textSize:33,titleSize:18,titleAlign:'center',titleBold:true,showTitle:false,valueAlign:'right',valueBold:false,
-    valueItalic:true,borderMode:'custom',borderColor:'#abcdef',borderShade:20,borderWidth:3,radius:8,transparency:15,laneColorStyle:'top',
+    valueItalic:true,borderMode:'custom',borderColor:'#abcdef',borderShade:20,borderWidth:3,radius:8,transparency:15,
     numberFormat:{digits:1,units:'below',fraction:80,sign:true,clock:false}};
   const L=(o={})=>({widgets:[],laneColors:[],...o}) as any;
   const make=(type: string,lane: number|null,more={}): any=>({...g.Widgets.newWidget(type,lane,10,20),...structuredClone(more)});
@@ -93,14 +93,14 @@ console.log('WIDGET SETTINGS PASSED: legacy, directions, sanitization, inheritan
   const rule={field:'fuelpct',op:'lt',value:'20',target:'border',color:'#ffbd45',enabled:true};
   const look={theme:'endurance',themeExtras:{'nightrace:glow':true},glow:{text:true,textStrength:70},effects:{trail:true,outline:false,washFrom:'right'},slant:'left',slantAngle:20,
     appearance:{source:'custom',baseColor:'#102030'},typography:{mode:'manual',valueSize:44,iconSize:90},fonts:{value:'inter'},textColor:'#ffee00',bgColor:'#102030',textSize:33,
-    titleSize:18,showTitle:false,borderMode:'custom',borderColor:'#abcdef',borderWidth:3,radius:8,transparency:15,laneColorStyle:'top'};
+    titleSize:18,showTitle:false,borderMode:'custom',borderColor:'#abcdef',borderWidth:3,radius:8,transparency:15};
   const src=make('drecordlap',0,{...look,numberFormat:{digits:1},designRules:[rule],opt:{decimals:'3',style:'outlined',fasterColor:'#123456'}}),lay=L({widgetTheme:'heritage'});
   const st=D.saveStyle(lay,src,'Club');
   assert.deepEqual(D.cleanStyles(lay.widgetStyles),lay.widgetStyles,'reading a style again changes nothing');
   assert.deepEqual(F.pickLayout(lay).widgetStyles,lay.widgetStyles,'and it travels with the layout');
   const a=make('drecordlap',2,{opt:{decimals:'1'},typography:{iconSize:50},numberFormat:{digits:3},designRules:[{...rule,value:'5'}]});
   D.applyStyle(a,st,false,lay);
-  for(const k of ['theme','themeExtras','glow','effects','slant','slantAngle','fonts','textColor','bgColor','textSize','titleSize','showTitle','borderMode','borderColor','borderWidth','radius','transparency','laneColorStyle'])
+  for(const k of ['theme','themeExtras','glow','effects','slant','slantAngle','fonts','textColor','bgColor','textSize','titleSize','showTitle','borderMode','borderColor','borderWidth','radius','transparency'])
     assert.deepEqual(a[k],(src as any)[k],k+' is in the style');
   assert.deepEqual(a.opt,{decimals:'1',style:'outlined',fasterColor:'#123456'},'the look of its own options, not what it shows');
   assert.deepEqual([a.numberFormat.digits,a.designRules[0].value,a.typography.iconSize,a.lane],[3,'5',50,2],'never the decimals, the rules, the picture size, the lane');
@@ -121,7 +121,7 @@ console.log('WIDGET SETTINGS PASSED: legacy, directions, sanitization, inheritan
     textSize:1e9,bgColor:'red;',borderMode:'zzz',type:'drecordlap',opt:{style:'nonsense',fasterColor:'"onerror=1',decimals:'3',__proto__x:{a:1},badgeScale:{}},lane:5,designRules:[rule],title:'x'}}])[0].style;
   assert.deepEqual([bad.theme,bad.slant,bad.slantAngle,bad.bgColor,bad.borderMode,bad.textSize,bad.glow,bad.effects,bad.lane,bad.designRules,bad.title],
     [undefined,undefined,undefined,undefined,undefined,200,{textStrength:100},{trail:true},undefined,undefined,undefined]);
-  assert.deepEqual(bad.from,{theme:'classic',laneColorStyle:'full',transparency:0,radius:'',appearance:{},fonts:{}});
+  assert.deepEqual(bad.from,{theme:'classic',transparency:0,radius:'',appearance:{},fonts:{}});
   const into=make('drecordlap',0);D.applyStyle(into,{id:'x',style:bad},false,L());assert.deepEqual(into.opt,{},'a choice the widget does not have is left out');
   // a picture set, a row design and the size of the picture stay the widget's own; an older shared glow strength goes along
   const P1=make('dbestlap',0,{opt:{style:'outlined',decimals:'3'},glow:{text:true,strength:95}}),P2=make('dbestlap',1,{opt:{decimals:'1'}}),ps=D.saveStyle(L(),P1,'P');

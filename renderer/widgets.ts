@@ -1133,7 +1133,7 @@ const WidgetsLib = (function (root: any) {
   // All content previews use the same formatter as the live race. Controls keep
   // their static labels; they have no simulated hardware action.
   const sampleOf = (d: SF.WidgetKind, lane: number | null, widget: Partial<SF.Widget>) => {
-    if (!d) return '';
+    if (!d || d.gone) return '';
     if (d.button) return d.sample || d.label;
     return runtimeSample(d.type)(lane, widget);
   };
@@ -1427,22 +1427,18 @@ const WidgetsLib = (function (root: any) {
     return { x: l, y: t, w: Math.max(...list.map((g: any) => g.x + g.w)) - l, h: Math.max(...list.map((g: any) => g.y + g.h)) - t }; // any: one of them; any: one of them
   };
   // A widget's own colour wins, then its lane's colour, then the theme (an empty string means "theme").
+  // An old page that had its lane colours as a stripe (laneColorStyle, not a setting any more) keeps its neutral panels.
+  const striped = (layout: (SF.WidgetLayout & { laneColorStyle?: string }) | null | undefined) =>
+    !!layout?.laneColorStyle && layout.laneColorStyle !== 'full';
   const colorsOf = (w: SF.Widget, layout: SF.WidgetLayout | null | undefined) => {
-    const lc = (layout && layout.laneColors && w.lane !== null && w.lane !== undefined && layout.laneColors[w.lane]) || {};
-    const F = frameModule(),
-      mode = F ? F.laneStyle(w, layout) : 'full';
+    const lc =
+      (!striped(layout) && layout && layout.laneColors && w.lane !== null && w.lane !== undefined && layout.laneColors[w.lane]) || {};
+    const F = frameModule();
     if (w.type === 'clock' && w.opt?.flagColour !== false)
       return { color: 'var(--clock-green)', bg: F?.modern(w, layout) ? F.baseColour(w, layout) : w.bgColor || '' };
     if (F?.modern(w, layout)) return { color: w.textColor || '', bg: F.baseColour(w, layout) };
-    if (mode !== 'full' && def(w.type)?.perLane)
-      return { color: w.textColor || (w.bgColor ? (F.hex(w.bgColor) ? Dl.onColor(w.bgColor) : lc.text || '') : ''), bg: w.bgColor || '' };
     return { color: w.textColor || lc.text || '', bg: w.bgColor || lc.bg || '' };
   };
-  const laneBackgroundOf = (w: any, layout: SF.WidgetLayout | undefined) =>
-    // any: a widget: Number.isInteger checks its lane before it is compared and read with
-    def(w.type)?.perLane && Number.isInteger(w.lane) && w.lane >= 0 && w.lane < LANES
-      ? cssVal(layout && layout.laneColors && layout.laneColors[w.lane]?.bg)
-      : '';
   // Text styling shared by the editor and the live page. Old layouts without these
   // settings look as before (bold value). Titles are overlays, so they never move
   // the displayed value away from the mathematical centre of its widget.
@@ -1585,7 +1581,6 @@ const WidgetsLib = (function (root: any) {
     LANES,
     bbox,
     colorsOf,
-    laneBackgroundOf,
     titleOf,
     showTitleOf,
     guidesFor,

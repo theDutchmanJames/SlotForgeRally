@@ -68,7 +68,6 @@ declare namespace SF {
     valueAlign?: string;
     valueBold?: boolean;
     valueItalic?: boolean;
-    laneColorStyle?: string;
     appearanceStyle?: string;
     numberFormat?: { digits: number; units: 'beside' | 'below' | 'hidden'; fraction: number; sign: boolean; clock: boolean };
     /** it follows the layout's look */

@@ -289,7 +289,6 @@ const WidgetDesignLib = (function (root: any) {
     for (const k of ['bgColor', 'borderColor']) if (F.hex(raw[k]) || raw[k] === '') out[k] = F.hex(raw[k]) || '';
     if (typeof raw.showTitle === 'boolean') out.showTitle = raw.showTitle;
     if (F.MODES.includes(raw.borderMode)) put('borderMode', raw.borderMode);
-    put('laneColorStyle', word(raw.laneColorStyle));
     out.type = typeof raw.type === 'string' && /^\w{1,40}$/.test(raw.type) ? raw.type : '';
     // (only plain values; applyLook takes the options the kind of widget has, and of a list only its own choices)
     out.opt = Object.fromEntries(
@@ -306,7 +305,6 @@ const WidgetDesignLib = (function (root: any) {
     const f = raw.from;
     out.from = {
       theme: word(f.theme) || 'classic',
-      laneColorStyle: word(f.laneColorStyle) || 'full',
       transparency: Number(within(f.transparency, 0, 100)) || 0,
       radius: within(f.radius, 0, 50) ?? '',
       appearance: F.cleanAppearance(f.appearance),
