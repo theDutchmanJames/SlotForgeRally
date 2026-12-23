@@ -8,4 +8,4 @@ chmod 755 "$CUSTOM_FPM_PATH"
 export CUSTOM_FPM_PATH
 bash /pack.sh deb deb
 dpkg-deb -I /tmp/dist/*.deb
-dpkg-deb -c /tmp/dist/*.deb | awk '{print $1,$2,$6}' | grep -E 'sandbox|slotforge-rally$|\.desktop|16x16|app.asar'
+dpkg-deb -c /tmp/dist/*.deb | grep -E 'sandbox|slotforge-rally$|\.desktop|16x16|app.asar'

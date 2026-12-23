@@ -75,7 +75,7 @@ T=/full/path/to/linux-tools
 docker run --rm --network none --memory 4g --cpus 2 -v "$S:/src:ro" -v "$S/node_modules:/work/node_modules:ro" -v "$T/electron:/electron:ro" -v "$T/appimage-tools:/tools:ro" -v "$T/out:/out" -v "$S/tools/linux/pack.sh:/pack.sh:ro" electronuserland/builder:20 bash /pack.sh AppImage AppImage
 ```
 
-On Windows write `T` with its drive (`C:/…`). For the .deb, which takes some ten minutes, add the two mounts of fpm and start the other script:
+On Windows write `T` with its drive (`C:/…`). For the .deb, which takes ten to twenty minutes, add the two mounts of fpm and start the other script:
 
 ```text
 docker run --rm --network none --memory 4g --cpus 2 -v "$S:/src:ro" -v "$S/node_modules:/work/node_modules:ro" -v "$T/electron:/electron:ro" -v "$T/appimage-tools:/tools:ro" -v "$T/fpm:/fpm:ro" -v "$T/out:/out" -v "$S/tools/linux/pack.sh:/pack.sh:ro" -v "$S/tools/linux/deb.sh:/deb.sh:ro" electronuserland/builder:20 bash /deb.sh
