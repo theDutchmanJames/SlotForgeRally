@@ -317,7 +317,7 @@ const Help = (() => {
             <li>Click a driver for the runs, the stage wins, the best time per stage and every rally.</li>
             <li><b>Retire</b> somebody who stops: the results stay, but you are not asked about them again. <b>Merge with another driver…</b> joins two cards of the same person.</li>
             <li><b>Import a club list</b> reads a CSV file with Name, Nickname, Callsign and Country. Names you already have are skipped.</li>
-            <li><b>Progress</b> on the card shows the best and the average time per month on every stage, in rallies and in practice.</li>
+            <li><b>Progress</b> on the card shows the best and the average time per month on every stage, in rallies and in practice. Choose one car or class there: with <b>All cars</b> a month with a slower car looks slower.</li>
           </ul>`
         },
         {
