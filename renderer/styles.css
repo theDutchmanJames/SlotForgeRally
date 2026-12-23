@@ -7116,6 +7116,9 @@ html #canvas .lt-bad{outline:2px dashed #e0a800;outline-offset:2px}
 .lt-warn code{padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent);font:600 12px 'SF Roboto Mono',Consolas,monospace}
 html .lt-warn .lt-pick{min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--accent-text,var(--accent));font:600 12.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;text-decoration:underline}
 /* who uses a layout: on the cards, and a chip beside Saved */
+/* a widget of a lap race in the editor: its name and that it is not in Rally */
+.lw-gone{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:4px;overflow:hidden;border:1px dashed color-mix(in srgb,var(--ink) 45%,transparent);border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink);font:600 13px/1.2 'SF Inter',sans-serif;text-align:center}
+.lw-gone small{color:var(--muted);font-weight:400}
 .lt-usedline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}
 .lt-usedline:empty{display:none}
 .lt-usedline b{color:var(--ink);font-weight:600}

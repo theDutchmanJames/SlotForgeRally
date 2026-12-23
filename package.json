@@ -90,6 +90,7 @@
     "test:home:electron": "node tools/node-ts.cts tools/qa/home-electron.cts",
     "test:rally-setup:electron": "node tools/node-ts.cts tools/qa/rally-setup-electron.cts",
     "test:leave-pages:electron": "node tools/node-ts.cts tools/qa/leave-pages-electron.cts",
+    "test:old-widgets:electron": "node tools/node-ts.cts --electron tools/qa/old-widgets-electron.cts",
     "test:same-pictures:electron": "node tools/node-ts.cts tools/qa/same-pictures-electron.cts",
     "test:rally-guard:electron": "node tools/node-ts.cts tools/qa/rally-guard-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",

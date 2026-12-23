@@ -30,7 +30,7 @@ function fitEach(ed: SF.LayoutEditing, list: HTMLElement[]) {
   for (const el of list) {
     const w = ed.draft.widgets[Number(el.dataset.i)],
       val = el.querySelector(':scope > .lw-val');
-    if (!w || !val) continue;
+    if (!w || !val || notInRally(Widgets.def(w.type))) continue;
     if (w.opt?.composition || w.type === 'racechart')
       val.innerHTML = previewOf(Widgets.def(w.type), {
         ...w,
@@ -1645,7 +1645,10 @@ function editorPreviewContext(ed: SF.LayoutEditing) {
     play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null // (2.4.0, "Try It": the sample race on the canvas, when it plays)
   };
 }
+// a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
+const notInRally = (def?: SF.WidgetKind) => !!def && def.palette === false && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered();
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
+  if (notInRally(def)) return `<span class="lw-gone"><b>${esc(def.label)}</b><small>not in Rally</small></span>`;
   return Widgets.sampleOf(def, w.lane, {
     ...w,
     ...(state.editing?.draft?.kind === 'row' ? { rowCell: true } : {}),
