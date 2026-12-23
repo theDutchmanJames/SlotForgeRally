@@ -219,6 +219,14 @@ if (!process.versions.electron) {
           `const e=(await api.list('events')).at(-1);await api.rallyEventRemove({saveKey:'qa-round',eventId:e.id});localStorage.clear();if(typeof closeForm==='function')closeForm();`
         );
 
+        // the button of the lights opens the page Live Screens, not the second screen of the lap race
+        const windows = () => require('electron').BrowserWindow.getAllWindows().length as number,
+          open = windows();
+        await run(`HomePage.statusGo('live');`);
+        await until(() => run(`return state.tab==='live'&&!!document.querySelector('#view [class*="ls-"]');`), 'the page Live Screens');
+        await wait(500);
+        assert.equal(windows(), open, 'no other window');
+        await home();
         // ---- small and odd rallies: one car on one stage next month; last week, never finished; every car withdrawn; no stages ----
         const pageNow = (await run(`return Date.now();`)) as number, // (the clock of the page was set)
           day = (n: number) => new Date(pageNow + n * 864e5).toISOString().slice(0, 10);

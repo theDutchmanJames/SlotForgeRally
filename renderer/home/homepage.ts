@@ -636,9 +636,13 @@ const HomePageLib = (function (root: any) {
     if (root.PracticeRun?.start) return root.PracticeRun.start({ ...p });
     await Dialog.alert('The practice screen is not in this version yet. In a rally, every stage can have practice laps before the timed run.', { title: 'Practice run' }); // prettier-ignore
   }
+  function liveScreens() {
+    state.tab = 'live'; // (the page Live Screens; api.liveOpen is the second screen of the lap race)
+    return again();
+  }
   /** a button of the checks: where it is put right */
   function statusGo(go: string): boolean {
-    if (go === 'live') void api.liveOpen();
+    if (go === 'live') void liveScreens();
     else if (go === 'event') void (data?.scene ? openEvent(data.scene.event.id) : newRally());
     else if (go === 'newrally') void newRally();
     else if (go === 'rulebook') void RallySetup.open({ sub: 'rulebooks' });
@@ -655,7 +659,7 @@ const HomePageLib = (function (root: any) {
   }
   function shortcut(key: string) {
     const to = C.SHORTCUTS.find((s: SF.HomeShortcut) => s.key === key)?.to;
-    if (key === 'live') return void api.liveOpen();
+    if (key === 'live') return void liveScreens();
     if (!to) return;
     if (to.results) return void RallyResults.open({ page: to.results as 'standings' });
     Object.assign(state, { tab: to.tab, ...(to.sub ? { sub: to.sub } : {}), ...(to.settingsSub ? { settingsSub: to.settingsSub } : {}) });
