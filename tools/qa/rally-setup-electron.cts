@@ -366,6 +366,20 @@ if (!process.versions.electron) {
         assert.equal(Object.keys((await stored()).runOrders).length, 1);
         await click('[data-in="view.rotation"][data-v="group"]');
         await shots('9-rotation-by-group');
+        // a break: everything after it moves
+        const over = () => run(`const e=EventDesk.session().hall.event();return RallyRotation.slotTimes(e,e.rotation.slots,EventDesk.session().hall.cfg()).startWall;`); // prettier-ignore
+        const until0 = await over();
+        await click('[data-do="breaks"]');
+        await click('dialog[open] [data-do="more"]');
+        await type('[data-in="name|0"]', 'Dinner');
+        await type('[data-in="min|0"]', '40');
+        await shots('9-breaks');
+        await click('[data-do="ok"]');
+        await closed();
+        await has('Dinner · 40 min after slot');
+        assert.equal((await over()) - until0, 40 * 60000);
+        await click('[data-in="view.rotation"][data-v="slot"]');
+        await shots('9-rotation-with-a-break');
         await click('[data-do="print-groups"]');
         await click('[data-do="ok"]');
         await has('saved:');
@@ -381,6 +395,26 @@ if (!process.versions.electron) {
           await ok();
           console.log(`PDF ${name} ${pdf(`Spring Stages ${name}.pdf`)}`);
         }
+        // ---- laps and direction of a stage, in this rally only ----
+        await click('[data-do="page"][data-id="dashboard"]');
+        await click('[data-do="stages"]');
+        await click('[data-do="stage-use"][data-id="4"]');
+        await click('[data-in="way"][data-v="back"]');
+        await shots('8-laps-and-direction');
+        await click('dialog.ru-small [data-do="ok"]');
+        await has('(reverse)');
+        await shots('8-stages');
+        await click('dialog.ru-mid [data-do="ok"]');
+        await closed();
+        e = await stored();
+        assert.deepEqual([e.stages[4].use, e.stages[4].name.endsWith(' (reverse)'), e.groups.length], [{ reversed: true }, true, 4]);
+        // ---- the entry fee ----
+        await run(`await EventDesk.overrides({...RallyRecords.flat(EventDesk.session().hall.event().overrides),'entries.fee':true});`);
+        await click('[data-do="page"][data-id="checkin"]');
+        await click('[data-do="paid"]');
+        await has('Fee not paid', 'Paid');
+        assert.equal((await stored()).entries.filter((x: Any) => x.paid).length, 1);
+        await shots('7-check-in-fee');
         // ---- parc fermé ----
         await click('[data-do="page"][data-id="parc"]');
         await has('Parc fermé is off');
@@ -454,6 +488,20 @@ if (!process.versions.electron) {
         await run(`await RallySetup.open({eventId:${q(id)}});await new Promise(r=>setTimeout(r,800));`);
         await has('Spring Stages', 'To the stages', 'Before the first car');
         await shots('12-dashboard-started');
+        // (as the first call does it: from now on an entry is a late one)
+        await run(`await EventDesk.change((e,who)=>RallyEvent.start(e,who));`);
+        // ---- a driver who enters again: the choice of stages, and the old car withdrawn ----
+        await click('[data-do="page"][data-id="entries"]');
+        const old = (await stored()).entries.find((x: Any) => x.driverId === 'mila-bos');
+        await click(`[data-do="again"][data-id="${old.entryId}"]`);
+        await has('again', 'Withdraw it', 'Runs it', 'Missed');
+        await click('[data-in="miss|2"][data-v="yes"]');
+        await shots('12-enter-again');
+        await click('dialog[open] [data-do="ok"]');
+        await closed();
+        e = await stored();
+        const newer = e.entries.filter((x: Any) => x.driverId === 'mila-bos');
+        assert.deepEqual([newer.length, newer[0].checkIn, newer[1].checkIn, newer[1].late.missed], [2, 'wd', 'in', [2]]);
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('RALLY SETUP PASS');
         clearTimeout(timer);
