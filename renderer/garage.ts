@@ -420,12 +420,7 @@ const GarageLib = (function (root: any) {
       'Add the stages of your hall: what a car drives there, and how long it is. Records are kept per stage and class.',
       'Add a stage'
     ],
-    teams: [
-      'team',
-      'No teams yet',
-      "A team is two or more drivers. Their points add up in the team table of a championship.",
-      'Add a team'
-    ]
+    teams: ['team', 'No teams yet', 'A team is two or more drivers. Their points add up in the team table of a championship.', 'Add a team']
   };
   function emptyHtml(e: string, o: { searching?: string; filtered?: string; plural?: string } = {}) {
     if (o.searching)

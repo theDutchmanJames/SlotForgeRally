@@ -120,6 +120,11 @@ if (!process.versions.electron) {
           await set('[data-f="ownMax"]', true);
           await set('[data-f="max"]', '95');
           await set('[data-f="code"]', 'q-x');
+          // (leaving with a change that is not saved: asked first, and Keep editing keeps it)
+          await run(`[...document.querySelectorAll('#subtabs button')].find(b=>/Drivers/.test(b.textContent)).click();`);
+          await until(() => run(`return [...document.querySelectorAll('dialog[open] button')].some(b=>/Keep editing/.test(b.textContent));`), 'the question about unsaved changes');
+          await run(`[...document.querySelectorAll('dialog[open] button')].find(b=>/Keep editing/.test(b.textContent)).click();await new Promise(r=>setTimeout(r,300));`);
+          assert.deepEqual(await run(`return [state.sub,document.querySelector('[data-f="max"]').value];`), ['tracks', '95']);
           await click('[data-do="save"]');
           await there('.gx-card');
           const saved = await run(`return (await api.list('tracks')).find(t=>t.id==='${quarry}');`);

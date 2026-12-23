@@ -34,7 +34,13 @@ const StageSourcesLib = (function (root: any) {
   }
   // records of the Database as stages, in their order (a record without rally fields is a lap loop; 'yes', the length and the scale are read by RallyRecords)
   const fromRecords = (list: readonly unknown[]) =>
-    list.map((r, i) => (typeof RallyRecords !== 'undefined' ? RallyRecords.stageOf(r as Record<string, unknown>, i + 1) : S.clean(r as Partial<SF.RallyStage>, i + 1))).sort((a, b) => a.stage - b.stage);
+    list
+      .map((r, i) =>
+        typeof RallyRecords !== 'undefined'
+          ? RallyRecords.stageOf(r as Record<string, unknown>, i + 1)
+          : S.clean(r as Partial<SF.RallyStage>, i + 1)
+      )
+      .sort((a, b) => a.stage - b.stage);
   const colourOf = (s: Pick<SF.RallyStage, 'stage' | 'colour'>) =>
     /^#[0-9a-f]{6}$/i.test(s.colour || '') ? s.colour! : COLOURS[(s.stage - 1) % COLOURS.length];
   const beams = (s: SF.RallyStage) => Virtual.beams(s);

@@ -204,7 +204,9 @@ test('the section: Statistics under Racing in the Database, its pages, its links
     book = code('renderer/database/recordbookview.js'),
     viewer = code('renderer/database/viewer.js'),
     html = code('renderer/index.html');
-  assert.ok(has(basics, "['statistics', 'Statistics']") && has(basics, "if (state.sub === 'statistics') return renderStatistics(box);"));
+  // (SlotForge Rally, WP7b) Statistics in the list is the page of the rally (renderer/library/); the lap-race view below stays until WP10
+  assert.ok(has(basics, "['statistics', 'Statistics']") && has(basics, 'if (Lib?.has(state.sub)) {'));
+  assert.ok(has(view, "return LibraryPages.go('statistics', { kind, id });"), 'every link to statistics opens that page');
   assert.ok(html.indexOf('clubstats.js') > -1 && html.indexOf('database/statisticsview.js') < html.indexOf('"database.js"'));
   assert.ok(
     html.indexOf('database/recordbookview.js') < html.indexOf('database/statisticsview.js'),
@@ -215,7 +217,7 @@ test('the section: Statistics under Racing in the Database, its pages, its links
   assert.ok(has(view, 'const prev = stView.trail.pop();'), '(2.6.1) Back goes to the page a link was followed from');
   assert.ok(has(view, 'box.onclick = onClick;'), 'the driver page sets its own clicks: the other pages put theirs back');
   assert.ok(!view.includes('Time Token'), 'no Time Token Sessions (SlotForge Rally)');
-  assert.ok(has(book, "openStatistics('drivers', id, 'results')"), 'a driver in the Record Book opens their statistics');
+  assert.ok(has(book, "openStatistics('drivers', id)"), 'a driver in the Record Book opens their statistics');
   assert.ok(has(book, "${esc(o.backLabel || 'Record book')}"));
   assert.ok(has(viewer, 'return openStatistics(statsKind, item.id);'));
   assert.ok(has(code('renderer/database/manager.js'), "if (e === 'tracks' && state.focusTrack) {"));

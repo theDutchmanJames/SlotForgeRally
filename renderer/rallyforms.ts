@@ -251,7 +251,13 @@ const RallyFormsLib = (function (root: any) {
         });
       return `${rows.length ? `<div class="wrap"><table class="fields rf-table">${head}${rows.join('')}</table></div>` : '<p class="muted">No entries yet.</p>'}${button('more', 'Add an entry')}`; // prettier-ignore
     }
-    const WORD: Record<string, string> = { firstRallied: 'first rallied', rearAxleMm: 'rear axle', noMagnet: 'magnet', motorInline: 'inline motor', rtr: 'ready to run' };
+    const WORD: Record<string, string> = {
+      firstRallied: 'first rallied',
+      rearAxleMm: 'rear axle',
+      noMagnet: 'magnet',
+      motorInline: 'inline motor',
+      rtr: 'ready to run'
+    };
     const classes = (): SF.RallyClass[] => list(now.get('classes'));
     function planHtml(): string {
       const e = started ? (o.item as Any) : Rec.eventDraft(draft(), refs),
