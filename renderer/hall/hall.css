@@ -257,6 +257,10 @@ img.ra-m{display:block;flex:none;width:16px;height:16px;object-fit:contain}
 
 /* ===== focused stage ===== */
 .rh-fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.rh-lanes{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel);flex:none}
+.rh .rh-lanes button{display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.rh .rh-lanes button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.rh-lanes i{width:7px;height:7px;border-radius:50%;background:var(--rs)}
 .rh-gsel{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel);flex-wrap:wrap}
 .rh-gsel button{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:7px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .rh-gsel .rh-st-tile{width:18px;height:18px;font-size:13px;border-radius:5px}

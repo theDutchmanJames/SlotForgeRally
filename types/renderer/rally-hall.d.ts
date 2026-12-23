@@ -144,7 +144,9 @@ declare namespace SF {
     event: RallyEvent;
     cfg: RallyCfg;
     cfgOf(stage: number): RallyStageCfg;
+    /** one desk per stage; two cars at once: the lane that is chosen (lanes() has both) */
     view: RallyHallView;
+    lanes?(stage: number): RallyHallDeskView[];
     results: RallyResult[];
     standings: RallyStandings;
     where: RallyWhereNow[];

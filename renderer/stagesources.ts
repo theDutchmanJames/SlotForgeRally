@@ -87,12 +87,25 @@ const StageSourcesLib = (function (root: any) {
   }
   const same = (a: SF.RallyRoleAt, b: SF.RallyRoleAt) => a.role === b.role && (a.lane || 0) === (b.lane || 0);
 
+  const twoCars = (s: SF.RallyStage) => s.type === 'crossover' && s.crossoverMode === 'parallel';
+  // two cars at once, and both lanes on one group of pins of the device (or a device without groups): one set of lights, one relay
+  function oneForBoth(s: SF.RallyStage, src: SF.StageSource, get: Find): boolean {
+    if (!twoCars(s)) return false;
+    const at = [1, 2].map(lane => src.roles.find(r => r.role === 'lap' && r.lane === lane && r.device === src.device)),
+      inputs = get(src.device)?.inputs(s);
+    if (!inputs || !at[0] || !at[1]) return false;
+    const group = (r: SF.StageRole) => inputs.find(i => i.id === r.input)?.group || '';
+    return group(at[0]) === group(at[1]);
+  }
+
   // The stage as its source makes it. A lap counter needs a flying start, and what gives the lights, the power and the marshal's button is the source.
-  function apply(s: SF.RallyStage, src: SF.StageSource | null, facts?: SF.DeviceFacts | null): SF.RallyStage {
+  // (two cars at once need start lights per lane: a device with one set for both leaves them to the screen)
+  function apply(s: SF.RallyStage, src: SF.StageSource | null, facts?: SF.DeviceFacts | null, get?: Find): SF.RallyStage {
     if (!src) return s;
+    const lights = src.outputs?.lights && !(get && oneForBoth(s, src, get));
     const out: SF.RallyStage = {
       ...s,
-      lightsBy: src.outputs?.lights ? 'board' : s.lightsBy === 'board' ? 'software' : s.lightsBy,
+      lightsBy: lights ? 'board' : s.lightsBy === 'board' ? 'software' : s.lightsBy,
       powerRelay: !!src.outputs?.power,
       marshalButton: !!src.outputs?.marshal,
       keyboard: facts ? facts.inputs === 'next' : s.keyboard
@@ -186,7 +199,7 @@ const StageSourcesLib = (function (root: any) {
     }
 
     if (f) {
-      const start = o.startType || startOf(apply(s, src, f));
+      const start = o.startType || startOf(apply(s, src, f, get));
       if (Facts.needsFlying(f, start) && !why(out))
         say('bad', 'needsFlying', `${Facts.the(f)} cannot run a ${START[start]}: this stage needs a flying start`);
       if (src.outputs?.lights && !f.lights) say('bad', 'noLights', `${Facts.the(f)} has no start lights`);
@@ -220,7 +233,7 @@ const StageSourcesLib = (function (root: any) {
   ): SF.StageHardware {
     const src = sourceOf(s, settings),
       device = src ? get(src.device) : null,
-      stage = apply(s, src, device?.facts),
+      stage = apply(s, src, device?.facts, get),
       issues = check(s, src, { stages: list, settings, get, startType: startOf(stage) });
     if (src && !issues.some(i => i.level === 'bad'))
       for (const id of devicesOf(src)) {
@@ -296,7 +309,7 @@ const StageSourcesLib = (function (root: any) {
     if (d.facts.inputs === 'lapLine') {
       const lanes = free.filter(i => !i.role);
       best = need.filter(r => r.role === 'lap').flatMap((r, i) => (lanes[i] ? [give(r, lanes[i])] : []));
-    } else
+    } else {
       for (const g of new Set(free.map(i => i.group || ''))) {
         const mine = free.filter(i => (i.group || '') === g),
           got = need.flatMap(r => {
@@ -306,6 +319,18 @@ const StageSourcesLib = (function (root: any) {
           button = mine.find(i => i.role === 'marshal');
         if (got.length > best.filter(r => r.role !== 'marshal').length) best = button ? [...got, give({ role: 'marshal' }, button)] : got;
       }
+      // (two cars at once, and no group with both lanes: a lap line of one lane from one group for each)
+      if (twoCars(s) && !best.length) {
+        const lines = free.filter((i, n) => i.group && i.role === 'lap' && !i.lane && free.findIndex(x => x.group === i.group && x.role === 'lap') === n).slice(0, 2), // prettier-ignore
+          buttons = lines.map(i => free.find(x => x.group === i.group && x.role === 'marshal'));
+        if (lines.length === 2) {
+          best = lines.map((i, n) => give({ role: 'lap', lane: (n + 1) as SF.RallyLane }, i));
+          buttons.forEach(
+            (b, n) => b && best.push(give({ role: 'marshal', ...(buttons[0] && buttons[1] ? { lane: (n + 1) as SF.RallyLane } : {}) }, b))
+          );
+        }
+      }
+    }
     const call = d.facts.inputs === 'lapLine' && best.length ? free.find(i => i.role === 'marshal') : undefined;
     return call ? [...best, give({ role: 'marshal' }, call)] : best;
   }
@@ -361,7 +386,7 @@ const StageSourcesLib = (function (root: any) {
   // The stage as an evening runs it: as its source makes it. One that nothing times is timed by hand, with the lights on the screen.
   function forHall(s: SF.RallyStage, settings: Settings, get: Find = registry().get): SF.RallyStage {
     const src = sourceOf(s, settings);
-    return apply(s, src || { device: Keys.ID, roles: [] }, src ? get(src.device)?.facts : Facts.of(Keys.ID));
+    return apply(s, src || { device: Keys.ID, roles: [] }, src ? get(src.device)?.facts : Facts.of(Keys.ID), get);
   }
   // Every stage bound to its device. The caller gives its clock and takes crossing(), status() and notice(); it hands on the engine's commands, what the
   // desks do (for the virtual hall) and a tick at least every 50 ms. The stages it runs must be the ones of forHall(): stages of this object.

@@ -277,6 +277,7 @@ const Help = (() => {
             <li>A stage has a <b>name</b>, a <b>length</b> and a <b>type</b>. <b>Lap loop</b>: a number of laps on one lane. <b>Point-to-point</b>: from a start beam to a finish beam, such as a hillclimb. <b>Two-lane crossover</b>: one lap is both lanes. <b>Long loop</b>: one lap that takes minutes.</li>
             <li><b>Start &amp; finish</b>: a standing or a flying start, and where the clock stops. <b>Sensors</b>: what times the stage, and any split beams between.</li>
             <li><b>Max time</b> and <b>Other rules</b>: only when this stage differs from the rulebook. A stage that takes two minutes to drive needs more than the standard 120 seconds.</li>
+            <li><b>Two cars, a lane each</b> on a two-lane stage: in <b>Hall Control</b> the desk has a button for each lane, and <kbd>Ctrl</kbd> with the number of the stage changes over. For start lights and power per lane give each lane its own group of pins on the <b>Rally board</b>: choose the same stage for two groups. With one group for both lanes the lights are on the screen.</li>
             <li>Give the length along the slot, in metres. With it and the scale the app can work out the speed.</li>
             <li><b>Artwork</b>: a colour, a code of two or three letters, a picture and a map for the screens.</li>
             <li>When you change the laps, the type or the start, the stage gets new records. The old ones stay in the Record Book.</li>

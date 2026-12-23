@@ -170,6 +170,9 @@ declare namespace SF {
   }
   interface RallyFrameStage {
     stage: number;
+    /** two cars at once: the lane this is about, and (on the stage itself) both lanes */
+    lane?: RallyLane;
+    lanes?: RallyFrameStage[];
     id: string;
     name: string;
     colour: string;

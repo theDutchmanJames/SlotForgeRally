@@ -58,7 +58,7 @@ const StageDeskLib = (function (root: any) {
   const lateText = (d: Desk) => (d.late?.amber && d.group ? `group ${d.group} ${T.late(d.late.min)} late` : '');
   function firstRun(sc: Scene, stage: number): string {
     const s = sc.cfgOf(stage).stage;
-    return s.startFinish ? (s.splits ? T.plural(s.splits, 'split') : '1 run') : s.type === 'crossover' ? T.plural(s.laps, 'double lap') : T.plural(s.laps, 'lap'); // prettier-ignore
+    return s.startFinish ? (s.splits ? T.plural(s.splits, 'split') : '1 run') : s.type === 'crossover' && s.crossoverMode !== 'parallel' ? T.plural(s.laps, 'double lap') : T.plural(s.laps, 'lap'); // prettier-ignore
   }
   const side = (a: string, b: string, digits = false) => `${esc(a)}<br>${digits ? `<span class="rh-num">${esc(b)}</span>` : esc(b)}`;
   function pointWord(key: string, sc: Scene, stage: number): string {
@@ -387,6 +387,14 @@ const StageDeskLib = (function (root: any) {
       .map(c => `<button type="button" class="${capClass(c, focus)}" data-cap="${c.id}"${c.enabled ? '' : ' disabled'}><span>${esc(c.label)}</span><small><kbd>${esc(c.key)}</kbd></small></button>`)
       .join('')}</div>`; // prettier-ignore
 
+  // two cars at once: which lane the desk shows, and what the other one does (Ctrl and the number of the stage again changes over too)
+  function lanesHtml(sc: Scene, stage: number): string {
+    const both = sc.lanes?.(stage) || [],
+      now = deskOf(sc, stage).lane;
+    if (both.length < 2) return '';
+    return `<span class="rh-lanes" role="group" aria-label="Which lane">${both.map(d => { const e = sc.entry(d.entryId); return `<button type="button" class="${T.stateClass(d.state)}" data-lane="${d.lane}" aria-pressed="${d.lane === now}" title="Lane ${d.lane}: ${esc(T.stateWord(d.state))}${e ? ` · ${e.no} ${esc(T.nameOf(e))}` : ''} (Ctrl ${stage} changes the lane)"><i></i>Lane ${d.lane}</button>`; }).join('')}</span>`; // prettier-ignore
+  }
+
   // ---- the desk as text ----
   type Parts = Record<'head' | 'band' | 'car' | 'clock' | 'mini' | 'facts' | 'say', string>;
   function parts(stage: number, sc: Scene): Parts {
@@ -402,7 +410,7 @@ const StageDeskLib = (function (root: any) {
       first = sc.entry(w.next2[0]);
     const none = n && first ? `No car on the stage. Slot ${n.slot} at ${T.hm(n.startWall)}: group ${n.group}, ${first.no} ${T.nameOf(first)} first.` : first ? `No car on the stage. ${first.no} ${T.nameOf(first)} is next.` : 'No car on the stage.'; // prettier-ignore
     return {
-      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(sc.cfgOf(stage)))}</small></span><span class="rh-fk"><span>focus <kbd>Ctrl ${stage}</kbd></span>${stage <= 5 ? `<span>timing <kbd>F${stage}</kbd></span>` : ''}</span>`,
+      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(sc.cfgOf(stage)))}</small></span>${lanesHtml(sc, stage)}<span class="rh-fk"><span>focus <kbd>Ctrl ${stage}</kbd></span>${stage <= 5 ? `<span>timing <kbd>F${stage}</kbd></span>` : ''}</span>`,
       band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>`,
       car: e
         ? `${T.face(sc.photo(e.driverId))}<span class="rh-who"><b>${T.plate(e.no)}<span>${esc(T.nameOf(e))}</span></b><small>${esc(T.carOf(e))} ${T.badge(sc.event, e.classId)}</small></span>`
@@ -480,7 +488,7 @@ const StageDeskLib = (function (root: any) {
     const start = { standing: `Standing start · ${T.plural(cfg.run.lights.reds, 'red')}, then green`, flying: 'Flying start · first crossing', power: 'Start on power', manual: 'By hand' }[cfg.run.startType]; // prettier-ignore
     const by = [w.marshal.now, w.marshal.next].map(sc.entry).filter(x => !!x).map(x => `${x.no} ${T.nameOf(x)}`); // prettier-ignore
     return {
-      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(cfg))}${rec ? ` · record ${mono(T.time(rec.us, how))}` : ''}</small></span><span class="rh-r">${w.group ? `<span class="rh-chip">Group ${esc(w.group)} · car ${Math.min(w.of, w.done + 1)} of ${w.of}</span>` : ''}${practice ? `<span class="rh-chip">Practice done · ${mono(practice)}</span>` : ''}</span>`,
+      head: `${T.tile(s, 'lg')}<span class="rh-nm"><b>${esc(s.name)}</b><small>${esc(T.stageText(cfg))}${rec ? ` · record ${mono(T.time(rec.us, how))}` : ''}</small></span>${lanesHtml(sc, stage)}<span class="rh-r">${w.group ? `<span class="rh-chip">Group ${esc(w.group)} · car ${Math.min(w.of, w.done + 1)} of ${w.of}</span>` : ''}${practice ? `<span class="rh-chip">Practice done · ${mono(practice)}</span>` : ''}</span>`,
       band: `<b>${esc(b.title)}</b><small>${b.sub}</small><span class="rh-k">${b.side}</span>`,
       car: e
         ? `${T.face(sc.photo(e.driverId))}<div><b>${T.plate(e.no)}${esc(T.nameOf(e))}</b><small>${esc(T.carOf(e))} ${T.badge(sc.event, e.classId)}${standing?.pos ? ` overall ${/^\d/.test(standing.label) ? 'P' : ''}${esc(standing.label)} now` : ''}</small></div>`

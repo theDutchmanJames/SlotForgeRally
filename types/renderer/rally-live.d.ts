@@ -149,6 +149,8 @@ declare namespace SF {
   /** a command of a Director page, after the server checked it */
   interface RallyPhoneCommand {
     stage: number;
+    /** two cars at once: whose desk */
+    lane?: RallyLane;
     /** several of one button: 'skip', 'next' */
     commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'rulePenalty' | 'acceptCard' | 'refuseCard')[];
     args: {

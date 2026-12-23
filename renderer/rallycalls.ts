@@ -168,8 +168,10 @@ const RallyCallsLib = (function (root: any) {
       held: Item[] = [];
     const by = () => String(set.driverBy || 'name');
     const dp = () => Number((set as { spokenDecimals?: number }).spokenDecimals) || 2;
-    const busy = (f: Frame) => f.stages.filter(s => !['Idle', 'Closed'].includes(s.state)).length;
-    const counting = (f: Frame) => f.stages.some(s => s.state === 'Countdown');
+    // (two cars on one stage: each lane by itself)
+    const desksOf = (f: Frame) => f.stages.flatMap(s => s.lanes || [s]);
+    const busy = (f: Frame) => desksOf(f).filter(s => !['Idle', 'Closed'].includes(s.state)).length;
+    const counting = (f: Frame) => desksOf(f).some(s => s.state === 'Countdown');
     // a call of a stage says which one, unless its sentence does already
     function withStage(id: string, f: Frame, stage: number): SF.AudioSet {
       const say = stage > 0 && (cfg.prefix === 'always' || (cfg.prefix === 'auto' && busy(f) > 1)),
@@ -240,7 +242,7 @@ const RallyCallsLib = (function (root: any) {
       for (const [id, c] of Object.entries(b.cars)) {
         const p = a.cars[id];
         if (!p) continue;
-        const now = f.stages.find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
+        const now = desksOf(f).find(s => s.run?.entryId === id && s.state !== 'Idle')?.stage ?? 0,
           say = (call: string, stage: number, more: Vars = {}) => tell(call, { ...stageVars(f.stages.find(s => s.stage === stage)), ...carVars(f, id, by()), ...more }, stage, f); // prettier-ignore
         if (c.puncture && c.puncture.stage !== p.puncture?.stage) say('rpuncture', c.puncture.stage);
         if (c.fuel && p.fuel?.dry && p.fuel.l > 0 && c.fuel.l === 0) say('rdry', c.fuel.used?.stage ?? now);
@@ -283,8 +285,8 @@ const RallyCallsLib = (function (root: any) {
       }
       // (the first look, or another event: nothing is news)
       if (!old || old === f || old.event.id !== f.event.id) return;
-      for (const s of f.stages) {
-        const b = old.stages.find(x => x.stage === s.stage);
+      for (const s of desksOf(f)) {
+        const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane);
         if (!b || b.change.n === s.change.n) continue;
         const v = { ...stageVars(s), ...carVars(f, s.run?.entryId, by()) };
         if (s.change.kind === 'closed') tell('rclosed', stageVars(s), s.stage, f);

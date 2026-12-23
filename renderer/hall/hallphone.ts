@@ -8,9 +8,14 @@ const HallPhoneLib = (function (root: any) {
   const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   type Session = ReturnType<typeof HallRunLib.create>;
   const BY = 'Director (phone)';
-  function run(session: Session | null, c: SF.RallyPhoneCommand, callAgain: (stage: number) => void = () => {}): SF.LiveAnswer {
+  function run(
+    session: Session | null,
+    c: SF.RallyPhoneCommand,
+    callAgain: (stage: number, entryId: string | null) => void = () => {}
+  ): SF.LiveAnswer {
     if (!session) return { ok: false, error: 'No rally is open in Hall Control.' };
-    const d = session.hall.desk(c.stage)?.data;
+    // (two cars at once: the lane the phone shows, or else the one of Hall Control)
+    const d = (session.hall.desk(c.stage, c.lane) || session.desk(c.stage))?.data;
     if (!d) return { ok: false, error: `This rally has no stage ${c.stage}.` };
     const name = c.commands[0],
       a = c.args;
@@ -32,7 +37,7 @@ const HallPhoneLib = (function (root: any) {
     switch (name) {
       case 'callAgain':
         if (d.state !== 'CarCalled') return { ok: false, error: 'No car is called to this stage now.' };
-        callAgain(c.stage);
+        callAgain(c.stage, d.entryId);
         return { ok: true };
       case 'penalty':
         return answer(session.take(session.hall.correct(runId, { kind: 'penalty', value: { sec: a.sec, label: a.reason }, reason: a.reason }, ctx))); // prettier-ignore
@@ -46,7 +51,7 @@ const HallPhoneLib = (function (root: any) {
       case 'typeOther':
         return answer(session.take(session.hall.typeTimes([{ entryId: a.entryId!, stage: c.stage, us: a.us! }], a.from!, a.reason!, ctx)));
     }
-    const o = c.commands.reduce<SF.RallyDeskOutput | null>((was, x, i) => (was?.error ? was : session.command(c.stage, x as SF.RallyCommandName, i ? {} : (a as SF.RallyCommandArgs), BY)), null)!; // prettier-ignore
+    const o = c.commands.reduce<SF.RallyDeskOutput | null>((was, x, i) => (was?.error ? was : session.command(c.stage, x as SF.RallyCommandName, { ...(i ? {} : (a as SF.RallyCommandArgs)), ...(d.lane ? { lane: d.lane } : {}) }, BY)), null)!; // prettier-ignore
     return { ...answer(o), ...(o.error && name === 'call' && !a.override ? { anyway: true } : {}) };
   }
   const api = { run, BY };

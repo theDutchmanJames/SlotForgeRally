@@ -216,6 +216,11 @@ The longest one, `ARM 4 beg=l fin=l n=255 max=3600000 add=5000 cut=1 pf=1 go=1`,
   `p` it is `start`, or the lap line without one. Only a change from t0 up to the go is a jump, by the time of its edge.
 - `pw`: `g` power off now, on at the go · `n` on now · `-` leave it.
 
+**Two cars at once.** A slot runs one car. A two-lane stage with a car on each lane takes two slots: the lap line of lane 1 is `lap1` of the first, that of lane 2
+is `lap1` of the second, and each slot has its own lights, relay and max time. The app says to `ARM`, `START`, `L` and `P` which lane by the slot. This needs nothing new
+in the sketch, so an Uno or a Nano (two slots) can do one such stage. With both lap lines on one slot (`lap1` and `lap2`) the board times both lanes, but it has one
+set of lights and one relay: the start lights are then on the screen, and the relay is on while either car needs it.
+
 **Max time.** The timer counts from `RB`. At `RB + max + add` without `FIN` or `STOP`: with `cut=1` power off, all reds, state `m`, cause `x`, then `MT`; with `cut=0` only `MT`.
 The board only enforces the time; the rulebook in the app decides. If a pass is voided in the app during a run, the board may count one too many and not cut: the
 app's own max time still does.
@@ -342,3 +347,4 @@ again as if they came in commands.
 8. **Settled where the draft was silent:** a marshal stop ends a countdown; with `j=r` a run that jumped begins at the go; `C` ends with its last red out before the hold;
    `TEST … CD` shows its green for 1 s; `F` reports are looked at every 2 ms; `I finder off`.
 9. **`uid`** can be set once. Another needs `FORGET ALL`.
+10. **Two cars at once** (2026-12-23): a slot for each lane, section 7. No new line in the protocol, no new sketch.

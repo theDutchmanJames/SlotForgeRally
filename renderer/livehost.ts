@@ -66,7 +66,7 @@ const LiveHostLib = (function (root: any) {
           ...(src.detail ? { port: src.detail } : {}),
           connected: ok,
           sensors: src.inputs.split(' · ').map(label => ({ role: label, label, ok })),
-          power: src.power ? (s.hall.desk(stage)?.data.power ? 'on' : 'off') : 'none',
+          power: src.power ? (s.desksOf(stage).some(d => d.power) ? 'on' : 'off') : 'none',
           lights: src.lights ? 'ready' : 'none',
           marshal: 'none',
           ...(src.state === 'ok' ? {} : { note: src.why || src.text })

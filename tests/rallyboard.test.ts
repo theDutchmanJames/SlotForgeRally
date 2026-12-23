@@ -266,3 +266,60 @@ test('the virtual boards: a Mega and an ESP32 with cars, for this session', asyn
   await b.boards.closeAll();
   D.unregister('board');
 });
+
+test('a stage with two cars at once takes a group of pins for each lane, from the page to the lights (ss03)', async () => {
+  const i = STAGES.findIndex((s: Any) => s.type === 'crossover'),
+    before = STAGES[i];
+  STAGES[i] = { ...before, crossoverMode: 'parallel' };
+  const n = STAGES[i].stage,
+    lay = K.readyLayouts('nano').find((x: Any) => x.layout.slots.every((s: Any) => s.inputs.lap1)).layout,
+    p = port({ board: 'nano', layout: lay, id: 'N', uid: '00C0FFEE' }),
+    b = bench([p]);
+  try {
+    await b.boards.kind.usePort(p.port, {});
+    await until(() => b.boards.layoutOf('board:N')?.slots[1].inputs.lap1, 'the pins');
+    b.settings.stageSources = Src.assign(b.settings, STAGES[i], { device: 'board:N' }, STAGES, D.get);
+    const src = () => b.settings.stageSources[STAGES[i].id];
+    assert.deepEqual(src().roles.map((r: Any) => [r.role, r.lane, r.input]), [['lap', 1, 'D2'], ['lap', 2, 'D3'], ['marshal', 1, 'D4'], ['marshal', 2, 'D5']]); // prettier-ignore
+    assert.deepEqual(b.boards.places('board:N'), { 1: STAGES[i].id, 2: STAGES[i].id });
+    assert.deepEqual([b.boards.laneAt('board:N', 1), b.boards.laneAt('board:N', 2)], [1, 2]);
+    assert.deepEqual(Src.check(STAGES[i], src(), { stages: STAGES, settings: b.settings, get: D.get }).filter((x: Any) => x.level === 'bad'), []); // prettier-ignore
+    // by hand on the pins page: off both, then on one after the other
+    for (const slot of [1, 2]) b.boards.edit('board:N', b.boards.draftOf('board:N'), { slot, stage: '' });
+    assert.equal((await b.boards.save('board:N')).ok, true);
+    assert.equal(src(), undefined);
+    for (const slot of [1, 2]) b.boards.edit('board:N', b.boards.draftOf('board:N'), { slot, stage: STAGES[i].id });
+    assert.equal((await b.boards.save('board:N')).ok, true);
+    assert.deepEqual(src().outputs, { lights: true, power: true, marshal: true });
+    // the evening
+    const got: Any[] = [],
+      t0 = performance.now(),
+      sink = { nowUs: () => Math.round((performance.now() - t0) * 1000), crossing: (c: Any) => got.push(c), status: (s: Any) => got.push(s), notice: (x: Any) => got.push(x) }, // prettier-ignore
+      night = Src.bindAll(STAGES, () => b.settings, sink);
+    assert.equal(night.stages[i].lightsBy, 'board');
+    night.command({ cmd: 'arm', stage: n, lane: 2, startType: 'standing', maxCutUs: 60e6 }, sink.nowUs());
+    night.command({ cmd: 'countdown', stage: n, lane: 2, schedule: { reds: 1, intervalMs: 100, delayMs: 50 }, onJump: 'abort', maxCutUs: 60e6 }, sink.nowUs()); // prettier-ignore
+    await until(() => got.some(x => x.kind === 'green'), 'the green');
+    assert.equal(got.find(x => x.kind === 'green').lane, 2);
+    assert.deepEqual([!!p.sim.slot(1).outputs.green, p.sim.slot(2).outputs.green], [false, true]);
+    p.sim.beam(2, 'lap1', true);
+    await until(() => got.some(x => x.role), 'the crossing');
+    assert.deepEqual([got.find(x => x.role).role, got.find(x => x.role).lane], ['lap', 2]);
+    night.off();
+  } finally {
+    STAGES[i] = before;
+    await b.boards.closeAll();
+  }
+});
+test('two cars at once on one group of pins: the start lights are on the screen (ss03)', async () => {
+  const s = { ...STAGES.find((x: Any) => x.type === 'crossover'), crossoverMode: 'parallel' },
+    p = port(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[2].inputs.lap2, 'the pins');
+  const settings = { stageSources: Src.assign({}, s, { device: 'board:A' }, [s], D.get) };
+  assert.equal(settings.stageSources[s.id].roles.filter((r: Any) => r.role === 'lap').length, 2);
+  assert.equal(Src.forHall(s, settings, D.get).lightsBy, 'software');
+  assert.equal(Src.forHall({ ...s, crossoverMode: 'double' }, settings, D.get).lightsBy, 'board', 'one car: the lights of the board');
+  await b.boards.closeAll();
+});

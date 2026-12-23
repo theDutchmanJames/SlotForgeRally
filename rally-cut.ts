@@ -99,7 +99,7 @@ const FINISH = ['rastageinfo', 'rastate', 'raresult', 'rasplitbar', 'rastageresu
 // ---- the cut ----
 const NO_LIGHTS = { startUs: null, green: false, jump: false } as const;
 // (only what is named here goes out: a field that a later version adds to the frame stays home until it has its part)
-const STAGE = ['stage', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'marshal', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands', 'picture'] as const; // prettier-ignore
+const STAGE = ['stage', 'lane', 'id', 'name', 'colour', 'type', 'laps', 'splits', 'lengthM', 'scale', 'surface', 'startType', 'maxUs', 'state', 'held', 'run', 'lights', 'change', 'last', 'group', 'waiting', 'lateMin', 'order', 'next', 'nextGroup', 'marshal', 'runs', 'of', 'best', 'classBest', 'rows', 'record', 'classRecords', 'device', 'power', 'commands', 'picture'] as const; // prettier-ignore
 // a result without what the game systems did to it
 function plainResult<R extends SF.RallyFrameResult>(r: R): R {
   const { shown: _shown, ...rest } = r;
@@ -141,6 +141,8 @@ function cutStage(s: Stage, has: (p: Part) => boolean): Stage {
   if (!has('device')) out.device = null;
   if (!has('power')) out.power = null;
   if (!has('commands')) out.commands = [];
+  // (both cars of a two-lane stage, each cut in the same way; its map is on the stage)
+  if (s.lanes) out.lanes = s.lanes.map(x => cutStage({ ...x, picture: undefined }, has)).map(({ picture: _p, ...x }) => x);
   return out;
 }
 // (the key of a plugin view without its stage: the same for every stage a widget can come to show)

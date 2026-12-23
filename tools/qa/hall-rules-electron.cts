@@ -174,6 +174,23 @@ if (!process.versions.electron) {
         await shot('6-phone-rule', phone);
         await click('dialog[open] [value=ok]', phone);
         await until(() => run(`return HallControl.session().hall.results().find(r=>r.runId===${q(fix + '@' + stage)}).penalties.some(p=>p.label==='Best helper'&&p.us===-2e6);`), 'the bonus of the phone'); // prettier-ignore
+        // ---- two cars at once on a two-lane stage: a lane at a time on the desk, both on the phone ----
+        await run(`await HallControl.close();const e=HallDemo.event(Date.now());e.stages=e.stages.map(s=>s.stage===1?{...s,type:'crossover',laps:2,crossoverMode:'parallel',startFinish:false,splits:0}:s);await HallControl.open({event:e});document.querySelector('#tabs [data-id=hall]').click();await new Promise(r=>setTimeout(r,900));HallControl.setFocus(1);`); // prettier-ignore
+        await until(() => run(`return document.querySelectorAll('[data-desk="1"] [data-lane]').length===2;`), 'the two lanes');
+        await run(`const s=HallControl.session(),[a,b]=s.hall.desk(1,1)&&s.scene(1).view.desks[0].order;for(const [l,id] of [[1,a],[2,b]])for(const [c,x] of [['call',{entryId:id,override:true,reason:'test'}],['arm',{}],['start',{}]]){const o=s.command(1,c,{...x,lane:l});if(o.error)throw Error(o.error);}`); // prettier-ignore
+        await until(() => run(`return [1,2].every(l=>HallControl.session().hall.desk(1,l).data.state==='Running');`), 'both cars run');
+        const plate = () => text('[data-desk="1"] [data-part="car"]'),
+          one = await plate();
+        await shot('8-lanes');
+        await click('[data-desk="1"] [data-lane="2"]');
+        await until(async () => (await plate()) !== one, 'the car of lane 2');
+        await run(`HallControl.setZoom(1);`);
+        await until(() => run(`return document.querySelectorAll('[data-desk="1"] [data-lane]').length===2;`), 'the lanes, zoomed');
+        await shot('8-lane-zoomed');
+        await run(`HallControl.setZoom(null);`);
+        await until(() => js(phone, `return !!document.querySelector('[data-tab="1/2"]');`), 'both lanes on the phone');
+        await click('[data-tab="1/2"]', phone);
+        await shot('9-phone-lane', phone);
         phone.destroy();
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('HALL RULES PASS: ' + out);

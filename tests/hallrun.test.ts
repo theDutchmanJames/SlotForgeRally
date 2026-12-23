@@ -320,3 +320,54 @@ test('records to beat: only the ones driven on the length of the stage tonight',
   assert.equal(of(row('q', 'pointToPoint/1/standing', 25e6, null))[1][0].us, 25e6, 'a length nobody wrote down');
   assert.equal(of(row('x', 'crossover/2/standing', 51e6, 22.4))[2][0].us, 51e6, 'a crossover: both lanes');
 });
+
+test('two cars at once in Hall Control: the desk shows the lane that is chosen, both lanes run to their results (ss03)', () => {
+  const stages = Demo.event(T0).stages.map((x: Any) => (x.stage === 1 ? { ...x, type: 'crossover', laps: 2, crossoverMode: 'parallel', startFinish: false, splits: 0 } : x)), // prettier-ignore
+    { s, hall, go } = demo([], { event: { stages } }),
+    desk = () => s.scene(1).view.desks.filter((d: Any) => d.stage === 1);
+  assert.deepEqual([s.laneOf(1), s.laneOf(2)], [1, undefined]);
+  assert.equal(desk().length, 1);
+  assert.equal(s.scene(1).lanes(1).length, 2);
+  const [a, b] = desk()[0].order;
+  for (const [lane, entryId] of [
+    [1, a],
+    [2, b]
+  ]) {
+    s.setLane(1, lane);
+    for (const [c, args] of [['call', { entryId, override: true, reason: 'test' }], ['arm', {}], ['start', {}]] as [string, Any][]) assert.equal(s.command(1, c, args).error, undefined, `${c} on lane ${lane}`); // prettier-ignore
+    assert.deepEqual([desk()[0].lane, desk()[0].entryId], [lane, entryId]);
+  }
+  go(1500);
+  assert.equal(hall.desk(1, 1).data.entryId, a, 'the other car is still there');
+  go(120000);
+  assert.deepEqual([hall.desk(1, 1).data.state, hall.desk(1, 2).data.state], ['Finished', 'Finished']);
+  const us = [a, b].map(id => hall.results().find((r: Any) => r.entryId === id && r.stage === 1).measuredUs);
+  assert.ok(us.every(x => x > 1e6) && us[0] !== us[1], us.join());
+  // a source that knows no lanes means the lane on the page
+  s.setLane(1, 1);
+  assert.equal(s.command(1, 'accept').error, undefined);
+  assert.deepEqual([hall.desk(1, 1).data.state, hall.desk(1, 2).data.state], ['Idle', 'Finished']);
+});
+test('two cars at once on the screens and on the Director page: one stage with both lanes, and a command for one of them (ss03)', () => {
+  const F = require('../renderer/rallyframe.js'),
+    Cut = require('../rally-cut.js'),
+    Net = require('../rally-net.js'),
+    Phone = require('../renderer/hall/hallphone.js');
+  const stages = Demo.event(T0).stages.map((x: Any) => (x.stage === 2 ? { ...x, type: 'crossover', laps: 2, crossoverMode: 'parallel', startFinish: false, splits: 0 } : x)), // prettier-ignore
+    { s, hall } = demo([], { event: { stages } }),
+    frames = F.create({ hall }),
+    frame = () => frames.frame(s.clock.nowUs());
+  assert.deepEqual(frame().stages.map((x: Any) => x.stage), stages.map((x: Any) => x.stage), 'the columns of the cells stay right'); // prettier-ignore
+  const [a, b] = hall.view(0).desks.find((d: Any) => d.stage === 2).order;
+  const send = (c: Any) => Phone.run(s, Net.cleanRallyCommand(c));
+  const call = (lane: number, entryId: string) => send({ stage: 2, lane, commands: ['call'], args: { entryId, override: true, reason: 'test' }, seen: '' }); // prettier-ignore
+  assert.deepEqual([call(1, a), call(2, b)], [{ ok: true }, { ok: true }]);
+  assert.equal(send({ stage: 2, lane: 2, commands: ['arm'], args: {}, seen: b }).ok, true);
+  assert.deepEqual([hall.desk(2, 1).data.state, hall.desk(2, 2).data.state], ['CarCalled', 'Ready']);
+  const x = frame().stages[1];
+  assert.deepEqual([x.lane, x.run.entryId], [2, b], 'the lane where most is going on');
+  assert.deepEqual(x.lanes.map((l: Any) => [l.lane, l.run?.entryId]), [[1, a], [2, b]]); // prettier-ignore
+  const cut = Cut.cutter(['run'])(frame()).stages[1];
+  assert.deepEqual([cut.lanes.length, cut.lanes[0].commands], [2, []], 'a lane is cut as its stage is');
+  assert.equal(Net.cleanRallyCommand({ stage: 2, lane: 3, commands: ['arm'], args: {} }), null);
+});

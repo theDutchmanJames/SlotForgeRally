@@ -71,7 +71,7 @@ const LivePhonesLib = (function (root: any) {
   };
   const stateWord = (s: Stage) => (s.held ? 'Stopped' : s.state === 'Idle' && !s.group ? 'Free' : STATE[s.state][1]);
   const pill = (s: Stage) => `<span class="ls-pill ${STATE[s.state][0]}${s.state === 'Running' ? ' live' : ''}">${stateWord(s)}</span>`;
-  const running = (s: Stage) => `<span class="lp-run" data-run="${s.stage}">${esc(time_(s, 0))}</span>`;
+  const running = (s: Stage) => `<span class="lp-run" data-run="${tabOf(s)}">${esc(time_(s, 0))}</span>`;
   const time_ = (_s: Stage, us: number) => U.fmtStage(us, { dp: 2 });
   const chips = (list: [string, string][], on: string) => `<div class="lp-chips" role="group" aria-label="Show">${list.map(([id, t]) => `<button type="button" data-tab="${esc(id)}" aria-pressed="${id === on}">${esc(t)}</button>`).join('')}</div>`; // prettier-ignore
   const resultCell = (f: Frame, c: SF.RallyFrameCell | undefined) => (!c || c.status === null ? '–' : c.status === 'ok' ? time(f, c.us) : c.status === 'MT' ? `${time(f, c.us)} MT` : c.status); // prettier-ignore
@@ -85,11 +85,13 @@ const LivePhonesLib = (function (root: any) {
       return i >= 0 && c.state !== 'done' && f.cells[id]?.[i]?.status == null ? [{ s: f.stages[i], slot: c.slot, wall: c.startWall }] : [];
     });
   }
+  // (a stage with a car on each lane is two)
+  const desks = (f: Frame): Stage[] => f.stages.flatMap(s => s.lanes || [s]);
   // the news of a car, for the card at the top of its page: { kind (its look), k (the line above), title, text }
   function news(f: Frame, id: string, now: number): { kind: string; k: string; stage: Stage | null; title: string; text: string } {
     const car = f.cars[id],
-      on = f.stages.find(s => s.run?.entryId === id && !['Finished', 'MaxTime', 'DNF'].includes(s.state)),
-      next = ahead(f, id).filter(x => x.s !== on)[0],
+      on = desks(f).find(s => s.run?.entryId === id && !['Finished', 'MaxTime', 'DNF'].includes(s.state)),
+      next = ahead(f, id).filter(x => x.s.stage !== on?.stage)[0],
       then = next ? `Next: Stage ${next.s.stage} ${next.s.name} with group ${car.group} in slot ${next.slot}, from ${hm(f, next.wall)}.` : 'All stages driven.'; // prettier-ignore
     if (on)
       switch (on.state) {
@@ -217,6 +219,8 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     return `${chips(filters(f, false), v.tab)}${startLine(f)}<div class="lp-mx" data-keep tabindex="0" role="region" aria-label="Stage matrix, scroll sideways"><table><thead><tr><th>Car</th>${f.stages.map(s => `<th>${chip(s, 'sm')}</th>`).join('')}<th>${Fs.ofFrame(f) ? 'So far' : 'Total'}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="lp-hint">Purple: stage best · MT: max time${f.event.after && f.event.state !== 'final' ? ` · the total counts the stages every car of a block has driven` : ''}</p>`;
   }
   const WEIGHT: SF.RallyDeskState[] = ['Running', 'Countdown', 'JumpStart', 'Ready', 'Practice', 'CarCalled', 'Void', 'Finished', 'MaxTime', 'DNF', 'Idle', 'Closed']; // prettier-ignore
+  // (its column in the cells)
+  const colOf = (f: Frame, s: Stage) => f.stages.findIndex(x => x.stage === s.stage);
   const byState = (f: Frame) => [...f.stages].sort((a, b) => Number(!a.group) - Number(!b.group) || WEIGHT.indexOf(a.state) - WEIGHT.indexOf(b.state) || a.stage - b.stage); // prettier-ignore
   function next(v: View): string {
     const { f, me } = v,
@@ -242,7 +246,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       r = s.run,
       c = r ? f.cars[r.entryId] : null,
       res = r?.result,
-      clock = !r ? '–' : s.state === 'Running' ? running(s) : s.state === 'Countdown' ? `<span class="lp-lamps" data-lamps="${s.stage}">${'<i></i>'.repeat(5)}</span>` : res ? time(f, res.us) : s.state === 'Practice' ? (f.event.practiceLaps ? `lap ${r.lap} of ${f.event.practiceLaps}` : 'on the stage') : s.state === 'CarCalled' ? 'to the line' : ['Ready', 'JumpStart', 'Void'].includes(s.state) ? esc(stateWord(s)) : '0.00'; // prettier-ignore
+      clock = !r ? '–' : s.state === 'Running' ? running(s) : s.state === 'Countdown' ? `<span class="lp-lamps" data-lamps="${tabOf(s)}">${'<i></i>'.repeat(5)}</span>` : res ? time(f, res.us) : s.state === 'Practice' ? (f.event.practiceLaps ? `lap ${r.lap} of ${f.event.practiceLaps}` : 'on the stage') : s.state === 'CarCalled' ? 'to the line' : ['Ready', 'JumpStart', 'Void'].includes(s.state) ? esc(stateWord(s)) : '0.00'; // prettier-ignore
     const digits = !!r && (s.state === 'Running' || !!res);
     const pts = big && r ? r.points.map(p => `<div class="${p.state}"><small>${esc(p.label)}</small><b>${p.lapUs !== null ? time(f, p.lapUs) : p.us !== null ? time(f, p.us) : '–'}</b><em class="${(p.gapUs ?? 0) > 0 ? 'up' : 'dn'}">${p.gapUs !== null ? gap(f, p.gapUs) : ''}</em></div>`).join('') : ''; // prettier-ignore
     const side = res?.pos ? `P${res.pos}${res.gapUs ? ` · ${gap(f, res.gapUs)}` : ''}` : r?.projected ? `P${r.projected.pos} at ${esc(r.projected.at.replace(/^L(\d+)/, 'lap $1').replace(/S(\d+)$/, 'split $1').toLowerCase())}` : r && s.state === 'Running' && r.laps > 1 ? `lap ${r.lap} of ${r.laps}` : ''; // prettier-ignore
@@ -296,12 +300,19 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
   function login(open: boolean): string {
     return `<section class="lp-lock">${ico('lock', 24)}<h2>Director</h2>${open ? `<p>Call cars, start and stop runs, max time, re-runs and time edits for every stage.</p><input type="password" data-pass maxlength="40" autocomplete="current-password" placeholder="Password" aria-label="Director password"><div class="lp-keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'x', '0', 'go'].map(k => `<button type="button" data-key="${k}"${k === 'x' ? ' aria-label="Delete the last character"' : ''}${k === 'go' ? ' class="go"' : ''}>${k === 'x' ? '⌫' : k === 'go' ? 'Log in' : k}</button>`).join('')}</div>` : '<p>No Director password is set, so this page is closed. Set one in Live Screens › Network on the timing computer.</p>'}<p class="lp-err" role="alert"></p></section>`; // prettier-ignore
   }
+  // (a tab for each desk: '3', and '4/1' and '4/2' for the lanes of a stage with two cars at once)
+  const tabOf = (s: Stage) => s.stage + (s.lane ? '/' + s.lane : '');
+  const deskFor = (v: View): Stage => {
+    const s = byState(v.f)[0];
+    return desks(v.f).find(x => tabOf(x) === v.tab) || s.lanes?.find(x => x.lane === s.lane) || s;
+  };
   function director(v: View): string {
     const { f } = v,
-      s = stageFor(v),
+      all = desks(f),
+      s = deskFor(v),
       act = capsOf(f, s);
-    const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${f.stages.map(x => `<button type="button" data-tab="${x.stage}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}"><b>${x.stage}</b><small>${esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
-    const last = deskOf(f).pads.includes('correct') && s.last && s.last.entryId !== s.run?.entryId ? `<div class="lp-q"><small>Last</small>${plate(f.cars[s.last.entryId].no)}<span>${esc(f.cars[s.last.entryId].name)} ${esc(resultCell(f, f.cells[s.last.entryId]?.[f.stages.indexOf(s)]))}</span><button type="button" class="btn sm" data-fix="${esc(s.last.entryId)}">Correct</button></div>` : ''; // prettier-ignore
+    const tabs = `<div class="lp-stages" role="group" aria-label="Stage">${all.map(x => `<button type="button" data-tab="${tabOf(x)}" aria-pressed="${x === s}" style="--sc:${colour(x.colour)}" title="${esc(x.name)}${x.lane ? ` lane ${x.lane}` : ''}"><b>${x.stage}${x.lane ? `<sub>L${x.lane}</sub>` : ''}</b><small>${esc(stateWord(x))}</small></button>`).join('')}</div>`; // prettier-ignore
+    const last = deskOf(f).pads.includes('correct') && s.last && s.last.entryId !== s.run?.entryId ? `<div class="lp-q"><small>Last</small>${plate(f.cars[s.last.entryId].no)}<span>${esc(f.cars[s.last.entryId].name)} ${esc(resultCell(f, f.cells[s.last.entryId]?.[colOf(f, s)]))}</span><button type="button" class="btn sm" data-fix="${esc(s.last.entryId)}">Correct</button></div>` : ''; // prettier-ignore
     return `${tabs}${stageCard(v, s, true)}<div class="lp-caps">${act.map(c => `<button type="button" data-cap="${c.id}" class="${c.act ? 'act' : ''}"${c.enabled ? '' : ' disabled'}>${esc(c.label)}</button>`).join('')}</div><p class="lp-msg" role="status" data-msg></p><section class="lp-next" style="--sc:${colour(s.colour)}">${s.next.map((id, i) => `<div class="lp-q"><small>${i ? 'Then' : 'Next'}</small>${plate(f.cars[id].no)}<span>${esc(f.cars[id].name)}</span><span></span></div>`).join('')}${last}</section>${asked(v)}`; // prettier-ignore
   }
   // the service cards that racers sent; below the buttons of the stage, which never move when a card comes in
@@ -402,7 +413,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     function here() {
       const v = viewOf(),
         tab = tabs[page] || '';
-      const of = !v ? '' : page === 'mycar' ? (v.me ? String(v.f.cars[v.me].no) : '') : page === 'stage' || page === 'director' ? String(stageFor(v).stage) : tab.startsWith('c:') ? v.f.classes.find(c => c.id === tab.slice(2))?.name || '' : tab.startsWith('g:') ? 'Group ' + tab.slice(2) : ''; // prettier-ignore
+      const of = !v ? '' : page === 'mycar' ? (v.me ? String(v.f.cars[v.me].no) : '') : page === 'stage' ? String(stageFor(v).stage) : page === 'director' ? String(deskFor(v).stage) : tab.startsWith('c:') ? v.f.classes.find(c => c.id === tab.slice(2))?.name || '' : tab.startsWith('g:') ? 'Group ' + tab.slice(2) : ''; // prettier-ignore
       api.rallyHere!(page, of.replace(/[^\p{L}\p{N} &'._-]/gu, '').slice(0, 40));
     }
     function go(p: Page, push = true) {
@@ -461,11 +472,11 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const v = viewOf();
       if (!v) return;
       view.querySelectorAll('[data-run]').forEach((el: HTMLElement) => {
-        const s = F.stageAt(v.f, Number(el.dataset.run));
+        const s = desks(v.f).find(x => tabOf(x) === el.dataset.run);
         if (s) T.text(el, time(v.f, F.clockUs(s, v.now)));
       });
       view.querySelectorAll('[data-lamps]').forEach((el: HTMLElement) => {
-        const s = F.stageAt(v.f, Number(el.dataset.lamps)),
+        const s = desks(v.f).find(x => tabOf(x) === el.dataset.lamps),
           l = s && F.lights(s, v.now),
           cls = l ? `lp-lamps ${l.colour} n${l.lit}` : 'lp-lamps';
         if (el.className !== cls) el.className = cls;
@@ -476,7 +487,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
     // the phone buzzes once when its car is called
     function buzz() {
       const v = viewOf(),
-        s = v?.me ? v.f.stages.find(x => x.run?.entryId === v.me && x.state === 'CarCalled') : null,
+        s = v?.me ? desks(v.f).find(x => x.run?.entryId === v.me && x.state === 'CarCalled') : null,
         now = s ? `${v!.f.event.id}|${s.stage}|${s.run!.entryId}` : '';
       if (now && now !== called && v!.buzz) navigator.vibrate?.([300, 120, 300]);
       called = now;
@@ -493,7 +504,13 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       if (waiting) return;
       waiting = true;
       say('Sending…');
-      const a = await api.rallyCommand!({ stage: s.stage, commands, args, seen: s.run?.entryId || '' });
+      const a = await api.rallyCommand!({
+        stage: s.stage,
+        ...(s.lane ? { lane: s.lane } : {}),
+        commands,
+        args,
+        seen: s.run?.entryId || ''
+      });
       waiting = false;
       if (!api.directorAuthed!()) draw();
       if (a.ok) return say('');
@@ -538,14 +555,14 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       '<label>Stage time<input name="time" required inputmode="decimal" autocomplete="off" placeholder="27.10 or 1:02.34"></label>';
     const cars = (f: Frame, ids: string[]) => `<label>Car<select name="car">${ids.map(id => `<option value="${esc(id)}">${f.cars[id].no} · ${esc(f.cars[id].name)}</option>`).join('')}</select></label>`; // prettier-ignore
     const open = (f: Frame, s: Stage) => {
-      const i = f.stages.indexOf(s),
+      const i = colOf(f, s),
         left = Object.keys(f.cars).filter(id => f.cells[id]?.[i]?.status == null),
         here = s.order.filter(id => left.includes(id));
       return [...here, ...left.filter(id => !here.includes(id)).sort((a, b) => f.cars[a].no - f.cars[b].no)];
     };
     async function correct(s: Stage, id: string, f: Frame) {
       const { rules, steps, reasons } = deskOf(f),
-        i = f.stages.indexOf(s),
+        i = colOf(f, s),
         has = f.cells[id]?.[i]?.status != null; // (a penalty is for a run with a result)
       const r = await sheet(
         `Correct car ${f.cars[id].no} on stage ${s.stage}`,
@@ -589,7 +606,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       const v = viewOf();
       if (!v) return;
       const { f } = v,
-        s = stageFor(v),
+        s = deskFor(v),
         c = capsOf(f, s).find(x => x.id === id),
         car = s.run?.entryId || '';
       if (!c?.does) return;
@@ -673,7 +690,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       else if (d.cap) cap(d.cap);
       else if (d.fix) {
         const v = viewOf();
-        if (v) correct(stageFor(v), d.fix, v.f);
+        if (v) correct(deskFor(v), d.fix, v.f);
       } else if (d.key) {
         const f = view.querySelector('[data-pass]') as HTMLInputElement;
         if (d.key === 'go') logIn();

@@ -65,6 +65,21 @@ const RallyFrameLib = (function (root: any) {
     return r.laps?.[rc.kind === 'crossover' ? p.lap * 2 - 1 : p.lap - 1]?.cumUs ?? null;
   }
 
+  const BUSY: SF.RallyDeskState[] = [
+    'Running',
+    'Countdown',
+    'JumpStart',
+    'Ready',
+    'Practice',
+    'CarCalled',
+    'Void',
+    'Finished',
+    'MaxTime',
+    'DNF',
+    'Idle',
+    'Closed'
+  ];
+
   // ---- what changed on a stage, and when ----
   const KIND: Record<SF.RallyDeskState, SF.RallyFrameChange> = {
     Idle: 'idle',
@@ -467,6 +482,18 @@ const RallyFrameLib = (function (root: any) {
       };
     }
 
+    // One stage each, also when two cars are on it at once (a lane each): then it is the lane where most is going on, with both of them in `lanes`.
+    function joined(all: Stage[]): Stage[] {
+      return all.flatMap(s => {
+        if (!s.lane) return [s];
+        if (s.lane !== 1) return [];
+        const lanes = all.filter(x => x.stage === s.stage),
+          busy = lanes.reduce((a, b) => (BUSY.indexOf(b.state) < BUSY.indexOf(a.state) ? b : a));
+        // (the counter goes on with either lane)
+        return [{ ...busy, change: { ...busy.change, n: lanes.reduce((n, x) => n + x.change.n, 0) }, lanes }];
+      });
+    }
+
     // the moment a stage came into the state it is in, for the first frame (later ones see the change happen)
     function sinceUs(d: SF.RallyHallDeskView, lastEnd: number | null): number {
       const run = d.runId ? hall.runs().find(r => r.runId === d.runId) : null,
@@ -542,6 +569,7 @@ const RallyFrameLib = (function (root: any) {
       const attempt = d.state === 'Countdown' && d.runId ? hall.runs().find(r => r.runId === d.runId)?.attempts.find(a => a.n === d.attempt) : null; // prettier-ignore
       return {
         stage: d.stage,
+        ...(d.lane ? { lane: d.lane } : {}),
         id: s.id,
         name: s.name,
         colour: colourOf(s.colour, n),
@@ -649,9 +677,8 @@ const RallyFrameLib = (function (root: any) {
         }),
         classes: keep(old?.classes, w.classes),
         cars: keep(old?.cars, w.cars),
-        stages: view.desks.map((d, i) => {
-          const s = stageOf(d, i, w, view, first),
-            o = old?.stages[i];
+        stages: joined(view.desks.map((d, i) => stageOf(d, i, w, view, first))).map((s, i) => {
+          const o = old?.stages[i];
           if (!o) return s;
           for (const k of Object.keys(s) as (keyof Stage)[]) if (same(o[k], s[k])) (s as unknown as Record<string, unknown>)[k] = o[k];
           return (Object.keys(s) as (keyof Stage)[]).every(k => s[k] === o[k]) ? o : s;
@@ -719,6 +746,8 @@ const RallyFrameLib = (function (root: any) {
   // the app clock of the hall on this screen: call the result with the screen's own clock (ms), the one that read `localMs` when the frame came
   const clock = (f: Frame, localMs: number) => (ms: number) => f.at.us + Math.round((ms - localMs) * 1000);
   const wallAt = (f: Frame, nowUs: number) => f.at.wall + (nowUs - f.at.us) / 1000;
+  // every desk of the frame: a stage with a car on each lane is two
+  const desksOf = (f: Pick<Frame, 'stages'>): Stage[] => f.stages.flatMap(s => s.lanes || [s]);
   const stageAt = (f: Frame, stage: number | null) => (stage === null ? null : f.stages.find(s => s.stage === stage) || null);
   // the time on the clock: running, held, or 0; never over the max time
   function clockUs(s: Stage, nowUs: number): number {
@@ -740,7 +769,7 @@ const RallyFrameLib = (function (root: any) {
     return { lit: Math.min(l.reds, Math.floor((nowUs - l.startUs) / l.intervalUs) + 1), colour: 'red' };
   }
 
-  const api = { create, diff, apply, clock, wallAt, stageAt, clockUs, leftUs, lights, same, pointsOf, COLOURS };
+  const api = { create, diff, apply, clock, wallAt, stageAt, desksOf, clockUs, leftUs, lights, same, pointsOf, COLOURS };
   root.RallyFrame = api;
   if (node) module!.exports = api;
   return api;

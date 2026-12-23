@@ -22,6 +22,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   // any: wire data (a Director command, checked here)
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
   if (!Number.isInteger(c.stage) || c.stage < 1 || c.stage > 20) return null;
+  if (c.lane !== undefined && c.lane !== 1 && c.lane !== 2) return null;
   if (!Array.isArray(c.commands) || !c.commands.length || c.commands.length > 2 || !c.commands.every((x: unknown) => typeof x === 'string' && COMMANDS.includes(x))) return null; // prettier-ignore
   // (two at once only as Hall Control's own buttons do it: this car is done, the next one)
   if (c.commands.length === 2 && !(c.commands[1] === 'next' && ['skip', 'accept'].includes(c.commands[0]))) return null;
@@ -70,7 +71,7 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
     args.kind = a.kind;
     if (text) args.text = text;
   }
-  const out: SF.RallyPhoneCommand = { stage: c.stage, commands: [...c.commands], args };
+  const out: SF.RallyPhoneCommand = { stage: c.stage, ...(c.lane ? { lane: c.lane } : {}), commands: [...c.commands], args };
   if (c.seen !== undefined) {
     if (c.seen !== '' && !id(c.seen)) return null;
     out.seen = c.seen;
