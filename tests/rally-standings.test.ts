@@ -307,13 +307,38 @@ test('MT counts as 120.00; DNF not classified by default; DNS as max time by def
   assert.equal(row(S.standings(ev, runs, F.cfg({ results: { dnsCounts: 'notClassified' } })).rows, 20).label, 'DNS');
   ev.entries[0].checkIn = 'wd';
   const wd = S.standings(ev, runs, cfg).rows;
-  assert.deepEqual([wd[21].no, wd[21].label, total(wd[21].soFarUs)], [1, 'WD', '3:10.16']);
+  assert.deepEqual([wd[20].no, wd[20].label, total(wd[20].soFarUs)], [1, 'WD', '3:10.16']);
+  assert.deepEqual([wd[21].no, wd[21].label, wd[21].pos], [20, 'DNS', null], 'who did not come stands below everybody who did');
   assert.equal(row(wd, 12).pos, 3);
   // the max time of a stage is its own
   ev.stages[2].overrides = { 'run.maxTimeSec': 90 };
   const own: Result[] = F.results('final');
   Object.assign(run(own, 9, 3), { status: 'DNS', measuredUs: null });
   assert.equal(total(row(S.standings(ev, own, cfg).rows, 9).totalUs), '3:52.50');
+});
+
+test('a driver who did not come: in no list before the first run, last and marked after it, never level with a max time', () => {
+  const ev = F.event('final');
+  ev.entries.find((e: { no: number }) => e.no === 4)!.checkIn = 'dns';
+  const runs: Result[] = F.results('final').filter((r: Result) => r.entryId !== 'e4'),
+    first = runs.filter(r => r.stage === 1);
+  for (const r of runs) if (r.entryId === 'e9' && r.stage === 1) Object.assign(r, { status: 'MT', measuredUs: 120000000, stageUs: 120000000, shownUs: 120000000 }); // prettier-ignore
+  for (const whileRunning of ['sameStages', 'stagesDone']) {
+    const c = F.cfg({ results: { whileRunning } }),
+      table = (rs: Result[]) => S.standings(ev, rs, c).rows;
+    assert.equal(table([]).length, 21, 'before the first run');
+    assert.ok(!table([]).some((r: Row) => r.no === 4));
+    for (const rs of [first.slice(0, 1), first, runs]) {
+      const rows = table(rs),
+        last = rows[rows.length - 1];
+      assert.equal(rows.length, 22);
+      assert.deepEqual([last.no, last.label, last.pos, last.classPos, last.tie, last.gapUs], [4, 'DNS', null, null, null, null]);
+      assert.ok(!rows.some((r: Row) => r.tie?.with.includes('e4')));
+    }
+  }
+  // somebody who came after all, and drove, is a car like any other
+  const came = [...runs, ...F.results('final').filter((r: Result) => r.entryId === 'e4' && r.stage === 1)];
+  assert.notEqual(row(S.standings(ev, came, F.cfg()).rows, 4).pos, null);
 });
 
 test('an excluded car has no place in the standings or on a stage', () => {

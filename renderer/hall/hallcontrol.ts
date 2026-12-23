@@ -583,12 +583,11 @@ const HallControlLib = (function (root: any) {
     const how = sc.cfg.timing,
       st = sc.standings,
       top = st.rows.filter(r => r.pos !== null && !r.block).slice(0, 6),
-      of = sc.event.entries.filter(e => e.checkIn === 'in').length,
       latest = sc.results.filter(r => r.status !== null && r.wall !== undefined && r.reason !== 'missed').sort((a, b) => b.wall! - a.wall!).slice(0, 4), // prettier-ignore
       list = screens();
     return `<div class="rh-hall-h"><b>Standings</b><span class="muted">${st.after ? `after stage ${st.after} of ${st.of}` : 'not started yet'}</span><span class="rh-stamp${st.stamp === 'final' ? ' rh-final' : ''}">${st.stamp}</span><button type="button" class="btn sm ghost rh-end" data-results>Results</button></div>
 <div class="rh-stand">${top.length ? top.map((r, i) => `<button type="button" class="rh-str" data-car="${esc(r.entryId)}" title="Open the runs of this car"><span class="rh-pos${r.pos! <= 3 ? ` rh-p${r.pos}` : ''}">${r.pos}</span>${T.plate(r.no, true)}<span class="rh-nn">${esc(T.nameOf(sc.entry(r.entryId)))}</span>${T.badge(sc.event, r.classId, true)}<span class="rh-tt">${esc(i ? T.gap(r.gapUs, how) : RallyUnits.fmtTotal(r.totalUs, how))}</span></button>`).join('') : `<p class="muted">${FirstStage.eventWords(sc.event)}.</p>`}</div>
-<div class="rh-prog"><div class="rh-l"><span>Event progress</span><span><b>${sc.view.runsDone}</b> / ${sc.view.runsDone + sc.view.runsLeft} runs</span></div><div class="rh-pbar">${sc.event.stages.map(s => `<i style="--sc:${T.colourOf(s)};--p:${of ? Math.round((100 * sc.rows(s.stage).length) / of) : 0}%" title="Stage ${s.stage} · ${sc.rows(s.stage).length}/${of}"></i>`).join('')}</div></div>
+<div class="rh-prog"><div class="rh-l"><span>Event progress</span><span><b>${sc.view.runsDone}</b> / ${sc.view.runsDone + sc.view.runsLeft} runs</span></div><div class="rh-pbar">${sc.event.stages.map(s => ({ s, ran: D.ranOf(sc, s.stage) })).map(({ s, ran }) => `<i style="--sc:${T.colourOf(s)};--p:${ran.of ? Math.round((100 * ran.n) / ran.of) : 0}%" title="Stage ${s.stage} · ${ran.n}/${ran.of}"></i>`).join('')}</div></div>
 <div class="rh-feed">${latest.map(r => { const e = sc.entry(r.entryId), row = sc.rows(r.stage).find(x => x.entryId === r.entryId); return e ? `<button type="button" data-run="${esc(r.runId)}" title="Open this run"><em>${T.hm(r.wall)}</em>${T.tile(D.stageOf(sc, r.stage), 'sm')}<span><b>${e.no}</b> ${esc(T.nameOf(e))} ${T.mono(T.resultText(r, how))}${row?.pos ? ` · P${row.pos} on stage` : ''}</span></button>` : ''; }).join('') || '<p class="muted">No results yet.</p>'}</div>${list.length ? `<div class="rh-scr">${list.map(t => `<span><i></i>${esc(t)}</span>`).join('')}</div>` : ''}`; // prettier-ignore
   }
 

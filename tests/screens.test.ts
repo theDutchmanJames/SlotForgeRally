@@ -263,6 +263,7 @@ const errors = [];
 for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
   'rally/units.js',
+  'rally/ruling.js',
   'rally/rulebook.js',
   'rally/rng.js',
   'rally/stage.js',

@@ -164,6 +164,8 @@ declare namespace SF {
     /** the longer line on the Devices page */
     about?: string;
     source?: string;
+    /** its cars are imaginary: a rally on it counts for nothing (the virtual hall, a virtual Rally board) */
+    imaginary?: boolean;
     connected: boolean;
     status: DeviceStatus;
     facts: DeviceFacts;

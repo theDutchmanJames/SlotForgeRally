@@ -67,6 +67,30 @@ declare namespace SF {
     /** by entry id */
     cars: Record<string, RallyPhoneStop>;
   }
+  /** a run of a car for its phone (RallyFrame.effects, phonerun.ts): effects and penalties, each with why */
+  interface RallyPhoneRunLine {
+    label: string;
+    hint: string;
+    us: number;
+    /** false: of a Show only system, it is in no time */
+    counted: boolean;
+  }
+  interface RallyPhoneRun {
+    stage: number;
+    measuredUs: number | null;
+    lines: RallyPhoneRunLine[];
+  }
+  /** a service card from a phone that waits for the desk (RallyFrame.asks) */
+  interface RallyFrameAsk {
+    entryId: string;
+    loop: number;
+    /** when it was sent: a newer card of the same car is another one */
+    wall: number;
+    /** 'new Gravel soft, 18 L, repairs: suspension' */
+    text: string;
+    /** '13:00 of 30:00 · 2 min late'; '' without a budget */
+    time: string;
+  }
   /** a card on its way from a phone to the main window, after the server checked it */
   interface RallyPhoneCard {
     entryId: string;

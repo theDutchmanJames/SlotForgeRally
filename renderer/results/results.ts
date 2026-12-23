@@ -37,6 +37,7 @@ const RallyResultsLib = (function (root: any) {
     champ: { id: string; value: Champ } | null = null,
     champOf: (event: SF.RallyEvent) => Champ | Promise<Champ> = () => null,
     records: SF.RallyRecordRow[] = [],
+    plugins: { id: string }[] | null = null,
     box: HTMLElement | null = null,
     drawn = '',
     timers: any[] = [], // any: the ids of setInterval
@@ -109,6 +110,7 @@ const RallyResultsLib = (function (root: any) {
   // what stands beside the event: its championship, and the records it set
   async function around() {
     const e = session!.hall.event();
+    plugins = await RulebookPlugin.load();
     try {
       if (e.championship && champ?.id !== e.id) champ = { id: e.id, value: await champOf(e) };
       const x = app()?.rallyMatrixInput && HallControl.store().kind === 'app' ? await app().rallyMatrixInput(e.id) : null;
@@ -119,7 +121,7 @@ const RallyResultsLib = (function (root: any) {
   }
   function book(): Book {
     const s = session!;
-    return ResultsBook.make({ sc: s.scene(), audit: s.hall.audit(), runs: s.hall.runs(), wall: s.clock.wall(), championship: champ && champ.id === s.hall.event().id ? champ.value : null, newRecords: records }); // prettier-ignore
+    return ResultsBook.make({ sc: s.scene(), audit: s.hall.audit(), runs: s.hall.runs(), wall: s.clock.wall(), championship: champ && champ.id === s.hall.event().id ? champ.value : null, newRecords: records, plugins }); // prettier-ignore
   }
 
   // ---- the page (app.ts render, tab 'results') ----
@@ -352,7 +354,7 @@ const RallyResultsLib = (function (root: any) {
       rows = b.sc.standings.rows.filter(r => r.pos !== null && !r.block),
       second = rows[1],
       win = rows[0] ? (second && second.pos! > 1 ? `${b.name(rows[0].entryId)} wins by ${b.gap(second.gapUs).replace('+', '')}.` : second ? `${b.name(rows[0].entryId)} and ${b.name(second.entryId)} share the win.` : `${b.name(rows[0].entryId)} wins.`) : ''; // prettier-ignore
-    const ok = await Dialog.confirm(`${b.event.name} becomes final. ${win}\n\nThe event is locked${b.event.championship ? ` and round ${b.event.championship.round} counts for the championship` : ''}. You can unlock it later; that is logged.`, { title: 'Publish the results as final?', ok: 'Publish as final', cancel: 'Cancel' }); // prettier-ignore
+    const ok = await Dialog.confirm(`${b.event.name} becomes final. ${win}\n\nThe event is locked${b.event.championship && !(b.imaginary && !b.champ()) ? ` and round ${b.event.championship.round} counts for the championship` : ''}. ${b.event.championship && b.imaginary && !b.champ() ? `Imaginary cars drove in it, so round ${b.event.championship.round} does not count for the championship. ` : ''}You can unlock it later; that is logged.`, { title: 'Publish the results as final?', ok: 'Publish as final', cancel: 'Cancel' }); // prettier-ignore
     if (!ok || !session) return;
     if (await change(session.take(session.hall.publish(session.ctx())))) {
       await around();
@@ -390,6 +392,16 @@ const RallyResultsLib = (function (root: any) {
     if (!e || !p) return;
     const reason = await askReason({ title: apply ? 'Put it on the last run?' : 'Drop this penalty?', text: `Car ${e.no}: ${p.label}, +${p.sec} s. ${apply ? 'It is added to the last run of the car that has a time.' : 'The car does not get it.'} The reason goes into the audit trail.`, ok: apply ? 'Put it on' : 'Drop it' }); // prettier-ignore
     if (reason && session) await change(session.take(session.hall.settlePending(entryId, penalty, { apply, reason }, session.ctx())));
+  }
+  // the points of a rule plugin: off, or on again, with a reason
+  async function points(id: string, off: boolean) {
+    if (!session || locked()) return;
+    const x = book().champ()?.round.scores.flatMap(s => s.rules || []).find(y => y.id === id); // prettier-ignore
+    if (!x) return;
+    const reason = await askReason({ title: off ? 'Take these points off?' : 'Let these points count?', text: `${x.label}: ${x.pts > 0 ? '+' : ''}${x.pts}. The reason goes into the audit trail.`, ok: off ? 'Take them off' : 'Let them count' }); // prettier-ignore
+    if (!reason || !session) return;
+    const c = session.ctx();
+    if (await change(session.take(session.hall.change(e => RallyRuling.waive(e, id, off, `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}`, { by: c.by, wall: c.wall }, reason), c)))) await draw(); // prettier-ignore
   }
   async function audit(all = false): Promise<void> {
     if (!session) return;
@@ -497,6 +509,7 @@ const RallyResultsLib = (function (root: any) {
       return void redraw();
     }
     if (v.protest) return void protest(v.protest);
+    if (v.points) return void points(v.points, v.how === 'off');
     if (v.pending) return void pending(v.pending, v.how === 'apply');
     if (v.run) return run(v.run);
     if (v.car) {

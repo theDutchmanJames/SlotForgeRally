@@ -8,6 +8,7 @@
 // game.tyres.wearPctPer10m; groups.slotMin may be set per stage ("a stage may set its own").
 const RallyRulebookLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
+  const Ruling: typeof RallyRulingLib = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
   type Obj = Record<string, unknown>;
   type Field = SF.RallyRuleField;
   const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -406,6 +407,7 @@ const RallyRulebookLib = (function (root: any) {
   ]);
   dec('penalties.wrongConfigSec', 'Wrong configuration penalty', 30, 0, 300, { unit: 's' });
   add('penalties.own', 'Own penalties and bonuses', 'custom', [], { fix: listOf(ownPenaltyFix) });
+  add('penalties.plugin', 'Stage rules from a plugin', 'custom', null, { fix: Ruling.fix });
   // Side awards
   const AWARDS: SF.RallyAward[] = [
     { id: 'bestJunior', label: 'Best junior', on: true, filter: { tag: 'junior' }, rule: 'lowestTotal' },
@@ -438,6 +440,7 @@ const RallyRulebookLib = (function (root: any) {
     ['noPoints', 'Get no points; others move up']
   ]);
   bool('champ.junior', 'Junior table', false);
+  add('champ.plugin', 'Points from a plugin', 'custom', null, { fix: Ruling.fix });
   bool('champ.teams.on', 'Team table', false);
   int('champ.teams.best', 'Drivers that score for a team', 2, 1, 20);
   bool('champ.drop.cannotDropLast', 'The last round always counts', false);
@@ -720,6 +723,7 @@ const RallyRulebookLib = (function (root: any) {
   }
 
   // ---- texts ----
+  const PLUGIN = ['penalties.plugin', 'champ.plugin'];
   const trim = (n: number) => String(Math.round(n * 1000) / 1000);
   // a value as people read it: "90 s", "Restart, then penalty", "On"
   function valueText(path: string, v: unknown): string {
@@ -729,6 +733,7 @@ const RallyRulebookLib = (function (root: any) {
     if (f.type === 'bool') return v ? 'On' : 'Off';
     if (f.type === 'enum') return f.options!.find(o => o[0] === v)?.[1] ?? String(v);
     if (f.path === 'run.practice.laps') return `${v} lap${v === 1 ? '' : 's'}`;
+    if (PLUGIN.includes(f.path)) return isObj(v) ? `${v.name} ${v.version}` : 'Off';
     if (num(v)) return trim(v) + unit;
     if (f.type === 'pair' && Array.isArray(v)) return v.join('–') + unit;
     if (f.type === 'numbers' && Array.isArray(v)) return v.join('-') || 'none';
@@ -857,7 +862,10 @@ const RallyRulebookLib = (function (root: any) {
     const p = cfg.penalties;
     out.push(
       `Late to the line after two calls: +${trim(p.lateToLineSec)} s. A wrong car configuration ` +
-        { seconds: `costs +${trim(p.wrongConfigSec)} s.`, maxTime: 'counts as max time.', exclusion: 'means exclusion.' }[p.wrongConfig]
+        { seconds: `costs +${trim(p.wrongConfigSec)} s.`, maxTime: 'counts as max time.', exclusion: 'means exclusion.' }[p.wrongConfig] +
+        (p.plugin?.plan.stage.length
+          ? ` The plugin ${p.plugin.name} can change a stage time: ${list(p.plugin.plan.stage.map(x => x.reason.toLowerCase()))}.`
+          : '')
     );
     // Side awards
     const on = cfg.awards.filter(a => a.on).map(a => a.label.toLowerCase());
@@ -870,7 +878,10 @@ const RallyRulebookLib = (function (root: any) {
     );
     out.push(
       `Championship points: ${ch.points.join('-')}${ch.perClass ? ' in each class' : ', a driver scores with the best car'}. ` +
-        (ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.')
+        (ch.bestN ? `The best ${times(ch.bestN, 'round')} count.` : 'Every round counts.') +
+        (ch.plugin?.plan.points.length
+          ? ` The plugin ${ch.plugin.name} can change the points: ${list(ch.plugin.plan.points.map(x => x.reason.toLowerCase()))}.`
+          : '')
     );
     // Parc fermé & scrutineering
     const c = cfg.control;

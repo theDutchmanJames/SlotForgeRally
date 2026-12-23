@@ -1,66 +1,233 @@
-const {app,dialog,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../../outputs/plugin-rules'),data=path.resolve(__dirname,'../../.tmp-test/plugin-rules-electron-'+process.pid);fs.mkdirSync(out,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
-const pack=require('../fixtures/rule-plugin.cjs').make(),file=path.join(out,'club-rules.slotforge-plugin');fs.writeFileSync(file,JSON.stringify(pack,null,2));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
-const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),150000).unref();
-app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>win.webContents.on('did-finish-load',async()=>{
- if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
- const run=(s: string)=>win.webContents.executeJavaScript('(async()=>{'+s+'})()');
- const until=async (code: string)=>{for(let i=0;i<150;i++){if(await run(code))return;await wait(70);}throw Error('Timed out: '+code);};
- const shot=async (name: string)=>{await wait(250);fs.writeFileSync(path.join(out,name+'.png'),(await win.webContents.capturePage()).toPNG());};
- try{
-  win.setMinimumSize(0,0);win.setContentSize(1440,1000);win.showInactive();await wait(500);
-  await run(`window.confirm=()=>true;window.qaAlerts=[];window.alert=s=>qaAlerts.push(s);Dialog.alert=async s=>{qaAlerts.push(String(s));};Dialog.confirm=async()=>true;window.qaErrors=[];addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));window.ck=(v,m)=>{if(!v)throw Error(m)};
-    window.qaPlugin=await api.pluginsOpen();await api.pluginsInstall();await api.pluginsStart(qaPlugin.manifest.id,qaPlugin.digest,true);
-    window.qaTrack=await api.add('tracks',{name:'Club Raceway',lanes:2,minLap:0,length:15});
-    window.qaSetup=await api.add('racesetups',{name:'Club Challenge',sessionType:'race',track:qaTrack.id,laps:20,firstLap:'count',lightsMin:0,lightsMax:0});
-    window.qaJames=await api.add('drivers',{name:'James'});window.qaSam=await api.add('drivers',{name:'Sam'});
-    state.tab='setup';state.setupSub='setups';await render();openForm('racesetups',qaSetup);document.querySelector('[data-rail="rules"]')?.click();
-    const f=document.querySelector('#f-rulePlugin');ck(f,'Rule selector');f.value=qaPlugin.manifest.id;f.dispatchEvent(new Event('change',{bubbles:true}));`);
-  const themes=['dark','light','midnight','forest','sunset','violet','carbon','ocean'];
-  for(const theme of themes){await run(`state.settings.theme='${theme}';applyTheme();document.querySelector('#f-rulePlugin').scrollIntoView({block:'center'});`);await shot(theme+'-setup');}
-  win.setContentSize(600,900);await run(`document.querySelector('#f-rulePlugin').scrollIntoView({block:'center'});`);await shot('setup-600');
-  await run(`document.querySelector('#frm').requestSubmit();`);await until(`return !dlg.open;`);await run(`qaSetup=(await api.list('racesetups')).find(x=>x.id===qaSetup.id);ck(qaSetup.rulePlugin===qaPlugin.manifest.id,'Saved selector');`);
-  win.setContentSize(1440,1000);await run(`state.settings.theme='dark';applyTheme();state.tab='race';state.race={setup:qaSetup,track:qaTrack,rows:[{driverId:qaJames.id},{driverId:qaSam.id}]};await render();ck(live.engine().cfg.rulePlugin.settings.target===10,'Frozen settings');`);await shot('ready');
-  await run('live.actions.start();');await until(`return live.phase==='running';`);await wait(1200);
-  await run(`live.lapBtns[0].b.click();live.lapBtns[1].b.click();const e=live.engine();ck(e.cars.every(c=>c.laps.length===1),'Both lap buttons use shared crossing');ck(e.cars.every(c=>e.pluginTimeOf(c)===2000),'Rule time applied');ck(e.cars.every(c=>c.laps[0]<10000&&c.best===c.laps[0]),'Raw best unchanged');`);
-  await assert.rejects(run(`await api.pluginRulePrepare(qaPlugin.manifest.id);`),/Finish that before/);
-  await until(`return (await api.getResume())?.race?.rulePlugin?.digest===qaPlugin.digest;`);
-  await until(`return (await api.getResume())?.eng?.cars?.[0]?.laps?.length===1;`);
-  await run(`window.qaRecovery=await api.getResume();`);
-  await run('live.actions.stop(true);');await until(`return live.phase==='review';`);await shot('review');
-  await until(`return (await api.liveGet()).dyn?.phase==='review';`);
-  await run('await api.liveOpen();');await wait(800);
-  const second=BrowserWindow.getAllWindows().find((w: Electron.BrowserWindow)=>w!==win&&w.webContents.getURL().endsWith('#live'));assert(second,'Second Electron window opened');
-  const run2=(s: string)=>second.webContents.executeJavaScript('(async()=>{'+s+'})()');
-  await run2(`state.settings.resultsView={summary:['total','best','laps','invalid']};LiveView.go('results');`);await wait(400);
-  const totals=await run(`return live.engine().cars.map(c=>RaceEngine.fmtTime(live.engine().timeOf(c)));`);
-  assert(await run2(`return ${JSON.stringify(totals)}.every(t=>document.body.textContent.includes(t));`),'Second screen displays effective rule-adjusted totals');
-  fs.writeFileSync(path.join(out,'second-screen.png'),(await second.webContents.capturePage()).toPNG());
-  const wire=await run('return await api.liveGet();');
-  const server=require('../../server').createServer({root:path.resolve(__dirname,'../../renderer'),appRoot:path.resolve(__dirname,'../..'),schema:require('../../schema'),getSettings:()=>({theme:'dark',resultsView:{summary:['total','best','laps','invalid']}}),list:()=>[],customFields:()=>[],getLive:()=>wire,onCommand:()=>{}});
-  const port=await server.listen(0,'127.0.0.1'),web=new BrowserWindow({show:false,width:1100,height:800,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
-  await web.loadURL('http://127.0.0.1:'+port+'/#live');await wait(800);await web.webContents.executeJavaScript(`LiveView.go('results')`);await wait(400);
-  assert(await web.webContents.executeJavaScript(`${JSON.stringify(totals)}.every(t=>document.body.textContent.includes(t))`),'HTTP viewer shows the same effective totals without a plugin worker');
-  fs.writeFileSync(path.join(out,'network-viewer.png'),(await web.webContents.capturePage()).toPNG());web.destroy();await server.close();
-  for(const theme of themes){await run(`state.settings.theme='${theme}';applyTheme();`);await shot(theme+'-review');}
-  await run(`live.reviewCommand({op:'invalid',car:0,lap:0,on:true});ck(live.engine().pluginTimeOf(live.engine().cars[0])===0,'Review removes consequence');`);await shot('invalidated');
-  await wait(800);const reviewed=await run(`return RaceEngine.fmtTime(live.engine().timeOf(live.engine().cars[0]));`);
-  assert(await run2(`return document.body.textContent.includes(${JSON.stringify(reviewed)});`),'Second screen receives lap-review changes');second.close();
-  await run(`await live.actions.finalize();`);await until(`return (await api.list('sessions')).some(s=>s.rulePlugin?.id===qaPlugin.manifest.id);`);
-  await run(`const s=(await api.list('sessions')).find(s=>s.rulePlugin?.id===qaPlugin.manifest.id);ck(s.rulesSnapshot.config.rulePlugin.digest===qaPlugin.digest,'Result provenance');ck(s.standings.every(x=>x.pluginPoints===1),'Saved bonuses');ck(s.standings.find(x=>x.driverId===qaSam.id).penalty===2000,'Saved penalty includes rule component');ck(s.standings.find(x=>x.driverId===qaJames.id).pluginTimeMs===0,'Saved reviewed consequence');window.qaSavedResult=s;`);
-  await until(`return (await api.liveGet()).dyn?.phase==='finished';`);
-  await until(`return (await api.getResume())===null;`);
-  await run(`live.leave();live.alive=false;state.race=null;await api.pluginsStop(qaPlugin.manifest.id);await api.pluginRulePrepare(qaPlugin.manifest.id,qaSavedResult.rulePlugin);`);
-  // Corrupted required-rule ledgers must preserve recovery and never expose a fresh race.
-  await run(`const bad=JSON.parse(JSON.stringify(qaRecovery));bad.eng.cars[0].pluginLaps=[];await api.saveResume(bad);window.qaBrokenRecovery=JSON.stringify(await api.getResume());state.race={...bad.race,resume:bad};state.tab='race';await render();ck(state.tab==='home'&&!state.race&&!live.alive,'Bad rule ledger blocks recovery');ck(qaAlerts.at(-1).includes('Cannot restore this plugin race'),'Recovery explanation');window.qaRecoveryAfter=await api.getResume();`);
-  const recoveryPair=await run(`return {before:JSON.parse(qaBrokenRecovery),after:qaRecoveryAfter};`);fs.writeFileSync(path.join(out,'recovery-check.json'),JSON.stringify(recoveryPair,null,2));assert.deepEqual(recoveryPair.after,recoveryPair.before,'Original recovery is retained');
-  await shot('blocked-recovery');
-  await run(`await api.clearResume();`);
-  // Stopped and missing dependencies must never become an ordinary unmodified race.
-  await run(`state.tab='race';state.race={setup:qaSetup,track:qaTrack,rows:[{driverId:qaJames.id},{driverId:qaSam.id}]};await render();ck(qaAlerts.at(-1).includes('Start'),'Stopped dependency blocked');`);
-  await run(`await api.pluginsRemove(qaPlugin.manifest.id,false);`);await assert.rejects(run(`await api.pluginRulePrepare(qaPlugin.manifest.id,qaSavedResult.rulePlugin);`));
-  assert.deepEqual(await run('return qaErrors;'),[]);
-  fs.writeFileSync(path.join(out,'checks.json'),JSON.stringify({passed:true,themes,widths:[1440,600],checks:['Real plugin worker preparation','Race Setup selection saved/reopened','Eight-theme setup and finalize screens','Lap buttons use shared sensor crossing','Raw times and personal-best eligibility unchanged','Plugin time separated and saved','Second Electron window and HTTP viewer display adjusted totals','Second screen receives lap review updates','Lap invalidation removes consequence','Rejected rule ledger blocks start and preserves checkpoint','Frozen checkpoint and result provenance','Competition bonus persisted','Race-time mutation lock','Stopped/new and missing/resume dependency blocked','Saved plan verified without worker execution','No renderer errors']},null,2));
-  console.log('PLUGIN RULE ELECTRON PASSED');app.quit();
- }catch(e){console.error(e);console.error(await run('return {errors:qaErrors,alerts:qaAlerts,body:document.body.innerText.slice(-2000)};'));await shot('failure');app.exit(1);}
-}));require('../../main');
+'use strict';
+// The rules of a plugin in the real app, on a temporary profile with the sample night in SQLite and the example package (tools/fixtures/rally-rules-plugin.cjs):
+//   switched on in a rulebook (off until then) and read back from SQLite; a plugin that is slow, wrong or crashes gives an error and changes nothing;
+//   the night with these rules: its name and reason at the run, in the matrix, the final check, the championship, the CSV and the report; taken off with a
+//   reason and undone; the plugin removed: the results stay as they are and say so.
+// Pictures: outputs/plugin-rules. Run with: npm run test:plugins:rules:electron
+const fs = require('node:fs'),
+  path = require('node:path'),
+  assert = require('node:assert/strict');
+const repo = path.resolve(__dirname, '../..'),
+  out = path.resolve(repo, '../outputs/plugin-rules');
+type Any = any; // the engine's records and what the page answers
+
+if (!process.versions.electron) {
+  const { spawnSync } = require('node:child_process');
+  fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
+  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'plugin-rules-')),
+    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'final'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
+  const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 420000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  if (r.status !== 0) {
+    console.error(`Plugin rules failed (${r.status ?? 'too slow'}).`);
+    process.exit(1);
+  }
+  console.log('PLUGIN RULES ELECTRON PASSED: ' + out);
+} else {
+  const { app, dialog } = require('electron'),
+    Scene = require('./fixtures/results-scene.cts'),
+    { make } = require('../fixtures/rally-rules-plugin.cjs');
+  const data = process.env.SF_QA_DATA!;
+  fs.mkdirSync(out, { recursive: true });
+  app.setPath('appData', data);
+  process.env.LOCALAPPDATA = path.join(data, 'local');
+  app.disableHardwareAcceleration();
+  const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const timer = setTimeout(() => (console.error('Plugin rules check: too slow'), app.exit(2)), 400000);
+
+  // the packages: the example, and three that go wrong when they are asked for their rules
+  const files: Record<string, string> = {};
+  const put = (name: string, code = '') => {
+    const p = make();
+    if (code) {
+      Object.assign(p.manifest, { id: 'test.' + name, name });
+      p.manifest.rules.label = name;
+      p.files['main.cjs'] = Buffer.from(code).toString('base64');
+    }
+    files[name] = path.join(out, name + '.slotforge-plugin');
+    fs.writeFileSync(files[name], JSON.stringify(p, null, 2));
+  };
+  put('club-rally-rules');
+  put('slow', 'exports.rules=()=>new Promise(()=>{});');
+  put('wrong', 'exports.rules=()=>({stage:[{id:"a",reason:"x",timeMs:{var:"password"}}],points:[]});');
+  put('crash', 'exports.rules=()=>{process.exit(3)};');
+  let chosen = '';
+  dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [files[chosen]] })) as Any;
+
+  let done = false;
+  app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
+    const errors: string[] = [];
+    win.webContents.on('console-message', (e: Electron.Event & { level?: string; message?: string }) => {
+      if (e.level === 'error') errors.push(String(e.message));
+    });
+    win.webContents.on('did-finish-load', async () => {
+      if (done || !win.webContents.getURL().endsWith('index.html')) return;
+      done = true;
+      const run = (code: string): Promise<Any> => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
+      const text = (sel = 'body'): Promise<string> => run(`return [...document.querySelectorAll(${JSON.stringify(sel)})].map(x=>x.innerText).join(' ').replace(/\\s+/g,' ');`); // prettier-ignore
+      async function until(f: () => Promise<Any>, what: string, ms = 20000) {
+        const t0 = Date.now();
+        while (!(await f())) {
+          if (Date.now() - t0 > ms) throw Error('Too slow, or not there: ' + what);
+          await wait(120);
+        }
+      }
+      const has = async (sel: string, ...list: string[]) => {
+        for (const x of list) await until(async () => (await text(sel)).toLowerCase().includes(x.toLowerCase()), `${x} in ${sel}`);
+      };
+      const click = async (sel: string) => {
+        await until(() => run(`return !!document.querySelector(${JSON.stringify(sel)});`), sel);
+        await run(`document.querySelector(${JSON.stringify(sel)}).click();await new Promise(r=>setTimeout(r,350));`);
+      };
+      const choose = (name: string, v: string) => run(`const x=document.querySelector('dialog [data-in="${name}"]');x.value='${v}';x.dispatchEvent(new Event('change',{bubbles:true}));`); // prettier-ignore
+      async function shot(name: string) {
+        for (const [w, theme] of [
+          [1600, 'dark'],
+          [900, 'light']
+        ] as const) {
+          // prettier-ignore
+          win.setContentSize(w, 1000);
+          await run(`state.settings.theme='${theme}';applyTheme();`);
+          await wait(350);
+          fs.writeFileSync(path.join(out, `${name}-${w}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+        }
+        win.setContentSize(1600, 1000);
+        await run(`state.settings.theme='dark';applyTheme();`);
+      }
+      const install = async (name: string) => {
+        chosen = name;
+        await run(`const p=await api.pluginsOpen();await api.pluginsInstall();await api.pluginsStart(p.manifest.id,p.digest,true);`);
+      };
+      try {
+        win.webContents.debugger.attach('1.3');
+        await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
+        await wait(1200);
+        win.setMinimumSize(0, 0);
+        win.setContentSize(1600, 1000);
+
+        // ---- switched on in a rulebook ----
+        await install('club-rally-rules');
+        for (const n of ['slow', 'wrong', 'crash']) await install(n);
+        await run(`state.tab='setup';await render();await new Promise(r=>setTimeout(r,500));`);
+        await click('[data-do="sub"][data-id="rulebooks"]');
+        await click('[data-do="book-new"]');
+        await click('[data-level="advanced"]');
+        await click('[data-do="group"][data-id="penalties"]');
+        await has('dialog', 'Stage rules from a plugin');
+        const value = (name: string) => run(`return document.querySelector('dialog [data-in="${name}"]').value;`);
+        assert.equal(await value('penalties.plugin'), '', 'off until somebody switches it on');
+        for (const [n, says] of [
+          ['wrong', 'Unknown rule value: password'],
+          ['slow', 'timed out'],
+          ['crash', '']
+        ]) {
+          // prettier-ignore
+          const from = Date.now();
+          await choose('penalties.plugin', 'test.' + n);
+          await until(async () => (await value('penalties.plugin')) === '' && (!says || (await text()).includes(says)), n + ' is refused');
+          assert.ok(Date.now() - from < 8000, n + ' holds nothing up');
+          await run(`document.querySelector('dialog.appdlg .btn.primary')?.click();`);
+          await wait(200);
+        }
+        await choose('penalties.plugin', 'example.club-rally-rules');
+        await has('dialog', 'Class handicap · Even laps · Too many penalty seconds');
+        await run(`document.querySelector('dialog [data-in="penalties.plugin"]').scrollIntoView({block:'center'});`);
+        await shot('1-rulebook');
+        await click('[data-do="group"][data-id="champ"]');
+        await choose('champ.plugin', 'example.club-rally-rules');
+        await has('dialog', 'No penalties all rally');
+        await click('[data-do="words"]');
+        await has('dialog', 'Club rally rules');
+        await click('[data-do="save"]');
+        await until(() => run(`return !document.querySelector('dialog[open]');`), 'saved');
+        const book: Any = await run(`return (await api.list('rulebooks')).find(r=>r.name==='My rulebook');`);
+        assert.deepEqual([book['penalties.plugin'].plan.stage.length, book['penalties.plugin'].plan.points.length, book['champ.plugin'].plan.points.length], [3, 0, 1]); // prettier-ignore
+        assert.ok(!('settings' in book['penalties.plugin']), 'the settings of a plugin are not in the rulebook');
+
+        // ---- the sample night with these rules (in memory) ----
+        const champ = Scene.championship();
+        champ.overrides = { ...champ.overrides, 'champ.plugin': book['champ.plugin'] };
+        await run(
+          `const c=${JSON.stringify(champ)};c.cfg=RallyRulebook.resolve(null,c.overrides).cfg;RallyResults.setChampionship(()=>c);`
+        );
+        const scene = Scene.night('provisional', { 'penalties.plugin': book['penalties.plugin'] });
+        await run(`const x=${JSON.stringify(scene)};window.qaStore=HallControl.store();
+          await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,records:x.records,store:HallStore.memory()});
+          await RallyResults.open({page:'matrix'});`);
+        const lines = (): Promise<Any[]> => run(`return HallControl.session().hall.results().flatMap(r=>(r.penalties||[]).filter(p=>p.source==='plugin').map(p=>({id:p.id,run:r.runId,label:p.label,us:p.us,off:!!p.removed})));`); // prettier-ignore
+        const all = await lines(),
+          first = all.find(l => /Class handicap/.test(l.label))!;
+        assert.ok(all.length > 5 && first.us < 0 && first.label === 'Class handicap (Club rally rules)', JSON.stringify(first));
+        const time = (): Promise<number> => run(`return HallControl.session().hall.results().find(r=>r.runId==='${first.run}').shownUs;`),
+          before = await time();
+        await click(`[data-run="${first.run}"]`);
+        await has('dialog[open]', 'Class handicap (Club rally rules)');
+        await shot('2-run');
+        // ---- taken off with a reason, and undone ----
+        await click('dialog[open] [data-mode="penalty"]');
+        await click(`dialog[open] [data-remove="${first.id}"]`);
+        await click('dialog[open] [data-reason]');
+        await click('dialog[open] [data-save]');
+        await until(async () => (await lines()).find(l => l.id === first.id)?.off, 'taken off');
+        assert.equal(await time(), Math.round((before - first.us) / 10000) * 10000, 'the seconds are gone from the time (shown to 0.01 s)');
+        await run(
+          `const h=HallControl.session(),a=AuditTrail.lines(h.hall.audit()).find(a=>a.correctionId&&!a.undoneBy&&a.action!=='undo');h.take(h.hall.undo(a.id,h.ctx()));await new Promise(r=>setTimeout(r,300));`
+        );
+        assert.deepEqual([(await lines()).find(l => l.id === first.id)?.off, await time()], [false, before], 'undone');
+        assert.match(
+          await run(`return JSON.stringify(HallControl.session().hall.audit().slice(-2));`),
+          /Class handicap \(Club rally rules\)/
+        );
+
+        // ---- the points, the export and the final check ----
+        await click('[data-page="championship"]');
+        await has('.rq-main', 'Points from a plugin', 'No penalties all rally (Club rally rules)', 'PL +1');
+        await run(`document.querySelector('[data-points]').scrollIntoView({block:'center'});`);
+        await shot('3-championship');
+        await click('[data-points]');
+        await run(`document.querySelector('dialog.rq-ask textarea').value='He had a warning';document.querySelector('dialog.rq-ask [type=submit]').click();await new Promise(r=>setTimeout(r,600));`); // prettier-ignore
+        await has('.rq-main', 'Let them count…');
+        assert.match(
+          await run(`return ResultsReport.report(RallyResults.book(),false);`),
+          /Class handicap \(Club rally rules\)/,
+          'in the report'
+        );
+        await click('[data-page="check"]');
+        await has('.rq-main', 'Rules from a plugin', 'Club rally rules 1.0.0');
+        await shot('4-check');
+
+        // ---- the plugin is gone: nothing changes, and it says so ----
+        const same = await run(`return JSON.stringify(HallControl.session().hall.results());`);
+        // (not while the rally is open: the main process refuses it)
+        await assert.rejects(run(`await api.pluginsStop('example.club-rally-rules');`), /Close the rally first/);
+        await run(`window.qaNight=HallControl.session().hall.snapshot();await HallControl.close();
+          await api.pluginsStop('example.club-rally-rules');await api.pluginsRemove('example.club-rally-rules',false);
+          const x=${JSON.stringify({ wall: scene.wall, records: scene.records })};
+          await HallControl.open({snapshot:qaNight,clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,records:x.records,store:HallStore.memory()});
+          await RallyResults.open({page:'check'});`);
+        await has('.rq-main', 'not on this computer');
+        assert.equal(await run(`const h=HallControl.session();h.take(h.hall.recalculate({},h.ctx()));return JSON.stringify(h.hall.results());`), same, 'calculated again without the plugin: the same'); // prettier-ignore
+        await shot('5-gone');
+        // (the store of the app again, with the stored rally)
+        await run(
+          `await HallControl.close();const x=${JSON.stringify(scene)};await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,store:qaStore});await HallControl.close();state.tab='home';await render();await new Promise(r=>setTimeout(r,400));document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,800));`
+        );
+        await click('[data-do="sub"][data-id="rulebooks"]');
+        await click(`[data-do="edit"][data-id="${book.id}"]`);
+        await click('[data-do="group"][data-id="penalties"]');
+        await has('dialog', 'This plugin is not on this computer. Its rules were kept with the rulebook');
+        await run(`document.querySelector('dialog [data-in="penalties.plugin"]').scrollIntoView({block:'center'});`);
+        await shot('6-rulebook-gone');
+        assert.deepEqual(errors, [], 'no errors on the console');
+        clearTimeout(timer);
+        app.exit(0);
+      } catch (error) {
+        console.error(error, errors);
+        fs.writeFileSync(path.join(out, 'failed.png'), (await win.webContents.capturePage()).toPNG());
+        app.exit(1);
+      }
+    });
+  });
+  require(path.join(repo, 'main'));
+}
+export type {};

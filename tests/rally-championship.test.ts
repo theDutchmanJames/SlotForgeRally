@@ -91,6 +91,35 @@ test('driver places use the best car and close up', () => {
   );
 });
 
+test('who started on no stage scores nothing: a no-show, and a car that was at the hall but never started', () => {
+  const few = { points: [25, 20, 16], minStages: 0 };
+  for (const how of ['noShow', 'typed']) {
+    const ev = finalEvent(),
+      all: { entryId: string; stage: number; status: string; measuredUs: number | null; stageUs: number | null; shownUs: number | null }[] =
+        F.results();
+    ev.entries = ev.entries.filter((e: { no: number }) => [3, 7, 20].includes(e.no));
+    if (how === 'noShow') ev.entries.find((e: { no: number }) => e.no === 20)!.checkIn = 'dns';
+    const runs = all
+      .filter(r => ['e3', 'e7', ...(how === 'typed' ? ['e20'] : [])].includes(r.entryId))
+      .map(r => (r.entryId === 'e20' ? { ...r, status: 'DNS', measuredUs: null, stageUs: null, shownUs: null } : r));
+    const s = r3(cfg(few), runs, ev).scores;
+    assert.deepEqual(s.map(x => [x.entryId, x.place, x.pts]), [['e3', 1, 25], ['e7', 2, 20], ['e20', null, 0]], how); // prettier-ignore
+  }
+});
+
+test('one imaginary car in a rally that was planned as a normal one: the round does not count', () => {
+  const runs = F.results(),
+    real = r3(),
+    c = cfg({ bestN: 0 });
+  runs.find((r: { runId: string }) => r.runId === 'e9@2').sim = true;
+  const unreal = r3(cfg(), runs) as Round & { simulated?: boolean };
+  assert.equal((real as Round & { simulated?: boolean }).simulated, undefined);
+  assert.equal(unreal.simulated, true);
+  const total = (r: Round) => C.standings(champ(), [early(1), early(2), r], c).rows.reduce((n: number, x: Row) => n + x.total, 0);
+  assert.equal(total(unreal), C.standings(champ(), [early(1), early(2)], c).rows.reduce((n: number, x: Row) => n + x.total, 0)); // prettier-ignore
+  assert.ok(total(real) > total(unreal));
+});
+
 test('power stage bonus by driver; equal times share the higher bonus', () => {
   const bonus = (r: Round) => r.scores.filter(s => s.ps).map(s => [s.driverId, s.ps]).sort(); // prettier-ignore
   assert.deepEqual(bonus(r3()), [['bram-mulder', 1], ['jeroen-bakker', 3], ['lotte-visser', 2]]); // prettier-ignore

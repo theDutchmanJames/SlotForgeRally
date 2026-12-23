@@ -50,6 +50,9 @@ const RallyCheckLib = (function (root: any) {
         ...(!hand && !simulated ? { fix: { go: 'stagetest', label: 'Sensor check' } } : {})
       });
     }
+    const unreal = views.filter(v => v.device?.imaginary);
+    if (unreal.length && !simulated)
+      out.push({ level: 'warn', title: `Imaginary cars on ${unreal.length > 1 ? 'stages' : 'stage'} ${F.list(unreal.map(v => String(v.stage.stage)))}`, sub: 'A rally with them never counts for a championship, a record or a personal best', fix: { go: 'desk', label: 'Timing Desk' } }); // prettier-ignore
     const keys = views.filter(v => v.key && !v.keyNow).map(v => v.key);
     if (keys.length && !simulated) out.push({ level: 'ok', title: `Keyboard backup ${keys.length > 1 ? `${keys[0]}–${keys[keys.length - 1]}` : keys[0]}`, sub: 'Start and stop of a stage if a beam fails' }); // prettier-ignore
     return sorted(out);

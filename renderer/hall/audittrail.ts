@@ -7,7 +7,14 @@ const AuditTrailLib = (function (root: any) {
   type Line = SF.RallyAuditEntry;
   type Scene = Pick<SF.HallScene, 'event' | 'entry' | 'results' | 'cfg'>;
   const { esc } = T;
-  type Small = { stageShown?: string | null; penalties?: string[]; status?: string | null; [x: string]: unknown };
+  type Small = {
+    stageShown?: string | null;
+    penalties?: string[];
+    waived?: string[];
+    label?: string;
+    status?: string | null;
+    [x: string]: unknown;
+  };
 
   // what the Director or the desk changed on a result (the rest of the trail is the hall's own log)
   const CHANGES = ['typeTime', 'editTime', 'penalty', 'bonus', 'removePenalty', 'setStatus', 'void', 'restore', 'recalculate', 'undo', 'restart', 'dnf', 'dropPenalty', 'addDamage', 'weather']; // prettier-ignore
@@ -31,20 +38,28 @@ const AuditTrailLib = (function (root: any) {
     dropPenalty: ['vd', 'Dropped'],
     serviceCard: ['ed', 'Service'],
     addDamage: ['pn', 'Damage'],
-    weather: ['ed', 'Weather']
+    weather: ['ed', 'Weather'],
+    pluginPointsOff: ['ed', 'Points'],
+    pluginPointsOn: ['ed', 'Points']
   };
   // 'missedStageRun' → 'Missed stage run'
   const plain = (action: string) => action.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`).replace(/^./, c => c.toUpperCase()); // prettier-ignore
   const small = (v: unknown): Small => (v && typeof v === 'object' ? (v as Small) : {});
   // the penalty that is in one list and not in the other: '+5.00 Jump start'
   const penaltyOf = (a: Small, b: Small) => (a.penalties || []).find(p => !(b.penalties || []).includes(p)) || '';
+  // the line of a rule plugin that was taken off (or, undone, put back): it is not a penalty of the run itself
+  const waivedOf = (a: Small, b: Small) => (b.waived || []).find(p => !(a.waived || []).includes(p)) || '';
   const seconds = (p: string) => (/^[+-][\d.:]+/.exec(p)?.[0] || '').replace(/\.00$/, '').replace('-', '−');
 
   function tag(a: Line): [string, string] {
     const before = small(a.before),
       after = small(a.after);
     if (a.action === 'penalty' || a.action === 'bonus') return [a.action === 'bonus' ? 'ed' : 'pn', `${seconds(penaltyOf(after, before)) || (a.action === 'bonus' ? 'Bonus' : 'Penalty')} s`]; // prettier-ignore
-    if (a.action === 'removePenalty') return ['pn', `${seconds(penaltyOf(before, after)).replace('+', '−') || '−'} s`];
+    if (a.action === 'removePenalty') {
+      const w = waivedOf(before, after),
+        s = seconds(w || penaltyOf(before, after));
+      return ['pn', w && !s ? 'Penalty' : `${s.replace('+', '−') || '−'} s`];
+    }
     if (a.action === 'setStatus') return ['mx', String(after.status || 'Status')];
     return TAGS[a.action] || ['vd', plain(a.action)];
   }
@@ -66,7 +81,10 @@ const AuditTrailLib = (function (root: any) {
       move = from !== to && to ? (from ? `${from} → ${to}` : to) : '';
     const what: Record<string, string> = {
       typeTime: `${move || to || ''} (M)`,
-      removePenalty: `${penaltyOf(before, after).replace(/^([+-][\d.:]+) (.*)$/, (_, s: string, l: string) => `${l.toLowerCase()} ${seconds(s)} s`)} removed`,
+      removePenalty: `${(waivedOf(before, after) || penaltyOf(before, after)).replace(/^([+-][\d.:]+) (.*)$/, (_, s: string, l: string) => `${l.toLowerCase()} ${seconds(s)} s`)} removed`,
+      pluginPointsOff: `points of a plugin taken off: ${before.label || ''}`,
+      pluginPointsOn: `points of a plugin count again: ${after.label || ''}`,
+      ...(a.action === 'undo' && waivedOf(after, before) ? { undo: `${waivedOf(after, before)} counts again` } : {}),
       penalty: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       bonus: `${penaltyOf(after, before)}${move ? ` · ${move}` : ''}`,
       dropPenalty: `${before.label || 'Penalty'} +${before.sec ?? 0} s dropped`,

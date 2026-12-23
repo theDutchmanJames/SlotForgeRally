@@ -9,7 +9,7 @@ const Cut = require('./rally-cut'), // (what of the rally a device gets)
   PhoneCard = require('./renderer/phonecard'); // (which service card may come from a phone)
 
 // ---- the commands of a Director page ----
-const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther']; // prettier-ignore
+const COMMANDS = ['call', 'skip', 'practice', 'endPractice', 'arm', 'start', 'abort', 'restartJump', 'stop', 'breakdown', 'dnf', 'continueRun', 'accept', 'rerun', 'next', 'note', 'typeTime', 'callAgain', 'penalty', 'editTime', 'typeOther', 'acceptCard', 'refuseCard']; // prettier-ignore
 const NOTES = ['deslot', 'carPutBack', 'barrier', 'offTrack', 'marshalSlow', 'beamMiss', 'other'],
   FROM = ['stopwatch', 'lapCounter', 'video', 'timeCard', 'noHardware'];
 const NEEDS_REASON = ['rerun', 'typeTime', 'typeOther', 'editTime', 'penalty', 'dnf'],
@@ -52,6 +52,11 @@ function cleanRallyCommand(c: any): SF.RallyPhoneCommand | null {
   if (name === 'penalty') {
     if (typeof a.sec !== 'number' || !Number.isFinite(a.sec) || a.sec <= 0 || a.sec > 600) return null;
     args.sec = Math.round(a.sec * 1000) / 1000;
+  }
+  // (a service card of a racer: which stop, and which of its cards)
+  if (name === 'acceptCard' || name === 'refuseCard') {
+    if (!args.entryId || !Number.isInteger(a.loop) || a.loop < 0 || a.loop > 50 || !Number.isSafeInteger(a.sent) || a.sent < 0) return null;
+    Object.assign(args, { loop: a.loop, sent: a.sent });
   }
   if (name === 'note') {
     const text = words(a.text);
@@ -172,18 +177,21 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
     return { ...f, cars: carsOf.to, classes: classesOf!.to, stages };
   }
   // ---- what a device may see (rally-cut.ts) ----
-  function channelOf(parts: string[], car = ''): Channel {
-    const key = parts.join() + (car && '#' + car);
+  function channelOf(parts: string[], car = '', plugins: string[] = []): Channel {
+    const key = parts.join() + (car && '#' + car) + plugins.join();
     let c = channels.get(key);
-    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts, car), last: null, sid: '' }));
+    if (!c) channels.set(key, (c = { key, cut: Cut.cutter(parts, car, plugins), last: null, sid: '' }));
     return c;
   }
-  // (the car whose service card a device may see and send: the one it follows on its My car page, and only while the club lets racers choose)
-  const cardOf = (v: SF.LiveViewer) => (rally.service?.() && rally.pages().mycar && v.view === 'mycar' ? v.of : '');
+  // (the car a device follows on its My car page: the only one whose service card and changed runs it may see)
+  const followed = (v: SF.LiveViewer) => (rally.pages().mycar && v.view === 'mycar' ? v.of : '');
+  // (… and send a card for, only while the club lets racers choose)
+  const cardOf = (v: SF.LiveViewer) => (rally.service?.() ? followed(v) : '');
   function phone(token = '', v: SF.LiveViewer | null = null): Channel {
     const parts = Cut.ofPages(rally.pages(), !!token && loggedIn(token)),
-      car = v ? cardOf(v) : '';
-    return car ? channelOf([...parts, 'mycard'], car) : channelOf(parts);
+      car = v ? followed(v) : '',
+      own = car ? [...(rally.service?.() ? ['mycard'] : []), ...(rally.effects?.() ? ['myrun'] : [])] : [];
+    return own.length ? channelOf([...parts, ...own], car) : channelOf(parts);
   }
   const browserScreen = (id: string) => {
     const s = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? rally.screen(id) : null;
@@ -191,7 +199,7 @@ function createRallyNet(rally: SF.NetServerRally, loggedIn: (token: string) => b
   };
   async function screenChannel(s: SF.LiveScreen): Promise<Channel> {
     const list = await Promise.all(Cut.layoutsOf(s).map((l: string) => Promise.resolve(rally.layout?.(l) ?? null).catch(() => null)));
-    return channelOf(Cut.ofScreen(s, list));
+    return channelOf(Cut.ofScreen(s, list), '', Cut.pluginsOf(list));
   }
   // the whole of a cut as a message, with the clock of this moment
   function whole(c: Channel): SF.RallyMessage {

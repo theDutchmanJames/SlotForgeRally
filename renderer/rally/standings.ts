@@ -11,6 +11,7 @@ const RallyStandingsLib = (function (root: any) {
   const U: typeof RallyUnits = typeof module !== 'undefined' ? require!('./units.js') : root.RallyUnits;
   const Rot: typeof RallyRotation = typeof module !== 'undefined' ? require!('./rotation.js') : root.RallyRotation;
   const Event: typeof RallyEvent = typeof module !== 'undefined' ? require!('./event.js') : root.RallyEvent;
+  const Ruling: typeof RallyRuling = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
   type Ev = SF.RallyEvent;
   type Cfg = SF.RallyCfg;
   type Result = SF.RallyResult;
@@ -38,7 +39,7 @@ const RallyStandingsLib = (function (root: any) {
       const t = stageTime(x, cfg.timing);
       return t ? { ...x, ...t } : x;
     });
-  // The official results of the runs, one per entry per stage: the runs, the game systems on top (systems/effects.ts), a no-show DNS everywhere. A list
+  // The official results of the runs, one per entry per stage: the runs, the game systems on top (systems/effects.ts), the rules of a plugin (ruling.ts), a no-show DNS everywhere. A list
   // this function gave is known, so handing it on to another function here costs nothing.
   const known = new WeakMap<object, { event: Ev; cfg: Cfg }>();
   function results(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg): Result[] {
@@ -48,7 +49,13 @@ const RallyStandingsLib = (function (root: any) {
     const cfgs = new Map<number, unknown>(); // (the settings per stage, worked out once)
     let list = runs.map((r): Result => ('attempts' in r ? officialOf(event, r, cfg, cfgs) : r));
     for (const e of event.entries) if (e.checkIn === 'dns') list.push(...Event.dnsResults(event, e.entryId, list));
-    list = timed(Game.apply(event, list, cfg), cfg);
+    list = timed(Game.apply(event, Ruling.strip(list), cfg), cfg);
+    // (then the rules of a plugin, which see the run with everything else in it)
+    if (cfg.penalties.plugin)
+      list = timed(
+        Ruling.apply(event, list, cfg, stage => Event.maxTimeUs(event, cfg, stage)),
+        cfg
+      );
     known.set(list, { event, cfg });
     return list;
   }
@@ -78,6 +85,8 @@ const RallyStandingsLib = (function (root: any) {
 
   // the entries a result list is about: not the ones that have not checked in yet
   const inIt = (event: Ev) => event.entries.filter(e => e.checkIn !== 'notYet');
+  // a driver who did not come and has not driven anything: in no list before the first run of the rally, and last, without a place, after it
+  const absent = (e: SF.RallyEntry, rs: readonly Result[]) => e.checkIn === 'dns' && !rs.some(r => r.entryId === e.entryId && Rot.isRun(r));
   const matches = (e: SF.RallyEntry, f: SF.RallyFilter = {}) =>
     (!f.classId || e.classId === f.classId) &&
     (!f.groupId || e.groupId === f.groupId) &&
@@ -160,7 +169,7 @@ const RallyStandingsLib = (function (root: any) {
   }
   function compared(event: Ev, rs: readonly Result[], cfg: Cfg, at?: number): Compared {
     const S = event.stages.map(s => s.stage),
-      list = inIt(event);
+      list = inIt(event).filter(e => !absent(e, rs));
     const one = (after: number, of: number, stages: number[]): Compared => ({
       after,
       of,
@@ -240,9 +249,17 @@ const RallyStandingsLib = (function (root: any) {
     const rs = results(event, runs, cfg),
       cmp = compared(event, rs, cfg, opts.at),
       out = excluded(rs);
+    const away = new Set(rs.some(Rot.isRun) ? inIt(event).filter(e => absent(e, rs)) : []);
     const everyoneDone = cfg.results.whileRunning === 'stagesDone' && opts.at === undefined;
     if (everyoneDone && cmp.blocks.length) {
-      cmp.blocks = [{ id: '', groups: event.groups.map(g => g.id), stages: event.stages.map(s => s.stage), cars: inIt(event).length }];
+      cmp.blocks = [
+        {
+          id: '',
+          groups: event.groups.map(g => g.id),
+          stages: event.stages.map(s => s.stage),
+          cars: inIt(event).filter(e => !absent(e, rs)).length
+        }
+      ];
       cmp.blockOf = () => '';
     }
     const byEntry = new Map<string, Result[]>();
@@ -262,15 +279,17 @@ const RallyStandingsLib = (function (root: any) {
       const allDns = mine.length > 0 && mine.every(r => r.status === 'DNS');
       const status: Row['status'] = out.has(e.entryId)
         ? 'EXC'
-        : e.checkIn === 'wd'
-          ? 'WD'
-          : has.some(s => !val.get(s)!.classified)
-            ? allDns
-              ? 'DNS'
-              : 'NC'
-            : missing.length || !set.length || (everyoneDone && !has.length)
-              ? 'open'
-              : 'ok';
+        : away.has(e)
+          ? 'DNS'
+          : e.checkIn === 'wd'
+            ? 'WD'
+            : has.some(s => !val.get(s)!.classified)
+              ? allDns
+                ? 'DNS'
+                : 'NC'
+              : missing.length || !set.length || (everyoneDone && !has.length)
+                ? 'open'
+                : 'ok';
       const on = (s: number | undefined | null) => (s && set.includes(s) ? (val.get(s)?.us ?? Infinity) : 0);
       const keys: Item['keys'] = [];
       for (const b of breaks) {
@@ -328,12 +347,11 @@ const RallyStandingsLib = (function (root: any) {
     };
 
     const rows: Row[] = [];
-    for (const block of cmp.blocks) {
-      const all = sorted(
-        inIt(event)
-          .filter(e => cmp.blockOf(e) === block.id)
-          .map(e => item(e, block.stages))
-      );
+    const list = inIt(event).filter(e => !absent(e, rs)),
+      parts = cmp.blocks.map(block => ({ block, entries: list.filter(e => cmp.blockOf(e) === block.id) }));
+    if (away.size) parts.push({ block: cmp.blocks[0], entries: [...away] });
+    for (const { block, entries } of parts) {
+      const all = sorted(entries.map(e => item(e, block.stages)));
       const over = rank(all),
         cls = new Map([...new Set(all.map(x => x.e.classId))].flatMap(c => [...rank(all.filter(x => x.e.classId === c))])),
         list = opts.filter ? all.filter(x => matches(x.e, opts.filter)) : all,

@@ -141,9 +141,7 @@ function rescueToFile(
       day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
       base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Rally'; // prettier-ignore -- eslint-disable-line no-control-regex
     fs.mkdirSync(o.folder, { recursive: true });
-    let target = path.join(o.folder, `${base} ${day}.json`);
-    for (let n = 2; fs.existsSync(target); n++) target = path.join(o.folder, `${base} ${day} (${n}).json`);
-    require('./db').writeAtomic(target, JSON.stringify(file));
+    const target = require('./db').writeNew(o.folder, `${base} ${day}`, JSON.stringify(file));
     return { saved: true, path: target, importable, ...(error ? { error } : {}) };
   } catch (error: unknown) {
     return { saved: false, error: (error as Error).message || String(error) };

@@ -30,10 +30,12 @@ async function renderPluginPages(box: HTMLElement) {
     settings: values,
     lane: null
   });
-  const S = () =>
-    typeof live !== 'undefined' && live?.alive && live?.pluginDisplayState
-      ? live.pluginDisplayState()
-      : WidgetPreview.state({ previewContext: { rallyState: null } }); // (the interface of plugins sends a race: its sample is the race, whole)
+  // the rally that is running, else the sample rally
+  let sample: any = null; // any: what the widgets draw from
+  const S = () => {
+    const f = typeof LiveHost !== 'undefined' ? LiveHost.frame() : null;
+    return f ? { rally: f, nowUs: LiveHost.nowUs() } : (sample ||= { ...RallyWidgets.sampleState(), preview: true });
+  };
   const show = () => {
     // (2.4.0) the pages and tools of the plugins in a side list (as the side lists of the app) with the open one beside it;
     // without any, one calm box that says what they are and opens App Settings › Plugins (the words about them are in the note above)
@@ -45,7 +47,7 @@ async function renderPluginPages(box: HTMLElement) {
           )
           .join(
             ''
-          )}</nav><section class="card pd-panel">${`<div class="pd-phead"><div class="pd-ptitle"><span class="pd-kind">${selected.kind === 'tools' ? 'Tool' : 'Page'}</span><h3>${D.esc(selected.d.label)}</h3><p>${D.esc(selected.d.description)}</p></div><p class="muted pd-runtime" data-page-runtime data-state="${D.esc(selected.p.state)}">${D.esc(selected.p.name)} · ${D.esc(selected.p.state)}${S().preview ? ' · Sample race data' : ''}</p></div>${selected.d.settings!.length || selected.kind === 'tools' ? `<div class="pd-sec pd-inputs">${selected.d.settings!.length ? '<h4 class="pd-k">Inputs</h4>' : ''}<div class="formgrid">${selected.d.settings!.map((f: SF.PluginDisplaySetting) => PluginsPage.field(f, values[f.id] ?? f.default, false)).join('')}</div><div class="row">${selected.kind === 'pages' && selected.d.settings!.length ? '<button class="btn" data-refresh>Apply inputs</button>' : ''}${selected.kind === 'tools' ? '<button class="btn primary" data-run>Run tool</button>' : ''}</div></div>` : ''}<p data-page-message role="status"></p><div class="pd-sec pd-out"><h4 class="pd-k">${selected.kind === 'tools' ? 'Result' : 'Live'}</h4><div class="pd-page-output" aria-live="polite"></div></div>`}</section></div>`
+          )}</nav><section class="card pd-panel">${`<div class="pd-phead"><div class="pd-ptitle"><span class="pd-kind">${selected.kind === 'tools' ? 'Tool' : 'Page'}</span><h3>${D.esc(selected.d.label)}</h3><p>${D.esc(selected.d.description)}</p></div><p class="muted pd-runtime" data-page-runtime data-state="${D.esc(selected.p.state)}">${D.esc(selected.p.name)} · ${D.esc(selected.p.state)}${S().preview ? ' · Sample rally' : ''}</p></div>${selected.d.settings!.length || selected.kind === 'tools' ? `<div class="pd-sec pd-inputs">${selected.d.settings!.length ? '<h4 class="pd-k">Inputs</h4>' : ''}<div class="formgrid">${selected.d.settings!.map((f: SF.PluginDisplaySetting) => PluginsPage.field(f, values[f.id] ?? f.default, false)).join('')}</div><div class="row">${selected.kind === 'pages' && selected.d.settings!.length ? '<button class="btn" data-refresh>Apply inputs</button>' : ''}${selected.kind === 'tools' ? '<button class="btn primary" data-run>Run tool</button>' : ''}</div></div>` : ''}<p data-page-message role="status"></p><div class="pd-sec pd-out"><h4 class="pd-k">${selected.kind === 'tools' ? 'Result' : 'Live'}</h4><div class="pd-page-output" aria-live="polite"></div></div>`}</section></div>`
       : `<div class="plugin-pages lempty pd-empty"><span class="pd-emptyico">${typeof Icons !== 'undefined' ? Icons.svg('layers', { size: 26, stroke: 1.6 }) : ''}</span><h3>No plugin pages installed</h3><p class="muted">Install a code plugin that contributes pages or tools under App Settings → Plugins. They show up here.</p><button type="button" class="btn primary" data-open-plugins>Open App Settings › Plugins</button></div>`;
     result = null;
     revision++;
@@ -66,11 +68,11 @@ async function renderPluginPages(box: HTMLElement) {
         selected.p.name +
         ' / ' +
         (C.catalog().find(p => p.id === selected.p.id)?.state || 'Missing') +
-        (S().preview ? ' / Sample race data' : '');
+        (S().preview ? ' / Sample rally' : '');
     const action = box.querySelector('[data-run]'),
       s = S();
     if (action) {
-      action.disabled = pending || (!s.preview && ['countdown', 'running', 'paused', 'between', 'review'].includes(s.phase));
+      action.disabled = pending || !s.preview;
       action.textContent = pending ? 'Running tool…' : 'Run tool';
     }
     const el = box.querySelector('.pd-page-output');

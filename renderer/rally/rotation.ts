@@ -316,6 +316,8 @@ const RallyRotationLib = (function (root: any) {
 
   // ---- who has run what ----
   const hasResult = (r: { status: SF.RallyStatus | null }) => r.status !== null && r.status !== undefined;
+  // a result of a car that came: the DNS a no-show has on every stage is none
+  const isRun = (r: { status: SF.RallyStatus | null; reason?: string }) => hasResult(r) && !(r.status === 'DNS' && r.reason === 'noShow');
   const ranKey = (entryId: string, stage: number) => entryId + '@' + stage;
   const doneSet = (results: Results) => new Set(results.filter(hasResult).map(r => ranKey(r.entryId, r.stage)));
 
@@ -604,6 +606,7 @@ const RallyRotationLib = (function (root: any) {
     slotClock,
     lateState,
     hasResult,
+    isRun,
     stagesLeft,
     occupancy,
     canAdvance,
