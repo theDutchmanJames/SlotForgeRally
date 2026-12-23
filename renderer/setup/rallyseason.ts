@@ -113,6 +113,23 @@ const RallySeasonLib = (function (root: any) {
     d.rounds = Array.isArray(d.rounds) ? d.rounds : [];
     d.roster = Array.isArray(d.roster) ? d.roster : [];
     const start = JSON.stringify(d);
+    // the last round that has entries, for the cars of the list
+    const lastRound = (): Row | null => {
+      for (const r of [...(d.rounds as Row[])].reverse()) {
+        const e = r.event && lists.events.find(x => x.id === r.event);
+        if (e && (e.entries || []).length) return e;
+      }
+      return null;
+    };
+    // (a place on the list without a car is filled first; a car that is there keeps its number and class)
+    const fill = (e: Row) => {
+      for (const x of (e.entries as SF.RallyEntry[]).filter(y => y.checkIn !== 'wd')) {
+        const mine = (d.roster as Row[]).filter(r => r.driver === x.driverId),
+          at = mine.find(r => r.car === x.carId) || mine.find(r => !r.car);
+        if (at) Object.assign(at, { car: x.carId, no: at.no || x.no, class: at.class || x.classId });
+        else d.roster.push({ driver: x.driverId, from: 1, ...(mine[0]?.from ? { from: mine[0].from } : {}), ...(mine[0]?.team ? { team: mine[0].team } : {}), car: x.carId, no: x.no, class: x.classId }); // prettier-ignore
+      }
+    };
     const taken = (id: string) => lists.championships.some(c => c.id !== old?.id && (c.rounds || []).some((r: Row) => r.event === id));
     return K.win<string>({
       label: old ? 'Change the championship' : 'New championship',
@@ -124,6 +141,7 @@ const RallySeasonLib = (function (root: any) {
           return `<li class="ru-dr"><span class="rq-grp">${i + 1}</span><span class="ru-dn">${e ? `<b>${esc(e.name)}</b><small>${esc(T.day(e.date, true))}</small>` : `${K.input(`round|${i}|name`, r.name || '', `Name of round ${i + 1}`, { hold: `Round ${i + 1}`, max: 80 })}${K.input(`round|${i}|date`, r.date || '', `Date of round ${i + 1}`, { type: 'date' })}`}</span><span class="ru-ud">${K.pick(`round|${i}|event`, [['', 'No rally yet'], ...lists.events.filter(x => x.id === r.event || (!x.simulated && !taken(x.id) && !d.rounds.some((y: Row) => y.event === x.id))).map((x): [string, string] => [x.id, String(x.name)])], r.event || '', `The rally of round ${i + 1}`)}${btn('round-points', (r.scores || []).length ? `Points given (${r.scores.length})` : 'Give points…', { id: String(i), cls: 'sm ghost' })}${btn('round-up', '↑', { id: String(i), cls: 'sm ghost', title: 'Earlier', off: !i })}${btn('round-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this round out' })}</span></li>`; // prettier-ignore
         };
         const cfg = cfgOf(d, lists),
+          carText = (r: Row) => [r.no ? `Car ${r.no}` : '', r.car ? Rec.carName(lists.slotcars.find(c => c.id === r.car)) || 'A car that is gone' : 'No car yet', lists.raceclasses.find(c => c.id === r.class)?.name].filter(Boolean).join(' · '), // prettier-ignore
           typed = [...new Set((d.roster as Row[]).map(r => String(r.team || '')))].filter(t => t && !lists.teams?.some(x => x.id === t)),
           // (a team of the Database, or only a name)
           teamOf = (r: Row, i: number) =>
@@ -143,7 +161,7 @@ const RallySeasonLib = (function (root: any) {
         return K.frame({
           eyebrow: 'Championship',
           title: d.name || 'New championship',
-          body: `<div class="ru-wb" data-scroll><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { max: 80, hold: 'Such as Winter Series' }), { cls: 'ru-wide' })}${K.row('Rulebook', `Points ${cfg.champ.points.slice(0, 6).join('-')} · ${cfg.champ.bestN ? `best ${cfg.champ.bestN} count` : 'every round counts'}`, K.pick('rulebook', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebook, 'Rulebook'))}</div><h4 class="ru-g">Rounds</h4>${d.rounds.length ? `<ol class="ru-sorder">${d.rounds.map(round).join('')}</ol>` : '<p class="rq-hint">Add a round for every rally of the season, also those to come.</p>'}<div class="ru-bar ru-gap">${btn('round-add', 'Add a round', { icon: 'plus' })}</div><h4 class="ru-g">Drivers of the championship</h4><p class="rq-hint">Leave it empty and everybody who drives scores. Somebody who is not on the list is a guest.</p>${d.roster.length ? `<ul class="ru-sorder">${d.roster.map((r: Row, i: number) => `<li class="ru-dr"><span class="ru-dn">${esc(Rec.driverName(lists.drivers.find(x => x.id === r.driver)) || 'A driver who is gone')}</span><span class="ru-ud"><label class="rq-inline">from round ${K.input(`roster|${i}|from`, r.from || 1, 'From round', { type: 'number' })}</label>${teamOf(r, i)}${btn('roster-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this driver out' })}</span></li>`).join('')}</ul>` : ''}<div class="ru-bar ru-gap">${free.length ? K.pick('add-driver', [['', 'Add a driver…'], ...free.map((x): [string, string] => [x.id, Rec.driverName(x)])], '', 'Add a driver') : ''}</div></div>`, // prettier-ignore
+          body: `<div class="ru-wb" data-scroll><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { max: 80, hold: 'Such as Winter Series' }), { cls: 'ru-wide' })}${K.row('Rulebook', `Points ${cfg.champ.points.slice(0, 6).join('-')} · ${cfg.champ.bestN ? `best ${cfg.champ.bestN} count` : 'every round counts'}`, K.pick('rulebook', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebook, 'Rulebook'))}</div><h4 class="ru-g">Rounds</h4>${d.rounds.length ? `<ol class="ru-sorder">${d.rounds.map(round).join('')}</ol>` : '<p class="rq-hint">Add a round for every rally of the season, also those to come.</p>'}<div class="ru-bar ru-gap">${btn('round-add', 'Add a round', { icon: 'plus' })}</div><h4 class="ru-g">Drivers of the championship</h4><p class="rq-hint">Leave it empty and everybody who drives scores. Somebody who is not on the list is a guest. With a car, a number and a class here, the entries of each round are made from this list.</p>${d.roster.length ? `<ul class="ru-sorder">${d.roster.map((r: Row, i: number) => `<li class="ru-dr" data-roster="${i}"><span class="ru-dn"><b>${esc(Rec.driverName(lists.drivers.find(x => x.id === r.driver)) || 'A driver who is gone')}</b><small>${esc(carText(r))}</small></span><span class="ru-ud">${btn('roster-car', r.car ? 'Change the car…' : 'Car and number…', { id: String(i), cls: 'sm ghost' })}${r.car ? btn('roster-more', '+ car', { id: String(i), cls: 'sm ghost', title: 'Another car of this driver' }) : ''}<label class="rq-inline">from round ${K.input(`roster|${i}|from`, r.from || 1, 'From round', { type: 'number' })}</label>${teamOf(r, i)}${btn('roster-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this driver out' })}</span></li>`).join('')}</ul>` : ''}<div class="ru-bar ru-gap">${free.length ? K.pick('add-driver', [['', 'Add a driver…'], ...free.map((x): [string, string] => [x.id, Rec.driverName(x)])], '', 'Add a driver') : ''}${lastRound() ? btn('roster-fill', 'Take the cars of the last round', { cls: '', title: 'The drivers, cars, numbers and classes of the last rally of this championship that has entries' }) : ''}</div></div>`, // prettier-ignore
           foot: `${btn('close', 'Cancel', { cls: '' })}${btn('ok', 'Save championship', { cls: 'primary' })}`
         });
       },
@@ -160,8 +178,12 @@ const RallySeasonLib = (function (root: any) {
             r[key] = v;
             const e = key === 'event' ? lists.events.find(x => x.id === v) : null;
             if (e) Object.assign(r, { name: e.name, date: e.date });
-          } else if (what === 'roster') d.roster[Number(i)][key] = key === 'from' ? Math.max(1, Math.round(Number(v) || 1)) : v;
-          else if (what === 'add-driver') v && d.roster.push({ driver: v, from: 1 });
+          } else if (what === 'roster') {
+            // (the team and the first round are the driver's, also when he is on the list with two cars)
+            const to = key === 'from' ? Math.max(1, Math.round(Number(v) || 1)) : v,
+              who = d.roster[Number(i)].driver;
+            for (const r of d.roster as Row[]) if (r.driver === who) r[key] = to;
+          } else if (what === 'add-driver') v && d.roster.push({ driver: v, from: 1 });
           else d[name] = v;
           w.draw();
         },
@@ -171,7 +193,15 @@ const RallySeasonLib = (function (root: any) {
           else if (name === 'round-out') d.rounds.splice(i, 1);
           else if (name === 'round-up') d.rounds.splice(i - 1, 0, d.rounds.splice(i, 1)[0]);
           else if (name === 'roster-out') d.roster.splice(i, 1);
-          else if (name === 'round-points') {
+          else if (name === 'roster-fill') fill(lastRound()!);
+          else if (name === 'roster-car' || name === 'roster-more') {
+            const r = d.roster[i],
+              a = await EventForms.seasonCar({ who: Rec.driverName(lists.drivers.find(x => x.id === r.driver)) || 'Driver', lists, classes: lists.raceclasses.map(c => Rec.classOf(c)), now: name === 'roster-more' ? { car: '', no: null, class: '' } : { car: r.car || '', no: r.no || null, class: r.class || '' } }); // prettier-ignore
+            if (!a || (name === 'roster-more' && !a.car)) return;
+            const to = { ...r, car: a.car, no: a.no || '', class: a.class };
+            if (name === 'roster-more') d.roster.splice(i + 1, 0, to);
+            else d.roster[i] = to;
+          } else if (name === 'round-points') {
             const a = await K.ask({ title: `Points of round ${i + 1}`, text: 'One driver per line: the name and the points. These count instead of the rally itself; empty it to use the rally again.', ok: 'Save the points', wide: true, start: { text: scoresText(d.rounds[i], lists.drivers) }, rows: x => `<textarea class="rh-reason" data-in="text" rows="10" aria-label="Points">${esc(x.text)}</textarea>`, check: x => readScores(x.text, lists.drivers).problems[0] || '' }); // prettier-ignore
             if (!a) return;
             const { scores } = readScores(a.text, lists.drivers);
@@ -179,6 +209,9 @@ const RallySeasonLib = (function (root: any) {
             else delete d.rounds[i].scores;
           } else if (name === 'ok') {
             if (!String(d.name).trim()) return w.fail('Give the championship a name.');
+            const nos = (d.roster as Row[]).filter(r => r.no),
+              twice = nos.find((r, n) => nos.findIndex(x => Number(x.no) === Number(r.no)) !== n);
+            if (twice) return w.fail(`Car number ${twice.no} is on the list twice.`);
             d.name = String(d.name).trim();
             const { id: _id, ...rec } = d;
             if (old) await api.update('championships', old.id, rec as any); // any: a record of the database

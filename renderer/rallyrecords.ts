@@ -320,9 +320,60 @@ const RallyRecordsLib = (function (root: any) {
         name: text(x.name) || `Round ${i + 1}`,
         date: text(x.date)
       })),
-      roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}) })), // prettier-ignore
+      roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}), ...(text(x.car) ? { carId: text(x.car) } : {}), ...(num(x.no) ? { no: num(x.no)! } : {}), ...(text(x.class) ? { classId: text(x.class) } : {}) })), // prettier-ignore
       ...(all.length ? { teams: all } : {})
     };
+  }
+
+  /**
+   * What a championship says for one of its rounds: the roster as it is then, and the class of every car (car id → class id): the one of the roster, else
+   * the one of the first round it drove. round: 0 for the one that comes after all of them.
+   */
+  function seasonOf(
+    rec: Rec | null | undefined,
+    round: number,
+    events: readonly Rec[] = []
+  ): { roster: SF.RallyRosterEntry[]; classes: Record<string, string> } {
+    // prettier-ignore
+    if (!rec) return { roster: [], classes: {} };
+    const champ = champOf(rec),
+      n = round || champ.rounds.length + 1,
+      roster = champ.roster.filter(r => r.from <= n),
+      classes: Record<string, string> = {};
+    for (const r of roster) if (r.carId && r.classId) classes[r.carId] = r.classId;
+    for (const r of champ.rounds.filter(x => x.n < n && x.eventId)) {
+      const e = find(events, r.eventId);
+      if (!e || !hasStarted(e)) continue;
+      for (const x of (Array.isArray(e.entries) ? e.entries : []) as SF.RallyEntry[])
+        if (x.checkIn !== 'wd' && x.classId) classes[x.carId] ??= x.classId;
+    }
+    return { roster, classes };
+  }
+  /** the roster of a season as entries that can be made: who has a car (that is still there), and is not entered with it yet. Numbers: those of the roster */
+  function seasonEntries(
+    roster: readonly SF.RallyRosterEntry[],
+    o: { drivers: readonly Rec[]; slotcars: readonly Rec[]; classes: readonly SF.RallyClass[]; entries?: readonly SF.RallyEntry[] }
+  ): { found: { driverId: string; carId: string; classId: string; no?: number }[]; noCar: string[] } {
+    const found: { driverId: string; carId: string; classId: string; no?: number }[] = [],
+      noCar: string[] = [];
+    for (const r of roster) {
+      const driver = find(o.drivers, r.driverId),
+        car = r.carId ? find(o.slotcars, r.carId) : null;
+      if (!driver) continue;
+      if (!car) {
+        if (!(o.entries || []).some(e => e.driverId === r.driverId)) noCar.push(driverName(driver));
+        continue;
+      }
+      if ((o.entries || []).some(e => e.driverId === r.driverId && e.carId === r.carId && e.checkIn !== 'wd')) continue;
+      const own = carOf(car),
+        cls =
+          o.classes.find(c => c.id === r.classId) ||
+          o.classes.find(c => c.id === own.classId) ||
+          suggestClass(own, o.classes) ||
+          o.classes[0];
+      found.push({ driverId: r.driverId, carId: String(r.carId), classId: cls?.id || '', ...(r.no ? { no: r.no } : {}) });
+    }
+    return { found, noCar };
   }
 
   /** the points of rounds that are given and not driven in this app: { driver, points } per round of the record */
@@ -398,6 +449,8 @@ const RallyRecordsLib = (function (root: any) {
     eventDraft,
     groupsOf,
     champOf,
+    seasonOf,
+    seasonEntries,
     givenRounds,
     inUse
   };

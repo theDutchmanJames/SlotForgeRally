@@ -147,10 +147,11 @@ const RallyEventLib = (function (root: any) {
   }
 
   // ---- car numbers ----
-  // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those.
+  // The next free number. classBlocks: the class's place × 100 + n; season: the driver's number of the roster, else the next one after all of those. A
+  // driver who is in the roster twice gets the number of this car, else of this class, else his first one that is free.
   function nextNumber(
     entries: readonly Entry[],
-    entry: { classId: string; driverId: string },
+    entry: { classId: string; driverId: string; carId?: string },
     cfg: SF.RallyCfg,
     ctx: { roster?: readonly SF.RallyRosterEntry[] } = {}
   ): number {
@@ -166,8 +167,9 @@ const RallyEventLib = (function (root: any) {
       return last + 1 < block + 100 ? last + 1 : free(block + 1); // (a gap stays, until the block is full)
     }
     if (cfg.entries.carNumbers === 'season') {
-      const mine = ctx.roster?.find(r => r.driverId === entry.driverId)?.no;
-      if (ok(mine) && !used.has(mine)) return mine;
+      const mine = (ctx.roster || []).filter(r => r.driverId === entry.driverId && ok(r.no) && !used.has(r.no)),
+        row = mine.find(r => r.carId && r.carId === entry.carId) || mine.find(r => r.classId && r.classId === entry.classId) || mine[0];
+      if (row) return row.no!;
       return Math.max(0, ...entries.map(e => e.no), ...(ctx.roster || []).map(r => r.no || 0)) + 1;
     }
     return Math.max(0, ...entries.map(e => e.no)) + 1;
@@ -179,6 +181,21 @@ const RallyEventLib = (function (root: any) {
     return has ? { error: `Number ${no} is already used${has.driverName ? ' by ' + has.driverName : ''}.` } : { ok: true };
   }
 
+  // ---- the class a car has in its championship (entries.seasonClass) ----
+  // season: car id → class id. null: the same class, or the car is new in the championship.
+  function checkSeason(
+    season: Readonly<Record<string, string>> | null | undefined,
+    entry: Pick<Entry, 'carId' | 'classId'>,
+    classes: readonly SF.RallyClass[],
+    cfg: SF.RallyCfg
+  ): { level: 'warn' | 'block'; text: string } | null {
+    const was = season?.[entry.carId];
+    if (!was || was === entry.classId) return null;
+    const name = (id: string) =>
+      classes.find(c => c.id === id)?.name || cfg.entries.classes.find(c => c.id === id)?.name || 'another class';
+    return { level: cfg.entries.seasonClass, text: `This car drives in ${name(was)} this season, not in ${name(entry.classId)}.` };
+  }
+
   // ---- entries ----
   type NewEntry = Partial<Entry> & Pick<Entry, 'entryId' | 'driverId' | 'carId' | 'classId'>;
   // Adds an entry. A warning is given back with `warnings` and no event, until opts.anyway ("Add anyway", which the audit line says).
@@ -187,7 +204,7 @@ const RallyEventLib = (function (root: any) {
     entry: NewEntry,
     cfg: SF.RallyCfg,
     who: Who,
-    opts: { anyway?: boolean; car?: SF.RallyCar; roster?: readonly SF.RallyRosterEntry[] } = {}
+    opts: { anyway?: boolean; car?: SF.RallyCar; roster?: readonly SF.RallyRosterEntry[]; season?: Readonly<Record<string, string>> } = {}
   ): (Done & { entry: Entry; warnings: string[] }) | (Fail & { warnings?: string[] }) {
     if (event.state === 'final') return { error: LOCKED };
     if (entryOf(event, entry.entryId)) return { error: 'This entry is already in the event.' };
@@ -207,6 +224,9 @@ const RallyEventLib = (function (root: any) {
         warnings.push(text);
       }
     }
+    const season = checkSeason(opts.season, entry, event.classes, cfg);
+    if (season?.level === 'block') return { error: season.text };
+    if (season) warnings.push(season.text);
     if (warnings.length && !opts.anyway) return { error: warnings.join(' '), warnings };
     const e = cleanEntry({ ...entry, no });
     return {
@@ -565,6 +585,7 @@ const RallyEventLib = (function (root: any) {
     checkLimits,
     nextNumber,
     checkNumber,
+    checkSeason,
     addEntry,
     missedStages,
     missedResult,

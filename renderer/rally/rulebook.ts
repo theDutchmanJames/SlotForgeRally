@@ -396,6 +396,7 @@ const RallyRulebookLib = (function (root: any) {
     ['classBlocks', 'Blocks per class'],
     ['season', 'Season numbers']
   ]);
+  pick('entries.seasonClass', 'Another class than this season', 'warn', WARN_BLOCK);
   pick('entries.juniorBy', 'A junior is', 'tick', [
     ['tick', 'Ticked at entry'],
     ['age', 'By age']

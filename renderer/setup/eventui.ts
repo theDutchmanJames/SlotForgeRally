@@ -58,12 +58,18 @@ const EventUILib = (function (root: any) {
     return {
       sc,
       hardware,
-      lines: C.lines(e, sc.cfg, { hardware, other: hall && hall.id !== e.id ? hall.name : '', resume: !!D.locked() }),
+      lines: C.lines(e, sc.cfg, {
+        hardware,
+        other: hall && hall.id !== e.id ? hall.name : '',
+        resume: !!D.locked(),
+        season: season()?.classes
+      }),
       plan: C.plan(e, sc.cfg),
       wall: s.clock.wall(),
       series: champ ? `${champ.name} · round ${e.championship!.round} of ${Rec.champOf(champ).rounds.length}` : '',
       book: `${book?.name || 'Default rulebook'}${Object.keys(Rec.flat(e.overrides)).length ? ' + own rules' : ''}`,
       venue: String(record.venue || ''),
+      season: season()?.roster.length ? Rec.seasonEntries(season()!.roster, { drivers: lists.drivers, slotcars: lists.slotcars, classes: e.classes, entries: e.entries }).found.length : null, // prettier-ignore
       inHall: D.inHall(),
       locked: D.locked(),
       undo: undo[undo.length - 1]?.label,
@@ -115,21 +121,41 @@ const EventUILib = (function (root: any) {
     if (path === 'groups.mode' && !started()) await plan('Rotation', 'rotation', e => ({ ...C.withGroups({ ...e, rotation: null }, e.groups, cfg()) }), false); // prettier-ignore
   }
   const entry = (id: string) => event().entries.find(e => e.entryId === id)!;
+  /** what the championship of this rally says for it (null: it counts for none) */
+  const season = () => {
+    const at = event().championship,
+      rec = at && (lists.championships || []).find(c => c.id === at.id);
+    return rec ? Rec.seasonOf(rec, at.round, lists.events) : null;
+  };
+  // the drivers of the championship who are not entered yet
+  async function seasonEntries() {
+    const s = season();
+    if (!s) return;
+    const r = Rec.seasonEntries(s.roster, { drivers: lists.drivers, slotcars: lists.slotcars, classes: event().classes, entries: event().entries }); // prettier-ignore
+    await addMany(r.found, r.noCar.length ? [`Without a car in the championship: ${r.noCar.join(', ')}. Add these by hand.`] : [], cfg());
+  }
   // the entry, with a question when it goes over a limit
   async function add(late: boolean) {
     const e = event(),
       c = cfg(),
       results = D.session()!.hall.results();
-    const p = await F.entry({ event: e, cfg: c, lists, pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
+    const s = season(),
+      p = await F.entry({ event: e, cfg: c, lists, season: s, pairs: state.settings?.driverCars, ...(late ? { late: { missed: (g: string) => RallyEvent.missedStages(event(), g, c, D.session()!.clock.wall(), results) } } : {}) }); // prettier-ignore
     if (!p) return;
-    const x = F.entryOf({ ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c) }, lists, c, e.date, F.newId(event().entries));
+    const x = F.entryOf(
+      { ...p, no: p.no ?? RallyEvent.nextNumber(event().entries, p, c, { roster: s?.roster }) },
+      lists,
+      c,
+      e.date,
+      F.newId(event().entries)
+    );
     if (late) await D.done(s => s.hall.lateEntry({ ...x, groupId: p.groupId }, s.ctx(), { anyway: p.anyway }));
     // (a driver who is in a group already takes his new car there)
     else await D.change((ev, who) => RallyEvent.addEntry(ev, { ...x, groupId: ev.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null }, c, who, { anyway: p.anyway })); // prettier-ignore
   }
   async function change(id: string) {
     const old = entry(id),
-      p = await F.entry({ event: event(), cfg: cfg(), lists, old });
+      p = await F.entry({ event: event(), cfg: cfg(), lists, old, season: season() });
     if (!p) return;
     const x = F.entryOf({ ...p, no: p.no ?? old.no }, lists, cfg(), event().date, id);
     await D.change(e => tidy({ ...e, entries: e.entries.map(y => (y.entryId === id ? { ...x, checkIn: y.checkIn, scrut: y.carId === x.carId && y.classId === x.classId ? y.scrut : [], groupId: y.driverId === x.driverId ? y.groupId : (e.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null) } : y)) })); // prettier-ignore
@@ -149,17 +175,19 @@ const EventUILib = (function (root: any) {
   }
   async function addMany(rows: { driverId: string; carId: string; classId: string; no?: number }[], problems: string[], c: SF.RallyCfg) {
     let n = 0;
+    const s = season();
     await D.change((e, who) => {
       let ev = e;
       n = 0;
       for (const p of rows) {
-        const no = p.no && !ev.entries.some(x => x.no === p.no) ? p.no : RallyEvent.nextNumber(ev.entries, p, c),
+        const no = p.no && !ev.entries.some(x => x.no === p.no) ? p.no : RallyEvent.nextNumber(ev.entries, p, c, { roster: s?.roster }),
           x = F.entryOf({ ...p, no }, lists, c, ev.date, F.newId(ev.entries)),
-          a = RallyEvent.addEntry(ev, { ...x, groupId: ev.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null }, c, who, { anyway: true }); // prettier-ignore
+          a = RallyEvent.addEntry(ev, { ...x, groupId: ev.groups.find(g => g.driverIds.includes(x.driverId))?.id ?? null }, c, who, { anyway: true, season: s?.classes }); // prettier-ignore
         if ('error' in a) problems.push(`${T.nameOf(x)}, ${x.carName}: ${a.error}`);
         else {
           ev = a.event;
           n++;
+          problems.push(...a.warnings.filter(w => w.includes('this season')).map(w => `Car ${x.no}: ${w}`));
         }
       }
       return { event: ev };
@@ -392,6 +420,9 @@ const EventUILib = (function (root: any) {
       }
       case 'import-entries':
         await importEntries();
+        break;
+      case 'season-entries':
+        await seasonEntries();
         break;
       case 'copy-entries':
         await copyEntries();

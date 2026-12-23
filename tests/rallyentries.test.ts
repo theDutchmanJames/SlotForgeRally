@@ -56,4 +56,56 @@ test('ch07 the Teams of the Database add up', () => {
   // a roster of before, without the Teams: the word is the team
   assert.deepEqual(Rec.champOf(rec).teams, [{ id: 't1', name: 't1' }, { id: 'Own team', name: 'Own team' }, { id: 't2', name: 't2' }]); // prettier-ignore
 });
+
+const Ev = require('../renderer/rally/event.js');
+const CLASSES = [
+  { id: 'classic', name: 'Classic', rules: [] },
+  { id: 'modern', name: 'Modern', rules: [] }
+];
+const SEASON = {
+  id: 'c',
+  name: 'Winter',
+  rounds: [{ name: 'R1', event: 'e1' }, { name: 'R2' }, { name: 'R3' }],
+  roster: [
+    { driver: 'a', from: 1, car: 'k1', no: 7, class: 'classic' },
+    { driver: 'a', from: 1, car: 'k2', no: '44', class: 'modern' },
+    { driver: 'b', from: 3, car: 'k3', no: 12 },
+    { driver: 'c', from: 1 }
+  ]
+};
+// (k1 drove round 1 in Modern: the list says Classic; k9 is not on the list; k8 withdrew)
+const ROUND1 = { id: 'e1', state: 'final', entries: [{ carId: 'k1', classId: 'modern' }, { carId: 'k9', classId: 'modern' }, { carId: 'k8', classId: 'modern', checkIn: 'wd' }] }; // prettier-ignore
+
+test('ev05 season numbers follow the roster, per car and class', () => {
+  const cfg = cfgOf({ 'entries.carNumbers': 'season' }),
+    { roster } = Rec.seasonOf(SEASON, 2, [ROUND1]),
+    no = (entries: Any[], driverId: string, carId: string, classId: string) =>
+      Ev.nextNumber(entries, { driverId, carId, classId }, cfg, { roster });
+  assert.deepEqual([no([], 'a', 'k2', 'classic'), no([], 'a', 'new', 'modern'), no([], 'a', 'new', 'other')], [44, 44, 7]);
+  // his 44 is taken: his other number; both taken, or a guest: after the highest of all, 44
+  assert.deepEqual([no([{ no: 44 }], 'a', 'k2', 'modern'), no([{ no: 44 }, { no: 7 }], 'a', 'k2', 'modern'), no([], 'z', 'x', 'modern')], [7, 45, 45]); // prettier-ignore
+});
+
+test('ch08 the roster gives the entries, and says when a car changes class', () => {
+  const s2 = Rec.seasonOf(SEASON, 2, [ROUND1]);
+  assert.deepEqual(s2.classes, { k1: 'classic', k2: 'modern', k9: 'modern' });
+  // round 3 has b too; round 1 has no round before it
+  assert.deepEqual([s2.roster.length, Rec.seasonOf(SEASON, 3, []).roster.length, Rec.seasonOf(SEASON, 1, [ROUND1]).classes.k9], [3, 4, undefined]); // prettier-ignore
+  const db = { drivers: ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase() })), slotcars: ['k1', 'k2', 'k3'].map(id => ({ id, brand: id, raceClass: 'modern' })), classes: CLASSES }; // prettier-ignore
+  const got = Rec.seasonEntries(Rec.seasonOf(SEASON, 3, []).roster, { ...db, entries: [{ driverId: 'a', carId: 'k1' }] });
+  // (b has no class on the list: the class of his car)
+  assert.deepEqual(got, { found: [{ driverId: 'a', carId: 'k2', classId: 'modern', no: 44 }, { driverId: 'b', carId: 'k3', classId: 'modern', no: 12 }], noCar: ['C'] }); // prettier-ignore
+  // a car in another class: a warning first, or a block
+  const event = Ev.create({ id: 'e2', classes: CLASSES }),
+    entry = { entryId: 'e1', driverId: 'a', carId: 'k1', classId: 'modern' },
+    who = { wall: 0, by: 'Desk' },
+    add = (o: Any, opts: Any) => Ev.addEntry(event, entry, cfgOf(o), who, { season: s2.classes, ...opts });
+  assert.equal(add({}, {}).error, 'This car drives in Classic this season, not in Modern.');
+  assert.equal(add({}, { anyway: true }).event.entries.length, 1);
+  assert.match(add({ 'entries.seasonClass': 'block' }, { anyway: true }).error, /drives in Classic/);
+  assert.equal(add({}, { season: undefined }).event.entries.length, 1, 'without a championship as before');
+  // a championship of before: only drivers, so nothing is said and no entry can be made of it
+  const before = Rec.seasonOf({ id: 'x', rounds: [], roster: [{ driver: 'a', from: 1, team: 'T' }] }, 0);
+  assert.deepEqual(before, { roster: [{ driverId: 'a', from: 1, teamId: 'T' }], classes: {} });
+});
 export type {};

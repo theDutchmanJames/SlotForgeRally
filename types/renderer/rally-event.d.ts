@@ -403,6 +403,8 @@ declare namespace SF {
   // ---- championship (championship.ts) ----
   interface RallyRosterEntry {
     driverId: string;
+    /** the car, its number and its class in this championship; a driver with two cars is in the roster twice */
+    carId?: string;
     no?: number;
     classId?: string;
     /** the round the driver joined */

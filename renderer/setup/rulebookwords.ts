@@ -123,6 +123,9 @@ const RulebookWordsLib = (function (root: any) {
     'entries.maxEntries': '0: no limit.',
     'entries.maxPerClass': '0: no limit.',
     'entries.sharedCars': 'Two drivers with one car.',
+    'entries.carNumbers':
+      'Season numbers: a driver keeps the number that stands with him in the championship; anybody else gets the next one after those.',
+    'entries.seasonClass': 'A car that drives in another class than before in the same championship.',
     'penalties.lateToLineSec': 'After the car was called twice.',
     'penalties.wrongConfig': 'Found after scrutineering, such as a magnet that is back in.',
     'penalties.own': 'Reasons of your club, such as cutting a corner. Below zero is a bonus.',

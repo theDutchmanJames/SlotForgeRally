@@ -200,6 +200,8 @@ function refsOf(entity: string, row: any) {
     (row.roster || []).forEach((x: unknown) => {
       field2(x, 'driver', 'drivers');
       field2(x, 'team', 'teams');
+      field2(x, 'car', 'slotcars');
+      field2(x, 'class', 'raceclasses');
     });
   }
   if (entity === 'teams')

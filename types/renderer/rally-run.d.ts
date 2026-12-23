@@ -166,6 +166,8 @@ declare namespace SF {
       outsideClass: 'warn' | 'block';
       sharedCars: 'sameGroup' | 'any' | 'no';
       carNumbers: 'oneUp' | 'classBlocks' | 'season';
+      /** a car in another class than before in its championship */
+      seasonClass: 'warn' | 'block';
       juniorBy: 'tick' | 'age';
       juniorMaxAge: number;
     };

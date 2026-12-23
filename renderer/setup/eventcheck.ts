@@ -31,6 +31,8 @@ const EventCheckLib = (function (root: any) {
     other?: string;
     /** this rally was open when the app stopped: Home resumes it */
     resume?: boolean;
+    /** the class of every car in the championship (Rec.seasonOf) */
+    season?: Readonly<Record<string, string>>;
   }
 
   // the entries that take part as far as is known now: a car that is not checked in yet still counts in the plan
@@ -120,6 +122,11 @@ const EventCheckLib = (function (root: any) {
     if (noClass.length) add('class', 'block', `${cap(cars(noClass))} ${noClass.length === 1 ? 'has' : 'have'} no class of tonight`, 'Choose a class for them.', page('entries', 'Entries')); // prettier-ignore
     const over = on.filter(e => !Ev.checkLimits(event.entries, e, cfg).ok);
     if (over.length) add('limits', 'look', `${cap(cars(over))}: over the entry limit`, Ev.checkLimits(event.entries, over[0], cfg).why.join(' '), page('entries', 'Entries')); // prettier-ignore
+    const moved = on.flatMap(e => {
+      const w = Ev.checkSeason(facts.season, e, event.classes, cfg);
+      return w ? [{ e, w }] : [];
+    });
+    if (moved.length) add('season', moved[0].w.level === 'block' ? 'block' : 'look', `${cap(cars(moved.map(x => x.e)))}: another class than this season`, moved.length === 1 ? moved[0].w.text : 'Look at the classes of these cars, or change the list of the championship.', page('entries', 'Entries')); // prettier-ignore
 
     // scrutineering
     if (cfg.control.scrutineering && inNow.length) {

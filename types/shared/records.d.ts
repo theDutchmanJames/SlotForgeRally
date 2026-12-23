@@ -702,6 +702,8 @@ declare namespace SF {
     "entries.sharedCars"?: unknown;
     /** Car numbers */
     "entries.carNumbers"?: unknown;
+    /** Another class than this season */
+    "entries.seasonClass"?: unknown;
     /** A junior is */
     "entries.juniorBy"?: unknown;
     /** Junior up to */
