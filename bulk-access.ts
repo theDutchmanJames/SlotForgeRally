@@ -3,14 +3,19 @@
 module.exports = function createBulkAccess({
   ipcMain,
   getMain,
-  isRacing
+  isRacing,
+  rallyOpen = () => ''
 }: {
   ipcMain: import('electron').IpcMain;
   getMain: () => import('electron').BrowserWindow | null | undefined;
   isRacing: () => boolean;
+  /** '' or why not, while a rally is open (rally-guard.ts refusal) */
+  rallyOpen?: (what: string) => string;
 }) {
   let busy = false;
   const idle = () => {
+    const why = rallyOpen('before you import or restore data');
+    if (why) throw Error(why);
     if (isRacing()) throw Error('A car is on a stage, or a race is open. Finish that before importing or restoring data.');
   };
   function handle(name: string, fn: (event: import('electron').IpcMainInvokeEvent, ...args: any[]) => unknown) {

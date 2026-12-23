@@ -356,5 +356,6 @@ module.exports = [
   ['auditfixes.test.js', 'node-test'],
   ['qol.test.js', 'node-test'],
   ['rallylibrary.test.js', 'node-test'],
+  ['rallyguard.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
 ];

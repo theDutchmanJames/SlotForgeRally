@@ -282,6 +282,9 @@ declare namespace SF {
     onScreenSet(f: any): any;
     /** sends 'rally:live' */
     rallyLive?(m: any): void;
+    /** sends 'rally:open' */
+    rallyOpen?(m: any): void;
+    onRallyFlush?(f: any): any;
     /** asks 'rally:live-get' */
     rallyLiveGet(): Promise<any>;
     onRallyLive(f: any): any;

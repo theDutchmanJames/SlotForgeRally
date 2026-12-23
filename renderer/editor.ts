@@ -1241,7 +1241,7 @@ function renderImageSetEditor(box: any) {
       if (imgEd !== ed) return; // (Back closed the editor while the set was being written: it is saved, and there is nothing left to show)
       U.hist.markSaved(token);
       ed.dirty = !U.hist.isClean();
-      $('is-msg').textContent = 'Saved.'; // (a change made while it was being written is not saved yet)
+      if ($('is-msg')) $('is-msg').textContent = 'Saved.'; // (a change made while it was being written is not saved yet)
     } finally {
       imgSaving = false;
     }
@@ -1287,7 +1287,7 @@ function renderImageSetEditor(box: any) {
       step();
       renderImageSetEditor(box);
     } catch (x: unknown) {
-      $('is-msg').textContent = (x as Error).message;
+      if ($('is-msg')) $('is-msg').textContent = (x as Error).message;
     }
   };
 }
@@ -2775,7 +2775,7 @@ function edAddAndSave({
       }
       hist.markSaved(token);
       ed.dirty = !hist.isClean();
-      $('e-msg').textContent = 'Saved.';
+      if ($('e-msg')) $('e-msg').textContent = 'Saved.';
       return true; // (a change made while it was being written is not saved yet)
     }
     const data = clone({
@@ -2797,7 +2797,7 @@ function edAddAndSave({
     }
     hist.markSaved(token);
     ed.dirty = !hist.isClean();
-    $('e-msg').textContent = 'Saved.';
+    if ($('e-msg')) $('e-msg').textContent = 'Saved.';
     return true;
   };
   window.editorSave = () =>
@@ -3378,7 +3378,7 @@ function edGrid({
             again(true);
             show();
           } catch (x: unknown) {
-            $('bg-err').textContent = (x as Error).message;
+            if ($('bg-err')) $('bg-err').textContent = (x as Error).message;
           }
         };
         if ($('bg-clear'))
@@ -3967,9 +3967,9 @@ function edSideChange({
         saved.style = clean.style;
         step();
         redraw();
-        $('e-msg').textContent = 'Imported style: ' + saved.name;
+        if ($('e-msg')) $('e-msg').textContent = 'Imported style: ' + saved.name;
       } catch (err: unknown) {
-        $('e-msg').textContent = (err as Error).message;
+        if ($('e-msg')) $('e-msg').textContent = (err as Error).message;
       }
       return;
     }
@@ -4007,7 +4007,7 @@ function edSideChange({
         step();
         redraw();
       } catch (x: unknown) {
-        $('e-msg').textContent = (x as Error).message;
+        if ($('e-msg')) $('e-msg').textContent = (x as Error).message;
       }
       return;
     }
@@ -4042,7 +4042,7 @@ function edSideChange({
         step();
         redraw();
       } catch (x: unknown) {
-        $('e-msg').textContent = (x as Error).message;
+        if ($('e-msg')) $('e-msg').textContent = (x as Error).message;
       }
       return;
     }
@@ -4225,11 +4225,12 @@ function edSideClick({
         try {
           const count = await WidgetFonts.scan();
           redraw();
-          $('e-msg').textContent =
-            count + ' installed font families available in the font selectors. Type a name while a selector is focused to find it.';
+          if ($('e-msg'))
+            $('e-msg').textContent =
+              count + ' installed font families available in the font selectors. Type a name while a selector is focused to find it.';
         } catch (err: unknown) {
           b.disabled = false;
-          $('e-msg').textContent = (err as Error).message;
+          if ($('e-msg')) $('e-msg').textContent = (err as Error).message;
         }
         return;
       }
@@ -4307,7 +4308,7 @@ function edSideClick({
         });
         step();
         redraw();
-        $('e-msg').textContent = `Saved as the set "${set.name}". You can rename it under Customization > Picture sets.`;
+        if ($('e-msg')) $('e-msg').textContent = `Saved as the set "${set.name}". You can rename it under Customization > Picture sets.`;
       });
       return;
     }

@@ -393,6 +393,13 @@ declare namespace SF {
     errors?: string[];
   }
   /** what the automatic backups are made with (auto-backup.ts createAutoBackup; main.ts gives the app's) */
+  /** the rally that is open in Hall Control, and the cars on its stages (rally-guard.ts) */
+  interface RallyOpen {
+    eventId: string;
+    name: string;
+    /** driving: the car is ready to start, or on its way */
+    cars: { stage: number; no: string; driving: boolean }[];
+  }
   interface AutoBackupOptions {
     settings(): Settings;
     defaultFolder: string;

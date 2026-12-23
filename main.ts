@@ -3,6 +3,7 @@ import type { createServer as createNetServer } from './server.ts';
 import type { register as registerPlugins } from './pluginipc.ts';
 import type { create as createStartupFeedback } from './startup-feedback.ts';
 import type { createCollector, createWatcher } from './perfstats.ts';
+import type { createRallyGuard } from './rally-guard.ts';
 import type { createLiveWindows, createRallyHub, createAsker } from './livewindows.ts';
 import type { BackupModule } from './backup.ts';
 import type { QrModule } from './qr.ts';
@@ -101,6 +102,16 @@ ipcMain.handle = (channel: string, handler: (...args: unknown[]) => unknown) =>
     const t = performance.now();
     return Promise.resolve(appWork.run(() => handler(...args))).finally(() => ipcTrace(channel, performance.now() - t));
   });
+// the rally that is open in Hall Control (rally-guard.ts): nothing replaces the database under it, and the computer stays awake
+const rallyGuard: ReturnType<typeof createRallyGuard> = require('./rally-guard').createRallyGuard({
+  awakeOn: () => lifecycle?.settings()?.rallyAwake !== false,
+  keepAwake() {
+    const { powerSaveBlocker } = require('electron'),
+      id = powerSaveBlocker.start('prevent-display-sleep');
+    return () => void powerSaveBlocker.stop(id);
+  },
+  onQuiet: () => void setTimeout(() => backupRunner?.poke(), 1500).unref() // (the result of the last car is saved first)
+});
 let pendingRestore: any = null; // any: parsed JSON, checked by backup.check; a backup file chosen for restoring, waiting for the user to confirm
 let pendingRestoreSource: { file: string; sha256: string } | null = null;
 let pendingImport: any = null; // any: parsed JSON, checked by transfer.check; a file chosen for import, waiting for the user to confirm
@@ -193,14 +204,34 @@ function unsavedDrafts(win: Electron.BrowserWindow) {
     }
   });
 }
+// The hall of an open rally writes down what it still has (the last results, and where every stage is) before the app closes: '' or what is not saved.
+let flushSeq = 0;
+function flushRally(win: Electron.BrowserWindow, ms = 10000) {
+  return new Promise<string>(resolve => {
+    if (!rallyGuard.isOpen() || win.isDestroyed() || win.webContents.isCrashed()) return resolve('');
+    const token = ++flushSeq,
+      done = (why: string) => {
+        clearTimeout(timer);
+        ipcMain.removeListener('rally:flushed', reply);
+        resolve(why);
+      },
+      reply = (e: Electron.IpcMainEvent, t: unknown, why: unknown) => {
+        if (!win.isDestroyed() && e.sender === win.webContents && t === token) done(String(why || '').slice(0, 300));
+      },
+      timer = setTimeout(() => done('Hall Control did not answer.'), ms);
+    ipcMain.on('rally:flushed', reply);
+    win.webContents.send('rally:flush', token);
+  });
+}
+let closeConfirmed = false; // (the main window was asked, and may close)
 function closeGuard(win: Electron.BrowserWindow) {
-  let asking = false,
-    confirmed = false;
+  let asking = false;
+  closeConfirmed = false;
   win.on('close', (event: Electron.Event) => {
     if (shutdown.ready) return;
     event.preventDefault();
     // (a quit that is already on its way, from a relaunch, a restore or a second close, is not asked about again)
-    if (confirmed || quitWaiting || startupClosing) {
+    if (closeConfirmed || quitWaiting || startupClosing) {
       app.quit();
       return;
     }
@@ -208,6 +239,20 @@ function closeGuard(win: Electron.BrowserWindow) {
     asking = true;
     unsavedDrafts(win)
       .then(async (list: string[]) => {
+        const car = rallyGuard.question();
+        if (car && !win.isDestroyed()) {
+          const r = await dialog.showMessageBox(win, {
+            type: 'warning',
+            buttons: ['Close the app', 'Keep it open'],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true,
+            title: 'A rally is open',
+            message: car.message,
+            detail: car.detail
+          });
+          if (r.response !== 0) return;
+        }
         if (list.length && !win.isDestroyed()) {
           const r = await dialog.showMessageBox(win, {
             type: 'warning',
@@ -221,11 +266,26 @@ function closeGuard(win: Electron.BrowserWindow) {
           });
           if (r.response !== 0) return;
         }
-        confirmed = true;
+        const left = await flushRally(win);
+        if (left && !win.isDestroyed()) {
+          const r = await dialog.showMessageBox(win, {
+            type: 'warning',
+            buttons: ['Close anyway', 'Keep it open'],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true,
+            title: 'Not everything is saved',
+            message: 'The rally could not save everything.',
+            detail:
+              left + '\nWhat could not be saved is put in a file in Documents, SlotForge Rally rescued results, when that is possible.'
+          });
+          if (r.response !== 0) return;
+        }
+        closeConfirmed = true;
         app.quit();
       })
       .catch(() => {
-        confirmed = true;
+        closeConfirmed = true;
         app.quit();
       })
       .finally(() => {
@@ -252,6 +312,11 @@ async function createWindow() {
   mainWin = win;
   guardWindow(win);
   closeGuard(win); // (closing asks about unsaved editor changes, then quits through the shutdown below)
+  rallyGuard.watch(win.webContents);
+  // (Ctrl+R would load the page again, and the run of a car on a stage would be gone; F1 to F8 are the keys of the stages)
+  win.webContents.on('before-input-event', (e: Electron.Event, i: Electron.Input) => {
+    if (rallyGuard.isOpen() && (i.control || i.meta) && i.key.toLowerCase() === 'r') e.preventDefault();
+  });
   // warnings and errors of the page go into the diagnostics log too (newer Electron passes one event object, older ones the level as a number)
   win.webContents.on(
     'console-message',
@@ -616,6 +681,15 @@ function registerLiveScreenHandlers() {
       rallyHub.push(m);
     })
   );
+  // which rally is open, and the cars on its stages
+  ipcMain.on(
+    'rally:open',
+    safe('rally:open', (e: Electron.IpcMainEvent, m: unknown) => {
+      if (!mainWin || mainWin.isDestroyed()) return;
+      own(e);
+      rallyGuard.set(m);
+    })
+  );
   ipcMain.handle('rally:live-get', () => rallyHub.whole());
   ipcMain.on(
     'rally:phone-answer',
@@ -679,6 +753,7 @@ function registerPluginHandlers() {
     waitStorage: () => lifecycle.idle(),
     getMain: () => mainWin,
     isRacing,
+    rallyOpen: rallyGuard.refusal,
     appVersion: require('./package.json').version
   });
   pluginHost = require('./pluginipc').register({
@@ -689,6 +764,7 @@ function registerPluginHandlers() {
     utilityProcess: require('electron').utilityProcess,
     getMain: () => mainWin,
     isRacing,
+    rallyOpen: rallyGuard.refusal,
     appVersion: require('./package.json').version,
     root: path.join(app.getPath('userData'), 'plugins')
   });
@@ -760,12 +836,18 @@ function registerDatabaseHandlers() {
     if (!mainWin || e.sender !== mainWin.webContents || e.senderFrame !== e.sender.mainFrame)
       throw Error('Editor saves belong to the main app window.');
     if (!sqliteRuntime) throw Error('The database backend changed. Reopen the editor before saving.');
+    const q = request as { operation?: unknown; args?: unknown[] } | null;
+    if (q?.operation === 'remove' && q.args?.[0] === 'events' && rallyGuard.isEvent(q.args[1]))
+      return { ok: false, error: rallyGuard.refusal('before you delete it') };
     return records.editorSave(request);
   });
   ipcMain.handle('db:update', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string, patch: unknown) =>
     records.update(entity, id, patch)
   );
-  ipcMain.handle('db:remove', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.remove(entity, id));
+  ipcMain.handle('db:remove', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => {
+    if (entity === 'events' && rallyGuard.isEvent(id)) rallyGuard.free('before you delete it');
+    return records.remove(entity, id);
+  });
   ipcMain.handle('db:merge-drivers', (_e: Electron.IpcMainInvokeEvent, from: string, into: string) =>
     typeof records.mergeDrivers === 'function'
       ? records.mergeDrivers(from, into)
@@ -790,6 +872,7 @@ function registerRallyHandlers() {
     ipcMain,
     getMain: () => mainWin,
     getRuntime: () => sqliteRuntime,
+    guard: rallyGuard,
     documents: () => app.getPath('documents'),
     showFile: (file: string) => require('electron').shell.showItemInFolder(file),
     appVersion: app.getVersion()
@@ -932,7 +1015,8 @@ function registerBackupHandlers() {
   const bulkAccess = require('./bulk-access')({
     ipcMain,
     getMain: () => mainWin,
-    isRacing
+    isRacing,
+    rallyOpen: rallyGuard.refusal
   });
   // Export and import of items as a file
   bulkAccess.handle('transfer:deps', (_e: Electron.IpcMainInvokeEvent, picks: unknown) => bulkStorage.dependencies(picks));
@@ -1142,7 +1226,9 @@ function registerBackupHandlers() {
     settings: () => lifecycle.settings(),
     defaultFolder: path.join(app.getPath('documents'), 'SlotForge Rally backups'),
     stateFile: path.join(app.getPath('userData'), 'auto-backup.json'),
-    busy: () => (isRacing() ? 'a race is open' : bulkAccess.busy() ? 'an import or restore is running' : ''),
+    busy: () =>
+      (rallyGuard.isOpen() ? rallyGuard.driving() && 'a car is driving' : isRacing() && 'a race is open') ||
+      (bulkAccess.busy() ? 'an import or restore is running' : ''),
     make: async (target: unknown) => {
       await lifecycle.idle();
       return bulkStorage.backup(target, { version: require('./package.json').version });
@@ -1519,9 +1605,11 @@ function registerSettingsAndNetHandlers() {
         patch.timingHw !== lifecycle.settings().timingHw
       )
         throw Error('Finish or leave the race before changing timing settings.');
+      if (patch.timingHw && patch.timingHw !== lifecycle.settings().timingHw) rallyGuard.free('before you change the timing hardware');
     }
     const s = await lifecycle.updateSettings(patch);
     if (db) db.bg = backgroundOn(s);
+    if (patch && 'rallyAwake' in patch) rallyGuard.awake();
     // (audit 2026-11) the second screen follows the theme, the depth and the layers without being reopened
     liveWindows.send('settings:changed', undefined, _e.sender);
     if (Object.keys(patch || {}).some(k => k.startsWith('net'))) await applyNet();
@@ -1789,10 +1877,15 @@ const shutdown = new Shutdown({
   }
 });
 let quitWaiting = false;
-let backupRunner: { stop(): void; idle(): Promise<unknown> } | null = null; // (2.4.0 review) the automatic backups: closing waits for a backup that is being made
+let backupRunner: { stop(): void; poke(): void; idle(): Promise<unknown> } | null = null; // (2.4.0 review) the automatic backups: closing waits for a backup that is being made
 app.on('before-quit', (e: Electron.Event) => {
   if (shutdown.ready || !gotLock) return;
   e.preventDefault();
+  // (File, Exit or Cmd+Q with a rally open: asked about and written down as when the window is closed)
+  if (rallyGuard.isOpen() && !closeConfirmed && !quitWaiting && mainWin && !mainWin.isDestroyed()) {
+    mainWin.close();
+    return;
+  }
   startupClosing = true;
   if (updateTimer) clearTimeout(updateTimer);
   updateCheck?.stop(); // (a check or a download in progress is abandoned)

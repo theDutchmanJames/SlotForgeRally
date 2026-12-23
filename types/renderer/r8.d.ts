@@ -730,6 +730,8 @@ declare namespace SF {
   /** the pack library as the Content Packs page shows it (packs:list; packsui.ts render) */
   interface ContentPackModel {
     raceLocked?: boolean;
+    /** '' or why nothing can be changed while a rally is open */
+    locked?: string;
     error?: string;
     packs: ContentPackView[];
     choices: Record<string, ContentPackChoice>;
