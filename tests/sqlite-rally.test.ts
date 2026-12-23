@@ -292,6 +292,76 @@ test('personal bests per driver, car and stage; practice is kept apart and never
   assert.equal(b.read('runs', { context: 'practice' }).runs.length, 1);
 });
 
+test('a stage of another length starts its records again; the old ones stay in the history with their length', async (t: Ctx) => {
+  const b = await open(t),
+    quarry = W.STAGES[1],
+    at = (id: string, lengthM: number) => b.send('rallyEventSave', { event: night(id, { stages: [{ ...quarry, lengthM }] }) }),
+    save = (event: string, id: string, sec: number, day: number) => b.send('rallyRunSave', { eventId: event, run: runOf(id, 2, sec, DAY + day * 864e5) }).records, // prettier-ignore
+    now = (history = false) => b.read('records', { stageId: 'quarry-climb', classId: '', history }).map((r: Any) => [r.us / 1e6, r.lapM, r.previousUs === null ? null : r.previousUs / 1e6, r.current]); // prettier-ignore
+  at('n1', 9.8);
+  save('n1', 'e1', 27, 0);
+  save('n1', 'e4', 26, 1);
+  b.store.transaction(() => b.store.insert('tracks', { id: 'quarry-climb', name: 'Quarry Climb', type: 'pointToPoint', length: 9.8 }));
+  assert.deepEqual(now(), [[26, 9.8, 27, true]]);
+  // the stage is made longer in the Database: it has no record until somebody drives it
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 12));
+  assert.deepEqual(now(), []);
+  assert.deepEqual(now(true), [[26, 9.8, 27, false], [27, 9.8, null, false]]); // prettier-ignore
+  at('n2', 12);
+  assert.deepEqual(save('n2', 'e1', 31, 2).map((r: Any) => [r.classId, r.previousUs]), [['', null], ['classic', null]]); // prettier-ignore
+  assert.deepEqual(now(), [[31, 12, null, true]]);
+  assert.deepEqual(b.read('bests', { stageId: 'quarry-climb', driverId: night('x').entries.find((x: Any) => x.entryId === 'e1').driverId }).map((r: Any) => [r.us / 1e6, r.now]).sort(), [[27, false], [31, true]]); // prettier-ignore
+  // back on the old length the old record stands again, and is the one to beat
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 9.8));
+  assert.deepEqual(now(), [[26, 9.8, 27, true]]);
+  // no length in the Database: the one of the last rally
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], ''));
+  assert.deepEqual(now(), [[31, 12, null, true]]);
+  // a record whose length nobody wrote down stays, on every length, until it is beaten
+  at('n3', 0);
+  save('n3', 'e1', 25, 3);
+  b.store.transaction(() => b.store.scalar('tracks', 'quarry-climb', ['length'], 12));
+  assert.deepEqual(now(), [[25, null, 31, true]]);
+  at('n4', 12);
+  assert.deepEqual(save('n4', 'e1', 25.5, 4), [], 'slower than it');
+  assert.deepEqual(save('n4', 'e4', 24.5, 5).map((r: Any) => r.previousUs), [25000000, 25000000]); // prettier-ignore
+  assert.deepEqual(now(), [[24.5, 12, 25, true]]);
+});
+
+test('what practice needs of the storage: the points of a run, a lap that got longer, the setup and the note of a run', async (t: Ctx) => {
+  const b = await open(t),
+    quarry = W.STAGES[1],
+    home = (id: string, stage: Any, sec: number, more: Any = {}) => {
+      b.send('rallyEventSave', { context: 'practice', event: night(id, { stages: [stage] }) });
+      b.send('rallyRunSave', { eventId: id, run: runOf('e1', 2, sec, DAY + sec * 1000), ...more });
+    };
+  home('h1', quarry, 26, { setupName: 'Soft rears', conditions: 'dusty' });
+  home('h2', { ...quarry, lengthM: quarry.lengthM + 1 }, 27);
+  // the stage was rebuilt: it starts new personal bests
+  const bests = b.read('bests', { context: 'practice' });
+  assert.deepEqual(bests.map((r: Any) => [r.us / 1e6, r.lapM, r.runs]), [[26, quarry.lengthM, 1], [27, quarry.lengthM + 1, 1]]); // prettier-ignore
+  // the points of every run, only when they are asked for
+  const [late, early] = b.read('runs', { points: true }).runs;
+  assert.deepEqual([late.lapM, early.lapM, early.counts], [quarry.lengthM + 1, quarry.lengthM, true]);
+  assert.deepEqual(early.points.map((p: Any) => p.key), ['L1S1', 'L1S2', 'F']); // prettier-ignore
+  assert.equal(b.read('runs', {}).runs[0].points, undefined);
+  assert.throws(() => b.read('runs', { points: 'yes' }), /Invalid rally request/);
+  // the note is cleared with an empty text, and what is not sent stays
+  const { run } = b.read('run', 'h1', 'e1@2');
+  b.send('rallyRunSave', { eventId: 'h1', run, conditions: '' });
+  assert.deepEqual([b.read('run', 'h1', 'e1@2').conditions, b.read('run', 'h1', 'e1@2').setupName], ['', 'Soft rears']);
+  // a setup of a car with another name: its runs follow, and nothing else does
+  assert.deepEqual(b.send('rallySetupRename', { carId: 'car2', from: 'Soft rears', to: 'Snow' }).runs, 0);
+  assert.deepEqual(b.send('rallySetupRename', { carId: 'car1', from: 'Soft rears', to: 'Snow' }).runs, 1);
+  assert.equal(b.read('run', 'h1', 'e1@2').setupName, 'Snow');
+  assert.throws(() => b.send('rallySetupRename', { carId: 'car1', from: 'Snow', to: ' ' }), code('RALLY_INVALID'));
+  // a run of an event is driven with the setup that is on the car
+  b.store.insert('slotcars', { id: 'car1', model: 'Mini', setups: [{ id: 'a', name: 'Tarmac' }, { id: 'b', name: 'Ice', current: true }] }); // prettier-ignore
+  b.send('rallyEventSave', { event: night('n1') });
+  b.send('rallyRunSave', { eventId: 'n1', run: runOf('e1', 2, 28, DAY) });
+  assert.equal(b.read('run', 'n1', 'e1@2').setupName, 'Ice');
+});
+
 test('the figures of Home: totals, wins, cars, weeks and the best times since Monday', async (t: Ctx) => {
   const b = await open(t),
     f = fill(b, 'final'),
@@ -609,6 +679,10 @@ test('results that could not be saved go to a file that Import reads back', asyn
 test('a driver merged or removed: event results stay, practice goes with its driver', async (t: Ctx) => {
   const b = await open(t);
   b.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('final') });
+  const winter = b.read('event', 'winter-3'),
+    keepTogether = [['eva-de-boer', 'pieter-jansen'], ['eva-de-boer', 'mila-bos']]; // prettier-ignore
+  b.send('rallyEventSave', { event: { ...winter.event, keepTogether }, rulebook: winter.rulebook, expectedRevision: winter.revision });
+  assert.throws(() => b.send('rallyEventSave', { event: { ...winter.event, keepTogether: [[5]] }, rulebook: winter.rulebook }), /stays with another/); // prettier-ignore
   b.send('rallyEventSave', { context: 'practice', event: night('home-1') });
   b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e1', 2, 25, DAY) });
   b.send('rallyRunSave', { eventId: 'home-1', run: runOf('e9', 2, 26, DAY) });
@@ -617,6 +691,7 @@ test('a driver merged or removed: event results stay, practice goes with its dri
   const run = b.read('run', 'winter-3', 'e9@1');
   assert.deepEqual([run.driverId, run.driverName], ['mila-bos', 'Mila Bos']);
   assert.ok(!JSON.stringify(b.read('event', 'winter-3').event).includes('eva-de-boer'));
+  assert.deepEqual(b.read('event', 'winter-3').event.keepTogether, [['mila-bos', 'pieter-jansen']], 'who stays together follows too');
   assert.equal(b.read('records', { stageId: 'snow-pass', classId: 'classic' })[0].driverName, 'Mila Bos');
   const before = b.read('standingsInput', 'winter-3');
   b.store.command({ id: 'gone', type: 'removeRecord', entity: 'drivers', recordId: 'jeroen-bakker', expectedRevision: revision('jeroen-bakker') }); // prettier-ignore

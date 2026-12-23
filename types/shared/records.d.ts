@@ -106,8 +106,8 @@ declare namespace SF {
     rtr?: "" | "yes";
     /** Motor position */
     motorInline?: "" | "yes" | "angled" | "sidewinder";
-    /** No magnet */
-    noMagnet?: "" | "yes";
+    /** Magnet */
+    noMagnet?: "" | "yes" | "no";
     /** Setups */
     setups?: { id: string; name: string; tyres?: string; gearing?: string; notes?: string }[];
     /** Motor */

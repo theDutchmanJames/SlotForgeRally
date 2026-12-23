@@ -106,7 +106,7 @@ const HomePageLib = (function (root: any) {
       stageId: known(stages, old.stageId, last?.stageId),
       driverId: known(drivers as { id: string }[], old.driverId, last?.driverId),
       carId: known(cars as { id: string }[], old.carId, last?.carId),
-      warmup: n(old.warmup, 0, 20, 5),
+      warmup: n(old.warmup, 0, 10, 5),
       runs: n(old.runs, 1, 50, 1),
       ghost: old.ghost !== false
     };

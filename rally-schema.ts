@@ -97,7 +97,8 @@ const CAR_FIELDS = [
   yes('rtr', 'rally', 'Ready-to-run car', 'As it comes out of the box. For the award for the best ready-to-run car.'),
   // ('yes' is an inline motor, as it was when this was a switch; '' is not known, which is not a refusal)
   { key: 'motorInline', group: 'rally', label: 'Motor position', type: 'select', ui: 'seg', default: '', options: [['', 'Not filled in'], ['yes', 'Inline'], ['angled', 'Angled'], ['sidewinder', 'Sidewinder']], hint: 'Inline lies along the car, a sidewinder across it, angled in between. A class can ask for it.' }, // prettier-ignore
-  yes('noMagnet', 'rally', 'No magnet', 'The magnet is taken out. A class that does not allow magnets looks at this.'),
+  // ('yes' is no magnet, as it was when this was a tick)
+  { key: 'noMagnet', group: 'rally', label: 'Magnet', type: 'select', ui: 'seg', default: '', options: [['', 'Not filled in'], ['yes', 'No magnet'], ['no', 'Has a magnet']], hint: 'A class that does not allow magnets looks at this.' }, // prettier-ignore
   { key: 'setups', group: 'rally', label: 'Setups', type: 'rallysetups', optional: true, default: [], hint: 'Name what you change between stages, such as "Snow" or "Tarmac". A run remembers the setup it was driven with.' } // prettier-ignore
 ];
 const CAR_RAIL = { id: 'rally', title: 'Rally', open: true, ask: 'The class rules look at these, and the setups you run.', icon: 'flag', groups: ['rally'] }; // prettier-ignore

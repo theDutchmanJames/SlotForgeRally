@@ -109,6 +109,8 @@ function remap(x: SF.RallyBundleEvent, map: Record<string, Record<string, string
     e.classId = classOf(e.classId);
   }
   for (const g of event.groups) g.driverIds = g.driverIds.map(d => to('drivers', d));
+  // (an event of an older version has no pairs)
+  if (event.keepTogether) event.keepTogether = event.keepTogether.map(p => p.map(d => to('drivers', d)));
   const out = { ...x, event };
   remapRules(event, map.raceclasses || {});
   if (out.rulebook) out.rulebook = rules(out.rulebook, map.raceclasses || {});

@@ -161,7 +161,7 @@ const LibraryBookLib = (function (root: any) {
     }
     // every way a stage was driven that has a record: the way it is now first
     const variants = (stageId: string, first = '') =>
-      [...new Set([first, ...current.filter(r => r.stageId === stageId).map(r => r.variant)])].filter(Boolean);
+      [...new Set([first, ...src.records.filter(r => r.stageId === stageId).map(r => r.variant)])].filter(Boolean);
     function stageStats(stageId: string, variant?: string): SF.LibraryStageStats {
       const mine = runsOf('stageId', stageId).filter(r => !variant || r.variant === variant),
         times = mine.flatMap(r => (r.us === null ? [] : [r.us])).sort((a, b) => a - b),
@@ -186,11 +186,15 @@ const LibraryBookLib = (function (root: any) {
       runs
         .filter(r => r.eventId === eventId && r.stageId === stageId && r.us !== null && (!classId || r.classId === classId))
         .sort((a, b) => a.us! - b.us!)[0] || null;
-    /** personal bests, fastest first: of a driver, a car, a stage */
+    /** personal bests on the stages as they are now (not of a stage before it was made longer), fastest first: of a driver, a car, a stage */
     const bests = (f: { driverId?: string; carId?: string; stageId?: string; practice?: boolean }) =>
       (f.practice ? src.practice || [] : src.bests)
         .filter(
-          b => (!f.driverId || b.driverId === f.driverId) && (!f.carId || b.carId === f.carId) && (!f.stageId || b.stageId === f.stageId)
+          b =>
+            b.now !== false &&
+            (!f.driverId || b.driverId === f.driverId) &&
+            (!f.carId || b.carId === f.carId) &&
+            (!f.stageId || b.stageId === f.stageId)
         ) // prettier-ignore
         .sort((a, b) => a.us - b.us);
     const entriesOf = (key: 'driverId' | 'carId', id: string) =>

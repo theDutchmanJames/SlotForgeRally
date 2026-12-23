@@ -115,6 +115,13 @@ declare namespace SF {
     // the rally (stageSources and devices: with the timing devices; liveScreens: with the live screens)
     /** the driver this computer practises for (the racer's side) */
     racingAs?: string;
+    /** the cars a driver put in his garage, and the ones he took out of it (driver → cars) */
+    myCars?: Record<string, string[]>;
+    notMyCars?: Record<string, string[]>;
+    /** the stages of this driver at home, not the club's (stage library) */
+    homeStages?: string[];
+    /** the practice page: the choices that stay (practicerun.ts reads them field by field) */
+    practice?: unknown;
     /** other keys for the key caps of Hall Control: cap → key; what is not here is the usual one */
     hallKeys?: Record<string, string>;
     // saving

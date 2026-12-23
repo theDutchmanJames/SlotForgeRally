@@ -29,6 +29,7 @@ const HelpViewLib = (function (root: any) {
       'Race setups & events',
       [
         'home',
+        'practice',
         'racingrules',
         'setups',
         'setupwords',
@@ -85,13 +86,19 @@ const HelpViewLib = (function (root: any) {
         'interfacepages'
       ]
     ],
-    ['results', 'Results & race control', ['results', 'recordbook', 'statistics', 'start', 'screen', 'sectors', 'director', 'lanecards']],
+    [
+      'results',
+      'Results & race control',
+      ['results', 'recordbook', 'statistics', 'mybests', 'myruns', 'mystats', 'start', 'screen', 'sectors', 'director', 'lanecards']
+    ],
     [
       'settings',
       'Database & app settings',
       [
         'database',
         'garage',
+        'mygarage',
+        'stagelibrary',
         'sqlitestorage',
         'sqlitebackups',
         'sqliteperformance',
@@ -112,6 +119,12 @@ const HelpViewLib = (function (root: any) {
     ['home', 'home', 'Open Home'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'livescreens', 'Open Live Screens'],
+    ['practice', 'practice', 'Open Practice'],
+    ['database/my-bests', 'mybests', 'Open Personal bests'],
+    ['database/my-runs', 'myruns', 'Open Runs'],
+    ['database/my-garage', 'mygarage', 'Open Garage'],
+    ['database/my-stats', 'mystats', 'Open My statistics'],
+    ['database/my-library', 'stagelibrary', 'Open Stage library'],
     ['database/slotcars', 'garage', 'Open Cars'],
     ['database/drivers', 'garage', 'Open Drivers'],
     ['database/tracks', 'database', 'Open Stages'],

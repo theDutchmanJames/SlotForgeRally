@@ -255,6 +255,7 @@ const SetupGuideLib = (function (root: any) {
     rearAxleMm: v => `rear axle ${v} mm`,
     motorInline: () => 'motor not inline',
     motorInlineOrAngled: () => 'motor not inline or angled',
+    noMagnet: () => 'has a magnet',
     rtr: () => 'ready to run'
   };
   /** why a car is outside a class: '' when it fits (or is not known) */

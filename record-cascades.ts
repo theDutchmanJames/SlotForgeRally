@@ -164,11 +164,12 @@ function merge(
   });
   (d.events || []).forEach((e: any) => {
     // any: an events record (the event of the engine)
-    if (!JSON.stringify([e.entries, e.groups]).includes(JSON.stringify(fromId))) return;
+    if (!JSON.stringify([e.entries, e.groups, e.keepTogether]).includes(JSON.stringify(fromId))) return;
     e.entries = (e.entries || []).map((x: SF.RecordBase) =>
       x.driverId === fromId ? { ...x, driverId: intoId, ...(name !== undefined ? { driverName: name } : {}) } : x
     );
     e.groups = (e.groups || []).map((g: { driverIds: string[] }) => ({ ...g, driverIds: [...new Set(g.driverIds.map(x => (x === fromId ? intoId : x)))] })); // prettier-ignore
+    if (e.keepTogether) e.keepTogether = e.keepTogether.map((p: string[]) => [...new Set(p.map(x => (x === fromId ? intoId : x)))]).filter((p: string[]) => p.length > 1); // prettier-ignore
   });
   for (const [table, definition] of Object.entries<any>(schema))
     // any: schema.ts's entities (its module.exports is an unnamed object literal, so no type of it can be exported without changing the code)

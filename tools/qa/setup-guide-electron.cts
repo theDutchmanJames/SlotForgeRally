@@ -15,7 +15,9 @@ app.setPath('appData', data);
 process.env.LOCALAPPDATA = path.join(data, 'local');
 app.disableHardwareAcceleration();
 // (what the guide saves goes into the temporary profile)
-dialog.showSaveDialog = async () => ({ canceled: false, filePath: path.join(data, 'ticket.png') });
+// (3 s late: the first picture of a session starts a window of its own, which can take that long on a busy computer. Leaving before it is there ends its
+// loading with ERR_FAILED, so this check has to wait for the file, not for a fixed time)
+dialog.showSaveDialog = async () => (await wait(3000), { canceled: false, filePath: path.join(data, 'ticket.png') });
 const zips: string[] = [];
 app.whenReady().then(() =>
   session.defaultSession.on('will-download', (_: Electron.Event, item: Electron.DownloadItem) => {
@@ -157,8 +159,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await until(`document.querySelector('.wz-steps.wz-go')`, 'a time on every stage', 90000);
       assert.match(await text('.wz-tk'), /virtual hall/i);
       await shot('8-run-done');
-      await click('[data-wz="ticket"]', 2500);
-      assert.ok(fs.existsSync(path.join(data, 'ticket.png')), 'the ticket as a picture');
+      await click('[data-wz="ticket"]', 600); // (the page is drawn again a few times meanwhile)
+      assert.match(await text('#wz-msg'), /being made/);
+      await until(`/ticket\\.png/.test(document.querySelector('#wz-msg')?.textContent||'')`, 'the ticket as a picture', 60000);
+      assert.equal(fs.readFileSync(path.join(data, 'ticket.png')).toString('latin1', 1, 4), 'PNG');
       fs.copyFileSync(path.join(data, 'ticket.png'), path.join(out, '8-ticket.png'));
       assert.equal(await run(`return HallDevices.virtual.isOn()`), true);
       // a light opens its step again; the virtual hall goes off with the test run

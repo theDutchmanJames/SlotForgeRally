@@ -133,7 +133,7 @@ const HomeFactsLib = (function (root: any) {
   // ---- who is next, and their best ----
   // the best time of a driver in that car on that stage, driven the same way (rallies and practice)
   function bestOf(bests: readonly SF.RallyBestRow[], driverId: string, carId: string, stageId: string, variant: string): number | null {
-    const l = bests.filter(b => b.driverId === driverId && b.carId === carId && b.stageId === stageId && b.variant === variant).map(b => b.us); // prettier-ignore
+    const l = bests.filter(b => b.driverId === driverId && b.carId === carId && b.stageId === stageId && b.variant === variant && b.now !== false).map(b => b.us); // prettier-ignore
     return l.length ? Math.min(...l) : null;
   }
   function nextUp(sc: Scene, bests: readonly SF.RallyBestRow[]) {
