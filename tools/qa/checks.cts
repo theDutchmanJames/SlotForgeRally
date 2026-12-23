@@ -30,6 +30,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'leave-pages', minutes: 15 },
   { name: 'plugins:display', minutes: 15 },
   { name: 'plugins:rules', minutes: 15 },
+  { name: 'plugins:guidance' },
   // live screens, widgets and their editors
   { name: 'live-screens', minutes: 15 },
   { name: 'rally-widgets', minutes: 10 },
@@ -81,7 +82,6 @@ const APART: Record<string, string> = {
   'desktop-package.cts': 'runs inside a finished package (the build workflows start it)',
   'run-startup-portable.cts': 'packs a portable app first',
   'plugins-asar.cts': 'plugins: looked at with the plugins themselves',
-  'plugin-guidance-electron.cts': 'plugins: looked at with the plugins themselves',
   'widget-memory-electron.cts': 'a measurement of five minutes without a limit to pass',
   'layout-editor-performance.cts': 'a measurement of one saved layout, without a limit to pass',
   'layout-editor-performance-checks.js': 'part of layout-editor-performance',

@@ -1,4 +1,6 @@
-// Separate saved chart designs; Layout Editor only places and links widgets.
+// Separate saved chart designs; Layout Editor only places and links widgets. The previews draw the sample rally. A design of the lap race with the style
+// Live Track stays in the list, with the words "not in Rally": it can get another style, or be deleted.
+const CHART_GONE = '<span class="lchart-icon"><b>Live Track</b><small>not in Rally</small></span>';
 let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTheme, narrow }
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
 async function refreshRaceCharts() {
@@ -8,13 +10,15 @@ async function renderChartEditor(box: HTMLElement) {
   manager = null;
   if (chartEd) return renderChartForm(box);
   const designs = await api.list('chartdesigns');
-  // (2.4.0) every design is a card with a small version of the chart, drawn from the sample race (at 640 × 360 and scaled to the card)
+  // (2.4.0) every design is a card with a small version of the chart, drawn from the sample rally (at 640 × 360 and scaled to the card)
   const valueOf = (d: ReturnType<typeof ChartWidgets.clean>) =>
-    ['track', 'position'].includes(d.style)
-      ? 'Recorded / estimated positions'
-      : ['box', 'hist', 'heat'].includes(d.style)
-        ? 'Eligible lap times'
-        : ChartWidgets.METRICS.find(x => x[0] === d.metric)![1];
+    d.style === 'track'
+      ? 'Only for a lap race'
+      : d.style === 'position'
+        ? 'Places in the standings'
+        : ['box', 'hist', 'heat'].includes(d.style)
+          ? 'Stage times'
+          : ChartWidgets.METRICS.find(x => x[0] === d.metric)![1];
   box.innerHTML = `<div class="row"><button class="btn primary" id="chart-new"${designs.length ? '' : ' hidden'}>＋ New chart design</button></div>${
     designs.length
       ? `<div class="lgrid">${designs
@@ -40,7 +44,7 @@ async function renderChartEditor(box: HTMLElement) {
       if (!el) return;
       const d = ChartWidgets.clean(r);
       if (d.style === 'track') {
-        el.innerHTML = `<span class="lchart-icon">${Icons.svg('timing', { size: 34, stroke: 1.4 })}<small>Track map</small></span>`;
+        el.innerHTML = CHART_GONE;
         return;
       }
       try {
@@ -92,8 +96,7 @@ async function renderChartEditor(box: HTMLElement) {
 function renderChartForm(box: HTMLElement) {
   box.onclick = null;
   const ed = chartEd,
-    d = ed.draft,
-    sampleCars = ChartWidgets.sampleState().eng.cars;
+    d = ed.draft;
   const options = (key: string, list: (string | number)[][]) =>
     list
       .map(
@@ -121,106 +124,88 @@ function renderChartForm(box: HTMLElement) {
     tools:
       pbGroup(
         'Kind',
-        `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.map(([v, label]) => `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`).join('')}</span>`
+        `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.filter(x => x[0] !== 'track')
+          .map(
+            ([v, label]) =>
+              `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`
+          )
+          .join('')}</span>`
       ) +
       `<div class="pb-grp end"><label class="pb-tool pb-toggle" title="See how the chart looks in a narrow widget"><input type="checkbox" id="chart-narrow"${ed.narrow ? ' checked' : ''}>${pbIcon('screen')}<span>Narrow widget</span></label></div>`
-  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">Sample race · ${sampleCars.length} available lanes · ${Math.max(0, ...sampleCars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
+  })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">The sample rally</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
     'Compare',
     `<div id="chart-metric">${select('metric', 'Value', ChartWidgets.METRICS)}</div>` +
-      toggle('virtual', 'Include virtual rivals') +
-      select('drivers', 'Drivers', [
-        ['all', 'All active lanes'],
-        ['selected', 'Selected lanes'],
-        ['one', 'One lane']
+      select('drivers', 'Cars', [
+        ['all', 'The first eight of the standings'],
+        ['selected', 'Chosen places in the standings'],
+        ['one', 'One place in the standings']
       ]) +
-      `<div id="chart-lanes" class="chart-lanes">${Array.from({ length: 8 }, (_, i) => `<label><input type="checkbox" data-chart-lane="${i}"${d.lanes.includes(i) ? ' checked' : ''}>Lane ${i + 1}</label>`).join('')}</div><div id="chart-one">${select(
+      `<div id="chart-lanes" class="chart-lanes">${Array.from({ length: 8 }, (_, i) => `<label><input type="checkbox" data-chart-lane="${i}"${d.lanes.includes(i) ? ' checked' : ''}>Place ${i + 1}</label>`).join('')}</div><div id="chart-one">${select(
         'lane',
-        'Lane',
-        Array.from({ length: 8 }, (_, i) => [i, 'Lane ' + (i + 1)])
+        'Place',
+        Array.from({ length: 8 }, (_, i) => [i, 'Place ' + (i + 1)])
       )}</div><div id="chart-aggregate">${select('aggregate', 'Calculate using', [
-        ['all', 'All eligible laps so far'],
-        ['rolling', 'Recent eligible laps']
-      ])}<div id="chart-window">${number('window', 'Recent eligible laps', 2, 100)}</div></div>`,
+        ['all', 'All stages so far'],
+        ['rolling', 'The last stages']
+      ])}<div id="chart-window">${number('window', 'How many stages', 2, 100)}</div></div>`,
     true
   )}${folder(
     'Style Settings',
-    `<div id="chart-track-options">${select('direction', 'Direction', [
-      ['cw', 'Clockwise'],
-      ['ccw', 'Counterclockwise']
-    ])}${select('pace', 'Estimate lap progress using', [
-      ['median', 'Median of last 5 eligible laps'],
-      ['average', 'Average of last 5 eligible laps'],
-      ['last', 'Last eligible lap'],
-      ['track', 'Track target lap time']
-    ])}${select('motion', 'Movement', [
-      ['10', 'Balanced · up to 10 updates / second'],
-      ['4', 'Economy · up to 4 updates / second'],
-      ['0', 'Crossings only']
-    ])}<p class="muted">Estimated position only. Cars wait near the line when overdue. Pauses freeze movement; pits and finishes stop it. Virtual rivals use their replay timing. Reduced-motion preferences use crossings only. Editor previews are static.</p></div><div id="chart-box-options">${select(
-      'whisker',
-      'Whiskers',
-      [
-        ['range', 'Fastest to slowest eligible lap'],
-        ['iqr', '1.5 × IQR · show outliers']
-      ]
-    )}<p class="muted">The box contains the middle 50% of laps. The line is the median. Outliers remain valid samples.</p></div><div id="chart-hist-options">${select(
+    `<div id="chart-box-options">${select('whisker', 'Whiskers', [
+      ['range', 'Fastest to slowest stage'],
+      ['iqr', '1.5 × IQR · show outliers']
+    ])}<p class="muted">The box holds the middle half of the stage times. The line is the median. Outliers count too.</p></div><div id="chart-hist-options">${select(
       'bin',
-      'Lap-time bucket width',
+      'Width of a bar',
       [
         ['0.1', '0.10 seconds'],
         ['0.2', '0.20 seconds'],
         ['0.5', '0.50 seconds']
       ]
     )}${select('frequency', 'Bar height', [
-      ['count', 'Number of laps'],
-      ['percent', 'Percentage of eligible laps']
-    ])}<p class="muted">All drivers share the same bins and scale. Very wide time ranges automatically widen bins to keep the chart readable.</p></div><div id="chart-heat-options">${select(
-      'heatReference',
-      'Compare each lap with',
+      ['count', 'Number of stages'],
+      ['percent', 'Percentage of the stages']
+    ])}<p class="muted">All drivers share the same bars and scale. With a wide range of times the bars get wider.</p></div><div id="chart-heat-options">${toggle('labels', 'Show the times in the cells')}<p class="muted">Every time is compared with the best time of its stage: the darker, the slower. A narrow widget shows fewer stages.</p></div><div id="chart-position-options">${select(
+      'places',
+      'Show the places',
       [
-        ['track', 'Track target lap time'],
-        ['median', 'Each driver’s median in shown history']
+        ['slot', 'After each slot'],
+        ['stage', 'After each stage']
       ]
-    )}${toggle('labels', 'Show lap times in cells')}<p class="muted">Blue is faster; amber is slower. Missing or excluded laps keep their column. Narrow widgets show fewer recent columns.</p></div><div id="chart-position-options"><p class="muted">Recorded crossing order on the common race clock, with first place at the top. This is lap-count progress, not final classification: penalties, review changes, sectors and comparison-only rivals are excluded. For a practice, use Lap Trend to compare performance.</p></div>`,
+    )}<p class="muted">The place in the standings, with the first place at the top. A correction or a penalty changes the past places too. After each slot: also while the groups have run different stages; those lines are dashed. After each stage: only once every car has run it.</p></div>`,
     true
   )}${folder(
     'History',
     select('history', 'Show', [
-      ['10', 'Last 10 laps'],
-      ['20', 'Last 20 laps'],
-      ['50', 'Last 50 laps'],
-      ['100', 'Last 100 laps'],
-      ['all', 'Whole race']
+      ['10', 'Last 10 stages'],
+      ['20', 'Last 20 stages'],
+      ['50', 'Last 50 stages'],
+      ['100', 'Last 100 stages'],
+      ['all', 'The whole rally']
     ]) + '<p class="muted" id="chart-history-note"></p>',
     true
   )}${folder(
     'Reference',
     select('reference', 'Reference line', [
-      ['track', 'Race track target lap time'],
-      ['record', 'Track record'],
-      ['personal', 'Each driver’s personal best'],
-      ['manual', 'Manual target'],
-      ['none', 'None']
+      ['none', d.style === 'delta' ? 'The best time of each stage' : 'None'],
+      ['manual', 'A time of your own']
     ]) +
-      `<div id="chart-manual">${number('manual', 'Manual target (seconds)', 0.001, 3600, 0.001)}</div><p class="muted">Uses the track and drivers of the race. Missing references stay unavailable; no time is guessed. Negative delta means faster.</p>`
-  )}${folder('Which Laps Count', toggle('pits', 'Include pit laps') + toggle('excluded', 'Mark excluded laps') + '<p class="muted">Invalid, removed, red-flag and interrupted laps never affect chart statistics. Markers show gaps in the history.</p>')}${folder(
+      `<div id="chart-manual">${number('manual', 'Your time (seconds)', 0.001, 3600, 0.001)}</div><p class="muted">A Delta Trend shows how far a time is from this line.</p>`
+  )}${folder(
     'Appearance',
     toggle('legend', 'Driver legend') +
-      `<div id="chart-lines">${toggle('points', 'Point markers')}${toggle('patterns', 'Different line patterns')}${number('thickness', 'Line thickness (px)', 1, 5, 0.5)}</div>` +
+      `<div id="chart-lines">${toggle('excluded', 'Mark stages without a time')}${toggle('points', 'Point markers')}${toggle('patterns', 'Different line patterns')}${number('thickness', 'Line thickness (px)', 1, 5, 0.5)}</div>` +
       select('scale', 'Time axis', [
         ['auto', 'Automatic range'],
         ['fixed', 'Fixed range']
       ]) +
-      `<div id="chart-limits" class="formgrid">${number('min', 'Minimum (seconds)', -3600, 3600, 0.1)}${number('max', 'Maximum (seconds)', -3600, 3600, 0.1)}</div><p class="muted">Lane colours follow the layout. Comparison bars always start at zero.</p>`
+      `<div id="chart-limits" class="formgrid">${number('min', 'Minimum (seconds)', -3600, 3600, 0.1)}${number('max', 'Maximum (seconds)', -3600, 3600, 0.1)}</div><p class="muted">The colours follow the layout. Comparison bars always start at zero.</p>`
   )}</aside></div></div>`;
   const preview = box.querySelector('#chart-preview'),
     message = box.querySelector('#chart-save-message');
   const paint = () => {
     if (!preview.isConnected) return;
-    preview.style.height = (({ hist: 660, box: 480, heat: 480, track: 500 } as Record<string, number>)[ed.draft.style] || 340) + 'px';
-    const sample = ChartWidgets.sampleState();
-    box.querySelector('#chart-preview-description').textContent =
-      `Sample race · ${sample.eng.cars.length} preview lanes · ${Math.max(0, ...sample.eng.cars.map((c: { laps: unknown[] }) => c.laps.length))} completed laps per lane`;
+    preview.style.height = (({ hist: 660, box: 480, heat: 480, position: 480 } as Record<string, number>)[ed.draft.style] || 340) + 'px';
     // (2026-12) the look of a widget theme, as a placed chart has it: the preview is the widget (a preview only, nothing is saved)
     const theme = typeof WidgetThemes !== 'undefined' ? WidgetThemes.clean(ed.previewTheme) || '' : '';
     const cw = { type: 'racechart', options: {}, lane: null } as unknown as SF.Widget,
@@ -230,21 +215,19 @@ function renderChartForm(box: HTMLElement) {
     if (typeof WidgetThemes !== 'undefined') WidgetThemes.apply(preview, cw, TL);
     const frame = preview.closest('.chart-preview-frame') as HTMLElement | null;
     if (frame) frame.style.background = (theme && WidgetThemes.TOKENS[theme]?.page) || '';
-    preview.innerHTML = ChartWidgets.html(ChartWidgets.model(ed.draft, sample), preview.clientWidth - 24, preview.clientHeight - 24);
+    preview.innerHTML = ed.draft.style === 'track' ? CHART_GONE : ChartWidgets.sample(ed.draft, preview.clientWidth - 24, preview.clientHeight - 24); // prettier-ignore
   };
   const refresh = () => {
     const q = (id: string) => box.querySelector('#chart-' + id),
       style = ed.draft.style,
       bars = style === 'bars',
       extra = ['track', 'box', 'hist', 'position', 'heat'].includes(style);
-    for (const k of ['track', 'box', 'hist', 'position', 'heat']) q(k + '-options').hidden = style !== k;
-    q('metric').hidden = extra;
-    box.querySelector('[data-chart-field="direction"]').closest('label').hidden = false;
-    q('track-options').closest('details').hidden = !extra;
-    box.querySelector('[data-chart-field="points"]').closest('label').hidden = style === 'position';
-    box.querySelector('[data-chart-field="excluded"]').closest('label').hidden = !['trend', 'delta', 'heat'].includes(style);
+    for (const k of ['box', 'hist', 'position', 'heat']) q(k + '-options').hidden = style !== k;
+    q('metric').hidden = extra || (style === 'delta' && ed.draft.reference !== 'manual');
+    q('box-options').closest('details').hidden = !extra || style === 'track';
+    for (const k of ['points', 'patterns']) box.querySelector(`[data-chart-field="${k}"]`).closest('label').hidden = extra;
+    box.querySelector('[data-chart-field="excluded"]').closest('label').hidden = !['trend', 'delta'].includes(style);
     box.querySelector('[data-chart-field="reference"]').closest('details').hidden = extra;
-    box.querySelector('[data-chart-field="pits"]').closest('details').hidden = style === 'position';
     q('lanes').hidden = ed.draft.drivers !== 'selected';
     q('one').hidden = ed.draft.drivers !== 'one';
     q('aggregate').hidden = extra || !['average', 'median'].includes(ed.draft.metric);
@@ -252,25 +235,34 @@ function renderChartForm(box: HTMLElement) {
     q('manual').hidden = ed.draft.reference !== 'manual';
     q('limits').hidden = extra || bars || ed.draft.scale !== 'fixed';
     q('lines').hidden = bars || (extra && style !== 'position');
-    box.querySelector('[data-chart-field="history"]').disabled = bars || style === 'track';
+    box.querySelector('[data-chart-field="history"]').disabled = bars;
     box.querySelector('[data-chart-field="scale"]').closest('label').hidden = extra;
     box.querySelector('[data-chart-field="scale"]').disabled = bars || extra;
     const ref = box.querySelector('[data-chart-field="reference"]');
-    ref.querySelector('[value="none"]').disabled = ed.draft.style === 'delta';
-    ref.value = ed.draft.reference;
-    q('history-note').textContent =
-      style === 'track'
-        ? 'The tracker uses the latest eligible pace samples.'
-        : style === 'position'
-          ? 'History shows recent confirmed crossings across all selected drivers (the lap limit × driver count).'
-          : bars
-            ? 'Each bar is the latest eligible value. Average and median use the chosen calculation window.'
-            : 'Drivers align by completed lap number, not by arrival time.';
+    // (a target, a record or a personal best of a track is no line in a rally)
+    ref.value = ed.draft.reference === 'manual' ? 'manual' : 'none';
+    const slots = style === 'position' && ed.draft.places !== 'stage';
+    q('history-note').textContent = bars
+      ? 'Each bar is the latest value. Average and median use the stages you choose above.'
+      : slots
+        ? 'Here the number counts slots.'
+        : 'The stages stand in the order of the rally.';
+    const who =
+        ed.draft.drivers === 'one'
+          ? `the car on place ${Number(ed.draft.lane) + 1}`
+          : ed.draft.drivers === 'selected'
+            ? 'the cars on the chosen places'
+            : 'the first eight cars of the standings',
+      what: Record<string, string> = {
+        box: 'how far apart the stage times are',
+        hist: 'how often each stage time came',
+        heat: 'the time on every stage against the best time there',
+        position: `the place in the standings after each ${slots ? 'slot' : 'stage'}`
+      };
     q('words').textContent =
-      `Compare ${ed.draft.drivers === 'one' ? 'lane ' + (Number(ed.draft.lane) + 1) : ed.draft.drivers === 'selected' ? 'selected lanes' : 'all active lanes'} using ${extra ? ChartWidgets.STYLES.find(x => x[0] === style)![1].toLowerCase() : ChartWidgets.METRICS.find(x => x[0] === ed.draft.metric)![1].toLowerCase()}. ${ed.draft.pits ? 'Include' : 'Exclude'} pit laps. Invalid laps never count. This display does not change any race calculations.`;
-    if (style === 'position')
-      q('words').textContent =
-        'Compare recorded crossing order on the race clock. Every counted crossing contributes to progress, including laps excluded from best-lap records. This is not the penalty-adjusted result.';
+      style === 'track'
+        ? 'Live Track needs the laps of a lap race: it is not in Rally. Choose another kind of chart, or delete this design.'
+        : `For ${who}: ${what[style] || (style === 'delta' && ed.draft.reference !== 'manual' ? 'the gap to the best time of each stage' : ChartWidgets.METRICS.find(x => x[0] === ed.draft.metric)![1].replace(/^./, c => c.toLowerCase()))}. A chart never changes a result.`;
     paint();
   };
   box.oninput = (ev: Event) => {
@@ -304,7 +296,7 @@ function renderChartForm(box: HTMLElement) {
     const b = (ev.target as HTMLElement).closest('[data-chart-style]');
     if (!b) return;
     ed.draft.style = b.dataset.chartStyle;
-    if (ed.draft.style === 'delta' && ed.draft.reference === 'none') ed.draft.reference = 'track';
+    if (ed.draft.style === 'delta' && ed.draft.reference === 'none') ed.draft.reference = 'track'; // (clean() keeps no 'none' for a Delta Trend; in a rally it is the stage best)
     if (ed.draft.style === 'delta') {
       ed.draft.min = -1;
       ed.draft.max = 1;

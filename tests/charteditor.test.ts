@@ -15,6 +15,14 @@ test('every part the Chart Editor asks for is in its form', () => {
   assert(asked.length > 12, 'the parts are found');
   assert.deepEqual(asked.filter(id => !made.has(id)), []); // prettier-ignore
   const wanted = [...src.matchAll(/querySelector\('\[data-chart-field="(\w+)"\]'\)/g)].map(m => m[1]!);
+  for (const m of src.matchAll(/for \(const k of \[([^\]]+)\]\) box\.querySelector\(`\[data-chart-field="\$\{k\}"\]`\)/g))
+    wanted.push(...[...m[1]!.matchAll(/'(\w+)'/g)].map(x => x[1]!));
   assert(wanted.length > 6);
   assert.deepEqual(wanted.filter(f => !fields.has(f)), []); // prettier-ignore
+});
+
+test('Live Track is not offered, and no word of a lap race stands in the form', () => {
+  assert.match(src, /STYLES\.filter\(x => x\[0\] !== 'track'\)/);
+  const form = src.slice(src.indexOf('function renderChartForm'), src.indexOf('const preview = box.querySelector'));
+  assert.deepEqual(form.match(/>[^<$]*\b(?:[Ll]aps?|[Ll]anes?|virtual rival)\b[^<$]*<|'[A-Z][^']*\b(?:laps?|lanes?)\b[^']*'/g) || [], []);
 });

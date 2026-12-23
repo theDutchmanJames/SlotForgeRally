@@ -368,13 +368,10 @@ test('the widgets, the editors and the voice: what an article names is there', (
   ])
     says('rallywidgets', g);
   for (const l of ['Stage Card', 'Stage Clock', 'Split Board', 'Next Car', 'Rally Standings', 'Class Standings', 'Stage Matrix', 'Group Rotation', 'Time Card', 'Side Awards']) { says('rallywidgets', l); label(l); } // prettier-ignore
-  const kinds = require(R + 'renderer/chartwidgets.js').STYLES;
-  assert(JSON.stringify(kinds).includes('Lap Heatmap'));
-  says(
-    'charteditor',
-    'Lap Trend, Driver Comparison, Delta Trend, Lap Time Spread, Lap Distribution, Position History and Lap Heatmap',
-    'Live Track does not work in a rally'
-  );
+  const names = [...read('renderer/rallyadapt.js').match(/\bstyle\b[^=;]*= \{([^}]+)\}/)![1].matchAll(/: '([^']+)'/g)].map((m: RegExpMatchArray) => m[1]).filter((n: string) => !n.startsWith('Live Track')); // prettier-ignore
+  assert.equal(names.length, 7);
+  for (const n of names) says('charteditor', n);
+  says('charteditor', 'Position History shows the places after each slot, or after each stage', 'A dashed line is provisional');
   says('layouteditor', '5 units', 'pink line', 'Cmd on a Mac', 'Tidy to grid', 'Snap to grid, widgets and guidelines');
   assert(read('renderer/editor.js').includes('nearest grid line (5 units)'));
   says(

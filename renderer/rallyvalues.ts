@@ -356,7 +356,12 @@ const RallyValuesLib = (function (root: any) {
     f: Frame,
     metric: string,
     limit = 8
-  ): { eng: { cars: unknown[]; rivals: unknown[] }; track: { targetLap: number | null } } {
+  ): {
+    eng: { cars: unknown[]; rivals: unknown[] };
+    track: { targetLap: number | null };
+    places?: SF.RallyPlaces;
+    stageBests: (number | null)[];
+  } {
     const list = f.standings.overall.filter(r => r.pos !== null).slice(0, 8 * Math.ceil(limit / 8)),
       ids = list.map(r => r.entryId);
     const ms = (us: number | null) => (us === null ? NaN : Math.max(1, us / 1000));
@@ -384,7 +389,9 @@ const RallyValuesLib = (function (root: any) {
         })),
         rivals: []
       },
-      track: { targetLap: null }
+      track: { targetLap: null },
+      places: f.standings.places,
+      stageBests: f.stages.map(s => (s.best ? s.best.us / 1000000 : null))
     };
   }
 

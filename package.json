@@ -102,6 +102,7 @@
     "test:settings-hub:electron": "node tools/node-ts.cts --electron tools/qa/settings-hub-electron.cts",
     "test:shots:electron": "node tools/node-ts.cts --electron tools/qa/mockup-shots-electron.cts",
     "test:plugins:rules:electron": "node tools/node-ts.cts tools/qa/plugin-rules-electron.cts",
+    "test:plugins:guidance:electron": "node tools/node-ts.cts --electron tools/qa/plugin-guidance-electron.cts",
     "test:electron": "node tools/run-electron-checks.cts",
     "test:service:electron": "node tools/node-ts.cts --electron tools/qa/service-electron.cts",
     "test:game-rules:electron": "node tools/node-ts.cts tools/qa/game-rules-electron.cts",

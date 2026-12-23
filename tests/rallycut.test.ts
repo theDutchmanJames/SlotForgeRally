@@ -72,6 +72,15 @@ test('a widget of Timing or a value gets everything but the hardware and the but
   for (const type of ['lanes', 'constructor', '']) assert.deepEqual(C.ofScreen(screen, [{ widgets: [{ type }] }, null]), []);
   for (const part of ['device', 'power', 'commands']) assert.ok(!C.VALUES.includes(part));
 });
+test('the places after every slot go only to a screen with a chart, also one inside a canvas widget', () => {
+  const f = moments[0].frame,
+    has = (w: Any) => !!C.cutter(C.partsOf(w))(f).standings.places;
+  assert.ok(f.standings.places.slot.length);
+  assert.ok(
+    has({ type: 'racechart', opt: {} }) && has({ type: 'textrace', opt: { composition: { nodes: [{ component: 'racechart' }] } } })
+  );
+  assert.ok(!has({ type: 'textrace', opt: {} }) && !has({ type: 'rastandings', opt: {} }) && !has({ type: 'leaderboard', opt: {} }));
+});
 test('the pictures of the stages go only where Stage Info draws them', () => {
   const f = moments[0].frame,
     has = (parts: string[]) => C.cutter(parts)(f).stages.some((s: Any) => s.picture);

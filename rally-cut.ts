@@ -4,7 +4,7 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'places', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'] as const; // prettier-ignore
 // (mycard: the service card of one car, for the phone that follows it and nobody else: it needs the number of the car, see cutter)
 // (myrun: its runs with what the game systems did, in the same way. asks: the service cards that wait, for a Director who is logged in)
 // (plugins: the views of the plugin widgets on this screen, and no others: see cutter)
@@ -79,10 +79,13 @@ const WIDGET: Record<string, readonly Part[]> = {
 // (Fuel Load as a service card reads the service and not the tank)
 const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'].includes(p)); // prettier-ignore
+const VALUES: readonly Part[] = PARTS.filter(p => !['places', 'maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'].includes(p)); // prettier-ignore
+// (a chart also has the places after every slot)
+const CHART: readonly Part[] = [...VALUES, 'places'];
 let timing: Set<string> | null = null;
 const partsOf = (w: { type: string; opt?: Record<string, unknown> }): readonly Part[] => {
   if (w.type === 'rafuel' && w.opt?.look === 'service') return SERVICE;
+  if (w.type === 'racechart' || (w.opt?.composition && JSON.stringify(w.opt.composition).includes('racechart'))) return CHART; // (also inside a canvas widget)
   if (Object.hasOwn(WIDGET, w.type)) return WIDGET[w.type];
   const A = require('./renderer/rallyadapt') as { VALUE: string; KINDS: Record<string, unknown> };
   timing ||= new Set([A.VALUE, ...Object.keys(A.KINDS)]);
@@ -211,8 +214,11 @@ function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = [
   return (f: Frame): Frame => {
     const next = f.stages.map((from, i) => (was[i]?.from === from ? was[i] : { from, to: settle(cutStage(from, has), was[i]?.to) }));
     was = next;
-    if (has('standings') && !has('groups')) {
-      if (standings?.from !== f.standings) standings = { from: f.standings, to: { ...f.standings, groups: NONE.standings.groups } };
+    if (has('standings') && !(has('groups') && has('places'))) {
+      if (standings?.from !== f.standings) {
+        const { places, ...to } = f.standings;
+        standings = { from: f.standings, to: { ...to, ...(has('places') && places ? { places } : {}), ...(has('groups') ? {} : { groups: NONE.standings.groups }) } }; // prettier-ignore
+      }
     } else standings = { from: f.standings, to: has('standings') ? f.standings : NONE.standings };
     return {
       v: f.v,

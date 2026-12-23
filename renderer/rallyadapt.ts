@@ -265,10 +265,10 @@ const RallyAdaptLib = (function (root: any) {
       case 'racechart': {
         const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
           d = (S.chartDesigns || []).find((x: SF.ChartDesign) => x.id === w.opt?.chartDesign);
-        if (d?.style === 'track') return { html: '<div class="race-chart-empty">This chart needs the laps of a lap race. Choose another style in the Chart Editor.</div>' }; // prettier-ignore
-        if (d?.style === 'delta' && d.reference !== 'manual')
-          return C.content(w, { ...chartState(S, 'gap'), chartDesigns: [toStageBest(d)] });
-        return C.content(w, chartState(S, d?.metric));
+        if (gone(w, S.chartDesigns)) return { html: S.preview ? GONE : '' };
+        if (!d) return C.content(w, chartState(S));
+        const c = chartOf(d, S);
+        return C.content(w, { ...c.state, chartDesigns: [c.design] });
       }
       case 'leaderboard': {
         const R = node ? require!('./rows.js') : root.Rows,
@@ -284,14 +284,26 @@ const RallyAdaptLib = (function (root: any) {
   }
   const DEFAULT = { stage: '{carno} {name}  {time}', event: '{event}' };
   const escaped = (f: SF.RallyFrame, v: any) => Object.fromEntries(Object.entries(V.texts(f, v)).map(([k, x]) => [k, RW().esc(x)])); // any: the values of a widget
-  // A Delta Trend compares with one lap time for the whole race; the stages of a rally each have their own best time, so it shows the gap to the stage best.
-  // (kept per design, so the chart is not built again on every tick)
-  const deltas = new WeakMap<SF.ChartDesign, SF.ChartDesign>();
-  function toStageBest(d: SF.ChartDesign): SF.ChartDesign {
-    let x = deltas.get(d);
-    if (!x) deltas.set(d, (x = { ...d, style: 'trend', metric: 'gap', reference: 'none' }));
+  // ---- charts ----
+  const GONE = '<span class="lw-gone"><b>Live Track</b><small>not in Rally</small></span>';
+  /** a widget that only a lap race could draw, by its settings: a chart with a Live Track design. An editor shows "not in Rally", a screen nothing */
+  const gone = (w: { type?: string; opt?: Record<string, unknown> }, designs?: readonly SF.ChartDesign[]) =>
+    w.type === 'racechart' && (designs || []).find(x => x.id === w.opt?.chartDesign)?.style === 'track';
+  // What a design draws in a rally. A Delta Trend compares with one lap time for the whole race; the stages of a rally each have their own best time, so it
+  // shows the gap to the stage best. The target, the record and the personal best of a track are no line here either: only a time of its own is.
+  // (kept per design, so the chart is not built again on every tick; the Chart Editor changes its draft and asks for a fresh one)
+  const drawn = new WeakMap<SF.ChartDesign, SF.ChartDesign>();
+  function designOf(d: SF.ChartDesign): SF.ChartDesign {
+    if (d.reference === 'manual') return d;
+    let x = drawn.get(d);
+    if (!x) drawn.set(d, (x = { ...d, reference: 'none', ...(d.style === 'delta' ? { style: 'trend', metric: 'gap' } : {}) }));
     return x;
   }
+  /** the design and the state that chartwidgets.ts draws a chart from */
+  const chartOf = (d: SF.ChartDesign, S: Shared): { design: SF.ChartDesign; state: Shared } => {
+    const design = designOf(d);
+    return { design, state: chartState(S, design.metric as string) };
+  };
   // the state a chart draws from; kept while the frame is the same, so the chart is not built again on every tick
   const charts = new WeakMap<object, Map<string, Shared>>();
   function chartState(S: Shared, metric = 'lap'): Shared {
@@ -346,6 +358,8 @@ const RallyAdaptLib = (function (root: any) {
   }
 
   // ---- Stage Highlights ----
+  /** what a pulse can be for, with its name in the settings; 'lap' is one without news (kind '') */
+  const FLASHES: [string, string][] = [['lap', 'Split or finish'], ['pb', 'Personal best'], ['record', 'Stage best or record'], ['class', 'Class best'], ['leader', 'New leader'], ['max', 'Max time']]; // prettier-ignore
   // A widget pulses when something happens on its stage: { key, kind, atUs }; the colours are those of "Flash at a split or finish".
   function event(f: SF.RallyFrame, s: SF.RallyFrameStage): { key: string; kind: string; atUs: number } | null {
     const k = s.change.kind;
@@ -434,7 +448,7 @@ const RallyAdaptLib = (function (root: any) {
     const C = root.ChartWidgets;
     if (C) {
       const metric: Record<string, string> = { lap: 'Stage time', best: 'Best stage time so far', average: 'Average stage time', median: 'Median stage time' }, // prettier-ignore
-        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position after Each Stage', heat: 'Stage Heatmap', track: 'Live Track (lap race)' }; // prettier-ignore
+        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position History', heat: 'Stage Heatmap', track: 'Live Track (not in Rally)' }; // prettier-ignore
       C.METRICS.forEach((m: string[]) => (m[1] = metric[m[0]] || m[1]));
       C.METRICS.push(['gap', 'Gap to the stage best'], ['total', 'Gap to the leader after each stage']);
       C.STYLES.forEach((s: string[]) => (s[1] = style[s[0]] || s[1]));
@@ -454,7 +468,7 @@ const RallyAdaptLib = (function (root: any) {
   /** the entry of a value in the lists of the tools (null: not a value of the rally, or this page has no rally) */
   const spec = (key: string) => (done && V.BY.get(key)) || null;
 
-  const api = { KINDS, STAGE, VALUE, FOLDERS, DEFAULT, values, content, rows, rowDesign, chartState, event, highlight, register, registered: () => done, spec }; // prettier-ignore
+  const api = { KINDS, STAGE, VALUE, FOLDERS, DEFAULT, values, content, rows, rowDesign, chartState, chartOf, gone, FLASHES, event, highlight, register, registered: () => done, spec }; // prettier-ignore
   root.RallyAdapt = api;
   if (node) module!.exports = api;
   else if (root.Widgets) register(root.Widgets);
