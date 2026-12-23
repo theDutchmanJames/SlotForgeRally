@@ -271,7 +271,20 @@ function setupRename(v: unknown): { saveKey: string; carId: string; from: string
 
 // ---- the reads ----
 const badRead = () => fail('RALLY_INVALID', 'Invalid rally request.');
-const READS = ['events', 'event', 'standingsInput', 'matrixInput', 'records', 'bests', 'counts', 'runs', 'run', 'checkpoint', 'home', 'held'];
+const READS = [
+  'events',
+  'event',
+  'standingsInput',
+  'matrixInput',
+  'records',
+  'bests',
+  'counts',
+  'runs',
+  'run',
+  'checkpoint',
+  'home',
+  'held'
+];
 function filters(v: unknown, keys: string[]): Obj {
   if (v === undefined || v === null) return {};
   if (!isObj(v) || Object.keys(v).some(k => !keys.includes(k))) throw badRead();
