@@ -32,6 +32,12 @@ const ScreenSetLib = (function (root: any) {
     if (typeof m.id !== 'number' || !Number.isFinite(m.id)) return null;
     return { id: m.id, no: whole(m.no, 1, 99, 1), name: text(m.name, 80), w: whole(m.w, 0, 100000, 0), h: whole(m.h, 0, 100000, 0) };
   }
+  // a page that was put on a screen for now: only the results of a stage can be
+  const PINS = ['stage-board'] as const;
+  function cleanPin(v: unknown): SF.LiveScreenPin | null {
+    const { layout, stage } = own(v);
+    return PINS.includes(layout as (typeof PINS)[number]) && typeof stage === 'number' && Number.isInteger(stage) && stage >= 1 && stage <= MAX.stage ? { layout: String(layout), stage } : null; // prettier-ignore
+  }
   // one screen, or null when it is not one
   function clean(v: unknown): Screen | null {
     const s = own(v),
@@ -63,7 +69,8 @@ const ScreenSetLib = (function (root: any) {
       idle: one(s.idle, ['name', 'home', 'black'] as const, 'name'),
       home: one(s.home, ['hall', 'name'] as const, 'hall'),
       pointer: s.pointer === true,
-      awake: s.awake !== false
+      awake: s.awake !== false,
+      pin: cleanPin(s.pin)
     };
   }
   const cleanList = (v: unknown): Screen[] => {
@@ -87,10 +94,10 @@ const ScreenSetLib = (function (root: any) {
   // ---- with the event ----
   // The record of an event carries its screens, so an export, a backup and another computer have them. Which monitor each is on belongs to a computer:
   // that stays in the settings.
-  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(s => ({ ...s, monitor: null }));
+  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(s => ({ ...s, monitor: null, pin: null }));
   /** the screens of an event record, on the monitors they have on this computer */
   const fromEvent = (eventId: string, screens: unknown, here: Set_): Set_ =>
-    cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null })) }); // prettier-ignore
+    cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null, pin: here.screens.find(x => x.id === own(s).id)?.pin ?? null })) }); // prettier-ignore
 
   // ---- new screens ----
   // (not to be guessed: a browser screen is opened by its id)

@@ -29,6 +29,13 @@ const LiveShowLib = (function (root: any) {
         ['rastate', 63, 2, 35.5, 13],
         ['rasplitboard', 1.5, 17, 97, 69, { rows: 12 }],
         ['ranext', 1.5, 88, 97, 10, { look: 'line' }]
+      ]),
+    // (Results, Stage results: Show on Screen 2)
+    'stage-board': () =>
+      page('stage-board', 'Stage results', [
+        ['rastageinfo', 1.5, 2, 60, 13, { look: 'line' }],
+        ['rastate', 63, 2, 35.5, 13],
+        ['rasplitboard', 1.5, 17, 97, 81, { rows: 22 }]
       ])
   };
   const cache = new Map<string, SF.WidgetLayout>();

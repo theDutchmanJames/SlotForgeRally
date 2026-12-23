@@ -269,6 +269,7 @@ const ofPages = (pages: SF.LivePages, director: boolean): Part[] => sorted(Objec
 const ofScreen = (screen: SF.LiveScreen, layouts: readonly (SF.WidgetLayout | null | undefined)[]): Part[] =>
   sorted([
     ...layouts.flatMap(l => (l?.widgets || []).flatMap(partsOf)),
+    ...(screen.pin ? ['rastageinfo', 'rastate', 'rasplitboard'].flatMap(t => WIDGET[t]) : []),
     ...(screen.finish ? FINISH.flatMap(t => WIDGET[t]) : []),
     ...(screen.between === 'stage' ? BETWEEN.flatMap(t => WIDGET[t]) : [])
   ]);

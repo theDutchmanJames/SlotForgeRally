@@ -259,6 +259,19 @@ test('a stage-side screen: its own finishes only, then the stage results until t
     'no results yet: the clock'
   );
 });
+test('Show on Screen 2: the results of a stage stay on the screen until they are taken off, only a finish jumps in', () => {
+  const screen = make({ playlist: true, items: list, finishSec: 5, pin: { layout: 'stage-board', stage: 2 } }),
+    p = P.create(screen, SIDE),
+    end = { state: 'Finished', change: { n: 2, kind: 'finish', us: 1 } };
+  assert.deepEqual(screen.pin, { layout: 'stage-board', stage: 2 });
+  assert.deepEqual([p.step(0, frame([{}, {}])).layout, p.view().stage, p.view().until], ['stage-board', 2, null]);
+  assert.equal(p.step(99000, frame([{}, {}])).layout, 'stage-board', 'the playlist waits');
+  assert.equal(p.step(99001, frame([end, {}])).what, 'finish');
+  assert.equal(p.step(104001, frame([end, {}])).layout, 'stage-board');
+  assert.equal(p.step(104002, frame([end])).layout, 'rally-hall-overview', 'a stage that is not in this rally');
+  for (const pin of [{ layout: 'x', stage: 1 }, { layout: 'stage-board', stage: 0 }, { layout: 'stage-board', stage: '1' }, 'x', null]) assert.equal(make({ pin }).pin, null); // prettier-ignore
+  assert.equal(S.forEvent({ eventId: 'e', screens: [screen], paused: false })[0].pin, null, 'not kept with the event');
+});
 test('no rally: what the screen shows then; and it goes on when one opens', () => {
   const p = P.create(make({ idle: 'black', playlist: true, items: list }), SIDE);
   assert.deepEqual([p.step(0, null).what, p.step(0, null).layout], ['idle', 'black']);

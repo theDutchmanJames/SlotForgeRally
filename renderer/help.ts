@@ -445,7 +445,7 @@ const Help = (() => {
             <li>Open them with <b>Tools → Results</b> in Hall Control. An old rally: <b>Database → Rally results</b>. Everything is <b>Provisional</b> until the final check.</li>
             <li><b>Standings</b>: overall, per class or per group. While groups have driven different stages, only the stages they all have are compared.</li>
             <li><b>Stage matrix</b>: every car and every stage in one table. <b>MT</b> is a max time, <b>M</b> a typed time, <b>R</b> a re-run.</li>
-            <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it.</li>
+            <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it. <b>Show on Screen 2</b> puts these results on a live screen, until you take them off. A finish may still jump in there.</li>
             <li><b>Side awards</b>: best junior, best ready-to-run car, and the others your rulebook has on.</li>
             <li><b>Championship</b>: the points after this round.</li>
             <li><b>Export</b>: the rally report and time cards as PDF, a CSV file for a spreadsheet, and a picture or a text table to post online.</li>
