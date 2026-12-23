@@ -61,6 +61,8 @@ const RulebookUILib = (function (root: any) {
     }
     if (f.type === 'int' || f.type === 'num') return K.step(name, v, { label: f.label, min: f.min, max: f.max, by: W.stepOf(f), unit: W.UNIT[name] || f.unit, off }); // prettier-ignore
     if (f.type === 'numbers' && !f.length) return K.input(name, (v as number[]).join('-'), f.label, { off });
+    if (name === 'champ.tagTables')
+      return K.input(name, (v as string[]).join(', '), f.label, { off, hold: 'Such as newcomer, veteran', max: 200 });
     if (name === 'awards')
       return `<span class="ru-list">${(v as SF.RallyAward[]).map((a, i) => `<span class="ru-item">${K.sw(`awards|${i}.on`, a.on, a.label, off)}${K.input(`awards|${i}.label`, a.label, 'Name of the award', { max: 60, off })}${K.pick(`awards|${i}.rule`, AWARD_RULE, a.rule, `How ${a.label} is won`, off)}${K.pick(`awards|${i}.among`, [...AMONG, ...refs.raceclasses.map((c): [string, string] => ['class:' + c.id, String(c.name)])], amongOf(a), `Who can win ${a.label}`, off)}${K.pick(`awards|${i}.surface`, [['', 'On every stage'], ...SURFACES.map((s): [string, string] => [s, 'On ' + s])], a.filter.surface || '', `Where ${a.label} counts`, off)}${off ? '' : K.btn('drop', '×', { id: `awards|${i}`, cls: 'sm ghost', title: 'Take it out' })}</span>`).join('')}${off ? '' : K.btn('more', 'Add your own award', { id: name })}</span>`; // prettier-ignore
     if (name === 'control.checklist')

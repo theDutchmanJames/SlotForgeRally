@@ -58,6 +58,7 @@ const RulebookWordsLib = (function (root: any) {
     'powerStage.points': ['powerStage.on', [true]],
     'powerStage.perClass': ['powerStage.on', [true]],
     'champ.teams.best': ['champ.teams.on', [true]],
+    'champ.teams.members': ['champ.teams.on', [true]],
     'control.checklist': ['control.scrutineering', [true]],
     'control.failedCar': ['control.scrutineering', [true]],
     'control.lateOutSecPerMin': ['control.parcFerme', [true]],
@@ -129,6 +130,12 @@ const RulebookWordsLib = (function (root: any) {
     'champ.plugin': 'On top of the points of the place, each with its reason.',
     'powerStage.points': 'For the fastest drivers on that stage, first to last.',
     'champ.points': 'First place first, with a space or a dash between them.',
+    'champ.junior':
+      'The juniors in a list of their own, with the points they have. With points per class, the points of all their classes together.',
+    'champ.tagTables': 'A list of its own for every tag you write here, with a comma between them. A driver gets tags in the Database.',
+    'champ.teams.best': 'In each round the best drivers of a team count.',
+    'champ.teams.members':
+      'As the championship says: a team per driver, on its list of drivers. The Teams of the Database: a driver scores for every team he is in, and a change there also counts for the rounds before it.',
     'champ.bestN': '0: every round counts.',
     'champ.minStages': '0: a driver who is classified gets points.',
     'control.scrutineering': 'Check every car before it may start.',

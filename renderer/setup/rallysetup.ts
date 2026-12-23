@@ -14,7 +14,7 @@ const RallySetupLib = (function (root: any) {
     ['classes', 'Classes', 'layers'],
     ['championships', 'Championships', 'championship']
   ];
-  const LISTS = ['events', 'rulebooks', 'raceclasses', 'championships', 'tracks', 'drivers', 'slotcars'];
+  const LISTS = ['events', 'rulebooks', 'raceclasses', 'championships', 'tracks', 'drivers', 'slotcars', 'teams'];
   const LOOK_MS = 400;
   /** the pages of this tab (the race systems of before are drawn by editor.ts until they go) */
   const has = (sub: unknown) => PAGES.some(p => p[0] === sub);

@@ -740,12 +740,16 @@ declare namespace SF {
     "champ.guests"?: unknown;
     /** Junior table */
     "champ.junior"?: unknown;
+    /** Tables for driver tags */
+    "champ.tagTables"?: unknown;
     /** Points from a plugin */
     "champ.plugin"?: unknown;
     /** Team table */
     "champ.teams.on"?: unknown;
     /** Drivers that score for a team */
     "champ.teams.best"?: unknown;
+    /** Who is in a team */
+    "champ.teams.members"?: unknown;
     /** The last round always counts */
     "champ.drop.cannotDropLast"?: unknown;
     /** An exclusion cannot be dropped */

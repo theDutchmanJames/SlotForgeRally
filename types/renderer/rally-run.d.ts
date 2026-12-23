@@ -190,7 +190,9 @@ declare namespace SF {
       /** the points of a plugin (rally/ruling.ts); null: none */
       plugin: RallyRuleSnapshot | null;
       junior: boolean;
-      teams: { on: boolean; best: number };
+      /** a table of its own for each of these driver tags */
+      tagTables: string[];
+      teams: { on: boolean; best: number; members: 'roster' | 'database' };
       drop: { cannotDropLast: boolean; dsqCannotDrop: boolean };
     };
     control: {

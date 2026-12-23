@@ -267,7 +267,7 @@ const ResultsBookLib = (function (root: any) {
           f = rule?.filter || {},
           first = a.winners[0],
           e = entry(first?.entryId),
-          of = [f.tag === 'junior' ? 'Juniors' : f.tag === 'newcomer' ? 'Newcomers' : f.tag || '', f.rtr ? 'Cars marked "ready-to-run"' : '', f.classId ? classOf(f.classId)?.name || '' : '', f.surface ? `${f.surface} stages` : '', f.stage ? `Stage ${f.stage}` : ''].filter(Boolean).join(' · ') || 'All cars', // prettier-ignore
+          of = [f.tag ? Ch.tagLabel(f.tag) : '', f.rtr ? 'Cars marked "ready-to-run"' : '', f.classId ? classOf(f.classId)?.name || '' : '', f.surface ? `${f.surface} stages` : '', f.stage ? `Stage ${f.stage}` : ''].filter(Boolean).join(' · ') || 'All cars', // prettier-ignore
           words = { lowestTotal: 'lowest total', mostStageWins: 'most stage wins · a tie is shared', fastestStage: 'fastest stage time', fewestNotes: 'fewest marshal notes' }[a.rule]; // prettier-ignore
         const names = a.winners.map(w => name(w.entryId)).join(' · ');
         let who = '',
@@ -314,6 +314,7 @@ const ResultsBookLib = (function (root: any) {
             ...(tables.drivers ? [{ id: 'overall', label: 'Overall', season: tables.drivers }] : []),
             ...Object.entries(tables.classes || {}).map(([id, season]) => ({ id, label: classOf(id)?.name || id, season })),
             ...(tables.juniors ? [{ id: 'juniors', label: 'Juniors', season: tables.juniors }] : []),
+            ...tables.tags.map(x => ({ id: 'tag:' + x.tag, label: x.label, season: x.season })),
             ...(tables.teams ? [{ id: 'teams', label: 'Teams', season: tables.teams }] : [])
           ]
         };

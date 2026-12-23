@@ -64,6 +64,9 @@ const RallyRulebookLib = (function (root: any) {
   };
   const ownPenaltyFix = (v: unknown): SF.RallyOwnPenalty | null =>
     isObj(v) && text(v.label) && num(v.sec) ? { label: v.label, sec: Math.max(-3600, Math.min(3600, v.sec)) } : null;
+  // driver tags: words in small letters, each once
+  const tagsFix = (v: unknown): string[] | undefined =>
+    Array.isArray(v) ? [...new Set(v.filter(text).map(t => t.trim().toLowerCase().slice(0, 40)))].slice(0, 12) : undefined;
   const AWARD_RULES = ['lowestTotal', 'mostStageWins', 'fastestStage', 'fewestNotes'];
   const awardFix = (v: unknown): SF.RallyAward | null => {
     if (!isObj(v) || !text(v.id) || !text(v.label) || !AWARD_RULES.includes(v.rule as string)) return null;
@@ -440,9 +443,14 @@ const RallyRulebookLib = (function (root: any) {
     ['noPoints', 'Get no points; others move up']
   ]);
   bool('champ.junior', 'Junior table', false);
+  add('champ.tagTables', 'Tables for driver tags', 'custom', [], { fix: tagsFix });
   add('champ.plugin', 'Points from a plugin', 'custom', null, { fix: Ruling.fix });
   bool('champ.teams.on', 'Team table', false);
   int('champ.teams.best', 'Drivers that score for a team', 2, 1, 20);
+  pick('champ.teams.members', 'Who is in a team', 'roster', [
+    ['roster', 'As the championship says'],
+    ['database', 'The Teams of the Database']
+  ]);
   bool('champ.drop.cannotDropLast', 'The last round always counts', false);
   bool('champ.drop.dsqCannotDrop', 'An exclusion cannot be dropped', true);
   // Parc fermé & scrutineering

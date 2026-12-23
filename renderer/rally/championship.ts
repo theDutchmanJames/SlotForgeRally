@@ -7,6 +7,8 @@
 //   or withdrawn one cannot.
 // - A round a driver was not in is 'na' and does not count as a result, so it is not one of the dropped ones.
 // - Teams: the same best N rounds and drop rules as the drivers. A team's place in a round (for wins and seconds) is by its points of that round.
+// - A table of juniors, of another tag, or of a team with points per class: the points of a driver's classes in a round are added, and his place is his
+//   best one. A driver is in the table of a tag as soon as one of his entries of the season has it.
 // - "Best last result" between more than two drivers: the one who beats most of the others goes first.
 const RallyChampLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
@@ -73,7 +75,9 @@ const RallyChampLib = (function (root: any) {
         places = St.places(placed, (a, b) => a.pos === b.pos);
       return rows.map(r => {
         const at = placed.indexOf(r),
-          place = at < 0 ? null : places[at];
+          place = at < 0 ? null : places[at],
+          tags = by.get(r.entryId)?.tags || [],
+          others = tags.filter(t => t !== 'junior');
         const score: Score = {
           driverId: r.driverId,
           entryId: r.entryId,
@@ -82,7 +86,8 @@ const RallyChampLib = (function (root: any) {
           pts: place !== null && enough(r.entryId) ? c.points[place - 1] || 0 : 0,
           ps: bonus.get(r.entryId) || 0,
           ...(r.status === 'EXC' ? { excluded: true } : {}),
-          ...(by.get(r.entryId)?.tags.includes('junior') ? { junior: true } : {})
+          ...(tags.includes('junior') ? { junior: true } : {}),
+          ...(others.length ? { tags: others } : {})
         };
         // (the points of a rule plugin, on top of the place's)
         const rules = c.plugin && r.status !== 'WD' ? Ruling.points(event, rs, cfg, score, { totalUs: r.totalUs, entries: rows.length, perClass: classId !== null }) : []; // prettier-ignore
@@ -218,21 +223,35 @@ const RallyChampLib = (function (root: any) {
     };
   }
 
-  // The drivers' standings. opts.classId: one class (points per class); opts.junior: only the juniors, on the same scores.
+  // what a driver scored in his classes of one round, together
+  const together = (l: readonly Score[]): NonNullable<Got> => {
+    const places = l.flatMap(s => s.place ?? []);
+    return {
+      pts: l.reduce((a, s) => a + s.pts, 0),
+      ps: l.reduce((a, s) => a + s.ps, 0),
+      place: places.length ? Math.min(...places) : null,
+      excluded: l.some(s => s.excluded)
+    };
+  };
+  // The drivers' standings. opts.classId: one class (points per class); opts.junior: only the juniors, opts.tag: only
+  // the drivers with this tag, on the same scores.
   function standings(
     champ: SF.RallyChampionship,
     all: readonly SF.RallyRound[],
     cfg: Cfg,
-    opts: { classId?: string; junior?: boolean } = {}
+    opts: { classId?: string; junior?: boolean; tag?: string } = {}
   ): SF.RallySeason {
     const rounds = real(champ, all);
     const mine = (r: SF.RallyRound) => r.scores.filter(s => !opts.classId || s.classId === opts.classId);
     const known = new Map(champ.roster.map(r => [r.driverId, r]));
     const junior = (id: string) => !!known.get(id)?.junior || rounds.some(r => r.scores.some(s => s.driverId === id && s.junior));
+    const tagged = (id: string, tag: string) =>
+      tag === 'junior' ? junior(id) : rounds.some(r => r.scores.some(s => s.driverId === id && s.tags?.includes(tag)));
+    const only = opts.junior ? 'junior' : opts.tag;
     const roster = champ.roster.filter(r => !opts.classId || !r.classId || r.classId === opts.classId).map(r => r.driverId);
     const guest = (id: string) => !!champ.roster.length && !known.has(id);
     const ids = [...new Set([...roster, ...rounds.flatMap(r => mine(r).map(s => s.driverId))])].filter(
-      id => (!opts.junior || junior(id)) && !(guest(id) && cfg.champ.guests === 'noPoints')
+      id => (!only || tagged(id, only)) && !(guest(id) && cfg.champ.guests === 'noPoints')
     );
     return table(
       champ,
@@ -241,21 +260,32 @@ const RallyChampLib = (function (root: any) {
       ids,
       (id, r) => {
         if (cfg.champ.guests === 'noPoints' && isGuest(champ, id, r.n)) return null;
-        return mine(r).find(s => s.driverId === id) || null;
+        const l = mine(r).filter(s => s.driverId === id);
+        return l.length > 1 && !opts.classId ? together(l) : l[0] || null;
       },
       guest
     );
   }
 
-  // The teams (champ.teams): per round the scores of the team's best drivers added.
+  // The teams (champ.teams): per round the scores of the team's best drivers added. Who is in a team: the roster says it, or the team itself (the Teams of
+  // the Database); a driver of more than one team scores for each, and a team without a driver in the championship is not in the table.
   function teams(champ: SF.RallyChampionship, all: readonly SF.RallyRound[], cfg: Cfg): SF.RallySeason {
     const rounds = real(champ, all);
-    const ids = [...new Set([...(champ.teams || []).map(t => t.id), ...champ.roster.flatMap(r => r.teamId || [])])];
+    const own = cfg.champ.teams.members === 'database',
+      members = new Map((champ.teams || []).map(t => [t.id, new Set(t.drivers || [])])),
+      drives = new Set([...champ.roster.map(r => r.driverId), ...rounds.flatMap(r => r.scores.map(s => s.driverId))]),
+      inTeam = (id: string, driverId: string, n: number) =>
+        own
+          ? !!members.get(id)?.has(driverId) && !isGuest(champ, driverId, n)
+          : champ.roster.some(x => x.driverId === driverId && x.teamId === id && x.from <= n);
+    const ids = own
+      ? [...members].filter(([, l]) => [...l].some(d => drives.has(d))).map(([id]) => id)
+      : [...new Set([...(champ.teams || []).filter(t => !t.drivers).map(t => t.id), ...champ.roster.flatMap(r => r.teamId || [])])];
     const points = (id: string, r: SF.RallyRound): Omit<NonNullable<Got>, 'place'> | null => {
       // (with points per class a driver can have more than one score in a round: they are added first)
       const by = new Map<string, { pts: number; ps: number }>();
       for (const s of r.scores) {
-        if (!champ.roster.some(x => x.driverId === s.driverId && x.teamId === id && x.from <= r.n)) continue;
+        if (!inTeam(id, s.driverId, r.n)) continue;
         const d = by.get(s.driverId) || { pts: 0, ps: 0 };
         by.set(s.driverId, { pts: d.pts + s.pts, ps: d.ps + s.ps });
       }
@@ -268,19 +298,22 @@ const RallyChampLib = (function (root: any) {
       cfg,
       ids,
       (id, r) => {
-        const own = points(id, r);
-        if (!own) return null;
-        const sum = own.pts + own.ps,
+        const mine = points(id, r);
+        if (!mine) return null;
+        const sum = mine.pts + mine.ps,
           better = ids.filter(x => {
             const o = points(x, r);
             return o && o.pts + o.ps > sum;
           }).length;
-        return { ...own, place: better + 1 };
+        return { ...mine, place: better + 1 };
       },
       () => false
     );
   }
 
+  // the heading of the table of a driver tag
+  const tagLabel = (tag: string) =>
+    ({ junior: 'Juniors', newcomer: 'Newcomers', veteran: 'Veterans' } as Record<string, string>)[tag] || tag.replace(/^./, c => c.toUpperCase()); // prettier-ignore
   // every table the rulebook asks for
   function tables(champ: SF.RallyChampionship, rounds: readonly SF.RallyRound[], cfg: Cfg, classIds: string[] = []) {
     return {
@@ -293,13 +326,13 @@ const RallyChampLib = (function (root: any) {
             ])
           )
         : null,
-      // (with points per class there is no one list the juniors could be taken from)
-      juniors: cfg.champ.junior && !cfg.champ.perClass ? standings(champ, rounds, cfg, { junior: true }) : null,
+      juniors: cfg.champ.junior ? standings(champ, rounds, cfg, { junior: true }) : null,
+      tags: cfg.champ.tagTables.map(tag => ({ tag, label: tagLabel(tag), season: standings(champ, rounds, cfg, { tag }) })),
       teams: cfg.champ.teams.on ? teams(champ, rounds, cfg) : null
     };
   }
 
-  const api = { isGuest, round, drop, standings, teams, tables };
+  const api = { isGuest, round, drop, standings, teams, tables, tagLabel };
   root.RallyChamp = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

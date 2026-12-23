@@ -326,6 +326,7 @@ module.exports = [
   ['carfigures.test.js', 'node-test'],
   ['formparts.test.js', 'node-test'],
   ['rallybests.test.js', 'node-test'],
+  ['rallyentries.test.js', 'node-test'],
   ['rallyguard.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],

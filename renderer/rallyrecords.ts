@@ -298,9 +298,18 @@ const RallyRecordsLib = (function (root: any) {
   }
 
   // ---- championships: the rounds are events ----
-  function champOf(r: Rec): SF.RallyChampionship {
+  // dbTeams: the Teams of the Database. A roster names one by its id, or has a team that is only a word (its own name).
+  function champOf(r: Rec, dbTeams: readonly Rec[] = []): SF.RallyChampionship {
     const roster = (Array.isArray(r.roster) ? r.roster : []).filter(x => isObj(x) && text(x.driver)),
-      teams = [...new Set(roster.map(x => text(x.team)).filter(Boolean))];
+      teams = [...new Set(roster.map(x => text(x.team)).filter(t => t && !dbTeams.some(x => x.id === t)))],
+      all = [
+        ...teams.map(id => ({ id, name: id })),
+        ...dbTeams.map(x => ({
+          id: String(x.id),
+          name: text(x.name) || 'Team',
+          drivers: (Array.isArray(x.drivers) ? x.drivers : []).map(String)
+        }))
+      ];
     return {
       id: String(r.id),
       name: text(r.name) || 'Championship',
@@ -312,7 +321,7 @@ const RallyRecordsLib = (function (root: any) {
         date: text(x.date)
       })),
       roster: roster.map(x => ({ driverId: text(x.driver), from: Math.max(1, Math.round(num(x.from) ?? 1)), ...(text(x.team) ? { teamId: text(x.team) } : {}) })), // prettier-ignore
-      ...(teams.length ? { teams: teams.map(id => ({ id, name: id })) } : {})
+      ...(all.length ? { teams: all } : {})
     };
   }
 

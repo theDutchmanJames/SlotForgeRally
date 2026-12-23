@@ -22,7 +22,7 @@ const RallySeasonLib = (function (root: any) {
    * stage of the championship. A rally that has not started is still to come. skip: a round somebody else adds (the rally that is on screen in Results).
    */
   async function rounds(rec: Row, lists: Lists, read: (eventId: string) => Promise<Input | null>, skip = ''): Promise<SF.RallyRound[]> {
-    const champ = Rec.champOf(rec),
+    const champ = Rec.champOf(rec, lists.teams),
       cfg = cfgOf(rec, lists),
       given = Rec.givenRounds(rec),
       out: SF.RallyRound[] = [];
@@ -44,7 +44,7 @@ const RallySeasonLib = (function (root: any) {
     Object.fromEntries([...new Set([...Rec.champOf(rec).roster.map(r => r.driverId), ...all.flatMap(r => r.scores.map(s => s.driverId))])].map(id => [id, Rec.driverName(lists.drivers.find(d => d.id === id)) || 'A driver who is gone'])); // prettier-ignore
   async function season(rec: Row, lists: Lists, read: (eventId: string) => Promise<Input | null>, skip = ''): Promise<Season> {
     const list = await rounds(rec, lists, read, skip);
-    return { champ: Rec.champOf(rec), rounds: list, cfg: cfgOf(rec, lists), names: names(rec, lists, list) };
+    return { champ: Rec.champOf(rec, lists.teams), rounds: list, cfg: cfgOf(rec, lists), names: names(rec, lists, list) };
   }
   function tables(s: Season, lists: Lists): { id: string; label: string; season: SF.RallySeason }[] {
     const t = Ch.tables(s.champ, s.rounds, s.cfg, lists.raceclasses.map(c => c.id)); // prettier-ignore
@@ -52,6 +52,7 @@ const RallySeasonLib = (function (root: any) {
       ...(t.drivers ? [{ id: 'overall', label: 'Overall', season: t.drivers }] : []),
       ...Object.entries(t.classes || {}).filter(([, x]) => x.rows.length).map(([id, x]) => ({ id, label: String(lists.raceclasses.find(c => c.id === id)?.name || id), season: x })), // prettier-ignore
       ...(t.juniors ? [{ id: 'juniors', label: 'Juniors', season: t.juniors }] : []),
+      ...t.tags.map(x => ({ id: 'tag:' + x.tag, label: x.label, season: x.season })),
       ...(t.teams ? [{ id: 'teams', label: 'Teams', season: t.teams }] : [])
     ];
   }
@@ -123,17 +124,37 @@ const RallySeasonLib = (function (root: any) {
           return `<li class="ru-dr"><span class="rq-grp">${i + 1}</span><span class="ru-dn">${e ? `<b>${esc(e.name)}</b><small>${esc(T.day(e.date, true))}</small>` : `${K.input(`round|${i}|name`, r.name || '', `Name of round ${i + 1}`, { hold: `Round ${i + 1}`, max: 80 })}${K.input(`round|${i}|date`, r.date || '', `Date of round ${i + 1}`, { type: 'date' })}`}</span><span class="ru-ud">${K.pick(`round|${i}|event`, [['', 'No rally yet'], ...lists.events.filter(x => x.id === r.event || (!x.simulated && !taken(x.id) && !d.rounds.some((y: Row) => y.event === x.id))).map((x): [string, string] => [x.id, String(x.name)])], r.event || '', `The rally of round ${i + 1}`)}${btn('round-points', (r.scores || []).length ? `Points given (${r.scores.length})` : 'Give points…', { id: String(i), cls: 'sm ghost' })}${btn('round-up', '↑', { id: String(i), cls: 'sm ghost', title: 'Earlier', off: !i })}${btn('round-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this round out' })}</span></li>`; // prettier-ignore
         };
         const cfg = cfgOf(d, lists),
+          typed = [...new Set((d.roster as Row[]).map(r => String(r.team || '')))].filter(t => t && !lists.teams?.some(x => x.id === t)),
+          // (a team of the Database, or only a name)
+          teamOf = (r: Row, i: number) =>
+            !cfg.champ.teams.on
+              ? ''
+              : cfg.champ.teams.members === 'database'
+                ? `<span class="rq-hint">${esc(
+                    lists.teams
+                      .filter(t => (t.drivers || []).includes(r.driver))
+                      .map(t => t.name)
+                      .join(', ') || 'In no team'
+                  )}</span>`
+                : lists.teams?.length
+                  ? K.pick(`roster|${i}|team`, [['', 'No team'], ...lists.teams.map((t): [string, string] => [t.id, String(t.name || 'Team')]), ...typed.map((t): [string, string] => [t, t]), ['+', 'Another name…']], r.team || '', 'Team') // prettier-ignore
+                  : K.input(`roster|${i}|team`, r.team || '', 'Team', { hold: 'Team', max: 40 }),
           free = lists.drivers.filter(x => !d.roster.some((r: Row) => r.driver === x.id));
         return K.frame({
           eyebrow: 'Championship',
           title: d.name || 'New championship',
-          body: `<div class="ru-wb" data-scroll><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { max: 80, hold: 'Such as Winter Series' }), { cls: 'ru-wide' })}${K.row('Rulebook', `Points ${cfg.champ.points.slice(0, 6).join('-')} · ${cfg.champ.bestN ? `best ${cfg.champ.bestN} count` : 'every round counts'}`, K.pick('rulebook', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebook, 'Rulebook'))}</div><h4 class="ru-g">Rounds</h4>${d.rounds.length ? `<ol class="ru-sorder">${d.rounds.map(round).join('')}</ol>` : '<p class="rq-hint">Add a round for every rally of the season, also those to come.</p>'}<div class="ru-bar ru-gap">${btn('round-add', 'Add a round', { icon: 'plus' })}</div><h4 class="ru-g">Drivers of the championship</h4><p class="rq-hint">Leave it empty and everybody who drives scores. Somebody who is not on the list is a guest.</p>${d.roster.length ? `<ul class="ru-sorder">${d.roster.map((r: Row, i: number) => `<li class="ru-dr"><span class="ru-dn">${esc(Rec.driverName(lists.drivers.find(x => x.id === r.driver)) || 'A driver who is gone')}</span><span class="ru-ud"><label class="rq-inline">from round ${K.input(`roster|${i}|from`, r.from || 1, 'From round', { type: 'number' })}</label>${cfg.champ.teams.on ? K.input(`roster|${i}|team`, r.team || '', 'Team', { hold: 'Team', max: 40 }) : ''}${btn('roster-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this driver out' })}</span></li>`).join('')}</ul>` : ''}<div class="ru-bar ru-gap">${free.length ? K.pick('add-driver', [['', 'Add a driver…'], ...free.map((x): [string, string] => [x.id, Rec.driverName(x)])], '', 'Add a driver') : ''}</div></div>`, // prettier-ignore
+          body: `<div class="ru-wb" data-scroll><div class="ss-sheet">${K.row('Name', '', K.input('name', d.name, 'Name', { max: 80, hold: 'Such as Winter Series' }), { cls: 'ru-wide' })}${K.row('Rulebook', `Points ${cfg.champ.points.slice(0, 6).join('-')} · ${cfg.champ.bestN ? `best ${cfg.champ.bestN} count` : 'every round counts'}`, K.pick('rulebook', [[Rec.DEFAULT_ID, 'Default rulebook'], ...lists.rulebooks.filter(r => !Rec.isDefault(r)).map((r): [string, string] => [r.id, String(r.name)])], d.rulebook, 'Rulebook'))}</div><h4 class="ru-g">Rounds</h4>${d.rounds.length ? `<ol class="ru-sorder">${d.rounds.map(round).join('')}</ol>` : '<p class="rq-hint">Add a round for every rally of the season, also those to come.</p>'}<div class="ru-bar ru-gap">${btn('round-add', 'Add a round', { icon: 'plus' })}</div><h4 class="ru-g">Drivers of the championship</h4><p class="rq-hint">Leave it empty and everybody who drives scores. Somebody who is not on the list is a guest.</p>${d.roster.length ? `<ul class="ru-sorder">${d.roster.map((r: Row, i: number) => `<li class="ru-dr"><span class="ru-dn">${esc(Rec.driverName(lists.drivers.find(x => x.id === r.driver)) || 'A driver who is gone')}</span><span class="ru-ud"><label class="rq-inline">from round ${K.input(`roster|${i}|from`, r.from || 1, 'From round', { type: 'number' })}</label>${teamOf(r, i)}${btn('roster-out', '×', { id: String(i), cls: 'sm ghost', title: 'Take this driver out' })}</span></li>`).join('')}</ul>` : ''}<div class="ru-bar ru-gap">${free.length ? K.pick('add-driver', [['', 'Add a driver…'], ...free.map((x): [string, string] => [x.id, Rec.driverName(x)])], '', 'Add a driver') : ''}</div></div>`, // prettier-ignore
           foot: `${btn('close', 'Cancel', { cls: '' })}${btn('ok', 'Save championship', { cls: 'primary' })}`
         });
       },
       hands: w => ({
-        set(name, v) {
+        async set(name, v) {
           const [what, i, key] = name.split('|');
+          if (what === 'roster' && key === 'team' && v === '+') {
+            const a = await K.ask({ title: 'A team that is only a name', text: 'It is not in the Database; the points of its drivers are added all the same.', ok: 'Use this name', start: { team: '' }, rows: x => K.row('Name', '', K.input('team', x.team, 'Name of the team', { max: 40 })), check: x => (String(x.team).trim() ? '' : 'Write a name.') }); // prettier-ignore
+            if (a) d.roster[Number(i)].team = String(a.team).trim();
+            return w.draw();
+          }
           if (what === 'round') {
             const r = d.rounds[Number(i)];
             r[key] = v;

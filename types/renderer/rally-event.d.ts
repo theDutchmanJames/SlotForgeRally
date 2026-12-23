@@ -419,7 +419,8 @@ declare namespace SF {
     rounds: { n: number; eventId?: string; name: string; date: string }[];
     /** empty: everybody scores */
     roster: RallyRosterEntry[];
-    teams?: { id: string; name: string }[];
+    /** drivers: the members in the Database (champ.teams.members) */
+    teams?: { id: string; name: string; drivers?: string[] }[];
   }
   /** what a driver got in one round (a line per class with points per class) */
   interface RallyRoundScore {
@@ -435,6 +436,8 @@ declare namespace SF {
     /** excluded: the round may not be dropped */
     excluded?: boolean;
     junior?: boolean;
+    /** the other tags of the entry */
+    tags?: string[];
     /** the points of a rule plugin, already in pts (but for the removed ones) */
     rules?: RallyPointsRuling[];
   }
