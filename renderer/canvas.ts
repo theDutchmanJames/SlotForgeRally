@@ -141,7 +141,8 @@ const LiveCanvas = (() => {
       // One observer per frame, shared by every adapter; callbacks never size
       // synchronously inside ResizeObserver delivery.
       if (typeof ResizeObserver !== 'undefined') {
-        n.observer = new ResizeObserver(() => schedule(n));
+        // (o.onResize: whoever draws the page fits it to its new size, as a live window does, a few widgets per frame)
+        n.observer = new ResizeObserver(() => (o.onResize ? o.onResize(n) : schedule(n)));
         n.observer.observe(n.el);
       }
     }
@@ -159,16 +160,18 @@ const LiveCanvas = (() => {
     // any: a mounted widget node; any: the live race state (Timing's frame, untyped)
     const t0 = tm ? tm.now() : 0,
       L = n.last;
-    const inputKey = n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
+    const inputKey = n.hold || n.w.designRules?.length ? null : Timing.contentKey?.(n.w, S);
+    // (n.hold: the content this widget was got ready for out of sight, by a live window; there may be newer content since)
     const out =
-      inputKey != null && inputKey === n.inputKey && n.out
+      n.hold ||
+      (inputKey != null && inputKey === n.inputKey && n.out
         ? n.out
         : Timing.content(
             n.w.type === 'racechart'
               ? { ...n.w, chartSize: n.chartSize || (n.chartSize = { width: n.val.clientWidth, height: n.val.clientHeight }) }
               : n.w,
             S
-          );
+          ));
     const themeKey = theme !== undefined ? theme : Frame.themeKey?.() || '';
     const contentChanged = !L || L[0] !== out.html;
     const appearanceChanged =

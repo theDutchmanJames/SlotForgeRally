@@ -144,7 +144,11 @@ const PluginDisplayClient = (() => {
             batch.map(x => x.req)
           );
         } catch (e: unknown) {
-          result = Object.fromEntries(batch.map(x => [x.req.key, { error: String((e as Error).message || e).slice(0, 300) }]));
+          // (Electron puts the name of the call before what went wrong)
+          const why = String((e as Error).message || e).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '');
+          // (two rounds came too close together on a busy computer: what is on the widgets stays until the next one)
+          if (why.includes('already in progress')) continue;
+          result = Object.fromEntries(batch.map(x => [x.req.key, { error: why.slice(0, 300) }]));
         }
         for (const x of batch) {
           const k = owner + '|' + x.req.key;

@@ -753,45 +753,51 @@ const FrameLib = (function (root: any) {
   // hint (2.10.2, speed): the size this text had before. A new lap time or a fuel figure that went down mostly fits at the same size: that
   // size and one step bigger are tried first (two measurements, not a dozen, each of which lays the page out), else the search goes on from there.
   function fitSize(min: number, max: number, apply: (size: number) => void, fits: () => boolean, hint?: number) {
+    const tries = trySizes(min, max, hint);
+    let r = tries.next();
+    while (!r.done) {
+      apply(r.value.size);
+      r = tries.next(r.value.look ? fits() : true);
+    }
+    return r.value;
+  }
+  /** fitSize() one try at a time: gives the size to lay the text out at, and is told whether it fits (look false: only put it on) */
+  function* trySizes(
+    min: number,
+    max: number,
+    hint?: number
+  ): Generator<{ size: number; look: boolean }, { size: number; fits: boolean }, boolean> {
+    const at = (size: number, look = true) => ({ size, look });
     min = Math.max(1, min);
     max = Math.max(min, max);
     let lo = min,
       hi = max;
     if (hint !== undefined && Number.isFinite(hint) && hint > min && hint < max) {
-      apply(hint);
-      if (fits()) {
+      if (yield at(hint)) {
         const up = Math.min(max, Math.floor(hint * 10) / 10 + 0.1);
-        apply(up);
-        if (!fits()) {
-          apply(hint);
+        if (!(yield at(up))) {
+          yield at(hint, false);
           return { size: hint, fits: true };
         }
         lo = up;
-        apply(max);
-        if (fits()) return { size: max, fits: true };
+        if (yield at(max)) return { size: max, fits: true };
       } else {
         hi = hint;
-        apply(min);
-        if (!fits()) return { size: min, fits: false };
+        if (!(yield at(min))) return { size: min, fits: false };
       }
     } else {
-      apply(min);
-      if (!fits()) return { size: min, fits: false };
-      apply(max);
-      if (fits()) return { size: max, fits: true };
+      if (!(yield at(min))) return { size: min, fits: false };
+      if (yield at(max)) return { size: max, fits: true };
     }
     for (let i = 0; i < 12 && hi - lo > 0.1; i++) {
       const mid = (lo + hi) / 2;
-      apply(mid);
-      if (fits()) lo = mid;
+      if (yield at(mid)) lo = mid;
       else hi = mid;
     }
     const size = Math.max(min, Math.floor(lo * 10) / 10);
-    apply(size);
-    if (fits()) return { size, fits: true };
+    if (yield at(size)) return { size, fits: true };
     // (a hair smaller can fit worse, where a line breaks elsewhere: the size that was seen to fit)
-    apply(lo);
-    return { size: lo, fits: fits() };
+    return { size: lo, fits: yield at(lo) };
   }
   // Range bounds catch centred overflow that scrollWidth alone misses. Keep this
   // shared by the editor, live canvases, row cells and Builder text components.
@@ -918,6 +924,27 @@ const FrameLib = (function (root: any) {
     if (Math.abs(px) >= 0.5) v.style.transform = `translateY(${px.toFixed(1)}px)`;
   }
   const fitCache = new WeakMap();
+  // The search for the size of a plugin's widget in parts, for a page that is got ready while another one is on (RallyWidgets.prepare).
+  // `copy` is the value of a copy of the widget, out of sight, and `fitCopy` fits that copy as the widget itself will be: fit() then says here what it would
+  // search. Gives each size it is about to lay the copy out at; the size it ends with is waiting for `value` when that has the same text.
+  let planned: { v: HTMLElement; key?: string; min?: number; max?: number; fits?: () => boolean } | null = null;
+  function* fitting(copy: HTMLElement, value: HTMLElement, fitCopy: () => void): Generator<number, void, void> {
+    const p = (planned = { v: copy } as NonNullable<typeof planned>);
+    try {
+      fitCopy();
+    } finally {
+      planned = null;
+    }
+    if (!p.key || fitCache.get(value)?.key === p.key) return;
+    const tries = trySizes(p.min!, p.max!);
+    let r = tries.next();
+    while (!r.done) {
+      yield r.value.size;
+      copy.style.fontSize = r.value.size + 'px';
+      r = tries.next(r.value.look ? p.fits!() : true);
+    }
+    fitCache.set(value, { key: p.key, size: copy.style.fontSize, ok: r.value.fits, wrap: false });
+  }
   let fontEpoch = 0;
   root.document?.fonts?.addEventListener('loadingdone', () => {
     fontEpoch++;
@@ -1117,7 +1144,11 @@ const FrameLib = (function (root: any) {
         computed.fontStyle,
         computed.letterSpacing,
         fontEpoch,
-        v.querySelector(':scope > .plugin-view')?.innerHTML,
+        // (how full a bar is and the course of a line take no other room, nor do other digits of the same width)
+        v
+          .querySelector(':scope > .plugin-view')
+          ?.innerHTML.replace(/ (?:style|points|aria-[a-z]+)="[^"]*"/g, '')
+          .replace(tabular ? /\d/g : /$^/, '0'),
         events ? [...v.querySelectorAll('.pcw-row')].filter(n => !n.hidden).length : null
       ]);
       const cached = fitCache.get(v);
@@ -1135,6 +1166,8 @@ const FrameLib = (function (root: any) {
         if (v.querySelector(':scope > .plugin-view')) {
           // A metric must fit its own column, not merely the outer widget.
           const fits = () => textFits(v) && [...v.querySelectorAll('.pd-metric>span')].every(n => textFits(n, n.parentElement, false));
+          if (planned?.v === v && (t.mode === 'auto' || t.shrink))
+            return void Object.assign(planned as object, { key, min, max: initial, fits });
           if (t.mode === 'auto' || t.shrink)
             ok = fitSize(
               min,
@@ -1311,6 +1344,7 @@ const FrameLib = (function (root: any) {
     typography,
     present,
     fit,
+    fitting,
     fontEpoch: () => fontEpoch,
     fitSize,
     fitText,

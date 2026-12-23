@@ -1,6 +1,7 @@
 'use strict';
 // The rules of a plugin in the real app, on a temporary profile with the sample night in SQLite and the example package (tools/fixtures/rally-rules-plugin.cjs):
 //   switched on in a rulebook (off until then) and read back from SQLite; a plugin that is slow, wrong or crashes gives an error and changes nothing;
+//   the same while a rally is open: it says to close the rally first, and the rulebook stays as it was;
 //   the night with these rules: its name and reason at the run, in the matrix, the final check, the championship, the CSV and the report; taken off with a
 //   reason and undone; the plugin removed: the results stay as they are and say so.
 // Pictures: outputs/plugin-rules. Run with: npm run test:plugins:rules:electron
@@ -151,6 +152,41 @@ if (!process.versions.electron) {
           `const c=${JSON.stringify(champ)};c.cfg=RallyRulebook.resolve(null,c.overrides).cfg;RallyResults.setChampionship(()=>c);`
         );
         const scene = Scene.night('provisional', { 'penalties.plugin': book['penalties.plugin'] });
+
+        // ---- while a rally is open no plugin runs: the rulebook editor says so, and the rulebook stays as it was ----
+        const books = (): Promise<string> => run(`return JSON.stringify(await api.list('rulebooks'));`);
+        await run(`const x=${JSON.stringify(scene)};await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,store:HallControl.store()});
+          state.tab='setup';await render();await new Promise(r=>setTimeout(r,500));`); // prettier-ignore
+        await click('[data-do="sub"][data-id="rulebooks"]');
+        const refused = async (what: string, was: string, take: () => Promise<Any>, picture = '') => {
+          await take();
+          await until(() => run(`return !!document.querySelector('dialog.appdlg[open]');`), what + ': the message');
+          const says = await text('dialog.appdlg');
+          console.log('REFUSED', what, says);
+          assert.match(
+            says,
+            /is open\. Close the rally first \(Hall Control, Tools, Close this rally\) before you take the rules of a plugin\./
+          );
+          assert.doesNotMatch(says, /invoking|Error:/);
+          if (picture) await shot(picture);
+          await run(`document.querySelector('dialog.appdlg .btn.primary').click();`);
+          await wait(200);
+          assert.equal(await value('penalties.plugin'), was, what + ': the choice is as it was');
+        };
+        await click('[data-do="book-new"]');
+        await click('[data-level="advanced"]');
+        await click('[data-do="group"][data-id="penalties"]');
+        // (a new rulebook is stored as soon as it is made)
+        const stored = await books();
+        await refused('a new rulebook', '', () => choose('penalties.plugin', 'example.club-rally-rules'), '1-rally-open');
+        await run(`[...document.querySelectorAll('dialog[open]')].at(-1).close();await new Promise(r=>setTimeout(r,300));`);
+        await click(`[data-do="edit"][data-id="${book.id}"]`);
+        await click('[data-do="group"][data-id="penalties"]');
+        await refused('a rulebook with a plugin', 'example.club-rally-rules', () => choose('penalties.plugin', 'test.wrong'));
+        await has('dialog', 'Class handicap · Even laps · Too many penalty seconds');
+        await run(`[...document.querySelectorAll('dialog[open]')].at(-1).close();await new Promise(r=>setTimeout(r,300));`);
+        assert.equal(await books(), stored, 'the stored rulebooks are as they were');
+        await run('await HallControl.close();');
         await run(`const x=${JSON.stringify(scene)};window.qaStore=HallControl.store();
           await HallControl.open({snapshot:{...x.snapshot,wallAt0:x.wall-1000},clock:HallRun.clock({wall:x.wall,us:1e6,rate:0}),sources:[],voice:false,records:x.records,store:HallStore.memory()});
           await RallyResults.open({page:'matrix'});`);

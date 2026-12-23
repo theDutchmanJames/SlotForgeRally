@@ -99,6 +99,7 @@ test('the example in its own process: widgets of a stage and of the rally, a pag
     draw = (w: Any, stage: number) => A.content(w, { rally: f, nowUs, rallyScreen: { stage, follow: {} }, layout: {} }).html;
   assert.match(draw(widget('pluginlane', 'target', { plugin_heading: 'Par' }), 2), /Par · /);
   const evil = { ...f, plugins: { [b.key]: { view: { kind: 'text', text: '<img src=x onerror=alert(1)>' } } } };
+  assert.match(A.content(widget('pluginrace', 'podium'), { rally: { ...f, plugins: undefined }, nowUs, layout: {} }).html, /Loading…/); // (a page that has just come on)
   assert.match(A.content(widget('pluginrace', 'podium'), { rally: evil, nowUs, layout: {} }).html, /&lt;img src=x/);
 });
 test('a screen asks for the stages it can come to show; a browser screen gets its own plugin widgets and no others', () => {

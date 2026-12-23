@@ -127,6 +127,10 @@ test('import, restore, packs and plugins are refused in the main process while a
     await assert.rejects(handlers['packs:open'](event), /Winter Stages.*before you change content packs/);
     guard.set(null);
     await assert.rejects(handlers['plugins:open'](event), /Winter Stages.*before you change or run plugins/);
+    await assert.rejects(
+      handlers['plugins:rulePrepare'](event, 'x', null),
+      /Winter Stages.*Close the rally first.*before you take the rules of a plugin\.$/
+    );
     for (const n of BULK) await assert.rejects(handlers[n](event), /Close the rally first.*before you import or restore data/, n);
     assert.equal(await handlers['backups:list'](event), 1, 'the list of backups is only read');
     for (const n of ['install', 'enable', 'remove', 'rollback', 'copy', 'theme']) await assert.rejects(handlers['packs:' + n](event, 'x'), /Close the rally first/, n); // prettier-ignore
