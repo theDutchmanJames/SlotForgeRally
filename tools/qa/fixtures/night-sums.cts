@@ -68,7 +68,8 @@ function read(file: string, eventId: string) {
 }
 // `on`: the stages of that rally, in its order
 const count = (file: string, eventId: string, withdrawn: number[], on: Any[] = STAGES) => tally(read(file, eventId), withdrawn, on);
-function tally(runs: Any[], withdrawn: number[], on: Any[] = STAGES) {
+// `who`: the cars of a night with changes (driver, car, class), when they are not the ones of the club; `missed`: the stages a late entry did not run
+function tally(runs: Any[], withdrawn: number[], on: Any[] = STAGES, entered: Any[] = CARS, missed: Map<number, number[]> = new Map()) {
     const stages = on.map(() => new Map<number, number>()), // per stage: car number -> its time
       raw = new Map<string, number>(),
       bests: Any[] = [], // the times that may become a record or a personal best
@@ -97,14 +98,16 @@ function tally(runs: Any[], withdrawn: number[], on: Any[] = STAGES) {
       if (last?.end !== 'maxTime' && !last?.jump && !withdrawn.includes(r.no))
         bests.push({ no: r.no, driver: r.driverName, car: r.carName, stage: r.stage, us: hundredths(us) });
     }
-    const cars = CARS.map((c: Any) => {
-      const no = who.get(`${c.driver}/${c.car}`) ?? null,
+    // (a missed stage counts as the max time)
+    for (const [no, list] of missed) for (const n of list) stages[n - 1].set(no, MAX);
+    const cars = entered.map((c: Any) => {
+      const no = c.no ?? who.get(`${c.driver}/${c.car}`) ?? null,
         times = stages.map((s: Map<number, number>) => (no === null ? null : (s.get(no) ?? null)));
       return { no, driver: c.driver, car: c.car, cls: c.cls, times, total: times.includes(null) || withdrawn.includes(no!) ? null : (times as number[]).reduce((a, b) => a + b, 0) };
     });
     // (a car that did not come has no runs: it has no place, and its driver no points)
     // the lowest total wins; an equal total goes to the faster one on stage 1, and after that the place is shared
-    const order = cars.filter((c: Any) => c.total !== null).sort((a: Any, b: Any) => a.total - b.total || a.times[0] - b.times[0]),
+    const order: Any[] = cars.filter((c: Any) => c.total !== null).sort((a: Any, b: Any) => a.total - b.total || a.times[0] - b.times[0]),
       place = (list: Any[], c: Any) => 1 + list.filter(x => x.total < c.total || (x.total === c.total && x.times[0] < c.times[0])).length;
     const rows = order.map((c: Any) => ({ ...c, pos: place(order, c), classPos: place(order.filter((x: Any) => x.cls === c.cls), c), gap: c.total - order[0].total })); // prettier-ignore
     // the championship: every driver with the best car; the places close up, and a shared place gives both its points

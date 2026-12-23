@@ -82,8 +82,8 @@ const RallyCheckLib = (function (root: any) {
     for (const t of n.troubles || [])
       out.push({
         level: 'warn',
-        title: `Screen ${t.no} ${t.what === 'monitor' ? 'cannot be shown' : 'has no stage'}`,
-        sub: t.what === 'monitor' ? `Display ${t.monitor ?? ''} is not found; it opens again when the monitor is back` : 'Its layout follows the stage of the screen',
+        title: `Screen ${t.no} ${t.what === 'monitor' ? 'cannot be shown' : t.what === 'page' ? 'did not open' : 'has no stage'}`,
+        sub: t.what === 'monitor' ? `Display ${t.monitor ?? ''} is not found; it opens again when the monitor is back` : t.what === 'page' ? 'Switch it off and on to try again' : 'Its layout follows the stage of the screen',
         fix: { go: 'live', label: 'Live screens' }
       }); // prettier-ignore
     if (n.on && n.error) out.push({ level: 'warn', title: 'The network page does not work', sub: n.error, fix: { go: 'connections', label: 'Connections' } }); // prettier-ignore

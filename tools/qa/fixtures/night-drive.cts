@@ -2,9 +2,10 @@
 // The rally night without its windows: the same club, stages, imaginary cars and incidents (night-evening.cts, night-resume.cts, night-results.cts), driven
 // on a clock that is moved by hand, so a whole night takes a fraction of a second. Everything that is left to chance comes from one seed. The engine's
 // standings are compared with night-sums.cts on the same crossings, before and after the correction that makes a tie.
-//   node tools/node-ts.cts tools/qa/fixtures/night-drive.cts [how many nights] [the first seed] [missed | early]
+//   node tools/node-ts.cts tools/qa/fixtures/night-drive.cts [how many nights] [the first seed] [missed] [early] [changes]
 // early: every third car on the lap loop, the crossover and the long loop leaves too early twice, so the second one costs a penalty and the car drives
 // on. A third of them is put back at once, a third drives on without being put back, and a third is put back and leaves some seconds after the green.
+// changes: late entries, second cars, withdrawn cars, another driver, cars out of their turn (night-changes.cts).
 // missed: the start beam misses every third car, on every stage with a sensor; stage 2 is a long loop on every other night. Somebody at the desk says
 // that it was a lap while the car drives, says it when the run is over, or says nothing. Every miss has to be told: nothing may pass in silence.
 const assert = require('node:assert/strict'),
@@ -20,7 +21,8 @@ const assert = require('node:assert/strict'),
   Rng = require('../../../renderer/rally/rng.js'),
   St = require('../../../renderer/rally/standings.js'),
   Club = require('./night-club.cts'),
-  Sums = require('./night-sums.cts');
+  Sums = require('./night-sums.cts'),
+  Changes = require('./night-changes.cts');
 type Any = any; // any: the engine's records
 
 const T0 = Date.UTC(2026, 11, 22, 19, 0);
@@ -32,7 +34,7 @@ D.register(keys.kind);
 virtual.set(true);
 const NOTHING: Any = { kind: 'memory', saveEvent: async () => {}, saveRun: async () => {}, saveCorrection: async () => {}, saveCheckpoint: async () => {}, loadCheckpoint: async () => null, clearCheckpoint: async () => {}, rescue: async () => {}, records: async () => ({}), loadEvent: async () => null }; // prettier-ignore
 
-function drive(seed: number, missed = false, early = false) {
+function drive(seed: number, missed = false, early = false, changes = false) {
   let steady = 0,
     draws = 0,
     hall: Any,
@@ -52,8 +54,10 @@ function drive(seed: number, missed = false, early = false) {
     if (missed) blind(h);
     if (early) back(h);
     s = Run.create({ hall, clock, store: NOTHING, timing: { settings: () => settings, press: keys.press, ...(missed || early ? { noise: { beamMiss: 0 } } : {}) }, ...more });
+    if (changes) s.onNotices(changed.hear);
     s.start();
   };
+  const changed = Changes.make(seed, { hall: () => hall, session: () => s, state: (n: number) => hall.desk(n).data.state });
   open(H.create({ event, nowUs: 0, wall: T0 }));
   // the start beam that does not see the car leave: its crossing never comes in
   const lost = new Map<string, Any>(), // run and attempt -> what became of it
@@ -155,6 +159,7 @@ function drive(seed: number, missed = false, early = false) {
     };
   // the incidents: which run of a stage each of them happens to
   const at = { max: Math.floor(luck(0, 5)), rerun: Math.floor(luck(5, 10)), jump: Math.floor(luck(0, 15)), penalty: Math.floor(luck(0, 15)), typed: Math.floor(luck(0, 15)) },
+    again = new Map<string, number>(), // (the car that runs a stage once more)
     ran = new Map<number, number>(),
     did = new Set<string>(),
     once = (what: string, when: boolean) => when && !did.has(what) && !!did.add(what),
@@ -165,7 +170,7 @@ function drive(seed: number, missed = false, early = false) {
       id = `${d.entryId}@${n}`,
       count = ran.get(n) || 0;
     if (n === 2 && d.state === 'Running' && once('max', count >= at.max)) return s.command(2, 'breakdown');
-    if (n === 2 && d.state === 'Finished' && once('rerun', count >= at.rerun)) return s.command(2, 'rerun', { reason: 'Beam missed the car' });
+    if (n === 2 && d.state === 'Finished' && once('rerun', count >= at.rerun)) return again.set(id, 1), s.command(2, 'rerun', { reason: 'Beam missed the car' });
     if (!early && n === 1 && d.state === 'Countdown' && count === at.jump && !did.has('jump2')) {
       did.add(did.has('jump1') ? 'jump2' : 'jump1');
       return s.take(hall.crossing({ stage: 1, role: 'lap', tUs: clock.nowUs(), source: 'sim' }));
@@ -198,12 +203,14 @@ function drive(seed: number, missed = false, early = false) {
     if (early) for (const n of long ? [1, 2, 3] : [1, 3]) tooEarly(n);
     for (const n of [1, 2, 3, 4, 5]) act(n);
     const done = hall.results().filter((r: Any) => r.status).length;
+    if (changes) changed.turn(done);
     if (done >= stop && once('stop', [1, 2, 3, 4, 5].filter(n => now(n).state === 'Running').length >= 2)) {
       const snapshot = structuredClone(hall.snapshot());
       s.timing.stop();
       void s.stop(true);
       const r = Run.resume({ snapshot }, clock.nowUs(), clock.wall());
       open(r.hall, { savedAudit: r.savedAudit });
+      if (changes) changed.stopped(snapshot.desks);
     }
     if ([1, 2, 3, 4, 5].some(n => !['Idle', 'Closed'].includes(now(n).state) || desk(n).next.length)) continue;
     if (hall.event().slot >= 5) break;
@@ -213,10 +220,10 @@ function drive(seed: number, missed = false, early = false) {
   void s.stop(true);
 
   const runs = () => hall.runs().map((r: Any) => {
-      const e = event.entries.find((x: Any) => x.entryId === r.entryId);
+      const e = hall.event().entries.find((x: Any) => x.entryId === r.entryId);
       return { runId: r.runId, no: e.no, stage: r.stage, driverName: e.driverName, carName: e.carName, attempts: r.attempts, changes: r.corrections, crossings: r.attempts.flatMap((a: Any) => a.raw.map((c: Any) => ({ attempt: a.n, role: c.role, lane: c.lane, tUs: c.tUs, source: c.source }))) }; // prettier-ignore
     }),
-    mine = () => Sums.tally(runs(), [], ...(long ? [Club.STAGES.map((x: Any, i: number) => (i === 1 ? { ...x, type: 'longLoop', splits: 0, laps: 1 } : x))] : []));
+    mine = () => Sums.tally(runs(), changed.withdrawn, long ? Club.STAGES.map((x: Any, i: number) => (i === 1 ? { ...x, type: 'longLoop', splits: 0, laps: 1 } : x)) : Club.STAGES, ...(changes ? [hall.event().entries.map((e: Any) => ({ no: e.no, driver: e.driverName, car: e.carName, cls: e.classId })), new Map([...changed.missed].map(([id, l]: Any) => [Number(id.slice(1)), l]))] : []));
   // place, number, total, tie: of the engine and of our own sums
   function compare() {
     const m = mine(),
@@ -230,18 +237,25 @@ function drive(seed: number, missed = false, early = false) {
     rows = mine().rows,
     pair = rows.slice(1).map((r: Any, i: number) => ({ slow: r, fast: rows[i], gap: r.total - rows[i].total })).filter((p: Any) => p.gap > 0 && p.slow.times[1] < 60e6 && p.slow.times[0] !== p.fast.times[0]).sort((a: Any, b: Any) => a.gap - b.gap)[0]; // prettier-ignore
   if (pair) correct(`e${pair.slow.no}@2`, { kind: 'editTime', value: { us: pair.slow.times[1] - pair.gap }, reason: 'The time card was read wrong' });
-  return { seed, before, after: compare(), runs, hall, pair, lost, alarms };
+  if (changes) alarms.push(...changed.wrong(again));
+  return { seed, before, after: compare(), runs, hall, pair, lost, alarms, changed };
 }
 module.exports = { drive };
 
 if (require.main === module) {
   const missed = process.argv.includes('missed'),
     early = process.argv.includes('early'),
-    [many = 300, first = 1] = process.argv.slice(2).filter(x => x !== 'missed' && x !== 'early').map(Number), // prettier-ignore
+    changes = process.argv.includes('changes'),
+    [many = 300, first = 1] = process.argv.slice(2).filter(x => x !== 'missed' && x !== 'early' && x !== 'changes').map(Number), // prettier-ignore
     tally = new Map<string, number>();
   let wrong = 0;
   for (let seed = first; seed < first + many; seed++) {
-    const r = drive(seed, missed, early);
+    const r = drive(seed, missed, early, changes);
+    if (changes) {
+      for (const l of r.changed.log) { const what = /enters/.test(l) ? 'late entries' : /withdrawn/.test(l) ? 'withdrawn' : /checks in/.test(l) ? 'checked in late' : /goes on/.test(l) ? 'other driver' : 'called ahead'; tally.set(what, (tally.get(what) || 0) + 1); } // prettier-ignore
+      tally.set('cars left behind and told', (tally.get('cars left behind and told') || 0) + r.changed.left.size);
+      if (many === 1) console.log(r.changed.log.join('\n'));
+    }
     for (const [id, x] of early ? r.lost : []) {
       const what = `stage ${x.stage}, ${x.how}: ${x.told ? `told, ${x.said ? 'said while ' + x.said : 'nothing said'}` : 'nothing to tell'}`;
       tally.set(what, (tally.get(what) || 0) + 1);

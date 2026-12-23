@@ -238,7 +238,7 @@ const LibraryStagesLib = (function (root: any) {
       why = missing(v),
       ready = v.level === 'ok',
       picture = typeof d.picture === 'string' ? d.picture : '',
-      code = String(d.code || '').trim() || String(d.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase(), // prettier-ignore
+      code = String(d.code || '').trim() || String(d.name || '?').split(/[^\p{L}\p{N}]+/u).map(w => w[0] || '').join('').slice(0, 3).toUpperCase(), // prettier-ignore
       before = e.item ? hardware(e.item).variant : '',
       moved = !!before && before !== v.variant && !!book?.variants(e.item.id).includes(before);
     const state = !String(d.name || '').trim()

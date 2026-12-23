@@ -60,7 +60,7 @@ const Help = (() => {
           title: 'When something goes wrong on the night',
           note: 'A lost device, a wrong time, a tie, no power',
           body: `<ul>
-            <li><b>A device does not answer.</b> The stage says so. Its key (<b>F1 to F5</b>) times it until the device is back: press when the car crosses each sensor. Or type a stopwatch time with <b>T</b>. Check the cable; a known device connects by itself.</li>
+            <li><b>A device does not answer.</b> The stage says so. Its key (<b>F1 to F5</b>) times it until the device is back: press when the car crosses each sensor. A board that had the start lights: <b>Space</b> starts them on the screen. When it stops during the lights, the car goes back to ready and you start again. Or type a stopwatch time with <b>T</b>. Check the cable; a known device connects by itself.</li>
             <li><b>A wrong time.</b> Click the run and choose <b>Edit time</b>, a penalty, or <b>Void · re-run</b>. Give the reason. The old time stays in the audit trail.</li>
             <li><b>The wrong car was called.</b> Before it starts: <b>Shift+C</b> and pick the right one; the first car is next again. After its run: give it a re-run.</li>
             <li><b>Danger on the track.</b> <b>Shift+Esc</b> stops the hall: every stage loses its power and every countdown stops. Also keep a real switch in the track supply within reach.</li>
@@ -92,7 +92,7 @@ const Help = (() => {
             <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
             <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
             <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
-            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. <b>car 12</b>, a time such as <b>41.86</b> or <b>stage 4 car 3</b> finds the runs. Type <b>&gt;</b> to see only the things to do.</li>
+            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. <b>car 12</b>, a time such as <b>41.86</b> or <b>stage 4 car 3</b> finds the runs, <b>s4 pieter</b> a driver on a stage, <b>2:00.50</b> also the car with that total. Type <b>&gt;</b> to see only the things to do.</li>
             <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
           </ul>`
         },
@@ -139,6 +139,7 @@ const Help = (() => {
           body: `<ul>
             <li><b>Rally Setup → Events</b> has every rally: this one, the ones to come and the old ones.</li>
             <li><b>New rally</b> asks five things: <b>Name &amp; rulebook</b>, <b>Stages</b> in tonight's order, <b>Classes &amp; entries</b>, <b>Groups &amp; slots</b> and <b>Check &amp; create</b>. You can change all of it later.</li>
+            <li>A rally of a championship is the round that is planned for its date. On another date the window asks which round it is, or a new one. It takes the rulebook of the championship; you can choose another.</li>
             <li><b>From a previous event…</b> copies an old rally, so you only change what is different.</li>
             <li>The <b>Event dashboard</b> shows how far you are and <b>what still blocks the start</b>, with a button to put each thing right.</li>
             <li><b>Rules of this rally…</b> changes a rule for tonight only. The rulebook stays as it is.</li>
@@ -156,6 +157,8 @@ const Help = (() => {
             <li><b>Copy from another rally…</b> takes over a list. <b>Import entries…</b> reads a CSV file: its first line names the columns, Driver and Car, and if you want Class and No.</li>
             <li><b>Check in</b> everybody who is here. A car that is not checked in cannot be called. Somebody who does not come: <b>No-show</b>. Somebody who stops: <b>Withdraw…</b>; the times stay, but the car is not classified.</li>
             <li><b>Scrutineering</b> is off until you switch it on. Then each car gets a checklist: the class, the rear axle, no magnets and so on. The list is in the rulebook, the limits are in the class.</li>
+            <li>Somebody who comes after the start is a <b>late entry</b>: choose the driver and the car, or type a new name. A driver who has a car already goes in the same group; in another group two stages can wait for one driver, and the window says in which slots.</li>
+            <li>A car that was not called when its group went on: Hall Control names it, at the stage and in the rotation. <b>Call another car…</b> still calls it there.</li>
             <li>A car that fails cannot start until it passes a second check. The Director can let it start; that stays marked.</li>
             <li><b>Parc fermé</b> keeps the cars on their own table between runs. It is off until you switch it on.</li>
           </ul>`
@@ -365,7 +368,7 @@ const Help = (() => {
             <li><b>Rally results</b> lists every rally that was driven, with the winner, the total and the class winners. Open one for its standings, the matrix, the audit trail and the exports.</li>
             <li>Rallies on the virtual hall are not in this list.</li>
             <li><b>Championship standings</b> shows the season: a column for every round, the points and the gap. Choose drivers, juniors, teams or a class where the championship has them.</li>
-            <li>A round that is not final yet is marked provisional.</li>
+            <li>A round that is not final yet is marked provisional. Its points are shown, and count when its result is published.</li>
             <li>Rounds and points are changed under <b>Rally Setup → Championships</b>.</li>
           </ul>`
         },

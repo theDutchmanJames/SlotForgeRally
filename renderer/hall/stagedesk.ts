@@ -164,7 +164,7 @@ const StageDeskLib = (function (root: any) {
         const reds = cfg.run.lights.reds;
         return {
           title: 'Countdown',
-          sub: `${T.lamps(reds, d.lights.reds)}&nbsp; ${cfg.stage.lightsBy === 'board' ? 'lights on the board' : 'lights on the screen'} · ${watched(sc, st) ? 'jump start watched' : 'no sensor watches a jump start'}`,
+          sub: `${T.lamps(reds, d.lights.reds)}&nbsp; ${d.lightsOnScreen ? 'lights on the screen' : 'lights on the board'} · ${watched(sc, st) ? 'jump start watched' : 'no sensor watches a jump start'}`,
           side: side(`${d.lights.reds} of ${reds}`, 'reds')
         };
       }

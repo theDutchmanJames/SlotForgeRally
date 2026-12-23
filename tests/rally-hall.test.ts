@@ -632,3 +632,70 @@ test('the start lights on the board are gone: the desk is ready again, and a car
   lost();
   assert.equal(b.state(1), 'Running');
 });
+
+test('a late entry of a driver from another group moves no group on, and is said before it is saved', () => {
+  // slot 2 of DATA: group A on stage 2, C on 4, B on 1, D on 5. Sem Willems (car 19, group D) enters a second car in group A
+  const b = bench(e => ({ ...e, slot: 2, state: 'running' }));
+  b.now = 42 * 60 * SEC;
+  const inGroup = (g: string) => b.hall.event().entries.filter((x: Any) => x.groupId === g && x.checkIn === 'in').map((x: Any) => x.entryId); // prettier-ignore
+  for (const [g, stage] of [['A', 1], ['B', 3], ['C', 2], ['D', 4]] as [string, number][]) // prettier-ignore
+    b.hall.typeTimes(inGroup(g).map((entryId: string) => ({ entryId, stage, us: 48000000 })), 'timeCard', 'slot 1', b.ctx('Director')); // prettier-ignore
+  const on = () => Object.fromEntries(b.hall.view().desks.map((d: Any) => [d.stage, d.group]));
+  const before = on();
+  assert.deepEqual([before[2], before[5]], ['A', 'D']);
+  const sem = b.hall.event().entries.find((x: Any) => x.no === 19),
+    second = { ...sem, entryId: 'e30', no: 30, carId: 'car30', groupId: 'A', scrut: [] },
+    asked = b.hall.lateEntry(second, b.ctx('Director'));
+  // slots 2 to 5: both groups have a stage in each of them
+  assert.match(asked.error, /Sem Willems also drives car 19 in group D\. In slots 2, 3, 4, 5 both groups have a stage/);
+  assert.equal(
+    b.hall.event().entries.some((x: Any) => x.no === 30),
+    false
+  );
+  assert.equal(b.hall.lateEntry(second, b.ctx('Director'), { anyway: true }).error, undefined);
+  assert.deepEqual(on(), before);
+  // group D runs stage 5 with Sem's car 19; his car 30 still waits on stage 2, where group A stays until it has run too
+  const order = (n: number) => b.hall.order(n);
+  assert.ok(order(2).includes('e30') && !order(5).includes('e30') && order(5).includes('e19'));
+  b.run(2, 'e30', 26);
+  assert.deepEqual(on(), before);
+  assert.deepEqual(b.hall.view().leftBehind, []);
+});
+
+test('the car of a driver who is on another stage comes after the others', () => {
+  const b = bench(e => ({ ...e, slot: 1, state: 'running', runOrders: {}, entries: e.entries.map((x: Any) => (x.no === 19 ? { ...x, driverId: 'pieter-jansen' } : x)) })); // prettier-ignore
+  // Pieter Jansen has car 3 in group A (stage 1) and now car 19 in group D (stage 4)
+  const next = (stage: number) => b.hall.view().desks.find((d: Any) => d.stage === stage).next[0];
+  const pieter = b.hall.event().entries.filter((x: Any) => x.driverId === 'pieter-jansen' && x.groupId === 'A').map((x: Any) => x.entryId); // prettier-ignore
+  b.hall.change((e: Any) => ({ event: { ...e, runOrders: { '4@1': ['e19', 'e15', 'e17'] } } }), b.ctx());
+  assert.equal(next(4), 'e19');
+  b.ok(1, 'call', { entryId: pieter[0] });
+  assert.equal(next(4), 'e15');
+  assert.ok(
+    b.hall
+      .view()
+      .desks.find((d: Any) => d.stage === 4)
+      .order.includes('e19'),
+    'he keeps his run'
+  );
+});
+
+test('a group that goes on without a car: the Director hears which one, once', () => {
+  const b = bench(e => ({ ...e, slot: 2, state: 'running' }));
+  // car 17 checks in when its group D has already left stage 4
+  b.hall.change((e: Any) => RE.setCheckIn(e, 'e17', 'notYet', { wall: W.at('19:00'), by: 'Desk' }), b.ctx());
+  b.hall.typeTimes(['e15', 'e19', 'e20'].map(entryId => ({ entryId, stage: 4, us: 48000000 })), 'timeCard', 'slot 1', b.ctx('Director')); // prettier-ignore
+  assert.deepEqual(b.hall.view().leftBehind, []);
+  b.run(5, 'e15', 20);
+  const r = b.hall.change((e: Any) => RE.setCheckIn(e, 'e17', 'in', { wall: W.at('19:40'), by: 'Desk' }), b.ctx());
+  const told = r.notices.filter((n: Any) => n.kind === 'notCalled');
+  assert.deepEqual(told.map((n: Any) => [n.stage, n.group, n.entryIds.includes('e17')]), [[4, 'D', true]]); // prettier-ignore
+  assert.ok(b.hall.view().leftBehind.some((x: Any) => x.entryId === 'e17' && x.stage === 4));
+  b.run(5, 'e19', 21);
+  assert.deepEqual(
+    b.notices.filter((n: Any) => n.kind === 'notCalled' && n.entryIds.includes('e17')),
+    []
+  );
+  b.run(4, 'e17', 50, { override: true }, 'Director');
+  assert.ok(!b.hall.view().leftBehind.some((x: Any) => x.entryId === 'e17'));
+});

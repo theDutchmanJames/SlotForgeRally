@@ -66,6 +66,17 @@ test('whole nights with early departures that cost a penalty: put back at once o
       );
   }
 });
+test('whole nights with changes: every car is called on every stage exactly once, and the ones that a group leaves behind are told', () => {
+  // (late entries of drivers with a car in another group, a car withdrawn, one who comes late, another driver, a car called ahead)
+  for (const seed of [1, 2]) {
+    const r = drive(seed, false, false, true);
+    assert.deepEqual(r.alarms, [], `seed ${seed}`);
+    assert.ok(r.changed.log.filter((l: string) => l.includes('enters car')).length >= 2, r.changed.log.join('\n'));
+    assert.equal(r.changed.withdrawn.length, 1);
+    assert.deepEqual(r.before.app, r.before.sums, `seed ${seed}`);
+    assert.deepEqual(r.after.app, r.after.sums, `seed ${seed}, after the correction`);
+  }
+});
 test('whole nights with a start beam that misses every third car: it is always told, never asked for nothing, and the sums agree', () => {
   // (an even seed has a long loop on stage 2; somebody says "It was a lap" while the car drives, or after the run, or nobody says anything)
   for (const seed of [5, 6]) {
