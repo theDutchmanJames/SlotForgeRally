@@ -28,7 +28,7 @@ const RallyAdaptLib = (function (root: any) {
   // type: [folder, name in a rally, its settings (null: Timing's own stay), the value it shows]
   const KINDS: Record<string, [string, string, Opt[] | null, string?]> = {
     clock: ['Clocks', 'Stage Clock, ten styles', [
-      pick('what', 'Time', [['time', 'Stage time'], ['left', 'Time left until the max time'], ['lap', 'Current lap'], ['day', 'Time of day'], ['slot', 'Time left in the slot']]),
+      pick('what', 'Time', [['time', 'Stage time'], ['left', 'Time left until the max time'], ['lap', 'Current lap'], ['day', 'Time of day'], ['event', 'Elapsed time of the event'], ['slot', 'Time left in the slot']]),
       DP
     ]],
     flag: ['Clocks', 'Stage Status as a flag', null],
@@ -43,7 +43,11 @@ const RallyAdaptLib = (function (root: any) {
     carpicture: ['Slotcar', 'Slotcar Picture', null],
     makelogo: ['Slotcar', 'Car Make Logo', null],
     carname: ['Slotcar', 'Slotcar Name', null, 'car'],
-    speed: ['Slotcar', 'Average Stage Speed', [tick('showUnit', 'Show the unit', true)], 'speed'],
+    speed: ['Slotcar', 'Average Stage Speed', [
+      pick('kind', 'Speed', [['', 'As App Settings says'], ['scale', 'Scale speed'], ['model', 'Speed of the model']]),
+      pick('unit', 'Unit', [['', 'As App Settings says'], ['kmh', 'km/h'], ['mph', 'mph']]),
+      tick('showUnit', 'Show the unit', true)
+    ], 'speed'],
     classname: ['Slotcar', 'Class', [], 'class'],
     laptime: ['Times and records', 'Current Lap', [DP], 'laptime'],
     lastlap: ['Times and records', 'Laps of the Run', [DP, tick('lapNumbers', 'Lap numbers', true)]],
@@ -88,11 +92,12 @@ const RallyAdaptLib = (function (root: any) {
 
   // ---- what a widget reads ----
   // One reading per frame, stage, car and moment serves every widget that asks for it.
-  let last: { f: unknown; now: number; map: Map<string, any> } | null = null; // any: the values, by their keys
+  let last: { f: unknown; now: number; set: unknown; map: Map<string, any> } | null = null; // any: the values, by their keys
   function read(S: Shared, stage: number | null, entryId?: string | null): any {
     const f = S.rally!,
       now = S.nowUs ?? f.at.us;
-    if (!last || last.f !== f || last.now !== now) last = { f, now, map: new Map() };
+    // (the settings say in which unit a speed is)
+    if (!last || last.f !== f || last.now !== now || last.set !== V.settings()) last = { f, now, set: V.settings(), map: new Map() };
     const key = `${stage}|${entryId || ''}`;
     if (!last.map.has(key)) last.map.set(key, V.read(f, F.stageAt(f, stage), now, entryId));
     return last.map.get(key);
@@ -123,15 +128,15 @@ const RallyAdaptLib = (function (root: any) {
       what = w.opt?.what || 'time',
       f = S.rally!,
       dp = w.opt?.dp ? Number(w.opt.dp) : undefined,
-      key = { time: 'time', left: 'timeleft', lap: 'laptime', day: 'timeofday', slot: 'slotleft' }[what as string] || 'time';
+      key = { time: 'time', left: 'timeleft', lap: 'laptime', day: 'timeofday', event: 'elapsed', slot: 'slotleft' }[what as string] || 'time';
     const how = { ...f.timing, ...(dp ? { dp } : {}) },
       words = v[key] === null && what === 'time' && s ? V.text({ timing: how }, 'time', 0) : V.text({ timing: how }, key, v[key]) || V.DASH;
     const st = !s ? 'ready' : s.state === 'Countdown' ? 'countdown' : FLAG[s.state] === 'yellow' ? 'yellow' : FLAG[s.state];
-    const hall = what === 'day' || what === 'slot';
+    const hall = what === 'day' || what === 'slot' || what === 'event';
     const html = W.clockHtml(w, words, hall ? 'ready' : st, what === 'left' || what === 'slot', {
       theme: root.WidgetThemes?.of(w, S.layout) || '',
       share: hall || !s || v.time === null ? undefined : Math.min(1, v.time / (s.maxUs / 1e6)),
-      final: what !== 'day' && v.timeleft !== null && v.timeleft <= 10
+      final: what !== 'day' && what !== 'event' && v.timeleft !== null && v.timeleft <= 10
     });
     if (hall || w.opt?.flagColour === false) return { html };
     return { html, ...(st === 'red' ? { color: 'var(--clock-red)' } : st === 'yellow' ? { color: 'var(--clock-yellow)' } : st === 'running' ? { color: 'var(--clock-green)' } : { color: 'var(--ink)' }) }; // prettier-ignore
@@ -224,8 +229,10 @@ const RallyAdaptLib = (function (root: any) {
         return lapList(w, S, s);
       case 'lap':
         return { html: v.lap === null ? V.DASH : `${v.lap}/${v.laps}` };
-      case 'speed':
-        return { html: v.speed === null ? V.DASH : v.speed + (o.showUnit === false ? '' : ' km/h') };
+      case 'speed': {
+        const n = V.speed(s, { ...(o.kind ? { speedKind: o.kind } : {}), ...(o.unit ? { speedUnit: o.unit } : {}) });
+        return { html: !n ? V.DASH : n.value + (o.showUnit === false ? '' : ' ' + n.unit) };
+      }
       case 'distleft':
         return { html: v.distancetogo === null ? V.DASH : v.distancetogo + ' m' };
       case 'position': {
@@ -495,7 +502,10 @@ const RallyAdaptLib = (function (root: any) {
     ] as SF.WidgetOptionSpec[];
   }
   /** the entry of a value in the lists of the tools (null: not a value of the rally, or this page has no rally) */
-  const spec = (key: string) => (done && V.BY.get(key)) || null;
+  const spec = (key: string): SF.RallyValueSpec | null => {
+    const x = (done && V.BY.get(key)) || null;
+    return x && key === 'speed' ? { ...x, unit: V.speedUnit() } : x; // (the one value with a unit that App Settings chooses)
+  };
 
   const api = { KINDS, STAGE, VALUE, FOLDERS, DEFAULT, values, content, rows, rowDesign, chartState, chartOf, gone, FLASHES, event, highlight, register, registered: () => done, spec }; // prettier-ignore
   root.RallyAdapt = api;

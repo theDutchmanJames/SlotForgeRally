@@ -526,8 +526,9 @@ const Help = (() => {
           note: 'What is in each folder of the widget list',
           body: `<ul>
             <li><b>Rally</b>: cards about a stage (Stage Card, Stage Clock, Split Board, Next Car) and about the event (Rally Standings, Class Standings, Stage Matrix, Group Rotation, Time Card, Side Awards).</li>
-            <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag.</li>
+            <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag. A clock can also show the time of day, the time left in the slot, or the <b>elapsed time of the event</b>: from the first call until every run has a result.</li>
             <li><b>Driver</b> and <b>Slotcar</b>: the name, picture, flag, team, class and speed of the car on a stage.</li>
+            <li><b>Average Stage Speed</b> shows after the finish of a run, and needs the length of the stage. It follows <b>App Settings → Display and units</b> (km/h or mph, scale speed or the speed of the model), or its own choice.</li>
             <li><b>Times and records</b>: laps, splits, the rally total, the personal best and the stage record.</li>
             <li><b>Places and deltas</b>: the position, the gap, and how far a time is from the best.</li>
             <li><b>Standings rows</b> uses a row design of your own. <b>Charts</b> shows a chart design. <b>Event pictures</b> has the logo.</li>

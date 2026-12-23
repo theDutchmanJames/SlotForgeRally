@@ -91,7 +91,7 @@ const RallyWidgetsLib = (function (root: any) {
     // ---- on the stage now ----
     K('rastagecard', 'Stage Card', 'Stage card', 'Stage', 'stage', 360, 210, 22),
     K('raclock', 'Stage Clock', 'Stage clock', 'Stage', 'stage', 320, 110, 25, [
-      sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day']]), // prettier-ignore
+      sel('what', 'Shows', [['time', 'Stage time (holds at the finish)'], ['left', 'Time to max'], ['lap', 'Current lap'], ['day', 'Time of day'], ['event', 'Elapsed time of the event']]), // prettier-ignore
       sel('style', 'Clock style', [['plain', 'Digital'], ['led', 'LED board']]), // prettier-ignore
       sel('ledRun', 'LED board while running', [['green', 'Green'], ['red', 'Red (green at the finish)'], ['yellow', 'Yellow (green at the finish)']]), // prettier-ignore
       DP,
@@ -371,7 +371,11 @@ const RallyWidgetsLib = (function (root: any) {
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
     slot: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.endWall),
     next: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.nextWall),
-    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19)
+    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19),
+    since: (f, _s, now) => {
+      const n = F.elapsed(f, now);
+      return n === null ? '–' : root.RallyValues ? root.RallyValues.since(n) : `${Math.floor(n / 3600)}:${new Date(n * 1000).toISOString().slice(14, 19)}`; // prettier-ignore
+    }
   };
   const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));
   // how far a running car is, by the best time of the stage (its record while there is none)
@@ -574,6 +578,7 @@ const RallyWidgetsLib = (function (root: any) {
 
     raclock(d) {
       const { s, o } = d,
+        hallTime = o.what === 'day' || o.what === 'event', // (not about the run)
         idle = s.state === 'Idle' || s.state === 'Closed',
         dim =
           idle ||
@@ -582,7 +587,7 @@ const RallyWidgetsLib = (function (root: any) {
         ended = s.state === 'MaxTime' || s.state === 'DNF';
       const lapNow = s.state === 'Running' && isLap(s);
       const value =
-        o.what === 'day' ? lv(d, 'day') : idle ? '–' : o.what === 'left' ? (s.state === 'Running' ? lv(d, 'left', s) : T(d, F.leftUs(s, d.now) ?? s.maxUs)) : o.what === 'lap' ? (lapNow ? lv(d, 'lap', s) : '–') : clock(d, s, String(o.dp || '')); // prettier-ignore
+        o.what === 'day' ? lv(d, 'day') : o.what === 'event' ? lv(d, 'since') : idle ? '–' : o.what === 'left' ? (s.state === 'Running' ? lv(d, 'left', s) : T(d, F.leftUs(s, d.now) ?? s.maxUs)) : o.what === 'lap' ? (lapNow ? lv(d, 'lap', s) : '–') : clock(d, s, String(o.dp || '')); // prettier-ignore
       if (o.style === 'led') {
         const right = s.state === 'Running' ? `max in ${lv(d, 'leftm', s)}` : s.state === 'Finished' ? `max time ${T(d, s.maxUs)} · not reached` : stateWord(s); // prettier-ignore
         const words = s.state === 'Running' ? `${esc(s.name)} · ${passedWords(s).toLowerCase()}` : `${esc(s.name)}`;
@@ -595,9 +600,9 @@ const RallyWidgetsLib = (function (root: any) {
       else if (s.state === 'Finished' && s.run?.result && o.after !== false) side = resultBadge(d, s.run.result);
       else if (ended) side = `<span class="badge ${s.state === 'DNF' ? 'bad' : 'max'}">${stateWord(s)}</span>`;
       else if (s.state === 'Void') side = '<span class="badge warn">Re-run</span>';
-      else if (o.what !== 'day') side = `<span class="wsub sc-w">${stateWord(s)}</span>`;
+      else if (!hallTime) side = `<span class="wsub sc-w">${stateWord(s)}</span>`;
       return {
-        html: `${head(d, esc(s.name), carHead(d, s), s)}<div class="sc-t"><span class="sc-v${dim && o.what !== 'day' ? ' dim' : ''}${ended ? ' mx' : ''}">${value}</span>${side}</div><span class="wsub">${under(d, s)}</span>`,
+        html: `${head(d, esc(s.name), carHead(d, s), s)}<div class="sc-t"><span class="sc-v${dim && !hallTime ? ' dim' : ''}${ended ? ' mx' : ''}">${value}</span>${side}</div><span class="wsub">${under(d, s)}</span>`,
         cls: 'top',
         stage: s
       };

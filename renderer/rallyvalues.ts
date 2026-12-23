@@ -6,9 +6,10 @@ const RallyValuesLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const F: typeof RallyFrameLib = node ? require!('./rallyframe.js') : root.RallyFrame;
   const U: typeof RallyUnitsLib = node ? require!('./rally/units.js') : root.RallyUnits;
+  const Sp: typeof SpeedLib = node ? require!('./speed.js') : root.Speed;
   type Frame = SF.RallyFrame;
   type Stage = SF.RallyFrameStage;
-  type Kind = 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'place' | 'yes';
+  type Kind = SF.RallyValueSpec['kind'];
   type V = SF.RallyValueSpec;
   const US = 1000000;
 
@@ -51,7 +52,8 @@ const RallyValuesLib = (function (root: any) {
     v('bestlap', 'Best lap of the run', 'Run', 'time', 11.86, { unit: 's' }),
     v('avglap', 'Average lap of the run', 'Run', 'time', 11.98, { unit: 's' }),
     v('medlap', 'Median lap of the run', 'Run', 'time', 11.98, { unit: 's' }),
-    v('speed', 'Average speed of the run (scale km/h)', 'Run', 'number', 78, { unit: 'km/h' }),
+    v('speed', 'Average speed of the run (as App Settings says)', 'Run', 'number', 78),
+    v('speedunit', 'The unit of that speed (km/h or mph)', 'Run', 'text', 'km/h'),
     v('penalty', 'Penalty on this run', 'Run', 'time', 5, { unit: 's' }),
     v('turn', 'Turn in the group (4 of 7)', 'Run', 'text', '4 of 7'),
     ...[1, 2, 3, 4].map(n => v('split' + n, `Split ${n} (or lap ${n})`, 'Splits', 'time', [12.1, 23.96, 36.12, 48.21][n - 1], { unit: 's' })), // prettier-ignore
@@ -99,6 +101,7 @@ const RallyValuesLib = (function (root: any) {
     v('event', 'Event name', 'Event', 'text', 'Winter Stages – Club Night 3', event),
     v('date', 'Date', 'Event', 'text', '22 Dec 2026', event),
     v('timeofday', 'Time of day', 'Event', 'text', '20:42', event),
+    v('elapsed', 'Elapsed time of the event (from the first call)', 'Event', 'since', 6176, { unit: 's', ...event }),
     v('stages', 'Number of stages', 'Event', 'number', 5, event),
     v('after', 'Stages every group has done', 'Event', 'number', 3, event),
     v('runs', 'Runs done', 'Event', 'number', 74, event),
@@ -141,6 +144,29 @@ const RallyValuesLib = (function (root: any) {
   // real metres of a whole run
   const metres = (s: Stage) => s.lengthM * (s.type === 'crossover' ? 2 * s.laps : s.type === 'lapLoop' ? s.laps : 1);
 
+  // The average speed of the finished run on a stage, in the unit and of the kind of App Settings (Display and units), or as a widget chooses it: whole at
+  // scale, in tenths for the model itself (3.8 km/h). null: no finished run, or the stage has no length.
+  interface SpeedSet {
+    speedUnit?: string;
+    speedKind?: string;
+  }
+  const NONE: SpeedSet = {};
+  const settings = (): SpeedSet => (typeof state !== 'undefined' && (state?.settings as SpeedSet)) || NONE;
+  function speed(s: Stage | null, own: SpeedSet = {}): { value: number; unit: string } | null {
+    const r = s?.run?.result;
+    if (!s || r?.status !== 'ok' || !r.measuredUs) return null;
+    const set = { ...settings(), ...own } as { speedUnit?: string; speedKind?: string },
+      real = Sp.kmh(metres(s), r.measuredUs / 1000),
+      big = Sp.speedKind(set) === 'scale',
+      unit = Sp.unitOf(set);
+    if (real === null) return null;
+    const n = Sp.toUnit(big ? real * (s.scale || 32) : real, unit),
+      value = big ? Math.round(n) : Math.round(n * 10) / 10;
+    return value ? { value, unit: Sp.unitName(unit) } : null;
+  }
+
+  const speedUnit = () => Sp.unitName(Sp.unitOf(settings()));
+
   type Values = Record<string, any>; // any: a number, a text, yes or no, or null, by its key
   // ---- one car in the rally ----
   function carValues(f: Frame, id: string | null | undefined, out: Values) {
@@ -182,6 +208,7 @@ const RallyValuesLib = (function (root: any) {
       event: e.name,
       date: day(e.date),
       timeofday: hhmm(f, wall),
+      elapsed: F.elapsed(f, nowUs),
       stages: f.stages.length,
       after: e.after,
       runs: e.runs,
@@ -237,7 +264,8 @@ const RallyValuesLib = (function (root: any) {
       bestlap: loop && laps.length ? sec(Math.min(...laps)) : null,
       avglap: loop && laps.length ? sec(laps.reduce((a, b) => a + b, 0) / laps.length) : null,
       medlap: loop ? sec(median(laps)) : null,
-      speed: res?.status === 'ok' && res.measuredUs ? Math.round(U.scaleKmh(metres(s), s.scale || 32, res.measuredUs) || 0) || null : null,
+      speed: speed(s)?.value ?? null,
+      speedunit: speedUnit(),
       penalty: res ? sec(res.penalties.reduce((n, p) => n + (p.removed ? 0 : p.us), 0)) || null : null,
       turn: id && s.order.includes(id) ? `${s.order.indexOf(id) + 1} of ${s.order.length}` : null,
       lastsplit: last ? sec(last.us) : null,
@@ -287,6 +315,7 @@ const RallyValuesLib = (function (root: any) {
   }
 
   const mmss = (n: number) => `${Math.floor(Math.ceil(n) / 60)}:${String(Math.ceil(n) % 60).padStart(2, '0')}`;
+  const since = (n: number) => `${Math.floor(n / 3600)}:${String(Math.floor(n / 60) % 60).padStart(2, '0')}:${String(Math.floor(n) % 60).padStart(2, '0')}`; // prettier-ignore
   // a value as it is written ('' : none); times follow the rulebook's decimals unless dp says otherwise
   function text(f: Pick<Frame, 'timing'>, key: string, x: unknown, dp?: number): string {
     if (x === null || x === undefined || x === '') return '';
@@ -297,6 +326,7 @@ const RallyValuesLib = (function (root: any) {
       if (k === 'total') return U.fmtTotal(Math.round(x * US), how);
       if (k === 'gap') return U.fmtGap(Math.round(x * US), how).replace('-', '\u2212');
       if (k === 'left') return mmss(x);
+      if (k === 'since') return since(x);
       if (k === 'place') return String(x);
     }
     if (typeof x === 'boolean') return x ? 'Yes' : 'No';
@@ -452,7 +482,7 @@ const RallyValuesLib = (function (root: any) {
     };
   }
 
-  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowState, chart, STATE };
+  const api = { CATALOG, BY, GROUPS, DASH, of, vars, read, text, texts, ORDER, order, rowState, chart, speed, speedUnit, since, settings, STATE };
   root.RallyValues = api;
   if (node) module!.exports = api;
   return api;

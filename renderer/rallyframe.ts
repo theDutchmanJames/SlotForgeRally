@@ -625,6 +625,8 @@ const RallyFrameLib = (function (root: any) {
           runs: view.runsDone,
           runsOf: view.runsDone + view.runsLeft,
           endWall: event.rotation && event.startWall !== null ? Rot.slotTimes(event, event.rotation.slots, cfg).endWall : null,
+          startWall: hall.audit().find(a => a.action === 'start')?.wall ?? null,
+          overWall: event.provisionalAt,
           powerStage: cfg.powerStage.on ? event.powerStage : null,
           practiceLaps: cfg.run.practice.mode === 'laps' ? cfg.run.practice.laps : 0,
           simulated: !!event.simulated
@@ -700,6 +702,12 @@ const RallyFrameLib = (function (root: any) {
   // the app clock of the hall on this screen: call the result with the screen's own clock (ms), the one that read `localMs` when the frame came
   const clock = (f: Frame, localMs: number) => (ms: number) => f.at.us + Math.round((ms - localMs) * 1000);
   const wallAt = (f: Frame, nowUs: number) => f.at.wall + (nowUs - f.at.us) / 1000;
+  /** how long the event is under way, in seconds: from the first call to the last result; 0 before it, null when that is not known */
+  function elapsed(f: Frame, nowUs: number): number | null {
+    const { startWall, overWall, state } = f.event;
+    if (startWall == null) return startWall === null && ['setup', 'checkin'].includes(state) ? 0 : null;
+    return Math.max(0, Math.floor(((overWall ?? wallAt(f, nowUs)) - startWall) / 1000));
+  }
   const stageAt = (f: Frame, stage: number | null) => (stage === null ? null : f.stages.find(s => s.stage === stage) || null);
   // the time on the clock: running, held, or 0; never over the max time
   function clockUs(s: Stage, nowUs: number): number {
@@ -721,7 +729,7 @@ const RallyFrameLib = (function (root: any) {
     return { lit: Math.min(l.reds, Math.floor((nowUs - l.startUs) / l.intervalUs) + 1), colour: 'red' };
   }
 
-  const api = { create, diff, apply, clock, wallAt, stageAt, clockUs, leftUs, lights, same, pointsOf, COLOURS };
+  const api = { create, diff, apply, clock, wallAt, elapsed, stageAt, clockUs, leftUs, lights, same, pointsOf, COLOURS };
   root.RallyFrame = api;
   if (node) module!.exports = api;
   return api;

@@ -287,6 +287,9 @@ declare namespace SF {
       runsOf: number;
       /** the planned end of the last slot */
       endWall: number | null;
+      /** when the first car was called (null: not yet), and when every run had a result */
+      startWall?: number | null;
+      overWall?: number | null;
       powerStage: number | null;
       practiceLaps: number;
       simulated: boolean;
@@ -521,7 +524,7 @@ declare namespace SF {
     key: string;
     label: string;
     group: string;
-    kind: 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'place' | 'yes';
+    kind: 'text' | 'number' | 'time' | 'total' | 'gap' | 'left' | 'since' | 'place' | 'yes';
     /** stage: of a stage and the car on it; event: of the whole event */
     scope: 'stage' | 'event';
     /** a car has it without a stage: it can be a cell of a leaderboard row */

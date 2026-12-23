@@ -39,6 +39,17 @@ test('the widgets of the car on a stage', () => {
   assert.equal(words('clock', { what: 'left' }), '85.83');
   assert.equal(words('clock', { what: 'day' }), '20:42');
   assert.equal(words('clock', { what: 'slot' }), '12:04');
+  // the elapsed time of the event: from the first call, it goes on while cars drive, and stands still when every run has a result
+  const s = S(),
+    wall = s.rally.at.wall + (s.nowUs - s.rally.at.us) / 1000,
+    at = (event: Any, more = 0) => ({ ...s, nowUs: s.nowUs + more, rally: { ...s.rally, event: { ...s.rally.event, startWall: null, overWall: null, ...event } } }); // prettier-ignore
+  const start = wall - 6176000;
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start })), '1:42:56');
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start }, 4000000)), '1:43:00');
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start, overWall: start + 600000 }, 4000000)), '0:10:00');
+  assert.equal(words('clock', { what: 'event' }, at({ state: 'checkin' })), '0:00:00');
+  assert.match(words('raclock', { what: 'event' }, at({ startWall: start })), /1:42:56/);
+  assert.equal(words('textrace', { text: 'Under way {elapsed}' }, at({ startWall: start })), 'Under way 1:42:56');
   assert.match(draw('clock', { style: 'digital' }).html, /rc-digit/);
   assert.equal(words('trackrecord'), '47.05 Sanne de Vries');
   assert.equal(words('trackrecord', { showName: false }), '47.05');
@@ -46,6 +57,27 @@ test('the widgets of the car on a stage', () => {
   assert.equal(draw('lanecolor', { of: 'class' }).bg, '#3fb0a8');
   assert.equal(words('gap', { to: 'front' }), '+0.93');
   assert.equal(words('position', { of: 'overall' }), '4');
+});
+
+test('the average stage speed follows App Settings, or the choice of the widget', () => {
+  const f = S('finish', 2),
+    say = (set: Any, opt = {}) => ((globalThis as Any).state = { settings: set }, words('speed', opt, S('finish', 2)));
+  try {
+    assert.equal(say({}), '43 km/h');
+    assert.equal(say({ speedUnit: 'mph' }), '27 mph');
+    assert.equal(say({ speedUnit: 'mph', speedKind: 'model' }), '0.8 mph');
+    assert.equal(say({ speedKind: 'model' }), '1.3 km/h');
+    assert.equal(say({ speedUnit: 'mph', speedKind: 'model' }, { unit: 'kmh', kind: 'scale' }), '43 km/h');
+    assert.equal(say({ speedUnit: 'mph' }, { showUnit: false }), '27');
+    assert.equal(C.format('speed', 27, {}, null, f.rally.timing), '27 mph', 'in a canvas widget');
+    // (also in a text of the club, and a stage without a length has no speed)
+    assert.equal(words('textlane', { text: '{speed} {speedunit}' }, S('finish', 2)), '27 mph');
+    f.rally = { ...f.rally, stages: f.rally.stages.map((x: Any) => ({ ...x, lengthM: 0 })) };
+    assert.equal(words('speed', {}, f), '–');
+    assert.equal(words('speed'), '–', 'a car that still drives');
+  } finally {
+    delete (globalThis as Any).state;
+  }
 });
 
 test('the stage of a widget: fixed, of the screen, none', () => {
