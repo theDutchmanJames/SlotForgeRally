@@ -127,7 +127,7 @@ test('the saved designs of charts and rows go with the layouts; the same objects
   g.api.list = had;
 });
 
-test('the small pictures: one that fails does not keep the others from being drawn', async t => {
+test('the small pictures: one that fails does not keep the others from being drawn', async (t: Any) => {
   const said = t.mock.method(console, 'error', () => {}),
     drawn: string[] = [];
   let parts = 3;
@@ -141,7 +141,7 @@ test('the small pictures: one that fails does not keep the others from being dra
   assert.equal(said.mock.callCount(), 1);
 });
 
-test('designs that the storage has no room for at that moment are asked for again; another fault is not', async t => {
+test('designs that the storage has no room for at that moment are asked for again; another fault is not', async (t: Any) => {
   const said = t.mock.method(console, 'error', () => {}),
     had = g.api.list,
     asked: Any = {};
