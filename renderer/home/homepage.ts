@@ -299,7 +299,6 @@ const HomePageLib = (function (root: any) {
     const [n, b] = await Promise.all([api.netStatus?.().catch(() => null), api.autoBackupStatus?.().catch(() => null)]);
     if (mine !== drawing) return;
     Object.assign(net, { on: !!n?.on, url: n?.urls?.[0]?.url || '', error: n?.error || '', password: !!n?.passwordSet, backup: b || null });
-    homeBackupFailed = !!(b?.on && b.ok === false);
     if (typeof MainBar !== 'undefined') MainBar.lights();
   }
   // the whole page from what was read

@@ -80,7 +80,7 @@ test('the button of the main menu and its drop-down', () => {
   assert.match(panel, /<div class="mbs-foot"><span>34 drivers · 62 slotcars · 9 tracks<\/span>/);
   const mb = code('renderer/mainbar.js'),
     home = code('renderer/landing.js');
-  assert(has(mb, 'const c = statusNow(list);') && has(mb, 'openStatus: () => toggleStatus(true)'));
+  assert(has(mb, 'const c = statusNow(),') && has(mb, 'openStatus: () => toggleStatus(true)'));
   assert(has(home, 'state.raceCheckInput = {') && has(home, 'data-open-status'), 'Home tells the lights what it sees, and the pill opens them');
   assert(!home.includes('id="hm-chips"'), 'the strip of chips is in the drop-down now');
   assert(code('renderer/styles.css').includes('html #hmc-start{margin-bottom:16px}'), 'the start card keeps its gap to the cards under it');

@@ -80,94 +80,25 @@ const MainBar = (() => {
     if (typeof state !== 'undefined' && state.tab === 'live') b.setAttribute?.('aria-current', 'page');
     else b.removeAttribute?.('aria-current');
   }
-  // ---- the status lights: the timing hardware, the network ----
+  // ---- the status lights: the timing, the next rally, the network ----
   function lights() {
     const el = document.getElementById('mb-lights');
-    if (!el || typeof HomeStats === 'undefined' || typeof state === 'undefined') return;
-    let list: SF.StatusChip[] = [];
-    try {
-      list = HomeStats.chips({
-        hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
-        trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        netOn: !!state.settings.netOn
-      }).filter(c => ['tm', 'net'].includes(c.key));
-    } catch {
-      list = [];
-    }
-    const NAME = { net: 'Network' };
-    const html = list
-      .slice(0, 3)
-      .map(c => {
-        const st = c.state === 'on' || c.state === 'ok' ? 'on' : c.state === 'warn' || c.state === 'bad' ? 'warn' : 'off';
-        const name = (NAME as Record<string, string>)[c.key] || 'Timing';
-        return `<span class="mb-light ${st}" title="${esc(c.text)}"><i aria-hidden="true"></i><span>${esc(name)}</span></span>`;
-      })
-      .join('');
-    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next race · Sharing) with the checks before a race in its
-    // drop-down; without RaceCheck (a test page) the lights of before
-    if (typeof RaceCheck !== 'undefined') {
-      const c = statusNow(list);
-      const btn = RaceCheck.lightsHtml(c, statusOpen);
-      if (el.innerHTML !== btn) el.innerHTML = btn;
-      el.classList.add('mb-lights-one'); // (the button is the pill: the holder of the older lights draws no pill of its own behind it)
-      el.onclick = (ev: MouseEvent) => {
-        ev.stopPropagation();
-        toggleStatus();
-      };
-      if (statusOpen) drawStatus(c);
-      return;
-    }
-    if (el.innerHTML !== html) el.innerHTML = html;
-  }
-  // what the lights know: Home's last look at the next race (state.raceCheckInput, written by landing.js), the hardware and the sharing now
-  let statusOpen = false;
-  function statusNow(list: SF.StatusChip[]) {
-    const rally = typeof HomePage !== 'undefined' ? HomePage.status() : null;
-    if (rally) return RaceCheck.build({ rally });
-    let full = [];
-    try {
-      full = HomeStats.chips({
-        ...(state.raceCheckChips || {}),
-        hardware: typeof Hardware !== 'undefined' ? Hardware.timingChosen(state.settings) : '',
-        ds: typeof DsTiming !== 'undefined' && DsTiming.link.connected,
-        trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link.connected,
-        netOn: !!state.settings.netOn,
-        backupFailed: typeof homeBackupFailed !== 'undefined' ? homeBackupFailed : false,
-        unused:
-          typeof unusedTimingConnected === 'function' && typeof TIMING_NAMES !== 'undefined'
-            ? unusedTimingConnected(state.settings).map(id => (TIMING_NAMES as Record<string, string>)[id] || id)
-            : []
-      });
-    } catch {
-      full = list;
-    }
-    return RaceCheck.build({
-      ...(state.raceCheckInput || {}),
-      screens: screensNow(),
-      raceOn: typeof raceActive === 'function' && raceActive(),
-      chips: full,
-      stages: typeof StageSources !== 'undefined' ? StageSources.light(state.settings) : null
-    });
-  }
-  // the live screens for the Sharing light: how many are on, and what is wrong with one
-  function screensNow(): SF.RaceCheckInput['screens'] {
-    if (typeof LiveHost === 'undefined') return undefined;
-    const set = LiveHost.set().screens;
-    return {
-      on: LiveHost.counts().screens - 1,
-      troubles: LiveHost.troubles().map(t => {
-        const s = set.find(x => x.id === t.id)!,
-          name = `Screen ${s.no}`;
-        return t.what === 'monitor'
-          ? {
-              title: `${name} cannot be shown`,
-              sub: `Display ${s.monitor?.no ?? ''} is not found; it opens again when the monitor is back`
-            }
-          : { title: `${name} has no stage`, sub: 'Its layout follows the stage of the screen' };
-      })
+    if (!el || typeof RaceCheck === 'undefined' || typeof state === 'undefined') return;
+    // (2.4.0, SlotForgeRestyle.md "Status Lights") the three lights as one button (Timing · Next · Network) with the checks in its drop-down
+    const c = statusNow(),
+      btn = RaceCheck.lightsHtml(c, statusOpen);
+    if (el.innerHTML !== btn) el.innerHTML = btn;
+    el.classList.add('mb-lights-one'); // (the button is the pill: the holder of the older lights draws no pill of its own behind it)
+    el.onclick = (ev: MouseEvent) => {
+      ev.stopPropagation();
+      toggleStatus();
     };
+    if (statusOpen) drawStatus(c);
   }
+  // what the lights know: Home's last look at the rally (nothing yet before Home has read it)
+  let statusOpen = false;
+  const NOTHING: SF.HomeStatus = { name: '', running: false, stages: 0, timed: 0, timing: [], next: [], network: [], foot: '' };
+  const statusNow = () => RaceCheck.build({ rally: (typeof HomePage !== 'undefined' && HomePage.status()) || NOTHING });
   function drawStatus(c: ReturnType<typeof statusNow>) {
     let box = document.getElementById('mb-status');
     if (!box) {
