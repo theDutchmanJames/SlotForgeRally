@@ -12,5 +12,9 @@ const req=(key: string,kind='widgets')=>({key,kind,plugin:'test.views',item:'vie
  for(let i=0;i<40;i++)client.read(req(String(i)),state);now=2000;await client.tick();assert.equal(calls.at(-1)!.req.length,32);assert.match(client.read(req('39'),state).error,/32 distinct/);
  let entered=0;c.api.pluginDisplayRender=async()=>{entered++;return new Promise(r=>{settle=r;});};now=2500;const pending=client.tick();await Promise.resolve();await client.tick();assert.equal(entered,1,'Overlapping refresh skips work');settle!({});await pending;
  assert.equal(Object.keys(client.raceViews('race-2')).length,0,'New race never reads prior race results');
+ const say=(error: string)=>{c.api.pluginDisplayRender=async()=>{throw Error("Error invoking remote method 'plugins:displayRender': Error: "+error);};};
+ c.api.pluginDisplayRender=async()=>({kept:{view:{kind:'text',text:'There'}}});now=9000;client.read(req('kept'),state);await client.tick();
+ say('Display refresh is already in progress.');now=9500;client.read(req('kept'),state);await client.tick();assert.equal(client.read(req('kept'),state).view.text,'There','two rounds too close together change nothing');
+ say('Manage plugins in the main app window.');now=10000;client.read(req('kept'),state);await client.tick();assert.equal(client.read(req('kept'),state).error,'Manage plugins in the main app window.','an error without the name of the call');
  console.log('PLUGIN DISPLAY CLIENT PASSED: deduplication, bounded batches, hidden demand expiry, page privacy, overlap and race isolation.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

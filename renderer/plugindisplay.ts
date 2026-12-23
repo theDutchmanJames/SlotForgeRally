@@ -196,7 +196,11 @@ const PluginDisplayLib = (function (root: any) {
               'class="plugin-view"',
               `class="plugin-view" style="--pd-lane:${/^#[0-9a-f]{6}$/i.test(S.layout?.laneColors?.[w.lane!]?.bg || '') ? S.layout.laneColors[w.lane!].bg : 'currentColor'}"`
             )
-          : html({ kind: 'text', text: entry?.error || 'Plugin unavailable — start it in App Settings → Plugins.', tone: 'muted' })
+          : html({
+              kind: 'text',
+              text: entry?.error || (S.rally && !entry ? 'Loading…' : 'Plugin unavailable — start it in App Settings → Plugins.'),
+              tone: 'muted'
+            })
       };
     } catch {
       return { html: html({ kind: 'text', text: 'Invalid plugin display', tone: 'red' }) };
