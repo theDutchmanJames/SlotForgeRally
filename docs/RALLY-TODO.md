@@ -40,7 +40,7 @@
 - **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`, `tests/rallycut.test.ts`, `tests/livehost.test.ts`, `tests/hallpeople.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
 - **To try by hand**: three real monitors (plug one out and in, a restart in between), two phones, a smart TV as a browser screen.
 - **The screens of an event** are in its record (`events.screens`), so an export, a backup and another computer have them; which monitor each is on stays in the settings (`liveScreens`, a set per event, the newest 30). A changed copy of a ready-made layout does not come along by itself: elsewhere the ready-made one is shown.
-- **A rulebook has no set of screens yet** (WP7c): the page offers a standard set (hall TV + one clock per stage) and the screens of the last event.
+- **The screens of a rulebook** (group `show`): its layout is for new screens beside a stage; screens that are there already stay as they are. The page also offers a standard set (hall TV + one clock per stage) and the screens of the last event.
 - **Stage-side Clock in practice** shows the practice clock; the mockup has the words "Practice · lap 1 of 2" and the stage results at the right (WP5b, the layout).
 - **Championship and personal bests** are not in the frame of the running hall yet. Names, avatars, teams, flags, make logos and car pictures are: `renderer/hall/hallpeople.ts` (one helper: `...HallPeople.source(event)` in `RallyFrame.create`, `HallPeople.photos` for the desks).
 - **Plugins and content packs of SlotForge Timing** ask for Timing's version (1.99.2 and up); Rally is 0.1.0 and refuses them. Our own examples ask for 0.1.0 now. Rally keeps refusing them for now, with a clear message; whether it should take them later is a question for the user.
@@ -215,6 +215,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 ## From WP7c (Rally Setup)
 
 - **Open a page** with `RallySetup.open({ sub, eventId, page, champId })`, the wizard with `RallySetup.make()`. Checks: `tests/rulebookui`, `checkin`, `rallysetup` and `npm run test:rally-setup:electron`.
+- **"Gaps to" (`results.gapsTo`) works now**, and its default is `both`, as the pages always showed. A rulebook that was saved before holds `leader`, so it shows the gap to the leader only.
 - **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
 - **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.
 ## From WP7f (App Settings)

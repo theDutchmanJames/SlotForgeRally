@@ -92,7 +92,7 @@ const Help = (() => {
             <li>Press <b>Ctrl K</b> on any page, or <b>Find</b> in the menu. Type a few letters: <b>clb</b> finds Club Oval, and one wrong letter still finds it.</li>
             <li>The best match comes first, with what belongs to it: the rallies on a stage, the team and rallies of a driver. The chips show one kind (Drivers, Rallies, Help…).</li>
             <li>On the right: a preview with figures and the actions. <b>Enter</b> does the first, <b>Tab</b> picks another (<b>Its rallies</b>, <b>The results</b>, <b>Edit</b>).</li>
-            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. Type <b>&gt;</b> to see only the things to do.</li>
+            <li>With nothing typed: <b>Recent</b> and <b>Do</b> (Start the rally, Back up now, Add a driver…). The pages of Hall Control and Results are found by their name. <b>car 12</b>, a time such as <b>41.86</b> or <b>stage 4 car 3</b> finds the runs. Type <b>&gt;</b> to see only the things to do.</li>
             <li>Help for the page you are on: the <b>?</b> beside its title, or <b>Shift+F1</b>, opens its article beside the page.</li>
           </ul>`
         },
@@ -180,7 +180,9 @@ const Help = (() => {
           note: 'Every rule of a rally in one place',
           body: `<ul>
             <li>The <b>Default rulebook</b> is built in and cannot be changed. <b>New rulebook</b> or a copy, in <b>Rally Setup → Rulebooks</b>, makes your own.</li>
-            <li><b>Simple</b> shows the rules most clubs use, <b>Advanced</b> all of them. A changed rule shows its default beside it. <b>In plain words</b> tells what the rules mean, and <b>Differences</b> lists what you changed.</li>
+            <li><b>Simple</b> shows the rules most clubs use, <b>Advanced</b> all of them. A changed rule shows its default beside it. <b>In plain words</b> tells what the rules mean: <b>Print the rule sheet</b> there makes a page for the wall. <b>Differences</b> lists what you changed, or what is not the same as in another rulebook.</li>
+            <li><b>Choose the sections</b> hides the parts your club never uses. A hidden part that is switched on stays in the list as a line.</li>
+            <li><b>Screens &amp; sound</b> chooses the screens and the audio set that go with the rulebook, for every rally that uses it.</li>
             <li>A rally chooses a rulebook, and can differ from it under <b>Rules of this rally…</b>. A stage can have rules of its own too, such as a shorter max time or a flying start: open the stage in the Database.</li>
             <li>The order is: rulebook, then the rally, then the stage. The last one that says something counts.</li>
             <li><b>Export</b> makes a file for another club; <b>Import a rulebook</b> reads one.</li>
@@ -265,7 +267,7 @@ const Help = (() => {
             <li><b>Racing Rules</b> is a tab of its own: one text for the whole club, such as your code of conduct or how a car is put back on the track.</li>
             <li>Write with a little formatting: headings, bold, colours, highlights, lists and alignment. It is saved as you type.</li>
             <li><b>Export to PDF</b> makes a page to print or hang by the stages.</li>
-            <li>The rules that work out the results are somewhere else: in the <b>rulebook</b> of the rally.</li>
+            <li>The rules that work out the results are in the <b>rulebook</b> of the rally. <b>A rulebook in words…</b> prints them, or puts them at the end of your text. Phones show both.</li>
           </ul>`
         },
         {
@@ -315,6 +317,7 @@ const Help = (() => {
             <li>Click a driver for the runs, the stage wins, the best time per stage and every rally.</li>
             <li><b>Retire</b> somebody who stops: the results stay, but you are not asked about them again. <b>Merge with another driver…</b> joins two cards of the same person.</li>
             <li><b>Import a club list</b> reads a CSV file with Name, Nickname, Callsign and Country. Names you already have are skipped.</li>
+            <li><b>Progress</b> on the card shows the best and the average time per month on every stage, in rallies and in practice.</li>
           </ul>`
         },
         {
@@ -446,7 +449,7 @@ const Help = (() => {
             <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it.</li>
             <li><b>Side awards</b>: best junior, best ready-to-run car, and the others your rulebook has on.</li>
             <li><b>Championship</b>: the points after this round.</li>
-            <li><b>Export</b>: the rally report and time cards as PDF, a CSV file for a spreadsheet, and a picture or a text table to post online.</li>
+            <li><b>Export</b>: the rally report and time cards as PDF, a CSV file for a spreadsheet, and a picture or a text table to post online. <b>Web page</b> saves all results as one file that every browser opens; the app sends it nowhere.</li>
           </ul>`
         },
         {
