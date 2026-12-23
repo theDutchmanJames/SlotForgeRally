@@ -174,6 +174,8 @@ const StageSourcesLib = (function (root: any) {
           if (r.device !== src.device) say('bad', 'unknownDevice', `The device of the ${S.roleText(r)} is not known any more`, r);
           continue;
         }
+        // (a device that is not there and whose inputs nobody remembers: that it is not connected is all there is to say)
+        if (!input && !d.connected && !d.inputs(s).length) continue;
         if (!input) say('bad', 'unknownInput', `${d.name} has no ${r.input.replace(':', ' ')} for the ${S.roleText(r)}`, r);
         if (d.facts.inputs === 'lapLine' && r.role !== 'lap' && !(r.role === 'marshal' && d.facts.marshal))
           say('bad', 'lapLineOnly', Facts.cannot(d.facts, s) || `${Facts.the(d.facts)} can only be a lap line, not a ${S.roleText(r)}`, r);

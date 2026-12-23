@@ -177,6 +177,8 @@ const RulebookUILib = (function (root: any) {
     against?: string;
     /** the sections this club never uses */
     hidden?: readonly string[];
+    /** a championship follows this rulebook, so its championship rules do something, also as they are in the Default rulebook */
+    champ?: boolean;
     /** one stage: only what a stage may set itself */
     stage?: boolean;
   }
@@ -245,7 +247,7 @@ const RulebookUILib = (function (root: any) {
       item = (g: (typeof W.GROUPS)[number]) => `<button type="button" data-do="group" data-id="${g.id}"${v.mode === 'rules' && !v.find.trim() && g.id === v.group ? ' aria-current="true"' : ''}>${ico(g.icon)}<span><b>${esc(g.label)}</b><small>${esc(W.status(g.id, c))}</small></span>${changed.has(g.id) ? '<em>Changed</em>' : ''}</button>`, // prettier-ignore
       groups = v.stage ? W.GROUPS.filter(g => Rules.SCHEMA.some(f => f.stage && f.group === g.id)) : W.GROUPS,
       away = groups.filter(g => !v.stage && v.hidden?.includes(g.id)),
-      still = away.filter(g => W.isOn(g.id, c)),
+      still = away.filter(g => W.isOn(g.id, c) || (g.id === 'champ' && !!v.champ)),
       seen = groups.filter(g => !away.includes(g)),
       line = (g: (typeof W.GROUPS)[number]) => `<button type="button" class="ru-line" data-do="group" data-id="${g.id}"${v.mode === 'rules' && !v.find.trim() && g.id === v.group ? ' aria-current="true"' : ''}><span>${esc(g.label)}</span><em>On</em></button>`; // prettier-ignore
     return `<label class="rq-find">${ico('search', 14)}<input type="search" data-find placeholder="Search settings" aria-label="Search settings" value="${esc(v.find)}"></label><div class="rq-rl">${v.stage ? 'Rules of a stage' : 'Simple settings first'}</div>${seen.filter(g => g.first).map(item).join('')}${v.stage ? '' : `${seen.some(g => !g.first) ? `<div class="rq-rl">Only if you need it</div>${seen.filter(g => !g.first).map(item).join('')}` : ''}${still.length ? `<div class="rq-rl">Hidden, but switched on</div>${still.map(line).join('')}` : ''}<button type="button" class="ru-line" data-do="sections"${v.mode === 'sections' ? ' aria-current="true"' : ''}><span>Choose the sections</span><em>${away.length ? `${away.length} hidden` : ''}</em></button><div class="ru-usedby"><b>Used by</b>${usedBy.length ? usedBy.slice(0, 4).map(x => `<span>${esc(x)}</span>`).join('') : '<span>Nothing yet</span>'}</div>`}`; // prettier-ignore
@@ -265,6 +267,7 @@ const RulebookUILib = (function (root: any) {
     baseName?: string;
     refs: Refs;
     usedBy?: readonly string[];
+    champ?: boolean;
     readOnly?: boolean;
     stage?: boolean;
     ok?: string;
@@ -278,7 +281,7 @@ const RulebookUILib = (function (root: any) {
   async function edit(o: EditOptions): Promise<boolean> {
     const base = o.base || Rec.flat(Rules.DEFAULT),
       start: Values = { ...Rec.flat(Rules.DEFAULT), ...o.values },
-      v: View = { values: structuredClone(start), base: { ...Rec.flat(Rules.DEFAULT), ...base }, baseName: o.baseName || 'Default', group: o.group || 'run', find: '', mode: 'rules', advanced: SettingsSheet.level() === 'advanced', open: false, readOnly: !!o.readOnly, refs: o.refs, stage: o.stage, hidden: W.hiddenOf(state.settings?.hiddenRules) }; // prettier-ignore
+      v: View = { values: structuredClone(start), base: { ...Rec.flat(Rules.DEFAULT), ...base }, baseName: o.baseName || 'Default', group: o.group || 'run', find: '', mode: 'rules', advanced: SettingsSheet.level() === 'advanced', open: false, readOnly: !!o.readOnly, refs: o.refs, stage: o.stage, champ: !!o.champ, hidden: W.hiddenOf(state.settings?.hiddenRules) }; // prettier-ignore
     let again = false;
     const r = await K.win<'saved'>({
       label: o.title,

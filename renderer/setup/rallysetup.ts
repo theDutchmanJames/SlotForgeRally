@@ -193,6 +193,7 @@ const RallySetupLib = (function (root: any) {
       values: valuesOf(b),
       refs: EventForms.refsOf(lists),
       usedBy: who,
+      champ: lists.championships.some(c => (book(String(c.rulebook || '')) ? c.rulebook : Rec.DEFAULT_ID) === (b ? id : Rec.DEFAULT_ID)),
       readOnly: !b,
       foot: b ? (who.length ? `Used by ${who[0]}${who.length > 1 ? ` and ${who.length - 1} more` : ''}: rallies that have not started follow it.` : '') : 'The Default rulebook cannot be changed. Make a copy of it.', // prettier-ignore
       copy: () => newBook(b, `${name} (copy)`),

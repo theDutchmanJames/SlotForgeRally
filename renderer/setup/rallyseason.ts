@@ -70,7 +70,7 @@ const RallySeasonLib = (function (root: any) {
     const cards = recs.map(r => {
       const rs = Rec.champOf(r).rounds,
         cfg = cfgOf(r, lists),
-        done = rs.filter((_, i) => !['To come', 'The rally is gone'].includes(roundState(r, i, lists))).length;
+        done = rs.filter((_, i) => ['Final', 'Points given'].includes(roundState(r, i, lists))).length;
       return `<article class="ru-card" data-champ="${esc(r.id)}"><header><span class="rq-tile">${K.ico('championship', 20)}</span><div><span class="rq-eye">Championship</span><h3>${esc(r.name || 'Championship')}</h3></div></header><dl><dt>Rounds</dt><dd>${done} of ${rs.length} driven</dd><dt>Points</dt><dd>${esc(cfg.champ.points.slice(0, 5).join('-'))}${cfg.champ.points.length > 5 ? '…' : ''}</dd><dt>Counts</dt><dd>${cfg.champ.bestN ? `The best ${cfg.champ.bestN} rounds` : 'Every round'}</dd><dt>Drivers</dt><dd>${(r.roster || []).length ? plural(r.roster.length, 'driver') : 'Everybody who drives'}</dd></dl><footer>${btn('champ', 'Open', { id: r.id })}${btn('champ-edit', 'Change', { id: r.id, cls: 'sm ghost' })}${btn('champ-delete', 'Delete', { id: r.id, cls: 'sm ghost ru-del' })}</footer></article>`; // prettier-ignore
     });
     return `${K.head('Championships', 'rallychampionships')}${K.note('championship', 'A championship adds up the points of its rounds; every round is a rally.', 'Points, dropped rounds and ties come from its rulebook. A round from before the app can be given as points.')}<div class="ru-bar">${btn('champ-new', 'New championship', { cls: 'primary', icon: 'plus' })}</div>${cards.length ? `<div class="ru-cards">${cards.join('')}</div>` : K.empty('championship', 'No championship yet', 'Make one, and say which rallies are its rounds.')}`; // prettier-ignore

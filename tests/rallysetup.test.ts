@@ -125,3 +125,8 @@ test('the New rally window takes the rulebook of the championship, unless one wa
   const copy = Wiz.fresh(own, WALL, { ...lists.events[0], rulebookId: 'winter-series' });
   assert.deepEqual([copy.ruled, Wiz.withChamp(copy, 'd', own).rulebookId], [true, 'winter-series']);
 });
+test('the card of a championship counts a round as driven when its result is final, or its points were given', () => {
+  const rounds = [{ scores: [{ driver: 'a', points: 3 }] }, { event: 'f' }, { event: 'p' }, { event: 'r' }, {}],
+    events = [['f', 'final'], ['p', 'provisional'], ['r', 'running']].map(([id, state]) => ({ id, state })); // prettier-ignore
+  assert.match(Season.list([{ id: 'c', name: 'Season', rounds }], { ...lists, events }), /2 of 5 driven/);
+});
