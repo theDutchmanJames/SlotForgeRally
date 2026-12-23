@@ -1256,7 +1256,7 @@ async function renderRace() {
   const audioSource = find(audioSets, setup.audioSet),
     audioSet = audioSource ? { ...Sound.normalize(audioSource), id: audioSource.id } : null,
     mkAnn = () =>
-      Announcer.create({
+      RaceCalls.create({
         ...audioSet,
         raceName: setup.name,
         sessionType: setup.sessionType,
@@ -1554,7 +1554,7 @@ async function renderRace() {
   live.ann = mkAnn();
   live.announce = announce;
   const audioCommon = () => ({
-    ...AudioCalls.raceValues(
+    ...RaceCalls.raceValues(
       eng,
       {
         raceName: setup.name,
@@ -3675,7 +3675,7 @@ Racing goes on, and saving is tried again with every change. To be safe, save th
       }
       live.audioSavedId = savedId;
       try {
-        AudioCalls.resultCalls(session, audioSet || {}).forEach(e =>
+        RaceCalls.resultCalls(session, audioSet || {}).forEach(e =>
           Sound.say(audioSet, e.call, { ...audioCommon(), ...e.vars }, undefined, undefined, e.facts)
         );
       } catch (audioError) {

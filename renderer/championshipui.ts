@@ -1031,7 +1031,7 @@ async function champPanelsFor(boxes: SF.ChampPanelBox[], onDone: ((s: SF.ChampSa
               const set = await api.getRecord!('audiosets', setId);
               if (set) {
                 const v = ChampPts.awardView(c, saved, sessions, ctx);
-                AudioCalls.champCalls(v).forEach(e =>
+                RaceCalls.champCalls(v).forEach(e =>
                   Sound.say(
                     Sound.normalize(set),
                     e.call,

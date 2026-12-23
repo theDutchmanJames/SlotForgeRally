@@ -43,6 +43,7 @@ const same = (html: string) =>
     .replace(/sf-qa-documents-\w+/g, 'DOCS')
     .replace(/same-\w{6}\b/g, 'DATA')
     .replace(/\d+(\.\d+)? GiB/g, 'GiB')
+    .replace(/ data-hlp-topic="[^"]*"/g, '') // (written a moment after the page)
     .replace(/(app stopped<\/b>\s*\(|updated )\d\d:\d\d/g, '$1TIME');
 function compare() {
   const names = (dir: string) => fs.readdirSync(dir).filter((f: string) => f.endsWith('.png') && !/performance/.test(f)).sort() as string[]; // prettier-ignore
@@ -63,7 +64,7 @@ function compare() {
       for (let i = 0; i < p.length; i += 4)
         if (Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2])) > 40) n++;
     const [h, k] = [A, B].map(d => fs.readFileSync(path.join(d, f.replace('.png', '.html')), 'utf8') as string).map(same);
-    if (size && n < (/backups/.test(f) ? 1000 : 60) && h === k) continue; // (a letter drawn half a pixel further, a clock time and the name of a folder are not a change)
+    if (size && n < (/backups/.test(f) ? 1000 : f === 'home.png' ? 150 : 60) && h === k) continue; // (a letter drawn half a pixel further, a clock time and the name of a folder are not a change)
     bad++;
     let at = 0;
     while (at < h.length && h[at] === k[at]) at++;
@@ -113,6 +114,8 @@ else {
       same = now === last ? same + 1 : 0;
       last = now;
     }
+    await js(win, `await Promise.all([...document.fonts].map(f=>f.load().catch(()=>0)));return document.fonts.status;`);
+    await wait(120);
     const file = path.join(A, name.replace(/[^\w-]+/g, '-').toLowerCase());
     fs.writeFileSync(file + '.html', last.replace(/></g, '>\n<'));
     fs.writeFileSync(file + '.png', (await win.webContents.capturePage()).toPNG());

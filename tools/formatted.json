@@ -212,6 +212,7 @@
     "renderer/profiles.ts",
     "renderer/quiet.ts",
     "renderer/race.ts",
+    "renderer/racecalls.ts",
     "renderer/racecheck.ts",
     "renderer/racecontrol.ts",
     "renderer/racedeck.ts",

@@ -5,7 +5,7 @@ interface VRTestSeqLap { time: number }
 /** A row of the classification that includes the virtual rivals (engine.ts displayStandings). */
 interface VRTestDisplayRow extends SF.RaceStanding { physicalPos: number }
 /** The announcer as a page global (renderer/announcer.ts, put on global by the test): the calls of a result, and an announcer to watch a race. */
-interface VRTestAnnouncerGlobal { Announcer: { catalogue: { resultCalls(session: unknown): SF.ObservedCall[] }; create(o: object): SF.AnnouncerTestHandle } }
+interface VRTestAnnouncerGlobal { Announcer: { create(o: object): SF.AnnouncerTestHandle } }
 global.RaceEngine=E;global.Stats=require('../renderer/stats');(global as Record<string, unknown>).Icons=require('../renderer/icons');(global as Record<string, unknown>).Avatars=require('../renderer/avatars');
 const Results=require('../renderer/resultsview'),Timing=require('../renderer/timing'),Rows=require('../renderer/rows'),Widgets=require('../renderer/widgets'),Transfer=require('../transfer'),Database=require('../db');
 let checks=0;function test(name: string,fn: () => void){fn();checks++;console.log('ok '+name);}
@@ -86,7 +86,7 @@ test('saved classification, report and final announcement agree without changing
  const session={sessionType:'race',setupName:'Replay race',standings:physical,virtualRivals:V.summary(r),rivalClassification:r.displayStandings().map((x: VRTestDisplayRow)=>({driverId:x.car.driverId,pos:x.pos,physicalPos:x.physicalPos,virtualRival:!!x.car.virtualRival}))};
  assert.equal(V.savedStandings(session)[0].driverId,'virtual');assert.equal(session.standings[0].pos,1);assert.equal(V.savedStandings(session)[1].pos,2);
  assert(V.historyHtml(session).includes('Human'));assert(require('../renderer/report').sessionHtml({session,laps:[],tracks:[],cars:[]}).includes('Race classification including virtual rivals'));
- (global as Record<string, unknown>).Announcer=require('../renderer/announcer');assert.equal((global as unknown as VRTestAnnouncerGlobal).Announcer.catalogue.resultCalls(session).find((x: SF.ObservedCall)=>x.call==='finalwinner')!.facts!.driverId,'virtual'); // (a page global the tools project does not declare)
+ (global as Record<string, unknown>).Announcer={ ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };assert.equal(require('../renderer/racecalls.js').resultCalls(session).find((x: SF.ObservedCall)=>x.call==='finalwinner')!.facts!.driverId,'virtual'); // (a page global the tools project does not declare)
  const a=(global as unknown as VRTestAnnouncerGlobal).Announcer.create({calls:{winner:{on:true}}});const calls=a.observe(r,{phase:'review',now:10100});assert.equal(calls.find((x: SF.ObservedCall)=>x.call==='winner')!.vars.name,r.rivals[0].driverName);
 });
 test('each heat starts a fresh replay and manual record changes never mutate copied source',()=>{

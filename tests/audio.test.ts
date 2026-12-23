@@ -1,5 +1,5 @@
 const { createRace, penaltyConfig, fuelConfig } = require('../renderer/engine.js');
-const A = require('../renderer/announcer.js');
+const A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 const Sound = require('../renderer/sound.js');
 let fails = 0;
 const ok: (name: string, cond: unknown, detail?: unknown) => void = (name, cond) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };

@@ -1,7 +1,7 @@
 // Ambient Race Sounds (1.48.0): sound files the user brings, played on a channel of their own, next to the spoken calls.
 // The list (Announcer.AMBIENT), the event of a lap, the channel (Sound.ambientFor and what say() does with it): played, cut, ducked, held back.
 const { createRace } = require('../renderer/engine.js');
-const A = require('../renderer/announcer.js');
+const A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 const Sound = require('../renderer/sound.js');
 /** An ambient sound of the list (Announcer.AMBIENT in renderer/announcer.js), with the fields this test reads. */
 interface AmbientTestDef {
@@ -246,7 +246,7 @@ const rnd0 = () => 0;
 
 // ---- release 2: the trouble sounds, the pit-work sounds, the winner and the podium, the heat horn ----
 {
-  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id), fs = require('fs'), ann = fs.readFileSync(__dirname + '/../renderer/announcer.js', 'utf8'), race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')), body = ann.slice(ann.indexOf('function create'));
+  const by = (id: string) => A.AMBIENT.find((d: AmbientTestDef) => d.id === id), fs = require('fs'), ann = fs.readFileSync(__dirname + '/../renderer/racecalls.js', 'utf8'), race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')), body = ann.slice(ann.indexOf('function create'));
   const sec = (n: string) => A.AMBIENT.filter((d: AmbientTestDef) => d.section === n).map((d: AmbientTestDef) => d.id).join();
   ok('the section Trouble: a hit, a critical state, a failure, low fuel, out of fuel, a penalty, a car that is out', sec('Trouble') === 'ambdamagehit,ambdamagecrit,ambfailure,ambfuellow,ambnofuel,ambpenalty,ambout');
   ok('...Pit lane has the pit-work sounds after the stop sounds, Race moments the winner, the podium and the heat horn', sec('Pit lane') === 'ambpitin,ambpitwork,ambpitout,ambrefuel,ambtyres,ambrepair' && sec('Race moments') === 'amblastlap,ambfinish,ambwinner,ambpodium,ambconfirmed,ambnextheat');
@@ -408,7 +408,7 @@ const rnd0 = () => 0;
 
 // ---- the race hands its events to the channel ----
 { const fs = require('fs'), race = require('./source.cjs').flat(require('./source.cjs').code('renderer/race.js')), html = fs.readFileSync(__dirname + '/../renderer/index.html', 'utf8'); // (race: the code without spaces, see source.cjs)
-  ok('the race asks the announcer for the lap event when the audio set has a sound for it (in mkAnn, so every heat and every final has it)', /mkAnn=\(\)=>Announcer\.create\(\{[^]*?lapSound:audioSet\?Sound\.wantsLaps\(audioSet\):false/.test(race));
+  ok('the race asks the announcer for the lap event when the audio set has a sound for it (in mkAnn, so every heat and every final has it)', /mkAnn=\(\)=>RaceCalls\.create\(\{[^]*?lapSound:audioSet\?Sound\.wantsLaps\(audioSet\):false/.test(race));
   ok('...every event goes through Sound.say, which hands it to the ambient channel (with its facts: the place, the gaps)', /Sound\.say\(audioSet,e\.call,e\.vars,undefined,undefined,e\.facts\)/.test(race));
   ok('a new race ends the sounds of the one before (Sound.stop ends the ambient sounds too)', /if\(live\)\{LiveCanvas\.dispose\(live\.nodes\);[^}]*Sound\.stop\(\);/.test(race));
   const css = fs.readFileSync(__dirname + '/../renderer/styles.css', 'utf8');

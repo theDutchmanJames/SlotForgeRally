@@ -1,4 +1,4 @@
-const assert=require('assert/strict'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),A=require('../renderer/announcer'),LS=require('../renderer/liveshare'),TW=require('../renderer/tyrewidgets'),WW=require('../renderer/weatherwidgets');
+const assert=require('assert/strict'),E=require('../renderer/engine'),T=require('../renderer/tyrewear'),W=require('../renderer/weather'),A={ ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create },LS=require('../renderer/liveshare'),TW=require('../renderer/tyrewidgets'),WW=require('../renderer/weatherwidgets');
 const dry='C_1234567890ABCDEF',wet='C_1234567890ABCDE0';
 const tyres={...T.defaults().tyres,[dry]:{...T.defaults().tyres.S,name:'Club slick',icon:'S',cls:'dry',wear:.125},[wet]:{...T.defaults().tyres.W,name:'Club rain',icon:'W',cls:'wet',wear:2}};
 const cfg=()=>({type:'race',laps:99,entries:[{lane:0,driverName:'Alex',tyre:dry}],fuel:{on:true,tank:100,perLap:.5,rate:10,pitHold:2000},tyrewear:T.clean({tyres,paceWear:'off',effect:'off',changeSeconds:0,setsMode:'car',sets:{[dry]:3,[wet]:2}}),weather:W.clean({startMode:'manual'})});
