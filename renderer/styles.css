@@ -3942,7 +3942,7 @@ html .rsform.rspage.sy-pop .rsbody{flex:1 1 auto;min-height:0;overflow:hidden;al
 html .rsform.rspage.sy-pop .rsrail{position:static;max-height:none;overflow:auto;align-self:stretch;background:color-mix(in srgb,var(--bg) 30%,var(--panel));border-right:1px solid var(--line)}
 html .rsform.rspage.sy-pop .rsmain{overflow:auto;min-height:0}
 html .rsform.rspage.sy-pop .rsfoot{position:static;flex:none;border-radius:0}
-html:has(.rsform.sy-pop) :is(body,#view){overflow:hidden}
+html:has(.rsform.sy-pop) body,html:has(.rsform.sy-pop) #view{overflow:hidden}
 @media(max-width:700px){html .rsform.rspage.sy-pop{top:10px;bottom:10px;width:calc(100vw - 20px)}}
 /* (System Sheet) every editor: the name in the header as a Barlow title; Back and Save on the right of the bar; a checkbox on a card as the switch */
 html body .rsform.sy .rshd .rstitle input:is([type=text],:not([type])){font:italic 700 24px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;letter-spacing:.01em}
@@ -6161,8 +6161,10 @@ html .gx-body>.gd:first-of-type{margin-top:6px}
 html .gx-foot{display:flex;align-items:center;gap:6px;margin-top:auto;padding:7px 9px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel));cursor:default}
 html .gx-foot .btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:12.5px;min-width:0}
 html .gx-foot .gx-more{width:28px;height:28px;margin-left:auto;flex:none}
-html .gx-table{display:grid;grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(3,minmax(64px,.8fr)) 112px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
-html .gx-tr{display:contents}
+html .gx-table{grid-template-columns:28px 76px minmax(180px,2.2fr) repeat(3,minmax(64px,.8fr)) 112px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+/* (each row is a grid with the columns of the table, which do not look at what is in them; a row far off the screen is not styled or laid out: a window that opens styles the whole page behind it) */
+html .gx-tr{display:grid;grid-template-columns:inherit;content-visibility:auto;contain-intrinsic-size:auto 53px}
+html .gx-tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 html .gx-tr>span{display:flex;align-items:center;min-width:0;padding:7px 8px;border-top:1px solid var(--line);font-size:13px}
 html .gx-tr>span:first-child{padding-left:14px}
 html .gx-tr>span:last-child{padding-right:12px}
