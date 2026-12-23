@@ -84,9 +84,11 @@
     "test:results:electron": "node tools/node-ts.cts tools/qa/results-electron.cts",
     "settings:index": "node tools/node-ts.cts tools/settings-index/generate.cts",
     "test:home:electron": "node tools/node-ts.cts tools/qa/home-electron.cts",
+    "test:rally-setup:electron": "node tools/node-ts.cts tools/qa/rally-setup-electron.cts",
     "test:rally-smoke:electron": "node tools/node-ts.cts tools/qa/rally-smoke-electron.cts",
     "test:rally-board:electron": "node tools/node-ts.cts --electron tools/qa/rally-board-electron.cts",
     "test:timing-desk:electron": "node tools/node-ts.cts --electron tools/qa/timing-desk-electron.cts",
+    "test:settings-hub:electron": "node tools/node-ts.cts --electron tools/qa/settings-hub-electron.cts",
     "test:shots:electron": "node tools/node-ts.cts --electron tools/qa/mockup-shots-electron.cts",
     "test:plugins:rules:electron": "node tools/node-ts.cts --electron tools/qa/plugin-rules-electron.cts"
   },

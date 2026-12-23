@@ -148,6 +148,7 @@ const HallControlLib = (function (root: any) {
   async function close(): Promise<void> {
     if (!session) return;
     const s = session;
+    ServicePark.close();
     await s.stop(true);
     cancelAnimationFrame(frameId);
     calls = null;
@@ -426,7 +427,13 @@ const HallControlLib = (function (root: any) {
     menu = document.createElement('div');
     menu.className = 'rh rh-menu';
     menu.setAttribute('role', 'menu');
-    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('results', 'Results…', 'standings, matrix, awards, export')}${item('check', 'Final check…', 'make the results final')}${item('audit', 'Audit trail…', 'every change, who and why')}${item('rotation', 'The whole rotation…')}${item('voice', voice ? 'Voice calls: on' : 'Voice calls: off', 'calls cars and groups aloud')}${item('leave', 'Close this rally…', 'when the night is over')}`;
+    menu.innerHTML = `<h4>Stage ${focus}</h4>${item('pick', 'Call another car…', 'Shift+C · any car that still has to run here')}${item('cards', 'Paper time cards…', 'type a stack of cards in one go')}${item('close', closed ? 'Reopen this stage' : 'Close this stage', closed ? '' : 'every run done: power off')}<h4>Hall</h4>${item('results', 'Results…', 'standings, matrix, awards, export')}${item('check', 'Final check…', 'make the results final')}${item('audit', 'Audit trail…', 'every change, who and why')}${ServicePark.tools(
+      s.hall.cfg()
+    )
+      .map(t => item(...t))
+      .join(
+        ''
+      )}${item('rotation', 'The whole rotation…')}${item('voice', voice ? 'Voice calls: on' : 'Voice calls: off', 'calls cars and groups aloud')}${item('leave', 'Close this rally…', 'when the night is over')}`;
     document.body.appendChild(menu);
     const r = button.getBoundingClientRect();
     menu.style.top = Math.round(r.bottom + 6) + 'px';
@@ -441,6 +448,8 @@ const HallControlLib = (function (root: any) {
       else if (id === 'close') closeStage(focus);
       else if (id === 'results' || id === 'check') RallyResults.open({ page: id === 'check' ? 'check' : 'standings' });
       else if (id === 'audit') auditTrail();
+      else if (id === 'service' || id === 'weather') ServicePark.open(s, { tab: id });
+      else if (id === 'damage') ServicePark.damage(s);
       else if (id === 'rotation') HallPads.show('Group rotation', s.hall.event().name, RotationStrip.table(s.scene(focus)));
       else if (id === 'voice') keep(VOICE_KEY, (voice = !voice) ? 'on' : 'off');
       else if (id === 'leave') leave();
@@ -532,7 +541,7 @@ const HallControlLib = (function (root: any) {
     } else {
       T.patch(at('[data-bar="state"]'), HallBar.state(sc));
       changed = T.patch(at('[data-bar="clock"]'), HallBar.clock(sc)) || changed;
-      T.patch(at('[data-bar="pills"]'), HallBar.pills(sc));
+      T.patch(at('[data-bar="pills"]'), ServicePark.cue(sc) + HallBar.pills(sc));
       for (const d of sc.view.desks) {
         const el = bars.row.get(d.stage)!,
           cls = HallBar.rowClass(sc, d);
@@ -680,6 +689,7 @@ const HallControlLib = (function (root: any) {
     if (ev.detail) b.blur();
     if (v.cap) cap(stage, v.cap as SF.HallCapId);
     else if ('results' in v) RallyResults.open();
+    else if ('service' in v) ServicePark.open(session!);
     else if (v.hall === 'slot') nextSlot();
     else if (v.hall === 'announce') announce();
     else if (v.hall === 'screen') fullScreen();

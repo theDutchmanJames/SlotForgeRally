@@ -26,7 +26,7 @@ const HomeGridLib = (function (root: any) {
     { key: 'slotcars', label: 'Slotcars', on: true, to: { tab: 'database', sub: 'slotcars' } },
     { key: 'tracks', label: 'Tracks', on: true, to: { tab: 'database', sub: 'tracks' } },
     { key: 'teams', label: 'Teams', on: false, to: { tab: 'database', sub: 'teams' } },
-    { key: 'setup', label: 'Race Setup', on: true, to: { tab: 'setup' } },
+    { key: 'setup', label: 'Rally Setup', on: true, to: { tab: 'setup' } },
     { key: 'custom', label: 'Customization', on: false, to: { tab: 'custom' } },
     { key: 'settings', label: 'App Settings', on: false, to: { tab: 'settings' } },
     { key: 'rules', label: 'Racing Rules', on: false, to: { tab: 'rules' } },

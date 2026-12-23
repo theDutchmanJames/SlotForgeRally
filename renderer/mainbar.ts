@@ -346,13 +346,18 @@ const MainBar = (() => {
       );
       if (typeof SUBS !== 'undefined')
         SUBS.forEach(([id, label]) => out.push({ t: label, w: tabName('database'), icon: 'database', go: { tab: 'database', sub: id } }));
+      if (typeof RallySetup !== 'undefined')
+        RallySetup.PAGES.forEach(([id, label]) =>
+          out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
+        );
+      const old = (id: string) => typeof RallySetup === 'undefined' || !RallySetup.has(id); // (the pages of the lap race, until they go)
       if (typeof SETUP_HERO !== 'undefined')
-        out.push({ t: SETUP_HERO[1], w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
+        out.push({ t: SETUP_HERO[1], w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: SETUP_HERO[0] } });
       if (typeof SETUP_GROUPS !== 'undefined')
         SETUP_GROUPS.forEach(([, list]) =>
-          list.forEach(([id, label]: string[]) =>
-            out.push({ t: label, w: tabName('setup'), icon: 'setup', go: { tab: 'setup', setupSub: id } })
-          )
+          list
+            .filter(t => old(t[0]))
+            .forEach(([id, label]: string[]) => out.push({ t: label, w: 'Race Setup', icon: 'setup', go: { tab: 'setup', setupSub: id } }))
         );
       if (typeof CUSTOM_TABS !== 'undefined')
         CUSTOM_TABS.forEach(([id, label]) =>
@@ -386,7 +391,9 @@ const MainBar = (() => {
     // (the Edit button of a card, once the page is drawn)
     const clickEdit = async (id: string) => {
       for (let i = 0; i < 25; i++) {
-        const b = [...document.querySelectorAll('#view [data-edit]')].find(x => x.dataset.edit === id);
+        const b = [...document.querySelectorAll('#view [data-edit],#view [data-do="edit"]')].find(
+          x => (x.dataset.edit || x.dataset.id) === id
+        );
         if (b) return (b.click(), true);
         await new Promise(r => setTimeout(r, 80));
       }
@@ -671,10 +678,9 @@ const MainBar = (() => {
       if (x.kind === 'rally' && a.id === 'home') return HomePage.show(x.id);
       if (x.kind === 'champ' && x.rally && a.id === 'standings') return RallyResults.open({ page: 'championship' });
       if (['rally', 'book', 'class'].includes(x.kind)) {
-        await to({ tab: 'database', sub: x.e });
-        const item = await fresh();
-        if (item) openForm(x.e, item);
-        return;
+        if (x.kind === 'rally') return RallySetup.open({ eventId: x.id });
+        await RallySetup.open({ sub: x.kind === 'book' ? 'rulebooks' : 'classes' });
+        return clickEdit(x.id);
       }
       if (x.kind === 'setting' && typeof settingsGo === 'function') {
         await to({ tab: 'settings' });
@@ -696,6 +702,7 @@ const MainBar = (() => {
           if (typeof champView !== 'undefined') champView.id = x.id;
           return to({ tab: 'database', sub: 'results', resultsSub: 'champs' });
         }
+        if (typeof RallySetup !== 'undefined') return RallySetup.open({ sub: 'championships', champId: x.id });
         await to({ tab: 'setup', setupSub: 'championships' });
         return clickEdit(x.id);
       }
@@ -741,6 +748,10 @@ const MainBar = (() => {
       if (id.startsWith('add:')) {
         const e = id.slice(4);
         if (!(await leave())) return;
+        if (e === 'rulebooks') {
+          await RallySetup.open({ sub: 'rulebooks' });
+          return (document.querySelector('#view [data-do="book-new"]') as HTMLElement | null)?.click();
+        }
         Object.assign(state, e === 'racesetups' ? { tab: 'setup', setupSub: 'setups' } : { tab: 'database', sub: e });
         await render();
         if (typeof openForm === 'function') openForm(e, null);

@@ -264,12 +264,11 @@ const HomePageLib = (function (root: any) {
     clearTimeout(custom.timer);
     const got = await load();
     if (mine !== drawing || state.tab !== 'home') return;
-    // a fresh install gets the setup guide instead, until it is finished or skipped
+    // a fresh install gets the setup guide instead, until it is finished or skipped; started again it comes back, also with rallies
     if (
       typeof SetupWizard !== 'undefined' &&
-      !got.data.events.length &&
       !HallControl.session() &&
-      SetupWizard.shouldShow(state.settings, { setups: got.setups })
+      SetupWizard.shouldShow(state.settings, { setups: got.setups + got.data.events.length })
     ) {
       // prettier-ignore
       page = null;
@@ -519,18 +518,10 @@ const HomePageLib = (function (root: any) {
     Object.assign(state, { tab: 'database', sub });
     await again();
   };
-  async function openEvent(id: string) {
-    await goRecords('events');
-    const rec = (await api.list('events' as SF.Entity)).find((x: Rec) => x.id === id);
-    if (rec) openForm('events', rec);
-  }
-  // ---- a new rally: the form of the Database with what is known filled in ----
-  const evening = () => new Date(`${today()}T19:00`).getTime();
+  const openEvent = (id: string) => RallySetup.open({ eventId: id });
+  // ---- a new rally: the wizard of Rally Setup, with what is known filled in ----
   const stageRefs = (ids: string[]) => ids.map((id, i) => ({ ...RallyRecords.stageOf(data!.stages.find(s => s.id === id) as unknown as Rec, i + 1), id })); // prettier-ignore
-  async function newRally(preset: Rec = {}) {
-    await goRecords('events');
-    openForm('events', null, { date: today(), startWall: evening(), rulebookId: RallyRecords.DEFAULT_ID, ...preset });
-  }
+  const newRally = (from?: Rec) => RallySetup.make(from);
   const freshEntry = (e: SF.RallyEntry, i: number): SF.RallyEntry => ({
     ...e,
     entryId: `e${i + 1}`,
@@ -546,10 +537,7 @@ const HomePageLib = (function (root: any) {
     }
     const all: Rec[] = await api.list('events' as SF.Entity),
       last = copied && all.find(x => x.id === copied!.eventId);
-    if (id === 'copy' && last) {
-      const { event } = RallyRecords.eventOf(last, {});
-      return newRally({ name: event.name, stages: event.stages, classes: event.classes, entries: event.entries.map(freshEntry), overrides: event.overrides, rulebookId: event.rulebookId, ...(last.venue ? { venue: last.venue } : {}) }); // prettier-ignore
-    }
+    if (id === 'copy' && last) return newRally(last);
     if (id === 'round') await round(last || null);
   }
   // the next round of the championship: its roster as entries, each with the car (and number) of the last rally. The rally is saved at once: the round
@@ -653,7 +641,7 @@ const HomePageLib = (function (root: any) {
     if (go === 'live') void api.liveOpen();
     else if (go === 'event') void (data?.scene ? openEvent(data.scene.event.id) : newRally());
     else if (go === 'newrally') void newRally();
-    else if (go === 'rulebook') void goRecords('rulebooks');
+    else if (go === 'rulebook') void RallySetup.open({ sub: 'rulebooks' });
     else if (go === 'rotation') void rotation();
     else if (go === 'desk' || go === 'stagetest') {
       Object.assign(state, { tab: 'settings', settingsSub: 'hardware', hwSub: go === 'desk' ? 'desk' : 'test' });

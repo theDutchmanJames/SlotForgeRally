@@ -472,8 +472,8 @@ ok(
     idx.includes('padui.js')
 );
 ok(
-  'App Settings has a Race Director page, after App Theme (2.4.0, Settings Hub: in Race night, after Timing Hardware)',
-  /\['hardware','TimingHardware'(,'\w+')?\],\['director','RaceDirector'(,'\w+')?\]/.test(require('./source.cjs').flat(app)) &&
+  'App Settings has a Rally Director page, after App Theme (2.4.0, Settings Hub: in Race night, after Timing Hardware)',
+  /\['hardware','TimingHardware'(,'\w+')?\],\['director','RallyDirector'(,'\w+')?\]/.test(require('./source.cjs').flat(app)) &&
     app.includes('renderPadSettings(')
 );
 {

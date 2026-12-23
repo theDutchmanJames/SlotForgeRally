@@ -193,8 +193,23 @@ if (!process.versions.electron) {
         await has('#homegrid', 'Last rally', 'Countdown', 'At a glance');
         await shots('4-none', [1600, 900]);
         await click('[data-ready="club"]');
-        await until(() => run(`return state.tab==='database'&&state.sub==='events'&&!!document.querySelector('#view form,dialog[open] form');`), 'the form of a new rally'); // prettier-ignore
-        await run(`if(typeof closeForm==='function')closeForm();`);
+        const wizard = async (name: string) => {
+          await until(() => run(`return state.tab==='setup'&&!!document.querySelector('.ru-wizard');`), 'the wizard of a new rally');
+          await has('.ru-wizard', name, 'Step 1 of');
+          await run(`document.querySelector('.ru-wizard [data-do="close"]').click();`);
+          await until(() => run(`return !document.querySelector('.ru-wizard');`), 'the wizard is closed');
+        };
+        await wizard('Club night');
+        await home();
+        await click('[data-ready="copy"]');
+        await wizard('Club Night 2 (copy)');
+        await home();
+        await click('[data-hdo="newrally"]');
+        await wizard('New rally');
+        // the setup guide that is started again is on Home, although there are rallies
+        await run(`state.settings=await api.setSettings({setupGuide:{step:0}});state.tab='home';await render();`);
+        await there('#view .wz-welcome');
+        await run(`state.settings=await api.setSettings({setupGuide:'skipped'});`);
         await home();
         const before = (await run(`return (await api.list('events')).length;`)) as number;
         await click('[data-ready="round"]');

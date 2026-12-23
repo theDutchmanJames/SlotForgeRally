@@ -46,6 +46,9 @@ function port(o: Any, usb: [number, number] = [0x2341, 0x42]) {
   });
   return made;
 }
+const benches: Any[] = [];
+// (a check that fails leaves its boards open, and their timers would keep this file running until the time limit of the suite)
+test.after(() => Promise.all(benches.map(b => b.boards.closeAll())));
 function bench(ports: Any[], settings: Any = {}) {
   const b: Any = { settings, ports };
   b.boards = RB.create({
@@ -54,6 +57,7 @@ function bench(ports: Any[], settings: Any = {}) {
     ports: async () => ports.filter(x => x.plugged).map(x => x.port),
     stages: () => STAGES
   });
+  benches.push(b);
   D.unregister('board');
   D.register(b.boards.kind);
   b.get = (id: string) => D.get(id);
@@ -184,8 +188,9 @@ test('through the registry: two stages on two boards, crossings and the lights b
   pa.sim.beam(2, 'start', true);
   pb.sim.beam(1, 'split1', true);
   await until(() => got.filter(x => x.role).length === 2, 'the crossings');
+  // (two boards have no order between them: each crossing has the time of its own board)
   assert.deepEqual(
-    got.filter(x => x.role).map(({ tUs, ...c }) => c),
+    got.filter(x => x.role).map(({ tUs, ...c }) => c).sort((x, y) => x.stage - y.stage), // prettier-ignore
     [
       { stage: 2, role: 'start', source: 'board:A' },
       { stage: 5, role: 'split1', source: 'board:B' }

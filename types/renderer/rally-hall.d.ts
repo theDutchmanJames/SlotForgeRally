@@ -28,6 +28,8 @@ declare namespace SF {
     event: RallyEvent;
     rulebook: unknown;
     audit: RallyAuditEntry[];
+    /** the service stops, all of them; left out: they stay as they are */
+    service?: RallyServiceRow[];
   }
   interface HallRunSave {
     saveKey: string;
