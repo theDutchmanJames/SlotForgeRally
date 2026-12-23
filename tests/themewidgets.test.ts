@@ -1,10 +1,7 @@
-// (2026-12) The widget themes made their own: Night Race neon glass, Heritage the official programme, Endurance's clock, stints and tags, and
-// Grand Prix TV's styling cues. The widget they brought (Gap Line; SlotForge Rally: the Endurance Clock and the Stint Timeline are gone) works in every theme; the touches and the
-// marks the themes read (the leader's row, the pit state, the class colour, the place-change flash, the stopwatch's seconds) are tested here.
+// (2026-12) The widget themes made their own: Night Race neon glass, Heritage the official programme, Endurance's clock, and
+// Grand Prix TV's styling cues: the touches are tested here.
 const assert = require('assert/strict');
 const W = require('../renderer/widgets'),
-  P = require('../renderer/widgetpreview'),
-  T = require('../renderer/timing'),
   WT = require('../renderer/widgetthemes');
 let checks = 0;
 const ok = (name: string, cond: unknown) => {
@@ -12,79 +9,16 @@ const ok = (name: string, cond: unknown) => {
   checks++;
   console.log('ok   ' + name);
 };
-const run = (type: string, opt: Record<string, unknown> = {}, setup: Record<string, unknown> | null = null) => {
-  const base = W.newWidget(type, 0, 0, 0),
-    w = { ...base, opt: { ...(base.opt || {}), ...opt } },
-    S = P.state(w);
-  if (setup) S.setup = { ...S.setup, ...setup };
-  return T.content(w, S).html as string;
-};
 const keys = (type: string, theme: string, extra: Record<string, unknown> = {}) =>
   WT.extrasOf({ type, lane: 0, ...extra }, { widgetTheme: theme })
     .filter((x: { on: boolean }) => x.on)
     .map((x: { key: string }) => x.key);
 
-// ---- the new widgets, in the right folders
-ok('Gap Line is a widget for the whole race, in Position and Progress; the Endurance Clock and the Stint Timeline are gone', !!W.def('gapline') && !W.def('gapline').perLane && W.def('gapline').group === 'Position and Progress' && !W.def('enduroclock') && !W.def('stints'));
-
-// ---- the Gap Line
-const gl = run('gapline');
-ok('the Gap Line places every car on the line, the leader first and marked', /^<span class="gpl"><i class="gpl-line"><\/i><span class="gpl-d gpl-lead" style="left:3%/.test(gl) && (gl.match(/class="gpl-d/g) || []).length === 8);
-ok('...two cars close together are a battle, with their gap', /class="gpl-b"[^>]*><small>\d+\.\d{3}<\/small>/.test(gl));
-ok('...no battles when the setting is 0', !/gpl-b/.test(run('gapline', { battle: 0 })));
-ok('...the names can be codes', /<b>[A-Z0-9]{1,3}<\/b>/.test(run('gapline', { code: true })));
-
 // ---- the touches of the themes
 ok('Night Race (the neon HUD on glass): cut corners, the neon edge, the diamond, glow on a position', keys('position', 'nightrace').join() === 'cut,tubes,diamond,glow');
-ok('Heritage: the printed sheet and the typewriter figures on every widget, the pennant on the race info, the enamel lights (the stopwatch is gone)', keys('lastlap', 'heritage').join() === 'frame,sheet,typewriter' && keys('info', 'heritage').includes('pennant') && !keys('clock', 'heritage').includes('stopwatch') && keys('lights', 'heritage').includes('enamel'));
-ok('Endurance: the pit tags on a name; the door-number plate is off to begin with', keys('name', 'endurance').join() === 'italic,plate,tags' && keys('name', 'endurance', { themeExtras: { door: true } }).includes('door'));
-ok('...the class band on the position, off to begin with', !keys('position', 'endurance').includes('classband') && keys('position', 'endurance', { themeExtras: { classband: true } }).includes('classband'));
-ok('Grand Prix TV: the logo tile, the banner wipe, the place flash and the glass blur', keys('logo', 'grandprix').includes('logo') && keys('rcbanner', 'grandprix').includes('wipe') && ['flash', 'blur'].every(k => keys('gap', 'grandprix').includes(k)));
-
-// ---- what decorate marks for the themes
-const el = () => {
-  const data: Record<string, string> = {},
-    style: Record<string, string> = {};
-  return { dataset: data, classList: { contains: (c: string) => c === 'wt' }, style: { setProperty: (k: string, v: string) => (style[k] = v) }, _style: style };
-};
-const leader = { laps: [1, 2], blockAt: null, outlap: false, classColor: '#d8a21a' },
-  pitted = { laps: [1], blockAt: 1000, outlap: false },
-  outlap = { laps: [1], blockAt: null, outlap: true };
-const cars = [leader, pitted, outlap];
-const S = { carByLane: (l: number) => cars[l] || null, rowOf: (c: unknown) => ({ pos: cars.indexOf(c as never) + 1 }) };
-const a = el(),
-  b = el(),
-  c = el(),
-  clock = el();
-WT.decorate(
-  [
-    { w: { type: 'name', lane: 0 }, el: a, val: { textContent: 'Sven' } },
-    { w: { type: 'name', lane: 1 }, el: b, val: { textContent: 'Kim' } },
-    { w: { type: 'name', lane: 2 }, el: c, val: { textContent: 'Lisa' } },
-    { w: { type: 'clock', lane: null }, el: clock, val: { textContent: '02:32.5' } }
-  ],
-  S
-);
-ok("the leader's row is marked on every widget of its lane", a.dataset.wtLeadrow === '1' && !b.dataset.wtLeadrow);
-ok('...the pit state: in the pits, on the out lap', b.dataset.wtPit === 'in' && c.dataset.wtPit === 'out' && !a.dataset.wtPit);
-ok('...the class colour of the car (Multi-Class)', a.dataset.wtClass === '1' && a._style['--wt-class'] === '#d8a21a' && !b.dataset.wtClass);
-// the place-change flash: a car that gains a place when it crosses the line flashes up, the one it passed flashes down
-const p1 = { laps: [1] },
-  p2 = { laps: [1] };
-let order = [p1, p2];
-const S2 = { carByLane: (l: number) => [p1, p2][l], rowOf: (x: unknown) => ({ pos: order.indexOf(x as never) + 1 }) };
-const e1 = el(),
-  e2 = el();
-const nodes = [
-  { w: { type: 'position', lane: 0 }, el: e1, val: { textContent: '1' } },
-  { w: { type: 'position', lane: 1 }, el: e2, val: { textContent: '2' } }
-];
-WT.decorate(nodes, S2);
-ok('no flash before anything changed', !e1.dataset.wtFlash && !e2.dataset.wtFlash);
-p2.laps.push(2); // (only the car that passes crosses the line: the car it passed flashes at once too)
-order = [p2, p1];
-WT.decorate(nodes, S2);
-ok('...a place gained flashes up, a place lost flashes down', e2.dataset.wtFlash === 'up' && e1.dataset.wtFlash === 'down');
+ok('Endurance: the plate on a name; the door-number plate is off to begin with', keys('name', 'endurance').join() === 'italic,plate' && keys('name', 'endurance', { themeExtras: { door: true } }).includes('door'));
+ok('Heritage: the printed sheet and the typewriter figures on every widget', keys('lastlap', 'heritage').join() === 'frame,sheet,typewriter');
+ok('Grand Prix TV: the logo tile and the glass blur', keys('logo', 'grandprix').includes('logo') && keys('gap', 'grandprix').includes('blur'));
 
 // ---- the start lights, flag and race clock of each theme (2026-12): a widget without a style of its own takes its theme's
 ok("each theme's own style: Grand Prix TV the gantry, Endurance the LED beam, Heritage the enamel board, Night Race the neon gate; Classic keeps Original", W.lightStyleIn({}, 'grandprix') === 'gantry' && W.lightStyleIn({}, 'endurance') === 'ledbeam' && W.lightStyleIn({ lightStyle: 'theme' }, 'heritage') === 'enamel' && W.lightStyleIn({}, 'nightrace') === 'neongate' && W.lightStyleIn({}, '') === 'classic' && W.lightStyleIn({ lightStyle: 'theme' }, '') === 'classic');
@@ -109,14 +43,4 @@ ok('the flooded glass flag: one big word for each state, its call under it', /fl
 const nr = (more: Record<string, unknown>, remaining = true) => W.clockHtml({ type: 'clock', opt: { style: 'trail' } }, '04:51.2', 'running', remaining, more);
 ok('the light trail clock: big figures and the race as a trail; the laps without a time limit; magenta at the very end', /ck-nr"/.test(nr({ share: 0.25 })) && /width:25%/.test(nr({ share: 0.25 })) && /Time left/.test(nr({})) && !/ck-nr-bar/.test(nr({})) && /Lap 3 \/ 10/.test(nr({ lap: 3, laps: 10 }, false)) && /width:20%/.test(nr({ lap: 3, laps: 10 }, false)) && /ck-nr ck-final/.test(nr({ final: true })) && /width:100%/.test(W.clockHtml({ type: 'clock', opt: { style: 'trail' } }, '04:51.2', 'finished', false, { lap: 10, laps: 10 })));
 
-// ---- (2026-12) the tyres and the weather of the themes (Grand Prix TV and Classic keep the standard tyre)
-const WxW = require('../renderer/weatherwidgets.js');
-ok('the theme tyres: the Endurance wheel, the Heritage tag, the Night Race hexagon; Grand Prix TV and Classic the standard one', WxW.tyreSvg('S', 'x', '') === WxW.tyreSvg('S', 'x', 'grandprix') && /twe-t/.test(WxW.tyreSvg('S', 'x', 'endurance')) && /SOFT/.test(WxW.tyreSvg('S', 'x', 'heritage')) && /<polygon/.test(WxW.tyreSvg('INT', 'x', 'nightrace')) && />I</.test(WxW.tyreSvg('INT', 'x', 'nightrace')));
-ok('...and the weather of every theme', ['grandprix', 'endurance', 'heritage', 'nightrace'].every(t => ['dry', 'cloudy', 'wet', 'clearing'].every(st => WxW.stateSvg(st, 'x', t) !== WxW.stateSvg(st, 'x', ''))) && /CLEARING/.test(WxW.stateSvg('clearing', 'x', 'endurance')));
-ok('...a picture set still wins', /<img/.test(WxW.icon('tyre', 'S', { S: 'a.png' }, 0, true, 'endurance')) && /<img/.test(WxW.icon('state', 'wet', { wet: 'w.png' }, 0, true, 'nightrace')));
-const Tyw = require('../renderer/tyrewidgets.js');
-const tyRow = { code: 'S', icon: 'S', shown: 60, level: 'ok', life: 60 };
-ok('...the tyre cells of the leaderboard and Tyre Life use the theme tyre too', /twe-t/.test(Tyw.cellHtml(tyRow, 'endurance')) && !/twe-t/.test(Tyw.cellHtml(tyRow)));
-const W2 = require('../renderer/widgets.js');
-ok('...an empty tank is low in a theme fuel bar, even with the warning level at 0', /fz-low[^>]*>.*fz-call">BOX</.test(W2.fuelHtml(0, 100, { mode: 'bar', lowAt: 0 }, { theme: 'grandprix' })));
 console.log(`THEME WIDGETS PASSED: ${checks} checks`);

@@ -14,22 +14,17 @@ const g = globalThis as Record<string, any>; // any: the globals of the page
 g.Widgets = W;
 const box = () => ({ style: { cssText: '', display: '', setProperty() {} }, className: '', appendChild() {}, setAttribute() {}, classList: { add() {}, remove() {} } }); // prettier-ignore
 g.document = { createElement: box };
-const mounted = (type: string, o = {}) => V.mount(box(), W.newWidget(type, 0, 0, 0), W.defaultLayout(), o).el.style.display;
+const mounted = (type: string, o = {}) => V.mount(box(), W.newWidget(type, 0, 0, 0), { widgets: [] }, o).el.style.display;
 const editor = code('renderer/editor.js'),
   cut = (from: string, to: string) => editor.slice(editor.indexOf(from), editor.indexOf(to));
-
-test('before the rally widgets are there (the lap race itself) nothing is hidden', () => {
-  assert.equal(mounted('fuel'), '');
-});
 
 test('a rally: a lap-race widget is a box in the editor and nothing on a screen; a widget of a rally stays', () => {
   RW.register(W);
   A.register(W);
-  const old = W.REGISTRY.filter((d: SF.WidgetKind) => d.palette === false).map((d: SF.WidgetKind) => d.type);
+  const old = W.REGISTRY.filter((d: SF.WidgetKind) => d.gone).map((d: SF.WidgetKind) => d.type);
   assert(old.includes('fuel') && !old.includes('laptime'), 'the kinds that a rally does not have');
   for (const type of old) assert.equal(mounted(type), 'none', type);
   assert.equal(mounted('laptime'), '');
-  assert.equal(mounted('fuel', { onButton: () => {} }), '', 'the screen of a lap race itself still shows it');
   const page = vm.createContext({
     Widgets: W,
     RallyAdapt: A,
@@ -53,7 +48,7 @@ test('a chart with the Live Track of a lap race: the box in the editor, and on a
   assert.equal(page.notInRally(def, { ...chart, opt: {} }), false);
   assert.equal(page.notInRally(def), false);
   // on a screen: hidden from the first drawing, and back when the design gets another kind
-  const n = V.mount(box(), chart, W.defaultLayout(), {});
+  const n = V.mount(box(), chart, { widgets: [] }, {});
   V.fit(n, { gone: true });
   assert.equal(n.el.style.display, 'none');
   try { V.fit(n, {}); } catch { /* (no page here to measure in) */ } // prettier-ignore

@@ -197,7 +197,6 @@ const E = (n: number) => Array.from({ length: n }, (_, i) => ({ lane: i, driverI
   ok('...a name with an & or a < in it is compared as typed', rule('Tom &amp; Jerry', '=', 'Tom & Jerry') && rule('A &lt; B', '=', 'A < B') && !rule('Tom &amp; Jerry', '=', 'Tom'));
   ok('...a decimal comma in the rule works ("2,5")', rule('3', '>', '2,5') && rule('2.5', '=', '2,5'));
   ok('...two texts that start with a number are texts ("2 Fast" is not "2 Furious"), and text with "<" is never true', !rule('2 Fast', '=', '2 Furious') && rule('2 Fast', '=', '2 fast') && !rule('Alex', '<', '5'));
-  ok('the heat list writes a time like everything else (59.999 s carried to the minute: 1:00.000)', W.heatListHtml({ idx: 1, by: 'time', list: [{ name: 'Heat 1', drivers: [{ lane: 0, name: 'A' }], rows: [{ pos: 1, name: 'A', tm: 59999.6, fin: 1 }] }, { name: 'Heat 2', drivers: [], rows: [] }] }, 'running', { detail: 'winner' }).includes('1:00.000'));
 }
 
 // ---- later finds of the audit ----

@@ -17,9 +17,6 @@ const WidgetDesignLib = (function (root: any) {
     'sector1',
     'sector2',
     'sector3',
-    'bestsector1',
-    'bestsector2',
-    'bestsector3',
     'avglap',
     'medlap',
     'recordlap',
@@ -28,27 +25,14 @@ const WidgetDesignLib = (function (root: any) {
     'gap',
     'totaltime',
     'lap',
-    'racelaps',
     'lapstogo',
     'position',
-    'fuel',
-    'tyrelife',
     'speed',
     'distleft',
     'clock',
     'champpoints',
-    'classpoints',
     'classposition',
-    'classgap',
-    'classbest',
-    'aiolane',
-    'aiotiming',
-    'aiodriver',
-    'aiorace',
-    'aiohead',
-    'aiosectors',
-    'aiobestsectors',
-    'aiosectortower'
+    'classgap'
   ]);
   function formatOptions(raw: any = {}) {
     // any: a number format as stored or as the form gives it (each field is checked here)
@@ -103,7 +87,7 @@ const WidgetDesignLib = (function (root: any) {
     const val = el.querySelector(':scope > .lw-val');
     if (!val) return;
     if (w.numberFormat)
-      for (const node of [val, ...val.querySelectorAll('.lli,.aio-cell:not(.aio-place)>b')]) {
+      for (const node of [val, ...val.querySelectorAll('.lli')]) {
         if (!node.children.length) continue;
         for (const child of [...node.childNodes])
           if (child.nodeType === 3 && formatValue(child.textContent, w.numberFormat) !== null) {
@@ -113,16 +97,7 @@ const WidgetDesignLib = (function (root: any) {
             child.replaceWith(span);
           }
       }
-    const targets = [
-      val,
-      ...val.querySelectorAll(
-        '.wd-reading,.record-value,.lli,.llt,.aio-fact b,.aio-cell:not(.aio-place)>b,.ftxt,.fnum,.fg-value,.twpct,.twvalue,.psp'
-      )
-    ];
-    // (the unit of a cell is an element of its own: hidden or below the number as the format says)
-    if (w.numberFormat)
-      for (const unit of val.querySelectorAll('.aio-unit'))
-        unit.style.display = w.numberFormat.units === 'hidden' ? 'none' : w.numberFormat.units === 'below' ? 'block' : '';
+    const targets = [val, ...val.querySelectorAll('.wd-reading,.record-value,.lli,.llt,.psp')];
     for (const node of targets) {
       const old = formatted.get(node),
         unchanged = old && node.innerHTML === old.html;
@@ -139,21 +114,8 @@ const WidgetDesignLib = (function (root: any) {
       formatted.set(node, { source, html: node.innerHTML });
     }
   }
-  const FIELDS = [
-    ['fuelpct', 'Fuel remaining (%)', 'number'],
-    ['tyrelife', 'Tyre remaining (%)', 'number'],
-    ['penpoints', 'Penalty points', 'number'],
-    ['damage', 'Damage points', 'number'],
-    ['position', 'Position', 'number'],
-    ['laps', 'Completed laps', 'number'],
-    ['last', 'Last lap (seconds)', 'number'],
-    ['best', 'Best lap (seconds)', 'number'],
-    ['pacedelta', 'Pace difference (%)', 'number'],
-    ['pending', 'Unserved pit penalties', 'number'],
-    ['inpit', 'In pits', 'boolean'],
-    ['driverstatus', 'Driver status', 'text'],
-    ['flag', 'Race flag / state', 'text']
-  ];
+  /** what a colour rule can look at: the values of the rally (rallyadapt.ts register) */
+  const FIELDS: string[][] = [];
   const OPS = [
     ['lt', 'Less than'],
     ['lte', 'At most'],
@@ -168,10 +130,11 @@ const WidgetDesignLib = (function (root: any) {
     ['accent', 'Accent stripe'],
     ['background', 'Background']
   ];
+  const typeOf = (field: string) => FIELDS.find(f => f[0] === field)?.[2] || '';
   function cleanRules(raw: unknown) {
     return (Array.isArray(raw) ? raw : [])
       .slice(0, 12)
-      .filter(r => r && FIELDS.some(f => f[0] === r.field))
+      .filter(r => r && /^[a-z]\w*$/i.test(String(r.field))) // (a value of the lap race stays with its widget and never matches)
       .map(r => ({
         field: r.field,
         op: OPS.some(o => o[0] === r.op) ? r.op : 'lt',
@@ -186,7 +149,7 @@ const WidgetDesignLib = (function (root: any) {
     for (let index = 0; index < rules.length; index++) {
       const r = rules[index],
         v = values[r.field],
-        type = FIELDS.find(f => f[0] === r.field)![2];
+        type = typeOf(r.field);
       if (!r.enabled || v == null) continue;
       let matches = false;
       if (type === 'number' && finite(v) && finite(r.value)) {
@@ -478,33 +441,18 @@ const WidgetDesignLib = (function (root: any) {
         '<div class="row"><button class="btn" data-wd-action="save-style">Save new style</button><button class="btn" data-wd-action="apply-style">Apply copy</button><button class="btn" data-wd-action="link-style">Apply & link</button></div><details class="wd-style-tools"><summary>Manage saved styles</summary><div class="row"><button class="btn" data-wd-action="rename-style">Rename selected style</button><button class="btn" data-wd-action="update-style">Update linked widgets</button><button class="btn" data-wd-action="detach-style">Unlink selection</button><button class="btn danger" data-wd-action="delete-style">Delete style</button><button class="btn" data-wd-action="export-style">Export style</button><label class="btn">Import style<input type="file" data-wd-import accept=".json" hidden></label></div></details>' +
         `<p class="muted hint">${w.appearanceStyle ? 'Linked to a saved style. Updating that style replaces the appearance of every linked widget in this layout.' : 'Apply a copy for independent editing, or link for shared updates.'} A style holds the whole look: theme, background, border, stripe, shape, fonts and text, glow, effects and slant, and for a widget of the same kind its own colours and style. Never content, picture sets, row designs, number formats, rules, lanes or position. They travel with this layout when exported. Export a style separately to reuse it in another layout. Deleting a style keeps its widgets looking the same.</p>`,
       rules:
-        '<p class="muted hint">First matching enabled rule wins, from top to bottom. Put urgent thresholds first. These override ongoing state colours; Lap Highlights still pulse above them. Missing values never match. Fuel and tyre rules need their system enabled; recorded points remain available.</p>' +
+        '<p class="muted hint">First matching enabled rule wins, from top to bottom. Put urgent thresholds first. These override ongoing state colours; Stage highlights still pulse above them. Missing values never match.</p>' +
         r
           .map(
             (rule, i) =>
-              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, FIELDS))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, FIELDS.find(f => f[0] === rule.field)![2] === 'number' ? OPS : [['eq', 'Equals']]))}${field(
+              `<fieldset class="wd-rule"><legend>Rule ${i + 1}</legend>${field('Enabled', `<input type="checkbox" data-wd-rule="${i}" data-key="enabled" ${rule.enabled ? 'checked' : ''}>`)}${field('When', select(`data-wd-rule="${i}" data-key="field"`, rule.field, typeOf(rule.field) ? FIELDS : [[rule.field, `${rule.field} (not in Rally)`], ...FIELDS]))}${field('Comparison', select(`data-wd-rule="${i}" data-key="op"`, rule.op, typeOf(rule.field) === 'number' ? OPS : [['eq', 'Equals']]))}${field(
                 'Value',
-                rule.field === 'inpit'
+                typeOf(rule.field) === 'boolean'
                   ? select(`data-wd-rule="${i}" data-key="value"`, rule.value, [
                       ['true', 'Yes'],
                       ['false', 'No']
                     ])
-                  : rule.field === 'driverstatus'
-                    ? select(
-                        `data-wd-rule="${i}" data-key="value"`,
-                        rule.value,
-                        ['Ready', 'On track', 'In pits', 'Paused', 'Finished', 'Retired', 'Disqualified', 'Virtual replay'].map(v => [v, v])
-                      )
-                    : rule.field === 'flag'
-                      ? select(
-                          `data-wd-rule="${i}" data-key="value"`,
-                          rule.value,
-                          ['Racing', 'Yellow flag', 'Red flag', 'Finished', 'Ready', 'Paused', 'Countdown', 'Heat finished'].map(v => [
-                            v,
-                            v
-                          ])
-                        )
-                      : `<input data-wd-rule="${i}" data-key="value" type="number" step="any" value="${esc(rule.value)}">`
+                  : `<input data-wd-rule="${i}" data-key="value" type="${typeOf(rule.field) === 'number' ? 'number' : 'text'}" step="any" value="${esc(rule.value)}">`
               )}${field('Apply colour to', select(`data-wd-rule="${i}" data-key="target"`, rule.target, TARGETS))}${field('Colour', `<input type="color" data-wd-rule="${i}" data-key="color" value="${rule.color}">`)}<div class="row"><button class="btn" data-wd-action="rule-up" data-index="${i}" ${!i ? 'disabled' : ''}>Move up</button><button class="btn" data-wd-action="rule-down" data-index="${i}" ${i === r.length - 1 ? 'disabled' : ''}>Move down</button><button class="btn" data-wd-action="rule-preview" data-index="${i}">Preview colour</button><button class="btn" data-wd-action="rule-delete" data-index="${i}">Remove</button></div></fieldset>`
           )
           .join('') +
@@ -522,8 +470,8 @@ const WidgetDesignLib = (function (root: any) {
       if (!r) return false;
       (r as Record<string, unknown>)[t.dataset.key!] = t.type === 'checkbox' ? t.checked : t.value;
       if (t.dataset.key === 'field') {
-        r.op = FIELDS.find(f => f[0] === r.field)![2] === 'number' ? 'lt' : 'eq';
-        r.value = r.field === 'inpit' ? 'true' : r.field === 'driverstatus' ? 'Finished' : r.field === 'flag' ? 'Red flag' : '20';
+        r.op = typeOf(r.field) === 'number' ? 'lt' : 'eq';
+        r.value = typeOf(r.field) === 'boolean' ? 'true' : r.op === 'lt' ? '20' : '';
       }
       w.designRules = cleanRules(rules);
       return true;
@@ -554,7 +502,7 @@ const WidgetDesignLib = (function (root: any) {
       for (const w of sel) {
         const r = cleanRules(w.designRules);
         if (name === 'rule-add' && r.length < 12)
-          r.push({ field: 'fuelpct', op: 'lt', value: '20', target: 'border', color: '#ffbd45', enabled: true });
+          r.push({ field: 'timeleft', op: 'lt', value: '20', target: 'border', color: '#ffbd45', enabled: true });
         if (name === 'rule-delete') r.splice(index, 1);
         const to = name === 'rule-up' ? index - 1 : name === 'rule-down' ? index + 1 : -1;
         if (to >= 0 && to < r.length) [r[index], r[to]] = [r[to], r[index]];

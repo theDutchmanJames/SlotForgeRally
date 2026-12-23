@@ -851,49 +851,14 @@ async function renderRowList(box: any) {
   };
 }
 
-// the layouts a lap race has without one of its own (a rally has none: its screens each name their layout)
-function lapCards(
-  card: (key: string, name: string, note: string, ratio: string, count: number, actions: string, builtIn: boolean) => string
-) {
-  return (
-    card(
-      'builtin:default2',
-      'Default layout, two lanes',
-      'Used when a race setup has none, on a track of two lanes',
-      '16:9',
-      Widgets.laneLayout(2).widgets.length,
-      '<button class="btn" data-copylanes="2">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default4',
-      'Default layout, four lanes',
-      'Used when a race setup has none, on a track of three or four lanes',
-      '16:9',
-      Widgets.laneLayout(4).widgets.length,
-      '<button class="btn" data-copylanes="4">Copy to edit</button>',
-      true
-    ) +
-    card(
-      'builtin:default',
-      'Default layout',
-      'Used when a race setup has none, on a track of five to eight lanes',
-      '16:9',
-      Widgets.defaultLayout().widgets.length,
-      '<button class="btn" id="copydef">Copy to edit</button>',
-      true
-    ) +
-    '</div>'
-  );
-}
 async function renderLayoutList(box: any) {
   // any: the page's box, or a test's stand-in (it is checked for querySelector)
   manager = null;
   // (a rally: the nine ready-made layouts are put in the list once: rallyeditor.ts)
-  const rally = typeof RallyEditor !== 'undefined' ? RallyEditor : null;
-  if (rally) await rally.seed(api, state.settings).catch((e: unknown) => console.error('The ready-made layouts:', e));
-  const layouts = rally ? rally.sorted(await EditorData.choices(api, 'layouts')) : await EditorData.choices(api, 'layouts'),
-    kind = rally ? String(state.layoutKind || '') : '';
+  const rally = RallyEditor;
+  await rally.seed(api, state.settings).catch((e: unknown) => console.error('The ready-made layouts:', e));
+  const layouts = rally.sorted(await EditorData.choices(api, 'layouts')),
+    kind = String(state.layoutKind || '');
   const prop = (l: SF.LayoutListItem) => `${l.ratioW}:${l.ratioH}`;
   // (2.4.0) every layout is a card with a sketch of its page: the boxes of its widgets, drawn once the layout is read (the list itself does not carry them)
   // (2.4.0, "Try It") usedId: the live screens that show the layout come in under it
@@ -910,10 +875,10 @@ async function renderLayoutList(box: any) {
   ) =>
     `<div class="card lcard"><div class="lsketch" style="aspect-ratio:${ratio.replace(':', ' / ')}" data-sketch="${esc(key)}"></div><div class="lbody"><h3>${esc(name)}${builtIn ? ' <span class="ltag">Built in</span>' : ''}${tags ? ' ' + tags : ''}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}<div class="lmeta"><span>${esc(ratio)}</span><span>${count} widgets</span></div>${usedId ? `<div class="lt-usedline" data-lt-used="${esc(usedId)}"></div>` : ''}</div><div class="lactions">${actions}</div></div>`;
   box.innerHTML =
-    `<div class="row"><button class="btn primary" id="newl">＋ New layout</button>${rally ? rally.listHead(layouts, kind) : ''}</div>
+    `<div class="row"><button class="btn primary" id="newl">＋ New layout</button>${rally.listHead(layouts, kind)}</div>
     <div class="lgrid">` +
     layouts
-      .filter((l: SF.LayoutListItem) => !kind || !rally || rally.kindOf(l) === kind)
+      .filter((l: SF.LayoutListItem) => !kind || rally.kindOf(l) === kind)
       .map((l: SF.LayoutListItem) =>
         card(
           l.id,
@@ -923,18 +888,18 @@ async function renderLayoutList(box: any) {
           l.widgetCount ?? (l.widgets || []).length,
           `<button class="btn" data-try="${esc(l.id)}" title="Open it and play a sample">Try it</button> <button class="btn" data-edit="${esc(l.id)}">Edit</button> <button class="btn" data-dup="${esc(l.id)}">Duplicate</button> <button class="btn danger" data-del="${esc(l.id)}">Delete</button>`,
           false,
-          rally?.isRally(l) && (l as { scope?: string }).scope ? '' : l.id,
-          rally ? rally.tags(l) : ''
+          rally.isRally(l) && (l as { scope?: string }).scope ? '' : l.id,
+          rally.tags(l)
         )
       )
       .join('') +
-    (rally ? '</div>' : lapCards(card));
+    '</div>';
   // the sketches: the widgets of each layout as boxes on its page
   const sketch = (el: HTMLElement | null, l: any) => {
     // any: a layout record as read (getRecord) or a built-in layout, its widgets and proportions read with a fallback
     const ws = (l && l.widgets) || [];
     if (!el || !ws.length) return;
-    const W = Math.max(rally ? 1000 : 1, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
+    const W = Math.max(1000, ...ws.map((w: SF.Widget) => (Number(w.x) || 0) + (Number(w.w) || 0))),
       H = Math.max(
         1,
         ...ws.map((w: SF.Widget) => (Number(w.y) || 0) + (Number(w.h) || 0)),
@@ -944,14 +909,11 @@ async function renderLayoutList(box: any) {
       .slice(0, 120)
       .map(
         (w: SF.Widget) =>
-          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"${rally ? rally.sketch(w) : ''}></rect>`
+          `<rect x="${Number(w.x) || 0}" y="${Number(w.y) || 0}" width="${Math.max(1, Number(w.w) || 0)}" height="${Math.max(1, Number(w.h) || 0)}" rx="${W / 160}"${rally.sketch(w)}></rect>`
       )
       .join('')}</svg>`;
   };
   if (typeof document !== 'undefined' && box.querySelector) {
-    sketch(box.querySelector('[data-sketch="builtin:default2"]'), Widgets.laneLayout(2));
-    sketch(box.querySelector('[data-sketch="builtin:default4"]'), Widgets.laneLayout(4));
-    sketch(box.querySelector('[data-sketch="builtin:default"]'), Widgets.defaultLayout());
     if (api.getRecord)
       layouts.forEach((l: SF.LayoutListItem) =>
         Promise.resolve(api.getRecord!('layouts', l.id))
@@ -976,7 +938,7 @@ async function renderLayoutList(box: any) {
       dupStep: null,
       lastDup: null
     };
-    if (tryIt && typeof LayoutTry !== 'undefined') LayoutTry.start(state.editing, { fresh: true }); // (Try it: the editor opens playing)
+    if (tryIt) RallyEditor.start(state.editing); // (Try it: the editor opens playing)
     render();
   };
   box.onclick = async (ev: MouseEvent) => {
@@ -986,33 +948,11 @@ async function renderLayoutList(box: any) {
       state.layoutKind = b.dataset.rlFilter;
       return renderLayoutList(box);
     }
-    if (rally && b.dataset.rlRestore !== undefined) {
+    if (b.dataset.rlRestore !== undefined) {
       await rally.seed(api, state.settings, true);
       return renderLayoutList(box);
     }
-    if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [], ...(rally ? { scope: 'hall' } : {}) }, null);
-    if (b.dataset.copylanes) {
-      const d = Widgets.laneLayout(b.dataset.copylanes === '2' ? 2 : 4);
-      return open(
-        {
-          name: b.dataset.copylanes === '2' ? 'My two-lane layout' : 'My four-lane layout',
-          ratioW: d.ratioW,
-          ratioH: d.ratioH,
-          widgets: d.widgets,
-          guides: { v: [], h: [] },
-          laneColors: [],
-          widgetTheme: d.widgetTheme
-        },
-        null
-      );
-    }
-    if (b.id === 'copydef') {
-      const d = Widgets.defaultLayout();
-      return open(
-        { name: 'My layout', ratioW: d.ratioW, ratioH: d.ratioH, widgets: d.widgets, guides: { v: [], h: [] }, laneColors: [] },
-        null
-      );
-    }
+    if (b.id === 'newl') return open({ name: 'New layout', ratioW: 16, ratioH: 9, widgets: [], scope: 'hall' }, null);
     let l = layouts.find((x: SF.LayoutListItem) => x.id === (b.dataset.edit || b.dataset.dup || b.dataset.del || b.dataset.try));
     if (!l) return;
     if (b.dataset.edit || b.dataset.dup || b.dataset.try) {
@@ -1036,7 +976,7 @@ async function renderLayoutList(box: any) {
           laneColors: l.laneColors,
           ...Frame.pickLayout(l),
           ...Backdrop.pick(l),
-          ...(rally ? rally.pick(l) : {})
+          ...rally.pick(l)
         }),
         l.id,
         !!b.dataset.try
@@ -1054,7 +994,7 @@ async function renderLayoutList(box: any) {
           laneColors: l.laneColors,
           ...Frame.pickLayout(l),
           ...Backdrop.pick(l),
-          ...(rally ? rally.pick(l, true) : {})
+          ...rally.pick(l, true)
         })
       );
       renderLayoutList(box);
@@ -1078,21 +1018,18 @@ function themedDraft(ed: SF.LayoutEditing): SF.WidgetLayout {
 }
 function editorPreviewContext(ed: SF.LayoutEditing) {
   return {
-    chartPreviewTrack: (ed.previewTracks || []).find((t: SF.Track) => t.id === ed.previewTrackId),
     layout: ed.draft,
     rowDesigns: ed.rowDesigns || [],
     chartDesigns: ed.chartDesigns || [],
     imageSets: ed.imageSets || [],
     clubLogo: state.settings?.clubLogo || '',
-    ...(typeof RallyEditor !== 'undefined' && ed.draft.kind !== 'row' ? { rallyState: RallyEditor.shared(ed) } : {}), // (the sample rally; null: an old lap-race layout)
-    play: typeof LayoutTry !== 'undefined' ? LayoutTry.shared(ed) : null // (2.4.0, "Try It": the sample race on the canvas, when it plays)
+    ...(ed.draft.kind !== 'row' ? { rallyState: RallyEditor.shared(ed) } : {}) // (the sample rally)
   };
 }
 // a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
 // (also a chart whose design is the Live Track of a lap race: that is seen by the widget itself, not by its kind)
 const goneChart = (w?: SF.Widget) => !!w && RallyAdapt.gone(w, state.editing?.chartDesigns);
-const notInRally = (def?: SF.WidgetKind, w?: SF.Widget) =>
-  !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && (def.palette === false || goneChart(w));
+const notInRally = (def?: SF.WidgetKind, w?: SF.Widget) => !!def && (!!def.gone || goneChart(w));
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
   if (notInRally(def, w))
     return `<span class="lw-gone"><b>${esc(goneChart(w) ? 'Live Track' : def.label)}</b><small>not in Rally</small></span>`;
@@ -1107,25 +1044,17 @@ function widgetHtml(w: SF.Widget, sel: boolean, single: boolean, d: SF.WidgetLay
   const def = Widgets.def(w.type),
     row = d.kind === 'row',
     tiny = single && (w.w < TINY || w.h < TINY);
-  const rally = typeof RallyEditor !== 'undefined' && !row && RallyEditor.isRally(d);
-  const badge = rally
-    ? RallyEditor.badge(w)
-    : def.perLane && !row
-      ? `<span class="lw-lane">${w.follow ? 'Followed' : 'L' + ((w.lane as number) + 1)}</span>`
-      : ''; // (a lane of null counts as 0 here: L1)
+  const badge = row ? '' : RallyEditor.badge(w);
   const handles = single
     ? '<i class="h nw" data-h="nw"></i><i class="h ne" data-h="ne"></i><i class="h sw" data-h="sw"></i><i class="h se" data-h="se"></i>'
     : '';
-  // (2.4.0, "Try It") a lane the sample race does not have is faded; a custom text with a word it does not know is ringed
-  const tried = typeof LayoutTry !== 'undefined' && !row;
   return WidgetView.html(w, row ? themedDraft(state.editing!) : d, previewOf(def, w), {
     row,
     extraClass:
       (sel ? ' sel' : '') +
       (tiny ? ' tiny' : '') +
       (row ? ' flat' : '') +
-      (tried && LayoutTry.off(state.editing, w) ? ' lt-off' : '') +
-      ((tried && LayoutTry.bad(w)) || (rally && RallyEditor.amber(d, w)) ? ' lt-bad' : ''),
+      (!row && (LayoutTry.bad(w) || RallyEditor.amber(d, w)) ? ' lt-bad' : ''), // (a word that a text does not know, a widget that stays empty)
     attributes: `data-i="${d.widgets.indexOf(w)}"`,
     decoration: badge + handles
   });
@@ -1135,22 +1064,9 @@ function widgetHtml(w: SF.Widget, sel: boolean, single: boolean, d: SF.WidgetLay
 const setIn = (id: string | undefined, def: SF.WidgetKind) =>
   !!id &&
   (state.editing!.imageSets || []).some(
-    (r: SF.ImageSet) =>
-      r.id === id &&
-      ((def.type === 'fuel' && r.kind === 'fuel') ||
-        (def.type === 'flag' && r.kind === 'flag') ||
-        (def.type === 'lights' && r.kind === 'lights') ||
-        (def.type === 'avatar' && r.kind === 'avatars') ||
-        (def.type === 'tyre' && r.kind === 'tyres') ||
-        (def.type === 'wxforecast' && r.kind === 'weather') ||
-        (def.type === 'wxconditions' && r.kind === 'conditions'))
+    (r: SF.ImageSet) => r.id === id && ((def.type === 'flag' && r.kind === 'flag') || (def.type === 'avatar' && r.kind === 'avatars'))
   );
-const ownPictures = (w: SF.Widget) =>
-  w.type === 'fuel'
-    ? ((w.opt || {}).stepImages || []).some(Boolean)
-    : w.type === 'flag'
-      ? Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k])
-      : false;
+const ownPictures = (w: SF.Widget) => w.type === 'flag' && Widgets.FLAG_STATES.some(([k]) => (w.opt || {})['img_' + k]);
 
 // (2.4.0, "Editor Panels") the arrange tools as small pictures: a box against a line for Align, the box in a stack for Layer
 const ARR_SVG = (body: string) =>
@@ -1314,9 +1230,6 @@ function sideHtml() {
     return `<div class="field"><label>${label}</label><div class="inline"><input type="color" data-color="${key}" value="${esc(v || '#888888')}" aria-label="${label}">
       <label><input type="checkbox" data-theme="${key}" ${v === '' ? 'checked' : ''}> Theme default</label></div></div>`;
   };
-  const lane = common((w: SF.Widget) => w.lane),
-    follow = common((w: SF.Widget) => !!w.follow), // (2.5.2 Solo: the widget shows the lane the car is on; its own lane in every other race)
-    allLane = defs.every((d: SF.WidgetKind) => d.perLane) && !row;
   const size = common((w: SF.Widget) => w.textSize),
     tsize = common((w: SF.Widget) => w.titleSize),
     showT = common((w: SF.Widget) => w.showTitle !== false);
@@ -1345,14 +1258,12 @@ function sideHtml() {
         .join(
           ''
         )}</select>${d0.type === 'avatar' || (state.editing!.imageSets || []).some((r: SF.ImageSet) => r.kind === o.kind) ? '' : '<p class="muted">No sets yet. Make one under Customization > Picture sets.</p>'}${!setIn(v, d0) && sameType && ownPictures(w0) ? '<button class="btn" type="button" data-saveset="1">Save this widget\'s pictures as a set</button>' : ''}</div>`;
-    if (o.type === 'team')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The team of the lane</option>${(state.editing!.teams || []).map((t: SF.Team) => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name || '(unnamed)')}</option>`).join('')}</select><span class="muted hint">A team of the lane is the team you chose on the Home tab. Choose a team from the database to always show that team.</span></div>`;
     if (o.type === 'chartdesign')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p>${(state.editing!.chartDesigns || []).find((c: SF.ChartDesign) => c.id === v)?.style === 'track' ? `<label for="chart-preview-track">Preview track (editor only)</label><select id="chart-preview-track" data-chart-preview><option value="">Sample oval</option>${(state.editing!.previewTracks || []).map((t: SF.Track) => `<option value="${esc(t.id)}"${t.id === state.editing!.previewTrackId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select><p class="muted">Racing uses the track selected in Race Setup. This choice only previews the layout; it is not saved with the widget.</p>` : ''}</div>`;
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a chart design</option>${v && !(state.editing!.chartDesigns || []).some((r: SF.ChartDesign) => r.id === v) ? `<option value="${esc(v)}" selected>Missing design — choose another</option>` : ''}${(state.editing!.chartDesigns || []).map((r: SF.ChartDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><p class="muted">Create and edit designs under Customization → Chart Editor. Shared designs update every widget using them.</p></div>`;
     if (o.type === 'raceclass')
       return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Choose a class</option>${v && !(state.editing!.classDefs || []).some((c: SF.RaceClass) => c.id === v) ? `<option value="${esc(v)}" selected>A class that is not there any more</option>` : ''}${(state.editing!.classDefs || []).map((c: SF.RaceClass) => `<option value="${esc(c.id)}"${c.id === v ? ' selected' : ''}>${esc(c.name || '(unnamed)')}</option>`).join('')}</select></div>`;
     if (o.type === 'rowdesign')
-      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">Classic table (columns below)</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+      return `<div class="field"><label for="${id}">${esc(o.label)}</label><select id="${id}" data-opt="${o.key}"><option value="">The standard rows</option>${(state.editing!.rowDesigns || []).map((r: SF.RowDesign) => `<option value="${esc(r.id)}"${r.id === v ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
     if (o.type === 'checkbox')
       return `<div class="field"><label class="inline"><input id="${id}" type="checkbox" data-opt="${o.key}" ${v ? 'checked' : ''}> ${esc(o.label)}</label></div>`;
     if (o.type === 'range')
@@ -1413,9 +1324,8 @@ function sideHtml() {
           .filter(
             (o: any) =>
               // any: an option spec of the kind, or of a plugin's view (PluginDisplayClient.options)
-              !(['stageFrom', 'stageNo', 'stageHold'].includes(o.key) && typeof RallyEditor !== 'undefined') && // (the stage choice on top of the panel)
+              !['stageFrom', 'stageNo', 'stageHold'].includes(o.key) && // (the stage choice on top of the panel)
               !(d0.type === 'clock' && o.key === 'style' && typeof WidgetSettings !== 'undefined') &&
-              !(d0.type === 'lights' && o.key === 'lightStyle' && typeof WidgetSettings !== 'undefined') &&
               !(o.classic && (w0.opt || {}).design) &&
               !(o.rowsOnly && !(w0.opt || {}).design) &&
               !(o.own && setIn((w0.opt || {}).imageSet, d0)) &&
@@ -1475,10 +1385,6 @@ function sideHtml() {
       : '') + // (the Leaderboard has none: its columns come from the layout you make)
     `<div class="field"><label for="s-size">Text size${single ? ` (default ${d0.textSize})` : ''}</label><input id="s-size" type="number" min="5" max="200" value="${esc(size || '')}" placeholder="${size === undefined ? 'different' : single ? d0.textSize : ''}"></div>` +
     color('textColor', 'Text colour');
-  if (defs.every((d: SF.WidgetKind) => AllInOne.TYPES.has(d.type)))
-    textBox =
-      (typeof WidgetSettings === 'undefined' ? color('textColor', 'Text colour') : '') +
-      '<p class="muted">Text sizes and alignment follow the card arrangement. Resize the widget or choose fewer optional fields to keep everything readable.</p>';
   const ownLaneStyle = common((w: SF.Widget) => Frame.ownLaneStyle(w));
   const laneStyleBox =
     !row && defs.some((d: SF.WidgetKind) => d.perLane || d.type === 'leaderboard')
@@ -1634,27 +1540,23 @@ function sideHtml() {
     if (typeof optItems === 'string') return opts ? panelFolder('opts', 'Content', { quick: opts, subs: [] }) : '';
     const items = [...optItems];
     if (clockStyleBox) items.unshift({ key: 'style', type: 'select', label: 'Clock style', html: clockStyleBox });
-    if (lightStyleBox) items.unshift({ key: 'lightStyle', type: 'select', label: 'Light style', html: lightStyleBox });
-    const icon =
-      (d0.type === 'tyrelife' && !Object.hasOwn(w0.typography || {}, 'iconSize')) || row
-        ? ''
-        : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
+    const icon = row
+      ? ''
+      : WidgetSettings.tools(w0, state.editing!.draft, sel, undefined, undefined, true).ty('iconSize', 'Size of the picture');
     // (the size set with the older setting wins over the widget's own slider, which then does nothing)
     const shown = Object.hasOwn(w0.typography || {}, 'iconSize') ? items.filter(i => !['pictureScale'].includes(i.key)) : items;
     const parts = WidgetPanel.content(d0.type, shown, (w0.opt || {}) as Record<string, unknown>, { '@iconSize': icon });
     return panelFolder('opts', 'Content', { ...parts, state: parts.subs.length ? `${parts.subs.length} subjects` : '' });
   };
   const taskFolders = () => {
-    const aio = defs.every((d: SF.WidgetKind) => AllInOne.TYPES.has(d.type)),
-      buttons = defs.every((d: SF.WidgetKind) => d.button);
     const s = WidgetPanel.shared(sel, state.editing!.draft, {
       showTitle: tickBox('s-showtitle', 'Show a title', showT !== false),
       title: single
         ? `<div class="field"><label for="s-title">Text</label><input id="s-title" type="text" maxlength="40" value="${esc(w0.title || '')}" placeholder="${esc(d0.title || d0.label)}"></div>`
         : '',
       titleAlign: alignBox(true),
-      italic: aio || buttons ? '' : tickBox('s-vital', 'Italic', !!common((w: SF.Widget) => !!w.valueItalic)),
-      align: aio || defs.every((d: SF.WidgetKind) => d.button || d.type === 'leaderboard') ? '' : alignBox(false),
+      italic: tickBox('s-vital', 'Italic', !!common((w: SF.Widget) => !!w.valueItalic)),
+      align: defs.every((d: SF.WidgetKind) => d.type === 'leaderboard') ? '' : alignBox(false),
       theme: themeBox,
       touches: touchBox(false),
       borrowed: touchBox(true, 'Details from the other themes'),
@@ -1670,7 +1572,7 @@ function sideHtml() {
       panelFolder('title', 'Text', s.text) +
       panelFolder('frame', 'Look', s.look) +
       panelFolder('effects', 'Effects', s.effects) +
-      panelFolder('status', rally ? 'Stage states' : 'Race states', s.states) +
+      panelFolder('status', 'Stage states', s.states) +
       panelFolder('advanced', 'Saved styles', s.styles)
     );
   };
@@ -1759,11 +1661,6 @@ function sideHtml() {
       })
     );
   };
-  // (the Start Lights' Light style, beside the clock's)
-  const lightStyleBox =
-    sameType && d0.type === 'lights'
-      ? `<div class="field"><label for="o-lightStyle">Light style</label><select id="o-lightStyle" data-opt="lightStyle">${Widgets.LIGHT_STYLES.map(([key, label]) => `<option value="${key}"${key === (w0.opt?.lightStyle && w0.opt.lightStyle !== 'theme' ? Widgets.lightStyleOf(w0.opt) : 'theme') ? ' selected' : ''}>${label}</option>`).join('')}</select><p class="muted hint">Each style draws the five lights in the colour of the race state (set per state under Content). Tower stacks them, for a tall widget. A picture set wins over the style.</p></div>`
-      : '';
   const abtn = (k: string, t: string, tip?: string) =>
       (ARR_ICON as Record<string, string>)[k]
         ? `<button type="button" class="arr-i" data-arr="${k}" title="${esc(tip || t)}" aria-label="${esc(t)}">${(ARR_ICON as Record<string, string>)[k]}</button>`
@@ -1832,27 +1729,14 @@ function sideHtml() {
         { name: 'Mirror and tidy', main: mirrorTools + tidyTools, find: 'mirror flip tidy to grid' }
       ]
     });
-  // (2.4.0, SlotForgeRestyle.md "Editor Panels") the head: what kind of widget, its name, and its lane as eight buttons (the Lane list stays, hidden, and does the work)
-  const rally = !row && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(state.editing!.draft);
+  // (2.4.0, SlotForgeRestyle.md "Editor Panels") the head: what kind of widget, its name, and which stage it shows
   const kindLine =
-    single && rally
+    single && !row
       ? `${RallyWidgets.isStageWidget(w0) ? 'Stage widget' : 'Whole hall'} · ${esc(d0.group || '')}${d0.folder ? ' › ' + esc(d0.folder) : ''}`
       : single
-        ? `${row ? 'Row cell' : d0.perLane ? 'Per lane' : 'Once on screen'} · ${esc(d0.group || '')}`
+        ? `Row cell · ${esc(d0.group || '')}`
         : 'Selection';
-  const laneBtns = rally
-    ? RallyEditor.stagePanel(sel)
-    : allLane
-      ? `<div class="insp-lanes" role="group" aria-label="Lane">${Array.from(
-          { length: Widgets.LANES },
-          (_, l) =>
-            `<button type="button" data-lanebtn="${l}" aria-pressed="${l === lane && follow !== true}" title="Lane ${l + 1}">${l + 1}</button>`
-        ).join(
-          ''
-        )}<button type="button" class="insp-follow" data-lanebtn="follow" aria-pressed="${follow === true}" title="Followed: in a Solo session the lane the car is on; in other races lane ${lane === undefined ? 1 : (lane as number) + 1}">Followed</button></div>` // (a lane of null counts as 0 here: lane 1)
-      : '';
-  return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${laneBtns}</header>
-    ${allLane && !rally ? `<div class="field insp-lanefield" hidden><label for="s-lane">Lane</label><select id="s-lane">${lane === undefined || follow === undefined ? '<option value="" selected>(different)</option>' : ''}${Array.from({ length: Widgets.LANES }, (_, l) => `<option value="${l}"${l === lane && follow === false ? ' selected' : ''}>Lane ${l + 1}</option>`).join('')}<option value="follow"${follow === true ? ' selected' : ''}>Followed (Solo)</option></select></div>` : ''}
+  return `<header class="ed-insp"><span class="insp-k">${kindLine}</span><h3>${single ? esc(d0.label) : sel.length + ' widgets selected'}</h3>${row ? '' : RallyEditor.stagePanel(sel)}</header>
     ${typeof WidgetSettings !== 'undefined' ? '<div class="side-find"><input type="search" id="s-find" placeholder="Find a setting…" aria-label="Find a setting" autocomplete="off"></div>' : ''}
     ${
       typeof WidgetPanel !== 'undefined'
@@ -1864,7 +1748,7 @@ function sideHtml() {
           group('frame', row ? 'Colour' : 'Background and border', frameBox) +
           group('opts', d0.optsLabel || d0.label + ' settings', opts)
     }
-    <div class="row"><button class="btn" id="s-dup">Duplicate${rally ? RallyEditor.dupWords(sel) : allLane ? ' (next lane)' : ''}</button><button class="btn danger" id="s-del">Remove</button></div>`;
+    <div class="row"><button class="btn" id="s-dup">Duplicate${row ? '' : RallyEditor.dupWords(sel)}</button><button class="btn danger" id="s-del">Remove</button></div>`;
 }
 
 // drawing the editor: decorations, rows, geometry, the canvas and the side panel
@@ -2115,7 +1999,7 @@ function edDrawing({
       else if (had && !has) had.remove();
     });
   };
-  return { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets, refreshLines };
+  return { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshLines };
 }
 // adding widgets; saving, going back, removing and duplicating
 function edAddAndSave({
@@ -2151,33 +2035,17 @@ function edAddAndSave({
     step();
     redraw();
   };
-  window.editorAdd = (type: string, preset?: string) => {
-    const g = addWidget(type);
-    // (2.4.0) a ready-made look of a widget: the Fuel Strip is the Fuel widget with its strip style (SlotForgeRestyle.md "Widget Workshop")
-    if (g && preset === 'fuelstrip') {
-      g.opt = { ...(g.opt || {}), mode: 'both', barStyle: 'strip' };
-      g.title = 'Fuel Strip';
-      g.showTitle = false; // (the strip says FUEL itself)
-      g.h = Math.min(g.h, 56);
-      g.w = Math.min(U, Math.max(g.w, 300));
-      g.x = Math.max(0, Math.min(g.x, U - g.w)); // (2.4.0 review: the wider strip stays on the page)
-      redraw();
-    }
+  window.editorAdd = (type: string) => {
+    addWidget(type);
     hist.commit();
   };
   const addWidget = (type: string) => {
     const def = Widgets.def(type),
       H = Hh();
-    const lane = !def.perLane
-      ? null
-      : row || (typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d))
-        ? 0
-        : Math.min(Widgets.LANES - 1, d.widgets.filter((w: SF.Widget) => w.type === type).length);
-    const g = Widgets.newWidget(type, lane, 20, 20);
+    const g = Widgets.newWidget(type, def.perLane ? 0 : null, 20, 20);
     g.w = Math.min(g.w, U);
     g.h = Math.min(g.h, H);
-    if (!row && def.group !== 'Rally' && !def.noTitle && !def.button && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d))
-      g.title = def.label.slice(0, 40); // (Timing's own title is about laps)
+    if (!row && def.group !== 'Rally' && !def.noTitle) g.title = def.label.slice(0, 40); // (Timing's own title is about laps)
     if (row) {
       g.showTitle = false;
       g.h = Math.min(g.h, Math.max(40, H - 10));
@@ -2243,7 +2111,7 @@ function edAddAndSave({
       laneColors: d.laneColors,
       ...Frame.pickLayout(d),
       ...Backdrop.pick(d),
-      ...(typeof RallyEditor !== 'undefined' ? RallyEditor.pick(d) : {})
+      ...RallyEditor.pick(d)
     });
     if (ed.id) await api.update('layouts', ed.id, data);
     else {
@@ -2284,20 +2152,14 @@ function edAddAndSave({
     if (!ed.sel.length) return;
     const src = [...ed.sel],
       copies = Widgets.duplicateWidgets(src, ed.dupStep, U, Hh());
-    if (row) copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane)); // (2.4.0 review: a cell of a row design has no lane of its own to move on to)
-    const rally = !row && typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d),
-      said = rally ? RallyEditor.nextStage(copies) : '';
-    if (rally) copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane));
+    const said = row ? '' : RallyEditor.nextStage(copies);
+    copies.forEach((g: SF.Widget, i: number) => (g.lane = src[i].lane));
     d.widgets.push(...copies);
     ed.lastDup = { srcBox: Widgets.bbox(src), copies };
     ed.sel = copies;
     step();
     redraw();
-    $('e-msg').textContent = rally
-      ? said
-      : !row && src.some(w => w.lane === Widgets.LANES - 1)
-        ? `Lane ${Widgets.LANES} is the last lane.`
-        : '';
+    $('e-msg').textContent = said;
   };
   return { duplicateSel, removeSel };
 }
@@ -2572,13 +2434,12 @@ function edPalette({
   Hh,
   U,
   d,
-  drawCanvas,
   ed,
   hasGuides,
   redraw,
   row,
   step
-}: Pick<SF.LayoutEditorParts, '$' | 'Hh' | 'U' | 'd' | 'drawCanvas' | 'ed' | 'hasGuides' | 'redraw' | 'row' | 'step'>) {
+}: Pick<SF.LayoutEditorParts, '$' | 'Hh' | 'U' | 'd' | 'ed' | 'hasGuides' | 'redraw' | 'row' | 'step'>) {
   $('e-back').onclick = async () => {
     if (ed.dirty) {
       if (!(await Dialog.confirm('Discard your unsaved layout changes?', { ok: 'Discard changes', cancel: 'Keep editing', danger: true })))
@@ -2602,7 +2463,7 @@ function edPalette({
     );
   document.querySelector('.ed-pal').onclick = (e: SF.DomEventOn) => {
     const b = e.target.closest('[data-add]');
-    if (b) window.editorAdd!(b.dataset.add, b.dataset.preset); // (!: set by edAddAndSave, which runs first)
+    if (b) window.editorAdd!(b.dataset.add); // (!: set by edAddAndSave, which runs first)
     const c = e.target.closest('[data-addcw]');
     if (c) window.editorAddCustom!(c.dataset.addcw);
   };
@@ -2616,60 +2477,14 @@ function edPalette({
         redraw();
         return;
       }
-      const rally = typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d);
-      dlg.innerHTML = rally
-        ? RallyEditor.guidesForm()
-        : `<form id="gform"><h3>Guidelines</h3><p class="muted">Evenly spaced lines that widgets stick to. They only show in the editor.</p>
-      <div class="field"><label for="g-n">Number of lanes (2 to ${Widgets.LANES})</label><input id="g-n" type="number" min="2" max="${Widgets.LANES}" value="2"></div>
-      <div class="field"><label><input type="radio" name="g-dir" id="g-dir-v" checked> Vertical lines (lanes side by side)</label>
-        <label><input type="radio" name="g-dir" id="g-dir-h"> Horizontal lines (one row per lane)</label><label><input type="radio" name="g-dir" id="g-dir-b"> Both</label></div>
-      <p class="error" id="gerr" role="alert"></p><div class="row"><button class="btn primary" type="submit">Place guidelines</button><button class="btn" type="button" id="g-cancel">Cancel</button></div></form>`;
+      dlg.innerHTML = RallyEditor.guidesForm();
       $('g-cancel').onclick = () => dlg.close();
       $('gform').onsubmit = (ev: Event) => {
         ev.preventDefault();
-        const n = Number($('g-n').value);
-        if (rally) {
-          d.guides = RallyEditor.guides(n, U, Hh());
-          step();
-          dlg.close();
-          redraw();
-          return;
-        }
-        if (!Number.isInteger(n) || n < 2 || n > Widgets.LANES) {
-          $('gerr').textContent = `Please enter a number from 2 to ${Widgets.LANES}.`;
-          return;
-        }
-        d.guides = Widgets.guidesFor(n, $('g-dir-h').checked ? 'horizontal' : $('g-dir-b').checked ? 'both' : 'vertical', U, Hh());
+        d.guides = RallyEditor.guides(Number($('g-n').value), U, Hh());
         step();
         dlg.close();
         redraw();
-      };
-      dlg.onclick = null;
-      dlg.onchange = null;
-      dlg.showModal();
-    };
-
-  // lane colours: a text and background colour per lane, inherited by that lane's widgets unless they have their own
-  if (!row && $('e-lanecolors'))
-    $('e-lanecolors').onclick = () => {
-      const row = (i: number) => {
-        const c = (d.laneColors || [])[i] || {};
-        return `<tr><td>Lane ${i + 1}</td><td><input type="color" id="lc-t-${i}" value="${esc(c.text || '#ffffff')}" aria-label="Lane ${i + 1} text colour"> <label><input type="checkbox" id="lc-tt-${i}" ${c.text ? '' : 'checked'}> Theme</label></td>
-        <td><input type="color" id="lc-b-${i}" value="${esc(c.bg || '#333333')}" aria-label="Lane ${i + 1} background colour"> <label><input type="checkbox" id="lc-bt-${i}" ${c.bg ? '' : 'checked'}> Theme</label></td></tr>`;
-      };
-      dlg.innerHTML = `<form id="lform"><h3>Lane colours</h3><p class="muted">Every widget of a lane uses these colours, unless the widget has its own.</p>
-      <table class="fields"><tr><th></th><th>Text</th><th>Background</th></tr>${Array.from({ length: Widgets.LANES }, (_, i) => row(i)).join('')}</table>
-      <div class="row"><button class="btn primary" type="submit">Apply</button><button class="btn" type="button" id="l-cancel">Cancel</button></div></form>`;
-      $('l-cancel').onclick = () => dlg.close();
-      $('lform').onsubmit = (ev: Event) => {
-        ev.preventDefault();
-        d.laneColors = Array.from({ length: Widgets.LANES }, (_, i) => ({
-          text: $('lc-tt-' + i).checked ? '' : $('lc-t-' + i).value,
-          bg: $('lc-bt-' + i).checked ? '' : $('lc-b-' + i).value
-        }));
-        step();
-        dlg.close();
-        drawCanvas();
       };
       dlg.onclick = null;
       dlg.onchange = null;
@@ -3186,8 +3001,7 @@ function edSideInput({
   side.addEventListener?.('change', (e: Event) => {
     const t = e.target as HTMLInputElement;
     if (typeof WidgetPanel === 'undefined' || !ed.sel.length || t.id === 's-find' || !side.contains(t)) return;
-    if (t.type === 'file' || t.dataset.chartPreview !== undefined || t.dataset.wdStyle !== undefined || t.dataset.wdName !== undefined)
-      return;
+    if (t.type === 'file' || t.dataset.wdStyle !== undefined || t.dataset.wdName !== undefined) return;
     // (after the handlers of this change, which set the widget)
     setTimeout(() => {
       if (state.editing !== ed || !side.contains(t)) return;
@@ -3360,7 +3174,6 @@ function edSideInput({
           Object.keys(w.opt)
             .filter(k => k.startsWith('plugin_'))
             .forEach(k => delete w.opt[k]);
-        if (t.dataset.opt === 'preset' && AllInOne.TYPES.has(w.type)) w.opt = AllInOne.applyPreset(w.opt, t.value);
         w.opt[t.dataset.opt!] =
           t.type === 'number' || t.type === 'range' ? Number(t.value) : t.type === 'checkbox' ? !!(t as HTMLInputElement).checked : t.value;
       });
@@ -3381,10 +3194,9 @@ function edSideChange({
   drawCanvas,
   ed,
   redraw,
-  refreshAssets,
   side,
   step
-}: Pick<SF.LayoutEditorParts, '$' | 'd' | 'drawCanvas' | 'ed' | 'redraw' | 'refreshAssets' | 'side' | 'step'>) {
+}: Pick<SF.LayoutEditorParts, '$' | 'd' | 'drawCanvas' | 'ed' | 'redraw' | 'side' | 'step'>) {
   side.onchange = async (e: SF.DomEventOn<SF.FormControl>) => {
     const sel = ed.sel,
       t = e.target;
@@ -3398,14 +3210,6 @@ function edSideChange({
       /^s-fx-(trail|wash|outline)$/.test(t.id)
     ) {
       redraw();
-      return;
-    }
-    if (t.dataset.chartPreview !== undefined) {
-      ed.previewTrackId = t.value;
-      refreshAssets();
-      fitEditorWidgets(
-        [...$('canvas').querySelectorAll('.lw[data-i]')].filter(el => d.widgets[Number(el.dataset.i)]?.type === 'racechart')
-      );
       return;
     }
     if (t.dataset.wdImport !== undefined) {
@@ -3517,18 +3321,6 @@ function edSideChange({
       redraw();
       return;
     } // the shade slider is only for "Shade of the background"
-    if (t.id === 's-lane' && t.value !== '') {
-      sel.forEach((w: SF.Widget) => {
-        if (t.value === 'follow')
-          w.follow = true; // (the widget keeps its lane for every race that is not Solo)
-        else {
-          w.lane = Number(t.value);
-          delete w.follow;
-        }
-      });
-      step();
-      drawCanvas(sel);
-    }
     if (t.id === 's-tbold') {
       sel.forEach((w: SF.Widget) => {
         w.titleBold = !!(t as HTMLInputElement).checked;
@@ -3601,19 +3393,9 @@ function edSideClick({
   side.onclick = async (e: SF.DomEventOn) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset && typeof RallyEditor !== 'undefined' && RallyEditor.click(b, ed.sel)) {
+    if (b.dataset && RallyEditor.click(b, ed.sel)) {
       step();
       redraw();
-      return;
-    }
-    if (b.dataset?.lanebtn !== undefined) {
-      // (2.4.0, "Editor Panels") a lane button sets the Lane list under it, which does what it always did
-      const pick = $('s-lane');
-      if (pick) {
-        pick.value = b.dataset.lanebtn;
-        side.querySelectorAll('[data-lanebtn]').forEach((x: Element) => x.setAttribute('aria-pressed', String(x === b)));
-        side.onchange({ target: pick });
-      }
       return;
     }
     if (b.dataset?.wdAction) {
@@ -3740,20 +3522,12 @@ function edSideClick({
       // the pictures uploaded in this widget become a set that other widgets and layouts can use too
       const w = ed.sel[0],
         o = w.opt || {},
-        fuel = w.type === 'fuel',
-        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === (fuel ? 'fuel' : 'flag')).length + 1;
-      const set = fuel
-        ? {
-            name: `Fuel pictures ${n}`,
-            kind: 'fuel',
-            steps: Widgets.clampInt(o.steps ?? 10, 2, 20, 10),
-            images: Array.from({ length: Widgets.clampInt(o.steps ?? 10, 2, 20, 10) }, (_, i) => (o.stepImages || [])[i] || '')
-          }
-        : {
-            name: `Flag pictures ${n}`,
-            kind: 'flag',
-            images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
-          };
+        n = (ed.imageSets || []).filter((r: SF.ImageSet) => r.kind === 'flag').length + 1;
+      const set = {
+        name: `Flag pictures ${n}`,
+        kind: 'flag',
+        images: Object.fromEntries(Widgets.FLAG_STATES.map(([k]) => [k, o['img_' + k] || '']))
+      };
       api.add('imagesets', set).then(async row => {
         ed.imageSets = await EditorData.choices(api, 'imagesets');
         ed.previewLoads = new Map();
@@ -3849,55 +3623,19 @@ function renderEditor() {
     window.addEventListener('widget-fonts-ready', (e: Event) => scheduleEditorFit((e as CustomEvent).detail?.elements));
   }
   const preset = PRESETS.find(p => p[1] === d.ratioW && p[2] === d.ratioH);
-  const row = d.kind === 'row',
-    REG = (row ? Widgets.REGISTRY.filter(x => x.perLane && !x.layoutOnly) : Widgets.REGISTRY).filter(x => !x.hidden); // the custom text kinds are made in the Widget Builder, not added from here
-  const GROUP_ORDER = [
-    'All-in-One',
-    'Race',
-    'Driver',
-    'Slotcar',
-    'Team',
-    'Position and Progress',
-    'Multi-Class',
-    'Lap Times and Records',
-    'Sectors',
-    'Delta Timers',
-    'Tyres',
-    'Weather',
-    'Charts',
-    'Plugins',
-    'Custom',
-    'Controls'
-  ]; // (every folder is in the list: the Layout Editor shows the folders in this order)
-  const groups = [...new Set(REG.map(x => x.group))].sort(
-    (a, b) => ((GROUP_ORDER.indexOf(a) + 100) % 100) - ((GROUP_ORDER.indexOf(b) + 100) % 100)
-  );
+  const row = d.kind === 'row';
   const savedWidgets = (ed.customWidgets || []).filter((r: { type: string }) => !row || /lane$/.test(r.type));
   // the widget list: each group is a folder that can be opened and closed (it stays as you left it)
-  state.palOpen = state.palOpen || new Set(typeof RallyEditor !== 'undefined' ? ['Rally'] : []);
+  state.palOpen = state.palOpen || new Set(['Rally']);
   // (2.4.0, SlotForgeRestyle.md "Editor Panels") a folder: its name in Barlow, how many widgets it holds, a chevron; the widgets as quiet rows with a + on hover
   const folder = (name: string, buttons: string) =>
     `<details class="palgroup" data-pal="${esc(name)}"${state.palOpen!.has(name) ? ' open' : ''}><summary><span class="pal-t">${esc(name)}</span><span class="pal-n">${(buttons.match(/<button /g) || []).length}</span></summary>${buttons}</details>`;
   const palette = () =>
-    (typeof RallyEditor !== 'undefined'
-      ? RallyEditor.palette(row, folder)
-      : groups
-          .map(g =>
-            folder(
-              g,
-              REG.filter(x => x.group === g)
-                .map(
-                  x =>
-                    `<button class="pal-it" data-add="${x.type}">${esc(x.label)}</button>${x.type === 'fuel' ? '<button class="pal-it" data-add="fuel" data-preset="fuelstrip" title="The Fuel widget as a slim strip: FUEL, a bar and the value">Fuel Strip</button>' : ''}`
-                )
-                .join('')
-            )
-          )
-          .join('')) +
+    RallyEditor.palette(row, folder) +
     (savedWidgets.length
       ? '<div class="pal-cap">Yours</div>' +
         folder(
-          typeof RallyEditor !== 'undefined' ? 'My widgets' : 'Custom',
+          'My widgets',
           savedWidgets
             .map((r: { id: string; name?: string }) => `<button class="pal-it" data-addcw="${esc(r.id)}">${esc(r.name)}</button>`)
             .join('')
@@ -3951,12 +3689,10 @@ function renderEditor() {
         `<input type="number" id="e-lradius" min="0" max="50" step="0.5" placeholder="classic" value="${esc(Frame.cornerPct(d.radius) ?? '')}">`,
         'The corners of every widget: 0 is square, 50 is fully round. Empty keeps the classic small corners. A widget can have its own setting.'
       ) +
-      (typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d)
-        ? field(
-            'Made for',
-            `<select id="e-scope"><option value="hall"${RallyEditor.scopeOf(d) === 'hall' ? ' selected' : ''}>The whole hall</option><option value="stage"${RallyEditor.scopeOf(d) === 'stage' ? ' selected' : ''}>One stage (the stage of the screen)</option></select>`
-          )
-        : '') +
+      field(
+        'Made for',
+        `<select id="e-scope"><option value="hall"${RallyEditor.scopeOf(d) === 'hall' ? ' selected' : ''}>The whole hall</option><option value="stage"${RallyEditor.scopeOf(d) === 'stage' ? ' selected' : ''}>One stage (the stage of the screen)</option></select>`
+      ) +
       field(
         'Lane colour style',
         `<select id="e-lanestyle">${Frame.LANE_STYLES.map(([key, label]) => `<option value="${key}"${key === Frame.layoutLaneStyle(d) ? ' selected' : ''}>${label}</option>`).join('')}</select>`
@@ -3975,13 +3711,13 @@ function renderEditor() {
       ) +
         (row
           ? ''
-          : `<button class="pb-tool" type="button" id="e-guides" aria-pressed="${hasGuides()}">${pbIcon('lines')}<span>Guidelines</span></button>${typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d) ? `<button class="pb-tool" type="button" id="e-nextstage" title="Copies the selected widgets and moves the copies on to the next stage">${pbIcon('layers')}<span>Duplicate for next stage</span></button>` : ''}`)
+          : `<button class="pb-tool" type="button" id="e-guides" aria-pressed="${hasGuides()}">${pbIcon('lines')}<span>Guidelines</span></button><button class="pb-tool" type="button" id="e-nextstage" title="Copies the selected widgets and moves the copies on to the next stage">${pbIcon('layers')}<span>Duplicate for next stage</span></button>`)
     ) +
     pbGroup(
       'Look',
       row
         ? `<button class="pb-tool" type="button" id="e-rowcolors">${pbIcon('paint')}<span>Colours</span></button>${toggle('e-header', S!.header, 'alignleft', 'Header row', 'A header row above the drivers')}`
-        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button>${typeof RallyEditor !== 'undefined' && RallyEditor.isRally(d) ? '' : `<button class="pb-tool" type="button" id="e-lanecolors">${pbIcon('lines')}<span>Lane colours</span></button>`}`
+        : `${typeof WidgetSettings !== 'undefined' ? `<button class="pb-tool" type="button" id="e-appearance">${pbIcon('paint')}<span>Widget appearance</span></button>` : ''}<button class="pb-tool" type="button" id="e-background" aria-pressed="${Backdrop.has(d)}" title="A picture behind all the widgets, with blur and other filters">${pbIcon('square')}<span>Background</span></button>`
     ) +
     `<details class="pb-pop" id="e-pagesettings"${ed.pbOpen ? ' open' : ''}><summary class="pb-tool">${pbIcon('sliders')}<span>${row ? 'Row settings' : 'Page settings'}</span></summary><div class="pb-popbody"><span class="pb-eye">${row ? 'Row settings' : 'Page settings'}</span>${pageSettings}</div></details>`;
   view.innerHTML = `${pitBoard({
@@ -4001,7 +3737,7 @@ function renderEditor() {
     tools
   })}
     <div class="ed-main"><aside class="ed-pal" aria-label="Widgets"><div class="pal-search"><input type="search" id="e-palsearch" placeholder="Find a widget" aria-label="Find a widget"></div><div class="pal-cap">Widgets</div>${palette()}</aside>
-      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample race"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, on a stage now, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
+      <div class="ed-stage">${row ? '' : '<div class="lt-bar" id="e-try" role="region" aria-label="Try it with a sample rally"></div>'}<div class="canvas" id="canvas"></div>${row ? '<h4>Preview: leader, normal, on a stage now, penalty, out</h4><div class="rowprev" id="e-preview"></div>' : ''}</div>
       <aside class="ed-side" id="side"></aside></div>`;
   const $ = (id: string) => document.getElementById(id);
   // the steps for Undo and Redo: mark() says something changed (a drag or a typed word becomes one step after a quiet moment); step() ends the step now, for a single action
@@ -4043,7 +3779,7 @@ function renderEditor() {
           themeLayout: () => themedDraft(ed)
         })
       : null;
-  const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshAssets, refreshLines } = edDrawing({
+  const { drawCanvas, drawGeometry, drawRows, drawSide, redraw, refreshLines } = edDrawing({
     $,
     Hh,
     U,
@@ -4057,8 +3793,8 @@ function renderEditor() {
   }); // (fitPanels does nothing when no editor is on the page)
 
   // (2.4.0, SlotForgeRestyle.md "Try It") the sample race above the canvas; the live screens that show the layout beside Saved
-  if (!row && typeof LayoutTry !== 'undefined') {
-    LayoutTry.mount({
+  if (!row) {
+    RallyEditor.mount({
       ed,
       refresh: () => {
         mounted?.invalidate();
@@ -4084,7 +3820,7 @@ function renderEditor() {
 
   const { arrange, tidySel } = edArranging({ $, Hh, U, d, ed, mark, redraw, step });
   edCanvasSize({ $, Hh, U, d, drawCanvas, ed, hist, mark, redraw, row, step });
-  edPalette({ $, Hh, U, d, drawCanvas, ed, hasGuides, redraw, row, step });
+  edPalette({ $, Hh, U, d, ed, hasGuides, redraw, row, step });
 
   edAppearance({ $, d, redraw, row, step });
   const { toUnits } = edGrid({ $, U, d, drawCanvas, hist, mark, row });
@@ -4106,7 +3842,7 @@ function renderEditor() {
     redraw
   });
   edSideInput({ $, Hh, U, d, drawCanvas, drawSide, ed, hist, mark, refreshLines, side });
-  edSideChange({ $, d, drawCanvas, ed, redraw, refreshAssets, side, step });
+  edSideChange({ $, d, drawCanvas, ed, redraw, side, step });
   edSideClick({ $, arrange, d, duplicateSel, ed, redraw, removeSel, side, step, tidySel });
   edKeys({ d, ed, redraw, removeSel });
 }

@@ -45,19 +45,6 @@ test('F2: the Simple / Canvas switch is a step of Undo, and Undo draws the edito
   );
 });
 
-test('F3: the live championship points of a composed widget count the place without a virtual rival', () => {
-  assert(has(code('renderer/timing.js'), 'pts += ch.list[(S0.rowOf(c.real || c).physicalPos || S0.rowOf(c.real || c).pos) - 1] || 0;'));
-  const T = require('../renderer/timing.js'),
-    c = { driverId: 'd', laps: [1000] };
-  const S = {
-    eng: { cars: [c] },
-    phase: 'running',
-    champ: { on: true, done: new Map(), list: [25, 18, 15] },
-    rowOf: () => ({ pos: 2, physicalPos: 1 }) // (a rival leads: this car is first of the real cars)
-  };
-  assert.equal(T.orderValue('champ', { virtual: true, real: c, driverId: 'd', laps: [] }, S, 0), 25);
-});
-
 test('F4: widgets this version does not know are kept aside and written back on save', () => {
   const e = code('renderer/editor.js');
   assert(has(e, 'const unknownWidgets = list => (Array.isArray(list) ? list : []).filter(w => w && !Widgets.def(w.type));'));
@@ -66,10 +53,9 @@ test('F4: widgets this version does not know are kept aside and written back on 
   assert(has(e, "kind: 'row', widgets: [...d.widgets, ...(ed.unknown || [])] });"));
 });
 
-test('F5, F8: an added widget and the Fuel Strip stay on the page (or in the row)', () => {
+test('F5, F8: an added widget stays on the page (or in the row)', () => {
   const e = code('renderer/editor.js');
   assert(has(e, 'g.x = Math.max(0, Math.min(g.x, U - g.w)); g.y = Math.max(0, Math.min(g.y, H - g.h)); d.widgets.push(g);'));
-  assert(has(e, 'g.w = Math.min(U, Math.max(g.w, 300)); g.x = Math.max(0, Math.min(g.x, U - g.w));'));
 });
 
 test('F6: resizing a group with the same scale across and down keeps the bottom edge on the edge of the box', () => {
@@ -94,13 +80,7 @@ test('F9: a duplicate with no room below goes beside the originals; a row design
   assert.equal(c.x, 310);
   const [d] = W.duplicateWidgets([{ x: 0, y: 100, w: 100, h: 60, lane: 0 }], null, 1000, 562);
   assert.deepEqual([d.x, d.y], [0, 170], 'with room below: below, as before');
-  assert(has(code('renderer/editor.js'), 'if (row) copies.forEach((g, i) => (g.lane = src[i].lane));'));
-});
-
-test('F10: a custom text on a virtual rival: the lap it is on, a dash for words it has no value for, the standard text', () => {
-  const t = code('renderer/timing.js');
-  assert(has(t, "Wd.fillText(opt.text ?? Wd.TEXT_LANE_DEFAULT, { ...Object.fromEntries(Wd.TEXT_LANE_VARS.map(([k]) => [k, '–'])),"));
-  assert(has(t, 'lap: c.done ? c.laps.length : c.laps.length + 1,'));
+  assert(has(code('renderer/editor.js'), 'copies.forEach((g, i) => (g.lane = src[i].lane));'));
 });
 
 test('F11: unticking Theme default uses the colour beside it', () => {

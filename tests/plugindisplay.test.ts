@@ -21,9 +21,9 @@ for(const v of [{kind:'html',text:'<script>'},{kind:'text',text:'a',style:'color
 let deep: DisplayNodeTest={kind:'text',text:'x'};for(let i=0;i<7;i++)deep={kind:'column',children:[deep]};assert.throws(()=>D.view(deep));
 assert(!D.html({kind:'text',text:'<img src=x onerror=alert(1)>'}).includes('<img'));
 assert.throws(()=>D.view({kind:'bar',value:1e9,min:1e9,max:1e9}),/positive range/);
-const S=Preview.state({}),snapshot=D.cleanSnapshot(D.snapshot(S));assert.equal(snapshot.lanes.length,8);assert.equal(snapshot.lanes[0].values.name,'James');assert(!JSON.stringify(snapshot).includes('dataDir'));assert.throws(()=>D.cleanSnapshot({...snapshot,settings:{}}));
+const S=Preview.state({}),snapshot=D.cleanSnapshot({api:1,session:'preview',preview:true,phase:'running',elapsedMs:60000,track:'Club',race:{laps:20},lanes:Array.from({length:8},(_,lane)=>({lane,values:{name:lane?'Sam':'James',laps:5,last:10.1,best:10,fuelpct:80},lapStartIndex:0,lapTimesMs:[10000],invalidLapIndices:[]}))});assert.equal(snapshot.lanes[0].values.name,'James');assert(!JSON.stringify(snapshot).includes('dataDir'));assert.throws(()=>D.cleanSnapshot({...snapshot,settings:{}}));
 const widget={...W.newWidget('pluginlane',0,0,0),opt:{pluginView:'example.race-display/pace',plugin_target:12,plugin_heading:'My pace'}};
-const req=D.request(widget);assert.equal(req.settings.target,12);assert.match(T.content(widget,{...S,pluginViews:{}}).html,/unavailable/);
+const req=D.request(widget);assert.equal(req.settings.target,12);assert.match(T.content(widget,{...S,pluginViews:{}}).html,/Loading/);
 assert.deepEqual(D.request(JSON.parse(JSON.stringify(widget))),req,'Saved layouts retain stable selection and options');
 const root=path.resolve(__dirname,'../.tmp-test/plugin-display-'+process.pid),store=new Store(root,'1.99.2');
 const DB=require('../db'),Transfer=require('../transfer'),Packs=require('../contentpacks');
@@ -36,7 +36,7 @@ const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const runtime=new Runtime(store,launch),host=new DisplayHost(runtime);try{
  store.install(pack);assert.equal(host.catalog()[0].state,'stopped');await runtime.start(pack.manifest.id);
- const views=await host.render(snapshot,[req]);assert.match(T.content(widget,{...S,pluginViews:views}).html,/My pace/);assert.match(D.html(views[req.key].view),/12.000/);
+ const views=await host.render(snapshot,[req]);assert.match(D.content(widget,{pluginViews:views}).html,/My pace/);assert.match(D.html(views[req.key].view),/12.000/);
  const old={...req,settings:{...req.settings,retired_option:'kept'}};assert(!Object.hasOwn(host.resolve(old).settings,'retired_option'));assert.equal(old.settings.retired_option,'kept','Removed inputs remain available for layout rollback');
  await assert.rejects(()=>host.render(snapshot,[req]),/refresh/);await wait(210);
  const bad={...req,key:'missing',item:'gone'},wrongLane={...req,key:'lane',lane:9};const errors=await host.render(snapshot,[bad,wrongLane]);assert.match(errors.missing.error,/missing/);assert.match(errors.lane.error,/lane/);

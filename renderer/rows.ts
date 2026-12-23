@@ -357,28 +357,23 @@ const RowsLib = (function (root: any) {
     const T = typeof module !== 'undefined' ? require!('./timing.js') : root.Timing,
       s = settings(d),
       L = layoutOf(d, o);
-    const board = S0.rally
-      ? (typeof module !== 'undefined' ? require!('./rallyadapt.js') : root.RallyAdapt).rows(S0, {
-          classView: d.classView,
-          classId: d.classId,
-          ...o,
-          ...(o?.classView ? {} : { classView: d.classView })
-        })
-      : null; // (a rally: its entries)
-    const S = o && o.countOver === 'all' && T.overallState ? T.overallState(S0) || S0 : S0; // (1.67.0: "Count over: All heats so far" lists every participant of a heat race, from the heats that are done and the one that is racing)
-    const MC = typeof module !== 'undefined' ? require!('./multiclass.js') : root.MultiClass,
-      mode = o?.classView || d.classView || S.eng?.multiclass?.display || 'overall',
-      id = o?.classId || d.classId || '';
+    const S = S0,
+      mode = o?.classView || d.classView || 'overall';
     const list = range(
-      board ? board : MC ? MC.view(T.ordered(S.standings() || [], o, S), mode, id) : T.ordered(S.standings() || [], o, S),
+      (typeof module !== 'undefined' ? require!('./rallyadapt.js') : root.RallyAdapt).rows(S, {
+        classView: d.classView,
+        classId: d.classId,
+        ...o,
+        ...(o?.classView ? {} : { classView: d.classView })
+      }), // (the entries of the rally)
       o
-    ).slice(0, max || 99); // (a board that is ordered by a value: that order, then the places from .. to)
+    ).slice(0, max || 99);
     const th = themeOf(d, o, S.layout);
     const rows = list
       .map((x: any, i: number) => {
         // any: a row of the standings (or of a class view): its car is read as it is
         const car = x.car,
-          st = !s.states ? '' : board ? x.state : stateOf(car, x.pos);
+          st = !s.states ? '' : x.state;
         const tl = car.virtual ? car.real?.lane : car.lane;
         const base = th.theme
           ? { color: '', bg: '' } // (a themed row: the cells have the theme's surfaces; a state shows as the theme's touch or a fade)
@@ -394,9 +389,9 @@ const RowsLib = (function (root: any) {
                 : T.content(
                     {
                       ...w,
-                      rowCell: true, // (plain text, not a card: widgetcards.ts)
+                      rowCell: true, // (a cell of a row: plain text)
                       lane: car.lane,
-                      ...(board ? { entryId: x.entryId } : {}),
+                      entryId: x.entryId,
                       ...(o?.laneColorStyle && o.laneColorStyle !== 'full' && !w.laneColorStyle ? { laneColorStyle: o.laneColorStyle } : {})
                     },
                     S
@@ -437,7 +432,7 @@ const RowsLib = (function (root: any) {
         );
       })
       .join('');
-    const more = board ? ` data-more="${[s.rowH, s.gap, s.header ? s.headerH : 0, L.W, scaleOf(o?.scale)].join()}"` : '';
+    const more = ` data-more="${[s.rowH, s.gap, s.header ? s.headerH : 0, L.W, scaleOf(o?.scale)].join()}"`;
     return `<div class="rrows"${fillAttr(o)}${more} style="${fitStyle(d, list.length + (mode === 'grouped' ? new Set(list.map((x: { className?: string }) => x.className)).size : 0), o)}">${s.header ? headerHtml(d, s, L, th.theme) : ''}${th.theme ? fastest(rows) : rows}</div>`;
   }
 

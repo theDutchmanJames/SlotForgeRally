@@ -16,250 +16,48 @@ const WidgetPanel = (() => {
   // [name, the options, the rare ones (behind More settings)]; a subject without a name stands directly in the folder, above the others. A kind
   // that is not here shows its options directly. An option no subject names is shown directly too, so none is ever lost.
   type Subject = [string, string, string?];
-  const LAYOUT: Subject = ['Layout', 'preset arrangement'];
   const DELTA: Subject[] = [
-    ['Compare', 'measure compare targetLane leftShows showName'],
-    ['Badge', 'direction style badgeScale arrow decimals', 'badgeOutline badgeBold badgeItalic holdSeconds'],
+    ['Badge', 'direction style badgeScale arrow decimals', 'badgeOutline badgeBold badgeItalic'],
     ['Colours', 'fasterColor slowerColor equalColor']
   ];
-  const NEWS = 'showflags showpenalty showdamage showfuel showtyres showpits showweather';
   const SUBJECTS: Record<string, Subject[]> = {
-    aiolane: [['Values', 'cell1 cell2'], ['Driver', 'avatar iconLayout car', '@iconSize'], LAYOUT],
-    aiotiming: [['Values', 'cell0 cell1 cell2 last'], LAYOUT],
-    aiodriver: [
-      ['Values', 'cell0 cell1 cell2 cell3 cell4 cell5 cell6'],
-      ['Driver', 'avatar iconLayout car', '@iconSize'],
-      ['Extra lines', 'last history'],
-      LAYOUT
-    ],
-    aiorace: [['What it shows', 'tags track weather leader fastest progress'], LAYOUT],
-    aiohead: [['Who', 'pair laneA laneB'], ['What it shows', 'avatar trend catch', '@iconSize'], LAYOUT],
-    aiobestsectors: [['Values', 'cell0 cell1 cell2'], LAYOUT],
-    lights: [
-      ['Style', 'lightStyle imageSet'],
-      ['Lights per race state', '@lights']
-    ],
     leaderboard: [
-      ['Columns', 'colLaps colBest colGap colLast colCurrent colFuel colTyres colHead'],
-      ['Driver', 'driverBy colFlag', 'colCallsign colNickname'],
-      ['Which cars', 'from to orderBy orderDir countOver'],
+      ['Order', 'orderBy orderDir classView classId from to'],
       ['Row design', 'design scale gaps fill']
-    ],
-    nextheat: [
-      ['Heats', 'howmany title countdown'],
-      ['Drivers', 'layout lanes']
-    ],
-    fuel: [
-      ['Bar', 'barStyle dir thick', 'segments glow imageSet'],
-      ['Figure', 'mode barValues valuePlacement'],
-      ['Warnings', 'lowAt lowColor critAt critColor warningText']
-    ],
-    damage: [
-      ['', 'show showNone'],
-      ['Colours', 'amberColor redColor outColor']
-    ],
-    repairtimer: [
-      ['', 'show'],
-      ['Colours', 'soonColor dueColor standColor']
-    ],
-    carfailure: [
-      ['', 'show showNone noneText'],
-      ['Colours', 'amberColor redColor standColor outColor']
-    ],
-    lastlap: [
-      ['Laps', 'columns lapsPerColumn lapNumbers lapColours latestLap'],
-      ['Space between the laps', 'rowGap columnGap columnDivider']
-    ],
-    recentevents: [
-      ['', 'lanes maxItems'],
-      ['What it reports', NEWS],
-      ['Each line', 'details laneLabels timestamps']
-    ],
-    tyrelife: [
-      ['How it looks', 'look barStyle dir thick pictureScale', 'segments showIcon imageSet @iconSize'],
-      ['What it shows', 'showPct showLeft showName', 'showGrip showTemperature'],
-      ['Warnings and colours', 'showBox barWarning okColor warnColor critColor']
-    ],
-    tyresets: [
-      ['', 'look imageSet'],
-      ['Marks on the tyres', 'showRing showNext dim hideNo showTeam']
-    ],
-    wxconditions: [
-      ['What it shows', 'showTrack showAir showWind showDir showDegrees'],
-      ['Layout and units', 'layout units', 'imageSet'],
-      ['Where the values come from', 'values @own']
     ],
     avatar: [['', 'imageSet avatarMirror frame @iconSize']],
     carpicture: [['', 'carMirror frame @iconSize']],
-    teampicture: [['', 'team frame @iconSize']]
+    teampicture: [['', 'frame @iconSize']]
   };
-  for (const t of ['dlaptime', 'dlaplap', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'])
-    SUBJECTS[t] = DELTA;
-
-  // a setting that only counts when another is so (besides the option's own `show`)
-  const WHEN: Record<string, (o: Opt) => boolean> = {
-    'aiolane.iconLayout': o => o.avatar !== false,
-    'aiodriver.iconLayout': o => o.avatar !== false,
-    'aiolane.@iconSize': o => o.avatar !== false,
-    'aiodriver.@iconSize': o => o.avatar !== false,
-    'aiohead.@iconSize': o => o.avatar !== false,
-    'aiohead.laneA': o => o.pair === 'lanes',
-    'aiohead.laneB': o => o.pair === 'lanes',
-    'carfailure.noneText': o => o.showNone !== false,
-    'wxconditions.showDegrees': o => o.showDir !== false,
-    'lastlap.columnGap': o => Number(o.columns) > 1,
-    'lastlap.columnDivider': o => Number(o.columns) > 1
-  };
+  for (const t of ['dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord']) SUBJECTS[t] = DELTA;
 
   // a shorter name for an option; the full one stays as its tooltip, and Find knows both
   const NAMES: Record<string, string> = {
     imageSet: 'Picture set',
     'avatar.imageSet': 'Picture when a driver has none',
-    preset: 'Start from',
-    arrangement: 'Shape',
-    iconLayout: 'Picture place',
-    avatar: 'Picture of the driver',
-    car: 'Car under the name',
-    history: 'Last five laps as coloured bars',
-    catch: 'Laps until the car behind is there',
-    laneA: 'First lane',
-    laneB: 'Second lane',
-    sectorlast: 'Last lap and its gap to the best',
-    'aiobestsectors.cell2': 'Third value',
-    'clock.countdown': 'Count down in a race by time',
-    flagColour: 'Green, yellow and red with the flag',
-    lapTotal: 'With the laps of the race (7/20)',
-    warnColour: 'Amber when the time is almost up',
     flagMirror: 'Mirror the flag',
     imageMirror: 'Mirror the pictures',
     avatarMirror: 'Mirror the picture',
     carMirror: 'Mirror the picture',
-    quiet: 'Only when the race is not green',
     code: 'Three-letter code (SVE)',
-    recent: 'Only for 15 seconds after a new one',
-    countOver: 'Count',
-    colCurrent: 'Current lap',
-    colTyres: 'Tyre life',
-    colHead: 'Names above the columns',
-    colFlag: 'Flag',
-    driverBy: 'Name',
-    colCallsign: 'Callsign in a column of its own',
-    colNickname: 'Nickname in a column of its own',
-    'heatlist.detail': 'Of a finished heat',
-    'heatlist.lanes': 'Lane number of each driver',
-    figures: 'Points, laps or time of the result',
-    'nextheat.title': 'Name of the heat',
-    'nextheat.lanes': 'Lane number of each driver',
-    'nextheat.countdown': 'Countdown of the break',
-    barStyle: 'Style',
-    'fuel.mode': 'Show',
-    barValues: 'Figure in',
-    valuePlacement: 'Place of the figure',
-    dir: 'Direction',
-    thick: 'Thickness (%)',
-    glow: 'Soft glow',
-    warningText: 'Words "Low" and "Critical"',
-    lowAt: 'Low below (%)',
-    lowColor: 'Low colour',
-    critAt: 'Critical below (%)',
-    critColor: 'Critical colour',
-    'damage.showNone': 'Say "No damage"',
-    'damage.amberColor': 'Pit when you can',
-    'damage.redColor': 'Pit as fast as you can, or late',
-    'damage.outColor': 'Out of the race',
-    'repairtimer.soonColor': 'Pit when you can',
-    'repairtimer.dueColor': 'Pit as fast as you can, or late',
-    'repairtimer.standColor': 'While it is repaired',
-    'carfailure.showNone': 'A text when nothing failed',
-    'carfailure.noneText': 'That text',
-    'carfailure.amberColor': 'Pit when you can',
-    'carfailure.redColor': 'Pit as fast as you can, or late',
-    'carfailure.standColor': 'While it is repaired',
-    'carfailure.outColor': 'Out of the race',
-    sampleLaps: 'Laps the estimate is made of',
-    arrows: 'Arrow for places won or lost',
-    'lapstogo.lastLap': 'Say "Last lap" at the end',
-    battle: 'Mark a battle below (seconds; 0: never)',
-    live: 'Count the heat being driven',
-    words: 'With "to go" behind it',
     lapNumbers: 'Lap numbers',
-    rowGap: 'Between the rows',
-    columnGap: 'Between the columns',
-    columnDivider: 'Line between the columns',
-    lapColours: 'Colour the fast laps',
-    latestLap: 'Newest lap',
-    maxItems: 'Most lines shown',
-    'recentevents.details': 'Second line with details',
-    laneLabels: 'Lane number',
-    timestamps: 'Time in the race',
-    showdamage: 'Damage and failures',
-    showpenalty: 'Penalties',
-    showfuel: 'Fuel',
-    showtyres: 'Tyres',
-    showflags: 'Flags and track calls',
-    showpits: 'Pit stops',
-    showweather: 'Weather',
-    compare: 'With',
-    targetLane: 'Lane',
-    measure: 'What',
-    leftShows: 'Left value',
     direction: 'Place',
-    'dlaptime.style': 'Look',
     badgeScale: 'Size',
     arrow: 'Arrow',
     decimals: 'Decimals',
     badgeOutline: 'Outline thickness',
     badgeBold: 'Bold',
     badgeItalic: 'Italic',
-    holdSeconds: 'Keep a finished lap for (seconds)',
     fasterColor: 'Faster',
     slowerColor: 'Slower',
     equalColor: 'Equal',
-    tyreWarn: 'Amber when the car must change tyres',
-    'tyrelife.look': 'Show it as',
-    pictureScale: 'Size of the picture',
-    segments: 'Number of segments',
-    showIcon: 'Picture of the tyre',
-    barWarning: 'Warning text when it is low',
-    'tyrelife.showPct': 'Percentage',
-    showLeft: 'Laps the tyres last',
-    showGrip: 'Effect on the grip (+2%)',
-    showTemperature: 'Temperature and its effect',
-    'tyrelife.showName': 'Name of the tyre',
-    showBox: 'Say BOX NOW when they are worn out',
-    okColor: 'Good',
-    warnColor: 'Low',
-    'tyrelife.critColor': 'Critical',
-    'tyresets.look': 'Show them as',
-    showRing: 'Ring on the tyre on the car',
-    'tyresets.showNext': 'NEXT on the tyre for the next stop',
-    dim: 'Dim a tyre with no sets left',
-    hideNo: 'Hide the tyres that are not allowed',
-    showTeam: 'Team name when the sets are shared',
-    'pace.look': 'Show it as',
     design: 'Design',
     scale: 'Size of the rows',
-    gaps: 'Between the columns',
-    'pace.showPct': 'Difference from the normal pace',
-    showWear: 'What it does to tyres and fuel',
-    showRef: 'Reference lap',
-    pushColor: 'PUSH',
-    normalColor: 'NORMAL',
-    saveColor: 'SAVE',
-    'wxforecast.show': 'Show it as',
-    'wxforecast.showNext': 'What comes next, and when',
-    wxLook: 'Pictures',
-    values: 'The values come from',
-    showTrack: 'Track temperature',
-    showAir: 'Air temperature',
-    showWind: 'Wind speed',
-    showDir: 'Wind direction',
-    showDegrees: 'Wind direction in degrees too',
-    'wxconditions.layout': 'Put them'
+    gaps: 'Between the columns'
   };
   const nameOf = (type: string, key: string) => {
     if (DELTA === SUBJECTS[type] && key === 'style') return 'Look';
-    return NAMES[type + '.' + key] || (type === 'aiohead' && key === 'avatar' ? 'Pictures of the drivers' : NAMES[key]) || '';
+    return NAMES[type + '.' + key] || NAMES[key] || '';
   };
   const renamed = (type: string, it: Item) => {
     const short = nameOf(type, it.key),
@@ -376,48 +174,20 @@ const WidgetPanel = (() => {
         .replace(/^The widget theme's own$/, 'As the theme');
     return opt[key] === undefined ? '' : String(opt[key]);
   };
-  function subjectState(type: string, name: string, keys: string[], items: Item[], opt: Opt) {
-    const on = (k: string) => items.some(i => i.key === k && i.type === 'checkbox' && /\schecked/.test(i.html)),
-      checks = keys.filter(k => items.some(i => i.key === k && i.type === 'checkbox'));
-    if (type === 'fuel' && name === 'Warnings') return `${opt.lowAt ?? 25}% and ${opt.critAt ?? 10}%`;
-    if (name === 'Values') return keys.filter(k => /^cell/.test(k) && word(items, k, opt) !== 'Nothing').length + ' shown';
-    if (name === 'Columns') return checks.filter(k => k !== 'colHead' && on(k)).length + ' shown';
-    if (name === 'Which cars') {
+  function subjectState(name: string, keys: string[], items: Item[], opt: Opt) {
+    if (name === 'Order') {
       const a = Number(opt.from) || 1,
         b = Number(opt.to) || 0;
-      return b ? `P${a} to P${b}` : a > 1 ? `From P${a}` : 'All';
+      return b ? `P${a} to P${b}` : a > 1 ? `From P${a}` : word(items, 'orderBy', opt);
     }
-    if (name === 'Lights per race state') return '7 states';
     if (name === 'Row design') return word(items, 'design', opt) || 'Standard table';
-    if (name === 'Extra lines') return String(checks.filter(on).length || 'None');
-    if (name === 'Layout' && keys.includes('preset')) return word(items, 'preset', opt);
-    if (name === 'Compare') return word(items, items.some(i => i.key === 'compare') ? 'compare' : 'measure', opt);
     if (name === 'Badge') return word(items, 'style', opt);
-    if (name === 'Driver' && keys.includes('avatar')) return on('avatar') ? 'With picture' : 'Name only';
-    if (name === 'What it shows' || name === 'What it reports' || name === 'Each line' || name === 'Marks on the tyres')
-      return checks.filter(on).length + ' of ' + checks.length;
-    if (name === 'Laps') return `${opt.columns ?? 1} × ${opt.lapsPerColumn ?? 1}`;
     const first = keys.find(k => items.some(i => i.key === k && ['select', 'imageset', 'rowdesign'].includes(i.type)));
     return first ? word(items, first, opt) : '';
   }
-  // the Start Lights: one line per race state, with the lights that are on and their colour
-  function lightsTable(items: Item[]) {
-    const by = (k: string) => items.find(i => i.key === k)?.html || '',
-      pick = (html: string, re: RegExp) => re.exec(html)?.[0] || '';
-    return items
-      .filter(i => /^lights_/.test(i.key))
-      .map(i => {
-        const st = i.key.slice(7),
-          name = i.label.replace(/: lights on$/, '').replace(/^Pre-Race$/, 'Before the race');
-        const n = pick(i.html, /<select[\s\S]*<\/select>/).replace('<select', `<select data-noseg aria-label="${esc(name)}: lights on"`),
-          c = pick(by('lightcol_' + st), /<input[^>]*type="color"[^>]*>/).replace('<input', `<input aria-label="${esc(name)}: colour"`);
-        return `<div class="field sub-state"><span class="lbl" title="${esc(i.label)}">${esc(name)}</span>${n}${c}</div>`;
-      })
-      .join('');
-  }
   /** the Content folder: the widget's options in their subjects. extra: controls from elsewhere (@iconSize) */
   function content(type: string, items: Item[], opt: Opt, extra: Record<string, string> = {}) {
-    const shown = items.filter(i => i.key !== 'sizeNote' && i.key !== 'lightsnote' && (WHEN[type + '.' + i.key]?.(opt) ?? true)),
+    const shown = items.filter(i => i.key !== 'sizeNote'),
       left = new Set(shown),
       subs: Sub[] = [];
     let quick = '',
@@ -427,22 +197,7 @@ const WidgetPanel = (() => {
         .split(' ')
         .filter(Boolean)
         .map(k => {
-          if (k === '@lights') {
-            const rows = shown.filter(i => /^light(s|col)_/.test(i.key));
-            rows.forEach(i => left.delete(i));
-            return (
-              lightsTable(rows) +
-              (rows.length
-                ? '<p class="muted hint">During the countdown the lights come on one by one. A picture set shows its own picture for each state.</p>'
-                : '')
-            );
-          }
-          if (k === '@own') {
-            const rows = shown.filter(i => i.key.startsWith('own'));
-            rows.forEach(i => left.delete(i));
-            return rows.map(i => i.html).join('');
-          }
-          if (k[0] === '@') return (WHEN[type + '.' + k]?.(opt) ?? true) ? extra[k] || '' : '';
+          if (k[0] === '@') return extra[k] || '';
           const it = shown.find(i => i.key === k);
           if (!it) return '';
           left.delete(it);
@@ -475,7 +230,7 @@ const WidgetPanel = (() => {
           main: m,
           more: r,
           keys,
-          state: subjectState(type, name, main.split(' '), shown, opt),
+          state: subjectState(name, main.split(' '), shown, opt),
           find: 'what to show'
         });
     }
@@ -488,25 +243,12 @@ const WidgetPanel = (() => {
 
   // ---- the folders every widget shares ----
   // the kinds that colour a time against the others (Lap time colours)
-  const TIMED = new Set([
-    ...['sector1', 'sector2', 'sector3', 'bestsector1', 'bestsector2', 'bestsector3'],
-    ...['aiosectors', 'aiobestsectors', 'aiosectortower', 'leaderboard']
-  ]);
+  const TIMED = new Set(['sector1', 'sector2', 'sector3', 'leaderboard']);
   const timed = (w: SF.Widget) => {
-    const o = (w.opt || {}) as Opt;
-    if (TIMED.has(w.type)) return true;
-    if (w.type === 'lastlap') return o.lapColours === true;
-    if (!['aiolane', 'aiotiming', 'aiodriver'].includes(w.type)) return false;
-    // (a card: its best lap is purple when it is the fastest of all, and the last laps as bars)
-    const cells = (G.Widgets?.def?.(w.type)?.options || []).filter((x: { key: string }) => /^cell/.test(x.key));
-    return o.history === true || cells.some((x: { key: string; default?: unknown }) => (o[x.key] ?? x.default) === 'best');
+    return TIMED.has(w.type);
   };
   // the kinds made of tiles with room between them
-  const TILES = new Set(
-    (
-      'info heatlist nextheat damage repairtimer carfailure leaderboard rcbanner trackrecord ' + 'classposition start pause stop yellow red'
-    ).split(' ')
-  );
+  const TILES = new Set(['leaderboard', 'trackrecord', 'classposition']);
   const ap = (...keys: string[]) => keys.map(k => 'appearance.' + k),
     ty = (...keys: string[]) => keys.map(k => 'typography.' + k);
   const button = (action: string, label: string, scope = 'ws') =>
@@ -528,7 +270,6 @@ const WidgetPanel = (() => {
       t = c.t,
       every = (f: (x: SF.Widget) => boolean) => sel.every(f),
       some = (f: (x: SF.Widget) => boolean) => sel.some(f),
-      card = every(x => /^aio/.test(x.type)),
       buttons = every(x => !!G.Widgets.def(x.type).button),
       special = every(x => ['racechart', 'leaderboard'].includes(x.type)),
       // (a widget for the whole race has no lane colour; one that has it from before keeps the choice)
@@ -544,9 +285,8 @@ const WidgetPanel = (() => {
     // Text
     const shown = some(x => x.showTitle !== false),
       tf = fonts('title', 'Font', 'Weight', w.titleBold ? 700 : null),
-      vf = fonts('value', 'Font', 'Weight', card ? null : w.valueBold === false ? 400 : null),
+      vf = fonts('value', 'Font', 'Weight', w.valueBold === false ? 400 : null),
       sf = fonts('support', 'Small text', 'Its weight'),
-      small = card || every(x => x.type === 'tyrelife'),
       n = G.WidgetDesign?.formatOptions?.(w.numberFormat),
       numbers = !!n && every(x => G.WidgetDesign.FORMAT_TYPES.has(x.type)),
       pick = (key: string, label: string, v: unknown, list: Pair[]) =>
@@ -572,12 +312,7 @@ const WidgetPanel = (() => {
             ['auto', 'Fits by itself'],
             ['manual', 'My size']
           ]) +
-          (t.mode === 'manual'
-            ? c.ty('valueSize', small ? 'Large value' : 'Size') +
-              (small ? c.ty('supportSize', 'Small text') : '') +
-              (card ? c.ty('labelSize', 'Names of the values') : '') +
-              c.ty('shrink', 'Smaller when it does not fit')
-            : '') +
+          (t.mode === 'manual' ? c.ty('valueSize', 'Size') + c.ty('shrink', 'Smaller when it does not fit') : '') +
           c.ty('longText', 'Long names', [
             ['wrap', 'On two lines'],
             ['fit', 'Smaller'],
@@ -666,7 +401,7 @@ const WidgetPanel = (() => {
         ['custom', 'My own']
       ],
       SHADE = 'Below 0 is darker, above 0 is lighter.',
-      tiles = every(x => /^aio/.test(x.type) || TILES.has(x.type)),
+      tiles = every(x => TILES.has(x.type)),
       turns = S.directions as [number, string][];
     const look: Sub[] = [
       {
@@ -845,50 +580,34 @@ const WidgetPanel = (() => {
     // Race states
     const onStage =
       typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && some(x => RallyWidgets.isStageWidget(x as { type: string })); // (a rally: Stage Highlights)
-    const flashes = onStage || laned || some(x => x.type === 'leaderboard'),
-      byLap = a.lapSource === 'event',
+    const byLap = a.lapSource === 'event', // (off in a layout of before: one colour, with the best times in their own)
       TARGET: Pair[] = [
         ['background', 'Background'],
         ['text', 'Text'],
         ['text-border', 'Text and border']
       ],
-      LAP_FLASHES: Pair[] = [
-        ['lap', 'Lap'],
-        ['pb', 'Personal best'],
-        ['record', 'Record']
-      ],
       states: Sub[] = [];
-    if (flashes)
+    if (onStage)
       states.push({
-        name: onStage ? 'Stage highlights' : 'Flash at every lap',
+        name: 'Stage highlights',
         main:
-          c.ap('lapEnabled', onStage ? 'Flash at a split, a finish and max time' : 'Flash when a lap is driven') +
+          c.ap('lapEnabled', 'Flash at a split, a finish and max time') +
           (a.lapEnabled
             ? c.ap('lapAppearance', 'What flashes', [
                 ['both', 'Widget and border'],
                 ['surface', 'Widget'],
                 ['glow', 'Border']
               ]) +
-              (onStage
-                ? ''
-                : c.ap('lapSource', 'Colour', [
-                    ['event', 'By the lap time'],
-                    ['lane', 'Lane colour']
-                  ])) +
-              `<div class="lap-settings-preview"><b>${onStage ? '42.31' : '8.402'}</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls">${(onStage ? RallyAdapt.FLASHES : LAP_FLASHES).map(([kind, name]) => `<button type="button" class="btn" data-lap-preview="${kind}">${name}</button>`).join('')}</div>`
+              `<div class="lap-settings-preview"><b>42.31</b><span class="muted"> · Preview</span></div><div class="row lap-preview-controls">${RallyAdapt.FLASHES.map(([kind, name]) => `<button type="button" class="btn" data-lap-preview="${kind}">${name}</button>`).join('')}</div>`
             : ''),
         more: a.lapEnabled
           ? c.ap('lapIntensity', 'Brightness') +
             c.ap('lapDuration', 'Length') +
-            (byLap
-              ? c.ap('lapColor', onStage ? 'Split or finish' : 'Ordinary lap')
-              : c.ap('lapKeepRecords', 'Best laps and records in their own colour')) +
-            (byLap || a.lapKeepRecords
-              ? c.ap('lapPbColor', 'Personal best') + c.ap('lapRecordColor', onStage ? 'Stage best or record' : 'Track record')
-              : '') +
-            (onStage
-              ? c.ap('lapClassColor', 'Class best') + c.ap('lapLeaderColor', 'New leader of the rally') + c.ap('lapMaxColor', 'Max time')
-              : '')
+            (byLap ? c.ap('lapColor', 'Split or finish') : c.ap('lapKeepRecords', 'Best times and records in their own colour')) +
+            (byLap || a.lapKeepRecords ? c.ap('lapPbColor', 'Personal best') + c.ap('lapRecordColor', 'Stage best or record') : '') +
+            c.ap('lapClassColor', 'Class best') +
+            c.ap('lapLeaderColor', 'New leader of the rally') +
+            c.ap('lapMaxColor', 'Max time')
           : '',
         state: say(x => A(x).lapEnabled, a.lapEnabled ? 'On' : 'Off'),
         keys: [
@@ -908,10 +627,7 @@ const WidgetPanel = (() => {
             ['custom', 'My own']
           ]) +
           (a.tcSource === 'custom'
-            ? c.ap('tcBestColor', 'Fastest of all') +
-              c.ap('tcPbColor', 'Personal best') +
-              c.ap('tcSlowColor', 'Slower') +
-              (some(x => /^aio.*sector/.test(x.type)) ? c.ap('tcNoneColor', 'Not driven yet') : '')
+            ? c.ap('tcBestColor', 'Fastest of all') + c.ap('tcPbColor', 'Personal best') + c.ap('tcSlowColor', 'Slower')
             : ''),
         state: say(x => A(x).tcSource, a.tcSource === 'custom' ? 'My own' : 'As the theme'),
         keys: ap('tcSource', 'tcBestColor', 'tcPbColor', 'tcSlowColor', 'tcNoneColor'),
@@ -974,7 +690,7 @@ const WidgetPanel = (() => {
       text: { subs: text, state: special ? '' : text.find(s => s.name === 'Size')?.state || '' },
       look: { subs: look, state: look[0].state },
       effects: { subs: effects, state: lit ? lit + ' on' : 'None' },
-      states: { subs: states, state: flashes ? say(x => A(x).lapEnabled, a.lapEnabled ? 'Flash on' : 'Flash off') : '' },
+      states: { subs: states, state: onStage ? say(x => A(x).lapEnabled, a.lapEnabled ? 'Flash on' : 'Flash off') : '' },
       styles: { subs: styles, state: styles[0].state }
     };
   }

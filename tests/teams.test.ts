@@ -105,24 +105,17 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 }
 
 // ---- the Team Name and Team Picture widgets, and the team in a custom text ----
-{ const { createRace } = require('../renderer/engine.js'), Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js');
-  const people = [{ lane: 0, driverId: 'd1', carId: 'c1', driverName: 'Alex', carName: 'Car1', teamId: 'T1', teamName: 'Red <Bulls>', teamPicture: 'data:image/png;base64,RED' }, { lane: 1, driverId: 'd2', carId: 'c2', driverName: 'Sam', carName: 'Car2' }];
-  const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); eng.start(0); eng.cross(0, 5000);
-  const S = (over: object = {}) => { const st = eng.standings(); return { eng, now: 6000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: SF.RaceStanding) => r.car === c), flashOf: () => null, personalBest: () => Infinity, champ: { on: false, list: [], done: new Map() }, ...over }; };
-  const C = (type: string, lane: number, opt: object, over?: object) => Tm.content({ type, lane, opt }, S(over));
-  ok('Team Name shows the team of the lane (written safely), and nothing for a lane without a team', C('teamname', 0, {}).html === 'Red &lt;Bulls&gt;' && C('teamname', 1, {}).html === '');
-  ok('Team Picture shows the picture of the team of the lane in its frame, and nothing for a lane without a team', C('teampicture', 0, {}).html.includes('src="data:image/png;base64,RED"') && C('teampicture', 0, {}).html.includes('class="avframe"') && C('teampicture', 1, {}).html === '');
-  ok('...the position and zoom of the picture are the settings of the widget', C('teampicture', 0, { frame: { x: 10, y: 20, zoom: 1.5 } }).html.includes('transform:') && C('teampicture', 0, { frame: { x: 10, y: 20, zoom: 1.5 } }).html !== C('teampicture', 0, {}).html);
-  const teams = [{ id: 'T9', name: 'Gold Gang', picture: 'data:image/png;base64,GOLD' }, { id: 'T8', name: 'No Picture' }];
-  ok('a team chosen in the widget is always shown, whatever team the lane has', C('teamname', 0, { team: 'T9' }, { teams }).html === 'Gold Gang' && C('teampicture', 1, { team: 'T9' }, { teams }).html.includes('data:image/png;base64,GOLD'));
-  ok('...even on a lane where no car races (the widget needs no car)', C('teamname', 5, { team: 'T9' }, { teams }).html === 'Gold Gang' && C('teampicture', 5, { team: 'T9' }, { teams }).html.includes('GOLD') && C('teamname', 5, {}, { teams }).html === '');
-  ok('...a team without a picture shows no picture, a team that is gone shows nothing', C('teampicture', 0, { team: 'T8' }, { teams }).html === '' && C('teamname', 0, { team: 'T8' }, { teams }).html === 'No Picture' && C('teamname', 0, { team: 'gone' }, { teams }).html === '' && C('teamname', 0, { team: 'T9' }, {}).html === '');
-  const d = (k: string) => Wd.def(k);
-  ok('both are Team widgets, one per lane, and each has the choice of the team (the picture also has its frame)', d('teamname').group === 'Team' && d('teampicture').group === 'Team' && d('teamname').perLane && d('teampicture').perLane && d('teamname').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team' && d('teampicture').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'team,frame' && d('teamname').options[0].type === 'team' && d('teampicture').options[1].from === 'team');
-  ok('the preview shows the team name, and an unset team picture stays empty like live timing', Wd.sampleOf(d('teamname'), 0, { opt: {} }) !== undefined && Wd.sampleOf(d('teampicture'), 1, { opt: {} }) === '');
-  ok('a custom text can use {team}: it is listed with the other variables, and filled in (and written safely)', Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'team') && C('textlane', 0, { text: 'Go {team}!' }).html === 'Go Red &lt;Bulls&gt;!' && C('textlane', 1, { text: 'Go {team}!' }).html === 'Go !');
-  const ch = { on: true, list: [10, 8], done: new Map([['d1', 4], ['T1', 20]]) };
-  ok('the championship points of a car are those of its driver; of a team that races as a team they are those of the team', C('champpoints', 0, { live: false }, { champ: ch }).html === '4' && (() => { const e2 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: [{ ...people[0], asTeam: true }, people[1]] }); e2.start(0); return Tm.content({ type: 'champpoints', lane: 0, opt: { live: false } }, { ...S({ champ: ch }), eng: e2, carByLane: (l: number) => e2.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => e2.standings().find((r: SF.RaceStanding) => r.car === c) }).html === '20'; })());
+{ const Tm = require('../renderer/timing.js'), Wd = require('../renderer/widgets.js'), P = require('../renderer/widgetpreview.js');
+  require('../renderer/rallywidgets.js').register(Wd); require('../renderer/rallyadapt.js').register(Wd);
+  const base = P.state({}), id = base.rally.stages[0].current?.entryId || base.rally.standings.overall[0].entryId;
+  const C = (type: string, opt: object, team: object) => Tm.content({ type, lane: null, opt: { stageFrom: 'fixed', stageNo: 1, ...opt } }, { ...base, rally: { ...base.rally, cars: Object.fromEntries(Object.entries(base.rally.cars).map(([k, c]) => [k, { ...(c as object), ...team }])) } }).html;
+  const red = { team: 'Red <Bulls>', teamPicture: 'data:image/png;base64,RED' };
+  ok('there is a car to show', !!id);
+  ok('Team Name shows the team of the car (written safely), and nothing for a car without a team', C('teamname', {}, red) === 'Red &lt;Bulls&gt;' && C('teamname', {}, {}) === '');
+  ok('Team Picture shows the picture of the team in its frame, and nothing for a car without a team', C('teampicture', {}, red).includes('src="data:image/png;base64,RED"') && C('teampicture', {}, red).includes('class="avframe"') && C('teampicture', {}, {}) === '');
+  ok('...the position and zoom of the picture are the settings of the widget', C('teampicture', { frame: { x: 10, y: 20, zoom: 1.5 } }, red).includes('transform:') && C('teampicture', { frame: { x: 10, y: 20, zoom: 1.5 } }, red) !== C('teampicture', {}, red));
+  ok('no choice of a team is offered (a widget shows the team of its car)', !Wd.def('teamname').options.some((o: SF.WidgetOptionSpec) => o.key === 'team') && Wd.def('teampicture').options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'frame');
+  ok('a custom text can use {team}: it is listed with the other words, and filled in (and written safely)', Wd.TEXT_LANE_VARS.some((v: string[]) => v[0] === 'team') && C('textlane', { text: 'Go {team}!' }, red) === 'Go Red &lt;Bulls&gt;!');
 }
 
 // ---- the Team column and the drivers who drove, in the results and the PDF ----

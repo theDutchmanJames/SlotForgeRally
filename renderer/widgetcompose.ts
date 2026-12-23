@@ -51,109 +51,17 @@ const WidgetComposeLib = (function (root: any) {
     sun: '☀',
     none: ''
   };
-  const GROUPS = {
-    'Driver & car': '#69bcd2',
-    'Position & timing': '#82aaf6',
-    'Race progress': '#b4bdc9',
-    Fuel: '#50be7b',
-    Tyres: '#b896ec',
-    'Pits & penalties': '#e1b65d',
-    Weather: '#77b5df',
-    'Other systems': '#de966f'
-  };
-  const EXTRA = [
-    ['tyrelife', 'Tyre life remaining', 'Tyres', 'number', '%', 68],
-    ['tyrelaps', 'Estimated tyre laps remaining', 'Tyres', 'number', 'laps', 23],
-    ['inpit', 'In pits', 'Pits & penalties', 'boolean', '', false],
-    ['driverstatus', 'Driver status', 'Driver & car', 'text', '', 'On track'],
-    ['gaplaps', 'Gap to leader (estimated laps)', 'Position & timing', 'text', '', '+0.2 laps'],
-    ['total', 'Total time including penalties', 'Position & timing', 'number', 's', 182.315]
-  ];
-  const NUMERIC = {
-    lane: '',
-    position: '',
-    lap: '',
-    laps: '',
-    laptime: 's',
-    last: 's',
-    best: 's',
-    avg: 's',
-    median: 's',
-    record: 's',
-    fuel: 'L',
-    fuelpct: '%',
-    penpoints: '',
-    pentime: 's',
-    pits: '',
-    pit: 's',
-    clock: 's',
-    timeleft: 's',
-    lapsleft: '',
-    lapstotal: '',
-    champ: '',
-    speed: 'km/h',
-    speedreal: 'km/h',
-    damage: '',
-    repairs: '',
-    failures: '',
-    lapstogo: 'laps',
-    sessionrecord: 's',
-    trackrecord: 's',
-    yellowtarget: 's'
-  };
-  const group = (k: string) =>
-    /^(name|nickname|callsign|team|car|lane)$/.test(k)
-      ? 'Driver & car'
-      : /^(fuel)/.test(k)
-        ? 'Fuel'
-        : /^(tyre)/.test(k)
-          ? 'Tyres'
-          : /^(pen|pit)/.test(k)
-            ? 'Pits & penalties'
-            : /weather|temp|wind/.test(k)
-              ? 'Weather'
-              : /^(clock|timeleft|lapsleft|lapstotal|racedistance|leader|flag|heat|track|session|type)$/.test(k)
-                ? 'Race progress'
-                : /^(damage|repair|failure)/.test(k)
-                  ? 'Other systems'
-                  : 'Position & timing';
-  const legacy = (key: string, label: string) => ({
-    key,
-    label,
-    group: group(key),
-    type: Object.hasOwn(NUMERIC, key) ? 'number' : 'text',
-    unit: (NUMERIC as Record<string, string>)[key] || ''
-  });
+  /** the folders of the values, with their colour (rallyadapt.ts register) */
+  const GROUPS: Record<string, string> = {};
   function catalog(scope = 'lane') {
-    const W = widgets(),
-      rows = [...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS].filter(
-        (r, i, all) => !root.RallyAdapt?.spec(r[0]) || all.findIndex(x => x[0] === r[0]) === i
-      );
-    return [
-      ...rows.map(([key, label]) => {
-        const v = root.RallyAdapt?.spec(key); // (a value of the rally: rallyvalues.ts)
-        return v
-          ? {
-              key,
-              label,
-              group: v.group,
-              type: v.kind === 'yes' ? 'boolean' : v.kind === 'text' ? 'text' : 'number',
-              unit: v.unit || '',
-              sample: v.sample
-            }
-          : legacy(key, label);
-      }),
-      ...(scope === 'lane'
-        ? EXTRA.filter(x => !root.RallyAdapt?.spec(x[0])).map(([key, label, group, type, unit, sample]) => ({
-            key,
-            label,
-            group,
-            type,
-            unit,
-            sample
-          }))
-        : [])
-    ];
+    const W = widgets();
+    const keys = new Set<string>([...(scope === 'lane' ? W.TEXT_LANE_VARS : []), ...W.TEXT_RACE_VARS].map(r => r[0]));
+    return [...keys].flatMap(key => {
+      const v = root.RallyAdapt?.spec(key); // (a value of the rally: rallyvalues.ts)
+      if (!v) return [];
+      const type = v.kind === 'yes' ? 'boolean' : v.kind === 'text' ? 'text' : 'number';
+      return [{ key, label: v.label, group: v.group, type, unit: v.unit || '', sample: v.sample }];
+    });
   }
   const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   const object = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -252,7 +160,7 @@ const WidgetComposeLib = (function (root: any) {
   }
   function components(scope?: string) {
     return widgets().REGISTRY.filter(
-      (d: SF.WidgetKind) => !d.button && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
+      (d: SF.WidgetKind) => !d.gone && !d.hidden && !['leaderboard', 'lanecolor'].includes(d.type) && (scope === 'lane' || !d.perLane)
     );
   }
   const decode = (v: string) =>
@@ -374,14 +282,14 @@ const WidgetComposeLib = (function (root: any) {
     }
     return `<div class="wc-root" data-wc-scope="${o.scope || 'lane'}">${draw(doc.root)}</div>`;
   }
-  function sampleValues(scope: string, scenario = 'racing', lane = 0) {
+  function sampleValues(scope: string, scenario = '') {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
-    return P.values(scope, scenario, lane);
+    return P.values(scope, scenario);
   }
   function sample(raw: unknown, lane = 0, o: SF.ComposeRenderOptions = {}) {
     const W = widgets(),
       scope = o.scope || 'lane';
-    return render(raw, o.values || sampleValues(scope, o.scenario, lane), {
+    return render(raw, o.values || sampleValues(scope, o.scenario), {
       ...o,
       scope,
       component:
@@ -392,51 +300,7 @@ const WidgetComposeLib = (function (root: any) {
         })
     });
   }
-  function template(kind = 'lane') {
-    let id = 0;
-    const b = (kind: string, p: Record<string, unknown> = {}) => ({ id: 'b' + ++id, kind, ...p });
-    const val = (key: string, label: string, role = 'value') => b('value', { key, label, role });
-    let children;
-    if (kind === 'timing')
-      children = [
-        b('row', {
-          children: [val('laptime', 'Current lap'), val('gap', 'Gap to leader'), val('best', 'Best lap')]
-        })
-      ];
-    else if (kind === 'strategy')
-      children = [
-        b('row', {
-          children: [b('bar', { key: 'fuelpct', label: 'Fuel' }), b('ring', { key: 'tyrelife', label: 'Tyre life' })]
-        }),
-        val('laps', 'Laps', 'support')
-      ];
-    else if (kind === 'race')
-      children = [
-        val('session', 'Race'),
-        b('row', {
-          children: [val('clock', 'Elapsed'), val('timeleft', 'Remaining')]
-        }),
-        val('flag', 'Flag', 'support')
-      ];
-    else if (kind === 'blank') children = [b('text', { text: 'Your widget', role: 'support' })];
-    else
-      children = [
-        b('row', {
-          children: [
-            b('component', { component: 'avatar', height: 64, grow: 0.3 }),
-            b('column', {
-              children: [val('name', ''), val('car', '', 'support')],
-              align: 'left'
-            })
-          ]
-        }),
-        b('row', {
-          children: [val('position', 'Position'), val('laps', 'Laps'), val('best', 'Best lap')]
-        })
-      ];
-    return clean({ root: b('column', { children }) });
-  }
-  function freeTemplate(kind = 'lane') {
+  function freeTemplate(kind = 'stagecard') {
     const value = (id: string, key: string, label: string, frame: { x: number; y: number; w: number; h: number }, role = 'value') => ({
       id,
       kind: 'value',
@@ -455,36 +319,8 @@ const WidgetComposeLib = (function (root: any) {
       matrixrow: [['overall', '', 1, 10, 6, 80], ['name', '', 8, 10, 25, 80], ['stage1', '', 34, 10, 11, 80], ['stage2', '', 46, 10, 11, 80], ['stage3', '', 58, 10, 11, 80], ['stage4', '', 70, 10, 11, 80], ['total', '', 83, 10, 16, 80]], // prettier-ignore
       podiumstep: [['overallclass', '', 30, 2, 40, 40], ['name', '', 5, 45, 90, 22], ['car', '', 5, 68, 90, 12, 'support'], ['total', '', 15, 82, 70, 16]] // prettier-ignore
     };
-    const children = RALLY[kind]
-      ? RALLY[kind].map(([key, label, x, y, w, h, role], i) => value(key + i, key, label, { x, y, w, h }, role))
-      : kind === 'blank'
-        ? []
-        : kind === 'timing'
-          ? [
-              value('current', 'laptime', 'CURRENT', { x: 0, y: 10, w: 32, h: 80 }),
-              value('best', 'best', 'BEST LAP', { x: 34, y: 10, w: 32, h: 80 }),
-              value('last', 'last', 'LAST LAP', { x: 68, y: 10, w: 32, h: 80 })
-            ]
-          : kind === 'race'
-            ? [
-                value('clock', 'clock', 'RACE CLOCK', { x: 5, y: 5, w: 60, h: 55 }),
-                value('leader', 'leader', 'LEADER', { x: 5, y: 65, w: 90, h: 30 }),
-                value('left', 'timeleft', 'TIME LEFT', { x: 70, y: 5, w: 25, h: 55 })
-              ]
-            : kind === 'strategy'
-              ? [
-                  value('name', 'name', '', { x: 5, y: 2, w: 90, h: 20 }),
-                  value('fuel', 'fuelpct', 'FUEL %', { x: 3, y: 28, w: 29, h: 65 }),
-                  value('tyres', 'tyrelife', 'TYRES %', { x: 35, y: 28, w: 29, h: 65 }),
-                  value('laps', 'laps', 'LAPS', { x: 67, y: 28, w: 30, h: 65 })
-                ]
-              : [
-                  value('name', 'name', '', { x: 5, y: 4, w: 65, h: 26 }),
-                  value('position', 'position', 'POSITION', { x: 75, y: 4, w: 20, h: 40 }),
-                  value('car', 'car', '', { x: 5, y: 32, w: 65, h: 16 }, 'support'),
-                  value('laps', 'laps', 'LAPS', { x: 5, y: 55, w: 35, h: 40 }),
-                  value('best', 'best', 'BEST LAP', { x: 45, y: 55, w: 50, h: 40 })
-                ];
+    // (anything else: blank)
+    const children = (RALLY[kind] || []).map(([key, label, x, y, w, h, role], i) => value(key + i, key, label, { x, y, w, h }, role));
     return clean({ root: { id: 'canvas', kind: 'free', frame: full, children } });
   }
   function find(doc: { root: SF.ComposeBlock }, id: string) {
@@ -554,8 +390,6 @@ const WidgetComposeLib = (function (root: any) {
     KINDS,
     ICONS,
     GROUPS,
-    NUMERIC,
-    EXTRA,
     esc,
     clean,
     catalog,
@@ -566,7 +400,6 @@ const WidgetComposeLib = (function (root: any) {
     render,
     sample,
     sampleValues,
-    template,
     freeTemplate,
     find,
     decode,

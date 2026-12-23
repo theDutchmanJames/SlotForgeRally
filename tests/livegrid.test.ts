@@ -94,10 +94,7 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
   ok('...they apply to a row design and to the classic table (they are not "classic only" or "rows only")', !from.classic && !to.classic && !from.rowsOnly && !to.rowsOnly); }
 
 // ---- 1.67.0: the board can count over all heats ----
-{ const W = require('../renderer/widgets.js'), G = require('../renderer/livegrid.js');
-  const co = W.def('leaderboard').options.find((x: SF.WidgetOptionSpec) => x.key === 'countOver');
-  ok('the Leaderboard widget has "Count over": this race or heat (the standard, so every layout stays as it was) or all heats so far', !!co && co.type === 'select' && co.default === 'heat' && co.choices.map((c: string[]) => c[0]).join() === 'heat,all' && /heat/i.test(co.choices[0][1]) && /all heats/i.test(co.choices[1][1]));
-  ok('...it is not one of the classic-only settings (the board settings have their own choice for it, so it is not shown twice)', !co.classic);
+{ const G = require('../renderer/livegrid.js');
   const g0 = G.gridOf({ liveGrid: { cols: 1, rows: 1, boards: [{ c: 1, r: 1, w: 1, h: 1, opt: { from: 2, to: 4 } }] } }), g1 = G.gridOf({ liveGrid: G.setOpt(g0, 0, { countOver: 'all' }) });
   ok('...the grid keeps it with the board, and the other settings of the board stay', g1.boards.length === 1 && g1.boards[0].opt.countOver === 'all' && g1.boards[0].opt.from === 2 && g1.boards[0].opt.to === 4 && g0.boards[0].opt.countOver === undefined); }
 

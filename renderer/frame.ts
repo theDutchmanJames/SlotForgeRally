@@ -385,8 +385,6 @@ const FrameLib = (function (root: any) {
         longText: 'wrap',
         textSource: w.textColor ? 'custom' : 'auto'
       };
-    if (w.type === 'tyrelife' && Number(w.h) > 0)
-      out.iconSize = Math.max(16, Math.min(400, Math.round((w.h * (Number(w.opt?.pictureScale) || 55)) / 100)));
     for (const [k, choices] of Object.entries({
       mode: ['auto', 'manual'],
       longText: ['wrap', 'fit', 'ellipsis'],
@@ -737,8 +735,7 @@ const FrameLib = (function (root: any) {
     const value = el.querySelector('.lw-val'),
       title = el.querySelector('.lw-title');
     if (title) title.style.fontSize = Math.max(6, t.titleSize * scale) + 'px';
-    if (value && !el.classList.contains('aio-widget'))
-      value.style.fontSize = t.mode === 'manual' ? Math.max(6, t.valueSize * scale) + 'px' : '';
+    if (value) value.style.fontSize = t.mode === 'manual' ? Math.max(6, t.valueSize * scale) + 'px' : '';
     if (value && !value.children.length) {
       value.style.whiteSpace = t.longText === 'wrap' ? 'normal' : 'nowrap';
       value.style.overflowWrap = t.longText === 'wrap' ? 'anywhere' : '';
@@ -874,20 +871,7 @@ const FrameLib = (function (root: any) {
       delete value.dataset.heading;
     }
   }
-  const TITLE_ROW = new Set([
-    'leaderboard',
-    'heatlist',
-    'nextheat',
-    'lastlap',
-    'racechart',
-    'aiosectortower',
-    // (the cards made of cells fill the whole widget: allinone.ts)
-    'aiolane',
-    'aiotiming',
-    'aiodriver',
-    'aiosectors',
-    'aiobestsectors'
-  ]);
+  const TITLE_ROW = new Set(['leaderboard', 'lastlap', 'racechart']);
   // (the Lap Times List with one lap is a value, not a list)
   // (a widget made in the Widget Studio and a plugin's widget are laid out in blocks from the top: those keep the heading too)
   const fillsUp = (w: SF.FrameWidget, v: HTMLElement) =>
@@ -985,13 +969,12 @@ const FrameLib = (function (root: any) {
     // Row headers already scale with their saved design. A widget-size floor
     // must not enlarge them again inside a proportionally reduced header cell.
     const valueMin = rowHeader
-        ? 1
-        : rowSize !== null
-          ? Math.min(6, rowSize)
-          : t.mode === 'manual'
-            ? Math.max(6, Math.min(t.minSize, t.valueSize * scale))
-            : t.minSize,
-      supportMin = rowSize !== null ? Math.min(6, rowSize) : t.mode === 'manual' ? 6 : Math.min(11, t.minSize);
+      ? 1
+      : rowSize !== null
+        ? Math.min(6, rowSize)
+        : t.mode === 'manual'
+          ? Math.max(6, Math.min(t.minSize, t.valueSize * scale))
+          : t.minSize;
     // A previous small-frame warning must not hide text from the next fit measurement.
     el.classList.remove('wf-crowded');
     v.style.transform = '';
@@ -1000,15 +983,10 @@ const FrameLib = (function (root: any) {
     const kind = w.layoutKind || root.Widgets?.layoutOfWidget(w) || 'text';
     const simple = !v.children.length,
       list = kind === 'list' && v.querySelector(':scope > .ll'),
-      stock = kind === 'stock' && v.querySelector(':scope > .twav'),
-      strategy = kind === 'strategy' && v.querySelector(':scope > .strategy-widget'),
       composition = kind === 'composition' && v.querySelector(':scope > .wc-root');
-    const events = kind === 'events',
-      gauge = kind === 'gauge',
-      aio = kind === 'aio',
-      richText = kind === 'text' || kind === 'flow' || events;
-    const rows = kind === 'rows',
-      handled = simple || richText || list || stock || strategy || composition || gauge || aio || rows;
+    const richText = kind === 'text' || kind === 'flow',
+      rows = kind === 'rows',
+      handled = simple || richText || list || composition || rows;
     if (!handled) return false;
     // Explicit spacing wins. Otherwise use a modest screen-pixel safety margin.
     const pad = el.classList.contains('rcell')
@@ -1031,13 +1009,6 @@ const FrameLib = (function (root: any) {
     if (fillsUp(w, v)) {
       const title = el.querySelector(':scope > .lw-title') as HTMLElement | null;
       if (title && title.offsetHeight) v.style.top = Math.max(parseFloat(v.style.top) || 0, headingRoom(title)) + 'px';
-    }
-    const fuelGauge = v.querySelector(':scope > .fuel-gauge');
-    if (fuelGauge) {
-      const compact = v.clientHeight < 68 || (fuelGauge.classList.contains('fg-vertical') && v.clientWidth < 90);
-      fuelGauge.classList.toggle('fg-compact', compact);
-      const detail = fuelGauge.querySelector('.fg-detail');
-      if (detail) detail.hidden = compact && !fuelGauge.hasAttribute('data-fuel-placement');
     }
     let ok = true;
     if (rows) {
@@ -1064,9 +1035,7 @@ const FrameLib = (function (root: any) {
     } else if (composition) {
       root.WidgetCompose?.fit(el, w);
       ok = !el.classList.contains('wc-crowded');
-    } else if (aio) {
-      ok = root.AllInOne?.fit(v, w, { scale, valueMin, supportMin, t }) !== false;
-    } else if (simple || richText || list || stock || strategy) {
+    } else {
       const numeric = /^[\d\s+−—:.,%×/-]+$/.test(v.textContent);
       // (a short phrase in a wide widget reads as one line: "14 laps to go"; a choice of the widget's own wins)
       const phrase =
@@ -1079,7 +1048,6 @@ const FrameLib = (function (root: any) {
       v.style.whiteSpace = !rowHeader && !phrase && (simple || richText) && t.longText === 'wrap' && !numeric ? 'normal' : 'nowrap';
       v.style.overflowWrap = 'normal';
       let initial = t.mode === 'manual' ? (rowSize ?? t.valueSize * scale) : Math.min(512, Math.max(v.clientWidth, v.clientHeight));
-      if (events && t.mode !== 'manual') initial = Math.min(initial, 24);
       // Fit the whole grid uniformly, including lap numbers and column gaps.
       if (list) {
         if (t.mode === 'manual') initial = Math.max(valueMin, rowSize ?? t.valueSize * scale) / 0.8;
@@ -1091,37 +1059,7 @@ const FrameLib = (function (root: any) {
           String(Math.max(1, ...[...list.querySelectorAll('.lln')].map(n => n.textContent.trim().length)))
         );
       }
-      if (stock) {
-        // Tyre pictures are flexible; stock counts keep their readable size.
-        // As large as the widget allows: in as many rows as give the largest tyres.
-        const icons = [...stock.querySelectorAll('.twav-c')],
-          lines = stock.querySelector('.twav-list') ? [icons.length || 1] : [1, 2, 3],
-          sizeIn = (r: number) =>
-            Math.min(
-              (v.clientHeight / r) * 0.52,
-              (v.clientWidth / Math.max(1, Math.ceil(icons.length / r))) * (lines.length > 1 ? 0.8 : 0.3)
-            ),
-          size = Math.max(8, ...lines.map(sizeIn));
-        icons.forEach(n => {
-          n.style.width = size + 'px';
-          n.style.height = size + 'px';
-        });
-        const gap = Math.max(3, size * 0.14) + 'px';
-        stock.style.gap = gap;
-        stock.querySelectorAll('.twav-row2,.twav-row').forEach((n: HTMLElement) => (n.style.gap = gap));
-        stock
-          .querySelectorAll('.twav-row2')
-          .forEach((n: HTMLElement) => Object.assign(n.style, { flexWrap: 'wrap', justifyContent: 'center' }));
-        stock.querySelectorAll('.twav-team,.twav-next').forEach((n: HTMLElement) => (n.style.fontSize = Math.max(9, size * 0.2) + 'px'));
-        if (t.mode === 'auto') initial = Math.min(initial, Math.max(t.minSize, size * 0.5));
-      }
-      const min = list
-        ? valueMin / 0.8
-        : strategy
-          ? Math.max(valueMin, supportMin / 0.48)
-          : events
-            ? Math.max(valueMin, supportMin)
-            : valueMin;
+      const min = list ? valueMin / 0.8 : valueMin;
       const computed = root.getComputedStyle(v),
         tabular = /^(?:"?SF (?:Inter|Roboto Mono|Barlow Condensed)|"?Segoe UI)/.test(computed.fontFamily) || equalDigits(computed);
       // (2.4.0 review, speed) plain text in a font with equal-width digits: the same fit holds while only digits change (read by LiveCanvas)
@@ -1148,8 +1086,7 @@ const FrameLib = (function (root: any) {
         v
           .querySelector(':scope > .plugin-view')
           ?.innerHTML.replace(/ (?:style|points|aria-[a-z]+)="[^"]*"/g, '')
-          .replace(tabular ? /\d/g : /$^/, '0'),
-        events ? [...v.querySelectorAll('.pcw-row')].filter(n => !n.hidden).length : null
+          .replace(tabular ? /\d/g : /$^/, '0')
       ]);
       const cached = fitCache.get(v);
       if (simple && t.longText === 'ellipsis' && !numeric) {
@@ -1181,23 +1118,6 @@ const FrameLib = (function (root: any) {
             v.style.fontSize = initial + 'px';
             ok = fits();
           }
-        } else if (events) {
-          // Include row padding/backgrounds; glyphs fitting alone can still clip the last card.
-          const fits = () =>
-            textFits(v) && v.querySelector('.pcw').getBoundingClientRect().bottom <= v.getBoundingClientRect().bottom + 0.75;
-          if (t.mode === 'auto' || t.shrink)
-            ok = fitSize(
-              min,
-              initial,
-              (size: number) => {
-                v.style.fontSize = size + 'px';
-              },
-              fits
-            ).fits;
-          else {
-            v.style.fontSize = initial + 'px';
-            ok = fits();
-          }
         } else ok = fitText(v, { min, max: initial, shrink: t.mode === 'auto' || t.shrink });
         // (a long name does not fit on one line at a readable size: on two, as before)
         if (!ok && phrase && t.longText === 'wrap') {
@@ -1208,101 +1128,6 @@ const FrameLib = (function (root: any) {
         fitCache.set(v, { key, size: v.style.fontSize, ok, wrap });
       }
       if (simple) centreInk(v, computed);
-    } else {
-      if (gauge && t.mode === 'auto') {
-        const hasPicture = !!v.querySelector('.twbox2');
-        const compactFuel = fuelGauge?.classList.contains('fg-compact') && !fuelGauge.classList.contains('fg-vertical');
-        const placement = fuelGauge?.dataset.fuelPlacement;
-        v.style.fontSize =
-          Math.max(
-            valueMin,
-            Math.min(
-              v.clientHeight *
-                (placement === 'above' ? 0.25 : placement === 'overlay' ? 0.35 : compactFuel ? 0.65 : hasPicture ? 0.2 : 0.35),
-              v.clientWidth * 0.18
-            )
-          ) + 'px';
-      }
-      const selector =
-        '.twlf,.twgr,.twnm,.twpct,.twtemp,.twvalue,.twn>small,.twbar-details,.ftxt,.fnum,.fg-value,.fg-detail,.fg-warning,.tg-name';
-      const targets = [...v.querySelectorAll(selector)].filter(n => !n.hidden && root.getComputedStyle(n).display !== 'none');
-      targets.forEach(n => {
-        n.style.removeProperty('font-size');
-        n.style.lineHeight = fuelGauge ? '1.5' : '1.35';
-      });
-      // Text can fit while flex/grid has squeezed the quantity bar out of view.
-      const layoutFits = () => {
-        if (!textFits(v)) return false;
-        if (!fuelGauge) return true;
-        const b = v.getBoundingClientRect(),
-          meter = fuelGauge.querySelector('.fg-meter'),
-          m = meter.getBoundingClientRect(),
-          values = meter.querySelector('.fg-values');
-        return (
-          m.width >= 6 &&
-          m.height >= 6 &&
-          m.left >= b.left - 0.75 &&
-          m.right <= b.right + 0.75 &&
-          m.top >= b.top - 0.75 &&
-          m.bottom <= b.bottom + 0.75 &&
-          (!values || textFits(values, meter))
-        );
-      };
-      const mediaFloor = Math.min(40, v.clientHeight * 0.25);
-      if (gauge) {
-        const media = v.querySelector('.twbox2');
-        if (media) {
-          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw')).length;
-          media.style.gridTemplateRows = `minmax(${mediaFloor}px,1fr)${' auto'.repeat(rows)}`;
-          media.style.height = '100%';
-        }
-      }
-      for (const n of targets) {
-        const primary = n.matches('.twpct,.twvalue,.fnum,.fg-value'),
-          min = primary ? valueMin : supportMin;
-        const max = Math.max(min, parseFloat(root.getComputedStyle(n).fontSize) || min);
-        // A local box constrains each label, then the final check covers siblings.
-        ok = fitText(n, { min, max, box: n, shrink: t.mode === 'auto' || t.shrink, vertical: false }) && ok;
-      }
-      if (!layoutFits() && (t.mode === 'auto' || t.shrink)) {
-        const sizes = targets.map(n => parseFloat(root.getComputedStyle(n).fontSize));
-        fitSize(
-          1,
-          100,
-          (p: number) =>
-            targets.forEach((n, i) => {
-              const min = n.matches('.twpct,.twvalue,.fnum,.fg-value') ? valueMin : supportMin;
-              n.style.fontSize = Math.max(min, (sizes[i] * p) / 100) + 'px';
-            }),
-          layoutFits
-        );
-      }
-      if (gauge) {
-        const media = v.querySelector('.twbox2');
-        if (media) {
-          const rows = [...media.children].filter(n => !n.matches('svg,.twpic,.twringw')),
-            gap = parseFloat(root.getComputedStyle(media).rowGap) || 0;
-          const room = Math.max(0, v.clientHeight - rows.reduce((n, x) => n + x.getBoundingClientRect().height, 0) - gap * rows.length);
-          const preferred = Object.hasOwn(w.typography || {}, 'iconSize')
-            ? t.iconSize * scale
-            : (v.clientHeight * (Number(w.opt?.pictureScale) || 55)) / 100;
-          media.style.gridTemplateRows = `minmax(0, ${Math.max(Math.min(mediaFloor, preferred), Math.min(room, preferred))}px)${' auto'.repeat(rows.length)}`;
-        }
-      }
-      // The final supporting-text layout can change the bar's available width.
-      // Recheck its own clipping box, not only the outer widget boundary.
-      for (const n of v.querySelectorAll('.ftxt'))
-        ok =
-          fitText(n, {
-            min: supportMin,
-            max: parseFloat(root.getComputedStyle(n).fontSize) || supportMin,
-            box: n,
-            shrink: t.mode === 'auto' || t.shrink
-          }) && ok;
-      ok = layoutFits() && (fuelGauge ? targets.every(n => textFits(n, n, false)) : ok);
-      // (a theme's own fuel bar is sized by its widget, so it always fits: it is too small when its figure cannot be read)
-      const own = v.querySelector(':scope > .fz > .fz-pct,:scope > .fz > .fz-top > .fz-pct');
-      if (own) ok = ok && parseFloat(root.getComputedStyle(own).fontSize) >= supportMin;
     }
     el.classList.toggle('wf-crowded', !ok);
     el.dataset.fitStatus = ok ? 'fits' : 'too-small';

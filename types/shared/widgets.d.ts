@@ -585,8 +585,10 @@ declare namespace SF {
     options: WidgetOptionSpec[];
     /** a picture of it for the gallery: a view draws one for a lane; a button kind has its caption */
     sample: string | ((lane: number | null, widget: Partial<Widget>) => string);
-    /** false: a widget of the lap race, only in layouts that were saved before (rallyadapt.ts register) */
+    /** false: not offered in the palette */
     palette?: boolean;
+    /** a widget of the lap race: kept in layouts that were saved before, a box in the editor, nothing on a screen */
+    gone?: boolean;
     hidden?: boolean;
     /** (set for every kind when the registry loads) */
     layout?: string;

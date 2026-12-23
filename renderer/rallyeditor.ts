@@ -1,6 +1,6 @@
 // The Layout Editor for a rally (SlotForge Rally): the widget list with the Rally folder first, the stage choice of a widget, Duplicate for next stage,
 // guidelines by the number of stages, Try It with the sample rally, what the layout check says about stages, and the nine ready-made layouts, which are
-// put in the club's own list once. editor.ts, layouttry.ts and layoutcheck.ts ask here; an old lap-race layout keeps the sample race.
+// put in the club's own list once. editor.ts, layouttry.ts and layoutcheck.ts ask here.
 const RallyEditorLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
@@ -16,11 +16,8 @@ const RallyEditorLib = (function (root: any) {
 
   // ---- which layouts are rally layouts ----
   const onStage = (w: Any) => RW.isStageWidget(w);
-  function isRally(d: Any): boolean {
-    if (!d) return false;
-    if (d.kind === 'row' || d.scope === 'hall' || d.scope === 'stage' || !d.widgets?.length) return true;
-    return d.widgets.some((w: Any) => Wd().def(w.type)?.layout === 'rally' || w.type === A.VALUE || (w.opt && 'stageFrom' in w.opt));
-  }
+  /** a layout with something to show in a rally (one that was saved for a lap race may only hold widgets that are gone) */
+  const isRally = (d: Any): boolean => !!d && (d.kind === 'row' || !!d.scope || !d.widgets?.length || d.widgets.some((w: Any) => !(Wd().def(w.type) || { gone: true }).gone)); // prettier-ignore
   const scopeOf = (d: Any) => B.scopeOf(d, onStage as Any);
   /** what of a layout belongs to a rally, for a save or a copy; a copy is not the ready-made layout itself */
   const pick = (d: Any, copy = false) => ({ ...(d?.scope === 'hall' || d?.scope === 'stage' ? { scope: d.scope } : {}), ...(d?.ready && !copy ? { ready: d.ready } : {}) }); // prettier-ignore
@@ -132,12 +129,12 @@ const RallyEditorLib = (function (root: any) {
 
   // ---- the check ----
   const lost = (d: Any, w: Any) => d.scope === 'hall' && onStage(w) && B.of(w).from === 'screen';
-  const old = (w: Any) => !w.kind && Wd().def(w.type)?.palette === false;
+  const old = (w: Any) => !!Wd().def(w.type)?.gone;
   /** a widget that gets the amber mark on the canvas */
-  const amber = (d: Any, w: Any) => d.kind !== 'row' && isRally(d) && (lost(d, w) || old(w));
+  const amber = (d: Any, w: Any) => d.kind !== 'row' && (lost(d, w) || old(w));
   /** what is wrong with a rally layout: [{ index, title, text }] */
   function problems(d: Any): { index: number; title: string; text: string }[] {
-    if (!isRally(d) || d.kind === 'row') return [];
+    if (d.kind === 'row') return [];
     return (d.widgets as Any[]).flatMap((w, index) => {
       const title = (w.title || Wd().def(w.type)?.label || w.type) as string;
       if (lost(d, w)) return [{ index, title, text: 'It shows the stage of its screen, and a whole-hall screen has none. Choose a fixed stage or Follow the active stage, or make this a layout for one stage.' }]; // prettier-ignore
@@ -190,10 +187,9 @@ const RallyEditorLib = (function (root: any) {
   function start(ed: Any) {
     ed.rallyPlay = { moment: 'run', t: 0, speed: 1, running: true, stage: null } as Play;
   }
-  /** what the widgets on the canvas read; null for an old lap-race layout */
+  /** what the widgets on the canvas read */
   function shared(ed: Any): Any {
-    const d = ed?.draft;
-    if (!isRally(d)) return null;
+    const d = ed.draft;
     const p: Play = ed.rallyPlay || { moment: 'run', t: 0, stage: null },
       m = momentOf(p.moment);
     let s = frames.get(m[2]);
@@ -218,7 +214,6 @@ const RallyEditorLib = (function (root: any) {
     const S = shared(ed),
       T = root.Timing,
       changed: HTMLElement[] = [];
-    if (!S) return 0;
     const context = root.WidgetPreview.state({
       type: 'textrace',
       previewContext: { ...(root.editorPreviewContext?.(ed) || {}), rallyState: S }

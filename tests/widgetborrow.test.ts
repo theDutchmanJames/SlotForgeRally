@@ -44,7 +44,7 @@ test('a borrowed touch switched on: its class, the theme it comes from, and the 
 
 test("the style sheet draws a borrowed touch as its theme does, without the theme's fonts or colours", () => {
   const css = fs.readFileSync(path.join(__dirname, '../renderer/widgetborrow.css'), 'utf8');
-  for (const k of ['endurance-plate', 'nightrace-cut', 'nightrace-diamond', 'heritage-sheet', 'heritage-pennant', 'grandprix-bar', 'grandprix-flash'])
+  for (const k of ['endurance-plate', 'nightrace-cut', 'nightrace-diamond', 'heritage-sheet', 'grandprix-bar'])
     assert.ok(css.includes(`.wt-b-${k}.wt-b-${k}`), k);
   assert.doesNotMatch(css, /\.wtb-[a-z]+[^{]*\{[^}]*--wt-font/, "a borrowed theme never changes the widget's font");
   assert.doesNotMatch(css, /\.wtb-[a-z]+[^{]*\{[^}]*--panel:/, "...nor its colours");

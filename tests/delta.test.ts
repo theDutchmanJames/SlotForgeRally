@@ -1,12 +1,11 @@
 // Delta Timers (0.91.0): the numbers (delta.js), the nine widgets as the live timing page draws them (timing.js), and their place in the widget list.
-const { createRace } = require('../renderer/engine.js');
 const D = require('../renderer/delta.js');
 const T = require('../renderer/timing.js');
 const Wd = require('../renderer/widgets.js');
+require('../renderer/rallywidgets.js').register(Wd);
+require('../renderer/rallyadapt.js').register(Wd);
 /** The settings of a widget (its opt), as the tests give them to Delta and Timing. */
 type DeltaTestOpt = Record<string, unknown>;
-/** A Delta Timer in the widget register: each has its own title (the test checks it). */
-interface DeltaTestKind extends SF.WidgetKind { title: string }
 /** A badge of a Delta Timer made of fake parts (badge() below): its style is kept in props, as Delta.fit and Delta.fitQuick set it. */
 interface DeltaTestBadge {
   dataset: Record<string, string>;
@@ -45,75 +44,6 @@ const ok: (name: string, cond: unknown, more?: unknown) => void = (name, cond) =
 ok('the text colour on a badge is black on light colours and white on dark ones, as everywhere else', D.onColor('#2ee57f') === '#000' && D.onColor('#d62828') === '#fff' && D.onColor('#6b7380') === '#fff' && T.contrast('#ffc400') === '#000' && T.contrast('#a45cff') === '#fff' && ['#000000', '#ffffff', '#123456', '#ffc400'].every(c => T.contrast(c) === D.onColor(c)));
 ok('only a plain #rrggbb colour is used; anything else becomes the standard colour', D.colorOf({ fasterColor: '#112233' }, 'fasterColor') === '#112233' && ['red', '#123', 'url(x)', '#12345g', 'red;background:url(x)', undefined, 5, '"><script>'].every(v => D.colorOf({ slowerColor: v }, 'slowerColor') === D.DEFAULTS.slowerColor) && D.colorOf(null, 'equalColor') === D.DEFAULTS.equalColor);
 
-// ---- a race to compare in: three lanes ----
-const people = [0, 1, 2].map(i => ({ lane: i, driverId: 'd' + i, carId: 'c' + i, driverName: ['Alex', 'Sam', 'Kim'][i], nickname: '', flag: '', avatar: '', carName: 'car' }));
-const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); eng.start(0);
-[5000, 10200, 15300].forEach(t => eng.cross(0, t));   // lane 1 (index 0): laps 5000, 5200, 5100: best 5000, average 5100, median 5100, last 5100, leads
-[6000, 12100].forEach(t => eng.cross(1, t));          // lane 2: 6000, 6100: best 6000, average 6050, median 6050, last 6100
-[4800, 10300].forEach(t => eng.cross(2, t));          // lane 3: 4800, 5500: best 4800, average 5150, median 5150, last 5500
-const PB = { d0: 4900, d1: 5900, d2: 4700 };
-const pits = { 0: 7000, 1: 8200 };
-const S0 = (over: Record<string, unknown> = {}) => {
-  const e = Object.create(eng); e.pitTime = (i: number) => ((pits as Record<number, number>)[i] !== undefined ? { ms: (pits as Record<number, number>)[i], live: false } : null); // (a stop of 7.000 for lane 1, 8.200 for lane 2, none for lane 3)
-  const st = eng.standings();
-  return { eng: e, now: 16000, phase: 'running', lights: 0, setup: { sessionType: 'race', laps: 5 }, heat: null, track: {},
-    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null, rowOf: (c: SF.Car) => st.find((r: SF.RaceStanding) => r.car === c), standings: () => st, flashOf: () => null,
-    personalBest: (id: string) => (PB as Record<string, number>)[id] ?? Infinity, sessionRecord: () => ({ time: 4800, name: 'Kim' }), trackRecord: () => ({ time: 4500, name: 'Old' }), ...over };
-};
-const S = S0(), car = (l: number) => eng.cars[l];
-const dm = (type: string, lane: number, opt?: DeltaTestOpt, over?: Record<string, unknown>) => D.compute(type, opt, car(lane), over || S, 16000);   // the difference in ms (null: nothing to show)
-const v = (type: string, lane: number, opt?: DeltaTestOpt, over?: Record<string, unknown>) => dm(type, lane, opt, over).ms;
-ok('the race is as the comments say', car(0).best === 5000 && car(1).laps.join() === '6000,6100' && car(2).laps.join() === '4800,5500' && S.standings()[0].car === car(0));
-
-// ---- Personal Best Delta ----
-ok('my value against theirs: lane 2 (personal best 5.900) against lane 1 (4.900) is 1.000 slower', v('drecordlap', 1, { measure: 'static', compare: 'lane', targetLane: '1' }) === 1000 && v('drecordlap', 2, { targetLane: '1' }) === -200);
-ok('...the choice is "my value against theirs" when nothing is chosen, and the lane is chosen with a number from 1', v('drecordlap', 1, {}) === v('drecordlap', 1, { measure: 'static' }) && v('drecordlap', 1, { targetLane: '3' }) === 1200 && v('drecordlap', 0, { targetLane: 3 }) === 200);
-ok('my latest lap against their value: lane 2\'s last lap 6.100 against lane 1\'s personal best 4.900', v('drecordlap', 1, { measure: 'live', targetLane: '1' }) === 1200 && v('drecordlap', 0, { measure: 'live', targetLane: '3' }) === 5100 - 4700);
-ok('my latest lap against my own value: 6.100 against my own personal best 5.900, and no other lane is needed (the lane and the comparison are not used)', v('drecordlap', 1, { measure: 'self' }) === 200 && v('drecordlap', 1, { measure: 'self', compare: 'track', targetLane: '9' }) === 200);
-ok('compared with the leader (lane 1 leads): lane 2 is 1.000 slower; the leader itself has nothing to be compared with', v('drecordlap', 1, { compare: 'leader' }) === 1000 && dm('drecordlap', 0, { compare: 'leader' }).why === 'self');
-ok('compared with the fastest in this race (lane 3, 4.700): lane 2 is 1.200 slower; the fastest itself has nothing to be compared with', v('drecordlap', 1, { compare: 'fastest' }) === 1200 && v('drecordlap', 0, { compare: 'fastest' }) === 200 && dm('drecordlap', 2, { compare: 'fastest' }).why === 'self');
-ok('compared with the track record (4.500) or the session record (4.800)', v('drecordlap', 1, { compare: 'track' }) === 1400 && v('drecordlap', 1, { compare: 'session' }) === 1100 && v('drecordlap', 1, { measure: 'live', compare: 'track' }) === 1600);
-ok('without a lane chosen it is compared with the next lane, and the last lane with the first: lane 1 with lane 2 (-1.000), lane 2 with lane 3 (+1.200), lane 3 with lane 1 (-0.200)', v('drecordlap', 0, {}) === -1000 && v('drecordlap', 1, {}) === 1200 && v('drecordlap', 2, {}) === -200 && v('drecordlap', 2, { targetLane: '' }) === -200);
-ok('a choice that is not one of the choices falls back to the first: the measure to "my value against theirs", the comparison to a chosen lane', v('drecordlap', 1, { measure: 'bogus', compare: 'bogus', targetLane: '1' }) === 1000 && v('drecordlap', 1, { measure: 'static', compare: 'self', targetLane: '1' }) === 1000);
-
-// ---- Lap to Lap Delta (1.29.0): the last lap against the lap before it ----
-{
-  ok('Lap to Lap Delta: the last lap against the lap before it: lane 1 (5.200 then 5.100) is 0.100 faster, lane 2 (6.000 then 6.100) 0.100 slower, lane 3 (4.800 then 5.500) 0.700 slower', v('dlaplap', 0) === -100 && v('dlaplap', 1) === 100 && v('dlaplap', 2) === 700 && dm('dlaplap', 0).who === 'the lap before it');
-  ok('...it needs no other lane and no choice: the comparison, the lane, the measure and "left value shows" change nothing', [{ compare: 'leader', targetLane: '2' }, { measure: 'static', compare: 'track' }, { measure: 'self', leftShows: 'ref' }, { compare: 'bogus', targetLane: '9' }].every(o => v('dlaplap', 1, o) === 100 && v('dlaplap', 0, o) === -100));
-  const fake = (laps: number[]) => ({ lane: 0, laps, best: null });
-  const f2 = (laps: number[]) => D.compute('dlaplap', {}, fake(laps), S, 16000);
-  ok('...a lane on lap 10 has driven 9 laps: the 9th against the 8th (5.050 after 5.100 is 0.050 faster), and only the last two laps count', f2([5000, 5300, 5200, 5100, 5000, 5400, 5100, 5100, 5050]).ms === -50 && f2([5000, 5300, 5200, 5100, 5000, 5400, 5100, 5100, 5050]).ms === f2([9999, 5100, 5050]).ms && f2([5100, 5100]).ms === 0);
-  ok('...with one lap there is nothing to compare with ("before"), with no lap there is no time ("mine"), and a lap that is not a number is no lap', f2([5000]).ms === null && f2([5000]).why === 'before' && f2([]).why === 'mine' && f2([NaN, 5000]).why === 'before' && f2([5000, NaN]).why === 'mine' && D.compute('dlaplap', {}, null, S, 16000).why === 'mine');
-  ok('...and the dash says why: two laps are needed', D.badge(f2([5000])).includes('dlt-none') && D.badge(f2([5000])).includes('Needs two laps') && D.WHY.before.endsWith('.'));
-  ok('...it has no "left value shows": the value is the last lap, whatever the setting says (also while the lap before is not there yet: no blank left side)', D.leftOf('dlaplap', { leftShows: 'ref' }, car(0), dm('dlaplap', 0)) === null && D.leftOf('dlaplap', {}, car(0), dm('dlaplap', 0)) === null && D.leftOf('dlaplap', { leftShows: 'ref' }, fake([5000]), f2([5000])) === null && D.leftOf('dlaplap', { leftShows: 'ref' }, fake([]), f2([])) === null);
-  const k = D.KINDS.dlaplap;
-  ok('...its settings: one note about what is compared (no choice, no lane, no "left value shows") and then the look of every Delta Timer', D.optionsFor('dlaplap').map((o: SF.WidgetOptionSpec) => o.key).join() === 'measurenote,direction,decimals,style,badgeScale,badgeOutline,badgeBold,badgeItalic,arrow,fasterColor,slowerColor,equalColor' && D.optionsFor('dlaplap')[0].label === "This lane's last lap against the lap before it." && k.label === 'Lap to Lap Delta' && k.steady === true && !k.record);
-}
-
-// ---- the other widgets ----
-ok('Laptime Delta compares the last lap: against theirs (lane 1 5.100 against lane 3 5.500 = -0.400), or against the lane\'s own best lap (5.100 against 5.000 = +0.100)', v('dlaptime', 0, { targetLane: '3' }) === -400 && v('dlaptime', 0, { measure: 'self' }) === 100 && v('dlaptime', 2, { measure: 'self' }) === 700);
-ok('...it has no "my latest lap against their value" (that is the same thing), and asking for it gives the first choice', v('dlaptime', 0, { measure: 'live', targetLane: '3' }) === -400);
-ok('Average Lap Delta: 5.100 against lane 2\'s 6.050 = -0.950; last lap against their average the same here; last lap against its own average 5.100 = equal', v('davglap', 0, { targetLane: '2' }) === -950 && v('davglap', 0, { measure: 'live', targetLane: '2' }) === -950 && v('davglap', 0, { measure: 'self' }) === 0 && v('davglap', 2, { measure: 'self' }) === 350);
-ok('Median Lap Delta: 5.100 against lane 3\'s 5.150 = -0.050; last lap 6.100 against its own median 6.050 = +0.050', v('dmedlap', 0, { targetLane: '3' }) === -50 && v('dmedlap', 1, { measure: 'self' }) === 50);
-ok('Best Lap Delta: 5.000 against lane 3\'s 4.800 = +0.200; last lap 5.100 against their best 4.800 = +0.300; last lap against its own best +0.100', v('dbestlap', 0, { targetLane: '3' }) === 200 && v('dbestlap', 0, { measure: 'live', targetLane: '3' }) === 300 && v('dbestlap', 0, { measure: 'self' }) === 100 && v('dbestlap', 1, { compare: 'fastest' }) === 1200);
-ok('Session Record Delta: the lane\'s best lap against the session record (4.800): lane 1 +0.200, lane 3 holds it (0); last lap against the record: lane 1 +0.300', v('dsessionrecord', 0, {}) === 200 && v('dsessionrecord', 2, {}) === 0 && v('dsessionrecord', 0, { measure: 'live' }) === 300);
-ok('Track Record Delta: the lane\'s personal best against the track record (4.500): lane 1 +0.400; last lap against the record +0.600', v('dtrackrecord', 0, {}) === 400 && v('dtrackrecord', 0, { measure: 'live' }) === 600 && v('dtrackrecord', 1, { measure: 'self' }) === 1400);
-ok('the record widgets are always compared with their record: a lane or a leader in their settings changes nothing', v('dsessionrecord', 0, { compare: 'leader', targetLane: '3' }) === 200 && v('dtrackrecord', 0, { compare: 'fastest' }) === 400);
-
-// ---- when there is nothing to show ----
-{
-  const blank = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); blank.start(0);
-  const SB = S0({ eng: blank, carByLane: (l: number) => blank.cars.find((c: SF.Car) => c.lane === l) || null, standings: () => blank.standings(), personalBest: () => Infinity, sessionRecord: () => null, trackRecord: () => null });
-  const w = (type: string, lane: number, opt: DeltaTestOpt) => D.compute(type, opt, blank.cars[lane], SB, 1000);
-  ok('a lane without a lap has no number: "mine"', ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'].every(t => w(t, 0, {}).ms === null && w(t, 0, {}).why === 'mine'));
-  ok('...and a lap against a record that does not exist yet has nothing to compare with: "ref"', (() => { blank.cross(0, 5000); return w('dsessionrecord', 0, {}).why === 'ref' && w('dtrackrecord', 0, { measure: 'live' }).why === 'ref' && w('dbestlap', 0, { compare: 'track' }).why === 'ref' && w('dbestlap', 0, { compare: 'session' }).why === 'ref'; })());
-  ok('another lane without a number to compare with is "ref" too', w('dbestlap', 0, { targetLane: '2' }).why === 'ref' && w('dbestlap', 0, { compare: 'leader' }).why === 'self');
-}
-ok('a chosen lane without a car: "nolane"', dm('drecordlap', 1, { targetLane: '6' }).why === 'nolane' && dm('drecordlap', 1, { targetLane: '8' }).ms === null);
-ok('a lane compared with itself: "self"', dm('drecordlap', 1, { targetLane: '2' }).why === 'self' && dm('drecordlap', 1, { targetLane: '2' }).ms === null);
-ok('a lane with no car at all gives nothing', D.compute('drecordlap', {}, null, S, 0).ms === null);
-ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join() === 'before,mine,nolane,ref,self' && Object.values<string>(D.WHY).every(t => /\.$/.test(t)));
-
 // ---- the badge ----
 {
   const b = (ms: number, opt?: DeltaTestOpt, who?: string) => D.badge({ ms, who: who || 'lane 2 (Sam)' }, opt);
@@ -139,119 +69,10 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
     ok('outline, outlined look: the line of the style sheet unless a thickness is chosen; then that thickness in the colour of the badge (0 is no line at all)', !style(b(-45, { style: 'outlined' })).includes('border:') && style(b(-45, { style: 'outlined', badgeOutline: 30 })).includes('border:0.3em solid #2ee57f') && style(b(321, { style: 'outlined', badgeOutline: 30 })).includes('border:0.3em solid #d62828') && style(b(-45, { style: 'outlined', badgeOutline: 0 })).includes('border:0') && !style(b(-45, { style: 'outlined', badgeOutline: 0 })).includes('solid'));
     ok('outline, filled look: no line as standard; a chosen thickness is drawn in the colour of the text (black on green, white on red), without the shadow', !style(b(-45)).includes('border') && style(b(-45, { badgeOutline: 20 })).includes('border:0.2em solid #000') && style(b(321, { badgeOutline: 20 })).includes('border:0.2em solid #fff') && style(b(-45, { badgeOutline: 20 })).includes('box-shadow:none') && !style(b(-45, { badgeOutline: 0 })).includes('border'));
     ok('...the thickness stays between 0 and 40, a wrong figure is the standard of the look', style(b(-45, { badgeOutline: 99 })).includes('border:0.4em') && !style(b(-45, { badgeOutline: -5 })).includes('border') && D.outlineOf({ badgeOutline: 'x' }) === 0 && D.outlineOf({ badgeOutline: -5 }) === 0 && D.outlineOf({ badgeOutline: 99 }) === 40 && D.outlineOf({ style: 'outlined', badgeOutline: 'x' }) === 14 && D.outlineOf({ style: 'outlined' }) === 14);
-    ok('the editor shows the new settings (size, outline, bold, italic) and the outline starts at the standard of the chosen look', (() => { const o = D.optionsFor('dbestlap'), line = o.find((x: SF.WidgetOptionSpec) => x.key === 'badgeOutline');
-      return ['badgeScale', 'badgeOutline', 'badgeBold', 'badgeItalic'].every(k => o.some((x: SF.WidgetOptionSpec) => x.key === k)) && line.defaultOf({}) === 0 && line.defaultOf({ style: 'outlined' }) === 14 && o.find((x: SF.WidgetOptionSpec) => x.key === 'style').rerender === true && o.find((x: SF.WidgetOptionSpec) => x.key === 'badgeScale').default === 100; })());
   }
   ok('the tooltip says it in words, with the name of the other lane, and escapes what it is given', b(-45).includes('title="0.045 s faster than lane 2 (Sam)"') && b(321).includes('title="0.321 s slower than lane 2 (Sam)"') && b(0).includes('title="The same as lane 2 (Sam)"') && b(-45, {}, 'lane 2 (<b>"Sam"</b>)').includes('&lt;b&gt;&quot;Sam&quot;&lt;/b&gt;') && !b(-45, {}, '<b>').includes('<b>'));
-  ok('no number: a dim badge with a dash, and the reason as its tooltip', D.badge({ ms: null, why: 'mine' }).includes('dlt-none') && D.badge({ ms: null, why: 'mine' }).includes('>–<') && D.badge({ ms: null, why: 'self' }).includes(D.WHY.self) && D.badge(null).includes('dlt-none') && D.badge({ ms: null, why: 'nonsense' }).includes(D.WHY.ref));
+  ok('no number: a dim badge with a dash, and the reason as its tooltip', D.badge({ ms: null, why: 'ref' }).includes('dlt-none') && D.badge({ ms: null, why: 'ref' }).includes('>–<') && D.badge(null).includes('dlt-none') && D.badge({ ms: null, why: 'nonsense' }).includes(D.WHY.ref));
   ok('the widget is the ordinary content and the badge side by side', D.wrap('4.912', { ms: -45, who: 'x' }, {}).replace(/ style="--dv:5;--db:\d+"/, '') === `<span class="dlt"><span class="dlt-val">4.912</span>${b(-45, {}, 'x')}</span>`);
-  ok('the sample in the palette alternates faster and slower by lane', [0, 2].every(l => D.sample('4.9', l, {}).includes('dlt-fast')) && [1, 3].every(l => D.sample('4.9', l, {}).includes('dlt-slow')) && D.sample('4.9', 4, {}).includes('dlt-equal') && D.sample('4.9', 8, {}).includes('dlt-fast') && D.sample('4.9', 11, {}).includes('dlt-slow'));
-}
-
-// ---- on the live timing page ----
-{
-  const C = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>, w: Record<string, unknown> = {}) => T.content({ type, lane, opt, ...w }, S0(over));
-  const ordinary = { dlaptime: 'laptime', davglap: 'avglap', dmedlap: 'medlap', dbestlap: 'bestlap', drecordlap: 'recordlap', dsessionrecord: 'sessionrecord', dtrackrecord: 'trackrecord' };
-  ok('every Delta Timer shows what the ordinary widget shows, on the left', Object.keys(ordinary).every(t => [0, 1].every(l => C(t, l, {}).html.replace(/ style="--dv[^"]*"/, '').startsWith(`<span class="dlt"><span class="dlt-val">${T.content({ type: (ordinary as Record<string, string>)[t], lane: l, opt: {} }, S0()).html}</span>`))));
-  const p = C('drecordlap', 1, { measure: 'static', targetLane: '1' });
-  ok('Personal Best Delta on lane 2: its personal best 5.900 and a red badge +1.000', p.html.includes('>5.900</span>') && p.html.includes('+1.000') && p.html.includes('dlt-slow') && p.html.includes('▼'));
-  const g = C('drecordlap', 2, { targetLane: '1' });
-  ok('...on lane 3: 4.700 and a green badge −0.200', g.html.includes('>4.700</span>') && g.html.includes('−0.200') && g.html.includes('dlt-fast') && g.html.includes('▲'));
-  ok('...with nothing chosen it is compared with the next lane', C('drecordlap', 0, {}).html.includes('−1.000') && C('drecordlap', 2, {}).html.includes('−0.200'));
-  ok('the widget\'s own settings are used: the colours, the decimals, the arrow', (h => h.includes('background:#ff00ff') && h.includes('+1.0<') && !h.includes('▼'))(C('drecordlap', 1, { targetLane: '1', slowerColor: '#ff00ff', decimals: '1', arrow: 'none' }).html));
-  ok('a lane without a car shows nothing at all', C('drecordlap', 5, {}).html === '' && C('dlaptime', 6, {}).html === '');
-  ok('a lane without a number yet shows a dash on the left and a dim dash in the badge', (h => h.includes('<span class="dlt-val">–</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1' }, { personalBest: () => Infinity }).html));
-  ok('Session Record Delta shows the record and who set it on the left; its Show who set it setting works', C('dsessionrecord', 0, {}).html.includes('4.800</span><small class="rn">Kim</small>') && !C('dsessionrecord', 0, { showName: false }).html.includes('Kim') && C('dtrackrecord', 0, {}).html.includes('4.500</span><small class="rn">Old</small>'));
-  ok('Laptime Delta leaves lap colours to the shared highlight layer', (o => o.bg === undefined && o.html.includes('dlt-badge'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3' } }, S0({ flashOf: (c: SF.Car) => (c === car(0) ? { at: 15900, time: 5100, kind: 'pb' } : null) }))));
-  { // Lap to Lap Delta: the last lap stays on the left for the whole lap (the Laptime widget runs a clock), the badge says how far it is from the lap before it
-    const l0 = C('dlaplap', 0, {}).html, l1 = C('dlaplap', 1, {}).html, l2 = C('dlaplap', 2, {}).html;
-    ok('Lap to Lap Delta shows the last lap on the left and a badge against the lap before: lane 1 5.100 with a green −0.100, lane 2 6.100 with a red +0.100, lane 3 5.500 with a red +0.700', l0.includes('<span class="dlt-val">5.100</span>') && l0.includes('−0.100') && l0.includes('dlt-fast') && l0.includes('▲') && l1.includes('<span class="dlt-val">6.100</span>') && l1.includes('+0.100') && l1.includes('dlt-slow') && l1.includes('▼') && l2.includes('<span class="dlt-val">5.500</span>') && l2.includes('+0.700'));
-    ok('...the left side is not the running clock of the lap that is being driven (the Laptime Delta shows that one)', !l0.includes('0.700<') && C('dlaptime', 0, { targetLane: '3' }).html.includes('<span class="dlt-val">0.700</span>') && C('dlaplap', 0, {}, { now: 19000 }).html.includes('<span class="dlt-val">5.100</span>'));
-    ok('...the badge says it in words: "0.100 s faster than the lap before it"', l0.includes('title="0.100 s faster than the lap before it"') && l1.includes('title="0.100 s slower than the lap before it"'));
-    ok('...the settings of the badge work as on every Delta Timer (colours, decimals, arrow, top and bottom)', (h => h.includes('background:#ff00ff') && h.includes('+0.7<') && !h.includes('▼') && h.includes('dlt dlt-col'))(C('dlaplap', 2, { slowerColor: '#ff00ff', decimals: '1', arrow: 'none', direction: 'column' }).html));
-    const hot = (kind: string, at: number, o?: DeltaTestOpt) => T.content({ type: 'dlaplap', lane: 0, opt: o || {} }, S0({ flashOf: (c: SF.Car) => (c === car(0) ? { at, time: 5100, kind } : null) }));
-    ok('Lap to Lap Delta preserves its background while shared highlights animate', ['pb','record'].every(kind=>[11100,12900,15900].every(at=>hot(kind,at).bg===undefined&&hot(kind,at).color===undefined)));
-    ok('...a lane without a car shows nothing, as every lane widget does', C('dlaplap', 6, {}).html === '');
-    const e3 = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people }); e3.start(0);
-    const L = (over?: Record<string, unknown>, lane = 0) => T.content({ type: 'dlaplap', lane, opt: {} }, S0({ eng: Object.assign(Object.create(e3), { pitTime: () => null }), carByLane: (l: number) => e3.cars.find((c: SF.Car) => c.lane === l) || null, ...over }));
-    const h0 = L().html; e3.cross(0, 5000); const h1 = L().html; e3.cross(0, 10200); const h2 = L().html; e3.cross(0, 15150); const h3 = L().html;
-    e3.cars[1].laps.push(NaN); const hn = L({}, 1).html; e3.cars[1].laps.length = 0;
-    ok('...a lap that is not a number is no lap: a dash on the left, not NaN', hn.includes('<span class="dlt-val">–</span>') && !hn.includes('NaN'));
-    ok('...as the race goes: no lap is a dash with a dim dash; one lap shows it with a dim dash (needs two laps); two laps compare the second with the first (5.200 is 0.200 slower); a third lap (4.950) is compared with the second', h0.includes('<span class="dlt-val">–</span>') && h0.includes('dlt-none') && h1.includes('<span class="dlt-val">5.000</span>') && h1.includes('dlt-none') && h1.includes('Needs two laps') && h2.includes('<span class="dlt-val">5.200</span>') && h2.includes('+0.200') && h2.includes('dlt-slow') && h3.includes('<span class="dlt-val">4.950</span>') && h3.includes('−0.250') && h3.includes('dlt-fast'));
-  }
-  ok('the badge says who it is compared with, with a name that cannot break the page', (_n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('drecordlap', 1, { targetLane: '1' }).html; car(0).driverName = old; return h.includes('lane 1 (A&lt;b&gt;&quot;x&quot;)') && !h.includes('<b>'); })());
-  ok('a Delta Timer is also shown in a row of the Leaderboard (a row design gives every row the lane of its car)', (() => { const Rows = require('../renderer/rows.js'); return typeof Rows.html === 'function' && Wd.def('drecordlap').perLane === true; })());
-}
-
-// ---- the left side can show the value it is compared with (0.99.0) ----
-{
-  const C = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>, w: Record<string, unknown> = {}) => T.content({ type, lane, opt, ...w }, S0(over));
-  const left = (type: string, lane: number, opt: DeltaTestOpt, over?: Record<string, unknown>) => D.leftOf(type, opt, car(lane), D.compute(type, opt, car(lane), over || S, 16000));
-  ok('the left side shows this lane\'s own value unless "the value it is compared with" is chosen (a damaged value counts as own)', D.leftShowsOf({}) === 'own' && D.leftShowsOf(undefined) === 'own' && D.leftShowsOf({ leftShows: 'bogus' }) === 'own' && D.leftShowsOf({ leftShows: 'ref' }) === 'ref' && left('dbestlap', 1, { targetLane: '1' }) === null && left('dbestlap', 1, { targetLane: '1', leftShows: 'own' }) === null);
-  // lane 2 (index 1): best lap 6.000. lane 1 best 5.000, lane 3 best 4.800.
-  const a = C('dbestlap', 1, { targetLane: '1', leftShows: 'ref' }).html;
-  ok('Best Lap Delta on lane 2, left shows lane 1: lane 1\'s 5.000 on the left, and the badge is still lane 2 against lane 1: red +1.000', a.includes('>5.000</span>') && !a.includes('6.000') && a.includes('+1.000') && a.includes('dlt-slow') && a.includes('▼'));
-  ok('...the badge is exactly the same as with the own value on the left', (h => h.slice(h.indexOf('<span class="dlt-badge')))(a) === (h => h.slice(h.indexOf('<span class="dlt-badge')))(C('dbestlap', 1, { targetLane: '1' }).html));
-  ok('...a tooltip on the left value says whose it is: "Shows lane 1 (Alex)"', a.includes('<span class="dlt-val" title="Shows lane 1 (Alex)">'));
-  ok('...and with the own value on the left there is no such tooltip (nothing changed for the widgets you have)', !C('dbestlap', 1, { targetLane: '1' }).html.includes('title="Shows'));
-  ok('with no lane chosen it shows the next lane (lane 3 on lane 2): 4.800', C('dbestlap', 1, { leftShows: 'ref' }).html.includes('>4.800</span>'));
-  ok('compared with the leader (lane 1): the left shows the leader\'s average lap 5.100; compared with the fastest the fastest\'s', C('davglap', 1, { compare: 'leader', leftShows: 'ref' }).html.includes('>5.100</span>') && C('davglap', 1, { compare: 'fastest', leftShows: 'ref' }).html.includes('>5.100</span>') && C('dbestlap', 0, { compare: 'fastest', leftShows: 'ref' }).html.includes('>4.800</span>'));
-  ok('the leader itself (compared with the leader) has nothing but itself, so its own value stays on the left, with a dash in the badge', (h => h.includes('>5.000</span>') && h.includes('dlt-none') && !h.includes('title="Shows'))(C('dbestlap', 0, { compare: 'leader', leftShows: 'ref' }).html));
-  ok('compared with the track or session record the left shows that record (without the name), 4.500 or 4.800', (h => h.includes('>4.500</span>') && !h.includes('Old') && h.includes('title="Shows the track record"'))(C('dbestlap', 1, { compare: 'track', leftShows: 'ref' }).html) && C('dbestlap', 1, { compare: 'session', leftShows: 'ref' }).html.includes('>4.800</span>'));
-  ok('"last lap against its own best lap" shows that best lap on the left: Laptime Delta on lane 2 shows 6.000 (its best), the badge is the last lap 6.100 against it: +0.100', (h => h.includes('>6.000</span>') && h.includes('+0.100') && h.includes('title="Shows its own best lap"'))(C('dlaptime', 1, { measure: 'self', leftShows: 'ref' }).html));
-  ok('"last lap against their average": the left shows their average (lane 1: 5.100), the badge the lane\'s last lap (6.100) against it: +1.000', (h => h.includes('>5.100</span>') && h.includes('+1.000'))(C('davglap', 1, { measure: 'live', targetLane: '1', leftShows: 'ref' }).html));
-  ok('the laptime widget of the other lane is the ordinary laptime widget: it shows the other lane\'s clock, and the colours of its flash are not taken over', (o => o.bg === undefined && o.color === undefined && o.html.includes('dlt-val'))(T.content({ type: 'dlaptime', lane: 0, opt: { targetLane: '3', leftShows: 'ref' } }, S0({ flashOf: (c: SF.Car) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
-  ok('...the own-lane value also leaves surface colour to shared highlights', (o => o.bg === undefined)(T.content({ type: 'dlaptime', lane: 2, opt: { targetLane: '1' } }, S0({ flashOf: (c: SF.Car) => (c.lane === 2 ? { kind: 'record', time: 4800, at: 15900 } : null) }))));
-  ok('a lane without a time yet still shows the other value on the left (lane 2 without a personal best next to lane 1\'s 4.900), with a dim dash in the badge', (h => h.includes('>4.900</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1', leftShows: 'ref' }, { personalBest: (id: string) => (id === 'd0' ? 4900 : Infinity) }).html));
-  ok('nothing to show on the left yet (the other lane has no number): a dash, and the badge too', (h => h.includes('<span class="dlt-val">–</span>') && h.includes('dlt-none'))(C('drecordlap', 1, { targetLane: '1', leftShows: 'ref' }, { personalBest: (id: string) => (id === 'd1' ? 5900 : Infinity) }).html));
-  ok('a lane the chosen lane does not exist for shows a dash as well (no car in lane 6)', (h => h.includes('<span class="dlt-val">–</span>'))(C('drecordlap', 1, { targetLane: '6', leftShows: 'ref' }).html));
-  ok('the record Delta Timers do not have the setting (they show the record on the left already) and it changes nothing there', left('dsessionrecord', 0, { leftShows: 'ref' }) === null && C('dsessionrecord', 0, { leftShows: 'ref' }).html === C('dsessionrecord', 0, {}).html && !Wd.def('dsessionrecord').options.some((o: SF.WidgetOptionSpec) => o.key === 'leftShows') && !Wd.def('dtrackrecord').options.some((o: SF.WidgetOptionSpec) => o.key === 'leftShows'));
-  ok('the setting is in the five other widgets, after "Which lane", with two choices and a hint for each', ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap'].every(t => { const o = Wd.def(t).options.find((x: SF.WidgetOptionSpec) => x.key === 'leftShows'); return o && o.default === 'own' && o.choices.map((c: string[]) => c[0]).join() === 'own,ref' && /own value/.test(o.choices[0][1]) && /compared with/.test(o.choices[1][1]) && o.hintOf('ref') !== o.hintOf('own') && Wd.def(t).options.findIndex((x: SF.WidgetOptionSpec) => x.key === 'leftShows') === Wd.def(t).options.findIndex((x: SF.WidgetOptionSpec) => x.key === 'targetLane') + 1; }));
-  ok('in the palette and the editor the sample shows another lane\'s value on the left when it is chosen', Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { leftShows: 'ref' } }) !== Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: {} }) && Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { leftShows: 'ref' } }).includes('dlt-badge') && Wd.sampleOf(Wd.def('dsessionrecord'), 0, { opt: { leftShows: 'ref' } }) === Wd.sampleOf(Wd.def('dsessionrecord'), 0, { opt: {} }));
-  ok('a damaged value is never put into the page: the tooltip is made safe', (_n => { const old = car(0).driverName; car(0).driverName = 'A<b>"x"'; const h = C('dbestlap', 1, { targetLane: '1', leftShows: 'ref' }).html; car(0).driverName = old; return h.includes('title="Shows lane 1 (A&lt;b&gt;&quot;x&quot;)"') && !h.includes('<b>'); })());
-  ok('wrap keeps its three-argument form (nothing is added without the fourth)', D.wrap('4.9', { ms: -45, who: 'x' }, {}) === D.wrap('4.9', { ms: -45, who: 'x' }, {}, '') && !D.wrap('4.9', { ms: 1, who: 'x' }, {}).includes('title="Shows') && D.wrap('4.9', { ms: 1, who: 'x' }, {}, 'lane 2').includes('title="Shows lane 2"'));
-}
-
-// ---- in the widget list and the layout editor ----
-{
-  const dl = Wd.REGISTRY.filter((d: SF.WidgetKind) => d.group === 'Delta Timers');
-  ok('91 widgets in the register, 8 of them Delta Timers, and no kind twice', Wd.REGISTRY.length === 91 && dl.length === 8 && new Set(Wd.REGISTRY.map((d: SF.WidgetKind) => d.type)).size === 91 && Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'racelaps'));
-  ok('the Delta Timers folder holds the six per-lane times and the two records, in this order (Lap to Lap Delta right after Lap Time Delta)', dl.map((d: SF.WidgetKind) => d.label).join() === 'Lap Time Delta,Lap to Lap Delta,Average Lap Delta,Median Lap Delta,Best Lap Delta,Personal Best Delta,Session Record Delta,Track Record Delta');
-  ok('the last laps widget has no Delta version (it is a list of times)', !Wd.REGISTRY.some((d: SF.WidgetKind) => d.type === 'dlastlap') && !Object.keys(D.KINDS).includes('dlastlap'));
-  ok('every Delta Timer is a lane widget, wide enough for the time and the badge, with a sample and its own title', dl.every((d: DeltaTestKind) => d.perLane && d.w >= 280 && d.h === 60 && String(Wd.sampleOf(d, 0, { opt: {} })).includes('dlt-badge') && /delta$/i.test(d.title)));
-  ok('Wd.titleOf gives the title of a Delta Timer', Wd.titleOf({ type: 'drecordlap', title: '' }) === 'Personal best delta' && Wd.titleOf({ type: 'dtrackrecord', title: 'My gap' }) === 'My gap');
-  const keys = (t: string) => Wd.def(t).options.map((o: SF.WidgetOptionSpec) => o.key).join();
-  ok('the settings: what is compared, compare with, which lane, what the left side shows, left and right or top and bottom, decimals, look, arrow, three colours', keys('drecordlap') === 'measure,compare,targetLane,leftShows,direction,decimals,style,badgeScale,badgeOutline,badgeBold,badgeItalic,arrow,fasterColor,slowerColor,equalColor' && keys('dbestlap') === keys('drecordlap') && keys('davglap') === keys('drecordlap'));
-  ok('...Laptime Delta also has the settings of the Laptime widget; the records also "Show who set it"', keys('dlaptime').endsWith(',holdSeconds') && keys('dsessionrecord') === 'measure,direction,decimals,style,badgeScale,badgeOutline,badgeBold,badgeItalic,arrow,fasterColor,slowerColor,equalColor,showName' && keys('dtrackrecord') === keys('dsessionrecord'));
-  const o = (t: string, k: string) => Wd.def(t).options.find((x: SF.WidgetOptionSpec) => x.key === k);
-  ok('what is compared has the choices of that widget, in words', o('drecordlap', 'measure').choices.map((c: string[]) => c[0]).join() === 'static,live,self' && o('dlaptime', 'measure').choices.map((c: string[]) => c[0]).join() === 'static,self' && o('dsessionrecord', 'measure').choices.map((c: string[]) => c[0]).join() === 'static,live' && o('drecordlap', 'measure').choices[1][1] === "This lane's last lap against their personal best");
-  ok('compare with: lane, leader, fastest, track record, session record', o('drecordlap', 'compare').choices.map((c: string[]) => c[0]).join() === 'lane,leader,fastest,track,session');
-  ok('which lane: nothing chosen (the next lane) and lane 1 to 8', o('drecordlap', 'targetLane').choices.length === 9 && o('drecordlap', 'targetLane').choices[0][0] === '' && o('drecordlap', 'targetLane').choices[8][0] === '8');
-  ok('compare with and which lane are only offered when they matter: not for "its own", and the lane only for "a chosen lane"', o('drecordlap', 'compare').show({}) === true && o('drecordlap', 'compare').show({ measure: 'live' }) === true && o('drecordlap', 'compare').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({}) === true && o('drecordlap', 'targetLane').show({ compare: 'leader' }) === false && o('drecordlap', 'targetLane').show({ measure: 'self' }) === false && o('drecordlap', 'targetLane').show({ compare: 'bogus' }) === true && o('dlaptime', 'compare').show({ measure: 'self' }) === false);
-  ok('changing what is compared or the comparison redraws the settings', o('drecordlap', 'measure').rerender === true && o('drecordlap', 'compare').rerender === true && !o('drecordlap', 'targetLane').rerender);
-  ok('all the choices of every widget are in words and none is empty', dl.every((d: SF.WidgetKind) => d.options.every((x: SF.WidgetOptionSpec) => x.type !== 'select' || x.choices!.every((c: [string | number, string]) => typeof c[1] === 'string' && c[1].length > 3))));
-}
-
-// ---- the average and the median leave out the laps that do not count (the same as the ordinary widgets) ----
-{ const bad = { laps: [5000, 5000, 10000], invalid: [2] }, flagged = { laps: [4000, 5000, 90000], bad: [false, false, true] };
-  ok('the average lap of a lane leaves out an invalid lap, the median a lap flagged as bad', D.STAT.avglap(bad) === 5000 && D.STAT.avglap(flagged) === 4500 && D.STAT.medlap(flagged) === 4500 && D.STAT.medlap({ laps: [1000, 2000, 9000, 9000] }) === 5500);
-  ok('...and a lane without a good lap has no number', D.STAT.avglap({ laps: [5000], invalid: [0] }) === null && D.STAT.medlap({ laps: [] }) === null && D.STAT.bestlap({ best: null }) === null && D.STAT.laptime({ laps: [] }) === null);
-  const o = (t: string, k: string) => Wd.def(t).options.find((x: SF.WidgetOptionSpec) => x.key === k);
-  ok('the settings start as the text says: next lane (no lane chosen), 3 decimals, a filled badge, arrow up for faster, green / red / grey', o('drecordlap', 'targetLane').default === '' && o('drecordlap', 'decimals').default === '3' && o('drecordlap', 'arrow').default === 'up' && o('drecordlap', 'style').default === 'filled'
-    && o('drecordlap', 'fasterColor').default === '#2ee57f' && o('drecordlap', 'slowerColor').default === '#d62828' && o('drecordlap', 'equalColor').default === '#6b7380' && o('drecordlap', 'compare').default === 'lane' && o('drecordlap', 'measure').default === 'static');
-  ok('every Delta Timer preview matches the production comparison, including unavailable references', Object.keys(D.KINDS).every(type => [0,1].every(lane=>{ const w={type,lane,opt:{}};return Wd.def(type).perLane && Wd.sampleOf(Wd.def(type),lane,w)===require('../renderer/timing').content(w,require('../renderer/widgetpreview').state(w)).html; })));
-  const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8');
-  ok('the style sheet has the rules for the widget, the value, the badge, the arrow and the dash', ['.dlt{', '.dlt-val{', '.dlt-badge{', '.dlt-badge .dlt-arrow{', '.dlt-badge.dlt-none{'].every(r => css.includes(r)) && /\.dlt-badge\{[^}]*font-weight:800/.test(css) && /\.dlt-badge\{[^}]*display:inline-flex/.test(css) && /\.dlt-badge\.dlt-outlined\{[^}]*box-shadow:none[^}]*border:\.14em solid/.test(css));
-}
-
-// ---- in a Leaderboard row design (every widget of a lane can be a column; the lane is the row's car) ----
-{ const Rows = require('../renderer/rows.js');
-  const design = { widgets: [{ id: 'n', type: 'name', lane: 0, x: 0, y: 0, w: 300, h: 70, opt: {} }, { id: 'd', type: 'drecordlap', lane: 0, x: 300, y: 0, w: 400, h: 70, opt: {} }, { id: 'e', type: 'dbestlap', lane: 0, x: 700, y: 0, w: 300, h: 70, opt: { compare: 'leader', arrow: false } }] };
-  ok('the Leaderboard Editor offers the delta widgets (they are widgets of one lane)', Wd.REGISTRY.filter((x: SF.WidgetKind) => x.perLane && x.group === 'Delta Timers').length === 8);
-  const h = Rows.html(design, S, 99, {});
-  const rowsHtml = h.split('<div class="rrow ').slice(1), badges = (r: string) => [...r.matchAll(/dlt-badge dlt-(\w+)"[^>]*>((?:<span class="dlt-arrow">[^<]*<\/span>)?[^<]*)<\/span>/g)].map(m => m[1] + ':' + m[2].replace(/<[^>]+>/g, ''));
-  ok('every row has its own personal best delta, in race order (lane 1, lane 3, lane 2): lane 1 (4.900) against lane 2 is green, lane 3 against lane 1 green, lane 2 against lane 3 red', rowsHtml.length === 3 && badges(rowsHtml[0])[0] === 'fast:▲−1.000' && badges(rowsHtml[1])[0] === 'fast:▲−0.200' && badges(rowsHtml[2])[0] === 'slow:▼+1.200');
-  ok('...and the second delta compares with the leader: the leader has a dash, the others a difference (no arrow when it is switched off)', badges(rowsHtml[0])[1] === 'none:–' && badges(rowsHtml[1])[1] === 'fast:−0.200' && badges(rowsHtml[2])[1] === 'slow:+1.000');
 }
 
 // ---- 1.18.0: the value on top and the badge below it ----
@@ -265,16 +86,7 @@ ok('each reason has its own words for the badge', Object.keys(D.WHY).sort().join
   ok('a scaled badge is a share of the WIDTH of the widget in the column and a share of its HEIGHT in the row; the text scales the same in both', style(wrapped({ direction: 'column', badgeScale: 50 })).includes('width:min(100%,calc((100% - .32em)*0.5))') && !style(wrapped({ direction: 'column', badgeScale: 50 })).includes('height:')
     && style(wrapped({ badgeScale: 50 })).includes('height:min(100%,calc((100% - .32em)*0.5))') && !style(wrapped({ badgeScale: 50 })).includes('width:') && style(wrapped({ direction: 'column', badgeScale: 50 })).includes('font-size:calc(.95em*0.5)') && style(wrapped({ direction: 'column', badgeScale: 50 })).includes('align-self:center'));
   ok('...a badge of 100% in the column has no size in its style (the stylesheet makes it as wide as the widget), and the dash for "nothing to show" follows the column too', !style(wrapped({ direction: 'column' })).includes('width:') && D.sizeStyle({ direction: 'column' }).length === 0 && D.sizeStyle({ direction: 'column', badgeScale: 150 }).some((x: string) => x.startsWith('width:min(100%')) && D.wrap('–', { ms: null, why: 'mine' }, { direction: 'column', badgeScale: 60 }).includes('dlt-col') && D.wrap('–', { ms: null, why: 'mine' }, { direction: 'column', badgeScale: 60 }).includes('width:min(100%'));
-  const o = D.optionsFor('dbestlap').find((x: SF.WidgetOptionSpec) => x.key === 'direction'), rec = D.optionsFor('dtrackrecord').find((x: SF.WidgetOptionSpec) => x.key === 'direction');
-  ok('the editor offers it in every Delta Timer, also the two record ones: left and right (the standard) or top and bottom, with a hint that follows the choice', !!o && !!rec && o.type === 'select' && o.default === 'row' && o.choices.map((c: string[]) => c[0]).join() === 'row,column' && /^Left and right/.test(o.choices[0][1]) && /^Top and bottom/.test(o.choices[1][1]) && o.rerender === true && /room/.test(o.hintOf('column')) && /beside/.test(o.hintOf('row')) && o.hintOf('column') !== o.hintOf('row'));
-  ok('...every Delta Timer of the widget list has it, and it comes before the look settings', Object.keys(D.KINDS).every(t => { const k = Wd.def(t).options.map((x: SF.WidgetOptionSpec) => x.key); return k.includes('direction') && k.indexOf('direction') < k.indexOf('decimals'); }));
-  ok('the setting of the value is called left (or top), because it is on top in the column', D.optionsFor('dbestlap').find((x: SF.WidgetOptionSpec) => x.key === 'leftShows').label === 'Left (or top) value shows');
   ok('the sample of the palette and the editor follows the choice', Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: { direction: 'column' } }).includes('dlt dlt-col') && !Wd.sampleOf(Wd.def('dbestlap'), 0, { opt: {} }).includes('dlt-col'));
-  { // the live timing page draws it the same way (timing.js): the widget's content with the badge below the value
-    const draw = (type: string, lane: number, opt: DeltaTestOpt) => T.content({ type, lane, opt }, S0()).html;
-    ok('...on the live timing page the column widget carries the class (also with the left side showing another lane) and the row widget does not', draw('dbestlap', 0, { direction: 'column' }).replace(/ style="--dv[^"]*"/, '').startsWith('<span class="dlt dlt-col"><span class="dlt-val">') && draw('dbestlap', 0, { direction: 'column', leftShows: 'ref' }).includes('class="dlt dlt-col"')
-      && draw('dtrackrecord', 1, { direction: 'column' }).includes('class="dlt dlt-col"') && draw('dbestlap', 0, {}).replace(/ style="--dv[^"]*"/, '').startsWith('<span class="dlt"><span class="dlt-val">') && !draw('dbestlap', 0, {}).includes('dlt-col'));
-    ok('...and the number in it is the same as in the row: only the arrangement changes', draw('dbestlap', 0, { direction: 'column' }).replace(' dlt-col', '') === draw('dbestlap', 0, {})); }
 }
 
 // ---- 1.18.1: the arrow and the number always fit the badge ----

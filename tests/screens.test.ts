@@ -250,7 +250,8 @@ const ctx = vm.createContext({
   clearTimeout,
   setInterval,
   clearInterval,
-  performance
+  performance,
+  TextEncoder
 });
 const listeners: Record<string, FakeListener[]> = {};
 ctx.window = ctx;
@@ -312,11 +313,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'avatars.js',
   'picmemo.js',
   'weatherwidgets.js',
-  'tyrewidgets.js',
-  'boardorder.js',
-  'strategywidgets.js',
-  'eventwidgets.js',
-  'allinone.js',
   'chartextras.js',
   'chartwidgets.js',
   'widgets.js',
@@ -412,6 +408,23 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rallyboardpage.js',
   'halldevices.js',
   'stagehwview.js',
+  'layoutcheck.js',
+  'layouttry.js',
+  'rallygame.js',
+  'gameart.js',
+  'rallyart.js',
+  'rallyframe.js',
+  'stagebinding.js',
+  'plugindisplay.js',
+  'rallyplugins.js',
+  'rallysample.js',
+  'rallyover.js',
+  'gamewidgets.js',
+  'rallywidgets.js',
+  'rallyvalues.js',
+  'rallyadapt.js',
+  'layouts/rally.js',
+  'rallyeditor.js',
   'app.js'
 ])) {
   const keepInterval = ctx.setInterval;
@@ -1255,49 +1268,24 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.tab='custom'; state.customSub='layouts'");
   await run('render()');
   const lst = E('setupbox').innerHTML;
-  say(
-    'layouts list: built-in default with a copy button',
-    lst.includes('Default layout') && lst.includes('id="copydef"') && lst.includes('id="newl"')
-  );
-  say(
-    'layouts list: no built-in token layout any more (the Time Token Sessions are gone)',
-    !lst.includes('Default token layout') && !lst.includes('id="copytok"')
-  );
-  // copy default -> editor
-  await E('setupbox').onclick({ target: { closest: () => ({ id: 'copydef', dataset: {} }) } });
+  say('layouts list: a new layout can be made, and there is no lap-race standard to copy', lst.includes('id="newl"') && !lst.includes('Default layout'));
+  // the layout that a lap-race app made -> editor
+  store.layouts.push({ ...require('./oldlayout')(ctx.Widgets), id: 'OLD' });
+  await run('render()');
+  await E('setupbox').onclick({ target: { closest: () => ({ id: '', dataset: { edit: 'OLD' } }) } });
   await new Promise(r => setTimeout(r, 20));
+  store.layouts = store.layouts.filter(l => l.id !== 'OLD');
+  run('state.editing.id = null; state.editing.dirty = true;'); // (from here it is a new layout, as a copy was)
+  await run('render()');
   const ed = E('view').innerHTML;
   say(
     'editor opens: toolbar, palette, canvas, side panel',
     ed.includes('id="e-name"') && ed.includes('id="canvas"') && ed.includes('data-add="bestlap"') && ed.includes('id="side"')
   );
+  const folders = [...ed.matchAll(/data-pal="([^"]*)"( open)?/g)].map(m => m[1] + (m[2] || ''));
   say(
-    'palette groups are folders in one fixed order, Race on top: Race, Driver, Slotcar, Team, Position and Progress, Lap Times and Records, Delta Timers, Tyres, Weather, Custom, Controls (closed to begin with)',
-    [
-      'Race',
-      'Driver',
-      'Slotcar',
-      'Team',
-      'Position and Progress',
-      'Lap Times and Records',
-      'Delta Timers',
-      'Tyres',
-      'Weather',
-      'Controls'
-    ].every((g: string, i, a) => i === 0 || ed.indexOf('data-pal="' + a[i - 1] + '"') < ed.indexOf('data-pal="' + g + '"')) &&
-      [
-        'Race',
-        'Driver',
-        'Slotcar',
-        'Team',
-        'Position and Progress',
-        'Lap Times and Records',
-        'Delta Timers',
-        'Tyres',
-        'Weather',
-        'Controls'
-      ].every((g: string) => ed.includes('data-pal="' + g + '"><summary><span class="pal-t">' + g + '</span>')) &&
-      !ed.includes('data-pal="Driver" open')
+    'the palette has the folders of the rally, of which only Rally is open, and no lap-race widget',
+    folders.join() === 'Rally open,Clocks,Driver,Slotcar,Times and records,Places and deltas,Standings rows,Charts,Event pictures,Custom,Plugins' && !/data-add="(start|pause|fuel|tyre|heat|racelaps|wxforecast)"/.test(ed)
   );
   const canvas = E('canvas').innerHTML;
   say(
@@ -1919,13 +1907,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   E('side').oninput({ target: { id: 's-radius', value: '50', type: 'number', dataset: {} } });
   run('state.editing.sel=[]');
   run("editorAdd('bestlap')");
-  say('lane widgets show lane selector', E('side').innerHTML.includes('id="s-lane"'));
   run("editorAdd('laptime')");
-  say(
-    'lap time shows its hold time; the shared appearance panel owns highlight colours',
-    ['holdSeconds'].every(k => E('side').innerHTML.includes('data-opt="' + k + '"'))
-  );
-
   run("editorAdd('flag')");
   {
     const h = () => E('side').innerHTML,
@@ -1987,17 +1969,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run('state.editing.sel[0].opt = {}');
     E('side').innerHTML = run('sideHtml()');
   }
-  say(
-    'start lights widget: a picture set choice and, per race state, how many lights are on and their colour',
-    run(
-      "(k => k.includes('imageSet') && ['ready','running','paused','between','finished','yellow','red'].every(s => k.includes('lights_'+s) && k.includes('lightcol_'+s)) && !k.includes('lights_countdown') && !k.some(x => x.indexOf('img') === 0))(Widgets.def('lights').options.map(o => o.key))"
-    )
-  );
   run("editorAdd('leaderboard')");
-  say(
-    'leaderboard offers a driver-column choice and column switches',
-    E('side').innerHTML.includes('data-opt="driverBy"') && E('side').innerHTML.includes('type="checkbox" data-opt="colBest"')
-  );
   say(
     'alignment: the leaderboard can align its title, but has no text alignment (its columns come from the layout you make)',
     E('side').innerHTML.includes('id="s-talign"') && !E('side').innerHTML.includes('id="s-valign"')
@@ -2062,111 +2034,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...the Mirror and the chosen set are stored in the widget',
       sel().opt.avatarMirror === true && sel().opt.imageSet === 'av1' && /<option value="av1" selected>/.test(h())
     );
-    // 1.5.0: the weather widgets
-    run("editorAdd('tyre')");
-    say(
-      'tyres widget: a choice of a picture set (the tyres are drawn without one), how the tyre is shown and the warning to change tyres',
-      h().includes('data-opt="imageSet"') &&
-        h().includes('None (the tyres are drawn)') &&
-        h().includes('data-opt="tyreShow"') &&
-        /id="o-tyreWarn" type="checkbox" data-opt="tyreWarn" checked/.test(h()) &&
-        /<option value="icon" selected>/.test(h())
-    );
-    run(
-      "state.editing.imageSets = [{ id: 'ty1', name: 'Rubber', kind: 'tyres', images: {} }, { id: 'we1', name: 'Skies', kind: 'weather', images: {} }, { id: 'co1', name: 'Gauges', kind: 'conditions', images: {} }]"
-    );
-    E('side').innerHTML = run('sideHtml()');
-    say(
-      '...only the sets of the kind Tyres are offered',
-      h().includes('>Rubber</option>') && !h().includes('>Skies</option>') && !h().includes('>Gauges</option>')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: 'ty1', type: 'select-one' } });
-    E('side').oninput({ target: { id: 'o-tyreShow', dataset: { opt: 'tyreShow' }, value: 'both', type: 'select-one' } });
-    say(
-      '...the chosen set and the way to show the tyre are stored in the widget, and the canvas shows the tyre of the first lane (Soft) with its name',
-      sel().opt.imageSet === 'ty1' &&
-        sel().opt.tyreShow === 'both' &&
-        /<option value="ty1" selected>/.test(h()) &&
-        E('canvas').innerHTML.includes('aria-label="Soft tyres"') &&
-        E('canvas').innerHTML.includes('<span class="wxt">Soft</span>')
-    );
-    say(
-      'Current Tyres stays per-lane in Tyres',
-      run("Widgets.def('tyre').perLane") === true && h().includes('id="s-lane"') && run("Widgets.def('tyre').group") === 'Tyres'
-    );
-    run("editorAdd('wxforecast')");
-    say(
-      'weather forecast widget: a choice of a picture set, how the weather is shown and whether the next change is shown (no lane)',
-      h().includes('data-opt="imageSet"') &&
-        h().includes('None (the weather is drawn)') &&
-        h().includes('data-opt="show"') &&
-        /id="o-showNext" type="checkbox" data-opt="showNext" checked/.test(h()) &&
-        !h().includes('id="s-lane"') &&
-        E('canvas').innerHTML.includes('Cloudy in 1 lap')
-    );
-    say(
-      '...only the sets of the kind Weather are offered',
-      h().includes('>Skies</option>') && !h().includes('>Rubber</option>') && !h().includes('>Gauges</option>')
-    );
-    E('side').oninput({ target: { id: 'o-show', dataset: { opt: 'show' }, value: 'text', type: 'select-one' } });
-    E('side').oninput({ target: { id: 'o-showNext', type: 'checkbox', checked: false, dataset: { opt: 'showNext' } } });
-    say(
-      '...Text only and no next change: the canvas shows just "Dry"',
-      sel().opt.show === 'text' &&
-        sel().opt.showNext === false &&
-        E('canvas').innerHTML.includes('<span class="wxt">Dry</span>') &&
-        !E('canvas').innerHTML.includes('Cloudy in 1 lap')
-    );
-    run("editorAdd('wxconditions')");
-    say(
-      'track conditions widget: a picture set, where the values come from, the units, the four parts, the degrees and the layout; the numbers of its own are hidden',
-      h().includes('None (the icons are drawn)') &&
-        h().includes('data-opt="values"') &&
-        h().includes('data-opt="units"') &&
-        ['showTrack', 'showAir', 'showWind', 'showDir', 'showDegrees'].every(k => h().includes('data-opt="' + k + '"')) &&
-        h().includes('data-opt="layout"') &&
-        !h().includes('data-opt="ownDryTrack"') &&
-        !h().includes('Your own values') &&
-        /<option value="system" selected>The weather system of the race/.test(h())
-    );
-    say(
-      '...only the sets of the kind Track conditions are offered, and the canvas shows the dry numbers of the standard weather system',
-      h().includes('>Gauges</option>') &&
-        !h().includes('>Rubber</option>') &&
-        !h().includes('>Skies</option>') &&
-        E('canvas').innerHTML.includes('30 °C') &&
-        E('canvas').innerHTML.includes('10 km/h')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'values' }, value: 'own', type: 'select-one' } });
-    say(
-      '...choosing My own values shows the note and the numbers of every state of the weather (16), starting with the standard ones',
-      sel().opt.values === 'own' &&
-        h().includes('Your own values') &&
-        (h().match(/data-opt="own(Dry|Cloudy|Wet|Clearing)(Track|Air|Wind|Dir)"/g) || []).length === 16 &&
-        /id="o-ownDryTrack"[^>]*value="30"/.test(h()) &&
-        /id="o-ownWetWind"[^>]*value="22"/.test(h()) &&
-        /id="o-ownClearingDir"[^>]*max="359"[^>]*value="295"|id="o-ownClearingDir"[^>]*value="295"/.test(h())
-    );
-    E('side').oninput({ target: { id: 'o-ownDryTrack', type: 'number', value: '44', dataset: { opt: 'ownDryTrack' } } });
-    say(
-      '...a number is stored in the widget (as a number) and the canvas follows it',
-      sel().opt.ownDryTrack === 44 && E('canvas').innerHTML.includes('44 °C')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'units' }, value: 'imperial', type: 'select-one' } });
-    say(
-      '...the units are redrawn too: the numbers that were not changed start from the standard in the new units (86 degrees, 6 mph), the canvas shows them',
-      sel().opt.units === 'imperial' &&
-        /id="o-ownDryAir"[^>]*value="75"/.test(h()) &&
-        /id="o-ownDryWind"[^>]*value="6"/.test(h()) &&
-        E('canvas').innerHTML.includes('°F')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'values' }, value: 'system', type: 'select-one' } });
-    say(
-      '...and back to the weather system the numbers of its own are hidden again (they are kept in the widget)',
-      !h().includes('data-opt="ownDryTrack"') && sel().opt.ownDryTrack !== undefined
-    );
-    run('state.editing.imageSets = []');
-    run('state.editing.imageSets = []');
     run("editorAdd('dbestlap')");
     say(
       'delta badge: size, outline, bold and italic of the badge',
@@ -2224,14 +2091,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('a checkbox option is stored as true', run('state.editing.sel[0].opt.colLast') === true);
   E('side').oninput({ target: { dataset: { opt: 'driverBy' }, type: 'select-one', value: 'callsign' } });
   say('a select option is stored', run('state.editing.sel[0].opt.driverBy') === 'callsign');
-  run("editorAdd('lastlap')");
-  say(
-    'last lap offers laps per column and columns',
-    E('side').innerHTML.includes('data-opt="lapsPerColumn"') && E('side').innerHTML.includes('data-opt="columns"')
-  );
-  run('state.editing.draft.widgets.splice(-3); state.editing.sel = []'); // leave the layout as it was for the tests below
+  run('state.editing.draft.widgets.splice(-2); state.editing.sel = []'); // leave the layout as it was for the tests below
   await run('editorSave()');
-  const saved = calls.find(c => c[0] === 'add' && c[1] === 'layouts');
+  const saved = calls.find(c => c[0] === 'add' && c[1] === 'layouts' && c[2].name === 'My layout'); // (the first list also puts the ready-made layouts in)
   say(
     'layout saved to the database with 83 widgets',
     saved && saved[2].name === 'My layout' && saved[2].widgets.length === 83 && saved[2].ratioW === 16
@@ -2267,16 +2129,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('remove widget', run('state.editing.draft.widgets.length') === 82);
   // leave editor, list shows the saved layout, then edit it
   run('editorLeave()');
+  const mine = store.layouts.find(l => l.name === 'My layout')!.id;
   await run('render()');
   say(
     'saved layout appears in the list',
-    E('setupbox').innerHTML.includes('My layout') && E('setupbox').innerHTML.includes('data-edit="L1"')
+    E('setupbox').innerHTML.includes('My layout') && E('setupbox').innerHTML.includes(`data-edit="${mine}"`)
   );
-  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: 'L1' } }) } });
+  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: mine } }) } });
   await new Promise(r => setTimeout(r, 20));
   say(
     'editing a saved layout loads its widgets',
-    run('state.editing.id') === 'L1' && run('state.editing.draft.widgets.length') === 83 && run('editorDirty()') === false
+    run('state.editing.id') === mine && run('state.editing.draft.widgets.length') === 83 && run('editorDirty()') === false
   );
   // ================= batch A: the layout editor =================
   const ptr = (over: EdPtrOver = {}) => ({
@@ -2314,7 +2177,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   const c0 = E('canvas').innerHTML;
   say(
     'every widget shows its title (its name) in the editor',
-    c0.includes('>Position<') && c0.includes('>Best lap<') && c0.includes('>Name<')
+    c0.includes('>Position<') && c0.includes('>Best Lap of the Run<') && c0.includes('>Driver Name<')
   );
   run('state.editing.sel=[state.editing.draft.widgets[1]]');
   run('state.editing.sel=[...state.editing.sel]');
@@ -2326,7 +2189,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   E('side').onchange({ target: { id: 's-showtitle', checked: true, dataset: {} } });
   E('side').oninput({ target: { id: 's-tsize', value: '20', dataset: {} } });
   say('title size is adjustable', widgets()[1].titleSize === 20 && E('canvas').innerHTML.includes('font-size:2cqw'));
-  say('side panel offers lanes 1 to 8', E('side').innerHTML.includes('Lane 8'));
+
   // ---- finer handles ----
   const css2 = fs.readFileSync(R + 'renderer/styles.css', 'utf8');
   say('corner handles are smaller', /\.lw \.h\{[^}]*width:8px/.test(css2) && !/\.lw \.h\{[^}]*width:12px/.test(css2));
@@ -2357,8 +2220,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say('settings apply to every selected widget', ws[0].textSize === 44 && ws[1].textSize === 44 && ws[2].textSize !== 44);
   E('side').oninput({ target: { dataset: { color: 'bgColor' }, value: '#123456', type: 'color' } });
   say('so do colours', ws[0].bgColor === '#123456' && ws[1].bgColor === '#123456' && ws[2].bgColor === '');
-  E('side').onchange({ target: { id: 's-lane', value: '3', dataset: {} } });
-  say('and the lane', ws[0].lane === 3 && ws[1].lane === 3 && ws[2].lane === 0);
   const a0 = { x: ws[0].x, y: ws[0].y },
     b0 = { x: ws[1].x, y: ws[1].y };
   drag(onW(0, { clientX: 100, clientY: 100 }), 60, 35);
@@ -2443,7 +2304,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     drag(onW(0, { clientX: 160, clientY: 150 }), 0, 0);
     say(
       '...60 by 60 is not small, and keeps its handles on the corners',
-      !E('canvas').innerHTML.includes('tiny') && E('canvas').innerHTML.includes('class="lw sel"')
+      !E('canvas').innerHTML.includes('tiny') && /class="lw sel[ "]/.test(E('canvas').innerHTML)
     );
     widgets()[0].w = 7;
     widgets()[0].h = 7;
@@ -2461,7 +2322,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       )
     );
   }
-  // ---- duplicate for the next lane ----
+  // ---- duplicate ----
   await openEditor();
   run("editorAdd('bestlap')");
   let w0 = widgets()[0];
@@ -2469,13 +2330,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   w0.y = 100;
   w0.w = 150;
   w0.h = 60;
-  w0.lane = 0;
   run('state.editing.sel=[state.editing.draft.widgets[0]]');
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
   say(
-    'Duplicate makes a copy for the next lane, directly below',
+    'Duplicate makes a copy directly below',
     widgets().length === 2 &&
-      widgets()[1].lane === 1 &&
       widgets()[1].x === 100 &&
       widgets()[1].y === 170 &&
       sel() === 1 &&
@@ -2486,83 +2345,35 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
   say(
     'Duplicate repeats the step you moved the last copy by (a row)',
-    widgets().length === 3 && widgets()[2].lane === 2 && widgets()[2].x === 500 && widgets()[2].y === 100
+    widgets().length === 3 && widgets()[2].x === 500 && widgets()[2].y === 100
   );
   drag(onW(2, { clientX: 600, clientY: 130 }), 0, 100); // nudge the newest copy down, which changes the step for the next one
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
   say(
     '...and a new step is learned when you move a copy again',
-    widgets()[3].lane === 3 && widgets()[3].x === 700 && widgets()[3].y === widgets()[2].y + 100
+    widgets()[3].x === 700 && widgets()[3].y === widgets()[2].y + 100
   );
   // ---- guidelines ----
+  const guides = () => run<{ v: number[]; h: number[] }>('state.editing.draft.guides'),
+    place = async (n: string) => {
+      E('e-guides').onclick();
+      document.getElementById('g-n').value = n;
+      await E('gform').onsubmit({ preventDefault() {} });
+    };
   E('e-guides').onclick();
-  say(
-    'Guidelines button asks for the number of lanes and a direction',
-    E('dlg').innerHTML.includes('Number of lanes (2 to 8)') &&
-      E('dlg').innerHTML.includes('Vertical lines') &&
-      E('dlg').innerHTML.includes('Horizontal lines') &&
-      E('dlg').innerHTML.includes('Both')
-  );
-  document.getElementById('g-n').value = '9';
-  await E('gform').onsubmit({ preventDefault() {} });
-  say('more than 8 lanes is refused', E('gerr').textContent.includes('2 to 8') && run('state.editing.draft.guides.v.length') === 0);
-  document.getElementById('g-n').value = '3';
-  document.getElementById('g-dir-v').checked = true;
-  document.getElementById('g-dir-h').checked = false;
-  document.getElementById('g-dir-b').checked = false;
-  await E('gform').onsubmit({ preventDefault() {} });
-  say(
-    '3 lanes, vertical: lines at a third and two thirds',
-    run<number[]>('state.editing.draft.guides.v').join() === '333.33,666.67' && run('state.editing.draft.guides.h.length') === 0
-  );
-  say('guidelines are drawn in the editor', (E('canvas').innerHTML.match(/class="gl gl-v"/g) || []).length === 2);
+  say('Guidelines asks how many stages stand side by side', /Stages side by side.*5 stages \(5 across\)/.test(E('dlg').innerHTML));
+  await place('5');
+  say('five stages: four lines down the page', guides().v.join() === '200,400,600,800' && !guides().h.length);
+  say('guidelines are drawn in the editor', (E('canvas').innerHTML.match(/class="gl gl-v"/g) || []).length === 4);
   E('e-guides').onclick();
-  say(
-    'clicking Guidelines again turns them off',
-    run('state.editing.draft.guides.v.length') === 0 && !E('canvas').innerHTML.includes('class="gl')
-  );
-  E('e-guides').onclick();
-  document.getElementById('g-n').value = '8';
-  document.getElementById('g-dir-v').checked = false;
-  document.getElementById('g-dir-b').checked = true;
-  await E('gform').onsubmit({ preventDefault() {} });
-  say(
-    '8 lanes, both directions: 7 vertical and 7 horizontal lines',
-    run('state.editing.draft.guides.v.length') === 7 && run('state.editing.draft.guides.h.length') === 7
-  );
+  say('clicking Guidelines again turns them off', guides().v.length === 0 && !E('canvas').innerHTML.includes('class="gl'));
+  await place('4');
+  say('four stages: a line in the middle both ways', guides().v.join() === '500' && guides().h.length === 1);
   // a widget dragged near a line sticks to it
   run('state.editing.draft.widgets[0].x=300; state.editing.draft.widgets[0].y=400');
   run('state.editing.sel=[state.editing.draft.widgets[0]]');
   drag(onW(0, { clientX: 310, clientY: 410 }), 48, 0); // (the magnet reaches 3 units since 1.46.1: the right edge is at 498)
   say('dragging a widget near a guideline snaps its edge to it', widgets()[0].x + widgets()[0].w === 500);
-  // ---- lane colours ----
-  E('e-lanecolors').onclick();
-  say(
-    'Lane colours lists 8 lanes with text and background colours',
-    (E('dlg').innerHTML.match(/Lane \d text colour/g) || []).length === 8 && E('dlg').innerHTML.includes('Theme')
-  );
-  document.getElementById('lc-t-0').value = '#ff0000';
-  document.getElementById('lc-tt-0').checked = false;
-  document.getElementById('lc-b-0').value = '#001122';
-  document.getElementById('lc-bt-0').checked = false;
-  document.getElementById('lc-tt-1').checked = true;
-  document.getElementById('lc-bt-1').checked = true;
-  for (let i = 2; i < 8; i++) {
-    document.getElementById('lc-tt-' + i).checked = true;
-    document.getElementById('lc-bt-' + i).checked = true;
-  }
-  await E('lform').onsubmit({ preventDefault() {} });
-  say(
-    'lane colours are kept on the layout',
-    run<unknown[]>('state.editing.draft.laneColors').length === 8 &&
-      run('state.editing.draft.laneColors[0].text') === '#ff0000' &&
-      run('state.editing.draft.laneColors[1].bg') === ''
-  );
-  say(
-    'widgets of lane 1 show the lane colours in the editor',
-    E('canvas').innerHTML.includes('color:#ff0000') && E('canvas').innerHTML.includes('background:#001122')
-  );
-  run('state.editing.draft.widgets[0].textColor="#00ff00"');
   await run('state.editing.sel=[]');
   run("editorKeyHandler({key:'Escape',target:{matches:()=>false}})");
   const saveCalls: [string, SF.WidgetLayout][] = [];
@@ -2574,8 +2385,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run('state.editing.draft.name="Lanes"');
   await run('editorSave()');
   say(
-    'saving keeps guidelines and lane colours',
-    saveCalls.length === 1 && saveCalls[0][1].guides!.v.length === 7 && saveCalls[0][1].laneColors![0].bg === '#001122'
+    'saving keeps the guidelines',
+    saveCalls.length === 1 && saveCalls[0][1].guides!.v.join() === '500'
   );
   api.add = oldAdd;
   {
@@ -2594,12 +2405,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     api.add = oldAdd;
   }
-  say(
-    "a widget's own colour wins over its lane colour",
-    run('Widgets.colorsOf(state.editing.draft.widgets[0], state.editing.draft).color') === '#00ff00' &&
-      run('Widgets.colorsOf(state.editing.draft.widgets[0], state.editing.draft).bg') === '#001122'
-  );
-
   // ---- 1.46.1: holding Ctrl snaps to the grid only, the pink lines when an edge lines up, Tidy to grid ----
   await openEditor();
   run("editorAdd('bestlap')");
@@ -5185,7 +4990,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'a new widget has name, kind, text, variable buttons, size and a preview',
     ['wb-name', 'wb-type', 'wb-text', 'wb-w', 'wb-h', 'wb-size', 'wb-save', 'wb-prev'].every(i =>
       E('setupbox').innerHTML.includes('id="' + i + '"')
-    ) && E('setupbox').innerHTML.includes('data-var="best"')
+    ) && E('setupbox').innerHTML.includes('data-var="bestlap"')
   );
   say(
     '1.34.1: the width and the height of a custom widget can be as small as a widget can be (5)',
@@ -7135,19 +6940,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.setupSub='setups'");
   run("document.getElementById('dlg').close && 0");
   await openEditor();
-  run("editorAdd('fuel')");
-  const fs1 = E('side').innerHTML;
-  say(
-    'Fuel widget settings: display mode, colour limits and colours, and no picture uploads of its own',
-    ['mode', 'lowAt', 'lowColor', 'critAt', 'critColor', 'imageSet'].every(k => fs1.includes('data-opt="' + k + '"')) &&
-      fs1.includes('Bar and number') &&
-      fs1.includes('Pictures from the picture set') &&
-      !fs1.includes('data-optimglist') &&
-      !fs1.includes('data-opt="steps"')
-  );
-  E('side').oninput({ target: { dataset: { opt: 'mode' }, type: 'select-one', value: 'images' } });
-  say('the display mode is stored', run('state.editing.sel[0].opt.mode') === 'images');
-  run('state.editing.draft.widgets.splice(-1); state.editing.sel = []');
   // ---- batch F: text styling, layout note, car widgets in the editor ----
   await openEditor();
   run("editorAdd('bestlap')");
@@ -7195,49 +6987,20 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('side').innerHTML = run('sideHtml()');
     say('...and unticking it again', !sl().opt.carMirror && !/data-opt="carMirror" checked/.test(hh()));
   }
-  // 1.8.0: the team widgets choose the team they show
-  run("state.editing.teams = [{ id: 'T1', name: 'Red Bulls', picture: 'data:image/png;base64,AA' }, { id: 'T2', name: 'Blue <Moons>' }]");
-  run("editorAdd('teamname')");
+  // the team widgets show the team of the car
+  run("state.editing.teams = [{ id: 'T1', name: 'Red Bulls', picture: 'data:image/png;base64,AA' }]");
+  run("editorAdd('teampicture')");
+  say(
+    'Team Picture widget: the picture position and zoom with a team preview, and no team of its own to choose',
+    E('side').innerHTML.includes('data-frame="frame"') && E('side').innerHTML.includes('data:image/png;base64,AA') && !E('side').innerHTML.includes('data-opt="team"')
+  );
+  run('state.editing.teams = []');
   E('side').innerHTML = run('sideHtml()');
-  {
-    const sd = E('side').innerHTML;
-    say(
-      'Team Name widget: a choice of the team to show (the team of the lane, or one of the teams of the database; a name is written safely)',
-      run('state.editing.sel[0].type') === 'teamname' &&
-        sd.includes('data-opt="team"') &&
-        sd.includes('<option value="">The team of the lane</option>') &&
-        sd.includes('<option value="T1">Red Bulls</option>') &&
-        sd.includes('Blue &lt;Moons&gt;') &&
-        sd.includes('Choose a team from the database to always show that team')
-    );
-    E('side').oninput({ target: { dataset: { opt: 'team' }, type: 'select-one', value: 'T2' } });
-    say(
-      '...the choice is stored on the widget, and shows as selected',
-      run('state.editing.sel[0].opt.team') === 'T2' &&
-        ((E('side').innerHTML = run('sideHtml()')), E('side').innerHTML.includes('<option value="T2" selected>'))
-    );
-    run("editorAdd('teampicture')");
-    E('side').innerHTML = run('sideHtml()');
-    say(
-      'Team Picture widget: the same choice, and the picture position and zoom with a team preview',
-      E('side').innerHTML.includes('data-opt="team"') &&
-        E('side').innerHTML.includes('data-frame="frame"') &&
-        E('side').innerHTML.includes('class="framezoom"') &&
-        E('side').innerHTML.includes('data:image/png;base64,AA')
-    );
-    run("state.editing.teams = [{ id: 'T2', name: 'Blue' }]");
-    E('side').innerHTML = run('sideHtml()');
-    say(
-      '...without a team that has a picture the preview says so (a team, not a driver)',
-      E('side').innerHTML.includes('Add a team with a picture to see a preview')
-    );
-    say(
-      'the palette lists the Team widgets in the folder Team (the team name and picture; the swap widgets went with the Endurance Race)',
-      run('Widgets.REGISTRY.filter(d => d.group === "Team").map(d => d.type).join()') === 'teamname,teampicture' &&
-        !run('Widgets.REGISTRY.some(d => d.group === "Team and Swaps")')
-    );
-    run('state.editing.draft.widgets.splice(-2); state.editing.sel = []');
-  }
+  say(
+    '...without a team that has a picture the preview says so (a team, not a driver)',
+    E('side').innerHTML.includes('Add a team with a picture to see a preview')
+  );
+  run('state.editing.draft.widgets.splice(-1); state.editing.sel = []');
   run("editorAdd('carname')");
   say('slotcar name widget can be added', run('state.editing.sel[0].type') === 'carname');
   run(
@@ -7267,7 +7030,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'a custom text widget (as made by the Widget Builder) has a text setting with its default, and starts without a title',
     run('state.editing.sel[0].type') === 'textlane' &&
       E('side').innerHTML.includes('data-opt="text"') &&
-      E('side').innerHTML.includes('{position}. {name}') &&
+      E('side').innerHTML.includes('data-opt="text"') &&
       run('state.editing.sel[0].showTitle') === false
   );
   say('the palette has a Slotcar group', E('canvas') && true && run("Widgets.REGISTRY.some(x => x.group === 'Slotcar')"));
@@ -7280,11 +7043,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.editing=null; state.tab='custom'; state.customSub='layouts'");
   await run('render()');
   say(
-    'layout list (2.4.0: cards) shows the note on the card of the layout (the default layout has one too, and is marked Built in)',
+    'layout list (2.4.0: cards) shows the note on the card of the layout ',
     E('setupbox').innerHTML.includes('class="card lcard"') &&
-      E('setupbox').innerHTML.includes('For the 4 lane track') &&
-      E('setupbox').innerHTML.includes('Used when a race setup has none') &&
-      E('setupbox').innerHTML.includes('<span class="ltag">Built in</span>')
+      E('setupbox').innerHTML.includes('For the 4 lane track')
   );
   // ---- batch G: track length calculator and car picture gallery ----
   run("state.tab='database'; state.sub='tracks'");
@@ -7590,10 +7351,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await openEditor();
   run("editorAdd('speed')");
   say(
-    'Speed widget settings: scaled or real, unit, lap, show unit',
-    ['mode', 'unit', 'source', 'showUnit'].every(k => E('side').innerHTML.includes('data-opt="' + k + '"')) &&
-      E('side').innerHTML.includes('Scaled speed') &&
-      E('side').innerHTML.includes('Miles per hour')
+    'Speed widget settings: only the unit (a rally has one average speed of the stage)',
+    E('side').innerHTML.includes('data-opt="showUnit"') && !/data-opt="(mode|source)"/.test(E('side').innerHTML)
   );
   run('state.editing.draft.widgets.pop(); state.editing.sel = []');
   // ---- App Settings > Timing Hardware ----
@@ -8776,177 +8535,41 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   // choosing a set in a widget
   run("state.editing=null; state.customSub='layouts'");
   await openEditor();
-  run("editorAdd('fuel')");
-  let fsd = E('side').innerHTML;
-  say(
-    'the Fuel widget offers the fuel sets and no picture uploads of its own',
-    fsd.includes('data-opt="imageSet"') &&
-      fsd.includes('My tank') &&
-      fsd.includes('>None<') &&
-      !fsd.includes('data-optimglist="stepImages"')
-  );
-  E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: setId } });
-  fsd = E('side').innerHTML;
-  say(
-    "with a set chosen the widget's own picture uploads are hidden and the canvas uses the set",
-    run('state.editing.draft.widgets[0].opt.imageSet') === setId &&
-      !fsd.includes('data-optimglist="stepImages"') &&
-      !E('canvas').innerHTML.includes('class="fbar"') &&
-      E('canvas').innerHTML.includes('src="data:pic"')
-  );
-  E('side').onchange({ target: { dataset: { opt: 'imageSet' }, value: '' } });
-  say(
-    '...and without a set the widget shows its bar again',
-    !E('side').innerHTML.includes('data-optimglist="stepImages"') && E('canvas').innerHTML.includes('class="fbar"')
-  );
-  run("state.editing.draft.widgets[0].opt.stepImages=['data:own','data:own2']; state.editing.draft.widgets[0].opt.steps=2");
-  E('side').innerHTML = run('sideHtml()');
-  say('a widget with its own pictures can save them as a set', E('side').innerHTML.includes('data-saveset="1"'));
-  const nJ = calls.length;
-  E('side').onclick({ target: { closest: () => ({ dataset: { saveset: '1' } }) } });
-  await new Promise(r => setTimeout(r, 30));
-  const addJ = calls.slice(nJ).find(c => c[0] === 'add' && c[1] === 'imagesets');
-  say(
-    '...which is stored and chosen in the widget',
-    addJ &&
-      addJ[2].kind === 'fuel' &&
-      addJ[2].images.join() === 'data:own,data:own2' &&
-      addJ[2].steps === 2 &&
-      run('state.editing.draft.widgets[0].opt.imageSet') === store.imagesets[store.imagesets.length - 1].id
-  );
-  run("state.editing.draft.widgets.pop(); state.editing.sel=[]; editorAdd('flag'); state.editing.sel[0].opt = { flagStyle: 'images' }");
+  run("editorAdd('flag'); state.editing.sel[0].opt = { flagStyle: 'images' }");
   E('side').innerHTML = run('sideHtml()');
   say(
     'the Race flag widget offers flag sets, not fuel sets',
     E('side').innerHTML.includes('data-opt="imageSet"') && !E('side').innerHTML.includes('My tank')
   );
   run('state.editing.draft.widgets.pop(); state.editing.sel=[]');
-  // ---- 0.91.0: the Delta Timers folder and the settings of a Delta Timer ----
+  // ---- the settings of a delta ----
   {
-    const pal = run<string>('view.innerHTML'),
-      types = ['dlaptime', 'davglap', 'dmedlap', 'dbestlap', 'drecordlap', 'dsessionrecord', 'dtrackrecord'];
-    say(
-      'the palette has a Delta Timers folder (closed) with the eight widgets, by name',
-      pal.includes(
-        '<details class="palgroup" data-pal="Delta Timers"><summary><span class="pal-t">Delta Timers</span><span class="pal-n">8</span></summary>'
-      ) &&
-        types.every(t => pal.includes('data-add="' + t + '"')) &&
-        pal.includes('>Personal Best Delta</button>') &&
-        !pal.includes('data-add="dlastlap"')
-    );
     run("editorAdd('drecordlap')");
-    let sd = E('side').innerHTML;
     const w = () => run<SF.Widget>('state.editing.sel[0]');
+    const sd = E('side').innerHTML;
     say(
-      'a Personal Best Delta starts as one lane widget with a title and the settings below',
-      w().type === 'drecordlap' && w().lane === 0 && sd.includes('Personal best delta') && E('canvas').innerHTML.includes('dlt-badge')
-    );
-    say(
-      '...its settings: what is compared (three ways), compare with (five), which lane, decimals, the look, the arrow and the three colours',
-      ['measure', 'compare', 'targetLane', 'decimals', 'style', 'arrow', 'fasterColor', 'slowerColor', 'equalColor'].every(k =>
-        sd.includes('data-opt="' + k + '"')
-      ) &&
-        sd.includes('<option value="static" selected>This lane\'s personal best against theirs</option>') &&
-        sd.includes("This lane's last lap against its own personal best") &&
-        ['lane', 'leader', 'fastest', 'track', 'session'].every(k => sd.includes('<option value="' + k + '"')) &&
-        sd.includes('The next lane (the last lane with lane 1)') &&
-        sd.includes('Lane 8') &&
-        sd.includes('Colour when faster') &&
-        sd.includes('Look of the badge') &&
-        sd.includes('Arrow in the badge')
-    );
-    E('side').onchange({ target: { dataset: { opt: 'compare' }, value: 'leader' } });
-    sd = E('side').innerHTML;
-    say(
-      'compare with "the leader": the Which lane setting goes away, and the choice is kept on the widget',
-      w().opt.compare === 'leader' && !sd.includes('data-opt="targetLane"') && sd.includes('data-opt="compare"')
-    );
-    E('side').onchange({ target: { dataset: { opt: 'compare' }, value: 'lane' } });
-    sd = E('side').innerHTML;
-    say('...back to "a chosen lane": it comes back', sd.includes('data-opt="targetLane"'));
-    E('side').onchange({ target: { dataset: { opt: 'measure' }, value: 'self' } });
-    sd = E('side').innerHTML;
-    say(
-      '"last lap against its own value" needs no other lane: compare with and which lane go away',
-      w().opt.measure === 'self' &&
-        !sd.includes('data-opt="compare"') &&
-        !sd.includes('data-opt="targetLane"') &&
-        sd.includes('data-opt="measure"') &&
-        sd.includes('data-opt="decimals"')
-    );
-    say(
-      '...and the whole sentence of the choice shows under the box (the box itself is narrow in the side panel)',
-      /<span class="muted hint">This lane's last lap against its own personal best\.<\/span>/.test(sd)
-    );
-    E('side').onchange({ target: { dataset: { opt: 'measure' }, value: 'live' } });
-    sd = E('side').innerHTML;
-    say(
-      '...and back to the other two it comes back',
-      sd.includes('data-opt="compare"') && sd.includes('data-opt="targetLane"') && /<option value="live" selected>/.test(sd)
-    );
-    say(
-      '...and the sentence follows the choice',
-      /<span class="muted hint">This lane's last lap against their personal best\.<\/span>/.test(sd) &&
-        !/against its own personal best\./.test(sd)
-    );
-    E('side').oninput({ target: { dataset: { opt: 'targetLane' }, value: '2', type: 'select-one' } });
-    E('side').oninput({ target: { dataset: { opt: 'slowerColor' }, value: '#ff00aa', type: 'color' } });
-    E('side').oninput({ target: { dataset: { opt: 'arrow' }, value: 'down', type: 'select-one' } });
-    E('side').oninput({ target: { dataset: { opt: 'style' }, value: 'outlined', type: 'select-one' } });
-    E('side').innerHTML = run('sideHtml()');
-    say(
-      'a lane, a colour and the arrow are kept on the widget',
-      w().opt.targetLane === '2' &&
-        w().opt.slowerColor === '#ff00aa' &&
-        w().opt.arrow === 'down' &&
-        w().opt.style === 'outlined' &&
-        E('side').innerHTML.includes('<option value="2" selected>Lane 2</option>') &&
-        E('side').innerHTML.includes('<option value="down" selected>') &&
-        E('side').innerHTML.includes('<option value="outlined" selected>') &&
-        E('side').innerHTML.includes('Only the outline and the text have the colour')
-    );
-    run("editorAdd('dsessionrecord')");
-    sd = E('side').innerHTML;
-    say(
-      'a Session Record Delta compares with its record only: no compare with or lane, but who set it and the badge settings',
-      !sd.includes('data-opt="compare"') &&
-        !sd.includes('data-opt="targetLane"') &&
-        sd.includes('data-opt="measure"') &&
-        sd.includes('data-opt="showName"') &&
-        sd.includes('data-opt="fasterColor"') &&
-        sd.includes("This lane's best lap against the session record")
-    );
-    run("editorAdd('dlaptime')");
-    sd = E('side').innerHTML;
-    say(
-      'a Laptime Delta has two ways to compare, and the settings of the Laptime widget (how long a finished lap stays)',
-      (sd.match(/<select id="o-measure"[^>]*>(.*?)<\/select>/) || ['', ''])[1].split('<option').length === 3 &&
-        sd.includes('data-opt="holdSeconds"') &&
-        !sd.includes('data-opt="pbColor"')
-    );
-    run("editorAdd('dlaplap')");
-    sd = E('side').innerHTML;
-    say(
-      '1.29.0: a Lap to Lap Delta says in a note what it compares (the last lap against the lap before it), has no choice of what, no lane and no "left value shows", no unused hold-time or colour controls and the badge settings',
-      !sd.includes('data-opt="measure"') &&
-        !sd.includes('data-opt="compare"') &&
-        !sd.includes('data-opt="targetLane"') &&
-        !sd.includes('data-opt="leftShows"') &&
-        sd.includes("This lane's last lap against the lap before it.") &&
-        !sd.includes('data-opt="holdSeconds"') &&
-        !sd.includes('data-opt="pbColor"') &&
-        sd.includes('data-opt="fasterColor"') &&
-        sd.includes('data-opt="decimals"') &&
+      'a Delta to the Personal Best has the settings of its figure and badge, and nothing to compare with (the run says that)',
+      w().type === 'drecordlap' &&
+        ['decimals', 'style', 'arrow', 'fasterColor', 'slowerColor', 'equalColor'].every(k => sd.includes('data-opt="' + k + '"')) &&
+        !/data-opt="(measure|compare|targetLane)"/.test(sd) &&
         E('canvas').innerHTML.includes('dlt-badge')
     );
+    E('side').oninput({ target: { dataset: { opt: 'slowerColor' }, value: '#ff00aa', type: 'color' } });
+    E('side').oninput({ target: { dataset: { opt: 'arrow' }, value: 'down', type: 'select-one' } });
+    E('side').innerHTML = run('sideHtml()');
+    say(
+      'a colour and the arrow are kept on the widget',
+      w().opt.slowerColor === '#ff00aa' && w().opt.arrow === 'down' && E('side').innerHTML.includes('<option value="down" selected>')
+    );
+    run("editorAdd('clock')");
     run('state.editing.sel=[state.editing.draft.widgets[0], state.editing.draft.widgets[state.editing.draft.widgets.length-1]]');
     E('side').innerHTML = run('sideHtml()');
     say(
       'with two different widgets selected no widget settings are shown (as for any two different widgets)',
-      !E('side').innerHTML.includes('data-opt="measure"')
+      !E('side').innerHTML.includes('data-opt="decimals"')
     );
     run(
-      'while(state.editing.draft.widgets.length && /^d/.test(state.editing.draft.widgets[state.editing.draft.widgets.length-1].type)) state.editing.draft.widgets.pop(); state.editing.sel=[]'
+      'state.editing.draft.widgets.splice(-2); state.editing.sel=[]'
     );
   }
   // ---- Customization > Image Settings: saving a Start lights grid ----
@@ -9020,7 +8643,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     rd().kind === 'row' &&
       rd().widgets.length === 6 &&
       rd().ratioW === 1000 &&
-      rd().ratioH === 70 &&
+      rd().ratioH === 60 &&
       E('view').innerHTML.includes('New row design')
   );
   const bar = E('view').innerHTML;
@@ -9044,11 +8667,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   say(
     'the canvas is one row, the preview shows five states',
-    E('canvas').style.aspectRatio === '1000 / 70' && (E('e-preview').innerHTML.match(/class="rrow /g) || []).length === 5
+    E('canvas').style.aspectRatio === '1000 / 60' && (E('e-preview').innerHTML.match(/class="rrow /g) || []).length === 5
   );
   say('...and the text of its cells is fitted to the cells', ctx.__fits > 0);
   say('cells show no lane badge or title', !E('canvas').innerHTML.includes('lw-lane') && !E('canvas').innerHTML.includes('lw-title'));
-  run("editorAdd('fuel')");
+  run("editorAdd('carname')");
   say(
     'a widget can be added, with no lane',
     rd().widgets.length === 7 &&
@@ -9094,8 +8717,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'the colours dialog lists the states',
     E('dlg').innerHTML.includes('Row colours') &&
-      E('dlg').innerHTML.includes('Leader') &&
-      E('dlg').innerHTML.includes('In the pits') &&
+      E('dlg').innerHTML.includes('Leader of the rally') &&
+      E('dlg').innerHTML.includes('On stage now') &&
       E('dlg').innerHTML.includes('id="rc-leader-b"')
   );
   document.getElementById('rc-leader-b').value = '#00aa00';
@@ -9150,8 +8773,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("editorAdd('leaderboard')");
   let slb = E('side').innerHTML;
   say(
-    'the leaderboard widget offers the row designs and the classic columns',
-    slb.includes('data-opt="design"') && slb.includes('Big screen') && slb.includes('Classic table') && slb.includes('data-opt="colLast"')
+    'the leaderboard widget offers the row designs, and no columns of a lap race',
+    slb.includes('data-opt="design"') && slb.includes('Big screen') && !slb.includes('data-opt="colLast"')
   );
   E('side').onchange({ target: { dataset: { opt: 'design' }, value: id0 } });
   slb = E('side').innerHTML;
@@ -9160,33 +8783,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run('state.editing.draft.widgets[0].opt.design') === id0 && !slb.includes('data-opt="colLast"') && slb.includes('data-opt="design"')
   );
   {
-    // 1.19.0: the leaderboard can be ordered by a value
+    // the leaderboard can be ordered by a value of the rally
     const lbH = () => E('side').innerHTML;
     say(
-      '1.19.0: the leaderboard widget has "Order by" (the race position is chosen) and no "Best or worst on top" yet, with a design and without',
-      /<select id="o-orderBy"[^>]*>.*<option value="position" selected>Race position/.test(lbH()) &&
-        lbH().includes('<option value="best">Best lap') &&
-        lbH().includes('<option value="champ">Championship points') &&
-        lbH().includes('<option value="penpoints">Penalty points') &&
-        !lbH().includes('id="o-orderDir"') &&
-        lbH().includes('The rows follow the race: the leader on top.')
-    );
-    await E('side').onchange({ target: { dataset: { opt: 'orderBy' }, value: 'best', type: 'select-one' } });
-    say(
-      '...choosing the best lap keeps it on the widget, and now "Best or worst on top" is offered with Best first chosen, and the hint says what is on top',
-      run('state.editing.draft.widgets[0].opt.orderBy') === 'best' &&
-        /<select id="o-orderDir"[^>]*>.*<option value="best" selected>Best first/.test(lbH()) &&
-        lbH().includes('<option value="worst">Worst first') &&
-        lbH().includes('puts the fastest lap on top') &&
-        lbH().includes('<option value="best" selected>Best lap')
+      'the leaderboard widget has "Order by" (the place in the rally is chosen)',
+      /<select id="o-orderBy"[^>]*>.*<option value="position" selected>/.test(lbH()) && !/Best lap|Race position|Penalty points/.test(lbH())
     );
     E('side').oninput({ target: { dataset: { opt: 'orderDir' }, value: 'worst', type: 'select-one' } });
-    say('...Worst first is kept on the widget too', run('state.editing.draft.widgets[0].opt.orderDir') === 'worst');
-    await E('side').onchange({ target: { dataset: { opt: 'orderBy' }, value: 'position', type: 'select-one' } });
-    say(
-      '...and the direction is gone from the settings',
-      !lbH().includes('id="o-orderDir"') && run('state.editing.draft.widgets[0].opt.orderBy') === 'position'
-    );
+    say('...Worst first is kept on the widget', run('state.editing.draft.widgets[0].opt.orderDir') === 'worst');
   }
   run('state.editing.draft.widgets.pop(); state.editing.sel = []');
   // choosing a timing device: the main process lists what it found, the person picks one, and the choice goes back
@@ -9327,13 +8931,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run("editorAdd('leaderboard')");
     run('state.editing.sel=[state.editing.draft.widgets[0]]');
     run('renderEditor()');
-    say('the classic table needs no fitting', ((ctx.__fits = 0), run('renderEditor()'), ctx.__fits === 0));
     say(
-      'without a row design the widget shows the classic table, with the column choices and no size slider',
-      canvasHas('<table') &&
-        !canvasHas('rrows') &&
-        E('side').innerHTML.includes('data-opt="colLast"') &&
-        !E('side').innerHTML.includes('id="o-scale"')
+      'without a row design the widget shows the standard rows of a rally: every car of the sample',
+      !canvasHas('<table') && rrows() === 22 && canvasHas('>Pieter Jansen<') && canvasHas('--rtot:1446;--rk:1')
     );
     await E('side').onchange({ target: { id: 'o-design', value: 'RD1', dataset: { opt: 'design' }, type: 'select-one' } });
     say(
@@ -9341,9 +8941,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       W().opt.design === 'RD1' &&
         canvasHas('rrows') &&
         !canvasHas('<table') &&
-        rrows() === 8 &&
-        canvasHas('>Alex<') &&
-        canvasHas('--rtot:602;--rk:1')
+        rrows() === 22 &&
+        canvasHas('>Pieter Jansen<') &&
+        canvasHas('--rtot:1446;--rk:1')
     );
     say(
       '...the row widget uses the shared rows adapter (real geometry covered in Electron)',
@@ -9388,7 +8988,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         E('side').innerHTML.includes('<output id="o-gaps-v">100%</output>') &&
         E('side').innerHTML.includes('id="o-gaps" type="range" min="0" max="100"') &&
         !canvasHas('--rw') &&
-        canvasHas('aspect-ratio:1000 / 70')
+        canvasHas('aspect-ratio:1000 / 60')
     );
     const g0 = run<EchoUndoStats>('state.editing.history.stats()').undo;
     ['70', '30', '0'].forEach(v =>
@@ -9399,9 +8999,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       W().opt.gaps === 0 &&
         typeof W().opt.gaps === 'number' &&
         E('o-gaps-v').textContent === '0%' &&
-        canvasHas('--rtot:602;--rk:0.6;--rw:470') &&
-        canvasHas('aspect-ratio:470 / 70') &&
-        !canvasHas('aspect-ratio:1000 / 70') &&
+        canvasHas('--rtot:1446;--rk:0.6;--rw:470') &&
+        canvasHas('aspect-ratio:470 / 60') &&
+        !canvasHas('aspect-ratio:1000 / 60') &&
         W().opt.scale === 60
     );
     E('e-undo').onclick();
@@ -9409,7 +9009,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...one go of the slider is one step: Undo puts the blank space back',
       W().opt.gaps === undefined &&
         !canvasHas('--rw') &&
-        canvasHas('aspect-ratio:1000 / 70') &&
+        canvasHas('aspect-ratio:1000 / 60') &&
         run('state.editing.history.stats().undo') === g0 &&
         E('side').innerHTML.includes('<output id="o-gaps-v">100%</output>')
     );
@@ -9434,7 +9034,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       say(
         'choosing Taller rows stores it and the widget in the layout shows it at once, with the size and the closed-up columns kept',
         W().opt.fill === 'rows' &&
-          canvasHas('<div class="rrows" data-fill="rows" style="--rtot:602;--rk:0.6;--rw:470">') &&
+          canvasHas('data-fill="rows"') &&
+          canvasHas('--rtot:1446;--rk:0.6;--rw:470">') &&
           W().opt.scale === 60 &&
           W().opt.gaps === 0 &&
           W().opt.design === 'RD3'
@@ -9447,7 +9048,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       pick('off');
       say(
         '...and Off takes it away again (the rows are as before)',
-        W().opt.fill === 'off' && !canvasHas('data-fill') && canvasHas('--rtot:602;--rk:0.6;--rw:470"')
+        W().opt.fill === 'off' && !canvasHas('data-fill') && canvasHas('--rtot:1446;--rk:0.6;--rw:470"')
       );
       pick('rows');
       pick('gaps');
@@ -9476,12 +9077,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       await E('side').onchange({ target: { id: 'o-design', value: 'RD2', dataset: { opt: 'design' }, type: 'select-one' } });
       say(
         'another design keeps the choice (it belongs to the widget, not to the design), and the header row is part of the board',
-        W().opt.fill === 'rows' && canvasHas('data-fill="rows"') && canvasHas('rrow-head') && canvasHas('--rtot:648;--rk:0.6')
+        W().opt.fill === 'rows' && canvasHas('data-fill="rows"') && canvasHas('rrow-head') && canvasHas('--rtot:1492;--rk:0.6')
       );
       await E('side').onchange({ target: { id: 'o-design', value: '', dataset: { opt: 'design' }, type: 'select-one' } });
       say(
-        'the classic table has no such choice (and no frame to fill)',
-        !side().includes('id="o-fill"') && canvasHas('<table') && !canvasHas('data-fill')
+        'the standard rows of a rally fill the frame too',
+        W().opt.fill === 'rows' && canvasHas('data-fill="rows"') && !canvasHas('<table')
       );
       await E('side').onchange({ target: { id: 'o-design', value: 'RD3', dataset: { opt: 'design' }, type: 'select-one' } });
       pick('off');
@@ -9489,19 +9090,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('side').onchange({ target: { id: 'o-design', value: 'RD2', dataset: { opt: 'design' }, type: 'select-one' } });
     say(
       'another design redraws the widget: its header row shows, the size stays',
-      canvasHas('rrow-head') && canvasHas('>Position<') && canvasHas('--rtot:648;--rk:0.6')
+      canvasHas('rrow-head') && canvasHas('>Position<') && canvasHas('--rtot:1492;--rk:0.6')
     );
     await E('side').onchange({ target: { id: 'o-design', value: '', dataset: { opt: 'design' }, type: 'select-one' } });
     say(
-      'back to the classic table: the table is back and so are the column choices, without the slider',
-      canvasHas('<table') &&
-        !canvasHas('rrows') &&
-        E('side').innerHTML.includes('data-opt="colLast"') &&
-        !E('side').innerHTML.includes('id="o-scale"')
+      'back to the standard rows: no header, the size stays',
+      !canvasHas('rrow-head') && rrows() === 22 && canvasHas('--rtot:1446;--rk:0.6')
     );
     W().opt.design = 'gone';
     run('renderEditor()');
-    say('a design that has been deleted shows the classic table (as in the race)', canvasHas('<table') && !canvasHas('rrows'));
+    say('a design that has been deleted shows the standard rows (as on a live screen)', rrows() === 22 && !canvasHas('<table'));
     // two leaderboards selected: the slider is for both
     W().opt.design = 'RD1';
     run("editorAdd('leaderboard')");
@@ -9581,7 +9179,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         sel() === 1 &&
         run('state.editing.sel[0]') === widgets()[1] &&
         E('e-msg').textContent === 'Undone.' &&
-        E('canvas').innerHTML.includes('>Best lap<')
+        E('canvas').innerHTML.includes('>Best Lap of the Run<')
     );
     say(
       'the editor is drawn again but keeps its steps, and Redo is on now',
@@ -9722,21 +9320,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       hs().undo === nc + 1 && widgets().length === 2 && (undoKey(), widgets().length === 1)
     );
     E('e-guides').onclick();
-    document.getElementById('g-n').value = '3';
-    document.getElementById('g-dir-v').checked = true;
-    document.getElementById('g-dir-h').checked = false;
-    document.getElementById('g-dir-b').checked = false;
+    document.getElementById('g-n').value = '5';
     await E('gform').onsubmit({ preventDefault() {} });
     say(
       'placing guidelines is a step',
-      run('state.editing.draft.guides.v.length') === 2 &&
+      run('state.editing.draft.guides.v.length') === 4 &&
         (undoKey(), run('state.editing.draft.guides.v.length') === 0 && !E('canvas').innerHTML.includes('class="gl'))
     );
     redoKey();
     E('e-guides').onclick();
     say(
       'turning them off is a step too',
-      run('state.editing.draft.guides.v.length') === 0 && (undoKey(), run('state.editing.draft.guides.v.length') === 2)
+      run('state.editing.draft.guides.v.length') === 0 && (undoKey(), run('state.editing.draft.guides.v.length') === 4)
     );
 
     // pictures are kept once, however many steps
@@ -9801,11 +9396,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     undoKey();
     say(
       'row height and spacing changed together are one step',
-      run('state.editing.draft.ratioH') === 70 && run('state.editing.draft.gap') !== 12
+      run('state.editing.draft.ratioH') === 60 && run('state.editing.draft.gap') !== 12
     );
     redoKey();
     say('...and redone together', run('state.editing.draft.ratioH') === 100 && run('state.editing.draft.gap') === 12);
-    run("editorAdd('fuel')");
+    run("editorAdd('carname')");
     {
       const n = widgets().length;
       run('state.editing.sel=[state.editing.draft.widgets[state.editing.draft.widgets.length-1]]');

@@ -220,6 +220,15 @@ function validate(raw: any, appVersion?: string) {
       }
   const Widgets = require('./renderer/widgets'),
     Compose = require('./renderer/widgetcompose');
+  require('./renderer/rallywidgets').register(Widgets);
+  require('./renderer/rallyadapt').register(Widgets);
+  // (a pack that is in the library already is read without the version of the app: the library stays readable, only its use is refused)
+  const known = (type: string, text: string) => {
+    const kind = Widgets.def(type);
+    assert(kind, text);
+    assert(!kind.gone || !appVersion, `Unsupported widget: ${kind.label} belongs to the lap race and is not in Rally.`);
+    return kind;
+  };
   function composition(doc: any) {
     // any: imported file, checked below
     assert(object(doc) && object(doc.root), 'Invalid widget composition.');
@@ -229,7 +238,8 @@ function validate(raw: any, appVersion?: string) {
       assert(object(n) && ++count <= 80 && depth <= 6, 'Invalid or oversized widget composition.');
       if (n.kind === 'component')
         assert(
-          Compose.components().some((c: SF.WidgetKind) => c.type === n.component),
+          known(n.component, 'Unsupported embedded widget.').gone ||
+            Compose.components('lane').some((c: SF.WidgetKind) => c.type === n.component),
           'Unsupported embedded widget.'
         );
       if (n.children !== undefined) {
@@ -243,7 +253,8 @@ function validate(raw: any, appVersion?: string) {
     for (const row of items[entity] || []) {
       assert(Array.isArray(row.widgets) && row.widgets.length <= 300, 'Invalid widget list.');
       for (const w of row.widgets) {
-        assert(object(w) && Widgets.def(w.type), 'Unsupported widget type.');
+        assert(object(w), 'Unsupported widget type.');
+        known(w.type, 'Unsupported widget type.');
         if (w.opt !== undefined) assert(object(w.opt), 'Invalid widget options.');
         for (const k of ['x', 'y', 'w', 'h'])
           if (w[k] !== undefined)

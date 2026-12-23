@@ -1,6 +1,5 @@
 const assert=require('node:assert/strict');
-const V=require('../renderer/virtualrival'),E=require('../renderer/engine'),Live=require('../renderer/liveshare');
-const Timing=require('../renderer/timing');
+const V=require('../renderer/virtualrival'),E=require('../renderer/engine');
 /** A driver's line of the overall standings of a heat race (createHeatRace().overall(), renderer/engine.js). */
 interface VirtualLanesHeatTotal {
   driverId: string;
@@ -22,21 +21,6 @@ test('lane selections use linked defaults or per-row replay overrides, never nee
  assert(selection([rival,rival]).errors.length);
  assert.equal(selection([{...rival,absent:true}]).entries.length,0);
  assert.equal(selection([human]).entries.length,0);
-});
-for(const lane of [0,1])test('replay in lane '+(lane+1)+' preserves physical indices and shared display identity',()=>{
- const r=E.createRace(config(lane));r.start(100);r.tick(8100);
- assert.equal(r.cars.length,1);assert.equal(r.cars[0].lane,1-lane);assert.equal(r.rivals[0].lane,lane);
- assert.equal(r.cars.findIndex((c: SF.Car)=>c.lane===lane),-1,'hardware lookup cannot find a virtual car');
- assert.deepEqual(r.rivals[0].laps,[8000]);r.cross(0,9100);assert.deepEqual(r.cars[0].laps,[9000]);
- const ctx={eng:r,now:9100,phase:'running',track:{id:'t'},setup:{sessionType:'race'},layout:{laneColors:[]},base:{personal:new Map(),track:Infinity},flash:new Map(),bestBy:new Map()};
- const S=Live.makeShared(ctx);assert.equal(S.carByLane(lane),r.rivals[0]);
- assert.equal(Timing.content({type:'textlane',lane,opt:{text:'{lane}'}} ,S).html,String(lane+1));
- assert(Timing.content({type:'laptime',lane,opt:{}},S).html);
- assert.equal(V.summary(r)[0].lane,lane);
- const viewer=Live.viewer();viewer.feedStatic(Live.packStatic(ctx));assert(viewer.feedDynamic(Live.packDynamic(ctx),100));
- assert.equal(viewer.engine().cars.length,1);assert.equal(viewer.engine().rivals[0].lane,lane);
- const restored=E.createRace({...r.rulesSnapshot().config,entries:r.cfg.entries});assert(restored.restore(r.snapshot(9100)));
- assert.equal(restored.cars[0].lane,1-lane);assert.equal(restored.rivals[0].lane,lane);assert.deepEqual(restored.rivals[0].laps,[8000]);
 });
 test('physical fuel, pits, penalties and red flags behave identically with an assigned replay',()=>{
  const cfg=config(0,{fuel:{on:true,tank:100,rate:10,perLap:2,pitHold:1000},penalty:E.penaltyConfig({everyPoints:1,everySeconds:2})});

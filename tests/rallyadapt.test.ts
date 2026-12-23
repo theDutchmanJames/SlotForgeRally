@@ -386,7 +386,7 @@ test('the previews of the tools show the sample rally', () => {
   assert.equal(W.sampleOf(W.def('name'), 0, { opt: { stageFrom: 'fixed', stageNo: 4 } }), 'Sanne de Vries');
   assert.match(W.sampleOf(W.def('raclock'), 0, { opt: {} }), /34\.17/);
   assert.match(W.sampleOf(W.def('raresult'), 0, { opt: {} }), /rwk-raresult/, 'the Run Result stands there to be placed');
-  assert.equal(P.state({ previewContext: { rallyState: null } }).rally, undefined, 'an old lap-race layout keeps the race');
+  assert.ok(P.state({ previewContext: { rallyState: null } }).rally, 'also when the page gives no rally');
 });
 
 test('Stage highlights: every kind of news has a preview button, with its colour, for a widget and for the whole layout', () => {

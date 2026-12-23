@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path');
-const C=require('../renderer/chartwidgets'),E=require('../renderer/engine'),Share=require('../renderer/liveshare'),W=require('../renderer/widgets'),T=require('../renderer/timing'),DB=require('../db'),Transfer=require('../transfer');
+const C=require('../renderer/chartwidgets'),E=require('../renderer/engine'),Share=require('../renderer/liveshare'),W=require('../renderer/widgets'),DB=require('../db'),Transfer=require('../transfer');
 let passed=0;const test=(name: string,fn: () => void)=>{fn();passed++;console.log('ok  '+name);};
 /** a car of the stand-in race state() builds: its lap times (ms) and the laps left out of the chart */
 interface ChartTestCar { lane: number; driverId: string; driverName: string; laps: number[]; bad: boolean[]; invalid: number[]; removed: number[]; pitLaps: number[]; redLaps?: number[] }
@@ -23,7 +23,6 @@ test('real engine, late join, updates, invalidation and pit laps match both disp
  const design={id:'chart',...C.clean({metric:'median'})},ctx={raceId:'r',eng,now:65000,phase:'running',setup:{sessionType:'race'},layout:{widgets:[]},track:{targetLap:10.5},lanes:1,base:{personal:new Map([['a',9000]]),track:8500},flash:new Map(),bestBy:new Map(),bestAll:Infinity,chartDesigns:[design]};
  const viewer=Share.viewer(),send=Share.sender();viewer.feedStatic(JSON.parse(JSON.stringify(Share.packStatic(ctx))));viewer.feedDynamic(JSON.parse(JSON.stringify(send.pack(ctx,65000))),65000);let remote=viewer.shared(65000),local=Share.makeShared(ctx);assert.deepEqual(remote.eng.cars[0].pitLaps,[1]);assert.deepEqual(C.model(design,remote),C.model(design,local));
  eng.cross(0,72000);eng.setInvalid(0,0,true);ctx.now=73000;viewer.feedDynamic(JSON.parse(JSON.stringify(send.pack(ctx,73000))),73000);remote=viewer.shared(73000);local=Share.makeShared(ctx);assert.deepEqual(C.model(design,remote),C.model(design,local));
- const widget={type:'racechart',opt:{chartDesign:'chart'}};assert.equal(T.content(widget,remote).html,T.content(widget,local).html);assert.match(T.content({...widget,opt:{chartDesign:'deleted'}},local).html,/Choose a saved design/);
 });
 test('cached charts refresh same-length corrections, undo, design edits and resize',()=>{
  const prior=Object.getOwnPropertyDescriptor(globalThis,'performance')!;let now=0;Object.defineProperty(globalThis,'performance',{configurable:true,value:{now:()=>now}});

@@ -36,10 +36,10 @@ test('a themed widget has its class, kind, lane and lane colour; a Classic one h
     clock = { type: 'clock', lane: null };
   assert.equal(
     WT.classOf(name, l),
-    ' wt wt-endurance wt-x-italic wt-x-plate wt-x-tags',
-    'with its touches (italic, the car-number plate, the pit tags) on; the door plate is off to begin with'
+    ' wt wt-endurance wt-x-italic wt-x-plate',
+    'with its touches (italic, the car-number plate) on; the door plate is off to begin with'
   );
-  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic wt-x-tags', 'a touch switched off');
+  assert.equal(WT.classOf({ ...name, themeExtras: { plate: false } }, l), ' wt wt-endurance wt-x-italic', 'a touch switched off');
   assert.match(WT.classOf({ ...name, themeExtras: { door: true } }, l), / wt-x-door/, 'a touch that is off to begin with, switched on');
   assert.equal(
     WT.attrText(name, l),
@@ -129,31 +129,6 @@ test('after a paint the leader and the fastest Best lap are marked', () => {
   assert.equal(classic[0].el.dataset.wtP, undefined, 'a Classic widget is left alone');
   assert.equal(WT.seconds('1:02.345'), 62.345);
   assert(Number.isNaN(WT.seconds('Leader')));
-});
-
-test('LEADER is only on the Gap widget of the leader once it has a lap (every gap is empty before the first lap)', () => {
-  const cars = [{ laps: [] as unknown[] }, { laps: [1] }];
-  const gap = (lane: number) => ({ ...node('gap', ''), w: { type: 'gap', lane } });
-  const nodes = [gap(0), gap(1)];
-  const S = { carByLane: (lane: number) => cars[lane], rowOf: (c: { laps: unknown[] }) => ({ pos: c === cars[0] ? 1 : 2 }) };
-  WT.decorate(nodes, S);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    [undefined, undefined],
-    'the leader without a lap yet'
-  );
-  cars[0].laps.push(1);
-  WT.decorate(nodes, S);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    ['1', undefined]
-  );
-  WT.decorate(nodes);
-  assert.deepEqual(
-    nodes.map(n => n.el.dataset.wtLead),
-    [undefined, undefined],
-    'without a race frame nobody leads'
-  );
 });
 
 test('Slant: any widget can have a slanted side at an angle; without its own, a theme can slant some kinds', () => {

@@ -90,8 +90,6 @@ const APART: Record<string, string> = {
   'sqlite-volume-app.cts': 'a measurement of the storage with a very large database',
   'sqlite-write-scale.cts': 'a measurement of the storage with a very large database',
   'widget-engine-suite.cts': 'runs the unit tests with a log for each',
-  'widget-engine-review-probe.js': 'a probe by hand of the widget review',
-  'widget-surface-recheck.cts': 'reads the logs of an earlier widget-engine-suite'
 };
 
 /** what the checks load */

@@ -6,8 +6,7 @@ const test = require('node:test'),
 const CM = require('../renderer/carmakers.js'),
   RR = require('../race-read.js'),
   T = require('../renderer/timing.js'),
-  Wd = require('../renderer/widgets.js'),
-  { createRace } = require('../renderer/engine.js');
+  Wd = require('../renderer/widgets.js');
 const SVG = 'data:image/svg+xml;base64,PHN2Zy8+',
   PNG = 'data:image/png;base64,AAAA';
 const makes = [
@@ -69,26 +68,14 @@ test('the Car Make Logo widget: the logo, its colour, the name without one, or n
   const d = Wd.def('makelogo');
   assert.equal(d.group, 'Slotcar');
   assert.ok(d.perLane);
-  const people = [
-    { lane: 0, driverId: 'd0', driverName: 'Alex', carName: 'NSR Mercedes', carMake: 'Mercedes', makeLogo: SVG },
-    { lane: 1, driverId: 'd1', driverName: 'Sam', carName: 'Scaleauto Porsche', carMake: 'Porsche', makeLogo: '' },
-    { lane: 2, driverId: 'd2', driverName: 'Kim', carName: 'Car', carMake: '', makeLogo: '' }
-  ];
-  const eng = createRace({ type: 'race', laps: 5, endRule: 'all', entries: people });
-  eng.start(0);
-  const S = {
-    eng,
-    now: 1000,
-    phase: 'running',
-    lights: 0,
-    setup: { sessionType: 'race', laps: 5 },
-    heat: null,
-    carByLane: (l: number) => eng.cars.find((c: SF.Car) => c.lane === l) || null,
-    rowOf: () => null,
-    flashOf: () => null,
-    personalBest: () => Infinity
+  require('../renderer/rallywidgets.js').register(Wd);
+  require('../renderer/rallyadapt.js').register(Wd);
+  const night = require('../renderer/widgetpreview.js').state({}),
+    makes = [{ make: 'Mercedes', makeLogo: SVG }, { make: 'Porsche', makeLogo: '' }, { make: '', makeLogo: '' }]; // prettier-ignore
+  const html = (n: number, opt: Record<string, unknown> = {}) => {
+    const cars = Object.fromEntries(Object.entries(night.rally.cars).map(([k, c]) => [k, { ...(c as object), ...makes[n] }]));
+    return T.content({ type: 'makelogo', lane: null, opt: { stageFrom: 'fixed', stageNo: 1, ...opt } }, { ...night, rally: { ...night.rally, cars } }).html;
   };
-  const html = (lane: number, opt: Record<string, unknown> = {}) => T.content({ type: 'makelogo', lane, opt }, S).html;
   assert.match(html(0), /^<span class="mklogo"><img class="flagimg" src="data:image\/svg\+xml;base64,PHN2Zy8\+"/);
   assert.match(html(0, { tone: 'light' }), /class="mklogo mk-light"/);
   assert.match(html(0, { tone: 'dark' }), /class="mklogo mk-dark"/);

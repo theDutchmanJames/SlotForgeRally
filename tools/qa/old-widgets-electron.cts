@@ -65,7 +65,7 @@ async function check(win: Electron.BrowserWindow) {
   const shown =
     await run(`const l=(await api.list('layouts')).find(x=>x.id===window.oldId),c=document.createElement('div');c.className='canvas live';document.body.append(c);
     const n=LiveCanvas.build(c,l,8,{maxH:0});return [...n].map(x=>[x.w.type,x.el.getBoundingClientRect().width>0]);`);
-  assert.deepEqual(shown, [['laptime', true], ['fuel', false]]); // prettier-ignore
+  assert.deepEqual(shown, [['laptime', true]], 'nothing at all of a widget that is not in Rally');
   assert.deepEqual(errors, [], 'no errors on the console');
 }
 require('../../app/main.js');

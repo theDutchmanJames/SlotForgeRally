@@ -1,6 +1,6 @@
 // 1.7.0: the Heat List: every heat (and final) with its drivers by lane, who won it and what it gave; the line-up text, the short form that is sent to the
 // other screens, the printable sheet, the widget and the line-up call of the announcer.
-const E = require('../renderer/engine.js'), H = require('../renderer/heats.js'), R = require('../renderer/report.js'), Wd = require('../renderer/widgets.js');
+const E = require('../renderer/engine.js'), H = require('../renderer/heats.js'), R = require('../renderer/report.js');
 const Ann = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create };
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
@@ -109,36 +109,6 @@ const P = people(3);
   ok('the number of lanes follows the plan when it is not given', R.heatSheetHtml({ title: 'T', list: l }).includes('<th>Lane 3</th>') && !R.heatSheetHtml({ title: 'T', list: l }).includes('<th>Lane 4</th>'));
   ok('a heat with one driver in the first lane is a heat, not a final waiting for its lanes', R.heatSheetHtml({ title: 'T', list: H.planList([[{ p: 0, lane: 0 }]], ['Alex']), lanes: 2 }).includes('<td>Alex</td><td>&ndash;</td>') && !R.heatSheetHtml({ title: 'T', list: H.planList([[{ p: 0, lane: 0 }]], ['Alex']), lanes: 2 }).includes('colspan'));
   ok('an empty place is a dash', R.heatSheetHtml({ title: 'T', list: H.planList([[{ p: 0, lane: 1 }]], ['Alex']), lanes: 2 }).includes('<td>&ndash;</td><td>Alex</td>'));
-}
-
-// ---- the widget ----
-{ const heat = { idx: 1, by: 'points', list: [
-    { name: 'Heat 1', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }], rows: [{ pos: 1, name: 'Sam', points: 10, laps: 5 }, { pos: 2, name: 'Alex', points: 8, laps: 5 }] },
-    { name: 'Heat 2', drivers: [{ lane: 0, name: 'Sam' }, { lane: 1, name: 'Alex' }], rows: [] },
-    { name: 'Heat 3', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }], rows: [] },
-    { name: 'Heat 4', drivers: [{ lane: -1, name: 'Kim' }], rows: [] }] };
-  const html = Wd.heatListHtml(heat, 'between', {});
-  ok('the widget lists every heat with its drivers, lane numbers in front, and the winner with a star and the points', (html.match(/<tr /g) || []).length === 4 && html.includes('<td class="hlw-d">1: Alex · 2: Sam</td>') && html.includes('<td class="hlw-win">★ Sam 10</td>'));
-  ok('the heat that waits for Start is next, the finished heat is done, the others come later', html.includes('class="hlw-done"') && html.includes('class="hlw-next"') && (html.match(/class="hlw-later"/g) || []).length === 2 && !html.includes('hlw-current'));
-  ok('while a heat is racing it is current', Wd.heatListHtml(heat, 'running', {}).includes('class="hlw-current"') && Wd.heatListHtml(heat, 'paused', {}).includes('hlw-current') && Wd.heatListHtml(heat, 'review', {}).includes('hlw-current') && Wd.heatListHtml(heat, 'countdown', {}).includes('hlw-current') && !Wd.heatListHtml(heat, 'ready', {}).includes('hlw-current'));
-  ok('a driver without a lane has no number in front', html.includes('<td class="hlw-d">Kim</td>'));
-  ok('the lane numbers can be turned off', Wd.heatListHtml(heat, 'ready', { lanes: false }).includes('<td class="hlw-d">Alex · Sam</td>'));
-  ok('every place, with the points', Wd.heatListHtml(heat, 'ready', { detail: 'all' }).includes('1 Sam 10 · 2 Alex 8') && Wd.heatListHtml(heat, 'ready', { detail: 'all', figures: false }).includes('1 Sam · 2 Alex'));
-  ok('no result at all', !Wd.heatListHtml(heat, 'ready', { detail: 'none' }).includes('★') && Wd.heatListHtml(heat, 'ready', { figures: false }).includes('★ Sam<'));
-  ok('from the heat that is racing on', (Wd.heatListHtml(heat, 'ready', { show: 'upcoming' }).match(/<tr /g) || []).length === 3 && !Wd.heatListHtml(heat, 'ready', { show: 'upcoming' }).includes('Heat 1<'));
-  ok('the heat that is racing and the two after it', (Wd.heatListHtml(heat, 'ready', { show: 'near' }).match(/<tr /g) || []).length === 3 && Wd.heatListHtml(heat, 'ready', { show: 'near' }).includes('Heat 2<') && Wd.heatListHtml(heat, 'ready', { show: 'near' }).includes('Heat 4<') && !Wd.heatListHtml(heat, 'ready', { show: 'near' }).includes('Heat 1<'));
-  const six = { idx: 1, list: Array.from({ length: 6 }, (_, i) => ({ name: 'Heat ' + (i + 1), drivers: [{ lane: 0, name: 'Alex' }], rows: [] })) };
-  ok('"the heat that is racing and the two after it" is three heats, "from the heat that is racing" is all that is left', (Wd.heatListHtml(six, 'ready', { show: 'near' }).match(/<tr /g) || []).length === 3 && (Wd.heatListHtml(six, 'ready', { show: 'upcoming' }).match(/<tr /g) || []).length === 5 && Wd.heatListHtml(six, 'ready', { show: 'near' }).includes('Heat 4<') && !Wd.heatListHtml(six, 'ready', { show: 'near' }).includes('Heat 5<') && Wd.heatListHtml(six, 'ready', { show: 'upcoming' }).includes('Heat 6<'));
-  ok('a heat without a rows list does not break the widget', Wd.heatListHtml({ idx: 0, list: [{ name: 'Heat 1', drivers: [{ lane: 0, name: 'Alex' }] }] }, 'ready', { detail: 'all' }).includes('<td class="hlw-win"></td>'));
-  const end = { ...heat, idx: 4 };
-  ok('when all heats are raced the shortened lists show the last ones', Wd.heatListHtml(end, 'finished', { show: 'near' }).includes('Heat 4<') && Wd.heatListHtml(end, 'finished', { show: 'upcoming' }).includes('Heat 4<') && (Wd.heatListHtml(end, 'finished', { show: 'upcoming' }).match(/<tr /g) || []).length === 1 && Wd.heatListHtml(end, 'finished', {}).split('hlw-done').length === 5);
-  ok('names are made safe', Wd.heatListHtml({ idx: 0, list: [{ name: 'H<1>', drivers: [{ lane: 0, name: '<b>x</b>' }], rows: [] }] }, 'ready', {}).includes('&lt;b&gt;x&lt;/b&gt;'));
-  ok('a race that is no heat race, or a heat race without heats, shows a dash', Wd.heatListHtml(null, 'running', {}) === '–' && Wd.heatListHtml({ idx: 0, list: [] }, 'running', {}) === '–' && Wd.heatListHtml({ idx: 0 }, 'running', {}) === '–');
-  const t = { idx: 1, by: 'time', list: [{ name: 'Heat 1', drivers: [{ lane: 0, name: 'Alex' }], rows: [{ pos: 1, name: 'Alex', points: 0, laps: 3, tm: 125341, fin: 1 }, { pos: 2, name: 'Sam', points: 0, laps: 2, tm: 140000, fin: 0 }, { pos: 3, name: 'Kim', points: 0, laps: 1, fin: 0 }] }, { name: 'Heat 2', drivers: [], rows: [] }] };
-  ok('a result by time shows the finish time; an estimate is starred; a driver without a time has not finished', Wd.heatListHtml(t, 'ready', { detail: 'all' }).includes('1 Alex 2:05.341 · 2 Sam 2:20.000* · 3 Kim DNF'));
-  ok('a result by laps shows the laps', Wd.heatListHtml({ idx: 1, list: [{ name: 'Heat 1', drivers: [], rows: [{ pos: 1, name: 'Alex', points: 0, laps: 5 }] }, { name: 'Heat 2', drivers: [], rows: [] }] }, 'ready', {}).includes('★ Alex 5'));
-  ok('the widget is in the register, in the Race group, with its options', (d => d && d.group === 'Race' && d.options.length === 4 && !d.perLane && d.label === 'Heat List')(Wd.def('heatlist')));
-  ok('its sample draws a list', Wd.def('heatlist').sample(0, {}).includes('class="hlw"') && Wd.def('heatlist').sample(0, { opt: { detail: 'all' } }).includes('1 James 10'));
 }
 
 // ---- the announcer ----

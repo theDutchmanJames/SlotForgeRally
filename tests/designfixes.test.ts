@@ -4,7 +4,10 @@
 // says when its text has a word it does not know (with better suggestions), and the cut-off texts.
 const test = require('node:test'),
   assert = require('node:assert/strict');
-const C = require('../renderer/layoutcheck.js');
+const C = require('../renderer/layoutcheck.js'),
+  W = require('../renderer/widgets.js');
+require('../renderer/rallywidgets.js').register(W);
+require('../renderer/rallyadapt.js').register(W);
 const { code, has } = require('./source.cjs');
 
 test('a value never saved shows what the race uses; no "(optional)" beside "Missing"', () => {
@@ -43,14 +46,13 @@ test('which layouts use a chart design or a picture set', () => {
 
 test('the suggestions for a word a text does not know', () => {
   const sug = (type: string, text: string) => C.unknownWords({ type, opt: { text } }).map((u: { word: string; suggest: string }) => [u.word, u.suggest]);
-  assert.deepEqual(sug('textrace', '{racename} {racedist}'), [
-    ['racename', 'session'],
-    ['racedist', 'racedistance']
+  assert.deepEqual(sug('textrace', '{evnt} {leadertot}'), [
+    ['evnt', 'event'],
+    ['leadertot', 'leadertotal']
   ]);
-  assert.deepEqual(sug('textlane', '{lapsleft} {nmae} {bestlap} {xyz}'), [
-    ['lapsleft', 'lapstogo'],
+  assert.deepEqual(sug('textlane', '{nmae} {teamname} {xyz}'), [
     ['nmae', 'name'],
-    ['bestlap', 'best'],
+    ['teamname', 'team'],
     ['xyz', '']
   ]);
   assert(has(code('renderer/widgetworkshop.js'), '<small class="wk-warn" role="note">⚠ ${esc(LayoutCheck.advice(unknown[0], w.type))}'));

@@ -1,35 +1,9 @@
 // Delta Timers: a widget that shows a time (as the ordinary widget does) and, beside it (or, since 1.18.0 when you choose so, below it), how far a lane is from something to compare with:
 // a green badge (▼ −0.045) when it is faster, a red one (▲ +0.321) when it is slower. A negative difference is a faster one.
-// This file works the numbers out and makes the markup; it reads the shared race state (see liveshare.js) and draws nothing by itself.
-// (TypeScript, phase 2) the engine, the widget options and the measured page are typed when engine.js and timing.js are converted: until then these functions take them untyped
+// This file makes the markup; the difference comes from rallyadapt.ts.
 const DeltaLib = (function (root: any) {
-  // any: the page's global object (window), given Delta below
-  const LF: typeof LapFacts = typeof module !== 'undefined' ? require!('./lapfacts.js') : root.LapFacts;
-  const MAX_LANES = 8;
   const esc = (x: string | null | undefined) =>
     String(x ?? '').replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]);
-  const mean = (a: number[]) => a.reduce((x: number, y: number) => x + y, 0) / a.length;
-  const median = (a: number[]) => {
-    const s = [...a].sort((x, y) => x - y),
-      m = s.length >> 1;
-    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-  };
-  // (2.4.0) what the laps of a car are now, cheaply: their number and sum and the marks on them. The median of a long race is sorted again only when it changes.
-  const lapKey = (c: SF.Car) => {
-    let sum = 0;
-    for (const t of c.laps) sum += t;
-    const marks = (a: unknown) => (Array.isArray(a) ? a.join(',') : a ? JSON.stringify(a) : '');
-    return c.laps.length + '|' + sum + '|' + marks(c.bad) + '|' + marks(c.invalid) + '|' + marks(c.pitLaps) + '|' + marks(c.removed);
-  };
-  const medianCache = new WeakMap();
-  const medianOf = (c: SF.Car, kind: string, laps: number[]) => {
-    const key = kind + '#' + lapKey(c);
-    const hit = medianCache.get(c);
-    if (hit && hit.key === key) return hit.value;
-    const value = median(laps);
-    medianCache.set(c, { key, value });
-    return value;
-  };
   // black or white text, whichever reads better on a colour (#rrggbb)
   const onColor = (hex: string) => {
     const n = parseInt(String(hex).slice(1), 16) || 0;
@@ -39,243 +13,6 @@ const DeltaLib = (function (root: any) {
   // only a plain #rrggbb gets into a style: a damaged or imported file can never add anything else to the page
   const colorOf = (opt: SF.DeltaOptions | null | undefined, key: string) =>
     opt && /^#[0-9a-fA-F]{6}$/.test(String(opt[key] ?? '')) ? (opt[key] as string) : (DEFAULTS as Record<string, string>)[key];
-  const fin = (v: number | null) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-  // ---- what a car's number is ----
-  const lastLap = (c: SF.Car | null | undefined) => (c && c.laps.length ? fin(c.laps[c.laps.length - 1]) : null);
-  const lapBefore = (c: SF.Car | null | undefined) => (c && c.laps.length > 1 ? fin(c.laps[c.laps.length - 2]) : null); // (the lap before the last one: 1.29.0, Lap to Lap Delta)
-  const STAT = {
-    laptime: (c: SF.Car) => lastLap(c), // (the lap time widget runs a clock: what is compared is the lap that was completed last)
-    avglap: (c: SF.Car) => {
-      const g = LF.averageLaps(c);
-      return g.length ? mean(g) : null;
-    },
-    medlap: (c: SF.Car) => {
-      const g = LF.averageLaps(c);
-      return g.length ? medianOf(c, 'average', g) : null;
-    },
-    bestlap: (c: SF.Car) => fin(c.best),
-    recordlap: (c: SF.Car, S: SF.DeltaRace) => fin(S.personalBest(c.driverId))
-  };
-  const recordTime = (which: string, S: SF.DeltaRace) => {
-    const r = which === 'session' ? S.sessionRecord && S.sessionRecord() : S.trackRecord && S.trackRecord();
-    return r ? fin(r.time) : null;
-  };
-
-  // ---- the eight widgets ----
-  // base: the ordinary widget that is drawn on the left. stat: the number that is compared. own: the number of the lane itself for "against its own" (default: stat).
-  // measures: what is compared, in order (the first is the default):
-  //   static  this lane's number against the number of the lane it is compared with
-  //   live    this lane's last lap against that number of the other lane (it changes with every lap)
-  //   self    this lane's last lap against this lane's own number (no other lane needed)
-  //   previous  this lane's last lap against the lap before it (1.29.0, Lap to Lap Delta: no other lane, no choice to make; "steady": the left side keeps showing the last lap, it is no running clock)
-  // targets: what it can be compared with. record: a record widget; it is always compared with that record.
-  const KINDS = {
-    dlaptime: {
-      base: 'laptime',
-      label: 'Lap Time Delta',
-      title: 'Laptime delta',
-      stat: 'laptime',
-      own: 'bestlap',
-      ownWords: 'its own best lap',
-      measures: ['static', 'self'],
-      targets: ['lane', 'leader', 'fastest', 'track', 'session'],
-      words: { static: "This lane's last lap against theirs", self: "This lane's last lap against its own best lap" }
-    },
-    dlaplap: {
-      base: 'laptime',
-      label: 'Lap to Lap Delta',
-      title: 'Lap to lap delta',
-      stat: 'laptime',
-      measures: ['previous'],
-      targets: [],
-      steady: true,
-      words: { previous: "This lane's last lap against the lap before it" }
-    },
-    davglap: {
-      base: 'avglap',
-      label: 'Average Lap Delta',
-      title: 'Average lap delta',
-      stat: 'avglap',
-      ownWords: 'its own average lap',
-      measures: ['static', 'live', 'self'],
-      targets: ['lane', 'leader', 'fastest', 'track', 'session'],
-      words: {
-        static: "This lane's average lap against theirs",
-        live: "This lane's last lap against their average lap",
-        self: "This lane's last lap against its own average lap"
-      }
-    },
-    dmedlap: {
-      base: 'medlap',
-      label: 'Median Lap Delta',
-      title: 'Median lap delta',
-      stat: 'medlap',
-      ownWords: 'its own median lap',
-      measures: ['static', 'live', 'self'],
-      targets: ['lane', 'leader', 'fastest', 'track', 'session'],
-      words: {
-        static: "This lane's median lap against theirs",
-        live: "This lane's last lap against their median lap",
-        self: "This lane's last lap against its own median lap"
-      }
-    },
-    dbestlap: {
-      base: 'bestlap',
-      label: 'Best Lap Delta',
-      title: 'Best lap delta',
-      stat: 'bestlap',
-      ownWords: 'its own best lap',
-      measures: ['static', 'live', 'self'],
-      targets: ['lane', 'leader', 'fastest', 'track', 'session'],
-      words: {
-        static: "This lane's best lap against theirs",
-        live: "This lane's last lap against their best lap",
-        self: "This lane's last lap against its own best lap"
-      }
-    },
-    drecordlap: {
-      base: 'recordlap',
-      label: 'Personal Best Delta',
-      title: 'Personal best delta',
-      stat: 'recordlap',
-      ownWords: 'its own personal best',
-      measures: ['static', 'live', 'self'],
-      targets: ['lane', 'leader', 'fastest', 'track', 'session'],
-      words: {
-        static: "This lane's personal best against theirs",
-        live: "This lane's last lap against their personal best",
-        self: "This lane's last lap against its own personal best"
-      }
-    },
-    dsessionrecord: {
-      base: 'sessionrecord',
-      label: 'Session Record Delta',
-      title: 'Session record delta',
-      record: 'session',
-      measures: ['static', 'live'],
-      targets: [],
-      words: { static: "This lane's best lap against the session record", live: "This lane's last lap against the session record" }
-    },
-    dtrackrecord: {
-      base: 'trackrecord',
-      label: 'Track Record Delta',
-      title: 'Track record delta',
-      record: 'track',
-      measures: ['static', 'live'],
-      targets: [],
-      words: { static: "This lane's personal best against the track record", live: "This lane's last lap against the track record" }
-    }
-  };
-  const isDelta = (type: string) => Object.prototype.hasOwnProperty.call(KINDS, type);
-  const baseOf = (type: string) => (isDelta(type) ? (KINDS as Record<string, SF.DeltaKind>)[type].base : null);
-  const TARGET_WORDS = {
-    lane: 'A chosen lane',
-    leader: 'The leader',
-    fastest: 'The fastest in this race',
-    track: 'The track record',
-    session: 'The session record'
-  };
-
-  const measureOf = (k: SF.DeltaKind, opt: SF.DeltaOptions | null | undefined) =>
-    opt && k.measures.includes(opt.measure as string) ? opt.measure! : k.measures[0];
-  const compareOf = (k: SF.DeltaKind, opt: SF.DeltaOptions | null | undefined) =>
-    opt && k.targets.includes(opt.compare as string) ? opt.compare! : 'lane';
-
-  // the number of the car itself
-  const mineOf = (k: SF.DeltaKind, measure: string, car: SF.Car, S: SF.DeltaRace, t: number) => {
-    if (measure !== 'static') return lastLap(car);
-    if (k.record === 'session') return fin(car.best);
-    if (k.record === 'track') return STAT.recordlap(car, S);
-    return (STAT as Record<string, SF.DeltaStat>)[k.stat!](car, S, t);
-  };
-  // what it is compared with: { time, who } or { why }
-  function referenceOf(k: SF.DeltaKind, measure: string, opt: SF.DeltaOptions | null | undefined, car: SF.Car, S: SF.DeltaRace, t: number) {
-    if (k.record) {
-      const r = recordTime(k.record, S);
-      return r === null ? { why: 'ref' } : { time: r, who: `the ${k.record} record`, record: k.record };
-    }
-    if (measure === 'previous') {
-      const r = lapBefore(car);
-      return r === null ? { why: 'before' } : { time: r, who: 'the lap before it' };
-    }
-    if (measure === 'self') {
-      const r = (STAT as Record<string, SF.DeltaStat>)[(k.own || k.stat)!](car, S, t);
-      return r === null ? { why: 'ref' } : { time: r, who: k.ownWords, own: true };
-    }
-    const mode = compareOf(k, opt);
-    if (mode === 'track' || mode === 'session') {
-      const r = recordTime(mode, S);
-      return r === null ? { why: 'ref' } : { time: r, who: `the ${mode} record`, record: mode };
-    }
-    let other = null,
-      who = '';
-    if (mode === 'lane') {
-      const lanes = S.eng.cars.map((c: SF.Car) => c.lane).sort((a: number, b: number) => a - b);
-      const own =
-        opt && opt.targetLane !== undefined && opt.targetLane !== ''
-          ? Number(opt.targetLane) - 1
-          : lanes[(lanes.indexOf(car.lane) + 1) % lanes.length]; // (no lane chosen: the next one, and the last lane with the first)
-      other = S.carByLane(own);
-      if (!other) return { why: 'nolane' };
-      who = `lane ${other.lane + 1}`;
-    } else if (mode === 'leader') {
-      const first = S.standings()[0];
-      other = first && first.car;
-      if (!other) return { why: 'ref' };
-      who = 'the leader';
-    } else {
-      // the fastest: the lowest number of all the cars (the first lane wins a tie)
-      let low = null;
-      for (const c of S.eng.cars) {
-        const v = (STAT as Record<string, SF.DeltaStat>)[k.stat!](c, S, t);
-        if (v !== null && (low === null || v < low)) {
-          low = v;
-          other = c;
-        }
-      }
-      if (!other) return { why: 'ref' };
-      who = 'the fastest';
-    }
-    if (other === car) return { why: 'self' };
-    const r = (STAT as Record<string, SF.DeltaStat>)[k.stat!](other, S, t);
-    return r === null ? { why: 'ref' } : { time: r, who: `${who} (${other.driverName || 'Guest'})`, car: other };
-  }
-
-  // type: a delta widget; opt: its settings; car: the lane's car; S: the shared race state; t: the race time.
-  // Gives { ms } (this lane's number minus the other: negative is faster) and who it was compared with, or { ms: null, why } when there is nothing to show.
-  function compute(type: string, opt: SF.DeltaOptions | null | undefined, car: SF.Car, S: SF.DeltaRace, t: number) {
-    const k = (KINDS as Record<string, SF.DeltaKind>)[type];
-    if (!k || !car) return { ms: null, why: 'mine' };
-    const measure = measureOf(k, opt),
-      mine = mineOf(k, measure, car, S, t),
-      ref = referenceOf(k, measure, opt, car, S, t);
-    if (mine === null) return { ms: null, why: 'mine', ref };
-    if (ref.why) return { ms: null, why: ref.why, ref };
-    return { ms: mine - ref.time!, who: ref.who, ref };
-  }
-
-  // What the left side shows. "own" (the standard): this lane's own value, as the ordinary widget shows it. "ref": the value it is compared with: the other lane's (or the
-  // leader's, or the fastest's), a record, or for "its last lap against its own best" that own number. The badge says the same in both cases: how far this lane is from it.
-  const leftShowsOf = (opt: SF.DeltaOptions | null | undefined) => (opt && opt.leftShows === 'ref' ? 'ref' : 'own');
-  // res: what compute gave. null: show the lane's own value as usual. { blank: true }: there is nothing to show yet.
-  // Otherwise { type, car, who, record }: draw the ordinary widget "type" for that car (a record widget needs no car); who is what the value belongs to.
-  function leftOf(
-    type: string,
-    opt: SF.DeltaOptions | null | undefined,
-    car: SF.Car | null,
-    res: ReturnType<typeof compute> | null | undefined
-  ) {
-    const k = (KINDS as Record<string, SF.DeltaKind>)[type];
-    if (!k || k.record || k.steady || leftShowsOf(opt) === 'own' || !res || !res.ref) return null; // (the record widgets already show their record on the left)
-    const r = res.ref;
-    if (r.why === 'self') return null; // it is the compared lane itself: its own value is what there is
-    if (r.why) return { blank: true };
-    if (r.car) return { type: k.base, car: r.car, who: r.who };
-    if (r.own) return { type: k.own || k.stat, car, who: r.who };
-    if (r.record) return { type: r.record === 'session' ? 'sessionrecord' : 'trackrecord', car: null, who: r.who, record: true };
-    return null;
-  }
 
   // ---- how it looks ----
   const decimalsOf = (opt: SF.DeltaOptions | null | undefined) => {
@@ -291,13 +28,7 @@ const DeltaLib = (function (root: any) {
       s = ((r % 60000) / 1000).toFixed(d);
     return { dir: r === 0 ? 'equal' : ms < 0 ? 'fast' : 'slow', text: m ? m + ':' + s.padStart(d + 3, '0') : s };
   }
-  const WHY = {
-    mine: 'No time for this lane yet.',
-    before: 'Needs two laps: there is no lap before this one yet.',
-    ref: 'Nothing to compare with yet.',
-    self: 'This is the lane it is compared with.',
-    nolane: 'There is no car in the chosen lane.'
-  };
+  const WHY = { ref: 'Nothing to compare with yet.' };
   const SIGN = { fast: '−', slow: '+', equal: '' };
   // the arrow: "up" (the standard) points up for a faster time, as in "you are 0.045 up on the pace"; "down" the other way round; "none" has no arrow
   const ARROWS = { up: { fast: '▲', slow: '▼' }, down: { fast: '▼', slow: '▲' } };
@@ -386,10 +117,6 @@ const DeltaLib = (function (root: any) {
   // from: whose value the left side shows when it is not the lane's own (a tooltip)
   const wrap = (baseHtml: string, res: SF.DeltaResult | null | undefined, opt: SF.DeltaOptions | null | undefined, from?: string) =>
     `<span class="dlt${layoutOf(opt) === 'column' ? ' dlt-col' : ''}" style="--dv:${figuresOf(baseHtml)};--db:${figuresOf(badge(res, opt))}"><span class="dlt-val"${from ? ` title="${esc('Shows ' + from)}"` : ''}>${baseHtml}</span>${badge(res, opt)}</span>`;
-  // the palette and the editor: lane 1 is faster, lane 2 slower, and so on
-  const SAMPLE_MS = [-45, 321, -12, 87, 0, -230, 1204, -8];
-  const sample = (baseHtml: string, lane: number, opt: SF.DeltaOptions | null | undefined) =>
-    wrap(baseHtml, { ms: SAMPLE_MS[(lane || 0) % SAMPLE_MS.length], who: 'what it is compared with' }, opt);
 
   // ---- the arrow and the number fit the badge (1.18.1) ----
   // The text of the badge (the arrow and the difference, "▲ −0.045" or "▼ +1:02.345") is made smaller, just enough to stay inside the badge, so nothing sticks out of the green or red
@@ -546,59 +273,8 @@ const DeltaLib = (function (root: any) {
 
   // ---- the settings of a widget in the layout editor ----
   // show(opt): the setting only appears when it is of use; rerender: changing it redraws the settings
-  function optionsFor(type: string) {
-    const k = (KINDS as Record<string, SF.DeltaKind>)[type],
-      out = [],
-      ownMode = (o: SF.DeltaOptions) => measureOf(k, o) === 'self';
-    if (k.measures.length > 1)
-      out.push({
-        key: 'measure',
-        label: 'What is compared',
-        type: 'select',
-        default: k.measures[0],
-        choices: k.measures.map((m: string) => [m, k.words[m]]),
-        rerender: true,
-        hintOf: (v: string) => k.words[k.measures.includes(v) ? v : k.measures[0]] + '.'
-      });
-    else if (!k.record) out.push({ key: 'measurenote', type: 'note', label: k.words[k.measures[0]] + '.' });
-    if (k.targets.length) {
-      out.push({
-        key: 'compare',
-        label: 'Compare with',
-        type: 'select',
-        default: 'lane',
-        rerender: true,
-        show: (o: SF.DeltaOptions) => !ownMode(o),
-        choices: k.targets.map((m: string) => [m, (TARGET_WORDS as Record<string, string>)[m]])
-      });
-      out.push({
-        key: 'targetLane',
-        label: 'Which lane',
-        type: 'select',
-        default: '',
-        show: (o: SF.DeltaOptions) => !ownMode(o) && compareOf(k, o) === 'lane',
-        choices: [
-          ['', 'The next lane (the last lane with lane 1)'],
-          ...Array.from({ length: MAX_LANES }, (_, i) => [String(i + 1), 'Lane ' + (i + 1)])
-        ],
-        hint: 'A copy of the widget on the next lane keeps this choice: change it there if it should compare with another lane.'
-      });
-    }
-    if (!k.record && !k.steady)
-      out.push({
-        key: 'leftShows',
-        label: 'Left (or top) value shows',
-        type: 'select',
-        default: 'own',
-        choices: [
-          ['own', "This lane's own value"],
-          ['ref', 'The value it is compared with']
-        ],
-        hintOf: (v: string) =>
-          v === 'ref'
-            ? "The left side shows the lane (or the leader, the fastest, the record, its own best) it is compared with, for example lane 2's time. The badge still says how far this lane is from it."
-            : "The left side shows this lane's own value. The badge says how far it is from what it is compared with."
-      });
+  function options() {
+    const out = [];
     out.push({
       key: 'direction',
       label: 'Value and badge',
@@ -683,26 +359,15 @@ const DeltaLib = (function (root: any) {
   }
 
   const api = {
-    KINDS,
-    TARGET_WORDS,
     DEFAULTS,
-    STAT,
     WHY,
-    isDelta,
-    baseOf,
-    compute,
-    leftOf,
-    leftShowsOf,
     format,
     badge,
     wrap,
-    sample,
-    optionsFor,
+    options,
     onColor,
     colorOf,
     decimalsOf,
-    measureOf,
-    compareOf,
     arrowOf,
     styleOf,
     layoutOf,

@@ -28,20 +28,14 @@ const WidgetStudio = (() => {
     `<label class="ws-control"><span>${label}</span>${body}${hint ? `<small>${hint}</small>` : ''}</label>`;
   const folder = (name: string, body: string, tone: string, open = true) =>
     `<details class="wc-folder" style="--wc-tint:${tone}"${open ? ' open' : ''}><summary>${name}</summary><div>${body}</div></details>`;
-  // Preview races are isolated in memory and never sent to hardware or saved.
+  // The sample rally at the chosen moment; ui.lane is the chosen stage (0: the stage where the moment happens).
   function previewShared(ed: any, ui: SF.WidgetComposerUi) {
     // any: the widget being edited (wbEd, widgetbuilder.ts: read and written by key)
-    return WidgetPreview.state(
-      {},
-      {
-        scenario: ui.scenario,
-        offset: ui.play ? (Date.now() - ui.started) % 6000 : 0,
-        chartDesigns: ed.charts || [],
-        imageSets: ed.images || [],
-        teams: ed.teams || [],
-        clubLogo: state.settings?.clubLogo || ''
-      }
-    );
+    const [, , moment, stage] = RallyEditor.MOMENTS.find(m => m[0] === ui.scenario) || RallyEditor.MOMENTS[2];
+    const rallyState = RallyWidgets.sampleState(moment, ui.lane || stage);
+    if (ui.play) rallyState.nowUs! += ((Date.now() - ui.started) % 12000) * 1000;
+    const previewContext = { rallyState, chartDesigns: ed.charts || [], imageSets: ed.images || [], teams: ed.teams || [], clubLogo: state.settings?.clubLogo || '' }; // prettier-ignore
+    return WidgetPreview.state({ previewContext });
   }
 
   function previewComponent(node: any, ed: any, ui: SF.WidgetComposerUi, _d: unknown) {
@@ -100,7 +94,7 @@ const WidgetStudio = (() => {
       ed.composerUI ||
       (ed.composerUI = {
         selected: d.composition.root.id,
-        scenario: 'racing',
+        scenario: 'run',
         lane: 0,
         previewWidth: d.w || 420,
         search: '',
@@ -117,6 +111,7 @@ const WidgetStudio = (() => {
     const n = selected.node,
       meta = C.catalog(scope),
       components = C.components(scope);
+    const sampled = C.sampleValues(scope, ui.scenario);
     const opts = meta.map(v => [v.key, v.label + (v.unit ? ' (' + v.unit + ')' : '')]);
     const vselect = (key: unknown, attr = 'data-cw="key"') => choice(attr, opts, key);
     const field = (key: string, label: string, type = 'text', hint = '') =>
@@ -195,9 +190,9 @@ const WidgetStudio = (() => {
           const attr = `data-component-option="${E(o.key)}"`;
           if (o.type === 'checkbox') return control(E(o.label), `<input type="checkbox" ${attr}${value ? ' checked' : ''}>`);
           if (o.type === 'select') return control(E(o.label), choice(attr, o.choices || [], value));
-          if (o.type === 'imageset' || o.type === 'team') {
-            const rows = o.type === 'team' ? ed.teams || [] : (ed.images || []).filter((r: { kind?: string }) => r.kind === o.kind);
-            const empty = o.type === 'team' ? 'Team of this lane' : n.component === 'avatar' ? 'Standard avatars' : 'Standard appearance';
+          if (o.type === 'imageset') {
+            const rows = (ed.images || []).filter((r: { kind?: string }) => r.kind === o.kind);
+            const empty = n.component === 'avatar' ? 'Standard avatars' : 'Standard appearance';
             const choices = [
               ['', empty],
               ...(n.component === 'avatar' ? [['none', 'No avatar (initial only)']] : []),
@@ -404,20 +399,11 @@ const WidgetStudio = (() => {
             'id="wc-template"',
             [
               ['', 'Choose a template…'],
-              ...(typeof RallyAdapt !== 'undefined'
-                ? [
-                    ['stagecard', 'Stage Card'],
-                    ['timecard', 'Time Card'],
-                    ['stagetile', 'On Stage Now tile'],
-                    ['matrixrow', 'Matrix row'],
-                    ['podiumstep', 'Podium step']
-                  ]
-                : [
-                    ['lane', 'Driver Card'],
-                    ['timing', 'Timing Bar'],
-                    ['strategy', 'Pit & Strategy'],
-                    ['race', 'Race Overview']
-                  ]),
+              ['stagecard', 'Stage Card'],
+              ['timecard', 'Time Card'],
+              ['stagetile', 'On Stage Now tile'],
+              ['matrixrow', 'Matrix row'],
+              ['podiumstep', 'Podium step'],
               ['blank', 'Blank'],
               ...components
                 .filter((x: { palette?: boolean }) => x.palette !== false)
@@ -430,21 +416,9 @@ const WidgetStudio = (() => {
     <div class="wc-workspace"><aside class="wc-library">${folder('Add a block', `<div class="wc-add wc-tiles">${C.KINDS.map(([k, t]) => `<button class="btn wc-tile" data-add-block="${k}" title="${E(t)}">${typeof Icons !== 'undefined' ? Icons.svg((BLOCK_ICONS as Record<string, string>)[k] || 'square', { size: 16, stroke: 1.8 }) : ''}<span>${t}</span></button>`).join('')}</div>`, '#82aaf6')}${folder('Widget structure', structure.join(''), '#b896ec')}${folder('Available values', `<input id="wc-search" placeholder="Find a value…" aria-label="Find a value" value="${E(ui.search)}"><div id="wc-values"></div>`, '#50be7b', false)}</aside>
     <section class="wc-stage"><div class="wc-preview-tools"><strong>Live preview</strong>${choice(
       'id="wc-scenario"',
-      [
-        ['racing', 'Racing'],
-        ['pit', 'In pits'],
-        ['warning', 'Low fuel / tyres'],
-        ['red', 'Red flag'],
-        ['finished', 'Finished'],
-        ['missing', 'Missing data'],
-        ['long', 'Long names']
-      ],
+      [...RallyEditor.MOMENTS.map(m => [m[0], m[1]]), ['missing', 'Missing data']],
       ui.scenario
-    )}${choice(
-      'id="wc-lane"',
-      Array.from({ length: 8 }, (_, i) => [i, 'Lane ' + (i + 1)]),
-      ui.lane
-    )}${choice(
+    )}${choice('id="wc-lane"', [[0, 'Stage of the moment'], ...[1, 2, 3, 4, 5].map(n => [n, 'Stage ' + n])], ui.lane)}${choice(
       'id="wc-theme"',
       [
         ['', 'App theme'],
@@ -487,12 +461,9 @@ const WidgetStudio = (() => {
       ],
       ui.grid ?? 2
     )}<button class="btn" data-free-action="group"${freeSelection.nodes.length < 2 ? ' disabled' : ''}>Group selection</button><button class="btn" data-free-action="ungroup"${!freeChild || n.kind !== 'free' ? ' disabled' : ''}>Ungroup</button><span>${freeSelection.nodes.length} selected</span></div><div class="wc-preview-scroll"><div id="wc-preview" class="lw live"></div></div><p class="muted">Drag to move · handles to resize · Shift-click to select several · Alt disables snapping or selects inside a group · arrows nudge 1 px, Shift + arrows 10 px. Appearance is inherited from the placed widget.</p><p id="wc-rule-result" class="wc-feedback"></p><p id="wc-fit-warning" class="wc-feedback"></p><details class="wc-folder"><summary>Preview values · change a value to test rules</summary><div class="wc-demo-values">${meta
-      .filter(v => ['name', 'car', 'position', 'fuelpct', 'tyrelife', 'inpit', 'flag', 'laptime'].includes(v.key))
+      .filter(v => ['name', 'car', 'state', 'time', 'timeleft', 'position', 'delta', 'running', 'maxed'].includes(v.key))
       .map(v =>
-        control(
-          E(v.label),
-          `<input data-demo="${v.key}" placeholder="${E(C.sampleValues(scope, ui.scenario, ui.lane)[v.key])}" value="${E(ui.overrides?.[v.key] ?? '')}">`
-        )
+        control(E(v.label), `<input data-demo="${v.key}" placeholder="${E(sampled[v.key])}" value="${E(ui.overrides?.[v.key] ?? '')}">`)
       )
       .join('')}</div></details></section>
     <aside class="wc-inspector"><h3>${E(C.KINDS.find(x => x[0] === n.kind)?.[1])} settings</h3><div class="row"><button class="btn" data-action="up"${!selected.parent ? ' disabled' : ''}>${freeChild ? 'Backward' : 'Move up'}</button><button class="btn" data-action="down"${!selected.parent ? ' disabled' : ''}>${freeChild ? 'Forward' : 'Move down'}</button><button class="btn" data-action="duplicate"${!selected.parent ? ' disabled' : ''}>Duplicate</button><button class="btn danger" data-action="delete"${!selected.parent ? ' disabled' : ''}>Delete</button></div>${content ? folder('Content', content, '#82aaf6') : ''}${!containers.includes(n.kind) ? folder('Text & alignment', text, '#b896ec') : ''}${folder('Position & size', positionControls, '#de966f', true)}${folder('States & rules', `<p class="muted">First matching rule wins. Otherwise the normal content appears. Hidden blocks remain outlined while editing.</p>${ruleHTML}<button class="btn" id="wc-add-rule">Add rule</button>`, '#e1b65d', false)}</aside></div></div>`;
@@ -513,7 +484,7 @@ const WidgetStudio = (() => {
     };
     function values() {
       const shared = previewShared(ed, ui),
-        m = Timing.composeValues(shared, scope === 'lane' ? shared.carByLane(ui.lane) : null, shared.now);
+        m = Timing.composeValues(shared, scope === 'lane');
       if (ui.scenario === 'missing') meta.forEach(v => (m[v.key] = null));
       for (const [k, v] of Object.entries(ui.overrides || {})) {
         const f = meta.find(x => x.key === k);

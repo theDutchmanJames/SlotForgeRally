@@ -1,44 +1,10 @@
 const assert = require('assert/strict');
-const E = require('../renderer/engine');
-const T = require('../renderer/timing');
 const W = require('../renderer/widgets');
-/** The timing state raceState() builds for T.content and the gap helpers (a race of two cars, one lap each; renderer/timing.js). */
-interface WidgetPolishState {
-  eng: SF.Race;
-  setup: { sessionType: string; laps?: number; duration?: number };
-  now: number;
-  phase: string;
-  standings: () => SF.RaceStanding[];
-  rowOf: (c: SF.Car) => SF.RaceStanding | undefined;
-  carByLane: (lane: number) => SF.Car;
-  flashOf: () => null;
-}
 
 let groups = 0;
 const test = (name: string, fn: () => void) => { fn(); groups++; console.log('ok  ' + name); };
 
-function raceState(): WidgetPolishState {
-  const eng = E.createRace({ type: 'race', laps: 20, minLap: 100, entries: [{ lane: 0, driverName: 'Alex' }, { lane: 1, driverName: 'Sam' }] });
-  eng.start(0); eng.cross(0, 5000); eng.cross(1, 6000);
-  const standings = () => eng.standings();
-  return { eng, setup: { sessionType: 'race', laps: 20 }, now: 6000, phase: 'running', standings, rowOf: (c: SF.Car) => standings().find((r: SF.RaceStanding) => r.car === c), carByLane: (lane: number) => eng.cars[lane], flashOf: () => null };
-}
 
-test('Gap to Leader keeps the familiar time gap by default', () => {
-  const s = raceState(), w = { ...W.newWidget('gap', 1), opt: {} };
-  assert.equal(T.content(w, s).html, '+1.000');
-});
-test('Gap to Leader converts the adjusted timing gap with the leader median and can show both', () => {
-  const s = raceState(), car = s.eng.cars[1];
-  assert.equal(T.gapLaps(s, car), '+0.2 laps');
-  assert.equal(T.content({ ...W.newWidget('gap', 1), opt: { display: 'laps' } }, s).html, '+0.2 laps');
-  assert.equal(T.content({ ...W.newWidget('gap', 1), opt: { display: 'both' } }, s).html, '+1.000 · +0.2 laps');
-});
-test('Gap in laps falls back to time until the leader has a valid lap', () => {
-  const s = raceState();
-  s.eng.cars[0].bad = [true];
-  assert.equal(T.gapText(s, s.eng.cars[1], { display: 'laps' }), '+1.000');
-});
 test('Race Clock offers Original, Digital, Pit Wall and LED board with legacy aliases', () => {
   assert.deepEqual(W.CLOCK_STYLES.map((x: string[]) => x[0]), ['theme', 'classic', 'digital', 'pitwall', 'led', 'gpplate', 'scoring', 'drums', 'enamel', 'trail']);
   assert.equal(W.clockClassOf({ type: 'clock', opt: { style: 'led' } }), ' clock-led');
@@ -73,16 +39,6 @@ test('LED board shows the time on a board, in the colour of the flag only while 
   assert(!led({ flagColour: false }, 'running').includes('data-flag'), 'not following the flags: always red');
   assert(W.clockHtml({ type: 'clock', opt: { style: 'led' } }, '<b>', 'running').includes('&lt;b&gt;'));
 });
-test('every clock style preserves countdown, expiry and elapsed-time behavior',()=>{
-  for(const style of ['classic','digital','pitwall','led']){
-    const s=raceState(),w={...W.newWidget('clock'),opt:{style}},before=JSON.stringify(s.eng.cars);
-    s.setup={sessionType:'timed',duration:1};s.now=16000;
-    const output=T.content(w,s);assert(output.html.includes(style==='pitwall'?'00:44':style==='digital'?'00:44.0 ·':'00:44.0'));assert.equal(output.bg,undefined);
-    s.now=90000;assert(T.content(w,s).html.includes(style==='pitwall'?'00:00':style==='digital'?'00:00.0 ·':'00:00.0'));
-    w.opt.countdown=false;assert(T.content(w,s).html.includes(style==='pitwall'?'01:30':style==='digital'?'01:30.0 ·':'01:30.0'));
-    w.opt.flagColour=false;assert.equal(T.content(w,s).color,undefined);assert.equal(JSON.stringify(s.eng.cars),before);
-  }
-});
 test('title overlays and the displayed value owns the full visual centre of every widget', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8');
   assert.match(W.titleStyleOf({ type: 'laptime', titleAlign: 'left', titleSpace: true }), /left:12px;right:12px;top:6px;text-align:left/);
@@ -98,16 +54,6 @@ test('a lane stripe follows the widget corner setting instead of imposing a sepa
   assert.equal(F.corner({ w: 100, h: 100 }, { radius: 2 }, 1000), '0.2cqw');
   assert.equal(F.corner({ w: 100, h: 100 }, { radius: 14 }, 1000), '1.4cqw');
   assert.equal(typeof F.stripeCorner, 'undefined');
-});
-test('the tyre widgets keep text readable while their artwork gives it room', () => {
-  const css = require('fs').readFileSync(require('path').join(__dirname, '../renderer/styles.css'), 'utf8');
-  const TyreW = require('../renderer/tyrewidgets');
-  assert.equal(TyreW.pictureScale({}), 55);
-  assert.equal(TyreW.pictureScale({ pictureScale: 4 }), 20);
-  assert.equal(TyreW.pictureScale({ pictureScale: 99 }), 80);
-  assert.match(TyreW.sample(0, { opt: { look: 'wear' } }), /--tw-media:55%/);
-  assert(css.includes('.twbox2{display:grid;grid-template-rows:minmax(0,var(--tw-media,55%)) auto;'));
-  assert(!css.includes('font-size:min(1em,8cqmin)'));
 });
 
 console.log('Widget polish: ' + groups + ' groups passed.');

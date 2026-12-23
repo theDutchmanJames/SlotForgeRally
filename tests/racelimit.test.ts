@@ -1,6 +1,6 @@
 // 1.62.0: a Race can be limited by a time (next to laps and a distance), the old session type Timed race becomes a Race limited by a time, and the Next Heat widget.
 const fs = require('fs'), os = require('os'), path = require('path');
-const RL = require('../renderer/racelimit.js'), Wd = require('../renderer/widgets.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
+const RL = require('../renderer/racelimit.js'), Hs = require('../renderer/homestats.js'), Ds = require('../renderer/distance.js');
 const Database = require('../db.js'), T = require('../transfer.js'), schema = require('../schema.js');
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -60,38 +60,6 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
 }
 
 ok('the lists on Home name the kinds of session "Race" and "Timed race" (a race limited by a time is saved as a Timed race)', Hs.recent({ sessions: [{ id: 'a', sessionType: 'race', date: '2026-10-01T10:00:00Z', standings: [] }, { id: 'b', sessionType: 'timed', date: '2026-10-02T10:00:00Z', standings: [] }], count: 10 }).map((r: { kind: string }) => r.kind).sort().join() === 'Race,Timed race');
-
-// ---- the Next Heat widget ----
-const heat = (idx: number, more: Record<string, unknown> = {}) => ({ idx, count: 3, by: 'points', list: [
-  { name: 'Heat 1', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }] },
-  { name: 'Heat 2', drivers: [{ lane: 1, name: 'Alex' }, { lane: 0, name: 'Kim' }] },
-  { name: 'Heat 3', drivers: [{ lane: 0, name: 'Sam' }, { lane: 1, name: 'Kim' }] }], ...more });
-const N = (h: unknown, phase: string, opt: Record<string, unknown> = {}) => Wd.nextHeatHtml(h, phase, opt), text = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-ok('the widget is in the Race folder, with its settings', (() => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'nextheat'); return !!d && d.label === 'Next Heat' && d.group === 'Race' && !d.perLane && d.options.map((o: SF.WidgetOptionSpec) => o.key).join() === 'howmany,title,lanes,layout,countdown'; })());
-ok('before the start the next heat is the first one, with the drivers by lane', text(N(heat(0), 'ready')) === '|Next: Heat 1 of 3|1: Alex|2: Sam|');
-ok('the lanes are in order, whatever the order of the list', text(N(heat(1), 'ready')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|');
-ok('while a heat is racing (countdown, running, paused) or is checked after the finish (review), the next heat is the one after it', ['countdown', 'running', 'paused', 'review'].every(p => text(N(heat(0), p)) === '|Next: Heat 2 of 3|1: Kim|2: Alex|'));
-ok('between two heats the heat that has been counted is done, so the next heat is the one at the index', text(N(heat(1), 'between')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|');
-ok('the break counts down while the next heat waits ("Starts in 1:30"), and not in any other phase', text(N(heat(1, { breakLeft: 90 }), 'between')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|Starts in 1:30|' && !N(heat(1, { breakLeft: 90 }), 'running').includes('Starts in') && !N(heat(1, { breakLeft: 0 }), 'between').includes('Starts in') && N(heat(1, { breakLeft: 3725 }), 'between').includes('Starts in 1:02:05'));
-ok('...and the countdown can be turned off', !N(heat(1, { breakLeft: 90 }), 'between', { countdown: false }).includes('Starts in'));
-ok('in the last heat there is no next heat, and after the last heat the race is finished', text(N(heat(2), 'running')) === '|This is the last heat|' && text(N(heat(2), 'review')) === '|This is the last heat|' && text(N(heat(3), 'finished')) === '|Race finished|' && text(N(heat(3), 'between')) === '|Race finished|');
-ok('a final has its own name and no "of 3"; the heats before it do', (() => { const h = { idx: 2, count: 3, total: 5, list: [...heat(0).list, { name: 'Final B', drivers: [{ lane: 0, name: 'Lee' }] }, { name: 'Final A', drivers: [{ lane: 0, name: 'Alex' }, { lane: 1, name: 'Sam' }] }] };
-  return text(N(h, 'running', { howmany: '3' })) === '|Next: Final B|1: Lee|Final A|1: Alex|2: Sam|' && text(N({ ...h, idx: 1 }, 'ready')) === '|Next: Heat 2 of 3|1: Kim|2: Alex|'; })());
-ok('the number of heats shown: one, two or three, and never more than are left', (() => { const t = (n?: string) => (N(heat(0), 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
-  return t('1') === 1 && t('2') === 2 && t('3') === 3 && t(undefined) === 1 && t('9') === 3 && t('x') === 1 && (N(heat(1), 'ready', { howmany: '3' }).match(/class="nhw-b"/g) || []).length === 2; })());
-ok('the number of heats shown is also limited when more are left (a list of five heats: three at most), and a number below one is one heat', (() => { const five = { idx: 0, count: 5, list: Array.from({ length: 5 }, (_, i) => ({ name: 'Heat ' + (i + 1), drivers: [{ lane: 0, name: 'A' + i }] })) }, t = (n: string | number) => (N(five, 'ready', { howmany: n }).match(/class="nhw-b"/g) || []).length;
-  return t('9') === 3 && t('4') === 3 && t('3') === 3 && t('2') === 2 && t('-2') === 1 && t('0') === 1 && t(2) === 2; })());
-ok('the countdown of the break is with the next heat only (never with the heats after it), and a break of one second is shown, a fraction of a second is rounded', ((N(heat(0, { breakLeft: 90 }), 'between', { howmany: '3' }).match(/Starts in/g) || []).length === 1) && N(heat(0, { breakLeft: 90 }), 'between', { howmany: '3' }).split('Heat 2')[0].includes('Starts in') && N(heat(1, { breakLeft: 1 }), 'between').includes('Starts in 0:01') && N(heat(1, { breakLeft: 89.6 }), 'between').includes('Starts in 1:30') && N(heat(1, { breakLeft: 59.4 }), 'between').includes('Starts in 0:59'));
-ok('a lane that is not chosen yet (-1) comes after the lanes that are, and the names of the heats are made safe too', text(N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: -1, name: 'Zed' }, { lane: 0, name: 'Abe' }, { lane: -1, name: 'Yan' }] }] }, 'ready')) === '|Next: H&lt;1&gt; of 1|1: Abe|Zed|Yan|' && N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [] }] }, 'ready').includes('H&lt;1&gt;'));
-ok('the note about lanes that are picked before the start is with the heat that is waiting for its lanes, and not while another heat races', (() => { const h = { idx: 3, count: 3, total: 4, picking: true, list: [...heat(0).list, { name: 'Final A', drivers: [{ lane: -1, name: 'Alex' }] }] };
-  return N(h, 'between').includes('The lanes are picked') && !N(h, 'running').includes('The lanes are picked') && !N({ ...h, picking: false }, 'between').includes('The lanes are picked') && N({ ...h, idx: 2 }, 'running').includes('Final A') && !N({ ...h, idx: 2 }, 'running').includes('The lanes are picked'); })());
-ok('the name of the heat, the lane numbers and the layout can be changed', text(N(heat(0), 'ready', { title: false })) === '|1: Alex|2: Sam|' && text(N(heat(0), 'ready', { lanes: false })) === '|Next: Heat 1 of 3|Alex|Sam|'
-  && N(heat(0), 'ready', { layout: 'line' }).includes('<div class="nhw-d">1: Alex · 2: Sam</div>') && !N(heat(0), 'ready', { layout: 'line' }).includes('nhw-list') && N(heat(0), 'ready').includes('nhw-list'));
-ok('a final whose lanes are not picked yet shows the names without lane numbers, and says so', (() => { const h = { idx: 3, count: 3, total: 4, picking: true, list: [...heat(0).list, { name: 'Final A', drivers: [{ lane: -1, name: 'Alex' }, { lane: -1, name: 'Sam' }] }] };
-  return text(N(h, 'between')) === '|Next: Final A|Alex|Sam|The lanes are picked before the start|'; })());
-ok('names are made safe', N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: 0, name: '<b>x</b>' }] }] }, 'ready').includes('&lt;b&gt;x&lt;/b&gt;') && !N({ idx: 0, count: 1, list: [{ name: 'H<1>', drivers: [{ lane: 0, name: '<b>x</b>' }] }] }, 'ready').includes('<b>'));
-ok('a race that is no heat race, or a heat race without heats, shows a dash', N(null, 'running') === '–' && N({ idx: 0, list: [] }, 'running') === '–' && N({ idx: 0 }, 'running') === '–' && N(undefined, 'ready') === '–');
-ok('the sample on the layout page shows a heat with its drivers and the countdown of the break', (() => { const d = Wd.REGISTRY.find((x: SF.WidgetKind) => x.type === 'nextheat'), s = d.sample(0, { opt: {} }); return s.includes('Next: Heat 2 of 3') && s.includes('Starts in 1:30') && d.sample(0, { opt: { howmany: '2' } }).includes('Heat 3 of 3'); })());
 
 fs.rmSync(tmpDir, { recursive: true, force: true });
 console.log(fails ? fails + ' RACE LIMIT TESTS FAILED' : 'ALL RACE LIMIT TESTS PASSED'); process.exit(fails ? 1 : 0);

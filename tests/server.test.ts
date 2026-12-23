@@ -40,7 +40,7 @@ const call = (port: number, method: string, url: string, data?: unknown): Promis
   ok('...and without the remembered timing devices (the Rally boards too)', !('dsDevice' in r.json) && !('devices' in r.json));
   r = await get('/api/list/drivers'); ok('the database can be read', r.code === 200 && r.json[0].entity === 'drivers');
   r = await get('/api/list/settings'); ok('...but only its tables', r.code === 404);
-  r = await get('/api/list/tyrewearsystems'); ok('...the tyre wear systems too (1.40.0: a phone that runs a race needs them) and the scripts of the tyre widgets are served', r.code === 200 && r.json[0].entity === 'tyrewearsystems' && (await get('/tyrewear.js')).text.includes('TyreWear') && (await get('/tyrewidgets.js')).text.includes('TyreWidgets'));
+  r = await get('/api/list/tyrewearsystems'); ok('...the tyre wear systems too (1.40.0: a phone that runs a race needs them) are served', r.code === 200 && r.json[0].entity === 'tyrewearsystems' && (await get('/tyrewear.js')).text.includes('TyreWear'));
   r = await get('/api/schema'); ok('the schema is shared', r.json.tracks.label === 'Track');
   r = await get('/api/live'); ok('the live data of the lap race has no address any more', r.code === 404);
   r = await post('/api/add', {}); ok('nothing can be written', r.code === 404 || r.code === 405);
