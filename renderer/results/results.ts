@@ -412,7 +412,7 @@ const RallyResultsLib = (function (root: any) {
     const got = await new Promise<{ entryId: string; pts: number; reason: string } | null>(done => {
       const d = document.createElement('dialog');
       d.className = 'rh rh-dlg rh-pad rq-ask';
-      d.innerHTML = `<form method="dialog"><div class="rh-pad-h"><b>Championship points</b></div><div class="rh-pad-b"><p>On top of the points of the place, for the driver of this car. The reason goes into the audit trail.</p><label>Car<select name="car">${cars.map(e => `<option value="${esc(e.entryId)}">${e.no} · ${esc(e.driverName || '')}</option>`).join('')}</select></label><label>Points<input name="pts" autocomplete="off" placeholder="2, or −2 to take them away"></label><div>${[...steps.map(n => -n).reverse(), ...steps].map(n => `<button type="button" class="btn sm" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join(' ')}</div><label>Reason<textarea class="rh-reason" name="reason" maxlength="300"></textarea></label></div><p class="rh-err" role="alert"></p><div class="rh-pad-f"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">Give the points</button></div></form>`; // prettier-ignore
+      d.innerHTML = `<form method="dialog"><div class="rh-pad-h"><b>Championship points</b></div><div class="rh-pad-b"><p>On top of the points of the place, for the driver of this car. The reason goes into the audit trail.</p><label>Car<select name="car">${cars.map(e => `<option value="${esc(e.entryId)}">${e.no} · ${esc(e.driverName || '')}</option>`).join('')}</select></label><label>Points<input name="pts" autocomplete="off" placeholder="2, or −2 to take them away"></label><div>${[...steps.map(n => -n).reverse(), ...steps].map(n => `<button type="button" class="btn sm" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join(' ')}</div><label>Reason<textarea class="rh-reason" name="reason" maxlength="300"></textarea></label><p class="rh-err" role="alert"></p></div><div class="rh-pad-f"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">Give the points</button></div></form>`; // prettier-ignore
       let answer: { entryId: string; pts: number; reason: string } | null = null;
       const form = d.querySelector('form') as HTMLFormElement,
         field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
@@ -424,6 +424,7 @@ const RallyResultsLib = (function (root: any) {
         d.querySelector('.rh-err')!.textContent = pts === null ? 'Type the points as a number that is not 0: 2 or −2.' : 'Write the reason down first: it goes into the audit trail.'; // prettier-ignore
         field(pts === null ? 'pts' : 'reason').focus();
       });
+      form.addEventListener('input', () => (d.querySelector('.rh-err')!.textContent = ''));
       d.addEventListener('click', (ev: MouseEvent) => {
         const b = (ev.target as HTMLElement).closest('[data-pts]') as HTMLElement | null;
         if (b) field('pts').value = b.dataset.pts!;
