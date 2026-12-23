@@ -185,7 +185,7 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 | `comparison-rows` (and `run-comparison-rows`) | Nothing: race setups and their systems | Out with E.1 |
 | `race-screen-perf`, `regression-repairs`, `results-followup` | Nothing: the race screen and its final check. `rally-4k`, `hall-control` and `results` look at the pages of a rally | Out with D |
 | `home-history-app`, `home-history-scale`, `setup-history-benchmark` | Nothing: the sums of saved lap races | Out with F.1 and F.2 |
-| `car-statistics-benchmark` | `carStatistics` is kept, but this measures only its sums over laps. The rally's part (`carDriven` in `sqlite-rally.ts`) reads all runs of a car and is measured nowhere; no index begins with `carId` | Out with F.2. Measure `carDriven` in a check with a large club (`fixtures/big-club.cts`) in the same step |
+| `car-statistics-benchmark` | `carStatistics` is kept, but this measures only its sums over laps. The rally's part (`carDriven` in `sqlite-rally.ts`) reads the runs of a car by the index `rally_run_car`: with 300 rallies 0.1 ms, 2.1 ms without | Out with F.2. `library-electron.cts` opens the form of a car in a large club |
 
 ### The tests
 
@@ -202,8 +202,10 @@ Looked up on 23 December 2026 in the checks under `LAP_RACE` of `tools/qa/checks
 ### Fields and pages that change with it
 
 - **Fields of a car** that no page or rule of a rally reads: `tyreCompound`, `damageFactor`, `failureFactor`. The Library already leaves them out (`librarypages.ts`, `NOT`). The values stay in the row.
-- **The statistics of a car in its form** (`database/carstats.ts`): a rally adds laps, metres, last driven and sessions (`withRally`). **Wins, Deslots, Fastest Lap Ever and Best Lap per Stage come from lap races only**, so after
-  F they stay empty for ever. To decide before F: work them out from the runs of rallies, or take the four rows out.
+- **The statistics of a car in its form** (`database/carstats.ts`): done before F. Rallies, stage runs, rally wins, class wins, stage wins, deslots (the notes of the marshal) and the best time per stage come from the book of the library
+  (`library/librarybook.ts`), the same figures as its record card and Statistics; Fastest Lap Ever is gone. Of `carStatistics` the form reads only `mileage`, `mileageSince`, `lastDriven` and `sessions`: these stay, with `withRally`, `carDriven`
+  and the index `rally_run_car`. `wins`, `deslots`, `fastest` and `tracks` can go in F with `history_wins` in `sqlite-car-statistics.ts`, `CarStats.details` once `statisticsview.ts` is gone, and `deslotTime` of a stage. The laps an old
+  profile has from lap races are in the mileage now (`tests/carfigures.test.ts`, `tests/olddatabase.test.ts`): keep that sum, or write it down once, before the laps are no longer read.
 - **Picture sets** of the kinds Tyres, Weather and Fuel: only widgets of the lap race draw them. The sets themselves (`imagesets`) stay for the other kinds.
 - **The import page** already names what it leaves out (`leftOut` in `transfer.ts`, the words in `TR_LEFT` of `transferui.ts`): when an entity leaves `ORDER` nothing more is needed there. A content pack with such an entity
   is still refused as a whole (`contentpacks.ts`).

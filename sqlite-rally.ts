@@ -509,7 +509,8 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
         return x ? [{ classId: x.classId, driverId: x.driverId, driverName: str(x.driverName), carName: str(x.carName) }] : [];
       })
     };
-  s.statement('UPDATE rally_events SET summary=?,simulated=? WHERE id=?').run(JSON.stringify(summary), virtual ? 1 : 0, eventId);
+  // (a saved or corrected run does not change the record of the event, so its revision stays: the pages that keep a worked-out rally look at this moment)
+  s.statement('UPDATE rally_events SET summary=?,simulated=?,updatedAt=max(updatedAt+1,?) WHERE id=?').run(JSON.stringify(summary), virtual ? 1 : 0, s.clock(), eventId); // prettier-ignore
   s.checkpoint('rally-records-written');
   return summary;
 }

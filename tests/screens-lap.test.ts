@@ -253,6 +253,8 @@ const ctx = vm.createContext({
   performance
 });
 const listeners: Record<string, FakeListener[]> = {};
+ctx.LibraryBook = require('../renderer/library/librarybook.js'); // (a new car opens in these screens too: its figures are empty)
+ctx.LibraryCards = require('../renderer/library/librarycards.js');
 ctx.window = ctx;
 ctx.addEventListener = (t: string, f: FakeListener) => {
   (listeners[t] = listeners[t] || []).push(f);

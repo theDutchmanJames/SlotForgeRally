@@ -138,8 +138,6 @@ function openView(e: string, item: any) {
         CAR_STATS.forEach(f => {
           byId('vc' + f.key).textContent = (t as Record<string, unknown>)[f.key];
         });
-        if (d.fastest && d.fastest.trackName)
-          byId('vc_fastest').innerHTML = `${esc(LapFacts.fmtMs(d.fastest.time))}<small> on ${esc(d.fastest.trackName)}</small>`;
         target.innerHTML = carTracksHtml(d);
       })
       .catch(() => {
