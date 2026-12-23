@@ -1,12 +1,12 @@
 // (2.4.0, SlotForgeRestyle.md "Help Desk") Help where you are: a "?" beside the title of every page and Shift+F1 open the article of that page in a drawer on
 // the right (the page stays as it is), with its own search, Before / Next, Open in Help. A short note at the top of a page gets "Read more in Help".
-// Help (help.js, helpview.js) keeps the articles; this file keeps what you read lately, the figures of your first race, and the drawer.
+// Help (help.js, helpview.js) keeps the articles; this file keeps what you read lately, the figures of your first rally, and the drawer.
 const HelpDesk = (() => {
   const RECENT_KEY = 'sf-help-recent';
   let box: HTMLDialogElement | null = null,
     view: any = null, // any: Help's view (helpview.ts create), with its working state
     progressAt = 0,
-    progressP: Promise<{ tracks: number; drivers: number; cars: number; setups: number; races: number }> | null = null;
+    progressP: Promise<{ stages: number; drivers: number; cars: number; events: number; driven: number }> | null = null;
   const HV = () => (typeof HelpView !== 'undefined' ? HelpView : null);
   // ---- what you read lately (this computer only; nothing breaks without it) ----
   function recent() {
@@ -32,33 +32,50 @@ const HelpDesk = (() => {
       where: e.where || (SettingsIndex.where ? SettingsIndex.where(e) : 'App Settings')
     }));
   }
-  // the figures of the first race: tracks, drivers, cars, setups, races (read again after half a minute)
+  // the figures of the first rally: stages, drivers, cars, rallies made, rallies driven (read again after half a minute); the demo is not one of them
   function progress() {
     if (progressP && Date.now() - progressAt < 30000) return progressP;
     progressAt = Date.now();
-    const n = (e: SF.Entity) =>
+    type Rec = { simulated?: boolean; state?: string };
+    const n = (e: SF.Entity): Promise<Rec[]> =>
       typeof api !== 'undefined' && api.list
         ? Promise.resolve(api.list(e))
-            .then(l => (Array.isArray(l) ? l.length : 0))
-            .catch(() => 0)
-        : Promise.resolve(0);
-    progressP = Promise.all((['tracks', 'drivers', 'slotcars', 'racesetups', 'sessions'] as SF.Entity[]).map(n)).then(
-      ([tracks, drivers, cars, setups, races]) => ({
-        tracks,
-        drivers,
-        cars,
-        setups,
-        races
-      })
-    );
+            .then(l => (Array.isArray(l) ? (l as Rec[]) : []))
+            .catch(() => [])
+        : Promise.resolve([]);
+    progressP = Promise.all((['tracks', 'drivers', 'slotcars', 'events'] as SF.Entity[]).map(n)).then(([stages, drivers, cars, events]) => {
+      const real = events.filter(e => !e.simulated);
+      return {
+        stages: stages.length,
+        drivers: drivers.length,
+        cars: cars.length,
+        events: real.length,
+        driven: real.filter(e => e.state === 'provisional' || e.state === 'final').length
+      };
+    });
     return progressP;
   }
   // the article of the page that is open (a dialog of its own first)
   const DIALOG_HELP = [
-    ['.chadj-dlg', 'championshippoints'],
+    ['[aria-label="Service park"]', 'rallygame'],
+    ['[aria-label="Correct this run"]', 'corrections'],
+    ['.rh-pad', 'corrections'],
+    ['.ru-editor', 'defaultrules'],
     ['.lc-head', 'hardware'],
-    ['#st-title', 'hardware']
+    ['#st-title', 'stagetest']
   ];
+  // the "?" that a page draws itself (Rally Setup, Results, Hall Control) knows best which article it needs
+  const ownHelp = () => document.querySelector<HTMLElement>('#view [data-hlp-open]:not(.hlp-q,.hlp-more)');
+  function pageTopic() {
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      if (typeof state !== 'undefined' && state.tab === 'home' && document.querySelector('#view #wz')) return 'setupguide';
+      // (Database, Stage test opens the Sensor test of the Timing Desk)
+      if (document.querySelector('#view .sh-head h2')?.textContent === 'Sensor test') return 'stagetest';
+      const own = ownHelp()?.dataset.hlpOpen;
+      if (own) return own;
+    }
+    return HV() && typeof state !== 'undefined' ? HV()!.topicOfPage(state) : '';
+  }
   function topicNow() {
     const dlg =
       typeof document !== 'undefined'
@@ -68,7 +85,7 @@ const HelpDesk = (() => {
       const hit = DIALOG_HELP.find(([sel]) => (dlg.matches && dlg.matches(sel)) || dlg.querySelector(sel));
       if (hit) return hit[1];
     }
-    return HV() && typeof state !== 'undefined' ? HV()!.topicOfPage(state) : '';
+    return pageTopic();
   }
   const go = async (dest: Partial<SF.AppState>) => {
     if (typeof MainBar !== 'undefined' && MainBar.leave && !(await MainBar.leave())) return; // (unsaved layout changes are asked about first)
@@ -97,7 +114,7 @@ const HelpDesk = (() => {
       });
     }
     view.state.drawer = true;
-    view.state.page = HV()!.topicOfPage(typeof state !== 'undefined' ? state : null);
+    view.state.page = pageTopic();
     view.state.query = '';
     // over a form the page must stay as it is: the drawer has no page buttons then
     const modal = [...document.querySelectorAll('dialog[open]')].some(d => d !== box && d.matches(':modal'));
@@ -110,9 +127,9 @@ const HelpDesk = (() => {
         onFull: (id: string) => full(id),
         onNavigate: async (dest: Partial<SF.AppState> & { demo?: string }) => {
           if (view.state.locked) return; // (over a form: the page stays)
-          if (dest.demo) return close(), void (await SetupWizard.demo());
+          if (dest.demo) return (close(), void (await SetupWizard.demo()));
           await go(dest);
-          view.state.page = HV()!.topicOfPage(state);
+          view.state.page = pageTopic();
           draw();
         },
         onSetting: async (e: SF.SettingsHit) => {
@@ -146,11 +163,13 @@ const HelpDesk = (() => {
   }
   // ---- the "?" beside the page title, and "Read more in Help" under a page note ----
   function decorate() {
-    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined' || ['home', 'live', 'race'].includes(state.tab)) return;
+    if (typeof document === 'undefined' || !HV() || typeof state === 'undefined' || ['live', 'race'].includes(state.tab)) return;
     if (state.tab === 'settings' && state.settingsSub === 'help') return;
-    const id = HV()!.topicOfPage(state);
+    const id = pageTopic(),
+      // (the pages of App Settings have headings of every kind: there it stands beside the name of the tab, in the same place for each)
+      title = document.querySelector<HTMLElement>(state.tab === 'settings' ? '#view .ssrailtitle' : '#view h2');
+    if (ownHelp()) return title?.querySelector('.hlp-q')?.remove();
     if (!id) return;
-    const title = document.querySelector('#view h2');
     if (title && title.dataset.hlpTopic !== id) {
       title.querySelector('.hlp-q')?.remove();
       title.dataset.hlpTopic = id;

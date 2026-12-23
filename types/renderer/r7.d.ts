@@ -180,11 +180,11 @@ declare namespace SF {
   }
   /** what the Help home ticks off for a first race (helpdesk.ts: counted from the database) */
   interface HelpProgress {
-    tracks: number;
+    stages: number;
     drivers: number;
     cars: number;
-    setups: number;
-    races: number;
+    events: number;
+    driven: number;
   }
   /** what Help shows now (helpview.ts create: state; the drawer of helpdesk.ts sets drawer, page and locked) */
   interface HelpState {
@@ -197,7 +197,6 @@ declare namespace SF {
     mobile: boolean;
     opened: Set<string>;
     articleOpened: Set<string>;
-    fuel: Record<string, string | number>;
     /** over a form: the drawer does not leave the page */
     locked?: boolean;
   }

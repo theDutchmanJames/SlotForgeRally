@@ -14684,8 +14684,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     const box = E('settingsbox').innerHTML;
     say(
-      'Help opens the searchable first-race guide',
-      box.includes('Your first race, step by step') && box.includes('class="help-steps"') && box.includes('data-help-search')
+      'Help opens the searchable first-rally guide',
+      box.includes('Your first rally, step by step') && box.includes('class="help-steps"') && box.includes('data-help-search')
     );
     say(
       'all existing topics are available in the side rail',

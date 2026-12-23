@@ -1,6 +1,6 @@
 'use strict';
 // 2.4.0: Help reworked (renderer/helpdesk.js, helpview.js, help.js, SlotForgeRestyle.md "Help Desk"): every page has its article (the "?" beside the
-// title and Shift+F1 open it in a drawer), every article of a page opens it, the Help home (the first race ticked from your data, read lately, a tile per
+// title and Shift+F1 open it in a drawer), every article of a page opens it, the Help home (the first rally ticked from your data, read lately, a tile per
 // group), the article of a page first in its group with a count, Before / Next, the search marks the words and lists the settings too.
 const test = require('node:test'),
   assert = require('node:assert/strict');
@@ -11,15 +11,18 @@ const ids = new Set(Help.folders().map((f: { id: string }) => f.id));
 
 test('every page has an article that is there, and the article opens its page', () => {
   V.PAGE_LIST.forEach(([key, id]: string[]) => assert(ids.has(id), key + ': ' + id));
-  assert.equal(V.topicOfPage({ tab: 'setup', setupSub: 'fuel' }), 'fuel');
-  assert.equal(V.topicOfPage({ tab: 'database', sub: 'drivers' }), 'garage');
-  assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'hardware' }), 'hardware');
+  assert.equal(V.topicOfPage({ tab: 'setup', setupSub: 'rulebooks' }), 'rulebooks');
+  assert.equal(V.topicOfPage({ tab: 'database', sub: 'drivers' }), 'drivers');
+  assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'hardware' }), 'stagetiming');
   assert.equal(V.topicOfPage({ tab: 'rules' }), 'racingrules');
+  assert.equal(V.topicOfPage({ tab: 'home' }), 'home');
+  assert.equal(V.topicOfPage({ tab: 'hall' }), 'hallcontrol');
+  assert.equal(V.topicOfPage({ tab: 'results' }), 'results');
   assert.equal(V.topicOfPage({ tab: 'settings', settingsSub: 'help' }), '', 'Help itself has none');
-  assert.deepEqual(V.ROUTES.fuel, { tab: 'setup', setupSub: 'fuel' });
+  assert.deepEqual(V.ROUTES.rulebooks, { tab: 'setup', setupSub: 'rulebooks' });
   assert.deepEqual(V.ROUTES.garage, { tab: 'database', sub: 'slotcars' }, 'the first page of an article is the one it opens');
-  assert.deepEqual(V.ROUTES.pluginrules, { tab: 'setup', setupSub: 'setups' }, 'the routes of before stay');
-  // every Database, Race Setup, Customization and App Settings page of the app is in the list
+  assert.deepEqual(V.ROUTES.look, { tab: 'settings', settingsSub: 'display' });
+  // every Database, Rally Setup, Customization and App Settings page of the app is in the list
   const app = code('renderer/app.js'),
     editor = code('renderer/editor.js'),
     basics = code('renderer/database/basics.js');
@@ -42,35 +45,40 @@ test('every page has an article that is there, and the article opens its page', 
   subs(app, 'const SETTINGS_TABS = [')
     .filter(s => s !== 'help')
     .forEach(s => assert(keys.has('settings/' + s), 'settings/' + s));
-  subs(editor, 'const SETUP_GROUPS = [').forEach(s => assert(keys.has('setup/' + s), 'setup/' + s));
+  subs(code('renderer/setup/rallysetup.js'), 'const PAGES = [').forEach(s => assert(keys.has('setup/' + s), 'setup/' + s));
 });
 
-test('the Help home: the first race ticked from the figures, read lately, a tile per group', async () => {
+test('the Help home: the first rally ticked from the figures, read lately, a tile per group', async () => {
   const read: string[] = [];
-  const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME, recent: () => ['fuel', 'gone', 'find'], read: (id: string) => read.push(id) });
+  const v = V.create({
+    folders: Help.folders,
+    WELCOME: Help.WELCOME,
+    recent: () => ['rulebooks', 'gone', 'find'],
+    read: (id: string) => read.push(id)
+  });
   assert.equal(v.state.topic, 'help-home');
   assert(v.select('home') && v.html().includes('The Home tab'), 'the article of the Home tab is still there');
   v.select('help-home');
   let h = v.html();
-  assert(h.includes('Your first race, step by step') && h.includes('class="help-steps"'));
+  assert(h.includes('Your first rally, step by step') && h.includes('class="help-steps"'));
   assert(!h.includes('help-progress'), 'no figures yet: no bar');
-  assert(h.includes('data-help-topic="fuel"') && h.includes('data-help-topic="find"'));
-  assert.equal((h.match(/class="help-tile"/g) || []).length, 8);
+  assert(h.includes('data-help-topic="rulebooks"') && h.includes('data-help-topic="find"'));
+  assert.equal((h.match(/class="help-tile"/g) || []).length, 10);
   const box = { innerHTML: '', isConnected: true, querySelectorAll: () => [], querySelector: () => null };
-  v.render(box, { progress: Promise.resolve({ tracks: 2, drivers: 3, cars: 0, setups: 1, races: 0 }) });
+  v.render(box, { progress: Promise.resolve({ stages: 2, drivers: 3, cars: 0, events: 1, driven: 0 }) });
   await new Promise(r => setTimeout(r, 0));
   h = v.html();
   assert(h.includes('Start here · 2 of 4 done'));
   assert(h.includes('aria-valuenow="2"'));
   assert(
-    /<li class="done"><button type="button" data-help-route="step-tracks"><i>✓ Done<\/i><b>Add your track<\/b><small>2 tracks<\/small>/.test(
+    /<li class="done"><button type="button" data-help-route="step-tracks"><i>✓ Done<\/i><b>Add your stages<\/b><small>2 stages<\/small>/.test(
       h
     )
   );
   assert(/<li class="next"><button type="button" data-help-route="step-drivers"><i>Next<\/i>/.test(h), 'no car yet: the next step');
   assert.deepEqual(V.ROUTES['step-drivers'], { tab: 'database', sub: 'drivers' });
-  v.select('fuel');
-  assert.deepEqual(read, ['home', 'fuel'], 'an article read is remembered');
+  v.select('rulebooks');
+  assert.deepEqual(read, ['home', 'rulebooks'], 'an article read is remembered');
 });
 
 test('groups: the article of a page first, a count; Before / Next; the search', () => {
@@ -79,13 +87,16 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
     WELCOME: Help.WELCOME,
     settings: (q: string) => (/logo/.test(q) ? [{ t: 'Club logo', where: 'Home and club' }] : [])
   });
-  const systems = v.groups.find((g: { id: string; ids: string[] }) => g.id === 'systems');
-  assert.equal(systems.ids[0], 'fuel');
-  assert(systems.ids.indexOf('rallychampionships') < systems.ids.indexOf('customtyres'), 'a page article before the ones that go deeper');
-  assert(v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
-  v.select('fuel');
+  const systems = v.groups.find((g: { id: string; ids: string[] }) => g.id === 'setup');
+  assert.equal(systems.ids[0], 'rallies');
+  assert(systems.ids.indexOf('rallychampionships') < systems.ids.indexOf('defaultrules'), 'a page article before the ones that go deeper');
+  assert(
+    v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'),
+    'the SQLite articles are with the database'
+  );
+  v.select('rallies');
   const h = v.html();
-  assert(h.includes(`<summary>Race Systems<span class="help-count">${systems.ids.length}</span></summary>`));
+  assert(h.includes(`<summary>Rally Setup &amp; rules<span class="help-count">${systems.ids.length}</span></summary>`));
   assert(h.includes('<small>Next →</small>' + Help.folders().find((f: { id: string; title: string }) => f.id === systems.ids[1]).title));
   v.select('director');
   assert(v.html().includes('data-help-route="director">Open Rally Director ↗'), 'every page article opens its page');
@@ -103,14 +114,14 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
 test('the drawer: the page you are on, no page buttons over a form', () => {
   const v = V.create({ folders: Help.folders, WELCOME: Help.WELCOME });
   v.state.drawer = true;
-  v.state.page = 'fuel';
-  v.select('fuel');
+  v.state.page = 'rulebooks';
+  v.select('rulebooks');
   let h = v.html();
   assert(h.includes('help-drawer-in') && h.includes('data-help-close') && h.includes('data-help-full'));
   assert(h.includes('<span class="help-here">About this page</span>'));
-  assert(!h.includes('data-help-route="fuel"'), 'on its own page: no Open Fuel Systems');
-  v.select('tyrewear');
-  assert(v.html().includes('data-help-route="tyrewear"'));
+  assert(!h.includes('data-help-route="rulebooks"'), 'on its own page: no Open Rulebooks');
+  v.select('rallyclasses');
+  assert(v.html().includes('data-help-route="rallyclasses"'));
   v.state.locked = true;
   h = v.html();
   assert(!h.includes('data-help-route') && !h.includes('data-help-full'), 'over a form the page stays');
