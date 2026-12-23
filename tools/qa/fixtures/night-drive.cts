@@ -266,9 +266,10 @@ if (require.main === module) {
     for (const [id, x] of early ? [] : r.lost) {
       const what = `stage ${x.stage}${x.stage === 2 && seed % 2 === 0 ? ' (long loop)' : ''}: ${x.told ? `told, ${x.said ? 'said while ' + x.said : 'nothing said'}` : 'nothing to tell'}`;
       tally.set(what, (tally.get(what) || 0) + 1);
-      // (nothing to tell: no beam saw the car at all, it broke down, or a flying start whose run is a good one from the second crossing on)
+      // (nothing to tell: no beam saw the car at all, it broke down, or a flying start whose run is a good one from the second
+      // crossing on, or was cut short by opening the hall again: that it is a lap short is told at the max time)
       const a = r.runs().find((y: Any) => y.runId === id.split('/')[0]).attempts.find((y: Any) => y.n === Number(id.split('/')[1]));
-      if (!x.told && a.kind === 'timed' && a.raw.length && a.cut?.why !== 'breakdown' && (x.stage !== 4 || a.timing.laps.length === 3)) r.alarms.push(`${id}: the start beam missed the car and nothing was told`);
+      if (!x.told && a.kind === 'timed' && a.raw.length && a.cut?.why !== 'breakdown' && (x.stage !== 4 || (a.timing.laps.length === 3 && a.was !== 'open'))) r.alarms.push(`${id}: the start beam missed the car and nothing was told`);
     }
     for (const a of r.alarms) console.log(`seed ${seed}, ${a}`);
     if (r.alarms.length) wrong++;
