@@ -327,7 +327,9 @@ const LiveShowLib = (function (root: any) {
       if (v !== view && !(own && view && same(own, view))) {
         view = v;
         // (the time it ends is not a new page)
-        if (!drawn || drawn.layout !== v.layout || drawn.stage !== v.stage || v.what === 'idle') build(v, f);
+        // (Home too when the rally comes in with this view: it goes from its cover to the stages)
+        if (!drawn || drawn.layout !== v.layout || drawn.stage !== v.stage || drawn.home !== homeKey(v, f) || v.what === 'idle')
+          build(v, f);
         drawn = { layout: v.layout, stage: v.stage, home: homeKey(v, f) };
         o.onView?.(v);
       } else if (drawn && drawn.home !== homeKey(v, f)) {
