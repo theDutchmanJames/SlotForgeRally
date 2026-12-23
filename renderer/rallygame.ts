@@ -143,6 +143,14 @@ const RallyGameLib = (function (root: any) {
       return [{ entryId, loop: l, next, own: own(l), state, stop }];
     });
   }
+  // The car goes to this stage and still carries minutes over its service time: they come on its next run, and are gone once a run has them.
+  function lateFor(x: In, entryId: string, stage: number): { min: number; sec: number; counted: boolean } | null {
+    if (modeOf(x.cfg, 'service') === 'off') return null;
+    const has = new Set(Object.values(game(x).runs).flatMap(r => r.penalties.map(p => p.id))),
+      stops = stopsOf(x, entryId),
+      s = stops.filter((q, i) => q.loop && q.stop.lateMin && !has.has(`service-${entryId}-${q.loop}`) && stops.slice(i).some(n => n.next.some(m => m.stage === stage))).pop(); // prettier-ignore
+    return s ? { min: s.stop.lateMin, sec: s.stop.penaltySec, counted: modeOf(x.cfg, 'service') === 'clock' } : null;
+  }
   // The groups at service, in the order of the rally: with service on, a park after every loop but the last; loop 0 is what the cars start with.
   function parks(x: In): SF.RallyGamePark[] {
     const by = new Map<string, SF.RallyGamePark>();
@@ -428,7 +436,7 @@ const RallyGameLib = (function (root: any) {
     };
   }
 
-  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows, screen }; // prettier-ignore
+  const api = { PART, SYSTEM, EMPTY, isOn, modeOf, modeWord, game, ofScene, weatherAt, slotsOf, statesOf, setWeather, stopsOf, parks, inService, lateFor, autoFor, look, damagePct, compounds, bestTyre, causeOf, setCard, rows, screen }; // prettier-ignore
   root.RallyGame = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

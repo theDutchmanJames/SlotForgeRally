@@ -109,15 +109,14 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
 - **The phone (WP6)** keeps a card with `ServicePark.give(session, entryId, loop, card, by)`: '' or the reason why not. A `by` that begins with "phone" shows as "Sent from phone". `ServiceCard.card` draws it.
-- **The rulebook editor (WP7c)** gets the sections of the five systems, the seed and the luck switches (step 2), and the formulas in Calculations with worked examples.
+- **The rulebook editor** has the sections (step 2, `renderer/setup/gamesection.ts`): which rules Simple shows, which need another and their hints are in `rulebookwords.ts`; the sums in `scoring.ts` (question `game`) run through `RallyEffects`. "Rally game night" (`GameSection.PRESET`) puts nothing on the clock.
+- **Rule plugins (pl02) stay hidden for rallies**: no file of the rally engine, Hall Control or Rally Setup calls a plugin; only the lap race does (`engine.ts`, `race.ts`). A rally hook is a decision and an engine change of its own.
 - **Home** gets the Weather and Tyres cards (step 3): `RallyGame.screen(...)` has the weather per stage and slot with the best compounds.
 - **Out in step 4:** `tyretemperature.ts`, `temperatureeditor.ts`, the lap-race widgets and the four schema entities.
-- **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `tools/qa/service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.
+- **Checks:** `tests/rallygame`, `servicecard`, `gamewidgets`; `gamesection`; `tools/qa/game-rules-electron.cts` (the editor, and a service card in SQLite over a new start), `service-electron.cts` (the worked examples in Hall Control and Results) and the sheets `game…` of `rally-widgets-electron.cts`.
 ## From WP7c (Rally Setup)
 
 - **Open a page** with `RallySetup.open({ sub, eventId, page, champId })`, the wizard with `RallySetup.make()`. Checks: `tests/rulebookui`, `checkin`, `rallysetup` and `npm run test:rally-setup:electron`.
-- **WP8**: the group "Rally game systems" of the rulebook editor is a placeholder (`[data-game-systems]`). `RulebookUI.setGameSection(view => html)` puts the real one there; the rules themselves are in the schema already.
-- **WP8**: rule plugins (UI-SPEC E) have no place in the rulebook yet; the old race setup form still has it.
 - **WP10**: the old Race Setup pages (`renderSetup` in `editor.ts`, its side list, the race systems) are no longer in the tab, but Find, Help and old links still open them. They go with the lap race.
 - **"Keep together" pairs** are kept while the page is open, not with the rally: `RallyEvent` has no field for them.
 - **The season page of the lap race** (`championshipui.ts`) works out lap race points only; rallies use `renderer/setup/rallyseason.ts`. The old one goes in WP10.

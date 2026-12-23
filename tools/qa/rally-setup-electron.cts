@@ -127,7 +127,7 @@ if (!process.versions.electron) {
         await shots('3-editor-differences');
         await click('[data-do="rules"]');
         await click('[data-do="group"][data-id="game"]');
-        await has('later version');
+        await has('With everything off, a run is just its measured time', 'Service park & loops', 'Track power is never touched');
         await click('[data-do="save"]');
         await closed();
         assert.equal(await run(`return (await api.list('rulebooks')).length;`), books + 1);

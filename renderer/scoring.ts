@@ -11,11 +11,15 @@ const ScoringLib = (function (root: any) {
   const Event: typeof RallyEvent = node ? require!('./rally/event.js') : root.RallyEvent;
   const St: typeof RallyStandings = node ? require!('./rally/standings.js') : root.RallyStandings;
   const Champ: typeof RallyChamp = node ? require!('./rally/championship.js') : root.RallyChamp;
+  const Fx: typeof RallyEffectsLib = node ? require!('./rally/systems/effects.js') : root.RallyEffects;
+  const Tyres: typeof RallyTyresLib = node ? require!('./rally/systems/tyres.js') : root.RallyTyres;
+  const Service: typeof RallyServiceLib = node ? require!('./rally/systems/service.js') : root.RallyService;
   const Units: typeof SpeedLib = node ? require!('./speed.js') : root.Speed;
   type Cfg = SF.RallyCfg;
   type Values = SF.ScoringValues;
 
   const sec = (us: number) => String(Math.round(us / 1000) / 1000); // a typed or stored time: 42.315
+  const exact = (us: number) => String(us / 1e6); // (so a sum of parts adds up to the last digit)
   const list = (l: string[]) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
 
   // ---- a small rally ----
@@ -80,6 +84,23 @@ const ScoringLib = (function (root: any) {
         ]
       }))
     };
+  }
+
+  // ---- one run with the rally game systems ----
+  // a car leaves with this set, fuel and damage, in this weather; the draw of the puncture is the one that was chosen. The engine does the rest.
+  function game(v: Values, cfg: Cfg) {
+    const no = 5,
+      e = id(no),
+      x = rally(cfg, [{ no, did: [{ sec: n(v, 'time') }] }]),
+      punctured = v.puncture === true;
+    Object.assign(x.event.stages[0], { surface: v.surface, lengthM: 10 });
+    x.event.weather = { 1: v.weather as SF.RallyWeatherState };
+    x.event.service = { [Service.cardKey(e, 0)]: { tyres: String(v.compound), wear: n(v, 'wear'), fuelL: n(v, 'fuel'), spare: v.spare === true, repair: [] } }; // prettier-ignore
+    x.event.damage = n(v, 'damage') ? ([{ entryId: e, stage: 1, part: 'body', levels: n(v, 'damage'), atUs: 0, by: 'Director' }] as unknown as SF.RallyDamageOrder[]) : []; // prettier-ignore
+    const draw = ((_seed: number, kind: string) => (kind === 'puncture' ? (punctured ? 0 : 1) : kind === 'puncturePos' ? n(v, 'at') / 100 : 0.99)) as SF.RallyDraw; // prettier-ignore
+    const base = St.results(x.event, x.runs, { ...cfg, game: Rules.resolve(null).cfg.game }),
+      r = St.timed(Fx.apply(x.event, base, cfg, { draw }), cfg).find(q => q.entryId === e)!;
+    return { r, effects: r.effects || [], penalties: (r.penalties || []).filter(p => String(p.source).startsWith('game:')) };
   }
 
   // ---- the questions ----
@@ -356,6 +377,87 @@ const ScoringLib = (function (root: any) {
             sum: `${a.id}: ${on(a).join(' + ')} = ${a.total}`,
             drop: gone.length ? list(gone) : 'No round is dropped here',
             tie: a.tie ? (a.tie.decidedBy === 'shared' ? 'Still equal: the place is shared' : `${a.id} goes first: ${Rules.field('champ.tieBreaks')!.options!.find(o => o[0] === a.tie!.decidedBy)?.[1]}`) : b ? `No tie: ${b.gap} points between the first two` : 'No tie' // prettier-ignore
+          }
+        };
+      }
+    },
+    {
+      id: 'game',
+      title: 'Rally game systems',
+      sub: 'Tyres, damage, fuel, weather',
+      icon: 'dice',
+      question: 'What do the game systems add to a time?',
+      line: 'Nothing, unless the rulebook puts a system on the clock. Then every effect is a part of the measured time, and it is added to it. Show only: the same sum, but no time changes.',
+      rules: ['tyres.wornPctPer10', 'tyres.punctureLossPct', 'damage.pctPerLevel', 'fuel.weightPctPer10L', 'weather.timePct.wet', 'service.budgetMin', 'service.lateSecPerMin'].map(p => 'game.' + p), // prettier-ignore
+      fields: [
+        { key: 'how', label: 'The systems are', kind: 'pick', def: 'clock', options: [['rules', 'As in the rulebook'], ['show', 'Show only'], ['clock', 'On the clock']] }, // prettier-ignore
+        { key: 'surface', label: 'Surface', kind: 'pick', def: 'gravel', options: [['gravel', 'Gravel'], ['tarmac', 'Tarmac'], ['snow', 'Snow'], ['mixed', 'Mixed']] }, // prettier-ignore
+        { key: 'weather', label: 'Weather', kind: 'pick', def: 'wet', options: [['dry', 'Dry'], ['damp', 'Damp'], ['wet', 'Wet'], ['heavyRain', 'Heavy rain'], ['fog', 'Fog'], ['lightSnow', 'Light snow'], ['snow', 'Snow']] }, // prettier-ignore
+        { key: 'compound', label: 'Tyres', kind: 'pick', def: 'gravelSoft', options: Object.entries(Rules.resolve(null).cfg.game.tyres.table).map(([k, t]): [string, string] => [k, t.label || k]) }, // prettier-ignore
+        { key: 'puncture', label: 'A puncture', kind: 'tick', def: true },
+        { key: 'spare', label: 'Spare wheel on board', kind: 'tick', def: false },
+        time('time', 'Measured time of car 5', 52.184),
+        { key: 'wear', label: 'Wear of the tyres', kind: 'num', def: 60, min: 0, max: 100, unit: '%' },
+        { key: 'at', label: 'The puncture came after', kind: 'num', def: 48, min: 0, max: 100, unit: '% of the time' },
+        { key: 'damage', label: 'Damage levels', kind: 'num', def: 1, min: 0, max: 2, whole: true },
+        { key: 'fuel', label: 'Fuel on board', kind: 'num', def: 10, min: 1, max: 100, unit: 'L' },
+        { key: 'service', label: 'Minutes used at service', kind: 'num', def: 32, min: 0, max: 300, unit: 'min' }
+      ],
+      columns: 3,
+      formulas: [
+        { key: 'sum', title: 'The stage time', equation: 'stage time = measured time + effects on the clock', text: 'The measured time is always kept. Every effect is worked out from the measured time, so the order makes no difference.' }, // prettier-ignore
+        { key: 'tyre', title: 'The wrong tyres', equation: 'loss = measured time × % of the compound', text: 'From the table of the rulebook: a compound on a surface, and in the wet.' }, // prettier-ignore
+        { key: 'worn', title: 'Worn tyres', equation: 'loss = measured time × (wear − limit) ÷ 10 × % per 10 % wear', text: 'Under the limit worn tyres cost nothing.' }, // prettier-ignore
+        { key: 'puncture', title: 'A puncture', equation: 'loss = time from the puncture to the finish × %', text: 'With the spare wheel never more than the time it takes to fit it. The spare wheel costs its weight on every run.' }, // prettier-ignore
+        { key: 'chance', title: 'The chance of a puncture', equation: 'chance = base × surface × (1 + wear) × (1 + ½ per off)', text: 'Only when Random events are on. The draw comes from the seed of the event, so it can be repeated.' }, // prettier-ignore
+        { key: 'damage', title: 'Damage', equation: 'loss = measured time × levels × % per level', text: 'From the moment it happened, until it is repaired at service. Level 3 on a part stops the car.' }, // prettier-ignore
+        { key: 'fuel', title: 'Fuel weight', equation: 'loss = measured time × litres ÷ 10 × % per 10 L', text: 'What is on board at the start. Every scale kilometre uses some of it.' }, // prettier-ignore
+        { key: 'weather', title: 'Weather', equation: 'loss = measured time × % of the conditions', text: '0 % in the Default rulebook: there the weather only changes which tyres are right.' }, // prettier-ignore
+        { key: 'late', title: 'Late from service', equation: 'penalty = whole minutes over the service time × seconds a minute', text: 'It is added to the next run of the car.' } // prettier-ignore
+      ],
+      set: v => ({
+        ...(v.how === 'rules' ? {} : Object.fromEntries(Fx.SYSTEMS.map(s => [`game.${s}.mode`, v.how]))),
+        'game.damage.sources.director': true,
+        'game.weather.from': 'hand',
+        'game.luck.random': true
+      }),
+      work(v, cfg) {
+        const how = cfg.timing,
+          { r, effects, penalties } = game(v, cfg),
+          g = cfg.game,
+          us = r.before?.measuredUs ?? r.measuredUs!,
+          gap = (x: number) => U.fmtGap(x, how),
+          all = (kind: string) => effects.filter(e => e.kind === kind),
+          sum = (kind: string) => all(kind).reduce((a, e) => a + e.us, 0),
+          pct = (kind: string) => Math.round(Number(all(kind)[0]?.detail.pct || 0) * 1000) / 1000,
+          none = (why: string) => (r.status === 'ok' ? why : `${r.status}: there is no time to add to.`),
+          off = (s: SF.RallyGameSystem) => g[s].mode === 'off',
+          part = (s: SF.RallyGameSystem, kind: string, why: string) => (off(s) ? 'This system is off.' : sum(kind) ? `${sec(us)} s × ${pct(kind)} % = ${gap(sum(kind))}` : none(why)), // prettier-ignore
+          p = all('puncture')[0],
+          point = Number(p?.detail.pointUs || 0),
+          late = Service.late(n(v, 'service'), cfg),
+          chance = Tyres.punctureChance(v.surface as SF.RallySurface, n(v, 'wear'), 0, cfg),
+          counted = effects.filter(e => e.counted);
+        return {
+          table: {
+            head: ['Effect', 'Time', ''],
+            rows: [
+              { first: false, cells: ['Measured time', U.fmtStage(us, how), ''] },
+              ...effects.map(e => ({ first: false, cells: [e.label, gap(e.us), e.counted ? 'on the clock' : 'shown, not counted'] })),
+              ...penalties.map(x => ({ first: false, cells: [x.label, gap(x.us), x.counted ? 'on the clock' : 'shown, not counted'] })),
+              { first: true, cells: ['Stage time', r.stageUs === null || r.stageUs === undefined ? String(r.status) : U.fmtStage(r.stageUs, how), r.status === 'ok' ? '' : String(r.status)] } // prettier-ignore
+            ]
+          },
+          live: {
+            sum: `${[us, ...counted.map(e => e.us)].map(exact).join(' + ')} = ${r.stageUs ? exact(r.stageUs) + ' s' : r.status}`,
+            tyre: part('tyres', 'wrongTyre', 'The right tyres: nothing is added.'),
+            worn: part('tyres', 'worn', `${n(v, 'wear')} % wear costs nothing: the limit is ${g.tyres.cliffPct} %.`),
+            puncture: off('tyres') ? 'This system is off.' : !p ? none('No puncture.') : p.detail.spare ? `(${sec(us)} − ${sec(point)}) × ${g.tyres.punctureLossPct} %, or ${g.tyres.spare.fitSec} s to fit the spare wheel: ${gap(p.us)}` : `(${sec(us)} − ${sec(point)}) × ${g.tyres.punctureLossPct} % = ${gap(p.us)}`, // prettier-ignore
+            chance: `${g.tyres.punctureBasePct} % × ${g.tyres.surfaceFactor[v.surface as SF.RallySurface]} × ${1 + n(v, 'wear') / 100} = ${(chance * 100).toFixed(1)} %`, // prettier-ignore
+            damage: off('damage') ? 'This system is off.' : r.status !== 'ok' ? none('') : n(v, 'damage') ? `${sec(us)} s × ${n(v, 'damage')} × ${g.damage.pctPerLevel} % = ${gap(effects.filter(e => e.system === 'damage').reduce((a, e) => a + e.us, 0))}` : 'No damage.', // prettier-ignore
+            fuel: part('fuel', 'fuelWeight', 'Nothing is added.'),
+            weather: part('weather', 'weather', 'The weather itself adds nothing here.'),
+            late: late.lateMin ? `${n(v, 'service')} of ${g.service.budgetMin} min: ${late.lateMin} × ${g.service.lateSecPerMin} s = +${late.penaltySec} s` : `${n(v, 'service')} of ${g.service.budgetMin} min: in time.` // prettier-ignore
           }
         };
       }

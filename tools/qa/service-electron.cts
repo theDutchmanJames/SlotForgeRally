@@ -112,6 +112,12 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         await run(`return ServicePark.give(HallControl.session(),'e7',1,{tyres:'snow',fuelL:0,repair:[]});`),
         /already been called/
       );
+      // car 5 comes late out of service: the desk says it before the start
+      const late = await run(
+        `const s=HallControl.session(),n=RallyGame.stopsOf(RallyGame.ofScene(s.scene()),'e5')[1].next[0].stage,o=s.command(n,'call',{entryId:'e5',override:true,reason:'for the check'});if(o.error)throw new Error(o.error);await new Promise(r=>setTimeout(r,400));return document.body.innerText.replace(/\\s+/g,' ');`
+      );
+      assert.match(late, /3 min late from service: \+30 s · /);
+      await looks('12-late-at-the-desk', () => 1700);
       const rows = await run(
         `await HallControl.session().saved();return Object.values(qaStore.kept.events)[0].service.map(r=>[r.entryId,r.loop,r.minutes,r.lateMin,r.penaltySec]);`
       );

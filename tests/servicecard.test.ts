@@ -82,3 +82,21 @@ test('with every system off there is nothing to do at service, and no time chang
   assert.ok(hall.results().every((r: Any) => !r.effects?.length));
   return s.stop();
 });
+test('a car that is called late from service: the desk says it until the run has the penalty; shown only, it says so', async () => {
+  const D = require('../renderer/hall/stagedesk.js'),
+    { plain } = require('./resultsscene'),
+    { hall, s, x } = open(),
+    band = (stage: number) => plain(D.band(D.deskOf(s.scene(1), stage), s.scene(1)).sub);
+  s.take(hall.change((_: Any) => G.setCard(x(), 'e5', 1, { tyres: 'gravelSoft', fuelL: 14, repair: ['gearbox'], by: 'Director' }, who), s.ctx())); // prettier-ignore
+  const plan = G.stopsOf(x(), 'e5')[1].next[0].stage;
+  assert.deepEqual(G.lateFor(x(), 'e5', plan), { min: 3, sec: 30, counted: true });
+  assert.equal(G.lateFor(x(), 'e5', G.stopsOf(x(), 'e5')[0].next[0].stage), null, 'a re-run of a stage before the service is not late');
+  const o = s.command(plan, 'call', { entryId: 'e5', override: true, reason: 'for the test' });
+  assert.ok(!o.error, o.error);
+  assert.match(band(plan), /^3 min late from service: \+30 s · .Car 5 to the line/);
+  const cfg = x().cfg,
+    show = { ...x(), cfg: { ...cfg, game: { ...cfg.game, service: { ...cfg.game.service, mode: 'show' } } } };
+  assert.equal(G.lateFor(show, 'e5', plan).counted, false);
+  assert.equal(G.lateFor({ ...x(), cfg: { ...cfg, game: { ...cfg.game, service: { ...cfg.game.service, mode: 'off' } } } }, 'e5', plan), null); // prettier-ignore
+  await s.stop();
+});
