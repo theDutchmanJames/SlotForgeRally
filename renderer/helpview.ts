@@ -24,99 +24,36 @@ const HelpViewLib = (function (root: any) {
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   const GROUPS: [string, string, string[]][] = [
+    ['start', 'Getting started', ['home', 'setupguide', 'firstnight', 'wrongnight', 'find']],
     [
-      'events',
-      'Race setups & events',
-      [
-        'home',
-        'practice',
-        'racingrules',
-        'setups',
-        'setupwords',
-        'types',
-        'distance',
-        'comparedist',
-        'heatraces',
-        'heatplan',
-        'rotation',
-        'teams',
-        'heatresults',
-        'heatfinals',
-        'totaltime'
-      ]
+      'setup',
+      'Rally Setup & rules',
+      ['rallies', 'rulebooks', 'rallyclasses', 'rallychampionships', 'racingrules', 'entries', 'groups', 'defaultrules', 'rallygame']
     ],
-    [
-      'systems',
-      'Race Systems',
-      [
-        'fuel',
-        'tyrewear',
-        'tyretemperature',
-        'customtyres',
-        'weather',
-        'damage',
-        'carfailures',
-        'penaltytiers',
-        'multiclass',
-        'classlabels',
-        'classpoints',
-        'virtualrivals',
-        'rivalracing',
-        'rallychampionships',
-        'championships',
-        'championshippoints',
-        'systemforms',
-        'systemformsmore'
-      ]
-    ],
-    ['widgets', 'Race screens & widgets', []],
-    ['audio', 'Audio & appearance', ['audio', 'audiobooth', 'ambient', 'audioconditions', 'audiocategories', 'audioevents', 'look']],
+    ['hall', 'Hall Control', ['hallcontrol', 'director', 'run', 'hallkeys', 'corrections']],
+    ['practice', 'Practice & my racing', ['practice', 'mybests', 'myruns', 'mygarage', 'mystats', 'stagelibrary']],
+    ['results', 'Results & records', ['results', 'scoring', 'recordbook', 'pastrallies', 'statistics', 'finalcheck']],
+    ['data', 'Stages, cars & drivers', ['database', 'stagetest', 'garage', 'drivers', 'teams', 'makers']],
+    ['widgets', 'Screens & widgets', []], // (every article that is in no other group)
+    ['audio', 'Sound & looks', ['audio', 'look', 'picturesets', 'audiobooth']],
     [
       'hardware',
       'Timing hardware',
-      [
-        'stagetiming',
-        'timingdesk',
-        'rallyboard',
-        'rallywiremega',
-        'rallywirenano',
-        'rallywireesp',
-        'rallysafety',
-        'hardware',
-        'interfacepages'
-      ]
-    ],
-    [
-      'results',
-      'Results & race control',
-      ['results', 'recordbook', 'statistics', 'mybests', 'myruns', 'mystats', 'start', 'screen', 'sectors', 'director', 'lanecards']
+      ['stagetiming', 'hardware', 'rallyboard', 'rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety']
     ],
     [
       'settings',
-      'Database & app settings',
-      [
-        'database',
-        'garage',
-        'mygarage',
-        'stagelibrary',
-        'sqlitestorage',
-        'sqlitebackups',
-        'sqliteperformance',
-        'settingsnavigation',
-        'find',
-        'copyandorder',
-        'scoring',
-        'performance',
-        'contentpacks',
-        'transfer'
-      ]
+      'App Settings & backups',
+      ['settingsnavigation', 'transfer', 'performance', 'contentpacks', 'plugindisplays', 'sqlitestorage', 'sqlitebackups']
     ],
-    ['network', 'Screens & network', ['livescreens', 'live', 'driverstats', 'network']]
+    ['network', 'Live screens & phones', ['livescreens', 'network', 'phonepages', 'directorphone']]
   ];
   // (2.4.0, SlotForgeRestyle.md "Help Desk") every page of the app and its article: the "?" beside the page title and Shift+F1 open it, and the article has
   // "Open <page>". [page key, article, the words of the button]; the first page of an article is the one it opens.
   const PAGE_LIST = [
     ['home', 'home', 'Open Home'],
+    ['hall', 'hallcontrol', 'Open Hall Control'],
+    ['results', 'results', 'Open Results'],
     ['rules', 'racingrules', 'Open Racing Rules'],
     ['live', 'livescreens', 'Open Live Screens'],
     ['practice', 'practice', 'Open Practice'],
@@ -125,51 +62,41 @@ const HelpViewLib = (function (root: any) {
     ['database/my-garage', 'mygarage', 'Open Garage'],
     ['database/my-stats', 'mystats', 'Open My statistics'],
     ['database/my-library', 'stagelibrary', 'Open Stage library'],
-    ['database/slotcars', 'garage', 'Open Cars'],
-    ['database/drivers', 'garage', 'Open Drivers'],
     ['database/tracks', 'database', 'Open Stages'],
+    ['database/stagetest', 'stagetest', 'Open Stage test'],
+    ['database/slotcars', 'garage', 'Open Cars'],
+    ['database/drivers', 'drivers', 'Open Drivers'],
     ['database/teams', 'teams', 'Open Teams'],
-    ['database/results', 'recordbook', 'Open Results and Records'],
-    ['database/stagetest', 'database', 'Open Stage test'],
-    ['database/raceclasses', 'database', 'Open Classes'],
-    ['database/makers', 'garage', 'Open Car make logos'],
+    ['database/raceclasses', 'rallyclasses', 'Open Classes'],
+    ['database/makers', 'makers', 'Open Car make logos'],
     ['database/records', 'recordbook', 'Open the Record Book'],
-    ['database/rallies', 'recordbook', 'Open Rally results'],
-    ['database/standings', 'recordbook', 'Open Championship standings'],
+    ['database/rallies', 'pastrallies', 'Open Rally results'],
+    ['database/standings', 'pastrallies', 'Open Championship standings'],
     ['database/statistics', 'statistics', 'Open Statistics'],
-    ['setup/setups', 'setups', 'Open Race Setups'],
     ['setup/rallies', 'rallies', 'Open Events'],
     ['setup/rulebooks', 'rulebooks', 'Open Rulebooks'],
     ['setup/classes', 'rallyclasses', 'Open Classes'],
-    ['setup/fuel', 'fuel', 'Open Fuel Systems'],
-    ['setup/penalties', 'penaltytiers', 'Open Penalty Systems'],
-    ['setup/damage', 'damage', 'Open Damage Systems'],
-    ['setup/tyrewear', 'tyrewear', 'Open Tyre Wear Systems'],
-    ['setup/weather', 'weather', 'Open Weather Systems'],
-    ['setup/rotation', 'rotation', 'Open Rotation Setups'],
     ['setup/championships', 'rallychampionships', 'Open Championships'],
-    ['setup/virtualrivals', 'virtualrivals', 'Open Virtual Rival Systems'],
-    ['setup/multiclass', 'multiclass', 'Open Multi-Class Systems'],
     ['custom/layouts', 'layouteditor', 'Open the Layout Editor'],
-    ['custom/rows', 'custom', 'Open the Leaderboard Editor'],
+    ['custom/rows', 'rowdesigns', 'Open the Leaderboard Editor'],
     ['custom/charts', 'charteditor', 'Open the Chart Editor'],
-    ['custom/widgets', 'widgetcomposer', 'Open the Widget Builder'],
-    ['custom/resultscreen', 'results', 'Open Race Results Screen'],
-    ['custom/results', 'results', 'Open Results Wall'],
+    ['custom/widgets', 'widgetworkshop', 'Open the Widget Builder'],
+    ['custom/resultscreen', 'rallyfinished', 'Open Rally Results Screen'],
+    ['custom/results', 'rallyfinished', 'Open Rally Results Screen'],
     ['custom/audio', 'audio', 'Open Audio sets'],
-    ['custom/images', 'look', 'Open Picture sets'],
+    ['custom/images', 'picturesets', 'Open Picture sets'],
     ['custom/pluginpages', 'plugindisplays', 'Open Plugin Pages & Tools'],
     ['settings/overview', 'settingsnavigation', 'Open the App Settings Overview'],
     ['settings/display', 'look', 'Open Display and units'],
     ['settings/theme', 'look', 'Open App Theme'],
     ['settings/home', 'look', 'Open Home and club'],
-    ['settings/hardware', 'hardware', 'Open Timing Hardware'],
+    ['settings/hardware', 'stagetiming', 'Open Timing Hardware'],
     ['settings/director', 'director', 'Open Rally Director'],
     ['settings/sharing', 'network', 'Open Share the rally'],
     ['settings/scoring', 'scoring', 'Open Scoring explained'],
     ['settings/transfer', 'transfer', 'Open Backups and storage'],
     ['settings/packs', 'contentpacks', 'Open Content Packs'],
-    ['settings/plugins', 'pluginrules', 'Open Plugins'],
+    ['settings/plugins', 'plugindisplays', 'Open Plugins'],
     ['settings/performance', 'performance', 'Open Performance'],
     ['settings/updates', 'settingsnavigation', 'Open Updates and help']
   ];
@@ -181,7 +108,7 @@ const HelpViewLib = (function (root: any) {
       [({ database: 'sub', setup: 'setupSub', custom: 'customSub', settings: 'settingsSub' } as Record<string, string>)[tab]]: sub
     };
   };
-  // a page as a key: "setup/fuel", "database/drivers", "rules"
+  // a page as a key: "setup/rulebooks", "database/drivers", "rules"
   const pageKey = (st: SF.HelpPageState | null | undefined) =>
     !st || !st.tab
       ? ''
@@ -197,13 +124,10 @@ const HelpViewLib = (function (root: any) {
   const topicOfPage = (st: SF.HelpPageState | null | undefined) => PAGE_HELP[pageKey(st)] || '';
   // Only these known destinations can navigate out of Help; articles never supply commands.
   const ROUTES = {
-    pluginrules: { tab: 'setup', setupSub: 'setups' },
-    plugindisplays: { tab: 'custom', customSub: 'pluginpages' },
-    layouts: { tab: 'custom', customSub: 'layouts' },
     'step-tracks': { tab: 'database', sub: 'tracks' },
     'step-drivers': { tab: 'database', sub: 'drivers' },
-    'step-setups': { tab: 'setup', setupSub: 'setups' },
-    'step-race': { tab: 'home' },
+    'step-events': { tab: 'setup', setupSub: 'rallies' },
+    'step-rally': { tab: 'home' },
     demo: { demo: 'yes' } // (the demo rally in Hall Control: SetupWizard.demo)
   };
   const ROUTE_LABEL: Record<string, string> = {};
@@ -212,31 +136,41 @@ const HelpViewLib = (function (root: any) {
     if (!(ROUTES as Record<string, Record<string, string>>)[id]) (ROUTES as Record<string, Record<string, string>>)[id] = routeOfKey(k);
     ROUTE_LABEL[id] = label;
   });
-  ROUTE_LABEL.pluginrules = 'Open Race Setups';
   // the groups on the Help home: an icon, a colour and what is in it
   const GROUP_LOOK: Record<string, string[]> = {
-    events: ['flag', 'blue', 'Home, race setups, kinds of session, heats, teams'],
-    systems: ['fuel', 'green', 'Fuel, tyres, weather, damage, penalties, classes, championships'],
-    widgets: ['screen', 'yellow', 'Layouts, leaderboard rows, charts, widgets and their looks'],
-    audio: ['say', 'purple', 'Calls, the commentary booth, sounds, themes and pictures'],
-    hardware: ['timing', 'red', 'The Timing Desk, Trackmate, SlotForge boards'],
-    results: ['star', 'orange', 'The record book, starting a race, the race screen, the Race Director'],
-    settings: ['database', 'teal', 'Drivers, cars, tracks, backups, import and export'],
-    network: ['users', 'grey', 'The Live Race, phones and tablets, a second screen']
+    start: ['flag', 'blue', 'Home, the setup guide, your first rally night, when something goes wrong'],
+    setup: ['rules', 'green', 'Events, entries, groups, rulebooks, classes, championships'],
+    hall: ['timing', 'red', 'Calling and starting cars, the keys, corrections'],
+    results: ['star', 'orange', 'Standings, the final check, scoring, records'],
+    data: ['database', 'teal', 'Your stages, cars, drivers, teams and logos'],
+    widgets: ['screen', 'yellow', 'Layouts, the widgets of a rally, charts and their looks'],
+    audio: ['say', 'purple', 'What the hall says, themes, pictures and the club logo'],
+    hardware: ['bolt', 'red', 'The Timing Desk, Rally boards and wiring, Trackmate, DS'],
+    settings: ['cog', 'grey', 'Backups, your data, packs, plugins, a slow computer'],
+    network: ['users', 'teal', 'TVs, stage-side clocks, phones and the Director on a phone']
   };
   const RELATED = {
-    laphighlights: ['laphighlightbehaviour', 'widgetstatecolours', 'widgetappearance'],
-    tyrewear: ['customtyres', 'tyretemperature'],
-    hardware: ['stagetiming', 'rallyboard'],
+    home: ['firstnight', 'setupguide'],
+    firstnight: ['rallies', 'hallcontrol', 'wrongnight'],
+    wrongnight: ['corrections', 'hallkeys', 'transfer'],
+    rallies: ['entries', 'groups', 'rulebooks'],
+    rulebooks: ['defaultrules', 'rallygame'],
+    hallcontrol: ['run', 'hallkeys', 'corrections', 'wrongnight'],
+    results: ['finalcheck', 'corrections', 'scoring'],
+    database: ['stagetest', 'stagetiming', 'defaultrules'],
+    custom: ['rallylayouts', 'rallywidgets'],
+    layouteditor: ['rallylayouts', 'rallywidgets', 'arranging', 'widgetappearance'],
+    laphighlights: ['widgetrules', 'widgetappearance'],
+    stagetiming: ['rallyboard', 'hardware'],
     rallyboard: ['rallywiremega', 'rallywirenano', 'rallywireesp', 'rallysafety'],
-    stagetiming: ['rallyboard'],
-    widgetcomposer: ['widgetfreecanvas', 'widgetcomposeroptions', 'widgetappearance']
+    livescreens: ['network', 'phonepages', 'rallylayouts'],
+    network: ['phonepages', 'directorphone', 'livescreens'],
+    phonepages: ['directorphone', 'network'],
+    directorphone: ['corrections', 'network'],
+    transfer: ['sqlitebackups', 'sqlitestorage'],
+    audio: ['audiobooth'],
+    widgetworkshop: ['widgetfreecanvas', 'widgetappearance']
   };
-  function fuelExample(tank: string | number, burn: string | number, rate: string | number) {
-    const v = [tank, burn, rate].map(x => (typeof x === 'string' && x.trim() === '' ? NaN : Number(x)));
-    if (v.some(x => !Number.isFinite(x) || x <= 0) || v[0] > 10000 || v[1] > 1000 || v[2] > 1000) return null;
-    return { laps: v[0] / v[1], seconds: v[0] / v[2] };
-  }
   function create(source: SF.HelpSource) {
     const topics = source.folders(),
       byId = new Map<string, SF.HelpFolder>(topics.map((t): [string, SF.HelpFolder] => [t.id, t]));
@@ -257,7 +191,7 @@ const HelpViewLib = (function (root: any) {
       key: normal(t.title + ' ' + t.note + ' ' + t.body + (t.id.startsWith('laphighlight') ? ' flash glow' : ''))
     }));
     const state: SF.HelpState = {
-      topic: 'help-home', // (2.4.0: the Help home; 'start-guide' is the first-race guide in full)
+      topic: 'help-home', // (2.4.0: the Help home; 'start-guide' is the first rally in full)
       drawer: false,
       page: '', // (the article of the page the drawer was opened on)
       progress: null,
@@ -265,8 +199,7 @@ const HelpViewLib = (function (root: any) {
       query: '',
       mobile: false,
       opened: new Set(),
-      articleOpened: new Set(),
-      fuel: { tank: 100, burn: 2, rate: 10 }
+      articleOpened: new Set()
     };
     function search(query: string) {
       const q = normal(String(query || '').slice(0, 200)),
@@ -299,7 +232,7 @@ const HelpViewLib = (function (root: any) {
         .map((id: string) => `<button class="btn" type="button" data-help-topic="${id}">${esc(byId.get(id)!.title)} →</button>`)
         .join('');
     function rail() {
-      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first race</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map((id: string) => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id)!.title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
+      return `<button type="button" class="help-topic help-start" data-help-topic="help-home"${state.topic === 'help-home' && !state.query ? ' aria-current="page"' : ''}>Help home</button><button type="button" class="help-topic help-start" data-help-topic="start-guide"${state.topic === 'start-guide' && !state.query ? ' aria-current="page"' : ''}>Start here · Your first rally</button><button class="btn help-browse" type="button" data-help-browse aria-expanded="${state.mobile}" aria-controls="help-groups">Browse help topics ▾</button><div id="help-groups" class="help-groups${state.mobile ? ' expanded' : ''}">${groups.map(g => `<details data-help-group="${g.id}"${state.opened.has(g.id) ? ' open' : ''}><summary>${esc(g.title)}<span class="help-count">${g.ids.length}</span></summary>${g.ids.map((id: string) => `<button type="button" class="help-topic" data-help-topic="${id}"${attr(id)}${state.topic === id && !state.query ? ' aria-current="page"' : ''}>${esc(byId.get(id)!.title)}</button>`).join('')}</details>`).join('')}</div><p class="help-offline">Available offline<br>${topics.length} topics · All themes</p>`;
     }
     // (2.4.0) over a form (state.locked) the drawer does not leave the page: no page buttons
     const route = (id: string, label: string) =>
@@ -318,34 +251,22 @@ const HelpViewLib = (function (root: any) {
       }
       if (state.topic === 'help-home') return homeHtml();
       if (state.topic === 'start-guide')
-        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('setups', 'Open Race Setups')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="hardware">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['fuel', 'widgetappearance', 'audio', 'laphighlights'])}</div>`;
+        return `<div class="help-crumb">Help / Start here</div>${source.WELCOME}<div class="help-actions">${route('rallies', 'Open Events')}${route('demo', 'Try the demo rally')}<button class="btn" type="button" data-help-topic="stagetiming">Connect timing hardware →</button></div><h4>What would you like to do next?</h4><div class="help-related">${links(['firstnight', 'wrongnight', 'defaultrules', 'rallylayouts'])}</div>`;
       const t = byId.get(state.topic)!,
         id = t.id,
         g = groupOf(id);
       let content = `<div class="help-plain"><b>In plain words</b><p>${esc(t.note)}.</p></div><div class="help-article-body">${t.body}</div>`;
-      if (id === 'fuel')
-        content = `<div class="help-plain"><b>In plain words</b><p>Cars use virtual fuel as they race. The tank size and consumption determine how far they can go; the refuel speed determines how long a stop takes.</p></div><h4>Try a base-fuel example</h4><div class="help-example"><div class="help-fields">${[
-          ['tank', 'Tank size · litres', 10000],
-          ['burn', 'Use per lap · litres', 1000],
-          ['rate', 'Refuel speed · litres/s', 1000]
-        ]
-          .map(
-            ([key, label, max]) =>
-              `<label>${label}<input type="number" data-help-fuel="${key}" min="0.1" max="${max}" step="0.1" value="${state.fuel[key]}"></label>`
-          )
-          .join(
-            ''
-          )}</div><div class="help-fuel-result" aria-live="polite">${fuelResult()}</div><p class="help-note">Learning example only. Race settings are not changed. Active modifiers can change actual consumption.</p></div>${state.drawer && state.page === 'fuel' ? '' : `<div class="help-actions">${route('fuel', 'Open Fuel Systems')}</div>`}${more(t, 'How the settings work together')}`;
       if (id === 'laphighlights')
-        content = `<div class="help-plain"><b>In plain words</b><p>A short inward glow shows that a lap registered. Green celebrates a personal best; purple celebrates a track record. You can change these colours.</p></div><h4>See the difference</h4><div class="help-example"><div class="help-lap-demo"><small>LAP TIME · LANE 1</small><strong>8.402</strong></div><div class="help-actions">${[
-          ['lap', 'Lap recorded'],
+        content = `<div class="help-plain"><b>In plain words</b><p>A short glow shows that a car passed a sensor. A finish that is a best, a record or a new lead has a colour of its own. You can change these colours.</p></div><h4>See the difference</h4><div class="help-example"><div class="help-lap-demo"><small>STAGE TIME · STAGE 1</small><strong>38.42</strong></div><div class="help-actions">${[
+          ['lap', 'A split'],
           ['pb', 'Personal best'],
-          ['record', 'Track record']
+          ['record', 'Stage best'],
+          ['max', 'Max time']
         ]
           .map(([key, label]) => `<button class="btn" type="button" data-help-flash="${key}">${label}</button>`)
           .join(
             ''
-          )}</div></div><h4>Where to change it</h4><p><b>Layout Editor → Widget appearance → Race states &amp; Lap Highlights</b> sets the layout defaults. Select a widget and open the same folder to override them.</p><div class="help-actions">${route('layouts', 'Open Layouts')}</div>${more(t, 'Colours, duration and per-widget settings')}`;
+          )}</div></div><h4>Where to change it</h4><p><b>Layout Editor → Widget appearance</b> sets it for the whole layout. For one widget: select it and open <b>Stage states → Stage highlights</b>.</p><div class="help-actions">${route('layouteditor', 'Open the Layout Editor')}</div>${more(t, 'Colours, duration and per-widget settings')}`;
       // (2.4.0) every article of a page opens it (not in the drawer opened on that page: you are there)
       if (
         (ROUTES as Record<string, Record<string, string>>)[id] &&
@@ -361,28 +282,33 @@ const HelpViewLib = (function (root: any) {
         x
           ? `<button type="button" class="help-step ${dir}" data-help-topic="${x}"><small>${dir === 'prev' ? '← Before' : 'Next →'}</small>${esc(byId.get(x)!.title)}</button>`
           : '<span></span>';
-      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(id === 'fuel' ? 'Fuel Systems' : t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as Record<string, string[]>)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
+      return `<article class="help-article"${attr(id)}><div class="help-crumb">Help / ${esc(g?.title)}</div><h3 tabindex="-1">${esc(t.title)}</h3>${state.drawer && state.page === id ? '<span class="help-here">About this page</span>' : ''}<p class="help-lead">${esc(t.note)}</p>${content}<h4>Related guides</h4><div class="help-related">${links((RELATED as Record<string, string[]>)[id] || g!.ids.filter((x: string) => x !== id).slice(0, 3))}</div><nav class="help-pager" aria-label="Before and next in ${esc(g!.title)}">${step(prev, 'prev')}${step(next, 'next')}</nav></article>`;
     }
-    // (2.4.0, SlotForgeRestyle.md "Help Desk") the Help home: your first race (ticked from your data), what you read lately, a tile per group
+    // (2.4.0, SlotForgeRestyle.md "Help Desk") the Help home: your first rally (ticked from your data), what you read lately, a tile per group
     function homeHtml() {
       const p = state.progress;
       const steps = [
-        ['step-tracks', 'Add your track', p && p.tracks, p ? plural(p.tracks, 'track') : 'Database → Tracks'],
+        ['step-tracks', 'Add your stages', p && p.stages, p ? plural(p.stages, 'stage') : 'Database → Stages'],
         [
           'step-drivers',
-          'A driver and a slotcar',
+          'Drivers and cars',
           p && p.drivers && p.cars,
-          p ? `${plural(p.drivers, 'driver')} · ${plural(p.cars, 'car')}` : 'Database → Drivers, Slotcars'
+          p ? `${plural(p.drivers, 'driver')} · ${plural(p.cars, 'car')}` : 'Database → Drivers, Cars'
         ],
-        ['step-setups', 'A race setup', p && p.setups, p ? plural(p.setups, 'setup') : 'Race Setup → Race Setups'],
-        ['step-race', 'Pick who drives and start', p && p.races, p && p.races ? plural(p.races, 'race') + ' run' : 'Home → Start a Race']
+        ['step-events', 'Make a rally', p && p.events, p ? plural(p.events, 'rally', 'rallies') : 'Rally Setup → Events'],
+        [
+          'step-rally',
+          'Check in and start',
+          p && p.driven,
+          p && p.driven ? plural(p.driven, 'rally', 'rallies') + ' run' : 'Home → Start the rally'
+        ]
       ];
       const done = p ? steps.filter(x => x[2]).length : 0,
         nextAt = p ? steps.findIndex(x => !x[2]) : -1;
       const recent = (source.recent ? source.recent() : []).filter((id: string) => byId.has(id)).slice(0, 6);
-      return `<div class="help-home"><section class="help-startcard"><span class="help-k">Start here${p ? ` · ${done} of 4 done` : ''}</span><h3 tabindex="-1">Your first race, step by step</h3>${
+      return `<div class="help-home"><section class="help-startcard"><span class="help-k">Start here${p ? ` · ${done} of 4 done` : ''}</span><h3 tabindex="-1">Your first rally, step by step</h3>${
         p
-          ? `<div class="help-progress" role="progressbar" aria-label="Your first race" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${done}"><span style="width:${done * 25}%"></span></div>`
+          ? `<div class="help-progress" role="progressbar" aria-label="Your first rally" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${done}"><span style="width:${done * 25}%"></span></div>`
           : ''
       }<ol class="help-steps">${steps
         .map(
@@ -399,7 +325,7 @@ const HelpViewLib = (function (root: any) {
         })
         .join('')}</div></div></div>`;
     }
-    const plural = (n: number, w: string) => `${n} ${n === 1 ? w : w + 's'}`;
+    const plural = (n: number, w: string, more = w + 's') => `${n} ${n === 1 ? w : more}`;
     // the typed words marked in a text (escaped)
     function marked(text: string, q: string) {
       const terms = String(q)
@@ -423,17 +349,10 @@ const HelpViewLib = (function (root: any) {
         start = Math.max(0, at - 45);
       return (start ? '…' : '') + text.slice(start, start + 190) + (text.length > start + 190 ? '…' : '');
     }
-    function fuelResult() {
-      const r = fuelExample(state.fuel.tank, state.fuel.burn, state.fuel.rate),
-        fmt = (n: number) => Number(n.toFixed(1)).toLocaleString();
-      return r
-        ? `<div><small>Base range · tank ÷ use</small><strong>${fmt(r.laps)} laps</strong></div><div><small>Empty to full · tank ÷ rate</small><strong>${fmt(r.seconds)} seconds</strong></div>`
-        : 'Enter a positive value within each field’s range.';
-    }
     function html() {
       if (state.drawer)
         return `<section class="help-hub help-drawer-in" aria-label="Help"><header class="help-dhead"><label class="help-search help-dsearch"><span class="help-k">Search Help</span><input type="search" data-help-search maxlength="200" placeholder="Search Help" value="${esc(state.query)}" aria-controls="help-reader"></label><button type="button" class="btn ghost sm" data-help-close aria-label="Close Help">Esc</button></header><div id="help-reader" class="help-reader">${reader()}</div><footer class="help-dfoot"><span><kbd>Shift F1</kbd> help for this page</span>${state.locked ? '' : '<button type="button" class="btn sm" data-help-full>Open in Help ↗</button>'}</footer></section>`;
-      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first lap to your own race experience.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “pit stop”, “tyres” or “flash”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
+      return `<section class="help-hub" aria-label="Help and Guides"><header class="help-header"><div class="help-heading"><h2>Help &amp; Guides</h2><p>From your first stage to the prize giving.</p></div><label class="help-search">Find an answer<input type="search" data-help-search maxlength="200" placeholder="Try “max time”, “re-run” or “backup”…" value="${esc(state.query)}" aria-controls="help-reader"></label></header><div class="help-shell"><nav class="help-rail" aria-label="Help topics">${rail()}</nav><div id="help-reader" class="help-reader">${reader()}</div></div></section>`;
     }
     function render(box: HTMLElement, options: SF.HelpRenderOptions = {}) {
       box.innerHTML = html();
@@ -507,12 +426,6 @@ const HelpViewLib = (function (root: any) {
           state.query = (e.target as HTMLInputElement).value.slice(0, 200);
           repaint();
         }
-        const key = (e.target as HTMLInputElement)?.dataset?.helpFuel;
-        if (['tank', 'burn', 'rate'].includes(key!)) {
-          state.fuel[key!] = (e.target as HTMLInputElement).value;
-          const result = box.querySelector('.help-fuel-result');
-          if (result) result.innerHTML = fuelResult();
-        }
       };
       box.onkeydown = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && (e.target as HTMLInputElement)?.hasAttribute?.('data-help-search')) {
@@ -522,7 +435,7 @@ const HelpViewLib = (function (root: any) {
         }
       };
       watch();
-      // (2.4.0) the figures of the first race come in later: the home is drawn again with them
+      // (2.4.0) the figures of the first rally come in later: the home is drawn again with them
       if (options.progress)
         Promise.resolve(options.progress)
           .then(p => {
@@ -534,7 +447,7 @@ const HelpViewLib = (function (root: any) {
     }
     return { html, render, search, groups, select, state };
   }
-  const api = { create, plain, normal, fuelExample, ROUTES, ROUTE_LABEL, PAGE_LIST, PAGE_HELP, pageKey, topicOfPage, GROUP_LOOK };
+  const api = { create, plain, normal, ROUTES, ROUTE_LABEL, PAGE_LIST, PAGE_HELP, pageKey, topicOfPage, GROUP_LOOK };
   root.HelpView = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

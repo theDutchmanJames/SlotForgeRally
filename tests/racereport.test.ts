@@ -118,5 +118,5 @@ test('the other prints have the same look: the heat list, the standings, the rac
   const rules = Report.rulesHtml({ title: 'Rules', html: '<h2>Safety</h2>' });
   assert.ok(rules.includes('<span class="rp-k">Racing rules</span>') && rules.includes('.body h2 {') && !rules.includes('SF-PDF-WORDMARK'), 'the rules are the club page: the head without the wordmark');
   const qr = Report.qrHtml({ title: 'Live', url: 'http://x', svg: '<svg></svg>', mono: true });
-  assert.ok(qr.includes('<span class="rp-k">Live race</span>') && qr.includes('class="qr-card"') && qr.includes('class="qr-steps"') && qr.includes('<body class="pdf-mono">'), 'the QR page: the code in a card, three steps, Monochrome');
+  assert.ok(qr.includes('<span class="rp-k">Live rally</span>') && qr.includes('class="qr-card"') && qr.includes('class="qr-steps"') && qr.includes('<body class="pdf-mono">'), 'the QR page: the code in a card, three steps, Monochrome');
 });

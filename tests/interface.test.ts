@@ -90,7 +90,9 @@ test('every word of the settings search is still on its page (a renamed setting 
     'Edit all weather system rules',
     'Create weather system'
   ]); // (put together from the name of the system while the page runs)
-  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+  // (Content Packs names the kinds of records as the schema does)
+  const kinds = new Set(Object.values(require('../schema.js') as Record<string, { plural?: string }>).map(x => x.plural));
+  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
     (e: SF.SettingsIndexEntry) => e.t
   );
   assert.deepEqual(missing, [], missing.join(' | '));
