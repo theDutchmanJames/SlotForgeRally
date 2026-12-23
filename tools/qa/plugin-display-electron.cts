@@ -236,16 +236,17 @@ async function go(win: Electron.BrowserWindow) {
 
   // ---- a page with plugins is got ready out of sight on the live window ----
   console.log('a page with plugins is got ready out of sight on the live window');
+  // (aria-hidden: the copy of a widget that is being got ready, which nobody sees)
   // (what is on the window in every frame: never nothing, never a page with a widget that is not drawn)
   await js(tv, `window.qaSeen=[];window.qaBad=[];const look=()=>{const on=[...document.querySelectorAll('.ls-page:not(.coming)')],coming=document.querySelector('.ls-page.coming'),
-      w=on.flatMap(p=>[...p.querySelectorAll('.lw')].filter(x=>/^rally-/.test(p.dataset.layout)||x.querySelector('.plugin-view'))),texts=w.map(x=>x.innerText.trim().replace(/\\s+/g,' ').slice(0,60)),now=performance.now();
+      w=on.flatMap(p=>[...p.querySelectorAll('.lw:not([aria-hidden])')].filter(x=>/^rally-/.test(p.dataset.layout)||x.querySelector('.plugin-view'))),texts=w.map(x=>x.innerText.trim().replace(/\\s+/g,' ').slice(0,60)),now=performance.now();
       if(on.length!==1)qaBad.push('pages on: '+on.length);if(!w.length||(!/^rally-/.test(on[0]?.dataset.layout)&&texts.some(t=>!t)))qaBad.push('a widget without text on '+on[0]?.dataset.layout+': '+JSON.stringify(texts));
       const key=[on[0]?.dataset.layout,coming?.dataset.layout||'',...texts.map(t=>t.replace(/\\d/g,'0'))].join('|'),last=qaSeen.at(-1);
       if(last?.key===key)last.to=now;else qaSeen.push({key,on:on[0]?.dataset.layout,coming:coming?.dataset.layout||'',texts,from:now,to:now});requestAnimationFrame(look)};look();`); // prettier-ignore
   const only = (x: object) => run(`await LiveHost.change(x=>{Object.assign(x.screens[0],${JSON.stringify({ playlist: false, stageLayout: false, ...x })});});`),
     on = (id: string) => until('the page ' + id + ' is on', () => js(tv, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]')&&!document.querySelector('.ls-page.coming');`)), // prettier-ignore
     // the letter size of every plugin widget on the page, as it is and after the window had another size
-    letters = (): Promise<number[]> => js(tv, `return [...document.querySelectorAll('.ls-page:not(.coming) .plugin-view')].map(x=>{const v=x.closest('.lw-val');if(!Frame.textFits(v))throw Error('Does not fit: '+x.innerText);return Math.round(parseFloat(getComputedStyle(x.querySelector('span')||x).fontSize)*10)/10});`); // prettier-ignore
+    letters = (): Promise<number[]> => js(tv, `return [...document.querySelectorAll('.ls-page:not(.coming) .lw:not([aria-hidden]) .plugin-view')].map(x=>{const v=x.closest('.lw-val');if(!Frame.textFits(v))throw Error('Does not fit: '+x.innerText);return Math.round(parseFloat(getComputedStyle(x.querySelector('span')||x).fontSize)*10)/10});`); // prettier-ignore
   const sizes = async (what: string) => {
     await wait(400);
     const had = await letters();
@@ -339,11 +340,8 @@ async function go(win: Electron.BrowserWindow) {
   const seen: { on: string; coming: string; texts: string[]; from: number; to: number }[] = await js(tv, 'return qaSeen;');
   for (const x of seen.filter(x => !/^rally-/.test(x.on)).slice(0, 60)) console.log('SEEN', x.on, x.coming && '(coming ' + x.coming + ')', Math.round(x.to - x.from) + ' ms', JSON.stringify(x.texts).slice(0, 200)); // prettier-ignore
   assert.deepEqual([...new Set((await js(tv, 'return qaBad;')) as string[])].slice(0, 5), [], 'always one whole page on the window');
-  // (the full widgets are over it, because a live window does not get a plugin widget ready in small parts as it does a rally widget: said, not hidden)
-  const full = (x: [string, number]) => x[0].startsWith('heavy');
-  for (const [what, ms] of limits.filter(full)) if (ms > 50) console.log(`OVER 50 MS: ${what} ${ms} ms`);
   assert.ok(
-    limits.every(x => full(x) || x[1] <= 50),
+    limits.every(x => x[1] <= 50),
     'no task of the live window works over 50 ms: ' + limits.map(x => x.join(' ')).join(', ')
   );
 

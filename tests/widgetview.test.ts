@@ -61,6 +61,12 @@ formatError=true;text='9.999';L.paint(nodes,{});assert.equal(nodes[0].last[0],'8
 formatError=false;now=2002;L.paint(nodes,{});assert.equal(nodes[0].last[0],'9.999');
 nodes.resize();assert.equal(callbacks.size,2);const oldNodes=nodes;
 nodes=L.build(host,layout,2);assert.equal(disconnected,2);assert.equal(callbacks.size,0);assert(oldNodes.disposed);
+// (a live window) the content a widget was got ready for is drawn, and the newest one after that
+nodes[0].hold={html:'held',color:colour};L.paint([nodes[0]],{});nodes[0].hold=null;assert.equal(nodes[0].last[0],'held');assert.equal(nodes[0].inputKey,null);
+L.paint([nodes[0]],{});assert.equal(nodes[0].last[0],text);
+// (and it is told of a new size instead of a fit in the next frame)
+const told: unknown[]=[],asked=L.build({style:{},appendChild(){}},layout,2,{onResize:(n: unknown)=>told.push(n)});
+asked[1].observer.fn();assert.equal(told[0],asked[1]);assert.equal(callbacks.size,0);asked.dispose();
 const savedCalls=calls;oldNodes.update({});oldNodes.resize();assert.equal(calls,savedCalls);assert.equal(callbacks.size,0);
 nodes.dispose();nodes.dispose();assert.equal(disconnected,created,'idempotent disposal releases every observer');
 delete (global as Record<string, unknown>).Widgets;

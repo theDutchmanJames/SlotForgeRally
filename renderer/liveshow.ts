@@ -98,20 +98,24 @@ const LiveShowLib = (function (root: any) {
     home?: boolean;
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
-  // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second
+  // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second.
+  // The large parts of a plugin's widget (its copy, the first look at it, the drawing: up to 20 ms for one that is full) each start a frame.
   const DRAW = 8,
     READY = 16;
   /** a widget of a window */
   interface One {
     list: [any]; // any: the mounted widget, in a list of its own as LiveCanvas.paint takes it
-    /** being got ready out of sight (RallyWidgets.prepare), for this drawing (without its digits: other digits have the same width) */
-    work: Generator<void, void, void> | null;
+    /** being got ready out of sight (RallyWidgets.prepare): with this content, in these fonts and this size of its box */
+    work: Generator<boolean | void, void, void> | null;
+    /** the next part of that work is a large one: it gets a frame of its own */
+    large: boolean;
+    out: any; // any: Timing.content's output, as the canvas takes it
     for: string;
     ready: boolean;
-    /** how often it was got ready since it was drawn: one that keeps changing is drawn as it is */
-    tries: number;
     fonts: number;
     drawn: boolean;
+    /** when it was drawn last: of those that wait, the one that waits longest is next */
+    at: number;
     /** the size of its box; whether the box may have another one now; whether it was drawn for another one */
     size: string;
     moved: boolean;
@@ -224,11 +228,13 @@ const LiveShowLib = (function (root: any) {
             ones: [...nodes].map((n: any): One => ({
               list: [n],
               work: null,
+              large: false,
+              out: null,
               for: '',
               ready: false,
-              tries: 0,
               fonts: 0,
               drawn: false,
+              at: 0,
               size: '',
               moved: true,
               resized: false
@@ -263,59 +269,67 @@ const LiveShowLib = (function (root: any) {
     }
     // One frame of a window. What only moves its clocks is drawn in every frame. A widget with another text has to be measured, and that can take
     // longer than a frame (see RallyWidgets.prepare): it is got ready in small parts, in what the frame has left, and keeps its old text until then.
-    // The same goes for a widget of which the box got another size. The times in it go on meanwhile (tick only writes text, it measures nothing).
+    // What is ready is drawn, also when there is newer text by then: that is next. So a text that changes all the time (a plugin's answers) skips to the
+    // newest, and never keeps the window busy. The same goes for a widget of which the box got another size. The times in it go on meanwhile (tick only writes text, it measures nothing).
     function draw(S: any, since: number) {
       // any: the state of Timing's canvas
-      const late: { one: One; html: string | null }[] = [],
+      const late: { one: One; out: any }[] = [], // any: Timing.content's output (null: a widget that is not got ready)
         fonts = Frame.fontEpoch?.() ?? 0;
       let did = false;
       const sizeOf = (one: One) => one.list[0].el.clientWidth + 'x' + one.list[0].el.clientHeight;
       const clocks = ({ list: [n] }: One) => {
         if (n.last && RallyWidgets.TYPES.has(n.w.type)) RallyWidgets.tick(n.val, S, n.last[0]);
       };
-      // (what a widget is got ready for: the same text in the same fonts and the same size)
-      const goal = (one: One, html: string) => `${fonts} ${one.size} ${plain(html)}`;
+      const plugin = (one: One) => PluginDisplay.TYPES.has(one.list[0].w.type);
+      // (other digits have the same width in a rally widget; what a plugin's widget may do with them is for Frame.fit to say)
+      const text = (one: One, html: string) => (plugin(one) ? html : plain(html));
       const more = (ms: number) => !did || performance.now() - since < ms;
-      const put = (one: One) => {
+      const put = (one: One, hold: any = null) => {
+        // any: the content it was got ready for, when there is newer content by now
         const n = one.list[0];
         one.work?.return();
         if (one.resized) n.last = n.inputKey = null; // (the canvas fits a widget again when it draws it again)
         one.resized = false;
+        n.hold = hold;
         LiveCanvas.paint(one.list, S);
-        Object.assign(one, { work: null, ready: false, tries: 0, fonts, drawn: true });
+        n.hold = null;
+        if (hold) clocks(one); // (its times are those of now)
+        Object.assign(one, { work: null, out: null, ready: false, fonts, drawn: true, at: since });
       };
       for (const one of page!.ones) {
         if (one.moved) {
           const size = sizeOf(one);
           one.moved = false;
           if (size !== one.size) {
-            // (another size: what was got ready for the old one is of no use, and it is not a widget that keeps changing its text)
-            one.work?.return();
-            Object.assign(one, { size, work: null, ready: false, tries: 0, resized: one.drawn });
+            Object.assign(one, { size, resized: one.drawn });
           }
         }
         const n = one.list[0],
-          rally = RallyWidgets.TYPES.has(n.w.type);
-        const html = rally ? String(Timing.content(n.w, S).html) : null;
-        if (n.last && !one.resized && one.fonts === fonts && (html === null || plain(html) === plain(n.last[0]))) put(one);
-        else late.push({ one, html });
+          out = RallyWidgets.TYPES.has(n.w.type) || plugin(one) ? Timing.content(n.w, S) : null;
+        if (n.last && !one.resized && one.fonts === fonts && (!out || text(one, out.html) === text(one, n.last[0])))
+          put(one, plugin(one) ? out : null);
+        else late.push({ one, out });
       }
-      // (the one that was begun first, then what is not on the page yet, then the others: all of them when a font has loaded)
+      // (the one that was begun first, then what is not on the page yet, then the others, the longest wait first: all of them when a font has loaded)
       const rank = (x: One) => (x.work || x.ready ? 0 : x.drawn ? 2 : 1);
       const left = new Set(late.map(x => x.one)); // (not drawn in this frame)
-      late.sort((a, b) => rank(a.one) - rank(b.one));
-      for (const { one, html } of late) {
+      late.sort((a, b) => rank(a.one) - rank(b.one) || (a.one.drawn ? a.one.at - b.one.at : 0));
+      for (const { one, out } of late) {
         if (!more(READY)) break;
-        while (html && more(READY) && (one.work || !(one.ready && one.for === goal(one, html)))) {
-          if (!one.work) {
-            if (one.tries++ > 4) break;
-            Object.assign(one, { work: RallyWidgets.prepare(one.list[0], html), for: goal(one, html), ready: false });
+        // (what was got ready in other fonts or for another size is of no use)
+        const goal = `${fonts} ${one.size}`;
+        while (out && more(one.large || (!one.work && plugin(one)) ? 0 : READY) && !(one.ready && one.for === goal)) {
+          if (!one.work || one.for !== goal) {
+            one.work?.return();
+            Object.assign(one, { work: RallyWidgets.prepare(one.list[0], out.html, out), out, for: goal, ready: false, large: false });
           }
           did = true;
-          if (one.work!.next().done) Object.assign(one, { work: null, ready: true });
+          const part = one.work!.next();
+          one.large = part.value === true;
+          if (part.done) Object.assign(one, { work: null, ready: true });
         }
-        if (one.work || !more(DRAW)) break;
-        put(one);
+        if ((out && !(one.ready && one.for === goal)) || !more(plugin(one) ? 0 : DRAW)) break;
+        put(one, out && text(one, one.out.html) !== text(one, out.html) ? one.out : null);
         left.delete(one);
         did = true;
       }
@@ -329,10 +343,10 @@ const LiveShowLib = (function (root: any) {
         return;
       }
       if (!before) return;
-      // (the page that is still on: its clocks go on. What is no widget of a rally is drawn, but not when a font has loaded: the canvas would measure it again)
+      // (the page that is still on: its clocks go on, and a plugin's widget keeps its text. What is no widget of a rally is drawn, but not when a font has loaded: the canvas would measure it again)
       for (const one of before.ones) {
         if (RallyWidgets.TYPES.has(one.list[0].w.type)) clocks(one);
-        else if (one.fonts === fonts && one.list[0].last) LiveCanvas.paint(one.list, { ...S, ...before.look });
+        else if (!plugin(one) && one.fonts === fonts && one.list[0].last) LiveCanvas.paint(one.list, { ...S, ...before.look });
       }
     }
     const loop = () => {
