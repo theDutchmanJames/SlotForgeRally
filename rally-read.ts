@@ -271,7 +271,20 @@ function setupRename(v: unknown): { saveKey: string; carId: string; from: string
 
 // ---- the reads ----
 const badRead = () => fail('RALLY_INVALID', 'Invalid rally request.');
-const READS = ['events', 'event', 'standingsInput', 'matrixInput', 'records', 'bests', 'counts', 'runs', 'run', 'checkpoint', 'home', 'held'];
+const READS = [
+  'events',
+  'event',
+  'standingsInput',
+  'matrixInput',
+  'records',
+  'bests',
+  'counts',
+  'runs',
+  'run',
+  'checkpoint',
+  'home',
+  'held'
+];
 function filters(v: unknown, keys: string[]): Obj {
   if (v === undefined || v === null) return {};
   if (!isObj(v) || Object.keys(v).some(k => !keys.includes(k))) throw badRead();
@@ -279,7 +292,7 @@ function filters(v: unknown, keys: string[]): Obj {
   for (const k of keys) {
     const x = v[k];
     if (x === undefined) continue;
-    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top') {
+    if (k === 'history' || k === 'raw' || k === 'points' || k === 'top' || k === 'kept') {
       if (typeof x !== 'boolean') throw badRead();
     } else if (k === 'context') {
       if (x !== 'event' && x !== 'practice') throw badRead();
@@ -310,7 +323,7 @@ function request(kind: unknown, args: unknown[]): { kind: string; id?: string; r
     case 'records':
       return { kind, o: filters(args[0], ['stageId', 'classId', 'history']) };
     case 'bests':
-      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'crews', 'top']) };
+      return { kind, o: filters(args[0], ['context', 'driverId', 'carId', 'stageId', 'crews', 'top', 'kept']) };
     case 'counts':
       return { kind, o: filters(args[0], []) };
     case 'runs':
