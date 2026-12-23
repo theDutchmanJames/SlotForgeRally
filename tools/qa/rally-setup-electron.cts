@@ -271,6 +271,26 @@ if (!process.versions.electron) {
         await click('[data-do="close"]');
         await run(`await RallyResults.open({eventId:'winter-3',page:'championship'});await new Promise(r=>setTimeout(r,900));`);
         await has('Winter Series 2026–27', '70', '67', '51', 'PS +3');
+        // ---- a changed championship is stored, the wizard opens from Find, and the rally starts ----
+        await run(`await RallySetup.open({sub:'championships',champId:(await api.list('championships'))[0].id});`);
+        await click('[data-do="champ-edit"]');
+        await click('[data-do="ok"]');
+        await closed();
+        await has('Standings', '70');
+        await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
+        await has('New rally', 'Step 1 of 5');
+        await click('[data-do="close"]');
+        await closed();
+        await run(`await RallySetup.open({eventId:${q(id)}});await new Promise(r=>setTimeout(r,600));`);
+        await click('[data-do="start"]');
+        await wait(1200);
+        if (await run(`return !!document.querySelector('dialog.appdlg[open]');`)) await ok();
+        await until(() => run(`return state.tab==='hall';`), 'Hall Control opens');
+        await run(`await RallySetup.open({eventId:${q(id)},page:'groups'});await new Promise(r=>setTimeout(r,800));`);
+        await has('Groups & rotation', 'Group A');
+        await run(`await RallySetup.open({eventId:${q(id)}});await new Promise(r=>setTimeout(r,800));`);
+        await has('Spring Stages', 'To the stages');
+        await shots('12-dashboard-started');
         assert.deepEqual(errors, [], 'no errors on the console');
         console.log('RALLY SETUP PASS');
         clearTimeout(timer);
