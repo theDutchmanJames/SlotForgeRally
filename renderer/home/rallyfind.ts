@@ -143,7 +143,7 @@ const RallyFindLib = (function (root: any) {
     { id: 'sensors', t: 'Sensor test', w: 'Timing', icon: 'check', sub: 'every input of every stage', words: ['test the sensors', 'beam'] },
     { id: 'newrally', t: 'New rally', w: 'Home', icon: 'plus', words: ['add a rally', 'event', 'plan'] },
     { id: 'demo', t: 'Demo rally', w: 'Home', icon: 'flag', sub: 'on the virtual hall, no hardware', words: ['virtual', 'try', 'start'] },
-    { id: 'practice', t: 'Practice run', w: 'Home', icon: 'timing', words: ['training', 'warm-up'] }
+    { id: 'practice', t: 'Practice run', w: 'Home', icon: 'timing', words: ['training', 'warm-up', 'practise', 'ghost', 'solo'] }
   ];
 
   const api = { entries, facts, pages, actions };

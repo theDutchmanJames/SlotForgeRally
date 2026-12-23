@@ -376,7 +376,6 @@ const MainBar = (() => {
     // the things to do: the first three as before, and more
     const actions = () => {
       return [
-        { id: 'practice', t: 'Practise a stage', w: 'Home', icon: 'timing', words: ['practice', 'practise', 'ghost', 'solo'] },
         ...RallyFind.actions(HomePage.now()),
         { id: 'live', t: 'Open the live screens', w: 'Live screens', icon: 'screen' },
         { id: 'backup', t: 'Back up now', w: 'Backups', icon: 'shield', sub: lastBackup },
@@ -736,7 +735,6 @@ const MainBar = (() => {
     const doIt = async (id: string) => {
       if (['start', 'sensors', 'newrally', 'demo', 'practice'].includes(id)) return (await leave()) && HomePage.find(id);
       if (id === 'live') return api.liveOpen && api.liveOpen();
-      if (id === 'practice') return (await leave()) && PracticeRun.start();
       if (id === 'help') {
         if (!(await leave())) return;
         state.tab = 'settings';
