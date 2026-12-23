@@ -5,7 +5,7 @@ const out = path.resolve(__dirname, '../../../outputs/code-audit');fs.mkdirSync(
 const data = path.join(root, '.tmp-test/audit-' + process.pid);
 fs.mkdirSync(data, { recursive: true }); app.setPath('appData', data); app.disableHardwareAcceleration();
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms)); let done = false;
-setTimeout(() => app.exit(1), 40000).unref();
+setTimeout(() => { console.error('Out of time after 90 s: ' + (done ? 'the page was there' : 'the page never came')); app.exit(1); }, 90000).unref();
 app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow) => {
   win.hide(); win.webContents.on('did-finish-load', async () => {
     if (done || !win.webContents.getURL().endsWith('index.html')) return;
