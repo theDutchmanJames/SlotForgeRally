@@ -30,7 +30,7 @@ function fitEach(ed: SF.LayoutEditing, list: HTMLElement[]) {
   for (const el of list) {
     const w = ed.draft.widgets[Number(el.dataset.i)],
       val = el.querySelector(':scope > .lw-val');
-    if (!w || !val || notInRally(Widgets.def(w.type), w)) continue;
+    if (!w || !val || notInRally(Widgets.def(w.type))) continue;
     if (w.opt?.composition || w.type === 'racechart')
       val.innerHTML = previewOf(Widgets.def(w.type), {
         ...w,
@@ -783,6 +783,9 @@ async function renderImageSets(box: HTMLElement) {
     (Array.isArray(r.images) ? r.images : Object.values(r.images || {})).filter((x: string) => typeof x === 'string' && x).slice(0, 6);
   box.innerHTML =
     `<div class="row"><button class="btn primary" id="newset"${sets.length ? '' : ' hidden'}>＋ New picture set</button></div>` +
+    (rallySets()
+      ? '<p class="muted ps-where">Live screens show the pictures of a set. Phones and browsers show the pictures of the Database.</p>'
+      : '') +
     (sets.length
       ? `<div class="lgrid">${sets
           .map((r: SF.ImageSet) => {
@@ -1487,13 +1490,9 @@ function editorPreviewContext(ed: SF.LayoutEditing) {
   };
 }
 // a widget of a lap race in a layout that was saved before: a box with its name, which can be taken out like any widget (saving never drops it by itself)
-// (also a chart whose design is the Live Track of a lap race: that is seen by the widget itself, not by its kind)
-const goneChart = (w?: SF.Widget) => !!w && RallyAdapt.gone(w, state.editing?.chartDesigns);
-const notInRally = (def?: SF.WidgetKind, w?: SF.Widget) =>
-  !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && (def.palette === false || goneChart(w));
+const notInRally = (def?: SF.WidgetKind) => !!def && typeof RallyAdapt !== 'undefined' && RallyAdapt.registered() && def.palette === false;
 function previewOf(def: SF.WidgetKind, w: SF.Widget) {
-  if (notInRally(def, w))
-    return `<span class="lw-gone"><b>${esc(goneChart(w) ? 'Live Track' : def.label)}</b><small>not in Rally</small></span>`;
+  if (notInRally(def)) return `<span class="lw-gone"><b>${esc(def.label)}</b><small>not in Rally</small></span>`;
   return Widgets.sampleOf(def, w.lane, {
     ...w,
     ...(state.editing?.draft?.kind === 'row' ? { rowCell: true } : {}),

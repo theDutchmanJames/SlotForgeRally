@@ -1,6 +1,4 @@
-// Separate saved chart designs; Layout Editor only places and links widgets. The previews draw the sample rally. A design of the lap race with the style
-// Live Track stays in the list, with the words "not in Rally": it can get another style, or be deleted.
-const CHART_GONE = '<span class="lchart-icon"><b>Live Track</b><small>not in Rally</small></span>';
+// Separate saved chart designs; Layout Editor only places and links widgets. The previews draw the sample rally.
 let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTheme, narrow }
   chartClasses: SF.RaceClass[] = [], // (the classes of the club, for "One class")
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
@@ -12,7 +10,7 @@ async function renderChartEditor(box: HTMLElement) {
   // (2.4.0) every design is a card with a small version of the chart, drawn from the sample rally (at 640 × 360 and scaled to the card)
   const valueOf = (d: ReturnType<typeof ChartWidgets.clean>) =>
     d.style === 'track'
-      ? 'Only for a lap race'
+      ? 'The car on its stage, by the splits'
       : d.style === 'position'
         ? 'Places in the standings'
         : ['box', 'hist', 'heat'].includes(d.style)
@@ -42,10 +40,6 @@ async function renderChartEditor(box: HTMLElement) {
       const el = box.querySelector(`[data-chart-preview="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(r.id) : r.id}"]`);
       if (!el) return;
       const d = ChartWidgets.clean(r);
-      if (d.style === 'track') {
-        el.innerHTML = CHART_GONE;
-        return;
-      }
       try {
         el.innerHTML = `<div class="lchart-stage">${ChartWidgets.sample(d, 640, 360)}</div>`;
         const stage = el.firstChild,
@@ -122,12 +116,10 @@ function renderChartForm(box: HTMLElement) {
     tools:
       pbGroup(
         'Kind',
-        `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.filter(x => x[0] !== 'track')
-          .map(
-            ([v, label]) =>
-              `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`
-          )
-          .join('')}</span>`
+        `<span class="seg chart-style-choices" role="group" aria-label="Kind of chart">${ChartWidgets.STYLES.map(
+          ([v, label]) =>
+            `<button type="button" class="btn${v === d.style ? ' on' : ''}" data-chart-style="${v}" aria-pressed="${v === d.style}">${label}</button>`
+        ).join('')}</span>`
       ) +
       `<div class="pb-grp end"><label class="pb-tool pb-toggle" title="See how the chart looks in a narrow widget"><input type="checkbox" id="chart-narrow"${ed.narrow ? ' checked' : ''}>${pbIcon('screen')}<span>Narrow widget</span></label></div>`
   })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">The sample rally</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
@@ -170,7 +162,31 @@ function renderChartForm(box: HTMLElement) {
         ['slot', 'After each slot'],
         ['stage', 'After each stage']
       ]
-    )}<p class="muted">The place in the standings, with the first place at the top. A correction or a penalty changes the past places too. After each slot: also while the groups have run different stages; those lines are dashed. After each stage: only once every car has run it.</p></div>`,
+    )}<p class="muted">The place in the standings, with the first place at the top. A correction or a penalty changes the past places too. After each slot: also while the groups have run different stages; those lines are dashed. After each stage: only once every car has run it.</p></div><div id="chart-track-options">${select(
+      'trackStage',
+      'Stage',
+      [
+        ['all', 'All stages'],
+        ['screen', 'The stage of the screen'],
+        ...Array.from({ length: Math.max(12, Number(d.trackStage) || 0) }, (_, i) => [String(i + 1), 'Stage ' + (i + 1)])
+      ]
+    )}<div id="chart-track-empty">${toggle('empty', 'Also stages without a car')}</div>${select('drawing', 'Drawing', [
+      ['road', 'A road'],
+      ['line', 'A straight line']
+    ])}<p class="muted">The app does not know the real shape of a stage. The road shows its kind: a sprint, a loop or a crossover. A small chart always draws lines.</p>${select(
+      'pace',
+      'Between two timing points',
+      [
+        ['median', 'At the middle pace of the runs before'],
+        ['average', 'At the average pace of the runs before'],
+        ['track', 'At the pace of the best run'],
+        ['last', 'At the pace of the last run']
+      ]
+    )}${select('motion', 'Movement', [
+      ['10', 'Smooth'],
+      ['4', 'Calm (four steps a second)'],
+      ['0', 'Only at the timing points']
+    ])}${toggle('labels', 'Running time')}${toggle('legend', 'Line that explains the chart')}<p class="muted">The place is certain at every timing point. Before the first run on a stage the car waits at each of them.</p></div>`,
     true
   )}${folder(
     'History',
@@ -213,16 +229,18 @@ function renderChartForm(box: HTMLElement) {
     if (typeof WidgetThemes !== 'undefined') WidgetThemes.apply(preview, cw, TL);
     const frame = preview.closest('.chart-preview-frame') as HTMLElement | null;
     if (frame) frame.style.background = (theme && WidgetThemes.TOKENS[theme]?.page) || '';
-    preview.innerHTML = ed.draft.style === 'track' ? CHART_GONE : ChartWidgets.sample(ed.draft, preview.clientWidth - 24, preview.clientHeight - 24); // prettier-ignore
+    preview.innerHTML = ChartWidgets.sample(ed.draft, preview.clientWidth - 24, preview.clientHeight - 24); // prettier-ignore
   };
   const refresh = () => {
     const q = (id: string) => box.querySelector('#chart-' + id),
       style = ed.draft.style,
       bars = style === 'bars',
       extra = ['track', 'box', 'hist', 'position', 'heat'].includes(style);
-    for (const k of ['box', 'hist', 'position', 'heat']) q(k + '-options').hidden = style !== k;
+    for (const k of ['box', 'hist', 'position', 'heat', 'track']) q(k + '-options').hidden = style !== k;
     q('metric').hidden = extra || (style === 'delta' && ed.draft.reference !== 'manual');
-    q('box-options').closest('details').hidden = !extra || style === 'track';
+    q('box-options').closest('details').hidden = !extra;
+    q('track-empty').hidden = ed.draft.trackStage !== 'all';
+    for (const k of ['history', 'thickness']) box.querySelector(`[data-chart-field="${k}"]`).closest('details').hidden = style === 'track';
     for (const k of ['points', 'patterns']) box.querySelector(`[data-chart-field="${k}"]`).closest('label').hidden = extra;
     box.querySelector('[data-chart-field="excluded"]').closest('label').hidden = !['trend', 'delta'].includes(style);
     box.querySelector('[data-chart-field="reference"]').closest('details').hidden = extra;
@@ -231,9 +249,12 @@ function renderChartForm(box: HTMLElement) {
     q('placein').hidden = style !== 'position';
     q('group').hidden = which !== 'group';
     q('numbers').hidden = which !== 'hand';
-    q('count').hidden = !ChartWidgets.counted(which);
-    q('lanes').hidden = ed.draft.drivers !== 'selected';
-    q('one').hidden = ed.draft.drivers !== 'one';
+    q('count').hidden = !ChartWidgets.counted(which) || style === 'track';
+    q('lanes').hidden = ed.draft.drivers !== 'selected' || style === 'track';
+    // (Live Track is about the cars on the stages: a place in the standings is no choice there)
+    for (const o of box.querySelectorAll('[data-chart-field="drivers"] option'))
+      o.hidden = style === 'track' && ['selected', 'one', 'stage'].includes(o.value);
+    q('one').hidden = ed.draft.drivers !== 'one' || style === 'track';
     q('aggregate').hidden = extra || !['average', 'median'].includes(ed.draft.metric);
     q('window').hidden = ed.draft.aggregate !== 'rolling';
     q('manual').hidden = ed.draft.reference !== 'manual';
@@ -273,7 +294,7 @@ function renderChartForm(box: HTMLElement) {
       };
     q('words').textContent =
       style === 'track'
-        ? 'Live Track needs the laps of a lap race: it is not in Rally. Choose another kind of chart, or delete this design.'
+        ? `Shows where the car is on ${ed.draft.trackStage === 'all' ? 'every stage' : ed.draft.trackStage === 'screen' ? 'the stage of the screen' : 'stage ' + ed.draft.trackStage}. It is certain at every timing point, and an estimate in between. A chart never changes a result.`
         : `For ${who}: ${what[style] || (style === 'delta' && ed.draft.reference !== 'manual' ? 'the gap to the best time of each stage' : ChartWidgets.METRICS.find(x => x[0] === ed.draft.metric)![1].replace(/^./, c => c.toLowerCase()))}. A chart never changes a result.`;
     paint();
   };

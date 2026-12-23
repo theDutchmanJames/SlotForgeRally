@@ -130,7 +130,8 @@ const RallyAdaptLib = (function (root: any) {
       what = w.opt?.what || 'time',
       f = S.rally!,
       dp = w.opt?.dp ? Number(w.opt.dp) : undefined,
-      key = { time: 'time', left: 'timeleft', lap: 'laptime', day: 'timeofday', event: 'elapsed', slot: 'slotleft' }[what as string] || 'time';
+      key =
+        { time: 'time', left: 'timeleft', lap: 'laptime', day: 'timeofday', event: 'elapsed', slot: 'slotleft' }[what as string] || 'time';
     const how = { ...f.timing, ...(dp ? { dp } : {}) },
       words = v[key] === null && what === 'time' && s ? V.text({ timing: how }, 'time', 0) : V.text({ timing: how }, key, v[key]) || V.DASH;
     const st = !s ? 'ready' : s.state === 'Countdown' ? 'countdown' : FLAG[s.state] === 'yellow' ? 'yellow' : FLAG[s.state];
@@ -216,7 +217,9 @@ const RallyAdaptLib = (function (root: any) {
         // (a driver without a picture of their own: one of the set, by the number of the car, else the first letter)
         const set = Object.values((o.laneAvatars || {}) as Record<string, string>).filter(Boolean),
           stand = c && set.length ? set[(Math.max(1, c.no) - 1) % set.length] : '';
-        return { html: !c ? '' : c.avatar || stand ? W.avatarHtml(c.avatar || stand, o) : `<span class="av">${esc(c.name[0] || '?')}</span>` };
+        return {
+          html: !c ? '' : c.avatar || stand ? W.avatarHtml(c.avatar || stand, o) : `<span class="av">${esc(c.name[0] || '?')}</span>`
+        };
       }
       case 'driverflag':
         return { html: c?.flag ? `<span class="fi fi-${esc(c.flag.toLowerCase())}"></span>` : '' };
@@ -282,8 +285,8 @@ const RallyAdaptLib = (function (root: any) {
       case 'racechart': {
         const C = node ? require!('./chartwidgets.js') : root.ChartWidgets,
           d = (S.chartDesigns || []).find((x: SF.ChartDesign) => x.id === w.opt?.chartDesign);
-        if (gone(w, S.chartDesigns)) return S.preview ? { html: GONE } : { html: '', gone: true };
         if (!d) return C.content(w, chartState(S));
+        if (d.style === 'track') return (node ? require!('./stagetrack.js') : root.StageTrack).content(cleaned(withOwn(d, w.opt)), S, w.chartSize, Wd().showTitleOf(w)); // prettier-ignore
         const c = chartOf(withOwn(d, w.opt), S);
         return C.content({ ...w, opt: { ...w.opt, chartDesign: c.design.id } }, { ...c.state, chartDesigns: [c.design] });
       }
@@ -302,10 +305,12 @@ const RallyAdaptLib = (function (root: any) {
   const DEFAULT = { stage: '{carno} {name}  {time}', event: '{event}' };
   const escaped = (f: SF.RallyFrame, v: any) => Object.fromEntries(Object.entries(V.texts(f, v)).map(([k, x]) => [k, RW().esc(x)])); // any: the values of a widget
   // ---- charts ----
-  const GONE = '<span class="lw-gone"><b>Live Track</b><small>not in Rally</small></span>';
-  /** a widget that only a lap race could draw, by its settings: a chart with a Live Track design. An editor shows "not in Rally", a screen nothing */
-  const gone = (w: { type?: string; opt?: Record<string, unknown> }, designs?: readonly SF.ChartDesign[]) =>
-    w.type === 'racechart' && (designs || []).find(x => x.id === w.opt?.chartDesign)?.style === 'track';
+  const clean = new WeakMap<object, Record<string, unknown>>();
+  function cleaned(d: SF.ChartDesign): Record<string, unknown> {
+    let x = clean.get(d);
+    if (!x) clean.set(d, (x = (node ? require!('./chartwidgets.js') : root.ChartWidgets).clean(d)));
+    return x!;
+  }
   // What a design draws in a rally. A Delta Trend compares with one lap time for the whole race; the stages of a rally each have their own best time, so it
   // shows the gap to the stage best. The target, the record and the personal best of a track are no line here either: only a time of its own is.
   // (kept per design, so the chart is not built again on every tick; the Chart Editor changes its draft and asks for a fresh one)
@@ -480,7 +485,7 @@ const RallyAdaptLib = (function (root: any) {
     const C = root.ChartWidgets;
     if (C) {
       const metric: Record<string, string> = { lap: 'Stage time', best: 'Best stage time so far', average: 'Average stage time', median: 'Median stage time' }, // prettier-ignore
-        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position History', heat: 'Stage Heatmap', track: 'Live Track (not in Rally)' }; // prettier-ignore
+        style: Record<string, string> = { trend: 'Stage Times', bars: 'Driver Comparison', delta: 'Delta Trend', box: 'Spread of the Stage Times', hist: 'Distribution', position: 'Position History', heat: 'Stage Heatmap', track: 'Live Track' }; // prettier-ignore
       C.METRICS.forEach((m: string[]) => (m[1] = metric[m[0]] || m[1]));
       C.METRICS.push(['gap', 'Gap to the stage best'], ['total', 'Gap to the leader after each stage']);
       C.STYLES.forEach((s: string[]) => (s[1] = style[s[0]] || s[1]));
@@ -516,7 +521,7 @@ const RallyAdaptLib = (function (root: any) {
     return x && key === 'speed' ? { ...x, unit: V.speedUnit() } : x; // (the one value with a unit that App Settings chooses)
   };
 
-  const api = { KINDS, STAGE, VALUE, FOLDERS, DEFAULT, values, content, rows, rowDesign, chartState, chartOf, gone, FLASHES, event, highlight, register, registered: () => done, spec }; // prettier-ignore
+  const api = { KINDS, STAGE, VALUE, FOLDERS, DEFAULT, values, content, rows, rowDesign, chartState, chartOf, FLASHES, event, highlight, register, registered: () => done, spec }; // prettier-ignore
   root.RallyAdapt = api;
   if (node) module!.exports = api;
   else if (root.Widgets) register(root.Widgets);

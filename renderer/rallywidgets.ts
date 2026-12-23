@@ -1896,7 +1896,13 @@ const RallyWidgetsLib = (function (root: any) {
     sample,
     sampleState,
     esc,
-    THEME
+    hex,
+    THEME,
+    // (for Live Track, stagetrack.ts: it adds the shape of a car on its road)
+    SHAPE,
+    stateWord,
+    clock: (f: Frame, s: Stage, now: number) => LIVE.clock(f, s, now, ''),
+    gap: (f: Frame, us: number) => minus(U.fmtGap(us, f.timing))
   };
   root.RallyWidgets = api;
   if (node) module!.exports = api;
