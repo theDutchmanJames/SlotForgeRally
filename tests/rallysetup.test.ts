@@ -77,7 +77,7 @@ test('the round of the championship: the one planned for the date, else somebody
   // three rounds: 1 has its rally, 2 is planned for 22 December, 3 for 9 January
   const rounds = [{ name: 'One', date: '2026-12-01', event: 'x' }, { name: 'Two', date: '2026-12-22' }, { name: 'Three', date: '2027-01-09' }, { name: 'Four', date: '2026-11-01', scores: [{ driver: 'a', points: 5 }] }], // prettier-ignore
     own = { ...lists, championships: [{ id: 'c', name: 'Club season', rulebook: 'winter-series', rounds }] },
-    d = { ...Wiz.fresh(own, WALL), champ: 'c', name: 'Night 2' };
+    d = { ...Wiz.withChamp(Wiz.fresh(own, WALL), 'c', own), name: 'Night 2' };
   const at = (more: object) => (({ at, ask }) => [at, ask])(Wiz.roundOf({ ...d, ...more }, own));
   assert.deepEqual(at({}), [1, false], 'today is the day of round 2');
   assert.equal(Wiz.missing(0, d, own), '');
@@ -111,4 +111,17 @@ test('a rally on another date takes the round that was said, with the date it is
   await Season.link('c', { id: 'e10', name: 'Night 3', date: '2027-01-05' }, 1);
   assert.deepEqual(put[2].map((r: Any) => r.event), ['x', 'e9', 'e10']); // prettier-ignore
   delete (globalThis as Any).api;
+});
+test('the New rally window takes the rulebook of the championship, unless one was chosen', () => {
+  const own = { ...lists, championships: [{ id: 'c', rulebook: 'winter-series', rounds: [] }, { id: 'd', rounds: [] }, { id: 'e', rulebook: 'gone', rounds: [] }] }, // prettier-ignore
+    d = Wiz.fresh(own, WALL),
+    c = Wiz.withChamp(d, 'c', own);
+  assert.deepEqual([d.rulebookId, c.rulebookId, c.champ], [Rec.DEFAULT_ID, 'winter-series', 'c']);
+  assert.equal(Wiz.withChamp(c, 'd', own).rulebookId, Rec.DEFAULT_ID, 'a championship by the Default rulebook');
+  assert.equal(Wiz.withChamp(c, 'e', own).rulebookId, Rec.DEFAULT_ID, 'its rulebook is not there any more');
+  assert.equal(Wiz.withChamp(c, '', own).rulebookId, Rec.DEFAULT_ID, 'no championship after all');
+  assert.equal(Wiz.withChamp({ ...d, ruled: true }, 'c', own).rulebookId, Rec.DEFAULT_ID, 'somebody chose the Default rulebook');
+  // made from a rally of before: that rally's rulebook stays
+  const copy = Wiz.fresh(own, WALL, { ...lists.events[0], rulebookId: 'winter-series' });
+  assert.deepEqual([copy.ruled, Wiz.withChamp(copy, 'd', own).rulebookId], [true, 'winter-series']);
 });
