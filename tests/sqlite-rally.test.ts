@@ -320,7 +320,12 @@ test('the progress of a driver: best and average per stage and month, rallies an
   assert.equal(rows.reduce((n: number, r: Any) => n + r.runs, 0), mine, 'every run of the driver once'); // prettier-ignore
   assert.deepEqual(say(rows.find((r: Any) => r.month === '2026-10')), ['event', '2026-10', 28, 28, 1, true]);
   assert.deepEqual(say(rows.find((r: Any) => r.context === 'practice')), ['practice', '2026-11', 26, 26, 1, true]);
-  assert.deepEqual(say(rows.find((r: Any) => r.context === 'event' && r.month === '2026-11')), mine === 4 ? ['event', '2026-11', 20, 23.5, 2, true] : ['event', '2026-11', 27, 27, 1, true]); // prettier-ignore
+  // two cars in one month: a row for each
+  assert.deepEqual(rows.filter((r: Any) => r.context === 'event' && r.month === '2026-11').map(say).sort(), [['event', '2026-11', 20, 20, 1, true], ['event', '2026-11', 27, 27, 1, true]]); // prettier-ignore
+  assert.ok(
+    rows.every((r: Any) => r.carId && r.carName && r.classId && r.className),
+    'each row is of one car in one class'
+  );
   assert.deepEqual(b.read('progress', { driverId: 'nobody' }), []);
   assert.throws(() => b.read('progress', {}));
 });

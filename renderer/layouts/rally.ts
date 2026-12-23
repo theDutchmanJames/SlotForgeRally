@@ -197,10 +197,38 @@ const RallyLayoutsLib = (function (root: any) {
     const p = LAYOUTS.find(x => x.id === id);
     return p ? layoutOf(p) : null;
   };
+  /**
+   * Home for the audience while the rally is open: who is on every stage now and next, and the standings; at the end the podium. It is no layout to
+   * choose or to change: a live screen makes it for the stages of the rally (up to five beside each other, more in two rows).
+   */
+  function home(stages: readonly number[], over = false): SF.WidgetLayout {
+    const across = stages.length > 5 ? Math.ceil(stages.length / 2) : Math.max(1, stages.length),
+      lines = Math.ceil(stages.length / across) || 1,
+      w = (97 - (across - 1)) / across,
+      high = lines > 1 ? 23 : 38,
+      top = 14.5 + lines * (high + 1.5);
+    const rows: Row[] = over
+      ? [
+          ['rabanner', 1.5, 2, 70, 11],
+          ['rastamp', 73, 2, 25.5, 11],
+          ['rapodium', 1.5, 15, 42, 48, { surnames: true, stamp: false }],
+          ['rapodium', 1.5, 65, 42, 33, { what: 'winners', surnames: true, stamp: false }],
+          ['rastandings', 45, 15, 53.5, 83, { rows: 12, stamp: false }, 17]
+        ]
+      : [
+          ['rabanner', 1.5, 2, 70, 11],
+          ['raslot', 73, 2, 25.5, 11],
+          // (a tile names the car that is on the stage and the one that is next)
+          ...stages.map((s, i): Row => ['raonstage', 1.5 + (i % across) * (w + 1), 14.5 + Math.floor(i / across) * (high + 1.5), w, high, on(s, { show: 'one' }), across > 4 ? TEXT : 16]), // prettier-ignore
+          ['rastandings', 1.5, top, 60, 98 - top, { rows: lines > 1 ? 6 : 8 }, 15],
+          ['raleaders', 62.5, top, 36, 98 - top, { bests: false }, 15]
+        ];
+    return layoutOf({ id: 'home', name: 'Home for the audience', note: '', scope: 'hall', kind: 'hall', rows });
+  }
   /** which of the page's filters a layout is under */
   const kindOf = (id: string) => LAYOUTS.find(x => x.id === id)?.kind ?? null;
 
-  const api = { IDS: LAYOUTS.map(p => p.id), make, get, kindOf };
+  const api = { IDS: LAYOUTS.map(p => p.id), make, get, kindOf, home };
   root.RallyLayouts = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

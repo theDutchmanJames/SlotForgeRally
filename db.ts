@@ -71,7 +71,7 @@ function renameSyncWithRetry(from: string, to: string) {
 }
 
 // Written whole to a file of its own, flushed to the disk, then renamed over the real file: a crash or a power cut leaves the earlier version, never half of a new one.
-function writeAtomic(file: string, text: string) {
+function writeAtomic(file: string, text: string | Buffer) {
   const tmp = file + '.tmp',
     fd = fs.openSync(tmp, 'w');
   try {

@@ -21,8 +21,9 @@ test('every part the Chart Editor asks for is in its form', () => {
   assert.deepEqual(wanted.filter(f => !fields.has(f)), []); // prettier-ignore
 });
 
-test('Live Track is not offered, and no word of a lap race stands in the form', () => {
-  assert.match(src, /STYLES\.filter\(x => x\[0\] !== 'track'\)/);
+test('Live Track is offered with its own settings, and no word of a lap race stands in the form', () => {
+  assert.ok(!/STYLES\.filter|not in Rally/.test(src));
+  for (const k of ['trackStage', 'drawing', 'pace', 'motion', 'empty']) assert.ok(src.includes(`'${k}'`), k);
   const form = src.slice(src.indexOf('function renderChartForm'), src.indexOf('const preview = box.querySelector'));
   assert.deepEqual(form.match(/>[^<$]*\b(?:[Ll]aps?|[Ll]anes?|virtual rival)\b[^<$]*<|'[A-Z][^']*\b(?:laps?|lanes?)\b[^']*'/g) || [], []);
 });

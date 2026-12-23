@@ -644,7 +644,8 @@ const SetupWizardLib = (function (root: any) {
         msg('The picture is being made…');
         return api
           .exportPng(G.ticketPage(ticketNow()), `Stage ${lastTicket()!.stage} ticket.png`)
-          .then(r => msg(r.saved ? `The picture is saved: ${r.path}` : ''));
+          .then(r => msg(r.saved ? `The picture is saved: ${r.path}` : ''))
+          .catch((e: Error) => msg('The picture could not be made: ' + e.message));
       case 'hall':
         return sendTo({ tab: 'hall' });
       case 'demo':

@@ -23,6 +23,12 @@ const ResultsPagesLib = (function (root: any) {
     champ: string;
   }
 
+  /** the live screens this page can be put on (null: this is not the rally that is open), the one that is chosen, and what each shows now */
+  interface Casts {
+    screens: { id: string; name: string; stage: number | null }[];
+    chosen: string;
+  }
+
   // ---- pieces ----
   const stamp = (b: Book) => `<span class="rq-stamp${b.isFinal ? ' rq-final' : ''}">${b.isFinal ? 'Final' : 'Provisional'}</span>`;
   const cls = (b: Book, id: string) => {
@@ -197,7 +203,15 @@ const ResultsPagesLib = (function (root: any) {
   }
 
   // ---- 3 stage results ----
-  function stage(b: Book, v: View): string {
+  // Show on Screen 2: the results of this stage on a live screen, until they are taken off it
+  function castHtml(c: Casts | null | undefined, stage: number): string {
+    if (!c) return '';
+    if (!c.screens.length) return `<button type="button" class="btn rq-cast" data-do="screens" title="There is no live screen yet: make one first">${T.ico('cast')}Show on a screen</button>`; // prettier-ignore
+    const s = c.screens.find(x => x.id === c.chosen) || c.screens[0],
+      on = s.stage === stage;
+    return `${c.screens.length > 1 ? `<select data-pick="cast" aria-label="Which live screen">${c.screens.map(x => `<option value="${esc(x.id)}"${x === s ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}<button type="button" class="btn rq-cast" data-cast="${esc(s.id)}" data-on="${on ? '' : '1'}" aria-pressed="${on}" title="${on ? 'The screen goes back to its own layout' : `${esc(s.name)} shows this until you take it off`}">${T.ico('cast')}${on ? 'Take off' : 'Show on'} ${esc(s.name)}</button>`; // prettier-ignore
+  }
+  function stage(b: Book, v: View, casts?: Casts | null): string {
     const s = b.stageOf(v.stage),
       f = filterOf(v),
       rows = b.stageRows(v.stage, f),
@@ -222,7 +236,7 @@ const ResultsPagesLib = (function (root: any) {
           .join('')}</tbody></table></div>` // prettier-ignore
       : empty('clock', 'No car has run this stage yet', 'The results appear here the moment the first run ends.');
     const foot = [`Stage ${s.stage} · ${s.name}`, T.stageText(c), `${s.lengthM} m`, src ? `timed by ${src.name}` : '', `${ran.n} of ${ran.of} runs`, rec ? `record ${b.time(rec.us)} (${[rec.name, T.day(rec.date, true)].filter(Boolean).join(', ')})` : '', best ? `stage best tonight ${b.time(best.us)} (${best.entryIds.map(b.name).join(', ')})` : ''].filter(Boolean).join(' · '); // prettier-ignore
-    return `${head(b, 'Stage results')}<div class="rq-box"><header>${seg('stage', b.event.stages.map((x): [string, string] => [String(x.stage), `${T.tile(x, 'sm')} ${esc(x.name)}`]), String(v.stage), 'Which stage')}<span class="rq-r">${only(b, v, false)}</span></header>${body}<footer>${esc(foot)}</footer></div>`; // prettier-ignore
+    return `${head(b, 'Stage results')}<div class="rq-box"><header>${seg('stage', b.event.stages.map((x): [string, string] => [String(x.stage), `${T.tile(x, 'sm')} ${esc(x.name)}`]), String(v.stage), 'Which stage')}<span class="rq-r">${only(b, v, false)}${castHtml(casts, v.stage)}</span></header>${body}<footer>${esc(foot)}</footer></div>`; // prettier-ignore
   }
 
   // ---- 4 the Director's final check ----

@@ -296,7 +296,7 @@ if (!process.versions.electron) {
         const before = await run(`return (await api.list('drivers')).length;`);
         await choose(
           'other.csv',
-          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS WRC,31\r\nNora Vlek,Ford Focus RS WRC,31\r\nKees Dekker,Ford Focus RS WRC,11',
+          'Rijder,Auto,Start\r\nNora Vlek,Ford Focus RS Rally,31\r\nNora Vlek,Ford Focus RS Rally,31\r\nKees Dekker,Ford Focus RS Rally,11',
           '[data-do="import-entries"]'
         );
         await has('Choose the columns of the driver and the car');
@@ -426,6 +426,7 @@ if (!process.versions.electron) {
         await shots('9-rotation-with-a-break');
         await click('[data-do="print-groups"]');
         await click('[data-do="ok"]');
+        await until(async () => /saved: |could not/.test(await text()), 'the PDF of the groups', 150000); // (a busy computer needs its time for a PDF)
         await has('saved:');
         await ok();
         for (const [what, name] of [

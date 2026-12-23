@@ -72,7 +72,8 @@ const LivePlayerLib = (function (root: any) {
       if (!finish && queue.length) finish = { stage: queue.shift()!, until: nowMs + screen.finishSec * 1000 };
 
       const live = screen.hold && f.stages.some(s => ON_CLOCK.includes(s.state)),
-        held = !!finish || paused || live || items.length < 2;
+        pin = f.stages.some(s => s.stage === screen.pin?.stage) ? screen.pin : null,
+        held = !!finish || !!pin || paused || live || items.length < 2;
       if (!begun) until = nowMs + sec(0);
       if (live && index) {
         index = 0;
@@ -91,6 +92,7 @@ const LivePlayerLib = (function (root: any) {
       }
       begun = true;
       if (finish) return show({ what: 'finish', layout: 'finish', stage: finish.stage, index, until: finish.until });
+      if (pin) return show({ what: 'layout', layout: pin.layout, stage: pin.stage, index, until: null });
       if (side && screen.between !== 'clock' && nowMs >= resultUntil) {
         const s = f.stages.find(x => x.stage === screen.stage);
         if (s && s.runs > 0 && !WITH_CAR.includes(s.state)) return show({ what: 'between', layout: screen.between === 'stage' ? 'stage-results' : 'rally-standings', stage: screen.stage, index: 0, until: null }); // prettier-ignore

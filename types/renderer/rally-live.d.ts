@@ -40,8 +40,16 @@ declare namespace SF {
     zoom: number;
     /** what it shows while no rally is open */
     idle: 'home' | 'name' | 'black';
+    /** what the page Home shows while a rally is under way: the stages and the standings, or only the name of the rally */
+    home: 'hall' | 'name';
     pointer: boolean;
     awake: boolean;
+    /** a page that somebody put on it (Show on Screen 2, Stage results), in place of its layout and playlist, until it is taken off */
+    pin?: LiveScreenPin | null;
+  }
+  interface LiveScreenPin {
+    layout: string;
+    stage: number;
   }
   interface LiveScreenSet {
     /** the event they are kept with */

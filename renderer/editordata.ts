@@ -37,6 +37,7 @@
       // any: a part of the draft, walked by its fields
       if (!value || typeof value !== 'object') return;
       if (typeof value.imageSet === 'string' && value.imageSet && value.imageSet !== 'none') images.add(value.imageSet);
+      for (const k of ['classSet', 'stageSet']) if (typeof value[k] === 'string' && value[k]) images.add(value[k]); // (of a layout: Page settings)
       if (typeof value.chartDesign === 'string') charts.add(value.chartDesign);
       if (value.type === 'leaderboard' && value.opt?.design) rows.add(value.opt.design);
       if (value.kind === 'component' && value.component === 'leaderboard' && value.options?.design) rows.add(value.options.design);

@@ -70,6 +70,24 @@ test('before the start the countdown, at the start words, and during and after t
   assert.deepEqual([Home.model(frame({ runs: 3 }), planned, NOW).line, Home.model(frame({ state: 'final' }), planned, NOW).line], ['The rally is under way', 'The rally is over']); // prettier-ignore
   assert.equal(Home.model(null, null, NOW), null);
 });
+test('Home during the rally: every stage with who is on it now and next, and the standings; at the end the podium', () => {
+  assert.deepEqual([null, frame(), frame({ runs: 1 }), frame({ state: 'running' }), frame({ state: 'provisional' }), frame({ state: 'final' })].map(Home.phase), ['name', 'name', 'hall', 'hall', 'over', 'over']); // prettier-ignore
+  const Layouts = require('../renderer/layouts/rally.js');
+  for (const n of [1, 3, 5, 6, 8]) {
+    const stages = Array.from({ length: n }, (_, i) => i + 2),
+      l = Layouts.home(stages),
+      of = (type: string) => l.widgets.filter((w: Any) => w.type === type).map((w: Any) => w.opt.stageNo);
+    assert.deepEqual(of('raonstage'), stages, n + ' stages'); // (a tile names the car that is on the stage and the next one)
+    assert.equal(l.widgets.filter((w: Any) => w.type === 'rastandings').length, 1);
+    assert.ok(
+      l.widgets.every((w: Any) => w.x >= 0 && w.y >= 0 && w.x + w.w <= 1000 && w.y + w.h <= 562.5 && w.h > 40),
+      'on the page'
+    );
+    l.widgets.forEach((a: Any, i: number) => l.widgets.slice(i + 1).forEach((b: Any) => assert.ok(a.x + a.w <= b.x + 0.2 || b.x + b.w <= a.x + 0.2 || a.y + a.h <= b.y + 0.2 || b.y + b.h <= a.y + 0.2, `${a.type} over ${b.type}`))); // prettier-ignore
+  }
+  assert.ok(!Layouts.IDS.includes('home'), 'it is no layout to edit');
+  assert.deepEqual(Layouts.home([1, 2], true).widgets.map((w: Any) => w.type), ['rabanner', 'rastamp', 'rapodium', 'rapodium', 'rastandings']); // prettier-ignore
+});
 test('the numbers of the countdown', () => {
   const words = (ms: number) => Home.left(NOW + ms, NOW).map((x: string[]) => x.join(' ')).join(' '); // prettier-ignore
   assert.equal(words(90 * 60000), '01 hours 30 min 00 sec');

@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
   out = path.join(repo, '.tmp-test', 'hall-rules-shots'),
-  PORT = 18797;
+  PORT = Number(process.env.QA_PORT) || 18797;
 type Any = any; // the engine's records and what the page answers
 
 if (!process.versions.electron) {

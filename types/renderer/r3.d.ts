@@ -278,6 +278,10 @@ declare namespace SF {
     altBg?: string;
     /** the rows take the colour of their state */
     states?: boolean;
+    /** the states of a rally that a design can leave out or use (rows.ts OPTIONAL: only when true) */
+    provOn?: boolean;
+    classOn?: boolean;
+    doneOn?: boolean;
   };
   /** a row design with its widgets, as the leaderboard draws it (rows.ts html; the editor's preview passes a record with only its widgets) */
   type RowsDesignWithWidgets = Partial<RowsDesign> & { widgets: Widget[] };

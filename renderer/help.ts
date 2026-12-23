@@ -319,7 +319,7 @@ const Help = (() => {
             <li>Click a driver for the runs, the stage wins, the best time per stage and every rally.</li>
             <li><b>Retire</b> somebody who stops: the results stay, but you are not asked about them again. <b>Merge with another driver…</b> joins two cards of the same person.</li>
             <li><b>Import a club list</b> reads a CSV file with Name, Nickname, Callsign and Country. Names you already have are skipped.</li>
-            <li><b>Progress</b> on the card shows the best and the average time per month on every stage, in rallies and in practice.</li>
+            <li><b>Progress</b> on the card shows the best and the average time per month on every stage, in rallies and in practice. Choose one car or class there: with <b>All cars</b> a month with a slower car looks slower.</li>
           </ul>`
         },
         {
@@ -449,7 +449,7 @@ const Help = (() => {
             <li>Open them with <b>Tools → Results</b> in Hall Control. An old rally: <b>Database → Rally results</b>. Everything is <b>Provisional</b> until the final check.</li>
             <li><b>Standings</b>: overall, per class or per group. While groups have driven different stages, only the stages they all have are compared.</li>
             <li><b>Stage matrix</b>: every car and every stage in one table. <b>MT</b> is a max time, <b>M</b> a typed time, <b>R</b> a re-run.</li>
-            <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it.</li>
+            <li><b>Stage results</b>: one stage, with the splits. Click a time to see the run, and to correct it. <b>Show on Screen 2</b> puts these results on a live screen, until you take them off. A finish may still jump in there.</li>
             <li><b>Side awards</b>: best junior, best ready-to-run car, and the others your rulebook has on.</li>
             <li><b>Championship</b>: the points after this round.</li>
             <li><b>Export</b>: the rally report and time cards as PDF, a CSV file for a spreadsheet, and a picture or a text table to post online. <b>Web page</b> saves all results as one file that every browser opens; the app sends it nowhere.</li>
@@ -535,10 +535,12 @@ const Help = (() => {
           title: 'The widgets of a rally',
           note: 'What is in each folder of the widget list',
           body: `<ul>
-            <li><b>Rally</b>: cards about a stage (Stage Card, Stage Clock, Split Board, Next Car) and about the event (Rally Standings, Class Standings, Stage Matrix, Group Rotation, Time Card, Side Awards).</li>
-            <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag.</li>
+            <li>Stage Card, Car on Stage and On Stage Now can show the tags of a driver.</li>
+            <li><b>Rally</b>: cards about a stage (Stage Card, Stage Clock, Split Board, Next Car, Who Marshals) and about the event (Rally Standings, Class Standings, Stage Matrix, Group Rotation, Time Card, Side Awards).</li>
+            <li><b>Clocks</b>: the stage clock in ten styles, and the state of a stage as a flag. A clock can also show the time of day, the time left in the slot, or the <b>elapsed time of the event</b>: from the first call until every run has a result.</li>
             <li><b>Driver</b> and <b>Slotcar</b>: the name, picture, flag, team, class and speed of the car on a stage.</li>
-            <li><b>Times and records</b>: laps, splits, the rally total, the personal best and the stage record.</li>
+            <li><b>Average Stage Speed</b> shows after the finish of a run, and needs the length of the stage. It follows <b>App Settings → Display and units</b> (km/h or mph, scale speed or the speed of the model), or its own choice.</li>
+            <li><b>Times and records</b>: laps, splits, the rally total, the personal best and the stage record. <b>Time Penalties</b> shows the penalty on this run, all penalties in the rally total, or both.</li>
             <li><b>Places and deltas</b>: the position, the gap, and how far a time is from the best.</li>
             <li><b>Standings rows</b> uses a row design of your own. <b>Charts</b> shows a chart design. <b>Event pictures</b> has the logo.</li>
             <li><b>Custom</b>: your own text with {variables}, a picture, or any value of the rally.</li>
@@ -563,6 +565,7 @@ const Help = (() => {
             <li>Place the widgets of one row: the position, the car number, the name, the class, the total and the gap. Every car in the standings gets that row.</li>
             <li><b>Any Value of the Rally</b> puts any other value in the row, such as the time on one stage.</li>
             <li>To use a design, add <b>Standings in Rows of Your Own</b> to a layout and choose it there. The same widget chooses the class and the order.</li>
+            <li><b>Row colours</b> gives a row a colour for what its car is doing: a DNF, a max time, provisional (finished, not accepted yet), on stage now, a time penalty, the leader of the rally, the leader of its class, and all stages done. <b>Use</b> switches a state on or off. The first in the list that fits wins.</li>
             <li>A change in a design changes every layout that uses it.</li>
           </ul>`
         },
@@ -722,9 +725,10 @@ const Help = (() => {
           note: 'Laps and stage times as a chart',
           body: `<ul>
             <li>Make a design in <b>Customization → Chart Editor</b>. Then add <b>Charts → Rally Chart</b> to a layout and choose it there.</li>
-            <li>Kinds of chart: Stage Times, Driver Comparison, Delta Trend, Spread of the Stage Times, Distribution, Position History and Stage Heatmap.</li>
+            <li>Kinds of chart: Stage Times, Driver Comparison, Delta Trend, Spread of the Stage Times, Distribution, Position History, Stage Heatmap and Live Track.</li>
             <li><b>Which cars</b>: the top of the standings, one class, one group, the cars on a stage now, or cars picked by hand. <b>How many</b> goes from 3 to 20. When they do not all fit, the chart says so. A widget can choose its own cars in the Layout Editor.</li>
             <li><b>Position History</b> shows the places after each slot, or after each stage. A dashed line is provisional: the groups had run different stages.</li>
+            <li><b>Live Track</b> shows where the car is on every stage, or on one. That is certain at every split, lap line and finish. In between, the car moves at the pace of the runs before it. The app does not know the real shape of a stage: the road shows its kind.</li>
             <li>Changing a design changes every widget that uses it. Duplicate it first to try something else.</li>
             <li>The preview in the editor uses the sample rally. A chart only shows times; it never changes a result.</li>
           </ul>`
@@ -763,7 +767,7 @@ const Help = (() => {
           title: 'Look and feel',
           note: 'Theme, size, units, name and logo',
           body: `<ul>
-            <li><b>App Theme</b>: a ready-made colour theme, or your own colours.</li>
+            <li><b>App Theme</b>: a ready-made colour theme, or your own colours. <b>Rally</b> has the brown of a gravel road, the white of a stage board and the rally red.</li>
             <li><b>Display and units</b>: the size of the app, how much cards stand up from the page (<b>Depth</b>), km/h or mph, metres or feet, and how sharp the pictures you add are kept. The speed of a stage can be that of the model or at the scale of a real car.</li>
             <li>The decimals there are for pages outside a rally. A rally shows its times as its rulebook says.</li>
             <li><b>Home and club</b>: the name of the app, a welcome, a picture across the top of Home and your club logo. The Logo widgets use the same logo.</li>
@@ -776,7 +780,10 @@ const Help = (() => {
           body: `<ul>
             <li>A <b>picture set</b> replaces what the app draws, such as flags, start lights and avatars.</li>
             <li>Make a set once under <b>Customization → Picture sets</b>, then choose it in the widget of any layout.</li>
+            <li>Five kinds: <b>Stage status</b> (the flag), <b>Start lights</b>, <b>Avatars</b> for drivers without a picture, <b>Class badges</b> and <b>Stage pictures</b>.</li>
+            <li>Badges and stage pictures come from the Database. To show others in one layout, choose the set in the Layout Editor under <b>Page settings</b>. A class or stage without a picture in the set keeps its own.</li>
             <li>What you leave empty is drawn by the app.</li>
+            <li>Browsers and phones show the pictures of the Database, not those of a set.</li>
           </ul>`
         }
       ]
@@ -906,6 +913,7 @@ const Help = (() => {
             <li><b>Add a screen</b>: a window on a monitor or TV, or a page in the browser of another device. <b>Identify all</b> puts a big number on every monitor for three seconds.</li>
             <li>Pick the <b>Layout</b>: <b>Hall Overview TV</b> for everybody, <b>Stage-side Clock</b> beside a stage. A layout for one stage also needs its <b>Stage</b>.</li>
             <li>A <b>Playlist</b> lets layouts take turns, each for its own number of seconds. <b>Show a finish at once</b> jumps to the result of a run and back. <b>Between cars</b> says what a stage-side screen shows while it waits.</li>
+            <li><b>Home for the audience</b> goes along with the rally: before the start its name and a countdown, during the rally who is on every stage now and next with the standings, at the end the podium. <b>Home during the rally</b>, under <b>Only if you need it</b>, keeps it at the name.</li>
             <li>The screens are kept with the event and open with it. A monitor that is gone: the screen waits, the <b>Sharing</b> light turns amber, and it opens by itself when the monitor is back.</li>
             <li><b>Esc</b> on a full screen makes it a window. <b>F11</b> or a double click fills it again.</li>
             <li>Change what a layout shows in <b>Customization → Layout Editor</b>.</li>

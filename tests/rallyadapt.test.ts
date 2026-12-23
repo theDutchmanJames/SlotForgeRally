@@ -39,6 +39,17 @@ test('the widgets of the car on a stage', () => {
   assert.equal(words('clock', { what: 'left' }), '85.83');
   assert.equal(words('clock', { what: 'day' }), '20:42');
   assert.equal(words('clock', { what: 'slot' }), '12:04');
+  // the elapsed time of the event: from the first call, it goes on while cars drive, and stands still when every run has a result
+  const s = S(),
+    wall = s.rally.at.wall + (s.nowUs - s.rally.at.us) / 1000,
+    at = (event: Any, more = 0) => ({ ...s, nowUs: s.nowUs + more, rally: { ...s.rally, event: { ...s.rally.event, startWall: null, overWall: null, ...event } } }); // prettier-ignore
+  const start = wall - 6176000;
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start })), '1:42:56');
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start }, 4000000)), '1:43:00');
+  assert.equal(words('clock', { what: 'event' }, at({ startWall: start, overWall: start + 600000 }, 4000000)), '0:10:00');
+  assert.equal(words('clock', { what: 'event' }, at({ state: 'checkin' })), '0:00:00');
+  assert.match(words('raclock', { what: 'event' }, at({ startWall: start })), /1:42:56/);
+  assert.equal(words('textrace', { text: 'Under way {elapsed}' }, at({ startWall: start })), 'Under way 1:42:56');
   assert.match(draw('clock', { style: 'digital' }).html, /rc-digit/);
   assert.equal(words('trackrecord'), '47.05 Sanne de Vries');
   assert.equal(words('trackrecord', { showName: false }), '47.05');
@@ -46,6 +57,43 @@ test('the widgets of the car on a stage', () => {
   assert.equal(draw('lanecolor', { of: 'class' }).bg, '#3fb0a8');
   assert.equal(words('gap', { to: 'front' }), '+0.93');
   assert.equal(words('position', { of: 'overall' }), '4');
+});
+
+test('Time Penalties: on this run, in the rally total, or both; a penalty that was taken off is in neither', () => {
+  const s = S('finish', 2),
+    id = s.rally.stages[1].run.entryId,
+    r = s.rally.stages[1].run.result,
+    pen = (us: number, removed = false) => ({ label: 'Jump start', us, removed });
+  assert.equal(words('penalty', {}, s), '–');
+  assert.equal(words('penalty', { what: 'total' }, s), '0.00');
+  const run = { ...s.rally.stages[1].run, result: { ...r, penalties: [pen(5e6), pen(3e6, true)] } },
+    cells = s.rally.cells[id].map((c: Any, i: number) => ({ ...c, penaltyUs: i === 1 ? 5e6 : i === 0 ? 10e6 : 0 }));
+  const p = { ...s, rally: { ...s.rally, stages: s.rally.stages.map((x: Any, i: number) => (i === 1 ? { ...x, run } : x)), cells: { ...s.rally.cells, [id]: cells } } }; // prettier-ignore
+  assert.equal(words('penalty', {}, p), '5.00', 'as it always was');
+  assert.equal(words('penalty', { what: 'total' }, p), '15.00');
+  assert.equal(words('penalty', { what: 'both' }, p), '5.00 15.00 in total');
+  assert.equal(T.content({ type: 'penalty', entryId: id, opt: { what: 'total' } }, p).html, '15.00', 'in a row');
+});
+
+test('the average stage speed follows App Settings, or the choice of the widget', () => {
+  const f = S('finish', 2),
+    say = (set: Any, opt = {}) => (((globalThis as Any).state = { settings: set }), words('speed', opt, S('finish', 2)));
+  try {
+    assert.equal(say({}), '43 km/h');
+    assert.equal(say({ speedUnit: 'mph' }), '27 mph');
+    assert.equal(say({ speedUnit: 'mph', speedKind: 'model' }), '0.8 mph');
+    assert.equal(say({ speedKind: 'model' }), '1.3 km/h');
+    assert.equal(say({ speedUnit: 'mph', speedKind: 'model' }, { unit: 'kmh', kind: 'scale' }), '43 km/h');
+    assert.equal(say({ speedUnit: 'mph' }, { showUnit: false }), '27');
+    assert.equal(C.format('speed', 27, {}, null, f.rally.timing), '27 mph', 'in a canvas widget');
+    // (also in a text of the club, and a stage without a length has no speed)
+    assert.equal(words('textlane', { text: '{speed} {speedunit}' }, S('finish', 2)), '27 mph');
+    f.rally = { ...f.rally, stages: f.rally.stages.map((x: Any) => ({ ...x, lengthM: 0 })) };
+    assert.equal(words('speed', {}, f), '–');
+    assert.equal(words('speed'), '–', 'a car that still drives');
+  } finally {
+    delete (globalThis as Any).state;
+  }
 });
 
 test('the stage of a widget: fixed, of the screen, none', () => {
@@ -124,6 +172,16 @@ test('leaderboard rows: the entries, a class, an order, the states, cells of any
     Rows.defaultDesign().widgets.some((w: Any) => w.type === A.VALUE),
     'a new design is one for a rally'
   );
+  // the eight states: a new design uses them all; one that was saved before keeps one colour for a max time and a DNF, and has none for the new ones
+  const old = Object.fromEntries(Object.entries(design).filter(([k]) => !/(On|Bg|Text)$/.test(k))),
+    look = (d: Any, no: string) => { const m = [...Rows.html(d, S(), 99, {}).matchAll(/<div class="(rrow [^"]*)"[\s\S]*?(?=<div class="rrow |$)/g)].find(x => x[0].includes(`>${no}<`))!; return [m[1], /rrow-bg[^>]*background:(#\w+)/.exec(m[0])?.[1] || '']; }; // prettier-ignore
+  assert.deepEqual(look(old, '9'), ['rrow rrow-out rrow-max', '#4a4a4a']);
+  assert.equal(look({ ...old, outBg: '#123456' }, '9')[1], '#123456', 'the colour of "out" of a saved design');
+  assert.equal(look({ ...old, outBg: '#123456', maxBg: '#654321' }, '9')[1], '#654321');
+  assert.equal(look(old, '7')[0], 'rrow rrow-plain', 'a class leader had no colour');
+  assert.deepEqual(look(design, '7'), ['rrow rrow-class', '#2c7356']);
+  assert.equal(look({ ...design, pitOn: false }, '12')[0], 'rrow rrow-plain', 'a state that is switched off');
+  assert.deepEqual(Rows.STATES.map((x: Any) => x[0]), ['dnf', 'max', 'prov', 'pit', 'pen', 'leader', 'class', 'done']); // prettier-ignore
 });
 
 test('charts of the stages', () => {
@@ -340,14 +398,42 @@ test('a widget can choose its own cars; without that it follows its design', () 
   assert.deepEqual([shown(''), shown('all'), shown('class'), shown('hand')], [[], ['chartCount'], ['chartClass', 'chartPlaceIn', 'chartCount'], ['chartNumbers']]); // prettier-ignore
 });
 
-test('Live Track: "not in Rally" where a layout is made, nothing on a screen', () => {
-  const w = { type: 'racechart', opt: { chartDesign: 'x' } };
-  assert.equal(A.gone(w, [{ id: 'x', style: 'track' }]), true);
-  assert.equal(A.gone(w, [{ id: 'x', style: 'trend' }]), false);
-  assert.equal(A.gone(w), false);
-  assert.equal(chart({ style: 'track' }), '');
-  assert.equal(T.content(w, { ...S('now'), chartDesigns: [{ id: 'x', style: 'track' }] }).gone, true, 'and the widget itself is hidden');
-  assert.match(chart({ style: 'track' }, S('now', 4, { preview: true })), /Live Track<\/b><small>not in Rally/);
+test('Live Track: every stage with its car, or one stage; a design saved for a lap race draws it too (bu10)', () => {
+  const all = chart({ style: 'track' });
+  for (const s of S('now').rally.stages) assert.ok(all.includes(s.name.replace(/&/g, '&amp;')), s.name);
+  assert.match(all, /data-lv="road 4 median:10:[01]"/);
+  assert.match(chart({ style: 'track', pace: 'track', motion: '4', lanes: [0], direction: 'ccw' }), /data-lv="road 4 track:4:/);
+  const one = chart({ style: 'track', trackStage: '5' });
+  assert.ok(one.includes(S('now').rally.stages[4].name) && !one.includes(S('now').rally.stages[0].name));
+  assert.match(chart({ style: 'track', trackStage: '12' }), /This rally has no stage 12/);
+  assert.match(chart({ style: 'track', trackStage: 'screen' }, S('now', null)), /This screen has no stage/);
+  assert.match(chart({ style: 'track', drivers: 'hand', numbers: '999' }), /is on this stage/);
+  assert.match(chart({ style: 'track', drivers: 'hand', numbers: '999', empty: false }), /No car is on a stage now/);
+  assert.match(Charts.sample({ style: 'track' }, 700, 340), /class="race-chart ltk"/, 'the Chart Editor shows it');
+});
+
+test('Live Track: certain at the timing points, an estimate in between that never passes the next one (bu10)', () => {
+  const Track = require('../renderer/stagetrack.js'),
+    s = structuredClone(S('now').rally.stages[4]),
+    sec = 1000000,
+    row = (id: string, a: number, b: number) => ({ entryId: id, pos: 1, classPos: 1, status: 'OK', us: b * sec, gapUs: 0, at: [{ us: a * sec, pos: 1 }], M: false, R: false }); // prettier-ignore
+  Object.assign(s, { type: 'pointToPoint', splits: 1, state: 'Running', maxUs: 120 * sec, rows: [row('a', 10, 20), row('b', 12, 26), row('c', 14, 40)], best: { us: 20 * sec, entryId: 'a' }, last: null }); // prettier-ignore
+  const point = (key: string, us: number | null) => ({ key, label: key, kind: 'split', us, lapUs: null, gapUs: null, lapGapUs: null, classGapUs: null, state: us === null ? 'todo' : 'done' }); // prettier-ignore
+  s.run = { ...(S('now').rally.stages[3].run || {}), entryId: 'z', clock: { mode: 'run', startUs: 0, us: null }, points: [point('S1', null), point('F', null)] }; // prettier-ignore
+  const at = (t: number, pace?: string, motion?: string) => Track.share(s, t * sec, pace, motion);
+  assert.equal(at(0), 0);
+  assert.ok(Math.abs(at(6) - 0.549 / 2) < 0.001, 'half of the 12 s that the middle run took to S1');
+  assert.ok(at(6, 'track') > at(6), 'the best run is faster');
+  assert.ok(at(60) < 0.549, 'S1 was not passed');
+  assert.equal(at(60, 'median', '0'), 0, 'only at the timing points');
+  s.run.points[0] = point('S1', 15 * sec);
+  assert.equal(at(15), 0.549);
+  assert.equal(at(18, 'median', '0'), 0.549);
+  assert.ok(at(100) > at(18) && at(100) < 1);
+  s.rows = [];
+  assert.equal(at(30), 0.549, 'nobody drove it before: it waits at the point');
+  s.state = 'Finished';
+  assert.equal(at(30), 1);
 });
 
 test('the Chart Editor draws the sample rally', () => {
@@ -432,3 +518,19 @@ test('Stage Highlights: a pulse for news on the stage of the widget, in the colo
   assert.equal(pulses.length, 2);
 });
 export type {};
+
+test('an avatar set gives a picture to drivers without one, by the number of the car (bu14)', () => {
+  const s = require('../renderer/rallysample.js').frame('now'),
+    f = structuredClone(s.frame);
+  for (const c of Object.values(f.cars) as any[]) c.avatar = '';
+  const P = ['data:image/png;base64,A1', 'data:image/png;base64,A2'],
+    S: any = {
+      rally: f,
+      nowUs: s.nowUs,
+      rallyScreen: require('../renderer/stagebinding.js').screen(4),
+      imageSets: [{ id: 'a', kind: 'avatars', images: { 1: P[0], 2: P[1] } }]
+    }, // prettier-ignore -- any: the state of the canvas
+    html = (opt: any) => A.content({ type: 'avatar', lane: null, opt: { stageFrom: 'fixed', stageNo: 4, ...opt } }, S).html as string; // any: the settings of a widget
+  assert.ok(!html({}).includes('data:image'), 'without a set: the first letter, as before');
+  assert.ok(P.some(p => html({ imageSet: 'a' }).includes(p)));
+});

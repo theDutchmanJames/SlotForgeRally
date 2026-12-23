@@ -947,22 +947,22 @@ function bests(s: Store, o: SF.RallyBestsRequest): SF.RallyBestRow[] {
       return first;
     });
 }
-/** the best and the average time of a driver per stage and month, rallies and practice apart */
+/** the best and the average time of a driver per stage, car, class and month, rallies and practice apart */
 function progress(s: Store, driverId: string): SF.RallyProgressRow[] {
   const lap = lapLengths(s),
     now = lengthNow(s),
     out = new Map<string, SF.RallyProgressRow & { sum: number }>();
   const rows = s
     .statement(
-      `SELECT context,stageId,stageName,variant,${LAP_M} lapM,CASE WHEN ${LAP_M} IS NULL THEN eventId ELSE '' END typed,stage,strftime('%Y-%m',coalesce(wall,acceptedAt)/1000,'unixepoch','localtime') month,min(bestUs) best,sum(bestUs) sum,count(*) runs
-       FROM rally_runs WHERE driverId=? AND bestUs IS NOT NULL AND simulated=0 AND coalesce(wall,acceptedAt) IS NOT NULL GROUP BY 1,2,4,5,6,7,8` // prettier-ignore
+      `SELECT context,stageId,stageName,variant,${LAP_M} lapM,CASE WHEN ${LAP_M} IS NULL THEN eventId ELSE '' END typed,stage,strftime('%Y-%m',coalesce(wall,acceptedAt)/1000,'unixepoch','localtime') month,carId,carName,classId,className,min(bestUs) best,sum(bestUs) sum,count(*) runs
+       FROM rally_runs WHERE driverId=? AND bestUs IS NOT NULL AND simulated=0 AND coalesce(wall,acceptedAt) IS NOT NULL GROUP BY 1,2,4,5,6,7,8,carId,classId` // prettier-ignore
     )
     .all(driverId);
   // (a typed time has no laps: its stage says how long a lap was, and it joins the others of that length)
   for (const r of rows) {
     const lapM = (r.lapM ?? lap(r.typed, r.stage)) as number | null,
-      key = JSON.stringify([r.context, r.stageId, r.variant, lapM, r.month]),
-      x = out.get(key) || { context: r.context, stageId: r.stageId, stageName: r.stageName, variant: r.variant, lapM, now: onLength(lapM, now(r.stageId)), month: r.month, bestUs: Infinity, avgUs: 0, runs: 0, sum: 0 }; // prettier-ignore
+      key = JSON.stringify([r.context, r.stageId, r.variant, lapM, r.month, r.carId, r.classId]),
+      x = out.get(key) || { context: r.context, stageId: r.stageId, stageName: r.stageName, variant: r.variant, lapM, carId: r.carId, carName: r.carName, classId: r.classId, className: r.className, now: onLength(lapM, now(r.stageId)), month: r.month, bestUs: Infinity, avgUs: 0, runs: 0, sum: 0 }; // prettier-ignore
     x.bestUs = Math.min(x.bestUs, r.best);
     x.sum += r.sum;
     x.runs += r.runs;
