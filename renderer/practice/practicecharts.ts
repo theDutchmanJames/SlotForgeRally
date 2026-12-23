@@ -9,7 +9,8 @@ const PracticeChartsLib = (function (root: any) {
   type Spots = readonly SF.PracticeSpot[];
   const { esc } = T;
   // a setup keeps its colour in every chart; the last class is for all that come after
-  const COLOURS = 6;
+  const COLOURS = 6,
+    MANY = 600;
   const toneOf = (setups: readonly string[], name: string) => 'pc-s' + Math.min(COLOURS, Math.max(0, setups.indexOf(name)));
   const n1 = (x: number) => Math.round(x * 10) / 10;
   const sec = (us: number, d = 2) => (us / 1e6).toFixed(d);
@@ -35,8 +36,9 @@ const PracticeChartsLib = (function (root: any) {
     return list.map(t => line(x1, y(t), x2, y(t), 'pc-grid') + text(x1 - 8, y(t) + 3.5, say(t), '', 'end')).join('');
   }
 
-  /** every run in the order of time (a day is as wide as its runs), the personal best as a step and the stage record as a line */
-  function trend(runs: readonly Row[], o: { recordUs: number | null; setups: readonly string[] }): string {
+  /** every run in the order of time (a day is as wide as its runs), the personal best as a step and the stage record as a line. part: the personal best
+   *  is a run that is not in this list */
+  function trend(runs: readonly Row[], o: { recordUs: number | null; setups: readonly string[]; part?: boolean }): string {
     const W = 960,
       H = 250,
       L = 58,
@@ -91,14 +93,32 @@ const PracticeChartsLib = (function (root: any) {
     const pb = best! as Row,
       end = all.length - 1;
     out += `<path d="${path}H${n1(x(end))}" class="pc-pb"/>`;
+    // (thousands of dots lie on top of each other: they are drawn in one go per colour, without a text for each)
+    const many = all.length > MANY,
+      dots = new Map<string, Set<string>>(),
+      without = new Set(off),
+      under = out;
+    out = '';
     all.forEach((r, i) => {
+      if (many && r !== pb) {
+        const cls = without.has(r) ? 'pc-off' : toneOf(o.setups, r.setupName);
+        if (!dots.has(cls)) dots.set(cls, new Set());
+        return void dots.get(cls)!.add(`M${Math.round(x(i))} ${Math.round(without.has(r) ? top - 6 : y(r.shownUs!))}h0`); // (one per place)
+      }
       const slow = r.counts ? r.shownUs! > hi : true,
         say = `${T.day(F.dayOf(r.wall))} ${T.hm(r.wall)} · ${r.shownUs !== null ? sec(r.shownUs) : '–'}${r.counts ? '' : ' · does not count'}${r.setupName ? ' · ' + r.setupName : ''}${r.conditions ? ' · ' + r.conditions : ''}`;
-      out += `<circle cx="${n1(x(i))}" cy="${n1(off.includes(r) ? top - 6 : slow ? y(hi) : y(r.shownUs!))}" r="${r === pb ? 5 : 3.6}" class="${off.includes(r) ? 'pc-off' : toneOf(o.setups, r.setupName)}${r === pb ? ' pc-best' : ''}"><title>${esc(say)}</title></circle>`; // prettier-ignore
+      out += `<circle cx="${n1(x(i))}" cy="${n1(without.has(r) ? top - 6 : slow ? y(hi) : y(r.shownUs!))}" r="${r === pb ? 5 : 3.6}" class="${without.has(r) ? 'pc-off' : toneOf(o.setups, r.setupName)}${r === pb ? ' pc-best' : ''}"><title>${esc(say)}</title></circle>`; // prettier-ignore
     });
+    out = under + [...dots].map(([cls, d]) => `<path d="${[...d].join('')}" class="pc-dots ${cls}"/>`).join('') + out;
     const px = x(all.indexOf(pb));
-    out += text(px, y(pb.shownUs!) + 16, sec(pb.shownUs!) + ' PB', 'pc-vio', px > W - 90 ? 'end' : px < L + 60 ? 'start' : 'middle');
-    return svg(W, H, `${T.plural(all.length, 'run')}, personal best ${sec(pb.shownUs!)} seconds`, out);
+    out += text(
+      px,
+      y(pb.shownUs!) + 16,
+      sec(pb.shownUs!) + (o.part ? ' best of these' : ' PB'),
+      'pc-vio',
+      px > W - 90 ? 'end' : px < L + 60 ? 'start' : 'middle'
+    );
+    return svg(W, H, `${T.plural(all.length, 'run')}, ${o.part ? 'the best of these' : 'personal best'} ${sec(pb.shownUs!)} seconds`, out);
   }
 
   /** the difference with the best run at the splits and the finish, for the last runs (of a loop: per lap) */
@@ -235,9 +255,12 @@ const PracticeChartsLib = (function (root: any) {
   }
 
   // ---- the sentence under a chart: what it says, in words ----
-  function sayTrend(runs: readonly Row[]): string {
+  function sayTrend(runs: readonly Row[], part = false): string {
     const g = F.bySetup(F.usable(runs)).filter(x => x.runs.length >= 3);
-    if (g.length < 2) return 'Every run, with your personal best as a step.';
+    if (g.length < 2)
+      return part
+        ? 'Every run of this choice, with the best of them as a step. Your personal best is not one of these.'
+        : 'Every run, with your personal best as a step.';
     const [a, b] = g.slice(-2),
       sa = F.spread(a.runs.map(r => r.shownUs!))!,
       sb = F.spread(b.runs.map(r => r.shownUs!))!,

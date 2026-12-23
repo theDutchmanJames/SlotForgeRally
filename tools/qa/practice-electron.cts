@@ -4,7 +4,7 @@
 //   setup; practice waits while a rally is open; personal bests, runs with their charts and the CSV file, the garage with a setup that is changed after
 //   its runs, my statistics with a rival; a stage file written, read again, and three files that are refused.
 // Every page at 1600 and 900 px, dark and light: nothing wider than the window, one red button, no errors on the console.
-// Run with: npm run test:practice:electron
+// Run with: npm run test:practice:electron   (or with 'many' behind it: 6000 runs of one driver, car and stage)
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -15,10 +15,11 @@ type Any = any; // the engine's records and what the page answers
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process');
   fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
-  const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'practice-')),
-    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), 'final'], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+  const many = process.argv[2] === 'many',
+    data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'practice-')),
+    made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', many ? 'practice-sample.cts' : 'load-rally.cts'), path.join(data, 'slotforge-rally'), ...(many ? [] : ['final'])], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
   assert.equal(made.status, 0, 'the sample night is loaded: ' + made.stderr);
-  const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_QA_DATA: data } }); // prettier-ignore
+  const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 600000, env: { ...process.env, SF_QA_DATA: data, SF_QA_MANY: many ? '1' : '' } }); // prettier-ignore
   if (r.status !== 0) {
     console.error(`Practice failed (${r.status ?? 'too slow'}).`);
     process.exit(1);
@@ -96,12 +97,72 @@ if (!process.versions.electron) {
         win.setContentSize(1600, 1000);
         await run(`state.settings.theme='dark';applyTheme();`);
       }
+      // the longest the page was busy in one go while this ran; the best of a few tries
+      const slow: string[] = [];
+      async function step(name: string, code: string) {
+        let best = Infinity;
+        for (let i = 0; i < 6 && best >= 50; i++)
+          best = Math.min(best, await run(`const seen=[];const o=new PerformanceObserver(l=>seen.push(...l.getEntries().map(e=>e.duration)));o.observe({entryTypes:['longtask']});${code};await new Promise(r=>setTimeout(r,2500));seen.push(...o.takeRecords().map(e=>e.duration));o.disconnect();return Math.max(0,...seen);`)); // prettier-ignore
+        console.log(`${name}: ${best ? Math.round(best) + ' ms in one go' : 'never busy for 50 ms'}`);
+        if (best >= 50) slow.push(name);
+      }
+      // 6000 runs of one driver, car and stage: the first of all is the best one, and the page, its averages and the CSV file know every one of them
+      async function manyRuns() {
+        await run(`state.settings=await api.setSettings({racingAs:'lotte-visser'});`);
+        await step('open the runs', `await MyRacing.open('runs',{stageId:'quarry-climb',carId:'car7'})`);
+        await step('show all of them', `document.querySelector('[data-in="r-days"][data-v="0"]').click()`);
+        const t0 = Date.now();
+        assert.equal(await run(`return (await PracticeBook.runs({driverId:'lotte-visser',carId:'car7',stageId:'quarry-climb',context:'practice'})).length;`), 6000); // prettier-ignore
+        console.log(`all 6000 read in ${Date.now() - t0} ms`);
+        await has('6000 runs', '24.90 PB', 'Runs 1–50 of 6,000');
+        await shots('many-runs');
+        await step('the older ones', `document.querySelectorAll('.pr-foot [data-do="run-page"]')[1].click()`);
+        while (await run(`return !document.querySelector('.pr-foot [data-do="run-page"]').disabled;`))
+          await click('.pr-foot [data-do="run-page"]');
+        await run(`document.querySelectorAll('.pr-foot [data-do="run-page"]')[1].click();await new Promise(r=>setTimeout(r,600));`);
+        await has('Runs 51–100 of 6,000');
+        const top = await run(
+          `const r=document.querySelector('.pr-runs').closest('section').getBoundingClientRect();return [r.top,scrollY];`
+        );
+        assert.ok(top[0] > -5 && top[0] < 200, 'the page of runs starts at its top: ' + top);
+        await run(`document.querySelector('.pr-foot [data-id="0"]').click();await new Promise(r=>setTimeout(r,600));`);
+        await step('one setup', `document.querySelector('[data-in="r-setup"][data-v="Snow"]').click()`);
+        await has('2000 runs', 'Runs 1–50 of 2,000', 'best of these'); // (the personal best is one of another setup)
+        await step('all setups', `document.querySelector('[data-in="r-setup"][data-v="*"]').click()`);
+        await step('save the CSV file', `document.querySelector('[data-do="csv"]').click()`);
+        const file = path.join(out, 'Quarry Climb - Lancia 037.csv');
+        await until(async () => fs.existsSync(file), 'the CSV file');
+        await wait(300);
+        const lines = fs.readFileSync(file, 'utf8').trim().split('\r\n');
+        assert.equal(lines.length, 6001);
+        assert.match(lines[1], /24[.,]900/);
+        // the last 6 weeks: fewer runs, but against the best of all
+        await step('6 weeks', `document.querySelector('[data-in="r-days"][data-v="42"]').click()`);
+        fs.rmSync(file);
+        await run(`document.querySelector('[data-do="csv"]').click();`);
+        await until(async () => fs.existsSync(file), 'the second CSV file');
+        await wait(300);
+        const some = fs.readFileSync(file, 'utf8').trim().split('\r\n');
+        assert.ok(some.length < 3500 && some.length > 3000, String(some.length));
+        assert.match(some[0], /To PB then/);
+        assert.doesNotMatch(some.slice(1).join(), /[;,]-\d/, 'no run is a new best: the best one is older than the period');
+        await step('the personal bests', `await MyRacing.open('bests',{stageId:'quarry-climb',carId:'car7'})`);
+        await has('24.90', '6000', 'Average of the last 10');
+        assert.deepEqual(slow, []);
+      }
       try {
         win.webContents.debugger.attach('1.3');
         await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' });
         await wait(1200);
         win.setMinimumSize(0, 0);
         win.setContentSize(1600, 1000);
+        if (process.env.SF_QA_MANY) {
+          await manyRuns();
+          clearTimeout(timer);
+          assert.deepEqual(errors, []);
+          console.log('Practice, 6000 runs: all well');
+          return app.exit(0);
+        }
         const Sample = require('./fixtures/practice-sample.cts'),
           { catalogue } = require('./fixtures/load-rally.cts').fixture('final'),
           mine = Sample.sample(catalogue, Date.now());

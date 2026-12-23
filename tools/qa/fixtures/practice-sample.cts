@@ -75,4 +75,36 @@ function sample(catalogue: Any, now: number, driverId = 'lotte-visser') {
   const made: Record<string, number> = { s1: 41, s2: 14, s3: 12, s4: 12 };
   return { events: out, setups: Object.fromEntries(Object.entries(SETUPS).map(([id, l]) => [id, l.map(s => ({ ...s, made: now - made[s.id] * 864e5 }))])) }; // prettier-ignore
 }
-module.exports = { sample, SETUPS };
+/** 6000 runs of one driver with one car on one stage: 75 days of 80 runs. The quickest of all (24.900) is the very first one */
+function many(catalogue: Any, now: number): Any[] {
+  const i = catalogue.tracks.findIndex((t: Any) => t.id === 'quarry-climb'),
+    stage = P.stageOf(catalogue.tracks[i], i + 1),
+    driver = catalogue.drivers.find((d: Any) => d.id === 'lotte-visser'),
+    car = catalogue.slotcars.find((c: Any) => c.id === 'car7'),
+    cls = catalogue.raceclasses.find((c: Any) => c.id === car.raceClass) || null;
+  return Array.from({ length: 75 }, (_, day) => {
+    const from = now - (75 - day) * 864e5,
+      setup = ['Tarmac hard', 'Tarmac soft', 'Snow'][Math.floor(day / 25)],
+      event = Session.eventOf({ stage, driver, car, cls, setup, rulebook: null, conditions: true, warmup: 0, runs: 1, gapSec: 20, virtual: false }, 'many-' + day, from); // prettier-ignore
+    event.entries = Array.from({ length: 80 }, (__, k) => ({ entryId: 'r' + (k + 1), no: k + 1, driverId: driver.id, driverName: driver.name, carId: car.id, carName: `${car.manufacturer} ${car.model}`, classId: car.raceClass, groupId: null, tags: [], rtr: false, checkIn: 'in', scrut: [], parc: [] })); // prettier-ignore
+    return {
+      context: 'practice', event, rulebook: null, audit: [],
+      runs: event.entries.map((e: Any, k: number) => {
+        const us = day + k ? 25 + ((day * 80 + k) * 37 % 900) / 1000 + (74 - day) / 200 : 24.9,
+          t = (part: number) => (us * part).toFixed(3);
+        return { run: runOf(e.entryId, event.stages[0], `${t(0.32)} ${t(0.69)} ${us.toFixed(3)}`, from + k * 180000), setupName: setup, conditions: '' };
+      })
+    }; // prettier-ignore
+  });
+}
+module.exports = { sample, many, SETUPS };
+if (require.main === module) {
+  // node tools/node-ts.cts tools/qa/fixtures/practice-sample.cts <new profile folder>: the sample rally with the 6000 runs
+  const { load, bundle, fixture } = require('./load-rally.cts'),
+    file = bundle('final');
+  file.rally = { ...file.rally, events: [...file.rally.events, ...many(fixture('final').catalogue, Date.now())] };
+  load(process.argv[2], 'final', file).catch((error: Error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

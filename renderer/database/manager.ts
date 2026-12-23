@@ -665,6 +665,7 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
       pagingBusy = true;
       if (b.hasAttribute('data-catalogue-next')) paging.index++;
       else if (b.hasAttribute('data-catalogue-prev') && paging.index > 0) paging.index--;
+      if (!b.hasAttribute('data-catalogue-refresh')) window.scrollTo?.(0, 0); // (another page starts at its top)
       try {
         return await mountManager(box, e);
       } finally {

@@ -119,7 +119,11 @@ const MyPagesLib = (function (root: any) {
     shown: Row[];
     recordUs: number | null;
     more: boolean;
+    /** which part of a long list: 0 is the newest */
+    page?: number;
   }
+  const PAGE = 50,
+    count = (n: number) => n.toLocaleString('en-GB');
   const PERIODS: [string, string][] = [['7', '7 days'], ['42', '6 weeks'], ['0', 'All']]; // prettier-ignore
   const chart = (title: string, right: string, say: string, body: string, wide = false) =>
     `<section class="pr-card pc-card${wide ? ' wide' : ''}"><div class="pc-h"><h2>${esc(title)}</h2><span class="pr-r">${esc(right)}</span></div><p>${esc(say)}</p>${body || '<p class="pr-none">More runs are needed for this one.</p>'}</section>`;
@@ -130,6 +134,7 @@ const MyPagesLib = (function (root: any) {
       list = v.shown,
       ok = F.usable(list),
       pb = F.bestOf(v.all),
+      part = !!pb && !list.includes(pb), // (the best run is of another period or setup)
       nr = F.numbers(v.all),
       then = F.toBestThen(v.all),
       spots = F.course(v.stage.cfg, v.stage.names, pb?.points),
@@ -142,11 +147,15 @@ const MyPagesLib = (function (root: any) {
       return top + K.empty('chart', 'No runs in this period', `The last one was on ${day(Math.max(...v.all.map(r => r.wall || 0)))}.`, K.btn('all-days', 'Show all')); // prettier-ignore
     const one = v.setup ?? (F.bySetup(ok).pop()?.setup || ''),
       times = ok.filter(r => r.setupName === one).map(r => r.shownUs!);
-    const charts = `<div class="pc-grid2">${chart('Run Trend', 'every run · PB as a step · record dashed', C.sayTrend(list), C.trend(list, { recordUs: v.recordUs, setups: names }) + legend(list, names, v.recordUs), true)}${
+    const charts = `<div class="pc-grid2">${chart('Run Trend', `every run · ${part ? 'the best' : 'PB'} as a step · record dashed`, C.sayTrend(list, part), C.trend(list, { recordUs: v.recordUs, setups: names, part }) + legend(list, names, v.recordUs, part), true)}${
       pb ? chart('Delta to PB', 'last 12 runs · per split', C.sayDelta(spots, list, pb), C.delta(spots, list, pb)) : ''
     }${chart('Run Spread by setup', 'box = middle half', C.saySpread(list), C.spread(F.bySetup(list), { recordUs: v.recordUs, setups: names }))}${chart('Run Distribution', 'per 0.10 s', `How often each time came up${names.length > 1 ? `, ${one || 'without a setup'} only` : ''}.`, C.bars(times, C.toneOf(names, one)))}${chart('Split Heatmap', 'last 10 runs · sector times', 'Purple: best sector. Green: within 0.05. Amber: 0.15 or more off.', C.heat(spots, ok, F.bestSectors(spots, ok).us, nr))}</div>`; // prettier-ignore
     const rows = [...list].sort((a, b) => F.oldFirst(b, a)),
-      show = v.more ? rows : rows.slice(0, 50),
+      // (thousands of rows come in pages; the charts, the best times and the CSV file always have all of them)
+      long = rows.length > 300,
+      last = Math.ceil(rows.length / PAGE) - 1,
+      page = Math.max(0, Math.min(v.page || 0, last)),
+      show = long ? rows.slice(page * PAGE, (page + 1) * PAGE) : v.more ? rows : rows.slice(0, 50),
       word: Record<string, string> = { MT: 'max time', DNF: 'stopped', DNS: 'not started', EXC: 'excluded' };
     const tr = (r: Row) => {
       const id = `${r.eventId}|${r.runId}`,
@@ -155,10 +164,10 @@ const MyPagesLib = (function (root: any) {
       const menu = K.menu(`Run of ${day(r.wall)} ${T.hm(r.wall)}`, r.context === 'practice' ? [K.btn('run-edit', 'Note and setup…', { id }), r.points?.length && r.status === 'ok' ? K.btn('run-ghost', 'Race it as the ghost', { id }) : '', K.btn(F.isBad(r) ? 'run-good' : 'run-bad', F.isBad(r) ? 'Not a bad run' : 'Mark as bad run', { id }), K.btn('run-del', 'Delete this run…', { id, cls: 'sm ru-del' })].filter(Boolean) : [K.btn('run-edit', 'Note and setup…', { id })]); // prettier-ignore
       return `<tr class="${r === pb ? 'pb-row' : ''}${state ? ' off' : ''}"><td>${day(r.wall)} <small>${T.hm(r.wall)}</small></td><td>${r.context === 'practice' ? nr.get(r) : `<span class="rq-tag">${esc(r.eventName)}</span>`}</td>${cols.map(s => `<td class="rq-n rh-mono${s.key === 'F' ? ' rq-strong' : ''}${s.key === 'F' && r === pb ? ' rh-best' : ''}">${s.key === 'F' ? (r.status === 'DNF' || r.shownUs === null ? '–' : time(r.shownUs)) : time(r.points?.find(p => p.key === s.key)?.cumUs)}</td>`).join('')}<td class="rq-n rh-mono ${state ? '' : tone(d)}">${state || (d === null ? 'first' : gap(d))}</td><td>${r.setupName ? `${dot(r.setupName)} ${esc(r.setupName)}` : '–'}</td><td class="ru-wrap">${esc(r.conditions)}</td><td class="ru-acts">${menu}</td></tr>`; // prettier-ignore
     };
-    return `${top}${charts}${box('Every run', T.plural(rows.length, 'run'), `<div class="rq-scroll"><table class="rq-t rq-small pr-runs"><thead><tr><th>Date</th><th>Run</th>${cols.map(s => `<th class="rq-n">${esc(s.label)}</th>`).join('')}<th class="rq-n">To PB then</th><th>Setup</th><th>Note</th><th><span class="pr-sr">Actions</span></th></tr></thead><tbody>${show.map(tr).join('')}</tbody></table></div>${rows.length > show.length ? `<div class="pr-foot">${K.btn('more', `Show all ${rows.length} runs`, {})}</div>` : ''}`)}`; // prettier-ignore
+    return `${top}${charts}${box('Every run', T.plural(rows.length, 'run'), `<div class="rq-scroll"><table class="rq-t rq-small pr-runs"><thead><tr><th>Date</th><th>Run</th>${cols.map(s => `<th class="rq-n">${esc(s.label)}</th>`).join('')}<th class="rq-n">To PB then</th><th>Setup</th><th>Note</th><th><span class="pr-sr">Actions</span></th></tr></thead><tbody>${show.map(tr).join('')}</tbody></table></div>${long ? `<div class="pr-foot"><span>Runs ${count(page * PAGE + 1)}–${count(page * PAGE + show.length)} of ${count(rows.length)}</span>${K.btn('run-page', 'Newer', { id: String(page - 1), off: !page })}${K.btn('run-page', 'Older', { id: String(page + 1), off: page >= last })}</div>` : rows.length > show.length ? `<div class="pr-foot">${K.btn('more', `Show all ${rows.length} runs`, {})}</div>` : ''}`)}`; // prettier-ignore
   }
-  const legend = (list: Row[], names: string[], recordUs: number | null) =>
-    `<ul class="pc-legend">${F.bySetup(list).map(g => `<li><i class="ru-d ${C.toneOf(names, g.setup)}"></i>${esc(g.setup || 'no setup')}</li>`).join('')}<li><i class="pc-k-pb"></i>personal best</li>${recordUs !== null ? `<li><i class="pc-k-rec"></i>stage record ${time(recordUs)}</li>` : ''}${list.some(r => !r.counts) ? '<li><i class="ru-d pc-off"></i>does not count (at the top edge)</li>' : ''}</ul>`; // prettier-ignore
+  const legend = (list: Row[], names: string[], recordUs: number | null, part: boolean) =>
+    `<ul class="pc-legend">${F.bySetup(list).map(g => `<li><i class="ru-d ${C.toneOf(names, g.setup)}"></i>${esc(g.setup || 'no setup')}</li>`).join('')}<li><i class="pc-k-pb"></i>${part ? 'best of these' : 'personal best'}</li>${recordUs !== null ? `<li><i class="pc-k-rec"></i>stage record ${time(recordUs)}</li>` : ''}${list.some(r => !r.counts) ? '<li><i class="ru-d pc-off"></i>does not count (at the top edge)</li>' : ''}</ul>`; // prettier-ignore
 
   // ---- my statistics ----
   const TABS: [string, string][] = [['overview', 'Overview'], ['events', 'Events'], ['stages', 'Stages'], ['cars', 'Cars'], ['compare', 'Compare']]; // prettier-ignore

@@ -954,11 +954,11 @@ function lapLengths(s: Store) {
   };
 }
 // the points a run passed, from the timing of the attempt that counts (none: a typed time)
-function pointsOf(s: Store, id: string, eventId: string, stage: number): { key: string; cumUs: number }[] {
+function pointsOf(s: Store, id: string, cfg: () => SF.RallyStageCfg): { key: string; cumUs: number }[] {
   const row = s.statement("SELECT n,json FROM rally_attempts WHERE run=? AND kind='timed' ORDER BY n DESC LIMIT 1").get(id),
     a = row && JSON.parse(row.json),
     R = engine('run');
-  return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, stageCfg(needEvent(s, eventId), stage))) : [];
+  return a ? R.points(a.timing || R.derive({ ...a, raw: crossingsOf(s, id, row.n) }, cfg())) : [];
 }
 function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
   const w = where([['r.context', o.context], ['r.driverId', o.driverId], ['r.carId', o.carId], ['r.stageId', o.stageId]]), // prettier-ignore
@@ -971,14 +971,20 @@ function runPage(s: Store, o: SF.RallyRunsRequest): SF.RallyRunsPage {
     .all(...w.args, ...(o.after ? [o.after.wall, o.after.id] : []), limit + 1);
   const page = rows.slice(0, limit),
     last = page[page.length - 1];
-  const lap = lapLengths(s);
+  const lap = lapLengths(s),
+    cfgs = new Map<string, SF.RallyStageCfg>(), // (the runs of a page are of a few events: each is read once)
+    cfgOf = (eventId: string, stage: number) => {
+      const key = stage + '|' + eventId;
+      if (!cfgs.has(key)) cfgs.set(key, stageCfg(needEvent(s, eventId), stage));
+      return cfgs.get(key)!;
+    };
   return {
     // any: a row of SQLite with the columns of RUN_ROW -- prettier-ignore
     runs: page.map(({ id, ...r }: any) => ({
       ...runRow(r),
       counts: !!r.counts,
       lapM: r.lapM ?? lap(r.eventId, r.stage),
-      ...(o.points ? { points: pointsOf(s, id, r.eventId, r.stage) } : {})
+      ...(o.points ? { points: pointsOf(s, id, () => cfgOf(r.eventId, r.stage)) } : {})
     })),
     next: rows.length > limit ? { wall: last.wall, id: last.id } : null
   };
