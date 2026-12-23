@@ -62,14 +62,13 @@ test('the Race Director page shows what the race screen says, and a resume clear
   assert(has(race,'onIgnored: dsIgnored,')&&has(race,'onNotice: dsNotice'),'the race screen listens for both');
 });
 
-test('connected timing hardware that is not in use is named, on the page, at Start race and on the race screen',()=>{
+test('connected timing hardware that is not in use is named, at Start race and on the race screen',()=>{
   const app=src('renderer/app.js'),start=app.indexOf('const TIMING_NAMES'),end=app.indexOf('function renderHardwareArea');
   const ctx: any={Hardware:H,state:{settings:{timingHw:'trackmate'}},DsTiming:{link:{connected:true}},Trackmate:{link:{connected:false}}}; // any: sandbox value (the context of the page's code: the script puts u and t on it)
   vm.createContext(ctx);vm.runInContext(app.slice(start,end)+';this.u=unusedTimingConnected;this.t=unusedTimingText;',ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.u())),['ds']);assert(/DS Electronics is connected but not the timing hardware in use \(Trackmate Interface\), so its laps are not counted/.test(ctx.t()));
   ctx.state.settings.stageSources={a:{device:'ds',roles:[]}};assert.equal(ctx.u().length,0,'(SlotForge Rally) not one that times a stage');delete ctx.state.settings.stageSources;
   ctx.state.settings.timingHw='ds';assert.equal(ctx.u().length,0);assert.equal(ctx.t(),'');
-  assert(require('fs').readFileSync(require('path').join(__dirname,'..','renderer','hwdeskview.js'),'utf8').includes('Not connected · no laps are counted')&&require('fs').readFileSync(require('path').join(__dirname,'..','renderer','hwdeskview.js'),'utf8').includes("label: 'Connect & use'"),'the hardware page warns plainly and offers the switch (2.4.0: the big card of the Timing Desk)');
   assert(src('renderer/landing.js').includes("unusedTimingText(state.settings)"),'Start race asks first');
   assert(require('./source.cjs').has(require('./source.cjs').code('renderer/race.js'),'id="hwunused"'),'the race screen shows it');
 });

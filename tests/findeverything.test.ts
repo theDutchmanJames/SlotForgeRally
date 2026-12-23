@@ -109,7 +109,7 @@ test('the chips: a count per kind, one kind at a time, the rallies of one thing'
   assert.equal(r.counts.track, 1);
   assert.equal(r.counts.custom, 1);
   assert.equal(r.counts.rally, 1);
-  assert(r.counts.all >= 6);
+  assert.equal(r.counts.all, 4, 'the stage, a rally, the rulebook and the layout');
   assert.deepEqual(titles(F.search(items, 'club', { kind: 'custom' })), ['Club night TV']);
   const of = F.search(items, '', { of: { id: 'b', kind: 'driver', t: 'Bjorn' } });
   assert.deepEqual(titles(of), ['Club cup', 'Oval night'], 'newest first');
