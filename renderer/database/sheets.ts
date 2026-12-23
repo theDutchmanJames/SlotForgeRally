@@ -53,14 +53,14 @@ const DbSheet = (() => {
     });
     return { rows, mod, top, low };
   }
-  // the lane strip in one sentence: how much shorter the shortest lane is, and what that is over a race of 20 laps
+  // the lane strip in one sentence: how much shorter the shortest lane is, and what that is over 20 laps
   function laneSay(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const { rows, top, low } = laneRows(v);
     if (!(top > 0)) return 'Give the stage a length to get speeds and distances.';
     if (rows.length < 2 || top - low < 0.005) return `Every lane is ${lenText(top, ctx)}.`;
     const short = rows.find(r => r.len === low),
       long = rows.find(r => r.len === top);
-    return `Lane ${short.lane + 1} is ${diffText(low - top, ctx).slice(1)} shorter than lane ${long.lane + 1}: over a 20-lap race a car in lane ${short.lane + 1} drives ${lenText((top - low) * 20, ctx)} less.`;
+    return `Lane ${short.lane + 1} is ${diffText(low - top, ctx).slice(1)} shorter than lane ${long.lane + 1}: over 20 laps a car in lane ${short.lane + 1} drives ${lenText((top - low) * 20, ctx)} less.`;
   }
   const sectorNamesOf = (v: { sectorNames?: string } | null | undefined) =>
     String((v && v.sectorNames) || '')
@@ -146,10 +146,9 @@ const DbSheet = (() => {
     const named = String(v.name || '').trim() !== '',
       cs = String(v.callsign || '').toUpperCase(),
       virtual = v.driverType === 'virtual',
-      flag = ctx && ctx.country ? ctx.country(v.flag) : v.flag || '',
-      cls = ctx && ctx.className ? ctx.className(v.raceClass) : '';
+      flag = ctx && ctx.country ? ctx.country(v.flag) : v.flag || '';
     return {
-      pills: [cs, flag, virtual ? 'Virtual rival' : '', cls ? `${cls} by default` : ''].filter(Boolean).map(text => ({ text, tone: '' })),
+      pills: [cs, flag, virtual ? 'Virtual rival' : ''].filter(Boolean).map(text => ({ text, tone: '' })),
       say: named
         ? [
             { t: v.name, b: true },
@@ -157,7 +156,7 @@ const DbSheet = (() => {
               t: `${v.nickname ? ` “${v.nickname}”` : ''} ${cs ? `shows as ${cs} on the timing tower.` : 'has no callsign yet: the timing tower shows the name.'}`
             }
           ]
-        : [{ t: 'Give the driver a name, so they can be put in a lane.' }],
+        : [{ t: 'Give the driver a name, so they can enter a rally.' }],
       ready: !named
         ? { ok: false, text: 'Give it a name' }
         : v.retired === 'retired'
@@ -191,11 +190,10 @@ const DbSheet = (() => {
       .filter(Boolean);
   function describeTeam(v: SF.SheetValues, ctx: SF.SheetContext | null | undefined) {
     const named = String(v.name || '').trim() !== '',
-      n = ctx && ctx.members ? ctx.members().length : Array.isArray(v.drivers) ? v.drivers.length : membersOf(v).length,
-      cls = ctx && ctx.className ? ctx.className(v.raceClass) : '';
+      n = ctx && ctx.members ? ctx.members().length : Array.isArray(v.drivers) ? v.drivers.length : membersOf(v).length;
     return {
-      pills: [plural(n, 'driver', 'drivers'), cls].filter(Boolean).map(text => ({ text, tone: '' })),
-      say: named ? [{ t: v.name, b: true }, { t: ` races with ${plural(n, 'driver', 'drivers')}.` }] : [{ t: 'Give the team a name.' }],
+      pills: [{ text: plural(n, 'driver', 'drivers'), tone: '' }],
+      say: named ? [{ t: v.name, b: true }, { t: ` has ${plural(n, 'driver', 'drivers')}.` }] : [{ t: 'Give the team a name.' }],
       ready: !named
         ? { ok: false, text: 'Give it a name' }
         : n

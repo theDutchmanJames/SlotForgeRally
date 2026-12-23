@@ -143,10 +143,7 @@ const FindIndexLib = (function (root: any) {
         words: names,
         rec: t,
         links: t.drivers || [],
-        facts: [
-          ['Drivers', names.length],
-          ['Class', t.raceClass || '–']
-        ],
+        facts: [['Drivers', names.length]],
         lines: names,
         kicker: 'Team'
       });

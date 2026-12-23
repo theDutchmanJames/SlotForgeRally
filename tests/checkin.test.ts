@@ -156,3 +156,13 @@ test('the counts of the check-in follow the engine', () => {
   assert.ok(e.entries.every((x: Any) => ['none', 'passed', 'failed'].includes(Ev.scrutState(x))));
 });
 export type {};
+
+test('the drivers of an entry: not who retired, nor a virtual rival of before; a search finds them all', () => {
+  const all = [
+      { id: 'a', name: 'Anna' },
+      { id: 'b', name: 'Bob', retired: 'retired' },
+      { id: 'v', name: 'Robot', driverType: 'virtual' }
+    ],
+    ids = (find: string, now: string) => Forms.offered(all, find, now).map((r: { id: string }) => r.id);
+  assert.deepEqual([ids('', ''), ids('', 'b'), ids('bo', '')], [['a'], ['a', 'b'], ['a', 'b', 'v']]);
+});

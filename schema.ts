@@ -238,7 +238,7 @@ module.exports = {
         id: 'basics',
         title: 'The car',
         open: true,
-        ask: 'What it is and how it looks: this is how it shows on the grid and the screens.',
+        ask: 'What it is and how it looks: this is how it shows in the lists and on the screens.',
         icon: 'car',
         groups: ['basics']
       },
@@ -385,7 +385,7 @@ module.exports = {
         id: 'basics',
         title: 'The driver',
         open: true,
-        ask: 'How the name shows on the grid and the timing screens.',
+        ask: 'How the name shows in the lists and on the timing screens.',
         icon: 'driver',
         groups: ['basics']
       },
@@ -434,7 +434,7 @@ module.exports = {
         default: '',
         options: [
           ['', 'Racing'],
-          ['retired', 'Retired: kept in the results, not offered for a race']
+          ['retired', 'Retired: kept in the results, not offered for a rally']
         ]
       },
       {
@@ -448,15 +448,7 @@ module.exports = {
           ['virtual', 'Virtual']
         ],
         showIf: [{ driverType: ['virtual'] }],
-        hint: 'A virtual rival of an earlier version. It does not start in a rally. Choose Human to let it take part.'
-      },
-      {
-        key: 'raceClass',
-        group: 'basics',
-        label: 'Default racing class',
-        type: 'ref',
-        ref: 'raceclasses',
-        optional: true
+        hint: 'A virtual rival of an earlier version. The list of an entry leaves it out. Choose Human to let it take part.'
       },
       { key: 'dateOfBirth', group: 'personal', label: 'Date of birth', type: 'date' },
       { key: 'flag', group: 'personal', label: 'Country flag', type: 'country' },
@@ -464,7 +456,7 @@ module.exports = {
       { key: 'avatar', group: 'avatar', label: 'Avatar', type: 'image' }
     ]
   },
-  // Teams (1.8.0): a group of drivers with a name and a picture. A driver can be in more than one team. A team races in a lane, or in a heat, instead of a single driver.
+  // Teams (1.8.0): a group of drivers with a name and a picture. A driver can be in more than one team.
   teams: {
     label: 'Team',
     plural: 'Teams',
@@ -481,7 +473,7 @@ module.exports = {
         id: 'basics',
         title: 'The team',
         open: true,
-        ask: 'The name, the drivers and the class of the team.',
+        ask: 'The name and the drivers of the team.',
         icon: 'users',
         groups: ['basics']
       },
@@ -495,15 +487,6 @@ module.exports = {
       }
     ],
     fields: [
-      {
-        key: 'raceClass',
-        group: 'basics',
-        label: 'Default racing class',
-        type: 'ref',
-        ref: 'raceclasses',
-        blank: 'Choose on Home',
-        hint: 'Used by Multi-Class Systems that assign classes by team.'
-      },
       { key: 'name', group: 'basics', label: 'Team name', type: 'text' },
       {
         key: 'drivers',
@@ -511,7 +494,7 @@ module.exports = {
         label: 'Drivers of the team',
         type: 'members',
         ref: 'drivers',
-        hint: 'In the order they take their turn. A driver can be in more than one team.'
+        hint: 'A driver can be in more than one team.'
       },
       { key: 'picture', group: 'picture', label: 'Team picture', type: 'image' }
     ]
