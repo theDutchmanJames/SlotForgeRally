@@ -29,7 +29,7 @@ const Help = (() => {
       <li><div><b>Create a race setup</b><small>Race Setup → Race Setups. Choose the Kind of session, your track and when the race ends, then Save.</small></div></li>
       <li><div><b>Pick who drives and start</b><small>Home → Start a Race. Select the setup, drivers and cars, then Start race.</small></div></li>
     </ol>
-    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. Choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
+    <details class="help-more"><summary>Can I try it without timing hardware?</summary><p>Yes. <b>Try the demo rally</b> below opens a made-up rally with imaginary cars. For your own: choose None under App Settings → Timing Hardware. Use Simulated cars on the race screen, or the number keys 1–8 to count laps. When connecting a real track, select and configure the interface you actually use.</p></details>
   </section>`;
 
   // [group heading, [folders]]; a folder is { id, title, note, body }
@@ -447,7 +447,7 @@ const Help = (() => {
           note: 'Lights, flags and the first lap',
           body: `
         <ul>
-          <li>A fresh install shows the <b>setup guide</b> on Home: track, drivers, cars, timing hardware (connect it right there), lanes and sensors, commentary, and a 3-lap test race. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help starts it again.</li>
+          <li>A fresh install shows the <b>setup guide</b> on Home: your stages, drivers, cars and classes, what times each stage, a sensor check, commentary, and a test run (without any hardware too: the virtual hall drives imaginary cars). Every step can be skipped, and its light opens it again. A page it sends you to has <b>Back to the guide</b>; App Settings, Updates and help can start it again.</li>
           <li>Press <b>Space</b> (or Start). The five lights come on one by one, then go out after a random time between the shortest and longest <b>Start Lights Off Timer</b> values. The race starts as the lights go out.</li>
           <li>Lights follow the racing flags: green while racing, yellow under yellow and red under a red flag.</li>
           <li><b>After a red flag</b> is either Start immediately or Countdown Timer. A red-flag interruption marks the affected lap invalid, so it cannot make a fastest lap or record.</li>

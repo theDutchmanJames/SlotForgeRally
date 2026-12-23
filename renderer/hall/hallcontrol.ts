@@ -768,6 +768,8 @@ const HallControlLib = (function (root: any) {
     /** why rallies cannot be saved in the database of the app ('' : they can) */
     noStorage: () => noStorage,
     rotation: () => session && HallPads.show('Group rotation', session.hall.event().name, RotationStrip.table(session.scene(focus))),
+    /** the voice of the hall, as its button in Hall Control */
+    setVoice: (on: boolean) => keep(VOICE_KEY, (voice = on) ? 'on' : 'off'),
     store: theStore,
     scene: () => scene,
     screens: () => screens(),
