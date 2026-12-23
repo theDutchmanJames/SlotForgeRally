@@ -331,8 +331,12 @@ const EventUILib = (function (root: any) {
     await D.change((x, who) => ({ event: { ...x, keepTogether: list }, ...(started() ? { audit: line(who, 'keepTogether', { after: { what: 'Keep together' }, reason: 'Keep together' }) } : {}) })); // prettier-ignore
   }
   async function save(what: string, job: () => Promise<{ saved: boolean; path?: string } | undefined>) {
-    const r = await job();
-    if (r?.saved) await Dialog.alert(`${what} saved: ${r.path}`);
+    try {
+      const r = await job();
+      if (r?.saved) await Dialog.alert(`${what} saved: ${r.path}`);
+    } catch (e: unknown) {
+      await Dialog.alert(`${what} could not be made: ${(e as Error).message}`);
+    }
   }
   async function print() {
     const e = event(),

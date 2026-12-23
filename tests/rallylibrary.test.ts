@@ -312,7 +312,7 @@ test('practice and simulated runs are never records or figures of the club', asy
 
 test('progress on the card of a driver: the stage with the most runs first, the newest month on top, only the length of now', () => {
   const P = require('../renderer/library/libraryprogress.js'),
-    row = (more: Any) => ({ context: 'event', stageId: 's', stageName: 'Old <name>', variant: 'v', lapM: 13, now: true, month: '2026-11', bestUs: 42e6, avgUs: 43e6, runs: 2, ...more }), // prettier-ignore
+    row = (more: Any) => ({ context: 'event', stageId: 's', stageName: 'Old <name>', variant: 'v', lapM: 13, now: true, month: '2026-11', bestUs: 42e6, avgUs: 43e6, runs: 2, carId: 'c1', carName: 'Fast <car>', classId: 'm', className: 'Modern', ...more }), // prettier-ignore
     rows = [row({}), row({ month: '2026-12', bestUs: 41.86e6, avgUs: 42.5e6 }), row({ month: '2026-12', context: 'practice', bestUs: 41.5e6, runs: 9 }), row({ month: '2026-10', now: false, bestUs: 1e6 }), row({ stageId: 't', runs: 1 })], // prettier-ignore
     [s, t] = P.stages(rows);
   assert.deepEqual([s.id, s.runs, s.months.map((m: Any) => m.month), t.id], ['s', 13, ['2026-12', '2026-11'], 't']);
@@ -321,7 +321,19 @@ test('progress on the card of a driver: the stage with the most runs first, the 
   const html = P.html(rows, { name: (_id: string, was: string) => was, now: () => 'v' });
   assert.ok(html.includes('Old &lt;name&gt;') && !html.includes('<name>'));
   assert.match(html, /<td>Dec 2026<\/td><td class="lib-n">41\.86<\/td><td class="lib-n">42\.50<\/td><td class="lib-n">2<\/td><td class="lib-n">41\.50<\/td>/); // prettier-ignore
+  assert.ok(!html.includes('<select') && !html.includes('mixed'), 'one car: nothing to choose');
   assert.equal(P.html([], { name: String, now: String }), '');
+  // a slower car in the last month: with all cars nothing is said about faster or slower
+  const two = [row({ bestUs: 42e6, avgUs: 43e6, runs: 2 }), row({ month: '2026-12', bestUs: 41e6, avgUs: 41e6, runs: 1 }), row({ month: '2026-12', carId: 'c2', carName: 'Slow', classId: 'c', className: 'Classic', bestUs: 45e6, avgUs: 47e6, runs: 2 })], // prettier-ignore
+    o = { name: (_id: string, was: string) => was, now: () => 'v' },
+    all = P.html(two, o);
+  assert.deepEqual(P.stages(two)[0].months[0].event, { runs: 3, bestUs: 41e6, avgUs: 45e6 }, 'the average counts every run once');
+  assert.match(all, /several cars<\/span>/);
+  assert.ok(!/faster than|slower than/.test(all) && all.includes('All cars are mixed'));
+  assert.match(all, /<option value="">All cars<.*<option value="car:c1">Fast &lt;car&gt;<.*<option value="class:c">Classic</);
+  assert.match(P.body(two, 'car:c1', o), /1\.00 s faster than the month before/);
+  assert.ok(!P.body(two, 'car:c1', o).includes('mixed'));
+  assert.match(P.body(two, 'class:c', o), /one month so far/);
 });
 
 test('the practice page of the Record Book reads only the fastest of each stage and class, and shows what all of them would', async () => {

@@ -629,7 +629,14 @@ if (!process.versions.electron) {
             `document.querySelector('.gx-card[data-view="'+(await api.list('drivers')).find(d=>d.name==='Pieter Jansen').id+'"] h3').click();`
           );
           await has('Best per stage', 'Winter Stages', 'Subaru');
+          await has('All cars are mixed', 'several cars');
           await shots('4-driver-card');
+          await run(
+            `const s=document.querySelector('[data-progress]');s.value=[...s.options].find(o=>/Impreza/.test(o.text)).value;s.dispatchEvent(new Event('change',{bubbles:true}));`
+          );
+          await has('than the month before');
+          assert.ok(!(await run(`return document.querySelector('[data-progress-of]').textContent.includes('mixed');`)));
+          await shots('4-driver-card-one-car');
           await sub('teams');
           await shots('4-teams');
           // classes
