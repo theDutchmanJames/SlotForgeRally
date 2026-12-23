@@ -5,6 +5,7 @@ const HallPadsLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
+  const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
   const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   type Scene = SF.HallScene;
   type Session = ReturnType<typeof HallRunLib.create>;
@@ -69,6 +70,8 @@ const HallPadsLib = (function (root: any) {
   }
   const reasons = (list: readonly string[], on = '') =>
     `<div class="rh-frow rh-short"><span>Reason <span class="rh-bad">*</span></span><span><input class="rh-line" data-reason-text maxlength="300" value="${esc(on)}" aria-label="Reason" aria-required="true"><span class="rh-chips">${list.map(t => `<button type="button" class="rh-chip${t === on ? ' rh-on' : ''}" data-reason="${esc(t)}">${esc(t)}</button>`).join('')}</span></span></div>`;
+  const settings = () => (typeof state !== 'undefined' ? state.settings : null),
+    offered = (group: SF.HallReasonGroup) => Choices.reasons(settings(), group);
   const reasonOf = (box: HTMLElement) => (box.querySelector('[data-reason-text]') as HTMLInputElement).value.trim();
   const CANCEL = '<button type="button" class="btn" data-close>Cancel</button>';
   const carWords = (sc: Scene, id: string | null) => {
@@ -103,7 +106,7 @@ const HallPadsLib = (function (root: any) {
       title: 'Type a time',
       sub: `Stage ${stage} ${s.name}${entryId ? ' · ' + carWords(sc, entryId) : ''}`,
       colour: T.colourOf(s),
-      body: `<label class="rh-disp"><small>Stage time</small><input data-time inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-label="Stage time, in seconds or minutes:seconds"></label><div class="rh-np">${PAD.map(k => `<button type="button" data-pad="${esc(k)}"${k.length > 1 ? ' class="rh-word"' : ''}>${esc(k)}</button>`).join('')}</div>${picks}${reasons(['Beam missed the car', 'No hardware', 'Time card'])}`,
+      body: `<label class="rh-disp"><small>Stage time</small><input data-time inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.00" aria-label="Stage time, in seconds or minutes:seconds"></label><div class="rh-np">${PAD.map(k => `<button type="button" data-pad="${esc(k)}"${k.length > 1 ? ' class="rh-word"' : ''}>${esc(k)}</button>`).join('')}</div>${picks}${reasons(offered('type'))}`,
       foot: `<span class="muted">Enter saves · marked <span class="rh-mtag">M</span></span>${CANCEL}<button type="button" class="btn primary" data-send>Save time</button>`,
       focus: '[data-time]',
       click(b, box) {
@@ -144,7 +147,7 @@ const HallPadsLib = (function (root: any) {
       colour: T.colourOf(s),
       wide: true,
       body: cars.length
-        ? `<p class="muted">Type a time (27.10 or 1:02.34), or MT, DNF or DNS. Leave the others empty.</p><div class="rh-cards">${cars.map(e => `<label>${T.plate(e.no, true)}<span>${esc(T.nameOf(e))} <small class="muted">${e.groupId ? `group ${esc(e.groupId)}` : ''}</small></span><input class="rh-line" data-card="${esc(e.entryId)}" autocomplete="off" aria-label="Time of car ${e.no}"></label>`).join('')}</div>${reasons(['Time card', 'No hardware', 'Computer was off'], 'Time card')}`
+        ? `<p class="muted">Type a time (27.10 or 1:02.34), or MT, DNF or DNS. Leave the others empty.</p><div class="rh-cards">${cars.map(e => `<label>${T.plate(e.no, true)}<span>${esc(T.nameOf(e))} <small class="muted">${e.groupId ? `group ${esc(e.groupId)}` : ''}</small></span><input class="rh-line" data-card="${esc(e.entryId)}" autocomplete="off" aria-label="Time of car ${e.no}"></label>`).join('')}</div>${reasons(offered('cards'), offered('cards')[0])}`
         : '<p>Every car has a result on this stage.</p>',
       foot: `<span class="muted">Marked <span class="rh-mtag">M</span>, accepted at once</span>${CANCEL}${cars.length ? '<button type="button" class="btn primary" data-send>Save the cards</button>' : ''}`,
       focus: '[data-card]',
@@ -171,10 +174,17 @@ const HallPadsLib = (function (root: any) {
       title: 'Marshal note',
       sub: `Stage ${stage} ${s.name} · ${carWords(sc, D.deskOf(sc, stage).entryId)}`,
       colour: T.colourOf(s),
-      body: `<input class="rh-line" data-text maxlength="200" placeholder="What happened?" aria-label="Marshal note"><span class="rh-chips">${D.NOTES.map(([k, t]) => `<button type="button" class="rh-chip" data-kind="${k}">${esc(t)}</button>`).join('')}</span><p class="muted">One press on a word saves it at once, with the text when there is one.</p>`,
+      body: `<input class="rh-line" data-text maxlength="200" placeholder="What happened?" aria-label="Marshal note"><span class="rh-chips">${Choices.notes(
+        settings()
+      )
+        .map(
+          n =>
+            `<button type="button" class="rh-chip" data-kind="${n.kind}"${n.kind === 'other' ? ` data-word="${esc(n.label)}"` : ''}>${esc(n.label)}</button>`
+        )
+        .join('')}</span><p class="muted">One press on a word saves it at once, with the text when there is one.</p>`,
       foot: `${CANCEL}<button type="button" class="btn primary" data-send>Add note</button>`,
       focus: '[data-text]',
-      click: (b, box) => (b.dataset.kind ? { kind: b.dataset.kind as Note['kind'], text: (box.querySelector('[data-text]') as HTMLInputElement).value.trim() } : undefined), // prettier-ignore
+      click: (b, box) => (b.dataset.kind ? { kind: b.dataset.kind as Note['kind'], text: [b.dataset.word, (box.querySelector('[data-text]') as HTMLInputElement).value.trim()].filter(Boolean).join(': ') } : undefined), // prettier-ignore
       send(box, fail) {
         const text = (box.querySelector('[data-text]') as HTMLInputElement).value.trim();
         return text ? { kind: 'other', text } : fail('Type the note, or choose a word.', '[data-text]');
@@ -194,7 +204,7 @@ const HallPadsLib = (function (root: any) {
       title: 'Void this run?',
       sub: `Stage ${stage} · ${carWords(sc, d.entryId)}`,
       colour: T.colourOf(D.stageOf(sc, stage)),
-      body: `<div class="rh-flag"><span class="rh-fb">${T.ico('rotation', 20) || '↻'}</span><div><b>Car ${e.no} runs Stage ${stage} again.</b><p class="muted">The old run stops counting but stays in the audit trail. The desk goes to <i>Void · re-run</i> and calls car ${e.no} when you are ready.</p></div></div>${reasons(['Wrong car on the stage', 'Beam missed the car', 'Other car on the track'])}`,
+      body: `<div class="rh-flag"><span class="rh-fb">${T.ico('rotation', 20) || '↻'}</span><div><b>Car ${e.no} runs Stage ${stage} again.</b><p class="muted">The old run stops counting but stays in the audit trail. The desk goes to <i>Void · re-run</i> and calls car ${e.no} when you are ready.</p></div></div>${reasons(offered('void'))}`,
       foot: `<button type="button" class="btn" data-close>Keep the run</button>${d.commands.includes('restart') ? '<button type="button" class="btn" data-restart>Use its restart</button>' : ''}<button type="button" class="btn primary" data-send>Void and re-run</button>`,
       focus: '[data-reason-text]',
       click: (b, box) => ('restart' in b.dataset ? (give('restart', box, t => ((box.querySelector('.rh-err') as HTMLElement).textContent = t)) as undefined) : undefined), // prettier-ignore

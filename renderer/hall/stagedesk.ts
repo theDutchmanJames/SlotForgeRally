@@ -5,6 +5,7 @@ const StageDeskLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
+  const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
   const K: typeof HallKeysLib = node ? require!('./hallkeys.js') : root.HallKeys;
   const R: typeof RallyRunLib = node ? require!('../rally/run.js') : root.RallyRun;
   const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
@@ -516,19 +517,18 @@ const StageDeskLib = (function (root: any) {
   // what a press of the backup key stands for
   const keyWord = (s: SF.RallyStage) =>
     s.startFinish ? 'the next beam' : s.type === 'crossover' ? 'the next crossing (lane 1, then lane 2)' : 'a crossing of the lap line'; // prettier-ignore
-  const NOTES: [SF.RallyNote['kind'], string][] = [
-    ['deslot', 'Deslot'],
-    ['carPutBack', 'Car put back'],
-    ['barrier', 'Touched the barrier'],
-    ['offTrack', 'Off the track'],
-    ['marshalSlow', 'Slow marshal'],
-    ['beamMiss', 'Beam missed the car']
-  ];
-  const noteWord = (n: Pick<SF.RallyNote, 'kind' | 'text'>) => [NOTES.find(x => x[0] === n.kind)?.[1] || '', n.text].filter(Boolean).join(': '); // prettier-ignore
+  const noteWord = (n: Pick<SF.RallyNote, 'kind' | 'text'>) => [Choices.NOTES.find(x => x[0] === n.kind)?.[1] || '', n.text].filter(Boolean).join(': '); // prettier-ignore
   function notesHtml(d: Desk): string {
     const on = d.attempt !== null && d.commands.includes('note'),
       list = (d.result?.notes || []) as SF.RallyNote[];
-    return `<h4>Marshal note <kbd>M</kbd></h4>${list.map(n => `<p class="rh-note">${esc(noteWord(n))}${n.atUs !== undefined ? ' · at ' + mono(T.time(n.atUs)) : ''}</p>`).join('')}<p>Goes with this run; shown in the run detail and the report.</p><div class="rh-note-in"><input data-note maxlength="200" aria-label="Marshal note" placeholder="${on ? 'What happened?' : 'No car is on its run now'}"${on ? '' : ' disabled'}><button type="button" class="btn sm" data-note-add${on ? '' : ' disabled'}>Add</button></div><div class="rh-chips">${NOTES.map(([k, t]) => `<button type="button" class="rh-chip" data-note-kind="${k}"${on ? '' : ' disabled'}>${esc(t)}</button>`).join('')}</div>`;
+    return `<h4>Marshal note <kbd>${esc(K.keyOf('note'))}</kbd></h4>${list.map(n => `<p class="rh-note">${esc(noteWord(n))}${n.atUs !== undefined ? ' · at ' + mono(T.time(n.atUs)) : ''}</p>`).join('')}<p>Goes with this run; shown in the run detail and the report.</p><div class="rh-note-in"><input data-note maxlength="200" aria-label="Marshal note" placeholder="${on ? 'What happened?' : 'No car is on its run now'}"${on ? '' : ' disabled'}><button type="button" class="btn sm" data-note-add${on ? '' : ' disabled'}>Add</button></div><div class="rh-chips">${Choices.notes(
+      typeof state !== 'undefined' ? state.settings : null
+    )
+      .map(
+        n =>
+          `<button type="button" class="rh-chip" data-note-kind="${n.kind}"${n.kind === 'other' ? ` data-note-word="${esc(n.label)}"` : ''}${on ? '' : ' disabled'}>${esc(n.label)}</button>`
+      )
+      .join('')}</div>`;
   }
   const BIG_FRAME =
     '<article class="rh-bd"><div class="rh-bd-h" data-part="head"></div><div class="rh-band" data-part="band"></div><div class="rh-bd-car" data-part="car"></div><div class="rh-bd-clk" data-part="clock"></div><div data-part="laps"></div><div data-part="deltas"></div><div data-part="say" role="status"></div><div data-caps></div></article><div class="rh-fcol"><div class="rh-box" data-part="table"></div><div class="rh-box" data-part="order"></div><div class="rh-box" data-part="source"></div><div class="rh-box" data-part="notes"></div></div>';
@@ -541,7 +541,7 @@ const StageDeskLib = (function (root: any) {
     el.querySelectorAll('[data-part]').forEach((x: HTMLElement) => (at[x.dataset.part!] = x));
     const capBox = el.querySelector('[data-caps]') as HTMLElement;
     capBox.innerHTML = capsHtml(
-      K.CAPS.map(([id, key, label]) => ({ id, key, label, enabled: false, act: false, does: null })),
+      K.CAPS.map(([id, , label]) => ({ id, key: K.keyOf(id), label, enabled: false, act: false, does: null })),
       false,
       big
     );
@@ -614,7 +614,7 @@ const StageDeskLib = (function (root: any) {
     return { el, stage, big, draw, frame };
   }
 
-  const api = { ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, NOTES, FLAGS, WHY, create }; // prettier-ignore
+  const api = { ranOf, parts, bigParts, html, caps, cells, band, facts, liveValues, clockUs, deskOf, stageOf, whereOf, pointWord, keyWord, noteWord, flagsText, FLAGS, WHY, create }; // prettier-ignore
   root.StageDesk = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

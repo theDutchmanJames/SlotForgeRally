@@ -80,6 +80,7 @@
     "test:help-view": "node tools/node-ts.cts tests/helpview.test.js",
     "test:plugins:rules": "node tools/node-ts.cts tests/pluginrules.test.js",
     "test:hall:electron": "node tools/node-ts.cts --electron tools/qa/hall-control-electron.cts",
+    "test:hall-rules:electron": "node tools/node-ts.cts tools/qa/hall-rules-electron.cts",
     "test:results:electron": "node tools/node-ts.cts tools/qa/results-electron.cts",
     "test:practice:electron": "node tools/node-ts.cts tools/qa/practice-electron.cts",
     "test:rally-night:electron": "node tools/node-ts.cts tools/qa/rally-night-electron.cts",

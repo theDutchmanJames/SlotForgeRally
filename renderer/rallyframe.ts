@@ -11,6 +11,7 @@ const RallyFrameLib = (function (root: any) {
   const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
   const R: typeof RallyRunLib = node ? require!('./rally/run.js') : root.RallyRun;
   const K: typeof RallyCorrectionsLib = node ? require!('./rally/corrections.js') : root.RallyCorrections;
+  const Choices: typeof HallChoicesLib = node ? require!('./hall/hallchoices.js') : root.HallChoices;
   const Ev: typeof RallyEventLib = node ? require!('./rally/event.js') : root.RallyEvent;
   const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
   const St: typeof RallyStandingsLib = node ? require!('./rally/standings.js') : root.RallyStandings;
@@ -651,7 +652,7 @@ const RallyFrameLib = (function (root: any) {
         phone: keep(old?.phone, src.phone?.() ?? null),
         effects: keep(old?.effects, src.effects?.() ?? null),
         asks: keep(old?.asks, src.asks?.() ?? null),
-        desk: keep(old?.desk, { rules: K.rules(cfg) }),
+        desk: keep(old?.desk, { rules: K.rules(cfg), ...(src.desk?.() ?? Choices.forPhones(null)) }),
         plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };

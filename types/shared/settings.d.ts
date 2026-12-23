@@ -125,6 +125,12 @@ declare namespace SF {
     practice?: unknown;
     /** other keys for the key caps of Hall Control: cap → key; what is not here is the usual one */
     hallKeys?: Record<string, string>;
+    /** the pads of the Director page on a phone; left out: the usual ones */
+    directorPads?: string[];
+    /** the reasons that are offered with a correction, per kind; what is not here has the usual ones */
+    hallReasons?: Partial<Record<string, string[]>>;
+    /** the words of a marshal note: the usual ones that are not offered, and the club's own */
+    hallNotes?: { off?: string[]; own?: string[] };
     // saving
     autoBackup?: AutoBackupSetting;
     backgroundSave?: boolean;

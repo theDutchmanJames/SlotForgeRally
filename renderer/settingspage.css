@@ -22,6 +22,10 @@
 .settings-page code,.settings-page .trlist label{overflow-wrap:anywhere;min-width:0}
 .settings-page .tm-content>.settings-network-fields{display:grid;grid-template-columns:minmax(0,480px);gap:14px}
 .settings-page .settings-network-fields .field{margin:0}
+.settings-page .pad-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}.settings-page .pad-lists .field{margin:0}
+.settings-page .tm-content textarea{width:100%;box-sizing:border-box;resize:vertical}
+.settings-page .pad-ticks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:4px 14px}.settings-page .pad-ticks label{display:flex;align-items:center;gap:8px;min-height:32px}
+.settings-page .pad-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px 24px}.settings-page .pad-keys .row{justify-content:space-between;flex-wrap:nowrap}.settings-page .pad-keys .btn{min-width:92px}
 @media(max-width:780px){.settings-page .tm-headerstate{max-width:none}.settings-page .tm-main{padding:12px}.settings-page .tm-content{padding:12px}.settings-page .tm-section>summary{flex-wrap:wrap}.settings-page .tm-section>summary>span{flex-basis:100%;order:3;margin-left:28px;text-align:left}.settings-page .tm-section>summary>b{margin-left:auto}}
 /* Timing Hardware: the interface in use is the first thing on the page, and a page whose interface is not in use says so plainly (connecting there does not count laps) */
 .hwuse-card{display:grid;grid-template-columns:auto minmax(220px,340px) 1fr;gap:6px 18px;align-items:center;margin:0 0 14px;padding:14px 16px;border:2px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,var(--panel))}

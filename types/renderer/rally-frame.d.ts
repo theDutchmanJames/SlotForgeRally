@@ -361,6 +361,11 @@ declare namespace SF {
   /** what the Director page of a phone needs from the rulebook and the settings of the timing computer */
   interface RallyFrameDesk {
     rules: RallyDeskRule[];
+    pads: DirectorPad[];
+    /** the seconds on the buttons of a penalty */
+    steps: number[];
+    reasons: Record<'time' | 'penalty' | 'void' | 'dnf', string[]>;
+    notes: HallNoteWord[];
   }
   /** a rule of the rulebook that the Director can put on a run: 'wrongConfig', or 'own:' and the name */
   interface RallyDeskRule {
@@ -423,6 +428,8 @@ declare namespace SF {
     phone?: () => RallyFramePhone | null;
     effects?: () => Record<string, RallyPhoneRun[]> | null;
     asks?: () => RallyFrameAsk[] | null;
+    /** the choices of App Settings for the Director page (hallchoices.ts); without it that page has the usual ones */
+    desk?: () => Omit<RallyFrameDesk, 'rules'>;
     plugins?: () => Record<string, RallyPluginView> | null;
     /** minutes from UTC to the hall's own time */
     zoneMin?: number;

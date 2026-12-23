@@ -6,6 +6,7 @@ const RunReviewLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
+  const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
   const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   const S: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   type Scene = SF.HallScene;
@@ -42,14 +43,8 @@ const RunReviewLib = (function (root: any) {
     ['video', 'Video'],
     ['timeCard', 'Time card']
   ];
-  const REASONS: Record<Mode, string[]> = {
-    time: ['Beam triggered by hand', 'Beam missed the car', 'Wrong car on the stage', 'Typing error'],
-    penalty: ['Second jump start', 'Marshal saw the car standing still', 'Cut the track', 'Late to the line'],
-    void: ['Wrong car on the stage', 'Beam missed the car', 'Other car on the track', 'Power failure'],
-    max: ['Breakdown', 'Not finished in time', 'Outside help'],
-    dnf: ['Breakdown', 'Driver stopped', 'Off the track'],
-    more: ['Did not start', 'Car not as inspected', 'Entered by mistake', 'Decision of the Director']
-  };
+  // (the club's own, or the usual ones)
+  const reasonsOf = (mode: Mode) => Choices.reasons(typeof state !== 'undefined' ? state.settings : null, mode);
   const fresh = (): Draft => ({ mode: 'time', time: '', from: 'stopwatch', reason: '', penalty: 5, rule: null, remove: null, more: 'DNS' });
 
   // the correction a draft stands for, or what is still missing. hasTime: the run has a measured time (it is edited; otherwise it is typed, marked M).
@@ -234,8 +229,8 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
         opt = (v: string | number, t: string) => `<button type="button" class="rh-chip${String(d.more) === String(v) ? ' rh-on' : ''}" data-more="${v}">${esc(t)}</button>`; // prettier-ignore
       body = row('Change to', `<span class="rh-chips">${opt('DNS', 'Did not start')}${opt('EXC', 'Excluded')}${x.result && x.result.status !== 'ok' ? opt('ok', 'Back to its time') : ''}${back.map(y => opt(y.n, `Count attempt ${y.n}${y.timing?.measuredUs ? ` (${T.time(y.timing.measuredUs, how)})` : ''}`)).join('')}${other ? opt(other, other === 'lap' ? 'The crossing after the early one was a lap' : 'The crossing after the early one was the start') : ''}${a ? opt('recalculate', 'Work out again from the beams') : ''}</span>`, true); // prettier-ignore
     }
-    const known = REASONS[d.mode].find(t => d.reason.startsWith(t)) || '';
-    const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(REASONS[d.mode], known, 'reason')}`, true); // prettier-ignore
+    const known = reasonsOf(d.mode).find(t => d.reason.startsWith(t)) || '';
+    const why = d.mode === 'more' && d.more === 'recalculate' ? '' : row('Reason <span class="rh-bad">*</span>', `<textarea class="rh-reason" data-field="reason" maxlength="300" aria-label="Reason" aria-required="true">${esc(d.reason)}</textarea>${chips(reasonsOf(d.mode), known, 'reason')}`, true); // prettier-ignore
     return body + why;
   }
   // what a correction moves, in sentences
@@ -389,7 +384,7 @@ ${fx.length ? `<div class="rh-eye">Effects of the game systems</div><p class="rh
     return box;
   }
 
-  const api = { MODES, REASONS, FROM, VERDICT, fresh, correctionOf, points, chart, story, crossings, left, fields, effect, head, hasTime, open }; // prettier-ignore
+  const api = { MODES, FROM, VERDICT, fresh, correctionOf, points, chart, story, crossings, left, fields, effect, head, hasTime, open }; // prettier-ignore
   root.RunReview = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -508,14 +508,15 @@ const HallControlLib = (function (root: any) {
   }
 
   // ---- the page ----
-  const HINTS = [
+  const kbd = (id: SF.HallKeyId) => `<kbd>${T.esc(HallKeys.keyOf(id) || '–')}</kbd>`;
+  const hints = () => [
     ['Focus', '<kbd>Ctrl 1</kbd>…<kbd>Ctrl 5</kbd> or click'],
-    ['Focused desk', '<kbd>C</kbd> call <kbd>P</kbd> practice <kbd>Space</kbd> start <kbd>Esc</kbd> stop <kbd>B</kbd> max time <kbd>Enter</kbd> accept <kbd>R</kbd> re-run <kbd>N</kbd> next <kbd>M</kbd> note <kbd>T</kbd> time'], // prettier-ignore
+    ['Focused desk', `${kbd('call')} call ${kbd('practice')} practice ${kbd('start')} start ${kbd('stop')} stop ${kbd('max')} max time ${kbd('accept')} accept ${kbd('rerun')} re-run ${kbd('next')} next ${kbd('note')} note ${kbd('type')} time`], // prettier-ignore
     [
       'Timing backup',
       '<kbd>F1</kbd>…<kbd>F5</kbd> one per stage, with <kbd>Ctrl Shift</kbd> take it back, with <kbd>Ctrl</kbd> type a time'
     ],
-    ['Hall', '<kbd>G</kbd> next slot <kbd>Shift Esc</kbd> hall stop'],
+    ['Hall', `${kbd('slot')} next slot <kbd>Shift Esc</kbd> hall stop`],
     ['Help', '<kbd>Shift F1</kbd>']
   ];
   const at = (sel: string) => page!.querySelector(sel) as HTMLElement | null;
@@ -528,7 +529,7 @@ const HallControlLib = (function (root: any) {
       page!.innerHTML = `<div class="rh-hb"><div class="rh-hb-flag" data-bar="stripe"></div></div><div class="rh-fbar"><span class="rh-gsel" role="group" aria-label="Which stage"><button type="button" data-zoom="0">All stages</button>${sc.event.stages.map(s => `<button type="button" data-zoom="${s.stage}" title="Stage ${s.stage} ${esc(s.name)}"${s.stage === zoom ? ' aria-current="true"' : ''}>${T.tile(s)}${s.stage === zoom ? esc(s.name) : ''}<i></i></button>`).join('')}</span><span class="muted">Other stages keep running; a change there flashes their tile.</span><span class="rh-end" data-bar="source"></span></div><div data-desk="${zoom}"></div>`;
       desks = [D.create(at('[data-desk]')!, zoom, true)];
     } else {
-      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Run screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the run screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${HINTS.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
+      page!.innerHTML = `<div class="rh-hb">${HallBar.frame(sc)}</div><div class="rh-rot" data-rotation>${RotationStrip.frame(sc)}</div><div class="rh-hall-body"><div class="rh-mon-row"><b>Run screen</b><small>The stages at a glance, for a second screen or a guest</small><span class="rh-seg2" role="group" aria-label="Size of the run screen">${[['hide', 'Hide'], ['s', 'S'], ['m', 'M'], ['l', 'L']].map(([id, t]) => `<button type="button" data-size="${id}">${t}</button>`).join('')}</span><button type="button" class="btn sm ghost icon" data-hall="screen" title="Full screen (F11)" aria-label="Full screen">${T.ico('screen')}</button></div><div class="rh-monitor" data-monitor></div><div class="rh-desks">${sc.event.stages.map(s => `<article data-desk="${s.stage}" aria-label="Stage ${s.stage} ${esc(s.name)}"></article>`).join('')}<aside class="rh-hall" data-card></aside></div><div class="rh-keys">${hints().map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</div></div>`; // prettier-ignore
       desks = ([...page!.querySelectorAll('[data-desk]')] as HTMLElement[]).map(el => D.create(el, Number(el.dataset.desk)));
       setMonitor(monitor, false);
     }
@@ -781,7 +782,8 @@ const HallControlLib = (function (root: any) {
       if (!v.noteKind && !text) return f.focus();
       f.value = '';
       f.blur();
-      addNote(stage, (v.noteKind as SF.RallyNote['kind']) || 'other', text);
+      // (a word of the club, with what was typed beside it)
+      addNote(stage, (v.noteKind as SF.RallyNote['kind']) || 'other', [v.noteWord, text].filter(Boolean).join(': '));
     }
   }
 
