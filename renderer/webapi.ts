@@ -55,7 +55,8 @@
     here: { view: 'desk', of: '', shown: undefined as unknown }
   };
   const tellHere = () => {
-    if (rally.id) postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
+    if (rally.id)
+      postJson('/api/here', { id: rally.id, ...rally.here, ...(rally.here.view === 'director' && token ? { token } : {}) }).catch(() => {});
   };
   let es: EventSource | null = null,
     everOpened = false,

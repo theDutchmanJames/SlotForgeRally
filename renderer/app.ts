@@ -1406,7 +1406,7 @@ function bootFailed(e?: Error) {
     return LiveShow.mountWindow(view, hash.slice(6));
   }
   if (hash.startsWith('#rally') && api.web) return LivePhones.mount(view); // a phone on the network
-  if (hash === '#live') {
+  if (hash && location.hash === '#live') {
     // the second-screen window of a lap race: only the Live Race pages
     document.body.classList.add('lv-window');
     document.querySelector('header').hidden = true;
