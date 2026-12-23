@@ -488,7 +488,7 @@ function derive(s: WorkingStore, eventId: string, also: Iterable<string> = []): 
     summary: SF.RallyEventSummary = {
       stages: event.stages.length,
       cars: event.entries.filter(x => x.checkIn === 'in').length,
-      runsDone: results.filter(r => r.status !== null && r.status !== undefined).length,
+      runsDone: results.filter(engine('rotation').isRun).length,
       leader:
         leader && first
           ? {

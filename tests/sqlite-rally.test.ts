@@ -389,6 +389,20 @@ test('the figures of Home: totals, wins, cars, weeks and the best times since Mo
   assert.throws(() => b.read('home', { now: 'x' }), code('RALLY_INVALID'));
 });
 
+test('a no-show before the start is no run: the rally has not begun', async (t: Ctx) => {
+  const b = await open(t),
+    ev = night('wait', { state: 'checkin' });
+  ev.entries.find((e: Any) => e.entryId === 'e4').checkIn = 'dns';
+  b.send('rallyEventSave', { event: ev, rulebook: null, audit: [] });
+  const row = () => b.read('events', { context: 'event' }).find((e: Any) => e.eventId === 'wait').summary;
+  assert.deepEqual([row().runsDone, row().leader], [0, null]);
+  b.send('rallyRunSave', { eventId: 'wait', run: runOf('e3', 2, 21, DAY) });
+  assert.equal(row().runsDone, 1);
+  const cfg = Rules.resolve(null, ev.overrides).cfg,
+    h = Hall.create({ event: ev, cfg });
+  assert.equal(h.view(0).runsDone, 0);
+});
+
 test('a simulated rally is stored, but is in no record, personal best or run history', async (t: Ctx) => {
   const b = await open(t);
   b.send('rallyEventSave', { event: night('demo', { simulated: true }) });

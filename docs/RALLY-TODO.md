@@ -247,12 +247,10 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 
 - **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app.
 - **Whose backup is it**: solved. A profile clears only the automatic backups with its own id in the file (`auto-backup.ts`, `tests/autobackupowner.test.ts`); all others are listed as made by another installation and stay. Backups from before the id are never cleared by the app: remove them by hand once. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
-- **A no-show gets a championship point** (`renderer/rally/championship.ts`, `scoresOf`): 0 by ENGINE-SPEC §8.1. The night expects this fault and says so when it is gone.
-- **Imaginary cars of a virtual Rally board set club records** (`renderer/rallyboard.ts`: their crossings are not marked as simulated). The night expects this fault too.
 - **A planned rally on the virtual hall counts for the championship** (`renderer/rally/championship.ts` looks at `event.simulated` alone), and Results says that it never does. To be decided.
 - **A jump start of a car that rolls over the line and waits** (`renderer/rally/crossings.ts`): the early crossing is the departure, so the real departure after green counts as a lap. Right for a car that drives on. To be decided; a "lap" shorter than the shortest lap after green could be refused.
-- **Home says "Under way" before the start** as soon as there is a no-show (`renderer/home/startcard.ts`: runs done, and those are his DNS).
-- **"21 of 20 run"** on a stage after a withdrawal (`renderer/hall/stagedesk.ts`, `clockLine`), and "jump start watched" on a stage that only has a key.
+- **Solved after the night**: a no-show is in no list before the first run, last and without a place after it, and scores nothing; the runs of a virtual Rally board are marked as imaginary; Home and the storage count only runs of cars that came; the stage counts of the hall take a withdrawn car that ran along; the desk of a stage with only a key says that nothing watches a jump start.
+
 ## From WP7h (Help)
 
 - **Live screens and phones** have four articles: `livescreens`, `network`, `phonepages` and `directorphone`; the ones of Live Race are gone. The six articles of practice come with rally-practice.

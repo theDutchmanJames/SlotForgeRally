@@ -44,6 +44,8 @@ const RallyChampLib = (function (root: any) {
     };
     const psStage = event.powerStage ?? event.stages[event.stages.length - 1]?.stage;
     const psOn = cfg.powerStage.on && psStage !== undefined;
+    // (a car that started on no stage scores nothing: it has no place, and the places after it close up)
+    const drove = (id: string) => rs.some(r => r.entryId === id && r.status !== null && r.status !== 'DNS');
     const enough = (id: string) =>
       rs.filter(r => r.entryId === id && (r.status === 'ok' || (r.status === 'MT' && r.reason !== 'missed'))).length >= c.minStages;
     // the bonus of the fastest drivers on the power stage: equal times share the higher one, the next is skipped
@@ -65,7 +67,7 @@ const RallyChampLib = (function (root: any) {
       return out;
     };
     const scoresOf = (rows: readonly SF.RallyStandingRow[], bonus: Map<string, number>, classId: string | null): Score[] => {
-      const placed = rows.filter(r => r.status === 'ok' && r.pos !== null),
+      const placed = rows.filter(r => r.status === 'ok' && r.pos !== null && drove(r.entryId)),
         places = St.places(placed, (a, b) => a.pos === b.pos);
       return rows.map(r => {
         const at = placed.indexOf(r),

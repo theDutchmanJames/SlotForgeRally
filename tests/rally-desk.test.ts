@@ -805,3 +805,23 @@ test('the view says what can be done now', () => {
   const v = REACH.Countdown();
   assert.equal(v.desk.view(v.now + 1.5 * SEC).lights.reds, 2);
 });
+
+test('an imaginary car of a virtual Rally board: the run is marked, whatever its source is called; a re-run by a real car is not', () => {
+  const b = bench();
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('start', 0.3, { sim: true });
+  b.cross('finish', 20, { sim: true });
+  assert.deepEqual([b.result().status, b.result().sim], ['ok', true]);
+  assert.ok(b.run().attempts[0].raw.every((c: Any) => c.source === 'board:A' && !('sim' in c)));
+  b.ok('rerun', { reason: 'now a real one' }, 'Director');
+  b.ok('call', { entryId: 'e7' });
+  b.ok('arm');
+  b.ok('start');
+  b.green();
+  b.cross('start', 0.3);
+  b.cross('finish', 21);
+  assert.deepEqual([b.result().status, b.result().sim], ['ok', undefined]);
+});

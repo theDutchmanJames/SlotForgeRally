@@ -364,6 +364,8 @@ declare namespace SF {
     /** a key press that was taken back (undoKey): it never counts */
     undone?: true;
     verdict?: RallyVerdict;
+    /** the car is imaginary (the virtual hall, a virtual Rally board): the attempt is marked, this is not stored with it */
+    sim?: true;
   }
   type RallyStartBy = 'green' | 'departure' | 'crossing' | 'power' | 'manual';
   /** the moments a run is judged from */
