@@ -238,6 +238,7 @@ contextBridge.exposeInMainWorld(
     rallyMatrixInput: eventId => call('rally:matrix-input', eventId),
     rallyRecords: request => call('rally:records', request),
     rallyBests: request => call('rally:bests', request),
+    rallyCounts: () => call('rally:counts'),
     rallyRuns: request => call('rally:runs', request),
     rallyHome: request => call('rally:home', request),
     rallyRun: (eventId, runId) => call('rally:run', eventId, runId),

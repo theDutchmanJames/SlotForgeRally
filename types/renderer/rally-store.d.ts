@@ -196,6 +196,22 @@ declare namespace SF {
     revision: number;
     updatedAt: number;
   }
+  interface RallyBestsRequest {
+    context?: RallyContext;
+    driverId?: string;
+    carId?: string;
+    stageId?: string;
+    /** only these drivers, each in this car (the entries of a rally) */
+    crews?: { driverId: string; carId: string }[];
+    top?: boolean;
+  }
+  type RallyCount = { runs: number; last: number };
+  /** by the id of the driver, the car and the stage; one without a run is not in it */
+  interface RallyCounts {
+    drivers: Record<string, RallyCount>;
+    cars: Record<string, RallyCount>;
+    stages: Record<string, RallyCount>;
+  }
   interface RallyEventRead {
     eventId: string;
     context: RallyContext;
@@ -407,13 +423,9 @@ declare namespace SF {
     rallyMatrixInput(eventId: string): Promise<RallyMatrixInput | null>;
     rallyRecords(request?: { stageId?: string; classId?: string; history?: boolean }): Promise<RallyRecordRow[]>;
     /** top: only the fastest of each way of driving a stage as it is now, of all and of each class (the class a car has today) */
-    rallyBests(request?: {
-      context?: RallyContext;
-      driverId?: string;
-      carId?: string;
-      stageId?: string;
-      top?: boolean;
-    }): Promise<RallyBestRow[]>;
+    rallyBests(request?: RallyBestsRequest): Promise<RallyBestRow[]>;
+    /** how many runs with a time every driver, car and stage has, and when the last one was: without reading the times */
+    rallyCounts(): Promise<RallyCounts>;
     rallyRuns(request?: RallyRunsRequest): Promise<RallyRunsPage>;
     rallyHome(request?: { now?: number }): Promise<RallyHomeFigures>;
     rallyRun(eventId: string, runId: string): Promise<RallyRunDetail | null>;

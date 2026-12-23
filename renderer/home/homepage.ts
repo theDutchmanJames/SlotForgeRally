@@ -30,6 +30,7 @@ const HomePageLib = (function (root: any) {
     lives: [Element, string][] = [],
     slotsKey = '', // the order of the stages on the card, as it was built
     seenScene: SF.HallScene | null = null,
+    bestsKey = '', // the results the best times on the page were read after
     lastSecond = -1,
     menu: HTMLElement | null = null,
     rulebooks: Rec[] = [],
@@ -112,18 +113,35 @@ const HomePageLib = (function (root: any) {
     };
   }
 
+  // the best times the page shows, and no others (a result of the rally that runs is saved first)
+  async function bestsOf(d: Pick<Data, 'mode' | 'scene' | 'practice'>): Promise<SF.RallyBestRow[]> {
+    const want = HomeFacts.bestsWanted(d);
+    if (!want) return [];
+    if (d.mode === 'night') await HallControl.session()?.saved();
+    return safe('the best times', api.rallyBests(want), []);
+  }
+  async function newBests(sc: SF.HallScene) {
+    const key = HomeFacts.resultsKey(sc);
+    if (key === bestsKey) return;
+    bestsKey = key;
+    const d = data!,
+      bests = await bestsOf(d);
+    if (data !== d || key !== bestsKey || !shown()) return; // (the page was read again, or there is a newer result)
+    d.bests = bests;
+    update();
+  }
+
   const triesOf = async (p: SF.HomePractice | null): Promise<SF.RallyRunRow[]> =>
     p?.driverId && p.carId ? (await api.rallyRuns({ stageId: p.stageId, driverId: p.driverId, carId: p.carId, limit: 50 })).runs : [];
   async function load(): Promise<{ data: Data; setups: number }> {
     const now = wallNow(),
       can = await safe('the storage', api.rallyStatus(), { available: false, message: '' }),
       ask = <V>(what: string, f: () => Promise<V>, other: V) => (can.available ? safe(what, f(), other) : Promise.resolve(other));
-    const [tracks, drivers, cars, books, cls, champs, setups, events, figures, records, bests, driven] = await Promise.all([
+    const [tracks, drivers, cars, books, cls, champs, setups, events, figures, records, driven] = await Promise.all([
       list('tracks'), list('drivers'), list('slotcars'), list('rulebooks' as SF.Entity), list('raceclasses'), list('championships'), list('racesetups'),
       ask('the rallies', () => api.rallyEvents({ context: 'event' }), []),
       ask('the figures', () => api.rallyHome({ now }), null as SF.RallyHomeFigures | null),
       ask('the records', () => api.rallyRecords({}), []),
-      ask('the best times', () => api.rallyBests({}), []),
       ask('the runs', async () => (await api.rallyRuns({ limit: 1 })).runs, [])
     ]); // prettier-ignore
     HallPeople.learn(drivers); // (their photos: they are here already)
@@ -174,6 +192,8 @@ const HomePageLib = (function (root: any) {
     const mode: SF.HomeMode = keep(MODE_KEY) === 'practice' && !session ? 'practice' : scene ? 'night' : 'none';
     const practice = practiceNow(stages, people, cars, driven[0]);
     tries = mode === 'practice' ? await ask('the last runs', () => triesOf(practice), []) : [];
+    bestsKey = scene ? HomeFacts.resultsKey(scene) : '';
+    const bests = can.available ? await bestsOf({ mode, scene, practice }) : [];
     return {
       setups: setups.length,
       data: {
@@ -388,6 +408,7 @@ const HomePageLib = (function (root: any) {
     if (sc && data!.state === 'running' && sc !== seenScene) {
       seenScene = data!.scene = sc;
       update();
+      void newBests(sc);
     }
     const second = Math.floor(Date.now() / 1000);
     if (s ? lives.length : second !== lastSecond) tick();
@@ -639,9 +660,10 @@ const HomePageLib = (function (root: any) {
     const now = (data!.practice = { ...data!.practice!, ...p });
     keep(PRACTICE_KEY, JSON.stringify(now));
     if (p.stageId || p.driverId || p.carId) {
-      const found = await safe('the last runs', triesOf(now), []);
+      const [found, bests] = await Promise.all([safe('the last runs', triesOf(now), []), bestsOf(data!)]);
       if (data?.practice !== now) return; // (another choice was made meanwhile)
       tries = found;
+      data.bests = bests;
     }
     build();
   }
