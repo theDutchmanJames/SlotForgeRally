@@ -1,5 +1,5 @@
 // 1.42.0: Tyre Wear release 3: the audio calls of the group "Tyre wear" (the wear levels, worn out, new tyres, the last set, queued, left too early), the tyre stints of every car, and how the results and the PDF show them.
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create }, So = require('../renderer/sound.js'), ST = require('../renderer/stats.js'), R = require('../renderer/report.js'), S = require('../schema.js');
+const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), W = require('../renderer/weather.js'), A = { ...require('../renderer/announcer.js'), create: require('../renderer/racecalls.js').create }, So = require('../renderer/sound.js'), ST = require('../renderer/stats.js'), R = require('../renderer/report.js');
 /** how a test race is made (race below): the cars, their tyres, what the system is given (laneLen, disp), the kind of race */
 interface TyreRaceOptions {
   type?: string;
@@ -61,10 +61,6 @@ ok('a new system calls at 50, 25 and 10 percent of life left', same(T.clean({}).
 ok('a record from before 1.42.0 (no levels in it) has the same three levels', same(T.cleanCalls({ name: 'old', warn: 25, crit: 10 }), [50, 25, 10]));
 ok('a box that is left empty is no call at that level', same(T.clean({ call1: '', call2: 30, call3: '' }).calls, [30]) && same(T.clean({ call1: '', call2: '', call3: '' }).calls, []) && same(T.clean({ call1: null, call2: '  ', call3: 5 }).calls, [5]));
 ok('the levels are whole numbers from 1 to 99, highest first, and the same level is only called once', same(T.clean({ call1: 10, call2: 50, call3: 25 }).calls, [50, 25, 10]) && same(T.clean({ call1: 25, call2: 25.4, call3: '25' }).calls, [25]) && same(T.clean({ call1: 0, call2: 100, call3: 99 }).calls, [99]) && same(T.clean({ call1: -5, call2: 'x', call3: 150 }).calls, []));
-{ const t = S.tyrewearsystems, g = t.groups.find((x: { id: string }) => x.id === 'warn'), f = (k: string) => t.fields.find((x: { key: string }) => x.key === k);
-  ok('the form has the three levels in the folder Warnings (the colours and the audio), each from 1 to 99, with the standard levels', g.title === 'Warnings' && /audio/.test(g.note) && ['call1', 'call2', 'call3'].every(k => f(k) && f(k).group === 'warn' && f(k).type === 'number' && f(k).min === 1 && f(k).max === 99) && f('call1').default === 50 && f('call2').default === 25 && f('call3').default === 10);
-  ok('...and the first one says what the calls are and that an empty box is no call', /once for every set/.test(f('call1').hint) && /Empty = no call/.test(f('call1').hint)); }
-
 // ---- the calls of the group Tyre wear ----
 { const g = A.CALLS.filter((c: SF.AnnouncerTestCall) => c.group === 'Tyre wear');
   ok('the group Tyre wear has six calls, in the order of the design', same(g.map((c: SF.AnnouncerTestCall) => c.id), ['tyrelevel', 'tyreworn', 'tyrenew', 'tyrelast', 'tyrequeued', 'tyreearly']));

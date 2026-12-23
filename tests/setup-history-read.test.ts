@@ -21,7 +21,7 @@ test('selected recordings page all laps without changing order, replay, heat ide
  }
 });
 test('championship progress, awards, reruns, team and class standings match full-history calculations',async (t: import('node:test').TestContext)=>{
- const {db,repo,store,cup}=fixture(t),ctx={drivers:db.data.drivers,teams:db.data.teams,setups:db.data.racesetups};
+ const {db,repo,store,cup,setups}=fixture(t),ctx={drivers:db.data.drivers,teams:db.data.teams,setups};
  for(const source of [repo,store]){
   const summaries=(await read(source,'champ-progress',{champIds:['cup']})).items,selected=(await read(source,'champ-sessions',{champIds:['cup']})).items;
   assert.equal(selected.length,5);assert(!summaries.some((s: SF.Session)=>'standings' in s));assert.deepEqual(C.progress(cup,summaries).rounds,C.progress(cup,db.data.sessions).rounds);assert.deepEqual(C.progress(cup,summaries).next,C.progress(cup,db.data.sessions).next);

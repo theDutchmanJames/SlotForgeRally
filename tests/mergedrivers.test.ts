@@ -47,10 +47,6 @@ const seed = () => ({
   championships: [
     { id: 'c1', name: 'Both', roster: [{ driver: 'anna', team: 't1' }, { driver: 'dup', team: 't2' }], custom: {} },
     { id: 'c2', name: 'Dup only', roster: [{ driver: 'dup', team: 't2' }], custom: {} }
-  ],
-  multiclasssystems: [
-    { id: 'm1', name: 'Both', classes: [], driverClasses: [{ driverId: 'anna', classId: 'x' }, { driverId: 'dup', classId: 'y' }], custom: {} },
-    { id: 'm2', name: 'Dup only', classes: [], driverClasses: [{ driverId: 'dup', classId: 'y' }], custom: {} }
   ]
 });
 
@@ -85,9 +81,6 @@ test('the kept driver takes over all of the duplicate and the duplicate is remov
     const [c1, c2] = d.list('championships');
     assert.deepEqual(c1.roster, [{ driver: 'anna', team: 't1' }], 'roster dedupe keeps the kept driver entry');
     assert.deepEqual(c2.roster, [{ driver: 'anna', team: 't2' }]);
-    const [m1, m2] = d.list('multiclasssystems');
-    assert.deepEqual(m1.driverClasses, [{ driverId: 'anna', classId: 'x' }], 'multiclass dedupe');
-    assert.deepEqual(m2.driverClasses, [{ driverId: 'anna', classId: 'y' }]);
     assert.deepEqual(d.list('drivers').map((r: SF.Driver) => r.id), ['anna', 'bob'], 'duplicate removed');
     assert.equal(d.list('slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
     assert.equal(d.linkedLaps('drivers', 'anna'), 2);
@@ -200,11 +193,6 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
     [[{ driver: 'anna', team: 't1' }], [{ driver: 'anna', team: 't2' }]],
     'roster dedupe'
   );
-  assert.deepEqual(
-    rows<SF.MultiClassSystem>(s, 'multiclasssystems').map(m => m.driverClasses),
-    [[{ driverId: 'anna', classId: 'x' }], [{ driverId: 'anna', classId: 'y' }]],
-    'multiclass dedupe'
-  );
   assert.deepEqual(rows<SF.Driver>(s, 'drivers').map(r => r.id), ['anna', 'bob'], 'duplicate removed');
   assert.equal(rows<SF.Slotcar>(s, 'slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
 });
@@ -213,7 +201,7 @@ test('SQLite: invalid or stale merges throw and change nothing', async (t: impor
   const s = sqliteFixture(t),
     SqliteAppRepository = require('../sqlite-app-repository');
   const repo = new SqliteAppRepository({ snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: unknown) => s.command(input) });
-  const state = () => JSON.stringify(['drivers', 'laps', 'sessions', 'teams', 'championships', 'multiclasssystems'].map(t => rows(s, t)));
+  const state = () => JSON.stringify(['drivers', 'laps', 'sessions', 'teams', 'championships'].map(t => rows(s, t)));
   const before = state();
   await assert.rejects(repo.mergeDrivers('anna', 'anna'), /cannot be merged into itself/);
   await assert.rejects(repo.mergeDrivers('missing', 'anna'), /driver to merge was not found/);

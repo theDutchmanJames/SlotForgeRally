@@ -158,7 +158,7 @@ ok('...no race setup, a race setup that was deleted, a Solo session and no track
     && C.active(raw, [C.setSession(champ, 1, 2, { setup: 'sp' }).rec], setups, tracks, 'sr') === null && C.active({ champId: 'c1', roundId: 'r4', sessionId: 'd1', setupId: 'sk' }, [C.setSession(champ, 3, 0, { setup: 'sk' }).rec], setups, tracks, 'sk') === null && C.active('x', [champ], setups, tracks, 'sr') === null && C.active(raw, undefined, setups, tracks, 'sr') === null); }
 
 // ---------- in the database ----------
-{ const db = tmp(), tr = db.add('tracks', { name: 'Ring', lanes: 2 }), d1 = db.add('drivers', { name: 'Anna' }), d2 = db.add('drivers', { name: 'Ben' }), tm = db.add('teams', { name: 'Foxes', drivers: [d1.id, d2.id] }), su = db.add('racesetups', { name: 'Race', sessionType: 'race', track: tr.id });
+{ const db = tmp(), tr = db.add('tracks', { name: 'Ring', lanes: 2 }), d1 = db.add('drivers', { name: 'Anna' }), d2 = db.add('drivers', { name: 'Ben' }), tm = db.add('teams', { name: 'Foxes', drivers: [d1.id, d2.id] }), su = { id: 'su', name: 'Race', sessionType: 'race', track: tr.id };
   const ch = db.add('championships', C.clean({ name: 'Cup', rounds: [{ track: tr.id, sessions: [{ setup: su.id }] }], roster: [{ driver: d1.id, team: tm.id }, { driver: d2.id, team: tm.id }] }));
   ok('a championship is a table of the database like the others (it can be added, read and updated)', db.list('championships').length === 1 && db.update('championships', ch.id, { name: 'Cup 2' }).name === 'Cup 2' && Array.isArray(db.data.championships));
   const db2 = tmp(); db2.data = json(db.data);
@@ -168,25 +168,25 @@ ok('...no race setup, a race setup that was deleted, a Solo session and no track
   ok('...a team that is deleted leaves the drivers without a team', db.data.championships[0].roster[0].team === '');
   db.remove('tracks', tr.id);
   ok('...a track that is deleted leaves the round without a track (it uses the track of the race setup)', db.data.championships[0].rounds[0].track === '' && db.data.championships[0].rounds[0].sessions.length === 1);
-  const sid = db.saveSession({ setupName: 'Race', sessionType: 'race', trackId: 'x', date: '2026-10-01', champ: C.tagOf(C.clean(db.data.championships[0], true), 0, 0, { setups: db.data.racesetups }), standings: [{ driverId: d2.id, carId: '' }] }, []);
+  const sid = db.saveSession({ setupName: 'Race', sessionType: 'race', trackId: 'x', date: '2026-10-01', champ: C.tagOf(C.clean(db.data.championships[0], true), 0, 0, { setups: [su] }), standings: [{ driverId: d2.id, carId: '' }] }, []);
   ok('a session that was driven for the championship keeps its tag (and is found again as driven)', db.data.sessions.length === 1 && db.data.sessions[0].champ.round === 1 && C.progress(C.clean(db.data.championships[0], true), db.data.sessions).driven === 1 && !!sid);
   db.remove('championships', ch.id);
   ok('a championship that is deleted leaves its races alone', db.data.championships.length === 0 && db.data.sessions.length === 1); }
 
 // ---------- export and import ----------
-{ const a = tmp(), tr = a.add('tracks', { name: 'Ring', lanes: 2 }), d1 = a.add('drivers', { name: 'Anna' }), d2 = a.add('drivers', { name: 'Ben' }), tm = a.add('teams', { name: 'Foxes', drivers: [d1.id, d2.id] }), su = a.add('racesetups', { name: 'Race', sessionType: 'race', track: tr.id });
+{ const a = tmp(), tr = a.add('tracks', { name: 'Ring', lanes: 2 }), d1 = a.add('drivers', { name: 'Anna' }), d2 = a.add('drivers', { name: 'Ben' }), tm = a.add('teams', { name: 'Foxes', drivers: [d1.id, d2.id] }), su = { id: 'su', name: 'Race', sessionType: 'race', track: tr.id };
   const ch = a.add('championships', C.clean({ name: 'Cup', rounds: [{ name: 'One', track: tr.id, sessions: [{ setup: su.id, share: 50 }] }], roster: [{ driver: d1.id, team: tm.id, from: 2 }, { driver: d2.id, team: '' }] }));
   const out = T.collect(a.data, { championships: [ch.id] }, true);
-  ok('a championship brings what it uses: the track, the race setup, the drivers and the team', ['tracks', 'racesetups', 'drivers', 'teams'].every(e => (out.items[e] || []).length >= 1) && out.items.drivers.length === 2 && out.items.championships.length === 1);
+  ok('a championship brings what it uses: the track, the drivers and the team', ['tracks', 'drivers', 'teams'].every(e => (out.items[e] || []).length >= 1) && out.items.drivers.length === 2 && out.items.championships.length === 1);
   ok('...without its dependencies it comes alone, and it is checked in the file', !T.collect(a.data, { championships: [ch.id] }, false).items.drivers && T.check(JSON.parse(JSON.stringify(out))).ok && T.check(json(out)).summary.championships.count === 1);
-  ok('...the dependencies list it too (the track, the race setup, the drivers, the team)', (dp => ['tracks', 'racesetups', 'drivers', 'teams'].every(e => dp[e] && dp[e].length))(T.dependencies(a.data, { championships: [ch.id] })));
+  ok('...the dependencies list it too (the track, the drivers, the team)', (dp => ['tracks', 'drivers', 'teams'].every(e => dp[e] && dp[e].length))(T.dependencies(a.data, { championships: [ch.id] })));
   const b = tmp(); b.add('championships', { name: 'Cup' }); const counts = T.apply(b, json(out)), imp = b.data.championships.find((x: SF.Championship) => x.name === 'Cup (imported)');
-  ok('an import adds a copy with new ids, the clash of names is marked, and the links go to the imported copies', counts.championships === 1 && imp && imp.id !== ch.id && imp.rounds[0].track === b.data.tracks[0].id && imp.rounds[0].sessions[0].setup === b.data.racesetups[0].id && imp.rounds[0].sessions[0].share === 50
+  ok('an import adds a copy with new ids, the clash of names is marked, and the links go to the imported copies', counts.championships === 1 && imp && imp.id !== ch.id && imp.rounds[0].track === b.data.tracks[0].id && imp.rounds[0].sessions[0].share === 50
     && imp.roster.map((x: ChampTestRosterEntry) => x.driver).join() === b.data.drivers.map((x: SF.Driver) => x.id).join() && imp.roster[0].team === b.data.teams[0].id && imp.roster[0].from === 2 && imp.rounds[0].id === ch.rounds[0].id);
   const c2 = tmp(); T.apply(c2, json({ ...out, items: { championships: out.items.championships } }));
   const lone = c2.data.championships[0];
-  ok('...a championship imported without the rest has no track, no race setup and an empty roster (a driver that did not come along is not in it)', lone.rounds[0].track === '' && lone.rounds[0].sessions[0].setup === '' && lone.roster.length === 0);
-  tmp(); a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: C.tagOf(C.clean(ch, true), 0, 0, { setups: a.data.racesetups }), standings: [{ driverId: d1.id, carId: '' }] }, []);
+  ok('...a championship imported without the rest has no track and an empty roster (a driver that did not come along is not in it)', lone.rounds[0].track === '' && lone.roster.length === 0);
+  tmp(); a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: C.tagOf(C.clean(ch, true), 0, 0, { setups: [su] }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   const withS = T.collect(a.data, { sessions: [a.data.sessions[0].id], championships: [ch.id] }, true), without = T.collect(a.data, { sessions: [a.data.sessions[0].id] }, true);
   ok('a race that counted for a championship does not bring the championship along on its own', !without.items.championships);
   const e = tmp(); T.apply(e, json(withS));
@@ -194,10 +194,10 @@ ok('...no race setup, a race setup that was deleted, a Solo session and no track
   const f = tmp(); T.apply(f, json(without));
   ok('...imported without it, the race is a normal race (no tag)', f.data.sessions.length === 1 && f.data.sessions[0].champ === undefined); }
 // 1.56.0: the points rules travel with the championship, and a race keeps its award (or "not counted") mark when it is imported with the championship
-{ const a = tmp(), tr = a.add('tracks', { name: 'Ring', lanes: 2 }), d1 = a.add('drivers', { name: 'Anna' }), su = a.add('racesetups', { name: 'Race', sessionType: 'race', track: tr.id });
+{ const a = tmp(), tr = a.add('tracks', { name: 'Ring', lanes: 2 }), d1 = a.add('drivers', { name: 'Anna' }), su = { id: 'su', name: 'Race', sessionType: 'race', track: tr.id };
   const rules = { points: [10, 8, 6.5], pointsMode: 'table', pointsRest: 1, bonusFast: 1, bonusFastTop: 3, bonusPole: 2, bonusStart: 0.5, drops: 1, teamMode: 'all', teamBest: 3, tie: 'qual', sprintRound: 'down', guestRule: false };
   const ch = a.add('championships', C.clean({ name: 'Cup', rounds: [{ name: 'One', track: tr.id, sessions: [{ setup: su.id }] }, { name: 'Two', track: tr.id, sessions: [{ setup: su.id }] }], roster: [{ driver: d1.id, team: '' }], ...rules }));
-  const cc = C.clean(ch, true), tag = (ri: number, extra: Record<string, unknown>) => ({ ...C.tagOf(cc, ri, 0, { setups: a.data.racesetups }), ...extra });
+  const cc = C.clean(ch, true), tag = (ri: number, extra: Record<string, unknown>) => ({ ...C.tagOf(cc, ri, 0, { setups: [su] }), ...extra });
   a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-02', champ: tag(0, { awarded: '2026-10-02T20:00:00.000Z' }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   a.saveSession({ setupName: 'Race', sessionType: 'race', trackId: tr.id, date: '2026-10-09', champ: tag(1, { off: true }), standings: [{ driverId: d1.id, carId: '' }] }, []);
   const out = T.collect(a.data, { sessions: a.data.sessions.map((x: SF.Session) => x.id), championships: [ch.id] }, true), b = tmp(); T.apply(b, json(out));

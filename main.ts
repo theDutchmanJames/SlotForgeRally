@@ -819,15 +819,6 @@ function registerDatabaseHandlers() {
       throw error;
     }
   };
-  ipcMain.handle('db:home-statistics', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeStatistics(options))
-  );
-  ipcMain.handle('db:home-sessions', (_e: Electron.IpcMainInvokeEvent, options: unknown) =>
-    catalogueRead(() => records.homeSessions(options))
-  );
-  ipcMain.handle('db:race-season', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceSeason(options)));
-  ipcMain.handle('db:race-charts', (_e: Electron.IpcMainInvokeEvent, ids: unknown) => catalogueRead(() => records.raceCharts(ids)));
-  ipcMain.handle('db:race-inputs', (_e: Electron.IpcMainInvokeEvent, options: unknown) => catalogueRead(() => records.raceInputs(options)));
   ipcMain.handle('db:editor-read', (_e: Electron.IpcMainInvokeEvent, kind: unknown, entity: unknown, value: unknown) =>
     catalogueRead(() => records.editorRead(kind, entity, value))
   );

@@ -28,8 +28,7 @@ test('SQLite: after the worker crashed, the next request starts a new worker and
     await db.writesIdle();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  const ask = () =>
-    client.raceInputs({ trackId: 't', championship: false, setup: { sessionType: 'race' }, rows: [{ driverId: 'd', carId: 'c' }] });
+  const ask = () => client.referencePage('drivers', {});
   await client.openWorking(work);
   const before = await ask();
   await client.worker.terminate(); // (a crash: the worker is gone)
@@ -191,7 +190,6 @@ test('Speed: results remembered while nothing changed, one query per session, on
   const keys = ['id', 'date', 'champ', 'standings', 'trackId'];
   const old = Object.fromEntries(keys.map(k => [k, C.read(fake, 'sessions', 's1', [k])]).filter(([, v]) => v !== undefined));
   assert.deepEqual(JSON.parse(JSON.stringify(C.readFields(fake, 'sessions', 's1', keys))), JSON.parse(JSON.stringify(old)));
-  assert(has(code('sqlite-dashboard.js'), "yield C.readFields(s, 'sessions', id, D.SESSION);"));
   const canvas = code('renderer/canvas.js');
   assert(has(canvas, 'fits.forEach(([n, fit]) => protect(n, fit));'), 'widgets are written first, then fitted');
   assert(has(code('renderer/rows.js'), 'root.WidgetView.fitCells(viewCells);'), 'leaderboard cells fitted together');

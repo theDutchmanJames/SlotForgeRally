@@ -1,7 +1,6 @@
 // 1.64.0: a race (or heat) limited by a time can compare its cars by the distance they drove (laps times the length of the lane) instead of by laps.
 // The sums (distance.js), the race engine (a timed race whose cars are compared by distance), the heat rows, the setup field, the Home warning and the note under a saved result.
 const Ds = require('../renderer/distance.js'), RL = require('../renderer/racelimit.js'), E = require('../renderer/engine.js'), St = require('../renderer/stats.js');
-const schema = require('../schema.js');
 /** A lane as distance.js compare gives it: its number and its length in metres. */
 interface CompareDistLane { lane: number; length: number }
 let fails = 0; const ok = (m: string, c: boolean) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -124,18 +123,6 @@ const heatOf = () => E.createHeatRace({ participants: people.map(p => ({ ...p })
   const H2 = heatOf();
   const l = mk({}, H2.entries().map((x: (typeof people)[number]) => ({ ...x }))); driveTo(l, [5000, 6000, 4000], 30000);
   ok('...a heat compared by laps has no distance in its rows', H2.record(l).rows.every((r: SF.HeatResultRow) => !('dist' in r))); }
-
-// ---- the setup form ----
-const F = schema.racesetups, field = (k: string) => F.fields.find((f: SF.SchemaFieldDef) => f.key === k);
-const shown = (f: SF.SchemaFieldDef, vals: Record<string, string>) => !f.showIf || f.showIf.some((c) => Object.entries(c).every(([k, vs]) => vs.includes(vals[k] ?? '')));
-const f = field('compareBy');
-ok('the setting "Cars are compared by": laps (the standard) or distance, in the length folder', !!f && f.type === 'select' && f.default === 'laps' && f.group === 'length' && f.options.map((o: string[]) => o[0]).join() === 'laps,distance' && f.label === 'Cars are compared by');
-ok('...shown for a race limited by a time and heats of a time', shown(f, { sessionType: 'race', raceBy: 'time' }) && shown(f, { sessionType: 'heats', heatBy: 'time' }));
-ok('...not for a race by laps or a distance, heats by laps or a distance, qualifying or practice', !shown(f, { sessionType: 'race', raceBy: 'laps' }) && !shown(f, { sessionType: 'race', raceBy: 'distance' }) && !shown(f, { sessionType: 'heats', heatBy: 'laps' })
-  && !shown(f, { sessionType: 'heats', heatBy: 'distance' }) && !shown(f, { sessionType: 'qualifying' }) && !shown(f, { sessionType: 'practice' }));
-{ const keys = F.fields.map((x: SF.SchemaFieldDef) => x.key);
-  ok('...it follows the duration (the time first, then how the cars are compared), and comes before "The race ends"', keys.indexOf('compareBy') === keys.indexOf('duration') + 1 && keys.indexOf('compareBy') < keys.indexOf('endRule'));
-  ok('the hint says how it works: the laps times the length of the lane, the lane lengths in the Database, and the time for the same distance', /length of the lane/.test(f.hint) && /Database/.test(f.hint) && /shortest time/.test(f.hint)); }
 
 // ---- the note under a saved result ----
 ok('a saved result compared by distance says so under its table (the furthest wins; the same distance: the shortest time); any other result says nothing', /furthest/.test(St.compareText({ compareBy: 'distance' })) && /shortest time/.test(St.compareText({ compareBy: 'distance' }))

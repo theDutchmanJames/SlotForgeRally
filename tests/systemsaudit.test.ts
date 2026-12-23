@@ -1,5 +1,5 @@
 const assert=require('assert/strict');
-const E=require('../renderer/engine'),M=require('../renderer/multiclass'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),C=require('../renderer/championship'),CP=require('../renderer/champpoints'),Transfer=require('../transfer'),schema=require('../schema');
+const E=require('../renderer/engine'),M=require('../renderer/multiclass'),T=require('../renderer/tyrewear'),Temp=require('../renderer/tyretemperature'),LS=require('../renderer/liveshare'),C=require('../renderer/championship'),CP=require('../renderer/champpoints');
 /** A row of a heat race's class standings (Engine heat race classOverall). */
 interface SysTestClassRow { driverId: string; participant: number; classPos: number | null; laps: number; best: number | null; classPoints: number; scoreLaps: number; dq?: boolean; dropped: number[]; wins: number; classBest: number | null }
 /** A driver's line of the championship standings (ChampPoints.standings). */
@@ -50,10 +50,6 @@ await test('car labels drive the class catalogue and enforce driver-car combinat
 await test('a shared car requires the whole team roster to be assigned to the same class',()=>{
  const db={cars:[{id:'c',raceClass:'gt'}],teams:[{id:'team',drivers:['a','b']} ]},p=M.clean({assignment:'roster',classes:[{id:'gt',name:'GT3'},{id:'p',name:'Prototype'}],driverClasses:[{driverId:'a',classId:'gt'},{driverId:'b',classId:'p'}]}),row={teamId:'team',carId:'c'};assert(M.entryIssues(p,[row],db).length);p.driverClasses[1].classId='gt';assert.equal(M.resolve(row,p,db),'gt');assert.equal(M.entryIssues(p,[row],db).length,0);
  const frozen=M.freeze(p,p.classes);p.driverClasses[0].classId='p';assert.equal(M.driverClass(frozen,'a'),'gt');
-});
-await test('new driver assignments export/import with remapped identities',()=>{
- const data: Record<string, unknown>=Object.fromEntries(Object.keys(schema).map(k=>[k,[]]));data.customFields={};data.raceclasses=[{id:'gt',name:'GT3'}];data.drivers=[{id:'a',name:'Alex'}];data.multiclasssystems=[{id:'mc',...M.clean({assignment:'roster',classes:data.raceclasses,driverClasses:[{driverId:'a',classId:'gt'}]})}];
- const bundle=Transfer.collect(data,{multiclasssystems:['mc']}),target: any={data:Object.fromEntries(Object.keys(schema).map(k=>[k,[]])),save(){}};target.data.customFields={};Transfer.apply(target,JSON.parse(JSON.stringify(bundle)));const p=target.data.multiclasssystems[0];assert.equal(p.driverClasses[0].driverId,target.data.drivers[0].id);assert.equal(p.driverClasses[0].classId,target.data.raceclasses[0].id); // any: the empty tables Transfer.apply fills, read back by name (Object.fromEntries types them never[])
 });
 console.log(`${n} systems audit repair groups passed`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

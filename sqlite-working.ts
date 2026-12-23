@@ -169,21 +169,6 @@ class WorkingStore extends SqliteStore {
       throw error;
     }
   }
-  homeStatistics(options: unknown) {
-    return require('./sqlite-dashboard').home(this, options);
-  }
-  homeSessions(options: unknown) {
-    return require('./sqlite-dashboard').navigation(this, options);
-  }
-  raceSeason(options: unknown) {
-    return require('./sqlite-dashboard').season(this, options);
-  }
-  raceCharts(ids: string[]) {
-    return require('./sqlite-dashboard').charts(this, ids);
-  }
-  raceInputs(options: unknown) {
-    return require('./sqlite-dashboard').race(this, options);
-  }
   editorRead(kind: string, entity: string, value: unknown) {
     return require('./sqlite-editor-read').read(this, kind, entity, value);
   }

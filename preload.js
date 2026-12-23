@@ -190,11 +190,6 @@ contextBridge.exposeInMainWorld(
     voiceFile: q => call('voices:file', q), // a sentence of the computer voice as a sound, for a speaker of its own ('' = not possible)
     list: entity => call('db:list', entity),
     getRecord: (entity, id) => call('db:get', entity, id),
-    homeStatistics: options => catalogueCall('db:home-statistics', options),
-    homeSessions: options => catalogueCall('db:home-sessions', options),
-    raceSeason: options => catalogueCall('db:race-season', options),
-    raceCharts: ids => catalogueCall('db:race-charts', ids),
-    raceInputs: options => catalogueCall('db:race-inputs', options),
     editorRead: (kind, entity, value) => catalogueCall('db:editor-read', kind, entity, value),
     referencePage: (entity, options) => catalogueCall('db:reference-page', entity, options),
     referenceDetails: (entity, ids, revision) => catalogueCall('db:reference-details', entity, ids, revision),

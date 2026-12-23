@@ -34,7 +34,7 @@ test('every file of tools/qa is run, or stands in a list with the reason', () =>
     for (const m of fs.readFileSync(path.join(qa, file), 'utf8').matchAll(/['"/]([\w-]+-electron\.cts)['"]/g))
       if (/^run-/.test(file)) run.add(m[1]!);
   }
-  const listed = [...run, ...Object.keys(LAP_RACE), ...Object.keys(APART), ...PARTS, 'run-comparison-rows.cts'],
+  const listed = [...run, ...Object.keys(LAP_RACE), ...Object.keys(APART), ...PARTS],
     files = fs.readdirSync(qa).filter((f: string) => /\.(cts|cjs|js)$/.test(f));
   assert.deepEqual(
     files.filter((f: string) => !listed.includes(f)),

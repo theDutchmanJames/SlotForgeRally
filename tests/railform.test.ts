@@ -59,14 +59,14 @@ ok('...and comes back when it has something to show again', els['rs-rail-heats']
 ok('a form that has no rail (or only some of the elements, or nothing at all) is no problem', (() => { try { R.sync(() => null, info, null, 'session'); R.sync((k: string) => (k === 'rs-note-session' ? els[k] : null), info, { session: true }, 'session'); R.sync(byId, null, null, 'x'); R.sync(byId, undefined); R.sync(byId, {}); R.sync((_k: string) => ({ textContent: '', classList: {} }), info, null, 'session'); return true; } catch (x) { console.log(x); return false; } })());
 
 // ---- the rail of the schema and the pictures ----
-{ const rail = schema.racesetups.rail, gids = schema.racesetups.groups.map((g: { id: string }) => g.id);
-  // (2.4.0, Setup Sheet) The race, Heats, Start and flags, Race systems, Screen and sound; Timing hardware only if you need them
-  ok('the schema has six sections, in form order, each with a title, question, icon and groups; Timing hardware is optional', rail.map((r: SF.SchemaRailDef) => r.id).join() === 'race,heats,start,rules,screens,advanced' && rail.every((r: SF.SchemaRailDef) => r.title && r.ask && r.icon && Icons.PATHS[r.icon] && Array.isArray(r.groups) && r.groups.length) && rail.filter((r: SF.SchemaRailDef) => r.optional).map((r: SF.SchemaRailDef) => r.id).join() === 'advanced' && rail.filter((r: SF.SchemaRailDef) => r.open).map((r: SF.SchemaRailDef) => r.id).join() === 'race,heats,start'
-    && rail.map((r: SF.SchemaRailDef) => r.title).join() === 'The race,Heats,Start and flags,Race systems,Screen and sound,Timing hardware');
-  ok('...all ten groups belong to exactly one section', gids.length === 10 && rail.flatMap((r: SF.SchemaRailDef) => r.groups).sort().join() === [...gids].sort().join() && schema.racesetups.fields.every((f: { group: string }) => gids.includes(f.group)));
-  ok('...Advanced holds Trackmate (1.1.0: no longer the SlotForge box), and says it is about the track power at the start; The race holds the session and its length, Heats the heats and their scoring, Start and flags the lights, the start and the Track Call', rail.find((r: SF.SchemaRailDef) => r.id === 'advanced').groups.join() === 'trackmate' && rail.find((r: SF.SchemaRailDef) => r.id === 'advanced').ask === 'Track power at the start.' && !rail.find((r: SF.SchemaRailDef) => r.id === 'race').groups.includes('yellow')
-    && rail.find((r: SF.SchemaRailDef) => r.id === 'race').groups.join() === 'session,length' && rail.find((r: SF.SchemaRailDef) => r.id === 'heats').groups.join() === 'heats,scoring' && rail.find((r: SF.SchemaRailDef) => r.id === 'start').groups.join() === 'lights,start,call');
-  ok('...every question of a section ends with a question mark (2.4.0: a section may also say what it holds, as a line), and no two sections have the same title', rail.every((r: SF.SchemaRailDef) => /[.?]$/.test(r.ask) || !/^(What|Who|When|Which|How|Can|Is|Do|Does)\b/.test(r.ask)) && new Set(rail.map((r: SF.SchemaRailDef) => r.title)).size === rail.length); }
+{ const forms = Object.entries(schema as Record<string, { rail?: SF.SchemaRailDef[]; groups?: { id: string }[]; fields: { key: string; group?: string }[] }>).filter(([, d]) => d.rail);
+  ok('the stage, the car, the driver, the team, the rulebook and the rally have a rail', forms.map(([k]) => k).join() === 'tracks,slotcars,drivers,teams,rulebooks,events');
+  for (const [k, d] of forms) {
+    const gids = d.groups!.map(g => g.id), rail = d.rail!;
+    ok(k + ': every group belongs to exactly one section, and every field to a group', rail.flatMap(r => r.groups || []).sort().join() === [...gids].sort().join() && d.fields.every(f => !f.group || gids.includes(f.group)));
+    ok(k + ': every section has an own title and a picture', new Set(rail.map(r => r.title)).size === rail.length && rail.every(r => Icons.has(r.icon)));
+  }
+}
 
 // ---- 1.73.0: the forms of the penalty and damage systems ----
 { const sys = R.shell({ ...base, eyebrow: 'Edit penalty system', cls: 'setupform ss-pen', navLabel: 'The sections of this penalty system', caption: 'This system', save: 'Save penalty system',

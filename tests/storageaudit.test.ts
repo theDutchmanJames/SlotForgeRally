@@ -93,7 +93,7 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     assert.equal(db.data.drivers[0].name, 'Orig'); assert.equal(onDisk(file).drivers[0].name, 'Orig');
     fs.promises.open = realOpen;
     done('...and a change reported as failed is not left in the file by a write that was already on its way (the file is written again)');
-    assert.ok(!db.removalTables('penaltysystems').includes('slotcars') && !db.removalTables('layouts').includes('sessions') && db.removalTables('drivers').includes('sessions'));
+    assert.ok(!db.removalTables('rulebooks').includes('slotcars') && !db.removalTables('layouts').includes('sessions') && db.removalTables('drivers').includes('sessions'));
     done('JSON: removing a record that races never use does not copy the cars and sessions first');
   }
   { // ---- JSON restore that can not write the settings ----

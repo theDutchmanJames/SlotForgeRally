@@ -82,17 +82,9 @@ test('every word of the settings search is still on its page (a renamed setting 
       .map((n: string) => fs.readFileSync(path.join(d, n), 'utf8'))
       .join('\n');
   const src = read(R) + read(path.join(R, 'database'));
-  const composed = new Set([
-    'Edit all fuel system rules',
-    'Create fuel system',
-    'Edit all tyre wear system rules',
-    'Create tyre wear system',
-    'Edit all weather system rules',
-    'Create weather system'
-  ]); // (put together from the name of the system while the page runs)
   // (Content Packs names the kinds of records as the schema does)
   const kinds = new Set(Object.values(require('../schema.js') as Record<string, { plural?: string }>).map(x => x.plural));
-  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !composed.has(e.t) && !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
+  const missing = SI.ENTRIES.filter((e: SF.SettingsIndexEntry) => !(e.s === 'packs' && kinds.has(e.t)) && !src.includes(e.t) && !src.includes(e.t.replace(/&/g, '&amp;'))).map(
     (e: SF.SettingsIndexEntry) => e.t
   );
   assert.deepEqual(missing, [], missing.join(' | '));

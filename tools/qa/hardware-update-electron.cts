@@ -5,7 +5,7 @@ const profile=path.join(isolated,'slotforge-rally');fs.mkdirSync(profile);new(re
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));let done=false;setTimeout(()=>app.exit(2),70000).unref();
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.setBackgroundThrottling(false);win.webContents.on('did-finish-load',async()=>{
 if(done||!win.webContents.getURL().endsWith('index.html'))return;done=true;
-try{const run=(c: string)=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.racesetups'))break;await wait(40);}
+try{const run=(c: string)=>win.webContents.executeJavaScript('(async()=>{'+c+'})()');for(let i=0;i<150;i++){if(await run('return !!state.schema.events'))break;await wait(40);}
 
 win.setContentSize(1500,1100);
 const checks=await run(`state.tab='settings';state.settingsSub='hardware';state.hwSub='trackmate';state.settings.timingHw='trackmate';await render();

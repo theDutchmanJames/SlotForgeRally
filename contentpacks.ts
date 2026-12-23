@@ -7,22 +7,7 @@ const Schema = require('./schema');
 const FORMAT = 'slotforge-content-pack',
   API = 1,
   MAX_BYTES = 32 * 1024 * 1024;
-const ENTITIES = [
-  'rulebooks',
-  'raceclasses',
-  'tracks',
-  'layouts',
-  'rowdesigns',
-  'chartdesigns',
-  'customwidgets',
-  'imagesets',
-  'audiosets',
-  'fuelrules',
-  'penaltysystems',
-  'damagesystems',
-  'tyrewearsystems',
-  'weathersystems'
-];
+const ENTITIES = ['rulebooks', 'raceclasses', 'tracks', 'layouts', 'rowdesigns', 'chartdesigns', 'customwidgets', 'imagesets', 'audiosets'];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 const object = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x);
 function assert(ok: unknown, message: string): asserts ok {

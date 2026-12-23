@@ -139,12 +139,12 @@ const HomePageLib = (function (root: any) {
 
   const triesOf = async (p: SF.HomePractice | null): Promise<SF.RallyRunRow[]> =>
     p?.driverId && p.carId ? (await api.rallyRuns({ stageId: p.stageId, driverId: p.driverId, carId: p.carId, limit: 50 })).runs : [];
-  async function load(): Promise<{ data: Data; setups: number }> {
+  async function load(): Promise<{ data: Data }> {
     const now = wallNow(),
       can = await safe('the storage', api.rallyStatus(), { available: false, message: '' }),
       ask = <V>(what: string, f: () => Promise<V>, other: V) => (can.available ? safe(what, f(), other) : Promise.resolve(other));
-    const [tracks, drivers, cars, books, cls, champs, setups, events, figures, records, driven] = await Promise.all([
-      list('tracks'), list('drivers'), list('slotcars'), list('rulebooks' as SF.Entity), list('raceclasses'), list('championships'), list('racesetups'),
+    const [tracks, drivers, cars, books, cls, champs, events, figures, records, driven] = await Promise.all([
+      list('tracks'), list('drivers'), list('slotcars'), list('rulebooks' as SF.Entity), list('raceclasses'), list('championships'),
       ask('the rallies', () => api.rallyEvents({ context: 'event' }), []),
       ask('the figures', () => api.rallyHome({ now }), null as SF.RallyHomeFigures | null),
       ask('the records', () => api.rallyRecords({}), []),
@@ -204,7 +204,6 @@ const HomePageLib = (function (root: any) {
     bestsKey = scene ? HomeFacts.resultsKey(scene) : '';
     const bests = can.available ? await bestsOf({ mode, scene, practice }) : [];
     return {
-      setups: setups.length,
       data: {
         now, mode, scene, events, figures, records, bests, stages, cars, nights, season,
         state: scene ? stateOf(scene) : null,
@@ -313,7 +312,7 @@ const HomePageLib = (function (root: any) {
     if (
       typeof SetupWizard !== 'undefined' &&
       !HallControl.session() &&
-      SetupWizard.shouldShow(state.settings, { setups: got.setups + got.data.events.length })
+      SetupWizard.shouldShow(state.settings, { setups: got.data.events.length })
     ) {
       // prettier-ignore
       page = null;

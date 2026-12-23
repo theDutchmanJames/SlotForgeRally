@@ -15,38 +15,22 @@ const NAMES = {
   slotcars: 'Slotcar',
   drivers: 'Driver',
   teams: 'Team',
-  racesetups: 'RaceSetup',
-  fuelrules: 'FuelRule',
-  penaltysystems: 'PenaltySystem',
-  damagesystems: 'DamageSystem',
-  tyrewearsystems: 'TyreWearSystem',
-  weathersystems: 'WeatherSystem',
   layouts: 'Layout',
   raceclasses: 'RaceClass',
   rulebooks: 'RulebookRecord',
   events: 'EventRecord',
-  multiclasssystems: 'MultiClassSystem',
-  virtualrivalsystems: 'VirtualRivalSystem',
   audiosets: 'AudioSet',
   customwidgets: 'CustomWidget',
   imagesets: 'ImageSet',
-  rotationsetups: 'RotationSetup',
   championships: 'Championship',
   chartdesigns: 'ChartDesign',
   rowdesigns: 'RowDesign',
   carmakers: 'CarMaker'
 };
 const BY_HAND = ['sessions', 'laps'];
-// values a select field also accepts beyond its options (older data, or what the code takes as well): racesetups.heatEven 'yes' or true
-const ALSO = {
-  'racesetups.heatEven': ['true', 'false'],
-  'racesetups.breakAuto': ['true', 'false'],
-  'racesetups.dropWorst': ['true', 'false'],
-  'racesetups.sessionType': ['"timed"']
-};
 const quote = (v: unknown) => JSON.stringify(String(v));
 // the type of a field as it is stored
-function typeOf(f: SF.SchemaFieldDef, where = '') {
+function typeOf(f: SF.SchemaFieldDef) {
   switch (f.type || 'text') {
     case 'text':
     case 'longtext':
@@ -66,10 +50,7 @@ function typeOf(f: SF.SchemaFieldDef, where = '') {
     case 'select': {
       const values = [...new Set((f.options || []).map((o: unknown) => (Array.isArray(o) ? o[0] : o)))];
       return values.length
-        ? [
-            ...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v))),
-            ...((ALSO as Record<string, string[]>)[where] || [])
-          ].join(' | ')
+        ? [...values.map(v => (typeof v === 'number' || typeof v === 'boolean' ? String(v) : quote(v)))].join(' | ')
         : 'string';
     }
     case 'members':
@@ -126,14 +107,10 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
     for (const f of fields) {
       const label = comment(f.label);
       if (label) out.push(`    /** ${label} */`);
-      out.push(`    ${/^[A-Za-z_$][\w$]*$/.test(f.key) ? f.key : quote(f.key)}?: ${typeOf(f, key + '.' + f.key)};`);
+      out.push(`    ${/^[A-Za-z_$][\w$]*$/.test(f.key) ? f.key : quote(f.key)}?: ${typeOf(f)};`);
     }
     out.push('  }');
   }
-  const unused = Object.keys(ALSO).filter(
-    k => !schema[k.split('.')[0]]?.fields?.some((f: SF.SchemaFieldDef) => f.key === k.split('.')[1] && f.type === 'select')
-  );
-  if (unused.length) throw new Error('ALSO names a select field schema.js does not have: ' + unused.join(', '));
   out.push('');
   out.push("  /** the kinds of record by the name the database uses (api.list('slotcars') gives SF.Records['slotcars'][]) */");
   out.push('  interface Records {');
@@ -146,7 +123,7 @@ function render(schema: Record<string, SF.SchemaKindDef>) {
   return out.join('\n') + '\n';
 }
 
-module.exports = { render, typeOf, NAMES, ALSO, file };
+module.exports = { render, typeOf, NAMES, file };
 if (require.main === module) {
   const text = render(require(path.join(root, 'schema.js')));
   fs.mkdirSync(path.dirname(file), { recursive: true });

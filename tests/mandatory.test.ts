@@ -1,5 +1,5 @@
 // 1.52.0: mandatory stops in the Tyre Wear System: stops for tyres and two different dry tyres, judged when a car finishes, and what a car gets that did not keep the rule.
-const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), S = require('../schema.js'), LS = require('../renderer/liveshare.js');
+const E = require('../renderer/engine.js'), T = require('../renderer/tyrewear.js'), LS = require('../renderer/liveshare.js');
 let fails = 0;
 const ok = (name: string, cond: boolean) => { console.log((cond ? 'ok   ' : 'FAIL ') + name); if (!cond) fails++; };
 /** What race below is told about the race it makes: its kind and laps, the cars and their tyres, no penalties, and more of the race setup. */
@@ -51,13 +51,6 @@ ok('what a car is told, from the events (nothing when it kept the rule)', T.mand
   && T.mandNote([{ type: 'mandatory', car: 0, ok: true }, { type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'none' }], 0) === '0 of 1 mandatory stop made'
   && T.mandNote([{ type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'time' }, { type: 'mandatory', car: 0, ok: false, stops: 0, need: 1, missed: ['stops'], how: 'points', points: 0 }], 0) === '0 of 1 mandatory stop made, 0 of 1 mandatory stop made');
 
-// ---- the form ----
-{ const t = S.tyrewearsystems, f = (k: string) => t.fields.find((x: SF.SchemaFieldDef) => x.key === k), g = t.groups.map((x: SF.SchemaGroupDef) => x.id);
-  ok('the form has a folder Mandatory stops after Pit stops and right before Sets of tyres (1.75.0: Wear in the weather sits between Pit stops and Mandatory stops, as in the rail)', g.indexOf('mand') === g.indexOf('weather') + 1 && g.indexOf('weather') === g.indexOf('pit') + 1 && g.indexOf('sets') === g.indexOf('mand') + 1 && t.groups.find((x: SF.SchemaGroupDef) => x.id === 'mand').title === 'Mandatory stops');
-  ok('...with the stops (0 to 20, none to begin with), the two tyres choice (no to begin with) and what a car gets that did not keep it', f('mandStops').group === 'mand' && f('mandStops').type === 'number' && f('mandStops').min === 0 && f('mandStops').max === 20 && f('mandStops').default === 0 && f('mandTwo').default === 'off' && f('mandTwo').options.length === 2 && same(f('mandPenalty').options.map((o: string[]) => o[0]), ['none', 'time', 'points', 'dq']) && f('mandPenalty').default === 'time');
-  ok('...the seconds only show when the penalty is seconds, the points only when it is points', same(f('mandSeconds').showIf, [{ mandPenalty: ['time'] }]) && same(f('mandPoints').showIf, [{ mandPenalty: ['points'] }]) && f('mandSeconds').default === 30 && f('mandPoints').default === 3);
-  ok('...the hints say when a car is judged, that a stop needs tyres fitted, and what is not judged', /tyres were fitted/.test(f('mandStops').hint) && /finishes/.test(f('mandStops').hint) && /stopped by the Race Director is not judged/.test(f('mandStops').hint) && /Intermediate or Wet/.test(f('mandTwo').hint) && /penalty system/.test(f('mandPenalty').hint));
-  ok('...the new system has them (the defaults of the form are the defaults of the rules)', same(Object.keys(T.defaults()).filter(k => /^mand/.test(k)).sort(), ['mandPenalty', 'mandPoints', 'mandSeconds', 'mandStops', 'mandTwo'])); }
 
 // ---- a race: judged when a car finishes ----
 { const r = race({ mandStops: 1 }); drive(r, 0, 5);

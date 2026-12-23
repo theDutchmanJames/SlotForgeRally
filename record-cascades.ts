@@ -3,14 +3,14 @@
 const schema = require('./schema');
 function dependencies(entity: string) {
   const special: Record<string, string[]> = {
-    tracks: ['sessions', 'fuelrules', 'championships', 'virtualrivalsystems', 'events'],
-    drivers: ['sessions', 'teams', 'championships', 'multiclasssystems', 'events'],
+    tracks: ['sessions', 'championships', 'events'],
+    drivers: ['sessions', 'teams', 'championships', 'events'],
     slotcars: ['sessions', 'championships', 'events'],
     rulebooks: ['events', 'championships'],
     events: ['championships'],
     laps: ['sessions'],
     teams: ['championships'],
-    raceclasses: ['multiclasssystems', 'championships', 'events', 'rulebooks']
+    raceclasses: ['championships', 'events', 'rulebooks']
   };
   return [
     ...new Set<string>([
@@ -38,10 +38,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
       d[table].forEach((row: { raceClass?: string }) => {
         if (row.raceClass === id) row.raceClass = '';
       });
-    d.multiclasssystems.forEach((p: SF.MultiClassLinks) => {
-      p.classes = (p.classes || []).filter(c => c.id !== id);
-      p.driverClasses = (p.driverClasses || []).filter(a => a.classId !== id);
-    });
   }
   if (entity === 'tracks') {
     const removedSessions = new Set<string | undefined>(
@@ -49,19 +45,13 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
     );
     removeLapsWhere((l: SF.Lap) => l.trackId === id || removedSessions.has(l.sessionId));
     d.sessions = d.sessions.filter((s: SF.Session) => s.trackId !== id);
-    d.racesetups.forEach((r: SF.RaceSetup) => {
-      if (r.track === id) r.track = '';
-    });
-    d.virtualrivalsystems.forEach((v: { trackId?: string }) => {
-      if (v.trackId === id) v.trackId = '';
-    }); // (the replay keeps its laps; the editor asks for a recording with a track again)
   }
   if (entity === 'tracks')
     d.championships.forEach((c: { rounds?: { track?: string }[] }) =>
       (c.rounds || []).forEach(r => {
         if (r.track === id) r.track = '';
       })
-    ); // (a round with no track uses the track of its race setup)
+    );
   if (entity === 'teams')
     d.championships.forEach((c: SF.ChampionshipRosterLinks) =>
       (c.roster || []).forEach(x => {
@@ -81,9 +71,6 @@ function remove(d: Partial<SF.DatabaseFile>, entity: string, id: string, removeL
       if (Array.isArray(c.roster)) c.roster = c.roster.filter(x => x.driver !== id);
     });
   if (entity === 'drivers') {
-    d.multiclasssystems.forEach((p: SF.MultiClassLinks) => {
-      if (Array.isArray(p.driverClasses)) p.driverClasses = p.driverClasses.filter(a => a.driverId !== id);
-    });
     d.teams.forEach((t: SF.Team) => {
       if (Array.isArray(t.drivers)) t.drivers = t.drivers.filter((x: string) => x !== id);
     });
@@ -160,14 +147,6 @@ function merge(
     c.roster = kept ? c.roster.filter(x => x.driver !== fromId) : c.roster;
     c.roster.forEach(x => {
       if (x.driver === fromId) x.driver = intoId;
-    });
-  });
-  (d.multiclasssystems || []).forEach((p: SF.MultiClassLinks) => {
-    if (!Array.isArray(p.driverClasses) || !p.driverClasses.some(a => a.driverId === fromId)) return;
-    const kept = p.driverClasses.some(a => a.driverId === intoId);
-    p.driverClasses = kept ? p.driverClasses.filter(a => a.driverId !== fromId) : p.driverClasses;
-    p.driverClasses.forEach(a => {
-      if (a.driverId === fromId) a.driverId = intoId;
     });
   });
   (d.events || []).forEach((e: any) => {

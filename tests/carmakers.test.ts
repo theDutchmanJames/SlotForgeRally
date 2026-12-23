@@ -4,7 +4,6 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const CM = require('../renderer/carmakers.js'),
-  RR = require('../race-read.js'),
   T = require('../renderer/timing.js'),
   Wd = require('../renderer/widgets.js');
 const SVG = 'data:image/svg+xml;base64,PHN2Zy8+',
@@ -41,27 +40,6 @@ test('the badge in the Garage and the row in the form', () => {
   assert.match(shared, /Saved when you save the car/);
   assert.match(CM.rowHtml('Mercedes', { pending: SVG, count: 1 }), /Every Mercedes car shows this logo/);
   assert.doesNotMatch(CM.rowHtml('<b>x</b>', {}), /<b>x<\/b>/, 'the make is escaped');
-});
-
-test('the race reads the logos of the makes of its cars only', () => {
-  const cars = [{ id: 'c1', manufacturer: 'mercedes ' }, { id: 'c2', manufacturer: 'Porsche' }, { id: 'c3' }];
-  let asked: unknown[] = [];
-  const got = RR.makers(cars, (keep: (n: unknown) => boolean) => {
-    asked = makes.map(m => keep(m.name));
-    return makes.filter(m => keep(m.name));
-  });
-  assert.deepEqual(asked, [true, false, true]);
-  assert.deepEqual(
-    got.map((m: { id: string }) => m.id),
-    ['m1'],
-    'Porsche has no logo: not sent'
-  );
-  assert.deepEqual(
-    RR.makers([{ id: 'c' }], () => {
-      throw Error('not read without a make');
-    }),
-    []
-  );
 });
 
 test('the Car Make Logo widget: the logo, its colour, the name without one, or nothing', () => {

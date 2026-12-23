@@ -80,16 +80,6 @@ declare namespace SF {
     list(entity: any): Promise<any>;
     /** asks 'db:get' */
     getRecord?(entity: any, id: any): Promise<any>;
-    /** asks 'db:home-statistics' */
-    homeStatistics(options: any): Promise<any>;
-    /** asks 'db:home-sessions' */
-    homeSessions(options: any): Promise<any>;
-    /** asks 'db:race-season' */
-    raceSeason(options: any): Promise<any>;
-    /** asks 'db:race-charts' */
-    raceCharts(ids: any): Promise<any>;
-    /** asks 'db:race-inputs' */
-    raceInputs(options: any): Promise<any>;
     /** asks 'db:editor-read' */
     editorRead?(kind: any, entity: any, value: any): Promise<any>;
     /** asks 'db:reference-page' */

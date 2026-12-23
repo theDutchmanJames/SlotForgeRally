@@ -15,7 +15,3 @@ test('the temperature penalty is multiplied once',()=>{
  const e=race({thermal:true}),c=e.cars[0],base=Tw.wearPerLap(e.cfg.tyrewear,c.tyre,'dry',20);e.cross(0,8000);
  assert(c.twTempWear>=1);close(100-c.twLife,base*c.twTempWear);
 });
-test('schema offers no pace control',()=>{
- const s=require('../schema').tyrewearsystems;
- assert(s);assert(!s.fields.some((f: SF.SchemaFieldDef)=>['paceWear','paceStrength'].includes(f.key)));assert(!s.groups.some((g: { id: string })=>g.id==='pace'));
-});

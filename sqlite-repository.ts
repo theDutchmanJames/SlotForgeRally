@@ -14,21 +14,6 @@ class SqliteRepository {
   get(entity: string, id: string, includeMedia = false) {
     return this.client.snapshot(entity, id, includeMedia);
   }
-  homeStatistics(options: unknown) {
-    return this.client.homeStatistics(options);
-  }
-  homeSessions(options: unknown) {
-    return this.client.homeSessions(options);
-  }
-  raceSeason(options: unknown) {
-    return this.client.raceSeason(options);
-  }
-  raceCharts(ids: unknown) {
-    return this.client.raceCharts(ids);
-  }
-  raceInputs(options: unknown) {
-    return this.client.raceInputs(options);
-  }
   referencePage(entity: unknown, options: unknown) {
     return this.client.referencePage(entity, options);
   }

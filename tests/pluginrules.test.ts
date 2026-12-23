@@ -43,10 +43,9 @@ const championship=Champ.clean({id:'cup',name:'Cup',rounds:[{name:'Round 1',trac
 const tag=Champ.tagOf(championship,0,0,{setups:[{id:'race',sessionType:'race'}],tracks:[{id:'track'}]});
 const championshipResult=CP.sessionResult(championship,{champ:tag,standings:preview.rows.map((x: { participant: number })=>({...x,driverId:cfg.entries[x.participant].driverId}))});assert(championshipResult.ok);assert.equal(championshipResult.rows[0].pts,27);
 const noFuel=E.createRace({...cfg,fuel:{on:false},tyrewear:null,rulePlugin:rules});noFuel.start(0);noFuel.cross(0,9000);assert.equal(noFuel.cars[0].fuel,0,'Plugin does not activate a disabled fuel system');
-const DB=require('../db'),Transfer=require('../transfer');// macOS exposes its temporary directory through /var -> /private/var.
+// macOS exposes its temporary directory through /var -> /private/var.
 // Use the physical fixture path without weakening plugin symlink protection.
-const root=require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-')));const db=new DB(path.join(root,'source.json')),dest=new DB(path.join(root,'dest.json'));
-const setup=db.add('racesetups',{name:'Rules race',rulePlugin:pack.manifest.id});Transfer.apply(dest,Transfer.collect(db.data,{racesetups:[setup.id]}));assert.equal(dest.data.racesetups.at(-1).rulePlugin,pack.manifest.id);
+const root=require('node:fs').realpathSync(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'sf-plugin-rules-')));
 const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'../pluginworker.js'),[],{cwd:init.dataDir,stdio:['ignore','pipe','pipe','ipc']});c.postMessage=(m: unknown)=>c.send(m);return c;};
 (async()=>{const store=new Store(path.join(root,'plugins'),'1.99.2'),runtime=new Runtime(store,launch),host=new RuleHost(runtime);try{
  store.install(pack);assert.equal(host.catalog()[0].state,'stopped');await assert.rejects(()=>host.prepare(pack.manifest.id),/Start/);await runtime.start(pack.manifest.id);
@@ -55,5 +54,5 @@ const launch=(init: { dataDir: string })=>{const c=fork(path.resolve(__dirname,'
  const update=make();update.manifest.version='1.0.1';store.install(update);await assert.rejects(()=>host.prepare(pack.manifest.id,frozen),/exact original/);store.rollback(pack.manifest.id);assert.deepEqual(await host.prepare(pack.manifest.id,frozen),frozen);
  const bad=make();bad.manifest.id='test.invalid-rules';bad.files['main.cjs']=Buffer.from('exports.rules=()=>({points:{var:"unknown"}});').toString('base64');store.install(bad);await runtime.start(bad.manifest.id);await assert.rejects(()=>host.prepare(bad.manifest.id),/variable/);
  const hang=make();hang.manifest.id='test.hanging-rules';hang.files['main.cjs']=Buffer.from('exports.rules=()=>new Promise(()=>{});').toString('base64');store.install(hang);await runtime.start(hang.manifest.id);await assert.rejects(()=>host.prepare(hang.manifest.id),/timed out/);
- console.log('PLUGIN RULES PASSED: bounded programs, raw timing, consumption, review, restore, heat points, transfer, worker preflight, dependency checks and deadlines.');
+ console.log('PLUGIN RULES PASSED: bounded programs, raw timing, consumption, review, restore, heat points, worker preflight, dependency checks and deadlines.');
 }finally{await runtime.shutdown();}})().catch(e=>{console.error(e);process.exitCode=1;});

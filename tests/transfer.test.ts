@@ -8,33 +8,33 @@ const track = a.add('tracks', { name: 'Monza', lanes: 2 }), d1 = a.add('drivers'
 const set = a.add('imagesets', { name: 'Fuel bar', kind: 'fuel', images: ['data:x'] });
 const design = a.add('rowdesigns', { name: 'Board', widgets: [{ type: 'name', opt: { imageSet: set.id } }] });
 const layout = a.add('layouts', { name: 'Main', widgets: [{ type: 'fuel', opt: { imageSet: set.id } }, { type: 'leaderboard', opt: { design: design.id } }] });
-const audio = a.add('audiosets', { name: 'Voice' }), fuel = a.add('fuelrules', { name: 'Fuel 120' });
-const setup = a.add('racesetups', { name: 'Friday', track: track.id, layout: layout.id, layout2: '', audioSet: audio.id, fuelRules: fuel.id, penaltySystem: '' });
+const audio = a.add('audiosets', { name: 'Voice' });
+const cup = a.add('championships', { name: 'Friday', rounds: [{ id: 'r1', track: track.id, event: '' }], roster: [] }), picks = { championships: [cup.id], layouts: [layout.id], audiosets: [audio.id] };
 const field = a.addCustomField('drivers', { label: 'Club', type: 'text' }); a.update('drivers', d1.id, { custom: { [field.id]: 'MSC' } });
 const sid = a.saveSession({ setupName: 'Friday', trackId: track.id, date: '2026-10-01', standings: [{ driverId: d1.id, carId: car.id }] }, [{ driverId: d1.id, carId: car.id, trackId: track.id, time: 5000, lapNumber: 1 }]);
 
-const b1 = T.collect(a.data, { racesetups: [setup.id] }, true);
-ok('a race setup brings its track, layout, picture set, row design, audio set and fuel rule', ['racesetups', 'tracks', 'layouts', 'imagesets', 'rowdesigns', 'audiosets', 'fuelrules'].every(e => (b1.items[e] || []).length === 1) && !b1.items.drivers);
-ok('without "include what it uses" only the item is taken', Object.keys(T.collect(a.data, { racesetups: [setup.id] }, false).items).join() === 'racesetups');
+const b1 = T.collect(a.data, picks, true);
+ok('a championship brings its stage, a layout its picture set and row design', ['championships', 'tracks', 'layouts', 'imagesets', 'rowdesigns', 'audiosets'].every(e => (b1.items[e] || []).length === 1) && !b1.items.drivers);
+ok('without "include what it uses" only the item is taken', Object.keys(T.collect(a.data, { championships: [cup.id] }, false).items).join() === 'championships');
 const b2 = T.collect(a.data, { sessions: [sid] }, false);
 ok('a session always brings its laps, track, driver and car', b2.items.sessions.length === 1 && b2.items.laps.length === 1 && b2.items.tracks.length === 1 && b2.items.drivers.length === 1 && b2.items.slotcars.length === 1);
 ok('custom field definitions travel with the rows that use them', b2.customFields.drivers.length === 1 && b2.customFields.drivers[0].label === 'Club');
 ok('the check accepts our file and describes it', T.check(b1).ok && T.check(b1).summary.layouts.names[0] === 'Main');
 ok('the check refuses other files', !T.check({}).ok && !T.check(null).ok && !T.check({ ...b1, format: 'x' }).ok && !T.check({ ...b1, fileVersion: 99 }).ok && !T.check({ format: T.FORMAT, fileVersion: 1, items: { tracks: [{ name: 'no id' }] } }).ok && !T.check({ format: T.FORMAT, fileVersion: 1, items: {} }).ok);
 
-const dp = T.dependencies(a.data, { racesetups: [setup.id] });
-ok('dependencies lists what a race setup uses, not itself, and not required by a session', ['tracks', 'layouts', 'imagesets', 'rowdesigns', 'audiosets', 'fuelrules'].every(e => dp[e] && dp[e].length === 1 && dp[e][0].required === false) && !dp.racesetups && !dp.laps);
+const dp = T.dependencies(a.data, picks);
+ok('dependencies lists what the items use, not themselves, and not required by a session', ['tracks', 'imagesets', 'rowdesigns'].every(e => dp[e] && dp[e].length === 1 && dp[e][0].required === false) && !dp.championships && !dp.layouts && !dp.laps);
 const dp2 = T.dependencies(a.data, { sessions: [sid] });
 ok('what a session needs is marked required', dp2.tracks[0].required && dp2.drivers[0].required && dp2.slotcars[0].required && !dp2.sessions);
-ok('picking an item and leaving out some of its dependencies exports just those', (() => { const x = T.collect(a.data, { racesetups: [setup.id], imagesets: [set.id] }, false); return Object.keys(x.items).sort().join() === 'imagesets,racesetups'; })());
+ok('picking an item and leaving out some of its dependencies exports just those', (() => { const x = T.collect(a.data, { layouts: [layout.id], imagesets: [set.id] }, false); return Object.keys(x.items).sort().join() === 'imagesets,layouts'; })());
 const b = tmp(); b.add('tracks', { name: 'Monza', lanes: 4 });
 const counts = T.apply(b, JSON.parse(JSON.stringify(b1)));
-ok('import adds the items as copies and reports counts', counts.racesetups === 1 && counts.layouts === 1 && b.data.layouts.length === 1);
+ok('import adds the items as copies and reports counts', counts.championships === 1 && counts.layouts === 1 && b.data.layouts.length === 1);
 ok('a clash of names gets (imported); the existing track is untouched', b.data.tracks.length === 2 && b.data.tracks.some((t: SF.Track) => t.name === 'Monza (imported)') && b.data.tracks.find((t: SF.Track) => t.name === 'Monza').lanes === 4);
-const s2 = b.data.racesetups[0], l2 = b.data.layouts[0];
-ok('imported items get new ids and keep their links', s2.id !== setup.id && s2.track === b.data.tracks.find((t: SF.Track) => t.name === 'Monza (imported)').id && s2.layout === l2.id && s2.audioSet === b.data.audiosets[0].id && s2.fuelRules === b.data.fuelrules[0].id && s2.layout2 === '');
+const s2 = b.data.championships[0], l2 = b.data.layouts[0];
+ok('imported items get new ids and keep their links', s2.id !== cup.id && s2.rounds[0].track === b.data.tracks.find((t: SF.Track) => t.name === 'Monza (imported)').id);
 ok('links inside layouts follow (picture set and row design)', l2.widgets[0].opt.imageSet === b.data.imagesets[0].id && l2.widgets[1].opt.design === b.data.rowdesigns[0].id && b.data.rowdesigns[0].widgets[0].opt.imageSet === b.data.imagesets[0].id);
-const before = JSON.stringify(a.data); T.collect(a.data, { racesetups: [setup.id] }); ok('exporting does not change the source', JSON.stringify(a.data) === before);
+const before = JSON.stringify(a.data); T.collect(a.data, picks); ok('exporting does not change the source', JSON.stringify(a.data) === before);
 
 { // a Start lights set with the picture grid travels in an export and a backup with every picture under its own key
   const x = tmp(), grid = { on: 'data:ON', off: 'data:OFF', yellow: 'data:Y', yellow_3: 'data:Y3', red_1: 'data:R1' };
@@ -46,9 +46,9 @@ const c = tmp(); c.addCustomField('drivers', { label: 'Club', type: 'text' });
 T.apply(c, JSON.parse(JSON.stringify(b2)));
 ok('a session comes with its laps, linked to the imported driver, car and track', c.data.sessions.length === 1 && c.data.laps.length === 1 && c.data.laps[0].sessionId === c.data.sessions[0].id && c.data.laps[0].driverId === c.data.drivers[0].id && c.data.laps[0].carId === c.data.slotcars[0].id && c.data.sessions[0].standings[0].driverId === c.data.drivers[0].id && c.data.sessions[0].trackId === c.data.tracks[0].id);
 ok('custom values go to the matching custom field (no duplicate field)', c.data.customFields.drivers.length === 1 && c.data.drivers[0].custom[c.data.customFields.drivers[0].id] === 'MSC');
-const d = tmp(); const only = JSON.parse(JSON.stringify(T.collect(a.data, { racesetups: [setup.id] }, false))); T.apply(d, only);
-ok('links to items that were not exported are emptied', d.data.racesetups[0].track === '' && d.data.racesetups[0].layout === '' && d.data.racesetups[0].audioSet === '');
-ok('importing the same file twice makes two copies', (T.apply(d, JSON.parse(JSON.stringify(only))), d.data.racesetups.length === 2 && d.data.racesetups[1].name === 'Friday (imported)'));
+const d = tmp(); const only = JSON.parse(JSON.stringify(T.collect(a.data, { championships: [cup.id], layouts: [layout.id] }, false))); T.apply(d, only);
+ok('links to items that were not exported are emptied', d.data.championships[0].rounds[0].track === '' && d.data.layouts[0].widgets[0].opt.imageSet === '' && d.data.layouts[0].widgets[1].opt.design === '');
+ok('importing the same file twice makes two copies', (T.apply(d, JSON.parse(JSON.stringify(only))), d.data.championships.length === 2 && d.data.championships[1].name === 'Friday (imported)'));
 const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new Database(e.file); ok('the import is saved to the file', reread.data.layouts.length === 1);
 // a damaged file fails as a whole: nothing of it stays behind, in memory or in the file
 {
@@ -106,41 +106,6 @@ const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new 
   const z = tmp(); T.apply(z, JSON.parse(JSON.stringify({ ...bundle, items: { audiosets: bundle.items.audiosets } })));
   ok('an export without the drivers still imports (the sentence stays "for a driver that is gone", so it is not said for everybody)', z.data.audiosets.length === 1 && z.data.audiosets[0].calls.winner.lines[0].only.driver === 'gone' && z.data.audiosets[0].calls.winner.lines[1].only === undefined);
 }
-{ // 1.4.0: a weather system travels with the race setup that uses it
-  const x = tmp(), w = x.add('weathersystems', { name: 'Showers', startAt: 4 }), s = x.add('racesetups', { name: 'Wet', weather: w.id });
-  const out = T.collect(x.data, { racesetups: [s.id] }, true), dpx = T.dependencies(x.data, { racesetups: [s.id] });
-  ok('a race setup brings its weather system, and the dependencies list it', (out.items.weathersystems || []).length === 1 && out.items.weathersystems[0].name === 'Showers' && dpx.weathersystems && dpx.weathersystems.length === 1 && dpx.weathersystems[0].required === false);
-  const y = tmp(); y.add('weathersystems', { name: 'Showers' }); T.apply(y, JSON.parse(JSON.stringify(out)));
-  const imp = y.data.weathersystems.find((q: SF.WeatherSystem) => q.name === 'Showers (imported)'), st = y.data.racesetups[0];
-  ok('...an import keeps the link (to the imported copy, with a new id), and the clash of names is marked', y.data.weathersystems.length === 2 && imp && imp.startAt === 4 && st.weather === imp.id && imp.id !== w.id);
-  ok('...a weather system can also be exported on its own', (T.collect(x.data, { weathersystems: [w.id] }, false).items.weathersystems || []).length === 1); }
-{ // 1.40.0: a tyre wear system travels with the race setup that uses it, with its tyre table and weather table
-  const x = tmp(), t = x.add('tyrewearsystems', { name: 'Club tyres', unit: 'distance', tyres: { S: { wear: 30, bonus: 5, cliff: 30, hind: 30 } }, mult: { wet: { dry: 4 } } }), s = x.add('racesetups', { name: 'Tyres', tyreWear: t.id });
-  const out = T.collect(x.data, { racesetups: [s.id] }, true), dpx = T.dependencies(x.data, { racesetups: [s.id] });
-  ok('a race setup brings its tyre wear system, and the dependencies list it', (out.items.tyrewearsystems || []).length === 1 && out.items.tyrewearsystems[0].name === 'Club tyres' && dpx.tyrewearsystems && dpx.tyrewearsystems.length === 1 && dpx.tyrewearsystems[0].required === false);
-  const y = tmp(); y.add('tyrewearsystems', { name: 'Club tyres' }); T.apply(y, JSON.parse(JSON.stringify(out)));
-  const imp = y.data.tyrewearsystems.find((q: SF.TyreWearSystem) => q.name === 'Club tyres (imported)'), st = y.data.racesetups[0];
-  ok('...an import keeps the link (to the imported copy, with a new id), the tables, and marks the clash of names', y.data.tyrewearsystems.length === 2 && imp && imp.unit === 'distance' && imp.tyres.S.wear === 30 && imp.mult.wet.dry === 4 && st.tyreWear === imp.id && imp.id !== t.id);
-  ok('...a tyre wear system can also be exported on its own', (T.collect(x.data, { tyrewearsystems: [t.id] }, false).items.tyrewearsystems || []).length === 1); }
-{ // 1.10.0: a damage system travels with the race setup that uses it
-  const x = tmp(), d = x.add('damagesystems', { name: 'Club damage', stop: 'add', levels: [{ name: 'Light', from: 3, seconds: 10 }] }), s = x.add('racesetups', { name: 'Hard', damageSystem: d.id });
-  const out = T.collect(x.data, { racesetups: [s.id] }, true), dpx = T.dependencies(x.data, { racesetups: [s.id] });
-  ok('a race setup brings its damage system (with its levels), and the dependencies list it', (out.items.damagesystems || []).length === 1 && out.items.damagesystems[0].levels[0].seconds === 10 && dpx.damagesystems && dpx.damagesystems.length === 1 && dpx.damagesystems[0].required === false);
-  const y = tmp(); y.add('damagesystems', { name: 'Club damage' }); T.apply(y, JSON.parse(JSON.stringify(out)));
-  const imp = y.data.damagesystems.find((q: SF.DamageSystem) => q.name === 'Club damage (imported)'), st = y.data.racesetups[0];
-  ok('...an import keeps the link (to the imported copy, with a new id), and the clash of names is marked', y.data.damagesystems.length === 2 && imp && imp.stop === 'add' && imp.levels.length === 1 && st.damageSystem === imp.id && imp.id !== d.id);
-  ok('...a damage system can also be exported on its own', (T.collect(x.data, { damagesystems: [d.id] }, false).items.damagesystems || []).length === 1); }
-{ // 1.6.0: a rotation setup travels with the race setup that uses it
-  const x = tmp(), r = x.add('rotationsetups', { name: 'Club night', participants: 4, lanes: 2, names: ['Piet'], heats: [{ label: 'A', locked: false, places: [{ p: 0, lane: 0 }] }] }), s = x.add('racesetups', { name: 'Heats', sessionType: 'heats', rotation: r.id });
-  const out = T.collect(x.data, { racesetups: [s.id] }, true), dpx = T.dependencies(x.data, { racesetups: [s.id] });
-  ok('a race setup brings its rotation setup, and the dependencies list it', (out.items.rotationsetups || []).length === 1 && out.items.rotationsetups[0].names[0] === 'Piet' && dpx.rotationsetups && dpx.rotationsetups.length === 1 && dpx.rotationsetups[0].required === false);
-  ok('...without its dependencies the race setup comes alone', !(T.collect(x.data, { racesetups: [s.id] }, false).items.rotationsetups));
-  const y = tmp(); y.add('rotationsetups', { name: 'Club night' }); T.apply(y, JSON.parse(JSON.stringify(out)));
-  const imp = y.data.rotationsetups.find((q: SF.RotationSetup) => q.name === 'Club night (imported)'), st = y.data.racesetups[0];
-  ok('...an import keeps the link (to the imported copy, with a new id), the heats come along and the clash of names is marked', y.data.rotationsetups.length === 2 && imp && imp.heats[0].label === 'A' && imp.lanes === 2 && st.rotation === imp.id && imp.id !== r.id);
-  const z = tmp(); T.apply(z, JSON.parse(JSON.stringify({ ...out, items: { racesetups: out.items.racesetups } })));
-  ok('...a race setup imported without its rotation has no rotation (the plan is made from its own settings)', z.data.racesetups[0].rotation === '');
-  ok('...a rotation setup can also be exported on its own, and is checked in the file', (T.collect(x.data, { rotationsetups: [r.id] }, false).items.rotationsetups || []).length === 1 && T.check(JSON.parse(JSON.stringify(T.collect(x.data, { rotationsetups: [r.id] }, false)))).ok === true && T.check(JSON.parse(JSON.stringify(T.collect(x.data, { rotationsetups: [r.id] }, false)))).summary.rotationsetups.count === 1); }
 { // 1.39.1: the laps of a team race keep their team, and a car is "(imported)" only when its whole title clashes
   const a = tmp(), b = tmp();
   const tr = a.add('tracks', { name: 'Ring', lanes: 4 }), d1 = a.add('drivers', { name: 'Anna' }), d2 = a.add('drivers', { name: 'Ben' });

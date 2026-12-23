@@ -83,8 +83,6 @@ module.exports = [
   ['setup-history-read.test.js', 'node-test'],
   ['history-read.test.js', 'node-test'],
   ['reference-read.test.js', 'node-test'],
-  ['dashboard-read.test.js', 'node-test'],
-  ['season-read.test.js', 'node-test'],
   ['bulk-storage.test.js', 'node-test'],
   ['storage-lifecycle.test.js', 'node-test'],
   ['compatibility-read.test.js', 'node-test'],

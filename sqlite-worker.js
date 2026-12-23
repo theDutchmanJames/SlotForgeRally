@@ -64,11 +64,6 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'editorRead',
           'referencePage',
           'referenceDetails',
-          'homeStatistics',
-          'homeSessions',
-          'raceInputs',
-          'raceSeason',
-          'raceCharts',
           'rallyRead',
           'rallyCheckpoint'
         ].includes(operation);

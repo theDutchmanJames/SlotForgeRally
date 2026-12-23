@@ -101,56 +101,23 @@ const TmMonitorLib = (function (root: typeof globalThis) {
   }
 
   // ---- the track power ----
-  // what a race does with the power, from a race setup (none: the defaults) -> [[when, 'ON' | 'OFF' | 'BUTTON' | '', where]]
-  function rules(setup: Partial<SF.RaceSetup> | null | undefined) {
-    const s = setup || {},
-      action = s.trackCallAction || 'yellowred',
-      flags = !['power', 'none'].includes(action);
-    const pw = (v?: string) => (v === 'off' ? 'OFF' : 'ON');
-    return [
-      ['While the lights count down', pw(s.startPower), 'Race Setup › Track power when a race starts'],
-      ['Lights out, racing', 'ON', ''],
-      ...(flags
-        ? [
-            ...(['yellow', 'yellowred'].includes(action)
-              ? [['Yellow flag', pw(s.trackCallYellowPower), 'Race Setup › Track power during Yellow']]
-              : []),
-            ...(['red', 'yellowred'].includes(action) ? [['Red flag', pw(s.trackCallRedPower), 'Race Setup › Track power during Red']] : [])
-          ]
-        : []),
-      ...(action === 'power'
-        ? [['The Trackcall button', 'BUTTON', 'switches the power on and off (Race Setup › When a driver presses the call button)']]
-        : []),
-      ['The interface is lost in a race', 'OFF', 'until the race is started again']
-    ];
-  }
-  // o: { power: true | false | null, at (ms or 0), relayNC, open, setupName, setup }
+  // o: { power: true | false | null, at (ms or 0), relayNC, open }
   function powerHtml(
     o: {
       power?: boolean | null;
       at?: string;
       relayNC?: boolean;
       open?: boolean;
-      setupName?: string;
-      setup?: Partial<SF.RaceSetup> | null;
     } = {}
   ) {
     const on = o.power === true,
       off = o.power === false,
       known = on || off;
     return `<div class="tmx-pw"><div class="tmx-state${on ? ' on' : off ? ' off' : ''}"><span class="tmx-bolt" aria-hidden="true">ϟ</span><div><span class="tmx-k">The track now</span><h3>${known ? (on ? 'Power on' : 'Power off') : 'Not switched yet'}</h3><small>${known && o.at ? `Switched ${on ? 'on' : 'off'} at ${esc(o.at)}` : 'The app does not know until it switches it'} · relay ${o.relayNC ? 'normally closed' : 'normally open'}</small></div><span class="tmx-sw" role="group" aria-label="Track power"><button type="button" data-tmx-power="0" aria-pressed="${off}"${off ? ' class="on off"' : ''}${o.open ? '' : ' disabled'}>Off</button><button type="button" data-tmx-power="1" aria-pressed="${on}"${on ? ' class="on"' : ''}${o.open ? '' : ' disabled'}>On</button></span></div>
-      <div class="tmx-race"><span class="tmx-k">In a race the app switches it${o.setupName ? ` · ${esc(o.setupName)}` : ''}</span><ul>${rules(
-        o.setup
-      )
-        .map(
-          ([w, v, where]) =>
-            `<li><span>${esc(w)}</span><b class="${v === 'ON' ? 'on' : v === 'OFF' ? 'off' : ''}">${esc(v)}</b><span>${esc(where)}</span></li>`
-        )
-        .join('')}</ul></div>
       <div class="tmx-rel"><div><b>Power relay</b><small>If On switches the track off, choose the other.</small></div><span class="tmx-sw" role="group" aria-label="Power relay"><button type="button" data-tmx-relay="0" aria-pressed="${!o.relayNC}"${o.relayNC ? '' : ' class="on"'}>Normally open</button><button type="button" data-tmx-relay="1" aria-pressed="${!!o.relayNC}"${o.relayNC ? ' class="on"' : ''}>Normally closed</button></span></div>
       <p class="tmx-safe">Only use this if a relay circuit is connected to the Trackmate.</p></div>`;
   }
-  const api = { GAP, MIN_LAP, LANE_COLORS, create, hit, call, html, rules, powerHtml };
+  const api = { GAP, MIN_LAP, LANE_COLORS, create, hit, call, html, powerHtml };
   root.TmMonitor = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -83,7 +83,6 @@ const store: Record<string, SF.RecordBase[]> = {
   tracks: [{ id: 't1', name: 'Living room', lanes: 2 }],
   drivers: [],
   slotcars: [],
-  racesetups: [{ id: 'r1', name: 'Friday', sessionType: 'race', track: 't1', laps: 10, layout: '', layout2: '' }],
   layouts: [],
   rowdesigns: [],
   imagesets: [],
@@ -341,14 +340,11 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'report.js',
   'formui.js',
   'railform.js',
-  'temperatureeditor.js',
   'database.js',
   'undo.js',
   'editordata.js',
   'editor.js',
   'charteditor.js',
-  'weatherui.js',
-  'tyreui.js',
   'audiostudio.js',
   'audioedit.js',
   'widgetbuilder.js',
@@ -5051,7 +5047,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'App Settings has an Import and Export tab with the kinds as chips (2.4.0, Backup Vault), an export button and an import button',
-    ['Backups and storage', 'Race setups', 'Layouts and widgets', 'Races', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(
+    ['Backups and storage', 'Championships', 'Layouts and widgets', 'Races', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(
       t => (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)
     ) &&
       E('settingsbox').innerHTML.includes('Living room') &&
@@ -5074,7 +5070,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   depsResult = { layouts: [{ id: 'l9', required: false }], tracks: [{ id: 't1', required: true }] };
   store.layouts = [{ id: 'l9', name: 'Used layout', widgets: [] }];
-  E('settingsbox').onchange({ target: { checked: true, dataset: { item: 'racesetups:r1' } } });
+  E('settingsbox').onchange({ target: { checked: true, dataset: { item: 'drivers:d1' } } });
   await new Promise(r => setTimeout(r, 30));
   say(
     'what the ticked items use is listed with a tick box each, and what a session needs cannot be unticked',
@@ -5092,7 +5088,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       x =>
         x[0] === 'export' &&
         (x[1] as Record<string, string[]>).tracks[0] === 't1' &&
-        (x[1] as Record<string, string[]>).racesetups[0] === 'r1' &&
+        (x[1] as Record<string, string[]>).drivers[0] === 'd1' &&
         !((x[2] as Record<string, string[]>).layouts || []).length &&
         (x[2] as Record<string, string[]>).tracks[0] === 't1'
     )
@@ -8829,7 +8825,6 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       tracks: [{ id: evil, name: 'T', lanes: 2 }],
       drivers: [{ id: evil, name: 'D' }],
       slotcars: [{ id: evil, brand: 'B' }],
-      racesetups: [{ id: evil, name: 'S', track: evil, sessionType: 'race' }],
       layouts: [{ id: evil, name: 'L', widgets: [] }],
       rowdesigns: [{ id: evil, name: 'R', kind: 'row', widgets: [] }],
       imagesets: [{ id: evil, name: 'I', kind: 'driver', images: [] }],

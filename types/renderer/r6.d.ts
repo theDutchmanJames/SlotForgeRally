@@ -432,29 +432,6 @@ declare namespace SF {
   }
   /** a layout as backdrop.ts reads it, or nothing: its background picture and the filters on it, as saved (an imported layout's too: checked as they are read) */
   type BackdropOwner = { bgImage?: unknown; bgFit?: unknown; bgBlur?: unknown; bgBrightness?: unknown; bgSaturation?: unknown } | null | undefined;
-  /** what the weather panel is told (weatherui.ts build; race.ts, liveview.ts): the engine (or how to get it now), the lanes, the phase and the clock,
-   * where a weather button goes, and whether it has its own row of buttons */
-  interface WeatherPanelOptions {
-    eng: Race | (() => Race);
-    lanes: number[];
-    phase(): string;
-    now?: () => number;
-    send(state: string): unknown;
-    buttons?: boolean;
-  }
-  /** what the Tyre Change panel is told (tyreui.ts build; race.ts, liveview.ts): the engine, the lanes, the phase and the clock, what the race has
-   * (tyre wear, limited sets, weather), and where a tyre choice goes */
-  interface TyrePanelOptions {
-    eng: Race | (() => Race);
-    lanes: number[];
-    phase(): string;
-    now?: () => number;
-    wear?: boolean;
-    sets?: boolean;
-    weather?: boolean;
-    setTyre(lane: number, code: string, save: boolean): unknown;
-    queue?(lane: number, code: string): unknown;
-  }
   /** what widgets.ts quantityBarHtml draws (a fuel or tyre gauge): every part has a default */
   interface QuantityBarParts {
     style?: string;
