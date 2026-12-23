@@ -246,18 +246,15 @@ const LibraryCardsLib = (function (root: any) {
   }
   // (in the column of the runs: how many are not in the figures of the row)
   const leftText = (n: number) => `<small title="${esc(`${L.plural(n, 'run')} on another length of the stage: left out, times of two lengths do not compare`)}">+${n} on another length</small>`; // prettier-ignore
-  // A list of 300 cars is put on the page in parts (librarypages.ts): the first of it, and the rest in `later`, when that is asked for
-  const FIRST = 60;
-  function overview(b: Book, a: Around, kind: Kind, people: readonly Any[], sort: Sort, q: string, later?: string[]): string {
+  function overview(b: Book, a: Around, kind: Kind, people: readonly Any[], sort: Sort, q: string): string {
     const cols = COLS[kind === 'tracks' ? 'tracks' : 'people'],
       all = statRows(b, a, kind, people),
       rows = sorted(all.filter(r => (r.name + ' ' + r.sub).toLowerCase().includes(q.trim().toLowerCase())), sort), // prettier-ignore
       show = (v: string | number | null, how?: string) => (v === null ? '–' : how === 'us' ? L.time(Number(v)) : how === 'gap' ? L.gap(Number(v)) : how === 'spread' ? '±' + (Number(v) / 1e6).toFixed(2) : L.count(Number(v))), // prettier-ignore
       head = (id: string, t: string, n = true) => `<th${n ? ' class="lib-n"' : ''} aria-sort="${sort.by === id ? (sort.up ? 'ascending' : 'descending') : 'none'}"><button type="button" class="lib-sort${sort.by === id ? ' on' : ''}" data-sort="${id}">${esc(t)}${sort.by === id ? (sort.up ? ' ↑' : ' ↓') : ''}</button></th>`; // prettier-ignore
     const lines = rows.map(r => `<tr><td><button type="button" class="lib-link" data-stats="${kind}" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button></td>${cols.map(([k, , how, tone]) => `<td class="lib-n${tone && r[k] ? ' ' + tone : ''}">${show(r[k], how)}${k === 'runs' && r.left ? leftText(Number(r.left)) : ''}</td>`).join('')}</tr>`); // prettier-ignore
-    later?.push(...lines.slice(FIRST));
     const body = rows.length
-      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr>${head('name', KINDS.find(k => k[0] === kind)![1], false)}${cols.map(c => head(c[0], c[1])).join('')}</tr></thead><tbody>${lines.slice(0, later ? FIRST : lines.length).join('')}</tbody></table></div>` // prettier-ignore
+      ? `<div class="lib-box lib-scroll"><table class="lib-t lib-big-t"><thead><tr>${head('name', KINDS.find(k => k[0] === kind)![1], false)}${cols.map(c => head(c[0], c[1])).join('')}</tr></thead><tbody data-parts="8">${lines.join('')}</tbody></table></div>` // prettier-ignore
       : L.empty(
           'gauge',
           q ? 'Nothing found' : 'Nothing to count yet',
@@ -290,7 +287,7 @@ const LibraryCardsLib = (function (root: any) {
     return `<div class="rh lib"><div class="lib-row">${back}${p ? `<button type="button" class="btn sm lib-r" data-card="${kind === 'cars' ? 'slotcars' : 'drivers'}" data-id="${esc(id)}">Record card</button>` : ''}</div><div class="lib-dh"><span class="lib-tile">${ico(kind === 'cars' ? 'car' : 'driver', 22)}</span><div><h3>${esc(name)}</h3></div></div>${tiles(b, key, id)}${box('Per stage', '', perStageTable(b, a, key, id))}${box('Rallies', 'newest first', historyTable(b, a, key, id))}</div>`; // prettier-ignore
   }
 
-  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, FIRST, detail, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
+  const api = { tiles, bestTable, historyTable, classCheck, carCard, driverCard, statRows, sorted, steps, overview, detail, stageName, tonightAt, byStage, KINDS }; // prettier-ignore
   root.LibraryCards = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

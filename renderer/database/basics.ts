@@ -127,6 +127,7 @@ async function drawSub() {
   box.oninput = null;
   box.onkeydown = null;
   box.onchange = null; // (the page that was here before left its click handlers on this element; Results and Records draws in a box inside it and would get them too)
+  box.ariaBusy = null; // (a page that was left while it was being read)
   if (my?.has(state.sub)) {
     manager = null;
     subRun++; // (a list that is still being read does not paint over this page)
