@@ -232,7 +232,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       // (a hall of its own: a car that ran on its group's last stage counts as the group having moved on)
       await run(`await HallControl.close();${demo}qaClock.rate(60);`);
       const slot = await run(`const press=(k,more={})=>document.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...more}));
-        const KEY={Space:' ',Esc:'Escape'},done=()=>HallControl.session().scene(1).where.every(w=>!w.group)&&HallControl.session().scene(1).view.desks.every(d=>d.state==='Idle');
+        const KEY={Space:' ',Esc:'Escape',Enter:'Enter'},done=()=>HallControl.session().scene(1).where.every(w=>!w.group)&&HallControl.session().scene(1).view.desks.every(d=>d.state==='Idle');
         let pressed=0;const states=new Set(),t0=Date.now();
         while(!done()&&Date.now()-t0<90000){
           for(const n of [1,2,3,4,5]){
