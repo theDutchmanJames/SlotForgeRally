@@ -492,6 +492,17 @@ async function go(win: Electron.BrowserWindow) {
     // (looked up once: searching all events again for each of 50,000 tasks held this process, and so the app, for minutes, and no time limit could end it)
     const starts = here.filter(e => e.name === 'CpuProfiler::StartProfiling'),
       startsProfiler = (e: { ts: number; dur: number }) => starts.some(x => x.ts >= e.ts && x.ts <= e.ts + e.dur);
+    // (what a thread worked in a task is counted by the processor, and now and then that count is impossible: 73 ms in a task of 4 ms, after which the
+    // next one began at once. A task cannot have worked longer than until the next one on its thread began, so that is the most that counts.)
+    const begins = here.filter(e => /RunTask/.test(e.name)).map(e => e.ts).sort((a, b) => a - b); // prettier-ignore
+    for (const e of here) {
+      if (!/RunTask|RunNormalPriorityTask/.test(e.name) || !(e.tdur > e.dur + 5000)) continue;
+      const end = e.ts + e.dur,
+        most = Math.max(e.dur, (begins.find(ts => ts >= end) ?? Infinity) - e.ts);
+      if (e.tdur <= most) continue;
+      console.log('IMPOSSIBLE COUNT', JSON.stringify({ ms: e.dur / 1000, untilTheNext: most / 1000, worked: e.tdur / 1000 }));
+      e.tdur = most;
+    }
     // (the samples of the processor, by the function they were in)
     const nodes = new Map<number, string>(),
       samples: { ts: number; id: number }[] = [];

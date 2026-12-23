@@ -1862,8 +1862,9 @@ const RallyWidgetsLib = (function (root: any) {
       const styles = stylesOf(box);
       yield;
       for (const size of fitting(val, n.w)) {
-        if (small) yield;
-        else yield* drawLetters(probe, styles, size);
+        // (one size is one part, also when all its letters were drawn before: eight sizes of Class Standings in one part took 60 ms)
+        if (!small) yield* drawLetters(probe, styles, size);
+        yield;
         box.style.display = '';
       }
       const size = sized.get(val)?.size;
@@ -1895,6 +1896,7 @@ const RallyWidgetsLib = (function (root: any) {
       yield true;
       for (const size of root.Frame.fitting(val, n.val, () => root.WidgetView.fit(copy, out))) {
         yield* drawLetters(probe, styles, size);
+        yield;
         box.style.display = '';
       }
       yield;
