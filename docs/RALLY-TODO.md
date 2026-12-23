@@ -113,7 +113,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 ## From WP7g (the setup guide)
 
 - **Checks**: `tests/setupguide` and `npm run test:setup-guide:electron` (a fresh temporary profile through all eight steps, pictures in `outputs/rally-qa/WP7g`).
-- **Live screens** (step 7) has the commentary and says where the live button is; the choice of screens comes when the Live Screens page (WP6) is in.
+- **Live screens** (step 7) has a card per monitor (made-up picture, layout, stage, open or close it), one for the phones and the commentary. A screen made there is an ordinary live screen; it goes with the first rally, also when the demo was opened in between (`livehost.ts` `opened`).
 - **`settings.driverCars`** (driver → class → car) keeps which car a driver drives. The guide writes it; the entries of a new rally (WP7c) can offer it.
 - **Started again**: on the Home of WP7a the guide has to show for `SetupWizard.shouldShow()` also when there are rallies already.
 - **Fixed on the way**: a stage from the Database lost its length, "lights on the board" and "own start and finish" for the timing pages (`StageSources.fromRecords`).
@@ -136,7 +136,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP8**: the Weather and Tyres available cards are in (`renderer/home/homegame.ts`), offered while the rulebook of the rally has the system on. With both on they have a row of their own; with weather alone it takes the cell of Personal bests next up.
 - **Settings search**: after a change of App Settings run `npm run settings:index`. Needed once more when the new App Settings hub is merged.
 - **The lap-race Home** (`landing.ts`, `homegrid`, `homecards`, `homestats`) is only drawn by the second screen now, and by the tests of the lap race. It goes with WP6/WP10.
-  Its Help article is replaced by the one of the rally Home. The Help welcome still explains a lap race (WP7g).
+  Its Help article is replaced by the one of the rally Home.
 ## From WP8 (rally game systems, step 1)
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
@@ -242,3 +242,13 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
 - **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). The magnet is in `noMagnet` ('' not filled in, 'yes' no magnet, 'no' has a magnet).
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".
+
+## From WP7h (Help)
+
+- **Live screens and phones** have four articles: `livescreens`, `network`, `phonepages` and `directorphone`; the ones of Live Race are gone. The six articles of practice come with rally-practice.
+- **"When something goes wrong on the night"** (`wrongnight`) is acted out by `npm run test:wrong-night:electron`: a lost device, a wrong time, the app killed during a run and started again, the wrong car, the hall stop, two ties. Change the article and the script together. Not acted out: a save that fails, no power, real hardware.
+- **Words**: the big picture of the hall is the "Run screen" on its button, its panel, in Help and in Live Screens. "Race screen" and "Live Race" are still said by the Performance page (`perfswitch`, the report), the plugins page and the lap race screens: they go with the lap race (WP10).
+- **Pictures of the checks** go to a folder that all worktrees share. `SF_QA_OUT` gives the help, setup guide and wrong night checks one of their own.
+- **Groups**: `GROUPS` in `helpview.ts` has ten groups; an article that is in none of them lands under Screens & widgets. A new page needs a line in `PAGE_LIST`, or the help test fails.
+- **The old race setup pages** (WP10) have no article any more. Find can still open them; Shift+F1 there opens the Help home.
+- **App Settings** hides its page title, so its "?" was never on screen. It now stands beside the name of the tab.

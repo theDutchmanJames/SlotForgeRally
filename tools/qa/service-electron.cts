@@ -215,7 +215,7 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await run('await HallControl.close();');
 
       // ---- racers choose on their phone ----
-      const PORT = 18793;
+      const PORT = Number(process.env.QA_PORT) || 18793; // (two of these runs at once need a port each)
       await run(`state.settings=await api.setSettings({netOn:true,netPort:${PORT}});`);
       await run(Hall.openScene(Scene.service()));
       await wait(800);

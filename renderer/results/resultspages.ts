@@ -40,7 +40,7 @@ const ResultsPagesLib = (function (root: any) {
   const note = (icon: string, lead: string, more: string, use: string) =>
     `<div class="rq-note"><span class="rq-tile">${T.ico(icon, 20)}</span><p class="rq-lead">${esc(lead)}</p><p class="rq-more">${esc(more)}</p>${use ? `<p class="rq-use">${T.ico('arrow', 14)}<span>${esc(use)}</span></p>` : ''}</div>`; // prettier-ignore
   const head = (b: Book, title: string, right = '') =>
-    `<div class="rq-head"><h1>${esc(title)}</h1>${stamp(b)}<span class="rq-sub">${esc(b.sub())} · updated ${T.hm(b.wall)}</span>${right ? `<span class="rq-r">${right}</span>` : ''}</div>`;
+    `<div class="rq-head"><h1>${esc(title)}</h1><button type="button" class="ru-help" data-hlp-open="${title === 'Final check' ? 'finalcheck' : 'results'}" aria-label="Help: ${esc(title)}" title="Help">?</button>${stamp(b)}<span class="rq-sub">${esc(b.sub())} · updated ${T.hm(b.wall)}</span>${right ? `<span class="rq-r">${right}</span>` : ''}</div>`;
   const posCls = (r: Row) => (r.pos !== null && !r.block && r.pos <= 3 ? ` rq-p${r.pos}` : '');
   const label = (r: Row) => r.label || '–';
   const lead = (r: Row) => (r.pos === 1 && !r.block ? ' rq-leader' : r.block ? ' rq-part' : '');

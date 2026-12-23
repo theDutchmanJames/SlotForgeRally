@@ -183,8 +183,8 @@ const LiveHostLib = (function (root: any) {
   async function opened(eventId: string) {
     if (set.eventId !== eventId) {
       const mine = S.setOf(settings().liveScreens, eventId);
-      // (screens that were made before any rally was open go with the first one)
-      set = !mine.screens.length && !set.eventId && set.screens.length ? { ...set, eventId } : mine;
+      // (screens that were made before any rally was open go with the first one; the demo only borrows them)
+      set = !mine.screens.length && (!set.eventId || set.eventId.startsWith('demo-')) && set.screens.length ? { ...set, eventId } : mine;
     }
     await fromEvent(eventId);
     if (set.eventId !== eventId) return;

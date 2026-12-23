@@ -231,7 +231,7 @@ const RallyResultsLib = (function (root: any) {
     const list = rows.length
       ? `<div class="rq-box"><div class="rq-scroll"><table class="rq-t"><thead><tr><th>Date</th><th>Rally</th><th class="rq-n">Runs</th><th>First</th><th>Result</th><th></th></tr></thead><tbody>${rows.map(r => `<tr class="rq-row"><td>${esc(T.day(r.date, true))}</td><td><b>${esc(r.name)}</b>${r.simulated ? ' <span class="rq-tag">virtual hall</span>' : ''}<small class="rq-hint" style="display:block">${esc(r.cars)}</small></td><td class="rq-n">${r.runs}</td><td>${esc(r.leader) || '–'}</td><td>${r.state === 'final' ? '<span class="rq-stamp rq-final">Final</span>' : r.id === h ? '<span class="rq-stamp">Running now</span>' : '<span class="rq-stamp">Provisional</span>'}</td><td class="rq-n"><button type="button" class="btn sm" data-event="${esc(r.id)}">Open the results</button></td></tr>`).join('')}</tbody></table></div></div>` // prettier-ignore
       : `<div class="rq-box">${P.empty('flag', problem ? 'The rallies could not be read' : 'No rally has been run yet', problem || 'Every rally you run in Hall Control is kept here with its results.')}</div>`;
-    return `<div class="rq-head"><h1>All rallies</h1><span class="rq-sub">${T.plural(rows.length, 'rally', 'rallies')} stored</span></div>${list}`;
+    return `<div class="rq-head"><h1>All rallies</h1><button type="button" class="ru-help" data-hlp-open="results" aria-label="Help: All rallies" title="Help">?</button><span class="rq-sub">${T.plural(rows.length, 'rally', 'rallies')} stored</span></div>${list}`;
   }
 
   // ---- export ----

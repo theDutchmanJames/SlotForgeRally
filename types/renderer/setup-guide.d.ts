@@ -61,6 +61,22 @@ declare namespace SF {
     source: HallSource | null;
     best: number | null;
   }
+  /** a monitor of step 7, or a window on this computer while there is no second monitor (display null) */
+  interface GuideScreenCard {
+    key: string;
+    display: LiveDisplay | null;
+    layout: string;
+    needsStage: boolean;
+    stage: number | null;
+    on: boolean;
+  }
+  interface GuideScreens {
+    main: LiveDisplay | null;
+    cards: GuideScreenCard[];
+    layouts: [string, string][];
+    stages: readonly RallyStage[];
+    net: { on: boolean; error: string; password: boolean; svg: string; address: string };
+  }
   interface GuideRunOptions {
     stages: RallyStage[];
     classes: readonly RallyClass[];
