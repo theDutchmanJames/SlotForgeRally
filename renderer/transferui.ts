@@ -115,7 +115,8 @@ function bvAgo(iso: string, now = Date.now()) {
 }
 // the card on top: { tone: 'ok' | 'late' | 'bad' | 'off', kicker, title, line }
 function bvHealth(st: SF.AutoBackupStatus | null | undefined, list: SF.BackupEntry[] | null | undefined, now = Date.now()) {
-  const last = list && list.length ? list[0] : null,
+  // (a backup of another installation in the same folder says nothing about this one)
+  const last = (list || []).find(b => !b.other) || null,
     every = st && st.every === 'week' ? 'Every week' : 'Every day the app is used',
     keep = st ? `the newest ${st.keep} kept` : '';
   if (st && st.ok === false)
@@ -300,6 +301,7 @@ async function renderTransferSettings(box: any) {
       s: SF.BackupSummary | undefined = trState.sums[b.id];
     return c ? esc(bvHolds(c)) : s && s.error ? esc(s.error) : '<span class="muted">reading…</span>';
   };
+  const latest = blist.findIndex((b: SF.BackupEntry) => !b.other);
   const totalBytes = blist.reduce((n: number, b: SF.BackupEntry) => n + (b.bytes || 0), 0);
   const backupsBody = `<div class="bv-hero bv-${health.tone}"><span class="bv-shield" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>${health.tone === 'ok' ? '<path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 8v5M12 16.5v.01"/>'}</svg></span>
     <div><span class="bv-k">${esc(health.kicker)}</span><h3>${esc(health.title)}</h3><p>${esc(health.line)}</p>
@@ -312,11 +314,11 @@ async function renderTransferSettings(box: any) {
         ? `<table class="bv-list"><thead><tr><th>When</th><th>Kind</th><th>What it holds</th><th>Size</th><th></th></tr></thead><tbody>${blist
             .map(
               (b: SF.BackupEntry, i: number) =>
-                `<tr${i === 0 ? ' class="bv-latest"' : ''}><td class="bv-d"><b>${esc(bvWhen(b.date))}</b><small>${esc(b.note ? '“' + b.note + '”' : bvAgo(b.date) || b.name)}</small></td><td><span class="bv-kind" style="--c:${(KIND as Record<string, string[]>)[b.kind!] ? (KIND as Record<string, string[]>)[b.kind!][1] : '#888'}"><i></i>${esc((KIND as Record<string, string[]>)[b.kind!] ? (KIND as Record<string, string[]>)[b.kind!][0] : b.kind)}</span></td><td class="bv-n">${holdsCell(b)}</td><td class="bv-n">${b.bytes ? esc(abSize(b.bytes)) : ''}</td><td class="bv-a"><button type="button" class="btn sm ghost" data-bv-show="${esc(b.id)}" title="Show it in its folder">Show</button><button type="button" class="btn sm" data-bv-restore="${esc(b.id)}">Restore…</button></td></tr>`
+                `<tr${i === latest ? ' class="bv-latest"' : ''}><td class="bv-d"><b>${esc(bvWhen(b.date))}</b><small>${esc(b.note ? '“' + b.note + '”' : bvAgo(b.date) || b.name)}</small></td><td><span class="bv-kind" style="--c:${(KIND as Record<string, string[]>)[b.kind!] ? (KIND as Record<string, string[]>)[b.kind!][1] : '#888'}"><i></i>${esc((KIND as Record<string, string[]>)[b.kind!] ? (KIND as Record<string, string[]>)[b.kind!][0] : b.kind)}</span>${b.other ? '<small class="bv-other" title="This app never removes it by itself. Remove it in the folder when you do not need it any more.">by another installation</small>' : ''}</td><td class="bv-n">${holdsCell(b)}</td><td class="bv-n">${b.bytes ? esc(abSize(b.bytes)) : ''}</td><td class="bv-a"><button type="button" class="btn sm ghost" data-bv-show="${esc(b.id)}" title="Show it in its folder">Show</button><button type="button" class="btn sm" data-bv-restore="${esc(b.id)}">Restore…</button></td></tr>`
             )
             .join('')}</tbody></table>`
         : '<p class="muted bv-empty">No backup yet. Back up now makes the first one.</p>'
-    }</div>
+    }${blist.some((b: SF.BackupEntry) => b.other) ? '<p class="muted bv-note">Backups by another installation (another copy of the app, another computer, or this app before it was installed again) stay until you remove them in the folder. You can restore them here.</p>' : ''}</div>
     ${
       bk
         ? `<div class="card"><strong>${esc(bk.file || 'File')}</strong>${bk.date ? ` (made ${esc(new Date(bk.date).toLocaleString())}${bk.appVersion ? `, version ${esc(bk.appVersion)}` : ''})` : ''} contains:<ul>${

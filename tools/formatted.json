@@ -514,6 +514,7 @@
     "tools/qa/fixtures/night-results.cts",
     "tools/qa/fixtures/night-resume.cts",
     "tools/qa/fixtures/night-sums.cts",
+    "tests/autobackupowner.test.ts",
     "voicereport.ts",
     "work-gate.ts"
   ]

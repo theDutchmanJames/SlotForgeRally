@@ -816,7 +816,7 @@ const Help = (() => {
           title: 'Backups, export and import',
           note: 'Keep a safe copy, and share items',
           body: `<ul>
-            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps.</li>
+            <li><b>App Settings → Backups and storage → Backups</b> shows the last backup, the next one and <b>Your backups</b>. The app makes them by itself; choose how often and how many it keeps. It only clears backups that it made itself: those <i>by another installation</i> stay until you remove them in the folder.</li>
             <li><b>Back up now</b> takes a note, such as Before club night. Backups by hand are never removed. Keep the folder on another drive or a USB stick.</li>
             <li><b>Restore…</b> puts everything back as it was in that backup. It shows what is lost, and first saves what you have now.</li>
             <li><b>Export</b> makes a file of the items you tick, with what they use. <b>Import</b> marks every item <b>New</b> or <b>Already here</b>; for each you choose <b>Add a copy</b>, <b>Replace mine</b> or <b>Skip</b>.</li>

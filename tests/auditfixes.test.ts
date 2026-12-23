@@ -49,7 +49,8 @@ test('Resume asks the timing hardware about the lanes of the race that was inter
 });
 
 test('two copies of the app share the backup folder: each keeps its own newest automatic backups and leaves the other one alone', async () => {
-  const AB = require('../auto-backup.js');
+  const AB = require('../auto-backup.js'),
+    BK = require('../backup.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-twocopies-')),
     folder = path.join(dir, 'backups');
   let t = Date.parse('2026-11-01T19:00:00Z');
@@ -59,7 +60,7 @@ test('two copies of the app share the backup folder: each keeps its own newest a
       defaultFolder: folder,
       stateFile: path.join(dir, name + '-state.json'),
       now: () => t,
-      make: async (target: string) => fs.writeFileSync(target, name)
+      make: async (target: string, info: { installation: string }) => fs.writeFileSync(target, JSON.stringify(BK.make({ name }, info)))
     });
   const a = copy('installed'),
     b = copy('portable');
@@ -69,7 +70,7 @@ test('two copies of the app share the backup folder: each keeps its own newest a
     await b.run('scheduled');
     t += 1000;
   }
-  const left = fs.readdirSync(folder).map((n: string) => fs.readFileSync(path.join(folder, n), 'utf8'));
+  const left = fs.readdirSync(folder).map((n: string) => JSON.parse(fs.readFileSync(path.join(folder, n), 'utf8')).data.name);
   assert.equal(left.filter((x: string) => x === 'installed').length, 2, 'the installed app keeps its 2');
   assert.equal(left.filter((x: string) => x === 'portable').length, 2, 'the portable app keeps its 2');
   fs.rmSync(dir, { recursive: true, force: true });

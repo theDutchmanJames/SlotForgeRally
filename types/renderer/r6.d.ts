@@ -186,6 +186,8 @@ declare namespace SF {
     kind?: string;
     bytes?: number;
     counts?: BackupCounts | null;
+    /** made by another installation of the app, which this one never removes */
+    other?: boolean;
   }
   /** what a backup holds once read (backup:summary), or why it could not be */
   interface BackupSummary {

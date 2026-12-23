@@ -572,7 +572,7 @@ const MainBar = (() => {
         list: systems[i] || []
       }));
       if (typeof RallyFind !== 'undefined') D.rally = { events, records, bests, rallies, rulebooks, classes };
-      const last = backups && (backups.items || backups.list || backups)[0];
+      const last = backups && (backups.items || backups.list || backups).find((b: SF.BackupEntry) => !b.other); // (not one of another installation)
       const h = last && last.date ? (Date.now() - Date.parse(last.date)) / 36e5 : NaN;
       lastBackup = !(h >= 0)
         ? ''

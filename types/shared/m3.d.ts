@@ -400,7 +400,7 @@ declare namespace SF {
     /** a reason not to run now (a race, an import), or '' */
     busy?: () => string;
     /** makes the backup at target */
-    make(target: string): Promise<unknown>;
+    make(target: string, info: { installation: string }): Promise<unknown>;
     afterMake?: (target: string, info: { kind: string; note: string; reason: string }) => Promise<unknown>;
     now?: () => number;
     onChange?: (status: unknown) => void;

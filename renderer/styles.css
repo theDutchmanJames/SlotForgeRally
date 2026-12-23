@@ -6826,6 +6826,7 @@ html .bv-d b{display:block;font:600 13.5px 'SF Roboto Mono',Consolas,monospace}
 html .bv-d small{font-size:11.5px;color:var(--muted)}
 html .bv-latest .bv-d b::after{content:'Latest';margin-left:8px;padding:1px 7px;border-radius:999px;font:600 10px 'SF Roboto Mono',Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--bv-ok);background:color-mix(in srgb,var(--bv-ok) 14%,transparent)}
 html .bv-kind{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+html .bv-other{display:block;margin-top:3px;color:var(--muted)}
 html .bv-kind i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 html .bv-n{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
 html .bv-a{text-align:right;white-space:nowrap}

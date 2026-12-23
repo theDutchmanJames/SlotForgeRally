@@ -1131,9 +1131,9 @@ function registerBackupHandlers() {
         : bulkAccess.busy()
           ? 'an import or restore is running'
           : '',
-    make: async (target: unknown) => {
+    make: async (target: unknown, info: { installation: string }) => {
       await lifecycle.idle();
-      return bulkStorage.backup(target, { version: require('./package.json').version });
+      return bulkStorage.backup(target, { version: require('./package.json').version, ...info });
     },
     afterMake: (target: string, o: { kind: string; note?: unknown; outside?: boolean }) =>
       noteBackup(target, { kind: o.kind, note: o.note }).catch(() => {}),
@@ -1147,7 +1147,7 @@ function registerBackupHandlers() {
   // (2.4.0) every backup in a list, newest first, with what it holds; a backup by hand or for safety; one picked to restore
   const backupEntries = () => {
     const ix = BackupIndex.tidy(BackupIndex.read(backupIndexFile));
-    return BackupIndex.entries(ix, require('./auto-backup').list(autoBackup.status().folder));
+    return BackupIndex.entries(ix, require('./auto-backup').list(autoBackup.status().folder, autoBackup.status().installation));
   };
   const backupById = (id: unknown) => backupEntries().find((x: { id: string; path: string }) => x.id === id) || null;
   const sizeOf = (p: string): number => {

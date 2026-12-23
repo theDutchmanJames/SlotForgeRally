@@ -246,7 +246,7 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 ## From the rally night (a whole evening in the real app)
 
 - **The check**: `npm run test:rally-night:electron [-- guide | rally | evening | resume | results | restore]`. Pictures, files, the profile after each part and `numbers.json` stay in `.tmp-test/rally-night`. `tools/qa/fixtures/night-sums.cts` works the results out again from the raw crossings, without code of the app.
-- **A new profile removes the automatic backups of another one** (`auto-backup.ts`, `mine0`): without a state file it takes over every backup in Documents and keeps the newest 7. Two copies of the app on one computer: the backups of the first one go. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
+- **Whose backup is it**: solved. A profile clears only the automatic backups with its own id in the file (`auto-backup.ts`, `tests/autobackupowner.test.ts`); all others are listed as made by another installation and stay. Backups from before the id are never cleared by the app: remove them by hand once. Checks no longer reach the real folder (`tools/qa/offscreen.cjs`).
 - **A no-show gets a championship point** (`renderer/rally/championship.ts`, `scoresOf`): 0 by ENGINE-SPEC §8.1. The night expects this fault and says so when it is gone.
 - **Imaginary cars of a virtual Rally board set club records** (`renderer/rallyboard.ts`: their crossings are not marked as simulated). The night expects this fault too.
 - **A planned rally on the virtual hall counts for the championship** (`renderer/rally/championship.ts` looks at `event.simulated` alone), and Results says that it never does. To be decided.
