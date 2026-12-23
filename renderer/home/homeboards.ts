@@ -108,23 +108,38 @@ const HomeBoardsLib = (function (root: any) {
   function rotation(d: Data): Out {
     const s = d.scene,
       r = s && F.rotation(s);
+    if (s && F.allDone(s)) return { icon: 'refresh', body: empty('Every run is done: nobody has to change stages any more.') };
     if (!s || !r)
-      return { icon: 'refresh', body: empty(s ? 'This rally has no rotation: every car runs every stage in its own time.' : NO_RALLY) };
+      return {
+        icon: 'refresh',
+        body: empty(
+          s
+            ? s.cfg.groups.mode === 'free'
+              ? 'The groups choose their own order: there is no rotation.'
+              : 'This rally has no rotation: every car runs every stage in its own time.'
+            : NO_RALLY
+        )
+      };
     const tag = `${s.cfg.groups.mode === 'golf' ? 'golf-style' : 'fixed order'} · ${s.cfg.groups.slotMin} min a stage`,
       stage = (n: number) => s.event.stages.find(x => x.stage === n)!,
       planned = s.event.startWall !== null,
       before = s.view.slot < 1 || (s.view.clock?.phase === 'before' && r.slot === 1 && !s.view.runsDone);
+    const other = F.otherDay(s, d.now),
+      past = other && s.event.startWall !== null && s.event.startWall < d.now,
+      date = other ? T.day(s.event.date) : '';
     if (before) {
       const rows = r.groups.map(g => {
         const to = s.event.rotation!.cells[0][g.group];
         return `<li><b>Group ${esc(g.group)}</b><span class="dn"></span><span class="to">${to ? `${tile(stage(to))}${esc(stage(to).name)}` : 'Rest'}</span><span class="muted">${plural(s.event.entries.filter(e => e.groupId === g.group && e.checkIn !== 'wd').length, 'car')}</span></li>`; // prettier-ignore
       });
-      return { icon: 'refresh', tag, body: `<div class="rm-rotc"><span class="big">${planned ? live('rotation') : '–'}</span><b>${planned ? `Slot 1 starts at ${T.hm(r.now.startWall)}` : 'No start time yet'}</b><small>${plural(r.slots, 'time slot')}${planned ? ` · the last one ends ${T.hm(r.endWall)}` : ''}</small></div><ul class="rm-clean rm-mv">${rows.join('')}</ul>` }; // prettier-ignore
+      return { icon: 'refresh', tag, body: `<div class="rm-rotc"><span class="big">${planned ? live('rotation') : '–'}</span><b>${planned ? past ? `Was planned for ${date}, ${T.hm(r.now.startWall)}` : other ? `Slot 1 starts ${date} at ${T.hm(r.now.startWall)}` : `Slot 1 starts at ${T.hm(r.now.startWall)}` : 'No start time yet'}</b><small>${plural(r.slots, 'time slot')}${planned ? ` · the last one ends ${T.hm(r.endWall)}` : ''}</small></div><ul class="rm-clean rm-mv">${rows.join('')}</ul>` }; // prettier-ignore
     }
     const clock = s.view.clock,
-      top = r.next
-        ? `<b>Slot ${r.slot + 1} starts at ${T.hm(r.next.startWall)}</b><small>Time slot ${r.slot + 1} of ${r.slots} · ${clock?.phase === 'changeover' ? `slot ${r.slot} is over: change stages` : `slot ${r.slot} ends ${T.hm(r.now.endWall)}, then ${s.cfg.groups.changeoverMin} min to change`}</small>`
-        : `<b>The last slot</b><small>Time slot ${r.slot} of ${r.slots} · ends ${T.hm(r.now.endWall)}</small>`,
+      top = past
+        ? `<b>The plan was for ${date}</b><small>Time slot ${r.slot} of ${r.slots} · ${s.view.runsDone} of ${F.runsOf(s)} runs done</small>`
+        : r.next
+          ? `<b>Slot ${r.slot + 1} starts at ${T.hm(r.next.startWall)}</b><small>Time slot ${r.slot + 1} of ${r.slots} · ${clock?.phase === 'changeover' ? `slot ${r.slot} is over: change stages` : `slot ${r.slot} ends ${T.hm(r.now.endWall)}, then ${s.cfg.groups.changeoverMin} min to change`}</small>`
+          : `<b>The last slot</b><small>Time slot ${r.slot} of ${r.slots} · ends ${T.hm(r.now.endWall)}</small>`,
       rows = r.groups.map(g => {
         const left = g.of - g.done,
           to = g.to ? stage(g.to) : null,
@@ -142,9 +157,11 @@ const HomeBoardsLib = (function (root: any) {
       });
     const foot = [
       ...(d.state === 'running' ? r.late : []).map(
-        l => `Group ${esc(l.group)} is <b>${l.min} min late</b> on ${esc(stage(l.stage).name)}.`
+        l => `Group ${esc(l.group)} is <b>${T.late(l.min)} late</b> on ${esc(stage(l.stage).name)}.`
       ),
-      `The last slot ends <b>${T.hm(r.endWall)}</b>; the full plan is on the <b>Rotation board</b>.`
+      past
+        ? 'The full plan is on the <b>Rotation board</b>.'
+        : `The last slot ends <b>${T.hm(r.endWall)}</b>; the full plan is on the <b>Rotation board</b>.`
     ].join(' ');
     return { icon: 'refresh', tag, body: `<div class="rm-rotc"><span class="big">${live('rotation')}</span>${top}</div><ul class="rm-clean rm-mv">${rows.join('')}</ul>`, foot }; // prettier-ignore
   }
@@ -155,6 +172,7 @@ const HomeBoardsLib = (function (root: any) {
       const l = d.records.filter(r => !r.classId && r.current);
       return l.length ? { ...records(d, b), title: 'Records to beat' } : { icon: 'board', cls: 'rec', body: empty('No records yet: the first finished stage run in a rally sets one.') }; // prettier-ignore
     }
+    if (!s.event.stages.length) return { icon: 'board', cls: 'rec', body: empty('This rally has no stages yet.') };
     const name = C.optionOf(b, 'class') as string,
       cls = F.classId(s, name),
       how = s.cfg.timing,
@@ -165,7 +183,7 @@ const HomeBoardsLib = (function (root: any) {
       busy = ['Running', 'Countdown', 'Practice'].includes(state) ? ' · running now' : '',
       laps = cfg.stage.startFinish ? T.TYPE[cfg.stage.type] : plural(cfg.stage.laps, 'lap'),
       r = top.record;
-    const plate = `<div class="rm-rec"><div><span class="rm-eye">Stage ${top.stage.stage} · ${esc(top.stage.name)}${busy}</span><div class="big">${r ? esc(T.time(r.us, how)) : 'No record'}</div><span class="who">${r ? `<b>${esc(r.name)}</b>${r.car ? ` · ${esc(r.car)}` : ''}${r.date ? ` · ${esc(day(r.date, true))}` : ''}` : 'The first finished run sets it'}</span></div><div class="side">${tile(top.stage)}<span>${esc(laps)} · ${esc(cfg.run.startType)}</span>${top.best ? `<span>tonight <b class="rm-num">${esc(T.time(top.best.us, how))}</b></span>` : ''}</div></div>`;
+    const plate = `<div class="rm-rec"><div><span class="rm-eye">Stage ${top.stage.stage} · ${esc(top.stage.name)}${busy}</span><div class="big">${r ? esc(T.time(r.us, how)) : 'No record'}</div><span class="who">${r ? `<b>${esc(r.name)}</b>${r.car ? ` · ${esc(r.car)}` : ''}${r.date ? ` · ${esc(day(r.date, true))}` : ''}` : 'The first finished run sets it'}</span></div><div class="side">${tile(top.stage)}<span>${esc(laps)} · ${esc(cfg.run.startType)}</span>${top.best ? `<span>${F.otherDay(s, d.now) ? 'best' : 'tonight'} <b class="rm-num">${esc(T.time(top.best.us, how))}</b></span>` : ''}</div></div>`;
     const rows = stages
       .slice(1)
       .sort((x, y) => x - y)
@@ -178,7 +196,7 @@ const HomeBoardsLib = (function (root: any) {
       cls: 'rec',
       tag: cls ? T.className(s.event, cls) : 'All classes',
       body: plate + (rows.length ? `<ul class="rm-clean rm-vs">${rows.join('')}</ul>` : ''),
-      foot: `Record · <b>closest tonight</b> · gap.${name && !cls ? ` There is no class ${esc(name)} in this rally.` : ''}`
+      foot: `Record · <b>closest ${F.otherDay(s, d.now) ? 'in this rally' : 'tonight'}</b> · gap.${name && !cls ? ` There is no class ${esc(name)} in this rally.` : ''}`
     };
   }
 
@@ -186,14 +204,13 @@ const HomeBoardsLib = (function (root: any) {
     const s = d.scene;
     if (!s) return { icon: 'gauge', body: empty(NO_RALLY) };
     const how = s.cfg.timing,
-      total = s.view.runsDone + s.view.runsLeft,
       rows = s.event.stages.map(x => {
         const o = F.overview(s, x.stage);
         return `<li ${sc(T.colourOf(x))}>${tile(x)}<span class="rm-fill"><span style="width:${o.part}%"></span><b>${o.best !== null ? esc(T.time(o.best, how)) : 'no runs yet'}</b><em>${o.runs ? plural(o.runs, 'run') : ''}</em></span><span class="rm-avg">${o.average !== null ? esc(T.time(o.average, how)) : '–'}</span><span class="mxr${o.max ? ' hot' : ''}">${o.runs ? `${o.max} of ${o.runs}` : '–'}</span></li>`;
       });
     return {
       icon: 'gauge',
-      tag: `tonight · ${s.view.runsDone} of ${total} runs`,
+      tag: `${F.otherDay(s, d.now) ? day(s.event.date) : 'tonight'} · ${s.view.runsDone} of ${plural(F.runsOf(s), 'run')}`,
       body: `<ul class="rm-clean rm-so"><li><span></span><span class="hd">Best · bar = average vs record</span><span class="hd r">Average</span><span class="hd r">Max time</span></li>${rows.join('')}</ul>`,
       foot: 'Averages leave out max times.'
     };
@@ -387,7 +404,7 @@ const HomeBoardsLib = (function (root: any) {
       t = (v: number | null, o: number | null) => `<span class="t${v !== null && o !== null && v < o ? ' win' : ''}">${v !== null ? esc(T.time(v)) : '–'}</span>`; // prettier-ignore
     return {
       icon: 'users',
-      tag: d.scene ? 'tonight' : 'the last rally',
+      tag: d.scene ? (F.otherDay(d.scene, d.now) ? 'this rally' : 'tonight') : 'the last rally',
       body: `<div class="rm-h2h"><span>${mini(d.photo(x.a.id))}<b>${esc(x.a.name)}</b></span><strong class="rm-num">${won.a}–${won.b}</strong><span>${mini(d.photo(x.b.id))}<b>${esc(x.b.name)}</b></span></div><ul class="rm-clean rm-duel">${x.stages.map(s => `<li>${t(s.a, s.b)}<span>${tile(s)}${esc(s.name)}</span>${t(s.b, s.a)}</li>`).join('')}</ul>`,
       foot: x.nights.a || x.nights.b ? `In front in rallies: <b>${esc(first(x.a.name))} ${x.nights.a}</b> · ${esc(first(x.b.name))} ${x.nights.b}` : 'No finished rally with both of them yet.' // prettier-ignore
     };
@@ -442,7 +459,8 @@ const HomeBoardsLib = (function (root: any) {
       title = String(C.optionOf(b, 'title') || '');
     if (Number.isFinite(own)) return { at: own, name: title || 'Rally night' };
     const s = d.scene;
-    if (s && d.state === 'planned' && s.event.startWall) return { at: s.event.startWall, name: title || s.event.name };
+    if (s && d.state === 'planned' && s.event.startWall && (s.event.startWall > d.now || !F.otherDay(s, d.now)))
+      return { at: s.event.startWall, name: title || s.event.name };
     const next = d.season?.next;
     if (next?.date) {
       const at = new Date(`${next.date}T19:00`).getTime();
@@ -491,10 +509,12 @@ const HomeBoardsLib = (function (root: any) {
       to = cd && countdownTo(d, cd);
     if (s && r) {
       const early = !s.view.runsDone && wall < r.now.startWall,
+        gone = F.otherDay(s, wall) && wall > r.now.startWall,
         at = early ? r.now.startWall : (r.next?.startWall ?? r.now.endWall);
       // (12:04 is what is left of the slot; in the changeover, or before the start, what is left until the next one)
       const slot = !early && wall < r.now.endWall ? r.now.endWall : at;
-      out.rotation = wall < slot ? T.mmss(slot - wall) : '0:00';
+      out.left = wall < slot ? T.away(wall, slot) : '0:00';
+      out.rotation = wall < slot ? (slot - wall < 864e5 ? T.away(wall, slot) : `in ${T.away(wall, slot)}`) : gone ? '–' : '0:00';
     }
     if (to) {
       const min = Math.max(0, Math.floor((to.at - wall) / 60000)),
