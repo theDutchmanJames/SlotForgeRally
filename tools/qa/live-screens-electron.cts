@@ -523,7 +523,7 @@ async function go(win: Electron.BrowserWindow) {
         };
       });
     const own = here.filter(e => /RunTask/.test(e.name) && !startsProfiler(e)).map(e => (e.tdur || 0) / 1000); // prettier-ignore
-    const most = Math.round(Math.max(0, ...own));
+    const most = Math.round(own.reduce((a, b) => Math.max(a, b), 0));
     console.log(
       'TRACE',
       JSON.stringify({
