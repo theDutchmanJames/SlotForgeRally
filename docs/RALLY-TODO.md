@@ -285,7 +285,5 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
 - **For WP10, kept checks that still use a lap race for a part**: `ds-timing` (each DS model runs a short lap race before the hall part), `shots`, `startup`, `sqlite-copy` (a saved lap race as data). `charts`, `chart-styles`,
   `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now. The movement of the **Live Track** chart (10 and 4 times a second, pause, off the screen) is no longer checked: only a lap race can draw it.
 - `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).
-- **A chart with a Live Track design** (an old layout) says "not in Rally" in the editors and draws nothing on a screen, but its empty frame stays there. After the merge of `rally-wp10`: give `notInRally` in `editor.ts` the widget
-  and call `RallyAdapt.gone(w, chartDesigns)` in it, and hide the widget in `mount()` of `widgetview.ts`, as for the other widgets that are gone. With the lap race go the style `track`, its options in `clean()` and its drawing in `chartextras.ts`.
-- **Charts show at most the first eight cars of the standings.** So a car of another block is in no chart while the groups differ. A choice of cars, a class or a group would need its own setting.
+- **Old chart designs keep their old words.** A design without "How many" is drawn exactly as before, so its axis still says "LAP TIME" and its legend "L1". Choosing its cars again gives it the new look: a colour per car, the number at the end of its line.
 - `tests/sectortimes.test.ts` is not in the suite and fails (sector sensors of the lap race): out with WP10.

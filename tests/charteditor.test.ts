@@ -8,7 +8,7 @@ const src = fs.readFileSync(path.join(__dirname, '../renderer/charteditor.ts'), 
 
 test('every part the Chart Editor asks for is in its form', () => {
   const made = new Set([...src.matchAll(/id="chart-([\w-]+)"/g)].map(m => m[1])),
-    fields = new Set([...src.matchAll(/(?:select|number|toggle)\(\s*'(\w+)'/g)].map(m => m[1]));
+    fields = new Set([...src.matchAll(/(?:(?:select|number|toggle)\(\s*'|data-chart-field=")(\w+)['"]/g)].map(m => m[1]));
   const asked = [...src.matchAll(/\bq\('([\w-]+)'\)/g)].map(m => m[1]!);
   for (const m of src.matchAll(/for \(const k of \[([^\]]+)\]\) q\(k \+ '([\w-]+)'\)/g))
     for (const k of m[1]!.matchAll(/'(\w+)'/g)) asked.push(k[1]! + m[2]);

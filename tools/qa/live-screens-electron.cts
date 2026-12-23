@@ -366,6 +366,35 @@ async function go(win: Electron.BrowserWindow) {
   console.log('PAGES PASS');
   if (only) return;
 
+  // ---- a layout of the club with four charts of twenty cars, on the sample night: they appear, and are drawn again with every correction ----
+  const charts: string =
+    await run(`const D=[];for(const style of ['position','trend','heat','bars'])D.push(await api.add('chartdesigns',ChartWidgets.clean({style,name:'Twenty '+style,count:20,history:'all'})));
+    const put=(type,x,y,w,h,opt)=>({...Widgets.newWidget(type,null,0,0),x,y,w,h,opt:{...Widgets.newWidget(type,null,0,0).opt,...opt}});
+    const id=(await api.add('layouts',{name:'Charts of twenty',note:'',ratioW:16,ratioH:9,laneColors:[],guides:{v:[],h:[]},scope:'hall',widgets:D.map((d,i)=>put('racechart',5+(i%2)*500,10+(i>>1)*275,490,270,{chartDesign:d.id}))})).id;await LiveShow.load();return id;`);
+  {
+    const { tasks, most } = await traced(tv, async () => {
+      await run(
+        `await LiveHost.change(x=>{Object.assign(x.screens[0],{playlist:false,finish:false,between:'clock',layout:'${charts}'})});`
+      );
+      const drawn = () => js(tv, `return [...document.querySelectorAll('.ls-page:not(.coming)[data-layout="${charts}"] .race-chart svg')].map(c=>c.outerHTML);`); // prettier-ignore
+      await until('four charts on the hall screen', async () => (await drawn()).length === 4);
+      for (let sec = 1; sec <= 5; sec++) {
+        const was: string[] = await drawn();
+        await run(`const s=HallControl.session();s.take(s.hall.correct('e3@1',{kind:'editTime',value:{us:${41860000 + sec * 700000}},reason:'QA'},s.ctx()));`); // prettier-ignore
+        await until(
+          'the charts of times follow a correction',
+          async () => ((await drawn()) as string[]).filter((c, i) => c !== was[i]).length >= 2
+        );
+        await wait(700);
+      }
+    });
+    await shot(tv, '7-charts-of-twenty');
+    for (const t of tasks) console.log('LONG in the hall screen, charts', JSON.stringify(t));
+    console.log('CHARTS OF TWENTY', JSON.stringify({ most }));
+    assert.ok(most <= 50, `no task of a live window with four charts of twenty cars works over 50 ms: ${most}`);
+    assert.equal(await js(tv, `return document.querySelectorAll('.chart-end').length;`), 40, 'every car has its number');
+  }
+
   // ---- five running stages on the virtual hall, three windows, seven phones ----
   await run(`await HallControl.close();
     const wall=Date.now();window.qaClock=HallRun.clock({wall,us:0});const event=HallDemo.event(wall);event.startWall=wall-60000;event.overrides={...event.overrides,awards:${JSON.stringify(Awards.map((a: object) => ({ ...a, filter: {} })))}};

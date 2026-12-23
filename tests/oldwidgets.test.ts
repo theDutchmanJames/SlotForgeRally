@@ -30,13 +30,34 @@ test('a rally: a lap-race widget is a box in the editor and nothing on a screen;
   for (const type of old) assert.equal(mounted(type), 'none', type);
   assert.equal(mounted('laptime'), '');
   assert.equal(mounted('fuel', { onButton: () => {} }), '', 'the screen of a lap race itself still shows it');
-  const page = vm.createContext({ Widgets: W, RallyAdapt: A, esc: (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;') });
-  vm.runInContext(cut('const notInRally', 'const TINY').replace('const notInRally', 'var notInRally'), page);
+  const page = vm.createContext({
+    Widgets: W,
+    RallyAdapt: A,
+    state: {},
+    esc: (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  });
+  vm.runInContext(cut('const goneChart', 'const TINY').replace(/const (goneChart|notInRally)/g, 'var $1'), page);
   for (const type of old) {
     const html = page.previewOf(W.def(type), W.newWidget(type, 0, 0, 0));
     assert(html.includes('<b>' + page.esc(W.def(type).label) + '</b>') && html.includes('not in Rally'), type);
   }
   assert.equal(page.notInRally(W.def('laptime')), false);
+});
+
+test('a chart with the Live Track of a lap race: the box in the editor, and on a screen not even its frame', () => {
+  const chart = { ...W.newWidget('racechart', 0, 0, 0), opt: { chartDesign: 'old' } },
+    def = W.def('racechart');
+  const page = vm.createContext({ Widgets: W, RallyAdapt: A, esc: String, state: { editing: { chartDesigns: [{ id: 'old', style: 'track' }] } } }); // prettier-ignore
+  vm.runInContext(cut('const goneChart', 'const TINY').replace(/const (goneChart|notInRally)/g, 'var $1'), page);
+  assert.match(page.previewOf(def, chart), /<b>Live Track<\/b><small>not in Rally/);
+  assert.equal(page.notInRally(def, { ...chart, opt: {} }), false);
+  assert.equal(page.notInRally(def), false);
+  // on a screen: hidden from the first drawing, and back when the design gets another kind
+  const n = V.mount(box(), chart, W.defaultLayout(), {});
+  V.fit(n, { gone: true });
+  assert.equal(n.el.style.display, 'none');
+  try { V.fit(n, {}); } catch { /* (no page here to measure in) */ } // prettier-ignore
+  assert.equal(n.el.style.display, '');
 });
 
 test('opening and saving never drops a widget: the known ones stay in the draft, the unknown ones are written back', () => {

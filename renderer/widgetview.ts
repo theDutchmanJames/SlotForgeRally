@@ -179,10 +179,17 @@ const WidgetViewLib = (function (root: any) {
   }
   function fit(
     n: SF.WidgetViewNode,
-    out: { components?: SF.WidgetComponentDescriptor[] } = {},
+    out: { components?: SF.WidgetComponentDescriptor[]; gone?: boolean } = {},
     o: { cell?: boolean; refit?: unknown; note?: unknown } = {}
   ) {
     if (!n?.val?.style || !n.el?.classList) return;
+    // (a chart with the Live Track of a lap race: nothing on a screen of a rally, not its frame either. Not in mount(), as for the kinds that a rally does
+    // not have: its design comes with the first drawing, and can change while the screen is on)
+    if (!!out.gone !== !!n.gone) {
+      n.gone = !!out.gone;
+      n.el.style.display = n.gone ? 'none' : '';
+    }
+    if (n.gone) return;
     // (2026-12, the widget review) a widget drawn as cells (widgetcards.ts) is laid out and sized as the All-in-One cards are
     const box = n.val.querySelector?.(':scope > .aio-box') as HTMLElement | null,
       card = !!box && !get('AllInOne')?.TYPES.has(n.w.type);

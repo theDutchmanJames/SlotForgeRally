@@ -2,6 +2,7 @@
 // Live Track stays in the list, with the words "not in Rally": it can get another style, or be deleted.
 const CHART_GONE = '<span class="lchart-icon"><b>Live Track</b><small>not in Rally</small></span>';
 let chartEd: any = null, // any: the chart design being edited: { id, draft (read and written by field name), dirty, previewTheme, narrow }
+  chartClasses: SF.RaceClass[] = [], // (the classes of the club, for "One class")
   chartListObserver: ResizeObserver | null = null; // (2.4.0 review: the ResizeObserver of the cards of the list)
 async function refreshRaceCharts() {
   if (typeof live !== 'undefined' && live && live.alive && live.reloadCharts) await live.reloadCharts();
@@ -10,6 +11,7 @@ async function renderChartEditor(box: HTMLElement) {
   manager = null;
   if (chartEd) return renderChartForm(box);
   const designs = await api.list('chartdesigns');
+  chartClasses = await api.list('raceclasses');
   // (2.4.0) every design is a card with a small version of the chart, drawn from the sample rally (at 640 × 360 and scaled to the card)
   const valueOf = (d: ReturnType<typeof ChartWidgets.clean>) =>
     d.style === 'track'
@@ -65,7 +67,7 @@ async function renderChartEditor(box: HTMLElement) {
     if (!b) return;
     try {
       if (b.id === 'chart-new') {
-        chartEd = { id: null, draft: ChartWidgets.clean(), dirty: true };
+        chartEd = { id: null, draft: ChartWidgets.clean({ count: 8 }), dirty: true };
         return renderChartForm(box);
       }
       const r = designs.find(r => r.id === (b.dataset.chartEdit || b.dataset.chartCopy || b.dataset.chartDelete));
@@ -135,11 +137,11 @@ function renderChartForm(box: HTMLElement) {
   })}<div class="chart-editor-grid"><div><div class="chart-preview-head"><span id="chart-preview-description">The sample rally</span>${typeof WidgetThemes !== 'undefined' ? `<label>Widget theme<select id="chart-preview-theme">${WidgetThemes.THEMES.map(([k, t]) => `<option value="${esc(k)}"${k === (ed.previewTheme || '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : ''}</div><div class="chart-preview-frame"><div id="chart-preview" class="chart-preview${ed.narrow ? ' narrow' : ''}"></div></div><div class="chart-words"><b>IN PLAIN WORDS</b><p id="chart-words"></p></div></div><aside class="chart-settings">${folder(
     'Compare',
     `<div id="chart-metric">${select('metric', 'Value', ChartWidgets.METRICS)}</div>` +
-      select('drivers', 'Cars', [
-        ['all', 'The first eight of the standings'],
-        ['selected', 'Chosen places in the standings'],
-        ['one', 'One place in the standings']
-      ]) +
+      select('drivers', 'Which cars', ChartWidgets.CARS) +
+      `<div id="chart-class">${select('classId', 'Class', [['', 'Choose a class'], ...chartClasses.map(c => [c.id, c.name || '(unnamed)']), ...(d.classId && !chartClasses.some(c => c.id === d.classId) ? [[d.classId, 'A class that is not there any more']] : [])])}<div id="chart-placein">${select('placeIn', 'Show the place', ChartWidgets.PLACE_IN)}</div></div>` + // prettier-ignore
+      `<div id="chart-group">${select('group', 'Group', ChartWidgets.GROUPS)}</div>` +
+      `<div id="chart-numbers"><label class="field">Car numbers, such as 3, 7, 12<input type="text" data-chart-field="numbers" maxlength="200" value="${esc(d.numbers)}"></label></div>` +
+      `<div id="chart-count"><label class="field">How many<input type="number" data-chart-field="count" min="3" max="20" step="1" value="${d.count ?? 8}"></label><p class="muted">A chart shows as many of them as it can write readably, and says so when it is too small.</p></div>` +
       `<div id="chart-lanes" class="chart-lanes">${Array.from({ length: 8 }, (_, i) => `<label><input type="checkbox" data-chart-lane="${i}"${d.lanes.includes(i) ? ' checked' : ''}>Place ${i + 1}</label>`).join('')}</div><div id="chart-one">${select(
         'lane',
         'Place',
@@ -228,6 +230,12 @@ function renderChartForm(box: HTMLElement) {
     for (const k of ['points', 'patterns']) box.querySelector(`[data-chart-field="${k}"]`).closest('label').hidden = extra;
     box.querySelector('[data-chart-field="excluded"]').closest('label').hidden = !['trend', 'delta'].includes(style);
     box.querySelector('[data-chart-field="reference"]').closest('details').hidden = extra;
+    const which = ed.draft.drivers;
+    q('class').hidden = which !== 'class';
+    q('placein').hidden = style !== 'position';
+    q('group').hidden = which !== 'group';
+    q('numbers').hidden = which !== 'hand';
+    q('count').hidden = !ChartWidgets.counted(which);
     q('lanes').hidden = ed.draft.drivers !== 'selected';
     q('one').hidden = ed.draft.drivers !== 'one';
     q('aggregate').hidden = extra || !['average', 'median'].includes(ed.draft.metric);
@@ -252,12 +260,20 @@ function renderChartForm(box: HTMLElement) {
           ? `the car on place ${Number(ed.draft.lane) + 1}`
           : ed.draft.drivers === 'selected'
             ? 'the cars on the chosen places'
-            : 'the first eight cars of the standings',
+            : which === 'class'
+              ? `the first ${ed.draft.count ?? 8} cars of ${chartClasses.find(c => c.id === ed.draft.classId)?.name || 'one class'}`
+              : which === 'group'
+                ? `the first ${ed.draft.count ?? 8} cars of group ${ed.draft.group}`
+                : which === 'stage'
+                  ? 'the cars on a stage now'
+                  : which === 'hand'
+                    ? 'the cars you picked'
+                    : `the first ${ed.draft.count ?? 8} cars of the standings`,
       what: Record<string, string> = {
         box: 'how far apart the stage times are',
         hist: 'how often each stage time came',
         heat: 'the time on every stage against the best time there',
-        position: `the place in the standings after each ${slots ? 'slot' : 'stage'}`
+        position: `the place in ${which === 'class' && ed.draft.placeIn === 'class' ? 'the class' : 'the standings'} after each ${slots ? 'slot' : 'stage'}`
       };
     q('words').textContent =
       style === 'track'
@@ -288,6 +304,8 @@ function renderChartForm(box: HTMLElement) {
       ed.draft[k] =
         t.type === 'checkbox' ? (t as HTMLInputElement).checked : t.type === 'number' || k === 'lane' ? Number(t.value) : t.value;
     else return;
+    // (a design from before "How many" keeps its look until its cars are chosen again)
+    if (k === 'drivers' && ed.draft.count === null && !['selected', 'one'].includes(t.value)) ed.draft.count = 8;
     ed.dirty = true;
     message.textContent = 'Unsaved changes';
     refresh();
