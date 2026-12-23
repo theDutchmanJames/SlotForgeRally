@@ -83,6 +83,7 @@
     "test:hall:electron": "node tools/node-ts.cts --electron tools/qa/hall-control-electron.cts",
     "test:results:electron": "node tools/node-ts.cts tools/qa/results-electron.cts",
     "test:practice:electron": "node tools/node-ts.cts tools/qa/practice-electron.cts",
+    "test:rally-night:electron": "node tools/node-ts.cts tools/qa/rally-night-electron.cts",
     "test:library:electron": "node tools/node-ts.cts tools/qa/library-electron.cts",
     "settings:index": "node tools/node-ts.cts tools/settings-index/generate.cts",
     "test:home:electron": "node tools/node-ts.cts tools/qa/home-electron.cts",

@@ -17,6 +17,13 @@ const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
   fs.writeFileSync(path.join(root,'session-active.json'),'unclean');const recovery=new Runtime(store,()=>{throw Error('Must not auto-start after crash');});assert.equal(recovery.recovery,true);await recovery.boot();await recovery.shutdown();
   const auto=new Runtime(store,launch);await auto.boot();assert.equal(auto.state('test.good').state,'running');await auto.disableAll();await auto.shutdown();
   // Use a fresh supervisor after testing clean shutdown and startup guards.
+  // A computer that is too busy to start the process: not the plugin's fault, so it stays switched on for the next start of the app.
+  const slow=new Runtime(store,(init: { dataDir: string })=>{const c=launch(init);c.postMessage=()=>{};return c;},{launchMs:300,startMs:100,stopMs:100});
+  await assert.rejects(()=>slow.start('test.good'),/too busy/);await wait(300);assert.equal(store.get('test.good').enabled,true);await slow.shutdown();
+  // A slow process start does not use the time of the plugin itself; and an app that stood still (or a computer that slept) does not blame the plugin.
+  const late=new Runtime(store,(init: { dataDir: string })=>{const c=launch(init),send=c.postMessage;c.postMessage=(m: unknown)=>{setTimeout(()=>send(m),2500);};return c;},{startMs:2000,heartbeatMs:900,stopMs:100});
+  await late.start('test.good');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1500);await wait(700);assert.equal(late.state('test.good').state,'running','The app stood still, not the plugin');
+  await late.disableAll();await late.shutdown();
   const faults=new Runtime(store,launch,{startMs:1300,heartbeatMs:800,commandMs:650,stopMs:100});
   try{
    store.install(make('test.crash',`exports.activate=()=>{throw Error('Deliberate crash');};exports.commands={run:()=>0};`));await assert.rejects(()=>faults.start('test.crash'),/Deliberate crash/);await wait(150);assert.equal(store.get('test.crash').enabled,false);assert.equal(faults.state('test.crash').state,'failed');

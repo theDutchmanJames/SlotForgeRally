@@ -14,6 +14,13 @@ if (process.env.SF_QA_REAL_LOCALAPPDATA !== '1' && !process.env.SF_QA_LOCALAPPDA
   process.env.SF_QA_LOCALAPPDATA = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-qa-localappdata-'));
 }
 if (process.env.SF_QA_LOCALAPPDATA) process.env.LOCALAPPDATA = process.env.SF_QA_LOCALAPPDATA;
+// - the Documents folder is a temporary one as well: the automatic backups go there by themselves, and a new profile counts (and clears) all the backups
+//   it finds there, so a check on a temporary profile could remove a person's real ones.
+if (!process.env.SF_QA_DOCUMENTS) {
+  const os = require('node:os'),
+    path = require('node:path');
+  process.env.SF_QA_DOCUMENTS = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'sf-qa-documents-'));
+}
 if (process.versions.electron && process.type === 'browser') {
   const AWAY = -32000;
   process.on('uncaughtException', e => {
@@ -37,6 +44,7 @@ if (process.versions.electron && process.type === 'browser') {
   const hook = () => {
     const { app } = require('electron');
     if (!app) return setTimeout(hook, 0);
+    app.setPath('documents', process.env.SF_QA_DOCUMENTS);
     app.on('browser-window-created', (_e, win) => {
       try {
         win.setSkipTaskbar(true);
