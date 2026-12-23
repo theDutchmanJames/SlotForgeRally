@@ -1,5 +1,6 @@
 const P = require('./pluginpackage'),
-  Rules = require('./renderer/ruleplugin');
+  Rules = require('./renderer/ruleplugin'),
+  Ruling = require('./renderer/rally/ruling'); // (API 2: a rally)
 class RuleHost {
   // (TypeScript: the fields the methods set, type-only)
   declare runtime: any; // any: the plugin runtime (pluginruntime.ts Runtime): typed, its reads give unknown values (the plugins' replies, a manifest's fields) that this file uses by field
@@ -17,15 +18,19 @@ class RuleHost {
         label: p.manifest.rules.label,
         description: p.manifest.rules.description,
         state: p.state,
-        version: p.manifest.version
+        version: p.manifest.version,
+        digest: p.digest,
+        api: p.manifest.rules.api
       }));
   }
   async prepare(id: unknown, saved: unknown) {
     P.ok(typeof id === 'string' && P.id(id), 'Choose a valid rule plugin.');
     const r = this.runtime.store.get(id),
       current = r.current;
-    P.ok(current.manifest.rules, 'This plugin does not contribute race rules.');
+    P.ok(current.manifest.rules, 'This plugin does not contribute rules.');
     this.runtime.store.verify(id); // Recheck installed files, not just library metadata.
+    if (current.manifest.rules.api === 2)
+      return Ruling.snapshot({ api: 2, id, name: current.manifest.rules.label, version: current.manifest.version, digest: current.digest, plan: Ruling.plan(await this.runtime.prepareRule(id)) }); // prettier-ignore
     if (saved) {
       const snap = Rules.snapshot(saved);
       P.ok(

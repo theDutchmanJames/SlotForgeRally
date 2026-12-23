@@ -11,6 +11,7 @@ const RallyStandingsLib = (function (root: any) {
   const U: typeof RallyUnits = typeof module !== 'undefined' ? require!('./units.js') : root.RallyUnits;
   const Rot: typeof RallyRotation = typeof module !== 'undefined' ? require!('./rotation.js') : root.RallyRotation;
   const Event: typeof RallyEvent = typeof module !== 'undefined' ? require!('./event.js') : root.RallyEvent;
+  const Ruling: typeof RallyRuling = typeof module !== 'undefined' ? require!('./ruling.js') : root.RallyRuling;
   type Ev = SF.RallyEvent;
   type Cfg = SF.RallyCfg;
   type Result = SF.RallyResult;
@@ -38,7 +39,7 @@ const RallyStandingsLib = (function (root: any) {
       const t = stageTime(x, cfg.timing);
       return t ? { ...x, ...t } : x;
     });
-  // The official results of the runs, one per entry per stage: the runs, the game systems on top (systems/effects.ts), a no-show DNS everywhere. A list
+  // The official results of the runs, one per entry per stage: the runs, the game systems on top (systems/effects.ts), the rules of a plugin (ruling.ts), a no-show DNS everywhere. A list
   // this function gave is known, so handing it on to another function here costs nothing.
   const known = new WeakMap<object, { event: Ev; cfg: Cfg }>();
   function results(event: Ev, runs: readonly (Result | SF.RallyRunLike)[], cfg: Cfg): Result[] {
@@ -48,7 +49,13 @@ const RallyStandingsLib = (function (root: any) {
     const cfgs = new Map<number, unknown>(); // (the settings per stage, worked out once)
     let list = runs.map((r): Result => ('attempts' in r ? officialOf(event, r, cfg, cfgs) : r));
     for (const e of event.entries) if (e.checkIn === 'dns') list.push(...Event.dnsResults(event, e.entryId, list));
-    list = timed(Game.apply(event, list, cfg), cfg);
+    list = timed(Game.apply(event, Ruling.strip(list), cfg), cfg);
+    // (then the rules of a plugin, which see the run with everything else in it)
+    if (cfg.penalties.plugin)
+      list = timed(
+        Ruling.apply(event, list, cfg, stage => Event.maxTimeUs(event, cfg, stage)),
+        cfg
+      );
     known.set(list, { event, cfg });
     return list;
   }

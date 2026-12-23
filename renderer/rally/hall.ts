@@ -13,6 +13,7 @@
 const RallyHallLib = (function (root: any) {
   // any: the page's window or Node's globalThis, which the module hangs its global on
   const node = typeof module !== 'undefined';
+  const U: typeof RallyUnitsLib = node ? require!('./units.js') : root.RallyUnits;
   const S: typeof RallyStageLib = node ? require!('./stage.js') : root.RallyStage;
   const Rules: typeof RallyRulebookLib = node ? require!('./rulebook.js') : root.RallyRulebook;
   const D: typeof RallyDeskLib = node ? require!('./desk.js') : root.RallyDesk;
@@ -411,6 +412,11 @@ const RallyHallLib = (function (root: any) {
     function correct(runId: string, c: SF.RallyCorrectionInput, ctx: Ctx): Output {
       const { entryId, stage } = splitId(runId);
       if (!entry(entryId) || !event.stages.some(s => s.stage === stage)) return empty('There is no such run.');
+      if (c.kind === 'removePenalty') {
+        // (a line of a rule plugin is on the result, not on the run: its words go along for the audit trail)
+        const p = resultOf(runId)?.penalties?.find(x => x.id === c.value && x.source === 'plugin');
+        if (p) c = { ...c, label: p.us ? `${U.fmtGap(p.us, cfg.timing)} ${p.label}` : p.label };
+      }
       see(ctx.nowUs, ctx.wall);
       if (c.kind === 'void' && event.state !== 'final') {
         // (a re-run: the desk waits for the car, when it is free or has this car)

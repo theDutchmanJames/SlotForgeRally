@@ -290,7 +290,9 @@ const RallyFrameLib = (function (root: any) {
           const run = hall.runs().find(r => r.runId === a.runId),
             c = run?.corrections.find(x => x.id === a.correctionId),
             p = rs.find(r => r.runId === a.runId)?.penalties?.find(x => x.id === (a.action === 'penalty' ? c?.id : c?.value)),
-            words = p ? `${p.label.toLowerCase()} +${Math.round(p.us / 10000) / 100} s` : 'penalty';
+            words = p
+              ? `${p.label.toLowerCase()}${p.us ? ` ${p.us < 0 ? '−' : '+'}${Math.round(Math.abs(p.us) / 10000) / 100} s` : ''}`
+              : 'penalty';
           out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed' }); // prettier-ignore
         } else if (a.action === 'editTime') out.push({ ...at, kind: 'edit', text: 'time changed' });
       }
@@ -343,7 +345,7 @@ const RallyFrameLib = (function (root: any) {
         status: row.status,
         us: row.us,
         measuredUs: r.measuredUs,
-        penalties: (r.penalties || []).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })),
+        penalties: (r.penalties || []).filter(p => p.source !== 'plugin' || p.counted !== false).map(p => ({ label: p.label, us: p.us, removed: !!p.removed })), // prettier-ignore
         effects: (r.effects || []).filter(e => e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })),
         ...(r.effects?.some(e => !e.counted) ? { shown: r.effects.filter(e => !e.counted).map(e => ({ label: e.label, us: e.us, kind: e.kind })) } : {}), // prettier-ignore
         pos: row.pos,

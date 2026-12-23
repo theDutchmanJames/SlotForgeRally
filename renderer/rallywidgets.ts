@@ -500,7 +500,7 @@ const RallyWidgetsLib = (function (root: any) {
         : '';
   function resultWords(d: Draw, r: Result): string {
     const c = classOf(d, car(d, r.entryId).classId)?.name || '';
-    return [r.classPos ? `${ordinal(r.classPos)} in ${esc(c)}` : '', r.M ? 'typed in' : '', r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`).join(' · '), d.f.event.stamp].filter(Boolean).join(' · '); // prettier-ignore
+    return [r.classPos ? `${ordinal(r.classPos)} in ${esc(c)}` : '', r.M ? 'typed in' : '', r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)}${p.us ? ' ' + G(d, p.us) : ''}`).join(' · '), d.f.event.stamp].filter(Boolean).join(' · '); // prettier-ignore
   }
   const stopWords = (d: Draw, r: Result | null | undefined) =>
     r ? `${REASON[r.reason || ''] || 'Over the max time'}${r.stoppedUs !== null ? ' at ' + T(d, r.stoppedUs) : ''}` : '';
@@ -763,7 +763,7 @@ const RallyWidgetsLib = (function (root: any) {
         parts = isLap(s) ? [] : (s.rows.find(x => x.entryId === r.entryId)?.at || []).filter(a => a.us !== null).map(a => T(d, a.us));
       const sum = (list: { label: string; us: number }[]) =>
         list.length > 1 ? [{ label: 'Effects', us: list.reduce((n, e) => n + e.us, 0) }] : list;
-      const extra = [...sum(r.effects).map(e => `${esc(e.label)} ${G(d, e.us)}`), ...r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)} ${G(d, p.us)}`)]; // prettier-ignore
+      const extra = [...sum(r.effects).map(e => `${esc(e.label)} ${G(d, e.us)}`), ...r.penalties.filter(p => !p.removed).map(p => `${esc(p.label)}${p.us ? ' ' + G(d, p.us) : ''}`)]; // prettier-ignore
       const shown = sum(r.shown || [])
         .map(e => `<span class="fxs">${esc(e.label)} ${G(d, e.us)} not counted</span>`)
         .join('');

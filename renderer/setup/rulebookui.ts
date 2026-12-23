@@ -9,6 +9,7 @@ const RulebookUILib = (function (root: any) {
   const Forms: typeof RallyFormsLib = node ? require!('../rallyforms.js') : root.RallyForms;
   const W: typeof RulebookWordsLib = node ? require!('./rulebookwords.js') : root.RulebookWords;
   const K: typeof SetupKitLib = node ? require!('./setupkit.js') : root.SetupKit;
+  const Plug: typeof RulebookPluginLib = node ? require!('./rulebookplugin.js') : root.RulebookPlugin;
   const { esc, ico } = K;
   type Values = Record<string, any>; // any: the value of a rule, by its path
   type Refs = SF.RallyFormRefs;
@@ -133,6 +134,7 @@ const RulebookUILib = (function (root: any) {
   const only = (v: View, list: SF.RallyRuleField[]) => (v.stage ? list.filter(f => f.stage) : list);
   // own: another control or hint for this rule, or a line under it (HTML)
   function rowOf(v: View, f: SF.RallyRuleField, own: { control?: string; hint?: string; under?: string } = {}): string {
+    if (Plug.has(f.path)) own = { control: Plug.control(f.path, v.values[f.path], v.readOnly), under: Plug.under(f.path, v.values[f.path], v.readOnly), ...own }; // prettier-ignore
     const diff = !same(v.values[f.path], v.base[f.path]),
       under = W.needs(f.path),
       wide =
@@ -235,6 +237,16 @@ const RulebookUILib = (function (root: any) {
           w.draw();
           if (more.group || more.mode) w.box.querySelector('main')!.scrollTop = 0;
         };
+        const plugin = async (path: string, id: string) => {
+          try {
+            const rules = await Plug.take(path, id);
+            go({ values: { ...v.values, [path]: rules } });
+          } catch (e) {
+            w.draw(); // (the choice goes back to what the rulebook has)
+            await Dialog.alert((e as Error).message, { title: 'These rules cannot be used' });
+          }
+        };
+        if (!o.stage) void Plug.load().then(() => w.box.open && w.draw());
         w.box.addEventListener('click', (ev: MouseEvent) => {
           const t = ev.target as HTMLElement,
             l = t.closest('[data-level]') as HTMLElement | null,
@@ -261,12 +273,14 @@ const RulebookUILib = (function (root: any) {
           back.setSelectionRange(at, at);
         });
         return {
-          set: (name, value) => (v.readOnly ? undefined : go({ values: setRule(v.values, name, value, v.refs) })),
+          set: (name, value) =>
+            v.readOnly ? undefined : Plug.has(name) ? plugin(name, String(value)) : go({ values: setRule(v.values, name, value, v.refs) }),
           async act(name, el) {
             const id = el.dataset.id || '';
             if (name === 'group') return go({ group: id, mode: 'rules', find: '', open: false });
             if (name === 'open') return go({ open: true });
             if (name === 'words' || name === 'diff' || name === 'rules') return go({ mode: name });
+            if (name === 'plugin-again') return plugin(id, v.values[id].id);
             if (name === 'reset') return go({ values: { ...v.values, ...Object.fromEntries(id.split(' ').map(p => [p, structuredClone(v.base[p])])) } }); // prettier-ignore
             if (name === 'reset-all') return go({ values: structuredClone(v.base) });
             if (name === 'more') return go({ values: addItem(v.values, id) });

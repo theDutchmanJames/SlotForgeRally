@@ -90,9 +90,19 @@ const ResultsShareLib = (function (root: any) {
     const c = b.champ(),
       t = c?.tables.find(x => x.id === tableId) || c?.tables[0];
     if (!c || !t) return [];
+    const plug = c.round.scores.some(s => s.rules?.length); // (a column more, only when a plugin gave points)
     return [
-      ['pos', t.id === 'teams' ? 'team' : 'driver', ...t.season.cols.map(x => 'r' + x.n), 'points', 'gap', 'dropped', 'status'],
-      ...t.season.rows.map((r): Cell[] => [r.pos, c.name(r.id), ...r.cells.map((x): Cell => (x.state === 'score' ? x.pts : '')), r.total, r.gap, r.cells.filter(x => x.dropped).map(x => 'R' + x.n).join(' '), b.isFinal ? 'final' : `round ${c.n} provisional`]) // prettier-ignore
+      [
+        'pos',
+        t.id === 'teams' ? 'team' : 'driver',
+        ...t.season.cols.map(x => 'r' + x.n),
+        'points',
+        'gap',
+        'dropped',
+        ...(plug ? ['plugin_points'] : []),
+        'status'
+      ],
+      ...t.season.rows.map((r): Cell[] => [r.pos, c.name(r.id), ...r.cells.map((x): Cell => (x.state === 'score' ? x.pts : '')), r.total, r.gap, r.cells.filter(x => x.dropped).map(x => 'R' + x.n).join(' '), ...(plug ? [t.id === 'teams' ? '' : c.round.scores.filter(s => s.driverId === r.id && (!c.cfg.champ.perClass || t.id === 'overall' || s.classId === t.id)).flatMap(s => s.rules || []).map(x => `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}${x.removed ? ' removed' : ''}`).join(' · ')] : []), b.isFinal ? 'final' : `round ${c.n} provisional`]) // prettier-ignore
     ];
   }
 
