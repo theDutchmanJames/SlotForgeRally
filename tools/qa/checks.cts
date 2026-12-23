@@ -35,6 +35,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'rally-widgets', minutes: 10 },
   { name: 'rally-4k' },
   { name: 'rally-editor' },
+  { name: 'old-widgets' },
   { name: 'widget-options', minutes: 10 },
   { name: 'widget-audit' },
   { name: 'widget-preview-charts' },
