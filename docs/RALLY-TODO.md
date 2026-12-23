@@ -121,7 +121,7 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **WP8**: the Weather and Tyres cards are not in `homecatalogue.ts` yet; Personal bests next up has their cell on a rally night.
 - **Settings search**: after a change of App Settings run `npm run settings:index`. Needed once more when the new App Settings hub is merged.
 - **The lap-race Home** (`landing.ts`, `homegrid`, `homecards`, `homestats`) is only drawn by the second screen now, and by the tests of the lap race. It goes with WP6/WP10.
-  Its Help article is replaced by the one of the rally Home. The Help welcome still explains a lap race (WP7g).
+  Its Help article is replaced by the one of the rally Home.
 ## From WP8 (rally game systems, step 1)
 
 - **Everything goes through `RallyGame`** (`renderer/rallygame.ts`): what a screen shows of service, fuel, tyres, damage and weather, asked of the engine. No other file may add up an effect.
@@ -156,3 +156,10 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 - **Default classes** (database.html §5) come from `RallyRecords.defaultClasses`: the years and axles of the default rulebook, no magnets, an inline motor (Modern: inline or angled). Only a new database gets them; `Rulebook.DEFAULT` itself has no magnet or motor rule.
 - **The motor of a car** is stored in `motorInline` ('' not filled in, 'yes' inline, 'angled', 'sidewinder'). A car cannot say that it *has* a magnet: `noMagnet` is a tick, not ticked is not known.
 - **Rally board inputs that a board does not have** can only be seen when it is connected; the stage library then says "Not mapped".
+
+## From WP7h (Help)
+
+- **Articles that wait**: `live`, `driverstats` and `network` still tell about Live Race; they go when the live screens have their own (rally-live). `tests/help.test.ts` leaves them out of the check on removed features in `LATER`: empty that list then. The articles of practice come with rally-practice, those of the game systems with rally-game (`rallygame` is as it was; the window Service park opens it).
+- **Groups**: `GROUPS` in `helpview.ts` has ten groups; an article that is in none of them lands under Screens & widgets. A new page needs a line in `PAGE_LIST`, or the help test fails.
+- **The old race setup pages** (WP10) have no article any more. Find can still open them; Shift+F1 there opens the Help home.
+- **App Settings** hides its page title, so its "?" was never on screen. It now stands beside the name of the tab.

@@ -91,7 +91,7 @@ test('the final result of DATA §6, with the tie', () => {
   assert.match(list[7], /tie · S1/);
   assert.match(list[8], /tie · S1/);
   assert.match(P.matrix(end, view()), /rq-td"[^>]*this time decided the tie/);
-  assert.match(plain(P.standings(end, view())), /^Standings Final After all 5 stages · 110 of 110 runs/);
+  assert.match(plain(P.standings(end, view())), /^Standings ?\? ?Final After all 5 stages · 110 of 110 runs/);
   assert.deepEqual(end.stageWins().map((w: Any) => [w.entryId, w.stages]), [['e3', [1, 2]], ['e7', [3, 4]], ['e1', [5]]]); // prettier-ignore
 });
 test('side awards and stage bests of DATA §6 and §7', () => {
