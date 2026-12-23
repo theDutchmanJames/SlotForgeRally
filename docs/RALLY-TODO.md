@@ -5,7 +5,6 @@
 - **Result saving kept its save keys**: `sqlite-finalization.ts` stays, because `session:save` uses it; only Paddock's delivery part is gone.
 - **Old fields are read tolerantly**: `paddockDelivery`, `paddockJournal`, `trackDesign`. Timing data is refused, so these can go with the data model (WP2).
 - **Car "archived" state and `readOnly` sessions** came from the shared library; nothing sets them now (WP2, WP7).
-- **Live Track chart is oval-only** since the Circuit designs went (WP5).
 - **Update check**: off through `RELEASES_PUBLISHED` in `main.ts`. Turn it on when there is a release location.
 - **Icon at 16 px** is busy: look at it on a real taskbar.
 - **SlotForgeRestyle.md** and `docs/DESKTOP-RELEASES.md` still describe Timing (WP10).
@@ -285,8 +284,8 @@ No file of the rally game reads any of these (`renderer/rally/systems`, `rallyga
   `results-followup` (its final check), `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark` (its saved sessions).
 - **For WP10, kept checks that still use a lap race for a part**: `ds-timing` (each DS model runs a short lap race before the hall part), `shots`, `startup`, `sqlite-copy` (a saved lap race as data). `charts`, `chart-styles`,
   `lap-highlights`, `lane-style` and `widget-audit` draw from the rally now. The movement of the **Live Track** chart (10 and 4 times a second, pause, off the screen) is no longer checked: only a lap race can draw it.
-- **Chart Editor**: the preview and "In plain words" still show a sample lap race (laps, lanes, "Exclude pit laps") under the names of the rally charts, and Live Track is offered as "(lap race)". Give it the sample rally in WP10.
-- **Position after Each Stage** stays empty until cars have a time on every stage, so nearly the whole evening; it says so now. With groups on different stages there is no order "after stage 2" to show: decide what it should show meanwhile.
-- **Stage highlights** in the widget settings: the preview buttons are still Lap, Personal best and Record; class best, new leader and max time have a colour but no preview.
-- `plugin-guidance` fails at "Shortcut does not change settings" (the way from Help to the plugins page): for who works on the plugins. It, `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).
+- `plugins-asar` and the measurements are not in `npm run test:electron` (`APART` in `tools/qa/checks.cts`).
+- **A chart with a Live Track design** (an old layout) says "not in Rally" in the editors and draws nothing on a screen, but its empty frame stays there. After the merge of `rally-wp10`: give `notInRally` in `editor.ts` the widget
+  and call `RallyAdapt.gone(w, chartDesigns)` in it, and hide the widget in `mount()` of `widgetview.ts`, as for the other widgets that are gone. With the lap race go the style `track`, its options in `clean()` and its drawing in `chartextras.ts`.
+- **Charts show at most the first eight cars of the standings.** So a car of another block is in no chart while the groups differ. A choice of cars, a class or a group would need its own setting.
 - `tests/sectortimes.test.ts` is not in the suite and fails (sector sensors of the lap race): out with WP10.

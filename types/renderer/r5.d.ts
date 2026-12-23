@@ -210,6 +210,8 @@ declare namespace SF {
     excluded?: boolean;
     thickness?: unknown;
     patterns?: boolean;
+    /** Position History in a rally: after each slot, or after each stage */
+    places?: string;
   }
   /** what a chart is drawn for (chartwidgets.ts): the track, the race and the time now; preview: the editor's made-up race */
   interface ChartExtraState {
@@ -217,6 +219,10 @@ declare namespace SF {
     eng: Race & { rivals?: ChartCar[] };
     preview?: boolean;
     now: number;
+    /** a rally: the places after every slot and stage, and the best time of each stage (s) */
+    rallyChart?: boolean;
+    places?: RallyPlaces;
+    stageBests?: (number | null)[];
   }
   /** what the earlier rounds of a championship left behind for a participant of the race (season.ts pastFrom): laps, best lap, the lap times
    * that count, the time raced with (t0) and without (t1) the corrections, and the metres when every lap's lane length is known */

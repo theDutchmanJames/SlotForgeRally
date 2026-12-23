@@ -571,7 +571,7 @@ const CUSTOM_NOTES = {
     'Choose a design in the Leaderboard widget (Layout Editor).'
   ],
   charts: [
-    'A chart design is a reusable race chart: what it shows and how it looks.',
+    'A chart design is a reusable chart of the rally: what it shows and how it looks.',
     'Changing a design updates every widget that uses it.',
     'In the Layout Editor, add Charts › Race Chart and choose a saved design.'
   ],

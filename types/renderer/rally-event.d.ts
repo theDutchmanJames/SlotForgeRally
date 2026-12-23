@@ -328,6 +328,26 @@ declare namespace SF {
     blocks: RallyBlock[];
     rows: RallyStandingRow[];
   }
+  /** the places after a slot, or after a stage (standings.ts history) */
+  interface RallyPlacePoint {
+    /** the slot, or the stage */
+    n: number;
+    /** the slot that is running (ranked on the stages done) */
+    now?: boolean;
+    /** the groups have run different stages: these places are provisional */
+    open: boolean;
+    /** the blocks of the standings, and how many cars stand above each: the place in its block is the place less that number */
+    blocks: [id: string, above: number][];
+    /** by entry: its place in the list of the standings, all blocks below each other */
+    at: Record<string, number>;
+  }
+  interface RallyPlaces {
+    /** slot: by a rotation · group: every group its own order · all: everybody together */
+    by: 'slot' | 'group' | 'all';
+    slot: RallyPlacePoint[];
+    /** after each stage of the event; left out when that is the same */
+    stage?: RallyPlacePoint[];
+  }
   interface RallyStageRow {
     entryId: string;
     no: number;

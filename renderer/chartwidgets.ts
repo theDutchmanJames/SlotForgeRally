@@ -47,6 +47,7 @@ const ChartWidgetsLib = (function (root: any) {
       frequency: choice(d.frequency, ['count', 'percent'], 'count'),
       heatReference: choice(d.heatReference, ['track', 'median'], 'track'),
       labels: d.labels !== false,
+      places: choice(d.places, ['slot', 'stage'], 'slot'),
       metric: choice(
         d.metric,
         METRICS.map(x => x[0]),
@@ -199,7 +200,9 @@ const ChartWidgetsLib = (function (root: any) {
     return {
       ...extra,
       d,
-      rally: !!(S as { rallyChart?: boolean }).rallyChart,
+      cars: S.eng?.cars?.length || 0,
+      places: S.places,
+      rally: !!S.rallyChart,
       series,
       from: from + 1,
       last,
@@ -242,7 +245,8 @@ const ChartWidgetsLib = (function (root: any) {
       h = Math.max(0, Math.round(height));
     const empty = (message: string) => `<div class="race-chart-empty">${esc(message)}</div>`;
     if (w < 240 || h < 160) return empty('Enlarge chart to at least 240 × 160 px');
-    if (!series.length) return empty('No selected lanes in this race');
+    if (!series.length)
+      return empty(!m.rally ? 'No selected lanes in this race' : m.cars ? 'None of the chosen places is taken yet' : X.starts(m, d.style === 'position')); // prettier-ignore
     if (X.styles.includes(d.style)) return X.html(m, w, h);
     const bars = d.style === 'bars',
       isDelta = d.style === 'delta',
@@ -265,7 +269,7 @@ const ChartWidgetsLib = (function (root: any) {
         ? []
         : series.map((s: SF.ChartWidgetSeries) => s.reference).filter((v: number | null): v is number => v !== null);
     if (!values.length)
-      return empty(isDelta && references.length === 0 ? 'No reference lap time available' : 'Waiting for eligible completed laps');
+      return empty(isDelta && references.length === 0 ? 'No reference lap time available' : m.rally ? X.starts(m) : 'Waiting for eligible completed laps'); // prettier-ignore
     let lo = Infinity,
       hi = -Infinity;
     for (const v of values) {
@@ -313,7 +317,7 @@ const ChartWidgetsLib = (function (root: any) {
           maxLetters = Math.max(6, Math.floor((left - 12) / 7)),
           name = s.name.length > maxLetters ? s.name.slice(0, maxLetters - 1) + '…' : s.name;
         parts.push(
-          `<g><title>${esc(s.name)}: ${s.latest === null ? 'no eligible laps' : fmt(s.latest) + ' seconds'}${s.dq ? ' · DQ' : ''}</title>`,
+          `<g><title>${esc(s.name)}: ${s.latest === null ? (m.rally ? 'no time yet' : 'no eligible laps') : fmt(s.latest) + ' seconds'}${s.dq ? ' · DQ' : ''}</title>`,
           text(left - 8, py + 4, name, 'end')
         );
         if (s.latest !== null) {
@@ -370,7 +374,7 @@ const ChartWidgetsLib = (function (root: any) {
             open = false;
             if (p.value === null && d.excluded && p.reason !== 'No reference')
               parts.push(
-                `<path d="M${x(p.lap) - 3} ${top + plotH - 8}l6 6m-6 0l6-6" stroke="${s.color}" fill="none"><title>${esc(s.name)} · lap ${p.lap}: ${esc(p.reason)}</title></path>`
+                `<path d="M${x(p.lap) - 3} ${top + plotH - 8}l6 6m-6 0l6-6" stroke="${s.color}" fill="none"><title>${esc(s.name)} · ${m.rally ? 'stage' : 'lap'} ${p.lap}: ${m.rally ? 'no time' : esc(p.reason)}</title></path>`
               );
             return;
           }
@@ -378,7 +382,7 @@ const ChartWidgetsLib = (function (root: any) {
           open = true;
           if (d.points || lone)
             parts.push(
-              `<circle cx="${x(p.lap)}" cy="${y(p.value)}" r="3" fill="${s.color}"><title>${esc(s.name)} · lap ${p.lap}: ${isDelta ? delta(p.value) : fmt(p.value)} s</title></circle>`
+              `<circle cx="${x(p.lap)}" cy="${y(p.value)}" r="3" fill="${s.color}"><title>${esc(s.name)} · ${m.rally ? 'stage' : 'lap'} ${p.lap}: ${isDelta ? delta(p.value) : fmt(p.value)} s</title></circle>`
             );
         });
         parts.push(
@@ -398,15 +402,24 @@ const ChartWidgetsLib = (function (root: any) {
       )[d.reference];
     const refText =
       d.reference !== 'none' && d.reference !== 'personal' && references.length ? `${refName} ${fmt(references[0])} s` : refName;
-    const note = `${refText}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${m.excluded ? ' · ' + m.excluded + ' excluded laps' : ''}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
+    const about = m.rally && d.reference === 'none' ? METRICS.find(x => x[0] === d.metric)![1] : refText,
+      leftOut = m.excluded && !m.rally ? ' · ' + m.excluded + ' excluded laps' : '';
+    const note = `${about}${missing ? ' · reference unavailable for some lanes' : ''}${bars ? ' · axis starts at zero' : `${leftOut}${clipped ? ' · ' + clipped + ' outside range' : ''}`}`;
     return `<div class="race-chart" role="group" aria-label="${esc(d.name)}"><svg viewBox="0 0 ${w} ${svgH}" width="${w}" height="${svgH}" role="img" aria-label="${esc(METRICS.find(x => x[0] === d.metric)![1])}${isDelta ? ' difference from reference, negative is faster' : ''}"><title>${esc(d.name)}</title>${text(left, 15, isDelta ? 'DELTA (s) · below zero is faster' : 'LAP TIME (s)', 'start', 'chart-axis')}${parts.join('')}</svg>${d.legend && !bars ? `<div class="chart-legend">${series.map((s: SF.ChartWidgetSeries) => `<span title="${esc(s.name)}"><i style="background:${s.color}"></i>L${s.lane + 1} · ${esc(s.name)}${s.dq ? ' · DQ' : ''}</span>`).join('')}</div>` : ''}<div class="chart-note" title="${esc(note)}">${esc(note)}</div></div>`;
   }
+  // the Chart Editor and the list of designs: the sample rally, or the sample race where there is no rally
   function sampleState() {
     const P = typeof module !== 'undefined' ? require!('./widgetpreview.js') : root.WidgetPreview;
-    return P.state({ type: 'racechart', previewContext: { rallyState: null } }); // (the Chart Editor and the list of designs draw a sample race)
+    return P.state({ type: 'racechart' });
+  }
+  function sampleModel(d: Record<string, unknown> | null | undefined, layout: Partial<SF.WidgetLayout> = {}) {
+    const S = sampleState();
+    if (!S.rally) return model(d, { ...S, layout });
+    const c = root.RallyAdapt.chartOf({ ...d }, S);
+    return model(c.design, { ...c.state, layout });
   }
   const sample = (d: Record<string, unknown> | null | undefined, width: number, height: number, layout: Partial<SF.WidgetLayout> = {}) =>
-    html(model(d, { ...sampleState(), layout }), width, height);
+    html(sampleModel(d, layout), width, height);
   const cache = new WeakMap();
   function content(w: SF.TimingWidget, S: SF.ChartWidgetState) {
     const raw = (S.chartDesigns || []).find((d: SF.ChartDesign) => d.id === w.opt?.chartDesign);
@@ -482,7 +495,7 @@ const ChartWidgetsLib = (function (root: any) {
   }
   const updateTrack = (node: unknown, out: { chartTrack?: unknown }, S: SF.ChartWidgetState) =>
     out.chartTrack && X.update(node, out.chartTrack, S);
-  const api = { updateTrack, STYLES, METRICS, clean, model, html, sample, sampleState, thin, content };
+  const api = { updateTrack, STYLES, METRICS, clean, model, html, sample, sampleModel, sampleState, thin, content };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ChartWidgets = api;
   return api;
