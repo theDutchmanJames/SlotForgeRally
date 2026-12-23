@@ -162,6 +162,11 @@ function refsOf(entity: string, row: any) {
       if (o && typeof o[key] === 'string' && o[key]) out.push({ entity: target, get: () => o[key], set: (v: string) => void (v && (o[key] = v)) }); // prettier-ignore
     };
     kept(row, 'rulebookId', 'rulebooks');
+    // (its live screens: a layout of the club's own comes along; a ready-made one is named, and every computer has it)
+    (Array.isArray(row.screens) ? row.screens : []).forEach((s: { items?: unknown[] }) => {
+      kept(s, 'layout', 'layouts');
+      (Array.isArray(s?.items) ? s.items : []).forEach((x: unknown) => kept(x, 'layout', 'layouts'));
+    });
     // (soft: the link follows, but a rally does not bring its championship and every other round along)
     if (row.championship && row.championship.id) out.push({ entity: 'championships', soft: true, get: () => row.championship.id, set: (v: string) => void (v && (row.championship.id = v)) }); // prettier-ignore
     (row.stages || []).forEach((x: unknown) => kept(x, 'id', 'tracks'));

@@ -51,7 +51,7 @@ const AuditTrailLib = (function (root: any) {
   // a service card: 'new set, 18 L, repairs suspension'
   function cardWords(v: unknown, sc: Scene): string {
     const c = small(v) as Partial<SF.RallyServiceCard>;
-    const does = [c.tyres && c.tyres !== 'keep' ? sc.cfg.game.tyres.table[c.tyres]?.label || c.tyres : 'same tyres', c.fuelL ? `${c.fuelL} L` : '', c.repair?.length ? `repairs ${c.repair.join(', ')}` : ''].filter(Boolean).join(', '); // prettier-ignore
+    const does = [c.tyres && c.tyres !== 'keep' ? sc.cfg.game.tyres.table[c.tyres]?.label || c.tyres : 'same tyres', c.fuelL ? `${c.fuelL} L` : '', c.repair?.length ? `repairs ${c.repair.join(', ')}` : '', ...Object.entries(c.levels || {}).map(([p, n]) => (n ? `mends ${p} by ${n}` : `leaves ${p} broken`))].filter(Boolean).join(', '); // prettier-ignore
     return c.auto ? `automatic: ${does}` : does;
   }
   // what happened, without when and where

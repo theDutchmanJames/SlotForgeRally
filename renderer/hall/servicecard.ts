@@ -38,7 +38,7 @@ const ServiceCardLib = (function (root: any) {
     }
     if (s.state === 'closed')
       return [
-        s.loop ? (x.cfg.game.service.nobodyChooses === 'auto' ? 'Automatic service · called' : 'No service · called') : 'Started',
+        s.loop ? (x.cfg.game.service.nobodyChooses === 'skip' ? 'No service · called' : 'Automatic service · called') : 'Started',
         ''
       ];
     return ['Nobody chose yet', 'warn'];
@@ -52,7 +52,7 @@ const ServiceCardLib = (function (root: any) {
       : s.state === 'waiting' || s.state === 'out'
         ? '<b>–</b>'
         : auto
-          ? `<b>${x.cfg.game.service.nobodyChooses === 'auto' ? 'auto?' : '–'}</b>`
+          ? `<b>${x.cfg.game.service.nobodyChooses === 'skip' ? '–' : 'auto?'}</b>`
           : `<b${s.stop.lateMin ? ' class="rh-bad"' : ''}>${min(s.stop.minutes)}</b><small>of ${n1(x.cfg.game.service.budgetMin)}</small>`;
     return `<button type="button" class="rh-sv-row${on ? ' rh-on' : ''}" data-sv-car="${esc(s.entryId)}"${on ? ' aria-current="true"' : ''}>${T.plate(e.no)}<span><b>${esc(e.carName || T.nameOf(e))}</b><small>${esc(T.nameOf(e))} · <i class="${tone ? 'rh-' + tone : ''}">${esc(on && auto ? 'Choosing' : word)}</i></small></span><span class="rh-sv-min">${right}</span></button>`;
   }
@@ -127,10 +127,11 @@ const ServiceCardLib = (function (root: any) {
       bad = Damage.PARTS.filter(p => d[p] > 0),
       fine = Damage.PARTS.filter(p => !d[p]);
     const line = (p: SF.RallyPart) => {
-      const must = d[p] >= Damage.MAX,
+      const some = card.repair.includes(p) ? undefined : card.levels?.[p], // (mended only so far, by the automatic service)
+        must = d[p] >= Damage.MAX && some === undefined,
         c = G.causeOf(x, s.entryId, p),
         from = c ? `${c.source}, ${stageOf(x, c.stage)?.name || ''}` : 'Damage';
-      return `<div class="rh-sv-line rh-part">${sw(must || card.repair.includes(p), `data-sv-part="${p}"`, `Repair the ${low(G.PART[p])}`, must)}<span><b>${G.PART[p]}</b><small>${esc(from)} · ${must ? 'the car cannot go on without it' : `costs ${pct(G.damagePct({ [p]: d[p] }, x.cfg))} until repaired`}</small></span>${level(d[p])}<em>${min(Service.minutes({ tyres: 'keep', fuelL: 0, repair: [p] }, { ...Damage.none(), [p]: d[p] }, x.cfg))}</em></div>`;
+      return `<div class="rh-sv-line rh-part">${sw(must || card.repair.includes(p), `data-sv-part="${p}"`, `Repair the ${low(G.PART[p])}`, must)}<span><b>${G.PART[p]}</b><small>${esc(from)} · ${must ? 'the car cannot go on without it' : d[p] >= Damage.MAX && some !== undefined ? (some ? `mended by ${T.plural(some, 'level')}: level ${d[p] - some} stays` : 'still broken: the car cannot drive') : `costs ${pct(G.damagePct({ [p]: d[p] }, x.cfg))} until repaired`}</small></span>${level(d[p])}<em>${min(Service.minutes({ tyres: 'keep', fuelL: 0, repair: some === undefined ? [p] : [], levels: card.levels }, { ...Damage.none(), [p]: d[p] }, x.cfg))}</em></div>`;
     };
     return `<section>${head('damage', 're', 'Repairs', `damage ${mode(m)}`, mmss(look.min.repairs))}${bad.map(line).join('')}${fine.length ? `<div class="rh-sv-line rh-part rh-none"><span><b>${esc(fine.map((p, i) => (i ? low(G.PART[p]) : G.PART[p])).join(' · '))}</b><small>No damage</small></span>${level(0)}<em>–</em></div>` : ''}</section>`;
   }
@@ -151,6 +152,17 @@ const ServiceCardLib = (function (root: any) {
       cost = `+${look.penaltySec.toFixed(2)}`;
     return `<div class="rh-sv-bud"><div><b class="rh-sv-big${over > 0 ? ' rh-bad' : ''}">${mmss(look.minutes)}</b><span>of ${mmss(look.budget)} used · <b class="${over > 0 ? 'rh-bad' : 'rh-good'}">${mmss(Math.abs(over))}</b> ${over > 0 ? 'over' : 'left'}</span><span class="rh-sv-ok${look.lateMin ? ' rh-late' : ''}">${look.lateMin ? `${cost} on the next stage${g.mode === 'clock' ? '' : ', not counted'}` : 'On time'}</span></div><div class="rh-sv-stack">${bit('ty', look.min.tyres)}${bit('fu', look.min.fuel)}${bit('re', look.min.repairs)}</div><div class="rh-sv-key">${G.modeOf(x.cfg, 'tyres') === 'off' ? '' : key('ty', 'Tyres', look.min.tyres)}${G.modeOf(x.cfg, 'fuel') === 'off' ? '' : key('fu', 'Fuel', look.min.fuel)}${G.modeOf(x.cfg, 'damage') === 'off' ? '' : key('re', 'Repairs', look.min.repairs)}<span>Late: <b>+${g.lateSecPerMin.toFixed(2)}</b> a minute over${g.mode === 'clock' ? '' : ' (show only)'}</span></div></div>`;
   }
+  // what the automatic service within the service time had to leave, and what comes of it; '' when all of it was done
+  function leftText(x: In, left: ReturnType<typeof G.look>['left']): string {
+    if (!left || !(left.tyres || left.fuel || left.parts.length)) return '';
+    const stuck = left.parts.filter(p => p.level >= Damage.MAX),
+      what = [
+        ...(left.tyres ? ['the worn tyres stay on'] : []),
+        ...(left.fuel ? ['no fuel is added'] : []),
+        ...left.parts.map(p => (p.level < p.was ? `the ${low(G.PART[p.part])} is mended to level ${p.level}` : `the ${low(G.PART[p.part])} stays at level ${p.level}`)) // prettier-ignore
+      ];
+    return `Not everything fits in ${n1(x.cfg.game.service.budgetMin)} minutes: ${words(what)}.${stuck.length ? ` The car cannot drive with a broken ${words(stuck.map(p => low(G.PART[p.part])))}, until its next service or a card of your own.` : ''}`;
+  }
   // what the Director reads at the foot of a card
   function closes(x: In, s: Stop): string {
     if (s.state === 'waiting') return 'This car is still on its loop: the card opens when its last run has a result.';
@@ -169,8 +181,9 @@ const ServiceCardLib = (function (root: any) {
     const late = l
       ? `<div class="rh-sv-late" role="note">${T.ico('penalty')}<span>${l.what === 'tyres' ? 'Keep the tyres' : `Leave ${LATE[l.what]}`} for later: on time, but <b>${pct(l.pct)}</b> on ${esc(words(s.next.map(n => stageOf(x, n.stage).name)))}${l.what === 'tyres' ? ' for the worn set' : ' until it is repaired'}.</span></div>`
       : '';
+    const left = leftText(x, look.left);
     return `<div class="rh-sv-top">${T.plate(e.no)}<div><small>${s.loop ? 'Service card' : 'What the car starts with'} · ${esc(parkTitle({ group: x.event.rotation ? e.groupId : null, loop: s.loop }))}</small><b>${esc(T.nameOf(e))} · ${esc(e.carName || '')}</b><span class="rh-sv-next">${s.next.map(n => forecast(x, n)).join('')}</span></div>${T.badge(x.event, e.classId)}</div>
-${s.loop ? budget(x, look) : ''}<fieldset${open ? '' : ' disabled'}>${tyres(x, s, c, look)}${fuel(x, s, c, look)}${repairs(x, s, c, look)}</fieldset>${late}
+${s.loop ? budget(x, look) : ''}<fieldset${open ? '' : ' disabled'}>${tyres(x, s, c, look)}${fuel(x, s, c, look)}${repairs(x, s, c, look)}</fieldset>${late}${left ? `<div class="rh-sv-late" role="note">${T.ico('info')}<span>${esc(left)}</span></div>` : ''}
 <p class="rh-err" role="alert">${esc(error || (look.refused ? 'There is no tyre set left: the old set stays on.' : ''))}</p>
 <div class="rh-sv-foot"><span>${esc(closes(x, s))}</span>${open ? `<button type="button" class="btn" data-sv="auto">${s.loop ? 'Auto service' : 'Auto choose'}</button><button type="button" class="btn ghost" data-sv="reset">Reset</button><button type="button" class="btn primary" data-sv="done">Done${look.lateMin ? ` · ${look.lateMin} min late` : ''}</button>` : ''}</div>`;
   }
@@ -188,18 +201,23 @@ ${s.loop ? budget(x, look) : ''}<fieldset${open ? '' : ' disabled'}>${tyres(x, s
       ...(on('tyres')
         ? [
             c.tyres === 'keep'
-              ? `• keep the tyres (worn ${wear} %) · 0 min`
+              ? `• keep the tyres (worn ${wear} %)${look.left?.tyres ? ', no time for a new set' : ''} · 0 min`
               : `• a new set, the old one is worn ${wear} % · ${min(look.min.tyres)}`
           ]
         : []),
-      ...(on('fuel') ? [`• fuel for loop ${s.loop + 1}: ${n1(c.fuelL)} L · ${min(look.min.fuel)}`] : []),
+      ...(on('fuel')
+        ? [look.left?.fuel ? '• no time for fuel · 0 min' : `• fuel for loop ${s.loop + 1}: ${n1(c.fuelL)} L · ${min(look.min.fuel)}`]
+        : []),
       ...(on('damage')
         ? [
-            names.length
-              ? `• repair everything: ${words(names)} · ${min(look.min.repairs)}`
-              : '• repair everything: nothing damaged · 0 min'
+            c.inTime
+              ? `• repair${look.left?.parts.length ? ' what fits' : ' everything'}: ${words(look.fixed.map(p => low(G.PART[p]))) || 'nothing'} · ${min(look.min.repairs)}`
+              : names.length
+                ? `• repair everything: ${words(names)} · ${min(look.min.repairs)}`
+                : '• repair everything: nothing damaged · 0 min'
           ]
         : []),
+      ...(leftText(x, look.left) ? ['', leftText(x, look.left)] : []),
       '',
       `${n1(look.minutes)} of ${n1(look.budget)} minutes${look.lateMin ? `, ${look.lateMin} late` : ''}. ${closes(x, s).replace('Changes stay open', 'It can still be changed')}`
     ].join('\n');

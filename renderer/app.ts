@@ -9,10 +9,9 @@ const TABS = [
   ['setup', 'Rally Setup'],
   ['custom', 'Customization'],
   ['settings', 'App Settings'],
-  ['rules', 'Racing Rules'],
-  ['live', 'Live Race', 'onair']
-]; // 'onair': the tab looks like a Live on Air sign (a red light and red letters, always, it does not follow the race)
-// The line picture to the left of each main tab (icons.js). The Live Race tab has none: it has its own look. The tabs inside a screen have none either.
+  ['rules', 'Racing Rules']
+]; // (the Live Screens page has no tab: the LIVE SCREENS button of the main bar opens it, mainbar.ts)
+// The line picture to the left of each main tab (icons.js). The tabs inside a screen have none.
 const TAB_ICONS = { home: 'home', database: 'database', setup: 'setup', custom: 'custom', settings: 'settings', rules: 'rules' };
 // (the page state, read and filled by every screen: SF.AppState, types/renderer/state.d.ts)
 const state: SF.AppState = {
@@ -156,13 +155,9 @@ function renderTabs(el: HTMLElement, items: string[][], current: string, onPick:
         ? `<button class="tab halltab hasico" role="tab" aria-selected="${id === current}" data-id="${id}" title="The rally that is running">${Icons.svg('flag', { size: 18, cls: 'tabico' })}<span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
         : look === 'racing'
           ? `<button class="tab racetab" role="tab" aria-selected="${id === current}" data-id="${id}" title="${esc(raceTabTitle())}"><span class="led on" aria-hidden="true"></span>${esc(label)}</button>`
-          : look === 'onair'
-            ? `<button class="tab onair" role="tab" aria-selected="${id === current}" data-id="${id}" title="Opens the Live Race on a second screen"><span class="led red" aria-hidden="true"></span>${esc(label)}</button>`
-            : look === 'offair'
-              ? `<button class="tab onair off" role="tab" aria-selected="${id === current}" data-id="${id}" title="No race is running. Opens the Live Race on a second screen anyway."><span class="led" aria-hidden="true"></span>${esc(label)}</button>`
-              : Icons.has(icons[id])
-                ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
-                : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
+          : Icons.has(icons[id])
+            ? `<button class="tab hasico" role="tab" aria-selected="${id === current}" data-id="${id}">${Icons.svg(icons[id], { size: 18, cls: 'tabico' })}${esc(label)}</button>`
+            : `<button class="tab" role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`
     )
     .join('');
   el.onclick = e => {
@@ -187,13 +182,11 @@ const RACE_WORDS = {
 };
 const raceTabTitle = () =>
   `The race is ${(RACE_WORDS as Record<string, string>)[typeof live !== 'undefined' && live ? live.phase : ''] || 'on'}. Click to go back to it.`;
-// The Live Race tab has two looks (1.10.1): lit (red light) while a race is on, switched off (grey, the light out) when no race is running. It opens the Live Race pages in both cases.
 const hallOpen = () => typeof HallControl !== 'undefined' && HallControl.active(); // (a rally is running: the red Hall Control tab, hall/hallcontrol.ts)
 const tabsNow = () => [
   ...(hallOpen() ? [['hall', 'Hall Control', 'hall']] : []),
-  ...(raceKept()
-    ? [...TABS.slice(0, -1), ['race', 'Race', 'racing'], TABS[TABS.length - 1]]
-    : TABS.map(t => (t[2] === 'onair' ? [t[0], t[1], 'offair'] : t)))
+  ...TABS,
+  ...(raceKept() ? [['race', 'Race', 'racing']] : [])
 ];
 function showRace(on: boolean) {
   // on: the Race tab is shown; otherwise the race (if there is one) is parked out of sight
@@ -1317,15 +1310,11 @@ async function render() {
   showRace(state.tab === 'race');
   if (state.tab === 'hall' && !hallOpen()) state.tab = 'home';
   if (state.tab !== 'hall' && typeof HallControl !== 'undefined') HallControl.hide();
+  if (typeof LiveScreens !== 'undefined') LiveScreens.hide();
   if (state.tab !== 'results' && typeof RallyResults !== 'undefined') RallyResults.hide();
   const rallySetup = typeof RallySetup !== 'undefined' && RallySetup.has(state.setupSub); // (its pages: setup/rallysetup.ts; the race systems of before: renderSetup)
   if (typeof RallySetup !== 'undefined' && !(state.tab === 'setup' && rallySetup)) RallySetup.hide();
   const pick = async (id: string) => {
-    if (id === 'live') {
-      if (typeof PerfUI !== 'undefined') PerfUI.mark('Live Race tab pressed');
-      api.liveOpen();
-      return;
-    } // Live Race is the second screen: it opens its own window, also during a race
     if (typeof editorDirty === 'function' && editorDirty()) {
       const ed = state.editing,
         tab = state.tab;
@@ -1347,6 +1336,7 @@ async function render() {
       if (typeof resetHome === 'function') resetHome();
       await renderHome();
     } else if (state.tab === 'hall') HallControl.render(view);
+    else if (state.tab === 'live') await LiveScreens.render(view);
     else if (state.tab === 'results') await RallyResults.render(view);
     else if (state.tab === 'race') await renderRace();
     else if (state.tab === 'database') await renderDatabase();
@@ -1405,8 +1395,15 @@ function bootFailed(e?: Error) {
   applyLayers();
   applyName();
   if (typeof PicMemo !== 'undefined' && PicMemo.setLinks) PicMemo.setLinks(true); // big pictures in the widgets go to the page as short links (1.60.6): this window and the second screen
-  if (typeof location !== 'undefined' && location.hash === '#live') {
-    // the second-screen window: only the Live Race pages
+  const hash = typeof location !== 'undefined' ? location.hash : '';
+  if (hash.startsWith('#live=')) {
+    // a live screen of the rally: a window on a monitor, or a browser on the network that is a screen
+    if (api.setZoom) api.setZoom(1);
+    return LiveShow.mountWindow(view, hash.slice(6));
+  }
+  if (hash.startsWith('#rally') && api.web) return LivePhones.mount(view); // a phone on the network
+  if (hash && location.hash === '#live') {
+    // the second-screen window of a lap race: only the Live Race pages
     document.body.classList.add('lv-window');
     document.querySelector('header').hidden = true;
     document.title = (state.settings.appName || DEFAULT_NAME) + ' – Live Race';
@@ -1418,6 +1415,7 @@ function bootFailed(e?: Error) {
   if (typeof PluginDisplayClient !== 'undefined') PluginDisplayClient.init();
   applyUiScale();
   if (typeof HallControl !== 'undefined') await HallControl.boot(); // (a rally that was open when the app stopped is offered on Home)
+  if (typeof LiveHost !== 'undefined') LiveHost.boot(); // (the live screens and the phones get the rally from here)
   // (2.4.0) the window is shown when the first screen is drawn, at most 3 s after this: Home fills in its statistics afterwards. With a
   // large history the statistics took minutes, and the opening gave up after 3 minutes ("The first screen is taking too long to open").
   const firstScreen = render();
@@ -1428,5 +1426,5 @@ function bootFailed(e?: Error) {
 })()
   .catch(bootFailed)
   .finally(() => {
-    if (api.startupReady && location.hash !== '#live') api.startupReady();
+    if (api.startupReady && !/^#(live|rally)/.test(location.hash)) api.startupReady();
   });

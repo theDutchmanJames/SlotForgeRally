@@ -167,7 +167,7 @@ const RallySetupLib = (function (root: any) {
     const f = find.text.trim().toLowerCase(),
       all = [Rec.DEFAULT_RECORD() as Row, ...own()],
       list = all.filter(b => String(b.name).toLowerCase().includes(f));
-    return `${K.head('Rulebooks', 'rulebooks')}${K.note('rules', 'A rulebook says how a rally is run and who wins it.', 'Every rally follows one. The Default rulebook is built in; copy it to make your own, and change only what your club does differently.', 'A rally that has started keeps the rules it started with.')}<div class="ru-bar">${K.btn('book-new', 'New rulebook', { cls: 'primary', icon: 'plus' })}<span class="rq-hint">Starts as a copy of the Default rulebook.</span><span class="rq-r">${K.btn('book-import', 'Import a rulebook…', { cls: '' })}<label class="rq-find">${T.ico('search', 14)}<input type="search" data-find placeholder="Search rulebooks" aria-label="Search rulebooks" value="${T.esc(find.text)}"></label></span></div>${list.length ? RulebookUI.cards(list, used()) : K.empty('search', 'No rulebook found', 'Try another word.')}`; // prettier-ignore
+    return `${K.head('Rulebooks', 'rulebooks')}${K.note('rules', 'A rulebook says how a rally is run and who wins it.', 'Every rally follows one. The Default rulebook is built in; copy it to make your own, and change only what your club does differently.', 'A rally that has started keeps the rules it started with.')}<div class="ru-bar">${K.btn('book-new', 'New rulebook', { cls: 'primary', icon: 'plus' })}${K.btn('book-game', 'New Rally game night', { cls: '', icon: 'dice', title: GameSection.PRESET.about })}<span class="rq-hint">Starts as a copy of the Default rulebook.</span><span class="rq-r">${K.btn('book-import', 'Import a rulebook…', { cls: '' })}<label class="rq-find">${T.ico('search', 14)}<input type="search" data-find placeholder="Search rulebooks" aria-label="Search rulebooks" value="${T.esc(find.text)}"></label></span></div>${list.length ? RulebookUI.cards(list, used()) : K.empty('search', 'No rulebook found', 'Try another word.')}`; // prettier-ignore
   }
   const freeName = (name: string) => {
     let n = 1,
@@ -311,6 +311,8 @@ const RallySetupLib = (function (root: any) {
       }
       case 'book-new':
         return newBook(null, 'My rulebook');
+      case 'book-game':
+        return newBook({ id: 'preset', ...GameSection.PRESET.values }, GameSection.PRESET.name);
       case 'edit':
         return editBook(id);
       case 'copy':

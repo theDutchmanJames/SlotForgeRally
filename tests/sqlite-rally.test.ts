@@ -725,6 +725,43 @@ test('the scope of a layout (the whole hall, or one stage) stays with it: saved,
   assert.deepEqual(there.map((r: Any) => b.store.get('layouts', r.id).value).filter((l: Any) => l.name === 'Hall').map((l: Any) => l.scope), ['hall']); // prettier-ignore
 });
 
+test('the live screens are kept with the event: the hall leaves them, an export brings its own layout along, a backup has them', async (t: Ctx) => {
+  const Set = require('../renderer/screenset.js'),
+    a = await open(t),
+    b = await open(t),
+    record = (x: Any) => x.store.get('events', 'winter-3').value;
+  a.store.command({ id: 'import', type: 'importItems', bundle: Load.bundle('now') });
+  const own = a.store.command({ id: 'l', type: 'addRecord', entity: 'layouts', item: { name: 'Club TV', scope: 'hall', widgets: [] } }).recordId, // prettier-ignore
+    tv = { id: 9, no: 2, name: 'TV', w: 1920, h: 1080 },
+    one = Set.make({ others: [], layout: own, monitor: tv, playlist: true, items: [{ layout: own, sec: 20 }, { layout: 'rally-standings', sec: 20 }] }), // prettier-ignore
+    screens = Set.forEvent({ eventId: 'winter-3', paused: false, screens: [one] });
+  assert.deepEqual(screens, [{ ...one, monitor: null }], 'the monitor stays with the computer');
+  // (this rally has started: its screens can change all the same)
+  a.store.command({ id: 'u', type: 'updateRecord', entity: 'events', recordId: 'winter-3', patch: { screens: plain(screens) }, expectedRevision: a.store.revision('events', 'winter-3') }); // prettier-ignore
+  const e = a.read('event', 'winter-3');
+  a.send('rallyEventSave', { event: { ...e.event, slot: 5 }, rulebook: e.rulebook, expectedRevision: e.revision });
+  assert.deepEqual(record(a).screens, plain(screens));
+  // export and import
+  const file = plain(Bulk.collect(a.store, { events: ['winter-3'] }, true));
+  assert.deepEqual(file.items.layouts.map((l: Any) => l.name), ['Club TV']); // prettier-ignore
+  b.store.command({ id: 'import', type: 'importItems', bundle: file });
+  const s = record(b).screens[0];
+  assert.equal(b.store.get('layouts', s.layout).value.name, 'Club TV');
+  assert.deepEqual([s.items[0].layout, s.items[1].layout, s.id, s.monitor], [s.layout, 'rally-standings', one.id, null]);
+  // on its own monitor again where it was, on none elsewhere
+  assert.deepEqual(Set.fromEvent('winter-3', record(a).screens, { eventId: 'winter-3', paused: true, screens: [one] }), { eventId: 'winter-3', paused: true, screens: [one] }); // prettier-ignore
+  assert.equal(Set.fromEvent('winter-3', record(b).screens, { eventId: 'winter-3', paused: false, screens: [] }).screens[0].monitor, null);
+  // backup
+  const at = path.join(a.dir, 'backup.json');
+  Bulk.exportLegacy(a.store, at);
+  const back = new WorkingStore(Bulk.restoreLegacy(at, path.join(a.dir, 'back')).destination);
+  try {
+    assert.deepEqual(back.get('events', 'winter-3').value.screens, plain(screens));
+  } finally {
+    back.close();
+  }
+});
+
 test('service stops are kept with the event (WP8)', async (t: Ctx) => {
   const b = await open(t),
     stop = { entryId: 'e7', loop: 1, card: { tyres: 'soft', fuelL: 20, repair: ['body'] }, minutes: 9, lateMin: 0, penaltySec: 0 };

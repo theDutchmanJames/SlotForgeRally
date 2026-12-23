@@ -264,7 +264,8 @@ const RallyWidgetsLib = (function (root: any) {
   const T = (d: Draw, us: number | null | undefined, dp?: number) => minus(U.fmtStage(us, { ...d.f.timing, ...(dp ? { dp } : {}) }));
   const total = (d: Draw, us: number | null | undefined) => minus(U.fmtTotal(us, d.f.timing));
   const G = (d: Draw, us: number | null | undefined) => minus(U.fmtGap(us, d.f.timing));
-  const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall).toISOString().slice(11, 16)); // (the hall's wall clock is kept as if it were UTC)
+  let zoneMin = 0; // (the hall's own time, minutes from UTC: content() sets it for the frame it draws)
+  const clockOf = (wall: number | null | undefined) => (wall == null ? '' : new Date(wall + zoneMin * 60000).toISOString().slice(11, 16));
   const mmss = (ms: number) => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -360,7 +361,7 @@ const RallyWidgetsLib = (function (root: any) {
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
     slot: (f, _s, now) => mmss((f.slot?.endWall ?? 0) - F.wallAt(f, now)),
     next: (f, _s, now) => mmss((f.slot?.nextWall ?? 0) - F.wallAt(f, now)),
-    day: (f, _s, now) => new Date(F.wallAt(f, now)).toISOString().slice(11, 19)
+    day: (f, _s, now) => new Date(F.wallAt(f, now) + (f.timing.zoneMin || 0) * 60000).toISOString().slice(11, 19)
   };
   const leftShare = (s: Stage, now: number) => Math.max(0, Math.min(1, (F.leftUs(s, now) ?? s.maxUs) / s.maxUs));
   // how far a running car is, by the best time of the stage (its record while there is none)
@@ -1007,7 +1008,7 @@ const RallyWidgetsLib = (function (root: any) {
           .map(s => {
             const r = s.run,
               c = car(d, r?.entryId),
-              w = s.state === 'Running' && isLap(s) ? lapWords(r!, ' / ') : s.state === 'Practice' && d.f.event.practiceLaps ? `Practice · ${r!.lap} / ${d.f.event.practiceLaps}` : s.state === 'Idle' && s.nextGroup ? 'Idle · free' : stateWord(s); // prettier-ignore
+              w = s.state === 'Running' && r && isLap(s) ? lapWords(r, ' / ') : s.state === 'Practice' && r && d.f.event.practiceLaps ? `Practice · ${r.lap} / ${d.f.event.practiceLaps}` : s.state === 'Idle' && s.nextGroup ? 'Idle · free' : stateWord(s); // prettier-ignore
             const time = s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : !r ? '–' : `${clock(d, s)}${r.projected ? ` <span class="gapn ${gapColour(r.projected.gapUs)}">${G(d, r.projected.gapUs)}</span>` : s.state === 'Finished' && r.result?.pos ? ` <span class="gapn">P${r.result.pos}</span>` : ''}`; // prettier-ignore
             return `<div class="ost rs-${stateKey(s)}" style="--lc:${hex(s.colour)}"><span class="sst">${chip(s, 'font-size:1.6em')}<i></i>${w}</span><span class="nmr">${r ? `${plate(c.no)}<span class="wn">${esc(c.name)}</span>` : `<span class="wn mut">${s.state === 'Closed' ? 'Closed' : 'No group'}</span>`}</span>${r ? cl(d, c.classId) : '<span class="cl none">–</span>'}<span class="tm${!r || r.clock.mode === 'zero' ? ' mut' : ''}${s.state === 'MaxTime' ? ' mx' : ''}">${time}</span><span class="nx">${nextWords(d, s)}</span></div>`;
           })
@@ -1090,7 +1091,7 @@ const RallyWidgetsLib = (function (root: any) {
         can = (...c: SF.RallyCommandName[]) => c.find(x => s.commands.includes(x)),
         go = can('start', 'restartJump', 'continueRun', 'arm');
       return {
-        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && d.f.event.practiceLaps ? `${r!.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
+        html: `<div class="hc-r">${chip(s, 'font-size:1.5em')}${pill(s)}<span class="row">${r ? `${plate(car(d, r.entryId).no)}<span class="st-n">${esc(car(d, r.entryId).name)}</span>` : `<span class="st-n mut">${g ? `Group ${esc(g.group)} next ${clockOf(g.startWall)}` : '–'}</span>`}</span><span class="fig">${s.state === 'Countdown' || s.state === 'JumpStart' ? lamps(d, s) : s.state === 'Practice' && r && d.f.event.practiceLaps ? `${r.lap}/${d.f.event.practiceLaps}` : r && r.clock.mode !== 'zero' ? clock(d, s) : r ? '–' : ''}</span><span class="ctl" style="--n:4">${[button(d, ['Call', can('call', 'next')], s.stage), button(d, ['Start', go, 'go'], s.stage), button(d, ['Max', can('breakdown'), 'stop'], s.stage), button(d, ['More', 'more'], s.stage)].join('')}</span></div>`,
         cls: 'slim mid stripe',
         stage: s
       };
@@ -1454,6 +1455,7 @@ const RallyWidgetsLib = (function (root: any) {
     const kind = BY.get(w.type),
       f = S?.rally;
     if (!kind || !f) return { html: '' };
+    zoneMin = f.timing.zoneMin || 0;
     const o: Record<string, unknown> = {};
     for (const x of kind.options) o[x.key] = w.opt?.[x.key] === undefined || w.opt[x.key] === '' ? x.default : w.opt[x.key];
     const now = S.nowUs ?? f.at.us,
@@ -1485,6 +1487,8 @@ const RallyWidgetsLib = (function (root: any) {
   // name may make it a little smaller before it ends in "…". A text size of the widget's own is the largest it takes. Measured again only when the box,
   // the look or the length of a text changed: other digits have the same width.
   const sized = new WeakMap<Element, { key: string; size: number; ok: boolean }>();
+  // (a layout that comes back, as in the playlist of a live screen, takes the sizes it had: measured once to be sure)
+  const before = new Map<string, { size: number; ok: boolean }>();
   const MIN = 5;
   function fit(host: HTMLElement | null | undefined, w: any): boolean {
     // any: a widget of a layout, as Frame.fit takes it
@@ -1496,7 +1500,7 @@ const RallyWidgetsLib = (function (root: any) {
       kind = BY.get(w?.type);
     if (!cw || !ch || !kind) return true;
     const t = root.Frame?.typography?.(w) || { mode: 'auto', minSize: MIN, shrink: true },
-      page = el && w.w ? el.getBoundingClientRect().width / w.w : 1,
+      page = el && w.w ? el.offsetWidth / w.w : 1, // (not the size on the screen: a live screen's picture in the manager is scaled down)
       own = t.mode === 'manual' ? t.valueSize * page : Number(w.textSize) > 0 ? Number(w.textSize) * page : 0,
       // (one widget with two looks: a tile is narrower than the whole hall)
       em = NARROW[`${w.type}:${w.opt?.show || w.opt?.look || w.opt?.what || w.opt?.lightStyle || ''}`] || kind.em,
@@ -1509,30 +1513,54 @@ const RallyWidgetsLib = (function (root: any) {
       return had.ok;
     }
     const inside = () => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+    const known = `${key}|${own}|${t.shrink}`,
+      was = before.get(known);
+    if (was) {
+      set(was.size);
+      if (inside() === was.ok) {
+        sized.set(host, { key, ...was });
+        return was.ok;
+      }
+    }
+    // how much too large it is, as a factor
+    const over = () => Math.min(box.clientHeight / box.scrollHeight, box.clientWidth / box.scrollWidth, 1);
     const names = () =>
       [...box.querySelectorAll('.rw-wn,.rw-nm,.rw-st-n,.rw-t,.rw-wh .rw-cut')].every(n => n.scrollWidth <= n.clientWidth + 1);
-    // the largest size up to `top` that passes
-    const search = (top: number, low: number, ok: () => boolean) => {
+    // the largest size up to `top` that passes. Every try lays the widget out again, so it goes by how much was too large and not only by halves.
+    // (in steps of 0.05, so that the size it ends with is one that was measured)
+    const step = (n: number) => Math.floor(n * 20 + 0.001) / 20;
+    const search = (largest: number, low: number, ok: () => boolean) => {
+      const top = step(largest);
       set(top);
       if (ok()) return top;
       let lo = low,
-        hi = top;
-      set(lo);
-      if (!ok()) return 0;
-      for (let i = 0; i < 10 && hi - lo > 0.15; i++) {
-        const mid = (lo + hi) / 2;
-        set(mid);
-        if (ok()) lo = mid;
-        else hi = mid;
+        hi = top,
+        passed = false,
+        guess = top * over();
+      for (let i = 0; i < 12 && hi - lo > 0.15; i++) {
+        const at = step(guess > lo + 0.05 && guess < hi - 0.05 ? guess : (lo + hi) / 2);
+        set(at);
+        if (ok()) {
+          guess = passed ? 0 : at + 0.15; // (a little more, and then by halves)
+          lo = at;
+          passed = true;
+        } else {
+          hi = at;
+          guess = at * over();
+        }
       }
-      return lo;
+      if (passed) return lo;
+      set(low);
+      return ok() ? low : 0;
     };
     const size = search(Math.max(MIN, max), MIN, inside) || MIN,
       whole = own && t.shrink === false ? 0 : search(size, size * 0.72, () => inside() && names());
-    const last = Math.floor((whole || size) * 20) / 20;
+    const last = step(whole || size);
     set(last);
     const ok = inside();
     sized.set(host, { key, size: last, ok });
+    if (before.size >= 200) before.delete(before.keys().next().value!);
+    before.set(known, { size: last, ok });
     return ok;
   }
   const NARROW: Record<string, number> = {

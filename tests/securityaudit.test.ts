@@ -35,7 +35,7 @@ ok('...no plugins, frames, base or form targets', /object-src 'none'/.test(csp) 
 ok('...pictures and sounds may still be data and blob links (picture and audio sets)', /img-src 'self' data: blob:/.test(csp) && /media-src 'self' data: blob:/.test(csp));
 ok('index.html has no inline script the policy would block', !/<script(?![^>]*\ssrc=)[^>]*>/i.test(index));
 const main = fs.readFileSync(path.join(R, 'main.js'), 'utf8');
-ok('main.js guards the main window and the Live Race window', (main.match(/guardWindow\((win|liveWin)\)/g) || []).length === 2);
+ok('main.js guards the main window and every live screen', (main.match(/guardWindow\((win|w)\);/g) || []).length === 2 && /makeWindow\([\s\S]{0,900}guardWindow\(w\);\s*return w;/.test(main));
 ok('...they deny new windows and navigation to any other page than the one they show', /setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\)/.test(main) && has(main, "'will-navigate', (event, url) => { if (page(url) !== page(w.webContents.getURL())) event.preventDefault(); }"));
 { // the guard itself, with a stand-in window: the same page (another #view) passes, any other page is stopped; Windows paths with a lower-case drive or % pass as Electron wrote them
   const src = main.slice(main.indexOf('function guardWindow'), main.indexOf('async function createWindow'));

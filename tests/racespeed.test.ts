@@ -14,9 +14,9 @@ test('a Page Note without a picture is a class, not a :has() rule', () => {
   assert.ok(has(code('renderer/generalpage.js'), "if (!tile.innerHTML) note.classList.add('sn-notile');"));
 });
 
-test('the Live Race window is not slowed down in the background', () => {
+test('the live screens are not slowed down in the background', () => {
   const M = code('main.js');
-  const live = M.slice(M.indexOf('function openLiveWindow()'), M.indexOf('liveWin.loadFile('));
+  const live = M.slice(M.indexOf('function createLiveScreens()'), M.indexOf('makeLabel('));
   assert.ok(has(live, 'backgroundThrottling: false'));
 });
 

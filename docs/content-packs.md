@@ -56,7 +56,7 @@ The extension contains UTF-8 JSON, not a ZIP archive. Its top-level structure is
     "author": "Your club",
     "description": "A colour palette for club nights.",
     "license": "Your sharing terms",
-    "minAppVersion": "1.99.2"
+    "minAppVersion": "0.1.0"
   },
   "items": {},
   "themes": [{

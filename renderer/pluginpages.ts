@@ -31,7 +31,9 @@ async function renderPluginPages(box: HTMLElement) {
     lane: null
   });
   const S = () =>
-    typeof live !== 'undefined' && live?.alive && live?.pluginDisplayState ? live.pluginDisplayState() : WidgetPreview.state({});
+    typeof live !== 'undefined' && live?.alive && live?.pluginDisplayState
+      ? live.pluginDisplayState()
+      : WidgetPreview.state({ previewContext: { rallyState: null } }); // (the interface of plugins sends a race: its sample is the race, whole)
   const show = () => {
     // (2.4.0) the pages and tools of the plugins in a side list (as the side lists of the app) with the open one beside it;
     // without any, one calm box that says what they are and opens App Settings › Plugins (the words about them are in the note above)

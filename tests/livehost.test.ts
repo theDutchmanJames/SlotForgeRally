@@ -1,0 +1,94 @@
+// The main window's side of the live screens (livehost.ts, liveshow.ts): the screens of a rally come from its record and go back into it, and a screen
+// that names a ready-made layout shows the club's changed copy of it.
+const { test } = require('node:test'),
+  assert = require('node:assert/strict');
+type Any = any; // records and settings
+const g = globalThis as Any,
+  S = require('../renderer/screenset.js'),
+  L = require('../renderer/layouts/rally.js'),
+  Load = require('../tools/qa/fixtures/load-rally.cts');
+const copy = (v: Any) => structuredClone(v),
+  tv = { id: 9, no: 2, name: 'TV', w: 1920, h: 1080 };
+let records: Any = {},
+  layouts: Any[] = [],
+  session: Any = null,
+  applied: Any[] = [];
+g.api = {
+  getRecord: async (_e: string, id: string) => copy(records[id] || null),
+  update: async (_e: string, id: string, patch: Any) => Object.assign(records[id], copy(patch)),
+  list: async (e: string) => (e === 'layouts' ? copy(layouts) : []),
+  setSettings: async (patch: Any) => ({ ...g.state.settings, ...copy(patch) }),
+  screensApply: async (x: Any) => (applied.push(copy(x)), null),
+  rallyLive() {}
+};
+g.state = { settings: {} };
+g.ScreenSet = S;
+for (const [name, file] of [['RallyShare', 'rallyshare'], ['RallyFrame', 'rallyframe'], ['StageBinding', 'stagebinding'], ['RallyWidgets', 'rallywidgets'], ['RallyLayouts', 'layouts/rally'], ['RallyEditor', 'rallyeditor'], ['HallPeople', 'hall/hallpeople']]) g[name] = require('../renderer/' + file + '.js'); // prettier-ignore
+g.RallyWidgets.register(require('../renderer/widgets.js'));
+g.HallControl = { session: () => session, scene: () => null };
+const Host = require('../renderer/livehost.js'),
+  Show = require('../renderer/liveshow.js');
+const rest = (ms = 60) => new Promise(r => setTimeout(r, ms));
+async function openRally(id: string) {
+  const H = require('../renderer/rally/hall.js'),
+    event = { ...require('../renderer/hall/halldemo.js').event(Date.UTC(2026, 11, 22, 19, 0)), id },
+    hall = H.create({ event, nowUs: 0, wall: 0 });
+  session = { hall, clock: { nowUs: () => 0, rate: () => 1, wall: () => 0 }, version: () => 1 };
+  Host.tick();
+  await rest();
+}
+const screen = (more: Any = {}) => S.make({ others: [], layout: 'rally-standings', ...more });
+
+test('a rally from another computer brings its screens; the monitors are the ones of this computer', async () => {
+  const one = screen({ name: 'Bar' });
+  records = { r1: { id: 'r1', screens: [{ ...one, monitor: null }] } };
+  g.state.settings = { liveScreens: { sets: [{ eventId: 'r1', paused: false, screens: [{ ...one, name: 'Old name', monitor: tv }] }] } };
+  await openRally('r1');
+  assert.deepEqual([Host.set().screens[0].name, Host.set().screens[0].monitor.id], ['Bar', 9]);
+  assert.equal(applied.at(-1).screens[0].name, 'Bar');
+});
+test('a change goes into the record without the monitor, and into the settings with it', async () => {
+  await Host.change((s: Any) => (s.screens[0].name = 'Foyer'));
+  await rest(500);
+  assert.deepEqual([records.r1.screens[0].name, records.r1.screens[0].monitor], ['Foyer', null]);
+  assert.equal(g.state.settings.liveScreens.sets[0].screens[0].monitor.id, 9);
+});
+test('a record without screens gets the ones this computer has; an empty list stays empty; no record is no trouble', async () => {
+  const mine = { ...screen(), monitor: tv };
+  records = { r2: { id: 'r2' }, r3: { id: 'r3', screens: [] } };
+  g.state.settings = { liveScreens: { sets: ['r2', 'r3', 'r4'].map(eventId => ({ eventId, paused: false, screens: [mine] })) } };
+  await openRally('r2');
+  await rest(500);
+  assert.equal(records.r2.screens[0].id, mine.id);
+  await openRally('r3');
+  assert.deepEqual(Host.set().screens, []);
+  await openRally('r4');
+  await rest(500);
+  assert.deepEqual([Host.set().screens.length, Object.keys(records)], [1, ['r2', 'r3']]);
+});
+test("a screen shows the club's changed copy of a ready-made layout, else the ready-made one, else the club's own by its id", async () => {
+  await Show.load();
+  assert.equal(Show.layout('rally-standings').name, L.get('rally-standings').name);
+  const { id: _id, ...ready } = L.get('rally-standings');
+  layouts = [
+    { ...ready, id: 'abc', ready: 'rally-standings', name: 'Our standings' },
+    { ...ready, id: 'def', name: 'Another one' },
+    { id: 'ghi', name: 'A lap race', widgets: [{ type: 'lanes', opt: {} }] }
+  ];
+  await Show.load();
+  assert.equal(Show.layout('rally-standings').name, 'Our standings');
+  assert.deepEqual([Show.layout('abc').name, Show.layout('def').name, Show.layout('gone')], ['Our standings', 'Another one', null]);
+  const list = Show.choices();
+  assert.equal(list.filter((x: Any) => x.name === 'Our standings').length, 1);
+  assert.deepEqual(list.filter((x: Any) => x.own).map((x: Any) => x.name), ['Another one']); // prettier-ignore
+});
+test('the screens of the sample evening are screens as the app keeps them', () => {
+  const store = Load.fixture('now').settings.liveScreens;
+  assert.ok(store.sets[0].screens.length >= 2);
+  assert.deepEqual(S.cleanStore(store), store);
+});
+test('the id of a screen cannot be guessed', () => {
+  const ids = new Set(Array.from({ length: 200 }, () => screen().id));
+  assert.equal(ids.size, 200);
+  for (const id of ids) assert.match(id as string, /^s[0-9a-f]{24}$/);
+});

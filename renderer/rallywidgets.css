@@ -2604,6 +2604,15 @@
 .rw .rw-sl-c.rw-p1 > small {
   color: var(--w-gold);
 }
+/* (a short line has room for the gap of the last car only: the numbers stay) */
+.rw .rw-sl-l {
+  container-type: inline-size;
+}
+@container (max-width: 34em) {
+  .rw .rw-sl-c:not(.rw-p1, :last-child) > small {
+    display: none;
+  }
+}
 .rw .rw-bt {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

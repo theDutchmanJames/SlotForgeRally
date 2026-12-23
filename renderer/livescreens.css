@@ -1,0 +1,265 @@
+/* The live screens of a rally (approved mockup live-screens.html): the window of a screen (ls-show …), the Live Screens page (.lsm) and the pages on a phone (.lp). */
+.lsm,.lp{--ok:#3ecf8e;--warn:#f2b705;--red:#ff6b6b;--best-t:#c79bff}
+[data-theme=light] :is(.lsm,.lp){--ok:#1b7f52;--warn:#8a6400;--red:#c62f34;--best-t:#7c3aed}
+
+/* ---- a screen ---- */
+.ls-show{position:relative;width:100%;height:100%;overflow:hidden;background:#0b0e12}
+.ls-page{width:100%;height:100%;container-type:size;display:grid;place-items:center;animation:ls-in .25s}
+.ls-page.coming{position:absolute;inset:0;visibility:hidden;animation:none}
+.ls-page>.canvas.live{margin:0;box-shadow:none}
+@keyframes ls-in{from{opacity:0}}
+.ls-black{width:100%;height:100%;background:#000}
+.ls-home{width:100%;height:100%;overflow:hidden;background:var(--bg)}
+.ls-name{display:grid;place-content:center;justify-items:center;gap:3.4vh;width:100%;height:100%;background:radial-gradient(90% 100% at 50% 30%,#222a35,#0b0e12);color:#aeb9c9}
+.ls-name-mark{display:flex;align-items:center;gap:26px}
+.ls-name-mark img{height:120px;width:auto}.ls-name-mark .ls-name-word{height:84px}
+.ls-name small{font:600 26px "Segoe UI",system-ui,sans-serif;letter-spacing:.04em}
+/* its window */
+body.ls-window{overflow:hidden;background:#000}
+body.ls-window>#view{position:fixed;inset:0;margin:0;padding:0;max-width:none}
+.ls-host{width:100%;height:100%}
+body.ls-still,body.ls-still *{cursor:none!important}
+.ls-lost{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:#f2b705;color:#1d1600;font:600 15px "Segoe UI",system-ui,sans-serif}
+.ls-lost[hidden]{display:none}
+.ls-none{max-width:560px;margin:18vh auto 0}
+.ls-qr{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:2vh;background:#14181e;color:#fff;text-align:center;animation:ls-in .25s}
+.ls-qr h2{margin:0;font:italic 700 6vh/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ls-qr-code{width:52vh;height:52vh;padding:2.4vh;border-radius:2vh;background:#fff}.ls-qr-code svg{width:100%;height:100%;display:block}
+.ls-qr b{font:600 4.4vh 'SF Roboto Mono',Consolas,monospace}.ls-qr p{margin:0;font-size:2.4vh;color:#aeb9c9}
+
+/* ---- pieces of the page and the phones ---- */
+.lp button,.lp-sheet button,.ls-dlg button{font-family:"Segoe UI",system-ui,sans-serif}
+.ls-pill{display:inline-flex;align-items:center;gap:6px;flex:none;padding:2px 9px;border:1px solid var(--line);border-radius:999px;font:600 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;background:var(--bg)}
+.ls-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.ls-pill.ok{border-color:color-mix(in srgb,#3ecf8e 45%,var(--line));background:color-mix(in srgb,#3ecf8e 13%,var(--panel));color:var(--ok)}
+.ls-pill.amb{border-color:color-mix(in srgb,#f2b705 50%,var(--line));background:color-mix(in srgb,#f2b705 13%,var(--panel));color:var(--warn)}
+.ls-pill.red{border-color:color-mix(in srgb,#e5484d 45%,var(--line));background:color-mix(in srgb,#e5484d 13%,var(--panel));color:var(--red)}
+.ls-pill.blue{border-color:color-mix(in srgb,#4c9aff 45%,var(--line));background:color-mix(in srgb,#4c9aff 13%,var(--panel));color:color-mix(in srgb,#4c9aff 70%,var(--ink))}
+.ls-pill.live::before{animation:mb-pulse 1.2s infinite}
+@media (prefers-reduced-motion:reduce){.ls-pill.live::before,.lp-airtag i,.lp-news .k i{animation:none!important}.ls-page,.ls-qr{animation:none}}
+.ls-num{font-family:'SF Roboto Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.ls-eye{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.ls-end{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---- the Live Screens page ---- */
+.lsm{--ss-line:color-mix(in srgb,var(--line) 70%,var(--panel));padding:4px 2px 22px;container-type:inline-size}
+.lsm .ico{flex:none}
+html .lsm .btn{gap:7px}
+.ls-h1{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0;font:italic 700 28px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ls-h1 .btn,.ls-h1 .ls-end{font:400 13px "Segoe UI",system-ui,sans-serif;text-transform:none}
+.ls-simadv{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+html .ls-simadv button{min-height:24px;padding:3px 10px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--muted);font:500 12px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+html .ls-simadv button[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);font-weight:600}
+.ls-note{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:14px;row-gap:3px;max-width:880px;margin:8px 0 18px;padding:14px 18px 14px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ls-note-tile{grid-row:1/span 3;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent-text,var(--accent))}
+.ls-note p{grid-column:2;margin:0}
+.ls-lead{font-size:14.5px;font-weight:600;line-height:1.45}.ls-more{color:var(--muted);font-size:13.5px;line-height:1.55}
+.ls-note .ls-use{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12.5px;color:color-mix(in srgb,var(--ink) 82%,var(--muted))}.ls-use svg{color:var(--accent-text,var(--accent))}
+/* the monitors */
+.ls-mons{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ls-map{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;min-height:120px;margin-top:8px;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.ls-mon{display:grid;gap:6px;justify-items:center}
+.ls-mon>div{position:relative;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--ink) 30%,var(--line));border-radius:6px;background:#0b0e12;color:#e8e6e1;font:italic 700 34px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.ls-mon>div small{position:absolute;left:6px;top:4px;font:600 9.5px 'SF Roboto Mono',Consolas,monospace;font-style:normal;color:#98a0ab}
+.ls-mon>div.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ls-mon>div.gone{border-style:dashed;border-color:#f2b705;opacity:.6}
+.ls-mon b{font-size:12.5px;font-weight:600}.ls-mon span{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.35}
+.ls-mons-side{display:grid;gap:8px;justify-items:end;font-size:12.5px;color:var(--muted)}.ls-mons-side>div{display:flex;gap:8px;flex-wrap:wrap}
+@container (max-width:780px){.ls-mons{grid-template-columns:minmax(0,1fr)}.ls-mons-side{justify-items:start}}
+/* what needs attention */
+.ls-notices{display:grid;gap:10px;margin-top:16px}.ls-notices:empty{display:none}
+.ls-warn{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 14px;border:1px solid color-mix(in srgb,#f2b705 50%,var(--line));border-radius:10px;background:color-mix(in srgb,#f2b705 8%,var(--panel));font-size:13px}
+[data-part=race]>.ls-warn{margin-top:16px}
+.ls-warn>svg{color:var(--warn)}.ls-warn b{display:block;font-weight:600}.ls-warn span{color:var(--muted);font-size:12.5px}
+@container (max-width:560px){.ls-warn{grid-template-columns:34px minmax(0,1fr)}.ls-warn>:last-child{grid-column:2}}
+/* the screens */
+.ls-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:16px;margin-top:16px;align-items:start}
+.ls-grid.one{grid-template-columns:minmax(0,1fr)}
+@container (max-width:1100px){.ls-grid{grid-template-columns:minmax(0,1fr)}}
+.ls-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:12.5px}
+.ls-strip[hidden],.ls-detail[hidden],.ls-empty[hidden]{display:none}
+.ls-cards{display:grid;gap:10px}
+.ls-grid.one .ls-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.ls-card{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ls-card.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel))}
+.ls-card.warn{border-color:color-mix(in srgb,#f2b705 55%,var(--line))}
+.ls-pic{position:relative;align-self:start;aspect-ratio:16/9;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#0b0e12}
+.ls-pic>.ls-show{position:absolute;inset:0;pointer-events:none}
+.ls-card.off .ls-pic>.ls-show{filter:grayscale(1) brightness(.45)}
+[data-pic=phones]{display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,var(--panel));color:var(--muted)}
+[data-pic=phones]>span{display:grid;justify-items:center;gap:4px}[data-pic=phones] b{font-size:20px;font-weight:500;color:var(--ink)}
+.ls-pic-no{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font:italic 700 16px 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.ls-card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ls-card-h b{font:italic 700 19px/1.1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ls-card-h .ss-switch{margin-left:auto}
+.ls-facts{display:grid;gap:3px;margin:6px 0 8px;font-size:12.5px;color:var(--muted)}
+.ls-facts>span{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-facts svg{width:14px;height:14px}.ls-facts b{color:var(--ink);font-weight:600}
+.ls-btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+@container (max-width:520px){.ls-card{grid-template-columns:minmax(0,1fr)}}
+/* the settings of a screen */
+.ls-detail{padding:14px 16px 16px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+.ls-detail>header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:0;border:0;background:none}
+html #view .ls-detail>header h3{margin:0;font:italic 700 24px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ls-no{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#5b6470;color:#fff;font:italic 700 23px 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.ls-detail .ss-sheet,.ls-net .ss-sheet{margin:0 0 8px}.ls-detail .ss-gh{margin-top:16px}
+.ls-hint{display:block;margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.lsm .ss-ctl{flex-wrap:nowrap}.lsm .ss-ctl:has(code){flex-wrap:wrap}
+.ls-none{font-size:12.5px;color:var(--muted)}span.ls-none{padding:3px 8px;border:1px dashed var(--line);border-radius:7px}
+.ls-stages{display:flex;gap:6px}
+html .ls-stages button{display:grid;place-items:center;width:34px;min-width:0;height:30px;min-height:0;padding:0;border:0;border-radius:7px;background:color-mix(in srgb,var(--sc) 28%,var(--panel));box-shadow:none;color:var(--ink);font:italic 700 17px 'SF Barlow Condensed','Bahnschrift',sans-serif;cursor:pointer}
+html .ls-stages button[aria-pressed=true]{background:var(--sc);color:#fff;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
+.ls-item{display:grid;grid-template-columns:18px 20px minmax(0,1fr) auto 28px;gap:10px;align-items:center;min-height:46px;padding:6px 16px;border-top:1px solid var(--ss-line)}
+html .ls-grip{min-width:0;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);letter-spacing:-2px;font-size:13px;cursor:grab}
+.ls-item>.ls-num{font-size:12px;color:var(--muted)}.ls-item b{font-weight:600;font-size:13.5px}.ls-item small{display:block;color:var(--muted);font-size:12px}
+.ls-item.now{background:color-mix(in srgb,#3ecf8e 7%,var(--panel))}.ls-item.now>.ls-num{color:var(--ok)}
+.ls-sec{display:flex;align-items:center;gap:4px}
+.ls-sec .ss-step>input{width:46px}
+.ls-add{display:flex;gap:10px;align-items:center;padding:8px 16px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+html .ls-add select{min-height:28px;width:auto;padding:0 26px 0 10px;border-radius:7px;font-size:12.5px}
+html .ls-fold{display:flex;align-items:center;gap:8px;margin:14px 2px 8px;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);font:600 12.5px "Segoe UI",system-ui,sans-serif;text-align:left;cursor:pointer}
+.ls-fold::before{content:'';width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg)}.ls-fold[aria-expanded=true]::before{transform:rotate(45deg)}
+.ls-foot{margin-top:12px}
+@container (max-width:560px){html .lsm .ss-row{grid-template-columns:minmax(0,1fr)}.lsm .ss-ctl{justify-content:flex-start;flex-wrap:wrap}.ls-item{grid-template-columns:18px 20px minmax(0,1fr) 28px}.ls-item>.ls-sec{grid-column:3;grid-row:2}}
+/* no screens yet */
+.ls-empty{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:22px;align-items:center;margin-top:16px;padding:22px 24px;border:1px dashed var(--line);border-radius:14px;background:var(--panel)}
+.ls-empty h3{margin:10px 0 6px;font:italic 700 24px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.ls-empty ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:4px;font-size:13.5px;color:var(--muted)}.ls-empty li::before{content:'✓';margin-right:8px;color:var(--ok);font-weight:700}
+@container (max-width:760px){.ls-empty{grid-template-columns:minmax(0,1fr)}}
+/* the small windows */
+dialog.ls-dlg{width:min(440px,calc(100vw - 32px));max-width:none;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--ink);box-shadow:0 12px 34px rgba(0,0,0,.45)}
+dialog.ls-dlg[open]{display:grid;gap:10px}
+dialog.ls-dlg.wide{width:min(1280px,calc(100vw - 48px))}
+dialog.ls-dlg::backdrop{background:rgba(0,0,0,.5)}
+.ls-dlg .ls-btns{justify-content:flex-end}
+html .ls-opt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 12px;align-items:center;height:auto;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:none;color:var(--ink);text-align:left;white-space:normal;cursor:pointer}
+html .ls-opt:is(:hover,:focus-visible){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.ls-opt>i{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+.ls-opt b{font-weight:600;font-size:14px}.ls-opt span{font-size:12.5px;font-weight:400;color:var(--muted)}
+.ls-pair{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}.ls-pair>div{display:grid;gap:8px;justify-items:center}
+/* the network */
+.ls-net{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}
+@container (max-width:760px){.ls-net{grid-template-columns:minmax(0,1fr)}}
+.ls-qrbox{display:grid;gap:10px;justify-items:center;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
+.ls-qrbox small{font-size:12px;color:var(--muted)}
+.ls-qrimg{width:170px;height:170px;padding:10px;border-radius:10px;background:#fff}.ls-qrimg svg{display:block;width:100%;height:100%}
+.ls-qroff{display:grid;place-items:center;width:170px;height:120px;border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel));color:var(--muted)}
+.ls-addr{font:600 15px 'SF Roboto Mono',Consolas,monospace}
+.ls-share{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:4px 0 0;padding-top:12px;border-top:1px solid var(--ss-line);font-size:13px}
+.ls-net-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.ls-net-cols .ss-gh:first-child{margin-top:0}
+@container (max-width:980px){.ls-net-cols{grid-template-columns:minmax(0,1fr)}}
+.ls-tile{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:2px 12px;align-items:center;margin:0;padding:9px 12px;border-top:1px solid var(--ss-line);cursor:pointer}
+.ls-tile>svg{grid-row:1/3;width:36px;height:36px;padding:9px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--accent-text,var(--accent))}
+.ls-tile.dir>svg{background:var(--accent-fill,var(--accent));color:#fff}
+.ls-tile b{font-weight:600;font-size:13.5px}.ls-tile span{font-size:12px;color:var(--muted)}.ls-tile .ss-switch{grid-row:1/3;grid-column:3}
+.ls-dots{letter-spacing:3px}
+.ls-dev{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--ss-line);font-size:13px}.ls-dev:first-child{border-top:0}
+.ls-dev svg{color:var(--muted)}.ls-dev small{display:block;color:var(--muted);font-size:11.5px}.ls-dev .ls-num{font-size:12px;color:var(--muted)}
+.ls-nobody{margin:0;padding:14px 16px;font-size:13px}
+.ls-anycar{margin:8px 4px 0;font-size:13px;line-height:1.4}
+
+/* ---- the LIVE SCREENS button of the main bar ---- */
+html body.app-shell>header>#tabs .mb-right>.tab.onair em{padding:1px 6px;border-radius:5px;background:rgba(0,0,0,.22);font:600 11px 'SF Roboto Mono',Consolas,monospace;letter-spacing:0}
+html body.app-shell>header>#tabs .mb-right>.tab.onair.off em{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+html body.app-shell>header>#tabs .mb-right>.tab.onair[aria-current]{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}
+
+/* ---- on a phone ---- */
+body.lp-body{overflow-y:auto}
+body.lp-body>#view{max-width:none;margin:0;padding:0}
+.lp{display:grid;gap:10px;max-width:640px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 28px;font-size:13px}
+.lp [data-part=body]{display:grid;gap:10px;min-width:0}.lp [data-part=body]>*{min-width:0}
+.lp:has(.lp-hall){max-width:none}
+.lp :is(h2,p,section){margin:0}.lp section{padding:0;box-shadow:none}
+.lp-hall{width:100%;aspect-ratio:16/9;max-height:calc(100vh - 90px)}
+.lp-lost{margin:0;padding:8px 12px;border-radius:10px;background:#f2b705;color:#1d1600;font-weight:600}.lp-lost[hidden]{display:none}
+.lp-empty{padding:34px 18px;border:1px dashed var(--line);border-radius:14px;background:var(--panel);text-align:center}.lp-empty b{font:italic 700 24px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-empty p{margin-top:6px;color:var(--muted)}
+.lp-st{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:7px;background:var(--sc);color:#fff;font:italic 700 16px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.lp-st.sm{width:20px;height:20px;border-radius:5px;font-size:13px}.lp-st.lg{width:36px;height:36px;border-radius:9px;font-size:23px}
+.lp-no{display:inline-grid;place-items:center;flex:none;min-width:30px;height:24px;padding:0 5px;border-radius:5px;background:#f4f2ec;box-shadow:inset 0 0 0 1.5px #14171c;color:#14171c;font:italic 700 17px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}
+.lp-cls{display:inline-flex;align-items:center;gap:5px;padding:0 6px;border:1px solid color-mix(in srgb,var(--kc) 60%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--kc) 16%,var(--panel));color:var(--ink);font:600 10px "Segoe UI",system-ui,sans-serif;white-space:nowrap}.lp-cls::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--kc)}
+.lp-run{font-variant-numeric:tabular-nums}
+.lp-hint{font-size:12.5px;line-height:1.45;color:var(--muted)}.lp-say{font-size:14px;color:var(--muted)}.lp-none{padding:14px;color:var(--muted)}
+/* the bar */
+.lp-bar{display:flex;align-items:center;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.lp-bar>div{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lp-bar b{font:italic 700 19px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-bar div>span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lp-bar i{font-style:normal;font-variant-numeric:tabular-nums}
+.lp-bar.dir{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+html .lp-bar .btn{min-height:36px;padding:0 10px 0 6px;gap:2px}
+/* the desk */
+.lp .lp-air{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 24%,var(--panel)),var(--panel) 65%)}
+.lp-airtag{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 11px;border-radius:7px;background:var(--accent-fill,var(--accent));color:#fff;font:italic 700 14px 'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.lp-airtag i{width:8px;height:8px;border-radius:50%;background:#fff;animation:mb-pulse 1.2s infinite}
+.lp-air strong{display:block;font:italic 700 20px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-air div>span{font-size:11.5px;color:var(--muted)}
+html .lp .lp-gh{display:flex;align-items:baseline;gap:8px;margin:4px 2px 0;font:italic 700 16px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-gh small{font:400 11.5px "Segoe UI",system-ui,sans-serif;text-transform:none;color:var(--muted)}
+html .lp-tile{display:grid;grid-template-columns:38px minmax(0,1fr) 12px;gap:2px 11px;align-items:center;width:100%;height:auto;margin:0;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--panel);box-shadow:none;color:var(--ink);text-align:left;white-space:normal;cursor:pointer}
+.lp-tile>svg{grid-row:1/3;width:38px;height:38px;padding:9px;border-radius:10px;background:color-mix(in srgb,var(--accent) 13%,var(--panel));color:var(--accent-text,var(--accent))}
+.lp-tile.gold>svg{background:color-mix(in srgb,#f2b705 16%,var(--panel));color:var(--warn)}.lp-tile.dir>svg{background:var(--accent-fill,var(--accent));color:#fff}
+.lp-tile b{font:italic 700 17px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-tile span{font-size:11.5px;font-weight:400;color:var(--muted)}
+.lp-tile i{grid-column:3;grid-row:1/3;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg)}
+html .lp-tile.me{border-color:color-mix(in srgb,#f2b705 55%,var(--line));background:color-mix(in srgb,#f2b705 8%,var(--panel))}
+/* my car */
+.lp-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+html .lp-pick button{display:flex;align-items:center;gap:9px;min-height:52px;height:auto;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:none;color:var(--ink);font-size:13px;text-align:left;white-space:normal;cursor:pointer}.lp-pick span{min-width:0}.lp-pick small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.lp .lp-news{--n:#4c9aff;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--n) 55%,var(--line));border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--n) 18%,var(--panel)),var(--panel) 70%)}
+.lp-news:is(.call,.done){--n:#f2b705}
+.lp-news .k{display:flex;align-items:center;gap:8px;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--n) 75%,var(--ink))}.lp-news .k i{width:9px;height:9px;border-radius:50%;background:var(--n);animation:mb-pulse 1.2s infinite}
+html .lp .lp-news h2{display:flex;align-items:center;gap:10px;font:italic 700 27px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-news h2 .lp-run{margin-left:auto;font:600 24px 'SF Roboto Mono',Consolas,monospace}.lp-news p{font-size:12.5px;color:var(--muted)}
+.lp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lp-facts div{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));min-width:0}
+.lp-facts small{display:block;font:600 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-facts b{font:italic 700 24px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif}.lp-facts b.t{font:600 18px/1.4 'SF Roboto Mono',Consolas,monospace}.lp-facts em{display:block;min-height:15px;font:500 11px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}
+.lp .lp-card,.lp .lp-next{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.lp-sh{display:flex;justify-content:space-between;padding:7px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel));font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lp-tc{display:grid;grid-template-columns:24px minmax(0,1fr) auto 36px;gap:10px;align-items:center;min-height:44px;padding:5px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}.lp-tc:last-child{border-bottom:0}
+.lp-tc>b{font:600 16px 'SF Roboto Mono',Consolas,monospace;text-align:right}.lp-tc .p{font:italic 700 15px 'SF Barlow Condensed','Bahnschrift',sans-serif;color:var(--muted);text-align:right}.lp-tc .w{color:var(--best-t)}
+.lp-tc small{display:block;font-size:11px;color:var(--muted)}.lp-tc.nx{background:color-mix(in srgb,#f2b705 9%,var(--panel))}.lp-tc.nx>b{color:var(--muted)}
+.lp-tc.tot{background:color-mix(in srgb,var(--ink) 5%,var(--panel))}.lp-tc.tot strong{font:italic 700 16px 'SF Barlow Condensed','Bahnschrift',sans-serif}.lp-tc.tot>b{font-size:19px}
+.lp-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.lp-sw small{display:block;color:var(--muted);font-size:11.5px}
+html .lp-link{justify-self:center;min-height:40px;border:0;background:none;box-shadow:none;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* lists */
+.lp-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px}
+html .lp-chips button{flex:none;min-height:34px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:none;color:var(--ink);font:400 12.5px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+html .lp-chips button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel));font-weight:600}
+.lp-row{display:grid;grid-template-columns:26px 32px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:48px;padding:5px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}.lp-row:last-child{border-bottom:0}
+.lp-row .p{font:italic 700 17px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-align:right}.lp-row:is(.p1,.pod1) .p{color:#d4a400}.lp-row.pod2 .p{color:#a9b3c1}.lp-row.pod3 .p{color:#c07a3e}
+.lp-row b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lp-row div>small{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.lp-row .t{font:600 15px 'SF Roboto Mono',Consolas,monospace;text-align:right}.lp-row .t small{display:block;font:500 11px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}.lp-row .t.w{color:var(--best-t)}
+.lp-row.me{background:color-mix(in srgb,var(--accent) 9%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.lp-mx{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow-x:auto}
+.lp-mx table{width:100%;margin:0;border-collapse:collapse}
+html .lp-mx :is(th,td){padding:7px 8px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);background:none;text-align:right;white-space:nowrap}
+html .lp-mx th{background:color-mix(in srgb,var(--ink) 4%,var(--panel));font:600 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+html .lp-mx td{font:500 13px 'SF Roboto Mono',Consolas,monospace}
+html .lp-mx :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--panel);text-align:left}html .lp-mx td:first-child{font:400 12.5px "Segoe UI",system-ui,sans-serif}
+html .lp-mx td.w{color:var(--best-t);font-weight:700}html .lp-mx td.mt{color:var(--red)}html .lp-mx td.nx{color:var(--muted)}html .lp-mx tr.me td{background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+/* a stage */
+.lp .lp-next{border-top:3px solid var(--sc)}.lp-next:empty{display:none}
+.lp-next>header{display:flex;align-items:center;gap:8px;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:none}.lp-next>header b{font:italic 700 17px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-next .ls-pill{margin-left:auto}
+.lp-q{display:grid;grid-template-columns:42px 32px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:36px;padding:5px 12px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:12.5px}header+.lp-q{border-top:0}
+.lp-q small{font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.lp-q .r{font:500 12px 'SF Roboto Mono',Consolas,monospace;color:var(--muted)}.lp-q.me{background:color-mix(in srgb,#f2b705 10%,var(--panel));font-weight:600}
+.lp-clock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px}.lp-clock>div{display:flex;align-items:center;gap:9px;min-width:0}.lp-clock small{display:block;font-size:11px;color:var(--muted)}
+.lp-clock strong{font:italic 700 20px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;text-align:right}.lp-clock strong.d{font:600 24px 'SF Roboto Mono',Consolas,monospace}.lp-clock em{grid-column:1/-1;font:500 11.5px 'SF Roboto Mono',Consolas,monospace;color:var(--muted);text-align:right}.lp-clock em:empty{display:none}
+.big .lp-clock{grid-template-columns:minmax(0,1fr)}.big .lp-clock strong{text-align:center;font-size:36px;padding:6px 0}.big .lp-clock strong.d{font-size:52px}.big .lp-clock em{text-align:center;font-size:14px}
+.lp-lamps{display:inline-flex;gap:6px}.lp-lamps i{width:18px;height:18px;border-radius:50%;background:#2a1414;box-shadow:inset 0 0 0 1.5px #3a1d1d}.big .lp-lamps i{width:34px;height:34px}
+.lp-lamps{--l:#ff2d2d}.lp-lamps.green{--l:#2bd94a}.lp-lamps.amber{--l:#f2b705}
+.lp-lamps.n1 i:nth-child(-n+1),.lp-lamps.n2 i:nth-child(-n+2),.lp-lamps.n3 i:nth-child(-n+3),.lp-lamps.n4 i:nth-child(-n+4),.lp-lamps.n5 i{background:var(--l);box-shadow:0 0 .6em var(--l)}
+.lp-pts{display:flex;gap:6px;overflow-x:auto;padding:0 12px 12px}.lp-pts>div{flex:1 0 74px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,var(--panel))}.lp-pts small{display:block;font:600 9.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.lp-pts b{font:600 15px 'SF Roboto Mono',Consolas,monospace}.lp-pts em{display:block;min-height:14px;font:500 11px 'SF Roboto Mono',Consolas,monospace}.lp-pts .up{color:var(--red)}.lp-pts .dn{color:var(--ok)}.lp-pts .run{outline:1px dashed var(--sc)}
+.lp .lp-rules{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px;line-height:1.55}
+/* the Director */
+.lp .lp-lock{display:grid;gap:12px;justify-items:center;padding:26px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:center}.lp-lock>svg{width:44px;height:44px;padding:10px;border-radius:12px;background:var(--accent-fill,var(--accent));color:#fff}
+html .lp-lock h2{font:italic 700 24px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}.lp-lock p{color:var(--muted)}html .lp-lock input{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px;text-align:center;font:500 20px 'SF Roboto Mono',Consolas,monospace}
+.lp-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}html .lp-keys button{min-height:50px;border:0;border-radius:10px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));box-shadow:none;color:var(--ink);font:500 20px 'SF Roboto Mono',Consolas,monospace;cursor:pointer}html .lp-keys .go{background:var(--accent-fill,var(--accent));color:#fff;font:600 14px "Segoe UI",system-ui,sans-serif}
+.lp .lp-err:empty{display:none}.lp .lp-err{color:var(--red)}
+.lp-stages{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(62px,1fr);gap:6px;overflow-x:auto;padding:3px}
+html .lp-stages button{display:grid;gap:3px;justify-items:center;min-height:56px;padding:6px 2px;border:0;border-radius:10px;background:color-mix(in srgb,var(--sc) 24%,var(--panel));box-shadow:none;color:var(--ink);cursor:pointer}.lp-stages b{font:italic 700 20px/1 'SF Barlow Condensed','Bahnschrift',sans-serif}.lp-stages small{font:600 9.5px "Segoe UI",system-ui,sans-serif;white-space:nowrap}
+html .lp-stages button[aria-pressed=true]{background:var(--sc);color:#fff;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.lp-caps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html .lp-caps button{min-height:54px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));box-shadow:none;color:var(--ink);font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+html .lp-caps button.act{border-color:var(--accent-fill,var(--accent));background:var(--accent-fill,var(--accent));color:#fff}html .lp-caps button:disabled{opacity:.4;cursor:default}
+.lp .lp-msg{min-height:20px;text-align:center;color:var(--muted)}.lp-msg.bad{color:var(--red);font-weight:600}
+dialog.lp-sheet{width:min(440px,calc(100vw - 24px));max-width:none;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}dialog.lp-sheet::backdrop{background:rgba(0,0,0,.55)}
+.lp-sheet form{display:grid;gap:12px}.lp-sheet :is(h2,p){margin:0}html .lp-sheet h2{font:italic 700 22px 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase}
+.lp-sheet label{display:grid;gap:5px;margin:0;font-size:12.5px;color:var(--muted)}html .lp-sheet :is(input:not([type=radio]),select){width:100%;min-height:46px;font-size:16px}
+.lp-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}html .lp-seg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:14px}
+.lp-why{display:flex;flex-wrap:wrap;gap:6px}html .lp-why button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);box-shadow:none;color:var(--ink);font-size:12.5px;cursor:pointer}
+.lp-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}html .lp-two .btn{min-height:46px;justify-content:center}
+:is(.lsm,.lp,.lp-sheet,.ls-dlg) :is(button,input,select,[tabindex]):focus-visible{outline:3px solid #4c9aff;outline-offset:2px}

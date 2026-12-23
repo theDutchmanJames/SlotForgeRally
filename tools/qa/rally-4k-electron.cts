@@ -18,7 +18,7 @@ app.commandLine.appendSwitch('force-device-scale-factor', '1');
 const index = fs.readFileSync(path.join(renderer, 'index.html'), 'utf8'),
   scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]),
   css = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-const need = [...scripts.slice(scripts.indexOf('levers.js') < 0 ? 0 : scripts.indexOf('levers.js'), scripts.indexOf('canvas.js') + 1), ...scripts.filter(s => /^(rally\/|rally[a-z]+\.js|stagebinding|layouts\/)/.test(s) && !/rallyeditor|rallylink|rallysim/.test(s))]; // prettier-ignore
+const need = [...scripts.slice(scripts.indexOf('levers.js') < 0 ? 0 : scripts.indexOf('levers.js'), scripts.indexOf('canvas.js') + 1), ...scripts.filter(s => /^(rally\/|rally[a-z]+\.js|gameart|gamewidgets|stagebinding|layouts\/)/.test(s) && !/rallyeditor|rallylink|rallysim/.test(s))]; // prettier-ignore
 const page = path.join(data, 'page.html');
 fs.writeFileSync(
   page,
