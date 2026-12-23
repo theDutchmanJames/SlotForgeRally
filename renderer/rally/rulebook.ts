@@ -273,6 +273,7 @@ const RallyRulebookLib = (function (root: any) {
     ['clock', '2:00.50'],
     ['seconds', '120.50']
   ]);
+  int('timing.clockFromMin', 'Stage times as minutes and seconds from', 10, 1, 60, { unit: 'min' });
   pick(
     'timing.splits',
     'Splits shown',
@@ -320,6 +321,11 @@ const RallyRulebookLib = (function (root: any) {
   bool('groups.autoAdvance', 'The next slot starts by itself', false);
   int('groups.perCarSec', 'Planned time per car', 195, 30, 900, { unit: 's' });
   int('groups.lateWarnMin', 'Warn when a group is late by', 2, 0, 30, { unit: 'min' });
+  pick('groups.marshals', 'Who marshals', 'ownGroup', [
+    ['ownGroup', 'The driver of the group who just ran'],
+    ['freeGroup', 'A group without a stage'],
+    ['none', 'Not shown']
+  ]);
   // Results & ties
   add('results.tieBreaks', 'Ties are decided by', 'enums', ['stage1', 'shared'], {
     endsWith: 'shared',
@@ -419,6 +425,11 @@ const RallyRulebookLib = (function (root: any) {
     ['exclusion', 'Exclusion']
   ]);
   dec('penalties.wrongConfigSec', 'Wrong configuration penalty', 30, 0, 300, { unit: 's' });
+  pick('penalties.wrongConfigFor', 'Wrong configuration counts for', 'standard', [
+    ['standard', 'Every stage since the last check, seconds once'],
+    ['every', 'Every stage since the last check, seconds on each'],
+    ['last', 'Only the last stage driven']
+  ]);
   add('penalties.own', 'Own penalties and bonuses', 'custom', [], { fix: listOf(ownPenaltyFix) });
   add('penalties.plugin', 'Stage rules from a plugin', 'custom', null, { fix: Ruling.fix });
   // Side awards
@@ -503,6 +514,7 @@ const RallyRulebookLib = (function (root: any) {
     ['inTime', 'Automatic, within the time'],
     ['skip', 'No service']
   ]);
+  int(g('service.keepTyresPct'), 'Automatic service keeps tyres under', 50, 0, 100, { unit: '% wear' });
   for (const [k, label, def] of [
     ['tyres', 'New tyres', 4],
     ['fuel', 'Refuel', 3],
@@ -869,7 +881,12 @@ const RallyRulebookLib = (function (root: any) {
             (gr.mode === 'free'
               ? 'A group may take any free stage it has not run yet.'
               : `Each group has ${gr.slotMin} minutes on a stage, then moves on to the next one${gr.mode === 'fixed' ? ', all in the same order' : ''}.`) +
-            (gr.runOrder === 'turns' ? ' Who goes first changes every stage.' : '')
+            (gr.runOrder === 'turns' ? ' Who goes first changes every stage.' : '') +
+            {
+              ownGroup: ' After your run you marshal for the next car; the last driver of the group does it for the first.',
+              freeGroup: ' A group that has no stage in a slot marshals; when there are too few, the driver who just ran does it.',
+              none: ''
+            }[gr.marshals]
     );
     // Results & ties
     const ties = cfg.results.tieBreaks.filter(x => x !== 'shared').map(x => field('results.tieBreaks')!.options!.find(o => o[0] === x)![1]);
@@ -887,10 +904,15 @@ const RallyRulebookLib = (function (root: any) {
         (e.perDriver ? `, ${e.perDriver} in all.` : '.')
     );
     // Penalties
-    const p = cfg.penalties;
+    const p = cfg.penalties,
+      SINCE = 'on every stage since the last check that passed (since the start of the rally when it never passed one)';
     out.push(
       `Late to the line after two calls: +${trim(p.lateToLineSec)} s. A wrong car configuration ` +
-        { seconds: `costs +${trim(p.wrongConfigSec)} s.`, maxTime: 'counts as max time.', exclusion: 'means exclusion.' }[p.wrongConfig] +
+        {
+          seconds: `costs +${trim(p.wrongConfigSec)} s${p.wrongConfigFor === 'every' ? ' ' + SINCE : ', once, on the last stage driven'}.`,
+          maxTime: `counts as max time ${p.wrongConfigFor === 'last' ? 'on the last stage driven' : SINCE}.`,
+          exclusion: 'means exclusion.'
+        }[p.wrongConfig] +
         (p.plugin?.plan.stage.length
           ? ` The plugin ${p.plugin.name} can change a stage time: ${list(p.plugin.plan.stage.map(x => x.reason.toLowerCase()))}.`
           : '')
@@ -939,6 +961,9 @@ const RallyRulebookLib = (function (root: any) {
             inMode('clock').length ? `Added to your time: ${list(inMode('clock'))}.` : '',
             inMode('show').length ? `Only shown, never added: ${list(inMode('show'))}.` : '',
             cfg.game.service.mode === 'off' ? '' : nobody[cfg.game.service.nobodyChooses],
+            cfg.game.service.mode !== 'off' && cfg.game.tyres.mode !== 'off' && cfg.game.service.nobodyChooses !== 'skip'
+              ? `Tyres with less than ${cfg.game.service.keepTyresPct} % wear then stay on.`
+              : '',
             cfg.game.luck.random ? 'Random events can happen.' : 'There are no random events.'
           ]
             .filter(Boolean)

@@ -366,7 +366,7 @@ const RallyWidgetsLib = (function (root: any) {
   const LIVE: Record<string, (f: Frame, s: Stage | null, now: number, arg: string) => string> = {
     clock: (f, s, now, dp) => minus(U.fmtStage(F.clockUs(s!, now), { ...f.timing, ...(dp ? { dp: Number(dp) } : {}) })),
     left: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
-    left1: (_f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { dp: 1 }),
+    left1: (f, s, now) => U.fmtStage(F.leftUs(s!, now) ?? s!.maxUs, { ...f.timing, dp: 1 }),
     leftm: (f, s, now) => U.fmtTotal(F.leftUs(s!, now) ?? s!.maxUs, f.timing),
     lap: (f, s, now) => U.fmtStage(s!.run?.lapStartUs == null ? null : Math.max(0, now - s!.run.lapStartUs), f.timing),
     slot: (f, _s, now) => toGo(F.wallAt(f, now), f.slot?.endWall),

@@ -14,7 +14,13 @@ const HwDetectLib = (function (root: any) {
     0x1a86: ['CH340 USB serial', null, 'Many Arduino Nano and Uno boards use this chip.'],
     0x0403: ['FTDI USB serial', null, ''],
     0x067b: ['Prolific USB serial', null, ''],
-    0x10c4: ['Silicon Labs USB serial', null, '']
+    0x10c4: ['Silicon Labs USB serial', null, ''],
+    // (Espressif, by the esp32 core of the Arduino IDE: boards.txt, "ESP32 Family Device")
+    0x303a: [
+      'ESP32 with its own USB',
+      null,
+      'The SlotForge Rally sketch needs a classic ESP32 (DevKit, WROOM-32). A model with its own USB cannot run it.'
+    ]
   };
   const NAMES: Record<string, string> = {
     trackmate: 'Trackmate Interface',

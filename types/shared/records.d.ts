@@ -642,6 +642,8 @@ declare namespace SF {
     "timing.totals"?: unknown;
     /** Long totals show as */
     "timing.longTimes"?: unknown;
+    /** Stage times as minutes and seconds from */
+    "timing.clockFromMin"?: unknown;
     /** Splits shown */
     "timing.splits"?: unknown;
     /** Ignore a second pulse within */
@@ -674,6 +676,8 @@ declare namespace SF {
     "groups.perCarSec"?: unknown;
     /** Warn when a group is late by */
     "groups.lateWarnMin"?: unknown;
+    /** Who marshals */
+    "groups.marshals"?: unknown;
     /** Ties are decided by */
     "results.tieBreaks"?: unknown;
     /** The result is final after */
@@ -720,6 +724,8 @@ declare namespace SF {
     "penalties.wrongConfig"?: unknown;
     /** Wrong configuration penalty */
     "penalties.wrongConfigSec"?: unknown;
+    /** Wrong configuration counts for */
+    "penalties.wrongConfigFor"?: unknown;
     /** Own penalties and bonuses */
     "penalties.own"?: unknown;
     /** Stage rules from a plugin */
@@ -786,6 +792,8 @@ declare namespace SF {
     "game.service.lateSecPerMin"?: unknown;
     /** Nobody chooses */
     "game.service.nobodyChooses"?: unknown;
+    /** Automatic service keeps tyres under */
+    "game.service.keepTyresPct"?: unknown;
     /** New tyres */
     "game.service.minutes.tyres"?: unknown;
     /** Refuel */

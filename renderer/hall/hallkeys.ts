@@ -1,4 +1,4 @@
-// Hall Control keys (SlotForge Rally): the ten fixed key caps of every Stage Desk, what each of them does in every run state (and which one is the next
+// Hall Control keys (SlotForge Rally): the ten key caps of every Stage Desk, what each of them does in every run state (and which one is the next
 // action), and which key goes where: letters to the focused desk, Ctrl+1…5 choose the desk, F1–F5 are the backup timing keys of their own stage whichever
 // desk has focus. Pure: no page. A cap that cannot be used now is dimmed, never hidden.
 const HallKeysLib = (function (root: any) {
@@ -19,6 +19,40 @@ const HallKeysLib = (function (root: any) {
     ['note', 'M', 'Note'],
     ['type', 'T', 'Type time']
   ];
+
+  // ---- the keys of App Settings › Rally Director ----
+  // (settings.hallKeys: what is not there, or cannot be a key, has its usual key. A key is kept as it is written on the cap: 'C', '7', 'Space')
+  type Settings = SF.Settings | null | undefined;
+  const ACTIONS: readonly [SF.HallKeyId, string, string][] = [...CAPS, ['slot', 'G', 'Next slot'], ['announce', 'A', 'Announce']];
+  const GOOD = /^(?:[A-Z0-9]|Space|Esc|Enter)$/;
+  function keysOf(settings: Settings): Record<SF.HallKeyId, string> {
+    const own = settings?.hallKeys || {},
+      out = {} as Record<SF.HallKeyId, string>,
+      mine = (id: SF.HallKeyId) => typeof own[id] === 'string' && GOOD.test(own[id]);
+    // (two for one key: the first of the list that asked for it keeps it, and the other its usual key, or none when that is taken)
+    for (const [id] of ACTIONS) if (mine(id) && !Object.values(out).includes(own[id])) out[id] = own[id];
+    for (const [id, key] of ACTIONS) out[id] ??= Object.values(out).includes(key) ? '' : key;
+    return out;
+  }
+  const settingsNow = (): Settings => (typeof state !== 'undefined' && state ? state.settings : null);
+  /** the key of an action, for a page that shows it */
+  const keyOf = (id: SF.HallKeyId, settings: Settings = settingsNow()) => keysOf(settings)[id];
+  /** the name of a pressed key as it is kept, '' for one that cannot be chosen */
+  function nameOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
+    const key = String(e.key || ''),
+      digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code || '');
+    if (digit) return digit[1];
+    return key === ' ' ? 'Space' : key === 'Escape' ? 'Esc' : key === 'Enter' ? key : /^[a-z]$/i.test(key) ? key.toUpperCase() : /^\d$/.test(key) ? key : ''; // prettier-ignore
+  }
+  /** whether a key can be the key of an action: '' or why not. stages: the timing keys that are in use */
+  function whyNot(key: string, id: SF.HallKeyId, settings: Settings, stages: readonly Pick<SF.RallyStage, 'stage' | 'id'>[] = []): string {
+    if (!GOOD.test(key)) return 'Choose a letter, a digit, Space, Enter or Esc.';
+    const now = keysOf(settings),
+      other = ACTIONS.find(([x]) => x !== id && now[x] === key);
+    if (other) return `${key} is the key of ${other[2]}. Give that another key first.`;
+    const s = stages.find(x => Keys().keyOf(x, settings) === key);
+    return s ? `${key} is the timing key of stage ${s.stage}.` : '';
+  }
 
   // what a cap does in this state; null: nothing
   function doesNow(id: SF.HallCapId, d: View): SF.HallDo | null {
@@ -88,31 +122,16 @@ const HallKeysLib = (function (root: any) {
     return label;
   }
   // the ten caps of a desk, always in the same order; flying: the stage has a flying start, so there is nothing to start by hand
-  function caps(d: View, flying = false): SF.HallCap[] {
-    const act = nextCap(d);
-    return CAPS.map(([id, key, label]) => {
+  function caps(d: View, flying = false, settings: Settings = settingsNow()): SF.HallCap[] {
+    const act = nextCap(d),
+      keys = keysOf(settings);
+    return CAPS.map(([id, , label]) => {
       const does = doesNow(id, d);
-      return { id, key, label: labelOf(id, label, d, flying), enabled: !!does, act: id === act && !!does, does };
+      return { id, key: keys[id], label: labelOf(id, label, d, flying), enabled: !!does, act: id === act && !!does, does };
     });
   }
 
   type Ev = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'> & { repeat?: boolean };
-  const LETTERS: Record<string, SF.HallKeyHit> = {
-    c: { on: 'desk', cap: 'call' },
-    p: { on: 'desk', cap: 'practice' },
-    ' ': { on: 'desk', cap: 'start' },
-    escape: { on: 'desk', cap: 'stop' },
-    b: { on: 'desk', cap: 'max' },
-    enter: { on: 'desk', cap: 'accept' },
-    r: { on: 'desk', cap: 'rerun' },
-    n: { on: 'desk', cap: 'next' },
-    m: { on: 'desk', cap: 'note' },
-    t: { on: 'desk', cap: 'type' },
-    g: { on: 'hall', what: 'slot' },
-    a: { on: 'hall', what: 'announce' },
-    f11: { on: 'hall', what: 'screen' },
-    tab: { on: 'nextDesk' }
-  };
   // Where a key goes, or null when Hall Control does nothing with it. `stages`: how many desks there are. `busy`: a field or a window has the keys, so
   // only the backup timing keys and the hall stop count.
   // The keys of the stages are the ones of the settings (keyboarddevice.ts); without the stages themselves F1 to F5.
@@ -135,11 +154,18 @@ const HallKeysLib = (function (root: any) {
       const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || '')?.[1] ?? (/^[1-9]$/.test(key) ? key : '');
       return n && !e.shiftKey && Number(n) <= stages ? { on: 'focus', stage: Number(n) } : null;
     }
-    if (e.shiftKey) return key === 'c' ? { on: 'pickCar' } : null;
-    return LETTERS[key] || null;
+    if (key === 'f11') return e.shiftKey ? null : { on: 'hall', what: 'screen' };
+    if (key === 'tab') return e.shiftKey ? null : { on: 'nextDesk' };
+    const name = nameOf(e),
+      keys = keysOf(own?.settings),
+      id = name ? ACTIONS.find(([x]) => keys[x] === name)?.[0] : undefined;
+    if (!id) return null;
+    // (Shift with the key of Call car: choose which car)
+    if (e.shiftKey) return id === 'call' ? { on: 'pickCar' } : null;
+    return id === 'slot' || id === 'announce' ? { on: 'hall', what: id } : { on: 'desk', cap: id };
   }
 
-  const api = { CAPS, caps, read };
+  const api = { CAPS, ACTIONS, caps, read, keysOf, keyOf, nameOf, whyNot };
   root.HallKeys = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

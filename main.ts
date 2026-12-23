@@ -604,7 +604,11 @@ function createLiveScreens() {
       guardWindow(w);
       return w;
     },
-    load: (w: Electron.BrowserWindow, hash: string) => void w.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash }),
+    // (a window that is closed while it loads gives an error here: livewindows.ts watches whether the page arrives)
+    load: (w: Electron.BrowserWindow, hash: string) =>
+      void w
+        .loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash })
+        .catch((e: Error) => w.isDestroyed() || console.error('Live screen:', e)),
     makeLabel(o: Electron.Rectangle, html: string) {
       const w = new BrowserWindow({ ...o, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false } }); // prettier-ignore
       w.setAlwaysOnTop(true, 'screen-saver');
@@ -788,6 +792,9 @@ function registerPluginHandlers() {
 // reading and writing the database
 function registerDatabaseHandlers() {
   ipcMain.handle('voices:report', () => require('./voicereport').collect()); // what this computer offers for text to speech (Audio Settings > Voice report)
+  const voiceFile = require('./voicefile').create(); // the computer voice for a speaker that is not the one Windows uses
+  ipcMain.handle('voices:file', (_e: unknown, q: unknown) => voiceFile.say(q as never));
+  app.on('will-quit', () => voiceFile.stop());
   ipcMain.handle('db:path', () => sqliteRuntime?.file || db!.file);
   ipcMain.handle('storage:status', async () => ({
     backend: sqliteRuntime ? 'sqlite' : 'json',

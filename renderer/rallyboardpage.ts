@@ -82,6 +82,7 @@ const RallyBoardPage = (() => {
       changed,
       stages,
       places,
+      lanes: Object.fromEntries(Object.keys(places).flatMap(n => (b.laneAt(id, Number(n)) ? [[n, b.laneAt(id, Number(n))!]] : []))),
       elsewhere,
       sketch: L ? L.sketch() : { ...RallyLink.sketchState(null, []), fw: saved.fw || '' },
       clock: ms => StageHw.clock(ms + wall(), 3),
@@ -321,8 +322,9 @@ const RallyBoardPage = (() => {
     // ---- find the sensors
     if (x.rbFstage) {
       const p = B.places(id),
-        at = Object.keys(p).find(n => p[Number(n)] === x.rbFstage);
-      if (at) return edit(B.draftOf(id), { slot: Number(at), stage: '' });
+        at = Object.keys(p).filter(n => p[Number(n)] === x.rbFstage);
+      for (const n of at) edit(B.draftOf(id), { slot: Number(n), stage: '' });
+      if (at.length) return;
       const slot = freeSlot();
       if (!slot) return Dialog.alert(`${B.nameOf(id)} has ${B.draftOf(id).slots.length} stage slots, and all are used.`, { title: 'No slot left' }); // prettier-ignore
       return (await placeOk(x.rbFstage)) ? edit(B.draftOf(id), { slot, stage: x.rbFstage }) : undefined;
@@ -338,8 +340,14 @@ const RallyBoardPage = (() => {
           .flatMap(slot => {
             const s = B.stageOn(id, slot);
             if (!s) return [];
-            const roles = StageSources.beams(s).map(r => RallyPins.boardRole(r)).filter(r => r !== null); // prettier-ignore
-            return [{ slot, name: s.name, roles: lay.slots[slot - 1].inputs.marshal ? [...roles, 'marshal' as const] : roles }];
+            const roles = B.laneAt(id, slot) ? ['lap1' as const] : StageSources.beams(s).map(r => RallyPins.boardRole(r)).filter(r => r !== null); // prettier-ignore
+            return [
+              {
+                slot,
+                name: s.name + (B.laneAt(id, slot) ? ` lane ${B.laneAt(id, slot)}` : ''),
+                roles: lay.slots[slot - 1].inputs.marshal ? [...roles, 'marshal' as const] : roles
+              }
+            ];
           }),
         performance.now()
       );

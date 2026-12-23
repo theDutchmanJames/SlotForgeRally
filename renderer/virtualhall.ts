@@ -36,27 +36,35 @@ const VirtualHallLib = (function (root: any) {
       seed = o.seed ?? 1,
       flying = cfg.run.startType === 'flying',
       pace = new Map(Sim.cars((o.entries || []) as { entryId: string }[], seed).map(c => [c.entryId, c])),
+      // (two cars at once: a board and a desk for each lane)
       board = Board.create({ id: ID, stages: [n], seed, ...o.noise }),
+      board2 = Board.create({ id: ID + ':2', stages: [n], seed, ...o.noise }),
+      boardOf = (lane?: number) => (lane === 2 ? board2 : board),
       queue: { atUs: number; go: () => void }[] = [];
-    let now: SF.DeviceDeskHint | null = null,
-      count = 0;
+    const desks = new Map<number, SF.DeviceDeskHint>();
+    let count = 0;
     const at = (atUs: number, go: () => void) => void queue.push({ atUs, go });
-    function reply(r: SF.RallySimReply) {
+    function reply(r: SF.RallySimReply, lane?: SF.RallyLane) {
       for (const x of r.signals)
         at(x.atUs, () => {
-          if (!x.crossing) return sink.status(x.status!);
+          if (!x.crossing) return sink.status({ ...x.status!, ...(lane ? { lane } : {}) });
           ctx.seen({ role: x.crossing.role as SF.RallyRole, ...(x.crossing.lane ? { lane: x.crossing.lane } : {}) });
           sink.crossing(x.crossing);
         });
-      for (const a of r.alarms) at(a.atUs, () => reply(board.alarm(a)));
+      for (const a of r.alarms) at(a.atUs, () => reply(boardOf(lane).alarm(a), lane));
     }
     // the car of this desk goes through a beam, if it is still its car
     function pass(d: SF.DeviceDeskHint, atUs: number, b: SF.RallyRoleAt, during: SF.RallyDeskState[]) {
       at(atUs, () => {
+        const now = desks.get(d.lane || 0);
         if (!ctx.on() || !now || now.held || now.entryId !== d.entryId || !during.includes(now.state)) return;
         if (now.attempt !== d.attempt && d.state !== 'Ready') return;
-        if (ctx.beam) return ctx.beam(b);
-        reply(board.beam({ stage: n, role: b.role, tUs: atUs, ...(b.lane ? { lane: b.lane } : {}) }, `${d.entryId}|${n}|${count++}`));
+        const lane = d.lane || b.lane;
+        if (ctx.beam) return ctx.beam({ role: b.role, ...(lane ? { lane } : {}) });
+        reply(
+          boardOf(d.lane).beam({ stage: n, role: b.role, tUs: atUs, ...(lane ? { lane } : {}) }, `${d.entryId}|${n}|${count++}`),
+          d.lane
+        );
       });
     }
     // how long the car needs, and its laps or splits
@@ -102,13 +110,13 @@ const VirtualHallLib = (function (root: any) {
     }
     return {
       off() {
-        now = null;
+        desks.clear();
         queue.length = 0;
       },
-      command: (c, nowUs) => (ctx.beam ? undefined : reply(board.command(c, nowUs))),
+      command: (c, nowUs) => (ctx.beam ? undefined : reply(boardOf(c.lane).command(c, nowUs), c.lane)),
       desk(d) {
-        const was = now;
-        now = d;
+        const was = desks.get(d.lane || 0);
+        desks.set(d.lane || 0, d);
         if (!d.entryId) return;
         const fresh = !was || was.state !== d.state || was.attempt !== d.attempt || was.entryId !== d.entryId;
         if (fresh && (d.state === 'Practice' || (d.state === 'Ready' && flying) || (d.state === 'Running' && !flying))) drive(d);

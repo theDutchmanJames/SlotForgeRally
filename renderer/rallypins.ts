@@ -208,6 +208,40 @@ const RallyPinsLib = (function (root: any) {
     }
     return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }
+  // The same for a stage with a car on each lane: lane 1's slot and lane 2's, when each lane has its own.
+  function slotsOf(l: Layout, roles: readonly SF.StageRole[], device: string): { slot: number; lane2?: number } | null {
+    const at = (lane: number) => {
+      const r = roles.find(x => x.device === device && x.role === 'lap' && x.lane === lane);
+      return r && used(l).get(r.input)?.slot;
+    };
+    const a = at(1),
+      b = at(2);
+    if (a && b && a !== b) return { slot: a, lane2: b };
+    const slot = slotOf(l, roles, device);
+    return slot ? { slot } : null;
+  }
+  // a lap line of one lane: what a stage with two cars needs twice
+  const oneLane = (l: Layout, slot: number) => !!l.slots[slot - 1]?.inputs.lap1 && !l.slots[slot - 1].inputs.lap2;
+  // what times a stage with a car on each lane, when lane 1 is on slot a and lane 2 on slot b: lights and power only when both lanes have them
+  function sourceForLanes(l: Layout, a: number, b: number, device: string): Pick<SF.StageSource, 'device' | 'roles' | 'outputs'> {
+    const has = [a, b].map(n => outputsOf(l, n)),
+      buttons = has[0].marshal && has[1].marshal;
+    const of = (slot: number, lane: SF.RallyLane): SF.StageRole[] =>
+      (['lap1', 'marshal'] as const).flatMap(r => {
+        const p = l.slots[slot - 1].inputs[r];
+        if (!p) return [];
+        return [
+          r === 'marshal'
+            ? { role: 'marshal', ...(buttons ? { lane } : {}), device, input: p.pin }
+            : { role: 'lap', lane, device, input: p.pin }
+        ];
+      });
+    return {
+      device,
+      roles: [...of(a, 1), ...of(b, 2)],
+      outputs: { lights: has[0].lights && has[1].lights, power: has[0].power && has[1].power, marshal: has[0].marshal || has[1].marshal }
+    };
+  }
   // what times a stage when it is on this slot
   function sourceFor(l: Layout, slot: number, device: string): Pick<SF.StageSource, 'device' | 'roles' | 'outputs'> {
     const s = l.slots[slot - 1];
@@ -279,7 +313,7 @@ const RallyPinsLib = (function (root: any) {
       return !!p && p !== x.pin;
     });
 
-  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, changes, boardRole, stageRole, inputs, slotOf, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
+  const api = { REDS, isIn, label, span, rows, used, chainOwns, free, problem, setRole, without, change, ready, changes, boardRole, stageRole, inputs, slotOf, slotsOf, oneLane, sourceForLanes, sourceFor, outputsOf, findStart, nextRole, findHit, findAgain, findDone, findUse, findOther }; // prettier-ignore
   root.RallyPins = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

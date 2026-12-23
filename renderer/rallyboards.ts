@@ -4,6 +4,7 @@
 //   const B = RallyBoards.create({ onCrossing, onStatus, onHint });
 //   B.add(link)                         a link for an open port; the board is recognised when it says HELLO
 //   B.setSource(3, { uid, slot: 2 })    stage 3 is timed by slot 2 of that board;  B.setStage(3, setup): how the stage starts and ends
+//                                       (two cars at once: { uid, slot: 2, lane2: 3 }, a slot for each lane, so each has its own lights, relay and max time)
 //   B.command(cmd)                      a command of the engine's desk (SF.RallyDeskCommand) for the stage's board
 //   B.tick()                            at least every 50 ms: keep-alives, silent boards, a countdown for a sketch that has none
 //   const J = RallyBoards.connect(B, hall, { onOutput, other });   the boards and a RallyHall together: see connect()
@@ -22,7 +23,8 @@ const RallyBoardsLib = (function (root: any) {
   // USB chips on Arduinos, their copies and ESP32 boards: a new port with one of these may be a Rally board
   const USB_VENDORS: Record<number, string> = { 0x2341: 'Arduino', 0x2a03: 'Arduino', 0x1a86: 'CH340', 0x10c4: 'CP210x', 0x0403: 'FTDI' };
   const CUT_MARGIN_MS = 200,
-    SILENT_MS = 1500;
+    SILENT_MS = 1500,
+    GO_LATE_MS = 2500; // (a green this much later than planned does not come any more)
 
   // the next free letter for a new board
   const nextLetter = (used: Iterable<string | null>) => {
@@ -123,6 +125,7 @@ const RallyBoardsLib = (function (root: any) {
       byPower: boolean; // armed to begin with the power: its RB is the time
       cutOn: boolean;
       phase: 'idle' | 'armed' | 'countdown' | 'running'; // as far as the app has told the board and heard from it
+      goBy: number; // when the green of the countdown must have been heard (now(); Infinity: no countdown on the board)
       jumpStops: boolean; // the board ends the countdown on a jump by itself
       stopped: boolean; // a marshal stop holds the slot until P 1 or CLR
       lit: boolean; // lamps of the last run may still burn
@@ -159,6 +162,7 @@ const RallyBoardsLib = (function (root: any) {
       byPower: false,
       cutOn: false,
       phase: 'idle',
+      goBy: Infinity,
       jumpStops: false,
       stopped: false,
       lit: false,
@@ -168,9 +172,17 @@ const RallyBoardsLib = (function (root: any) {
     const uidOf = (u: Unit) => (u.link.version ? u.link.version.uid : null);
     const unitOf = (uid: string) => units.find(u => u.link.connected && uidOf(u) === uid);
     const stageOf = (uid: string | null, slot: number) => {
-      for (const [stage, s] of sources) if (uid && s.uid === uid && s.slot === slot) return stage;
+      for (const [stage, s] of sources) if (uid && s.uid === uid && (s.slot === slot || s.lane2 === slot)) return stage;
       return null;
     };
+    // two cars at once with a slot for each lane: whose slot it is, and what the board has to know of one lane (a lap loop of its own)
+    const perLane = (stage: number) => !!setups.get(stage)?.parallel && !!sources.get(stage)?.lane2,
+      laneOf = (stage: number, slot: number): SF.RallyLane | undefined =>
+        perLane(stage) ? (sources.get(stage)!.lane2 === slot ? 2 : 1) : undefined,
+      slotFor = (stage: number, lane?: number) => (lane === 2 && perLane(stage) ? sources.get(stage)!.lane2! : sources.get(stage)!.slot),
+      setupFor = (stage: number): Setup | undefined =>
+        perLane(stage) ? { ...setups.get(stage)!, type: 'lapLoop', parallel: false } : setups.get(stage),
+      wantKey = (stage: number, lane?: number) => stage + (lane ? '/' + lane : '');
     const feeds = (uid: string | null) =>
       [...sources]
         .filter(([, s]) => s.uid === uid)
@@ -222,7 +234,8 @@ const RallyBoardsLib = (function (root: any) {
       if (stage === null || !x) return;
       const source = sourceName(u),
         t = tUs(pcTime(u, e));
-      const status = (kind: SF.RallyBoardStatus['kind']) => sayStatus({ stage, kind, tUs: t, source });
+      const lane = laneOf(stage, e.slot);
+      const status = (kind: SF.RallyBoardStatus['kind']) => sayStatus({ stage, kind, ...(lane ? { lane } : {}), tUs: t, source });
       const pin = 'role' in e ? slotLayout(u, e.slot)?.inputs[e.role]?.pin : slotLayout(u, e.slot)?.inputs.marshal?.pin;
       const cross = (c: Pick<SF.RallyBoardCrossing, 'role' | 'lane'>) =>
         sayCrossing({ stage, ...c, tUs: t, source, ...(pin ? { input: pin } : {}) });
@@ -231,7 +244,9 @@ const RallyBoardsLib = (function (root: any) {
       switch (e.type) {
         case 'pass': {
           appJump(u, stage, x, e, t);
-          cross(roleOf(e.role, (setup && setup.type === 'crossover') || e.role === 'lap2' || !!(lay && lay.inputs.lap2)));
+          // (the slot says which lane, whatever its lap line is called on the board)
+          if (lane) cross(e.role === 'lap1' || e.role === 'lap2' ? { role: 'lap', lane } : { role: e.role, lane });
+          else cross(roleOf(e.role, (setup && setup.type === 'crossover') || e.role === 'lap2' || !!(lay && lay.inputs.lap2)));
           return;
         }
         case 'marshal':
@@ -246,8 +261,9 @@ const RallyBoardsLib = (function (root: any) {
             if (x.phase === 'countdown') x.phase = 'idle';
             hint('marshalStop', u, `The marshal stopped stage ${stage}`, { stage });
           }
-          // (two cars on one stage: both desks)
-          if (setup && setup.parallel) {
+          // (two cars on one stage: both desks, unless each lane has a button of its own)
+          if (lane && slotLayout(u, slotFor(stage, 3 - lane))?.inputs.marshal) cross({ role: 'marshal', lane });
+          else if (setup && setup.parallel) {
             cross({ role: 'marshal', lane: 1 });
             cross({ role: 'marshal', lane: 2 });
           } else cross({ role: 'marshal' });
@@ -283,6 +299,20 @@ const RallyBoardsLib = (function (root: any) {
         // (countdown: the engine started it itself)
       }
     }
+    // the board has no countdown any more, or never had it (its safe state, a restart, a START it refused or did not hear): the desk goes back to ready
+    // instead of waiting for a green that does not come
+    function countdownLost(u: Unit, only?: number) {
+      u.slots.forEach((x, i) => {
+        if (x.phase !== 'countdown' || (only !== undefined && only !== i)) return;
+        x.phase = 'idle';
+        x.goBy = Infinity;
+        const stage = stageOf(uidOf(u), i + 1);
+        if (stage === null) return;
+        const lane = laneOf(stage, i + 1);
+        hint('countdownLost', u, `Stage ${stage}: the start lights on the board stopped. Start again`, { stage });
+        sayStatus({ stage, kind: 'countdownLost', ...(lane ? { lane } : {}), tUs: tUs(now()), source: sourceName(u) });
+      });
+    }
     function onMessage(u: Unit, m: SF.RallyBoardMessage) {
       if ('seq' in m) return onEvent(u, m);
       const uid = uidOf(u);
@@ -306,6 +336,7 @@ const RallyBoardsLib = (function (root: any) {
           if (m.layout.slots.some(s => Object.keys(s.inputs).length + Object.keys(s.outputs).length)) keep(u, { layout: m.layout });
           return;
         case 'restart':
+          countdownLost(u);
           u.slots.forEach(s => Object.assign(s, freshSlot()));
           hint('restart', u, `${label(u)} restarted`);
           for (const slot of m.lost) {
@@ -321,23 +352,32 @@ const RallyBoardsLib = (function (root: any) {
           x.power = x.told = m.state.power;
           if (stage === null || was === null || x.power === null || was === x.power || (x.power && x.byPower) || m.state.cause === 'test')
             return;
-          if (setups.get(stage)?.parallel) return; // (which of the two cars?)
-          sayStatus({ stage, kind: x.power ? 'powerOn' : 'powerOff', tUs: tUs(now()), source: sourceName(u) });
+          const lane = laneOf(stage, m.state.slot);
+          if (setups.get(stage)?.parallel && !lane) return; // (which of the two cars?)
+          sayStatus({ stage, ...(lane ? { lane } : {}), kind: x.power ? 'powerOn' : 'powerOff', tUs: tUs(now()), source: sourceName(u) });
           return;
         }
         case 'safe':
           hint('safe', u, m.on ? `${label(u)} is in its safe state: power off, reds on` : `${label(u)} is back from its safe state`);
+          if (!m.on) return;
+          for (const [i, x] of u.slots.entries()) {
+            const stage = x.phase === 'running' ? stageOf(uid, i + 1) : null;
+            if (stage !== null)
+              hint('checkRun', u, `Stage ${stage}: the board switched the power off during the run, check this run`, { stage });
+          }
+          countdownLost(u);
           return;
         case 'gone':
         case 'error':
           if (m.type === 'error' && !/^edges lost/.test(m.text)) {
             hint('refused', u, m.text);
+            if (/^refused: safe/.test(m.text)) countdownLost(u);
             return;
           }
           for (const stage of feeds(uid)) {
-            const s = u.link.slots[sources.get(stage)!.slot - 1];
-            if (s && ['armed', 'countdown', 'running', 'finished'].includes(s.state))
-              hint('checkRun', u, `Stage ${stage}: a pass may be missing, check this run`, { stage });
+            const { slot, lane2 } = sources.get(stage)!,
+              busy = [slot, lane2].some(n => n && ['armed', 'countdown', 'running', 'finished'].includes(u.link.slots[n - 1]?.state || ''));
+            if (busy) hint('checkRun', u, `Stage ${stage}: a pass may be missing, check this run`, { stage });
           }
           return;
       }
@@ -351,6 +391,7 @@ const RallyBoardsLib = (function (root: any) {
         L = u.link,
         t0 = now(),
         reds = Math.min(5, c.schedule.reds),
+        lane = laneOf(stage, slot),
         goAt = t0 + Math.max(0, c.schedule.reds - 1) * c.schedule.intervalMs + c.schedule.delayMs,
         steps = Array.from({ length: reds }, (_, i) => ({
           at: t0 + i * c.schedule.intervalMs,
@@ -362,7 +403,7 @@ const RallyBoardsLib = (function (root: any) {
         f: () => {
           if (setup.power === 'green') L.send(K.C.power(slot, true));
           L.send(K.C.lights(slot, 'G'));
-          sayStatus({ stage, kind: 'green', tUs: tUs(goAt), source: sourceName(u) });
+          sayStatus({ stage, kind: 'green', ...(lane ? { lane } : {}), tUs: tUs(goAt), source: sourceName(u) });
         }
       });
       x.app = { steps, goAt, t0, abort: c.onJump === 'abort', jumped: false };
@@ -380,21 +421,22 @@ const RallyBoardsLib = (function (root: any) {
         u.link.send(K.C.power(e.slot, false));
         u.link.send(K.C.lights(e.slot, 'S'));
       }
-      sayStatus({ stage, kind: 'jump', tUs: t, source: sourceName(u) });
+      const lane = laneOf(stage, e.slot);
+      sayStatus({ stage, kind: 'jump', ...(lane ? { lane } : {}), tUs: t, source: sourceName(u) });
     }
 
     function command(c: Command): SF.RallyBoardAnswer {
-      if (c.cmd === 'power') wanted.set(c.stage + (c.lane ? '/' + c.lane : ''), c.on);
+      if (c.cmd === 'power') wanted.set(wantKey(c.stage, c.lane), c.on);
       const src = sources.get(c.stage),
         u = src && unitOf(src.uid);
       if (!src) return { ok: false, text: `Stage ${c.stage} is not timed by a Rally board` };
       if (!u) return { ok: false, text: 'The board is not connected' };
       if (!u.link.sketch().usable) return { ok: false, text: 'This board needs a newer SlotForge Rally' };
       const L = u.link,
-        slot = src.slot,
+        slot = slotFor(c.stage, c.lane),
         x = u.slots[slot - 1];
       if (!x) return { ok: false, text: `The board has no slot ${slot}` };
-      const setup: Setup = setups.get(c.stage) || { type: 'lapLoop', startType: 'standing' };
+      const setup: Setup = setupFor(c.stage) || { type: 'lapLoop', startType: 'standing' };
       const put = (line: string): SF.RallyBoardAnswer => {
         const r = L.send(line);
         return r === 'sent' || r === 'held'
@@ -428,7 +470,11 @@ const RallyBoardsLib = (function (root: any) {
         return put(K.C.arm(slot, a));
       };
       if (setup.parallel && c.cmd !== 'power') {
-        if (c.cmd === 'countdown') return { ok: false, text: 'Two cars at once: this stage needs the start lights of the app' };
+        if (c.cmd === 'countdown')
+          return {
+            ok: false,
+            text: 'Two cars at once with one group of pins: the start lights are on the screen. Give lane 2 a group of pins of its own for lights and power per lane'
+          };
         return { ok: true, text: '' };
       }
       switch (c.cmd) {
@@ -444,6 +490,7 @@ const RallyBoardsLib = (function (root: any) {
           }
           const st = startFor(setup, c, slotLayout(u, slot));
           x.phase = 'countdown';
+          x.goBy = now() + c.schedule.reds * c.schedule.intervalMs + c.schedule.delayMs + GO_LATE_MS;
           x.lit = true;
           x.jumpStops = st.jump === 'a';
           if (st.power !== '-') relay(st.power === 'n');
@@ -474,14 +521,14 @@ const RallyBoardsLib = (function (root: any) {
     }
     // the slot and its board follow what became of the desk: after the commands of an Output, with the desk as it is then. The engine has no command for
     // these: a run that ended for the engine and not for the board, a jump only the engine saw, lamps of the last run, a power the board switched off itself
-    function sync(stage: number, desk: { state: SF.RallyDeskState; held: boolean }) {
+    function sync(stage: number, desk: { lane?: number; state: SF.RallyDeskState; held: boolean }) {
       const src = sources.get(stage),
         u = src && unitOf(src.uid),
-        x = u && u.slots[src.slot - 1],
-        setup = setups.get(stage);
-      if (!u || !x || (setup && setup.parallel)) return;
-      const slot = src.slot,
-        put = (l: string) => void u.link.send(l);
+        slot = src ? slotFor(stage, desk.lane) : 0,
+        lane = src && laneOf(stage, slot),
+        x = u && u.slots[slot - 1];
+      if (!u || !x || setupFor(stage)?.parallel) return;
+      const put = (l: string) => void u.link.send(l);
       if (desk.state === 'JumpStart' && (x.app || (['countdown', 'running'].includes(x.phase) && !x.jumpStops))) {
         x.app = null;
         x.phase = 'idle';
@@ -504,12 +551,19 @@ const RallyBoardsLib = (function (root: any) {
       if (x.stopped && desk.state === 'Running' && !desk.held) x.off = true;
       if (x.off && (!x.stopped || desk.state === 'Running') && desk.state !== 'JumpStart') {
         x.off = false;
-        if (x.power === false && wanted.get(String(stage))) restorePower(stage);
+        if (x.power === false && wanted.get(wantKey(stage, lane))) restorePower(stage);
       }
     }
     // the power as the engine wants it, after the board switched it off by itself (a marshal press in practice, the safe state)
+    // (two cars at once: of each lane that wants it)
     function restorePower(stage: number): SF.RallyBoardAnswer {
-      return wanted.get(String(stage)) ? command({ cmd: 'power', stage, on: true }) : { ok: false, text: 'This stage has no power now' };
+      const lanes = perLane(stage)
+          ? ([1, 2] as const).filter(l => wanted.get(wantKey(stage, l)))
+          : wanted.get(String(stage))
+            ? [undefined]
+            : [],
+        said = lanes.map(lane => command({ cmd: 'power', stage, ...(lane ? { lane } : {}), on: true }));
+      return said.find(r => !r.ok) || said[0] || { ok: false, text: 'This stage has no power now' };
     }
 
     // ---- the boards ----
@@ -593,17 +647,19 @@ const RallyBoardsLib = (function (root: any) {
     // what stands in the way: the stage has another source, or the slot times another stage (the app asks first)
     const conflict = (stage: number, s: SF.RallyBoardSource) => {
       const has = sources.get(stage),
-        other = stageOf(s.uid, s.slot);
+        other = [s.slot, s.lane2].map(n => (n ? stageOf(s.uid, n) : null)).find(n => n !== null && n !== stage) ?? null;
       return {
-        source: has && (has.uid !== s.uid || has.slot !== s.slot) ? { ...has } : null,
+        source: has && (has.uid !== s.uid || has.slot !== s.slot || has.lane2 !== s.lane2) ? { ...has } : null,
         stage: other !== null && other !== stage ? other : null
       };
     };
     function setSource(stage: number, s: SF.RallyBoardSource | null) {
       if (!s) return void sources.delete(stage);
-      const other = stageOf(s.uid, s.slot);
-      if (other !== null) sources.delete(other);
-      sources.set(stage, { uid: s.uid, slot: s.slot });
+      for (const n of [s.slot, s.lane2]) {
+        const other = n ? stageOf(s.uid, n) : null;
+        if (other !== null) sources.delete(other);
+      }
+      sources.set(stage, { uid: s.uid, slot: s.slot, ...(s.lane2 ? { lane2: s.lane2 } : {}) });
     }
 
     function tick() {
@@ -628,13 +684,18 @@ const RallyBoardsLib = (function (root: any) {
           hint(silent ? 'silent' : 'back', u, silent ? `${label(u)} does not answer` : `${label(u)} answers again`);
         }
         u.slots.forEach(appSteps);
+        // (heard the board since, and no green: a page that stood still for a while first gets to read what is waiting)
+        u.slots.forEach((x, i) => x.phase === 'countdown' && t > x.goBy && L.lastDataAt > x.goBy && countdownLost(u, i));
         // (back on the line: a power that the engine switched off in the meantime)
         if (u.check && L.settled()) {
           u.check = false;
           for (const stage of feeds(uidOf(u))) {
-            const st = L.slots[sources.get(stage)!.slot - 1];
-            if (st && st.power && st.cause !== 'test' && wanted.get(String(stage)) === false && !setups.get(stage)?.parallel)
-              command({ cmd: 'power', stage, on: false });
+            if (setupFor(stage)?.parallel) continue;
+            for (const lane of perLane(stage) ? ([1, 2] as const) : [undefined]) {
+              const st = L.slots[slotFor(stage, lane) - 1];
+              if (st && st.power && st.cause !== 'test' && wanted.get(wantKey(stage, lane)) === false)
+                command({ cmd: 'power', stage, ...(lane ? { lane } : {}), on: false });
+            }
           }
         }
       }
@@ -647,7 +708,9 @@ const RallyBoardsLib = (function (root: any) {
       if (!lay || !k) return null;
       const stages = lay.slots.map((_, i) => {
         const s = stageOf(uid, i + 1);
-        return s === null ? undefined : `Stage ${s}${stageNames[s] ? ' ' + stageNames[s] : ''}`;
+        return s === null
+          ? undefined
+          : `Stage ${s}${stageNames[s] ? ' ' + stageNames[s] : ''}${sources.get(s)!.lane2 ? ` lane ${sources.get(s)!.lane2 === i + 1 ? 2 : 1}` : ''}`;
       });
       return K.pinsText(lay, { board: k.board, id: k.id, name: k.name, uid, stages, date });
     }
@@ -674,7 +737,7 @@ const RallyBoardsLib = (function (root: any) {
       command,
       sync,
       restorePower,
-      wantsPower: (stage: number) => !!wanted.get(String(stage)),
+      wantsPower: (stage: number) => [undefined, 1, 2].some(l => wanted.get(wantKey(stage, l))),
       listen(l: Listener) {
         listeners.add(l);
         return () => void listeners.delete(l);
@@ -713,8 +776,8 @@ const RallyBoardsLib = (function (root: any) {
         if (!a.ok && o.onRefused) o.onRefused(c, a.text);
       }
       for (const stage of new Set([...r.changed.stages, ...r.out.map(c => c.stage)])) {
-        const d = hall.desk(stage);
-        if (d) B.sync(stage, d.data);
+        const desks = hall.desk(stage) ? [hall.desk(stage)] : [hall.desk(stage, 1), hall.desk(stage, 2)];
+        for (const d of desks) if (d) B.sync(stage, d.data);
       }
       if (o.onOutput) o.onOutput(r);
       return r;

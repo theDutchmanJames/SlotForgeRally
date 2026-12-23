@@ -25,7 +25,7 @@ class Win extends EventEmitter {
     super();
     this.o = o;
   }
-  webContents = { send: (...a: Any[]) => this.sent.push(a) };
+  webContents = Object.assign(new EventEmitter(), { send: (...a: Any[]) => this.sent.push(a) });
   isDestroyed() { return this.dead; } // prettier-ignore
   destroy() { if (!this.dead) { this.dead = true; this.emit('closed'); } } // prettier-ignore
   close() { this.destroy(); } // prettier-ignore
@@ -37,7 +37,8 @@ class Win extends EventEmitter {
   maximize() {}
   getBounds() { return { x: 0, y: 0, width: 1200, height: 800 }; } // prettier-ignore
 }
-function hall(list = [LAPTOP, TV, DELL]) {
+// `stuck`: the page of a window does not arrive
+function hall(list = [LAPTOP, TV, DELL], stuck: (n: number) => boolean = () => false) {
   const screen: Any = Object.assign(new EventEmitter(), { list, getAllDisplays: () => screen.list, getPrimaryDisplay: () => LAPTOP, getDisplayMatching: () => LAPTOP }), // prettier-ignore
     windows: Any[] = [],
     labels: Any[] = [],
@@ -46,7 +47,8 @@ function hall(list = [LAPTOP, TV, DELL]) {
     m = L.createLiveWindows({
       screen,
       makeWindow: (o: Any) => (windows.push(new Win(o)), windows[windows.length - 1]),
-      load: (w: Any, hash: string) => void ((w.hash = hash), w.emit('ready-to-show')),
+      load: (w: Any, hash: string) =>
+        void ((w.hash = hash), stuck(windows.length) || (w.emit('ready-to-show'), w.webContents.emit('did-finish-load'))),
       makeLabel: (o: Any, html: string) => (labels.push(Object.assign(new Win(o), { html })), labels[labels.length - 1]),
       mainWindow: () => new Win({}),
       changed: (s: Any) => log.states.push(s),
@@ -327,4 +329,32 @@ test('the main process knows when a car of the rally is on a stage: no restore, 
   give('Running');
   hub.push({ t: 'none' });
   assert.equal(hub.timing(), false, 'the rally was closed');
+});
+
+test('a screen whose page does not arrive, or stops, gets a new window by itself; after the third one it is left alone', () => {
+  const a = make({ monitor: on(TV, 2) }),
+    first = hall([LAPTOP, TV], n => n === 1);
+  first.m.apply([a]);
+  first.settle();
+  assert.deepEqual([first.windows.length, first.windows[0].dead, first.windows[1].dead], [2, true, false]);
+  assert.equal(first.windows[1].shownAs, 'inactive');
+  assert.deepEqual([status(first.m, a.id), first.log.closed], ['showing', []], 'nobody closed it by hand');
+  first.settle();
+  first.windows[1].webContents.emit('render-process-gone');
+  first.settle();
+  assert.deepEqual([first.windows.length, first.windows[1].dead, status(first.m, a.id)], [3, true, 'showing']);
+
+  const never = hall([LAPTOP, TV], () => true);
+  never.m.apply([a]);
+  for (let i = 0; i < 6; i++) never.settle();
+  assert.deepEqual(
+    never.windows.map((w: Any) => w.dead),
+    [true, true, false]
+  );
+
+  const off = hall([LAPTOP, TV], () => true);
+  off.m.apply([a]);
+  off.m.apply([{ ...a, on: false }]);
+  off.settle();
+  assert.equal(off.windows.length, 1, 'a screen that was switched off does not come back');
 });
