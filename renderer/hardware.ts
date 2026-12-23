@@ -229,31 +229,23 @@ const HardwareLib = (function (root: any) {
   const dsFileName = (id?: string) => `ds-electronics-${DS_TYPES.some(t => t[0] === id) ? id : 'unit'}-log.txt`;
 
   // ---- which timing hardware the app uses: one at a time ----
-  // The setting timingHw is the choice. Before anything was chosen it follows what was set up: the Trackmate (the first hardware), unless a virtual SlotForge
-  // board is ticked, or a SlotForge board is remembered and no Trackmate is.
+  // The setting timingHw is the choice; before anything was chosen it is the Trackmate. (A Rally board times stages, not the laps of the lap race.)
   const TIMING = [
     ['none', 'None (keys or simulated cars)'],
     ['trackmate', 'Trackmate Interface'],
-    ['mega', 'SlotForge Mega, Nano or Uno'],
     ['ds', 'DS Electronics (DS-030 to DS-300 RC)']
   ];
-  // (1.1.0) SlotForge Mega, Nano and Uno: the guide's boards, one interface (timingHw 'mega', the SlotForge sketch), three names. mgBoard says which board it is.
-  const megaBoard = (s: SF.Settings | null | undefined): 'mega' | 'nano' | 'uno' =>
-    s && (s.mgBoard === 'nano' || s.mgBoard === 'uno') ? s.mgBoard : 'mega';
-  const megaName = (s: SF.Settings | null | undefined) => 'SlotForge ' + { mega: 'Mega', nano: 'Nano', uno: 'Uno' }[megaBoard(s)];
   const timingChosen = (s: SF.Settings | null | undefined) => {
     s = s || {};
     // Removed hardware must not silently select another connected interface.
-    if (['phidget', 'arduino', 'parallel', 'serlines', 'plugin'].includes(s.timingHw as string)) return 'none'; // (the old SlotForge Nano / Uno sketch is retired: SlotForge Nano / Uno now run the guide's sketch)
+    if (['mega', 'phidget', 'arduino', 'parallel', 'serlines', 'plugin'].includes(s.timingHw as string)) return 'none';
     if (TIMING.some(t => t[0] === s.timingHw)) return s.timingHw as string;
-    return s.mgVirtual === true || (s.mgDevice && !s.tmDevice) ? 'mega' : 'trackmate';
+    return 'trackmate';
   };
 
   const api = {
     TIMING,
     timingChosen,
-    megaBoard,
-    megaName,
     trackmateParser,
     cmd,
     trackmateInit,

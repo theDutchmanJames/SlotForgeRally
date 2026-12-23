@@ -63,12 +63,7 @@ function deskLanes() {
   if (Number(r.lanes) > 0) return { lanes: Math.min(8, Number(r.lanes)), from: r.trackName || 'the next race' };
   const s: SF.Settings = (typeof state !== 'undefined' && state.settings) || {},
     chosen = typeof Hardware !== 'undefined' ? Hardware.timingChosen(s) : 'none';
-  const own =
-    chosen === 'trackmate'
-      ? Number(s.tmLanes)
-      : chosen === 'mega' && typeof SlotMega !== 'undefined'
-        ? SlotMega.lanesOf(SlotMega.link.layout) || Number(s.mgLanes) // (2026-12: the lanes of the Mega's layout, else of its guide choice)
-        : 0;
+  const own = chosen === 'trackmate' ? Number(s.tmLanes) : 0;
   return { lanes: own > 0 ? Math.min(8, own) : 4, from: '' };
 }
 // the sensor of every lane (for the live cards): the lane map of the interface, inverted
@@ -85,38 +80,21 @@ const DESK_CONNECT = {
     typeof hw !== 'undefined' && hw.dev && !hw.open && typeof tmOpen === 'function'
       ? tmOpen(hw.kind === 'serial')
       : typeof tmAutoConnect === 'function' && tmAutoConnect(true),
-  mega: () =>
-    typeof mg !== 'undefined' && mg.dev && !mg.open && typeof mgOpen === 'function'
-      ? mgOpen()
-      : typeof mgAutoConnect === 'function' && mgAutoConnect(true),
   ds: () =>
     typeof dsc !== 'undefined' && dsc.dev && !dsc.open && typeof dscOpen === 'function'
       ? dscOpen()
       : typeof dscAutoConnect === 'function' && dscAutoConnect()
 };
-// (1.1.0) SlotForge Nano and Uno: the same interface as SlotForge Mega (the guide's sketch)
-(DESK_CONNECT as Record<string, () => unknown>).nano = DESK_CONNECT.mega;
-(DESK_CONNECT as Record<string, () => unknown>).uno = DESK_CONNECT.mega;
 const DESK_CLOSE = {
   trackmate: () => typeof tmClose === 'function' && tmClose(),
-  mega: () => typeof mgClose === 'function' && mgClose(),
   ds: () => typeof dscClose === 'function' && dscClose()
 };
-(DESK_CLOSE as Record<string, () => unknown>).nano = DESK_CLOSE.mega;
-(DESK_CLOSE as Record<string, () => unknown>).uno = DESK_CLOSE.mega;
-// what is connected, by desk entry: the SlotForge sketch counts for SlotForge Mega, Nano or Uno, whichever board it is (mgBoard)
-function deskConnected(): Record<string, boolean> {
-  const on = timingConnectedNow() as Record<string, boolean>,
-    b = Hardware.megaBoard(state.settings);
-  return { ...on, mega: on.mega && b === 'mega', nano: on.mega && b === 'nano', uno: on.mega && b === 'uno' };
-}
+const deskConnected = (): Record<string, boolean> => timingConnectedNow();
 let deskNote = '',
   deskTimer: any = 0; // any: a timer (the tests' Node can unref it)
 // Connect & use: this interface counts the laps from now on, and it connects by itself when it is remembered or plugged in; else its Connection section opens
 async function deskUse(id: string, box: HTMLElement) {
-  if ((await setTimingHw(HwDesk.hwOf(id))) === false) return;
-  if ((id === 'mega' || id === 'nano' || id === 'uno') && Hardware.megaBoard(state.settings) !== id)
-    state.settings = await api.setSettings({ mgBoard: id });
+  if ((await setTimingHw(id)) === false) return;
   try {
     await (DESK_CONNECT as Record<string, () => unknown>)[id]();
   } catch (x) {
@@ -130,16 +108,10 @@ async function deskUse(id: string, box: HTMLElement) {
 }
 function deskStanding() {
   const s = state.settings || {},
-    chosen = HwDesk.deskId(Hardware.timingChosen(s), s),
+    chosen = Hardware.timingChosen(s),
     connected = deskConnected();
   const remembered: Record<string, string> = {};
-  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice', mega: 'mgDevice' }))
-    if (s[k]) remembered[id] = 'remembered device';
-  if (s.mgVirtual) remembered.mega = 'virtual board';
-  if (Hardware.megaBoard(s) !== 'mega' && remembered.mega) {
-    remembered[Hardware.megaBoard(s)] = remembered.mega;
-    delete remembered.mega;
-  }
+  for (const [id, k] of Object.entries({ trackmate: 'tmDevice', ds: 'dsDevice' })) if (s[k]) remembered[id] = 'remembered device';
   return { chosen, connected, remembered };
 }
 // the big card of a DS or Trackmate: how it stands, its port, which lane times which stage, and whether it also counts the laps of the lap race
@@ -232,7 +204,7 @@ function deskHero(id: string) {
   });
 }
 // the pages of Timing hardware, in the order of the side list: the hall, every device by its name, and what is only needed now and then
-type DeskTab = { id: string; label: string; cap: string; icon: string; hall?: boolean; rare?: boolean };
+type DeskTab = { id: string; label: string; cap: string; icon: string; hall?: boolean };
 function deskTabs(): DeskTab[] {
   const icon = (n: string) => StageHw.ic(n, 's'),
     MORE = 'Only if you need it';
@@ -247,8 +219,6 @@ function deskTabs(): DeskTab[] {
     { id: 'virtual', label: 'Virtual hall', cap: 'Devices', icon: icon('virtual'), hall: true },
     { id: 'keys', label: 'Keyboard backup', cap: 'Devices', icon: icon('keyboard'), hall: true },
     { id: 'overview', label: 'Lap race', cap: MORE, icon: icon('timer') },
-    // (the boards with the sketch of the lap race, until the Rally board is here: reached from the page Lap race)
-    ...HwDesk.DEVICES.filter(d => HwDesk.hwOf(d.id) === 'mega').map(d => ({ id: d.id, label: d.name, cap: MORE, icon: icon('board'), rare: true })), // prettier-ignore
     { id: 'forgotten', label: 'Forgotten devices', cap: MORE, icon: icon('lock') },
     { id: 'diag', label: 'Diagnostics', cap: MORE, icon: icon('wrench'), hall: true }
   ];
@@ -304,7 +274,7 @@ function renderTimingDesk(box: HTMLElement) {
     const id = b.dataset.id,
       tab = tabs.find(t => t.id === id);
     if (!tab) return;
-    Object.assign(b.dataset, { cap: tab.cap, icon: tab.icon, ...(tab.rare ? { rare: '1' } : {}) });
+    Object.assign(b.dataset, { cap: tab.cap, icon: tab.icon });
     const hall = tab.hall ? StageHwView.railOf(id) : null;
     const st = hall
       ? [hall.tone === 'ok' ? 'use' : hall.tone, hall.sub]
@@ -345,15 +315,13 @@ function renderTimingDesk(box: HTMLElement) {
     if (!lanesBox || !lanesBox.isConnected) return;
     const T = HwLive.tally(),
       on = ctx.chosen !== 'none' && deskConnected()[ctx.chosen];
-    const html = on
-      ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(HwDesk.hwOf(ctx.chosen), T ? T.hits.length : 4) })
-      : '';
+    const html = on ? HwDesk.laneCardsHtml(T, { now: performance.now(), sensors: deskSensors(ctx.chosen, T ? T.hits.length : 4) }) : '';
     if (lanesBox.innerHTML !== html) lanesBox.innerHTML = html;
   };
   if (state.hwSub === ctx.chosen && (ctx.connected as Record<string, boolean>)[ctx.chosen])
     hero.insertAdjacentHTML('beforeend', '<div id="hd-lanes"></div>');
   // the page follows a connection that changes (a port chosen below, a cable pulled): the big card, the tabs and the lanes are drawn again
-  const sigOf = () => JSON.stringify([HwDesk.deskId(Hardware.timingChosen(state.settings), state.settings), deskConnected()]);
+  const sigOf = () => JSON.stringify([Hardware.timingChosen(state.settings), deskConnected()]);
   const sig = sigOf();
   deskTimer = setInterval(() => {
     if (!hero.isConnected) return clearInterval(deskTimer);
@@ -426,7 +394,6 @@ function renderTimingDesk(box: HTMLElement) {
     state.settings = await api.setSettings({ hwDiagnostics: ev.target.checked });
     renderHardwareArea(box);
   };
-  if (state.hwSub === 'mega' || state.hwSub === 'nano' || state.hwSub === 'uno') return renderMegaSettings(body);
   if (state.hwSub === 'ds') return renderDsSettings(body);
   renderHardwareSettings(body);
 }
@@ -462,7 +429,7 @@ async function deskAct(b: HTMLButtonElement | null, box: HTMLElement): Promise<a
   if (act === 'test')
     return SensorTest.openDialog({
       lanes: deskLanes().lanes,
-      hw: HwDesk.hwOf(id),
+      hw: id,
       name: (HwDesk.deviceOf(id) || {}).name,
       settings: state.settings
     });

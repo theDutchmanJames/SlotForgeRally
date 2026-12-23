@@ -1,4 +1,4 @@
-// The race estimates of App Settings › Calculations: which laps the estimated gap and the fuel range are worked out from.
+// The race estimates of the lap race (settings.raceEstimates; no page changes them any more): which laps the estimated gap and the fuel range are worked out from.
 // This file holds the numbers and nothing else (no screen, no clock), so they can be tested on their own.
 const EstimatesLib = (function (root: any) {
   // any: the page's window or Node's globalThis, given its global by name

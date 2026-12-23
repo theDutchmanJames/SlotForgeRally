@@ -81,14 +81,14 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   });
   const systems = v.groups.find((g: { id: string; ids: string[] }) => g.id === 'systems');
   assert.equal(systems.ids[0], 'fuel');
-  assert(systems.ids.indexOf('championships') < systems.ids.indexOf('customtyres'), 'a page article before the ones that go deeper');
+  assert(systems.ids.indexOf('rallychampionships') < systems.ids.indexOf('customtyres'), 'a page article before the ones that go deeper');
   assert(v.groups.find((g: { id: string; ids: string[] }) => g.id === 'settings').ids.includes('sqlitestorage'), 'the SQLite articles are with the database');
   v.select('fuel');
   const h = v.html();
   assert(h.includes(`<summary>Race Systems<span class="help-count">${systems.ids.length}</span></summary>`));
   assert(h.includes('<small>Next →</small>' + Help.folders().find((f: { id: string; title: string }) => f.id === systems.ids[1]).title));
   v.select('director');
-  assert(v.html().includes('data-help-route="director">Open Race Director ↗'), 'every page article opens its page');
+  assert(v.html().includes('data-help-route="director">Open Rally Director ↗'), 'every page article opens its page');
   v.state.query = 'club logo';
   const s = v.html();
   assert(s.includes('<mark>logo</mark>'));

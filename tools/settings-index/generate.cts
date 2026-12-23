@@ -10,7 +10,7 @@ const PAGES = [
   ['general', 'General'],
   ['theme', 'App Theme'],
   ['director', 'Race Director'],
-  ['calculations', 'Calculations'],
+  ['scoring', 'Scoring explained'],
   ['network', 'Connections'],
   ['hardware', 'Timing Hardware'],
   ['transfer', 'Import and Export'],
@@ -27,9 +27,6 @@ const SUBS = {
   forgotten: 'Forgotten devices',
   diag: 'Diagnostics',
   trackmate: 'Trackmate Interface',
-  nano: 'SlotForge Nano',
-  uno: 'SlotForge Uno',
-  mega: 'SlotForge Mega',
   ds: 'DS Electronics'
 };
 const entries: SF.SettingsIndexEntry[] = [];

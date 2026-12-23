@@ -1,0 +1,259 @@
+// The windows of a rally in preparation (SlotForge Rally): choosing a driver and a car for an entry, the stages of tonight and their order, the classes, and
+// the check of one car. Each gives back what was chosen; saving it is up to the page (eventui.ts) or the wizard (eventwizard.ts).
+const EventFormsLib = (function (root: any) {
+  // any: the page's window or Node's globalThis, which the module hangs its global on
+  const node = typeof module !== 'undefined';
+  const Ev: typeof RallyEventLib = node ? require!('../rally/event.js') : root.RallyEvent;
+  const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
+  const C: typeof EventCheckLib = node ? require!('./eventcheck.js') : root.EventCheck;
+  const K: typeof SetupKitLib = node ? require!('./setupkit.js') : root.SetupKit;
+  const { esc, btn } = K;
+  type Row = Record<string, any>; // any: a record of the database
+  type Lists = Record<string, Row[]>;
+  const refsOf = (l: Lists): SF.RallyFormRefs => ({ tracks: l.tracks || [], raceclasses: l.raceclasses || [], drivers: l.drivers || [], slotcars: l.slotcars || [], rulebooks: l.rulebooks || [], championships: l.championships || [] }); // prettier-ignore
+  const SHOWN = 30; // (a long list is searched, not scrolled)
+
+  // ---- an entry: a driver, a car, a class ----
+  interface EntryPick {
+    driverId: string;
+    carId: string;
+    classId: string;
+    no: number | null;
+    groupId: string;
+    anyway: boolean;
+  }
+  /** what would go wrong with this entry: level block stops it, warn asks for "Add anyway" */
+  function entryCheck(
+    event: SF.RallyEvent,
+    cfg: SF.RallyCfg,
+    a: { driverId: string; carId: string; classId: string; no: number | null },
+    car: SF.RallyCar | null,
+    entryId?: string
+  ) {
+    // prettier-ignore
+    if (!a.driverId || !a.carId) return { level: 'block' as const, text: 'Choose a driver and a car.' };
+    const cls = event.classes.find(c => c.id === a.classId);
+    if (event.classes.length && !cls) return { level: 'block' as const, text: 'Choose a class.' };
+    const num = a.no === null ? { ok: true } : Ev.checkNumber(event.entries, a.no, entryId);
+    if ('error' in num) return { level: 'block' as const, text: num.error as string };
+    const lim = Ev.checkLimits(event.entries, { ...a, entryId }, cfg),
+      fit = car && cls ? Ev.checkClass(car, cls, cfg) : null,
+      why = [...lim.why, ...(fit && !fit.ok ? [`This car does not fit ${cls!.name}: ${C.fitText(car!, cls)}.`] : [])];
+    return { level: lim.level === 'block' || fit?.level === 'block' ? ('block' as const) : why.length ? ('warn' as const) : null, text: why.join(' ') }; // prettier-ignore
+  }
+  const choose = (what: string, rows: readonly Row[], name: (r: Row) => string, find: string, now: string, sub: (r: Row) => string) => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean),
+      hits = rows.filter(r => words.every(w => `${name(r)} ${r.nickname || ''}`.toLowerCase().includes(w))),
+      list = hits.slice(0, SHOWN),
+      chosen = rows.find(r => r.id === now);
+    if (chosen && !list.includes(chosen)) list.unshift(chosen);
+    return `<div class="ru-pick"><label class="rq-find">${K.ico('search', 14)}<input type="search" data-look="${what}" placeholder="Search ${what}s" aria-label="Search ${what}s" value="${esc(find)}"></label><div class="ru-plist" data-scroll role="listbox" aria-label="${what}s">${list.map(r => `<button type="button" role="option" aria-selected="${r.id === now}" data-in="${what}Id" data-v="${esc(r.id)}"><b>${esc(name(r))}</b><small>${esc(sub(r))}</small></button>`).join('') || `<p class="rq-hint">No ${what} found.</p>`}</div>${hits.length > SHOWN ? `<p class="rq-hint">${hits.length - SHOWN} more: search to find them.</p>` : ''}</div>`; // prettier-ignore
+  };
+  function entry(o: {
+    event: SF.RallyEvent;
+    cfg: SF.RallyCfg;
+    lists: Lists;
+    old?: SF.RallyEntry | null;
+    late?: { missed: (groupId: string) => number[] };
+  }): Promise<EntryPick | null> {
+    // prettier-ignore
+    const { event, cfg, lists, old } = o,
+      drivers = [...lists.drivers].sort((a, b) => Rec.driverName(a).localeCompare(Rec.driverName(b))),
+      cars = [...lists.slotcars].sort((a, b) => Rec.carName(a).localeCompare(Rec.carName(b))),
+      used = (id: string) => event.entries.filter(e => e.driverId === id && e.checkIn !== 'wd'),
+      a = { driverId: old?.driverId || '', carId: old?.carId || '', classId: old?.classId || (event.classes[0]?.id ?? ''), no: old?.no ?? (null as number | null), groupId: event.groups[0]?.id || '' }, // prettier-ignore
+      find = { driver: '', car: '' };
+    const check = () => {
+      const r = lists.slotcars.find(x => x.id === a.carId);
+      return entryCheck(event, cfg, a, r ? Rec.carOf(r) : null, old?.entryId);
+    };
+    return K.win<EntryPick>({
+      label: old ? 'Change the entry' : 'Add an entry',
+      cls: 'ru-mid',
+      draw() {
+        const c = check(),
+          next = a.driverId ? Ev.nextNumber(event.entries, a, cfg) : null,
+          missed = o.late && a.groupId ? o.late.missed(a.groupId) : [];
+        return K.frame({
+          eyebrow: event.name,
+          title: old ? `Change car ${old.no}` : o.late ? 'Add a late entry' : 'Add an entry',
+          body: `<div class="ru-wb" data-scroll><div class="ru-two">${choose('driver', drivers, Rec.driverName, find.driver, a.driverId, r => (used(r.id).length ? `Entered: car ${used(r.id).map(e => e.no).join(', ')}` : String(r.nickname || '')))}${choose('car', cars, Rec.carName, find.car, a.carId, r => event.classes.find(x => x.id === r.raceClass)?.name || String(r.color || ''))}</div><div class="ss-sheet">${event.classes.length ? K.row('Class', '', K.pick('classId', [...(event.classes.some(x => x.id === a.classId) ? [] : [['', 'Choose a class'] as [string, string]]), ...event.classes.map((x): [string, string] => [x.id, x.name])], a.classId, 'Class')) : ''}${K.row('Car number', 'Leave it empty for the next free number.', K.input('no', a.no ?? '', 'Car number', { hold: next ? String(next) : '' }))}${o.late && event.groups.length ? K.row('Group', missed.length ? `Stage ${missed.join(', ')} ${missed.length === 1 ? 'is' : 'are'} gone for this group: recorded as ${cfg.run.missedStage === 'maxTime' ? 'max time' : cfg.run.missedStage === 'dns' ? 'did not start' : 'not classified'}.` : 'This group has missed nothing yet.', K.pick('groupId', event.groups.map((g): [string, string] => [g.id, `Group ${g.id}`]), a.groupId, 'Group')) : ''}</div>${c.level === 'warn' ? `<p class="ru-warn">${esc(c.text)}</p>` : c.level === 'block' && a.driverId && a.carId ? `<p class="ru-warn rq-red">${esc(c.text)}</p>` : ''}</div>`, // prettier-ignore
+          foot: `${btn('close', 'Cancel', { cls: '' })}${btn('ok', c.level === 'warn' ? (old ? 'Save anyway' : 'Add anyway') : old ? 'Save' : 'Add entry', { cls: 'primary', off: c.level === 'block' ? c.text : false })}` // prettier-ignore
+        });
+      },
+      hands(w) {
+        w.box.addEventListener('input', (ev: Event) => {
+          const f = ev.target as HTMLInputElement;
+          if (f.dataset?.look === undefined) return;
+          find[f.dataset.look as 'driver' | 'car'] = f.value;
+          const at = f.selectionStart;
+          w.draw();
+          const back = w.box.querySelector(`[data-look="${f.dataset.look}"]`) as HTMLInputElement;
+          back.focus();
+          back.setSelectionRange(at, at);
+        });
+        return {
+          set(name, v) {
+            if (name === 'no') a.no = String(v).trim() === '' ? null : Number(v);
+            else (a as Row)[name] = v;
+            if (name === 'carId') {
+              const r = lists.slotcars.find(x => x.id === v);
+              if (r) a.classId = C.classFor(Rec.carOf(r), event.classes) || a.classId;
+            }
+            w.draw();
+          },
+          act(name) {
+            const c = check();
+            if (name !== 'ok') return;
+            if (c.level === 'block') return w.fail(c.text);
+            w.close({ ...a, anyway: c.level === 'warn' });
+          }
+        };
+      }
+    });
+  }
+  /** the entry of the engine for what was picked (the names and tags come from the records) */
+  function entryOf(
+    p: Pick<EntryPick, 'driverId' | 'carId' | 'classId'> & { no: number },
+    lists: Lists,
+    cfg: SF.RallyCfg,
+    date: string,
+    entryId: string
+  ): SF.RallyEntry {
+    // prettier-ignore
+    return Rec.entryOf({ driver: lists.drivers.find(r => r.id === p.driverId)!, car: lists.slotcars.find(r => r.id === p.carId)!, no: p.no, entryId, classId: p.classId }, cfg, date); // prettier-ignore
+  }
+  const newId = (entries: readonly { entryId: string }[]) => {
+    let n = entries.length + 1;
+    while (entries.some(e => e.entryId === 'e' + n)) n++;
+    return 'e' + n;
+  };
+
+  // ---- the stages of tonight ----
+  type StagePick = { id: string; slotMin?: number; own?: Row };
+  // the two columns: what there is, and tonight's order
+  function stagesHtml(now: readonly StagePick[], tracks: readonly Row[], cfg: SF.RallyCfg): string {
+    const text = (r: Row, n: number) => {
+      const s = Rec.stageOf(r, n);
+      const own = { ...Rec.flat(s.overrides), ...Rec.flat(now[n - 1]?.id === r.id ? now[n - 1].own : null) };
+      return T.stageText({
+        stage: s,
+        run: { ...cfg.run, startType: own['run.startType'] ?? cfg.run.startType }
+      } as unknown as SF.RallyStageCfg);
+    };
+    const row = (x: StagePick, i: number) => {
+      const r = tracks.find(t => t.id === x.id),
+        s = r ? Rec.stageOf(r, i + 1) : null,
+        own = Object.keys(Rec.flat(x.own)).length;
+      return `<li class="ru-dr" data-stage="${i}" draggable="true"><span class="ru-grip" aria-hidden="true">⠿</span>${s ? T.tile(s, 'sm') : ''}<span class="ru-dn"><b>${esc(s?.name || 'A stage that is gone')}</b><small>${esc(r ? text(r, i + 1) : 'Take it out')}${own ? ` · ${T.plural(own, 'own rule')}` : ''}</small></span><span class="ru-ud">${btn('stage-up', '↑', { id: String(i), cls: 'sm ghost', title: 'Earlier', off: !i })}${btn('stage-down', '↓', { id: String(i), cls: 'sm ghost', title: 'Later', off: i === now.length - 1 })}${K.menu(`More for stage ${i + 1}`, [btn('stage-rules', 'Rules of this stage…', { id: String(i), cls: 'sm ghost' }), btn('stage-slot', x.slotMin ? `Slot length: ${x.slotMin} min…` : 'Slot length…', { id: String(i), cls: 'sm ghost' }), btn('stage-out', 'Take it out', { id: String(i), cls: 'sm ghost ru-del' })])}</span></li>`; // prettier-ignore
+    };
+    const driving = Math.round((now.length * cfg.groups.perCarSec) / 60);
+    return `<div class="ru-two"><section><h4 class="ru-g">Your stages</h4><div class="ru-plist" data-scroll>${tracks.map(r => { const n = now.filter(x => x.id === r.id).length; return `<button type="button" data-do="stage-add" data-id="${esc(r.id)}"><b>${esc(r.name || 'Stage')}</b><small>${esc(text(r, 0))}${n ? ` · ${n === 1 ? 'in tonight' : `${n} times tonight`}` : ''}</small><span aria-hidden="true">+</span></button>`; }).join('') || '<p class="rq-hint">There are no stages in the database yet. Add them under Database, Stages.</p>'}</div></section><section><h4 class="ru-g">Tonight's order</h4>${now.length ? `<ol class="ru-sorder">${now.map(row).join('')}</ol>` : '<p class="rq-hint">Press a stage to add it. A stage can be used twice.</p>'}</section></div><p class="ru-say">${T.plural(now.length, 'stage')}${now.length ? ` · about ${driving} minutes on the stages per car, practice included` : ''}</p>`; // prettier-ignore
+  }
+  // a press on it; true: something changed
+  async function stagesAct(
+    name: string,
+    id: string,
+    now: StagePick[],
+    o: { lists: Lists; cfg: SF.RallyCfg; values: Row }
+  ): Promise<boolean> {
+    // prettier-ignore
+    const i = Number(id);
+    if (name === 'stage-add') now.push({ id });
+    else if (name === 'stage-out') now.splice(i, 1);
+    else if (name === 'stage-up' || name === 'stage-down') now.splice(i + (name === 'stage-up' ? -1 : 1), 0, now.splice(i, 1)[0]);
+    else if (name === 'stage-slot') {
+      const a = await K.ask({ title: 'Slot length of this stage', text: 'Leave it at 0 to use the length of the rulebook.', ok: 'Save', start: { min: now[i].slotMin || 0 }, rows: x => K.row('Minutes', `The rulebook says ${o.cfg.groups.slotMin}.`, K.step('min', x.min, { label: 'Minutes', min: 0, max: 240, unit: 'min' })) }); // prettier-ignore
+      if (!a) return false;
+      if (a.min > 0) now[i].slotMin = a.min;
+      else delete now[i].slotMin;
+    } else if (name === 'stage-rules') {
+      const rec = o.lists.tracks.find(t => t.id === now[i].id);
+      if (!rec) return false;
+      const base = { ...o.values, ...Rec.flat(Rec.stageOf(rec, 1).overrides) };
+      const ok = await RulebookUI.edit({ eyebrow: `Rules of stage ${i + 1}`, title: String(rec.name), values: { ...base, ...Rec.flat(now[i].own) }, base, baseName: 'Rally', refs: refsOf(o.lists), stage: true, group: 'run', ok: 'Save the rules', foot: 'Only for this stage in this rally.', save: async (_v, differ) => void (Object.keys(differ).length ? (now[i].own = differ) : delete now[i].own) }); // prettier-ignore
+      return ok;
+    } else return false;
+    return true;
+  }
+
+  // ---- the classes ----
+  const classesHtml = (now: readonly string[], raceclasses: readonly Row[], count: (id: string) => number) =>
+    raceclasses.length ? `<div class="ss-sheet">${raceclasses.map(r => { const c = Rec.classOf(r), n = count(c.id); return K.row(c.name, `${(c.rules || []).length ? C.limitText({ classes: [c] }, { classId: c.id }, 'firstRallied').replace(c.name + ' ', 'First rallied: ') : 'Every car'}${n ? ` · ${T.plural(n, 'car')} entered` : ''}`, K.sw('class|' + c.id, now.includes(c.id), c.name)); }).join('')}</div>` : K.empty('layers', 'No classes yet', 'Make them under Rally Setup, Classes. A rally can also run without classes.'); // prettier-ignore
+
+  // ---- the check of one car ----
+  function car(o: {
+    event: SF.RallyEvent;
+    cfg: SF.RallyCfg;
+    entry: SF.RallyEntry;
+  }): Promise<{ items: SF.RallyScrutItem[]; note: string } | null> {
+    // prettier-ignore
+    const { event, cfg, entry: e } = o,
+      list = cfg.control.checklist.filter(x => x.on),
+      last = e.scrut[e.scrut.length - 1],
+      now: Partial<Record<string, SF.RallyScrutItem>> = {},
+      a = { note: '' };
+    const items = () => Object.values(now) as SF.RallyScrutItem[],
+      kept = (id: string) => last?.items.find(i => i.id === id && i.pass);
+    const verdict = (i: SF.RallyCheckItem, value: number) => {
+      const r = Ev.scrutinise(event, e.entryId, { items: [{ id: i.id, value }] }, { ...cfg, control: { ...cfg.control, checklist: [i] } }, { wall: 0, by: '' }); // prettier-ignore
+      return 'error' in r ? null : r.record.result === 'passed';
+    };
+    return K.win({
+      label: `Scrutineering of car ${e.no}`,
+      cls: 'ru-mid',
+      draw() {
+        const open = list.filter(i => !now[i.id] && !kept(i.id));
+        const item = (i: SF.RallyCheckItem) => {
+          const x = now[i.id],
+            k = !x && kept(i.id),
+            v = x?.value ?? (k ? k.value : undefined);
+          if (i.kind === 'measure') {
+            const pass = v === undefined ? null : x?.pass !== undefined ? x.pass : verdict(i, v);
+            return K.row(i.label, `${C.limitText(event, e, i.field)}${k ? ' · measured before' : ''}`, `${K.input('value|' + i.id, v ?? '', i.label, { hold: i.field === 'rearAxleMm' ? 'mm' : '' })}<span class="${pass === null ? 'rq-dim' : pass ? 'ru-okc' : 'rq-red'}">${pass === null ? 'Not measured' : pass ? 'Pass' : 'Fail'}</span>`); // prettier-ignore
+          }
+          const p = x?.pass ?? (k ? true : undefined);
+          return K.row(i.label, k ? 'Passed before' : '', K.seg('pass|' + i.id, [['yes', 'Pass'], ['no', 'Fail']], p === undefined ? '' : p ? 'yes' : 'no', i.label)); // prettier-ignore
+        };
+        return K.frame({
+          eyebrow: `Scrutineering · car ${e.no}`,
+          title: e.carName || `Car ${e.no}`,
+          under: `<span class="rq-hint">${esc(T.nameOf(e))} · ${esc(event.classes.find(c => c.id === e.classId)?.name || 'No class')}</span>`,
+          right: btn('all-pass', 'Everything else passes', { off: !open.some(i => i.kind === 'tick') }),
+          body: `<div class="ru-wb" data-scroll><div class="ss-sheet">${list.map(item).join('')}${K.row('Note', 'What was wrong, or what was repaired.', K.input('note', a.note, 'Note', { max: 200 }), { cls: 'ru-wide' })}</div>${e.scrut.length ? `<h4 class="ru-g">Before</h4><ul class="ru-hist">${[...e.scrut].reverse().map(s => `<li><span class="rq-num">${T.hm(s.wall)}</span> <b class="${s.result === 'passed' ? 'ru-okc' : 'rq-red'}">${s.result === 'passed' ? 'Passed' : 'Failed'}</b> ${esc([s.items.filter(i => !i.pass).map(i => cfg.control.checklist.find(x => x.id === i.id)?.label || i.id).join(', '), s.note, s.by].filter(Boolean).join(' · '))}</li>`).join('')}</ul>` : ''}</div>`, // prettier-ignore
+          foot: `<span class="rq-hint">${open.length ? `${T.plural(open.length, 'item')} still to check` : 'Everything is checked'}</span>${btn('close', 'Cancel', { cls: '' })}${btn('ok', 'Save the check', { cls: 'primary' })}` // prettier-ignore
+        });
+      },
+      hands: w => ({
+        set(name, v) {
+          const [what, id] = name.split('|');
+          if (what === 'note') return void (a.note = String(v).trim());
+          if (what === 'pass') now[id] = { id, pass: v === 'yes' };
+          else {
+            const n = Number(String(v).trim().replace(',', '.'));
+            if (String(v).trim() === '' || !Number.isFinite(n)) delete now[id];
+            else now[id] = { id, value: n };
+          }
+          w.draw();
+        },
+        act(name) {
+          if (name === 'all-pass') {
+            for (const i of list) if (i.kind === 'tick' && !now[i.id] && !kept(i.id)) now[i.id] = { id: i.id, pass: true };
+            return w.draw();
+          }
+          if (name !== 'ok') return;
+          const r = Ev.scrutinise(event, e.entryId, { items: items(), note: a.note }, cfg, { wall: 0, by: '' });
+          if ('error' in r) return w.fail(r.error);
+          w.close({ items: items(), note: a.note });
+        }
+      })
+    });
+  }
+
+  const api = { refsOf, entryCheck, entry, entryOf, newId, stagesHtml, stagesAct, classesHtml, car };
+  root.EventForms = api;
+  if (typeof module !== 'undefined') module.exports = api;
+  return api;
+})(typeof window !== 'undefined' ? window : globalThis);
+declare var EventForms: typeof EventFormsLib;

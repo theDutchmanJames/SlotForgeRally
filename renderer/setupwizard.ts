@@ -29,19 +29,16 @@ const SetupWizardLib = (function (root: any) {
   // (2.4.0) connect a port chosen in the guide: as the hardware page does
   const USE_PORT = {
     trackmate: (p: unknown) => tmUsePort(p),
-    mega: (p: unknown) => mgUsePort(p),
     ds: (p: unknown) => dscUsePort(p)
   };
   const TEST_LAPS = 3;
   const HW_WORDS = {
     none: 'No hardware: you count laps with the keyboard, or let simulated cars drive.',
     trackmate: 'A Trackmate interface on a USB port.',
-    mega: 'An Arduino Mega, Nano or Uno wired as in the setup guide, running the SlotForge sketch (lap sensors, calls, flags, lights and track power).',
     ds: 'A DS Electronics lap counter (DS-030, DS-200, DS-200b, DS-300 or DS-300 RC) on a serial or USB port.'
   };
   const VIRTUAL = {
     trackmate: () => tmUseVirtual(),
-    mega: () => mgUseVirtual(),
     ds: () => dscUseVirtual()
   }; // (the virtual box of each, for this app session)
 
@@ -192,7 +189,7 @@ const SetupWizardLib = (function (root: any) {
         ([id, nm]) =>
           `<label class="wz-hwopt${id === chosen ? ' wz-on' : ''}"><input type="radio" name="wzhw" value="${id}"${id === chosen ? ' checked' : ''}><span class="wz-hwico">${ico((HW_ICON as Record<string, string>)[id] || 'timing', 20)}</span><span><b>${esc(nm)}</b><small>${esc((HW_WORDS as Record<string, string>)[id] || '')}</small></span></label>`
       ).join('')}</div>`;
-      const remembered = ({ trackmate: 'tmDevice', mega: 'mgDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
+      const remembered = ({ trackmate: 'tmDevice', ds: 'dsDevice' } as Record<string, string>)[chosen];
       const port =
         !!(USE_PORT as Record<string, (p: unknown) => unknown>)[chosen] && typeof navigator !== 'undefined' && !!navigator.serial;
       const how =
@@ -202,23 +199,17 @@ const SetupWizardLib = (function (root: any) {
               'Choose its port: Windows lists it as USB Serial (COM3, COM4…).',
               'The guide sees it connect and goes on to the lanes.'
             ]
-          : chosen === 'mega'
+          : chosen === 'ds'
             ? [
-                'Plug the Arduino into a USB port (the SlotForge sketch on it).',
-                'Choose its port: Windows lists it as USB Serial or Arduino (COM…).',
+                'Connect the DS lap counter by its serial or USB cable.',
+                'Choose its port: Windows lists it as a COM port.',
                 'The guide sees it connect and goes on to the lanes.'
               ]
-            : chosen === 'ds'
-              ? [
-                  'Connect the DS lap counter by its serial or USB cable.',
-                  'Choose its port: Windows lists it as a COM port.',
-                  'The guide sees it connect and goes on to the lanes.'
-                ]
-              : [
-                  'Its pins, pit inputs and relays are set on its own page.',
-                  'The pill at the bottom of that page brings you back here.',
-                  'Then the guide goes on to the lanes.'
-                ];
+            : [
+                'Its pins, pit inputs and relays are set on its own page.',
+                'The pill at the bottom of that page brings you back here.',
+                'Then the guide goes on to the lanes.'
+              ];
       body =
         chosen === 'none' || showHwCards
           ? `<h2>Timing hardware</h2><p class="muted">What counts the laps? Choose one; you can change it at any time in App Settings, Timing Hardware.</p>${cards}
@@ -409,8 +400,7 @@ const SetupWizardLib = (function (root: any) {
         S.guideBack = { step: p.step, title: STEPS[p.step][1] }; // (2.4.0: the pill that brings you back)
         S.tab = 'settings';
         S.settingsSub = 'hardware';
-        S.hwSub =
-          typeof HwDesk !== 'undefined' ? HwDesk.deskId(Hardware.timingChosen(S.settings), S.settings) : Hardware.timingChosen(S.settings); // (SlotForge Uno is its own entry)
+        S.hwSub = Hardware.timingChosen(S.settings);
         return render();
       }
       if (what === 'virtual') {

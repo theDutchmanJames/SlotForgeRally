@@ -669,7 +669,8 @@ function registerExportHandlers() {
       html: ['Web page', 'html'],
       csv: ['CSV (spreadsheet)', 'csv'],
       txt: ['Text', 'txt'],
-      ics: ['Calendar', 'ics']
+      ics: ['Calendar', 'ics'],
+      json: ['SlotForge Rally file', 'json']
     }; // (2.4.0: a championship's calendar)
     if (!kinds[kind] || typeof text !== 'string' || text.length > 64 * 1024 * 1024) throw Error('Nothing to save.');
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
@@ -1536,8 +1537,10 @@ function startUpdateCheck() {
           return {
             inUse: s.timingHw || 'trackmate (default)',
             dsModel: s.dsType || '',
-            slotforgeVirtual: !!s.mgVirtual,
-            slotforgeBoard: s.mgBoard || 'mega'
+            stages: s.stageSources || {},
+            boards: Object.values(s.devices || {})
+              .filter((d: any) => d && d.uid)
+              .map((d: any) => ({ board: d.board, sketch: d.fw, ppm: d.ppm })) // any: a saved device
           };
         }),
         network: await net,

@@ -4,7 +4,7 @@ interface HomeTestPodiumPlace { pos: number; name: string; detail: string }
 /** A chip of the Home page (HomeStats.chips). */
 interface HomeTestChip { key: string; state: string; text: string }
 /** What a chip is worked out from (HomeStats.chips, HomeStats.timing): the timing hardware part. */
-interface HomeTestHardware { hardware?: string; trackmate?: boolean; mega?: boolean; mgBoard?: string; virtual?: boolean }
+interface HomeTestHardware { hardware?: string; trackmate?: boolean; ds?: boolean }
 /** A driver with their wins (HomeStats.winners). */
 interface HomeTestWinner { name: string; count: number }
 /** A row of the recent races (HomeStats.recent). */
@@ -95,12 +95,11 @@ ok('the chips: Trackmate, network, audio of the setup and the counts', names2(H.
 ok('...the words', H.chips({ trackmate: true, netOn: true, hasSetup: true, audioName: 'Club', drivers: 4, cars: 6, tracks: 1 }).map((c: HomeTestChip) => c.text).join(' | ') === 'Trackmate connected | Shared on the network | Audio: Club | 4 drivers · 6 slotcars · 1 track');
 ok('...not connected, not shared, no audio', H.chips({ trackmate: false, netOn: false, hasSetup: true, audioName: '', drivers: 1, cars: 1, tracks: 0 }).map((c: HomeTestChip) => c.text + '/' + c.state).join(' | ') === 'Trackmate not connected/warn | Not shared on the network/off | No audio/off | 1 driver · 1 slotcar · 0 tracks/');
 const tmWords = (ctx: HomeTestHardware) => H.chips(ctx)[0].text + '/' + H.chips(ctx)[0].state;
-ok('(1.1.0) the SlotForge board is named after its board: Mega (also without mgBoard), Nano, Uno', tmWords({ hardware: 'mega', mega: true }) === 'SlotForge Mega connected/on' && tmWords({ hardware: 'mega', mega: true, mgBoard: 'mega' }) === 'SlotForge Mega connected/on' && tmWords({ hardware: 'mega', mega: false, mgBoard: 'uno' }) === 'SlotForge Uno not connected/warn');
 ok('1.39.0: the first chip is the timing hardware that was chosen: the Trackmate, connected or not (red when chosen and not connected)', tmWords({ hardware: 'trackmate', trackmate: true }) === 'Trackmate connected/on' && tmWords({ hardware: 'trackmate' }) === 'Trackmate not connected/warn' && tmWords({}) === 'Trackmate not connected/warn');
-ok('...the SlotForge board, or the virtual one (mgVirtual)', tmWords({ hardware: 'mega', mega: true, mgBoard: 'nano' }) === 'SlotForge Nano connected/on' && tmWords({ hardware: 'mega', mega: true, mgBoard: 'nano', virtual: true }) === 'Virtual SlotForge Nano connected/on' && tmWords({ hardware: 'mega', mega: false, virtual: true }) === 'Virtual SlotForge Mega not connected/warn' && tmWords({ hardware: 'mega', mega: false, mgBoard: 'nano' }) === 'SlotForge Nano not connected/warn');
-ok('...one at a time: the other hardware being connected does not count (the Trackmate is chosen, only the SlotForge board is connected: red)', tmWords({ hardware: 'trackmate', mega: true, virtual: true }) === 'Trackmate not connected/warn' && tmWords({ hardware: 'mega', mega: false, trackmate: true }) === 'SlotForge Mega not connected/warn');
-ok('...none chosen: it says so, with a dim light and not red, whatever is connected', tmWords({ hardware: 'none' }) === 'No timing hardware chosen/off' && tmWords({ hardware: 'none', trackmate: true, mega: true }) === 'No timing hardware chosen/off');
-ok('...the race screen uses the same words (HomeStats.timing)', H.timing({ hardware: 'mega', mega: true, mgBoard: 'nano', virtual: true }).text === 'Virtual SlotForge Nano connected' && H.timing({ hardware: 'trackmate' }).state === 'warn' && H.timing({}).text === 'Trackmate not connected');
+ok('...or the DS', tmWords({ hardware: 'ds', ds: true }) === 'DS Electronics connected/on' && tmWords({ hardware: 'ds' }) === 'DS Electronics not connected/warn');
+ok('...one at a time: the other hardware being connected does not count', tmWords({ hardware: 'trackmate', ds: true }) === 'Trackmate not connected/warn' && tmWords({ hardware: 'ds', trackmate: true }) === 'DS Electronics not connected/warn');
+ok('...none chosen: it says so, with a dim light and not red, whatever is connected', tmWords({ hardware: 'none' }) === 'No timing hardware chosen/off' && tmWords({ hardware: 'none', trackmate: true, ds: true }) === 'No timing hardware chosen/off');
+ok('...the race screen uses the same words (HomeStats.timing)', H.timing({ hardware: 'ds', ds: true }).text === 'DS Electronics connected' && H.timing({ hardware: 'trackmate' }).state === 'warn' && H.timing({}).text === 'Trackmate not connected');
 ok('...a network that could not start is a warning; no setup: no audio chip', H.chips({ netOn: false, netError: 'Port in use', hasSetup: false })[1].state === 'warn' && !H.chips({ hasSetup: false }).some((c: HomeTestChip) => c.key === 'audio'));
 
 // ---- the start lights ----

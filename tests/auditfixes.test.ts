@@ -134,7 +134,6 @@ test('hardware: power off when the device comes back in a fault, at the finish a
   assert(has(race, "if (live.phase === 'paused' && eng.flag !== 'red') power(false);"), 'and during a pause');
   assert(has(race, 'if (speed === 1 && pressAt - callLast < 120) return;'), 'Track Call debounce');
   assert(has(race, 'The Trackmate did not take the power'));
-  assert(has(race, 'onReboot: () => {') && has(code('renderer/megarace.js'), 'if (o.onReboot && now() - boundAt > 3000) o.onReboot();'));
   assert(has(race, 'No data for a few seconds: the interface stopped sending.'));
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   assert(has(code('renderer/hardwareui.js'), "const tmLocked = () => typeof raceKept === 'function' && raceKept();"));
