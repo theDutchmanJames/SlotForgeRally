@@ -507,6 +507,39 @@ const RallyHallLib = (function (root: any) {
       log(r.audit);
       return changedRun(last.runId, last.stage);
     }
+    // A car that is not as it was inspected: the runs it drove since it last passed scrutineering (all of them when it never did), the latest last
+    function sinceInspection(entryId: string): SF.RallyResult[] {
+      const passed = entry(entryId)?.scrut.filter(s => s.result === 'passed') || [],
+        from = passed.length ? passed[passed.length - 1].wall : -Infinity;
+      return results()
+        .filter(r => r.entryId === entryId && ['ok', 'MT'].includes(r.status!) && !r.made && (r.wall ?? Infinity) > from)
+        .sort((a, b) => (a.wall ?? Infinity) - (b.wall ?? Infinity) || a.stage - b.stage);
+    }
+    // The rule for a wrong configuration on those runs: max time on each of them; the seconds once, on the last one; exclusion takes the car out of the
+    // rally, so one run says it. All of them, or (with an error) none.
+    function wrongConfig(entryId: string, reason: string, ctx: Ctx): Output {
+      const e = entry(entryId);
+      if (!e) return empty('This entry is not in the event.');
+      if (event.state === 'final') return empty(K.LOCKED);
+      if (results().some(r => r.entryId === entryId && r.status === 'EXC')) return empty(`${carName(e)} is excluded already.`);
+      const c = K.byRule(cfg, 'wrongConfig', reason);
+      if ('error' in c) return empty(c.error);
+      const driven = sinceInspection(entryId),
+        on = c.value === 'MT' ? driven.filter(r => r.status === 'ok') : driven.slice(-1);
+      if (!on.length) return empty(`${carName(e)} has no time since it passed scrutineering, so there is nothing to change.`);
+      const done: { run: SF.RallyRunRecord; audit: SF.RallyAuditLine }[] = [];
+      for (const r of on) {
+        const d = K.apply(host.run(entryId, r.stage), c, ctx, env(r.stage));
+        if ('error' in d) return empty(d.error);
+        done.push(d);
+      }
+      see(ctx.nowUs, ctx.wall);
+      for (const d of done) {
+        put(d.run);
+        log(d.audit);
+      }
+      return settle({ ...empty(), changed: { stages: on.map(r => r.stage), runs: on.map(r => r.runId) } });
+    }
     // a car that never starts this stage
     const markDns = (entryId: string, stage: number, ctx: Ctx, reason = 'Did not start') =>
       correct(K.runIdOf(entryId, stage), { kind: 'setStatus', value: 'DNS', reason, accepts: true }, ctx);
@@ -732,6 +765,8 @@ const RallyHallLib = (function (root: any) {
       undoLast,
       typeTimes,
       settlePending,
+      sinceInspection,
+      wrongConfig,
       markDns,
       tick,
       nextDue,

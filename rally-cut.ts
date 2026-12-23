@@ -4,9 +4,10 @@
 // to a device that is logged in. What is left out is empty in the frame (no list, no car), so every page can still be drawn from it.
 type Frame = SF.RallyFrame;
 type Stage = SF.RallyFrameStage;
-const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'places', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'] as const; // prettier-ignore
+const PARTS = ['cars', 'people', 'run', 'last', 'turn', 'rows', 'best', 'records', 'maps', 'device', 'power', 'commands', 'slot', 'rotation', 'standings', 'groups', 'places', 'cells', 'awards', 'champ', 'feed', 'practice', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'desk', 'plugins'] as const; // prettier-ignore
 // (mycard: the service card of one car, for the phone that follows it and nobody else: it needs the number of the car, see cutter)
 // (myrun: its runs with what the game systems did, in the same way. asks: the service cards that wait, for a Director who is logged in)
+// (desk: the rules and the choices of the Director page, in the same way as asks)
 // (plugins: the views of the plugin widgets on this screen, and no others: see cutter)
 // (maps: the pictures of the stages; effects: what the game systems did to a time, on a run and in the matrix; fuel … weather: the parts of RallyFrame.game)
 type Part = (typeof PARTS)[number];
@@ -22,7 +23,7 @@ const PAGE: Record<string, readonly Part[]> = {
   stage: ['run', 'turn', 'rows'],
   hall: ['run', 'turn', 'standings'],
   results: ['rows', 'standings', 'awards'],
-  director: ['run', 'last', 'turn', 'commands', 'cells', 'asks']
+  director: ['run', 'last', 'turn', 'commands', 'cells', 'asks', 'desk']
 };
 // what the widgets of rallywidgets.ts read, with every choice of their settings (checked in the same way)
 const WIDGET: Record<string, readonly Part[]> = {
@@ -79,7 +80,7 @@ const WIDGET: Record<string, readonly Part[]> = {
 // (Fuel Load as a service card reads the service and not the tank)
 const SERVICE: readonly Part[] = ['run', 'turn', 'service'];
 // a widget of Timing in a rally, or a value by itself (rallyadapt.ts): it can show any value of rallyvalues.ts, so its screen gets all that values are made of
-const VALUES: readonly Part[] = PARTS.filter(p => !['places', 'maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'plugins'].includes(p)); // prettier-ignore
+const VALUES: readonly Part[] = PARTS.filter(p => !['places', 'maps', 'device', 'power', 'commands', 'effects', 'fuel', 'tyres', 'damage', 'service', 'weather', 'mycard', 'myrun', 'asks', 'desk', 'plugins'].includes(p)); // prettier-ignore
 // (a chart also has the places after every slot)
 const CHART: readonly Part[] = [...VALUES, 'places'];
 let timing: Set<string> | null = null;
@@ -149,7 +150,7 @@ const carOf = (f: Pick<Frame, 'cars'>, no: string): string | null => Object.keys
 function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = []) {
   const set = new Set<Part>(parts),
     has = (p: Part) => set.has(p);
-  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather', 'plugins'].includes(p))) set.add('cars'); // (a list names its cars)
+  if (parts.some(p => !['slot', 'device', 'power', 'commands', 'practice', 'weather', 'desk', 'plugins'].includes(p))) set.add('cars'); // (a list names its cars)
   const WHO = ['nickname', 'callsign', 'team', 'make', 'avatar', 'flag', 'makeLogo', 'teamPicture', 'picture'];
   let cars: { from: Frame['cars']; to: Frame['cars'] } | null = null;
   // (who the drivers are, from the Database: only where a widget shows it)
@@ -240,6 +241,7 @@ function cutter(parts: readonly Part[], car = '', plugins: readonly string[] = [
       phone: has('mycard') ? mine(f) : null,
       effects: has('myrun') ? runOf(f) : null,
       asks: has('asks') ? f.asks : null,
+      desk: has('desk') ? f.desk : null,
       plugins: has('plugins') && f.plugins ? views(f.plugins) : null,
       stages: next.map(x => x.to)
     };

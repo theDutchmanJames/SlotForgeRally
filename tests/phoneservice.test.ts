@@ -273,12 +273,18 @@ test('the Director accepts and refuses a card on a phone: behind the password, a
   await dir.here('director', '1');
   assert.equal((await dir.now()).asks, null, 'the Director page before the login');
   assert.equal((await a.now()).asks, null, 'a racer');
+  assert.deepEqual(
+    [(await dir.now()).desk, (await a.now()).desk],
+    [null, null],
+    'the rules of the Director page: nobody without the login'
+  );
   for (const token of ['', 'x'.repeat(48)]) assert.equal((await press('acceptCard', {}, token))[0], 401);
   assert.ok(ask(), 'it still waits');
   const { token } = (await post('/api/auth', { password: 'let me in' }))[1];
   await post('/api/here', { id: dir.id, view: 'director', of: '1', token });
   const seen = await dir.now();
   assert.ok(seen.asks.some((v: Any) => v.entryId === 'e5'));
+  assert.equal(seen.desk.rules[0].id, 'wrongConfig');
   assert.match(
     Pages.DRAW.director({ f: seen, now: 0, me: null, tab: '1', pages: S.pages({}), buzz: false }),
     /data-ask="acceptCard" data-car="e5"/

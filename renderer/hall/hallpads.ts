@@ -5,7 +5,9 @@ const HallPadsLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
+  const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   type Scene = SF.HallScene;
+  type Session = ReturnType<typeof HallRunLib.create>;
   const { esc } = T;
 
   // a window that gives one answer, or null when it is closed. `click` and `send` give the answer (or nothing yet)
@@ -200,6 +202,30 @@ const HallPadsLib = (function (root: any) {
     });
   }
 
+  // ---- a car that is not as it was inspected ----
+  // the check of the scrutineer failed: what the rulebook does with the stages it drove since it passed. Gives the reason, or null (nothing to do, or not now)
+  function wrongConfig(session: Session | null, entryId: string): Promise<string | null> {
+    const hall = session?.hall,
+      e = hall?.event().entries.find(x => x.entryId === entryId),
+      last = e?.scrut[e.scrut.length - 1];
+    if (!hall || !e || last?.result !== 'failed' || hall.event().state === 'final') return Promise.resolve(null);
+    const driven = hall.sinceInspection(entryId),
+      p = hall.cfg().penalties;
+    if (!driven.length || hall.results().some(r => r.entryId === entryId && r.status === 'EXC')) return Promise.resolve(null);
+    const stages = [...driven].sort((a, b) => a.stage - b.stage).map(r => r.stage),
+      on = `Stage${stages.length > 1 ? 's' : ''} ${stages.join(', ')}`;
+    const does = { seconds: `+${p.wrongConfigSec} s, once, on stage ${driven[driven.length - 1].stage}`, maxTime: `max time on stage${stages.length > 1 ? 's' : ''} ${stages.join(', ')}`, exclusion: 'the car is excluded from the rally' }[p.wrongConfig]; // prettier-ignore
+    const failed = last.items.filter(i => !i.pass).map(i => hall.cfg().control.checklist.find(x => x.id === i.id)?.label || i.id);
+    return ask<string>({
+      title: 'Wrong configuration?',
+      sub: `Car ${e.no} ${T.nameOf(e)} failed the check and has driven since it last passed`,
+      body: `<div class="rh-flag"><div><b>The rulebook says: ${esc(does)}.</b><p class="muted">${on} ${stages.length > 1 ? 'were' : 'was'} driven since the last check that passed. The change is in the audit trail and can be undone.</p></div></div>${reasons([K.WRONG], [K.WRONG, failed.join(', '), last.note].filter(Boolean).join(': ').slice(0, 300))}`,
+      foot: `<button type="button" class="btn" data-close>Leave the times</button><button type="button" class="btn primary" data-send>Carry it out</button>`,
+      focus: '[data-reason-text]',
+      send: (box, fail) => reasonOf(box) || fail('Give a reason.', '[data-reason-text]')
+    });
+  }
+
   // ---- which car to call ----
   function callCar(sc: Scene, stage: number): Promise<string | null> {
     const cars = openCars(sc, stage),
@@ -234,7 +260,7 @@ const HallPadsLib = (function (root: any) {
     });
   }
 
-  const api = { typeTime, timeCards, cardOf, note, rerun, callCar, show, openCars, sourceOf, ask, reasons, reasonOf, CANCEL };
+  const api = { typeTime, timeCards, cardOf, note, rerun, wrongConfig, callCar, show, openCars, sourceOf, ask, reasons, reasonOf, CANCEL };
   root.HallPads = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

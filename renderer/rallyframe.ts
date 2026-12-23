@@ -10,6 +10,7 @@ const RallyFrameLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const S: typeof RallyStageLib = node ? require!('./rally/stage.js') : root.RallyStage;
   const R: typeof RallyRunLib = node ? require!('./rally/run.js') : root.RallyRun;
+  const K: typeof RallyCorrectionsLib = node ? require!('./rally/corrections.js') : root.RallyCorrections;
   const Ev: typeof RallyEventLib = node ? require!('./rally/event.js') : root.RallyEvent;
   const Rot: typeof RallyRotationLib = node ? require!('./rally/rotation.js') : root.RallyRotation;
   const St: typeof RallyStandingsLib = node ? require!('./rally/standings.js') : root.RallyStandings;
@@ -650,6 +651,7 @@ const RallyFrameLib = (function (root: any) {
         phone: keep(old?.phone, src.phone?.() ?? null),
         effects: keep(old?.effects, src.effects?.() ?? null),
         asks: keep(old?.asks, src.asks?.() ?? null),
+        desk: keep(old?.desk, { rules: K.rules(cfg) }),
         plugins: keep(old?.plugins, src.plugins?.() ?? null)
       };
       const at = { us: nowUs, wall: view.wall };
@@ -665,7 +667,7 @@ const RallyFrameLib = (function (root: any) {
     }
     return { frame };
   }
-  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'plugins'] as const; // prettier-ignore
+  const SECTIONS = ['timing', 'event', 'classes', 'cars', 'slot', 'rotation', 'standings', 'cells', 'awards', 'champ', 'feed', 'practice', 'game', 'phone', 'effects', 'asks', 'desk', 'plugins'] as const; // prettier-ignore
   const REASON: Record<string, string> = {
     breakdown: 'breakdown',
     maxTime: '',

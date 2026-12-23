@@ -462,3 +462,59 @@ test('a car with heavy damage is not called until it is repaired', () => {
   assert.equal(b.cmd(4, 'call', { entryId: 'e11', override: true }, 'Director').error, 'Car 11 is out of this stage with heavy damage.');
   assert.equal(b.result('e11@1'), undefined, 'after the service it drives again');
 });
+
+// ---- the rulebook's penalties (rs02, rn11) ----
+const wrongly = (rule: object, inspected = '18:30') => {
+  // (car 11 passed scrutineering at `inspected`, then drove stage 2 and stage 4)
+  const b = bench(e => ({ ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e11' ? { ...x, scrut: [{ wall: W.at(inspected), by: 'Scrutineer', items: [], result: 'passed', note: '' }] } : x)) }), { penalties: rule }); // prettier-ignore
+  b.run(2, 'e11', 26.58);
+  b.wait(60);
+  b.run(4, 'e11', 40, { override: true }, 'Director');
+  return b;
+};
+test('wrong configuration: exclusion takes the car out of the rally, and can be undone', () => {
+  const b = wrongly({ wrongConfig: 'exclusion' });
+  assert.deepEqual(b.hall.sinceInspection('e11').map((r: Any) => r.stage), [2, 4]); // prettier-ignore
+  assert.equal(b.hall.wrongConfig('e11', '', b.ctx('Director')).error, 'Give a reason.');
+  const r = b.hall.wrongConfig('e11', 'magnet back in', b.ctx('Director'));
+  assert.equal(r.error, undefined);
+  assert.deepEqual([b.result('e11@2').status, b.result('e11@4').status], ['ok', 'EXC']);
+  assert.match(b.hall.wrongConfig('e11', 'again', b.ctx('Director')).error, /excluded already/);
+  assert.equal(b.hall.undoLast(b.ctx('Director')).error, undefined);
+  assert.equal(b.result('e11@4').status, 'ok');
+});
+test('wrong configuration: max time on every stage since the last check that passed', () => {
+  const b = wrongly({ wrongConfig: 'maxTime' });
+  assert.equal(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, undefined);
+  assert.deepEqual([b.result('e11@2').status, b.result('e11@4').status], ['MT', 'MT']);
+  assert.match(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, /nothing to change/);
+  const late = wrongly({ wrongConfig: 'maxTime' }, '23:59');
+  assert.match(
+    late.hall.wrongConfig('e11', 'magnet', late.ctx('Director')).error,
+    /nothing to change/,
+    'what it drove before a good check stays'
+  );
+  assert.equal(late.result('e11@2').status, 'ok');
+});
+test('wrong configuration: seconds once, on the last stage', () => {
+  const b = wrongly({ wrongConfig: 'seconds', wrongConfigSec: 45 }),
+    was = b.result('e11@4').stageUs;
+  assert.equal(b.hall.wrongConfig('e11', 'magnet', b.ctx('Director')).error, undefined);
+  assert.deepEqual([b.result('e11@2').penalties.length, b.result('e11@4').stageUs - was], [0, 45 * SEC]);
+  assert.deepEqual([b.result('e11@4').penalties[0].label, b.result('e11@4').penalties[0].source], ['Wrong configuration', 'wrongConfig']);
+  const none = wrongly({ wrongConfig: 'seconds', wrongConfigSec: 0 });
+  assert.match(none.hall.wrongConfig('e11', 'magnet', none.ctx('Director')).error, /0 seconds/);
+});
+test('own penalties and bonuses of the rulebook go on a run by their name', () => {
+  const K: Any = require('../renderer/rally/corrections.js'),
+    b = bench(e => e, { penalties: { own: [{ label: 'Cut the track', sec: 7 }, { label: 'Best helper', sec: -2 }, { label: 'Nothing', sec: 0 }] } }); // prettier-ignore
+  b.run(2, 'e11', 26.58);
+  const was = b.result('e11@2').stageUs,
+    cfg = b.hall.cfg();
+  assert.deepEqual(K.rules(cfg).map((x: Any) => x.text), ['Wrong configuration · exclusion', 'Cut the track +7 s', 'Best helper −2 s', 'Nothing +0 s']); // prettier-ignore
+  for (const rule of ['own:Cut the track', 'own:Best helper']) assert.equal(b.hall.correct('e11@2', K.byRule(cfg, rule, 'seen'), b.ctx('Director')).error, undefined); // prettier-ignore
+  assert.equal(b.result('e11@2').stageUs - was, 5 * SEC);
+  assert.deepEqual(b.result('e11@2').penalties.map((p: Any) => [p.label, p.us / SEC, p.source]), [['Cut the track', 7, 'own'], ['Best helper', -2, 'own']]); // prettier-ignore
+  assert.match(K.byRule(cfg, 'own:Gone', 'x').error, /any more/);
+  assert.match(K.byRule(cfg, 'own:Nothing', 'x').error, /0 seconds/);
+});

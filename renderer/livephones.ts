@@ -506,7 +506,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       draw();
     }
     // a small window with fields; gives the form, or null
-    function sheet(title: string, html: string, ok: string): Promise<FormData | null> {
+    function sheet(title: string, html: string, ok: string, ready?: (box: HTMLDialogElement) => void): Promise<FormData | null> {
       return new Promise(resolve => {
         const box = document.createElement('dialog');
         box.className = 'lp-sheet';
@@ -522,6 +522,7 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
           resolve(f);
         };
         document.body.appendChild(box);
+        ready?.(box);
         box.showModal();
       });
     }
@@ -541,13 +542,37 @@ ${pages.director ? `<h2 class="lp-gh">Run the rally<small>password</small></h2>$
       return [...here, ...left.filter(id => !here.includes(id)).sort((a, b) => f.cars[a].no - f.cars[b].no)];
     };
     async function correct(s: Stage, id: string, f: Frame) {
-      const r = await sheet(`Correct car ${f.cars[id].no} on stage ${s.stage}`, `<div class="lp-seg"><label><input type="radio" name="what" value="time" checked>New time</label><label><input type="radio" name="what" value="penalty">Penalty</label></div><label>Stage time, or seconds of penalty<input name="value" required inputmode="decimal" autocomplete="off" placeholder="27.10 or 5"></label>${why([...REASONS.time, ...REASONS.penalty])}`, 'Save'); // prettier-ignore
+      const rules = f.desk?.rules || [],
+        i = f.stages.indexOf(s),
+        has = f.cells[id]?.[i]?.status != null; // (a penalty is for a run with a result)
+      const r = await sheet(
+        `Correct car ${f.cars[id].no} on stage ${s.stage}`,
+        `<label>What<select name="what"><option value="time">New time</option><option value="penalty">Penalty in seconds</option>${has ? rules.map(x => `<option value="${esc(x.id)}">${esc(x.text)}</option>`).join('') : ''}</select></label><label data-value>Stage time, or seconds of penalty<input name="value" required inputmode="decimal" autocomplete="off" placeholder="27.10 or 5"></label>${why([...REASONS.time, ...REASONS.penalty])}`,
+        'Save',
+        box => {
+          const what = box.querySelector('[name=what]') as HTMLSelectElement,
+            value = box.querySelector('[name=value]') as HTMLInputElement,
+            reason = box.querySelector('[name=reason]') as HTMLInputElement;
+          let own = '';
+          what.onchange = () => {
+            const rule = ruleOf(what.value);
+            value.disabled = !!rule;
+            (box.querySelector('[data-value]') as HTMLElement).hidden = !!rule;
+            // (the name of the rule is the reason, until another one is written)
+            if (!reason.value || reason.value === own) reason.value = rule;
+            own = rule;
+          };
+        }
+      );
       if (!r) return;
-      const reason = String(r.get('reason')).trim(),
-        us = T.parse(String(r.get('value')));
+      const what = String(r.get('what')),
+        reason = String(r.get('reason')).trim();
+      if (ruleOf(what)) return send(s, ['rulePenalty'], { entryId: id, rule: what, reason });
+      const us = T.parse(String(r.get('value')));
       if (!us) return say('This is not a time: type 27.10 or 1:02.34.', true);
-      return r.get('what') === 'time' ? send(s, ['editTime'], { entryId: id, us, reason }) : send(s, ['penalty'], { entryId: id, sec: us / 1e6, reason }); // prettier-ignore
+      return what === 'time' ? send(s, ['editTime'], { entryId: id, us, reason }) : send(s, ['penalty'], { entryId: id, sec: us / 1e6, reason }); // prettier-ignore
     }
+    const ruleOf = (what: string) => (what === 'wrongConfig' ? 'Wrong configuration' : what.startsWith('own:') ? what.slice(4) : '');
     async function cap(id: string) {
       const v = viewOf();
       if (!v) return;

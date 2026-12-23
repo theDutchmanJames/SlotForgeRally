@@ -353,8 +353,19 @@ declare namespace SF {
     effects: Record<string, RallyPhoneRun[]> | null;
     /** the service cards from phones that wait for the desk, the oldest first; null: none. Only for a Director page that is logged in */
     asks: RallyFrameAsk[] | null;
+    /** only for a Director page that is logged in */
+    desk?: RallyFrameDesk | null;
     /** the views of the plugin widgets on the live screens, by the key of their request (plugindisplay.ts); null: there are none */
     plugins: Record<string, RallyPluginView> | null;
+  }
+  /** what the Director page of a phone needs from the rulebook and the settings of the timing computer */
+  interface RallyFrameDesk {
+    rules: RallyDeskRule[];
+  }
+  /** a rule of the rulebook that the Director can put on a run: 'wrongConfig', or 'own:' and the name */
+  interface RallyDeskRule {
+    id: string;
+    text: string;
   }
   interface RallyFrameFeed {
     id: string;

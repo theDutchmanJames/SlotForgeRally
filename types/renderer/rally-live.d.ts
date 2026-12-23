@@ -150,7 +150,7 @@ declare namespace SF {
   interface RallyPhoneCommand {
     stage: number;
     /** several of one button: 'skip', 'next' */
-    commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'acceptCard' | 'refuseCard')[];
+    commands: (RallyCommandName | 'callAgain' | 'penalty' | 'editTime' | 'typeOther' | 'rulePenalty' | 'acceptCard' | 'refuseCard')[];
     args: {
       entryId?: string;
       override?: true;
@@ -160,6 +160,8 @@ declare namespace SF {
       us?: number;
       from?: string;
       sec?: number;
+      /** rulePenalty: the id of a RallyDeskRule */
+      rule?: string;
       /** a waiting service card: its loop, and when it was sent (another card came meanwhile: refused) */
       loop?: number;
       sent?: number;
