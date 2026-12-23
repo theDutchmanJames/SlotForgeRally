@@ -797,7 +797,25 @@ const RallyFrameLib = (function (root: any) {
     return { lit: Math.min(l.reds, Math.floor((nowUs - l.startUs) / l.intervalUs) + 1), colour: 'red' };
   }
 
-  const api = { create, diff, apply, clock, wallAt, elapsed, stageAt, desksOf, deskAt, bothOf, deskOfCar, clockUs, leftUs, lights, same, pointsOf, COLOURS };
+  const api = {
+    create,
+    diff,
+    apply,
+    clock,
+    wallAt,
+    elapsed,
+    stageAt,
+    desksOf,
+    deskAt,
+    bothOf,
+    deskOfCar,
+    clockUs,
+    leftUs,
+    lights,
+    same,
+    pointsOf,
+    COLOURS
+  };
   root.RallyFrame = api;
   if (node) module!.exports = api;
   return api;

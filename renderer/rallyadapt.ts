@@ -166,11 +166,7 @@ const RallyAdaptLib = (function (root: any) {
       v = values(w, S),
       row = !!w.entryId;
     if (type === 'pluginlane' || type === 'pluginrace') return (node ? require!('./plugindisplay.js') : root.PluginDisplay).content(w, S, type === 'pluginlane' ? RW().stageOf(w, S).stage : null); // prettier-ignore
-    const s = row
-        ? F.deskOfCar(f, w.entryId)
-        : STAGE.has(type)
-          ? F.deskAt(f, RW().stageOf(w, S).stage, laneOf(w))
-          : null,
+    const s = row ? F.deskOfCar(f, w.entryId) : STAGE.has(type) ? F.deskAt(f, RW().stageOf(w, S).stage, laneOf(w)) : null,
       id = w.entryId || s?.run?.entryId,
       c = id ? f.cars[id] : null;
     const say = (key: string) => esc(V.text({ timing: { ...f.timing, ...(o.dp ? { dp: Number(o.dp) } : {}) } }, key, v[key]) || (V.BY.get(key)?.kind === 'text' ? '' : V.DASH)); // prettier-ignore
