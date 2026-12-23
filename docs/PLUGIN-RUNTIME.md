@@ -43,7 +43,7 @@ A `.slotforge-plugin` is a UTF-8 JSON document, not a ZIP archive:
     "author": "Your name",
     "description": "A small example background plugin.",
     "license": "MIT",
-    "minAppVersion": "1.99.2",
+    "minAppVersion": "0.1.0",
     "runtime": "node",
     "commands": [{"id": "count", "label": "Count one visit"}],
     "settings": [{"id": "step", "label": "Count increase", "type": "number", "min": 1, "max": 10, "default": 1}]

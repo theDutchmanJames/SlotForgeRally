@@ -8,7 +8,7 @@
     "author": "SlotForge example",
     "description": "An editable timing layout, comparison chart and teal app palette.",
     "license": "CC0-1.0",
-    "minAppVersion": "1.99.2"
+    "minAppVersion": "0.1.0"
   },
   "items": {
     "chartdesigns": [

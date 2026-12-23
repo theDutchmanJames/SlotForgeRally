@@ -83,8 +83,17 @@ const ScreenSetLib = (function (root: any) {
   /** the screens of the last other event that had any (null: there is none) */
   const last = (store: unknown, eventId: string): Set_ | null => cleanStore(store).sets.find(s => s.eventId !== eventId && s.screens.length > 0) || null; // prettier-ignore
 
+  // ---- with the event ----
+  // The record of an event carries its screens, so an export, a backup and another computer have them. Which monitor each is on belongs to a computer:
+  // that stays in the settings.
+  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(s => ({ ...s, monitor: null }));
+  /** the screens of an event record, on the monitors they have on this computer */
+  const fromEvent = (eventId: string, screens: unknown, here: Set_): Set_ =>
+    cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null })) }); // prettier-ignore
+
   // ---- new screens ----
-  const newId = () => 's' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  // (not to be guessed: a browser screen is opened by its id)
+  const newId = () => 's' + [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
   function make(o: Partial<Screen> & { others: readonly Screen[]; stageLayout?: boolean }): Screen {
     const { others, stageLayout, ...more } = o;
     let no = 2;
@@ -145,7 +154,7 @@ const ScreenSetLib = (function (root: any) {
   ];
   const pages = (v: unknown): SF.LivePages => Object.fromEntries(PAGES.map(([p]) => [p, typeof own(v)[p] === 'boolean' ? own(v)[p] : p !== 'rules'])) as SF.LivePages; // prettier-ignore
 
-  const api = { HALL, SIDE, HOME, SEC, FINISH, ZOOM, MAX, PAGES, clean, cleanSet, cleanStore, setOf, put, last, make, standard, monitorOf, displayOf, label, round, list, troubles, pages }; // prettier-ignore
+  const api = { HALL, SIDE, HOME, SEC, FINISH, ZOOM, MAX, PAGES, clean, cleanSet, cleanStore, setOf, put, last, forEvent, fromEvent, make, standard, monitorOf, displayOf, label, round, list, troubles, pages }; // prettier-ignore
   root.ScreenSet = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

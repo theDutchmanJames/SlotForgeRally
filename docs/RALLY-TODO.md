@@ -38,13 +38,14 @@
 
 ## From WP6 (live screens, network pages)
 
-- **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
+- **Checks**: `tests/livewindows.test.ts`, `tests/rallynet.test.ts`, `tests/rallycut.test.ts`, `tests/livehost.test.ts`, `tests/hallpeople.test.ts`; in the real app `npm run build`, then `npm run test:live-screens:electron` (made-up monitors, server on 127.0.0.1).
 - **To try by hand**: three real monitors (plug one out and in, a restart in between), two phones, a smart TV as a browser screen.
-- **The screens of an event** are in the settings (`liveScreens`, a set per event, the newest 30), not in the event record: they are about this computer's monitors. An export or backup of an event does not carry them.
+- **The screens of an event** are in its record (`events.screens`), so an export, a backup and another computer have them; which monitor each is on stays in the settings (`liveScreens`, a set per event, the newest 30). A changed copy of a ready-made layout does not come along by itself: elsewhere the ready-made one is shown.
 - **A rulebook has no set of screens yet** (WP7c): the page offers a standard set (hall TV + one clock per stage) and the screens of the last event.
 - **Stage-side Clock in practice** shows the practice clock; the mockup has the words "Practice · lap 1 of 2" and the stage results at the right (WP5b, the layout).
-- **Championship, pictures and personal bests** are not in the frame of the running hall yet: `livehost.ts` gives `RallyFrame.create` records and devices only.
-- **The switches of the phone pages** hide a page (and the server refuses commands when Director is off); the frame a phone gets holds the whole rally all the same.
+- **Championship and personal bests** are not in the frame of the running hall yet. Names, avatars, teams, flags, make logos and car pictures are: `renderer/hall/hallpeople.ts` (one helper: `...HallPeople.source(event)` in `RallyFrame.create`, `HallPeople.photos` for the desks).
+- **Plugins and content packs of SlotForge Timing** ask for Timing's version (1.99.2 and up); Rally is 0.1.0 and refuses them. Our own examples ask for 0.1.0 now. Whether Rally should take Timing's plugins is still to be decided.
+- **What a device on the network gets** is cut on the server (`rally-cut.ts`): the parts of the pages that are on, or what the layouts of a browser screen draw. A new widget, page or part of the frame goes in its tables; `tests/rallycut.test.ts` says so when it is missing. My car follows any car without a login, so while it is on the times and places of every car are sent.
 - **The lap race** still opens its old second screen (`api.liveOpen`, `#live`), offered on Live Screens while a lap race is on; `renderer/liveview.ts` goes with the lap engine (WP10).
 - **Home for the audience** on a live screen is still Timing's Home (WP7a).
 - **A browser on `#live` before a lap race** has an empty Home until "Live Race pages" is pressed: the server gives browsers no `rotationsetups` (so since before WP6); on a profile without a track the second screen shows the setup guide. Both go with the lap race (WP10).
@@ -96,9 +97,6 @@ Removed ids: widgets `bop pace pitstop dpitstop distance servicestop penaltyserv
 
 ## From WP5b (Layout Editor, Timing's displays, results screens, commentary)
 
-- **Live screens and the ready-made layouts:** the club's copy of a ready-made layout has an id of its own and the field `ready` (`rally-hall-overview` ...). `liveshow.ts` looks a layout up by id: let it ask `RallyEditor.byId(list, id)`, so a changed copy is the one that shows.
-- **Hall Control's race screen and its buttons** come with the live screens (WP6), not from here.
-- **Names, avatars, teams, flags and make logos** in a widget need `people` in the source of the frame (`RallyFrame.create({ people })`): the host that opens an event has to fill it from the Database.
 - **The computer voice cannot be sent to a speaker of its own** (a limit of the voices of Windows in the app): only sounds and recordings follow the speaker of a stage.
 - **Picture sets (bu14):** class badges and stage pictures are not made; the kinds for fuel, tyres and weather stay for the game systems (WP8).
 - **Game-system widgets** are out of the widget list until WP8 gives them rally data (`palette: false` in `rallyadapt.ts`).

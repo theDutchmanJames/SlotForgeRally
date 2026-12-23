@@ -370,6 +370,7 @@
     "renderer/hall/hallpeople.ts",
     "renderer/hall/hallphone.ts",
     "types/renderer/rally-live.d.ts",
+    "tests/livehost.test.ts",
     "tests/livewindows.test.ts",
     "tests/rallycut.test.ts",
     "tests/hallpeople.test.ts",

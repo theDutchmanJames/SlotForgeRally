@@ -33,7 +33,7 @@ const LiveShowLib = (function (root: any) {
   };
   const cache = new Map<string, SF.WidgetLayout>();
   let stored: SF.WidgetLayout[] = [];
-  const isRally = (l: SF.WidgetLayout) => l.widgets?.some(w => RallyWidgets.TYPES.has(w.type));
+  const isRally = (l: SF.WidgetLayout) => l.widgets.length > 0 && RallyEditor.isRally(l);
   /** reads the club's own layouts (Customization); they are used when they hold rally widgets */
   async function load(): Promise<void> {
     try {
@@ -67,7 +67,9 @@ const LiveShowLib = (function (root: any) {
   function choices(): { id: string; name: string; own: boolean }[] {
     return [
       ...RallyLayouts.IDS.map(id => ({ id, name: layout(id)?.name || '', own: false })),
-      ...stored.filter(l => !RallyLayouts.IDS.includes(String((l as { ready?: string }).ready || l.id))).map(l => ({ id: String(l.id), name: l.name || 'Layout', own: true })),
+      ...stored
+        .filter(l => !RallyLayouts.IDS.includes(String((l as { ready?: string }).ready || l.id)))
+        .map(l => ({ id: String(l.id), name: l.name || 'Layout', own: true })),
       { id: ScreenSet.HOME, name: 'Home for the audience', own: false }
     ];
   }

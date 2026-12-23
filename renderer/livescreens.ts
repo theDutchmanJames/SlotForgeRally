@@ -79,7 +79,7 @@ const LiveScreensLib = (function (root: any) {
   const stagePick = (id: string, now: number | null) => `<span class="ls-stages" role="group" aria-label="Stage">${stages().map(s => `<button type="button" data-stage="${s.stage}" data-of="${esc(id)}" style="--sc:${T.colourOf(s)}" aria-pressed="${s.stage === now}" title="Stage ${s.stage} · ${esc(s.name)}">${s.stage}</button>`).join('') || '<span class="muted">Open a rally first</span>'}</span>`; // prettier-ignore
 
   // ---- the parts of the page ----
-  const NOTE = `<div class="ls-note"><span class="ls-note-tile">${ico('cast', 20)}</span><p class="ls-lead">A live screen is a window on a monitor or TV, or a page in a browser on the network, that shows the rally.</p><p class="ls-more">Each screen shows one layout, or a playlist of layouts that take turns. Stage-side screens follow one stage. Screens only show, they never change the rally.</p><p class="ls-use">${T.ico('arrow')}<span>Saved with the event. Layouts are made in Customization › Layouts.</span></p></div>`;
+  const NOTE = `<div class="ls-note"><span class="ls-note-tile">${ico('cast', 20)}</span><p class="ls-lead">A live screen is a window on a monitor or TV, or a page in a browser on the network, that shows the rally.</p><p class="ls-more">Each screen shows one layout, or a playlist of layouts that take turns. Stage-side screens follow one stage. Screens only show, they never change the rally.</p><p class="ls-use">${T.ico('arrow')}<span>Saved with the event; which monitor each is on stays with this computer. Layouts are made in Customization › Layouts.</span></p></div>`;
   function monitorsHtml(): string {
     const list = live().displays,
       mine = set().screens.find(s => s.id === chosen),

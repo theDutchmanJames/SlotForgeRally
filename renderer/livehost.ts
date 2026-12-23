@@ -87,7 +87,13 @@ const LiveHostLib = (function (root: any) {
       records = [];
       if (s) {
         sid = s.hall.event().id + '|' + Math.random().toString(36).slice(2, 8);
-        frames = RallyFrame.create({ hall: s.hall, records: recordsNow, devices: devicesNow, ...HallPeople.source(s.hall.event), zoneMin: -new Date().getTimezoneOffset() });
+        frames = RallyFrame.create({
+          hall: s.hall,
+          records: recordsNow,
+          devices: devicesNow,
+          ...HallPeople.source(s.hall.event),
+          zoneMin: -new Date().getTimezoneOffset()
+        });
         opened(s.hall.event().id);
       } else out.stop();
       tell('frame');
@@ -129,20 +135,47 @@ const LiveHostLib = (function (root: any) {
       try {
         const now = await api.setSettings({ liveScreens: S.put(settings().liveScreens, set) });
         if (typeof state !== 'undefined') state.settings = now;
+        await toEvent();
       } catch (e) {
         console.error('The live screens could not be saved:', e);
       }
     }, SAVE_MS);
   }
+  // The record of the event has the screens too (screenset.ts forEvent). A rally that is not stored (the demo, a practice) has no record.
+  let written = '';
+  async function toEvent() {
+    const { eventId } = set,
+      screens = S.forEvent(set),
+      text = JSON.stringify([eventId, screens]);
+    if (!eventId || text === written || !(await api.getRecord!('events', eventId))) return;
+    await api.update('events', eventId, { screens });
+    written = text;
+  }
+  async function fromEvent(eventId: string) {
+    const before = set;
+    try {
+      const rec = (await api.getRecord!('events', eventId)) as { screens?: unknown } | null;
+      if (set !== before || !rec) return; // (something was changed meanwhile, or another rally was opened)
+      if (Array.isArray(rec.screens)) {
+        set = S.fromEvent(eventId, rec.screens, set);
+        written = JSON.stringify([eventId, S.forEvent(set)]);
+      } else if (set.screens.length) save();
+    } catch (e) {
+      console.error('The screens of the event could not be read:', e);
+    }
+  }
   // an event opens: its own screens, and the ones that open with it
-  function opened(eventId: string) {
+  async function opened(eventId: string) {
     if (set.eventId !== eventId) {
       const mine = S.setOf(settings().liveScreens, eventId);
       // (screens that were made before any rally was open go with the first one)
       set = !mine.screens.length && !set.eventId && set.screens.length ? { ...set, eventId } : mine;
     }
+    await fromEvent(eventId);
+    if (set.eventId !== eventId) return;
     set = { ...set, screens: set.screens.map(s => ({ ...s, on: s.kind === 'browser' ? s.on : s.auto })) };
-    apply();
+    tell('screens');
+    await apply();
   }
   /** changes the screens: f gets a copy to change. They are saved, and the windows follow. */
   function change(f: (s: SF.LiveScreenSet) => void) {
