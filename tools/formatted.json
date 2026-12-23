@@ -473,6 +473,8 @@
     "renderer/livescreens.ts",
     "renderer/livephones.ts",
     "renderer/hall/hallpeople.ts",
+    "renderer/rallyart.ts",
+    "tests/rallyart.test.ts",
     "renderer/hall/hallphone.ts",
     "types/renderer/rally-live.d.ts",
     "tests/livehost.test.ts",

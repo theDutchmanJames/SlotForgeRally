@@ -24,7 +24,8 @@ const ResultsPagesLib = (function (root: any) {
   const stamp = (b: Book) => `<span class="rq-stamp${b.isFinal ? ' rq-final' : ''}">${b.isFinal ? 'Final' : 'Provisional'}</span>`;
   const cls = (b: Book, id: string) => {
     const c = b.classOf(id);
-    return c ? `<span class="rq-cls" style="--kc:${colour(c.colour)}">${esc(c.name)}</span>` : '';
+    const m = root.RallyArt ? root.RallyArt.mark({ id: c?.id }) : '';
+    return c ? `<span class="rq-cls${m ? ' ra-on' : ''}" style="--kc:${colour(c.colour)}">${m}${esc(c.name)}</span>` : '';
   };
   const colour = (c: string | undefined) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c! : '#8a93a0');
   const plate = (no: unknown) => `<span class="rq-no">${esc(no)}</span>`;

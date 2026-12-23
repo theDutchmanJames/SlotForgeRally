@@ -57,6 +57,12 @@ const ctx = (o: Record<string, unknown> = {}) => ({
   ...o
 });
 
+test('a list in pages says that its figures are of the page', () => {
+  const cars = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]; // prettier-ignore
+  assert.match(G.summary('slotcars', cars, ctx()), /<b>2<\/b>cars</);
+  assert.match(G.summary('slotcars', cars, { ...ctx(), part: true }), /<b>2<\/b>cars on this page</);
+});
+
 test('the filters with their counts, and the sorts', () => {
   const cars = [
     { id: 'a', name: 'A', raceClass: 'cl', rtr: 'yes' },

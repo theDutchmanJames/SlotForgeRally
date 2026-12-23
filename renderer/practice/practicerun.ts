@@ -10,6 +10,7 @@ const PracticeRunLib = (function (root: any) {
   const K: typeof SetupKitLib = node ? require!('../setup/setupkit.js') : root.SetupKit;
   const St: typeof RallyStageLib = node ? require!('../rally/stage.js') : root.RallyStage;
   const Rec: typeof RallyRecordsLib = node ? require!('../rallyrecords.js') : root.RallyRecords;
+  const P: typeof MyPagesLib = node ? require!('./mypages.js') : root.MyPages;
   type R = Record<string, any>; // any: a record of the database, read by its fields
   type Row = SF.PracticeRow;
   type Ghost = SF.PracticeGhost & { load?: () => Promise<SF.PracticePoint[]> };
@@ -216,7 +217,7 @@ const PracticeRunLib = (function (root: any) {
           'Car',
           carArt(v.car),
           Rec.carName(v.car),
-          `${v.cls ? `<span class="rh-cls" style="--cc:${/^#[0-9a-f]{6}$/i.test(v.cls.color || '') ? v.cls.color : '#8a93a0'}">${esc(v.cls.name)}</span>` : 'no class'}${number(v.car) ? ` · car ${esc(number(v.car))}` : ''}`,
+          `${v.cls ? P.clsOf(v.cls) : 'no class'}${number(v.car) ? ` · car ${esc(number(v.car))}` : ''}`,
           v.cars.map(c => [c.id, Rec.carName(c)]),
           v.car.id
         )

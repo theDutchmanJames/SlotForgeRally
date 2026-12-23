@@ -54,7 +54,13 @@ ${[...scripts.slice(from, to + 1), ...ENGINE, ...NEW]
 window.canvases=[];
 // (a moment of the night, or one with the game systems on: 'game', and the worked example with a puncture and a broken engine: 'clock')
 const kept={};
-const frameOf=m=>m==='game'||m==='clock'?kept[m]||=gameNight(m):RallySample.frame(m);
+const frameOf=m=>m==='game'||m==='clock'?kept[m]||=gameNight(m):m==='art'?kept[m]||=RallySample.frame('now',{art:artOf()}):RallySample.frame(m);
+// letters on the badge of one class, a picture on that of another, a picture of every stage but the last
+function artOf(){
+  const pic=(w,h,c)=>{const e=document.createElement('canvas');e.width=w;e.height=h;const g=e.getContext('2d');g.fillStyle=c;g.fillRect(0,0,w,h);g.fillStyle='#fff';g.beginPath();g.arc(w/2,h/2,h/3,0,7);g.fill();return e.toDataURL()};
+  const ev=RallySample.frame('now').frame,[a,b]=ev.classes,art={classes:{[a.id]:{text:'<C'},[b.id]:{picture:pic(96,96,'#24407f')}},stages:Object.fromEntries(ev.stages.slice(0,-1).map(s=>[s.id,pic(512,288,'#6b4a2a')]))};
+  return()=>art;
+}
 function gameNight(m){
   const e=RallySample.gameEvent(m==='game'?'show':'clock');
   if(m==='game')return RallySample.gameFrame('now',e);
@@ -103,6 +109,13 @@ const PLAY: Case[] = [
   ['raweather', 420, 130, { name: 'one stage', at: 'clock', stage: 5, opt: { show: 'one' } }]
 ];
 const SHEETS: Record<string, Case[]> = {
+  artwork: [
+    ...[2, 4, 5].map((stage): Case => ['rastageinfo', 420, 300, { name: 'stage ' + stage, at: 'art', stage }]),
+    ['rastandings', 640, 420, { name: 'overall', at: 'art' }],
+    ['raclasses', 760, 280, { name: 'classes', at: 'art' }],
+    ...looks('rastageinfo', 420, 300, { at: 'art' }),
+    ...looks('rastandings', 640, 420, { at: 'art' })
+  ],
   game: PLAY,
   gamelooks: T.flatMap(theme =>
     PLAY.filter((_, i) => i !== 0 && i !== 4 && i !== 7).map(([t, w, h, o]): Case => [t, w, h, { ...o, theme }])

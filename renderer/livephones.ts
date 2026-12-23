@@ -38,7 +38,8 @@ const LivePhonesLib = (function (root: any) {
   const plate = (n: number) => `<span class="lp-no">${n}</span>`;
   const badge = (f: Frame, id: string) => {
     const c = f.classes.find(x => x.id === id);
-    return c ? `<span class="lp-cls" style="--kc:${colour(c.colour)}">${esc(c.name)}</span>` : '';
+    const m = RallyArt.markHtml(c?.badge);
+    return c ? `<span class="lp-cls${m ? ' ra-on' : ''}" style="--kc:${colour(c.colour)}">${m}${esc(c.name)}</span>` : '';
   };
   const short = (name: string) => esc(name.replace(/^(\S)\S*\s+(?=\S)/, '$1. '));
   const STATE: Record<SF.RallyDeskState, [string, string]> = {

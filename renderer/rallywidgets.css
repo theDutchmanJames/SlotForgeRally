@@ -293,6 +293,29 @@
   border-radius: 50%;
   background: var(--cc);
 }
+.rw .rw-cl.rw-has-m::before {
+  display: none;
+}
+.rw i.rw-clm {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.45em;
+  height: 1.3em;
+  padding: 0 0.25em;
+  border-radius: 0.3em;
+  background: var(--cc);
+  color: #0d1216;
+  color: oklch(from var(--cc) calc((0.6 - l) * 1000) 0 0);
+  font-style: italic;
+  letter-spacing: 0;
+}
+.rw img.rw-clm {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  object-fit: contain;
+}
 .rw .rw-c-cl {
   --cc: #c9a227;
 }
@@ -1315,6 +1338,14 @@
   align-items: center;
   justify-content: center;
 }
+.rw .rw-si-pic {
+  overflow: hidden;
+}
+.rw .rw-si-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .rw .rw-si-map svg {
   height: 100%;
   width: auto;
@@ -2049,6 +2080,15 @@
   height: 0.55em;
   border-radius: 50%;
   background: var(--cc);
+}
+.rw .rw-csc > .rw-csh.rw-has-m::before {
+  display: none;
+}
+.rw .rw-csh .rw-clm {
+  height: 1.05em;
+  margin-right: 0.35em;
+  vertical-align: -0.12em;
+  font-size: 0.85em;
 }
 .rw .rw-csr {
   grid-template-columns: 1.5em 1.9em minmax(0, 1fr) auto;

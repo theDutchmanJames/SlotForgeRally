@@ -87,7 +87,6 @@ const LibraryRecordsLib = (function (root: any) {
   }
 
   // ---- the page ----
-  const lapText = (m: number | null) => (!m ? 'length not known' : `on ${typeof Speed !== 'undefined' ? Speed.lengthText(m, Speed.distUnitOf(state.settings)) : m + ' m'}`); // prettier-ignore
   const same = (v: View['at'], r: Row, classId: string) => !!v && v.stageId === r.stageId && v.variant === r.variant && v.classId === classId; // prettier-ignore
   function cellHtml(r: Row, c: Cell | null, view: View, overall: boolean, title: string, classId = ''): string {
     const on = same(view.at, r, c?.classId ?? classId);
@@ -104,7 +103,7 @@ const LibraryRecordsLib = (function (root: any) {
       tn = b.tonight && at ? b.bestOf(b.tonight.eventId, v.stageId, v.classId) : null,
       who = tn && b.entries.find(e => e.eventId === b.tonight!.eventId && e.entryId === tn.entryId);
     const line = (r: SF.LibraryRecord) =>
-      `<li class="${r.current ? 'on' : ''}"><b class="lib-mono${r.current ? ' gold' : ''}">${L.time(r.us)}</b><span class="lib-mono lib-dim">${esc(L.day(r.wall, true))}</span><span><button type="button" class="lib-link" data-event="${esc(r.eventId)}" data-stage="${esc(r.stageId)}">${esc([r.driverName, r.carName].filter(Boolean).join(' · '))}<small>${esc([r.eventName, r.current ? r.days ? `stands ${L.plural(r.days, 'day')}` : 'new' : `stood ${r.days ? L.plural(r.days, 'day') : 'less than a day'}`, r.byUs ? '−' + (r.byUs / 1e6).toFixed(2) : 'the first', lengths || !r.lapM ? lapText(r.lapM) : '', r.provisional ? 'not final yet' : ''].filter(Boolean).join(' · '))}</small></button></span>${r.current ? '<span class="lib-recb">Record</span>' : ''}</li>`; // prettier-ignore
+      `<li class="${r.current ? 'on' : ''}"><b class="lib-mono${r.current ? ' gold' : ''}">${L.time(r.us)}</b><span class="lib-mono lib-dim">${esc(L.day(r.wall, true))}</span><span><button type="button" class="lib-link" data-event="${esc(r.eventId)}" data-stage="${esc(r.stageId)}">${esc([r.driverName, r.carName].filter(Boolean).join(' · '))}<small>${esc([r.eventName, r.current ? r.days ? `stands ${L.plural(r.days, 'day')}` : 'new' : `stood ${r.days ? L.plural(r.days, 'day') : 'less than a day'}`, r.byUs ? '−' + (r.byUs / 1e6).toFixed(2) : 'the first', lengths || !r.lapM ? L.lapText(r.lapM) : '', r.provisional ? 'not final yet' : ''].filter(Boolean).join(' · '))}</small></button></span>${r.current ? '<span class="lib-recb">Record</span>' : ''}</li>`; // prettier-ignore
     const lengths = new Set(list.map(r => r.lapM)).size > 1 || !rec; // (the stage was made longer or shorter: every record says its length)
     const say =
       tn && rec

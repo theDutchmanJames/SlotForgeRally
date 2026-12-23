@@ -60,6 +60,9 @@ html .lib .lib-sbox>header>h4:not(.lib-eye){font:italic 700 18px/1.1 'SF Barlow 
 .lib-t :is(th,td).lib-n{text-align:right;white-space:nowrap}
 .lib-t td.lib-n{font-weight:500}
 .lib-t td.best,.lib-t td.gold{font-weight:700}
+/* (columns by their header, not by 300 rows; a card that is not on the screen is not laid out) */
+.lib-big-t{table-layout:fixed;min-width:720px}.lib-big-t th:first-child{width:28%}.lib-big-t .lib-link{overflow-wrap:anywhere}
+html .gx-grid>.gx-card{content-visibility:auto;contain-intrinsic-size:auto 330px}
 .lib-big-t :is(th,td):first-child{padding-left:16px}
 .lib-big-t :is(th,td):last-child{padding-right:16px}
 .lib-big-t tbody tr:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
@@ -165,7 +168,7 @@ html .lib .lib-sw>input[type=color]{width:30px;height:26px;min-height:0;padding:
 .lib-rbm td{padding:0;height:1px}
 .lib-rbm th:last-child{width:14%}
 .lib button.lib-rbs{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:8px 10px;border:1px solid var(--line);border-left:4px solid var(--sc);border-radius:9px;background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
-.lib-rbs b,.lib-rbs small{display:block}
+.lib-rbs b,.lib-rbs small{display:block;overflow-wrap:anywhere}.lib-rbs>span:last-child{min-width:0}
 .lib-rbs b{font:600 13px/1.3 "Segoe UI",sans-serif;color:var(--ink)}
 .lib-rbs small{font:400 11.5px/1.35 "Segoe UI",sans-serif;color:var(--muted)}
 .lib button.lib-rbc{display:block;width:100%;height:100%;min-height:62px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--bg) 60%,var(--panel));overflow:hidden}
@@ -208,6 +211,8 @@ html .lib .lib-sw>input[type=color]{width:30px;height:26px;min-height:0;padding:
 .lib-hd{display:flex;align-items:center;gap:16px;padding:16px 20px;border-bottom:1px solid var(--line);border-radius:14px 14px 0 0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,var(--panel)),var(--panel) 55%)}
 .lib-hdart{display:grid;place-items:center;flex:none;width:140px;height:76px;border-radius:10px;background:color-mix(in srgb,var(--c) 16%,var(--bg))}
 .lib-hdart>svg{height:66px;width:auto}
+.lib-hdart{overflow:hidden;grid-template-rows:100%}.lib-hdart>.lib-stpic{width:100%;height:100%;object-fit:cover}.lib-ct>img{width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.lib p.lib-lennote{display:flex;align-items:flex-start;gap:7px;color:var(--muted);font-size:12.5px}.lib-lennote>svg{flex:none;margin-top:2px}
 .lib-hdt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .lib-hdt>h3{font:italic 700 30px/1.05 'SF Barlow Condensed','Bahnschrift',sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
 .lib-ready{display:inline-flex;align-items:center;gap:6px;flex:none;padding:3px 10px;border:1px solid color-mix(in srgb,var(--rh-ok) 45%,var(--line));border-radius:999px;font-size:12px;font-weight:600;color:var(--rh-ok)}

@@ -21,6 +21,11 @@ html body.app-shell .rh kbd{min-width:20px;height:20px;padding:0 5px;background:
 :is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .rh-plate{box-shadow:inset 0 0 0 1.5px #14171c}
 .rh-cls{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 6px;border-radius:999px;background:color-mix(in srgb,var(--cc) 18%,transparent);color:color-mix(in srgb,var(--cc) 70%,var(--ink));font:600 11px "Segoe UI",system-ui,sans-serif;white-space:nowrap}
 .rh-cls::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--cc)}
+/* the letters or the picture of a class, in place of the dot of its badge (rallyart.ts) */
+i.ra-m{display:inline-grid;place-items:center;flex:none;min-width:17px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:4px;background:var(--cc,var(--kc));color:#0d1216;color:oklch(from var(--cc,var(--kc)) calc((.6 - l)*1000) 0 0);font:italic 700 12px/1 'SF Barlow Condensed','Bahnschrift',sans-serif;letter-spacing:0;text-transform:none}
+img.ra-m{display:block;flex:none;width:16px;height:16px;object-fit:contain}
+.ra-on::before,html .gx-badge:has(>.ra-m)::before,html .chip:has(>.ra-m)::before{display:none!important}
+.rh-cls.rh-dot.ra-on,.rh-str .rh-cls.ra-on{padding:0;background:none}
 .rh-av{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(150deg,color-mix(in srgb,var(--ink) 22%,var(--panel)),color-mix(in srgb,var(--ink) 8%,var(--panel)));color:var(--ink);font:italic 700 16px 'SF Barlow Condensed',sans-serif;box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px color-mix(in srgb,var(--sc) 70%,transparent);overflow:hidden}
 .rh-av svg{width:100%;height:100%}
 .rh-pos{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font:700 12px 'SF Roboto Mono',monospace}

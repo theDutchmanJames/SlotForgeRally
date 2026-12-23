@@ -3,7 +3,10 @@
 //   now    the night at 20:43: every page beside the approved preview database.html (1600 and 900 px, dark and light), a stage and a class edited and read
 //          back from SQLite, the roles of each kind of stage, the way to the sensor test
 //   final  after the rally: the Record Book, its CSV and PDF read back, the archive, the championship, statistics; practice and simulated runs left out
-// Run with: npm run test:library:electron [now|final]
+//   big    40 stages, 300 cars, 150 drivers, 60 rallies, long names and no pictures (fixtures/big-club.cts): every page fits at 1600 and 900 px, and no
+//          step of drawing one keeps the page busy for 50 ms (the best of a few tries: another program on the computer is not the page's doing)
+//   one    a club with one stage and nothing else: every page says what is not there yet
+// Run with: npm run test:library:electron [now|final|big|one]
 const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict');
@@ -13,11 +16,11 @@ type Any = any; // the records and what the page answers
 
 if (!process.versions.electron) {
   const { spawnSync } = require('node:child_process'),
-    only = process.argv.slice(2).filter(x => ['now', 'final'].includes(x));
+    only = process.argv.slice(2).filter(x => ['now', 'final', 'big', 'one'].includes(x));
   fs.mkdirSync(path.join(repo, '.tmp-test'), { recursive: true });
-  for (const phase of only.length ? only : ['now', 'final']) {
+  for (const phase of only.length ? only : ['now', 'final', 'big', 'one']) {
     const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'library-')),
-      made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', 'load-rally.cts'), path.join(data, 'slotforge-rally'), phase], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
+      made = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), path.join(__dirname, 'fixtures', ['big', 'one'].includes(phase) ? 'big-club.cts' : 'load-rally.cts'), path.join(data, 'slotforge-rally'), phase], { cwd: repo, encoding: 'utf8' }); // prettier-ignore
     assert.equal(made.status, 0, 'the sample club is loaded: ' + made.stderr);
     const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'node-ts.cts'), '--electron', __filename], { cwd: repo, stdio: 'inherit', timeout: 900000, env: { ...process.env, SF_QA_PHASE: phase, SF_QA_DATA: data } }); // prettier-ignore
     if (r.status !== 0) {
@@ -92,6 +95,72 @@ if (!process.versions.electron) {
         win.setContentSize(1600, 1000);
         await run(`state.settings.theme='dark';applyTheme();`);
       }
+      // the longest the page was busy in one go while this ran; the best of a few tries
+      const slow: Record<string, number> = {};
+      async function step(name: string, code: string) {
+        let best = Infinity;
+        for (let i = 0; i < 6 && best >= 50; i++) {
+          const ms = await run(
+            `const seen=[];const o=new PerformanceObserver(l=>seen.push(...l.getEntries().map(e=>e.duration)));o.observe({entryTypes:['longtask']});${code};await new Promise(r=>setTimeout(r,700));seen.push(...o.takeRecords().map(e=>e.duration));o.disconnect();return Math.max(0,...seen);`
+          );
+          best = Math.min(best, ms);
+        }
+        console.log(`${name}: ${best ? Math.round(best) + ' ms in one go' : 'never busy for 50 ms'}`);
+        if (best >= 50) slow[name] = Math.round(best);
+      }
+      async function clubs() {
+        const goTo = (id: string) => `state.tab='database';state.sub='${id}';await render()`,
+          type = (t: string) => `const f=document.querySelector('[data-find]');f.value='${t}';f.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,400))`; // prettier-ignore
+        const n = await run(
+          `return [(await api.list('tracks')).length,(await api.list('slotcars')).length,(await api.list('drivers')).length];`
+        );
+        assert.deepEqual(n, phase === 'big' ? [40, 300, 150] : [1, 0, 0]);
+        await sub('tracks');
+        await run(`document.querySelector('[data-mode="grid"],#vgrid')?.click();await new Promise(r=>setTimeout(r,900));`);
+        for (const id of [
+          'tracks',
+          'slotcars',
+          'drivers',
+          'teams',
+          'raceclasses',
+          'makers',
+          'records',
+          'rallies',
+          'standings',
+          'statistics'
+        ]) {
+          await step('open ' + id, goTo(id));
+          await shots(`${phase}-${id}`);
+        }
+        await step('open the figures of all cars', `await LibraryPages.go('statistics',{kind:'cars'})`);
+        await shots(`${phase}-statistics-cars`);
+        await step('open the figures of all stages', `await LibraryPages.go('statistics',{kind:'tracks'})`);
+        await shots(`${phase}-statistics-stages`);
+        await step('sort them', `document.querySelector('[data-sort="name"]').click()`);
+        const stage = await run(`return (await api.list('tracks')).at(-1).id;`);
+        await step('open one stage', `await LibraryPages.go('statistics',{kind:'tracks',id:'${stage}'})`);
+        await shots(`${phase}-statistics-stage`);
+        await step('open the Stage editor', `await LibraryPages.leave();${goTo('tracks')};await new Promise(r=>setTimeout(r,500));document.querySelector('[data-edit="${stage}"]').click()`); // prettier-ignore
+        await has('In plain words');
+        await shots(`${phase}-stage-editor`);
+        await run(`await LibraryPages.leave();`);
+        if (phase === 'one') return;
+        await step('search the Record Book', `${goTo('records')};${type('harbour')}`);
+        await run(type(''));
+        await step('open a cell of the Record Book', `document.querySelectorAll('.lib-rbc')[9].click()`);
+        await step('search the drivers', `await LibraryPages.go('statistics',{kind:'drivers'});${type('jansen')}`);
+        for (const [e, kind] of [
+          ['slotcars', 'cars'],
+          ['drivers', 'drivers']
+        ]) {
+          // prettier-ignore
+          const id = await run(`return (await api.list('${e}')).at(3).id;`);
+          await step('open the card of one of the ' + kind, `await LibraryPages.go('${e}',{id:'${id}'})`);
+          await shots(`big-card-${kind}`);
+          await step('open the figures of one of the ' + kind, `await LibraryPages.go('statistics',{kind:'${kind}',id:'${id}'})`);
+          await shots(`big-statistics-one-${kind}`);
+        }
+      }
       try {
         win.webContents.debugger.attach('1.3');
         await win.webContents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: 'UTC' }); // (the times of the sample are UTC)
@@ -122,8 +191,13 @@ if (!process.versions.electron) {
           await set('[data-f="code"]', 'q-x');
           // (leaving with a change that is not saved: asked first, and Keep editing keeps it)
           await run(`[...document.querySelectorAll('#subtabs button')].find(b=>/Drivers/.test(b.textContent)).click();`);
-          await until(() => run(`return [...document.querySelectorAll('dialog[open] button')].some(b=>/Keep editing/.test(b.textContent));`), 'the question about unsaved changes');
-          await run(`[...document.querySelectorAll('dialog[open] button')].find(b=>/Keep editing/.test(b.textContent)).click();await new Promise(r=>setTimeout(r,300));`);
+          await until(
+            () => run(`return [...document.querySelectorAll('dialog[open] button')].some(b=>/Keep editing/.test(b.textContent));`),
+            'the question about unsaved changes'
+          );
+          await run(
+            `[...document.querySelectorAll('dialog[open] button')].find(b=>/Keep editing/.test(b.textContent)).click();await new Promise(r=>setTimeout(r,300));`
+          );
           assert.deepEqual(await run(`return [state.sub,document.querySelector('[data-f="max"]').value];`), ['tracks', '95']);
           await click('[data-do="save"]');
           await there('.gx-card');
@@ -151,7 +225,9 @@ if (!process.versions.electron) {
           await sub('drivers');
           await has('Mila Bos', 'Junior', 'Class wins');
           await shots('4-drivers');
-          await run(`document.querySelector('.gx-card[data-view="'+(await api.list('drivers')).find(d=>d.name==='Pieter Jansen').id+'"] h3').click();`);
+          await run(
+            `document.querySelector('.gx-card[data-view="'+(await api.list('drivers')).find(d=>d.name==='Pieter Jansen').id+'"] h3').click();`
+          );
           await has('Best per stage', 'Winter Stages', 'Subaru');
           await shots('4-driver-card');
           await sub('teams');
@@ -168,6 +244,39 @@ if (!process.versions.electron) {
           await has('57.5 mm');
           const cls = await run(`return (await api.list('raceclasses')).find(c=>c.name==='Classic');`);
           assert.deepEqual([cls.magnets, cls.motorType, cls.rearAxleMax, cls.yearTo], ['no', 'angled', 57.5, 1979]);
+          // letters on the badge of one class, a picture on that of another, and a picture of a stage: on every page that shows them
+          await click(`[data-edit="${cls.id}"]`);
+          await set('[data-f="badge"]', ' <C ');
+          await shots('5-class-badge');
+          await click('[data-do="save"]');
+          await run(`const pic=(w,h,c)=>{const e=document.createElement('canvas');e.width=w;e.height=h;const g=e.getContext('2d');g.fillStyle=c;g.fillRect(0,0,w,h);g.fillStyle='#fff';g.beginPath();g.arc(w/2,h/2,h/3,0,7);g.fill();return e.toDataURL('image/png');};
+            await api.update('raceclasses',(await api.list('raceclasses')).find(c=>c.name==='Modern').id,{badgePicture:pic(96,96,'#24407f')});
+            await api.update('tracks','quarry-climb',{picture:pic(1600,900,'#6b4a2a')});await RallyArt.load();`);
+          assert.equal(await run(`return (await api.list('raceclasses')).find(c=>c.name==='Classic').badge;`), '<C');
+          assert.ok(await run(`const i=new Image();i.src=RallyArt.stage('quarry-climb');await i.decode();return i.width===512;`), 'the picture is made small once'); // prettier-ignore
+          await sub('raceclasses');
+          await there('.lib-ct img');
+          await shots('5-classes-badges');
+          await sub('slotcars');
+          await there('.gx-badge.cls i.ra-m');
+          await there('.gx-badge.cls img.ra-m');
+          await shots('3-cars-badges');
+          await run(`await LibraryPages.go('statistics',{kind:'tracks',id:'quarry-climb'});`);
+          await there('.lib-hdart img.lib-stpic');
+          await shots('8-statistics-stage-picture');
+          // Rally Setup: the stages of a rally, on its page and where they are chosen
+          await run(`await RallySetup.open({eventId:(await api.list('events'))[0].id});await new Promise(r=>setTimeout(r,800));`);
+          await there('.ru-stpic');
+          await shots('setup-stage-pictures');
+          await run(`void RallySetup.make();await new Promise(r=>setTimeout(r,900));`);
+          await set('dialog[open] input[placeholder^="Such as Winter"]', 'Night of the pictures');
+          await click('dialog[open] [data-do="next"]');
+          await there('dialog[open] .ru-sa img');
+          await there('dialog[open] .ru-sa svg');
+          await shots('setup-choose-stages');
+          await click('dialog[open] [data-do="back"]');
+          await click('dialog[open] [data-do="close"]');
+          await run(`state.tab='database';state.sub='tracks';await render();`);
           await sub('makers');
           await has('Subaru');
           await shots('7-makers');
@@ -177,7 +286,8 @@ if (!process.versions.electron) {
           await click('[data-seg="context"][data-v="practice"]');
           await has('Practice times are kept apart');
           await shots('6-practice');
-        } else {
+        } else if (phase === 'big' || phase === 'one') await clubs();
+        else {
           await sub('records');
           await has('42.61', '41.98', '41.52');
           await click('.lib-rbc.all');
@@ -199,10 +309,22 @@ if (!process.versions.electron) {
           await click('[data-stats="drivers"]');
           await has('Per stage', 'Avg gap');
           await shots('8-statistics-driver');
-          await run(`await LibraryPages.go('statistics',{kind:'tracks',id:(await api.list('tracks')).find(t=>t.name==='Forest Loop').id});`);
+          await run(
+            `await LibraryPages.go('statistics',{kind:'tracks',id:(await api.list('tracks')).find(t=>t.name==='Forest Loop').id});`
+          );
           await has('How the times are spread', 'Fastest');
           await shots('8-statistics-stage');
+          // the stage is made longer: its times start again, and the ones of before are one press away
+          await run(
+            `await api.update('tracks','forest-loop',{length:15.2});await LibraryPages.go('statistics',{kind:'tracks',id:'forest-loop'});`
+          );
+          await has('25 older runs on another length are left out', 'No time on this length yet', '15.2 m (now)');
+          await shots('8-statistics-longer');
+          await click('[data-seg="length"][data-v="13.4"]');
+          await has('The stage is 15.2 m now', '41.52', 'in 3 rallies');
+          await shots('8-statistics-length-before');
         }
+        assert.deepEqual(slow, {}, 'every step under 50 ms');
         assert.deepEqual(errors, [], 'no error in the console');
         clearTimeout(timer);
         app.exit(0);

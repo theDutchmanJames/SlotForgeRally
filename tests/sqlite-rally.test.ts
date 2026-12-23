@@ -328,6 +328,16 @@ test('a stage of another length starts its records again; the old ones stay in t
   assert.deepEqual(now(), [[24.5, 12, 25, true]]);
 });
 
+test('a typed time on a crossover stage counts for both lanes, also when the rally does not say how its lanes are used', async (t: Ctx) => {
+  const b = await open(t),
+    { crossoverMode: _mode, ...cross } = W.STAGES.find((s: Any) => s.type === 'crossover');
+  b.send('rallyEventSave', { context: 'event', event: night('n1', { stages: [{ ...cross, stage: 1 }] }) });
+  b.store.transaction(() => b.store.insert('tracks', { id: cross.id, name: cross.name, type: 'crossover', length: cross.lengthM }));
+  const typed = K.apply(K.newRun('e1', 1), { kind: 'typeTime', value: { us: 52e6, from: 'stopwatch' }, reason: 'by hand', accepts: true }, { by: 'Director', wall: DAY }, { cfg: require('../renderer/rally/stage.js').cfgFor(cross) }).run; // prettier-ignore
+  b.send('rallyRunSave', { eventId: 'n1', run: typed });
+  assert.deepEqual(b.read('records', { stageId: cross.id, classId: '' }).map((r: Any) => [r.us / 1e6, r.lapM, r.current]), [[52, cross.lengthM * 2, true]]); // prettier-ignore
+});
+
 test('what practice needs of the storage: the points of a run, a lap that got longer, the setup and the note of a run', async (t: Ctx) => {
   const b = await open(t),
     quarry = W.STAGES[1],

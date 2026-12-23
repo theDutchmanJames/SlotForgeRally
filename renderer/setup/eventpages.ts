@@ -55,7 +55,8 @@ const EventPagesLib = (function (root: any) {
   const who = (e: Entry) => `${esc(T.nameOf(e))}${e.tags.includes('junior') ? ' <span class="rq-jr">JR</span>' : ''}`;
   const cls = (d: Pick<Data, 'sc'>, id: string) => {
     const c = d.sc.event.classes.find(x => x.id === id);
-    return c ? `<span class="rq-cls" style="--kc:${esc(/^#[0-9a-f]{3,8}$/i.test(c.colour || '') ? c.colour : '#8c939c')}">${esc(c.name)}</span>` : '<span class="rq-red">No class</span>'; // prettier-ignore
+    const m = root.RallyArt ? root.RallyArt.mark({ id: c?.id }) : '';
+    return c ? `<span class="rq-cls${m ? ' ra-on' : ''}" style="--kc:${esc(/^#[0-9a-f]{3,8}$/i.test(c.colour || '') ? c.colour : '#8c939c')}">${m}${esc(c.name)}</span>` : '<span class="rq-red">No class</span>'; // prettier-ignore
   };
   const grp = (g: string | null) => (g ? `<span class="rq-grp">${esc(g)}</span>` : '<span class="rq-dim">–</span>');
   const has = (e: Entry, find: string) => {
@@ -109,7 +110,9 @@ const EventPagesLib = (function (root: any) {
           byKey = !!h?.source && h.level === 'bad' && h.keyNow && !!h.key,
           bad = h && (h.level !== 'ok' || !h.source),
           timing = !h ? '' : !h.source ? 'Typed by hand' : byKey ? `Timed by key ${h.key}` : h.level === 'ok' ? (h.source.tested ? `Tested ${T.hm(h.source.tested)}` : 'Timed') : h.issues[0]?.text || 'Look at the timing'; // prettier-ignore
-        return `<div class="ru-st" style="--sc:${esc(T.colourOf(s))}"><b>${T.tile(s, 'sm')}${esc(s.name)}</b><small>${esc(T.stageText(d.sc.cfgOf(s.stage)))}</small><small><span class="${bad ? (h!.level === 'bad' && !byKey ? 'rq-red' : 'ru-amb') : 'ru-okc'}">${esc(timing)}</span>${first ? ` · first: group ${esc(first.id)}` : ''}</small></div>`; // prettier-ignore
+        // (no picture at all: no row for them; one stage has one: the others show their drawing)
+        const pics = !!root.RallyArt && !!root.LibraryLook && e.stages.some(x => root.RallyArt.stage(x.id));
+        return `<div class="ru-st" style="--sc:${esc(T.colourOf(s))}">${pics ? `<i class="ru-stpic">${root.LibraryLook.stagePicture(s, T.colourOf(s))}</i>` : ''}<b>${T.tile(s, 'sm')}${esc(s.name)}</b><small>${esc(T.stageText(d.sc.cfgOf(s.stage)))}</small><small><span class="${bad ? (h!.level === 'bad' && !byKey ? 'rq-red' : 'ru-amb') : 'ru-okc'}">${esc(timing)}</span>${first ? ` · first: group ${esc(first.id)}` : ''}</small></div>`; // prettier-ignore
       })
       .join('')}</div>`;
   }

@@ -39,7 +39,8 @@ function bundle(state: State = 'now') {
     rally: { v: f.rally.v, events: f.rally.events }
   };
 }
-async function load(folder: string, state: State = 'now') {
+/** (file: another export file than the sample, big-club.cts) */
+async function load(folder: string, state: State = 'now', file: unknown = null) {
   const profile = path.resolve(folder);
   assertTemporary(profile);
   fs.mkdirSync(profile, { recursive: true });
@@ -48,10 +49,10 @@ async function load(folder: string, state: State = 'now') {
   const { directory } = await Activation.startup(profile),
     runtime = await require(path.join(app, 'sqlite-runtime.js')).open(directory, { profileRoot: profile });
   try {
-    const counts = await runtime.bulk.importItems(bundle(state)),
+    const counts = await runtime.bulk.importItems(file || bundle(state)),
       f = fixture(state);
     await runtime.lifecycle.updateSettings(f.settings);
-    for (const c of f.rally.checkpoints || []) await runtime.client.request('rallyCheckpoint', null, c.snapshot);
+    for (const c of file ? [] : f.rally.checkpoints || []) await runtime.client.request('rallyCheckpoint', null, c.snapshot);
     return { profile, directory, eventId: f.eventId, wall: f.wall, counts };
   } finally {
     await runtime.lifecycle.shutdown();
