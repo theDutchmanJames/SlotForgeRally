@@ -15,14 +15,13 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       const result = await win.webContents.executeJavaScript(`(async()=>{
         const d={ratioW:16,ratioH:9,radius:14,laneColorStyle:'side',laneColors:[{bg:'#2fafd7',text:'#fff'}],widgets:[]};
         const variants=[['Default left',{}],['Top',{laneColorStyle:'top'}],['Right',{laneColorStyle:'right'}],['Border off',{borderMode:'off'}],['Custom border',{borderMode:'custom',borderColor:'#ff0099'}],['Zero border',{borderWidth:0}],['Transparency 30%',{transparency:30}],['Square corners',{radius:0}]];
-        variants.forEach(([label,extra],i)=>d.widgets.push({...Widgets.newWidget('lastlap',0,20+(i%4)*245,40+Math.floor(i/4)*145),w:225,h:100,title:label,...extra}));
+        variants.forEach(([label,extra],i)=>d.widgets.push({...Widgets.newWidget('laptime',0,20+(i%4)*245,40+Math.floor(i/4)*145),w:225,h:100,title:label,opt:{stageFrom:'fixed',stageNo:4},...extra}));
         state.editing={draft:d,sel:[],drivers:[],cars:[],teams:[],customWidgets:[],imageSets:[],rowDesigns:[]};
         document.body.innerHTML='<main style="padding:20px"><h2>Production stripe audit — identical settings, editor vs live</h2><h3>Layout Editor</h3><div id="editor-audit" class="canvas" style="width:1100px;height:340px"></div><h3>Live renderer</h3><div id="live-audit" class="canvas" style="width:1100px;height:340px"></div></main>';
         document.getElementById('editor-audit').innerHTML=d.widgets.map(w=>widgetHtml(w,false,false,d)).join('');
-        const eng=RaceEngine.createRace({type:'race',laps:5,entries:[{lane:0,driverName:'James'}]});eng.start(0);eng.cross(0,0);eng.cross(0,10000);
-        const ctx={raceId:'audit',eng,layout:d,setup:{sessionType:'race',laps:5},track:{},lanes:1,base:{personal:new Map(),track:Infinity},now:10000,phase:'running',flash:new Map(),bestBy:new Map(),bestAll:Infinity};
-        const viewer=LiveShare.viewer();viewer.feedStatic(JSON.parse(JSON.stringify(LiveShare.packStatic(ctx))));viewer.feedDynamic(JSON.parse(JSON.stringify(LiveShare.sender().pack(ctx,10000))),performance.now());
-        const nodes=LiveCanvas.build(document.getElementById('live-audit'),d,1);LiveCanvas.paint(nodes,viewer.shared(performance.now()));
+        // (the live screen of a rally: the frame of the sample event, on stage 4)
+        const now=RallySample.frame('now'),nodes=LiveCanvas.build(document.getElementById('live-audit'),d,8);LiveCanvas.paint(nodes,{eng:{},rally:JSON.parse(JSON.stringify(now.frame)),nowUs:now.nowUs,rallyScreen:StageBinding.screen(null),layout:d});
+        const values=nodes.map(n=>n.val.textContent);if(values.some(v=>!/\\d/.test(v)))throw Error('A live widget has no value of the rally: '+values.join());
         const inspect=el=>{const s=getComputedStyle(el,'::after');return {title:el.querySelector('.lw-title')?.textContent,classes:el.className,left:s.borderLeftColor,leftWidth:s.borderLeftWidth,top:s.borderTopColor,topWidth:s.borderTopWidth,right:s.borderRightColor,rightWidth:s.borderRightWidth,radius:s.borderRadius,background:s.backgroundColor};};
         const editor=[...document.querySelectorAll('#editor-audit > .lw')].map(inspect),live=nodes.map(n=>inspect(n.el));
         for(const [i,x] of live.entries()) {const key=i===1?'top':i===2?'right':'left';if(x[key]!==editor[i][key]||parseFloat(x[key+'Width'])<=0)throw Error('Editor/live stripe disagreement '+i);}
@@ -40,9 +39,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
         const layout={laneColorStyle:'side',laneColors:[{bg:'#2fafd7',text:'#fff'},{bg:'#e5484d',text:'#fff'}]};
         document.getElementById('rows-probe').innerHTML=Rows.sampleHtml({...Rows.defaultDesign(),states:false},2,[],{laneColorStyle:'side',layout});
         document.getElementById('classic-probe').innerHTML=Widgets.sampleOf(Widgets.def('leaderboard'),0,{...Widgets.newWidget('leaderboard',null),laneColorStyle:'side',previewLayout:layout});
-        return [...document.querySelectorAll('[class*="lcstripe"]')].map(el=>{const s=getComputedStyle(el),a=getComputedStyle(el,'::after');return {tag:el.tagName,classes:el.className,left:s.borderLeftWidth,leftColor:s.borderLeftColor,bg:s.backgroundImage,after:a.content,afterBackground:a.backgroundImage,afterLeft:a.borderLeftWidth};});
+        const boards=['rows-probe','classic-probe'].map(id=>[...document.querySelectorAll('#'+id+' .rrow')].filter(x=>/Pieter Jansen|Sanne de Vries/.test(x.textContent)).length);return {boards,stripes:[...document.querySelectorAll('[class*="lcstripe"]')].map(el=>{const s=getComputedStyle(el),a=getComputedStyle(el,'::after');return {tag:el.tagName,classes:el.className,left:s.borderLeftWidth,leftColor:s.borderLeftColor,bg:s.backgroundImage,after:a.content,afterBackground:a.backgroundImage,afterLeft:a.borderLeftWidth};})};
       })()`);
-      if(!rows.length||rows.some((r: { afterLeft: string })=>parseFloat(r.afterLeft)<=0))throw Error('Leaderboard stripe missing');
+      // A row of a rally is a car, and a car has no lane: the boards show the cars of the event, without the stripe of a lane.
+      if(rows.boards.some((n: number)=>n<1)||rows.stripes.length)throw Error('Leaderboards of a rally: '+JSON.stringify(rows));
       await wait(200);fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.json'),JSON.stringify(rows,null,2));
       fs.writeFileSync(path.join(out,'leaderboard-stripes-repaired.png'),(await win.webContents.capturePage()).toPNG());
       // The palette of the Layout Editor offers every widget that is there, and none of the removed race systems (SlotForge Rally, WP1).

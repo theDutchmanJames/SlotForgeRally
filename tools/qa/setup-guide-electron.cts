@@ -195,10 +195,10 @@ app.on('browser-window-created', (_: Electron.Event, win: Electron.BrowserWindow
       await type('[data-wzlayout="3"]', 'rally-standings');
       await until(`LiveHost.set().screens[1].layout==='rally-standings'`, 'another layout at once');
       await type('[data-wzlayout="3"]', 'rally-stage-side');
-      await run(`state.settings=await api.setSettings({netPort:18793});`);
+      await run(`state.settings=await api.setSettings({netPort:${Number(process.env.QA_PORT) || 18793}});`);
       await click('[data-wz="share"]', 900);
       await until(`document.querySelector('.wz-qr svg')`, 'the QR code');
-      assert.match(await text(), /192\.168\.1\.20:18793/);
+      assert.ok((await text()).includes(`192.168.1.20:${Number(process.env.QA_PORT) || 18793}`));
       await shot('7-screens');
       await click('[data-wz="share"]', 900);
       assert.equal(await run('return LiveHost.network().on'), false);

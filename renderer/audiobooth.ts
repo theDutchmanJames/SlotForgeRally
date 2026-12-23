@@ -34,6 +34,8 @@ const AudioBoothLib = (function (root: any) {
     const closest = list.reduce((a, b) => (b.differ < a.differ ? b : a));
     return { list, closest: closest.name, now: ids.filter(onNow).length, total: ids.length };
   }
+  /** the options of the preset choice behind the cards: a card can only choose a preset that stands here */
+  const presetOptionsHtml = () => PRESETS.map(([name]) => `<option>${esc(name)}</option>`).join('');
   function presetCardsHtml(P: ReturnType<typeof presets>) {
     return `<div class="ab-presets">${P.list
       .map(p => {
@@ -132,7 +134,7 @@ const AudioBoothLib = (function (root: any) {
       .join('')}</div>${o.foot || ''}`;
   }
 
-  const api = { PRESETS, presets, presetCardsHtml, spoken, pieces, plainText, namesHtml, sampleRace, sampleHtml, MARK };
+  const api = { PRESETS, presets, presetOptionsHtml, presetCardsHtml, spoken, pieces, plainText, namesHtml, sampleRace, sampleHtml, MARK };
   root.AudioBooth = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

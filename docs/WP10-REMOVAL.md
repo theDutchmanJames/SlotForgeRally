@@ -101,9 +101,9 @@ There are 357 test files; none of those added since the plan was made loads a la
 - **`rally-rng`** compares the shuffle with the one in `heats.ts`. Keep the expected numbers in the test itself.
 
 Electron checks (`tools/qa`, with their lines in `package.json`):
-- **Go:** `comparison-rows`, `custom-tyres`, `tyre-styles`, `tyre-repairs`, `fuel-colours`, `results-followup`, `home-history-*`, `setup-history-benchmark`.
-- **Need another source of numbers** (they use `RaceEngine` or `state.race`): `chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights`, `widget-audit`, `regression-repairs`, `race-screen-perf`, `ds-timing`, and `test:release:electron`, which runs several of them.
-- **`plugin-display`, `plugin-rules`:** rewritten for a rally on `rally-plugins`; look at them again after that merge.
+- **Go:** `comparison-rows`, `custom-tyres`, `tyre-styles`, `tyre-repairs`, `fuel-colours`, `results-followup`, `regression-repairs`, `race-screen-perf`, `home-history-*`, `setup-history-benchmark`, `car-statistics-benchmark`: the list `LAP_RACE` of `tools/qa/checks.cts`, with the reasons.
+- **Need another source of numbers** (they use `RaceEngine` or `state.race`): `ds-timing`. (`chart-styles`, `chart-editor`, `lane-styles`, `lap-highlights` and `widget-audit` draw from the rally now; `npm run test:electron` runs every kept check and replaces `test:release:electron`.)
+- **`plugin-display`, `plugin-rules`:** rewritten for a rally.
 - **`live-screens`** checks `#live` in one part: take that part out with step C.
 - **`media-read-benchmark`, `sqlite-*`, `startup`, `car-statistics-benchmark`, `mockup-shots`** fill a database with sessions: give them rally runs in step F.
 

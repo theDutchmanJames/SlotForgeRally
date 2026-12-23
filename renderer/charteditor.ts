@@ -239,7 +239,6 @@ function renderChartForm(box: HTMLElement) {
       extra = ['track', 'box', 'hist', 'position', 'heat'].includes(style);
     for (const k of ['track', 'box', 'hist', 'position', 'heat']) q(k + '-options').hidden = style !== k;
     q('metric').hidden = extra;
-    q('track-preview-field').hidden = false;
     box.querySelector('[data-chart-field="direction"]').closest('label').hidden = false;
     q('track-options').closest('details').hidden = !extra;
     box.querySelector('[data-chart-field="points"]').closest('label').hidden = style === 'position';

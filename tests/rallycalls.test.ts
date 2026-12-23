@@ -179,3 +179,9 @@ test('the settings in the Booth, with an output name that could add HTML', () =>
   assert.equal(Calls.change(set, { dataset: {} }), false);
 });
 export type {};
+
+test('the choice behind the preset cards of the Commentary Booth has every preset that a card can choose', () => {
+  const names = [...Booth.presetOptionsHtml().matchAll(/<option>([^<]+)<\/option>/g)].map((m: RegExpMatchArray) => m[1]);
+  assert.deepEqual(names, ['Quiet club night', 'Full commentary', 'Stage-side only']);
+  assert.match(require('./source.cjs').code('renderer/audiostudio.js'), /id="au-profile">\$\{AudioBooth\.presetOptionsHtml\(\)\}</);
+});

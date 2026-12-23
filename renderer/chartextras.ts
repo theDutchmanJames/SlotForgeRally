@@ -372,7 +372,8 @@
       note = `Laps ${from}–${m.last} · blue faster / amber slower · ${d.heatReference === 'track' ? 'track target' : 'driver median'}${m.baselines.some((v: number) => !v) ? ' unavailable' : ''}`;
     } else if (d.style === 'position') {
       const p = m.positions;
-      if (!Number.isFinite(p.start)) return empty('Waiting for confirmed crossings');
+      if (!Number.isFinite(p.start))
+        return empty(m.rally ? 'This chart starts when the cars have a time on every stage' : 'Waiting for confirmed crossings');
       const x = (t: number) => L + ((t - p.start) / Math.max(0.001, p.end - p.start)) * P,
         y = (r: number) => T + ((r - 1) / Math.max(1, n - 1)) * (B - T);
       for (let r = 1; r <= n; r++) parts.push(line(L, y(r), w - R, y(r)), text(L - 10, y(r) + 4, r, 'end'));
