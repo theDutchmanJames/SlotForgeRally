@@ -22,7 +22,10 @@ test('F1: an import checks every item to replace first, and is not pending any m
     cleared = flat.indexOf('pendingImport=null;pendingImportList=null;', imported),
     replaced = flat.indexOf('awaitrecords.update(r.e,r.id,r.row);');
   // (audit 2026-11) the replacements first (a plain update, harmless to do again), then the copies, and the pending file is cleared right after them
-  assert(imported > 0 && cleared > imported && replaced > 0 && replaced < imported, 'replaced, then the copies, then the pending file cleared');
+  assert(
+    imported > 0 && cleared > imported && replaced > 0 && replaced < imported,
+    'replaced, then the copies, then the pending file cleared'
+  );
 });
 
 test('F2: merging drivers relabels team members, stints, best lap by, class and heat rows, and virtual rivals', () => {
@@ -43,7 +46,8 @@ test('F2: merging drivers relabels team members, stints, best lap by, class and 
     }
   ];
   RC.merge(d, 'a', 'b', () => {});
-  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[]; heatResults: { rows: { driverId: string }[] }[] } = d.sessions[0];
+  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[]; heatResults: { rows: { driverId: string }[] }[] } =
+    d.sessions[0];
   assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
   assert.equal(s.standings[0].drivers[0].driverId, 'b');
   assert.equal(s.standings[0].bestBy, 'b');
@@ -146,7 +150,7 @@ test('F8: a backup of another kind asked for during a run is made after it, and 
 });
 
 test('F9: every PDF export has a temporary file of its own', () => {
-  assert(has(code('main.js'), "`slotforge-rally-${require('node:crypto').randomUUID()}.html`"));
+  assert(has(code('print-page.js'), "`${p.prefix}-${require('node:crypto').randomUUID()}.html`"));
 });
 
 test('F10: a restore that could not be staged leaves no copy of the backup', async (t: import('node:test').TestContext) => {

@@ -14,7 +14,7 @@ const C = require('../rally-cut.js'),
 R.register(W);
 type Any = any; // frames and widgets, read field by field
 const all = S.pages({ rules: true }),
-  WHO = { nickname: 'Nick', callsign: 'CS', team: 'Team', make: 'Make', avatar: 'a.png', flag: 'nl', makeLogo: 'l.png', teamPicture: 't.png', picture: 'p.png' }; // prettier-ignore
+  WHO = { club: 'Club', nickname: 'Nick', callsign: 'CS', team: 'Team', make: 'Make', avatar: 'a.png', flag: 'nl', makeLogo: 'l.png', teamPicture: 't.png', picture: 'p.png' }; // prettier-ignore
 // (the last two with the game systems on: shown only, and on the clock. Another event id, because the widgets give the sample rally game data of its own)
 const moments = [
   ...Object.keys(Sample.MOMENTS).map(m => ({ m, x: Sample.frame(m) })),

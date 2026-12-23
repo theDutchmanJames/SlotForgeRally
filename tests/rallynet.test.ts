@@ -313,6 +313,8 @@ test('the fields of a command', () => {
     sec: 5
   });
   // (a rule of the rulebook by its name; the seconds of a phone are not taken)
+  assert.deepEqual(a('points', { entryId: 'e1', reason: 'x', pts: -2.504 })?.args, { entryId: 'e1', reason: 'x', pts: -2.5 });
+  for (const args of [{ entryId: 'e1', pts: 2 }, { reason: 'x', pts: 2 }, { entryId: 'e1', reason: 'x' }, { entryId: 'e1', reason: 'x', pts: 0 }, { entryId: 'e1', reason: 'x', pts: 1001 }, { entryId: 'e1', reason: 'x', pts: '2' }]) assert.equal(a('points', args), null); // prettier-ignore
   assert.deepEqual(a('rulePenalty', { entryId: 'e1', rule: 'own:Cut the track', reason: 'x', sec: 500 })?.args, { entryId: 'e1', reason: 'x', rule: 'own:Cut the track' }); // prettier-ignore
   for (const args of [{}, { entryId: 'e1' }, { entryId: 'e1', reason: 'x' }, { reason: 'x', rule: 'wrongConfig' }, { entryId: 'e1', rule: 'wrongConfig' }, { entryId: 'e1', reason: 'x', rule: 'setStatus' }, { entryId: 'e1', reason: 'x', rule: 'own:' }, { entryId: 'e1', reason: 'x', rule: 'own:a\nb' }, { entryId: 'e1', reason: 'x', rule: ['own:a'] }]) assert.equal(a('rulePenalty', args), null, JSON.stringify(args)); // prettier-ignore
   assert.deepEqual(a('call', { entryId: 'e1', override: true, reason: 'late' })?.args, { entryId: 'e1', override: true, reason: 'late' });
@@ -364,6 +366,11 @@ test('a phone runs a stage; the audit trail says it was the phone', () => {
   assert.equal(h.results().find((x: Any) => x.runId === first + '@1').status, 'EXC');
   assert.equal(h.undoLast(s.ctx('Director')).error, undefined);
   assert.deepEqual(run(['editTime'], { entryId: first, us: 42e6, reason: 'Typing error' }), { ok: true });
+  const pts = run(['points'], { entryId: first, pts: -2, reason: 'Late' });
+  if (h.event().championship) {
+    assert.deepEqual(pts, { ok: true });
+    assert.ok(h.audit().some((a: Any) => a.action === 'pointsGiven' && a.by === 'Director (phone)'));
+  } else assert.match(pts.error, /not a round/);
   assert.deepEqual(run(['accept', 'next'], {}, first), { ok: true });
   assert.notEqual(h.desk(1).data.entryId, first);
 });

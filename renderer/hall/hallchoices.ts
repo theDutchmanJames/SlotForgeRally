@@ -14,7 +14,8 @@ const HallChoicesLib = (function (root: any) {
   const PADS: readonly [SF.DirectorPad, string, boolean][] = [
     ...Keys.CAPS.map(([id, , label]): [SF.DirectorPad, string, boolean] => [id, label, true]),
     ['dnf', 'Did not finish', false],
-    ['correct', 'Correct the last car', true]
+    ['correct', 'Correct the last car', true],
+    ['points', 'Championship points', false]
   ];
   const pads = (s: Settings): SF.DirectorPad[] => {
     const own = s?.directorPads;
@@ -77,6 +78,7 @@ const HallChoicesLib = (function (root: any) {
   const forPhones = (s: Settings): Omit<SF.RallyFrameDesk, 'rules'> => ({
     pads: pads(s),
     steps: Pads.valuesOf(s || {}, 'time'),
+    pointSteps: Pads.valuesOf(s || {}, 'champ'),
     reasons: {
       time: [...reasons(s, 'time')],
       penalty: [...reasons(s, 'penalty')],

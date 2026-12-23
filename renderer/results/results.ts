@@ -167,7 +167,7 @@ const RallyResultsLib = (function (root: any) {
     else if (session) {
       const b = book();
       html =
-        page === 'matrix' ? P.matrix(b, view) : page === 'stage' ? P.stage(b, view) : page === 'awards' ? P.awards(b) : page === 'check' ? P.check(b, { readOnly, unsaved: session.unsaved() }) : page === 'championship' ? P.championship(b, view) : page === 'export' ? exports(b) : P.standings(b, view); // prettier-ignore
+        page === 'matrix' ? P.matrix(b, view) : page === 'stage' ? P.stage(b, view, casts()) : page === 'awards' ? P.awards(b) : page === 'check' ? P.check(b, { readOnly, unsaved: session.unsaved() }) : page === 'championship' ? P.championship(b, view) : page === 'export' ? exports(b) : P.standings(b, view); // prettier-ignore
       drawn = stateKey();
     }
     if (mine !== seq || !shown()) return;
@@ -187,7 +187,7 @@ const RallyResultsLib = (function (root: any) {
     clocks();
   }
   // (the final check also changes with the clock: the protest time)
-  const stateKey = () => (session ? `${session.version()}|${session.hall.event().state}|${page === 'check' ? Math.floor(session.clock.wall() / 5000) : ''}` : ''); // prettier-ignore
+  const stateKey = () => (session ? `${session.version()}|${session.hall.event().state}|${page === 'check' ? Math.floor(session.clock.wall() / 5000) : ''}${page === 'stage' ? '|' + JSON.stringify(casts()) : ''}` : ''); // prettier-ignore
   function look() {
     if (!shown()) return stop();
     // (Hall Control was closed: its rally is read from the storage now)
@@ -404,6 +404,46 @@ const RallyResultsLib = (function (root: any) {
     const c = session.ctx();
     if (await change(session.take(session.hall.change(e => RallyRuling.waive(e, id, off, `${x.label} ${x.pts > 0 ? '+' : ''}${x.pts}`, { by: c.by, wall: c.wall }, reason), c)))) await draw(); // prettier-ignore
   }
+  // points of the Director for a car of this round (they can be taken off again below the table)
+  async function givePoints() {
+    if (!session || locked()) return;
+    const steps = AdjustPad.valuesOf(state.settings || {}, 'champ'),
+      cars = [...session.hall.event().entries].sort((a, b) => a.no - b.no);
+    const got = await new Promise<{ entryId: string; pts: number; reason: string } | null>(done => {
+      const d = document.createElement('dialog');
+      d.className = 'rh rh-dlg rh-pad rq-ask';
+      d.innerHTML = `<form method="dialog"><div class="rh-pad-h"><b>Championship points</b></div><div class="rh-pad-b"><p>On top of the points of the place, for the driver of this car. The reason goes into the audit trail.</p><label>Car<select name="car">${cars.map(e => `<option value="${esc(e.entryId)}">${e.no} · ${esc(e.driverName || '')}</option>`).join('')}</select></label><label>Points<input name="pts" autocomplete="off" placeholder="2, or −2 to take them away"></label><div>${[...steps.map(n => -n).reverse(), ...steps].map(n => `<button type="button" class="btn sm" data-pts="${n}">${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`).join(' ')}</div><label>Reason<textarea class="rh-reason" name="reason" maxlength="300"></textarea></label><p class="rh-err" role="alert"></p></div><div class="rh-pad-f"><button type="button" class="btn" data-no>Cancel</button><button type="submit" class="btn primary">Give the points</button></div></form>`; // prettier-ignore
+      let answer: { entryId: string; pts: number; reason: string } | null = null;
+      const form = d.querySelector('form') as HTMLFormElement,
+        field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+      form.addEventListener('submit', (ev: Event) => {
+        const pts = RallyRuling.readPoints(field('pts').value),
+          reason = field('reason').value.trim();
+        if (pts !== null && reason) return void (answer = { entryId: field('car').value, pts, reason });
+        ev.preventDefault();
+        d.querySelector('.rh-err')!.textContent = pts === null ? 'Type the points as a number that is not 0: 2 or −2.' : 'Write the reason down first: it goes into the audit trail.'; // prettier-ignore
+        field(pts === null ? 'pts' : 'reason').focus();
+      });
+      form.addEventListener('input', () => (d.querySelector('.rh-err')!.textContent = ''));
+      d.addEventListener('click', (ev: MouseEvent) => {
+        const b = (ev.target as HTMLElement).closest('[data-pts]') as HTMLElement | null;
+        if (b) field('pts').value = b.dataset.pts!;
+      });
+      d.querySelector('[data-no]')!.addEventListener('click', () => d.close());
+      d.addEventListener('close', () => {
+        d.remove();
+        done(answer);
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      field('pts').focus();
+    });
+    if (!got || !session) return;
+    const c = session.ctx();
+    await change(
+      session.take(session.hall.change(e => RallyRuling.give(e, got.entryId, got.pts, { by: c.by, wall: c.wall }, got.reason), c))
+    );
+  }
   async function audit(all = false): Promise<void> {
     if (!session) return;
     const s = session,
@@ -465,6 +505,29 @@ const RallyResultsLib = (function (root: any) {
     if (await Dialog.confirm(`${T.plural(r.changes.length, 'run')} would change.\n\n${moved || 'The places stay as they are.'}`, { title: 'Recalculate the event?', ok: 'Recalculate', cancel: 'Leave it' })) await change(s.take(s.hall.recalculate({}, s.ctx()))); // prettier-ignore
   }
 
+  // ---- on a live screen ----
+  let castOn = '';
+  /** the live screens of the rally that is open (null: these are the results of another one, which no screen can show) */
+  function casts() {
+    if (own || typeof LiveHost === 'undefined' || !session || LiveHost.set().eventId !== session.hall.event().id) return null;
+    const all = LiveHost.set().screens,
+      on = all.filter(s => s.on);
+    return {
+      chosen: castOn,
+      screens: (on.length ? on : all).map(s => ({ id: s.id, name: `Screen ${s.no}`, stage: s.pin?.stage ?? null }))
+    };
+  }
+  async function cast(id: string, on: boolean) {
+    const stage = view.stage;
+    castOn = id;
+    const done = LiveHost.change(x => {
+      const s = x.screens.find(y => y.id === id);
+      if (s) Object.assign(s, on ? { pin: { layout: 'stage-board', stage }, on: true } : { pin: null });
+    });
+    await draw();
+    await done;
+  }
+
   // ---- clicks ----
   function input(ev: Event) {
     const el = ev.target as HTMLInputElement | HTMLSelectElement;
@@ -472,6 +535,7 @@ const RallyResultsLib = (function (root: any) {
     else if (el.dataset.pick === 'subject') out.subject = el.value || 'overall';
     else if (el.dataset.pick === 'cards') out.cards = el.value;
     else if (el.dataset.pick === 'group') out.group = el.value;
+    else if (el.dataset.pick === 'cast') castOn = el.value;
     else return;
     void draw();
   }
@@ -489,6 +553,7 @@ const RallyResultsLib = (function (root: any) {
         say('');
         void draw();
       };
+    if (v.cast) return void cast(v.cast, !!v.on);
     if (v.page) return go(v.page as Page);
     if (v.event) return void open({ eventId: v.event });
     if (v.stagePage) return ((view = { ...view, stage: Number(v.stagePage) }), go('stage'));
@@ -518,6 +583,9 @@ const RallyResultsLib = (function (root: any) {
       return void (last && run(last.runId));
     }
     switch (v.do) {
+      case 'screens':
+        state.tab = 'live';
+        return void render();
       case 'stages':
         state.tab = 'hall';
         return void render();
@@ -539,6 +607,8 @@ const RallyResultsLib = (function (root: any) {
         return void save('The web page', () => (b => app().shareSave(R.web(b), b.fileName('results') + '.html', 'html'))(book()));
       case 'csv':
         return void save('The CSV file', () => (b => app().shareSave(csvText(b), b.fileName({ runs: 'runs', champ: 'championship' }[out.csv] || 'stage matrix') + '.csv', 'csv'))(book())); // prettier-ignore
+      case 'give-points':
+        return void givePoints();
       case 'champ-csv':
         return void save('The CSV file', () => (b => app().shareSave(Sh.csv(Sh.champRows(b, view.champ), csvStyle()), b.fileName('championship') + '.csv', 'csv'))(book())); // prettier-ignore
       case 'champ-png':

@@ -53,7 +53,8 @@ if (!process.versions.electron) {
       if (done || !win.webContents.getURL().endsWith('index.html')) return;
       done = true;
       const run = (code: string): Promise<Any> => win.webContents.executeJavaScript(`(async()=>{${code}})()`);
-      const text = () => run(`return document.querySelector('.rq-main').innerText.replace(/\\s+/g,' ');`) as Promise<string>;
+      // (nothing yet: the page is still being drawn, and has() waits for it)
+      const text = () => run(`return document.querySelector('.rq-main')?.innerText.replace(/\\s+/g,' ')||'';`) as Promise<string>;
       // (a busy computer needs its time: what must come is waited for)
       async function until(f: () => Promise<Any>, what: string, ms = 20000) {
         const t0 = Date.now();

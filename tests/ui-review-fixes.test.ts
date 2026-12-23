@@ -33,11 +33,11 @@ group('PDF reports escape single quotes and need no script', () => {
 });
 
 group('PDF export window: no JavaScript, guarded, may load only its own file', () => {
-  const main = read('main.js'), block = main.slice(main.indexOf("ipcMain.handle('pdf:export'"), main.indexOf('const bulkAccess'));
+  const main = read('main.js'), block = main.slice(main.indexOf("ipcMain.handle('pdf:export'"), main.indexOf('const bulkAccess')) + read('print-page.js');
   assert.match(block, /javascript: false/); assert.match(block, /sandbox: true/); assert.match(block, /nodeIntegration: false/);
-  assert.match(block, /guardWindow\(printWin\)/); assert.match(block, /onBeforeRequest\(pdfRequest\)/);
-  assert.match(block, /pdfFiles\.delete/);
-  const src = main.slice(main.indexOf('const pdfFiles'), main.indexOf('// Before the main window closes'));
+  assert.match(main, /guard: win => guardWindow\(win\)/); assert.match(main, /filter: pdfRequest/); assert.match(block, /onBeforeRequest\(s\.filter\)/);
+  assert.match(main, /files: pdfFiles/); assert.match(block, /s\.files\.delete/); assert.equal((block.match(/await printPage\(/g) || []).length, 2);
+  const src = main.slice(main.indexOf('const pdfFiles'), main.indexOf('// (print-page.ts)'));
   const { pdfFiles, pdfRequest } = new Function('path', 'require', src + ';return {pdfFiles,pdfRequest};')(path, require);
   const tmp = path.join(require('node:os').tmpdir(), 'slotforge-rally-1.html'); pdfFiles.add(path.resolve(tmp).toLowerCase());
   const allowed = (url: string) => { let c; pdfRequest({ url }, (r: { cancel: boolean }) => { c = r.cancel; }); return !c; };

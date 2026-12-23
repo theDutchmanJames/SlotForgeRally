@@ -188,4 +188,38 @@ test('points: a plugin adds to the points of the place, with its reason; the Dir
   assert.equal(C.round(R.waive(event, id, false, 'x', { by: 'Director', wall: 1 }, 'Mistake').event, runs, cfg).scores.find((s: Any) => s.driverId === best.driverId).pts, best.pts); // prettier-ignore
   assert.match(R.waive({ ...event, state: 'final' }, id, false, 'x', { by: 'D', wall: 1 }, 'r').error, /final/);
 });
+
+test('championship points of the Director: with a reason, on top of the place, taken off and put back; without them nothing changes', () => {
+  const cfg = F.cfg({}),
+    who = { by: 'Director', wall: 1 },
+    base = F.event(),
+    event = { ...base, state: 'provisional', championship: { id: 'c', round: 1 } },
+    runs = F.results(),
+    was = C.round(event, runs, cfg).scores,
+    e = event.entries[0],
+    mine = (ev: Any) => C.round(ev, runs, cfg).scores.find((s: Any) => s.driverId === e.driverId);
+  assert.ok(was.every((s: Any) => !s.rules));
+  for (const [pts, why, ev, error] of [
+    [0, 'x', event, /not 0/],
+    [1001, 'x', event, /not 0/],
+    [2, ' ', event, /reason/],
+    [2, 'x', { ...event, state: 'final' }, /final/],
+    [2, 'x', { ...event, championship: null }, /not a round/]
+  ] as Any[])
+    assert.match(R.give(ev, e.entryId, pts, who, why).error, error);
+  assert.match(R.give(event, 'nobody', 2, who, 'x').error, /not in the event/);
+  const one = R.give(event, e.entryId, 2.5, who, 'Helped to build'),
+    two = R.give(one.event, e.entryId, -1, who, 'Late'),
+    old = mine(event).pts;
+  assert.deepEqual([one.audit.action, one.audit.after.pts, one.audit.reason], ['pointsGiven', 2.5, 'Helped to build']);
+  assert.equal(mine(one.event).pts, old + 2.5);
+  assert.equal(mine(two.event).pts, old + 1.5);
+  assert.deepEqual(mine(two.event).rules.map((x: Any) => x.label), ['Helped to build', 'Late']); // prettier-ignore
+  const off = R.waive(two.event, two.event.points[0].id, true, 'x', who, 'Mistake');
+  assert.equal(off.audit.action, 'pointsOff');
+  assert.equal(mine(off.event).pts, old - 1);
+  assert.equal(mine(R.waive(off.event, two.event.points[0].id, false, 'x', who, 'Right after all').event).pts, old + 1.5);
+  assert.deepEqual(C.round(two.event, runs, cfg).scores.filter((s: Any) => s.driverId !== e.driverId), was.filter((s: Any) => s.driverId !== e.driverId)); // prettier-ignore
+  assert.deepEqual(['2', '+2', '−2', '-0,5', '0', 'x', '2000', ''].map(R.readPoints), [2, 2, -2, -0.5, null, null, null, null]);
+});
 export type {}; // (a module of its own)

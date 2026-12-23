@@ -99,6 +99,8 @@ const RallyChampLib = (function (root: any) {
         };
         // (the points of a rule plugin, on top of the place's)
         const rules = c.plugin && r.status !== 'WD' ? Ruling.points(event, rs, cfg, score, { totalUs: r.totalUs, entries: rows.length, perClass: classId !== null }) : []; // prettier-ignore
+        // (and what the Director gave him)
+        rules.push(...Ruling.given(event, score, classId !== null));
         return rules.length ? { ...score, pts: round2(score.pts + rules.reduce((n, x) => n + (x.removed ? 0 : x.pts), 0)), rules } : score;
       });
     };

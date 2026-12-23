@@ -359,7 +359,15 @@ const RulebookUILib = (function (root: any) {
             const id = el.dataset.id || '';
             if (name === 'group') return go({ group: id, mode: 'rules', find: '', open: false });
             if (name === 'open') return go({ open: true });
-            if (name === 'print') return void (await RuleSheet.print({ name: o.title, words: W.plain(v.values) }));
+            if (name === 'print') {
+              try {
+                const r = await RuleSheet.print({ name: o.title, words: W.plain(v.values) });
+                if (r?.saved) await Dialog.alert(`The rule sheet is saved: ${r.path}`);
+              } catch (e: unknown) {
+                await Dialog.alert('Could not make the PDF: ' + (e as Error).message);
+              }
+              return;
+            }
             if (name === 'words' || name === 'diff' || name === 'rules' || name === 'sections') return go({ mode: name });
             if (name === 'plugin-again') return plugin(id, v.values[id].id);
             if (name === 'reset') return go({ values: { ...v.values, ...Object.fromEntries(id.split(' ').map(p => [p, structuredClone(v.base[p])])) } }); // prettier-ignore

@@ -23,6 +23,13 @@ const LiveHomeLib = (function (root: any) {
       line: next.at !== null && next.at <= wall ? 'The rally is about to start' : ''
     };
   }
+  /** which page it is: the name of the rally with its countdown, the hall while it is under way, or the podium at the end */
+  function phase(f: SF.RallyFrame | null): 'name' | 'hall' | 'over' {
+    if (!f) return 'name';
+    const { state, runs } = f.event;
+    if (state === 'provisional' || state === 'final') return 'over';
+    return runs || state === 'running' ? 'hall' : 'name';
+  }
   const two = (n: number) => String(n).padStart(2, '0');
   /** the countdown: days, hours and minutes; in the last day hours, minutes and seconds. Nothing at the start itself */
   function left(at: number | null, wall: number): [string, string][] {
@@ -103,7 +110,7 @@ const LiveHomeLib = (function (root: any) {
     };
   }
 
-  const pub = { model, left, html, mount };
+  const pub = { model, phase, left, html, mount };
   root.LiveHome = pub;
   if (typeof module !== 'undefined') module.exports = pub;
   return pub;

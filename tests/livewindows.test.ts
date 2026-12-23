@@ -261,6 +261,19 @@ test('a stage-side screen: its own finishes only, then the stage results until t
     'no results yet: the clock'
   );
 });
+test('Show on Screen 2: the results of a stage stay on the screen until they are taken off, only a finish jumps in', () => {
+  const screen = make({ playlist: true, items: list, finishSec: 5, pin: { layout: 'stage-board', stage: 2 } }),
+    p = P.create(screen, SIDE),
+    end = { state: 'Finished', change: { n: 2, kind: 'finish', us: 1 } };
+  assert.deepEqual(screen.pin, { layout: 'stage-board', stage: 2 });
+  assert.deepEqual([p.step(0, frame([{}, {}])).layout, p.view().stage, p.view().until], ['stage-board', 2, null]);
+  assert.equal(p.step(99000, frame([{}, {}])).layout, 'stage-board', 'the playlist waits');
+  assert.equal(p.step(99001, frame([end, {}])).what, 'finish');
+  assert.equal(p.step(104001, frame([end, {}])).layout, 'stage-board');
+  assert.equal(p.step(104002, frame([end])).layout, 'rally-hall-overview', 'a stage that is not in this rally');
+  for (const pin of [{ layout: 'x', stage: 1 }, { layout: 'stage-board', stage: 0 }, { layout: 'stage-board', stage: '1' }, 'x', null]) assert.ok(!('pin' in make({ pin }))); // prettier-ignore
+  assert.equal(S.forEvent({ eventId: 'e', screens: [screen], paused: false })[0].pin, undefined, 'not kept with the event');
+});
 test('no rally: what the screen shows then; and it goes on when one opens', () => {
   const p = P.create(make({ idle: 'black', playlist: true, items: list }), SIDE);
   assert.deepEqual([p.step(0, null).what, p.step(0, null).layout], ['idle', 'black']);
@@ -331,6 +344,25 @@ test('the main process knows when a car of the rally is on a stage: no restore, 
   assert.equal(hub.timing(), false, 'the rally was closed');
 });
 
+test('each new window leaves a line for Save diagnostics: which screen, how long, how far the page came', (t: Any) => {
+  const said: string[] = [];
+  t.mock.method(console, 'error', (x: string) => said.push(x));
+  const a = make({ monitor: on(TV, 2), name: 'Bar of the club' }),
+    h = hall([LAPTOP, TV], () => true);
+  h.m.apply([a]);
+  h.windows[0].webContents.emit('did-start-loading');
+  h.windows[0].webContents.emit('dom-ready');
+  h.settle();
+  h.windows[1].webContents.emit('did-fail-load', {}, -6, 'ERR_FILE_NOT_FOUND', 'x', true);
+  h.windows[1].webContents.emit('render-process-gone', {}, { reason: 'oom', exitCode: 5 });
+  h.settle();
+  h.settle();
+  assert.equal(said.length, 3);
+  assert.match(said[0], /^Live screen \d+: its page did not open\. It gets a new window \(1 of 2\)\. Waited 0\.0 s on monitor 2, 3840×2160, full screen\. Loading: started after 0\.0 s, page read after 0\.0 s\. Live windows open: 1\.$/); // prettier-ignore
+  assert.match(said[1], /\(2 of 2\).*failed \(-6 ERR_FILE_NOT_FOUND\)/);
+  assert.match(said[2], /left as it is.*nothing of the page came/);
+  assert.ok(!said.join().includes('Bar of the club'), 'no name of the club');
+});
 test('a screen whose page does not arrive, or stops, gets a new window by itself; after the third one it is left alone', () => {
   const a = make({ monitor: on(TV, 2) }),
     first = hall([LAPTOP, TV], n => n === 1);

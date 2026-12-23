@@ -87,11 +87,22 @@ test('Order by: the standings, a stage, the class, the number, and back to front
 test('what a row is coloured for', () => {
   const { frame } = at(),
     of = (no: number) =>
-      V.rowState(
+      V.rowStates(
         frame,
         frame.standings.overall.find((r: Any) => frame.cars[r.entryId].no === no)
       );
-  assert.deepEqual([of(3), of(12), of(9), of(7)], ['leader', 'pit', 'out', '']);
+  assert.deepEqual([of(3), of(12), of(9), of(8)], [['leader', 'class'], ['pit'], ['max'], []]);
+  assert.deepEqual(of(7), ['class'], 'first of its class');
+  // a car can be in more states than one: they come strongest first
+  const row = frame.standings.overall.find((r: Any) => frame.cars[r.entryId].no === 3),
+    id = row.entryId,
+    cells = (more: Any[]) => ({ ...frame, cells: { ...frame.cells, [id]: frame.cells[id].map((c: Any, i: number) => ({ ...c, us: 1, status: 'ok', ...more[i] })) } }); // prettier-ignore
+  assert.deepEqual(V.rowStates(cells([]), row), ['leader', 'class', 'done']);
+  assert.deepEqual(V.rowStates(cells([{ status: 'DNF' }, { status: 'MT' }, { penaltyUs: 5e6 }]), row), ['dnf', 'max', 'pen', 'leader', 'class', 'done']); // prettier-ignore
+  const done = at('finish').frame,
+    s = done.stages[1],
+    r2 = done.standings.overall.find((r: Any) => r.entryId === s.run.entryId);
+  assert.deepEqual(V.rowStates(done, r2).slice(0, 2), ['prov', 'pit'], 'finished, not accepted yet');
 });
 
 test('charts draw from the stages of the event', () => {

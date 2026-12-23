@@ -28,3 +28,17 @@
 .chart-extra .chart-legend b{font-weight:400}
 /* (2026-12) the preview in a widget theme: the preview box is the widget, laid out as the preview, not placed */
 .chart-preview.chart-themed{position:relative;left:auto;top:auto;display:block;align-items:stretch;justify-content:flex-start}
+/* Live Track in a rally (stagetrack.ts): a road per stage with its car */
+.race-chart.ltk{font-size:var(--st);display:flex;flex-direction:column;text-align:left;box-sizing:border-box}.race-chart.ltk.titled{padding-top:18px}
+.race-chart.ltk .chart-note{font-size:max(11px,.5em);line-height:1.7}
+.ltk-grid{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);gap:.6em 2.4em}
+.ltk-cell{min-width:0;min-height:0;display:flex;flex-direction:column}.ltk-cell.free .ltk-road{opacity:.45}
+.ltk-top,.ltk-low{display:flex;align-items:center;gap:.5em;white-space:nowrap;min-width:0;line-height:1.6}
+.ltk-top>b,.ltk-low>b{overflow:hidden;text-overflow:ellipsis;min-width:0}.ltk-top>b{flex:1}
+.ltk-no{flex:none;min-width:1.5em;line-height:1.5;border-radius:.3em;text-align:center;font-weight:800;color:#10141a}
+.ltk-time{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.ltk-low>span{flex:none;opacity:.75}.ltk-low>b+span{margin-left:auto;opacity:1}.ltk-fast{color:#2fae5f}.ltk-slow{color:#e0762f}
+.race-chart svg.ltk-road{flex:1;min-height:0;width:100%;overflow:visible}
+.ltk-edge,.ltk-way{fill:none;stroke-linecap:round;stroke-linejoin:round}.ltk-edge{stroke:currentColor;opacity:.2;stroke-width:9}.ltk-way{stroke-width:2.5}
+.ltk-dot{fill:var(--panel,#1c222b);stroke:currentColor;stroke-width:1.6}.ltk-dot.on{fill:currentColor}
+.ltk-car rect{fill:#f4f1e6;stroke:#10141a;stroke-width:1.5}.race-chart .ltk-car text{font:800 11px "Segoe UI",sans-serif;fill:#10141a}.ltk-car.out rect{fill:#e0483c}

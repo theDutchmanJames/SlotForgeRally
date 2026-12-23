@@ -93,6 +93,12 @@ test('stage results: Quarry Climb with its splits, the typed time says why', () 
   assert.match(text, /3 7 Lotte Visser Lancia 037 80s & 90s 8\.42 17\.95 26\.31 \+0\.48 1 Fastest 80s & 90s/);
   assert.match(text, /14 Mila Bos JR Mini Cooper S Classic 9\.03 — 27\.10 M \+1\.27 2 typed · 19:14 · split 2 beam missed; stopwatch/);
   assert.match(text, /18 of 22 runs · record 25\.61 \(Lotte Visser, 24 Nov 2026\) · stage best tonight 25\.83 \(Pieter Jansen\)/);
+  const casts = (stage: number | null, n = 1) => ({ chosen: '', screens: [{ id: 's1', name: 'Screen 2', stage }, { id: 's2', name: 'Screen <3>', stage: null }].slice(0, n) }); // prettier-ignore
+  assert.doesNotMatch(P.stage(now, view()), /rq-cast/, 'the results of a rally that is not open');
+  assert.match(P.stage(now, view(), casts(null)), /data-cast="s1" data-on="1" aria-pressed="false"[^>]*>.*?Show on Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(view().stage)), /data-on="" aria-pressed="true"[^>]*>.*?Take off Screen 2<\/button>/);
+  assert.match(P.stage(now, view(), casts(null, 2)), /<select data-pick="cast".*Screen &lt;3&gt;/);
+  assert.match(P.stage(now, view(), casts(null, 0)), /data-do="screens"/);
   const mt = plain(P.stage(now, view({ stage: 3 })));
   assert.match(mt, /15 9 Eva de Boer Lancia Stratos Classic 120\.00 MT \+1:08\.12 6 breakdown/);
 });
@@ -128,6 +134,29 @@ test('the championship after round 3 (DATA §6): counted as it stands, amber whi
   assert.doesNotMatch(html, /rq-prov/);
   assert.match(P.championship(book(session(Scene.night())), view()), /rq-prov/);
   assert.match(plain(P.championship(Book.make({ ...end, championship: null }), view())), /round 3 of a championship/);
+});
+test('points of the Director: DIR in the table, a line with the reason that can be taken off, no Give points when the rally is final', () => {
+  const open = book(session(Scene.night())),
+    e = open.event.entries[0],
+    given = require('../renderer/rally/ruling.js').give(
+      { ...open.event, state: 'provisional' },
+      e.entryId,
+      -2,
+      { by: 'Director', wall: 1 },
+      'Late <b>'
+    ),
+    b = Book.make({ ...open, sc: { ...open.sc, event: given.event } }),
+    html = P.championship(b, view());
+  assert.match(html, />DIR −2</);
+  assert.match(html, /Points from the Director/);
+  assert.match(html, /Late &lt;b&gt;/);
+  assert.match(html, /data-points="given-points:1" data-how="off"/);
+  assert.match(html, /data-do="give-points"/);
+  assert.doesNotMatch(P.championship(end, view()), /data-do="give-points"|DIR/);
+  const Share = require('../renderer/results/resultsshare.js'),
+    rows = Share.champRows(b);
+  assert.ok(rows[0].includes('extra_points') && rows.some((r: Any) => r.includes('Late <b> -2')));
+  assert.ok(!Share.champRows(open)[0].includes('extra_points'));
 });
 test('game effects: Measured · Effects · Stage time, and Show only as a dashed badge that is never added', () => {
   // the example of the brief at 20:43: car 5 on Stage 3, measured 52.18 + puncture 1.22 = 53.40. The game systems themselves are tested in rally-effects;

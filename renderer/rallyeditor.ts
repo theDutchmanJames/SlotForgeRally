@@ -20,7 +20,7 @@ const RallyEditorLib = (function (root: any) {
   const isRally = (d: Any): boolean => !!d && (d.kind === 'row' || !!d.scope || !d.widgets?.length || d.widgets.some((w: Any) => !(Wd().def(w.type) || { gone: true }).gone)); // prettier-ignore
   const scopeOf = (d: Any) => B.scopeOf(d, onStage as Any);
   /** what of a layout belongs to a rally, for a save or a copy; a copy is not the ready-made layout itself */
-  const pick = (d: Any, copy = false) => ({ ...(d?.scope === 'hall' || d?.scope === 'stage' ? { scope: d.scope } : {}), ...(d?.ready && !copy ? { ready: d.ready } : {}) }); // prettier-ignore
+  const pick = (d: Any, copy = false) => ({ ...(d?.scope === 'hall' || d?.scope === 'stage' ? { scope: d.scope } : {}), ...(d?.ready && !copy ? { ready: d.ready } : {}), ...(d?.classSet ? { classSet: d.classSet } : {}), ...(d?.stageSet ? { stageSet: d.stageSet } : {}) }); // prettier-ignore
 
   // ---- the ready-made layouts ----
   // Put in the list once, like a content pack: the setting remembers it, and a layout that is there (changed or not) is never touched.
@@ -200,7 +200,16 @@ const RallyEditorLib = (function (root: any) {
       Object.assign(scr, { stage, follow: {} });
       ed.rallyMoment = m[0];
     }
-    return { rally: s.frame, nowUs: s.nowUs + p.t * 1000, rallyScreen: scr, layout: d, commands: true, playing: !!ed.rallyPlay };
+    return {
+      rally: s.frame,
+      nowUs: s.nowUs + p.t * 1000,
+      rallyScreen: scr,
+      layout: d,
+      commands: true,
+      playing: !!ed.rallyPlay,
+      imageSets: ed.imageSets || [],
+      sample: true
+    };
   }
   function barHtml(ed: Any): string {
     const p = ed.rallyPlay as Play | null;
@@ -271,7 +280,17 @@ const RallyEditorLib = (function (root: any) {
     }, 100);
   }
 
-  const api = { isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, sketch, palette, stagePanel, click, dupWords, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
+  // ---- Page settings: where its class badges and stage pictures come from ----
+  const SETS: [string, string, string, string][] = [['classSet', 'classes', 'Class badges', 'A picture set of the kind Class badges, for every widget of this layout'], ['stageSet', 'stages', 'Stage pictures', 'A picture set of the kind Stage pictures, for every widget of this layout']]; // prettier-ignore
+  /** the two choices: [id, label, html of the select, what it does] */
+  const setFields = (d: Any, sets: Any[] = []): [string, string, string, string][] =>
+    SETS.map(([key, kind, label, title]) => {
+      const mine = sets.filter(s => s.kind === kind),
+        lost = d[key] && !mine.some(s => s.id === d[key]);
+      return [`e-${key}`, label, `<select id="e-${key}"><option value="">From the Database</option>${lost ? `<option value="${esc(d[key])}" selected>A set that is gone</option>` : ''}${mine.map(s => `<option value="${esc(s.id)}"${s.id === d[key] ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`, title]; // prettier-ignore
+    });
+
+  const api = { SETS, setFields, isRally, scopeOf, pick, seed, missing, byId, FILTERS, kindOf, tags, listHead, sorted, sketch, palette, stagePanel, click, dupWords, nextStage, badge, amber, problems, warnHtml, TILES, guides, guidesForm, MOMENTS, start, shared, barHtml, paint, mount }; // prettier-ignore
   root.RallyEditor = api;
   if (node) module!.exports = api;
   return api;

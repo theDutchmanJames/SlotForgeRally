@@ -37,8 +37,9 @@ const w1 = { ...D.widgets[2], title: 'Driver' };
 ok('...or the title you gave it', Rows.html({ ...D, header: true, widgets: [w1] }, S()).includes('>Driver<'));
 
 // states
-ok('the leader row is coloured, the others are plain', h.includes('rrow-leader') && (h.match(/rrow-plain/g) || []).length === 2 && h.includes('background:#b8860b'));
-ok('nothing is leader before the first lap', Rows.stateOf({ laps: [], blockAt: null }, 1) === '');
+const { classOn, provOn, doneOn, ...before } = D, hb = Rows.html(before, S());
+ok('a new design colours the leader and the leaders of the other classes', h.includes('rrow-leader') && h.includes('background:#b8860b') && (h.match(/rrow-class/g) || []).length === 2);
+ok('a design from before the eight states: the leader row is coloured, the others are plain', hb.includes('rrow-leader') && (hb.match(/rrow-plain/g) || []).length === 2 && hb.includes('background:#b8860b'));
 const off = Rows.html({ ...D, states: false }, S());
 ok('states can be turned off', !off.includes('rrow-leader') && (off.match(/rrow-plain/g) || []).length === 3);
 const col = Rows.html({ ...D, states: false, rowBg: '#101010', rowText: '#fafafa', altBg: '#202020' }, S());

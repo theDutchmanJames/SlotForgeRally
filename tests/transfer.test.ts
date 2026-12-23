@@ -129,4 +129,17 @@ const e = tmp(); T.apply(e, JSON.parse(JSON.stringify(b1))); const reread = new 
   const e = tmp(), f = tmp(); const blank = e.add('slotcars', { brand: '', manufacturer: '', model: '' }); f.add('slotcars', { brand: '', manufacturer: '', model: '' });
   T.apply(f, T.collect(e.data, { slotcars: [blank.id] }, true));
   ok('a car without any name does not become " (imported)"', f.data.slotcars.length === 2 && f.data.slotcars[1].brand === '' && f.data.slotcars[1].model === ''); }
+{ // (bu14) picture sets of classes and stages, and the layout that uses them
+  const a = tmp(), b = tmp();
+  const c = a.add('raceclasses', { name: 'Rally1 own' }), t = a.add('tracks', { name: 'Quarry' });
+  const cs = a.add('imagesets', { name: 'Badges', kind: 'classes', images: { [c.id]: 'data:image/png;base64,AA' } }), ss = a.add('imagesets', { name: 'Maps', kind: 'stages', images: { [t.id]: 'data:image/png;base64,BB' } });
+  const l = a.add('layouts', { name: 'Hall', scope: 'hall', widgets: [], classSet: cs.id, stageSet: ss.id });
+  b.add('imagesets', { name: 'Other', kind: 'flag', images: {} });
+  const bundle = JSON.parse(JSON.stringify(T.collect(a.data, { layouts: [l.id], raceclasses: [c.id] }, true)));
+  ok('a layout brings its picture sets of badges and stages along', (bundle.items.imagesets || []).length === 2);
+  T.apply(b, bundle);
+  const L = b.data.layouts.find((x: any) => x.name === 'Hall'), S = b.data.imagesets.find((x: any) => x.name === 'Badges'), M = b.data.imagesets.find((x: any) => x.name === 'Maps'), C = b.data.raceclasses.find((x: any) => x.name === 'Rally1 own'); // any: rows as stored
+  ok('...the layout has the imported sets', L.classSet === S.id && L.stageSet === M.id);
+  ok('...a badge belongs to the imported class', S.images[C.id] === 'data:image/png;base64,AA' && Object.keys(S.images).length === 1);
+  ok('...a picture of a stage that did not come along stays in the set', Object.values(M.images)[0] === 'data:image/png;base64,BB'); }
 if (fails) { console.log(fails + ' TRANSFER TESTS FAILED'); process.exit(1); } console.log('transfer: all PASSED');

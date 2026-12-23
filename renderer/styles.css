@@ -1,5 +1,6 @@
 /* All colours are variables. A theme sets them on the page (the Custom theme does it from themeui.js) and on its own tile in App Settings > App Theme, which is why these rules do not say :root. */
 [data-theme="dark"]{--bg:#171b21;--panel:#222831;--ink:#e8e6e1;--muted:#98a0ab;--line:#343b47;--accent:#e5484d;--on-accent:#fff;--accent-text:#f06b6f;--accent-fill:#d6383e}
+[data-theme="rally"]{--bg:#1a1714;--panel:#26221d;--ink:#f4f1e6;--muted:#ada393;--line:#40382f;--accent:#e5484d;--on-accent:#fff;--accent-text:#f47b7a;--accent-fill:#cf3339}
 [data-theme="midnight"]{--bg:#0e1624;--panel:#16233a;--ink:#e6edf7;--muted:#8fa3bf;--line:#2a3b57;--accent:#4c9aff;--on-accent:#06101f}
 [data-theme="forest"]{--bg:#121a16;--panel:#1b2721;--ink:#e5efe8;--muted:#93a89b;--line:#2f4137;--accent:#3ecf8e;--on-accent:#06150e}
 [data-theme="sunset"]{--bg:#1c1512;--panel:#2a1f1a;--ink:#f3e8e0;--muted:#b49a8a;--line:#46352c;--accent:#ff7a3d;--on-accent:#1f0d03}
@@ -163,6 +164,7 @@ h4{margin:22px 0 8px;font-size:15px;color:var(--muted);font-weight:600}
 .lights{display:flex;gap:8px;justify-content:center;margin:0 0 12px}
 .lights i{width:24px;height:24px;border-radius:50%;background:var(--line)}
 .lights i.on{background:var(--accent)}
+.fields .rc-look{display:inline-block;padding:4px 12px;border-radius:6px;white-space:nowrap}
 .fields td.num{font-variant-numeric:tabular-nums}
 summary{cursor:pointer}
 details .fields{margin:10px 0}
@@ -3325,6 +3327,7 @@ html .wb-preview>header{padding:0;border:0;background:none;box-shadow:none}
 .ps-lab span{margin-left:auto;color:var(--muted);font:500 11.5px 'SF Roboto Mono',Consolas,monospace}
 .ps-lab .btn{margin-left:auto}
 .ps-lab span+.btn{margin-left:4px}
+.ps-where{font-size:13px;margin:0 0 12px}
 .ps-prog{display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted)}
 .ps-bar{flex:1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
 .ps-bar i{display:block;height:100%;background:#3ecf8e}

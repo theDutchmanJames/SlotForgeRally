@@ -319,3 +319,5 @@ html .lib .ss-row:has(.ss-seg,.lib-sw)>.ss-ctl{justify-content:flex-start}
 .lib-prog summary small,.lib-prog summary span{color:var(--muted);font-size:12px}.lib-prog summary span{margin-left:auto;text-align:right}
 .lib-prog summary::before{content:'';flex:none;width:6px;height:6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}.lib-prog[open]>summary::before{transform:rotate(45deg)}
 .lib-prog th[colspan]{text-align:right}
+.lib-pick{display:flex;align-items:center;gap:10px;padding:4px 12px 8px;font-size:13px;color:var(--muted)}.lib-pick select{max-width:260px}
+.lib-mixed{margin:8px 12px 2px;font-size:12px;color:var(--muted)}

@@ -218,13 +218,18 @@ declare namespace SF {
     cars: Record<string, RallyCount>;
     stages: Record<string, RallyCount>;
   }
-  /** the runs with a time of one driver on one stage in one month, on one length of the stage */
+  /** the runs with a time of one driver with one car on one stage in one month, on one length of the stage */
   interface RallyProgressRow {
     context: RallyContext;
     stageId: string;
     stageName: string;
     variant: string;
     lapM: number | null;
+    carId: string;
+    carName: string;
+    /** the class it was driven in */
+    classId: string;
+    className: string;
     /** driven on the stage as it is now */
     now: boolean;
     /** '2026-12', by the clock of this computer */

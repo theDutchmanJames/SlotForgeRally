@@ -2013,10 +2013,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('alignment: a button widget has none', !h().includes('id="s-talign"') && !h().includes('id="s-valign"'));
     run("editorAdd('avatar')");
     say(
-      'avatar widget: a choice of avatars (standard, none or a set), a Mirror tick box and the position and zoom',
+      'avatar widget: a choice of avatars (the first letter of the name, or a set), a Mirror tick box and the position and zoom',
       h().includes('data-opt="imageSet"') &&
-        h().includes('Standard avatars (built in)') &&
-        h().includes('No avatars (the first letter of the name)') &&
+        h().includes('None (the first letter of the name)') &&
+        !h().includes('Standard avatars (built in)') &&
         h().includes('data-opt="avatarMirror"') &&
         h().includes('data-frame="frame"') &&
         !h().includes('No sets yet')
@@ -2959,7 +2959,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     say(
       'App Theme: a tile for every theme with the current one marked',
-      ['dark', 'light', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
+      ['dark', 'light', 'rally', 'midnight', 'forest', 'sunset', 'violet', 'carbon', 'ocean', 'custom'].every(k =>
         th().includes('data-pick="' + k + '"')
       ) &&
         th().includes('data-pick="dark" aria-pressed="true"') &&
@@ -8095,8 +8095,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     const g = () => E('settingsbox').innerHTML;
     say(
-      'the page has the steps of a time penalty, with the standard values, and none of the pads of the lap race',
-      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && (g().match(/data-padlist=/g) || []).length === 1
+      'the page has the steps of a time penalty and of championship points, with the standard values, and none of the pads of the lap race',
+      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && [...g().matchAll(/data-padlist="(\w+)"/g)].map(m => m[1]).join() === 'time,champ'
     );
     const calls0 = calls.length;
     E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'time' }, value: '30, 5, 10, 10, x, 2.5' }) } });
@@ -8394,7 +8394,20 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   await E('setupbox').onclick({ target: { closest: () => ({ id: 'newset', dataset: {} }) } });
   say(
-    'a new set opens an editor: name, type, number of pictures and a slot per picture',
+    'a new set opens an editor: name, type and a slot per picture, of the kinds a rally has',
+    E('setupbox').innerHTML.includes('id="is-name"') &&
+      E('setupbox').innerHTML.includes('id="is-kind"') &&
+      !E('setupbox').innerHTML.includes('id="is-steps"') &&
+      (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === 5 &&
+      !/value="(fuel|tyres|weather|conditions)"/.test(E('setupbox').innerHTML)
+  );
+  // a set of a kind that is not offered any more is edited and saved as it was
+  store.imagesets.push({ id: 'oldtank', name: 'Tank', kind: 'fuel', steps: 10, images: [] });
+  run('imgEd=null');
+  await run('render()');
+  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: 'oldtank' } }) } });
+  say(
+    'an old fuel set opens: name, type, number of pictures and a slot per picture',
     E('setupbox').innerHTML.includes('id="is-name"') &&
       E('setupbox').innerHTML.includes('id="is-kind"') &&
       E('setupbox').innerHTML.includes('id="is-steps"') &&
@@ -8413,7 +8426,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   E('is-name').oninput({ target: { value: 'My tank' } });
   const nI = calls.length;
   await E('is-save').onclick();
-  const addI = calls.slice(nI).find(c => c[0] === 'add' && c[1] === 'imagesets');
+  const addI = calls.slice(nI).find(c => c[0] === 'update' && c[1] === 'imagesets')?.slice(1);
   say(
     'saving stores the set',
     addI &&
@@ -8426,45 +8439,35 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   E('is-kind').onchange({ target: { value: 'flag' } });
   say(
-    'a flag set has a slot per race flag state',
-    (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === 7 &&
-      E('setupbox').innerHTML.includes('Yellow flag') &&
+    'a flag set has a slot per state of a stage',
+    (E('setupbox').innerHTML.match(/data-slot=/g) || []).length === 5 &&
+      E('setupbox').innerHTML.includes('Jump start or re-run') &&
       !E('setupbox').innerHTML.includes('Get ready')
   );
   E('is-kind').onchange({ target: { value: 'lights' } });
   {
     const h = () => E('setupbox').innerHTML,
       slots = () => (h().match(/data-slot="/g) || []).length,
-      rows = [
-        'Lights off',
-        'Countdown',
-        'Pre-Race',
-        'Racing (green flag)',
-        'Paused',
-        'Heat finished',
-        'Finished (chequered flag)',
-        'Yellow flag',
-        'Red flag'
-      ];
+      rows = ['Lights off', 'Countdown', 'Green light', 'Jump start'];
     say(
-      'a start lights set is a grid: a row for Lights off, Countdown and every race state (Pre-Race, not Ready; the old names are gone), by All lights and light 1 to 5 (54 pictures)',
-      slots() === 54 &&
+      'a start lights set is a grid: a row for Lights off, Countdown, Green light and Jump start, by All lights and light 1 to 5 (24 pictures)',
+      slots() === 24 &&
         !h().includes('<th scope="row">Ready</th>') &&
         !h().includes('<th scope="row">Light on</th>') &&
         !h().includes('<th scope="row">Light off</th>') &&
         rows.every(r => h().includes('<th scope="row">' + r + '</th>')) &&
         ['All lights', 'Light 1', 'Light 2', 'Light 3', 'Light 4', 'Light 5'].every(c => h().includes('<th>' + c + '</th>')) &&
-        h().includes('Start lights (a picture per light and per race state)') &&
+        h().includes('Start lights (a picture per light)') &&
         !h().includes('(a lit and an unlit light)')
     );
     say(
       '...every cell has a file chooser named for its row and light, and starts as a plain round light',
-      h().includes('aria-label="Picture for Yellow flag, light 3"') &&
+      h().includes('aria-label="Picture for Jump start, light 3"') &&
         h().includes('data-slot="yellow_3"') &&
         h().includes('data-slot="yellow"') &&
         h().includes('data-slot="on_1"') &&
         h().includes('data-slot="off"') &&
-        (h().match(/class="lgpick none"/g) || []).length === 54 &&
+        (h().match(/class="lgpick none"/g) || []).length === 24 &&
         !h().includes('data-clear=')
     );
     {
@@ -8478,18 +8481,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       );
     }
     say(
-      '...and the hint above the grid says every row stands on its own, that the Countdown pictures are only for the countdown, and that Lights off is for every light that is off',
-      h().includes('Every row stands on its own: the Countdown pictures are only for the countdown') &&
-        h().includes('Lights off is for every light that is off, in every state')
+      '...and the hint above the grid says for which widget it is, and what an empty cell shows',
+      h().includes('For the widget Stage Start Lights.') && h().includes('A light with no picture at all is drawn as a plain round light.')
     );
     await E('setupbox').onchange({ target: { dataset: { slot: 'on' }, files: [{}] } });
     say(
-      'a picture in Countdown / All lights is shown dimmed in the five empty cells of the Countdown row only (1.28.1: not in Yellow flag, Red flag, Paused and the other rows), and in the preview',
+      'a picture in Countdown / All lights is shown dimmed in the five empty cells of the Countdown row only (1.28.1: not in the other rows), and in the preview',
       (h().match(/class="lgpick behind"/g) || []).length === 5 &&
         h().includes('title="Countdown, light 3: uses the Countdown picture"') &&
-        h().includes('title="Yellow flag, light 3: a plain round light"') &&
-        h().includes('title="Red flag, all lights: a plain round light"') &&
-        h().includes('title="Paused, light 1: a plain round light"') &&
+        h().includes('title="Jump start, light 3: a plain round light"') &&
+        h().includes('title="Green light, all lights: a plain round light"') &&
         h().includes('title="Lights off, light 2: a plain round light"') &&
         (h().match(/<image/g) || []).length === 3
     );
@@ -8498,8 +8499,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'a picture of its own for one light in one state: the cell shows it undimmed with a Remove button, and the cells that fall back to it change',
       h().includes('data-clear="yellow_3"') &&
         (h().match(/data-clear=/g) || []).length === 2 &&
-        !h().includes('title="Yellow flag, light 3: uses') &&
-        h().includes('Remove the picture for Yellow flag, light 3')
+        !h().includes('title="Jump start, light 3: uses') &&
+        h().includes('Remove the picture for Jump start, light 3')
     );
     E('is-prev').onchange({ target: { value: 'yellow' } });
     say(
@@ -8510,13 +8511,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'a picture is removed again (the cell is a plain round light again: no row borrows from the Countdown row)',
       !h().includes('data-clear="yellow_3"') &&
-        h().includes('title="Yellow flag, light 3: a plain round light"') &&
-        !h().includes('Yellow flag, light 3: uses')
+        h().includes('title="Jump start, light 3: a plain round light"') &&
+        !h().includes('Jump start, light 3: uses')
     );
     E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: 'on' } }) } });
     say(
       '...and with nothing left everything is a plain round light again',
-      (h().match(/class="lgpick none"/g) || []).length === 54 && (h().match(/<image/g) || []).length === 0
+      (h().match(/class="lgpick none"/g) || []).length === 24 && (h().match(/<image/g) || []).length === 0
     );
   }
   await E('is-back').onclick();
@@ -8577,9 +8578,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('setupbox').onclick({ target: { closest: () => ({ id: 'newset', dataset: {} }) } });
     E('is-kind').onchange({ target: { value: 'lights' } });
     E('is-name').oninput({ target: { value: 'Gantry' } });
-    for (const k of ['on', 'off', 'yellow', 'yellow_2', 'red_1', 'red_5'])
+    for (const k of ['on', 'off', 'yellow', 'yellow_2', 'running_1', 'running_5'])
       await E('setupbox').onchange({ target: { dataset: { slot: k }, files: [{}] } });
-    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: 'red_5' } }) } }); // (put in and taken out again: nothing is kept for it)
+    E('setupbox').onclick({ target: { closest: () => ({ dataset: { clear: 'running_5' } }) } }); // (put in and taken out again: nothing is kept for it)
     const nG = calls.length;
     await E('is-save').onclick();
     const addG = calls.slice(nG).find(c => c[0] === 'add' && c[1] === 'imagesets');
@@ -8587,7 +8588,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'saving a Start lights set stores the grid: a picture under the key of its row and light, nothing for the empty cells',
       addG &&
         addG[2].kind === 'lights' &&
-        Object.keys(addG[2].images).sort().join() === 'off,on,red_1,yellow,yellow_2' &&
+        Object.keys(addG[2].images).sort().join() === 'off,on,running_1,yellow,yellow_2' &&
         addG[2].images.yellow_2 === 'data:pic' &&
         Object.values(addG[2].images).every(v => v)
     );
@@ -8595,14 +8596,14 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     run("state.customSub='images'");
     await run('render()');
     say(
-      'the list counts the pictures out of 54',
-      E('setupbox').innerHTML.includes('Gantry') && E('setupbox').innerHTML.includes('5 of 54')
+      'the list counts the pictures out of 24',
+      E('setupbox').innerHTML.includes('Gantry') && E('setupbox').innerHTML.includes('5 of 24')
     );
     const gid = store.imagesets.find(x => x.name === 'Gantry')!.id;
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: gid } }) } });
     say(
       'editing it again shows the pictures in their cells',
-      E('setupbox').innerHTML.includes('data-clear="red_1"') &&
+      E('setupbox').innerHTML.includes('data-clear="running_1"') &&
         E('setupbox').innerHTML.includes('data-clear="yellow_2"') &&
         (E('setupbox').innerHTML.match(/data-clear=/g) || []).length === 5
     );
@@ -8618,7 +8619,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         E('setupbox').innerHTML.includes('data-clear="on"') &&
         E('setupbox').innerHTML.includes('data-clear="off"') &&
         E('setupbox').innerHTML.includes('title="Countdown, light 2: uses the Countdown picture"') &&
-        E('setupbox').innerHTML.includes('title="Red flag, light 2: a plain round light"')
+        E('setupbox').innerHTML.includes('title="Jump start, light 2: a plain round light"')
     );
     await E('is-back').onclick();
     store.imagesets.length = 0;
@@ -8721,10 +8722,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   document.getElementById('rc-leader-b').value = '#00aa00';
   document.getElementById('rc-leader-t').value = '#ffffff';
   document.getElementById('rc-states').checked = true;
+  ['leader', 'dnf', 'max', 'pit', 'pen'].forEach(k => (document.getElementById('rc-' + k + '-on').checked = true));
   ['rowText', 'rowBg', 'altBg', 'headerText', 'headerBg'].forEach(k => {
     document.getElementById('rc-' + k + '-th').checked = true;
   });
-  ['out', 'pit', 'pen'].forEach(k => {
+  ['dnf', 'max', 'prov', 'pit', 'pen', 'class', 'done'].forEach(k => {
     document.getElementById('rc-' + k + '-t').value = '#ffffff';
     document.getElementById('rc-' + k + '-b').value = '#222222';
   });
@@ -9622,7 +9624,13 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
 
     // ---------- Image Settings ----------
     run('imgEd=null; resizeImage = async () => "data:pic"');
-    await open('images', 'newset');
+    // (a kind with a number of pictures, as in an old profile: it is not offered any more, and its editor still works)
+    const openTank = async () => {
+      await open('images');
+      run("imgEd={id:null,draft:{name:'New picture set',kind:'fuel',steps:10,images:[]},dirty:true}");
+      await run('render()');
+    };
+    await openTank();
     say(
       'the picture set editor has Undo and Redo too, both off to begin with',
       html().includes('id="is-undo"') &&
@@ -9662,8 +9670,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     redoKey();
     E('is-kind').onchange({ target: { value: 'flag' } });
     say(
-      'the kind of a new set is a step: a flag set has its seven states',
-      (html().match(/data-slot=/g) || []).length === 7 && run('imgEd.draft.kind') === 'flag'
+      'the kind of a new set is a step: a flag set has the five states of a stage',
+      (html().match(/data-slot=/g) || []).length === 5 && run('imgEd.draft.kind') === 'flag'
     );
     undoKey();
     say(
@@ -9729,31 +9737,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await open('images', 'newset');
     E('is-kind').onchange({ target: { value: 'avatars' } });
     say(
-      'Image Settings: a set of Avatars has eight slots (2.4.0: tiles), one for each lane, each showing the standard avatar of the lane until you add your own',
+      'Image Settings: a set of Avatars has eight slots (2.4.0: tiles), each empty until you add a picture',
       (html().match(/data-slot=/g) || []).length === 8 &&
-        ['Lane 1', 'Lane 8'].every(t =>
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .includes('<b>' + t + '</b>')
-        ) &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="ps-std"/g) || []
-        ).length === 8 &&
-        html().includes('The Avatar widget shows the picture of the driver') &&
-        html().includes('keep their transparency') &&
-        html().includes('General > Pictures')
+        ['Avatar 1', 'Avatar 8'].every(t => html().includes('<b>' + t + '</b>')) &&
+        !html().slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"')).includes('class="ps-std"') &&
+        html().includes('For the widget Driver Avatar.')
     );
     await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
     say(
-      '...a picture added for lane 3 is kept under "3", and only that lane stops showing the standard avatar',
+      '...a picture added for avatar 3 is kept under "3"',
       run('imgEd.draft.images["3"]') === 'data:pic' &&
-        (
-          html()
-            .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
-            .match(/class="ps-std"/g) || []
-        ).length === 7 &&
         (html().match(/data-clear=/g) || []).length === 1
     );
     E('is-name').oninput({ target: { value: 'Club drivers' } });
@@ -9776,11 +9769,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     // 1.5.0: picture sets for the Tyres, Weather Forecast and Track Conditions widgets
     await open('images', 'newset');
     say(
-      'Image Settings (1.5.0): the choices of what a set is for are fuel, flag, lights, avatars, tyres, weather, conditions',
-      run('SET_KINDS.map(k=>k[0]).join()') === 'fuel,flag,lights,avatars,tyres,weather,conditions' &&
-        ['Tyres (a picture per tyre)', 'Weather (a picture per state of the weather)', 'Track conditions (an icon per item)'].every(t =>
-          html().includes(t)
-        )
+      'Image Settings (1.5.0): the choices of what a set is for are stage status, start lights, avatars, classes and stages; the old kinds are not offered',
+      [...html().matchAll(/name="is-kind" value="(\w+)"/g)].map(m => m[1]).join() === 'flag,lights,avatars,classes,stages'
     );
     E('is-kind').onchange({ target: { value: 'tyres' } });
     say(
@@ -9811,7 +9801,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
             .slice(html().indexOf('class="ps-tiles"'), html().indexOf('class="ps-prog"'))
             .match(/<svg class="wxic"/g) || []
         ).length === 9 &&
-        html().includes('drawn in the colours of Formula 1') &&
+        html().includes('drawn in the usual tyre colours') &&
         html().includes('Soft tyres')
     );
     say(
@@ -9936,7 +9926,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       })()
     );
     // switching to another tab of Customization closes the editor and forgets its steps
-    await open('images', 'newset');
+    await openTank();
     E('is-steps').onchange({ target: { value: '5' } });
     const hist3 = run<EchoHistory>('imgEd.history');
     ctx.__t = { dataset: { id: 'audio' } };
@@ -10357,7 +10347,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
 
     // the picture set editor
     run('imgEd=null; resizeImage = async () => "data:pic"');
-    await open('images', 'newset');
+    await open('images');
+    run("imgEd={id:null,draft:{name:'Old',kind:'fuel',steps:10,images:[]},dirty:true}");
+    await run('render()');
     E('is-steps').onchange({ target: { value: '6' } });
     E('is-kind').onchange({ target: { value: 'flag' } });
     const flag0 = run('Widgets.FLAG_STATES[0][0]');

@@ -138,6 +138,7 @@ const WidgetViewLib = (function (root: any) {
       cell.html = out.html;
       cell.chartTrackFrame = null;
     }
+    (out as { tick?: (el: HTMLElement) => void }).tick?.(val); // (Live Track in a rally)
     if (out.chartTrack) get('ChartWidgets')?.updateTrack(cell, out, descriptor!.state);
   }
   function updateComponents(

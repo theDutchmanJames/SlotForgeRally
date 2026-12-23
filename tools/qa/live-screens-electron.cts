@@ -352,6 +352,24 @@ async function go(win: Electron.BrowserWindow) {
   console.log('PAGES PASS');
   if (only) return;
 
+  // ---- Results, Stage results: Show on Screen 2, and take it off ----
+  {
+    const shows = (id: string) => js(tv, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="${id}"]');`),
+      cast = '[data-cast]';
+    await run(`await LiveHost.change(x=>{Object.assign(x.screens[0],{finish:false})});await RallyResults.open({page:'stage',stage:2});`);
+    await until('the button of Stage results', () => run(`return !!document.querySelector('${cast}');`));
+    assert.match(await run(`return document.querySelector('${cast}').textContent;`), /Show on Screen 2/);
+    await run(`document.querySelector('${cast}').click();`);
+    await until('the stage results on Screen 2', () => shows('stage-board'));
+    await until('the button takes them off', () => run(`return /Take off Screen 2/.test(document.querySelector('${cast}')?.textContent||'');`)); // prettier-ignore
+    await wait(900);
+    assert.match(await js(tv, `return document.querySelector('.ls-page:not(.coming)').textContent;`), /Quarry Climb/);
+    await shot(tv, '4-stage-results-on-screen-2');
+    await shot(win, '4-stage-results-page');
+    await run(`document.querySelector('${cast}').click();`);
+    await until('its own layout again', async () => !(await shows('stage-board')));
+  }
+
   // ---- a layout of the club with four charts of twenty cars, on the sample night: they appear, and are drawn again with every correction ----
   const charts: string =
     await run(`const D=[];for(const style of ['position','trend','heat','bars'])D.push(await api.add('chartdesigns',ChartWidgets.clean({style,name:'Twenty '+style,count:20,history:'all'})));
@@ -495,7 +513,8 @@ async function go(win: Electron.BrowserWindow) {
     if(desk(n)==='Idle')for(const e of s.hall.event().entries){s.command(n,'call',{entryId:e.id,override:true,reason:'QA'});if(desk(n)!=='Idle')break}s.command(n,'arm');s.command(n,'start');}`); // prettier-ignore
   const driving = () => run(`return HallControl.session().scene(1).view.desks.filter(d=>d.state==='Running').length;`);
   // (all of them are measured before the check says no, so that a run always gives its largest)
-  const worked: number[] = [];
+  const worked: number[] = [],
+    inParts: number[] = []; // (the pictures in the manager, and the hall on a tablet)
   for (const [i, w] of [...live.values(), ...live.values()].entries()) {
     if ((await driving()) < 3) {
       await until('the stages run again', async () => {
@@ -535,6 +554,10 @@ async function go(win: Electron.BrowserWindow) {
         }
         await wait(700);
       }
+      // (the results of a stage, put on the screen from Results)
+      await run(`await LiveHost.change(x=>{x.screens[0].pin={layout:'stage-board',stage:4}});`);
+      await until('the stage results on the hall screen', () => js(hall, `return !!document.querySelector('.ls-page:not(.coming)[data-layout="stage-board"] .rw');`)); // prettier-ignore
+      await wait(700);
     });
     for (const t of tasks) console.log('LONG in the hall screen, every layout', JSON.stringify(t));
     worked.push(most);
@@ -588,6 +611,44 @@ async function go(win: Electron.BrowserWindow) {
     worked.push(most);
     const bad = await js(hallWin, `return [...document.querySelectorAll('.ls-page .rw')].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1).map(x=>x.className);`); // prettier-ignore
     assert.deepEqual(bad, [], 'every widget fits its box after the changes of size');
+    // (also in the moments before the letters for the new size are there: looked at after every frame)
+    await js(hallWin, `window.qaFit={looks:0,bad:[]};const q=window.qaFit,look=()=>{if(window.qaFit!==q)return;q.looks++;
+      for(const x of document.querySelectorAll('.ls-page:not(.coming) .lw:not([aria-hidden]) .rw')){const v=x.parentElement.getBoundingClientRect(),b=x.getBoundingClientRect();if(b.width>v.width+2||b.height>v.height+2||(b.width<v.width-2&&b.height<v.height-2))q.bad.push([x.className,b.width,b.height,v.width,v.height].join(' '))}
+      requestAnimationFrame(()=>setTimeout(look))};look();`); // prettier-ignore
+    for (const [w, h] of [[960, 540], [1600, 900], [1100, 900], full]) {
+      hallWin.setContentSize(w, h);
+      await wait(1200);
+    } // prettier-ignore
+    const fits = await js(hallWin, `const q=window.qaFit;window.qaFit=null;return {looks:q.looks,bad:q.bad.slice(0,5),n:q.bad.length};`);
+    console.log('FITS AFTER A CHANGE OF SIZE', JSON.stringify(fits));
+    assert.ok(fits.looks > 60 && fits.n === 0, 'no widget is too large or too small for its box for a moment');
+  }
+  // the pictures in the Live Screens page, and the hall as a whole layout on a tablet, are drawn in small parts too
+  {
+    await run(`state.tab='home';await render();`);
+    await wait(1500);
+    const { tasks, most } = await traced(win, async () => {
+      await run(`state.tab='live';await render();`);
+      await until('every picture in the manager', () =>
+        run(
+          `const p=[...document.querySelectorAll('.ls-pic>.ls-show')];return p.length>3&&p.every(x=>x.querySelector('.ls-page:not(.coming) .rw,.ls-name,.ls-home,.ls-black'));`
+        )
+      );
+      await wait(1500);
+    });
+    for (const t of tasks) console.log('LONG in the manager', JSON.stringify(t));
+    console.log('PICTURES IN THE MANAGER', JSON.stringify({ most }));
+    const tablet = await phone(ANDROID, '#rally/hall', '', 1280, 800);
+    const wide = await traced(tablet, async () => {
+      tablet.webContents.reload();
+      await until('the hall on a tablet', () => js(tablet, `return !!document.querySelector('.lp-hall .ls-page:not(.coming) .rw');`));
+      await wait(2500);
+    });
+    for (const t of wide.tasks) console.log('LONG on a tablet', JSON.stringify(t));
+    console.log('THE HALL ON A TABLET', JSON.stringify({ most: wide.most }));
+    await shot(tablet, '5-hall-tablet');
+    tablet.destroy();
+    inParts.push(most, wide.most);
   }
 
   // ---- the clocks of the page that is on never stand still while another page is made ready, also when a font comes in at that moment ----
@@ -599,7 +660,8 @@ async function go(win: Electron.BrowserWindow) {
       for (const [from, to] of [
         ['rally-hall-overview', 'rally-matrix'],
         ['rally-hall-control', 'rally-podium'],
-        ['rally-hall-overview', 'rally-rotation']
+        ['rally-hall-overview', 'rally-rotation'],
+        ['rally-hall-control', 'home']
       ])
         for (let again = 0; ; again++) {
           if (again) {
@@ -637,6 +699,7 @@ async function go(win: Electron.BrowserWindow) {
   await run(`await LiveHost.change(x=>{x.screens[0]=${JSON.stringify(kept)}});`);
   console.log('LIVE WINDOWS', JSON.stringify({ worked, most: Math.max(...worked) }));
   assert.ok(Math.max(...worked) <= 50, `no task of a live window works over 50 ms: ${worked.join(', ')}`);
+  assert.ok(Math.max(...inParts) <= 50, `the pictures of a layout are drawn in small parts: ${inParts.join(', ')}`);
 
   // ---- a finish jumps in on the hall screen, and the playlist goes on after it ----
   // (the cars that finished during the looks: the next one goes)
