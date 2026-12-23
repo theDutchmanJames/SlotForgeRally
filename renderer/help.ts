@@ -1,6 +1,8 @@
 // Help article content. HelpView supplies navigation, search and learning examples.
 // Stable article ids keep all existing subjects addressable.
 const Help = (() => {
+  // the articles of the Rally board and its wiring, with drawings (rallywiring.ts)
+  const WIRING = (typeof module !== 'undefined' ? (require!('./rallywiring.js') as typeof RallyWiringLib) : RallyWiring).ARTICLES;
   // Help follows the same visual language as Race Setup and the Audio editor.
   // Mixed-topic folders intentionally stay neutral rather than pretending to be one system.
   const SYSTEM_TONE = {
@@ -93,7 +95,7 @@ const Help = (() => {
         <ul>
           <li>Pick a <b>race setup</b>, then choose a <b>driver</b> and a <b>car</b> for every lane. A lane has the colour of its layout.</li>
           <li>The start lights under the lanes light up as lanes get ready. A row says what it needs; the rest is above the button, so you know why <b>Start race</b> is greyed out.</li>
-          <li>The band at the top: the date, the track, and lights for the <b>Trackmate</b> or <b>SlotForge Nano</b>, the network and the <b>audio set</b>.</li>
+          <li>The band at the top: the date, the track, and lights for the <b>timing hardware</b>, the network and the <b>audio set</b>.</li>
           <li>The cards: the <b>record to beat</b> on this track, the <b>last race</b>, <b>At a glance</b>, <b>Recent races</b> (click one to open its results), <b>Fastest laps this week</b>, <b>Records on all tracks</b>, <b>Top drivers</b>, <b>Personal bests</b>, <b>Rules of this race</b> and <b>Shortcuts</b>, <b>Car Mileage</b> (laps and distance per slot car) and <b>Service Due</b> (click a car to open it), <b>Lane balance</b>, <b>Grid form</b>, <b>Head to head</b>, <b>Championship</b>, <b>Heat standings</b>, <b>Milestones</b>. Most come from saved races. <b>Weather</b>, <b>Tyres Available</b> and <b>Notes</b> are for show: you type them in <b>Customize</b>, as <b>Countdown</b>.</li>
           <li><b>Customize</b>, in the band, sets up the cards like the Leaderboard page: pick the grid with the little squares and a card for every cell. <b>Back to the usual Home</b> undoes it.</li>
           <li>When a race was stopped by a crash or a power cut, a note at the top offers <b>Resume the race</b> (it comes back paused, press Space to go on; a heat race keeps its finished heats), <b>Save what was recorded</b> or <b>Delete it</b>.</li>
@@ -214,15 +216,18 @@ const Help = (() => {
         </ul>`
         },
         {
-          id: 'calculations',
-          title: 'Calculations',
-          note: 'Understand and choose the rules behind the numbers',
+          id: 'scoring',
+          title: 'Scoring explained',
+          note: 'Totals, max time, penalties, ties, points and speed',
           body: `
         <ul>
-          <li><b>App Settings → Calculations</b>: five topics. <b>Try it</b> (nothing is saved) sits beside <b>Your rules</b> (used in new races) with one <b>Save</b> bar and <b>Undo</b>; the formulas below show your numbers.</li>
-          <li>Try it follows unsaved rules and can <b>Compare with</b> another system. <b>Find a calculation</b> searches every topic; <b>Formula sheet</b> saves them all as one page.</li>
-          <li><b>Estimates</b> chooses median or average and the history for gaps and Fuel Range.</li>
-          <li>Running and recovered races keep their starting rules.</li>
+          <li><b>App Settings → Scoring explained</b> answers seven questions about the results, each with an example you can change.</li>
+          <li>Type other times in <b>Try it</b>, or change a rule under <b>What if the rule was…</b>. Nothing is saved: the numbers come from the same engine that times the rally, so they are what the results would say.</li>
+          <li><b>The rules</b> are the ones of the rally that is open in Hall Control, or the standard rulebook when no rally is open.</li>
+          <li>The total is every stage time added up, penalties included; the lowest total wins. A run that is not finished gets the max time (MT).</li>
+          <li>A tie goes to the car the rulebook puts first, usually the faster one on stage 1. Still equal: the place is shared and the next place is skipped.</li>
+          <li>In the championship only the best rounds count when the rulebook says so; a dropped round is crossed out.</li>
+          <li><b>Save as a sheet…</b> makes one page of all questions, to print for the wall.</li>
         </ul>`
         },
         {
@@ -484,7 +489,7 @@ const Help = (() => {
           body: `
         <ul>
           <li>The <b>Race Director</b> page (Live Race tab) has Start, Pause, Yellow, Red and Stop, the calls and folders. It also works on a phone or tablet, behind a password.</li>
-          <li>The standard view uses <b>lane cards</b>. In <b>Folders</b> view (App Settings, Race Director), open <b>Adjust</b>: pick a lane, then press the pads, <b>[+] value [−]</b>: penalty points, damage points, time, laps, championship points, also during the race. Undo takes the last one back. Values and layout: App Settings, Race Director.</li>
+          <li>The standard view uses <b>lane cards</b>. In <b>Folders</b> view (App Settings, Rally Director), open <b>Adjust</b>: pick a lane, then press the pads, <b>[+] value [−]</b>: penalty points, damage points, time, laps, championship points, also during the race. Undo takes the last one back. Values and layout: App Settings, Rally Director.</li>
           <li><b>Penalty points</b> use the selected system’s consequence table: added time, deducted scoring laps, mandatory pit stops or a combination. The highest reached level sets the consequence.; <b>Disqualification and automatic points</b> controls limits and empty-tank points.</li>
           <li><b>Special penalties</b> are named buttons that add points and/or time, deduct scoring laps or require a pit stop. Older saved Drivethrough and Stop-and-Go rules retain their original behavior.</li>
           <li>A <b>call from a lane</b> raises the yellow flag and waits for the Race Director, who dismisses it or gives a penalty point.</li>
@@ -499,9 +504,9 @@ const Help = (() => {
           body: `
         <ul>
           <li>The Race Director (race screen and Race Director page) has a <b>card for each lane</b>: the driver and the car, a chip that says how the car is doing (<i>All clear</i>, <i>+5 s</i>, damage, a failure, <i>Disqualified</i>) and a pad for each of penalty points, time, laps, damage points and championship points that the race has. Two lanes: two cards with the log next to them. Three or four lanes: the log is a drawer (<b>Log</b>). A phone shows one lane: pick it above the card.</li>
-          <li><b>[&minus;]</b> and <b>[+]</b> take off or add the <b>first (smallest) value</b> of the list of the pad: 1 point, 5 s, 1 lap, 1 damage point and 1 championship point as the standard. Click the number for the other values and a field for any other amount (<b>Give</b>, <b>Take back</b> or Enter). The lists: App Settings, Race Director (a race setup can have its own).</li>
+          <li><b>[&minus;]</b> and <b>[+]</b> take off or add the <b>first (smallest) value</b> of the list of the pad: 1 point, 5 s, 1 lap, 1 damage point and 1 championship point as the standard. Click the number for the other values and a field for any other amount (<b>Give</b>, <b>Take back</b> or Enter). The lists: App Settings, Rally Director (a race setup can have its own).</li>
           <li><b>Undo</b> takes the last press back. <b>Penalty</b> gives a special penalty (it costs points), <b>Damage</b> an incident, <b>Failure</b> a failure (chosen or <b>At random</b>, then <b>Give</b>; <b>Clear</b> takes it away). The tyre opens Tyre Change. The weather buttons are in the bar above.</li>
-          <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Race Director, <b>Race Director view</b> brings the old folders back: <b>Adjust</b>, <b>Penalties</b>, <b>Damage</b> and <b>Car Failures</b>.</li>
+          <li>Everything works while the race runs or is paused, with the rules of the old folders. App Settings, Rally Director, <b>Lap race</b> brings the old folders back: <b>Adjust</b>, <b>Penalties</b>, <b>Damage</b> and <b>Car Failures</b>.</li>
         </ul>`
         },
         {
@@ -785,10 +790,10 @@ const Help = (() => {
         {
           id: 'sectortimes',
           title: 'Sector times and Timing Colours',
-          note: 'Sector widgets from the sector sensors of a SlotForge board',
+          note: 'The sector widgets of the lap race',
           body: `
         <ul>
-          <li>A <b>SlotForge Nano, Uno or Mega</b> with sector sensors (Timing Hardware: the sector parts of the wiring) splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
+          <li>Timing with sector sensors splits every lap in three: sector 1 from the timing line to the first sensor, sector 2 to the second, sector 3 back to the line. The times appear when the car crosses the line; a sensor that missed the car leaves its sector empty.</li>
           <li><b>All-in-One</b>: <b>Sector Bar</b> (a lane: the three sectors of the lap being driven, with the sector in progress outlined and a bar against the driver's best of it; the last lap and its gap to the best), <b>Best Sectors</b> (a lane: the best of each sector, the ideal lap they add up to and how much is still to find) and <b>Sector Tower</b> (every car in race order with the sectors of its lap).</li>
           <li>The <b>Sectors</b> folder: <b>Sector 1, 2, 3</b> (the latest time of that sector), <b>Best Sector 1, 2, 3</b>, each on its own.</li>
           <li>The colours, as on a Grand Prix timing screen: <b>purple</b> the fastest of all in that sector, <b>green</b> the driver's own best, <b>yellow</b> slower. Too slow, invalid and removed laps never set a best. <b>Race states → Lap time colours</b> (the whole layout: <b>Widget appearance</b> in the top bar, <b>Timing Colours</b>): the theme's own shades, or your own four. The Driver Dashboard's last-laps bars and the Lap Times List's coloured lap use them too.</li>
@@ -937,6 +942,32 @@ const Help = (() => {
           body: `<ul>          <li><b>My own rules</b> (under Race states) apply a colour to text, border, both, accent or background when a value matches. The first enabled matching rule wins: put critical fuel below 10% above the warning below 20%. Missing values do not match. A rule overrides ongoing state styling; Lap Highlights still pulse above it. Preview colour shows the selected effect without changing race data. Removing a rule restores the saved appearance.</li></ul>`
         },
         {
+          id: 'rallylayouts',
+          title: 'Rally layouts and stages',
+          note: 'Ready-made layouts, which stage a widget shows, and the sample rally',
+          body: `
+        <ul>
+          <li>Nine <b>ready-made layouts</b> are in the list the first time you open it. Change them as you like: they are never overwritten. One you deleted comes back with <b>Put back the ready-made layouts</b>.</li>
+          <li>The <b>Rally</b> folder is the first in the widget list. A widget about one stage asks <b>Which stage</b>: <b>a fixed stage</b>, <b>this screen's stage</b> (set per screen in Live Screens) or <b>follow the active stage</b>, which jumps to the stage where something just happened.</li>
+          <li><b>Duplicate for next stage</b> copies the selected widgets and moves a fixed stage on by one: one tile becomes a row of tiles. <b>Guidelines</b> divide the page for 1, 2, 4, 5, 6 or 8 stages.</li>
+          <li>A layout is <b>made for</b> the whole hall or for one stage (Page settings). An amber ring marks a widget that would stay empty, and the side panel says why.</li>
+          <li><b>Try it</b> plays a sample rally at ten moments: a car to the line, the countdown, running, a split, the finish, max time, a DNF, between cars, a group change and the rally finished. Nothing is saved.</li>
+          <li>The other folders hold single values of the car on a stage: names, the car, lap times, splits, places, gaps and deltas. <b>Any Value of the Rally</b> shows every value of the list, also in a leaderboard row.</li>
+          <li><b>Stage highlights</b> (under Stage states) flash a widget at a split, a finish, a class best, a stage best, a new leader and max time, each in its own colour.</li>
+        </ul>`
+        },
+        {
+          id: 'rallyfinished',
+          title: 'Rally results screens',
+          note: 'The winner, the classes and the rally story after the rally',
+          body: `
+        <ul>
+          <li>When the results are final, the Hall Control window shows the winner and one page at a time: the result, the classes, the stage wins, the rally story and the awards. <b>Back to Hall Control</b> or Esc puts it away.</li>
+          <li>Choose the look and the pages under <b>Customization, Rally Results Screen</b>. The same place switches the <b>Provisional or Final</b> stamp off for every screen.</li>
+          <li>The <b>Results Wall</b> widget shows these pages in turns on a hall screen. It can also show the matrix and where the groups go next.</li>
+        </ul>`
+        },
+        {
           id: 'layouteditor',
           title: 'Placing widgets',
           note: 'Snapping, the pink lines and Tidy to grid in the Layout Editor',
@@ -994,11 +1025,13 @@ const Help = (() => {
         {
           id: 'audiobooth',
           title: 'Commentary Booth',
-          note: 'The voice, presets, driver names and a sample race',
+          note: 'The voice, presets, several stages, driver names and a sample rally',
           body: `<ul>
           <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the sound files, recorded names and ambient sounds; the voice itself plays on the speaker Windows uses). Type a sentence and press <b>Hear it</b>.</li>
-          <li><b>How much it says</b>: Essential, Club and Broadcast as cards, with how many calls each has on and which one your set is closest to. Choosing one shows the calls that change before you apply it; your own sentences and recordings stay.</li>
-          <li><b>Play a sample race</b> plays your set from the start to the winner in about a minute, and shows what was said.</li>
+          <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows what changes first; your own sentences and recordings stay.</li>
+          <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker for sounds and recorded sentences, not for the computer voice.</li>
+          <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
+          <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
           <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
           <li>The editor keeps its place when you change something.</li>
           <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>
@@ -1126,7 +1159,7 @@ const Help = (() => {
           note: 'Watch and control from the wifi',
           body: `
         <ul>
-          <li>In <b>App Settings → Share the race</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
+          <li>In <b>App Settings → Share the rally</b>, tick <b>Share on my network</b>. An address and a QR code appear; scan the code with a phone or tablet on the same wifi.</li>
           <li>The browser shows the Live Race pages. It can only watch, apart from the Race Director page.</li>
           <li>Those two need the <b>password</b> you type in the same place. With no password they stay closed to other devices.</li>
           <li>The first time, Windows may ask whether the app may use the network: allow it on private networks. On a Mac the question is whether the app may accept incoming network connections: choose Allow.</li>
@@ -1161,47 +1194,24 @@ const Help = (() => {
         {
           id: 'hardware',
           title: 'Timing hardware',
-          note: 'Trackmate, SlotForge boards, DS Electronics and hardware status',
+          note: 'What counts the laps of the lap race: Trackmate, DS Electronics or the keys',
           body: `
         <ul>
-          <li>App Settings, <b>Timing Hardware</b>, <b>Lap race</b> says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b>, <b>SlotForge Nano</b>, <b>Uno</b> or <b>Mega</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway. Ticking <b>Use the virtual Nano</b> makes the Arduino Nano the one in use.</li>
+          <li>App Settings, <b>Timing Hardware</b>, <b>Lap race</b> says what counts the laps: <b>None</b> (keys or simulated cars), the <b>Trackmate Interface</b> or <b>DS Electronics</b>. One at a time: press <b>Connect &amp; use</b> on a card to make it the one in use; only that one counts race laps and shows on Home and the race screen (green: connected, red: not). If it is not connected, Start race asks whether to start anyway.</li>
           <li>Below that, Timing Hardware has a page per kind of hardware. On <b>Trackmate Interface</b> you connect the box by USB, check the sensors (the lights show which one is seen) and choose the lane of each. The <b>Track Call</b> light flashes green when its button is pressed, so you can check it without a race.</li>
           <li><b>Live monitor</b>: each lane's light and the time between two passes, and the Trackcall button, without a race. <b>Track power</b>: is the track on, a switch, and what a race does with it (set in the race setup).</li>
-          <li><b>SlotForge Nano</b>, <b>Uno</b> and <b>Mega</b> are boards you build yourself (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
+          <li>A <b>Rally board</b> times stages, not the lap race (next folders). <b>DS Electronics</b> supports DS-030, DS-200, DS-200b, DS-300 and DS-300 RC timing; the DS-0045 is capture-only.</li>
           <li>The Monitor shows what the box sends.</li>
           <li>No hardware? Use the number keys, or <b>Simulated cars</b>.</li>
         </ul>`
         },
-        {
-          id: 'arduino',
-          title: 'SlotForge Nano and Uno',
-          note: 'An Arduino Nano or Uno wired as in the setup guide',
-          body: `
-        <ul>
-          <li>An Arduino Nano V3 or Uno R3 wired as in the guide's chapter <b>The Arduino Uno R3 or Nano V3 instead of the Mega</b>: the parts and the sketch of the SlotForge Mega, on fewer pins. Choose <b>SlotForge Nano</b> or <b>SlotForge Uno</b>, <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Nano or Arduino Uno), then <b>Find the Nano</b> or <b>Find the Uno</b>.</li>
-          <li><b>Start from the guide</b>: 1 or 2 lanes is the guide's layout A (sectors and the start light bridge share D4-D7: one or the other); 3 to 8 lanes is layout B (track call, yellow flag and flag lights).</li>
-          <li>The rest works as on the SlotForge Mega (next folder): Find a wire, Test, Save, and what the board does in a race.</li>
-        </ul>`
-        },
-        {
-          id: 'slotforgemega',
-          title: 'The SlotForge Mega',
-          note: 'An Arduino Mega wired as in the setup guide',
-          body: `
-        <ul>
-          <li>An Arduino Mega wired as in the <b>Slotcar Timing Setup Guide</b>, with the SlotForge sketch (the same as SlotForge Nano and Uno). <b>Download the sketch</b>, upload it with the Arduino IDE (Arduino Mega or Mega 2560), then <b>Find the Mega</b>. No board? Tick <b>Use the virtual Mega</b>.</li>
-          <li><b>Start from the guide</b>: the lanes and the parts you have fill in every pin. <b>Find a wire</b>: break a beam or press a button and its pin lights up; click a pin to change it. <b>Test</b> lights a lamp or pulls in a relay (Relay A powers the track: SlotForge Rally asks first). <b>Save to the Mega</b> keeps the layout on the board.</li>
-          <li>A call cuts the track at once; then, as on a Trackmate, a lane call is a yellow flag and the central call follows <b>Track Call</b>, with the power as <b>Track power during Yellow / Red</b> says. The yellow button shows yellow until released. Flags raised in SlotForge Rally switch the same relays and lights.</li>
-          <li>The start light counts down one red a second, all out for the start, then greens. While the central call is pushed in the track stays off. Three seconds without SlotForge Rally, the Mega stops the track.</li>
-          <li><b>Pit stops on the sensor</b> (sketch 1.2.0 and later), as on a Trackmate: a car that stands on its finish-line beam for the pit hold time is in the pits. The stop ends when the beam is clear: stop with the car's body in the beam. An older sketch: use the Pit buttons.</li>
-        </ul>`
-        },
+        ...WIRING,
         {
           id: 'interfacepages',
-          title: 'Arduino and DS interface pages',
+          title: 'DS interface page',
           note: 'Side rails, settings folders and capture logs',
           body: `<ul>
-          <li>The side rail opens the matching folder. Open folders stay open while connection or pin information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
+          <li>The side rail opens the matching folder. Open folders stay open while connection information refreshes. On a narrow screen, the rail becomes a compact row of section buttons.</li>
           <li>DS Electronics supports the <b>DS-030 (4 lanes), DS-200 and DS-200b (2 lanes) and DS-300 and DS-300 RC (up to 8 lanes)</b>. The DS-0045 is capture-only. A lost connection comes back by itself. Choose its model and COM port, then check <b>Serial settings</b>. Disconnect before changing model, baud, parity, data or stop bits. DTR and RTS control the serial signal lines.</li>
           <li><b>How to make a capture</b> walks through the checks. In <b>Live capture</b>, add notes before sensor passes or button presses, then <b>Save log</b>. Choose DS Electronics as the timing hardware in use to count laps. Start and resume in SlotForge Rally; DS stop/pause/abort signals pause the race for review. SlotForge Rally sends no DS power commands. Physical hardware verification is outstanding.</li>
         </ul>`
@@ -1245,7 +1255,7 @@ const Help = (() => {
         {
           id: 'pluginrules',
           title: 'Plugin race rules',
-          note: 'Frozen calculations and competition bonuses',
+          note: 'Frozen rules and competition bonuses',
           body: `<ul>
         <li>Install, configure and start a trusted rule plugin in <b>App Settings → Plugins</b>. Select it in <b>Race Setup → Race systems → Plugin race rules</b>. None keeps the built-in rules.</li>
         <li>Before racing, SlotForge validates and freezes the plugin's rule plan and settings. It can modify fuel use and tyre wear, add time for valid laps and award competition-point bonuses. Existing system switches still apply. No plugin process is called at each sensor crossing.</li>

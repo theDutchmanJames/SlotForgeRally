@@ -228,11 +228,15 @@ async function settingsGo(e: SF.SettingsHit) {
   const box = document.getElementById('settingsbox');
   if (!box) return;
   const want = SettingsIndex.norm(e.t),
-    els = [...box.querySelectorAll('label,summary,h2,h3,h4,legend,button,b,strong')],
-    hit =
-      els.find(x => SettingsIndex.norm(x.textContent) === want) ||
-      els.find(x => SettingsIndex.norm(x.textContent).startsWith(want)) ||
-      els.find(x => SettingsIndex.norm(x.textContent).includes(want));
+    find = () => {
+      const els = [...box.querySelectorAll('label,summary,h2,h3,h4,legend,button,b,strong')];
+      return (
+        els.find(x => SettingsIndex.norm(x.textContent) === want) ||
+        els.find(x => SettingsIndex.norm(x.textContent).startsWith(want)) ||
+        els.find(x => SettingsIndex.norm(x.textContent).includes(want))
+      );
+    };
+  let hit = find();
   if (!hit) return;
   for (let d = hit.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   const topic = hit.closest('[data-gtopic]'); // (2.4.0: a setting in another topic of General opens that topic first)
@@ -244,6 +248,9 @@ async function settingsGo(e: SF.SettingsHit) {
     return settingsGo({ ...e, s: (GENERAL_TOPIC_PAGE as Record<string, string>)[topic.dataset.gtopic] }); // (2.4.0, Settings Hub: that topic is a page of its own now)
   if (topic && typeof GeneralPage !== 'undefined') GeneralPage.show(topic.dataset.gtopic);
   if (typeof SettingsRail !== 'undefined') SettingsRail.reveal(hit); // (and a section of another page that is not shown)
+  // (a section that was out of sight becomes a sheet when it is shown: its setting is in a new row then)
+  await new Promise(r => setTimeout(r, 60));
+  hit = find() || hit;
   const mark = hit.closest('.gs-card,.field,label,summary,.row') || hit;
   mark.scrollIntoView({ block: 'center' });
   mark.classList.add('search-hit');
@@ -313,9 +320,9 @@ const SETTINGS_TABS = [
   ['theme', 'App Theme', 'paint'],
   ['home', 'Home and club', 'home'],
   ['hardware', 'Timing Hardware', 'timing'],
-  ['director', 'Race Director', 'director'],
-  ['sharing', 'Share the race', 'parallel'],
-  ['calculations', 'Calculations', 'sliders'],
+  ['director', 'Rally Director', 'director'],
+  ['sharing', 'Share the rally', 'screen'],
+  ['scoring', 'Scoring explained', 'balance'],
   ['transfer', 'Backups and storage', 'database'],
   ['packs', 'Content Packs', 'layers'],
   ['plugins', 'Plugins', 'bolt'],
@@ -325,10 +332,9 @@ const SETTINGS_TABS = [
 ];
 const SETTINGS_GROUPS = {
   display: 'Look and feel',
-  hardware: 'Race night',
+  hardware: 'Rally night',
   transfer: 'Your data',
-  performance: 'This computer',
-  help: 'Help'
+  performance: 'This computer'
 };
 // (2.4.0) the topics of the old General page, each on the page of its task (storage: Backups and storage)
 const GENERAL_PAGES = { display: ['look', 'units', 'pictures'], home: ['home'], performance: ['performance'], updates: ['updates'] };
@@ -341,11 +347,12 @@ const GENERAL_TOPIC_PAGE = {
   updates: 'updates',
   storage: 'transfer'
 };
-// an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the race
+// an old page (a link, a search word, a Help article) opens the page it is on now: General -> Display and units, Connections -> Share the rally, Calculations -> Scoring explained
 function settingsRoute(sub: string) {
   if (sub === 'general') return 'display';
   if (sub === 'network' || sub === 'connections') return 'sharing';
   if (sub === 'contentpacks') return 'packs';
+  if (sub === 'calculations') return 'scoring';
   return SETTINGS_TABS.some(t => t[0] === sub) ? sub : 'overview';
 }
 async function renderSettings() {
@@ -395,23 +402,16 @@ async function renderSettings() {
   if (state.settingsSub === 'sharing') return renderNetworkSettings(sbox, 'sharing');
   if (state.settingsSub === 'theme') return renderThemeSettings(document.getElementById('settingsbox'));
   if (state.settingsSub === 'director') return renderPadSettings(document.getElementById('settingsbox'));
-  if (state.settingsSub === 'calculations') return renderCalculationSettings(document.getElementById('settingsbox'));
+  if (state.settingsSub === 'scoring') return ScoringPage.render(document.getElementById('settingsbox'));
   if (state.settingsSub === 'hardware') return renderHardwareArea(document.getElementById('settingsbox'));
   return renderGeneralSettings(sbox, (GENERAL_PAGES as Record<string, string[]>)[state.settingsSub] || GENERAL_PAGES.display);
 }
 
-// App Settings > Calculations: plain-language formula library. The controls are
-// deliberately named calculation methods instead of an arbitrary code editor: a
-// formula must stay safe, repeatable, and understandable in saved race results.
-function renderCalculationSettings(box: HTMLElement) {
-  return CalculationPage.render(box);
-}
-
-// Timing Hardware has a page per kind of hardware: the Trackmate Interface, SlotForge Nano, Uno and Mega (one page: the guide's sketch) and DS Electronics (DS-030 to DS-300 RC timing).
+// Timing Hardware has a page per kind of hardware: the Rally boards, the Trackmate Interface and DS Electronics (DS-030 to DS-300 RC timing).
 // Every known device connects by itself and times its own stages (devices.ts, stagesources.ts). The lap race, until it goes, still counts its laps with one
 // interface (Hardware.timingChosen, Devices.lapSource), chosen on the page Lap race.
 async function setTimingHw(id: string): Promise<boolean | void> {
-  // saves the choice for the lap race; the devices stay connected (they may time a stage), only the board with the lap race sketch is let go
+  // saves the choice for the lap race; the devices stay connected (they may time a stage)
   const old = Hardware.timingChosen(state.settings);
   if (old !== id && raceKept()) {
     Dialog.alert('Finish or leave the race before changing its timing hardware.');
@@ -427,27 +427,16 @@ async function setTimingHw(id: string): Promise<boolean | void> {
       n.innerHTML = '';
     }
   }
-  if (old !== id) {
-    try {
-      if (old === 'mega' && typeof mg !== 'undefined' && mg.open && typeof mgClose === 'function') await mgClose();
-    } catch (x) {
-      /* already gone */
-    }
-  }
 }
 // Timing hardware that is connected but is not the one in use: it can be tested, but its laps never count in a race.
 // (Connecting an interface on its own page does not make it the one in use; that was easy to miss and cost whole races.)
 const TIMING_NAMES = {
   ds: 'DS Electronics',
   trackmate: 'Trackmate Interface',
-  get mega() {
-    return typeof Hardware !== 'undefined' ? Hardware.megaName(state.settings) : 'SlotForge Mega';
-  },
   none: 'None (keys or simulated cars)'
 };
 const timingConnectedNow = () => ({
   trackmate: typeof Trackmate !== 'undefined' && !!Trackmate.link?.connected,
-  mega: typeof SlotMega !== 'undefined' && !!SlotMega.link?.connected,
   ds: typeof DsTiming !== 'undefined' && !!DsTiming.link?.connected
 });
 function unusedTimingConnected(settings = state.settings) {
@@ -459,10 +448,9 @@ function unusedTimingConnected(settings = state.settings) {
 // ---- timing hardware that is plugged in (2.3.0, hwdetect.js): the remembered one connects by itself, another one is offered on Home ----
 const hwPortUse = {
   trackmate: (p: unknown) => tmUsePort(p),
-  mega: (p: unknown) => mgUsePort(p),
   ds: (p: unknown) => dscUsePort(p)
 };
-// a port as a device of a kind: the three above, or any kind that registered itself (devices.ts)
+// a port as a device of a kind: the two above, or any kind that registered itself (devices.ts)
 const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
   (hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id]?.(port) ??
   Devices.kind(id)?.usePort?.(port) ??
@@ -470,7 +458,7 @@ const hwUsePort = (id: string, port: unknown): Promise<boolean> =>
 // (2.5.2) Reconnect on the race screen: the timing hardware the race lost is opened again, on the same port when it is still there, else on the
 // remembered device. { ok, why }
 async function reconnectTiming(id: string) {
-  if ((id === 'trackmate' && hw.open) || (id === 'mega' && mg.open)) return { ok: true };
+  if (id === 'trackmate' && hw.open) return { ok: true };
   if (!(hwPortUse as Record<string, (p: unknown) => Promise<boolean>>)[id])
     return { ok: false, why: 'This timing hardware connects on its page in App Settings.' };
   const serial = typeof navigator !== 'undefined' && navigator.serial;
@@ -480,9 +468,9 @@ async function reconnectTiming(id: string) {
   } catch (x) {
     /* none */
   }
-  const cur = id === 'trackmate' ? hw.dev : id === 'mega' ? mg.dev : null;
+  const cur = id === 'trackmate' ? hw.dev : null;
   try {
-    if (cur && ports.includes(cur) && (id === 'trackmate' ? await tmOpen(true) : await mgOpen())) return { ok: true };
+    if (cur && ports.includes(cur) && (await tmOpen(true))) return { ok: true };
     const want = typeof HwDetect !== 'undefined' && state.settings[(HwDetect.KEYS as Record<string, string>)[id]],
       port = ports.find((x: { getInfo?: () => { usbVendorId?: number; usbProductId?: number } }) => {
         const i = x.getInfo ? x.getInfo() : {};
@@ -534,10 +522,6 @@ function mountHwDetect() {
   if (typeof HwDetect === 'undefined' || state.tab !== 'home') return;
   // (2.4.0, SlotForgeRestyle.md "Plugged In") the card says why it asks, keeps a failed connect on the card, takes the DS model, and can undo "Not timing hardware"
   HwDetect.mountHome(document.getElementById('hm-detect'), {
-    context: () => {
-      const chosen = Hardware.timingChosen(state.settings);
-      return { chosen, chosenOn: !!(timingConnectedNow() as Record<string, boolean>)[chosen], names: TIMING_NAMES, lastUsed: hwLastUsed };
-    },
     use: hwUseOffer,
     confirmIgnore: (offer: SF.HwOffer) =>
       Dialog.confirm(
@@ -559,7 +543,7 @@ SlotForge Rally will not ask about it again. You can bring it back under App Set
     open(id: string) {
       state.tab = 'settings';
       state.settingsSub = 'hardware';
-      state.hwSub = typeof HwDesk !== 'undefined' ? HwDesk.deskId(id, state.settings) : id; // (SlotForge Nano and Uno are entries of their own)
+      state.hwSub = id === 'board' ? 'devices' : id;
       render();
     },
     forgotten() {
@@ -569,12 +553,6 @@ SlotForge Rally will not ask about it again. You can bring it back under App Set
       render();
     }
   });
-}
-// (2.4.0) when a remembered device was last connected, as "12 Nov" ('' when not known)
-function hwLastUsed(id: string) {
-  const d = (HwDetect.KEYS as Record<string, string>)[id] && state.settings[(HwDetect.KEYS as Record<string, string>)[id]];
-  const t: any = d && d.at ? new Date(d.at) : null; // any: a Date, or null; isNaN reads the date as its number
-  return t && !isNaN(t) ? t.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
 }
 // (2.4.0) a remembered device that connects: the day is noted (once a day at most)
 async function hwNoteUsed(id: string) {
@@ -690,6 +668,12 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     <div class="field" style="max-width:480px"><label for="depthlevel">Depth (how much cards, buttons, folders and widgets stand up from the page)</label>
       <select id="depthlevel">${Depth.LEVELS.map(([k, t]) => `<option value="${k}"${k === dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">A light edge on top, a thin lip underneath and a soft shadow, so a card looks a little thick and a button a little shallow. A pressed button moves down. Flat is the plain look of before, and it is a little lighter to draw, which can help on a slow computer such as a Raspberry Pi. It applies to the whole app, the Live Race pages and the widgets of your layouts, on this computer and on the devices that follow the race.</span></div>
+    <div class="field" style="max-width:480px"><label for="timedp">Times show to</label>
+      <select id="timedp">${Speed.TIME_DP.map(([k, t]) => `<option value="${k}"${k === Speed.timesOf(S).dp ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    <div class="field" style="max-width:480px"><label for="timeshow">Decimals not shown are</label>
+      <select id="timeshow"><option value="round">Rounded</option><option value="truncate"${Speed.timesOf(S).display === 'truncate' ? ' selected' : ''}>Cut off</option></select></div>
+    <div class="field" style="max-width:480px"><label for="speedkind">Speed of a stage</label>
+      <select id="speedkind"><option value="scale">Scale speed</option><option value="model"${Speed.speedKind(S) === 'model' ? ' selected' : ''}>Speed of the model</option></select></div>
     <div class="field" style="max-width:480px"><label for="speedunit">Speed unit in the tables (Results and Records, the PDF of a session)</label>
       <select id="speedunit">${Speed.UNITS.map(([k, t]) => `<option value="${k}"${k === su ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
       <span class="muted hint">The average speed and the scale speed of the laps, sessions and records. The Speed widget in a layout has a Unit choice of its own.</span></div>
@@ -829,6 +813,15 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     state.settings = await api.setSettings({ depth: Depth.levelOf(ev.target.value) });
     applyDepth();
     renderSettings();
+  };
+  $('timedp').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
+    state.settings = await api.setSettings({ timeDp: Speed.timesOf({ timeDp: ev.target.value }).dp });
+  };
+  $('timeshow').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
+    state.settings = await api.setSettings({ timeShow: Speed.timesOf({ timeShow: ev.target.value }).display });
+  };
+  $('speedkind').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
+    state.settings = await api.setSettings({ speedKind: Speed.speedKind({ speedKind: ev.target.value }) });
   };
   $('speedunit').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ speedUnit: Speed.unitOf({ speedUnit: ev.target.value }) });
@@ -1042,18 +1035,18 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
 // (2.4.0, Settings Hub) the password, pairing a phone and the warning: a part of the Race Director page ("Phones and tablets")
 function netAccessHtml() {
   const S = state.settings || {};
-  return `<section data-settings-group="phones"><h3>Phones and tablets</h3><p class="muted">The Race Director page on a phone or tablet: the same pads, penalties and review as on this computer. Sharing must be on, under Share the race: it is ${S.netOn ? `on, port ${esc(S.netPort || 8787)}` : 'off'}.</p>
+  return `<section data-settings-group="phones"><h3>Phones and tablets</h3><p class="muted">The Director page on a phone or tablet, behind a password. Sharing must be on, under Share the rally: it is ${S.netOn ? `on, port ${esc(S.netPort || 8787)}` : 'off'}.</p>
     ${netAccessBody()}</section>`;
 }
 function netAccessBody() {
-  return `<div class="settings-network-fields"><div class="field"><label for="net-pass">Password for the Race Director</label><input id="net-pass" type="text" maxlength="40" value="${esc(state.settings.netPassword || '')}" placeholder="none: the Race Director stays on this computer"></div></div><p class="muted">Leave this empty to keep Race Director controls on this computer. Other devices can still watch when sharing is enabled.</p>
-    <div class="row"><button type="button" class="btn" id="net-pairbtn">Pair a phone…</button><span class="muted">A QR code that logs one phone or tablet in to the Race Director, without typing the password.</span></div><div id="net-pair"></div>
-    <p class="muted net-warn">The connection is not encrypted (http), as with most club timing programs: use it on your own club or home wifi, not on a public network. Anyone on the same wifi can watch the race, and could see the password while it is typed; pairing by QR code keeps the password off the phone.</p>`;
+  return `<div class="settings-network-fields"><div class="field"><label for="net-pass">Password for the Director</label><input id="net-pass" type="text" maxlength="40" value="${esc(state.settings.netPassword || '')}" placeholder="none: the Director stays on this computer"></div></div><p class="muted">Leave this empty to keep the Director's controls on this computer. Other devices can still watch when sharing is enabled.</p>
+    <div class="row"><button type="button" class="btn" id="net-pairbtn">Pair a phone…</button><span class="muted">A QR code that logs one phone or tablet in to the Director page, without typing the password.</span></div><div id="net-pair"></div>
+    <p class="muted net-warn">The connection is not encrypted (http), as with most club timing programs: use it on your own club or home wifi, not on a public network. Anyone on the same wifi can follow the rally, and could see the password while it is typed; pairing by QR code keeps the password off the phone.</p>`;
 }
 // part: 'sharing' (Share the race: sharing and the devices), 'phones' (only the bindings of Phones and tablets, drawn by the Race Director page), or all
 async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, part = 'all') {
   if (part === 'phones') return bindNetAccess(async () => {});
-  box.innerHTML = `<section data-settings-group="sharing"><h3>Share the race</h3><p class="muted">Let tablets and phones on your wifi follow the race in a browser: race timing, leaderboard, driver stats and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
+  box.innerHTML = `<section data-settings-group="sharing"><h3>Share the rally</h3><p class="muted">Let tablets and phones on your wifi follow it in a browser: race timing, leaderboard, driver stats and the other Live Race pages. They can only watch. The Race Director page on a phone needs a password: ${part === 'sharing' ? 'set it under Race Director › Phones and tablets.' : 'see below.'}</p>
     <div class="field"><label class="inline"><input id="net-on" type="checkbox" ${state.settings.netOn ? 'checked' : ''}> Share on my network</label></div>
     <div class="settings-network-fields"><div class="field"><label for="net-port">Port</label><input id="net-port" type="number" min="1" max="65535" value="${esc(state.settings.netPort || 8787)}" style="width:7em"></div></div></section>
     ${part === 'sharing' ? '' : `<section data-settings-group="access"><h3>Director access</h3>${netAccessBody()}</section>`}
@@ -1082,7 +1075,7 @@ async function renderNetworkSettings(box: HTMLElement & { _goBound?: boolean }, 
         ? ''
         : `<p>Open one of these addresses on the other device, or scan its QR code:</p>
       <div class="netlist">${st.urls.length ? st.urls.map((u: { svg: string; url: string }, i: number) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url)}</code><button class="btn" data-qrpdf="${i}">Save QR code as PDF</button></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
-      ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Race Director page is closed to other devices.</p>'}
+      ${st.passwordSet ? '' : '<p class="muted">No password is set, so the Director page is closed to other devices.</p>'}
       <p id="net-msg" class="muted" role="status"></p>
       <p class="muted">The first time, Windows may ask whether the app can use the network: allow it on private networks.</p>`;
   };
@@ -1138,7 +1131,7 @@ function bindNetAccess(after?: () => Promise<unknown>) {
         el.innerHTML = `<p class="error" role="alert">${esc(p.error)}</p>`;
         return;
       }
-      el.innerHTML = `<div class="card net-paircard"><strong>Scan this with the phone's camera</strong><p class="muted">It opens the Race Director, logged in. One phone, once; it stays logged in for 12 hours. <span id="net-pairleft"></span></p>
+      el.innerHTML = `<div class="card net-paircard"><strong>Scan this with the phone's camera</strong><p class="muted">It opens the Director page, logged in. One phone, once; it stays logged in for 12 hours. <span id="net-pairleft"></span></p>
         <div class="netlist">${p.urls.length ? p.urls.map((u: { svg: string; url: string }) => `<div class="netaddr"><div class="netqr">${u.svg}</div><code>${esc(u.url.replace(/#pair=.*/, ''))}</code></div>`).join('') : '<p class="muted">No wifi or network connection was found on this computer.</p>'}</div>
         <div class="row"><button type="button" class="btn" id="net-pairdone">Done</button><button type="button" class="btn" id="net-pairnew">Another phone</button></div></div>`;
       const left = () => {
@@ -1429,7 +1422,6 @@ function bootFailed(e?: Error) {
   const firstScreen = render();
   await Promise.race([firstScreen, new Promise(resolve => setTimeout(resolve, 3000))]);
   firstScreen.catch(e => console.error('First screen:', e));
-  if (typeof mgAutoConnect === 'function') mgAutoConnect(); // (2026-12) the remembered SlotForge Mega, or the virtual one
   if (typeof HallDevices !== 'undefined') await Promise.all([Devices.autoConnect(), StageHwView.load()]); // every device of the hall that is remembered and plugged in
   setTimeout(startHwDetect, 2500); // (after the remembered devices had their chance: what is left is offered on Home)
 })()

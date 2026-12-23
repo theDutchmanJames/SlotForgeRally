@@ -39,6 +39,10 @@ const condWords = (o: any, drivers: SF.Driver[]) => {
   return out;
 };
 
+// the calls the Booth shows: those of a rally (the ones of a lap race stay in old sets, unseen)
+const audioCalls = () => (typeof RallyCalls !== 'undefined' ? Announcer.CALLS.filter(c => !(c as { lap?: boolean }).lap) : Announcer.CALLS);
+// the set that speaks in Hall Control (rallycalls.ts); none: the quiet standard set
+const hallSet = (id: string) => !!id && state.settings?.hallAudioSet === id;
 async function renderAudioSets(box: HTMLElement) {
   if (audEd) return renderAudioSetEditor(box);
   box.classList?.remove('audio-editor');
@@ -51,7 +55,7 @@ async function renderAudioSets(box: HTMLElement) {
       ? `<div class="rscards syscards">${sets
           .map((r: any) => {
             // any: an audio set as EditorData.choices gives it (its calls are read by id)
-            const on = Announcer.CALLS.filter(c => (r.calls || {})[c.id] && r.calls[c.id].on !== false).length;
+            const on = audioCalls().filter(c => (r.calls || {})[c.id] && r.calls[c.id].on !== false).length;
             return sysCardHtml({
               look: 'aud',
               icon: 'say',
@@ -59,11 +63,11 @@ async function renderAudioSets(box: HTMLElement) {
               name: r.name,
               facts: [
                 ['Voice', r.voice || 'Default voice'],
-                ['Calls on', `${on} of ${Announcer.CALLS.length}`]
+                ['Calls on', `${on} of ${audioCalls().length}`]
               ],
               used: (setups || []).filter((x: SF.RaceSetup) => x && x.audioSet === r.id).map((x: SF.RaceSetup) => x.name),
-              empty: 'Choose it in a race setup.',
-              actions: `<button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
+              empty: hallSet(r.id) ? 'Speaks in Hall Control.' : 'Choose it here for Hall Control.',
+              actions: `${typeof RallyCalls !== 'undefined' ? `<button class="btn" data-hall-set="${esc(r.id)}" aria-pressed="${hallSet(r.id)}">${hallSet(r.id) ? 'Stop using in the hall' : 'Use in the hall'}</button>` : ''}<button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
             });
           })
           .join('')}</div>`
@@ -77,6 +81,10 @@ async function renderAudioSets(box: HTMLElement) {
     if (b.disabled) return;
     b.disabled = true;
     try {
+      if (b.dataset.hallSet) {
+        state.settings = await api.setSettings({ hallAudioSet: hallSet(b.dataset.hallSet) ? '' : b.dataset.hallSet });
+        if (box.isConnected !== false && box.onclick === onSetClick) return await renderAudioSets(box);
+      }
       if (b.id === 'newaud') {
         audDrivers = await referenceList('drivers');
         if (box.isConnected === false || box.onclick !== onSetClick) return;
@@ -136,7 +144,7 @@ function drawAudioSetEditor(box: HTMLElement) {
   const d = audEd.draft,
     voices = Sound.voices(),
     groups: [string, (typeof Announcer.CALLS)[number][]][] = [];
-  Announcer.CALLS.forEach(c => {
+  audioCalls().forEach(c => {
     let g = groups.find((x: [string, (typeof Announcer.CALLS)[number][]]) => x[0] === c.group);
     if (!g) groups.push((g = [c.group, []]));
     g[1].push(c);
@@ -255,7 +263,8 @@ function drawAudioSetEditor(box: HTMLElement) {
       )
         .map(([k, t]) => {
           return `<tr><td><code>{${k}}</code></td><td>${esc(t)}</td><td>${esc((Announcer.SAMPLE as Record<string, string>)[k])}</td><td class="muted">${esc(
-            Announcer.CALLS.filter(c => AudioCalls.variablesFor(c).includes(k))
+            audioCalls()
+              .filter(c => AudioCalls.variablesFor(c).includes(k))
               .map(AudioCalls.title)
               .join(', ')
           )}</td></tr>`;
@@ -572,7 +581,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       const list =
         audioView.tab === 'ambient'
           ? Announcer.AMBIENT.filter(c => c.section === audioView.category)
-          : Announcer.CALLS.filter(c => AudioCalls.category(c) === audioView.category);
+          : audioCalls().filter(c => AudioCalls.category(c) === audioView.category);
       list.forEach(c => {
         d.calls[c.id].on = q.audioEnable === '1';
       });
@@ -620,7 +629,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       if (q.audioProfile === 'preview') {
         audioView.profile = $('au-profile').value;
         const proposed = Sound.profile(d, audioView.profile),
-          changed = Announcer.CALLS.filter(c => proposed.calls[c.id].on !== d.calls[c.id].on);
+          changed = audioCalls().filter(c => proposed.calls[c.id].on !== d.calls[c.id].on);
         $('au-profile-preview').textContent =
           changed.length +
           ' call switches would change: ' +

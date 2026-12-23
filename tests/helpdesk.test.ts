@@ -88,7 +88,7 @@ test('groups: the article of a page first, a count; Before / Next; the search', 
   assert(h.includes(`<summary>Race Systems<span class="help-count">${systems.ids.length}</span></summary>`));
   assert(h.includes('<small>Next →</small>' + Help.folders().find((f: { id: string; title: string }) => f.id === systems.ids[1]).title));
   v.select('director');
-  assert(v.html().includes('data-help-route="director">Open Race Director ↗'), 'every page article opens its page');
+  assert(v.html().includes('data-help-route="director">Open Rally Director ↗'), 'every page article opens its page');
   v.state.query = 'club logo';
   const s = v.html();
   assert(s.includes('<mark>logo</mark>'));

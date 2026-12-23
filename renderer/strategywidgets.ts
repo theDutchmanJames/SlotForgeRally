@@ -17,7 +17,7 @@ const StrategyWidgetsLib = (function (root: any) {
       [
         {
           key: 'sampleLaps',
-          label: 'Recent clean laps for estimate (Calculations can override)',
+          label: 'Recent clean laps for estimate (a saved estimate setting can override)',
           type: 'number',
           min: 3,
           max: 20,

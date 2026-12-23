@@ -1,0 +1,268 @@
+'use strict';
+// The Rally boards as devices of the hall (renderer/rallyboard.ts) on virtual ports, in real time: a board that is found by listening, one that is new, two
+// at once with a stage each through the registry, pins that wait for Save to the board, a cable that comes loose, and what is not a Rally board.
+const test = require('node:test'),
+  assert = require('node:assert/strict');
+const D = require('../renderer/devices.js'),
+  RB = require('../renderer/rallyboard.js'),
+  K = require('../renderer/rallylink.js'),
+  P = require('../renderer/rallypins.js'),
+  Sim = require('../renderer/rallysim.js'),
+  S = require('../renderer/rally/stage.js'),
+  Src = require('../renderer/stagesources.js'),
+  W = require('./fixtures/rally/winter-event.ts');
+type Any = any; // the boards, the settings and the engine's records as the test reads them
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+const until = async (f: () => unknown, what: string, ms = 5000) => {
+  for (const t = Date.now(); Date.now() - t < ms; await wait(15)) if (f()) return;
+  assert.fail('waited too long for ' + what);
+};
+const STAGES = W.STAGES.map((s: Any, i: number) => S.clean(s, i + 1));
+
+// a virtual board on a port with USB numbers; the port can be pulled out
+function port(o: Any, usb: [number, number] = [0x2341, 0x42]) {
+  const sim = Sim.createSim(o),
+    p = sim.asPort(),
+    made: Any = { sim, plugged: true, opened: 0, wrote: 0 };
+  const open = p.open;
+  made.port = Object.assign(p, {
+    getInfo: () => ({ usbVendorId: usb[0], usbProductId: usb[1] }),
+    async open(x: Any) {
+      if (!made.plugged) throw new Error('Failed to open serial port.');
+      made.opened++;
+      await open(x);
+      const w = p.writable;
+      p.writable = {
+        getWriter: () => {
+          const g = w.getWriter();
+          return {
+            write: (b: Uint8Array) => ((made.wrote += b.length), g.write(b)),
+            close: () => g.close(),
+            releaseLock: () => g.releaseLock()
+          };
+        }
+      };
+    }
+  });
+  return made;
+}
+const benches: Any[] = [];
+// (a check that fails leaves its boards open, and their timers would keep this file running until the time limit of the suite)
+test.after(() => Promise.all(benches.map(b => b.boards.closeAll())));
+function bench(ports: Any[], settings: Any = {}) {
+  const b: Any = { settings, ports };
+  b.boards = RB.create({
+    settings: () => b.settings,
+    save: async (p: Any) => (b.settings = { ...b.settings, ...structuredClone(p) }),
+    ports: async () => ports.filter(x => x.plugged).map(x => x.port),
+    stages: () => STAGES
+  });
+  benches.push(b);
+  D.unregister('board');
+  D.register(b.boards.kind);
+  b.get = (id: string) => D.get(id);
+  return b;
+}
+const A = { board: 'mega', layout: K.readyLayouts('mega')[0].layout, id: 'A', uid: '7F3A12C4', name: 'Hall board' },
+  B = { board: 'esp32', layout: K.readyLayouts('esp32')[0].layout, id: 'B', uid: '1C88E05B' };
+
+test('two boards: connected by a person, remembered, and connected by themselves the next day by listening only', async () => {
+  const pa = port(A),
+    pb = port(B, [0x10c4, 0xea60]);
+  const b = bench([pa, pb]);
+  assert.deepEqual(b.boards.ids(), []);
+  assert.equal(await b.boards.kind.usePort(pa.port, { name: 'COM3' }), true);
+  assert.equal(await b.boards.kind.usePort(pb.port, { name: 'COM5' }), true);
+  await until(() => b.get('board:A').counts === '10 inputs · 21 outputs' && b.get('board:B').counts === '4 inputs · 7 outputs', 'the pins');
+  assert.deepEqual(
+    [b.get('board:A').name, b.get('board:A').detail, b.get('board:A').about],
+    ['Hall board', 'Mega · COM3', 'Rally board A · Mega 2560 · COM3']
+  );
+  assert.equal(D.claimedBy(pa.port), 'board:A');
+  await until(() => b.get('board:B').status.state === 'ok', 'the health');
+  assert.deepEqual(b.settings.devices['board:B'].usb, { vid: 0x10c4, pid: 0xea60 });
+  await b.boards.closeAll();
+  assert.equal(b.get('board:A').connected, false);
+  assert.equal(b.get('board:A').status.text, 'Not connected');
+  assert.ok(b.get('board:A').inputs().length, 'its pins are remembered');
+  // the next day: a DS on the same USB chip as the ESP32 is opened to listen, gets no byte, and is let go
+  const ds: Any = { port: null, plugged: true, wrote: 0, closed: 0 };
+  ds.port = {
+    getInfo: () => ({ usbVendorId: 0x10c4, usbProductId: 0xea60 }),
+    async open() {
+      ds.port.readable = new ReadableStream({});
+      ds.port.writable = { getWriter: () => ({ write: async () => void ds.wrote++, close: async () => {}, releaseLock() {} }) };
+    },
+    async close() {
+      ds.closed++;
+    }
+  };
+  b.ports.unshift(ds);
+  pa.wrote = pb.wrote = 0;
+  assert.equal(b.boards.kind.knows({ usbVendorId: 0x10c4, usbProductId: 0xea60 }), true);
+  await b.boards.kind.autoConnect();
+  assert.deepEqual([b.get('board:A').connected, b.get('board:B').connected], [true, true]);
+  assert.deepEqual([ds.wrote, ds.closed, D.claimedBy(ds.port)], [0, 1, null], 'nothing is ever written to another device');
+  await b.boards.closeAll();
+});
+
+test('a new board gets a letter and a number; its name; its letter changed: the stages follow', async () => {
+  const p = port({ board: 'nano' }),
+    b = bench([p], { devices: { 'board:A': { uid: '11111111', board: 'mega' } } });
+  assert.equal(await b.boards.kind.usePort(p.port, { name: 'COM7' }), true);
+  assert.deepEqual(b.boards.ids(), ['board:A', 'board:B']);
+  assert.equal(b.boards.isFresh('board:B'), true);
+  assert.equal(p.sim.identity().id, 'B');
+  b.settings.stageSources = { 'quarry-climb': { device: 'board:B', roles: [{ role: 'start', device: 'board:B', input: 'D2' }] } };
+  assert.match((await b.boards.welcome('board:B', { letter: 'A' })).text, /A is the letter of/);
+  assert.equal((await b.boards.welcome('board:B', { letter: 'D', name: 'Start box' })).ok, true);
+  assert.deepEqual(b.boards.ids(), ['board:A', 'board:D']);
+  assert.equal(b.get('board:D').name, 'Start box');
+  assert.deepEqual(b.settings.stageSources['quarry-climb'], {
+    device: 'board:D',
+    roles: [{ role: 'start', device: 'board:D', input: 'D2' }]
+  });
+  await b.boards.closeAll();
+});
+
+test('pins wait for Save to the board; a stage that runs keeps the old ones; the stages follow the new pins', async () => {
+  const p = port(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, { name: 'COM3' });
+  await until(() => b.boards.layoutOf('board:A')?.slots[0].inputs.lap1, 'the pins');
+  b.settings.stageSources = Object.fromEntries(
+    [0, 1, 2].map(i => [STAGES[i].id, { ...P.sourceFor(b.boards.layoutOf('board:A'), i + 1, 'board:A'), tested: 5 }])
+  );
+  assert.deepEqual(b.boards.places('board:A'), { 1: 'forest-loop', 2: 'quarry-climb', 3: 'twin-ridge' });
+  b.boards.edit('board:A', P.setRole(b.boards.draftOf('board:A'), 2, 'split1', 'A15'));
+  assert.deepEqual(b.boards.changesOf('board:A'), ['Quarry Climb · split 1 moves from A10 to A15']);
+  assert.equal(p.sim.layout().slots[1].inputs.split1.pin, 'A10');
+  b.boards.link('board:A').send('ARM 1');
+  await until(() => b.boards.busy('board:A'), 'the armed stage');
+  const no = await b.boards.save('board:A');
+  assert.equal(no.ok, false);
+  assert.match(no.text, /Forest Loop is ready to start/);
+  assert.equal(b.boards.changesOf('board:A').length, 1, 'nothing is lost');
+  b.boards.link('board:A').send('CLR 1');
+  await until(() => !b.boards.busy('board:A'), 'the free stage');
+  assert.equal((await b.boards.save('board:A')).ok, true);
+  assert.equal(p.sim.saved().slots[1].inputs.split1.pin, 'A15');
+  const q = b.settings.stageSources['quarry-climb'];
+  assert.equal(q.roles.find((r: Any) => r.role === 'split1').input, 'A15');
+  assert.equal(q.tested, undefined, 'another sensor: tested again');
+  assert.equal(b.settings.stageSources['forest-loop'].tested, 5);
+  // the sensor test raises a blackout: on the board at once
+  await b.get('board:A').setBlackout('A14', 50);
+  assert.equal(b.get('board:A').blackout('A14'), 50);
+  assert.equal(p.sim.saved().slots[2].inputs.lap2.blackoutMs, 50);
+  await b.boards.closeAll();
+});
+
+test('through the registry: two stages on two boards, crossings and the lights by the engine’s commands, power back after a marshal', async () => {
+  const pa = port(A),
+    pb = port(B, [0x10c4, 1]),
+    b = bench([pa, pb]);
+  await b.boards.kind.usePort(pa.port, {});
+  await b.boards.kind.usePort(pb.port, {});
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start && b.boards.layoutOf('board:B')?.slots[0].inputs.start, 'the pins');
+  const set: Any = {};
+  for (const i of [1, 4]) Object.assign(set, Src.assign({ ...b.settings, stageSources: set }, STAGES[i], { device: i === 1 ? 'board:A' : 'board:B' }, STAGES, D.get)); // prettier-ignore
+  b.settings.stageSources = set;
+  const got: Any[] = [],
+    t0 = performance.now(),
+    sink = { nowUs: () => Math.round((performance.now() - t0) * 1000), crossing: (c: Any) => got.push(c), status: (s: Any) => got.push(s), notice: (n: Any) => got.push(n) }; // prettier-ignore
+  const night = Src.bindAll(STAGES, () => b.settings, sink);
+  assert.deepEqual(
+    night.stages.map((s: Any) => s.lightsBy === 'board'),
+    [false, true, false, false, true]
+  );
+  const now = () => sink.nowUs();
+  night.command({ cmd: 'arm', stage: 2, startType: 'standing', maxCutUs: 120e6 }, now());
+  night.command({ cmd: 'power', stage: 2, on: true }, now());
+  night.command(
+    { cmd: 'countdown', stage: 2, schedule: { reds: 1, intervalMs: 200, delayMs: 100 }, onJump: 'abort', maxCutUs: 120e6 },
+    now()
+  );
+  await until(() => got.some(x => x.kind === 'green'), 'the green');
+  assert.equal(pa.sim.slot(2).outputs.green, true);
+  pa.sim.beam(2, 'start', true);
+  pb.sim.beam(1, 'split1', true);
+  await until(() => got.filter(x => x.role).length === 2, 'the crossings');
+  // (two boards have no order between them: each crossing has the time of its own board)
+  assert.deepEqual(
+    got.filter(x => x.role).map(({ tUs, ...c }) => c).sort((x, y) => x.stage - y.stage), // prettier-ignore
+    [
+      { stage: 2, role: 'start', source: 'board:A' },
+      { stage: 5, role: 'split1', source: 'board:B' }
+    ]
+  );
+  assert.ok(Math.abs(got.find(x => x.role).tUs - now()) < 300000, 'on the clock of the hall');
+  // the marshal of stage 2: the board keeps the power off, until somebody says so
+  pa.sim.marshal(2, true);
+  await until(() => D.get('board:A').powerHeld(2), 'the marshal stop');
+  assert.equal(D.get('board:A').powerHeld(5), '');
+  assert.equal(pa.sim.slot(2).outputs.power, false);
+  assert.equal(D.get('board:A').powerBack(2).ok, true);
+  await until(() => pa.sim.slot(2).outputs.power, 'the power');
+  await until(() => !D.get('board:A').powerHeld(2), 'the end of the stop');
+  night.off();
+  await b.boards.closeAll();
+});
+
+test('a cable that comes loose: the board is looked for and comes back by itself', async () => {
+  const p = port(B),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, { name: 'COM5' });
+  await until(() => b.get('board:B')?.connected, 'the board');
+  p.plugged = false;
+  await p.port.close();
+  await until(() => !b.get('board:B').connected, 'the loss');
+  await until(() => b.get('board:B').status.text === 'Looking for it', 'the search');
+  p.plugged = true;
+  await until(() => b.get('board:B').connected, 'its return', 9000);
+  await b.boards.closeAll();
+});
+
+test('an older sketch is amber and usable; another SlotForge sketch is said in words', async () => {
+  const p = port({ ...B, version: '0.9.0', features: ['seq', 'held', 'xb', 'finder', 'test', 'chain', 'name'] }),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, {});
+  await until(() => b.get('board:B')?.connected, 'the board');
+  const s = b.get('board:B').status;
+  assert.deepEqual([s.state, s.text, !!s.silent], ['warn', 'Older sketch', false]);
+  assert.match(s.health[0], /0\.9\.0 · app wants 1\.0\.0/);
+  await b.boards.closeAll();
+  const stage: Any = {
+    getInfo: () => ({ usbVendorId: 0x2341, usbProductId: 1 }),
+    async open() {
+      stage.readable = new ReadableStream({ start: c => c.enqueue(Uint8Array.from(Buffer.from('HELLO SFMEGA 1.2.0 1 mega\n'))) });
+      stage.writable = { getWriter: () => ({ write: async () => {}, close: async () => {}, releaseLock() {} }) };
+    },
+    async close() {}
+  };
+  await assert.rejects(b.boards.kind.usePort(stage, {}), /runs SlotForge Timing’s sketch/);
+  assert.equal(D.claimedBy(stage), null);
+});
+
+test('the virtual boards: a Mega and an ESP32 with cars, for this session', async () => {
+  const b = bench([]);
+  await b.boards.kind.useVirtual();
+  await until(
+    () => b.boards.ids().length === 2 && b.get('board:A').counts !== 'No pins set yet' && b.get('board:B').counts !== 'No pins set yet',
+    'both'
+  );
+  assert.match(b.get('board:A').about, /^Virtual Rally board A/);
+  b.settings.stageSources = Src.assign(b.settings, STAGES[1], { device: 'board:A' }, STAGES, D.get);
+  const seen: string[] = [];
+  D.onEvent((id: string, e: Any) => id === 'board:A' && seen.push(e.input));
+  b.get('board:A').walk(STAGES[1]);
+  await until(() => seen.length === 4, 'the car', 6000);
+  assert.deepEqual(seen, ['A9', 'A10', 'A11', 'A12']);
+  await b.boards.closeAll();
+  // the one with a stage comes back at the next start, the other does not
+  assert.deepEqual(b.boards.ids(), ['board:A']);
+  await b.boards.kind.autoConnect();
+  assert.equal(b.get('board:A').connected, true);
+  await b.boards.closeAll();
+  D.unregister('board');
+});

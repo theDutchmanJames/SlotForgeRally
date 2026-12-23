@@ -53,7 +53,10 @@ const WidgetSettings = (() => {
       'lapDuration',
       'lapColor',
       'lapPbColor',
-      'lapRecordColor'
+      'lapRecordColor',
+      'lapClassColor',
+      'lapLeaderColor',
+      'lapMaxColor'
     ],
     background: [
       'fill',
