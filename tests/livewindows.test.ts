@@ -269,8 +269,8 @@ test('Show on Screen 2: the results of a stage stay on the screen until they are
   assert.equal(p.step(99001, frame([end, {}])).what, 'finish');
   assert.equal(p.step(104001, frame([end, {}])).layout, 'stage-board');
   assert.equal(p.step(104002, frame([end])).layout, 'rally-hall-overview', 'a stage that is not in this rally');
-  for (const pin of [{ layout: 'x', stage: 1 }, { layout: 'stage-board', stage: 0 }, { layout: 'stage-board', stage: '1' }, 'x', null]) assert.equal(make({ pin }).pin, null); // prettier-ignore
-  assert.equal(S.forEvent({ eventId: 'e', screens: [screen], paused: false })[0].pin, null, 'not kept with the event');
+  for (const pin of [{ layout: 'x', stage: 1 }, { layout: 'stage-board', stage: 0 }, { layout: 'stage-board', stage: '1' }, 'x', null]) assert.ok(!('pin' in make({ pin }))); // prettier-ignore
+  assert.equal(S.forEvent({ eventId: 'e', screens: [screen], paused: false })[0].pin, undefined, 'not kept with the event');
 });
 test('no rally: what the screen shows then; and it goes on when one opens', () => {
   const p = P.create(make({ idle: 'black', playlist: true, items: list }), SIDE);

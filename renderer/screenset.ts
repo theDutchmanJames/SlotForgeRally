@@ -34,9 +34,9 @@ const ScreenSetLib = (function (root: any) {
   }
   // a page that was put on a screen for now: only the results of a stage can be
   const PINS = ['stage-board'] as const;
-  function cleanPin(v: unknown): SF.LiveScreenPin | null {
+  function cleanPin(v: unknown): Pick<Screen, 'pin'> {
     const { layout, stage } = own(v);
-    return PINS.includes(layout as (typeof PINS)[number]) && typeof stage === 'number' && Number.isInteger(stage) && stage >= 1 && stage <= MAX.stage ? { layout: String(layout), stage } : null; // prettier-ignore
+    return PINS.includes(layout as (typeof PINS)[number]) && typeof stage === 'number' && Number.isInteger(stage) && stage >= 1 && stage <= MAX.stage ? { pin: { layout: String(layout), stage } } : {}; // prettier-ignore
   }
   // one screen, or null when it is not one
   function clean(v: unknown): Screen | null {
@@ -70,7 +70,7 @@ const ScreenSetLib = (function (root: any) {
       home: one(s.home, ['hall', 'name'] as const, 'hall'),
       pointer: s.pointer === true,
       awake: s.awake !== false,
-      pin: cleanPin(s.pin)
+      ...cleanPin(s.pin)
     };
   }
   const cleanList = (v: unknown): Screen[] => {
@@ -94,7 +94,7 @@ const ScreenSetLib = (function (root: any) {
   // ---- with the event ----
   // The record of an event carries its screens, so an export, a backup and another computer have them. Which monitor each is on belongs to a computer:
   // that stays in the settings.
-  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(s => ({ ...s, monitor: null, pin: null }));
+  const forEvent = (set: Set_): Screen[] => cleanSet(set).screens.map(({ pin: _pin, ...s }) => ({ ...s, monitor: null }));
   /** the screens of an event record, on the monitors they have on this computer */
   const fromEvent = (eventId: string, screens: unknown, here: Set_): Set_ =>
     cleanSet({ eventId, paused: here.paused, screens: (Array.isArray(screens) ? screens : []).map(s => ({ ...own(s), monitor: here.screens.find(x => x.id === own(s).id)?.monitor ?? null, pin: here.screens.find(x => x.id === own(s).id)?.pin ?? null })) }); // prettier-ignore

@@ -45,7 +45,7 @@ declare namespace SF {
     pointer: boolean;
     awake: boolean;
     /** a page that somebody put on it (Show on Screen 2, Stage results), in place of its layout and playlist, until it is taken off */
-    pin: LiveScreenPin | null;
+    pin?: LiveScreenPin | null;
   }
   interface LiveScreenPin {
     layout: string;
