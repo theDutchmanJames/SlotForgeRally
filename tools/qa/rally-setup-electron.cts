@@ -98,6 +98,8 @@ if (!process.versions.electron) {
         const bareId = await run(
           `const c=(await api.list('slotcars')).find(x=>x.raceClass==='modern');await api.update('slotcars',c.id,{motorInline:'',noMagnet:''});return c.id;`
         );
+        // (and one that has a magnet)
+        const magnetId = await run(`const c=(await api.list('slotcars')).filter(x=>x.raceClass==='modern')[1];await api.update('slotcars',c.id,{noMagnet:'no'});return c.id;`); // prettier-ignore
         // ---- the tab ----
         await run(`document.querySelector('#tabs [data-id=setup]').click();await new Promise(r=>setTimeout(r,900));`);
         assert.match(await run(`return document.querySelector('#tabs [data-id=setup]').textContent;`), /Rally Setup/);
@@ -206,6 +208,11 @@ if (!process.versions.electron) {
         assert.notEqual(await colour('dialog[open] [data-ask]'), await colour('dialog[open] .ss-desc:not([data-ask])'));
         assert.equal(await colour('small.ru-under.ru-amb'), await colour('dialog[open] [data-ask]'));
         await shots('7-check-not-filled-in');
+        await click('dialog[open] [data-do="close"]');
+        await closed();
+        await click(`[data-do="car"][data-id="${e.entries.find((x: Any) => x.carId === magnetId).entryId}"]`);
+        await has('Motor position', 'The Database says: has a magnet.');
+        await shots('7-check-has-a-magnet');
         await click('dialog[open] [data-do="close"]');
         await closed();
         await click(`[data-do="car"][data-id="${car}"]`);

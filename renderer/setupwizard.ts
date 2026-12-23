@@ -528,7 +528,11 @@ const SetupWizardLib = (function (root: any) {
         run?.cancel(n);
         return draw();
       case 'ticket':
-        return run?.tickets.length ? api.exportPng(G.ticketPage(ticketNow()), `Stage ${lastTicket()!.stage} ticket.png`) : undefined;
+        if (!run?.tickets.length) return undefined;
+        msg('The picture is being made…');
+        return api
+          .exportPng(G.ticketPage(ticketNow()), `Stage ${lastTicket()!.stage} ticket.png`)
+          .then(r => msg(r.saved ? `The picture is saved: ${r.path}` : ''));
       case 'hall':
         return sendTo({ tab: 'hall' });
       case 'demo':

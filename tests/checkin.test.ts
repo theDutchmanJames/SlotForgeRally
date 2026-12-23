@@ -65,6 +65,15 @@ test('what is not filled in on a car is asked for in amber and stops nobody', ()
   assert.match(bad.text, /motor not inline/);
   assert.doesNotMatch(bad.text, /false|true/);
   assert.equal(C.classFor(Rec.carOf(old), classes), 'classic');
+  // a magnet that is there is a real reason, as strict as the rulebook says
+  const magnet = Rec.carOf({ ...old, motorInline: 'yes', noMagnet: 'no' }),
+    warn = cfgOf({ 'control.scrutineering': true, 'entries.outsideClass': 'warn' });
+  assert.deepEqual(
+    [cfg, warn].map(x => Forms.entryCheck(e, x, pick, magnet).level),
+    ['block', 'warn']
+  );
+  assert.match(Forms.entryCheck(e, cfg, pick, magnet).text, /has a magnet/);
+  assert.equal(Rec.suggestClass(magnet, classes), undefined);
   assert.deepEqual(C.tickText(classes[2], 'motor'), { field: 'motorInlineOrAngled', text: 'Modern: inline or angled motor' });
   assert.equal(C.tickText(classes[0], 'figures').text, '');
 });

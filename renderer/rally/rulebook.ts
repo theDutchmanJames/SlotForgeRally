@@ -79,7 +79,8 @@ const RallyRulebookLib = (function (root: any) {
     isObj(v) && text(v.id) && text(v.label)
       ? {
           id: v.id,
-          label: v.label,
+          // (a rulebook is a full copy: one from before the item got its name is not different from the default)
+          label: v.id === 'motor' && v.label === 'Inline motor' ? 'Motor position' : v.label,
           on: v.on !== false,
           kind: v.kind === 'measure' ? 'measure' : 'tick',
           ...(text(v.field) ? { field: v.field } : {})
@@ -446,7 +447,7 @@ const RallyRulebookLib = (function (root: any) {
     { id: 'class', label: 'Class matches the car', on: true, kind: 'tick' },
     { id: 'rearAxle', label: 'Rear axle width', on: true, kind: 'measure', field: 'rearAxleMm' },
     { id: 'magnets', label: 'No magnets', on: true, kind: 'tick' },
-    { id: 'motor', label: 'Inline motor', on: true, kind: 'tick' },
+    { id: 'motor', label: 'Motor position', on: true, kind: 'tick' },
     { id: 'figures', label: 'Two figures (driver and co-driver)', on: true, kind: 'tick' },
     { id: 'weight', label: 'Minimum weight', on: false, kind: 'measure', field: 'weightG' }
   ];
