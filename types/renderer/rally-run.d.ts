@@ -974,6 +974,8 @@ declare namespace SF {
     toldLate: string[];
     freeGroup: Record<number, string>;
     realRun: string[];
+    /** the cars that a group went on without, and that were told (left out: none) */
+    toldLeft?: string[];
   }
 
   // ---- simulator ----

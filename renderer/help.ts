@@ -770,15 +770,15 @@ const Help = (() => {
           title: 'Commentary Booth',
           note: 'The voice, presets, several stages, driver names and a sample rally',
           body: `<ul>
-            <li>An audio set opens on <b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and <b>Plays on</b> (which speaker plays the voice, the sound files, recorded names and ambient sounds). Type a sentence and press <b>Hear it</b>.</li>
-            <li><b>How much it says</b>: Quiet club night, Full commentary and Stage-side only as cards, with how many calls each has on and which one your set is closest to. Choosing one shows what changes first; your own sentences and recordings stay.</li>
-            <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A car that is called to the line is always said, also when it is busy. An urgent call, such as a jump start or a lost timing board, can interrupt a time or other news; you can switch that off. A stage can have its own speaker, for the voice, sounds and recorded sentences.</li>
-            <li><b>When it is said</b>: how many minutes before the rally, a slot or a break ends, how close a time must be for "So close", and how long a car may stand still after the green.</li>
+            <li><b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and the speaker it <b>Plays on</b>. Type a sentence and press <b>Hear it</b>.</li>
+            <li><b>How much it says</b>: Quiet club night, Full commentary or Stage-side only. Choosing one shows what changes first; your own sentences and recordings stay.</li>
+            <li><b>Several stages</b>: calls say their stage when more than one is at work, and stay silent while start lights count down. A stage can have its own speaker.</li>
+            <li><b>Who goes first</b>: a car that is called to the line is always said. An urgent call, such as a jump start, can interrupt a time or other news; you can switch that off.</li>
+            <li><b>When it is said</b>: the minutes before the rally, or before a slot or a break ends, and how close "So close" is.</li>
             <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
-            <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
-            <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a rally.</li>
-            <li>The editor keeps its place when you change something.</li>
-            <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>
+            <li><b>Play a sample rally</b> plays your set in about a minute, and shows what was said.</li>
+            <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), record it, or choose a sound file.</li>
+            <li>More voices: the app uses the SAPI voices of Windows. Windows does not offer its newer Natural and Neural voices to programs.</li>
           </ul>`
         },
         {

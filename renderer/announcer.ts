@@ -70,7 +70,7 @@ const AnnouncerLib = (function (root: typeof globalThis) {
       START,
       'A jump start with a penalty',
       [...CAR, 'seconds'],
-      ['Another jump start by {driver}. That costs {seconds} seconds.', 'Jump start again, car {no}: {seconds} seconds penalty.'],
+      ['A jump start by {driver}. That costs {seconds} seconds.', 'Jump start, car {no}: {seconds} seconds penalty.'],
       2
     ),
     c(

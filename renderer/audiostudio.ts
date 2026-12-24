@@ -239,7 +239,7 @@ function audioStudio(box: HTMLElement, d: SF.AudioStudioDraft) {
   audioFolderBody(balance).appendChild(maxFolder);
   ambControls.remove();
   audioFolderBody(timing).innerHTML =
-    `<div class="audio-fields"><label>Time decimals<select data-audio-setting="spokenDecimals"><option value="2"${Number(d.spokenDecimals) !== 3 ? ' selected' : ''}>2 decimals</option><option value="3"${Number(d.spokenDecimals) === 3 ? ' selected' : ''}>3 decimals</option></select></label><label>Skip commentary waiting longer than (seconds)<input type="number" data-audio-setting="queueAge" min="0" max="120" value="${esc(d.queueAge ?? 12)}"><small>0 = keep waiting without expiry.</small></label></div><p>Flag, start and session-end calls interrupt ordinary commentary. Race-control and result calls do not expire. These are playback rules, not changes to race timing.</p>`;
+    `<div class="audio-fields"><label>Time decimals<select data-audio-setting="spokenDecimals"><option value="2"${Number(d.spokenDecimals) !== 3 ? ' selected' : ''}>2 decimals</option><option value="3"${Number(d.spokenDecimals) === 3 ? ' selected' : ''}>3 decimals</option></select></label><label>Skip commentary waiting longer than (seconds)<input type="number" data-audio-setting="queueAge" min="0" max="120" value="${esc(d.queueAge ?? 12)}"><small>0 = keep waiting without expiry.</small></label></div><p>An urgent call, such as a jump start, can interrupt a time or other news. Calls that must be heard, such as a car to the line, a penalty or a result, are never too old.</p>`;
   const help = old.querySelector('.audhelp');
   help.open = false;
   audioFolderBody(tools).appendChild(help);

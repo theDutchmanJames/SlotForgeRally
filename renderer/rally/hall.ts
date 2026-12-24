@@ -228,7 +228,7 @@ const RallyHallLib = (function (root: any) {
             x => !desks.some(d => onDesk(d) && d.data.entryId === x.entryId && d.stage.stage === x.stage)
           )
         : [];
-    const toldLeft = new Set<string>();
+    const toldLeft = new Set<string>(opts.state?.toldLeft || []);
 
     // which group's turn it is on a stage, and in which slot of the plan it belongs
     function turn(stage: number): { group: string | null; slot: number } {
@@ -854,7 +854,7 @@ const RallyHallLib = (function (root: any) {
     }
 
     const snapshot = (): SF.RallyHallSnapshot =>
-      structuredClone({ v: VERSION, context, event, rulebook, runs: [...runs.values()], audit: audits, seq, nowUs, wallAt0, desks: desks.map(d => d.data), firstCall, toldLate: [...toldLate], freeGroup, realRun: [...realRun] }); // prettier-ignore
+      structuredClone({ v: VERSION, context, event, rulebook, runs: [...runs.values()], audit: audits, seq, nowUs, wallAt0, desks: desks.map(d => d.data), firstCall, toldLate: [...toldLate], freeGroup, realRun: [...realRun], ...(toldLeft.size ? { toldLeft: [...toldLeft] } : {}) }); // prettier-ignore
 
     // (a hall made with runs: bring them in line)
     if (!opts.state) for (const r of runs.values()) if (event.stages.some(s => s.stage === r.stage)) put(K.refresh(r, cfgOf(r.stage)));

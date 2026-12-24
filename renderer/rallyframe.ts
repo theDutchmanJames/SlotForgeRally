@@ -328,7 +328,11 @@ const RallyFrameLib = (function (root: any) {
             words = p
               ? `${p.label.toLowerCase()}${p.us ? ` ${p.us < 0 ? '−' : '+'}${Math.round(Math.abs(p.us) / 10000) / 100} s` : ''}`
               : 'penalty';
-          const cost = p && p.us > 0 ? { cost: { us: p.us, why: /^penalty$/i.test(p.label) ? a.reason || p.label : p.label } } : {};
+          // (a run without a result yet has its penalty only in the decision)
+          const v = a.action === 'penalty' ? (c?.value as { us?: number; label?: string } | undefined) : undefined,
+            us = p?.us ?? v?.us ?? 0,
+            label = p?.label || v?.label || 'Penalty';
+          const cost = us > 0 ? { cost: { us, why: /^penalty$/i.test(label) ? a.reason || label : label } } : {};
           out.push({ ...at, kind: a.action === 'penalty' ? 'penalty' : 'penaltyOff', text: a.action === 'penalty' ? words : words + ' removed', ...cost }); // prettier-ignore
         } else if (a.action === 'editTime') out.push({ ...at, kind: 'edit', text: 'time changed' });
       }

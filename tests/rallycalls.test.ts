@@ -453,10 +453,13 @@ const MIN = 60000;
 // the next look of a desk, after a change
 function step(d: ReturnType<typeof desk>, change: (f: Any) => void, ms = 1000): string[] {
   d.said.length = 0;
-  d.box.frame = structuredClone(d.box.frame);
-  d.box.frame.at.us += ms * 1000;
-  d.box.frame.at.wall += ms;
-  change(d.box.frame);
+  const next = structuredClone(d.box.frame),
+    at = { us: next.at.us + ms * 1000, wall: next.at.wall + ms };
+  next.at = { ...at };
+  change(next);
+  // (as RallyFrame does: without a change it is the same object with a new clock)
+  if (JSON.stringify({ ...next, at: 0 }) === JSON.stringify({ ...d.box.frame, at: 0 })) d.box.frame.at = next.at;
+  else d.box.frame = next;
   d.c.look();
   return d.said.map(x => x[0] + ': ' + x[1]);
 }
@@ -487,7 +490,7 @@ test('the start: a jump start that costs time, the start beam, no green, the fir
   c.hear([{ kind: 'jumpStart', stage: 4, entryId: 'e12', ledTo: 'restart' }]);
   c.hear([{ kind: 'beamHeld', stage: 4, entryId: 'e12' }]);
   c.hear([{ kind: 'noGreen', stage: 4, entryId: 'e12' }]);
-  assert.deepEqual(said.map((x: Any) => x[1]), ['Another jump start by Sanne de Vries. That costs 5 seconds.', 'Jump start, car 12.', 'Something is in the start beam. Please check it.', 'The start lights did not work. Please wait.']); // prettier-ignore
+  assert.deepEqual(said.map((x: Any) => x[1]), ['A jump start by Sanne de Vries. That costs 5 seconds.', 'Jump start, car 12.', 'Something is in the start beam. Please check it.', 'The start lights did not work. Please wait.']); // prettier-ignore
   said.length = 0;
   c.hear([{ kind: 'green', stage: 4, entryId: 'e12' }]);
   assert.equal(said.length, 0, 'the rally has been going for a while');
@@ -514,6 +517,7 @@ test('a finish: the first time on a stage, a class record, so close', () => {
   const one = (news: Any[], more: Any) => {
     const d = start('finish');
     Object.assign(d.box.frame.stages[1].run.result, { pb: false, record: false, classRecord: false }, more);
+    if (more.of === 1) for (const [k, row] of Object.entries(d.box.frame.cells) as Any[]) if (k !== 'e7') row[1] = null;
     d.c.hear(news);
     return d.words();
   };
@@ -740,4 +744,208 @@ test('a set of before: ready-made sentences become those of now, own ones and re
   // once: a sentence of before that somebody puts back stays
   d.calls.rjump.lines = [line('Jump start, car {no}.')];
   assert.equal(Sound.normalize(d).calls.rjump.lines.length, 1);
+});
+
+// ---- with the real engine of the hall: its frames, its notices and its clock ----
+const H = require('../renderer/rally/hall.js'),
+  Frames = require('../renderer/rallyframe.js'),
+  W = require('./fixtures/rally/winter-event.ts');
+const SEC = 1e6;
+function hall(at = '19:00', change: Any = (e: Any) => e, rulebook: Any = null, state?: Any) {
+  const wall = W.at(at),
+    event = change({ ...W.event('now'), state: 'checkin', slot: 0, stages: W.STAGES.map((s: Any) => ({ ...s, lightsBy: 'none' })) }),
+    b: Any = { now: state ? state.nowUs : 0, said: [] };
+  b.hall = H.create(
+    state ? { event: state.event, rulebook, nowUs: state.nowUs, runs: state.runs, state } : { event, rulebook, nowUs: 0, wall }
+  );
+  const frames = Frames.create({ hall: b.hall }),
+    set = Sound.profile(Sound.defaultSet(), 'Quiet club night');
+  b.frame = () => frames.frame(b.now);
+  b.c = Calls.create({ frame: b.frame, set, say(s: Any, id: string, v: Any) { const w = Sound.choose(s, id, v, () => 0, null); if (w) b.said.push(id + ': ' + w.text); return w; } }); // prettier-ignore
+  const ctx = () => ({ nowUs: b.now, wall: wall + b.now / 1000, by: 'Desk' });
+  const keep = (r: Any) => {
+    assert.ok(!r.error, r.error);
+    if (r.notices.length) b.c.hear(r.notices);
+    b.c.look();
+  };
+  b.cmd = (s: number, n: string, a: Any = {}) => keep(b.hall.command(s, n, a, ctx()));
+  b.wait = (sec: number) => { for (let i = 0; i < sec; i++) (b.now += SEC), keep(b.hall.tick(b.now)); }; // prettier-ignore
+  b.cross = (s: number, role = 'lap', more: Any = {}) => keep(b.hall.crossing({ stage: s, role, tUs: b.now, source: 'board:A', ...more }));
+  b.only = (...l: string[]) => b.said.filter((x: string) => l.includes(x.split(':')[0]));
+  b.green = (s: number, id: string, more: Any = {}) => {
+    b.cmd(s, 'call', { entryId: id, ...more });
+    b.cmd(s, 'arm', more);
+    b.cmd(s, 'start', more);
+    for (let n = 0; n < 30 && b.hall.desk(s, more.lane).data.state === 'Countdown'; n++) b.wait(1);
+    assert.equal(b.hall.desk(s, more.lane).data.state, 'Running');
+  };
+  b.run = (s: number, id: string) => {
+    b.green(s, id);
+    b.now += 2e5;
+    b.cross(s);
+    for (let k = 0; k < 12 && b.hall.desk(s).data.state === 'Running'; k++) (b.wait(9), b.cross(s));
+    b.cmd(s, 'accept');
+  };
+  b.c.look();
+  return b;
+}
+
+test('the real hall: what only the clock brings is said, once, while nothing else changes', () => {
+  const a = hall('18:40');
+  a.wait(25 * 60);
+  assert.deepEqual(a.only('rsoon'), ['rsoon: The rally starts in 10 minutes.']);
+  const b = hall();
+  b.cmd(1, 'call', { entryId: 'e7' });
+  b.wait(Math.round((b.frame().slot.endWall - b.frame().at.wall) / 1000) + 60);
+  assert.deepEqual(b.only('rslotsoon'), ['rslotsoon: 3 minutes left in this slot.']);
+});
+test('the real hall: a car that stands still after the green is told once, where the sensor saw a car leave before', () => {
+  const b = hall();
+  b.green(1, 'e7');
+  b.wait(20);
+  assert.deepEqual(b.only('rnodepart'), [], 'nobody knows yet whether this stage sees a car leave');
+  const c = hall();
+  c.run(1, 'e7');
+  c.said.length = 0;
+  c.green(1, 'e1');
+  c.wait(3);
+  assert.deepEqual(c.only('rnodepart'), []);
+  c.wait(25);
+  assert.equal(c.only('rnodepart').length, 1);
+});
+test('two cars at once that stand still: each is told once', () => {
+  const d = start();
+  const lanes = (f: Any) => {
+    const s = f.stages[3];
+    s.lanes = [1, 2].map(lane => ({ ...structuredClone({ ...s, lanes: undefined }), lane, state: 'Running' }));
+    s.lanes[1].run.entryId = 'e7';
+    s.lanes.forEach((x: Any) => ((x.run.waits = true), (x.run.clock.startUs = f.at.us - 1e6)));
+  };
+  step(d, lanes);
+  const all = [1, 2, 3, 4, 5, 6, 7].flatMap(() => step(d, () => {}));
+  assert.equal(all.filter(x => x.startsWith('rnodepart')).length, 2);
+});
+test('the real hall: no green is said during its own countdown, and that countdown keeps nobody silent', () => {
+  const d = start(),
+    wait = (f: Any) => ((f.stages[3].state = 'Countdown'), (f.stages[3].run.attempt = 1));
+  step(d, wait);
+  d.said.length = 0;
+  d.c.hear([{ kind: 'called', stage: 3, entryId: 'e19' }]);
+  assert.deepEqual(d.words(), [], 'the lights count down');
+  d.c.hear([{ kind: 'noGreen', stage: 4, entryId: 'e12' }]);
+  assert.deepEqual(
+    d.said.map((x: Any) => x[0]),
+    ['rnogreen']
+  );
+  assert.ok(ids(step(d, () => {})).includes('rcall'), 'what waited is said now');
+  step(d, f => (f.stages[3].state = 'Ready'));
+  d.said.length = 0;
+  step(d, wait);
+  d.c.hear([{ kind: 'called', stage: 3, entryId: 'e19' }]);
+  assert.deepEqual(d.words(), [], 'the next countdown does');
+});
+test('what waits for the lights: every car of its kind, and a car to the line however long it takes; a moment that is over is not said', () => {
+  const d = desk('countdown', { ...Sound.profile(Sound.defaultSet(), 'Quiet club night'), rally: { prefix: 'never' } });
+  d.c.look();
+  d.c.hear([{ kind: 'notCalled', stage: 2, entryIds: ['e7', 'e15'] }, { kind: 'called', stage: 3, entryId: 'e19' }, { kind: 'beamHeld', stage: 5, entryId: 'e3' }]); // prettier-ignore
+  assert.deepEqual(d.words(), []);
+  const l = step(d, f => f.stages.forEach((s: Any) => s.state === 'Countdown' && (s.state = 'Running')), 30000);
+  assert.equal(l.filter(x => x.startsWith('rnotrun')).length, 2);
+  assert.ok(ids(l).includes('rcall') && !ids(l).includes('rbeamheld'));
+});
+test('the real hall: late to the line is said when it is given, and taking it back is said too', () => {
+  const b = hall();
+  b.cmd(1, 'call', { entryId: 'e7' });
+  for (let n = 0; n < 900 && !b.hall.desk(1).data.lateOffer; n++) b.wait(1);
+  b.cmd(1, 'lateToLine');
+  assert.deepEqual(b.only('rpenalty'), ['rpenalty: 10 seconds penalty for Lotte Visser: Late to the line.']);
+  b.cmd(1, 'arm');
+  b.cmd(1, 'start');
+  for (let n = 0; n < 30 && b.hall.desk(1).data.state === 'Countdown'; n++) b.wait(1);
+  b.now += 2e5;
+  b.cross(1);
+  for (let k = 0; k < 12 && b.hall.desk(1).data.state === 'Running'; k++) (b.wait(9), b.cross(1));
+  b.cmd(1, 'accept');
+  b.wait(3);
+  assert.equal(b.only('rpenalty').length, 1, 'not again when the result comes');
+  // undone: the line leaves the feed
+  const d = start(),
+    line = {
+      id: 'p',
+      wall: d.box.frame.at.wall,
+      stage: 2,
+      entryId: 'e7',
+      kind: 'penalty',
+      us: null,
+      text: '',
+      cost: { us: 5e6, why: 'x' }
+    };
+  step(d, f => f.feed.unshift(line));
+  assert.deepEqual(
+    step(d, f => f.feed.shift()),
+    ['rpenaltyoff: The penalty of Lotte Visser is taken away.']
+  );
+});
+test('the start beam that is crossed again and again is one call', () => {
+  const d = start(),
+    held = () => d.c.hear([{ kind: 'beamHeld', stage: 4, entryId: 'e12' }]);
+  held();
+  for (let i = 0; i < 20; i++) (step(d, () => {}), held(), assert.equal(d.said.length, 0));
+  step(d, () => {}, 11000);
+  held();
+  assert.equal(d.said.length, 1);
+});
+test('the real hall: a car that was left behind is told once, also after the app was opened again', () => {
+  const b = hall();
+  const snap = { ...b.hall.snapshot(), toldLeft: ['1|e7'] },
+    again = H.create({ event: snap.event, rulebook: null, nowUs: snap.nowUs, runs: snap.runs, state: snap });
+  assert.deepEqual(again.snapshot().toldLeft, ['1|e7']);
+  assert.ok(!('toldLeft' in b.hall.snapshot()));
+});
+test('a break: told once, not again after opening the app, and also when the next slot starts by itself', () => {
+  const idle = (f: Any, end: number) => ((f.slot.pause = { min: 15, name: '' }), (f.slot.nextWall = end), f.stages.forEach((s: Any) => ((s.state = 'Idle'), (s.next = [])))); // prettier-ignore
+  const d = desk('now', { ...Sound.profile(Sound.defaultSet(), 'Quiet club night'), rally: { prefix: 'never' } });
+  calm(d.box);
+  const end = d.box.frame.at.wall + 10 * MIN;
+  d.box.frame = structuredClone(d.box.frame);
+  idle(d.box.frame, end);
+  d.c.look();
+  assert.deepEqual(
+    step(d, () => {}),
+    []
+  );
+  assert.deepEqual(ids(step(d, f => (f.at.wall = end - 2.9 * MIN))), ['rbreakover']);
+  const e = start();
+  step(e, f => (f.slot.pause = { min: 15, name: '' }));
+  assert.deepEqual(ids(step(e, f => { f.slot = { ...f.slot, n: f.slot.n + 1, startWall: f.at.wall + 20 * MIN, endWall: f.at.wall + 50 * MIN }; delete f.slot.pause; f.stages.forEach((s: Any) => (s.state = 'Idle')); })).filter(x => x === 'rbreak'), ['rbreak']); // prettier-ignore
+});
+test('the first time on a stage is one after a car that did not come in, too', () => {
+  const d = start('finish');
+  Object.assign(d.box.frame.stages[1].run.result, { pb: false, record: false, classRecord: false, of: 2 });
+  for (const row of Object.values(d.box.frame.cells) as Any[]) row[1] = { ...row[1], status: 'DNF', us: null };
+  d.c.hear([
+    { kind: 'finished', stage: 2, entryId: 'e7', us: 26310000, pos: 1 },
+    { kind: 'fastestOnStage', stage: 2, entryId: 'e7' }
+  ]);
+  assert.deepEqual(d.words(), ['Lotte Visser sets the first time: 26.31.']);
+});
+test('a championship per class: the leader of each class', () => {
+  const d = start('provisional'),
+    row = (name: string) => ({ id: name, name, pos: 1, move: 0, add: 25, total: 50, gap: 0 }),
+    id = d.box.frame.event.id;
+  d.box.frame = structuredClone(Sample.frame('final').frame);
+  const f = d.box.frame,
+    [a, b] = f.classes;
+  f.event.id = id;
+  f.champ = {
+    name: 'Winter',
+    round: 2,
+    rounds: 4,
+    bestN: 3,
+    bonus: [],
+    drivers: [],
+    classes: { [a.id]: [row('Kim')], [b.id]: [row('Jo')] }
+  };
+  d.c.look();
+  assert.deepEqual(d.said.filter((x: Any) => x[0] === 'rchamp').map((x: Any) => x[1]), [`${a.name}: After round 2, Kim leads the championship with 50 points.`, `${b.name}: After round 2, Jo leads the championship with 50 points.`]); // prettier-ignore
 });

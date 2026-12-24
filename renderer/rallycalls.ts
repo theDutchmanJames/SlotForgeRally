@@ -83,7 +83,7 @@ const RallyCallsLib = (function (root: any) {
   // ---- the commentator ----
   type Item = { id: string; vars: Vars; stage: number; atUs: number; facts: SF.SoundFacts; about: string; hand?: string };
   // The calls of the whole hall of which only the newest is true; every other one is about a car, a class or some stages.
-  const ONE_OF_HALL = new Set(['rleader', 'rstandings', 'rdone', 'rfinal', 'rpodium', 'rslot', 'rfirstcar', 'rslotsoon', 'rlastslot', 'rbreak', 'rbreakover', 'rhalf', 'rlastrun', 'rsoon', 'rpowerstage', 'rchamp', 'rchampwinner']); // prettier-ignore
+  const ONE_OF_HALL = new Set(['rleader', 'rstandings', 'rdone', 'rfinal', 'rpodium', 'rslot', 'rfirstcar', 'rslotsoon', 'rlastslot', 'rbreak', 'rbreakover', 'rhalf', 'rlastrun', 'rsoon', 'rpowerstage']); // prettier-ignore
   type Options = {
     /** the rally now */
     frame: () => Frame | null;
@@ -99,7 +99,10 @@ const RallyCallsLib = (function (root: any) {
   };
   // the states in which a car is under way on its stage
   const DRIVES = ['Practice', 'Countdown', 'JumpStart', 'Running'];
-  const HOLD_US = 20 * 1000000; // (what waited longer than this for the lights is old news)
+  const HOLD_US = 20 * 1000000; // (news that waited longer than this for the lights is old)
+  const MOMENT_ONLY = new Set(['rgo', 'rmaxwarn', 'rbeamheld', 'rnogreen', 'rnodepart']); // (they must be heard, but are only true at that moment)
+  const OF_A_CAR = new Set(['rnotrun', 'rpenalty', 'rpenaltyoff', 'rcorrected']); // (about a car that need not be on the desk)
+  const BEAM_US = 10 * 1000000; // (a start beam that keeps being crossed is one call)
   function create(o: Options) {
     let set = o.set || defaultSet(),
       cfg = clean((set as { rally?: unknown }).rally),
@@ -107,7 +110,11 @@ const RallyCallsLib = (function (root: any) {
       held: Item[] = [],
       begun = '', // the rally whose first car has gone
       pausing = 0, // the slot after which the break was told
-      still = '', // the cars that were told that it is green, by stage: only the newest attempt of each
+      restAt = 0, // when it goes on after that break
+      wallAt: number | null = null, // the time of day of the last look (a frame without news is the same object with a new clock)
+      still: Record<string, string> = {}, // by desk: the car and attempt that was told that it is green
+      beams: Record<string, number> = {}, // by desk: the last crossing before the start
+      dark = new Set<string>(), // the countdowns that gave no green
       loops: Record<string, string> = {}; // what the background sounds were told last
     const outs: Record<string, number> = {}; // when a car was last told to be out
     const by = () => String(set.driverBy || 'name');
@@ -169,12 +176,17 @@ const RallyCallsLib = (function (root: any) {
     // (two cars on one stage: each lane by itself)
     const desksOf = (f: Frame) => f.stages.flatMap(s => s.lanes || [s]);
     const busy = (f: Frame) => desksOf(f).filter(s => !['Idle', 'Closed'].includes(s.state)).length;
-    const counting = (f: Frame) => desksOf(f).some(s => s.state === 'Countdown');
+    const deskKey = (s: { stage: number; lane?: number }) => `${s.stage}/${s.lane || ''}`,
+      tryOf = (s: ReturnType<typeof desksOf>[number]) => `${deskKey(s)}/${s.run?.entryId}/${s.run?.attempt}`;
+    // (a countdown whose green never came keeps nobody silent)
+    const counting = (f: Frame) => desksOf(f).some(s => s.state === 'Countdown' && !dark.has(tryOf(s)));
     // a call of a stage says which one, unless its sentence does already
-    function withStage(id: string, f: Frame, stage: number): SF.AudioSet {
+    function withStage(id: string, f: Frame, stage: number, vars: Vars): SF.AudioSet {
       const say = stage > 0 && (cfg.prefix === 'always' || (cfg.prefix === 'auto' && busy(f) > 1)),
         speaker = stage > 0 ? cfg.speakers[stage] : '',
         call = set.calls?.[id] || CALLS.filter(x => x.id === id).map(x => ({ on: x.defaultOn, lines: x.lines.map(text => ({ text, file: '' })) }))[0]; // prettier-ignore
+      // (a championship per class has a leader in each)
+      if (/^rchamp/.test(id) && vars.perClass) return { ...set, calls: { ...set.calls, [id]: { ...call, lines: (call?.lines || []).map((l: SF.AudioLine) => (l.text && !/\{class\}/.test(l.text) ? { ...l, text: `{class}: ${l.text}` } : l)) } } } as SF.AudioSet; // prettier-ignore
       const lines = say ? (call?.lines || []).map((l: SF.AudioLine) => (l.text && !/\{stage(name)?\}/.test(l.text) ? { ...l, text: `Stage {stage}. ${l.text}` } : l)) : call?.lines; // prettier-ignore
       return { ...set, ...(speaker ? { sink: speaker } : {}), calls: { ...set.calls, [id]: { ...call, lines } } } as SF.AudioSet;
     }
@@ -183,11 +195,13 @@ const RallyCallsLib = (function (root: any) {
     function aboutOf(id: string, vars: Vars, stage: number, f: Frame): string {
       if (stage > 0) {
         const lane = desksOf(f).find(s => s.stage === stage && s.lane && s.run && f.cars[s.run.entryId]?.no === vars.no)?.lane;
-        return [lane || '', id === 'rdamage' ? vars.part : ''].join('|');
+        return [lane || '', id === 'rdamage' ? vars.part : '', OF_A_CAR.has(id) ? vars.no : ''].join('|');
       }
       if (ONE_OF_HALL.has(id)) return '';
       if (id === 'raward') return String(vars.award ?? '');
-      return /^rclass/.test(id) ? String(vars.class ?? '') : [vars.no ?? vars.stages ?? '', id === 'rdamage' ? vars.part : ''].join('|');
+      return /^rc(lass|hamp)/.test(id)
+        ? String(vars.class ?? '')
+        : [vars.no ?? vars.stages ?? '', id === 'rdamage' ? vars.part : ''].join('|');
     }
     /** hand: somebody asked for this call: it is said though it is switched off or was said just now, and with these words when the set has none for it */
     function tell(id: string, vars: Vars, stage: number, f: Frame, facts: SF.SoundFacts = {}, hand?: string): boolean {
@@ -201,7 +215,7 @@ const RallyCallsLib = (function (root: any) {
         held.push({ id, vars, stage, atUs: f.at.us, facts, about, ...(asked ? { hand: asked } : {}) });
         return true;
       }
-      const s = withStage(id, f, stage),
+      const s = withStage(id, f, stage, vars),
         say = (what: SF.AudioSet) => !!(o.say ? o.say(what, id, vars, facts) : Say().say(what, id, vars, null, undefined, facts));
       if (!hand) return say(s);
       return say({ ...s, calls: { ...s.calls, [id]: { ...s.calls?.[id], on: true, cooldown: 0 } } } as SF.AudioSet) || words(hand, stage);
@@ -215,6 +229,12 @@ const RallyCallsLib = (function (root: any) {
     }
     const enabled = (id: string) => (set.calls?.[id] ? set.calls[id].on !== false : !!CALLS.find(x => x.id === id)?.defaultOn);
 
+    // has another car a time on this stage? (one that did not come in has none)
+    const timed = (f: Frame, stage: number, but?: string) => {
+      const i = f.stages.findIndex(s => s.stage === stage);
+      return Object.entries(f.cells).some(([id, row]) => id !== but && row[i]?.status === 'ok' && row[i]!.us !== null);
+    };
+
     /** the notices of the hall, as they came together */
     function hear(notices: readonly SF.RallyNotice[]) {
       const f = o.frame();
@@ -225,6 +245,14 @@ const RallyCallsLib = (function (root: any) {
       const MOMENT: Partial<Record<SF.RallyNotice['kind'], string>> = { called: 'called', green: 'green', jumpStart: 'jump', maxTime: 'out', marshalStop: 'marshal', finished: 'finish', fastestOnStage: 'best' }; // prettier-ignore
       for (const n of notices) {
         let id = ONE[n.kind];
+        const desk = at(n);
+        if (n.kind === 'noGreen' && desk && 'run' in desk) dark.add(tryOf(desk as ReturnType<typeof desksOf>[number]));
+        if (n.kind === 'beamHeld') {
+          const k = deskKey({ stage: n.stage, lane: n.lane }),
+            before = beams[k];
+          beams[k] = f.at.us;
+          if (before !== undefined && f.at.us >= before && f.at.us - before < BEAM_US) id = undefined;
+        }
         if (n.kind === 'jumpStart' && n.ledTo === 'penalty' && n.sec && enabled('rjumppen')) {
           tell('rjumppen', { ...vars(n), seconds: n.sec }, n.stage, f, factsOf(f, n.entryId));
           id = undefined;
@@ -264,7 +292,7 @@ const RallyCallsLib = (function (root: any) {
         const same = (k: string) => notices.some(x => x.kind === k && x.stage === n.stage && x.entryId === n.entryId),
           s = at(n),
           r = s?.run?.entryId === n.entryId ? s?.run?.result : s?.last?.entryId === n.entryId ? s?.last : null;
-        const true_: Record<string, boolean> = { rrecord: !!r?.record, rstagebest: same('fastestOnStage'), rclassbest: same('fastestInClass'), rpb: !!r?.pb, rtime: true, rfirsttime: r?.of === 1 && same('fastestOnStage'), rclassrecord: !!r?.classRecord, rclose: (n.gapUs ?? 0) > 0 && n.gapUs! <= cfg.closeSec * 1e6 }; // prettier-ignore
+        const true_: Record<string, boolean> = { rrecord: !!r?.record, rstagebest: same('fastestOnStage'), rclassbest: same('fastestInClass'), rpb: !!r?.pb, rtime: true, rfirsttime: same('fastestOnStage') && !timed(f, n.stage, n.entryId), rclassrecord: !!r?.classRecord, rclose: (n.gapUs ?? 0) > 0 && n.gapUs! <= cfg.closeSec * 1e6 }; // prettier-ignore
         if (r?.record && !same('fastestOnStage')) sound('best', f, n.entryId, n.stage);
         const id = NEWS.find(x => true_[x] && enabled(x));
         if (!id) continue;
@@ -344,22 +372,42 @@ const RallyCallsLib = (function (root: any) {
       }
     }
 
-    // the plan and the desk: the clock of the rally, stages that are done or open again, and what the Director changed
-    function planned(old: Frame, f: Frame) {
+    // what only the clock brings, so also when nothing else changed since the look at `from`
+    function clock(from: number, f: Frame) {
       const wall = f.at.wall,
         // (the moment came by between the two looks)
-        passed = (at: number | null | undefined, min: number) => min > 0 && at != null && old.at.wall < at - min * 60000 && wall >= at - min * 60000 && wall < at, // prettier-ignore
+        passed = (at: number | null | undefined, min: number) => min > 0 && at != null && from < at - min * 60000 && wall >= at - min * 60000 && wall < at, // prettier-ignore
         slot = f.slot,
         idle = desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state) && !s.next.length);
       if (slot && f.event.startWall === null && slot.n === 1 && passed(slot.startWall, cfg.startMin))
         tell('rsoon', { minutes: cfg.startMin }, 0, f);
       if (slot && f.event.startWall !== null) {
         if (!idle && passed(slot.endWall, cfg.soonMin)) tell('rslotsoon', { minutes: cfg.soonMin }, 0, f);
-        if (slot.pause && slot.nextWall && idle && f.event.runs > 0 && pausing !== slot.n && wall < slot.nextWall) {
-          pausing = slot.n;
-          tell('rbreak', { clock: clockOf(slot.nextWall) }, 0, f);
-        } else if (slot.pause && pausing === slot.n && passed(slot.nextWall, cfg.soonMin))
+        if (resting(f)) {
+          restAt = slot.nextWall!;
+          if (pausing !== slot.n) {
+            pausing = slot.n;
+            tell('rbreak', { clock: clockOf(restAt) }, 0, f);
+          }
+        }
+        if (desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state)) && passed(restAt, cfg.soonMin))
           tell('rbreakover', { minutes: cfg.soonMin }, 0, f);
+      }
+      for (const s of desksOf(f)) {
+        const since = s.run?.clock.startUs;
+        if (!s.run?.waits || s.held || since == null || f.at.us - since < cfg.stillSec * 1e6 || still[deskKey(s)] === tryOf(s)) continue;
+        still[deskKey(s)] = tryOf(s);
+        tell('rnodepart', { ...stageVars(s), ...car(f, s.run.entryId) }, s.stage, f, factsOf(f, s.run.entryId));
+      }
+    }
+    // the hall is empty, and a break comes before the next slot
+    const resting = (f: Frame) => !!f.slot?.pause && !!f.slot.nextWall && f.at.wall < f.slot.nextWall && f.event.runs > 0 && desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state) && !s.next.length); // prettier-ignore
+    // stages that are done or open again, and what the Director changed
+    function planned(old: Frame, f: Frame, from: number) {
+      // ("The next slot starts by itself": the hall is in the next slot at once, and that one starts after the break)
+      if (f.slot && old.slot?.pause && f.slot.n > old.slot.n && pausing !== old.slot.n && f.slot.startWall! > f.at.wall + 60000) {
+        [pausing, restAt] = [old.slot.n, f.slot.startWall!];
+        tell('rbreak', { clock: clockOf(restAt) }, 0, f);
       }
       for (const s of f.stages) {
         const b = old.stages.find(x => x.stage === s.stage);
@@ -378,18 +426,16 @@ const RallyCallsLib = (function (root: any) {
         const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane),
           who = s.run?.entryId;
         if (!who || b?.run?.entryId !== who) continue;
-        const v = { ...stageVars(s), ...car(f, who) },
-          key = `${s.stage}/${who}/${s.run!.attempt}`;
-        if (b.held && !s.held && s.state === 'Running') tell('rmarshalgo', v, s.stage, f, factsOf(f, who));
-        const from = s.run!.clock.startUs;
-        if (s.run!.waits && !s.held && from !== null && f.at.us - from >= cfg.stillSec * 1e6 && !still.includes(` ${key} `)) {
-          still = still.replace(new RegExp(` ${s.stage}/[^ ]* `, 'g'), '') + ` ${key} `;
-          tell('rnodepart', v, s.stage, f, factsOf(f, who));
-        }
+        if (b.held && !s.held && s.state === 'Running')
+          tell('rmarshalgo', { ...stageVars(s), ...car(f, who) }, s.stage, f, factsOf(f, who));
       }
       // (what the Director did: the newest lines of the feed. One that came back in it because others went is not new)
-      const known = new Set(old.feed.map(x => x.id));
-      for (const x of f.feed.filter(x => !known.has(x.id) && x.wall >= old.at.wall - 5000).reverse()) {
+      const known = new Set(old.feed.map(x => x.id)),
+        now = new Set(f.feed.map(x => x.id)),
+        // (one that is gone while older ones are still there was undone)
+        oldest = f.feed.length ? f.feed[f.feed.length - 1].wall : Infinity,
+        undone = old.feed.filter(x => !now.has(x.id) && (x.wall > oldest || f.feed.length < old.feed.length)).map(x => ({ ...x, kind: x.kind === 'penalty' && x.cost ? ('penaltyOff' as const) : x.kind === 'edit' ? x.kind : null })); // prettier-ignore
+      for (const x of [...undone, ...f.feed.filter(x => !known.has(x.id) && x.wall >= from - 5000).reverse()]) {
         const s = f.stages.find(y => y.stage === x.stage),
           v = { ...stageVars(s), ...car(f, x.entryId) },
           say = (id: string, more: Vars = {}) => tell(id, { ...v, ...more }, x.stage || 0, f, factsOf(f, x.entryId));
@@ -414,10 +460,12 @@ const RallyCallsLib = (function (root: any) {
         const ids = a.winners.map(w => w.entryId);
         if (ids.length) tell('raward', { ...(ids.length === 1 ? car(f, ids[0]) : {}), driver: names(ids), award: a.label }, 0, f, ids.length === 1 ? factsOf(f, ids[0]) : {}); // prettier-ignore
       }
-      const top = ch?.drivers.filter(r => r.pos === 1) || [];
-      if (ch && top.length === 1 && top[0].total > 0) {
-        const own = top[0].cars?.[0];
-        tell(ch.round >= ch.rounds ? 'rchampwinner' : 'rchamp', { ...(own ? car(f, own) : { driver: top[0].name, name: top[0].name }), round: ch.round, points: top[0].total }, 0, f, own ? factsOf(f, own) : {}); // prettier-ignore
+      for (const [cls, rows] of ch ? [['', ch.drivers] as const, ...Object.entries(ch.classes)] : []) {
+        const top = rows.filter(r => r.pos === 1);
+        if (!ch || top.length !== 1 || top[0].total <= 0) continue;
+        const own = top[0].cars?.[0],
+          inClass: Vars = cls ? { perClass: 1, class: f.classes.find(k => k.id === cls)?.name || cls } : {};
+        tell(ch.round >= ch.rounds ? 'rchampwinner' : 'rchamp', { ...(own ? car(f, own) : { driver: top[0].name, name: top[0].name }), ...inClass, round: ch.round, points: top[0].total }, 0, f, own ? factsOf(f, own) : {}); // prettier-ignore
       }
     }
 
@@ -425,16 +473,26 @@ const RallyCallsLib = (function (root: any) {
     function look() {
       const f = o.frame();
       if (!f) return;
-      const old = was;
+      const old = was,
+        from = wallAt;
       was = f;
+      wallAt = f.at.wall;
+      const trying = new Set(desksOf(f).filter(s => s.state === 'Countdown').map(tryOf)); // prettier-ignore
+      for (const k of dark) if (!trying.has(k)) dark.delete(k);
       if (held.length && !counting(f)) {
-        const now = held.filter(x => f.at.us - x.atUs < HOLD_US);
+        const now = held.filter(x => (rank(x.id) <= 2 && !MOMENT_ONLY.has(x.id)) || f.at.us - x.atUs < HOLD_US);
         held = [];
         now.forEach(x => tell(x.id, x.vars, x.stage, f, x.facts, x.hand));
       }
       background(f);
       // (the first look, or another event: nothing is news)
-      if (!old || old === f || old.event.id !== f.event.id) return;
+      if (!old || from === null || old.event.id !== f.event.id) {
+        // (a break that was already going on was told before)
+        [pausing, restAt] = resting(f) ? [f.slot!.n, f.slot!.nextWall!] : [0, 0];
+        return;
+      }
+      if (f.event.stamp !== 'final') clock(from, f);
+      if (old === f) return;
       for (const s of desksOf(f)) {
         const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane);
         if (!b || b.change.n === s.change.n) continue;
@@ -460,7 +518,7 @@ const RallyCallsLib = (function (root: any) {
         }
       }
       played(old, f);
-      if (f.event.stamp !== 'final') planned(old, f);
+      if (f.event.stamp !== 'final') planned(old, f, from);
       const lead = (x: Frame, cls?: string) => {
         const rows = (cls ? x.standings.classes[cls] : x.standings.overall) || [];
         return rows.find(r => r.pos === 1 && !r.block)?.entryId || null;
