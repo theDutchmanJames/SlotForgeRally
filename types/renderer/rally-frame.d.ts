@@ -322,6 +322,8 @@ declare namespace SF {
       endWall: number;
       nextWall: number | null;
       minutes: number;
+      /** a break is planned before this slot (left out: none) */
+      rested?: true;
       /** the break that is planned after this slot (left out: none) */
       pause?: { min: number; name: string };
       /** where the groups go next */

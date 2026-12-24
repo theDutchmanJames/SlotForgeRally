@@ -59,6 +59,9 @@ test('a finish is one call: the best news of it, or the next one down when that 
   assert.deepEqual(b.words(), ['Lotte Visser: 26.31, place 2.']);
 });
 
+// car 19 is called to stage 3
+const atLine = (f: Any) => Object.assign(f.stages[2], { state: 'CarCalled', run: { ...f.stages[3].run, entryId: 'e19' } });
+
 test('silent while the lights of any stage count down: the newest call of a kind waits, old ones are dropped', () => {
   const { c, box, said, words } = desk('countdown');
   assert.ok(box.frame.stages.some((s: Any) => s.state === 'Countdown'));
@@ -70,6 +73,7 @@ test('silent while the lights of any stage count down: the newest call of a kind
   assert.equal(c.waiting().filter((x: Any) => x.id === 'rcall').length, 1);
   box.frame = { ...box.frame, at: { ...box.frame.at, us: box.frame.at.us + 3e6 } };
   calm(box);
+  atLine(box.frame);
   c.look();
   assert.deepEqual(words().filter((x: string) => !/get ready/.test(x)), ['Stage 4. Max time for car 12, Sanne de Vries.', 'Car 19, Sem Willems, to stage 3.']); // prettier-ignore
   assert.equal(c.waiting().length, 0);
@@ -602,7 +606,7 @@ test('the plan: a slot that is almost over, a break and its end, halfway, a stag
   const g = start();
   step(g, f => ((f.event.startWall = null), (f.slot.n = 1), (f.slot.startWall = f.at.wall + 11 * MIN)));
   assert.deepEqual(
-    step(g, () => {}, 2 * MIN),
+    step(g, () => {}, MIN),
     ['rsoon: The rally starts in 10 minutes.']
   );
   g.c.hear([{ kind: 'notCalled', stage: 2, entryIds: ['e7', 'e15'] }]);
@@ -825,9 +829,9 @@ test('two cars at once that stand still: each is told once', () => {
   const all = [1, 2, 3, 4, 5, 6, 7].flatMap(() => step(d, () => {}));
   assert.equal(all.filter(x => x.startsWith('rnodepart')).length, 2);
 });
-test('the real hall: no green is said during its own countdown, and that countdown keeps nobody silent', () => {
+test('no green is said during its own countdown, and that countdown keeps nobody silent', () => {
   const d = start(),
-    wait = (f: Any) => ((f.stages[3].state = 'Countdown'), (f.stages[3].run.attempt = 1));
+    wait = (f: Any) => ((f.stages[3].state = 'Countdown'), (f.stages[3].run.attempt = 1), atLine(f));
   step(d, wait);
   d.said.length = 0;
   d.c.hear([{ kind: 'called', stage: 3, entryId: 'e19' }]);
@@ -849,7 +853,14 @@ test('what waits for the lights: every car of its kind, and a car to the line ho
   d.c.look();
   d.c.hear([{ kind: 'notCalled', stage: 2, entryIds: ['e7', 'e15'] }, { kind: 'called', stage: 3, entryId: 'e19' }, { kind: 'beamHeld', stage: 5, entryId: 'e3' }]); // prettier-ignore
   assert.deepEqual(d.words(), []);
-  const l = step(d, f => f.stages.forEach((s: Any) => s.state === 'Countdown' && (s.state = 'Running')), 30000);
+  const l = step(
+    d,
+    f => {
+      f.stages.forEach((s: Any) => s.state === 'Countdown' && (s.state = 'Running'));
+      atLine(f);
+    },
+    30000
+  );
   assert.equal(l.filter(x => x.startsWith('rnotrun')).length, 2);
   assert.ok(ids(l).includes('rcall') && !ids(l).includes('rbeamheld'));
 });
@@ -948,4 +959,69 @@ test('a championship per class: the leader of each class', () => {
   };
   d.c.look();
   assert.deepEqual(d.said.filter((x: Any) => x[0] === 'rchamp').map((x: Any) => x[1]), [`${a.name}: After round 2, Kim leads the championship with 50 points.`, `${b.name}: After round 2, Jo leads the championship with 50 points.`]); // prettier-ignore
+});
+
+test('the real hall: a car that was called while lights counted down, and is taken off or at the line by then, is not called any more', () => {
+  for (const [then, said] of [
+    ['skip', 0],
+    ['arm', 0],
+    ['', 1]
+  ] as const) {
+    const b = hall();
+    b.cmd(2, 'call', {
+      entryId: b.hall
+        .event()
+        .entries.find((e: Any) => e.groupId === b.hall.event().groups.find((g: Any) => g.name === 'C' || g.id === 'C').id).entryId
+    });
+    b.cmd(2, 'arm');
+    b.cmd(2, 'start');
+    assert.equal(b.hall.desk(2).data.state, 'Countdown');
+    b.said.length = 0;
+    b.cmd(1, 'call', { entryId: 'e7' });
+    if (then) b.cmd(1, then);
+    for (let n = 0; n < 30 && b.hall.desk(2).data.state === 'Countdown'; n++) b.wait(1);
+    b.wait(1);
+    assert.equal(b.only('rcall').length, said, then);
+  }
+});
+test('what waited for the lights and is over: a car that has left is not told that it is green; the max time has the seconds of now', () => {
+  const d = start(),
+    lights = (on: boolean) => (f: Any) => (f.stages[0].state = on ? 'Countdown' : 'Idle');
+  step(
+    d,
+    f => ((f.stages[3].state = 'Running'), (f.stages[3].run.waits = true), (f.stages[3].run.clock.startUs = f.at.us - 3e6), lights(true)(f))
+  );
+  assert.deepEqual(ids(step(d, () => {}, 2000)), [], 'it waits');
+  assert.deepEqual(
+    d.c.waiting().map((x: Any) => x.id),
+    ['rnodepart']
+  );
+  assert.ok(!ids(step(d, f => (delete f.stages[3].run.waits, lights(false)(f)))).includes('rnodepart'));
+  const left = (f: Any, sec: number) => (f.stages[3].run.clock.startUs = f.at.us + sec * 1e6 - f.stages[3].maxUs);
+  step(d, f => (lights(true)(f), left(f, 20)));
+  d.c.hear([{ kind: 'maxTimeWarning', stage: 4, entryId: 'e12' }]);
+  const l = step(d, lights(false), 8000).filter(x => x.startsWith('rmaxwarn'));
+  assert.match(l.join(), /12 seconds/);
+});
+test('after a gap between two looks the minutes are those that are left', () => {
+  const d = start(),
+    end = d.box.frame.slot.endWall;
+  step(d, f => (f.at.wall = end - 5 * MIN));
+  assert.deepEqual(
+    step(d, f => (f.at.wall = end - MIN)),
+    ['rslotsoon: 1 minute left in this slot.']
+  );
+});
+test('the app is opened again in a break, with the hall already in the next slot: the end of the break is still told', () => {
+  for (const rested of [true, undefined]) {
+    const d = desk('now', { ...Sound.profile(Sound.defaultSet(), 'Quiet club night'), rally: { prefix: 'never' } });
+    calm(d.box);
+    d.box.frame = structuredClone(d.box.frame);
+    const f = d.box.frame,
+      from = f.at.wall + 10 * MIN;
+    f.stages.forEach((s: Any) => (s.state = 'Idle'));
+    Object.assign(f.slot, { startWall: from, endWall: from + 30 * MIN, rested });
+    d.c.look();
+    assert.deepEqual(ids(step(d, g => (g.at.wall = from - 2.9 * MIN))), rested ? ['rbreakover'] : [], String(rested));
+  }
 });

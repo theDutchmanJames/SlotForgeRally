@@ -102,6 +102,7 @@ const RallyCallsLib = (function (root: any) {
   const HOLD_US = 20 * 1000000; // (news that waited longer than this for the lights is old)
   const MOMENT_ONLY = new Set(['rgo', 'rmaxwarn', 'rbeamheld', 'rnogreen', 'rnodepart']); // (they must be heard, but are only true at that moment)
   const OF_A_CAR = new Set(['rnotrun', 'rpenalty', 'rpenaltyoff', 'rcorrected']); // (about a car that need not be on the desk)
+  const ABOUT_NOW = new Set(['rcall', 'rcallagain', 'rnodepart', 'rmaxwarn']); // (looked at again when they had to wait)
   const BEAM_US = 10 * 1000000; // (a start beam that keeps being crossed is one call)
   function create(o: Options) {
     let set = o.set || defaultSet(),
@@ -375,14 +376,16 @@ const RallyCallsLib = (function (root: any) {
     // what only the clock brings, so also when nothing else changed since the look at `from`
     function clock(from: number, f: Frame) {
       const wall = f.at.wall,
+        // (the computer may have slept: the minutes that are really left)
+        minutesTo = (at: number) => Math.max(1, Math.round((at - wall) / 60000)),
         // (the moment came by between the two looks)
         passed = (at: number | null | undefined, min: number) => min > 0 && at != null && from < at - min * 60000 && wall >= at - min * 60000 && wall < at, // prettier-ignore
         slot = f.slot,
         idle = desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state) && !s.next.length);
       if (slot && f.event.startWall === null && slot.n === 1 && passed(slot.startWall, cfg.startMin))
-        tell('rsoon', { minutes: cfg.startMin }, 0, f);
+        tell('rsoon', { minutes: minutesTo(slot.startWall!) }, 0, f);
       if (slot && f.event.startWall !== null) {
-        if (!idle && passed(slot.endWall, cfg.soonMin)) tell('rslotsoon', { minutes: cfg.soonMin }, 0, f);
+        if (!idle && passed(slot.endWall, cfg.soonMin)) tell('rslotsoon', { minutes: minutesTo(slot.endWall!) }, 0, f);
         if (resting(f)) {
           restAt = slot.nextWall!;
           if (pausing !== slot.n) {
@@ -391,7 +394,7 @@ const RallyCallsLib = (function (root: any) {
           }
         }
         if (desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state)) && passed(restAt, cfg.soonMin))
-          tell('rbreakover', { minutes: cfg.soonMin }, 0, f);
+          tell('rbreakover', { minutes: minutesTo(restAt) }, 0, f);
       }
       for (const s of desksOf(f)) {
         const since = s.run?.clock.startUs;
@@ -469,6 +472,17 @@ const RallyCallsLib = (function (root: any) {
       }
     }
 
+    // is a call that waited still about something? (a car that was called and is on its way or gone, one that stood still and has left)
+    function stillTrue(x: Item, f: Frame): boolean {
+      if (x.hand || !ABOUT_NOW.has(x.id)) return true;
+      const s = desksOf(f).find(s => s.stage === x.stage && !!s.run && f.cars[s.run.entryId]?.no === x.vars.no);
+      if (!s?.run) return false;
+      if (x.id === 'rnodepart') return !!s.run.waits && !s.held;
+      if (x.id !== 'rmaxwarn') return s.state === 'CarCalled';
+      const left = s.state === 'Running' && s.run.clock.startUs !== null ? Math.round((s.run.clock.startUs + s.maxUs - f.at.us) / 1000000) : 0; // prettier-ignore
+      x.vars = { ...x.vars, seconds: left };
+      return left > 0;
+    }
     /** the frame after a change, or once a second: what no notice tells, and what waited for the lights */
     function look() {
       const f = o.frame();
@@ -480,7 +494,7 @@ const RallyCallsLib = (function (root: any) {
       const trying = new Set(desksOf(f).filter(s => s.state === 'Countdown').map(tryOf)); // prettier-ignore
       for (const k of dark) if (!trying.has(k)) dark.delete(k);
       if (held.length && !counting(f)) {
-        const now = held.filter(x => (rank(x.id) <= 2 && !MOMENT_ONLY.has(x.id)) || f.at.us - x.atUs < HOLD_US);
+        const now = held.filter(x => stillTrue(x, f) && ((rank(x.id) <= 2 && !MOMENT_ONLY.has(x.id)) || f.at.us - x.atUs < HOLD_US));
         held = [];
         now.forEach(x => tell(x.id, x.vars, x.stage, f, x.facts, x.hand));
       }
@@ -488,11 +502,20 @@ const RallyCallsLib = (function (root: any) {
       // (the first look, or another event: nothing is news)
       if (!old || from === null || old.event.id !== f.event.id) {
         // (a break that was already going on was told before)
-        [pausing, restAt] = resting(f) ? [f.slot!.n, f.slot!.nextWall!] : [0, 0];
+        const slot = f.slot,
+          begins = !!slot?.rested && slot.startWall! > f.at.wall && desksOf(f).every(s => ['Idle', 'Closed'].includes(s.state));
+        [pausing, restAt] = resting(f) ? [slot!.n, slot!.nextWall!] : begins ? [slot.n - 1, slot.startWall!] : [0, 0];
         return;
       }
       if (f.event.stamp !== 'final') clock(from, f);
       if (old === f) return;
+      // (a car that is no longer called, because it is there or was taken off: its call need not be said any more)
+      if (!o.say)
+        for (const b of desksOf(old).filter(s => s.state === 'CarCalled' && s.run)) {
+          const s = desksOf(f).find(x => x.stage === b.stage && x.lane === b.lane);
+          if (s?.state !== 'CarCalled' || s.run?.entryId !== b.run!.entryId)
+            Say().drop(['rcall', 'rcallagain'], f.cars[b.run!.entryId]?.no, b.stage);
+        }
       for (const s of desksOf(f)) {
         const b = desksOf(old).find(x => x.stage === s.stage && x.lane === s.lane);
         if (!b || b.change.n === s.change.n) continue;

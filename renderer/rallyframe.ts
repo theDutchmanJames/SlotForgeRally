@@ -682,6 +682,7 @@ const RallyFrameLib = (function (root: any) {
         startWall: t.startWall,
         endWall: t.endWall,
         nextWall: more ? Rot.slotTimes(event, n + 1, cfg).startWall : null,
+        ...(n > 1 && Rot.breakAfter(event, n - 1) ? { rested: true as const } : {}),
         ...(more && Rot.breakAfter(event, n) ? { pause: Rot.breakAfter(event, n)! } : {}),
         minutes: cfg.groups.slotMin,
         moves: more
