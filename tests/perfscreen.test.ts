@@ -271,7 +271,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'banner.js',
   'icons.js',
   'delta.js',
-  'avatars.js',
   'picmemo.js',
   'weatherwidgets.js',
   'chartextras.js',

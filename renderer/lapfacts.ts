@@ -1,5 +1,5 @@
-// What a lap is worth in words and numbers, without a race: how a time and a distance are written, which laps of a car count, and how long a lap was.
-// Everything that shows a time or a length reads it here: the widgets, the database, the statistics (and the lap race, as long as it is there).
+// What a lap is worth in words and numbers: how a time and a distance are written, and how long a lap was.
+// Everything that shows a time or a length reads it here: the widgets, the database, the statistics.
 const LapFactsLib = (function (root: any) {
   // any: the page's window or Node's globalThis: its modules are read by name
   const node = typeof module !== 'undefined';
@@ -21,15 +21,6 @@ const LapFactsLib = (function (root: any) {
   }
   /** a time of a list, in whole milliseconds */
   const fmtMs = (ms: number | null | undefined): string => (ms === null || ms === undefined ? dash : fmtTime(Math.round(ms)));
-
-  // lap times without the ones over the track's maximum lap time
-  const goodLaps = (c: SF.Car): number[] => c.laps.filter((_: number, n: number) => !(c.bad || [])[n] && !(c.invalid || []).includes(n));
-  // the laps the live average and median are made of: as in the saved result, without the laps with a stop in the pits and the laps that were taken out of the records
-  const averageLaps = (c: SF.Car): number[] =>
-    c.laps.filter(
-      (_: number, n: number) =>
-        !(c.bad || [])[n] && !(c.invalid || []).includes(n) && !(c.pitLaps || []).includes(n) && !(c.removed || []).includes(n)
-    );
 
   /** a distance in words: metres and kilometres, or feet and miles; with decimals under a kilometre or a mile */
   function distanceText(m: unknown, unit?: string, decimals?: unknown): string {
@@ -54,7 +45,7 @@ const LapFactsLib = (function (root: any) {
     return len > 0 ? len : Sp.laneLength(track || {}, 0);
   }
 
-  const api = { fmtTime, fmtMs, goodLaps, averageLaps, distanceText, fmtDist, lapLength };
+  const api = { fmtTime, fmtMs, distanceText, fmtDist, lapLength };
   root.LapFacts = api;
   if (node) module!.exports = api;
   return api;

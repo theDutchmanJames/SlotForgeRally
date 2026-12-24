@@ -12,17 +12,9 @@ const RowsLib = (function (root: any) {
     return Number.isFinite(n) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, n)) : d;
   };
 
-  // colours a row can take on, strongest first
-  const STATES = [
-    ['out', 'Out of the race (retired, disqualified, out of fuel)', '#4a4a4a', '#bbbbbb'],
-    ['pit', 'In the pits', '#1e5fa8', '#ffffff'],
-    ['pen', 'Has a penalty to serve', '#a33a00', '#ffffff'],
-    ['leader', 'Leader', '#b8860b', '#ffffff']
-  ];
-  const LAP_STATES = [...STATES];
-  // The states of a rally (RallyAdapt.register puts them in STATES), strongest first. A design from before the eight states has one colour for a max time and
+  // The states that colour a row, strongest first. A design from before the eight states has one colour for a max time and
   // a DNF ("out"), and none for the three that were not there: FROM and OPTIONAL keep it as it was, until its colours are chosen.
-  const RALLY_STATES = [
+  const STATES = [
     ['dnf', 'DNF or out of the rally', '#4a4a4a', '#bbbbbb'],
     ['max', 'Has a max time', '#4a4a4a', '#bbbbbb'],
     ['prov', 'Provisional: finished, not accepted yet', '#5b4a9c', '#ffffff'],
@@ -32,7 +24,8 @@ const RowsLib = (function (root: any) {
     ['class', 'Leader of its class', '#2c7356', '#ffffff'],
     ['done', 'All stages done', '#2f3d4f', '#dfe6ee']
   ];
-  const FROM: Record<string, string> = { dnf: 'out', max: 'out' },
+  const OUT = ['#4a4a4a', '#bbbbbb'],
+    FROM: Record<string, string> = { dnf: 'out', max: 'out' },
     OPTIONAL = ['prov', 'class', 'done'];
   /** a new design for a rally: every state has its own colour */
   const RALLY_NEW = { maxBg: '#6b4a00', maxText: '#ffe3ad', provOn: true, classOn: true, doneOn: true };
@@ -54,31 +47,14 @@ const RowsLib = (function (root: any) {
     };
     const own = (d || {}) as Record<string, unknown>,
       out = s as Record<string, unknown>;
-    for (const [k, , bg, tx] of [...LAP_STATES, ...RALLY_STATES])
+    for (const [k, , bg, tx] of [['out', '', ...OUT], ...STATES])
       for (const [part, standard] of [['Bg', bg], ['Text', tx]]) out[k + part] = own[k + part] || (FROM[k] && own[FROM[k] + part]) || standard; // prettier-ignore
-    for (const [k] of RALLY_STATES) out[k + 'On'] = OPTIONAL.includes(k) ? own[k + 'On'] === true : own[k + 'On'] !== false;
+    for (const [k] of STATES) out[k + 'On'] = OPTIONAL.includes(k) ? own[k + 'On'] === true : own[k + 'On'] !== false;
     return s;
   }
 
-  // A new design starts with these cells: position, flag, name, laps, best lap, gap.
   function defaultDesign() {
-    if (root.RallyAdapt?.registered()) return { ...root.RallyAdapt.rowDesign(), ...RALLY_NEW };
-    const D: SF.RowsDesign = { name: 'New row design', note: '', ratioW: U, ratioH: 70, gap: 6, header: false, widgets: [] };
-    const add = (type: string, x: number, w: number) => {
-      const g: SF.Widget = Wd.newWidget(type, 0, x, 5);
-      g.w = w;
-      g.h = 60;
-      g.textSize = 30;
-      g.showTitle = false;
-      D.widgets.push(g);
-    };
-    add('position', 5, 70);
-    add('driverflag', 80, 70);
-    add('name', 155, 300);
-    add('lap', 460, 110);
-    add('bestlap', 575, 180);
-    add('gap', 760, 220);
-    return D;
+    return { ...(typeof module !== 'undefined' ? require!('./rallyadapt.js') : root.RallyAdapt).rowDesign(), ...RALLY_NEW };
   }
 
   // The height of all the rows together, in the units of the 1000-wide row: the header, every row and the gaps between them (the first row has no gap above it).
@@ -246,15 +222,6 @@ const RowsLib = (function (root: any) {
     });
   }
 
-  // which colour state a car is in: out, pit, pen, leader or '' (none)
-  function stateOf(car: SF.Car, pos: string | number) {
-    if (car.dq || car.retired || car.outOfFuel) return 'out';
-    if (car.blockAt !== null && car.blockAt !== undefined) return 'pit';
-    if (car.pending && car.pending.length) return 'pen';
-    if (pos === 1 && car.laps && car.laps.length) return 'leader';
-    return '';
-  }
-
   const fontModule = () => root.WidgetFonts || (typeof require !== 'undefined' ? require('./widgetfonts.js') : null);
   const themeModule = () => root.WidgetThemes || (typeof module !== 'undefined' ? require!('./widgetthemes.js') : null);
   // (2026-12) The widget theme of the rows: the leaderboard's (o.theme, its own theme or its layout's), unless the design keeps to Classic
@@ -302,26 +269,15 @@ const RowsLib = (function (root: any) {
     bg: string,
     inner: string,
     L: ReturnType<typeof layoutOf>,
-    stripe?: { cls?: string; css?: string } | null,
     lane?: number
   ) =>
-    `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="${laneVar(lane)}aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg${stripe?.cls || ''}" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw${stripe?.css ? ';' + stripe.css : ''}"></i>${inner}</div>`;
+    `<div class="rrow ${cls}"${Number.isInteger(lane) ? ` data-lap-lane="${lane}"` : ''} style="${laneVar(lane)}aspect-ratio:${L.W} / ${s.rowH};margin-top:${(s.gap / L.W) * 100}%;${Wd.cssVal(color) ? 'color:' + Wd.cssVal(color) : ''}"><i class="rrow-bg" style="background:${Wd.cssVal(bg) || 'var(--panel)'};border-radius:${Math.round((s.radius * s.rowH * L.k) / 10) / 100}cqw"></i>${inner}</div>`;
   // (2026-12) the lane colour of a row as --lanec, for a widget theme's row look (Night Race edges the row in it)
   let rowLayout: { laneColors?: { bg?: string }[] } | null | undefined = null;
   const laneVar = (lane?: number) => {
     const c = Number.isInteger(lane) ? frameModule()?.laneColour?.({ lane }, rowLayout) : '';
     return c && /^#[0-9a-f]{3,8}$/i.test(c) ? `--lanec:${c};` : '';
   };
-  const rowStripe = (
-    lane: number,
-    layout: { laneColors?: { bg?: string }[] } | null | undefined,
-    s: ReturnType<typeof settings>,
-    o: SF.RowsOptions | null | undefined
-  ) => {
-    const F = frameModule();
-    return F ? F.laneStripe({ lane, transparency: o && o.laneTransparency, w: 1000, h: s.rowH }, layout) : null;
-  };
-
   function headerHtml(d: SF.RowsDesignWithWidgets, s: ReturnType<typeof settings>, L: ReturnType<typeof layoutOf>, theme = '') {
     const hs = { ...s, rowH: s.headerH };
     return rowWrap(
@@ -375,6 +331,7 @@ const RowsLib = (function (root: any) {
       o
     ).slice(0, max || 99);
     const th = themeOf(d, o, S.layout);
+    rowLayout = S.layout;
     const rows = list
       .map((x: any, i: number) => {
         // any: a row of the standings (or of a class view): its car is read as it is
@@ -414,7 +371,6 @@ const RowsLib = (function (root: any) {
             // the theme's marks: the place (P1 can look different), the leader's gap and, once all rows are drawn, the fastest best lap
             const marks = th.theme
               ? (w.type === 'position' && /^\d{1,2}$/.test(String(x.pos)) ? ` data-wt-p="${x.pos}"` : '') +
-                (w.type === 'gap' && x.pos === 1 && car.laps?.length ? ' data-wt-lead="1"' : '') +
                 (w.type === 'bestlap' && th.T.seconds ? ` data-wt-best="${th.T.seconds(String(out.html).replace(/<[^>]*>/g, ''))}"` : '')
               : '';
             return `<div class="lw live rcell${Wd.alignClassOf(w)}${c.cls}" ${root.WidgetView ? root.WidgetView.attributes(w) : ''}${c.attr}${marks}${fontModule()?.attributes(w, d) || ''} style="${cellStyle(w, s, L)}${fontStyle(w, d)};${colourStyle(color, bg)}${c.style}"><span class="lw-val"${Wd.valueStyleOf ? ` style="${Wd.valueStyleOf(w)}"` : ''}>${out.html}</span></div>`;
@@ -431,7 +387,6 @@ const RowsLib = (function (root: any) {
             base.bg,
             cells,
             L,
-            ((rowLayout = S.layout), rowStripe(car.lane, S.layout, s, o)),
             car.virtual ? car.real?.lane : car.lane
           )
         );
@@ -455,11 +410,9 @@ const RowsLib = (function (root: any) {
 
   const api = {
     STATES,
-    RALLY_STATES,
     OPTIONAL,
     settings,
     defaultDesign,
-    stateOf,
     range,
     html,
     sampleHtml,

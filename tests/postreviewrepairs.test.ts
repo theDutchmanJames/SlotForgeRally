@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const C=require('../renderer/widgetcompose'),T=require('../renderer/timing'),P=require('../renderer/widgetpreview'),Charts=require('../renderer/chartwidgets');
+require('../renderer/rallywidgets').register(require('../renderer/widgets'));require('../renderer/rallyadapt').register(require('../renderer/widgets'));
 async function main(){
   for(const scope of ['textlane','textrace']){
     const chart={...Charts.clean({style:'position',name:'Places'}),id:'track'};

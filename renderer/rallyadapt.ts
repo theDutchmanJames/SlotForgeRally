@@ -478,16 +478,10 @@ const RallyAdaptLib = (function (root: any) {
     if (D) {
       const type = (kind: string) => (kind === 'yes' ? 'boolean' : kind === 'text' ? 'text' : 'number');
       const mine = V.CATALOG.map(v => [v.key, v.label + (v.unit ? ` (${v.unit === 's' ? 'seconds' : v.unit})` : ''), type(v.kind)]);
-      D.FIELDS.splice(0, D.FIELDS.length, ...mine, ...D.FIELDS.filter((o: string[]) => !mine.some(m => m[0] === o[0])).map((o: string[]) => [o[0], o[1] + ' (lap race)', o[2]])); // prettier-ignore
+      D.FIELDS.splice(0, D.FIELDS.length, ...mine); // prettier-ignore
     }
     // (the folders of the values, the rally's first)
-    const G = root.WidgetCompose?.GROUPS;
-    if (G) {
-      const old = { ...G };
-      for (const k of Object.keys(G)) delete G[k];
-      Object.assign(G, V.GROUPS, old);
-    }
-    if (root.Rows) root.Rows.STATES.splice(0, root.Rows.STATES.length, ...root.Rows.RALLY_STATES);
+    Object.assign(root.WidgetCompose?.GROUPS || {}, V.GROUPS);
     const C = root.ChartWidgets;
     if (C) {
       const metric: Record<string, string> = { lap: 'Stage time', best: 'Best stage time so far', average: 'Average stage time', median: 'Median stage time' }, // prettier-ignore

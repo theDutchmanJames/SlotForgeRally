@@ -48,7 +48,6 @@
     "renderer/audiocalls.ts",
     "renderer/audioedit.ts",
     "renderer/audiostudio.ts",
-    "renderer/avatars.ts",
     "renderer/backdrop.ts",
     "renderer/banner.ts",
     "renderer/canvas.ts",
