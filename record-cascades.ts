@@ -10,7 +10,8 @@ function dependencies(entity: string) {
     rulebooks: ['events', 'championships'],
     events: ['championships'],
     teams: ['championships'],
-    raceclasses: ['championships', 'events', 'rulebooks']
+    // (drivers and teams: the class an older version kept with them has no field any more, so the schema does not name it)
+    raceclasses: ['championships', 'events', 'rulebooks', 'drivers', 'teams']
   };
   return [
     ...new Set<string>([

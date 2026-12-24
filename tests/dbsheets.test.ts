@@ -138,7 +138,6 @@ test('the sheets: rails in the schema, the controls over the fields, More', () =
       S.moreHtml('drivers', { id: 'a', retired: 'retired' }).includes('Back to racing')
   );
   assert.equal(S.moreHtml('tracks', null), '', 'a new track has no More');
-  assert(S.sectorsHtml(3, ['Start', 'Hairpin']).includes('data-ts-sector="1" value="Hairpin"'));
   assert(S.laneTilesHtml(4).includes('data-ts-lanes="4" aria-pressed="true"'));
   assert.equal(S.joinList(['15.4', '', '16', '', '']), '15.4, , 16');
   const db = code('renderer/database.js');

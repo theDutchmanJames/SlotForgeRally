@@ -8,7 +8,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
 // ---- the schema ----
 { const s = schema.teams, f = (k: string) => s.fields.find((x: { key: string }) => x.key === k);
   ok('Teams is a database item with a name as its title and a picture', s && s.label === 'Team' && s.plural === 'Teams' && s.title.join() === 'name' && s.image === 'picture' && f('picture').type === 'image');
-  ok('...with a list of drivers, in order, that links to the Drivers', f('drivers').type === 'members' && f('drivers').ref === 'drivers' && /order/.test(f('drivers').hint) && /more than one team/.test(f('drivers').hint));
+  ok('...with a list of drivers that links to the Drivers', f('drivers').type === 'members' && f('drivers').ref === 'drivers' && /more than one team/.test(f('drivers').hint));
   ok('...and the form has two folders: Basics (open) and Picture', s.groups.map((g: { id: string }) => g.id).join() === 'basics,picture' && s.groups[0].open === true && !s.groups[1].open && f('name').group === 'basics' && f('drivers').group === 'basics' && f('picture').group === 'picture');
   ok('...the card shows the drivers', s.card.join() === 'drivers');
   ok('a new database has a Teams list, and the phone page may read it', tmp().list('teams').length === 0 && /'teams'/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));

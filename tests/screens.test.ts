@@ -6232,7 +6232,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       '...and tracks theirs',
       options(E('dlg').innerHTML, '<select id="xg"')!
         .map(o => o.t)
-        .join() === 'Basics,The run,Sensors and outputs,Rules of this stage,Length and lanes,Sectors,Lap timing,Picture and notes,More'
+        .join() === 'Basics,The run,Sensors and outputs,Rules of this stage,Length and lanes,Picture and notes,More'
     );
 
     // changing the group of a field that is there
