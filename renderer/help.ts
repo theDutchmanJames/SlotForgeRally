@@ -773,7 +773,7 @@ const Help = (() => {
             <li><b>The voice &amp; presets</b>: the voice, its speed and pitch, how drivers are called, and the speaker it <b>Plays on</b>. Type a sentence and press <b>Hear it</b>.</li>
             <li><b>How much it says</b>: Quiet club night, Full commentary or Stage-side only. Choosing one shows what changes first; your own sentences and recordings stay.</li>
             <li><b>Several stages</b>: calls say their stage when more than one is at work, and stay silent while start lights count down. A stage can have its own speaker.</li>
-            <li><b>Who goes first</b>: a car that is called to the line is always said. An urgent call, such as a jump start, can interrupt a time or other news; you can switch that off.</li>
+            <li><b>Who goes first</b>: the call for a car that still has to come to the line is never skipped. An urgent call, such as a jump start, can interrupt a time or other news; you can switch that off.</li>
             <li><b>When it is said</b>: the minutes before the rally, or before a slot or a break ends, and how close "So close" is.</li>
             <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
             <li><b>Play a sample rally</b> plays your set in about a minute, and shows what was said.</li>
