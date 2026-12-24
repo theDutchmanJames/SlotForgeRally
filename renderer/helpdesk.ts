@@ -168,8 +168,9 @@ const HelpDesk = (() => {
     if (typeof document === 'undefined' || !HV() || typeof state === 'undefined') return;
     if (state.tab === 'settings' && state.settingsSub === 'help') return;
     const id = pageTopic(),
+      // (not a heading inside a widget or a results screen that the page shows: it belongs to the picture)
       // (the pages of App Settings have headings of every kind: there it stands beside the name of the tab, in the same place for each)
-      title = document.querySelector<HTMLElement>(state.tab === 'settings' ? '#view .ssrailtitle' : '#view h2');
+      title = document.querySelector<HTMLElement>(state.tab === 'settings' ? '#view .ssrailtitle' : '#view h2:not(.lw h2,.rov h2)');
     if (ownHelp()) return title?.querySelector('.hlp-q')?.remove();
     if (!id) return;
     if (title && title.dataset.hlpTopic !== id) {

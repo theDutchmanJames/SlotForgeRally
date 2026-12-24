@@ -40,6 +40,7 @@ const KEPT: { name: string; minutes?: number }[] = [
   { name: 'rally-editor' },
   { name: 'old-widgets' },
   { name: 'widget-options', minutes: 10 },
+  { name: 'layout-gestures', minutes: 10 },
   { name: 'widget-audit' },
   { name: 'widget-preview-charts' },
   { name: 'charts' },
@@ -69,6 +70,8 @@ const LAP_RACE: Record<string, string> = {
   'tyre-styles-electron.cts': 'the styles of the tyre widgets of a lap race'
 };
 
+// (Taken out: layout-editor-performance. It measured one saved layout of somebody's own profile, in the file format of before SQLite, without a limit to pass.
+// What it proved about dragging, resizing and undo is layout-gestures now.)
 /** checks that are kept, but not run by test:electron */
 const APART: Record<string, string> = {
   'same-pictures-electron.cts': 'compares two folders of pictures, before and after a change; it needs both',
@@ -76,9 +79,6 @@ const APART: Record<string, string> = {
   'run-startup-portable.cts': 'packs a portable app first',
   'plugins-asar.cts': 'plugins: looked at with the plugins themselves',
   'widget-memory-electron.cts': 'a measurement of five minutes without a limit to pass',
-  'layout-editor-performance.cts': 'a measurement of one saved layout, without a limit to pass',
-  'layout-editor-performance-checks.js': 'part of layout-editor-performance',
-  'layout-editor-performance-probe.js': 'part of layout-editor-performance',
   'media-read-benchmark.cts': 'a measurement of the storage',
   'sqlite-copy-scale.cts': 'a measurement of the storage with a very large database',
   'sqlite-volume.cts': 'a measurement of the storage with a very large database',
@@ -88,6 +88,6 @@ const APART: Record<string, string> = {
 };
 
 /** what the checks load */
-const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js']; // prettier-ignore
+const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js', 'layout-gestures-checks.js']; // prettier-ignore
 
 module.exports = { KEPT, LAP_RACE, APART, PARTS };

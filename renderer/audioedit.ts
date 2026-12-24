@@ -6,20 +6,8 @@ const VOICE_HELP =
 // the tooltip on the folder of the Ambient Rally Sounds
 const AMBIENT_HELP =
   'These sounds play on a separate channel: they play at the same time as the spoken calls, and a spoken call never cuts them off.';
-// Audio folders that belong to a racing system carry that system's colour. The
-// other commentator folders stay neutral: they describe the race, rather than a rule.
-const AUDIO_SYSTEM_TONE = {
-  'Pit and fuel': 'fuel',
-  Damage: 'damage',
-  'Car Failures': 'damage',
-  Weather: 'weather',
-  'Tyre wear': 'tyrewear',
-  Penalties: 'penalty',
-  Flags: 'flags',
-  Safety: 'flags'
-};
-const audioSystemTone = (name: string) =>
-  (AUDIO_SYSTEM_TONE as Record<string, string>)[name] || (AudioCalls.TONES as Record<string, string>)[name] || '';
+// The weather has a colour of its own (the section of the ambient sounds); the other folders stay neutral.
+const audioSystemTone = (name: string) => (name === 'Weather' ? 'weather' : '');
 let audVoiceNote = false; // the answer to "How do I get more voices?" is shown (it stays shown when the editor is drawn again)
 let audOpen = new Set<string>(); // the call groups (folders) that are open in the editor; all closed when a set is opened
 let audSecOpen = new Set<string>(); // the sections (folders) of the Ambient Rally Sounds that are open in the editor; all closed when a set is opened
@@ -34,13 +22,11 @@ const condWords = (o: any, drivers: SF.Driver[]) => {
     out.push(dr ? dr.name : 'a driver that is gone');
   }
   if (o && o.top > 0) out.push('top ' + o.top);
-  if (o && o.time > 0) out.push('lap under ' + o.time + ' s');
+  if (o && o.time > 0) out.push('time under ' + o.time + ' s');
   if (o && o.gap > 0) out.push('gap under ' + o.gap + ' s');
   return out;
 };
 
-// the calls the Booth shows: those of a rally (the ones of a lap race stay in old sets, unseen)
-const audioCalls = () => (typeof RallyCalls !== 'undefined' ? Announcer.CALLS.filter(c => !(c as { lap?: boolean }).lap) : Announcer.CALLS);
 // the set that speaks in Hall Control (rallycalls.ts); none: the quiet standard set
 const hallSet = (id: string) => !!id && state.settings?.hallAudioSet === id;
 async function renderAudioSets(box: HTMLElement) {
@@ -49,13 +35,13 @@ async function renderAudioSets(box: HTMLElement) {
   manager = null;
   const sets = await EditorData.choices(api, 'audiosets', 'media');
   box.innerHTML =
-    // (2.4.0) every set is a card, as the race systems are; the words about audio sets are in the note above the list
+    // (2.4.0) every set is a card, as the rulebooks are; the words about audio sets are in the note above the list
     `<div class="row"><button class="btn primary" id="newaud"${sets.length ? '' : ' hidden'}>＋ New audio set</button></div>` +
     (sets.length
       ? `<div class="rscards syscards">${sets
           .map((r: any) => {
             // any: an audio set as EditorData.choices gives it (its calls are read by id)
-            const on = audioCalls().filter(c => (r.calls || {})[c.id] && r.calls[c.id].on !== false).length;
+            const on = Announcer.CALLS.filter(c => (r.calls || {})[c.id] && r.calls[c.id].on !== false).length;
             return sysCardHtml({
               look: 'aud',
               icon: 'say',
@@ -63,17 +49,17 @@ async function renderAudioSets(box: HTMLElement) {
               name: r.name,
               facts: [
                 ['Voice', r.voice || 'Default voice'],
-                ['Calls on', `${on} of ${audioCalls().length}`]
+                ['Calls on', `${on} of ${Announcer.CALLS.length}`]
               ],
               used: hallSet(r.id) ? ['Hall Control'] : [],
               empty: 'Choose it here for Hall Control.',
-              actions: `${typeof RallyCalls !== 'undefined' ? `<button class="btn" data-hall-set="${esc(r.id)}" aria-pressed="${hallSet(r.id)}">${hallSet(r.id) ? 'Stop using in the hall' : 'Use in the hall'}</button>` : ''}<button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
+              actions: `<button class="btn" data-hall-set="${esc(r.id)}" aria-pressed="${hallSet(r.id)}">${hallSet(r.id) ? 'Stop using in the hall' : 'Use in the hall'}</button><button class="btn" data-edit="${esc(r.id)}">Edit</button><button class="btn" data-dup="${esc(r.id)}">Duplicate</button><button class="btn danger" data-del="${esc(r.id)}">Delete</button>`
             });
           })
           .join('')}</div>`
       : typeof EmptyCard !== 'undefined'
         ? EmptyCard.html('audio', { proxy: 'newaud' })
-        : '<div class="lempty"><p class="muted">No audio sets yet. Make one, then choose it in a race setup to hear the race.</p></div>');
+        : '<div class="lempty"><p class="muted">No audio sets yet. Make one, then choose Use in the hall on its card.</p></div>');
   const onSetClick = (box.onclick = async (ev: any) => {
     // any: a click; its target is read as an element
     const b = ev.target.closest('button');
@@ -144,7 +130,7 @@ function drawAudioSetEditor(box: HTMLElement) {
   const d = audEd.draft,
     voices = Sound.voices(),
     groups: [string, (typeof Announcer.CALLS)[number][]][] = [];
-  audioCalls().forEach(c => {
+  Announcer.CALLS.forEach(c => {
     let g = groups.find((x: [string, (typeof Announcer.CALLS)[number][]]) => x[0] === c.group);
     if (!g) groups.push((g = [c.group, []]));
     g[1].push(c);
@@ -161,13 +147,12 @@ function drawAudioSetEditor(box: HTMLElement) {
     return `<details class="audcond" data-cond-key="${key}"${audCond.has(key) ? ' open' : ''}><summary>Conditions&hellip;${words.length ? ` <span class="muted">(${esc(words.join(', '))})</span>` : ''}</summary><div class="row">
       ${cf.driver ? `<label>the driver is <select ${at('driver')} aria-label="Only for this driver, sentence ${n + 1} of ${esc(c.label)}"><option value="">anyone</option>${audDrivers.map((x: SF.Driver) => `<option value="${esc(x.id)}"${o.driver === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${o.driver && !audDrivers.some((x: SF.Driver) => x.id === o.driver) ? `<option value="${esc(o.driver)}" selected>(a driver that is gone)</option>` : ''}</select></label>` : ''}
       ${cf.top ? `<label>the driver is in the top <input type="number" ${at('top')} min="1" max="99" step="1" value="${o.top > 0 ? o.top : ''}" style="width:4.5em" placeholder="any"></label>` : ''}
-      ${cf.time ? `<label>the lap time is under (seconds) <input type="number" ${at('time')} min="0.1" max="3600" step="0.01" value="${o.time > 0 ? o.time : ''}" style="width:6em" placeholder="any"></label>` : ''}
+      ${cf.time ? `<label>the time is under (seconds) <input type="number" ${at('time')} min="0.1" max="3600" step="0.01" value="${o.time > 0 ? o.time : ''}" style="width:6em" placeholder="any"></label>` : ''}
       ${cf.gap ? `<label>the gap to the car in front is under (seconds) <input type="number" ${at('gap')} min="0.1" max="600" step="0.1" value="${o.gap > 0 ? o.gap : ''}" style="width:6em" placeholder="any"></label>` : ''}
       <span class="muted">Empty = no condition; all that are filled in must hold. A sentence whose conditions hold is said instead of the sentences without conditions.</span></div></details>`;
   };
   const coolHtml = (c: any) => {
-    // any: a call or an ambient sound (only a call has a group)
-    if (c.group === 'Start' || c.group === 'Finish') return ''; // (said once per race)
+    // any: a call or an ambient sound (only a sound has a section)
     const cc = d.calls[c.id],
       secs = Number(cc.cooldown) > 0 ? cc.cooldown : '';
     return `<div class="row audcool"><label>Minimum time between calls (seconds) <input type="number" data-cool="${c.id}" min="1" max="3600" step="1" value="${secs}" placeholder="no limit" style="width:6em"></label>${Announcer.conditionsOf(c).driver ? `<label>counted <select data-coolfor="${c.id}"><option value="all">for the whole ${c.section ? 'sound' : 'call'}</option><option value="driver"${cc.coolFor === 'driver' ? ' selected' : ''}>for each driver</option></select></label>` : ''}<span class="muted">After it has ${c.section ? 'played' : 'been said'}, the ${c.section ? 'sound' : 'call'} is held back for that long.</span></div>`;
@@ -175,9 +160,7 @@ function drawAudioSetEditor(box: HTMLElement) {
   const callHtml = (c: (typeof Announcer.CALLS)[number]) => {
     const cc = d.calls[c.id] || (d.calls[c.id] = { on: true, lines: [] });
     return `<fieldset class="audcall"><legend><label><input type="checkbox" data-on="${c.id}"${cc.on !== false ? ' checked' : ''}> ${esc(AudioCalls.title(c))}</label></legend>
-      <div ${cc.on === false ? 'hidden' : ''}>${c.id === 'distance' ? `<div class="row"><label>At these race distances (percent, separated by commas) <input type="text" id="au-dist" value="${esc(d.distances === undefined ? '50' : d.distances)}" style="width:12em" placeholder="e.g. 25, 50, 75"></label><span class="muted">A race by laps counts the leader's laps, a timed race the time. Empty = never.</span></div>` : ''}${c.id === 'lapstogo' ? `<div class="row"><label>When this many laps are left (separated by commas) <input type="text" id="au-lapsgo" value="${esc(d.lapsToGo === undefined ? '3' : d.lapsToGo)}" style="width:10em" placeholder="e.g. 5, 3"></label><span class="muted">The leader's laps count. The last lap has its own call, so 1 is left out. Empty = never.</span></div>` : ''}${c.id === 'timetogo' ? `<div class="row"><label>When this many minutes are left (separated by commas) <input type="text" id="au-mingo" value="${esc(d.minutesToGo === undefined ? '1' : d.minutesToGo)}" style="width:10em" placeholder="e.g. 5, 1"></label><span class="muted">Whole minutes. Empty = never.</span></div>` : ''}${c.id === 'closing' ? `<div class="row"><label>Close means a gap under (seconds) <input type="number" id="au-closegap" min="0.1" max="30" step="0.1" value="${esc(d.closeGap === undefined ? 1 : d.closeGap)}" style="width:5em"></label><span class="muted">The gap is measured at the line, every time the chasing car completes a lap. Said once each time a car comes this close; the battle call uses the same gap.</span></div>` : ''}${c.id === 'battle' ? `<div class="row"><label>Said when the gap has been that small for (laps in a row) <input type="number" id="au-battlelaps" min="2" max="20" step="1" value="${esc(d.battleLaps === undefined ? 3 : d.battleLaps)}" style="width:5em"></label><span class="muted">The gap is the one set under the "closes in" call.</span></div>` : ''}${c.id === 'nearrecord' ? `<div class="row"><label>Said when a lap is at most this close to the track record (seconds) <input type="number" id="au-nearrecord" min="0.01" max="5" step="0.01" value="${esc(d.nearRecord === undefined ? 0.1 : d.nearRecord)}" style="width:5em"></label><span class="muted">Only when the track has a record. Not said for a lap that beats it (that has its own call).</span></div>` : ''}${c.id === 'nolap' ? `<div class="row"><label>Said when a car has not completed a lap for (seconds) <input type="number" id="au-nolap" min="5" max="600" step="1" value="${esc(d.noLapSeconds === undefined ? 30 : d.noLapSeconds)}" style="width:5em"></label><span class="muted">Counted from the car's last lap (or the start). Said once for each stretch without a lap. Not for a car in the pits or one that is out of the race.</span></div>` : ''}${c.id === 'tyrelevel' ? `<p class="muted">The levels are set in the Tyre Wear System (Race Setup > Tyre Wear Systems, folder Warnings), so every race setup can have its own: 50, 25 and 10 percent of life left to begin with. Each level is said once for every set of tyres.</p>` : ''}${c.id === 'prerace' ? `<p class="muted">Said as soon as Start is pressed. The start lights wait until it has been said, then there is a short pause, then the lights begin.</p><div class="row"><label>Pause after it, before the first light (seconds) <input type="number" id="au-pause" min="0" max="10" step="0.5" value="${esc(d.preDelay === undefined ? 1 : d.preDelay)}" style="width:5em"></label></div>` : ''}${(
-        cc.lines || []
-      )
+      <div ${cc.on === false ? 'hidden' : ''}>${(cc.lines || [])
         .map(
           (
             l: any, // any: a sentence of the draft (the draft is untyped)
@@ -257,14 +240,13 @@ function drawAudioSetEditor(box: HTMLElement) {
       <textarea id="au-vtext" readonly rows="12" style="width:100%" aria-label="Voice report"></textarea><p><button class="btn" type="button" id="au-vcopy">Copy the report</button> <span class="muted" id="au-vmsg" role="status"></span></p></div>
     <details class="audhelp" open><summary><strong>How sentences work, and the variables you can use</strong></summary>
       <ul class="muted"><li>When a call has several sentences, one is picked at random each time.</li><li>Choose Spoken message, Sound file, or Sound then speech for each variation. Sound files (up to ${Sound.MAX_FILE / 1e6} MB per file; the files are saved inside the database, so keep them short).</li>
-        <li>Put a variable in curly brackets inside a sentence, for example <code>{driver} takes the lead</code>. Each call lists the variables it can use under its sentences; unsupported or missing values skip that message. Add an unconditional message using only reliable values as a fallback.</li></ul>
+        <li>Put a variable in curly brackets inside a sentence, for example <code>{driver} leads the rally</code>. Each call lists the variables it can use under its sentences; unsupported or missing values skip that message. Add an unconditional message using only reliable values as a fallback.</li></ul>
       <div class="wrap"><table class="fields"><tr><th>Variable</th><th>What it says</th><th>Example</th><th>Used in</th></tr>${Object.entries(
         Announcer.VARS
       )
         .map(([k, t]) => {
           return `<tr><td><code>{${k}}</code></td><td>${esc(t)}</td><td>${esc((Announcer.SAMPLE as Record<string, string>)[k])}</td><td class="muted">${esc(
-            audioCalls()
-              .filter(c => AudioCalls.variablesFor(c).includes(k))
+            Announcer.CALLS.filter(c => AudioCalls.variablesFor(c).includes(k))
               .map(AudioCalls.title)
               .join(', ')
           )}</td></tr>`;
@@ -324,56 +306,6 @@ function drawAudioSetEditor(box: HTMLElement) {
     d.voice = e.target.value;
     step();
   };
-  if ($('au-dist'))
-    $('au-dist').onchange = (e: Event & { target: HTMLInputElement }) => {
-      d.distances = e.target.value.trim();
-      step();
-    };
-  if ($('au-lapsgo'))
-    $('au-lapsgo').onchange = (e: Event & { target: HTMLInputElement }) => {
-      d.lapsToGo = e.target.value.trim();
-      step();
-    };
-  if ($('au-mingo'))
-    $('au-mingo').onchange = (e: Event & { target: HTMLInputElement }) => {
-      d.minutesToGo = e.target.value.trim();
-      step();
-    };
-  if ($('au-closegap'))
-    $('au-closegap').onchange = (e: any) => {
-      // any: a change of a number box: a number is written back into its value
-      d.closeGap = Sound.bounded(e.target.value, 1, 0.1, 30);
-      e.target.value = d.closeGap;
-      step();
-    };
-  if ($('au-nearrecord'))
-    $('au-nearrecord').onchange = (e: any) => {
-      // any: a change of a number box: a number is written back into its value
-      d.nearRecord = Sound.bounded(e.target.value, 0.1, 0.01, 5);
-      e.target.value = d.nearRecord;
-      step();
-    };
-  if ($('au-nolap'))
-    $('au-nolap').onchange = (e: any) => {
-      // any: a change of a number box: a number is written back into its value
-      d.noLapSeconds = Math.round(Sound.bounded(e.target.value, 30, 5, 600));
-      e.target.value = d.noLapSeconds;
-      step();
-    };
-  if ($('au-battlelaps'))
-    $('au-battlelaps').onchange = (e: any) => {
-      // any: a change of a number box: a number is written back into its value
-      d.battleLaps = Math.round(Sound.bounded(e.target.value, 3, 2, 20));
-      e.target.value = d.battleLaps;
-      step();
-    };
-  if ($('au-pause'))
-    $('au-pause').onchange = (e: Event & { target: HTMLInputElement }) => {
-      const n = Number(e.target.value);
-      d.preDelay = Number.isFinite(n) && e.target.value !== '' ? Math.max(0, Math.min(10, n)) : 1;
-      e.target.value = d.preDelay;
-      step();
-    };
   if ($('au-ambvol'))
     $('au-ambvol').onchange = (e: any) => {
       // any: a change of a number box: a number is written back into its value
@@ -504,7 +436,7 @@ function drawAudioSetEditor(box: HTMLElement) {
     )
       return;
     if (!audEd || audEd.draft !== d) return; // (the editor was left while the question was open)
-    if (typeof audSample !== 'undefined' && audSample) audSample.stop(); // (2.4.0 review) the sample race stops with the editor
+    if (typeof audSample !== 'undefined' && audSample) audSample.stop(); // (2.4.0 review) the sample rally stops with the editor
     Sound.stop();
     draftUndoEnd(audEd);
     audEd = null;
@@ -534,9 +466,9 @@ function drawAudioSetEditor(box: HTMLElement) {
       Sound.say(
         {
           ...d,
-          calls: { prerace: { on: true, lines: [{ text: 'Welcome to SlotForge. Drivers, get ready for the race.', mode: 'text' }] } }
+          calls: { hear: { on: true, lines: [{ text: 'Welcome to SlotForge. Drivers, get ready for the rally.', mode: 'text' }] } }
         },
-        'prerace',
+        'hear',
         {}
       );
       return;
@@ -559,7 +491,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       return renderAudioSetEditor(box);
     }
     if (q.audioCategory) {
-      if (q.audioCattab) audioView.tab = q.audioCattab; // (2.4.0: a subject in the side list also opens the race calls)
+      if (q.audioCattab) audioView.tab = q.audioCattab; // (2.4.0: a subject in the side list also opens the calls)
       audioView.category = q.audioCategory;
       audioView.search = '';
       return renderAudioSetEditor(box);
@@ -582,7 +514,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       const list =
         audioView.tab === 'ambient'
           ? Announcer.AMBIENT.filter(c => c.section === audioView.category)
-          : audioCalls().filter(c => AudioCalls.category(c) === audioView.category);
+          : Announcer.CALLS.filter(c => AudioCalls.category(c) === audioView.category);
       list.forEach(c => {
         d.calls[c.id].on = q.audioEnable === '1';
       });
@@ -605,15 +537,15 @@ function drawAudioSetEditor(box: HTMLElement) {
         l = ref(q.audioEvent),
         sample = audioSample(c),
         check = AudioCalls.inspect(l.text, c, sample);
-      const facts = { driverId: audDrivers[0]?.id || '', place: 2, time: 7512, gap: 800 };
+      const facts = { driverId: audDrivers[0]?.id || '', place: 2, time: 35120, gap: 800 };
       msg(
         check.unknown.length
           ? 'Unsupported values: ' + check.unknown.join(', ')
           : check.missing.length
             ? 'Missing example values: ' + check.missing.join(', ')
             : Sound.passes(l.only, facts)
-              ? 'Matches example event: first database driver, position 2, lap 7.512 s, gap 0.8 s.'
-              : 'Skipped: conditions do not match the example event (first database driver, position 2, lap 7.512 s, gap 0.8 s).'
+              ? 'Matches example event: first database driver, place 2, time 35.12 s, gap 0.8 s.'
+              : 'Skipped: conditions do not match the example event (first database driver, place 2, time 35.12 s, gap 0.8 s).'
       );
       return;
     }
@@ -630,7 +562,7 @@ function drawAudioSetEditor(box: HTMLElement) {
       if (q.audioProfile === 'preview') {
         audioView.profile = $('au-profile').value;
         const proposed = Sound.profile(d, audioView.profile),
-          changed = audioCalls().filter(c => proposed.calls[c.id].on !== d.calls[c.id].on);
+          changed = Announcer.CALLS.filter(c => proposed.calls[c.id].on !== d.calls[c.id].on);
         $('au-profile-preview').textContent =
           changed.length +
           ' call switches would change: ' +
@@ -731,13 +663,8 @@ function drawAudioSetEditor(box: HTMLElement) {
     }
     if (t.dataset.audioSetting) {
       const k = t.dataset.audioSetting;
-      if (k === 'summaryMode') d[k] = t.value === 'time' ? 'time' : 'laps';
-      else {
-        const spec = (AudioCalls.SETTINGS as Record<string, number[]>)[k] || [1, 0.1, 30];
-        d[k] = Sound.bounded(t.value, ...(spec as [number, number, number]));
-        if (k === 'spokenDecimals') d[k] = Math.round(d[k]);
-        if (k === 'fuelLow' || k === 'fuelReset') d.fuelReset = Math.max(d.fuelLow + 1, d.fuelReset);
-      }
+      d[k] = Sound.bounded(t.value, ...((AudioCalls.SETTINGS as Record<string, number[]>)[k] as [number, number, number]));
+      if (k === 'spokenDecimals') d[k] = Math.round(d[k]);
       step();
       return renderAudioSetEditor(box);
     }

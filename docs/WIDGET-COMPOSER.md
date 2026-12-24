@@ -5,7 +5,7 @@
 ## Making one
 
 - **Start from** a Stage Card, a Time Card, a tile of On Stage Now, a Matrix row, a Podium step, a standard widget, or nothing.
-- **Shows** says for whom it is: one car, or the whole rally. <!-- after-lap-engine: the choice itself still says "One driver / lane" and "The whole race"; write here what it says then -->
+- **Shows** says for whom it is: one car, or the whole rally. A widget for one car goes on a layout with the choice which stage it follows.
 - **Blocks**: values, combined text, pictures, icons, bars, rings, gauges, standard widgets, rows, columns, grids, a free canvas, dividers and spacers. Buttons
   cannot be in a widget, and a leaderboard of your own cannot be inside another one.
 - **Values** stand in folders with a search field. A value that is not there stays empty; it never becomes a zero.

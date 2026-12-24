@@ -718,7 +718,7 @@ const Help = (() => {
           note: 'Your own widgets, and where they are used',
           body: `<ul>
             <li><b>New canvas widget</b> starts with an empty widget. Add values, text, pictures, icons and meters, and drag them where you want them.</li>
-            <li><b>Available values</b> lists what a block can show. Values that say <b>(lap race)</b> are empty in a rally.</li>
+            <li><b>Available values</b> lists what a block can show.</li>
             <li>A <b>simple widget</b> is one line of text with {variables}, or a picture that changes with a rule.</li>
             <li>Each card says which layouts use the widget (<b>Used in</b>). <b>Add to a layout…</b> puts it on one.</li>
             <li>When you save a change, the app asks if the layouts that use it should <b>update</b> too, or keep their copies.</li>
@@ -761,7 +761,6 @@ const Help = (() => {
             <li>Switch the voice on or off during a rally under <b>Tools → Voice calls</b>.</li>
             <li>Each call can be on or off, and can have several sentences; one is chosen by chance. You can also use a sound file, up to 10 MB.</li>
             <li><b>Insert</b> puts a word such as {driver}, {no} or {stagename} in a sentence.</li>
-            <li>Calls under <b>Lap race</b> are never said in a rally.</li>
             <li>The sound comes from the computer that runs the rally.</li>
           </ul>`
         },
@@ -775,7 +774,7 @@ const Help = (() => {
             <li><b>Several stages</b>: calls say their stage when more than one is at work, wait their turn, and stay silent while start lights count down. A stage can have its own speaker, for the voice, sounds and recorded sentences.</li>
             <li><b>Use in the hall</b> on the card of a set makes it the voice of Hall Control. Without one, the quiet standard set speaks.</li>
             <li><b>Play a sample rally</b> plays your set from the first call to the final results in about a minute, and shows what was said.</li>
-            <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a race.</li>
+            <li><b>Driver names</b>: when the voice says a name wrong, write it as it sounds (Byorn for Bjorn), or record it (up to 4 seconds) or choose a sound file. A recording plays wherever the name is said in a rally.</li>
             <li>The editor keeps its place when you change something.</li>
             <li>More voices: the app uses the voices Windows offers to programs (SAPI voices). The newer Natural and Neural voices of Windows are not offered to programs by Windows itself.</li>
           </ul>`

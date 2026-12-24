@@ -1,17 +1,8 @@
 'use strict';
-// DS-300 test-rig findings: connected-but-unused timing hardware is warned about, captures name the port, and closing does not flood the log.
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+// DS-300 test-rig findings: captures name the port, and closing does not flood the log.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const H=require('../renderer/hardware');
 const src=(f: string)=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-test('connected timing hardware that is not in use is named',()=>{
-  const app=src('renderer/app.js'),start=app.indexOf('const TIMING_NAMES'),end=app.indexOf('function renderHardwareArea');
-  const ctx: any={Hardware:H,state:{settings:{timingHw:'trackmate'}},DsTiming:{link:{connected:true}},Trackmate:{link:{connected:false}}}; // any: sandbox value (the context of the page's code: the script puts u and t on it)
-  vm.createContext(ctx);vm.runInContext(app.slice(start,end)+';this.u=unusedTimingConnected;this.t=unusedTimingText;',ctx);
-  assert.deepEqual(JSON.parse(JSON.stringify(ctx.u())),['ds']);assert(/DS Electronics is connected but not the timing hardware in use \(Trackmate Interface\), so its laps are not counted/.test(ctx.t()));
-  ctx.state.settings.stageSources={a:{device:'ds',roles:[]}};assert.equal(ctx.u().length,0,'(SlotForge Rally) not one that times a stage');delete ctx.state.settings.stageSources;
-  ctx.state.settings.timingHw='ds';assert.equal(ctx.u().length,0);assert.equal(ctx.t(),'');
-});
-
 test('saved DS captures name the port that was picked, and DS control lines are polled slowly when nobody looks',()=>{
   assert.equal(H.describe('serial',{portName:'COM10 · Port CNCA0'}),'COM10 · Port CNCA0');
   assert.equal(H.describe('serial',{}),'COM port');

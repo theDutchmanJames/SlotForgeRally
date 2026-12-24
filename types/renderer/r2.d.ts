@@ -255,7 +255,6 @@ declare namespace SF {
     rate?: number | string;
     pitch?: number | string;
     volume?: number | string;
-    preDelay?: number | string;
     ambVolume?: number | string;
     ambDuck?: boolean;
     ambDuckLevel?: number | string;
@@ -269,7 +268,7 @@ declare namespace SF {
   }
   /** the words of a call (sound.ts say: vars), by the name of the word in the sentence */
   type SoundVars = Record<string, unknown>;
-  /** what the race knows about a call (sound.ts: facts): the driver, the place, a time and the gaps (ms) */
+  /** what the rally knows about a call (sound.ts: facts): the driver, the place, a time and the gaps (ms) */
   interface SoundFacts {
     driverId?: string;
     place?: number;

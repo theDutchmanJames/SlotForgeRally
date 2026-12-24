@@ -32,7 +32,7 @@ test('the lane strip: every lane worked out from the bends, the difference to th
     ]
   );
   assert.equal(Math.round((top - low) * 100) / 100, 1.88);
-  assert.equal(S.laneSay(oval), 'Lane 1 is 1.88 m shorter than lane 4: over a 20-lap race a car in lane 1 drives 37.70 m less.');
+  assert.equal(S.laneSay(oval), 'Lane 1 is 1.88 m shorter than lane 4: over 20 laps a car in lane 1 drives 37.70 m less.');
   assert.equal(S.laneSay({ ...oval, laneModifier: 'none' }), 'Every lane is 24.50 m.');
   assert.equal(S.laneSay({ lanes: 2 }), 'Give the stage a length to get speeds and distances.');
   const measured = S.laneRows({ ...oval, laneModifier: 'measured', laneLengths: '22.4, , 23.9' });

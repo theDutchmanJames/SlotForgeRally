@@ -91,8 +91,10 @@ if (!process.versions.electron) {
         // (on a busy computer the page hears of its new size late: it is asked until it stays right)
         let ask = width;
         win.setContentSize(ask, height);
-        await wait(150);
-        for (let i = 0, right = 0; i < 20 && right < 2; i++) {
+        // (both sides are as asked: the page has heard of it, and nothing more is waited for)
+        const heard = async () => (await run('return innerWidth+"x"+innerHeight;')) === `${width}x${height}`;
+        for (let i = 0; i < 6 && !(await heard()); i++) await wait(25);
+        for (let i = 0, right = (await heard()) ? 2 : 0; i < 20 && right < 2; i++) {
           const has = await run('return innerWidth;'),
             more = has - width;
           right = more ? 0 : right + 1;
@@ -101,6 +103,13 @@ if (!process.versions.electron) {
         }
         assert.equal(await run('return innerWidth;'), width);
       }
+      // the page stands still: its pictures and letters are there, a form that comes in parts is whole, no colour or place is on its way, and that is drawn
+      const still = () =>
+        run(`const frames=async n=>{while(n--)await new Promise(r=>requestAnimationFrame(r))};await frames(2);
+          await document.fonts.ready;await LibraryDraw.rest();
+          const busy=()=>document.querySelector('.fp-wait')||[...document.images].some(i=>!i.complete&&i.loading!=='lazy')||document.getAnimations().some(a=>a.playState==='running'&&a.effect?.getComputedTiming().endTime!==Infinity);
+          for(const t=performance.now();busy()&&performance.now()-t<3000;)await frames(1);
+          await frames(2);`);
       async function shots(name: string) {
         if (process.env.SF_QA_PICTURES === 'no') return; // (only the figures: a quick run while a step is made faster)
         // (901 to 1060 pixels: the menu is still beside the page)
@@ -110,10 +119,10 @@ if (!process.versions.electron) {
           for (const theme of ['dark', 'light']) {
             await size(width, 1000);
             await run(`state.settings.theme='${theme}';applyTheme();`);
-            await wait(250);
+            await still();
             const h = Math.min(4200, await run(`window.scrollTo(0,0);return document.documentElement.scrollHeight;`));
             await size(width, h);
-            await wait(350);
+            await still();
             assert.ok(await run('return document.documentElement.scrollWidth<=innerWidth+1;'), `${name} is wider than ${width} px`);
             assert.ok((await run(`return [...document.querySelectorAll('#subview .btn.primary')].filter(b=>b.offsetParent).length;`)) <= 1, `${name}: one red button`); // prettier-ignore
             fs.writeFileSync(path.join(out, `${name}-${width}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
@@ -356,12 +365,12 @@ if (!process.versions.electron) {
             for (const theme of ['dark', 'light']) {
               await size(width, 2600);
               await run(`state.settings.theme='${theme}';applyTheme();document.activeElement?.blur();`);
-              await wait(700);
+              await still();
               fs.writeFileSync(path.join(out, `form-${name}-${width}-${theme}.png`), (await win.webContents.capturePage()).toPNG());
             }
           win.setContentSize(1600, 1000);
           await run(`state.settings.theme='dark';applyTheme();`);
-          await wait(300);
+          await still();
         }
         async function form(name: string, code: string, back = shut) {
           await step('form: ' + name, code, back);
@@ -462,7 +471,11 @@ if (!process.versions.electron) {
             ${open};const parts=document.querySelectorAll('.fp-wait').length;await frame();await frame();const rest=document.querySelectorAll('.fp-wait').length,places=new Set([at()]),f=document.querySelector('${field}');f.focus();f.setSelectionRange(f.value.length,f.value.length);document.execCommand('insertText',false,' x');
             for(let i=0;i<60;i++){await frame();places.add(at());}
             return {parts,rest,places:places.size,focus:document.activeElement===f,typed:f.value.endsWith(' x'),waits:document.querySelectorAll('.fp-wait').length};`); // prettier-ignore
-          if (e === 'slotcars') assert.ok(seen.parts > seen.rest && seen.rest > 0, `the form of a car comes in parts, and is typed in before the last: ${seen.parts}, ${seen.rest}`); // (the others are short)
+          if (e === 'slotcars')
+            assert.ok(
+              seen.parts > seen.rest && seen.rest > 0,
+              `the form of a car comes in parts, and is typed in before the last: ${seen.parts}, ${seen.rest}`
+            ); // (the others are short)
           assert.deepEqual({ ...seen, parts: 0, rest: 0 }, { parts: 0, rest: 0, places: 1, focus: true, typed: true, waits: 0 }, `${e}: nothing moves while the form comes`); // prettier-ignore
           await run(shut);
           // Escape: closed at once, without a question

@@ -13,7 +13,7 @@ const SUBS = {
   test: 'Sensor test',
   virtual: 'Virtual hall',
   keys: 'Keyboard backup',
-  overview: 'Lap race',
+  overview: 'Lap timing',
   forgotten: 'Forgotten devices',
   diag: 'Diagnostics',
   trackmate: 'Trackmate Interface',

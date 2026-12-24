@@ -1,6 +1,6 @@
 // (2.4.0, SlotForgeRestyle.md "Commentary Booth") the audio set editor as a booth: the voice first (with the speaker it plays on and a sentence to hear),
 // the presets as cards with how many calls each turns on and which one the set is closest to, how every driver's name is said (written as it sounds, or a
-// recording), and a sample race that plays the set from the start to the winner.
+// recording), and a sample rally that plays the set.
 // Pure: words, numbers and markup only, so it can be tested without a screen. audiostudio.js and audioedit.js draw it and wire it; sound.js and
 // announcer.js say the names.
 const AudioBoothLib = (function (root: any) {
@@ -12,9 +12,9 @@ const AudioBoothLib = (function (root: any) {
       c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[c]
     );
   const PRESETS = [
-    ['Essential', 'Only the start, the flags and the finish. Quiet for practice nights.'],
-    ['Club', 'A club night: positions, records, pit stops and the race systems you use.'],
-    ['Broadcast', 'Everything, like TV. Calls wait their turn so it never talks over itself.']
+    ['Quiet club night', 'Who is called, stage bests, max times, the rotation and the results. Room to talk.'],
+    ['Full commentary', 'Every split, time, leader and class. Calls wait their turn, so stages never talk over each other.'],
+    ['Stage-side only', 'Only what the cars at a stage must hear: calls, jump starts, max time, re-runs.']
   ];
   // what every preset would do to this set: how many calls it has on, how many switch on or off, and which preset the set is closest to
   // profile(set, name) is Sound.profile; ids: the ids of the calls
@@ -99,30 +99,12 @@ const AudioBoothLib = (function (root: any) {
       .join('')}</div>`;
   }
 
-  // ---- a sample race: the set from the start to the winner, with four drivers ----
+  // ---- the sample rally: a few minutes of a club night, with four drivers (rallycalls.ts has its steps) ----
   // drivers: [{ id, name }]; returns [{ at (seconds), id (call), title, vars }]
-  function sampleRace(
-    drivers: SF.AudioBoothDriver[],
-    o: { names?: Record<string, SF.AudioName>; track?: string } = {}
-  ): SF.AudioSampleStep[] {
+  function sampleRally(drivers: SF.AudioBoothDriver[], names?: Record<string, SF.AudioName>): SF.AudioSampleStep[] {
     const d = drivers.slice(0, 4),
-      nm = (i: number) => (d[i] ? spoken(o.names, d[i].id, d[i].name) : ['Alex', 'Sam', 'Kim', 'Jo'][i]);
-    const track = o.track || 'Club Oval';
-    if (root.RallyCalls?.registered()) return root.RallyCalls.sample(nm);
-    return [
-      { at: 0, id: 'prerace', title: 'Before the start', vars: { track } },
-      { at: 4, id: 'countdown5', title: 'Start lights', vars: {} },
-      { at: 5, id: 'countdown4', title: '', vars: {} },
-      { at: 6, id: 'countdown3', title: '', vars: {} },
-      { at: 7, id: 'countdown2', title: '', vars: {} },
-      { at: 8, id: 'countdown1', title: '', vars: {} },
-      { at: 9, id: 'lightsout', title: 'Lights out', vars: {} },
-      { at: 21, id: 'newleader', title: 'New leader', vars: { driver: nm(0), name: nm(0), leader: nm(0), lap: '3' } },
-      { at: 33, id: 'fastestlap', title: 'Fastest lap', vars: { driver: nm(1), name: nm(1), time: '5.130', laptime: '5.130', lap: '6' } },
-      { at: 41, id: 'yellowflag', title: 'Yellow flag', vars: { driver: nm(2), name: nm(2) } },
-      { at: 52, id: 'lastlap', title: 'Last lap', vars: { driver: nm(0), name: nm(0), leader: nm(0) } },
-      { at: 58, id: 'winner', title: 'Winner', vars: { driver: nm(0), name: nm(0), leader: nm(0), track } }
-    ];
+      C: typeof RallyCallsLib = typeof module !== 'undefined' ? require!('./rallycalls.js') : root.RallyCalls;
+    return C.sample(i => (d[i] ? spoken(names, d[i].id, d[i].name) : ['Alex', 'Sam', 'Kim', 'Jo'][i]));
   }
   function sampleHtml(steps: SF.AudioSampleStep[], _now: number, said: Record<string, unknown>, o: { foot?: string } = {}) {
     const shown = steps.filter(s => s.title);
@@ -134,7 +116,7 @@ const AudioBoothLib = (function (root: any) {
       .join('')}</div>${o.foot || ''}`;
   }
 
-  const api = { PRESETS, presets, presetOptionsHtml, presetCardsHtml, spoken, pieces, plainText, namesHtml, sampleRace, sampleHtml, MARK };
+  const api = { PRESETS, presets, presetOptionsHtml, presetCardsHtml, spoken, pieces, plainText, namesHtml, sampleRally, sampleHtml, MARK };
   root.AudioBooth = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

@@ -386,7 +386,7 @@ test('the widgets, the editors and the voice: what an article names is there', (
     'Undo'
   );
   says('delta', 'Stage Best', 'Class Best', 'Personal Best', 'Stage Record');
-  const VARS = require(R + 'renderer/rallycalls.js').VARS;
+  const VARS = require(R + 'renderer/announcer.js').VARS;
   for (const w of (raw('audio').match(/\{(\w+)\}/g) || []).map(x => x.slice(1, -1))) assert(w in VARS || w === 'driver', w);
   says('audio', 'up to 10 MB', 'Use in the hall', 'Voice calls');
 });

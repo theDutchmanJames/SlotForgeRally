@@ -261,15 +261,6 @@ test('auto-connect: every known device, one after the other; one that fails does
   assert.deepEqual(order, ['a', 'b', 'c']);
 });
 
-test('the lap race keeps the interface that was chosen for it, or takes what times its track as a stage', () => {
-  assert.equal(D.lapSource({ timingHw: 'ds' }, 't1'), 'ds');
-  assert.equal(D.lapSource({}, 't1'), 'trackmate', 'as before anything was chosen');
-  const sources = { t1: { device: 'ds', roles: [] }, t2: { device: 'virtual', roles: [] } };
-  assert.equal(D.lapSource({ stageSources: sources }, 't1'), 'ds');
-  assert.equal(D.lapSource({ stageSources: sources }, 't2'), 'trackmate');
-  assert.equal(D.lapSource({ timingHw: 'none', stageSources: sources }, 't1'), 'none');
-});
-
 test('a kind that registers is known to the plug-in detection, with its USB chips', () => {
   const R = D.create(),
     b = boards();

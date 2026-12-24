@@ -7,6 +7,7 @@ const os = require('node:os');
 const vm = require('node:vm');
 const Database = require('../db');
 const Repository = require('../data-repository');
+const schema = require('../schema');
 
 function fixture(t: import('node:test').TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-repository-'));
@@ -98,6 +99,10 @@ test('cascade deletion and opaque widget/layout definitions remain intact', asyn
   const driver = await records.add('drivers', { name: 'Ann', raceClass: cls.id });
   const content = { widgets: [{ id: 'w', custom: { future: true }, style: { gradient: [1, 2, 3] } }] };
   const layout = await records.add('layouts', { name: 'Saved layout', ...content });
+  // (the form has no class of a driver or a team any more: what an old record has stays when it is saved)
+  for (const e of ['drivers', 'teams']) assert(!schema[e].fields.some((f: { key: string }) => f.key === 'raceClass'), e);
+  await records.update('drivers', driver.id, { nickname: 'Annie' });
+  assert.equal(records.get('drivers', driver.id).raceClass, cls.id);
   await records.remove('raceclasses', cls.id);
   assert.equal(records.get('drivers', driver.id).raceClass, '');
   const reopened = new Database(db.file);

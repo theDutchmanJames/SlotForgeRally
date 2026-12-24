@@ -16,7 +16,6 @@ test('F4: a sound file or a recorded name goes to the sentence and the set it wa
   assert(has(bv, "if (audBooth !== b || typeof audEd === 'undefined' || !audEd || audEd.draft !== b.d) return;"));
 });
 
-
 test('F9: an import row that is not shown and already here is skipped unless chosen, and the hidden rows are counted', () => {
   const tr = code('renderer/transferui.js');
   assert(has(tr, "(m.match ? (unseen.has(m) ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy')"));
@@ -31,12 +30,10 @@ test('F10: picking a backup of the list forgets the file chosen before', () => {
   assert(has(tr.slice(at, at + 600), 'if (trState.bk) { trState.bk = null;'));
 });
 
-test('F11: Back stops the sample race', () => {
+test('F11: Back stops the sample rally', () => {
   assert(has(code('renderer/audioedit.js'), "if (typeof audSample !== 'undefined' && audSample) audSample.stop();"));
 });
 
 test('F15: the audio editor says when a save failed', () => {
-  for (const f of ['renderer/audioedit.js'])
-    assert(/catch \(x\) \{\s*(say|msg)\('Could not save: '/.test(code(f)), f);
+  for (const f of ['renderer/audioedit.js']) assert(/catch \(x\) \{\s*(say|msg)\('Could not save: '/.test(code(f)), f);
 });
-

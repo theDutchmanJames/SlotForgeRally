@@ -15,7 +15,7 @@ async function wwRenderList(box: HTMLElement, list: SF.SavedWidget[]) {
   const counts = { all: list.length, lane: list.filter(wwPerLane).length, race: list.filter(r => !wwPerLane(r)).length };
   const shown = list.filter(r => wwFilter === 'all' || (wwFilter === 'lane') === wwPerLane(r));
   const kindOf = (r: SF.SavedWidget) =>
-    `${wwPerLane(r) ? 'Per driver' : 'Once on screen'} · ${r.composition ? 'canvas' : (r.type || '').startsWith('image') ? 'picture' : 'text'}`;
+    `${wwPerLane(r) ? 'One car' : 'Whole rally'} · ${r.composition ? 'canvas' : (r.type || '').startsWith('image') ? 'picture' : 'text'}`;
   const card = (r: SF.SavedWidget) => {
     const u = usage.get(r.id) || [],
       w = wbToWidget(r, 0);
@@ -28,8 +28,8 @@ async function wwRenderList(box: HTMLElement, list: SF.SavedWidget[]) {
   };
   box.innerHTML = `<div class="wk"><div class="wk-strip"><button class="btn primary" id="newwb">＋ New widget</button><div class="gx-chips" role="group" aria-label="Show">${[
     ['all', 'All'],
-    ['lane', 'Per driver'],
-    ['race', 'Once on screen']
+    ['lane', 'One car'],
+    ['race', 'Whole rally']
   ]
     .map(
       ([k, l]) =>
@@ -132,7 +132,7 @@ async function wwAddDialog(r: SF.SavedWidget, done?: () => unknown): Promise<any
       })
       .join(
         ''
-      )}</div><p class="muted wk-note">${wwPerLane(r) ? 'A per-driver widget is added for the next lane that does not have it yet; ' : ''}it goes to the top left of the layout. Move it in the Layout Editor.</p><div class="row appdlg-buttons"><button type="button" class="btn" data-ww-cancel>Cancel</button><button type="button" class="btn primary" data-ww-ok>Add to ${esc((layouts.find(l => l.id === pick) || {}).name || 'the layout')}</button></div>`;
+      )}</div><p class="muted wk-note">${wwPerLane(r) ? 'A widget for one car follows the stage of its screen; ' : ''}it goes to the top left of the layout. Move it in the Layout Editor.</p><div class="row appdlg-buttons"><button type="button" class="btn" data-ww-cancel>Cancel</button><button type="button" class="btn primary" data-ww-ok>Add to ${esc((layouts.find(l => l.id === pick) || {}).name || 'the layout')}</button></div>`;
   };
   draw();
   document.body.appendChild(d);
@@ -166,7 +166,7 @@ async function wwAfterSave(r: SF.SavedWidget, before: SF.SavedWidget | null | un
     const lists = await wwLists(),
       was = before ? { ...before, id: r.id } : r;
     const used = WidgetLinks.usage(was, lists, wbToWidget);
-    if (!used.length) return say && say('Saved. Use Add to a layout… on its card to put it on a race screen.');
+    if (!used.length) return say && say('Saved. Use Add to a layout… on its card to put it on a live screen.');
     const names = used.map(u => u.name);
     const ok = await Dialog.confirm(
       `${names.join(', ')} ${used.length === 1 ? 'uses' : 'use'} this widget.\n\nUpdate ${used.length === 1 ? 'it' : 'them'} now? Their place and size on the screen stay.`,
@@ -208,7 +208,7 @@ function wwModeSwitch(box: HTMLElement | null) {
     add.type = 'button';
     add.className = 'btn';
     add.textContent = 'Add to a layout…';
-    add.title = 'Put the saved widget on a race screen';
+    add.title = 'Put the saved widget on a live screen';
     add.onclick = async () => {
       const r = (await api.list('customwidgets')).find(x => x.id === wbEd.id);
       if (!r) return;

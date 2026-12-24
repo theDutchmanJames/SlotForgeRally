@@ -379,16 +379,8 @@ dialog:has(.formgrid) form{display:flex;flex-direction:column;max-height:calc(90
 .fgroup>summary:focus-visible,.audgroup>summary:focus-visible,.dbfolder>summary:focus-visible,.audhelp>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .fgroup>summary strong,.audgroup>summary strong,.dbfolder>summary strong,.audhelp>summary strong{font-size:15px}
 .fgroup>summary .muted,.audgroup>summary .muted,.dbfolder>summary .muted{font-size:12px}
-/* System-linked Audio and Help folders use the exact same colour language as the
-   Race Systems. Neutral folders stay on the app accent, so a mixed topic is not
-   made to look like one specific rule. */
-:is(.audgroup,.ambsection,.helpfolder)[data-system="fuel"]{--accent:#3fb950}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="penalty"]{--accent:#f2b705}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="damage"]{--accent:#ef4b55}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="flags"]{--accent:#f08a24}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="tyrewear"]{--accent:#9b7bff}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="weather"]{--accent:#4d98f7}
-:is(.audgroup,.ambsection,.helpfolder)[data-system="pits"]{--accent:#1fb5ad}
+/* The Weather sounds of an audio set have the colour of the Weather system; the other folders stay on the app accent. */
+:is(.audgroup,.ambsection)[data-system="weather"]{--accent:#4d98f7}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;padding:14px 14px 2px}
 .fgrid .field.full{grid-column:1 / -1}
 .fgrid .field[hidden]{display:none}

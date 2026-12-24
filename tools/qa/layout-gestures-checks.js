@@ -2,15 +2,15 @@ const report={checks:0,failures:[],coverage:[]},check=(yes,label)=>{report.check
 const errors=[],onError=e=>errors.push(e.message);addEventListener('error',onError);
 const copy=x=>JSON.parse(JSON.stringify(x)),settle=async()=>{for(let i=0;i<4;i++)await new Promise(r=>requestAnimationFrame(r));};
 const geometry=w=>({x:w.x,y:w.y,w:w.w,h:w.h}),near=(a,b)=>Object.keys(b).every(k=>Math.abs(a[k]-b[k])<.001);
-const base={name:'Performance QA',ratioW:16,ratioH:9,widgetFonts:{value:'highvis',support:'inter',title:'condensed'},guides:{v:[500],h:[]},widgets:[
+const base={name:'Gestures QA',ratioW:16,ratioH:9,widgetFonts:{value:'highvis',support:'inter',title:'condensed'},guides:{v:[500],h:[]},widgets:[
  {...Widgets.newWidget('laptime',0,50,40),w:250,h:140},
- {...Widgets.newWidget('fuel',1,350,40),w:250,h:140,opt:{mode:'both'}},
+ {...Widgets.newWidget('totaltime',1,350,40),w:250,h:140},
  {...Widgets.newWidget('lastlap',0,50,240),w:250,h:240,opt:{columns:2,lapsPerColumn:7}},
- {...Widgets.newWidget('tyrelife',1,350,240),w:250,h:240}
+ {...Widgets.newWidget('gap',1,350,240),w:250,h:240}
 ]};
 async function mount(d=base,selected=[0]){
  state.editing?.cancelGesture?.();state.editing?.history?.dispose();
- state.editing={id:null,draft:copy(d),sel:[],snap:false,dirty:false,drivers:[],cars:[],teams:[],imageSets:qaInput.imageSets,rowDesigns:[],chartDesigns:[],customWidgets:[]};
+ state.editing={id:null,draft:copy(d),sel:[],snap:false,dirty:false,drivers:[],cars:[],teams:[],imageSets:[],rowDesigns:[],chartDesigns:[],customWidgets:[]};
  state.editing.sel=selected.map(i=>state.editing.draft.widgets[i]);renderEditor();await document.fonts.ready;await settle();
  return state.editing;
 }
@@ -57,18 +57,20 @@ const snapshot=copy(ed.draft);await window.editorSave();const stored=await api.l
 // Compare incremental resize with a fresh render across every stock widget,
 // charts, Builder content and row designs. Both use the same presentation rules.
 const types=Widgets.REGISTRY.map(d=>d.type);const fixtures=types.map(type=>({...Widgets.newWidget(type,0,20,20),w:500,h:330}));
-fixtures.push({...Widgets.newWidget('textlane',0,20,20),w:500,h:330,opt:{composition:WidgetCompose.template('lane')}});
+fixtures.push({...Widgets.newWidget('textlane',0,20,20),w:500,h:330,opt:{composition:WidgetCompose.freeTemplate('timecard')}});
 function visual(el){return [...el.querySelectorAll('*')].filter(n=>!n.matches('.h')).map(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return [n.tagName,n.className?.baseVal??n.className,n.childNodes.length===1&&n.firstChild.nodeType===3?n.textContent:'',...['fontSize','fontFamily','fontWeight','fontStyle','color','backgroundColor','borderRadius','display'].map(k=>s[k]),...[r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)];});}
+// (a size that is fitted once more can end a fraction of a pixel away)
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x.every((v,k)=>v===b[i][k]||Math.abs(parseFloat(v)-parseFloat(b[i][k]))<.5&&String(v).replace(/[\d.]+/,'')===String(b[i][k]).replace(/[\d.]+/,'')));
 for(const fixture of fixtures){
  const d={...base,widgets:[fixture]};ed=await mount(d);ed.chartDesigns=[{...ChartWidgets.clean({name:'QA'}),id:'qa'}];ed.rowDesigns=[{...Rows.defaultDesign(),id:'qa'}];
  if(fixture.type==='racechart')ed.sel[0].opt={chartDesign:'qa'};
  if(fixture.type==='leaderboard')ed.sel[0].opt={design:'qa'};
  renderEditor();await settle();p=down(els()[0],true);move(p,30,15);up();await settle();
  const incremental=visual(els()[0]);renderEditor();await settle();const fresh=visual(els()[0]);
- if(JSON.stringify(incremental)!==JSON.stringify(fresh))(report.differences||=[]).push({type:fixture.type,incremental,fresh});check(JSON.stringify(incremental)===JSON.stringify(fresh),'resize visual parity '+fixture.type+(fixture.opt?.composition?' Builder':''));report.coverage.push(fixture.type);
+ if(!same(incremental,fresh))(report.differences||=[]).push({type:fixture.type,incremental,fresh});check(same(incremental,fresh),'resize visual parity '+fixture.type+(fixture.opt?.composition?' Builder':''));report.coverage.push(fixture.type);
 }
 const rd={...Rows.defaultDesign(),kind:'row',guides:{v:[],h:[]}};ed=await mount(rd);nodes=els();p=down(nodes[0],true);move(p,10,2);up();await settle();const rowPreview=document.getElementById('e-preview').textContent;renderEditor();await settle();check(document.getElementById('e-preview').textContent===rowPreview,'row preview refreshes after resizing');
 WidgetView.fit=originalFit;removeEventListener('error',onError);check(!errors.length,'no renderer errors: '+errors.join('; '));
-await mount({...base,ratioW:1000,ratioH:1180,widgets:[...base.widgets,{...Widgets.newWidget('racechart',0,650,40),w:320,h:220},{...Widgets.newWidget('textlane',0,650,280),w:320,h:220,opt:{composition:WidgetCompose.template('lane')}}].map((w,i)=>({...w,x:20+i%2*490,y:20+Math.floor(i/2)*380,w:470,h:350}))});
-state.editing.chartDesigns=[{...ChartWidgets.clean({name:'Lap trend'}),id:'qa'}];state.editing.draft.widgets[4].opt={chartDesign:'qa'};renderEditor();await settle();
+await mount({...base,ratioW:1000,ratioH:1180,widgets:[...base.widgets,{...Widgets.newWidget('racechart',0,650,40),w:320,h:220},{...Widgets.newWidget('textlane',0,650,280),w:320,h:220,opt:{composition:WidgetCompose.freeTemplate('timecard')}}].map((w,i)=>({...w,x:20+i%2*490,y:20+Math.floor(i/2)*380,w:470,h:350}))});
+state.editing.chartDesigns=[{...ChartWidgets.clean({name:'QA'}),id:'qa'}];state.editing.draft.widgets[4].opt={chartDesign:'qa'};renderEditor();await settle();
 return report;

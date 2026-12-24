@@ -29,8 +29,9 @@ Supported content:
 - Rulebooks, classes and stages.
 - Image sets containing embedded PNG, JPEG, WebP or GIF images.
 - Audio sets with speech text and embedded MP3, WAV, OGG, WebM or MP4 audio.
-<!-- after-lap-engine: contentpacks.ts still accepts the fuel, penalty, damage, tyre and weather presets of the lap race; a rally uses none of them -->
 - App colour palettes: background, panels, text, quiet text, lines and accent.
+
+A pack may hold presets that Rally does not have, such as the fuel or tyre rules of SlotForge Timing. Those are left out and the page names them; the rest of the pack comes in.
 
 Only distribute media and content you have permission to share. The pack's licence field describes its sharing terms; it does not grant rights to other people's material.
 

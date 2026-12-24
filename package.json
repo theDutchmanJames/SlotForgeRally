@@ -95,6 +95,7 @@
     "test:rally-editor:electron": "node tools/node-ts.cts --electron tools/qa/rally-editor-electron.cts",
     "test:rally-storage:electron": "node tools/node-ts.cts --electron tools/qa/rally-storage-electron.cts",
     "test:rally-widgets:electron": "node tools/node-ts.cts --electron tools/qa/rally-widgets-electron.cts",
+    "test:layout-gestures:electron": "node tools/node-ts.cts --electron tools/qa/layout-gestures-electron.cts",
     "test:widget-options:electron": "node tools/node-ts.cts --electron tools/qa/widget-options-electron.cts",
     "test:widget-preview-charts:electron": "node tools/node-ts.cts --electron tools/qa/widget-preview-charts-electron.cts",
     "test:sqlite-copy:electron": "node tools/node-ts.cts --electron tools/qa/sqlite-copy-electron.cts",

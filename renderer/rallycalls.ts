@@ -1,5 +1,5 @@
 // The commentary of a rally (SlotForge Rally): which calls there are, and when each is said. The words, the voice, the recordings and the queue are those of
-// an Audio Set (sound.ts, announcer.ts): the rally calls are put first in its list. A commentator hears the notices of the hall (hear) and looks at the
+// an Audio Set (sound.ts, announcer.ts). A commentator hears the notices of the hall (hear) and looks at the
 // rally frame (look) for what no notice says: a split, a new leader, a closed stage, the final results. With several stages at work a call says its stage,
 // waits its turn, and is held while the lights of any stage count down. Each stage can have a speaker of its own, for sounds, recordings and the
 // computer voice (voicefile.ts).
@@ -11,109 +11,20 @@ const RallyCallsLib = (function (root: any) {
   type Frame = SF.RallyFrame;
   type Vars = Record<string, string | number>;
   type Step = Omit<SF.AudioSampleStep, 'vars'> & { vars: Vars };
-  type Call = { id: string; group: string; label: string; vars: string[]; lines: string[]; defaultOn: boolean };
+  const CALLS: readonly { id: string; lines: string[]; defaultOn: boolean }[] = Ann().CALLS;
 
-  const CAR = ['stage', 'stagename', 'no', 'driver', 'name', 'nickname', 'team', 'car', 'class'],
-    STAGE = ['stage', 'stagename', 'group'],
-    TIME = [...CAR, 'time', 'position', 'classposition', 'gap'];
-  const c = (id: string, group: string, label: string, vars: string[], lines: string[], defaultOn = true): Call => ({ id, group, label, vars, lines, defaultOn }); // prettier-ignore
-  const START = 'Rally: car and start',
-    RUN = 'Rally: on the stage',
-    RESULT = 'Rally: stage result',
-    HALL = 'Rally: standings and groups',
-    END = 'Rally: results',
-    GAME = 'Rally: game systems';
-  const CALLS: Call[] = [
-    c('rcall', START, 'A car is called to the line', CAR, ['Car {no}, {driver}, to the line of stage {stage}, {stagename}.', 'Stage {stage}, {stagename}: car {no}, {driver}, please.']), // prettier-ignore
-    c('rcallagain', START, 'The car is called again', CAR, ['Last call for car {no}, {driver}: stage {stage}, {stagename}.']),
-    c('rnext', START, 'The car after it may get ready', CAR, ['Car {no}, {driver}, get ready for stage {stage}.'], false),
-    c('rpractice', START, 'The practice laps begin', CAR, ['Car {no}, practice.'], false),
-    c('rready', START, 'The practice laps are done, the car stands ready', CAR, ['Car {no} is ready.'], false),
-    c('rgo', START, 'Green: the car may go', CAR, ['Go!'], false),
-    c('rjump', START, 'A jump start', CAR, ['Jump start, car {no}.']),
-    c('rsplit', RUN, 'A split or a lap, with the gap to the best', [...CAR, 'split', 'gap'], ['{split}: {gap}.'], false),
-    c('rlastlap', RUN, 'The last lap of the run', CAR, ['Last lap for {driver}.'], false),
-    c('rmaxwarn', RUN, 'The max time is near', [...CAR, 'seconds'], ['{driver}, {seconds} seconds left.']),
-    c('rmaxtime', RUN, 'The max time is reached', CAR, ['Max time for car {no}, {driver}.']),
-    c('rdnf', RUN, 'The car does not finish', CAR, ['Car {no}, {driver}, does not finish this stage.']),
-    c('rrerun', RUN, 'The run is void: the car runs again', CAR, ['Car {no} runs the stage again.']),
-    c('rmarshal', RUN, 'The marshal stopped the car', CAR, ['The marshal has stopped the car.'], false),
-    c('rtime', RESULT, 'A stage time with its place', TIME, ['{driver}, {time}, place {position}.', 'Car {no} {time}, place {position} on the stage.']), // prettier-ignore
-    c('rclassbest', RESULT, 'Fastest in class', TIME, ['{driver}, {time}, fastest in {class}.']),
-    c('rpb', RESULT, 'A personal best', TIME, ['{driver}, {time}, a personal best.']),
-    c('rstagebest', RESULT, 'The best time of the event on the stage', TIME, ['Stage best for {driver}: {time}.', '{driver} is fastest on this stage: {time}.']), // prettier-ignore
-    c('rrecord', RESULT, 'A stage record', TIME, ['A new stage record! {driver}, {time}.']),
-    c('rcorrected', RESULT, 'A time was corrected', TIME, ['Correction: car {no}, {driver}, {time}.'], false),
-    c('rleader', HALL, 'A new leader of the rally', ['no', 'driver', 'name', 'nickname', 'car', 'class', 'total', 'gap'], ['{driver} leads the rally, {gap} ahead.', 'New leader: {driver}.']), // prettier-ignore
-    c('rclassleader', HALL, 'A new leader of a class', ['no', 'driver', 'name', 'nickname', 'car', 'class', 'total', 'gap'], ['{driver} leads {class}.'], false), // prettier-ignore
-    c('rstandings', HALL, 'The standings (the Announce button)', ['standings'], ['{standings}']),
-    c('rslot', HALL, 'The groups go to their next stage', ['slot', 'groups'], ['Slot {slot}. {groups}.']),
-    c('rlate', HALL, 'A group is late', [...STAGE, 'minutes'], ['Group {group} is {minutes} minutes late on stage {stage}.'], false),
-    c('rclosed', HALL, 'A stage is closed', STAGE, ['Stage {stage}, {stagename}, is closed.']),
-    c('rdone', END, 'All runs are done, the results are provisional', ['event'], ['All stages are run. The results are provisional.']),
-    c('rfinal', END, 'The results are final, with the winner', ['event', 'driver', 'name', 'nickname', 'car', 'class', 'total'], ['The results are final. {driver} wins {event}.']), // prettier-ignore
-    c('rpodium', END, 'The first three', ['first', 'second', 'third'], ['Third, {third}. Second, {second}. And the winner, {first}!']),
-    c('rclasswinner', END, 'The winner of each class', ['driver', 'name', 'nickname', 'car', 'class', 'total'], ['{class}: {driver}.']),
-    c('rpuncture', GAME, 'A car had a puncture', CAR, ['Puncture for car {no}!', '{driver} had a puncture.']),
-    c('rbroken', GAME, 'A part broke: the car is out', [...CAR, 'part'], ['Car {no}, {driver}, is out with a broken {part}.']),
-    c('rdamage', GAME, 'A car has new damage', [...CAR, 'part'], ['Damage to the {part} of car {no}.'], false),
-    c('rdry', GAME, 'A car ran out of fuel', CAR, ['Car {no}, {driver}, has run out of fuel.']),
-    c('rservice', GAME, 'A car goes into service', CAR, ['Car {no} into service.'], false),
-    c('rservicelate', GAME, 'A car comes out of service late', [...CAR, 'minutes'], ['Car {no} out of service, {minutes} minutes late.']),
-    c(
-      'rweather',
-      GAME,
-      'The weather on a stage changed',
-      ['stage', 'stagename', 'weather'],
-      ['{weather} on stage {stage}, {stagename}.'],
-      false
-    ),
-    c('rforecast', GAME, 'Other weather is coming', ['stage', 'stagename', 'weather'], ['{weather} is coming on stage {stage}.']),
-    c('rboardlost', 'Timing hardware', 'A timing board is lost', ['stages'], ['The timing of stage {stages} is lost.']),
-    c('rboardback', 'Timing hardware', 'A timing board is back', ['stages'], ['The timing of stage {stages} is back.'])
-  ];
   const IDS = new Set(CALLS.map(x => x.id));
   // said even when the queue is full, and not dropped when it had to wait
   const IMPORTANT = new Set(['rmaxtime', 'rrerun', 'rfinal', 'rpodium', 'rclasswinner', 'rdone', 'rslot', 'rboardlost']);
   // of one finish only the best news is said; when that call is off, the next one down
   const NEWS = ['rrecord', 'rstagebest', 'rclassbest', 'rpb', 'rtime'];
 
-  const VARS: Record<string, [string, string | number]> = {
-    stage: ['The number of the stage', 3],
-    stagename: ['The name of the stage', 'Twin Ridge'],
-    no: ['The car number', 12],
-    split: ['The split or lap that was passed', 'Split 2'],
-    seconds: ['Seconds left until the max time', 20],
-    standings: ['The first three with their gaps, as a sentence', 'Leader, car 3, Pieter Jansen. Car 7, Lotte Visser, 0.71 behind'],
-    slot: ['The rotation slot', 4],
-    groups: ['Which group goes to which stage', 'Group A to stage 4, Snow Pass. Group B to stage 5, Harbour Sprint'],
-    minutes: ['Minutes late', 4],
-    event: ['The name of the event', 'Winter Stages'],
-    total: ['The total time of the rally', '1 minute 59.79'],
-    first: ['The winner', 'Pieter Jansen'],
-    second: ['The second', 'Lotte Visser'],
-    third: ['The third', 'Jeroen Bakker'],
-    group: ['The group', 'B'],
-    class: ['The class', 'Modern'],
-    part: ['The part of the car', 'gearbox'],
-    weather: ['The weather, as a word', 'Rain'],
-    stages: ['The stages of the timing board', '1 and 2']
-  };
-
   // ---- the presets ----
-  const PRESETS: [string, string][] = [
-    ['Quiet club night', 'Who is called, stage bests, max times, the rotation and the results. Room to talk.'],
-    ['Full commentary', 'Every split, time, leader and class. Calls wait their turn, so stages never talk over each other.'],
-    ['Stage-side only', 'Only what the cars at a stage must hear: calls, jump starts, max time, re-runs.']
-  ];
+  // (their names and words are in audiobooth.ts)
   const QUIET = ['rcall', 'rcallagain', 'rjump', 'rmaxtime', 'rrerun', 'rclassbest', 'rstagebest', 'rrecord', 'rleader', 'rstandings', 'rslot', 'rclosed', 'rdone', 'rfinal', 'rpodium', 'rclasswinner', 'rpuncture', 'rbroken', 'rdry', 'rservicelate', 'rforecast', 'rboardlost', 'rboardback']; // prettier-ignore
   const SIDE = ['rcall', 'rcallagain', 'rready', 'rjump', 'rmaxwarn', 'rmaxtime', 'rdnf', 'rrerun', 'rmarshal'];
-  // (the setup guide's names of before stand for the nearest one)
-  const OLD: Record<string, string> = { Essential: 'Stage-side only', Club: 'Quiet club night', Broadcast: 'Full commentary' };
-  const presetOf = (name: string) => OLD[name] || name;
   const isOn = (name: string, id: string) => {
-    const p = presetOf(name);
-    return p === 'Full commentary' ? id !== 'rgo' : (p === 'Stage-side only' ? SIDE : QUIET).includes(id);
+    return name === 'Full commentary' ? id !== 'rgo' : (name === 'Stage-side only' ? SIDE : QUIET).includes(id);
   };
   /** the rally calls of a set as a preset has them; its own sentences and recordings stay (sound.ts profile asks this) */
   function applyPreset(calls: Record<string, { on?: boolean }>, name: string) {
@@ -497,22 +408,6 @@ const RallyCallsLib = (function (root: any) {
     ];
   }
 
-  // ---- the lists of the Audio Set ----
-  let done = false;
-  /** puts the rally calls first in the list of every Audio Set; the calls of a lap race stay at the end for old sets */
-  function register(A: any, booth?: any) {
-    // any: Announcer and AudioBooth (their lists are changed in place)
-    if (done || !A?.CALLS) return;
-    done = true;
-    A.CALLS.forEach((x: Call & { lap?: boolean }) => Object.assign(x, { group: 'Lap race: ' + x.group, lap: true }));
-    A.CALLS.unshift(...CALLS);
-    for (const [k, [words, sampleText]] of Object.entries(VARS)) {
-      A.VARS[k] = words;
-      A.SAMPLE[k] = sampleText;
-    }
-    booth?.PRESETS.splice(0, booth.PRESETS.length, ...PRESETS);
-  }
-
   // ---- the settings in the Commentary Booth ----
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, x => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<string, string>)[x]); // prettier-ignore
   function settingsHtml(set: unknown, outs: { id: string; label: string }[], stages = 8): string {
@@ -543,10 +438,9 @@ const RallyCallsLib = (function (root: any) {
     return true;
   }
 
-  const api = { CALLS, IDS, IMPORTANT, VARS, PRESETS, presetOf, isOn, applyPreset, clean, defaultSet, create, sample, register, registered: () => done, settingsHtml, change }; // prettier-ignore
+  const api = { CALLS, IDS, IMPORTANT, isOn, applyPreset, clean, defaultSet, create, sample, settingsHtml, change };
   root.RallyCalls = api;
   if (node) module!.exports = api;
-  else register(root.Announcer, root.AudioBooth);
   return api;
 })(typeof window !== 'undefined' ? window : globalThis);
 declare var RallyCalls: typeof RallyCallsLib;

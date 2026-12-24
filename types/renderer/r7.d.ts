@@ -135,7 +135,7 @@ declare namespace SF {
     at: number;
     id: string;
     title: string;
-    vars: Record<string, string>;
+    vars: Record<string, string | number>;
     off?: boolean;
     text?: string;
   }

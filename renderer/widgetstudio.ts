@@ -374,7 +374,7 @@ const WidgetStudio = (() => {
       cls: 'wc-pitboard',
       back: 'Widgets',
       backId: 'wc-back',
-      eyebrow: 'Canvas widget · ' + (d.type === 'textrace' ? 'the whole race' : 'one driver'),
+      eyebrow: 'Canvas widget · ' + (d.type === 'textrace' ? 'the whole rally' : 'one car'),
       name: `<input type="text" class="pb-name" id="wc-name" maxlength="60" value="${E(d.name)}" aria-label="Name">`,
       msgId: 'wc-status',
       undoId: 'wc-undo',
@@ -387,8 +387,8 @@ const WidgetStudio = (() => {
           `<span class="pb-select">${choice(
             'id="wc-scope"',
             [
-              ['textlane', 'One driver / lane'],
-              ['textrace', 'The whole race']
+              ['textlane', 'One car'],
+              ['textrace', 'The whole rally']
             ],
             d.type
           )}</span>`
@@ -887,8 +887,8 @@ const WidgetStudio = (() => {
             id: 'b' + Date.now(),
             key: ['bar', 'ring', 'gauge'].includes(b.dataset.addBlock)
               ? scope === 'lane'
-                ? 'fuelpct'
-                : 'lapsleft'
+                ? 'lap'
+                : 'runs'
               : scope === 'lane'
                 ? 'name'
                 : 'clock',
@@ -975,9 +975,9 @@ const WidgetStudio = (() => {
           match: 'all',
           conditions: [
             {
-              key: scope === 'lane' ? 'fuelpct' : 'flag',
+              key: scope === 'lane' ? 'position' : 'runsleft',
               op: 'eq',
-              value: scope === 'lane' ? '20' : 'Red flag'
+              value: scope === 'lane' ? '1' : '0'
             }
           ],
           action: 'hide',
@@ -1086,14 +1086,15 @@ const WidgetStudio = (() => {
     // any: the widget's draft (wbEd.draft, read by key)
     const scope = d.type === 'textrace' ? 'race' : 'lane',
       keys = new Set(C.catalog(scope).map(x => x.key)),
-      errors = [];
+      errors = [],
+      whom = scope === 'race' ? 'the whole rally' : 'one car';
     for (const n of allNodes(d.composition.root)) {
-      if (['value', 'bar', 'ring', 'gauge'].includes(n.kind) && !keys.has(n.key)) errors.push('choose a value available for ' + scope);
+      if (['value', 'bar', 'ring', 'gauge'].includes(n.kind) && !keys.has(n.key)) errors.push('choose a value for ' + whom);
       if (['bar', 'ring', 'gauge'].includes(n.kind) && C.catalog(scope).find(x => x.key === n.key)?.type !== 'number')
         errors.push('meters require a numeric value');
       if (['bar', 'ring', 'gauge'].includes(n.kind) && n.max <= n.min) errors.push('meter maximum must exceed minimum');
       if (n.kind === 'component' && !C.components(scope).some((x: { type: string }) => x.type === n.component))
-        errors.push('choose a component available for ' + scope);
+        errors.push('choose a widget for ' + whom);
       for (const m of n.text.matchAll(/\{(\w+)\}/g)) if (!keys.has(m[1])) errors.push('unknown value ' + m[1]);
       for (const r of n.rules) {
         if (!r.conditions.length) errors.push('each rule needs a condition');

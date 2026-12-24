@@ -229,15 +229,6 @@ const DevicesLib = (function (root: any) {
         }
     }
 
-    // ---- the lap race, until it goes (WP10) ----
-    // the one interface that counts its laps: the choice that was made for it, else what times the track as a stage
-    function lapSource(settings: SF.Settings | null | undefined, trackId?: string | null): string {
-      const H: typeof HardwareLib = root.Hardware || require!('./hardware.js'),
-        s = settings || {},
-        of = !s.timingHw && trackId ? s.stageSources?.[trackId]?.device : '';
-      return of === 'trackmate' || of === 'ds' ? of : H.timingChosen(s);
-    }
-
     return {
       register,
       unregister,
@@ -261,8 +252,7 @@ const DevicesLib = (function (root: any) {
       claimedBy,
       claims,
       portFor,
-      autoConnect,
-      lapSource
+      autoConnect
     };
   }
 

@@ -313,6 +313,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'audiocalls.js',
   'announcer.js',
   'sound.js',
+  'rallycalls.js',
   'timing.js',
   'rows.js',
   'richtext.js',
@@ -3835,27 +3836,27 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     'a new audio set shows voice settings and every call with default sentences',
     ['au-name', 'au-voice', 'au-rate', 'au-by', 'au-save'].every(i => E('setupbox').innerHTML.includes('id="' + i + '"')) &&
-      ['Before the start: said when Start is pressed', 'A new leader', 'Fastest lap of the race', 'Yellow flag', 'The winner'].every(t =>
+      ['A car is called to the line', 'A new leader of the rally', 'A stage record', 'A stage is closed', 'The first three'].every(t =>
         E('setupbox').innerHTML.includes(t)
       ) &&
-      E('setupbox').innerHTML.includes('takes the lead')
+      E('setupbox').innerHTML.includes('leads the rally')
   );
   say(
     'the audio page lists every variable with what it says, an example and where it is used',
     [
-      '{percent}',
-      '{left}',
-      '{penalty}',
-      '{lap}',
-      '{laps}',
-      '{other}',
+      '{no}',
+      '{stagename}',
+      '{callsign}',
+      '{gap}',
+      '{total}',
+      '{standings}',
       'Minimum time between calls',
-      'The race distance reached, in percent'
+      'Seconds left until the max time'
     ].every(t => E('setupbox').innerHTML.includes(t)) && E('setupbox').innerHTML.includes('audhelp')
   );
-  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'newleader' } }) } });
-  say('a sentence can be added to a call', (E('setupbox').innerHTML.match(/data-text="newleader:/g) || []).length === 4);
-  E('setupbox').oninput({ target: { dataset: { text: 'newleader:3' }, value: 'Watch out, {driver} leads!' } });
+  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rleader' } }) } });
+  say('a sentence can be added to a call', (E('setupbox').innerHTML.match(/data-text="rleader:/g) || []).length === 3);
+  E('setupbox').oninput({ target: { dataset: { text: 'rleader:2' }, value: 'Watch out, {driver} leads!' } });
   say(
     'the Voice choice has a tooltip that tells how to install more voices in Windows 11 and Windows 10',
     (E('setupbox').innerHTML.match(/title="To add more voices[^"]*Manage voices &gt; Add voices[^"]*Text-to-speech option[^"]*"/g) || [])
@@ -3963,39 +3964,27 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       all = () => (html().match(/<details class="audgroup"/g) || []).length;
     say(
       'the calls are in folders, one per group, all closed to start, each saying how many of its calls are on (the calls that talk a lot are off in the default set)',
-      all() === run('new Set(Announcer.CALLS.map(c=>c.group)).size') &&
+      all() === 7 &&
         openCount() === 0 &&
-        html().includes('<strong>Car Failures</strong> <span class="muted">7 of 7 calls on</span>') &&
-        html().includes('<strong>Tyre wear</strong> <span class="muted">6 of 6 calls on</span>') &&
-        html().includes('<strong>Damage</strong> <span class="muted">7 of 8 calls on</span>') &&
-        html().includes('<strong>Weather</strong> <span class="muted">8 of 8 calls on</span>') &&
-        html().includes('<strong>Start</strong> <span class="muted">7 of 7 calls on</span>') &&
-        html().includes('<strong>Flags</strong> <span class="muted">5 of 7 calls on</span>') &&
-        html().includes('<strong>Safety</strong> <span class="muted">0 of 4 calls on</span>') &&
-        html().includes('<strong>Laps and records</strong> <span class="muted">3 of 5 calls on</span>') &&
-        html().includes('<strong>Pit and fuel</strong> <span class="muted">4 of 6 calls on</span>') &&
-        html().includes('<strong>Penalties</strong> <span class="muted">3 of 6 calls on</span>')
-    );
-    say(
-      '...and the folders of the talkative calls say how many are off in a new set (Race progress 8 of 10, Gaps and battles 0 of 3)',
-      html().includes('<strong>Race progress</strong> <span class="muted">8 of 10 calls on</span>') &&
-        html().includes('<strong>Gaps and battles</strong> <span class="muted">0 of 3 calls on</span>') &&
-        html().includes('<strong>Positions</strong> <span class="muted">2 of 2 calls on</span>')
+        html().includes('<strong>Rally: car and start</strong> <span class="muted">3 of 7 calls on</span>') &&
+        html().includes('<strong>Rally: on the stage</strong> <span class="muted">4 of 7 calls on</span>') &&
+        html().includes('<strong>Rally: stage result</strong> <span class="muted">5 of 6 calls on</span>') &&
+        html().includes('<strong>Timing hardware</strong> <span class="muted">2 of 2 calls on</span>')
     );
     say(
       'every call sits inside its folder (the folder holds the fieldsets)',
       (html().match(/class="audcall"/g) || []).length === run('Announcer.CALLS.length') &&
-        run('Announcer.CALLS.length') === 109 &&
+        run('Announcer.CALLS.length') === 40 &&
         html().indexOf('<details class="audgroup"') < html().indexOf('class="audcall"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
     say('Open all folders opens every folder', openCount() === run('new Set(Announcer.CALLS.map(c=>c.group)).size'));
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'newleader' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rleader' } }) } });
     say(
       '...and they stay open when the page redraws (a sentence was added)',
       openCount() === run('new Set(Announcer.CALLS.map(c=>c.group)).size')
     );
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'newleader:4' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'rleader:4' } }) } });
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '0' } }) } });
     say('Close all folders closes them again', openCount() === 0 && all() === run('new Set(Announcer.CALLS.map(c=>c.group)).size'));
   }
@@ -4061,250 +4050,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       ) && rule(/\.fgtools\{display:flex/)
     );
     say('the names of the variables in the help table do not break in two', rule(/\.audhelp td:first-child\{white-space:nowrap\}/));
-    ctx.__keepFile = run('audEd.draft.calls.yellowflag.lines[0].file');
-    run("audEd.draft.calls.yellowflag.lines[0].file='data:audio/mp3;base64,AAAA'");
+    ctx.__keepFile = run('audEd.draft.calls.rclosed.lines[0].file');
+    run("audEd.draft.calls.rclosed.lines[0].file='data:audio/mp3;base64,AAAA'");
     run("renderAudioSetEditor(document.getElementById('setupbox'))");
     const withFile = E('setupbox').innerHTML,
-      line = withFile.slice(withFile.indexOf('data-text="yellowflag:0"')),
+      line = withFile.slice(withFile.indexOf('data-text="rclosed:0"')),
       cell = line.slice(line.indexOf('<span class="audfile">'), line.indexOf('</span>', line.indexOf('data-nofile')) + 7);
     say(
       'a sentence with a sound file keeps the Remove file button in the same column',
-      cell.includes('sound file') && cell.includes('data-nofile="yellowflag:0"') && !cell.includes('type="file"')
+      cell.includes('sound file') && cell.includes('data-nofile="rclosed:0"') && !cell.includes('type="file"')
     );
-    run(`audEd.draft.calls.yellowflag.lines[0].file=${JSON.stringify(ctx.__keepFile || '')}`);
+    run(`audEd.draft.calls.rclosed.lines[0].file=${JSON.stringify(ctx.__keepFile || '')}`);
     run("renderAudioSetEditor(document.getElementById('setupbox'))");
-  }
-  say('the race distance call has a field for the distances (50 by default)', E('setupbox').innerHTML.includes('id="au-dist" value="50"'));
-  E('au-dist').onchange({ target: { value: '25, 50, 75' } });
-  {
-    const h = E('setupbox').innerHTML,
-      from = h.indexOf('data-group="Start"'),
-      pre = h.slice(h.indexOf('Before the start', from), h.indexOf('Light 1 comes on', from)); // (the variables table above the folders names the call too)
-    say(
-      'the pre-race call comes first in the Start folder, says what it does, and has a pause field (1 second by default)',
-      from > 0 &&
-        h.indexOf('Before the start', from) > from &&
-        h.indexOf('Before the start', from) < h.indexOf('Light 1 comes on', from) &&
-        pre.includes('Drivers, get ready. The race is about to start!') &&
-        pre.includes('The start lights wait until it has been said') &&
-        pre.includes('id="au-pause" min="0" max="10" step="0.5" value="1"') &&
-        !h.includes('Start lights begin')
-    );
-    const t = (v: string) => {
-      const x: BValueEvent = { target: { value: v } };
-      E('au-pause').onchange(x);
-      return [run('audEd.draft.preDelay'), x.target.value];
-    };
-    say(
-      'the pause is kept between 0 and 10 seconds, and a wrong entry becomes 1',
-      t('99')[0] === 10 &&
-        t('-3')[0] === 0 &&
-        t('')[0] === 1 &&
-        t('abc')[0] === 1 &&
-        t('0')[0] === 0 &&
-        t('2.5')[0] === 2.5 &&
-        t('4')[1] === 4 &&
-        (t('2.5'), true)
-    );
-  }
-  {
-    const h = E('setupbox').innerHTML,
-      at = (k: string) => h.indexOf(k),
-      grp = (g: string) => at(`data-group="${g}"`),
-      checked = (id: string) => new RegExp(`data-on="${id}" checked`).test(h);
-    say(
-      'two new folders, Race progress and Gaps and battles, come after Positions and before Laps and records',
-      grp('Positions') < grp('Race progress') &&
-        grp('Race progress') < grp('Gaps and battles') &&
-        grp('Gaps and battles') < grp('Laps and records')
-    );
-    say(
-      '...with their calls: laps to go, minutes to go, the distance call, last lap (leader and others), next heat, heat finished; closing in, battle, lapped',
-      ['lapstogo', 'timetogo', 'distance', 'lastlap', 'lastlapother', 'nextheat', 'heatend'].every(
-        id => at(`data-on="${id}"`) > grp('Race progress') && at(`data-on="${id}"`) < grp('Gaps and battles')
-      ) &&
-        ['closing', 'battle', 'lapped'].every(
-          id => at(`data-on="${id}"`) > grp('Gaps and battles') && at(`data-on="${id}"`) < grp('Laps and records')
-        )
-    );
-    say(
-      'a new set has the talkative calls off (another driver on the last lap, closing in, battle, lapped) and the other new calls on',
-      ['lastlapother', 'closing', 'battle', 'lapped'].every(id => at(`data-on="${id}"`) > 0 && !checked(id)) &&
-        ['lapstogo', 'timetogo', 'nextheat', 'heatend', 'lastlap', 'distance'].every(checked)
-    );
-    say(
-      'laps to go has a field for the laps (3 by default) in its own call, and minutes to go one for the minutes (1)',
-      (h.match(/id="au-lapsgo" value="3"/g) || []).length === 1 &&
-        (h.match(/id="au-mingo" value="1"/g) || []).length === 1 &&
-        at('id="au-lapsgo"') > at('data-on="lapstogo"') &&
-        at('id="au-lapsgo"') < at('data-on="timetogo"') &&
-        at('id="au-mingo"') > at('data-on="timetogo"') &&
-        at('id="au-mingo"') < at('data-on="distance"')
-    );
-    say(
-      'closing in has the gap field (1 second, 0.1 to 30), and the battle call the laps field (3, 2 to 20), each in its own call',
-      h.includes('id="au-closegap" min="0.1" max="30" step="0.1" value="1"') &&
-        h.includes('id="au-battlelaps" min="2" max="20" step="1" value="3"') &&
-        at('id="au-closegap"') > at('data-on="closing"') &&
-        at('id="au-closegap"') < at('data-on="battle"') &&
-        at('id="au-battlelaps"') > at('data-on="battle"') &&
-        at('id="au-battlelaps"') < at('data-on="lapped"')
-    );
-    say(
-      '...each call lists the variables it can use',
-      [
-        'lapstogo:{left}',
-        'timetogo:{left}',
-        'closing:{gap}',
-        'lapped:{lapsdown}',
-        'nextheat:{heat}',
-        'heatend:{heats}',
-        'prerace:{track}'
-      ].every(x => {
-        const [id, v] = x.split(':');
-        const from = at(`data-on="${id}"`);
-        return h.slice(from, from + 6000).includes('You can use') && h.slice(from, h.indexOf('</fieldset>', from)).includes(v);
-      })
-    );
-    E('au-lapsgo').onchange({ target: { value: ' 5, 2 ' } });
-    E('au-mingo').onchange({ target: { value: '2, 1' } });
-    const gap = (v: string) => {
-      const x: BValueEvent = { target: { value: v } };
-      E('au-closegap').onchange(x);
-      return [run('audEd.draft.closeGap'), x.target.value];
-    };
-    const bl = (v: string) => {
-      const x: BValueEvent = { target: { value: v } };
-      E('au-battlelaps').onchange(x);
-      return [run('audEd.draft.battleLaps'), x.target.value];
-    };
-    say(
-      'the laps and minutes are kept as typed (trimmed), to be read when the race starts',
-      run('audEd.draft.lapsToGo') === '5, 2' && run('audEd.draft.minutesToGo') === '2, 1'
-    );
-    say(
-      'the gap is kept between 0.1 and 30 seconds, and a wrong entry becomes 1',
-      gap('99')[0] === 30 && gap('0')[0] === 0.1 && gap('')[0] === 1 && gap('abc')[0] === 1 && gap('1.5')[0] === 1.5 && gap('2')[1] === 2
-    );
-    say(
-      'the laps of a battle are whole numbers from 2 to 20, and a wrong entry becomes 3',
-      bl('25')[0] === 20 &&
-        bl('1')[0] === 2 &&
-        bl('')[0] === 3 &&
-        bl('x')[0] === 3 &&
-        bl('4')[0] === 4 &&
-        bl('2.6')[0] === 3 &&
-        bl('5')[1] === 5
-    );
-    gap('1.5');
-    bl('4');
-  }
-  {
-    const h = E('setupbox').innerHTML,
-      at = (k: string) => h.indexOf(k),
-      grp = (g: string) => at(`data-group="${g}"`),
-      checked = (id: string) => new RegExp(`data-on="${id}" checked`).test(h);
-    const fresh = [
-      'firstlap',
-      'nearrecord',
-      'fuelhalf',
-      'refuelled',
-      'penaltyserved',
-      'penaltyforgiven',
-      'penaltytime',
-      'lanecall',
-      'nolap',
-      'trackmatelost',
-      'trackmateback'
-    ];
-    say(
-      'a new Safety folder comes after Flags and before Finish, with the call from a lane, no lap for a while, and the Trackmate lost and back',
-      grp('Flags') < grp('Safety') &&
-        grp('Safety') < grp('Finish') &&
-        ['lanecall', 'nolap', 'trackmatelost', 'trackmateback'].every(
-          id => at(`data-on="${id}"`) > grp('Safety') && at(`data-on="${id}"`) < grp('Finish')
-        )
-    );
-    say(
-      '...and the other new calls sit in their folders: laps and records, pit and fuel, penalties',
-      (
-        [
-          ['firstlap', 'Laps and records', 'Pit and fuel'],
-          ['nearrecord', 'Laps and records', 'Pit and fuel'],
-          ['fuelhalf', 'Pit and fuel', 'Penalties'],
-          ['refuelled', 'Pit and fuel', 'Penalties'],
-          ['penaltyserved', 'Penalties', 'Flags'],
-          ['penaltyforgiven', 'Penalties', 'Flags'],
-          ['penaltytime', 'Penalties', 'Flags']
-        ] as [string, string, string | null][]
-      ).every(([id, from, to]) => at(`data-on="${id}"`) > grp(from) && (!to || at(`data-on="${id}"`) < grp(to)))
-    );
-    say(
-      'all 11 new calls are off in a new set',
-      fresh.every(id => at(`data-on="${id}"`) > 0 && !checked(id))
-    );
-    say(
-      'close to the record has a field (0.1 seconds, 0.01 to 5) in its own call, and no lap a field (30 seconds, 5 to 600) in its own call',
-      h.includes('id="au-nearrecord" min="0.01" max="5" step="0.01" value="0.1"') &&
-        h.includes('id="au-nolap" min="5" max="600" step="1" value="30"') &&
-        at('id="au-nearrecord"') > at('data-on="nearrecord"') &&
-        at('id="au-nearrecord"') < at('data-on="fuelhalf"') &&
-        at('id="au-nolap"') > at('data-on="nolap"') &&
-        at('id="au-nolap"') < at('data-on="trackmatelost"')
-    );
-    say(
-      '...the variables of the new calls are listed under them',
-      [
-        'firstlap:{time}',
-        'nearrecord:{off}',
-        'fuelhalf:{fuel}',
-        'refuelled:{refuelled}',
-        'penaltyserved:{penalty}',
-        'penaltytime:{added}',
-        'lanecall:{lane}',
-        'nolap:{seconds}',
-        'pitout:{pit}',
-        'trackrecord:{improved}',
-        'personalbest:{record}'
-      ].every(x => {
-        const [id, v] = x.split(':');
-        const from = at(`data-on="${id}"`);
-        return h.slice(from, h.indexOf('</fieldset>', from)).includes(v);
-      })
-    );
-    say(
-      'variable help names compatible calls and keeps legacy values',
-      ['gapahead', 'record', 'improved', 'off', 'pit', 'refuelled', 'added'].every(v => h.includes('<code>{' + v + '}</code>')) &&
-        h.includes('New leader') &&
-        h.includes('Track record') &&
-        !h.includes('Every call about a driver')
-    );
-    const nr = (v: string) => {
-      const x: BValueEvent = { target: { value: v } };
-      E('au-nearrecord').onchange(x);
-      return [run('audEd.draft.nearRecord'), x.target.value];
-    };
-    const nl = (v: string) => {
-      const x: BValueEvent = { target: { value: v } };
-      E('au-nolap').onchange(x);
-      return [run('audEd.draft.noLapSeconds'), x.target.value];
-    };
-    say(
-      'the distance to the record is kept between 0.01 and 5 seconds, and a wrong entry becomes 0.1',
-      nr('99')[0] === 5 && nr('0')[0] === 0.01 && nr('')[0] === 0.1 && nr('abc')[0] === 0.1 && nr('0.25')[0] === 0.25 && nr('2')[1] === 2
-    );
-    say(
-      'the time without a lap is whole seconds from 5 to 600, and a wrong entry becomes 30',
-      nl('9999')[0] === 600 &&
-        nl('1')[0] === 5 &&
-        nl('')[0] === 30 &&
-        nl('x')[0] === 30 &&
-        nl('45')[0] === 45 &&
-        nl('12.6')[0] === 13 &&
-        nl('60')[1] === 60
-    );
-    nr('0.25');
-    nl('45');
   }
   // ---------- 0.89.0: the Only if box of a sentence, and the wait of a call ----------
   store.drivers = [
@@ -4325,53 +4082,52 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('setupbox').onchange({ target: { dataset: { cond: k, line: `${id}:${n}` }, value: v } });
     say(
       'a call about a driver has an Only if box under every sentence, with the driver, the top and the gap (and the lap time where a time is said)',
-      ['newleader', 'overtake', 'pitin', 'fastestlap'].every(
+      ['rleader', 'rdnf', 'rservice', 'rtime'].every(
         id =>
           within(id, 'data-cond="driver" data-line="' + id + ':0"') &&
           within(id, 'data-cond="top" data-line="' + id + ':0"') &&
           within(id, 'data-cond="gap" data-line="' + id + ':0"')
       ) &&
-        within('fastestlap', 'data-cond="time" data-line="fastestlap:0"') &&
-        !within('newleader', 'data-cond="time"') &&
-        !within('pitin', 'data-cond="time"')
+        within('rtime', 'data-cond="time" data-line="rtime:0"') &&
+        !within('rleader', 'data-cond="time"') &&
+        !within('rservice', 'data-cond="time"')
     );
     say(
       '...a call that is not about a driver has none',
-      !within('yellowflag', 'class="audcond"') && !within('finished', 'class="audcond"') && !within('countdown5', 'class="audcond"')
+      ['rclosed', 'rslot', 'rboardlost'].every(id => at(`data-on="${id}"`) > 0 && !within(id, 'class="audcond"'))
     );
     say(
       '...each sentence has its own box',
       (
         h()
-          .slice(at('data-on="newleader"'), callEnd('newleader'))
+          .slice(at('data-on="rleader"'), callEnd('rleader'))
           .match(/class="audcond"/g) || []
-      ).length === run('audEd.draft.calls.newleader.lines.length') && run<number>('audEd.draft.calls.newleader.lines.length') >= 2
+      ).length === run('audEd.draft.calls.rleader.lines.length') && run<number>('audEd.draft.calls.rleader.lines.length') >= 2
     );
     say(
       'the driver choice lists "anyone" and the drivers of the database',
-      within('newleader', '<option value="">anyone</option><option value="d1">Alex</option><option value="d2">Sam</option>')
+      within('rleader', '<option value="">anyone</option><option value="d1">Alex</option><option value="d2">Sam</option>')
     );
     say(
       'the box is closed to begin with, and says nothing about conditions that are not set',
-      !within('newleader', 'class="audcond" data-cond-key="newleader:0" open') &&
-        within('newleader', '<summary>Conditions&hellip;</summary>')
+      !within('rleader', 'class="audcond" data-cond-key="rleader:0" open') && within('rleader', '<summary>Conditions&hellip;</summary>')
     );
-    cond('newleader', 1, 'driver', 'd2');
-    cond('newleader', 1, 'top', '3');
+    cond('rleader', 1, 'driver', 'd2');
+    cond('rleader', 1, 'top', '3');
     say(
       'choosing a driver and a top number are kept in the sentence (and a step to undo)',
-      JSON.stringify(run('audEd.draft.calls.newleader.lines[1].only')) === '{"driver":"d2","top":3}' && run('audEd.dirty') === true
+      JSON.stringify(run('audEd.draft.calls.rleader.lines[1].only')) === '{"driver":"d2","top":3}' && run('audEd.dirty') === true
     );
     say(
       '...the summary of the box says what is set, and the driver and the number show again',
-      within('newleader', '<summary>Conditions&hellip; <span class="muted">(Sam, top 3)</span></summary>') &&
-        within('newleader', '<option value="d2" selected>Sam</option>') &&
-        within('newleader', 'data-cond="top" data-line="newleader:1" min="1" max="99" step="1" value="3"')
+      within('rleader', '<summary>Conditions&hellip; <span class="muted">(Sam, top 3)</span></summary>') &&
+        within('rleader', '<option value="d2" selected>Sam</option>') &&
+        within('rleader', 'data-cond="top" data-line="rleader:1" min="1" max="99" step="1" value="3"')
     );
-    say('...the other sentence is untouched', run('audEd.draft.calls.newleader.lines[0].only') === undefined);
+    say('...the other sentence is untouched', run('audEd.draft.calls.rleader.lines[0].only') === undefined);
     const top = (v: string) => {
-      cond('newleader', 0, 'top', v);
-      const o = run<BAudioOnly | undefined>('audEd.draft.calls.newleader.lines[0].only');
+      cond('rleader', 0, 'top', v);
+      const o = run<BAudioOnly | undefined>('audEd.draft.calls.rleader.lines[0].only');
       return o ? o.top : undefined;
     };
     say(
@@ -4388,8 +4144,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         top('x') === undefined
     );
     const tim = (v: string) => {
-      cond('fastestlap', 0, 'time', v);
-      const o = run<BAudioOnly | undefined>('audEd.draft.calls.fastestlap.lines[0].only');
+      cond('rtime', 0, 'time', v);
+      const o = run<BAudioOnly | undefined>('audEd.draft.calls.rtime.lines[0].only');
       return o ? o.time : undefined;
     };
     say(
@@ -4402,36 +4158,36 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         tim('') === undefined
     );
     const gp = (v: string) => {
-      cond('pitin', 0, 'gap', v);
-      const o = run<BAudioOnly | undefined>('audEd.draft.calls.pitin.lines[0].only');
+      cond('rservice', 0, 'gap', v);
+      const o = run<BAudioOnly | undefined>('audEd.draft.calls.rservice.lines[0].only');
       return o ? o.gap : undefined;
     };
     say(
       'the gap is from 0.1 to 600 seconds; empty or 0 takes it away',
       gp('2.5') === 2.5 && gp('9999') === 600 && gp('0.01') === 0.1 && gp('0') === undefined && gp('1.5') === 1.5 && gp('') === undefined
     );
-    cond('pitin', 0, 'gap', '2');
-    cond('pitin', 0, 'driver', 'd1');
-    cond('pitin', 0, 'gap', '');
-    cond('pitin', 0, 'driver', '');
+    cond('rservice', 0, 'gap', '2');
+    cond('rservice', 0, 'driver', 'd1');
+    cond('rservice', 0, 'gap', '');
+    cond('rservice', 0, 'driver', '');
     say(
       'when every condition is taken away the sentence has none at all (nothing empty is stored)',
-      run('audEd.draft.calls.pitin.lines[0].only') === undefined && !('only' in run<object>('audEd.draft.calls.pitin.lines[0]'))
+      run('audEd.draft.calls.rservice.lines[0].only') === undefined && !('only' in run<object>('audEd.draft.calls.rservice.lines[0]'))
     );
-    cond('newleader', 0, 'top', '4'); // keep one for the saving tests below
-    run('audCond.add("newleader:1")');
+    cond('rleader', 0, 'top', '4'); // keep one for the saving tests below
+    run('audCond.add("rleader:1")');
     run('renderAudioSetEditor(document.getElementById("setupbox"))');
     say(
       'a box that was opened stays open when the page is drawn again',
-      within('newleader', 'class="audcond" data-cond-key="newleader:1" open') &&
-        !within('newleader', 'class="audcond" data-cond-key="newleader:0" open')
+      within('rleader', 'class="audcond" data-cond-key="rleader:1" open') &&
+        !within('rleader', 'class="audcond" data-cond-key="rleader:0" open')
     );
     run('audDrivers = [{ id: "d1", name: "Alex" }]');
     run('renderAudioSetEditor(document.getElementById("setupbox"))');
     say(
       'a driver that is not in the database any more is shown as gone, and the sentence keeps its condition',
-      within('newleader', '<option value="d2" selected>(a driver that is gone)</option>') &&
-        within('newleader', '(a driver that is gone, top 3)')
+      within('rleader', '<option value="d2" selected>(a driver that is gone)</option>') &&
+        within('rleader', '(a driver that is gone, top 3)')
     );
     run("audDrivers = [{ id: 'd1', name: 'Alex' }, { id: 'd2', name: 'Sam' }]");
     run('renderAudioSetEditor(document.getElementById("setupbox"))');
@@ -4441,65 +4197,61 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       return run(`audEd.draft.calls.${id}.cooldown`);
     };
     say(
-      'every call except the start countdown and the finish has a "not again within" box (empty to begin with), and the calls about a driver choose whom it counts for',
-      ['newleader', 'yellowflag', 'penalty', 'lapstogo', 'trackmatelost'].every(id =>
+      'every call has a "not again within" box (empty to begin with), and the calls about a driver choose whom it counts for',
+      ['rleader', 'rclosed', 'rtime', 'rslot', 'rfinal'].every(id =>
         within(id, `data-cool="${id}" min="1" max="3600" step="1" value=""`)
       ) &&
-        ['newleader', 'penalty'].every(id =>
+        ['rleader', 'rtime'].every(id =>
           within(
             id,
             `<select data-coolfor="${id}"><option value="all">for the whole call</option><option value="driver">for each driver</option></select>`
           )
         ) &&
-        !within('yellowflag', 'data-coolfor') &&
-        !within('prerace', 'data-cool=') &&
-        !within('countdown3', 'data-cool=') &&
-        !within('finished', 'data-cool=') &&
-        !within('winner', 'data-cool=')
+        !within('rclosed', 'data-coolfor')
     );
     say(
       'the wait is whole seconds from 1 to 3600; empty, 0, negative or nonsense takes it away',
-      cool('overtake', '30') === 30 &&
-        cool('overtake', '99999') === 3600 &&
-        cool('overtake', '2.6') === 3 &&
-        cool('overtake', '0.2') === 1 &&
-        cool('overtake', '') === undefined &&
-        cool('overtake', '20') === 20 &&
-        cool('overtake', '0') === undefined &&
-        cool('overtake', '-4') === undefined &&
-        cool('overtake', 'x') === undefined
+      cool('rdnf', '30') === 30 &&
+        cool('rdnf', '99999') === 3600 &&
+        cool('rdnf', '2.6') === 3 &&
+        cool('rdnf', '0.2') === 1 &&
+        cool('rdnf', '') === undefined &&
+        cool('rdnf', '20') === 20 &&
+        cool('rdnf', '0') === undefined &&
+        cool('rdnf', '-4') === undefined &&
+        cool('rdnf', 'x') === undefined
     );
-    cool('overtake', '45');
-    E('setupbox').onchange({ target: { dataset: { coolfor: 'overtake' }, value: 'driver' } });
+    cool('rdnf', '45');
+    E('setupbox').onchange({ target: { dataset: { coolfor: 'rdnf' }, value: 'driver' } });
     say(
       'counting for each driver is kept, and shows again',
-      run('audEd.draft.calls.overtake.coolFor') === 'driver' &&
-        within('overtake', 'data-cool="overtake" min="1" max="3600" step="1" value="45"') &&
-        within('overtake', '<option value="driver" selected>for each driver</option>')
+      run('audEd.draft.calls.rdnf.coolFor') === 'driver' &&
+        within('rdnf', 'data-cool="rdnf" min="1" max="3600" step="1" value="45"') &&
+        within('rdnf', '<option value="driver" selected>for each driver</option>')
     );
-    E('setupbox').onchange({ target: { dataset: { coolfor: 'overtake' }, value: 'all' } });
-    say('...and "for the whole call" takes it away again', run('audEd.draft.calls.overtake.coolFor') === undefined);
-    E('setupbox').onchange({ target: { dataset: { coolfor: 'overtake' }, value: 'driver' } });
+    E('setupbox').onchange({ target: { dataset: { coolfor: 'rdnf' }, value: 'all' } });
+    say('...and "for the whole call" takes it away again', run('audEd.draft.calls.rdnf.coolFor') === undefined);
+    E('setupbox').onchange({ target: { dataset: { coolfor: 'rdnf' }, value: 'driver' } });
     // Test ignores the conditions and the wait
     run('Sound.state.backend={voices:()=>[],speak(t,o,d){d()},file(u,o,d){d()},stop(){}}');
     run('Sound.state.log.length = 0');
-    run("audEd.draft.calls.newleader.lines[1].text = 'Only for Sam in the top 3'");
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'newleader:1' } }) } });
+    run("audEd.draft.calls.rleader.lines[1].text = 'Only for Sam in the top 3'");
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'rleader:1' } }) } });
     say(
-      'the Test button of a sentence with conditions speaks it all the same (the conditions are about a real race)',
+      'the Test button of a sentence with conditions speaks it all the same (the conditions are about a real rally)',
       run('Sound.state.log[Sound.state.log.length-1]') === 'Only for Sam in the top 3' && E('au-msg').textContent === ''
     );
     run('Sound.state.backend = null');
     // deleting a sentence closes the boxes of that call (the numbers of the sentences after it change)
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'pitin' } }) } });
-    run('audCond.add("pitin:1")');
-    run('audCond.add("newleader:1")');
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'pitin:1' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rservice' } }) } });
+    run('audCond.add("rservice:1")');
+    run('audCond.add("rleader:1")');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'rservice:1' } }) } });
     say(
       'deleting a sentence closes the Only if boxes of its call, and of no other call',
-      run('audCond.has("pitin:1")') === false &&
-        run('audCond.has("newleader:1")') === true &&
-        run('audEd.draft.calls.pitin.lines.length') === 2
+      run('audCond.has("rservice:1")') === false &&
+        run('audCond.has("rleader:1")') === true &&
+        run('audEd.draft.calls.rservice.lines.length') === 1
     );
   }
   // ---------- 1.48.0: the folder of the Ambient Rally Sounds ----------
@@ -4515,7 +4267,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       call = (id: string) => run<BAudioCall>(`audEd.draft.calls.${id}`);
     run('renderAudioSetEditor(document.getElementById("setupbox"))');
     say(
-      '1.48.0: the audio editor has one folder for the Ambient Rally Sounds, after the folders of the spoken calls, closed, with the look of the other folders (the 17 folders of the calls are still 17)',
+      '1.48.0: the audio editor has one folder for the Ambient Rally Sounds, after the folders of the spoken calls, closed, with the look of the other folders (the folders of the calls stay as they are)',
       (h().match(/<details class="audgroup ambgroup"/g) || []).length === 1 &&
         (h().match(/<details class="audgroup"/g) || []).length === run('new Set(Announcer.CALLS.map(c=>c.group)).size') &&
         !/<details class="audgroup ambgroup"[^>]* open/.test(h()) &&
@@ -4540,7 +4292,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         [...fold().matchAll(/<details class="ambsection" data-section="([^"]*)"/g)].map(m => m[1]).join('|') ===
           'The start|On the stage|The crowd|Service|The rally|Trouble|Background sounds|Weather' &&
         run('Announcer.AMBIENT.every(d => document.getElementById("setupbox").innerHTML.includes(\'data-on="\' + d.id + \'" checked\'))') &&
-        (h().match(/class="audcall"/g) || []).length === 109
+        (h().match(/class="audcall"/g) || []).length === 40
     );
     say('...the header counts the sounds that have a file (none in a new set)', fold().includes('0 of 29 sounds have a file'));
     say(
@@ -4760,12 +4512,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     // release 2 (1.49.0)
     say(
-      '1.49.0: the sounds that can come quickly after each other (a hit, a penalty) have "not again within" too; the winner has not',
+      '1.49.0: the sounds that can come quickly after each other (a hit, a penalty) have "not again within" too; the rfinal has not',
       h().includes('data-cool="ambdamagehit"') && h().includes('data-cool="ambpenalty"') && !h().includes('data-cool="ambwinner"')
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'ambwinner' } }) } });
     say(
-      '...the Only if box of the winner has the driver, the top places and the gap',
+      '...the Only if box of the rfinal has the driver, the top places and the gap',
       h().includes('data-cond="driver" data-line="ambwinner:0"') &&
         h().includes('data-cond="top" data-line="ambwinner:0"') &&
         h().includes('data-cond="gap" data-line="ambwinner:0"')
@@ -4795,7 +4547,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     );
     run("audSecOpen.add('Trouble')"); // (left open: opening a set closes the sections again, which is tested after Edit)
   }
-  E('setupbox').onchange({ target: { dataset: { on: 'redflag' }, checked: false } });
+  E('setupbox').onchange({ target: { dataset: { on: 'rdone' }, checked: false } });
   E('au-name').oninput({ target: { value: 'Commentator' } });
   E('au-by').onchange({ target: { value: 'nickname' } });
   const nA = calls.length;
@@ -4806,18 +4558,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     addA &&
       addA[2].name === 'Commentator' &&
       addA[2].driverBy === 'nickname' &&
-      addA[2].calls.newleader.lines[3].text === 'Watch out, {driver} leads!' &&
-      addA[2].calls.redflag.on === false &&
-      addA[2].distances === '25, 50, 75' &&
-      addA[2].lapsToGo === '5, 2' &&
-      addA[2].minutesToGo === '2, 1' &&
-      addA[2].closeGap === 1.5 &&
-      addA[2].battleLaps === 4 &&
-      addA[2].preDelay === 2.5 &&
-      addA[2].calls.prerace.on === true &&
-      addA[2].calls.prerace.lines[0].text === 'Drivers, get ready. The race is about to start!'
+      addA[2].calls.rleader.lines[2].text === 'Watch out, {driver} leads!' &&
+      addA[2].calls.rdone.on === false &&
+      addA[2].calls.rcall.on === true &&
+      addA[2].calls.rcall.lines[0].text === 'Car {no}, {driver}, to the line of stage {stage}, {stagename}.' &&
+      !('distances' in addA[2])
   );
-  say('...and the distance to the record and the time without a lap', addA && addA[2].nearRecord === 0.25 && addA[2].noLapSeconds === 45);
   say(
     '1.48.0: saving stores the ambient folder: the settings of the folder, the file of a sound and its options (volume, wait, which cars, stop when it leaves service, not again within), and a sound that is switched off',
     addA &&
@@ -4839,23 +4585,23 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     '...and the conditions of the sentences and the wait of the calls',
     addA &&
-      JSON.stringify(addA[2].calls.newleader.lines[1].only) === '{"driver":"d2","top":3}' &&
-      addA[2].calls.newleader.lines[0].only.top === 4 &&
-      addA[2].calls.overtake.cooldown === 45 &&
-      addA[2].calls.overtake.coolFor === 'driver' &&
-      !('only' in addA[2].calls.pitin.lines[0]) &&
-      addA[2].calls.fastestlap.lines[0].only === undefined &&
-      addA[2].calls.winner.cooldown === undefined
+      JSON.stringify(addA[2].calls.rleader.lines[1].only) === '{"driver":"d2","top":3}' &&
+      addA[2].calls.rleader.lines[0].only.top === 4 &&
+      addA[2].calls.rdnf.cooldown === 45 &&
+      addA[2].calls.rdnf.coolFor === 'driver' &&
+      !('only' in addA[2].calls.rservice.lines[0]) &&
+      addA[2].calls.rtime.lines[0].only === undefined &&
+      addA[2].calls.rfinal.cooldown === undefined
   );
   await E('au-back').onclick();
   await new Promise(r => setTimeout(r, 50));
   say('the saved set is in the list', E('setupbox').innerHTML.includes('Commentator'));
   say(
-    '1.48.0: the list counts the calls that are on out of the 92 calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
+    '1.48.0: the list counts the calls that are on out of the calls only (the ambient sounds in the set are not calls; 2.4.0: on the card of the set)',
     (() => {
       const m = /Commentator<\/div>[\s\S]*?Calls on<\/span> (\d+) of (\d+)</.exec(E('setupbox').innerHTML),
         on = run<{ id: string }[]>('Announcer.CALLS').filter(c => addA![2].calls[c.id] && addA![2].calls[c.id].on !== false).length;
-      return !!m && Number(m[2]) === 109 && Number(m[1]) === on && on <= 92 && Object.keys(addA![2].calls).length > 92;
+      return !!m && Number(m[2]) === 40 && Number(m[1]) === on && on <= 40 && Object.keys(addA![2].calls).length > 40;
     })()
   );
   store.drivers = [
@@ -4863,16 +4609,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     { id: 'd2', name: 'Sam' }
   ];
   run('audDrivers = []');
+  // (the same set with what one made for a lap race has more)
+  const OLD_SET = {
+    distances: '25, 50, 75',
+    fuelLow: 30,
+    calls: {
+      redflag: { on: false, cooldown: 9, lines: [{ text: 'Stop! {driver}', file: 'data:audio/mp3;base64,AAAA', only: { top: 3 } }] }
+    }
+  };
+  store.audiosets[0] = { ...store.audiosets[0], ...OLD_SET, calls: { ...(store.audiosets[0].calls as object), ...OLD_SET.calls } };
   await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: 'L1' } }) } });
-  say(
-    'editing a saved audio set shows its own race distances, not the default 50, and its own pause',
-    E('setupbox').innerHTML.includes('id="au-dist" value="25, 50, 75"') &&
-      E('setupbox').innerHTML.includes('id="au-pause" min="0" max="10" step="0.5" value="2.5"') &&
-      E('setupbox').innerHTML.includes('id="au-lapsgo" value="5, 2"') &&
-      E('setupbox').innerHTML.includes('id="au-mingo" value="2, 1"') &&
-      E('setupbox').innerHTML.includes('value="1.5"') &&
-      E('setupbox').innerHTML.includes('id="au-battlelaps" min="2" max="20" step="1" value="4"')
-  );
   say(
     '1.50.0: opening a set closes all the sections of the ambient folder again (the ambient folder itself is closed too)',
     run('audSecOpen.size') === 0 &&
@@ -4887,15 +4633,17 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       E('setupbox').innerHTML.includes(
         '<option value="">anyone</option><option value="d1">Alex</option><option value="d2" selected>Sam</option>'
       ) &&
-      JSON.stringify(run('audEd.draft.calls.newleader.lines[1].only')) === '{"driver":"d2","top":3}' &&
-      run('audEd.draft.calls.overtake.cooldown') === 45 &&
-      E('setupbox').innerHTML.includes('data-cond="top" data-line="newleader:1" min="1" max="99" step="1" value="3"') &&
-      E('setupbox').innerHTML.includes('data-cool="overtake" min="1" max="3600" step="1" value="45"')
+      JSON.stringify(run('audEd.draft.calls.rleader.lines[1].only')) === '{"driver":"d2","top":3}' &&
+      run('audEd.draft.calls.rdnf.cooldown') === 45 &&
+      E('setupbox').innerHTML.includes('data-cond="top" data-line="rleader:1" min="1" max="99" step="1" value="3"') &&
+      E('setupbox').innerHTML.includes('data-cool="rdnf" min="1" max="3600" step="1" value="45"')
   );
   say(
-    '...and they show again when it is edited',
-    E('setupbox').innerHTML.includes('id="au-nearrecord" min="0.01" max="5" step="0.01" value="0.25"') &&
-      E('setupbox').innerHTML.includes('id="au-nolap" min="5" max="600" step="1" value="45"')
+    '...what a set made for a lap race has more (its calls and its settings) is not offered, and stays in the set',
+    !/data-on="(overtake|redflag)"|au-dist|au-pause/.test(E('setupbox').innerHTML) &&
+      JSON.stringify(run('audEd.draft.calls.redflag')) === JSON.stringify(OLD_SET.calls.redflag) &&
+      run('audEd.draft.distances') === '25, 50, 75' &&
+      run('audEd.draft.fuelLow') === 30
   );
   say(
     '1.48.0: editing a saved set shows its ambient settings and sounds again (volume 50, lowering off, 3 at once, the file, the volume of the sound), and the header counts the file',
@@ -4913,14 +4661,12 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await E('setupbox').onclick({ target: { closest: () => ({ dataset: { dup: 'L1' } }) } });
   const dupA = calls.slice(nD).find(c => c[0] === 'add' && c[1] === 'audiosets');
   say(
-    'duplicating an audio set keeps its race distances',
+    'duplicating an audio set keeps what this version does not know',
     dupA &&
       dupA[2].name === 'Commentator (copy)' &&
       dupA[2].distances === '25, 50, 75' &&
-      dupA[2].lapsToGo === '5, 2' &&
-      dupA[2].minutesToGo === '2, 1' &&
-      dupA[2].closeGap === 1.5 &&
-      dupA[2].battleLaps === 4
+      dupA[2].fuelLow === 30 &&
+      JSON.stringify(dupA[2].calls.redflag) === JSON.stringify(OLD_SET.calls.redflag)
   );
   store.drivers = [];
   say(
@@ -4941,23 +4687,21 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   say(
     '...duplicating keeps them too',
     dupA &&
-      dupA[2].nearRecord === 0.25 &&
-      dupA[2].noLapSeconds === 45 &&
-      JSON.stringify(dupA[2].calls.newleader.lines[1].only) === '{"driver":"d2","top":3}' &&
-      dupA[2].calls.overtake.cooldown === 45 &&
-      dupA[2].calls.overtake.coolFor === 'driver'
+      JSON.stringify(dupA[2].calls.rleader.lines[1].only) === '{"driver":"d2","top":3}' &&
+      dupA[2].calls.rdnf.cooldown === 45 &&
+      dupA[2].calls.rdnf.coolFor === 'driver'
   );
   // the Test button of a sentence: it speaks the sentence, and says so when the sentence is empty
   await E('setupbox').onclick({ target: { closest: () => ({ dataset: { edit: 'L1' } }) } });
   run('Sound.state.backend={voices:()=>[],speak(t,o,d){d()},file(u,o,d){d()},stop(){}}');
-  E('setupbox').oninput({ target: { dataset: { text: 'redflag:0' }, value: 'Stop the cars' } });
-  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'redflag:0' } }) } });
+  E('setupbox').oninput({ target: { dataset: { text: 'rdone:0' }, value: 'Stop the cars' } });
+  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'rdone:0' } }) } });
   say(
     'the Test button speaks the sentence and clears the message',
     run('Sound.state.log[Sound.state.log.length-1]') === 'Stop the cars' && E('au-msg').textContent === ''
   );
-  E('setupbox').oninput({ target: { dataset: { text: 'redflag:0' }, value: '  ' } });
-  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'redflag:0' } }) } });
+  E('setupbox').oninput({ target: { dataset: { text: 'rdone:0' }, value: '  ' } });
+  await E('setupbox').onclick({ target: { closest: () => ({ dataset: { test: 'rdone:0' } }) } });
   say('the Test button says so when the sentence is empty', E('au-msg').textContent === 'This sentence is empty.');
   run('Sound.state.backend=null');
   await E('au-back').onclick();
@@ -6022,7 +5766,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           'Basics',
           'Name, nickname and the three-letter callsign',
           1,
-          ['name', 'nickname', 'callsign', 'color', 'retired', 'driverType', 'raceClass']
+          ['name', 'nickname', 'callsign', 'color', 'retired', 'driverType']
         ],
         ['personal', 'Personal details', 'Date of birth and country flag', 1, ['dateOfBirth', 'flag', 'junior', 'tags', 'club', 'notes']],
         ['avatar', 'Avatar', 'The picture on driver cards and timing screens', 1, ['avatar']]
@@ -6226,7 +5970,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say(
       'the driver and slot car tables list every field in the order of the form (as before the groups)',
       run('state.schema.drivers.fields.map(f=>f.key).join()') ===
-        'name,nickname,callsign,color,retired,driverType,raceClass,dateOfBirth,flag,junior,tags,club,notes,avatar' &&
+        'name,nickname,callsign,color,retired,driverType,dateOfBirth,flag,junior,tags,club,notes,avatar' &&
         run('state.schema.slotcars.fields.map(f=>f.key).join()') ===
           'raceClass,brand,manufacturer,model,number,colour,availability,scale,firstRallied,rearAxleMm,rtr,motorInline,noMagnet,setups,motor,tyres,gearing,weight,picture,extraPictures,serviceInterval,lapsDriven,lapsSinceService,serviceDate,servicesDone'
     );
@@ -7675,8 +7419,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await run('render()');
     say(
       'the DS Electronics page says it is a listening version that sends nothing, with all six capture models to choose from',
-      html().includes('DS-030, DS-200, DS-200b, DS-300 and DS-300 RC race timing') &&
-        html().includes('SlotForge Rally sends no DS power commands') &&
+      html().includes('DS-030, DS-200, DS-200b, DS-300 and DS-300 RC lap timing') &&
+        html().includes('SlotForge Rally sends no commands to a DS') &&
         ['ds030:DS-030', 'ds200:DS-200', 'ds200b:DS-200b', 'ds300:DS-300', 'ds300rc:DS-300 RC', 'ds0045:DS-0045'].every(x =>
           html().includes(`name="dstype" value="${x.split(':')[0]}"> ${x.split(':')[1]}</label>`)
         ) &&
@@ -9486,55 +9230,52 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     say('Ctrl+Shift+Z is Redo too', run('audEd.draft.driverBy') === 'callsign');
     undoKey();
     // a call turned off, a sentence added and deleted
-    await E('setupbox').onchange({ target: { dataset: { on: 'newleader' }, checked: false } });
+    await E('setupbox').onchange({ target: { dataset: { on: 'rleader' }, checked: false } });
     say(
       'turning a call off is a step, and the editor shows it',
-      run('audEd.draft.calls.newleader.on') === false && /data-on="newleader"(?! checked)/.test(html())
+      run('audEd.draft.calls.rleader.on') === false && /data-on="rleader"(?! checked)/.test(html())
     );
     undoKey();
     say(
       '...undoing turns it on again, in the editor too (the folder is drawn again from the remembered state)',
-      run('audEd.draft.calls.newleader.on') !== false && /data-on="newleader" checked/.test(html())
+      run('audEd.draft.calls.rleader.on') !== false && /data-on="rleader" checked/.test(html())
     );
-    const n0 = run<number>('audEd.draft.calls.newleader.lines.length');
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'newleader' } }) } });
-    say('a sentence added is a step', run('audEd.draft.calls.newleader.lines.length') === n0 + 1);
+    const n0 = run<number>('audEd.draft.calls.rleader.lines.length');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rleader' } }) } });
+    say('a sentence added is a step', run('audEd.draft.calls.rleader.lines.length') === n0 + 1);
     undoKey();
-    say(
-      '...undone',
-      run('audEd.draft.calls.newleader.lines.length') === n0 && (html().match(/data-text="newleader:/g) || []).length === n0
-    );
-    const line0 = run('audEd.draft.calls.newleader.lines[0].text');
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'newleader:0' } }) } });
-    say('a sentence deleted is a step', run('audEd.draft.calls.newleader.lines.length') === n0 - 1);
+    say('...undone', run('audEd.draft.calls.rleader.lines.length') === n0 && (html().match(/data-text="rleader:/g) || []).length === n0);
+    const line0 = run('audEd.draft.calls.rleader.lines[0].text');
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { delline: 'rleader:0' } }) } });
+    say('a sentence deleted is a step', run('audEd.draft.calls.rleader.lines.length') === n0 - 1);
     undoKey();
     say(
       '...and Undo brings the sentence back with its words, in its place',
-      run('audEd.draft.calls.newleader.lines.length') === n0 && run('audEd.draft.calls.newleader.lines[0].text') === line0
+      run('audEd.draft.calls.rleader.lines.length') === n0 && run('audEd.draft.calls.rleader.lines[0].text') === line0
     );
     // typing: a typed sentence is one step (after a quiet moment), and a text box has its own Ctrl+Z
-    E('setupbox').oninput({ target: { dataset: { text: 'newleader:0' }, value: 'Hel' } });
-    E('setupbox').oninput({ target: { dataset: { text: 'newleader:0' }, value: 'Hello' } });
+    E('setupbox').oninput({ target: { dataset: { text: 'rleader:0' }, value: 'Hel' } });
+    E('setupbox').oninput({ target: { dataset: { text: 'rleader:0' }, value: 'Hello' } });
     E('au-name').oninput({ target: { value: 'Weekend commentator' } });
     const u0 = hs('audEd').undo;
     undoKey();
     say(
       'what is typed before the quiet moment is one step: Undo takes back the sentence and the name together',
-      run('audEd.draft.calls.newleader.lines[0].text') === line0 &&
+      run('audEd.draft.calls.rleader.lines[0].text') === line0 &&
         run('audEd.draft.name') !== 'Weekend commentator' &&
         hs('audEd').undo === u0
     );
     redoKey();
     say(
       '...and Redo brings them back',
-      run('audEd.draft.calls.newleader.lines[0].text') === 'Hello' && run('audEd.draft.name') === 'Weekend commentator'
+      run('audEd.draft.calls.rleader.lines[0].text') === 'Hello' && run('audEd.draft.name') === 'Weekend commentator'
     );
     {
       const before = run('audEd.draft.name');
       const pd = key('z', { ctrlKey: true, target: boxOf('input', 'text') });
       say(
         "in a text box Ctrl+Z is left to the box (the browser's own undo): the editor does nothing",
-        pd === 0 && run('audEd.draft.name') === before && run('audEd.draft.calls.newleader.lines[0].text') === 'Hello'
+        pd === 0 && run('audEd.draft.name') === before && run('audEd.draft.calls.rleader.lines[0].text') === 'Hello'
       );
       const pd2 = key('z', { ctrlKey: true, target: boxOf('input', 'checkbox') });
       say('...but a tick box or a slider is not a text box: the editor takes it', pd2 === 1 && run('audEd.draft.name') !== before);
@@ -10227,18 +9968,18 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('au-undo').onclick();
     say('only one key handler is alive, however often the editor is drawn again', live.size === 1);
     // the audio set editor
-    E('au-pause').onchange({ target: { value: '3' } });
-    E('au-dist').onchange({ target: { value: '10' } });
+    E('au-pitch').onchange({ target: { value: '0.7' } });
+    E('au-vol').onchange({ target: { value: '0.4' } });
     E('au-by').onchange({ target: { value: 'nickname' } });
     undoKey();
     say(
-      'the pause, the race distances and the way drivers are said are three steps: Undo takes back the last one only',
-      run('audEd.draft.driverBy') !== 'nickname' && run('audEd.draft.preDelay') === 3 && run('audEd.draft.distances') === '10'
+      'the pitch, the volume and the way drivers are said are three steps: Undo takes back the last one only',
+      run('audEd.draft.driverBy') !== 'nickname' && run('audEd.draft.pitch') === 0.7 && run('audEd.draft.volume') === 0.4
     );
     undoKey();
-    say('...then the distances', run('audEd.draft.distances') !== '10' && run('audEd.draft.preDelay') === 3);
+    say('...then the volume', run('audEd.draft.volume') === 1 && run('audEd.draft.pitch') === 0.7);
     undoKey();
-    say('...then the pause', run('audEd.draft.preDelay') !== 3);
+    say('...then the pitch', run('audEd.draft.pitch') === 1);
     for (let i = 0; i < 9; i++) undoKey();
     E('au-rate').onchange({ target: { value: '1.4' } });
     E('au-name').oninput({ target: { value: 'Typed name' } });
@@ -10248,54 +9989,54 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       run('audEd.draft.name') !== 'Typed name' && run('audEd.draft.rate') === 1.4
     );
     E('au-rate').onchange({ target: { value: '1.6' } });
-    E('setupbox').oninput({ target: { dataset: { text: 'newleader:0' }, value: 'Typed sentence' } });
+    E('setupbox').oninput({ target: { dataset: { text: 'rleader:0' }, value: 'Typed sentence' } });
     undoKey();
     say(
       '...also a sentence (Undo takes the sentence back, and only it)',
-      run('audEd.draft.calls.newleader.lines[0].text') !== 'Typed sentence' && run('audEd.draft.rate') === 1.6
+      run('audEd.draft.calls.rleader.lines[0].text') !== 'Typed sentence' && run('audEd.draft.rate') === 1.6
     );
     // a sound file: chosen (a step), removed (a step), the picture kept once
-    await E('setupbox').onchange({ target: { dataset: { file: 'newleader:0' }, files: [{ size: 100 }] } });
+    await E('setupbox').onchange({ target: { dataset: { file: 'rleader:0' }, files: [{ size: 100 }] } });
     await wait();
     say(
       'a sound file chosen for a sentence is a step',
-      run('audEd.draft.calls.newleader.lines[0].file') === BIG && hs('audEd').pictures === 1 && !html().includes('data-file="newleader:0"')
+      run('audEd.draft.calls.rleader.lines[0].file') === BIG && hs('audEd').pictures === 1 && !html().includes('data-file="rleader:0"')
     );
     {
-      const before = run('audEd.draft.calls.newleader.lines[0].file');
-      await E('setupbox').onchange({ target: { dataset: { file: 'newleader:0' }, files: [{ size: 10000001 }] } });
+      const before = run('audEd.draft.calls.rleader.lines[0].file');
+      await E('setupbox').onchange({ target: { dataset: { file: 'rleader:0' }, files: [{ size: 10000001 }] } });
       await wait();
       say(
         'a sound file over 10 MB is refused, with the limit in the message, and nothing changes',
         E('au-msg').textContent === 'That file is too big (10.0 MB). The limit is 10 MB.' &&
-          run('audEd.draft.calls.newleader.lines[0].file') === before &&
+          run('audEd.draft.calls.rleader.lines[0].file') === before &&
           run('Sound.MAX_FILE') === 10000000
       );
-      await E('setupbox').onchange({ target: { dataset: { file: 'newleader:0' }, files: [{ size: 9500000 }] } });
+      await E('setupbox').onchange({ target: { dataset: { file: 'rleader:0' }, files: [{ size: 9500000 }] } });
       await wait();
       say(
         '...a file of 9.5 MB is fine (it was refused above 1.5 MB before 1.1.0), and the help text names the limit',
         E('au-msg').textContent !== 'That file is too big (9.5 MB). The limit is 10 MB.' &&
-          run('audEd.draft.calls.newleader.lines[0].file') === BIG &&
+          run('audEd.draft.calls.rleader.lines[0].file') === BIG &&
           E('setupbox').innerHTML.includes('up to 10 MB per file')
       );
     }
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { nofile: 'newleader:0' } }) } });
-    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'newleader' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { nofile: 'rleader:0' } }) } });
+    await E('setupbox').onclick({ target: { closest: () => ({ dataset: { addline: 'rleader' } }) } });
     undoKey();
     say(
       'removing the file and adding a sentence are two steps: Undo takes the sentence away and the file stays removed',
-      run('audEd.draft.calls.newleader.lines[0].file') === '' && run('audEd.draft.calls.newleader.lines.length') === n0
+      run('audEd.draft.calls.rleader.lines[0].file') === '' && run('audEd.draft.calls.rleader.lines.length') === n0
     );
     undoKey();
     say(
       '...and then Undo brings the sound file back',
-      run('audEd.draft.calls.newleader.lines[0].file') === BIG && hs('audEd').pictures === 1
+      run('audEd.draft.calls.rleader.lines[0].file') === BIG && hs('audEd').pictures === 1
     );
     undoKey();
     say(
       '...and then takes it away again (the sound file is kept once, however many steps hold it)',
-      run('audEd.draft.calls.newleader.lines[0].file') === '' && hs('audEd').pictures === 1
+      run('audEd.draft.calls.rleader.lines[0].file') === '' && hs('audEd').pictures === 1
     );
     // a name with spaces is saved without them, and the steps know it; a change made while the set is written is not saved yet
     E('au-name').oninput({ target: { value: '  Padded  ' } });
