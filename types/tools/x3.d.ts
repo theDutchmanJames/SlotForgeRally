@@ -22,16 +22,4 @@ declare namespace SF {
     log: M[];
     gaps: number;
   }
-  /** A widget of the race screen as the screen tests read it (live.nodes of renderer/live.ts): the widget and the stand-in element it draws its value into. */
-  interface ScreenTestLiveNode {
-    w: Widget;
-    val: ScreenTestElement;
-  }
-  /** What the words of a form say of one section of its rail (rail() of renderer/setupwords.ts and renderer/systemwords.ts): the note on the
-   * rail, the line of the closed section, and its dot ('ok', 'todo', 'plain'). */
-  interface RailNoteTest {
-    rail: string;
-    row: string;
-    state: string;
-  }
 }

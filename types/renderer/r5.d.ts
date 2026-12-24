@@ -25,25 +25,6 @@ declare namespace SF {
     display: string;
     announcements: boolean;
   }
-  /** an entry of a race as Multi-Class reads it (multiclass.ts resolve, entryIssues): a row of the race setup's grid */
-  interface MultiClassEntry {
-    teamId?: string;
-    driverId?: string;
-    carId?: string;
-    raceClass?: string;
-    absent?: boolean;
-  }
-  /** a car, a driver or a team Multi-Class looks a class up in (multiclass.ts resolve) */
-  interface MultiClassItem {
-    id: string;
-    raceClass?: string;
-  }
-  /** the records Multi-Class looks classes up in (multiclass.ts carsFor, resolve): a team lists its drivers' ids */
-  interface MultiClassLookup<C extends MultiClassItem = MultiClassItem> {
-    cars: C[];
-    drivers?: MultiClassItem[];
-    teams?: (MultiClassItem & { drivers?: string[] })[];
-  }
   /** a thing Find can find, as it is given to the index (findindex.ts build add, mainbar.ts pages and actions): its kind, title (t), line
    * (sub) and the facts its preview shows, by name */
   interface FindEntry {
@@ -97,51 +78,6 @@ declare namespace SF {
   interface LapFields {
     heat?: number;
     final?: string;
-  }
-  /** what goes in a race report (report.ts sessionHtml DEFAULT_OPTIONS; database/results.ts): every part is in when it is left out */
-  interface ReportOptions {
-    results?: boolean;
-    heats?: boolean;
-    tyres?: boolean;
-    laps?: boolean;
-    drivers?: boolean;
-    /** colour or mono */
-    mode?: string;
-    /** the keys of the columns of the results (Stats.SESSION_COLUMNS) */
-    columns?: string[];
-    /** the laps on worn out tyres end the tyre bar in red */
-    tyreWorn?: boolean;
-  }
-  /** what the race report, the CSV and the text of a session are made from (report.ts sessionHtml, sessionTable; database/results.ts, race.ts) */
-  interface ReportSessionArgs {
-    session: Session;
-    laps: LapFields[];
-    /** the lists of the database, for the lengths and scales of the speeds */
-    tracks?: unknown[];
-    cars?: unknown[];
-    options?: ReportOptions;
-    columns?: string[];
-    /** kmh or mph; m or ft */
-    unit?: string;
-    distUnit?: string;
-  }
-  /** what a cell of the results table is made from (report.ts cellMaker) */
-  interface ReportCellArgs {
-    session: Session;
-    /** the figures of every row (Stats.forSession) */
-    figs: unknown[];
-    cols: { key: string }[];
-    unit?: string;
-    distUnit?: string;
-    /** how a heat race's result is told (HT.scoreText) */
-    finArg: object;
-  }
-  /** the conditions of a weather state (weather.ts cleanCond, conditionsFor): temperatures, wind speed and where the wind comes from (degrees) */
-  interface WeatherCond {
-    track: number;
-    air: number;
-    wind: number;
-    dir: number;
   }
   /** a car a chart draws (chartextras.ts): the engine's car, or a rival (a comparison-only rival is left out of the order; a virtual rival drives its profile) */
   interface ChartCar extends Car {
@@ -215,28 +151,6 @@ declare namespace SF {
     chartSay?: string;
     chartClass?: string[];
   }
-  /** what the earlier rounds of a championship left behind for a participant of the race (season.ts pastFrom): laps, best lap, the lap times
-   * that count, the time raced with (t0) and without (t1) the corrections, and the metres when every lap's lane length is known */
-  interface SeasonPast {
-    p: number;
-    laps: number;
-    best: number | null;
-    valid: (number | null)[];
-    t0: number | null;
-    t1: number | null;
-    dist?: number | null;
-  }
-  /** a driver's or a team's place in a championship's standings, as the leaderboard over the rounds reads it (champpoints.ts standings; season.ts now) */
-  interface SeasonStanding {
-    id: string;
-    pos: number;
-    total: number;
-  }
-  /** a championship's standings, as season.ts now reads them (champpoints.ts standings) */
-  interface SeasonStandings {
-    drivers?: SeasonStanding[];
-    teams?: SeasonStanding[];
-  }
   /** an option of a Home card (homegrid.ts CARDS): check, select, text, longtext, number or imageset; the fields of its type */
   interface HomeCardOption {
     key: string;
@@ -297,14 +211,6 @@ declare namespace SF {
     previousVersion?: string;
     manifest: { name: string; author: string; version: string; license: string; description: string };
   }
-  /** a driver's row of a heat or the final, as the failures are added up from it (failures.ts totalNote; the heat results, engine/heats.ts build) */
-  interface FailHeatRow {
-    failures?: number;
-    failureOut?: string;
-    failureRepairs?: number;
-    failureMs?: number;
-    [field: string]: unknown;
-  }
   /** a press of an adjustment pad that Undo can take back (adjustpad.ts history): before is the number it started from, in the unit of the amount */
   interface AdjustEntry {
     lane: number;
@@ -335,33 +241,5 @@ declare namespace SF {
   interface PluginDisplayPage {
     demand(): void;
     paint(): void;
-  }
-  /** the weather module's view and tyreView, read and wrapped by name at the end of weather.ts */
-  interface WxViewsByName {
-    [key: string]: (...args: any[]) => unknown; // any: forwarded unchanged (each view's own arguments)
-  }
-  /** a driver's row of one heat (or the final) as a heat race's overall result is worked out from it (engine/heats.ts overallOf: a heat
-   * result's row with its heat; a saved race's JSON may lack figures): tm and total are null or missing for a heat without a time */
-  interface HeatTallyRow extends HeatResultRow {
-    heat: number;
-    dist?: number;
-    dq?: boolean;
-    pluginPoints?: number;
-  }
-  /** a row of a heat race's overall result before it is placed (engine/heats.ts overallOf acc): the figures the tie-breaks compare */
-  interface HeatOverallTally {
-    participant: number;
-    dq?: boolean;
-    finalName: string | null;
-    finalPos: number | null;
-    scoreLaps: number;
-    scorePoints: number;
-    scoreM: number;
-    timeScore?: number | null;
-    incomplete?: number;
-    counted: number;
-    best: number | null;
-    time: number;
-    [field: string]: unknown;
   }
 }

@@ -137,15 +137,6 @@ declare namespace SF {
     virtual?: boolean;
   }
 
-  /** a driver of an Endurance roster */
-  interface RosterDriver {
-    id: string;
-    name?: string;
-    nickname?: string;
-    callsign?: string;
-    flag?: string;
-    avatar?: string;
-  }
   /** a stint on one set of tyres (Tyre Wear, engine.ts: twStint) */
   interface TyreStint {
     tyre: string;
@@ -520,24 +511,10 @@ declare namespace SF {
     last: string;
   }
 
-  /** a place in a heat: a participant (p) in a lane, as heats.ts and rotation.ts read it. It covers both a schedule's place ({ p, lane }, both
-   * always there: SF.HeatSlot, as the stored schedules settings.heatEdits and state.race.schedule hold it) and a driver of a heat list
-   * ({ p?, lane: number | null, name }). */
-  interface HeatPlace {
-    lane: number | null;
-    p?: number;
-    name?: string;
-  }
   /** a place in a heat of a schedule: participant p (from 0) on lane (from 0) (heats.ts plan, rotation.ts scheduleFor) */
   interface HeatSlot {
     p: number;
     lane: number;
-  }
-  /** a heat of a rotation (rotation.ts clean): its label, whether it is locked, its places */
-  interface RotationHeat {
-    label: string;
-    locked: boolean;
-    places: HeatSlot[];
   }
 
   /** a call of the announcer (announcer.ts CALLS, and the ones audiocalls.ts extend adds): its words, and the values they may use */
@@ -550,16 +527,5 @@ declare namespace SF {
     lines?: string[];
     defaultOn?: boolean;
     added?: boolean;
-  }
-
-  /** a tyre of the weather and the tyre systems (weather.ts TYRES) */
-  interface TyreDef {
-    code: string;
-    /** its class */
-    cls: 'dry' | 'inter' | 'wet';
-    name: string;
-    color: string;
-    icon?: string;
-    custom?: boolean;
   }
 }

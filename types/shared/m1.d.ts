@@ -1,15 +1,6 @@
 // The types of the main process and its storage (set m1, typed by hand: main.ts, server.ts, the sqlite-* and
 // backup files). Global names in the namespace SF; each is made by the main process and read there.
 declare namespace SF {
-  /** what main.ts keeps of the live race for a window or a phone that opens late (live:static, live:push; relayed and served by server.ts) */
-  interface LiveRelay {
-    /** the race's fixed part, as the race window sent it (passed on unread) */
-    stat: unknown;
-    /** the race's changing part, put together by LiveShare.applyDynamic; main reads only its phase */
-    dyn: { phase: string } | null;
-    /** the race computer left its race (2.5.0) */
-    closed?: boolean;
-  }
   /** a Race Director login of a phone (server.ts, kept by main.ts across restarts of the server): the password it was given for, and when it was last used */
   interface RaceDirectorLogin {
     pw: string;
@@ -44,8 +35,6 @@ declare namespace SF {
   }
   // what the modules of the lap race still name until they go (WP10 E.4); the records themselves are no longer in the schema
   type RaceSetup = any;
-  type TyreWearSystem = any;
-  type VirtualRivalSystem = any;
   /** what the index of the backups knows of one backup (backup-index.ts record): where it is, its kind and note, what it held, when it was made */
   interface BackupIndexItem {
     path: string;

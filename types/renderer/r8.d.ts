@@ -5,111 +5,6 @@
 // Types of set r8 (part b): the championship editor and standings screen (championshipui.ts), the Tyre Wear rules (tyrewear.ts), the weather
 // widgets (weatherwidgets.ts) and the Pace meter widget (pacewidgets.ts). docs/typescript-plan.md, phase 8: written from the code that makes each value.
 declare namespace SF {
-  // ---- the championships on screen (championshipui.ts) ----
-  /** the box the championship list, the editor or the standings are drawn in (championshipui.ts): its handlers read the element that was
-   * clicked or changed, and it keeps the request it draws for (a newer one wins) and the editor's calendar listener */
-  interface ChampBox extends Omit<HTMLElement, 'onclick' | 'onchange' | 'oninput'> {
-    onclick: ((ev: DomEventOn<HTMLElement, MouseEvent>) => unknown) | null;
-    onchange: ((ev: DomEventOn<ChampEditorControl>) => unknown) | null;
-    oninput: ((ev: DomEventOn<ChampEditorControl>) => unknown) | null;
-    champListRequest?: object;
-    champStandingsRequest?: object;
-    _chCal?: (ev: MouseEvent) => Promise<unknown>;
-  }
-  /** an input or a select of the championship editor (championshipui.ts): a number written back into it is made text by the page */
-  interface ChampEditorControl extends HTMLElement {
-    get value(): string;
-    set value(v: unknown);
-  }
-  /** the lists the championship editor reads (championshipui.ts champLists): the race setups, tracks, drivers, teams and saved sessions */
-  interface ChampEditorLists {
-    /** the rallies a round can be, and the rulebooks for their points */
-    rallies: RecordBase[];
-    rulebooks: RecordBase[];
-    setups: RaceSetup[];
-    tracks: Track[];
-    drivers: Driver[];
-    teams: Team[];
-    sessions: Session[];
-  }
-  /** the championship being edited (championshipui.ts chEd): its id (null until saved), the draft, the rounds and sections that are open,
-   * the row of the rail that is marked, the lists and a message to show once */
-  interface ChampEditor extends DraftEditor {
-    id: string | null;
-    draft: ChampRecord;
-    open: Set<string>;
-    sections?: Set<string>;
-    rail?: string;
-    lists: ChampEditorLists;
-    msg: string;
-  }
-  /** the standings page (championshipui.ts champView): the championship shown, Drivers, Teams or Rounds, whether the roster drivers who
-   * have not raced are shown too, and a racing class scored alone */
-  interface ChampView {
-    id: string;
-    which: string;
-    all: boolean;
-    classId?: string;
-  }
-  /** a box of the points panel after a race (championshipui.ts champPanelsFor): data-cpbox is the id of the saved session, data-mc-scope
-   * the racing class previewed; its handlers read the class picker and the buttons */
-  interface ChampPanelBox extends Omit<HTMLElement, 'onclick' | 'onchange'> {
-    onclick: ((ev: DomEventOn<HTMLElement, MouseEvent>) => unknown) | null;
-    onchange: ((ev: DomEventOn<HTMLSelectElement>) => unknown) | null;
-  }
-  /** a racing class of a saved Multi-Class session, offered as a classification of the standings and the panel (championshipui.ts) */
-  interface ChampClassChoice {
-    id: string;
-    name?: string;
-    points?: number[];
-  }
-  /** a row of the standings table (champpoints.ts tableOf); the screen hides a roster driver who has not raced yet (championshipui.ts) */
-  type ChampTableRow = ChampTable['rows'][number] & { hidden?: boolean };
-
-  // ---- Tyre Wear (tyrewear.ts) ----
-  /** a tyre of a Tyre Wear System: its wear, its grip curve and, for a custom tyre, its name, icon and class (tyrewear.ts cleanTyres) */
-  type TyreWearCurve = TyreWearSettings['tyres'][string];
-  /** a ready-made Tyre Wear System: its name, what it is like, and the numbers of every tyre (tyrewear.ts PRESETS) */
-  interface TyreWearPreset {
-    name: string;
-    note: string;
-    tyres: Record<string, TyreWearCurve>;
-  }
-  /** a car's row of the tyre view, for the Tyre Change folder, the widgets and the grids (tyrewear.ts view, from the engine's twOf) */
-  interface TyreWearViewRow {
-    /** with custom tyres: the icon of the tyre, and every tyre of the system */
-    icon?: string;
-    catalog?: TyreDef[];
-    lane: number;
-    who: string;
-    code: string;
-    tyre: string;
-    color: string;
-    life: number;
-    shown: number;
-    /** ok, warn, crit or out (tyrewear.ts levelOf) */
-    level: string;
-    temperature: { label: string; value: number; multiplier: number } | null;
-    effect: number | null;
-    effectText: string;
-    leftText: string;
-    lapsLeft: number;
-    /** the tyre being fitted in a stop, and the ms that takes still */
-    fitting: string | null;
-    fitLeft: number | null;
-    stops: number;
-    own: string;
-    next: { code: string; kind: string } | null;
-    queued: string;
-    /** the sets left, and those at the start (null: no limit) */
-    sets: Record<string, number> | null;
-    setsStart: Record<string, number> | null;
-    setsTotal: number | null;
-    setsMode: string;
-    teamName: string;
-    teamDrivers: string[];
-    mand: ReturnType<Race['mandOf']>;
-  }
 }
 
 // Types of set r8 (part c): the grid rules of livegrid.ts, the chart widgets (chartwidgets.ts), the General page of the race screen (generalpage.ts)
@@ -307,12 +202,6 @@ declare namespace SF {
   interface TimingRecordLap {
     time: number;
     name?: string;
-  }
-  /** the laps of a car that count for its average and median, worked out once per paint (timing.ts lapStats) */
-  interface TimingLapStats {
-    laps: readonly number[];
-    readonly mean: number;
-    readonly median: number;
   }
   /** the options of a row of the Settings Sheet as generalpage.ts R makes it: the hint under its name, and a class */
   interface GeneralRowOptions {
@@ -748,24 +637,6 @@ declare namespace SF {
 }
 // The rule plugins (ruleplugin.ts)
 declare namespace SF {
-  /** a step of a rule plugin's plan, checked by ruleplugin.ts expression: a variable ({ var }) or an operator with its arguments ({ op, args }) */
-  interface RuleExpression {
-    var?: string;
-    op?: string;
-    args?: RuleExpr[];
-  }
-  /** an expression of a rule plugin's plan: a number, or a step (ruleplugin.ts expression, evaluate) */
-  type RuleExpr = number | RuleExpression;
-  /** a rule plugin as the race keeps it: who made it, its settings, and the checked plan (ruleplugin.ts snapshot; engine.ts) */
-  interface RulePluginSnapshot {
-    api: number;
-    id: string;
-    name: string;
-    version: string;
-    digest: string;
-    settings: Record<string, unknown>;
-    plan: Record<string, RuleExpr>;
-  }
   interface Car {
     /** the time a rule plugin added, as a read-only viewer of the race gets it instead of the plugin laps (liveshare.ts; ruleplugin.ts timeOf) */
     pluginTimeMs?: number;
@@ -773,11 +644,6 @@ declare namespace SF {
 }
 // The list views of the database pages (database/views.ts)
 declare namespace SF {
-  /** a column a list can show that is not a field of the record (database/views.ts VIRTUAL): its title, and its text for a race setup */
-  interface DbVirtualColumn {
-    label: string;
-    get: (i: RaceSetup) => string;
-  }
   /** a column (or a row) a View settings bar offers (database/views.ts viewGroup): its title, and when it is shown */
   interface ViewChoice extends ViewColumn {
     label: string;
@@ -950,6 +816,4 @@ declare namespace SF {
     playTimer?: ReturnType<typeof setInterval> | null;
     ltSelect?: (i: number) => void;
   }
-  /** a widget's element on the Layout Editor's canvas as Layout Try paints it (layouttry.ts paintFrame): the html and the colours it drew last */
-  type LayoutTryWidgetElement = HTMLElement & { _ltHtml?: string; _ltLook?: string };
 }

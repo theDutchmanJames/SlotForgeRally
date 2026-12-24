@@ -218,17 +218,6 @@ declare namespace SF {
   /** (merged into SF.Championship, types/shared/records.d.ts: the record as saved holds the fields of a championship; one read from the
    * database is checked by championship.ts clean before it is used) */
   interface Championship extends Partial<ChampFields> {}
-  /** a championship as championship.ts clean makes it: a saved one (SF.Championship, cleaned), or a draft (blank, or clean without keepId)
-   * that has no id until it is saved */
-  type ChampRecord = ChampFields & {
-    id?: string;
-    /** (a record: it is saved as SF.Championship) */
-    [extra: string]: unknown;
-  };
-  /** a saved championship, cleaned (championship.ts clean of a record read from the database, keeping its id) */
-  type SavedChamp = ChampRecord & {
-    id: string;
-  };
   // the option specs the Layout Editor's side panel reads besides the shared fields (editor.ts sideHtml)
   interface WidgetOptionSpec {
     /** the option holds pictures of the widget's own (hidden while a picture set is chosen) */
@@ -409,9 +398,6 @@ declare namespace SF {
     rect: DOMRect;
     pointer: number;
   }
-  /** a row of a table of a system form as the form keeps it (database/tables.ts: a penalty, a level, an incident, a failure ...): its fields
-   * as typed, text or numbers */
-  type FormDraftRow = Record<string, unknown>;
   /** reads a field of the form that is open by its key (database/tables.ts: the value as the form keeps it) */
   type FormGet = (key: string) => string | number | null | undefined;
   /** a device the main process found, for the user to choose (hardwareui.ts tmDrawPick) */
@@ -485,39 +471,6 @@ declare namespace SF {
     help: string;
     sections: InterfaceSection[];
     footer?: string;
-  }
-  /** a car's row of the tyre view, as the Tyre Degradation widget draws it (tyrewidgets.ts; made by tyrewear.ts view, or a made-up one for
-   * the editor) */
-  interface TyreRow {
-    lane?: number;
-    code: string;
-    icon?: string;
-    tyre: string;
-    life: number;
-    /** the life as shown (whole percent) */
-    shown: number;
-    level: string;
-    effect?: number | null;
-    effectText: string;
-    leftText: string;
-    fitting?: unknown;
-    temperature?: { label: string; value: number; multiplier: number } | null;
-  }
-  /** a car's row of the tyre view, as the Available Tyres widget draws it (tyrewidgets.ts setsRowHtml): the sets left of every tyre */
-  interface TyreSetsRow {
-    lane?: number;
-    code: string;
-    own?: string;
-    sets?: Record<string, number> | null;
-    setsStart?: Record<string, number> | null;
-    setsTotal?: number;
-    setsMode?: string;
-    teamName?: string;
-    teamDrivers?: string[];
-    next?: { code: string; kind: string } | null;
-    queued?: string;
-    fitting?: unknown;
-    catalog?: TyreDef[];
   }
   /** a layout whose saved widget styles widgetdesign.ts reads and writes: widgetStyles is a list of { id, name, style } there (checked by
    * cleanStyles), not the record WidgetLayout names */

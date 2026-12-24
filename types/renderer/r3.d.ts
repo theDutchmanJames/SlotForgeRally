@@ -3,9 +3,6 @@
 // timing plugins, the dialogs and the smaller renderer files of the set. Fields the global records lack (Slotcar, MultiClassSystem) are added by
 // interface merging.
 declare namespace SF {
-  /** a record Home offers in a list of choices (landing.ts optionsOf): a car or a team */
-  type HomeOptionRecord = RecordBase;
-
   /** a lane (or a participant) of the race on Home: who drives, in what (landing.ts renderHome rows, kept in the setting assignments) */
   interface HomeLaneRow {
     raceClass?: string;
@@ -25,23 +22,6 @@ declare namespace SF {
     revision?: string | null;
     scope?: string;
   }
-  /** the lists of the last drawing of Home, used again for a moment (landing.ts renderHome) */
-  interface HomeListsCache {
-    sys: Record<string, unknown>;
-    epoch: number;
-    at: number;
-    key: string;
-    groups: HomeReferenceGroup[];
-    extra: any; // any: the lists of three kinds (Multi-Class Systems, race classes, Rival Setups), typed where landing.ts uses them
-  }
-
-  /** a session of a championship in the order they are driven (landing.ts renderHome champNow): round ri, session si */
-  interface ChampionshipPick {
-    ri: number;
-    si: number;
-    r: ChampRound;
-    s: ChampSession;
-  }
 
   /** a card in the grid of Home (homegrid.ts, livegrid.ts; GridBoard: types/renderer/r7.d.ts): opt.card says which card */
   type HomeGridBoard = GridBoard<{ card?: string; [option: string]: unknown }>;
@@ -52,132 +32,6 @@ declare namespace SF {
 
   /** the grid of the cards of Home (homegrid.ts gridOf, saved in the setting homeGrid) */
   type HomeGrid = { cols: number; rows: number; boards: HomeGridBoard[] };
-  /** a card of Home that shows car pictures, drawn again once the pictures are read (landing.ts renderHome) */
-  interface HomePictureCard {
-    /** 'mileage' or 'service' (landing.ts pushes only these) */
-    key: string;
-    data: HomeCardData;
-    board: HomeGridBoard;
-  }
-
-  /** a saved Multi-Class System with its classes and its default class per driver (multiclass.ts clean, cleanAssignments) */
-  interface MultiClassSystem {
-    classes?: MultiClassProfileClass[];
-    driverClasses?: MultiClassDriverClass[];
-  }
-  /** the default class of a driver in a Multi-Class System */
-  interface MultiClassDriverClass {
-    driverId: string;
-    classId: string;
-  }
-
-  /** the names of what was deleted, read with the record book's pages (api.historyPage refs; database/recordbookview.ts) */
-  type RecordBookRefs = {
-    drivers: Driver[];
-    slotcars: Slotcar[];
-    tracks: Track[];
-    sessions: Session[];
-  };
-  /** what a race opened from a driver's page goes back to: a function with the words of its button (database/recordbookview.ts rbDriverPage) */
-  type RecordBookBack = (() => void) & { label?: string };
-  /** a lap of the track records or the personal bests (api.historyPage): it always has its track, driver and day */
-  interface RecordBookLap extends Lap {
-    trackId: string;
-    driverId: string;
-    date: string;
-  }
-  /** the record of a track as the record book shows it: the lap that holds it, the races on the track, its history (database/recordbookview.ts) */
-  interface RecordBookTrackRecord {
-    track: Track;
-    lap: RecordBookLap;
-    races: number;
-    history: RecordBookRecordStep[];
-  }
-  /** a time the record of a track was set (recordbook.ts history): oldest first, the record of now last */
-  interface RecordBookRecordStep {
-    time: number;
-    driverId: string;
-    name: string;
-    car: string;
-    date: string;
-    race: string;
-    sessionId: string;
-  }
-  /** what a driver's page of the record book is drawn from (database/recordbookview.ts renderRecordBook openDriver) */
-  interface RecordBookDriverOptions {
-    cars: Slotcar[];
-    carRevision: unknown;
-    sessions: Session[];
-    personal: RecordBookLap[];
-    records: RecordBookLap[];
-    tracks: Track[];
-    drivers: Driver[];
-    helmet: (id: string | undefined) => string;
-    nameOfDriver: (id: string | undefined) => string;
-    refs: RecordBookRefs;
-    back: () => void;
-    /** the label of the back button (Record book when left out) */
-    backLabel?: string;
-    reload: (id: string) => void;
-    openRace: (sid: string, back?: RecordBookBack) => void;
-  }
-
-  /** a part of Database › Statistics (database/statisticsview.ts) */
-  type StatisticsKind = 'drivers' | 'cars' | 'tracks';
-
-  /** what goes in the PDF of a session (database/results.ts pdfChoice): the pages, colour or mono, the columns of the results table */
-  interface PdfChoice {
-    results: boolean;
-    heats: boolean;
-    tyres: boolean;
-    laps: boolean;
-    drivers: boolean;
-    mode: string;
-    columns: string[];
-  }
-  /** the results a page of the history gives the results list (database/results.ts renderHistoryPool, database/recordbookview.ts rbOpenRace) */
-  interface ResultsPoolSupplied {
-    sessions: Session[];
-    laps: Lap[];
-    refs: any; // any: wire data (api.historyPage, api.historySession: the names of what was deleted, by kind)
-    page: any; // any: wire data (api.historyPage)
-    detail?: any; // any: wire data (api.historySession)
-    reload: () => void;
-    only?: boolean;
-  }
-
-  /** a car's tyre stints as bars (stats.ts tyreStints): its row in the standings, the groups (one per heat) and the totals */
-  interface TyreStintLine {
-    row: number;
-    who: string;
-    groups: TyreStintGroup[];
-    stops: number;
-    ms: number;
-    msText: string;
-    worn: number;
-    last: string;
-  }
-  /** the stints of one heat (or of the whole race) of a car (stats.ts tyreStints): total is set once all its stints are in */
-  interface TyreStintGroup {
-    label: string;
-    stints: TyreStintBar[];
-    total?: number;
-  }
-  /** a bar of a tyre stint (stats.ts tyreStints): the tyre, its colours, its width (laps or metres) and its labels */
-  interface TyreStintBar {
-    tyre: string;
-    name: string;
-    color: string;
-    ink: string;
-    size: number;
-    laps: number;
-    worn: number;
-    life: number;
-    label: string;
-    short: string;
-    end: string;
-    cls: string;
-  }
 
   /** a Rival Setup as a race uses it (virtualrival.ts clean): the recorded laps it replays and how */
   type VirtualRivalProfile = {
@@ -215,38 +69,6 @@ declare namespace SF {
     grid?: boolean;
     lane?: number;
     participant?: number | string;
-  }
-  /** a virtual rival as a car of the race (virtualrival.ts makeCar): its laps come from its replay on the race clock */
-  interface VirtualRivalCar {
-    driverId: string;
-    driverName: string;
-    carName: string;
-    lane: number;
-    virtualRival: boolean;
-    comparisonOnly: boolean;
-    profile: VirtualRivalProfile;
-    laps: number[];
-    bad: boolean[];
-    pitLaps: number[];
-    best: number | null;
-    total: number;
-    last: number;
-    done: boolean;
-    dq: boolean;
-    retired: boolean;
-  }
-
-  /** a car in the standings with the virtual rivals (virtualrival.ts classify): a car of the race, or a rival */
-  type RivalStandingCar = Car | VirtualRivalCar;
-  /** a row of the standings with the virtual rivals joined in (virtualrival.ts classify): a row of R.standings(), or a rival's */
-  interface RivalStandingRow {
-    car: RivalStandingCar;
-    index: number;
-    pos: number | string;
-    gap: string;
-    /** (classified) the place among the cars of the race, and the gap in ms */
-    physicalPos?: number | string | null;
-    gapMs?: number | null;
   }
 
   /** the fields of a track, driver or team sheet as the form has them now (database/sheets.ts: database.ts formValues) */
@@ -332,7 +154,6 @@ declare namespace SF {
     chartTrackFrame?: unknown;
   }
 
-
   /** a block of a Widget Builder composition (widgetcompose.ts clean): a value, text, icon, picture, bar, ring, gauge, standard widget, or a group of blocks */
   interface ComposeBlock {
     id: string;
@@ -395,17 +216,6 @@ declare namespace SF {
     scenario?: string;
   }
 
-
-
-  /** what the championship words know besides the championship (championshipwords.ts context): the setups, tracks and saved sessions, and whether it is saved */
-  interface ChampWordsContext {
-    setups?: RaceSetup[];
-    tracks?: Track[];
-    sessions?: Session[];
-    id?: string;
-    saved?: boolean;
-  }
-
   /** a word of a custom text widget it does not fill (layoutcheck.ts unknownWords): the word of the other scope, and a word it may have meant */
   interface LayoutWord {
     word: string;
@@ -413,7 +223,6 @@ declare namespace SF {
     other: string;
     suggest: string;
   }
-
 
   /** what the editor's canvas is made with (editorcanvas.ts create): the canvas, the layout being edited, the html of a widget and how widgets are fitted */
   interface EditorCanvasOptions {
@@ -465,7 +274,6 @@ declare namespace SF {
     note?: string;
   }
 
-
   /** a column (or a row) of a table the View settings can show or hide (viewset.ts; stats.ts SESSION_COLUMNS ...): on is its default */
   interface ViewColumn {
     key: string;
@@ -491,14 +299,6 @@ declare namespace SF {
     ok?: string;
   }
 
-
-  /** the sample race that moves (widgetpreview.ts context, play: "Try It"): how many cars, how far into the race (ms) and the moment shown */
-  interface PreviewPlay {
-    lanes?: unknown;
-    t?: unknown;
-    /** 'lights', 'racing', 'yellow', 'red', 'pit' or 'finished' */
-    moment?: string;
-  }
   /** what a widget preview is drawn with (widgetpreview.ts state): a scenario, the moving race, the layout, and the assets the preview gives */
   interface PreviewOptions {
     scenario?: string;
@@ -507,5 +307,4 @@ declare namespace SF {
     offset?: number;
     [option: string]: unknown;
   }
-
 }

@@ -26,19 +26,6 @@ declare namespace SF {
     off?: string;
     pick?: (i: number, lit: boolean) => string;
   }
-  /** a row of the classic Leaderboard (timing.ts, widgets.ts leaderHtml): the cells as text, already formatted, and the row's colours */
-  interface LeaderboardRow {
-    flag?: string;
-    tyres?: string;
-    pace?: string;
-    bg?: string;
-    color?: string;
-    lane?: number;
-    laneTransparency?: number | '';
-    laneBg?: string;
-    /** a column's cell, read by the column's key (pos, name, laps, best, gap ...) */
-    [cell: string]: string | number | undefined;
-  }
   /** a driver of a heat as the other screens get it (heats.ts listLite): -1 is a lane not chosen yet */
   interface HeatLiteDriver {
     lane: number;
@@ -258,63 +245,6 @@ declare namespace SF {
     sums: Record<string, BackupSummary>;
     qTimer?: ReturnType<typeof setTimeout>;
   }
-  /** the sensor test's tally (sensortest.ts createTally): per lane its crossings, the last crossing, the lap and the best (ms); the stray crossings,
-   * the lane asked for in order, a lane that lit instead (swap), the pit sensors, the Track call and the track power */
-  interface SensorTally {
-    lanes: number;
-    hits: number[];
-    last: (number | null)[];
-    lap: (number | null)[];
-    best: (number | null)[];
-    stray: number;
-    strayLanes: number[];
-    order: boolean;
-    wrong: (number | null)[];
-    swap: { lane: number; lit: number; sensor: number | null } | null;
-    pit: boolean[];
-    pitLit: (number | null)[];
-    pitSel: number | null;
-    call: number | null;
-    power: { off: boolean; on: boolean };
-  }
-  /** a crossing as the sensor test hears it (sensortest.ts source): the lane from 0, when (ms), the lap time the hardware measured, the sensor that lit */
-  type SensorCrossing = (lane: number, at: number, measuredMs?: number, sensor?: number) => void;
-  /** where the sensor test's crossings come from (sensortest.ts source): one shape for every timing interface; each listen gives its off */
-  interface SensorSource {
-    connected(): boolean;
-    listen(cb: SensorCrossing): () => void;
-    status?: (cb: () => void) => unknown;
-    pits?: ((cb: (lane: number) => void) => unknown) | null;
-    calls?: (cb: (at: number) => void) => unknown;
-    power?: { get(): unknown; set(v: boolean): unknown } | null;
-    /** the pit sensors: the setting that maps them to lanes, a light when a car is on one, the map now, and setting it */
-    pitSensors?: { key: string; listen(cb: (sensor: number, on: boolean) => void): unknown; of(): number[]; apply(m: number[]): unknown };
-    /** the lane order: the setting, the map now, and setting it */
-    map?: { key: string; of(): number[]; apply?(m: number[]): unknown };
-  }
-  /** what the sensor test panel is told (sensortest.ts mount, openDialog): the lanes, the hardware and its name, the settings, a lane's colour, and what to
-   * do to connect, to open Timing Hardware and to save a lane map; the dialog it is in */
-  interface SensorTestOptions {
-    lanes?: number;
-    hw?: string;
-    name?: string;
-    note?: string;
-    settings?: Settings;
-    global?: any; // any: the page's window, read for the timing interfaces by name
-    color?: (i: number) => string;
-    layout?: unknown;
-    dialog?: HTMLDialogElement;
-    onStatusLink?: (f: () => void) => unknown;
-    connect?: () => void;
-    openHardware?: () => void;
-    saveMap?: (key: string, map: number[]) => Settings | Promise<Settings>;
-  }
-  /** a status chip of the welcome band (homestats.ts chips): what it is about, its words, and how it stands (on, ok, warn, bad, off) */
-  interface StatusChip {
-    key: string;
-    text: string;
-    state: string;
-  }
   /** a Help folder (help.ts SECTIONS): its id, title, the line under it, and its text as HTML */
   interface HelpFolder {
     id: string;
@@ -335,28 +265,6 @@ declare namespace SF {
     ok?: string;
     okDanger?: boolean;
     read?: (d: HTMLDialogElement) => unknown;
-  }
-  /** a lane's track card that the Lane Desk takes into its lane card (race.ts trkCards): the Lap / Pit / Call buttons, and Retire car, DNF and Undo */
-  interface RaceDeckTrackCard {
-    lane: number;
-    card: HTMLElement;
-    ret?: HTMLElement;
-  }
-  /** what the Lane Desk is told (racedeck.ts mount; race.ts, liveview.ts): the engine, the lanes, the race's words, the clock, and what a click on the
-   * weather or the next tyre does */
-  interface RaceDeckOptions {
-    page?: string;
-    eng(): Race;
-    lanes: number[];
-    title?: string;
-    sub?: string;
-    now(): number;
-    phase(): string;
-    elapsed?(): number;
-    trkCards?(): RaceDeckTrackCard[];
-    color(lane: number): string;
-    weather(state: string): unknown;
-    tyreNext(lane: number, code: string): unknown;
   }
   /** the update check as main reports it (update-check: status, check, download ...; update-ui.ts state): this copy, the newest release with its
    * file and notes, a download that runs, and the switch of the check at start */
@@ -389,39 +297,6 @@ declare namespace SF {
     appName?: string;
     keeps?: string;
   }
-  /** a line of the Recent Events widget (eventwidgets.ts recent): the lane (-1: the race), who, what kind, its words,
-   * its race time and its place in the list */
-  interface EventWidgetRow {
-    lane: number;
-    name: string;
-    category: string;
-    title: string;
-    detail: string;
-    priority?: number;
-    raceMs?: number | null;
-    sequence?: number;
-  }
-  /** a lane's row of the damage panel (damage.ts view): who, the points, the words on the chip and under it, its colour, and whether points can be given or taken */
-  interface DamageViewRow {
-    lane: number;
-    who: string;
-    points: number;
-    chip: string;
-    kind: string;
-    note: string;
-    give: boolean;
-    take: boolean;
-  }
-  /** what the penalty panel is told (penaltyui.ts build; race.ts, liveview.ts): the engine and the drivers (or how to get them now), the penalty
-   * system, the phase, and where a button press goes */
-  interface PenaltyPanelOptions {
-    eng: Race | (() => Race);
-    entries: RaceEntry[] | (() => RaceEntry[]);
-    cfg?: () => { on?: boolean; types?: PenaltyType[] } | null | undefined;
-    phase(): string;
-    send(msg: { type: string; lane: number; n?: number; typeIndex?: number }): unknown;
-    bind?: boolean;
-  }
   /** what a tile of the App Settings overview says (settingsoverview.ts tiles): its line, and a dot ('ok' or 'warn') with what to look at */
   interface SettingsTile {
     line: string;
@@ -430,33 +305,4 @@ declare namespace SF {
   }
   /** a layout as backdrop.ts reads it, or nothing: its background picture and the filters on it, as saved (an imported layout's too: checked as they are read) */
   type BackdropOwner = { bgImage?: unknown; bgFit?: unknown; bgBlur?: unknown; bgBrightness?: unknown; bgSaturation?: unknown } | null | undefined;
-  /** what widgets.ts quantityBarHtml draws (a fuel or tyre gauge): every part has a default */
-  interface QuantityBarParts {
-    style?: string;
-    vert?: boolean;
-    th?: number;
-    size?: number;
-    colour?: string;
-    warning?: number;
-    message?: string;
-    main?: string;
-    detail?: string;
-    segments?: number | string;
-    glow?: boolean;
-    label?: string;
-    header?: string;
-    tyre?: boolean;
-    scaleLabels?: string[];
-    reserve?: boolean;
-    placement?: string;
-  }
-  /** a driver's row of a heat or the final, as the damage is added up from it (damage.ts totalNote; the heat results, engine/heats.ts
-   * build): a row without damage has none of these fields; damageOut is 'dq' or 'retired' */
-  interface DamageHeatRow {
-    damagePoints?: number;
-    damageOut?: string;
-    repairs?: number;
-    repairMs?: number;
-    [field: string]: unknown;
-  }
 }

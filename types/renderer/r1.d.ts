@@ -7,152 +7,6 @@ declare namespace SF {
     beforeResume?: boolean;
   }
 
-  /** the options of a crossing (engine.ts R.cross; race.ts crossCar passes them on, from dstiming.ts or a Trackmate sensor) */
-  interface CrossOptions {
-    /** a Trackmate sensor: the car may be on its way into the pits */
-    holdDue?: boolean;
-    /** the lap time the timing device measured (ms) */
-    measuredMs?: number;
-    /** the crossing only starts the timing */
-    startOnly?: boolean;
-  }
-
-  /** how the Race Director settles a call (engine.ts R.resolveCall) */
-  interface ResolveCallOptions {
-    note?: string;
-    resume?: boolean;
-  }
-
-
-  /** what fitting tyres in a stop did (engine.ts twFit) */
-  interface TyreFit {
-    none?: boolean;
-    asked?: string;
-    tyre: string;
-    said?: Record<string, unknown> | null;
-    sets?: number;
-    last?: string;
-  }
-
-  /** a Virtual Rivals entry of a race setup: SF.VirtualRivalEntry (types/renderer/r3.d.ts), by the name engine.ts and race.ts still use
-   * (they are not in the sets whose review this fixed; use VirtualRivalEntry there when they are next typed, and delete this) */
-  type RivalEntry = VirtualRivalEntry;
-
-  /** the race the race page runs (race.ts eng: engine.ts createRace, with what Multi-Class, and Virtual Rivals add) */
-  interface RaceScreenEngine extends Race {
-    /** Virtual Rivals: the rivals' cars (virtualrival.ts attach) */
-    rivals?: Car[];
-    /** Multi-Class: the standings per class (multiclass.ts attach) */
-    classStandings?(): RaceClassStanding[];
-    /** the standings as the screens show them (multiclass.ts, virtualrival.ts) */
-    displayStandings(): RaceStanding[];
-    // (what these engine.ts methods give, as the race page reads it)
-    factorsOf(i: number): { use: number; rate: number; tank: number };
-    tankOf(i: number): number;
-    pluginTimeOf(c: Car): number;
-    pitHoldOf(i: number, t: number): { canRelease: boolean; text: string; [field: string]: unknown } | null; // (pithold.ts view: PitHold is not visible in the types project, where this file is checked too)
-  }
-  /** a place in the standings of a class while the race runs (multiclass.ts classStandings: a live row, with the car); a result saves these as
-   * SF.ClassStanding rows (types/shared/results.d.ts) */
-  interface RaceClassStanding extends RaceStanding {
-    classPos: number;
-    raceClass?: string;
-    [field: string]: unknown;
-  }
-
-  /** what heats.ts groupsByNeed is given: the sizes of the heats and the heats every participant needs */
-  interface HeatGroupArgs {
-    count: number;
-    sizes: number[];
-    need: number[];
-    rnd: () => number;
-  }
-  /** a driver of a heat in the heat list (heats.ts listOf) */
-  interface HeatListDriver extends HeatPlace {
-    name: string;
-  }
-  /** a row of a heat's result in the heat list (heats.ts listOf): the engine's row, with the name and the lane */
-  interface HeatListRow extends HeatResultRow {
-    name: string;
-    lane: number | null;
-  }
-  /** a heat (or final) of the heat list (heats.ts listOf) */
-  interface HeatListEntry {
-    n: number;
-    name: string;
-    final: string;
-    label: string;
-    /** done | current | next | later */
-    state: string;
-    drivers: HeatListDriver[];
-    rows: HeatListRow[];
-    winner: { p: number; name: string } | null;
-  }
-  /** a heat of the heat list as the race page shows it (race.ts heatListOf): with how often it was run again, and the changes of its review */
-  interface HeatBoardEntry extends HeatListEntry {
-    reruns?: number;
-    changes?: number;
-    again?: boolean;
-  }
-  /** how the overall result of a heat race is counted (engine/heats.ts scoringOf) */
-  interface HeatScoring {
-    byTime: boolean;
-    byDistance: boolean;
-    lapsFirst: boolean;
-    unfinished: string;
-    countBy: string;
-    bestHeats: number;
-    dropWorst: boolean;
-    fastestBonus: number;
-    tieBreak: string;
-  }
-  /** a row of the overall result of a heat race, as heats.ts scoreText and finalCell read it: a standings row with its scoring (a heat race saves these as its standings) */
-  interface HeatScoreRow extends Standing {
-    score: number;
-    heatScore: number;
-    counted: number;
-    heats: number;
-    estimated?: boolean;
-    incomplete?: number;
-    timeAll?: number | null;
-    measure?: string;
-    finalName?: string;
-    finalPos?: number | null;
-    finalTime?: number | null;
-    finalDist: number;
-    finalPoints: number;
-    finalLaps: number;
-  }
-  /** a row of the overall result of a heat race (engine/heats.ts H.overall), as the race page reads it */
-  interface HeatOverallRow extends HeatScoreRow {
-    participant: number;
-    pos: number;
-    points: number;
-    laps: number;
-    best: number | null;
-    asTeam?: boolean;
-    teamId?: string;
-    teamName?: string;
-    driverId?: string;
-    driverName?: string;
-    raceClass?: string;
-    pluginPoints?: number;
-    /** the heats that do not count */
-    dropped: unknown[];
-    [field: string]: unknown;
-  }
-
-
-  /** who of each team drives in a heat (heats.ts driversForHeat): the rosters and what was driven before */
-  interface HeatDriverPick {
-    rosters?: Record<number, string[] | undefined>;
-    heat?: number[];
-    rule?: string;
-    history?: Record<number, string[] | undefined>;
-    chosen?: Record<number, string | undefined>;
-    rnd?: () => number;
-  }
-
   /** what widgetfonts.ts reads of a widget (or a row): its own font choices, and its bold and italic switches */
   interface WidgetFontOwner {
     fonts?: Record<string, unknown>;
@@ -164,15 +18,6 @@ declare namespace SF {
   /** what widgetfonts.ts reads of a layout: the font choices of its widgets */
   interface WidgetFontLayout {
     widgetFonts?: Record<string, unknown>;
-  }
-
-  /** what setupwords.ts describe and rail are told besides the setup: its track, its rotation setup, how to say a distance, and for the rail the standard values and which settings are shown */
-  interface SetupWordsContext {
-    track?: { name?: string; lanes?: string | number } | null;
-    rotation?: string;
-    dist?: (n: number) => string;
-    defaults?: Record<string, string | number | null | undefined>;
-    shown?: (key: string) => boolean;
   }
 
   /** a setting as formui.ts draws it (a field of the settings forms, with its ui) */
@@ -248,17 +93,6 @@ declare namespace SF {
     foot?: string;
     more?: string;
   }
-  /** the bar of the levels of a damage or a weather system (systemwords.ts strip), as railform.ts strip draws it */
-  interface RailStrip {
-    parts?: { kind?: string; step: number; of: number; left: number; width: number; name: string }[];
-    ticks: { end?: boolean; at: number; label: string | number; show?: boolean }[];
-    tone?: string;
-    center?: boolean;
-    unit?: string;
-    note?: string;
-    message?: string;
-    text?: string;
-  }
 
   /** the timer of the Performance line that canvas.ts paint reports to (PerfUI.widgetTimer): the time of every widget's drawing, styling and fitting */
   interface PaintTimer {
@@ -266,7 +100,6 @@ declare namespace SF {
     add(type: string, draw: number, style: number, fit: number): void;
     note?(type: string, r: unknown): void;
   }
-
 
   /** the big band of the Timing hardware desk (hwdesk.ts heroHtml): the device, its state, its facts and its buttons */
   interface HwHero {
@@ -297,13 +130,6 @@ declare namespace SF {
     kind: string;
     index?: number | null;
   }
-  /** what laphighlights.ts reads of the live race state (Timing's frame) */
-  interface LapHighlightState {
-    now: number;
-    flashOf?(c: Car): LapFlash | undefined;
-    eng?: { cars?: Car[]; rivals?: Car[] };
-    carByLane?(lane: number): Car | undefined;
-  }
 
   /** a message read from the Trackmate's byte stream (hardware.ts trackmateParser): a clock tick, a lane letter, the Trackcall button, or other bytes */
   type TrackmateMessage =
@@ -311,22 +137,4 @@ declare namespace SF {
     | { type: 'lane'; lane: number; raw?: number[] }
     | { type: 'call'; raw?: number[] }
     | { type: 'other'; raw?: number[] };
-
-
-  /** a driver of the line-up of the next heat on the break screen (race.ts roBreak, raceover.ts breakHtml): no lane yet in a final before the lanes are chosen */
-  interface RaceBreakDriver {
-    name: string;
-    car: string;
-    avatar?: string;
-    lane: number | null;
-    /** the points or laps so far */
-    total?: number;
-  }
-
-  /** what the Race Director adjusts in the review (engine.ts R.adjust): amounts typed in a field, or numbers */
-  interface RaceAdjustment {
-    ms?: unknown;
-    laps?: unknown;
-    points?: unknown;
-  }
 }

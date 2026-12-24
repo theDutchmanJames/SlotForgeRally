@@ -36,99 +36,15 @@ declare namespace SF {
     cols?: number;
     groups: DbFormGroup[];
   }
-  /** a race rule plugin as the page lists it (state.rulePlugins: the Race Setup's choice of rules) */
-  interface DbRulePlugin {
-    id: string;
-    label: string;
-    state: string;
-  }
-  /** what the words of a Database form are told beside its values (database.ts openForm sayDraw): the chosen track, the rotation's name, the distance in words */
-  interface DbFormContext {
-    track?: Track | null;
-    rotation?: string;
-    dist?: (n: number) => string;
-  }
   /** an input as a handler of a form reads it (database.ts onInput, widgetstudio.ts): its data- attributes are read by name, where the handler
    * checked first that the one it is about is there */
   type DataInput = HTMLInputElement & { dataset: Record<string, string> };
 }
 // The figures of the Home tab (homestats.ts)
 declare namespace SF {
-  /** what a Home card gives homestats.ts (landing.ts, homecards.ts): the saved sessions and laps, the names, and what the card asks about */
-  interface HomeStatsContext {
-    laps?: LapFields[] | null;
-    sessions?: Session[] | null;
-    tracks?: Track[] | null;
-    trackId?: string;
-    driverIds?: (string | undefined)[];
-    /** the drivers of the grid and their lane colours (gridBests) */
-    grid?: { driverId?: string; color?: string }[];
-    /** the cars of the grid with their laps (milestones) */
-    cars?: { id?: string; name?: string; laps?: unknown }[];
-    /** a Date or a date text: only what was raced from then on counts */
-    since?: string | number | Date | null;
-    count?: number;
-    scope?: string;
-    now?: number | string | Date | null;
-    driverName?(id: string | undefined): string | undefined;
-    carName?(id: string | undefined): string | undefined;
-    carPicture?(id: string): string | undefined;
-    trackName?(id: string): string | undefined;
-  }
-  /** what the chips of the Home welcome band are worked out from (homestats.ts timing and chips; landing.ts) */
-  interface HomeChipsContext {
-    /** the timing hardware that was chosen: 'none', 'trackmate' or 'ds' */
-    hardware?: string;
-    /** (false or null: no plugin, or one that has not said its name) */
-    pluginName?: string | false | null;
-    ds?: unknown;
-    plugin?: unknown;
-    trackmate?: unknown;
-    /** the timing hardware that is connected but does not count laps */
-    unused?: string[];
-    backupFailed?: unknown;
-    netError?: unknown;
-    netOn?: unknown;
-    hasSetup?: unknown;
-    audioName?: string;
-    drivers?: number;
-    cars?: number;
-    tracks?: number;
-  }
-  /** a row of the grid as the start lights count it (homestats.ts rowReady and lights) */
-  interface HomeGridRow {
-    absent?: unknown;
-    teamId?: string;
-    carId?: string;
-    driverId?: string;
-  }
-  /** what kind of grid the start lights count (homestats.ts rowReady): by team, or a check of its own */
-  interface HomeLightsMode {
-    byTeam?: unknown;
-    ready?(r: HomeGridRow): boolean | null;
-  }
-  /** a round number a driver or a car is close to (homestats.ts milestones) */
-  interface HomeMilestone {
-    kind: string;
-    name: string;
-    at: number;
-    now: number;
-    left: number;
-    tonight?: boolean;
-  }
 }
 // The Record Book (recordbook.ts)
 declare namespace SF {
-  /** the record of a track as it stands now, from the laps (recordbook.ts history: it ends the history) */
-  interface RecordBookCurrent {
-    time?: unknown;
-    driverId?: string;
-    driverName?: string;
-    carName?: string;
-    date?: string;
-    sessionName?: string;
-    sessionId?: string;
-  }
 }
 // The App Settings pages with a rail (settingspage.ts)
 declare namespace SF {
@@ -153,18 +69,6 @@ declare namespace SF {
 }
 // The race engine's basics (engine/basics.ts)
 declare namespace SF {
-  /** a named penalty as a penalty system saves it (engine/basics.ts penaltyConfig reads it, with defaults for what is missing) */
-  interface PenaltyTypeSaved {
-    name?: string;
-    kind?: string;
-    seconds?: number | string;
-    cost?: number | string;
-    extra?: number | string;
-    unserved?: number | string;
-    points?: number | string;
-    effect?: string;
-    amount?: number | string;
-  }
 }
 // Help (helpview.ts)
 declare namespace SF {
@@ -377,58 +281,6 @@ declare namespace SF {
 }
 // The lane cards of the Race Director (lanecards.ts)
 declare namespace SF {
-  /** what a page keeps of the lane cards between builds (lanecards.ts build: o.memory): Undo, the picked lane, the open pop-up, the log, the race */
-  interface LaneCardsMemory {
-    /** the lanes whose Adjust (race time, laps, championship points) is open */
-    adj?: Record<number, boolean>;
-    /** the presses that can be undone (adjustpad.ts history) */
-    hist?: {
-      push(x: { lane: number; group: string; amount: number; text: string; before: number; at: number }): void;
-      settle(valueOf: (lane: number, group: string) => number, now: number): void;
-      canUndo(): boolean;
-      undo(): { lane: number; group: string; amount: number } | null | undefined;
-      line(): string;
-      clear(): void;
-    };
-    pick?: number | null;
-    pop?: { lane: number | null; key: string } | null;
-    log?: boolean;
-    key?: unknown;
-  }
-  /** what the race page and the Race Director page give the lane cards (lanecards.ts view and build; see its header) */
-  interface LaneCardsOptions {
-    eng: RaceScreenEngine | (() => RaceScreenEngine);
-    lanes: number[];
-    phase(): string;
-    now?(): number;
-    settings?(): Settings | null | undefined;
-    penalty?(): boolean;
-    penaltyTypes?(): PenaltyType[];
-    champ?(): boolean;
-    tyre?: boolean;
-    send?: {
-      pad?(group: string, lane: number, amount: number): unknown;
-      assign?(lane: number | null, typeIndex: number): unknown;
-      damage?(lane: number | null, points: number): unknown;
-      failure?(lane: number, k: number): unknown;
-      failureClear?(lane: number | null): unknown;
-      retire?(lane: number | null): unknown;
-      unretire?(lane: number | null): unknown;
-      weather?(state: string): unknown;
-    };
-    refresh?(): void;
-    raceKey?(): unknown;
-    memory?: LaneCardsMemory;
-    openTyre?(lane: number | null): void;
-    bind?: boolean;
-  }
-  /** a pad of a lane card as the view gives it: the number, its text, and which buttons do not work now (lanecards.ts view) */
-  interface LaneCardPad {
-    n: number;
-    text: string;
-    plusOff: boolean;
-    minusOff: boolean;
-  }
 }
 // The Delta Timers (delta.ts)
 declare namespace SF {
@@ -447,31 +299,6 @@ declare namespace SF {
     badgeBold?: boolean;
     badgeItalic?: boolean;
     [option: string]: unknown;
-  }
-  /** a kind of Delta Timer (delta.ts KINDS): the widget it is drawn on, what it compares and with what */
-  interface DeltaKind {
-    base: string;
-    label: string;
-    title: string;
-    stat?: string;
-    own?: string;
-    ownWords?: string;
-    measures: string[];
-    targets: string[];
-    steady?: boolean;
-    record?: string;
-    words: Record<string, string>;
-  }
-  /** the number of a car a Delta Timer compares (delta.ts STAT: the last lap, the average, the best, the personal best, the pit stop) */
-  type DeltaStat = (c: Car, S: DeltaRace, t: number) => number | null;
-  /** the race as a Delta Timer reads it (delta.ts: the shared race state of liveshare.ts makeShared) */
-  interface DeltaRace {
-    eng: { cars: Car[]; pitTime(i: number, t: number): { ms: number } | null | undefined };
-    personalBest(id: string | undefined): number;
-    sessionRecord?(): { time: number } | null;
-    trackRecord?(): { time: number } | null;
-    carByLane(lane: number): Car | null;
-    standings(): { car?: Car | null }[];
   }
   /** the difference a Delta Timer shows (delta.ts compute; sample): in ms (negative is faster), and with whom; or why there is none */
   interface DeltaResult {
@@ -516,120 +343,9 @@ declare namespace SF {
 }
 // Rotation setups (rotation.ts)
 declare namespace SF {
-  /** a group of participants of a rotation, by number */
-  interface RotationGroup {
-    name: string;
-    members: number[];
-  }
-  /** a place of a rotation, by heat and lane (rotation.ts swap: one end of a drag or a pick) */
-  interface RotationSpot {
-    heat: number;
-    lane: number;
-  }
-  /** a rotation setup in its proper form (rotation.ts clean): every change of rotation.ts gives a new one */
-  interface RotationRec {
-    name: string;
-    note: string;
-    participants: number;
-    lanes: number;
-    names: string[];
-    groups: RotationGroup[];
-    heats: RotationHeat[];
-    participantsAre?: string;
-    trackId?: string;
-  }
 }
 // The race shared with other windows (liveshare.ts, liveview.ts)
 declare namespace SF {
-  /** the best laps the race started from: per driver, of the track and who holds it (race.ts base; liveshare.ts sends it with the static part) */
-  interface LiveBase {
-    personal: Map<string, number>;
-    track: number;
-    trackName: string;
-  }
-  /** what the race page and a viewer give liveshare.ts makeShared: the race now, and what its widgets draw beside it */
-  interface LiveShareContext {
-    raceId: unknown;
-    pluginViews?: unknown;
-    rowDesigns?: unknown[];
-    chartDesigns?: unknown[];
-    imageSets?: unknown[];
-    teams?: unknown[];
-    clubLogo?: string;
-    distUnit?: string;
-    champ?: { on?: boolean; list?: unknown[]; done?: Iterable<readonly [unknown, unknown]> } | null;
-    roster?: unknown;
-    prior?: unknown;
-    past?: unknown;
-    season?: unknown;
-    eng: RaceScreenEngine;
-    track: unknown;
-    now: number;
-    phase: unknown;
-    calling?: unknown;
-    lights: unknown;
-    setup: unknown;
-    heat: unknown;
-    flash: Map<Car, LapFlash>;
-    layout: WidgetLayout;
-    bestAll: number;
-    bestAllName: unknown;
-    bestBy: Map<string, number>;
-    /** (a viewer's per-driver bests are null until its first static part came) */
-    base: Omit<LiveBase, 'personal'> & { personal: Map<string, number> | null };
-  }
-  /** what the race page gives liveshare.ts packStatic, once per heat: the heavy part of the race (race.ts shareStatic) */
-  interface LiveStaticInput {
-    raceId: unknown;
-    title: string;
-    eng: RaceScreenEngine;
-    setup: unknown;
-    layout: unknown;
-    track: unknown;
-    lanes: unknown;
-    rowDesigns?: unknown[];
-    chartDesigns?: unknown[];
-    imageSets?: unknown[];
-    teams?: unknown[];
-    clubLogo?: string;
-    distUnit?: string;
-    roster?: unknown;
-    prior?: unknown;
-    past?: unknown;
-    base: LiveBase;
-  }
-  /** what the race page gives liveshare.ts sender().pack and packDynamic: the light part of the race now (race.ts share) */
-  interface LiveDynamicInput {
-    raceId: unknown;
-    eng: RaceScreenEngine;
-    layout?: WidgetLayout | null;
-    notice?: unknown;
-    acks?: unknown[];
-    pluginViews?: unknown;
-    now: number;
-    phase: unknown;
-    calling?: unknown;
-    lights: unknown;
-    heat: unknown;
-    season?: unknown;
-    bestAll: number;
-    bestAllName: unknown;
-    bestBy: Map<string, number>;
-    champ?: unknown;
-    after?: { key?: string; [field: string]: unknown } | null;
-    follow?: unknown;
-    review?: unknown;
-    flash: Map<Car, LapFlash>;
-  }
-  /** the box of a Live Race page that shows the results (liveview.ts drawResults): the table it was last given is kept on it */
-  type LiveResultsBox = HTMLElement & { _rvHtml?: string; _rvNode?: ChildNode | null };
-  /** a leaderboard of the Live Race Leaderboard page as its lap highlights follow it (liveview.ts drawBoard, lap highlights) */
-  interface LiveBoardHighlight {
-    w: { type: string };
-    layout: unknown;
-    el?: HTMLElement;
-    val?: HTMLElement;
-  }
   /** a board of a grid of boards on the rules of livegrid.ts (the Home grid, the Live Race Leaderboard grid, the Driver stats grid): its
    * corner cell (from 1), the cells it covers, and its options */
   interface GridBoard<Opt> {
@@ -638,17 +354,5 @@ declare namespace SF {
     w: number;
     h: number;
     opt: Opt;
-  }
-  /** a command a Live Race page sends to the race window (liveview.ts send): its type and what that command needs */
-  interface LiveCommand {
-    type: string;
-    want?: string;
-    [field: string]: unknown;
-  }
-  /** what liveshare.ts sender() remembers the other side has: the lists it sent (laps and bad per car, the events written out) */
-  interface LiveSentLists {
-    raceId: unknown;
-    events: string[];
-    cars: Record<string, unknown[]>[];
   }
 }

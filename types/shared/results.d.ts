@@ -110,10 +110,6 @@ declare namespace SF {
     [extra: string]: unknown;
   }
 
-  /** a session as it is saved, before it has an id (api.saveSession) */
-  interface NewSession extends SessionFields {
-    id?: string;
-  }
   /** a saved session: a race, a practice or Solo */
   interface Session extends SessionFields {
     id: string;
@@ -150,10 +146,6 @@ declare namespace SF {
     [extra: string]: unknown;
   }
 
-  /** a lap as it is saved, before it has an id (api.saveSession) */
-  interface NewLap extends LapFields {
-    id?: string;
-  }
   /** a saved lap */
   interface Lap extends LapFields {
     id: string;
