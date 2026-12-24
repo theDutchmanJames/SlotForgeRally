@@ -146,11 +146,15 @@ async function play(x: Any) {
   assert.equal(pen.stageUs - pen.measuredUs, 10000000, 'ten seconds on top');
   await shot('10-hall-after-the-incidents');
   say('the rest of slot 1');
+  // (a finish stands on the big screen for 8 s, and then the whole hall comes back. Closing and storing the slot can take most of that on a busy computer, so
+  // the big screen notes by itself what it shows, from before the last cars on)
+  await tv.webContents.executeJavaScript(
+    `window.qaSeen=[];window.qaLook=setInterval(()=>{const t=document.body.innerText.replace(/\\s+/g,' ');if(/stage \\d results so far/i.test(t)&&qaSeen.at(-1)!==t)qaSeen.push(t);},100);0`
+  );
   await h.slot(1);
-  // (the last finish of the slot stands on the big screen for 8 s, and then the whole hall comes back: it is read first, before the slower phone;
-  // between two of its layouts the big screen can be another one for a moment)
-  let big = '';
-  await until(async () => /stage \d results so far/i.test((big = await Hall.textOf(tv))), 'the results of a stage on the TV');
+  const seen: string[] = await tv.webContents.executeJavaScript('clearInterval(window.qaLook);window.qaSeen');
+  assert.ok(seen.length, 'the results of a stage on the TV after a finish');
+  const big = seen.at(-1)!;
   await shot('11-tv-slot-2', tv);
   await shot('12-phone-slot-2', phone);
   // (the phone opens the standings; its driver looks at the places)

@@ -89,7 +89,9 @@ async function play(x: Any) {
     assert.match(cars[i], new RegExp('^' + start), `place ${r.pos}`);
     assert.ok(cars[i].includes(' ' + total(r)), `${r.driver}: ${total(r)} in "${cars[i]}"`);
     assert.ok(cars[i].endsWith(' ' + r.classPos), `${r.driver}: P${r.classPos} in class in "${cars[i]}"`);
-    if (i) assert.ok(cars[i].includes(`+${clock(r.gap)} `), `${r.driver}: +${clock(r.gap)} in "${cars[i]}"`);
+    // (a car with the same total as the leader has a gap of 0.00, without a plus)
+    const gap = (r.gap ? '+' : '') + clock(r.gap);
+    if (i) assert.ok(cars[i].includes(` ${gap} `), `${r.driver}: ${gap} in "${cars[i]}"`);
     // (the pair of the Director, and any other cars with equal totals)
     assert.equal(cars[i].includes('TIE'), mine.rows.some((o: Any) => o !== r && o.total === r.total), `car ${r.no}: a tie or not`); // prettier-ignore
   });
