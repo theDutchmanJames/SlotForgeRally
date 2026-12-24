@@ -137,7 +137,7 @@ const FrameLib = (function (root: any) {
   // New settings are opt-in. Missing properties continue to resolve from the
   // original layout/widget settings, so opening an old layout never migrates it.
   // (2026-12) Timing Colours: how a time is coloured against the others, as on a Grand Prix timing screen (the sector widgets, the last-laps
-  // bars). 'theme': each widget theme's own shades (allinone.css, --tc-*); 'custom': these four, in every theme.
+  // bars). 'theme': each widget theme's own shades (--tc-*); 'custom': these four, in every theme.
   const TIMING_KEYS = ['tcBestColor', 'tcPbColor', 'tcSlowColor', 'tcNoneColor'];
   const TIMING_DEFAULTS = {
     tcSource: 'theme',

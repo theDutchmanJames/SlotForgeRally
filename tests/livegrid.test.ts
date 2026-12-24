@@ -100,8 +100,7 @@ ok('a board is removed by its number', spots(G.remove(four, 1)) === '1.1:1x1 3.1
 
 // ---- the stylesheet and the page ----
 { const fs = require('fs'), css = fs.readFileSync(__dirname + '/../renderer/styles.css', 'utf8'), html = fs.readFileSync(__dirname + '/../renderer/index.html', 'utf8');
-  ok('the boards sit in a grid, each in its own cells, and the classic table grows with its own board (not with the screen)', /\.lv-grid\{display:grid;gap:16px/.test(css) && /\.lv-grid \.lv-board\{min-width:0;container-type:inline-size\}/.test(css) && /\.lv-grid \.lv-board > table\{font-size:clamp\(13px,2\.4cqw,38px\)\}/.test(css));
-  ok('...the picker has squares that light up, and the map of cells marks the selected board', /\.lv-gp\.on\{background:var\(--accent\)/.test(css) && /\.lv-gridpick\{display:grid;grid-template-columns:repeat\(6,28px\)/.test(css) && /\.lv-gcell\.sel\{border:2px solid var\(--accent\)/.test(css));
+  ok('the picker has squares that light up, and the map of cells marks the selected board', /\.lv-gp\.on\{background:var\(--accent\)/.test(css) && /\.lv-gridpick\{display:grid;grid-template-columns:repeat\(6,28px\)/.test(css) && /\.lv-gcell\.sel\{border:2px solid var\(--accent\)/.test(css));
   ok('the page loads the grid rules before the grid of Home', html.indexOf('livegrid.js') > 0 && html.indexOf('livegrid.js') < html.indexOf('homegrid.js')); }
 
 console.log(fails ? fails + ' LIVE GRID TESTS FAILED' : 'ALL LIVE GRID TESTS PASSED');

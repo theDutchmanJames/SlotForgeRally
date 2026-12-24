@@ -573,7 +573,7 @@ const WidgetThemesLib = (function (root: any) {
     return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
   };
   // (a data attribute is only written when it changes: a paint runs many times a second)
-  const mark = (el: HTMLElement, key: 'wtP' | 'wtFast' | 'wtLead' | 'wtLeadrow' | 'wtFlash' | 'wtPit' | 'wtClass', v: string | null) => {
+  const mark = (el: HTMLElement, key: 'wtP' | 'wtFast', v: string | null) => {
     if (v === null) {
       if (key in el.dataset) delete el.dataset[key];
     } else if (el.dataset[key] !== v) el.dataset[key] = v;
@@ -603,7 +603,7 @@ const WidgetThemesLib = (function (root: any) {
       if (n.w.type === 'bestlap') best.push({ el: n.el, s: seconds(n.val.textContent || ''), themed });
       if (!themed) return;
       if (n.w.type === 'position') {
-        const p = (n.val.querySelector?.('.pnum')?.textContent ?? n.val.textContent ?? '').trim(); // (the number, not the arrow of places gained)
+        const p = (n.val.textContent ?? '').trim();
         mark(n.el, 'wtP', /^\d{1,2}$/.test(p) ? p : null);
       }
     });

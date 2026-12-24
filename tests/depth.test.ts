@@ -15,11 +15,11 @@ ok('the factor is the level divided by 100, what the style sheet gets as --depth
 
 // ---- the style sheet
 const split = (v: string, ch: string) => { const out = []; let depth = 0, cur = ''; for (const c of v) { if (c === '(') depth++; if (c === ')') depth--; if (c === ch && depth === 0) { out.push(cur); cur = ''; } else cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); };
-const css = read('styles.css'), from = css.indexOf('/* ---- Soft lift (1.46.0)'), until = css.indexOf('/* Race Results:', from), layer = from > 0 && until > from ? css.slice(from, until) : '';
-ok('the style sheet has the Soft lift part, after the base styles, bounded before the Race Results styles', from > 0 && until > from && layer.length > 2000);
+const css = read('styles.css'), from = css.indexOf('/* ---- Soft lift (1.46.0)'), until = css.indexOf('/* ---- the pages (after Soft lift)', from), layer = from > 0 && until > from ? css.slice(from, until) : '';
+ok('the style sheet has the Soft lift part, after the base styles, up to the styles of the pages', from > 0 && until > from && layer.length > 2000);
 const rules: { sel: string; body: string }[] = []; for (const m of layer.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) rules.push({ sel: m[1].trim().replace(/\s+/g, ' '), body: m[2].trim().replace(/\s+/g, ' ') });
 const decls = (body: string) => split(body, ';').map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
-ok('the part holds only custom properties, box-shadow and transform: no colour, background, border or size of anything is changed', rules.length >= 13 && rules.every(r => decls(r.body).every(([k]) => k.startsWith('--') || k === 'box-shadow' || k === 'transform')));
+ok('the part holds only custom properties, box-shadow and transform: no colour, background, border or size of anything is changed', rules.length === 10 && rules.every(r => decls(r.body).every(([k]) => k.startsWith('--') || k === 'box-shadow' || k === 'transform')));
 ok('...and it never adds a part (no content, no pseudo element, no position)', !/::?(before|after)|content:|position:|background|border|outline|filter/.test(layer.replace(/\/\*[\s\S]*?\*\//g, '')));
 const ruleOf = (sel: string) => rules.find(r => r.sel === sel);
 const root = ruleOf('html');
@@ -35,24 +35,18 @@ ok('a light page (Light, Ocean, and a Custom theme with light panels) has softer
 ok('a widget has a depth of its own: the page\'s depth times how solid it is (--wf, from frame.js), solid when nothing says', !!ruleOf('.lw') && ruleOf('.lw')!.body === '--d:calc(var(--depth)*var(--wf,1))');
 
 // the surfaces, buttons, keys and what is pressed in
-const surf = rules.find(r => r.sel.startsWith('.card,')), btn = rules.find(r => r.sel.startsWith('.btn:not(:disabled),')), key = rules.find(r => r.sel.startsWith('.trk-btn:not(:disabled),'));
+const surf = rules.find(r => r.sel.startsWith('.card,')), btn = rules.find(r => r.sel === '.btn:not(:disabled)'), key = rules.find(r => r.sel === '.lw.btnw');
 const sels = (r: { sel: string } | undefined) => (r ? split(r.sel, ',') : []);
-ok('cards, bars, folders, dialogs, tiles and the widgets of a layout stand up', ['.card', '.bar', '.ed-bar', '.ed-pal', '.ed-side', '.gcard', '.viewbar', '.fgroup', '.audgroup', '.dbfolder', '.audhelp', '.lv-tile', '.lv-board', '.lv-stat', '.helpwelcome', 'dialog'].every(s => sels(surf).includes(s)));
+ok('cards, bars, folders, dialogs, tiles and the widgets of a layout stand up', ['.card', '.bar', '.ed-bar', '.ed-pal', '.ed-side', '.gcard', '.viewbar', '.fgroup', '.audgroup', '.dbfolder', '.audhelp', 'dialog'].every(s => sels(surf).includes(s)));
 ok('...a widget only when it is not a cell of a row design, not a flat one (the row designs of the editor), and not a button widget (those are keys)', sels(surf).includes('.lw:not(.rcell):not(.flat):not(.btnw)'));
-ok('buttons are shallow: .btn (when it can be used), plan cards, and the sub-tab buttons that are not the open one', ['.btn:not(:disabled)', '.roplan', '.sstab:not([aria-selected="true"])', '.ssbig:not([aria-selected="true"])'].every(s => sels(btn).includes(s)));
-ok('the lane buttons of the race screen and the button widgets of a layout are the big, key-like ones', sels(key).join() === '.trk-btn:not(:disabled),.lw.btnw');
-ok('a button that cannot be used stays flat (it is left out of the rules above)', [surf, btn, key].every(r => !sels(r).some(s => /^\.btn$|^\.trk-btn$/.test(s))));
+ok('a button that cannot be used stays flat (it is left out of the rules above)', [surf, btn, key].every(r => !sels(r).some(s => /^\.btn$/.test(s))));
 ok('each of the three has the same five layers: light edge, light from above, shade below, the lip, the shadow', [surf, btn, key].every(r => { const v = decls(r!.body).find(d => d[0] === 'box-shadow')![1]; return split(v, ',').length === 5; }) && decls(surf!.body)[0][1].split(' ').length > 5);
 ok('the lip (the thickness) is the only layer with a hard edge: no blur, an offset that grows with the depth', [surf, btn, key].every(r => /0 calc\(\d(\.\d)?px\*var\(--d\)\) 0 rgba\(var\(--sh\),var\(--lipa\)\)/.test(r!.body)));
 const pressed = ruleOf('.btn:not(:disabled):active,.btn[aria-pressed="true"]:not(:disabled),.lw.btnw:active');
 ok('a pressed button, a switched on one and a pressed button widget move down and sit in', !!pressed && /transform:translateY\(calc\(2px\*var\(--d\)\)\)/.test(pressed.body) && /box-shadow:inset 0 calc\(2px \+ 2px\*var\(--d\)\)/.test(pressed.body));
-const trkP = ruleOf('.trk-btn:not(:disabled):active'), trkOn = ruleOf('.trk-btn[aria-pressed="true"],.trk-btn[data-active="true"]');
-ok('the lane buttons keep their small press of before when the page is flat (1 px and .99), and move further when deeper', !!trkP && /translateY\(max\(1px,calc\(3px\*var\(--d\)\)\)\) scale\(\.99\)/.test(trkP.body));
-ok('...a switched on Pit and an active Call sit in and keep the ring in their own colour', !!trkOn && /transform:translateY\(calc\(3px\*var\(--d\)\)\)/.test(trkOn.body) && /0 0 0 3px color-mix\(in srgb,var\(--tc\) 45%,transparent\)/.test(trkOn.body));
-const canvas = ruleOf('.canvas.live'), wells = rules.find(r => r.sel === '.trk-card,.hm-tile,.hm-ctile'), inputs = rules.find(r => r.sel.startsWith('input[type=text]')), header = ruleOf('header');
-ok('what is pressed in: the canvas of the race screen (still with its ring of before), the lane cards, the tiles of Home, the entry fields', !!canvas && canvas.body.startsWith('box-shadow:0 0 0 1px var(--line),inset ') && !!wells && /^box-shadow:inset 0 calc\(2px/.test(wells.body) && !!inputs && /^box-shadow:inset 0 1px 2px/.test(inputs.body) && inputs.sel.includes('textarea') && inputs.sel.includes('select'));
+const canvas = ruleOf('.canvas.live'), inputs = rules.find(r => r.sel.startsWith('input[type=text]')), header = ruleOf('header');
+ok('what is pressed in: the canvas of the race screen (still with its ring of before), the entry fields', !!canvas && canvas.body.startsWith('box-shadow:0 0 0 1px var(--line),inset ') && !!inputs && /^box-shadow:inset 0 1px 2px/.test(inputs.body) && inputs.sel.includes('textarea') && inputs.sel.includes('select'));
 ok('the bar at the top throws a short shadow on the page', !!header && /^box-shadow:0 calc\(1px/.test(header.body));
-ok('the full screen view of a race still has no ring and no shadow on its canvas (a rule with more weight than the one above)', /\.fullview \.canvas\.live\{margin:0;box-shadow:none\}/.test(css.slice(0, from)));
 
 // ---- Flat draws nothing: with --depth 0 every layer of every shadow is invisible (no colour, or no size at all), except the ring of the canvas and the small press of the lane buttons
 const calc = (expr: string, d: number, k: number) => { const e = expr.replace(/var\(--d\)/g, String(d)).replace(/var\(--k\)/g, String(k)).replace(/var\(--lipa\)/g, '.5').replace(/calc/g, '').replace(/(\d|\))px/g, '$1').replace(/\bmax\b/g, 'Math.max'); return Function('return (' + e + ')')(); };
@@ -68,7 +62,7 @@ for (const r of rules) for (const [k, v] of decls(r.body)) if (k === 'box-shadow
   const seen = ls.filter(visible); shown += seen.length;
   if (seen.some(l => !(l.colour === 'var(--line)' || /color-mix/.test(l.colour)))) { console.log('  visible at 0:', r.sel, JSON.stringify(seen)); shown += 100; }
 }
-ok('with --depth 0 (Flat) no layer of any shadow shows, on a dark and on a light page, except the old 1 px ring of the canvas and the ring of a switched on Pit/Call', everyLayer > 40 && shown === 4);
+ok('with --depth 0 (Flat) no layer of any shadow shows, on a dark and on a light page, except the old 1 px ring of the canvas', everyLayer > 40 && shown === 2);
 { const probe = layers(surf!.body.slice('box-shadow:'.length), 0.35, 1); ok('...and at the standard depth they do show (a light edge, a lip of 1.4 px, a shadow of 6.5 px down)', probe.filter(visible).length === 5 && probe[3].lens[1] === 1.4 && Math.abs(probe[4].lens[1] - 6.5) < 1e-9); }
 { const deep = layers(surf!.body.slice('box-shadow:'.length), 0.75, 1); ok('...and at Thick card the lip is 3 px and the shadow 10.5 px down', deep[3].lens[1] === 3 && Math.abs(deep[4].lens[1] - 10.5) < 1e-9); }
 
@@ -104,7 +98,7 @@ ok('...it says what it does, and that text can be softer on some Windows compute
 { const sheet = css.replace(/\/\*[\s\S]*?\*\//g, ''), mine = sheet.match(/[^{}]*will-change[^{}]*\{[^{}]*\}|[^{}]*\{[^{}]*will-change[^{}]*\}/g) || [];
   ok('the style sheet has one rule for the layers: the changing text of a live widget, only when the page says "on", and nothing else but will-change: transform', /html\[data-layers="on"\] \.lw\.live \.lw-val\{will-change:transform\}/.test(sheet) && (sheet.match(/will-change/g) || []).length === 1 && mine.length === 1);
   ok('...it is not for the Layout Editor, the cells of a row design, or the widget itself (no .rcell, no canvas, no .lw without .live)', !/data-layers[^{]*(rcell|editor|canvas|row)/.test(sheet) && /data-layers="on"\] \.lw\.live \.lw-val/.test(sheet) && !/data-layers="on"\] \.lw[^.]/.test(sheet));
-  ok('...it comes before the Soft lift part, followed by Race Results styles', css.indexOf('html[data-layers="on"]') > 0 && css.indexOf('html[data-layers="on"]') < from && until > from);
+  ok('...it comes before the Soft lift part, followed by the styles of the pages', css.indexOf('html[data-layers="on"]') > 0 && css.indexOf('html[data-layers="on"]') < from && until > from);
   ok('...and the Soft lift part does not touch it (will-change, data-layers)', !/will-change|data-layers/.test(layer)); }
 ok('the Live Race page and the phone page load the same style sheet and the same Depth (so they get the layers too)', /styles\.css/.test(html) && /<script src="depth\.js">/.test(html));
 

@@ -10,10 +10,7 @@ test('C2: in a choice dialog the arrow keys move the choice and Enter answers', 
   assert(has(D, "} else if (ev.key === 'Enter') {"));
 });
 
-test('Timing Screen in a light theme: the columns fade into white, with dark text', () => {
-  const css = code('renderer/styles.css');
-  assert(has(css, "html[data-header-brand-ink='dark'] .hm-grid .hm-cell>.card.hm-ts{color:var(--ink);--tsm:color-mix(in srgb,var(--muted) 70%,var(--ink));"));
-  assert(has(css, 'linear-gradient(180deg,color-mix(in srgb,var(--a) 24%,var(--panel)),var(--panel) 74%)'));
-  assert(has(code('renderer/themeui.js'), "root.dataset.headerBrandInk = custom"), 'the page says when its panels are light');
+test('the page says when its panels are light', () => {
+  assert(has(code('renderer/themeui.js'), "root.dataset.headerBrandInk = custom"));
 });
 

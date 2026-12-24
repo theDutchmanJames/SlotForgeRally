@@ -181,7 +181,7 @@ const WidgetDesignLib = (function (root: any) {
       }
     formatDOM(el, w);
     const rule = out.designRule;
-    // (a state that colours the whole widget or its text: a card made of cells follows it, not its theme's tiles (allinone.css))
+    // (a state that colours the whole widget or its text: a card made of cells follows it)
     if (out.bg || (rule && rule.target !== 'border' && rule.target !== 'accent')) el.dataset.wsFill = '1';
     else delete el.dataset.wsFill;
     if (!rule) {

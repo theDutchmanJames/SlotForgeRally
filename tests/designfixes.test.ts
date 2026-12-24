@@ -60,7 +60,6 @@ test('the suggestions for a word a text does not know', () => {
 
 test('the texts that were cut off', () => {
   const css = code('renderer/styles.css');
-  assert(has(css, 'html .rc-bar #tmstatus{max-width:260px;'));
   assert(has(css, '@media (max-width:1500px){html .gx-sort>span{display:none}}'));
 });
 

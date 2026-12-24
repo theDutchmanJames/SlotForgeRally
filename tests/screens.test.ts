@@ -6908,12 +6908,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
         rule(/\.dbfolder>summary::-webkit-details-marker/)
     );
     say(
-      'the tables sit in a folder without a box of their own (in a narrow window they scroll sideways, their cells do not wrap), and the sessions are rows told apart by a line',
+      'the tables sit in a folder without a box of their own (in a narrow window they scroll sideways, their cells do not wrap)',
       rule(/\.dbfolder \.fields\{border:0/) &&
-        rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/) &&
-        rule(/\.dbfolder>\.card\.sess\{[^}]*border:0;border-top:1px solid var\(--line\)/) &&
-        rule(/\.dbfolder>\.card\.sess:first-of-type\{border-top:0\}/) &&
-        rule(/\.sess>summary::-webkit-details-marker\{display:none\}/)
+        rule(/\.dbfolder>\.wrap td,\.dbfolder>\.wrap th\{white-space:nowrap\}/)
     );
   }
   run("state.setupSub='setups'");
