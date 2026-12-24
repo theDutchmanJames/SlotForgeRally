@@ -6,7 +6,7 @@ const { app, BrowserWindow, screen } = require('electron'),
   path = require('node:path'),
   assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..'),
-  out = process.env.QA_OUT || path.join(repo, '.tmp-test', 'live-home'),
+  out = process.env.QA_OUT || require('./pictures.cjs').folder('live-home'),
   PORT = Number(process.env.QA_PORT) || 18873;
 fs.mkdirSync(out, { recursive: true });
 const data = fs.mkdtempSync(path.join(repo, '.tmp-test', 'lhome-')),

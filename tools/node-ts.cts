@@ -31,15 +31,29 @@ const own =
 const script = guarded && !process.env.SF_QA_ENDS ? args.find(a => /\.cts$/.test(a)) : undefined,
   scripts: Record<string, string> = script ? require('../package.json').scripts : {},
   kept = !!script && require('./qa/checks.cts').KEPT.some((c: { name: string }) => scripts[`test:${c.name}:electron`]?.split(/[\s/]/).includes(path.basename(script))), // prettier-ignore
+  // (the profile of a real-app check, removed when it ends: tools/qa/tidy.cjs; the outermost start does it)
+  tidy = guarded && !process.env.SF_QA_TIDY ? path.join(require('node:os').tmpdir(), `sf-qa-tidy-${process.pid}.txt`) : '',
   noted = kept ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sf-qa-ends-')) : '';
 const child = spawn(bin, args, {
   stdio: 'inherit',
-  env: { ...process.env, NODE_OPTIONS, ...(noted ? { SF_QA_ENDS: noted } : {}), ...(own ? { TEMP: own, TMP: own, TMPDIR: own } : {}) }
+  env: {
+    ...process.env,
+    NODE_OPTIONS,
+    ...(noted ? { SF_QA_ENDS: noted } : {}),
+    ...(tidy ? { SF_QA_TIDY: tidy } : {}),
+    ...(own ? { TEMP: own, TMP: own, TMPDIR: own } : {})
+  }
 });
+// (Ctrl+C also reaches the check: this start waits for it to end, so its profile goes too; a second Ctrl+C stops at once)
+if (tidy) {
+  process.once('SIGINT', () => {});
+  process.once('SIGTERM', () => child.kill());
+}
 child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
   try {
     if (own) fs.rmSync(own, { recursive: true, force: true, maxRetries: 3 });
   } catch {} // (a file that is still held: it stays)
+  if (tidy) require('./qa/tidy.cjs').sweep(tidy);
   let end = signal ? 1 : (code ?? 1);
   if (noted) {
     const Ends = require('./qa/ends.cjs'),

@@ -1,5 +1,5 @@
 const {app}=require('electron'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
-const out=path.resolve(__dirname,'../../.tmp-test/database-actions-out'),data=path.resolve(__dirname,'../../.tmp-test/database-actions-'+process.pid);
+const out=require('./pictures.cjs').folder('database-actions'),data=path.resolve(__dirname,'../../.tmp-test/database-actions-'+process.pid);
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(data,{recursive:true});app.setPath('appData',data);app.disableHardwareAcceleration();
 let done=false,step='start';const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms)),timer=setTimeout(()=>{console.error('DATABASE ACTIONS: out of time, after: '+step);app.exit(1);},240000);
 app.on('browser-window-created',(_: Electron.Event,win: Electron.BrowserWindow)=>{win.hide();win.webContents.on('did-finish-load',async()=>{

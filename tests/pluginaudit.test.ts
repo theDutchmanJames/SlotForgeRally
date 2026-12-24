@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const P=require('../main/pluginpackage'),{Store}=require('../main/pluginstore'),Packs=require('../main/contentpacks'),D=require('../renderer/plugindisplay');
-const root=path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid);fs.mkdirSync(root,{recursive:true});
+const root=require('./tidy.cts')(path.resolve(__dirname,'../.tmp-test/plugin-audit-'+process.pid));fs.mkdirSync(root,{recursive:true});
 
 test('verified package and registry must describe the same plugin',()=>{
  const store=new Store(path.join(root,'metadata'),'1.99.2'),pack=require('../tools/fixtures/rally-display-plugin.cjs').make();store.install(pack);

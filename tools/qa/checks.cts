@@ -79,6 +79,6 @@ const APART: Record<string, string> = {
 };
 
 /** what the checks load */
-const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js', 'layout-gestures-checks.js']; // prettier-ignore
+const PARTS = ['checks.cts', 'offscreen.cjs', 'ends.cjs', 'tidy.cjs', 'pictures.cjs', 'file-diagnostics.cts', 'qa-completion.cts', 'qualified-ui.cts', 'widget-options-probe.js', 'widget-options-visual.js', 'layout-gestures-checks.js']; // prettier-ignore
 
 module.exports = { KEPT, APART, PARTS };

@@ -281,6 +281,7 @@ module.exports = [
   ['rallyentries.test.js', 'node-test'],
   ['rallytwin.test.js', 'node-test'],
   ['rallyguard.test.js', 'node-test'],
+  ['tidy.test.js', 'node-test'],
   ['typescript.test.js', 'node-test'],
   ['electronchecks.test.js', 'node-test'],
   ['electronguard.test.js', 'node-test'],

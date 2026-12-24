@@ -491,6 +491,9 @@
     "tools/qa/fixtures/night-sums.cts",
     "tests/autobackupowner.test.ts",
     "main/voicereport.ts",
-    "main/work-gate.ts"
+    "main/work-gate.ts",
+    "tests/tidy.test.ts",
+    "tests/tidy.cts",
+    "tools/qa/tidy.cjs"
   ]
 }

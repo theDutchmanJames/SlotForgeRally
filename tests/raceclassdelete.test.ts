@@ -6,7 +6,7 @@ const assert = require('node:assert/strict'),
   path = require('node:path'),
   DB = require('../main/db');
 fs.mkdirSync(path.resolve(__dirname, '../.tmp-test'), { recursive: true });
-const dir = fs.mkdtempSync(path.resolve(__dirname, '../.tmp-test/class-delete-')),
+const dir = require('./tidy.cts')(fs.mkdtempSync(path.resolve(__dirname, '../.tmp-test/class-delete-'))),
   file = path.join(dir, 'db.json'),
   db = new DB(file);
 const a = db.add('raceclasses', { name: 'GT3' }),
@@ -32,5 +32,4 @@ assert.equal(db.list('raceclasses').length, 1);
 db.remove('raceclasses', b.id);
 assert.equal(db.list('raceclasses').length, 0);
 assert.equal(JSON.stringify(db.data.sessions), before);
-fs.rmSync(dir, { recursive: true, force: true });
 console.log('Race Class deletion: the cars, drivers and teams, other classes, old results and reopening pass.');

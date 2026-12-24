@@ -9,7 +9,8 @@
 const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path'),
-  ends = require('./ends.cjs');
+  ends = require('./ends.cjs'),
+  tidy = require('./tidy.cjs');
 // ---- temporary folders ----
 // the real name of a path, also of one that is not there yet (its folder is looked up)
 function real(p) {
@@ -44,6 +45,7 @@ function guard(app, stop, env = process.env) {
     names = { userData: 'the profile (userData)', appData: 'the folder of the profile (appData)', documents: 'the Documents folder' };
   app.setPath = (name, folder) => {
     if (Object.hasOwn(names, name) && !check(names[name], folder)) return;
+    if (name === 'appData' || name === 'userData') tidy.note(folder);
     set(name, folder);
   };
   app.setPath('documents', env.SF_QA_DOCUMENTS);
@@ -66,13 +68,21 @@ function failing(app, dialog, how = process.env.SF_QA_FAIL) {
   const fail = () => {
     if (failed) return;
     failed = true;
-    if (how === 'window') dialog.showErrorBox('SlotForge Rally could not finish opening', 'SF_QA_FAIL: made to fail, to see that the check notices it.');
+    if (how === 'window')
+      dialog.showErrorBox('SlotForge Rally could not finish opening', 'SF_QA_FAIL: made to fail, to see that the check notices it.');
     app.quit();
   };
   if (how === 'window') app.once('browser-window-created', () => setTimeout(fail, 300));
   app.prependListener('ready', () => setTimeout(fail, how === 'window' ? 1000 : 0));
 }
 module.exports = { temporary, guard, quiet, failing };
+// - a folder that a check makes for itself in .tmp-test is written down, so it goes when the check ends (tidy.cjs)
+const make = fs.mkdtempSync;
+fs.mkdtempSync = (...a) => {
+  const dir = make(...a);
+  tidy.note(String(dir));
+  return dir;
+};
 
 // - the shared library (normally under %LOCALAPPDATA%\SlotForge) is opened in a fresh temporary folder, never the person's real one (the first process
 //   makes the folder; the processes it starts inherit it through SF_QA_LOCALAPPDATA).

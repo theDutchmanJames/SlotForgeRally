@@ -38,7 +38,13 @@ function verdict(code: number, late: number | false, text: string) {
     ok = code === 0 && !late && said;
   return {
     ok,
-    why: ok ? '' : late ? `not ready after ${late} minutes` : code === 0 ? 'ended with 0, but did not say that it came to its end' : reason(text),
+    why: ok
+      ? ''
+      : late
+        ? `not ready after ${late} minutes`
+        : code === 0
+          ? 'ended with 0, but did not say that it came to its end'
+          : reason(text),
     not: [...text.matchAll(/^\[check\] not looked at: (.*?)\r?$/gm)].map(m => m[1]!)
   };
 }
@@ -57,6 +63,7 @@ async function one(name: string, minutes: number, more: NodeJS.ProcessEnv = {}) 
     TEMP: own,
     TMP: own,
     TMPDIR: own,
+    SF_QA_TIDY: path.join(own, 'tidy.txt'),
     SF_QA_DOCUMENTS: dir('Documents'),
     SF_QA_LOCALAPPDATA: dir('Local'),
     QA_PORT: String(await freePort()),
@@ -82,6 +89,7 @@ async function one(name: string, minutes: number, more: NodeJS.ProcessEnv = {}) 
     });
   });
   fs.closeSync(fd);
+  require('./qa/tidy.cjs').sweep(env.SF_QA_TIDY!); // (its profile, also when it failed or was stopped)
   try {
     fs.rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   } catch {} // (a file that is still held: it stays in the temporary folder)
@@ -95,9 +103,13 @@ async function fails(list: typeof KEPT) {
       const r = await one(c.name, c.minutes || 5, { SF_QA_FAIL: how }),
         bad = r.ok || /^not ready after/.test(r.why);
       if (bad) wrong.push(`${c.name} (${how})`);
-      console.log(`${bad ? 'FAIL' : 'ok  '} ${how} ${i + 1}/${list.length} ${c.name} (${r.secs} s): ${r.ok ? 'green, and it did nothing' : 'red, ' + r.why}`);
+      console.log(
+        `${bad ? 'FAIL' : 'ok  '} ${how} ${i + 1}/${list.length} ${c.name} (${r.secs} s): ${r.ok ? 'green, and it did nothing' : 'red, ' + r.why}`
+      );
     }
-  console.log(wrong.length ? '\nDoes not notice an app that fails: ' + wrong.join(', ') : '\nEvery check notices an app that fails at its start.');
+  console.log(
+    wrong.length ? '\nDoes not notice an app that fails: ' + wrong.join(', ') : '\nEvery check notices an app that fails at its start.'
+  );
   return wrong.length ? 1 : 0;
 }
 async function run(args: string[]) {
@@ -108,7 +120,10 @@ async function run(args: string[]) {
   if (args.includes('--fails')) return fails(list);
   const file = (name: string, first = false) => path.join(logs, name.replace(/:/g, '-') + (first ? '.first.log' : '.log'));
   type Result = Awaited<ReturnType<typeof one>>;
-  const line = (r: Result, n: string) => console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${n} ${r.name} (${r.secs} s)${r.ok ? '' : ': ' + r.why}${r.not.map(x => '\n       not looked at: ' + x).join('')}`);
+  const line = (r: Result, n: string) =>
+    console.log(
+      `${r.ok ? 'ok  ' : 'FAIL'} ${n} ${r.name} (${r.secs} s)${r.ok ? '' : ': ' + r.why}${r.not.map(x => '\n       not looked at: ' + x).join('')}`
+    );
   let secs = 0;
   const again: { c: (typeof list)[number]; why: string }[] = [],
     unstable: { name: string; why: string }[] = [],

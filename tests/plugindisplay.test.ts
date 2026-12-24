@@ -25,7 +25,7 @@ const {rally,nowUs}=RW.sampleState(),S={rally,nowUs,layout:{}},snapshot=R.clean(
 const widget={...W.newWidget('pluginlane',0,0,0),opt:{pluginView:'example.rally-companion/target',plugin_sec_per_m:4,plugin_heading:'My pace'}};
 const req=D.request(widget,1);assert.equal(req.settings.sec_per_m,4);assert.match(D.content(widget,S,1).html,/Loading/);assert.match(T.content(widget,S).html,/Loading/);
 assert.deepEqual(D.request(JSON.parse(JSON.stringify(widget)),1),req,'Saved layouts retain stable selection and options');
-const root=path.resolve(__dirname,'../.tmp-test/plugin-display-'+process.pid),store=new Store(root,'0.1.0');
+const root=require('./tidy.cts')(path.resolve(__dirname,'../.tmp-test/plugin-display-'+process.pid)),store=new Store(root,'0.1.0');
 const DB=require('../main/db'),Transfer=require('../main/transfer'),Packs=require('../main/contentpacks');
 const source=new DB(path.join(root,'source.json')),target=new DB(path.join(root,'target.json'));
 const layout=source.add('layouts',{name:'Plugin layout',ratioW:10,ratioH:6,widgets:[widget]});
