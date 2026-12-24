@@ -1,81 +1,194 @@
-<p>
+<p align="left">
   <img src="build/icon.png" alt="SlotForge Rally icon: a muddy tyre track over a warning diamond" width="96" align="right">
+  <img src="docs/images/slotforge-brand.png" alt="SlotForge — Slotcar App Collection" width="400">
 </p>
+<br clear="both">
 
 # SlotForge Rally
 
-**Slot car rally: stage timing, live standings and event management for Windows, macOS and Linux.**
+**Every stage counts.**
 
-One driver on a stage at a time, against the clock: the lowest total over all stages wins. SlotForge Rally runs such a night for a club, from the entry list
-and the check-in to the prize giving, with several stages running at the same time from one screen. It also times practice at home.
+SlotForge Rally is a desktop app for slot car **rally**: one driver on a stage at a time, against the clock, and the lowest total over all stages wins. It times the stages, runs several of them side by side from one screen, and manages a rally from the entry list and the check-in to the prize giving: groups, standings, penalties, championships and records.
 
-SlotForge Rally is part of the **SlotForge App Collection** and stands on its own: it keeps its own data and does not read or change the data of
-any other SlotForge app.
+Use it to practise at home or for a full club night, with live displays on a second monitor, TV or phone. What clubs disagree about is a setting, so the rally follows your rules.
 
-> **Not released yet.** The number is 0.1.0 while the app is being built; the first release will be 1.0.0. Whole rally nights were run with imaginary cars.
-> No club has used the app yet, and no real timing board has been connected to it.
+> **Not released yet.** The first release will be 1.0.0. Whole rally nights were run with simulated cars, but no club has used the app and no real timing board has been connected to it. Test your wiring, and above all the hall stop and the stage power, before you drive a rally with it.
 
-![Hall Control with the demo rally: two cars on their stages, the rotation and the keys](docs/screenshots/hall.png)
+[Downloads](#how-to-install) · [See the app](#pictures-of-the-app) · [Explore the features](#features-and-functionality) · [How to install](#how-to-install) · [Report a problem](#reporting-problems)
 
-## What it does
+## SlotForge App Collection
 
-- **Hall Control**: every stage on one screen. Call a car, let the lights start it, accept its time. Several stages run side by side, each with its own keys.
-- **Stages of four kinds**: lap loop, point-to-point, two lanes with a crossover, and long loop, with splits, standing or flying starts and a max time.
-- **Rally Setup**: an event with its entries, classes, check-in, scrutineering, groups and rotation, and a printed paper for every stage.
-- **Rulebooks**: jump starts, max time, re-runs, ties, points and side awards. Fuel, tyres, weather, damage and service are optional game systems.
-- **Results**: standings, a stage matrix, awards, the final check, a PDF report, a web page in one file and pictures to share. Every correction has a reason
-  and stays visible.
-- **Championships** over several rallies, a record book per stage and class, and statistics.
-- **Live screens** on other monitors, and pages for phones and tablets on the same network. A Director page on a phone needs a password.
-- **Commentary** by voice, screen layouts and widgets you design yourself, and a Help page for every page of the app.
-- **Practice and My racing**: your own runs against your best time, your garage and the times of others from a stage file.
+SlotForge Rally is part of the **SlotForge App Collection**—apps for running your races, designing and 3D printing tracks, bodies and chassis, managing your cars, designing their appearance and exploring their performance.
 
-![The first page of the setup guide](docs/screenshots/setup-guide.png)
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeTiming/main/build/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Timing](https://github.com/theDutchmanJames/SlotForgeTiming)** — Time laps, manage races and championships, and create custom race displays for analogue slotcar tracks.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeGrid/main/build/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Grid](https://github.com/theDutchmanJames/SlotForgeGrid)** — Race management for digital tracks with Slot.it oXigen and Carrera Digital: control the cars and race up to 39 of them.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeStage/main/build/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Stage](https://github.com/theDutchmanJames/SlotForgeStage)** — Drag racing for slot cars: the tree, timing, time slips and race days.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgePaddock/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Paddock](https://github.com/theDutchmanJames/SlotForgePaddock)** — Organize your slotcar collection, photographs, parts, setups and maintenance in a virtual garage and workshop.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeCircuit/main/app/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Circuit](https://github.com/theDutchmanJames/SlotForgeCircuit)** — Design slotcar tracks, including routed and FreeForm layouts, and export track data for Timing's Live Tracker.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeFoundry/main/assets/slotforge-foundry.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Foundry](https://github.com/theDutchmanJames/SlotForgeFoundry)** — Turn slotcar track into printable parts, plan a layout and edit any STL.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeAnvil/main/desktop/build/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Anvil](https://github.com/theDutchmanJames/SlotForgeAnvil)** — Turn any car model into a light, printable slotcar body.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeFrame/main/desktop/build/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Frame](https://github.com/theDutchmanJames/SlotForgeFrame)** — Design a printable slotcar chassis and motor pod around your wheels, motor and gears.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeTelemetry/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Telemetry](https://github.com/theDutchmanJames/SlotForgeTelemetry)** — Explore gearing, motors, tyres and weight, compare setups, and analyse recorded lap times.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeLivery/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Livery](https://github.com/theDutchmanJames/SlotForgeLivery)** — Plan paint schemes, stripes, race numbers and decals on editable 2D car templates.
+- <img src="https://raw.githubusercontent.com/theDutchmanJames/SlotForgeDecals/main/assets/icon.png" alt="" width="24" height="24" align="absmiddle"> **[SlotForge Decals](https://github.com/theDutchmanJames/SlotForgeDecals)** — Size and arrange artwork into decal sheets, then export a PDF for printing.
 
-## What it runs on
+Visit each app's repository for its features, downloads and getting-started guide. Rally works on its own and keeps its own data.
 
-| System | State |
+## Pictures of the app
+
+[![Home during a rally: five stages, who drives, who is next and the time slot](docs/screenshots/home.png)](docs/screenshots/home.png)
+
+*Home during the demo rally, on the virtual hall. Click any picture to open it at full size.*
+
+| Hall Control | Standings | Live screen |
+| :---: | :---: | :---: |
+| [![Hall Control with two cars on their stages, the rotation and the keys](docs/screenshots/hall.png)](docs/screenshots/hall.png) | [![The final standings of a rally](docs/screenshots/standings.png)](docs/screenshots/standings.png) | [![The split board of a stage on a second screen](docs/screenshots/live-screen.png)](docs/screenshots/live-screen.png) |
+
+| Layout Editor | Timing board | Help |
+| :---: | :---: | :---: |
+| [![The Layout Editor with a rally layout and the list of rally widgets](docs/screenshots/layout-editor.png)](docs/screenshots/layout-editor.png) | [![The SlotForge Rally board: the pin of every beam, light, relay and button](docs/screenshots/board.png)](docs/screenshots/board.png) | [![Help with the first rally step by step and topics by task](docs/screenshots/help.png)](docs/screenshots/help.png) |
+
+## Features and functionality
+
+Use Rally for a few practice runs at home or a complete club night. Start with one stage timed with the keyboard, then choose the rules, displays and announcements that suit your event.
+
+### Run the hall from one screen
+
+**Hall Control** shows every stage at once, side by side. Call a car, let the lights start it and accept its time. Every stage has its own keys, start lights and power, and one shortcut stops the whole hall.
+
+### Every kind of stage
+
+| Stage | How it is driven |
 | --- | --- |
-| Windows 10 and 11, 64-bit | Built, and the packaged app tried |
-| macOS, Intel and Apple Silicon | The build is set up; not built or tried yet |
-| Linux, 64-bit (AppImage and .deb) | Built in a container. The AppImage was unpacked and started there once; no real Linux computer has run it, and the .deb was not installed |
+| **Lap loop** | A number of laps on one lane. |
+| **Point-to-point** | From the start beam to the finish beam, such as a hillclimb. |
+| **Two-lane crossover** | One lap is both lanes. Two cars can run at once. |
+| **Long loop** | One long lap. |
 
-The programs are not signed with a paid certificate, so Windows and macOS warn the first time they are opened.
+Each stage has its own splits, standing or flying start, surface and max time.
 
-## What can time a stage
+### Plan a rally
 
-| Hardware | For |
+- **Entries and classes**, check-in and scrutineering.
+- **Groups** that rotate around the stages with a time slot for each, and marshals.
+- Printed papers for the wall, the marshals and every stage.
+
+### Your track, your rules
+
+What clubs disagree about is a setting: jump starts, max time, re-runs, late cars, ties, points and side awards. A **rulebook** keeps a set of rules together; copy one and change what your club does differently.
+
+### Optional game systems
+
+Add **fuel, tyres, weather, damage and service** when you want more strategy. They are off until you switch them on. Racers can choose their service on a phone.
+
+### Results, championships and records
+
+- Standings overall, per class and per group, a stage matrix and side awards.
+- Every correction has a reason and stays visible. A final check comes before the results are official.
+- A PDF report, a web page in one file, tables and pictures to share.
+- **Championships** over several rallies, a **Record Book** per stage and class, and statistics.
+
+### Practice and My racing
+
+Drive against your own best time, keep your garage, and compare your times with a stage file of somebody else.
+
+### Design your own screens
+
+Start from **nine ready-made rally layouts**, or build your own in **Customization → Layout Editor**: place, move, resize and layer the widgets freely. Press **Try it** to see a sample rally on your design. Build your own widgets in the **Widget Builder**.
+
+### Sound and look
+
+A voice calls the cars to the line, the times, the leaders, the penalties and the winners. There are **79 calls** that you can switch, rewrite or record in an **audio set**. Add **picture sets**, and choose a theme or your own colours and logo.
+
+### Phones, tablets and more displays
+
+Show the rally on several monitors or TVs. On your own network, racers follow the rally with a phone. The Director can work from a phone or tablet, behind a password.
+
+### Connect your timing hardware
+
+Choose what times each stage in **App Settings → Timing Hardware**. Several devices work at the same time.
+
+| Source | Support in this version |
 | --- | --- |
-| **SlotForge Rally board**: an Arduino Mega 2560 (4 stages), Uno R3 or Nano V3 (2) or a classic ESP32 (3) with our sketch | Every kind of stage: beams, splits, start lights, track power and a marshal button |
-| **DS Electronics** DS-030, DS-200, DS-200b, DS-300, DS-300 RC | Lap loops with a flying start |
-| **Trackmate** | Lap loops with a flying start |
-| **Keyboard** | Every kind of stage, by hand, and as the backup of every device |
-| **Virtual hall** | Trying a rally without hardware |
+| SlotForge Rally board | An Arduino Mega 2560 (4 stages), Uno R3 or Nano V3 (2) or a classic ESP32 (3): beams, splits, start lights, track power and a marshal button, for every kind of stage. The sketch comes with the app. Not yet tried on a real board. |
+| DS Electronics | DS-030, DS-200, DS-200b, DS-300 and DS-300 RC, for lap loops with a flying start. Not yet tried in a rally. |
+| Trackmate | For lap loops with a flying start. Not yet tried in a rally. |
+| Keyboard | Every kind of stage by hand, and the backup of every device. |
+| Virtual hall | Simulated cars, to try the app. |
 
-Several devices work at the same time. The sketch for each board is a download inside the app (App Settings, Timing hardware); its source and the wiring are in
-[firmware/SlotForgeRally](firmware/SlotForgeRally/README.md), and the serial protocol in [docs/slotforge-rally/PROTOCOL.md](docs/slotforge-rally/PROTOCOL.md).
-The sketch and the app were checked against a simulated board and compiled for all four boards; a real board has not been tried yet.
+A board cannot carry the current of a track: stage power always goes through relays or a power stage. Read the wiring help in the app before you connect a track.
 
-On Linux your account must be in the group that may use serial ports (`dialout`, on some systems `uucp`):
-`sudo usermod -aG dialout $USER`, then log out and in again.
+- [The SlotForge Rally board: sketch and wiring](firmware/SlotForgeRally/README.md)
+- [The serial protocol of the board](docs/slotforge-rally/PROTOCOL.md)
 
-## Start
+### Import, export and plugins
 
-There are no downloads yet. From source you need [Node.js](https://nodejs.org/) 22.18 or newer:
+Share layouts, widgets, audio and picture sets with other users through **App Settings → Backups and storage**, or as [Content Packs](docs/content-packs.md). **Plugins** add [widgets, pages and tools](docs/PLUGIN-DISPLAYS.md) or [rules](docs/PLUGIN-RULES.md). Run a plugin only when you trust its author.
+
+### Help and safety net
+
+**Shift F1** opens the Help of the page you are on, and **Ctrl K** finds anything. After a crash or a power cut, Home offers to resume the rally.
+
+## How to install
+
+**There are no downloads yet.** The first release will have them, for these computers. Until then you can [run or build Rally from source](#run-or-build-from-source).
+
+| Your computer | The download |
+| --- | --- |
+| **Windows · Intel/AMD 64-bit** | **Portable-x64.exe** to try the app, or **Setup-x64.exe** to install it for regular use. |
+| **macOS · Intel and Apple Silicon** | **mac-universal.dmg**, or the ZIP with the same app. |
+| **Linux · Debian/Ubuntu-based, Intel/AMD 64-bit** | **.deb**, opened with your package installer. |
+| **Linux · other compatible distributions, Intel/AMD 64-bit** | **.AppImage**, with permission to execute enabled. |
+
+### Windows: try Portable, then install if you like it
+
+1. Download the file ending in **Portable-x64.exe**.
+2. Double-click it and explore Rally without installing. The **Demo rally** on Home shows a whole evening without any hardware.
+3. If you like the app and want to use it long term, download **Setup-x64.exe**, run it and follow the installation wizard.
+
+Windows downloads are unsigned. If Windows displays a security prompt, check that the file came from this repository before choosing any option to run it. An Arduino, an ESP32 or a timing box may need its own USB driver.
+
+### macOS
+
+1. Download and open the **.dmg**.
+2. Drag **SlotForge Rally** into **Applications**.
+3. Open it from Applications, then eject the disk image.
+
+The Mac app is ad-hoc signed, not Apple Developer ID signed or notarized. If macOS blocks the first launch, use **System Settings → Privacy & Security → Open Anyway** if offered and you trust the download. The ZIP is an alternative: extract it and move the app into Applications.
+
+### Linux
+
+**Debian/Ubuntu-based systems:** open the **.deb** with your software/package installer, choose **Install**, then launch Rally from the applications menu.
+
+**AppImage:** save the file, open **Properties → Permissions**, enable **Allow executing file as program** or your distribution's equivalent, then double-click it. AppImage support depends on your distribution and FUSE configuration; the DEB is an alternative on Debian-based systems.
+
+Timing hardware connects as a serial device; your user may need access to it (on most distributions, membership of the `dialout` group). See [packages and platform details](docs/DESKTOP-RELEASES.md).
+
+### Run or build from source
+
+For new users building the source, start with the **Quick Build files**. They skip the automated checks while installing missing build dependencies and packaging the app. The regular build scripts run the checks first.
+
+The **[complete source guide](docs/BUILDING-FROM-SOURCE.md)** explains the build on each system. With [Node.js](https://nodejs.org/) 22.18 or newer you can also run Rally without packing it:
 
 ```text
 npm install
 npm start
 ```
 
-The first start opens the **setup guide**: your stages, drivers, cars, timing hardware and screens in eight steps, with a test run at the end. You can skip it.
-The **Demo rally** on Home shows a whole evening without any hardware.
+### Your first rally
+
+1. A fresh install shows the **setup guide**: your stages, drivers, cars, timing hardware and screens, with a test run at the end. You can skip it.
+2. To look around without hardware, start the **Demo rally** on Home.
+3. Make your own with **New rally**: the stages, the entries, the groups and the rulebook.
+4. Check the drivers in, and press **Start the rally**.
+5. In **Hall Control**, press **Call car** (C) and then **Start** (Space). After the run, **Accept** (Enter) keeps the time.
+6. Configure screens, widgets, sound and the results screen under **Customization**.
 
 Your first evening with a club? **Help → Your first rally night** has it on two sheets of paper: before, during, and when something goes wrong.
 
-## Where your data is
+### Updating, backups and moving computers
 
-Everything is in one database on your computer. Nothing is sent to the internet, and the check for updates is off until there is a place for releases.
+The app keeps its database in its user-data folder, separately from the installed program:
 
 | System | Data |
 | --- | --- |
@@ -83,22 +196,23 @@ Everything is in one database on your computer. Nothing is sent to the internet,
 | macOS | `~/Library/Application Support/slotforge-rally` |
 | Linux | `~/.config/slotforge-rally` |
 
-The app makes a backup by itself every day it is used, in `Documents/SlotForge Rally backups`. Removing the app keeps your data and your backups.
+Everything stays on your computer: Rally has no account and no cloud service, and sharing the rally is off until you switch it on and stays on your local network. Automatic backups go to `Documents/SlotForge Rally backups`.
 
-## Build it
+Before updating, create a complete backup through **App Settings → Backups and storage**, close Rally, then install or open the new release. Make a backup before moving to another computer or replacing an existing database. The portable program also uses the app's normal user-data folder.
 
-`build-windows.bat`, `build-mac.command` and `build-linux.sh` make the programs in the `dist` folder; the ones with `quick` in their name skip the tests.
-`npm test` runs the tests. See [docs/BUILDING-FROM-SOURCE.md](docs/BUILDING-FROM-SOURCE.md).
+## Reporting problems
 
-| Document | About |
-| --- | --- |
-| [Architecture](docs/ARCHITECTURE.md) | The parts of the app and how a crossing becomes a result |
-| [Storage](docs/STORAGE.md) | The database, the files, backups and what survives a crash |
-| [Desktop releases](docs/DESKTOP-RELEASES.md) | Packages, signing and the steps of a release |
-| [Content Packs](docs/content-packs.md), [plugins](docs/PLUGIN-RUNTIME.md): [displays](docs/PLUGIN-DISPLAYS.md), [rules](docs/PLUGIN-RULES.md) | Extending the app |
-| [Widget Builder](docs/WIDGET-COMPOSER.md), [widget fonts](docs/WIDGET-FONTS.md) | Your own widgets and their letters |
-| [Open points](docs/RALLY-TODO.md) | What is not done, or not tried on real hardware |
-| [Changelog](CHANGELOG.md) | What changed |
+Open a [GitHub issue](https://github.com/theDutchmanJames/SlotForgeRally/issues) and include:
+
+- Your app version and operating system.
+- What you expected, what happened, and the steps needed to reproduce it.
+- A screenshot and the exact error message, if one appears.
+- For timing problems: the board or timing box, the version of the sketch, the stage and the beam, and how your stage is wired.
+- For display problems: window size, interface scaling, theme and a sample layout/widget export if relevant.
+
+Use sample data or a small export where possible. **App Settings → Updates and help → Save diagnostics** writes a report without passwords, names or pictures; read it before you share it. The in-app **Help**, the [open points](docs/RALLY-TODO.md) and the [source guide](docs/BUILDING-FROM-SOURCE.md) may answer setup questions.
+
+For developers: [architecture](docs/ARCHITECTURE.md), [storage](docs/STORAGE.md), [plugins](docs/PLUGIN-RUNTIME.md), [Widget Builder](docs/WIDGET-COMPOSER.md), [widget fonts](docs/WIDGET-FONTS.md), [releases](docs/DESKTOP-RELEASES.md) and the [changelog](CHANGELOG.md).
 
 ## Third-party parts
 

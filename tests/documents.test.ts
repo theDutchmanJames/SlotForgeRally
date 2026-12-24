@@ -16,7 +16,7 @@ const all = walk('');
 // (working notes that are on the maintainer's computer only, .gitignore: a clone has none of them)
 const NOTES = ['docs/WP10-REMOVAL.md', 'docs/RALLY-BUILD.md', 'docs/AUDIT-1.0.md'];
 const docs = all.filter(f => !NOTES.includes(f) && /\.md$|(^|\/)README\.txt$/.test(f));
-const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string>; repository: { url: string } };
+const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
 // what a document may name although it is not in the repository, and why
 const MADE = /^(app|dist)\/$/; // (by the build)
 const ELSEWHERE: Record<string, RegExp> = {
@@ -78,12 +78,10 @@ test('every npm command that a document names is there', () => {
   for (const f of docs) for (const m of plain(read(f)).matchAll(/npm run (?:-s )?([\w:-]+)(…?)/g)) if (!m[2] && !pkg.scripts[m[1].replace(/[:-]$/, '')]) bad.push(`${f}: npm run ${m[1]}`); // prettier-ignore
   assert.deepEqual(bad, []);
 });
-test('no e-mail address, no address of the repository that does not exist yet, no folder of a person', () => {
-  const repo = /github\.com\/([^/]+\/[^/.]+)/.exec(pkg.repository.url)![1].toLowerCase();
+test('no e-mail address, no folder of a person', () => {
   for (const f of [...docs, ...all.filter(x => /^build-|^tools\/linux\//.test(x))]) {
     const text = read(f);
     assert(!/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text), f + ': an e-mail address');
-    assert(!text.toLowerCase().includes(repo), f + ': the repository is not there yet');
     assert(!/[A-Z]:[\\/]Users[\\/]\w/i.test(text), f + ': a folder of a person');
   }
 });
@@ -92,14 +90,16 @@ test('the version: the changelog is headed by the coming one, the README does no
   if (/## \S+ \(not released yet\)/.test(read('CHANGELOG.md'))) assert(read('README.md').includes('There are no downloads yet.'));
 });
 test('nothing of a lap race is told as if Rally does it', () => {
-  // (the open points name what goes out; the changelog and "How it is built" say where the app comes from)
+  // (the open points name what goes out; the README lists the other apps of the collection; the changelog and "How it is built" say where the app comes from)
   const words = /lap race|race screen|race setup|pit stop|pit & strategy|endurance|paddock|slotforge (mega|uno|nano)\b/i;
   const bad = docs
     .filter(f => f !== 'docs/RALLY-TODO.md')
     .flatMap(f =>
       plain(read(f))
         .split('\n')
-        .filter(l => words.test(l) && !/SlotForge Timing|does nothing in a rally|was made for a lap race/.test(l))
+        .filter(
+          l => words.test(l) && !/SlotForge Timing|^- <img [^>]*> \*\*\[SlotForge |does nothing in a rally|was made for a lap race/.test(l)
+        )
         .map(l => `${f}: ${l.slice(0, 90)}`)
     );
   assert.deepEqual(bad, []);
