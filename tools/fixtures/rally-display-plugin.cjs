@@ -11,12 +11,16 @@ exports.widgets = {
     const s = rally.stages.find(x => x.stage === stage);
     if (!s) return { kind: 'text', text: 'No stage', tone: 'muted' };
     const target = s.lengthM * settings.sec_per_m * 1000,
-      ms = s.result ? s.result.ms : s.clock.ms;
-    return { kind: 'column', children: [
-      metric(settings.heading + ' · ' + s.name, s.car ? nameOf(rally, s.car) : 'No car'),
-      { kind: 'row', children: [metric('Time', sec(ms), ms > target ? 'amber' : 'green'), metric('Target', sec(target)), metric('Best', s.best ? sec(s.best.ms) : '–', 'purple')] },
-      { kind: 'bar', label: 'Of the target', min: 0, max: 100, value: Math.max(0, Math.min(100, target ? (100 * (ms || 0)) / target : 0)), tone: ms > target ? 'amber' : 'green' }
-    ] };
+      cars = (s.lanes || []).filter(l => l.car), // (two cars at once: a lane each)
+      block = (x, lane) => {
+        const ms = x.result ? x.result.ms : x.clock.ms;
+        return { kind: 'column', children: [
+          metric(settings.heading + ' · ' + s.name + lane, x.car ? nameOf(rally, x.car) : 'No car'),
+          { kind: 'row', children: [metric('Time', sec(ms), ms > target ? 'amber' : 'green'), metric('Target', sec(target)), metric('Best', s.best ? sec(s.best.ms) : '–', 'purple')] },
+          { kind: 'bar', label: 'Of the target', min: 0, max: 100, value: Math.max(0, Math.min(100, target ? (100 * (ms || 0)) / target : 0)), tone: ms > target ? 'amber' : 'green' }
+        ] };
+      };
+    return cars.length > 1 ? { kind: 'column', children: cars.map(l => block(l, ' · lane ' + l.lane)) } : block(s, '');
   },
   // the whole rally: the first three, and what is left of the slot
   podium: (_context, { snapshot: rally }) => ({ kind: 'column', children: [
@@ -60,7 +64,7 @@ exports.make = () => ({
         {
           id: 'target',
           label: 'Target time',
-          description: 'The car on this stage against a target time',
+          description: 'The car on this stage against a target time, or both cars',
           scope: 'stage',
           settings: [
             { id: 'heading', label: 'Heading', type: 'text', default: 'Target' },
