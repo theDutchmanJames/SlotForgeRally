@@ -6,17 +6,17 @@ interface StorageReviewData {
 }
 // Storage review repairs: layout team links and 'none' sentinels, shared-library
 // field/name matching, backup identities,
-// the old-name migration of race-resume.json and generic session removal.
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+// and the old-name migration of race-resume.json.
+const test=require('node:test'),assert=require('node:assert/strict');
 const Transfer=require('../transfer'),Packs=require('../contentpacks');
-const Backup=require('../backup'),Database=require('../db'),Repository=require('../data-repository'),schema=require('../schema');
+const Backup=require('../backup'),schema=require('../schema');
 const empty=()=>{const d: StorageReviewData={customFields:{}};for(const k of Object.keys(schema)){d[k]=[];d.customFields[k]=[];}return d;};
 
 test('a top-level layout widget fixed to a team exports and remaps that team',()=>{
  const src=empty();src.teams.push({id:'T1',name:'Red'});
  src.layouts.push({id:'L1',name:'X',widgets:[{type:'teamname',opt:{team:'T1'}},{type:'composed',opt:{composition:{root:{kind:'component',component:'teamname',options:{team:'T1'}}}}}]});
  const bundle=Transfer.collect(src,{layouts:['L1']});assert.deepEqual(bundle.items.teams.map((t: SF.Team)=>t.id),['T1']);
- assert.deepEqual(Transfer.dependencies(src,{layouts:['L1']}).teams,[{id:'T1',required:false}]);
+ assert.deepEqual(Transfer.dependencies(src,{layouts:['L1']}).teams,[{id:'T1'}]);
  const d=empty();Transfer.apply({data:d,saveNow(){}},bundle);const id=d.teams[0].id;
  assert.equal(d.layouts[0].widgets[0].opt.team,id);assert.equal(d.layouts[0].widgets[1].opt.composition.root.options.team,id);
  // Without the team the link is cleared, never left pointing at another database's team.
@@ -40,12 +40,4 @@ test('backups without identities or with duplicate identities are refused',()=>{
  assert.match(Backup.check(Backup.make({drivers:[{name:'A'}]})).error,/without an identity/);
  assert.match(Backup.check(Backup.make({drivers:[{id:'a'},{id:'a'}]})).error,/same identity/);
  assert.equal(Backup.check(Backup.make({drivers:[{id:'a'},{id:'b'}]})).ok,true);
-});
-
-test("generic remove('sessions') on JSON takes the laps and car counters along",async (t: import('node:test').TestContext)=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-review-')),db=new Database(path.join(dir,'database.json'));t.after(async()=>{await db.writesIdle();fs.rmSync(dir,{recursive:true,force:true});});
- db.data.slotcars=[{id:'c',model:'Car',lapsDriven:2,lapsSinceService:2}];db.data.sessions=[{id:'s',date:'2026-01-01',standings:[{carId:'c'}]}];
- db.data.laps=[{id:'l1',sessionId:'s',carId:'c',time:1},{id:'l2',sessionId:'s',carId:'c',time:1}];db.saveNow();
- await new Repository(db).remove('sessions','s');
- assert.equal(db.data.sessions.length,0);assert.equal(db.data.laps.length,0);assert.equal(db.data.slotcars[0].lapsDriven,0);
 });

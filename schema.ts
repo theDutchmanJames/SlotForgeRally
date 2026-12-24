@@ -549,9 +549,6 @@ module.exports = {
       { key: 'name', label: 'Car make', type: 'text' },
       { key: 'logo', label: 'Logo', type: 'image', optional: true }
     ]
-  },
-  // Saved by the app itself while racing; never edited through forms.
-  sessions: { label: 'Session', plural: 'Sessions', title: ['setupName'], internal: true, fields: [] },
-  laps: { label: 'Lap', plural: 'Laps', title: ['lapNumber'], internal: true, fields: [] }
+  }
 };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

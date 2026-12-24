@@ -228,14 +228,6 @@ function reader(store: SqliteStoreClass) {
   return {
     findRecord,
     customFields: store.get('@meta', 'customFields', true)?.value || {},
-    *lapsFor(id: string) {
-      for (const row of store
-        .statement(
-          "SELECT r.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
-        )
-        .iterate(id))
-        yield findRecord('laps', row.id);
-    },
     // (the logos of a car make, found by the make's name as renderer/carmakers.ts does)
     *makersFor(name: string) {
       const key = require('./renderer/carmakers.js').key;
@@ -262,15 +254,14 @@ function importItems(store: WorkingStore, { bundle }: any) {
   // any: untrusted command (its bundle checked by transfer.ts apply)
   // Reuse remapping/legacy upgrades; only existing titles and field definitions are needed.
   const data: Record<string, any> = {
-    // any: rows of any kind by kind, the custom fields and savedKey (a stand-in for db.ts's data, for transfer.ts apply)
+    // any: rows of any kind by kindand the custom fields (a stand-in for db.ts's data, for transfer.ts apply)
     customFields: store.get('@meta', 'customFields', true)?.value || {},
-    hasId: (e: string, id: string) => !!store.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id),
-    savedKey: (k: string) => !!require('./sqlite-finalization').saved(store, k) // (2.5.2: a rescued race that was saved here after all)
+    hasId: (e: string, id: string) => !!store.statement('SELECT 1 FROM records WHERE entity=? AND id=?').get(e, id)
   };
   for (const entity of Transfer.ORDER) {
     data[entity] = [];
     data.customFields[entity] ||= [];
-    if (bundle.items?.[entity]?.length && !['sessions', 'laps'].includes(entity))
+    if (bundle.items?.[entity]?.length)
       for (const row of store.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').iterate(entity))
         data[entity].push(
           Object.fromEntries((schema[entity].title || []).map((key: string) => [key, store.field(entity, row.id, [key]).value]))

@@ -11,10 +11,8 @@ const {
   hash
 }: { SqliteStore: typeof SqliteStoreClass; object: typeof objectOf; hash: typeof hashOf } = require('./sqlite-store');
 const { openCopy } = require('./sqlite-migration');
-const CarStats = require('./renderer/carstats');
 const Records = require('./sqlite-records');
 const Catalogue = require('./sqlite-catalogue');
-const History = require('./sqlite-history');
 const Rally = require('./sqlite-rally');
 const schema = require('./schema');
 
@@ -137,6 +135,16 @@ function upgradeFormat1(s: WorkingStore) {
   });
 }
 
+// Format 4 had the lists of saved lap races beside their records (history_*, home_*). Nothing reads those any more: a file that has them keeps them as they
+// are, a new one does not get them. The races and laps themselves stay in the file; sqlite-car-statistics.ts counts what the cars drove in them.
+function upgradeFormat3(s: WorkingStore) {
+  s.transaction(() => {
+    const version = s.statement("SELECT value FROM info WHERE key='workingFormat'").get()?.value;
+    if (version === '3') s.statement("UPDATE info SET value='4' WHERE key='workingFormat'").run();
+    else if (!['4', '5', '6'].includes(version)) throw Error('Unsupported history format.');
+  });
+}
+
 class WorkingStore extends SqliteStore {
   // (TypeScript: the fields the constructor and the commands set, type-only)
   declare checkpoint: (stage: string) => void;
@@ -155,11 +163,9 @@ class WorkingStore extends SqliteStore {
       upgradeFormat1(this);
       Catalogue.upgrade(this);
       require('./sqlite-editor-generation').initialize(this);
-      History.upgrade(this);
+      upgradeFormat3(this);
       require('./sqlite-finalization').upgrade(this);
-      require('./sqlite-home').upgrade(this);
       require('./sqlite-media').upgrade(this);
-      require('./sqlite-history-detail').upgrade(this);
       require('./sqlite-car-statistics').upgrade(this);
       Rally.upgrade(this);
       require('./sqlite-lookup-indexes').ensure(this);
@@ -178,37 +184,8 @@ class WorkingStore extends SqliteStore {
   referenceDetails(entity: string, ids: string[], revision: string) {
     return require('./sqlite-references').details(this, entity, ids, revision);
   }
-  historyReferences(rows: unknown) {
-    return this.transaction(() =>
-      require('./history-read').noMedia(
-        require('./history-read')
-          .referenceRequest(rows)
-          .map((r: { entity: string; id: string }) =>
-            History.selected(this, r.entity, r.id, r.entity === 'tracks' ? require('./history-read').TRACK : require('./history-read').CAR)
-          )
-      )
-    );
-  }
-  // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids: unknown) {
-    const asked = require('./history-read').knownRequest(ids);
-    return this.transaction(() =>
-      this.statement('SELECT id FROM history_sessions WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id')
-        .all(JSON.stringify(asked))
-        .map((r: { id: string }) => r.id)
-    );
-  }
-  historyPage(pool: string, options: unknown) {
-    return History.page(this, pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return History.session(this, pool, id, options);
-  }
   carStatistics(id: string) {
-    return History.car(this, id);
-  }
-  driverProgress(id: string) {
-    return require('./driver-progress').sqliteDriver(this, id);
+    return require('./sqlite-car-statistics').read(this, id);
   }
   catalogue(entity: string, options: unknown) {
     return Catalogue.page(this, entity, options);
@@ -300,34 +277,16 @@ class WorkingStore extends SqliteStore {
     this.statement('INSERT OR IGNORE INTO roots VALUES(?,(SELECT COALESCE(MAX(ordinal),-1)+1 FROM roots),?)').run(entity, kind);
   }
   insert(entity: string, row: SF.RecordBase) {
-    if (entity === 'laps') require('./sqlite-lap-effects').remember(this, row.id, true);
     this.root(entity);
     this.putRecord(entity, row.id, this.nextOrdinal(entity), row);
-    if (entity === 'laps') this.indexLap(row);
     this.touch(entity, row.id);
   }
-  indexLap(row: SF.RecordBase) {
-    const text = (v?: unknown) => (typeof v === 'string' ? v : null);
-    this.statement('INSERT INTO lap_index VALUES(?,?,?,?,?,?,?,?,?)').run(
-      row.id,
-      'laps',
-      text(row.sessionId),
-      text(row.carId),
-      text(row.driverId),
-      text(row.trackId),
-      Number.isFinite(row.time) ? row.time : null,
-      row.valid ? 1 : 0,
-      row.pit ? 1 : 0
-    );
-  }
   erase(entity: string, id: string) {
-    if (entity === 'laps') require('./sqlite-lap-effects').remember(this, id);
-    if (entity === 'laps') this.statement('DELETE FROM lap_index WHERE id=?').run(id);
     for (const table of ['fields', 'assets', 'records']) this.statement(`DELETE FROM ${table} WHERE entity=? AND id=?`).run(entity, id);
     this.touch(entity, id); // Keep revision tombstones after deletion.
   }
   replace(entity: string, id: string, value: any) {
-    // any: a record or a meta value of any kind (a lap's is indexed)
+    // any: a record or a meta value of any kind
     const old = this.statement('SELECT ordinal FROM records WHERE entity=? AND id=?').get(entity, id);
     if (old) this.erase(entity, id);
     else {
@@ -337,7 +296,6 @@ class WorkingStore extends SqliteStore {
       this.touch(entity, id);
     }
     this.putRecord(entity, id, old?.ordinal ?? this.nextOrdinal(entity), value);
-    if (entity === 'laps') this.indexLap(value);
   }
   scalar(entity: string, id: string, parts: string[], value: unknown) {
     // Change a single scalar leaf without reading/replacing unchanged media BLOBs.
@@ -396,26 +354,14 @@ class WorkingStore extends SqliteStore {
         case 'editorSave':
           result = require('./sqlite-editor-save').apply(this, input);
           break;
-        case 'setLapEligibility':
-          result = this.lapEligibility(input);
-          break;
         case 'setRaceResume':
           result = require('./sqlite-lifecycle').setResume(this, input);
           break;
         case 'importItems':
           result = require('./sqlite-bulk').importItems(this, input);
           break;
-        case 'finalizeSession':
-          result = this.finalize(input);
-          break;
         case 'setCustomValue':
           result = this.custom(input);
-          break;
-        case 'setRecordEligibility':
-          result = this.eligibility(input);
-          break;
-        case 'deleteSession':
-          result = this.deleteSession(input);
           break;
         default:
           if (Object.hasOwn(Records.commands, input.type)) result = Records.commands[input.type](this, input);
@@ -424,9 +370,6 @@ class WorkingStore extends SqliteStore {
       }
       Rally.follow(this, input.type);
       Catalogue.sync(this);
-      History.sync(this);
-      require('./sqlite-history-detail').sync(this);
-      require('./sqlite-home').sync(this);
       require('./sqlite-car-statistics').sync(this);
       this.checkpoint('domain-written');
       this.statement('INSERT INTO command_receipts VALUES(?,?,?)').run(input.id, fingerprint, JSON.stringify(result));
@@ -441,8 +384,6 @@ class WorkingStore extends SqliteStore {
       const changed = { records, counts, requiresRefresh: this.changed.size > records.length };
       this.statement('INSERT INTO changes(commandId,kind,changed) VALUES(?,?,?)').run(input.id, input.type, JSON.stringify(changed));
       if (Number(this.statement('SELECT last_insert_rowid() n').get().n) % 128 === 0) require('./sqlite-media').prune(this);
-      require('./sqlite-home').stamp(this);
-      require('./sqlite-history-detail').stamp(this);
       require('./sqlite-car-statistics').stamp(this);
       this.checkpoint('before-commit');
       return result;
@@ -450,7 +391,7 @@ class WorkingStore extends SqliteStore {
   }
   custom({ entity, recordId, fieldId, expectedVersion, value }: any) {
     // any: untrusted command, checked field by field below
-    if (!Object.hasOwn(schema, entity) || ['sessions', 'laps'].includes(entity)) throw Error('Unsupported custom-value entity.');
+    if (!Object.hasOwn(schema, entity)) throw Error('Unsupported custom-value entity.');
     identity(recordId);
     identity(fieldId);
     version(expectedVersion);
@@ -477,121 +418,6 @@ class WorkingStore extends SqliteStore {
     if (row.custom === null) Records.setPath(this, entity, recordId, ['custom'], {});
     this.scalar(entity, recordId, parts, value);
     return { version: this.fieldVersion(entity, recordId, parts), revision: this.revision(entity, recordId) };
-  }
-  counters(laps: SF.Lap[], session: SF.Session | Map<unknown, unknown>, direction: number) {
-    const cars = new Map<any, any>(); // any: a lap's carId (a string where a car is kept); any: a car's counters as stored (Num in SF.Slotcar), added to as numbers
-    for (const lap of laps) {
-      if (!cars.has(lap.carId)) {
-        const exists =
-          typeof lap.carId === 'string' && this.statement("SELECT 1 FROM records WHERE entity='slotcars' AND id=?").get(lap.carId);
-        cars.set(
-          lap.carId,
-          exists
-            ? Object.fromEntries(
-                ['lapsDriven', 'lapsSinceService', 'serviceDate'].map(k => [k, this.field('slotcars', lap.carId!, [k]).value])
-              )
-            : null
-        );
-      }
-      const car = cars.get(lap.carId);
-      if (!car) continue;
-      const date = session instanceof Map ? session.get(lap.sessionId) : session.date;
-      if (CarStats.afterService(car, lap, date)) car.lapsSinceService = Math.max(0, CarStats.sinceOf(car) + direction);
-      car.lapsDriven = direction > 0 ? (car.lapsDriven || 0) + 1 : Math.max(0, (car.lapsDriven || 0) - 1);
-    }
-    for (const [id, car] of cars)
-      if (car) {
-        if (car.lapsSinceService !== undefined) this.scalar('slotcars', id, ['lapsSinceService'], car.lapsSinceService);
-        this.scalar('slotcars', id, ['lapsDriven'], car.lapsDriven);
-      }
-    this.checkpoint('counters-written');
-  }
-  finalize({ session, laps }: any) {
-    // any: untrusted command, checked field by field below
-    if (!object(session) || !Array.isArray(laps) || laps.length > 100000 || laps.some(l => !object(l)))
-      throw Error('Invalid session/laps or experimental 100,000 lap command bound exceeded.');
-    if (session.saveKey !== undefined) {
-      if (typeof session.saveKey !== 'string' || !session.saveKey || session.saveKey.length > 200)
-        throw Error('Invalid finalization identity.');
-      const prior = require('./sqlite-finalization').saved(this, session.saveKey);
-      if (prior) {
-        if (!this.get('sessions', prior.sessionId)) throw Error('This race was already finalized and its result deleted.');
-        return { sessionId: prior.sessionId };
-      }
-    }
-    // Caller objects are never mutated. IDs are generated once and preserved by the receipt.
-    const s = { ...JSON.parse(JSON.stringify(session)), id: crypto.randomUUID() };
-    const rows = laps.map(l => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
-    this.insert('sessions', s);
-    this.checkpoint('session-written');
-    for (const row of rows) this.insert('laps', row);
-    this.checkpoint('laps-written');
-    this.counters(rows, s, 1);
-    if (session.saveKey) require('./sqlite-finalization').complete(this, session.saveKey, s.id);
-    return { sessionId: s.id };
-  }
-  lapsFor(id: string) {
-    return this.statement(
-      "SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? ORDER BY r.ordinal"
-    )
-      .all(id)
-      .map((r: { id: string }) => this.get('laps', r.id, true)!.value);
-  }
-  lapEligibility({ lapId, expectedRevision, flags }: any) {
-    // any: untrusted command, checked field by field below
-    this.expect('laps', lapId, expectedRevision);
-    if (
-      !object(flags) ||
-      !Object.keys(flags).length ||
-      Object.keys(flags).some(k => !['noTrackRecord', 'noPersonalBest'].includes(k) || typeof flags[k] !== 'boolean')
-    )
-      throw Error('Only record eligibility flags can be corrected here.');
-    const lap = this.get('laps', lapId, true)!.value;
-    if (lap.sessionId && this.get('sessions', lap.sessionId))
-      return this.eligibility({
-        sessionId: lap.sessionId,
-        expectedRevision: this.revision('sessions', lap.sessionId),
-        edits: [{ lapId, flags }]
-      });
-    this.replace('laps', lapId, { ...lap, ...flags });
-    return { lapId, revision: this.revision('laps', lapId) };
-  }
-  eligibility({ sessionId, expectedRevision, edits }: any) {
-    // any: untrusted command, checked field by field below
-    identity(sessionId);
-    this.expect('sessions', sessionId, expectedRevision);
-    if (!Array.isArray(edits) || !edits.length || edits.length > 100000) throw Error('Invalid eligibility edits.');
-    const rows = this.lapsFor(sessionId),
-      byId = new Map<string, SF.Lap>(rows.map((r: SF.Lap) => [r.id, r])),
-      seen = new Set<string>();
-    for (const edit of edits) {
-      if (
-        !object(edit) ||
-        !object(edit.flags) ||
-        !Object.keys(edit.flags).length ||
-        Object.keys(edit.flags).some(k => !['noTrackRecord', 'noPersonalBest'].includes(k) || typeof edit.flags[k] !== 'boolean')
-      )
-        throw Error('Only record eligibility flags can be corrected here.');
-      const row = byId.get(edit.lapId);
-      if (!row || seen.has(row.id)) throw Error('Unknown or duplicate lap in session correction.');
-      seen.add(row.id);
-      Object.assign(row, edit.flags);
-      this.replace('laps', row.id, row);
-    }
-    const s = this.get('sessions', sessionId, true)!.value;
-    this.replace('sessions', s.id, s); // (the session's revision moves on: its laps changed)
-    return { sessionId, revision: this.revision('sessions', sessionId) };
-  }
-  deleteSession({ sessionId, expectedRevision }: any) {
-    // any: untrusted command, checked field by field below
-    identity(sessionId);
-    this.expect('sessions', sessionId, expectedRevision);
-    const session = this.get('sessions', sessionId, true)!.value,
-      rows = this.lapsFor(sessionId);
-    this.counters(rows, session, -1);
-    for (const row of rows) this.erase('laps', row.id);
-    this.erase('sessions', sessionId);
-    return { sessionId, deleted: true };
   }
 }
 module.exports = { WorkingStore, forkCopy };

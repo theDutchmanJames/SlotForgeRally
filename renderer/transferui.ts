@@ -29,8 +29,7 @@ const TR_GROUPS: [string, string[]][] = [
   ['Teams', ['teams']],
   ['Championships', ['championships']],
   ['Layouts and widgets', ['layouts', 'rowdesigns', 'chartdesigns', 'imagesets', 'customwidgets']],
-  ['Sounds', ['audiosets']],
-  ['Races', ['sessions']]
+  ['Sounds', ['audiosets']]
 ];
 const ORDER_DEPS = [
   'events',
@@ -47,11 +46,9 @@ const ORDER_DEPS = [
   'audiosets',
   'raceclasses',
   'customwidgets',
-  'championships',
-  'sessions'
+  'championships'
 ];
-const trLabel = (e: string, r: SF.RecordBase) =>
-  e === 'sessions' ? [r.setupName, r.date].filter(Boolean).join(' · ') || '(session)' : titleOf(e, r);
+const trLabel = (e: string, r: SF.RecordBase) => titleOf(e, r);
 const trKind = (e: string, n: unknown) =>
   ((state.schema[e] && (n === 1 ? state.schema[e].label : state.schema[e].plural)) || e).toLowerCase();
 const runsText = (n: number) => `${n} stage ${n === 1 ? 'run' : 'runs'}`;
@@ -344,7 +341,7 @@ async function renderTransferSettings(box: any) {
             Object.entries(bk.counts || {})
               .map(([e, n]) => `<li>${n} ${esc(trKind(e, n))}</li>`)
               .join('') || '<li>no items</li>'
-          }${bk.rally ? `<li>${runsText(bk.rally.runs)}</li>` : ''}${bk.laps ? `<li>${bk.laps} laps</li>` : ''}</ul>
+          }${bk.rally ? `<li>${runsText(bk.rally.runs)}</li>` : ''}${bk.laps ? `<li>${bk.laps} ${bk.laps === 1 ? 'lap' : 'laps'} of lap races (they count for the mileage of the cars)</li>` : ''}</ul>
       <p><strong>Restoring replaces everything you have now</strong> with the contents of this file. What you have now is first saved as a backup “Before a restore”.</p>
       <div class="row"><button class="btn primary" id="bk-apply">Replace everything with this backup</button><button class="btn" id="bk-cancel">Cancel</button></div></div>`
         : ''
@@ -377,10 +374,7 @@ async function renderTransferSettings(box: any) {
     return '';
   })();
   const depList = ORDER_DEPS.filter(e => deps[e]);
-  const depCount = depList.reduce(
-    (n, e) => n + deps[e].filter((d: SF.TransferDep) => d.required || !trState.skip.has(e + ':' + d.id)).length,
-    0
-  );
+  const depCount = depList.reduce((n, e) => n + deps[e].filter((d: SF.TransferDep) => !trState.skip.has(e + ':' + d.id)).length, 0);
   const fileName = trState.exName || trFileName(firstPicked, picked());
   const exportBody = `<div class="tr-ex"><div class="bv-card tr-pick"><div class="tr-bar"><input id="tr-q" placeholder="Find a stage, a driver, a rally…" value="${esc(trState.exQ)}" aria-label="Find items"><button type="button" class="btn sm" id="tr-all"${shown.length ? '' : ' disabled'}>Tick all shown</button></div>
     <div class="tr-kinds" role="group" aria-label="Kinds">${kinds.map(k => `<button type="button" class="tr-k${k.name === trState.exKind ? ' on' : ''}" data-tr-kind="${esc(k.name)}" aria-pressed="${k.name === trState.exKind}">${esc(k.name)} <b>${k.n}</b>${k.ticked ? `<i>${k.ticked} ticked</i>` : ''}</button>`).join('')}</div>
@@ -403,8 +397,8 @@ async function renderTransferSettings(box: any) {
       )
       .join('')}${depList
       .map(e => {
-        const on = deps[e].filter((d: SF.TransferDep) => d.required || !trState.skip.has(e + ':' + d.id)).length;
-        return `<li class="tr-also"><details><summary><span>+ the ${esc(trKind(e, 2))} they use</span><b>${on}</b></summary><label class="inline"><input type="checkbox" data-dall="${e}"${deps[e].every((d: SF.TransferDep) => d.required || !trState.skip.has(e + ':' + d.id)) ? ' checked' : ''}> all</label>${deps[e].map((d: SF.TransferDep) => `<label class="inline"><input type="checkbox" data-dep="${e}:${esc(d.id)}"${d.required || !trState.skip.has(e + ':' + d.id) ? ' checked' : ''}${d.required ? ' disabled' : ''}> ${esc(labelOf(e, d.id))}${d.required ? ' <span class="muted">(needed by a session)</span>' : ''}</label>`).join('')}</details></li>`;
+        const on = deps[e].filter((d: SF.TransferDep) => !trState.skip.has(e + ':' + d.id)).length;
+        return `<li class="tr-also"><details><summary><span>+ the ${esc(trKind(e, 2))} they use</span><b>${on}</b></summary><label class="inline"><input type="checkbox" data-dall="${e}"${deps[e].every((d: SF.TransferDep) => !trState.skip.has(e + ':' + d.id)) ? ' checked' : ''}> all</label>${deps[e].map((d: SF.TransferDep) => `<label class="inline"><input type="checkbox" data-dep="${e}:${esc(d.id)}"${!trState.skip.has(e + ':' + d.id) ? ' checked' : ''}> ${esc(labelOf(e, d.id))}</label>`).join('')}</details></li>`;
       })
       .join('')}</ul>
     ${depList.length ? '<p class="muted tr-alsonote">Also take what these items use: untick anything you do not want in the file. Links to things left out are emptied on import.</p>' : ''}
@@ -427,21 +421,15 @@ async function renderTransferSettings(box: any) {
   // (a car make has one logo: replace mine or keep it, never a copy)
   const oneOnly = (m: SF.TransferImportItem) => m.e === 'carmakers' && !!m.match;
   const chosenOf = (m: SF.TransferImportItem) =>
-    trState.choices[m.e + ':' + m.id] ||
-    (m.match ? (unseen.has(m) || (m.e === 'sessions' && m.how === 'id') ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy'); // (audit 2026-11: a race that is already here is skipped, or importing the same file twice doubles every race and lap)
+    trState.choices[m.e + ':' + m.id] || (m.match ? (unseen.has(m) ? 'skip' : m.how === 'id' ? 'replace' : 'copy') : 'copy');
   const choiceOf = (m: SF.TransferImportItem) => (oneOnly(m) && chosenOf(m) === 'copy' ? 'skip' : chosenOf(m));
   const segOf = (m: SF.TransferImportItem, now: string) => {
     const opts = m.match
-      ? m.e === 'sessions'
-        ? [
-            ['copy', 'Add a copy'],
-            ['skip', 'Skip']
-          ]
-        : [
-            ['copy', 'Add a copy'],
-            ['replace', 'Replace mine'],
-            ['skip', 'Skip']
-          ].filter(([v]) => v !== 'copy' || !oneOnly(m))
+      ? [
+          ['copy', 'Add a copy'],
+          ['replace', 'Replace mine'],
+          ['skip', 'Skip']
+        ].filter(([v]) => v !== 'copy' || !oneOnly(m))
       : [
           ['copy', 'Add'],
           ['skip', 'Skip']
@@ -452,12 +440,11 @@ async function renderTransferSettings(box: any) {
     ? items.reduce((t: Record<string, number>, m: SF.TransferImportItem) => ((t[choiceOf(m)] = (t[choiceOf(m)] || 0) + 1), t), {})
     : {};
   const here = items ? items.filter((m: SF.TransferImportItem) => m.match).length : 0;
-  const racesHere = items ? items.filter((m: SF.TransferImportItem) => m.e === 'sessions' && m.match && m.how === 'id').length : 0;
-  const allNow = items && here ? [...new Set(items.filter((m: SF.TransferImportItem) => m.match && m.e !== 'sessions').map(choiceOf))] : [];
+  const allNow = items && here ? [...new Set(items.filter((m: SF.TransferImportItem) => m.match).map(choiceOf))] : [];
   const importBody = `<div class="tr-im"><div class="row"><button class="btn" id="tr-open">${pending ? 'Choose another file…' : 'Choose a file to import…'}</button>${pending ? '' : '<span class="muted">An export file from SlotForge Rally.</span>'}</div>
     ${
       pending
-        ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Rally ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${esc(trContents(pending, trKind).join(', '))}${racesHere ? ` · <b>${racesHere} ${racesHere === 1 ? 'race is' : 'races are'} already here</b> and skipped (choose Add a copy to import ${racesHere === 1 ? 'it' : 'them'} again)` : ''}</small></div></div>
+        ? `<div class="bv-card tr-imfile"><div class="bv-ch"><span class="tr-fi">JSON</span><div><h4>${esc(String(pending.file || 'File').replace(/\.json$/i, ''))}</h4><small>${esc(pending.file || '')}${pending.appVersion ? ' · from SlotForge Rally ' + esc(pending.appVersion) : ''}${pending.made ? ' · made ' + esc(new Date(pending.made).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) : ''} · contains: ${esc(trContents(pending, trKind).join(', '))}</small></div></div>
         ${pending.left ? `<p class="tr-left" role="note">${esc(trLeftText(pending.left))}</p>` : ''}
         ${
           items
@@ -581,7 +568,7 @@ async function renderTransferSettings(box: any) {
     }
     if (d.imall) {
       (items || [])
-        .filter((m: SF.TransferImportItem) => m.match && (m.e !== 'sessions' || d.imall !== 'replace'))
+        .filter((m: SF.TransferImportItem) => m.match)
         .forEach((m: SF.TransferImportItem) => (trState.choices[m.e + ':' + m.id] = d.imall));
       return redraw();
     }
@@ -733,12 +720,10 @@ async function renderTransferSettings(box: any) {
       ds = (t && t.dataset) || {};
     if (ds.dall) {
       const e = ds.dall;
-      (deps[e] || [])
-        .filter((d: SF.TransferDep) => !d.required)
-        .forEach((d: SF.TransferDep) => {
-          if (t.checked) trState.skip.delete(e + ':' + d.id);
-          else trState.skip.add(e + ':' + d.id);
-        });
+      (deps[e] || []).forEach((d: SF.TransferDep) => {
+        if (t.checked) trState.skip.delete(e + ':' + d.id);
+        else trState.skip.add(e + ':' + d.id);
+      });
       return redraw();
     }
     if (ds.dep) {
@@ -802,7 +787,7 @@ async function renderTransferSettings(box: any) {
   $('tr-export').onclick = async () => {
     const extras = {};
     Object.entries<SF.TransferDep[]>(deps).forEach(([e, list]) => {
-      const ids = list.filter((d: SF.TransferDep) => d.required || !trState.skip.has(e + ':' + d.id)).map((d: SF.TransferDep) => d.id);
+      const ids = list.filter((d: SF.TransferDep) => !trState.skip.has(e + ':' + d.id)).map((d: SF.TransferDep) => d.id);
       if (ids.length) (extras as Record<string, string[]>)[e] = ids;
     });
     try {

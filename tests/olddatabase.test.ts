@@ -41,6 +41,8 @@ async function same(app: Any, clean = plain) {
   const settings = plain(app.lifecycle.settings());
   for (const [key, value] of Object.entries(answers.settings)) assert.deepEqual(settings[key], value, 'the setting ' + key);
 }
+/** what is left of the statistics of a car: the wins, deslots and laps per track of the lap races are not worked out any more (tests/oldmileage.test.ts) */
+const drove = ({ mileage, mileageSince, lastDriven, sessions }: Any) => ({ mileage, mileageSince, lastDriven, sessions });
 /** the database file holds every record of the older one, the lap race too */
 function whole(file: string) {
   const now = O.records(file);
@@ -87,7 +89,7 @@ test('an old database opens: every rally, run, correction, car, driver, picture 
     await same(app);
     const lapCars = new Set(backup.data.laps.map((l: Any) => l.carId));
     for (const c of backup.data.slotcars.filter((x: Any) => !lapCars.has(x.id)))
-      holds(plain(await app.client.carStatistics(c.id)), answers.cars[c.id], 'the statistics of ' + c.id);
+      holds(plain(await app.client.carStatistics(c.id)), drove(answers.cars[c.id]), 'what this car drove: ' + c.id);
   });
   whole(O.fileOf(profile));
   const after = rows(O.fileOf(profile));

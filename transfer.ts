@@ -23,9 +23,7 @@ const ORDER = [
   'customwidgets',
   'layouts',
   'events',
-  'championships',
-  'sessions',
-  'laps'
+  'championships'
 ];
 const clone = (x: unknown) => JSON.parse(JSON.stringify(x));
 // (SlotForge Rally) what every new database has with the same identity: the built-in rulebook and the three classes; they are never added a second time
@@ -112,33 +110,6 @@ function refsOf(entity: string, row: any) {
       })
     );
   }
-  const classRefs = (p: any) => {
-    // any: the classes of a session, as stored
-    (p?.classes || []).forEach((c: unknown) => field2(c, 'id', 'raceclasses'));
-    (p?.driverClasses || []).forEach((c: unknown) => {
-      field2(c, 'driverId', 'drivers');
-      field2(c, 'classId', 'raceclasses');
-    });
-  };
-  if (entity === 'sessions') {
-    classRefs(row.multiclass);
-    // Overall identity links are registered below. Register every field once:
-    // importing twice would try to remap an already imported id and clear it.
-    (row.standings || []).forEach((r: any) => {
-      // any: a row of a session's standings, as stored (its drivers are not in SF.Standing)
-      field2(r, 'raceClass', 'raceclasses');
-      field2(r, 'bestBy', 'drivers');
-      (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-    });
-    for (const r of [...(row.classStandings || []), ...(row.heatResults || []).flatMap((h: SF.HeatResult) => h.rows || [])]) {
-      field2(r, 'raceClass', 'raceclasses');
-      field2(r, 'driverId', 'drivers');
-      field2(r, 'carId', 'slotcars');
-      field2(r, 'teamId', 'teams');
-      field2(r, 'bestBy', 'drivers');
-      (r.drivers || []).forEach((d: unknown) => field2(d, 'driverId', 'drivers'));
-    }
-  }
   if (entity === 'audiosets')
     Object.values<any>(row.calls || {}).forEach(c =>
       // any: an audio set's calls, as stored (checked here)
@@ -185,7 +156,7 @@ function refsOf(entity: string, row: any) {
   if (entity === 'championships') {
     field('rulebook', 'rulebooks');
     // (rounds: the track, roster: the driver and the team. What did not come along is empty: see apply)
-    (row.rounds || []).forEach((r: { sessions?: unknown[] }) => {
+    (row.rounds || []).forEach((r: unknown) => {
       field2(r, 'track', 'tracks');
       field2(r, 'event', 'events');
     });
@@ -213,63 +184,15 @@ function refsOf(entity: string, row: any) {
     field('classId', 'raceclasses');
   }
   if (entity === 'customwidgets' && row.composition) composition(row.composition);
-  if (entity === 'sessions') {
-    field('trackId', 'tracks');
-    (row.standings || []).forEach((s: SF.Standing) => {
-      if (s.driverId)
-        out.push({
-          entity: 'drivers',
-          get: () => s.driverId,
-          set: (v: string) => {
-            s.driverId = v;
-          }
-        });
-      if (s.carId)
-        out.push({
-          entity: 'slotcars',
-          get: () => s.carId,
-          set: (v: string) => {
-            s.carId = v;
-          }
-        });
-      if (s.teamId)
-        out.push({
-          entity: 'teams',
-          get: () => s.teamId,
-          set: (v: string) => {
-            s.teamId = v;
-          }
-        });
-    });
-  }
-  if (entity === 'sessions') {
-    (row.virtualRivals || [])
-      .flatMap((x: { rivals?: unknown[] }) => x.rivals || [x])
-      .forEach((r: any) => {
-        // any: a virtual rival of a session, as stored
-        field2(r, 'driverId', 'drivers');
-        field2(r.profile, 'trackId', 'tracks');
-      });
-    (row.rivalClassification || []).forEach((r: unknown) => field2(r, 'driverId', 'drivers'));
-  }
-  if (entity === 'laps') {
-    field('sessionId', 'sessions');
-    field('trackId', 'tracks');
-    field('driverId', 'drivers');
-    field('carId', 'slotcars');
-    field('teamId', 'teams');
-  } // (the laps of a team race carry the team: the results of that team are made of them)
   return out;
 }
 
-// picks: { entity: [ids] }. withDeps: also take what the picked items use. Sessions always take theirs and their laps.
+// picks: { entity: [ids] }. withDeps: also take what the picked items use.
 function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps = true, info: SF.TransferInfo = {}) {
   // any: db.ts's data (SF.DatabaseFile) or a storage reader (sqlite-bulk.ts reader), told apart by whether it has findRecord, a check that does not narrow a union of the two
   // Storage readers can resolve only the selected records, without loading the catalogue.
   const find = (e: string, id: string) =>
     typeof data.findRecord === 'function' ? data.findRecord(e, id) : (data[e] || []).find((r: { id: string }) => r.id === id);
-  const laps = (id: string) =>
-    typeof data.lapsFor === 'function' ? data.lapsFor(id) : (data.laps || []).filter((l: SF.Lap) => l.sessionId === id);
   const makers = (name: string) =>
     typeof data.makersFor === 'function'
       ? data.makersFor(name)
@@ -288,19 +211,12 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
     if (!Object.hasOwn(schema, entity)) return;
     (ids || []).forEach((id: string) => {
       const row = find(entity, id);
-      if (row) take(entity, row, withDeps || entity === 'sessions');
+      if (row) take(entity, row, withDeps);
     });
   });
   for (let cursor = 0; cursor < queue.length; cursor++) {
     const [entity, row, deps] = queue[cursor];
-    if (entity === 'sessions') for (const l of laps(row.id)) take('laps', l, true);
     if (!deps) continue;
-    // Deleted catalogue labels still belong to historical results. Carry their
-    // frozen definitions so importing a session can remap its class identities.
-    if (entity === 'sessions')
-      (row.multiclass?.classes || []).forEach((c: { id?: string; name?: string; color?: string; icon?: string }) => {
-        if (c.id && !find('raceclasses', c.id)) take('raceclasses', { id: c.id, name: c.name, color: c.color, icon: c.icon }, true);
-      });
     // (a car names its make: the logo of that make goes along)
     if (entity === 'slotcars' && makeKey(row.manufacturer)) for (const m of makers(row.manufacturer)) take('carmakers', m, true);
     refsOf(entity, row).forEach(r => {
@@ -320,7 +236,6 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
       delete out.paddockJournal;
       delete out.paddockDelivery;
       delete out.trackDesign;
-      if (e === 'sessions') delete out.saveKey;
       return out;
     });
     const used = new Set<string>();
@@ -339,18 +254,14 @@ function collect(data: any, picks: SF.TransferPicks | null | undefined, withDeps
   };
 }
 
-// What the picked items use (transitively), apart from the picked items themselves: { entity: [{ id, required }] }. Laps are not listed (they belong to their session).
-// required: a picked session cannot do without it.
+// What the picked items use (transitively), apart from the picked items themselves: { entity: [{ id }] }.
 function dependencies(data: any, picks: SF.TransferPicks | null | undefined) {
   // any: forwarded unchanged to collect (db.ts's data or a storage reader)
   const all = collect(data, picks, true).items,
-    forced = collect(data, { sessions: (picks && picks.sessions) || [] }, false).items,
-    out: Record<string, { id: string; required: boolean }[]> = {};
+    out: Record<string, { id: string }[]> = {};
   ORDER.forEach(e => {
-    if (e === 'laps' || !all[e]) return;
     const mine = new Set<string>((picks && picks[e]) || []),
-      need = new Set<string>((forced[e] || []).map((r: { id: string }) => r.id)),
-      list = all[e].filter((r: { id: string }) => !mine.has(r.id)).map((r: { id: string }) => ({ id: r.id, required: need.has(r.id) }));
+      list = (all[e] || []).filter((r: { id: string }) => !mine.has(r.id)).map((r: { id: string }) => ({ id: r.id }));
     if (list.length) out[e] = list;
   });
   return out;
@@ -395,8 +306,6 @@ function check(bundle: any): SF.TransferCheck {
       return { ok: false, error: `The file is damaged (${e}).` };
     if (new Set<unknown>(list.map(r => r.id)).size !== list.length)
       return { ok: false, error: `The file contains duplicate identities (${e}).` };
-    if (e === 'sessions' && list.some(r => !Array.isArray(r.standings)))
-      return { ok: false, error: 'The file is damaged (sessions without results).' };
     if (list.length) summary[e] = { count: list.length, names: list.slice(0, 12).map(r => titleOf(e, r)) };
   }
   // rally events with their runs stand beside the items (rally-transfer.ts)
@@ -472,19 +381,8 @@ function apply(
         (fieldMap[e] = fieldMap[e] || Object.create(null))[f.id] = mine.id;
       });
     });
-    // (2.5.2, follow-up audit) a race rescued to a file is skipped, with its laps, when that same race was saved here after all (its race key)
-    const rescuedHere = new Set<unknown>(),
-      savedKey =
-        typeof d.savedKey === 'function'
-          ? d.savedKey
-          : (k: string) => d.sessions.some((x: SF.Session) => x.saveKey === k) || (d.deletedSaveKeys || []).includes(k);
     for (const e of ORDER) {
       for (const src of bundle.items[e] || []) {
-        if (e === 'sessions' && typeof src.rescueKey === 'string' && src.rescueKey && savedKey(src.rescueKey)) {
-          rescuedHere.add(src.id);
-          continue;
-        }
-        if (e === 'laps' && rescuedHere.has(src.sessionId)) continue;
         if (src.builtin) continue;
         if (inEvery(e, src.id) && here(e, src.id)) {
           map[e][src.id] = src.id;
@@ -499,7 +397,6 @@ function apply(
         delete row.paddock;
         delete row.paddockJournal;
         delete row.paddockDelivery;
-        if (e === 'sessions') delete row.saveKey;
         delete row.trackDesign; // (a Circuit design of a track exported by SlotForge Timing: not used here)
         const oldId = row.id;
         row.id =
@@ -512,11 +409,6 @@ function apply(
         if (e === 'rulebooks' || e === 'events') require('./rally-transfer').remapRules(row, map.raceclasses);
         if (e === 'teams') row.drivers = (Array.isArray(row.drivers) ? row.drivers : []).filter(Boolean);
         if (e === 'championships') row.roster = (Array.isArray(row.roster) ? row.roster : []).filter((x: any) => x && x.driver); // any: imported file, checked here (a driver that did not come along is not in the roster)
-        if (e === 'sessions' && row.champ) {
-          const m = map.championships[row.champ.id];
-          if (m) row.champ.id = m;
-          else delete row.champ;
-        } // (a race that counted for a championship that did not come along is a normal race)
         if (row.custom) {
           const m: Record<string, unknown> = {};
           Object.entries<unknown>(row.custom).forEach(([k, v]) => {
@@ -525,10 +417,7 @@ function apply(
           row.custom = m;
         } else row.custom = {};
         // a clash of titles (the whole title: a car is brand + make + model) is marked on the last part that has text
-        const parts =
-            e === 'sessions' || e === 'laps' || e === 'events'
-              ? []
-              : (schema[e].title || []).filter((k: string) => typeof row[k] === 'string' && row[k] !== ''),
+        const parts = e === 'events' ? [] : (schema[e].title || []).filter((k: string) => typeof row[k] === 'string' && row[k] !== ''),
           title = parts.length ? titleOf(e, row) : '';
         if (title && d[e].some((x: unknown) => titleOf(e, x) === title)) row[parts[parts.length - 1]] += ' (imported)';
         d[e].push(row);
@@ -539,64 +428,34 @@ function apply(
     rollback();
     throw new Error('Nothing was imported: the file is damaged.');
   }
-  // (audit 2026-11) laps imported for a car that was already here count on its lap counters (service reminders), as a saved race does; a car that came in
-  // with the file brings its own counters
-  const counted = [];
-  try {
-    const CarStats = require('./renderer/carstats.js'),
-      dateOf = new Map<string, string | undefined>(d.sessions.slice(had.sessions).map((x: SF.Session) => [x.id, x.date]));
-    const old = new Map<string, any>(d.slotcars.slice(0, had.slotcars).map((c: SF.Slotcar) => [c.id, c])); // any: a car of db.ts's data, its lap counters added to as numbers (SF.Slotcar has them as Num)
-    const replaced = new Set<unknown>(Array.isArray(bundle.replaced) ? bundle.replaced : []);
-    for (const l of d.laps.slice(had.laps)) {
-      const car = old.get(l.carId);
-      if (!car || replaced.has('slotcars:' + car.id)) continue;
-      counted.push([car, car.lapsSinceService, car.lapsDriven]);
-      if (CarStats.afterService(car, l, dateOf.get(l.sessionId) || l.date)) car.lapsSinceService = CarStats.sinceOf(car) + 1;
-      car.lapsDriven = (car.lapsDriven || 0) + 1;
-      if (db.touch) db.touch(car);
-    }
-  } catch {
-    /* the counters are a convenience: the import itself stands */
-  }
   try {
     (db.saveNow || db.save)!.call(db); // (the Database has save, the stand-in saveNow)
   } catch (x) {
-    for (const [car, since, driven] of counted.reverse()) {
-      car.lapsSinceService = since;
-      car.lapsDriven = driven;
-    }
     rollback();
     throw x;
   } // (1.61.2: written at once even when the database writes its changes in the background: all or nothing)
-  if (counts.laps === undefined) delete counts.laps;
   db.remapped?.(map); // (the rally events of the file follow: sqlite-bulk.ts)
   return counts;
 }
 
 // (2.4.0, SlotForgeRestyle.md "Backup Vault") Import: which items of a file are already here. existing: { entity: [{ id, ...the keys of its title }] }
 // -> [{ e, id, title, match: { id, title } | null, how: 'id' | 'name' }]: the same identity (a file made from this database), or else the same name
-const MATCHED = (e: string) => e !== 'laps';
 function matches(bundle: any, existing: Record<string, SF.RecordBase[] | undefined> | null | undefined) {
   // any: imported file, checked by check()
   const out = [];
   for (const e of ORDER) {
-    if (!MATCHED(e)) continue;
     const mine = (existing && existing[e]) || [];
     for (const row of (bundle.items && bundle.items[e]) || []) {
-      const title = e === 'sessions' ? [row.setupName, row.date].filter(Boolean).join(' · ') : titleOf(e, row),
+      const title = titleOf(e, row),
         byId = mine.find((x: SF.RecordBase) => x.id === row.id),
         byName =
-          !byId && e !== 'sessions' && title
-            ? e === 'carmakers'
-              ? sameMake(mine, title)
-              : mine.find((x: SF.RecordBase) => titleOf(e, x) === title)
-            : null,
+          !byId && title ? (e === 'carmakers' ? sameMake(mine, title) : mine.find((x: SF.RecordBase) => titleOf(e, x) === title)) : null,
         m = byId || byName;
       out.push({
         e,
         id: row.id,
         title,
-        match: m ? { id: m.id, title: e === 'sessions' ? [m.setupName, m.date].filter(Boolean).join(' · ') : titleOf(e, m) } : null,
+        match: m ? { id: m.id, title: titleOf(e, m) } : null,
         how: byId ? 'id' : byName ? 'name' : ''
       });
     }
@@ -605,7 +464,7 @@ function matches(bundle: any, existing: Record<string, SF.RecordBase[] | undefin
 }
 // The import as chosen: choices['e:id'] = 'copy' (the standard), 'replace' (an item that is already here takes the file's content) or 'skip'.
 // -> { bundle: what is added (with keep: links to my items, and the ids of the copies chosen now), replace: [{ e, id (mine), row (the file's, its
-// links pointing at the ids it gets) }], skipped }. newId: makes an id (crypto.randomUUID). A sessions or a lap is never replaced.
+// links pointing at the ids it gets) }], skipped }. newId: makes an id (crypto.randomUUID).
 function plan(
   bundle: any, // any: imported file, checked by check()
   list: ReturnType<typeof matches>,
@@ -634,7 +493,7 @@ function plan(
       drop[m.e].add(m.id);
       skipped++;
       if (m.match) keep[m.e][m.id] = m.match.id;
-    } else if (how === 'replace' && m.match && m.e !== 'sessions') {
+    } else if (how === 'replace' && m.match) {
       drop[m.e].add(m.id);
       keep[m.e][m.id] = m.match.id;
       replace.push({ e: m.e, id: m.match.id, from: m.id });
@@ -642,16 +501,6 @@ function plan(
   }
   for (const e of Object.keys(b.items)) if (!ORDER.includes(e)) delete b.items[e]; // (leftOut: check told what these are)
   for (const e of Object.keys(drop)) if (b.items[e]) b.items[e] = b.items[e].filter((r: { id: string }) => !drop[e].has(r.id));
-  // the laps of a session that is skipped go with it
-  const goneSessions = drop.sessions || new Set<unknown>();
-  if (goneSessions.size && b.items.laps) b.items.laps = b.items.laps.filter((l: SF.Lap) => !goneSessions.has(l.sessionId));
-  // (2.5.2) a rescued results file names the links it keeps as they are (its drivers, car and track, which are not in the file); the choices win
-  if (bundle.keep && typeof bundle.keep === 'object')
-    for (const [e, ids] of Object.entries<unknown>(bundle.keep))
-      if (ids && typeof ids === 'object')
-        for (const [k, v] of Object.entries<any>(ids))
-          // any: imported file, checked here
-          if (typeof v === 'string' && !(keep[e] && keep[e][k])) (keep[e] = keep[e] || {})[k] = v;
   b.keep = keep;
   b.replaced = replace.map(r => r.e + ':' + r.id); // (follow-up audit: a replaced car brings its own lap counts)
   const rows = replace.map(r => {

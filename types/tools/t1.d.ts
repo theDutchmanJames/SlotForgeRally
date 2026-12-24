@@ -136,7 +136,7 @@ declare namespace SF {
     node: string;
     sqlite: string | undefined;
     large: boolean;
-    laps: number;
+    records: number;
     assetPairs: number;
     dir: string;
     measuredSources: Record<string, string>;

@@ -28,31 +28,19 @@ test('F1: an import checks every item to replace first, and is not pending any m
   );
 });
 
-test('F2: merging drivers relabels team members, stints, best lap by, class and heat rows, and virtual rivals', () => {
+test('F2: merging drivers leaves the lap races of an older version as they were saved', () => {
   const RC = require('../record-cascades');
   const d: any = Object.fromEntries(Object.keys(require('../schema')).map(k => [k, []])); // any: the database as JSON (a list for every kind of record), given its records below
   d.drivers = [
     { id: 'a', name: 'A' },
     { id: 'b', name: 'B' }
   ];
-  const standings = [{ driverId: 't', drivers: [{ driverId: 'a' }], bestBy: 'a' }];
-  d.sessions = [
-    {
-      id: 's',
-      standings,
-      classStandings: [{ driverId: 'a' }],
-      heatResults: [{ rows: [{ driverId: 'a' }] }],
-      rivalClassification: [{ driverId: 'a' }]
-    }
-  ];
+  d.teams = [{ id: 't', drivers: ['a'] }];
+  d.sessions = [{ id: 's', standings: [{ driverId: 't', drivers: [{ driverId: 'a' }], bestBy: 'a' }] }];
+  const before = JSON.stringify(d.sessions);
   RC.merge(d, 'a', 'b', () => {});
-  const s: { standings: { drivers: { driverId: string }[]; bestBy: string }[]; heatResults: { rows: { driverId: string }[] }[] } =
-    d.sessions[0];
-  assert.equal(JSON.stringify(s).includes('"a"'), false, JSON.stringify(s));
-  assert.equal(s.standings[0].drivers[0].driverId, 'b');
-  assert.equal(s.standings[0].bestBy, 'b');
-  assert.equal(s.heatResults[0].rows[0].driverId, 'b');
-  assert.equal(standings[0].drivers[0].driverId, 'a', 'the old objects are not changed in place (a failed merge puts them back)');
+  assert.deepEqual(d.teams[0].drivers, ['b']);
+  assert.equal(JSON.stringify(d.sessions), before);
 });
 
 test('F3: a save in the program’s own time tries the rename again when the file is held for a moment', (t: import('node:test').TestContext) => {
@@ -81,14 +69,6 @@ test('F3: a save in the program’s own time tries the rename again when the fil
   }
   assert.equal(fs.existsSync(file + '.tmp'), false, 'a rename that fails removes its temporary file');
   assert(has(code('db.js'), 'renameSyncWithRetry(tmp, file);'));
-});
-
-test('F4: driver progress works for a driver with very many laps on one track', () => {
-  const P = require('../driver-progress');
-  const laps = Array.from({ length: 200000 }, (_, i) => ({ trackId: 't', time: 5000 + (i % 300), date: '2025-03-01' }));
-  const r = P.progress(laps);
-  assert.equal(r.tracks[0].best, 5000);
-  assert.equal(r.tracks[0].months[0].best, 5000);
 });
 
 test('F6: a replaced team or championship keeps no empty drivers', () => {

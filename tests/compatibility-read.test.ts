@@ -17,12 +17,11 @@ async function fixture(t: import('node:test').TestContext){
  t.after(async()=>{await client.close();await db.writesIdle();assert.deepEqual(fs.readFileSync(db.file),bytes);fs.rmSync(dir,{recursive:true,force:true});});
  return {dir,db,client,sql,json:new Json(db),work};
 }
-test('compatibility pages preserve full ordered records, media, custom fields and linked counts',async (t: import('node:test').TestContext)=>{
+test('compatibility pages preserve full ordered records, media, and custom fields',async (t: import('node:test').TestContext)=>{
  const {sql,json}=await fixture(t);
- for(const entity of ['drivers','laps','imagesets','tracks'])assert.deepEqual(await sql.list(entity),json.list(entity));
+ for(const entity of ['drivers','imagesets','tracks'])assert.deepEqual(await sql.list(entity),json.list(entity));
  assert.deepEqual(await sql.get('drivers','d0'),json.get('drivers','d0'));assert.equal(await sql.get('drivers','missing'),null);
  assert.deepEqual(await sql.customFields('drivers'),json.customFields('drivers'));
- for(const [e,id] of [['drivers','d0'],['slotcars','c'],['tracks','t'],['teams','any']])assert.equal(await sql.linkedLaps(e,id),json.linkedLaps(e,id));
  assert.deepEqual(await sql.choices('imagesets'),json.choices('imagesets'));
 });
 test('stale pages reject instead of returning a mixed or truncated list',async (t: import('node:test').TestContext)=>{
@@ -42,9 +41,9 @@ test('Content Pack choices never reconstruct photo or audio objects',async (t: i
  try{store.get=()=>{throw Error('Full record read forbidden');};const page=store.compatibilityRead('page','imagesets',{mode:'choices'});assert.deepEqual(page.items,[{id:'images',name:'Artwork'}]);assert(!JSON.stringify(page).includes('base64'));}finally{store.close();}
 });
 
-test('Import and Export choices preserve titles without loading media or full sessions',async (t: import('node:test').TestContext)=>{
+test('Import and Export choices preserve titles without loading media',async (t: import('node:test').TestContext)=>{
  const {client,work,json,sql}=await fixture(t);
- for(const entity of ['drivers','imagesets','sessions','slotcars'])assert.deepEqual(await sql.transferChoices(entity),json.transferChoices(entity));
+ for(const entity of ['drivers','imagesets','slotcars'])assert.deepEqual(await sql.transferChoices(entity),json.transferChoices(entity));
  await client.close();const store=new WorkingStore(work);
  try{store.get=()=>{throw Error('Full record read forbidden');};assert.deepEqual(store.compatibilityRead('page','imagesets',{mode:'transfer'}).items,[{id:'images',name:'Artwork'}]);}finally{store.close();}
 });

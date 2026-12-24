@@ -1,10 +1,10 @@
 # WP10: taking the lap race out
 
-A plan. Nothing is removed yet. First made on `rally-home` (b96956f), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
+**Steps A to G are done; H (leftovers) is not.** The text below is the plan as it was made and names files that are gone.
+First made on `rally-home` (b96956f), by reading who names whose globals and `require`s; brought up to date on 23 December 2026 with
 `rally-fix` 575b4d7, which holds rally-guard, rally-release, rally-database and rally-mic. In what was added since, a search for the globals and `require`s of the lap race
 found no new reader: Practice, the service card on the phone, the Library and the microphone use the rally's own files. **Section 7 says which steps can start while other branches are open.**
 It follows UI-SPEC WP10; the four game systems (fuel, tyres, damage, weather) were listed file by file in the open points ("WP8 step 4", in the history of `docs/RALLY-TODO.md`), and only get their place in the order here.
-Not tried: no step was carried out, so the test lists are what the tests load, not what was seen to fail.
 
 ## 1. What stands between Rally and the removal
 
@@ -137,11 +137,12 @@ Left standing on purpose:
 3. WP8 step 4: the four game systems and their entities, in the order given there. `schema.ts` and `ORDER` of `transfer.ts` in one commit; the fuel conversion in `ensure` of `db.ts` in the same one, or a database with an old race setup does not open.
 4. `engine*`, `heats`, `levers`, `estimates`, `pithold`, `racelimit`, `distance`, `multiclass`, `virtualrival`, `season`, `stats`, and `ruleplugin` with the first plugin interface.
 
-**F. The storage, last.** By now nothing writes or reads a session.
-1. `database/results`, `recordbookview`, `statisticsview`, `recordbook`, `clubstats`, `driverprogress`.
-2. The reads (`history-read`, `race-read`, `dashboard-read`, `sqlite-home` and the others of section 3).
-3. The entities of the lap race, as in E.3: schema, `ORDER`, `contentpacks.ts`, `record-cascades.ts`, types.
-4. The tables. Leave the rows and the version steps of the database file alone; do not drop tables of a file that exists. Keep `tests/oldsystems.test.ts` (WP8 step 4) with a row of every removed entity: open, save, move to SQLite, check a backup.
+**F. The storage. Done.** Nothing reads or writes a race or a lap: `sessions` and `laps` are out of the schema, and `history-read`, `driver-progress`, `renderer/stats`, `sqlite-history`, `sqlite-history-detail`, `sqlite-home` and `sqlite-lap-effects` are gone, with their channels in `main.ts` and `preload.js`.
+- The rows stay in the file, in both kinds of backup and after a restore (`docs/STORAGE.md`, "A database with lap races"). The tables `history_*` and `home_*` stay in an old file and are not made in a new one.
+- The mileage of a car keeps its laps: `sqlite-car-statistics.ts` keeps one sum per car and race. `tests/oldmileage.test.ts` proves it on the profile, the backup file and the backup folder of build ae2413e.
+- `carStatisticsVersion` is 2 now, so that an earlier build makes its own sums again instead of reading ours. The format of the file is still 6: an earlier build opens it.
+- Known limits: when all sums must be made again (a restore of a JSON backup, or an earlier build that had the file open), laps on a stage that was deleted count as laps, without metres. In the JSON storage of the tests it is always so.
+- Left standing: the storage of an open lap race (`setRaceResume`, `race-resume.json`), because the storage tests and old files use it.
 
 **G. The plain forms. Done.** The kinds of `rallyforms.ts` named in section 2, the fields of `events` and `rulebooks` in the form of `database.ts`, their part of `rallyschema.test`. This one depends on nothing and can go at any moment.
 

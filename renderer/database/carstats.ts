@@ -4,7 +4,7 @@ const CAR_STATS = [
   {
     key: '_mileage',
     label: 'Mileage',
-    hint: 'The distance this car has driven, worked out as the Car Mileage card on Home does: every lap that counts, times the length of its lane. The laps of rallies and practice count too, with the length of the stage. Laps on a stage without a length are left out.'
+    hint: 'The distance this car has driven: every lap of a rally or practice that counts, times the length of the stage. Laps on a stage without a length are left out.'
   },
   {
     key: '_mileageSince',
@@ -44,7 +44,7 @@ const CAR_TRACKS = {
 // What a car drove (the storage counts laps, metres and days, practice too) and what it did in rallies (the book of the library: the same figures as its
 // record card and Statistics)
 type CarFigures = {
-  driven: Pick<ReturnType<typeof CarStats.details>, 'mileage' | 'mileageSince' | 'lastDriven' | 'sessions'>;
+  driven: SF.CarDriven;
   book: Awaited<ReturnType<typeof LibraryBook.load>>;
   id: string;
 };
@@ -68,22 +68,16 @@ const carTracksHtml = ({ book, id }: CarFigures) =>
   book.message
     ? `<span class="muted">The results could not be read: ${esc(book.message)}</span>`
     : LibraryCards.stagesPlain(book, 'carId', id);
-async function loadCarStats(item: NonNullable<Parameters<typeof CarStats.details>[0]>): Promise<CarFigures> {
+const NOT_DRIVEN: SF.CarDriven = { mileage: { laps: 0, distance: 0 }, mileageSince: { laps: 0, distance: 0 }, lastDriven: '', sessions: 0 };
+async function loadCarStats(item: { id?: string }): Promise<CarFigures> {
   const id = String(item.id);
-  const [driven, book] = await Promise.all([
-    api.carStatistics
-      ? api.carStatistics(id)
-      : Promise.all([api.list('laps'), api.list('sessions'), api.list('tracks')]).then(([laps, sessions, tracks]) =>
-          CarStats.details(item, laps, sessions, tracks)
-        ),
-    LibraryBook.load()
-  ]);
+  const [driven, book] = await Promise.all([api.carStatistics ? api.carStatistics(id) : NOT_DRIVEN, LibraryBook.load()]);
   await book.want({ carId: id });
   return { driven, book, id };
 }
 // (a car that is not saved yet)
 const noCarStats = (): CarFigures => ({
-  driven: CarStats.details({}, [], [], []),
+  driven: NOT_DRIVEN,
   book: LibraryBook.make({ digests: [], records: [] }),
   id: ''
 });

@@ -867,16 +867,7 @@ function registerDatabaseHandlers() {
   ipcMain.handle('db:reference-details', (_e: Electron.IpcMainInvokeEvent, entity: unknown, ids: unknown, revision: unknown) =>
     catalogueRead(() => records.referenceDetails(entity, ids, revision))
   );
-  ipcMain.handle('db:history-page', (_e: Electron.IpcMainInvokeEvent, pool: unknown, options: unknown) =>
-    catalogueRead(() => records.historyPage(pool, options))
-  );
-  ipcMain.handle('db:history-session', (_e: Electron.IpcMainInvokeEvent, pool: unknown, id: unknown, options: unknown) =>
-    catalogueRead(() => records.historySession(pool, id, options))
-  );
   ipcMain.handle('db:car-statistics', (_e: Electron.IpcMainInvokeEvent, id: unknown) => records.carStatistics(id));
-  ipcMain.handle('db:driver-progress', (_e: Electron.IpcMainInvokeEvent, id: unknown) =>
-    records.driverProgress ? records.driverProgress(id) : null
-  ); // (2.3.0)
   ipcMain.handle('db:catalogue', (_e: Electron.IpcMainInvokeEvent, entity: unknown, options: unknown) =>
     catalogueRead(() => records.catalogue(entity, options))
   );
@@ -913,14 +904,6 @@ function registerDatabaseHandlers() {
       ? records.mergeDrivers(from, into)
       : { unsupported: true, reason: 'Merging drivers needs the standard database. It is not available with SQLite storage yet.' }
   );
-  ipcMain.handle('db:linked', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.linkedLaps(entity, id));
-}
-// saving or removing a session (nothing in the app saves one any more; the channel goes with the storage of the lap race)
-function registerSessionHandlers() {
-  ipcMain.handle('session:save', async (_e: Electron.IpcMainInvokeEvent, session: unknown, laps: unknown) => {
-    return records.saveSession(session, laps);
-  });
-  ipcMain.handle('session:remove', (_e: Electron.IpcMainInvokeEvent, id: string) => records.removeSession(id));
 }
 // the rally results (rally-ipc.ts): on the JSON database every channel says that SQLite is needed
 function registerRallyHandlers() {
@@ -1032,7 +1015,7 @@ function registerBackupHandlers() {
   bulkAccess.handle('transfer:deps', (_e: Electron.IpcMainInvokeEvent, picks: unknown) => bulkStorage.dependencies(picks));
   bulkAccess.handle('transfer:choices', async () => {
     const items: Record<string, unknown> = {};
-    for (const entity of transfer.ORDER) if (entity !== 'laps') items[entity] = await records.transferChoices(entity);
+    for (const entity of transfer.ORDER) items[entity] = await records.transferChoices(entity);
     return items;
   });
   bulkAccess.handle('transfer:export', async (e: Electron.IpcMainInvokeEvent, picks: unknown, extras: unknown, fileName: unknown) => {
@@ -1083,7 +1066,7 @@ function registerBackupHandlers() {
       pendingImport = bundle;
       // (2.4.0, Backup Vault) every item with the one of mine that it is (the same identity, or the same name)
       const existing: Record<string, SF.RecordBase[] | undefined> = {};
-      for (const e of transfer.ORDER) if (e !== 'laps' && bundle.items[e]?.length) existing[e] = await records.transferChoices(e);
+      for (const e of transfer.ORDER) if (bundle.items[e]?.length) existing[e] = await records.transferChoices(e);
       pendingImportList = transfer.matches(bundle, existing);
       return {
         ...c,
@@ -1688,7 +1671,6 @@ const startupTask = app.whenReady().then(async () => {
     await openStorage();
     registerPluginHandlers();
     registerDatabaseHandlers();
-    registerSessionHandlers();
     registerRallyHandlers();
     registerExportHandlers();
     registerBackupHandlers();

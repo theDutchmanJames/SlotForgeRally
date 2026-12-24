@@ -13,8 +13,6 @@ interface MergeTestStore {
   statement(sql: string): { all(...params: unknown[]): { id: string }[] };
   get(table: string, id: string, raw: boolean): { value: unknown };
 }
-/** A saved session of the seed, as the SQLite merge checks read it back (its standings). */
-interface MergeTestSession { standings: unknown[] }
 /** The IPC handler of db:merge-drivers that main.js registers. */
 type MergeTestHandler = (event: unknown, from: string, into: string) => unknown;
 const seed = () => ({
@@ -67,14 +65,9 @@ const snapshot = (db: { data: unknown }) => JSON.stringify(db.data);
 test('the kept driver takes over all of the duplicate and the duplicate is removed', async (t: import('node:test').TestContext) => {
   const db = fixture(t);
   const result = await new Repository(db).mergeDrivers('dup', 'anna');
-  assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
+  assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna' });
   for (const d of [db, new Database(db.file)]) {
-    const laps = d.list('laps');
-    assert.deepEqual(laps.map((l: SF.Lap) => l.driverId), ['anna', 'anna', 'bob'], 'laps relabelled');
-    assert.equal(laps[1].driverName, 'Anna', 'a lap that carries a name gets the kept name');
-    assert.equal(Object.hasOwn(laps[0], 'driverName'), false, 'a lap without a name gets none');
-    const s1 = d.list('sessions')[0];
-    assert.deepEqual(s1.standings[0], { pos: 1, driverId: 'anna', driverName: 'Anna', carId: 'car1' }, 'standings relabelled with name');
+    assert.deepEqual([d.data.sessions, d.data.laps], [seed().sessions, seed().laps], 'the lap races of an older version stay as they were');
     const [t1, t2] = d.list('teams');
     assert.deepEqual(t1.drivers, ['anna', 'bob'], 'team without duplicate');
     assert.deepEqual(t2.drivers, ['anna']);
@@ -83,7 +76,6 @@ test('the kept driver takes over all of the duplicate and the duplicate is remov
     assert.deepEqual(c2.roster, [{ driver: 'anna', team: 't2' }]);
     assert.deepEqual(d.list('drivers').map((r: SF.Driver) => r.id), ['anna', 'bob'], 'duplicate removed');
     assert.equal(d.list('slotcars')[0].lapsDriven, 3, 'car lap counters unchanged');
-    assert.equal(d.linkedLaps('drivers', 'anna'), 2);
   }
 });
 
@@ -102,7 +94,7 @@ test('invalid merges throw clear errors and change nothing', async (t: import('n
 test('a merge that fails half-way leaves nothing half-done', async (t: import('node:test').TestContext) => {
   const db = fixture(t),
     before = snapshot(db);
-  Object.freeze(db.data.championships[1].roster[0]); // (the roster change throws after the laps, standings and teams were changed)
+  Object.freeze(db.data.championships[1].roster[0]); // (the roster change throws after the teams were changed)
   assert.throws(() => db.mergeDrivers('dup', 'anna'), TypeError);
   assert.equal(snapshot(db), before);
 });
@@ -170,23 +162,10 @@ test('SQLite: the kept driver takes over all of the duplicate and the duplicate 
     SqliteAppRepository = require('../sqlite-app-repository');
   const client = { snapshot: (e: string, id: string) => s.snapshot(e, id), command: (input: unknown) => s.command(input) };
   const repo = new SqliteAppRepository(client);
-  const beforeAnna = s.driverProgress('anna');
-  assert.equal(beforeAnna.laps, 0);
+  const before = JSON.stringify([rows(s, 'sessions'), rows(s, 'laps')]);
   const result = await repo.mergeDrivers('dup', 'anna');
-  assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna', laps: 2 });
-  assert.deepEqual(rows<SF.Lap>(s, 'laps').map((l: SF.Lap) => [l.id, l.driverId]), [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']], 'laps relabelled in place');
-  assert.equal(rows<SF.Lap>(s, 'laps')[1].driverName, 'Anna');
-  assert.deepEqual(
-    s.statement('SELECT id, driverId FROM lap_index ORDER BY id').all().map((r: { id: string; driverId: string }) => [r.id, r.driverId]),
-    [['l1', 'anna'], ['l2', 'anna'], ['l3', 'bob']],
-    'lap_index follows'
-  );
-  const progress = s.driverProgress('anna');
-  assert.equal(progress.laps, 2, 'driver progress reads the kept driver');
-  assert.equal(progress.tracks[0].best, 5000, 'personal best of the kept driver');
-  assert.equal(s.driverProgress('dup'), null);
-  const s1 = rows<MergeTestSession>(s, 'sessions')[0];
-  assert.deepEqual(s1.standings[0], { pos: 1, driverId: 'anna', driverName: 'Anna', carId: 'car1' }, 'standings relabelled with name');
+  assert.deepEqual(result, { merged: true, fromId: 'dup', intoId: 'anna' });
+  assert.equal(JSON.stringify([rows(s, 'sessions'), rows(s, 'laps')]), before, 'the lap races of an older version stay as they were');
   assert.deepEqual(rows<SF.Team>(s, 'teams').map(r => r.drivers), [['anna', 'bob'], ['anna']], 'team without duplicate');
   assert.deepEqual(
     rows<SF.Championship>(s, 'championships').map(c => c.roster),

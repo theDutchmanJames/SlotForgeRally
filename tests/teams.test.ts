@@ -31,7 +31,7 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   const team = a.add('teams', { name: 'Red', drivers: [d2.id, d1.id], picture: 'data:y' }); a.add('teams', { name: 'Blue', drivers: [d3.id] });
   const withDeps = T.collect(a.data, { teams: [team.id] }, true), without = T.collect(a.data, { teams: [team.id] }, false);
   ok('a team brings its drivers (only its own)', withDeps.items.teams.length === 1 && withDeps.items.drivers.map((d: SF.Driver) => d.name).sort().join() === 'Alex,Sam' && Object.keys(without.items).join() === 'teams');
-  ok('what a team uses is listed as a dependency, not required', (dp => dp.drivers.length === 2 && dp.drivers.every((x: { required: boolean }) => x.required === false) && !dp.teams)(T.dependencies(a.data, { teams: [team.id] })));
+  ok('what a team uses is listed as a dependency, the team itself is not', (dp => dp.drivers.length === 2 && !dp.teams)(T.dependencies(a.data, { teams: [team.id] })));
   ok('teams are checked, described and ordered after the drivers', T.check(withDeps).ok && T.check(withDeps).summary.teams.names[0] === 'Red' && Object.keys(withDeps.items).join() === 'drivers,teams');
   const b = tmp(); const counts = T.apply(b, JSON.parse(JSON.stringify(withDeps)));
   const names = (ids: string[]) => ids.map((id: string) => b.list('drivers').find((d: SF.Driver) => d.id === id).name).join();
@@ -42,12 +42,6 @@ const tmp = () => new Database(path.join(fs.mkdtempSync(path.join(os.tmpdir(), '
   ok('a driver that did not come along is left out of the team, nothing empty stays in the list', e.list('teams')[0].drivers.length === 0 && Array.isArray(e.list('teams')[0].drivers));
   const half = JSON.parse(JSON.stringify(withDeps)); half.items.drivers = half.items.drivers.filter((d: SF.Driver) => d.name === 'Alex'); const f = tmp(); T.apply(f, half);
   ok('...with one driver of two missing the other stays', f.list('teams')[0].drivers.length === 1 && f.list('drivers')[0].name === 'Alex' && f.list('teams')[0].drivers[0] === f.list('drivers')[0].id);
-  // a session with a team
-  const sid = a.saveSession({ setupName: 'Friday', trackId: '', date: '2026-10-01', standings: [{ driverId: d1.id, teamId: team.id, teamName: 'Red', carId: '' }] }, []);
-  const sb = T.collect(a.data, { sessions: [sid] }, false);
-  ok('a session brings the team of its standings, with the drivers of the team', sb.items.teams && sb.items.teams.length === 1 && sb.items.teams[0].name === 'Red' && sb.items.drivers.length === 2);
-  const g = tmp(); T.apply(g, JSON.parse(JSON.stringify(sb)));
-  ok('...and the copy of the session points at the copy of the team', g.list('sessions')[0].standings[0].teamId === g.list('teams')[0].id && g.list('sessions')[0].standings[0].teamName === 'Red');
 }
 
 console.log(fails ? fails + ' TEAMS TESTS FAILED' : 'ALL TEAMS TESTS PASSED');

@@ -12,7 +12,7 @@ interface EditorTestApi {
   addCustomField(entity: string, field: object): Promise<EditorTestRecord>;
   removeCustomField(entity: string, id: string): Promise<unknown>;
   setCustomFieldGroup(entity: string, id: string, group: string): Promise<unknown>;
-  removeSession(id: string): Promise<unknown>;
+  remove(entity: string, id: string): Promise<unknown>;
 }
 function storage(){const map=new Map();return {map,get length(){return map.size;},key:(n: number)=>[...map.keys()][n],getItem:(k: string)=>map.get(k)||null,setItem:(k: string,v: string)=>map.set(k,v),removeItem:(k: string)=>map.delete(k)};}
 function bridge(invoke: (channel: string,...args: never[])=>unknown,localStorage=storage()): EditorTestApi | undefined{
@@ -69,7 +69,7 @@ test('journal failures block dispatch; cleanup failure retains the original iden
 test('JSON saves retain their old IPC contract without creating a retry journal',async()=>{
   const local=storage(),calls: unknown[][]=[],api=bridge(async(c: string,...args: unknown[])=>{calls.push([c,...args]);return c==='db:editor-scope'?null:{id:'json'};},local);
   assert.equal((await api!.add('drivers',{name:'JSON'})).id,'json');assert.equal(calls[1][0],'db:add');assert.equal(local.length,0);
-  await api!.removeSession('session');assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))),['session:remove','session']);
+  await api!.remove('drivers','d');assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))),['db:remove','drivers','d']);
 });
 test('receipt fingerprint rejects ID reuse with changed content; wrong database scope cannot write',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t),repo=f.runtime.records,scope=await repo.editorScope(),id=crypto.randomUUID();
@@ -89,11 +89,11 @@ test('generation rejection reaches the editor with review guidance and retains i
   assert.equal((await f.runtime.records.list('drivers')).length,1);
   assert.equal(await f.runtime.client.receipt(ids[0]),null);
 });
-test('delete retry preserves cascades, counters and history once',async (t: import('node:test').TestContext)=>{
-  const f=await fixture(t),repo=f.runtime.records,car=await repo.add('slotcars',{model:'Car'}),session=await repo.saveSession({standings:[]},[{carId:car.id,driverId:'original',time:1000}]),local=storage();let lose=true;
+test('delete retry does its cascade once',async (t: import('node:test').TestContext)=>{
+  const f=await fixture(t),repo=f.runtime.records,driver=await repo.add('drivers',{name:'Goes'}),team=await repo.add('teams',{name:'Team',drivers:[driver.id,'stays']}),local=storage();let lose=true;
   const invoke=async(c: string,r: EditorTestRequest)=>{const result=await f.invoke(c,r);if(r&&lose){lose=false;throw Error('lost');}return result;};
-  await assert.rejects(bridge(invoke,local)!.removeSession(session),/lost/);await f.reopen();await bridge(invoke,local)!.removeSession(session);
-  assert.equal((await f.runtime.records.list('sessions')).length,0);assert.equal((await f.runtime.records.list('laps')).length,0);assert.equal((await f.runtime.records.get('slotcars',car.id)).lapsDriven,0);
+  await assert.rejects(bridge(invoke,local)!.remove('drivers',driver.id),/lost/);await f.reopen();await bridge(invoke,local)!.remove('drivers',driver.id);
+  assert.equal(await f.runtime.records.get('drivers',driver.id),null);assert.deepEqual((await f.runtime.records.get('teams',team.id)).drivers,['stays']);assert.equal(await f.runtime.client.revision('teams',team.id),2);
 });
 test('post-commit read failure and worker unavailability retain the save identity',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t),local=storage(),repo=f.runtime.records,get=repo.get;let fail=true;
@@ -105,17 +105,13 @@ test('post-commit read failure and worker unavailability retain the save identit
   await assert.rejects(bridge(f.invoke,local)!.add('drivers',{name:'Unavailable'}),/worker unavailable/);assert.equal(local.length,1);
   f.runtime.client.command=command;f.runtime.client.receipt=receipt;await bridge(f.invoke,local)!.add('drivers',{name:'Unavailable'});assert.equal(local.length,0);
 });
-test('editor retries retain lap corrections and championship awards',async (t: import('node:test').TestContext)=>{
+test('an editor retry changes a record once',async (t: import('node:test').TestContext)=>{
   const f=await fixture(t),r=f.runtime,api=bridge(f.invoke),car=await r.records.add('slotcars',{model:'Local'});
   await api!.update('slotcars',car.id,{model:'Edited',lapsSinceService:4});
   const edited=await r.records.get('slotcars',car.id);assert.equal(edited.model,'Edited');assert.equal(edited.lapsSinceService,4);
-  const session=await r.records.saveSession({standings:[]},[{carId:car.id,driverId:'original',time:1200}]);
-  const lap=(await r.records.list('laps'))[0],scope=await r.records.editorScope();
-  const command={scope,id:crypto.randomUUID(),operation:'update',args:['laps',lap.id,{noPersonalBest:true}]};
-  await r.records.editorSave(command);const revision=await r.client.revision('laps',lap.id);await r.records.editorSave(command);assert.equal(await r.client.revision('laps',lap.id),revision);
-  assert.equal((await r.records.get('laps',lap.id)).noPersonalBest,true);assert.equal((await r.records.carStatistics(car.id)).mileage.laps,1);
-  await api!.update('sessions',session,{champ:{id:'champ',awarded:true}});assert.equal((await r.records.get('sessions',session)).champ.awarded,true);
-  await assert.rejects(api!.update('sessions',session,{date:'changed'}),/championship/);await assert.rejects(api!.update('laps',lap.id,{time:20}),/eligibility/);
+  const scope=await r.records.editorScope(),command={scope,id:crypto.randomUUID(),operation:'update',args:['slotcars',car.id,{notes:'once'}]};
+  await r.records.editorSave(command);const revision=await r.client.revision('slotcars',car.id);await r.records.editorSave(command);assert.equal(await r.client.revision('slotcars',car.id),revision);
+  assert.equal((await r.records.get('slotcars',car.id)).notes,'once');
 });
 test('save snapshots are immutable while scope lookup is pending',async()=>{
   const local=storage();let release,seen;const gate=new Promise(resolve=>release=resolve);

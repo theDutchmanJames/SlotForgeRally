@@ -86,14 +86,8 @@ declare namespace SF {
     referencePage?(entity: any, options: any): Promise<any>;
     /** asks 'db:reference-details' */
     referenceDetails(entity: any, ids: any, revision: any): Promise<any>;
-    /** asks 'db:history-page' */
-    historyPage(pool: any, options: any): Promise<any>;
-    /** asks 'db:history-session' */
-    historySession(pool: any, id: any, options: any): Promise<any>;
     /** asks 'db:car-statistics' */
     carStatistics?(id: any): Promise<any>;
-    /** asks 'db:driver-progress' */
-    driverProgress(id: any): Promise<any>;
     /** asks 'db:catalogue' */
     catalogue?(entity: any, options: any): Promise<any>;
     /** asks 'db:catalogue-picture' */
@@ -106,12 +100,6 @@ declare namespace SF {
     remove(entity: any, id: any): Promise<any>;
     /** asks 'db:merge-drivers' */
     mergeDrivers?(from: any, into: any): Promise<any>;
-    /** asks 'db:linked' */
-    linkedLaps(entity: any, id: any): Promise<any>;
-    /** asks 'session:save' */
-    saveSession(session: any, laps: any): Promise<any>;
-    /** asks 'session:remove' */
-    removeSession(id: any): Promise<any>;
     /** asks 'rally:status' */
     rallyStatus(): Promise<any>;
     /** asks 'rally:event-save' */

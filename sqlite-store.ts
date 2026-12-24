@@ -6,6 +6,9 @@ const crypto = require('node:crypto');
 const schema = require('./schema');
 const FORMAT = 1,
   APP_ID = 0x5346544d;
+// the races and laps of the lap race of older versions: no kind of the app any more, but a database that has them keeps them as records of their own (what a
+// car drove is counted from the laps, sqlite-car-statistics.ts)
+const OLD = ['sessions', 'laps'];
 const hash = (value: string | Buffer | Uint8Array) => crypto.createHash('sha256').update(value).digest('hex');
 const object = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const set = (target: object, key: string | number, value: string) =>
@@ -174,7 +177,7 @@ class SqliteStore {
         count = 0;
       for (const [key, value] of Object.entries(data) as [string, any][]) {
         // any: imported file (a collection or a value of any kind, checked below)
-        const collection = Object.hasOwn(schema, key);
+        const collection = Object.hasOwn(schema, key) || (OLD.includes(key) && Array.isArray(value));
         if (collection && !Array.isArray(value)) throw Error(`Invalid collection: ${key}`);
         this.statement('INSERT INTO roots VALUES(?,?,?)').run(key, ordinal++, collection ? 'collection' : 'meta');
         if (!collection) this.putRecord('@meta', key, ordinal, value);
@@ -271,13 +274,6 @@ class SqliteStore {
     )
       throw Error('Invalid page query.');
     return this.statement('SELECT id,ordinal FROM records WHERE entity=? AND ordinal>? ORDER BY ordinal LIMIT ?').all(entity, after, limit);
-  }
-  sessionLaps(sessionId: unknown, after = -1, limit = 100) {
-    if (typeof sessionId !== 'string' || !Number.isSafeInteger(after) || after < -1 || !Number.isInteger(limit) || limit < 1 || limit > 200)
-      throw Error('Invalid lap query.');
-    return this.statement(
-      "SELECT r.id,r.ordinal FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.sessionId=? AND r.ordinal>? ORDER BY r.ordinal LIMIT ?"
-    ).all(sessionId, after, limit);
   }
   asset(entity: string, id: string, parts: string[]) {
     const a = this.statement('SELECT mime,bytes,digest FROM assets WHERE entity=? AND id=? AND path=?').get(

@@ -335,7 +335,7 @@ class Database {
     this.fsave = { running: false, again: false, renaming: false, waiters: [], idle: [] };
     this.syncGen = 0; // counts the saves in the program's own time: a background write that started before one of them must not replace its file
     this.lastSave = null; // the answer of the newest change that is written in the background (saved() gives it)
-    this.undo = new Map<string, () => void>(); // how to take a finished race out again when it could not be written in the background (see saveSessionAsync)
+    this.undo = new Map<string, () => void>(); // how to take a change back that could not be written in the background (takeUndo)
     try {
       fs.unlinkSync(file + '.bg.tmp');
     } catch {
@@ -649,7 +649,7 @@ class Database {
     const row = this.data[entity].find((r: SF.RecordBase) => r.id === id);
     return row === undefined ? null : structuredClone(row);
   }
-  // (audit 2.2.5) A change whose write fails is taken back, as saveSession does: at once when the file is written in the program's own time, or by
+  // (audit 2.2.5) A change whose write fails is taken back: at once when the file is written in the program's own time, or by
   // takeUndo() when a background write fails (DataRepository does that). Undoing never overwrites what was changed again since: per field,
   // or for a removal only when nothing at all was changed after it.
   guard(undo: (unchanged: boolean) => void) {
@@ -692,14 +692,13 @@ class Database {
     });
   }
   // What a removal may change, kept to put it back. The rows themselves stay the same objects (a copy of their own fields is kept), so whatever still holds
-  // a row keeps holding the real one; small tables of settings are copied whole. Laps are only ever taken out, never changed: the list is enough.
+  // a row keeps holding the real one; small tables of settings are copied whole.
   tablesNow(names: string[]) {
     const out = {};
     for (const n of new Set<string>(names)) {
       const t = this.data[n];
       if (t === undefined) (out as Record<string, SF.DbSavedTable>)[n] = { missing: true };
-      else if (n === 'laps') (out as Record<string, SF.DbSavedTable>)[n] = { list: t.slice() };
-      else if (n === 'slotcars' || n === 'sessions')
+      else if (n === 'slotcars')
         (out as Record<string, SF.DbSavedTable>)[n] = {
           list: t.slice(),
           rows: t.map((r: Record<string, unknown>) => [r, { ...r }])
@@ -731,12 +730,7 @@ class Database {
     };
   }
   removalTables(entity: string) {
-    const lapsToo = ['tracks', 'drivers', 'slotcars', 'laps'].includes(entity);
-    return [
-      ...require('./record-cascades').dependencies(entity),
-      ...(lapsToo ? ['laps', 'slotcars', 'sessions'] : []),
-      ...(entity === 'raceclasses' ? ['slotcars', 'drivers', 'teams'] : [])
-    ];
+    return [...require('./record-cascades').dependencies(entity), ...(entity === 'raceclasses' ? ['slotcars', 'drivers', 'teams'] : [])];
   }
   add(entity: string, item: Record<string, unknown>) {
     this.check(entity);
@@ -759,10 +753,6 @@ class Database {
     Object.assign(row, patch, { id });
     const after = Object.fromEntries(keys.map(k => [k, row[k]]));
     this.touch(row);
-    if (entity === 'laps') {
-      const session = this.data.sessions.find((s: SF.Session) => s.id === row.sessionId);
-      if (session) this.touch(session); // (its laps changed)
-    }
     this.guard(() => {
       for (const k of keys) {
         if (!Object.is(row[k], after[k])) continue;
@@ -772,29 +762,11 @@ class Database {
     });
     return row;
   }
-  // Laps are removed together with whatever they belong to; cars' laps-driven counters follow.
-  removeLapsWhere(pred: (lap: SF.Lap) => boolean) {
-    const gone = this.data.laps.filter(pred),
-      sessionDate = new Map<string, string | undefined>(this.data.sessions.map((s: SF.Session) => [s.id, s.date]));
-    this.data.laps = this.data.laps.filter((l: SF.Lap) => !pred(l));
-    for (const l of gone) {
-      const car = this.data.slotcars.find((c: SF.Slotcar) => c.id === l.carId);
-      if (car) {
-        if (CarStats.afterService(car, l, sessionDate.get(l.sessionId))) car.lapsSinceService = Math.max(0, CarStats.sinceOf(car) - 1); // (a lap from before the last service was not in that count)
-        car.lapsDriven = Math.max(0, (car.lapsDriven || 0) - 1);
-        this.touch(car);
-      }
-    }
-  }
-  linkedLaps(entity: string, id: string) {
-    const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as Record<string, string>)[entity];
-    return key ? this.data.laps.filter((l: SF.Lap) => l[key] === id).length : 0;
-  }
   remove(entity: string, id: string) {
     this.check(entity);
     const saved = this.tablesNow(this.removalTables(entity));
     try {
-      require('./record-cascades').remove(this.data, entity, id, (pred: (lap: SF.Lap) => boolean) => this.removeLapsWhere(pred));
+      require('./record-cascades').remove(this.data, entity, id);
     } catch (x) {
       this.putBack(saved);
       this.touchAll();
@@ -803,26 +775,11 @@ class Database {
     this.touchAll(); // (a removal changes items of other tables too: every text is made again, as before 1.61.2)
     this.guard(this.untilChanged(saved));
   }
-  // (2.4) A duplicate driver merged into the one that is kept, all or nothing as remove(). A relabelled lap is a new object (the saved laps list keeps the
-  // old ones, so putting back is enough); the laps stay with the same cars, so the cars' lap counters do not change.
+  // (2.4) A duplicate driver merged into the one that is kept, all or nothing as remove().
   mergeDrivers(fromId: string, intoId: string) {
     const saved = this.tablesNow(this.removalTables('drivers'));
-    let laps = 0;
     try {
-      require('./record-cascades').merge(
-        this.data,
-        fromId,
-        intoId,
-        (pred: (lap: SF.Lap) => boolean, patch: { driverId: string; driverName?: string }) => {
-          this.data.laps = this.data.laps.map((l: SF.Lap) => {
-            if (!pred(l)) return l;
-            laps++;
-            const next: SF.Lap = { ...l, driverId: patch.driverId };
-            if (Object.hasOwn(l, 'driverName') && Object.hasOwn(patch, 'driverName')) next.driverName = patch.driverName;
-            return next;
-          });
-        }
-      );
+      require('./record-cascades').merge(this.data, fromId, intoId);
     } catch (x) {
       this.putBack(saved);
       this.touchAll();
@@ -830,80 +787,7 @@ class Database {
     }
     this.touchAll();
     this.guard(this.untilChanged(saved));
-    return { merged: true, fromId, intoId, laps };
-  }
-  // One finished session with all of its laps, saved in a single write.
-  saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
-    if (session.saveKey !== undefined) {
-      if (typeof session.saveKey !== 'string' || !session.saveKey || session.saveKey.length > 200)
-        throw Error('Invalid finalization identity.');
-      const prior = this.data.sessions.find((s: SF.Session) => s.saveKey === session.saveKey);
-      if (prior) return prior.id;
-      // (audit 2026-11) as SQLite does: a race that was saved and then deleted is not saved again from old recovery data
-      if ((this.data.deletedSaveKeys || []).includes(session.saveKey))
-        throw Error('This race was already finalized and its result deleted.');
-    }
-    const s = { ...session, id: crypto.randomUUID() },
-      before = new Map<SF.Slotcar, { since: SF.Num | undefined; driven: SF.Num | undefined }>(),
-      added: SF.Lap[] = [];
-    const storedRows = laps.map((l: SF.NewLap) => ({ ...l, id: crypto.randomUUID(), sessionId: s.id }));
-    this.data.sessions.push(s);
-    for (const l of storedRows) {
-      const row = l;
-      this.data.laps.push(row);
-      added.push(row);
-      const car = this.data.slotcars.find((c: SF.Slotcar) => c.id === l.carId);
-      if (car) {
-        if (!before.has(car)) before.set(car, { since: car.lapsSinceService, driven: car.lapsDriven });
-        if (CarStats.afterService(car, l, s.date)) car.lapsSinceService = CarStats.sinceOf(car) + 1; // (sinceOf is every lap driven for a car that was never counted that way)
-        car.lapsDriven = (car.lapsDriven || 0) + 1;
-        this.touch(car);
-      }
-    }
-    // The disk would not take it (full, locked): take the session out again, so that saving it once more does not leave two copies, and the counters stay true
-    const takeOut = () => {
-      const gone = new Set<SF.Lap>(added);
-      this.data.laps = this.data.laps.filter((l: SF.Lap) => !gone.has(l));
-      this.data.sessions = this.data.sessions.filter((q: SF.Session) => q !== s);
-      for (const [car, b] of before) {
-        car.lapsSinceService = b.since;
-        car.lapsDriven = b.driven;
-        this.touch(car);
-      }
-    };
-    let p;
-    try {
-      p = this.commit();
-    } catch (x) {
-      takeOut();
-      throw x;
-    }
-    if (p) this.undo.set(s.id, takeOut); // (written in the background: saveSessionAsync takes the session out when the write fails)
-    return s.id;
-  }
-  // 1.61.2: the same, answered when the file has it. A write in the background that fails takes the session out again, as the write in the program's own time does.
-  async saveSessionAsync(session: SF.NewSession, laps: SF.NewLap[]) {
-    const id = this.saveSession(session, laps);
-    try {
-      await this.saved();
-    } catch (x) {
-      const out = this.undo.get(id);
-      this.undo.delete(id);
-      if (out) out();
-      throw x;
-    }
-    this.undo.delete(id);
-    return id;
-  }
-  removeSession(id: string) {
-    const saved = this.tablesNow(['laps', 'slotcars', 'sessions']);
-    const session = this.data.sessions.find((s: SF.Session) => s.id === id);
-    this.removeLapsWhere((l: SF.Lap) => l.sessionId === id);
-    this.data.sessions = this.data.sessions.filter((s: SF.Session) => s.id !== id);
-    if (session && typeof session.saveKey === 'string' && session.saveKey)
-      this.data.deletedSaveKeys = [...(this.data.deletedSaveKeys || []), session.saveKey].slice(-500); // (audit 2026-11)
-    this.touchAll();
-    this.guard(this.untilChanged(saved));
+    return { merged: true, fromId, intoId };
   }
   listCustomFields(entity: string) {
     this.check(entity);

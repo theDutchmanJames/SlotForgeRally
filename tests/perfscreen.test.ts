@@ -100,8 +100,7 @@ const store: Record<string, Record<string, unknown>[]> = {
   sessions: [],
   laps: []
 };
-const saved = [],
-  added = [],
+const added = [],
   updated = [];
 const sent: SF.ScreenTestSent<any, any> = { stat: null, dyn: null, n: 0, last: null, log: [], gaps: 0 }, // any: wire data (the static part as the app shares it, parsed JSON); any: wire data (the merged state, parsed JSON)
   cbs: SF.ScreenTestListeners = { stat: [], dyn: [], cmd: [] },
@@ -154,10 +153,6 @@ const api: SF.X5FakeApi = {
   dbPath: async () => 'x',
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])),
   customFields: async () => [],
-  linkedLaps: async () => 0,
-  saveSession: async (s: unknown, l: unknown) => {
-    saved.push([s, l]);
-  },
   add: async (e: string, rec: unknown) => {
     added.push([e, rec]);
     return {};
@@ -252,9 +247,8 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
 
   'speed.js',
-
-  'stats.js',
-
+  
+  
   'carstats.js',
   'viewset.js',
   'picture.js',

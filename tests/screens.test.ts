@@ -187,7 +187,14 @@ const api: FakeApi = {
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])),
   getRecord: async (e: string, id: string) => JSON.parse(JSON.stringify((store[e] || []).find(r => r.id === id) || null)),
   customFields: async (e: string) => customDefs[e] || [],
-  linkedLaps: async () => 0,
+  // (the storage answers this one: what a car drove, from the laps in the stand-in lists)
+  carStatistics: async (id: string) => {
+    const [slotcars, laps, tracks, sessions] = await Promise.all(['slotcars', 'laps', 'tracks', 'sessions'].map(e => api.list(e)));
+    return require('../car-statistics').jsonCar(
+      { data: { slotcars: [{ id, ...slotcars.find((c: SF.Slotcar) => c.id === id) }], laps, tracks, sessions } },
+      id
+    );
+  },
   add: async (e: string, item: Record<string, unknown>) => {
     const row = { ...item, id: 'L' + (store[e].length + 1) };
     store[e].push(row);
@@ -283,8 +290,6 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rallyforms.js',
 
   'speed.js',
-
-  'stats.js',
 
   'carstats.js',
   'viewset.js',
@@ -645,7 +650,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let listed: string[] = [];
     api.list = async (n: string) => {
       listed.push(n);
-      return n === 'laps' ? LP : n === 'tracks' ? T : n === 'sessions' ? SS : [];
+      return n === 'laps'
+        ? LP
+        : n === 'tracks'
+          ? T
+          : n === 'sessions'
+            ? SS
+            : n === 'slotcars'
+              ? [{ id: 'c5', serviceDate: '2026-03-01T12:00:00.000Z' }]
+              : [];
     };
     api.update = async (en: string, id: string, d: Record<string, unknown>) => {
       got.push([en, id, d]);
@@ -4767,15 +4780,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'App Settings has an Import and Export tab with the kinds as chips (2.4.0, Backup Vault), an export button and an import button',
-    [
-      'Backups and storage',
-      'Championships',
-      'Layouts and widgets',
-      'Races',
-      'data-tr-kind="Stages"',
-      'id="tr-export"',
-      'id="tr-open"'
-    ].every(t => (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)) &&
+    ['Backups and storage', 'Championships', 'Layouts and widgets', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(t =>
+      (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)
+    ) &&
       E('settingsbox').innerHTML.includes('Living room') &&
       E('settingsbox').innerHTML.includes('disabled')
   );
@@ -4794,16 +4801,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'the kind that is chosen stays when the page is drawn again, and it says how many are ticked',
     /class="tr-k on" data-tr-kind="Stages"[^>]*>Stages <b>1<\/b><i>1 ticked<\/i>/.test(E('settingsbox').innerHTML)
   );
-  depsResult = { layouts: [{ id: 'l9', required: false }], tracks: [{ id: 't1', required: true }] };
+  depsResult = { layouts: [{ id: 'l9' }], tracks: [{ id: 't1' }] };
   store.layouts = [{ id: 'l9', name: 'Used layout', widgets: [] }];
   E('settingsbox').onchange({ target: { checked: true, dataset: { item: 'drivers:d1' } } });
   await new Promise(r => setTimeout(r, 30));
   say(
-    'what the ticked items use is listed with a tick box each, and what a session needs cannot be unticked',
+    'what the ticked items use is listed with a tick box each',
     E('settingsbox').innerHTML.includes('Also take what these items use') &&
       E('settingsbox').innerHTML.includes('Used layout') &&
       E('settingsbox').innerHTML.includes('data-dep="layouts:l9"') &&
-      /data-dep="tracks:t1"[^>]*disabled/.test(E('settingsbox').innerHTML)
+      E('settingsbox').innerHTML.includes('data-dep="tracks:t1"')
   );
   E('settingsbox').onchange({ target: { checked: false, dataset: { dep: 'layouts:l9' } } });
   await new Promise(r => setTimeout(r, 30));

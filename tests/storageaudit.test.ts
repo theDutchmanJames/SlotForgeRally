@@ -29,11 +29,11 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
 
     const id = db.data.drivers[0].id;
     db.add('tracks', { name: 'T' }); const track = db.data.tracks[0].id;
-    db.data.sessions.push({ id: 's1', trackId: track, standings: [{ driverId: id }] }); db.data.laps.push({ id: 'l1', sessionId: 's1', driverId: id, trackId: track, time: 1 }); db.save();
+    db.data.teams.push({ id: 't1', drivers: [id], track }); db.save();
     fs.mkdirSync(file + '.tmp');
     assert.throws(() => quiet(() => db.remove('drivers', id)));
     fs.rmdirSync(file + '.tmp');
-    assert.deepEqual(db.data.drivers.map((d: SF.Driver) => d.id), [id]); assert.equal(db.data.laps.length, 1); assert.equal(db.data.sessions[0].standings.length, 1);
+    assert.deepEqual(db.data.drivers.map((d: SF.Driver) => d.id), [id]); assert.deepEqual(db.data.teams[0].drivers, [id]);
     done('JSON: a removal whose write fails is taken back with everything it changed (laps, standings)');
 
     fs.mkdirSync(file + '.tmp');
@@ -93,8 +93,8 @@ const quiet = <T>(f: () => T) => { const e = console.error; console.error = () =
     assert.equal(db.data.drivers[0].name, 'Orig'); assert.equal(onDisk(file).drivers[0].name, 'Orig');
     fs.promises.open = realOpen;
     done('...and a change reported as failed is not left in the file by a write that was already on its way (the file is written again)');
-    assert.ok(!db.removalTables('rulebooks').includes('slotcars') && !db.removalTables('layouts').includes('sessions') && db.removalTables('drivers').includes('sessions'));
-    done('JSON: removing a record that races never use does not copy the cars and sessions first');
+    assert.ok(!db.removalTables('rulebooks').includes('slotcars') && !['drivers', 'tracks', 'slotcars'].some(e => ['sessions', 'laps'].some(t => db.removalTables(e).includes(t))));
+    done('JSON: removing a record does not copy tables that it does not change');
   }
   { // ---- JSON restore that can not write the settings ----
     const dir = tmp('restore'), file = path.join(dir, 'slotforge-rally.json'), db = new Database(file);

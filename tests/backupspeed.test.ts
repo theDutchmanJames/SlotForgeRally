@@ -42,8 +42,8 @@ test('a backup made through the database worker is checked aside, holds the late
   });
   const target = path.join(dir, 'backup');
   // another request while the backup is being checked: both answer
-  const [report, page] = await Promise.all([client.backupSnapshot(target, { version: 'test' }), client.historyPage('racing')]);
-  assert.equal(page.sessions.items.length, 1);
+  const [report, page] = await Promise.all([client.backupSnapshot(target, { version: 'test' }), client.catalogue('drivers')]);
+  assert.equal(page.items.length, 1);
   assert.equal(report.state, 'verified');
   assert.equal(report.appVersion, 'test');
   assert.ok(report.records >= 6);
@@ -53,7 +53,7 @@ test('a backup made through the database worker is checked aside, holds the late
   const restored = new WorkingStore(dest);
   try {
     assert.equal(restored.get('drivers', 'd').value.name, 'Latest');
-    assert.equal(restored.sessionLaps('s').length, 3);
+    assert.equal(restored.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n, 3);
   } finally {
     restored.close();
   }

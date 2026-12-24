@@ -1,35 +1,36 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),DB=require('../db');
-fs.mkdirSync(path.resolve(__dirname,'../.tmp-test'),{recursive:true});
-const dir=fs.mkdtempSync(path.resolve(__dirname,'../.tmp-test/class-delete-')),file=path.join(dir,'db.json');
-const db=new DB(file);
-const a=db.add('raceclasses',{name:'GT3'}),b=db.add('raceclasses',{name:'Prototype'});
-const car=db.add('slotcars',{brand:'NSR',model:'GT',raceClass:a.id});
-const driver=db.add('drivers',{name:'James',raceClass:a.id});
-const team=db.add('teams',{name:'Team',raceClass:a.id});
-const other=db.add('slotcars',{brand:'Other',raceClass:b.id});
-const frozen={name:'Mixed',assignment:'roster',classes:[{id:a.id,name:'GT3'},{id:b.id,name:'Prototype'}],driverClasses:[{driverId:driver.id,classId:a.id},{driverId:'other',classId:b.id}]};
-const history={date:'2026-10-28',multiclass:frozen,standings:[{driverId:driver.id,raceClass:a.id,className:'GT3',laps:10}],heatResults:[{rows:[{raceClass:a.id,classPoints:25}]}]};
-const session=db.saveSession(history,[]),before=JSON.stringify(db.list('sessions'));
-const resume={v:1,race:{multiclass:frozen},eng:{cars:[{raceClass:a.id}]}};db.setResume(resume);
-db.remove('raceclasses',a.id);
-assert.equal(db.list('raceclasses').length,1);
-for(const [table,row] of [['slotcars',car],['drivers',driver],['teams',team]])assert.equal(db.list(table).find((x: SF.RecordBase)=>x.id===row.id).raceClass,'');
-assert.equal(db.list('slotcars').find((x: SF.RecordBase)=>x.id===other.id).raceClass,b.id);
-assert.equal(JSON.stringify(db.list('sessions')),before);
-assert.deepEqual(db.getResume(),resume);
-assert.equal(frozen.classes[0].name,'GT3');
-const reopened=new DB(file);assert.equal(reopened.list('raceclasses').length,1);assert.equal(JSON.stringify(reopened.list('sessions')),before);
-assert.equal(reopened.list('slotcars').find((x: SF.RecordBase)=>x.id===car.id).raceClass,'');
-db.remove('raceclasses','missing');assert.equal(JSON.stringify(db.list('sessions')),before);
-db.remove('raceclasses',b.id);assert.equal(db.list('raceclasses').length,0);
-const Transfer=require('../transfer'),bundle=Transfer.collect(db.data,{sessions:[session]});
-assert.equal(bundle.items.raceclasses.length,2);
-const target=new DB(path.join(dir,'imported.json'));Transfer.apply(target,bundle);
-const imported=target.list('sessions')[0];
-assert.equal(imported.multiclass.classes.length,2);
-assert(imported.multiclass.classes.every((c: SF.RaceClass)=>c.id));
-assert.notEqual(imported.multiclass.classes[0].id,imported.multiclass.classes[1].id);
-assert.equal(imported.standings[0].raceClass,imported.multiclass.classes[0].id);
-assert.equal(imported.heatResults[0].rows[0].raceClass,imported.multiclass.classes[0].id);
-assert.equal(db.list('raceclasses').length,0,'export must not resurrect deleted labels in the source database');
-console.log('Race Class deletion: current references, unrelated classes, saved results, active-event recovery, persistence and unused labels pass.');
+'use strict';
+// Deleting a race class takes it out of the cars, drivers and teams that have it, and leaves everything else as it is: other classes, and the results of the
+// lap races of an older version, which keep the class they were driven in.
+const assert = require('node:assert/strict'),
+  fs = require('node:fs'),
+  path = require('node:path'),
+  DB = require('../db');
+fs.mkdirSync(path.resolve(__dirname, '../.tmp-test'), { recursive: true });
+const dir = fs.mkdtempSync(path.resolve(__dirname, '../.tmp-test/class-delete-')),
+  file = path.join(dir, 'db.json'),
+  db = new DB(file);
+const a = db.add('raceclasses', { name: 'GT3' }),
+  b = db.add('raceclasses', { name: 'Prototype' }),
+  car = db.add('slotcars', { brand: 'NSR', model: 'GT', raceClass: a.id }),
+  driver = db.add('drivers', { name: 'James', raceClass: a.id }),
+  team = db.add('teams', { name: 'Team', raceClass: a.id }),
+  other = db.add('slotcars', { brand: 'Other', raceClass: b.id });
+db.data.sessions = [{ id: 'old', date: '2026-10-28', standings: [{ driverId: driver.id, raceClass: a.id, className: 'GT3', laps: 10 }] }];
+db.saveNow();
+const before = JSON.stringify(db.data.sessions);
+db.remove('raceclasses', a.id);
+function check(d: typeof db) {
+  assert.equal(d.list('raceclasses').length, 1);
+  for (const [table, row] of [['slotcars', car], ['drivers', driver], ['teams', team]]) assert.equal(d.list(table).find((x: SF.RecordBase) => x.id === row.id).raceClass, ''); // prettier-ignore
+  assert.equal(d.list('slotcars').find((x: SF.RecordBase) => x.id === other.id).raceClass, b.id);
+  assert.equal(JSON.stringify(d.data.sessions), before);
+}
+check(db);
+check(new DB(file));
+db.remove('raceclasses', 'missing');
+assert.equal(db.list('raceclasses').length, 1);
+db.remove('raceclasses', b.id);
+assert.equal(db.list('raceclasses').length, 0);
+assert.equal(JSON.stringify(db.data.sessions), before);
+fs.rmSync(dir, { recursive: true, force: true });
+console.log('Race Class deletion: the cars, drivers and teams, other classes, old results and reopening pass.');

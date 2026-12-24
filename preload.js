@@ -14,7 +14,7 @@ ipcRenderer.on('screens:set', (_e, s) => listeners.screen.forEach(f => f(s)));
 // (while the app closes, the main process answers with a marker rather than an error, so its log stays readable; the caller still gets the error)
 // (audit 2026-11) counts the writes of this window (before and after each): a page that read the results keeps them until this changes
 const WRITES =
-  /^(db:editor-save|db:merge-drivers|session:save|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|session:remove|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|setup-rename|correction-add))$/;
+  /^(db:editor-save|db:merge-drivers|transfer:apply|backup:restore|backup:native-restore|backups:pick|packs:(?:install|remove|enable|rollback|recover)|custom:(?:add|remove|group)|rally:(?:event-save|event-remove|run-save|run-remove|setup-rename|correction-add))$/;
 let writeEpoch = 0;
 /** @param {string} channel @param {...any} args (the types of this file: checkJs, docs/typescript-plan.md phase 6) */
 const call = async (channel, ...args) => {
@@ -70,7 +70,7 @@ async function editorSave(operation, channel, ...values) {
   const job = Promise.resolve()
     .then(async () => {
       const scope = await call('db:editor-scope');
-      if (!scope) return call(channel, ...(channel === 'session:remove' ? [args[1]] : args)); // Existing JSON storage is unchanged.
+      if (!scope) return call(channel, ...args); // Existing JSON storage is unchanged.
       const bytes = new TextEncoder().encode(editorCanonical({ scope, operation, args }));
       const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join(
         ''
@@ -198,19 +198,13 @@ contextBridge.exposeInMainWorld(
     editorRead: (kind, entity, value) => catalogueCall('db:editor-read', kind, entity, value),
     referencePage: (entity, options) => catalogueCall('db:reference-page', entity, options),
     referenceDetails: (entity, ids, revision) => catalogueCall('db:reference-details', entity, ids, revision),
-    historyPage: (pool, options) => catalogueCall('db:history-page', pool, options),
-    historySession: (pool, id, options) => catalogueCall('db:history-session', pool, id, options),
     carStatistics: id => call('db:car-statistics', id),
-    driverProgress: id => call('db:driver-progress', id),
     catalogue: (entity, options) => catalogueCall('db:catalogue', entity, options),
     cataloguePicture: (entity, id, revision) => catalogueCall('db:catalogue-picture', entity, id, revision),
     add: (entity, item) => editorSave('add', 'db:add', entity, item),
     update: (entity, id, patch) => editorSave('update', 'db:update', entity, id, patch),
     remove: (entity, id) => editorSave('remove', 'db:remove', entity, id),
     mergeDrivers: (from, into) => call('db:merge-drivers', from, into),
-    linkedLaps: (entity, id) => call('db:linked', entity, id),
-    saveSession: (session, laps) => call('session:save', session, laps),
-    removeSession: id => editorSave('remove', 'session:remove', 'sessions', id),
     // the rally results (types/renderer/rally-store.d.ts): a write answers { ok, ... }, a read needs SQLite storage
     rallyStatus: () => call('rally:status'),
     rallyEventSave: save => call('rally:event-save', save),
