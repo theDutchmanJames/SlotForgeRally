@@ -488,7 +488,8 @@ declare namespace SF {
     end: 'finished' | 'maxTime' | 'dnf' | 'open';
     manual: boolean;
     /** beamMiss, finishMissed, missingSplit, duplicateSplit, order, noDeparture, lateFinish, startAfterEarly, lateStart (nobody said yet
-     *  whether the first crossing was a late start or a lap), lapAfterEarly (left early; nobody said yet whether its next crossing was a lap, as it
+     *  whether the first crossing was a late start or a lap), againAfterEarly (the same from point to point with the clock from the
+     *  departure: its time runs from the green), lapAfterEarly (left early; nobody said yet whether its next crossing was a lap, as it
      *  counts, or the start of a car that was put back), startMissed (flying, point-to-point: seen further on, never at the start), lapShort
      *  (flying, over the max time with one lap to go) */
     flags: string[];
@@ -530,6 +531,9 @@ declare namespace SF {
     was: 'start' | 'lap' | null;
     /** it waits for an answer */
     open: boolean;
+    /** point to point with the clock from the departure: 'start' = its time runs from that crossing, 'lap' = it was not its start, the time runs
+     *  from the green */
+    p2p?: boolean;
   }
   type RallyAttemptEnd = 'finished' | 'maxTime' | 'dnf' | 'jump' | 'restarted' | 'void' | 'aborted' | 'open';
   interface RallyAttempt {
@@ -765,6 +769,7 @@ declare namespace SF {
       | 'noDeparture'
       | 'startAfterEarly'
       | 'lapAfterEarly'
+      | 'againAfterEarly'
       | 'lateStart'
       | 'startMissed'
       | 'marshalStop';
