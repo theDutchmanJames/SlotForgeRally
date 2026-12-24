@@ -1,5 +1,5 @@
 <p>
-  <img src="build/icon.png" alt="SlotForge Rally icon: a tyre track through a warning diamond" width="96" align="right">
+  <img src="build/icon.png" alt="SlotForge Rally icon: a muddy tyre track over a warning diamond" width="96" align="right">
 </p>
 
 # SlotForge Rally

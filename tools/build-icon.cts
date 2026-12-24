@@ -1,7 +1,7 @@
 'use strict';
 // Make build/icon.png (1024 px, see-through corners), build/icon.ico (16 to 256 px) and build/icons/ (Linux: a picture per size, 16 to 512 px; its
 // icon theme has no larger one, so a single 1024 px picture is never found) from build/icon.svg, and the 16 and 24 px pictures from
-// build/icon-small.svg (the simplified drawing: at those sizes the border and the tyre track of the full drawing run together).
+// build/icon-small.svg (the tyre track alone, in six big blocks: at those sizes the sign and the muddy track of the full drawing run together).
 // Run with: npx electron tools/build-icon.cts. A build-maintenance tool only; it never loads main.js or opens an app database.
 const { app, BrowserWindow } = require('electron'),
   fs = require('node:fs'),
