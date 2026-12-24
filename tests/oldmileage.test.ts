@@ -207,3 +207,48 @@ for (const kind of ['native', 'json'])
     assert.deepEqual(lapRows(O.fileOf(profile)), old);
     await O.use(profile, async (app: Any) => assert.notEqual((await app.records.list('slotcars'))[0].serviceDate, '2030-01-01'));
   });
+
+// (an earlier build knew version 1 of the sums only: with another number it throws them away and makes its own from the laps, with the deslots and laps
+// per track in them. Without that number it took the sums of this build for its own, and could not show a car after a service.)
+test('to an earlier build and back: it cannot take these sums for its own, and what it leaves is read here', async (t: import('node:test').TestContext) => {
+  const { DatabaseSync } = require('node:sqlite'),
+    profile = O.unpack(t, 'profile'),
+    file = O.fileOf(profile),
+    TABLES = ['car_stat_laps', 'car_stat_parts', 'car_stat_refs', 'car_stat_totals'];
+  const sql = <T>(use: (db: Any) => T): T => {
+    const db = new DatabaseSync(file);
+    try {
+      return use(db);
+    } finally {
+      db.close();
+    }
+  };
+  const version = () => sql(db => db.prepare("SELECT value FROM info WHERE key='carStatisticsVersion'").get().value);
+  // what the earlier build made itself: the profile as it left it
+  const theirs: Any = sql(db => Object.fromEntries(TABLES.map(n => [n, db.prepare('SELECT * FROM ' + n).all()])));
+  assert.equal(version(), '1');
+  assert.ok('tracks' in JSON.parse(theirs.car_stat_totals[0].summary), 'its sums have more in them');
+  const car = theirs.car_stat_totals[0].carId;
+  for (let round = 1; round <= 2; round++) {
+    await O.use(profile, async (app: Any) => same(await driven(app), before, `here, round ${round}`));
+    assert.notEqual(version(), '1', 'the earlier build makes its own sums');
+    sql(db => {
+      for (const n of TABLES) {
+        db.exec('DELETE FROM ' + n);
+        for (const row of theirs[n]) db.prepare(`INSERT INTO ${n} VALUES(${Object.keys(row).map(() => '?').join()})`).run(...Object.values(row)); // prettier-ignore
+      }
+      db.exec(
+        "UPDATE info SET value='1' WHERE key='carStatisticsVersion'; UPDATE info SET value=(SELECT coalesce(max(sequence),0) FROM changes) WHERE key='carStatisticsSequence'"
+      );
+    });
+  }
+  await O.use(profile, async (app: Any) => {
+    same(await driven(app), before, 'back here');
+    await app.records.update('slotcars', car, { serviceDate: '2030-01-01T00:00:00.000Z' });
+    const now = await app.client.carStatistics(car);
+    same(now.mileage, before[car].mileage, 'also after a service');
+    assert.equal(now.mileageSince.laps, 0);
+  });
+  await O.use(profile, async (app: Any) => same(await driven(app), before, 'and at the next start'));
+  assert.notEqual(version(), '1', 'a sum with a service of this build is never taken for one of the earlier build');
+});
