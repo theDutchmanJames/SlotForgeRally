@@ -243,10 +243,7 @@ const RallyFrameLib = (function (root: any) {
         let winners = a.winners.map(w => ({ entryId: w.entryId, us: w.us, count: w.count, stage: w.stage })),
           second = a.second ? { entryId: a.second.entryId, gapUs: a.second.gapUs } : null;
         if (!winners.length && a.rule === 'lowestTotal') {
-          const f = rule.filter,
-            rows = St.standings(event, rs, cfg, { filter: { classId: f.classId, tag: f.tag, rtr: f.rtr } }).rows.filter(
-              r => r.pos !== null
-            ),
+          const rows = St.awardRows(event, rs, cfg, rule),
             top = rows[0],
             next = rows.find(r => r.block === top?.block && r.pos! > top.pos!);
           if (top) winners = rows.filter(r => r.block === top.block && r.pos === top.pos).map(r => ({ entryId: r.entryId, us: r.totalUs, count: null, stage: null })); // prettier-ignore
@@ -267,11 +264,19 @@ const RallyFrameLib = (function (root: any) {
       c: ReturnType<NonNullable<SF.RallyFrameSource['championship']>>
     ): Frame['champ'] {
       if (!c || !event.championship || (Ev.imaginary(event, rs) && !c.champ.simulated)) return null; // (a rally with imaginary cars never counts for a real one)
-      const n = event.championship.round,
-        rules = c.cfg || cfg,
+      const n = Ch.roundNo(c.champ, event);
+      if (n === null) return null;
+      const rules = c.cfg || cfg,
         before = c.rounds.filter(r => r.n !== n);
       // (as it would stand if this result were final)
-      const now = [...before, { ...Ch.round(event, rs, rules, c.champ), n, provisional: false }];
+      const now = [
+        ...before,
+        {
+          ...Ch.round({ ...event, championship: { ...event.championship, round: n } }, rs, Ch.roundCfg(cfg, rules), c.champ),
+          n,
+          provisional: false
+        }
+      ];
       const nameOf = (id: string) => c.names?.[id] || event.entries.find(e => e.driverId === id)?.driverName || id;
       const list = (opts: { classId?: string }): SF.RallyFrameChampRow[] => {
         const old = before.length ? Ch.standings(c.champ, before, rules, opts).rows : [];
@@ -555,6 +560,7 @@ const RallyFrameLib = (function (root: any) {
       }
       const records = recordsOf(s.id);
       let nextGroup: Stage['nextGroup'] = null;
+      const gone = Rot.excluded(hall.results());
       if (!d.group && event.rotation && event.state !== 'final' && !['none', 'free'].includes(cfg.groups.mode))
         for (let k = Math.max(1, event.slot); k <= event.rotation.slots && !nextGroup; k++) {
           const g = event.rotation.groups.find(x => Rot.cellOf(event.rotation!, k, x) === d.stage);
@@ -563,7 +569,9 @@ const RallyFrameLib = (function (root: any) {
               group: g,
               slot: k,
               startWall: event.startWall === null ? null : Rot.slotTimes(event, k, cfg).startWall,
-              first: Rot.orderOf(event, g, d.stage, k, cfg).slice(0, 2)
+              first: Rot.orderOf(event, g, d.stage, k, cfg)
+                .filter(id => !gone.has(id))
+                .slice(0, 2)
             };
         }
       const marshalOf = (x: typeof d, later: Stage['nextGroup']) =>

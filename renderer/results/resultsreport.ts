@@ -105,7 +105,21 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
       cols = 4 + gapHeads(b).length + m.columns.length;
     return `<table><thead><tr><th class="l">Pos</th><th class="l">Car · driver</th>${m.columns.map(c => `<th>S${c.stage}</th>`).join('')}${b.partial ? '<th>So far</th>' : ''}<th>Total</th>${gapTh(b)}</tr></thead><tbody>${m.rows.map((r, i) => `${blk(b, m.standings, m.rows, i, cols)}<tr><td class="l">${esc(r.label || '–')}</td><td class="l">${car(b, r.entryId)}</td>${r.cells.map(c => `<td class="${c.stageWin ? 'w' : places && c.classStageWin ? 'cw' : ''}${c.status && c.status !== 'ok' ? ' mt' : ''}" ${places ? kc(b, r.classId) : ''}>${c.status === null ? '–' : esc(c.shown + marks(c))}${places && c.pos ? `<sup>${c.pos}</sup>` : ''}</td>`).join('')}${b.partial ? `<td class="d">${b.total(r.soFarUs)}</td>` : ''}<td class="b">${r.done ? b.total(r.totalUs) : '–'}</td>${gapCells(b, r)}</tr>`).join('')}</tbody></table>`; // prettier-ignore
   }
-  const tieLine = (b: Book) => b.ties().map(t => t.rule === 'shared' ? `Tie: ${t.rows.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and ')} share the place` : `Tie: ${esc(b.name(t.rows[0].entryId))} (${t.rows[0].no}) ahead of ${t.rows.slice(1).map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(', ')} on the ${esc(B.TIE[t.rule])}${t.stage ? ` (${t.rows.map(r => b.time(b.stageRows(t.stage!).find(x => x.entryId === r.entryId)?.us)).join(' vs ')})` : ''}`).join(' · '); // prettier-ignore
+  // 'Tie: A (1) and B (2) share the place, ahead of C (3) on the first stage time (43.66 vs 43.80)'
+  const tieLine = (b: Book) =>
+    b
+      .ties()
+      .map(t => {
+        const who = (p: SF.RallyStandingRow[]) => p.map(r => `${esc(b.name(r.entryId))} (${r.no})`).join(' and '),
+          at = (r: SF.RallyStandingRow, stage: number) => b.time(b.stageRows(stage).find(x => x.entryId === r.entryId)?.us),
+          [first, ...rest] = t.parts;
+        const steps = rest.map((p, i) => {
+          const c = t.cuts[i];
+          return `${i ? 'then' : 'ahead of'} ${who(p)}${p.length > 1 ? ' together' : ''} on the ${esc(B.TIE[c.rule])}${c.stage ? ` (${at(t.parts[i][0], c.stage)} vs ${at(p[0], c.stage)})` : ''}`;
+        });
+        return `Tie: ${who(first)}${first.length > 1 ? ` share the place${steps.length ? ',' : ''}` : ''}${steps.length ? ' ' + steps.join(', ') : ''}`;
+      })
+      .join(' · ');
 
   // page one: the night on one page
   function first(b: Book): string {
@@ -161,7 +175,7 @@ ${CSS}</style></head><body><div class="pg${mono ? ' mono' : ''}">${body}</div></
     const LEVEL = { ok: 'ok', look: 'looked at', block: 'open' },
       lines = b.audit.filter(a => Audit.isChange(a) || ['publish', 'unlock', 'protest', 'protestSettled', 'override', 'letStart'].includes(a.action)), // prettier-ignore
       stageName = (n: number | undefined) => (n ? `S${n} ${b.event.stages.find(s => s.stage === n)?.name || ''}` : '');
-    return `<section>${head(b, "<span>Director's final check</span>")}<h2>Director's final check${b.published() && b.isFinal ? `<small>published ${T.hm(b.published()!.wall)} by ${esc(b.published()!.by)}</small>` : '<small>not published</small>'}</h2><table><tbody>${b.checkRows().map(r => `<tr><td class="l"><b>${esc(r.title)}</b></td><td class="l wrap">${esc(r.text)}</td><td>${b.isFinal && r.level === 'block' ? '–' : LEVEL[r.level]}</td></tr>`).join('')}</tbody></table>${b.ties().length ? `<div class="nt">${tieLine(b)}</div>` : ''}<h2>Audit trail<small>every change of a result, with its reason</small></h2><table><thead><tr><th class="l">Time</th><th class="l">Stage</th><th class="l">What</th><th class="l">Change</th><th class="l">By</th></tr></thead><tbody>${lines.map(a => `<tr${a.undoneBy ? ' style="text-decoration:line-through;color:#777"' : ''}><td class="l">${T.hm(a.wall)}</td><td class="l">${esc(stageName(a.stage))}</td><td class="l">${esc(Audit.tag(a)[1])}</td><td class="l wrap">${esc(Audit.words(a, b.sc))}</td><td class="l">${esc(a.by)}</td></tr>`).join('') || '<tr><td class="l" colspan="5">Nothing was changed.</td></tr>'}</tbody></table></section>`; // prettier-ignore
+    return `<section>${head(b, "<span>Director's final check</span>")}<h2>Director's final check${b.published() && b.isFinal ? `<small>${b.published()!.by === 'System' ? `final by the rulebook ${T.hm(b.published()!.wall)}` : `published ${T.hm(b.published()!.wall)} by ${esc(b.published()!.by)}`}</small>` : '<small>not published</small>'}</h2><table><tbody>${b.checkRows().map(r => `<tr><td class="l"><b>${esc(r.title)}</b></td><td class="l wrap">${esc(r.text)}</td><td>${b.isFinal && r.level === 'block' ? '–' : LEVEL[r.level]}</td></tr>`).join('')}</tbody></table>${b.ties().length ? `<div class="nt">${tieLine(b)}</div>` : ''}<h2>Audit trail<small>every change of a result, with its reason</small></h2><table><thead><tr><th class="l">Time</th><th class="l">Stage</th><th class="l">What</th><th class="l">Change</th><th class="l">By</th></tr></thead><tbody>${lines.map(a => `<tr${a.undoneBy ? ' style="text-decoration:line-through;color:#777"' : ''}><td class="l">${T.hm(a.wall)}</td><td class="l">${esc(stageName(a.stage))}</td><td class="l">${esc(Audit.tag(a)[1])}</td><td class="l wrap">${esc(Audit.words(a, b.sc))}</td><td class="l">${esc(a.by)}</td></tr>`).join('') || '<tr><td class="l" colspan="5">Nothing was changed.</td></tr>'}</tbody></table></section>`; // prettier-ignore
   }
 
   // ---- time cards ----

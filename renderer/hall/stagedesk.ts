@@ -343,7 +343,8 @@ const StageDeskLib = (function (root: any) {
   // the cars that ran a stage tonight, and how many there are: a car that went home after its run is one of both, a no-show of neither
   function ranOf(sc: Scene, stage: number): { n: number; of: number } {
     const ran = sc.rows(stage).filter(r => Rot.isRun(r.result)).map(r => r.entryId); // prettier-ignore
-    return { n: ran.length, of: new Set([...ran, ...sc.event.entries.filter(e => e.checkIn === 'in').map(e => e.entryId)]).size };
+    const out = Rot.excluded(sc.results);
+    return { n: ran.length, of: new Set([...ran, ...sc.event.entries.filter(e => e.checkIn === 'in' && !out.has(e.entryId)).map(e => e.entryId)]).size }; // prettier-ignore
   }
   // a jump start is seen by a sensor or by the board: with only the key nobody watches it
   const watched = (sc: Scene, stage: number) => {

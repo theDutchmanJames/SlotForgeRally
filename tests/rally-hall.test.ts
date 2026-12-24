@@ -699,3 +699,158 @@ test('a group that goes on without a car: the Director hears which one, once', (
   b.run(4, 'e17', 50, { override: true }, 'Director');
   assert.ok(!b.hall.view().leftBehind.some((x: Any) => x.entryId === 'e17'));
 });
+
+// ---- a car that was excluded ----
+// three cars of one group, two stages, no other groups
+const three = (more: Any = {}, rules: Any = {}) => {
+  const b = bench((e: Any) => ({ ...e, stages: e.stages.slice(0, 2), groups: [e.groups[0]], entries: e.entries.filter((x: Any) => [7, 1, 4].includes(x.no)), rotation: { ...e.rotation, slots: 2, stages: [1, 2], groups: ['A'], cells: [{ A: 1 }, { A: 2 }] }, ...more }), rules); // prettier-ignore
+  return b;
+};
+const exclude = (b: Any, id: string, stage: number) => b.hall.correct(`${id}@${stage}`, { kind: 'setStatus', value: 'EXC', reason: 'magnet' }, b.ctx('Director')); // prettier-ignore
+
+test('an excluded car is not called any more, and the rally ends without it; the undo brings it back', () => {
+  const b = three({ runOrders: { '1@1': ['e7', 'e1', 'e4'], '2@2': ['e7', 'e1', 'e4'] } });
+  for (const id of ['e7', 'e1', 'e4']) b.run(1, id, 42);
+  exclude(b, 'e7', 1);
+  assert.deepEqual(RE.openRuns(b.hall.event(), b.hall.results()).map((x: Any) => x.entryId), ['e1', 'e4']); // prettier-ignore
+  if (b.hall.event().slot < 2) b.hall.nextSlot(b.ctx('Director'));
+  const v = b.hall.view(b.now).desks[1];
+  assert.deepEqual(
+    [v.next, v.order],
+    [
+      ['e1', 'e4'],
+      ['e1', 'e4']
+    ]
+  );
+  assert.equal(b.cmd(2, 'call', { entryId: 'e7', override: true }, 'Director').error, 'Car 7 is excluded from the rally.');
+  b.ok(2, 'next');
+  assert.equal(b.hall.desk(2).data.entryId, 'e1');
+  b.ok(2, 'skip');
+  b.run(2, 'e1', 26);
+  b.run(2, 'e4', 27);
+  assert.deepEqual([b.hall.event().state, b.hall.view(b.now).runsLeft, b.hall.view(b.now).leftBehind.length], ['provisional', 0, 0]);
+  b.now += 11 * 60 * SEC;
+  assert.ok(b.hall.finalCheck(b.ctx().wall).every((x: Any) => x.level !== 'block'));
+  // taken back: its other stage is open again
+  assert.equal(b.hall.undo(b.hall.audit().find((a: Any) => a.action === 'setStatus').id, b.ctx('Director')).error, undefined);
+  assert.equal(b.hall.event().state, 'running');
+  assert.deepEqual(RE.openRuns(b.hall.event(), b.hall.results()), [{ entryId: 'e7', stage: 2 }]);
+  b.run(2, 'e7', 25, { override: true }, 'Director');
+  assert.equal(b.hall.event().state, 'provisional');
+});
+
+test('an excluded car keeps no group on a stage, and no desk waits for its re-run', () => {
+  const b = three({ runOrders: { '1@1': ['e7', 'e1', 'e4'] } });
+  b.run(1, 'e7', 42);
+  b.run(1, 'e1', 43);
+  b.hall.correct('e7@1', { kind: 'void', reason: 'beam' }, b.ctx('Director'));
+  assert.equal(b.state(1), 'Void');
+  exclude(b, 'e7', 2);
+  assert.deepEqual([b.state(1), b.hall.desk(1).data.entryId], ['Idle', null]);
+  b.run(1, 'e4', 44);
+  assert.ok(b.hall.event().slot === 2 || b.hall.turn(1).group === null, 'the group went on');
+  const now = require('../renderer/rally/rotation.js').whereNow(b.hall.event(), b.ctx().wall, { results: b.hall.results() }, b.hall.cfg()); // prettier-ignore
+  assert.ok(!now[1].next2.includes('e7') || now[1].done > 0);
+  // free running: the same
+  const f = three({ rotation: null }, { groups: { mode: 'free' } });
+  f.run(1, 'e7', 42);
+  exclude(f, 'e7', 1);
+  f.run(1, 'e1', 42);
+  f.run(1, 'e4', 42);
+  f.run(2, 'e1', 26);
+  f.run(2, 'e4', 26);
+  assert.equal(f.hall.event().state, 'provisional');
+});
+
+test('a penalty that waits for an excluded car stops nobody', () => {
+  const b = three();
+  for (const id of ['e7', 'e1', 'e4']) b.run(1, id, 42);
+  b.hall.change((e: Any) => ({ event: { ...e, entries: e.entries.map((x: Any) => (x.entryId === 'e7' ? RE.addPending(x, { id: 'p', source: 'parcFerme', label: 'Late', sec: 10 }) : x)) } }), b.ctx()); // prettier-ignore
+  exclude(b, 'e7', 1);
+  if (b.hall.event().slot < 2) b.hall.nextSlot(b.ctx('Director'));
+  b.run(2, 'e1', 26);
+  b.run(2, 'e4', 27);
+  b.now += 11 * 60 * SEC;
+  assert.equal(b.hall.publish(b.ctx('Director')).error, undefined);
+});
+
+test('a re-run after an attempt that was put back: the desk may call the car although an older attempt counts', () => {
+  const b = three();
+  b.run(1, 'e7', 42);
+  b.hall.correct('e7@1', { kind: 'void', reason: 'beam' }, b.ctx('Director'));
+  b.run(1, 'e7', 44);
+  assert.equal(b.hall.correct('e7@1', { kind: 'restore', value: 1, reason: 'video' }, b.ctx('Director')).error, undefined);
+  b.hall.correct('e7@1', { kind: 'void', reason: 'wrong after all' }, b.ctx('Director'));
+  assert.deepEqual([b.result('e7@1').attempt, b.state(1)], [2, 'Void']);
+  b.ok(1, 'call', {});
+  assert.equal(b.state(1), 'CarCalled');
+});
+
+// ---- final after the last run ----
+test('final after the last run: the rally becomes final by itself, once', () => {
+  const Ch = require('../renderer/rally/championship.js'),
+    rules = { results: { finalAfter: 'lastRun', protestMin: 10 } },
+    b = three({ championship: { id: 'c', round: 1 } }, rules);
+  for (const s of [1, 2]) {
+    for (const id of ['e7', 'e1', 'e4']) b.run(s, id, 40 + s);
+    if (s === 1 && b.hall.event().slot < 2) b.hall.nextSlot(b.ctx('Director'));
+  }
+  b.wait(9 * 60);
+  assert.equal(b.hall.event().state, 'provisional');
+  b.wait(2 * 60);
+  assert.equal(b.hall.event().state, 'final');
+  const line = b.hall.audit().filter((a: Any) => a.action === 'publish');
+  assert.deepEqual([line.length, line[0].by, line[0].reason], [1, 'System', 'The rulebook: final after the last run']);
+  const round = () => Ch.round(b.hall.event(), b.hall.results(), b.hall.cfg());
+  assert.equal(round().provisional, false);
+  // unlocked it stays open for the Director, whatever the clock says, also after a correction and a restart
+  assert.equal(b.hall.unlock('a wrong time', b.ctx('Director')).error, undefined);
+  b.wait(5 * 60);
+  b.hall.correct('e7@1', { kind: 'editTime', value: { us: 39000000 }, reason: 'video' }, b.ctx('Director'));
+  b.hall = H.restore(JSON.stringify(b.hall.snapshot()), b.now);
+  b.wait(60);
+  assert.deepEqual([b.hall.event().state, round().provisional], ['provisional', true]);
+  assert.equal(b.hall.publish(b.ctx('Director')).error, undefined);
+  assert.deepEqual([b.hall.event().state, b.hall.event().unlocked], ['final', undefined]);
+});
+
+test('final after the last run: at once without a protest time; not while a protest is open, and not with the final check of the Director', () => {
+  const night = (rules: object) => {
+    const b = three({}, rules);
+    for (const s of [1, 2]) {
+      for (const id of ['e7', 'e1', 'e4']) b.run(s, id, 40 + s);
+      if (s === 1 && b.hall.event().slot < 2) b.hall.nextSlot(b.ctx('Director'));
+    }
+    return b;
+  };
+  const none = night({ results: { finalAfter: 'lastRun', protestMin: 0 } });
+  none.wait(1.1);
+  assert.equal(none.hall.event().state, 'final');
+  const b = night({ results: { finalAfter: 'lastRun', protestMin: 1 } });
+  b.hall.change((e: Any) => ({ event: { ...e, protests: [{ id: 'p', text: 'x', open: true }] } }), b.ctx('Director'));
+  b.wait(120);
+  assert.equal(b.hall.event().state, 'provisional');
+  b.hall.change((e: Any) => ({ event: { ...e, protests: [{ id: 'p', text: 'x', open: false }] } }), b.ctx('Director'));
+  b.wait(1.1);
+  assert.equal(b.hall.event().state, 'final');
+  const d = night({ results: { protestMin: 1 } });
+  d.wait(600);
+  assert.equal(d.hall.event().state, 'provisional');
+});
+
+test('a result without a run on a later stage moves no group on: a DNS, an exclusion, heavy damage', () => {
+  const here = (b: Any) => b.hall.turn(1).group;
+  for (const status of ['DNS', 'EXC']) {
+    const b = three();
+    b.run(1, 'e7', 42);
+    b.hall.correct('e7@2', { kind: 'setStatus', value: status, reason: 'gone home' }, b.ctx('Director'));
+    assert.equal(here(b), 'A', status);
+    b.run(1, 'e1', 43);
+  }
+  const d = three({}, { game: { damage: { mode: 'clock', heavy: 'rally2' }, service: { mode: 'off' } } });
+  d.run(1, 'e7', 42);
+  d.hall.change((e: Any) => ({ event: { ...e, damage: [{ entryId: 'e7', stage: 1, part: 'engine', levels: 3, reason: 'broken', by: 'Director', wall: 0 }] } }), d.ctx('Director')); // prettier-ignore
+  assert.equal(d.result('e7@2').made, true);
+  assert.equal(here(d), 'A', 'heavy damage');
+  d.run(1, 'e1', 43);
+});

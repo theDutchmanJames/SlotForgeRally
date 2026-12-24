@@ -6,6 +6,7 @@ const HallPadsLib = (function (root: any) {
   const T: typeof HallTextLib = node ? require!('./halltext.js') : root.HallText;
   const D: typeof StageDeskLib = node ? require!('./stagedesk.js') : root.StageDesk;
   const Choices: typeof HallChoicesLib = node ? require!('./hallchoices.js') : root.HallChoices;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const K: typeof RallyCorrectionsLib = node ? require!('../rally/corrections.js') : root.RallyCorrections;
   type Scene = SF.HallScene;
   type Session = ReturnType<typeof HallRunLib.create>;
@@ -84,7 +85,7 @@ const HallPadsLib = (function (root: any) {
   type Typed = { entryId: string; us: number | 'MT' | 'DNF'; reason: string; from: NonNullable<SF.RallyCommandArgs['from']> };
   // the cars of this stage without a result, the ones whose turn it is first
   function openCars(sc: Scene, stage: number): SF.RallyEntry[] {
-    const done = new Set(sc.rows(stage).map(r => r.entryId)),
+    const done = new Set([...sc.rows(stage).map(r => r.entryId), ...Rot.excluded(sc.results)]),
       order = D.deskOf(sc, stage).order;
     return sc.event.entries
       .filter(e => e.checkIn === 'in' && !done.has(e.entryId))

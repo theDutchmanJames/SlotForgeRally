@@ -334,7 +334,7 @@ const HomeFactsLib = (function (root: any) {
         const at = n(x.event.id);
         if (!at || given.some(g => g.n === at)) return [];
         const own = Rules.resolve(x.rulebook as SF.RallyRulebookData, x.event.overrides).cfg;
-        return [{ ...Ch.round({ ...x.event, championship: { id: champ.id, round: at } }, x.runs, { ...own, champ: cfg.champ }, champ), n: at }]; // prettier-ignore
+        return [{ ...Ch.round({ ...x.event, championship: { id: champ.id, round: at } }, x.runs, Ch.roundCfg(own, cfg), champ), n: at }]; // prettier-ignore
       })
     ];
     const s = Ch.standings(champ, rounds, cfg),

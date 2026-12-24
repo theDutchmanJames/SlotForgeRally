@@ -178,8 +178,9 @@ const RallyHallLib = (function (root: any) {
       next: stage => (twinOf(stage) ? null : (waitingFor(stage)[0] ?? null)),
       skip(stage, entryId) {
         const o = turn(stage),
-          list = order(stage);
-        const done = list.filter(id => has(K.runIdOf(id, stage)));
+          list = planned(stage),
+          out = gone();
+        const done = list.filter(id => out.has(id) || has(K.runIdOf(id, stage)));
         setEvent({ ...event, runOrders: { ...event.runOrders, [Rot.orderKey(stage, o.slot)]: Rot.skipCar(list, entryId, done) } });
       },
       missing: stage => (context === 'event' ? Ev.openRuns(event, results()).filter(x => x.stage === stage).map(x => x.entryId) : []), // prettier-ignore
@@ -201,10 +202,13 @@ const RallyHallLib = (function (root: any) {
         };
       }
     };
+    // the cars that were excluded: no stage waits for them any more (practice and the stage test have no rally to be out of)
+    const NOBODY = new Set<string>();
+    const gone = () => (context === 'event' ? Rot.excluded(results()) : NOBODY);
     // a car on a stage now (a car that waits for its re-run is not)
     const onDesk = (d: Desk) => !!d.data.entryId && !['Idle', 'Void', 'Closed'].includes(d.data.state);
     const canGo = (id: string, stage: number) =>
-      entry(id)?.checkIn === 'in' && !has(K.runIdOf(id, stage)) && !desks.some(d => d.data.entryId === id);
+      entry(id)?.checkIn === 'in' && !gone().has(id) && !has(K.runIdOf(id, stage)) && !desks.some(d => d.data.entryId === id);
 
     // The cars that a stage still waits for, in their order. One whose driver or whose car is on another stage now (he has a car in two groups) comes after
     // the others, so that no stage stands still for him.
@@ -242,10 +246,14 @@ const RallyHallLib = (function (root: any) {
       if (ranks?.version !== version) ranks = { version, ids: St.standings(event, results(), cfg).rows.filter(r => r.pos !== null).map(r => r.entryId) }; // prettier-ignore
       return ranks.ids;
     }
-    // the cars of the group whose turn it is, in their order (also the ones that have run)
-    function order(stage: number): string[] {
+    function planned(stage: number): string[] {
       const t = turn(stage);
       return t.group ? Rot.orderOf(event, t.group, stage, t.slot, cfg, ranking()) : [];
+    }
+    // the cars of the group whose turn it is, in their order (also the ones that have run; an excluded car only when it has)
+    function order(stage: number): string[] {
+      const out = gone();
+      return planned(stage).filter(id => !out.has(id) || has(K.runIdOf(id, stage)));
     }
 
     function mayCall(
@@ -271,9 +279,11 @@ const RallyHallLib = (function (root: any) {
         rerun = how.rerun === true || !!run?.attempts.some(a => a.end === 'void');
       // (heavy damage: the game systems gave this stage a result without a run)
       if (resultOf(K.runIdOf(entryId, stage))?.made) return { error: `${carName(e)} is out of this stage with heavy damage.` };
-      if (has(K.runIdOf(entryId, stage)) && !(run?.base && run.counting === null))
+      // (a desk that waits for the re-run may call it, also when an older attempt of this car counts until then)
+      if (!how.rerun && has(K.runIdOf(entryId, stage)) && !(run?.base && run.counting === null))
         return { error: `${carName(e)} has already run this stage: give a re-run first.` };
       if (context !== 'event') return { ok: true, warnings: [] };
+      if (gone().has(entryId)) return { error: `${carName(e)} is excluded from the rally.` };
 
       let may = Ev.mayCall(event, entryId, cfg);
       const letIn = 'error' in may && director && e.checkIn === 'in' && cfg.control.scrutineering && Ev.scrutState(e) === 'failed';
@@ -327,6 +337,14 @@ const RallyHallLib = (function (root: any) {
         realRun.add(id);
         log({ wall: wallAt(nowUs), by: 'System', action: 'missedStageRun', entryId: run.entryId, stage: run.stage, runId: id, before: { status: run.base.status, reason: run.base.reason }, after: { status: now.status, measuredUs: now.measuredUs }, reason: 'Ran the missed stage' }); // prettier-ignore
       }
+      // (a desk that waits for the re-run of a car that is out of the rally by now waits for nobody)
+      const out = gone();
+      for (const d of desks)
+        if (d.data.state === 'Void' && d.data.entryId && (out.has(d.data.entryId) || entry(d.data.entryId)?.checkIn !== 'in')) {
+          d.data.state = 'Idle';
+          d.data.entryId = null;
+          o.changed.stages = [...new Set([...o.changed.stages, d.stage.stage])];
+        }
       setEvent(Ev.settle(event, results(), wallAt(nowUs)));
       if (event.state === 'running' && cfg.groups.autoAdvance && event.rotation && !desks.some(onDesk)) {
         const go = Rot.canAdvance(event, event.slot, results(), cfg);
@@ -341,6 +359,18 @@ const RallyHallLib = (function (root: any) {
       }
       checkedVersion = version;
       return o;
+    }
+    // "The result is final after the last run": the rally becomes final by itself when nothing stands in the way and the protest time is over. Not while a
+    // desk still has a car or waits for one, and not after an unlock: then the Director says when it is right again (Event.unlock). Only the clock does it
+    // (tick), so a rally that was closed before that, and is corrected on the Results page, waits for the Director too.
+    function finalByRule(): void {
+      if (context !== 'event' || event.state !== 'provisional' || !walled || desks.some(d => d.data.entryId)) return;
+      const ctx = { nowUs, wall: wallAt(nowUs), by: 'System' };
+      if (St.stampOf(event, results(), cfg, ctx.wall) !== 'final') return;
+      const r = St.publish(event, results(), cfg, ctx);
+      if ('error' in r) return;
+      setEvent(r.event);
+      log({ ...r.audit, reason: 'The rulebook: final after the last run' });
     }
     function slotOn(ctx: Ctx, o: Output): string | null {
       const n = Ev.nextSlot(event, ctx);
@@ -418,6 +448,7 @@ const RallyHallLib = (function (root: any) {
             toldLate.add(l.key);
             o.notices.push({ kind: 'slotLate', stage: l.stage, group: l.group, slot: l.slot, lateMin: l.lateMin });
           }
+        finalByRule();
       }
       return settle(o);
     }
@@ -428,7 +459,8 @@ const RallyHallLib = (function (root: any) {
       return Rot.occupancy(event, event.slot || 1, results()).flatMap(o => {
         if (!o.group || !o.fromSlot) return [];
         const g = event.groups.find(x => x.id === o.group)!,
-          cars = Rot.carsOfGroup(g, event.entries).filter(e => e.checkIn === 'in'),
+          out = gone(),
+          cars = Rot.carsOfGroup(g, event.entries).filter(e => e.checkIn === 'in' && (!out.has(e.entryId) || has(K.runIdOf(e.entryId, o.stage)))), // prettier-ignore
           done = results().filter(
             r => r.stage === o.stage && Rot.hasResult(r) && cars.some(e => e.entryId === r.entryId) && r.reason !== 'missed'
           ),

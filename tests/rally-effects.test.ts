@@ -161,3 +161,22 @@ test('a missed stage and a max time get no effects; the car that drove still wea
   assert.equal(g.runs['e9@1'].before.tyres.wear, 12);
 });
 export type {};
+
+test('heavy damage never takes an exclusion away', () => {
+  for (const heavy of ['retire', 'rally2']) {
+    const cfg = F.cfg({ game: { damage: { mode: 'clock', heavy, sources: { director: true } }, service: { mode: 'off' } } }),
+      event = { ...F.event(), damage: [{ entryId: 'e1', stage: 1, part: 'engine', levels: 3, reason: 'seen later', wall: 0, by: 'Director' }] },
+      runs = F.results(),
+      mine = runs.filter((r: Result) => r.entryId === 'e1'),
+      of = (st: string) => Fx.planOf(event, event.entries.find((e: { entryId: string }) => e.entryId === 'e1')).findIndex((p: { stage: number }) => `${p.stage}` === st); // prettier-ignore
+    const later = mine.filter((r: Result) => of(`${r.stage}`) > of('1'))[0];
+    assert.ok(later, 'the car drove a stage after stage 1');
+    const list = runs.map((r: Result) => (r.runId === later.runId ? { ...r, status: 'EXC', reason: 'Wrong configuration' } : r)),
+      out: Result[] = S.results(event, list, cfg);
+    assert.equal(out.find(r => r.runId === later.runId)!.status, 'EXC', heavy);
+    const row = S.standings(event, list, cfg).rows.find((r: { entryId: string }) => r.entryId === 'e1');
+    assert.deepEqual([row.pos, row.status], [null, 'EXC'], heavy);
+    // (without the exclusion the damage does what it always did)
+    assert.equal(S.results(event, runs, cfg).find((r: Result) => r.runId === later.runId).status, heavy === 'retire' ? 'DNS' : 'MT');
+  }
+});

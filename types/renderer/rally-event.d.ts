@@ -125,6 +125,8 @@ declare namespace SF {
     slot: number;
     /** when every run had a result (the protest window starts) */
     provisionalAt: number | null;
+    /** the Director unlocked the final result: it becomes final again when he publishes it, not by itself (results.finalAfter = lastRun) */
+    unlocked?: true;
     protests: { id: string; text: string; open: boolean; runId?: string }[];
     powerStage: number | null;
     championship: { id: string; round: number } | null;
@@ -424,7 +426,8 @@ declare namespace SF {
     rule: RallyAward['rule'];
     /** how many cars were in it */
     cars: number;
-    winners: { entryId: string; us: number | null; count: number | null; stage: number | null; pos: number | null }[];
+    /** pos: in the whole rally; stages: the ones it won (mostStageWins) */
+    winners: { entryId: string; us: number | null; count: number | null; stage: number | null; pos: number | null; stages?: number[] }[];
     /** lowestTotal and fastestStage: the next one, and how far behind */
     second: { entryId: string; us: number; gapUs: number } | null;
   }

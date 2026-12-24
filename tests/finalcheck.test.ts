@@ -5,6 +5,7 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const { Scene, session, book, plain } = require('./resultsscene.ts'),
   P = require('../renderer/results/resultspages.js'),
+  Book = require('../renderer/results/resultsbook.js'),
   Audit = require('../renderer/hall/audittrail.js');
 type Any = any; // the engine's records
 const row = (b: Any, id: string) => b.checkRows().find((r: Any) => r.id === id);
@@ -123,3 +124,64 @@ test('nothing is published while a save has failed, or while the rally waits on 
   assert.doesNotMatch(html, /data-do="protest"/);
 });
 export type {};
+
+test('a tie of three cars: two share the place, the third is behind them on the first stage time', () => {
+  const Rep = require('../renderer/results/resultsreport.js'),
+    s = session(Scene.night()),
+    set = (id: string, stage: number, us: number) => s.take(s.hall.correct(`${id}@${stage}`, { kind: 'editTime', value: { us }, reason: 'test' }, s.ctx())); // prettier-ignore
+  // cars 3, 7 and 1: the same total, far in front; 3 and 7 equal on every stage, 1 slower on the first one and faster on the second
+  for (const id of ['e3', 'e7', 'e1']) for (const n of [1, 2, 3, 4, 5]) set(id, n, 20000000);
+  set('e1', 1, 21000000);
+  set('e1', 2, 19000000);
+  const b = book(s),
+    t = b.ties().find((x: Any) => x.rows.length === 3);
+  assert.deepEqual(t.parts.map((p: Any) => p.map((r: Any) => [r.entryId, r.pos])), [[['e3', 1], ['e7', 1]], [['e1', 3]]]); // prettier-ignore
+  assert.deepEqual(t.cuts, [{ rule: 'stage1', stage: 1, diffUs: 1000000 }]);
+  const text = plain(P.check(b));
+  assert.match(text, /A tie, partly shared Equal totals of 1:40\.00 · rulebook: first stage time decides · cars 3 and 7 share P1/);
+  assert.match(text, /P1 · class P\d+ = 7 .* P1 · class P\d+ = 1\.00 on S1 1 /);
+  assert.match(
+    plain(Rep.report(b, false)),
+    /Tie: \S+ \S+ \(3\) and \S+ \S+ \(7\) share the place, ahead of \S+ \S+ \(1\) on the first stage time \(20\.00 vs 21\.00\)/
+  );
+});
+
+test('final after the last run: a stored rally still offers the button, and a result the rulebook made final can be unlocked', () => {
+  const night = (event: Any) => {
+    const x = Scene.night();
+    x.snapshot = structuredClone(x.snapshot);
+    x.snapshot.rulebook = { ...x.snapshot.rulebook, results: { ...x.snapshot.rulebook?.results, finalAfter: 'lastRun' } };
+    Object.assign(x.snapshot.event, event);
+    return session(x);
+  };
+  // closed before the protest time was over, and opened on the Results page: nothing runs there, so the Director publishes it
+  const open = book(night({ state: 'provisional' }));
+  assert.equal(open.cfg.results.finalAfter, 'lastRun');
+  assert.equal(open.isFinal, false);
+  assert.doesNotMatch(publishButton(P.check(open)), /disabled/);
+  const s = night({ state: 'provisional' });
+  s.take(s.hall.publish({ ...s.ctx(), by: 'System' }));
+  const done = P.check(book(s));
+  assert.match(plain(done), /Final by the rulebook, after the last run · \d\d:\d\d/);
+  assert.match(done, /data-do="unlock"/);
+});
+test('the reason of a typed time stays beside the time when its undo was taken back', () => {
+  const s = session(Scene.night()),
+    note = () => { const b = book(s); return b.noteOf(b.stageRows(2).find((r: Any) => r.entryId === 'e14')); }, // prettier-ignore
+    before = note();
+  assert.match(before, /^typed · \d\d:\d\d · ./);
+  const run = s.hall.runs().find((r: Any) => r.runId === 'e14@2'),
+    typed = run.corrections.find((c: Any) => c.kind === 'typeTime');
+  typed.undoneBy = 'u1';
+  run.corrections.push(
+    { ...typed, id: 'u1', kind: 'undo', value: typed.id, undoes: typed.id, undoneBy: 'u2' },
+    { ...typed, id: 'u2', kind: 'undo', value: 'u1', undoes: 'u1', undoneBy: undefined }
+  );
+  const b = Book.make({
+    sc: s.scene(),
+    audit: s.hall.audit(),
+    runs: s.hall.runs().map((r: Any) => (r.runId === 'e14@2' ? run : r)),
+    wall: s.clock.wall()
+  });
+  assert.equal(b.noteOf(b.stageRows(2).find((r: Any) => r.entryId === 'e14')), before);
+});

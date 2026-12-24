@@ -221,7 +221,8 @@ const RallyRecordsLib = (function (root: any) {
 
   // ---- events ----
   // what of an event record is the engine's (the rest, such as venue and notes, is only the database's)
-  const EVENT_KEYS = [...Object.keys(Ev.create({})), 'simulated'];
+  // (the ones that only some events have: imaginary cars, an unlocked result, points the Director gave, points of a plugin he took off)
+  const EVENT_KEYS = [...Object.keys(Ev.create({})), 'simulated', 'unlocked', 'points', 'waived'];
   const enginePart = (r: Rec): Partial<SF.RallyEvent> => Object.fromEntries(EVENT_KEYS.filter(k => r[k] !== undefined).map(k => [k, copy(r[k])])); // prettier-ignore
   const hasStarted = (r: Rec | null | undefined) => !!r && ['running', 'provisional', 'final'].includes(String(r.state || 'setup'));
   function rulebookFor(r: Rec, lists: Lists = {}): SF.RallyRulebookData | null {

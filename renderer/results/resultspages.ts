@@ -5,6 +5,7 @@ const ResultsPagesLib = (function (root: any) {
   const node = typeof module !== 'undefined';
   const T: typeof HallTextLib = node ? require!('../hall/halltext.js') : root.HallText;
   const Ruling: typeof RallyRulingLib = node ? require!('../rally/ruling.js') : root.RallyRuling;
+  const Rot: typeof RallyRotationLib = node ? require!('../rally/rotation.js') : root.RallyRotation;
   const PhoneRun: typeof PhoneRunLib = node ? require!('../phonerun.js') : root.PhoneRun;
   const B: typeof ResultsBookLib = node ? require!('./resultsbook.js') : root.ResultsBook;
   const D: typeof StageDeskLib = node ? require!('../hall/stagedesk.js') : root.StageDesk;
@@ -258,12 +259,24 @@ const ResultsPagesLib = (function (root: any) {
     return b
       .ties()
       .map((t, n) => {
-        const cards = t.rows.map((r, i) => {
-          const won = i === 0 && t.rule !== 'shared',
-            at = t.stage ? b.stageRows(t.stage).find(x => x.entryId === r.entryId) : null;
-          return `<div class="rq-tiec${won ? ' rq-won' : ''}"><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${cls(b, r.classId)}</div><dl><dt>Total</dt><dd>${b.total(r.totalUs)}</dd>${at ? `<dt>Stage ${t.stage}</dt><dd${won ? ' class="rq-dec"' : ''}>${b.time(at.us)}</dd>` : ''}</dl><span class="rq-res">${r.pos === null ? '–' : (r.block || 'P') + r.pos} · class ${r.classPos === null ? '–' : 'P' + r.classPos}</span></div>`;
+        const partOf = (r: Row) => t.parts.findIndex(p => p.includes(r)),
+          stages = [...new Set(t.cuts.flatMap(c => c.stage ?? []))],
+          rules = [...new Set(t.cuts.map(c => c.rule))].map(x => B.TIE[x]),
+          shared = t.parts.filter(p => p.length > 1),
+          places = shared.map(p => `${b.listed(p.map(r => r.no))} share ${(p[0].block || 'P') + p[0].pos}`).join('; ');
+        const cards = t.rows.map(r => {
+          const won = !partOf(r) && t.cuts.length > 0,
+            at = stages.map(s => ({ s, us: b.stageRows(s).find(x => x.entryId === r.entryId)?.us }));
+          return `<div class="rq-tiec${won ? ' rq-won' : ''}"><div class="rq-who">${plate(r.no)}<b>${esc(b.name(r.entryId))}</b>${cls(b, r.classId)}</div><dl><dt>Total</dt><dd>${b.total(r.totalUs)}</dd>${at.map(x => (x.us === undefined ? '' : `<dt>Stage ${x.s}</dt><dd${won && x.s === t.stage ? ' class="rq-dec"' : ''}>${b.time(x.us)}</dd>`)).join('')}</dl><span class="rq-res">${r.pos === null ? '–' : (r.block || 'P') + r.pos} · class ${r.classPos === null ? '–' : 'P' + r.classPos}</span></div>`;
         });
-        return `<section class="rq-tiebox"${n ? '' : ' id="rq-ties"'}><header><b>${t.rule === 'shared' ? 'A tie, shared' : 'A tie, decided'}</b><span>Equal totals of ${b.total(t.totalUs)} · rulebook: <b>${esc(B.TIE[t.rule])}</b>${t.rule === 'shared' ? '' : ' decides'}</span></header><div class="rq-tieg">${cards.join(`<span class="rq-eq">=${t.diffUs !== null ? `<small>${esc(b.gap(t.diffUs).replace('+', ''))} on S${t.stage}</small>` : ''}</span>`)}</div></section>`;
+        // (between two cars: equal, and when a rule put the one before the other by how much)
+        const between = (r: Row, next: Row) => {
+          const c = partOf(r) === partOf(next) ? null : t.cuts[partOf(r)];
+          return `<span class="rq-eq">=${c && c.diffUs !== null ? `<small>${esc(b.gap(c.diffUs).replace('+', ''))} on S${c.stage}</small>` : ''}</span>`;
+        };
+        const title = !t.cuts.length ? 'A tie, shared' : shared.length ? 'A tie, partly shared' : 'A tie, decided',
+          how = t.cuts.length ? `<b>${esc(b.listed(rules))}</b> ${rules.length > 1 ? 'decide' : 'decides'}${places ? ` · cars ${esc(places)}` : ''}` : `<b>${esc(B.TIE.shared)}</b>`;
+        return `<section class="rq-tiebox"${n ? '' : ' id="rq-ties"'}><header><b>${title}</b><span>Equal totals of ${b.total(t.totalUs)} · rulebook: ${how}</span></header><div class="rq-tieg">${cards.map((c, i) => (i ? between(t.rows[i - 1], t.rows[i]) : '') + c).join('')}</div></section>`;
       })
       .join(''); // prettier-ignore
   }
@@ -278,10 +291,16 @@ const ResultsPagesLib = (function (root: any) {
       end = b.protestEnd(),
       ready = b.event.state === 'provisional' && !stop.length && !more.unsaved,
       open = b.event.protests.filter(p => p.open),
-      waits = b.event.entries.filter(e => e.checkIn === 'in').flatMap(e => (e.pending || []).map(p => ({ e, p })));
+      gone = Rot.excluded(b.results),
+      waits = b.event.entries.filter(e => e.checkIn === 'in' && !gone.has(e.entryId)).flatMap(e => (e.pending || []).map(p => ({ e, p })));
     const intro = b.isFinal
       ? 'The event is locked. A time can only change after "Unlock", and that is written in the audit trail. Live screens and exports say Final.'
-      : 'Final locks the event: times can then only change with "Unlock", which is logged. Live screens and exports switch from Provisional to Final.';
+      : 'Final locks the event: times can then only change with "Unlock", which is logged. Live screens and exports switch from Provisional to Final.' +
+        (b.cfg.results.finalAfter !== 'lastRun'
+          ? ''
+          : b.event.unlocked
+            ? ' You unlocked this result, so it stays provisional until you publish it again.'
+            : ' With this rulebook Hall Control does it by itself after the last run, once nothing below stands in the way.');
     const go = { matrix: ['page', 'matrix', 'Open the matrix'], audit: ['do', 'audit', 'Open the audit trail'], ties: ['do', 'ties', 'See the ties'] } as const; // prettier-ignore
     const lines = rows
       .map(r => {
@@ -296,7 +315,7 @@ const ResultsPagesLib = (function (root: any) {
     const status = more.unsaved
       ? `${T.plural(more.unsaved, 'save')} did not work: the results are not stored yet.`
       : b.isFinal
-        ? `Published by ${last?.by || 'the Director'}${last ? ` · ${T.hm(last.wall)}` : ''}`
+        ? `${last?.by === 'System' ? 'Final by the rulebook, after the last run' : `Published by ${last?.by || 'the Director'}`}${last ? ` · ${T.hm(last.wall)}` : ''}`
         : stop.length
           ? stop.map(x => x.text).join(' ')
           : `Checked ${T.hm(b.wall)}${end !== null && b.cfg.results.protestMin ? ` · protest time closed ${T.hm(end)}` : ''}`;
@@ -318,7 +337,7 @@ const ResultsPagesLib = (function (root: any) {
   function championship(b: Book, v: View): string {
     const c = b.champ();
     if (!c) {
-      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.imaginary ? 'Imaginary cars drove in this rally: a rally on the virtual hall never counts for a championship, a record or a personal best.' : `This rally is round ${b.event.championship.round} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
+      const text = !b.event.championship ? 'This rally is not a round of a championship.' : b.imaginary ? 'Imaginary cars drove in this rally: a rally on the virtual hall never counts for a championship, a record or a personal best.' : b.roundNo === null ? 'This rally is not a round of its championship any more: the championship has other rounds now. You can change them in Rally Setup, Championships.' : `This rally is round ${b.roundNo} of a championship. Its table is not here yet: the championship has no rounds stored in the app.`; // prettier-ignore
       return `${head(b, 'Championship')}<div class="rq-box">${empty('championship', 'No championship table', text)}</div>`;
     }
     const table = c.tables.find(t => t.id === v.champ) || c.tables[0],

@@ -676,3 +676,31 @@ test("the hall's run records give the same table as their official results", () 
   assert.equal(S.results(ev, once, cfg), once);
 });
 export type {};
+
+type Any = any; // records as the test makes them
+test('an award for one surface or one stage is about those stages only', () => {
+  const { event, runs }: { event: Any; runs: Any[] } = small([
+    [10, 30, 11],
+    [12, 20, 12],
+    [15, 25, 9]
+  ]);
+  event.stages[1].surface = 'tarmac';
+  runs[0].notes = [{ kind: 'deslot' }]; // x1 on stage 1
+  runs[4].notes = [{ kind: 'deslot' }, { kind: 'deslot' }]; // x2 on stage 2
+  const award = (rule: string, filter: object) => ({ id: rule + JSON.stringify(filter), label: 'A', on: true, filter, rule }),
+    win = (rule: string, filter: object, rs = runs) => S.awards(event, rs, F.cfg({ ...none, awards: [award(rule, filter)] }))[0];
+  // the rally: x2 44, x3 49, x1 51; on gravel x1 21, x2 and x3 24
+  assert.deepEqual([win('lowestTotal', {}).winners[0].entryId, win('lowestTotal', {}).winners[0].us], ['x2', 44000000]);
+  const g = win('lowestTotal', { surface: 'gravel' });
+  assert.deepEqual(g.winners.map((w: Row) => w.entryId), ['x1']); // prettier-ignore
+  assert.deepEqual([g.winners[0].us, g.winners[0].pos, g.second.gapUs], [21000000, 3, 3000000]);
+  assert.equal(win('lowestTotal', { stage: 3 }).winners[0].entryId, 'x3');
+  assert.deepEqual(win('lowestTotal', { surface: 'snow' }).winners, [], 'no stage like that: nobody');
+  // the notes of those stages only: x2 and x3 have none on gravel, with the same total
+  assert.equal(win('fewestNotes', {}).winners[0].entryId, 'x3');
+  assert.equal(win('fewestNotes', { surface: 'gravel' }).winners[0].entryId, 'x2');
+  // the stages that were won, and an exclusion on another surface
+  assert.deepEqual(win('mostStageWins', { surface: 'gravel' }).winners.map((w: { entryId: string; stages: number[] }) => [w.entryId, w.stages]), [['x3', [3]], ['x1', [1]]]); // prettier-ignore
+  const out = runs.map((r: Any) => (r.runId === 'x1@2' ? { ...r, status: 'EXC' } : r));
+  assert.ok(!win('lowestTotal', { surface: 'gravel' }, out).winners.some((w: Row) => w.entryId === 'x1'));
+});

@@ -63,6 +63,7 @@ module.exports = [
   ['rulebookui.test.js', 'node-test'],
   ['checkin.test.js', 'node-test'],
   ['rallysetup.test.js', 'node-test'],
+  ['seasonrules.test.js', 'node-test'],
   ['rallyexport.test.js', 'node-test'],
   ['printpage.test.js', 'node-test'],
   ['pagepriority.test.js', 'node-test'],

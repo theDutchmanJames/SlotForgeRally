@@ -127,7 +127,7 @@ const RulebookWordsLib = (function (root: any) {
     'groups.make': 'At random is a draw that can be repeated and checked.',
     'results.tieBreaks': 'The first one that decides counts.',
     'results.gapsTo': 'The gap columns on the Results pages and in the printed report.',
-    'results.finalAfter': 'Until then every screen says provisional.',
+    'results.finalAfter': 'Until then every screen says provisional. After the last run: the rally becomes final by itself when every run is accepted and the protest time is over.', // prettier-ignore
     'results.whileRunning': 'How the table compares cars before everybody has run everything.',
     'entries.classes': 'From Rally Setup, Classes.',
     'entries.perClassPerDriver': '0: as many as you like.',
