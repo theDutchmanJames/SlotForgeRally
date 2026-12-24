@@ -148,8 +148,6 @@ declare namespace SF {
     retired?: "" | "retired";
     /** Driver type */
     driverType?: "human" | "virtual";
-    /** Default racing class */
-    raceClass?: string;
     /** Date of birth */
     dateOfBirth?: string;
     /** Country flag */
@@ -168,8 +166,6 @@ declare namespace SF {
 
   /** Team (teams) */
   interface Team extends RecordBase {
-    /** Default racing class */
-    raceClass?: string;
     /** Team name */
     name?: string;
     /** Drivers of the team */
