@@ -193,7 +193,7 @@ const RallyBoardPage = (() => {
         follow();
       }
       draw();
-    } else if (['state', 'marshal', 'layout', 'safe'].includes(m.type)) draw();
+    } else if (['state', 'marshal', 'layout', 'safe', 'noisy'].includes(m.type)) draw();
   }
 
   // ---- changes ----

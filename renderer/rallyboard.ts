@@ -290,7 +290,15 @@ const RallyBoardLib = (function (root: any) {
         }
       }
       if (u.id) tell(messages, u.id, m);
-      if (m.type === 'state' || m.type === 'hello' || m.type === 'layout' || m.type === 'safe' || m.type === 'restart') changed();
+      if (
+        m.type === 'state' ||
+        m.type === 'hello' ||
+        m.type === 'layout' ||
+        m.type === 'safe' ||
+        m.type === 'noisy' ||
+        m.type === 'restart'
+      )
+        changed();
     }
     function settle(u: Unit, v: SF.RallyBoardVersion) {
       const was = u.id;
@@ -357,6 +365,7 @@ const RallyBoardLib = (function (root: any) {
       const health = [
         sketch,
         [h.ppm !== null && h.ppmSure ? `Clock ${h.ppm >= 0 ? '+' : ''}${Math.round(h.ppm)} ppm, corrected` : 'Clock being measured', h.replyMs !== null && `reply ${Math.max(1, Math.round(h.replyMs))} ms`].filter(Boolean).join(' · '),
+        ...(h.damaged ? [`${h.damaged} damaged ${h.damaged === 1 ? 'line' : 'lines'} thrown away: check the USB cable`] : []),
         ...(d ? [`${d} ${d === 1 ? 'change is' : 'changes are'} not on the board yet`] : [])
       ]; // prettier-ignore
       if (!sk.usable) return { state: 'warn', text: 'Update SlotForge Rally', short: 'too new', silent: true, health };
@@ -369,6 +378,15 @@ const RallyBoardLib = (function (root: any) {
           short: 'safe state',
           health: ['Power off, reds on: it did not hear the app', ...health]
         };
+      if (u.link.noisy.size) {
+        const at = [...u.link.noisy as Set<string>].map(k => `input ${k.replace(/^(\d) (.*)$/, (_, n, r) => `${n}, ${K.IN_ROLES.find((x: { key: string; label: string }) => x.key === r)?.label || r}`)}`); // prettier-ignore
+        return {
+          state: 'warn',
+          text: 'A sensor keeps switching',
+          short: 'noisy sensor',
+          health: [`Check the wire and the light: ${at.join(' · ')}`, ...health]
+        };
+      }
       if (sk.state === 'older') return { state: 'warn', text: 'Older sketch', short: 'older sketch', health };
       return { state: 'ok', text: 'Connected', short: h.replyMs === null ? 'connected' : `${Math.max(1, Math.round(h.replyMs))} ms`, health }; // prettier-ignore
     }
@@ -490,7 +508,8 @@ const RallyBoardLib = (function (root: any) {
         hint(h: SF.RallyBoardHint) {
           if (h.stage !== undefined && h.stage !== n) return;
           if (h.kind === 'runLost' || h.kind === 'checkRun' || h.kind === 'countdownLost') note('missed', h.text + '.');
-          else if (h.kind === 'safe') note('info', h.text + '.');
+          else if (h.kind === 'safe' || h.kind === 'quiet') note('info', h.text + '.');
+          else if (h.kind === 'noisy') note('missed', h.text + '.');
           else if (h.kind === 'refused') note('info', `${nameOf(id)}: ${h.text}.`);
           changed();
         }

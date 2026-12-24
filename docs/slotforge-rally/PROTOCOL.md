@@ -1,6 +1,6 @@
 # SlotForge Rally board: the serial protocol (SFRALLY, version 1)
 
-The protocol between SlotForge Rally and an Arduino Mega 2560, Uno R3, Nano V3 or a classic ESP32 with the sketch `firmware/SlotForgeRally` (sketch 1.0.1).
+The protocol between SlotForge Rally and an Arduino Mega 2560, Uno R3, Nano V3 or a classic ESP32 with the sketch `firmware/SlotForgeRally` (sketch 1.0.2).
 One board times several stages, one computer has several boards. The wiring is in the sketch's README.
 
 | Where | What |
@@ -18,6 +18,9 @@ One board times several stages, one computer has several boards. The wiring is i
 - USB serial, 115200 baud, 8N1. One line is printable ASCII ending in `\n`. A `\r` and other control bytes are ignored.
 - **At most 62 characters + `\n` = 63 bytes, both ways.** An AVR's serial buffer never has room for more: a longer line would wait forever going out and could
   overflow coming in. The board refuses a longer command whole (`E line too long`).
+- **The check** (sketch 1.0.2): every line of the board ends in ` *CC`, the CRC-8 (polynomial 0x07, start 0, two hexadecimal digits) of everything before the space.
+  Its text is at most 58 characters. The tables below leave the check out. The app throws a line with a wrong check away, and once it has seen one good check
+  also a line without: a lost event is asked for again (§6), and the state with `?`. Commands have no check.
 - Fields are separated by one space. Board lines start with an upper-case tag; the app ignores everything else (a boot banner, noise). The board reads
   command words, keys and role names in any case.
 - **Times are whole microseconds** of the board's clock since its reset, 64-bit. A JavaScript number holds them exactly for 285 years.
@@ -76,7 +79,7 @@ changes nothing. `name` is optional, up to 20 characters. The identity has its o
 | Line | Meaning |
 |---|---|
 | `HELLO SFRALLY <fw> <proto> <board> id=<A\|-> uid=<hex\|->` | After a reset and in answer to `?`. |
-| `CAPS <key>=<value> …` | Two lines after HELLO: `st` slots, `sp` splits per slot, `res` µs per clock step, `q` chain bits, `ev` events kept, `store`; and `f=` the features (`seq,start,cut,held,xb,finder,test,chain,name`). |
+| `CAPS <key>=<value> …` | Two lines after HELLO: `st` slots, `sp` splits per slot, `res` µs per clock step, `q` chain bits, `ev` events kept, `store`; and `f=` the features (`seq,start,cut,held,xb,finder,test,chain,name,noisy`). |
 | `NAME <text>` | The board's name, if it has one. |
 | `I ready` | The end of the hello block. Before it: a `Q` per slot with a role, `H 0 <s> <role> 1 <us>` per beam blocked now, `M 0 <s> 1 <us>` per button pressed now, and `I config empty` / `I config migrated`. Number 0 means a state, not an event. |
 | `T <us>` | The clock, every 250 ms, only when nothing waits to be sent. |
@@ -92,6 +95,7 @@ changes nothing. `name` is optional, up to 20 characters. The identity has its o
 | `MT <seq> <s> <us>` | Max time: `<us>` = RB + max + add. With `cut=1` the power is off. |
 | `Q <s> <pw> <lights> <state> <cause>` | A slot after every change (§5). |
 | `S <1\|0>` | The safe state began / ended. |
+| `N <s> <role> <1\|0>` | (sketch 1.0.2) A sensor keeps switching: 20 or more changes per 250 ms, three windows running. `0`: quiet again (a window with 5 at most). Told again after a hello. With 200 changes in one window its interrupt is taken away, so it cannot fill the edge buffer of the other beams; the loop reads the pin until it is quiet. |
 | `K <seq>` | The answer to `!`, with the number of the last event (0 = none yet). |
 | `F <pin> <0\|1> <us>` | Finder mode: a pin changed (looked at every 2 ms). |
 | `IN <s> <role> <pin\|-> <inv> <blackout> <edge>` · `OUT <s> <role> <pin\|-> <inv>` | A function. |
@@ -100,7 +104,7 @@ changes nothing. `name` is optional, up to 20 characters. The identity has its o
 | `I <text>` | `ready`, `saved`, `loaded`, `config empty`, `config migrated`, `forgotten (not saved)`, `re <seq>`, `finder off`. |
 | `E <text>` | A refused command and why, or a problem. |
 
-Errors that answer no command: `edges lost` (more edges at once than the board could store), `queue full: lines lost`, `gone <seq>` (§6). All others answer the
+Errors that answer no command: `edges lost` (more edges at once than the board could store; the board then reads its sensors again, so the next car counts), `queue full: lines lost`, `gone <seq>` (§6). All others answer the
 last command: `bad pin D99`, `D22 in use: 1 red1`, `D44 drives the chain`, `Q9 is not on the chain (O sr)`, `D13 can't be an output`,
 `bad value: x`, `bad role: x`, `bad stage: x`, `bad command: ARM`, `unknown key: x`, `unknown: X`, `too many fields`, `line too long`, `name too long`,
 `too many tests at once`, `refused: stage 2 running`, `refused: stage 2 armed`, `refused: not armed, stage 2`, `refused: safe state`,
@@ -229,9 +233,9 @@ app's own max time still does.
 
 ```
 > ?
-< HELLO SFRALLY 1.0.1 1 mega id=A uid=7F3A12C4
+< HELLO SFRALLY 1.0.2 1 mega id=A uid=7F3A12C4
 < CAPS st=4 sp=4 res=4 q=32 ev=64 store=eeprom
-< CAPS f=seq,start,cut,held,xb,finder,test,chain,name
+< CAPS f=seq,start,cut,held,xb,finder,test,chain,name,noisy
 < NAME Hall board
 < Q 1 0 0 i -
 < Q 2 0 0 i -
@@ -353,3 +357,5 @@ again as if they came in commands.
 9. **`uid`** can be set once. Another needs `FORGET ALL`.
 10. **Two cars at once** (2026-12-23): a slot for each lane, section 7. No new line in the protocol, no new sketch.
 11. **Sketch 1.0.1** (2026-12-24): `holdMs` goes up to 20000. Ten reds 3 s apart need 20 s after the fifth lamp; before, the green came up to 10 s early. The app's side of a restart, a late tick and a closed port: section 8.
+12. **Sketch 1.0.2** (2026-12-24): the check behind every line, `N` for a sensor that keeps switching, sensors read again after `edges lost` (before, the next car on
+    that beam could be missed), and on an ESP32 a 74HC595 chain that stays off until its first image is in it.

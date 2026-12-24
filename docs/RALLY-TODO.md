@@ -16,7 +16,7 @@ What is not done, or was never tried. What is done is not listed here: the histo
 
 ## Limits people may meet
 
-- **Nano and Uno**: the sketch fills 96 % and 92 % of their flash. A new function needs room first.
+- **Nano and Uno**: the sketch fills 99 % and 94 % of their flash (a Nano has about 220 bytes left). A new function needs room first.
 - **Port names**: a page cannot read which COM port a known device is on. After a start a device shows its USB numbers until its port is picked again.
 - **Two devices with the same USB chip** (a DS and a Trackmate on FTDI cables) do not connect by themselves until one of them is there: a person says which is which.
 - **The computer voice** cannot go to a speaker of its own. Sounds and recordings can.

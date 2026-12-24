@@ -15,6 +15,7 @@ const RallyBoardSimLib = (function (root: any) {
     OUT = K.OUT_KEYS,
     SEQ_N = 65535,
     TICK_US = 250000,
+    NOISE_US = 250000,
     FINDER_US = 600e6,
     BEEP_SHORT_US = 100000,
     BEEP_LONG_US = 600000,
@@ -29,6 +30,7 @@ const RallyBoardSimLib = (function (root: any) {
     lockT: number;
     xbSent: boolean;
     held: boolean;
+    edges: number;
     brkT: number;
   };
   type Slot = {
@@ -151,6 +153,8 @@ const RallyBoardSimLib = (function (root: any) {
       hist: Ev[] = [],
       seq = 0,
       safe = false,
+      noise: Record<string, { hot: number; noisy: boolean; said: boolean }> = {},
+      noiseT = 0,
       kaSeen = false,
       lastKa = 0,
       nextTick = 0,
@@ -168,7 +172,8 @@ const RallyBoardSimLib = (function (root: any) {
 
     const has = (f: string) => features.includes(f);
     const emit = (s: string) => {
-      if (s.length > K.LINE_MAX) s = s.slice(0, K.LINE_MAX);
+      if (s.length > K.TEXT_MAX) s = s.slice(0, K.TEXT_MAX);
+      if (has('noisy')) s = K.withCheck(s); // (both came with sketch 1.0.2)
       const b = Uint8Array.from(Array.from(s + '\n', c => c.charCodeAt(0)));
       subs.forEach(f => f(b));
     };
@@ -229,7 +234,8 @@ const RallyBoardSimLib = (function (root: any) {
         lockT: 0,
         xbSent: false,
         held: false,
-        brkT: now
+        brkT: now,
+        edges: 0
       };
     }
     const blockedLevel = (c: SF.RallyBoardInPin, lv: number) => (c.inv ? lv !== 0 : lv === 0);
@@ -237,6 +243,7 @@ const RallyBoardSimLib = (function (root: any) {
       const x = inputs[`${s + 1} ${r}`];
       if (!x || x.raw === lv) return;
       x.raw = lv;
+      x.edges++;
       const filt = filterUs(r);
       if (x.pend) {
         x.pend = false;
@@ -485,6 +492,7 @@ const RallyBoardSimLib = (function (root: any) {
     const idLine = () => `ID ${ident.id || '-'} ${ident.uid || '-'}`;
     const OPTS = ['glitch', 'debounce', 'held', 'safe', 'sr'] as const;
     function hello() {
+      for (const z of Object.values(noise)) z.said = false; // (the noisy sensors are named again after it)
       emit(`HELLO SFRALLY ${version} ${K.PROTO} ${board} id=${ident.id || '-'} uid=${ident.uid || '-'}`);
       emit(`CAPS st=${N} sp=4 res=${info.resUs} q=${K.Q_MAX} ev=${info.history} store=${info.store}`);
       emit(`CAPS f=${features.join(',')}`);
@@ -523,7 +531,29 @@ const RallyBoardSimLib = (function (root: any) {
     }
 
     // ---- one pass of the board's loop, at the time `now` ----
+    // the sensors that keep switching: 20 or more changes in three windows running, until one with 5 at most
+    function noiseCheck() {
+      const over = now - noiseT >= NOISE_US;
+      if (over) noiseT = now;
+      for (let s = 0; s < N; s++)
+        for (const r of IN) {
+          const k = `${s + 1} ${r}`,
+            x = inputs[k],
+            z = (noise[k] ||= { hot: 0, noisy: false, said: false });
+          if (over) {
+            const n = x ? x.edges : 0;
+            if (x) x.edges = 0;
+            z.hot = n >= 20 ? Math.min(3, z.hot + 1) : 0;
+            if (z.hot === 3) z.noisy = true;
+            else if (n <= 5) z.noisy = false;
+          }
+          if (z.noisy === z.said) continue;
+          z.said = z.noisy;
+          if (has('noisy')) emit(`N ${k} ${z.said ? 1 : 0}`);
+        }
+    }
     function poll() {
+      noiseCheck();
       for (let s = 0; s < N; s++)
         for (const r of IN) {
           const x = inputs[`${s + 1} ${r}`];
@@ -577,6 +607,7 @@ const RallyBoardSimLib = (function (root: any) {
       }
       if (finder) at(Math.min(finderEnd, info.pins.some(p => finderPin(p) && finderLvl[p] !== level(p)) ? nextFinder : Infinity));
       at(nextTick);
+      at(noiseT + NOISE_US);
       return t;
     }
     // everything due up to t, each at its own time
@@ -1072,6 +1103,8 @@ const RallyBoardSimLib = (function (root: any) {
       hist = [];
       seq = 0;
       safe = kaSeen = finder = false;
+      noise = {};
+      noiseT = 0;
       nextTick = TICK_US;
       lineBuf = '';
       lineBad = false;

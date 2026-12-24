@@ -406,6 +406,13 @@ const RallyBoardsLib = (function (root: any) {
           }
           countdownLost(u);
           return;
+        case 'noisy': {
+          const stage = stageOf(uid, m.slot),
+            name = K.IN_ROLES.find((r: { key: string; label: string }) => r.key === m.role)?.label || m.role;
+          if (stage !== null)
+            hint(m.on ? 'noisy' : 'quiet', u, m.on ? `Stage ${stage}, ${name}: this sensor keeps switching. Check its wire and the light on it` : `Stage ${stage}, ${name}: the sensor is quiet again`, { stage, role: m.role }); // prettier-ignore
+          return;
+        }
         case 'gone':
         case 'error':
           if (m.type === 'error' && !/^edges lost/.test(m.text)) {

@@ -129,7 +129,8 @@ class SqliteClient {
     return this.send(operation, args);
   }
   send(operation: string, args: unknown[]) {
-    if (operation !== 'close' && this.pending.size >= 32) return Promise.reject(Error('SQLite request queue is full.'));
+    // (the worker answers in order, so a request simply waits; the limit only stops a page that never ends asking)
+    if (operation !== 'close' && this.pending.size >= 1000) return Promise.reject(Error('SQLite request queue is full.'));
     return new Promise((resolve, reject) => {
       const id = ++this.sequence,
         job = { resolve, reject, timer: null };

@@ -21,9 +21,10 @@ const RallyLinkLib = (function (root: any) {
   type Option = SF.RallyBoardOption;
   type Feature = SF.RallyBoardFeature;
 
-  const VERSION = '1.0.1', // (the sketch this app carries: SFR_FW_VERSION; tests/rallysketch.test.ts compares them)
+  const VERSION = '1.0.2', // (the sketch this app carries: SFR_FW_VERSION; tests/rallysketch.test.ts compares them)
     PROTO = 1,
     BAUD = 115200,
+    TEXT_MAX = 58, // (a line of the board: its text, and the check behind it makes 62)
     LINE_MAX = 62, // (and the newline: 63 bytes, all an AVR's serial buffer ever has room for)
     KEEPALIVE_MS = 500,
     HOLD_MAX_MS = 20000, // (the longest wait of a START: ten reds 3 s apart on five lamps, and 5 s after the last)
@@ -148,7 +149,7 @@ const RallyLinkLib = (function (root: any) {
   // the protocol takes role names in any case; the app keeps them as written here
   const inRole = (s: unknown) => IN_KEYS.find(k => k === String(s ?? '').toLowerCase()) || null;
   const outRole = (s: unknown) => OUT_KEYS.find(k => k === String(s ?? '').toLowerCase()) || null;
-  const FEATURES: Feature[] = ['seq', 'start', 'cut', 'held', 'xb', 'finder', 'test', 'chain', 'name'];
+  const FEATURES: Feature[] = ['seq', 'start', 'cut', 'held', 'xb', 'finder', 'test', 'chain', 'name', 'noisy'];
 
   // ---- layouts ----
   const LIMITS: Record<Option, [low: number, high: number, dflt: number, zero?: boolean]> = {
@@ -436,13 +437,32 @@ const RallyLinkLib = (function (root: any) {
 
   // ---- the parser: bytes in, lines out ----
   // (skip: it begins in the middle of a line, which is no message)
-  function lineReader(skip = false) {
+  // the check behind a line of the board: the CRC-8 (polynomial 0x07, start 0) of its text
+  function crc8(s: string) {
+    let c = 0;
+    for (let i = 0; i < s.length; i++) {
+      c ^= s.charCodeAt(i);
+      for (let k = 0; k < 8; k++) c = c & 0x80 ? ((c << 1) ^ 7) & 255 : (c << 1) & 255;
+    }
+    return c;
+  }
+  const withCheck = (s: string) => s + ' *' + crc8(s).toString(16).toUpperCase().padStart(2, '0');
+  // state.checked: this board sends a check behind every line (sketch 1.0.2), so one without it is damaged too
+  function lineReader(skip = false, state = { checked: false }, damaged: (text: string) => void = () => {}) {
     let buf = '';
+    const take = (s: string, lines: string[]) => {
+      const m = / \*([0-9A-F]{2})$/.exec(s),
+        text = m ? s.slice(0, -4) : s;
+      if (m ? crc8(text) === parseInt(m[1], 16) : !state.checked) {
+        if (m) state.checked = true;
+        lines.push(text);
+      } else if (m || /^[A-Z]/.test(s)) damaged(s); // (not the boot banner of an ESP32, which is in small letters)
+    };
     return (bytes: Iterable<number> | ArrayLike<number>) => {
       const lines: string[] = [];
       for (const b of Array.from(bytes as ArrayLike<number>)) {
         if (b === 10) {
-          if (!skip) lines.push(buf);
+          if (!skip) take(buf, lines);
           skip = false;
           buf = '';
         } else if (b >= 32 && b < 127) {
@@ -554,6 +574,12 @@ const RallyLinkLib = (function (root: any) {
       }
       case 'S':
         return f[1] === '1' || f[1] === '0' ? { type: 'safe', on: f[1] === '1' } : null;
+      case 'N': {
+        const s = intOf(f[1], 1, 4);
+        return s && IN_ROLES.some(r => r.key === f[2]) && /^[01]$/.test(f[3] || '')
+          ? { type: 'noisy', slot: s, role: f[2], on: f[3] === '1' }
+          : null;
+      }
       case 'K':
         return { type: 'ack', seq };
       case 'F':
@@ -724,7 +750,8 @@ const RallyLinkLib = (function (root: any) {
     finder: 'Find the sensors needs a newer sketch',
     test: 'The outputs test needs a newer sketch',
     chain: 'No 74HC595 chain',
-    name: 'The board keeps no name'
+    name: 'The board keeps no name',
+    noisy: 'A sensor that keeps switching is not named'
   };
   function sketchState(
     v: SF.RallyBoardVersion | null,
@@ -765,7 +792,10 @@ const RallyLinkLib = (function (root: any) {
       ANSWER_MS = 1500;
     const subs = new Set<(e: SF.RallyBoardMessage) => void>(),
       clock = createClock({ ppm: o.ppm, correct: o.correctRate });
-    let read = lineReader(),
+    let line0 = { checked: false }, // (what is known of the lines of this connection)
+      damagedAt = 0, // (a damaged line came: the board says its state once more)
+      askedAt = -Infinity,
+      read = lineReader(false, line0, onDamaged),
       sender: ((b: Uint8Array) => void) | null = null,
       guard = false,
       openedAt = 0,
@@ -796,6 +826,8 @@ const RallyLinkLib = (function (root: any) {
       safe: false,
       slots: [] as (SF.RallyBoardState | undefined)[], // slots[0] = slot 1, as the board last said
       held: new Set<string>(), // '2 start': a car stands on this beam
+      noisy: new Set<string>(), // '2 start': this sensor keeps switching
+      damaged: 0, // (lines that did not arrive whole)
       layout: null as Layout | null, // the last dump
       errors: 0,
       passes: 0,
@@ -833,8 +865,11 @@ const RallyLinkLib = (function (root: any) {
         L.lastDataAt = 0;
         held = [];
         asked = [];
-        read = lineReader();
+        line0 = { checked: false };
+        damagedAt = 0;
+        read = lineReader(false, line0, onDamaged);
         if (!on) {
+          L.noisy.clear();
           // (the numbers stay: a board that did not restart, an ESP32, sends what was missed. Its first tick tells)
           if (seqKnown) unsure = unsure ? { ...unsure, wait: [] } : { lost: busySlots(), wait: [], tick: lastTick, at: lastTickAt };
           gap = null;
@@ -867,7 +902,8 @@ const RallyLinkLib = (function (root: any) {
       },
       // the port lost bytes: what is left of the line before and of the one after is no line together. The numbers tell which events are missing
       broken() {
-        read = lineReader(true);
+        read = lineReader(true, line0, onDamaged);
+        damagedAt = clockNow() || 1;
       },
       send,
       feed,
@@ -887,6 +923,13 @@ const RallyLinkLib = (function (root: any) {
           /* a listener problem never stops the stream */
         }
       });
+    // a line that did not arrive whole is not believed. The numbers tell which event is missing, a question asks again by itself; the state of the stages
+    // is asked for once more (keepalive), because nothing else would tell that it changed
+    function onDamaged(text: string) {
+      L.damaged++;
+      log('(damaged) ' + text, false);
+      damagedAt = clockNow() || 1;
+    }
     const log = (text: string, out: boolean) => {
       L.lastLines.push({ at: clockNow(), out, text });
       if (L.lastLines.length > 300) L.lastLines.shift();
@@ -937,7 +980,11 @@ const RallyLinkLib = (function (root: any) {
       }
       if (job && t - job.at > ANSWER_MS) finishJob({ ok: false, text: 'no answer' });
       if (L.version && L.sketch().usable) send(C.keepalive());
-      else if (!L.version && !L.otherSketch && !asked.some(a => t - a < 1000)) send(C.hello());
+      if (damagedAt && L.ready && !job && !gap && t - askedAt > 5000) {
+        damagedAt = 0;
+        askedAt = t;
+        send(C.hello());
+      } else if (!L.version && !L.otherSketch && !asked.some(a => t - a < 1000)) send(C.hello());
     }
 
     // ---- questions with an answer: one at a time, so the board's 64-byte buffer never runs over while it prints ----
@@ -1031,6 +1078,7 @@ const RallyLinkLib = (function (root: any) {
         silentMs: L.connected && L.lastDataAt ? t - L.lastDataAt : null,
         replyMs: L.replyMs,
         errors: L.errors,
+        damaged: L.damaged,
         ppm: clock.known() ? clock.ppm() : null,
         ppmSure: clock.sure(),
         clockKnown: clock.known()
@@ -1059,6 +1107,7 @@ const RallyLinkLib = (function (root: any) {
       gap = null;
       if (!keepSlots) L.slots = []; // (the hello block after a new connection has told them already)
       L.held.clear();
+      L.noisy.clear();
       L.safe = false;
       emit({ type: 'restart', boot: L.boot, lost });
     }
@@ -1190,6 +1239,7 @@ const RallyLinkLib = (function (root: any) {
             restarted();
           }
           ticksSinceHello = 0;
+          L.noisy.clear(); // (they are named again after it)
           L.version = m.version;
           L.otherSketch = null;
           L.caps = {};
@@ -1226,6 +1276,13 @@ const RallyLinkLib = (function (root: any) {
           L.safe = m.on;
           emit(m);
           return;
+        case 'noisy': {
+          const k = m.slot + ' ' + m.role;
+          if (m.on) L.noisy.add(k);
+          else L.noisy.delete(k);
+          emit(m);
+          return;
+        }
         case 'ack':
           if (pingAt) L.replyMs = arrival - pingAt;
           pingAt = 0;
@@ -1345,6 +1402,8 @@ const RallyLinkLib = (function (root: any) {
     PROTO,
     BAUD,
     LINE_MAX,
+    TEXT_MAX,
+    withCheck,
     KEEPALIVE_MS,
     TICK_MS,
     BOARDS,

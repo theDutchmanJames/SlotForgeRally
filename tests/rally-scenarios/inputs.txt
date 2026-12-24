@@ -110,7 +110,7 @@ pin B1 0
 +10ms
 < X 4 1 start 2252000
 > ?
-< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.2 1 $BRD id=- uid=-
 < CAPS * * * * * *
 < CAPS *
 < Q 1 0 0 i -
@@ -186,7 +186,7 @@ reboot
 <...
 +10ms
 > ?
-< HELLO SFRALLY 1.0.1 1 $BRD id=- uid=-
+< HELLO SFRALLY 1.0.2 1 $BRD id=- uid=-
 < CAPS * * * * * *
 < CAPS *
 < Q 1 0 0 i -
@@ -196,3 +196,569 @@ reboot
 pin B1 1
 +1ms
 < H 1 1 start 0 10000
+
+== a sensor that keeps switching is named after HELLO, and told when it is quiet; spikes only, so no pass
+<...
+>> IN 1 start $B1
++1ms
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+pin B1 0
++100us
+pin B1 1
++10ms
+<...
+> ?
+< HELLO SFRALLY 1.0.2 1 $BRD id=- uid=-
+< CAPS * * * * * *
+< CAPS *
+< Q 1 - 0 i -
+< I config empty
+< I ready
+< N 1 start 1
++800ms
+< N 1 start 0
++2s

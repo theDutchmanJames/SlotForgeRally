@@ -370,7 +370,8 @@ const RallyBoardUiLib = (function (root: any) {
     held: 'telling that a car stands on a beam',
     xb: 'the double-pulse hint',
     finder: 'finding the sensors',
-    test: 'the outputs test'
+    test: 'the outputs test',
+    noisy: 'naming a sensor that keeps switching'
   };
   function sketchHtml(v: View, s: { version: string; zip(b: Kind): string; size(b: Kind): number; runs: Partial<Record<Kind, string>> }) {
     const k = v.sketch,

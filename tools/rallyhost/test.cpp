@@ -50,6 +50,7 @@ static const int MAXLINES = 400;
 static char g_lines[MAXLINES][72];
 static int g_nlines, g_ticks;
 static unsigned g_longest;
+static int g_badChecks = 0;       // lines without the right check behind them
 static Core g_core;
 
 static uint8_t fRead(uint8_t p) { return g_mode[p] == HWM_OUT ? g_out[p] : g_in[p]; }
@@ -61,6 +62,15 @@ static void fMode(uint8_t p, uint8_t m) {
 static void fPrint(const char* s) {
   unsigned n = (unsigned)strlen(s);
   if (n > g_longest) g_longest = n;
+  // the check behind the line: verified here, and left out of what the tests see
+  static char t[72];
+  uint8_t c = 0;
+  if (n < 4 || n > 70) { g_badChecks++; return; }
+  for (unsigned i = 0; i < n - 4; i++) for (int k = (c ^= (uint8_t)s[i], 0); k < 8; k++) c = (uint8_t)((c & 0x80) ? (c << 1) ^ 7 : c << 1);
+  if (s[n - 4] != ' ' || s[n - 3] != '*' || s[n - 2] != "0123456789ABCDEF"[c >> 4] || s[n - 1] != "0123456789ABCDEF"[c & 15]) { if (!g_badChecks++) { out("first bad check: "); out(s); out("\n"); } }
+  strcpy(t, s);
+  t[n - 4] = 0;
+  s = t;
   if (s[0] == 'T' && s[1] == ' ') { g_ticks++; return; }
   if (g_nlines < MAXLINES) { strncpy(g_lines[g_nlines], s, 71); g_lines[g_nlines][71] = 0; g_nlines++; }
 }
@@ -239,7 +249,7 @@ int main() {
   memcpy(good, g_cfg, sizeof(good));
   boot(true);
   check("a saved configuration comes back", g_core.config().heldMs == 400 && g_core.config().slot[0].in[IN_START].pin == pinOf(T_BEAM) && !has("I config empty"));
-  check("the identity comes back", has("NAME Hall board") && !strncmp(g_lines[0], "HELLO SFRALLY 1.0.1 1 " SFR_BOARD_NAME " id=A uid=7F3A12C4", 60));
+  check("the identity comes back", has("NAME Hall board") && !strncmp(g_lines[0], "HELLO SFRALLY 1.0.2 1 " SFR_BOARD_NAME " id=A uid=7F3A12C4", 60));
   for (int k = 0; k < 5; k++) {
     memcpy(g_cfg, good, sizeof(good));
     if (k == 0) g_cfg[0] ^= 1;
@@ -344,7 +354,7 @@ int main() {
   quiet("O glitch 0");
   for (long i = 0; i < 65536; i++) {
     uint8_t p = pinOf(T_BEAM);
-    g_now += 100;
+    g_now += 3000;  // (faster would be a flood, and take the pin's interrupt away)
     g_core.onEdge(p, 0, g_now);
     g_core.onEdge(p, 1, g_now + 10);
     if ((i & 3) == 3) look(0);
@@ -354,7 +364,7 @@ int main() {
   check("event 65536 is number 1", g_core.lastSeq() == 1);
   g_nlines = 0;
   send("RE 65534");
-  check("RE over the wrap", g_nlines == 4 && has("X 65534 1 start 6553400") && has("X 65535 1 start 6553500") && has("X 1 1 start 6553600") && has("I re 1"));
+  check("RE over the wrap", g_nlines == 4 && has("X 65534 1 start 196602000") && has("X 65535 1 start 196605000") && has("X 1 1 start 196608000") && has("I re 1"));
 
   // ---- the 64-bit clock of an AVR ----
   {
@@ -374,6 +384,90 @@ int main() {
   settle();
   check("a full edge ring is told", has("E edges lost"));
 
+  // ---- edges are lost: the pins are read again, so the next car still counts ----
+  {
+    uint8_t p = pinOf(T_BEAM);
+    boot(false);
+    quiet("IN 1 start " T_BEAM);
+    run(1000000);
+    setIn(p, 0);
+    run(20000);
+    g_nlines = 0;
+    g_in[p] = 1;  // (the beam is clear again, and that edge is lost)
+    g_core.captureLost();
+    run(300000);
+    check("a lost 'clear' leaves no car on the beam", !has("H 2 1 start 1 1000000"));
+    setIn(p, 0);
+    run(20000);
+    check("the car after a lost edge counts", has("X 2 1 start 1320000"));
+    setIn(p, 1);
+    run(300000);
+    // an edge that was still in the buffer when the pins were read is not older than that reading
+    g_nlines = 0;
+    uint64_t before = g_now;
+    run(1000);
+    g_core.captureLost();
+    settle();
+    uint64_t at = g_now;
+    g_core.onEdge(p, 0, before);
+    g_in[p] = 0;
+    run(20000);
+    char want[40], num[24];
+    fmtU64(at, num);
+    strcpy(want, "X 3 1 start ");
+    strcat(want, num);
+    check("an edge from before the reading gets the time of the reading", has(want), want);
+    setIn(p, 1);
+  }
+
+  // ---- a sensor that keeps switching ----
+  {
+    uint8_t p = pinOf(T_BEAM), q = pinOf(T_BEAM2);
+    boot(false);
+    quiet("IN 1 start " T_BEAM);
+    quiet("IN 1 finish " T_BEAM2);
+    run(300000);
+    // a ragged pass: 24 changes, over two windows at most
+    for (int i = 0; i < 24; i++) { setIn(p, (uint8_t)(i & 1)); run(400); }
+    run(1000000);
+    check("one ragged pass is no noisy sensor", !has("N 1 start 1"));
+    for (int i = 0; i < 100; i++) { setIn(p, (uint8_t)(i & 1)); run(10000); }
+    check("a sensor that keeps switching is named, once", has("N 1 start 1") && !has("N 1 start 0"));
+    check("...and keeps its interrupt", g_cap[p] == 1);
+    g_nlines = 0;
+    send("?");
+    run(1000);
+    check("...and is named again after HELLO", has("N 1 start 1"));
+    run(600000);
+    check("quiet again is told", has("N 1 start 0"));
+    // a flood: the interrupt goes, the loop reads the pin, the other beam goes on
+    uint64_t t = g_now;
+    for (int i = 0; i < 400 && g_cap[p]; i++) { t += 20; g_core.onEdge(p, (uint8_t)(i & 1), t); }
+    check("a flood takes the interrupt away before the loop comes round", !g_cap[p]);
+    g_now = t + 1000;
+    settle();
+    check("the other beam keeps its own", g_cap[q] == 1);
+    g_nlines = 0;
+    setIn(p, 0);
+    run(20000);
+    setIn(p, 1);
+    check("without its interrupt a beam still counts", g_nlines > 0 && !strncmp(g_lines[0], "X ", 2));
+    run(700000);
+    check("quiet: its interrupt is back", g_cap[p] == 1);
+    // no room for the line: sent as soon as there is
+    g_txFree = 0;
+    send("DUMP");
+    for (int i = 0; i < 100; i++) { setIn(p, (uint8_t)(i & 1)); run(10000); }
+    g_nlines = 0;
+    g_txFree = 63;
+    for (int i = 0; i < 20; i++) { setIn(p, (uint8_t)(i & 1)); run(10000); }
+    check("a noisy sensor is told late rather than never", has("N 1 start 1"));
+    // another pin, or none: it is over
+    send("IN 1 start -");
+    run(600000);
+    check("a sensor that is taken off is quiet", has("N 1 start 0"));
+  }
+
 #if !defined(RALLY_BOARD_UNO) && !defined(RALLY_BOARD_ESP32)
   // ---- a Mega's slow pin is read in the loop ----
   boot(false);
@@ -384,6 +478,8 @@ int main() {
   run(1000);
   check("a beam on a slow pin counts", has("X 1 1 start 1000"));
 #endif
+
+  check("every line had the right check behind it", g_badChecks == 0);
 
   outNum((uint32_t)g_passes);
   out(" passed, ");

@@ -5,7 +5,7 @@ declare namespace SF {
   type RallyBoardKind = 'mega' | 'uno' | 'nano' | 'esp32';
   type RallyBoardInRole = 'start' | 'split1' | 'split2' | 'split3' | 'split4' | 'finish' | 'lap1' | 'lap2' | 'marshal';
   type RallyBoardOutRole = 'red1' | 'red2' | 'red3' | 'red4' | 'red5' | 'green' | 'amber' | 'power' | 'beep';
-  type RallyBoardFeature = 'seq' | 'start' | 'cut' | 'held' | 'xb' | 'finder' | 'test' | 'chain' | 'name';
+  type RallyBoardFeature = 'seq' | 'start' | 'cut' | 'held' | 'xb' | 'finder' | 'test' | 'chain' | 'name' | 'noisy';
   type RallyBoardOption = 'glitch' | 'debounce' | 'held' | 'safe' | 'sr';
 
   /** what a board model can do */
@@ -99,6 +99,8 @@ declare namespace SF {
     | { type: 'otherSketch'; sketch: string; fw: string }
     | { type: 'state'; state: RallyBoardState }
     | { type: 'safe'; on: boolean }
+    /** a sensor that keeps switching (a loose wire, light that flickers), or is quiet again */
+    | { type: 'noisy'; slot: number; role: RallyBoardInRole; on: boolean }
     | { type: 'layout'; layout: RallyBoardLayout }
     | { type: 'finder'; pin: string; level: number; at: number }
     /** events the board could not send again */
@@ -167,6 +169,8 @@ declare namespace SF {
       | 'held'
       | 'clear'
       | 'safe'
+      | 'noisy'
+      | 'quiet'
       | 'restart'
       | 'runLost'
       | 'checkRun'

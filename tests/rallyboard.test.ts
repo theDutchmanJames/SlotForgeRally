@@ -230,7 +230,7 @@ test('an older sketch is amber and usable; another SlotForge sketch is said in w
   await until(() => b.get('board:B')?.connected, 'the board');
   const s = b.get('board:B').status;
   assert.deepEqual([s.state, s.text, !!s.silent], ['warn', 'Older sketch', false]);
-  assert.match(s.health[0], /0\.9\.0 · app wants 1\.0\.1/);
+  assert.match(s.health[0], /0\.9\.0 · app wants 1\.0\.2/);
   await b.boards.closeAll();
   const stage: Any = {
     getInfo: () => ({ usbVendorId: 0x2341, usbProductId: 1 }),
@@ -393,7 +393,10 @@ test('a reading error of the port: it stays open, half a line is no message, and
     p.cut = false;
     await until(() => heard.some(m => m.type === 'pass' && m.role === 'lap1'), 'the crossing that was lost');
     await wait(100);
-    assert.deepEqual(heard.filter(m => ['pass', 'restart', 'hello', 'gone'].includes(m.type)).map(m => m.type), ['pass']); // prettier-ignore
+    assert.deepEqual(
+      heard.filter(m => ['pass', 'restart', 'gone'].includes(m.type)).map(m => m.type),
+      ['pass']
+    ); // (a hello may come: the state is asked for once more)
     await wait(500);
   }
   assert.deepEqual([p.opened, p.closed, link.boot, b.get('board:A').connected], [1, 0, 1, true]);
@@ -498,4 +501,21 @@ test('a cable that comes loose from a board that restarts: the run on it is told
   p.sim.beam(1, 'finish', true);
   await until(() => got.slice(n).some(x => x.role === 'finish'), 'the first event of the new start');
   await b.boards.closeAll();
+});
+
+test('a sensor that keeps switching is named: on the card of the board, until it is quiet', async () => {
+  const p = rough(A),
+    b = bench([p]);
+  await b.boards.kind.usePort(p.port, { name: 'COM3' });
+  await until(() => b.boards.layoutOf('board:A')?.slots[1].inputs.start && b.get('board:A').status.state === 'ok', 'the board');
+  const pin = b.boards.layoutOf('board:A').slots[1].inputs.start.pin;
+  for (let i = 0; i < 600 && b.get('board:A').status.short !== 'noisy sensor'; i++) {
+    for (let k = 0; k < 4; k++) p.sim.setPin(pin, k % 2); // (a timer comes every 15 ms at most here)
+    await wait(4);
+  }
+  const s = b.get('board:A').status;
+  assert.deepEqual([s.state, s.text], ['warn', 'A sensor keeps switching']);
+  assert.match(s.health[0], /^Check the wire and the light: input 2, Start$/);
+  p.sim.setPin(pin, 1);
+  await until(() => b.get('board:A').status.state === 'ok', 'quiet again');
 });

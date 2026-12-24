@@ -211,7 +211,7 @@ test('the link: hello, the features, events with both clocks', () => {
   assert.equal(r.link.version.uid, '7F3A12C4');
   assert.equal(r.link.name, 'Hall board');
   assert.ok(r.link.has('cut') && r.link.ready);
-  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.1', expects: '1.0.1', missing: [], usable: true });
+  assert.deepEqual(r.link.sketch(), { state: 'match', fw: '1.0.2', expects: '1.0.2', missing: [], usable: true });
   r.run(1000);
   r.take();
   r.sim.beam(2, 'start', true);
@@ -415,4 +415,111 @@ test('an unanswered question ends, and so does one on a closed port', async () =
   assert.deepEqual(await a, { ok: false, text: 'no answer' });
   link.setConnected(false);
   assert.deepEqual(await b, { ok: false, text: 'disconnected' });
+});
+
+test('the check behind a line: a damaged one is not believed, the event is asked for again, and the state is asked once more', () => {
+  assert.equal(K.withCheck('123456789'), '123456789 *F4'); // (the known answer of this CRC-8)
+  let now = 0,
+    hurt: ((l: string) => string) | null = null;
+  const sim = Sim.createSim({ now: () => now, board: 'mega', layout: hall() }),
+    link = K.createLink({ now: () => now }),
+    ev: any[] = [], // any: the link's messages
+    sent: string[] = [];
+  link.on((e: unknown) => ev.push(e));
+  link.setSender((b: Uint8Array) => {
+    sent.push(str(b).trim());
+    sim.write(b);
+  });
+  let raw = '';
+  sim.onData((b: Uint8Array) => {
+    raw += str(b);
+    for (let i = raw.indexOf('\n'); i >= 0; i = raw.indexOf('\n')) {
+      const l = raw.slice(0, i);
+      raw = raw.slice(i + 1);
+      assert.match(l, / \*[0-9A-F]{2}$/);
+      link.feed(bytes((hurt ? hurt(l) : l) + '\n'));
+    }
+  });
+  const run = (ms: number) => {
+    for (const end = now + ms; now < end;) {
+      now += 10;
+      sim.tick();
+      if (now % 500 === 0) link.keepalive();
+    }
+  };
+  sim.start();
+  link.setConnected(true);
+  run(1000);
+  assert.equal(link.health().damaged, 0);
+  ev.length = sent.length = 0;
+  // one digit of a time is wrong
+  let once = true;
+  hurt = l => (once && l.startsWith('X ') ? ((once = false), l.replace('1000000', '1000400')) : l);
+  sim.beam(2, 'start', true);
+  run(700);
+  assert.deepEqual(
+    ev.filter(e => e.type === 'pass').map(e => [e.seq, e.boardUs]),
+    [[1, 1000000]]
+  );
+  assert.equal(link.health().damaged, 1);
+  assert.ok(sent.includes('RE 1'));
+  // the state of a stage is wrong: thrown away, and asked for
+  run(6000);
+  once = true;
+  hurt = l => (once && /^Q 2 1/.test(l) ? ((once = false), l.replace('Q 2 1', 'Q 2 0')) : l);
+  link.send(K.C.power ? K.C.power(2, true) : 'P 2 1');
+  run(1200);
+  assert.equal(once, false);
+  assert.equal(link.slots[1].power, true);
+  assert.equal(link.boot, 1);
+  assert.ok(!ev.some(e => e.type === 'restart'));
+  // a line that lost its check
+  hurt = l => (l.startsWith('T ') ? l.replace(/ \*..$/, '') : l);
+  const before = link.health().damaged;
+  run(300);
+  assert.ok(link.health().damaged > before);
+  // the boot banner of an ESP32 is no damaged line
+  const count = link.health().damaged;
+  link.feed(bytes('ets Jul 29 2019 12:21:46\\nrst:0x1 (POWERON_RESET),boot:0x13\\n'));
+  assert.equal(link.health().damaged, count);
+});
+
+test('an older sketch sends no check, and its lines are believed', () => {
+  const link = K.createLink({ now: () => 0 }),
+    got: string[] = [];
+  link.on((e: any) => got.push(e.type)); // any: the link's messages
+  link.setSender(() => {});
+  link.setConnected(true);
+  link.feed(bytes('HELLO SFRALLY 1.0.1 1 mega id=A uid=7F3A12C4\nX 1 1 start 5000\n'));
+  assert.deepEqual(got, ['hello', 'pass']);
+  assert.equal(link.health().damaged, 0);
+});
+
+test('the link: a sensor that keeps switching, until it is quiet or the board starts again', () => {
+  const r = rig({ layout: hall() }),
+    pin = hall().slots[1].inputs.start.pin;
+  r.run(600);
+  r.take();
+  const flicker = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      r.sim.setPin(pin, i % 2);
+      r.run(10);
+    }
+  };
+  flicker(100);
+  assert.deepEqual(
+    r.take('noisy').map(e => [e.slot, e.role, e.on]),
+    [[2, 'start', true]]
+  );
+  assert.ok(r.link.noisy.has('2 start'));
+  r.run(700);
+  assert.deepEqual(
+    r.take('noisy').map(e => e.on),
+    [false]
+  );
+  assert.equal(r.link.noisy.size, 0);
+  flicker(100);
+  assert.equal(r.link.noisy.size, 1);
+  r.link.setConnected(false);
+  assert.equal(r.link.noisy.size, 0);
 });

@@ -21,7 +21,7 @@
 #include <avr/pgmspace.h>
 #endif
 
-#define SFR_FW_VERSION "1.0.1"
+#define SFR_FW_VERSION "1.0.2"
 #define SFR_PROTO_VERSION 1
 
 // (small helpers used in many places: one copy each, or the sketch would not fit a Nano's 30 KB)
@@ -69,7 +69,7 @@ static const uint8_t SR_DATA = 44, SR_CLOCK = 45, SR_LATCH = 46, SR_OE = 47, SR_
 #define SFR_BOARD_NAME "mega"
 #define SFR_CAPS1 "CAPS st=4 sp=4 res=4 q=32 ev=64 store=eeprom"
 #endif
-#define SFR_CAPS2 "CAPS f=seq,start,cut,held,xb,finder,test,chain,name"
+#define SFR_CAPS2 "CAPS f=seq,start,cut,held,xb,finder,test,chain,name,noisy"
 
 #if defined(RALLY_BOARD_ESP32)
 // a classic ESP32 (DevKit / WROOM-32): IO6-11 are the flash, 1 and 3 the USB serial port, 0 the BOOT button; 34-39 are inputs only (no pull-ups); 2, 12
@@ -110,16 +110,26 @@ SFR_NOINLINE inline uint8_t fmtU32(uint32_t v, char* out) {
   out[n] = 0;
   return n;
 }
-// a 64-bit number: 32-bit arithmetic below 2^32 (the first 71 minutes of microseconds: much cheaper on an AVR), else one 64-bit division per 9 digits
+// a 64-bit number: as a 32-bit one below 2^32 (the first 71 minutes of microseconds), else four digits at a time, divided by hand in steps of 16 bits (on an
+// AVR both smaller and quicker than a 64-bit division)
 inline uint8_t fmtU64(uint64_t v, char* out) {
-  if (v <= 0xFFFFFFFFULL) return fmtU32((uint32_t)v, out);
-  uint64_t hi = v / 1000000000ULL;
-  uint32_t lo = (uint32_t)(v - hi * 1000000000ULL), div = 100000000UL;
-  uint8_t n = fmtU64(hi, out);
-  for (uint8_t i = 0; i < 9; i++) {
-    out[n++] = (char)('0' + (lo / div) % 10);
-    div /= 10;
+  uint32_t hi = (uint32_t)(v >> 32), lo = (uint32_t)v;
+  if (!hi) return fmtU32(lo, out);
+  uint16_t w[4] = {(uint16_t)(hi >> 16), (uint16_t)hi, (uint16_t)(lo >> 16), (uint16_t)lo};
+  char t[20];
+  uint8_t at = 20, n = 0;
+  while (at) {
+    uint32_t rem = 0;
+    for (uint8_t i = 0; i < 4; i++) {
+      rem = (rem << 16) | w[i];
+      w[i] = (uint16_t)(rem / 10000);
+      rem %= 10000;
+    }
+    uint16_t r = (uint16_t)rem;
+    for (uint8_t i = 0; i < 4; i++) { t[--at] = (char)('0' + r % 10); r /= 10; }
   }
+  while (t[at] == '0') at++;
+  while (at < 20) out[n++] = t[at++];
   out[n] = 0;
   return n;
 }
@@ -135,6 +145,7 @@ SFR_NOINLINE inline bool parseU32(const char* s, uint32_t& v) {
   return true;
 }
 inline char lowerCh(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c; }
+SFR_NOINLINE inline char hexCh(uint8_t d) { return (char)(d < 10 ? '0' + d : 'A' + d - 10); }
 // exactly eight hex digits
 inline bool parseHex8(const char* s, uint32_t& v) {
   v = 0;
@@ -306,6 +317,11 @@ inline uint8_t checkByte(const uint8_t* b, uint16_t n) {
   for (uint16_t i = 0; i < n; i++) s = (uint8_t)(((s << 1) | (s >> 7)) ^ b[i]);
   return s;
 }
+// a sensor that keeps switching (a loose wire, light that flickers): its level changes are counted per window. NOISE_EDGES or more in three windows running
+// is a noisy sensor (N 1; one ragged pass can fall in two windows), until a window with NOISE_QUIET at most (N 0). NOISE_FLOOD in one window takes the
+// pin's interrupt away at once, so it cannot fill the edge buffer of the other beams; the loop reads the pin until it is quiet.
+static const uint32_t NOISE_US = 250000UL;
+static const uint8_t NOISE_EDGES = 20, NOISE_QUIET = 5, NOISE_FLOOD = 200;
 static const uint16_t GLITCH_DEFAULT = 300, GLITCH_LIMIT = 10000, SAFE_DEFAULT = 2000, SAFE_LOW = 1000, SAFE_LIMIT = 60000;
 static const uint16_t HELD_DEFAULT = 250, HELD_LOW = 50, HELD_LIMIT = 5000, BLACKOUT_DEFAULT = 20, BLACKOUT_LIMIT = 60000;
 static const uint8_t DEBOUNCE_DEFAULT = 20, DEBOUNCE_LIMIT = 200;
@@ -353,12 +369,12 @@ struct Hw {
 };
 
 // a line being built: at most 62 characters (63 bytes with the '\n': an AVR's serial buffer never has room for more, and a longer line would wait forever)
-static const uint8_t LINE_LIMIT = 62;
+static const uint8_t LINE_LIMIT = 62, TEXT_LIMIT = LINE_LIMIT - 4;  // (a line of the board: its text and the check behind it, " *CC")
 struct LineBuf {
   char b[LINE_LIMIT + 1];
   uint8_t n;
   LineBuf() : n(0) { b[0] = 0; }
-  void ch(char c) { if (n < LINE_LIMIT) { b[n++] = c; b[n] = 0; } }
+  void ch(char c) { if (n < TEXT_LIMIT) { b[n++] = c; b[n] = 0; } }
   SFR_NOINLINE void str(const char* s) { while (*s) ch(*s++); }
   SFR_NOINLINE void strP(const char* p) { for (char c = flashByte(p); c; c = flashByte(++p)) ch(c); }
   SFR_NOINLINE void str(const FlashStr* f) { strP(reinterpret_cast<const char*>(f)); }
@@ -367,7 +383,7 @@ struct LineBuf {
   SFR_NOINLINE void spNum(uint32_t v) { sp(); num(v); }
   SFR_NOINLINE void num64(uint64_t v) { char t[21]; fmtU64(v, t); str(t); }
   SFR_NOINLINE void pin(uint8_t code) { char t[7]; pinName(code, t); str(t); }
-  SFR_NOINLINE void hex8(uint32_t v) { for (int8_t i = 28; i >= 0; i = (int8_t)(i - 4)) { uint8_t d = (uint8_t)((v >> i) & 15); ch((char)(d < 10 ? '0' + d : 'A' + d - 10)); } }
+  SFR_NOINLINE void hex8(uint32_t v) { for (int8_t i = 28; i >= 0; i = (int8_t)(i - 4)) { uint8_t d = (uint8_t)((v >> i) & 15); ch(hexCh(d)); } }
 };
 
 class Core {
@@ -377,7 +393,7 @@ class Core {
   void onByte(char c);                                   // a byte from the serial port
   void onEdge(uint8_t pin, uint8_t level, uint64_t us);  // an edge an interrupt timestamped (ignored unless the pin is captured)
   void poll();                                           // every loop
-  void captureLost() { capLost = true; }                 // the interrupt buffer ran over
+  void captureLost() { capLost = resync = true; }        // the interrupt buffer ran over: poll reads the captured pins again
 
   // ---- read-only views (the host test) ----
   const Config& config() const { return C; }
@@ -387,6 +403,7 @@ class Core {
 
  private:
   enum { I_RAW = 1, I_REP = 2, I_PEND = 4, I_LOCK = 8, I_XBSENT = 16, I_HELD = 32, I_CAPT = 64 };
+  enum { N_HOT = 3, N_NOISY = 4, N_SAID = 8 };
   enum { T_FREE = 0, T_FN = 1, T_RAW = 2, T_LIGHTS = 3 };
   enum { CD_OFF = 0, CD_RUN = 1, CD_TEST = 2 };
 #if defined(RALLY_BOARD_UNO)
@@ -404,6 +421,8 @@ class Core {
   };
   struct Input {
     uint8_t st;    // I_*: RAW the pin level, REP blocked (filtered), PEND a change waiting, LOCK in its blackout, XBSENT, HELD said, CAPT by interrupt
+    uint8_t edges; // level changes in this window (255 at most)
+    uint8_t noise; // N_*: HOT how many windows running had many, NOISY, SAID the app was told
     uint32_t pendT, lockT, brkT;  // when the pending change began, the last counted pass, the last break (low 32 bits)
   };
   struct Event {   // (its number is its place: the ring holds the last events without gaps)
@@ -455,9 +474,11 @@ class Core {
   Event hist[SFR_HIST];
   uint16_t seq, histN;               // the last event's number; how many the ring holds
   uint16_t histAt;                   // where the next one goes
-  bool safe, kaSeen, finder, capLost, outLost, cfgEmpty, cfgMigrated, reOn;
+  bool safe, kaSeen, finder, capLost, resync, outLost, cfgEmpty, cfgMigrated, reOn;
   uint16_t reAt, reEnd;
   uint64_t clock;                    // the 64-bit time now (readNow). Everything else counts in its low 32 bits: no span in here is longer than 71 minutes
+  uint32_t syncAt;                   // when the loop last read captured pins: an edge still in the buffer is not taken for older than that
+  uint32_t noiseT;                   // when the window of the noisy sensors began
   uint32_t lastKa, nextTick, nextFinder, finderEnd;
   char line[LINE_LIMIT + 1];
   uint8_t lineLen;
@@ -504,6 +525,7 @@ class Core {
   void emitId();
   void emitOption(uint8_t k);
   SFR_NOINLINE void flush();
+  SFR_NOINLINE bool sendLine(char* b, uint8_t n);
 
   void readIdentity(Identity& r);
   void saveIdentity(const char* name);
@@ -513,8 +535,10 @@ class Core {
   void detach(uint8_t fn);
   void attachAll(uint32_t now);
   void detachAll();
+  SFR_NOINLINE void readCaptured(uint8_t fn) { inputLevel(fn, hw->readPin(fnPin(fn)) ? 1 : 0, syncAt); }
+  void noiseWindow(uint8_t i, uint8_t p);
   void freePins();
-  void inputLevel(uint8_t i, uint8_t lv, uint32_t t);
+  SFR_NOINLINE void inputLevel(uint8_t i, uint8_t lv, uint32_t t);
   SFR_NOINLINE void confirm(uint8_t i, uint32_t t);
   bool beforeGo(const Slot& x, uint32_t t) const;
   void jumpCheck(uint8_t s, uint8_t role, bool blocked, uint32_t t);
@@ -667,6 +691,7 @@ inline void Core::attach(uint8_t fn, uint32_t now) {
   if (fn < NIN) {
     // an input: pulled up (a sensor or button that pulls the line LOW), unless inverted (active HIGH: it needs its own pull-down)
     in[fn].st = 0;
+    in[fn].edges = 0;
     pinFn[code] = fn;
     hw->setMode(code, inv(fn) ? HWM_IN : HWM_IN_PULLUP);
     if (pinFast(code)) { hw->capture(code, 1); in[fn].st |= I_CAPT; }  // (capture first, then read: an edge in between only repeats the level read)
@@ -718,13 +743,17 @@ inline void Core::onEdge(uint8_t pin, uint8_t level, uint64_t us) {
   if (pin >= NPINS) return;
   uint8_t f = pinFn[pin];
   if (f >= NIN || !(in[f].st & I_CAPT)) return;
+  if (in[f].edges < 255) in[f].edges++;
+  // (a flood: its interrupt goes here, not in poll, which waits for the edge buffer to run empty)
+  if (in[f].edges >= NOISE_FLOOD) { hw->capture(pin, 0); in[f].st = (uint8_t)(in[f].st & ~I_CAPT); }
   if (us > clock) clock = us;
+  if ((int32_t)((uint32_t)us - syncAt) < 0) us = syncAt;
   inputLevel(f, level ? 1 : 0, (uint32_t)us);
 }
 
 // input i has level lv from time t. A change counts once the level has stayed the filter time (glitch, a button: debounce; confirm() gets the time of its
 // edge); a change back sooner was a spike on a long wire, from a relay or a motor, and nothing is reported.
-inline void Core::inputLevel(uint8_t i, uint8_t lv, uint32_t t) {
+void Core::inputLevel(uint8_t i, uint8_t lv, uint32_t t) {
   Input& x = in[i];
   if (((x.st & I_RAW) ? 1 : 0) == lv) return;
   x.st ^= I_RAW;
@@ -1064,15 +1093,30 @@ inline void Core::emit(const char* s) {
   if (n + 1 > queueFree()) { outLost = true; return; }
   for (uint16_t i = 0; i <= n; i++) { outq[qHead] = i < n ? s[i] : '\n'; qHead = (uint16_t)((qHead + 1) % OUTQ); }
 }
+// a line with the check behind it: the CRC-8 (polynomial 0x07, start 0) of its text. A line that was damaged on its way is thrown away by the app, not
+// believed. b has room for the check; false: the serial port has no room now
+bool Core::sendLine(char* b, uint8_t n) {
+  if (hw->txFree() < n + 5) return false;
+  uint8_t c = 0;
+  for (uint8_t k = 0; k < n; k++) {
+    c ^= (uint8_t)b[k];
+    for (uint8_t m = 0; m < 8; m++) c = (uint8_t)((c & 0x80) ? (c << 1) ^ 7 : c << 1);
+  }
+  b[n++] = ' ';
+  b[n++] = '*';
+  b[n++] = hexCh((uint8_t)(c >> 4));
+  b[n++] = hexCh((uint8_t)(c & 15));
+  b[n] = 0;
+  hw->printLine(b);
+  return true;
+}
 void Core::flush() {
   while (qTail != qHead) {
     char b[LINE_LIMIT + 1];
     uint8_t n = 0;
     uint16_t i = qTail;
-    while (outq[i] != '\n') { if (n < LINE_LIMIT) b[n++] = outq[i]; i = (uint16_t)((i + 1) % OUTQ); }
-    b[n] = 0;
-    if (hw->txFree() < n + 1) return;
-    hw->printLine(b);
+    while (outq[i] != '\n') { if (n < TEXT_LIMIT) b[n++] = outq[i]; i = (uint16_t)((i + 1) % OUTQ); }
+    if (!sendLine(b, n)) return;
     qTail = (uint16_t)((i + 1) % OUTQ);
   }
 }
@@ -1207,6 +1251,7 @@ void Core::helloStep() {
   while (helloAt >= 0 && queueFree() >= ROOM) {
     int16_t k = helloAt++;
     if (k == 0) {
+      for (uint8_t i = 0; i < NIN; i++) in[i].noise = (uint8_t)(in[i].noise & ~N_SAID);  // (the noisy sensors are said again after it)
       LineBuf b;
       b.str(SFR_F("HELLO SFRALLY " SFR_FW_VERSION " "));
       b.num(SFR_PROTO_VERSION);
@@ -1275,20 +1320,63 @@ void Core::tick(uint32_t now) {
   b.str(SFR_F("T "));
   readNow();
   b.num64(clock);
-  hw->printLine(b.b);
+  sendLine(b.b, b.n);
   nextTick += TICK_US;
   if ((int32_t)(now - nextTick) >= 0) nextTick = now + TICK_US;  // (late by more than a tick: no burst of catch-up ticks)
 }
 
+// a window of the noisy sensors ended: input i, on pin p (or none)
+inline void Core::noiseWindow(uint8_t i, uint8_t p) {
+  Input& x = in[i];
+  uint8_t n = x.edges;
+  x.edges = 0;
+  if (n >= NOISE_EDGES) {
+    if ((x.noise & N_HOT) < N_HOT) x.noise++;
+    if ((x.noise & N_HOT) == N_HOT) x.noise |= N_NOISY;
+    return;
+  }
+  x.noise = (uint8_t)(x.noise & ~N_HOT);
+  if (n > NOISE_QUIET) return;
+  x.noise = (uint8_t)(x.noise & ~N_NOISY);
+  if (p != NOPIN && pinFast(p) && !(x.st & I_CAPT)) {  // (quiet again: its interrupt back, then the level as it is now)
+    hw->capture(p, 1);
+    x.st |= I_CAPT;
+    syncAt = noiseT;
+    readCaptured(i);
+  }
+}
+
 inline void Core::poll() {
   uint32_t now = readNow();
+  bool lost = resync, window = (uint32_t)(now - noiseT) >= NOISE_US;
+  resync = false;
+  if (window) { noiseT = now; syncAt = now - NOISE_US; }  // (kept near: it is compared in 32 bits; every edge from before the last reading has come by now)
+  if (lost) syncAt = now;
   // the inputs (captured ones come in through onEdge)
   for (uint8_t i = 0, s = 0, r = 0; i < NIN; i++, r++) {
     if (r == NROLES) { r = 0; s++; }
     uint8_t p = C.slot[s].in[r].pin;
-    if (p == NOPIN) continue;
     Input& x = in[i];
-    if (!(x.st & I_CAPT)) inputLevel(i, hw->readPin(p) ? 1 : 0, now);
+    if (window) noiseWindow(i, p);
+    // N <s> <role> <1|0>: it keeps switching, or is quiet again; sent when there is room, never dropped and forgotten
+    if (((x.noise & N_NOISY) != 0) != ((x.noise & N_SAID) != 0) && helloAt < 0 && queueFree() >= 24) {
+      x.noise ^= N_SAID;
+      LineBuf b;
+      b.str(SFR_F("N "));
+      b.num((uint32_t)s + 1);
+      b.sp();
+      b.strP(flashPtr(&IN_NAMES[r]));
+      b.str((x.noise & N_SAID) ? SFR_F(" 1") : SFR_F(" 0"));
+      emit(b.b);
+    }
+    if (p == NOPIN) continue;
+    // (edges were lost: the level the core has may be wrong, and the next car's break would then look like no change)
+    if (x.st & I_CAPT) { if (lost) readCaptured(i); }
+    else {
+      uint8_t lv = hw->readPin(p) ? 1 : 0;
+      if (lv != ((x.st & I_RAW) ? 1 : 0) && x.edges < 255) x.edges++;
+      inputLevel(i, lv, now);
+    }
     // a change still there its filter time after it began counts now (a captured pin is read again: its edge back may still be in the capture buffer)
     if ((x.st & I_PEND) && (uint32_t)(now - x.pendT) >= filterUs(i) &&
         (!(x.st & I_CAPT) || (hw->readPin(p) ? 1 : 0) == ((x.st & I_RAW) ? 1 : 0))) {

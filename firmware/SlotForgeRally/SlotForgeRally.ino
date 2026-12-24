@@ -1,5 +1,5 @@
 /*
-  SlotForge Rally board 1.0.1 (protocol SFRALLY 1) - the beams, the start lights, the power relays and the marshal buttons of slot car rally stages,
+  SlotForge Rally board 1.0.2 (protocol SFRALLY 1) - the beams, the start lights, the power relays and the marshal buttons of slot car rally stages,
   driven by SlotForge Rally over USB at 115200 baud. One sketch for four boards: the board you choose in the IDE picks its file.
 
   It timestamps every edge of every beam itself (pin interrupts: 4 us on an AVR, 1 us on an ESP32), for several stages at once. It runs the start countdown,
