@@ -187,7 +187,14 @@ const api: FakeApi = {
   list: async (e: string) => JSON.parse(JSON.stringify(store[e] || [])),
   getRecord: async (e: string, id: string) => JSON.parse(JSON.stringify((store[e] || []).find(r => r.id === id) || null)),
   customFields: async (e: string) => customDefs[e] || [],
-  linkedLaps: async () => 0,
+  // (the storage answers this one: what a car drove, from the laps in the stand-in lists)
+  carStatistics: async (id: string) => {
+    const [slotcars, laps, tracks, sessions] = await Promise.all(['slotcars', 'laps', 'tracks', 'sessions'].map(e => api.list(e)));
+    return require('../car-statistics').jsonCar(
+      { data: { slotcars: [{ id, ...slotcars.find((c: SF.Slotcar) => c.id === id) }], laps, tracks, sessions } },
+      id
+    );
+  },
   add: async (e: string, item: Record<string, unknown>) => {
     const row = { ...item, id: 'L' + (store[e].length + 1) };
     store[e].push(row);
@@ -281,26 +288,9 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rally/event.js',
   'rallyrecords.js',
   'rallyforms.js',
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   'speed.js',
-  
-  'stats.js',
-  
+
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -328,7 +318,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'rows.js',
   'richtext.js',
   'canvas.js',
-  
+
   'widgetpreview.js',
   'adjustpad.js',
   'dirfolder.js',
@@ -337,7 +327,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'padui.js',
   'livegrid.js',
   'homegrid.js',
-  
+
   'report.js',
   'formui.js',
   'railform.js',
@@ -659,7 +649,15 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     let listed: string[] = [];
     api.list = async (n: string) => {
       listed.push(n);
-      return n === 'laps' ? LP : n === 'tracks' ? T : n === 'sessions' ? SS : [];
+      return n === 'laps'
+        ? LP
+        : n === 'tracks'
+          ? T
+          : n === 'sessions'
+            ? SS
+            : n === 'slotcars'
+              ? [{ id: 'c5', serviceDate: '2026-03-01T12:00:00.000Z' }]
+              : [];
     };
     api.update = async (en: string, id: string, d: Record<string, unknown>) => {
       got.push([en, id, d]);
@@ -1267,7 +1265,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("state.tab='custom'; state.customSub='layouts'");
   await run('render()');
   const lst = E('setupbox').innerHTML;
-  say('layouts list: a new layout can be made, and there is no lap-race standard to copy', lst.includes('id="newl"') && !lst.includes('Default layout'));
+  say(
+    'layouts list: a new layout can be made, and there is no lap-race standard to copy',
+    lst.includes('id="newl"') && !lst.includes('Default layout')
+  );
   // the layout that a lap-race app made -> editor
   store.layouts.push({ ...require('./oldlayout')(ctx.Widgets), id: 'OLD' });
   await run('render()');
@@ -1284,7 +1285,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   const folders = [...ed.matchAll(/data-pal="([^"]*)"( open)?/g)].map(m => m[1] + (m[2] || ''));
   say(
     'the palette has the folders of the rally, of which only Rally is open, and no lap-race widget',
-    folders.join() === 'Rally open,Clocks,Driver,Slotcar,Times and records,Places and deltas,Standings rows,Charts,Event pictures,Custom,Plugins' && !/data-add="(start|pause|fuel|tyre|heat|racelaps|wxforecast)"/.test(ed)
+    folders.join() ===
+      'Rally open,Clocks,Driver,Slotcar,Times and records,Places and deltas,Standings rows,Charts,Event pictures,Custom,Plugins' &&
+      !/data-add="(start|pause|fuel|tyre|heat|racelaps|wxforecast)"/.test(ed)
   );
   const canvas = E('canvas').innerHTML;
   say(
@@ -2348,10 +2351,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   );
   drag(onW(2, { clientX: 600, clientY: 130 }), 0, 100); // nudge the newest copy down, which changes the step for the next one
   E('side').onclick({ target: { closest: () => ({ id: 's-dup' }) } });
-  say(
-    '...and a new step is learned when you move a copy again',
-    widgets()[3].x === 700 && widgets()[3].y === widgets()[2].y + 100
-  );
+  say('...and a new step is learned when you move a copy again', widgets()[3].x === 700 && widgets()[3].y === widgets()[2].y + 100);
   // ---- guidelines ----
   const guides = () => run<{ v: number[]; h: number[] }>('state.editing.draft.guides'),
     place = async (n: string) => {
@@ -2383,10 +2383,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   };
   run('state.editing.draft.name="Lanes"');
   await run('editorSave()');
-  say(
-    'saving keeps the guidelines',
-    saveCalls.length === 1 && saveCalls[0][1].guides!.v.join() === '500'
-  );
+  say('saving keeps the guidelines', saveCalls.length === 1 && saveCalls[0][1].guides!.v.join() === '500');
   api.add = oldAdd;
   {
     const got = [];
@@ -4785,9 +4782,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     E('setupbox').onchange({ target: { dataset: { on: 'ambred' }, checked: false } });
     say(
       'a sound can be switched off (its box is hidden, the file stays)',
-      call('ambred').on === false &&
-        /data-on="ambred"><\/label>|data-on="ambred">/.test(h()) &&
-        !/data-on="ambred" checked/.test(h())
+      call('ambred').on === false && /data-on="ambred"><\/label>|data-on="ambred">/.test(h()) && !/data-on="ambred" checked/.test(h())
     );
     await E('setupbox').onclick({ target: { closest: () => ({ dataset: { openall: '1' } }) } });
     say(
@@ -5041,8 +5036,8 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'App Settings has an Import and Export tab with the kinds as chips (2.4.0, Backup Vault), an export button and an import button',
-    ['Backups and storage', 'Championships', 'Layouts and widgets', 'Races', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(
-      t => (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)
+    ['Backups and storage', 'Championships', 'Layouts and widgets', 'data-tr-kind="Stages"', 'id="tr-export"', 'id="tr-open"'].every(t =>
+      (E('settingstabs').innerHTML + E('settingsbox').innerHTML).includes(t)
     ) &&
       E('settingsbox').innerHTML.includes('Living room') &&
       E('settingsbox').innerHTML.includes('disabled')
@@ -5062,16 +5057,16 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     'the kind that is chosen stays when the page is drawn again, and it says how many are ticked',
     /class="tr-k on" data-tr-kind="Stages"[^>]*>Stages <b>1<\/b><i>1 ticked<\/i>/.test(E('settingsbox').innerHTML)
   );
-  depsResult = { layouts: [{ id: 'l9', required: false }], tracks: [{ id: 't1', required: true }] };
+  depsResult = { layouts: [{ id: 'l9' }], tracks: [{ id: 't1' }] };
   store.layouts = [{ id: 'l9', name: 'Used layout', widgets: [] }];
   E('settingsbox').onchange({ target: { checked: true, dataset: { item: 'drivers:d1' } } });
   await new Promise(r => setTimeout(r, 30));
   say(
-    'what the ticked items use is listed with a tick box each, and what a session needs cannot be unticked',
+    'what the ticked items use is listed with a tick box each',
     E('settingsbox').innerHTML.includes('Also take what these items use') &&
       E('settingsbox').innerHTML.includes('Used layout') &&
       E('settingsbox').innerHTML.includes('data-dep="layouts:l9"') &&
-      /data-dep="tracks:t1"[^>]*disabled/.test(E('settingsbox').innerHTML)
+      E('settingsbox').innerHTML.includes('data-dep="tracks:t1"')
   );
   E('settingsbox').onchange({ target: { checked: false, dataset: { dep: 'layouts:l9' } } });
   await new Promise(r => setTimeout(r, 30));
@@ -6048,13 +6043,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
           1,
           ['firstRallied', 'rearAxleMm', 'rtr', 'motorInline', 'noMagnet', 'setups']
         ],
-        [
-          'technical',
-          'Technical details',
-          'Motor, tyres, gearing and weight',
-          1,
-          ['motor', 'tyres', 'gearing', 'weight']
-        ],
+        ['technical', 'Technical details', 'Motor, tyres, gearing and weight', 1, ['motor', 'tyres', 'gearing', 'weight']],
         ['pictures', 'Pictures', 'The main picture, and more pictures of the chassis and parts', 0, ['picture', 'extraPictures']],
         [
           'stats',
@@ -6983,7 +6972,9 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   run("editorAdd('teampicture')");
   say(
     'Team Picture widget: the picture position and zoom with a team preview, and no team of its own to choose',
-    E('side').innerHTML.includes('data-frame="frame"') && E('side').innerHTML.includes('data:image/png;base64,AA') && !E('side').innerHTML.includes('data-opt="team"')
+    E('side').innerHTML.includes('data-frame="frame"') &&
+      E('side').innerHTML.includes('data:image/png;base64,AA') &&
+      !E('side').innerHTML.includes('data-opt="team"')
   );
   run('state.editing.teams = []');
   E('side').innerHTML = run('sideHtml()');
@@ -7035,8 +7026,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   await run('render()');
   say(
     'layout list (2.4.0: cards) shows the note on the card of the layout ',
-    E('setupbox').innerHTML.includes('class="card lcard"') &&
-      E('setupbox').innerHTML.includes('For the 4 lane track')
+    E('setupbox').innerHTML.includes('class="card lcard"') && E('setupbox').innerHTML.includes('For the 4 lane track')
   );
   // ---- batch G: track length calculator and car picture gallery ----
   run("state.tab='database'; state.sub='tracks'");
@@ -8090,7 +8080,11 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     const g = () => E('settingsbox').innerHTML;
     say(
       'the page has the steps of a time penalty and of championship points, with the standard values, and none of the pads of the lap race',
-      g().includes('id="pad-time"') && g().includes('value="5, 10, 30"') && g().includes('id="pad-champ"') && g().includes('value="1, 2, 5"') && (g().match(/data-padlist=/g) || []).length === 2
+      g().includes('id="pad-time"') &&
+        g().includes('value="5, 10, 30"') &&
+        g().includes('id="pad-champ"') &&
+        g().includes('value="1, 2, 5"') &&
+        (g().match(/data-padlist=/g) || []).length === 2
     );
     const calls0 = calls.length;
     E('settingsbox').onchange({ target: { closest: () => ({ dataset: { padlist: 'time' }, value: '30, 5, 10, 10, x, 2.5' }) } });
@@ -8420,7 +8414,10 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
   E('is-name').oninput({ target: { value: 'My tank' } });
   const nI = calls.length;
   await E('is-save').onclick();
-  const addI = calls.slice(nI).find(c => c[0] === 'update' && c[1] === 'imagesets')?.slice(1);
+  const addI = calls
+    .slice(nI)
+    .find(c => c[0] === 'update' && c[1] === 'imagesets')
+    ?.slice(1);
   say(
     'saving stores the set',
     addI &&
@@ -8560,9 +8557,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
       'with two different widgets selected no widget settings are shown (as for any two different widgets)',
       !E('side').innerHTML.includes('data-opt="decimals"')
     );
-    run(
-      'state.editing.draft.widgets.splice(-2); state.editing.sel=[]'
-    );
+    run('state.editing.draft.widgets.splice(-2); state.editing.sel=[]');
   }
   // ---- Customization > Image Settings: saving a Start lights grid ----
   {
@@ -9740,8 +9735,7 @@ const say: (m: string, c: unknown, detail?: unknown) => void = (m, c) => {
     await E('setupbox').onchange({ target: { dataset: { slot: '3' }, files: [{}] } });
     say(
       '...a picture added for avatar 3 is kept under "3"',
-      run('imgEd.draft.images["3"]') === 'data:pic' &&
-        (html().match(/data-clear=/g) || []).length === 1
+      run('imgEd.draft.images["3"]') === 'data:pic' && (html().match(/data-clear=/g) || []).length === 1
     );
     E('is-name').oninput({ target: { value: 'Club drivers' } });
     const nAv = calls.length;

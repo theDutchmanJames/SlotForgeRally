@@ -106,17 +106,9 @@ declare namespace SF {
     code?: string;
     details?: unknown;
   }
-  // ---- the history reads (history-read.ts, setup-history-read.ts, sqlite-history.ts) ----
   /** the Database as the JSON reads use it: its data (db.ts Database) */
   interface JsonDatabaseHandle {
     data: DatabaseFile;
-  }
-  /** where a page of the history continues (history-read.ts page: next; options() checks the one a page asks for) */
-  interface HistoryCursor {
-    pool: string;
-    section: string;
-    revision: string;
-    offset: number;
   }
   // ---- sqlite-client.ts: the SQLite worker's client ----
   /** a request waiting for the SQLite worker's answer (sqlite-client.ts send) */
@@ -278,20 +270,16 @@ declare namespace SF {
     /** when it last drove (ms) */
     last: number | null;
     sessions: string[];
-    deslots: number;
-    tracks: CarTrackPart[];
     /** the number of races (merge) */
     sessionCount?: number;
   }
-  /** a car's laps on one track (car-statistics.ts contribution) */
-  interface CarTrackPart {
-    trackId: string | undefined;
-    /** the ordinal of its first lap there */
-    first: number;
-    laps: number;
-    best: number;
-    total: number;
-    count: number;
+  /** what a car drove, for its form and its card (car-statistics.ts details) */
+  interface CarDriven {
+    mileage: { laps: number; distance: number | null };
+    mileageSince: { laps: number; distance: number | null };
+    /** an ISO date, or '' */
+    lastDriven: string;
+    sessions: number;
   }
   // ---- perfstats.ts: the Performance line ----
   /** what the performance collector is given (main.ts: Electron's app and screen, os, process, the storage; the tests give their own) */

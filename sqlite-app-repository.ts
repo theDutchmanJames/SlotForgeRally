@@ -5,10 +5,9 @@ const Repository = require('./sqlite-repository');
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 // Renderer-facing results with the worker's typed mutation/receipt contracts.
 class SqliteAppRepository extends SqliteCompatibilityReads {
-  constructor(client: unknown, { afterSession = async () => {} }: { afterSession?: () => Promise<void> } = {}) {
+  constructor(client: unknown) {
     super(client);
     this.commands = new Repository(client);
-    this.afterSession = afterSession;
     this.tail = Promise.resolve();
     this.pending = 0;
     this.stopping = false;
@@ -67,22 +66,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
       commandId = randomUUID();
     return this.queue(async () => {
       const expectedRevision = await this.version(entity, id);
-      if (entity === 'sessions') {
-        const keys = Object.keys(patch);
-        if (Object.hasOwn(patch, 'standings') && keys.every(k => ['standings', 'correction', 'champ'].includes(k)))
-          // (2.4.0: a result corrected after it was saved; its championship tag stays as it is)
-          await this.commands.execute(commandId, 'correctResult', {
-            sessionId: id,
-            standings: patch.standings,
-            correction: patch.correction || [],
-            expectedRevision
-          });
-        else if (keys.length !== 1 || !Object.hasOwn(patch, 'champ'))
-          throw Error('Only championship awards and corrections may be edited on a saved session.');
-        else await this.commands.awards([{ sessionId: id, champ: patch.champ, expectedRevision }], { commandId });
-      } else if (entity === 'laps')
-        await this.commands.execute(commandId, 'setLapEligibility', { lapId: id, flags: patch, expectedRevision });
-      else await this.commands.update(entity, id, patch, { commandId, expectedRevision });
+      await this.commands.update(entity, id, patch, { commandId, expectedRevision });
       return this.get(entity, id);
     });
   }
@@ -103,19 +87,6 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
         expectedFromRevision: from.revision,
         expectedIntoRevision: into.revision
       });
-    });
-  }
-  removeSession(id: string) {
-    return this.remove('sessions', id);
-  }
-  saveSession(value: SF.NewSession, rows: SF.NewLap[]) {
-    const session = json(value),
-      laps = json(rows),
-      commandId = randomUUID();
-    return this.queue(async () => {
-      const id = (await this.commands.saveSession(session, laps, { commandId })).sessionId;
-      await this.afterSession();
-      return id;
     });
   }
   addCustomField(entity: string, value: SF.CustomFieldDef) {
@@ -146,19 +117,7 @@ class SqliteAppRepository extends SqliteCompatibilityReads {
     });
   }
 }
-for (const name of [
-  'editorRead',
-  'referencePage',
-  'referenceDetails',
-  'historyReferences',
-  'historyKnown',
-  'historyPage',
-  'historySession',
-  'carStatistics',
-  'driverProgress',
-  'catalogue',
-  'cataloguePicture'
-])
+for (const name of ['editorRead', 'referencePage', 'referenceDetails', 'carStatistics', 'catalogue', 'cataloguePicture'])
   SqliteAppRepository.prototype[name] = function (...args: unknown[]) {
     return this.client[name](...args);
   };

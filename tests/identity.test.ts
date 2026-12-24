@@ -11,9 +11,7 @@ const ALLOWED = new Set([
   'transfer.ts',
   'sqlite-bulk.ts',
   'sqlite-store.ts',
-  'history-read.ts',
   'sqlite-catalogue.ts',
-  'sqlite-history.ts',
   'sqlite-working.ts'
 ]);
 const files = (dir: string): string[] =>

@@ -18,13 +18,14 @@ test('application write adapter preserves editor return shapes, custom fields, m
  await r.lifecycle.updateSettings({theme:'light'});await r.lifecycle.shutdown();
  const reopened=await Runtime.open(profile);try{assert.equal(reopened.lifecycle.settings().theme,'light');assert.equal((await reopened.records.get('drivers',row.id)).avatar,'data:image/png;base64,YWJj');await reopened.records.removeCustomField('drivers',field.id);assert.equal((await reopened.records.get('drivers',row.id)).custom[field.id],undefined);await reopened.records.remove('drivers',row.id);assert.equal(await reopened.records.get('drivers',row.id),null);}finally{await reopened.lifecycle.shutdown();}
 });
-test('sessions, lap exclusions, championship awards and removal use domain commands',async (t: import('node:test').TestContext)=>{
- const {runtime:r}=await fixture(t),car=await r.records.add('slotcars',{model:'Car'}),session=await r.records.saveSession({date:'2026-11-03',setupName:'Race',standings:[]},[{carId:car.id,driverId:'old',trackId:'t',time:1000,valid:true}]);
- assert.equal(typeof session,'string');const lap=(await r.records.list('laps'))[0];assert.equal((await r.records.update('laps',lap.id,{noTrackRecord:true})).noTrackRecord,true);
- await assert.rejects(r.records.update('laps',lap.id,{time:20}),/eligibility/);
- assert.deepEqual((await r.records.update('sessions',session,{champ:{id:'champ',awarded:true}})).champ,{id:'champ',awarded:true});
- await assert.rejects(r.records.update('sessions',session,{date:'bad'}),/championship/);assert.equal((await r.records.get('slotcars',car.id)).lapsDriven,1);
- await r.records.removeSession(session);assert.equal((await r.records.list('laps')).length,0);assert.equal((await r.records.get('slotcars',car.id)).lapsDriven,0);
+test('the races and laps of an older version are read by nobody and stay in the file when their driver, car and stage go',async (t: import('node:test').TestContext)=>{
+ const {runtime:r,profile}=await fixture(t,(db: SqliteAppDb)=>{db.data.drivers=[{id:'d',name:'Driver'}];db.data.slotcars=[{id:'c',model:'Car'}];db.data.tracks=[{id:'t',name:'Track',length:10}];
+  db.data.sessions=[{id:'old',trackId:'t',date:'2026-10-01',standings:[{driverId:'d',carId:'c'}]}];db.data.laps=[{id:'l',sessionId:'old',driverId:'d',carId:'c',trackId:'t',time:1500}];});
+ for(const [kind,id] of [['sessions','old'],['laps','l']]){await assert.rejects(r.records.update(kind,id,{time:20}),/supported record type/);await assert.rejects(r.records.remove(kind,id),/supported record type/);await assert.rejects(r.records.add(kind,{}),/supported record type/);}
+ for(const [kind,id] of [['drivers','d'],['slotcars','c'],['tracks','t']])await r.records.remove(kind,id);
+ await r.lifecycle.shutdown();
+ const db=new (require('node:sqlite').DatabaseSync)(path.join(profile,'working','working.sqlite'));
+ try{assert.deepEqual(db.prepare("SELECT entity,id FROM records WHERE entity IN ('sessions','laps') ORDER BY entity").all().map((x: { entity: string; id: string })=>x.entity+' '+x.id),['laps l','sessions old']);}finally{db.close();}
 });
 test('runtime shutdown drains accepted editor writes and refuses new ones',async (t: import('node:test').TestContext)=>{
  const {runtime:r,profile}=await fixture(t);const saves=Array.from({length:12},(_,i)=>r.records.add('tracks',{name:'Track '+i,lanes:2}));const stop=r.lifecycle.shutdown();await assert.rejects(r.records.add('tracks',{name:'Late'}),/shutting down/);await Promise.all([...saves,stop]);
@@ -37,13 +38,3 @@ test('test profile selection refuses normal data, unmarked, packaged and invalid
  assert.throws(()=>Runtime.validateProfile(dir,path.join(dir,'normal')),/ENOENT/);
  await r.lifecycle.shutdown();fs.writeFileSync(path.join(profile,'working','working.sqlite'),'bad database');await assert.rejects(Runtime.open(profile));assert.equal(fs.readFileSync(path.join(profile,'working','working.sqlite'),'utf8'),'bad database');
 });
-
-
-test('orphan lap exclusions are durable and rejected writes do not poison the application queue',async (t: import('node:test').TestContext)=>{
- const {runtime:r,profile}=await fixture(t,(db: SqliteAppDb)=>{db.data.laps=[{id:'orphan',time:1500,valid:true}];});
- await assert.rejects(r.records.update('laps','orphan',{noPersonalBest:'yes'}),/eligibility/);
- assert.equal((await r.records.get('laps','orphan')).noPersonalBest,undefined);
- await r.records.update('laps','orphan',{noPersonalBest:true});await r.records.add('tracks',{name:'After failure',lanes:2});await r.lifecycle.shutdown();
- const reopened=await Runtime.open(profile);try{assert.equal((await reopened.records.get('laps','orphan')).noPersonalBest,true);assert.equal((await reopened.records.list('tracks'))[0].name,'After failure');}finally{await reopened.lifecycle.shutdown();}
-});
-

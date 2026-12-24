@@ -407,14 +407,8 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
       if (pick !== 'delete') return false;
       return api.remove(e, it.id);
     }
-    let laps = 0;
-    if (s.linked !== false) for (const i of list) laps += await api.linkedLaps(e, i.id);
     const name = list.length === 1 ? `"${titleOf(e, list[0])}"` : `${list.length} ${s.plural.toLowerCase()}`;
-    const extra =
-      s.linked === false
-        ? ''
-        : '\n\nThe rallies that are final keep their results.' +
-          (laps ? ` ${laps} saved ${laps === 1 ? 'lap' : 'laps'} of lap races ${laps === 1 ? 'goes' : 'go'} with it.` : '');
+    const extra = s.linked === false ? '' : '\n\nThe rallies that are final keep their results.';
     const retire = e === 'drivers' ? '\n\nTo keep their results, choose Retire instead.' : '';
     if (!(await Dialog.confirm(`Delete ${name}?${extra}${retire}\n\nThis can't be undone.`, { ok: 'Delete', danger: true }))) return false;
     for (const i of list) await api.remove(e, i.id);
@@ -599,13 +593,12 @@ async function mountManagerPage(box: any, e: SF.Entity, again = 0): Promise<void
       if (full) openForm(e, full);
     } else if (b.dataset.del) {
       if (it.builtin) return void Dialog.alert('The Default rulebook is built in and cannot be deleted.');
-      const n = s.linked === false ? 0 : await api.linkedLaps(e, it.id);
       const extra =
         e === 'events'
           ? '\n\nThis also deletes its results: every stage run, its corrections and the records they hold.'
           : s.linked === false
             ? ''
-            : `\n\nThis also deletes ${n} saved ${n === 1 ? 'lap' : 'laps'} and the records they hold${e === 'drivers' || e === 'slotcars' ? ', and takes them out of the results of past races' : ''}.`;
+            : '\n\nThe rallies that are final keep their results.';
       if (
         !(await Dialog.confirm(`Delete "${titleOf(e, it)}"?${extra}\n\nThis can't be undone.`, {
           ok: 'Delete',

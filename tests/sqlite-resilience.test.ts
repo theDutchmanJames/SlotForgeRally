@@ -3,23 +3,25 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {migrateCopy}=require('../sqlite-migration'),{forkCopy,WorkingStore}=require('../sqlite-working'),Bulk=require('../sqlite-bulk'),Activation=require('../storage-activation');
 function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-resilience-')),source=path.join(dir,'slotforge-rally.json'),copy=path.join(dir,'copy'),work=path.join(dir,'work');
- fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Kept'}],slotcars:[{id:'c',model:'Kept',lapsDriven:0}],sessions:[],laps:[]}));
+ fs.writeFileSync(source,JSON.stringify({version:1,settings:{theme:'dark'},drivers:[{id:'d',name:'Kept'},{id:'e',name:'Other'}],teams:Array.from({length:600},(_,i)=>({id:'team'+i,name:'Team '+i,drivers:['d']})),slotcars:[{id:'c',model:'Kept',lapsDriven:0}],sessions:[],laps:[]}));
  const original=fs.readFileSync(source);migrateCopy({source,destination:copy});forkCopy(copy,work);const s=new WorkingStore(work);
  t.after(()=>{s.close();assert.deepEqual(fs.readFileSync(source),original);fs.rmSync(dir,{recursive:true,force:true});});return {dir,source,copy,work,s};
 }
+/** the drivers of every team: a merge of two drivers writes all of them */
+const teams=(s: { statement(sql: string): { all(): { id: string }[] }; get(entity: string,id: string): { value: { drivers: string[] } } })=>s.statement("SELECT id FROM records WHERE entity='teams'").all().map(r=>s.get('teams',r.id).value.drivers);
 const full=()=>Object.assign(Error('No space left on device'),{code:'ENOSPC'});
-for(const kind of ['result','settings','record'])test('real SQLITE_FULL rolls back '+kind+' and permits an exact retry',(t: import('node:test').TestContext)=>{
+for(const kind of ['cascade','settings','record'])test('real SQLITE_FULL rolls back '+kind+' and permits an exact retry',(t: import('node:test').TestContext)=>{
  const {s}=fixture(t);const snap={v:1,race:{storageRunId:'run'},eng:{v:1}};
  s.command({id:'recovery',type:'setRaceResume',expectedRevision:0,snapshot:snap});
  const big='x'.repeat(2*1024*1024);
- const cmd=kind==='result'?{id:'write',type:'finalizeSession',session:{saveKey:'run',notes:big,standings:[]},laps:[{carId:'c',time:5000,valid:true}]}:kind==='settings'?{id:'write',type:'setSettings',expectedRevision:s.revision('@meta','settings'),patch:{note:big}}:{id:'write',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:s.revision('drivers','d'),patch:{name:'Changed',notes:big}};
+ const cmd=kind==='cascade'?{id:'write',type:'mergeDrivers',fromId:'d',intoId:'e',expectedFromRevision:0,expectedIntoRevision:0}:kind==='settings'?{id:'write',type:'setSettings',expectedRevision:s.revision('@meta','settings'),patch:{note:big}}:{id:'write',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:s.revision('drivers','d'),patch:{name:'Changed',notes:big}};
  const counts=()=>s.statement('SELECT count(*) n FROM records').get().n,original=counts(),revision=s.revision('drivers','d');
  s.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const pages=s.statement('PRAGMA page_count').get().page_count;s.db.exec('PRAGMA max_page_count='+pages);
  assert.throws(()=>s.command(cmd),(e: Error & { errcode: number })=>{assert.equal(e.errcode&255,13);return true;});
- assert.equal(counts(),original);assert.equal(s.receipt('write'),null);assert.equal(s.revision('drivers','d'),revision);assert.equal(s.get('@meta','raceResume').value.race.storageRunId,'run');assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
+ assert.equal(counts(),original);assert.equal(s.receipt('write'),null);assert.equal(s.revision('drivers','d'),revision);assert.equal(s.get('@meta','raceResume').value.race.storageRunId,'run');assert.equal(teams(s).filter(d=>d[0]==='d').length,600);
  assert.equal(s.statement('PRAGMA integrity_check').get().integrity_check,'ok');assert.deepEqual(s.statement('PRAGMA foreign_key_check').all(),[]);
  s.db.exec('PRAGMA max_page_count=2147483646');const saved=s.command(cmd);assert.deepEqual(s.command(cmd),saved);
- if(kind==='result'){assert.equal(s.field('slotcars','c',['lapsDriven']).value,1);assert.equal(s.get('@meta','raceResume').value,null);}
+ if(kind==='cascade')assert.equal(teams(s).filter(d=>d[0]==='e').length,600);
 });
 for(const operation of ['writeFileSync','fsyncSync','renameSync'])test('ENOSPC during selection '+operation+' never replaces the previous marker',(t: import('node:test').TestContext)=>{
  const {dir}=fixture(t),file=path.join(dir,'selection.json');Activation.publish(file,{kept:true});
@@ -60,13 +62,12 @@ test('legacy limits reject impossible V8 strings before reading or copying input
  assert.throws(()=>Migration.migrateCopy({source,destination:path.join(dir,'too-large')}),/runtime legacy size limit/);reader.mock.restore();mock.mock.restore();assert.equal(readSource,false);
 });
 
-test('SQLITE_FULL after domain writes rolls back recovery reconciliation and counters',(t: import('node:test').TestContext)=>{
- const {s}=fixture(t);s.command({id:'recovery',type:'setRaceResume',expectedRevision:0,snapshot:{v:1,race:{storageRunId:'full-late'},eng:{v:1}}});
- const cmd={id:'late',type:'finalizeSession',session:{saveKey:'full-late',standings:[]},laps:[{carId:'c',time:5000,valid:true}]};
+test('SQLITE_FULL after domain writes rolls back the whole command',(t: import('node:test').TestContext)=>{
+ const {s}=fixture(t);const cmd={id:'late',type:'removeRecord',entity:'drivers',recordId:'d',expectedRevision:0};
  s.checkpoint=(phase: string)=>{if(phase==='domain-written'){const pages=s.statement('PRAGMA page_count').get().page_count;s.db.exec('PRAGMA max_page_count='+pages);s.db.exec('CREATE TABLE pressure(b BLOB);INSERT INTO pressure VALUES(zeroblob(2097152))');}};
  assert.throws(()=>s.command(cmd),(e: Error & { errcode: number })=>(e.errcode&255)===13);s.checkpoint=()=>{};s.db.exec('PRAGMA max_page_count=2147483646');
- assert.equal(s.receipt('late'),null);assert.equal(s.get('@meta','raceResume').value.race.storageRunId,'full-late');assert.equal(s.statement('SELECT count(*) n FROM session_finalizations').get().n,0);assert.equal(s.field('slotcars','c',['lapsDriven']).value,0);
- const id=s.command(cmd).sessionId;assert.equal(s.command(cmd).sessionId,id);assert.equal(s.field('slotcars','c',['lapsDriven']).value,1);
+ assert.equal(s.receipt('late'),null);assert.equal(s.get('drivers','d').value.name,'Kept');assert.equal(teams(s).filter(d=>d[0]==='d').length,600);
+ s.command(cmd);assert.equal(s.get('drivers','d'),null);assert.equal(teams(s).filter(d=>d.length).length,0);
 });
 
 for(const phase of ['before-publish','after-publish'])test('native restore recovers from an abrupt exit '+phase,async (t: import('node:test').TestContext)=>{

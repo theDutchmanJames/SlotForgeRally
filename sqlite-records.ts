@@ -6,9 +6,8 @@ const { encode, object } = require('./sqlite-store');
 const CarStats = require('./renderer/carstats');
 const Cascades = require('./record-cascades');
 
-function entity(name: string, history = false) {
-  if (!Object.hasOwn(schema, name) || (!history && ['laps', 'sessions'].includes(name)))
-    throw Error('Use a supported record type or a dedicated history command.');
+function entity(name: string) {
+  if (!Object.hasOwn(schema, name)) throw Error('Use a supported record type.');
 }
 function revision(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid expected revision.');
@@ -197,45 +196,11 @@ function removeCustomDefinition(
     setPath(s, table, row.id, ['custom', fieldId], null, true);
   return { revision: s.revision('@meta', 'customFields') };
 }
-function setChampionshipAwards(s: WorkingStore, { edits }: any) {
-  // any: command payload (checked here)
-  if (!Array.isArray(edits) || !edits.length || edits.length > 10000 || new Set<unknown>(edits.map(e => e.sessionId)).size !== edits.length)
-    throw Error('Invalid championship award batch.');
-  for (const edit of edits) {
-    s.expect('sessions', edit.sessionId, edit.expectedRevision);
-    if (!object(edit.champ)) throw Error('Invalid championship award.');
-    setPath(s, 'sessions', edit.sessionId, ['champ'], edit.champ);
-  }
-  return { updated: edits.map(e => ({ sessionId: e.sessionId, revision: s.revision('sessions', e.sessionId) })) };
-}
-
-// (2.4.0, "Record Book") a saved result corrected: the same entries in a new order with time or laps adjusted or a car out, and the line that says why
-function correctResult(s: WorkingStore, { sessionId, standings, correction, expectedRevision }: any) {
-  // any: command payload (checked here)
-  s.expect('sessions', sessionId, expectedRevision);
-  const session = s.get('sessions', sessionId, true)!.value;
-  const before = Array.isArray(session.standings) ? session.standings : [];
-  const key = (r: SF.Standing | null | undefined) => JSON.stringify([r && r.driverId, r && r.carId, r && r.teamId]);
-  if (
-    !Array.isArray(standings) ||
-    standings.length !== before.length ||
-    standings.some(r => !object(r)) ||
-    JSON.stringify(standings.map(key).sort()) !== JSON.stringify(before.map(key).sort())
-  )
-    throw Error('A correction keeps the same entries of the race.');
-  if (!Array.isArray(correction) || correction.length > 100 || correction.some(c => !object(c))) throw Error('Invalid correction.');
-  session.standings = standings;
-  session.correction = correction;
-  s.replace('sessions', session.id, session);
-  return { sessionId, revision: s.revision('sessions', sessionId) };
-}
-
 function removeRecord(
   s: WorkingStore,
   { entity: table, recordId, expectedRevision }: { entity: string; recordId: string; expectedRevision: number }
 ) {
-  entity(table, true);
-  if (table === 'sessions') return s.deleteSession({ sessionId: recordId, expectedRevision });
+  entity(table);
   s.expect(table, recordId, expectedRevision);
   if (table === 'rulebooks' && recordId === 'default') throw Error('The Default rulebook is built in and cannot be deleted.');
   const deps = new Set<string>(Cascades.dependencies(table));
@@ -243,33 +208,13 @@ function removeRecord(
     before = new Map<string, SF.RecordBase[]>();
   // Only dependency tables are read; images/audio remain separate and untouched.
   for (const dep of deps) {
-    if (dep === 'laps') continue;
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, dep === 'championships')!.value);
     before.set(dep, structuredClone(data[dep]));
   }
-  const lapKey = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId', laps: 'id' } as Record<string, string | undefined>)[table];
-  if (lapKey) {
-    const where =
-      table === 'tracks'
-        ? "l.trackId=? OR l.sessionId IN (SELECT id FROM fields WHERE entity='sessions' AND path='[\"trackId\"]' AND json=?)"
-        : `l.${lapKey}=?`;
-    const args = table === 'tracks' ? [recordId, JSON.stringify(recordId)] : [recordId];
-    data.laps = s
-      .statement(`SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE ${where} ORDER BY r.ordinal`)
-      .all(...args)
-      .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
-  }
-  Cascades.remove(data, table, recordId, (predicate: (lap: SF.Lap) => boolean) => {
-    const removed = data.laps.filter(predicate);
-    // Preserve original order and each lap's session-date fallback.
-    s.counters(removed, new Map<string, string | undefined>(data.sessions.map((session: SF.Session) => [session.id, session.date])), -1);
-    for (const lap of removed) s.erase('laps', lap.id);
-    data.laps = data.laps.filter((l: SF.Lap) => !predicate(l));
-  });
-  if (table === 'laps') s.erase('laps', recordId);
+  Cascades.remove(data, table, recordId);
   for (const [dep, oldRows] of before) {
     const survivors = new Map<string, SF.RecordBase>(data[dep].map((row: SF.RecordBase) => [row.id, row]));
     for (const old of oldRows) {
@@ -288,8 +233,7 @@ function removeRecord(
   s.checkpoint('cascade-written');
   return { recordId, deleted: true };
 }
-// (2.4) One driver merged into another, with the rules of the JSON database (record-cascades.merge). A relabelled lap is put again at its
-// own place (replace keeps lap_index and the derived tables right); the cars stay the same, so their lap counters do not change.
+// (2.4) One driver merged into another, with the rules of the JSON database (record-cascades.merge).
 function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, expectedIntoRevision }: any) {
   // any: command payload (checked here)
   if (typeof fromId !== 'string' || !fromId || typeof intoId !== 'string' || !intoId) throw Error('Choose two drivers to merge.');
@@ -301,28 +245,13 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
   const data: any = Object.fromEntries(Object.keys(schema).map(k => [k, []])), // any: the rows of each table, as record-cascades reads them
     before = new Map<string, SF.RecordBase[]>();
   for (const dep of Cascades.dependencies('drivers')) {
-    if (dep === 'laps') continue;
     data[dep] = s
       .statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal')
       .all(dep)
-      .map((r: { id: string }) => s.get(dep, r.id, ['sessions', 'championships'].includes(dep))!.value);
+      .map((r: { id: string }) => s.get(dep, r.id, dep === 'championships')!.value);
     before.set(dep, structuredClone(data[dep]));
   }
-  data.laps = s
-    .statement("SELECT l.id FROM lap_index l CROSS JOIN records r ON r.entity='laps' AND r.id=l.id WHERE l.driverId=? ORDER BY r.ordinal")
-    .all(fromId)
-    .map((r: { id: string }) => s.get('laps', r.id, true)!.value);
-  let laps = 0;
-  Cascades.merge(data, fromId, intoId, (predicate: (lap: SF.Lap) => boolean, patch: { driverId: string; driverName?: string }) => {
-    data.laps = data.laps.map((lap: SF.Lap) => {
-      if (!predicate(lap)) return lap;
-      const next: SF.Lap = { ...lap, driverId: patch.driverId };
-      if (Object.hasOwn(lap, 'driverName') && Object.hasOwn(patch, 'driverName')) next.driverName = patch.driverName;
-      s.replace('laps', lap.id, next);
-      laps++;
-      return next;
-    });
-  });
+  Cascades.merge(data, fromId, intoId);
   for (const [dep, oldRows] of before) {
     const survivors = new Map<string, SF.RecordBase>(data[dep].map((row: SF.RecordBase) => [row.id, row]));
     for (const old of oldRows) {
@@ -339,10 +268,9 @@ function mergeDrivers(s: WorkingStore, { fromId, intoId, expectedFromRevision, e
   }
   require('./sqlite-rally').mergeDrivers(s, fromId, intoId, s.get('drivers', intoId)?.value?.name);
   s.checkpoint('cascade-written');
-  return { merged: true, fromId, intoId, laps };
+  return { merged: true, fromId, intoId };
 }
 const commands = {
-  correctResult,
   addRecord,
   updateRecord,
   removeRecord,
@@ -351,8 +279,7 @@ const commands = {
   setSettings,
   addCustomDefinition,
   setCustomGroup,
-  removeCustomDefinition,
-  setChampionshipAwards
+  removeCustomDefinition
 };
 module.exports = { commands, setPath, patchRecord, expectMeta };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

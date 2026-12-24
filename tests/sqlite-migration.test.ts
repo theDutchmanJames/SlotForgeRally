@@ -54,7 +54,7 @@ test('copy conversion preserves ordered records, media, custom fields, settings 
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'club']), { present: true, value: 'SlotForge' });
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'nil']), { present: true, value: null });
     assert.deepEqual(db.field('drivers', 'd', ['custom', 'missing']), { present: false });
-    assert.deepEqual(db.sessionLaps('s').map((x: { id: string }) => x.id), ['l']);
+    assert.deepEqual(db.statement("SELECT id FROM lap_index WHERE sessionId='s'").all().map((x: { id: string }) => x.id), ['l']);
     assert.equal(db.get('drivers', 'absent'), null);
     assert.throws(() => db.page('drivers', -1, 201), /Invalid/);
     assert.throws(() => db.page('constructor'), /Invalid/);
@@ -75,7 +75,7 @@ test('already-normalized legacy database remains compatible with production view
   try {
     db.verify(legacy.data);
     for (const entity of ['drivers', 'slotcars', 'tracks', 'sessions', 'laps', 'layouts'])
-      assert.deepEqual(db.page(entity).map((r: { id: string }) => db.get(entity, r.id, true).value), legacy.list(entity));
+      assert.deepEqual(db.statement('SELECT id FROM records WHERE entity=? ORDER BY ordinal').all(entity).map((r: { id: string }) => db.get(entity, r.id, true).value), legacy.data[entity]);
     assert.equal(JSON.stringify(legacy.data), before);
   } finally { db.close(); }
 });

@@ -7,6 +7,7 @@ const image='data:image/png;base64,YWJjZA==',audio='data:audio/wav;base64,ZWZnaA
 async function fixture(t: import('node:test').TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-bulk-')),source=path.join(dir,'source.json'),db=new Database(source);
  db.data.drivers=[{id:'d',name:'Driver',custom:{club:'A'}}];db.data.slotcars=[{id:'c',model:'Car',picture:image,paddock:{databaseId:'host',carId:'remote'}}];db.data.tracks=[{id:'t',name:'Track'}];
+ db.data.teams=[{id:'tm',name:'Team',drivers:['d']}];
  db.data.audiosets=[{id:'a',name:'Sounds',calls:{start:{lines:[{audio}]}}}];db.data.imagesets=[{id:'i',name:'Pictures',extension:{image,wrapped:'data:image/png;base64,YWJj\nZA=='}}];
  db.data.customFields.drivers=[{id:'club',label:'Club',type:'text'}];
  db.data.sessions=[{id:'s',trackId:'t',standings:[{driverId:'d',carId:'c',laps:1}],paddockDelivery:{status:'sent'},extension:{keep:[{},[],image]}}];
@@ -18,27 +19,25 @@ async function fixture(t: import('node:test').TestContext){
  return {dir,source,db,store,work};
 }
 test('selected SQLite exports match JSON dependencies, media and privacy exactly',async (t: import('node:test').TestContext)=>{
- const {store,db}=await fixture(t),picks={sessions:['s'],audiosets:['a'],imagesets:['i']},info={date:'fixed'};
+ const {store,db}=await fixture(t),picks={teams:['tm'],audiosets:['a'],imagesets:['i']},info={date:'fixed'};
  assert.deepEqual(Bulk.collect(store,picks,true,info),Transfer.collect(db.data,picks,true,info));
  assert.deepEqual(Bulk.dependencies(store,picks),Transfer.dependencies(db.data,picks));
  const calls: [string, string][]=[],get=store.get.bind(store);store.get=(e: string,id: string,...rest: unknown[])=>{calls.push([e,id]);return get(e,id,...rest);};
  assert.equal(Bulk.collect(store,{drivers:['d']}).items.drivers[0].name,'Driver');assert(!calls.some(([e])=>['laps','imagesets','audiosets','slotcars'].includes(e)));
 });
 test('import remaps links and custom fields, strips Paddock, survives reopen and retries once',async (t: import('node:test').TestContext)=>{
- const {store,db,work}=await fixture(t),bundle=Transfer.collect(db.data,{sessions:['s'],audiosets:['a'],imagesets:['i']});
- const command={id:'import',type:'importItems',bundle},result=store.command(command);assert.equal(result.laps,1);assert.deepEqual(store.command(command),result);
- const sessions=store.statement("SELECT id FROM records WHERE entity='sessions' AND id!='s'").all();assert.equal(sessions.length,1);
- const session=store.get('sessions',sessions[0].id,true).value,lap=store.get('laps',store.sessionLaps(session.id)[0].id).value;
- assert.notEqual(lap.carId,'c');assert.equal(session.standings[0].carId,lap.carId);assert.equal(session.paddockDelivery,undefined);
- assert.equal(store.get('slotcars',lap.carId,true).value.picture,image);assert.equal(store.get('slotcars',lap.carId).value.paddock,undefined);
- assert.equal(store.get('drivers',lap.driverId).value.custom.club,'A');assert.equal(store.historyPage('racing').sessions.items.length,2);
- store.close();const reopened=new WorkingStore(work);try{assert.deepEqual(reopened.command(command),result);assert.equal(reopened.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n,2);}finally{reopened.close();}
+ const {store,db,work}=await fixture(t),bundle=Transfer.collect(db.data,{teams:['tm'],slotcars:['c'],audiosets:['a'],imagesets:['i']});
+ const command={id:'import',type:'importItems',bundle},result=store.command(command);assert.equal(result.teams,1);assert.deepEqual(store.command(command),result);
+ const added=(entity: string,id: string)=>{const all=store.statement('SELECT id FROM records WHERE entity=? AND id!=?').all(entity,id);assert.equal(all.length,1,entity);return store.get(entity,all[0].id,true).value;};
+ const team=added('teams','tm'),car=added('slotcars','c');assert.equal(car.picture,image);assert.equal(car.paddock,undefined);
+ assert.notEqual(team.drivers[0],'d');assert.equal(store.get('drivers',team.drivers[0]).value.custom.club,'A');
+ store.close();const reopened=new WorkingStore(work);try{assert.deepEqual(reopened.command(command),result);assert.equal(reopened.statement("SELECT count(*) n FROM records WHERE entity='teams'").get().n,2);}finally{reopened.close();}
 });
 test('import disk failure rolls back records, assets, indexes and receipt',async (t: import('node:test').TestContext)=>{
  const {store,db}=await fixture(t),before=store.statement('SELECT count(*) n FROM records').get().n;
  store.checkpoint=(stage: string)=>{if(stage==='import-written')throw Error('disk full');};
- assert.throws(()=>store.command({id:'fail',type:'importItems',bundle:Transfer.collect(db.data,{sessions:['s']})}),/disk full/);
- assert.equal(store.statement('SELECT count(*) n FROM records').get().n,before);assert.equal(store.receipt('fail'),null);assert.equal(store.sessionLaps('s').length,1);
+ assert.throws(()=>store.command({id:'fail',type:'importItems',bundle:Transfer.collect(db.data,{teams:['tm']})}),/disk full/);
+ assert.equal(store.statement('SELECT count(*) n FROM records').get().n,before);assert.equal(store.receipt('fail'),null);assert.equal(store.page('teams').length,1);
 });
 test('snapshot includes uncheckpointed WAL writes, media and receipt; restore leaves active copy unchanged',async (t: import('node:test').TestContext)=>{
  const {store,dir,work}=await fixture(t);store.command({id:'edit',type:'updateRecord',entity:'drivers',recordId:'d',expectedRevision:0,patch:{name:'Latest'}});
@@ -79,13 +78,8 @@ test('JSON safety backup includes sidecar settings; write failure prevents a mis
 test('duplicate imported identities are rejected before any mutation; unusual legacy IDs remap safely',async (t: import('node:test').TestContext)=>{
  const {store}=await fixture(t),bundle: { format: unknown; fileVersion: number; items: Record<string, object[]> }={format:Transfer.FORMAT,fileVersion:1,items:{drivers:[{id:'same',name:'A'},{id:'same',name:'B'}]}};
  assert.equal(Transfer.check(bundle).ok,false);assert.throws(()=>store.command({id:'duplicate',type:'importItems',bundle}),/duplicate/);assert.equal(store.receipt('duplicate'),null);
- bundle.items.drivers=[{id:'__proto__',name:'Old identity'}];bundle.items.sessions=[{id:'old-session',standings:[{driverId:'__proto__'}]}];store.command({id:'unusual',type:'importItems',bundle});
- const result=store.statement("SELECT id FROM records WHERE entity='sessions' AND id!='s'").get();assert.equal(store.get('drivers',store.get('sessions',result.id).value.standings[0].driverId).value.name,'Old identity');
-});
-test('export resolves frozen classes, while omitting unrelated cars',async (t: import('node:test').TestContext)=>{
- const {store,db}=await fixture(t);db.data.sessions[0].multiclass={classes:[{id:'deleted-class',name:'Historic'}]};
- store.changed=new Map();store.transaction(()=>{store.replace('sessions','s',db.data.sessions[0]);});
- assert.deepEqual(Bulk.collect(store,{sessions:['s']},true,{date:'fixed'}),Transfer.collect(db.data,{sessions:['s']},true,{date:'fixed'}));
+ bundle.items.drivers=[{id:'__proto__',name:'Old identity'}];bundle.items.teams=[{id:'old-team',name:'Old',drivers:['__proto__']}];store.command({id:'unusual',type:'importItems',bundle});
+ const result=store.statement("SELECT id FROM records WHERE entity='teams' AND id!='tm'").get();assert.equal(store.get('drivers',store.get('teams',result.id).value.drivers[0]).value.name,'Old identity');
 });
 test('native verification rejects internally corrupted media even with an updated file checksum',async (t: import('node:test').TestContext)=>{
  const {store,dir}=await fixture(t),target=path.join(dir,'backup');Bulk.snapshot(store,target);
@@ -95,7 +89,7 @@ test('native verification rejects internally corrupted media even with an update
 });
 test('legacy partial backups are defaulted, invalid backups leave no working copy',async (t: import('node:test').TestContext)=>{
  const {dir}=await fixture(t),file=path.join(dir,'partial.json');fs.writeFileSync(file,JSON.stringify(Backup.make({drivers:[{id:'old',name:'Older backup'}]})));
- const result=Bulk.restoreLegacy(file,path.join(dir,'partial'));const copy=new WorkingStore(result.destination);try{assert.equal(copy.get('@meta','settings').value.theme,'dark');assert.equal(copy.page('laps').length,0);assert.equal(copy.get('drivers','old').value.name,'Older backup');}finally{copy.close();}
+ const result=Bulk.restoreLegacy(file,path.join(dir,'partial'));const copy=new WorkingStore(result.destination);try{assert.equal(copy.get('@meta','settings').value.theme,'dark');assert.equal(copy.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n,0);assert.equal(copy.get('drivers','old').value.name,'Older backup');}finally{copy.close();}
  fs.writeFileSync(file,JSON.stringify(Backup.make({drivers:'broken'})));assert.throws(()=>Bulk.restoreLegacy(file,path.join(dir,'invalid')),/not a list/);assert(!fs.existsSync(path.join(dir,'invalid')));
 });
 test('JSON exports cannot overwrite the active database, settings or race recovery file',async (t: import('node:test').TestContext)=>{
@@ -116,7 +110,7 @@ for(const operation of ['snapshot','exportLegacy'])test('terminating a '+operati
  const worker=new Worker(`const {parentPort,workerData:d}=require('node:worker_threads');const {WorkingStore}=require(d.working);const bulk=require(d.bulk),store=new WorkingStore(d.work);bulk[d.operation](store,d.destination,{},()=>{parentPort.postMessage('staged');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);});`,{eval:true,workerData:{work,destination,operation,working:require.resolve('../sqlite-working'),bulk:require.resolve('../sqlite-bulk')}});
  try{await new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);});}finally{await worker.terminate();}
  assert(!fs.existsSync(operation==='snapshot'?path.join(destination,'manifest.json'):destination));
- const reopened=new WorkingStore(work);try{assert.equal(reopened.get('drivers','d').value.name,'Driver');assert.equal(reopened.sessionLaps('s').length,1);}finally{reopened.close();}
+ const reopened=new WorkingStore(work);try{assert.equal(reopened.get('drivers','d').value.name,'Driver');assert.equal(reopened.statement("SELECT count(*) n FROM records WHERE entity='laps'").get().n,1);}finally{reopened.close();}
 });
 test('oversized legacy transfer files fail before parsing or importing',async (t: import('node:test').TestContext)=>{
  const {dir}=await fixture(t),file=path.join(dir,'oversized.json'),fd=fs.openSync(file,'wx');try{fs.ftruncateSync(fd,Bulk.MAX_TRANSFER+1);}finally{fs.closeSync(fd);}

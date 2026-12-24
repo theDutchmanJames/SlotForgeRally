@@ -52,9 +52,6 @@ class SqliteCompatibilityReads {
   customFields(entity: string) {
     return this.client.compatibilityRead('custom', entity);
   }
-  linkedLaps(entity: string, id: string) {
-    return this.client.compatibilityRead('linked', entity, id);
-  }
 }
 module.exports = { SqliteCompatibilityReads, MAX_ROWS, MAX_BYTES };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

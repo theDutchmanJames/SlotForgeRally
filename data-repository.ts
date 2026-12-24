@@ -17,7 +17,7 @@ class DataRepository {
     return this.db.list(entity).map((r: SF.RecordBase) => ({ id: r.id, name: r.name || 'Untitled' }));
   }
   transferChoices(entity: string) {
-    const keys = entity === 'sessions' ? ['setupName', 'date'] : require('./schema')[entity]?.title;
+    const keys = require('./schema')[entity]?.title;
     if (!keys) throw Error('Unknown item type.');
     return this.db.list(entity).map((r: SF.RecordBase) => ({
       id: r.id,
@@ -34,27 +34,8 @@ class DataRepository {
   referenceDetails(entity: string, ids: string[], revision: string) {
     return require('./reference-read').jsonDetails(this.db, entity, ids, revision);
   }
-  historyReferences(rows: unknown) {
-    return require('./history-read').jsonReferences(this.db, rows);
-  }
-  // (2.4.0, speed) which of these races this computer holds, in either list (racing or tokens)
-  historyKnown(ids: unknown) {
-    const held = new Set<string>(this.db.data.sessions.map((s: SF.Session) => s.id));
-    return require('./history-read')
-      .knownRequest(ids)
-      .filter((id: string) => held.has(id));
-  }
-  historyPage(pool: string, options: unknown) {
-    return require('./history-read').jsonPage(this.db, pool, options);
-  }
-  historySession(pool: string, id: string, options: unknown) {
-    return require('./history-read').jsonSession(this.db, pool, id, options);
-  }
   carStatistics(id: string) {
-    return require('./history-read').jsonCar(this.db, id);
-  }
-  driverProgress(id: unknown) {
-    return require('./driver-progress').jsonDriver(this.db, id);
+    return require('./car-statistics').jsonCar(this.db, id);
   }
   catalogue(entity: string, options: unknown) {
     return require('./catalogue-read').jsonPage(this.db, entity, options);
@@ -64,9 +45,6 @@ class DataRepository {
   }
   get(entity: string, id: string) {
     return this.db.getRecord(entity, id);
-  }
-  linkedLaps(entity: string, id: string) {
-    return this.db.linkedLaps(entity, id);
   }
   customFields(entity: string) {
     return this.db.listCustomFields(entity);
@@ -91,17 +69,10 @@ class DataRepository {
     return this.undone(() => this.db.update(entity, id, patch));
   }
   async remove(entity: string, id: string) {
-    if (entity === 'sessions') return this.removeSession(id);
     await this.undone(() => this.db.remove(entity, id));
-  } // (a session takes its laps and the cars' lap counters with it, as on SQLite)
+  }
   async mergeDrivers(fromId: string, intoId: string) {
     return this.undone(() => this.db.mergeDrivers(fromId, intoId));
-  }
-  async saveSession(session: SF.NewSession, laps: SF.NewLap[]) {
-    return this.db.saveSessionAsync(session, laps);
-  }
-  async removeSession(id: string) {
-    await this.undone(() => this.db.removeSession(id));
   }
   async addCustomField(entity: string, field: SF.DbCustomFieldInput) {
     return this.undone(() => this.db.addCustomField(entity, field));

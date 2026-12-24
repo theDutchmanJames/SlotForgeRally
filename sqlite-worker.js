@@ -4,7 +4,7 @@ const { migrateCopy, openCopy } = /** @type {any} */ (require('./sqlite-migratio
 const { WorkingStore, forkCopy } = /** @type {any} */ (require('./sqlite-working'));
 let store = /** @type {any} */ (null),
   closed = false;
-const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
+const reads = new Set(['get', 'field', 'page', 'asset']);
 /** @type {any} */ (parentPort).on('message', (/** @type {any} */ { id, operation, args }) => {
   /** @type {any} */ (parentPort).postMessage({ id, started: true }); // (2.4.0 review) the client times a request from here, not while it waits its turn
   try {
@@ -55,12 +55,7 @@ const reads = new Set(['get', 'field', 'page', 'sessionLaps', 'asset']);
           'snapshot',
           'catalogue',
           'cataloguePicture',
-          'historyReferences',
-          'historyKnown',
-          'historyPage',
-          'historySession',
           'carStatistics',
-          'driverProgress',
           'editorRead',
           'referencePage',
           'referenceDetails',

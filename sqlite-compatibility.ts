@@ -52,7 +52,7 @@ function page(store: WorkingStore, table: string, options: any = {}) {
           .get(table, row.id, table, row.id, table, row.id).n;
         if (size > MAX_RECORD_BYTES) throw Error('This item is too large for a compatibility list. Open it through a targeted view.');
       }
-      const transferKeys = table === 'sessions' ? ['setupName', 'date'] : schema[table].title || [];
+      const transferKeys = schema[table].title || [];
       const value =
         mode === 'transfer'
           ? {
@@ -85,11 +85,6 @@ function read(store: WorkingStore, kind: string, table: string, value: unknown) 
     return store.get(table, value, true)?.value ?? null;
   }
   if (kind === 'custom') return Catalogue.read(store, '@meta', 'customFields', [table]) || [];
-  if (kind === 'linked') {
-    identity(value);
-    const key = ({ tracks: 'trackId', drivers: 'driverId', slotcars: 'carId' } as Record<string, string | undefined>)[table];
-    return key ? store.statement(`SELECT count(*) n FROM lap_index WHERE ${key}=?`).get(value).n : 0;
-  }
   throw Error('Unsupported compatibility read.');
 }
 module.exports = { read, page, PAGE_ROWS, PAGE_BYTES, MAX_RECORD_BYTES };

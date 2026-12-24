@@ -29,15 +29,9 @@ function upgrade(s: WorkingStore) {
 function saved(s: WorkingStore, key?: unknown) {
   return typeof key === 'string' ? s.statement('SELECT sessionId FROM session_finalizations WHERE saveKey=?').get(key) : null;
 }
-function complete(s: WorkingStore, key: unknown, id: string) {
-  if (typeof key !== 'string' || !key || key.length > 200) throw Error('Invalid finalization identity.');
-  s.statement('INSERT INTO session_finalizations VALUES(?,?)').run(key, id);
-  reconcile(s);
-  s.checkpoint('finalization-reconciled');
-}
 function reconcile(s: WorkingStore) {
   const resume = s.field('@meta', 'raceResume', ['race', 'storageRunId']);
   if (saved(s, resume.value)) s.replace('@meta', 'raceResume', null);
 }
-module.exports = { upgrade, saved, complete };
+module.exports = { upgrade, saved };
 export type {}; // (TypeScript: a module of its own, so its top-level names stay its own; docs/typescript-plan.md, phase 3)

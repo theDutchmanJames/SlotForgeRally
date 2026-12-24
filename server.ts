@@ -19,7 +19,7 @@ const MIME = {
   '.ico': 'image/x-icon'
 };
 // what other devices may read from the database: no settings (they hold the password), nothing is ever written
-const READABLE = ['drivers', 'teams', 'slotcars', 'tracks', 'layouts', 'rowdesigns', 'chartdesigns', 'sessions', 'laps', 'raceclasses'];
+const READABLE = ['drivers', 'teams', 'slotcars', 'tracks', 'layouts', 'rowdesigns', 'chartdesigns', 'raceclasses'];
 // (follow-up audit) more that a phone never needs: hardware and plugin set-up, the edits of a heat plan
 const PRIVATE_KEYS = [
   'hwDiagnostics',

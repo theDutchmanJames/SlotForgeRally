@@ -66,12 +66,6 @@ test('two copies of the app share the backup folder: each keeps its own newest a
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('importing races that are already here skips them, so the same file twice does not double every race', () => {
-  const T = code('renderer/transferui.js');
-  assert(has(T, "(unseen.has(m) || (m.e === 'sessions' && m.how === 'id') ? 'skip'"));
-  assert(has(T, 'already here</b> and skipped'));
-});
-
 test('hardware: the heartbeat, and a device that is plugged in during a race', () => {
   assert(has(code('renderer/trackmate.js'), 'L.lastDataAt ='));
   const HD = require('../renderer/hwdetect.js');
@@ -159,26 +153,7 @@ test('Speed: one query per session, paint in two phases', () => {
   assert(has(code('renderer/rows.js'), 'root.WidgetView.fitCells(viewCells);'), 'leaderboard cells fitted together');
 });
 
-test('Safety nets (2.5.2) and the follow-up audit: rescued results, writes counted', () => {
-  // a rescued race is skipped on import when it was saved here after all; the links it keeps stay
-  const T = require('../transfer.js');
-  const bundle = {
-    format: T.FORMAT,
-    fileVersion: 1,
-    items: { sessions: [{ id: 'rescued-1', rescueKey: 'run-1', setupName: 'Club night', standings: [{ driverId: 'd1' }] }], laps: [{ id: 'l1', sessionId: 'rescued-1', driverId: 'd1' }] },
-    keep: { drivers: { d1: 'd1' } }
-  };
-  const mk = (sessions: (SF.Session & { standings: SF.Standing[] })[]) => ({ data: { sessions, laps: [], customFields: {}, ...Object.fromEntries(T.ORDER.filter((e: string) => e !== 'sessions' && e !== 'laps').map((e: string) => [e, []])) }, saveNow() {} });
-  const here = mk([{ id: 's9', saveKey: 'run-1', standings: [] }]);
-  T.apply(here, bundle);
-  assert.equal(here.data.sessions.length, 1, 'saved here after all: not added twice');
-  assert.equal(here.data.laps.length, 0);
-  const elsewhere = mk([]);
-  T.apply(elsewhere, bundle);
-  assert.equal(elsewhere.data.sessions.length, 1);
-  assert.equal(elsewhere.data.sessions[0].standings[0].driverId, 'd1', 'the driver link is kept, not blanked');
-  const planned = T.plan(bundle, [], {});
-  assert.equal(planned.bundle.keep.drivers.d1, 'd1', 'Import keeps the links the file names');
+test('Safety nets (2.5.2) and the follow-up audit: writes counted, SQLite errors kept, the export target checked', () => {
   // every editor save is a write (JSON storage too); SQLite keeps its error when it cannot reopen
   assert(has(code('preload.js'), 'writeEpoch++; // (follow-up audit 2026-11: every add, update and remove is a write'));
   assert(has(code('sqlite-client.js'), 'this.failure = x;'));
