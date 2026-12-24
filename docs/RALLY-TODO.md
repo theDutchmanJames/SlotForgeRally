@@ -27,6 +27,9 @@ What is not done, or was never tried. What is done is not listed here: the histo
 - **Service cards that racers send** wait in memory: after a restart the racer sends the card again. Two phones that follow the same car write over each other.
 - **"Undo last"** in the audit trail does not take back points that the Director gives in a championship: take those off where they were given.
 - **Two windows on the same stored rally**: the last one to save wins, without a warning.
+- **Listening to a sentence** in the audio editor stops the calls of a rally that is open (seen while reading, not tried).
+- **An export with rallies** of more than 48 MB is refused when it is made: take fewer rallies, or a backup.
+- **Merging two drivers** waits until no rally is open.
 - **The diagnostics log** is in memory only, so it is empty after a crash.
 
 ## To decide
