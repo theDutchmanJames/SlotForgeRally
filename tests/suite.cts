@@ -139,6 +139,7 @@ module.exports = [
   ['picmemo.test.js', 'plain'],
   ['resumeasync.test.js', 'plain'],
   ['perf.test.js', 'plain'],
+  ['screenmeter.test.js', 'plain'],
   ['perfstats.test.js', 'plain'],
   ['perfscreen.test.js', 'plain'],
   ['speed.test.js', 'plain'],

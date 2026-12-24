@@ -887,7 +887,7 @@ dialog:has(.vcard){width:min(640px,96vw)}
 /* 1.28.0: the Notes card and the Car Mileage card */
 .hm-wide{grid-column:1/-1}
 .hm-wide textarea{width:100%;box-sizing:border-box;min-height:96px;resize:vertical;font:inherit}
-/* ---- The Performance line (1.60.0): the small line under the buttons of the race screen, and the report in App Settings > General ---- */
+/* ---- The report on the Performance page of App Settings ---- */
 .perfout{margin:.4rem 0;padding:.6rem .8rem;max-height:30rem;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 
 /* ---- Widgets on their own layers (1.60.3) ----
@@ -2535,8 +2535,8 @@ html .pd-page-output .pd-line polyline{stroke-width:2.2;stroke:var(--accent)}
 html .pd-page-output .pd-text{font-size:14px;line-height:1.45}
 :root:is([data-theme="light"],[data-theme="ocean"],[data-tone="light"]) .pd-runtime:is([data-state="running"],[data-state="active"],[data-state="on"]){color:#17804f}
 
-/* ==== Performance Gauges (2.4.0, SlotForgeRestyle.md "Performance Gauges"): the Performance line under the race tools, as small gauges in a row: what it
-   measures, the figure in mono, a word under it, and a colour for how healthy it is (the words of the line stay for a screen reader) ==== */
+/* ==== Performance Gauges (2.4.0, SlotForgeRestyle.md "Performance Gauges"): small gauges in a row above the Performance report: what it
+   measures, the figure in mono, a word under it, and a colour for how healthy it is ==== */
 html .perfvis{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
 html .perfvis[hidden]{display:none}
 html .pg{--pc:var(--muted);display:inline-flex;flex-direction:column;gap:1px;min-width:92px;padding:5px 10px 6px;border:1px solid var(--line);border-left:3px solid var(--pc);border-radius:8px;background:var(--panel)}

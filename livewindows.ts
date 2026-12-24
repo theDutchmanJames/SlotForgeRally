@@ -57,6 +57,7 @@ function createLiveWindows(env: Env) {
     settling = false,
     isAwake = false,
     labels: Win[] = [];
+  const figures = new Map<string, { v: unknown; at: number }>(); // (what each window told of how it keeps up)
   const again = new Map<string, number>(); // (how often a screen got a new window because its page did not come)
   const stuck = new Set<string>(); // (its page did not come in the last window either)
 
@@ -128,6 +129,7 @@ function createLiveWindows(env: Env) {
     o.going = true;
     open.delete(id);
     shown.delete(id);
+    figures.delete(id);
     stuck.delete(id);
     if (alive(o.win)) o.win.destroy();
     env.mark?.('Live screen closed');
@@ -305,6 +307,19 @@ function createLiveWindows(env: Env) {
     tell();
     return true;
   }
+  // how a screen keeps up (renderer/screenmeter.ts), as its window tells it every two seconds; the page that shows it makes it safe
+  function setFigures(id: string, v: unknown): boolean {
+    if (!open.has(id) || !v || typeof v !== 'object' || JSON.stringify(v).length > 4000) return false;
+    figures.set(id, { v, at: now() });
+    return true;
+  }
+  /** what the Performance report wants to know of a window; null: it is no live screen */
+  function figuresOf(w: unknown) {
+    const x = [...open].find(o => o[1].win === w);
+    if (!x) return null;
+    const f = figures.get(x[0]);
+    return { no: screens.find(s => s.id === x[0])?.no || 0, figures: f?.v ?? null, age: f ? Math.max(0, now() - f.at) : 0 };
+  }
 
   // ---- identify ----
   function label(d: SF.LiveDisplay, big: string | number, small: string) {
@@ -350,6 +365,8 @@ function createLiveWindows(env: Env) {
     state,
     identify,
     setShown,
+    setFigures,
+    figuresOf,
     idOf,
     closeAll,
     /** the screen of a window or a browser, as the page has it */

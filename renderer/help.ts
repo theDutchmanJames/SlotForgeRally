@@ -888,8 +888,10 @@ const Help = (() => {
           title: 'Performance',
           note: 'Is the app slow? Measure it',
           body: `<ul>
-            <li>Open <b>App Settings → Performance</b>. The report there shows, every second, how smoothly the window is drawn, how busy the app is and how long saving takes.</li>
-            <li><b>Copy report</b> puts it on the clipboard, to paste in a message.</li>
+            <li>Open <b>App Settings → Performance</b>. The report there shows, every second, whether the hall, Hall Control and every live screen keep up, and how busy the computer is. Green is good; orange and red are slow.</li>
+            <li><b>Worst since the rally was opened</b> keeps the slowest moment of each screen, also when nobody was looking. Below it is one row for every 30 seconds.</li>
+            <li>A live screen in a browser on another device is not measured: this app cannot see how that device draws.</li>
+            <li><b>Copy report</b> puts it on the clipboard, to paste in a message. <b>Save diagnostics</b> writes the same report in its file.</li>
             <li>The timing does not depend on how smoothly the screen is drawn: a Rally board gives every crossing its own time.</li>
             <li>On a slow computer: choose <b>Depth</b> Flat under Display and units, and use fewer widgets in a layout.</li>
           </ul>`

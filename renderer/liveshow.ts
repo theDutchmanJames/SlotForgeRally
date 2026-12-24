@@ -123,6 +123,8 @@ const LiveShowLib = (function (root: any) {
     onView?: (v: SF.LiveScreenView) => void;
     /** shows what another window says it shows, instead of playing by itself (null: it plays by itself) */
     mirror?: () => SF.LiveScreenView | null;
+    /** how this screen keeps up (screenmeter.ts): only the window of a live screen has one */
+    meter?: ReturnType<typeof ScreenMeterLib.create>;
   }
   const same = (a: SF.LiveScreenView, b: SF.LiveScreenView) => a.what === b.what && a.layout === b.layout && a.stage === b.stage;
   // ms of one frame: a widget is drawn when no more than the first is gone (that is one piece of work), and got ready up to the second.
@@ -369,7 +371,11 @@ const LiveShowLib = (function (root: any) {
         one.work?.return();
         if (one.resized) n.last = n.inputKey = null; // (the canvas fits a widget again when it draws it again)
         n.hold = hold;
-        const paintIt = () => LiveCanvas.paint(one.list, S);
+        const paintIt = () => {
+          const t = performance.now();
+          LiveCanvas.paint(one.list, S);
+          o.meter?.widget(n.w.type, performance.now() - t);
+        };
         if (one.missed < MISSES) one.resized = RallyWidgets.quickly(paintIt);
         else {
           one.resized = false;
@@ -414,7 +420,9 @@ const LiveShowLib = (function (root: any) {
             });
           }
           did = true;
-          const part = one.work!.next();
+          const t = performance.now(),
+            part = one.work!.next();
+          o.meter?.widget(one.list[0].w.type, performance.now() - t);
           one.large = part.value === true;
           if (part.done) Object.assign(one, { work: null, ready: true });
         }
@@ -445,7 +453,10 @@ const LiveShowLib = (function (root: any) {
     const loop = () => {
       if (done) return;
       frameId = requestAnimationFrame(loop);
+      const t = performance.now();
       paint();
+      if (document.hidden) o.meter?.away();
+      else o.meter?.frame(t, performance.now() - t);
     };
     const step = () => (paint(true), busy && !done),
       now = () => (small ? later(step) : paint(true));
@@ -549,7 +560,21 @@ const LiveShowLib = (function (root: any) {
     title();
     const shown = (v: SF.LiveScreenView): SF.LiveShown => ({ what: v.what, layout: v.layout, stage: v.stage, index: v.index, leftMs: v.until === null ? null : Math.max(0, Math.round(v.until - performance.now())) }); // prettier-ignore
     const told = (v: SF.LiveScreenView) => (web ? api.rallyHere!('screen', id, shown(v)) : api.screenShown(shown(v)));
-    const show = create(host, { screen, paused, source: feed, onView: told });
+    // (how this window keeps up, for the Performance report: told every two seconds. Another rally starts its worst figures again.)
+    const meter = web || typeof ScreenMeter === 'undefined' ? null : ScreenMeter.create();
+    if (meter) {
+      let rally = '';
+      ScreenMeter.watch(meter);
+      setInterval(() => {
+        const id = feed.frame()?.event.id || '';
+        if (id && id !== rally) {
+          if (rally) meter.open();
+          rally = id;
+        }
+        api.screenFigures?.(meter.figures());
+      }, 2000);
+    }
+    const show = create(host, { screen, paused, source: feed, onView: told, ...(meter ? { meter } : {}) });
     const set = (m: { screen: SF.LiveScreen; paused: boolean; qr?: { url: string; svg: string } } | null) => {
       if (!m?.screen || m.screen.id !== screen.id) return;
       if (m.qr) return showQr(m.qr);
@@ -582,6 +607,9 @@ const LiveShowLib = (function (root: any) {
       api.onSettingsChanged(async () => {
         state.settings = await api.getSettings();
         applyTheme();
+        // (what makes a slow computer lighter: it reaches a screen that is open too)
+        applyDepth();
+        applyLayers();
         await load();
         show.again();
       });

@@ -1,9 +1,9 @@
-// What the core of the app can tell about how the computer and the app are doing (1.60.0, the Performance line): the processes and their CPU, the graphics, the screen,
-// the computer, the processor's temperature and speed (Linux), how long the core was stuck, and how the race save and the database go. Everything is given to it (app, screen, os, process,
+// What the core of the app can tell about how the computer and the app are doing (1.60.0, the Performance report): the processes and their CPU, the graphics, the screen,
+// the computer, the processor's temperature and speed (Linux), how long the core was stuck, and how the database goes. Everything is given to it (app, screen, os, process,
 // the database, a function that reads a text file), so it can be tested without Electron. The window turns the answer into a line and a report (renderer/perf.js).
 const STEP = 100; // the core looks at the clock every 100 ms to see whether it was stuck
 const KEEP = 60000; // ...and remembers it for a minute
-const IDLE_STOP = 30000; // nobody asked for 30 seconds: it stops looking (nothing runs when the Performance line is not shown)
+const IDLE_STOP = 30000; // nobody asked for 30 seconds: it stops looking (nothing runs when no rally is open and the Performance page is not shown)
 const STALL_MIN = 100; // a stall of 100 ms or more is written down with its clock time (1.60.1)
 const STALLS_KEEP = 10,
   MARKS_KEEP = 20; // (the last ten stalls and the last twenty notes are kept and given; 1.61.1: twenty notes, the saves and the lists sent add to them)
@@ -84,7 +84,8 @@ function createCollector(d: SF.PerfCollectorDeps) {
   }
 
   // the answer; touch() first, so the sampling is running from the first question on
-  async function collect() {
+  // light: without the storage, whose figures take time to count (the row that is kept every 30 seconds does not show them)
+  async function collect(light = false) {
     touch();
     const out: SF.PerfReport = { at: now() };
     try {
@@ -161,33 +162,30 @@ function createCollector(d: SF.PerfCollectorDeps) {
       node: (d.process.versions && d.process.versions.node) || ''
     };
     out.lag = { max10: lagOf(10000), max60: lagOf(KEEP), all: st.all };
-    out.save = !d.storage && d.db && d.db.resumeStats ? d.db.resumeStats() : {};
     try {
-      out.database = !d.storage && d.db && d.db.dbStats ? d.db.dbStats() : {};
+      out.database = !light && !d.storage && d.db && d.db.dbStats ? d.db.dbStats() : {};
     } catch {
       out.database = {};
     } // (1.61.0: the size of the database, how long its saves take, the settings file)
-    if (d.storage) {
+    if (d.storage && !light) {
       try {
         const storage = await d.storage.diagnostics();
         out.database = storage.database || {};
-        out.save = storage.save || {};
         out.storageBackend = storage.backend;
       } catch {
         out.database = {};
-        out.save = {};
       }
     }
     out.stalls = st.stalls.map(s => ({ at: s.at, ms: s.ms }));
     out.marks = st.marks.map(x => ({ at: x.at, text: x.text }));
     try {
-      out.windows = d.windows ? d.windows().slice(0, 8) : [];
+      out.windows = d.windows ? d.windows().slice(0, 24) : [];
     } catch {
       out.windows = [];
-    } // (the windows that are open: the race window and the Live Race window)
+    } // (the windows that are open: the main window and the live screens)
     return out;
   }
-  // something the core did that is worth knowing when the figures are read (the Live Race window was opened, and it took so long): it gets the clock time
+  // something the core did that is worth knowing when the figures are read (a live screen was opened, and it took so long): it gets the clock time
   const mark = (text: unknown) => {
     if (typeof text !== 'string' || !text) return;
     st.marks.push({ at: now(), text: text.slice(0, 100) });

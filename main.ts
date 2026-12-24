@@ -724,6 +724,13 @@ function registerLiveScreenHandlers() {
       if (id && shown) liveWindows.setShown(id, shown);
     })
   );
+  ipcMain.on(
+    'screens:figures',
+    safe('screens:figures', (e: Electron.IpcMainEvent, figures: unknown) => {
+      const id = liveWindows.idOf(e.sender);
+      if (id) liveWindows.setFigures(id, figures);
+    })
+  );
   ipcMain.handle('live:fullscreen', (e: Electron.IpcMainInvokeEvent, on: unknown) => liveWindows.fullscreen(e.sender, on));
   // the rally: the main window sends it, the others read it
   ipcMain.on(
@@ -1394,7 +1401,7 @@ function registerCustomAndPerfHandlers() {
   ipcMain.handle('custom:add', (_e: Electron.IpcMainInvokeEvent, entity: string, field: unknown) => records.addCustomField(entity, field));
   ipcMain.handle('custom:remove', (_e: Electron.IpcMainInvokeEvent, entity: string, id: string) => records.removeCustomField(entity, id));
   ipcMain.handle('custom:group', (_e: object, entity: string, id: string, group: string) => records.setCustomFieldGroup(entity, id, group));
-  // how the computer and the app are doing (the Performance line, 1.60.0): it only looks while somebody asks
+  // how the computer and the app are doing (the Performance report): it only looks while somebody asks
   const perf = (perfCollector = require('./perfstats').createCollector({
     app,
     screen,
@@ -1410,12 +1417,13 @@ function registerCustomAndPerfHandlers() {
         .map((w: Electron.BrowserWindow) => {
           try {
             return {
-              title: w.getTitle(),
               pid: w.webContents.getOSProcessId(),
               visible: w.isVisible(),
               minimized: w.isMinimized(),
               focused: w.isFocused(),
-              live: liveWindows.isLive(w)
+              main: w === mainWin,
+              live: liveWindows.isLive(w),
+              ...liveWindows.figuresOf(w)
             };
           } catch {
             return null;
@@ -1423,7 +1431,7 @@ function registerCustomAndPerfHandlers() {
         })
         .filter(Boolean)
   }));
-  ipcMain.handle('perf:stats', () => perf.collect());
+  ipcMain.handle('perf:stats', (_e: Electron.IpcMainInvokeEvent, light: unknown) => perf.collect(light === true));
   ipcMain.handle('settings:get', () => lifecycle.settings());
 }
 // the windows
@@ -1556,7 +1564,7 @@ function startUpdateCheck() {
       }
     });
     // Save diagnostics: one text file for a bug report (diagnostics.js leaves out passwords, names, pictures and the user's folder name)
-    ipcMain.handle('diagnostics:save', async (e: Electron.IpcMainInvokeEvent) => {
+    ipcMain.handle('diagnostics:save', async (e: Electron.IpcMainInvokeEvent, performance: unknown) => {
       const when = new Date(),
         p2 = (n: number) => String(n).padStart(2, '0');
       const name = `SlotForge-Rally-diagnostics-${when.getFullYear()}${p2(when.getMonth() + 1)}${p2(when.getDate())}-${p2(when.getHours())}${p2(when.getMinutes())}.txt`;
@@ -1613,6 +1621,7 @@ function startUpdateCheck() {
         network: await net,
         plugins: await safe(async () => (pluginHost?.list ? await pluginHost.list() : 'not available')),
         update: await safe(() => updateCheck!.status()), // (null only when the check failed to start: safe() reports that)
+        performance, // (the text of the Performance page, made by the window that asks)
         settings: lifecycle.settings(),
         errors: errorLog.lines()
       };

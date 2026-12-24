@@ -1,5 +1,5 @@
 // 1.60.0: what the core of the app tells about the computer and the app (perfstats.js), with the things it asks given to it: the processes, the graphics, the screen, the computer,
-// the processor's heat and speed, how long the core was stuck, the race save. And the whole way to the line: what it tells, made safe by renderer/perf.js, as a report.
+// the processor's heat and speed, how long the core was stuck. And the whole way to the line: what it tells, made safe by renderer/perf.js, as a report.
 const fs = require('fs'), path = require('path'), { has } = require('./source.cjs');
 const { createCollector, STEP, KEEP, IDLE_STOP, STALLS_KEEP } = require('../perfstats.js');
 const Perf = require('../renderer/perf.js');
@@ -33,8 +33,9 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
 
 (async () => {
   { const {d}=deps({db:{dbStats(){throw Error('Legacy read forbidden');},resumeStats(){throw Error('Legacy read forbidden');}},storage:{diagnostics:async()=>({backend:'sqlite',database:{physicalBytes:8192},save:{persistentRecovery:true}})}});
-    const c=createCollector(d),report=await c.collect();c.stop();ok('storage diagnostics are awaited without consulting legacy JSON',report.storageBackend==='sqlite'&&report.database.physicalBytes===8192&&report.save.persistentRecovery);
-    d.storage.diagnostics=async()=>{throw Error('Worker closed');};const failed=createCollector(d),safe=await failed.collect();failed.stop();ok('closed storage diagnostics preserve the rest of the report',Object.keys(safe.database).length===0&&Object.keys(safe.save).length===0&&safe.os.cpus===4); }
+    const c=createCollector(d),report=await c.collect();c.stop();ok('storage diagnostics are awaited without consulting legacy JSON',report.storageBackend==='sqlite'&&report.database.physicalBytes===8192);
+    const light=await createCollector({...d,storage:{diagnostics:async()=>{throw Error('asked');}}}).collect(true);ok('a light question (the row of every 30 seconds) does not ask the storage, whose figures take time to count',Object.keys(light.database||{}).length===0&&light.os.cpus===4);
+    d.storage.diagnostics=async()=>{throw Error('Worker closed');};const failed=createCollector(d),safe=await failed.collect();failed.stop();ok('closed storage diagnostics preserve the rest of the report',Object.keys(safe.database).length===0&&safe.os.cpus===4); }
 
   { const { d, clock, timers } = deps(), C = createCollector(d);
     ok('before anybody asks nothing is running (no timer, nothing measured)', timers.length === 0 && C.running() === false);
@@ -49,10 +50,10 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('what the app was started with: only the switches that matter for drawing (not --inspect, not the first two words)', a.switches.join(' ') === '--ozone-platform=x11 --disable-gpu --no-sandbox');
     ok('the computer: system, kind, memory in MB, load', a.os.platform === 'linux' && a.os.arch === 'arm64' && a.os.cpus === 4 && a.os.cpuModel === 'Cortex-A76' && a.os.memoryMB === 8192 && a.os.freeMB === 5120 && a.os.load[0] === 1.2);
     ok('a Raspberry Pi says which one it is (without the character that ends its name), how hot it is and how fast it runs', a.os.model === 'Raspberry Pi 5 Model B Rev 1.0' && a.thermal.tempC === 62.5 && a.thermal.mhz === 2400 && a.thermal.maxMhz === 2400 && a.thermal.governor === 'ondemand');
-    ok('the versions, and how the race save goes', a.versions.app === '1.60.0' && a.versions.electron === '38.0.0' && a.versions.chrome === '140.0.0.0' && a.save.writes === 7 && a.save.maxMs === 11.4);
+    ok('the versions', a.versions.app === '1.60.0' && a.versions.electron === '38.0.0' && a.versions.chrome === '140.0.0.0');
     ok('1.61.0: the database as the core tells it (file, settings file, tables) goes into the answer', a.database.file.bytes === 5000000 && a.database.file.saves === 3 && a.database.settings.writes === 2 && a.database.tables[0].name === 'drivers' && a.database.total === 5000000);
     { const x = await createCollector(deps({ db: { resumeStats: () => ({}), dbStats: () => { throw new Error('gone'); } } }).d).collect(), y = await createCollector(deps({ db: { resumeStats: () => ({}) } }).d).collect(), z = await createCollector(deps({ db: null }).d).collect();
-      ok('...a core whose database cannot be asked (it throws, an older one, none) gives an empty database and the rest of the answer is there', JSON.stringify(x.database) === '{}' && JSON.stringify(y.database) === '{}' && JSON.stringify(z.database) === '{}' && x.os.cpus === 4 && typeof x.save === 'object'); }
+      ok('...a core whose database cannot be asked (it throws, an older one, none) gives an empty database and the rest of the answer is there', JSON.stringify(x.database) === '{}' && JSON.stringify(y.database) === '{}' && JSON.stringify(z.database) === '{}' && x.os.cpus === 4); }
     ok('nothing was stuck yet', a.lag.max10 === 0 && a.lag.all === 0);
 
     // the core is stuck: the clock jumps 600 ms between two looks (100 ms was expected)
@@ -116,12 +117,12 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('a graphics device that does not answer does not hold the answer up for more than a second (and is empty)', Date.now() - t0 < 1500 && a.gpuDevice === ''); }
 
   { const { d } = deps(), a = await createCollector(d).collect(), m = Perf.cleanMain(JSON.parse(JSON.stringify(a)));
-    ok('the whole way: what the core tells (over the link as text) is understood by the window as the same figures', m.procs.window === 15 && m.procs.graphics === 6 && m.procs.core === 3 && m.procs.total === 24 && m.gpu.drawsWindow === false && m.gpu.device === 'V3D 7.1.7 Mesa 24.2' && m.os.model === 'Raspberry Pi 5 Model B Rev 1.0' && m.thermal.tempC === 62.5 && m.lag.max10 === 0 && m.save.writes === 7 && m.versions.app === '1.60.0');
+    ok('the whole way: what the core tells (over the link as text) is understood by the window as the same figures', m.procs.window === 15 && m.procs.graphics === 6 && m.procs.core === 3 && m.procs.total === 24 && m.gpu.drawsWindow === false && m.gpu.device === 'V3D 7.1.7 Mesa 24.2' && m.os.model === 'Raspberry Pi 5 Model B Rev 1.0' && m.thermal.tempC === 62.5 && m.lag.max10 === 0 && m.versions.app === '1.60.0');
     const rep = Perf.report(null, m, {});
     ok('...and it makes a report that names the Pi and says the window is drawn in software', rep.includes('Raspberry Pi 5 Model B Rev 1.0') && rep.includes('SOFTWARE')); }
 
   { const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), pre = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8'), web = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'webapi.js'), 'utf8');
-    ok('main.js answers "perf:stats" from the collector (made when the database is there), the preload script and the browser version have perfStats', has(main, 'createCollector({ app, screen, os, process, db,') && main.includes("ipcMain.handle('perf:stats', () => perf.collect())") && pre.includes("perfStats: () => call('perf:stats')") && /perfStats: async \(\) => null/.test(web)); }
+    ok('main.js answers "perf:stats" from the collector (made when the database is there), the preload script and the browser version have perfStats', has(main, 'createCollector({ app, screen, os, process, db,') && main.includes("perf.collect(light === true)") && pre.includes("perfStats: light => call('perf:stats', light)") && /perfStats: async \(\) => null/.test(web)); }
 
   // ---- 1.60.1: the stalls with their clock time, the marks, the windows ----
   { const { d, clock } = deps(), C = createCollector(d);
@@ -174,16 +175,16 @@ function deps(over: any = {}) { // any: the deps a test replaces, of any shape (
     ok('...a list that is nothing is an empty list', (await createCollector(d3).collect()).windows.length === 0);
     const { d: d4 } = deps();
     ok('...an app that has no list of windows gives an empty list', (await createCollector(d4).collect()).windows.length === 0);
-    const { d: d5 } = deps({ windows: () => Array.from({ length: 20 }, (_, i) => ({ title: 'w' + i, pid: i })) });
-    ok('...at most 8 windows are given', (await createCollector(d5).collect()).windows.length === 8); }
+    const { d: d5 } = deps({ windows: () => Array.from({ length: 40 }, (_, i) => ({ title: 'w' + i, pid: i })) });
+    ok('...at most 24 windows are given', (await createCollector(d5).collect()).windows.length === 24); }
   { // the whole way: a stall, a mark and two windows, made safe and put in a report
     const { d, clock } = deps({ app: { getAppMetrics: () => [{ type: 'Tab', pid: 11, cpu: { percentCPUUsage: 15 }, memory: { workingSetSize: 307200 } }, { type: 'Tab', pid: 12, cpu: { percentCPUUsage: 25 }, memory: { workingSetSize: 614400 } }], getGPUFeatureStatus: () => ({ gpu_compositing: 'enabled_on', rasterization: 'enabled_on' }), getGPUInfo: async () => ({}) },
-      windows: () => [{ title: 'SlotForge Rally', pid: 11, visible: true }, { title: 'Live Race', pid: 12, live: true, visible: true }] });
-    const C = createCollector(d); await C.collect(); C.mark('Live Race window opened (1460 ms in the core)'); clock.t += 1568; C.sample();
+      windows: () => [{ main: true, pid: 11, visible: true }, { no: 2, pid: 12, live: true, visible: true }] });
+    const C = createCollector(d); await C.collect(); C.mark('Live screen opened (1460 ms in the core)'); clock.t += 1568; C.sample();
     const m = Perf.cleanMain(await C.collect()), rep = Perf.report(null, m, {});
-    ok('a stall, a mark and two windows come through the core, made safe, into the report', m.windows[1].cpu === 25 && m.windows[1].memMB === 600 && m.windows[0].memMB === 300 && /was stuck for 1468 ms at \d\d:\d\d:\d\d/.test(rep) && rep.includes('Live Race window opened (1460 ms in the core)') && rep.includes('Windows (2 open):') && rep.includes('A live window is open')); }
+    ok('a stall, a mark and two windows come through the core, made safe, into the report', m.windows[1].cpu === 25 && m.windows[1].memMB === 600 && m.windows[0].memMB === 300 && /was stuck for 1468 ms at \d\d:\d\d:\d\d/.test(rep) && rep.includes('Live screen opened (1460 ms in the core)') && rep.includes('Windows (2 open):') && rep.includes('  Live screen 2: CPU 25%, 600 MB')); }
   { const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-    ok('main.js gives the collector the list of windows (title, process, shown, minimized, in front, and which ones are live screens)', has(main, 'windows: () => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed()).map(w => { try { return { title: w.getTitle(), pid: w.webContents.getOSProcessId(), visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused(), live: liveWindows.isLive(w) }'));
+    ok('main.js gives the collector the list of windows (process, shown, minimized, in front, the main window, which ones are live screens and how they keep up)', has(main, 'windows: () => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed()).map(w => { try { return { pid: w.webContents.getOSProcessId(), visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused(), main: w === mainWin, live: liveWindows.isLive(w), ...liveWindows.figuresOf(w) }'));
     const lw = fs.readFileSync(path.join(__dirname, '..', 'livewindows.js'), 'utf8');
     ok('...tells it when a live screen (or the lap race on a second screen) opened and how long that took in the core, and when it closed', has(main, 'mark: text => perfCollector?.mark(text)'));
     ok('...in words', ['Live screen opened (${now() - at} ms in the core)', 'Live screen closed'].every(t => lw.includes(t)));

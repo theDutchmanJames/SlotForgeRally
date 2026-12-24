@@ -146,6 +146,20 @@ test('what a window says it shows is checked', () => {
     assert.equal(m.setShown(a.id, bad), false);
   assert.equal(m.setShown('nobody', { what: 'idle', layout: 'name' }), false);
 });
+test('how a screen keeps up: only of a screen that is open, with its number and its age, and gone with its window', () => {
+  const { m, windows } = hall(),
+    a = make({ monitor: on(TV, 2) });
+  m.apply([a]);
+  const w = windows[0];
+  assert.deepEqual(m.figuresOf(w), { no: a.no, figures: null, age: 0 });
+  assert.equal(m.setFigures(a.id, { on: true, since: 1 }), true);
+  assert.deepEqual(m.figuresOf(w).figures, { on: true, since: 1 });
+  for (const bad of [null, 'x', 7, { big: 'x'.repeat(5000) }]) assert.equal(m.setFigures(a.id, bad), false);
+  assert.equal(m.setFigures('nobody', { on: true }), false);
+  assert.equal(m.figuresOf({}), null);
+  m.apply([{ ...a, on: false }]);
+  assert.equal(m.setFigures(a.id, { on: true }), false);
+});
 test('a command waits for its answer, and says so when none comes', async () => {
   const sent: Any[] = [],
     asker = L.createAsker((id: number, c: Any) => (sent.push([id, c]), c.stage !== 9), 40);

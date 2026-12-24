@@ -76,9 +76,10 @@ const HallControlLib = (function (root: any) {
     const event = hall.event(),
       timing: SF.HallTimingOptions = { settings: () => state.settings || {}, press: HallDevices.keyboard.press, ...o.timing };
     StageSources.setProvider(providerOf(hall, event));
-    session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
+    session = HallRun.create({ hall, clock, store: theStore(), timing, by, photos: HallPeople.photos, ...(typeof ScreenMeter !== 'undefined' ? { meter: ScreenMeter.hall } : {}), ...(o.records ? { records: o.records } : {}), ...(savedAudit !== undefined ? { savedAudit } : {}) }); // prettier-ignore
     if (o.voice !== undefined) voice = o.voice;
     session.onNotices(heard);
+    if (typeof ScreenMeter !== 'undefined') ScreenMeter.opened();
     unphoto?.();
     unphoto = HallPeople.onChange(() => session?.touch()); // (the faces of the drivers are read a moment later)
     commentary();
@@ -199,6 +200,7 @@ const HallControlLib = (function (root: any) {
     calls?.stop();
     calls = null;
     session = null;
+    if (typeof ScreenMeter !== 'undefined') ScreenMeter.closed();
     wasDevices = '';
     if (ownVirtual) HallDevices.virtual.set(false);
     ownVirtual = false;
@@ -676,6 +678,14 @@ const HallControlLib = (function (root: any) {
   function loop() {
     frameId = requestAnimationFrame(loop);
     if (!session) return cancelAnimationFrame(frameId);
+    const began = performance.now();
+    drawFrame(session);
+    // (how this page keeps up, for the Performance report; on another page it is not there to keep up)
+    if (typeof ScreenMeter === 'undefined') return;
+    if (shown() && !document.hidden) ScreenMeter.page.frame(began, performance.now() - began);
+    else ScreenMeter.page.away();
+  }
+  function drawFrame(session: Session) {
     const now = session.clock.nowUs();
     // (a change, or a new second: minutes late, the clock of the slot)
     if (session.version() !== drawn || ServiceAsk.turn() !== asked || now - drawnUs >= SECOND_US || !scene) {

@@ -103,10 +103,10 @@ const WidgetViewLib = (function (root: any) {
     composition: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'composition' }),
     clock: (n: SF.WidgetViewNode) => get('Widgets').fitClock(n.el, n.w),
     rows: (n: SF.WidgetViewNode) => get('Frame').fit(n.el, { ...n.w, layoutKind: 'rows' }),
-    delta: (n: SF.WidgetViewNode, o: { note?: unknown } | undefined) => {
+    delta: (n: SF.WidgetViewNode) => {
       const D = get('Delta');
       n.el?.classList?.toggle?.('dlt-own', n.w?.typography?.mode === 'manual' || (!n.w?.typography?.mode && !!n.w?.textSize));
-      if (D?.fitQuick) D.fitQuick(n.val, undefined, o?.note);
+      if (D?.fitQuick) D.fitQuick(n.val);
       else D?.fit(n.val);
       // (the badge beside the value: the title stops before it; a badge below the value leaves it the whole width)
       const title = n.el?.querySelector?.(':scope > .lw-title') as HTMLElement | null,

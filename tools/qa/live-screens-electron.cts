@@ -688,6 +688,81 @@ async function go(win: Electron.BrowserWindow) {
     console.log('FITS AFTER A CHANGE OF SIZE', JSON.stringify(fits));
     assert.ok(fits.looks > 60 && fits.n === 0, 'no widget is too large or too small for its box for a moment');
   }
+  // ---- the Performance report while a car is on a stage: figures of the hall and of every window, now and at their worst; the diagnostics file has the same ----
+  at('the Performance report while a car is on a stage');
+  {
+    await drives();
+    await run(`state.tab='hall';await render();`);
+    await wait(2500); // (Hall Control is looked at first: the report is another page)
+    await run(`state.tab='settings';state.settingsSub='performance';await render();`);
+    const report = () => run(`return document.getElementById('perfout')?.textContent||'';`) as Promise<string>,
+      line = (text: string, start: string) => text.split('\n').find(l => l.startsWith(start)) || '',
+      figure = (text: string, re: RegExp) => Number(re.exec(text)?.[1]);
+    await until('the report has every screen', async () => {
+      const t = await report();
+      return [1, 2, 3].every(i => new RegExp(`Live screen ${i + 1}: \\d+ frames a second`).test(t)) && /This window, frames: \d+ a second/.test(t);
+    }, 30000); // prettier-ignore
+    // one window stands still for 400 ms: that is the worst of that screen, and of no other one
+    const numbers: number[] = await run('return LiveHost.set().screens.map(s=>s.no);'),
+      hallNo: number = await run(`return LiveHost.set().screens[0].no;`);
+    const before = await report(),
+      seen: number = await js(hallWin, `let n=0,on=true;const f=()=>{n++;if(on)requestAnimationFrame(f)};requestAnimationFrame(f);await new Promise(r=>setTimeout(r,4000));on=false;return Math.round(n/4);`); // prettier-ignore
+    const told = figure(line(await report(), `Live screen ${hallNo}:`), /: (\d+) frames a second/);
+    await js(hallWin, `const t=performance.now();while(performance.now()-t<400);return 1;`);
+    await until('the pause is in the report', async () => figure(line(await report(), `  Live screen ${hallNo}`), /slowest frame (\d+) ms/) >= 390, 15000); // prettier-ignore
+    const text = await report(),
+      running = await driving();
+    console.log('REPORT\n' + text);
+    assert.ok(running >= 1, 'a car is on a stage while the report is read');
+    assert.ok(told > 0 && Math.abs(told - seen) <= Math.max(12, seen * 0.4), `the frames in the report are the frames of that window: ${told}, counted ${seen}`); // prettier-ignore
+    assert.match(line(text, 'The hall ('), /looks [1-9]\d* times a second, [\d.]+ ms each, longest pause [1-9]\d* ms/);
+    assert.match(line(text, 'Hall Control:'), /when it was last there \(\d\d:\d\d:\d\d\): [1-9]\d* frames a second/);
+    assert.match(text, /Worst since the rally was opened \(\d\d:\d\d:\d\d, /);
+    assert.ok(
+      figure(line(text, `  Live screen ${hallNo}`), /stood still up to (\d+) ms/) >= 390,
+      'the long task of that window is in the report'
+    );
+    for (const n of numbers) {
+      assert.match(line(text, `Live screen ${n}:`), /: [1-9]\d* frames a second, slowest frame [1-9]\d* ms, drawing [\d.]+ ms a frame/);
+      assert.match(line(text, `  Live screen ${n}`), /slowest frame [1-9]\d* ms, most drawing in a frame [\d.]+ ms/);
+    }
+    assert.match(text, /\n {2}\d+:\d\d {2}hall [1-9]\d* ms · \d screens?: [1-9]\d* frames\/s/, 'a row of every half minute');
+    assert.ok(!/undefined|NaN|\brace\b|\blap\b/i.test(text), 'no empty figure and no word of the lap race');
+    assert.ok(before.includes('Rally: open since'));
+    const gauges = await run(
+      `return [...document.querySelectorAll('#perfvis .pg')].map(x=>[x.dataset.g,x.innerText.replace(/\\s+/g,' ')]);`
+    );
+    console.log('GAUGES', JSON.stringify(gauges));
+    assert.deepEqual(gauges.map((x: string[]) => x[0]), ['hall', 'fps', 'slowest', 'draw', 'cpu', 'stall']); // prettier-ignore
+    await shot(win, '6-performance');
+    // the file of Save diagnostics
+    const { dialog } = require('electron'),
+      ask = dialog.showSaveDialog,
+      file = path.join(data, 'diagnostics.txt');
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+    await run(`document.getElementById('diagsave').click();`);
+    await until(
+      'the diagnostics are saved',
+      () => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('== Recent errors'),
+      30000
+    );
+    dialog.showSaveDialog = ask;
+    const saved = fs.readFileSync(file, 'utf8').split('== Performance ==\n')[1].split('\n== Settings')[0];
+    const parts = (t: string) => t.split('\n').map(l => l.replace(/[\d.:–]+/g, '#').replace(/ \(measured since #\)/, '')).filter(l => /^(Rally|The hall|Hall Control|Live screen|This window|Windows|Worst|Widgets|Since| {2}(The hall|Hall Control|Live screen \S+: slowest|Main window))/.test(l)).map(l => l.split(/[,;(]/)[0]); // prettier-ignore
+    assert.deepEqual([...new Set(parts(saved))], [...new Set(parts(await report()))], 'the file has the parts of the page');
+    assert.ok(figure(line(saved, `  Live screen ${hallNo}`), /slowest frame (\d+) ms/) >= 390, 'and the same worst figure');
+    // what makes a slow computer lighter reaches a screen that is open
+    const look = `return [document.documentElement.style.getPropertyValue('--depth'),document.documentElement.dataset.layers].join(' ');`,
+      was = await js(hallWin, look);
+    const old = await run(`const o={depth:state.settings.depth??null,widgetLayers:state.settings.widgetLayers??true};state.settings=await api.setSettings({depth:0,widgetLayers:false});return o;`); // prettier-ignore
+    await until('Flat, without layers, on the open screen', async () => (await js(hallWin, look)) === '0 off', 15000);
+    await run(`state.settings=await api.setSettings({depth:${JSON.stringify(old.depth)}??35,widgetLayers:${old.widgetLayers}});`);
+    await until('and back', async () => (await js(hallWin, look)) === was, 15000);
+    // what the counting itself costs, a frame
+    const cost = await js(hallWin, `const m=ScreenMeter.create(),n=20000;for(let i=0;i<n;i++){m.frame(i*16,1);m.widget('a',1);m.widget('b',1);}const t=performance.now();for(let i=n;i<2*n;i++){m.frame(i*16,1);m.widget('a',1);m.widget('b',1);}const a=(performance.now()-t)/n,u=performance.now();for(let i=0;i<200;i++)m.figures(2*n*16);return [a,(performance.now()-u)/200];`); // prettier-ignore
+    console.log('COST OF THE COUNTING ms', JSON.stringify(cost));
+    assert.ok(cost[0] < 0.02 && cost[1] < 1, `counting costs next to nothing: ${cost}`);
+  }
   at('the pictures in the manager');
   // the pictures in the Live Screens page, and the hall as a whole layout on a tablet, are drawn in small parts too
   {

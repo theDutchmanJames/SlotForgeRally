@@ -50,7 +50,7 @@ const GeneralPage = (() => {
         [S.homeHeader ? 'picture' : '', S.clubLogo ? 'logo' : '', S.appName ? 'own name' : ''].filter(Boolean).join(' · ') ||
         'standard look',
       pictures: short(optText(get('picq'))),
-      performance: get('perfswitch') && get('perfswitch').checked ? 'line on the live screens' : 'quiet',
+      performance: 'how the screens keep up',
       storage: [...box.querySelectorAll('.row strong')].some(x => /^SQLite database/.test(String(x.textContent || '').trim()))
         ? 'SQLite'
         : 'JSON', // (2.4.0: the name of the database, not any mention of SQLite)
@@ -303,10 +303,10 @@ const GeneralPage = (() => {
       group(sections.performance, 'Rally night', '', [sw('rallyawake', 'Keep the computer awake while a rally is open')]);
       group(sections.performance, 'Drawing and saving', '', [
         sw('layerswitch', 'Draw changing text on its own layer'),
-        sw('bgsave', 'Save changes in the background'),
-        sw('perfswitch', 'Show the Performance line on the live screens')
+        sw('bgsave', 'Save changes in the background')
       ]);
       const rep = group(sections.performance, 'Report', 'updated every second while you look at it', []);
+      if (get('perfvis')) rep.append(get('perfvis'));
       if (get('perfout')) {
         const b = el('div', 'ss-block');
         b.append(get('perfout'));

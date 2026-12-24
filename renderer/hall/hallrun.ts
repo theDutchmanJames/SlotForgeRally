@@ -125,6 +125,8 @@ const HallRunLib = (function (root: any) {
     by?: string;
     /** lines of the audit trail that are saved already */
     savedAudit?: number;
+    /** is told of every look at the timing: when, and how long it took (screenmeter.ts) */
+    meter?: { frame(t: number, ms: number): void };
   }) {
     const { hall, clock: time, store } = opts,
       by = opts.by || 'Director',
@@ -486,6 +488,12 @@ const HallRunLib = (function (root: any) {
       if (now - checkedUs > CHECK_EVERY_US && stages().some(s => desksOf(s).some(d => !['Idle', 'Closed'].includes(d.state)))) checkpoint();
     }
 
+    function measured() {
+      const t = performance.now();
+      tick();
+      opts.meter!.frame(t, performance.now() - t);
+    }
+
     // ---- going out ----
     function calledUs(stage: number): number | null {
       const had = called.get(stage);
@@ -550,7 +558,7 @@ const HallRunLib = (function (root: any) {
       work();
       timing?.start(sink);
       for (const s of stages()) hint(s);
-      if (!timer) timer = setInterval(tick, TICK_MS);
+      if (!timer) timer = setInterval(opts.meter ? measured : tick, TICK_MS);
       store
         .records(hall.event())
         .then(r => {

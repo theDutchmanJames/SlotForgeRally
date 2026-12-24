@@ -1,8 +1,7 @@
-// The Performance line on screen (1.60.0): the small line under the buttons of the race screen, and the Performance folder of App Settings > General with the report and its Copy button.
-// Nothing runs while neither is shown: the frames are only watched while a line or the report is visible, and the core of the app only looks while somebody asks (perfstats.js).
-// The figures and the texts are made in perf.js.
-const PerfUI: any = (() => {
-  // any: the module; race.ts sets its race to a function (the object below says null)
+// The Performance page of App Settings: the gauges, the report and its Copy button; and the same report for "Save diagnostics".
+// The frames of this window are only watched while the report is on the screen, and the core of the app only looks while somebody asks (perfstats.js): the page, or the row that is
+// kept every 30 seconds while a rally is open. How the hall and the screens keep up is counted by screenmeter.js. The figures and the texts are made in perf.js.
+const PerfUI = (() => {
   let monitor: ReturnType<typeof Perf.createMonitor> | null = null,
     watchers = 0,
     raf: number | null = null,
@@ -70,42 +69,7 @@ const PerfUI: any = (() => {
       }
     };
   }
-  // the race screen tells how long an update took (only measured while somebody is looking)
-  const active = () => watchers > 0;
-  const noteUpdate = (ms: number) => {
-    if (watchers > 0) mon().update(ms);
-  };
-  // (1.60.1) where the time of a screen update goes. p = PerfUI.phases(); ...; p('widgets'); ...; p('panels'): the time since the last call is put on that name. Null while nobody looks.
-  const pnow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const phases = () => {
-    if (watchers <= 0) return null;
-    let last = pnow();
-    return (name: string) => {
-      const t = pnow();
-      mon().part(name, t - last);
-      last = t;
-    };
-  };
-  // the same for the widgets: handed to LiveCanvas.paint, which says per widget how long making the text, writing it to the page and fitting it took. Null while nobody looks.
-  const widgetTimer = () =>
-    watchers > 0
-      ? {
-          now: pnow,
-          add: (type: string, drawMs: number, writeMs: number, fitMs: number) => mon().widget(type, drawMs, writeMs, fitMs),
-          note: (type: string | undefined, what: unknown) => mon().delta(type, what)
-        }
-      : null;
-  // (1.60.5) a Delta Timer badge was measured because its widget or the window changed size (canvas.js): only counted while somebody looks
-  const deltaNote = (type: string | number, what: unknown) => {
-    if (watchers > 0) {
-      try {
-        mon().delta(type, what);
-      } catch (x) {
-        /* a note that does not fit is left out */
-      }
-    }
-  };
-  // something that happened, for the report ("Live Race window opened"); the race starting also starts the worst figures and the rows of the report again
+  // something that happened, for the report ("Live Screens opened")
   const mark = (txt: string | null) => {
     try {
       mon().mark(txt);
@@ -113,47 +77,56 @@ const PerfUI: any = (() => {
       /* a note that does not fit is left out */
     }
   };
-  const raceStarted = () => {
+  // a rally is open (screenmeter.js tells): a row of the report every 30 seconds
+  let rows: (() => void) | null = null;
+  const rallyOpened = (wall: number) => {
+    mon().rallyOpened(wall);
+    mark('Rally opened');
+    rows?.();
+    rows = timer(() => void row(), Perf.HIST_EVERY);
+  };
+  const rallyClosed = () => {
+    if (!rows) return;
+    rows();
+    rows = null;
+    mon().rallyClosed();
+    mark('Rally closed');
+  };
+  const row = async (main?: ReturnType<typeof Perf.cleanMain>) => {
     try {
-      mon().newRace();
-      mon().mark('Race started');
+      if (!mon().due()) return;
+      const m = main || (await ask(true)),
+        o = rallyOf(m);
+      const pm = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory; // (Chromium's own: not in the DOM types)
+      if (o) mon().sample(o, m, { heapMB: typeof pm?.usedJSHeapSize === 'number' ? pm.usedJSHeapSize / 1048576 : null });
     } catch (x) {
-      /* nothing to start */
+      console.error('A row of the Performance report could not be made:', x);
     }
   };
-  // a row of the history (once in 30 seconds in a race): what the page holds, which only the window can tell
-  const extras = () => {
-    let heapMB = null,
-      dom = null; // (heapMB is not a number when the browser does not tell: the row then says null)
-    try {
-      const pm = typeof performance !== 'undefined' && (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory; // (Chromium's own: not in the DOM types)
-      if (pm) heapMB = pm.usedJSHeapSize / 1048576;
-    } catch (x) {
-      /* not in every browser */
-    }
-    try {
-      if (typeof document !== 'undefined' && document.getElementsByTagName) dom = document.getElementsByTagName('*').length;
-    } catch (x) {
-      /* none */
-    }
-    return { heapMB, dom };
-  };
-  const note = (snap: SF.PerfSnapshot, main: unknown) => {
-    try {
-      if (mon().due()) mon().sample(snap, main, extras());
-    } catch (x) {
-      /* a row that does not fit is left out */
-    }
-  };
+  // the rally that is open, as the report has it: this window knows which screens there are, the core has what each of their windows told
+  function rallyOf(m: ReturnType<typeof Perf.cleanMain>): SF.PerfRally | null {
+    const since = typeof ScreenMeter !== 'undefined' ? ScreenMeter.rally() : null;
+    if (since === null) return null;
+    const screens = (typeof LiveHost !== 'undefined' ? LiveHost.set().screens : []).filter(s => s.on);
+    return {
+      since,
+      hall: ScreenMeter.hall.figures(),
+      page: ScreenMeter.page.figures(),
+      screens: screens.map(s => {
+        const w = m?.windows.find(x => x.live && x.no === s.no);
+        return { no: s.no, kind: s.kind === 'browser' ? 'browser' : 'window', figures: w?.figures ?? null, age: w?.age ?? 0 };
+      })
+    };
+  }
   // is the place of an element on the screen? (looked at through its parent: the line itself is hidden until there is something to say)
   const visible = (el: HTMLElement | null) => {
     if (!el) return false;
     const p = el.parentElement;
     return !p || typeof p.getClientRects !== 'function' || p.getClientRects().length > 0;
   };
-  const ask = async () => {
+  const ask = async (light = false) => {
     try {
-      return typeof api !== 'undefined' && api && typeof api.perfStats === 'function' ? Perf.cleanMain(await api.perfStats()) : null;
+      return typeof api !== 'undefined' && api && typeof api.perfStats === 'function' ? Perf.cleanMain(await api.perfStats(light)) : null;
     } catch (x) {
       return null;
     }
@@ -162,63 +135,6 @@ const PerfUI: any = (() => {
     const id = setInterval(f, ms);
     return () => clearInterval(id);
   };
-
-  // the line under the buttons of the race screen. Returns what to call to take it away.
-  function line(el: HTMLElement | null) {
-    if (!el) return () => {};
-    let unwatch: (() => void) | null = null,
-      busy = false,
-      gone = false;
-    const show = async () => {
-      if (gone || busy) return;
-      if (!el.isConnected && el.isConnected !== undefined) return stop();
-      if (!visible(el)) {
-        if (unwatch) {
-          unwatch();
-          unwatch = null;
-        }
-        return;
-      } // (the race screen is parked behind another tab: nothing is measured then)
-      if (!unwatch) unwatch = watch();
-      busy = true;
-      const main = await ask();
-      busy = false;
-      if (gone) return;
-      const snap = mon().snapshot();
-      note(snap, main);
-      el.hidden = false;
-      el.textContent = Perf.line(snap, main);
-      // (2.4.0) the same figures as gauges for the eye (the line stays for a screen reader)
-      const vis = typeof document !== 'undefined' && document.getElementById ? document.getElementById('perfvis') : null;
-      if (vis && Perf.gauges) {
-        const esc = (s: string) =>
-            String(s).replace(/[&<>"]/g, c => (({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }) as Record<string, string>)[c]),
-          html = Perf.gauges(snap, main)
-            .map(
-              x =>
-                `<span class="pg pg-${x.tone}" data-g="${x.key}"><small>${esc(x.label)}</small><b>${esc(x.value)}</b>${x.sub ? `<i>${esc(x.sub)}</i>` : ''}</span>`
-            )
-            .join('');
-        vis.hidden = false;
-        if (vis.innerHTML !== html) vis.innerHTML = html;
-      }
-    };
-    const off = timer(show, 1000),
-      stop = () => {
-        if (gone) return;
-        gone = true;
-        off();
-        if (unwatch) {
-          unwatch();
-          unwatch = null;
-        }
-        el.hidden = true;
-        const vis = typeof document !== 'undefined' && document.getElementById ? document.getElementById('perfvis') : null;
-        if (vis) vis.hidden = true;
-      };
-    show();
-    return stop;
-  }
 
   // the look of the page that decides how heavy it is to draw (the depth, and since 1.60.3 the widgets on their own layers): the report says it, so a copied report needs no explanation
   function lookOf() {
@@ -240,23 +156,44 @@ const PerfUI: any = (() => {
       return null;
     }
   }
-  // the report in a box (App Settings > General > Performance): out is the element it is written to, copy the button, msg where it says "Copied."
-  // race: what the race screen tells about itself (PerfUI.race, set by race.js); the version comes from the core of the app
-  function panel(o: { out: HTMLElement | null; copy?: HTMLElement | null; msg?: HTMLElement | null }) {
+  const nameOf = (type: string) => (typeof Widgets !== 'undefined' && Widgets.def(type)?.label) || type;
+  const make = (r: SF.PerfSnapshot, main: ReturnType<typeof Perf.cleanMain>) =>
+    Perf.report(r, main, {
+      when: new Date().toLocaleString(),
+      wall: Date.now(),
+      screen: typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio } : null,
+      look: lookOf(),
+      links: linksOf(),
+      rally: rallyOf(main),
+      nameOf
+    });
+  /** the report as the page shows it, for "Save diagnostics": this window is watched for a second first, when nobody was looking */
+  async function text(): Promise<string> {
+    const unwatch = watch(),
+      fresh = watchers === 1;
+    try {
+      if (fresh) await new Promise(done => setTimeout(done, 1200));
+      const main = await ask();
+      return make(mon().snapshot(), main);
+    } finally {
+      unwatch();
+    }
+  }
+  // the gauges above the report
+  function gauges(el: HTMLElement | null | undefined, main: ReturnType<typeof Perf.cleanMain>) {
+    if (!el) return;
+    const html = Perf.gauges(rallyOf(main), main).map(x => `<span class="pg pg-${x.tone}" data-g="${x.key}"><small>${x.label}</small><b>${x.value}</b>${x.sub ? `<i>${x.sub}</i>` : ''}</span>`).join(''); // prettier-ignore
+    el.hidden = !html;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  // the report in a box (App Settings > Performance): out is the element it is written to, vis where the gauges are, copy the button, msg where it says "Copied."
+  function panel(o: { out: HTMLElement | null; vis?: HTMLElement | null; copy?: HTMLElement | null; msg?: HTMLElement | null }) {
     const out = o.out;
     if (!out) return () => {};
     let unwatch: (() => void) | null = null,
       busy = false,
       gone = false,
       last = '';
-    const make = (r: SF.PerfSnapshot, main: unknown) =>
-      Perf.report(r, main, {
-        when: new Date().toLocaleString(),
-        screen: typeof window !== 'undefined' ? { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio } : null,
-        look: lookOf(),
-        links: linksOf(),
-        race: PerfUI.race ? PerfUI.race() : null
-      });
     const show = async () => {
       if (gone || busy) return;
       if (out.isConnected === false) return stop();
@@ -272,10 +209,10 @@ const PerfUI: any = (() => {
       const main = await ask();
       busy = false;
       if (gone) return;
-      const snap = mon().snapshot();
-      note(snap, main);
-      last = make(snap, main);
+      await row(main);
+      last = make(mon().snapshot(), main);
       out.textContent = last;
+      gauges(o.vis, main);
     };
     const off = timer(show, 1000),
       stop = () => {
@@ -306,18 +243,13 @@ const PerfUI: any = (() => {
 
   return {
     watch,
-    active,
     watching: () => watchers,
-    noteUpdate,
-    phases,
-    widgetTimer,
-    deltaNote,
     mark,
-    raceStarted,
-    line,
+    rallyOpened,
+    rallyClosed,
+    text,
     panel,
-    monitor: mon,
-    race: null
+    monitor: mon
   };
 })();
 if (typeof module !== 'undefined') module.exports = PerfUI;

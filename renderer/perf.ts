@@ -1,9 +1,12 @@
-// The Performance line (1.60.0): what the window and the app are doing while they run, so a slow computer (a Raspberry Pi) can be looked at instead of guessed about.
-// Two sides: this window measures its own frames, its screen updates and its long tasks (createMonitor); the core of the app (main.js, perfstats.js) tells about the processes,
-// the graphics, the screen, the computer and the race save. This file puts the two together as a line and as a report that can be copied. Pure, so it can be tested without a screen.
+// The Performance report: what the app and its screens are doing while they run, so a slow computer (a Raspberry Pi) can be looked at instead of guessed about.
+// Three sides: this window measures its own frames and long tasks (createMonitor) while somebody looks; the core of the app (main.js, perfstats.js) tells about the processes, the
+// graphics, the screen and the computer; and the hall, the page of Hall Control and every live screen count how they keep up all the time (screenmeter.js). This file puts them
+// together as gauges and as a report that can be copied and that "Save diagnostics" writes down. Pure, so it can be tested without a screen.
 const PerfLib = (function (root: typeof globalThis) {
   const WINDOW = 10000,
-    FPS_WINDOW = 2000; // (the figures are over the last ten seconds; the frames a second over the last two)
+    FPS_WINDOW = 2000,
+    /** a live screen tells its figures every two seconds: older ones are not of now */
+    LATE_MS = 10000; // (the figures are over the last ten seconds; the frames a second over the last two)
   const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   const num = <D>(v: unknown, lo: number, hi: number, d: D) => (isNum(v) ? Math.min(hi, Math.max(lo, v)) : d);
   const text = (v?: string | number | null | undefined, n = 200) =>
@@ -17,84 +20,25 @@ const PerfLib = (function (root: typeof globalThis) {
   const f1 = (v: number | null | undefined) => (isNum(v) ? String(r1(v)) : '–');
   const f0 = (v: number | null | undefined): any => (isNum(v) ? String(Math.round(v)) : '–'); // any: a number's text: f0(x) / 10 makes it a number again (report)
 
-  // ---- this window: frames, screen updates, long tasks, and (1.60.1) where the time of an update goes, the worst of the race, a row every 30 seconds ----
+  // ---- this window: frames, long tasks, and a row every 30 seconds while a rally is open ----
   const HIST_EVERY = 30000,
     HIST_MAX = 240,
     MARKS_MAX = 40;
   const mean = <T>(a: T[], f: (x: T) => number) => (a.length ? a.reduce((n: number, x: T) => n + f(x), 0) / a.length : 0);
-  // the parts of one update, added up by name, the biggest three of at least a millisecond (a list of [name, ms]); the rest is small enough to leave out
-  const worstParts = (list: [string, number][]) => {
-    const by = new Map<string, number>();
-    list.forEach(([n, v]: [string, number]) => by.set(n, (by.get(n) || 0) + v));
-    return [...by.entries()]
-      .filter(x => x[1] >= 1)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3);
-  };
-  // 1.60.5: the widgets of one update, added up by type, the biggest four of at least a millisecond ([type, draw, write, fit] each; count = how many of that type)
-  const worstWidgets = (list: [string, number, number, number][]) => {
-    const by = new Map<string, Omit<SF.PerfWidgetSum, 'ms'>>();
-    list.forEach(([t, d, w, f]: [string, number, number, number]) => {
-      const a = by.get(t) || { type: t, count: 0, draw: 0, write: 0, fit: 0 };
-      a.count++;
-      a.draw += d;
-      a.write += w;
-      a.fit += f;
-      by.set(t, a);
-    });
-    return [...by.values()]
-      .map(a => ({ ...a, ms: a.draw + a.write + a.fit }))
-      .filter(a => a.ms >= 1)
-      .sort((a, b) => b.ms - a.ms)
-      .slice(0, 4);
-  };
-  const SLOW_UPDATE = 20,
-    SLOW_KEEP = 60; // (an update of this many ms or more keeps its parts and its widgets for a while, so a row of the report can say what its slowest update was)
-  // the reasons a Delta Timer badge is measured (delta.js fitBadge), and how that measure turned out
-  const DELTA_WHY = ['skip', 'first', 'shape', 'recheck', 'again', 'resize'],
-    DELTA_HOW = ['roomy', 'shrunk', 'tight', 'unknown'];
-  const outParts = (list: [string, number][] | null) => (list || []).map((x: [string, number]) => ({ name: x[0], ms: r1(x[1]) }));
-  const outWidgets = (list: SF.PerfWidgetSum[] | null) =>
-    (list || []).map((a: SF.PerfWidgetSum) => ({
-      type: a.type,
-      count: a.count,
-      ms: r1(a.ms),
-      draw: r1(a.draw),
-      write: r1(a.write),
-      fit: r1(a.fit)
-    }));
-  const geo = (m: any) =>
-    // any: the badge's measure as delta.js tells it, checked below
-    m && typeof m === 'object'
-      ? {
-          boxW: r1(num(m.boxW, 0, 1e5, 0)),
-          boxH: r1(num(m.boxH, 0, 1e5, 0)),
-          w: r1(num(m.w, 0, 1e5, 0)),
-          h: r1(num(m.h, 0, 1e5, 0)),
-          row: m.row === true ? true : m.row === false ? false : null
-        }
-      : null;
   function createMonitor(o: SF.PerfMonitorOptions = {}) {
     const clock = o.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
     const wallNow = o.wall || Date.now;
     const st: SF.PerfMonitorState = {
       frames: [],
-      updates: [],
       longs: [],
       skip: [],
       loafs: [],
-      buckets: [],
-      cur: null,
       last: null,
       started: null,
-      race: null,
+      rally: null,
       hist: [],
       histAt: null,
-      marks: [],
-      upd: [],
-      updw: [],
-      slowups: [],
-      dlast: Object.create(null)
+      marks: []
     };
     const prune = (a: [number, ...unknown[]][], t: number, w: number) => {
       while (a.length && t - a[0][0] > w) a.shift();
@@ -102,72 +46,22 @@ const PerfLib = (function (root: typeof globalThis) {
     const begin = (t: number) => {
       if (st.started === null) st.started = t;
     };
-    const peak = (k: 'frame' | 'update' | 'long' | 'load' | 'loaf', v: number | null) => {
-      if (st.race && (v as number) > st.race[k]) st.race[k] = v as number;
-    }; // (the callers only give numbers or null; null is never more)
-    const pile = (t: number) => {
-      // (the one-second pile that the times of the parts and of the widgets are added to)
-      if (!st.cur || t - st.cur.start >= 1000) {
-        if (st.cur) st.buckets.push(st.cur);
-        st.cur = { start: t, parts: Object.create(null), widgets: Object.create(null), deltas: Object.create(null) };
-      }
-      while (st.buckets.length && t - st.buckets[0].start > WINDOW) st.buckets.shift();
-      return st.cur;
-    };
-    // (1.60.5) what the slowest update of the last ten seconds was, when it kept its parts and widgets (it took SLOW_UPDATE ms or more) and it is the one the row's 'slowest' is about
-    const slowOf = (r: SF.PerfSnapshot, t: number) => {
-      const sl = st.slowups
-        .filter((x: SF.PerfSlowUpdate) => t - x[0] <= WINDOW)
-        .reduce((a: SF.PerfSlowUpdate | null, x: SF.PerfSlowUpdate) => (!a || x[1] > a[1] ? x : a), null);
-      return sl && isNum(r.updateMax) && Math.abs(Math.round(sl[1] * 100) / 100 - r.updateMax) < 0.011
-        ? { ms: r1(sl[1]), parts: outParts(sl[2]), widgets: outWidgets(sl[3]) }
-        : null;
-    };
-    const due = (t = clock()) => st.race !== null && (st.histAt === null || t - st.histAt >= HIST_EVERY);
+    const due = (t = clock()) => st.rally !== null && (st.histAt === null || t - st.histAt >= HIST_EVERY - 500); // (a timer comes a little early now and then)
     return {
       // a frame was drawn (called from requestAnimationFrame): t in ms
       frame(t = clock()) {
         begin(t);
         if (st.last !== null) {
           st.frames.push([t, t - st.last]);
-          if (t - st.last <= 2000) peak('frame', t - st.last);
         }
         st.last = t;
         prune(st.frames, t, WINDOW);
-      }, // (a gap of more than two seconds is a window that was hidden, not a slow frame)
-      // a screen update of the race took ms
-      // (1.60.4: the update that is the longest of the race keeps which parts it spent its time on, and when: a report with 227 ms as the longest update then says whether that was the save point, the widgets or something else)
-      update(ms: number, t = clock()) {
-        begin(t);
-        if (isNum(ms) && ms >= 0) {
-          // (1.60.5: also which widgets; and an update of SLOW_UPDATE ms or more keeps its parts and widgets for the window, so the row of the report that has it as its slowest can say what it was)
-          const longest = !!st.race && ms > st.race.update,
-            keep = ms >= SLOW_UPDATE;
-          const parts = longest || keep ? worstParts(st.upd) : null,
-            wids = longest || keep ? worstWidgets(st.updw) : null;
-          if (longest) {
-            st.race!.updateAt = (t - st.race!.t0) / 1000;
-            st.race!.updateParts = parts;
-            st.race!.updateWidgets = wids;
-          }
-          if (keep) {
-            st.slowups.push([t, ms, parts, wids]);
-            if (st.slowups.length > SLOW_KEEP) st.slowups.shift();
-          }
-          st.updates.push([t, ms]);
-          peak('update', ms);
-        }
-        st.upd = [];
-        st.updw = [];
-        prune(st.updates, t, WINDOW);
-        prune(st.slowups, t, WINDOW);
       },
       // the window was stuck for ms (a long task)
       long(ms: number, t = clock()) {
         begin(t);
         if (isNum(ms) && ms >= 0) {
           st.longs.push([t, ms]);
-          peak('long', ms);
         }
         prune(st.longs, t, WINDOW);
       },
@@ -177,236 +71,70 @@ const PerfLib = (function (root: typeof globalThis) {
         if (isNum(total)) st.skip.push([t, total]);
         prune(st.skip, t, WINDOW);
       },
-      // a part of a screen update (the state, the widgets, the panels...) took ms
-      part(name: string, ms: number, t = clock()) {
-        begin(t);
-        if (typeof name !== 'string' || !isNum(ms) || ms < 0) return;
-        const b = pile(t);
-        b.parts[name] = (b.parts[name] || 0) + ms;
-        st.upd.push([name, ms]);
-        if (st.upd.length > 40) st.upd.shift();
-      },
-      // a widget of this type was drawn: ms to make its text, to put it in the page, to fit it to its place
-      widget(type: string, drawMs: number, writeMs: number, fitMs: number, t = clock()) {
-        begin(t);
-        if (typeof type !== 'string' || ![drawMs, writeMs, fitMs].every(v => isNum(v) && v >= 0)) return;
-        const b = pile(t),
-          a = b.widgets[type] || (b.widgets[type] = [0, 0, 0, 0]);
-        a[0] += drawMs;
-        a[1] += writeMs;
-        a[2] += fitMs;
-        a[3]++;
-        st.updw.push([type, drawMs, writeMs, fitMs]);
-        if (st.updw.length > 300) st.updw.shift();
-      },
-      // 1.60.5: a Delta Timer badge was looked at (delta.js fitBadge): r.why = skip (left alone), first, shape (the text changed shape), recheck (every 30th), again (it did not fit with room
-      // to spare the last time), resize (the widget or the window changed size); when it was measured r.how = roomy, shrunk, tight (fitted, but with no room to spare) or unknown, r.steps = how
-      // many times it was made smaller, r.m = the first measure (the badge box and its text, px), r.key / r.prev = the shape of the text now and before (when it changed shape)
-      delta(type: string | number | undefined, r: any, t = clock()) {
-        // any: what delta.js tells (perfui.ts passes it as unknown), checked below
-        begin(t);
-        if (typeof type !== 'string' || !r || typeof r !== 'object' || !DELTA_WHY.includes(r.why)) return;
-        const b = pile(t),
-          a =
-            b.deltas[type] ||
-            (b.deltas[type] = {
-              calls: 0,
-              skip: 0,
-              first: 0,
-              shape: 0,
-              recheck: 0,
-              again: 0,
-              resize: 0,
-              kept: 0,
-              roomy: 0,
-              shrunk: 0,
-              tight: 0,
-              unknown: 0,
-              steps: 0
-            });
-        if (r.why === 'resize') {
-          a.resize++;
-          return;
-        } // (the widget or the window changed size: delta.js fit() measures every badge of the widget again; not one of the calls of the update)
-        a.calls++;
-        a[r.why]++;
-        if (r.why === 'skip') {
-          if (r.how === 'kept') a.kept++;
-          return;
-        } // (1.60.7: left alone, and given the smaller size that was found before)
-        const how = DELTA_HOW.includes(r.how) ? r.how : 'unknown';
-        a[how]++;
-        a.steps += num(r.steps, 0, 10, 0);
-        const d = st.dlast[type] || (st.dlast[type] = { m: null, how: null, steps: 0, from: null, to: null });
-        d.m = geo(r.m);
-        d.how = how;
-        d.steps = num(r.steps, 0, 10, 0);
-        if (r.why === 'shape' && typeof r.key === 'string') {
-          d.from = text(r.prev, 100);
-          d.to = text(r.key, 100);
-        }
-      },
       // a long animation frame (a frame that took over 50 ms; see loafFrom)
       loaf(x: SF.PerfLoaf | null, t = clock()) {
         begin(t);
         if (x && isNum(x.dur) && x.dur <= 2000) {
           st.loafs.push([t, x]);
-          peak('loaf', x.dur);
         }
         prune(st.loafs, t, WINDOW);
       }, // (as with a frame: over two seconds is a window that was hidden, not a slow frame; 1.60.3)
-      // something happened that is worth knowing when the figures are read (a race started, a window was opened): it gets the clock time
+      // something happened that is worth knowing when the figures are read (a rally was opened, a page was chosen): it gets the clock time
       mark(txt?: string | number | null, wall = wallNow()) {
         const s = text(txt, 80);
         if (!s) return;
         st.marks.push({ at: wall, text: s });
         while (st.marks.length > MARKS_MAX) st.marks.shift();
       },
-      // a race starts: the worst figures and the rows start again (they stay after the race, so a report copied afterwards still has them)
-      newRace(t = clock(), wall = wallNow()) {
-        st.race = {
-          wall,
-          t0: t,
-          frame: 0,
-          update: 0,
-          updateAt: null,
-          updateParts: [],
-          updateWidgets: [],
-          long: 0,
-          load: 0,
-          loaf: 0,
-          minFps: null
-        };
+      // a rally is opened: the rows start again. They stay when it is closed, so a report copied afterwards still has them.
+      rallyOpened(wall = wallNow()) {
+        st.rally = wall;
         st.hist = [];
         st.histAt = null;
-        st.upd = [];
-        st.updw = [];
+      },
+      rallyClosed() {
+        st.rally = null;
       },
       due,
-      // a row of the history: only once in 30 seconds, and only in a race
+      // a row of the history: only once in 30 seconds, and only while a rally is open
       sample(
-        r: SF.PerfSnapshot,
+        o: SF.PerfRally,
         m: any, // any: cleanMain's answer; perfui.ts passes it as unknown
-        extra: { heapMB?: number | null; dom?: number | null } | null,
+        extra: { heapMB?: number | null } | null,
         t = clock()
       ) {
-        if (!r || !due(t)) return false;
+        if (!o || !due(t)) return false;
         st.histAt = t;
-        const e = extra || {};
+        const e = extra || {},
+          on = [o.page, ...o.screens.map(x => (x.age > LATE_MS ? null : x.figures))].flatMap(x => (x?.on && x.half ? [x.half] : []));
         st.hist.push({
-          at: Math.round((t - st.race!.t0) / 1000),
-          fps: r.fps,
-          update: r.updateAvg,
-          updateMax: r.updateMax,
-          load: r.updateLoad,
+          at: Math.max(0, Math.round((wallNow() - st.rally!) / 1000)),
+          hall: o.hall.half?.gap ?? null,
+          fps: on.length ? Math.min(...on.map(x => x.fps)) : null,
+          gap: on.length ? Math.max(...on.map(x => x.gap)) : null,
+          screens: on.length,
           memMB: m ? Math.round(m.procs.memoryMB) : null,
-          winCpu: m ? Math.round(m.procs.window) : null,
-          heapMB: isNum(e.heapMB) ? Math.round(e.heapMB) : null,
-          dom: isNum(e.dom) ? Math.round(e.dom) : null,
-          slow: slowOf(r, t)
+          cpu: m ? Math.round(m.procs.total) : null,
+          heapMB: isNum(e.heapMB) ? Math.round(e.heapMB) : null
         });
         while (st.hist.length > HIST_MAX) st.hist.shift();
         return true;
       },
-      // the window figures start again (somebody looks again); the worst of the race, its rows and the marks stay
+      // the window figures start again (somebody looks again); the rows and the marks stay
       reset() {
-        st.frames.length = st.updates.length = st.longs.length = st.skip.length = st.loafs.length = st.buckets.length = 0;
-        st.cur = null;
+        st.frames.length = st.longs.length = st.skip.length = st.loafs.length = 0;
         st.last = null;
         st.started = null;
-        st.upd = [];
-        st.updw = [];
-        st.slowups.length = 0;
-        st.dlast = Object.create(null);
       },
       snapshot(t = clock()) {
-        [st.frames, st.updates, st.longs, st.skip, st.loafs].forEach(a => prune(a, t, WINDOW));
+        [st.frames, st.longs, st.skip, st.loafs].forEach(a => prune(a, t, WINDOW));
         const seen = st.started === null ? 0 : Math.min(WINDOW, t - st.started),
           fspan = Math.min(FPS_WINDOW, seen);
         const inWin = st.frames.filter((f: number[]) => t - f[0] <= FPS_WINDOW).length;
-        const ups = st.updates,
-          sum = ups.reduce((n: number, u: number[]) => n + u[1], 0);
         const sk =
           st.skip.length >= 2 && st.skip[st.skip.length - 1][0] > st.skip[0][0]
             ? (st.skip[st.skip.length - 1][1] - st.skip[0][1]) / ((st.skip[st.skip.length - 1][0] - st.skip[0][0]) / 1000)
             : null;
-        // where the time of an update goes: the totals of the last ten seconds, shared over the updates
-        const partTot = Object.create(null),
-          widTot = Object.create(null);
-        st.buckets
-          .concat(st.cur ? [st.cur] : [])
-          .filter((b: SF.PerfBucket) => t - b.start <= WINDOW)
-          .forEach((b: SF.PerfBucket) => {
-            Object.keys(b.parts).forEach(k => {
-              partTot[k] = (partTot[k] || 0) + b.parts[k];
-            });
-            Object.keys(b.widgets).forEach(k => {
-              const a = widTot[k] || (widTot[k] = [0, 0, 0, 0]),
-                v = b.widgets[k];
-              for (let i = 0; i < 4; i++) a[i] += v[i];
-            });
-          });
-        const dTot = Object.create(null); // (1.60.5) the Delta Timer badges of the last ten seconds, by widget type
-        st.buckets
-          .concat(st.cur ? [st.cur] : [])
-          .filter((b: SF.PerfBucket) => t - b.start <= WINDOW)
-          .forEach((b: SF.PerfBucket) =>
-            Object.keys(b.deltas).forEach(k => {
-              const a = dTot[k] || (dTot[k] = {});
-              Object.keys(b.deltas[k]).forEach(f => {
-                a[f] = (a[f] || 0) + b.deltas[k][f];
-              });
-            })
-          );
-        const delta = Object.keys(dTot)
-          .map(k => {
-            const a = dTot[k],
-              d = st.dlast[k];
-            return {
-              type: k,
-              calls: a.calls,
-              skipped: a.skip,
-              measured: a.calls - a.skip,
-              first: a.first,
-              shape: a.shape,
-              recheck: a.recheck,
-              again: a.again,
-              resize: a.resize,
-              kept: a.kept || 0,
-              roomy: a.roomy,
-              shrunk: a.shrunk,
-              tight: a.tight,
-              unknown: a.unknown,
-              steps: a.steps,
-              last: d ? { m: d.m, how: d.how, steps: d.steps, from: d.from, to: d.to } : null
-            };
-          })
-          .filter(x => x.calls > 0 || x.resize > 0)
-          .sort((a, b) => b.measured - a.measured || b.calls - a.calls || b.resize - a.resize)
-          .slice(0, 5);
-        const per = (v: number) => Math.round((v / ups.length) * 100) / 100; // (only used when there are updates)
-        const parts = ups.length
-          ? Object.keys(partTot)
-              .map(k => ({ name: k, avg: per(partTot[k]) }))
-              .sort((a, b) => b.avg - a.avg)
-              .slice(0, 12)
-          : [];
-        const widgets = ups.length
-          ? Object.keys(widTot)
-              .map(k => {
-                const a = widTot[k];
-                return {
-                  type: k,
-                  avg: per(a[0] + a[1] + a[2]),
-                  draw: per(a[0]),
-                  write: per(a[1]),
-                  fit: per(a[2]),
-                  count: Math.round(a[3] / ups.length)
-                };
-              })
-              .sort((a, b) => b.avg - a.avg)
-              .slice(0, 8)
-          : [];
         const lf = st.loafs.map((x: [number, SF.PerfLoaf]) => x[1]);
         const tops = Object.create(null);
         lf.forEach((x: SF.PerfLoaf) => {
@@ -430,36 +158,11 @@ const PerfLib = (function (root: typeof globalThis) {
           seconds: r1(seen / 1000),
           fps: fspan >= 500 ? Math.round(inWin / (fspan / 1000)) : null,
           slowest: st.frames.length ? Math.round(Math.max(...st.frames.map((f: number[]) => f[1]))) : null,
-          updates: seen >= 1000 ? r1(ups.length / (seen / 1000)) : null,
-          updateAvg: ups.length ? Math.round((sum / ups.length) * 100) / 100 : null,
-          updateMax: ups.length ? Math.round(Math.max(...ups.map((u: number[]) => u[1])) * 100) / 100 : null,
-          updateLoad: seen >= 1000 ? r1((sum / seen) * 100) : null,
           longCount: st.longs.length,
           longMax: st.longs.length ? Math.round(Math.max(...st.longs.map((l: number[]) => l[1]))) : 0,
           skipped: sk === null ? null : Math.max(0, Math.round(sk)),
-          parts,
-          widgets,
-          delta,
           loaf
         };
-        if (st.race) {
-          // the worst figures of the race that started last
-          if (out.fps !== null && (st.race.minFps === null || out.fps < st.race.minFps)) st.race.minFps = out.fps;
-          peak('load', out.updateLoad);
-          out.race = {
-            wall: st.race.wall,
-            seconds: Math.round((t - st.race.t0) / 1000),
-            frame: Math.round(st.race.frame),
-            update: r1(st.race.update),
-            updateAt: st.race.updateAt === null ? null : Math.round(st.race.updateAt),
-            updateParts: outParts(st.race.updateParts),
-            updateWidgets: outWidgets(st.race.updateWidgets),
-            long: Math.round(st.race.long),
-            load: r1(st.race.load),
-            loaf: Math.round(st.race.loaf),
-            minFps: st.race.minFps
-          };
-        } else out.race = null;
         out.history = st.hist.map((h: SF.PerfHistoryRow) => ({ ...h }));
         out.marks = st.marks.map((x: SF.PerfMark) => ({ ...x }));
         return out;
@@ -604,16 +307,16 @@ const PerfLib = (function (root: typeof globalThis) {
       o = raw.os && typeof raw.os === 'object' ? raw.os : {},
       v = raw.versions && typeof raw.versions === 'object' ? raw.versions : {};
     const th = raw.thermal && typeof raw.thermal === 'object' ? raw.thermal : {},
-      lag = raw.lag && typeof raw.lag === 'object' ? raw.lag : {},
-      sv = raw.save && typeof raw.save === 'object' ? raw.save : {};
+      lag = raw.lag && typeof raw.lag === 'object' ? raw.lag : {};
     const windows: SF.PerfWindow[] = (Array.isArray(raw.windows) ? raw.windows : [])
       .filter((w: any) => w && typeof w === 'object') // any: wire data
-      .slice(0, 8)
+      .slice(0, 24)
       .map((w: any) => {
         // any: wire data
         const pr = byPid[w.pid] || null;
         return {
-          title: text(w.title, 60),
+          no: num(w.no, 0, 1000, 0),
+          main: w.main === true,
           live: !!w.live,
           visible: w.visible !== false,
           minimized: !!w.minimized,
@@ -621,7 +324,9 @@ const PerfLib = (function (root: typeof globalThis) {
           pid: isNum(w.pid) ? w.pid : null,
           cpu: pr ? r1(pr.cpu) : null,
           memMB: pr ? Math.round(pr.memMB) : null,
-          shares: false
+          shares: false,
+          figures: root.ScreenMeter?.clean(w.figures) ?? null,
+          age: num(w.age, 0, 1e10, 0)
         };
       });
     windows.forEach((w: SF.PerfWindow) => {
@@ -684,12 +389,6 @@ const PerfLib = (function (root: typeof globalThis) {
         max60: isNum(lag.max60) ? Math.round(num(lag.max60, 0, 3.6e6, 0)) : null,
         all: isNum(lag.all) ? Math.round(num(lag.all, 0, 3.6e6, 0)) : null
       },
-      save: {
-        writes: num(sv.writes, 0, 1e9, 0),
-        lastMs: num(sv.lastMs, 0, 1e6, 0),
-        maxMs: num(sv.maxMs, 0, 1e6, 0),
-        failed: num(sv.failed, 0, 1e9, 0)
-      },
       database: cleanDatabase(raw.database),
       at: isNum(raw.at) ? raw.at : null
     };
@@ -703,98 +402,101 @@ const PerfLib = (function (root: typeof globalThis) {
   };
   const spanText = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
   const rowTime = (s: number) => `${Math.floor(s / 60)}:${pad2(s % 60)}`;
-  // 1.60.5: the widgets of one update, as in the table of the slowest widgets: 'dlaptime x2: 60 ms (text 0.4, page 0.5, fit 59)'
-  const widText = (a: SF.PerfWidgetSum) =>
-    `${a.type}${a.count > 1 ? ' x' + a.count : ''}: ${f1(a.ms)} ms (text ${f1(a.draw)}, page ${f1(a.write)}, fit ${f1(a.fit)})`;
-  const partText = (x: SF.PerfPart) => `${x.name} ${f0(x.ms)} ms`;
-  // the Delta Timer badges of one widget type: how often they were looked at, measured and why (the counts that are not 0)
-  function deltaLines(d: SF.PerfDeltaRow & { span: number }) {
-    const L = [],
-      list = (a: [number, string][]) =>
-        a
-          .filter((x: [number, string]) => x[0] > 0)
-          .map((x: [number, string]) => `${x[0]} ${x[1]}`)
-          .join(', ');
-    L.push(
-      `  ${d.type}: ${d.calls} badge${d.calls === 1 ? '' : 's'} looked at in the last ${f0(d.span)} s, ${d.measured} measured, ${d.skipped} left alone${d.kept ? ` (${d.kept} of them put at the smaller size that was found before)` : ''}${d.resize ? `; the widget or the window changed size ${d.resize} time(s) (each time every badge is measured again)` : ''}`
-    );
-    if (d.measured) {
-      L.push(
-        '    why measured: ' +
-          list([
-            [d.first, 'for the first time'],
-            [d.shape, 'the text changed shape (signs, number of figures, class or style)'],
-            [d.recheck, 'the regular check (every 30th time)'],
-            [d.again, 'it did not fit with room to spare the last time']
-          ])
-      );
-      L.push(
-        '    how it came out: ' +
-          list([
-            [d.roomy, 'fitted with room to spare'],
-            [d.shrunk, `had to be made smaller (${d.shrunk ? Math.round((d.steps / d.shrunk) * 10) / 10 : 0} steps on average)`],
-            [d.tight, 'fitted, but without room to spare'],
-            [d.unknown, 'could not be measured (not on the screen yet)']
-          ])
-      );
-    }
-    const l = d.last;
-    if (l && l.m)
-      L.push(
-        `    last measured: badge box ${f0(l.m.boxW)} x ${f0(l.m.boxH)} px, text ${f1(l.m.w)} x ${f1(l.m.h)} px, ${l.m.row === true ? 'value and badge side by side' : l.m.row === false ? 'badge below the value' : 'layout not known'}`
-      );
-    if (l && l.to) L.push(`    last change of shape: "${l.from || ''}" -> "${l.to}"`);
-    return L;
-  }
   const thin = <T>(a: T[], n: number) =>
     a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round((i * (a.length - 1)) / (n - 1))]); // (at most n rows, the first and the last always there)
 
-  // ---- the line (the race screen, small) ----
-  function line(r: SF.PerfSnapshot | null, m: ReturnType<typeof cleanMain>) {
-    const p = [];
-    if (r) {
-      p.push(r.fps === null ? 'measuring...' : `${r.fps} frames/s`);
-      if (r.slowest !== null) p.push(`slowest frame ${r.slowest} ms`);
-      if (r.updateAvg !== null) p.push(`screen update ${f1(r.updateAvg)} ms (${f0(r.updates)}/s)`);
+  // ---- the screens of the rally, in words ----
+  const fresh = (x: SF.PerfScreen) => (x.age <= LATE_MS ? x.figures : null);
+  // [name, figures] of every screen that this app draws and that is on now
+  const onNow = (o?: SF.PerfRally | null): [string, SF.MeterFigures & { now: SF.MeterSpan }][] =>
+    !o
+      ? []
+      : (
+          [['Hall Control', o.page], ...o.screens.map(x => [`Live screen ${x.no}`, fresh(x)])] as [string, SF.MeterFigures | null][]
+        ).flatMap(
+          ([name, f]) => (f?.on && f.now ? [[name, f as SF.MeterFigures & { now: SF.MeterSpan }]] : []) as any // any: a list of pairs
+        );
+  const spanWords = (n: SF.MeterSpan) =>
+    `${f0(n.fps)} frames a second, slowest frame ${f0(n.gap)} ms, drawing ${f1(n.avg)} ms a frame, at most ${f1(n.draw)} ms`;
+  function screenLines(o?: SF.PerfRally | null) {
+    if (!o) return ['Rally: none is open, so no screen of a rally is measured'];
+    const L = [`Rally: open since ${clockText(o.since)}`];
+    const h = o.hall.now;
+    L.push(
+      `The hall (timing and rules, on every page): ${h ? `looks ${f0(h.fps)} times a second, ${f1(h.avg)} ms each, longest pause ${f0(h.gap)} ms (last ${f0(h.seconds)} seconds)` : 'measuring'}`
+    );
+    const p = o.page;
+    L.push(
+      p.on
+        ? `Hall Control: ${p.now ? spanWords(p.now) : 'measuring'}`
+        : `Hall Control: not on the screen now${p.now ? `; when it was last there (${clockText(p.at)}): ${spanWords(p.now)}` : ''}`
+    );
+    for (const x of o.screens) {
+      const f = x.figures,
+        name = `Live screen ${x.no}: `;
+      if (x.kind === 'browser') L.push(name + 'in a browser on another device, which is not measured here');
+      else if (!f) L.push(name + 'opening, no figures yet');
+      else if (x.age > LATE_MS) L.push(name + `no figures for ${f0(x.age / 1000)} seconds: that window stands still, or is hidden`);
+      else L.push(name + (!f.on ? 'hidden or minimized' : f.now ? spanWords(f.now) : 'measuring'));
     }
-    if (m) {
-      p.push(`app CPU ${f0(m.procs.total)}% (window ${f0(m.procs.window)}, graphics ${f0(m.procs.graphics)}, core ${f0(m.procs.core)})`);
-      if (m.lag.max10 !== null) p.push(`core stalled up to ${m.lag.max10} ms`);
-      if (m.save.writes) p.push(`race save ${f1(m.save.lastMs)} ms`);
+    if (!o.screens.length) L.push('Live screens: none is open');
+    return L;
+  }
+  function worstLines(o: SF.PerfRally | null | undefined, wall: number, nameOf: (type: string) => string) {
+    if (!o) return [];
+    const row = (name: string, f: SF.MeterFigures) =>
+      `  ${name}${f.since > o.since + 1000 ? ` (measured since ${clockText(f.since)})` : ''}: slowest frame ${f0(f.worst.gap)} ms, most drawing in a frame ${f1(f.worst.draw)} ms, window stood still ${f.worst.long ? `up to ${f0(f.worst.long)} ms` : 'never over 50 ms'}`;
+    const L = [
+      '',
+      `Worst since the rally was opened (${clockText(o.since)}, ${spanText(Math.max(0, Math.round((wall - o.since) / 1000)))} ago), of the screens that are open:`,
+      `  The hall: longest pause ${f0(o.hall.worst.gap)} ms, longest look ${f1(o.hall.worst.draw)} ms`,
+      o.page.at || o.page.on ? row('Hall Control', o.page) : '  Hall Control: not shown yet'
+    ];
+    for (const x of o.screens) if (x.figures) L.push(row(`Live screen ${x.no}`, x.figures));
+    const wid = o.screens.filter(x => x.figures?.widgets.length);
+    if (wid.length) {
+      L.push('', 'Widgets that took most of the drawing on the live screens (in all, and the longest part at once):');
+      for (const x of wid)
+        L.push(
+          `  Live screen ${x.no}: ` +
+            x
+              .figures!.widgets.map(w => `${nameOf(w.type)} ${w.ms >= 1000 ? f1(w.ms / 1000) + ' s' : f0(w.ms) + ' ms'} (${f1(w.max)} ms)`)
+              .join(' · ')
+        );
     }
-    return p.join(' · ');
+    return L;
   }
 
-  // ---- the gauges (2.4.0, SlotForgeRestyle.md "Performance Gauges"): the same figures as the line, each with how healthy it is ----
-  // -> [{ key, label, value, sub, tone: 'good' | 'warn' | 'bad' | 'wait' }]; good, warn and bad as a race screen feels them
-  function gauges(r: SF.PerfSnapshot | null, m: ReturnType<typeof cleanMain>) {
+  // ---- the gauges above the report: the figures that say whether everything keeps up, each with how healthy it is ----
+  // -> [{ key, label, value, sub, tone: 'good' | 'warn' | 'bad' | 'wait' }]
+  function gauges(o: SF.PerfRally | null | undefined, m: ReturnType<typeof cleanMain>) {
     const g = [],
       tone = (v: number, warn: number, bad: number, low?: boolean) =>
         low ? (v >= warn ? 'good' : v >= bad ? 'warn' : 'bad') : v <= warn ? 'good' : v <= bad ? 'warn' : 'bad';
-    if (r) {
+    if (o) {
+      const h = o.hall.now;
       g.push(
-        r.fps === null
-          ? { key: 'fps', label: 'Frames', value: 'measuring…', sub: '', tone: 'wait' }
-          : { key: 'fps', label: 'Frames', value: `${r.fps}/s`, sub: '', tone: tone(r.fps, 50, 30, true) }
+        h
+          ? { key: 'hall', label: 'Hall', value: `${f0(h.gap)} ms`, sub: 'longest pause, last 10 s', tone: tone(h.gap, 60, 150) }
+          : { key: 'hall', label: 'Hall', value: 'measuring…', sub: '', tone: 'wait' }
       );
-      if (r.slowest !== null)
-        g.push({ key: 'slowest', label: 'Slowest frame', value: `${r.slowest} ms`, sub: '', tone: tone(r.slowest, 50, 150) });
-      if (r.updateAvg !== null)
-        g.push({
-          key: 'update',
-          label: 'Screen update',
-          value: `${f1(r.updateAvg)} ms`,
-          sub: `${f0(r.updates)}/s`,
-          tone: tone(r.updateAvg, 8, 16)
-        });
+      const on = onNow(o);
+      if (on.length) {
+        const least = on.reduce((a, b) => (b[1].now.fps < a[1].now.fps ? b : a)),
+          gap = on.reduce((a, b) => (b[1].now.gap > a[1].now.gap ? b : a)),
+          draw = on.reduce((a, b) => (b[1].now.avg > a[1].now.avg ? b : a));
+        g.push({ key: 'fps', label: 'Fewest frames', value: `${f0(least[1].now.fps)}/s`, sub: least[0], tone: tone(least[1].now.fps, 50, 30, true) }); // prettier-ignore
+        g.push({ key: 'slowest', label: 'Slowest frame', value: `${f0(gap[1].now.gap)} ms`, sub: gap[0], tone: tone(gap[1].now.gap, 50, 150) }); // prettier-ignore
+        g.push({ key: 'draw', label: 'Drawing a frame', value: `${f1(draw[1].now.avg)} ms`, sub: draw[0], tone: tone(draw[1].now.avg, 8, 16) }); // prettier-ignore
+      }
     }
     if (m) {
       g.push({
         key: 'cpu',
         label: 'App CPU',
         value: `${f0(m.procs.total)}%`,
-        sub: `window ${f0(m.procs.window)} · graphics ${f0(m.procs.graphics)} · core ${f0(m.procs.core)}`,
-        tone: isNum(m.procs.total) ? tone(m.procs.total, 40, 75) : 'wait'
+        sub: `of one core${m.os.cpus ? `, of ${m.os.cpus}` : ''}`,
+        tone: tone(m.procs.total, (m.os.cpus || 1) * 40, (m.os.cpus || 1) * 70)
       });
       if (m.lag.max10 !== null)
         g.push({
@@ -804,14 +506,12 @@ const PerfLib = (function (root: typeof globalThis) {
           sub: 'up to, last 10 s',
           tone: tone(m.lag.max10, 50, 100)
         });
-      if (m.save.writes)
-        g.push({ key: 'save', label: 'Race save', value: `${f1(m.save.lastMs)} ms`, sub: '', tone: tone(m.save.lastMs, 50, 150) });
     }
     return g;
   }
 
   // ---- notes: what the figures may mean (only what the figures show; none when all is well) ----
-  function notes(r: SF.PerfSnapshot | null, m: ReturnType<typeof cleanMain>) {
+  function notes(r: SF.PerfSnapshot | null, m: ReturnType<typeof cleanMain>, o?: SF.PerfRally | null) {
     const n = [];
     if (m) {
       if (m.gpu.drawsWindow === false)
@@ -828,11 +528,6 @@ const PerfLib = (function (root: typeof globalThis) {
         );
       if (m.lag.max10 !== null && m.lag.max10 >= 100)
         n.push(`The core of the app was stuck for ${m.lag.max10} ms in the last ten seconds: the whole window waits when that happens.`);
-      if (m.save.maxMs >= 150)
-        n.push(
-          `Saving the race took up to ${f0(m.save.maxMs)} ms. That goes on in the background, but a slow disk (an SD card) can be the cause of other waits.`
-        );
-      if (m.save.failed) n.push(`${m.save.failed} race save(s) could not be written.`);
       if (m.database && m.database.has) {
         const dfn = m.database.file;
         if (!dfn.on && dfn.maxMs >= 150)
@@ -851,74 +546,55 @@ const PerfLib = (function (root: typeof globalThis) {
       if (m.os.cpus && m.procs.total > m.os.cpus * 70) n.push('The app uses nearly all of the processor.');
     }
     if (m) {
-      if (m.windows.some((w: SF.PerfWindow) => w.live))
-        n.push('A live window is open: it draws the timing page a second time, in a process of its own.');
+      if (m.windows.filter((w: SF.PerfWindow) => w.live).length > 1 && onNow(o).some(x => x[1].now.fps < 30))
+        n.push('Every live screen is a window that draws by itself: each one that you close makes the computer lighter.');
       const big = m.stalls.filter((s: { at: number; ms: number }) => s.ms >= 500).pop();
       if (big) n.push(`The core of the app was stuck for ${big.ms} ms at ${clockText(big.at)}.`);
     }
     if (r) {
-      const w0 = r.widgets && r.widgets[0];
-      if (w0 && r.updateAvg && w0.avg >= 8 && w0.avg >= r.updateAvg * 0.35)
-        n.push(
-          `The widget "${w0.type}"${w0.count > 1 ? ` (${w0.count} of them)` : ''} takes ${f1(w0.avg)} ms of every update, ${f0((w0.avg / r.updateAvg) * 100)}% of it${w0.fit >= w0.avg * 0.5 ? ', mostly in fitting it to its place' : w0.write >= w0.avg * 0.5 ? ', mostly in putting it in the page' : ''}.`
-        );
       if (r.loaf && r.loaf.render >= 5 && r.loaf.render > r.loaf.script)
         n.push('In the slow frames more time goes in drawing the page (style, layout, paint) than in the scripts of the app.');
       if (r.loaf && r.loaf.forced >= 5 && r.loaf.forced >= r.loaf.script * 0.25)
         n.push(
           `In the slow frames ${f0(r.loaf.forced)} ms of the scripts is the page measuring itself again and again (layout forced by a script).`
         );
-      const h = (r.history || []).filter((x: SF.PerfHistoryRow): x is SF.PerfHistoryRow & { update: number } => x.update !== null);
+      const h = r.history || [];
       if (h.length >= 3) {
         const a = h[0],
           b = h[h.length - 1];
-        if (b.at - a.at >= 60 && b.update >= a.update * 1.4 && b.update - a.update >= 15)
-          n.push(
-            `A screen update took ${f1(a.update)} ms at ${rowTime(a.at)} of the race and ${f1(b.update)} ms at ${rowTime(b.at)}: it gets slower during the race.`
-          );
         if (a.heapMB !== null && b.heapMB !== null && b.heapMB >= a.heapMB * 2 && b.heapMB - a.heapMB >= 100)
-          n.push(`The memory of the page grew from ${a.heapMB} MB to ${b.heapMB} MB during the race.`);
-        if (a.dom !== null && b.dom !== null && b.dom >= a.dom * 1.5 && b.dom - a.dom >= 1000)
-          n.push(`The page grew from ${a.dom} to ${b.dom} elements during the race.`);
+          n.push(`The memory of this window grew from ${a.heapMB} MB to ${b.heapMB} MB during the rally.`);
         if (a.memMB !== null && b.memMB !== null && b.memMB >= a.memMB * 1.5 && b.memMB - a.memMB >= 500)
-          n.push(`The memory of the app grew from ${a.memMB} MB to ${b.memMB} MB during the race.`);
+          n.push(`The memory of the app grew from ${a.memMB} MB to ${b.memMB} MB during the rally.`);
       }
-      if (r.fps !== null && r.fps < 25) n.push(`The window draws ${r.fps} frames a second: it looks jerky below about 30.`);
-      if (r.updateLoad !== null && r.updateLoad > 10) n.push(`The live screen spends ${f0(r.updateLoad)}% of the time on its updates.`);
-      if (r.longCount) n.push(`The window was stuck ${r.longCount} time(s) in the last ten seconds, the longest ${r.longMax} ms.`);
+      if (r.fps !== null && r.fps < 25) n.push(`This window draws ${f0(r.fps)} frames a second: it looks jerky below about 30.`);
+      if (r.longCount) n.push(`This window was stuck ${r.longCount} time(s) in the last ten seconds, the longest ${r.longMax} ms.`);
+    }
+    if (o) {
+      const h = o.hall.now;
+      if (h && h.gap >= 150)
+        n.push(
+          `The hall did not look at the timing for ${f0(h.gap)} ms. A board with its own clock still has the right times; the keys and the lights on the screen are late then.`
+        );
+      for (const [name, f] of onNow(o)) {
+        if (f.now.fps < 25) n.push(`${name} draws ${f0(f.now.fps)} frames a second: it looks jerky below about 30.`);
+        if (f.now.avg > 16)
+          n.push(`${name} needs ${f1(f.now.avg)} ms to draw a frame, and has 17 for 60 frames a second: use fewer widgets in its layout.`);
+      }
     }
     return n;
   }
 
-  // ---- the parts of the report that say where the time goes and what happened during the race (1.60.1) ----
-  function detail(r: SF.PerfSnapshot | null, m: ReturnType<typeof cleanMain>) {
+  // ---- the parts of the report that say how the rally went ----
+  function detail(
+    r: SF.PerfSnapshot | null,
+    m: ReturnType<typeof cleanMain>,
+    o: SF.PerfRally | null,
+    wall: number,
+    nameOf: (type: string) => string
+  ) {
     const L = [];
     if (r) {
-      if (r.parts && r.parts.length) {
-        L.push(
-          '',
-          `Where a screen update spends its time (average per update, last ${f0(Math.min(10, r.seconds))} seconds):`,
-          '  ' + r.parts.map((x: { name: string; avg: number }) => `${x.name} ${f1(x.avg)} ms`).join(' · ')
-        );
-      }
-      if (r.widgets && r.widgets.length) {
-        L.push(
-          '',
-          'Slowest widgets (average per update: making the text and seeing whether it changed + putting it in the page + fitting it to its place):'
-        );
-        r.widgets.forEach((w: SF.PerfWidgetAvg) =>
-          L.push(
-            `  ${w.type}${w.count > 1 ? ' x' + w.count : ''}: ${f1(w.avg)} ms (text ${f1(w.draw)}, page ${f1(w.write)}, fit ${f1(w.fit)})`
-          )
-        );
-      }
-      if (r.delta && r.delta.length) {
-        L.push(
-          '',
-          'Delta Timer badges (the arrow and the number are fitted inside the badge; a badge that fitted with room to spare is left alone while its text keeps the same shape, and one that had to be made smaller is put at the size found before):'
-        );
-        r.delta.forEach((d: SF.PerfDeltaRow) => deltaLines({ ...d, span: Math.min(10, r.seconds) }).forEach(x => L.push(x)));
-      }
       if (r.loaf) {
         L.push(
           '',
@@ -926,34 +602,26 @@ const PerfLib = (function (root: typeof globalThis) {
         );
         if (r.loaf.top.length) L.push('  slowest scripts: ' + r.loaf.top.map((x: SF.PerfPart) => `${x.name} ${f0(x.ms)} ms`).join(' · '));
       }
-      if (r.race)
-        L.push(
-          '',
-          `Worst since the race started (${clockText(r.race.wall)}, ${spanText(r.race.seconds)} ago): slowest frame ${r.race.frame} ms, longest screen update ${f1(r.race.update)} ms${r.race.updateParts && r.race.updateParts.length ? ` (at ${rowTime(r.race.updateAt || 0)}: ${r.race.updateParts.map((x: SF.PerfPart) => `${x.name} ${f0(x.ms)} ms`).join(', ')})` : ''}, longest stuck ${r.race.long} ms, longest slow frame ${r.race.loaf} ms, fewest frames ${r.race.minFps === null ? '–' : r.race.minFps + ' a second'}, busiest ${f0(r.race.load)}% of the time on updates`
-        );
-      if (r.race && r.race.updateWidgets && r.race.updateWidgets.length)
-        L.push('  The widgets in that update: ' + r.race.updateWidgets.map(widText).join(' · '));
+    }
+    worstLines(o, wall, nameOf).forEach(x => L.push(x));
+    if (r) {
       if (r.history && r.history.length) {
         L.push(
           '',
-          'Since the race started, one row every 30 seconds (time, frames, screen update, app memory, memory of the page, page elements, CPU of the window):'
+          'Since the rally was opened, one row every 30 seconds (time, longest pause of the hall, the slowest of the screens that are on, app memory, memory of this window, CPU of the app):'
         );
-        thin(r.history, 24).forEach((h: SF.PerfHistoryRow) => {
+        thin(r.history, 24).forEach((h: SF.PerfHistoryRow) =>
           L.push(
-            `  ${rowTime(h.at)}  ${h.fps === null ? '–' : h.fps} frames/s · update ${f1(h.update)} ms (${f0(h.load)}% of the time, slowest ${f1(h.updateMax)}) · app ${h.memMB === null ? '–' : h.memMB} MB · page ${h.heapMB === null ? '–' : h.heapMB} MB · ${h.dom === null ? '–' : h.dom} elements · window CPU ${h.winCpu === null ? '–' : h.winCpu}%`
-          );
-          if (h.slow && (h.slow.parts.length || h.slow.widgets.length))
-            L.push(
-              `        its slowest update (${f1(h.slow.ms)} ms): ${[h.slow.parts.map(partText).join(', '), h.slow.widgets.map(widText).join(' · ')].filter(Boolean).join(' · ')}`
-            );
-        });
+            `  ${rowTime(h.at)}  hall ${f0(h.hall)} ms · ${h.screens ? `${h.screens} screen${h.screens === 1 ? '' : 's'}: ${f0(h.fps)} frames/s, slowest frame ${f0(h.gap)} ms` : 'no screen on'} · app ${f0(h.memMB)} MB · window ${f0(h.heapMB)} MB · CPU ${f0(h.cpu)}%`
+          )
+        );
       }
     }
     if (m && m.windows.length) {
       L.push('', `Windows (${m.windows.length} open):`);
       m.windows.forEach((w: SF.PerfWindow) =>
         L.push(
-          `  ${w.title || 'untitled'}${w.live && !/live/i.test(w.title) ? ' [Live screen]' : ''}: ${w.cpu === null ? 'CPU unknown' : 'CPU ' + f0(w.cpu) + '%'}, ${w.memMB === null ? 'memory unknown' : w.memMB + ' MB'}${w.shares ? ' (one process for both windows)' : ''}${w.visible ? '' : ', hidden'}${w.minimized ? ', minimized' : ''}${w.focused ? ', in front' : ''}`
+          `  ${w.live ? `Live screen ${w.no || ''}`.trim() : w.main ? 'Main window' : 'Another window'}: ${w.cpu === null ? 'CPU unknown' : 'CPU ' + f0(w.cpu) + '%'}, ${w.memMB === null ? 'memory unknown' : w.memMB + ' MB'}${w.shares ? ' (one process for both windows)' : ''}${w.visible ? '' : ', hidden'}${w.minimized ? ', minimized' : ''}${w.focused ? ', in front' : ''}`
         )
       );
     }
@@ -975,7 +643,7 @@ const PerfLib = (function (root: typeof globalThis) {
   }
 
   // ---- the report (to copy and send) ----
-  // extra: what only the window knows: { version, when, screen: {w, h, dpr}, look: {depth, layers} | null, links: {on, count, bytes} | null (1.60.6), race: {name, widgets, lanes} | null, speedNote }
+  // extra: what only the window knows: { version, when, screen: {w, h, dpr}, look: {depth, layers} | null, links: {on, count, bytes} | null (1.60.6), rally: PerfRally | null, nameOf }
   function report(
     r: SF.PerfSnapshot,
     m: any, // any: cleanMain's answer; perfui.ts passes it as unknown
@@ -1021,17 +689,12 @@ const PerfLib = (function (root: typeof globalThis) {
       L.push(
         `Big pictures in the widgets as short links (1.60.6): ${extra.links.on ? 'on' : 'off'}${extra.links.on ? `, ${f0(extra.links.count)} kept, ${f1((Number(extra.links.bytes) || 0) / 1e6)} MB` : ''}`
       );
-    if (extra.race)
-      L.push(`Live screen: ${text(extra.race.name, 60) || 'open'}, ${f0(extra.race.widgets)} widgets, ${f0(extra.race.lanes)} lanes`);
-    else L.push('Live screen: not open');
+    screenLines(extra.rally).forEach(x => L.push(x));
     if (r) {
       L.push(
-        `Frames: ${r.fps === null ? 'measuring' : r.fps + ' a second'}, slowest frame ${r.slowest === null ? '–' : r.slowest + ' ms'} (last ${f0(Math.min(10, r.seconds))} seconds)`
+        `This window, frames: ${r.fps === null ? 'measuring' : r.fps + ' a second'}, slowest frame ${r.slowest === null ? '–' : r.slowest + ' ms'} (last ${f0(Math.min(10, r.seconds))} seconds)`
       );
-      L.push(
-        `Screen updates: ${r.updateAvg === null ? 'none (nothing is running)' : `${f0(r.updates)} a second, ${f1(r.updateAvg)} ms each, slowest ${f1(r.updateMax)} ms, ${f1(r.updateLoad)}% of the time`}`
-      );
-      L.push(`Window stuck (long tasks over 50 ms): ${r.longCount} time(s), longest ${r.longMax} ms`);
+      L.push(`This window, stuck (long tasks over 50 ms): ${r.longCount} time(s), longest ${r.longMax} ms`);
       L.push(`Writes to the page left out because the value was the same: ${r.skipped === null ? '–' : f0(r.skipped) + ' a second'}`);
     }
     if (m) {
@@ -1046,10 +709,7 @@ const PerfLib = (function (root: typeof globalThis) {
         L.push(
           `SQLite storage: ${sizeText(sql.bytes)} in database pages; ${f0(sql.mediaCount)} media references sharing ${f0(sql.uniqueCount)} unique bodies (${sizeText(sql.mediaBytes)}). Sharing avoids ${sizeText(sql.savedBytes)} of duplicate media. ${sizeText(sql.reusableBytes)} of database pages can be reused; deleting media may not shrink the file. ${sql.freeBytes === null ? 'Available disk space could not be read.' : sizeText(sql.freeBytes) + ' free on the database volume.'} Writes and recovery use the background SQLite worker. Storage totals refresh once a minute.`
         );
-      } else
-        L.push(
-          `Race save: ${m.save.writes} written, last ${f1(m.save.lastMs)} ms, slowest ${f1(m.save.maxMs)} ms, ${m.save.failed} failed`
-        );
+      }
       if (m.database && m.database.has) {
         const df = m.database.file,
           ds = m.database.settings,
@@ -1070,8 +730,8 @@ const PerfLib = (function (root: typeof globalThis) {
           );
       }
     }
-    detail(r, m).forEach(x => L.push(x));
-    const nn = notes(r, m);
+    detail(r, m, extra.rally || null, extra.wall ?? Date.now(), extra.nameOf || (x => x)).forEach(x => L.push(x));
+    const nn = notes(r, m, extra.rally);
     if (nn.length) {
       L.push('', 'Notes:');
       nn.forEach(x => L.push('- ' + x));
@@ -1079,7 +739,7 @@ const PerfLib = (function (root: typeof globalThis) {
     return L.join('\n');
   }
 
-  const api = { createMonitor, loafFrom, cleanMain, line, gauges, report, notes, WINDOW, FPS_WINDOW, HIST_EVERY, HIST_MAX, MARKS_MAX };
+  const api = { createMonitor, loafFrom, cleanMain, gauges, report, notes, WINDOW, FPS_WINDOW, HIST_EVERY, HIST_MAX, MARKS_MAX, LATE_MS };
   root.Perf = api;
   if (typeof module !== 'undefined') module.exports = api;
   return api;

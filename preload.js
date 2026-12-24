@@ -267,8 +267,7 @@ contextBridge.exposeInMainWorld(
     }, // the size of the interface of this window (App Settings > General > Display)
     getSettings: () => call('settings:get'),
     setSettings: patch => call('settings:set', patch),
-    // a race that is running is kept in a file, so that a crash or a power cut does not lose it (1.9.0)
-    perfStats: () => call('perf:stats'), // how the computer and the app are doing (App Settings > General > Performance)
+    perfStats: light => call('perf:stats', light), // how the computer and the app are doing (App Settings > Performance; light: without the storage)
     // (2.4.0) the update check of every SlotForge app (update-ui.js: App Settings › General › Updates and the update window); resolves to
     // { ok, value } or { error }. One listener at a time: Settings is drawn again and again, and each time starts the update interface anew.
     updateCheck: (action, payload) => call('update:action', String(action), payload),
@@ -276,7 +275,7 @@ contextBridge.exposeInMainWorld(
       ipcRenderer.removeAllListeners('update:changed');
       ipcRenderer.on('update:changed', () => callback());
     },
-    diagnosticsSave: () => call('diagnostics:save'), // one text file for a bug report (App Settings > General)
+    diagnosticsSave: performance => call('diagnostics:save', performance), // one text file for a bug report (App Settings > General)
     writeEpoch: () => writeEpoch,
     homeChanged: () => ipcRenderer.send('home:changed'), // (2.5.0: Home was drawn again; the second screen follows)
     onSettingsChanged: f => {
@@ -309,6 +308,7 @@ contextBridge.exposeInMainWorld(
     homePicked: id => ipcRenderer.send('home:picked', id), // the rally that is picked on Home ('': none), for the page home of a live screen
     screenNext: () => call('screens:next'), // the next rally, for the page home of a live screen
     screenShown: shown => ipcRenderer.send('screens:shown', shown),
+    screenFigures: figures => ipcRenderer.send('screens:figures', figures), // (how a live screen keeps up, for the Performance report)
     onScreenSet: f => {
       listeners.screen.add(f);
       return () => listeners.screen.delete(f);

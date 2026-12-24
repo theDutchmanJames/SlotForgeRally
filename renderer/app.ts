@@ -658,10 +658,11 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       <span class="muted hint">The computer and its screen do not go to sleep while a rally is open in Hall Control: sleep would stop the timing. When you close the rally or the app, the computer sleeps as it is set up in the system. Closing the lid of a laptop can still put it to sleep.</span></div>
       <div class="field" style="max-width:640px"><label class="inline"><input id="bgsave" type="checkbox"${S.backgroundSave === false ? '' : ' checked'}> Save changes to the database in the background</label>
       <span class="muted hint">When you save a driver, a slotcar or a stage, the whole database file is written again. With big pictures that takes a third of a second or more, and the program used to stand still for that time. In the background the program goes on while the file is written, and the change is on the disk when the screen says it is saved. Switch this off to go back to the old way (the program waits for the disk).</span></div>
+      <div id="perfvis" class="perfvis" hidden></div>
       <div class="field"><label for="perfout">Report (updated every second while this folder is open)</label>
       <pre id="perfout" class="perfout" tabindex="0">measuring...</pre>
       <div class="row"><button class="btn" id="perfcopy" type="button">Copy report</button><span id="perfmsg" class="muted" role="status"></span></div>
-      <span class="muted hint">Look at this while a rally runs: Hall Control goes on when you open another page. If the Raspberry Pi gets slow, copy the report and send it: it shows whether the window is drawn by the graphics card or by the processor, how hot the processor is, and what the app is busy with. Measuring costs a little itself.</span></div>`
+      <span class="muted hint">Look at this while a rally runs: Hall Control goes on when you open another page. The report shows whether the hall, Hall Control and every live screen keep up, now and at their worst since the rally was opened. If the computer gets slow, copy the report and send it: it also shows whether the graphics card or the processor draws the windows, and how hot the processor is. A live screen in a browser on another device is not measured here.</span></div>`
     ) +
     sf(
       'updates',
@@ -669,7 +670,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       'new versions, a file for bug reports',
       `<div class="field" id="updatehost"></div><p class="muted" id="updatesay" role="status"></p>
       <div class="field" style="max-width:640px"><label>Diagnostics</label>
-      <span class="muted hint">Saves one text file that helps with a bug report: the app and system versions, the timing hardware and connections, the storage, the settings (without passwords, names or pictures) and recent errors. Look it over before you send it to anyone.</span>
+      <span class="muted hint">Saves one text file that helps with a bug report: the app and system versions, the timing hardware and connections, the storage, the Performance report, the settings (without passwords, names or pictures) and recent errors. Look it over before you send it to anyone.</span>
       <div class="row"><button type="button" class="btn" id="diagsave">Save diagnostics…</button></div><p class="muted" id="diagmsg" role="status"></p>
       <div class="field" style="max-width:560px"><label>Setup guide</label><div class="row"><button type="button" class="btn" id="guiderun">Start the setup guide again</button></div><span class="muted hint">Walks through your stages, drivers, cars, what times them, a sensor check and a test run, on Home. What you already have stays.</span></div></div>`
     );
@@ -703,7 +704,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
       $('diagsave').disabled = true;
       $('diagmsg').textContent = '';
       try {
-        const r = await api.diagnosticsSave();
+        const r = await api.diagnosticsSave(typeof PerfUI !== 'undefined' ? await PerfUI.text().catch(() => '') : '');
         if ($('diagmsg')) $('diagmsg').textContent = r && r.saved ? 'Saved: ' + r.path : '';
       } catch (error: unknown) {
         if ($('diagmsg')) $('diagmsg').textContent = 'Could not save the diagnostics: ' + (error as Error).message;
@@ -752,7 +753,7 @@ async function renderGeneralSettings(box: HTMLElement, only?: string[]) {
     state.settings = await api.setSettings({ widgetLayers: !!ev.target.checked });
     applyLayers();
   }; // (the page is not drawn again: the style sheet does the rest)
-  if (typeof PerfUI !== 'undefined') PerfUI.panel({ out: $('perfout'), copy: $('perfcopy'), msg: $('perfmsg') });
+  if (typeof PerfUI !== 'undefined') PerfUI.panel({ out: $('perfout'), vis: $('perfvis'), copy: $('perfcopy'), msg: $('perfmsg') });
   $('picq').onchange = async (ev: SF.DomEventOn<HTMLSelectElement>) => {
     state.settings = await api.setSettings({ pictureQuality: Picture.levelOf(ev.target.value) });
     renderSettings();

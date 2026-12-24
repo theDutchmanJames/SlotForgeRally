@@ -232,6 +232,7 @@
     "renderer/rows.ts",
     "renderer/scoring.ts",
     "renderer/scoringui.ts",
+    "renderer/screenmeter.ts",
     "renderer/screenset.ts",
     "renderer/settingsindex.js",
     "renderer/settingspage.ts",

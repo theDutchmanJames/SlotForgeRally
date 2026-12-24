@@ -177,7 +177,7 @@ const DeltaLib = (function (root: any) {
   // measuring it again cannot make it smaller. A badge that fitted without room to spare and without shrinking ('tight') is still measured every time.
   // the badge's own size from the markup (the size setting) is kept in data-fit and put back before every fit, so a widget that gets bigger again gets its full text back
   // memo, i: where the last fit of this badge was kept (fitQuick), or nothing: measure
-  // note (1.60.5, given by the Performance report while somebody looks; changes nothing): called with what happened to this badge: { why, how, steps, m, key, prev }. why: 'skip' (left alone), 'first'
+  // note (1.60.5, for the tests; changes nothing): called with what happened to this badge: { why, how, steps, m, key, prev }. why: 'skip' (left alone), 'first'
   // (nothing known about it yet), 'shape' (its text changed shape), 'recheck' (the regular check), 'again' (it did not fit with room to spare the last time); when it was measured, how: 'roomy',
   // 'shrunk' (made smaller, in steps steps), 'tight' (it fitted, without room to spare) or 'unknown' (not on the screen), m: the first measure. A badge that is left alone says how: 'kept' (1.60.7)
   // when it was given the smaller size that was found before.

@@ -88,9 +88,9 @@ const LiveCanvas = (() => {
       patch(e, q);
     }
   }
-  function fitValue(n: any, out = n?.out || {}, tm?: any) {
-    // any: a mounted widget node; any: the paint timer (its optional note is called later, in a closure)
-    view().fit(n, out, { refit: () => schedule(n), note: tm?.note ? (r: any) => tm.note(n.w.type, r) : undefined }); // any: what the fit reports, passed on to the timer
+  function fitValue(n: any, out = n?.out || {}) {
+    // any: a mounted widget node
+    view().fit(n, out, { refit: () => schedule(n) });
   }
   function schedule(n: any) {
     // any: a mounted widget node
@@ -98,11 +98,7 @@ const LiveCanvas = (() => {
     n.raf = requestAnimationFrame(() => {
       n.raf = null;
       n.chartSize = null; // (2.4.0 review, speed: the race chart measures its box again after a resize, not on every frame)
-      if (!n.disposed && n.el.isConnected)
-        protect(n, () => {
-          fitValue(n);
-          if (view().kind(n.w) === 'delta' && typeof PerfUI !== 'undefined') PerfUI.deltaNote?.(n.w.type, { why: 'resize' });
-        });
+      if (!n.disposed && n.el.isConnected) protect(n, () => fitValue(n));
     });
   }
   function dispose(nodes: any) {
@@ -144,7 +140,7 @@ const LiveCanvas = (() => {
       }
     }
     Object.defineProperties(nodes, {
-      update: { value: (S: any, tm: SF.PaintTimer | null | undefined) => paint(nodes, S, tm) }, // any: the live race state (Timing's frame, untyped)
+      update: { value: (S: any) => paint(nodes, S) }, // any: the live race state (Timing's frame, untyped)
       resize: { value: () => nodes.forEach(n => schedule(n)) },
       dispose: { value: () => dispose(nodes) }
     });
@@ -152,10 +148,9 @@ const LiveCanvas = (() => {
   }
   // (audit 2026-11, speed) drawNode writes; what it returns measures and fits. paint() writes every widget first and fits them all after, so the
   // page is laid out once for the fitting, not once per widget. The theme is read once per paint.
-  function drawNode(n: any, S: any, tm: SF.PaintTimer | null | undefined, theme: string | null | undefined) {
+  function drawNode(n: any, S: any, theme: string | null | undefined) {
     // any: a mounted widget node; any: the live race state (Timing's frame, untyped)
-    const t0 = tm ? tm.now() : 0,
-      L = n.last;
+    const L = n.last;
     // (n.hold: the content this widget was got ready for out of sight, by a live window; there may be newer content since)
     const out =
       n.hold ||
@@ -173,10 +168,8 @@ const LiveCanvas = (() => {
     if (!contentChanged) view().updateComponents?.(n, out);
     if (!contentChanged && !appearanceChanged && !n.error) {
       lap().update(n, S);
-      if (tm) tm.add(n.w.type, tm.now() - t0, 0, 0);
       return;
     }
-    const t1 = tm ? tm.now() : 0;
     if (contentChanged) {
       setHtml(n.val, out.html);
       if (out.chartTrack && typeof ChartWidgets !== 'undefined') {
@@ -193,18 +186,12 @@ const LiveCanvas = (() => {
       Object.assign(n.el.style, Frame.style(out.bg || n.base.bg, n.w, 'var(--line)', n.layout, Widgets.U));
       n.el.style.setProperty?.('--wf', String(Frame.solidity(n.w, n.layout)));
     }
-    const t2 = tm ? tm.now() : 0;
     const wasError = !!n.error; // (protect() clears it before the fit runs)
-    return () => {
-      const t3 = tm ? tm.now() : 0;
-      finishNode(n, S, tm, { out, L, contentChanged, appearanceChanged, themeKey, wasError });
-      if (tm) tm.add(n.w.type, t1 - t0, t2 - t1, tm.now() - t3);
-    };
+    return () => finishNode(n, S, { out, L, contentChanged, appearanceChanged, themeKey, wasError });
   }
   function finishNode(
     n: any, // any: a mounted widget node
     S: any, // any: the live race state
-    tm: SF.PaintTimer | null | undefined,
     { out, L, contentChanged, appearanceChanged, themeKey, wasError }: any // any: what drawNode worked out (Timing.content's output and the last drawing)
   ) {
     // Colours/control state do not rebuild SVG, images or compound child nodes.
@@ -222,7 +209,7 @@ const LiveCanvas = (() => {
       !/[<&]/.test(L[0]) &&
       out.html.length === L[0].length &&
       out.html.replace(/\d/g, '0') === L[0].replace(/\d/g, '0');
-    if ((contentChanged || appearanceChanged || wasError) && !digitsOnly) fitValue(n, out, tm);
+    if ((contentChanged || appearanceChanged || wasError) && !digitsOnly) fitValue(n, out);
     else if (digitsOnly) view().updateComponents?.(n, out);
     // Only a fully successful update becomes the unchanged-output baseline.
     lap().update(n, S);
@@ -234,7 +221,7 @@ const LiveCanvas = (() => {
   // widgets again on its next paint, also the ones whose value did not change (a flag, a header), so none keeps a size measured before
   let fontLoads = 0;
   if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => fontLoads++);
-  function paint(nodes: any, S: any, tm?: SF.PaintTimer | null) {
+  function paint(nodes: any, S: any) {
     // any: the mounted nodes of a canvas; any: the live race state (Timing's frame, untyped)
     if (!nodes || nodes.disposed) return;
     if (nodes._sfFonts !== fontLoads) {
@@ -246,7 +233,7 @@ const LiveCanvas = (() => {
     nodes.forEach((n: any) =>
       // any: a mounted widget node
       protect(n, () => {
-        const fit = drawNode(n, S, tm, theme);
+        const fit = drawNode(n, S, theme);
         if (fit) fits.push([n, fit]);
       })
     );

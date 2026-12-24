@@ -209,12 +209,12 @@ declare namespace SF {
     /** asks 'settings:set' */
     setSettings(patch: any): Promise<any>;
     /** asks 'perf:stats' */
-    perfStats(): Promise<any>;
+    perfStats(light: any): Promise<any>;
     /** asks 'update:action' */
     updateCheck(action: any, payload: any): Promise<any>;
     onUpdateChange(callback: any): any;
     /** asks 'diagnostics:save' */
-    diagnosticsSave(): Promise<any>;
+    diagnosticsSave(performance: any): Promise<any>;
     writeEpoch?(): any;
     /** sends 'home:changed' */
     homeChanged?(): void;
@@ -245,6 +245,8 @@ declare namespace SF {
     screenNext(): Promise<any>;
     /** sends 'screens:shown' */
     screenShown(shown: any): void;
+    /** sends 'screens:figures' */
+    screenFigures?(figures: any): void;
     onScreenSet(f: any): any;
     /** sends 'rally:live' */
     rallyLive?(m: any): void;

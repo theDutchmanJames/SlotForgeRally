@@ -126,23 +126,12 @@ declare namespace SF {
 // the rule plugins, the widget settings, the database views, the DS simulator and protocol, the Trackmate monitor, BoP and the
 // smaller screens beside them): what those files make and pass around that the shared types do not already name.
 declare namespace SF {
-  // ---- perf.ts: the Performance line and report ----
-  /** a part of a screen update or a script, by name, in ms (perf.ts outParts, loafFrom) */
+  // ---- perf.ts: the Performance report ----
+  /** a script, by name, in ms (perf.ts loafFrom) */
   interface PerfPart {
     name: string;
     ms: number;
   }
-  /** the widgets of one type in one update, added up (perf.ts worstWidgets, outWidgets) */
-  interface PerfWidgetSum {
-    type: string;
-    count: number;
-    ms: number;
-    draw: number;
-    write: number;
-    fit: number;
-  }
-  /** an update of SLOW_UPDATE ms or more kept for the window (perf.ts createMonitor: [time, ms, parts, widgets]) */
-  type PerfSlowUpdate = [number, number, [string, number][] | null, PerfWidgetSum[] | null];
   /** a long animation frame made safe (perf.ts loafFrom) */
   interface PerfLoaf {
     dur: number;
@@ -166,102 +155,61 @@ declare namespace SF {
     renderStart?: number;
     scripts?: PerfLoafScript[];
   }
-  /** the counts of the Delta Timer badges of one widget type in one second (perf.ts createMonitor delta; counted by a reason's name) */
-  interface PerfDeltaCounts {
-    [count: string]: number;
-    calls: number;
-    skip: number;
-    kept: number;
-    steps: number;
-  }
-  /** the first measure of a Delta Timer badge: the badge box and its text, px (perf.ts geo) */
-  interface PerfDeltaGeo {
-    boxW: number;
-    boxH: number;
-    w: number;
-    h: number;
-    row: boolean | null;
-  }
-  /** how the last Delta Timer badge of a widget type was measured (perf.ts createMonitor delta) */
-  interface PerfDeltaLast {
-    m: PerfDeltaGeo | null;
-    how: string | null;
-    steps: number;
-    from: string | null;
-    to: string | null;
-  }
-  /** the Delta Timer badges of one widget type over the last ten seconds (perf.ts snapshot) */
-  interface PerfDeltaRow {
-    type: string;
-    calls: number;
-    skipped: number;
-    measured: number;
-    first: number;
-    shape: number;
-    recheck: number;
-    again: number;
-    resize: number;
-    kept: number;
-    roomy: number;
-    shrunk: number;
-    tight: number;
-    unknown: number;
-    steps: number;
-    last: PerfDeltaLast | null;
-  }
-  /** the one-second pile the parts, the widgets and the badges of the updates are added to (perf.ts createMonitor pile) */
-  interface PerfBucket {
-    start: number;
-    parts: Record<string, number>;
-    widgets: Record<string, number[]>;
-    deltas: Record<string, PerfDeltaCounts>;
-  }
-  /** the worst figures of the race that started last, as the monitor keeps them (perf.ts createMonitor newRace) */
-  interface PerfRaceWorst {
-    wall: number;
-    t0: number;
-    frame: number;
-    update: number;
-    updateAt: number | null;
-    updateParts: [string, number][] | null;
-    updateWidgets: PerfWidgetSum[] | null;
-    long: number;
-    load: number;
-    loaf: number;
-    minFps: number | null;
-  }
-  /** the worst figures of the race as the snapshot tells them (perf.ts snapshot) */
-  interface PerfRaceOut {
-    wall: number;
+  /** how a screen kept up over some seconds (screenmeter.ts) */
+  interface MeterSpan {
     seconds: number;
-    frame: number;
-    update: number;
-    updateAt: number | null;
-    updateParts: PerfPart[];
-    updateWidgets: PerfWidgetSum[];
-    long: number;
-    load: number;
-    loaf: number;
-    minFps: number | null;
+    /** frames a second */
+    fps: number;
+    /** the longest time between two frames, ms */
+    gap: number;
+    /** what the app draws in a frame, on average and at most, ms */
+    avg: number;
+    draw: number;
   }
-  /** the slowest update of a history row, when it kept its parts and widgets (perf.ts slowOf) */
-  interface PerfSlowRow {
-    ms: number;
-    parts: PerfPart[];
-    widgets: PerfWidgetSum[];
+  /** the figures of one screen (screenmeter.ts) */
+  interface MeterFigures {
+    /** it is on the display now; else `now` is of the moment (`at`, epoch ms; 0: never) that it was last there */
+    on: boolean;
+    at: number;
+    /** the last ten seconds; null: not long enough on */
+    now: MeterSpan | null;
+    /** the last half minute */
+    half: MeterSpan | null;
+    /** the worst since this moment (epoch ms), ms; long: how long the window stood still at most */
+    since: number;
+    worst: { gap: number; draw: number; long: number };
+    /** the widgets that took most of the drawing since then: ms in all, and the longest part */
+    widgets: { type: string; ms: number; max: number }[];
   }
-  /** a row of the history, one every 30 seconds of a race (perf.ts sample) */
+  /** a screen in the report: what the window knows of it */
+  interface PerfScreen {
+    no: number;
+    /** browser: on another device, which this app cannot measure */
+    kind: 'window' | 'browser';
+    figures: MeterFigures | null;
+    /** how long ago it told them, ms */
+    age: number;
+  }
+  /** the rally that is open, for the report (perfui.ts) */
+  interface PerfRally {
+    /** when it was opened (epoch ms) */
+    since: number;
+    hall: MeterFigures;
+    page: MeterFigures;
+    screens: PerfScreen[];
+  }
+  /** a row of the history, one every 30 seconds while a rally is open (perf.ts sample) */
   interface PerfHistoryRow {
     at: number;
+    /** the longest pause of the hall, ms */
+    hall: number | null;
+    /** the slowest of the screens that are on: frames a second, and the longest time between two frames */
     fps: number | null;
-    update: number | null;
-    updateMax: number | null;
-    load: number | null;
+    gap: number | null;
+    screens: number;
     memMB: number | null;
-    winCpu: number | null;
+    cpu: number | null;
     heapMB: number | null;
-    dom: number | null;
-    slow: PerfSlowRow | null;
   }
   /** something that happened, with its clock time (perf.ts mark, cleanMain) */
   interface PerfMark {
@@ -278,58 +226,37 @@ declare namespace SF {
     forced: number;
     top: PerfPart[];
   }
-  /** the widgets of a type, on average per update (perf.ts snapshot) */
-  interface PerfWidgetAvg {
-    type: string;
-    avg: number;
-    draw: number;
-    write: number;
-    fit: number;
-    count: number;
-  }
-  /** what the window measured over the last ten seconds; race, history and marks are added last (perf.ts snapshot) */
+  /** what this window measured over the last ten seconds (perf.ts snapshot) */
   interface PerfSnapshot {
     seconds: number;
     fps: number | null;
     slowest: number | null;
-    updates: number | null;
-    updateAvg: number | null;
-    updateMax: number | null;
-    updateLoad: number | null;
     longCount: number;
     longMax: number;
     skipped: number | null;
-    parts: { name: string; avg: number }[];
-    widgets: PerfWidgetAvg[];
-    delta: PerfDeltaRow[];
     loaf: PerfLoafSum | null;
-    race?: PerfRaceOut | null;
     history?: PerfHistoryRow[];
     marks?: PerfMark[];
   }
   /** what the monitor keeps (perf.ts createMonitor) */
   interface PerfMonitorState {
     frames: [number, number][];
-    updates: [number, number][];
     longs: [number, number][];
     skip: [number, number][];
     loafs: [number, PerfLoaf][];
-    buckets: PerfBucket[];
-    cur: PerfBucket | null;
     last: number | null;
     started: number | null;
-    race: PerfRaceWorst | null;
+    /** when the rally was opened (epoch ms) */
+    rally: number | null;
     hist: PerfHistoryRow[];
     histAt: number | null;
     marks: PerfMark[];
-    upd: [string, number][];
-    updw: [string, number, number, number][];
-    slowups: PerfSlowUpdate[];
-    dlast: Record<string, PerfDeltaLast>;
   }
   /** a window of the app as the core tells it, made safe (perf.ts cleanMain) */
   interface PerfWindow {
-    title: string;
+    /** the number of a live screen; 0: no live screen */
+    no: number;
+    main: boolean;
     live: boolean;
     visible: boolean;
     minimized: boolean;
@@ -338,8 +265,11 @@ declare namespace SF {
     cpu: number | null;
     memMB: number | null;
     shares: boolean;
+    /** what a live screen told of itself (screenmeter.ts), and how long ago (ms) */
+    figures: MeterFigures | null;
+    age: number;
   }
-  /** what only the window knows, for the report (perfui.ts panel: the look, picmemo.ts linkStats, race.ts PerfUI.race) */
+  /** what only the window knows, for the report (perfui.ts: the look, picmemo.ts linkStats, the rally that is open) */
   interface PerfReportExtra {
     version?: string;
     when?: string;
@@ -351,7 +281,11 @@ declare namespace SF {
       bytes?: number;
       ready?: { made?: number; left?: number; waiting?: number; ms?: number };
     } | null;
-    race?: { name?: string; widgets?: number; lanes?: number } | null;
+    rally?: PerfRally | null;
+    /** the clock (epoch ms) */
+    wall?: number;
+    /** the name of a widget type */
+    nameOf?: (type: string) => string;
   }
   /** the clocks of a monitor, for the tests (perf.ts createMonitor) */
   interface PerfMonitorOptions {

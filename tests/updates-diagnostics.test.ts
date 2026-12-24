@@ -27,6 +27,11 @@ test('diagnostics leave out passwords, names, pictures and long texts, and hide 
   assert.match(text, /\[text, 500 characters\]/);
   assert.match(text, /%USERPROFILE%/);
   assert.match(text, /"ok": 1/);
+  // the report of the Performance page is in it as it is, without control characters, and hides the user folder too
+  const perf = D.report({ settings, performance: 'SlotForge Rally: performance report\nRally: open\u0000 C:\\Users\\Jan\\x' + 'y'.repeat(1e5) }, 'C:\\Users\\Jan');
+  assert.match(perf, /== Performance ==\nSlotForge Rally: performance report\nRally: open {2}%USERPROFILE%/);
+  assert(perf.length < 70000 && !perf.includes('Jan'));
+  for (const none of [undefined, '', { a: 1 }]) assert.match(D.report({ settings, performance: none }, ''), /== Performance ==\n\(not measured\)/);
   // other user folders too: the short Windows form, doubled backslashes inside JSON, macOS and Linux homes
   const other = D.redactPaths('a C:\\Users\\THEDUT~1\\AppData b {"p":"C:\\\\Users\\\\Piet\\\\x"} c /Users/marie/Library d /home/kees/.config', 'C:\\Users\\Jan');
   for (const name of ['THEDUT', 'Piet', 'marie', 'kees']) assert(!other.includes(name), 'hides ' + name);

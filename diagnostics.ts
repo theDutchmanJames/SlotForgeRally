@@ -46,9 +46,15 @@ function redactPaths(text: string, home: string) {
     /^[A-Za-z]:|\\/.test(m) ? '%USERPROFILE%' : '~'
   );
 }
+// the report of the Performance page comes from the window: only text, of a sane length
+function performanceText(v: unknown) {
+  if (typeof v !== 'string' || !v.trim()) return '(not measured)';
+  // eslint-disable-next-line no-control-regex
+  return v.slice(0, 60000).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ');
+}
 const section = (title: string, body: unknown) => `== ${title} ==\n${typeof body === 'string' ? body : JSON.stringify(body, null, 2)}\n`;
 
-// info: { app, versions, system, storage, settings, timing, network, plugins, update, errors: [lines] }; home: the user's folder
+// info: { app, versions, system, storage, settings, timing, network, plugins, update, performance: the text of the Performance page, errors: [lines] }; home: the user's folder
 function report(info: SF.DiagnosticsInfo, home: string) {
   const parts = [
     'SlotForge Rally diagnostics',
@@ -63,6 +69,7 @@ function report(info: SF.DiagnosticsInfo, home: string) {
     section('Network sharing', info.network || {}),
     section('Plugins', info.plugins || []),
     section('Update check', info.update || {}),
+    section('Performance', performanceText(info.performance)),
     section('Settings (cleaned)', cleanSettings(info.settings)),
     section('Recent errors and warnings', (info.errors || []).length ? info.errors!.join('\n') : '(none)')
   ];

@@ -281,7 +281,7 @@ declare namespace SF {
     lastDriven: string;
     sessions: number;
   }
-  // ---- perfstats.ts: the Performance line ----
+  // ---- perfstats.ts: the Performance report ----
   /** what the performance collector is given (main.ts: Electron's app and screen, os, process, the storage; the tests give their own) */
   interface PerfCollectorDeps {
     now?: () => number;
@@ -328,7 +328,7 @@ declare namespace SF {
     stalls: { at: number; ms: number }[];
     marks: { at: number; text: string }[];
   }
-  /** the answer of the collector (perfstats.ts collect; renderer/perf.ts makes the line and the report of it) */
+  /** the answer of the collector (perfstats.ts collect; renderer/perf.ts makes the report of it) */
   interface PerfReport {
     at: number;
     metrics?: { type: string; pid: number; cpu: number | undefined; memMB: number }[];
@@ -368,6 +368,8 @@ declare namespace SF {
   }
   /** what "Save diagnostics" writes down (diagnostics.ts report; main.ts gathers it): each part is printed as it is */
   interface DiagnosticsInfo {
+    /** the text of the Performance page */
+    performance?: unknown;
     when?: number;
     app?: unknown;
     versions?: unknown;

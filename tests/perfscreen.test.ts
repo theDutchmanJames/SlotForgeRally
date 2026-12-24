@@ -1,4 +1,4 @@
-// 1.60.0: the Performance line on screen: the folder Performance in App Settings > General (the switch, the report, Copy report) and the line under the buttons of the race screen,
+// The Performance page of App Settings: the gauges, the report and Copy report, the rows of a rally that is open, and the report for "Save diagnostics",
 // against a stand-in for the app window (the frames come from a timer here, and the figures of the core of the app from a made-up answer).
 const vm = require('vm'),
   fs = require('fs'),
@@ -247,8 +247,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'listnum.js',
 
   'speed.js',
-  
-  
+
   'carstats.js',
   'viewset.js',
   'picture.js',
@@ -286,6 +285,7 @@ for (const f of require('./renderer-scripts.cjs').expand([
   'formui.js',
   'railform.js',
   'database.js',
+  'screenmeter.js',
   'perf.js',
   'perfui.js',
   'undo.js',
@@ -323,7 +323,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   };
   // like the real page: when the page is drawn again the old elements are gone from it (disconnected) and new ones are made
   const fresh = () => {
-    for (const id of ['perfout', 'perfline', 'perfcopy', 'perfmsg', 'perfswitch'])
+    for (const id of ['perfout', 'perfvis', 'perfcopy', 'perfmsg'])
       if (els[id]) {
         els[id].isConnected = false;
         delete els[id];
@@ -345,12 +345,16 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
         !h.includes('data-folder="general:data"')
     );
     say(
-      '...with the report and the Copy report button, and without the switch of the lap race',
-      !fg.includes('perfswitch') && fg.includes('id="perfout"') && fg.includes('id="perfcopy"') && fg.includes('Copy report')
+      '...with the gauges, the report and the Copy report button, and without the switch of the lap race',
+      !fg.includes('perfswitch') &&
+        fg.includes('id="perfvis"') &&
+        fg.includes('id="perfout"') &&
+        fg.includes('id="perfcopy"') &&
+        fg.includes('Copy report')
     );
     say(
       '...and a hint that says what the report tells',
-      fg.includes('whether the window is drawn by the graphics card or by the processor')
+      fg.includes('whether the hall, Hall Control and every live screen keep up') && fg.includes('is not measured here')
     );
   }
 
@@ -370,8 +374,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       os: { platform: 'linux', arch: 'arm64', model: 'Raspberry Pi 5 Model B', cpus: 4, memoryMB: 8192, freeMB: 5000, load: [1, 1, 1] },
       thermal: { tempC: 62.5, mhz: 2400, maxMhz: 2400 },
       versions: { app: '1.60.0' },
-      lag: { max10: 14, max60: 40, all: 90 },
-      save: { writes: 3, lastMs: 3, maxMs: 9, failed: 0 }
+      lag: { max10: 14, max60: 40, all: 90 }
     });
     fresh();
     run("state.tab = 'home'");
@@ -429,7 +432,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     await wait(1300);
     say(
       'when the core of the app does not answer the report still comes, with the window figures and the way to say it',
-      E('perfout').textContent.includes('The core of the app did not answer') && E('perfout').textContent.includes('Frames:')
+      E('perfout').textContent.includes('The core of the app did not answer') && E('perfout').textContent.includes('This window, frames:')
     );
     fresh();
     await wait(1200);
@@ -437,28 +440,23 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   }
 
   // ---------- the watching itself, the timers, and the edges (found by breaking the code on purpose) ----------
-  api.perfStats = async () => ({ metrics: [{ type: 'Tab', cpu: 10 }], lag: { max10: 3 }, save: { writes: 1, lastMs: 2 } });
+  api.perfStats = async () => ({ metrics: [{ type: 'Tab', cpu: 10 }], lag: { max10: 3 } });
   {
     P().watch()(); // (a clean start: what was measured before is forgotten)
-    say(
-      'nothing is watched now, and so a time that is told is not kept',
-      P().watching() === 0 && P().active() === false && (P().noteUpdate(7), P().monitor().snapshot().updateAvg === null)
-    );
+    say('nothing is watched now', P().watching() === 0);
     P().monitor().long(300, performance.now());
     const u1 = P().watch(),
       u2 = P().watch();
     say('a new watching starts clean: what was measured before is forgotten', P().monitor().snapshot().longCount === 0);
     say(
       '...two watchers are two, with one observer of long tasks (long tasks only)',
-      P().watching() === 2 && !!PO.last && PO.last.observed && PO.last.observed.entryTypes[0] === 'longtask' && P().active() === true
+      P().watching() === 2 && !!PO.last && PO.last.observed && PO.last.observed.entryTypes[0] === 'longtask'
     );
     PO.last.cb({ getEntries: () => [{ duration: 120, startTime: performance.now() - 120 }] });
     say(
       '...a long task the observer tells about is counted',
       P().monitor().snapshot().longCount === 1 && P().monitor().snapshot().longMax === 120
     );
-    P().noteUpdate(7);
-    say('...a time told while watched is kept', P().monitor().snapshot().updateAvg === 7);
     await wait(200);
     say('...the writes the page left out are taken from the guard (quiet.js) with every frame', P().monitor().snapshot().skipped > 0);
     const c0 = raf.cancelled,
@@ -472,7 +470,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     u2();
     say(
       '...the last one stopped: the frame that was asked for is cancelled and the observer is let go',
-      P().watching() === 0 && raf.cancelled === c0 + 1 && obs.disconnected === true && P().active() === false
+      P().watching() === 0 && raf.cancelled === c0 + 1 && obs.disconnected === true
     );
     const c1 = raf.calls;
     raf.last!(performance.now());
@@ -483,23 +481,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   }
 
   {
-    const el = place(mk()),
-      before = iv.size;
-    P().line(el);
-    say('the line has one timer and one watcher', iv.size === before + 1 && P().watching() === 1);
-    el.isConnected = false;
-    await wait(1200);
-    say(
-      '...an element that is gone from the page stops it by itself (timer cleared, nothing watched, hidden)',
-      iv.size === before && P().watching() === 0 && el.hidden === true
-    );
-    const el2 = place(mk()),
-      st = P().line(el2);
-    st();
-    say(
-      '...stopping it takes its timer away, hides it and lets the watching go',
-      iv.size === before && el2.hidden === true && P().watching() === 0
-    );
+    const before = iv.size;
     const out = place(mk());
     P().panel({ out, copy: mk(), msg: mk() });
     say('the report has one timer and one watcher', iv.size === before + 1 && P().watching() === 1);
@@ -531,32 +513,25 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
           k.maxIn = Math.max(k.maxIn, k.inflight);
           setTimeout(() => {
             k.inflight--;
-            res({ metrics: [], lag: {}, save: {} });
+            res({ metrics: [], lag: {} });
           }, 2500);
         });
       return k;
     };
-    const k1 = slowCore(),
-      el = place(mk()),
-      stop = P().line(el);
-    await wait(3300);
-    stop();
-    say(
-      'the line: a core that answers slowly (2.5 seconds) is not asked again before it answered (never two questions at once)',
-      k1.maxIn === 1 && k1.calls === 2
-    );
-    await wait(2600);
     const k2 = slowCore(),
       out = place(mk()),
       pn = P().panel({ out });
     await wait(3300);
     pn();
-    say('...the report too', k2.maxIn === 1 && k2.calls === 2);
+    say(
+      'the report: a core that answers slowly (2.5 seconds) is not asked again before it answered (never two questions at once)',
+      k2.maxIn === 1 && k2.calls === 2
+    );
     await wait(2600);
   }
 
   {
-    api.perfStats = async () => ({ metrics: [{ type: 'Tab', cpu: 10 }], lag: { max10: 3 }, save: { writes: 1, lastMs: 2 } });
+    api.perfStats = async () => ({ metrics: [{ type: 'Tab', cpu: 10 }], lag: { max10: 3 } });
     const out = place(mk()),
       pn = P().panel({ out });
     await wait(150);
@@ -611,160 +586,19 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     run('PicMemo.setLinks(true)');
   }
 
-  // ---------- 1.60.1: where the time goes, the marks, the worst of the race ----------
-  api.perfStats = async () => ({
+  // ---------- a rally that is open: the hall, Hall Control and the live screens ----------
+  const Meter = run<any>('ScreenMeter'); // any: the module, as the page has it
+  let told: unknown = null; // (what the window of screen 2 told the core)
+  api.perfStats = async (light: unknown) => ({
     at: 1,
+    light,
     metrics: [{ type: 'Tab', pid: 11, cpu: 14, memMB: 300 }],
-    windows: [{ title: 'SlotForge Rally', pid: 11, visible: true }],
-    stalls: [{ at: 1760970000000, ms: 1468 }],
-    marks: [{ at: 1760970000500, text: 'Live Race window opened (1460 ms in the core)' }],
-    lag: { max10: 3 },
-    save: { writes: 1, lastMs: 2 }
+    windows: [
+      { main: true, pid: 11, visible: true },
+      { no: 2, live: true, pid: 12, visible: true, figures: told, age: 400 }
+    ],
+    lag: { max10: 3 }
   });
-  {
-    P().watch()(); // a clean start
-    say(
-      'nobody looks: there are no timers for the parts of an update and for the widgets (nothing is measured)',
-      P().phases() === null && P().widgetTimer() === null
-    );
-    const u = P().watch(),
-      p = P().phases(),
-      wt = P().widgetTimer();
-    say(
-      'somebody looks: both are there',
-      typeof p === 'function' && !!wt && typeof wt.now === 'function' && typeof wt.add === 'function' && typeof wt.now() === 'number'
-    );
-    P().noteUpdate(10);
-    p('state');
-    p('widgets');
-    wt.add('clock', 1, 2, 3);
-    wt.add('clock', 1, 2, 3);
-    const s = P().monitor().snapshot();
-    say(
-      '...what they are told is in the figures: the parts by name and the widgets with their three times',
-      s.parts
-        .map((x: { name: string }) => x.name)
-        .sort()
-        .join() === 'state,widgets' &&
-        s.parts.every((x: { avg: number }) => x.avg >= 0) &&
-        s.widgets.length === 1 &&
-        s.widgets[0].type === 'clock' &&
-        s.widgets[0].draw === 2 &&
-        s.widgets[0].write === 4 &&
-        s.widgets[0].fit === 6 &&
-        s.widgets[0].count === 2
-    );
-    const p2 = P().phases();
-    p2('a');
-    say(
-      '...each timer of phases() counts from its own start (a second one does not add the time of the first)',
-      P()
-        .monitor()
-        .snapshot()
-        .parts.some((x: { name: string }) => x.name === 'a')
-    );
-    u();
-    say('...and when the last one stops looking they are gone again', P().phases() === null && P().widgetTimer() === null);
-    P().noteUpdate(5);
-    say(
-      '...a widget told by an old timer after that is still harmless',
-      (() => {
-        try {
-          wt.add('late', 1, 1, 1);
-          return true;
-        } catch (x) {
-          return false;
-        }
-      })()
-    );
-  }
-  // ---------- 1.60.5: the Delta Timer badges ----------
-  {
-    P().watch()(); // a clean start
-    P().deltaNote('dlaptime', { why: 'first', how: 'roomy', steps: 0 });
-    say(
-      'nobody looks: a badge that is measured because its widget changed size is not counted (nothing runs)',
-      P().monitor().snapshot().delta.length === 0
-    );
-    const u = P().watch(),
-      wt = P().widgetTimer();
-    wt.note('dlaptime', { why: 'first', how: 'shrunk', steps: 2, m: { boxW: 59, boxH: 97, w: 62, h: 40, row: true } });
-    wt.note('dlaptime', { why: 'skip' });
-    P().deltaNote('dlaptime', { why: 'resize' });
-    const d = P().monitor().snapshot().delta;
-    say(
-      'somebody looks: the timer takes a note about a badge, and so does deltaNote (the resize of a widget): counted by type',
-      typeof wt.note === 'function' &&
-        d.length === 1 &&
-        d[0].type === 'dlaptime' &&
-        d[0].calls === 2 &&
-        d[0].measured === 1 &&
-        d[0].skipped === 1 &&
-        d[0].resize === 1 &&
-        d[0].shrunk === 1
-    );
-    say(
-      '...a note that does not fit (nothing, text) is left out without a fuss',
-      (() => {
-        try {
-          P().deltaNote('x', null);
-          P().deltaNote(5, { why: 'first' });
-          wt.note(undefined, undefined);
-          return P().monitor().snapshot().delta.length === 1;
-        } catch (x) {
-          return false;
-        }
-      })()
-    );
-    u();
-  }
-  // 1.60.7: a badge that is left alone with the smaller size found before is told as "skip" + "kept"
-  {
-    const u = P().watch(),
-      wt = P().widgetTimer();
-    wt.note('dlaptime', { why: 'first', how: 'shrunk', steps: 1, m: { boxW: 59, boxH: 97, w: 62, h: 40, row: true } });
-    wt.note('dlaptime', { why: 'skip', how: 'kept' });
-    wt.note('dlaptime', { why: 'skip', how: 'kept' });
-    const d = P().monitor().snapshot().delta;
-    say(
-      'the timer passes "kept" on: counted as left alone and as kept',
-      d.length === 1 && d[0].calls === 3 && d[0].skipped === 2 && d[0].kept === 2 && d[0].measured === 1
-    );
-    u();
-  }
-  {
-    const canvas = fs.readFileSync(R + 'renderer/canvas.js', 'utf8'),
-      { has } = require('./source.cjs');
-    say(
-      'canvas.js reports deferred delta resizing',
-      has(canvas, "PerfUI.deltaNote?.(n.w.type,{why:'resize'})") &&
-        canvas.includes('requestAnimationFrame') &&
-        has(canvas, "view().kind(n.w)==='delta'")
-    );
-  } // (compared without spaces, see source.cjs)
-
-  {
-    const u = P().watch();
-    P().noteUpdate(1);
-    const spin = (ms: number) => {
-      const t0 = performance.now();
-      while (performance.now() - t0 < ms);
-    };
-    const p = P().phases();
-    spin(40);
-    p('first');
-    spin(40);
-    p('second');
-    const pr = P().monitor().snapshot().parts,
-      f = pr.find((x: { name: string }) => x.name === 'first'),
-      s = pr.find((x: { name: string }) => x.name === 'second');
-    say(
-      'the time of a part is the time since the call before it (40 ms of waiting, then 40 ms): the first part about 40 ms (not the time since the page started), the second about 40 ms (not 80)',
-      !!f && !!s && f.avg >= 40 && f.avg < 70 && s.avg >= 40 && s.avg < 70
-    );
-    u();
-  }
-
   {
     P().watch()();
     P().mark('Tab: settings');
@@ -775,12 +609,12 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       'a mark is kept (the nothing and the empty are not)',
       m0.marks.length >= 1 && m0.marks[m0.marks.length - 1].text === 'Tab: settings' && m0.marks.every((x: { text: string }) => x.text)
     );
-    P().raceStarted();
+    Meter.opened();
     const m1 = P().monitor().snapshot();
-    say(
-      'a race that starts: a mark "Race started", and the worst figures and the rows begin',
-      m1.marks[m1.marks.length - 1].text === 'Race started' && m1.race !== null && m1.race.update === 0 && m1.race.seconds === 0
-    );
+    say('a rally that is opened: a mark "Rally opened"', m1.marks[m1.marks.length - 1].text === 'Rally opened');
+    Meter.closed();
+    const m2 = P().monitor().snapshot();
+    say('...and "Rally closed"', m2.marks[m2.marks.length - 1].text === 'Rally closed');
     say('...the clock time of a mark is the wall clock (about now)', Math.abs(m1.marks[m1.marks.length - 1].at - Date.now()) < 2000);
   }
 
@@ -854,60 +688,97 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     PO.all = [];
   }
 
-  // the page's own figures for a row of the history: the elements and (where the browser tells it) the memory of the page
   {
-    P().watch()();
-    P().raceStarted();
-    document.getElementsByTagName = () => ({ length: 4321 });
+    ctx.LiveHost = { set: () => ({ screens: [{ id: 'b', no: 2, on: true, kind: 'window' }, { id: 'c', no: 3, on: true, kind: 'browser' }, { id: 'd', no: 4, on: false, kind: 'window' }] }) }; // prettier-ignore
+    const before = iv.size,
+      m = Meter.create();
     Object.defineProperty(performance, 'memory', { value: { usedJSHeapSize: 52428800 }, configurable: true });
-    const u = P().watch();
-    const stop = P().line(place(mk()));
+    Meter.opened();
+    let onPage = true;
+    say('an open rally has one timer more (a row every 30 seconds)', iv.size === before + 1);
+    const feed = setInterval(() => {
+      const t = performance.now();
+      Meter.hall.frame(t, 0.5);
+      if (onPage) Meter.page.frame(t, 3);
+      m.frame(t, 4);
+      told = JSON.parse(JSON.stringify(m.figures()));
+    }, 20);
+    await wait(1500);
+    onPage = false;
+    Meter.page.away();
+    const out = place(mk()),
+      vis = mk(),
+      pn = P().panel({ out, vis });
     await wait(1300);
+    const t: string = out.textContent;
+    say(
+      'the report has the real figures of the hall',
+      /The hall \(timing and rules, on every page\): looks [1-9]\d* times a second, 0\.5 ms each/.test(t)
+    );
+    say(
+      '...of Hall Control when it was last on the screen (the report is another page)',
+      /Hall Control: not on the screen now; when it was last there \(\d\d:\d\d:\d\d\): [1-9]\d* frames a second, .*drawing 3 ms a frame/.test(
+        t
+      )
+    );
+    say('...of the live screen, as its own window told them', /Live screen 2: [1-9]\d* frames a second, .*drawing 4 ms a frame/.test(t));
+    say(
+      '...a browser screen is not measured, and a screen that is closed is not there',
+      t.includes('Live screen 3: in a browser on another device, which is not measured here') && !t.includes('Live screen 4')
+    );
+    say(
+      '...and the worst since the rally was opened',
+      /Worst since the rally was opened \(\d\d:\d\d:\d\d, /.test(t) && /\n {2}Live screen 2.*: slowest frame [1-9]\d* ms/.test(t)
+    );
+    say(
+      'the gauges are above it',
+      vis.hidden === false &&
+        ['hall', 'fps', 'slowest', 'draw', 'cpu', 'stall'].every(k => vis.innerHTML.includes(`data-g="${k}"`)) &&
+        vis.innerHTML.includes('Live screen 2')
+    );
     const h = P().monitor().snapshot().history;
     say(
-      '...the page is counted (4321 elements) and the memory of the page is taken from the browser (50 MB)',
-      h.length === 1 && h[0].dom === 4321 && h[0].heapMB === 50
-    );
-    delete (performance as { memory?: unknown }).memory;
-    delete document.getElementsByTagName;
-    Object.defineProperty(performance, 'memory', { value: {}, configurable: true });
-    P().raceStarted();
-    const stop0 = P().line(place(mk()));
-    await wait(300);
-    const h0 = P().monitor().snapshot().history;
-    delete (performance as { memory?: unknown }).memory;
-    stop0();
-    say(
-      'a browser that has a memory figure but gives no number in it: the row has no memory of the page (null, not NaN)',
-      h0.length === 1 && h0[0].heapMB === null
-    );
-    say(
-      'the line adds a row to the history in a race (the first at once): the CPU of the window from the core, the elements of the page counted (a number), the memory of the page where the browser tells it',
+      'looking at the page makes the first row at once: the hall, the slowest screen, the memory of the app and of this window',
       h.length === 1 &&
-        h[0].at <= 2 &&
-        h[0].winCpu === 14 &&
+        h[0].hall > 0 &&
+        h[0].fps > 0 &&
+        h[0].screens === 1 &&
         h[0].memMB === 300 &&
-        typeof h[0].dom === 'number' &&
-        (h[0].heapMB === null || typeof h[0].heapMB === 'number')
-    );
-    stop();
-    u();
-  }
-
-  // the box with the report (App Settings > General > Performance) adds the rows of the history too
-  {
-    P().watch()();
-    P().raceStarted();
-    const out = place(mk()),
-      pn = P().panel({ out });
-    await wait(1300); // (a row made at one look is in the report of the next look)
-    say(
-      'the report box adds a row to the history in a race, and the rows are in the report it shows',
-      P().monitor().snapshot().history.length === 1 &&
-        /Since the race started, one row every 30 seconds/.test(out.textContent) &&
-        /\n {2}0:00 {2}/.test(out.textContent)
+        h[0].cpu === 14 &&
+        h[0].heapMB === 50 &&
+        /\n {2}0:0\d {2}hall/.test(t)
     );
     pn();
+    const d: string = await P().text();
+    const same = (x: string) => x.split('\n').filter(l => /^(Rally|Look|Windows|Live screen 3|Worst|Since the rally)/.test(l)).map(l => l.replace(/, [\d]+ (s|min).* ago/, '')).join('\n'); // prettier-ignore
+    say(
+      'the report for "Save diagnostics" is the report of the page: the same parts, with real figures',
+      d.startsWith('SlotForge Rally') &&
+        same(d) === same(t) &&
+        same(t).split('\n').length >= 5 &&
+        /Live screen 2: [1-9]\d* frames a second/.test(d) &&
+        /This window, frames: \d+ a second/.test(d)
+    );
+    say('...and it lets go of the watching', P().watching() === 0);
+    clearInterval(feed);
+    Meter.closed();
+    say(
+      'a rally that is closed takes its timer away; its rows stay for a report that is copied afterwards',
+      iv.size === before && P().monitor().snapshot().history.length === 1
+    );
+    delete (performance as { memory?: unknown }).memory;
+    const o2 = place(mk()),
+      v2 = mk(),
+      p2 = P().panel({ out: o2, vis: v2 });
+    await wait(200);
+    p2();
+    say(
+      '...and the report says that none is open, without a figure of a screen',
+      o2.textContent.includes('Rally: none is open') &&
+        !/Live screen 2: \d+ frames|The hall \(/.test(o2.textContent) &&
+        !/data-g="(hall|fps)"/.test(v2.innerHTML)
+    );
+    delete ctx.LiveHost;
   }
 
   // the tabs and the Live Screens button are noted, and the line of the report that says so
@@ -926,8 +797,13 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     const tags = fs.readFileSync(R + 'renderer/index.html', 'utf8').match(/<script src="[^"]+"><\/script>/g) || [],
       at = (n: string) => tags.findIndex((t: string) => t.includes('"' + n + '"'));
     say(
-      'index.html loads perf.js and then perfui.js, before app.js (the settings use them)',
-      at('perf.js') > at('webapi.js') && at('perf.js') >= 0 && at('perfui.js') === at('perf.js') + 1 && at('perfui.js') < at('app.js')
+      'index.html loads screenmeter.js, perf.js and then perfui.js, before app.js and what they measure',
+      at('screenmeter.js') === at('perf.js') - 1 &&
+        at('screenmeter.js') < at('hall/hallrun.js') &&
+        at('perf.js') > at('webapi.js') &&
+        at('perf.js') >= 0 &&
+        at('perfui.js') === at('perf.js') + 1 &&
+        at('perfui.js') < at('app.js')
     );
   }
 

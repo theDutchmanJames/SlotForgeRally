@@ -88,13 +88,6 @@ declare namespace SF {
     more?: string;
   }
 
-  /** the timer of the Performance line that canvas.ts paint reports to (PerfUI.widgetTimer): the time of every widget's drawing, styling and fitting */
-  interface PaintTimer {
-    now(): number;
-    add(type: string, draw: number, style: number, fit: number): void;
-    note?(type: string, r: unknown): void;
-  }
-
   /** the big band of the Timing hardware desk (hwdesk.ts heroHtml): the device, its state, its facts and its buttons */
   interface HwHero {
     id: string;
